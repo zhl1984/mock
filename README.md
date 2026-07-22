@@ -1,93 +1,200 @@
-# Frontend
+# 数清标注平台
 
+数清标注平台是一个基于 Vue 3 的 Web 管理平台前端项目。当前阶段以搭建稳定、易维护的管理端基础能力为目标，具体标注业务暂不纳入项目范围。
 
+平台预计包含大量表单、卡片和表格页面，并需要支持国际化与主题切换。
 
-## Getting started
+> 项目基础工程已初始化，具体业务模块尚未开始开发。
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项目开发约定。
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## 技术栈
 
-## Add your files
+项目计划采用以下技术方案：
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+| 分类         | 技术           | 建议版本基线 | 用途                                                   |
+| ------------ | -------------- | ------------ | ------------------------------------------------------ |
+| 核心框架     | Vue            | `3.5.x`      | 构建用户界面，使用 Composition API 与 `<script setup>` |
+| 开发语言     | TypeScript     | `5.8.x`      | 提供静态类型检查                                       |
+| 构建工具     | Vite           | `6.x`        | 本地开发与生产构建                                     |
+| 状态管理     | Pinia          | `2.3.x`      | 管理跨页面和全局状态                                   |
+| 路由         | Vue Router     | `4.5.x`      | 页面路由与导航守卫                                     |
+| HTTP 客户端  | Axios          | `1.8.x`      | 请求后端接口                                           |
+| UI 组件库    | Ant Design Vue | `4.2.x`      | 表单、表格、卡片等管理端组件                           |
+| CSS 预处理器 | Less           | `4.2.x`      | 样式组织和通用工具类生成                               |
+| 包管理器     | Yarn           | `1.22.x`     | 依赖安装与脚本管理                                     |
 
+版本选择以成熟、兼容和便于维护为原则。正式初始化时应锁定依赖版本并提交 `yarn.lock`，后续升级需经过兼容性验证。
+
+## 运行环境建议
+
+- Node.js：`22.x LTS`
+- Yarn：`1.22.x`
+- 浏览器：Chrome、Edge、Firefox、Safari 的现代版本
+- 编辑器：Visual Studio Code
+
+## 本地开发
+
+```bash
+yarn install
+yarn dev
 ```
-cd existing_repo
-git remote add origin http://git.whdei.com:8929/autolabeling/frontend.git
-git branch -M main
-git push -uf origin main
+
+常用检查命令：
+
+```bash
+yarn format:check
+yarn lint
+yarn type-check
+yarn build
 ```
 
-## Integrate with your tools
+## 项目目标
 
-* [Set up project integrations](http://git.whdei.com:8929/autolabeling/frontend/-/settings/integrations)
+- 建立统一的管理端页面布局和导航体系。
+- 沉淀可复用的表单、表格、卡片及查询区域组件。
+- 支持复杂表单校验、动态表单和表单状态管理。
+- 支持表格查询、分页、排序、筛选和批量操作。
+- 统一封装接口请求、异常处理和用户提示。
+- 为多语言切换预留完整的国际化能力。
+- 支持浅色、深色及后续自定义主题。
+- 保持严格的 TypeScript 类型约束和清晰的模块边界。
 
-## Collaborate with your team
+## 基础能力规划
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### 页面布局
 
-## Test and Deploy
+- 顶部导航栏
+- 侧边菜单栏
+- 面包屑导航
+- 多级路由页面
+- 响应式内容区域
+- 可选的标签页导航
 
-Use the built-in continuous integration in GitLab.
+### 表单
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+- 统一表单布局和校验规则
+- 查询表单与编辑表单
+- 动态增减表单项
+- 表单数据回显与重置
+- 异步选项加载
+- 提交防重复处理
 
-***
+### 表格
 
-# Editing this README
+- 服务端分页、排序和筛选
+- 列配置与自定义渲染
+- 行选择与批量操作
+- 固定列和横向滚动
+- 加载、空数据和异常状态
+- 表格查询条件与 URL 或页面状态同步
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### 卡片
 
-## Suggestions for a good README
+- 信息概览卡片
+- 数据统计卡片
+- 带操作区的内容卡片
+- 统一间距、阴影和响应式布局
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### 国际化
 
-## Name
-Choose a self-explaining name for your project.
+计划使用 `vue-i18n` 实现国际化，首期至少预留简体中文和英文语言包结构。页面文案、菜单、表格列名、表单标签、校验提示及接口错误提示应避免直接硬编码。
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+### 主题切换
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+主题能力基于 Ant Design Vue 的设计令牌与 CSS 变量实现，计划支持：
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- 浅色主题
+- 深色主题
+- 跟随操作系统
+- 主题偏好本地持久化
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## 建议目录结构
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```text
+src/
+├─ api/               # 接口定义与请求方法
+├─ assets/            # 图片、字体及全局样式
+├─ components/        # 通用组件
+├─ composables/       # 可复用组合式函数
+├─ constants/         # 常量与枚举
+├─ directives/        # 自定义指令
+├─ layouts/           # 页面布局
+├─ locales/           # 国际化语言包
+├─ router/            # 路由配置与守卫
+├─ stores/            # Pinia 状态模块
+├─ styles/            # 主题和公共样式
+├─ types/             # 公共 TypeScript 类型
+├─ utils/             # 工具函数
+├─ views/             # 页面模块
+├─ App.vue
+└─ main.ts
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+目录将在项目初始化后按实际需求创建，不提前增加空目录。
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## 开发约定
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+- 开发任何页面或组件前，必须先在 组件目录下的`requirements.md` 下编写对应的业务模块需求文档，需求明确后才能开始编码。
+- 需求文档应至少说明功能目标、使用场景、字段与展示内容、交互规则、状态处理、接口依赖和验收标准；需求变化时应先更新文档。
+- 统一使用 Vue Composition API、`<script setup lang="ts">` 和明确的 TypeScript 类型，原则上不使用 `any`。
+- 使用 ESLint 检查代码质量、Prettier 统一格式，提交前必须通过格式化、代码检查和类型检查。
+- 组件使用 `PascalCase` 命名，composable 使用 `useXxx` 命名；导入统一使用 `@/` 路径别名。
+- `views` 下每个页面使用独立目录，入口统一为 `index.vue`；页面专属代码就近放置，跨页面复用后再提升至公共目录。
+- 页面负责业务编排，不同业务职责拆分为独立组件，通用逻辑提取至组件或 composable。
+- 开发时坚持最小化改动，不顺带重构或格式化无关代码，并保持已有组件 API、接口和路由兼容。
+- 优先复用已有能力并消除重复，但避免过早抽象；仅将职责明确、接口稳定且确有复用价值的能力提升为公共模块。
+- Lodash 工具统一维护在 `src/utils/lodash.ts`，格式化方法统一维护在 `src/utils/format.ts`，并通过 `src/utils/index.ts` 对外导出。
+- 修改公共模块前应检查所有调用方；新增依赖或进行大范围结构调整前必须先说明影响并确认。
+- 单个源代码文件尽量不超过 400 行，按职责合理拆分，避免仅为控制行数而拆分。
+- 新增或修改的函数必须添加用途注释；`if/else` 等条件分支应对判断目的、业务原因或特殊边界添加必要注释。源代码注释行数占非空代码行数的比例必须超过 10%，且不得通过无意义注释凑数。
+- 所有请求统一托管在 `src/api/` 下并按业务模块组织，页面和组件不得直接使用 Axios、请求实例或全局 `$http`。
+- 页面仅调用 API 模块对外暴露的业务请求函数；每个请求应注释用途、参数和返回数据结构，并为请求、响应和分页结构定义明确类型。
+- 需要取消重复请求时由 API 方法显式设置 `autoCancel`；默认关闭，`true` 使用 URL 作为 key，字符串使用自定义 key，函数可根据请求配置生成 key。
+- 临时状态保留在组件内，跨组件逻辑优先使用 composable，确需跨页面共享时才使用 Pinia。
+- Pinia store 按职责拆分为独立模块，例如 `theme`、`user`；禁止将无关的全局状态集中到单一 app store。
+- 表单应统一处理初始值、校验和重复提交；表格应统一查询、分页、排序及异常状态。
+- 路由名称保持唯一，页面标题、权限等信息统一维护在路由 `meta` 中。
+- 路由分为全屏布局和主布局：登录、404 等页面使用全屏布局，业务页面统一作为主布局的子路由，并使用头部、左侧菜单和内容区域。
+- 页面文案通过国际化语言包管理；颜色、间距和字号使用设计令牌或 CSS 变量。
+- 代码应覆盖加载、空数据、无权限和请求失败等状态；复杂工具函数与 composable 应补充必要测试。
+- 不使用忽略类型、关闭检查规则、吞掉异常或硬编码模拟数据等方式掩盖问题；未执行的检查不得声称通过。
+- Git 提交信息遵循 Conventional Commits，例如 `feat:`、`fix:`、`refactor:` 和 `docs:`。
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### 需求文档约定
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+页面和组件需求文档统一放在 `docs/requirements/<业务模块>/` 下，文件名使用 kebab-case，并尽量与对应页面或组件名称保持一致。页面拆分出的子组件可以记录在页面需求文档中；具有独立业务职责或被多个页面复用的组件应使用独立需求文档。
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## 后续初始化事项
 
-## License
-For open source projects, say how it is licensed.
+项目正式初始化时，建议依次完成：
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+1. 使用 Vite 创建 Vue 3 + TypeScript 项目。
+2. 配置 Yarn 和依赖锁文件。
+3. 接入 Vue Router、Pinia、Axios 和 Ant Design Vue。
+4. 配置 ESLint、Prettier、Stylelint 及提交前检查。
+5. 建立环境变量和 Axios 请求封装。
+6. 建立基础布局、路由和错误页面。
+7. 接入 `vue-i18n` 并建立语言包结构。
+8. 建立主题配置与主题持久化能力。
+9. 封装基础查询表单和数据表格模式。
+10. 补充单元测试与构建检查。
+
+## 待确认事项
+
+- 后端接口协议和统一响应结构
+- 登录、权限与菜单模型
+- 首期支持的语言范围
+- 浏览器兼容范围
+- 测试方案及覆盖率要求
+- 部署环境与发布流程
+- 具体业务模块和页面清单
+
+## 当前状态
+
+- [x] 明确项目定位
+- [x] 确定基础技术栈
+- [x] 记录国际化和主题需求
+- [x] 初始化项目
+- [x] 建立基础工程配置
+- [ ] 开发业务模块
