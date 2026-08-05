@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 
 import { theme } from 'ant-design-vue'
 import enUS from 'ant-design-vue/es/locale/en_US'
@@ -19,6 +19,12 @@ const themeConfig = computed(() => ({
     colorPrimary: '#1677ff',
   },
 }))
+
+// 切换根节点主题类，使静态 CSS 变量与 Ant Design 主题算法保持一致。
+watchEffect(() => {
+  document.documentElement.classList.toggle('theme-dark', isDark.value)
+  document.documentElement.classList.toggle('theme-light', !isDark.value)
+})
 
 themeStore.initializeTheme()
 </script>

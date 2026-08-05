@@ -2,8 +2,14 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { storeToRefs } from 'pinia'
+
+import { useThemeStore } from '@/stores/theme'
+
 const route = useRoute()
 const router = useRouter()
+const themeStore = useThemeStore()
+const { isDark } = storeToRefs(themeStore)
 const collapsed = ref(false)
 
 const menuItems = computed(() =>
@@ -34,7 +40,12 @@ function handleMenuSelect({ key }: { key: string | number }) {
 
     <a-layout class="main-layout__body">
       <a-layout-sider v-model:collapsed="collapsed" collapsible width="2rem">
-        <a-menu mode="inline" theme="dark" :selected-keys="selectedKeys" @click="handleMenuSelect">
+        <a-menu
+          mode="inline"
+          :theme="isDark ? 'dark' : 'light'"
+          :selected-keys="selectedKeys"
+          @click="handleMenuSelect"
+        >
           <a-menu-item v-for="item in menuItems" :key="item.path">
             {{ $t(item.titleKey) }}
           </a-menu-item>
