@@ -1,15 +1,15 @@
-import 'vue-router'
+import "vue-router";
 
-export type AppLayout = 'fullscreen' | 'main'
+export type AppLayout = "fullscreen" | "main";
 
-declare module 'vue-router' {
+declare module "vue-router" {
   interface RouteMeta {
-    layout: AppLayout
-    menu?: boolean
-    order?: number
-    requiresAuth?: boolean
-    titleKey?: string
+    layout: AppLayout;
+    menu?: boolean;
+    order?: number;
+    requiresAuth?: boolean;
+    titleKey?: string;
   }
 }
 
-export {}
+export {};

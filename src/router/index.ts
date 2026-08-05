@@ -1,63 +1,63 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory } from "vue-router";
 
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from "@/stores/user";
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
-      path: '/',
-      name: 'home',
-      component: () => import('@/layouts/main/index.vue'),
+      path: "/",
+      name: "home",
+      component: () => import("@/layouts/main/index.vue"),
       meta: {
-        layout: 'main',
+        layout: "main",
         menu: false,
         requiresAuth: true,
       },
     },
     {
-      path: '/login',
-      name: 'login',
-      component: () => import('@/views/login/index.vue'),
+      path: "/login",
+      name: "login",
+      component: () => import("@/views/login/index.vue"),
       meta: {
-        layout: 'fullscreen',
+        layout: "fullscreen",
       },
     },
     {
-      path: '/404',
-      name: 'not-found',
-      component: () => import('@/views/not-found/index.vue'),
+      path: "/404",
+      name: "not-found",
+      component: () => import("@/views/not-found/index.vue"),
       meta: {
-        layout: 'fullscreen',
+        layout: "fullscreen",
       },
     },
     {
-      path: '/:pathMatch(.*)*',
-      name: 'not-found-catch-all',
+      path: "/:pathMatch(.*)*",
+      name: "not-found-catch-all",
       meta: {
-        layout: 'fullscreen',
+        layout: "fullscreen",
       },
       redirect: (to) => ({
-        path: '/404',
+        path: "/404",
         query: { from: to.fullPath },
       }),
     },
   ],
-})
+});
 
 router.beforeEach((to) => {
-  const userStore = useUserStore()
+  const userStore = useUserStore();
 
   if (to.meta.requiresAuth && !userStore.isAuthenticated) {
     return {
-      path: '/login',
+      path: "/login",
       query: { redirect: to.fullPath },
-    }
+    };
   }
 
-  if (to.name === 'login' && userStore.isAuthenticated) {
-    return { path: '/' }
+  if (to.name === "login" && userStore.isAuthenticated) {
+    return { path: "/" };
   }
 
-  return true
-})
+  return true;
+});

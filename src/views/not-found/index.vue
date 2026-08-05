@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { useRouter } from "vue-router";
 
-const router = useRouter()
+const router = useRouter();
 
 /** 返回浏览器上一页；没有可返回记录时进入首页。 */
 function handleBack() {
   if (router.options.history.state.back) {
-    router.back()
-    return
+    router.back();
+    return;
   }
 
-  void router.push('/')
+  void router.push("/");
 }
 
 /** 返回平台首页。 */
 function handleHome() {
-  void router.push('/')
+  void router.push("/");
 }
 </script>
 
@@ -25,10 +25,10 @@ function handleHome() {
       <template #extra>
         <div class="flex-center gap-12 flex-wrap">
           <a-button @click="handleBack">
-            {{ $t('notFound.back') }}
+            {{ $t("notFound.back") }}
           </a-button>
           <a-button type="primary" @click="handleHome">
-            {{ $t('notFound.home') }}
+            {{ $t("notFound.home") }}
           </a-button>
         </div>
       </template>
