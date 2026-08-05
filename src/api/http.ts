@@ -174,7 +174,9 @@ http.interceptors.response.use(
 
       const httpError = createHttpError(error);
 
-      showHttpErrorModal(httpError);
+      if (!error.config?.skipError) {
+        showHttpErrorModal(httpError);
+      }
       return Promise.reject(httpError);
     }
 

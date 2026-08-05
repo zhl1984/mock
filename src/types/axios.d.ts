@@ -10,6 +10,7 @@ declare module "axios" {
   interface AxiosRequestConfig {
     autoCancel?: AutoCancelOption;
     skipAuth?: boolean;
+    skipError?: boolean;
   }
 
   interface InternalAxiosRequestConfig {
@@ -17,6 +18,7 @@ declare module "axios" {
     autoCancelController?: AbortController;
     autoCancelKey?: string;
     skipAuth?: boolean;
+    skipError?: boolean;
   }
 }
 

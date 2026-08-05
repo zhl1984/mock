@@ -195,11 +195,13 @@ async function submit() {
       loginPassword: loginForm.password,
     });
 
-    userStore.setAuthenticatedSession(loginResult.token, loginResult.user);
+    if (loginResult.user) {
+      userStore.setUser(loginResult.user);
+    }
 
     if (!loginResult.user) {
       const memberInfo = await getMemberInfoApi();
-      userStore.setAuthenticatedSession(loginResult.token, memberInfo);
+      userStore.setUser(memberInfo);
     }
 
     await router.replace(getRedirectPath(route.query.redirect));

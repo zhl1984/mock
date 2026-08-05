@@ -45,17 +45,18 @@ export const router = createRouter({
   ],
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const userStore = useUserStore();
+  await userStore.initialize();
 
-  if (to.meta.requiresAuth && !userStore.isAuthenticated) {
+  if (to.meta.requiresAuth && !userStore.user) {
     return {
       path: "/login",
       query: { redirect: to.fullPath },
     };
   }
 
-  if (to.name === "login" && userStore.isAuthenticated) {
+  if (to.name === "login" && userStore.user) {
     return { path: "/" };
   }
 
