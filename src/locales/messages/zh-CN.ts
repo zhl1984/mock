@@ -5,6 +5,28 @@ export default {
   common: {
     confirm: "确定",
   },
+  navigation: {
+    groups: {
+      workspace: "工作台",
+      production: "项目生产",
+      configuration: "配置中心",
+      members: "成员管理",
+    },
+    menus: {
+      workbench: "工作台",
+      projectManagement: "项目管理",
+      annotationTask: "标注任务",
+      qualityTask: "质检任务",
+      datasetManagement: "数据集管理",
+      developmentConfig: "开发配置",
+      modelConfig: "模型配置",
+      labelManagement: "标签管理",
+      ruleCenter: "规则中心",
+      qualityPlan: "质量方案",
+      scenarioConfig: "场景配置",
+      memberManagement: "成员管理",
+    },
+  },
   http: {
     errorTitle: "请求失败",
     errors: {
