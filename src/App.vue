@@ -28,7 +28,7 @@ themeStore.initializeTheme();
 </script>
 
 <template>
-  <ConfigProvider :locale="antLocale" :theme="themeConfig">
+  <AConfigProvider :locale="antLocale" :theme="themeConfig">
     <RouterView />
-  </ConfigProvider>
+  </AConfigProvider>
 </template>
