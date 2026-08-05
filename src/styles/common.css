@@ -10,10 +10,6 @@
   text-rendering: optimizeLegibility;
 }
 
-html {
-  font-size: 100px;
-}
-
 * {
   box-sizing: border-box;
 }
