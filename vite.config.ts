@@ -1,41 +1,46 @@
-import { fileURLToPath, URL } from 'node:url'
+import { fileURLToPath, URL } from "node:url";
 
-import legacy from '@vitejs/plugin-legacy'
-import vue from '@vitejs/plugin-vue'
-import Components from 'unplugin-vue-components/vite'
-import { AntDesignVueResolver } from 'unplugin-vue-components/resolvers'
-import { defineConfig, loadEnv } from 'vite'
+import legacy from "@vitejs/plugin-legacy";
+import vue from "@vitejs/plugin-vue";
+import Components from "unplugin-vue-components/vite";
+import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
+import { defineConfig, loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
   // 设置第三个参数为 '' 来加载所有环境变量，而不管是否有
   // `VITE_` 前缀。
-  const env = loadEnv(mode, process.cwd(), '')
+  const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [
       vue(),
       Components({
-        dts: 'src/types/components.d.ts',
+        dts: "src/types/components.d.ts",
         resolvers: [AntDesignVueResolver({ importStyle: false })],
       }),
       legacy({
-        targets: ['Chrome >= 64', 'Edge >= 79', 'Firefox >= 67', 'Safari >= 12'],
+        targets: [
+          "Chrome >= 64",
+          "Edge >= 79",
+          "Firefox >= 67",
+          "Safari >= 12",
+        ],
       }),
     ],
     resolve: {
       alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },
     build: {
-      target: 'es2015',
-      minify: 'terser',
+      target: "es2015",
+      minify: "terser",
       sourcemap: true,
       emptyOutDir: true,
       terserOptions: {
         compress: {
           keep_infinity: true,
-          drop_console: process.env.NODE_ENV !== 'development',
+          drop_console: process.env.NODE_ENV !== "development",
         },
       },
       chunkSizeWarningLimit: 2000,
@@ -54,10 +59,10 @@ export default defineConfig(({ mode }) => {
         [env.VITE_API_BASE_URL]: {
           target: env.VITE_PROXY_URL,
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\//, ''),
+          rewrite: (path) => path.replace(/^\/api\//, ""),
           ws: true,
         },
       },
     },
-  }
-})
+  };
+});

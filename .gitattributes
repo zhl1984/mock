@@ -1,0 +1,6 @@
+# 仓库文本统一使用 LF，避免 Windows 的 core.autocrlf 覆盖 EditorConfig。
+* text=auto eol=lf
+
+# Windows 命令脚本保留系统原生 CRLF 行尾。
+*.bat text eol=crlf
+*.cmd text eol=crlf

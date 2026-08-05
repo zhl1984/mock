@@ -1,11 +1,11 @@
-import type { AppUtils } from '@/utils'
-import type { ComposerTranslation } from 'vue-i18n'
+import type { AppUtils } from "@/utils";
+import type { ComposerTranslation } from "vue-i18n";
 
-declare module '@vue/runtime-core' {
+declare module "@vue/runtime-core" {
   interface ComponentCustomProperties {
-    $t: ComposerTranslation
-    $utils: AppUtils
+    $t: ComposerTranslation;
+    $utils: AppUtils;
   }
 }
 
-export {}
+export {};

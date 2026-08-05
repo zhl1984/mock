@@ -30,7 +30,8 @@
             流动起来
           </h1>
           <p>
-            面向自动驾驶与机器人场景的 AI 标注工作台，融合点云、图像、模型辅助与预标注任务分发。
+            面向自动驾驶与机器人场景的 AI
+            标注工作台，融合点云、图像、模型辅助与预标注任务分发。
           </p>
 
           <div class="metric-grid">
@@ -68,7 +69,12 @@
             <p>登录数清智能数据生产平台，开启高质量多模态标注与模型闭环。</p>
           </div>
 
-          <a-form class="login-form" :model="loginForm" layout="vertical" @finish="submit">
+          <a-form
+            class="login-form"
+            :model="loginForm"
+            layout="vertical"
+            @finish="submit"
+          >
             <a-form-item class="form-field" label="账号 / 邮箱" name="account">
               <a-input
                 v-model:value="loginForm.account"
@@ -123,14 +129,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { reactive, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
-import { storeToRefs } from 'pinia'
+import { storeToRefs } from "pinia";
 
-import { getMemberInfoApi, loginApi } from '@/api/auth'
-import { useThemeStore } from '@/stores/theme'
-import { useUserStore } from '@/stores/user'
+import { getMemberInfoApi, loginApi } from "@/api/auth";
+import { useThemeStore } from "@/stores/theme";
+import { useUserStore } from "@/stores/user";
 import {
   LockOutlined,
   MailOutlined,
@@ -139,65 +145,71 @@ import {
   SafetyCertificateOutlined,
   ScanOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons-vue'
+} from "@ant-design/icons-vue";
 
-const router = useRouter()
-const route = useRoute()
-const themeStore = useThemeStore()
-const userStore = useUserStore()
-const { isDark } = storeToRefs(themeStore)
+const router = useRouter();
+const route = useRoute();
+const themeStore = useThemeStore();
+const userStore = useUserStore();
+const { isDark } = storeToRefs(themeStore);
 
 const loginForm = reactive({
-  account: 'admin@shuqing.ai',
-  password: '123456',
-})
-const error = ref('')
-const submitting = ref(false)
+  account: "admin@shuqing.ai",
+  password: "123456",
+});
+const error = ref("");
+const submitting = ref(false);
 
 /** 从未知异常中提取适合登录页展示的错误信息。 */
 function getLoginErrorMessage(err: unknown) {
-  if (typeof err === 'object' && err !== null) {
-    const data = err as { msg?: string; message?: string }
-    return data.msg || data.message || '登录失败，请检查账号和密码'
+  if (typeof err === "object" && err !== null) {
+    const data = err as { msg?: string; message?: string };
+    return data.msg || data.message || "登录失败，请检查账号和密码";
   }
 
-  return '登录失败，请检查账号和密码'
+  return "登录失败，请检查账号和密码";
 }
 
 /** 校验并返回安全的站内登录后跳转地址。 */
 function getRedirectPath(value: unknown) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+  return typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//")
+    ? value
+    : "/";
 }
 
 /** 提交登录表单，保存用户会话并进入目标业务页面。 */
 async function submit() {
   if (!loginForm.account.trim() || !loginForm.password.trim()) {
-    error.value = '请输入账号/邮箱和密码'
-    return
+    error.value = "请输入账号/邮箱和密码";
+    return;
   }
 
-  error.value = ''
-  submitting.value = true
+  error.value = "";
+  submitting.value = true;
 
   try {
     const loginResult = await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
-    })
+    });
 
-    userStore.setAuthenticatedSession(loginResult.token, loginResult.user)
-
-    if (!loginResult.user) {
-      const memberInfo = await getMemberInfoApi()
-      userStore.setAuthenticatedSession(loginResult.token, memberInfo)
+    if (loginResult.user) {
+      userStore.setUser(loginResult.user);
     }
 
-    await router.replace(getRedirectPath(route.query.redirect))
+    if (!loginResult.user) {
+      const memberInfo = await getMemberInfoApi();
+      userStore.setUser(memberInfo);
+    }
+
+    await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
-    userStore.clearSession()
-    error.value = getLoginErrorMessage(err)
+    userStore.clearSession();
+    error.value = getLoginErrorMessage(err);
   } finally {
-    submitting.value = false
+    submitting.value = false;
   }
 }
 </script>
@@ -213,9 +225,9 @@ async function submit() {
     Inter,
     -apple-system,
     BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Microsoft YaHei',
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
     sans-serif;
 }
 
@@ -288,7 +300,12 @@ async function submit() {
 }
 
 .login-scan {
-  background: linear-gradient(115deg, transparent 0%, rgb(96 165 250 / 16%) 45%, transparent 60%);
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgb(96 165 250 / 16%) 45%,
+    transparent 60%
+  );
   animation: login-scan 8s ease-in-out infinite;
 }
 
@@ -328,7 +345,12 @@ async function submit() {
   position: absolute;
   inset: 0 0 auto;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(96 165 250 / 70%), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(96 165 250 / 70%),
+    transparent
+  );
 }
 
 .login-shell {
@@ -467,7 +489,7 @@ async function submit() {
 }
 
 .metric-value {
-  font-family: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
   font-size: 24px;
   font-weight: 600;
 }
@@ -647,7 +669,12 @@ async function submit() {
 .button-shine {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 25%), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 25%),
+    transparent
+  );
   transform: translateX(-100%);
   transition: transform 0.7s ease;
 }
