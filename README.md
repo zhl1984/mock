@@ -159,7 +159,25 @@ src/
 - 页面文案通过国际化语言包管理；颜色、间距和字号使用设计令牌或 CSS 变量。
 - 代码应覆盖加载、空数据、无权限和请求失败等状态；复杂工具函数与 composable 应补充必要测试。
 - 不使用忽略类型、关闭检查规则、吞掉异常或硬编码模拟数据等方式掩盖问题；未执行的检查不得声称通过。
-- Git 提交信息遵循 Conventional Commits，例如 `feat:`、`fix:`、`refactor:` 和 `docs:`。
+- Git 提交信息遵循下方的 Conventional Commits 约定。
+
+### Git 提交信息约定
+
+提交标题格式为 `type(scope): subject`，其中 `scope` 可选，`subject` 应简洁说明本次变更目的。提交信息使用小写英文前缀，避免使用无意义的 `update`、`修改` 等描述。
+
+| 前缀        | 使用场景                           | 示例                                         |
+| ----------- | ---------------------------------- | -------------------------------------------- |
+| `feat:`     | 新增功能或用户可见能力             | `feat(dataset): add dataset store`           |
+| `fix:`      | 修复缺陷或错误行为                 | `fix(auth): refresh user after cookie login` |
+| `refactor:` | 重构代码但不改变既有功能           | `refactor(utils): simplify tree traversal`   |
+| `docs:`     | 仅修改文档                         | `docs: add frontend conventions`             |
+| `style:`    | 仅调整格式、空白或样式，不改变逻辑 | `style: format source files`                 |
+| `test:`     | 新增或修改测试                     | `test(utils): cover tree filtering`          |
+| `chore:`    | 工具链、依赖或工程配置维护         | `chore: update eslint config`                |
+| `build:`    | 构建脚本或打包配置变更             | `build: adjust vite target`                  |
+| `ci:`       | 持续集成流程变更                   | `ci: run type check in pipeline`             |
+
+一次提交应尽量只包含一个明确目的；需求实现、无关重构和大范围格式化不要混在同一提交中。
 
 ### 需求文档约定
 
