@@ -12,7 +12,7 @@ const USER: MemberInfo | null = import.meta.env.DEV ? {
   email: '18012345678@163.com',
   roleId: 1,
   roleCode: 'ADMIN',
-  roleName: 'ADMIN',
+  roleName: '管理员',
   status: 1
 } : null
 
