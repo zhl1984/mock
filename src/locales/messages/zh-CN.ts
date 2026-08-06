@@ -54,6 +54,42 @@ export default {
       title: "数据集加载失败",
       description: "暂时无法获取数据集列表，请稍后重试。",
     },
+    create: {
+      title: "创建数据集",
+      description: "填写基本信息并选择文件，其余技术信息由系统解析。",
+      fields: {
+        name: "数据集名称",
+        description: "数据集说明",
+        type: "数据类型",
+        file: "上传数据文件",
+      },
+      placeholders: {
+        name: "请输入数据集名称",
+        description: "请输入数据集说明",
+        type: "请选择数据类型",
+      },
+      types: {
+        pointCloud: "3D 点云",
+        dicom: "DICOM",
+      },
+      upload: {
+        select: "选择文件",
+        hint: "仅选择 1 个文件；系统将在创建后解析文件格式、样本数量、大小和数据结构。",
+      },
+      validation: {
+        name: "请输入数据集名称",
+        type: "请选择数据类型",
+        file: "请选择数据文件",
+      },
+      actions: {
+        cancel: "取消",
+        submit: "上传并创建",
+      },
+      feedback: {
+        success: "数据集创建成功",
+        error: "数据集创建失败，请稍后重试",
+      },
+    },
   },
   navigation: {
     groups: {

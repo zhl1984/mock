@@ -20,6 +20,12 @@
 
 现有 API 缺少版本、项目引用和样本数字段，本期分别展示固定值 `1.0.0`、`0` 和 `0`。这些展示值只存在于页面展示模型，不写回 API 或 store。
 
+## 创建数据集
+
+页面专属 `CreateDataset` 组件同时封装创建按钮与 Modal，内部管理表单、单文件选择和提交状态。名称、类型和文件必填，说明可选；类型仅提供 `3d-point-cloud` 和 `dicom`。Upload 阻止自动上传，本期文件不进入 API 入参。
+
+提交时组件直接调用 `createDatasetApi`，以 `dataset-${Date.now()}` 生成 `code`，并将 `status` 固定为 `enabled`。成功后组件重置并关闭弹窗、展示成功提示并触发 `created`；列表页面收到事件后调用 dataset store 的 `refresh()`。失败时保留弹窗与输入，允许用户重试。
+
 ## 状态与异常
 
 - 首次加载：通过 Ant Design Vue `Table` 的 `loading` 属性展示加载状态。

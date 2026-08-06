@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
-import type { TableColumnsType } from "ant-design-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
+import { message, type TableColumnsType } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
 import { useDatasetStore } from "@/stores/dataset";
+import CreateDataset from "@/views/dataset-management/components/CreateDataset.vue";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 import {
   buildDatasetDisplayRows,
@@ -70,6 +71,15 @@ const paginatedRows = computed(() =>
 );
 const isSearching = computed(() => Boolean(keyword.value.trim()));
 
+/** 创建成功后刷新 store 列表，使新数据立即出现在当前页面。 */
+async function handleDatasetCreated(): Promise<void> {
+  try {
+    await datasetStore.refresh();
+  } catch {
+    message.error(t("datasetManagement.error.description"));
+  }
+}
+
 /** 更新当前页，保持分页状态由页面统一管理。 */
 function handlePageChange(page: number, nextPageSize: number): void {
   currentPage.value = page;
@@ -126,34 +136,42 @@ watch(
           </p>
         </div>
 
-        <a-button type="primary">
-          <template #icon>
-            <PlusOutlined />
-          </template>
-          {{ t("datasetManagement.actions.create") }}
-        </a-button>
+        <CreateDataset @created="handleDatasetCreated" />
       </div>
     </a-card>
 
     <a-card :bordered="false" class="dataset-management__content">
       <div class="dataset-management__toolbar flex-between gap-16 pd-16">
-        <a-input v-model:value="keyword" :placeholder="t('datasetManagement.searchPlaceholder')" allow-clear
-          class="dataset-management__search">
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('datasetManagement.searchPlaceholder')"
+          allow-clear
+          class="dataset-management__search"
+        >
           <template #prefix>
             <SearchOutlined />
           </template>
         </a-input>
       </div>
 
-      <a-table :columns="columns" :data-source="paginatedRows" :loading="datasetStore.status === 'loading'"
-        :pagination="false" :scroll="{ x: 970 }" row-key="id">
+      <a-table
+        :columns="columns"
+        :data-source="paginatedRows"
+        :loading="datasetStore.status === 'loading'"
+        :pagination="false"
+        :scroll="{ x: 970 }"
+        row-key="id"
+      >
         <template #emptyText>
-          <a-empty :description="t(
-            isSearching
-              ? 'datasetManagement.empty.search'
-              : 'datasetManagement.empty.default',
-          )
-            " />
+          <a-empty
+            :description="
+              t(
+                isSearching
+                  ? 'datasetManagement.empty.search'
+                  : 'datasetManagement.empty.default',
+              )
+            "
+          />
         </template>
 
         <template #bodyCell="{ column, record }">
@@ -188,10 +206,17 @@ watch(
         </template>
       </a-table>
 
-      <div v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
-        class="dataset-management__pagination flex justify-end pd-16">
-        <a-pagination :current="currentPage" :page-size="pageSize" :show-size-changer="false"
-          :total="filteredRows.length" @change="handlePageChange" />
+      <div
+        v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
+        class="dataset-management__pagination flex justify-end pd-16"
+      >
+        <a-pagination
+          :current="currentPage"
+          :page-size="pageSize"
+          :show-size-changer="false"
+          :total="filteredRows.length"
+          @change="handlePageChange"
+        />
       </div>
     </a-card>
   </section>
@@ -266,7 +291,6 @@ watch(
 
 @media (width <=768px) {
   .dataset-management {
-
     &__hero .flex-between,
     &__toolbar {
       align-items: stretch;
