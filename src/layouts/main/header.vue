@@ -2,12 +2,14 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
-import { LogoutOutlined, UserOutlined } from "@ant-design/icons-vue";
+import {
+  DownOutlined,
+  LogoutOutlined,
+  UserOutlined,
+} from "@ant-design/icons-vue";
 import { storeToRefs } from "pinia";
 
 import { logoutApi } from "@/api/auth";
-import sunIcon from "@/assets/icons/sun.svg";
-import moonIcon from "@/assets/icons/moon.svg";
 import { i18n } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
 import { useUserStore } from "@/stores/user";
@@ -68,21 +70,12 @@ async function handleLogout() {
     <a-tooltip :title="themeToggleLabel">
       <a-button
         :aria-label="themeToggleLabel"
-        class="main-header__theme-toggle"
+        class="main-header__theme-toggle flex-center"
         shape="circle"
         type="text"
         @click="handleToggleTheme"
       >
-        <template #icon>
-          <span
-            aria-hidden="true"
-            class="main-header__theme-icon"
-            :style="{
-              maskImage: `url(${isDark ? sunIcon : moonIcon})`,
-              WebkitMaskImage: `url(${isDark ? sunIcon : moonIcon})`,
-            }"
-          ></span>
-        </template>
+        <dm-icon-font :name="isDark ? 'sun' : 'moon'" />
       </a-button>
     </a-tooltip>
 
@@ -132,19 +125,6 @@ async function handleLogout() {
     flex: 0 0 auto;
     color: var(--dm-text);
     font-size: 20px;
-  }
-
-  &__theme-icon {
-    display: block;
-    width: 1em;
-    height: 1em;
-    background-color: currentColor;
-    mask-position: center;
-    mask-repeat: no-repeat;
-    mask-size: contain;
-    -webkit-mask-position: center;
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-size: contain;
   }
 
   &__user {
@@ -199,6 +179,12 @@ async function handleLogout() {
   &__user-role {
     color: var(--dm-text-3);
     font-size: 12px;
+  }
+
+  &__user-arrow {
+    flex: 0 0 auto;
+    color: var(--dm-text-3);
+    font-size: 11px;
   }
 }
 </style>
