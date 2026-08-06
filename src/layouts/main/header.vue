@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import {
-  DownOutlined,
   LogoutOutlined,
   UserOutlined,
 } from "@ant-design/icons-vue";

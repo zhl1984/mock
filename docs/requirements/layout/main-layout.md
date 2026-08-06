@@ -31,13 +31,13 @@
 
 - `index.vue` 在 `.main-layout` 上声明 `--main-header-height: 64px`，不在 JavaScript 中维护布局高度。
 - CSS 自定义属性由主布局继承到 `header.vue` 和 `asider.vue`，两个子组件不接收高度 props。
-- `asider.vue` 内部维护侧边栏折叠状态、展开宽度 `192px` 和收起宽度 `80px`。
+- `asider.vue` 内部维护侧边栏折叠状态、展开宽度 `192px` 和收起宽度 `64px`。
 - 主题状态继续读取现有 `useThemeStore`，不新增状态模块。
 - 动态菜单继续复用 `getGroupedMenus` 和 `getActiveMenuPath`，不复制路由筛选或排序逻辑。
 - Logo 与菜单共同放在 `a-layout-sider` 内，直接复用 Sider 自带宽度过渡，避免重复实现动画。
 - Logo 内容显隐使用 `0.2s` 过渡动画。
 - 主布局的侧栏宽度、Header 高度和 Logo 高度统一使用像素值，不使用 `rem`。
-- 临时 Logo 标记 `SQ` 使用主题主色背景、白色文字和 `6px` 圆角，并保持 `48px × 48px` 尺寸。
+- 临时 Logo 标记 `SQ` 使用主题主色背景、白色文字和 `6px` 圆角，并保持 `40px × 40px` 尺寸。
 - 菜单图标展开时字号为 `18px`，侧栏收起时渐变至 `24px`。
 - 图标字号过渡使用 `0.3s cubic-bezier(0.2, 0, 0, 1)`，与 Ant Design Vue Sider/Menu 的慢速动画保持一致。
 

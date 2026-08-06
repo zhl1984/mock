@@ -9,7 +9,7 @@ import { getActiveMenuPath, getGroupedMenus } from "@/router";
 import { useThemeStore } from "@/stores/theme";
 
 const SIDER_WIDTH = 192;
-const SIDER_COLLAPSED_WIDTH = 80;
+const SIDER_COLLAPSED_WIDTH = 64;
 
 const route = useRoute();
 const router = useRouter();
@@ -122,9 +122,9 @@ function handleMenuSelect({ key }: { key: string | number }) {
 
   &__logo-mark {
     display: flex;
-    width: 48px;
-    height: 48px;
-    flex: 0 0 48px;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
     align-items: center;
     justify-content: center;
     border-radius: 6px;
@@ -160,6 +160,14 @@ function handleMenuSelect({ key }: { key: string | number }) {
   }
 
   &.ant-layout-sider-collapsed {
+    .main-asider__logo {
+      justify-content: center;
+      padding-inline: 0;
+      .main-asider__logo-title {
+        display: none;
+      }
+    }
+
     :deep(.ant-menu-item) {
       padding-inline: calc(50% - 16px);
       .ant-menu-item-icon {
