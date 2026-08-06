@@ -28,6 +28,7 @@ import Header from "./header.vue";
   &__right,
   &__content {
     min-height: 0;
+    background-color: var(--dm-bg-layout);
   }
 
   &__right {

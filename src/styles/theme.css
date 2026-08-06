@@ -45,7 +45,7 @@ html.theme-light {
   --dm-text-bg: #fff; /* 高亮背景文字 */
 
   /* 背景色：页面、内容容器、浮层、强调提示和遮罩。 */
-  --dm-bg-layout: #f5f5f5;
+  --dm-bg-layout: #f5f7fb;
   --dm-bg-container: #fff;
   --dm-bg-elevated: #fff;
   --dm-bg-spotlight: rgb(0 0 0 / 85%);

@@ -16,6 +16,45 @@ export default {
   common: {
     confirm: "确定",
   },
+  components: {
+    loading: {
+      tip: "加载中...",
+    },
+  },
+  datasetManagement: {
+    eyebrow: "项目生产",
+    title: "数据集",
+    recordCount: "{count} 条记录",
+    projectReferenceCount: "{count} 个",
+    description: "浏览数据资产目录；进入详情查看版本、项目引用和完整处理血缘。",
+    actions: {
+      create: "创建数据集",
+      archived: "查看归档数据集",
+      view: "查看",
+      retry: "重新加载",
+    },
+    searchPlaceholder: "搜索名称、说明或文件格式",
+    columns: {
+      dataset: "数据集",
+      version: "当前版本",
+      projectReference: "项目引用",
+      samples: "样本",
+      status: "状态",
+      detail: "详情",
+    },
+    status: {
+      enabled: "已就绪",
+      unknown: "未知",
+    },
+    empty: {
+      default: "暂无数据集",
+      search: "没有找到匹配的数据集",
+    },
+    error: {
+      title: "数据集加载失败",
+      description: "暂时无法获取数据集列表，请稍后重试。",
+    },
+  },
   navigation: {
     groups: {
       workspace: "工作台",

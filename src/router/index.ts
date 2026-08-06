@@ -103,7 +103,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/dataset-management",
     name: "dataset-management",
-    component: notFoundComponent,
+    component: () => import("@/views/dataset-management/index.vue"),
     meta: {
       layout: "main",
       menu: true,
