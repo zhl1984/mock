@@ -50,7 +50,7 @@ function handleMenuSelect({ key }: { key: string | number }) {
     :width="SIDER_WIDTH"
   >
     <div class="main-asider__logo">
-      <span class="main-asider__logo-mark">SQ</span>
+      <span class="main-asider__logo-mark font-xl">SQ</span>
       <span class="main-asider__logo-title" :class="{ 'is-hidden': collapsed }">
         {{ $t("app.title") }}
       </span>
@@ -96,7 +96,6 @@ function handleMenuSelect({ key }: { key: string | number }) {
 
 <style scoped lang="less">
 .main-asider {
-  border-right: 1px solid var(--dm-border-2);
   background-color: var(--dm-bg-container);
   box-shadow: var(--main-layout-shadow);
   z-index: 2;
@@ -114,7 +113,6 @@ function handleMenuSelect({ key }: { key: string | number }) {
     align-items: center;
     gap: 10px;
     padding: 0 16px;
-    border-bottom: 1px solid var(--dm-border-2);
     box-shadow: var(--main-layout-shadow);
     color: var(--dm-text);
     overflow: hidden;
@@ -131,7 +129,6 @@ function handleMenuSelect({ key }: { key: string | number }) {
     background: var(--dm-primary);
     color: var(--dm-text-bg);
     font-weight: 700;
-    font-size: 20px;
   }
 
   &__logo-title {

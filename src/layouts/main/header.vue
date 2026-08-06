@@ -2,10 +2,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
-import {
-  LogoutOutlined,
-  UserOutlined,
-} from "@ant-design/icons-vue";
+import { LogoutOutlined, UserOutlined } from "@ant-design/icons-vue";
 import { storeToRefs } from "pinia";
 
 import { logoutApi } from "@/api/auth";
@@ -69,7 +66,7 @@ async function handleLogout() {
     <a-tooltip :title="themeToggleLabel">
       <a-button
         :aria-label="themeToggleLabel"
-        class="main-header__theme-toggle flex-center"
+        class="main-header__theme-toggle flex-center font-xl"
         shape="circle"
         type="text"
         @click="handleToggleTheme"
@@ -87,8 +84,10 @@ async function handleLogout() {
         </a-avatar>
 
         <span class="main-header__user-text">
-          <span class="main-header__user-name">{{ displayName }}</span>
-          <span class="main-header__user-role">{{ displayRole }}</span>
+          <span class="main-header__user-name font-base">{{
+            displayName
+          }}</span>
+          <span class="main-header__user-role font-xs">{{ displayRole }}</span>
         </span>
       </button>
 
@@ -114,7 +113,6 @@ async function handleLogout() {
   justify-content: flex-end;
   gap: 12px;
   padding: 0 20px;
-  border-bottom: 1px solid var(--dm-border-2);
   background-color: var(--dm-bg-container);
   box-shadow: var(--main-layout-shadow);
   line-height: normal;
@@ -123,7 +121,6 @@ async function handleLogout() {
   &__theme-toggle {
     flex: 0 0 auto;
     color: var(--dm-text);
-    font-size: 20px;
   }
 
   &__user {
@@ -171,13 +168,11 @@ async function handleLogout() {
 
   &__user-name {
     color: var(--dm-text);
-    font-size: 14px;
     font-weight: 500;
   }
 
   &__user-role {
     color: var(--dm-text-3);
-    font-size: 12px;
   }
 
   &__user-arrow {
