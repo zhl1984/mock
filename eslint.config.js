@@ -14,6 +14,7 @@ export default tseslint.config(
       "backup/**",
       ".vscode/**",
       "public/**",
+      "src/assets/iconfont/iconfont.js",
       "**/vite-env.d.ts",
       "auto-imports.d.ts",
       "auto-imports-components.d.ts",

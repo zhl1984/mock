@@ -2,6 +2,17 @@ export default {
   app: {
     title: "数清标注平台",
   },
+  header: {
+    theme: {
+      switchToLight: "切换为浅色主题",
+      switchToDark: "切换为深色主题",
+    },
+    user: {
+      unknownName: "未知用户",
+      unknownRole: "未知角色",
+      logout: "退出登录",
+    },
+  },
   common: {
     confirm: "确定",
   },

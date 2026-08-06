@@ -23,8 +23,9 @@ declare module 'vue' {
     AMenu: typeof import('ant-design-vue/es')['Menu']
     AMenuItem: typeof import('ant-design-vue/es')['MenuItem']
     AMenuItemGroup: typeof import('ant-design-vue/es')['MenuItemGroup']
-    AModal: typeof import('ant-design-vue/es')['Modal']
     AResult: typeof import('ant-design-vue/es')['Result']
+    ATooltip: typeof import('ant-design-vue/es')['Tooltip']
+    IconFont: typeof import('./../components/IconFont.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
   }
