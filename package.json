@@ -13,7 +13,8 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prepare": "husky"
   },
   "dependencies": {
     "@uppy/core": "5.2.0",
@@ -39,8 +40,10 @@
     "eslint-config-prettier": "10.1.1",
     "eslint-plugin-vue": "10.0.0",
     "globals": "16.0.0",
+    "husky": "9.1.7",
     "jsdom": "30.0.1",
     "less": "4.2.2",
+    "lint-staged": "17.3.0",
     "prettier": "3.5.3",
     "terser": "5.39.0",
     "typescript": "5.8.2",
@@ -56,5 +59,8 @@
   },
   "resolutions": {
     "keyv": "4.5.4"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,vue,json,less,css,md}": "prettier --write"
   }
 }
