@@ -11,6 +11,31 @@ export default {
       unknownName: "未知用户",
       unknownRole: "未知角色",
       logout: "退出登录",
+      uploadTasks: "上传任务（{count}）",
+    },
+    upload: {
+      title: "上传任务",
+      empty: "暂无上传任务",
+      status: {
+        queued: "等待上传",
+        uploading: "上传中",
+        paused: "已暂停",
+        error: "上传失败",
+        needsFile: "等待重新选择原文件",
+        completed: "已完成",
+        cancelled: "已取消",
+      },
+      actions: {
+        pause: "暂停",
+        resume: "继续",
+        retry: "重试",
+        cancel: "取消任务",
+        reselect: "重新选择原文件",
+      },
+      feedback: {
+        mismatch: "所选文件与原上传文件不一致，请重新选择",
+        retryFailed: "任务重试失败，请稍后再试",
+      },
     },
   },
   common: {
