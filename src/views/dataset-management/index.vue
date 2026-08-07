@@ -86,6 +86,15 @@ function handlePageChange(page: number, nextPageSize: number): void {
   pageSize.value = nextPageSize;
 }
 
+/** 格式化分页范围和总数，帮助用户确认当前查看的数据区间。 */
+function formatPaginationTotal(total: number, range: [number, number]): string {
+  return t("datasetManagement.paginationTotal", {
+    end: range[1],
+    start: range[0],
+    total,
+  });
+}
+
 /** 将接口状态转换为用户可读的国际化状态文案。 */
 function getStatusText(status: string): string {
   return status === "enabled"
@@ -142,36 +151,23 @@ watch(
 
     <a-card :bordered="false" class="dataset-management__content">
       <div class="dataset-management__toolbar flex-between gap-16 pd-16">
-        <a-input
-          v-model:value="keyword"
-          :placeholder="t('datasetManagement.searchPlaceholder')"
-          allow-clear
-          class="dataset-management__search"
-        >
+        <a-input v-model:value="keyword" :placeholder="t('datasetManagement.searchPlaceholder')" allow-clear
+          class="dataset-management__search">
           <template #prefix>
             <SearchOutlined />
           </template>
         </a-input>
       </div>
 
-      <a-table
-        :columns="columns"
-        :data-source="paginatedRows"
-        :loading="datasetStore.status === 'loading'"
-        :pagination="false"
-        :scroll="{ x: 970 }"
-        row-key="id"
-      >
+      <a-table :columns="columns" :data-source="paginatedRows" :loading="datasetStore.status === 'loading'"
+        :pagination="false" :scroll="{ x: 970 }" row-key="id">
         <template #emptyText>
-          <a-empty
-            :description="
-              t(
-                isSearching
-                  ? 'datasetManagement.empty.search'
-                  : 'datasetManagement.empty.default',
-              )
-            "
-          />
+          <a-empty :description="t(
+            isSearching
+              ? 'datasetManagement.empty.search'
+              : 'datasetManagement.empty.default',
+          )
+            " />
         </template>
 
         <template #bodyCell="{ column, record }">
@@ -206,17 +202,10 @@ watch(
         </template>
       </a-table>
 
-      <div
-        v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
-        class="dataset-management__pagination flex justify-end pd-16"
-      >
-        <a-pagination
-          :current="currentPage"
-          :page-size="pageSize"
-          :show-size-changer="false"
-          :total="filteredRows.length"
-          @change="handlePageChange"
-        />
+      <div v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
+        class="dataset-management__pagination flex justify-end pd-16">
+        <a-pagination :current="currentPage" :page-size="pageSize" :show-size-changer="false"
+          :show-total="formatPaginationTotal" :total="filteredRows.length" @change="handlePageChange" />
       </div>
     </a-card>
   </section>
@@ -291,6 +280,7 @@ watch(
 
 @media (width <=768px) {
   .dataset-management {
+
     &__hero .flex-between,
     &__toolbar {
       align-items: stretch;

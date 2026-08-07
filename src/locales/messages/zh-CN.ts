@@ -50,6 +50,7 @@ export default {
     eyebrow: "项目生产",
     title: "数据集",
     recordCount: "{count} 条记录",
+    paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     projectReferenceCount: "{count} 个",
     description: "浏览数据资产目录；进入详情查看版本、项目引用和完整处理血缘。",
     actions: {
