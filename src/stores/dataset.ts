@@ -2,15 +2,7 @@ import { readonly, ref } from "vue";
 
 import { defineStore } from "pinia";
 
-import {
-  createDatasetApi,
-  deleteDatasetApi,
-  getDatasetListApi,
-  updateDatasetApi,
-  type Dataset,
-  type DatasetInput,
-  type DatasetUpdate,
-} from "@/api/dataset";
+import { getDatasetListApi, type Dataset } from "@/api/dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
 
@@ -53,37 +45,13 @@ export const useDatasetStore = defineStore("dataset", () => {
     await initialize();
   }
 
-  /** 新增数据集并刷新全局列表。 */
-  async function createDataset(input: DatasetInput): Promise<void> {
-    await createDatasetApi(input);
-    await refresh();
-  }
-
-  /** 修改数据集并刷新全局列表。 */
-  async function updateDataset(
-    id: string,
-    input: DatasetUpdate,
-  ): Promise<void> {
-    await updateDatasetApi(id, input);
-    await refresh();
-  }
-
-  /** 删除数据集并刷新全局列表。 */
-  async function deleteDataset(id: string): Promise<void> {
-    await deleteDatasetApi(id);
-    await refresh();
-  }
-
   // 获取 store 即开始懒加载，业务组件只需等待 initialized 状态。
   void initialize().catch(() => undefined);
 
   return {
-    createDataset,
     datasets: readonly(datasets),
-    deleteDataset,
     initialize,
     refresh,
     status: readonly(status),
-    updateDataset,
   };
 });

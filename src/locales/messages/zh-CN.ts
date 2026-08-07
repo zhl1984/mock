@@ -11,10 +11,111 @@ export default {
       unknownName: "未知用户",
       unknownRole: "未知角色",
       logout: "退出登录",
+      uploadTasks: "上传任务（{count}）",
+    },
+    upload: {
+      title: "上传任务",
+      empty: "暂无上传任务",
+      status: {
+        queued: "等待上传",
+        uploading: "上传中",
+        paused: "已暂停",
+        error: "上传失败",
+        needsFile: "等待重新选择原文件",
+        completed: "已完成",
+        cancelled: "已取消",
+      },
+      actions: {
+        pause: "暂停",
+        resume: "继续",
+        retry: "重试",
+        cancel: "取消任务",
+        reselect: "重新选择原文件",
+      },
+      feedback: {
+        mismatch: "所选文件与原上传文件不一致，请重新选择",
+        retryFailed: "任务重试失败，请稍后再试",
+      },
     },
   },
   common: {
     confirm: "确定",
+  },
+  components: {
+    loading: {
+      tip: "加载中...",
+    },
+  },
+  datasetManagement: {
+    eyebrow: "项目生产",
+    title: "数据集",
+    recordCount: "{count} 条记录",
+    paginationTotal: "第 {start}-{end} 条，共 {total} 条",
+    projectReferenceCount: "{count} 个",
+    description: "浏览数据资产目录；进入详情查看版本、项目引用和完整处理血缘。",
+    actions: {
+      create: "创建数据集",
+      archived: "查看归档数据集",
+      view: "查看",
+      retry: "重新加载",
+    },
+    searchPlaceholder: "搜索名称、说明或文件格式",
+    columns: {
+      dataset: "数据集",
+      version: "当前版本",
+      projectReference: "项目引用",
+      samples: "样本",
+      status: "状态",
+      detail: "详情",
+    },
+    status: {
+      enabled: "已就绪",
+      unknown: "未知",
+    },
+    empty: {
+      default: "暂无数据集",
+      search: "没有找到匹配的数据集",
+    },
+    error: {
+      title: "数据集加载失败",
+      description: "暂时无法获取数据集列表，请稍后重试。",
+    },
+    create: {
+      title: "创建数据集",
+      description: "填写基本信息并选择文件，其余技术信息由系统解析。",
+      fields: {
+        name: "数据集名称",
+        description: "数据集说明",
+        type: "数据类型",
+        file: "上传数据文件",
+      },
+      placeholders: {
+        name: "请输入数据集名称",
+        description: "请输入数据集说明",
+        type: "请选择数据类型",
+      },
+      types: {
+        pointCloud: "3D 点云",
+        dicom: "DICOM",
+      },
+      upload: {
+        select: "选择文件",
+        hint: "仅选择 1 个文件；系统将在创建后解析文件格式、样本数量、大小和数据结构。",
+      },
+      validation: {
+        name: "请输入数据集名称",
+        type: "请选择数据类型",
+        file: "请选择数据文件",
+      },
+      actions: {
+        cancel: "取消",
+        submit: "上传并创建",
+      },
+      feedback: {
+        success: "数据集创建成功",
+        error: "数据集创建失败，请稍后重试",
+      },
+    },
   },
   navigation: {
     groups: {
