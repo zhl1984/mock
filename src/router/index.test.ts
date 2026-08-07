@@ -69,6 +69,17 @@ describe("getRoutesForUser", () => {
       "member-management",
     ]);
   });
+
+  it("maps dataset management to its own page instead of the 404 placeholder", () => {
+    const routes = getRoutesForUser(user);
+    const datasetRoute = routes.find(
+      (route) => route.name === "dataset-management",
+    );
+    const placeholderRoute = routes.find((route) => route.name === "workbench");
+
+    expect(datasetRoute?.component).toBeDefined();
+    expect(datasetRoute?.component).not.toBe(placeholderRoute?.component);
+  });
 });
 
 describe("getGroupedMenus", () => {

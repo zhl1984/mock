@@ -2,13 +2,20 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
-import { LogoutOutlined, UserOutlined } from "@ant-design/icons-vue";
+import {
+  CloudUploadOutlined,
+  LogoutOutlined,
+  UserOutlined,
+} from "@ant-design/icons-vue";
 import { storeToRefs } from "pinia";
 
 import { logoutApi } from "@/api/auth";
+import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
 import { useUserStore } from "@/stores/user";
+
+import UploadTasksModal from "./components/UploadTasksModal.vue";
 
 const router = useRouter();
 const themeStore = useThemeStore();
@@ -16,6 +23,8 @@ const userStore = useUserStore();
 const { isDark } = storeToRefs(themeStore);
 const { user } = storeToRefs(userStore);
 const isLoggingOut = ref(false);
+const uploadTasksOpen = ref(false);
+const { unfinishedCount } = useUpload();
 
 const displayName = computed(
   () =>
@@ -77,11 +86,17 @@ async function handleLogout() {
 
     <a-dropdown placement="bottomRight" :trigger="['click']">
       <button class="main-header__user" type="button">
-        <a-avatar class="main-header__avatar">
-          <template #icon>
-            <UserOutlined />
-          </template>
-        </a-avatar>
+        <a-badge
+          :count="unfinishedCount"
+          :offset="[-2, 2]"
+          :overflow-count="99"
+        >
+          <a-avatar class="main-header__avatar">
+            <template #icon>
+              <UserOutlined />
+            </template>
+          </a-avatar>
+        </a-badge>
 
         <span class="main-header__user-text">
           <span class="main-header__user-name font-base">{{
@@ -94,6 +109,14 @@ async function handleLogout() {
       <template #overlay>
         <a-menu>
           <a-menu-item
+            v-if="unfinishedCount > 0"
+            key="upload-tasks"
+            @click="uploadTasksOpen = true"
+          >
+            <CloudUploadOutlined />
+            {{ $t("header.user.uploadTasks", { count: unfinishedCount }) }}
+          </a-menu-item>
+          <a-menu-item
             key="logout"
             :disabled="isLoggingOut"
             @click="handleLogout"
@@ -104,6 +127,8 @@ async function handleLogout() {
         </a-menu>
       </template>
     </a-dropdown>
+
+    <UploadTasksModal v-model:open="uploadTasksOpen" />
   </a-layout-header>
 </template>
 

@@ -13,9 +13,13 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prepare": "husky"
   },
   "dependencies": {
+    "@uppy/core": "5.2.0",
+    "@uppy/golden-retriever": "5.2.1",
+    "@uppy/tus": "5.1.1",
     "ant-design-vue": "4.2.6",
     "axios": "1.8.4",
     "lodash-es": "4.17.21",
@@ -36,16 +40,27 @@
     "eslint-config-prettier": "10.1.1",
     "eslint-plugin-vue": "10.0.0",
     "globals": "16.0.0",
-    "jsdom": "^30.0.1",
+    "husky": "9.1.7",
+    "jsdom": "30.0.1",
     "less": "4.2.2",
+    "lint-staged": "17.3.0",
     "prettier": "3.5.3",
     "terser": "5.39.0",
     "typescript": "5.8.2",
     "typescript-eslint": "8.26.0",
     "unplugin-vue-components": "28.4.1",
     "vite": "6.2.2",
-    "vitest": "^4.1.10",
+    "vitest": "4.1.10",
     "vue-eslint-parser": "10.1.1",
     "vue-tsc": "2.2.8"
+  },
+  "overrides": {
+    "keyv": "4.5.4"
+  },
+  "resolutions": {
+    "keyv": "4.5.4"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,vue,json,less,css,md}": "prettier --write"
   }
 }
