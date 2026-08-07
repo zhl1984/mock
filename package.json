@@ -50,5 +50,11 @@
     "vitest": "4.1.10",
     "vue-eslint-parser": "10.1.1",
     "vue-tsc": "2.2.8"
+  },
+  "overrides": {
+    "keyv": "4.5.4"
+  },
+  "resolutions": {
+    "keyv": "4.5.4"
   }
 }
