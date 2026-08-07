@@ -38,6 +38,8 @@ export type MenuGroup = {
 type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 
 const notFoundComponent = () => import("@/views/not-found/index.vue");
+const memberManagementComponent = () =>
+  import("@/views/member-management/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
   // {
@@ -241,7 +243,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/member-management",
     name: "member-management",
-    component: notFoundComponent,
+    component: memberManagementComponent,
     meta: {
       layout: "main",
       menu: true,
