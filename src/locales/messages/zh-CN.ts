@@ -161,6 +161,7 @@ export default {
     description: "维护面向人工质检的质量方案。",
     descriptionEmpty: "暂无方案描述",
     recordCount: "{count} 条记录",
+    paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     levelCount: "{count} 级",
     stageThreePending: "将在阶段 3 开放此操作",
     search: {
@@ -197,6 +198,7 @@ export default {
       createTitle: "新建质量方案",
       viewTitle: "质量方案详情",
       editTitle: "编辑质量方案",
+      description: "逐级约定检查范围、人员分配、返修和放行责任。",
     },
     form: {
       name: "质量方案名称",
@@ -205,7 +207,7 @@ export default {
       descriptionPlaceholder: "请输入质量方案描述",
       levelsTitle: "质检层级与顺序",
       levelsDescription:
-        "每一级独立配置检查范围与人员分配；按层级顺序逐级执行。",
+        "每一级独立配置检查范围与人员分配；交叉质检员共享同一份抽样，全部通过才进入下一层。",
       levelName: "层级名称",
       levelNamePlaceholder: "请输入层级名称",
       scope: "检查范围",
