@@ -148,7 +148,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/label-management",
     name: "label-management",
-    component: notFoundComponent,
+    component: () => import("@/views/label-management/index.vue"),
     meta: {
       layout: "main",
       menu: true,
