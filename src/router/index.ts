@@ -178,7 +178,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/quality-plan",
     name: "quality-plan",
-    component: notFoundComponent,
+    component: () => import("@/views/quality-plan/index.vue"),
     meta: {
       layout: "main",
       menu: true,
