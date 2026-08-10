@@ -141,6 +141,15 @@ function handleRetry() {
   void loadQualityPlans();
 }
 
+/** 格式化分页范围和总数，保持与数据集管理列表一致。 */
+function formatPaginationTotal(totalCount: number, range: [number, number]) {
+  return t("qualityPlan.paginationTotal", {
+    end: range[1],
+    start: range[0],
+    total: totalCount,
+  });
+}
+
 /** 打开新建弹窗，表单由弹窗组件生成默认层级。 */
 function handleCreate() {
   modalMode.value = "create";
@@ -358,12 +367,13 @@ onMounted(() => {
         </a-table>
 
         <div
-          v-if="total > pageSize"
-          class="quality-plan-pagination flex justify-end m-t-16"
+          v-if="total > 0 && !loading"
+          class="quality-plan-pagination flex justify-end pd-16"
         >
           <a-pagination
             :current="currentPage"
             :page-size="pageSize"
+            :show-total="formatPaginationTotal"
             :total="total"
             :show-size-changer="false"
             @change="handlePageChange"
@@ -392,6 +402,10 @@ onMounted(() => {
 .quality-plan-summary-card,
 .quality-plan-data-card {
   background: var(--dm-bg-container);
+}
+
+.quality-plan-pagination {
+  border-top: 1px solid var(--dm-border-2);
 }
 
 .quality-plan-summary {

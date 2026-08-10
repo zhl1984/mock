@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { Modal } from "ant-design-vue";
 import type { FormInstance, RuleObject } from "ant-design-vue";
+import { DeleteOutlined } from "@ant-design/icons-vue";
 
 import {
   QUALITY_PLAN_SCOPE_OPTIONS,
@@ -53,13 +54,15 @@ const submitText = computed(() =>
     : t("qualityPlan.actions.createSubmit"),
 );
 
-/** 创建表单默认层级，保持原型中的初检和全量检查初始值。 */
-function createDefaultLevel(): QualityPlanLevel {
+/** 创建表单默认层级；首级使用初检，追加层级使用当前顺序名称。 */
+function createDefaultLevel(
+  name = t("qualityPlan.level.defaultName"),
+): QualityPlanLevel {
   draftLevelSequence += 1;
 
   return {
     id: `quality-plan-draft-level-${Date.now()}-${draftLevelSequence}`,
-    name: t("qualityPlan.level.defaultName"),
+    name,
     scope: "full",
     sampleRate: 100,
     executionMode: "single",
@@ -140,7 +143,10 @@ function handleAddLevel() {
     return;
   }
 
-  formModel.value.levels.push(createDefaultLevel());
+  const nextLevel = formModel.value.levels.length + 1;
+  formModel.value.levels.push(
+    createDefaultLevel(t("qualityPlan.level.title", { level: nextLevel })),
+  );
 }
 
 /** 删除层级前二次确认，并保证方案始终至少保留一级。 */
@@ -201,6 +207,9 @@ async function handleSubmit() {
     @update:open="emit('update:open', $event)"
   >
     <a-spin :spinning="detailLoading">
+      <div class="quality-plan-modal-description m-b-16">
+        {{ $t("qualityPlan.modal.description") }}
+      </div>
       <a-form
         v-if="!detailLoading"
         ref="formRef"
@@ -210,7 +219,7 @@ async function handleSubmit() {
         :scroll-to-first-error="true"
       >
         <a-row :gutter="16">
-          <a-col :span="10">
+          <a-col :span="24">
             <a-form-item
               :label="$t('qualityPlan.form.name')"
               name="name"
@@ -228,14 +237,14 @@ async function handleSubmit() {
               />
             </a-form-item>
           </a-col>
-          <a-col :span="14">
+          <a-col :span="24">
             <a-form-item
               :label="$t('qualityPlan.form.description')"
               name="description"
             >
               <a-textarea
                 v-model:value="formModel.description"
-                :auto-size="{ minRows: 1, maxRows: 3 }"
+                :rows="2"
                 :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
               />
             </a-form-item>
@@ -266,15 +275,20 @@ async function handleSubmit() {
             {{ $t("qualityPlan.level.title", { level: index + 1 }) }}
           </template>
           <template #extra>
-            <a-button
+            <a-tooltip
               v-if="!isReadonly"
-              type="text"
-              danger
-              :disabled="formModel.levels.length <= 1"
-              @click="handleRemoveLevel(index)"
+              :title="$t('qualityPlan.actions.removeLevel')"
             >
-              {{ $t("qualityPlan.actions.removeLevel") }}
-            </a-button>
+              <a-button
+                type="text"
+                danger
+                :disabled="formModel.levels.length <= 1"
+                :aria-label="$t('qualityPlan.actions.removeLevel')"
+                @click="handleRemoveLevel(index)"
+              >
+                <template #icon><DeleteOutlined /></template>
+              </a-button>
+            </a-tooltip>
           </template>
 
           <a-row :gutter="16">
@@ -326,7 +340,7 @@ async function handleSubmit() {
                   :min="1"
                   :max="100"
                   :precision="0"
-                  :disabled="level.scope === 'full'"
+                  :disabled="isReadonly || level.scope === 'full'"
                 >
                   <template #addonAfter>%</template>
                 </a-input-number>
@@ -391,6 +405,11 @@ async function handleSubmit() {
 <style scoped lang="less">
 .quality-plan-level-heading {
   align-items: flex-start;
+}
+
+.quality-plan-modal-description {
+  color: var(--dm-text-3);
+  line-height: 1.5;
 }
 
 .quality-plan-section-title {
