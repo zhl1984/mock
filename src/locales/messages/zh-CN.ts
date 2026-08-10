@@ -117,6 +117,12 @@ export default {
       },
     },
   },
+  labelManagement: {
+    eyebrow: "配置中心",
+    title: "标签管理",
+    description:
+      "统一维护本体、标签组、标签和标签属性，保持标签体系与配置中心下的其他模块命名一致。",
+  },
   navigation: {
     groups: {
       workspace: "工作台",
