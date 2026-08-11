@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, h, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 
-import type { TreeProps } from "ant-design-vue";
-import {
-  FolderOpenOutlined,
-  FolderOutlined,
-  TagOutlined,
-} from "@ant-design/icons-vue";
+import { message, Modal, type TreeProps } from "ant-design-vue";
+import { ExclamationCircleOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 
-import type { LabelGroupTreeNode, LabelTreeLeafNode } from "@/api/label";
-import { useLabelStore } from "@/stores/label";
+import {
+  deleteLabelTreeNodeApi,
+  type LabelGroupTreeNode,
+  type LabelTreeLeafNode,
+} from "@/api/label";
+import { type LabelTreeStoreNode, useLabelStore } from "@/stores/label";
 import { throttle } from "@/utils/lodash";
 import { deepFilter } from "@/utils/tree";
 
-import CreateLabelGroupModal from "./CreateLabelGroupModal.vue";
-import CreateLabelModal from "./CreateLabelModal.vue";
+import type { LabelModalMode } from "./create-label-group";
+import LabelGroupModal from "./LabelGroupModal.vue";
+import LabelModal from "./LabelModal.vue";
+import LabelTreeNode from "./LabelTreeNode.vue";
 
 type LabelNodeId = string | number;
 
@@ -31,14 +33,15 @@ const selectedKeys = ref<LabelNodeId[]>([]);
 const expandedKeysBeforeSearch = ref<LabelNodeId[]>([]);
 const loadFailed = ref(false);
 const currentTreeData = shallowRef(labelStore.tree);
-const createGroupVisible = ref(false);
-const createLabelVisible = ref(false);
+const groupModalVisible = ref(false);
+const labelModalVisible = ref(false);
+const groupModalMode = ref<LabelModalMode>("create");
+const labelModalMode = ref<LabelModalMode>("create");
+const groupModalNodeId = ref<LabelNodeId | null>(null);
+const labelModalNodeId = ref<LabelNodeId | null>(null);
 const canCreateLabel = computed(() => {
   const selectedId = selectedKeys.value[0];
-  return (
-    selectedId !== undefined &&
-    labelStore.mapping.get(selectedId)?.type === "group"
-  );
+  return selectedId !== undefined && labelStore.mapping.has(selectedId);
 });
 
 /** 节流过滤标签树，并在过滤回调中同步收集需要展开的分组。 */
@@ -91,23 +94,6 @@ async function initializePanel(): Promise<void> {
   }
 }
 
-/** 在只读树中按当前排序查找首个标签，不修改 store 数据。 */
-function findFirstLabelId(nodes: typeof labelStore.tree): LabelNodeId | null {
-  for (const node of nodes) {
-    if (node.type === "label") {
-      return node.id;
-    }
-
-    const childId = findFirstLabelId(node.children ?? []);
-
-    if (childId !== null) {
-      return childId;
-    }
-  }
-
-  return null;
-}
-
 /** 同步用户展开的分组；搜索期间的自动展开不覆盖原始展开快照。 */
 function handleExpand(keys: LabelNodeId[]): void {
   expandedKeys.value = keys;
@@ -123,48 +109,48 @@ const handleSelect: NonNullable<TreeProps["onSelect"]> = (keys, info) => {
   }
 
   selectedKeys.value = [node.id];
-  emit("select", node.type === "label" ? node.id : null);
+  emit("select", node.id);
 };
 
 /** 打开新增分组弹窗，当前选中节点由弹窗用于推导默认父级。 */
 function handleOpenCreateGroup(): void {
-  createGroupVisible.value = true;
+  groupModalMode.value = "create";
+  groupModalNodeId.value = selectedKeys.value[0] ?? null;
+  groupModalVisible.value = true;
 }
 
-/** 仅允许从当前选中的分组打开新增标签弹窗。 */
+/** 任意有效树节点都可作为新增标签默认所属分组的计算上下文。 */
 function handleOpenCreateLabel(): void {
   if (!canCreateLabel.value) {
     return;
   }
 
-  createLabelVisible.value = true;
+  labelModalMode.value = "create";
+  labelModalNodeId.value = selectedKeys.value[0] ?? null;
+  labelModalVisible.value = true;
 }
 
-/** 弹窗刷新 store 后，同步树面板自身的搜索、展开与选择状态。 */
-function handleGroupCreated(node: LabelGroupTreeNode): void {
-  keyword.value = "";
-  currentTreeData.value = labelStore.tree;
-  const createdPath = labelStore.mapping.get(node.id)?.path;
-  const parentPath = createdPath
-    ? createdPath.slice(0, -1)
-    : node.pid === null
-      ? []
-      : (labelStore.mapping.get(node.pid)?.path ?? []);
+/** 打开与节点类型匹配的编辑弹窗，节点类型在编辑期间保持不变。 */
+function handleEditNode(node: LabelTreeStoreNode): void {
+  if (node.type === "group") {
+    groupModalMode.value = "edit";
+    groupModalNodeId.value = node.id;
+    groupModalVisible.value = true;
+    return;
+  }
 
-  expandedKeys.value = Array.from(
-    new Set([...expandedKeys.value, ...parentPath]),
-  );
-  selectedKeys.value = [node.id];
-  emit("select", null);
+  labelModalMode.value = "edit";
+  labelModalNodeId.value = node.id;
+  labelModalVisible.value = true;
 }
 
-/** 弹窗刷新 store 后，展开所属分组并选中新创建的标签。 */
-function handleLabelCreated(node: LabelTreeLeafNode): void {
+/** 弹窗刷新 store 后，同步搜索、展开和选中状态。 */
+function handleGroupSaved(node: LabelGroupTreeNode): void {
   keyword.value = "";
   currentTreeData.value = labelStore.tree;
-  const createdPath = labelStore.mapping.get(node.id)?.path;
-  const parentPath = createdPath
-    ? createdPath.slice(0, -1)
+  const savedPath = labelStore.mapping.get(node.id)?.path;
+  const parentPath = savedPath
+    ? savedPath.slice(0, -1)
     : node.pid === null
       ? []
       : (labelStore.mapping.get(node.pid)?.path ?? []);
@@ -176,9 +162,83 @@ function handleLabelCreated(node: LabelTreeLeafNode): void {
   emit("select", node.id);
 }
 
+/** 弹窗刷新 store 后，展开所属分组并选中保存后的标签。 */
+function handleLabelSaved(node: LabelTreeLeafNode): void {
+  keyword.value = "";
+  currentTreeData.value = labelStore.tree;
+  const savedPath = labelStore.mapping.get(node.id)?.path;
+  const parentPath = savedPath
+    ? savedPath.slice(0, -1)
+    : node.pid === null
+      ? []
+      : (labelStore.mapping.get(node.pid)?.path ?? []);
+
+  expandedKeys.value = Array.from(
+    new Set([...expandedKeys.value, ...parentPath]),
+  );
+  selectedKeys.value = [node.id];
+  emit("select", node.id);
+}
+
+/** 判断分组任意层级后代中是否存在标签。 */
+function containsDescendantLabel(node: LabelTreeStoreNode): boolean {
+  return (node.children ?? []).some(
+    (child) =>
+      child.type === "label" ||
+      (child.type === "group" && containsDescendantLabel(child)),
+  );
+}
+
+/** 删除节点并刷新树；搜索状态下重新应用当前关键字。 */
+async function deleteNode(node: LabelTreeStoreNode): Promise<void> {
+  await deleteLabelTreeNodeApi(node.id);
+  await labelStore.refresh();
+
+  if (keyword.value.trim()) {
+    updateTreeData(keyword.value);
+  }
+}
+
+/** 按节点类型和分组后代内容选择警告、确认或直接级联删除。 */
+function handleDeleteNode(node: LabelTreeStoreNode): void {
+  if (node.type === "group" && containsDescendantLabel(node)) {
+    message.warning(
+      t("labelManagement.delete.groupContainsLabel", { name: node.name }),
+    );
+    return;
+  }
+
+  // 纯分组子树不包含业务标签，按确认规则直接级联清理。
+  if (node.type === "group" && (node.children?.length ?? 0) > 0) {
+    void deleteNode(node);
+    return;
+  }
+
+  const isLabel = node.type === "label";
+  Modal.confirm({
+    cancelText: t("labelManagement.delete.actions.cancel"),
+    centered: true,
+    content: t(
+      isLabel
+        ? "labelManagement.delete.confirmLabel"
+        : "labelManagement.delete.confirmGroup",
+      { name: node.name },
+    ),
+    icon: h(ExclamationCircleOutlined),
+    okText: t("labelManagement.delete.actions.submit"),
+    okType: "danger",
+    onOk: () => deleteNode(node),
+    title: t(
+      isLabel
+        ? "labelManagement.delete.deleteLabel"
+        : "labelManagement.delete.deleteGroup",
+    ),
+  });
+}
+
 watch(
-  () => labelStore.tree,
-  (tree) => {
+  [() => labelStore.tree, () => labelStore.mapping],
+  ([tree]) => {
     if (!keyword.value.trim()) {
       currentTreeData.value = tree;
     }
@@ -192,12 +252,10 @@ watch(
       return;
     }
 
-    const firstLabelId = findFirstLabelId(tree);
-
-    selectedKeys.value = firstLabelId === null ? [] : [firstLabelId];
-
-    if (firstLabelId !== null) {
-      emit("select", firstLabelId);
+    // 首次加载保持未选择；仅在已有选择失效时清空并通知父组件。
+    if (currentId !== undefined) {
+      selectedKeys.value = [];
+      emit("select", null);
     }
   },
   { immediate: true },
@@ -290,36 +348,27 @@ void initializePanel();
         @select="handleSelect"
       >
         <template #title="node">
-          <div class="ltp-node">
-            <template v-if="node.type === 'group'">
-              <FolderOpenOutlined
-                v-if="node.expanded"
-                class="ltp-folder"
-                aria-hidden="true"
-              />
-              <FolderOutlined v-else class="ltp-folder" aria-hidden="true" />
-            </template>
-            <TagOutlined v-else class="ltp-tag" aria-hidden="true" />
-            <div class="ltp-node-name pd-y-6">
-              <div class="font-base font-bold">{{ node.name }}</div>
-              <div class="ltp-node-desc font-xs">
-                {{ node.description }}
-              </div>
-            </div>
-          </div>
+          <LabelTreeNode
+            :expanded="Boolean(node.expanded)"
+            :node="node"
+            @delete="handleDeleteNode"
+            @edit="handleEditNode"
+          />
         </template>
       </a-tree>
     </div>
 
-    <CreateLabelGroupModal
-      v-model:create-group-visible="createGroupVisible"
-      :node-id="selectedKeys[0] ?? null"
-      @created="handleGroupCreated"
+    <LabelGroupModal
+      v-model:group-visible="groupModalVisible"
+      :mode="groupModalMode"
+      :node-id="groupModalNodeId"
+      @saved="handleGroupSaved"
     />
-    <CreateLabelModal
-      v-model:create-label-visible="createLabelVisible"
-      :node-id="selectedKeys[0] ?? null"
-      @created="handleLabelCreated"
+    <LabelModal
+      v-model:label-visible="labelModalVisible"
+      :mode="labelModalMode"
+      :node-id="labelModalNodeId"
+      @saved="handleLabelSaved"
     />
   </a-card>
 </template>
@@ -457,39 +506,6 @@ void initializePanel();
       min-width: 0;
       padding-left: 10px;
     }
-  }
-
-  .ltp-node {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .ltp-folder,
-  .ltp-tag {
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    color: var(--dm-primary);
-    background-color: var(--dm-primary-bg);
-    font-size: 16px;
-    border-radius: 6px;
-  }
-
-  .ltp-node-name {
-    height: @node-height;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--dm-text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ltp-node-desc {
-    color: var(--dm-text-3);
   }
 }
 </style>

@@ -6,32 +6,46 @@ import { message, type FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 
-import { createLabelTreeNodeApi, type LabelGroupTreeNode } from "@/api/label";
+import {
+  createLabelTreeNodeApi,
+  type LabelGroupTreeNode,
+  updateLabelTreeNodeApi,
+} from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 
 import {
   buildCreateLabelGroupInput,
   buildGroupCascaderOptions,
+  buildLabelGroupUpdate,
   type CreateLabelGroupFormValues,
+  type LabelModalMode,
   resolveLabelGroupPath,
+  resolveNodeParentPath,
 } from "./create-label-group";
 
-defineOptions({ name: "CreateLabelGroupModal" });
+defineOptions({ name: "LabelGroupModal" });
 
 const props = defineProps<{
-  createGroupVisible: boolean;
+  groupVisible: boolean;
+  mode: LabelModalMode;
   nodeId: string | number | null;
 }>();
 
 const emit = defineEmits<{
-  created: [node: LabelGroupTreeNode];
-  "update:createGroupVisible": [visible: boolean];
+  saved: [node: LabelGroupTreeNode];
+  "update:groupVisible": [visible: boolean];
 }>();
 
 const { t } = useI18n();
 const labelStore = useLabelStore();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+const isEditMode = computed(() => props.mode === "edit");
+const copyKey = computed(() =>
+  isEditMode.value
+    ? "labelManagement.editGroup"
+    : "labelManagement.createGroup",
+);
 const formModel = reactive<CreateLabelGroupFormValues>({
   description: "",
   name: "",
@@ -71,6 +85,21 @@ function resolveDefaultParentPath(): Array<string | number> {
 
 /** 使用当前树选择初始化表单，保证每次打开都不会沿用上一次输入。 */
 function resetForm(): void {
+  const currentNode =
+    props.nodeId === null ? undefined : labelStore.mapping.get(props.nodeId);
+
+  // 编辑模式只回填分组；节点不存在或类型不符时保留空表单，避免误编辑其他节点。
+  if (isEditMode.value && currentNode?.type === "group") {
+    formModel.description = currentNode.description;
+    formModel.name = currentNode.name;
+    formModel.parentPath = resolveNodeParentPath(
+      currentNode,
+      labelStore.mapping,
+    );
+    formRef.value?.clearValidate();
+    return;
+  }
+
   formModel.description = "";
   formModel.name = "";
   formModel.parentPath = resolveDefaultParentPath();
@@ -83,7 +112,7 @@ function handleCancel(): void {
     return;
   }
 
-  emit("update:createGroupVisible", false);
+  emit("update:groupVisible", false);
   resetForm();
 }
 
@@ -96,24 +125,28 @@ async function handleSubmit(): Promise<void> {
   try {
     await formRef.value?.validate();
     submitting.value = true;
-    const created = await createLabelTreeNodeApi(
-      buildCreateLabelGroupInput(formModel),
-    );
+    const saved =
+      isEditMode.value && props.nodeId !== null
+        ? await updateLabelTreeNodeApi(
+            props.nodeId,
+            buildLabelGroupUpdate(formModel),
+          )
+        : await createLabelTreeNodeApi(buildCreateLabelGroupInput(formModel));
 
-    // 创建参数固定为 group，此分支保护未来 API 类型或实现发生偏移的边界。
-    if (created.type !== "group") {
-      throw new Error("Expected created label group");
+    // 分组弹窗只接受分组返回值，防止接口类型或实现意外偏移。
+    if (saved.type !== "group") {
+      throw new Error("Expected saved label group");
     }
 
     await labelStore.refresh();
-    message.success(t("labelManagement.createGroup.feedback.success"));
-    emit("created", created);
-    emit("update:createGroupVisible", false);
+    message.success(t(`${copyKey.value}.feedback.success`));
+    emit("saved", saved);
+    emit("update:groupVisible", false);
     resetForm();
   } catch (error: unknown) {
     // 表单错误由字段自身展示，仅 API 或返回类型异常需要全局反馈。
     if (!(error && typeof error === "object" && "errorFields" in error)) {
-      message.error(t("labelManagement.createGroup.feedback.error"));
+      message.error(t(`${copyKey.value}.feedback.error`));
     }
   } finally {
     submitting.value = false;
@@ -121,7 +154,7 @@ async function handleSubmit(): Promise<void> {
 }
 
 watch(
-  [() => props.createGroupVisible, () => labelStore.mapping],
+  [() => props.groupVisible, () => labelStore.mapping, () => props.mode],
   ([visible]) => {
     // 弹窗可能早于 store 初始化完成，映射更新后需重新解析默认父级。
     if (visible) {
@@ -137,10 +170,10 @@ watch(
     :cancel-text="t('labelManagement.createGroup.actions.cancel')"
     :confirm-loading="submitting"
     :mask-closable="!submitting"
-    :ok-text="t('labelManagement.createGroup.actions.submit')"
-    :open="createGroupVisible"
+    :ok-text="t(`${copyKey}.actions.submit`)"
+    :open="groupVisible"
     :width="720"
-    wrap-class-name="create-label-group-modal"
+    wrap-class-name="label-group-modal"
     @cancel="handleCancel"
     @ok="handleSubmit"
   >
@@ -151,10 +184,10 @@ watch(
         </span>
         <span>
           <span class="clgm-title font-lg">
-            {{ t("labelManagement.createGroup.title") }}
+            {{ t(`${copyKey}.title`) }}
           </span>
           <span class="clgm-subtitle font-sm">
-            {{ t("labelManagement.createGroup.description") }}
+            {{ t(`${copyKey}.description`) }}
           </span>
         </span>
       </div>
@@ -245,18 +278,18 @@ watch(
   font-weight: 400;
 }
 
-:global(.create-label-group-modal .ant-modal-content) {
+:global(.label-group-modal .ant-modal-content) {
   overflow: hidden;
   border-radius: 16px;
 }
 
-:global(.create-label-group-modal .ant-modal-header) {
+:global(.label-group-modal .ant-modal-header) {
   margin: 0;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
-:global(.create-label-group-modal .ant-modal-body) {
+:global(.label-group-modal .ant-modal-body) {
   padding-top: 24px;
 }
 </style>
