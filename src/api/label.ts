@@ -178,7 +178,7 @@ export async function updateLabelTreeNodeApi(
   return cloneLabelTreeNode(updatedNode);
 }
 
-/** 删除标签或空分组；非空分组必须先处理其直接子节点。 */
+/** 删除标签或分组；纯分组子树级联删除，任意后代标签都会阻止分组删除。 */
 export async function deleteLabelTreeNodeApi(
   id: string | number,
 ): Promise<void> {
@@ -188,13 +188,40 @@ export async function deleteLabelTreeNodeApi(
     throw new Error(`Label tree node not found: ${String(id)}`);
   }
 
-  // 任意非空后代路径都包含直接子节点，因此检查 pid 即可阻止删除非空分组。
-  if (
-    node.type === "group" &&
-    mockLabelTreeNodes.some((item) => item.pid === id)
-  ) {
-    throw new Error(`Label group is not empty: ${String(id)}`);
+  if (node.type === "label") {
+    mockLabelTreeNodes = mockLabelTreeNodes.filter((item) => item.id !== id);
+    return;
   }
 
-  mockLabelTreeNodes = mockLabelTreeNodes.filter((item) => item.id !== id);
+  const deletingIds = new Set<string | number>([id]);
+  let foundDescendant = true;
+
+  // 分层收集全部后代，避免依赖 mock 数据的排列顺序。
+  while (foundDescendant) {
+    foundDescendant = false;
+
+    for (const item of mockLabelTreeNodes) {
+      if (
+        item.pid !== null &&
+        deletingIds.has(item.pid) &&
+        !deletingIds.has(item.id)
+      ) {
+        deletingIds.add(item.id);
+        foundDescendant = true;
+      }
+    }
+  }
+
+  // 分组删除不能隐式删除业务标签，但纯分组层级允许整体清理。
+  const containsLabel = mockLabelTreeNodes.some(
+    (item) => item.type === "label" && deletingIds.has(item.id),
+  );
+
+  if (containsLabel) {
+    throw new Error(`Label group contains labels: ${String(id)}`);
+  }
+
+  mockLabelTreeNodes = mockLabelTreeNodes.filter(
+    (item) => !deletingIds.has(item.id),
+  );
 }

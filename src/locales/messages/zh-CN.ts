@@ -128,6 +128,8 @@ export default {
       actions: {
         createGroup: "分组",
         createLabel: "标签",
+        deleteNode: "删除{name}",
+        editNode: "编辑{name}",
         retry: "重新加载",
       },
       searchPlaceholder: "搜索分组或标签",
@@ -137,6 +139,17 @@ export default {
       },
       error: {
         description: "标签树加载失败，请稍后重试。",
+      },
+    },
+    delete: {
+      deleteGroup: "删除分组",
+      deleteLabel: "删除标签",
+      confirmGroup: "确认删除 {name} 吗？",
+      confirmLabel: "确认删除 {name} 吗？",
+      groupContainsLabel: "{name} 分组下面有标签，不能删除！",
+      actions: {
+        cancel: "取消",
+        submit: "删除",
       },
     },
     createGroup: {
@@ -165,6 +178,17 @@ export default {
         error: "标签组创建失败，请稍后重试",
       },
       noParent: "无父标签组",
+    },
+    editGroup: {
+      title: "编辑分组",
+      description: "修改标签组信息或调整其父标签组。",
+      actions: {
+        submit: "保存分组",
+      },
+      feedback: {
+        success: "标签组更新成功",
+        error: "标签组更新失败，请稍后重试",
+      },
     },
     createLabel: {
       title: "新增标签",
@@ -195,6 +219,17 @@ export default {
         error: "标签创建失败，请稍后重试",
       },
       noParent: "无父标签组",
+    },
+    editLabel: {
+      title: "编辑标签",
+      description: "修改标签信息或调整其所属标签组。",
+      actions: {
+        submit: "保存标签",
+      },
+      feedback: {
+        success: "标签更新成功",
+        error: "标签更新失败，请稍后重试",
+      },
     },
   },
   navigation: {

@@ -8,16 +8,27 @@ import type { LabelTreeNode } from "@/api/label";
 import zhCN from "@/locales/messages/zh-CN";
 
 const apiMocks = vi.hoisted(() => ({
+  deleteLabelTreeNodeApi: vi.fn<(id: string | number) => Promise<void>>(),
   getLabelTreeNodeListApi: vi.fn<() => Promise<LabelTreeNode[]>>(),
+}));
+const uiMocks = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  warning: vi.fn(),
 }));
 
 vi.mock("@/api/label", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/label")>();
   return {
     ...actual,
+    deleteLabelTreeNodeApi: apiMocks.deleteLabelTreeNodeApi,
     getLabelTreeNodeListApi: apiMocks.getLabelTreeNodeListApi,
   };
 });
+
+vi.mock("ant-design-vue", () => ({
+  message: { warning: uiMocks.warning },
+  Modal: { confirm: uiMocks.confirm },
+}));
 
 vi.mock("@ant-design/icons-vue", async () => {
   const { h } = await import("vue");
@@ -25,29 +36,34 @@ vi.mock("@ant-design/icons-vue", async () => {
   return {
     FolderOpenOutlined: () => h("span", { "data-icon": "folder-open" }),
     FolderOutlined: () => h("span", { "data-icon": "folder" }),
+    DeleteOutlined: () => h("span", { "data-icon": "delete" }),
+    EditOutlined: () => h("span", { "data-icon": "edit" }),
+    ExclamationCircleOutlined: () => h("span", { "data-icon": "exclamation" }),
     TagOutlined: () => h("span", { "data-icon": "tag" }),
   };
 });
 
-vi.mock("./CreateLabelGroupModal.vue", async () => {
+vi.mock("./LabelGroupModal.vue", async () => {
   const { h } = await import("vue");
 
   return {
     default: {
-      name: "CreateLabelGroupModal",
+      name: "LabelGroupModal",
       props: {
-        createGroupVisible: Boolean,
+        groupVisible: Boolean,
+        mode: String,
         nodeId: [String, Number],
       },
-      emits: ["created", "update:createGroupVisible"],
+      emits: ["saved", "update:groupVisible"],
       setup(props, { emit }) {
         return () =>
-          props.createGroupVisible
+          props.groupVisible
             ? h("div", {
-                "data-create-group-modal": "true",
+                "data-group-modal": "true",
+                "data-mode": String(props.mode),
                 "data-node-id": String(props.nodeId ?? ""),
                 onClick: () =>
-                  emit("created", {
+                  emit("saved", {
                     description: "新增说明",
                     id: "group-new",
                     name: "新增分组",
@@ -61,25 +77,27 @@ vi.mock("./CreateLabelGroupModal.vue", async () => {
   };
 });
 
-vi.mock("./CreateLabelModal.vue", async () => {
+vi.mock("./LabelModal.vue", async () => {
   const { h } = await import("vue");
 
   return {
     default: {
-      name: "CreateLabelModal",
+      name: "LabelModal",
       props: {
-        createLabelVisible: Boolean,
+        labelVisible: Boolean,
+        mode: String,
         nodeId: [String, Number],
       },
-      emits: ["created", "update:createLabelVisible"],
+      emits: ["saved", "update:labelVisible"],
       setup(props, { emit }) {
         return () =>
-          props.createLabelVisible
+          props.labelVisible
             ? h("div", {
-                "data-create-label-modal": "true",
+                "data-label-modal": "true",
+                "data-mode": String(props.mode),
                 "data-node-id": String(props.nodeId ?? ""),
                 onClick: () =>
-                  emit("created", {
+                  emit("saved", {
                     code: "LABEL_NEW",
                     description: "新增标签说明",
                     id: "label-new",
@@ -119,7 +137,7 @@ vi.mock("ant-design-vue/es", async () => {
             {
               disabled: props.disabled,
               title: props.title,
-              onClick: () => emit("click"),
+              onClick: (event: MouseEvent) => emit("click", event),
             },
             [slots.icon?.(), slots.default?.()],
           );
@@ -323,7 +341,10 @@ async function search(container: HTMLElement, keyword: string): Promise<void> {
 }
 
 beforeEach(() => {
+  apiMocks.deleteLabelTreeNodeApi.mockReset();
   apiMocks.getLabelTreeNodeListApi.mockReset();
+  uiMocks.confirm.mockReset();
+  uiMocks.warning.mockReset();
 });
 
 afterEach(() => {
@@ -352,16 +373,19 @@ describe("LabelTreePanel", () => {
     ).toHaveLength(1);
   });
 
-  it("automatically selects the first label after loading", async () => {
+  it("keeps the tree unselected after initial loading", async () => {
     apiMocks.getLabelTreeNodeListApi.mockResolvedValue(nodes);
-    const { emitted } = mountPanel();
+    const { container, emitted } = mountPanel();
 
     await flushView();
 
-    expect(emitted).toEqual(["label-c"]);
+    expect(emitted).toEqual([]);
+    expect(
+      container.querySelector<HTMLElement>("[data-tree]")?.dataset.selectedKeys,
+    ).toBe("[]");
   });
 
-  it("selects groups with a null detail id and labels with their id", async () => {
+  it("emits node ids for both groups and labels", async () => {
     apiMocks.getLabelTreeNodeListApi.mockResolvedValue(nodes);
     const { container, emitted } = mountPanel();
     await flushView();
@@ -376,12 +400,12 @@ describe("LabelTreePanel", () => {
     tree?.setAttribute("data-node-id", "group-a");
     tree?.setAttribute("data-node-type", "group");
     tree?.click();
-    expect(emitted).toEqual([null]);
+    expect(emitted).toEqual(["group-a"]);
 
     tree?.setAttribute("data-node-id", "label-b");
     tree?.setAttribute("data-node-type", "label");
     tree?.click();
-    expect(emitted).toEqual([null, "label-b"]);
+    expect(emitted).toEqual(["group-a", "label-b"]);
   });
 
   it("opens group creation with the selected node id", async () => {
@@ -399,13 +423,11 @@ describe("LabelTreePanel", () => {
     groupButton?.click();
     await nextTick();
 
-    const modal = container.querySelector<HTMLElement>(
-      "[data-create-group-modal]",
-    );
+    const modal = container.querySelector<HTMLElement>("[data-group-modal]");
     expect(modal?.dataset.nodeId).toBe("group-a");
   });
 
-  it("enables label creation only for a selected group", async () => {
+  it("enables label creation for any selected node", async () => {
     apiMocks.getLabelTreeNodeListApi.mockResolvedValue(nodes);
     const { container } = mountPanel();
     await flushView();
@@ -424,7 +446,7 @@ describe("LabelTreePanel", () => {
     labelButton?.click();
     await nextTick();
     expect(
-      container.querySelector<HTMLElement>("[data-create-label-modal]")?.dataset
+      container.querySelector<HTMLElement>("[data-label-modal]")?.dataset
         .nodeId,
     ).toBe("group-a");
 
@@ -432,7 +454,14 @@ describe("LabelTreePanel", () => {
     tree?.setAttribute("data-node-type", "label");
     tree?.click();
     await nextTick();
-    expect(labelButton?.disabled).toBe(true);
+    expect(labelButton?.disabled).toBe(false);
+
+    labelButton?.click();
+    await nextTick();
+    expect(
+      container.querySelector<HTMLElement>("[data-label-modal]")?.dataset
+        .nodeId,
+    ).toBe("label-a");
   });
 
   it("selects and expands a label after creation", async () => {
@@ -450,7 +479,7 @@ describe("LabelTreePanel", () => {
     );
     labelButton?.click();
     await nextTick();
-    container.querySelector<HTMLElement>("[data-create-label-modal]")?.click();
+    container.querySelector<HTMLElement>("[data-label-modal]")?.click();
     await nextTick();
 
     expect(tree?.dataset.selectedKeys).toBe('["label-new"]');
@@ -484,19 +513,166 @@ describe("LabelTreePanel", () => {
     );
     groupButton?.click();
     await nextTick();
-    const modal = container.querySelector<HTMLElement>(
-      "[data-create-group-modal]",
-    );
+    const modal = container.querySelector<HTMLElement>("[data-group-modal]");
     expect(modal?.dataset.nodeId).toBe("label-a");
 
     modal?.click();
     await flushView();
     await flushView();
 
-    expect(emitted.at(-1)).toBeNull();
+    expect(emitted.at(-1)).toBe("group-new");
     const refreshedTree = container.querySelector<HTMLElement>("[data-tree]");
     expect(refreshedTree?.dataset.selectedKeys).toBe('["group-new"]');
     expect(refreshedTree?.dataset.expandedKeys).toContain("group-a");
+  });
+
+  it("opens the matching edit modal without selecting the tree node", async () => {
+    apiMocks.getLabelTreeNodeListApi.mockResolvedValue(nodes);
+    const { container, emitted } = mountPanel();
+    await flushView();
+    emitted.length = 0;
+
+    container
+      .querySelector<HTMLButtonElement>(
+        "[data-node-action='edit'][data-node-id='group-a']",
+      )
+      ?.click();
+    await nextTick();
+    const groupModal =
+      container.querySelector<HTMLElement>("[data-group-modal]");
+    expect(groupModal?.dataset.mode).toBe("edit");
+    expect(groupModal?.dataset.nodeId).toBe("group-a");
+    expect(emitted).toEqual([]);
+
+    groupModal?.dispatchEvent(new Event("close"));
+    container
+      .querySelector<HTMLButtonElement>(
+        "[data-node-action='edit'][data-node-id='label-a']",
+      )
+      ?.click();
+    await nextTick();
+    const labelModal =
+      container.querySelector<HTMLElement>("[data-label-modal]");
+    expect(labelModal?.dataset.mode).toBe("edit");
+    expect(labelModal?.dataset.nodeId).toBe("label-a");
+    expect(emitted).toEqual([]);
+  });
+
+  it("confirms label deletion and refreshes the tree", async () => {
+    apiMocks.getLabelTreeNodeListApi
+      .mockResolvedValueOnce(nodes)
+      .mockResolvedValueOnce(nodes.filter((node) => node.id !== "label-a"));
+    apiMocks.deleteLabelTreeNodeApi.mockResolvedValue();
+    const { container, emitted } = mountPanel();
+    await flushView();
+    const tree = container.querySelector<HTMLElement>("[data-tree]");
+
+    tree?.setAttribute("data-node-id", "label-a");
+    tree?.setAttribute("data-node-type", "label");
+    tree?.click();
+
+    container
+      .querySelector<HTMLButtonElement>(
+        "[data-node-action='delete'][data-node-id='label-a']",
+      )
+      ?.click();
+
+    expect(uiMocks.confirm).toHaveBeenCalledOnce();
+    const config = uiMocks.confirm.mock.calls[0]?.[0] as
+      | { onOk?: () => Promise<void>; title?: string }
+      | undefined;
+    expect(config?.title).toBe("删除标签");
+    await config?.onOk?.();
+    await flushView();
+
+    expect(apiMocks.deleteLabelTreeNodeApi).toHaveBeenCalledWith("label-a");
+    expect(apiMocks.getLabelTreeNodeListApi).toHaveBeenCalledTimes(2);
+    expect(
+      container.querySelector<HTMLElement>("[data-tree]")?.dataset.selectedKeys,
+    ).toBe("[]");
+    expect(emitted.at(-1)).toBeNull();
+  });
+
+  it("warns instead of deleting a group with descendant labels", async () => {
+    apiMocks.getLabelTreeNodeListApi.mockResolvedValue(nodes);
+    const { container } = mountPanel();
+    await flushView();
+
+    container
+      .querySelector<HTMLButtonElement>(
+        "[data-node-action='delete'][data-node-id='group-a']",
+      )
+      ?.click();
+
+    expect(uiMocks.warning).toHaveBeenCalledWith(
+      "影像标签 分组下面有标签，不能删除！",
+    );
+    expect(uiMocks.confirm).not.toHaveBeenCalled();
+    expect(apiMocks.deleteLabelTreeNodeApi).not.toHaveBeenCalled();
+  });
+
+  it("confirms deletion for an empty group", async () => {
+    const emptyGroupNodes: LabelTreeNode[] = [
+      {
+        description: "",
+        id: "group-empty",
+        name: "空分组",
+        pid: null,
+        type: "group",
+      },
+    ];
+    apiMocks.getLabelTreeNodeListApi.mockResolvedValue(emptyGroupNodes);
+    const { container } = mountPanel();
+    await flushView();
+
+    container
+      .querySelector<HTMLButtonElement>(
+        "[data-node-action='delete'][data-node-id='group-empty']",
+      )
+      ?.click();
+
+    const config = uiMocks.confirm.mock.calls[0]?.[0] as
+      | { content?: string; title?: string }
+      | undefined;
+    expect(config?.title).toBe("删除分组");
+    expect(config?.content).toBe("确认删除 空分组 吗？");
+    expect(apiMocks.deleteLabelTreeNodeApi).not.toHaveBeenCalled();
+  });
+
+  it("directly cascades a group-only subtree without confirmation", async () => {
+    const groupOnlyNodes: LabelTreeNode[] = [
+      {
+        description: "",
+        id: "group-root",
+        name: "空分组树",
+        pid: null,
+        type: "group",
+      },
+      {
+        description: "",
+        id: "group-child",
+        name: "空子分组",
+        pid: "group-root",
+        type: "group",
+      },
+    ];
+    apiMocks.getLabelTreeNodeListApi
+      .mockResolvedValueOnce(groupOnlyNodes)
+      .mockResolvedValueOnce([]);
+    apiMocks.deleteLabelTreeNodeApi.mockResolvedValue();
+    const { container } = mountPanel();
+    await flushView();
+
+    container
+      .querySelector<HTMLButtonElement>(
+        "[data-node-action='delete'][data-node-id='group-root']",
+      )
+      ?.click();
+    await flushView();
+
+    expect(uiMocks.confirm).not.toHaveBeenCalled();
+    expect(apiMocks.deleteLabelTreeNodeApi).toHaveBeenCalledWith("group-root");
+    expect(apiMocks.getLabelTreeNodeListApi).toHaveBeenCalledTimes(2);
   });
 
   it("retains a matching label and its ancestor group", async () => {

@@ -120,25 +120,57 @@ describe("label tree node mock API", () => {
     expect(nodes.some((node) => node.id === group.id)).toBe(false);
   });
 
-  it("rejects deletion of a group that contains child nodes", async () => {
-    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
-      await loadLabelApi();
-    const group = await createLabelTreeNodeApi({
+  it("cascades deletion through a group-only subtree", async () => {
+    const {
+      createLabelTreeNodeApi,
+      deleteLabelTreeNodeApi,
+      getLabelTreeNodeListApi,
+    } = await loadLabelApi();
+    const root = await createLabelTreeNodeApi({
       pid: null,
       type: "group",
-      name: "非空分组",
+      name: "待删除根分组",
+      description: "",
+    });
+    const child = await createLabelTreeNodeApi({
+      pid: root.id,
+      type: "group",
+      name: "待删除子分组",
+      description: "",
+    });
+
+    await deleteLabelTreeNodeApi(root.id);
+
+    const nodes = await getLabelTreeNodeListApi();
+    expect(nodes.some((node) => node.id === root.id)).toBe(false);
+    expect(nodes.some((node) => node.id === child.id)).toBe(false);
+  });
+
+  it("rejects deletion when a group subtree contains a label", async () => {
+    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
+      await loadLabelApi();
+    const root = await createLabelTreeNodeApi({
+      pid: null,
+      type: "group",
+      name: "包含标签的根分组",
+      description: "",
+    });
+    const child = await createLabelTreeNodeApi({
+      pid: root.id,
+      type: "group",
+      name: "包含标签的子分组",
       description: "",
     });
     await createLabelTreeNodeApi({
-      pid: group.id,
+      pid: child.id,
       type: "label",
-      name: "子标签",
+      name: "后代标签",
       code: "CHILD_LABEL",
       description: "",
     });
 
-    await expect(deleteLabelTreeNodeApi(group.id)).rejects.toThrow(
-      `Label group is not empty: ${String(group.id)}`,
+    await expect(deleteLabelTreeNodeApi(root.id)).rejects.toThrow(
+      `Label group contains labels: ${String(root.id)}`,
     );
   });
 

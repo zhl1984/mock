@@ -1,7 +1,13 @@
-import type { LabelTreeNode, LabelTreeNodeInput } from "@/api/label";
+import type {
+  LabelTreeNode,
+  LabelTreeNodeInput,
+  LabelTreeNodeUpdate,
+} from "@/api/label";
 import { deepFilter, deepMap, type TreeMapResult } from "@/utils/tree";
 
 export const NO_PARENT_VALUE = "__no_parent_label_group__";
+
+export type LabelModalMode = "create" | "edit";
 
 export type LabelGroupCascaderOption = {
   value: string | number;
@@ -25,6 +31,17 @@ type LabelGroupPathNode = {
   path: readonly (string | number)[];
 };
 
+/** 将级联路径的末级值转换为接口使用的父节点 ID。 */
+function resolveParentId(
+  parentPath: readonly (string | number)[],
+): string | number | null {
+  const parentValue = parentPath[parentPath.length - 1];
+
+  return parentValue === undefined || parentValue === NO_PARENT_VALUE
+    ? null
+    : parentValue;
+}
+
 /** 将完整标签树转换为仅包含分组的级联选项，并补充无父分组选项。 */
 export function buildGroupCascaderOptions(
   tree: readonly TreeMapResult<LabelTreeNode>[],
@@ -43,16 +60,22 @@ export function buildGroupCascaderOptions(
 export function buildCreateLabelGroupInput(
   values: CreateLabelGroupFormValues,
 ): LabelTreeNodeInput {
-  const parentValue = values.parentPath[values.parentPath.length - 1];
-
   return {
     description: values.description.trim(),
     name: values.name.trim(),
-    pid:
-      parentValue === undefined || parentValue === NO_PARENT_VALUE
-        ? null
-        : parentValue,
+    pid: resolveParentId(values.parentPath),
     type: "group",
+  };
+}
+
+/** 将分组表单值转换为不包含节点类型的更新参数。 */
+export function buildLabelGroupUpdate(
+  values: CreateLabelGroupFormValues,
+): LabelTreeNodeUpdate {
+  return {
+    description: values.description.trim(),
+    name: values.name.trim(),
+    pid: resolveParentId(values.parentPath),
   };
 }
 
@@ -74,20 +97,39 @@ export function resolveLabelGroupPath(
   return [NO_PARENT_VALUE];
 }
 
+/** 根据现有节点的直接父级计算编辑表单需要回填的完整级联路径。 */
+export function resolveNodeParentPath(
+  node: LabelTreeNode,
+  mapping: ReadonlyMap<string | number, LabelGroupPathNode>,
+): Array<string | number> {
+  if (node.pid === null) {
+    return [NO_PARENT_VALUE];
+  }
+
+  return [...(mapping.get(node.pid)?.path ?? [NO_PARENT_VALUE])];
+}
+
 /** 将标签弹窗表单值转换为标签创建接口所需的参数。 */
 export function buildCreateLabelInput(
   values: CreateLabelFormValues,
 ): LabelTreeNodeInput {
-  const parentValue = values.parentPath[values.parentPath.length - 1];
-
   return {
     code: values.code.trim(),
     description: values.description.trim(),
     name: values.name.trim(),
-    pid:
-      parentValue === undefined || parentValue === NO_PARENT_VALUE
-        ? null
-        : parentValue,
+    pid: resolveParentId(values.parentPath),
     type: "label",
+  };
+}
+
+/** 将标签表单值转换为不包含节点类型的更新参数。 */
+export function buildLabelUpdate(
+  values: CreateLabelFormValues,
+): LabelTreeNodeUpdate {
+  return {
+    code: values.code.trim(),
+    description: values.description.trim(),
+    name: values.name.trim(),
+    pid: resolveParentId(values.parentPath),
   };
 }
