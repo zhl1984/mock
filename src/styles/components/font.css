@@ -25,3 +25,7 @@ html {
 .font-xxl {
   font-size: 0.24rem;
 }
+
+.font-bold {
+  font-weight: bold;
+}

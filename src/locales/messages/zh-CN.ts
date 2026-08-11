@@ -122,6 +122,80 @@ export default {
     title: "标签管理",
     description:
       "统一维护本体、标签组、标签和标签属性，保持标签体系与配置中心下的其他模块命名一致。",
+    tree: {
+      title: "标签体系",
+      total: "共 {count} 个标签",
+      actions: {
+        createGroup: "分组",
+        createLabel: "标签",
+        retry: "重新加载",
+      },
+      searchPlaceholder: "搜索分组或标签",
+      empty: {
+        default: "暂无标签",
+        search: "没有找到匹配的分组或标签",
+      },
+      error: {
+        description: "标签树加载失败，请稍后重试。",
+      },
+    },
+    createGroup: {
+      title: "新增标签组",
+      description: "在当前标签树中创建分组，用于组织标签树层级。",
+      fields: {
+        name: "标签组名称",
+        description: "标签组描述",
+        parent: "父标签组",
+      },
+      placeholders: {
+        name: "请输入标签组名称",
+        description: "请输入标签组描述",
+        parent: "请选择父标签组",
+      },
+      actions: {
+        cancel: "取消",
+        submit: "新增标签组",
+      },
+      validation: {
+        name: "请输入标签组名称",
+        parent: "请选择父标签组",
+      },
+      feedback: {
+        success: "标签组创建成功",
+        error: "标签组创建失败，请稍后重试",
+      },
+      noParent: "无父标签组",
+    },
+    createLabel: {
+      title: "新增标签",
+      description: "在当前标签组中创建标签，并归属到指定分组。",
+      fields: {
+        name: "标签名称",
+        parent: "选择标签组",
+        code: "标签编码",
+        description: "标签说明",
+      },
+      placeholders: {
+        name: "请输入标签名称",
+        parent: "请选择标签组",
+        code: "例如：ct_nodule",
+        description: "请输入标签说明",
+      },
+      actions: {
+        cancel: "取消",
+        submit: "新增标签",
+      },
+      validation: {
+        name: "请输入标签名称",
+        parent: "请选择标签组",
+        code: "请输入标签编码",
+      },
+      feedback: {
+        success: "标签创建成功",
+        error: "标签创建失败，请稍后重试",
+      },
+      noParent: "无父标签组",
+    },
   },
   navigation: {
     groups: {
