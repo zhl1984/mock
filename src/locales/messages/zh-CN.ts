@@ -221,7 +221,7 @@ export default {
     },
     validation: {
       name: "请输入质量方案名称",
-      scope: "请选择检查范围",
+      levelName: "请输入层级名称",
       sampleRate: "抽样比例需为 1～100 的整数",
     },
     confirm: {
