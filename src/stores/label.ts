@@ -26,7 +26,14 @@ export type LabelTreeDataNode = LabelTreeNode & {
   path: Array<string | number>;
 };
 
-export type LabelTreeStoreNode = TreeMapResult<LabelTreeDataNode>;
+/** 递归保留分组/标签联合类型，避免 Omit 联合后丢失标签 code 字段。 */
+type LabelTreeStoreNodeResult<T> = T extends object
+  ? Omit<T, "children"> & {
+      children?: LabelTreeStoreNodeResult<T>[];
+    }
+  : never;
+
+export type LabelTreeStoreNode = LabelTreeStoreNodeResult<LabelTreeDataNode>;
 
 type ComparableLabelTreeNode = {
   type: LabelTreeNode["type"];
