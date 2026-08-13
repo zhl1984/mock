@@ -277,6 +277,7 @@ export default {
         submit: "删除",
       },
     },
+    feedback: { detailFailed: "规则详情加载失败，请稍后重试。" },
     createGroup: {
       title: "新增标签组",
       description: "在当前标签树中创建分组，用于组织标签树层级。",
@@ -357,6 +358,75 @@ export default {
       },
     },
   },
+  ruleCenter: {
+    category: "配置中心",
+    title: "规则中心",
+    description: "集中维护可依规则，供质量方案和工作流节点调用。",
+    actions: {
+      create: "新建可依规则",
+      view: "查看",
+      edit: "编辑",
+      delete: "删除",
+    },
+    searchPlaceholder: "搜索规则、标签或属性",
+    table: {
+      rule: "规则",
+      label: "标签名称",
+      conditions: "条件约束",
+      actions: "操作",
+    },
+    pagination: "第 {start}-{end} 条，共 {total} 条",
+    conditionSummary: {
+      logic: { AND: "且", OR: "或" },
+    },
+    delete: {
+      title: "删除规则",
+      confirm: "确认删除 {name} 吗？",
+      actions: { cancel: "取消", confirm: "删除" },
+    },
+    modal: {
+      description:
+        "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
+      actions: { cancel: "取消", save: "保存规则" },
+      fields: { name: "规则名称", type: "规则类型", description: "规则描述" },
+      placeholders: {
+        name: "例如：实性模糊结节分级约束",
+        type: "请选择规则类型",
+        description: "说明该规则的检查目标、适用范围或处理要求",
+      },
+      types: { while: "条件规则（WHILE + THEN）", then: "通用规则（仅 THEN）" },
+      label: { title: "选择标签", description: "选择标签后配置对应属性规则" },
+      placeholder: { while: "当这些条件成立", then: "则必须满足" },
+      conditionPanel: {
+        titles: { while: "当这些条件成立", then: "则必须满足" },
+        actions: { while: "添加条件", then: "添加约束" },
+        placeholders: {
+          property: "选择标签属性",
+          propertyRequired: "请先选择标签属性",
+          number: "请输入数值",
+          date: "请选择日期",
+          select: "请选择值",
+          input: "请输入值",
+        },
+        logic: {
+          AND: "全部满足（AND）",
+          OR: "任一满足（OR）",
+        },
+        operators: {
+          EQUALS: "等于",
+          NOT_EQUALS: "不等于",
+          IN: "属于",
+          NOT_IN: "不属于",
+          GREATER_THAN: "大于",
+          LESS_THAN: "小于",
+        },
+        boolean: { true: "是", false: "否" },
+      },
+      create: { title: "新建可信规则" },
+      view: { title: "查看可信规则" },
+      edit: { title: "编辑可信规则" },
+    },
+  },
   navigation: {
     groups: {
       workspace: "工作台",
@@ -377,6 +447,11 @@ export default {
       qualityPlan: "质量方案",
       scenarioConfig: "场景配置",
       memberManagement: "成员管理",
+    },
+    pages: {
+      home: "首页",
+      login: "登录",
+      notFound: "页面未找到",
     },
   },
   http: {
