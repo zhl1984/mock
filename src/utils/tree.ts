@@ -11,12 +11,23 @@ export type TreeVisitCallback<T> = (
   depth: number,
 ) => boolean | void;
 
-export type TreeMapCallback<T> = (
+export type TreeMapCallback<T, Result extends object = T & object> = (
   node: T,
   index: number,
   parent: T | null,
   depth: number,
-) => T;
+) => Result;
+
+export type TreeMap2Callback<T, Result extends object = T & object> = (
+  node: T,
+  index: number,
+  parent: Result | null,
+  depth: number,
+) => Result;
+
+export type TreeMapResult<T extends object> = Omit<T, "children"> & {
+  children?: TreeMapResult<T>[];
+};
 
 export type TreeFilterCallback<T> = (
   node: T,
@@ -24,6 +35,13 @@ export type TreeFilterCallback<T> = (
   parent: T | null,
   depth: number,
 ) => boolean;
+
+export type TreeSortCallback<T> = (
+  left: T,
+  right: T,
+  parent: T | null,
+  depth: number,
+) => number;
 
 /** 判断当前父子关系是否会形成直接或间接循环引用。 */
 function createsCycle<T extends Record<PropertyKey, unknown>>(
@@ -156,16 +174,19 @@ export function deepEach2<T extends { children?: T[] }>(
 }
 
 /** 后序深度映射树节点，返回新树并保留原树数据不变。 */
-export function deepMap<T extends { children?: T[] }>(
+export function deepMap<
+  T extends { readonly children?: readonly T[] },
+  Result extends object = T,
+>(
   tree: readonly T[],
-  callback: TreeMapCallback<T>,
+  callback: TreeMapCallback<T, Result>,
   parent: T | null = null,
   depth = 0,
-): T[] {
-  return tree.map((node, index) => {
+): TreeMapResult<Result>[] {
+  return tree.map<TreeMapResult<Result>>((node, index) => {
     const children = node.children;
     const mappedChildren = children
-      ? deepMap(children, callback, node, depth + 1)
+      ? deepMap<T, Result>(children, callback, node, depth + 1)
       : undefined;
     const mappedNode = callback(node, index, parent, depth);
 
@@ -177,13 +198,16 @@ export function deepMap<T extends { children?: T[] }>(
 }
 
 /** 前序深度映射树节点，先映射分支节点再映射叶子节点。 */
-export function deepMap2<T extends { children?: T[] }>(
+export function deepMap2<
+  T extends { readonly children?: readonly T[] },
+  Result extends object = T,
+>(
   tree: readonly T[],
-  callback: TreeMapCallback<T>,
-  parent: T | null = null,
+  callback: TreeMap2Callback<T, Result>,
+  parent: Result | null = null,
   depth = 0,
-): T[] {
-  return tree.map((node, index) => {
+): TreeMapResult<Result>[] {
+  return tree.map<TreeMapResult<Result>>((node, index) => {
     const mappedNode = callback(node, index, parent, depth);
     const children = node.children;
 
@@ -193,13 +217,55 @@ export function deepMap2<T extends { children?: T[] }>(
 
     return {
       ...mappedNode,
-      children: deepMap2(children, callback, node, depth + 1),
+      children: deepMap2<T, Result>(children, callback, mappedNode, depth + 1),
     };
   });
 }
 
+/** 后序深度排序树节点，先排序子节点再排序当前层，并保持原树不变。 */
+export function deepSort<T extends { readonly children?: readonly T[] }>(
+  tree: readonly T[],
+  callback: TreeSortCallback<T>,
+  parent: T | null = null,
+  depth = 0,
+): T[] {
+  const sortedTree = tree.map((node) => {
+    const children = node.children;
+    const sortedChildren = children
+      ? deepSort(children, callback, node, depth + 1)
+      : undefined;
+
+    return sortedChildren ? { ...node, children: sortedChildren } : { ...node };
+  });
+
+  return sortedTree.sort((left, right) => callback(left, right, parent, depth));
+}
+
+/** 前序深度排序树节点，先排序当前层再排序子节点，并保持原树不变。 */
+export function deepSort2<T extends { readonly children?: readonly T[] }>(
+  tree: readonly T[],
+  callback: TreeSortCallback<T>,
+  parent: T | null = null,
+  depth = 0,
+): T[] {
+  const sortedTree = tree
+    .map((node) => ({ ...node }))
+    .sort((left, right) => callback(left, right, parent, depth));
+
+  return sortedTree.map((node) => {
+    const children = node.children;
+
+    return children
+      ? {
+          ...node,
+          children: deepSort2(children, callback, node, depth + 1),
+        }
+      : { ...node };
+  });
+}
+
 /** 后序过滤树节点，移除回调不通过或不包含叶子节点的分支。 */
-export function deepFilter<T extends { children?: T[] }>(
+export function deepFilter<T extends { readonly children?: readonly T[] }>(
   tree: readonly T[],
   callback: TreeFilterCallback<T>,
   parent: T | null = null,
@@ -210,26 +276,22 @@ export function deepFilter<T extends { children?: T[] }>(
     const filteredChildren = children
       ? deepFilter(children, callback, node, depth + 1)
       : [];
+    const filteredNode = children
+      ? { ...node, children: filteredChildren }
+      : { ...node };
 
-    // 回调不通过时移除当前节点及其整棵子树，保持 Array.filter 语义。
-    if (!callback(node, index, parent, depth)) {
+    // 后序过滤将已处理的子树交给回调，使分支可依据剩余后代决定是否保留。
+    if (!callback(filteredNode, index, parent, depth)) {
       return result;
     }
 
-    // 没有子节点的当前项是叶子；分支必须保留至少一条叶子路径。
-    if (children && filteredChildren.length === 0) {
-      return result;
-    }
-
-    result.push(
-      children ? { ...node, children: filteredChildren } : { ...node },
-    );
+    result.push(filteredNode);
     return result;
   }, []);
 }
 
 /** 前序过滤树节点，先判断分支节点再处理其子节点。 */
-export function deepFilter2<T extends { children?: T[] }>(
+export function deepFilter2<T extends { readonly children?: readonly T[] }>(
   tree: readonly T[],
   callback: TreeFilterCallback<T>,
   parent: T | null = null,
@@ -249,10 +311,7 @@ export function deepFilter2<T extends { children?: T[] }>(
 
     const filteredChildren = deepFilter2(children, callback, node, depth + 1);
 
-    // 分支过滤后没有叶子路径时，不保留空分支。
-    if (filteredChildren.length > 0) {
-      result.push({ ...node, children: filteredChildren });
-    }
+    result.push({ ...node, children: filteredChildren });
 
     return result;
   }, []);
@@ -265,6 +324,8 @@ export const treeUtils = {
   deepEach2,
   deepMap,
   deepMap2,
+  deepSort,
+  deepSort2,
   flatToTree,
 };
 
