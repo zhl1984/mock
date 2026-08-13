@@ -36,6 +36,11 @@ html.theme-light {
   --dm-info-bg: #e6f4ff;
   --dm-info-border: #91caff;
 
+  /* 弱化色：低强调度的基础状态，适合普通标签和非重点信息。 */
+  --dm-muted: #8c8c8c;
+  --dm-muted-bg: #fafafa;
+  --dm-muted-border: #d9d9d9;
+
   /* 文字色：从正文到弱提示依次降低视觉权重。 */
   --dm-text: rgb(0 0 0 / 88%); /* 标题和正文 */
   --dm-text-2: rgb(0 0 0 / 65%); /* 次要正文 */
@@ -103,6 +108,11 @@ html.theme-dark {
   --dm-info: #1668dc;
   --dm-info-bg: #111a2c;
   --dm-info-border: #15325b;
+
+  /* 弱化色：深色主题下使用柔和灰阶，避免普通状态过度突出。 */
+  --dm-muted: #8c8c8c;
+  --dm-muted-bg: #262626;
+  --dm-muted-border: #434343;
 
   /* 文字色：从正文到弱提示依次降低视觉权重。 */
   --dm-text: rgb(255 255 255 / 85%); /* 标题和正文 */

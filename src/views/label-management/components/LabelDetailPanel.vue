@@ -7,10 +7,12 @@ import {
   PlusOutlined,
   PaperClipOutlined,
 } from "@ant-design/icons-vue";
+import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
 import {
   getLabelPropertyListApi,
+  deleteLabelPropertyApi,
   type LabelProperty,
   type LabelPropertyType,
 } from "@/api/label";
@@ -38,6 +40,7 @@ const toolModalOpen = ref(false);
 const propertyModalOpen = ref(false);
 const propertyModalMode = ref<LabelPropertyModalMode>("create");
 const editingProperty = ref<LabelProperty>();
+const deletingPropertyId = ref<string | number | null>(null);
 // 每次有效选择变化都递增版本，异步请求只认领自己的版本。
 let requestVersion = 0;
 
@@ -80,6 +83,36 @@ function handlePropertySaved(saved: LabelProperty): void {
     index < 0
       ? [...properties.value, saved]
       : properties.value.map((item) => (item.id === saved.id ? saved : item));
+}
+
+/** 删除属性前展示确认框，确认后调用删除接口并移除当前卡片。 */
+function handleDeleteProperty(property: LabelProperty): void {
+  if (deletingPropertyId.value !== null) return;
+
+  Modal.confirm({
+    title: t("labelManagement.property.delete.title"),
+    content: t("labelManagement.property.delete.confirm", {
+      name: property.name || property.code,
+    }),
+    okText: t("labelManagement.property.delete.actions.confirm"),
+    cancelText: t("labelManagement.property.delete.actions.cancel"),
+    okButtonProps: { danger: true },
+    async onOk() {
+      deletingPropertyId.value = property.id;
+      try {
+        await deleteLabelPropertyApi(property.id);
+        properties.value = properties.value.filter(
+          (item) => item.id !== property.id,
+        );
+        message.success(t("labelManagement.property.delete.success"));
+      } catch {
+        message.error(t("labelManagement.property.delete.error"));
+        throw new Error("Failed to delete label property");
+      } finally {
+        deletingPropertyId.value = null;
+      }
+    },
+  });
 }
 
 /** 将属性默认值格式化为适合详情卡片展示的文本。 */
@@ -228,13 +261,23 @@ watch(selectedNode, (node) => {
               <!-- 状态标签只在对应布尔字段启用时出现。 -->
               <div class="ldp-property-heading flex items-center gap-8">
                 <h4 class="ldp-property-name font-base" :title="property.name">
-                  {{ property.name }}
+                  {{ property.name || "-" }}
                 </h4>
-                <a-tag>{{ getPropertyTypeText(property.type) }}</a-tag>
-                <a-tag v-if="property.required">
+                <a-tag class="ldp-property-tag" color="default">{{
+                  getPropertyTypeText(property.type)
+                }}</a-tag>
+                <a-tag
+                  v-if="property.required"
+                  class="ldp-property-tag error"
+                  color="error"
+                >
                   {{ t("labelManagement.detail.property.required") }}
                 </a-tag>
-                <a-tag v-if="property.readonly">
+                <a-tag
+                  v-if="property.readonly"
+                  class="ldp-property-tag warning"
+                  color="warning"
+                >
                   {{ t("labelManagement.detail.property.readonly") }}
                 </a-tag>
               </div>
@@ -250,6 +293,8 @@ watch(selectedNode, (node) => {
                 <a-button
                   class="ldp-property-action"
                   :title="t('labelManagement.detail.actions.deleteProperty')"
+                  :loading="deletingPropertyId === property.id"
+                  @click="handleDeleteProperty(property)"
                 >
                   <DeleteOutlined />
                 </a-button>
@@ -440,6 +485,27 @@ watch(selectedNode, (node) => {
 
   .ldp-property-name {
     max-width: 180px;
+  }
+
+  .ldp-property-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    border-width: 0;
+    color: var(--dm-muted);
+    background-color: var(--dm-muted-bg);
+    &.error {
+      color: var(--dm-error);
+      background-color: var(--dm-error-bg);
+    }
+    &.warning {
+      color: var(--dm-warning);
+      background-color: var(--dm-warning-bg);
+    }
   }
 
   .ldp-property-actions {

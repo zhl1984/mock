@@ -195,6 +195,13 @@ export default {
       validation: { code: "请输入属性编码" },
       actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
       feedback: { error: "属性保存失败，请稍后重试" },
+      delete: {
+        title: "删除属性",
+        confirm: "确认删除 {name} 吗？",
+        success: "属性删除成功",
+        error: "属性删除失败，请稍后重试",
+        actions: { cancel: "取消", confirm: "删除" },
+      },
     },
     tools: {
       title: "编辑关联工具",
