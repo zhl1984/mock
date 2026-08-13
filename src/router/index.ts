@@ -40,6 +40,7 @@ type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 const notFoundComponent = () => import("@/views/not-found/index.vue");
 const memberManagementComponent = () =>
   import("@/views/member-management/index.vue");
+const modelConfigComponent = () => import("@/views/model-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
   // {
@@ -168,7 +169,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/model-config",
     name: "model-config",
-    component: notFoundComponent,
+    component: modelConfigComponent,
     meta: {
       layout: "main",
       menu: true,
