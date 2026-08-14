@@ -393,13 +393,13 @@ watch(isDetail, (detailVisible) => {
   background: #1f3a2a;
 }
 .annotation-task-stat-label {
-  color: var(--dm-text-2);
+  color: var(--dm-soft-card-text);
   font-size: 13px;
   font-weight: 600;
 }
 .annotation-task-stat-value {
   margin-top: 8px;
-  color: var(--dm-text);
+  color: var(--dm-soft-card-text);
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
@@ -433,7 +433,7 @@ watch(isDetail, (detailVisible) => {
   background: var(--dm-primary);
 }
 .annotation-task-toolbar :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-  color: #fff;
+  color: var(--dm-text-bg);
 }
 .annotation-task-toolbar :deep(.ant-tabs-ink-bar) {
   display: none;
