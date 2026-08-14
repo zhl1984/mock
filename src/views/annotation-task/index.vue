@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { SearchOutlined, TagsOutlined } from "@ant-design/icons-vue";
 
@@ -18,9 +18,7 @@ import { getTaskStatusColor } from "./utils";
 import { formatDateTime } from "@/utils/format";
 
 const { t } = useI18n();
-const route = useRoute();
 const router = useRouter();
-const isDetail = computed(() => Boolean(route.params.taskId));
 const tasks = ref<AnnotationTask[]>([]);
 const searchInput = ref("");
 const keyword = ref("");
@@ -131,7 +129,7 @@ function handlePageChange(page: number) {
 function handleOpenDetail(task: AnnotationTask) {
   void router.push({
     name: "annotation-task-detail",
-    params: { taskId: task.id },
+    params: { id: task.id },
   });
 }
 
@@ -150,18 +148,12 @@ function formatPaginationTotal(count: number, range: [number, number]) {
 }
 
 onMounted(() => {
-  if (!isDetail.value) void loadTasks();
-});
-
-watch(isDetail, (detailVisible) => {
-  // 从详情返回列表时刷新统计和当前筛选结果，反映流程动作后的最新状态。
-  if (!detailVisible) void loadTasks();
+  void loadTasks();
 });
 </script>
 
 <template>
-  <router-view v-if="isDetail" />
-  <main v-else class="annotation-task-page flex flex-column gap-16">
+  <main class="annotation-task-page flex flex-column gap-16">
     <section class="annotation-task-overview">
       <a-card :bordered="false" class="annotation-task-hero">
         <div class="flex-between gap-24">

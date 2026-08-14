@@ -102,7 +102,7 @@
 - 搜索无结果显示搜索空态。
 - 请求失败显示错误状态和重试入口。
 - 搜索或翻页产生并发请求时，只允许最后一次请求更新页面。
-- 点击“查看详情”进入 `/annotation-task/:taskId`。
+- 点击“查看详情”进入独立详情路由 `/annotation-task/:id`。
 
 ## 四、详情页需求
 
@@ -116,13 +116,13 @@
 6. 样本列表。
 7. 规则校验记录与质检记录双栏区域，约 7:3。
 
-详情路由建议：
+详情路由：
 
 ```text
-/annotation-task/:taskId
+/annotation-task/:id
 ```
 
-详情路由不参与侧栏菜单展示，但访问时仍保持“标注任务”菜单高亮。现有 `getActiveMenuPath()` 已支持父路径匹配。
+详情路由与列表路由平级注册，不作为列表页子路由，不参与侧栏菜单展示；访问时仍保持“标注任务”菜单高亮。现有 `getActiveMenuPath()` 已支持父路径匹配。详情数据加载成功后将任务展示名称写入 `meta.title`，离开详情页时清理动态标题。
 
 ### 4.2 详情页按钮
 
@@ -383,7 +383,7 @@ docs/requirements/annotation-task/annotation-task.md
 - 实现列表、详情、样本、记录和工作台 API 方法。
 - 实现三个流程动作 API 方法。
 - 替换 `/annotation-task` 占位组件。
-- 增加 `/annotation-task/:taskId` 详情路由。
+- 增加独立的 `/annotation-task/:id` 详情路由。
 - 补充路由和菜单高亮测试。
 
 ### 阶段 2：列表页
@@ -435,7 +435,7 @@ docs/requirements/annotation-task/annotation-task.md
 ### 路由
 
 - `/annotation-task` 可通过菜单进入。
-- `/annotation-task/:taskId` 可直接访问。
+- `/annotation-task/:id` 可直接访问并加载真实详情页面。
 - 详情页仍高亮标注任务菜单。
 - 未登录访问受保护路由仍跳转登录页。
 

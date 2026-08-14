@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from "vue";
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
@@ -28,7 +28,7 @@ import { formatDateTime } from "@/utils/format";
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const taskId = computed(() => String(route.params.taskId ?? ""));
+const taskId = computed(() => String(route.params.id ?? ""));
 const detail = ref<AnnotationTaskDetail | null>(null);
 const samples = ref<AnnotationTaskSample[]>([]);
 const samplePage = ref(1);
@@ -44,6 +44,8 @@ const actionLoading = ref(false);
 async function loadDetail() {
   loading.value = true;
   loadFailed.value = false;
+  // 切换任务后先清除旧标题，避免加载失败时保留上一任务名称。
+  route.meta.title = undefined;
   try {
     const baseDetail = await getAnnotationTaskDetailApi(taskId.value);
     const [validationRecords, qualityRecords] = await Promise.all([
@@ -51,6 +53,7 @@ async function loadDetail() {
       getAnnotationTaskQualityRecordsApi(taskId.value),
     ]);
     detail.value = { ...baseDetail, validationRecords, qualityRecords };
+    route.meta.title = baseDetail.displayName;
     await loadSamples();
   } catch {
     loadFailed.value = true;
@@ -164,6 +167,11 @@ const canQualityReview = computed(
 
 onMounted(() => {
   void loadDetail();
+});
+
+onBeforeUnmount(() => {
+  // 离开详情页时清理共享路由元数据，避免动态标题污染后续页面。
+  route.meta.title = undefined;
 });
 
 watch(taskId, (nextTaskId, previousTaskId) => {
@@ -598,8 +606,8 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   min-height: 0;
   padding: 8px 16px;
 }
-.annotation-task-samples-card :deep(.ant-card-body),
-.annotation-task-record-card :deep(.ant-card-body) {
+.annotation-task-samples-card > :deep(.ant-card-body),
+.annotation-task-record-card > :deep(.ant-card-body) {
   padding: 16px;
 }
 .annotation-task-record-card

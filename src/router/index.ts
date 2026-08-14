@@ -95,24 +95,11 @@ const businessRoutes: RouteRecordRaw[] = [
       order: 20,
       icon: TagsOutlined,
     },
-    children: [
-      {
-        path: ":taskId",
-        name: "annotation-task-detail",
-        component: () => import("@/views/annotation-task/detail/index.vue"),
-        meta: {
-          layout: "main",
-          menu: false,
-          requiresAuth: true,
-          titleKey: "annotationTask.detail.title",
-        },
-      },
-    ],
   },
   {
     path: "/annotation-task/:id",
     name: "annotation-task-detail",
-    component: notFoundComponent,
+    component: () => import("@/views/annotation-task/detail/index.vue"),
     meta: {
       layout: "main",
       menu: false,

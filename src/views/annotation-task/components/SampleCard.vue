@@ -118,7 +118,7 @@ function getIssueLevel(handling: string) {
 }
 .annotation-sample-card :deep(.ant-card-body) {
   min-height: 0;
-  padding: 7px 9px;
+  padding: 8px 16px;
 }
 .annotation-sample-card--compact {
   display: inline-block;
