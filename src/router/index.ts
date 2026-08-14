@@ -379,6 +379,22 @@ export function getGroupedMenus(
     .sort((left, right) => left.order - right.order);
 }
 
+/** 按侧边栏最终展示顺序返回首个可访问业务菜单路径。 */
+export function getFirstMenuPath(routes: readonly MenuRoute[]): string {
+  return (
+    [...routes]
+      .filter(
+        (route) => route.meta?.layout === "main" && route.meta.menu === true,
+      )
+      .sort((left, right) => {
+        const groupOrder =
+          (left.meta?.groupOrder ?? 0) - (right.meta?.groupOrder ?? 0);
+
+        return groupOrder || (left.meta?.order ?? 0) - (right.meta?.order ?? 0);
+      })[0]?.path ?? ""
+  );
+}
+
 /** 根据当前地址查找应高亮的菜单路径。 */
 export function getActiveMenuPath(
   path: string,
@@ -457,8 +473,24 @@ router.beforeEach(async (to) => {
     return { path: "/" };
   }
 
-  return getDynamicRouteNavigationTarget(
+  const routesAdded = registerUserRoutes(userStore.user);
+  const dynamicNavigationTarget = getDynamicRouteNavigationTarget(
     to,
-    registerUserRoutes(userStore.user),
+    routesAdded,
   );
+
+  if (dynamicNavigationTarget !== true) {
+    return dynamicNavigationTarget;
+  }
+
+  if (to.name === "home" && userStore.user) {
+    const firstMenuPath = getFirstMenuPath(getRoutesForUser(userStore.user));
+
+    // 没有任何有权限菜单时保留主布局，避免根路由循环重定向。
+    if (firstMenuPath) {
+      return { path: firstMenuPath, replace: true };
+    }
+  }
+
+  return true;
 });
