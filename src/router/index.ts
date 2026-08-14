@@ -71,6 +71,17 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/project-management/:id",
+    name: "project-detail",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      titleKey: "navigation.pages.projectDetail",
+    },
+  },
+  {
     path: "/annotation-task",
     name: "annotation-task",
     component: notFoundComponent,
@@ -86,6 +97,17 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/annotation-task/:id",
+    name: "annotation-task-detail",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      titleKey: "navigation.pages.annotationTaskDetail",
+    },
+  },
+  {
     path: "/quality-task",
     name: "quality-task",
     component: notFoundComponent,
@@ -98,6 +120,17 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 20,
       order: 30,
       icon: CheckCircleOutlined,
+    },
+  },
+  {
+    path: "/quality-task/:id",
+    name: "quality-task-detail",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityTaskDetail",
     },
   },
   {
