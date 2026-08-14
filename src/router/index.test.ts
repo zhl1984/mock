@@ -23,7 +23,6 @@ const user: MemberInfo = {
 };
 
 const businessRouteNames = [
-  "workbench",
   "project-management",
   "annotation-task",
   "quality-task",
@@ -35,6 +34,9 @@ const businessRouteNames = [
   "quality-plan",
   "scenario-config",
   "member-management",
+  "project-detail",
+  "annotation-task-detail",
+  "quality-task-detail",
 ] as const;
 
 afterEach(() => {
@@ -53,12 +55,14 @@ describe("getRoutesForUser", () => {
   it("returns every documented business route for a current user", () => {
     const routes = getRoutesForUser(user);
 
-    expect(routes).toHaveLength(12);
+    expect(routes).toHaveLength(14);
     expect(routes.map((route) => route.name)).toEqual([
-      "workbench",
       "project-management",
+      "project-detail",
       "annotation-task",
+      "annotation-task-detail",
       "quality-task",
+      "quality-task-detail",
       "dataset-management",
       "development-config",
       "model-config",
@@ -75,22 +79,70 @@ describe("getRoutesForUser", () => {
     const datasetRoute = routes.find(
       (route) => route.name === "dataset-management",
     );
-    const placeholderRoute = routes.find((route) => route.name === "workbench");
+    const placeholderRoute = routes.find(
+      (route) => route.name === "project-management",
+    );
 
     expect(datasetRoute?.component).toBeDefined();
     expect(datasetRoute?.component).not.toBe(placeholderRoute?.component);
   });
+
+  it("provides authenticated detail routes without exposing menu entries", () => {
+    const routes = getRoutesForUser(user);
+    const detailRoutes = routes.filter((route) =>
+      [
+        "project-detail",
+        "annotation-task-detail",
+        "quality-task-detail",
+      ].includes(String(route.name)),
+    );
+
+    expect(
+      detailRoutes.map(({ meta, name, path }) => ({
+        layout: meta?.layout,
+        menu: meta?.menu,
+        name,
+        path,
+        requiresAuth: meta?.requiresAuth,
+        titleKey: meta?.titleKey,
+      })),
+    ).toEqual([
+      {
+        layout: "main",
+        menu: false,
+        name: "project-detail",
+        path: "/project-management/:id",
+        requiresAuth: true,
+        titleKey: "navigation.pages.projectDetail",
+      },
+      {
+        layout: "main",
+        menu: false,
+        name: "annotation-task-detail",
+        path: "/annotation-task/:id",
+        requiresAuth: true,
+        titleKey: "navigation.pages.annotationTaskDetail",
+      },
+      {
+        layout: "main",
+        menu: false,
+        name: "quality-task-detail",
+        path: "/quality-task/:id",
+        requiresAuth: true,
+        titleKey: "navigation.pages.qualityTaskDetail",
+      },
+    ]);
+  });
 });
 
 describe("getGroupedMenus", () => {
-  it("projects visible routes into four ordered translated groups", () => {
+  it("projects visible routes into three ordered translated groups", () => {
     const groups = getGroupedMenus(
       getRoutesForUser(user),
       (key) => `translated:${key}`,
     );
 
     expect(groups.map((group) => group.title)).toEqual([
-      "translated:navigation.groups.workspace",
       "translated:navigation.groups.production",
       "translated:navigation.groups.configuration",
       "translated:navigation.groups.members",
@@ -98,7 +150,6 @@ describe("getGroupedMenus", () => {
     expect(
       groups.map((group) => group.children.map((item) => item.path)),
     ).toEqual([
-      ["/workbench"],
       [
         "/project-management",
         "/annotation-task",
@@ -121,7 +172,7 @@ describe("getGroupedMenus", () => {
 describe("registerUserRoutes", () => {
   it("does not register business routes without a current user", () => {
     expect(registerUserRoutes(null)).toBe(false);
-    expect(router.hasRoute("workbench")).toBe(false);
+    expect(router.hasRoute("project-management")).toBe(false);
   });
 
   it("registers all routes once for a current user", () => {

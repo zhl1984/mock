@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flatToTree } from "@/utils/tree";
 
@@ -189,21 +189,17 @@ describe("label property mock API", () => {
     const { getLabelPropertyListApi, getLabelTreeNodeListApi } =
       await loadLabelApi();
     const nodes = await getLabelTreeNodeListApi();
-    const properties = await getLabelPropertyListApi("label-nodule");
+    const properties = await getLabelPropertyListApi(1);
 
-    expect(nodes.find((node) => node.id === "label-nodule")).not.toHaveProperty(
-      "props",
-    );
+    expect(nodes.find((node) => node.id === 1)).not.toHaveProperty("props");
     expect(properties.length).toBeGreaterThan(0);
-    expect(
-      properties.every((property) => property.labelId === "label-nodule"),
-    ).toBe(true);
-    expect(await getLabelPropertyListApi("label-thyroid")).toEqual([]);
+    expect(properties.every((property) => property.labelId === 1)).toBe(true);
+    expect(await getLabelPropertyListApi(2)).toEqual([]);
   });
 
   it("returns deep-cloned properties including nested enum options", async () => {
     const { getLabelPropertyListApi } = await loadLabelApi();
-    const firstResult = await getLabelPropertyListApi("label-nodule");
+    const firstResult = await getLabelPropertyListApi(1);
     const enumProperty = firstResult.find(
       (property) => property.type === "enum",
     );
@@ -215,7 +211,7 @@ describe("label property mock API", () => {
     enumProperty.name = "changed outside API";
     enumProperty.options[0].label = "changed option";
 
-    const secondResult = await getLabelPropertyListApi("label-nodule");
+    const secondResult = await getLabelPropertyListApi(1);
     const sameProperty = secondResult.find(
       (property) => property.id === enumProperty.id,
     );
@@ -227,7 +223,7 @@ describe("label property mock API", () => {
   it("creates properties with generated IDs and normalized enum options", async () => {
     const { createLabelPropertyApi } = await loadLabelApi();
     const created = await createLabelPropertyApi({
-      labelId: "label-thyroid",
+      labelId: 2,
       code: "RISK_LEVEL",
       name: "风险等级",
       description: "枚举选项规范化测试",
@@ -262,7 +258,7 @@ describe("label property mock API", () => {
     const { createLabelPropertyApi, updateLabelPropertyApi } =
       await loadLabelApi();
     const created = await createLabelPropertyApi({
-      labelId: "label-thyroid",
+      labelId: 2,
       code: "SIZE",
       name: "尺寸",
       type: "number",
@@ -328,7 +324,7 @@ describe("label property mock API", () => {
       getLabelPropertyListApi,
     } = await loadLabelApi();
     const created = await createLabelPropertyApi({
-      labelId: "label-thyroid",
+      labelId: 2,
       code: "VISIBLE",
       name: "是否可见",
       type: "boolean",
@@ -339,7 +335,7 @@ describe("label property mock API", () => {
 
     await deleteLabelPropertyApi(created.id);
 
-    expect(await getLabelPropertyListApi("label-thyroid")).toEqual([]);
+    expect(await getLabelPropertyListApi(2)).toEqual([]);
   });
 
   it("cascades property deletion when deleting a label node", async () => {
@@ -349,17 +345,13 @@ describe("label property mock API", () => {
       getLabelTreeNodeListApi,
     } = await loadLabelApi();
 
-    expect(
-      (await getLabelPropertyListApi("label-nodule")).length,
-    ).toBeGreaterThan(0);
+    expect((await getLabelPropertyListApi(1)).length).toBeGreaterThan(0);
 
-    await deleteLabelTreeNodeApi("label-nodule");
+    await deleteLabelTreeNodeApi(1);
 
-    expect(await getLabelPropertyListApi("label-nodule")).toEqual([]);
+    expect(await getLabelPropertyListApi(1)).toEqual([]);
     expect(
-      (await getLabelTreeNodeListApi()).some(
-        (node) => node.id === "label-nodule",
-      ),
+      (await getLabelTreeNodeListApi()).some((node) => node.id === 1),
     ).toBe(false);
   });
 
