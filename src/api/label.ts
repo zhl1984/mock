@@ -66,21 +66,21 @@ export type LabelTreeNodeUpdate = Partial<
 let mockLabelTreeNodes: LabelTreeNode[] = [
   {
     pid: null,
-    id: "group-thyroid",
+    id: 101,
     type: "group",
     name: "甲状腺超声精细标注标签体系",
     description: "甲状腺超声标注使用的分组。",
   },
   {
-    pid: "group-thyroid",
-    id: "group-thyroid-nodule",
+    pid: 101,
+    id: 102,
     type: "group",
     name: "甲状腺结节",
     description: "甲状腺结节相关标签。",
   },
   {
-    pid: "group-thyroid-nodule",
-    id: "label-nodule",
+    pid: 102,
+    id: 1,
     type: "label",
     name: "结节",
     code: "NODULE",
@@ -89,14 +89,14 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
   },
   {
     pid: null,
-    id: "group-segmentation",
+    id: 103,
     type: "group",
     name: "甲状腺结构分割标签体系",
     description: "甲状腺结构分割使用的分组。",
   },
   {
-    pid: "group-segmentation",
-    id: "label-thyroid",
+    pid: 103,
+    id: 2,
     type: "label",
     name: "甲状腺",
     code: "THYROID",
@@ -105,14 +105,14 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
   },
   {
     pid: null,
-    id: "group-point-cloud",
+    id: 104,
     type: "group",
     name: "3D 点云融合标注标签体系",
     description: "3D 点云融合标注使用的分组。",
   },
   {
-    pid: "group-point-cloud",
-    id: "car",
+    pid: 104,
+    id: 3,
     type: "label",
     name: "车",
     code: "car",
@@ -124,8 +124,8 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
 // 属性列表与标签树独立维护，通过 labelId 关联所属标签。
 let mockLabelProperties: LabelProperty[] = [
   {
-    id: "property-nodule-component",
-    labelId: "label-nodule",
+    id: 1001,
+    labelId: 1,
     code: "COMPONENT",
     name: "成分",
     description: "甲状腺结节的成分属性。",

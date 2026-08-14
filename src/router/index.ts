@@ -10,7 +10,7 @@ import type { MemberInfo } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import {
   ApartmentOutlined,
-  AppstoreOutlined,
+  // AppstoreOutlined,
   CheckCircleOutlined,
   CodeOutlined,
   DatabaseOutlined,
@@ -40,21 +40,21 @@ type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 const notFoundComponent = () => import("@/views/not-found/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
-  {
-    path: "/workbench",
-    name: "workbench",
-    component: notFoundComponent,
-    meta: {
-      layout: "main",
-      menu: true,
-      requiresAuth: true,
-      titleKey: "navigation.menus.workbench",
-      groupKey: "navigation.groups.workspace",
-      groupOrder: 10,
-      order: 10,
-      icon: AppstoreOutlined,
-    },
-  },
+  // {
+  //   path: "/workbench",
+  //   name: "workbench",
+  //   component: notFoundComponent,
+  //   meta: {
+  //     layout: "main",
+  //     menu: true,
+  //     requiresAuth: true,
+  //     titleKey: "navigation.menus.workbench",
+  //     groupKey: "navigation.groups.workspace",
+  //     groupOrder: 10,
+  //     order: 10,
+  //     icon: AppstoreOutlined,
+  //   },
+  // },
   {
     path: "/project-management",
     name: "project-management",
@@ -68,6 +68,17 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 20,
       order: 10,
       icon: FolderOpenOutlined,
+    },
+  },
+  {
+    path: "/project-management/:id",
+    name: "project-detail",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      titleKey: "navigation.pages.projectDetail",
     },
   },
   {
@@ -86,6 +97,17 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/annotation-task/:id",
+    name: "annotation-task-detail",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      titleKey: "navigation.pages.annotationTaskDetail",
+    },
+  },
+  {
     path: "/quality-task",
     name: "quality-task",
     component: notFoundComponent,
@@ -98,6 +120,17 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 20,
       order: 30,
       icon: CheckCircleOutlined,
+    },
+  },
+  {
+    path: "/quality-task/:id",
+    name: "quality-task-detail",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityTaskDetail",
     },
   },
   {
@@ -163,7 +196,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/rule-center",
     name: "rule-center",
-    component: notFoundComponent,
+    component: () => import("@/views/rule-center/index.vue"),
     meta: {
       layout: "main",
       menu: true,
@@ -233,6 +266,7 @@ export const router = createRouter({
         layout: "main",
         menu: false,
         requiresAuth: true,
+        titleKey: "navigation.pages.home",
       },
     },
     {
@@ -241,6 +275,7 @@ export const router = createRouter({
       component: () => import("@/views/login/index.vue"),
       meta: {
         layout: "fullscreen",
+        titleKey: "navigation.pages.login",
       },
     },
     {
@@ -249,6 +284,7 @@ export const router = createRouter({
       component: () => import("@/views/not-found/index.vue"),
       meta: {
         layout: "fullscreen",
+        titleKey: "navigation.pages.notFound",
       },
     },
     {
@@ -257,6 +293,7 @@ export const router = createRouter({
       component: notFoundComponent,
       meta: {
         layout: "fullscreen",
+        titleKey: "navigation.pages.notFound",
       },
     },
   ],

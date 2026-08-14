@@ -1,0 +1,298 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import type { Rule } from "@/api/rule";
+import { getLabelPropertyListApi, type LabelProperty } from "@/api/label";
+import { useLabelStore } from "@/stores/label";
+import { deepMap } from "@/utils/tree";
+import RuleConditionPanel from "./RuleConditionPanel.vue";
+import {
+  createConditionGroup,
+  createConditionGroupFromRule,
+  isConditionGroupValid,
+  type ConditionFormGroup,
+} from "./rule-condition-panel";
+
+export type RuleModalMode = "create" | "view" | "edit";
+const props = defineProps<{
+  open: boolean;
+  mode: RuleModalMode;
+  rule?: Rule;
+  loading?: boolean;
+}>();
+const emit = defineEmits<{ "update:open": [value: boolean] }>();
+const { t } = useI18n();
+const labelStore = useLabelStore();
+const properties = ref<LabelProperty[]>([]);
+const whileGroup = ref<ConditionFormGroup>(createConditionGroup());
+const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
+const whileInvalid = ref(false);
+const thenInvalid = ref(false);
+const labelTreeRenderKey = ref(0);
+const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
+const form = reactive({
+  name: "",
+  type: "while" as "while" | "then",
+  description: "",
+  labelId: undefined as string | number | undefined,
+});
+const readonly = computed(() => props.mode === "view");
+const title = computed(() => t(`ruleCenter.modal.${props.mode}.title`));
+const selectedLabelKeys = computed<(string | number)[]>({
+  get: () => (form.labelId === undefined ? [] : [form.labelId]),
+  set: (keys) => {
+    void handleLabelChange(keys[0]);
+  },
+});
+const selectLabelNode = computed(() => {
+  return form.labelId ? labelStore.mapping.get(form.labelId) : null;
+});
+
+const treeData = computed(() =>
+  deepMap(labelStore.tree, (node) => ({
+    ...node,
+    key: node.id,
+    title: node.name,
+    selectable: node.type === "label",
+    disabled: node.type === "group",
+  })),
+);
+
+async function resetForm(): Promise<void> {
+  form.name = props.rule?.name ?? "";
+  form.type = props.rule?.type ?? "while";
+  form.description = props.rule?.description ?? "";
+  form.labelId = props.rule?.labelId;
+  labelTreeRenderKey.value += 1;
+  whileInvalid.value = false;
+  thenInvalid.value = false;
+
+  if (!props.rule) {
+    defaultExpandedLabelKeys.value = [];
+    properties.value = [];
+    whileGroup.value = createConditionGroup();
+    thenGroup.value = createConditionGroup();
+    return;
+  }
+
+  const labelPath = labelStore.mapping.get(props.rule.labelId)?.path ?? [];
+  defaultExpandedLabelKeys.value = labelPath.slice(0, -1);
+  properties.value = await getLabelPropertyListApi(props.rule.labelId);
+  thenGroup.value = createConditionGroupFromRule(
+    props.rule.then,
+    properties.value,
+  );
+  whileGroup.value =
+    props.rule.type === "while"
+      ? createConditionGroupFromRule(props.rule.while, properties.value)
+      : createConditionGroup();
+}
+
+function handleCancel(): void {
+  emit("update:open", false);
+}
+
+/** 切换标签后重新加载属性并重置条件与约束。 */
+async function handleLabelChange(labelId?: string | number): Promise<void> {
+  form.labelId = labelId;
+  whileGroup.value = createConditionGroup();
+  thenGroup.value = createConditionGroup();
+  properties.value =
+    labelId === undefined ? [] : await getLabelPropertyListApi(labelId);
+}
+
+/** 保存前校验可见面板至少存在一条完整条件。 */
+function handleSubmit(): void {
+  whileInvalid.value =
+    form.type === "while" && !isConditionGroupValid(whileGroup.value);
+  thenInvalid.value = !isConditionGroupValid(thenGroup.value);
+}
+
+watch(
+  [() => props.open, () => props.rule],
+  ([open]) => {
+    if (open) void resetForm();
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <a-modal
+    :open="open"
+    :width="1040"
+    :footer="readonly ? null : undefined"
+    :cancel-text="t('ruleCenter.modal.actions.cancel')"
+    :ok-text="t('ruleCenter.modal.actions.save')"
+    wrap-class-name="rule-center-modal"
+    @cancel="handleCancel"
+    @ok="handleSubmit"
+  >
+    <template #title>
+      <div class="rcm-title">{{ title }}</div>
+    </template>
+    <a-spin :spinning="loading">
+      <p class="rcm-description">{{ t("ruleCenter.modal.description") }}</p>
+
+      <div class="rcm-top-grid">
+        <a-card class="rcm-basic-card" :bordered="false">
+          <a-form layout="vertical">
+            <a-form-item :label="t('ruleCenter.modal.fields.name')" required>
+              <a-input
+                v-model:value="form.name"
+                :disabled="readonly"
+                :placeholder="t('ruleCenter.modal.placeholders.name')"
+              />
+            </a-form-item>
+            <a-form-item :label="t('ruleCenter.modal.fields.type')">
+              <a-select
+                v-model:value="form.type"
+                :disabled="readonly"
+                :placeholder="t('ruleCenter.modal.placeholders.type')"
+              >
+                <a-select-option value="while">{{
+                  t("ruleCenter.modal.types.while")
+                }}</a-select-option>
+                <a-select-option value="then">{{
+                  t("ruleCenter.modal.types.then")
+                }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="t('ruleCenter.modal.fields.description')">
+              <a-textarea
+                v-model:value="form.description"
+                :disabled="readonly"
+                :rows="4"
+                :placeholder="t('ruleCenter.modal.placeholders.description')"
+              />
+            </a-form-item>
+          </a-form>
+        </a-card>
+
+        <a-card class="rcm-label-card" :bordered="false">
+          <div class="rcm-label-heading flex-between">
+            <div>
+              <strong>{{ t("ruleCenter.modal.label.title") }}</strong>
+              <p>{{ t("ruleCenter.modal.label.description") }}</p>
+            </div>
+            <a-tag v-if="form.labelId !== undefined" color="blue">{{
+              selectLabelNode?.name
+            }}</a-tag>
+          </div>
+          <a-tree
+            :key="labelTreeRenderKey"
+            v-model:selected-keys="selectedLabelKeys"
+            class="rcm-label-tree"
+            :default-expanded-keys="defaultExpandedLabelKeys"
+            :tree-data="treeData"
+            :show-line="false"
+            :selectable="true"
+            :disabled="readonly"
+            block-node
+            @select="
+              (keys) => {
+                handleLabelChange(keys[0] as string | number | undefined);
+              }
+            "
+          />
+        </a-card>
+      </div>
+
+      <div
+        class="rcm-rule-placeholder"
+        :class="{ 'rcm-rule-placeholder--then': form.type === 'then' }"
+      >
+        <RuleConditionPanel
+          v-show="form.type === 'while'"
+          v-model="whileGroup"
+          variant="while"
+          :properties="properties"
+          :disabled="readonly"
+          :invalid="whileInvalid"
+        />
+        <span class="rcm-arrow">→</span>
+        <RuleConditionPanel
+          v-model="thenGroup"
+          variant="then"
+          :properties="properties"
+          :disabled="readonly"
+          :invalid="thenInvalid"
+        />
+      </div>
+    </a-spin>
+  </a-modal>
+</template>
+
+<style scoped lang="less">
+.rcm-title {
+  color: var(--dm-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+.rcm-description {
+  color: var(--dm-text-3);
+}
+.rcm-top-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.rcm-basic-card,
+.rcm-label-card {
+  min-height: 360px;
+  border: 1px solid var(--dm-border-2);
+  background: var(--dm-bg-container);
+}
+.rcm-label-heading p {
+  margin: 6px 0 14px;
+  color: var(--dm-text-3);
+}
+:deep(.rcm-label-tree) .ant-tree-treenode {
+  height: 32px;
+  .ant-tree-switcher {
+    line-height: 32px;
+  }
+  .ant-tree-title {
+    color: var(--dm-text-2);
+    line-height: 32px;
+  }
+  .ant-tree-node-content-wrapper-normal .ant-tree-title {
+    padding-left: 10px;
+  }
+}
+.rcm-rule-placeholder {
+  display: grid;
+  grid-template-columns: 1fr 36px 1fr;
+  gap: 12px;
+  align-items: center;
+  margin-top: 18px;
+}
+.rcm-rule-placeholder--then {
+  grid-template-columns: 1fr;
+  .rcm-arrow {
+    display: none;
+  }
+}
+.rcm-arrow {
+  color: var(--dm-primary);
+  font-size: 28px;
+  text-align: center;
+}
+:global(.rule-center-modal .ant-modal-body) {
+  max-height: calc(100vh - 158px);
+  overflow-y: auto;
+}
+:global(.rule-center-modal .ant-modal) {
+  top: 24px;
+  padding-bottom: 24px;
+}
+@media (width <= 48rem) {
+  .rcm-top-grid,
+  .rcm-rule-placeholder {
+    grid-template-columns: 1fr;
+  }
+  .rcm-arrow {
+    transform: rotate(90deg);
+  }
+}
+</style>

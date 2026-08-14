@@ -13,6 +13,7 @@
 ## 编码规则
 
 - 使用 Vue Composition API 和 `<script setup lang="ts">`。
+- Vue 单文件组件的 `<template>` 应尽量只保留简单的数据绑定、条件渲染和具名方法调用；TypeScript 类型断言、联合类型收窄、事件参数转换以及较复杂的 JavaScript 表达式应优先放在 `<script setup>` 的计算属性或具名处理函数中，避免在模板内直接书写 `as`、复杂内联回调或类型兼容逻辑。
 - 为 props、事件、接口参数、接口响应和公共数据结构定义明确类型，原则上不使用 `any`。
 - 遵循 ESLint 和 Prettier 配置，不要通过关闭规则规避问题。
 - 组件使用 `PascalCase` 命名，composable 使用 `useXxx` 命名，事件处理函数使用 `handleXxx` 命名。
@@ -48,6 +49,7 @@
 - `src/api/http.ts` 仅供 API 层内部使用；页面只能调用 API 模块对外暴露的业务请求函数。
 - 每个业务请求函数必须添加注释，说明接口用途、请求参数和返回数据结构；请求参数、响应数据和分页结构必须定义明确的 TypeScript 类型。
 - Axios 实例、Cookie、鉴权、错误处理和响应转换在 API 层统一处理，不得在页面中重复实现。
+- 页面、组件、composable 和 store 只按业务交互需要设计数据结构，不直接适配或依赖后端协议字段；后端请求/响应类型与前端业务类型存在差异时，必须在 API 层完成双向转换，并分别定义明确类型。
 - 重复请求取消默认关闭，仅在业务确有需要时由 API 方法设置 `autoCancel`：`true` 使用 URL，字符串作为指定 key，函数根据请求配置返回 key；自动取消不得触发全局错误提示。
 - 组件临时状态保留在组件内，跨组件逻辑优先提取为 composable，确需跨页面共享时才使用 Pinia。
 - Pinia store 必须按业务或职责拆分为独立模块，例如 `theme`、`user`；不要创建承载多种无关状态的通用 app store。
