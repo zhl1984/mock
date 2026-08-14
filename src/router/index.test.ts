@@ -4,6 +4,7 @@ import type { MemberInfo } from "@/api/auth";
 import {
   getActiveMenuPath,
   getDynamicRouteNavigationTarget,
+  getFirstMenuPath,
   getGroupedMenus,
   getRoutesForUser,
   registerUserRoutes,
@@ -166,6 +167,48 @@ describe("getGroupedMenus", () => {
       ],
       ["/member-management"],
     ]);
+  });
+});
+
+describe("getFirstMenuPath", () => {
+  it("returns the first visible menu in group and item order", () => {
+    expect(
+      getFirstMenuPath([
+        {
+          path: "/later-group",
+          meta: {
+            layout: "main",
+            menu: true,
+            groupOrder: 20,
+            order: 10,
+          },
+        },
+        {
+          path: "/detail/1",
+          meta: { layout: "main", menu: false },
+        },
+        {
+          path: "/first-menu",
+          meta: {
+            layout: "main",
+            menu: true,
+            groupOrder: 10,
+            order: 20,
+          },
+        },
+      ]),
+    ).toBe("/first-menu");
+  });
+
+  it("returns an empty path when no visible menu is available", () => {
+    expect(
+      getFirstMenuPath([
+        {
+          path: "/detail/1",
+          meta: { layout: "main", menu: false },
+        },
+      ]),
+    ).toBe("");
   });
 });
 
