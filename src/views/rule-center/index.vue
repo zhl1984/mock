@@ -156,8 +156,9 @@ const columns = computed<TableColumnsType<RuleRecord>>(() => [
   {
     title: t("ruleCenter.table.actions"),
     key: "actions",
+    className: "table-actions-cell",
     fixed: "right",
-    width: 120,
+    width: 148,
   },
 ]);
 
@@ -231,10 +232,9 @@ onUnmounted(() => {
             <span class="rc-conditions">{{ record.conditions }}</span>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <div class="rc-actions flex items-center">
+            <div class="table-actions">
               <a-tooltip :title="t('ruleCenter.actions.view')">
                 <a-button
-                  type="text"
                   :aria-label="t('ruleCenter.actions.view')"
                   @click="handleOpenRule(record as RuleRecord, 'view')"
                   ><template #icon><EyeOutlined /></template
@@ -242,7 +242,6 @@ onUnmounted(() => {
               </a-tooltip>
               <a-tooltip :title="t('ruleCenter.actions.edit')">
                 <a-button
-                  type="text"
                   :aria-label="t('ruleCenter.actions.edit')"
                   @click="handleOpenRule(record as RuleRecord, 'edit')"
                   ><template #icon><EditOutlined /></template
@@ -250,7 +249,6 @@ onUnmounted(() => {
               </a-tooltip>
               <a-tooltip :title="t('ruleCenter.actions.delete')">
                 <a-button
-                  type="text"
                   danger
                   :aria-label="t('ruleCenter.actions.delete')"
                   @click="handleDeleteRule(record as RuleRecord)"
