@@ -1,0 +1,58 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+
+.registry-login: &registry-login |
+  set -eu
+  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+.buildx: &buildx |
+  printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY" >/tmp/buildkitd.toml
+  docker buildx rm ci-builder >/dev/null 2>&1 || true
+  docker buildx create --use --name ci-builder --driver docker-container --buildkitd-config /tmp/buildkitd.toml
+  docker buildx inspect --bootstrap
+
+test:
+  stage: test
+  image: node:22-bookworm-slim
+  script:
+    - corepack enable
+    - yarn install --immutable
+    - yarn type-check
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+build:
+  stage: build
+  image: docker:24
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+deploy-830-management:
+  stage: deploy
+  image: alpine:3.20
+  needs:
+    - build
+  resource_group: xtreme1-830
+  before_script:
+    - apk add --no-cache openssh-client
+    - eval "$(ssh-agent -s)"
+    - printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | ssh-add -
+    - install -m 700 -d ~/.ssh
+    - printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+    - chmod 600 ~/.ssh/known_hosts
+  script:
+    - ssh "$DEPLOY_USER@$DEPLOY_HOST" "/data/xtreme1/ops/ci-deploy/deploy-service.sh management '$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG'"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_830 == "true"'
+      when: on_success
+    - when: never
