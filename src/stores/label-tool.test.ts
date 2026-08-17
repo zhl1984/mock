@@ -2,19 +2,13 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  type LabelToolAssociation,
+  type LabelPropertyToolAssociation,
   useLabelToolStore,
 } from "@/stores/label-tool";
 
-const bboxAssociations: LabelToolAssociation[] = [
-  {
-    toolValue: "bbox",
-    properties: [
-      { code: "region", propertyId: "prop-region" },
-      { code: "long_diameter", propertyId: null },
-      { code: "short_diameter", propertyId: null },
-    ],
-  },
+const propertyAssociations: LabelPropertyToolAssociation[] = [
+  { toolValue: "bbox", toolPropertyCode: "long_diameter" },
+  { toolValue: "mask", toolPropertyCode: "volume" },
 ];
 
 beforeEach(() => {
@@ -39,35 +33,121 @@ describe("useLabelToolStore", () => {
     ]);
   });
 
-  it("stores multiple tools including null property associations", () => {
+  it("stores multiple tool associations under one label property", () => {
     const store = useLabelToolStore();
 
-    store.setAssociations("label-a", bboxAssociations);
+    store.setPropertyAssociations("prop-size", propertyAssociations);
 
-    expect(
-      store.getAssociations("label-a")[0]?.properties[1]?.propertyId,
-    ).toBeNull();
+    expect(store.getPropertyAssociations("prop-size")).toEqual(
+      propertyAssociations,
+    );
   });
 
-  it("isolates nested copies and supports an empty selection", () => {
+  it("returns defensive copies for saved property associations", () => {
     const store = useLabelToolStore();
-    store.setAssociations("label-a", bboxAssociations);
-    const result = store.getAssociations("label-a");
+    const input = propertyAssociations.map((association) => ({
+      ...association,
+    }));
 
-    result[0]!.properties[0]!.propertyId = "changed";
-    expect(store.getAssociations("label-a")).toEqual(bboxAssociations);
+    store.setPropertyAssociations("prop-size", input);
+    input[0]!.toolPropertyCode = "changed-before-read";
+    const result = store.getPropertyAssociations("prop-size");
 
-    store.setAssociations("label-a", []);
-    expect(store.getAssociations("label-a")).toEqual([]);
+    result[0]!.toolPropertyCode = "changed-after-read";
+    expect(store.getPropertyAssociations("prop-size")).toEqual([
+      { toolValue: "bbox", toolPropertyCode: "long_diameter" },
+      { toolValue: "mask", toolPropertyCode: "volume" },
+    ]);
+  });
+
+  it("returns an empty selection when a property has no associations", () => {
+    const store = useLabelToolStore();
+
+    expect(store.getPropertyAssociations("prop-empty")).toEqual([]);
   });
 
   it("refreshes the mock definitions and clears saved associations", async () => {
     const store = useLabelToolStore();
-    store.setAssociations("label-a", bboxAssociations);
+    store.setPropertyAssociations("prop-size", propertyAssociations);
+    store.tools[0] = {
+      value: "changed-tool",
+      name: "changed-name",
+      description: "changed-description",
+      properties: [{ code: "changed-property", name: "changed-property" }],
+    };
 
     await store.refresh();
 
-    expect(store.tools).toHaveLength(5);
-    expect(store.getAssociations("label-a")).toEqual([]);
+    expect(store.tools).toEqual([
+      {
+        value: "bbox",
+        name: "labelManagement.tools.definitions.bbox.name",
+        description: "labelManagement.tools.definitions.bbox.description",
+        properties: [
+          { code: "region", name: "labelManagement.tools.properties.region" },
+          {
+            code: "long_diameter",
+            name: "labelManagement.tools.properties.longDiameter",
+          },
+          {
+            code: "short_diameter",
+            name: "labelManagement.tools.properties.shortDiameter",
+          },
+        ],
+      },
+      {
+        value: "mask",
+        name: "labelManagement.tools.definitions.mask.name",
+        description: "labelManagement.tools.definitions.mask.description",
+        properties: [
+          { code: "outline", name: "labelManagement.tools.properties.outline" },
+          { code: "volume", name: "labelManagement.tools.properties.volume" },
+          {
+            code: "segmentation",
+            name: "labelManagement.tools.properties.segmentation",
+          },
+        ],
+      },
+      {
+        value: "recist",
+        name: "labelManagement.tools.definitions.recist.name",
+        description: "labelManagement.tools.definitions.recist.description",
+        properties: [
+          {
+            code: "long_line",
+            name: "labelManagement.tools.properties.longLine",
+          },
+          {
+            code: "short_line",
+            name: "labelManagement.tools.properties.shortLine",
+          },
+        ],
+      },
+      {
+        value: "measure",
+        name: "labelManagement.tools.definitions.measure.name",
+        description: "labelManagement.tools.definitions.measure.description",
+        properties: [
+          {
+            code: "distance",
+            name: "labelManagement.tools.properties.distance",
+          },
+        ],
+      },
+      {
+        value: "lung_segmentation",
+        name: "labelManagement.tools.definitions.lungSegmentation.name",
+        description:
+          "labelManagement.tools.definitions.lungSegmentation.description",
+        properties: [
+          {
+            code: "segment_name",
+            name: "labelManagement.tools.properties.segmentName",
+          },
+          { code: "lobe", name: "labelManagement.tools.properties.lobe" },
+        ],
+      },
+    ]);
+    expect(store.getPropertyAssociations("prop-size")).toEqual([]);
   });
 });

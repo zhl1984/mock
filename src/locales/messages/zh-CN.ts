@@ -205,14 +205,12 @@ export default {
     },
     tools: {
       title: "编辑关联工具",
-      description: "选择当前设计器可用工具，并将工具属性关联到标签业务属性。",
+      description: "为「{name}」选择需要关联的工具参数。",
       sections: {
-        definitions: "标注工具与几何约束",
-        associations: "工具属性关联",
+        definitions: "工具属性管理",
       },
-      selectedCount: "{count} 个工具已选择",
-      unassociated: "未关联",
-      propertyPlaceholder: "选择关联标签属性",
+      total: "共 {count} 个工具",
+      propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
       properties: {
         region: "目标区域",

@@ -49,7 +49,6 @@ export type LabelGroupTreeNode = LabelTreeNodeBase & {
 export type LabelTreeLeafNode = LabelTreeNodeBase & {
   type: "label";
   code: string;
-  tools?: string[];
 };
 
 export type LabelTreeNode = LabelGroupTreeNode | LabelTreeLeafNode;
@@ -59,7 +58,7 @@ export type LabelTreeNodeInput =
   | Omit<LabelTreeLeafNode, "id">;
 
 export type LabelTreeNodeUpdate = Partial<
-  Omit<LabelTreeNodeBase, "id"> & Pick<LabelTreeLeafNode, "code" | "tools">
+  Omit<LabelTreeNodeBase, "id"> & Pick<LabelTreeLeafNode, "code">
 >;
 
 // 后端协议未确定前，使用模块内扁平数据模拟服务端标签树数据源。
@@ -85,7 +84,6 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     name: "结节",
     code: "NODULE",
     description: "甲状腺结节标注标签。",
-    tools: ["bbox", "mask", "polyline"],
   },
   {
     pid: null,
@@ -101,7 +99,6 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     name: "甲状腺",
     code: "THYROID",
     description: "甲状腺区域标签。",
-    tools: ["mask"],
   },
   {
     pid: null,
@@ -117,7 +114,6 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     name: "车",
     code: "car",
     description: "小轿车等交通工具。",
-    tools: ["bbox"],
   },
 ];
 
@@ -140,6 +136,17 @@ let mockLabelProperties: LabelProperty[] = [
     ],
     optionsMultiple: false,
   },
+  {
+    id: 1002,
+    labelId: 3,
+    code: "height",
+    name: "高度",
+    description: "车高。",
+    type: "number",
+    defaultValue: null,
+    readonly: true,
+    required: true,
+  },
 ];
 
 /**
@@ -158,16 +165,9 @@ function cloneLabelProperty(property: LabelProperty): LabelProperty {
   return clonedProperty;
 }
 
-/** 深拷贝节点及其可变数组字段，隔离 mock 数据源与业务调用方。 */
+/** 复制标签树节点，隔离 mock 数据源与业务调用方。 */
 function cloneLabelTreeNode(node: LabelTreeNode): LabelTreeNode {
-  if (node.type === "group") {
-    return { ...node };
-  }
-
-  return {
-    ...node,
-    tools: node.tools ? [...node.tools] : undefined,
-  };
+  return { ...node };
 }
 
 /**

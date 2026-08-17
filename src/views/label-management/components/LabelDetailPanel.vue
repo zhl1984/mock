@@ -18,7 +18,7 @@ import {
 } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 
-import LabelToolAssociationModal from "./LabelToolAssociationModal.vue";
+import LabelPropertyToolAssociationModal from "./LabelPropertyToolAssociationModal.vue";
 import LabelPropertyModal from "./LabelPropertyModal.vue";
 import type { LabelPropertyModalMode } from "./label-property-modal";
 
@@ -36,10 +36,11 @@ const labelStore = useLabelStore();
  */
 const properties = shallowRef<LabelProperty[]>([]);
 const propertiesLoading = ref(false);
-const toolModalOpen = ref(false);
+const propertyToolModalOpen = ref(false);
 const propertyModalOpen = ref(false);
 const propertyModalMode = ref<LabelPropertyModalMode>("create");
 const editingProperty = ref<LabelProperty>();
+const toolProperty = ref<LabelProperty>();
 const deletingPropertyId = ref<string | number | null>(null);
 // 每次有效选择变化都递增版本，异步请求只认领自己的版本。
 let requestVersion = 0;
@@ -57,9 +58,10 @@ const selectedLabelCode = computed(() =>
   selectedNode.value?.type === "label" ? selectedNode.value.code : "",
 );
 
-/** 打开当前标签的工具关联弹窗；分组和空选择没有工具配置。 */
-function handleOpenTools(): void {
-  if (selectedNode.value?.type === "label") toolModalOpen.value = true;
+/** 打开指定标签属性的工具关联弹窗，并记录本次配置目标。 */
+function handleOpenPropertyTools(property: LabelProperty): void {
+  toolProperty.value = property;
+  propertyToolModalOpen.value = true;
 }
 
 /** 打开新增属性弹窗，并清除上一次编辑目标。 */
@@ -181,7 +183,8 @@ watch(
 
 watch(selectedNode, (node) => {
   if (!node || node.type !== "label") {
-    toolModalOpen.value = false;
+    propertyToolModalOpen.value = false;
+    toolProperty.value = undefined;
     propertyModalOpen.value = false;
   }
 });
@@ -209,20 +212,11 @@ watch(selectedNode, (node) => {
 
         <div
           v-if="selectedNode.type === 'label'"
-          class="ldp-code font-xs font-bold pd-6 m-r-24"
+          class="ldp-code font-xs font-bold pd-6"
           :title="selectedLabelCode"
         >
           {{ selectedLabelCode }}
         </div>
-
-        <a-button
-          v-if="selectedNode.type === 'label'"
-          class="ldp-tool-button"
-          @click="handleOpenTools"
-        >
-          <PaperClipOutlined />
-          {{ t("labelManagement.detail.actions.tools") }}
-        </a-button>
       </div>
 
       <p class="ldp-description font-sm">
@@ -284,6 +278,13 @@ watch(selectedNode, (node) => {
 
               <div class="ldp-property-actions flex gap-8">
                 <a-button
+                  class="ldp-property-action ldp-property-tool-action"
+                  :title="t('labelManagement.detail.actions.tools')"
+                  @click="handleOpenPropertyTools(property)"
+                >
+                  <PaperClipOutlined />
+                </a-button>
+                <a-button
                   class="ldp-property-action"
                   :title="t('labelManagement.detail.actions.editProperty')"
                   @click="handleEditProperty(property)"
@@ -292,6 +293,7 @@ watch(selectedNode, (node) => {
                 </a-button>
                 <a-button
                   class="ldp-property-action"
+                  danger
                   :title="t('labelManagement.detail.actions.deleteProperty')"
                   :loading="deletingPropertyId === property.id"
                   @click="handleDeleteProperty(property)"
@@ -355,10 +357,10 @@ watch(selectedNode, (node) => {
       </template>
     </template>
 
-    <LabelToolAssociationModal
-      v-if="selectedNode?.type === 'label' && toolModalOpen"
-      v-model:open="toolModalOpen"
-      :label-id="selectedNode.id"
+    <LabelPropertyToolAssociationModal
+      v-if="toolProperty && propertyToolModalOpen"
+      v-model:open="propertyToolModalOpen"
+      :property="toolProperty"
     />
     <LabelPropertyModal
       v-if="selectedNode?.type === 'label' && propertyModalOpen"
@@ -431,7 +433,6 @@ watch(selectedNode, (node) => {
     background-color: var(--dm-info-bg);
   }
 
-  .ldp-tool-button,
   .ldp-add-button,
   .ldp-property-action {
     flex-shrink: 0;

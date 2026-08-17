@@ -27,13 +27,12 @@ describe("label tree node mock API", () => {
     }
 
     label.name = "changed outside API";
-    label.tools?.push("changed-tool");
 
     const secondResult = await getLabelTreeNodeListApi();
     const sameLabel = secondResult.find((node) => node.id === label.id);
 
     expect(sameLabel?.name).not.toBe("changed outside API");
-    expect(sameLabel?.tools).not.toContain("changed-tool");
+    expect(sameLabel).not.toHaveProperty("tools");
   });
 
   it("creates labels without a color field", async () => {
@@ -44,10 +43,10 @@ describe("label tree node mock API", () => {
       name: "无颜色标签",
       code: "DEFAULT_COLOR_LABEL",
       description: "验证标签不包含颜色字段",
-      tools: [],
     });
 
     expect(created).not.toHaveProperty("color");
+    expect(created).not.toHaveProperty("tools");
   });
 
   it("creates a group without requiring label-only fields", async () => {

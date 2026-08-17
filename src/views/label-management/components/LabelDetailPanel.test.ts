@@ -52,19 +52,19 @@ vi.mock("ant-design-vue/es", async () => {
   };
 });
 
-vi.mock("./LabelToolAssociationModal.vue", async () => {
+vi.mock("./LabelPropertyToolAssociationModal.vue", async () => {
   const { h } = await import("vue");
   return {
     default: {
-      name: "LabelToolAssociationModal",
-      props: { open: Boolean, labelId: [String, Number] },
+      name: "LabelPropertyToolAssociationModal",
+      props: { open: Boolean, property: Object },
       emits: ["update:open"],
       setup(props) {
         return () =>
           props.open
             ? h("div", {
-                "data-tool-modal": "true",
-                "data-label-id": String(props.labelId ?? ""),
+                "data-property-tool-modal": "true",
+                "data-property-id": String(props.property?.id ?? ""),
               })
             : null;
       },
@@ -219,7 +219,7 @@ describe("LabelDetailPanel", () => {
 
     expect(container.textContent).toContain("结节");
     expect(container.textContent).toContain("LABEL_A");
-    expect(container.textContent).toContain("工具");
+    expect(container.textContent).not.toContain("工具");
     expect(container.textContent).toContain("暂无属性");
   });
 
@@ -228,7 +228,7 @@ describe("LabelDetailPanel", () => {
     await flushView();
 
     expect(container.querySelector(".ldp-tool-button")).toBeNull();
-    expect(container.querySelector("[data-tool-modal]")).toBeNull();
+    expect(container.querySelector("[data-property-tool-modal]")).toBeNull();
   });
 
   it("renders property flags, number constraints and enum options", async () => {
@@ -246,6 +246,25 @@ describe("LabelDetailPanel", () => {
     expect(container.textContent).toContain("枚举");
     expect(container.textContent).toContain("多选");
     expect(container.textContent).toContain("高风险");
+  });
+
+  it("opens property tool association from each property card", async () => {
+    apiMocks.getLabelPropertyListApi.mockResolvedValue(properties);
+    const { container } = mountDetail("label-a");
+    await flushView();
+
+    const actions = container.querySelectorAll(".ldp-property-tool-action");
+    expect(actions).toHaveLength(2);
+    expect(actions[0]?.parentElement?.firstElementChild).toBe(actions[0]);
+
+    actions[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+
+    expect(
+      container
+        .querySelector("[data-property-tool-modal]")
+        ?.getAttribute("data-property-id"),
+    ).toBe("prop-number");
   });
 
   it("keeps label metadata when the property request fails", async () => {

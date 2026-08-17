@@ -17,16 +17,10 @@ export type AnnotationTool = {
   properties: AnnotationToolProperty[];
 };
 
-// 工具属性和标签属性的对应关系
-export type LabelToolPropertyAssociation = {
-  code: string;
-  propertyId: string | number | null;
-};
-
-// 标签关联的某一个工具
-export type LabelToolAssociation = {
+// 标签属性关联的工具及其具体工具属性。
+export type LabelPropertyToolAssociation = {
   toolValue: string;
-  properties: LabelToolPropertyAssociation[];
+  toolPropertyCode: string;
 };
 
 /** 创建内置标注工具定义，使用语言键避免 store 固化展示语言。 */
@@ -100,39 +94,38 @@ function createMockTools(): AnnotationTool[] {
   ];
 }
 
-/** 深拷贝标签工具关联，隔离弹窗草稿与 store 数据。 */
-function cloneAssociations(
-  value: readonly LabelToolAssociation[],
-): LabelToolAssociation[] {
-  return value.map((association) => ({
-    toolValue: association.toolValue,
-    properties: association.properties.map((property) => ({ ...property })),
-  }));
+/** 深拷贝属性级工具关联，隔离调用方草稿与 store 内部数据。 */
+function clonePropertyAssociations(
+  value: readonly LabelPropertyToolAssociation[],
+): LabelPropertyToolAssociation[] {
+  return value.map((association) => ({ ...association }));
 }
 
 export const useLabelToolStore = defineStore("label-tool", () => {
   const tools = shallowRef<AnnotationTool[]>(createMockTools());
-  const associations = shallowRef<Map<string | number, LabelToolAssociation[]>>(
-    new Map(),
-  );
+  const associations = shallowRef<
+    Map<string | number, LabelPropertyToolAssociation[]>
+  >(new Map());
 
   /** 初始化内置工具；当前 mock 数据在 store 创建时已经可用。 */
   function initialize(): Promise<void> {
     return Promise.resolve();
   }
 
-  /** 读取指定标签的工具关联副本，无配置时返回空数组。 */
-  function getAssociations(labelId: string | number): LabelToolAssociation[] {
-    return cloneAssociations(associations.value.get(labelId) ?? []);
+  /** 读取指定标签属性的工具关联副本，无配置时返回空数组。 */
+  function getPropertyAssociations(
+    propertyId: string | number,
+  ): LabelPropertyToolAssociation[] {
+    return clonePropertyAssociations(associations.value.get(propertyId) ?? []);
   }
 
-  /** 整体替换指定标签关联，并复制嵌套数组防止外部修改。 */
-  function setAssociations(
-    labelId: string | number,
-    value: readonly LabelToolAssociation[],
+  /** 整体替换指定标签属性的工具关联，并复制条目防止外部修改。 */
+  function setPropertyAssociations(
+    propertyId: string | number,
+    value: readonly LabelPropertyToolAssociation[],
   ): void {
     const nextAssociations = new Map(associations.value);
-    nextAssociations.set(labelId, cloneAssociations(value));
+    nextAssociations.set(propertyId, clonePropertyAssociations(value));
     associations.value = nextAssociations;
   }
 
@@ -144,10 +137,10 @@ export const useLabelToolStore = defineStore("label-tool", () => {
 
   return {
     associations,
-    getAssociations,
+    getPropertyAssociations,
     initialize,
     refresh,
-    setAssociations,
+    setPropertyAssociations,
     tools,
   };
 });
