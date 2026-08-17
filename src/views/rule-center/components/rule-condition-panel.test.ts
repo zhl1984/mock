@@ -79,7 +79,6 @@ describe("rule condition panel helpers", () => {
       {
         id: 1,
         labelId: 10,
-        code: "COUNT",
         name: "数量",
         type: "number",
         defaultValue: null,
@@ -89,7 +88,6 @@ describe("rule condition panel helpers", () => {
       {
         id: 2,
         labelId: 10,
-        code: "VISIBLE",
         name: "是否可见",
         type: "boolean",
         defaultValue: null,
@@ -99,7 +97,6 @@ describe("rule condition panel helpers", () => {
       {
         id: 3,
         labelId: 10,
-        code: "LEVEL",
         name: "等级",
         type: "enum",
         defaultValue: null,

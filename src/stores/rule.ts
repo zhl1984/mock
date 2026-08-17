@@ -1,4 +1,4 @@
-import { readonly, ref } from "vue";
+import { readonly, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
@@ -8,7 +8,7 @@ export type RuleStoreLoadStatus = "uninitialized" | "loading" | "initialized";
 const RULE_STORE_PAGE_SIZE = 10000;
 
 export const useRuleStore = defineStore("rule", () => {
-  const rules = ref<Rule[]>([]);
+  const rules = shallowRef<Rule[]>([]);
   const status = ref<RuleStoreLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
 
@@ -46,7 +46,7 @@ export const useRuleStore = defineStore("rule", () => {
   void initialize().catch(() => undefined);
 
   return {
-    rules: readonly(rules),
+    rules,
     status: readonly(status),
     initialize,
     refresh,

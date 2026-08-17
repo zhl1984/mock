@@ -136,16 +136,14 @@ describe("create label group helpers", () => {
     expect(resolveLabelGroupPath(null, mapping)).toEqual([NO_PARENT_VALUE]);
   });
 
-  it("creates a label input with code and maps no-parent to null", () => {
+  it("creates a label input and maps no-parent to null", () => {
     expect(
       buildCreateLabelInput({
-        code: "  ct_nodule  ",
         description: "  标签说明  ",
         name: "  结节  ",
         parentPath: [NO_PARENT_VALUE],
       }),
     ).toEqual({
-      code: "ct_nodule",
       description: "标签说明",
       name: "结节",
       pid: null,
@@ -189,13 +187,11 @@ describe("create label group helpers", () => {
     });
     expect(
       buildLabelUpdate({
-        code: "  NEW_CODE  ",
         description: "  新说明  ",
         name: "  新标签名  ",
         parentPath: ["root-group"],
       }),
     ).toEqual({
-      code: "NEW_CODE",
       description: "新说明",
       name: "新标签名",
       pid: "root-group",

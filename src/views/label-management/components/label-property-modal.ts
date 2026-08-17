@@ -8,7 +8,6 @@ import type {
 
 export type LabelPropertyModalMode = "create" | "edit";
 type BaseForm = {
-  code: string;
   name: string;
   description: string;
   unit: string;
@@ -41,6 +40,14 @@ export type LabelPropertyForm =
       defaultValue?: string | number | Array<string | number>;
       options: LabelPropertyOption[];
       optionsMultiple: boolean;
+    })
+  | (BaseForm & {
+      type: "json";
+      defaultValue?: undefined;
+      unit: string;
+      readonly: boolean;
+      options: [];
+      optionsMultiple: false;
     });
 
 /** 创建按类型收窄的独立表单。 */
@@ -48,7 +55,6 @@ export function createPropertyForm(
   property?: LabelProperty,
 ): LabelPropertyForm {
   const base = {
-    code: property?.code ?? "",
     name: property?.name ?? "",
     description: property?.description ?? "",
     unit: property?.unit ?? "",
@@ -94,6 +100,16 @@ export function createPropertyForm(
       ],
       optionsMultiple: property.optionsMultiple ?? false,
     };
+  if (property?.type === "json")
+    return {
+      ...base,
+      type: "json",
+      defaultValue: undefined,
+      unit: "",
+      readonly: true,
+      options: [],
+      optionsMultiple: false,
+    };
   return {
     ...base,
     type: property?.type ?? "text",
@@ -112,7 +128,6 @@ export function changePropertyType(
   type: LabelPropertyType,
 ): LabelPropertyForm {
   const base = {
-    code: _form.code,
     name: _form.name,
     description: _form.description,
     unit: "",
@@ -143,6 +158,15 @@ export function changePropertyType(
       type,
       defaultValue: undefined,
       options: [{ label: "", value: "", description: "" }],
+      optionsMultiple: false,
+    };
+  if (type === "json")
+    return {
+      ...base,
+      type,
+      defaultValue: undefined,
+      readonly: false,
+      options: [],
       optionsMultiple: false,
     };
   return {
@@ -176,4 +200,25 @@ export function buildLabelPropertyUpdate(
     defaultValue: form.defaultValue ?? null,
     options: form.options.map((item) => ({ ...item })),
   } as LabelPropertyUpdate;
+}
+
+/** 过滤枚举默认值，仅保留当前枚举项中仍然存在的值。 */
+export function normalizeEnumDefaultValue(
+  value: string | number | Array<string | number> | undefined,
+  options: readonly LabelPropertyOption[],
+  multiple: boolean,
+): string | number | Array<string | number> | undefined {
+  const validValues = new Set(
+    options.flatMap((option) =>
+      option.value === undefined || option.value === "" ? [] : [option.value],
+    ),
+  );
+  if (multiple) {
+    return Array.isArray(value)
+      ? value.filter((item) => validValues.has(item))
+      : [];
+  }
+  return value !== undefined && !Array.isArray(value) && validValues.has(value)
+    ? value
+    : undefined;
 }

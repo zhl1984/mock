@@ -44,25 +44,25 @@ const { t } = useI18n();
 
     <span class="ltn-actions">
       <a-button
+        class="pd-y-4 pd-x-8"
         :aria-label="
           t('labelManagement.tree.actions.editNode', { name: node.name })
         "
         :data-node-id="node.id"
         data-node-action="edit"
-        size="small"
         type="text"
         @click.stop="emit('edit', node)"
       >
         <EditOutlined />
       </a-button>
       <a-button
+        class="pd-y-4 pd-x-8"
         :aria-label="
           t('labelManagement.tree.actions.deleteNode', { name: node.name })
         "
         danger
         :data-node-id="node.id"
         data-node-action="delete"
-        size="small"
         type="text"
         @click.stop="emit('delete', node)"
       >

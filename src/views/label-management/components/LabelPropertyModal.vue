@@ -51,14 +51,15 @@ const propertyTypes: LabelPropertyType[] = [
   "date",
   "boolean",
   "enum",
+  "json",
 ];
 const rules: Record<string, RuleObject[]> = {
-  code: [
+  name: [
     {
       required: true,
       whitespace: true,
       trigger: "blur",
-      message: t("labelManagement.property.validation.code"),
+      message: t("labelManagement.property.validation.name"),
     },
   ],
 };
@@ -70,7 +71,8 @@ function isLabelPropertyType(value: unknown): value is LabelPropertyType {
     value === "text" ||
     value === "date" ||
     value === "boolean" ||
-    value === "enum"
+    value === "enum" ||
+    value === "json"
   );
 }
 
@@ -216,23 +218,15 @@ watch(
     </template>
 
     <a-form ref="formRef" :model="formModel" :rules="rules" layout="vertical">
-      <div class="lpm-grid">
-        <a-form-item
-          :label="t('labelManagement.property.fields.code')"
-          name="code"
-        >
-          <a-input
-            v-model:value="formModel.code"
-            :placeholder="t('labelManagement.property.placeholders.code')"
-          />
-        </a-form-item>
-        <a-form-item :label="t('labelManagement.property.fields.name')">
-          <a-input
-            v-model:value="formModel.name"
-            :placeholder="t('labelManagement.property.placeholders.name')"
-          />
-        </a-form-item>
-      </div>
+      <a-form-item
+        :label="t('labelManagement.property.fields.name')"
+        name="name"
+      >
+        <a-input
+          v-model:value="formModel.name"
+          :placeholder="t('labelManagement.property.placeholders.name')"
+        />
+      </a-form-item>
 
       <a-form-item :label="t('labelManagement.property.fields.description')">
         <a-textarea
@@ -258,7 +252,10 @@ watch(
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="t('labelManagement.property.fields.defaultValue')">
+        <a-form-item
+          v-if="formModel.type !== 'json'"
+          :label="t('labelManagement.property.fields.defaultValue')"
+        >
           <a-input-number
             v-if="formModel.type === 'number'"
             v-model:value="formModel.defaultValue"
@@ -300,7 +297,7 @@ watch(
             }}</a-select-option>
           </a-select>
           <a-select
-            v-else
+            v-else-if="formModel.type === 'enum'"
             v-model:value="formModel.defaultValue"
             :mode="formModel.optionsMultiple ? 'multiple' : undefined"
             :max-tag-count="3"
@@ -406,7 +403,10 @@ watch(
             :placeholder="t('labelManagement.property.placeholders.unit')"
           />
         </a-form-item>
-        <a-form-item :label="t('labelManagement.property.fields.readonly')">
+        <a-form-item
+          v-if="formModel.type !== 'json'"
+          :label="t('labelManagement.property.fields.readonly')"
+        >
           <a-switch v-model:checked="formModel.readonly" />
         </a-form-item>
         <a-form-item :label="t('labelManagement.property.fields.required')">

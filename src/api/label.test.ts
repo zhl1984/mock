@@ -27,13 +27,12 @@ describe("label tree node mock API", () => {
     }
 
     label.name = "changed outside API";
-    label.tools?.push("changed-tool");
 
     const secondResult = await getLabelTreeNodeListApi();
     const sameLabel = secondResult.find((node) => node.id === label.id);
 
     expect(sameLabel?.name).not.toBe("changed outside API");
-    expect(sameLabel?.tools).not.toContain("changed-tool");
+    expect(sameLabel).not.toHaveProperty("tools");
   });
 
   it("creates labels without a color field", async () => {
@@ -44,10 +43,10 @@ describe("label tree node mock API", () => {
       name: "无颜色标签",
       code: "DEFAULT_COLOR_LABEL",
       description: "验证标签不包含颜色字段",
-      tools: [],
     });
 
     expect(created).not.toHaveProperty("color");
+    expect(created).not.toHaveProperty("tools");
   });
 
   it("creates a group without requiring label-only fields", async () => {
@@ -224,7 +223,6 @@ describe("label property mock API", () => {
     const { createLabelPropertyApi } = await loadLabelApi();
     const created = await createLabelPropertyApi({
       labelId: 2,
-      code: "RISK_LEVEL",
       name: "风险等级",
       description: "枚举选项规范化测试",
       type: "enum",
@@ -259,7 +257,6 @@ describe("label property mock API", () => {
       await loadLabelApi();
     const created = await createLabelPropertyApi({
       labelId: 2,
-      code: "SIZE",
       name: "尺寸",
       type: "number",
       defaultValue: 1,
@@ -317,6 +314,34 @@ describe("label property mock API", () => {
     expect(textUpdated).not.toHaveProperty("optionsMultiple");
   });
 
+  it("normalizes json properties to required-only fields", async () => {
+    const { createLabelPropertyApi } = await loadLabelApi();
+    const created = await createLabelPropertyApi({
+      labelId: 2,
+      name: "原始数据",
+      type: "json",
+      defaultValue: { ignored: true },
+      unit: "mm",
+      min: 1,
+      max: 2,
+      options: [{ label: "unused" }],
+      optionsMultiple: true,
+      readonly: true,
+      required: true,
+    });
+
+    expect(created).toMatchObject({
+      name: "原始数据",
+      type: "json",
+      defaultValue: null,
+      required: true,
+    });
+    expect(created).not.toHaveProperty("unit");
+    expect(created).not.toHaveProperty("min");
+    expect(created).not.toHaveProperty("options");
+    expect(created).not.toHaveProperty("readonly");
+  });
+
   it("deletes properties directly", async () => {
     const {
       createLabelPropertyApi,
@@ -325,7 +350,6 @@ describe("label property mock API", () => {
     } = await loadLabelApi();
     const created = await createLabelPropertyApi({
       labelId: 2,
-      code: "VISIBLE",
       name: "是否可见",
       type: "boolean",
       defaultValue: true,
