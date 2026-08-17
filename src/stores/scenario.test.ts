@@ -5,11 +5,12 @@ import type { Scenario } from "@/api/scenario";
 import { useScenarioStore } from "@/stores/scenario";
 
 describe("scenario store", () => {
-  it("exposes scenarios with the mutable model type expected by table consumers", () => {
+  it("loads scenarios with the mutable model type expected by table consumers", async () => {
     setActivePinia(createPinia());
     const store = useScenarioStore();
     const acceptScenarioList = (scenarios: Scenario[]) => scenarios;
 
-    expect(acceptScenarioList(store.scenarios)).toHaveLength(1);
+    await store.initialize();
+    expect(acceptScenarioList(store.scenarios).length).toBeGreaterThan(0);
   });
 });

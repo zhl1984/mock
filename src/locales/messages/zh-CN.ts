@@ -365,6 +365,15 @@ export default {
       edit: "编辑",
       delete: "删除",
     },
+    disabled: {
+      edit: "场景已被项目引用，无法编辑",
+      delete: "场景已被项目引用，无法删除",
+    },
+    delete: {
+      title: "删除场景",
+      confirm: "确认删除 {name} 吗？",
+      actions: { cancel: "取消", confirm: "删除" },
+    },
     searchPlaceholder: "搜索规则、标签或属性",
     table: {
       rule: "规则",
@@ -766,7 +775,63 @@ export default {
       copy: "复制",
       delete: "删除",
     },
+    disabled: {
+      edit: "场景已被项目引用，无法编辑",
+      delete: "场景已被项目引用，无法删除",
+    },
+    delete: {
+      title: "删除场景",
+      confirm: "确认删除 {name} 吗？",
+      actions: {
+        cancel: "取消",
+        confirm: "删除",
+      },
+    },
     empty: { default: "暂无场景配置", related: "暂无" },
+    feedback: {
+      detailFailed: "场景详情加载失败，请稍后重试",
+      saved: "场景保存成功",
+      saveFailed: "场景保存失败，请检查后重试",
+      deleteSuccess: "场景删除成功",
+      deleteFailed: "场景删除失败，请稍后重试",
+    },
+    modal: {
+      title: {
+        create: "新增场景",
+        view: "查看场景",
+        edit: "编辑场景",
+        copy: "复制场景",
+      },
+      basic: {
+        title: "1. 场景基础配置",
+        name: "场景名称",
+        labelingType: "标注类型",
+        description: "场景说明",
+      },
+      labels: {
+        title: "2. 标签选择",
+        treeTitle: "标签树",
+        selectedTitle: "已选标签",
+        selectedCount: "已选择 {count} 个标签",
+        count: "{count} 个",
+        empty: "请选择标签",
+      },
+      labelType: { manual: "手工", "pre-annotation": "预标注" },
+      rules: {
+        title: "3. 规则选择",
+        selectAll: "全选",
+        selectNone: "全不选",
+        empty: "当前标签暂无适用规则",
+      },
+      quality: { title: "4. 质量方案选择", field: "质量方案" },
+      validation: { name: "请输入场景名称", quality: "请选择质量方案" },
+      actions: {
+        cancel: "取消",
+        close: "关闭",
+        save: "保存修改",
+        create: "创建并检查配置",
+      },
+    },
   },
   notFound: {
     back: "返回上一页",

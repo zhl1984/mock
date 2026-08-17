@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { computed, watch } from "vue";
+import type { ScenarioRule } from "@/api/scenario";
+import type { Rule } from "@/api/rule";
+import { useRuleStore } from "@/stores/rule";
+
+const props = defineProps<{
+  value: ScenarioRule[];
+  selectedLabelIds: number[];
+  readonly: boolean;
+}>();
+const emit = defineEmits<{
+  (event: "update:value", value: ScenarioRule[]): void;
+}>();
+const ruleStore = useRuleStore();
+const applicableRules = computed<Rule[]>(() =>
+  ruleStore.rules.filter(
+    (rule) => rule.id !== null && props.selectedLabelIds.includes(rule.labelId),
+  ),
+);
+const selectedRules = computed<Array<Rule & { enabled: boolean }>>(() => {
+  const enabledMap = new Map(
+    props.value.map((item) => [item.id, item.enabled]),
+  );
+
+  return applicableRules.value.map((rule) => ({
+    ...rule,
+    enabled: enabledMap.get(rule.id!) ?? false,
+  }));
+});
+
+/** 切换单条适用规则的启用状态。 */
+function handleToggle(id: number): void {
+  if (props.readonly) return;
+  emit(
+    "update:value",
+    selectedRules.value.map((item) => ({
+      id: item.id,
+      enabled: item.id === id ? !item.enabled : (item.enabled ?? false),
+    })),
+  );
+}
+/** 批量设置全部适用规则。 */
+function handleToggleAll(enabled: boolean): void {
+  if (props.readonly) return;
+  emit(
+    "update:value",
+    selectedRules.value.map((item) => ({ id: item.id, enabled })),
+  );
+}
+
+watch(applicableRules, (rules) => {
+  const nextValue = rules.map((rule) => ({
+    id: rule.id!,
+    enabled: true,
+  }));
+  const unchanged =
+    nextValue.length === props.value.length &&
+    nextValue.every(
+      (item, index) =>
+        item.id === props.value[index]?.id &&
+        item.enabled === props.value[index]?.enabled,
+    );
+
+  // 标签变化后默认启用全部适用规则，相同结果不重复同步以避免父子组件循环更新。
+  if (!unchanged) emit("update:value", nextValue);
+});
+</script>
+
+<template>
+  <div class="scenario-rule-selector">
+    <div class="srs-toolbar flex justify-end gap-8 m-b-12">
+      <h3 class="srs-title flex-1">
+        {{ $t("scenarioConfig.modal.rules.title") }}
+      </h3>
+      <a-button
+        v-if="!readonly"
+        class="font-bold"
+        @click="handleToggleAll(true)"
+        >{{ $t("scenarioConfig.modal.rules.selectAll") }}</a-button
+      >
+      <a-button
+        v-if="!readonly"
+        class="font-bold"
+        @click="handleToggleAll(false)"
+        >{{ $t("scenarioConfig.modal.rules.selectNone") }}</a-button
+      >
+    </div>
+    <a-spin :spinning="ruleStore.status === 'loading'">
+      <a-empty
+        v-if="selectedRules.length === 0"
+        :description="$t('scenarioConfig.modal.rules.empty')"
+      />
+      <div v-else class="srs-grid">
+        <div
+          v-for="rule in selectedRules"
+          :key="rule.id"
+          class="srs-card items-center"
+          :class="{ checked: rule.enabled, pointer: !readonly }"
+          @click="handleToggle(rule.id)"
+        >
+          <a-checkbox :checked="rule.enabled" :disabled="readonly">
+          </a-checkbox>
+
+          <div class="m-l-12">
+            <strong>{{ rule.name }}</strong>
+            <p class="font-xs" :title="rule.description">
+              {{ rule.description }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </a-spin>
+  </div>
+</template>
+
+<style scoped lang="less">
+.srs-title {
+  margin: 0 0 16px;
+  color: var(--dm-text);
+}
+.srs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.srs-card {
+  padding: 12px 16px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  &.checked {
+    border-color: var(--dm-primary-border);
+  }
+}
+.srs-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--dm-text-3);
+  height: 2.4em;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (width <= 48rem) {
+  .srs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

@@ -1,23 +1,29 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, h, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { TableColumnsType } from "ant-design-vue";
+import { message, Modal, type TableColumnsType } from "ant-design-vue";
 import {
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
+  ExclamationCircleOutlined,
   EyeOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
 import { useScenarioStore } from "@/stores/scenario";
-import type { Scenario } from "@/api/scenario";
+import { deleteScenarioApi, type Scenario } from "@/api/scenario";
+import ScenarioModal from "./components/ScenarioModal.vue";
+import type { ScenarioModalMode } from "./scenario-form";
 
 const { t } = useI18n();
 const store = useScenarioStore();
 const keyword = ref("");
 const currentPage = ref(1);
 const pageSize = 10;
+const modalOpen = ref(false);
+const modalMode = ref<ScenarioModalMode>("create");
+const activeScenario = ref<Scenario | null>(null);
 const filteredScenarios = computed<Scenario[]>(() => {
   const value = keyword.value.trim().toLowerCase();
   // 无搜索条件时返回列表快照，避免表格内部操作影响 store 中的顺序。
@@ -74,6 +80,56 @@ function handleSearchInput(): void {
 function handlePageChange(page: number): void {
   currentPage.value = page;
 }
+
+/** 打开新增场景弹窗。 */
+function handleCreate(): void {
+  modalMode.value = "create";
+  activeScenario.value = null;
+  modalOpen.value = true;
+}
+
+/** 使用列表行数据打开查看、编辑或复制模式。 */
+function handleOpenScenario(
+  scenario: Scenario,
+  mode: Exclude<ScenarioModalMode, "create">,
+): void {
+  modalMode.value = mode;
+  activeScenario.value = scenario;
+  modalOpen.value = true;
+}
+
+/** 弹窗保存完成后刷新全局场景列表。 */
+function handleSaved(): void {
+  void store.refresh();
+}
+
+/** 删除未被项目引用的场景，并在当前页清空时回退上一页。 */
+function handleDeleteScenario(scenario: Scenario): void {
+  if (scenario.projectList.length > 0) return;
+
+  Modal.confirm({
+    title: t("scenarioConfig.delete.title"),
+    content: t("scenarioConfig.delete.confirm", { name: scenario.name }),
+    icon: h(ExclamationCircleOutlined),
+    okText: t("scenarioConfig.delete.actions.confirm"),
+    cancelText: t("scenarioConfig.delete.actions.cancel"),
+    okType: "danger",
+    centered: true,
+    async onOk() {
+      const shouldGoPreviousPage =
+        currentPage.value > 1 && scenarios.value.length === 1;
+      try {
+        await deleteScenarioApi(scenario.id);
+        if (shouldGoPreviousPage) currentPage.value -= 1;
+        await store.refresh();
+        message.success(t("scenarioConfig.feedback.deleteSuccess"));
+      } catch {
+        message.error(t("scenarioConfig.feedback.deleteFailed"));
+        throw new Error("Scenario deletion failed");
+      }
+    },
+  });
+}
 </script>
 
 <template>
@@ -85,7 +141,7 @@ function handlePageChange(page: number): void {
           <h1 class="scp-title">{{ t("scenarioConfig.title") }}</h1>
           <p class="scp-description">{{ t("scenarioConfig.description") }}</p>
         </div>
-        <a-button type="primary">
+        <a-button type="primary" @click="handleCreate">
           <template #icon><PlusOutlined /></template>
           {{ t("scenarioConfig.actions.create") }}
         </a-button>
@@ -128,26 +184,54 @@ function handlePageChange(page: number): void {
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
               <a-tooltip :title="t('scenarioConfig.actions.view')">
-                <a-button :aria-label="t('scenarioConfig.actions.view')">
+                <a-button
+                  :aria-label="t('scenarioConfig.actions.view')"
+                  @click="handleOpenScenario(record as Scenario, 'view')"
+                >
                   <template #icon><EyeOutlined /></template>
                 </a-button>
               </a-tooltip>
-              <a-tooltip :title="t('scenarioConfig.actions.edit')">
-                <a-button :aria-label="t('scenarioConfig.actions.edit')">
-                  <template #icon><EditOutlined /></template>
-                </a-button>
+              <a-tooltip
+                :title="
+                  record.projectList.length > 0
+                    ? t('scenarioConfig.disabled.edit')
+                    : t('scenarioConfig.actions.edit')
+                "
+              >
+                <span>
+                  <a-button
+                    :disabled="record.projectList.length > 0"
+                    :aria-label="t('scenarioConfig.actions.edit')"
+                    @click="handleOpenScenario(record as Scenario, 'edit')"
+                  >
+                    <template #icon><EditOutlined /></template>
+                  </a-button>
+                </span>
+              </a-tooltip>
+              <a-tooltip
+                :title="
+                  record.projectList.length > 0
+                    ? t('scenarioConfig.disabled.delete')
+                    : t('scenarioConfig.actions.delete')
+                "
+              >
+                <span>
+                  <a-button
+                    danger
+                    :disabled="record.projectList.length > 0"
+                    :aria-label="t('scenarioConfig.actions.delete')"
+                    @click="handleDeleteScenario(record as Scenario)"
+                  >
+                    <template #icon><DeleteOutlined /></template>
+                  </a-button>
+                </span>
               </a-tooltip>
               <a-tooltip :title="t('scenarioConfig.actions.copy')">
-                <a-button :aria-label="t('scenarioConfig.actions.copy')">
-                  <template #icon><CopyOutlined /></template>
-                </a-button>
-              </a-tooltip>
-              <a-tooltip :title="t('scenarioConfig.actions.delete')">
                 <a-button
-                  danger
-                  :aria-label="t('scenarioConfig.actions.delete')"
+                  :aria-label="t('scenarioConfig.actions.copy')"
+                  @click="handleOpenScenario(record as Scenario, 'copy')"
                 >
-                  <template #icon><DeleteOutlined /></template>
+                  <template #icon><CopyOutlined /></template>
                 </a-button>
               </a-tooltip>
             </div>
@@ -175,6 +259,12 @@ function handlePageChange(page: number): void {
         />
       </div>
     </a-card>
+    <ScenarioModal
+      v-model:open="modalOpen"
+      :mode="modalMode"
+      :scenario="activeScenario"
+      @saved="handleSaved"
+    />
   </main>
 </template>
 

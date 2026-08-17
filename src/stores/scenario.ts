@@ -1,22 +1,11 @@
-import { readonly, ref } from "vue";
+import { readonly, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import { type Scenario, getScenarioListApi } from "@/api/scenario";
 
 export type ScenarioLoadStatus = "uninitialized" | "loading" | "initialized";
 
-const placeholderScenario: Scenario = {
-  id: 1,
-  name: "Lung CT Validation",
-  labelingType: "Lung CT annotation",
-  description: "Placeholder scenario for the initial configuration view.",
-  labelList: [{ id: 1, name: "Lung lesion", labelType: "manual" }],
-  ruleList: [{ id: 1, enabled: true }],
-  qualityId: 1,
-  projectList: [],
-};
-
 export const useScenarioStore = defineStore("scenario", () => {
-  const scenarios = ref<Scenario[]>([placeholderScenario]);
+  const scenarios = shallowRef<Scenario[]>([]);
   const status = ref<ScenarioLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
 
@@ -27,7 +16,7 @@ export const useScenarioStore = defineStore("scenario", () => {
     status.value = "loading";
     loadingPromise = getScenarioListApi()
       .then((data) => {
-        if (data.length > 0) scenarios.value = data;
+        scenarios.value = data;
         status.value = "initialized";
       })
       .catch((error: unknown) => {
