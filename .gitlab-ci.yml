@@ -5,13 +5,17 @@ stages:
 
 variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
 
 .registry-login: &registry-login |
   set -eu
   echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
 .buildx: &buildx |
-  printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY" >/tmp/buildkitd.toml
+  {
+    printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY"
+    printf '\n[registry."docker.io"]\n  mirrors = ["https://docker.1ms.run"]\n'
+  } >/tmp/buildkitd.toml
   docker buildx rm ci-builder >/dev/null 2>&1 || true
   docker buildx create --use --name ci-builder --driver docker-container --buildkitd-config /tmp/buildkitd.toml
   docker buildx inspect --bootstrap
