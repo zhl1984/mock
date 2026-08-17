@@ -107,7 +107,6 @@ const properties: LabelProperty[] = [
   {
     id: "prop-number",
     labelId: "label-a",
-    code: "SIZE",
     name: "尺寸",
     description: "结节尺寸",
     type: "number",
@@ -122,7 +121,6 @@ const properties: LabelProperty[] = [
   {
     id: "prop-enum",
     labelId: "label-a",
-    code: "LEVEL",
     name: "等级",
     type: "enum",
     defaultValue: ["high"],
@@ -292,7 +290,6 @@ describe("LabelDetailPanel", () => {
         {
           id: "prop-b",
           labelId: "label-b",
-          code: "B_PROP",
           name: "第二属性",
           type: "text",
           defaultValue: "B",

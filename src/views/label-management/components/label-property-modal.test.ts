@@ -12,7 +12,6 @@ import {
 describe("label property modal helpers", () => {
   it("creates an empty text form", () => {
     expect(createPropertyForm()).toMatchObject({
-      code: "",
       type: "text",
       defaultValue: undefined,
       readonly: false,
@@ -26,7 +25,6 @@ describe("label property modal helpers", () => {
     const property: LabelProperty = {
       id: "p1",
       labelId: "l1",
-      code: "LEVEL",
       name: "等级",
       type: "enum",
       defaultValue: ["high"],
@@ -46,7 +44,6 @@ describe("label property modal helpers", () => {
     const form = createPropertyForm({
       id: "p1",
       labelId: "l1",
-      code: "LEVEL",
       name: "等级",
       type: "enum",
       defaultValue: "high",
@@ -69,16 +66,28 @@ describe("label property modal helpers", () => {
     });
   });
 
+  it("creates a json form with only the required flag", () => {
+    const jsonForm = changePropertyType(createPropertyForm(), "json");
+
+    expect(jsonForm).toMatchObject({
+      type: "json",
+      defaultValue: undefined,
+      unit: "",
+      readonly: false,
+      required: false,
+      options: [],
+      optionsMultiple: false,
+    });
+  });
+
   it("builds a label-bound input while preserving enum rows for API normalization", () => {
     const form = createPropertyForm();
-    form.code = "LEVEL";
     const enumForm = changePropertyType(form, "enum");
     enumForm.options = [{ label: "高", value: "" }];
     enumForm.optionsMultiple = true;
 
     expect(buildLabelPropertyInput(enumForm, "label-a")).toMatchObject({
       labelId: "label-a",
-      code: "LEVEL",
       type: "enum",
       options: [{ label: "高", value: "" }],
       optionsMultiple: true,

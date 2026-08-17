@@ -1,9 +1,16 @@
-export type LabelPropertyType = "number" | "text" | "date" | "boolean" | "enum";
+export type LabelPropertyType =
+  | "number"
+  | "text"
+  | "date"
+  | "boolean"
+  | "enum"
+  | "json";
 
 export type LabelPropertyValue =
   | string
   | number
   | boolean
+  | Record<string, unknown>
   | Array<string | number>
   | null;
 
@@ -16,13 +23,12 @@ export type LabelPropertyOption = {
 export type LabelProperty = {
   id: string | number;
   labelId: string | number;
-  code: string;
   name: string;
   description?: string;
   type: LabelPropertyType;
   defaultValue: LabelPropertyValue;
   unit?: string;
-  readonly: boolean;
+  readonly?: boolean;
   required: boolean;
   min?: number;
   max?: number;
@@ -122,7 +128,6 @@ let mockLabelProperties: LabelProperty[] = [
   {
     id: 1001,
     labelId: 1,
-    code: "COMPONENT",
     name: "成分",
     description: "甲状腺结节的成分属性。",
     type: "enum",
@@ -139,7 +144,6 @@ let mockLabelProperties: LabelProperty[] = [
   {
     id: 1002,
     labelId: 3,
-    code: "height",
     name: "高度",
     description: "车高。",
     type: "number",
@@ -233,6 +237,17 @@ function normalizeLabelProperty(property: LabelProperty): LabelProperty {
       );
     }
 
+    return normalizedProperty;
+  }
+
+  if (normalizedProperty.type === "json") {
+    normalizedProperty.defaultValue = null;
+    delete normalizedProperty.unit;
+    delete normalizedProperty.min;
+    delete normalizedProperty.max;
+    delete normalizedProperty.options;
+    delete normalizedProperty.optionsMultiple;
+    delete normalizedProperty.readonly;
     return normalizedProperty;
   }
 

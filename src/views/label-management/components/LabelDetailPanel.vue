@@ -94,7 +94,7 @@ function handleDeleteProperty(property: LabelProperty): void {
   Modal.confirm({
     title: t("labelManagement.property.delete.title"),
     content: t("labelManagement.property.delete.confirm", {
-      name: property.name || property.code,
+      name: property.name,
     }),
     okText: t("labelManagement.property.delete.actions.confirm"),
     cancelText: t("labelManagement.property.delete.actions.cancel"),
@@ -268,7 +268,7 @@ watch(selectedNode, (node) => {
                   {{ t("labelManagement.detail.property.required") }}
                 </a-tag>
                 <a-tag
-                  v-if="property.readonly"
+                  v-if="property.type !== 'json' && property.readonly"
                   class="ldp-property-tag warning"
                   color="warning"
                 >
@@ -312,12 +312,7 @@ watch(selectedNode, (node) => {
 
             <div class="ldp-property-meta font-xs">
               <!-- 类型专属字段遵循 API 规范化后的存在性展示。 -->
-              <span>
-                {{ t("labelManagement.detail.fields.propertyCode") }}：{{
-                  property.code
-                }}
-              </span>
-              <span>
+              <span v-if="property.type !== 'json'">
                 {{ t("labelManagement.detail.fields.defaultValue") }}：{{
                   formatPropertyValue(property)
                 }}

@@ -39,7 +39,7 @@
 - 标签选中后按标签 ID 查询属性；快速切换节点时只接收当前标签对应的请求结果，旧请求不得覆盖新选择。
 - 属性请求失败时清空当前属性列表并显示属性空态，但标签名称、描述、编码和静态按钮仍正常展示。
 - 属性新增和编辑共用弹窗；仅属性编码必填，名称和描述选填。保存成功后立即更新当前标签的属性列表。
-- 值类型支持 `number`、`text`、`date`、`boolean` 和 `enum`；切换类型时清空默认值和旧类型全部专属字段。
+- 值类型支持 `number`、`text`、`date`、`boolean`、`enum` 和 `json`；切换类型时清空默认值和旧类型全部专属字段。
 - 数值类型使用数字默认值、可选最小值与最大值以及单位；文本、日期和布尔类型分别使用文本框、日期选择器和是/否下拉框。
 - 枚举类型支持添加和删除枚举项及多选开关；枚举名称、值和说明均可留空，保存时由属性 API 过滤全空项并补齐单边名称或值。
 - 枚举项区域限制高度并在内部滚动，属性弹窗本身不产生滚动条；是否多选、是否只读和是否必填均使用 Switch。
@@ -67,10 +67,10 @@
 - mock API 提供统一节点查询、新增、修改和删除方法；纯分组子树允许级联删除，任意层级后代存在标签时拒绝删除。
 - 删除标签节点时必须同步删除其关联属性；删除分组的既有校验和纯分组子树级联规则保持不变。
 - mock API 不校验父节点类型、循环关系和节点移动目标，界面负责过滤可选分组，真实后端负责最终保障。
-- 属性类型为 `number`、`text`、`date`、`boolean` 或 `enum`；属性字段包括 `id`、`labelId`、`code`、`name`、可选 `description`、`type`、`defaultValue`、可选 `unit`、`readonly`、`required`、可选 `min`、`max`、`options` 和 `optionsMultiple`。
+- 属性类型为 `number`、`text`、`date`、`boolean`、`enum` 或 `json`；属性字段包括 `id`、`labelId`、必填 `name`、可选 `description`、`type`、`defaultValue`、可选 `unit`、`readonly`、`required`、可选 `min`、`max`、`options` 和 `optionsMultiple`。JSON 类型只保留名称、描述、类型和是否必填。
 - `defaultValue` 支持字符串、数字、布尔值、字符串或数字数组以及 `null`；日期默认值使用 ISO 日期字符串，枚举多选默认值使用字符串或数字数组。
 - 枚举选项字段为可选 `value`、`label` 和 `description`。`value` 与 `label` 都为空时过滤；仅有 `value` 时将其字符串化补入 `label`；仅有 `label` 时将其同时补入 `value`；两者都有时保持原值。
-- `number` 仅保留 `min`、`max`、`unit`，`enum` 仅保留 `options`、`optionsMultiple`，`text`、`date`、`boolean` 清除上述两类专属字段。
+- `number` 仅保留 `min`、`max`、`unit`，`enum` 仅保留 `options`、`optionsMultiple`，`text`、`date`、`boolean` 清除上述两类专属字段，`json` 清除默认值、单位、范围、枚举、多选和只读字段。
 - 属性 API 契约为：`getLabelPropertyListApi(labelId)` 按标签查询；`createLabelPropertyApi(input)` 自动生成 ID；`updateLabelPropertyApi(id, input)` 不允许改变 ID 和 `labelId`；`deleteLabelPropertyApi(id)` 直接删除属性。
 - 属性查询无数据时返回空数组；更新或删除不存在属性时抛出 `Label property not found: {id}`。所有属性 API 返回深拷贝，调用方修改嵌套 `options` 不得污染 mock 数据源。
 - 工具固定定义与属性关联配置分开维护。`AnnotationTool` 包含 `value`、`name`、`description` 和固定 `properties`；关联配置按标签属性 `propertyId` 保存 `{ toolValue, toolPropertyCode }`，每条记录对应一个已选工具及其唯一具体工具属性。

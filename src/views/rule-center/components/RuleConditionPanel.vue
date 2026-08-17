@@ -76,6 +76,17 @@ function changeValue(index: number, valueModel: ConditionValueModel): void {
   conditions[index] = { ...conditions[index]!, valueModel };
   updateGroup({ conditions });
 }
+
+/** 更新文本或 JSON 条件值，保持当前属性类型不被输入事件改写。 */
+function handleTextValueChange(index: number, event: Event): void {
+  const item = group.value.conditions[index];
+  const property = getProperty(item?.labelAttributeId);
+  const value = (event.target as HTMLInputElement).value;
+  changeValue(index, {
+    kind: property?.type === "json" ? "json" : "text",
+    value,
+  });
+}
 </script>
 
 <template>
@@ -121,7 +132,7 @@ function changeValue(index: number, valueModel: ConditionValueModel): void {
               v-for="property in properties"
               :key="property.id"
               :value="property.id"
-              >{{ property.name || property.code }}</a-select-option
+              >{{ property.name }}</a-select-option
             >
           </a-select>
           <a-select
@@ -254,7 +265,8 @@ function changeValue(index: number, valueModel: ConditionValueModel): void {
           <a-input
             v-else
             :value="
-              item.valueModel.kind === 'text' &&
+              (item.valueModel.kind === 'text' ||
+                item.valueModel.kind === 'json') &&
               !Array.isArray(item.valueModel.value)
                 ? item.valueModel.value
                 : undefined
@@ -263,13 +275,7 @@ function changeValue(index: number, valueModel: ConditionValueModel): void {
             :placeholder="
               t('ruleCenter.modal.conditionPanel.placeholders.input')
             "
-            @change="
-              (event) =>
-                changeValue(index, {
-                  kind: 'text',
-                  value: (event.target as HTMLInputElement).value,
-                })
-            "
+            @change="handleTextValueChange(index, $event)"
           />
         </template>
         <a-select

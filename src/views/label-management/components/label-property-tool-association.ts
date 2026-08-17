@@ -35,6 +35,23 @@ export function createPropertyToolDraft(
   });
 }
 
+/** 更新指定工具的勾选状态；取消勾选时同步清空工具属性。 */
+export function updatePropertyToolChecked(
+  draft: readonly PropertyToolDraftItem[],
+  toolValue: string,
+  checked: boolean,
+): PropertyToolDraftItem[] {
+  return draft.map((item) =>
+    item.toolValue === toolValue
+      ? {
+          ...item,
+          checked,
+          toolPropertyCode: checked ? item.toolPropertyCode : undefined,
+        }
+      : item,
+  );
+}
+
 /** 更新指定工具行选择的工具属性，不直接修改弹窗现有草稿。 */
 export function updatePropertyToolCode(
   draft: readonly PropertyToolDraftItem[],

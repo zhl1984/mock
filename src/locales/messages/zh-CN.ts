@@ -152,6 +152,7 @@ export default {
           date: "日期",
           boolean: "布尔",
           enum: "枚举",
+          json: "JSON",
         },
       },
     },
@@ -160,7 +161,6 @@ export default {
       createProperty: { title: "新增业务属性", success: "属性创建成功" },
       editProperty: { title: "编辑业务属性", success: "属性更新成功" },
       fields: {
-        code: "属性编码",
         name: "属性名称",
         description: "属性描述",
         type: "值类型",
@@ -176,7 +176,6 @@ export default {
         optionDescription: "说明",
       },
       placeholders: {
-        code: "例如：echogenicity",
         name: "请输入属性名称",
         description: "请输入属性描述",
         type: "请选择值类型",
@@ -192,7 +191,7 @@ export default {
         optionDescription: "说明",
       },
       boolean: { yes: "是", no: "否" },
-      validation: { code: "请输入属性编码" },
+      validation: { name: "请输入属性名称" },
       actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
       feedback: { error: "属性保存失败，请稍后重试" },
       delete: {

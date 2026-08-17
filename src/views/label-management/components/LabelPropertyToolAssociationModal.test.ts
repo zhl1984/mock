@@ -20,6 +20,7 @@ vi.mock("ant-design-vue/es", async () => {
         return () =>
           props.open
             ? h("section", { "data-modal": "true" }, [
+                slots.title?.(),
                 h("h1", props.title),
                 slots.default?.(),
                 h(
@@ -89,7 +90,6 @@ import LabelPropertyToolAssociationModal from "./LabelPropertyToolAssociationMod
 const property: LabelProperty = {
   id: "prop-size",
   labelId: "label-a",
-  code: "SIZE",
   name: "密度类型",
   type: "text",
   defaultValue: null,
