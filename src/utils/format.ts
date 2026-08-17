@@ -5,6 +5,11 @@ export type DateFormatValue = Date | number | string | null | undefined;
 
 const DEFAULT_EMPTY_TEXT = "--";
 const MAX_FRACTION_DIGITS = 20;
+const DATE_ONLY_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+};
 
 const AUTO_NUMBER_UNITS = [
   { divisor: 100_000_000, suffix: "亿" },
@@ -135,6 +140,11 @@ export function formatDateTime(
     : new Intl.DateTimeFormat(locale, options).format(date);
 }
 
+/** 仅格式化年月日，无效日期返回占位符。 */
+export function formatDate(value: DateFormatValue, locale = "zh-CN"): string {
+  return formatDateTime(value, DATE_ONLY_OPTIONS, locale);
+}
+
 /** 将字节数格式化为易读的文件大小。 */
 export function formatFileSize(value: FormatValue, fractionDigits = 2): string {
   const bytes = getFiniteNumber(value);
@@ -159,6 +169,7 @@ export function formatFileSize(value: FormatValue, fractionDigits = 2): string {
 
 export const formatUtils = {
   formatAutoUnit,
+  formatDate,
   formatDateTime,
   formatDecimal,
   formatFileSize,

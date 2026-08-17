@@ -153,13 +153,13 @@ function getIssueLevel(handling: string) {
 .annotation-sample-card-code {
   flex: 0 0 auto;
   color: var(--dm-text-3);
-  font-size: 11px;
+  font-size: 0.11rem;
 }
 .annotation-sample-card-name {
   min-width: 0;
   overflow: hidden;
   color: var(--dm-text);
-  font-size: 13px;
+  font-size: 0.13rem;
   font-weight: 600;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -181,7 +181,7 @@ function getIssueLevel(handling: string) {
   flex: 0 0 auto;
   margin-inline-end: 0;
   padding-inline: 4px;
-  font-size: 11px;
+  font-size: 0.11rem;
   line-height: 18px;
 }
 :global(.annotation-sample-popover-overlay) {
@@ -230,14 +230,14 @@ function getIssueLevel(handling: string) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  font-size: 22px;
+  font-size: 0.22rem;
 }
 .annotation-sample-popover-total {
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--dm-fill-3);
   color: var(--dm-text-2);
-  font-size: 14px;
+  font-size: 0.14rem;
 }
 .annotation-sample-issue {
   padding: 14px;
@@ -250,13 +250,13 @@ function getIssueLevel(handling: string) {
   justify-content: space-between;
   gap: 12px;
   color: var(--dm-text);
-  font-size: 16px;
+  font-size: 0.16rem;
 }
 .annotation-sample-issue-level {
   padding: 8px 12px;
   border-radius: 8px;
   color: #fff;
-  font-size: 14px;
+  font-size: 0.14rem;
   font-weight: 600;
 }
 .annotation-sample-issue-level--mustFix {
@@ -269,7 +269,7 @@ function getIssueLevel(handling: string) {
 .annotation-sample-issue-location {
   margin-top: 12px;
   color: var(--dm-text-2);
-  font-size: 14px;
+  font-size: 0.14rem;
   line-height: 1.5;
 }
 .annotation-sample-issue-location {

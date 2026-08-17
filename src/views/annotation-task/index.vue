@@ -15,7 +15,7 @@ import type {
   AnnotationTaskStatistics,
 } from "./types";
 import { getTaskStatusColor } from "./utils";
-import { formatDateTime } from "@/utils/format";
+import { formatDate } from "@/utils/format";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -251,8 +251,8 @@ onMounted(() => {
               </div>
               <div class="annotation-task-item-meta font-xs m-t-4">
                 {{ t(`annotationTask.taskType.${item.taskType}`) }} ·
-                {{ formatDateTime(item.startedAt) }} -
-                {{ formatDateTime(item.deadlineAt) }}
+                {{ formatDate(item.startedAt) }} -
+                {{ formatDate(item.deadlineAt) }}
               </div>
             </div>
             <a-button
@@ -343,7 +343,7 @@ onMounted(() => {
 .annotation-task-hero-icon {
   color: var(--dm-primary);
   flex: 0 0 auto;
-  font-size: 40px;
+  font-size: 0.4rem;
   opacity: 0.85;
 }
 .annotation-task-statistics {
@@ -386,13 +386,13 @@ onMounted(() => {
 }
 .annotation-task-stat-label {
   color: var(--dm-soft-card-text);
-  font-size: 13px;
+  font-size: 0.13rem;
   font-weight: 600;
 }
 .annotation-task-stat-value {
   margin-top: 8px;
   color: var(--dm-soft-card-text);
-  font-size: 28px;
+  font-size: 0.28rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -465,14 +465,14 @@ onMounted(() => {
   color: var(--dm-primary);
   background: var(--dm-primary-bg);
   border-radius: 10px;
-  font-size: 17px;
+  font-size: 0.17rem;
 }
 .annotation-task-item-main {
   overflow: hidden;
 }
 .annotation-task-item-main strong {
   color: var(--dm-text);
-  font-size: 15px;
+  font-size: 0.15rem;
   line-height: 1.4;
 }
 .annotation-task-item-meta {

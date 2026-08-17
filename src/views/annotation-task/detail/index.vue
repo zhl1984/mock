@@ -23,7 +23,7 @@ import {
 import type { AnnotationTaskDetail, AnnotationTaskSample } from "../types";
 import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusColor } from "../utils";
-import { formatDateTime } from "@/utils/format";
+import { formatDate, formatDateTime } from "@/utils/format";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -261,11 +261,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           >
           <span
             >{{ t("annotationTask.detail.startedAtShort") }}
-            {{ formatDateTime(detail.startedAt) }}</span
+            {{ formatDate(detail.startedAt) }}</span
           >
           <span
             >{{ t("annotationTask.detail.deadlineAtShort") }}
-            {{ formatDateTime(detail.deadlineAt) }}</span
+            {{ formatDate(detail.deadlineAt) }}</span
           >
         </div>
         <div
@@ -482,6 +482,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             >
               <div class="annotation-task-quality-top">
                 <strong>{{ formatDateTime(record.submittedAt) }}</strong
+                ><span class="annotation-task-quality-people">
+                  {{ t("annotationTask.detail.submitter") }}：{{
+                    record.submitterName || t("annotationTask.unassigned")
+                  }}
+                  / {{ t("annotationTask.detail.reviewer") }}：{{
+                    record.reviewerName || t("annotationTask.unassigned")
+                  }} </span
                 ><a-tag
                   :color="record.result === 'passed' ? 'success' : 'error'"
                   >{{
@@ -490,20 +497,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                       : t("annotationTask.detail.failed")
                   }}</a-tag
                 >
-              </div>
-              <div class="annotation-task-quality-people">
-                {{ t("annotationTask.detail.submitter") }}：{{
-                  record.submitterName || t("annotationTask.unassigned")
-                }}
-                / {{ t("annotationTask.detail.reviewer") }}：{{
-                  record.reviewerName || t("annotationTask.unassigned")
-                }}
-              </div>
-              <div
-                v-if="record.comment"
-                class="annotation-task-quality-comment"
-              >
-                {{ record.comment }}
               </div>
               <div
                 v-if="record.issueSamples.length"
@@ -557,13 +550,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-summary-value {
   margin-top: 6px;
   color: var(--dm-text);
-  font-size: 16px;
+  font-size: 0.16rem;
   font-weight: 600;
 }
 .annotation-task-summary-description {
   margin-top: 4px;
   color: var(--dm-text-3);
-  font-size: 13px;
+  font-size: 0.13rem;
 }
 .annotation-task-hero-meta {
   display: flex;
@@ -574,7 +567,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   padding-top: 14px;
   border-top: 1px solid var(--dm-border-2);
   color: var(--dm-text-2);
-  font-size: 13px;
+  font-size: 0.13rem;
 }
 .annotation-task-review-scope--hero {
   margin-top: 18px;
@@ -616,10 +609,12 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-sample-total {
   color: var(--dm-text-3);
+  font-weight: 400;
 }
 .annotation-task-section-description {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 0.13rem;
+  font-weight: 400;
 }
 .annotation-task-section-heading {
   display: flex;
@@ -630,8 +625,8 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-section-title {
   color: var(--dm-text);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 0.16rem;
+  font-weight: 400;
   line-height: 1.4;
 }
 .annotation-task-sample-statistics {
@@ -661,7 +656,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-record-count {
   flex: 0 0 auto;
   color: var(--dm-text-3);
-  font-size: 13px;
+  font-size: 0.13rem;
   font-weight: 400;
 }
 .annotation-task-validation-record + .annotation-task-validation-record {
@@ -685,15 +680,18 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-rule-version {
   margin-left: 8px;
   color: var(--dm-text-3);
-  font-size: 12px;
+  font-size: 0.12rem;
   font-weight: 400;
 }
-.annotation-task-rule-summary,
-.annotation-task-quality-people,
-.annotation-task-quality-comment {
+.annotation-task-rule-summary {
   margin-top: 8px;
   color: var(--dm-text-2);
-  font-size: 13px;
+  font-size: 0.13rem;
+}
+.annotation-task-quality-people {
+  color: var(--dm-text-2);
+  font-size: 0.13rem;
+  white-space: nowrap;
 }
 .annotation-task-rule-meta {
   display: flex;
@@ -702,7 +700,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   gap: 8px;
   margin-top: 12px;
   color: var(--dm-text-3);
-  font-size: 13px;
+  font-size: 0.13rem;
 }
 .annotation-task-evidence-label {
   margin-left: 12px;
@@ -719,6 +717,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  white-space: nowrap;
 }
 .annotation-task-quality-samples {
   display: flex;
