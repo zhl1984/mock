@@ -514,6 +514,96 @@ export default {
       cancel: "取消",
     },
   },
+  developmentConfig: {
+    eyebrow: "配置中心",
+    title: "开发配置",
+    description:
+      "查看已接入的标注设计器，并维护业务使用的标注类型。设计器由平台预置，此处不可修改。",
+    designer: {
+      title: "标注设计器",
+      readonly: "只读",
+      platformPreset: "平台预置",
+      fields: {
+        supportedTools: "支持工具",
+        inputFormat: "输入格式",
+        deliveryFormat: "交付格式",
+      },
+      items: {
+        ct: {
+          title: "CT 设计器",
+          description: "用于 CT 影像的 BBox、Mask、测距和双线工具。",
+          moreTools: "等2种",
+        },
+        pointCloud: {
+          title: "3D 点云融合标注设计器",
+          description: "用于点云的三维框选和尺寸测量。",
+          tool: "3D 框",
+          moreInputs: "等3种",
+        },
+      },
+    },
+    annotationType: {
+      title: "标注类型",
+      create: "新建标注类型",
+      searchPlaceholder: "搜索标注类型、数据类型或设计器",
+      empty: "没有匹配的标注类型",
+      fields: {
+        annotationType: "标注类型",
+        dataType: "数据类型",
+        designer: "标注设计器",
+        actions: "操作",
+      },
+      actions: {
+        edit: "编辑",
+        delete: "删除",
+      },
+      pagination: {
+        total: "第 {start}-{end} 条，共 {total} 条",
+      },
+      createModal: {
+        title: "新建标注类型",
+        description:
+          "标注类型是业务场景的细分，需要绑定一个标注设计器并选择一个具体的数据类型。",
+        name: "标注类型名称",
+        namePlaceholder: "例如：甲状腺 CT 结构标注类型",
+        requiredName: "请输入标注类型名称",
+        designer: "标注设计器",
+        designerPlaceholder: "请选择平台预置标注设计器",
+        requiredDesigner: "请选择标注设计器",
+        dataType: "数据类型",
+        dataTypePlaceholder: "请选择数据类型",
+        selectDesignerFirst: "请先选择标注设计器",
+        requiredDataType: "请选择数据类型",
+        descriptionLabel: "类型描述",
+        descriptionPlaceholder: "说明该标注类型覆盖的数据、工具和交付边界",
+        cancel: "取消",
+        save: "保存",
+      },
+      items: {
+        lung: {
+          name: "肺部 CT 标注",
+          description: "肺结节轮廓、径线、体积与 CT 征象结构化标注。",
+        },
+        autonomousDriving: {
+          name: "自动驾驶3D点云标注",
+          description: "相机与点云融合的三维目标和连续轨迹标注。",
+        },
+        abdomen: {
+          name: "腹部 CT 标注",
+          description: "肝脏、肾脏、胰腺、脾脏、胃肠道与肾上腺病灶结构化标注。",
+        },
+        pelvis: {
+          name: "盆腔 CT 标注",
+          description: "前列腺、膀胱、妇科盆腔占位、骨盆骨折与淋巴结转移标注。",
+        },
+        headAndNeck: {
+          name: "头颈部 CT 标注",
+          description:
+            "头颈脑出血、脑梗死、脑肿瘤及鼻咽、颈部淋巴结、甲状腺与颈椎病变标注。",
+        },
+      },
+    },
+  },
   modelConfig: {
     eyebrow: "配置中心",
     title: "模型配置",
