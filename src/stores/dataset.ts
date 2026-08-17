@@ -1,4 +1,4 @@
-import { readonly, ref } from "vue";
+import { readonly, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
@@ -7,7 +7,7 @@ import { getDatasetListApi, type Dataset } from "@/api/dataset";
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
 
 export const useDatasetStore = defineStore("dataset", () => {
-  const datasets = ref<Dataset[]>([]);
+  const datasets = shallowRef<Dataset[]>([]);
   const status = ref<DatasetLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
 
@@ -49,7 +49,7 @@ export const useDatasetStore = defineStore("dataset", () => {
   void initialize().catch(() => undefined);
 
   return {
-    datasets: readonly(datasets),
+    datasets,
     initialize,
     refresh,
     status: readonly(status),
