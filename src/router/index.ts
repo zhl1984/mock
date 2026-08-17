@@ -229,7 +229,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/scenario-config",
     name: "scenario-config",
-    component: notFoundComponent,
+    component: () => import("@/views/scenario-config/index.vue"),
     meta: {
       layout: "main",
       menu: true,
