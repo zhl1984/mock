@@ -66,14 +66,12 @@ vi.mock("ant-design-vue/es", async () => {
           clearValidate: () => undefined,
           validate: async () => {
             const model = props.model as {
-              code?: string;
               name?: string;
               parentPath?: unknown[];
             };
 
             if (
               !model.name?.trim() ||
-              !model.code?.trim() ||
               !model.parentPath?.length
             ) {
               throw { errorFields: [] };
@@ -206,13 +204,11 @@ describe("LabelModal", () => {
 
     const inputs = container.querySelectorAll("input");
     const textarea = container.querySelector("textarea");
-    if (inputs.length !== 2 || !textarea) {
+    if (inputs.length !== 1 || !textarea) {
       throw new Error("Expected create label fields");
     }
     inputs[0]!.value = "  结节  ";
     inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
-    inputs[1]!.value = "  ct_nodule  ";
-    inputs[1]!.dispatchEvent(new Event("input", { bubbles: true }));
     textarea.value = "  标签说明  ";
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     container.querySelector<HTMLButtonElement>("[data-ok]")?.click();
@@ -220,7 +216,6 @@ describe("LabelModal", () => {
     await nextTick();
 
     expect(apiMocks.createLabelTreeNodeApi).toHaveBeenCalledWith({
-      code: "ct_nodule",
       description: "标签说明",
       name: "结节",
       pid: "group-child",
@@ -247,7 +242,6 @@ describe("LabelModal", () => {
         type: "group",
       },
       {
-        code: "OLD_CODE",
         description: "原说明",
         id: "label-child",
         name: "原标签",
@@ -257,7 +251,6 @@ describe("LabelModal", () => {
     ];
     const updated = {
       ...nodes[2],
-      code: "EDITED_LABEL",
       description: "编辑后的说明",
       name: "编辑后的标签",
     };
@@ -289,11 +282,10 @@ describe("LabelModal", () => {
     expect(container.textContent).toContain("编辑标签");
     const inputs = container.querySelectorAll("input");
     const textarea = container.querySelector("textarea");
-    if (inputs.length !== 2 || !textarea) {
+    if (inputs.length !== 1 || !textarea) {
       throw new Error("Expected edit label fields");
     }
     expect(inputs[0]!.value).toBe("原标签");
-    expect(inputs[1]!.value).toBe("OLD_CODE");
     expect(textarea.value).toBe("原说明");
     expect(
       container
@@ -303,8 +295,6 @@ describe("LabelModal", () => {
 
     inputs[0]!.value = "  编辑后的标签  ";
     inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
-    inputs[1]!.value = "  EDITED_LABEL  ";
-    inputs[1]!.dispatchEvent(new Event("input", { bubbles: true }));
     textarea.value = "  编辑后的说明  ";
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     container.querySelector<HTMLButtonElement>("[data-ok]")?.click();
@@ -314,7 +304,6 @@ describe("LabelModal", () => {
     expect(apiMocks.updateLabelTreeNodeApi).toHaveBeenCalledWith(
       "label-child",
       {
-        code: "EDITED_LABEL",
         description: "编辑后的说明",
         name: "编辑后的标签",
         pid: "group-child",

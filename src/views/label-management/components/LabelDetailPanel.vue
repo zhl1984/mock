@@ -53,11 +53,6 @@ const selectedNode = computed(() =>
   props.nodeId === null ? undefined : labelStore.mapping.get(props.nodeId),
 );
 
-/** 仅为标签节点提供编码，避免模板跨 sibling v-if 进行联合类型收窄。 */
-const selectedLabelCode = computed(() =>
-  selectedNode.value?.type === "label" ? selectedNode.value.code : "",
-);
-
 /** 打开指定标签属性的工具关联弹窗，并记录本次配置目标。 */
 function handleOpenPropertyTools(property: LabelProperty): void {
   toolProperty.value = property;
@@ -209,14 +204,6 @@ watch(selectedNode, (node) => {
         </div>
 
         <div class="flex-1"></div>
-
-        <div
-          v-if="selectedNode.type === 'label'"
-          class="ldp-code font-xs font-bold pd-6"
-          :title="selectedLabelCode"
-        >
-          {{ selectedLabelCode }}
-        </div>
       </div>
 
       <p class="ldp-description font-sm">
@@ -415,17 +402,10 @@ watch(selectedNode, (node) => {
   }
 
   .ldp-title,
-  .ldp-code,
   .ldp-property-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .ldp-code {
-    border-radius: 4px;
-    color: var(--dm-text-3);
-    background-color: var(--dm-info-bg);
   }
 
   .ldp-add-button,

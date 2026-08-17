@@ -54,7 +54,6 @@ export type LabelGroupTreeNode = LabelTreeNodeBase & {
 
 export type LabelTreeLeafNode = LabelTreeNodeBase & {
   type: "label";
-  code: string;
 };
 
 export type LabelTreeNode = LabelGroupTreeNode | LabelTreeLeafNode;
@@ -63,9 +62,7 @@ export type LabelTreeNodeInput =
   | Omit<LabelGroupTreeNode, "id">
   | Omit<LabelTreeLeafNode, "id">;
 
-export type LabelTreeNodeUpdate = Partial<
-  Omit<LabelTreeNodeBase, "id"> & Pick<LabelTreeLeafNode, "code">
->;
+export type LabelTreeNodeUpdate = Partial<Omit<LabelTreeNodeBase, "id">>;
 
 // 后端协议未确定前，使用模块内扁平数据模拟服务端标签树数据源。
 let mockLabelTreeNodes: LabelTreeNode[] = [
@@ -88,7 +85,6 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     id: 1,
     type: "label",
     name: "结节",
-    code: "NODULE",
     description: "甲状腺结节标注标签。",
   },
   {
@@ -103,7 +99,6 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     id: 2,
     type: "label",
     name: "甲状腺",
-    code: "THYROID",
     description: "甲状腺区域标签。",
   },
   {
@@ -118,7 +113,6 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     id: 3,
     type: "label",
     name: "车",
-    code: "car",
     description: "小轿车等交通工具。",
   },
 ];

@@ -234,6 +234,7 @@ watch(
           v-model:value="formModel.parentPath"
           :allow-clear="false"
           change-on-select
+          disabled
           :options="groupOptions"
           :placeholder="t('labelManagement.createGroup.placeholders.parent')"
           show-search

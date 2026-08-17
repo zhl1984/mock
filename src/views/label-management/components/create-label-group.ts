@@ -21,9 +21,7 @@ export type CreateLabelGroupFormValues = {
   parentPath: Array<string | number>;
 };
 
-export type CreateLabelFormValues = CreateLabelGroupFormValues & {
-  code: string;
-};
+export type CreateLabelFormValues = CreateLabelGroupFormValues;
 
 type LabelGroupPathNode = {
   type: LabelTreeNode["type"];
@@ -114,7 +112,6 @@ export function buildCreateLabelInput(
   values: CreateLabelFormValues,
 ): LabelTreeNodeInput {
   return {
-    code: values.code.trim(),
     description: values.description.trim(),
     name: values.name.trim(),
     pid: resolveParentId(values.parentPath),
@@ -127,7 +124,6 @@ export function buildLabelUpdate(
   values: CreateLabelFormValues,
 ): LabelTreeNodeUpdate {
   return {
-    code: values.code.trim(),
     description: values.description.trim(),
     name: values.name.trim(),
     pid: resolveParentId(values.parentPath),

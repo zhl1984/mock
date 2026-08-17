@@ -216,7 +216,6 @@ describe("LabelDetailPanel", () => {
     await flushView();
 
     expect(container.textContent).toContain("结节");
-    expect(container.textContent).toContain("LABEL_A");
     expect(container.textContent).not.toContain("工具");
     expect(container.textContent).toContain("暂无属性");
   });
@@ -272,7 +271,6 @@ describe("LabelDetailPanel", () => {
     await flushView();
 
     expect(container.textContent).toContain("结节");
-    expect(container.textContent).toContain("LABEL_A");
     expect(container.textContent).toContain("暂无属性");
   });
 
