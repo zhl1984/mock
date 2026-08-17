@@ -25,6 +25,7 @@ test:
   image: node:22-bookworm-slim
   script:
     - corepack enable
+    - yarn config set npmRegistryServer https://registry.npmmirror.com
     - yarn install --immutable
     - yarn type-check
   rules:
