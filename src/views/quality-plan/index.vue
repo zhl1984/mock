@@ -59,7 +59,9 @@ const columns = computed<TableColumnsType<QualityPlan>>(() => [
   {
     title: t("qualityPlan.table.actions"),
     key: "actions",
-    width: 150,
+    className: "table-actions-cell",
+    fixed: "right",
+    width: 148,
   },
 ]);
 
@@ -327,10 +329,9 @@ onMounted(() => {
             </template>
 
             <template v-else-if="column.key === 'actions'">
-              <div class="flex items-center gap-4">
+              <div class="table-actions">
                 <a-tooltip :title="$t('qualityPlan.actions.view')">
                   <a-button
-                    type="text"
                     :aria-label="$t('qualityPlan.actions.view')"
                     @click="handleOpenPlan(record, 'view')"
                   >
@@ -339,7 +340,6 @@ onMounted(() => {
                 </a-tooltip>
                 <a-tooltip :title="$t('qualityPlan.actions.edit')">
                   <a-button
-                    type="text"
                     :aria-label="$t('qualityPlan.actions.edit')"
                     @click="handleOpenPlan(record, 'edit')"
                   >
@@ -348,7 +348,6 @@ onMounted(() => {
                 </a-tooltip>
                 <a-tooltip :title="$t('qualityPlan.actions.delete')">
                   <a-button
-                    type="text"
                     danger
                     :loading="deletingPlanId === record.id"
                     :aria-label="$t('qualityPlan.actions.delete')"
