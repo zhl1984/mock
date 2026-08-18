@@ -1,6 +1,7 @@
 export default {
   app: {
-    title: "数清标注平台",
+    title: "顺昌标注",
+    subtitle: "SHUNCHANG",
   },
   header: {
     theme: {
@@ -152,6 +153,7 @@ export default {
           date: "日期",
           boolean: "布尔",
           enum: "枚举",
+          json: "JSON",
         },
       },
     },
@@ -160,7 +162,6 @@ export default {
       createProperty: { title: "新增业务属性", success: "属性创建成功" },
       editProperty: { title: "编辑业务属性", success: "属性更新成功" },
       fields: {
-        code: "属性编码",
         name: "属性名称",
         description: "属性描述",
         type: "值类型",
@@ -176,7 +177,6 @@ export default {
         optionDescription: "说明",
       },
       placeholders: {
-        code: "例如：echogenicity",
         name: "请输入属性名称",
         description: "请输入属性描述",
         type: "请选择值类型",
@@ -192,7 +192,7 @@ export default {
         optionDescription: "说明",
       },
       boolean: { yes: "是", no: "否" },
-      validation: { code: "请输入属性编码" },
+      validation: { name: "请输入属性名称" },
       actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
       feedback: { error: "属性保存失败，请稍后重试" },
       delete: {
@@ -205,14 +205,12 @@ export default {
     },
     tools: {
       title: "编辑关联工具",
-      description: "选择当前设计器可用工具，并将工具属性关联到标签业务属性。",
+      description: "为「{name}」选择需要关联的工具参数。",
       sections: {
-        definitions: "标注工具与几何约束",
-        associations: "工具属性关联",
+        definitions: "工具属性管理",
       },
-      selectedCount: "{count} 个工具已选择",
-      unassociated: "未关联",
-      propertyPlaceholder: "选择关联标签属性",
+      total: "共 {count} 个工具",
+      propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
       properties: {
         region: "目标区域",
@@ -368,6 +366,10 @@ export default {
       edit: "编辑",
       delete: "删除",
     },
+    disabled: {
+      edit: "场景已被项目引用，无法编辑",
+      delete: "场景已被项目引用，无法删除",
+    },
     searchPlaceholder: "搜索规则、标签或属性",
     table: {
       rule: "规则",
@@ -512,6 +514,96 @@ export default {
       requiredRole: "请选择角色",
       confirm: "添加成员",
       cancel: "取消",
+    },
+  },
+  developmentConfig: {
+    eyebrow: "配置中心",
+    title: "开发配置",
+    description:
+      "查看已接入的标注设计器，并维护业务使用的标注类型。设计器由平台预置，此处不可修改。",
+    designer: {
+      title: "标注设计器",
+      readonly: "只读",
+      platformPreset: "平台预置",
+      fields: {
+        supportedTools: "支持工具",
+        inputFormat: "输入格式",
+        deliveryFormat: "交付格式",
+      },
+      items: {
+        ct: {
+          title: "CT 设计器",
+          description: "用于 CT 影像的 BBox、Mask、测距和双线工具。",
+          moreTools: "等2种",
+        },
+        pointCloud: {
+          title: "3D 点云融合标注设计器",
+          description: "用于点云的三维框选和尺寸测量。",
+          tool: "3D 框",
+          moreInputs: "等3种",
+        },
+      },
+    },
+    annotationType: {
+      title: "标注类型",
+      create: "新建标注类型",
+      searchPlaceholder: "搜索标注类型、数据类型或设计器",
+      empty: "没有匹配的标注类型",
+      fields: {
+        annotationType: "标注类型",
+        dataType: "数据类型",
+        designer: "标注设计器",
+        actions: "操作",
+      },
+      actions: {
+        edit: "编辑",
+        delete: "删除",
+      },
+      pagination: {
+        total: "第 {start}-{end} 条，共 {total} 条",
+      },
+      createModal: {
+        title: "新建标注类型",
+        description:
+          "标注类型是业务场景的细分，需要绑定一个标注设计器并选择一个具体的数据类型。",
+        name: "标注类型名称",
+        namePlaceholder: "例如：甲状腺 CT 结构标注类型",
+        requiredName: "请输入标注类型名称",
+        designer: "标注设计器",
+        designerPlaceholder: "请选择平台预置标注设计器",
+        requiredDesigner: "请选择标注设计器",
+        dataType: "数据类型",
+        dataTypePlaceholder: "请选择数据类型",
+        selectDesignerFirst: "请先选择标注设计器",
+        requiredDataType: "请选择数据类型",
+        descriptionLabel: "类型描述",
+        descriptionPlaceholder: "说明该标注类型覆盖的数据、工具和交付边界",
+        cancel: "取消",
+        save: "保存",
+      },
+      items: {
+        lung: {
+          name: "肺部 CT 标注",
+          description: "肺结节轮廓、径线、体积与 CT 征象结构化标注。",
+        },
+        autonomousDriving: {
+          name: "自动驾驶3D点云标注",
+          description: "相机与点云融合的三维目标和连续轨迹标注。",
+        },
+        abdomen: {
+          name: "腹部 CT 标注",
+          description: "肝脏、肾脏、胰腺、脾脏、胃肠道与肾上腺病灶结构化标注。",
+        },
+        pelvis: {
+          name: "盆腔 CT 标注",
+          description: "前列腺、膀胱、妇科盆腔占位、骨盆骨折与淋巴结转移标注。",
+        },
+        headAndNeck: {
+          name: "头颈部 CT 标注",
+          description:
+            "头颈脑出血、脑梗死、脑肿瘤及鼻咽、颈部淋巴结、甲状腺与颈椎病变标注。",
+        },
+      },
     },
   },
   modelConfig: {
@@ -834,6 +926,86 @@ export default {
       passed: "质检通过",
       failed: "质检未通过",
       issue: { mustFix: "必须修改", suggestion: "建议修改" },
+    },
+  },
+  scenarioConfig: {
+    category: "配置中心",
+    title: "场景配置",
+    description: "维护标注类型、标签、规则与质量方案的场景组合。",
+    searchPlaceholder: "搜索场景、标注类型或描述",
+    pagination: "第 {start}-{end} 条，共 {total} 条",
+    qualityPlan: "质量方案 #{id}",
+    table: {
+      name: "场景名称",
+      labelingType: "标注类型",
+      labels: "标签",
+      qualityPlan: "质量方案",
+      projects: "项目引用",
+      actions: "操作",
+    },
+    actions: {
+      create: "新增场景",
+      view: "查看",
+      edit: "编辑",
+      copy: "复制",
+      delete: "删除",
+    },
+    disabled: {
+      edit: "场景已被项目引用，无法编辑",
+      delete: "场景已被项目引用，无法删除",
+    },
+    delete: {
+      title: "删除场景",
+      confirm: "确认删除 {name} 吗？",
+      actions: {
+        cancel: "取消",
+        confirm: "删除",
+      },
+    },
+    empty: { default: "暂无场景配置", related: "暂无" },
+    feedback: {
+      detailFailed: "场景详情加载失败，请稍后重试",
+      saved: "场景保存成功",
+      saveFailed: "场景保存失败，请检查后重试",
+      deleteSuccess: "场景删除成功",
+      deleteFailed: "场景删除失败，请稍后重试",
+    },
+    modal: {
+      title: {
+        create: "新增场景",
+        view: "查看场景",
+        edit: "编辑场景",
+        copy: "复制场景",
+      },
+      basic: {
+        title: "1. 场景基础配置",
+        name: "场景名称",
+        labelingType: "标注类型",
+        description: "场景说明",
+      },
+      labels: {
+        title: "2. 标签选择",
+        treeTitle: "标签树",
+        selectedTitle: "已选标签",
+        selectedCount: "已选择 {count} 个标签",
+        count: "{count} 个",
+        empty: "请选择标签",
+      },
+      labelType: { manual: "手工", "pre-annotation": "预标注" },
+      rules: {
+        title: "3. 规则选择",
+        selectAll: "全选",
+        selectNone: "全不选",
+        empty: "当前标签暂无适用规则",
+      },
+      quality: { title: "4. 质量方案选择", field: "质量方案" },
+      validation: { name: "请输入场景名称", quality: "请选择质量方案" },
+      actions: {
+        cancel: "取消",
+        close: "关闭",
+        save: "保存修改",
+        create: "创建并检查配置",
+      },
     },
   },
   notFound: {

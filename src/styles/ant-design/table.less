@@ -1,0 +1,12 @@
+// 表格操作列显式使用该类，避免依赖不会输出到 DOM 的 column key。
+.table-actions-cell {
+  white-space: nowrap;
+}
+
+// 行级图标按钮使用普通按钮样式，并保持统一的点击目标间距。
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dm-text2);
+}

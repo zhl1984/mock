@@ -41,6 +41,8 @@ const notFoundComponent = () => import("@/views/not-found/index.vue");
 const memberManagementComponent = () =>
   import("@/views/member-management/index.vue");
 const modelConfigComponent = () => import("@/views/model-config/index.vue");
+const developmentConfigComponent = () =>
+  import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
   // {
@@ -154,7 +156,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/development-config",
     name: "development-config",
-    component: notFoundComponent,
+    component: developmentConfigComponent,
     meta: {
       layout: "main",
       menu: true,
@@ -229,7 +231,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/scenario-config",
     name: "scenario-config",
-    component: notFoundComponent,
+    component: () => import("@/views/scenario-config/index.vue"),
     meta: {
       layout: "main",
       menu: true,

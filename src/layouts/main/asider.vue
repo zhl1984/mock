@@ -50,9 +50,12 @@ function handleMenuSelect({ key }: { key: string | number }) {
     :width="SIDER_WIDTH"
   >
     <div class="main-asider__logo">
-      <span class="main-asider__logo-mark font-xl">SQ</span>
+      <span class="main-asider__logo-mark font-xl">SC</span>
       <span class="main-asider__logo-title" :class="{ 'is-hidden': collapsed }">
-        {{ $t("app.title") }}
+        <p class="font-bold">{{ $t("app.title") }}</p>
+        <p class="main-asider__logo-subtitle font-xs m-t-4">
+          {{ $t("app.subtitle") }}
+        </p>
       </span>
     </div>
 
@@ -142,6 +145,10 @@ function handleMenuSelect({ key }: { key: string | number }) {
     &.is-hidden {
       opacity: 0;
     }
+  }
+
+  &__logo-subtitle {
+    color: var(--dm-text-3);
   }
 
   &__menu {

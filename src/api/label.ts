@@ -1,9 +1,16 @@
-export type LabelPropertyType = "number" | "text" | "date" | "boolean" | "enum";
+export type LabelPropertyType =
+  | "number"
+  | "text"
+  | "date"
+  | "boolean"
+  | "enum"
+  | "json";
 
 export type LabelPropertyValue =
   | string
   | number
   | boolean
+  | Record<string, unknown>
   | Array<string | number>
   | null;
 
@@ -16,13 +23,12 @@ export type LabelPropertyOption = {
 export type LabelProperty = {
   id: string | number;
   labelId: string | number;
-  code: string;
   name: string;
   description?: string;
   type: LabelPropertyType;
   defaultValue: LabelPropertyValue;
   unit?: string;
-  readonly: boolean;
+  readonly?: boolean;
   required: boolean;
   min?: number;
   max?: number;
@@ -48,8 +54,6 @@ export type LabelGroupTreeNode = LabelTreeNodeBase & {
 
 export type LabelTreeLeafNode = LabelTreeNodeBase & {
   type: "label";
-  code: string;
-  tools?: string[];
 };
 
 export type LabelTreeNode = LabelGroupTreeNode | LabelTreeLeafNode;
@@ -58,9 +62,7 @@ export type LabelTreeNodeInput =
   | Omit<LabelGroupTreeNode, "id">
   | Omit<LabelTreeLeafNode, "id">;
 
-export type LabelTreeNodeUpdate = Partial<
-  Omit<LabelTreeNodeBase, "id"> & Pick<LabelTreeLeafNode, "code" | "tools">
->;
+export type LabelTreeNodeUpdate = Partial<Omit<LabelTreeNodeBase, "id">>;
 
 // 后端协议未确定前，使用模块内扁平数据模拟服务端标签树数据源。
 let mockLabelTreeNodes: LabelTreeNode[] = [
@@ -83,9 +85,7 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     id: 1,
     type: "label",
     name: "结节",
-    code: "NODULE",
     description: "甲状腺结节标注标签。",
-    tools: ["bbox", "mask", "polyline"],
   },
   {
     pid: null,
@@ -99,9 +99,7 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     id: 2,
     type: "label",
     name: "甲状腺",
-    code: "THYROID",
     description: "甲状腺区域标签。",
-    tools: ["mask"],
   },
   {
     pid: null,
@@ -115,9 +113,7 @@ let mockLabelTreeNodes: LabelTreeNode[] = [
     id: 3,
     type: "label",
     name: "车",
-    code: "car",
     description: "小轿车等交通工具。",
-    tools: ["bbox"],
   },
 ];
 
@@ -126,7 +122,6 @@ let mockLabelProperties: LabelProperty[] = [
   {
     id: 1001,
     labelId: 1,
-    code: "COMPONENT",
     name: "成分",
     description: "甲状腺结节的成分属性。",
     type: "enum",
@@ -139,6 +134,16 @@ let mockLabelProperties: LabelProperty[] = [
       { value: "cystic", label: "囊性" },
     ],
     optionsMultiple: false,
+  },
+  {
+    id: 1002,
+    labelId: 3,
+    name: "高度",
+    description: "车高。",
+    type: "number",
+    defaultValue: null,
+    readonly: true,
+    required: true,
   },
 ];
 
@@ -158,16 +163,9 @@ function cloneLabelProperty(property: LabelProperty): LabelProperty {
   return clonedProperty;
 }
 
-/** 深拷贝节点及其可变数组字段，隔离 mock 数据源与业务调用方。 */
+/** 复制标签树节点，隔离 mock 数据源与业务调用方。 */
 function cloneLabelTreeNode(node: LabelTreeNode): LabelTreeNode {
-  if (node.type === "group") {
-    return { ...node };
-  }
-
-  return {
-    ...node,
-    tools: node.tools ? [...node.tools] : undefined,
-  };
+  return { ...node };
 }
 
 /**
@@ -233,6 +231,17 @@ function normalizeLabelProperty(property: LabelProperty): LabelProperty {
       );
     }
 
+    return normalizedProperty;
+  }
+
+  if (normalizedProperty.type === "json") {
+    normalizedProperty.defaultValue = null;
+    delete normalizedProperty.unit;
+    delete normalizedProperty.min;
+    delete normalizedProperty.max;
+    delete normalizedProperty.options;
+    delete normalizedProperty.optionsMultiple;
+    delete normalizedProperty.readonly;
     return normalizedProperty;
   }
 

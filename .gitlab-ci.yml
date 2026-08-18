@@ -1,0 +1,59 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
+
+.registry-login: &registry-login |
+  set -eu
+  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+.buildx: &buildx |
+  {
+    printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY"
+    printf '\n[registry."docker.io"]\n  mirrors = ["https://docker.1ms.run"]\n'
+  } >/tmp/buildkitd.toml
+  docker buildx rm ci-builder >/dev/null 2>&1 || true
+  docker buildx create --use --name ci-builder --driver docker-container --buildkitd-config /tmp/buildkitd.toml
+  docker buildx inspect --bootstrap
+
+test:
+  stage: test
+  image: node:22-bookworm-slim
+  script:
+    - corepack enable
+    - yarn config set npmRegistryServer https://registry.npmmirror.com
+    - yarn install --immutable
+    - yarn type-check
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+build:
+  stage: build
+  image: docker:24
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+deploy-830-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build
+  resource_group: xtreme1-830
+  script:
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_830 == "true"'
+      when: on_success
+    - when: never

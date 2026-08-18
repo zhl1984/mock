@@ -18,7 +18,7 @@ import {
 } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 
-import LabelToolAssociationModal from "./LabelToolAssociationModal.vue";
+import LabelPropertyToolAssociationModal from "./LabelPropertyToolAssociationModal.vue";
 import LabelPropertyModal from "./LabelPropertyModal.vue";
 import type { LabelPropertyModalMode } from "./label-property-modal";
 
@@ -36,10 +36,11 @@ const labelStore = useLabelStore();
  */
 const properties = shallowRef<LabelProperty[]>([]);
 const propertiesLoading = ref(false);
-const toolModalOpen = ref(false);
+const propertyToolModalOpen = ref(false);
 const propertyModalOpen = ref(false);
 const propertyModalMode = ref<LabelPropertyModalMode>("create");
 const editingProperty = ref<LabelProperty>();
+const toolProperty = ref<LabelProperty>();
 const deletingPropertyId = ref<string | number | null>(null);
 // 每次有效选择变化都递增版本，异步请求只认领自己的版本。
 let requestVersion = 0;
@@ -52,14 +53,10 @@ const selectedNode = computed(() =>
   props.nodeId === null ? undefined : labelStore.mapping.get(props.nodeId),
 );
 
-/** 仅为标签节点提供编码，避免模板跨 sibling v-if 进行联合类型收窄。 */
-const selectedLabelCode = computed(() =>
-  selectedNode.value?.type === "label" ? selectedNode.value.code : "",
-);
-
-/** 打开当前标签的工具关联弹窗；分组和空选择没有工具配置。 */
-function handleOpenTools(): void {
-  if (selectedNode.value?.type === "label") toolModalOpen.value = true;
+/** 打开指定标签属性的工具关联弹窗，并记录本次配置目标。 */
+function handleOpenPropertyTools(property: LabelProperty): void {
+  toolProperty.value = property;
+  propertyToolModalOpen.value = true;
 }
 
 /** 打开新增属性弹窗，并清除上一次编辑目标。 */
@@ -92,7 +89,7 @@ function handleDeleteProperty(property: LabelProperty): void {
   Modal.confirm({
     title: t("labelManagement.property.delete.title"),
     content: t("labelManagement.property.delete.confirm", {
-      name: property.name || property.code,
+      name: property.name,
     }),
     okText: t("labelManagement.property.delete.actions.confirm"),
     cancelText: t("labelManagement.property.delete.actions.cancel"),
@@ -181,7 +178,8 @@ watch(
 
 watch(selectedNode, (node) => {
   if (!node || node.type !== "label") {
-    toolModalOpen.value = false;
+    propertyToolModalOpen.value = false;
+    toolProperty.value = undefined;
     propertyModalOpen.value = false;
   }
 });
@@ -206,23 +204,6 @@ watch(selectedNode, (node) => {
         </div>
 
         <div class="flex-1"></div>
-
-        <div
-          v-if="selectedNode.type === 'label'"
-          class="ldp-code font-xs font-bold pd-6 m-r-24"
-          :title="selectedLabelCode"
-        >
-          {{ selectedLabelCode }}
-        </div>
-
-        <a-button
-          v-if="selectedNode.type === 'label'"
-          class="ldp-tool-button"
-          @click="handleOpenTools"
-        >
-          <PaperClipOutlined />
-          {{ t("labelManagement.detail.actions.tools") }}
-        </a-button>
       </div>
 
       <p class="ldp-description font-sm">
@@ -274,7 +255,7 @@ watch(selectedNode, (node) => {
                   {{ t("labelManagement.detail.property.required") }}
                 </a-tag>
                 <a-tag
-                  v-if="property.readonly"
+                  v-if="property.type !== 'json' && property.readonly"
                   class="ldp-property-tag warning"
                   color="warning"
                 >
@@ -284,6 +265,13 @@ watch(selectedNode, (node) => {
 
               <div class="ldp-property-actions flex gap-8">
                 <a-button
+                  class="ldp-property-action ldp-property-tool-action"
+                  :title="t('labelManagement.detail.actions.tools')"
+                  @click="handleOpenPropertyTools(property)"
+                >
+                  <PaperClipOutlined />
+                </a-button>
+                <a-button
                   class="ldp-property-action"
                   :title="t('labelManagement.detail.actions.editProperty')"
                   @click="handleEditProperty(property)"
@@ -292,6 +280,7 @@ watch(selectedNode, (node) => {
                 </a-button>
                 <a-button
                   class="ldp-property-action"
+                  danger
                   :title="t('labelManagement.detail.actions.deleteProperty')"
                   :loading="deletingPropertyId === property.id"
                   @click="handleDeleteProperty(property)"
@@ -310,12 +299,7 @@ watch(selectedNode, (node) => {
 
             <div class="ldp-property-meta font-xs">
               <!-- 类型专属字段遵循 API 规范化后的存在性展示。 -->
-              <span>
-                {{ t("labelManagement.detail.fields.propertyCode") }}：{{
-                  property.code
-                }}
-              </span>
-              <span>
+              <span v-if="property.type !== 'json'">
                 {{ t("labelManagement.detail.fields.defaultValue") }}：{{
                   formatPropertyValue(property)
                 }}
@@ -355,10 +339,10 @@ watch(selectedNode, (node) => {
       </template>
     </template>
 
-    <LabelToolAssociationModal
-      v-if="selectedNode?.type === 'label' && toolModalOpen"
-      v-model:open="toolModalOpen"
-      :label-id="selectedNode.id"
+    <LabelPropertyToolAssociationModal
+      v-if="toolProperty && propertyToolModalOpen"
+      v-model:open="propertyToolModalOpen"
+      :property="toolProperty"
     />
     <LabelPropertyModal
       v-if="selectedNode?.type === 'label' && propertyModalOpen"
@@ -418,20 +402,12 @@ watch(selectedNode, (node) => {
   }
 
   .ldp-title,
-  .ldp-code,
   .ldp-property-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .ldp-code {
-    border-radius: 4px;
-    color: var(--dm-text-3);
-    background-color: var(--dm-info-bg);
-  }
-
-  .ldp-tool-button,
   .ldp-add-button,
   .ldp-property-action {
     flex-shrink: 0;
