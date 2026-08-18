@@ -10,6 +10,12 @@ export type LoginResult = {
   user?: MemberInfo;
 };
 
+type ApiResult<T> = {
+  code: string;
+  message?: string;
+  data: T;
+};
+
 export type MemberRoleCode = "ADMIN" | "CONFIGURATOR" | "LABELER" | string;
 
 export type MemberInfo = {
@@ -32,18 +38,18 @@ const AUTH_API = {
 
 /** 使用账号和密码登录，由服务端写入 HttpOnly Cookie 并返回可选用户资料。 */
 export async function loginApi(data: LoginPayload): Promise<LoginResult> {
-  const response = await http.post<LoginResult>(AUTH_API.login, data, {
+  const response = await http.post<ApiResult<LoginResult>>(AUTH_API.login, data, {
     skipAuth: true,
   });
-  return response.data;
+  return response.data.data;
 }
 
 /** 获取当前登录用户的完整资料。 */
 export async function getMemberInfoApi(): Promise<MemberInfo> {
-  const response = await http.get<MemberInfo>(AUTH_API.info, {
+  const response = await http.get<ApiResult<MemberInfo>>(AUTH_API.info, {
     skipError: true,
   });
-  return response.data;
+  return response.data.data;
 }
 
 /** 退出当前登录会话。 */
