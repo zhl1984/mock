@@ -1,6 +1,7 @@
 export default {
   app: {
-    title: "数清标注平台",
+    title: "顺昌标注",
+    subtitle: "SHUNCHANG",
   },
   header: {
     theme: {
@@ -368,11 +369,6 @@ export default {
     disabled: {
       edit: "场景已被项目引用，无法编辑",
       delete: "场景已被项目引用，无法删除",
-    },
-    delete: {
-      title: "删除场景",
-      confirm: "确认删除 {name} 吗？",
-      actions: { cancel: "取消", confirm: "删除" },
     },
     searchPlaceholder: "搜索规则、标签或属性",
     table: {
