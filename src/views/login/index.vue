@@ -135,6 +135,7 @@ import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 
 import { getMemberInfoApi, loginApi } from "@/api/auth";
+import { AUTH_TOKEN_KEY } from "@/api/http";
 import { useThemeStore } from "@/stores/theme";
 import { useUserStore } from "@/stores/user";
 import {
@@ -194,6 +195,10 @@ async function submit() {
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
     });
+
+    if (loginResult.token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, loginResult.token);
+    }
 
     if (loginResult.user) {
       userStore.setUser(loginResult.user);

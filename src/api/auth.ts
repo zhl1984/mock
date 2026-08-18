@@ -6,6 +6,7 @@ export type LoginPayload = {
 };
 
 export type LoginResult = {
+  token?: string;
   user?: MemberInfo;
 };
 
