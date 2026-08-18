@@ -34,7 +34,7 @@ export type RuleConditionGroup = {
 };
 
 type RuleBase = {
-  id: number | null;
+  id: number;
   name: string;
   description: string;
   labelId: number;

@@ -1,0 +1,215 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import type { FormInstance } from "ant-design-vue";
+import { message } from "ant-design-vue";
+import {
+  createScenarioApi,
+  updateScenarioApi,
+  type Scenario,
+  type ScenarioInput,
+} from "@/api/scenario";
+import utils from "@/utils";
+import {
+  createCopyScenarioDraft,
+  createScenarioDraft,
+  validateScenarioDraft,
+  type ScenarioModalMode,
+} from "../scenario-form";
+import ScenarioLabelSelector from "./ScenarioLabelSelector.vue";
+import ScenarioRuleSelector from "./ScenarioRuleSelector.vue";
+
+const QUALITY_PLAN_OPTIONS = [
+  { id: "quality-plan-001", name: "肺部CT一级全量质检" },
+] as const;
+
+const props = defineProps<{
+  open: boolean;
+  mode: ScenarioModalMode;
+  scenario: Scenario | null;
+}>();
+const emit = defineEmits<{
+  (event: "update:open", value: boolean): void;
+  (event: "saved"): void;
+}>();
+const { t } = useI18n();
+const formRef = ref<FormInstance>();
+const draft = ref<ScenarioInput>(createScenarioDraft());
+const submitting = ref(false);
+const isReadonly = computed(() => props.mode === "view");
+const selectedLabelIds = computed(() =>
+  draft.value.labelList.map((item) => item.id),
+);
+const title = computed(() => `scenarioConfig.modal.title.${props.mode}`);
+const submitText = computed(() =>
+  props.mode === "edit"
+    ? "scenarioConfig.modal.actions.save"
+    : "scenarioConfig.modal.actions.create",
+);
+
+watch(
+  () => [props.open, props.mode, props.scenario] as const,
+  ([open]) => {
+    if (!open) return;
+    draft.value =
+      props.mode === "copy" && props.scenario
+        ? createCopyScenarioDraft(props.scenario)
+        : createScenarioDraft(props.scenario ?? undefined);
+  },
+  { deep: true },
+);
+
+/** 校验完整草稿并向页面提交隔离副本。 */
+async function handleSubmit(): Promise<void> {
+  if (isReadonly.value) {
+    emit("update:open", false);
+    return;
+  }
+  try {
+    await formRef.value?.validateFields();
+  } catch {
+    return;
+  }
+  if (validateScenarioDraft(draft.value).length) return;
+  submitting.value = true;
+  try {
+    const input = utils.cloneDeep(draft.value);
+    // 编辑替换当前场景，新增和复制均创建新记录。
+    if (props.mode === "edit" && props.scenario) {
+      await updateScenarioApi(props.scenario.id, input);
+    } else {
+      await createScenarioApi(input);
+    }
+    message.success(t("scenarioConfig.feedback.saved"));
+    emit("saved");
+    emit("update:open", false);
+  } catch {
+    message.error(t("scenarioConfig.feedback.saveFailed"));
+  } finally {
+    submitting.value = false;
+  }
+}
+</script>
+
+<template>
+  <a-modal
+    :open="open"
+    :width="980"
+    wrap-class-name="scenario-modal-wrap"
+    :title="$t(title)"
+    :mask-closable="!submitting"
+    :keyboard="!submitting"
+    :closable="!submitting"
+    :destroy-on-close="true"
+    @cancel="emit('update:open', false)"
+  >
+    <a-form
+      ref="formRef"
+      :model="draft"
+      layout="vertical"
+      :disabled="isReadonly"
+    >
+      <section class="scm-section">
+        <h3>{{ $t("scenarioConfig.modal.basic.title") }}</h3>
+        <a-row :gutter="16">
+          <a-col :span="12"
+            ><a-form-item
+              name="name"
+              :label="$t('scenarioConfig.modal.basic.name')"
+              :rules="[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: $t('scenarioConfig.modal.validation.name'),
+                },
+              ]"
+              ><a-input v-model:value="draft.name" /></a-form-item
+          ></a-col>
+          <a-col :span="12"
+            ><a-form-item
+              name="labelingType"
+              :label="$t('scenarioConfig.modal.basic.labelingType')"
+              required
+              ><a-select v-model:value="draft.labelingType"
+                ><a-select-option value="Lung CT annotation"
+                  >Lung CT annotation</a-select-option
+                ></a-select
+              ></a-form-item
+            ></a-col
+          >
+        </a-row>
+        <a-form-item :label="$t('scenarioConfig.modal.basic.description')"
+          ><a-textarea v-model:value="draft.description" :rows="3"
+        /></a-form-item>
+      </section>
+      <section class="scm-section">
+        <ScenarioLabelSelector
+          v-model:labels="draft.labelList"
+          :readonly="isReadonly"
+        />
+      </section>
+      <section class="scm-section">
+        <ScenarioRuleSelector
+          v-model:value="draft.ruleList"
+          :selected-label-ids="selectedLabelIds"
+          :readonly="isReadonly"
+        />
+      </section>
+      <section class="scm-section">
+        <h3>{{ $t("scenarioConfig.modal.quality.title") }}</h3>
+        <a-form-item
+          name="qualityId"
+          :label="$t('scenarioConfig.modal.quality.field')"
+          :rules="[
+            {
+              required: true,
+              message: $t('scenarioConfig.modal.validation.quality'),
+            },
+          ]"
+          ><a-select v-model:value="draft.qualityId"
+            ><a-select-option
+              v-for="plan in QUALITY_PLAN_OPTIONS"
+              :key="plan.id"
+              :value="plan.id"
+              >{{ plan.name }}</a-select-option
+            ></a-select
+          ></a-form-item
+        >
+      </section>
+    </a-form>
+    <template #footer
+      ><a-button
+        v-if="!isReadonly"
+        :disabled="submitting"
+        @click="emit('update:open', false)"
+        >{{ $t("scenarioConfig.modal.actions.cancel") }}</a-button
+      ><a-button type="primary" :loading="submitting" @click="handleSubmit">{{
+        $t(isReadonly ? "scenarioConfig.modal.actions.close" : submitText)
+      }}</a-button></template
+    >
+  </a-modal>
+</template>
+
+<style scoped lang="less">
+.scm-section {
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 12px;
+}
+.scm-section h3 {
+  margin: 0 0 16px;
+  color: var(--dm-text);
+}
+</style>
+
+<style lang="less">
+.scenario-modal-wrap .ant-modal {
+  top: 20px;
+  padding-bottom: 20px;
+}
+.scenario-modal-wrap .ant-modal-body {
+  max-height: calc(100vh - 190px);
+  overflow-y: auto;
+}
+</style>

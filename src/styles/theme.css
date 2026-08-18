@@ -53,12 +53,14 @@ html.theme-light {
   --dm-bg-layout: #f5f7fb;
   --dm-bg-container: #fff;
   --dm-bg-elevated: #fff;
+  --dm-bg-disabled: rgb(0 0 0 / 4%); /* 禁用控件背景 */
   --dm-bg-spotlight: rgb(0 0 0 / 85%);
   --dm-bg-mask: rgb(0 0 0 / 45%);
 
   /* 边框色：输入控件边界和内容分隔线。 */
   --dm-border: #d9d9d9;
   --dm-border-2: #f0f0f0;
+  --dm-border-disabled: #d9d9d9; /* 禁用控件边框 */
 
   /* 填充色：从强选中到轻微悬浮依次降低视觉权重。 */
   --dm-fill: rgb(0 0 0 / 15%);
@@ -126,12 +128,14 @@ html.theme-dark {
   --dm-bg-layout: #000;
   --dm-bg-container: #141414;
   --dm-bg-elevated: #1f1f1f;
+  --dm-bg-disabled: rgb(255 255 255 / 8%); /* 禁用控件背景 */
   --dm-bg-spotlight: #424242;
   --dm-bg-mask: rgb(0 0 0 / 45%);
 
   /* 边框色：输入控件边界和内容分隔线。 */
   --dm-border: #424242;
   --dm-border-2: #303030;
+  --dm-border-disabled: #424242; /* 禁用控件边框 */
 
   /* 填充色：从强选中到轻微悬浮依次降低视觉权重。 */
   --dm-fill: rgb(255 255 255 / 18%);

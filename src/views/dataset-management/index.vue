@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import { SearchOutlined } from "@ant-design/icons-vue";
+import { EyeOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { message, type TableColumnsType } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
@@ -55,8 +55,9 @@ const columns = computed<TableColumnsType<DatasetDisplayRow>>(() => [
   // {
   //   title: t("datasetManagement.columns.detail"),
   //   key: "detail",
-  //   align: "right",
-  //   width: 90,
+  //   className: "table-actions-cell",
+  //   fixed: "right",
+  //   width: 72,
   // },
 ]);
 
@@ -151,23 +152,36 @@ watch(
 
     <a-card :bordered="false" class="dataset-management__content">
       <div class="dataset-management__toolbar flex-between gap-16 pd-16">
-        <a-input v-model:value="keyword" :placeholder="t('datasetManagement.searchPlaceholder')" allow-clear
-          class="dataset-management__search">
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('datasetManagement.searchPlaceholder')"
+          allow-clear
+          class="dataset-management__search"
+        >
           <template #prefix>
             <SearchOutlined />
           </template>
         </a-input>
       </div>
 
-      <a-table :columns="columns" :data-source="paginatedRows" :loading="datasetStore.status === 'loading'"
-        :pagination="false" :scroll="{ x: 970 }" row-key="id">
+      <a-table
+        :columns="columns"
+        :data-source="paginatedRows"
+        :loading="datasetStore.status === 'loading'"
+        :pagination="false"
+        :scroll="{ x: 970 }"
+        row-key="id"
+      >
         <template #emptyText>
-          <a-empty :description="t(
-            isSearching
-              ? 'datasetManagement.empty.search'
-              : 'datasetManagement.empty.default',
-          )
-            " />
+          <a-empty
+            :description="
+              t(
+                isSearching
+                  ? 'datasetManagement.empty.search'
+                  : 'datasetManagement.empty.default',
+              )
+            "
+          />
         </template>
 
         <template #bodyCell="{ column, record }">
@@ -195,17 +209,29 @@ watch(
           </template>
 
           <template v-else-if="column.key === 'detail'">
-            <a-button class="dataset-management__link" type="link">
-              {{ t("datasetManagement.actions.view") }}
-            </a-button>
+            <div class="table-actions">
+              <a-tooltip :title="t('datasetManagement.actions.view')">
+                <a-button :aria-label="t('datasetManagement.actions.view')">
+                  <template #icon><EyeOutlined /></template>
+                </a-button>
+              </a-tooltip>
+            </div>
           </template>
         </template>
       </a-table>
 
-      <div v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
-        class="dataset-management__pagination flex justify-end pd-16">
-        <a-pagination :current="currentPage" :page-size="pageSize" :show-size-changer="false"
-          :show-total="formatPaginationTotal" :total="filteredRows.length" @change="handlePageChange" />
+      <div
+        v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
+        class="dataset-management__pagination flex justify-end pd-16"
+      >
+        <a-pagination
+          :current="currentPage"
+          :page-size="pageSize"
+          :show-size-changer="false"
+          :show-total="formatPaginationTotal"
+          :total="filteredRows.length"
+          @change="handlePageChange"
+        />
       </div>
     </a-card>
   </section>
@@ -268,11 +294,6 @@ watch(
     overflow-wrap: anywhere;
   }
 
-  &__link {
-    padding-right: 0;
-    padding-left: 0;
-  }
-
   &__pagination {
     border-top: 1px solid var(--dm-border-2);
   }
@@ -280,7 +301,6 @@ watch(
 
 @media (width <=768px) {
   .dataset-management {
-
     &__hero .flex-between,
     &__toolbar {
       align-items: stretch;

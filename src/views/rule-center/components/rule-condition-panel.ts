@@ -11,7 +11,8 @@ export type ConditionValueModel =
   | { kind: "text"; value?: string | string[] }
   | { kind: "date"; value?: string }
   | { kind: "boolean"; value?: "true" | "false" | Array<"true" | "false"> }
-  | { kind: "enum"; value?: string | number | Array<string | number> };
+  | { kind: "enum"; value?: string | number | Array<string | number> }
+  | { kind: "json"; value?: string };
 export type ConditionFormItem = {
   labelAttributeId?: string | number;
   operator: RuleOperator;

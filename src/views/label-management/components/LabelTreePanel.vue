@@ -99,12 +99,18 @@ function handleExpand(keys: LabelNodeId[]): void {
   expandedKeys.value = keys;
 }
 
-/** 同步树选择；分组仅保留树内上下文，右侧详情通过 null 清空。 */
+/** 同步树选择；取消选中时通知父组件清空右侧详情。 */
 const handleSelect: NonNullable<TreeProps["onSelect"]> = (keys, info) => {
   const id = keys[0];
   const node = id === undefined ? undefined : labelStore.mapping.get(id);
 
-  if (!info.selected || !node) {
+  if (!info.selected) {
+    selectedKeys.value = [];
+    emit("select", null);
+    return;
+  }
+
+  if (!node) {
     return;
   }
 

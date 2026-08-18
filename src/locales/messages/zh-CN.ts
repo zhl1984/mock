@@ -152,6 +152,7 @@ export default {
           date: "日期",
           boolean: "布尔",
           enum: "枚举",
+          json: "JSON",
         },
       },
     },
@@ -160,7 +161,6 @@ export default {
       createProperty: { title: "新增业务属性", success: "属性创建成功" },
       editProperty: { title: "编辑业务属性", success: "属性更新成功" },
       fields: {
-        code: "属性编码",
         name: "属性名称",
         description: "属性描述",
         type: "值类型",
@@ -176,7 +176,6 @@ export default {
         optionDescription: "说明",
       },
       placeholders: {
-        code: "例如：echogenicity",
         name: "请输入属性名称",
         description: "请输入属性描述",
         type: "请选择值类型",
@@ -192,7 +191,7 @@ export default {
         optionDescription: "说明",
       },
       boolean: { yes: "是", no: "否" },
-      validation: { code: "请输入属性编码" },
+      validation: { name: "请输入属性名称" },
       actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
       feedback: { error: "属性保存失败，请稍后重试" },
       delete: {
@@ -205,14 +204,12 @@ export default {
     },
     tools: {
       title: "编辑关联工具",
-      description: "选择当前设计器可用工具，并将工具属性关联到标签业务属性。",
+      description: "为「{name}」选择需要关联的工具参数。",
       sections: {
-        definitions: "标注工具与几何约束",
-        associations: "工具属性关联",
+        definitions: "工具属性管理",
       },
-      selectedCount: "{count} 个工具已选择",
-      unassociated: "未关联",
-      propertyPlaceholder: "选择关联标签属性",
+      total: "共 {count} 个工具",
+      propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
       properties: {
         region: "目标区域",
@@ -367,6 +364,15 @@ export default {
       view: "查看",
       edit: "编辑",
       delete: "删除",
+    },
+    disabled: {
+      edit: "场景已被项目引用，无法编辑",
+      delete: "场景已被项目引用，无法删除",
+    },
+    delete: {
+      title: "删除场景",
+      confirm: "确认删除 {name} 吗？",
+      actions: { cancel: "取消", confirm: "删除" },
     },
     searchPlaceholder: "搜索规则、标签或属性",
     table: {
@@ -835,6 +841,86 @@ export default {
     },
     assignmentMode: {
       automatic: "自动分配",
+    },
+  },
+  scenarioConfig: {
+    category: "配置中心",
+    title: "场景配置",
+    description: "维护标注类型、标签、规则与质量方案的场景组合。",
+    searchPlaceholder: "搜索场景、标注类型或描述",
+    pagination: "第 {start}-{end} 条，共 {total} 条",
+    qualityPlan: "质量方案 #{id}",
+    table: {
+      name: "场景名称",
+      labelingType: "标注类型",
+      labels: "标签",
+      qualityPlan: "质量方案",
+      projects: "项目引用",
+      actions: "操作",
+    },
+    actions: {
+      create: "新增场景",
+      view: "查看",
+      edit: "编辑",
+      copy: "复制",
+      delete: "删除",
+    },
+    disabled: {
+      edit: "场景已被项目引用，无法编辑",
+      delete: "场景已被项目引用，无法删除",
+    },
+    delete: {
+      title: "删除场景",
+      confirm: "确认删除 {name} 吗？",
+      actions: {
+        cancel: "取消",
+        confirm: "删除",
+      },
+    },
+    empty: { default: "暂无场景配置", related: "暂无" },
+    feedback: {
+      detailFailed: "场景详情加载失败，请稍后重试",
+      saved: "场景保存成功",
+      saveFailed: "场景保存失败，请检查后重试",
+      deleteSuccess: "场景删除成功",
+      deleteFailed: "场景删除失败，请稍后重试",
+    },
+    modal: {
+      title: {
+        create: "新增场景",
+        view: "查看场景",
+        edit: "编辑场景",
+        copy: "复制场景",
+      },
+      basic: {
+        title: "1. 场景基础配置",
+        name: "场景名称",
+        labelingType: "标注类型",
+        description: "场景说明",
+      },
+      labels: {
+        title: "2. 标签选择",
+        treeTitle: "标签树",
+        selectedTitle: "已选标签",
+        selectedCount: "已选择 {count} 个标签",
+        count: "{count} 个",
+        empty: "请选择标签",
+      },
+      labelType: { manual: "手工", "pre-annotation": "预标注" },
+      rules: {
+        title: "3. 规则选择",
+        selectAll: "全选",
+        selectNone: "全不选",
+        empty: "当前标签暂无适用规则",
+      },
+      quality: { title: "4. 质量方案选择", field: "质量方案" },
+      validation: { name: "请输入场景名称", quality: "请选择质量方案" },
+      actions: {
+        cancel: "取消",
+        close: "关闭",
+        save: "保存修改",
+        create: "创建并检查配置",
+      },
     },
   },
   notFound: {

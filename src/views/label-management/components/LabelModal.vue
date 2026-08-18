@@ -47,7 +47,6 @@ const copyKey = computed(() =>
     : "labelManagement.createLabel",
 );
 const formModel = reactive<CreateLabelFormValues>({
-  code: "",
   description: "",
   name: "",
   parentPath: [],
@@ -60,14 +59,6 @@ const groupOptions = computed(() =>
 );
 
 const rules: Record<keyof CreateLabelFormValues, RuleObject[]> = {
-  code: [
-    {
-      message: t("labelManagement.createLabel.validation.code"),
-      required: true,
-      trigger: "blur",
-      whitespace: true,
-    },
-  ],
   description: [],
   name: [
     {
@@ -94,7 +85,6 @@ function resetForm(): void {
 
   // 编辑模式只回填标签字段，避免分组节点被错误转换为标签。
   if (isEditMode.value && currentNode?.type === "label") {
-    formModel.code = currentNode.code;
     formModel.description = currentNode.description;
     formModel.name = currentNode.name;
     formModel.parentPath = resolveNodeParentPath(
@@ -105,7 +95,6 @@ function resetForm(): void {
     return;
   }
 
-  formModel.code = "";
   formModel.description = "";
   formModel.name = "";
   formModel.parentPath = resolveLabelGroupPath(
@@ -229,20 +218,10 @@ watch(
           v-model:value="formModel.parentPath"
           :allow-clear="false"
           change-on-select
+          disabled
           :options="groupOptions"
           :placeholder="t('labelManagement.createLabel.placeholders.parent')"
           show-search
-        />
-      </a-form-item>
-
-      <a-form-item
-        :label="t('labelManagement.createLabel.fields.code')"
-        name="code"
-      >
-        <a-input
-          v-model:value="formModel.code"
-          :maxlength="100"
-          :placeholder="t('labelManagement.createLabel.placeholders.code')"
         />
       </a-form-item>
 
