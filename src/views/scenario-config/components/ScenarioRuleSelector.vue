@@ -123,6 +123,9 @@ watch(applicableRules, (rules) => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-bottom: 2px;
 }
 .srs-card {
   padding: 12px 16px;
