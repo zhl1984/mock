@@ -14,7 +14,7 @@
             <span class="brand-mark-inner"></span>
           </div>
           <div>
-            <div class="brand-title">数清标注平台</div>
+            <div class="brand-title">顺昌标注平台</div>
             <div class="brand-subtitle">智能数据生产平台</div>
           </div>
         </div>
