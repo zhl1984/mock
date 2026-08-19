@@ -15,6 +15,7 @@ import {
 import {
   createQualityPlanApi,
   deleteQualityPlanApi,
+  getQualityPlanErrorMessage,
   getQualityPlanDetailApi,
   getQualityPlanListApi,
   QUALITY_PLAN_DEFAULT_PAGE,
@@ -22,6 +23,7 @@ import {
   updateQualityPlanApi,
   type QualityPlan,
   type QualityPlanInput,
+  type QualityPlanListItem,
 } from "@/api/quality-plan";
 import QualityPlanModal from "./components/QualityPlanModal.vue";
 
@@ -29,7 +31,7 @@ type QualityPlanModalMode = "create" | "view" | "edit";
 
 const { t } = useI18n();
 
-const qualityPlans = ref<QualityPlan[]>([]);
+const qualityPlans = ref<QualityPlanListItem[]>([]);
 const searchInput = ref("");
 const submittedKeyword = ref("");
 const currentPage = ref(QUALITY_PLAN_DEFAULT_PAGE);
@@ -37,15 +39,16 @@ const pageSize = QUALITY_PLAN_DEFAULT_PAGE_SIZE;
 const total = ref(0);
 const loading = ref(false);
 const loadFailed = ref(false);
+const loadErrorMessage = ref("");
 const modalOpen = ref(false);
 const modalMode = ref<QualityPlanModalMode>("create");
 const modalPlan = ref<QualityPlan | null>(null);
 const detailLoading = ref(false);
 const submitting = ref(false);
-const deletingPlanId = ref<string | null>(null);
+const deletingPlanId = ref<number | null>(null);
 let latestRequestId = 0;
 
-const columns = computed<TableColumnsType<QualityPlan>>(() => [
+const columns = computed<TableColumnsType<QualityPlanListItem>>(() => [
   {
     title: t("qualityPlan.table.plan"),
     dataIndex: "name",
@@ -76,6 +79,7 @@ async function loadQualityPlans() {
   const requestId = ++latestRequestId;
   loading.value = true;
   loadFailed.value = false;
+  loadErrorMessage.value = "";
 
   try {
     const result = await getQualityPlanListApi({
@@ -91,12 +95,16 @@ async function loadQualityPlans() {
 
     qualityPlans.value = result.list;
     total.value = result.total;
-  } catch {
+  } catch (error) {
     // 请求失败时清空旧列表，避免用户把过期结果误认为当前查询结果。
     if (requestId === latestRequestId) {
       qualityPlans.value = [];
       total.value = 0;
       loadFailed.value = true;
+      loadErrorMessage.value = getQualityPlanErrorMessage(
+        error,
+        t("qualityPlan.loadFailed.description"),
+      );
     }
   } finally {
     if (requestId === latestRequestId) {
@@ -161,7 +169,7 @@ function handleCreate() {
 
 /** 加载详情后打开查看或编辑弹窗，避免先展示旧方案内容。 */
 async function handleOpenPlan(
-  plan: QualityPlan,
+  plan: QualityPlanListItem,
   mode: Exclude<QualityPlanModalMode, "create">,
 ) {
   modalMode.value = mode;
@@ -171,9 +179,11 @@ async function handleOpenPlan(
 
   try {
     modalPlan.value = await getQualityPlanDetailApi(plan.id);
-  } catch {
+  } catch (error) {
     modalOpen.value = false;
-    message.error(t("qualityPlan.feedback.detailFailed"));
+    message.error(
+      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.detailFailed")),
+    );
   } finally {
     detailLoading.value = false;
   }
@@ -199,15 +209,17 @@ async function handlePlanSubmit(input: QualityPlanInput) {
 
     modalOpen.value = false;
     await loadQualityPlans();
-  } catch {
-    message.error(t("qualityPlan.feedback.submitFailed"));
+  } catch (error) {
+    message.error(
+      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.submitFailed")),
+    );
   } finally {
     submitting.value = false;
   }
 }
 
 /** 删除方案前二次确认，并在删除当前页最后一条时回退上一页。 */
-function handleDelete(plan: QualityPlan) {
+function handleDelete(plan: QualityPlanListItem) {
   Modal.confirm({
     title: t("qualityPlan.confirm.removePlanTitle"),
     content: t("qualityPlan.confirm.removePlanContent", { name: plan.name }),
@@ -229,8 +241,13 @@ function handleDelete(plan: QualityPlan) {
 
         message.success(t("qualityPlan.feedback.deleteSuccess"));
         await loadQualityPlans();
-      } catch {
-        message.error(t("qualityPlan.feedback.deleteFailed"));
+      } catch (error) {
+        message.error(
+          getQualityPlanErrorMessage(
+            error,
+            t("qualityPlan.feedback.deleteFailed"),
+          ),
+        );
       } finally {
         deletingPlanId.value = null;
       }
@@ -280,6 +297,7 @@ onMounted(() => {
         v-model:value="searchInput"
         class="quality-plan-search m-b-12"
         :placeholder="$t('qualityPlan.search.placeholder')"
+        :maxlength="100"
         allow-clear
         @press-enter="handleSearch"
         @blur="handleSearch"
@@ -294,7 +312,7 @@ onMounted(() => {
         v-if="loadFailed"
         status="error"
         :title="$t('qualityPlan.loadFailed.title')"
-        :sub-title="$t('qualityPlan.loadFailed.description')"
+        :sub-title="loadErrorMessage"
       >
         <template #extra>
           <a-button type="primary" @click="handleRetry">
@@ -322,9 +340,7 @@ onMounted(() => {
 
             <template v-else-if="column.key === 'levels'">
               <span class="quality-plan-level-count">
-                {{
-                  $t("qualityPlan.levelCount", { count: record.levels.length })
-                }}
+                {{ $t("qualityPlan.levelCount", { count: record.levelCount }) }}
               </span>
             </template>
 
