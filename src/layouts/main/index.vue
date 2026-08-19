@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { useRoute } from "vue-router";
+
 import Asider from "./asider.vue";
 import Header from "./header.vue";
+
+const route = useRoute();
 </script>
 
 <template>
@@ -11,6 +15,10 @@ import Header from "./header.vue";
       <Header />
 
       <a-layout-content class="main-layout__content pd-24">
+        <DmWatermark
+          v-if="route.meta?.developing"
+          text="developing···"
+        ></DmWatermark>
         <RouterView />
       </a-layout-content>
     </a-layout>
@@ -36,6 +44,7 @@ import Header from "./header.vue";
   }
 
   &__content {
+    position: relative;
     overflow: auto;
   }
 }

@@ -15,6 +15,7 @@
 - `src/layouts/main/header.vue`：负责现有 `a-layout-header`、平台标题和头部样式。
 - `src/layouts/main/asider.vue`：负责左侧完整区域，包括 Logo、`a-layout-sider`、主题读取、动态分组菜单、当前菜单选中和菜单跳转。
 - `src/layouts/main/index.vue`：负责组合 `header.vue`、`asider.vue`、内容区域和 `RouterView`，并通过根布局 CSS 变量声明 Header 与 Logo 共用高度。
+- 主布局内容区域仅在当前路由 `meta.developing: true` 时使用全局 `DmWatermark` 展示默认平台文字水印；其他页面、登录页和全屏页面不显示水印。
 - 两个子组件直接放在 `src/layouts/main/`，不创建额外的 `components/` 目录。
 
 ## 交互规则

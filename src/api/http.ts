@@ -15,8 +15,6 @@ const http = axios.create({
   withCredentials: true,
 });
 
-const AUTH_TOKEN_KEY = "fe-management-auth-token";
-
 const visibleErrorModals = new Set<number | "network">();
 const pendingAutoCancelRequests = new Map<string, AbortController>();
 
@@ -92,11 +90,6 @@ function clearAutoCancel(config?: InternalAxiosRequestConfig) {
 /** 统一处理自动取消与登录 Token 请求配置。 */
 http.interceptors.request.use((config) => {
   registerAutoCancel(config);
-  const token = window.localStorage.getItem(AUTH_TOKEN_KEY);
-  if (token && !config.headers?.Authorization) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
-  }
   return config;
 });
 
@@ -173,7 +166,8 @@ http.interceptors.response.use(
   },
   (error: unknown) => {
     if (axios.isAxiosError(error)) {
-      clearAutoCancel(error.config);
+      const requestConfig = error.config;
+      clearAutoCancel(requestConfig);
 
       if (axios.isCancel(error)) {
         return Promise.reject(error);
@@ -181,7 +175,7 @@ http.interceptors.response.use(
 
       const httpError = createHttpError(error);
 
-      if (!error.config?.skipError) {
+      if (!requestConfig?.skipError) {
         showHttpErrorModal(httpError);
       }
       return Promise.reject(httpError);
@@ -192,5 +186,3 @@ http.interceptors.response.use(
 );
 
 export default http;
-
-export { AUTH_TOKEN_KEY };

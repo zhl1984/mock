@@ -14,59 +14,52 @@
             <span class="brand-mark-inner"></span>
           </div>
           <div>
-            <div class="brand-title">顺昌标注平台</div>
-            <div class="brand-subtitle">智能数据生产平台</div>
+            <div class="brand-title">{{ t("login.brand") }}</div>
+            <div class="brand-subtitle">{{ t("login.brandSubtitle") }}</div>
           </div>
         </div>
 
         <div class="brand-content">
           <div class="brand-badge">
             <ThunderboltOutlined />
-            AI 原生 · 多模态融合 · 数据闭环
+            {{ t("login.badge") }}
           </div>
-          <h1>
-            让感知数据
-            <br />
-            流动起来
-          </h1>
-          <p>
-            面向自动驾驶与机器人场景的 AI
-            标注工作台，融合点云、图像、模型辅助与预标注任务分发。
-          </p>
+          <h1>{{ t("login.heroTitle") }}</h1>
+          <p>{{ t("login.heroDescription") }}</p>
 
           <div class="metric-grid">
             <div class="metric-card">
               <div class="metric-label">
                 <RadarChartOutlined />
-                实时协同
+                {{ t("login.metrics.collaboration") }}
               </div>
               <div class="metric-value">24/7</div>
             </div>
             <div class="metric-card">
               <div class="metric-label">
                 <ScanOutlined />
-                标注任务
+                {{ t("login.metrics.annotationTasks") }}
               </div>
               <div class="metric-value">12</div>
             </div>
             <div class="metric-card">
               <div class="metric-label">
                 <SafetyCertificateOutlined />
-                质量闭环
+                {{ t("login.metrics.qualityLoop") }}
               </div>
               <div class="metric-value">99.2%</div>
             </div>
           </div>
         </div>
 
-        <div class="copyright">© 2026 数清标注平台 · 智能数据生产平台</div>
+        <div class="copyright">{{ t("login.copyright") }}</div>
       </section>
 
       <section class="form-panel">
         <div class="login-card">
           <div class="form-heading">
-            <h2>账号登录</h2>
-            <p>登录数清智能数据生产平台，开启高质量多模态标注与模型闭环。</p>
+            <h2>{{ t("login.title") }}</h2>
+            <p>{{ t("login.description") }}</p>
           </div>
 
           <a-form
@@ -75,12 +68,16 @@
             layout="vertical"
             @finish="submit"
           >
-            <a-form-item class="form-field" label="账号 / 邮箱" name="account">
+            <a-form-item
+              class="form-field"
+              :label="t('login.accountLabel')"
+              name="account"
+            >
               <a-input
                 v-model:value="loginForm.account"
                 class="login-input input-primary"
                 :maxlength="100"
-                placeholder="admin@shuqing.ai"
+                :placeholder="t('login.accountPlaceholder')"
               >
                 <template #prefix>
                   <MailOutlined />
@@ -88,12 +85,16 @@
               </a-input>
             </a-form-item>
 
-            <a-form-item class="form-field" label="密码" name="password">
+            <a-form-item
+              class="form-field"
+              :label="t('login.passwordLabel')"
+              name="password"
+            >
               <a-input-password
                 v-model:value="loginForm.password"
                 class="login-input input-success"
                 :maxlength="32"
-                placeholder="请输入密码"
+                :placeholder="t('login.passwordPlaceholder')"
               >
                 <template #prefix>
                   <LockOutlined />
@@ -112,16 +113,11 @@
                 :loading="submitting"
               >
                 <span class="button-shine"></span>
-                <span>进入数清平台</span>
+                <span>{{ t("login.submit") }}</span>
                 <RightOutlined />
               </a-button>
             </a-form-item>
           </a-form>
-
-          <div class="demo-info">
-            <span>Demo: admin@shuqing.ai</span>
-            <span>密码: 123456</span>
-          </div>
         </div>
       </section>
     </div>
@@ -130,12 +126,12 @@
 
 <script setup lang="ts">
 import { reactive, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { storeToRefs } from "pinia";
 
-import { getMemberInfoApi, loginApi } from "@/api/auth";
-import { AUTH_TOKEN_KEY } from "@/api/http";
+import { loginApi } from "@/api/auth";
 import { useThemeStore } from "@/stores/theme";
 import { useUserStore } from "@/stores/user";
 import {
@@ -150,13 +146,14 @@ import {
 
 const router = useRouter();
 const route = useRoute();
+const { t } = useI18n();
 const themeStore = useThemeStore();
 const userStore = useUserStore();
 const { isDark } = storeToRefs(themeStore);
 
 const loginForm = reactive({
-  account: "admin@shuqing.ai",
-  password: "123456",
+  account: "",
+  password: "",
 });
 const error = ref("");
 const submitting = ref(false);
@@ -165,10 +162,10 @@ const submitting = ref(false);
 function getLoginErrorMessage(err: unknown) {
   if (typeof err === "object" && err !== null) {
     const data = err as { msg?: string; message?: string };
-    return data.msg || data.message || "登录失败，请检查账号和密码";
+    return data.msg || data.message || t("login.errors.default");
   }
 
-  return "登录失败，请检查账号和密码";
+  return t("login.errors.default");
 }
 
 /** 校验并返回安全的站内登录后跳转地址。 */
@@ -183,7 +180,7 @@ function getRedirectPath(value: unknown) {
 /** 提交登录表单，保存用户会话并进入目标业务页面。 */
 async function submit() {
   if (!loginForm.account.trim() || !loginForm.password.trim()) {
-    error.value = "请输入账号/邮箱和密码";
+    error.value = t("login.validation.credentialsRequired");
     return;
   }
 
@@ -191,23 +188,10 @@ async function submit() {
   submitting.value = true;
 
   try {
-    const loginResult = await loginApi({
+    await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
     });
-
-    if (loginResult.token) {
-      window.localStorage.setItem(AUTH_TOKEN_KEY, loginResult.token);
-    }
-
-    if (loginResult.user) {
-      userStore.setUser(loginResult.user);
-    }
-
-    if (!loginResult.user) {
-      const memberInfo = await getMemberInfoApi();
-      userStore.setUser(memberInfo);
-    }
 
     await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
@@ -441,6 +425,7 @@ async function submit() {
   font-size: 64px;
   font-weight: 300;
   line-height: 1.05;
+  white-space: pre-line;
 }
 
 .brand-content p {
@@ -557,6 +542,7 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding-bottom: 12px;
 }
 
 .login-form :deep(.ant-form-item) {
@@ -693,18 +679,6 @@ async function submit() {
   position: relative;
 }
 
-.demo-info {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 24px;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.is-dark .demo-info {
-  color: rgb(255 255 255 / 45%);
-}
-
 @keyframes grid-flow {
   from {
     transform: translate3d(0, 0, 0);
@@ -780,11 +754,6 @@ async function submit() {
   .login-card {
     padding: 20px;
     border-radius: 24px;
-  }
-
-  .demo-info {
-    flex-direction: column;
-    gap: 6px;
   }
 }
 </style>
