@@ -1,4 +1,6 @@
 <script setup lang="ts">
+defineOptions({ name: "Watermark" });
+
 interface WatermarkProps {
   text?: string;
 }
@@ -12,11 +14,7 @@ const watermarkItems = Array.from({ length: 24 }, (_, index) => index);
 
 <template>
   <div class="dm-watermark" aria-hidden="true">
-    <span
-      v-for="item in watermarkItems"
-      :key="item"
-      class="dm-watermark-item"
-    >
+    <span v-for="item in watermarkItems" :key="item" class="dm-watermark-item">
       {{ text }}
     </span>
   </div>
