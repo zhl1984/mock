@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Rule } from "@/api/rule";
+import type { Rule, RuleType } from "@/api/rule";
 import { getLabelPropertyListApi, type LabelProperty } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 import { deepMap } from "@/utils/tree";
@@ -31,9 +31,9 @@ const thenInvalid = ref(false);
 const labelTreeRenderKey = ref(0);
 const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
 const form = reactive({
-  name: "",
-  type: "while" as "while" | "then",
-  description: "",
+  ruleName: "",
+  ruleType: "WHILE_THEN" as RuleType,
+  ruleDescription: "",
   labelId: undefined as string | number | undefined,
 });
 const readonly = computed(() => props.mode === "view");
@@ -59,9 +59,9 @@ const treeData = computed(() =>
 );
 
 async function resetForm(): Promise<void> {
-  form.name = props.rule?.name ?? "";
-  form.type = props.rule?.type ?? "while";
-  form.description = props.rule?.description ?? "";
+  form.ruleName = props.rule?.ruleName ?? "";
+  form.ruleType = props.rule?.ruleType ?? "WHILE_THEN";
+  form.ruleDescription = props.rule?.ruleDescription ?? "";
   form.labelId = props.rule?.labelId;
   labelTreeRenderKey.value += 1;
   whileInvalid.value = false;
@@ -79,12 +79,12 @@ async function resetForm(): Promise<void> {
   defaultExpandedLabelKeys.value = labelPath.slice(0, -1);
   properties.value = await getLabelPropertyListApi(props.rule.labelId);
   thenGroup.value = createConditionGroupFromRule(
-    props.rule.then,
+    props.rule.ruleContent.then,
     properties.value,
   );
   whileGroup.value =
-    props.rule.type === "while"
-      ? createConditionGroupFromRule(props.rule.while, properties.value)
+    props.rule.ruleType === "WHILE_THEN" && props.rule.ruleContent.while
+      ? createConditionGroupFromRule(props.rule.ruleContent.while, properties.value)
       : createConditionGroup();
 }
 
@@ -104,7 +104,7 @@ async function handleLabelChange(labelId?: string | number): Promise<void> {
 /** 保存前校验可见面板至少存在一条完整条件。 */
 function handleSubmit(): void {
   whileInvalid.value =
-    form.type === "while" && !isConditionGroupValid(whileGroup.value);
+    form.ruleType === "WHILE_THEN" && !isConditionGroupValid(whileGroup.value);
   thenInvalid.value = !isConditionGroupValid(thenGroup.value);
 }
 
@@ -139,28 +139,28 @@ watch(
           <a-form layout="vertical">
             <a-form-item :label="t('ruleCenter.modal.fields.name')" required>
               <a-input
-                v-model:value="form.name"
+                v-model:value="form.ruleName"
                 :disabled="readonly"
                 :placeholder="t('ruleCenter.modal.placeholders.name')"
               />
             </a-form-item>
             <a-form-item :label="t('ruleCenter.modal.fields.type')">
               <a-select
-                v-model:value="form.type"
+                v-model:value="form.ruleType"
                 :disabled="readonly"
                 :placeholder="t('ruleCenter.modal.placeholders.type')"
               >
-                <a-select-option value="while">{{
+                <a-select-option value="WHILE_THEN">{{
                   t("ruleCenter.modal.types.while")
                 }}</a-select-option>
-                <a-select-option value="then">{{
+                <a-select-option value="THEN">{{
                   t("ruleCenter.modal.types.then")
                 }}</a-select-option>
               </a-select>
             </a-form-item>
             <a-form-item :label="t('ruleCenter.modal.fields.description')">
               <a-textarea
-                v-model:value="form.description"
+                v-model:value="form.ruleDescription"
                 :disabled="readonly"
                 :rows="4"
                 :placeholder="t('ruleCenter.modal.placeholders.description')"
@@ -200,10 +200,10 @@ watch(
 
       <div
         class="rcm-rule-placeholder"
-        :class="{ 'rcm-rule-placeholder--then': form.type === 'then' }"
+        :class="{ 'rcm-rule-placeholder--then': form.ruleType === 'THEN' }"
       >
         <RuleConditionPanel
-          v-show="form.type === 'while'"
+          v-show="form.ruleType === 'WHILE_THEN'"
           v-model="whileGroup"
           variant="while"
           :properties="properties"

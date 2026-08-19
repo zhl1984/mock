@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onUnmounted, ref, watch } from "vue";
+import { computed, h, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, type TableColumnsType } from "ant-design-vue";
 import {
@@ -10,31 +10,23 @@ import {
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
-import { deleteRuleApi, getRuleDetailApi, type Rule } from "@/api/rule";
-import { getLabelPropertyListApi } from "@/api/label";
-import { useLabelStore } from "@/stores/label";
+import {
+  deleteRuleApi,
+  getRuleDetailApi,
+  type Rule,
+  type RuleListItem,
+} from "@/api/rule";
 import { useRuleStore } from "@/stores/rule";
 import utils from "@/utils";
 import RuleModal from "./components/RuleModal.vue";
 import type { RuleModalMode } from "./components/RuleModal.vue";
-import { formatRuleSummary } from "./rule-summary";
-
-type RuleRecord = Pick<Rule, "name" | "type" | "description" | "labelId"> & {
-  id: number;
-  label: string;
-  conditions: string;
-};
+type RuleRecord = RuleListItem;
 
 const { t } = useI18n();
-const labelStore = useLabelStore();
 const ruleStore = useRuleStore();
-type RuleStoreItem = (typeof ruleStore.rules)[number];
 const searchText = ref("");
 const currentPage = ref(1);
 const pageSize = 10;
-const propertyNames = ref(new Map<number, string>());
-const propertiesLoading = ref(false);
-let propertyRequestId = 0;
 const modalOpen = ref(false);
 const modalMode = ref<RuleModalMode>("create");
 const activeRule = ref<Rule>();
@@ -63,41 +55,17 @@ async function handleOpenRule(
   }
 }
 
-/** 使用标签、属性、操作符和值生成完整的规则条件摘要。 */
-function formatConditions(rule: RuleStoreItem, labelName: string): string {
-  return formatRuleSummary(rule, labelName, propertyNames.value, t);
-}
-
-/** 将接口规则转换为当前表格展示行，并过滤尚未持久化的空 ID 数据。 */
-function mapRuleRecords(rules: readonly RuleStoreItem[]): RuleRecord[] {
-  return rules.flatMap((rule) => {
-    if (rule.id === null) return [];
-
-    return [
-      {
-        id: rule.id,
-        name: rule.name,
-        type: rule.type,
-        description: rule.description,
-        labelId: rule.labelId,
-        label: labelStore.mapping.get(rule.labelId)!.name,
-        conditions: formatConditions(
-          rule,
-          labelStore.mapping.get(rule.labelId)!.name,
-        ),
-      },
-    ];
-  });
-}
-
 const filteredRules = computed(() => {
-  const records = mapRuleRecords(ruleStore.rules);
+  const records = ruleStore.rules;
   const keyword = searchText.value.trim().toLocaleLowerCase();
   if (!keyword) return records;
   return records.filter((rule) =>
-    [rule.name, rule.description, rule.label, rule.conditions].some((value) =>
-      value.toLocaleLowerCase().includes(keyword),
-    ),
+    [
+      rule.ruleName,
+      rule.ruleDescription,
+      rule.labelName,
+      rule.conditionSummary,
+    ].some((value) => value?.toLocaleLowerCase().includes(keyword)),
   );
 });
 const rules = computed(() => {
@@ -119,7 +87,7 @@ function handlePageChange(page: number): void {
 function handleDeleteRule(rule: RuleRecord): void {
   Modal.confirm({
     title: t("ruleCenter.delete.title"),
-    content: t("ruleCenter.delete.confirm", { name: rule.name }),
+    content: t("ruleCenter.delete.confirm", { name: rule.ruleName }),
     icon: h(ExclamationCircleOutlined),
     okText: t("ruleCenter.delete.actions.confirm"),
     cancelText: t("ruleCenter.delete.actions.cancel"),
@@ -139,19 +107,19 @@ const columns = computed<TableColumnsType<RuleRecord>>(() => [
   {
     title: t("ruleCenter.table.rule"),
     key: "rule",
-    dataIndex: "name",
+    dataIndex: "ruleName",
     width: 280,
   },
   {
     title: t("ruleCenter.table.label"),
     key: "label",
-    dataIndex: "label",
+    dataIndex: "labelName",
     width: 180,
   },
   {
     title: t("ruleCenter.table.conditions"),
     key: "conditions",
-    dataIndex: "conditions",
+    dataIndex: "conditionSummary",
   },
   {
     title: t("ruleCenter.table.actions"),
@@ -161,27 +129,6 @@ const columns = computed<TableColumnsType<RuleRecord>>(() => [
     width: 148,
   },
 ]);
-
-/** 按当前规则涉及的标签加载属性名称映射，供列表摘要格式化使用。 */
-watch(
-  () => ruleStore.rules.map((rule) => rule.labelId),
-  async (labelIds) => {
-    const requestId = ++propertyRequestId;
-    propertiesLoading.value = true;
-    const uniqueLabelIds = [...new Set(labelIds)];
-    const propertyLists = await Promise.all(
-      uniqueLabelIds.map((labelId) => getLabelPropertyListApi(labelId)),
-    );
-    if (requestId !== propertyRequestId) return;
-    propertyNames.value = new Map(
-      propertyLists
-        .flat()
-        .map((property) => [Number(property.id), property.name]),
-    );
-    propertiesLoading.value = false;
-  },
-  { immediate: true },
-);
 
 onUnmounted(() => {
   handleSearchInput.cancel();
@@ -220,16 +167,16 @@ onUnmounted(() => {
         :columns="columns"
         :data-source="rules"
         :pagination="false"
-        :loading="ruleStore.status === 'loading' || propertiesLoading"
+        :loading="ruleStore.status === 'loading'"
         :scroll="{ x: 1040 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'rule'">
-            <strong class="rc-rule-name">{{ record.name }}</strong>
-            <span class="rc-row-description">{{ record.description }}</span>
+            <strong class="rc-rule-name">{{ record.ruleName }}</strong>
+            <span class="rc-row-description">{{ record.ruleDescription }}</span>
           </template>
           <template v-else-if="column.key === 'conditions'">
-            <span class="rc-conditions">{{ record.conditions }}</span>
+            <span class="rc-conditions">{{ record.conditionSummary }}</span>
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">

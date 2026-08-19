@@ -176,7 +176,7 @@ function handleMenuSelect({ key }: { key: string | number }) {
       padding-inline: calc(50% - 16px);
       .ant-menu-item-icon {
         margin-top: 8px;
-        font-size: 24px;
+        font-size: 20px;
       }
     }
   }
