@@ -4,8 +4,8 @@ import { ApartmentOutlined } from "@ant-design/icons-vue";
 import type { FormInstance } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
-type DesignerValue = "ct" | "point-cloud";
-type DataTypeValue = "DICOM" | "nuScenes" | "KITTI" | "Waymo TFRecord";
+export type DesignerValue = "ct" | "point-cloud";
+export type DataTypeValue = "DICOM" | "nuScenes" | "KITTI" | "Waymo TFRecord";
 
 interface CreateAnnotationTypeDraft {
   name: string;
@@ -21,12 +21,23 @@ export interface CreateAnnotationTypeForm {
   description: string;
 }
 
+export interface EditableAnnotationType {
+  key: string;
+  name: string;
+  designer: DesignerValue;
+  dataType: DataTypeValue;
+  description: string;
+}
+
 interface SelectOption<T extends string> {
   label: string;
   value: T;
 }
 
-const props = defineProps<{ open: boolean }>();
+const props = withDefaults(
+  defineProps<{ open: boolean; record?: EditableAnnotationType | null }>(),
+  { record: null },
+);
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
   (event: "submit", value: CreateAnnotationTypeForm): void;
@@ -67,16 +78,18 @@ const dataTypeOptions = computed<SelectOption<DataTypeValue>[]>(() => {
   return [];
 });
 
-// 每次打开恢复空白表单，避免上一次未保存的输入残留。
+const isEdit = computed(() => Boolean(props.record));
+
+// 每次打开回填编辑记录或恢复空白表单，避免上一次输入残留。
 watch(
-  () => props.open,
-  (open) => {
+  () => [props.open, props.record] as const,
+  ([open, record]) => {
     if (!open) return;
     Object.assign(form, {
-      name: "",
-      designer: undefined,
-      dataType: undefined,
-      description: "",
+      name: record?.name ?? "",
+      designer: record?.designer,
+      dataType: record?.dataType,
+      description: record?.description ?? "",
     });
     void nextTick(() => formRef.value?.clearValidate());
   },
@@ -93,7 +106,7 @@ function handleCancel(): void {
   emit("update:open", false);
 }
 
-/** 校验必填字段并向页面提交完整的新建数据。 */
+/** 校验必填字段并向页面提交完整的新建或编辑数据。 */
 async function handleSubmit(): Promise<void> {
   await formRef.value?.validate();
   // 校验已保证两个选择值非空，此判断同时收窄提交事件的字段类型。
@@ -128,7 +141,11 @@ async function handleSubmit(): Promise<void> {
         </span>
         <div>
           <strong>{{
-            t("developmentConfig.annotationType.createModal.title")
+            t(
+              isEdit
+                ? "developmentConfig.annotationType.editModal.title"
+                : "developmentConfig.annotationType.createModal.title",
+            )
           }}</strong>
           <span>{{
             t("developmentConfig.annotationType.createModal.description")
@@ -272,30 +289,45 @@ async function handleSubmit(): Promise<void> {
 }
 
 .create-modal-title__icon {
-  display: inline-flex;
+  display: inline-grid;
   flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
   width: 42px;
   height: 42px;
+  place-items: center;
   border-radius: 0.08rem;
   background: var(--dm-info-bg);
   color: var(--dm-link);
   font-size: 0.2rem;
+  line-height: 1;
 }
 
-.create-modal-title strong,
-.create-modal-title span {
+/* Ant Design 图标默认按文字基线布局，重置后 SVG 才能精确居中。 */
+.create-modal-title__icon :deep(.anticon) {
+  display: inline-grid;
+  width: 1em;
+  height: 1em;
+  place-items: center;
+  line-height: 1;
+}
+
+.create-modal-title__icon :deep(svg) {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.create-modal-title > div > strong,
+.create-modal-title > div > span {
   display: block;
 }
 
-.create-modal-title strong {
+.create-modal-title > div > strong {
   color: var(--dm-text);
   font-size: 0.22rem;
   line-height: 1.4;
 }
 
-.create-modal-title span {
+.create-modal-title > div > span {
   margin-top: 4px;
   color: var(--dm-text-3);
   font-size: 0.13rem;

@@ -48,6 +48,7 @@ html.theme-light {
   --dm-text-4: rgb(0 0 0 / 25%); /* 占位符和装饰文字 */
   --dm-text-disabled: rgb(0 0 0 / 25%); /* 禁用文字 */
   --dm-text-bg: #fff; /* 高亮背景文字 */
+  --dm-soft-card-text: #1f1f1f; /* 浅色卡片背景上的主要文字 */
 
   /* 背景色：页面、内容容器、浮层、强调提示和遮罩。 */
   --dm-bg-layout: #f5f7fb;
@@ -123,6 +124,7 @@ html.theme-dark {
   --dm-text-4: rgb(255 255 255 / 25%); /* 占位符和装饰文字 */
   --dm-text-disabled: rgb(255 255 255 / 25%); /* 禁用文字 */
   --dm-text-bg: #fff; /* 高亮背景文字 */
+  --dm-soft-card-text: #1f1f1f; /* 浅色统计卡片上的对比文字 */
 
   /* 背景色：页面、内容容器、浮层、强调提示和遮罩。 */
   --dm-bg-layout: #000;

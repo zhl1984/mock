@@ -143,6 +143,13 @@ describe("quality plan CRUD", () => {
       }),
     ).rejects.toThrow("at least one level");
 
+    await expect(
+      qualityPlanApi.createQualityPlanApi({
+        ...createInput(1),
+        levels: [{ ...createInput(1).levels[0]!, name: "   " }],
+      }),
+    ).rejects.toThrow("Quality plan level name is required");
+
     for (const sampleRate of [0, 101, 1.5]) {
       await expect(
         qualityPlanApi.createQualityPlanApi({

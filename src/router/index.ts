@@ -89,7 +89,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/annotation-task",
     name: "annotation-task",
-    component: notFoundComponent,
+    component: () => import("@/views/annotation-task/index.vue"),
     meta: {
       layout: "main",
       menu: true,
@@ -104,7 +104,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/annotation-task/:id",
     name: "annotation-task-detail",
-    component: notFoundComponent,
+    component: () => import("@/views/annotation-task/detail/index.vue"),
     meta: {
       layout: "main",
       menu: false,

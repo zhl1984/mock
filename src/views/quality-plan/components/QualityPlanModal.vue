@@ -296,6 +296,13 @@ async function handleSubmit() {
               <a-form-item
                 :label="$t('qualityPlan.form.levelName')"
                 :name="['levels', index, 'name']"
+                :rules="[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: $t('qualityPlan.validation.levelName'),
+                  },
+                ]"
               >
                 <a-input
                   v-model:value="level.name"
@@ -307,12 +314,6 @@ async function handleSubmit() {
               <a-form-item
                 :label="$t('qualityPlan.form.scope')"
                 :name="['levels', index, 'scope']"
-                :rules="[
-                  {
-                    required: true,
-                    message: $t('qualityPlan.validation.scope'),
-                  },
-                ]"
               >
                 <a-select
                   v-model:value="level.scope"

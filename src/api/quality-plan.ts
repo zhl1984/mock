@@ -125,8 +125,14 @@ function normalizeQualityPlanInput(input: QualityPlanInput): QualityPlanInput {
   }
 
   const levels = input.levels.map((level) => {
+    const name = level.name.trim();
+
+    if (!name) {
+      throw new Error("Quality plan level name is required");
+    }
+
     if (level.scope === "full") {
-      return { ...level, sampleRate: 100 };
+      return { ...level, name, sampleRate: 100 };
     }
 
     if (
@@ -137,7 +143,7 @@ function normalizeQualityPlanInput(input: QualityPlanInput): QualityPlanInput {
       throw new Error("Sample rate must be an integer between 1 and 100");
     }
 
-    return { ...level };
+    return { ...level, name };
   });
 
   return {
