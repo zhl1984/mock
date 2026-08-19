@@ -4,13 +4,28 @@ import { useI18n } from "vue-i18n";
 import AnnotationDesignerPanel from "./components/AnnotationDesignerPanel.vue";
 import AnnotationTypeTable from "./components/AnnotationTypeTable.vue";
 import CreateAnnotationTypeModal from "./components/CreateAnnotationTypeModal.vue";
+import type { EditableAnnotationType } from "./components/CreateAnnotationTypeModal.vue";
 
 const { t } = useI18n();
 const createAnnotationTypeModalOpen = ref(false);
+const editAnnotationTypeModalOpen = ref(false);
+const editingAnnotationType = ref<EditableAnnotationType | null>(null);
 
 /** 接收新建表单提交事件；接口接入前仅关闭弹窗并保留原型列表。 */
 function handleCreateAnnotationType(): void {
   createAnnotationTypeModalOpen.value = false;
+}
+
+/** 接收列表当前记录并打开编辑弹窗，接口接入前仅保留表单演示。 */
+function handleOpenEditAnnotationType(record: EditableAnnotationType): void {
+  editingAnnotationType.value = record;
+  editAnnotationTypeModalOpen.value = true;
+}
+
+/** 接收编辑表单提交事件并关闭弹窗，后续接入接口后同步列表。 */
+function handleEditAnnotationType(): void {
+  editAnnotationTypeModalOpen.value = false;
+  editingAnnotationType.value = null;
 }
 </script>
 
@@ -25,10 +40,18 @@ function handleCreateAnnotationType(): void {
       <p>{{ t("developmentConfig.description") }}</p>
     </a-card>
     <AnnotationDesignerPanel />
-    <AnnotationTypeTable @create="createAnnotationTypeModalOpen = true" />
+    <AnnotationTypeTable
+      @create="createAnnotationTypeModalOpen = true"
+      @edit="handleOpenEditAnnotationType"
+    />
     <CreateAnnotationTypeModal
       v-model:open="createAnnotationTypeModalOpen"
       @submit="handleCreateAnnotationType"
+    />
+    <CreateAnnotationTypeModal
+      v-model:open="editAnnotationTypeModalOpen"
+      :record="editingAnnotationType"
+      @submit="handleEditAnnotationType"
     />
   </div>
 </template>

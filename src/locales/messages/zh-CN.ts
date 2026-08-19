@@ -585,6 +585,15 @@ export default {
         cancel: "取消",
         save: "保存",
       },
+      editModal: {
+        title: "编辑标注类型",
+      },
+      deleteModal: {
+        title: "删除标注类型",
+        description: "确认删除 {name} 吗？",
+        cancel: "取消",
+        confirm: "删除",
+      },
       items: {
         lung: {
           name: "肺部 CT 标注",

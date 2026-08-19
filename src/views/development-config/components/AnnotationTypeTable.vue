@@ -7,12 +7,19 @@ import {
   SearchOutlined,
 } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
+import { Modal } from "ant-design-vue";
+import type {
+  DataTypeValue,
+  DesignerValue,
+  EditableAnnotationType,
+} from "./CreateAnnotationTypeModal.vue";
 
 interface AnnotationTypeRecord {
   key: string;
   nameKey: string;
   descriptionKey: string;
-  dataType: string;
+  dataType: DataTypeValue;
+  designer: DesignerValue;
   designerKey: string;
   used: boolean;
 }
@@ -20,18 +27,20 @@ interface AnnotationTypeRecord {
 const { t } = useI18n();
 const emit = defineEmits<{
   (event: "create"): void;
+  (event: "edit", record: EditableAnnotationType): void;
 }>();
 const currentPage = ref(1);
 const pageSize = ref(10);
 const searchKeyword = ref("");
 
 // 静态记录用于还原原型列表，接口确定后由页面传入或 API 数据替换。
-const annotationTypes: AnnotationTypeRecord[] = [
+const annotationTypes = ref<AnnotationTypeRecord[]>([
   {
     key: "lung-ct",
     nameKey: "developmentConfig.annotationType.items.lung.name",
     descriptionKey: "developmentConfig.annotationType.items.lung.description",
     dataType: "DICOM",
+    designer: "ct",
     designerKey: "developmentConfig.designer.items.ct.title",
     used: true,
   },
@@ -41,6 +50,7 @@ const annotationTypes: AnnotationTypeRecord[] = [
     descriptionKey:
       "developmentConfig.annotationType.items.autonomousDriving.description",
     dataType: "Waymo TFRecord",
+    designer: "point-cloud",
     designerKey: "developmentConfig.designer.items.pointCloud.title",
     used: true,
   },
@@ -50,6 +60,7 @@ const annotationTypes: AnnotationTypeRecord[] = [
     descriptionKey:
       "developmentConfig.annotationType.items.abdomen.description",
     dataType: "DICOM",
+    designer: "ct",
     designerKey: "developmentConfig.designer.items.ct.title",
     used: true,
   },
@@ -58,6 +69,7 @@ const annotationTypes: AnnotationTypeRecord[] = [
     nameKey: "developmentConfig.annotationType.items.pelvis.name",
     descriptionKey: "developmentConfig.annotationType.items.pelvis.description",
     dataType: "DICOM",
+    designer: "ct",
     designerKey: "developmentConfig.designer.items.ct.title",
     used: true,
   },
@@ -67,19 +79,20 @@ const annotationTypes: AnnotationTypeRecord[] = [
     descriptionKey:
       "developmentConfig.annotationType.items.headAndNeck.description",
     dataType: "DICOM",
+    designer: "ct",
     designerKey: "developmentConfig.designer.items.ct.title",
     used: true,
   },
-];
+]);
 
 // 搜索同时覆盖名称、说明、数据格式和设计器，满足工具栏占位文案的检索范围。
 const filteredAnnotationTypes = computed(() => {
   const keyword = searchKeyword.value.trim().toLocaleLowerCase();
   if (!keyword) {
-    return annotationTypes;
+    return annotationTypes.value;
   }
 
-  return annotationTypes.filter((record) => {
+  return annotationTypes.value.filter((record) => {
     const searchableText = [
       t(record.nameKey),
       t(record.descriptionKey),
@@ -102,6 +115,36 @@ const paginatedAnnotationTypes = computed(() => {
 watch(searchKeyword, () => {
   currentPage.value = 1;
 });
+
+/** 使用 Ant Design 确认删除，确认后移除当前静态列表记录。 */
+function handleDelete(record: AnnotationTypeRecord): void {
+  Modal.confirm({
+    title: t("developmentConfig.annotationType.deleteModal.title"),
+    content: t("developmentConfig.annotationType.deleteModal.description", {
+      name: t(record.nameKey),
+    }),
+    cancelText: t("developmentConfig.annotationType.deleteModal.cancel"),
+    okText: t("developmentConfig.annotationType.deleteModal.confirm"),
+    okButtonProps: { danger: true },
+    centered: true,
+    onOk: () => {
+      annotationTypes.value = annotationTypes.value.filter(
+        (item) => item.key !== record.key,
+      );
+    },
+  });
+}
+
+/** 将当前记录转换为编辑表单数据并交给页面打开编辑弹窗。 */
+function handleEdit(record: AnnotationTypeRecord): void {
+  emit("edit", {
+    key: record.key,
+    name: t(record.nameKey),
+    designer: record.designer,
+    dataType: record.dataType,
+    description: t(record.descriptionKey),
+  });
+}
 
 /** 按 Ant Design 分页范围生成与原型一致的总数说明。 */
 function formatPaginationTotal(total: number, range: [number, number]): string {
@@ -174,18 +217,18 @@ function formatPaginationTotal(total: number, range: [number, number]): string {
           <div class="annotation-type-row__actions" role="cell">
             <a-button
               :aria-label="t('developmentConfig.annotationType.actions.edit')"
-              :disabled="record.used"
               :title="t('developmentConfig.annotationType.actions.edit')"
               shape="circle"
+              @click="handleEdit(record)"
             >
               <template #icon><EditOutlined /></template>
             </a-button>
             <a-button
               :aria-label="t('developmentConfig.annotationType.actions.delete')"
-              :disabled="record.used"
               :title="t('developmentConfig.annotationType.actions.delete')"
               danger
               shape="circle"
+              @click="handleDelete(record)"
             >
               <template #icon><DeleteOutlined /></template>
             </a-button>
