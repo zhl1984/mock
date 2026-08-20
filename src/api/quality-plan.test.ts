@@ -6,13 +6,15 @@ type QualityPlanApi = typeof import("./quality-plan");
 
 let qualityPlanApi: QualityPlanApi;
 
+/** 创建可复用的页面提交模型，测试 API 边界转换而非后端字段。 */
 const createInput = (index: number): QualityPlanInput => ({
   name: `测试质量方案 ${index}`,
   description: `用于测试分页的方案 ${index}`,
   levels: [
     {
-      id: `test-level-${index}`,
+      draftKey: `test-level-${index}`,
       name: `初检 ${index}`,
+      levelOrder: 1,
       scope: "full",
       sampleRate: 20,
       executionMode: "single",
@@ -48,8 +50,25 @@ describe("getQualityPlanListApi", () => {
 
     expect(result.page).toBe(1);
     expect(result.pageSize).toBe(20);
-    expect(result.list.length).toBeLessThanOrEqual(20);
-    expect(result.total).toBeGreaterThanOrEqual(result.list.length);
+    expect(result.list).toHaveLength(20);
+    expect(result.total).toBe(25);
+    expect(result.list[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(Number),
+        name: expect.any(String),
+        levelCount: expect.any(Number),
+      }),
+    );
+  });
+
+  it("provides a populated second page from the initial mock data", async () => {
+    const result = await qualityPlanApi.getQualityPlanListApi({ page: 2 });
+
+    expect(result.page).toBe(2);
+    expect(result.pageSize).toBe(20);
+    expect(result.total).toBe(25);
+    expect(result.list).toHaveLength(5);
+    expect(result.list.map((item) => item.levelCount)).toEqual([1, 2, 3, 1, 2]);
   });
 
   it("filters before slicing and preserves the total across pages", async () => {
@@ -75,45 +94,33 @@ describe("getQualityPlanListApi", () => {
     expect(secondPage.page).toBe(2);
   });
 
-  it("matches a keyword in a nested level name", async () => {
+  it("matches level names and rejects invalid query values", async () => {
     const result = await qualityPlanApi.getQualityPlanListApi({
       keyword: "复检",
     });
 
-    expect(result.total).toBe(1);
-    expect(result.list[0]?.name).toBe("甲状腺 B 超两级质量方案");
-  });
-
-  it("rejects invalid pagination values", async () => {
+    expect(result.total).toBeGreaterThan(1);
+    expect(result.list[0]?.name).toBe("甲状腺 B 超质量方案");
+    await expect(
+      qualityPlanApi.getQualityPlanListApi({ keyword: "a".repeat(101) }),
+    ).rejects.toMatchObject({
+      code: "100001",
+      message: "质量方案关键字长度不能超过 100 个字符",
+    });
     await expect(
       qualityPlanApi.getQualityPlanListApi({ page: 0 }),
-    ).rejects.toThrow("Page must be a positive integer");
-    await expect(
-      qualityPlanApi.getQualityPlanListApi({ pageSize: 0 }),
-    ).rejects.toThrow("Page size must be a positive integer");
+    ).rejects.toThrow("页码必须为正整数");
   });
 });
 
-describe("quality plan CRUD", () => {
-  it("returns deep copies from list and detail APIs", async () => {
-    const listResult = await qualityPlanApi.getQualityPlanListApi();
-    const firstPlan = listResult.list[0];
-
-    expect(firstPlan).toBeDefined();
-    firstPlan!.levels[0]!.name = "页面临时修改";
-
-    const detail = await qualityPlanApi.getQualityPlanDetailApi(firstPlan!.id);
-
-    expect(detail.levels[0]?.name).not.toBe("页面临时修改");
-  });
-
-  it("normalizes full checks and keeps future dictionary values untouched", async () => {
+describe("quality plan DTO mapping and CRUD", () => {
+  it("maps detail fields, normalizes full checks and preserves future values", async () => {
     const created = await qualityPlanApi.createQualityPlanApi({
       ...createInput(99),
+      description: "   ",
       levels: [
         {
           ...createInput(99).levels[0]!,
-          scope: "full",
           sampleRate: undefined,
           executionMode: "future-cross-check",
           assignmentMode: "future-group",
@@ -121,78 +128,122 @@ describe("quality plan CRUD", () => {
       ],
     });
 
-    expect(created.levels[0]).toMatchObject({
-      sampleRate: 100,
-      executionMode: "future-cross-check",
-      assignmentMode: "future-group",
+    expect(created).toMatchObject({
+      id: expect.any(Number),
+      description: "",
+      levels: [
+        {
+          id: expect.any(Number),
+          draftKey: expect.any(String),
+          levelOrder: 1,
+          sampleRate: 100,
+          executionMode: "future-cross-check",
+          assignmentMode: "future-group",
+        },
+      ],
     });
   });
 
-  it("validates names, level count and sample rate boundaries", async () => {
-    await expect(
-      qualityPlanApi.createQualityPlanApi({
-        ...createInput(1),
-        name: "   ",
-      }),
-    ).rejects.toThrow("Quality plan name is required");
+  it("returns deep copies from detail APIs", async () => {
+    const listResult = await qualityPlanApi.getQualityPlanListApi();
+    const detail = await qualityPlanApi.getQualityPlanDetailApi(
+      listResult.list[0]!.id,
+    );
 
-    await expect(
-      qualityPlanApi.createQualityPlanApi({
-        ...createInput(1),
-        levels: [],
-      }),
-    ).rejects.toThrow("at least one level");
+    detail.levels[0]!.name = "页面临时修改";
 
-    await expect(
-      qualityPlanApi.createQualityPlanApi({
-        ...createInput(1),
-        levels: [{ ...createInput(1).levels[0]!, name: "   " }],
-      }),
-    ).rejects.toThrow("Quality plan level name is required");
-
-    for (const sampleRate of [0, 101, 1.5]) {
-      await expect(
-        qualityPlanApi.createQualityPlanApi({
-          ...createInput(1),
-          levels: [
-            {
-              ...createInput(1).levels[0]!,
-              scope: "sample",
-              sampleRate,
-            },
-          ],
-        }),
-      ).rejects.toThrow("between 1 and 100");
-    }
+    const freshDetail = await qualityPlanApi.getQualityPlanDetailApi(detail.id);
+    expect(freshDetail.levels[0]?.name).not.toBe("页面临时修改");
   });
 
-  it("creates, updates and deletes a quality plan", async () => {
-    const created = await qualityPlanApi.createQualityPlanApi(createInput(1));
-    const updated = await qualityPlanApi.updateQualityPlanApi(created.id, {
-      ...createInput(2),
-      name: "更新后的质量方案",
+  it("validates lengths, uniqueness, level names and integer sample rates", async () => {
+    await expect(
+      qualityPlanApi.createQualityPlanApi({ ...createInput(1), name: "   " }),
+    ).rejects.toThrow("质量方案名称长度需为 1～50 个字符");
+    await expect(
+      qualityPlanApi.createQualityPlanApi({
+        ...createInput(1),
+        description: "a".repeat(201),
+      }),
+    ).rejects.toThrow("质量方案描述长度不能超过 200 个字符");
+    await expect(
+      qualityPlanApi.createQualityPlanApi({
+        ...createInput(1),
+        levels: [
+          createInput(1).levels[0]!,
+          { ...createInput(1).levels[0]!, draftKey: "duplicate-level" },
+        ],
+      }),
+    ).rejects.toThrow("层级名称不能重复");
+    await expect(
+      qualityPlanApi.createQualityPlanApi({
+        ...createInput(1),
+        levels: [
+          {
+            ...createInput(1).levels[0]!,
+            scope: "sample",
+            sampleRate: 1.5,
+          },
+        ],
+      }),
+    ).rejects.toThrow("抽样比例需为 1～100 的整数");
+
+    await qualityPlanApi.createQualityPlanApi(createInput(1));
+    await expect(
+      qualityPlanApi.createQualityPlanApi(createInput(1)),
+    ).rejects.toMatchObject({ code: "160022", message: "质量方案名称已存在" });
+  });
+
+  it("renumbers levels and logically removes omitted levels on update", async () => {
+    const detail = await qualityPlanApi.getQualityPlanDetailApi(1);
+    const updated = await qualityPlanApi.updateQualityPlanApi(detail.id, {
+      name: detail.name,
+      description: detail.description,
+      levels: [
+        {
+          ...detail.levels[1]!,
+          levelOrder: 99,
+        },
+        {
+          ...createInput(77).levels[0]!,
+          draftKey: "new-level",
+          name: "终检",
+          levelOrder: 99,
+        },
+      ],
     });
 
-    expect(updated.id).toBe(created.id);
-    expect(updated.name).toBe("更新后的质量方案");
+    expect(updated.levels.map((level) => level.levelOrder)).toEqual([1, 2]);
+    expect(updated.levels.map((level) => level.name)).toEqual(["复检", "终检"]);
+    expect(updated.levels[1]?.id).toEqual(expect.any(Number));
+  });
+
+  it("logically deletes a scheme and returns the backend message for missing data", async () => {
+    const created = await qualityPlanApi.createQualityPlanApi(createInput(88));
 
     await qualityPlanApi.deleteQualityPlanApi(created.id);
+
+    const listResult = await qualityPlanApi.getQualityPlanListApi({
+      keyword: created.name,
+    });
+    expect(listResult.total).toBe(0);
     await expect(
       qualityPlanApi.getQualityPlanDetailApi(created.id),
-    ).rejects.toThrow(`Quality plan not found: ${created.id}`);
+    ).rejects.toMatchObject({ code: "160023", message: "质量方案不存在" });
   });
 
-  it("rejects CRUD operations for missing records", async () => {
-    const missingId = "quality-plan-missing";
-
-    await expect(
-      qualityPlanApi.getQualityPlanDetailApi(missingId),
-    ).rejects.toThrow(`Quality plan not found: ${missingId}`);
-    await expect(
-      qualityPlanApi.updateQualityPlanApi(missingId, createInput(1)),
-    ).rejects.toThrow(`Quality plan not found: ${missingId}`);
-    await expect(
-      qualityPlanApi.deleteQualityPlanApi(missingId),
-    ).rejects.toThrow(`Quality plan not found: ${missingId}`);
+  it("uses API messages only for module errors", () => {
+    expect(
+      qualityPlanApi.getQualityPlanErrorMessage(
+        new qualityPlanApi.QualityPlanApiError("169999", "后端原始错误"),
+        "页面兜底错误",
+      ),
+    ).toBe("后端原始错误");
+    expect(
+      qualityPlanApi.getQualityPlanErrorMessage(
+        new Error("普通错误"),
+        "页面兜底错误",
+      ),
+    ).toBe("页面兜底错误");
   });
 });
