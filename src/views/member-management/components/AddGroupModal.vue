@@ -2,7 +2,12 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance } from "ant-design-vue";
-import { members, type WorkGroup } from "../data";
+import { TeamOutlined } from "@ant-design/icons-vue";
+import {
+  getMemberListApi,
+  type MemberRecordDto,
+} from "@/api/member-management";
+import type { WorkGroup } from "../data";
 
 type GroupUsage = "annotation" | "quality";
 export interface AddGroupForm {
@@ -22,6 +27,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
+const availableMembers = ref<MemberRecordDto[]>([]);
 const form = reactive<AddGroupForm>({
   name: "",
   description: "",
@@ -46,11 +52,29 @@ const usageOptions: {
   },
 ];
 const candidateMembers = computed(() =>
-  members.filter(
-    (member) =>
-      member.role === (form.usage === "annotation" ? "annotator" : "reviewer"),
+  availableMembers.value.filter(
+    (member) => member.roleId === (form.usage === "annotation" ? 3 : 4),
   ),
 );
+
+/** 加载当前用途可选成员，成员来源于后端而非页面静态数据。 */
+async function loadCandidateMembers(): Promise<void> {
+  try {
+    const result = await getMemberListApi({ pageNo: 1, pageSize: 100 });
+    availableMembers.value = result.list;
+    if (props.open && props.group) {
+      form.memberIds = availableMembers.value
+        .filter((member) =>
+          props.group?.memberIds?.length
+            ? props.group.memberIds.includes(String(member.id))
+            : props.group.members.includes(member.userName),
+        )
+        .map((member) => String(member.id));
+    }
+  } catch {
+    availableMembers.value = [];
+  }
+}
 
 /** 每次打开弹窗恢复默认的空白标注分组表单。 */
 watch(
@@ -64,9 +88,13 @@ watch(
             name: group.name,
             description: group.description,
             usage: group.usage,
-            memberIds: members
-              .filter((member) => group.members.includes(member.name))
-              .map((member) => member.id),
+            memberIds: availableMembers.value
+              .filter((member) =>
+                group.memberIds?.length
+                  ? group.memberIds.includes(String(member.id))
+                  : group.members.includes(member.userName),
+              )
+              .map((member) => String(member.id)),
           }
         : { name: "", description: "", usage: "annotation", memberIds: [] },
     );
@@ -74,10 +102,24 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => props.open,
+  (open) => {
+    if (open) void loadCandidateMembers();
+  },
+);
+
 /** 切换用途并清除旧用途成员，避免提交角色不匹配的数据。 */
 function handleUsageChange(usage: GroupUsage): void {
   form.usage = usage;
   form.memberIds = [];
+}
+
+/** 根据复选框状态维护成员 ID 集合，保证编辑回显与新增选择一致。 */
+function handleMemberChange(memberId: string, checked: boolean): void {
+  form.memberIds = checked
+    ? Array.from(new Set([...form.memberIds, memberId]))
+    : form.memberIds.filter((id) => id !== memberId);
 }
 
 /** 校验表单并向页面提交新分组数据。 */
@@ -96,28 +138,30 @@ function handleCancel(): void {
 <template>
   <a-modal
     :open="props.open"
-    :title="
-      isEdit
-        ? t('memberManagement.groupModal.editTitle')
-        : t('memberManagement.groupModal.title')
-    "
-    :ok-text="
-      isEdit
-        ? t('memberManagement.groupModal.save')
-        : t('memberManagement.groupModal.confirm')
-    "
-    :cancel-text="t('memberManagement.groupModal.cancel')"
     width="620px"
     centered
     destroy-on-close
     class="add-group-modal"
-    @ok="handleSubmit"
     @cancel="handleCancel"
   >
-    <p class="modal-description">
-      {{ t("memberManagement.groupModal.description") }}
-    </p>
-    <a-form ref="formRef" :model="form" layout="vertical">
+    <template #title>
+      <div class="group-modal-title">
+        <span class="group-modal-title__icon" aria-hidden="true">
+          <TeamOutlined />
+        </span>
+        <span class="group-modal-title__copy">
+          <strong>
+            {{
+              isEdit
+                ? t("memberManagement.groupModal.editTitle")
+                : t("memberManagement.groupModal.title")
+            }}
+          </strong>
+          <small>{{ t("memberManagement.groupModal.description") }}</small>
+        </span>
+      </div>
+    </template>
+    <a-form ref="formRef" :model="form" layout="vertical" class="group-form">
       <a-form-item
         :label="t('memberManagement.groupModal.name')"
         name="name"
@@ -168,28 +212,79 @@ function handleCancel(): void {
         </div>
       </a-form-item>
       <a-form-item :label="t('memberManagement.groupModal.members')"
-        ><a-checkbox-group v-model:value="form.memberIds" class="member-picker"
-          ><label
+        ><div class="member-picker">
+          <label
             v-for="member in candidateMembers"
             :key="member.id"
             class="member-option"
-            ><a-checkbox :value="member.id" /><span
-              ><strong>{{ member.name }}</strong
-              ><em>{{
-                t(`memberManagement.roles.${member.role}.name`)
-              }}</em></span
+            ><a-checkbox
+              :checked="form.memberIds.includes(String(member.id))"
+              @change="
+                handleMemberChange(String(member.id), $event.target.checked)
+              "
+            /><span
+              ><strong>{{ member.userName }}</strong
+              ><em>{{ member.roleName }}</em></span
             ></label
-          ></a-checkbox-group
-        ></a-form-item
+          >
+        </div></a-form-item
       >
     </a-form>
+    <template #footer>
+      <a-button size="large" @click="handleCancel">
+        {{ t("memberManagement.groupModal.cancel") }}
+      </a-button>
+      <a-button type="primary" size="large" @click="handleSubmit">
+        {{
+          isEdit
+            ? t("memberManagement.groupModal.save")
+            : t("memberManagement.groupModal.confirm")
+        }}
+      </a-button>
+    </template>
   </a-modal>
 </template>
 
 <style scoped lang="less">
-.modal-description {
-  margin: 0 0 14px;
+.group-modal-title {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.group-modal-title__icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.1rem;
+  background: #edf3ff;
+  color: #4f6fe2;
+  font-size: 0.2rem;
+}
+.group-modal-title__copy strong,
+.group-modal-title__copy small {
+  display: block;
+}
+.group-modal-title__copy strong {
+  color: var(--dm-text);
+  font-size: 0.2rem;
+  line-height: 1.3;
+}
+.group-modal-title__copy small {
+  margin-top: 4px;
   color: var(--dm-text-2);
+  font-size: 0.13rem;
+  font-weight: 400;
+}
+.group-form {
+  padding-top: 12px;
+}
+.group-form :deep(.ant-form-item) {
+  margin-bottom: 18px;
+}
+.group-form :deep(.ant-form-item-label > label) {
+  font-weight: 600;
 }
 .usage-grid {
   display: grid;
@@ -197,8 +292,8 @@ function handleCancel(): void {
   gap: 12px;
 }
 .usage-option {
-  min-height: 72px;
-  padding: 13px 16px;
+  min-height: 76px;
+  padding: 14px 16px;
   border: 1px solid var(--dm-border);
   border-radius: 0.12rem;
   background: var(--dm-bg-container);

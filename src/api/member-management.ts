@@ -1,0 +1,209 @@
+import http from "./http";
+
+/** OpenAPI 统一响应包装，业务数据位于 data 字段。 */
+export interface MemberApiResponse<T> {
+  code: string;
+  data: T;
+  message: string;
+}
+
+export type MemberRoleCode = "R1" | "R2" | "R3" | "R4" | string;
+export type WorkGroupType = "ANNOTATION" | "QUALITY";
+
+export interface MemberListParams {
+  keyword?: string;
+  pageNo?: number;
+  pageSize?: number;
+  roleId?: number;
+}
+
+export interface MemberRecordDto {
+  email: string;
+  id: number;
+  jobDescription?: string;
+  loginName: string;
+  phone: string;
+  roleCode: MemberRoleCode;
+  roleId: number;
+  roleName: string;
+  userName: string;
+  workGroupId: number | null;
+  workGroupName: string | null;
+}
+
+export interface MemberStatistics {
+  annotatorNum: number;
+  projectManagerNum: number;
+  qualityInspectorNum: number;
+  systemAdminNum: number;
+  totalMemberNum: number;
+}
+
+export interface MemberListData {
+  list: MemberRecordDto[];
+  pageNo: number;
+  pageSize: number;
+  stat: MemberStatistics;
+  total: number;
+}
+
+export interface CreateMemberInput {
+  email: string;
+  jobDescription?: string;
+  loginName: string;
+  loginPassword: string;
+  phone: string;
+  roleId: number;
+  userName: string;
+}
+
+export interface RoleDto {
+  id: number;
+  roleCode: MemberRoleCode;
+  roleName: string;
+}
+
+export interface RoleMenuNode {
+  children: RoleMenuNode[];
+  id: number;
+  menuName: string;
+  menuType: number;
+  parentId: number;
+  permissionKey: string;
+}
+
+export interface RolePermissionsDto extends RoleDto {
+  menuTree: RoleMenuNode[];
+}
+
+export interface WorkGroupMemberDto {
+  id: number;
+  roleName: string;
+  userName: string;
+}
+
+export interface WorkGroupDto {
+  description?: string;
+  groupName: string;
+  groupType: WorkGroupType;
+  id: number;
+  memberCount: number;
+  members: WorkGroupMemberDto[];
+}
+
+export interface WorkGroupListParams {
+  groupType?: WorkGroupType;
+  keyword?: string;
+}
+
+export interface CreateWorkGroupInput {
+  description?: string;
+  groupName: string;
+  groupType: WorkGroupType;
+}
+
+export interface UpdateWorkGroupInput extends CreateWorkGroupInput {
+  memberIds?: number[];
+}
+
+const MEMBER_API = {
+  list: "/members",
+  roles: "/roles",
+  workGroups: "/work-groups",
+} as const;
+
+/** 从统一响应中提取业务数据，避免页面依赖后端包装结构。 */
+function unwrap<T>(response: MemberApiResponse<T>): T {
+  return response.data;
+}
+
+/** 分页查询成员，支持关键字、角色和分页条件。 */
+export async function getMemberListApi(
+  params: MemberListParams = {},
+): Promise<MemberListData> {
+  const response = await http.get<MemberApiResponse<MemberListData>>(
+    MEMBER_API.list,
+    { params },
+  );
+  return unwrap(response.data);
+}
+
+/** 创建成员；工作分组由后端按接口约定保持未分配。 */
+export async function createMemberApi(
+  data: CreateMemberInput,
+): Promise<MemberRecordDto> {
+  const response = await http.post<MemberApiResponse<MemberRecordDto>>(
+    MEMBER_API.list,
+    data,
+  );
+  return unwrap(response.data);
+}
+
+/** 查询全部角色，为角色卡片和成员表单提供后端角色 ID。 */
+export async function getRoleListApi(): Promise<RoleDto[]> {
+  const response = await http.get<MemberApiResponse<RoleDto[]>>(
+    MEMBER_API.roles,
+  );
+  return unwrap(response.data);
+}
+
+/** 查询指定角色的菜单权限树。 */
+export async function getRolePermissionsApi(
+  roleId: number,
+): Promise<RolePermissionsDto> {
+  const response = await http.get<MemberApiResponse<RolePermissionsDto>>(
+    `${MEMBER_API.roles}/${roleId}/permissions`,
+  );
+  return unwrap(response.data);
+}
+
+/** 按名称关键字和用途查询工作分组列表。 */
+export async function getWorkGroupListApi(
+  params: WorkGroupListParams = {},
+): Promise<WorkGroupDto[]> {
+  const response = await http.get<MemberApiResponse<WorkGroupDto[]>>(
+    MEMBER_API.workGroups,
+    { params },
+  );
+  return unwrap(response.data);
+}
+
+/** 创建工作分组。 */
+export async function createWorkGroupApi(
+  data: CreateWorkGroupInput,
+): Promise<WorkGroupDto> {
+  const response = await http.post<MemberApiResponse<WorkGroupDto>>(
+    MEMBER_API.workGroups,
+    data,
+  );
+  return unwrap(response.data);
+}
+
+/** 查询指定工作分组详情。 */
+export async function getWorkGroupDetailApi(
+  groupId: number,
+): Promise<WorkGroupDto> {
+  const response = await http.get<MemberApiResponse<WorkGroupDto>>(
+    `${MEMBER_API.workGroups}/${groupId}`,
+  );
+  return unwrap(response.data);
+}
+
+/** 编辑工作分组基础信息及完整成员集合。 */
+export async function updateWorkGroupApi(
+  groupId: number,
+  data: UpdateWorkGroupInput,
+): Promise<WorkGroupDto> {
+  const response = await http.put<MemberApiResponse<WorkGroupDto>>(
+    `${MEMBER_API.workGroups}/${groupId}`,
+    data,
+  );
+  return unwrap(response.data);
+}
+
+/** 删除工作分组；存在有效成员时由后端拒绝删除。 */
+export async function deleteWorkGroupApi(groupId: number): Promise<void> {
+  await http.delete<MemberApiResponse<null>>(
+    `${MEMBER_API.workGroups}/${groupId}`,
+  );
+}

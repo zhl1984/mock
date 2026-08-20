@@ -1,22 +1,35 @@
 ﻿<script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
 import {
   ApartmentOutlined,
   PlusOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
-import AddMemberModal from "./components/AddMemberModal.vue";
 import AddGroupModal from "./components/AddGroupModal.vue";
+import MemberModal from "./components/MemberModal.vue";
 import MembersPermissionsPanel from "./components/MembersPermissionsPanel.vue";
 import WorkGroupsPanel from "./components/WorkGroupsPanel.vue";
-import { members, type RoleKey } from "./data";
+import {
+  createMemberApi,
+  createWorkGroupApi,
+  updateWorkGroupApi,
+} from "@/api/member-management";
+import type { AddGroupForm } from "./components/AddGroupModal.vue";
+import type { MemberForm } from "./components/MemberModal.vue";
+import { type MemberRecord, type RoleKey } from "./data";
 
 const { t } = useI18n();
 const activeTab = ref<"members" | "groups">("members");
 const activeRole = ref<RoleKey>("admin");
 const memberModalOpen = ref(false);
 const groupModalOpen = ref(false);
+const detailModalOpen = ref(false);
+const selectedMember = ref<MemberRecord | null>(null);
+const memberCount = ref(0);
+const memberRefreshKey = ref(0);
+const groupRefreshKey = ref(0);
 
 /** 打开添加成员弹窗，并让弹窗沿用当前角色作为默认角色。 */
 function handleOpenMemberModal(): void {
@@ -32,14 +45,44 @@ function handlePrimaryAction(): void {
   groupModalOpen.value = true;
 }
 
-/** 接收成员弹窗提交事件；接口接入前保持演示数据不变。 */
-function handleSubmitMember(): void {
-  memberModalOpen.value = false;
+/** 将页面表单转换为 OpenAPI 参数并创建成员。 */
+async function handleSubmitMember(form: MemberForm): Promise<void> {
+  await createMemberApi({
+    email: form.email,
+    jobDescription: form.responsibility || undefined,
+    loginName: form.account,
+    loginPassword: form.password,
+    phone: form.phone,
+    roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
+    userName: form.name,
+  });
+  message.success(t("memberManagement.feedback.memberCreated"));
+  memberRefreshKey.value += 1;
 }
 
-/** 接收分组弹窗提交事件；接口接入前保持演示数据不变。 */
-function handleSubmitGroup(): void {
+/** 将添加分组表单转换为 OpenAPI 参数并刷新分组列表。 */
+async function handleSubmitGroup(form: AddGroupForm): Promise<void> {
+  const input = {
+    description: form.description || undefined,
+    groupName: form.name,
+    groupType: form.usage === "annotation" ? "ANNOTATION" : "QUALITY",
+  } as const;
+  const group = await createWorkGroupApi(input);
+  if (form.memberIds.length) {
+    await updateWorkGroupApi(group.id, {
+      ...input,
+      memberIds: form.memberIds.map(Number),
+    });
+  }
   groupModalOpen.value = false;
+  groupRefreshKey.value += 1;
+  message.success(t("memberManagement.feedback.groupSaved"));
+}
+
+/** 打开当前成员的只读详情弹窗，并保留列表上下文。 */
+function handleOpenMemberDetail(member: MemberRecord): void {
+  selectedMember.value = member;
+  detailModalOpen.value = true;
 }
 </script>
 
@@ -51,7 +94,7 @@ function handleSubmitGroup(): void {
         <div class="title-row">
           <h1>{{ t("memberManagement.title") }}</h1>
           <a-tag color="blue">{{
-            t("memberManagement.memberCount", { count: members.length })
+            t("memberManagement.memberCount", { count: memberCount })
           }}</a-tag>
         </div>
         <p>{{ t("memberManagement.description") }}</p>
@@ -81,16 +124,24 @@ function handleSubmitGroup(): void {
       </button></a-card
     >
     <MembersPermissionsPanel
+      :refresh-key="memberRefreshKey"
       v-if="activeTab === 'members'"
       @role-change="activeRole = $event"
+      @detail="handleOpenMemberDetail"
+      @member-count="memberCount = $event"
     />
-    <WorkGroupsPanel v-else />
-    <AddMemberModal
+    <WorkGroupsPanel v-else :refresh-key="groupRefreshKey" />
+    <MemberModal
       v-model:open="memberModalOpen"
       :default-role="activeRole"
       @submit="handleSubmitMember"
     />
     <AddGroupModal v-model:open="groupModalOpen" @submit="handleSubmitGroup" />
+    <MemberModal
+      v-model:open="detailModalOpen"
+      mode="detail"
+      :member="selectedMember"
+    />
   </div>
 </template>
 

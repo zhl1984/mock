@@ -1,14 +1,51 @@
 <script setup lang="ts">
 import { DeleteOutlined, EditOutlined } from "@ant-design/icons-vue";
-import { Modal } from "ant-design-vue";
+import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
-import { workGroups, type WorkGroup } from "../data";
-import { ref } from "vue";
+import {
+  createWorkGroupApi,
+  deleteWorkGroupApi,
+  getWorkGroupListApi,
+  updateWorkGroupApi,
+  type WorkGroupDto,
+} from "@/api/member-management";
+import type { WorkGroup } from "../data";
+import { onMounted, ref, watch } from "vue";
 import AddGroupModal from "./AddGroupModal.vue";
 
 const { t } = useI18n();
+const props = defineProps<{ refreshKey?: number }>();
 const editingGroup = ref<WorkGroup | null>(null);
 const modalOpen = ref(false);
+const groups = ref<WorkGroupView[]>([]);
+const loading = ref(false);
+
+interface WorkGroupView extends WorkGroup {
+  id: number;
+}
+
+/** 将接口分组映射为当前卡片组件使用的展示结构。 */
+function mapGroup(group: WorkGroupDto): WorkGroupView {
+  return {
+    id: group.id,
+    name: group.groupName,
+    usage: group.groupType === "ANNOTATION" ? "annotation" : "quality",
+    status: group.memberCount > 0 ? "inUse" : "active",
+    description: group.description ?? "",
+    memberIds: group.members.map((member) => String(member.id)),
+    members: group.members.map((member) => member.userName),
+  };
+}
+
+/** 加载工作分组列表，页面不再依赖 data.ts 中的演示分组。 */
+async function loadGroups(): Promise<void> {
+  loading.value = true;
+  try {
+    groups.value = (await getWorkGroupListApi()).map(mapGroup);
+  } finally {
+    loading.value = false;
+  }
+}
 
 /** 打开编辑弹窗并将当前分组传入表单。 */
 function handleEdit(group: WorkGroup): void {
@@ -17,13 +54,38 @@ function handleEdit(group: WorkGroup): void {
 }
 
 /** 接收编辑提交事件；接口接入前仅关闭弹窗。 */
-function handleSubmit(): void {
+async function handleSubmit(form: {
+  description: string;
+  memberIds: string[];
+  name: string;
+  usage: "annotation" | "quality";
+}): Promise<void> {
+  const input = {
+    description: form.description || undefined,
+    groupName: form.name,
+    groupType: form.usage === "annotation" ? "ANNOTATION" : "QUALITY",
+  } as const;
+  const group = editingGroup.value as WorkGroupView | null;
+  const saved = group
+    ? await updateWorkGroupApi(group.id, {
+        ...input,
+        memberIds: form.memberIds.map(Number),
+      })
+    : await createWorkGroupApi(input);
+  if (!group && form.memberIds.length) {
+    await updateWorkGroupApi(saved.id, {
+      ...input,
+      memberIds: form.memberIds.map(Number),
+    });
+  }
   modalOpen.value = false;
   editingGroup.value = null;
+  await loadGroups();
+  message.success(t("memberManagement.feedback.groupSaved"));
 }
 
 /** 删除前展示不可逆影响说明，接口接入前确认操作仅关闭提示框。 */
-function handleDelete(group: WorkGroup): void {
+function handleDelete(group: WorkGroupView): void {
   Modal.confirm({
     title: t("memberManagement.groupDeleteConfirm.title"),
     content: t("memberManagement.groupDeleteConfirm.content", {
@@ -33,8 +95,16 @@ function handleDelete(group: WorkGroup): void {
     cancelText: t("memberManagement.groupDeleteConfirm.cancel"),
     okButtonProps: { danger: true },
     centered: true,
+    onOk: async () => {
+      await deleteWorkGroupApi(group.id);
+      await loadGroups();
+      message.success(t("memberManagement.feedback.groupDeleted"));
+    },
   });
 }
+
+onMounted(loadGroups);
+watch(() => props.refreshKey, loadGroups);
 </script>
 
 <template>
@@ -43,57 +113,63 @@ function handleDelete(group: WorkGroup): void {
       <h2>{{ t("memberManagement.groupListTitle") }}</h2>
       <p>{{ t("memberManagement.groupListDescription") }}</p>
     </div>
-    <div class="group-grid">
-      <a-card
-        v-for="group in workGroups"
-        :key="group.name"
-        :bordered="false"
-        class="group-item"
-        ><div class="group-item-head">
-          <div class="group-item-title">
-            <div class="group-name-row">
-              <strong>{{ group.name }}</strong
-              ><a-tag class="group-usage">{{
-                t(`memberManagement.groupUsage.${group.usage}`)
-              }}</a-tag
-              ><a-tag :class="['group-status', group.status]">{{
-                t(`memberManagement.groupStatus.${group.status}`)
-              }}</a-tag>
+    <a-spin :spinning="loading">
+      <div v-if="groups.length" class="group-grid">
+        <a-card
+          v-for="group in groups"
+          :key="group.id"
+          :bordered="false"
+          class="group-item"
+          ><div class="group-item-head">
+            <div class="group-item-title">
+              <div class="group-name-row">
+                <strong>{{ group.name }}</strong
+                ><a-tag class="group-usage">{{
+                  t(`memberManagement.groupUsage.${group.usage}`)
+                }}</a-tag
+                ><a-tag :class="['group-status', group.status]">{{
+                  t(`memberManagement.groupStatus.${group.status}`)
+                }}</a-tag>
+              </div>
+              <span>{{ group.description }}</span>
             </div>
-            <span>{{ group.description }}</span>
+            <div class="group-actions">
+              <a-button
+                type="text"
+                :aria-label="t('memberManagement.groupEdit')"
+                @click="handleEdit(group)"
+                ><EditOutlined /></a-button
+              ><a-button
+                type="text"
+                :aria-label="t('memberManagement.groupDelete')"
+                @click="handleDelete(group)"
+                ><DeleteOutlined
+              /></a-button>
+            </div>
           </div>
-          <div class="group-actions">
-            <a-button
-              type="text"
-              :aria-label="t('memberManagement.groupEdit')"
-              @click="handleEdit(group)"
-              ><EditOutlined /></a-button
-            ><a-button
-              type="text"
-              :aria-label="t('memberManagement.groupDelete')"
-              @click="handleDelete(group)"
-              ><DeleteOutlined
-            /></a-button>
-          </div>
-        </div>
-        <div class="group-item-foot">
-          <span class="group-member-count">{{
-            t("memberManagement.groupMemberCount", {
-              count: group.members.length,
-            })
-          }}</span>
-          <div class="group-members">
-            <a-tag
-              v-for="member in group.members"
-              :key="member"
-              class="group-member-chip"
-              >{{ member }}</a-tag
-            >
-          </div>
-        </div></a-card
-      >
-    </div></a-card
-  >
+          <div class="group-item-foot">
+            <span class="group-member-count">{{
+              t("memberManagement.groupMemberCount", {
+                count: group.members.length,
+              })
+            }}</span>
+            <div class="group-members">
+              <a-tag
+                v-for="member in group.members"
+                :key="member"
+                class="group-member-chip"
+                >{{ member }}</a-tag
+              >
+            </div>
+          </div></a-card
+        >
+      </div>
+      <a-empty
+        v-else
+        class="group-empty"
+        :description="t('memberManagement.groupEmpty')"
+      /> </a-spin
+  ></a-card>
   <AddGroupModal
     v-model:open="modalOpen"
     :group="editingGroup"
@@ -128,6 +204,10 @@ function handleDelete(group: WorkGroup): void {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   padding: 16px 20px 18px;
+}
+.group-empty {
+  min-height: 260px;
+  padding: 64px 20px;
 }
 .group-item {
   border: 1px solid var(--dm-border-2);
