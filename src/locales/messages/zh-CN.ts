@@ -97,7 +97,8 @@ export default {
       detail: "详情",
     },
     status: {
-      enabled: "已就绪",
+      success: "成功",
+      failed: "失败",
       unknown: "未知",
     },
     empty: {
@@ -115,12 +116,14 @@ export default {
         name: "数据集名称",
         description: "数据集说明",
         type: "数据类型",
+        format: "导入格式",
         file: "上传数据文件",
       },
       placeholders: {
         name: "请输入数据集名称",
         description: "请输入数据集说明",
         type: "请选择数据类型",
+        format: "请选择导入格式",
       },
       types: {
         pointCloud: "3D 点云",
@@ -129,11 +132,15 @@ export default {
       upload: {
         select: "选择文件",
         hint: "仅选择 1 个文件；系统将在创建后解析文件格式、样本数量、大小和数据结构。",
+        extensionsHint: "仅选择 1 个文件；支持 {formats} 格式。",
+        backendValidationHint: "仅选择 1 个文件；文件格式由后端校验。",
       },
       validation: {
         name: "请输入数据集名称",
         type: "请选择数据类型",
+        format: "请选择导入格式",
         file: "请选择数据文件",
+        fileFormat: "请选择 {formats} 格式的文件",
       },
       actions: {
         cancel: "取消",
@@ -142,6 +149,7 @@ export default {
       feedback: {
         success: "数据集创建成功",
         error: "数据集创建失败，请稍后重试",
+        optionsError: "数据类型加载失败，请稍后重试",
       },
     },
   },

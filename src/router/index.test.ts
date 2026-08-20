@@ -112,6 +112,7 @@ describe("getRoutesForUser", () => {
 
     expect(datasetRoute?.component).toBeDefined();
     expect(datasetRoute?.component).not.toBe(placeholderRoute?.component);
+    expect(datasetRoute?.meta?.developing).toBeUndefined();
   });
 
   it("provides authenticated detail routes without exposing menu entries", () => {
