@@ -39,9 +39,7 @@ export const useDatasetStore = defineStore("dataset", () => {
       .then((result) => {
         if (result.code !== "0") throw new Error(result.message);
         const data = result.data;
-        datasets.value =
-          data?.list?.flatMap(({ dataset }) => (dataset ? [dataset] : [])) ??
-          [];
+        datasets.value = data?.list ?? [];
         status.value = "initialized";
         if (data?.hasRunningImport === true) {
           scheduleRefresh();

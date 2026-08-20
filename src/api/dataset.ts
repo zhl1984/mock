@@ -140,7 +140,7 @@ export async function startDatasetImportApi(
 
 /** 分页查询数据集并返回摘要集合及后端的新鲜度标记。 */
 export async function getDatasetListApi(): Promise<
-  ApiResponse<DatasetListResponse>
+  ApiResponse<DatasetListResult | null>
 > {
   const response = await http.get<ApiResponse<DatasetListResponse>>(
     "/datasets",
@@ -149,5 +149,17 @@ export async function getDatasetListApi(): Promise<
     },
   );
 
-  return response.data;
+  const data = response.data.data;
+  return {
+    ...response.data,
+    data: data
+      ? {
+          list:
+            data.list
+              ?.flatMap(({ dataset }) => (dataset ? [dataset] : []))
+              .filter((dataset) => dataset.status === "SUCCESS") ?? [],
+          hasRunningImport: data.hasRunningImport === true,
+        }
+      : null,
+  };
 }

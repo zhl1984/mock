@@ -101,11 +101,8 @@ describe("dataset API", () => {
       code: "0",
       message: "success",
       data: {
-        pageNo: 1,
-        pageSize: 10,
-        total: 1,
         hasRunningImport: true,
-        list: [{ dataset, importRecord: { id: 3 } }],
+        list: [dataset],
       },
     });
     expect(mockedHttp.get).toHaveBeenCalledWith("/datasets", {
