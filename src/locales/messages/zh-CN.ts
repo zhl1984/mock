@@ -310,7 +310,11 @@ export default {
         submit: "删除",
       },
     },
-    feedback: { detailFailed: "规则详情加载失败，请稍后重试。" },
+    feedback: {
+      detailFailed: "规则详情加载失败，请稍后重试。",
+      saveFailed: "规则保存失败，请检查后重试。",
+      deleteFailed: "规则删除失败，请稍后重试。",
+    },
     createGroup: {
       title: "新增标签组",
       description: "在当前标签树中创建分组，用于组织标签树层级。",

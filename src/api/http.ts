@@ -19,10 +19,7 @@ const visibleErrorModals = new Set<number | "network">();
 const pendingAutoCancelRequests = new Map<string, AbortController>();
 
 const statusMessageKeys: Partial<Record<number, string>> = {
-  400: "http.errors.400",
-  401: "http.errors.401",
   403: "http.errors.403",
-  404: "http.errors.404",
   408: "http.errors.408",
   429: "http.errors.429",
   500: "http.errors.500",
@@ -127,6 +124,12 @@ function redirectToLogin() {
   window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
 }
 
+/** 将无权限或资源不存在的请求统一导向 404 页面，不打断用户操作。 */
+function redirectToNotFound() {
+  if (window.location.pathname === "/404") return;
+  window.location.assign("/404");
+}
+
 /** 根据常见 HTTP 状态码显示全局错误弹框，并避免同类弹框重复出现。 */
 function showHttpErrorModal(error: HttpError) {
   const modalKey = error.status ?? "network";
@@ -166,14 +169,31 @@ http.interceptors.response.use(
   },
   (error: unknown) => {
     if (axios.isAxiosError(error)) {
-      const requestConfig = error.config;
+      const axiosError = error;
+      const axiosResponse = axiosError.response;
+      const requestConfig = axiosError.config;
       clearAutoCancel(requestConfig);
 
-      if (axios.isCancel(error)) {
-        return Promise.reject(error);
+      if (axios.isCancel(axiosError)) {
+        return Promise.reject(axiosError);
       }
 
-      const httpError = createHttpError(error);
+      const httpError = createHttpError(axiosError);
+
+      // 400 通常携带可供业务层展示的校验信息，resolve 原始响应交给调用方处理。
+      if (httpError.status === 400) {
+        return Promise.resolve(axiosResponse);
+      }
+
+      // 登录失效不弹窗，避免遮挡登录跳转；403 提示后再跳转，404 直接跳转。
+      if (httpError.status === 401) {
+        redirectToLogin();
+        return Promise.reject(httpError);
+      }
+      if (httpError.status === 404) {
+        redirectToNotFound();
+        return Promise.reject(httpError);
+      }
 
       if (!requestConfig?.skipError) {
         showHttpErrorModal(httpError);

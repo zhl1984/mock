@@ -23,7 +23,8 @@ export const useRuleStore = defineStore("rule", () => {
       pageSize: RULE_STORE_PAGE_SIZE,
     })
       .then((result) => {
-        rules.value = result.list;
+        if (result.code !== "0") throw new Error(result.message);
+        rules.value = result.data?.list ?? [];
         status.value = "initialized";
       })
       .catch((error: unknown) => {

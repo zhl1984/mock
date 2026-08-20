@@ -111,7 +111,9 @@ const rules: Record<string, RuleObject[]> = {
 async function loadDatasetTypes(): Promise<void> {
   loadingOptions.value = true;
   try {
-    datasetTypes.value = await getDatasetTypesApi();
+    const response = await getDatasetTypesApi();
+    if (response.code !== "0") throw new Error(response.message);
+    datasetTypes.value = response.data ?? [];
   } catch {
     message.error(t("datasetManagement.create.feedback.optionsError"));
   } finally {
@@ -158,7 +160,7 @@ async function handleSubmit(): Promise<void> {
       return;
     }
     submitting.value = true;
-    const result = await createDatasetImportApi(
+    const response = await createDatasetImportApi(
       buildDatasetImportInput(
         {
           ...formModel,
@@ -168,8 +170,12 @@ async function handleSubmit(): Promise<void> {
         file,
       ),
     );
-    await uploadDatasetSource(result.uploadTarget, file);
-    await startDatasetImportApi(result.importId);
+    if (response.code !== "0") throw new Error(response.message);
+    if (!response.data?.uploadTarget || response.data.importId == null)
+      throw new Error(t("datasetManagement.create.feedback.error"));
+    await uploadDatasetSource(response.data.uploadTarget, file);
+    const startResponse = await startDatasetImportApi(response.data.importId);
+    if (startResponse.code !== "0") throw new Error(startResponse.message);
     message.success(t("datasetManagement.create.feedback.success"));
     visible.value = false;
     resetForm();

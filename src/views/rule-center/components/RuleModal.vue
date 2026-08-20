@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Rule, RuleType } from "@/api/rule";
+import { message } from "ant-design-vue";
+import {
+  createRuleApi,
+  updateRuleApi,
+  type Rule,
+  type RuleInput,
+  type RuleType,
+} from "@/api/rule";
 import { getLabelPropertyListApi, type LabelProperty } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 import { deepMap } from "@/utils/tree";
@@ -20,7 +27,10 @@ const props = defineProps<{
   rule?: Rule;
   loading?: boolean;
 }>();
-const emit = defineEmits<{ "update:open": [value: boolean] }>();
+const emit = defineEmits<{
+  "update:open": [value: boolean];
+  saved: [];
+}>();
 const { t } = useI18n();
 const labelStore = useLabelStore();
 const properties = ref<LabelProperty[]>([]);
@@ -28,6 +38,7 @@ const whileGroup = ref<ConditionFormGroup>(createConditionGroup());
 const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
 const whileInvalid = ref(false);
 const thenInvalid = ref(false);
+const submitting = ref(false);
 const labelTreeRenderKey = ref(0);
 const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
 const form = reactive({
@@ -102,10 +113,62 @@ async function handleLabelChange(labelId?: string | number): Promise<void> {
 }
 
 /** 保存前校验可见面板至少存在一条完整条件。 */
-function handleSubmit(): void {
+function toApiConditionGroup(group: ConditionFormGroup) {
+  return {
+    logic: group.logic,
+    conditions: group.conditions.map((item) => ({
+      labelAttributeId: Number(item.labelAttributeId),
+      operator: item.operator,
+      value: normalizeSubmitValue(item.valueModel?.value),
+    })),
+  };
+}
+
+/** 将表单控件值还原为后端条件值，布尔字符串必须转换为布尔类型。 */
+function normalizeSubmitValue(value: unknown): string | number | boolean | Array<string | number | boolean> {
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === "true" ? true : item === "false" ? false : item));
+  }
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return value as string | number | boolean;
+}
+
+/** 校验并提交新增或编辑规则，成功后通知页面刷新列表。 */
+async function handleSubmit(): Promise<void> {
   whileInvalid.value =
     form.ruleType === "WHILE_THEN" && !isConditionGroupValid(whileGroup.value);
   thenInvalid.value = !isConditionGroupValid(thenGroup.value);
+  if (whileInvalid.value || thenInvalid.value || form.labelId === undefined) return;
+
+  const input: RuleInput = {
+    ruleName: form.ruleName.trim(),
+    ruleType: form.ruleType,
+    labelId: Number(form.labelId),
+    ruleDescription: form.ruleDescription.trim() || null,
+    ruleContent: {
+      then: toApiConditionGroup(thenGroup.value),
+      ...(form.ruleType === "WHILE_THEN"
+        ? { while: toApiConditionGroup(whileGroup.value) }
+        : {}),
+    },
+  };
+  submitting.value = true;
+  try {
+    if (props.mode === "edit" && props.rule) {
+      const response = await updateRuleApi(props.rule.id, input);
+      if (response.code !== "0") throw new Error(response.message);
+    } else {
+      const response = await createRuleApi(input);
+      if (response.code !== "0") throw new Error(response.message);
+    }
+    emit("saved");
+    emit("update:open", false);
+  } catch (error: unknown) {
+    message.error(error instanceof Error ? error.message : t("ruleCenter.feedback.saveFailed"));
+  } finally {
+    submitting.value = false;
+  }
 }
 
 watch(
@@ -122,6 +185,7 @@ watch(
     :open="open"
     :width="1040"
     :footer="readonly ? null : undefined"
+    :confirm-loading="submitting"
     :cancel-text="t('ruleCenter.modal.actions.cancel')"
     :ok-text="t('ruleCenter.modal.actions.save')"
     wrap-class-name="rule-center-modal"

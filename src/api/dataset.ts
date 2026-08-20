@@ -108,36 +108,40 @@ type ApiResponse<T> = {
 };
 
 /** 查询创建表单可用的数据类型及其导入格式选项。 */
-export async function getDatasetTypesApi(): Promise<DatasetTypeOption[]> {
+export async function getDatasetTypesApi(): Promise<
+  ApiResponse<DatasetTypeOption[]>
+> {
   return (await http.get<ApiResponse<DatasetTypeOption[]>>("/dataset-types"))
-    .data.data;
+    .data;
 }
 
 /** 创建导入记录，返回导入 ID 和浏览器直传所需的预签名目标。 */
 export async function createDatasetImportApi(
   input: CreateDatasetImportInput,
-): Promise<CreateDatasetImportResult> {
+): Promise<ApiResponse<CreateDatasetImportResult>> {
   return (
     await http.post<ApiResponse<CreateDatasetImportResult>>(
       "/dataset-imports",
       input,
     )
-  ).data.data;
+  ).data;
 }
 
 /** 校验已上传源文件并异步启动指定导入记录。 */
 export async function startDatasetImportApi(
   importId: number,
-): Promise<StartDatasetImportResult> {
+): Promise<ApiResponse<StartDatasetImportResult>> {
   return (
     await http.post<ApiResponse<StartDatasetImportResult>>(
       `/dataset-imports/${importId}/start`,
     )
-  ).data.data;
+  ).data;
 }
 
 /** 分页查询数据集并返回摘要集合及后端的新鲜度标记。 */
-export async function getDatasetListApi(): Promise<DatasetListResult> {
+export async function getDatasetListApi(): Promise<
+  ApiResponse<DatasetListResponse>
+> {
   const response = await http.get<ApiResponse<DatasetListResponse>>(
     "/datasets",
     {
@@ -145,8 +149,5 @@ export async function getDatasetListApi(): Promise<DatasetListResult> {
     },
   );
 
-  return {
-    list: response.data.data.list.map(({ dataset }) => dataset),
-    hasRunningImport: response.data.data.hasRunningImport,
-  };
+  return response.data;
 }

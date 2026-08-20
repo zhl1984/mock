@@ -37,6 +37,11 @@ function handleCreate(): void {
   activeRule.value = undefined;
   modalOpen.value = true;
 }
+
+/** 新增或编辑成功后刷新规则集合，保持列表与服务端数据一致。 */
+async function handleRuleSaved(): Promise<void> {
+  await ruleStore.refresh();
+}
 async function handleOpenRule(
   rule: RuleRecord,
   mode: Exclude<RuleModalMode, "create">,
@@ -46,10 +51,17 @@ async function handleOpenRule(
   modalOpen.value = true;
   detailLoading.value = true;
   try {
-    activeRule.value = await getRuleDetailApi(rule.id);
-  } catch {
+    const response = await getRuleDetailApi(rule.id);
+    if (response.code !== "0") throw new Error(response.message);
+    if (!response.data) throw new Error(t("ruleCenter.feedback.detailFailed"));
+    activeRule.value = response.data;
+  } catch (error: unknown) {
     modalOpen.value = false;
-    message.error(t("ruleCenter.feedback.detailFailed"));
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("ruleCenter.feedback.detailFailed"),
+    );
   } finally {
     detailLoading.value = false;
   }
@@ -96,7 +108,17 @@ function handleDeleteRule(rule: RuleRecord): void {
     async onOk() {
       const shouldGoPreviousPage =
         currentPage.value > 1 && rules.value.length === 1;
-      await deleteRuleApi(rule.id);
+      try {
+        const response = await deleteRuleApi(rule.id);
+        if (response.code !== "0") throw new Error(response.message);
+      } catch (error: unknown) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("ruleCenter.feedback.deleteFailed"),
+        );
+        return;
+      }
       if (shouldGoPreviousPage) currentPage.value -= 1;
       await ruleStore.refresh();
     },
@@ -229,6 +251,7 @@ onUnmounted(() => {
       :mode="modalMode"
       :rule="activeRule"
       :loading="detailLoading"
+      @saved="handleRuleSaved"
     />
   </main>
 </template>

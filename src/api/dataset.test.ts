@@ -22,10 +22,14 @@ describe("dataset API", () => {
 
   it("loads dataset type and format options", async () => {
     mockedHttp.get.mockResolvedValueOnce({
-      data: { data: [{ code: "TYPE" }] },
+      data: { code: "0", message: "success", data: [{ code: "TYPE" }] },
     });
 
-    await expect(getDatasetTypesApi()).resolves.toEqual([{ code: "TYPE" }]);
+    await expect(getDatasetTypesApi()).resolves.toEqual({
+      code: "0",
+      message: "success",
+      data: [{ code: "TYPE" }],
+    });
     expect(mockedHttp.get).toHaveBeenCalledWith("/dataset-types");
   });
 
@@ -37,22 +41,31 @@ describe("dataset API", () => {
       dataFormat: "FORMAT",
       source: { fileName: "demo.zip", sizeBytes: 12 },
     };
-    mockedHttp.post.mockResolvedValueOnce({ data: { data: { importId: 2 } } });
+    mockedHttp.post.mockResolvedValueOnce({
+      data: { code: "0", message: "success", data: { importId: 2 } },
+    });
 
     await expect(createDatasetImportApi(input)).resolves.toEqual({
-      importId: 2,
+      code: "0",
+      message: "success",
+      data: { importId: 2 },
     });
     expect(mockedHttp.post).toHaveBeenCalledWith("/dataset-imports", input);
   });
 
   it("starts an import by path id", async () => {
     mockedHttp.post.mockResolvedValueOnce({
-      data: { data: { importId: 2, status: "RUNNING" } },
+      data: {
+        code: "0",
+        message: "success",
+        data: { importId: 2, status: "RUNNING" },
+      },
     });
 
     await expect(startDatasetImportApi(2)).resolves.toEqual({
-      importId: 2,
-      status: "RUNNING",
+      code: "0",
+      message: "success",
+      data: { importId: 2, status: "RUNNING" },
     });
     expect(mockedHttp.post).toHaveBeenCalledWith("/dataset-imports/2/start");
   });
@@ -72,6 +85,8 @@ describe("dataset API", () => {
     };
     mockedHttp.get.mockResolvedValueOnce({
       data: {
+        code: "0",
+        message: "success",
         data: {
           pageNo: 1,
           pageSize: 10,
@@ -83,8 +98,15 @@ describe("dataset API", () => {
     });
 
     await expect(getDatasetListApi()).resolves.toEqual({
-      list: [dataset],
-      hasRunningImport: true,
+      code: "0",
+      message: "success",
+      data: {
+        pageNo: 1,
+        pageSize: 10,
+        total: 1,
+        hasRunningImport: true,
+        list: [{ dataset, importRecord: { id: 3 } }],
+      },
     });
     expect(mockedHttp.get).toHaveBeenCalledWith("/datasets", {
       params: { pageNo: 1, pageSize: 10_000 },

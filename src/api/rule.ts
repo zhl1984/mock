@@ -58,35 +58,35 @@ export type RuleListResult = {
   total: number;
   list: RuleListItem[];
 };
-type ApiResponse<T> = { code: string; message: string; data: T };
+export type ApiResponse<T> = { code: string; message: string; data: T };
 
 
 /** 分页查询可信规则，参数使用后端 pageNo/pageSize 和 ruleType 字段。 */
 export async function getRuleListApi(
   params: RuleListParams = {},
-): Promise<RuleListResult> {
+): Promise<ApiResponse<RuleListResult>> {
   const response = await http.get<ApiResponse<RuleListResult>>(
     "/trusted-rules",
     { params },
   );
-  return response.data.data;
+  return response.data;
 }
 /** 查询可信规则详情，返回完整 ruleContent 条件树。 */
-export async function getRuleDetailApi(id: number): Promise<Rule> {
-  return (await http.get<ApiResponse<Rule>>(`/trusted-rules/${id}`)).data.data;
+export async function getRuleDetailApi(id: number): Promise<ApiResponse<Rule>> {
+  return (await http.get<ApiResponse<Rule>>(`/trusted-rules/${id}`)).data;
 }
 /** 新增可信规则，提交后端要求的规则基础字段和条件树。 */
-export async function createRuleApi(input: RuleInput): Promise<Rule> {
-  return (await http.post<ApiResponse<Rule>>("/trusted-rules", input)).data.data;
+export async function createRuleApi(input: RuleInput): Promise<ApiResponse<Rule>> {
+  return (await http.post<ApiResponse<Rule>>("/trusted-rules", input)).data;
 }
 /** 更新可信规则，规则 ID 通过路径传递。 */
 export async function updateRuleApi(
   id: number,
   input: RuleUpdate,
-): Promise<Rule> {
-  return (await http.put<ApiResponse<Rule>>(`/trusted-rules/${id}`, input)).data.data;
+): Promise<ApiResponse<Rule>> {
+  return (await http.put<ApiResponse<Rule>>(`/trusted-rules/${id}`, input)).data;
 }
 /** 逻辑删除可信规则。 */
-export async function deleteRuleApi(id: number): Promise<void> {
-  await http.delete<ApiResponse<null>>(`/trusted-rules/${id}`);
+export async function deleteRuleApi(id: number): Promise<ApiResponse<null>> {
+  return (await http.delete<ApiResponse<null>>(`/trusted-rules/${id}`)).data;
 }
