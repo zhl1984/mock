@@ -84,8 +84,19 @@ async function loadSamples() {
   }
 }
 
-/** 进入任务工作台，地址和定位参数由接口返回。 */
-async function handleOpenWorkbench(sample?: AnnotationTaskSample) {
+/** 打开固定的任务工作台入口；主入口地址由环境配置兼容本地和线上部署。 */
+function handleOpenWorkbench() {
+  const workbenchUrl = new URL(
+    import.meta.env.VITE_PC_TOOL_URL || "/tool/pc/",
+    window.location.origin,
+  );
+  workbenchUrl.searchParams.set("taskId", "1");
+  workbenchUrl.searchParams.set("clipId", "21");
+  window.open(workbenchUrl.toString(), "_blank", "noopener,noreferrer");
+}
+
+/** 打开样本工作台，保留既有会话接口和样本定位逻辑。 */
+async function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
   try {
     const session = await createAnnotationWorkbenchSessionApi(
       taskId.value,
@@ -352,7 +363,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               v-for="sample in samples"
               :key="sample.id"
               :sample="sample"
-              @open="handleOpenWorkbench"
+              @open="handleOpenSampleWorkbench"
             />
           </div>
         </a-spin>
@@ -436,7 +447,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                     :key="sample.id"
                     :sample="sample"
                     compact
-                    @open="handleOpenWorkbench"
+                    @open="handleOpenSampleWorkbench"
                   />
                   <span class="annotation-task-evidence-label">{{
                     t("annotationTask.detail.evidenceObjects")
@@ -507,7 +518,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                   :key="sample.id"
                   :sample="sample"
                   compact
-                  @open="handleOpenWorkbench"
+                  @open="handleOpenSampleWorkbench"
                 />
               </div>
             </article>
