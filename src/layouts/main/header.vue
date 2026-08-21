@@ -10,6 +10,7 @@ import {
 import { storeToRefs } from "pinia";
 
 import { logoutApi } from "@/api/auth";
+import { clearUserRoutes } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
@@ -60,6 +61,7 @@ async function handleLogout() {
   try {
     await logoutApi();
     userStore.clearSession();
+    clearUserRoutes();
     await router.replace("/login");
   } catch {
     // HTTP 层已经展示请求错误，保留当前会话和页面供用户重试。
