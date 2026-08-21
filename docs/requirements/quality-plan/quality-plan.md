@@ -2,20 +2,20 @@
 
 ## 文档信息
 
-| 项目     | 内容                                    |
-| -------- | --------------------------------------- |
-| 模块     | 质量方案                                |
-| 方案日期 | 2026-08-07                              |
-| 当前阶段 | 阶段 3：方案弹窗和 CRUD 交互            |
-| 原型来源 | `.prototype/顺昌标注原型-08061523.html` |
-| 分析来源 | `.temp/quality-view-20260806/README.md` |
-| 数据方式 | API 层模块内存 Mock，刷新页面后重置     |
+| 项目     | 内容                                                        |
+| -------- | ----------------------------------------------------------- |
+| 模块     | 质量方案                                                    |
+| 方案日期 | 2026-08-07                                                  |
+| 当前阶段 | 阶段 4：真实接口联调                                        |
+| 原型来源 | `.prototype/顺昌标注原型-08061523.html`                     |
+| 分析来源 | `.temp/quality-view-20260806/README.md`                     |
+| 数据方式 | 通过 `src/api/http.ts` 调用 `/api/quality-schemes` 真实接口 |
 
 ## 方案结论
 
 首期按原型已经明确的交互完成质量方案维护闭环：列表、关键词搜索、新建、查看、编辑、删除，以及质检层级的增加、删除和检查范围配置。
 
-接口文档现已确定，页面继续只调用稳定的业务 API 函数，但必须在 `src/api/quality-plan.ts` 内部分离页面业务模型与后端 DTO。Mock 也按正式接口的字段、分页和统一响应语义模拟；后续接入真实请求时只替换 API 实现和 DTO 适配，不让页面直接依赖后端字段。
+接口文档现已确定，页面继续只调用稳定的业务 API 函数，`src/api/quality-plan.ts` 负责页面业务模型与后端 DTO 的双向转换，并通过 `src/api/http.ts` 调用真实接口；页面不直接依赖后端字段。
 
 本期不扩展原型中没有形成规则的版本发布、人员分配、交叉质检、引用保护和质检任务闭环，避免把演示文案或占位字段误做成正式业务。
 
@@ -37,7 +37,7 @@
 
 ### 仓库约束与复用点
 
-- `src/api/dataset.ts:1` 已采用“类型 + 私有内存数据 + 业务 API 函数”的 Mock 模式，本模块直接复用，不增加 Mock.js、MSW 或 Vite Mock 插件。
+- `src/api/http.ts` 统一提供 Axios 实例、认证凭证、HTTP 错误和响应状态处理；质量方案模块复用该请求层，不新增 Mock.js、MSW 或 Vite Mock 插件。
 - `src/api/quality-plan.ts` 是页面唯一数据入口；页面、组件不得直接导入 Mock 数组、Axios 或 `src/api/http.ts`。
 - `src/router/index.ts:179` 已预留 `/quality-plan`，当前只需把 404 占位组件替换为真实页面，保留既有 `meta`。
 - `src/locales/messages/zh-CN.ts:36` 已有菜单标题，模块新增文案继续归入国际化语言包。
@@ -51,7 +51,7 @@
 2. 支持在弹窗内新建、查看和编辑质量方案。
 3. 支持维护有顺序的质检层级，并保证至少存在一个层级。
 4. 实现检查范围与抽样比例联动，阻止无效数据提交。
-5. 通过 API 层 Mock 形成完整 CRUD，页面不依赖硬编码数据。
+5. 通过真实 API 形成完整 CRUD，页面不依赖硬编码数据。
 6. 保留未来替换真实接口的清晰边界，不提前设计未确认业务。
 
 ## 首期范围
@@ -214,27 +214,26 @@ export type QualityPlanListResult = {
 
 暂不加入 `version`、`status`、`type`、创建时间和更新时间。它们虽然出现在原型演示数据中，但页面没有对应业务操作或验收规则。
 
-## Mock 接口契约
+## 真实接口契约
 
 ### 组织方式
 
-- 首期只新增 `src/api/quality-plan.ts`，在同一文件内维护页面模型、后端 DTO、转换函数、私有 Mock 数据和业务 API 函数，保持与 `src/api/dataset.ts` 的模块内 Mock 风格一致。
-- Mock 数组不导出，页面只能调用业务 API。
-- API 返回页面业务模型的深拷贝，复用 `@/utils` 已有 `cloneDeep`，避免弹窗编辑直接污染内存数据。
-- Mock 数据只在当前 SPA 模块生命周期内有效，刷新浏览器恢复种子数据；不额外使用 `localStorage` 冒充服务端持久化。
-- Mock 保留逻辑删除状态，列表和详情只返回未删除数据；删除方案时同步标记其未删除层级。
-- 初始种子数据不少于 25 条，确保默认 `pageSize=20` 时可以直接验证翻页；数据覆盖单层级、多层级、全量、整数比例抽样和空描述，但仍全部遵循正式接口字段与枚举约束。
-- 不模拟随机失败。参数无效或记录不存在时返回与真实接口一致的业务错误；未定义错误码直接透传后端 `message`，页面不吞掉错误信息。
+- `src/api/quality-plan.ts` 在同一文件内维护页面模型、后端 DTO、转换函数和业务 API 函数；页面只能调用这些业务函数。
+- 请求统一通过 `src/api/http.ts` 发送，基础地址由 `.env` 的 `VITE_API_BASE_URL=/api` 提供，开发环境由 Vite 代理转发到 `VITE_PROXY_URL`。
+- API 返回页面业务模型的深拷贝，复用 `@/utils` 已有 `cloneDeep`，避免弹窗编辑直接污染详情响应对象。
+- 列表请求固定传递 `pageNo/pageSize`，页面默认 `pageSize=20`；接口返回的 `pageSize` 作为最终展示数据回传页面。
+- 统一响应 `{ code, message, data }` 在本模块解包；`code !== "0"` 直接抛出保留 code/message 的业务错误，成功但 data 缺失时按无效响应处理。
+- 公共 HTTP 层对 400 保留原始响应，质量方案 API 模块自行处理业务错误；未定义错误码直接透传后端 `message`。
 
 ### API 列表
 
-| 函数                      | 参数                           | 返回                    | 行为                                                                                                  |
-| ------------------------- | ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `getQualityPlanListApi`   | `QualityPlanListParams`        | `QualityPlanListResult` | 关键词去除首尾空格后匹配名称、描述和层级名称；API 层转换为 `pageNo/pageSize`，返回列表项 `levelCount` |
-| `getQualityPlanDetailApi` | `id: number`                   | `QualityPlan`           | 解包详情 DTO 并按 `levelOrder` 返回完整层级；不存在时转换业务错误                                     |
-| `createQualityPlanApi`    | `QualityPlanInput`             | `QualityPlan`           | 将页面字段转换为新增 DTO；新增层级不传 `id`，校验并创建记录                                           |
-| `updateQualityPlanApi`    | `id: number, QualityPlanInput` | `QualityPlan`           | 将完整层级列表转换为更新 DTO；保留已有层级 `id`，按 `levelOrder` 整体更新                             |
-| `deleteQualityPlanApi`    | `id: number`                   | `void`                  | 调用逻辑删除；不存在或已删除时转换业务错误                                                            |
+| 函数                      | 参数                           | 返回                    | 行为                                                                                                      |
+| ------------------------- | ------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `getQualityPlanListApi`   | `QualityPlanListParams`        | `QualityPlanListResult` | GET `/quality-schemes`，关键词去除首尾空格后传递；API 层转换为 `pageNo/pageSize`，返回列表项 `levelCount` |
+| `getQualityPlanDetailApi` | `id: number`                   | `QualityPlan`           | GET `/quality-schemes/{schemeId}`，解包详情 DTO 并按 `levelOrder` 返回完整层级；不存在时转换业务错误      |
+| `createQualityPlanApi`    | `QualityPlanInput`             | `QualityPlan`           | POST `/quality-schemes`；新增层级不传 `id`，转换并提交请求 DTO                                            |
+| `updateQualityPlanApi`    | `id: number, QualityPlanInput` | `QualityPlan`           | PUT `/quality-schemes/{schemeId}`；保留已有层级 `id`，按 `levelOrder` 整体提交                            |
+| `deleteQualityPlanApi`    | `id: number`                   | `void`                  | DELETE `/quality-schemes/{schemeId}`；成功响应 `data=null`，失败时转换业务错误                            |
 
 ### API 层校验
 
@@ -246,7 +245,7 @@ export type QualityPlanListResult = {
 - `scope === "full"` 时统一将 `sampleRate` 规范为 `100`。
 - `scope === "sample"` 时，`sampleRate` 必须是 1～100 的整数；这是需求确认后的前端和 Mock 规则。
 - `executionMode` 和 `assignmentMode` 不在页面层做未来值限制，但 API 层将当前值转换为 `SINGLE` / `AUTO`，并保留未知字典值的透传能力。
-- `page` 最小为 `1`，`pageSize` 默认 `20`；请求 DTO 使用 `pageNo`，Mock 先过滤再切片，返回完整 `total`。
+- `page` 最小为 `1`，`pageSize` 默认 `20`；请求 DTO 使用 `pageNo/pageSize`，服务端负责过滤和分页并返回完整 `total`。
 - `keyword` 最长 100 个字符，搜索范围为方案名称、描述和层级名称。
 - 统一响应 `{ code, message, data }` 在本模块解包；已知错误码使用模块文案，未定义错误码直接展示 `message`。
 
@@ -347,9 +346,9 @@ src/
 #### `src/api/quality-plan.ts`
 
 - 定义质量方案相关类型和字典选项结构/当前默认选项。
-- 保存私有种子数据和内存状态。
-- 实现关键词过滤、分页、详情、创建、更新、删除和边界校验。
-- 对外返回深拷贝，隔离页面表单与 Mock 数据源。
+- 维护页面模型、后端 DTO、请求参数和响应转换。
+- 调用质量方案列表、详情、新增、更新和逻辑删除真实接口。
+- 对外返回深拷贝，隔离页面表单与接口响应对象。
 
 #### `src/views/quality-plan/index.vue`
 
@@ -422,7 +421,7 @@ src/
 
 ## 分阶段实施计划
 
-### 阶段 1：Mock API 与模型
+### 阶段 1：API 模型与 Mock 验证（已完成）
 
 涉及文件：
 
@@ -432,20 +431,19 @@ src/
 实施内容：
 
 1. 定义页面业务模型、后端 DTO、统一响应类型和双向转换函数。
-2. 建立不少于 25 条符合接口字段语义的种子数据，并为列表项单独维护 `levelCount`，覆盖至少两页和不同层级配置。
-3. 实现深拷贝、关键词过滤、`pageNo/pageSize` 分页、详情和 CRUD Mock。
-4. 在 API 边界执行名称长度/唯一性、层级顺序、层级数和抽样比例校验，并模拟逻辑删除。
-5. 用 Vitest 覆盖 DTO 映射、搜索分页、深拷贝、CRUD、全量归一化、抽检边界、业务错误码和不存在记录错误。
+2. 按正式接口字段建立 DTO 映射和页面模型。
+3. 通过 HTTP Mock 测试覆盖深拷贝、分页参数、详情和 CRUD 请求。
+4. 在 API 边界执行名称长度、层级顺序、层级数和抽样比例校验。
+5. 用 Vitest 覆盖 DTO 映射、请求路径、统一响应解包、抽检边界和后端 message 透传。
 
 完成证据：
 
-- `yarn test src/api/quality-plan.test.ts` 通过。
-- API 测试不依赖页面、浏览器存储或真实 HTTP。
+- `corepack yarn vitest run src/api/quality-plan.test.ts` 通过，7 个测试通过。
+- API 测试使用 HTTP 方法 Mock，不依赖页面、浏览器存储或内存业务数据。
 
 禁止事项：
 
-- 不增加通用 `ApiResponse`、Repository 或 Mock 服务框架；仅在质量方案 API 模块内定义本接口所需的响应包装和错误转换。
-- 不把 Mock 数据导出给页面。
+- 不增加通用 Repository 或 Mock 服务框架；仅在质量方案 API 模块内定义本接口所需的响应包装和错误转换。
 - 不加入当前页面未使用的版本和状态字段。
 
 ### 阶段 2：页面列表、搜索和路由
@@ -508,7 +506,7 @@ src/
 - 不通过 `watch` 批量同步所有表单字段；范围联动在明确的 `handleScopeChange` 中完成。
 - 不在子组件中直接修改父组件对象或列表。
 
-### 阶段 4：质量验证与真实接口交接准备
+### 阶段 4：真实接口联调（已完成接入）
 
 涉及文件：
 
@@ -520,12 +518,12 @@ src/
 2. 在浅色和深色主题下验证列表、弹窗、确认框、禁用态和错误态。
 3. 在常用桌面宽度和窄屏下验证表单换行、长文本和多层级滚动。
 4. 按 `.temp/quality-view-20260806/README.md` 的交互矩阵逐项复测。
-5. 验证刷新页面恢复种子数据，并在交接说明中明确这是 Mock 限制。
+5. 确认 `.env` 中 `VITE_API_BASE_URL=/api` 与开发代理配置可将 `/api/quality-schemes` 转发到后端。
 
 真实接口到位后的替换点：
 
 - 保留 `QualityPlan*` 页面业务类型和 API 函数名称；在模块内保留后端 DTO 与双向映射，不让页面改用 `schemeName` 等协议字段。
-- 把模块内存 Mock 实现替换为 `src/api/http.ts` 请求，并在质量方案 API 模块内解包 `{ code, message, data }`。
+- 已把模块内存 Mock 实现替换为 `src/api/http.ts` 请求，并在质量方案 API 模块内解包 `{ code, message, data }`。
 - 已知错误码映射到模块文案；遇到未定义错误码直接展示后端 `message`。
 - 根据后端状态、版本和引用校验规则更新文档后再扩展页面；分页默认仍以产品确认的 20 条为准并显式传参。
 
@@ -556,7 +554,7 @@ src/
 - 新增和修改的方法具备用途注释，分支说明业务原因和边界。
 - 样式复用 Ant Design Vue、现有布局工具类和 `--dm-*` 变量。
 - 浅色、深色主题和内容溢出显示正常。
-- API Mock 的 DTO 映射、分页、逻辑删除、关键校验和错误处理规则有 Vitest 覆盖。
+- API 的 DTO 映射、请求路径、分页参数、关键校验和错误处理规则有 Vitest 覆盖。
 - 格式化、ESLint、类型检查、测试和生产构建全部通过；无法运行的检查必须如实记录。
 
 ## 待确认项
@@ -573,7 +571,7 @@ src/
 
 ## 主要风险
 
-- Mock 数据刷新即重置，不能用于业务验收中的持久化判断。
+- 联调依赖后端环境可用及 `.env` 中 `VITE_PROXY_URL` 配置正确；当前未执行真实后端端到端请求。
 - 原型中的方案主数据与场景/质检任务引用不一致，本期不能据此实现可靠的引用保护。
 - 真实接口错误码仍可能增加；未定义错误码统一展示后端 `message`，避免页面静默失败。
 - 原型说明提到交叉质检，但当前固定“单人质检”，说明文案与可配置能力存在时间差，验收时需明确首期边界。
