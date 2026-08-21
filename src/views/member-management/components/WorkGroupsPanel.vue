@@ -66,22 +66,26 @@ async function handleSubmit(form: {
     groupType: form.usage === "annotation" ? "ANNOTATION" : "QUALITY",
   } as const;
   const group = editingGroup.value as WorkGroupView | null;
-  const saved = group
-    ? await updateWorkGroupApi(group.id, {
+  try {
+    const saved = group
+      ? await updateWorkGroupApi(group.id, {
+          ...input,
+          memberIds: form.memberIds.map(Number),
+        })
+      : await createWorkGroupApi(input);
+    if (!group && form.memberIds.length) {
+      await updateWorkGroupApi(saved.id, {
         ...input,
         memberIds: form.memberIds.map(Number),
-      })
-    : await createWorkGroupApi(input);
-  if (!group && form.memberIds.length) {
-    await updateWorkGroupApi(saved.id, {
-      ...input,
-      memberIds: form.memberIds.map(Number),
-    });
+      });
+    }
+    modalOpen.value = false;
+    editingGroup.value = null;
+    await loadGroups();
+    message.success(t("memberManagement.feedback.groupSaved"));
+  } catch (error: unknown) {
+    message.error(error instanceof Error ? error.message : t("memberManagement.feedback.operationFailed"));
   }
-  modalOpen.value = false;
-  editingGroup.value = null;
-  await loadGroups();
-  message.success(t("memberManagement.feedback.groupSaved"));
 }
 
 /** 删除前展示不可逆影响说明，接口接入前确认操作仅关闭提示框。 */
@@ -96,9 +100,13 @@ function handleDelete(group: WorkGroupView): void {
     okButtonProps: { danger: true },
     centered: true,
     onOk: async () => {
-      await deleteWorkGroupApi(group.id);
-      await loadGroups();
-      message.success(t("memberManagement.feedback.groupDeleted"));
+      try {
+        await deleteWorkGroupApi(group.id);
+        await loadGroups();
+        message.success(t("memberManagement.feedback.groupDeleted"));
+      } catch (error: unknown) {
+        message.error(error instanceof Error ? error.message : t("memberManagement.feedback.operationFailed"));
+      }
     },
   });
 }

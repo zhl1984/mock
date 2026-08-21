@@ -498,6 +498,7 @@ export default {
       memberCreated: "成员创建成功",
       groupSaved: "工作分组保存成功",
       groupDeleted: "工作分组删除成功",
+      operationFailed: "成员管理操作失败",
     },
     status: { active: "启用", busy: "有进行中工作" },
     groupPlaceholder: "工作分组接口与业务规则确认后接入",

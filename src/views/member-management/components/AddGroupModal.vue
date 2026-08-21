@@ -122,11 +122,10 @@ function handleMemberChange(memberId: string, checked: boolean): void {
     : form.memberIds.filter((id) => id !== memberId);
 }
 
-/** 校验表单并向页面提交新分组数据。 */
+/** 校验表单并交由父组件提交；弹窗仅在接口成功后关闭。 */
 async function handleSubmit(): Promise<void> {
   await formRef.value?.validate();
   emit("submit", { ...form, memberIds: [...form.memberIds] });
-  emit("update:open", false);
 }
 
 /** 关闭弹窗且不保留当前输入。 */

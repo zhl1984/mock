@@ -1,4 +1,5 @@
 import http from "./http";
+import type { AxiosResponse } from "axios";
 
 /** OpenAPI 统一响应包装，业务数据位于 data 字段。 */
 export interface MemberApiResponse<T> {
@@ -117,6 +118,17 @@ function unwrap<T>(response: MemberApiResponse<T>): T {
   return response.data;
 }
 
+/** 校验成员管理写接口的业务状态，400 时透传后端 message。 */
+function unwrapMutation<T>(
+  response: AxiosResponse<MemberApiResponse<T>>,
+): T {
+  const payload = response.data;
+  if (response.status === 400 || String(payload.code) === "400") {
+    throw new Error(payload.message || "请求处理失败");
+  }
+  return unwrap(payload);
+}
+
 /** 分页查询成员，支持关键字、角色和分页条件。 */
 export async function getMemberListApi(
   params: MemberListParams = {},
@@ -136,7 +148,7 @@ export async function createMemberApi(
     MEMBER_API.list,
     data,
   );
-  return unwrap(response.data);
+  return unwrapMutation(response);
 }
 
 /** 查询全部角色，为角色卡片和成员表单提供后端角色 ID。 */
@@ -176,7 +188,7 @@ export async function createWorkGroupApi(
     MEMBER_API.workGroups,
     data,
   );
-  return unwrap(response.data);
+  return unwrapMutation(response);
 }
 
 /** 查询指定工作分组详情。 */
@@ -198,12 +210,13 @@ export async function updateWorkGroupApi(
     `${MEMBER_API.workGroups}/${groupId}`,
     data,
   );
-  return unwrap(response.data);
+  return unwrapMutation(response);
 }
 
 /** 删除工作分组；存在有效成员时由后端拒绝删除。 */
 export async function deleteWorkGroupApi(groupId: number): Promise<void> {
-  await http.delete<MemberApiResponse<null>>(
+  const response = await http.delete<MemberApiResponse<null>>(
     `${MEMBER_API.workGroups}/${groupId}`,
   );
+  unwrapMutation(response);
 }

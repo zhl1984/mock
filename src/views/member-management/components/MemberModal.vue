@@ -135,12 +135,11 @@ watch(
   },
 );
 
-/** 校验新增成员表单并向页面提交；详情模式不允许提交。 */
+/** 校验新增成员表单并交由页面提交；弹窗仅在接口成功后由页面关闭。 */
 async function handleSubmit(): Promise<void> {
   if (isDetail.value) return;
   await formRef.value?.validate();
   emit("submit", { ...form });
-  emit("update:open", false);
 }
 
 /** 关闭弹窗，不修改成员或当前列表状态。 */
