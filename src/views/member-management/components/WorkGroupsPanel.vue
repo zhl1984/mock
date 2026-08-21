@@ -126,12 +126,9 @@ watch(() => props.refreshKey, loadGroups);
                 <strong>{{ group.name }}</strong
                 ><a-tag class="group-usage">{{
                   t(`memberManagement.groupUsage.${group.usage}`)
-                }}</a-tag
-                ><a-tag :class="['group-status', group.status]">{{
-                  t(`memberManagement.groupStatus.${group.status}`)
                 }}</a-tag>
               </div>
-              <span>{{ group.description }}</span>
+              <span v-if="group.description">{{ group.description }}</span>
             </div>
             <div class="group-actions">
               <a-button
@@ -187,23 +184,24 @@ watch(() => props.refreshKey, loadGroups);
   padding: 0;
 }
 .group-list-heading {
-  padding: 20px;
+  padding: 22px 24px 18px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 .group-list-heading h2 {
   margin: 0;
-  font-size: 0.16rem;
+  font-size: 0.18rem;
+  line-height: 1.35;
 }
 .group-list-heading p {
-  margin: 5px 0 0;
+  margin: 6px 0 0;
   color: var(--dm-text-2);
   font-size: 0.12rem;
 }
 .group-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  padding: 16px 20px 18px;
+  gap: 16px;
+  padding: 16px 20px 20px;
 }
 .group-empty {
   min-height: 260px;
@@ -211,7 +209,7 @@ watch(() => props.refreshKey, loadGroups);
 }
 .group-item {
   border: 1px solid var(--dm-border-2);
-  border-radius: 0.1rem;
+  border-radius: 0.12rem;
   background: var(--dm-bg-container);
   transition:
     border-color 0.2s ease,
@@ -225,9 +223,9 @@ watch(() => props.refreshKey, loadGroups);
 }
 .group-item :deep(.ant-card-body) {
   display: grid;
-  gap: 18px;
-  min-height: 172px;
-  padding: 18px 20px 16px;
+  gap: 20px;
+  min-height: 174px;
+  padding: 20px 20px 18px;
 }
 .group-item-head {
   display: flex;
@@ -237,7 +235,7 @@ watch(() => props.refreshKey, loadGroups);
 }
 .group-item-title {
   display: grid;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 .group-name-row {
@@ -247,17 +245,19 @@ watch(() => props.refreshKey, loadGroups);
   align-items: center;
 }
 .group-name-row strong {
-  font-size: 0.16rem;
+  font-size: 0.17rem;
+  line-height: 1.35;
 }
 .group-item-title > span {
   color: var(--dm-text-2);
   font-size: 0.12rem;
+  line-height: 1.5;
 }
 .group-name-row .ant-tag {
   margin: 0;
   border: 0;
-  height: 22px;
-  line-height: 22px;
+  height: 21px;
+  line-height: 21px;
   font-size: 0.12rem;
 }
 .group-usage {
@@ -278,14 +278,14 @@ watch(() => props.refreshKey, loadGroups);
   flex-shrink: 0;
 }
 .group-actions .ant-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   color: var(--dm-text-3);
 }
 .group-item-foot {
   display: grid;
-  gap: 10px;
+  gap: 9px;
 }
 .group-member-count {
   color: var(--dm-text-2);
@@ -298,9 +298,13 @@ watch(() => props.refreshKey, loadGroups);
 }
 .group-member-chip {
   margin: 0;
+  min-height: 28px;
+  padding: 0 11px;
   border: 1px solid var(--dm-border-2);
+  border-radius: 14px;
   background: var(--dm-fill-4);
   color: var(--dm-text-2);
+  line-height: 26px;
 }
 @media (max-width: 720px) {
   .group-grid {
