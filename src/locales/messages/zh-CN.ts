@@ -576,9 +576,10 @@ export default {
     title: "开发配置",
     description:
       "查看已接入的标注设计器，并维护业务使用的标注类型。设计器由平台预置，此处不可修改。",
-    designer: {
-      title: "标注设计器",
-      readonly: "只读",
+      designer: {
+        title: "标注设计器",
+        readonly: "只读",
+        empty: "暂无可用标注设计器",
       platformPreset: "平台预置",
       fields: {
         supportedTools: "支持工具",
@@ -602,8 +603,14 @@ export default {
     annotationType: {
       title: "标注类型",
       create: "新建标注类型",
-      searchPlaceholder: "搜索标注类型、数据类型或设计器",
+      searchPlaceholder: "搜索标注类型、数据类型或描述",
       empty: "没有匹配的标注类型",
+      feedback: {
+        created: "标注类型创建成功",
+        updated: "标注类型更新成功",
+        deleted: "标注类型删除成功",
+        operationFailed: "标注类型操作失败",
+      },
       fields: {
         annotationType: "标注类型",
         dataType: "数据类型",
