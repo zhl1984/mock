@@ -95,7 +95,10 @@ async function resetForm(): Promise<void> {
   );
   whileGroup.value =
     props.rule.ruleType === "WHILE_THEN" && props.rule.ruleContent.while
-      ? createConditionGroupFromRule(props.rule.ruleContent.while, properties.value)
+      ? createConditionGroupFromRule(
+          props.rule.ruleContent.while,
+          properties.value,
+        )
       : createConditionGroup();
 }
 
@@ -125,9 +128,13 @@ function toApiConditionGroup(group: ConditionFormGroup) {
 }
 
 /** 将表单控件值还原为后端条件值，布尔字符串必须转换为布尔类型。 */
-function normalizeSubmitValue(value: unknown): string | number | boolean | Array<string | number | boolean> {
+function normalizeSubmitValue(
+  value: unknown,
+): string | number | boolean | Array<string | number | boolean> {
   if (Array.isArray(value)) {
-    return value.map((item) => (item === "true" ? true : item === "false" ? false : item));
+    return value.map((item) =>
+      item === "true" ? true : item === "false" ? false : item,
+    );
   }
   if (value === "true") return true;
   if (value === "false") return false;
@@ -139,7 +146,8 @@ async function handleSubmit(): Promise<void> {
   whileInvalid.value =
     form.ruleType === "WHILE_THEN" && !isConditionGroupValid(whileGroup.value);
   thenInvalid.value = !isConditionGroupValid(thenGroup.value);
-  if (whileInvalid.value || thenInvalid.value || form.labelId === undefined) return;
+  if (whileInvalid.value || thenInvalid.value || form.labelId === undefined)
+    return;
 
   const input: RuleInput = {
     ruleName: form.ruleName.trim(),
@@ -165,7 +173,11 @@ async function handleSubmit(): Promise<void> {
     emit("saved");
     emit("update:open", false);
   } catch (error: unknown) {
-    message.error(error instanceof Error ? error.message : t("ruleCenter.feedback.saveFailed"));
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("ruleCenter.feedback.saveFailed"),
+    );
   } finally {
     submitting.value = false;
   }

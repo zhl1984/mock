@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onUnmounted, ref } from "vue";
+import { computed, h, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, type TableColumnsType } from "ant-design-vue";
 import {
@@ -25,6 +25,7 @@ type RuleRecord = RuleListItem;
 const { t } = useI18n();
 const ruleStore = useRuleStore();
 const searchText = ref("");
+const filteredRules = ref<RuleRecord[]>([]);
 const currentPage = ref(1);
 const pageSize = 10;
 const modalOpen = ref(false);
@@ -67,10 +68,9 @@ async function handleOpenRule(
   }
 }
 
-const filteredRules = computed(() => {
+function filterRules(keyword: string): RuleRecord[] {
   const records = ruleStore.rules;
-  const keyword = searchText.value.trim().toLocaleLowerCase();
-  if (!keyword) return records;
+  if (!keyword) return [...records];
   return records.filter((rule) =>
     [
       rule.ruleName,
@@ -79,16 +79,29 @@ const filteredRules = computed(() => {
       rule.conditionSummary,
     ].some((value) => value?.toLocaleLowerCase().includes(keyword)),
   );
-});
+}
 const rules = computed(() => {
   const start = (currentPage.value - 1) * pageSize;
   return filteredRules.value.slice(start, start + pageSize);
 });
 
-/** 搜索输入防抖后回到第一页，基于 Store 全量数据更新本地分页结果。 */
+/** 搜索输入防抖后直接更新过滤集合并回到第一页。 */
 const handleSearchInput = utils.debounce(() => {
+  filteredRules.value = filterRules(
+    searchText.value.trim().toLocaleLowerCase(),
+  );
   currentPage.value = 1;
-}, 300);
+}, 100);
+
+watch(
+  () => ruleStore.rules,
+  () => {
+    filteredRules.value = filterRules(
+      searchText.value.trim().toLocaleLowerCase(),
+    );
+  },
+  { immediate: true },
+);
 
 /** 切换页码时保留当前关键词并切换本地分页切片。 */
 function handlePageChange(page: number): void {
