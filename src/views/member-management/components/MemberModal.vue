@@ -255,7 +255,7 @@ function handleGroupChange(value: string | undefined): void {
           v-model:value="form.email"
           size="large"
           :disabled="isDetail"
-          :placeholder="t('memberManagement.modal.emailPlaceholder')"
+          placeholder="name@example.com"
         />
       </a-form-item>
       <a-form-item

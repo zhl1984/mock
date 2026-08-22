@@ -551,7 +551,6 @@ export default {
       namePlaceholder: "请输入姓名",
       accountPlaceholder: "例如：zhangsan",
       phonePlaceholder: "请输入手机号",
-      emailPlaceholder: "name@example.com",
       passwordPlaceholder: "至少 8 位",
       groupPlaceholder: "可选",
       groupUnavailable: "不可选",
@@ -577,10 +576,10 @@ export default {
     title: "开发配置",
     description:
       "查看已接入的标注设计器，并维护业务使用的标注类型。设计器由平台预置，此处不可修改。",
-      designer: {
-        title: "标注设计器",
-        readonly: "只读",
-        empty: "暂无可用标注设计器",
+    designer: {
+      title: "标注设计器",
+      readonly: "只读",
+      empty: "暂无可用标注设计器",
       platformPreset: "平台预置",
       fields: {
         supportedTools: "支持工具",
