@@ -27,7 +27,7 @@ const { t } = useI18n();
 
 <template>
   <div class="label-tree-node">
-    <template v-if="node.type === 'group'">
+    <template v-if="node.nodeType === 'GROUP'">
       <FolderOpenOutlined
         v-if="expanded"
         class="ltn-type-icon"
@@ -38,15 +38,15 @@ const { t } = useI18n();
     <TagOutlined v-else class="ltn-type-icon" aria-hidden="true" />
 
     <div class="ltn-name pd-y-6">
-      <div class="font-base font-bold">{{ node.name }}</div>
-      <div class="ltn-description font-xs">{{ node.description }}</div>
+      <div class="font-base font-bold">{{ node.nodeName }}</div>
+      <div class="ltn-description font-xs">{{ node.nodeDescription }}</div>
     </div>
 
     <span class="ltn-actions">
       <a-button
         class="pd-y-4 pd-x-8"
         :aria-label="
-          t('labelManagement.tree.actions.editNode', { name: node.name })
+          t('labelManagement.tree.actions.editNode', { name: node.nodeName })
         "
         :data-node-id="node.id"
         data-node-action="edit"
@@ -58,7 +58,7 @@ const { t } = useI18n();
       <a-button
         class="pd-y-4 pd-x-8"
         :aria-label="
-          t('labelManagement.tree.actions.deleteNode', { name: node.name })
+          t('labelManagement.tree.actions.deleteNode', { name: node.nodeName })
         "
         danger
         :data-node-id="node.id"

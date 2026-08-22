@@ -19,20 +19,23 @@ vi.mock("@/api/label", async (importOriginal) => {
 
 const nodes: LabelTreeNode[] = [
   {
-    pid: null,
-    id: "group-1",
-    type: "group",
-    name: "测试分组",
-    code: "TEST_GROUP",
-    description: "测试数据",
-  },
-  {
-    pid: "group-1",
-    id: "label-1",
-    type: "label",
-    name: "测试标签",
-    code: "TEST_LABEL",
-    description: "测试标签数据",
+    parentId: 0,
+    id: 1,
+    nodeType: "GROUP",
+    nodeName: "测试分组",
+    nodeDescription: "测试数据",
+    sortOrder: 1,
+    children: [
+      {
+        parentId: 1,
+        id: 2,
+        nodeType: "LABEL",
+        nodeName: "测试标签",
+        nodeDescription: "测试标签数据",
+        sortOrder: 1,
+        children: [],
+      },
+    ],
   },
 ];
 
@@ -48,78 +51,92 @@ async function flushInitialization(): Promise<void> {
 }
 
 describe("useLabelStore", () => {
-  it("sorts every tree level with groups first and names ascending", async () => {
+  it("keeps the backend tree order", async () => {
     const unsortedNodes: LabelTreeNode[] = [
       {
-        pid: null,
-        id: "root-label",
-        type: "label",
-        name: "Z 标签",
-        code: "ROOT_LABEL",
-        description: "",
+        parentId: 0,
+        id: 1,
+        nodeType: "LABEL",
+        nodeName: "Z 标签",
+        nodeDescription: "",
+        sortOrder: 3,
+        children: [],
       },
       {
-        pid: null,
-        id: "group-b",
-        type: "group",
-        name: "B 分组",
-        code: "GROUP_B",
-        description: "",
+        parentId: 0,
+        id: 2,
+        nodeType: "GROUP",
+        nodeName: "B 分组",
+        nodeDescription: "",
+        sortOrder: 2,
+        children: [
+          {
+            parentId: 2,
+            id: 4,
+            nodeType: "LABEL",
+            nodeName: "B 标签",
+            nodeDescription: "",
+            sortOrder: 3,
+            children: [],
+          },
+          {
+            parentId: 2,
+            id: 5,
+            nodeType: "GROUP",
+            nodeName: "C 子分组",
+            nodeDescription: "",
+            sortOrder: 1,
+            children: [],
+          },
+          {
+            parentId: 2,
+            id: 6,
+            nodeType: "LABEL",
+            nodeName: "A 标签",
+            nodeDescription: "",
+            sortOrder: 2,
+            children: [],
+          },
+        ],
       },
       {
-        pid: null,
-        id: "group-a",
-        type: "group",
-        name: "A 分组",
-        code: "GROUP_A",
-        description: "",
-      },
-      {
-        pid: "group-b",
-        id: "label-b",
-        type: "label",
-        name: "B 标签",
-        code: "LABEL_B",
-        description: "",
-      },
-      {
-        pid: "group-b",
-        id: "child-group",
-        type: "group",
-        name: "C 子分组",
-        code: "CHILD_GROUP",
-        description: "",
-      },
-      {
-        pid: "group-b",
-        id: "label-a",
-        type: "label",
-        name: "A 标签",
-        code: "LABEL_A",
-        description: "",
+        parentId: 0,
+        id: 3,
+        nodeType: "GROUP",
+        nodeName: "A 分组",
+        nodeDescription: "",
+        sortOrder: 1,
+        children: [],
       },
     ];
     apiMocks.getLabelTreeNodeListApi.mockResolvedValue(unsortedNodes);
     const { useLabelStore } = await import("@/stores/label");
     const store = useLabelStore();
 
-    await store.initialize();
+    await flushInitialization();
 
-    expect(store.list).toEqual(unsortedNodes);
-    expect(store.tree.map((node) => node.name)).toEqual([
-      "A 分组",
-      "B 分组",
+    expect(store.list.map((node) => node.nodeName)).toEqual([
       "Z 标签",
-    ]);
-    expect(store.tree[1]?.children.map((node) => node.name)).toEqual([
+      "B 分组",
+      "B 标签",
       "C 子分组",
       "A 标签",
+      "A 分组",
+    ]);
+    expect(store.tree.map((node) => node.nodeName)).toEqual([
+      "Z 标签",
+      "B 分组",
+      "A 分组",
+    ]);
+    expect(store.tree[1]?.children.map((node) => node.nodeName)).toEqual([
       "B 标签",
+      "C 子分组",
+      "A 标签",
     ]);
     expect(store.simpleTree.map((node) => node.label)).toEqual([
-      "A 分组",
-      "B 分组",
       "Z 标签",
+      "B 分组",
+      "A 分组",
     ]);
   });
 
@@ -128,44 +145,42 @@ describe("useLabelStore", () => {
     const { useLabelStore } = await import("@/stores/label");
     const store = useLabelStore();
 
-    await store.initialize();
+    await flushInitialization();
 
     expect(apiMocks.getLabelTreeNodeListApi).toHaveBeenCalledTimes(1);
     expect(store.status).toBe("initialized");
-    expect(store.list).toEqual(nodes);
+    expect(store.list.map((node) => node.id)).toEqual([1, 2]);
     expect(store.tree).toEqual([
       {
         ...nodes[0],
-        key: "group-1",
-        path: ["group-1"],
+        key: 1,
+        path: [1],
         children: [
           {
-            ...nodes[1],
-            key: "label-1",
-            path: ["group-1", "label-1"],
-            children: [],
+            ...nodes[0]!.children[0],
+            key: 2,
+            path: [1, 2],
           },
         ],
       },
     ]);
     expect(store.simpleTree).toEqual([
       {
-        value: "group-1",
+        value: 1,
         label: "测试分组",
         children: [
           {
-            value: "label-1",
+            value: 2,
             label: "测试标签",
             children: [],
           },
         ],
       },
     ]);
-    expect(store.mapping.get("label-1")).toEqual({
-      ...nodes[1],
-      key: "label-1",
-      path: ["group-1", "label-1"],
-      children: [],
+    expect(store.mapping.get(2)).toEqual({
+      ...nodes[0]!.children[0],
+      key: 2,
+      path: [1, 2],
     });
   });
 
@@ -174,7 +189,7 @@ describe("useLabelStore", () => {
     const { useLabelStore } = await import("@/stores/label");
     const store = useLabelStore();
 
-    await store.initialize();
+    await flushInitialization();
 
     expect(Object.isFrozen(store.list)).toBe(false);
     expect(Object.isFrozen(store.tree)).toBe(false);
@@ -183,11 +198,11 @@ describe("useLabelStore", () => {
     expect(isReactive(store.tree)).toBe(false);
     expect(isReactive(store.mapping)).toBe(false);
 
-    store.mapping.set("custom", nodes[0]);
-    expect(store.mapping.get("custom")).toEqual(nodes[0]);
+    store.mapping.set(999, nodes[0]);
+    expect(store.mapping.get(999)).toEqual(nodes[0]);
   });
 
-  it("shares the in-flight request between concurrent initialization calls", async () => {
+  it("shares the automatically initialized request", async () => {
     let resolveRequest: ((value: LabelTreeNode[]) => void) | undefined;
     apiMocks.getLabelTreeNodeListApi.mockImplementation(
       () =>
@@ -198,9 +213,6 @@ describe("useLabelStore", () => {
     const { useLabelStore } = await import("@/stores/label");
     const store = useLabelStore();
 
-    const firstPromise = store.initialize();
-    const secondPromise = store.initialize();
-
     expect(apiMocks.getLabelTreeNodeListApi).toHaveBeenCalledTimes(1);
 
     if (!resolveRequest) {
@@ -208,25 +220,25 @@ describe("useLabelStore", () => {
     }
 
     resolveRequest(nodes);
-    await Promise.all([firstPromise, secondPromise]);
-    expect(store.list).toEqual(nodes);
+    await flushInitialization();
+    expect(store.list.map((node) => node.id)).toEqual([1, 2]);
   });
 
   it("refreshes nodes with a new request", async () => {
     apiMocks.getLabelTreeNodeListApi
       .mockResolvedValueOnce(nodes)
-      .mockResolvedValueOnce([{ ...nodes[0], name: "刷新后的分组" }, nodes[1]]);
+      .mockResolvedValueOnce([{ ...nodes[0]!, nodeName: "刷新后的分组" }]);
     const { useLabelStore } = await import("@/stores/label");
     const store = useLabelStore();
-    await store.initialize();
+    await flushInitialization();
 
     await store.refresh();
 
     expect(apiMocks.getLabelTreeNodeListApi).toHaveBeenCalledTimes(2);
-    expect(store.list[0]?.name).toBe("刷新后的分组");
-    expect(store.tree[0]?.name).toBe("刷新后的分组");
+    expect(store.list[0]?.nodeName).toBe("刷新后的分组");
+    expect(store.tree[0]?.nodeName).toBe("刷新后的分组");
     expect(store.simpleTree[0]?.label).toBe("刷新后的分组");
-    expect(store.mapping.get("group-1")?.name).toBe("刷新后的分组");
+    expect(store.mapping.get(1)?.nodeName).toBe("刷新后的分组");
   });
 
   it("returns to uninitialized after failure and allows retry", async () => {
@@ -239,10 +251,10 @@ describe("useLabelStore", () => {
     await flushInitialization();
     expect(store.status).toBe("uninitialized");
 
-    await store.initialize();
+    await store.refresh();
 
     expect(apiMocks.getLabelTreeNodeListApi).toHaveBeenCalledTimes(2);
     expect(store.status).toBe("initialized");
-    expect(store.list).toEqual(nodes);
+    expect(store.list.map((node) => node.id)).toEqual([1, 2]);
   });
 });

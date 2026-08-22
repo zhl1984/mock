@@ -1,7 +1,5 @@
 ﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { flatToTree } from "@/utils/tree";
-
 beforeEach(() => {
   vi.resetModules();
 });
@@ -12,29 +10,6 @@ async function loadLabelApi() {
 }
 
 describe("label tree node mock API", () => {
-  it("returns deep-cloned flat nodes that can be converted into a tree", async () => {
-    const { getLabelTreeNodeListApi } = await loadLabelApi();
-    const firstResult = await getLabelTreeNodeListApi();
-    const label = firstResult.find((node) => node.type === "label");
-    const group = firstResult.find((node) => node.type === "group");
-
-    expect(flatToTree(firstResult, "id", "pid").length).toBeGreaterThan(0);
-    expect(label).not.toHaveProperty("props");
-    expect(group).not.toHaveProperty("code");
-
-    if (!label) {
-      throw new Error("Expected mock label node");
-    }
-
-    label.name = "changed outside API";
-
-    const secondResult = await getLabelTreeNodeListApi();
-    const sameLabel = secondResult.find((node) => node.id === label.id);
-
-    expect(sameLabel?.name).not.toBe("changed outside API");
-    expect(sameLabel).not.toHaveProperty("tools");
-  });
-
   it("creates labels without a color field", async () => {
     const { createLabelTreeNodeApi } = await loadLabelApi();
     const created = await createLabelTreeNodeApi({
@@ -89,11 +64,8 @@ describe("label tree node mock API", () => {
   });
 
   it("deletes labels and empty groups", async () => {
-    const {
-      createLabelTreeNodeApi,
-      deleteLabelTreeNodeApi,
-      getLabelTreeNodeListApi,
-    } = await loadLabelApi();
+    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
+      await loadLabelApi();
     const label = await createLabelTreeNodeApi({
       pid: null,
       type: "label",
@@ -111,17 +83,17 @@ describe("label tree node mock API", () => {
     await deleteLabelTreeNodeApi(label.id);
     await deleteLabelTreeNodeApi(group.id);
 
-    const nodes = await getLabelTreeNodeListApi();
-    expect(nodes.some((node) => node.id === label.id)).toBe(false);
-    expect(nodes.some((node) => node.id === group.id)).toBe(false);
+    await expect(deleteLabelTreeNodeApi(label.id)).rejects.toThrow(
+      `Label tree node not found: ${String(label.id)}`,
+    );
+    await expect(deleteLabelTreeNodeApi(group.id)).rejects.toThrow(
+      `Label tree node not found: ${String(group.id)}`,
+    );
   });
 
   it("cascades deletion through a group-only subtree", async () => {
-    const {
-      createLabelTreeNodeApi,
-      deleteLabelTreeNodeApi,
-      getLabelTreeNodeListApi,
-    } = await loadLabelApi();
+    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
+      await loadLabelApi();
     const root = await createLabelTreeNodeApi({
       pid: null,
       type: "group",
@@ -137,9 +109,12 @@ describe("label tree node mock API", () => {
 
     await deleteLabelTreeNodeApi(root.id);
 
-    const nodes = await getLabelTreeNodeListApi();
-    expect(nodes.some((node) => node.id === root.id)).toBe(false);
-    expect(nodes.some((node) => node.id === child.id)).toBe(false);
+    await expect(deleteLabelTreeNodeApi(root.id)).rejects.toThrow(
+      `Label tree node not found: ${String(root.id)}`,
+    );
+    await expect(deleteLabelTreeNodeApi(child.id)).rejects.toThrow(
+      `Label tree node not found: ${String(child.id)}`,
+    );
   });
 
   it("rejects deletion when a group subtree contains a label", async () => {
@@ -185,12 +160,9 @@ describe("label tree node mock API", () => {
 
 describe("label property mock API", () => {
   it("keeps properties separate from tree nodes and queries only the target label", async () => {
-    const { getLabelPropertyListApi, getLabelTreeNodeListApi } =
-      await loadLabelApi();
-    const nodes = await getLabelTreeNodeListApi();
+    const { getLabelPropertyListApi } = await loadLabelApi();
     const properties = await getLabelPropertyListApi(1);
 
-    expect(nodes.find((node) => node.id === 1)).not.toHaveProperty("props");
     expect(properties.length).toBeGreaterThan(0);
     expect(properties.every((property) => property.labelId === 1)).toBe(true);
     expect(await getLabelPropertyListApi(2)).toEqual([]);
@@ -363,20 +335,14 @@ describe("label property mock API", () => {
   });
 
   it("cascades property deletion when deleting a label node", async () => {
-    const {
-      deleteLabelTreeNodeApi,
-      getLabelPropertyListApi,
-      getLabelTreeNodeListApi,
-    } = await loadLabelApi();
+    const { deleteLabelTreeNodeApi, getLabelPropertyListApi } =
+      await loadLabelApi();
 
     expect((await getLabelPropertyListApi(1)).length).toBeGreaterThan(0);
 
     await deleteLabelTreeNodeApi(1);
 
     expect(await getLabelPropertyListApi(1)).toEqual([]);
-    expect(
-      (await getLabelTreeNodeListApi()).some((node) => node.id === 1),
-    ).toBe(false);
   });
 
   it("throws explicit errors for missing property update and delete targets", async () => {
