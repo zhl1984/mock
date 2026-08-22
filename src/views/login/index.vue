@@ -7,59 +7,18 @@
     <div class="orb orb-success"></div>
     <div class="top-line"></div>
 
+    <div class="page-brand">
+      <img class="page-logo" src="@/assets/images/logo.png" alt="" />
+      <span>{{ t("login.platformName") }}</span>
+    </div>
+
     <div class="login-shell">
-      <section class="brand-panel">
-        <div class="brand-logo">
-          <div class="brand-mark">
-            <span class="brand-mark-inner"></span>
-          </div>
-          <div>
-            <div class="brand-title">{{ t("login.brand") }}</div>
-            <div class="brand-subtitle">{{ t("login.brandSubtitle") }}</div>
-          </div>
-        </div>
-
-        <div class="brand-content">
-          <div class="brand-badge">
-            <ThunderboltOutlined />
-            {{ t("login.badge") }}
-          </div>
-          <h1>{{ t("login.heroTitle") }}</h1>
-          <p>{{ t("login.heroDescription") }}</p>
-
-          <div class="metric-grid">
-            <div class="metric-card">
-              <div class="metric-label">
-                <RadarChartOutlined />
-                {{ t("login.metrics.collaboration") }}
-              </div>
-              <div class="metric-value">24/7</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-label">
-                <ScanOutlined />
-                {{ t("login.metrics.annotationTasks") }}
-              </div>
-              <div class="metric-value">12</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-label">
-                <SafetyCertificateOutlined />
-                {{ t("login.metrics.qualityLoop") }}
-              </div>
-              <div class="metric-value">99.2%</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="copyright">{{ t("login.copyright") }}</div>
-      </section>
-
       <section class="form-panel">
         <div class="login-card">
           <div class="form-heading">
-            <h2>{{ t("login.title") }}</h2>
-            <p>{{ t("login.description") }}</p>
+            <h2 :class="['login-title', loginTitleClass]">
+              {{ t("login.title") }}
+            </h2>
           </div>
 
           <a-form
@@ -114,18 +73,20 @@
               >
                 <span class="button-shine"></span>
                 <span>{{ t("login.submit") }}</span>
-                <RightOutlined />
               </a-button>
             </a-form-item>
           </a-form>
         </div>
       </section>
     </div>
+    <footer class="login-footer">
+      <div>{{ t("login.copyright") }}</div>
+    </footer>
   </main>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -134,22 +95,17 @@ import { storeToRefs } from "pinia";
 import { loginApi } from "@/api/auth";
 import { useThemeStore } from "@/stores/theme";
 import { useUserStore } from "@/stores/user";
-import {
-  LockOutlined,
-  MailOutlined,
-  RadarChartOutlined,
-  RightOutlined,
-  SafetyCertificateOutlined,
-  ScanOutlined,
-  ThunderboltOutlined,
-} from "@ant-design/icons-vue";
+import { LockOutlined, MailOutlined } from "@ant-design/icons-vue";
 
 const router = useRouter();
 const route = useRoute();
-const { t } = useI18n();
+const { locale, t } = useI18n();
 const themeStore = useThemeStore();
 const userStore = useUserStore();
 const { isDark } = storeToRefs(themeStore);
+const loginTitleClass = computed(() =>
+  locale.value.startsWith("zh") ? "login-title--zh" : "",
+);
 
 const loginForm = reactive({
   account: "",
@@ -223,33 +179,6 @@ async function submit() {
 .login-page.is-dark {
   color: #fff;
   background: #020617;
-}
-
-.theme-toggle {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  z-index: 20;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 14px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #2563eb;
-  background: rgb(255 255 255 / 85%);
-  border: 1px solid #dbeafe;
-  border-radius: 999px;
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%);
-  backdrop-filter: blur(24px);
-  transition: all 0.2s ease;
-}
-
-.is-dark .theme-toggle {
-  color: rgb(255 255 255 / 70%);
-  background: rgb(255 255 255 / 5%);
-  border-color: rgb(255 255 255 / 10%);
 }
 
 .login-bg,
@@ -345,159 +274,36 @@ async function submit() {
 .login-shell {
   position: relative;
   z-index: 10;
-  display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  min-height: 100vh;
-}
-
-.brand-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 64px;
-}
-
-.brand-logo {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.brand-mark {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(135deg, #2563eb, #10b981);
-  border-radius: 16px;
-  box-shadow: 0 18px 42px rgb(37 99 235 / 24%);
+  min-height: 100vh;
 }
 
-.brand-mark-inner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid #fff;
-  border-radius: 8px;
-  transform: rotate(45deg);
-}
-
-.brand-title {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.brand-subtitle {
-  margin-top: 2px;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.is-dark .brand-subtitle {
-  color: rgb(255 255 255 / 45%);
-}
-
-.brand-content {
-  max-width: 672px;
-}
-
-.brand-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: #2563eb;
-  background: rgb(255 255 255 / 70%);
-  border: 1px solid #bfdbfe;
-  border-radius: 999px;
-  backdrop-filter: blur(8px);
-}
-
-.is-dark .brand-badge {
-  color: #93c5fd;
-  background: rgb(255 255 255 / 5%);
-  border-color: rgb(255 255 255 / 10%);
-}
-
-.brand-content h1 {
-  margin: 32px 0 0;
-  font-size: 64px;
-  font-weight: 300;
-  line-height: 1.05;
-  white-space: pre-line;
-}
-
-.brand-content p {
-  max-width: 576px;
-  margin-top: 24px;
-  font-size: 16px;
-  line-height: 2;
-  color: #475569;
-}
-
-.is-dark .brand-content p {
-  color: rgb(255 255 255 / 60%);
-}
-
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  max-width: 576px;
-  margin-top: 40px;
-}
-
-.metric-card {
-  padding: 16px;
-  background: rgb(255 255 255 / 62%);
-  border: 1px solid #dbeafe;
-  border-radius: 16px;
-  backdrop-filter: blur(24px);
-}
-
-.is-dark .metric-card {
-  background: rgb(255 255 255 / 6%);
-  border-color: rgb(255 255 255 / 10%);
-}
-
-.metric-label {
+.page-brand {
+  position: absolute;
+  top: 32px;
+  left: 32px;
+  z-index: 20;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.metric-label .anticon {
-  color: #2563eb;
-}
-
-.is-dark .metric-label {
-  color: rgb(255 255 255 / 45%);
-}
-
-.metric-value {
-  font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
-  font-size: 24px;
+  gap: 12px;
+  font-size: 18px;
   font-weight: 600;
 }
 
-.copyright {
-  font-size: 12px;
-  color: #64748b;
-}
-
-.is-dark .copyright {
-  color: rgb(255 255 255 / 45%);
+.page-logo {
+  width: auto;
+  height: 48px;
+  object-fit: contain;
 }
 
 .form-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 48px 24px;
+  width: 100%;
+  padding: 48px 24px 72px;
 }
 
 .login-card {
@@ -511,6 +317,21 @@ async function submit() {
   backdrop-filter: blur(40px);
 }
 
+.login-footer {
+  position: absolute;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  z-index: 20;
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+}
+
+.is-dark .login-footer {
+  color: rgb(255 255 255 / 45%);
+}
+
 .is-dark .login-card {
   background: rgb(255 255 255 / 8%);
   border-color: rgb(255 255 255 / 12%);
@@ -518,24 +339,19 @@ async function submit() {
 }
 
 .form-heading {
-  margin-bottom: 24px;
+  text-align: center;
+  margin: 18px 0 32px;
 }
 
 .form-heading h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 32px;
   font-weight: 600;
 }
 
-.form-heading p {
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.7;
-  color: #475569;
-}
-
-.is-dark .form-heading p {
-  color: rgb(255 255 255 / 60%);
+.login-title--zh {
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
 }
 
 .login-form {
@@ -647,9 +463,9 @@ async function submit() {
   gap: 8px;
   width: 100%;
   height: 48px;
-  margin-top: 8px;
+  margin-top: 32px;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 20px;
   font-weight: 600;
   color: #fff;
   background: #2563eb;
@@ -733,22 +549,23 @@ async function submit() {
 
 @media (max-width: 1023px) {
   .login-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .brand-panel {
-    display: none;
+    min-height: 100vh;
   }
 }
 
 @media (max-width: 520px) {
-  .theme-toggle {
+  .page-brand {
     top: 16px;
-    right: 16px;
+    left: 16px;
+    font-size: 16px;
+  }
+
+  .page-logo {
+    height: 40px;
   }
 
   .form-panel {
-    padding: 72px 16px 32px;
+    padding: 72px 16px 96px;
   }
 
   .login-card {
