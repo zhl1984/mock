@@ -55,5 +55,5 @@ deploy-830-management:
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service-test.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
   rules:
     - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
-      when: on_success
+      when: manual
     - when: never
