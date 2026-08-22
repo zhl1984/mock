@@ -72,6 +72,7 @@ function mapMember(member: MemberRecordDto): MemberRecord {
       ({ 1: "admin", 2: "manager", 3: "annotator", 4: "reviewer" } as const)[
         member.roleId
       ] ?? "admin",
+    responsibility: member.jobDescription ?? "-",
     status: "active",
   };
 }
