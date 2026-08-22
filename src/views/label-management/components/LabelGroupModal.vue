@@ -89,9 +89,9 @@ function resetForm(): void {
     props.nodeId === null ? undefined : labelStore.mapping.get(props.nodeId);
 
   // 编辑模式只回填分组；节点不存在或类型不符时保留空表单，避免误编辑其他节点。
-  if (isEditMode.value && currentNode?.type === "group") {
-    formModel.description = currentNode.description;
-    formModel.name = currentNode.name;
+  if (isEditMode.value && currentNode?.nodeType === "GROUP") {
+    formModel.description = currentNode.nodeDescription ?? "";
+    formModel.name = currentNode.nodeName;
     formModel.parentPath = resolveNodeParentPath(
       currentNode,
       labelStore.mapping,

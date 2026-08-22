@@ -61,8 +61,12 @@
 
 ## 数据模型与接口依赖
 
-- 标签树使用由 `id` 和 `pid` 表达父子关系的扁平节点列表，不在 API 或 store 中持久化 `children`。
-- 分组和标签共有 `id`、`pid`、`type`、`name` 和 `description`，标签和分组都不包含 `code`。标签树节点不携带 `props` 或 `tools`，属性数据独立维护并通过 `labelId` 关联标签。
+- 标签树查询对接 `GET /label-nodes/tree`；API 层解包统一响应对象并返回 `data` 中的树形节点列表。
+- 标签树节点字段与后端保持一致，使用 `id`、`parentId`、`nodeType`、`nodeName`、`nodeDescription`、`sortOrder` 和 `children`；`nodeType` 取值为 `GROUP` 或 `LABEL`。
+- 标签 Store 的 `tree` 保留后端树结构并补充 `key`、`path`，`list` 从树递归展开为扁平列表；页面和组件不再使用 `pid`、`type`、`name`、`description` 等旧节点字段。
+
+- 标签树查询 API 返回后端树形结构；Store 根据业务消费需要同时维护树形 `tree` 和扁平 `list`。
+- 分组和标签共用后端节点字段，标签树节点不携带属性数组或工具数组，属性数据独立维护并通过 `labelId` 关联标签。
 - 节点 `type` 在创建时确定，更新时不可修改；标签节点不维护颜色字段，树中统一使用 `TagOutlined` 标识。
 - mock API 提供统一节点查询、新增、修改和删除方法；纯分组子树允许级联删除，任意层级后代存在标签时拒绝删除。
 - 删除标签节点时必须同步删除其关联属性；删除分组的既有校验和纯分组子树级联规则保持不变。
