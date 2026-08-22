@@ -282,8 +282,8 @@ async function submit() {
 
 .page-brand {
   position: absolute;
-  top: 32px;
-  left: 32px;
+  top: 5vh;
+  left: 6vw;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -371,8 +371,8 @@ async function submit() {
 
 .login-form :deep(.ant-form-item-label > label) {
   height: auto;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  // font-weight: 500;
   color: #64748b;
 }
 
