@@ -471,7 +471,6 @@ export default {
   memberManagement: {
     eyebrow: "成员管理",
     title: "成员管理",
-    memberCount: "{count} 名成员",
     description:
       "按角色管理账号、登录状态和菜单权限，并维护标注与质检工作分组。",
     addMember: "添加成员",
