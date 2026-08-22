@@ -38,7 +38,7 @@ build:
     - *registry-login
     - *buildx
   script:
-    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
   rules:
     - if: '$CI_COMMIT_BRANCH == "test"'
 
@@ -52,7 +52,7 @@ deploy-830-management:
     - build
   resource_group: xtreme1-830
   script:
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service-test.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service-test.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
   rules:
     - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
       when: manual
