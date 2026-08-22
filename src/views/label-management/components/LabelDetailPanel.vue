@@ -148,7 +148,7 @@ watch(
     properties.value = [];
 
     // 分组、空选择和失效选择都没有属性，请求状态应立即结束。
-    if (!node || node.type !== "label") {
+    if (!node || node.nodeType !== "LABEL") {
       propertiesLoading.value = false;
       return;
     }
@@ -177,7 +177,7 @@ watch(
 );
 
 watch(selectedNode, (node) => {
-  if (!node || node.type !== "label") {
+  if (!node || node.nodeType !== "LABEL") {
     propertyToolModalOpen.value = false;
     toolProperty.value = undefined;
     propertyModalOpen.value = false;
@@ -198,8 +198,8 @@ watch(selectedNode, (node) => {
       <!-- 分组与标签共用基础信息头部，标签额外展示编码和工具入口。 -->
       <div class="ldp-header items-center gap-16">
         <div class="ldp-heading">
-          <h2 class="ldp-title font-lg" :title="selectedNode.name">
-            {{ selectedNode.name }}
+          <h2 class="ldp-title font-lg" :title="selectedNode.nodeName">
+            {{ selectedNode.nodeName }}
           </h2>
         </div>
 
@@ -207,10 +207,12 @@ watch(selectedNode, (node) => {
       </div>
 
       <p class="ldp-description font-sm">
-        {{ selectedNode.description || t("labelManagement.detail.emptyValue") }}
+        {{
+          selectedNode.nodeDescription || t("labelManagement.detail.emptyValue")
+        }}
       </p>
 
-      <template v-if="selectedNode.type === 'label'">
+      <template v-if="selectedNode.nodeType === 'LABEL'">
         <!-- 分组分支在此结束，确保其没有任何操作按钮和属性内容。 -->
         <!-- 属性操作按钮仅保留视觉入口，本阶段不绑定点击行为。 -->
         <div class="ldp-section-header flex-between gap-12">
@@ -345,7 +347,7 @@ watch(selectedNode, (node) => {
       :property="toolProperty"
     />
     <LabelPropertyModal
-      v-if="selectedNode?.type === 'label' && propertyModalOpen"
+      v-if="selectedNode?.nodeType === 'LABEL' && propertyModalOpen"
       v-model:open="propertyModalOpen"
       :label-id="selectedNode.id"
       :mode="propertyModalMode"

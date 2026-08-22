@@ -1,3 +1,5 @@
+import http from "./http";
+
 export type LabelPropertyType =
   | "number"
   | "text"
@@ -41,31 +43,43 @@ export type LabelPropertyUpdate = Partial<
   Omit<LabelProperty, "id" | "labelId">
 >;
 
-type LabelTreeNodeBase = {
+type LegacyLabelTreeNodeBase = {
   pid: string | number | null;
   id: string | number;
   name: string;
   description: string;
 };
 
-export type LabelGroupTreeNode = LabelTreeNodeBase & {
+export type LabelGroupTreeNode = LegacyLabelTreeNodeBase & {
   type: "group";
 };
 
-export type LabelTreeLeafNode = LabelTreeNodeBase & {
+export type LabelTreeLeafNode = LegacyLabelTreeNodeBase & {
   type: "label";
 };
 
-export type LabelTreeNode = LabelGroupTreeNode | LabelTreeLeafNode;
+export type LegacyLabelTreeNode = LabelGroupTreeNode | LabelTreeLeafNode;
+
+export type LabelTreeNodeType = "GROUP" | "LABEL";
+
+export type LabelTreeNode = {
+  id: number;
+  parentId: number;
+  nodeType: LabelTreeNodeType;
+  nodeName: string;
+  nodeDescription: string | null;
+  sortOrder: number;
+  children: LabelTreeNode[];
+};
 
 export type LabelTreeNodeInput =
   | Omit<LabelGroupTreeNode, "id">
   | Omit<LabelTreeLeafNode, "id">;
 
-export type LabelTreeNodeUpdate = Partial<Omit<LabelTreeNodeBase, "id">>;
+export type LabelTreeNodeUpdate = Partial<Omit<LegacyLabelTreeNodeBase, "id">>;
 
 // 后端协议未确定前，使用模块内扁平数据模拟服务端标签树数据源。
-let mockLabelTreeNodes: LabelTreeNode[] = [
+let mockLabelTreeNodes: LegacyLabelTreeNode[] = [
   {
     pid: null,
     id: 101,
@@ -164,7 +178,7 @@ function cloneLabelProperty(property: LabelProperty): LabelProperty {
 }
 
 /** 复制标签树节点，隔离 mock 数据源与业务调用方。 */
-function cloneLabelTreeNode(node: LabelTreeNode): LabelTreeNode {
+function cloneLabelTreeNode(node: LegacyLabelTreeNode): LegacyLabelTreeNode {
   return { ...node };
 }
 
@@ -254,16 +268,108 @@ function normalizeLabelProperty(property: LabelProperty): LabelProperty {
   return normalizedProperty;
 }
 
-/** 查询全部标签树节点，返回深层副本避免调用方修改 API 层数据。 */
-export async function getLabelTreeNodeListApi(): Promise<LabelTreeNode[]> {
-  return mockLabelTreeNodes.map(cloneLabelTreeNode);
+type LabelApiResponse<T> = {
+  code: string;
+  message: string;
+  data: T;
+};
+
+type BackendValueType =
+  | "NUMBER"
+  | "TEXT"
+  | "DATE"
+  | "BOOLEAN"
+  | "ENUM"
+  | "JSON";
+type LabelDetailAttribute = {
+  id: number;
+  attributeName: string;
+  config: {
+    valueType: BackendValueType;
+    defaultValue: LabelPropertyValue;
+    readOnly: boolean;
+    required: boolean;
+    constraint?: {
+      min?: number | null;
+      max?: number | null;
+      unit?: string | null;
+      options?: Array<string | number> | null;
+    } | null;
+  };
+  attributeDescription: string | null;
+};
+type LabelDetail = {
+  id: number;
+  labelName: string;
+  labelDescription: string | null;
+  attributes: LabelDetailAttribute[];
+};
+
+/** 将后端标签属性转换为规则条件面板使用的属性模型。 */
+function mapDetailAttribute(
+  attribute: LabelDetailAttribute,
+  labelId: number,
+): LabelProperty {
+  const { config } = attribute;
+  const typeMap: Record<BackendValueType, LabelPropertyType> = {
+    NUMBER: "number",
+    TEXT: "text",
+    DATE: "date",
+    BOOLEAN: "boolean",
+    ENUM: "enum",
+    JSON: "json",
+  };
+  return {
+    id: attribute.id,
+    labelId,
+    name: attribute.attributeName,
+    description: attribute.attributeDescription ?? undefined,
+    type: typeMap[config.valueType],
+    defaultValue: config.defaultValue,
+    readonly: config.readOnly,
+    required: config.required,
+    min: config.constraint?.min ?? undefined,
+    max: config.constraint?.max ?? undefined,
+    unit: config.constraint?.unit ?? undefined,
+    options: config.constraint?.options?.map((value) => ({
+      value,
+      label: String(value),
+    })),
+  };
+}
+
+/** 查询标签详情并转换其属性，供规则中心条件编辑使用。 */
+export async function getLabelDetailApi(
+  labelId: string | number,
+): Promise<LabelApiResponse<LabelProperty[]>> {
+  const response = await http.get<LabelApiResponse<LabelDetail>>(
+    `/labels/${labelId}`,
+  );
+  return {
+    ...response.data,
+    data:
+      response.data.data?.attributes?.map((attribute) =>
+        mapDetailAttribute(attribute, Number(labelId)),
+      ) ?? null,
+  };
+}
+
+/** 查询后端标签树，返回统一响应供 Store 判断业务码和空数据。 */
+export async function getLabelTreeNodeListApi(): Promise<
+  LabelApiResponse<LabelTreeNode[] | null>
+> {
+  const response =
+    await http.get<LabelApiResponse<LabelTreeNode[] | null>>(
+      "/label-nodes/tree",
+    );
+  return response.data;
 }
 
 /** 新增节点，并返回与 mock 数据源隔离的节点副本。 */
 export async function createLabelTreeNodeApi(
   input: LabelTreeNodeInput,
-): Promise<LabelTreeNode> {
-  const nodeData: LabelTreeNode = {
+): Promise<LegacyLabelTreeNode> {
+  const nodeData: LegacyLabelTreeNode = {
     id: `label-node-${Date.now()}-${mockLabelTreeNodes.length}`,
     ...input,
   };
@@ -278,7 +384,7 @@ export async function createLabelTreeNodeApi(
 export async function updateLabelTreeNodeApi(
   id: string | number,
   input: LabelTreeNodeUpdate,
-): Promise<LabelTreeNode> {
+): Promise<LegacyLabelTreeNode> {
   const index = mockLabelTreeNodes.findIndex((node) => node.id === id);
 
   if (index < 0) {

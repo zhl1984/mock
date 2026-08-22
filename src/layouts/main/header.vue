@@ -61,8 +61,9 @@ async function handleLogout() {
   try {
     await logoutApi();
     userStore.clearSession();
-    clearUserRoutes();
     await router.replace("/login");
+    // 先离开当前业务路由，再移除动态路由，避免当前地址瞬间失配触发路由警告。
+    clearUserRoutes();
   } catch {
     // HTTP 层已经展示请求错误，保留当前会话和页面供用户重试。
     return;

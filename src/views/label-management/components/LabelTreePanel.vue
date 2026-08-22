@@ -56,13 +56,13 @@ const updateTreeData = throttle((value: string) => {
 
   const nextExpandedKeys: LabelNodeId[] = [];
   currentTreeData.value = deepFilter(labelStore.tree, (item) => {
-    const matches = item.name.toLocaleLowerCase("zh-CN").includes(text);
+    const matches = item.nodeName.toLocaleLowerCase("zh-CN").includes(text);
     const keepNode =
-      item.type === "label"
+      item.nodeType === "LABEL"
         ? matches
         : (item.children?.length ?? 0) > 0 || matches;
 
-    if (keepNode && item.type === "group") {
+    if (keepNode && item.nodeType === "GROUP") {
       nextExpandedKeys.push(item.id);
     }
 
@@ -88,7 +88,7 @@ async function initializePanel(): Promise<void> {
   loadFailed.value = false;
 
   try {
-    await labelStore.initialize();
+    await labelStore.refresh();
   } catch {
     loadFailed.value = true;
   }
@@ -138,7 +138,7 @@ function handleOpenCreateLabel(): void {
 
 /** 打开与节点类型匹配的编辑弹窗，节点类型在编辑期间保持不变。 */
 function handleEditNode(node: LabelTreeStoreNode): void {
-  if (node.type === "group") {
+  if (node.nodeType === "GROUP") {
     groupModalMode.value = "edit";
     groupModalNodeId.value = node.id;
     groupModalVisible.value = true;
@@ -155,11 +155,12 @@ function handleGroupSaved(node: LabelGroupTreeNode): void {
   keyword.value = "";
   currentTreeData.value = labelStore.tree;
   const savedPath = labelStore.mapping.get(node.id)?.path;
+  const parentId = "parentId" in node ? node.parentId : node.pid;
   const parentPath = savedPath
     ? savedPath.slice(0, -1)
-    : node.pid === null
+    : parentId === 0 || parentId === null
       ? []
-      : (labelStore.mapping.get(node.pid)?.path ?? []);
+      : (labelStore.mapping.get(parentId)?.path ?? []);
 
   expandedKeys.value = Array.from(
     new Set([...expandedKeys.value, ...parentPath]),
@@ -173,11 +174,12 @@ function handleLabelSaved(node: LabelTreeLeafNode): void {
   keyword.value = "";
   currentTreeData.value = labelStore.tree;
   const savedPath = labelStore.mapping.get(node.id)?.path;
+  const parentId = "parentId" in node ? node.parentId : node.pid;
   const parentPath = savedPath
     ? savedPath.slice(0, -1)
-    : node.pid === null
+    : parentId === 0 || parentId === null
       ? []
-      : (labelStore.mapping.get(node.pid)?.path ?? []);
+      : (labelStore.mapping.get(parentId)?.path ?? []);
 
   expandedKeys.value = Array.from(
     new Set([...expandedKeys.value, ...parentPath]),
@@ -190,8 +192,8 @@ function handleLabelSaved(node: LabelTreeLeafNode): void {
 function containsDescendantLabel(node: LabelTreeStoreNode): boolean {
   return (node.children ?? []).some(
     (child) =>
-      child.type === "label" ||
-      (child.type === "group" && containsDescendantLabel(child)),
+      child.nodeType === "LABEL" ||
+      (child.nodeType === "GROUP" && containsDescendantLabel(child)),
   );
 }
 
@@ -207,20 +209,20 @@ async function deleteNode(node: LabelTreeStoreNode): Promise<void> {
 
 /** 按节点类型和分组后代内容选择警告、确认或直接级联删除。 */
 function handleDeleteNode(node: LabelTreeStoreNode): void {
-  if (node.type === "group" && containsDescendantLabel(node)) {
+  if (node.nodeType === "GROUP" && containsDescendantLabel(node)) {
     message.warning(
-      t("labelManagement.delete.groupContainsLabel", { name: node.name }),
+      t("labelManagement.delete.groupContainsLabel", { name: node.nodeName }),
     );
     return;
   }
 
   // 纯分组子树不包含业务标签，按确认规则直接级联清理。
-  if (node.type === "group" && (node.children?.length ?? 0) > 0) {
+  if (node.nodeType === "GROUP" && (node.children?.length ?? 0) > 0) {
     void deleteNode(node);
     return;
   }
 
-  const isLabel = node.type === "label";
+  const isLabel = node.nodeType === "LABEL";
   Modal.confirm({
     cancelText: t("labelManagement.delete.actions.cancel"),
     centered: true,
@@ -228,7 +230,7 @@ function handleDeleteNode(node: LabelTreeStoreNode): void {
       isLabel
         ? "labelManagement.delete.confirmLabel"
         : "labelManagement.delete.confirmGroup",
-      { name: node.name },
+      { name: node.nodeName },
     ),
     icon: h(ExclamationCircleOutlined),
     okText: t("labelManagement.delete.actions.submit"),
@@ -268,8 +270,6 @@ watch(
 );
 
 onBeforeUnmount(() => updateTreeData.cancel());
-
-void initializePanel();
 </script>
 
 <template>
@@ -348,7 +348,7 @@ void initializePanel();
         v-model:selected-keys="selectedKeys"
         block-node
         class="ltp-tree"
-        :field-names="{ key: 'id', title: 'name', children: 'children' }"
+        :field-names="{ key: 'id', title: 'nodeName', children: 'children' }"
         :tree-data="currentTreeData"
         @expand="handleExpand"
         @select="handleSelect"
