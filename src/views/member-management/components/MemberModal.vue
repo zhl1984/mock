@@ -75,14 +75,15 @@ const groupDisabled = computed(
   () => isDetail.value || form.role === "admin" || form.role === "manager",
 );
 
-/** 将成员数据映射为表单展示值，详情模式使用角色摘要作为职责说明。 */
+/** 将成员数据映射为表单展示值，详情模式使用掩码密码和角色摘要。 */
 function fillForm(member: MemberRecord | null): void {
   Object.assign(
     form,
     member
       ? {
           ...member,
-          password: "",
+          // 详情页不返回真实密码，用固定掩码表示账号已设置密码。
+          password: "********",
           responsibility: t(
             `memberManagement.roles.${member.role}.description`,
           ),
