@@ -62,6 +62,13 @@ export default {
     loading: {
       tip: "加载中...",
     },
+    table: {
+      empty: "暂无数据",
+      columnManager: {
+        title: "字段管理",
+        reset: "恢复默认",
+      },
+    },
   },
   datasetManagement: {
     eyebrow: "项目生产",

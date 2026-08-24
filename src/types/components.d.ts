@@ -52,9 +52,12 @@ declare module 'vue' {
     ATooltip: typeof import('ant-design-vue/es')['Tooltip']
     ATree: typeof import('ant-design-vue/es')['Tree']
     AUpload: typeof import('ant-design-vue/es')['Upload']
+    ColumnManager: typeof import('./../components/Table/ColumnManager.vue')['default']
+    DmFilterDropdown: typeof import('./../components/Table/filters/DmFilterDropdown.vue')['default']
     IconFont: typeof import('./../components/IconFont.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    Table: typeof import('./../components/Table/index.vue')['default']
     Watermark: typeof import('./../components/Watermark.vue')['default']
   }
 }

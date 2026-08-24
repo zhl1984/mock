@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { computed, h, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, Modal, type TableColumnsType } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 import {
-  DeleteOutlined,
-  EditOutlined,
   ExclamationCircleOutlined,
-  EyeOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -18,6 +15,7 @@ import {
 } from "@/api/rule";
 import { useRuleStore } from "@/stores/rule";
 import utils from "@/utils";
+import type { DmTableColumn } from "@/components/Table/types";
 import RuleModal from "./components/RuleModal.vue";
 import type { RuleModalMode } from "./components/RuleModal.vue";
 type RuleRecord = RuleListItem;
@@ -26,8 +24,6 @@ const { t } = useI18n();
 const ruleStore = useRuleStore();
 const searchText = ref("");
 const filteredRules = ref<RuleRecord[]>([]);
-const currentPage = ref(1);
-const pageSize = 10;
 const modalOpen = ref(false);
 const modalMode = ref<RuleModalMode>("create");
 const activeRule = ref<Rule>();
@@ -80,17 +76,11 @@ function filterRules(keyword: string): RuleRecord[] {
     ].some((value) => value?.toLocaleLowerCase().includes(keyword)),
   );
 }
-const rules = computed(() => {
-  const start = (currentPage.value - 1) * pageSize;
-  return filteredRules.value.slice(start, start + pageSize);
-});
-
-/** 搜索输入防抖后直接更新过滤集合并回到第一页。 */
+/** 搜索输入防抖后更新过滤集合，分页重置由 AppTable 统一处理。 */
 const handleSearchInput = utils.debounce(() => {
   filteredRules.value = filterRules(
     searchText.value.trim().toLocaleLowerCase(),
   );
-  currentPage.value = 1;
 }, 100);
 
 watch(
@@ -103,11 +93,6 @@ watch(
   { immediate: true },
 );
 
-/** 切换页码时保留当前关键词并切换本地分页切片。 */
-function handlePageChange(page: number): void {
-  currentPage.value = page;
-}
-
 /** 打开规则删除确认框，接口成功后刷新规则 Store。 */
 function handleDeleteRule(rule: RuleRecord): void {
   Modal.confirm({
@@ -119,8 +104,6 @@ function handleDeleteRule(rule: RuleRecord): void {
     okType: "danger",
     centered: true,
     async onOk() {
-      const shouldGoPreviousPage =
-        currentPage.value > 1 && rules.value.length === 1;
       try {
         const response = await deleteRuleApi(rule.id);
         if (response.code !== "0") throw new Error(response.message);
@@ -132,17 +115,17 @@ function handleDeleteRule(rule: RuleRecord): void {
         );
         return;
       }
-      if (shouldGoPreviousPage) currentPage.value -= 1;
       await ruleStore.refresh();
     },
   });
 }
 
-const columns = computed<TableColumnsType<RuleRecord>>(() => [
+const columns = computed<DmTableColumn<RuleRecord>[]>(() => [
   {
     title: t("ruleCenter.table.rule"),
     key: "rule",
     dataIndex: "ruleName",
+    fixed: "left",
     width: 280,
   },
   {
@@ -161,7 +144,7 @@ const columns = computed<TableColumnsType<RuleRecord>>(() => [
     key: "actions",
     className: "table-actions-cell",
     fixed: "right",
-    width: 148,
+    width: 140,
   },
 ]);
 
@@ -172,39 +155,31 @@ onUnmounted(() => {
 
 <template>
   <main class="rule-center-page">
-    <a-card class="rule-center-summary" :bordered="false">
-      <div class="rc-summary flex-between gap-24">
-        <div>
-          <div class="rc-category">{{ t("ruleCenter.category") }}</div>
-          <h1 class="rc-title">{{ t("ruleCenter.title") }}</h1>
-          <p class="rc-description">{{ t("ruleCenter.description") }}</p>
-        </div>
-        <a-button type="primary" @click="handleCreate">
-          <template #icon><PlusOutlined /></template>
-          {{ t("ruleCenter.actions.create") }}
-        </a-button>
-      </div>
-    </a-card>
-
-    <a-card class="rule-center-data m-t-16" :bordered="false">
-      <a-input
-        v-model:value="searchText"
-        class="rc-search m-b-12"
-        :placeholder="t('ruleCenter.searchPlaceholder')"
-        allow-clear
-        @input="handleSearchInput"
-      >
-        <template #prefix><SearchOutlined /></template>
-      </a-input>
-
-      <a-table
+    <a-card class="rule-center-data" :bordered="false">
+      <DmAppTable
         row-key="id"
+        :table-title="t('ruleCenter.title')"
         :columns="columns"
-        :data-source="rules"
-        :pagination="false"
+        :data-source="filteredRules"
         :loading="ruleStore.status === 'loading'"
         :scroll="{ x: 1040 }"
       >
+        <template #titleTool>
+          <a-input
+            v-model:value="searchText"
+            class="rc-search"
+            :placeholder="t('ruleCenter.searchPlaceholder')"
+            size="large"
+            allow-clear
+            @input="handleSearchInput"
+          >
+            <template #prefix><SearchOutlined /></template>
+          </a-input>
+          <a-button type="primary" size="large" @click="handleCreate">
+            <template #icon><PlusOutlined /></template>
+            {{ t("ruleCenter.actions.create") }}
+          </a-button>
+        </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'rule'">
             <strong class="rc-rule-name">{{ record.ruleName }}</strong>
@@ -215,49 +190,29 @@ onUnmounted(() => {
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <a-tooltip :title="t('ruleCenter.actions.view')">
-                <a-button
-                  :aria-label="t('ruleCenter.actions.view')"
-                  @click="handleOpenRule(record as RuleRecord, 'view')"
-                  ><template #icon><EyeOutlined /></template
-                ></a-button>
-              </a-tooltip>
-              <a-tooltip :title="t('ruleCenter.actions.edit')">
-                <a-button
-                  :aria-label="t('ruleCenter.actions.edit')"
-                  @click="handleOpenRule(record as RuleRecord, 'edit')"
-                  ><template #icon><EditOutlined /></template
-                ></a-button>
-              </a-tooltip>
-              <a-tooltip :title="t('ruleCenter.actions.delete')">
-                <a-button
-                  danger
-                  :aria-label="t('ruleCenter.actions.delete')"
-                  @click="handleDeleteRule(record as RuleRecord)"
-                  ><template #icon><DeleteOutlined /></template
-                ></a-button>
-              </a-tooltip>
+              <a-button
+                type="link"
+                @click="handleOpenRule(record as RuleRecord, 'view')"
+              >
+                {{ t("ruleCenter.actions.view") }}
+              </a-button>
+              <a-button
+                type="link"
+                @click="handleOpenRule(record as RuleRecord, 'edit')"
+              >
+                {{ t("ruleCenter.actions.edit") }}
+              </a-button>
+              <a-button
+                type="link"
+                danger
+                @click="handleDeleteRule(record as RuleRecord)"
+              >
+                {{ t("ruleCenter.actions.delete") }}
+              </a-button>
             </div>
           </template>
         </template>
-      </a-table>
-
-      <div class="rc-pagination flex justify-end pd-16">
-        <span>{{
-          t("ruleCenter.pagination", {
-            start: rules.length > 0 ? (currentPage - 1) * pageSize + 1 : 0,
-            end: (currentPage - 1) * pageSize + rules.length,
-            total: filteredRules.length,
-          })
-        }}</span>
-        <a-pagination
-          :current="currentPage"
-          :page-size="pageSize"
-          :total="filteredRules.length"
-          :show-size-changer="false"
-          @change="handlePageChange"
-        />
-      </div>
+      </DmAppTable>
     </a-card>
     <RuleModal
       v-model:open="modalOpen"
@@ -271,38 +226,22 @@ onUnmounted(() => {
 
 <style scoped lang="less">
 .rule-center-page {
-  min-height: 100%;
+  height: 100%;
   color: var(--dm-text);
 }
-.rule-center-summary,
 .rule-center-data {
+  height: 100%;
   background: var(--dm-bg-container);
 }
-.rc-summary {
-  align-items: center;
+.rule-center-data :deep(.ant-card-body) {
+  height: 100%;
 }
-.rc-category {
-  margin-bottom: 8px;
-  color: var(--dm-primary);
-  font-size: 0.12rem;
-  font-weight: 600;
-}
-.rc-title {
-  margin: 0;
-  color: var(--dm-text);
-  font-size: 0.28rem;
-  line-height: 1.35;
-}
-.rc-description,
 .rc-row-description,
 .rc-conditions {
   color: var(--dm-text-3);
 }
-.rc-description {
-  margin: 8px 0 0;
-}
 .rc-search {
-  width: min(5.2rem, 100%);
+  width: max(15vw, 300px);
 }
 .rc-rule-name,
 .rc-row-description {
@@ -318,20 +257,5 @@ onUnmounted(() => {
 .rc-conditions {
   display: block;
   line-height: 1.5;
-}
-.rc-pagination {
-  align-items: center;
-  gap: 20px;
-  border-top: 1px solid var(--dm-border-2);
-  color: var(--dm-text-2);
-}
-@media (width <= 48rem) {
-  .rc-summary {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .rc-summary :deep(.ant-btn) {
-    width: 100%;
-  }
 }
 </style>
