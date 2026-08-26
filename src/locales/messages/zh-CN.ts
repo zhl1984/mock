@@ -4,27 +4,16 @@ export default {
     subtitle: "SHUNCHANG",
   },
   login: {
-    brand: "顺昌标注平台",
-    brandSubtitle: "智能数据生产平台",
     copyright: "© 2026 顺昌标注平台",
-    title: "账号登录",
-    description: "登录顺昌智能数据生产平台，开启高质量多模态标注与模型闭环。",
-    badge: "AI 原生 · 多模态融合 · 数据闭环",
-    heroTitle: "让感知数据\n流动起来",
-    heroDescription:
-      "面向自动驾驶与机器人场景的 AI 标注工作台，融合点云、图像、模型辅助与预标注任务分发。",
-    metrics: {
-      collaboration: "实时协同",
-      annotationTasks: "标注任务",
-      qualityLoop: "质量闭环",
-    },
-    accountLabel: "账号 / 邮箱",
-    accountPlaceholder: "请输入账号或邮箱",
+    platformName: "顺昌标注平台",
+    title: "欢迎登录",
+    accountLabel: "账号",
+    accountPlaceholder: "请输入账号",
     passwordLabel: "密码",
     passwordPlaceholder: "请输入密码",
-    submit: "进入顺昌标注平台",
+    submit: "登录",
     validation: {
-      credentialsRequired: "请输入账号或邮箱和密码",
+      credentialsRequired: "请输入账号和密码",
     },
     errors: {
       default: "登录失败，请检查账号和密码",
@@ -67,11 +56,30 @@ export default {
     },
   },
   common: {
+    reset: "重置",
     confirm: "确定",
   },
   components: {
     loading: {
       tip: "加载中...",
+    },
+    table: {
+      empty: "暂无数据",
+      columnManager: {
+        title: "字段管理",
+        reset: "恢复默认",
+      },
+      filter: {
+        textPlaceholder: "请输入关键词",
+        numberMinPlaceholder: "最小值",
+        numberMaxPlaceholder: "最大值",
+        enumPlaceholder: "请选择",
+        datePlaceholder: "请选择日期",
+        dateStartPlaceholder: "开始日期",
+        dateEndPlaceholder: "结束日期",
+        emptyOption: "空数据",
+        includeBoundary: "包含边界",
+      },
     },
   },
   datasetManagement: {
