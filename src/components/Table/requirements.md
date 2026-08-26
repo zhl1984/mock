@@ -10,6 +10,10 @@
 
 - `mode="client"`：前端数据集执行过滤、排序和分页。
 - `mode="service"`：组件仅维护查询状态，页面通过 API 获取数据。
+- `mode` 默认使用 `client`；client 模式由组件统一执行筛选、排序和分页，service 模式仅抛出查询状态。
+- 两种模式统一通过 `filter` 事件对外通知查询变化，payload 使用 `action` 区分 `filter`、`sort` 和 `paginate`。
+- `sorter: true` 按列 `dataIndex` 执行默认排序；传入排序函数时复用调用方比较函数。
+- 不再支持 Ant Design Vue 原生查询事件；开发环境传入 `onChange`、`onFilter`、`onSort`、`onPageChange` 或 `onPaginationChange` 时抛出错误。
 
 ## 字段与展示
 

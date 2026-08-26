@@ -138,6 +138,7 @@ const columns = computed<DmTableColumn<RuleRecord>[]>(() => [
     title: t("ruleCenter.table.conditions"),
     key: "conditions",
     dataIndex: "conditionSummary",
+    minWidth: 300,
   },
   {
     title: t("ruleCenter.table.actions"),
@@ -181,14 +182,7 @@ onUnmounted(() => {
           </a-button>
         </template>
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'rule'">
-            <strong class="rc-rule-name">{{ record.ruleName }}</strong>
-            <span class="rc-row-description">{{ record.ruleDescription }}</span>
-          </template>
-          <template v-else-if="column.key === 'conditions'">
-            <span class="rc-conditions">{{ record.conditionSummary }}</span>
-          </template>
-          <template v-else-if="column.key === 'actions'">
+          <template v-if="column.key === 'actions'">
             <div class="table-actions">
               <a-button
                 type="link"

@@ -56,6 +56,7 @@ export default {
     },
   },
   common: {
+    reset: "重置",
     confirm: "确定",
   },
   components: {
@@ -67,6 +68,17 @@ export default {
       columnManager: {
         title: "字段管理",
         reset: "恢复默认",
+      },
+      filter: {
+        textPlaceholder: "请输入关键词",
+        numberMinPlaceholder: "最小值",
+        numberMaxPlaceholder: "最大值",
+        enumPlaceholder: "请选择",
+        datePlaceholder: "请选择日期",
+        dateStartPlaceholder: "开始日期",
+        dateEndPlaceholder: "结束日期",
+        emptyOption: "空数据",
+        includeBoundary: "包含边界",
       },
     },
   },

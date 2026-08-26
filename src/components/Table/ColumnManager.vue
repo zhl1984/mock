@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { ref, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { /* deepEach2,  */ deepMap2 } from "@/utils/tree";
 import type { DmTableColumnManagerConfig, DmTableRuntimeColumn } from "./types";
+import APopover from "ant-design-vue/es/popover";
+import AButton from "ant-design-vue/es/button";
+import { BarsOutlined } from "@ant-design/icons-vue";
 
 type ColumnTreeNode = {
   key: string;
@@ -44,20 +47,19 @@ const checkedKeys = ref<string[]>([]);
 type FixedBoundary = { leftIndex: number; rightIndex: number };
 const fixedBoundaries = ref<Record<string, FixedBoundary>>({});
 
+const columnManagerTitle = computed(() => {
+  if (props.config && typeof props.config === "object") {
+    return props.config.title ?? t("components.table.columnManager.title");
+  }
+  return t("components.table.columnManager.title");
+});
+
 /** 生成稳定列 key，供树节点、勾选状态和拖拽定位共同使用。 */
 function getColumnKey(column: DmTableRuntimeColumn): string {
   return String(column.key ?? column.dataIndex ?? "");
 }
 
-/** 读取列的显隐值，优先使用用户在当前面板内的修改。 */
-function getColumnVisible(column: DmTableRuntimeColumn): boolean {
-  const key = getColumnKey(column);
-  if (key in visibleState.value) return visibleState.value[key];
-  return typeof column.visible === "boolean"
-    ? column.visible
-    : (column.visible?.value ?? true);
-}
-
+/** 从 client 数据源收集 enum 列选项，并与调用方显式配置的选项合并去重。 */
 /** 更新列显隐，并回写完整列树。 */
 function handleCheck(
   keys: Array<string | number> | { checked: Array<string | number> },
@@ -71,7 +73,7 @@ function handleCheck(
       column: {
         ...node.column,
         visible: node.column.fixed
-          ? getColumnVisible(node.column)
+          ? (node.column.visible ?? true)
           : selected.has(node.key),
       },
       children: node.children ? update(node.children) : undefined,
@@ -96,8 +98,6 @@ function handleDrop(info: DropInfo) {
     boundaryInsertIndex > boundary.rightIndex
   )
     return;
-  // TODO 判断是否是要放在最后一个fixed left的节点的后面，或者是第一个fixed right的节点的前面，如果是，可以放置
-  // TODO 生成新的树数据
   const siblings = sourceNode.pid
     ? nodeMap.get(sourceNode.pid)?.children
     : treeData.value;
@@ -122,7 +122,6 @@ function handleDrop(info: DropInfo) {
 function reset() {
   visibleState.value = {};
   treeData.value = cloneTree(initialTreeData.value);
-  emit("reset");
   emit("change", initialColumns.value);
 }
 
@@ -140,7 +139,7 @@ watch(
         // 更新最大深度
         const key = getColumnKey(column);
         maxTreeDepth.value = Math.max(depth, maxTreeDepth.value);
-        if (getColumnVisible(column)) {
+        if (column.visible ?? true) {
           checkedKeys.value.push(key);
         }
         if (column.fixed) {
@@ -158,10 +157,7 @@ watch(
           key,
           title: String(column.title ?? ""),
           disabled: Boolean(column.fixed),
-          disableCheckbox:
-            Boolean(column.fixed) ||
-            (typeof column.visible === "object" &&
-              !column.visible.configurable),
+          disableCheckbox: Boolean(column.fixed),
           pid: parent ? getColumnKey(parent) : undefined,
           index,
           column,
@@ -193,6 +189,8 @@ watch(
         ...column,
       }));
       initialTreeData.value = cloneTree(treeData.value);
+      // 初始化触发一次同步
+      emit("change", initialColumns.value);
     }
   },
   { immediate: true },
@@ -214,31 +212,40 @@ function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
 </script>
 
 <template>
-  <div
-    class="dm-table-column-manager"
-    :class="{ 'dm-tcm--flat': maxTreeDepth === 0 }"
-  >
-    <a-tree
-      checkable
-      draggable
-      :tree-data="treeData"
-      :checked-keys="checkedKeys"
-      @check="handleCheck"
-      @drop="handleDrop"
-    />
-    <div class="justify-end">
-      <a-button
-        v-if="
-          props.config !== false &&
-          (typeof props.config === 'boolean' ||
-            props.config.resettable !== false)
-        "
-        type="link"
-        @click="reset"
-        >{{ t("components.table.columnManager.reset") }}</a-button
+  <APopover trigger="click" placement="bottomRight">
+    <template #content>
+      <div
+        class="dm-table-column-manager"
+        :class="{ 'dm-tcm--flat': maxTreeDepth === 0 }"
       >
-    </div>
-  </div>
+        <a-tree
+          checkable
+          draggable
+          :tree-data="treeData"
+          :checked-keys="checkedKeys"
+          @check="handleCheck"
+          @drop="handleDrop"
+        />
+        <div class="justify-end">
+          <a-button
+            v-if="
+              props.config !== false &&
+              (typeof props.config === 'boolean' ||
+                props.config.resettable !== false)
+            "
+            type="link"
+            @click="reset"
+            >{{ t("components.table.columnManager.reset") }}</a-button
+          >
+        </div>
+      </div>
+    </template>
+    <a-tooltip :title="columnManagerTitle">
+      <AButton size="large" :aria-label="columnManagerTitle">
+        <template #icon><BarsOutlined /></template>
+      </AButton>
+    </a-tooltip>
+  </APopover>
 </template>
 
 <style scoped>

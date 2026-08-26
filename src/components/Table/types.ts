@@ -1,4 +1,5 @@
 import type { TablePaginationConfig, TableProps } from "ant-design-vue";
+import type { SelectValue } from "ant-design-vue/es/select";
 import type { ColumnType } from "ant-design-vue/es/table/interface";
 
 export type DmTableFilterType =
@@ -10,7 +11,7 @@ export type DmTableFilterType =
 
 export interface DmFilterOption {
   label: string;
-  value: string | number | boolean;
+  value: SelectValue;
   disabled?: boolean;
 }
 
@@ -21,19 +22,22 @@ export interface DmFilterConfig {
   multiple?: boolean;
 }
 
-/** 控制列的初始显隐以及是否允许字段管理器修改。 */
-export interface DmTableColumnVisibility {
-  value: boolean;
-  configurable: boolean;
+export interface FilterForm {
+  text?: string;
+  enum?: string | number | Array<string | number>;
+  date?: string;
+  numberMin?: number;
+  numberMax?: number;
+  dateStart?: string;
+  dateEnd?: string;
+  strict?: boolean;
 }
-
-export type DmTableColumnVisibilityValue = boolean | DmTableColumnVisibility;
 
 /** 在 Ant Design Vue 原生列配置上增加平台级显隐和筛选能力。 */
 export interface DmTableColumn<
   RecordType extends object = Record<string, unknown>,
 > extends ColumnType<RecordType> {
-  visible?: DmTableColumnVisibilityValue;
+  visible?: boolean;
   dmFilter?: DmFilterConfig;
 }
 
@@ -41,7 +45,7 @@ export interface DmTableColumn<
 export type DmTableRuntimeColumn = Record<string, unknown> & {
   key?: string | number;
   dataIndex?: string | number | readonly (string | number)[];
-  visible?: DmTableColumnVisibilityValue;
+  visible?: boolean;
   dmFilter?: DmFilterConfig;
   filterDropdown?: unknown;
   children?: DmTableRuntimeColumn[];
@@ -50,15 +54,33 @@ export type DmTableRuntimeColumn = Record<string, unknown> & {
 /** 字段管理器的表格级开关和展示配置。 */
 export interface DmTableColumnManagerConfig {
   title?: string;
-  enabled?: boolean;
   resettable?: boolean;
+}
+
+export type DmTableMode = "client" | "service";
+// export type DmTableFilterAction = "filter" | "sort" | "paginate";
+export interface DmTableQuery {
+  // action: DmTableFilterAction;
+  filters: Record<string, unknown>;
+  sorter?: {
+    field?: string;
+    order?: "ascend" | "descend";
+    columnKey?: string | number;
+  };
+  pagination: { current: number; pageSize: number };
+}
+
+export interface DmAppTableProps<
+  RecordType extends object = Record<string, unknown>,
+> {
+  columns: DmTableColumn<RecordType>[];
+  mode?: DmTableMode;
+  pagination?: boolean | TablePaginationConfig;
+  tableTitle?: string | false;
+  columnManager?: boolean | DmTableColumnManagerConfig;
 }
 
 /** 原生 Table Props 加上平台标题、列显隐和字段管理器配置。 */
 export type DmTableProps<RecordType extends object = Record<string, unknown>> =
-  Omit<TableProps<RecordType>, "columns" | "pagination"> & {
-    columns: DmTableColumn<RecordType>[];
-    pagination?: boolean | TablePaginationConfig;
-    tableTitle?: string | false;
-    columnManager?: boolean | DmTableColumnManagerConfig;
-  };
+  Omit<TableProps<RecordType>, "columns" | "pagination"> &
+    DmAppTableProps<RecordType>;
