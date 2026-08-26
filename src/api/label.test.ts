@@ -1,359 +1,214 @@
-﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const httpMocks = vi.hoisted(() => ({
+  delete: vi.fn(),
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+}));
+
+vi.mock("@/api/http", () => ({ default: httpMocks }));
+
+import {
+  createLabelPropertyApi,
+  createLabelTreeNodeApi,
+  deleteLabelPropertyApi,
+  deleteLabelTreeNodeApi,
+  getLabelDetailApi,
+  saveLabelPropertyToolBindingsApi,
+  updateLabelPropertyApi,
+  updateLabelTreeNodeApi,
+  type LabelAttributeInput,
+  type LabelTreeNodeInput,
+} from "@/api/label";
+
+const backendNode = {
+  id: 12,
+  parentId: 0,
+  nodeType: "LABEL" as const,
+  nodeName: "肺结节",
+  nodeDescription: null,
+  sortOrder: 1,
+  children: [],
+};
+
+const backendDetail = {
+  id: 12,
+  labelName: "肺结节",
+  labelDescription: null,
+  attributes: [
+    {
+      id: 101,
+      attributeName: "长径",
+      config: {
+        valueType: "NUMBER" as const,
+        defaultValue: 10,
+        readOnly: false,
+        required: true,
+        constraint: { min: 0, max: null, unit: "mm" },
+      },
+      attributeDescription: "最长径",
+      sortOrder: 1,
+      toolBindings: [
+        {
+          toolCode: "bbox",
+          toolName: "BBox",
+          toolDescription: null,
+          toolPropertyCode: "long_diameter",
+          toolPropertyName: "长径",
+        },
+      ],
+    },
+  ],
+};
 
 beforeEach(() => {
-  vi.resetModules();
+  Object.values(httpMocks).forEach((mock) => mock.mockReset());
 });
 
-/** 每个测试重新加载模块，避免可变 mock 数据在用例之间相互污染。 */
-async function loadLabelApi() {
-  return import("@/api/label");
-}
-
-describe("label tree node mock API", () => {
-  it("creates labels without a color field", async () => {
-    const { createLabelTreeNodeApi } = await loadLabelApi();
-    const created = await createLabelTreeNodeApi({
-      pid: null,
-      type: "label",
-      name: "无颜色标签",
-      code: "DEFAULT_COLOR_LABEL",
-      description: "验证标签不包含颜色字段",
+describe("label node API", () => {
+  it("creates a node with the documented request body", async () => {
+    httpMocks.post.mockResolvedValue({
+      data: { code: "0", message: "success", data: backendNode },
     });
+    const input: LabelTreeNodeInput = {
+      parentId: 0,
+      nodeType: "LABEL",
+      nodeName: "肺结节",
+      nodeDescription: null,
+    };
 
-    expect(created).not.toHaveProperty("color");
-    expect(created).not.toHaveProperty("tools");
+    const result = await createLabelTreeNodeApi(input);
+
+    expect(httpMocks.post).toHaveBeenCalledWith("/label-nodes", input);
+    expect(result).toEqual(backendNode);
   });
 
-  it("creates a group without requiring label-only fields", async () => {
-    const { createLabelTreeNodeApi } = await loadLabelApi();
-    const created = await createLabelTreeNodeApi({
-      pid: null,
-      type: "group",
-      name: "测试分组",
-      description: "仅包含分组字段",
+  it("updates a node with all required fields", async () => {
+    httpMocks.put.mockResolvedValue({
+      data: { code: "0", message: "success", data: backendNode },
     });
+    const input: LabelTreeNodeInput = {
+      parentId: 0,
+      nodeType: "LABEL",
+      nodeName: "肺结节",
+      nodeDescription: null,
+    };
 
-    expect(created).toMatchObject({ type: "group", name: "测试分组" });
-    expect(created).not.toHaveProperty("code");
-    expect(created).not.toHaveProperty("color");
-    expect(created).not.toHaveProperty("tools");
-    expect(created).not.toHaveProperty("props");
+    await updateLabelTreeNodeApi(12, input);
+
+    expect(httpMocks.put).toHaveBeenCalledWith("/label-nodes/12", input);
   });
 
-  it("updates editable fields while preserving id and type", async () => {
-    const { createLabelTreeNodeApi, updateLabelTreeNodeApi } =
-      await loadLabelApi();
-    const created = await createLabelTreeNodeApi({
-      pid: null,
-      type: "label",
-      name: "更新前",
-      code: "BEFORE_UPDATE",
-      description: "更新前描述",
-    });
-    const updated = await updateLabelTreeNodeApi(created.id, {
-      name: "更新后",
-      code: "AFTER_UPDATE",
+  it("deletes a node and validates the business code", async () => {
+    httpMocks.delete.mockResolvedValue({
+      data: { code: "0", message: "success", data: null },
     });
 
-    expect(updated).toMatchObject({
-      id: created.id,
-      type: "label",
-      name: "更新后",
-      code: "AFTER_UPDATE",
-    });
-  });
+    await deleteLabelTreeNodeApi(12);
 
-  it("deletes labels and empty groups", async () => {
-    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
-      await loadLabelApi();
-    const label = await createLabelTreeNodeApi({
-      pid: null,
-      type: "label",
-      name: "待删除标签",
-      code: "DELETE_LABEL",
-      description: "",
-    });
-    const group = await createLabelTreeNodeApi({
-      pid: null,
-      type: "group",
-      name: "待删除空分组",
-      description: "",
-    });
-
-    await deleteLabelTreeNodeApi(label.id);
-    await deleteLabelTreeNodeApi(group.id);
-
-    await expect(deleteLabelTreeNodeApi(label.id)).rejects.toThrow(
-      `Label tree node not found: ${String(label.id)}`,
-    );
-    await expect(deleteLabelTreeNodeApi(group.id)).rejects.toThrow(
-      `Label tree node not found: ${String(group.id)}`,
-    );
-  });
-
-  it("cascades deletion through a group-only subtree", async () => {
-    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
-      await loadLabelApi();
-    const root = await createLabelTreeNodeApi({
-      pid: null,
-      type: "group",
-      name: "待删除根分组",
-      description: "",
-    });
-    const child = await createLabelTreeNodeApi({
-      pid: root.id,
-      type: "group",
-      name: "待删除子分组",
-      description: "",
-    });
-
-    await deleteLabelTreeNodeApi(root.id);
-
-    await expect(deleteLabelTreeNodeApi(root.id)).rejects.toThrow(
-      `Label tree node not found: ${String(root.id)}`,
-    );
-    await expect(deleteLabelTreeNodeApi(child.id)).rejects.toThrow(
-      `Label tree node not found: ${String(child.id)}`,
-    );
-  });
-
-  it("rejects deletion when a group subtree contains a label", async () => {
-    const { createLabelTreeNodeApi, deleteLabelTreeNodeApi } =
-      await loadLabelApi();
-    const root = await createLabelTreeNodeApi({
-      pid: null,
-      type: "group",
-      name: "包含标签的根分组",
-      description: "",
-    });
-    const child = await createLabelTreeNodeApi({
-      pid: root.id,
-      type: "group",
-      name: "包含标签的子分组",
-      description: "",
-    });
-    await createLabelTreeNodeApi({
-      pid: child.id,
-      type: "label",
-      name: "后代标签",
-      code: "CHILD_LABEL",
-      description: "",
-    });
-
-    await expect(deleteLabelTreeNodeApi(root.id)).rejects.toThrow(
-      `Label group contains labels: ${String(root.id)}`,
-    );
-  });
-
-  it("throws explicit errors for missing update and delete targets", async () => {
-    const { deleteLabelTreeNodeApi, updateLabelTreeNodeApi } =
-      await loadLabelApi();
-
-    await expect(
-      updateLabelTreeNodeApi("missing", { name: "不存在" }),
-    ).rejects.toThrow("Label tree node not found: missing");
-    await expect(deleteLabelTreeNodeApi("missing")).rejects.toThrow(
-      "Label tree node not found: missing",
-    );
+    expect(httpMocks.delete).toHaveBeenCalledWith("/label-nodes/12");
   });
 });
 
-describe("label property mock API", () => {
-  it("keeps properties separate from tree nodes and queries only the target label", async () => {
-    const { getLabelPropertyListApi } = await loadLabelApi();
-    const properties = await getLabelPropertyListApi(1);
+describe("label property API", () => {
+  it("returns the documented label detail without renaming attribute fields", async () => {
+    httpMocks.get.mockResolvedValue({
+      data: { code: "0", message: "success", data: backendDetail },
+    });
 
-    expect(properties.length).toBeGreaterThan(0);
-    expect(properties.every((property) => property.labelId === 1)).toBe(true);
-    expect(await getLabelPropertyListApi(2)).toEqual([]);
+    const result = await getLabelDetailApi(12);
+
+    expect(httpMocks.get).toHaveBeenCalledWith("/labels/12");
+    expect(result).toEqual(backendDetail);
   });
 
-  it("returns deep-cloned properties including nested enum options", async () => {
-    const { getLabelPropertyListApi } = await loadLabelApi();
-    const firstResult = await getLabelPropertyListApi(1);
-    const enumProperty = firstResult.find(
-      (property) => property.type === "enum",
+  it("creates an attribute by converting the frontend input", async () => {
+    httpMocks.post.mockResolvedValue({
+      data: { code: "0", message: "success", data: backendDetail },
+    });
+    const input: LabelAttributeInput = {
+      attributeName: "长径",
+      attributeDescription: "最长径",
+      config: {
+        valueType: "NUMBER",
+        defaultValue: 10,
+        readOnly: false,
+        required: true,
+        constraint: { min: 0, max: null, unit: "mm" },
+      },
+    };
+
+    const result = await createLabelPropertyApi(12, input);
+
+    expect(httpMocks.post).toHaveBeenCalledWith("/labels/12/attributes", {
+      attributeName: "长径",
+      attributeDescription: "最长径",
+      config: {
+        valueType: "NUMBER",
+        defaultValue: 10,
+        readOnly: false,
+        required: true,
+        constraint: { min: 0, max: null, unit: "mm" },
+      },
+    });
+    expect(result).toEqual(backendDetail);
+  });
+
+  it("updates and deletes an attribute using both documented path IDs", async () => {
+    httpMocks.put.mockResolvedValue({
+      data: { code: "0", message: "success", data: backendDetail },
+    });
+    httpMocks.delete.mockResolvedValue({
+      data: { code: "0", message: "success", data: null },
+    });
+    const input: LabelAttributeInput = {
+      attributeName: "长径",
+      attributeDescription: null,
+      config: {
+        valueType: "NUMBER",
+        defaultValue: null,
+        readOnly: false,
+        required: false,
+        constraint: { min: null, max: null, unit: null },
+      },
+    };
+
+    await updateLabelPropertyApi(12, 101, input);
+    await deleteLabelPropertyApi(12, 101);
+
+    expect(httpMocks.put).toHaveBeenCalledWith(
+      "/labels/12/attributes/101",
+      expect.objectContaining({ attributeName: "长径" }),
     );
+    expect(httpMocks.delete).toHaveBeenCalledWith("/labels/12/attributes/101");
+  });
 
-    if (!enumProperty?.options?.[0]) {
-      throw new Error("Expected mock enum property options");
-    }
+  it("replaces tool bindings with the documented snapshot fields", async () => {
+    httpMocks.put.mockResolvedValue({
+      data: { code: "0", message: "success", data: backendDetail },
+    });
+    const bindings = backendDetail.attributes[0].toolBindings;
 
-    enumProperty.name = "changed outside API";
-    enumProperty.options[0].label = "changed option";
+    const result = await saveLabelPropertyToolBindingsApi(12, 101, bindings);
 
-    const secondResult = await getLabelPropertyListApi(1);
-    const sameProperty = secondResult.find(
-      (property) => property.id === enumProperty.id,
+    expect(httpMocks.put).toHaveBeenCalledWith(
+      "/labels/12/attributes/101/tool-bindings",
+      { bindings },
     );
-
-    expect(sameProperty?.name).not.toBe("changed outside API");
-    expect(sameProperty?.options?.[0].label).not.toBe("changed option");
+    expect(result).toEqual(backendDetail);
   });
 
-  it("creates properties with generated IDs and normalized enum options", async () => {
-    const { createLabelPropertyApi } = await loadLabelApi();
-    const created = await createLabelPropertyApi({
-      labelId: 2,
-      name: "风险等级",
-      description: "枚举选项规范化测试",
-      type: "enum",
-      defaultValue: "medium",
-      readonly: false,
-      required: true,
-      min: 1,
-      max: 5,
-      unit: "级",
-      options: [
-        { value: 1 },
-        { label: "中风险" },
-        { value: "high", label: "高风险", description: "显式选项" },
-        {},
-      ],
-      optionsMultiple: false,
-    });
+  it("rejects non-zero business codes and missing success data", async () => {
+    httpMocks.get
+      .mockResolvedValueOnce({
+        data: { code: "409", message: "标签不存在", data: null },
+      })
+      .mockResolvedValueOnce({
+        data: { code: "0", message: "success", data: null },
+      });
 
-    expect(created.id).toBeTruthy();
-    expect(created.options).toEqual([
-      { value: 1, label: "1" },
-      { value: "中风险", label: "中风险" },
-      { value: "high", label: "高风险", description: "显式选项" },
-    ]);
-    expect(created).not.toHaveProperty("min");
-    expect(created).not.toHaveProperty("max");
-    expect(created).not.toHaveProperty("unit");
-  });
-
-  it("preserves labelId while switching types and clearing irrelevant fields", async () => {
-    const { createLabelPropertyApi, updateLabelPropertyApi } =
-      await loadLabelApi();
-    const created = await createLabelPropertyApi({
-      labelId: 2,
-      name: "尺寸",
-      type: "number",
-      defaultValue: 1,
-      readonly: false,
-      required: false,
-      min: 0,
-      max: 10,
-      unit: "mm",
-      options: [{ value: "unused", label: "无效选项" }],
-      optionsMultiple: true,
-    });
-
-    expect(created).toMatchObject({ min: 0, max: 10, unit: "mm" });
-    expect(created).not.toHaveProperty("options");
-    expect(created).not.toHaveProperty("optionsMultiple");
-
-    const enumUpdated = await updateLabelPropertyApi(created.id, {
-      type: "enum",
-      defaultValue: ["small"],
-      min: 2,
-      max: 8,
-      unit: "cm",
-      options: [{ value: "small" }],
-      optionsMultiple: true,
-    });
-
-    expect(enumUpdated).toMatchObject({
-      id: created.id,
-      labelId: created.labelId,
-      type: "enum",
-      options: [{ value: "small", label: "small" }],
-      optionsMultiple: true,
-    });
-    expect(enumUpdated).not.toHaveProperty("min");
-    expect(enumUpdated).not.toHaveProperty("max");
-    expect(enumUpdated).not.toHaveProperty("unit");
-
-    const textUpdated = await updateLabelPropertyApi(created.id, {
-      type: "text",
-      defaultValue: "自由文本",
-      min: 1,
-      options: [{ label: "unused" }],
-      optionsMultiple: false,
-    });
-
-    expect(textUpdated).toMatchObject({
-      id: created.id,
-      labelId: created.labelId,
-      type: "text",
-    });
-    expect(textUpdated).not.toHaveProperty("min");
-    expect(textUpdated).not.toHaveProperty("max");
-    expect(textUpdated).not.toHaveProperty("unit");
-    expect(textUpdated).not.toHaveProperty("options");
-    expect(textUpdated).not.toHaveProperty("optionsMultiple");
-  });
-
-  it("normalizes json properties to required-only fields", async () => {
-    const { createLabelPropertyApi } = await loadLabelApi();
-    const created = await createLabelPropertyApi({
-      labelId: 2,
-      name: "原始数据",
-      type: "json",
-      defaultValue: { ignored: true },
-      unit: "mm",
-      min: 1,
-      max: 2,
-      options: [{ label: "unused" }],
-      optionsMultiple: true,
-      readonly: true,
-      required: true,
-    });
-
-    expect(created).toMatchObject({
-      name: "原始数据",
-      type: "json",
-      defaultValue: null,
-      required: true,
-    });
-    expect(created).not.toHaveProperty("unit");
-    expect(created).not.toHaveProperty("min");
-    expect(created).not.toHaveProperty("options");
-    expect(created).not.toHaveProperty("readonly");
-  });
-
-  it("deletes properties directly", async () => {
-    const {
-      createLabelPropertyApi,
-      deleteLabelPropertyApi,
-      getLabelPropertyListApi,
-    } = await loadLabelApi();
-    const created = await createLabelPropertyApi({
-      labelId: 2,
-      name: "是否可见",
-      type: "boolean",
-      defaultValue: true,
-      readonly: false,
-      required: false,
-    });
-
-    await deleteLabelPropertyApi(created.id);
-
-    expect(await getLabelPropertyListApi(2)).toEqual([]);
-  });
-
-  it("cascades property deletion when deleting a label node", async () => {
-    const { deleteLabelTreeNodeApi, getLabelPropertyListApi } =
-      await loadLabelApi();
-
-    expect((await getLabelPropertyListApi(1)).length).toBeGreaterThan(0);
-
-    await deleteLabelTreeNodeApi(1);
-
-    expect(await getLabelPropertyListApi(1)).toEqual([]);
-  });
-
-  it("throws explicit errors for missing property update and delete targets", async () => {
-    const { deleteLabelPropertyApi, updateLabelPropertyApi } =
-      await loadLabelApi();
-
-    await expect(
-      updateLabelPropertyApi("missing", { name: "不存在" }),
-    ).rejects.toThrow("Label property not found: missing");
-    await expect(deleteLabelPropertyApi("missing")).rejects.toThrow(
-      "Label property not found: missing",
-    );
+    await expect(getLabelDetailApi(12)).rejects.toThrow("标签不存在");
+    await expect(getLabelDetailApi(12)).rejects.toThrow("标签详情数据为空");
   });
 });

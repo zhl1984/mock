@@ -126,13 +126,13 @@ async function handleSubmit(): Promise<void> {
     const saved =
       isEditMode.value && props.nodeId !== null
         ? await updateLabelTreeNodeApi(
-            props.nodeId,
+            Number(props.nodeId),
             buildLabelUpdate(formModel),
           )
         : await createLabelTreeNodeApi(buildCreateLabelInput(formModel));
 
     // 标签弹窗只接受标签返回值，防止接口类型或实现意外偏移。
-    if (saved.type !== "label") {
+    if (saved.nodeType !== "LABEL") {
       throw new Error("Expected saved label");
     }
 

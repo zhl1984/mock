@@ -294,6 +294,8 @@ export default {
       actions: {
         createGroup: "分组",
         createLabel: "标签",
+        edit: "编辑",
+        delete: "删除",
         deleteNode: "删除{name}",
         editNode: "编辑{name}",
         retry: "重新加载",

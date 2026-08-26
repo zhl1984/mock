@@ -41,12 +41,10 @@ export const useLabelStore = defineStore("label", () => {
 
     status.value = "loading";
     loadingPromise = getLabelTreeNodeListApi()
-      .then((response) => {
-        if (response.code !== "0") throw new Error(response.message);
-        const data = response.data ?? [];
+      .then((data) => {
         const nextTree = deepMap2<LabelTreeNode, LabelTreeDataNode>(
           data,
-          (node, index, parent) => ({
+          (node, _index, parent) => ({
             ...node,
             key: node.id,
             path: parent ? parent.path.concat(node.id) : [node.id],
