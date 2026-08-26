@@ -124,6 +124,7 @@ const columns = computed<DmTableColumn<RuleRecord>[]>(() => [
   {
     title: t("ruleCenter.table.rule"),
     key: "rule",
+    className: "table-bold-cell",
     dataIndex: "ruleName",
     fixed: "left",
     width: 280,

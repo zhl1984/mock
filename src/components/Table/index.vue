@@ -435,7 +435,7 @@ watch(
       "
       class="dm-table__header"
     >
-      <h3 v-if="props.tableTitle" class="dm-table__title font-lg">
+      <h3 v-if="props.tableTitle" class="dm-table__title font-xl">
         {{ props.tableTitle }}
       </h3>
       <div class="dm-table__tools">
@@ -491,7 +491,8 @@ watch(
 .dm-table__title::before {
   display: inline-block;
   width: 4px;
-  height: 18px;
+  height: 20px;
+  border-radius: 1px;
   margin-right: 10px;
   background: var(--dm-primary);
   content: "";
@@ -569,5 +570,12 @@ watch(
   flex: 0 0 auto;
   margin-bottom: 0;
   background: var(--dm-bg-container);
+}
+
+/* 支持样式 */
+.dm-table :deep(.ant-table-wrapper .ant-table-tbody > tr > td) {
+  &.table-bold-cell {
+    font-weight: bold;
+  }
 }
 </style>
