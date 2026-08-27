@@ -13,15 +13,15 @@ import { logoutApi } from "@/api/auth";
 import { clearUserRoutes } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
-import { useThemeStore } from "@/stores/theme";
+// import { useThemeStore } from "@/stores/theme";
 import { useUserStore } from "@/stores/user";
 
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 
 const router = useRouter();
-const themeStore = useThemeStore();
 const userStore = useUserStore();
-const { isDark } = storeToRefs(themeStore);
+// const themeStore = useThemeStore();
+// const { isDark } = storeToRefs(themeStore);
 const { user } = storeToRefs(userStore);
 const isLoggingOut = ref(false);
 const uploadTasksOpen = ref(false);
@@ -38,16 +38,16 @@ const displayRole = computed(
   () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
 );
 
-const themeToggleLabel = computed(() =>
-  i18n.global.t(
-    isDark.value ? "header.theme.switchToLight" : "header.theme.switchToDark",
-  ),
-);
+// const themeToggleLabel = computed(() =>
+//   i18n.global.t(
+//     isDark.value ? "header.theme.switchToLight" : "header.theme.switchToDark",
+//   ),
+// );
 
 /** 在 Header 中将当前实际主题切换为相反的显式主题模式。 */
-function handleToggleTheme() {
-  themeStore.setThemeMode(isDark.value ? "light" : "dark");
-}
+// function handleToggleTheme() {
+//   themeStore.setThemeMode(isDark.value ? "light" : "dark");
+// }
 
 /** 退出当前会话，成功后清理用户状态并替换跳转到登录页。 */
 async function handleLogout() {
@@ -75,7 +75,7 @@ async function handleLogout() {
 
 <template>
   <a-layout-header class="main-header flex items-center">
-    <a-tooltip :title="themeToggleLabel">
+    <!-- <a-tooltip :title="themeToggleLabel">
       <a-button
         :aria-label="themeToggleLabel"
         class="main-header__theme-toggle flex-center font-xl"
@@ -85,7 +85,7 @@ async function handleLogout() {
       >
         <dm-icon-font :name="isDark ? 'sun' : 'moon'" />
       </a-button>
-    </a-tooltip>
+    </a-tooltip> -->
 
     <a-dropdown placement="bottomRight" :trigger="['click']">
       <button class="main-header__user" type="button">

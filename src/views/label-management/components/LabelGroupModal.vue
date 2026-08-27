@@ -128,13 +128,13 @@ async function handleSubmit(): Promise<void> {
     const saved =
       isEditMode.value && props.nodeId !== null
         ? await updateLabelTreeNodeApi(
-            props.nodeId,
+            Number(props.nodeId),
             buildLabelGroupUpdate(formModel),
           )
         : await createLabelTreeNodeApi(buildCreateLabelGroupInput(formModel));
 
     // 分组弹窗只接受分组返回值，防止接口类型或实现意外偏移。
-    if (saved.type !== "group") {
+    if (saved.nodeType !== "GROUP") {
       throw new Error("Expected saved label group");
     }
 

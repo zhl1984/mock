@@ -27,14 +27,12 @@ type LabelGroupPathNode = {
 };
 
 /** 将级联路径的末级值转换为接口使用的父节点 ID。 */
-function resolveParentId(
-  parentPath: readonly (string | number)[],
-): string | number | null {
+function resolveParentId(parentPath: readonly (string | number)[]): number {
   const parentValue = parentPath[parentPath.length - 1];
 
   return parentValue === undefined || parentValue === NO_PARENT_VALUE
-    ? null
-    : parentValue;
+    ? 0
+    : Number(parentValue);
 }
 
 /** 将完整标签树转换为仅包含分组的级联选项，并补充无父分组选项。 */
@@ -56,10 +54,10 @@ export function buildCreateLabelGroupInput(
   values: CreateLabelGroupFormValues,
 ): LabelTreeNodeInput {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
-    type: "group",
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "GROUP",
+    parentId: resolveParentId(values.parentPath),
   };
 }
 
@@ -68,9 +66,10 @@ export function buildLabelGroupUpdate(
   values: CreateLabelGroupFormValues,
 ): LabelTreeNodeUpdate {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "GROUP",
+    parentId: resolveParentId(values.parentPath),
   };
 }
 
@@ -109,10 +108,10 @@ export function buildCreateLabelInput(
   values: CreateLabelFormValues,
 ): LabelTreeNodeInput {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
-    type: "label",
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "LABEL",
+    parentId: resolveParentId(values.parentPath),
   };
 }
 
@@ -121,8 +120,9 @@ export function buildLabelUpdate(
   values: CreateLabelFormValues,
 ): LabelTreeNodeUpdate {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "LABEL",
+    parentId: resolveParentId(values.parentPath),
   };
 }

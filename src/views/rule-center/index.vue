@@ -18,6 +18,7 @@ import utils from "@/utils";
 import type { DmTableColumn } from "@/components/Table/types";
 import RuleModal from "./components/RuleModal.vue";
 import type { RuleModalMode } from "./components/RuleModal.vue";
+
 type RuleRecord = RuleListItem;
 
 const { t } = useI18n();
@@ -124,6 +125,7 @@ const columns = computed<DmTableColumn<RuleRecord>[]>(() => [
   {
     title: t("ruleCenter.table.rule"),
     key: "rule",
+    className: "table-bold-cell",
     dataIndex: "ruleName",
     fixed: "left",
     width: 280,

@@ -47,4 +47,20 @@ describe("getLabelTreeNodeListApi", () => {
     expect(httpMocks.get).toHaveBeenCalledWith("/label-nodes/tree");
     expect(result).toEqual(backendTree);
   });
+
+  it("uses an empty list when a successful tree response has no data", async () => {
+    httpMocks.get.mockResolvedValue({
+      data: { code: "0", message: "success", data: null },
+    });
+
+    await expect(getLabelTreeNodeListApi()).resolves.toEqual([]);
+  });
+
+  it("throws the backend message when the business code fails", async () => {
+    httpMocks.get.mockResolvedValue({
+      data: { code: "400", message: "请求参数错误", data: null },
+    });
+
+    await expect(getLabelTreeNodeListApi()).rejects.toThrow("请求参数错误");
+  });
 });

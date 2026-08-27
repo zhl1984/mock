@@ -13,8 +13,9 @@ import { useI18n } from "vue-i18n";
 import {
   getLabelPropertyListApi,
   deleteLabelPropertyApi,
-  type LabelProperty,
-  type LabelPropertyType,
+  type LabelAttribute,
+  type LabelAttributeValueType,
+  type LabelDetail,
 } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 
@@ -34,14 +35,14 @@ const labelStore = useLabelStore();
  * shallowRef 避免 Vue 深层代理 API 返回的属性和枚举选项。
  * loading 只控制属性区域，不能遮挡标签自身的基础信息。
  */
-const properties = shallowRef<LabelProperty[]>([]);
+const properties = shallowRef<LabelAttribute[]>([]);
 const propertiesLoading = ref(false);
 const propertyToolModalOpen = ref(false);
 const propertyModalOpen = ref(false);
 const propertyModalMode = ref<LabelPropertyModalMode>("create");
-const editingProperty = ref<LabelProperty>();
-const toolProperty = ref<LabelProperty>();
-const deletingPropertyId = ref<string | number | null>(null);
+const editingProperty = ref<LabelAttribute>();
+const toolProperty = ref<LabelAttribute>();
+const deletingPropertyId = ref<number | null>(null);
 // 每次有效选择变化都递增版本，异步请求只认领自己的版本。
 let requestVersion = 0;
 
@@ -54,7 +55,7 @@ const selectedNode = computed(() =>
 );
 
 /** 打开指定标签属性的工具关联弹窗，并记录本次配置目标。 */
-function handleOpenPropertyTools(property: LabelProperty): void {
+function handleOpenPropertyTools(property: LabelAttribute): void {
   toolProperty.value = property;
   propertyToolModalOpen.value = true;
 }
@@ -67,29 +68,25 @@ function handleCreateProperty(): void {
 }
 
 /** 打开编辑属性弹窗并复制当前属性作为回填来源。 */
-function handleEditProperty(property: LabelProperty): void {
+function handleEditProperty(property: LabelAttribute): void {
   propertyModalMode.value = "edit";
   editingProperty.value = property;
   propertyModalOpen.value = true;
 }
 
-/** 保存后以 API 返回值更新当前属性列表，避免额外请求和界面闪烁。 */
-function handlePropertySaved(saved: LabelProperty): void {
-  const index = properties.value.findIndex((item) => item.id === saved.id);
-  properties.value =
-    index < 0
-      ? [...properties.value, saved]
-      : properties.value.map((item) => (item.id === saved.id ? saved : item));
+/** 保存后直接使用接口返回详情中的属性列表，保持顺序与服务端一致。 */
+function handlePropertySaved(detail: LabelDetail): void {
+  properties.value = detail.attributes ?? [];
 }
 
 /** 删除属性前展示确认框，确认后调用删除接口并移除当前卡片。 */
-function handleDeleteProperty(property: LabelProperty): void {
+function handleDeleteProperty(property: LabelAttribute): void {
   if (deletingPropertyId.value !== null) return;
 
   Modal.confirm({
     title: t("labelManagement.property.delete.title"),
     content: t("labelManagement.property.delete.confirm", {
-      name: property.name,
+      name: property.attributeName,
     }),
     okText: t("labelManagement.property.delete.actions.confirm"),
     cancelText: t("labelManagement.property.delete.actions.cancel"),
@@ -97,7 +94,9 @@ function handleDeleteProperty(property: LabelProperty): void {
     async onOk() {
       deletingPropertyId.value = property.id;
       try {
-        await deleteLabelPropertyApi(property.id);
+        const labelId = selectedNode.value?.id;
+        if (labelId === undefined) return;
+        await deleteLabelPropertyApi(labelId, property.id);
         properties.value = properties.value.filter(
           (item) => item.id !== property.id,
         );
@@ -113,22 +112,24 @@ function handleDeleteProperty(property: LabelProperty): void {
 }
 
 /** 将属性默认值格式化为适合详情卡片展示的文本。 */
-function formatPropertyValue(property: LabelProperty): string {
+function formatPropertyValue(property: LabelAttribute): string {
+  const value = property.config.defaultValue;
   // null 和空字符串都表示业务上没有默认值，统一展示空值文案。
-  if (property.defaultValue === null || property.defaultValue === "") {
+  if (value === null || value === undefined || value === "") {
     return t("labelManagement.detail.emptyValue");
   }
 
-  return Array.isArray(property.defaultValue)
-    ? property.defaultValue.join("、")
-    : String(property.defaultValue);
+  return Array.isArray(value) ? value.join("、") : String(value);
 }
 
 /** 将枚举选项按展示文案合并，缺少 label 时回退到 value。 */
-function formatPropertyOptions(property: LabelProperty): string {
-  // API 会尽量补齐 label，回退 value 可兼容不完整的历史数据。
-  const optionText = property.options
-    ?.map((option) => option.label ?? String(option.value ?? ""))
+function formatPropertyOptions(property: LabelAttribute): string {
+  const optionText = property.config.constraint.options
+    ?.map((option) =>
+      typeof option === "string" || typeof option === "number"
+        ? String(option)
+        : (JSON.stringify(option) ?? String(option)),
+    )
     .filter(Boolean)
     .join("、");
 
@@ -136,8 +137,13 @@ function formatPropertyOptions(property: LabelProperty): string {
 }
 
 /** 获取属性类型对应的国际化文案。 */
-function getPropertyTypeText(type: LabelPropertyType): string {
-  return t(`labelManagement.detail.property.types.${type}`);
+function getPropertyTypeText(type: LabelAttributeValueType): string {
+  return t(`labelManagement.detail.property.types.${type.toLowerCase()}`);
+}
+
+/** 枚举默认值为数组时视为多选，仅用于界面展示。 */
+function isMultipleEnum(property: LabelAttribute): boolean {
+  return Array.isArray(property.config.defaultValue);
 }
 
 /** 根据当前节点加载标签属性，并通过版本号阻止过期请求覆盖新选择。 */
@@ -243,21 +249,27 @@ watch(selectedNode, (node) => {
             <div class="ldp-property-header flex-between gap-12">
               <!-- 状态标签只在对应布尔字段启用时出现。 -->
               <div class="ldp-property-heading flex items-center gap-8">
-                <h4 class="ldp-property-name font-base" :title="property.name">
-                  {{ property.name || "-" }}
+                <h4
+                  class="ldp-property-name font-base"
+                  :title="property.attributeName"
+                >
+                  {{ property.attributeName || "-" }}
                 </h4>
                 <a-tag class="ldp-property-tag" color="default">{{
-                  getPropertyTypeText(property.type)
+                  getPropertyTypeText(property.config.valueType)
                 }}</a-tag>
                 <a-tag
-                  v-if="property.required"
+                  v-if="property.config.required"
                   class="ldp-property-tag error"
                   color="error"
                 >
                   {{ t("labelManagement.detail.property.required") }}
                 </a-tag>
                 <a-tag
-                  v-if="property.type !== 'json' && property.readonly"
+                  v-if="
+                    property.config.valueType !== 'JSON' &&
+                    property.config.readOnly
+                  "
                   class="ldp-property-tag warning"
                   color="warning"
                 >
@@ -295,41 +307,57 @@ watch(selectedNode, (node) => {
             <p class="ldp-property-description font-sm">
               <!-- 空描述使用统一空值文案，避免卡片高度因字段缺失而跳变。 -->
               {{
-                property.description || t("labelManagement.detail.emptyValue")
+                property.attributeDescription ||
+                t("labelManagement.detail.emptyValue")
               }}
             </p>
 
             <div class="ldp-property-meta font-xs">
               <!-- 类型专属字段遵循 API 规范化后的存在性展示。 -->
-              <span v-if="property.type !== 'json'">
+              <span v-if="property.config.valueType !== 'JSON'">
                 {{ t("labelManagement.detail.fields.defaultValue") }}：{{
                   formatPropertyValue(property)
                 }}
               </span>
               <span
-                v-if="property.type === 'number' && property.min !== undefined"
+                v-if="
+                  property.config.valueType === 'NUMBER' &&
+                  property.config.constraint.min !== undefined
+                "
               >
-                {{ t("labelManagement.detail.fields.min") }}：{{ property.min }}
-              </span>
-              <span
-                v-if="property.type === 'number' && property.max !== undefined"
-              >
-                {{ t("labelManagement.detail.fields.max") }}：{{ property.max }}
-              </span>
-              <span v-if="property.type === 'number' && property.unit">
-                {{ t("labelManagement.detail.fields.unit") }}：{{
-                  property.unit
+                {{ t("labelManagement.detail.fields.min") }}：{{
+                  property.config.constraint.min
                 }}
               </span>
-              <span v-if="property.type === 'enum'">
+              <span
+                v-if="
+                  property.config.valueType === 'NUMBER' &&
+                  property.config.constraint.max !== undefined
+                "
+              >
+                {{ t("labelManagement.detail.fields.max") }}：{{
+                  property.config.constraint.max
+                }}
+              </span>
+              <span
+                v-if="
+                  property.config.valueType === 'NUMBER' &&
+                  property.config.constraint.unit
+                "
+              >
+                {{ t("labelManagement.detail.fields.unit") }}：{{
+                  property.config.constraint.unit
+                }}
+              </span>
+              <span v-if="property.config.valueType === 'ENUM'">
                 {{ t("labelManagement.detail.fields.options") }}：{{
                   formatPropertyOptions(property)
                 }}
               </span>
-              <span v-if="property.type === 'enum'">
+              <span v-if="property.config.valueType === 'ENUM'">
                 {{
                   t(
-                    property.optionsMultiple
+                    isMultipleEnum(property)
                       ? "labelManagement.detail.property.multiple"
                       : "labelManagement.detail.property.single",
                   )
