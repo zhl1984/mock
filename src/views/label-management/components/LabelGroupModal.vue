@@ -40,6 +40,11 @@ const { t } = useI18n();
 const labelStore = useLabelStore();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+
+/** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 const isEditMode = computed(() => props.mode === "edit");
 const copyKey = computed(() =>
   isEditMode.value
@@ -146,7 +151,9 @@ async function handleSubmit(): Promise<void> {
   } catch (error: unknown) {
     // 表单错误由字段自身展示，仅 API 或返回类型异常需要全局反馈。
     if (!(error && typeof error === "object" && "errorFields" in error)) {
-      message.error(t(`${copyKey.value}.feedback.error`));
+      message.error(
+        getErrorMessage(error, t(`${copyKey.value}.feedback.error`)),
+      );
     }
   } finally {
     submitting.value = false;

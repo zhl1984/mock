@@ -2,6 +2,7 @@ import type {
   LabelAttribute,
   LabelAttributeInput,
   LabelAttributeValueType,
+  LabelAttributeOption,
 } from "@/api/label";
 
 export type LabelPropertyModalMode = "create" | "edit";
@@ -13,8 +14,8 @@ export type LabelPropertyFormType =
   | "enum"
   | "json";
 export type LabelPropertyFormOption = {
-  value?: string | number;
-  label?: string;
+  value: string;
+  label: string;
   description?: string;
 };
 
@@ -49,7 +50,7 @@ export type LabelPropertyForm =
     })
   | (BaseForm & {
       type: "enum";
-      defaultValue?: string | number | Array<string | number>;
+      defaultValue?: string | string[];
       options: LabelPropertyFormOption[];
       optionsMultiple: boolean;
     })
@@ -85,18 +86,18 @@ const FORM_TYPE_TO_API: Record<LabelPropertyFormType, LabelAttributeValueType> =
   };
 
 /** 将接口枚举值转换为弹窗编辑行，表单字段不进入 API 数据模型。 */
-function createFormOptions(options?: unknown[]): LabelPropertyFormOption[] {
+function createFormOptions(
+  options?: LabelAttributeOption[],
+): LabelPropertyFormOption[] {
   if (!options?.length) {
     return [{ label: "", value: "", description: "" }];
   }
 
-  return options.map((option) => {
-    const value =
-      typeof option === "string" || typeof option === "number"
-        ? option
-        : (JSON.stringify(option) ?? String(option));
-    return { label: String(value), value, description: "" };
-  });
+  return options.map((option) => ({
+    value: option.value,
+    label: option.label,
+    description: option.description ?? "",
+  }));
 }
 
 /** 创建按值类型收窄的独立表单，并从后端嵌套字段回填。 */
@@ -141,11 +142,8 @@ export function createPropertyForm(
 
   if (type === "enum") {
     const enumDefault = Array.isArray(defaultValue)
-      ? defaultValue.filter(
-          (item): item is string | number =>
-            typeof item === "string" || typeof item === "number",
-        )
-      : typeof defaultValue === "string" || typeof defaultValue === "number"
+      ? defaultValue.filter((item): item is string => typeof item === "string")
+      : typeof defaultValue === "string"
         ? defaultValue
         : undefined;
     return {
@@ -243,11 +241,12 @@ export function changePropertyType(
   };
 }
 
-/** 过滤并补齐枚举行，生成接口 constraint.options 的原始值数组。 */
-function buildEnumOptions(options: LabelPropertyFormOption[]): unknown[] {
-  return options.flatMap((option) => {
-    const value = option.value ?? option.label;
-    return value === undefined || value === "" ? [] : [value];
+/** 过滤完整枚举行，生成接口 constraint.options 的原始值数组。 */
+function buildEnumOptions(options: LabelPropertyFormOption[]): LabelPropertyFormOption[] {
+  return options.filter((option) => {
+    const value = String(option.value ?? "").trim();
+    const label = String(option.label ?? "").trim();
+    return Boolean(value && label);
   });
 }
 
@@ -288,13 +287,13 @@ export function buildLabelPropertyUpdate(
 
 /** 过滤枚举默认值，仅保留当前枚举项中仍然存在的值。 */
 export function normalizeEnumDefaultValue(
-  value: string | number | Array<string | number> | undefined,
+  value: string | string[] | undefined,
   options: readonly LabelPropertyFormOption[],
   multiple: boolean,
-): string | number | Array<string | number> | undefined {
+): string | string[] | undefined {
   const validValues = new Set(
     options.flatMap((option) =>
-      option.value === undefined || option.value === "" ? [] : [option.value],
+      option.value === "" ? [] : [option.value],
     ),
   );
   if (multiple) {

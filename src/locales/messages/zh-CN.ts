@@ -162,6 +162,11 @@ export default {
     },
   },
   labelManagement: {
+    api: {
+      requestFailed: "标签接口请求失败",
+      nodeDataEmpty: "标签节点数据为空",
+      detailDataEmpty: "标签详情数据为空",
+    },
     eyebrow: "配置中心",
     title: "标签管理",
     description:
@@ -170,10 +175,10 @@ export default {
       emptySelection: "选择分组或者标签查看详情",
       emptyValue: "暂无",
       actions: {
-        tools: "工具",
+        tools: "关联工具",
         addProperty: "属性",
-        editProperty: "编辑属性",
-        deleteProperty: "删除属性",
+        editProperty: "编辑",
+        deleteProperty: "删除",
       },
       fields: {
         labelCode: "标签编码",
@@ -235,8 +240,17 @@ export default {
         optionDescription: "说明",
       },
       boolean: { yes: "是", no: "否" },
-      validation: { name: "请输入属性名称" },
-      actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
+      validation: {
+        name: "请输入属性名称",
+        enumOption: "枚举类型至少需要一条完整的枚举数据",
+        enumOptionDuplicate: "枚举值不能重复",
+      },
+      actions: {
+        addOption: "添加枚举项",
+        deleteOption: "删除",
+        cancel: "取消",
+        save: "保存",
+      },
       feedback: { error: "属性保存失败，请稍后重试" },
       delete: {
         title: "删除属性",

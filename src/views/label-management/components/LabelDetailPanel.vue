@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
 
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  PaperClipOutlined,
-} from "@ant-design/icons-vue";
+import { PlusOutlined } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
@@ -43,6 +38,11 @@ const propertyModalMode = ref<LabelPropertyModalMode>("create");
 const editingProperty = ref<LabelAttribute>();
 const toolProperty = ref<LabelAttribute>();
 const deletingPropertyId = ref<number | null>(null);
+
+/** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 // 每次有效选择变化都递增版本，异步请求只认领自己的版本。
 let requestVersion = 0;
 
@@ -101,9 +101,11 @@ function handleDeleteProperty(property: LabelAttribute): void {
           (item) => item.id !== property.id,
         );
         message.success(t("labelManagement.property.delete.success"));
-      } catch {
-        message.error(t("labelManagement.property.delete.error"));
-        throw new Error("Failed to delete label property");
+      } catch (error: unknown) {
+        message.error(
+          getErrorMessage(error, t("labelManagement.property.delete.error")),
+        );
+        throw error;
       } finally {
         deletingPropertyId.value = null;
       }
@@ -119,16 +121,19 @@ function formatPropertyValue(property: LabelAttribute): string {
     return t("labelManagement.detail.emptyValue");
   }
 
-  return Array.isArray(value) ? value.join("、") : String(value);
+  const options = property.config.constraint.options ?? [];
+  const getLabel = (item: unknown): string =>
+    options.find((option) => option.value === item)?.label ?? String(item);
+  return Array.isArray(value)
+    ? value.map(getLabel).join("、")
+    : getLabel(value);
 }
 
 /** 将枚举选项按展示文案合并，缺少 label 时回退到 value。 */
 function formatPropertyOptions(property: LabelAttribute): string {
   const optionText = property.config.constraint.options
     ?.map((option) =>
-      typeof option === "string" || typeof option === "number"
-        ? String(option)
-        : (JSON.stringify(option) ?? String(option)),
+      option.label,
     )
     .filter(Boolean)
     .join("、");
@@ -277,29 +282,32 @@ watch(selectedNode, (node) => {
                 </a-tag>
               </div>
 
-              <div class="ldp-property-actions flex gap-8">
+              <div class="ldp-property-actions items-center gap-8">
                 <a-button
                   class="ldp-property-action ldp-property-tool-action"
-                  :title="t('labelManagement.detail.actions.tools')"
+                  type="link"
+                  size="small"
                   @click="handleOpenPropertyTools(property)"
                 >
-                  <PaperClipOutlined />
+                  {{ t("labelManagement.detail.actions.tools") }}
                 </a-button>
                 <a-button
                   class="ldp-property-action"
-                  :title="t('labelManagement.detail.actions.editProperty')"
+                  type="link"
+                  size="small"
                   @click="handleEditProperty(property)"
                 >
-                  <EditOutlined />
+                  {{ t("labelManagement.detail.actions.editProperty") }}
                 </a-button>
                 <a-button
                   class="ldp-property-action"
                   danger
-                  :title="t('labelManagement.detail.actions.deleteProperty')"
                   :loading="deletingPropertyId === property.id"
+                  type="link"
+                  size="small"
                   @click="handleDeleteProperty(property)"
                 >
-                  <DeleteOutlined />
+                  {{ t("labelManagement.detail.actions.deleteProperty") }}
                 </a-button>
               </div>
             </div>
@@ -498,6 +506,7 @@ watch(selectedNode, (node) => {
     align-items: center;
     height: 22px;
     padding: 0 8px;
+    margin: 0;
     border-radius: 10px;
     font-weight: 600;
     line-height: 16px;
@@ -520,7 +529,7 @@ watch(selectedNode, (node) => {
   }
 
   .ldp-property-action {
-    width: 30px;
+    font-size: 0.13rem;
     padding: 0;
   }
 
