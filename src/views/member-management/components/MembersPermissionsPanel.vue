@@ -1,49 +1,161 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   ApartmentOutlined,
-  LeftOutlined,
   MailOutlined,
   MoreOutlined,
   PhoneOutlined,
-  RightOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
-import { getPermissions, members, roles, type RoleKey } from "../data";
+import {
+  getMemberListApi,
+  getRoleListApi,
+  type MemberRecordDto,
+  type RoleDto,
+} from "@/api/member-management";
+import {
+  getPermissions,
+  roles,
+  type MemberRecord,
+  type PermissionRecord,
+  type RoleKey,
+} from "../data";
 
 const { t } = useI18n();
-const emit = defineEmits<{ (event: "roleChange", role: RoleKey): void }>();
+const emit = defineEmits<{
+  (event: "roleChange", role: RoleKey): void;
+  (event: "detail", member: MemberRecord): void;
+}>();
+const props = defineProps<{ refreshKey?: number }>();
 const activeRole = ref<RoleKey>("admin");
 const searchKeyword = ref("");
-const roleName = computed(() =>
-  t(`memberManagement.roles.${activeRole.value}.name`),
+const members = ref<MemberRecord[]>([]);
+const roleList = ref<RoleDto[]>([]);
+const permissions = computed<PermissionRecord[]>(() =>
+  getPermissions(activeRole.value),
 );
-const permissions = computed(() => getPermissions(activeRole.value));
+const statistics = ref({
+  annotatorNum: 0,
+  projectManagerNum: 0,
+  qualityInspectorNum: 0,
+  systemAdminNum: 0,
+  totalMemberNum: 0,
+});
+const total = ref(0);
+const loading = ref(false);
+const pageNo = ref(1);
+const pageSize = ref(10);
+const pageSizeOptions = [5, 10, 20, 50, 100].map(String);
+const roleName = computed(
+  () =>
+    roleList.value.find((role) => role.id === getRoleId(activeRole.value))
+      ?.roleName ?? t(`memberManagement.roles.${activeRole.value}.name`),
+);
+
+/** 将页面角色键映射为 OpenAPI 约定的角色 ID。 */
+function getRoleId(role: RoleKey): number {
+  return { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[role];
+}
+
+/** 将接口成员转换为页面列表需要的展示结构。 */
+function mapMember(member: MemberRecordDto): MemberRecord {
+  return {
+    id: String(member.id),
+    name: member.userName,
+    account: member.loginName,
+    email: member.email,
+    phone: member.phone,
+    group: member.workGroupName ?? t("memberManagement.unassignedGroup"),
+    role:
+      ({ 1: "admin", 2: "manager", 3: "annotator", 4: "reviewer" } as const)[
+        member.roleId
+      ] ?? "admin",
+    responsibility: member.jobDescription ?? "-",
+    status: "active",
+  };
+}
+
+/** 获取当前角色的成员列表，失败时保留空状态并提示用户。 */
+async function loadMembers(): Promise<void> {
+  loading.value = true;
+  try {
+    const result = await getMemberListApi({
+      keyword: searchKeyword.value.trim() || undefined,
+      pageNo: pageNo.value,
+      pageSize: pageSize.value,
+      roleId: getRoleId(activeRole.value),
+    });
+    members.value = result.list.map(mapMember);
+    total.value = result.total;
+    statistics.value = result.stat;
+  } catch {
+    members.value = [];
+    total.value = 0;
+  } finally {
+    loading.value = false;
+  }
+}
+
+/** 公开刷新方法，供创建成员成功后重新加载接口数据。 */
+async function reload(): Promise<void> {
+  await loadMembers();
+}
+defineExpose({ reload });
+
+onMounted(reload);
+watch(() => props.refreshKey, reload);
 
 /** 统计当前角色成员数，为角色卡和列表摘要提供统一数据。 */
 function getRoleCount(role: RoleKey): number {
-  return members.filter((member) => member.role === role).length;
+  return {
+    admin: statistics.value.systemAdminNum,
+    manager: statistics.value.projectManagerNum,
+    annotator: statistics.value.annotatorNum,
+    reviewer: statistics.value.qualityInspectorNum,
+  }[role];
 }
 
 /** 按角色和姓名、账号、邮箱、手机号过滤成员。 */
-const filteredMembers = computed(() => {
-  const keyword = searchKeyword.value.trim().toLowerCase();
-  return members.filter(
-    (member) =>
-      member.role === activeRole.value &&
-      (!keyword ||
-        [member.name, member.account, member.email, member.phone].some(
-          (value) => value.toLowerCase().includes(keyword),
-        )),
-  );
-});
+const filteredMembers = computed(() => members.value);
 
 /** 切换角色时清空旧搜索词，避免角色切换后出现误导性空结果。 */
 function handleRoleChange(role: RoleKey): void {
   activeRole.value = role;
   searchKeyword.value = "";
+  pageNo.value = 1;
   emit("roleChange", role);
+  void reload();
+}
+
+/** 搜索条件变化后重新请求当前角色成员。 */
+function handleSearch(): void {
+  pageNo.value = 1;
+  void loadMembers();
+}
+
+/** 使用 Ant Design 分页组件切换页码或每页条数。 */
+function handlePaginationChange(page: number, size: number): void {
+  pageNo.value = page;
+  pageSize.value = size;
+  void loadMembers();
+}
+
+/** 使用 Ant Design 分页器提供的范围，生成当前页的中文总数文案。 */
+function renderPaginationTotal(
+  totalCount: number,
+  range: [number, number],
+): string {
+  return t("memberManagement.paginationTotal", {
+    end: range[1],
+    start: range[0],
+    total: totalCount,
+  });
+}
+
+/** 将成员详情操作交给页面入口，由页面统一控制详情弹窗生命周期。 */
+function handleDetail(member: MemberRecord): void {
+  emit("detail", member);
 }
 </script>
 
@@ -65,92 +177,107 @@ function handleRoleChange(role: RoleKey): void {
         <p>{{ t(`memberManagement.roles.${role.key}.description`) }}</p>
       </a-card>
     </div>
-    <div class="member-content">
-      <a-card :bordered="false" class="permission-card"
-        ><div class="card-heading">
-          <h2>
-            {{ t("memberManagement.permissionTitle", { role: roleName }) }}
-          </h2>
-          <p>{{ t("memberManagement.permissionDescription") }}</p>
-        </div>
-        <div class="permission-list">
-          <div
-            v-for="permission in permissions"
-            :key="permission.nameKey"
-            class="permission-row"
-          >
+    <a-spin :spinning="loading">
+      <div class="member-content">
+        <a-card :bordered="false" class="permission-card"
+          ><div class="card-heading">
+            <h2>
+              {{ t("memberManagement.permissionTitle", { role: roleName }) }}
+            </h2>
+            <p>{{ t("memberManagement.permissionDescription") }}</p>
+          </div>
+          <div class="permission-list">
+            <div
+              v-for="permission in permissions"
+              :key="permission.nameKey"
+              class="permission-row"
+            >
+              <div>
+                <strong>{{
+                  t(`navigation.menus.${permission.nameKey}`)
+                }}</strong
+                ><span>{{
+                  t(`navigation.groups.${permission.moduleKey}`)
+                }}</span>
+              </div>
+              <a-tag :class="permission.allowed ? 'allow' : 'deny'">{{
+                t(
+                  permission.allowed
+                    ? "memberManagement.allowed"
+                    : "memberManagement.denied",
+                )
+              }}</a-tag>
+            </div>
+          </div></a-card
+        >
+        <a-card :bordered="false" class="member-list-card"
+          ><div class="list-heading">
             <div>
-              <strong>{{ t(`navigation.menus.${permission.nameKey}`) }}</strong
-              ><span>{{ t(`navigation.groups.${permission.moduleKey}`) }}</span>
+              <h2>{{ t("memberManagement.listTitle", { role: roleName }) }}</h2>
+              <span>{{
+                t("memberManagement.listCount", {
+                  filtered: filteredMembers.length,
+                  total: getRoleCount(activeRole),
+                })
+              }}</span>
             </div>
-            <a-tag :class="permission.allowed ? 'allow' : 'deny'">{{
-              t(
-                permission.allowed
-                  ? "memberManagement.allowed"
-                  : "memberManagement.denied",
-              )
-            }}</a-tag>
+            <a-input
+              v-model:value="searchKeyword"
+              allow-clear
+              :placeholder="t('memberManagement.searchPlaceholder')"
+              @change="handleSearch"
+              ><template #prefix><SearchOutlined /></template
+            ></a-input>
           </div>
-        </div></a-card
-      >
-      <a-card :bordered="false" class="member-list-card"
-        ><div class="list-heading">
-          <div>
-            <h2>{{ t("memberManagement.listTitle", { role: roleName }) }}</h2>
-            <span>{{
-              t("memberManagement.listCount", {
-                filtered: filteredMembers.length,
-                total: getRoleCount(activeRole),
-              })
-            }}</span>
-          </div>
-          <a-input
-            v-model:value="searchKeyword"
-            allow-clear
-            :placeholder="t('memberManagement.searchPlaceholder')"
-            ><template #prefix><SearchOutlined /></template
-          ></a-input>
-        </div>
-        <div v-if="filteredMembers.length" class="member-list">
-          <div
-            v-for="member in filteredMembers"
-            :key="member.id"
-            class="member-row"
-          >
-            <a-avatar class="member-avatar">{{
-              member.name.slice(0, 1)
-            }}</a-avatar>
-            <div class="member-copy">
-              <div class="member-name">
-                <strong>{{ member.name }}</strong
-                ><a-tag class="role-tag">{{ roleName }}</a-tag
-                ><a-tag :class="['status-tag', member.status]">{{
-                  t(`memberManagement.status.${member.status}`)
-                }}</a-tag>
-              </div>
-              <div class="member-meta">
-                <span><MailOutlined />{{ member.email }}</span
-                ><span><PhoneOutlined />{{ member.phone }}</span
-                ><span><ApartmentOutlined />{{ member.group }}</span>
+          <a-spin :spinning="loading">
+            <div v-if="filteredMembers.length" class="member-list">
+              <div
+                v-for="member in filteredMembers"
+                :key="member.id"
+                class="member-row"
+              >
+                <a-avatar :class="['member-avatar', member.role]">{{
+                  member.name.slice(0, 1)
+                }}</a-avatar>
+                <div class="member-copy">
+                  <div class="member-name">
+                    <strong>{{ member.name }}</strong
+                    ><a-tag :class="['role-tag', member.role]">{{
+                      roleName
+                    }}</a-tag>
+                  </div>
+                  <div class="member-meta">
+                    <span><MailOutlined />{{ member.email }}</span
+                    ><span><PhoneOutlined />{{ member.phone }}</span
+                    ><span><ApartmentOutlined />{{ member.group }}</span>
+                  </div>
+                </div>
+                <a-button
+                  class="more-button"
+                  type="text"
+                  :aria-label="t('memberManagement.detailModal.open')"
+                  @click="handleDetail(member)"
+                  ><MoreOutlined
+                /></a-button>
               </div>
             </div>
-            <a-button class="more-button" type="text" aria-label="更多操作"
-              ><MoreOutlined
-            /></a-button>
+            <a-empty v-else :description="t('memberManagement.emptySearch')" />
+          </a-spin>
+          <div class="list-footer">
+            <a-pagination
+              :current="pageNo"
+              :page-size="pageSize"
+              :total="total"
+              :page-size-options="pageSizeOptions"
+              show-size-changer
+              :show-total="renderPaginationTotal"
+              size="small"
+              @change="handlePaginationChange"
+            />
           </div>
-        </div>
-        <a-empty v-else :description="t('memberManagement.emptySearch')" />
-        <div class="list-footer">
-          <span>{{
-            t("memberManagement.range", { count: filteredMembers.length })
-          }}</span>
-          <div>
-            <a-button type="text"><LeftOutlined /></a-button
-            ><a-button type="primary">1</a-button
-            ><a-button type="text"><RightOutlined /></a-button>
-          </div></div
-      ></a-card>
-    </div>
+        </a-card>
+      </div>
+    </a-spin>
   </div>
 </template>
 
@@ -195,8 +322,9 @@ function handleRoleChange(role: RoleKey): void {
   width: 30px;
   height: 30px;
   place-items: center;
-  border: 1px solid var(--dm-border-2);
+  border: 1px solid transparent;
   border-radius: 0.06rem;
+  font-size: 0.15rem;
 }
 .role-top strong {
   font-size: 0.18rem;
@@ -211,15 +339,23 @@ function handleRoleChange(role: RoleKey): void {
   font-size: 0.13rem;
 }
 .violet .role-top span {
+  border-color: #dbe5ff;
+  background: #f1f5ff;
   color: #7857e9;
 }
 .amber .role-top span {
+  border-color: #f7e7c9;
+  background: #fff8ed;
   color: #d88a2d;
 }
 .green .role-top span {
+  border-color: #d8efe4;
+  background: #effaf4;
   color: #2f8f67;
 }
 .rose .role-top span {
+  border-color: #f5dce0;
+  background: #fff3f4;
   color: #d66574;
 }
 .member-content {
@@ -294,17 +430,34 @@ function handleRoleChange(role: RoleKey): void {
 }
 .member-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) 34px;
+  grid-template-columns: 36px minmax(0, 1fr) 34px;
   gap: 14px;
   align-items: center;
-  min-height: 80px;
-  padding: 14px 20px;
+  min-height: 78px;
+  padding: 13px 20px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 .member-avatar {
-  background: #edf8f1;
-  color: #4f6fe2;
+  width: 32px;
+  height: 32px;
+  font-size: 0.14rem;
   font-weight: 700;
+}
+.member-avatar.admin {
+  background: #edf3ff;
+  color: #4f6fe2;
+}
+.member-avatar.manager {
+  background: #fff5e7;
+  color: #d88a2d;
+}
+.member-avatar.annotator {
+  background: #edf8f1;
+  color: #2f8f67;
+}
+.member-avatar.reviewer {
+  background: #fff0f1;
+  color: #d66574;
 }
 .member-copy {
   display: grid;
@@ -322,14 +475,24 @@ function handleRoleChange(role: RoleKey): void {
   margin: 0;
   border: 0;
 }
-.role-tag,
-.status-tag.active {
+.role-tag {
+  border: 0;
+}
+.role-tag.admin {
+  background: #edf3ff;
+  color: #4f6fe2;
+}
+.role-tag.manager {
+  background: #fff5e7;
+  color: #d88a2d;
+}
+.role-tag.annotator {
   background: #edf8f1;
   color: #2f8f67;
 }
-.status-tag.busy {
-  background: #fff6e8;
-  color: #c48a2a;
+.role-tag.reviewer {
+  background: #fff0f1;
+  color: #d66574;
 }
 .member-meta {
   gap: 18px;
@@ -346,20 +509,15 @@ function handleRoleChange(role: RoleKey): void {
 }
 .list-footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   min-height: 64px;
   padding: 0 20px;
   color: var(--dm-text-2);
   font-size: 0.12rem;
 }
-.list-footer > div {
-  display: flex;
-  gap: 8px;
-}
-.list-footer .ant-btn {
-  width: 32px;
-  padding: 0;
+.list-footer :deep(.ant-pagination) {
+  margin: 0;
 }
 @media (max-width: 1100px) {
   .role-grid {

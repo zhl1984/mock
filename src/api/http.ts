@@ -15,16 +15,11 @@ const http = axios.create({
   withCredentials: true,
 });
 
-const AUTH_TOKEN_KEY = "fe-management-auth-token";
-
 const visibleErrorModals = new Set<number | "network">();
 const pendingAutoCancelRequests = new Map<string, AbortController>();
 
 const statusMessageKeys: Partial<Record<number, string>> = {
-  400: "http.errors.400",
-  401: "http.errors.401",
   403: "http.errors.403",
-  404: "http.errors.404",
   408: "http.errors.408",
   429: "http.errors.429",
   500: "http.errors.500",
@@ -92,11 +87,6 @@ function clearAutoCancel(config?: InternalAxiosRequestConfig) {
 /** 统一处理自动取消与登录 Token 请求配置。 */
 http.interceptors.request.use((config) => {
   registerAutoCancel(config);
-  const token = window.localStorage.getItem(AUTH_TOKEN_KEY);
-  if (token && !config.headers?.Authorization) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
-  }
   return config;
 });
 
@@ -130,8 +120,19 @@ function redirectToLogin() {
     return;
   }
 
-  const redirect = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
+  const { pathname, search, hash } = window.location;
+  if (pathname && pathname !== "/") {
+    const redirect = `${pathname}${search}${hash}`;
+    window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
+  } else {
+    window.location.assign(`/login`);
+  }
+}
+
+/** 将无权限或资源不存在的请求统一导向 404 页面，不打断用户操作。 */
+function redirectToNotFound() {
+  if (window.location.pathname === "/404") return;
+  window.location.assign("/404");
 }
 
 /** 根据常见 HTTP 状态码显示全局错误弹框，并避免同类弹框重复出现。 */
@@ -173,15 +174,33 @@ http.interceptors.response.use(
   },
   (error: unknown) => {
     if (axios.isAxiosError(error)) {
-      clearAutoCancel(error.config);
+      const axiosError = error;
+      const axiosResponse = axiosError.response;
+      const requestConfig = axiosError.config;
+      clearAutoCancel(requestConfig);
 
-      if (axios.isCancel(error)) {
-        return Promise.reject(error);
+      if (axios.isCancel(axiosError)) {
+        return Promise.reject(axiosError);
       }
 
-      const httpError = createHttpError(error);
+      const httpError = createHttpError(axiosError);
 
-      if (!error.config?.skipError) {
+      // 400 通常携带可供业务层展示的校验信息，resolve 原始响应交给调用方处理。
+      if (httpError.status === 400) {
+        return Promise.resolve(axiosResponse);
+      }
+
+      // 登录失效不弹窗，避免遮挡登录跳转；403 提示后再跳转，404 直接跳转。
+      if (httpError.status === 401) {
+        redirectToLogin();
+        return Promise.reject(httpError);
+      }
+      if (httpError.status === 404) {
+        redirectToNotFound();
+        return Promise.reject(httpError);
+      }
+
+      if (!requestConfig?.skipError) {
         showHttpErrorModal(httpError);
       }
       return Promise.reject(httpError);
@@ -192,5 +211,3 @@ http.interceptors.response.use(
 );
 
 export default http;
-
-export { AUTH_TOKEN_KEY };

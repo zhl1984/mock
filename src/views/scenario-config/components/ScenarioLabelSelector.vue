@@ -18,7 +18,7 @@ function collectLabels(
   nodes: readonly LabelTreeStoreNode[],
 ): LabelTreeStoreNode[] {
   return nodes.flatMap((node) =>
-    node.type === "label" ? [node] : collectLabels(node.children ?? []),
+    node.nodeType === "LABEL" ? [node] : collectLabels(node.children ?? []),
   );
 }
 
@@ -35,7 +35,7 @@ function handleCheck(keys: Array<string | number>): void {
         ? [
             {
               id: node.id,
-              name: node.name,
+              name: node.nodeName,
               labelType: current.get(node.id)?.labelType ?? "manual",
             },
           ]
@@ -89,7 +89,11 @@ function handleCheck(keys: Array<string | number>): void {
             block-node
             :selectable="false"
             :disabled="readonly"
-            :field-names="{ title: 'name', key: 'id', children: 'children' }"
+            :field-names="{
+              title: 'nodeName',
+              key: 'id',
+              children: 'children',
+            }"
             @check="handleCheck($event as Array<string | number>)"
           />
         </a-spin>

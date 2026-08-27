@@ -13,6 +13,9 @@
 ## 交互规则
 
 - Axios 实例必须启用 `withCredentials`，使跨域请求携带 Cookie。
+- 用户信息接口使用 `{ code, message, data }` 统一响应结构，API 层负责解包 `data`，Store 和页面不得直接依赖响应信封。
+- 用户资料使用后端返回的 `id`、账号、姓名、联系方式、角色、工作组、岗位描述和菜单树结构；工作组字段允许为空。
+- 菜单树节点包含 `id`、`parentId`、`menuName`、`menuType`、`permissionKey` 和递归 `children`。
 - 前端不得读取、写入或删除 Token 和用户资料 localStorage 项。
 - 首次用户资料探测得到 401 时视为未登录，不显示重复的全局错误弹框。
 
@@ -22,3 +25,4 @@
 - `src/stores/user.ts` 不访问 Web Storage。
 - 路由守卫仅根据内存中的 `MemberInfo` 是否存在判断登录状态；为空时先请求用户资料。
 - 用户资料刷新后来自接口最新响应，而非历史缓存。
+- user store 保存解包后的完整用户资料，不保存统一响应结构中的 `code` 和 `message`。

@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 import { LinkOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 
-import type { LabelProperty } from "@/api/label";
+import type { LabelAttribute } from "@/api/label";
 import { type AnnotationTool, useLabelToolStore } from "@/stores/label-tool";
 
 import {
@@ -18,7 +18,7 @@ type PropertyToolRow = AnnotationTool & PropertyToolDraftItem;
 
 const props = defineProps<{
   open: boolean;
-  property: LabelProperty | undefined;
+  property: LabelAttribute | undefined;
 }>();
 const emit = defineEmits<{ "update:open": [value: boolean] }>();
 const { t } = useI18n();
@@ -135,7 +135,9 @@ function getToolPropertyTextKey(code: string): string {
           <div class="font-xl">{{ t("labelManagement.tools.title") }}</div>
           <p class="lptam-description font-sm">
             {{
-              t("labelManagement.tools.description", { name: property?.name })
+              t("labelManagement.tools.description", {
+                name: property?.attributeName,
+              })
             }}
           </p>
         </div>

@@ -1,43 +1,71 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  buildDatasetImportInput,
+  getDefaultDatasetFormat,
+  isDatasetFileExtensionAllowed,
+  uploadDatasetSource,
+} from "./create-dataset";
 
-import { buildDatasetInput } from "./create-dataset";
+afterEach(() => vi.unstubAllGlobals());
 
-describe("buildDatasetInput", () => {
-  it("maps trimmed form values to the existing create API contract", () => {
+describe("dataset import helpers", () => {
+  it("selects the first backend format and handles an empty list", () => {
     expect(
-      buildDatasetInput(
+      getDefaultDatasetFormat([
+        { label: "Xtreme1 ZIP", value: "XTREME1" },
+        { label: "Other", value: "OTHER" },
+      ]),
+    ).toBe("XTREME1");
+    expect(getDefaultDatasetFormat([])).toBeUndefined();
+  });
+
+  it("validates file extensions case-insensitively against the selected format", () => {
+    expect(isDatasetFileExtensionAllowed("demo.ZIP", ["zip", "tar"])).toBe(
+      true,
+    );
+    expect(isDatasetFileExtensionAllowed("demo.csv", ["zip", "tar"])).toBe(
+      false,
+    );
+    expect(isDatasetFileExtensionAllowed("demo", ["zip"])).toBe(false);
+    expect(isDatasetFileExtensionAllowed("demo.bin", [])).toBe(true);
+  });
+
+  it("maps form and file metadata to the backend contract", () => {
+    const file = new File(["data"], "demo.zip");
+    expect(
+      buildDatasetImportInput(
         {
-          name: "  城市点云  ",
-          description: "  道路采集数据  ",
-          type: "3d-point-cloud",
+          name: " demo ",
+          description: " ",
+          dataType: "TYPE",
+          dataFormat: "ZIP",
         },
-        1_723_000_000_000,
+        file,
       ),
     ).toEqual({
-      name: "城市点云",
-      code: "dataset-1723000000000",
-      description: "道路采集数据",
-      type: "3d-point-cloud",
-      status: "enabled",
+      datasetName: "demo",
+      description: null,
+      dataType: "TYPE",
+      dataFormat: "ZIP",
+      source: { fileName: "demo.zip", sizeBytes: 4 },
     });
   });
 
-  it("preserves an empty optional description for DICOM datasets", () => {
-    expect(
-      buildDatasetInput(
-        {
-          name: "DICOM 数据集",
-          description: "",
-          type: "dicom",
-        },
-        100,
-      ),
-    ).toEqual({
-      name: "DICOM 数据集",
-      code: "dataset-100",
-      description: "",
-      type: "dicom",
-      status: "enabled",
+  it("uploads with the exact signed target and rejects failed responses", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 403 });
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["data"], "demo.zip");
+    const target = {
+      method: "PUT",
+      url: "https://upload.test",
+      headers: { "Content-Type": "application/zip" },
+      expiresInSeconds: 60,
+    };
+    await expect(uploadDatasetSource(target, file)).rejects.toThrow("403");
+    expect(fetchMock).toHaveBeenCalledWith(target.url, {
+      method: "PUT",
+      headers: target.headers,
+      body: file,
     });
   });
 });

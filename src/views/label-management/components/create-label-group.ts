@@ -1,8 +1,5 @@
-import type {
-  LabelTreeNode,
-  LabelTreeNodeInput,
-  LabelTreeNodeUpdate,
-} from "@/api/label";
+import type { LabelTreeNodeInput, LabelTreeNodeUpdate } from "@/api/label";
+import type { LabelTreeStoreNode } from "@/stores/label";
 import { deepFilter, deepMap, type TreeMapResult } from "@/utils/tree";
 
 export const NO_PARENT_VALUE = "__no_parent_label_group__";
@@ -24,30 +21,28 @@ export type CreateLabelGroupFormValues = {
 export type CreateLabelFormValues = CreateLabelGroupFormValues;
 
 type LabelGroupPathNode = {
-  type: LabelTreeNode["type"];
-  pid: LabelTreeNode["pid"];
+  nodeType: LabelTreeStoreNode["nodeType"];
+  parentId: LabelTreeStoreNode["parentId"];
   path: readonly (string | number)[];
 };
 
 /** 将级联路径的末级值转换为接口使用的父节点 ID。 */
-function resolveParentId(
-  parentPath: readonly (string | number)[],
-): string | number | null {
+function resolveParentId(parentPath: readonly (string | number)[]): number {
   const parentValue = parentPath[parentPath.length - 1];
 
   return parentValue === undefined || parentValue === NO_PARENT_VALUE
-    ? null
-    : parentValue;
+    ? 0
+    : Number(parentValue);
 }
 
 /** 将完整标签树转换为仅包含分组的级联选项，并补充无父分组选项。 */
 export function buildGroupCascaderOptions(
-  tree: readonly TreeMapResult<LabelTreeNode>[],
+  tree: readonly TreeMapResult<LabelTreeStoreNode>[],
   noParentLabel: string,
 ): LabelGroupCascaderOption[] {
-  const groupTree = deepFilter(tree, (node) => node.type === "group");
+  const groupTree = deepFilter(tree, (node) => node.nodeType === "GROUP");
   const groupOptions = deepMap(groupTree, (node) => ({
-    label: node.name,
+    label: node.nodeName,
     value: node.id,
   }));
 
@@ -59,10 +54,10 @@ export function buildCreateLabelGroupInput(
   values: CreateLabelGroupFormValues,
 ): LabelTreeNodeInput {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
-    type: "group",
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "GROUP",
+    parentId: resolveParentId(values.parentPath),
   };
 }
 
@@ -71,9 +66,10 @@ export function buildLabelGroupUpdate(
   values: CreateLabelGroupFormValues,
 ): LabelTreeNodeUpdate {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "GROUP",
+    parentId: resolveParentId(values.parentPath),
   };
 }
 
@@ -84,12 +80,12 @@ export function resolveLabelGroupPath(
 ): Array<string | number> {
   const selectedNode = nodeId === null ? undefined : mapping.get(nodeId);
 
-  if (selectedNode?.type === "group") {
+  if (selectedNode?.nodeType === "GROUP") {
     return [...selectedNode.path];
   }
 
-  if (selectedNode?.pid !== null && selectedNode?.pid !== undefined) {
-    return [...(mapping.get(selectedNode.pid)?.path ?? [NO_PARENT_VALUE])];
+  if (selectedNode?.parentId) {
+    return [...(mapping.get(selectedNode.parentId)?.path ?? [NO_PARENT_VALUE])];
   }
 
   return [NO_PARENT_VALUE];
@@ -97,14 +93,14 @@ export function resolveLabelGroupPath(
 
 /** 根据现有节点的直接父级计算编辑表单需要回填的完整级联路径。 */
 export function resolveNodeParentPath(
-  node: LabelTreeNode,
+  node: LabelTreeStoreNode,
   mapping: ReadonlyMap<string | number, LabelGroupPathNode>,
 ): Array<string | number> {
-  if (node.pid === null) {
+  if (node.parentId === 0) {
     return [NO_PARENT_VALUE];
   }
 
-  return [...(mapping.get(node.pid)?.path ?? [NO_PARENT_VALUE])];
+  return [...(mapping.get(node.parentId)?.path ?? [NO_PARENT_VALUE])];
 }
 
 /** 将标签弹窗表单值转换为标签创建接口所需的参数。 */
@@ -112,10 +108,10 @@ export function buildCreateLabelInput(
   values: CreateLabelFormValues,
 ): LabelTreeNodeInput {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
-    type: "label",
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "LABEL",
+    parentId: resolveParentId(values.parentPath),
   };
 }
 
@@ -124,8 +120,9 @@ export function buildLabelUpdate(
   values: CreateLabelFormValues,
 ): LabelTreeNodeUpdate {
   return {
-    description: values.description.trim(),
-    name: values.name.trim(),
-    pid: resolveParentId(values.parentPath),
+    nodeDescription: values.description.trim() || null,
+    nodeName: values.name.trim(),
+    nodeType: "LABEL",
+    parentId: resolveParentId(values.parentPath),
   };
 }

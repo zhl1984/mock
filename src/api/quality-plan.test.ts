@@ -1,19 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { QualityPlanInput } from "./quality-plan";
+const httpMock = vi.hoisted(() => ({
+  delete: vi.fn(),
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+}));
 
-type QualityPlanApi = typeof import("./quality-plan");
+vi.mock("@/api/http", () => ({ default: httpMock }));
 
-let qualityPlanApi: QualityPlanApi;
+import {
+  createQualityPlanApi,
+  deleteQualityPlanApi,
+  getQualityPlanDetailApi,
+  getQualityPlanErrorMessage,
+  getQualityPlanListApi,
+  QUALITY_PLAN_DEFAULT_PAGE_SIZE,
+  updateQualityPlanApi,
+  type QualityPlanInput,
+} from "./quality-plan";
 
-const createInput = (index: number): QualityPlanInput => ({
-  name: `测试质量方案 ${index}`,
-  description: `用于测试分页的方案 ${index}`,
+const createInput = (): QualityPlanInput => ({
+  name: "肺部 CT 质检方案",
+  description: "用于肺部 CT 标注结果的分层质量检查。",
   levels: [
     {
-      id: `test-level-${index}`,
-      name: `初检 ${index}`,
+      draftKey: "draft-level-1",
+      name: "初检",
+      levelOrder: 1,
       scope: "full",
+      sampleRate: 100,
+      executionMode: "single",
+      assignmentMode: "automatic",
+    },
+    {
+      draftKey: "draft-level-2",
+      name: "复检",
+      levelOrder: 2,
+      scope: "sample",
       sampleRate: 20,
       executionMode: "single",
       assignmentMode: "automatic",
@@ -21,178 +45,225 @@ const createInput = (index: number): QualityPlanInput => ({
   ],
 });
 
-beforeEach(async () => {
-  // 每个测试重新加载模块，隔离模块内存 Mock 的增删改状态。
-  vi.resetModules();
-  qualityPlanApi = await import("./quality-plan");
+const success = <T>(data: T) => ({
+  data: { code: "0", message: "success", data },
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
 });
 
 describe("quality plan dictionary options", () => {
-  it("exports component-consumable dictionary options", () => {
-    expect(qualityPlanApi.QUALITY_PLAN_SCOPE_OPTIONS).toEqual([
+  it("keeps dictionary options outside the component", async () => {
+    const api = await import("./quality-plan");
+
+    expect(api.QUALITY_PLAN_SCOPE_OPTIONS).toEqual([
       { value: "full", labelKey: "qualityPlan.scope.full" },
       { value: "sample", labelKey: "qualityPlan.scope.sample" },
     ]);
-    expect(qualityPlanApi.QUALITY_EXECUTION_MODE_OPTIONS).toEqual([
-      { value: "single", labelKey: "qualityPlan.executionMode.single" },
-    ]);
-    expect(qualityPlanApi.QUALITY_ASSIGNMENT_MODE_OPTIONS).toEqual([
-      { value: "automatic", labelKey: "qualityPlan.assignmentMode.automatic" },
-    ]);
   });
 });
 
-describe("getQualityPlanListApi", () => {
-  it("uses page one and twenty records by default", async () => {
-    const result = await qualityPlanApi.getQualityPlanListApi();
+describe("quality plan HTTP API", () => {
+  it("requests pageNo/pageSize and maps list DTOs", async () => {
+    httpMock.get.mockResolvedValueOnce(
+      success({
+        pageNo: 2,
+        pageSize: QUALITY_PLAN_DEFAULT_PAGE_SIZE,
+        total: 21,
+        list: [
+          {
+            id: 9,
+            schemeName: "肺部 CT 质检方案",
+            schemeDescription: null,
+            levelCount: 2,
+          },
+        ],
+      }),
+    );
 
-    expect(result.page).toBe(1);
-    expect(result.pageSize).toBe(20);
-    expect(result.list.length).toBeLessThanOrEqual(20);
-    expect(result.total).toBeGreaterThanOrEqual(result.list.length);
-  });
+    const result = await getQualityPlanListApi({ keyword: "肺部", page: 2 });
 
-  it("filters before slicing and preserves the total across pages", async () => {
-    for (let index = 1; index <= 22; index += 1) {
-      await qualityPlanApi.createQualityPlanApi(createInput(index));
-    }
-
-    const firstPage = await qualityPlanApi.getQualityPlanListApi({
-      keyword: "测试质量方案",
-      page: 1,
-      pageSize: 20,
+    expect(httpMock.get).toHaveBeenCalledWith("/quality-schemes", {
+      params: { keyword: "肺部", pageNo: 2, pageSize: 20 },
     });
-    const secondPage = await qualityPlanApi.getQualityPlanListApi({
-      keyword: "测试质量方案",
+    expect(result).toEqual({
+      list: [
+        {
+          id: 9,
+          name: "肺部 CT 质检方案",
+          description: "",
+          levelCount: 2,
+        },
+      ],
+      total: 21,
       page: 2,
       pageSize: 20,
     });
-
-    expect(firstPage.list).toHaveLength(20);
-    expect(secondPage.list).toHaveLength(2);
-    expect(firstPage.total).toBe(22);
-    expect(secondPage.total).toBe(22);
-    expect(secondPage.page).toBe(2);
   });
 
-  it("matches a keyword in a nested level name", async () => {
-    const result = await qualityPlanApi.getQualityPlanListApi({
-      keyword: "复检",
+  it("maps detail DTOs and sorts levels", async () => {
+    httpMock.get.mockResolvedValueOnce(
+      success({
+        id: 9,
+        schemeName: "肺部 CT 质检方案",
+        schemeDescription: "描述",
+        levels: [
+          {
+            id: 12,
+            levelName: "复检",
+            levelOrder: 2,
+            checkScope: "SAMPLED",
+            samplingRatio: 20,
+            executionType: "SINGLE",
+            assignmentType: "AUTO",
+          },
+          {
+            id: 11,
+            levelName: "初检",
+            levelOrder: 1,
+            checkScope: "FULL",
+            samplingRatio: 100,
+            executionType: "SINGLE",
+            assignmentType: "AUTO",
+          },
+        ],
+      }),
+    );
+
+    const result = await getQualityPlanDetailApi(9);
+
+    expect(httpMock.get).toHaveBeenCalledWith("/quality-schemes/9");
+    expect(result.levels.map((level) => level.name)).toEqual(["初检", "复检"]);
+    expect(result.levels[0]).toMatchObject({
+      id: 11,
+      scope: "full",
+      executionMode: "single",
+      assignmentMode: "automatic",
     });
-
-    expect(result.total).toBe(1);
-    expect(result.list[0]?.name).toBe("甲状腺 B 超两级质量方案");
   });
 
-  it("rejects invalid pagination values", async () => {
-    await expect(
-      qualityPlanApi.getQualityPlanListApi({ page: 0 }),
-    ).rejects.toThrow("Page must be a positive integer");
-    await expect(
-      qualityPlanApi.getQualityPlanListApi({ pageSize: 0 }),
-    ).rejects.toThrow("Page size must be a positive integer");
-  });
-});
-
-describe("quality plan CRUD", () => {
-  it("returns deep copies from list and detail APIs", async () => {
-    const listResult = await qualityPlanApi.getQualityPlanListApi();
-    const firstPlan = listResult.list[0];
-
-    expect(firstPlan).toBeDefined();
-    firstPlan!.levels[0]!.name = "页面临时修改";
-
-    const detail = await qualityPlanApi.getQualityPlanDetailApi(firstPlan!.id);
-
-    expect(detail.levels[0]?.name).not.toBe("页面临时修改");
-  });
-
-  it("normalizes full checks and keeps future dictionary values untouched", async () => {
-    const created = await qualityPlanApi.createQualityPlanApi({
-      ...createInput(99),
+  it("converts create and update inputs to the formal DTO", async () => {
+    const detail = {
+      id: 9,
+      schemeName: "肺部 CT 质检方案",
+      schemeDescription: "用于联调",
       levels: [
         {
-          ...createInput(99).levels[0]!,
-          scope: "full",
-          sampleRate: undefined,
-          executionMode: "future-cross-check",
-          assignmentMode: "future-group",
+          id: 11,
+          levelName: "初检",
+          levelOrder: 1,
+          checkScope: "FULL" as const,
+          samplingRatio: 100,
+          executionType: "SINGLE",
+          assignmentType: "AUTO",
+        },
+      ],
+    };
+    httpMock.post.mockResolvedValueOnce(success(detail));
+    httpMock.put.mockResolvedValueOnce(success(detail));
+
+    await createQualityPlanApi(createInput());
+    await updateQualityPlanApi(9, createInput());
+
+    const expectedBody = {
+      schemeName: "肺部 CT 质检方案",
+      schemeDescription: "用于肺部 CT 标注结果的分层质量检查。",
+      levels: [
+        {
+          levelName: "初检",
+          levelOrder: 1,
+          checkScope: "FULL",
+          samplingRatio: 100,
+          executionType: "SINGLE",
+          assignmentType: "AUTO",
+        },
+        {
+          levelName: "复检",
+          levelOrder: 2,
+          checkScope: "SAMPLED",
+          samplingRatio: 20,
+          executionType: "SINGLE",
+          assignmentType: "AUTO",
+        },
+      ],
+    };
+    expect(httpMock.post).toHaveBeenCalledWith(
+      "/quality-schemes",
+      expectedBody,
+    );
+    expect(httpMock.put).toHaveBeenCalledWith(
+      "/quality-schemes/9",
+      expectedBody,
+    );
+  });
+
+  it("preserves future dictionary values and rejects invalid sample rates", async () => {
+    httpMock.post.mockResolvedValueOnce(
+      success({
+        id: 10,
+        schemeName: "未来字典方案",
+        schemeDescription: null,
+        levels: [],
+      }),
+    );
+
+    const input = createInput();
+    input.levels = [
+      {
+        ...input.levels[0]!,
+        executionMode: "future-cross-check",
+        assignmentMode: "future-group",
+      },
+    ];
+    await createQualityPlanApi(input);
+
+    expect(httpMock.post.mock.calls[0]?.[1]).toMatchObject({
+      levels: [
+        {
+          executionType: "future-cross-check",
+          assignmentType: "future-group",
         },
       ],
     });
 
-    expect(created.levels[0]).toMatchObject({
-      sampleRate: 100,
-      executionMode: "future-cross-check",
-      assignmentMode: "future-group",
+    await expect(
+      createQualityPlanApi({
+        ...createInput(),
+        levels: [{ ...createInput().levels[1]!, sampleRate: 1.5 }],
+      }),
+    ).rejects.toMatchObject({ code: "160025" });
+  });
+
+  it("throws business messages for non-zero responses and deletes logically", async () => {
+    httpMock.get.mockResolvedValueOnce({
+      data: { code: "169999", message: "后端原始错误", data: null },
     });
-  });
-
-  it("validates names, level count and sample rate boundaries", async () => {
-    await expect(
-      qualityPlanApi.createQualityPlanApi({
-        ...createInput(1),
-        name: "   ",
-      }),
-    ).rejects.toThrow("Quality plan name is required");
-
-    await expect(
-      qualityPlanApi.createQualityPlanApi({
-        ...createInput(1),
-        levels: [],
-      }),
-    ).rejects.toThrow("at least one level");
-
-    await expect(
-      qualityPlanApi.createQualityPlanApi({
-        ...createInput(1),
-        levels: [{ ...createInput(1).levels[0]!, name: "   " }],
-      }),
-    ).rejects.toThrow("Quality plan level name is required");
-
-    for (const sampleRate of [0, 101, 1.5]) {
-      await expect(
-        qualityPlanApi.createQualityPlanApi({
-          ...createInput(1),
-          levels: [
-            {
-              ...createInput(1).levels[0]!,
-              scope: "sample",
-              sampleRate,
-            },
-          ],
-        }),
-      ).rejects.toThrow("between 1 and 100");
-    }
-  });
-
-  it("creates, updates and deletes a quality plan", async () => {
-    const created = await qualityPlanApi.createQualityPlanApi(createInput(1));
-    const updated = await qualityPlanApi.updateQualityPlanApi(created.id, {
-      ...createInput(2),
-      name: "更新后的质量方案",
+    await expect(getQualityPlanListApi()).rejects.toMatchObject({
+      code: "169999",
+      message: "后端原始错误",
     });
 
-    expect(updated.id).toBe(created.id);
-    expect(updated.name).toBe("更新后的质量方案");
-
-    await qualityPlanApi.deleteQualityPlanApi(created.id);
-    await expect(
-      qualityPlanApi.getQualityPlanDetailApi(created.id),
-    ).rejects.toThrow(`Quality plan not found: ${created.id}`);
+    httpMock.delete.mockResolvedValueOnce({
+      data: { code: "0", message: "success", data: null },
+    });
+    await deleteQualityPlanApi(9);
+    expect(httpMock.delete).toHaveBeenCalledWith("/quality-schemes/9");
   });
+});
 
-  it("rejects CRUD operations for missing records", async () => {
-    const missingId = "quality-plan-missing";
+describe("quality plan error display", () => {
+  it("shows backend messages from module and HTTP errors", async () => {
+    const api = await import("./quality-plan");
 
-    await expect(
-      qualityPlanApi.getQualityPlanDetailApi(missingId),
-    ).rejects.toThrow(`Quality plan not found: ${missingId}`);
-    await expect(
-      qualityPlanApi.updateQualityPlanApi(missingId, createInput(1)),
-    ).rejects.toThrow(`Quality plan not found: ${missingId}`);
-    await expect(
-      qualityPlanApi.deleteQualityPlanApi(missingId),
-    ).rejects.toThrow(`Quality plan not found: ${missingId}`);
+    expect(
+      getQualityPlanErrorMessage(
+        new api.QualityPlanApiError("169999", "后端原始错误"),
+        "页面兜底错误",
+      ),
+    ).toBe("后端原始错误");
+    expect(
+      getQualityPlanErrorMessage(new Error("HTTP 联调失败"), "页面兜底错误"),
+    ).toBe("HTTP 联调失败");
   });
 });

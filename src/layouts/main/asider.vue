@@ -8,6 +8,8 @@ import { i18n } from "@/locales";
 import { getActiveMenuPath, getGroupedMenus } from "@/router";
 import { useThemeStore } from "@/stores/theme";
 
+import LogoSrc from "@/assets/images/logo.png";
+
 const SIDER_WIDTH = 192;
 const SIDER_COLLAPSED_WIDTH = 64;
 
@@ -50,7 +52,7 @@ function handleMenuSelect({ key }: { key: string | number }) {
     :width="SIDER_WIDTH"
   >
     <div class="main-asider__logo">
-      <span class="main-asider__logo-mark font-xl">SC</span>
+      <img class="main-asider__logo-mark" :src="LogoSrc" />
       <span class="main-asider__logo-title" :class="{ 'is-hidden': collapsed }">
         <p class="font-bold">{{ $t("app.title") }}</p>
         <p class="main-asider__logo-subtitle font-xs m-t-4">
@@ -128,10 +130,6 @@ function handleMenuSelect({ key }: { key: string | number }) {
     flex: 0 0 40px;
     align-items: center;
     justify-content: center;
-    border-radius: 6px;
-    background: var(--dm-primary);
-    color: var(--dm-text-bg);
-    font-weight: 700;
   }
 
   &__logo-title {
@@ -176,7 +174,7 @@ function handleMenuSelect({ key }: { key: string | number }) {
       padding-inline: calc(50% - 16px);
       .ant-menu-item-icon {
         margin-top: 8px;
-        font-size: 24px;
+        font-size: 20px;
       }
     }
   }

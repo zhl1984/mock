@@ -53,6 +53,12 @@ const submitText = computed(() =>
     ? t("qualityPlan.actions.save")
     : t("qualityPlan.actions.createSubmit"),
 );
+// 弹窗标题和底部操作保持可见，仅让超出视口的正文区域滚动。
+const modalBodyStyle = {
+  maxHeight: "calc(90vh - 220px)",
+  overflowX: "hidden",
+  overflowY: "auto",
+} as const;
 
 /** 创建表单默认层级；首级使用初检，追加层级使用当前顺序名称。 */
 function createDefaultLevel(
@@ -61,8 +67,9 @@ function createDefaultLevel(
   draftLevelSequence += 1;
 
   return {
-    id: `quality-plan-draft-level-${Date.now()}-${draftLevelSequence}`,
+    draftKey: `quality-plan-draft-level-${Date.now()}-${draftLevelSequence}`,
     name,
+    levelOrder: 1,
     scope: "full",
     sampleRate: 100,
     executionMode: "single",
@@ -147,6 +154,9 @@ function handleAddLevel() {
   formModel.value.levels.push(
     createDefaultLevel(t("qualityPlan.level.title", { level: nextLevel })),
   );
+  formModel.value.levels.forEach((level, index) => {
+    level.levelOrder = index + 1;
+  });
 }
 
 /** 删除层级前二次确认，并保证方案始终至少保留一级。 */
@@ -165,6 +175,9 @@ function handleRemoveLevel(index: number) {
     cancelText: t("qualityPlan.actions.cancel"),
     onOk: () => {
       formModel.value.levels.splice(index, 1);
+      formModel.value.levels.forEach((level, levelIndex) => {
+        level.levelOrder = levelIndex + 1;
+      });
     },
   });
 }
@@ -199,6 +212,7 @@ async function handleSubmit() {
     :open="open"
     :title="modalTitle"
     :width="920"
+    :body-style="modalBodyStyle"
     :mask-closable="!submitting"
     :keyboard="!submitting"
     :closable="!submitting"
@@ -233,6 +247,7 @@ async function handleSubmit() {
             >
               <a-input
                 v-model:value="formModel.name"
+                :maxlength="50"
                 :placeholder="$t('qualityPlan.form.namePlaceholder')"
               />
             </a-form-item>
@@ -244,6 +259,7 @@ async function handleSubmit() {
             >
               <a-textarea
                 v-model:value="formModel.description"
+                :maxlength="200"
                 :rows="2"
                 :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
               />
@@ -267,7 +283,7 @@ async function handleSubmit() {
 
         <a-card
           v-for="(level, index) in formModel.levels"
-          :key="level.id"
+          :key="level.draftKey"
           size="small"
           class="quality-plan-level-card m-b-12"
         >
@@ -306,6 +322,7 @@ async function handleSubmit() {
               >
                 <a-input
                   v-model:value="level.name"
+                  :maxlength="50"
                   :placeholder="$t('qualityPlan.form.levelNamePlaceholder')"
                 />
               </a-form-item>

@@ -2,6 +2,7 @@ import type { Component } from "vue";
 import {
   createRouter,
   createWebHistory,
+  type Router,
   type RouteRecordNormalized,
   type RouteRecordRaw,
 } from "vue-router";
@@ -67,6 +68,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.projectManagement",
       groupKey: "navigation.groups.production",
@@ -82,6 +84,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: false,
+      permissionKeys: ["project-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.projectDetail",
     },
@@ -93,6 +96,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.annotationTask",
       groupKey: "navigation.groups.production",
@@ -108,6 +112,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: false,
+      permissionKeys: ["annotation-task"],
       requiresAuth: true,
       titleKey: "navigation.pages.annotationTaskDetail",
     },
@@ -119,6 +124,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.qualityTask",
       groupKey: "navigation.groups.production",
@@ -134,6 +140,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: false,
+      permissionKeys: ["quality-task"],
       requiresAuth: true,
       titleKey: "navigation.pages.qualityTaskDetail",
     },
@@ -160,6 +167,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.developmentConfig",
       groupKey: "navigation.groups.configuration",
@@ -175,6 +183,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.modelConfig",
       groupKey: "navigation.groups.configuration",
@@ -190,6 +199,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.labelManagement",
       groupKey: "navigation.groups.configuration",
@@ -220,6 +230,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.qualityPlan",
       groupKey: "navigation.groups.configuration",
@@ -235,6 +246,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.scenarioConfig",
       groupKey: "navigation.groups.configuration",
@@ -250,6 +262,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.memberManagement",
       groupKey: "navigation.groups.members",
@@ -260,7 +273,7 @@ const businessRoutes: RouteRecordRaw[] = [
   },
 ];
 
-export const router = createRouter({
+export const router: Router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
@@ -280,6 +293,7 @@ export const router = createRouter({
       component: () => import("@/views/login/index.vue"),
       meta: {
         layout: "fullscreen",
+        requiresAuth: false,
         titleKey: "navigation.pages.login",
       },
     },
@@ -289,30 +303,67 @@ export const router = createRouter({
       component: () => import("@/views/not-found/index.vue"),
       meta: {
         layout: "fullscreen",
+        requiresAuth: false,
         titleKey: "navigation.pages.notFound",
       },
     },
-    {
-      path: "/:pathMatch(.*)*",
-      name: "not-found-catch-all",
-      component: notFoundComponent,
-      meta: {
-        layout: "fullscreen",
-        titleKey: "navigation.pages.notFound",
-      },
-    },
+    // {
+    //   path: "/:pathMatch(.*)*",
+    //   name: "not-found-catch-all",
+    //   component: notFoundComponent,
+    //   meta: {
+    //     layout: "fullscreen",
+    //     requiresAuth: false,
+    //     titleKey: "navigation.pages.notFound",
+    //   },
+    // },
   ],
 });
 
-type DynamicRouteTarget = {
-  fullPath: string;
-  name?: string | symbol | null;
-};
+function getOrder(order: number | null | undefined) {
+  // 空的排后面
+  return order ?? Number.MAX_SAFE_INTEGER;
+}
+
+/** 递归收集菜单树全部权限键，兼容后端将业务菜单放在模块节点下。 */
+function collectPermissionKeys(
+  menus: MemberInfo["menuTree"],
+  permissionKeys = new Set<string>(),
+): Set<string> {
+  menus.forEach((menu) => {
+    if (menu.permissionKey) {
+      permissionKeys.add(menu.permissionKey);
+    }
+    // 子菜单可能承载真正的页面权限，需要继续向下遍历完整菜单树。
+    if (menu.children.length) {
+      collectPermissionKeys(menu.children, permissionKeys);
+    }
+  });
+  return permissionKeys;
+}
 
 /** 根据当前用户返回允许动态注册的业务路由。 */
 export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
-  // 当前权限规则仅区分是否登录，预留此入口供后续按用户权限过滤。
-  return user ? [...businessRoutes] : [];
+  if (!user) {
+    return [];
+  }
+
+  const permissionKeys = collectPermissionKeys(user.menuTree);
+
+  return businessRoutes
+    .filter((route) => {
+      const requiredKeys = route.meta?.permissionKeys ?? [String(route.name)];
+      return requiredKeys.some((key) => permissionKeys.has(key));
+    })
+    .sort((routeA, routeB) => {
+      const _groupOrderA = getOrder(routeA.meta?.groupOrder);
+      const _groupOrderB = getOrder(routeB.meta?.groupOrder);
+      const _orderA = getOrder(routeA.meta?.order);
+      const _orderB = getOrder(routeB.meta?.order);
+      return _groupOrderA === _groupOrderB
+        ? _orderA - _orderB
+        : _groupOrderA - _groupOrderB;
+    });
 }
 
 /** 将可见路由转换为按顺序排列的国际化菜单分组。 */
@@ -371,22 +422,6 @@ export function getGroupedMenus(
     .sort((left, right) => left.order - right.order);
 }
 
-/** 按侧边栏最终展示顺序返回首个可访问业务菜单路径。 */
-export function getFirstMenuPath(routes: readonly MenuRoute[]): string {
-  return (
-    [...routes]
-      .filter(
-        (route) => route.meta?.layout === "main" && route.meta.menu === true,
-      )
-      .sort((left, right) => {
-        const groupOrder =
-          (left.meta?.groupOrder ?? 0) - (right.meta?.groupOrder ?? 0);
-
-        return groupOrder || (left.meta?.order ?? 0) - (right.meta?.order ?? 0);
-      })[0]?.path ?? ""
-  );
-}
-
 /** 根据当前地址查找应高亮的菜单路径。 */
 export function getActiveMenuPath(
   path: string,
@@ -404,10 +439,25 @@ export function getActiveMenuPath(
 }
 
 /** 为当前用户幂等注册主布局的动态业务子路由。 */
-export function registerUserRoutes(user: MemberInfo | null): boolean {
+export function registerUserRoutes(routes: MenuRoute[]): boolean {
   let routesAdded = false;
+  const permittedRouteNames = new Set(
+    routes.flatMap((route) => (route.name ? [String(route.name)] : [])),
+  );
 
-  getRoutesForUser(user).forEach((route) => {
+  // 同一页面切换账号时移除上一角色的路由，侧栏会随路由表同步更新。
+  businessRoutes.forEach((route) => {
+    const routeName = route.name ? String(route.name) : "";
+    if (
+      routeName &&
+      router.hasRoute(routeName) &&
+      !permittedRouteNames.has(routeName)
+    ) {
+      router.removeRoute(routeName);
+    }
+  });
+
+  routes.forEach((route) => {
     // 路由名称是动态注册的稳定标识，避免重复导航时重复添加。
     if (route.name && !router.hasRoute(route.name)) {
       router.addRoute("home", route);
@@ -418,70 +468,61 @@ export function registerUserRoutes(user: MemberInfo | null): boolean {
   return routesAdded;
 }
 
-/** 决定动态路由注册后是重解析原地址还是进入统一 404 页面。 */
-export function getDynamicRouteNavigationTarget(
-  to: DynamicRouteTarget,
-  routesAdded: boolean,
-) {
-  // 新路由加入后必须重新解析原地址，避免继续使用注册前的通配匹配结果。
-  if (routesAdded) {
-    return { path: to.fullPath, replace: true };
-  }
-
-  // 动态路由处理完成后仍命中通配路由，才确认目标地址不存在。
-  if (to.name === "not-found-catch-all") {
-    return {
-      path: "/404",
-      query: { from: to.fullPath },
-      replace: true,
-    };
-  }
-
-  return true;
-}
-
-/** 判断地址是否属于尚未注册也需要认证的业务入口。 */
-function isBusinessRoutePath(path: string): boolean {
-  return businessRoutes.some(
-    (route) => path === route.path || path.startsWith(`${route.path}/`),
-  );
+/** 清空所有动态业务路由，供退出登录和会话失效时隔离用户权限。 */
+export function clearUserRoutes(): void {
+  businessRoutes.forEach((route) => {
+    if (route.name && router.hasRoute(route.name)) {
+      router.removeRoute(route.name);
+    }
+  });
 }
 
 router.beforeEach(async (to) => {
   const userStore = useUserStore();
+
+  // 公共页面无需探测用户会话，避免每次访问登录页或 404 都请求用户信息。
+  const requiresAuth = to.meta.requiresAuth ?? true;
+  if (!requiresAuth) {
+    return true;
+  }
+
   await userStore.initialize();
 
-  if (
-    (to.meta.requiresAuth || isBusinessRoutePath(to.path)) &&
-    !userStore.user
-  ) {
+  if (!userStore.user) {
     return {
       path: "/login",
       query: { redirect: to.fullPath },
     };
   }
 
-  if (to.name === "login" && userStore.user) {
-    return { path: "/" };
+  const currentRoutes = getRoutesForUser(userStore.user);
+  const routesAdded = registerUserRoutes(currentRoutes);
+
+  // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。
+  if (routesAdded) {
+    return { path: to.fullPath, replace: true };
   }
 
-  const routesAdded = registerUserRoutes(userStore.user);
-  const dynamicNavigationTarget = getDynamicRouteNavigationTarget(
-    to,
-    routesAdded,
-  );
+  // 根路径没有实际页面，进入当前用户有权限的第一个菜单。
+  if (to.path === "/") {
+    const firstMenuPath = currentRoutes.find(
+      (route) => route.meta?.menu === true,
+    )?.path;
 
-  if (dynamicNavigationTarget !== true) {
-    return dynamicNavigationTarget;
-  }
-
-  if (to.name === "home" && userStore.user) {
-    const firstMenuPath = getFirstMenuPath(getRoutesForUser(userStore.user));
-
-    // 没有任何有权限菜单时保留主布局，避免根路由循环重定向。
     if (firstMenuPath) {
       return { path: firstMenuPath, replace: true };
     }
+
+    return { path: "/404", replace: true };
+  }
+
+  // 动态路由处理完成后仍没有匹配记录，才确认目标地址不存在。
+  if (!to.matched.length) {
+    return {
+      path: "/404",
+      query: { from: to.fullPath },
+      replace: true,
+    };
   }
 
   return true;

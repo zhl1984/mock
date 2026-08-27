@@ -3,57 +3,24 @@ import { ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 
 import { getLabelTreeNodeListApi, type LabelTreeNode } from "@/api/label";
-import {
-  deepEach,
-  deepMap,
-  deepMap2,
-  deepSort,
-  flatToTree,
-  type TreeMapResult,
-} from "@/utils/tree";
+import { deepEach2, deepMap2, type TreeMapResult } from "@/utils/tree";
 
 export type LabelLoadStatus = "uninitialized" | "loading" | "initialized";
 
-type SimpleLabelTreeNodeData = {
+export type SimpleLabelTreeNode = TreeMapResult<{
   value: string | number;
   label: string;
-};
-
-export type SimpleLabelTreeNode = TreeMapResult<SimpleLabelTreeNodeData>;
+}>;
 
 export type LabelTreeDataNode = LabelTreeNode & {
   key: string | number;
   path: Array<string | number>;
 };
 
-/** 递归保留分组/标签联合类型，避免 Omit 联合后丢失标签 code 字段。 */
-type LabelTreeStoreNodeResult<T> = T extends object
-  ? Omit<T, "children"> & {
-      children?: LabelTreeStoreNodeResult<T>[];
-    }
-  : never;
-
-export type LabelTreeStoreNode = LabelTreeStoreNodeResult<LabelTreeDataNode>;
-
-type ComparableLabelTreeNode = {
-  type: LabelTreeNode["type"];
-  name: string;
-};
-
-/** 将同层分组排在标签前，并在相同类型内按名称升序排列。 */
-function compareLabelTreeNodes(
-  left: ComparableLabelTreeNode,
-  right: ComparableLabelTreeNode,
-): number {
-  if (left.type !== right.type) {
-    return left.type === "group" ? -1 : 1;
-  }
-
-  return left.name.localeCompare(right.name, "zh-CN");
-}
+export type LabelTreeStoreNode = TreeMapResult<LabelTreeDataNode>;
 
 export const useLabelStore = defineStore("label", () => {
-  const list = shallowRef<LabelTreeNode[]>([]);
+  const list = shallowRef<LabelTreeStoreNode[]>([]);
   const tree = shallowRef<LabelTreeStoreNode[]>([]);
   const simpleTree = shallowRef<SimpleLabelTreeNode[]>([]);
   const mapping = shallowRef<Map<string | number, LabelTreeStoreNode>>(
@@ -75,33 +42,29 @@ export const useLabelStore = defineStore("label", () => {
     status.value = "loading";
     loadingPromise = getLabelTreeNodeListApi()
       .then((data) => {
-        const sourceTree = flatToTree(data, "id", "pid");
-        const nextTree = deepSort(
-          deepMap2<(typeof sourceTree)[number], LabelTreeDataNode>(
-            sourceTree,
-            (node, _index, parent) => ({
-              ...node,
-              key: node.id,
-              path: parent ? parent.path.concat(node.id) : [node.id],
-            }),
-          ),
-          compareLabelTreeNodes,
+        const nextTree = deepMap2<LabelTreeNode, LabelTreeDataNode>(
+          data,
+          (node, _index, parent) => ({
+            ...node,
+            key: node.id,
+            path: parent ? parent.path.concat(node.id) : [node.id],
+          }),
         );
-
-        // 同一批接口数据同步生成所有派生结构，避免刷新后出现版本不一致。
-        const nextSimpleTree = deepMap(nextTree, (node) => ({
-          value: node.id,
-          label: node.name,
-        }));
+        const nextList: LabelTreeStoreNode[] = [];
         const nextMapping = new Map<string | number, LabelTreeStoreNode>();
 
-        // 映射增强后的树节点，使调用方可通过 ID 直接读取节点路径。
-        deepEach(nextTree, (node) => {
+        // 同一批增强节点生成列表和映射，避免不同派生结构引用不同版本的数据。
+        deepEach2(nextTree, (node) => {
+          nextList.push(node);
           nextMapping.set(node.id, node);
         });
+
+        list.value = nextList;
         tree.value = nextTree;
-        simpleTree.value = nextSimpleTree;
-        list.value = data;
+        simpleTree.value = deepMap2(nextTree, (node) => ({
+          value: node.id,
+          label: node.nodeName,
+        }));
         mapping.value = nextMapping;
         status.value = "initialized";
       })
@@ -127,12 +90,17 @@ export const useLabelStore = defineStore("label", () => {
   void initialize().catch(() => undefined);
 
   return {
-    initialize,
+    // 铺平的节点
     list,
+    // 节点id和节点信息的映射Map
     mapping,
+    // 刷新数据的方法
     refresh,
+    // 级联结构可用数据
     simpleTree,
+    // 数据状态
     status,
+    // 原始数据
     tree,
   };
 });

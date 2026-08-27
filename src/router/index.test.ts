@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { MemberInfo } from "@/api/auth";
 import {
+  clearUserRoutes,
   getActiveMenuPath,
-  getDynamicRouteNavigationTarget,
-  getFirstMenuPath,
   getGroupedMenus,
   getRoutesForUser,
   registerUserRoutes,
@@ -12,7 +11,7 @@ import {
 } from "@/router";
 
 const user: MemberInfo = {
-  userId: 1,
+  id: 1,
   loginName: "ADMIN",
   userName: "ADMIN",
   phone: "18012345678",
@@ -20,7 +19,29 @@ const user: MemberInfo = {
   roleId: 1,
   roleCode: "ADMIN",
   roleName: "管理员",
-  status: 1,
+  workGroupId: null,
+  workGroupName: null,
+  jobDescription: null,
+  menuTree: [
+    "project-management",
+    "annotation-task",
+    "quality-task",
+    "dataset-management",
+    "development-config",
+    "model-config",
+    "label-management",
+    "rule-center",
+    "quality-plan",
+    "scenario-config",
+    "member-management",
+  ].map((permissionKey, index) => ({
+    id: index + 1,
+    parentId: 0,
+    menuName: permissionKey,
+    menuType: 1,
+    permissionKey,
+    children: [],
+  })),
 };
 
 const businessRouteNames = [
@@ -53,17 +74,14 @@ describe("getRoutesForUser", () => {
     expect(getRoutesForUser(null)).toEqual([]);
   });
 
-  it("returns every documented business route for a current user", () => {
+  it("returns only routes granted by the user menu tree", () => {
     const routes = getRoutesForUser(user);
 
     expect(routes).toHaveLength(14);
     expect(routes.map((route) => route.name)).toEqual([
       "project-management",
-      "project-detail",
       "annotation-task",
-      "annotation-task-detail",
       "quality-task",
-      "quality-task-detail",
       "dataset-management",
       "development-config",
       "model-config",
@@ -72,6 +90,35 @@ describe("getRoutesForUser", () => {
       "quality-plan",
       "scenario-config",
       "member-management",
+      "project-detail",
+      "annotation-task-detail",
+      "quality-task-detail",
+    ]);
+  });
+
+  it("does not return routes absent from the user menu tree", () => {
+    const routes = getRoutesForUser({ ...user, menuTree: [] });
+
+    expect(routes).toEqual([]);
+  });
+
+  it("reads permission keys from nested menu nodes", () => {
+    const nestedUser: MemberInfo = {
+      ...user,
+      menuTree: [
+        {
+          id: 100,
+          parentId: 0,
+          menuName: "配置中心",
+          menuType: 0,
+          permissionKey: "configuration",
+          children: [user.menuTree[4]],
+        },
+      ],
+    };
+
+    expect(getRoutesForUser(nestedUser).map((route) => route.name)).toEqual([
+      "development-config",
     ]);
   });
 
@@ -86,6 +133,7 @@ describe("getRoutesForUser", () => {
 
     expect(datasetRoute?.component).toBeDefined();
     expect(datasetRoute?.component).not.toBe(placeholderRoute?.component);
+    expect(datasetRoute?.meta?.developing).toBeUndefined();
   });
 
   it("provides authenticated detail routes without exposing menu entries", () => {
@@ -170,87 +218,51 @@ describe("getGroupedMenus", () => {
   });
 });
 
-describe("getFirstMenuPath", () => {
-  it("returns the first visible menu in group and item order", () => {
-    expect(
-      getFirstMenuPath([
-        {
-          path: "/later-group",
-          meta: {
-            layout: "main",
-            menu: true,
-            groupOrder: 20,
-            order: 10,
-          },
-        },
-        {
-          path: "/detail/1",
-          meta: { layout: "main", menu: false },
-        },
-        {
-          path: "/first-menu",
-          meta: {
-            layout: "main",
-            menu: true,
-            groupOrder: 10,
-            order: 20,
-          },
-        },
-      ]),
-    ).toBe("/first-menu");
-  });
-
-  it("returns an empty path when no visible menu is available", () => {
-    expect(
-      getFirstMenuPath([
-        {
-          path: "/detail/1",
-          meta: { layout: "main", menu: false },
-        },
-      ]),
-    ).toBe("");
-  });
-});
-
 describe("registerUserRoutes", () => {
-  it("does not register business routes without a current user", () => {
-    expect(registerUserRoutes(null)).toBe(false);
+  it("does not register routes when the permission filter returns no routes", () => {
+    expect(registerUserRoutes([])).toBe(false);
     expect(router.hasRoute("project-management")).toBe(false);
   });
 
   it("registers all routes once for a current user", () => {
-    expect(registerUserRoutes(user)).toBe(true);
+    const routes = getRoutesForUser(user);
+
+    expect(registerUserRoutes(routes)).toBe(true);
     expect(businessRouteNames.every((name) => router.hasRoute(name))).toBe(
       true,
     );
-    expect(registerUserRoutes(user)).toBe(false);
-  });
-});
-
-describe("dynamic route navigation", () => {
-  it("re-resolves the original path after registering user routes", () => {
-    expect(
-      getDynamicRouteNavigationTarget(
-        {
-          fullPath: "/dataset-management",
-          name: "not-found-catch-all",
-        },
-        true,
-      ),
-    ).toEqual({ path: "/dataset-management", replace: true });
+    expect(registerUserRoutes(routes)).toBe(false);
   });
 
-  it("redirects a remaining catch-all match to the not-found page", () => {
-    expect(
-      getDynamicRouteNavigationTarget(
-        { fullPath: "/missing-page", name: "not-found-catch-all" },
-        false,
-      ),
-    ).toEqual({
-      path: "/404",
-      query: { from: "/missing-page" },
-      replace: true,
-    });
+  it("registers permitted routes under the home layout", () => {
+    registerUserRoutes(getRoutesForUser(user));
+
+    const matchedRouteNames = router
+      .resolve("/project-management")
+      .matched.map((route) => route.name);
+
+    expect(router.hasRoute("home")).toBe(true);
+    expect(matchedRouteNames).toEqual(["home", "project-management"]);
+  });
+
+  it("removes routes that are not granted to the next user", () => {
+    registerUserRoutes(getRoutesForUser(user));
+    const limitedUser = { ...user, menuTree: [user.menuTree[4]] };
+
+    registerUserRoutes(getRoutesForUser(limitedUser));
+
+    expect(router.hasRoute("development-config")).toBe(true);
+    expect(router.hasRoute("member-management")).toBe(false);
+  });
+
+  it("clears all dynamic business routes on logout", () => {
+    registerUserRoutes(getRoutesForUser(user));
+
+    clearUserRoutes();
+
+    expect(businessRouteNames.every((name) => !router.hasRoute(name))).toBe(
+      true,
+    );
   });
 });
 

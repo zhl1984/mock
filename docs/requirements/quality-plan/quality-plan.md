@@ -2,20 +2,20 @@
 
 ## 文档信息
 
-| 项目     | 内容                                    |
-| -------- | --------------------------------------- |
-| 模块     | 质量方案                                |
-| 方案日期 | 2026-08-07                              |
-| 当前阶段 | 阶段 3：方案弹窗和 CRUD 交互            |
-| 原型来源 | `.prototype/顺昌标注原型-08061523.html` |
-| 分析来源 | `.temp/quality-view-20260806/README.md` |
-| 数据方式 | API 层模块内存 Mock，刷新页面后重置     |
+| 项目     | 内容                                                        |
+| -------- | ----------------------------------------------------------- |
+| 模块     | 质量方案                                                    |
+| 方案日期 | 2026-08-07                                                  |
+| 当前阶段 | 阶段 4：真实接口联调                                        |
+| 原型来源 | `.prototype/顺昌标注原型-08061523.html`                     |
+| 分析来源 | `.temp/quality-view-20260806/README.md`                     |
+| 数据方式 | 通过 `src/api/http.ts` 调用 `/api/quality-schemes` 真实接口 |
 
 ## 方案结论
 
 首期按原型已经明确的交互完成质量方案维护闭环：列表、关键词搜索、新建、查看、编辑、删除，以及质检层级的增加、删除和检查范围配置。
 
-接口文档尚未确定，因此页面只调用稳定的业务 API 函数，类型、种子数据和内存 CRUD 暂时收口在 `src/api/quality-plan.ts`。后续接入后端时替换 API 函数体，不改页面表单模型和组件事件。
+接口文档现已确定，页面继续只调用稳定的业务 API 函数，`src/api/quality-plan.ts` 负责页面业务模型与后端 DTO 的双向转换，并通过 `src/api/http.ts` 调用真实接口；页面不直接依赖后端字段。
 
 本期不扩展原型中没有形成规则的版本发布、人员分配、交叉质检、引用保护和质检任务闭环，避免把演示文案或占位字段误做成正式业务。
 
@@ -28,9 +28,16 @@
 - `.temp/quality-view-20260806/README.md:63` 至 `:79` 记录了搜索空壳、内存保存、版本占位、人员配置缺失和跨模块引用不一致等风险。
 - 原型默认层级为“初检 + 全量检查 + 100% + 单人质检 + 自动分配”。原型新增层级也复用该默认值，本期保持一致。
 
+### 正式接口文档
+
+- `docs/apilist/质量方案.json` 已定义质量方案列表、详情、新增、整体更新和逻辑删除接口。
+- 列表查询参数使用 `keyword`、`pageNo`、`pageSize`；产品约定默认每页 20 条，因此前端请求必须显式携带 `pageSize=20`，不依赖接口文档中的后端默认 10。
+- 接口响应统一为 `{ code, message, data }`。公共 HTTP 层未定义业务响应解包，因此由质量方案 API 模块负责解包；未纳入项目错误码映射的错误直接使用后端 `message` 展示。
+- 方案名称、层级名称和层级顺序等服务端规则以接口文档为准；抽样比例继续按需求文档处理为 1～100 的整数。
+
 ### 仓库约束与复用点
 
-- `src/api/dataset.ts:1` 已采用“类型 + 私有内存数据 + 业务 API 函数”的 Mock 模式，本模块直接复用，不增加 Mock.js、MSW 或 Vite Mock 插件。
+- `src/api/http.ts` 统一提供 Axios 实例、认证凭证、HTTP 错误和响应状态处理；质量方案模块复用该请求层，不新增 Mock.js、MSW 或 Vite Mock 插件。
 - `src/api/quality-plan.ts` 是页面唯一数据入口；页面、组件不得直接导入 Mock 数组、Axios 或 `src/api/http.ts`。
 - `src/router/index.ts:179` 已预留 `/quality-plan`，当前只需把 404 占位组件替换为真实页面，保留既有 `meta`。
 - `src/locales/messages/zh-CN.ts:36` 已有菜单标题，模块新增文案继续归入国际化语言包。
@@ -44,7 +51,7 @@
 2. 支持在弹窗内新建、查看和编辑质量方案。
 3. 支持维护有顺序的质检层级，并保证至少存在一个层级。
 4. 实现检查范围与抽样比例联动，阻止无效数据提交。
-5. 通过 API 层 Mock 形成完整 CRUD，页面不依赖硬编码数据。
+5. 通过真实 API 形成完整 CRUD，页面不依赖硬编码数据。
 6. 保留未来替换真实接口的清晰边界，不提前设计未确认业务。
 
 ## 首期范围
@@ -71,6 +78,7 @@
 - 弹窗说明固定为“逐级约定检查范围、人员分配、返修和放行责任。”；层级说明采用原型中交叉质检抽样与逐级放行的表述。
 - 方案名称和描述按两行展示，描述使用两行文本域；查看模式下所有字段（含抽样比例）均禁用。
 - 编辑模式的“删除本级”使用带提示的垃圾桶图标，至少保留一级时禁用该操作。
+- 弹窗正文最大高度以 `90vh` 为基准计算，为视口底部保留间距；层级较多时仅正文区域纵向滚动，标题、关闭入口和底部操作按钮保持可见。
 
 ### 本期不实现
 
@@ -115,31 +123,38 @@
 
 ## 字段与展示内容
 
-### 质量方案
+### 页面业务模型
 
-| 字段          | 类型                 | 展示或输入               | 规则                         |
-| ------------- | -------------------- | ------------------------ | ---------------------------- |
-| `id`          | `string`             | 不直接展示               | Mock API 生成的稳定主键      |
-| `name`        | `string`             | 名称输入框、列表主标题   | 必填，提交前去除首尾空格     |
-| `description` | `string`             | 多行输入框、列表次要文本 | 可空；空值不写入原型兜底文案 |
-| `levels`      | `QualityPlanLevel[]` | 有序层级配置和列表摘要   | 至少一项，数组顺序即执行顺序 |
+页面只使用以下业务字段，不直接依赖后端协议字段：
+
+| 字段          | 类型                 | 展示或输入               | 规则                                                             |
+| ------------- | -------------------- | ------------------------ | ---------------------------------------------------------------- |
+| `id`          | `number`             | 不直接展示               | 后端正整数 ID；新建草稿使用独立前端 `draftKey`，不提交给接口     |
+| `name`        | `string`             | 名称输入框、列表主标题   | 对应后端 `schemeName`，必填，1～50 字符，未删除方案内全局唯一    |
+| `description` | `string`             | 多行输入框、列表次要文本 | 对应后端 `schemeDescription`，页面空字符串由 API 层转换为 `null` |
+| `levels`      | `QualityPlanLevel[]` | 有序层级配置             | 至少一项，提交时由数组顺序生成连续 `levelOrder`                  |
+
+列表页单独使用 `QualityPlanListItem`，通过 `levelCount` 展示层级数量，不假设列表接口返回完整 `levels`。
 
 ### 质检层级
 
-| 字段             | 类型                  | 展示或输入           | 规则                                         |
-| ---------------- | --------------------- | -------------------- | -------------------------------------------- |
-| `id`             | `string`              | 不直接展示           | 新增层级时由前端生成，仅作为稳定 `key`       |
-| `name`           | `string`              | 层级名称输入框       | 必填并去除首尾空格；新增层级按当前顺序命名   |
-| `scope`          | `"full" \| "sample"`  | 检查范围选择框       | 有默认值，不设置表单必填校验                 |
-| `sampleRate`     | `number \| undefined` | 数字输入框，后缀 `%` | `full` 固定 100；`sample` 必填 1～100 整数   |
-| `executionMode`  | `string`              | 禁用选择框           | 当前字典仅展示“单人质检”，不在接口层限制取值 |
-| `assignmentMode` | `string`              | 禁用选择框           | 当前字典仅展示“自动分配”，不在接口层限制取值 |
+| 字段             | 类型                  | 展示或输入           | 规则                                                   |
+| ---------------- | --------------------- | -------------------- | ------------------------------------------------------ |
+| `id`             | `number \| undefined` | 不直接展示           | 编辑已有层级时保留；新增层级不提交                     |
+| `draftKey`       | `string`              | 仅作为 Vue `key`     | 仅前端临时字段，禁止进入请求 DTO                       |
+| `name`           | `string`              | 层级名称输入框       | 对应 `levelName`，必填，1～50 字符，同一方案内不可重复 |
+| `levelOrder`     | `number`              | 由数组顺序维护       | 提交时必须连续为 1～N                                  |
+| `scope`          | `"full" \| "sample"`  | 检查范围选择框       | 映射为 `FULL` / `SAMPLED`，不设置表单必填校验          |
+| `sampleRate`     | `number \| undefined` | 数字输入框，后缀 `%` | 全量固定 100；抽样必填 1～100 整数                     |
+| `executionMode`  | `string`              | 禁用选择框           | 映射为后端 `executionType`，当前展示“单人质检”         |
+| `assignmentMode` | `string`              | 禁用选择框           | 映射为后端 `assignmentType`，当前展示“自动分配”        |
 
-### 建议 TypeScript 模型
+### TypeScript 模型与 API DTO 边界
+
+`src/api/quality-plan.ts` 同时维护页面模型、后端 DTO 和字典选项，但三者必须明确分开：
 
 ```ts
 export type QualityPlanScope = "full" | "sample";
-// 执行方式和分配方式由字典驱动，当前只有一个选项，但不在模型层锁死未来取值。
 export type QualityExecutionMode = string;
 export type QualityAssignmentMode = string;
 
@@ -151,30 +166,26 @@ export type QualityPlanDictionaryOption = {
 export const QUALITY_PLAN_DEFAULT_PAGE = 1;
 export const QUALITY_PLAN_DEFAULT_PAGE_SIZE = 20;
 
-export const QUALITY_PLAN_SCOPE_OPTIONS = [
-  { value: "full", labelKey: "qualityPlan.scope.full" },
-  { value: "sample", labelKey: "qualityPlan.scope.sample" },
-] as const satisfies readonly QualityPlanDictionaryOption[];
-
-export const QUALITY_EXECUTION_MODE_OPTIONS = [
-  { value: "single", labelKey: "qualityPlan.executionMode.single" },
-] as const satisfies readonly QualityPlanDictionaryOption[];
-
-export const QUALITY_ASSIGNMENT_MODE_OPTIONS = [
-  { value: "automatic", labelKey: "qualityPlan.assignmentMode.automatic" },
-] as const satisfies readonly QualityPlanDictionaryOption[];
-
 export type QualityPlanLevel = {
-  id: string;
+  id?: number;
+  draftKey: string;
   name: string;
+  levelOrder: number;
   scope: QualityPlanScope;
   sampleRate?: number;
   executionMode: QualityExecutionMode;
   assignmentMode: QualityAssignmentMode;
 };
 
+export type QualityPlanListItem = {
+  id: number;
+  name: string;
+  description: string;
+  levelCount: number;
+};
+
 export type QualityPlan = {
-  id: string;
+  id: number;
   name: string;
   description: string;
   levels: QualityPlanLevel[];
@@ -189,59 +200,66 @@ export type QualityPlanListParams = {
 };
 
 export type QualityPlanListResult = {
-  list: QualityPlan[];
+  list: QualityPlanListItem[];
   total: number;
   page: number;
   pageSize: number;
 };
+
+// 后端 DTO：schemeName/schemeDescription、levelName/levelOrder、
+// checkScope/samplingRatio、executionType/assignmentType。
 ```
 
-当前仓库没有独立的字典目录或统一字典 API 约定，因此首期把 `QualityPlanDictionaryOption` 和三组只读选项放在 `src/api/quality-plan.ts` 的 TypeScript 模型区。组件只消费这些选项，不在 `.vue` 文件中写 `options` 数组；未来接入外部字典时，将 API 返回值映射为同一 `{ value, labelKey }` 结构即可替换，组件不需要改交互。
+检查范围、执行方式和分配方式选项仍放在 TypeScript 模型文件内，组件不内联选项数组。当前字典值可以继续服务页面交互，但 API 层必须负责与 `FULL`、`SAMPLED`、`SINGLE`、`AUTO` 双向转换；未来接入外部字典时只替换字典来源和转换表，不改变组件交互。
 
 暂不加入 `version`、`status`、`type`、创建时间和更新时间。它们虽然出现在原型演示数据中，但页面没有对应业务操作或验收规则。
 
-## Mock 接口契约
+## 真实接口契约
 
 ### 组织方式
 
-- 首期只新增 `src/api/quality-plan.ts`，在同一文件内维护类型、私有 Mock 数组和 API 函数，保持与 `src/api/dataset.ts` 一致。
-- Mock 数组不导出，页面只能调用业务 API。
-- API 返回嵌套数据的深拷贝，复用 `@/utils` 已有 `cloneDeep`，避免弹窗编辑直接污染内存数据。
-- Mock 数据只在当前 SPA 模块生命周期内有效，刷新浏览器恢复种子数据；不额外使用 `localStorage` 冒充服务端持久化。
-- 不模拟随机失败。参数无效或记录不存在时抛出明确错误，失败状态通过测试 Mock reject 验证。
+- `src/api/quality-plan.ts` 在同一文件内维护页面模型、后端 DTO、转换函数和业务 API 函数；页面只能调用这些业务函数。
+- 请求统一通过 `src/api/http.ts` 发送，基础地址由 `.env` 的 `VITE_API_BASE_URL=/api` 提供，开发环境由 Vite 代理转发到 `VITE_PROXY_URL`。
+- API 返回页面业务模型的深拷贝，复用 `@/utils` 已有 `cloneDeep`，避免弹窗编辑直接污染详情响应对象。
+- 列表请求固定传递 `pageNo/pageSize`，页面默认 `pageSize=20`；接口返回的 `pageSize` 作为最终展示数据回传页面。
+- 统一响应 `{ code, message, data }` 在本模块解包；`code !== "0"` 直接抛出保留 code/message 的业务错误，成功但 data 缺失时按无效响应处理。
+- 公共 HTTP 层对 400 保留原始响应，质量方案 API 模块自行处理业务错误；未定义错误码直接透传后端 `message`。
 
 ### API 列表
 
-| 函数                      | 参数                    | 返回                    | 行为                                                                          |
-| ------------------------- | ----------------------- | ----------------------- | ----------------------------------------------------------------------------- |
-| `getQualityPlanListApi`   | `QualityPlanListParams` | `QualityPlanListResult` | 关键词去除首尾空格后匹配名称、描述和层级名称，再按 `page/pageSize` 返回当前页 |
-| `getQualityPlanDetailApi` | `id: string`            | `QualityPlan`           | 返回完整层级；不存在时抛错                                                    |
-| `createQualityPlanApi`    | `QualityPlanInput`      | `QualityPlan`           | 校验、规范化并插入新记录                                                      |
-| `updateQualityPlanApi`    | `id, QualityPlanInput`  | `QualityPlan`           | 全量更新方案聚合；不存在时抛错                                                |
-| `deleteQualityPlanApi`    | `id: string`            | `void`                  | 删除记录；不存在时抛错                                                        |
+| 函数                      | 参数                           | 返回                    | 行为                                                                                                      |
+| ------------------------- | ------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `getQualityPlanListApi`   | `QualityPlanListParams`        | `QualityPlanListResult` | GET `/quality-schemes`，关键词去除首尾空格后传递；API 层转换为 `pageNo/pageSize`，返回列表项 `levelCount` |
+| `getQualityPlanDetailApi` | `id: number`                   | `QualityPlan`           | GET `/quality-schemes/{schemeId}`，解包详情 DTO 并按 `levelOrder` 返回完整层级；不存在时转换业务错误      |
+| `createQualityPlanApi`    | `QualityPlanInput`             | `QualityPlan`           | POST `/quality-schemes`；新增层级不传 `id`，转换并提交请求 DTO                                            |
+| `updateQualityPlanApi`    | `id: number, QualityPlanInput` | `QualityPlan`           | PUT `/quality-schemes/{schemeId}`；保留已有层级 `id`，按 `levelOrder` 整体提交                            |
+| `deleteQualityPlanApi`    | `id: number`                   | `void`                  | DELETE `/quality-schemes/{schemeId}`；成功响应 `data=null`，失败时转换业务错误                            |
 
 ### API 层校验
 
-- `name.trim()` 不能为空。
+- `name.trim()` 不能为空且长度为 1～50；未删除方案内不可重复。
+- `description` 最长 200；页面空字符串转换为后端允许的 `null`。
 - `levels.length` 不得小于 1。
-- 每个层级的 `name.trim()` 不能为空。
+- 每个层级的 `name.trim()` 不能为空且长度为 1～50，同一方案内不可重复。
+- 提交前按数组顺序生成连续的 `levelOrder=1..N`；已有层级保留正整数 `id`，新增层级不传 `id`。
 - `scope === "full"` 时统一将 `sampleRate` 规范为 `100`。
-- `scope === "sample"` 时，`sampleRate` 必须是 1～100 的整数。
-- `executionMode` 和 `assignmentMode` 不在 API 层校验、过滤或改写；当前页面仅通过字典选项和禁用态展示已有取值。
-- `page` 最小为 `1`，`pageSize` 默认 `20`；Mock 先过滤再切片，返回完整 `total`。
-- Mock ID 只需保证当前页面会话内唯一，不建立全局 ID 服务。
+- `scope === "sample"` 时，`sampleRate` 必须是 1～100 的整数；这是需求确认后的前端和 Mock 规则。
+- `executionMode` 和 `assignmentMode` 不在页面层做未来值限制，但 API 层将当前值转换为 `SINGLE` / `AUTO`，并保留未知字典值的透传能力。
+- `page` 最小为 `1`，`pageSize` 默认 `20`；请求 DTO 使用 `pageNo/pageSize`，服务端负责过滤和分页并返回完整 `total`。
+- `keyword` 最长 100 个字符，搜索范围为方案名称、描述和层级名称。
+- 统一响应 `{ code, message, data }` 在本模块解包；已知错误码使用模块文案，未定义错误码直接展示 `message`。
 
 ## 交互规则
 
 ### 列表加载与搜索
 
-1. 页面挂载后调用 `getQualityPlanListApi({ keyword: "", page: QUALITY_PLAN_DEFAULT_PAGE, pageSize: QUALITY_PLAN_DEFAULT_PAGE_SIZE })`。
+1. 页面挂载后调用 `getQualityPlanListApi({ keyword: "", page: QUALITY_PLAN_DEFAULT_PAGE, pageSize: QUALITY_PLAN_DEFAULT_PAGE_SIZE })`；API 层将 `page` 转换为后端 `pageNo`。
 2. 搜索框使用普通 `a-input`，搜索图标只作为前置视觉提示，不承担点击搜索语义。
 3. 用户按 Enter 或输入框失去焦点时提交搜索；Enter 后紧接着 blur 不重复请求相同关键词。
 4. 搜索范围为方案名称、方案描述和所有层级名称。
 5. 提交新关键词或清除关键词时将页码重置为 `QUALITY_PLAN_DEFAULT_PAGE`，保留 `QUALITY_PLAN_DEFAULT_PAGE_SIZE`。
 6. 搜索结果记录数使用 API 返回的 `total`，不使用当前页数组长度兜底。
-7. 表格使用 `a-table` 且关闭内置分页，底部使用 `a-pagination`；默认每页 20 条，首期只支持翻页，不开放 pageSize 切换。
+7. 表格使用 `a-table` 且关闭内置分页，底部使用 `a-pagination`；默认每页 20 条，首期只支持翻页，不开放 pageSize 切换。列表层级数量使用接口返回的 `levelCount`。
 8. 删除当前页最后一条记录后，如果当前页码大于 `1`，先回退到上一页再重新查询，避免停留在空白页。
 
 ### 新建方案
@@ -268,7 +286,7 @@ export type QualityPlanListResult = {
 ### 增加和删除层级
 
 1. 点击“增加一级”向数组末尾追加原型默认层级。
-2. 层级标题根据数组位置展示“第 N 级”，不把顺序另存为重复字段。
+2. 层级标题根据数组位置展示“第 N 级”；提交时将数组位置转换为后端要求的 `levelOrder`。
 3. 只剩一级时删除按钮禁用。
 4. 删除前显示标题“删除质检层级”和正文“确认删除第 N 级吗？”。
 5. 确认后从表单数组移除该项，后续层级自动重新编号。
@@ -288,7 +306,7 @@ export type QualityPlanListResult = {
 2. 确认后调用删除 API，当前行进入删除中状态并禁止重复点击。
 3. 成功后提示并重新查询当前关键词下的列表。
 4. 失败时保留该行并展示错误提示。
-5. 本期不实现引用保护；正式接口确定后必须补充被引用方案的删除规则。
+5. 本期不实现任务模块引用保护；接口已确定逻辑删除语义，任务模块接入后再补充引用校验。
 
 ## 校验与状态处理
 
@@ -328,9 +346,9 @@ src/
 #### `src/api/quality-plan.ts`
 
 - 定义质量方案相关类型和字典选项结构/当前默认选项。
-- 保存私有种子数据和内存状态。
-- 实现关键词过滤、分页、详情、创建、更新、删除和边界校验。
-- 对外返回深拷贝，隔离页面表单与 Mock 数据源。
+- 维护页面模型、后端 DTO、请求参数和响应转换。
+- 调用质量方案列表、详情、新增、更新和逻辑删除真实接口。
+- 对外返回深拷贝，隔离页面表单与接口响应对象。
 
 #### `src/views/quality-plan/index.vue`
 
@@ -403,7 +421,7 @@ src/
 
 ## 分阶段实施计划
 
-### 阶段 1：Mock API 与模型
+### 阶段 1：API 模型与 Mock 验证（已完成）
 
 涉及文件：
 
@@ -412,21 +430,20 @@ src/
 
 实施内容：
 
-1. 定义最小数据模型和 API 参数/返回类型。
-2. 建立一至两条仅包含页面字段的种子数据。
-3. 实现深拷贝、关键词过滤、分页、详情和 CRUD。
-4. 在 API 边界执行名称、层级数和抽样比例校验。
-5. 用 Vitest 覆盖搜索分页、深拷贝、CRUD、全量归一化、抽检边界和不存在记录错误。
+1. 定义页面业务模型、后端 DTO、统一响应类型和双向转换函数。
+2. 按正式接口字段建立 DTO 映射和页面模型。
+3. 通过 HTTP Mock 测试覆盖深拷贝、分页参数、详情和 CRUD 请求。
+4. 在 API 边界执行名称长度、层级顺序、层级数和抽样比例校验。
+5. 用 Vitest 覆盖 DTO 映射、请求路径、统一响应解包、抽检边界和后端 message 透传。
 
 完成证据：
 
-- `yarn test src/api/quality-plan.test.ts` 通过。
-- API 测试不依赖页面、浏览器存储或真实 HTTP。
+- `corepack yarn vitest run src/api/quality-plan.test.ts` 通过，7 个测试通过。
+- API 测试使用 HTTP 方法 Mock，不依赖页面、浏览器存储或内存业务数据。
 
 禁止事项：
 
-- 不增加通用 `ApiResponse`、Repository 或 Mock 服务框架；分页只实现本模块查询参数和 `a-pagination`。
-- 不把 Mock 数据导出给页面。
+- 不增加通用 Repository 或 Mock 服务框架；仅在质量方案 API 模块内定义本接口所需的响应包装和错误转换。
 - 不加入当前页面未使用的版本和状态字段。
 
 ### 阶段 2：页面列表、搜索和路由
@@ -449,7 +466,7 @@ src/
 
 - `/quality-plan` 可通过菜单和直接 URL 进入。
 - 搜索名称、描述和层级名称均可命中，Enter/失焦触发，清除后回到第 1 页并恢复全量。
-- 默认每页 20 条，翻页请求携带当前关键词、页码和 `pageSize`。
+- 默认每页 20 条，翻页请求携带当前关键词、页码和 `pageSize`，由 API 层转换为后端 `pageNo`。
 - 加载、空数据和错误状态均有可见反馈。
 
 禁止事项：
@@ -470,10 +487,10 @@ src/
 
 1. 实现 `create | view | edit` 三种模式和表单重置。
 2. 使用响应式 `levels` 数组实现动态层级。
-3. 实现层级增加、删除确认、至少一级和自动重编号。
+3. 实现层级增加、删除确认、至少一级和自动重编号；提交时由数组顺序生成连续 `levelOrder`。
 4. 实现检查范围与抽样比例联动。
 5. 从 TypeScript 模型文件导入检查范围、执行方式和分配方式选项；组件不内联选项数组。
-6. 接入详情、创建、更新和删除 API。
+6. 接入详情、创建、更新和删除 API；页面只传业务模型，字段映射、统一响应解包和错误信息处理均在质量方案 API 模块内完成。
 7. 加入提交、删除防重复和成功/失败反馈。
 
 完成证据：
@@ -489,7 +506,7 @@ src/
 - 不通过 `watch` 批量同步所有表单字段；范围联动在明确的 `handleScopeChange` 中完成。
 - 不在子组件中直接修改父组件对象或列表。
 
-### 阶段 4：质量验证与真实接口交接准备
+### 阶段 4：真实接口联调（已完成接入）
 
 涉及文件：
 
@@ -501,31 +518,33 @@ src/
 2. 在浅色和深色主题下验证列表、弹窗、确认框、禁用态和错误态。
 3. 在常用桌面宽度和窄屏下验证表单换行、长文本和多层级滚动。
 4. 按 `.temp/quality-view-20260806/README.md` 的交互矩阵逐项复测。
-5. 验证刷新页面恢复种子数据，并在交接说明中明确这是 Mock 限制。
+5. 确认 `.env` 中 `VITE_API_BASE_URL=/api` 与开发代理配置可将 `/api/quality-schemes` 转发到后端。
 
 真实接口到位后的替换点：
 
-- 保留 `QualityPlan*` 业务类型和 API 函数名称，按正式接口文档调整字段映射。
-- 把模块内存实现替换为 `src/api/http.ts` 请求。
-- 根据后端分页、状态、版本和引用校验规则更新文档后再扩展页面。
+- 保留 `QualityPlan*` 页面业务类型和 API 函数名称；在模块内保留后端 DTO 与双向映射，不让页面改用 `schemeName` 等协议字段。
+- 已把模块内存 Mock 实现替换为 `src/api/http.ts` 请求，并在质量方案 API 模块内解包 `{ code, message, data }`。
+- 已知错误码映射到模块文案；遇到未定义错误码直接展示后端 `message`。
+- 根据后端状态、版本和引用校验规则更新文档后再扩展页面；分页默认仍以产品确认的 20 条为准并显式传参。
 
 ## 验收标准
 
 ### 功能验收
 
 - 质量方案菜单进入真实页面，不再显示 404 占位。
-- 列表展示方案名称、描述、层级数量/摘要和查看、修改、删除。
+- 列表使用 `schemeName/schemeDescription/levelCount` 的 DTO 映射结果展示方案名称、描述、层级数量/摘要和查看、修改、删除。
 - 搜索可匹配方案名称、描述和层级名称，Enter 或失焦触发，清除后回到第 1 页并恢复全部数据。
 - 列表默认每页 20 条，翻页时保留当前关键词并请求对应页。
 - 新建弹窗默认一个“初检”层级。
 - 查看弹窗全部只读，编辑弹窗正确回填。
+- 多层级内容超过视口时弹窗正文出现纵向滚动条，底部操作按钮无需滚动页面即可访问。
 - 增加一级后出现在末尾，层级序号连续。
 - 只剩一级时不能删除；删除层级和方案均有二次确认。
 - 全量检查固定 100% 且禁用输入；按比例抽检必须输入 1～100 整数。
 - 层级名称必填；检查范围不显示必填标记，继续使用默认值和范围联动。
-- 执行方式和分配方式当前分别展示“单人质检”和“自动分配”并禁用；API 不限制未来字典取值。
+- 执行方式和分配方式当前分别展示“单人质检”和“自动分配”并禁用；页面不对未来字典值做校验限制，API 适配层仅负责当前协议值映射。
 - 检查范围、执行方式和分配方式的选项由 TypeScript 模型文件导出，组件不内联选项数组。
-- 创建、更新、删除成功后列表重新查询；失败时不丢失当前数据。
+- 创建、更新、删除成功后列表重新查询；失败时不丢失当前数据，已知错误使用模块文案，未定义错误码直接展示后端 `message`。
 - 列表操作列使用全局表格操作样式：普通图标按钮横向排列并保持 8px 间距，删除按钮保留危险态。
 
 ### 技术验收
@@ -535,7 +554,7 @@ src/
 - 新增和修改的方法具备用途注释，分支说明业务原因和边界。
 - 样式复用 Ant Design Vue、现有布局工具类和 `--dm-*` 变量。
 - 浅色、深色主题和内容溢出显示正常。
-- API Mock 的关键规则有 Vitest 覆盖。
+- API 的 DTO 映射、请求路径、分页参数、关键校验和错误处理规则有 Vitest 覆盖。
 - 格式化、ESLint、类型检查、测试和生产构建全部通过；无法运行的检查必须如实记录。
 
 ## 待确认项
@@ -544,16 +563,15 @@ src/
 
 1. 新建方案后是草稿、直接生效还是需要发布。
 2. 生效中的方案能否直接编辑，是否需要版本复制和回滚。
-3. 层级名称是否允许重复。
-4. 被场景或质检任务引用时，方案能否删除、应软删除还是阻止删除。
-5. 跨模块是否统一使用 `qualityPlanId`，以及现有名称字符串如何迁移。
-6. 人员/分组来源、自动分配算法和交叉质检人数。
-7. 多人质检的通过阈值、冲突处理、返修和放行责任。
-8. 是否需要展示创建人、更新时间、适用标注类型和引用数量。
+3. 任务模块接入后，被场景或质检任务引用时是否需要额外阻止删除；当前接口已确定方案及层级采用逻辑删除。
+4. 跨模块是否统一使用 `qualityPlanId`，以及现有名称字符串如何迁移。
+5. 人员/分组来源、自动分配算法和交叉质检人数。
+6. 多人质检的通过阈值、冲突处理、返修和放行责任。
+7. 是否需要展示创建人、更新时间、适用标注类型和引用数量。
 
 ## 主要风险
 
-- Mock 数据刷新即重置，不能用于业务验收中的持久化判断。
+- 联调依赖后端环境可用及 `.env` 中 `VITE_PROXY_URL` 配置正确；当前未执行真实后端端到端请求。
 - 原型中的方案主数据与场景/质检任务引用不一致，本期不能据此实现可靠的引用保护。
-- 层级名称当前只校验非空，是否允许重复仍待正式业务规则确认。
+- 真实接口错误码仍可能增加；未定义错误码统一展示后端 `message`，避免页面静默失败。
 - 原型说明提到交叉质检，但当前固定“单人质检”，说明文案与可配置能力存在时间差，验收时需明确首期边界。

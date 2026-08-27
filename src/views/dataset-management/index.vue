@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import { EyeOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import { message, type TableColumnsType } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
@@ -28,37 +28,12 @@ const columns = computed<TableColumnsType<DatasetDisplayRow>>(() => [
     key: "dataset",
     minWidth: 420,
   },
-  // {
-  //   title: t("datasetManagement.columns.version"),
-  //   dataIndex: "version",
-  //   key: "version",
-  //   width: 120,
-  // },
   {
     title: t("datasetManagement.columns.projectReference"),
     dataIndex: "projectReferenceCount",
     key: "projectReferenceCount",
     width: 120,
   },
-  {
-    title: t("datasetManagement.columns.samples"),
-    dataIndex: "sampleCount",
-    key: "sampleCount",
-    width: 100,
-  },
-  {
-    title: t("datasetManagement.columns.status"),
-    dataIndex: "status",
-    key: "status",
-    width: 120,
-  },
-  // {
-  //   title: t("datasetManagement.columns.detail"),
-  //   key: "detail",
-  //   className: "table-actions-cell",
-  //   fixed: "right",
-  //   width: 72,
-  // },
 ]);
 
 const displayRows = computed(() =>
@@ -94,13 +69,6 @@ function formatPaginationTotal(total: number, range: [number, number]): string {
     start: range[0],
     total,
   });
-}
-
-/** 将接口状态转换为用户可读的国际化状态文案。 */
-function getStatusText(status: string): string {
-  return status === "enabled"
-    ? t("datasetManagement.status.enabled")
-    : t("datasetManagement.status.unknown");
 }
 
 watch(keyword, () => {
@@ -190,7 +158,7 @@ watch(
               {{ record.name }}
             </div>
             <div class="dataset-management__dataset-description font-xs m-t-4">
-              {{ record.description || record.type }}
+              {{ record.description || record.dataType }}
             </div>
           </template>
 
@@ -200,22 +168,6 @@ watch(
                 count: record.projectReferenceCount,
               })
             }}
-          </template>
-
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.status === 'enabled' ? 'success' : 'default'">
-              {{ getStatusText(record.status) }}
-            </a-tag>
-          </template>
-
-          <template v-else-if="column.key === 'detail'">
-            <div class="table-actions">
-              <a-tooltip :title="t('datasetManagement.actions.view')">
-                <a-button :aria-label="t('datasetManagement.actions.view')">
-                  <template #icon><EyeOutlined /></template>
-                </a-button>
-              </a-tooltip>
-            </div>
           </template>
         </template>
       </a-table>

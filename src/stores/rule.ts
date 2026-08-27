@@ -2,13 +2,13 @@ import { readonly, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
-import { getRuleListApi, RULE_DEFAULT_PAGE, type Rule } from "@/api/rule";
+import { getRuleListApi, type RuleListItem } from "@/api/rule";
 
 export type RuleStoreLoadStatus = "uninitialized" | "loading" | "initialized";
 const RULE_STORE_PAGE_SIZE = 10000;
 
 export const useRuleStore = defineStore("rule", () => {
-  const rules = shallowRef<Rule[]>([]);
+  const rules = shallowRef<RuleListItem[]>([]);
   const status = ref<RuleStoreLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
 
@@ -19,11 +19,12 @@ export const useRuleStore = defineStore("rule", () => {
 
     status.value = "loading";
     loadingPromise = getRuleListApi({
-      page: RULE_DEFAULT_PAGE,
+      pageNo: 1,
       pageSize: RULE_STORE_PAGE_SIZE,
     })
       .then((result) => {
-        rules.value = result.list;
+        if (result.code !== "0") throw new Error(result.message);
+        rules.value = result.data?.list ?? [];
         status.value = "initialized";
       })
       .catch((error: unknown) => {

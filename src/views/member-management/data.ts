@@ -1,8 +1,8 @@
 import {
+  ApartmentOutlined,
   CheckCircleOutlined,
-  CrownOutlined,
-  ProjectOutlined,
   SafetyCertificateOutlined,
+  SolutionOutlined,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 
@@ -20,6 +20,7 @@ export interface MemberRecord {
   name: string;
   phone: string;
   role: RoleKey;
+  responsibility?: string;
   status: "active" | "busy";
 }
 export interface PermissionRecord {
@@ -30,9 +31,9 @@ export interface PermissionRecord {
 
 /** 提供与原型一致的角色摘要，成员数由当前成员列表实时计算。 */
 export const roles: RoleSummary[] = [
-  { key: "admin", icon: CrownOutlined, color: "violet" },
-  { key: "manager", icon: ProjectOutlined, color: "amber" },
-  { key: "annotator", icon: SafetyCertificateOutlined, color: "green" },
+  { key: "admin", icon: SafetyCertificateOutlined, color: "violet" },
+  { key: "manager", icon: ApartmentOutlined, color: "amber" },
+  { key: "annotator", icon: SolutionOutlined, color: "green" },
   { key: "reviewer", icon: CheckCircleOutlined, color: "rose" },
 ];
 
@@ -132,6 +133,7 @@ export const memberGroups = [
 
 export type WorkGroup = {
   description: string;
+  memberIds?: string[];
   members: string[];
   name: (typeof memberGroups)[number];
   status: "active" | "inUse";

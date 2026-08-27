@@ -3,6 +3,22 @@ export default {
     title: "顺昌标注",
     subtitle: "SHUNCHANG",
   },
+  login: {
+    copyright: "© 2026 顺昌标注平台",
+    platformName: "顺昌标注平台",
+    title: "欢迎登录",
+    accountLabel: "账号",
+    accountPlaceholder: "请输入账号",
+    passwordLabel: "密码",
+    passwordPlaceholder: "请输入密码",
+    submit: "登录",
+    validation: {
+      credentialsRequired: "请输入账号和密码",
+    },
+    errors: {
+      default: "登录失败，请检查账号和密码",
+    },
+  },
   header: {
     theme: {
       switchToLight: "切换为浅色主题",
@@ -40,11 +56,30 @@ export default {
     },
   },
   common: {
+    reset: "重置",
     confirm: "确定",
   },
   components: {
     loading: {
       tip: "加载中...",
+    },
+    table: {
+      empty: "暂无数据",
+      columnManager: {
+        title: "字段管理",
+        reset: "恢复默认",
+      },
+      filter: {
+        textPlaceholder: "请输入关键词",
+        numberMinPlaceholder: "最小值",
+        numberMaxPlaceholder: "最大值",
+        enumPlaceholder: "请选择",
+        datePlaceholder: "请选择日期",
+        dateStartPlaceholder: "开始日期",
+        dateEndPlaceholder: "结束日期",
+        emptyOption: "空数据",
+        includeBoundary: "包含边界",
+      },
     },
   },
   datasetManagement: {
@@ -70,7 +105,8 @@ export default {
       detail: "详情",
     },
     status: {
-      enabled: "已就绪",
+      success: "成功",
+      failed: "失败",
       unknown: "未知",
     },
     empty: {
@@ -88,12 +124,14 @@ export default {
         name: "数据集名称",
         description: "数据集说明",
         type: "数据类型",
+        format: "导入格式",
         file: "上传数据文件",
       },
       placeholders: {
         name: "请输入数据集名称",
         description: "请输入数据集说明",
         type: "请选择数据类型",
+        format: "请选择导入格式",
       },
       types: {
         pointCloud: "3D 点云",
@@ -102,11 +140,15 @@ export default {
       upload: {
         select: "选择文件",
         hint: "仅选择 1 个文件；系统将在创建后解析文件格式、样本数量、大小和数据结构。",
+        extensionsHint: "仅选择 1 个文件；支持 {formats} 格式。",
+        backendValidationHint: "仅选择 1 个文件；文件格式由后端校验。",
       },
       validation: {
         name: "请输入数据集名称",
         type: "请选择数据类型",
+        format: "请选择导入格式",
         file: "请选择数据文件",
+        fileFormat: "请选择 {formats} 格式的文件",
       },
       actions: {
         cancel: "取消",
@@ -115,6 +157,7 @@ export default {
       feedback: {
         success: "数据集创建成功",
         error: "数据集创建失败，请稍后重试",
+        optionsError: "数据类型加载失败，请稍后重试",
       },
     },
   },
@@ -251,6 +294,8 @@ export default {
       actions: {
         createGroup: "分组",
         createLabel: "标签",
+        edit: "编辑",
+        delete: "删除",
         deleteNode: "删除{name}",
         editNode: "编辑{name}",
         retry: "重新加载",
@@ -275,7 +320,11 @@ export default {
         submit: "删除",
       },
     },
-    feedback: { detailFailed: "规则详情加载失败，请稍后重试。" },
+    feedback: {
+      detailFailed: "规则详情加载失败，请稍后重试。",
+      saveFailed: "规则保存失败，请检查后重试。",
+      deleteFailed: "规则删除失败，请稍后重试。",
+    },
     createGroup: {
       title: "新增标签组",
       description: "在当前标签树中创建分组，用于组织标签树层级。",
@@ -432,7 +481,6 @@ export default {
   memberManagement: {
     eyebrow: "成员管理",
     title: "成员管理",
-    memberCount: "{count} 名成员",
     description:
       "按角色管理账号、登录状态和菜单权限，并维护标注与质检工作分组。",
     addMember: "添加成员",
@@ -445,7 +493,7 @@ export default {
       reviewer: { name: "质检员", description: "执行质检与 Rubric 评分" },
     },
     permissionTitle: "{role}菜单权限",
-    permissionDescription: "权限来自当前角色路由配置，仅供核对。",
+    permissionDescription: "当前仅供查看核对",
     allowed: "允许",
     denied: "不允许",
     listTitle: "成员列表 · {role}",
@@ -453,10 +501,19 @@ export default {
     searchPlaceholder: "按姓名、账号、邮箱或手机号搜索",
     emptySearch: "没有匹配的成员",
     range: "第 1-{count} 条，共 {count} 条",
+    paginationTotal: "第 {start}-{end} 条，共 {total} 条",
+    unassignedGroup: "未分配",
+    feedback: {
+      memberCreated: "成员创建成功",
+      groupSaved: "工作分组保存成功",
+      groupDeleted: "工作分组删除成功",
+      operationFailed: "成员管理操作失败",
+    },
     status: { active: "启用", busy: "有进行中工作" },
     groupPlaceholder: "工作分组接口与业务规则确认后接入",
     groupListTitle: "工作分组",
     groupListDescription: "用于承载标注员和质检员的日常协作分组。",
+    groupEmpty: "暂无工作分组",
     groupUsage: { annotation: "标注用途", quality: "质检用途" },
     groupStatus: { active: "启用", inUse: "质量方案使用中" },
     groupMemberCount: "分组成员 · {count} 人",
@@ -491,7 +548,7 @@ export default {
     },
     modal: {
       title: "添加成员",
-      description: "填写登录信息并分配唯一主角色。当前页面暂不提交到后端。",
+      description: "填写登录信息并分配唯一主角色。",
       name: "成员姓名",
       account: "登录账号",
       phone: "手机号",
@@ -505,6 +562,7 @@ export default {
       phonePlaceholder: "请输入手机号",
       passwordPlaceholder: "至少 8 位",
       groupPlaceholder: "可选",
+      groupUnavailable: "不可选",
       responsibilityPlaceholder: "说明成员承担的工作",
       requiredName: "请输入姓名",
       requiredAccount: "请输入登录账号",
@@ -515,6 +573,12 @@ export default {
       confirm: "添加成员",
       cancel: "取消",
     },
+    detailModal: {
+      title: "成员详情",
+      description: "成员信息仅供查看，不支持在详情中修改。",
+      open: "查看成员详情",
+      close: "关闭",
+    },
   },
   developmentConfig: {
     eyebrow: "配置中心",
@@ -524,6 +588,7 @@ export default {
     designer: {
       title: "标注设计器",
       readonly: "只读",
+      empty: "暂无可用标注设计器",
       platformPreset: "平台预置",
       fields: {
         supportedTools: "支持工具",
@@ -547,8 +612,14 @@ export default {
     annotationType: {
       title: "标注类型",
       create: "新建标注类型",
-      searchPlaceholder: "搜索标注类型、数据类型或设计器",
+      searchPlaceholder: "搜索标注类型、数据类型或描述",
       empty: "没有匹配的标注类型",
+      feedback: {
+        created: "标注类型创建成功",
+        updated: "标注类型更新成功",
+        deleted: "标注类型删除成功",
+        operationFailed: "标注类型操作失败",
+      },
       fields: {
         annotationType: "标注类型",
         dataType: "数据类型",
