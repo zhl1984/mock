@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onUnmounted, ref, watch } from "vue";
+import { computed, h, onUnmounted, ref, watch, inject } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal } from "ant-design-vue";
 import {
@@ -18,6 +18,8 @@ import utils from "@/utils";
 import type { DmTableColumn } from "@/components/Table/types";
 import RuleModal from "./components/RuleModal.vue";
 import type { RuleModalMode } from "./components/RuleModal.vue";
+import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject.ts";
+
 type RuleRecord = RuleListItem;
 
 const { t } = useI18n();
@@ -28,6 +30,13 @@ const modalOpen = ref(false);
 const modalMode = ref<RuleModalMode>("create");
 const activeRule = ref<Rule>();
 const detailLoading = ref(false);
+
+const doSetLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
+if (doSetLayoutPath) {
+  doSetLayoutPath((route, oldPath) => {
+    return oldPath.concat({ title: "规则列表", path: route.fullPath });
+  });
+}
 
 function handleCreate(): void {
   modalMode.value = "create";
