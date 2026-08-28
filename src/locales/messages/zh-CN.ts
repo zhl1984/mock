@@ -270,7 +270,10 @@ export default {
       total: "共 {count} 个工具",
       propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
-      feedback: { success: "工具关联保存成功", error: "工具关联保存失败，请稍后重试" },
+      feedback: {
+        success: "工具关联保存成功",
+        error: "工具关联保存失败，请稍后重试",
+      },
       properties: {
         region: "目标区域",
         longDiameter: "长径",
@@ -700,6 +703,10 @@ export default {
             "头颈脑出血、脑梗死、脑肿瘤及鼻咽、颈部淋巴结、甲状腺与颈椎病变标注。",
         },
       },
+    },
+    api: {
+      validationFailed: "请求参数校验失败",
+      toolsQueryFailed: "标注工具查询失败",
     },
   },
   modelConfig: {
