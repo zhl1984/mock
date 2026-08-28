@@ -57,3 +57,33 @@ deploy-830-management:
     - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
       when: manual
     - when: never
+
+
+# ==================== 生产环境（test 分支）====================
+
+build-prod:
+  stage: build
+  image: docker:24
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+
+deploy-prod-management:
+  stage: deploy
+  tags:
+    - deploy-prod
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-prod
+  resource_group: xtreme1-prod
+  script:
+    - ssh -o StrictHostKeyChecking=no root@8.134.177.39 "/data/xtreme1/ops/ci-deploy/deploy-service.sh management \"$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG\""
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_PROD == "true"'
+      when: on_success
+    - when: never
