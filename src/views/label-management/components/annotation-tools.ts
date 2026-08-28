@@ -3,6 +3,7 @@ export type AnnotationToolProperty = {
   name: string;
   type: "number" | "json" | "boolean";
 };
+
 export type AnnotationTool = {
   toolId: number;
   toolCode: string;
@@ -77,6 +78,74 @@ export const annotationTools: AnnotationTool[] = [
   },
   {
     toolId: 6,
+    toolCode: "smart_contouring",
+    toolName: "智能勾画",
+    toolDesc: "医疗标注场景",
+    toolProperties: [
+      { code: "volumeCm3", name: "体积 cm³", type: "number" },
+      { code: "maxDiameterMm", name: "最大径 mm", type: "number" },
+      { code: "meanCtValue", name: "平均 CT 值", type: "number" },
+      { code: "maxCtValue", name: "最大 CT 值", type: "number" },
+      { code: "segmentationConfirmed", name: "分割确认状态", type: "boolean" },
+    ],
+  },
+  {
+    toolId: 7,
+    toolCode: "probe",
+    toolName: "探针",
+    toolDesc: "医疗标注场景",
+    toolProperties: [
+      { code: "point", name: "点坐标", type: "json" },
+      { code: "ctValue", name: "CT 值", type: "number" },
+      { code: "rawData", name: "完整数据", type: "json" },
+    ],
+  },
+  {
+    toolId: 8,
+    toolCode: "circle",
+    toolName: "圆",
+    toolDesc: "医疗标注场景",
+    toolProperties: [
+      { code: "radiusMm", name: "半径毫米值", type: "number" },
+      { code: "areaMm2", name: "面积 mm²", type: "number" },
+      { code: "meanCtValue", name: "平均 CT 值", type: "number" },
+      { code: "rawData", name: "完整数据", type: "json" },
+    ],
+  },
+  {
+    toolId: 9,
+    toolCode: "freehand_roi",
+    toolName: "手绘 ROI",
+    toolDesc: "医疗标注场景",
+    toolProperties: [
+      { code: "areaMm2", name: "面积 mm²", type: "number" },
+      { code: "meanCtValue", name: "平均 CT 值", type: "number" },
+      { code: "rawData", name: "完整数据", type: "json" },
+    ],
+  },
+  {
+    toolId: 10,
+    toolCode: "spline_roi",
+    toolName: "样条 ROI",
+    toolDesc: "医疗标注场景",
+    toolProperties: [
+      { code: "areaMm2", name: "面积 mm²", type: "number" },
+      { code: "rawData", name: "完整数据", type: "json" },
+    ],
+  },
+  {
+    toolId: 11,
+    toolCode: "smart_edge",
+    toolName: "智能边缘工具",
+    toolDesc: "医疗标注场景",
+    toolProperties: [
+      { code: "contourPoints", name: "轮廓点", type: "json" },
+      { code: "areaMm2", name: "面积 mm²", type: "number" },
+      { code: "resultConfirmed", name: "结果确认状态", type: "boolean" },
+    ],
+  },
+  {
+    toolId: 12,
     toolCode: "annotation",
     toolName: "注释",
     toolDesc: "医疗标注场景",
