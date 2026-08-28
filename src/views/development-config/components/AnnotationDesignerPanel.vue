@@ -15,6 +15,18 @@ function splitFormats(value: string): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+/** 支持工具最多展示两个，其余工具合并为数量提示，避免卡片内容横向溢出。 */
+function visibleTools(
+  tools: AnnotationDesigner["tools"],
+): AnnotationDesigner["tools"] {
+  return tools.slice(0, 2);
+}
+
+/** 返回超出展示上限的工具数量，未超出时不显示更多提示。 */
+function hiddenToolCount(tools: AnnotationDesigner["tools"]): number {
+  return Math.max(tools.length - 2, 0);
+}
 </script>
 
 <template>
@@ -36,56 +48,70 @@ function splitFormats(value: string): string[] {
           :key="designer.designerId"
           class="designer-card"
         >
-        <!-- 卡片上半区展示设计器定位和平台归属。 -->
-        <div class="designer-card__header">
-          <div class="designer-card__copy">
-            <h3>{{ designer.designerName }}</h3>
-            <p>{{ designer.designerDesc }}</p>
+          <!-- 卡片上半区展示设计器定位和平台归属。 -->
+          <div class="designer-card__header">
+            <div class="designer-card__copy">
+              <h3>{{ designer.designerName }}</h3>
+              <p>{{ designer.designerDesc }}</p>
+            </div>
+            <span class="designer-card__preset">
+              {{ t("developmentConfig.designer.platformPreset") }}
+            </span>
           </div>
-          <span class="designer-card__preset">
-            {{ t("developmentConfig.designer.platformPreset") }}
-          </span>
-        </div>
 
-        <!-- 三列能力信息与原型顺序一致，标签颜色区分类别。 -->
-        <dl class="designer-card__details">
-          <div>
-            <dt>{{ t("developmentConfig.designer.fields.supportedTools") }}</dt>
-            <dd>
-              <span
-                v-for="tool in designer.tools"
-                :key="tool.toolId"
-                class="designer-tag designer-tag--blue"
-              >
-                {{ tool.toolName }}
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t("developmentConfig.designer.fields.inputFormat") }}</dt>
-            <dd>
-              <span
-                v-for="format in splitFormats(designer.inputFormats)"
-                :key="format"
-                class="designer-tag designer-tag--neutral"
-              >
-                {{ format }}
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t("developmentConfig.designer.fields.deliveryFormat") }}</dt>
-            <dd>
-              <span
-                v-for="format in splitFormats(designer.outputFormats)"
-                :key="format"
-                class="designer-tag designer-tag--green"
-              >
-                {{ format }}
-              </span>
-            </dd>
-          </div>
-        </dl>
+          <!-- 三列能力信息与原型顺序一致，标签颜色区分类别。 -->
+          <dl class="designer-card__details">
+            <div>
+              <dt>
+                {{ t("developmentConfig.designer.fields.supportedTools") }}
+              </dt>
+              <dd>
+                <span
+                  v-for="tool in visibleTools(designer.tools)"
+                  :key="tool.toolId"
+                  class="designer-tag designer-tag--blue"
+                >
+                  {{ tool.toolName }}
+                </span>
+                <span
+                  v-if="hiddenToolCount(designer.tools) > 0"
+                  class="designer-tag designer-tag--blue"
+                >
+                  {{
+                    t("developmentConfig.designer.items.ct.moreTools", {
+                      count: hiddenToolCount(designer.tools),
+                    })
+                  }}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t("developmentConfig.designer.fields.inputFormat") }}</dt>
+              <dd>
+                <span
+                  v-for="format in splitFormats(designer.inputFormats)"
+                  :key="format"
+                  class="designer-tag designer-tag--neutral"
+                >
+                  {{ format }}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>
+                {{ t("developmentConfig.designer.fields.deliveryFormat") }}
+              </dt>
+              <dd>
+                <span
+                  v-for="format in splitFormats(designer.outputFormats)"
+                  :key="format"
+                  class="designer-tag designer-tag--green"
+                >
+                  {{ format }}
+                </span>
+              </dd>
+            </div>
+          </dl>
         </article>
       </div>
       <a-empty
@@ -101,6 +127,14 @@ function splitFormats(value: string): string[] {
 .designer-panel {
   display: grid;
   gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.designer-panel :deep(.ant-spin-nested-loading),
+.designer-panel :deep(.ant-spin-container) {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .designer-panel__heading {
@@ -132,12 +166,19 @@ function splitFormats(value: string): string[] {
 /* 桌面端固定两列，确保两张设计器卡片等宽。 */
 .designer-panel__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(680px, 1fr));
   gap: 16px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
 }
 
 .designer-card {
   min-width: 0;
+  height: 190px;
+  box-sizing: border-box;
   padding: 20px;
   border: 1px solid var(--dm-border-2);
   border-radius: 0.08rem;
@@ -184,8 +225,9 @@ function splitFormats(value: string): string[] {
 
 .designer-card__details dd {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  min-width: 0;
   margin: 0;
 }
 
@@ -217,16 +259,6 @@ function splitFormats(value: string): string[] {
 }
 
 /* 中等宽度先压缩卡片内部字段，避免标签溢出。 */
-@media (max-width: 1100px) {
-  .designer-card__details {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* 移动端切换为单列卡片，保持内容可读。 */
-@media (max-width: 720px) {
-  .designer-panel__grid {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

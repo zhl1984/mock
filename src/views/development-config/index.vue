@@ -133,7 +133,12 @@ async function handleEditAnnotationType(form: CreateAnnotationTypeForm): Promise
 /* 页面容器沿用配置中心页面的主题文字色。 */
 .development-config-page {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 18px;
+  height: calc(100vh - 88px);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   color: var(--dm-text);
 }
 

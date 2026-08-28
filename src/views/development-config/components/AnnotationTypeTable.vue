@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  SearchOutlined,
+} from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -9,6 +14,7 @@ import {
   type AnnotationTypeRecord,
 } from "@/api/development-config";
 import type { EditableAnnotationType } from "./CreateAnnotationTypeModal.vue";
+import DmAppTable from "@/components/Table/index.vue";
 
 const props = defineProps<{ refreshKey?: number }>();
 const emit = defineEmits<{
@@ -23,6 +29,33 @@ const pageSize = ref(10);
 const pageSizeOptions = [5, 10, 20, 50, 100].map(String);
 const total = ref(0);
 const loading = ref(false);
+const columns = [
+  {
+    title: t("developmentConfig.annotationType.fields.annotationType"),
+    key: "name",
+    dataIndex: "annotationTypeName",
+    className: "table-bold-cell",
+    width: 420,
+  },
+  {
+    title: t("developmentConfig.annotationType.fields.dataType"),
+    key: "dataFormat",
+    dataIndex: "dataFormat",
+    width: 150,
+  },
+  {
+    title: t("developmentConfig.annotationType.fields.designer"),
+    key: "designer",
+    dataIndex: "designerName",
+    width: 320,
+  },
+  {
+    title: t("developmentConfig.annotationType.fields.actions"),
+    key: "actions",
+    className: "table-actions-cell",
+    width: 120,
+  },
+];
 
 /** 查询标注类型接口数据，并同步当前筛选条件和分页状态。 */
 async function loadRecords(): Promise<void> {
@@ -35,6 +68,11 @@ async function loadRecords(): Promise<void> {
       status: "ENABLED",
     });
     records.value = Array.isArray(result?.list) ? result.list : [];
+    console.log(
+      "%c [  records.value ]-45",
+      "font-size:13px; background:#d3e1a8; color:#ffffec;",
+      records.value,
+    );
     total.value = result?.total ?? 0;
     if (result?.pageNo && result.pageNo !== currentPage.value) {
       currentPage.value = result.pageNo;
@@ -64,6 +102,13 @@ function handlePaginationChange(page: number, size: number): void {
   currentPage.value = page;
   pageSize.value = size;
   void loadRecords();
+}
+
+/** 接收统一 Table 的查询事件，仅在分页变化时重新请求服务端数据。 */
+function handleTableFilter(query: {
+  pagination: { current: number; pageSize: number };
+}): void {
+  handlePaginationChange(query.pagination.current, query.pagination.pageSize);
 }
 
 /** 使用接口删除当前记录，后端拒绝时保持列表不变。 */
@@ -106,89 +151,235 @@ function handleEdit(record: AnnotationTypeRecord): void {
 }
 
 /** 按 Ant Design 分页范围生成中文总数说明。 */
-function formatPaginationTotal(totalCount: number, range: [number, number]): string {
+function formatPaginationTotal(
+  totalCount: number,
+  range: [number, number],
+): string {
   return t("developmentConfig.annotationType.pagination.total", {
-    start: range[0], end: range[1], total: totalCount,
+    start: range[0],
+    end: range[1],
+    total: totalCount,
   });
 }
 </script>
 
 <template>
-  <section :aria-label="t('developmentConfig.annotationType.title')" class="annotation-type-table">
+  <section
+    :aria-label="t('developmentConfig.annotationType.title')"
+    class="annotation-type-table"
+  >
+    <!--
     <header class="annotation-type-table__toolbar">
-      <a-input v-model:value="searchKeyword" :placeholder="t('developmentConfig.annotationType.searchPlaceholder')" allow-clear size="large">
+      <a-input
+        v-model:value="searchKeyword"
+        :placeholder="t('developmentConfig.annotationType.searchPlaceholder')"
+        allow-clear
+        size="large"
+      >
         <template #prefix><SearchOutlined /></template>
       </a-input>
       <a-button type="primary" size="large" @click="emit('create')">
         <template #icon><PlusOutlined /></template>
         {{ t("developmentConfig.annotationType.create") }}
       </a-button>
-    </header>
-    <a-spin :spinning="loading">
-      <div class="annotation-type-table__scroll">
-        <div class="annotation-type-table__content" role="table">
-          <div class="annotation-type-table__columns" role="row">
-            <span role="columnheader">{{ t("developmentConfig.annotationType.fields.annotationType") }}</span>
-            <span role="columnheader">{{ t("developmentConfig.annotationType.fields.dataType") }}</span>
-            <span role="columnheader">{{ t("developmentConfig.annotationType.fields.designer") }}</span>
-            <span class="text-right" role="columnheader">{{ t("developmentConfig.annotationType.fields.actions") }}</span>
-          </div>
-          <article v-for="record in records" :key="record.annotationTypeId" class="annotation-type-row" role="row">
-            <div class="annotation-type-row__main" role="cell">
-              <h3>{{ record.annotationTypeName }}</h3>
-              <p>{{ record.annotationTypeDesc }}</p>
-            </div>
-            <div class="annotation-type-row__field" role="cell">{{ record.dataFormat }}</div>
-            <div class="annotation-type-row__field" role="cell">{{ record.designerName }}</div>
-            <div class="annotation-type-row__actions" role="cell">
-              <a-button :disabled="record.isUsed" :aria-label="t('developmentConfig.annotationType.actions.edit')" :title="t('developmentConfig.annotationType.actions.edit')" shape="circle" @click="handleEdit(record)">
-                <template #icon><EditOutlined /></template>
-              </a-button>
-              <a-button :disabled="record.isUsed" :aria-label="t('developmentConfig.annotationType.actions.delete')" :title="t('developmentConfig.annotationType.actions.delete')" danger shape="circle" @click="handleDelete(record)">
-                <template #icon><DeleteOutlined /></template>
-              </a-button>
-            </div>
-          </article>
-          <div v-if="!loading && records.length === 0" class="annotation-type-table__empty">
-            <a-empty :description="t('developmentConfig.annotationType.empty')" />
-          </div>
-        </div>
-      </div>
-    </a-spin>
-    <footer class="annotation-type-table__footer">
-      <a-pagination
-        :current="currentPage"
-        :page-size="pageSize"
-        :total="total"
-        :page-size-options="pageSizeOptions"
-        show-size-changer
-        :show-total="formatPaginationTotal"
-        size="small"
-        @change="handlePaginationChange"
-      />
-    </footer>
+    </header> -->
+    <DmAppTable
+      :key="`${currentPage}-${records.length}-${loading}`"
+      row-key="annotationTypeId"
+      :columns="columns"
+      :data-source="records"
+      :loading="loading"
+      :scroll="{ x: 1010 }"
+      mode="service"
+      :pagination="{
+        current: currentPage,
+        pageSize,
+        total,
+        pageSizeOptions,
+        showSizeChanger: true,
+        showTotal: formatPaginationTotal,
+      }"
+      @filter="handleTableFilter"
+    >
+      <template #titleTool>
+        <a-input
+          v-model:value="searchKeyword"
+          :placeholder="t('developmentConfig.annotationType.searchPlaceholder')"
+          allow-clear
+          size="large"
+          @press-enter="loadRecords"
+        >
+          <template #prefix><SearchOutlined /></template>
+        </a-input>
+        <a-button type="primary" size="large" @click="emit('create')">
+          <template #icon><PlusOutlined /></template>
+          {{ t("developmentConfig.annotationType.create") }}
+        </a-button>
+      </template>
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'name'">
+          <h3>{{ record.annotationTypeName }}</h3>
+          <p>{{ record.annotationTypeDesc }}</p>
+        </template>
+        <template v-else-if="column.key === 'actions'">
+          <a-button :disabled="record.isUsed" @click="handleEdit(record)"
+            ><EditOutlined
+          /></a-button>
+          <a-button
+            danger
+            :disabled="record.isUsed"
+            @click="handleDelete(record)"
+            ><DeleteOutlined
+          /></a-button>
+        </template>
+      </template>
+    </DmAppTable>
   </section>
 </template>
 
 <style scoped lang="less">
-.annotation-type-table { overflow: hidden; border: 1px solid var(--dm-border-2); border-radius: 0.08rem; background: var(--dm-bg-container); box-shadow: 0 1px 4px rgb(15 23 42 / 3%); }
-.annotation-type-table__toolbar { display: flex; justify-content: space-between; gap: 24px; align-items: center; padding: 16px 20px 12px; }
-.annotation-type-table__toolbar .ant-input-affix-wrapper { width: min(540px, 100%); }
-.annotation-type-table__scroll { overflow-x: auto; margin: 0 16px; border: 1px solid var(--dm-border-2); border-radius: 0.08rem; }
-.annotation-type-table__content { min-width: 1120px; }
-.annotation-type-table__columns, .annotation-type-row { display: grid; grid-template-columns: minmax(420px, 1fr) 150px 320px 96px; gap: 24px; padding-right: 20px; padding-left: 20px; }
-.annotation-type-table__columns { align-items: center; height: 40px; background: var(--dm-bg-layout); color: var(--dm-text-3); font-size: 0.12rem; font-weight: 600; }
-.text-right { text-align: right; }
-.annotation-type-row { align-items: center; min-height: 76px; padding-top: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--dm-border-2); }
-.annotation-type-row:last-of-type { border-bottom: 0; }
-.annotation-type-row__main { min-width: 0; }
-.annotation-type-row h3 { margin: 0; font-size: 0.16rem; line-height: 1.5; }
-.annotation-type-row__main p { overflow: hidden; margin: 5px 0 0; color: var(--dm-text-3); text-overflow: ellipsis; white-space: nowrap; }
-.annotation-type-row__field { overflow: hidden; min-width: 0; color: var(--dm-text-3); text-overflow: ellipsis; white-space: nowrap; }
-.annotation-type-row__actions { display: flex; justify-content: flex-end; gap: 8px; }
-.annotation-type-row__actions .ant-btn { border-radius: 0.06rem; }
-.annotation-type-table__empty { display: flex; align-items: center; justify-content: center; min-height: 180px; }
-.annotation-type-table__footer { display: flex; justify-content: flex-end; align-items: center; min-height: 64px; padding: 0 20px; color: var(--dm-text-2); font-size: 0.12rem; }
-.annotation-type-table__footer :deep(.ant-pagination) { margin: 0; }
-@media (max-width: 720px) { .annotation-type-table__toolbar { align-items: stretch; flex-direction: column; } .annotation-type-table__toolbar .ant-input-affix-wrapper, .annotation-type-table__toolbar .ant-btn { width: 100%; } .annotation-type-table__footer { overflow-x: auto; justify-content: flex-start; } }
+.annotation-type-table {
+  width: 100%;
+  min-width: 0;
+  min-height: 360px;
+  padding: 16px 20px 20px;
+  overflow: hidden;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 0.08rem;
+  background: var(--dm-bg-container);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 3%);
+}
+.annotation-type-table__toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: center;
+  min-width: 0;
+  padding: 16px 20px 12px;
+}
+.annotation-type-table__toolbar .ant-input-affix-wrapper {
+  width: min(540px, 100%);
+}
+.annotation-type-table__scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+  margin: 0 16px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 0.08rem;
+}
+.annotation-type-table__content {
+  min-width: 1120px;
+}
+.annotation-type-table__columns,
+.annotation-type-row {
+  display: grid;
+  grid-template-columns: minmax(420px, 1fr) 150px 320px 96px;
+  gap: 24px;
+  padding-right: 20px;
+  padding-left: 20px;
+}
+.annotation-type-table__columns {
+  align-items: center;
+  height: 40px;
+  background: var(--dm-bg-layout);
+  color: var(--dm-text-3);
+  font-size: 0.12rem;
+  font-weight: 600;
+}
+.text-right {
+  text-align: right;
+}
+.annotation-type-row {
+  align-items: center;
+  min-height: 76px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+.annotation-type-row:last-of-type {
+  border-bottom: 0;
+}
+.annotation-type-row__main {
+  min-width: 0;
+}
+.annotation-type-row h3 {
+  margin: 0;
+  font-size: 0.16rem;
+  line-height: 1.5;
+}
+.annotation-type-row__main p {
+  overflow: hidden;
+  margin: 5px 0 0;
+  color: var(--dm-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.annotation-type-row__field {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--dm-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.annotation-type-row__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.annotation-type-row__actions .ant-btn {
+  border-radius: 0.06rem;
+}
+.annotation-type-table__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+}
+.annotation-type-table__footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  height: 64px;
+  padding: 0 20px;
+  overflow-x: auto;
+  color: var(--dm-text-2);
+  font-size: 0.12rem;
+}
+.annotation-type-table__footer :deep(.ant-pagination) {
+  margin: 0;
+}
+.annotation-type-table :deep(.dm-table) {
+  height: 100%;
+  min-height: 0;
+}
+.annotation-type-table :deep(.dm-table__content) {
+  min-height: 0;
+  flex: 1;
+}
+.annotation-type-table :deep(.dm-table__tools) { gap: 12px; }
+.annotation-type-table :deep(.dm-table__tools .ant-input-affix-wrapper) { width: max(15vw, 300px); }
+.annotation-type-table :deep(.table-actions-cell) { white-space: nowrap; }
+@media (max-width: 720px) {
+  .annotation-type-table__toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .annotation-type-table__toolbar .ant-input-affix-wrapper,
+  .annotation-type-table__toolbar .ant-btn {
+    width: 100%;
+  }
+  .annotation-type-table__footer {
+    justify-content: flex-start;
+    padding-right: 12px;
+    padding-left: 12px;
+    white-space: nowrap;
+  }
+  .annotation-type-table__footer :deep(.ant-pagination) {
+    flex: 0 0 auto;
+  }
+}
 </style>
