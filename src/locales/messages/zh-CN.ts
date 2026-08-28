@@ -162,6 +162,11 @@ export default {
     },
   },
   labelManagement: {
+    api: {
+      requestFailed: "标签接口请求失败",
+      nodeDataEmpty: "标签节点数据为空",
+      detailDataEmpty: "标签详情数据为空",
+    },
     eyebrow: "配置中心",
     title: "标签管理",
     description:
@@ -170,10 +175,10 @@ export default {
       emptySelection: "选择分组或者标签查看详情",
       emptyValue: "暂无",
       actions: {
-        tools: "工具",
+        tools: "关联工具",
         addProperty: "属性",
-        editProperty: "编辑属性",
-        deleteProperty: "删除属性",
+        editProperty: "编辑",
+        deleteProperty: "删除",
       },
       fields: {
         labelCode: "标签编码",
@@ -183,6 +188,7 @@ export default {
         max: "最大值",
         unit: "单位",
         options: "选项",
+        tools: "关联工具",
       },
       property: {
         empty: "暂无属性",
@@ -235,8 +241,17 @@ export default {
         optionDescription: "说明",
       },
       boolean: { yes: "是", no: "否" },
-      validation: { name: "请输入属性名称" },
-      actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
+      validation: {
+        name: "请输入属性名称",
+        enumOption: "枚举类型至少需要一条完整的枚举数据",
+        enumOptionDuplicate: "枚举值不能重复",
+      },
+      actions: {
+        addOption: "添加枚举项",
+        deleteOption: "删除",
+        cancel: "取消",
+        save: "保存",
+      },
       feedback: { error: "属性保存失败，请稍后重试" },
       delete: {
         title: "删除属性",
@@ -255,6 +270,10 @@ export default {
       total: "共 {count} 个工具",
       propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
+      feedback: {
+        success: "工具关联保存成功",
+        error: "工具关联保存失败，请稍后重试",
+      },
       properties: {
         region: "目标区域",
         longDiameter: "长径",
@@ -685,12 +704,23 @@ export default {
         },
       },
     },
+    api: {
+      validationFailed: "请求参数校验失败",
+      toolsQueryFailed: "标注工具查询失败",
+    },
   },
   modelConfig: {
     eyebrow: "配置中心",
     title: "模型配置",
     description:
       "维护平台接入模型、调用地址、模型用途和输出标签，为场景配置提供可选择的模型能力。",
+    feedback: {
+      created: "模型接入成功",
+      updated: "模型更新成功",
+      deleted: "模型删除成功",
+      operationFailed: "模型配置操作失败",
+      labelTreeFailed: "关联标签加载失败",
+    },
     connectModel: "接入模型",
     connectModal: {
       title: "接入模型",
@@ -763,6 +793,8 @@ export default {
       versionHistory: "版本记录",
       edit: "编辑模型",
       delete: "删除模型",
+      empty: "暂无模型",
+      paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },
     gpu: {
       title: "GPU 计算资源",

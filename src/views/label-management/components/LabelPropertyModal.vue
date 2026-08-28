@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import {
-  DeleteOutlined,
-  PlusOutlined,
-  ProfileOutlined,
-} from "@ant-design/icons-vue";
+import { ProfileOutlined, PlusOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -41,6 +37,11 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+
+/** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 const formModel = ref<LabelPropertyForm>(createPropertyForm());
 const defaultOptions = ref<LabelPropertyFormOption[]>([]);
 const copyKey = computed(() =>
@@ -116,6 +117,31 @@ function handleDeleteOption(index: number): void {
   if (formModel.value.type === "enum") formModel.value.options.splice(index, 1);
 }
 
+/** 校验枚举项名称和值均已填写，避免保存不完整选项。 */
+function getValidEnumOptionsMessage(): string | undefined {
+  if (formModel.value.type !== "enum") return undefined;
+
+  const hasCompleteOptions =
+    formModel.value.options.length > 0 &&
+    formModel.value.options.every(
+      (option) =>
+        String(option.label ?? "").trim().length > 0 &&
+        String(option.value ?? "").trim().length > 0,
+    );
+  if (!hasCompleteOptions) {
+    return t("labelManagement.property.validation.enumOption");
+  }
+
+  const values = formModel.value.options.map((option) =>
+    String(option.value ?? "").trim(),
+  );
+  if (new Set(values).size !== values.length) {
+    return t("labelManagement.property.validation.enumOptionDuplicate");
+  }
+
+  return undefined;
+}
+
 /** 关闭弹窗并丢弃当前草稿。 */
 function handleCancel(): void {
   if (submitting.value) return;
@@ -129,6 +155,11 @@ async function handleSubmit(): Promise<void> {
 
   try {
     await formRef.value?.validate();
+    const enumOptionsMessage = getValidEnumOptionsMessage();
+    if (enumOptionsMessage) {
+      message.error(enumOptionsMessage);
+      return;
+    }
     submitting.value = true;
     const saved =
       props.mode === "edit" && props.property
@@ -147,7 +178,9 @@ async function handleSubmit(): Promise<void> {
   } catch (error: unknown) {
     // 表单校验错误由字段自身展示，仅请求错误使用全局反馈。
     if (!(error && typeof error === "object" && "errorFields" in error)) {
-      message.error(t("labelManagement.property.feedback.error"));
+      message.error(
+        getErrorMessage(error, t("labelManagement.property.feedback.error")),
+      );
     }
   } finally {
     submitting.value = false;
@@ -337,11 +370,10 @@ watch(
 
       <section v-if="formModel.type === 'enum'" class="lpm-enum-section">
         <div class="lpm-enum-header flex-between items-center">
-          <a-button @click="handleAddOption"
-            ><PlusOutlined />{{
-              t("labelManagement.property.actions.addOption")
-            }}</a-button
-          >
+          <a-button @click="handleAddOption">
+            <template #icon><PlusOutlined /></template>
+            {{ t("labelManagement.property.actions.addOption") }}
+          </a-button>
           <label class="lpm-switch-field"
             ><span class="m-r-10">{{
               t("labelManagement.property.fields.multiple")
@@ -350,8 +382,14 @@ watch(
           /></label>
         </div>
         <div class="lpm-option-header">
-          <span>{{ t("labelManagement.property.fields.optionLabel") }}</span>
-          <span>{{ t("labelManagement.property.fields.optionValue") }}</span>
+          <span
+            ><b class="lpm-required-mark" aria-hidden="true">*</b
+            >{{ t("labelManagement.property.fields.optionLabel") }}</span
+          >
+          <span
+            ><b class="lpm-required-mark" aria-hidden="true">*</b
+            >{{ t("labelManagement.property.fields.optionValue") }}</span
+          >
           <span>{{
             t("labelManagement.property.fields.optionDescription")
           }}</span>
@@ -383,9 +421,12 @@ watch(
             />
             <a-button
               class="lpm-delete-option"
+              type="link"
+              size="small"
               @click="handleDeleteOption(index)"
-              ><DeleteOutlined
-            /></a-button>
+            >
+              {{ t("labelManagement.property.actions.deleteOption") }}
+            </a-button>
           </div>
         </div>
       </section>
@@ -393,12 +434,11 @@ watch(
       <div
         class="lpm-footer-grid"
         :class="{
-          'lpm-footer-grid--number':
-            formModel.type === 'number' || formModel.type === 'enum',
+          'lpm-footer-grid--number': formModel.type === 'number',
         }"
       >
         <a-form-item
-          v-if="formModel.type === 'number' || formModel.type === 'enum'"
+          v-if="formModel.type === 'number'"
           :label="t('labelManagement.property.fields.unit')"
         >
           <a-input
@@ -469,6 +509,11 @@ watch(
   margin-bottom: 6px;
   color: var(--dm-text-2);
   font-size: 12px;
+  .lpm-required-mark {
+    color: var(--dm-error);
+    margin-right: 4px;
+    vertical-align: middle;
+  }
   span {
     margin-left: 12px;
   }
@@ -482,6 +527,7 @@ watch(
   grid-template-columns: 1fr 1fr 1.2fr 34px;
   gap: 8px;
   margin-bottom: 8px;
+  align-items: center;
 }
 .lpm-delete-option {
   width: 34px;

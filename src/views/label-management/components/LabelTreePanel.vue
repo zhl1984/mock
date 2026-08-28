@@ -217,11 +217,21 @@ function containsDescendantLabel(node: LabelTreeStoreNode): boolean {
 
 /** 删除节点并刷新树；搜索状态下重新应用当前关键字。 */
 async function deleteNode(node: LabelTreeStoreNode): Promise<void> {
-  await deleteLabelTreeNodeApi(Number(node.id));
-  await labelStore.refresh();
+  try {
+    await deleteLabelTreeNodeApi(Number(node.id));
+    await labelStore.refresh();
 
-  if (keyword.value.trim()) {
-    updateTreeData(keyword.value);
+    if (keyword.value.trim()) {
+      updateTreeData(keyword.value);
+    }
+  } catch (error: unknown) {
+    // API 层已保留后端业务 message；缺失时使用删除节点的通用提示。
+    message.error(
+      error instanceof Error && error.message
+        ? error.message
+        : t("labelManagement.feedback.detailFailed"),
+    );
+    throw error;
   }
 }
 
@@ -236,7 +246,7 @@ function handleDeleteNode(node: LabelTreeStoreNode): void {
 
   // 纯分组子树不包含业务标签，按确认规则直接级联清理。
   if (node.nodeType === "GROUP" && (node.children?.length ?? 0) > 0) {
-    void deleteNode(node);
+    void deleteNode(node).catch(() => undefined);
     return;
   }
 

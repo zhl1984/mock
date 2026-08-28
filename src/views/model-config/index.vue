@@ -1,40 +1,198 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { PlusOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
-import GpuComputeResources from "./components/GpuComputeResources.vue";
+import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import ConnectModelModal from "./components/ConnectModelModal.vue";
 import EditModelModal from "./components/EditModelModal.vue";
 import type { ModelRecord } from "@/views/model-config/types";
-import { initialModelRecords } from "@/views/model-config/data";
+import type { ConnectModelForm } from "./components/ConnectModelModal.vue";
+import type { EditModelForm } from "./components/EditModelModal.vue";
+import {
+  createModelConfigApi,
+  deleteModelConfigApi,
+  getModelConfigDetailApi,
+  getModelConfigPageApi,
+  updateModelConfigApi,
+  type ModelConfigRecord,
+} from "@/api/model-config";
 
 const { t } = useI18n();
 const connectModalOpen = ref(false);
 const editModalOpen = ref(false);
 const editingModel = ref<ModelRecord | null>(null);
-const modelRecords = ref<ModelRecord[]>([...initialModelRecords]);
+const modelRecords = ref<ModelRecord[]>([]);
+const loading = ref(false);
+const submitting = ref(false);
+const pageNo = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
 
-function handleSubmitModel(): void {
-  connectModalOpen.value = false;
+/** 将模型接口记录转换为卡片及编辑弹窗共用的展示结构。 */
+function mapModelRecord(model: ModelConfigRecord): ModelRecord {
+  return {
+    apiKey: model.apiKey ?? "",
+    confidence: model.accuracy === null ? "-" : String(model.accuracy),
+    description: model.modelDesc ?? "-",
+    endpoint: model.apiEndpoint,
+    key: model.modelId,
+    labels: model.labels.map((label) => ({
+      outputLabelName: label.outputLabelName,
+      platformLabelId: label.platformLabelId,
+      platformLabelName: label.platformLabelName ?? "-",
+    })),
+    name: model.modelName,
+    protocol:
+      model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
+    selfIterationEnabled: model.selfIterationEnabled,
+    selfIterationSupported: model.selfIterationSupported,
+    status: !model.selfIterationSupported
+      ? "unsupported"
+      : model.selfIterationEnabled
+        ? "ready"
+        : "notReady",
+    updatedAt: model.updatedAt,
+    version: model.versionNo,
+  };
 }
 
-/** 保存当前编辑模型并关闭弹窗，接口接入后在此同步列表数据。 */
-function handleSaveModel(): void {
-  editModalOpen.value = false;
+/** 按当前分页参数加载模型列表，失败时显示空状态。 */
+async function loadModels(): Promise<void> {
+  loading.value = true;
+  try {
+    const result = await getModelConfigPageApi({
+      pageNo: pageNo.value,
+      pageSize: pageSize.value,
+    });
+    modelRecords.value = result.list.map(mapModelRecord);
+    total.value = result.total;
+    pageNo.value = result.pageNo;
+  } catch (error: unknown) {
+    modelRecords.value = [];
+    total.value = 0;
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadModels);
+
+/** 创建模型，成功后关闭弹窗并回到第一页刷新列表。 */
+async function handleSubmitModel(form: ConnectModelForm): Promise<void> {
+  submitting.value = true;
+  try {
+    await createModelConfigApi({
+      apiEndpoint: form.endpoint,
+      apiKey: form.apiKey,
+      apiProtocol: "HTTP_JSON",
+      labels: form.labels.flatMap((label) =>
+        label.code.trim() && label.relatedKey
+          ? [
+              {
+                outputLabelName: label.code.trim(),
+                platformLabelId: label.relatedKey,
+              },
+            ]
+          : [],
+      ),
+      modelDesc: form.purpose,
+      modelName: form.name,
+      selfIterationEnabled: form.supportsIteration,
+      selfIterationSupported: true,
+    });
+    connectModalOpen.value = false;
+    pageNo.value = 1;
+    await loadModels();
+    message.success(t("modelConfig.feedback.created"));
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
+  } finally {
+    submitting.value = false;
+  }
 }
 
-/** 记录列表选中的模型并打开编辑弹窗。 */
-function handleEditModel(model: ModelRecord): void {
-  editingModel.value = model;
-  editModalOpen.value = true;
+/** 查询最新模型详情后打开编辑弹窗，避免使用列表中的省略字段。 */
+async function handleEditModel(model: ModelRecord): Promise<void> {
+  try {
+    editingModel.value = mapModelRecord(
+      await getModelConfigDetailApi(model.key),
+    );
+    editModalOpen.value = true;
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
+  }
 }
 
-/** 确认后从当前页面列表移除模型，接口接入后替换为删除请求。 */
-function handleDeleteModel(model: ModelRecord): void {
-  modelRecords.value = modelRecords.value.filter(
-    (item) => item.key !== model.key,
-  );
+/** 更新当前模型并刷新接口列表。 */
+async function handleSaveModel(form: EditModelForm): Promise<void> {
+  if (!editingModel.value) return;
+  submitting.value = true;
+  try {
+    await updateModelConfigApi(editingModel.value.key, {
+      apiKey: form.apiKey,
+      labels: form.labels.flatMap((label) =>
+        label.code.trim() && label.platformLabelId
+          ? [
+              {
+                outputLabelName: label.code.trim(),
+                platformLabelId: label.platformLabelId,
+              },
+            ]
+          : [],
+      ),
+      modelDesc: form.purpose,
+      selfIterationEnabled: form.supportsIteration,
+      selfIterationSupported: editingModel.value.selfIterationSupported,
+    });
+    editModalOpen.value = false;
+    editingModel.value = null;
+    await loadModels();
+    message.success(t("modelConfig.feedback.updated"));
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/** 删除模型后修正空页并重新加载当前页。 */
+async function handleDeleteModel(model: ModelRecord): Promise<void> {
+  try {
+    await deleteModelConfigApi(model.key);
+    if (modelRecords.value.length === 1 && pageNo.value > 1) pageNo.value -= 1;
+    await loadModels();
+    message.success(t("modelConfig.feedback.deleted"));
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
+  }
+}
+
+/** 切换模型列表页码或每页条数并重新查询接口。 */
+function handlePaginationChange(page: number, size: number): void {
+  pageNo.value = page;
+  pageSize.value = size;
+  void loadModels();
 }
 </script>
 
@@ -54,19 +212,26 @@ function handleDeleteModel(model: ModelRecord): void {
     </a-card>
 
     <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
-    <GpuComputeResources />
+    <!-- <GpuComputeResources /> -->
     <ModelListPanel
       :models="modelRecords"
+      :loading="loading"
+      :page-no="pageNo"
+      :page-size="pageSize"
+      :total="total"
       @edit="handleEditModel"
       @delete="handleDeleteModel"
+      @pagination-change="handlePaginationChange"
     />
     <ConnectModelModal
       v-model:open="connectModalOpen"
+      :submitting="submitting"
       @submit="handleSubmitModel"
     />
     <EditModelModal
       v-model:open="editModalOpen"
       :model="editingModel"
+      :submitting="submitting"
       @submit="handleSaveModel"
     />
   </div>

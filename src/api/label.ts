@@ -1,4 +1,5 @@
 import http from "./http";
+import { i18n } from "@/locales";
 
 export type LabelTreeNodeType = "GROUP" | "LABEL";
 
@@ -36,6 +37,12 @@ export type LabelAttributeValueType =
 
 export type LabelAttributeDefaultValue = unknown;
 
+export type LabelAttributeOption = {
+  value: string;
+  label: string;
+  description?: string;
+};
+
 /** 不同属性值类型共用的约束对象，未适用字段由接口忽略。 */
 export type LabelAttributeConstraint = {
   min?: number | null;
@@ -45,7 +52,7 @@ export type LabelAttributeConstraint = {
   pattern?: string | null;
   minDate?: string | null;
   maxDate?: string | null;
-  options?: unknown[];
+  options?: LabelAttributeOption[];
 };
 
 export type LabelAttributeConfig = {
@@ -92,16 +99,18 @@ export type LabelPropertyToolBindingsInput = {
   bindings: LabelPropertyToolBinding[];
 };
 
-type LabelApiResponse<T> = {
-  code: string;
-  message: string;
-  data: T | null;
+export type LabelApiResponse<T> = {
+  code: string | number;
+  message?: string | null;
+  data?: T | null;
 };
 
 /** 校验统一业务响应码，失败时将后端消息交给业务层展示。 */
 function assertSuccess<T>(response: LabelApiResponse<T>): void {
-  if (response.code !== "0") {
-    throw new Error(response.message || "标签接口请求失败");
+  if (String(response.code) !== "0") {
+    throw new Error(
+      response.message || i18n.global.t("labelManagement.api.requestFailed"),
+    );
   }
 }
 
@@ -135,7 +144,10 @@ export async function createLabelTreeNodeApi(
     "/label-nodes",
     input,
   );
-  return unwrapRequired(response.data, "标签节点数据为空");
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("labelManagement.api.nodeDataEmpty"),
+  );
 }
 
 /** 完整更新标签或分组节点，nodeType 必须与原节点保持一致。 */
@@ -147,7 +159,10 @@ export async function updateLabelTreeNodeApi(
     `/label-nodes/${labelNodeId}`,
     input,
   );
-  return unwrapRequired(response.data, "标签节点数据为空");
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("labelManagement.api.nodeDataEmpty"),
+  );
 }
 
 /** 删除标签节点，级联和冲突规则由后端处理。 */
@@ -165,7 +180,10 @@ export async function getLabelDetailApi(labelId: number): Promise<LabelDetail> {
   const response = await http.get<LabelApiResponse<LabelDetail>>(
     `/labels/${labelId}`,
   );
-  return unwrapRequired(response.data, "标签详情数据为空");
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("labelManagement.api.detailDataEmpty"),
+  );
 }
 
 /** 按标签 ID 查询属性列表，直接复用详情响应中的 attributes。 */
@@ -185,7 +203,10 @@ export async function createLabelPropertyApi(
     `/labels/${labelId}/attributes`,
     input,
   );
-  return unwrapRequired(response.data, "标签详情数据为空");
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("labelManagement.api.detailDataEmpty"),
+  );
 }
 
 /** 完整更新指定标签属性，返回更新后的标签详情。 */
@@ -198,7 +219,10 @@ export async function updateLabelPropertyApi(
     `/labels/${labelId}/attributes/${attributeId}`,
     input,
   );
-  return unwrapRequired(response.data, "标签详情数据为空");
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("labelManagement.api.detailDataEmpty"),
+  );
 }
 
 /** 删除指定标签下的属性，成功响应的 data 为 null。 */
@@ -223,5 +247,8 @@ export async function saveLabelPropertyToolBindingsApi(
     `/labels/${labelId}/attributes/${attributeId}/tool-bindings`,
     input,
   );
-  return unwrapRequired(response.data, "标签详情数据为空");
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("labelManagement.api.detailDataEmpty"),
+  );
 }

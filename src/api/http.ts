@@ -10,6 +10,19 @@ export interface HttpError extends Error {
   status?: number;
 }
 
+/** 统一读取 Axios fulfilled/rejected 响应中可能存在的后端错误消息。 */
+export function getHttpResponseMessage(response: unknown): string | undefined {
+  if (typeof response !== "object" || response === null) return undefined;
+  const outer = response as { message?: unknown; data?: unknown };
+  const inner =
+    typeof outer.data === "object" && outer.data !== null
+      ? (outer.data as { message?: unknown })
+      : undefined;
+  if (typeof inner?.message === "string" && inner.message) return inner.message;
+  if (typeof outer.message === "string" && outer.message) return outer.message;
+  return undefined;
+}
+
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   withCredentials: true,
@@ -101,7 +114,8 @@ function getResponseMessage(data: unknown): string | undefined {
 
 /** 将 Axios 错误转换为包含状态码和响应数据的统一请求错误。 */
 function createHttpError(error: AxiosError): HttpError {
-  const responseMessage = getResponseMessage(error.response?.data);
+  const responseMessage = getHttpResponseMessage(error.response) ??
+    getResponseMessage(error.response?.data);
   const message = responseMessage ?? error.message ?? "Request failed";
   const httpError = new Error(message) as HttpError;
 
