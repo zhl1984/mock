@@ -26,7 +26,6 @@ const { t } = useI18n();
 const emit = defineEmits<{
   (event: "roleChange", role: RoleKey): void;
   (event: "detail", member: MemberRecord): void;
-  (event: "memberCount", count: number): void;
 }>();
 const props = defineProps<{ refreshKey?: number }>();
 const activeRole = ref<RoleKey>("admin");
@@ -72,6 +71,7 @@ function mapMember(member: MemberRecordDto): MemberRecord {
       ({ 1: "admin", 2: "manager", 3: "annotator", 4: "reviewer" } as const)[
         member.roleId
       ] ?? "admin",
+    responsibility: member.jobDescription ?? "-",
     status: "active",
   };
 }
@@ -89,7 +89,6 @@ async function loadMembers(): Promise<void> {
     members.value = result.list.map(mapMember);
     total.value = result.total;
     statistics.value = result.stat;
-    emit("memberCount", result.stat.totalMemberNum);
   } catch {
     members.value = [];
     total.value = 0;

@@ -4,27 +4,16 @@ export default {
     subtitle: "SHUNCHANG",
   },
   login: {
-    brand: "顺昌标注平台",
-    brandSubtitle: "智能数据生产平台",
     copyright: "© 2026 顺昌标注平台",
-    title: "账号登录",
-    description: "登录顺昌智能数据生产平台，开启高质量多模态标注与模型闭环。",
-    badge: "AI 原生 · 多模态融合 · 数据闭环",
-    heroTitle: "让感知数据\n流动起来",
-    heroDescription:
-      "面向自动驾驶与机器人场景的 AI 标注工作台，融合点云、图像、模型辅助与预标注任务分发。",
-    metrics: {
-      collaboration: "实时协同",
-      annotationTasks: "标注任务",
-      qualityLoop: "质量闭环",
-    },
-    accountLabel: "账号 / 邮箱",
-    accountPlaceholder: "请输入账号或邮箱",
+    platformName: "顺昌标注平台",
+    title: "欢迎登录",
+    accountLabel: "账号",
+    accountPlaceholder: "请输入账号",
     passwordLabel: "密码",
     passwordPlaceholder: "请输入密码",
-    submit: "进入顺昌标注平台",
+    submit: "登录",
     validation: {
-      credentialsRequired: "请输入账号或邮箱和密码",
+      credentialsRequired: "请输入账号和密码",
     },
     errors: {
       default: "登录失败，请检查账号和密码",
@@ -67,11 +56,30 @@ export default {
     },
   },
   common: {
+    reset: "重置",
     confirm: "确定",
   },
   components: {
     loading: {
       tip: "加载中...",
+    },
+    table: {
+      empty: "暂无数据",
+      columnManager: {
+        title: "字段管理",
+        reset: "恢复默认",
+      },
+      filter: {
+        textPlaceholder: "请输入关键词",
+        numberMinPlaceholder: "最小值",
+        numberMaxPlaceholder: "最大值",
+        enumPlaceholder: "请选择",
+        datePlaceholder: "请选择日期",
+        dateStartPlaceholder: "开始日期",
+        dateEndPlaceholder: "结束日期",
+        emptyOption: "空数据",
+        includeBoundary: "包含边界",
+      },
     },
   },
   datasetManagement: {
@@ -286,6 +294,8 @@ export default {
       actions: {
         createGroup: "分组",
         createLabel: "标签",
+        edit: "编辑",
+        delete: "删除",
         deleteNode: "删除{name}",
         editNode: "编辑{name}",
         retry: "重新加载",
@@ -471,7 +481,6 @@ export default {
   memberManagement: {
     eyebrow: "成员管理",
     title: "成员管理",
-    memberCount: "{count} 名成员",
     description:
       "按角色管理账号、登录状态和菜单权限，并维护标注与质检工作分组。",
     addMember: "添加成员",
@@ -498,6 +507,7 @@ export default {
       memberCreated: "成员创建成功",
       groupSaved: "工作分组保存成功",
       groupDeleted: "工作分组删除成功",
+      operationFailed: "成员管理操作失败",
     },
     status: { active: "启用", busy: "有进行中工作" },
     groupPlaceholder: "工作分组接口与业务规则确认后接入",
@@ -550,7 +560,6 @@ export default {
       namePlaceholder: "请输入姓名",
       accountPlaceholder: "例如：zhangsan",
       phonePlaceholder: "请输入手机号",
-      emailPlaceholder: "name@example.com",
       passwordPlaceholder: "至少 8 位",
       groupPlaceholder: "可选",
       groupUnavailable: "不可选",
@@ -579,6 +588,7 @@ export default {
     designer: {
       title: "标注设计器",
       readonly: "只读",
+      empty: "暂无可用标注设计器",
       platformPreset: "平台预置",
       fields: {
         supportedTools: "支持工具",
@@ -602,8 +612,14 @@ export default {
     annotationType: {
       title: "标注类型",
       create: "新建标注类型",
-      searchPlaceholder: "搜索标注类型、数据类型或设计器",
+      searchPlaceholder: "搜索标注类型、数据类型或描述",
       empty: "没有匹配的标注类型",
+      feedback: {
+        created: "标注类型创建成功",
+        updated: "标注类型更新成功",
+        deleted: "标注类型删除成功",
+        operationFailed: "标注类型操作失败",
+      },
       fields: {
         annotationType: "标注类型",
         dataType: "数据类型",

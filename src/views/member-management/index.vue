@@ -27,7 +27,6 @@ const memberModalOpen = ref(false);
 const groupModalOpen = ref(false);
 const detailModalOpen = ref(false);
 const selectedMember = ref<MemberRecord | null>(null);
-const memberCount = ref(0);
 const memberRefreshKey = ref(0);
 const groupRefreshKey = ref(0);
 
@@ -47,17 +46,26 @@ function handlePrimaryAction(): void {
 
 /** 将页面表单转换为 OpenAPI 参数并创建成员。 */
 async function handleSubmitMember(form: MemberForm): Promise<void> {
-  await createMemberApi({
-    email: form.email,
-    jobDescription: form.responsibility || undefined,
-    loginName: form.account,
-    loginPassword: form.password,
-    phone: form.phone,
-    roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
-    userName: form.name,
-  });
-  message.success(t("memberManagement.feedback.memberCreated"));
-  memberRefreshKey.value += 1;
+  try {
+    await createMemberApi({
+      email: form.email,
+      jobDescription: form.responsibility || undefined,
+      loginName: form.account,
+      loginPassword: form.password,
+      phone: form.phone,
+      roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
+      userName: form.name,
+    });
+    message.success(t("memberManagement.feedback.memberCreated"));
+    memberModalOpen.value = false;
+    memberRefreshKey.value += 1;
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("memberManagement.feedback.operationFailed"),
+    );
+  }
 }
 
 /** 将添加分组表单转换为 OpenAPI 参数并刷新分组列表。 */
@@ -67,16 +75,24 @@ async function handleSubmitGroup(form: AddGroupForm): Promise<void> {
     groupName: form.name,
     groupType: form.usage === "annotation" ? "ANNOTATION" : "QUALITY",
   } as const;
-  const group = await createWorkGroupApi(input);
-  if (form.memberIds.length) {
-    await updateWorkGroupApi(group.id, {
-      ...input,
-      memberIds: form.memberIds.map(Number),
-    });
+  try {
+    const group = await createWorkGroupApi(input);
+    if (form.memberIds.length) {
+      await updateWorkGroupApi(group.id, {
+        ...input,
+        memberIds: form.memberIds.map(Number),
+      });
+    }
+    groupModalOpen.value = false;
+    groupRefreshKey.value += 1;
+    message.success(t("memberManagement.feedback.groupSaved"));
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("memberManagement.feedback.operationFailed"),
+    );
   }
-  groupModalOpen.value = false;
-  groupRefreshKey.value += 1;
-  message.success(t("memberManagement.feedback.groupSaved"));
 }
 
 /** 打开当前成员的只读详情弹窗，并保留列表上下文。 */
@@ -93,9 +109,6 @@ function handleOpenMemberDetail(member: MemberRecord): void {
         <div class="eyebrow">{{ t("memberManagement.eyebrow") }}</div>
         <div class="title-row">
           <h1>{{ t("memberManagement.title") }}</h1>
-          <a-tag color="blue">{{
-            t("memberManagement.memberCount", { count: memberCount })
-          }}</a-tag>
         </div>
         <p>{{ t("memberManagement.description") }}</p>
       </div>
@@ -128,7 +141,6 @@ function handleOpenMemberDetail(member: MemberRecord): void {
       v-if="activeTab === 'members'"
       @role-change="activeRole = $event"
       @detail="handleOpenMemberDetail"
-      @member-count="memberCount = $event"
     />
     <WorkGroupsPanel v-else :refresh-key="groupRefreshKey" />
     <MemberModal

@@ -84,9 +84,9 @@ function resetForm(): void {
     props.nodeId === null ? undefined : labelStore.mapping.get(props.nodeId);
 
   // 编辑模式只回填标签字段，避免分组节点被错误转换为标签。
-  if (isEditMode.value && currentNode?.type === "label") {
-    formModel.description = currentNode.description;
-    formModel.name = currentNode.name;
+  if (isEditMode.value && currentNode?.nodeType === "LABEL") {
+    formModel.description = currentNode.nodeDescription ?? "";
+    formModel.name = currentNode.nodeName;
     formModel.parentPath = resolveNodeParentPath(
       currentNode,
       labelStore.mapping,
@@ -126,13 +126,13 @@ async function handleSubmit(): Promise<void> {
     const saved =
       isEditMode.value && props.nodeId !== null
         ? await updateLabelTreeNodeApi(
-            props.nodeId,
+            Number(props.nodeId),
             buildLabelUpdate(formModel),
           )
         : await createLabelTreeNodeApi(buildCreateLabelInput(formModel));
 
     // 标签弹窗只接受标签返回值，防止接口类型或实现意外偏移。
-    if (saved.type !== "label") {
+    if (saved.nodeType !== "LABEL") {
       throw new Error("Expected saved label");
     }
 

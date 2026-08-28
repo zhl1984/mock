@@ -75,17 +75,16 @@ const groupDisabled = computed(
   () => isDetail.value || form.role === "admin" || form.role === "manager",
 );
 
-/** 将成员数据映射为表单展示值，详情模式使用角色摘要作为职责说明。 */
+/** 将成员数据映射为表单展示值，详情模式使用接口职责说明和掩码密码。 */
 function fillForm(member: MemberRecord | null): void {
   Object.assign(
     form,
     member
       ? {
           ...member,
-          password: "",
-          responsibility: t(
-            `memberManagement.roles.${member.role}.description`,
-          ),
+          // 详情页不返回真实密码，用固定掩码表示账号已设置密码。
+          password: "********",
+          responsibility: member.responsibility?.trim() || "-",
         }
       : {
           name: "",
@@ -135,12 +134,11 @@ watch(
   },
 );
 
-/** 校验新增成员表单并向页面提交；详情模式不允许提交。 */
+/** 校验新增成员表单并交由页面提交；弹窗仅在接口成功后由页面关闭。 */
 async function handleSubmit(): Promise<void> {
   if (isDetail.value) return;
   await formRef.value?.validate();
   emit("submit", { ...form });
-  emit("update:open", false);
 }
 
 /** 关闭弹窗，不修改成员或当前列表状态。 */
@@ -256,7 +254,7 @@ function handleGroupChange(value: string | undefined): void {
           v-model:value="form.email"
           size="large"
           :disabled="isDetail"
-          :placeholder="t('memberManagement.modal.emailPlaceholder')"
+          placeholder="name@example.com"
         />
       </a-form-item>
       <a-form-item

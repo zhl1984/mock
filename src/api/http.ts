@@ -120,8 +120,13 @@ function redirectToLogin() {
     return;
   }
 
-  const redirect = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
+  const { pathname, search, hash } = window.location;
+  if (pathname && pathname !== "/") {
+    const redirect = `${pathname}${search}${hash}`;
+    window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
+  } else {
+    window.location.assign(`/login`);
+  }
 }
 
 /** 将无权限或资源不存在的请求统一导向 404 页面，不打断用户操作。 */

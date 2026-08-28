@@ -9,7 +9,7 @@ import {
   type RuleInput,
   type RuleType,
 } from "@/api/rule";
-import { getLabelPropertyListApi, type LabelProperty } from "@/api/label";
+import { getLabelDetailApi, type LabelAttribute } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 import { deepMap } from "@/utils/tree";
 import RuleConditionPanel from "./RuleConditionPanel.vue";
@@ -33,7 +33,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const labelStore = useLabelStore();
-const properties = ref<LabelProperty[]>([]);
+const properties = ref<LabelAttribute[]>([]);
 const whileGroup = ref<ConditionFormGroup>(createConditionGroup());
 const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
 const whileInvalid = ref(false);
@@ -63,9 +63,14 @@ const treeData = computed(() =>
   deepMap(labelStore.tree, (node) => ({
     ...node,
     key: node.id,
-    title: node.name,
-    selectable: node.type === "label",
-    disabled: node.type === "group",
+    title: node.nodeName,
+    selectable: node.nodeType === "LABEL",
+    disabled: node.nodeType === "GROUP",
+    // 查看模式下用样式来实现选中
+    class:
+      readonly.value && node.id === form.labelId
+        ? "rcm-label-tree-node--selected"
+        : "",
   })),
 );
 
@@ -88,7 +93,7 @@ async function resetForm(): Promise<void> {
 
   const labelPath = labelStore.mapping.get(props.rule.labelId)?.path ?? [];
   defaultExpandedLabelKeys.value = labelPath.slice(0, -1);
-  properties.value = await getLabelPropertyListApi(props.rule.labelId);
+  properties.value = (await getLabelDetailApi(props.rule.labelId)).attributes;
   thenGroup.value = createConditionGroupFromRule(
     props.rule.ruleContent.then,
     properties.value,
@@ -111,8 +116,11 @@ async function handleLabelChange(labelId?: string | number): Promise<void> {
   form.labelId = labelId;
   whileGroup.value = createConditionGroup();
   thenGroup.value = createConditionGroup();
-  properties.value =
-    labelId === undefined ? [] : await getLabelPropertyListApi(labelId);
+  if (labelId === undefined) {
+    properties.value = [];
+    return;
+  }
+  properties.value = (await getLabelDetailApi(Number(labelId))).attributes;
 }
 
 /** 保存前校验可见面板至少存在一条完整条件。 */
@@ -252,7 +260,7 @@ watch(
               <p>{{ t("ruleCenter.modal.label.description") }}</p>
             </div>
             <a-tag v-if="form.labelId !== undefined" color="blue">{{
-              selectLabelNode?.name
+              selectLabelNode?.nodeName
             }}</a-tag>
           </div>
           <a-tree
@@ -267,7 +275,8 @@ watch(
             block-node
             @select="
               (keys) => {
-                handleLabelChange(keys[0] as string | number | undefined);
+                if (!readonly)
+                  handleLabelChange(keys[0] as string | number | undefined);
               }
             "
           />
@@ -335,6 +344,14 @@ watch(
   .ant-tree-node-content-wrapper-normal .ant-tree-title {
     padding-left: 10px;
   }
+}
+:global(
+  .rule-center-modal
+    .rcm-label-tree-node--selected
+    .ant-tree-node-content-wrapper
+) {
+  // color: var(--dm-primary);
+  background: var(--dm-primary-bg) !important;
 }
 .rcm-rule-placeholder {
   display: grid;

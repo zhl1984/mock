@@ -167,7 +167,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.developmentConfig",
       groupKey: "navigation.groups.configuration",
@@ -215,7 +215,6 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.ruleCenter",
       groupKey: "navigation.groups.configuration",
@@ -263,7 +262,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.memberManagement",
       groupKey: "navigation.groups.members",
@@ -326,15 +325,30 @@ function getOrder(order: number | null | undefined) {
   return order ?? Number.MAX_SAFE_INTEGER;
 }
 
+/** 递归收集菜单树全部权限键，兼容后端将业务菜单放在模块节点下。 */
+function collectPermissionKeys(
+  menus: MemberInfo["menuTree"],
+  permissionKeys = new Set<string>(),
+): Set<string> {
+  menus.forEach((menu) => {
+    if (menu.permissionKey) {
+      permissionKeys.add(menu.permissionKey);
+    }
+    // 子菜单可能承载真正的页面权限，需要继续向下遍历完整菜单树。
+    if (menu.children.length) {
+      collectPermissionKeys(menu.children, permissionKeys);
+    }
+  });
+  return permissionKeys;
+}
+
 /** 根据当前用户返回允许动态注册的业务路由。 */
 export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
   if (!user) {
     return [];
   }
 
-  const permissionKeys = new Set(
-    user.menuTree.map((menu) => menu.permissionKey),
-  );
+  const permissionKeys = collectPermissionKeys(user.menuTree);
 
   return businessRoutes
     .filter((route) => {
@@ -427,6 +441,21 @@ export function getActiveMenuPath(
 /** 为当前用户幂等注册主布局的动态业务子路由。 */
 export function registerUserRoutes(routes: MenuRoute[]): boolean {
   let routesAdded = false;
+  const permittedRouteNames = new Set(
+    routes.flatMap((route) => (route.name ? [String(route.name)] : [])),
+  );
+
+  // 同一页面切换账号时移除上一角色的路由，侧栏会随路由表同步更新。
+  businessRoutes.forEach((route) => {
+    const routeName = route.name ? String(route.name) : "";
+    if (
+      routeName &&
+      router.hasRoute(routeName) &&
+      !permittedRouteNames.has(routeName)
+    ) {
+      router.removeRoute(routeName);
+    }
+  });
 
   routes.forEach((route) => {
     // 路由名称是动态注册的稳定标识，避免重复导航时重复添加。
@@ -437,6 +466,15 @@ export function registerUserRoutes(routes: MenuRoute[]): boolean {
   });
 
   return routesAdded;
+}
+
+/** 清空所有动态业务路由，供退出登录和会话失效时隔离用户权限。 */
+export function clearUserRoutes(): void {
+  businessRoutes.forEach((route) => {
+    if (route.name && router.hasRoute(route.name)) {
+      router.removeRoute(route.name);
+    }
+  });
 }
 
 router.beforeEach(async (to) => {

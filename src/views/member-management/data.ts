@@ -20,6 +20,7 @@ export interface MemberRecord {
   name: string;
   phone: string;
   role: RoleKey;
+  responsibility?: string;
   status: "active" | "busy";
 }
 export interface PermissionRecord {

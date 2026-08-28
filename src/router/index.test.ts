@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { MemberInfo } from "@/api/auth";
 import {
+  clearUserRoutes,
   getActiveMenuPath,
   getGroupedMenus,
   getRoutesForUser,
@@ -99,6 +100,26 @@ describe("getRoutesForUser", () => {
     const routes = getRoutesForUser({ ...user, menuTree: [] });
 
     expect(routes).toEqual([]);
+  });
+
+  it("reads permission keys from nested menu nodes", () => {
+    const nestedUser: MemberInfo = {
+      ...user,
+      menuTree: [
+        {
+          id: 100,
+          parentId: 0,
+          menuName: "配置中心",
+          menuType: 0,
+          permissionKey: "configuration",
+          children: [user.menuTree[4]],
+        },
+      ],
+    };
+
+    expect(getRoutesForUser(nestedUser).map((route) => route.name)).toEqual([
+      "development-config",
+    ]);
   });
 
   it("maps dataset management to its own page instead of the 404 placeholder", () => {
@@ -222,6 +243,26 @@ describe("registerUserRoutes", () => {
 
     expect(router.hasRoute("home")).toBe(true);
     expect(matchedRouteNames).toEqual(["home", "project-management"]);
+  });
+
+  it("removes routes that are not granted to the next user", () => {
+    registerUserRoutes(getRoutesForUser(user));
+    const limitedUser = { ...user, menuTree: [user.menuTree[4]] };
+
+    registerUserRoutes(getRoutesForUser(limitedUser));
+
+    expect(router.hasRoute("development-config")).toBe(true);
+    expect(router.hasRoute("member-management")).toBe(false);
+  });
+
+  it("clears all dynamic business routes on logout", () => {
+    registerUserRoutes(getRoutesForUser(user));
+
+    clearUserRoutes();
+
+    expect(businessRouteNames.every((name) => !router.hasRoute(name))).toBe(
+      true,
+    );
   });
 });
 

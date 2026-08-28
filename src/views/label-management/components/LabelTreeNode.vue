@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import {
-  DeleteOutlined,
-  EditOutlined,
   FolderOpenOutlined,
   FolderOutlined,
   TagOutlined,
@@ -15,6 +13,7 @@ defineOptions({ name: "LabelTreeNode" });
 defineProps<{
   expanded: boolean;
   node: LabelTreeStoreNode;
+  count?: number;
 }>();
 
 const emit = defineEmits<{
@@ -27,7 +26,7 @@ const { t } = useI18n();
 
 <template>
   <div class="label-tree-node">
-    <template v-if="node.type === 'group'">
+    <template v-if="node.nodeType === 'GROUP'">
       <FolderOpenOutlined
         v-if="expanded"
         class="ltn-type-icon"
@@ -38,35 +37,38 @@ const { t } = useI18n();
     <TagOutlined v-else class="ltn-type-icon" aria-hidden="true" />
 
     <div class="ltn-name pd-y-6">
-      <div class="font-base font-bold">{{ node.name }}</div>
-      <div class="ltn-description font-xs">{{ node.description }}</div>
+      <div class="font-base font-bold">{{ node.nodeName }}</div>
+      <div class="ltn-description font-xs">{{ node.nodeDescription }}</div>
     </div>
 
+    <span v-if="node.nodeType === 'GROUP'" class="ltn-count font-xs">
+      {{ count ?? 0 }}个标签
+    </span>
     <span class="ltn-actions">
       <a-button
-        class="pd-y-4 pd-x-8"
         :aria-label="
-          t('labelManagement.tree.actions.editNode', { name: node.name })
+          t('labelManagement.tree.actions.editNode', { name: node.nodeName })
         "
         :data-node-id="node.id"
         data-node-action="edit"
-        type="text"
+        type="link"
+        size="small"
         @click.stop="emit('edit', node)"
       >
-        <EditOutlined />
+        {{ t("labelManagement.tree.actions.edit") }}
       </a-button>
       <a-button
-        class="pd-y-4 pd-x-8"
         :aria-label="
-          t('labelManagement.tree.actions.deleteNode', { name: node.name })
+          t('labelManagement.tree.actions.deleteNode', { name: node.nodeName })
         "
         danger
         :data-node-id="node.id"
         data-node-action="delete"
-        type="text"
+        type="link"
+        size="small"
         @click.stop="emit('delete', node)"
       >
-        <DeleteOutlined />
+        {{ t("labelManagement.tree.actions.delete") }}
       </a-button>
     </span>
   </div>
@@ -78,6 +80,7 @@ const { t } = useI18n();
   min-width: 0;
   align-items: center;
   gap: 8px;
+  position: relative;
 
   .ltn-type-icon {
     display: grid;
@@ -93,6 +96,7 @@ const { t } = useI18n();
 
   .ltn-name {
     height: 60px;
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     color: var(--dm-text);
@@ -105,17 +109,34 @@ const { t } = useI18n();
   }
 
   .ltn-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    z-index: 1;
     display: flex;
-    margin-left: auto;
+    align-items: center;
     flex-shrink: 0;
     opacity: 0;
     visibility: hidden;
+    gap: 8px;
+  }
+
+  .ltn-count {
+    flex-shrink: 0;
+    color: var(--dm-text-3);
   }
 
   &:hover .ltn-actions,
   &:focus-within .ltn-actions {
     opacity: 1;
     visibility: visible;
+  }
+
+  &:hover .ltn-count,
+  &:focus-within .ltn-count {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 </style>

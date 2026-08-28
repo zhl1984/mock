@@ -1,433 +1,227 @@
-export type LabelPropertyType =
-  | "number"
-  | "text"
-  | "date"
-  | "boolean"
-  | "enum"
-  | "json";
+import http from "./http";
 
-export type LabelPropertyValue =
-  | string
-  | number
-  | boolean
-  | Record<string, unknown>
-  | Array<string | number>
-  | null;
+export type LabelTreeNodeType = "GROUP" | "LABEL";
 
-export type LabelPropertyOption = {
-  value?: string | number;
-  label?: string;
-  description?: string;
+/** 标签树节点，与标签节点接口的请求和响应字段保持一致。 */
+export type LabelTreeNode = {
+  id: number;
+  parentId: number;
+  nodeType: LabelTreeNodeType;
+  nodeName: string;
+  nodeDescription?: string | null;
+  sortOrder: number;
+  children: LabelTreeNode[];
 };
 
-export type LabelProperty = {
-  id: string | number;
-  labelId: string | number;
-  name: string;
-  description?: string;
-  type: LabelPropertyType;
-  defaultValue: LabelPropertyValue;
-  unit?: string;
-  readonly?: boolean;
+export type LabelGroupTreeNode = LabelTreeNode & { nodeType: "GROUP" };
+export type LabelTreeLeafNode = LabelTreeNode & { nodeType: "LABEL" };
+
+/** 创建和更新标签节点时完整提交的请求体。 */
+export type LabelTreeNodeInput = {
+  parentId: number;
+  nodeType: LabelTreeNodeType;
+  nodeName: string;
+  nodeDescription?: string | null;
+};
+
+export type LabelTreeNodeUpdate = LabelTreeNodeInput;
+
+export type LabelAttributeValueType =
+  | "NUMBER"
+  | "TEXT"
+  | "DATE"
+  | "BOOLEAN"
+  | "ENUM"
+  | "JSON";
+
+export type LabelAttributeDefaultValue = unknown;
+
+/** 不同属性值类型共用的约束对象，未适用字段由接口忽略。 */
+export type LabelAttributeConstraint = {
+  min?: number | null;
+  max?: number | null;
+  unit?: string | null;
+  maxLength?: number | null;
+  pattern?: string | null;
+  minDate?: string | null;
+  maxDate?: string | null;
+  options?: unknown[];
+};
+
+export type LabelAttributeConfig = {
+  valueType: LabelAttributeValueType;
+  defaultValue: LabelAttributeDefaultValue;
+  readOnly: boolean;
   required: boolean;
-  min?: number;
-  max?: number;
-  options?: LabelPropertyOption[];
-  optionsMultiple?: boolean;
+  constraint: LabelAttributeConstraint;
 };
 
-export type LabelPropertyInput = Omit<LabelProperty, "id">;
-export type LabelPropertyUpdate = Partial<
-  Omit<LabelProperty, "id" | "labelId">
->;
-
-type LabelTreeNodeBase = {
-  pid: string | number | null;
-  id: string | number;
-  name: string;
-  description: string;
+export type LabelPropertyToolBinding = {
+  toolCode: string;
+  toolName: string;
+  toolDescription?: string | null;
+  toolPropertyCode: string;
+  toolPropertyName: string;
 };
 
-export type LabelGroupTreeNode = LabelTreeNodeBase & {
-  type: "group";
+/** 标签详情中的属性对象，字段与接口文档完全一致。 */
+export type LabelAttribute = {
+  id: number;
+  attributeName: string;
+  config: LabelAttributeConfig;
+  attributeDescription?: string | null;
+  sortOrder: number;
+  toolBindings: LabelPropertyToolBinding[];
 };
 
-export type LabelTreeLeafNode = LabelTreeNodeBase & {
-  type: "label";
+/** 创建和更新标签属性时完整提交的请求体。 */
+export type LabelAttributeInput = {
+  attributeName: string;
+  config: LabelAttributeConfig;
+  attributeDescription?: string | null;
 };
 
-export type LabelTreeNode = LabelGroupTreeNode | LabelTreeLeafNode;
+export type LabelDetail = {
+  id: number;
+  labelName: string;
+  labelDescription?: string | null;
+  attributes: LabelAttribute[];
+};
 
-export type LabelTreeNodeInput =
-  | Omit<LabelGroupTreeNode, "id">
-  | Omit<LabelTreeLeafNode, "id">;
+export type LabelPropertyToolBindingsInput = {
+  bindings: LabelPropertyToolBinding[];
+};
 
-export type LabelTreeNodeUpdate = Partial<Omit<LabelTreeNodeBase, "id">>;
+type LabelApiResponse<T> = {
+  code: string;
+  message: string;
+  data: T | null;
+};
 
-// 后端协议未确定前，使用模块内扁平数据模拟服务端标签树数据源。
-let mockLabelTreeNodes: LabelTreeNode[] = [
-  {
-    pid: null,
-    id: 101,
-    type: "group",
-    name: "甲状腺超声精细标注标签体系",
-    description: "甲状腺超声标注使用的分组。",
-  },
-  {
-    pid: 101,
-    id: 102,
-    type: "group",
-    name: "甲状腺结节",
-    description: "甲状腺结节相关标签。",
-  },
-  {
-    pid: 102,
-    id: 1,
-    type: "label",
-    name: "结节",
-    description: "甲状腺结节标注标签。",
-  },
-  {
-    pid: null,
-    id: 103,
-    type: "group",
-    name: "甲状腺结构分割标签体系",
-    description: "甲状腺结构分割使用的分组。",
-  },
-  {
-    pid: 103,
-    id: 2,
-    type: "label",
-    name: "甲状腺",
-    description: "甲状腺区域标签。",
-  },
-  {
-    pid: null,
-    id: 104,
-    type: "group",
-    name: "3D 点云融合标注标签体系",
-    description: "3D 点云融合标注使用的分组。",
-  },
-  {
-    pid: 104,
-    id: 3,
-    type: "label",
-    name: "车",
-    description: "小轿车等交通工具。",
-  },
-];
+/** 校验统一业务响应码，失败时将后端消息交给业务层展示。 */
+function assertSuccess<T>(response: LabelApiResponse<T>): void {
+  if (response.code !== "0") {
+    throw new Error(response.message || "标签接口请求失败");
+  }
+}
 
-// 属性列表与标签树独立维护，通过 labelId 关联所属标签。
-let mockLabelProperties: LabelProperty[] = [
-  {
-    id: 1001,
-    labelId: 1,
-    name: "成分",
-    description: "甲状腺结节的成分属性。",
-    type: "enum",
-    defaultValue: "solid",
-    readonly: false,
-    required: true,
-    options: [
-      { value: "solid", label: "实性" },
-      { value: "mixed", label: "囊实性" },
-      { value: "cystic", label: "囊性" },
-    ],
-    optionsMultiple: false,
-  },
-  {
-    id: 1002,
-    labelId: 3,
-    name: "高度",
-    description: "车高。",
-    type: "number",
-    defaultValue: null,
-    readonly: true,
-    required: true,
-  },
-];
+/** 解包必须存在 data 的成功响应，阻止异常空值进入页面。 */
+function unwrapRequired<T>(
+  response: LabelApiResponse<T>,
+  emptyMessage: string,
+): T {
+  assertSuccess(response);
 
-/**
- * 深拷贝属性及枚举选项，隔离 mock 数据源与 API 调用方。
- * @param property 需要复制的属性数据。
- * @returns 不共享枚举选项引用的新属性对象。
- */
-function cloneLabelProperty(property: LabelProperty): LabelProperty {
-  const clonedProperty = { ...property };
-
-  // options 为嵌套可变数据，需要逐项复制才能避免调用方反向污染。
-  if (property.options) {
-    clonedProperty.options = property.options.map((option) => ({ ...option }));
+  if (response.data === null || response.data === undefined) {
+    throw new Error(emptyMessage);
   }
 
-  return clonedProperty;
+  return response.data;
 }
 
-/** 复制标签树节点，隔离 mock 数据源与业务调用方。 */
-function cloneLabelTreeNode(node: LabelTreeNode): LabelTreeNode {
-  return { ...node };
-}
-
-/**
- * 判断枚举选项字段是否为空，数字零仍视为有效 value。
- * @param value 待检查的枚举值或展示文案。
- * @returns 未填写或空字符串时返回 true。
- */
-function isEmptyOptionField(value: string | number | undefined): boolean {
-  return value === undefined || value === "";
-}
-
-/**
- * 规范化枚举选项，补齐单边字段并过滤没有有效内容的选项。
- * @param options 调用方提交的枚举选项。
- * @returns 可直接持久化和展示的完整选项副本。
- */
-function normalizeLabelPropertyOptions(
-  options: LabelPropertyOption[],
-): LabelPropertyOption[] {
-  return options.flatMap((option) => {
-    const valueEmpty = isEmptyOptionField(option.value);
-    const labelEmpty = isEmptyOptionField(option.label);
-
-    // 没有 value 和 label 的选项无法用于展示或提交，应直接丢弃。
-    if (valueEmpty && labelEmpty) {
-      return [];
-    }
-
-    if (valueEmpty) {
-      return [{ ...option, value: option.label }];
-    }
-
-    if (labelEmpty) {
-      return [{ ...option, label: String(option.value) }];
-    }
-
-    return [{ ...option }];
-  });
-}
-
-/**
- * 按属性类型清理互斥字段，并规范化枚举选项。
- * @param property 创建或更新后待规范化的完整属性。
- * @returns 仅保留当前类型适用字段的属性副本。
- */
-function normalizeLabelProperty(property: LabelProperty): LabelProperty {
-  const normalizedProperty = cloneLabelProperty(property);
-
-  if (normalizedProperty.type === "number") {
-    delete normalizedProperty.options;
-    delete normalizedProperty.optionsMultiple;
-    return normalizedProperty;
-  }
-
-  if (normalizedProperty.type === "enum") {
-    delete normalizedProperty.min;
-    delete normalizedProperty.max;
-    delete normalizedProperty.unit;
-
-    if (normalizedProperty.options) {
-      normalizedProperty.options = normalizeLabelPropertyOptions(
-        normalizedProperty.options,
-      );
-    }
-
-    return normalizedProperty;
-  }
-
-  if (normalizedProperty.type === "json") {
-    normalizedProperty.defaultValue = null;
-    delete normalizedProperty.unit;
-    delete normalizedProperty.min;
-    delete normalizedProperty.max;
-    delete normalizedProperty.options;
-    delete normalizedProperty.optionsMultiple;
-    delete normalizedProperty.readonly;
-    return normalizedProperty;
-  }
-
-  // 文本、日期和布尔属性都不保留数值或枚举类型的专属字段。
-  delete normalizedProperty.min;
-  delete normalizedProperty.max;
-  delete normalizedProperty.unit;
-  delete normalizedProperty.options;
-  delete normalizedProperty.optionsMultiple;
-  return normalizedProperty;
-}
-
-/** 查询全部标签树节点，返回深层副本避免调用方修改 API 层数据。 */
+/** 查询标签树；成功但 data 为空时按空树处理。 */
 export async function getLabelTreeNodeListApi(): Promise<LabelTreeNode[]> {
-  return mockLabelTreeNodes.map(cloneLabelTreeNode);
+  const response =
+    await http.get<LabelApiResponse<LabelTreeNode[]>>("/label-nodes/tree");
+  assertSuccess(response.data);
+  return response.data.data ?? [];
 }
 
-/** 新增节点，并返回与 mock 数据源隔离的节点副本。 */
+/** 创建标签或分组节点，返回服务端生成字段后的完整节点。 */
 export async function createLabelTreeNodeApi(
   input: LabelTreeNodeInput,
 ): Promise<LabelTreeNode> {
-  const nodeData: LabelTreeNode = {
-    id: `label-node-${Date.now()}-${mockLabelTreeNodes.length}`,
-    ...input,
-  };
-
-  const node = cloneLabelTreeNode(nodeData);
-
-  mockLabelTreeNodes = [...mockLabelTreeNodes, node];
-  return cloneLabelTreeNode(node);
+  const response = await http.post<LabelApiResponse<LabelTreeNode>>(
+    "/label-nodes",
+    input,
+  );
+  return unwrapRequired(response.data, "标签节点数据为空");
 }
 
-/** 修改节点的可编辑字段，节点 id 与创建时确定的 type 保持不变。 */
+/** 完整更新标签或分组节点，nodeType 必须与原节点保持一致。 */
 export async function updateLabelTreeNodeApi(
-  id: string | number,
+  labelNodeId: number,
   input: LabelTreeNodeUpdate,
 ): Promise<LabelTreeNode> {
-  const index = mockLabelTreeNodes.findIndex((node) => node.id === id);
-
-  if (index < 0) {
-    throw new Error(`Label tree node not found: ${String(id)}`);
-  }
-
-  const currentNode = mockLabelTreeNodes[index];
-  const updatedNode = cloneLabelTreeNode(
-    currentNode.type === "group"
-      ? {
-          ...currentNode,
-          description: input.description ?? currentNode.description,
-          name: input.name ?? currentNode.name,
-          pid: input.pid === undefined ? currentNode.pid : input.pid,
-        }
-      : { ...currentNode, ...input },
+  const response = await http.put<LabelApiResponse<LabelTreeNode>>(
+    `/label-nodes/${labelNodeId}`,
+    input,
   );
-  mockLabelTreeNodes = mockLabelTreeNodes.map((node, currentIndex) =>
-    currentIndex === index ? updatedNode : node,
-  );
-  return cloneLabelTreeNode(updatedNode);
+  return unwrapRequired(response.data, "标签节点数据为空");
 }
 
-/** 删除标签或分组；纯分组子树级联删除，任意后代标签都会阻止分组删除。 */
+/** 删除标签节点，级联和冲突规则由后端处理。 */
 export async function deleteLabelTreeNodeApi(
-  id: string | number,
+  labelNodeId: number,
 ): Promise<void> {
-  const node = mockLabelTreeNodes.find((item) => item.id === id);
-
-  if (!node) {
-    throw new Error(`Label tree node not found: ${String(id)}`);
-  }
-
-  if (node.type === "label") {
-    mockLabelTreeNodes = mockLabelTreeNodes.filter((item) => item.id !== id);
-    mockLabelProperties = mockLabelProperties.filter(
-      (property) => property.labelId !== id,
-    );
-    return;
-  }
-
-  const deletingIds = new Set<string | number>([id]);
-  let foundDescendant = true;
-
-  // 分层收集全部后代，避免依赖 mock 数据的排列顺序。
-  while (foundDescendant) {
-    foundDescendant = false;
-
-    for (const item of mockLabelTreeNodes) {
-      if (
-        item.pid !== null &&
-        deletingIds.has(item.pid) &&
-        !deletingIds.has(item.id)
-      ) {
-        deletingIds.add(item.id);
-        foundDescendant = true;
-      }
-    }
-  }
-
-  // 分组删除不能隐式删除业务标签，但纯分组层级允许整体清理。
-  const containsLabel = mockLabelTreeNodes.some(
-    (item) => item.type === "label" && deletingIds.has(item.id),
+  const response = await http.delete<LabelApiResponse<null>>(
+    `/label-nodes/${labelNodeId}`,
   );
-
-  if (containsLabel) {
-    throw new Error(`Label group contains labels: ${String(id)}`);
-  }
-
-  mockLabelTreeNodes = mockLabelTreeNodes.filter(
-    (item) => !deletingIds.has(item.id),
-  );
+  assertSuccess(response.data);
 }
 
-/**
- * 按标签 ID 查询属性列表，返回深拷贝以隔离嵌套枚举选项。
- * @param labelId 目标标签节点 ID。
- * @returns 与目标标签关联的属性副本；无数据时返回空数组。
- */
+/** 查询标签详情，返回名称、说明和完整属性列表。 */
+export async function getLabelDetailApi(labelId: number): Promise<LabelDetail> {
+  const response = await http.get<LabelApiResponse<LabelDetail>>(
+    `/labels/${labelId}`,
+  );
+  return unwrapRequired(response.data, "标签详情数据为空");
+}
+
+/** 按标签 ID 查询属性列表，直接复用详情响应中的 attributes。 */
 export async function getLabelPropertyListApi(
-  labelId: string | number,
-): Promise<LabelProperty[]> {
-  return mockLabelProperties
-    .filter((property) => property.labelId === labelId)
-    .map(cloneLabelProperty);
+  labelId: number,
+): Promise<LabelAttribute[]> {
+  const detail = await getLabelDetailApi(labelId);
+  return detail.attributes ?? [];
 }
 
-/**
- * 创建标签属性并自动生成 ID，同时清理类型不适用字段。
- * @param input 包含所属标签和完整业务字段的属性输入。
- * @returns 已规范化且与内部数据源隔离的属性副本。
- */
+/** 创建标签属性，请求和响应均使用接口文档原始字段。 */
 export async function createLabelPropertyApi(
-  input: LabelPropertyInput,
-): Promise<LabelProperty> {
-  const property = normalizeLabelProperty({
-    ...input,
-    id: `label-property-${Date.now()}-${mockLabelProperties.length}`,
-  });
-
-  mockLabelProperties = [...mockLabelProperties, cloneLabelProperty(property)];
-  return cloneLabelProperty(property);
+  labelId: number,
+  input: LabelAttributeInput,
+): Promise<LabelDetail> {
+  const response = await http.post<LabelApiResponse<LabelDetail>>(
+    `/labels/${labelId}/attributes`,
+    input,
+  );
+  return unwrapRequired(response.data, "标签详情数据为空");
 }
 
-/**
- * 更新标签属性，仅合并可编辑字段并保持原始 id 与 labelId 不变。
- * @param id 待更新属性 ID。
- * @param input 属性可编辑字段；类型变化时会重新清理互斥字段。
- * @returns 更新并规范化后的属性副本。
- */
+/** 完整更新指定标签属性，返回更新后的标签详情。 */
 export async function updateLabelPropertyApi(
-  id: string | number,
-  input: LabelPropertyUpdate,
-): Promise<LabelProperty> {
-  const index = mockLabelProperties.findIndex((property) => property.id === id);
-
-  if (index < 0) {
-    throw new Error(`Label property not found: ${String(id)}`);
-  }
-
-  const currentProperty = mockLabelProperties[index];
-  const updatedProperty = normalizeLabelProperty({
-    ...currentProperty,
-    ...input,
-    id: currentProperty.id,
-    labelId: currentProperty.labelId,
-  });
-
-  mockLabelProperties = mockLabelProperties.map((property, currentIndex) =>
-    currentIndex === index ? cloneLabelProperty(updatedProperty) : property,
+  labelId: number,
+  attributeId: number,
+  input: LabelAttributeInput,
+): Promise<LabelDetail> {
+  const response = await http.put<LabelApiResponse<LabelDetail>>(
+    `/labels/${labelId}/attributes/${attributeId}`,
+    input,
   );
-  return cloneLabelProperty(updatedProperty);
+  return unwrapRequired(response.data, "标签详情数据为空");
 }
 
-/**
- * 按属性 ID 删除标签属性，不存在时抛出与标签 API 一致的明确错误。
- * @param id 待删除属性 ID。
- * @returns 删除完成后不返回业务数据。
- */
+/** 删除指定标签下的属性，成功响应的 data 为 null。 */
 export async function deleteLabelPropertyApi(
-  id: string | number,
+  labelId: number,
+  attributeId: number,
 ): Promise<void> {
-  const index = mockLabelProperties.findIndex((property) => property.id === id);
-
-  if (index < 0) {
-    throw new Error(`Label property not found: ${String(id)}`);
-  }
-
-  mockLabelProperties = mockLabelProperties.filter(
-    (property) => property.id !== id,
+  const response = await http.delete<LabelApiResponse<null>>(
+    `/labels/${labelId}/attributes/${attributeId}`,
   );
+  assertSuccess(response.data);
+}
+
+/** 整体覆盖保存标签属性的工具绑定列表。 */
+export async function saveLabelPropertyToolBindingsApi(
+  labelId: number,
+  attributeId: number,
+  bindings: LabelPropertyToolBinding[],
+): Promise<LabelDetail> {
+  const input: LabelPropertyToolBindingsInput = { bindings };
+  const response = await http.put<LabelApiResponse<LabelDetail>>(
+    `/labels/${labelId}/attributes/${attributeId}/tool-bindings`,
+    input,
+  );
+  return unwrapRequired(response.data, "标签详情数据为空");
 }

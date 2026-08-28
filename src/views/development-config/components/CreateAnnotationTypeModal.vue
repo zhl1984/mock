@@ -3,9 +3,10 @@ import { computed, nextTick, reactive, ref, watch } from "vue";
 import { ApartmentOutlined } from "@ant-design/icons-vue";
 import type { FormInstance } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import type { AnnotationDesigner } from "@/api/development-config";
 
-export type DesignerValue = "ct" | "point-cloud";
-export type DataTypeValue = "DICOM" | "nuScenes" | "KITTI" | "Waymo TFRecord";
+export type DesignerValue = number;
+export type DataTypeValue = string;
 
 interface CreateAnnotationTypeDraft {
   name: string;
@@ -22,21 +23,26 @@ export interface CreateAnnotationTypeForm {
 }
 
 export interface EditableAnnotationType {
-  key: string;
+  key: number;
   name: string;
   designer: DesignerValue;
   dataType: DataTypeValue;
   description: string;
 }
 
-interface SelectOption<T extends string> {
+interface SelectOption<T extends string | number> {
   label: string;
   value: T;
 }
 
 const props = withDefaults(
-  defineProps<{ open: boolean; record?: EditableAnnotationType | null }>(),
-  { record: null },
+  defineProps<{
+    designers: AnnotationDesigner[];
+    open: boolean;
+    record?: EditableAnnotationType | null;
+    submitting?: boolean;
+  }>(),
+  { record: null, submitting: false },
 );
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
@@ -51,31 +57,22 @@ const form = reactive<CreateAnnotationTypeDraft>({
   description: "",
 });
 
-// 设计器名称读取语言包，确保切换语言时选项同步更新。
-const designerOptions = computed<SelectOption<DesignerValue>[]>(() => [
-  {
-    label: t("developmentConfig.designer.items.ct.title"),
-    value: "ct",
-  },
-  {
-    label: t("developmentConfig.designer.items.pointCloud.title"),
-    value: "point-cloud",
-  },
-]);
+// 设计器选项直接来自接口，保证表单只提交后端当前可用的设计器 ID。
+const designerOptions = computed<SelectOption<DesignerValue>[]>(() =>
+  props.designers.map((designer) => ({
+    label: designer.designerName,
+    value: designer.designerId,
+  })),
+);
 
 // 数据类型严格跟随当前设计器，避免提交不支持的组合。
 const dataTypeOptions = computed<SelectOption<DataTypeValue>[]>(() => {
-  if (form.designer === "ct") {
-    return [{ label: "DICOM", value: "DICOM" }];
-  }
-  if (form.designer === "point-cloud") {
-    return [
-      { label: "nuScenes", value: "nuScenes" },
-      { label: "KITTI", value: "KITTI" },
-      { label: "Waymo TFRecord", value: "Waymo TFRecord" },
-    ];
-  }
-  return [];
+  const formats = props.designers
+    .find((designer) => designer.designerId === form.designer)
+    ?.inputFormats.split(",")
+    .map((format) => format.trim())
+    .filter(Boolean);
+  return (formats ?? []).map((format) => ({ label: format, value: format }));
 });
 
 const isEdit = computed(() => Boolean(props.record));
@@ -117,13 +114,13 @@ async function handleSubmit(): Promise<void> {
     dataType: form.dataType,
     description: form.description,
   });
-  emit("update:open", false);
 }
 </script>
 
 <template>
   <a-modal
     :open="props.open"
+    :confirm-loading="props.submitting"
     :ok-text="t('developmentConfig.annotationType.createModal.save')"
     :cancel-text="t('developmentConfig.annotationType.createModal.cancel')"
     width="720px"
@@ -174,6 +171,7 @@ async function handleSubmit(): Promise<void> {
       >
         <a-input
           v-model:value="form.name"
+          :disabled="props.submitting"
           :placeholder="
             t('developmentConfig.annotationType.createModal.namePlaceholder')
           "
@@ -195,6 +193,7 @@ async function handleSubmit(): Promise<void> {
       >
         <a-select
           v-model:value="form.designer"
+          :disabled="props.submitting"
           :options="designerOptions"
           :placeholder="
             t(
@@ -220,7 +219,7 @@ async function handleSubmit(): Promise<void> {
       >
         <a-select
           v-model:value="form.dataType"
-          :disabled="!form.designer"
+          :disabled="!form.designer || props.submitting"
           :options="dataTypeOptions"
           :placeholder="
             form.designer
@@ -243,6 +242,7 @@ async function handleSubmit(): Promise<void> {
       >
         <a-textarea
           v-model:value="form.description"
+          :disabled="props.submitting"
           :placeholder="
             t(
               'developmentConfig.annotationType.createModal.descriptionPlaceholder',

@@ -12,9 +12,8 @@ import { useI18n } from "vue-i18n";
 
 import {
   createLabelPropertyApi,
-  type LabelProperty,
-  type LabelPropertyType,
-  type LabelPropertyOption,
+  type LabelAttribute,
+  type LabelDetail,
   updateLabelPropertyApi,
 } from "@/api/label";
 
@@ -24,6 +23,8 @@ import {
   changePropertyType,
   createPropertyForm,
   type LabelPropertyForm,
+  type LabelPropertyFormOption,
+  type LabelPropertyFormType,
   type LabelPropertyModalMode,
 } from "./label-property-modal";
 
@@ -31,21 +32,21 @@ const props = defineProps<{
   open: boolean;
   mode: LabelPropertyModalMode;
   labelId: string | number;
-  property?: LabelProperty;
+  property?: LabelAttribute;
 }>();
 const emit = defineEmits<{
-  saved: [property: LabelProperty];
+  saved: [detail: LabelDetail];
   "update:open": [open: boolean];
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
 const formModel = ref<LabelPropertyForm>(createPropertyForm());
-const defaultOptions = ref<LabelPropertyOption[]>([]);
+const defaultOptions = ref<LabelPropertyFormOption[]>([]);
 const copyKey = computed(() =>
   props.mode === "edit" ? "editProperty" : "createProperty",
 );
-const propertyTypes: LabelPropertyType[] = [
+const propertyTypes: LabelPropertyFormType[] = [
   "number",
   "text",
   "date",
@@ -65,7 +66,7 @@ const rules: Record<string, RuleObject[]> = {
 };
 
 /** 判断下拉值是否属于受支持的属性类型，并为后续逻辑提供类型收窄。 */
-function isLabelPropertyType(value: unknown): value is LabelPropertyType {
+function isLabelPropertyType(value: unknown): value is LabelPropertyFormType {
   return (
     value === "number" ||
     value === "text" ||
@@ -132,11 +133,13 @@ async function handleSubmit(): Promise<void> {
     const saved =
       props.mode === "edit" && props.property
         ? await updateLabelPropertyApi(
+            Number(props.labelId),
             props.property.id,
             buildLabelPropertyUpdate(formModel.value),
           )
         : await createLabelPropertyApi(
-            buildLabelPropertyInput(formModel.value, props.labelId),
+            Number(props.labelId),
+            buildLabelPropertyInput(formModel.value),
           );
     message.success(t(`labelManagement.property.${copyKey.value}.success`));
     emit("saved", saved);

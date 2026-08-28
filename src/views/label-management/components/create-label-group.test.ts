@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { LabelTreeNode } from "@/api/label";
-import { flatToTree } from "@/utils/tree";
 
 import {
   buildCreateLabelInput,
@@ -16,35 +15,39 @@ import {
 
 const nodes: LabelTreeNode[] = [
   {
-    pid: null,
+    parentId: 0,
     id: "group-root",
-    type: "group",
-    name: "根分组",
-    description: "",
-  },
-  {
-    pid: "group-root",
-    id: "group-child",
-    type: "group",
-    name: "子分组",
-    description: "",
-  },
-  {
-    pid: "group-child",
-    id: "label-child",
-    type: "label",
-    name: "标签",
-    code: "LABEL_CHILD",
-    description: "",
+    nodeType: "GROUP",
+    nodeName: "根分组",
+    nodeDescription: null,
+    sortOrder: 1,
+    children: [
+      {
+        parentId: "group-root",
+        id: "group-child",
+        nodeType: "GROUP",
+        nodeName: "子分组",
+        nodeDescription: null,
+        sortOrder: 1,
+        children: [
+          {
+            parentId: "group-child",
+            id: "label-child",
+            nodeType: "LABEL",
+            nodeName: "标签",
+            nodeDescription: null,
+            sortOrder: 1,
+            children: [],
+          },
+        ],
+      },
+    ],
   },
 ];
 
 describe("create label group helpers", () => {
   it("builds a group-only cascader tree with a no-parent root option", () => {
-    const options = buildGroupCascaderOptions(
-      flatToTree(nodes, "id", "pid"),
-      "无父标签组",
-    );
+    const options = buildGroupCascaderOptions(nodes, "无父标签组");
 
     expect(options).toEqual([
       { label: "无父标签组", value: NO_PARENT_VALUE },
@@ -91,7 +94,7 @@ describe("create label group helpers", () => {
       [
         "group-child",
         {
-          ...nodes[1],
+          ...nodes[0]!.children[0],
           key: "group-child",
           path: ["group-root", "group-child"],
           children: [],
@@ -100,7 +103,7 @@ describe("create label group helpers", () => {
       [
         "label-child",
         {
-          ...nodes[2],
+          ...nodes[0]!.children[0]!.children[0],
           key: "label-child",
           path: ["group-root", "group-child", "label-child"],
           children: [],
@@ -109,14 +112,13 @@ describe("create label group helpers", () => {
       [
         "label-root",
         {
-          code: "LABEL_ROOT",
-          description: "",
+          nodeDescription: null,
           id: "label-root",
           key: "label-root",
-          name: "根标签",
+          nodeName: "根标签",
           path: ["label-root"],
-          pid: null,
-          type: "label" as const,
+          parentId: 0,
+          nodeType: "LABEL" as const,
           children: [],
         },
       ],
@@ -163,13 +165,15 @@ describe("create label group helpers", () => {
       [
         "group-child",
         {
-          ...nodes[1],
+          ...nodes[0]!.children[0],
           path: ["group-root", "group-child"],
         },
       ],
     ]);
 
-    expect(resolveNodeParentPath(nodes[1], mapping)).toEqual(["group-root"]);
+    expect(resolveNodeParentPath(nodes[0]!.children[0], mapping)).toEqual([
+      "group-root",
+    ]);
     expect(resolveNodeParentPath(nodes[0], mapping)).toEqual([NO_PARENT_VALUE]);
   });
 

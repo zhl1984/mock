@@ -1,67 +1,20 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-
-type TagTone = "blue" | "green" | "neutral";
-
-type DesignerTag =
-  | { label: string; labelKey?: never; tone: TagTone }
-  | { label?: never; labelKey: string; tone: TagTone };
-
-interface AnnotationDesigner {
-  key: "ct" | "point-cloud";
-  titleKey: string;
-  descriptionKey: string;
-  tools: DesignerTag[];
-  inputFormats: DesignerTag[];
-  deliveryFormats: DesignerTag[];
-}
+import type { AnnotationDesigner } from "@/api/development-config";
 
 const { t } = useI18n();
+const props = withDefaults(
+  defineProps<{ designers: AnnotationDesigner[]; loading?: boolean }>(),
+  { loading: false },
+);
 
-// 设计器由平台预置，本地数据仅负责还原当前只读展示内容。
-const designers: AnnotationDesigner[] = [
-  {
-    key: "ct",
-    titleKey: "developmentConfig.designer.items.ct.title",
-    descriptionKey: "developmentConfig.designer.items.ct.description",
-    tools: [
-      { label: "BBox", tone: "blue" },
-      { label: "Mask", tone: "blue" },
-      {
-        labelKey: "developmentConfig.designer.items.ct.moreTools",
-        tone: "blue",
-      },
-    ],
-    inputFormats: [{ label: "DICOM", tone: "neutral" }],
-    deliveryFormats: [
-      { label: "DICOM-SR", tone: "green" },
-      { label: "COCO", tone: "green" },
-    ],
-  },
-  {
-    key: "point-cloud",
-    titleKey: "developmentConfig.designer.items.pointCloud.title",
-    descriptionKey: "developmentConfig.designer.items.pointCloud.description",
-    tools: [
-      {
-        labelKey: "developmentConfig.designer.items.pointCloud.tool",
-        tone: "blue",
-      },
-    ],
-    inputFormats: [
-      { label: "nuScenes", tone: "neutral" },
-      { label: "KITTI", tone: "neutral" },
-      {
-        labelKey: "developmentConfig.designer.items.pointCloud.moreInputs",
-        tone: "neutral",
-      },
-    ],
-    deliveryFormats: [
-      { label: "KITTI", tone: "green" },
-      { label: "OpenLABEL", tone: "green" },
-    ],
-  },
-];
+/** 将接口的逗号分隔格式转换为卡片标签，并过滤空白配置。 */
+function splitFormats(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 </script>
 
 <template>
@@ -76,17 +29,18 @@ const designers: AnnotationDesigner[] = [
       </span>
     </div>
 
-    <div class="designer-panel__grid">
-      <article
-        v-for="designer in designers"
-        :key="designer.key"
-        class="designer-card"
-      >
+    <a-spin :spinning="props.loading">
+      <div v-if="props.designers.length" class="designer-panel__grid">
+        <article
+          v-for="designer in props.designers"
+          :key="designer.designerId"
+          class="designer-card"
+        >
         <!-- 卡片上半区展示设计器定位和平台归属。 -->
         <div class="designer-card__header">
           <div class="designer-card__copy">
-            <h3>{{ t(designer.titleKey) }}</h3>
-            <p>{{ t(designer.descriptionKey) }}</p>
+            <h3>{{ designer.designerName }}</h3>
+            <p>{{ designer.designerDesc }}</p>
           </div>
           <span class="designer-card__preset">
             {{ t("developmentConfig.designer.platformPreset") }}
@@ -99,11 +53,11 @@ const designers: AnnotationDesigner[] = [
             <dt>{{ t("developmentConfig.designer.fields.supportedTools") }}</dt>
             <dd>
               <span
-                v-for="tag in designer.tools"
-                :key="tag.labelKey ?? tag.label"
-                :class="['designer-tag', `designer-tag--${tag.tone}`]"
+                v-for="tool in designer.tools"
+                :key="tool.toolId"
+                class="designer-tag designer-tag--blue"
               >
-                {{ tag.labelKey ? t(tag.labelKey) : tag.label }}
+                {{ tool.toolName }}
               </span>
             </dd>
           </div>
@@ -111,11 +65,11 @@ const designers: AnnotationDesigner[] = [
             <dt>{{ t("developmentConfig.designer.fields.inputFormat") }}</dt>
             <dd>
               <span
-                v-for="tag in designer.inputFormats"
-                :key="tag.labelKey ?? tag.label"
-                :class="['designer-tag', `designer-tag--${tag.tone}`]"
+                v-for="format in splitFormats(designer.inputFormats)"
+                :key="format"
+                class="designer-tag designer-tag--neutral"
               >
-                {{ tag.labelKey ? t(tag.labelKey) : tag.label }}
+                {{ format }}
               </span>
             </dd>
           </div>
@@ -123,17 +77,22 @@ const designers: AnnotationDesigner[] = [
             <dt>{{ t("developmentConfig.designer.fields.deliveryFormat") }}</dt>
             <dd>
               <span
-                v-for="tag in designer.deliveryFormats"
-                :key="tag.labelKey ?? tag.label"
-                :class="['designer-tag', `designer-tag--${tag.tone}`]"
+                v-for="format in splitFormats(designer.outputFormats)"
+                :key="format"
+                class="designer-tag designer-tag--green"
               >
-                {{ tag.labelKey ? t(tag.labelKey) : tag.label }}
+                {{ format }}
               </span>
             </dd>
           </div>
         </dl>
-      </article>
-    </div>
+        </article>
+      </div>
+      <a-empty
+        v-else-if="!props.loading"
+        :description="t('developmentConfig.designer.empty')"
+      />
+    </a-spin>
   </section>
 </template>
 
