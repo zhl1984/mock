@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 
 import {
   createLabelTreeNodeApi,
+  type LabelTreeNode,
   type LabelTreeLeafNode,
   updateLabelTreeNodeApi,
 } from "@/api/label";
@@ -44,6 +45,11 @@ const submitting = ref(false);
 /** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** 确认接口返回节点为标签节点后再触发 saved 事件。 */
+function isLabelNode(node: LabelTreeNode): node is LabelTreeLeafNode {
+  return node.nodeType === "LABEL";
 }
 const isEditMode = computed(() => props.mode === "edit");
 const copyKey = computed(() =>
@@ -137,7 +143,7 @@ async function handleSubmit(): Promise<void> {
         : await createLabelTreeNodeApi(buildCreateLabelInput(formModel));
 
     // 标签弹窗只接受标签返回值，防止接口类型或实现意外偏移。
-    if (saved.nodeType !== "LABEL") {
+    if (!isLabelNode(saved)) {
       throw new Error("Expected saved label");
     }
 
@@ -218,6 +224,7 @@ watch(
       </a-form-item>
 
       <a-form-item
+        class="hidden"
         :label="t('labelManagement.createLabel.fields.parent')"
         name="parentPath"
       >

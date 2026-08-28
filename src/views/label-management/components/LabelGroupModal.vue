@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import {
   createLabelTreeNodeApi,
   type LabelGroupTreeNode,
+  type LabelTreeNode,
   updateLabelTreeNodeApi,
 } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
@@ -44,6 +45,11 @@ const submitting = ref(false);
 /** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** 确认接口返回节点为分组节点后再触发 saved 事件。 */
+function isGroupNode(node: LabelTreeNode): node is LabelGroupTreeNode {
+  return node.nodeType === "GROUP";
 }
 const isEditMode = computed(() => props.mode === "edit");
 const copyKey = computed(() =>
@@ -139,7 +145,7 @@ async function handleSubmit(): Promise<void> {
         : await createLabelTreeNodeApi(buildCreateLabelGroupInput(formModel));
 
     // 分组弹窗只接受分组返回值，防止接口类型或实现意外偏移。
-    if (saved.nodeType !== "GROUP") {
+    if (!isGroupNode(saved)) {
       throw new Error("Expected saved label group");
     }
 
@@ -220,20 +226,7 @@ watch(
       </a-form-item>
 
       <a-form-item
-        :label="t('labelManagement.createGroup.fields.description')"
-        name="description"
-      >
-        <a-textarea
-          v-model:value="formModel.description"
-          :auto-size="{ minRows: 4, maxRows: 6 }"
-          :maxlength="500"
-          :placeholder="
-            t('labelManagement.createGroup.placeholders.description')
-          "
-        />
-      </a-form-item>
-
-      <a-form-item
+        class="hidden"
         :label="t('labelManagement.createGroup.fields.parent')"
         name="parentPath"
       >
@@ -245,6 +238,20 @@ watch(
           :options="groupOptions"
           :placeholder="t('labelManagement.createGroup.placeholders.parent')"
           show-search
+        />
+      </a-form-item>
+
+      <a-form-item
+        :label="t('labelManagement.createGroup.fields.description')"
+        name="description"
+      >
+        <a-textarea
+          v-model:value="formModel.description"
+          :auto-size="{ minRows: 4, maxRows: 6 }"
+          :maxlength="500"
+          :placeholder="
+            t('labelManagement.createGroup.placeholders.description')
+          "
         />
       </a-form-item>
     </a-form>
