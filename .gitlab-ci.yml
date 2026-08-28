@@ -1,1 +1,89 @@
-c3RhZ2VzOgogIC0gdGVzdAogIC0gYnVpbGQKICAtIGRlcGxveQoKdmFyaWFibGVzOgogIElNQUdFX1RBRzogJENJX0NPTU1JVF9TSE9SVF9TSEEKICBDT1JFUEFDS19OUE1fUkVHSVNUUlk6IGh0dHBzOi8vcmVnaXN0cnkubnBtbWlycm9yLmNvbQoKLnJlZ2lzdHJ5LWxvZ2luOiAmcmVnaXN0cnktbG9naW4gfAogIHNldCAtZXUKICBlY2hvICIkQ0lfSk9CX1RPS0VOIiB8IGRvY2tlciBsb2dpbiAtdSAiJENJX1JFR0lTVFJZX1VTRVIiIC0tcGFzc3dvcmQtc3RkaW4gIiRDSV9SRUdJU1RSWSIKCi5idWlsZHg6ICZidWlsZHggfAogIHsKICAgIHByaW50ZiAnW3JlZ2lzdHJ5LiIlcyJdXG4gIGh0dHAgPSB0cnVlXG4gIGluc2VjdXJlID0gdHJ1ZVxuJyAiJENJX1JFR0lTVFJZIgogICAgcHJpbnRmICdcbltyZWdpc3RyeS4iZG9ja2VyLmlvIl1cbiAgbWlycm9ycyA9IFsiaHR0cHM6Ly9kb2NrZXIuMW1zLnJ1biJdXG4nCiAgfSA+L3RtcC9idWlsZGtpdGQudG9tbAogIGRvY2tlciBidWlsZHggcm0gY2ktYnVpbGRlci0kQ0lfSk9CX0lEID4vZGV2L251bGwgMj4mMSB8fCB0cnVlCiAgZG9ja2VyIGJ1aWxkeCBjcmVhdGUgLS11c2UgLS1uYW1lIGNpLWJ1aWxkZXItJENJX0pPQl9JRCAtLWRyaXZlciBkb2NrZXItY29udGFpbmVyIC0tYnVpbGRraXRkLWNvbmZpZyAvdG1wL2J1aWxka2l0ZC50b21sCiAgZG9ja2VyIGJ1aWxkeCBpbnNwZWN0IC0tYm9vdHN0cmFwCgp0ZXN0OgogIHN0YWdlOiB0ZXN0CiAgaW1hZ2U6IG5vZGU6MjItYm9va3dvcm0tc2xpbQogIHNjcmlwdDoKICAgIC0gY29yZXBhY2sgZW5hYmxlCiAgICAtIHlhcm4gY29uZmlnIHNldCBucG1SZWdpc3RyeVNlcnZlciBodHRwczovL3JlZ2lzdHJ5Lm5wbW1pcnJvci5jb20KICAgIC0geWFybiBpbnN0YWxsIC0taW1tdXRhYmxlCiAgICAtIHlhcm4gdHlwZS1jaGVjawogIHJ1bGVzOgogICAgLSBpZjogJyRDSV9DT01NSVRfQlJBTkNIID09ICJ0ZXN0IicKCmJ1aWxkOgogIHN0YWdlOiBidWlsZAogIGltYWdlOiBkb2NrZXI6MjQKICBiZWZvcmVfc2NyaXB0OgogICAgLSAqcmVnaXN0cnktbG9naW4KICAgIC0gKmJ1aWxkeAogIHNjcmlwdDoKICAgIC0gZG9ja2VyIGJ1aWxkeCBidWlsZCAtLXByb3ZlbmFuY2U9ZmFsc2UgLS1wdWxsIC10ICIkQ0lfUkVHSVNUUllfSU1BR0U6dGVzdC0kSU1BR0VfVEFHIiAtLXB1c2ggLgogIHJ1bGVzOgogICAgLSBpZjogJyRDSV9DT01NSVRfQlJBTkNIID09ICJ0ZXN0IicKCmRlcGxveS04MzAtbWFuYWdlbWVudDoKICBzdGFnZTogZGVwbG95CiAgdGFnczoKICAgIC0gZGVwbG95LXRlc3QKICB2YXJpYWJsZXM6CiAgICBHSVRfU1RSQVRFR1k6IG5vbmUKICBuZWVkczoKICAgIC0gYnVpbGQKICByZXNvdXJjZV9ncm91cDogeHRyZW1lMS04MzAKICBzY3JpcHQ6CiAgICAtIHN1ZG8gL2RhdGEveHRyZW1lMS9vcHMvY2ktZGVwbG95L2RlcGxveS1zZXJ2aWNlLnNoIG1hbmFnZW1lbnQgIiRDSV9SRUdJU1RSWV9JTUFHRTp0ZXN0LSRJTUFHRV9UQUciCiAgcnVsZXM6CiAgICAtIGlmOiAnJENJX0NPTU1JVF9CUkFOQ0ggPT0gInRlc3QiICYmICRBVVRPX0RFUExPWV84MzAgPT0gInRydWUiJwogICAgICB3aGVuOiBtYW51YWwKICAgIC0gd2hlbjogbmV2ZXIKCgojID09PT09PT09PT09PT09PT09PT09IOeUn+S6p+eOr+Wig++8iHRlc3Qg5YiG5pSv77yJPT09PT09PT09PT09PT09PT09PT0KCmJ1aWxkLXByb2Q6CiAgc3RhZ2U6IGJ1aWxkCiAgaW1hZ2U6IGRvY2tlcjoyNAogIGJlZm9yZV9zY3JpcHQ6CiAgICAtICpyZWdpc3RyeS1sb2dpbgogICAgLSAqYnVpbGR4CiAgc2NyaXB0OgogICAgLSBkb2NrZXIgYnVpbGR4IGJ1aWxkIC0tcHJvdmVuYW5jZT1mYWxzZSAtLXB1bGwgLXQgIiRDSV9SRUdJU1RSWV9JTUFHRTpwcm9kLSRJTUFHRV9UQUciIC0tcHVzaCAuCiAgcnVsZXM6CiAgICAtIGlmOiAnJENJX0NPTU1JVF9CUkFOQ0ggPT0gInRlc3QiJwoKZGVwbG95LXByb2QtbWFuYWdlbWVudDoKICBzdGFnZTogZGVwbG95CiAgdGFnczoKICAgIC0gZGVwbG95LXByb2QKICB2YXJpYWJsZXM6CiAgICBHSVRfU1RSQVRFR1k6IG5vbmUKICBuZWVkczoKICAgIC0gYnVpbGQtcHJvZAogIHJlc291cmNlX2dyb3VwOiB4dHJlbWUxLXByb2QKICBzY3JpcHQ6CiAgICAtIHNzaCAtbyBTdHJpY3RIb3N0S2V5Q2hlY2tpbmc9bm8gcm9vdEA4LjEzNC4xNzcuMzkgIi9kYXRhL3h0cmVtZTEvb3BzL2NpLWRlcGxveS9kZXBsb3ktc2VydmljZS5zaCBtYW5hZ2VtZW50IFwiJENJX1JFR0lTVFJZX0lNQUdFOnByb2QtJElNQUdFX1RBR1wiIgogIHJ1bGVzOgogICAgLSBpZjogJyRDSV9DT01NSVRfQlJBTkNIID09ICJ0ZXN0IiAmJiAkQVVUT19ERVBMT1lfUFJPRCA9PSAidHJ1ZSInCiAgICAgIHdoZW46IG9uX3N1Y2Nlc3MKICAgIC0gd2hlbjogbmV2ZXI=
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
+
+.registry-login: &registry-login |
+  set -eu
+  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+.buildx: &buildx |
+  {
+    printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY"
+    printf '\n[registry."docker.io"]\n  mirrors = ["https://docker.1ms.run"]\n'
+  } >/tmp/buildkitd.toml
+  docker buildx rm ci-builder-$CI_JOB_ID >/dev/null 2>&1 || true
+  docker buildx create --use --name ci-builder-$CI_JOB_ID --driver docker-container --buildkitd-config /tmp/buildkitd.toml
+  docker buildx inspect --bootstrap
+
+test:
+  stage: test
+  image: node:22-bookworm-slim
+  script:
+    - corepack enable
+    - yarn config set npmRegistryServer https://registry.npmmirror.com
+    - yarn install --immutable
+    - yarn type-check
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+
+build:
+  stage: build
+  image: docker:24
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+
+deploy-830-management:
+  stage: deploy
+  tags:
+    - deploy-test
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build
+  resource_group: xtreme1-830
+  script:
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
+      when: manual
+    - when: never
+
+
+# ==================== 生产环境（test 分支）====================
+
+build-prod:
+  stage: build
+  image: docker:24
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+
+deploy-prod-management:
+  stage: deploy
+  tags:
+    - deploy-prod
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-prod
+  resource_group: xtreme1-prod
+  script:
+    - ssh -o StrictHostKeyChecking=no root@8.134.177.39 "/data/xtreme1/ops/ci-deploy/deploy-service.sh management \"$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG\""
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_PROD == "true"'
+      when: on_success
+    - when: never
