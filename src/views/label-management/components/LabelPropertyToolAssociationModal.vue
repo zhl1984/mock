@@ -5,11 +5,15 @@ import { LinkOutlined } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
-import { saveLabelPropertyToolBindingsApi, type LabelAttribute } from "@/api/label";
-import { annotationTools, type AnnotationTool } from "./annotation-tools";
+import {
+  saveLabelPropertyToolBindingsApi,
+  type LabelAttribute,
+} from "@/api/label";
+import type { AnnotationTool } from "@/api/development-config";
+import { useAnnotationToolStore } from "@/stores/annotation-tool";
 
 type PropertyToolDraftItem = {
-  toolValue: string;
+  toolCode: string;
   checked: boolean;
   toolPropertyCode?: string;
 };
@@ -27,22 +31,24 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const draft = ref<PropertyToolDraftItem[]>([]);
+const annotationToolStore = useAnnotationToolStore();
 
+/** 组件创建时加载固定工具列表；组件由 v-if 控制，仅在打开弹窗时创建。 */
 // 工具定义与草稿按 value 合并，模板无需执行查找或类型兼容逻辑。
 const toolRows = computed<PropertyToolRow[]>(() =>
-  annotationTools.map((tool) => ({
-      ...tool,
-      toolProperties: tool.toolProperties,
-      ...(draft.value.find((item) => item.toolValue === tool.toolCode) ?? {
-        toolValue: tool.toolCode,
-        checked: false,
-      }),
-    })),
+  annotationToolStore.tools.map((tool) => ({
+    ...tool,
+    toolProperties: tool.toolProperties,
+    ...(draft.value.find((item) => item.toolCode === tool.toolCode) ?? {
+      toolCode: tool.toolCode,
+      checked: false,
+    }),
+  })),
 );
 
 function createDraft(): PropertyToolDraftItem[] {
   const saved = props.property?.toolBindings ?? [];
-  return annotationTools.map((tool) => {
+  return annotationToolStore.tools.map((tool) => {
     const binding = saved.find(
       (item) =>
         item.toolCode === tool.toolCode &&
@@ -51,7 +57,7 @@ function createDraft(): PropertyToolDraftItem[] {
         ),
     );
     return {
-      toolValue: tool.toolCode,
+      toolCode: tool.toolCode,
       checked: Boolean(binding),
       toolPropertyCode: binding?.toolPropertyCode,
     };
@@ -60,7 +66,7 @@ function createDraft(): PropertyToolDraftItem[] {
 
 /** 根据当前属性重新创建完整工具草稿，避免不同属性共享临时状态。 */
 watch(
-  () => [props.open, props.property?.id] as const,
+  () => [props.open, props.property?.id, annotationToolStore.tools] as const,
   ([open, propertyId]) => {
     if (!open || propertyId === undefined) return;
     draft.value = createDraft();
@@ -69,9 +75,9 @@ watch(
 );
 
 /** 更新工具勾选状态；取消勾选时由草稿函数同步清除工具属性。 */
-function handleToolChecked(toolValue: string): void {
+function handleToolChecked(toolCode: string): void {
   draft.value = draft.value.map((item) =>
-    item.toolValue === toolValue
+    item.toolCode === toolCode
       ? {
           ...item,
           checked: !item.checked,
@@ -82,9 +88,9 @@ function handleToolChecked(toolValue: string): void {
 }
 
 /** 接收 Select 的宽泛值，并仅保留有效字符串工具属性编码。 */
-function handleToolPropertyChange(toolValue: string, value: unknown): void {
+function handleToolPropertyChange(toolCode: string, value: unknown): void {
   draft.value = draft.value.map((item) =>
-    item.toolValue === toolValue
+    item.toolCode === toolCode
       ? {
           ...item,
           toolPropertyCode: typeof value === "string" ? value : undefined,
@@ -101,9 +107,9 @@ function handleCancel(): void {
 /** 过滤不完整关联后整体保存当前标签属性的工具配置。 */
 async function handleSubmit(): Promise<void> {
   if (props.property) {
-    const bindings = annotationTools.flatMap((tool) => {
+    const bindings = annotationToolStore.tools.flatMap((tool) => {
       const item = draft.value.find(
-        (draftItem) => draftItem.toolValue === tool.toolCode,
+        (draftItem) => draftItem.toolCode === tool.toolCode,
       );
       const property = tool.toolProperties.find(
         (candidate) => candidate.code === item?.toolPropertyCode,
@@ -183,11 +189,11 @@ async function handleSubmit(): Promise<void> {
       >
         <a-checkbox
           :checked="tool.checked"
-          @change="handleToolChecked(tool.toolValue)"
+          @change="handleToolChecked(tool.toolCode)"
         />
         <div
           class="lptam-tool-info pointer"
-          @click="handleToolChecked(tool.toolValue)"
+          @click="handleToolChecked(tool.toolCode)"
         >
           <strong class="font-base">{{ tool.toolName }}</strong>
         </div>

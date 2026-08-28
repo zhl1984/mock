@@ -1,4 +1,5 @@
 import http from "@/api/http";
+import { i18n } from "@/locales";
 
 /** 开发配置接口统一响应包装。 */
 export interface DevelopmentConfigApiResponse<T> {
@@ -89,10 +90,31 @@ export interface UpdateAnnotationTypeInput {
   designerId: number;
 }
 
+export type AnnotationToolProperty = {
+  code: string;
+  name: string;
+  type: "number" | "json" | "boolean";
+};
+
+export type AnnotationTool = {
+  toolId: number;
+  toolCode: string;
+  toolName: string;
+  toolDesc: string;
+  toolProperties: AnnotationToolProperty[];
+};
+
+type AnnotationToolResponse = {
+  code: string | number;
+  message?: string | null;
+  data?: AnnotationTool[] | null;
+};
+
 const DEVELOPMENT_CONFIG_API = {
   annotationDesigners: "/annotation-designers",
   annotationTypes: "/annotation-types",
   annotationTypePage: "/annotation-types/page",
+  annotationTools: "/annotation-tools",
 } as const;
 
 /** 从统一响应包装中提取业务数据，页面无需感知 code/message 字段。 */
@@ -110,7 +132,7 @@ function throwBadRequestMessage<T>(response: {
   const detail =
     (typeof payload.message === "string" && payload.message) ||
     (typeof payload.msg === "string" && payload.msg) ||
-    "请求参数校验失败";
+    i18n.global.t("developmentConfig.api.validationFailed");
   throw new Error(detail);
 }
 
@@ -212,4 +234,19 @@ export async function deleteAnnotationTypeApi(
   );
   throwBadRequestMessage(response);
   return unwrap(response.data);
+}
+
+/** 查询系统可用的标注工具列表。 */
+export async function getAnnotationToolsApi(): Promise<AnnotationTool[]> {
+  const response = await http.get<AnnotationToolResponse>(
+    DEVELOPMENT_CONFIG_API.annotationTools,
+  );
+  const payload = response.data;
+  if (String(payload.code) !== "0") {
+    throw new Error(
+      payload.message ||
+        i18n.global.t("developmentConfig.api.toolsQueryFailed"),
+    );
+  }
+  return payload.data ?? [];
 }
