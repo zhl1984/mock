@@ -154,7 +154,9 @@ function handleDeleteModel(model: ModelRecord): void {
 /* 列表标题保持与 GPU 区域之间的轻量信息分隔。 */
 .model-list-section {
   display: grid;
+  grid-template-rows: 32px minmax(0, 1fr) 64px;
   gap: 14px;
+  min-height: 0;
 }
 .model-list-heading {
   display: flex;
@@ -177,9 +179,18 @@ function handleDeleteModel(model: ModelRecord): void {
 .model-list-heading > span:last-child {
   font-size: 0.13rem;
 }
+.model-list-section > .ant-spin-nested-loading,
+.model-list-section > .ant-spin-nested-loading :deep(.ant-spin-container) {
+  min-height: 0;
+  height: 100%;
+}
 /* 模型卡片使用两列栅格，窄屏自动切换为单列。 */
 .model-grid {
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
   display: grid;
+  align-content: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
@@ -326,7 +337,7 @@ function handleDeleteModel(model: ModelRecord): void {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  min-height: 64px;
+  height: 64px;
   padding: 0 20px;
   border-radius: 0.12rem;
   background: var(--dm-bg-container);

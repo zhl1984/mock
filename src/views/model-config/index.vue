@@ -241,7 +241,10 @@ function handlePaginationChange(page: number, size: number): void {
 /* 页面纵向编排与主布局的 24px 内容边距配合。 */
 .model-config-page {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 18px;
+  height: 100%;
+  min-height: 0;
   color: var(--dm-text);
 }
 

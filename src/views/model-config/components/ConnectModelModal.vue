@@ -86,17 +86,13 @@ async function loadLabelTree(): Promise<void> {
       getLabelTreeNodeListApi(),
       getAssociatedModelLabelIdsApi(),
     ]);
-    if (response.code !== "0") throw new Error(response.message);
-    associatedLabelIds.value = usedLabelIds;
-    rawLabelTreeData.value = response.data ?? [];
+    associatedLabelIds.value = Array.isArray(usedLabelIds) ? usedLabelIds : [];
+    rawLabelTreeData.value = response ?? [];
     labelTreeData.value = rawLabelTreeData.value.map(mapLabelTreeNode);
   } catch (error: unknown) {
     labelTreeData.value = [];
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.labelTreeFailed"),
-    );
+    const errorMessage = error instanceof Error ? error.message : "";
+    message.error(errorMessage || t("modelConfig.feedback.labelTreeFailed"));
   } finally {
     labelTreeLoading.value = false;
   }
