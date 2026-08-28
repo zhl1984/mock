@@ -16,8 +16,8 @@ variables:
     printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY"
     printf '\n[registry."docker.io"]\n  mirrors = ["https://docker.1ms.run"]\n'
   } >/tmp/buildkitd.toml
-  docker buildx rm ci-builder-$CI_PROJECT_ID >/dev/null 2>&1 || true
-  docker buildx create --use --name ci-builder-$CI_PROJECT_ID --driver docker-container --buildkitd-config /tmp/buildkitd.toml
+  docker buildx rm ci-builder-$CI_JOB_ID >/dev/null 2>&1 || true
+  docker buildx create --use --name ci-builder-$CI_JOB_ID --driver docker-container --buildkitd-config /tmp/buildkitd.toml
   docker buildx inspect --bootstrap
 
 test:
