@@ -11,11 +11,33 @@ import { Modal } from "ant-design-vue";
 import type { ModelRecord } from "@/views/model-config/types";
 
 const { t } = useI18n();
-const props = defineProps<{ models: ModelRecord[] }>();
+const props = defineProps<{
+  loading?: boolean;
+  models: ModelRecord[];
+  pageNo: number;
+  pageSize: number;
+  total: number;
+}>();
 const emit = defineEmits<{
   (event: "delete", model: ModelRecord): void;
   (event: "edit", model: ModelRecord): void;
+  (event: "paginationChange", page: number, size: number): void;
 }>();
+const pageSizeOptions = [5, 10, 20, 50, 100].map(String);
+
+/** 使用与成员管理一致的分页事件更新页码和每页条数。 */
+function handlePaginationChange(page: number, size: number): void {
+  emit("paginationChange", page, size);
+}
+
+/** 使用 Ant Design 分页范围生成统一的中文总数文案。 */
+function renderPaginationTotal(total: number, range: [number, number]): string {
+  return t("modelConfig.modelList.paginationTotal", {
+    end: range[1],
+    start: range[0],
+    total,
+  });
+}
 
 /** 将当前模型交给页面层打开编辑弹窗。 */
 function handleEditModel(model: ModelRecord): void {
@@ -44,69 +66,86 @@ function handleDeleteModel(model: ModelRecord): void {
       ><strong>{{ t("modelConfig.modelList.title") }}</strong
       ><span>{{ t("modelConfig.modelList.description") }}</span>
     </div>
-    <div class="model-grid">
-      <a-card
-        v-for="model in props.models"
-        :key="model.key"
-        :bordered="false"
-        class="model-card"
-      >
-        <div class="model-card__head">
-          <div class="model-card__title">
-            <div>
-              <span class="model-card__icon"><ApiOutlined /></span
-              ><strong>{{ model.name }}</strong
-              ><a-tag :class="['model-status', model.status]">{{
-                t(`modelConfig.modelList.status.${model.status}`)
-              }}</a-tag>
+    <a-spin :spinning="props.loading">
+      <div v-if="props.models.length" class="model-grid">
+        <a-card
+          v-for="model in props.models"
+          :key="model.key"
+          :bordered="false"
+          class="model-card"
+        >
+          <div class="model-card__head">
+            <div class="model-card__title">
+              <div>
+                <span class="model-card__icon"><ApiOutlined /></span
+                ><strong>{{ model.name }}</strong
+                ><a-tag :class="['model-status', model.status]">{{
+                  t(`modelConfig.modelList.status.${model.status}`)
+                }}</a-tag>
+              </div>
+              <span class="model-card__meta"
+                ><ClockCircleOutlined />{{ model.updatedAt
+                }}<em>{{ model.protocol }}</em></span
+              >
             </div>
-            <span class="model-card__meta"
-              ><ClockCircleOutlined />{{ t("modelConfig.modelList.updatedAt")
-              }}<em>{{ t("modelConfig.modelList.protocol") }}</em></span
-            >
+            <div class="model-card__actions">
+              <a-button
+                type="text"
+                :aria-label="t('modelConfig.modelList.edit')"
+                @click="handleEditModel(model)"
+                ><EditOutlined /></a-button
+              ><a-button
+                type="text"
+                :aria-label="t('modelConfig.modelList.delete')"
+                @click="handleDeleteModel(model)"
+                ><DeleteOutlined
+              /></a-button>
+            </div>
           </div>
-          <div class="model-card__actions">
-            <a-button
-              type="text"
-              :aria-label="t('modelConfig.modelList.edit')"
-              @click="handleEditModel(model)"
-              ><EditOutlined /></a-button
-            ><a-button
-              type="text"
-              :aria-label="t('modelConfig.modelList.delete')"
-              @click="handleDeleteModel(model)"
-              ><DeleteOutlined
-            /></a-button>
+          <p class="model-card__description">{{ model.description }}</p>
+          <div class="model-card__endpoint">
+            <LinkOutlined />{{ model.endpoint }}
           </div>
-        </div>
-        <p class="model-card__description">{{ model.description }}</p>
-        <div class="model-card__endpoint">
-          <LinkOutlined />{{ model.endpoint }}
-        </div>
-        <a-divider />
-        <div class="model-card__stats">
-          <div>
-            <span>{{ t("modelConfig.modelList.currentVersion") }}</span
-            ><strong>{{ model.version }}</strong>
+          <a-divider />
+          <div class="model-card__stats">
+            <div>
+              <span>{{ t("modelConfig.modelList.currentVersion") }}</span
+              ><strong>{{ model.version }}</strong>
+            </div>
+            <div>
+              <span>{{ t("modelConfig.modelList.confidence") }}</span
+              ><strong>{{ model.confidence }}</strong>
+            </div>
           </div>
-          <div>
-            <span>{{ t("modelConfig.modelList.confidence") }}</span
-            ><strong>{{ model.confidence }}</strong>
+          <div class="model-card__labels">
+            <span>{{ t("modelConfig.modelList.outputLabels") }}</span>
+            <div v-if="model.labels.length">
+              <a-tag
+                v-for="label in model.labels"
+                :key="`${label.platformLabelId}-${label.outputLabelName}`"
+                >{{ label.outputLabelName }}</a-tag
+              >
+            </div>
+            <a-tag v-else>{{ t("modelConfig.modelList.unconfigured") }}</a-tag>
           </div>
-          <a-button type="default">{{
-            t("modelConfig.modelList.versionHistory")
-          }}</a-button>
-        </div>
-        <div class="model-card__labels">
-          <span>{{ t("modelConfig.modelList.outputLabels") }}</span>
-          <div v-if="model.labels.length">
-            <a-tag v-for="label in model.labels" :key="label">{{
-              label
-            }}</a-tag>
-          </div>
-          <a-tag v-else>{{ t("modelConfig.modelList.unconfigured") }}</a-tag>
-        </div>
-      </a-card>
+        </a-card>
+      </div>
+      <a-empty
+        v-else-if="!props.loading"
+        :description="t('modelConfig.modelList.empty')"
+      />
+    </a-spin>
+    <div class="model-list-footer">
+      <a-pagination
+        :current="props.pageNo"
+        :page-size="props.pageSize"
+        :total="props.total"
+        :page-size-options="pageSizeOptions"
+        show-size-changer
+        :show-total="renderPaginationTotal"
+        size="small"
+        @change="handlePaginationChange"
+      />
     </div>
   </section>
 </template>
@@ -281,5 +320,20 @@ function handleDeleteModel(model: ModelRecord): void {
 }
 .model-card:hover {
   box-shadow: 0 8px 20px rgb(15 23 42 / 8%);
+}
+/* 分页器布局与成员管理列表保持一致。 */
+.model-list-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 64px;
+  padding: 0 20px;
+  border-radius: 0.12rem;
+  background: var(--dm-bg-container);
+  color: var(--dm-text-2);
+  font-size: 0.12rem;
+}
+.model-list-footer :deep(.ant-pagination) {
+  margin: 0;
 }
 </style>

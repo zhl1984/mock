@@ -707,6 +707,13 @@ export default {
     title: "模型配置",
     description:
       "维护平台接入模型、调用地址、模型用途和输出标签，为场景配置提供可选择的模型能力。",
+    feedback: {
+      created: "模型接入成功",
+      updated: "模型更新成功",
+      deleted: "模型删除成功",
+      operationFailed: "模型配置操作失败",
+      labelTreeFailed: "关联标签加载失败",
+    },
     connectModel: "接入模型",
     connectModal: {
       title: "接入模型",
@@ -779,6 +786,8 @@ export default {
       versionHistory: "版本记录",
       edit: "编辑模型",
       delete: "删除模型",
+      empty: "暂无模型",
+      paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },
     gpu: {
       title: "GPU 计算资源",
