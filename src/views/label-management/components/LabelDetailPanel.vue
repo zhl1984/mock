@@ -79,6 +79,37 @@ function handlePropertySaved(detail: LabelDetail): void {
   properties.value = detail.attributes ?? [];
 }
 
+/** 保存工具关联后重新查询当前标签详情，确保展示以后端最新数据为准。 */
+async function getLabelProperty(): Promise<void> {
+  const node = selectedNode.value;
+  const currentVersion = ++requestVersion;
+  properties.value = [];
+
+  // 分组、空选择和失效选择都没有属性，请求状态应立即结束。
+  if (!node || node.nodeType !== "LABEL") {
+    propertiesLoading.value = false;
+    return;
+  }
+  propertiesLoading.value = true;
+  try {
+    const nextProperties = await getLabelPropertyListApi(node.id);
+
+    if (currentVersion === requestVersion) {
+      properties.value = nextProperties;
+    }
+  } catch {
+    // 属性加载失败只回退属性空态，标签基础信息仍保持可见。
+    if (currentVersion === requestVersion) {
+      properties.value = [];
+    }
+  } finally {
+    // 旧请求完成时不得关闭新请求的 loading 状态。
+    if (currentVersion === requestVersion) {
+      propertiesLoading.value = false;
+    }
+  }
+}
+
 /** 删除属性前展示确认框，确认后调用删除接口并移除当前卡片。 */
 function handleDeleteProperty(property: LabelAttribute): void {
   if (deletingPropertyId.value !== null) return;
@@ -132,13 +163,20 @@ function formatPropertyValue(property: LabelAttribute): string {
 /** 将枚举选项按展示文案合并，缺少 label 时回退到 value。 */
 function formatPropertyOptions(property: LabelAttribute): string {
   const optionText = property.config.constraint.options
-    ?.map((option) =>
-      option.label,
-    )
+    ?.map((option) => option.label)
     .filter(Boolean)
     .join("、");
 
   return optionText || t("labelManagement.detail.emptyValue");
+}
+
+/** 格式化属性已关联的工具名称，未关联时展示空态文案。 */
+function formatPropertyTools(property: LabelAttribute): string {
+  const names = property.toolBindings
+    ?.map((binding) => binding.toolName)
+    .filter(Boolean)
+    .join("、");
+  return names || t("labelManagement.detail.emptyValue");
 }
 
 /** 获取属性类型对应的国际化文案。 */
@@ -152,40 +190,7 @@ function isMultipleEnum(property: LabelAttribute): boolean {
 }
 
 /** 根据当前节点加载标签属性，并通过版本号阻止过期请求覆盖新选择。 */
-watch(
-  selectedNode,
-  async (node) => {
-    const currentVersion = ++requestVersion;
-    properties.value = [];
-
-    // 分组、空选择和失效选择都没有属性，请求状态应立即结束。
-    if (!node || node.nodeType !== "LABEL") {
-      propertiesLoading.value = false;
-      return;
-    }
-
-    propertiesLoading.value = true;
-
-    try {
-      const nextProperties = await getLabelPropertyListApi(node.id);
-
-      if (currentVersion === requestVersion) {
-        properties.value = nextProperties;
-      }
-    } catch {
-      // 属性加载失败只回退属性空态，标签基础信息仍保持可见。
-      if (currentVersion === requestVersion) {
-        properties.value = [];
-      }
-    } finally {
-      // 旧请求完成时不得关闭新请求的 loading 状态。
-      if (currentVersion === requestVersion) {
-        propertiesLoading.value = false;
-      }
-    }
-  },
-  { immediate: true },
-);
+watch(selectedNode, getLabelProperty, { immediate: true });
 
 watch(selectedNode, (node) => {
   if (!node || node.nodeType !== "LABEL") {
@@ -321,6 +326,11 @@ watch(selectedNode, (node) => {
             </p>
 
             <div class="ldp-property-meta font-xs">
+              <span>
+                {{ t("labelManagement.detail.fields.tools") }}：{{
+                  formatPropertyTools(property)
+                }}
+              </span>
               <!-- 类型专属字段遵循 API 规范化后的存在性展示。 -->
               <span v-if="property.config.valueType !== 'JSON'">
                 {{ t("labelManagement.detail.fields.defaultValue") }}：{{
@@ -334,7 +344,7 @@ watch(selectedNode, (node) => {
                 "
               >
                 {{ t("labelManagement.detail.fields.min") }}：{{
-                  property.config.constraint.min
+                  property.config.constraint.min ?? "-"
                 }}
               </span>
               <span
@@ -344,7 +354,7 @@ watch(selectedNode, (node) => {
                 "
               >
                 {{ t("labelManagement.detail.fields.max") }}：{{
-                  property.config.constraint.max
+                  property.config.constraint.max ?? "-"
                 }}
               </span>
               <span
@@ -354,7 +364,7 @@ watch(selectedNode, (node) => {
                 "
               >
                 {{ t("labelManagement.detail.fields.unit") }}：{{
-                  property.config.constraint.unit
+                  property.config.constraint.unit ?? "-"
                 }}
               </span>
               <span v-if="property.config.valueType === 'ENUM'">
@@ -378,9 +388,11 @@ watch(selectedNode, (node) => {
     </template>
 
     <LabelPropertyToolAssociationModal
-      v-if="toolProperty && propertyToolModalOpen"
+      v-if="selectedNode?.id && toolProperty && propertyToolModalOpen"
       v-model:open="propertyToolModalOpen"
       :property="toolProperty"
+      :label-id="selectedNode?.id"
+      @saved="getLabelProperty"
     />
     <LabelPropertyModal
       v-if="selectedNode?.nodeType === 'LABEL' && propertyModalOpen"

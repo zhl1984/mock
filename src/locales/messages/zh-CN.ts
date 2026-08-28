@@ -188,6 +188,7 @@ export default {
         max: "最大值",
         unit: "单位",
         options: "选项",
+        tools: "关联工具",
       },
       property: {
         empty: "暂无属性",
@@ -269,6 +270,7 @@ export default {
       total: "共 {count} 个工具",
       propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
+      feedback: { success: "工具关联保存成功", error: "工具关联保存失败，请稍后重试" },
       properties: {
         region: "目标区域",
         longDiameter: "长径",
