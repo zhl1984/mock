@@ -870,7 +870,8 @@ export default {
       placeholder: "搜索质量方案、层级或描述",
     },
     table: {
-      plan: "质量方案",
+      name: "方案名称",
+      description: "方案描述",
       levels: "质检层级",
       actions: "操作",
     },

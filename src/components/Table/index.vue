@@ -41,6 +41,10 @@ const props = withDefaults(defineProps<DmTableProps<RecordType>>(), {
 const { t } = useI18n();
 const attrs = useAttrs();
 const slots = useSlots();
+const initialPagination =
+  props.pagination && typeof props.pagination === "object"
+    ? props.pagination
+    : undefined;
 const appTablePropsKeys = [
   "columns",
   "mode",
@@ -61,9 +65,25 @@ const displaySourceData = ref<RecordType[]>([]);
 const query = ref<DmTableQuery>({
   filters: {},
   sorter: {},
-  pagination: { current: 1, pageSize: 10 },
+  pagination: {
+    current: initialPagination?.current ?? 1,
+    pageSize: initialPagination?.pageSize ?? 10,
+  },
 });
 const filterConfigMap = ref(new Map());
+
+/** 受控分页变化时同步内部查询状态，避免外部重置页码后控件仍停留在旧页。 */
+watch(
+  () => props.pagination,
+  (pagination) => {
+    if (!pagination || typeof pagination !== "object") return;
+    query.value.pagination = {
+      current: pagination.current ?? 1,
+      pageSize: pagination.pageSize ?? query.value.pagination.pageSize,
+    };
+  },
+  { deep: true },
+);
 
 /** 默认让表体使用容器剩余高度滚动，同时保留调用方的横向滚动配置。 */
 const resolvedScroll = computed<TableProps["scroll"]>(() => ({
