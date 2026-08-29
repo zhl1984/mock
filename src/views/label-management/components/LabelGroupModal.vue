@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import {
   createLabelTreeNodeApi,
   type LabelGroupTreeNode,
+  type LabelTreeNode,
   updateLabelTreeNodeApi,
 } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
@@ -40,6 +41,16 @@ const { t } = useI18n();
 const labelStore = useLabelStore();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+
+/** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** 确认接口返回节点为分组节点后再触发 saved 事件。 */
+function isGroupNode(node: LabelTreeNode): node is LabelGroupTreeNode {
+  return node.nodeType === "GROUP";
+}
 const isEditMode = computed(() => props.mode === "edit");
 const copyKey = computed(() =>
   isEditMode.value
@@ -128,13 +139,13 @@ async function handleSubmit(): Promise<void> {
     const saved =
       isEditMode.value && props.nodeId !== null
         ? await updateLabelTreeNodeApi(
-            props.nodeId,
+            Number(props.nodeId),
             buildLabelGroupUpdate(formModel),
           )
         : await createLabelTreeNodeApi(buildCreateLabelGroupInput(formModel));
 
     // 分组弹窗只接受分组返回值，防止接口类型或实现意外偏移。
-    if (saved.type !== "group") {
+    if (!isGroupNode(saved)) {
       throw new Error("Expected saved label group");
     }
 
@@ -146,7 +157,9 @@ async function handleSubmit(): Promise<void> {
   } catch (error: unknown) {
     // 表单错误由字段自身展示，仅 API 或返回类型异常需要全局反馈。
     if (!(error && typeof error === "object" && "errorFields" in error)) {
-      message.error(t(`${copyKey.value}.feedback.error`));
+      message.error(
+        getErrorMessage(error, t(`${copyKey.value}.feedback.error`)),
+      );
     }
   } finally {
     submitting.value = false;
@@ -213,20 +226,7 @@ watch(
       </a-form-item>
 
       <a-form-item
-        :label="t('labelManagement.createGroup.fields.description')"
-        name="description"
-      >
-        <a-textarea
-          v-model:value="formModel.description"
-          :auto-size="{ minRows: 4, maxRows: 6 }"
-          :maxlength="500"
-          :placeholder="
-            t('labelManagement.createGroup.placeholders.description')
-          "
-        />
-      </a-form-item>
-
-      <a-form-item
+        class="hidden"
         :label="t('labelManagement.createGroup.fields.parent')"
         name="parentPath"
       >
@@ -238,6 +238,20 @@ watch(
           :options="groupOptions"
           :placeholder="t('labelManagement.createGroup.placeholders.parent')"
           show-search
+        />
+      </a-form-item>
+
+      <a-form-item
+        :label="t('labelManagement.createGroup.fields.description')"
+        name="description"
+      >
+        <a-textarea
+          v-model:value="formModel.description"
+          :auto-size="{ minRows: 4, maxRows: 6 }"
+          :maxlength="500"
+          :placeholder="
+            t('labelManagement.createGroup.placeholders.description')
+          "
         />
       </a-form-item>
     </a-form>

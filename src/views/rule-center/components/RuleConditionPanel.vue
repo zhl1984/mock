@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons-vue";
-import type { LabelProperty } from "@/api/label";
+import type { LabelAttribute } from "@/api/label";
 import type { RuleLogic, RuleOperator } from "@/api/rule";
 import {
   resetConditionItem,
@@ -12,7 +12,7 @@ import {
 
 const props = defineProps<{
   modelValue: ConditionFormGroup;
-  properties: LabelProperty[];
+  properties: LabelAttribute[];
   variant: "while" | "then";
   disabled?: boolean;
   invalid?: boolean;
@@ -56,7 +56,7 @@ function removeItem(index: number): void {
 function changeProperty(index: number, id: string | number): void {
   const conditions = [...group.value.conditions];
   const property = getProperty(id);
-  conditions[index] = resetConditionItem(id, property?.type);
+  conditions[index] = resetConditionItem(id, property?.config.valueType);
   updateGroup({ conditions });
 }
 function changeOperator(index: number, operator: RuleOperator): void {
@@ -83,9 +83,14 @@ function handleTextValueChange(index: number, event: Event): void {
   const property = getProperty(item?.labelAttributeId);
   const value = (event.target as HTMLInputElement).value;
   changeValue(index, {
-    kind: property?.type === "json" ? "json" : "text",
+    kind: property?.config.valueType === "JSON" ? "json" : "text",
     value,
   });
+}
+
+/** 将接口枚举原始值转换为 Select 可使用的选项。 */
+function getEnumOptions(id?: string | number) {
+  return getProperty(id)?.config.constraint.options ?? [];
 }
 </script>
 
@@ -132,7 +137,7 @@ function handleTextValueChange(index: number, event: Event): void {
               v-for="property in properties"
               :key="property.id"
               :value="property.id"
-              >{{ property.name }}</a-select-option
+              >{{ property.attributeName }}</a-select-option
             >
           </a-select>
           <a-select
@@ -237,7 +242,7 @@ function handleTextValueChange(index: number, event: Event): void {
             "
           >
             <a-select-option
-              v-for="option in getProperty(item.labelAttributeId)?.options"
+              v-for="option in getEnumOptions(item.labelAttributeId)"
               :key="String(option.value)"
               :value="option.value"
               >{{ option.label || option.value }}</a-select-option

@@ -6,7 +6,7 @@ import {
   isConditionGroupValid,
   resetConditionItem,
 } from "./rule-condition-panel";
-import type { LabelProperty } from "@/api/label";
+import type { LabelAttribute } from "@/api/label";
 
 describe("rule condition panel helpers", () => {
   it("initializes one empty item with equals operator", () => {
@@ -23,12 +23,12 @@ describe("rule condition panel helpers", () => {
   });
 
   it("creates a discriminated value model when an attribute changes", () => {
-    expect(resetConditionItem(2, "number")).toEqual({
+    expect(resetConditionItem(2, "NUMBER")).toEqual({
       labelAttributeId: 2,
       operator: "EQUALS",
       valueModel: { kind: "number", value: undefined },
     });
-    expect(createConditionValueModel("boolean")).toEqual({
+    expect(createConditionValueModel("BOOLEAN")).toEqual({
       kind: "boolean",
       value: undefined,
     });
@@ -75,33 +75,45 @@ describe("rule condition panel helpers", () => {
   });
 
   it("converts API conditions into discriminated UI value models", () => {
-    const properties: LabelProperty[] = [
+    const properties: LabelAttribute[] = [
       {
         id: 1,
-        labelId: 10,
-        name: "数量",
-        type: "number",
-        defaultValue: null,
-        readonly: false,
-        required: false,
+        attributeName: "数量",
+        config: {
+          valueType: "NUMBER",
+          defaultValue: null,
+          readOnly: false,
+          required: false,
+          constraint: {},
+        },
+        sortOrder: 1,
+        toolBindings: [],
       },
       {
         id: 2,
-        labelId: 10,
-        name: "是否可见",
-        type: "boolean",
-        defaultValue: null,
-        readonly: false,
-        required: false,
+        attributeName: "是否可见",
+        config: {
+          valueType: "BOOLEAN",
+          defaultValue: null,
+          readOnly: false,
+          required: false,
+          constraint: {},
+        },
+        sortOrder: 2,
+        toolBindings: [],
       },
       {
         id: 3,
-        labelId: 10,
-        name: "等级",
-        type: "enum",
-        defaultValue: null,
-        readonly: false,
-        required: false,
+        attributeName: "等级",
+        config: {
+          valueType: "ENUM",
+          defaultValue: null,
+          readOnly: false,
+          required: false,
+          constraint: { options: ["A", "B"] },
+        },
+        sortOrder: 3,
+        toolBindings: [],
       },
     ];
 

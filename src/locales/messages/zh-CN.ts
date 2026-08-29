@@ -1,33 +1,25 @@
-export default {
+﻿export default {
   app: {
     title: "顺昌标注",
     subtitle: "SHUNCHANG",
   },
   login: {
-    brand: "顺昌标注平台",
-    brandSubtitle: "智能数据生产平台",
     copyright: "© 2026 顺昌标注平台",
-    title: "账号登录",
-    description: "登录顺昌智能数据生产平台，开启高质量多模态标注与模型闭环。",
-    badge: "AI 原生 · 多模态融合 · 数据闭环",
-    heroTitle: "让感知数据\n流动起来",
-    heroDescription:
-      "面向自动驾驶与机器人场景的 AI 标注工作台，融合点云、图像、模型辅助与预标注任务分发。",
-    metrics: {
-      collaboration: "实时协同",
-      annotationTasks: "标注任务",
-      qualityLoop: "质量闭环",
-    },
-    accountLabel: "账号 / 邮箱",
-    accountPlaceholder: "请输入账号或邮箱",
+    platformName: "顺昌标注平台",
+    title: "欢迎登录",
+    accountLabel: "账号",
+    accountPlaceholder: "请输入账号",
     passwordLabel: "密码",
     passwordPlaceholder: "请输入密码",
-    submit: "进入顺昌标注平台",
+    submit: "登录",
     validation: {
-      credentialsRequired: "请输入账号或邮箱和密码",
+      credentialsRequired: "请输入账号和密码",
     },
     errors: {
       default: "登录失败，请检查账号和密码",
+    },
+    feedback: {
+      success: "登录成功",
     },
   },
   header: {
@@ -67,11 +59,30 @@ export default {
     },
   },
   common: {
+    reset: "重置",
     confirm: "确定",
   },
   components: {
     loading: {
       tip: "加载中...",
+    },
+    table: {
+      empty: "暂无数据",
+      columnManager: {
+        title: "字段管理",
+        reset: "恢复默认",
+      },
+      filter: {
+        textPlaceholder: "请输入关键词",
+        numberMinPlaceholder: "最小值",
+        numberMaxPlaceholder: "最大值",
+        enumPlaceholder: "请选择",
+        datePlaceholder: "请选择日期",
+        dateStartPlaceholder: "开始日期",
+        dateEndPlaceholder: "结束日期",
+        emptyOption: "空数据",
+        includeBoundary: "包含边界",
+      },
     },
   },
   datasetManagement: {
@@ -154,6 +165,11 @@ export default {
     },
   },
   labelManagement: {
+    api: {
+      requestFailed: "标签接口请求失败",
+      nodeDataEmpty: "标签节点数据为空",
+      detailDataEmpty: "标签详情数据为空",
+    },
     eyebrow: "配置中心",
     title: "标签管理",
     description:
@@ -162,10 +178,10 @@ export default {
       emptySelection: "选择分组或者标签查看详情",
       emptyValue: "暂无",
       actions: {
-        tools: "工具",
+        tools: "关联工具",
         addProperty: "属性",
-        editProperty: "编辑属性",
-        deleteProperty: "删除属性",
+        editProperty: "编辑",
+        deleteProperty: "删除",
       },
       fields: {
         labelCode: "标签编码",
@@ -175,6 +191,7 @@ export default {
         max: "最大值",
         unit: "单位",
         options: "选项",
+        tools: "关联工具",
       },
       property: {
         empty: "暂无属性",
@@ -227,8 +244,17 @@ export default {
         optionDescription: "说明",
       },
       boolean: { yes: "是", no: "否" },
-      validation: { name: "请输入属性名称" },
-      actions: { addOption: "添加枚举项", cancel: "取消", save: "保存" },
+      validation: {
+        name: "请输入属性名称",
+        enumOption: "枚举类型至少需要一条完整的枚举数据",
+        enumOptionDuplicate: "枚举值不能重复",
+      },
+      actions: {
+        addOption: "添加枚举项",
+        deleteOption: "删除",
+        cancel: "取消",
+        save: "保存",
+      },
       feedback: { error: "属性保存失败，请稍后重试" },
       delete: {
         title: "删除属性",
@@ -247,6 +273,10 @@ export default {
       total: "共 {count} 个工具",
       propertyPlaceholder: "选择工具参数",
       actions: { cancel: "取消", submit: "保存修改" },
+      feedback: {
+        success: "工具关联保存成功",
+        error: "工具关联保存失败，请稍后重试",
+      },
       properties: {
         region: "目标区域",
         longDiameter: "长径",
@@ -286,6 +316,8 @@ export default {
       actions: {
         createGroup: "分组",
         createLabel: "标签",
+        edit: "编辑",
+        delete: "删除",
         deleteNode: "删除{name}",
         editNode: "编辑{name}",
         retry: "重新加载",
@@ -400,7 +432,7 @@ export default {
     title: "规则中心",
     description: "集中维护可依规则，供质量方案和工作流节点调用。",
     actions: {
-      create: "新建可依规则",
+      create: "新建可信规则",
       view: "查看",
       edit: "编辑",
       delete: "删除",
@@ -435,6 +467,7 @@ export default {
         type: "请选择规则类型",
         description: "说明该规则的检查目标、适用范围或处理要求",
       },
+      validation: { name: "请输入规则名称" },
       types: { while: "条件规则（WHILE + THEN）", then: "通用规则（仅 THEN）" },
       label: { title: "选择标签", description: "选择标签后配置对应属性规则" },
       placeholder: { while: "当这些条件成立", then: "则必须满足" },
@@ -471,7 +504,6 @@ export default {
   memberManagement: {
     eyebrow: "成员管理",
     title: "成员管理",
-    memberCount: "{count} 名成员",
     description:
       "按角色管理账号、登录状态和菜单权限，并维护标注与质检工作分组。",
     addMember: "添加成员",
@@ -602,6 +634,7 @@ export default {
     },
     annotationType: {
       title: "标注类型",
+      tableTitle: "标注类型列表",
       create: "新建标注类型",
       searchPlaceholder: "搜索标注类型、数据类型或描述",
       empty: "没有匹配的标注类型",
@@ -676,12 +709,24 @@ export default {
         },
       },
     },
+    api: {
+      validationFailed: "请求参数校验失败",
+      toolsQueryFailed: "标注工具查询失败",
+    },
   },
   modelConfig: {
+    addModel: "新增模型",
     eyebrow: "配置中心",
     title: "模型配置",
     description:
       "维护平台接入模型、调用地址、模型用途和输出标签，为场景配置提供可选择的模型能力。",
+    feedback: {
+      created: "模型接入成功",
+      updated: "模型更新成功",
+      deleted: "模型删除成功",
+      operationFailed: "模型配置操作失败",
+      labelTreeFailed: "关联标签加载失败",
+    },
     connectModel: "接入模型",
     connectModal: {
       title: "接入模型",
@@ -720,6 +765,9 @@ export default {
       title: "编辑模型",
       description:
         "编辑模型时仅可修改模型用途、API 密钥和自迭代配置，已保存的模型输出标签不可直接修改，但可继续新增标签。",
+      viewTitle: "查看模型",
+      viewDescription:
+        "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
       save: "保存修改",
       labelTree: {
         root: "甲状腺超声精细标注标签体系",
@@ -749,11 +797,17 @@ export default {
       updatedAt: "2026-07-30 18:32",
       currentVersion: "当前版本",
       confidence: "平均置信度",
+      accessTime: "接入时间",
+      selfIterationStatus: "自迭代状态",
+      actions: "操作栏",
       outputLabels: "模型输出标签",
       unconfigured: "未配置",
       versionHistory: "版本记录",
-      edit: "编辑模型",
-      delete: "删除模型",
+      edit: "编辑",
+      view: "查看",
+      delete: "删除",
+      empty: "暂无模型",
+      paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },
     gpu: {
       title: "GPU 计算资源",
@@ -772,6 +826,7 @@ export default {
   },
   navigation: {
     groups: {
+      overview: "总览",
       workspace: "工作台",
       production: "项目生产",
       configuration: "配置中心",
@@ -790,6 +845,8 @@ export default {
       qualityPlan: "质量方案",
       scenarioConfig: "场景配置",
       memberManagement: "成员管理",
+      sceneDashboard: "场景看板",
+      executiveDashboard: "数据总览",
     },
     pages: {
       home: "首页",
@@ -829,7 +886,8 @@ export default {
       placeholder: "搜索质量方案、层级或描述",
     },
     table: {
-      plan: "质量方案",
+      name: "方案名称",
+      description: "方案描述",
       levels: "质检层级",
       actions: "操作",
     },
@@ -877,7 +935,7 @@ export default {
       assignmentMode: "分配方式",
     },
     level: {
-      title: "第 {level} 级",
+      title: "第{level}级",
       defaultName: "初检",
     },
     validation: {
@@ -889,7 +947,7 @@ export default {
       removePlanTitle: "删除质量方案",
       removePlanContent: "确认删除“{name}”吗？删除后不可恢复。",
       removeLevelTitle: "删除质检层级",
-      removeLevelContent: "确认删除第 {level} 级吗？",
+      removeLevelContent: "确认删除第{level}级吗？",
     },
     feedback: {
       createSuccess: "质量方案新建成功",
@@ -1076,6 +1134,105 @@ export default {
         close: "关闭",
         save: "保存修改",
         create: "创建并检查配置",
+      },
+    },
+  },
+  sceneDashboard: {
+    hero: {
+      ariaLabel: "行业场景推荐",
+      previous: "上一个场景",
+      next: "下一个场景",
+    },
+    scenes: {
+      ariaLabel: "正在接入的场景列表",
+      imageAlt: "{title}场景图片",
+      comingSoon: "即将开放",
+      previous: "上一个场景",
+      next: "下一个场景",
+    },
+    capabilities: {
+      ariaLabel: "专业能力",
+      title: "专业能力",
+      subtitle: "覆盖复杂数据生产、模型后训练与质量治理",
+      searchPlaceholder: "搜索专业能力",
+      searchLabel: "搜索专业能力",
+      empty: "未找到匹配的专业能力",
+    },
+    actions: {
+      comingSoon: "即将开放",
+      enterScene: "进入场景",
+      enterCapability: "进入工作台",
+    },
+    messages: {
+      capabilityEntered: "已进入{title}能力介绍",
+      sceneComingSoon: "{title}场景暂未开通",
+      sceneEntered: "已进入{title}场景",
+    },
+  },
+  executiveDashboard: {
+    title: "数据总览",
+    badge: "商户管理洞视",
+    filters: {
+      ariaLabel: "数据筛选",
+      scope: "统计范围",
+      projectType: "项目类型",
+      period: "统计周期",
+      refresh: "刷新",
+    },
+    overview: {
+      title: "经营概览",
+      subtitle: "核心经营指标与项目生产规模",
+      projectTotal: "项目总数",
+      runningProjectTotal: "进行中项目",
+      dataTotal: "数据总量",
+      completedDataTotal: "已完成数据",
+      completionRate: "整体完成率",
+      modelLabelRate: "模型标注占比",
+    },
+    dataOverview: {
+      title: "数据概览",
+      subtitle: "人工与模型协同生产效率",
+      saltTitle: "SALT 智能数据生产",
+      metrics: {
+        manualSavingRate: "人工节省率",
+        cycleReductionRate: "周期缩短率",
+        modelTargetRate: "模型达标项目率",
+      },
+      composition: {
+        title: "全局数据生产构成（按最终标注来源）",
+        manual: "人工最终标注量",
+        model: "模型最终标注量",
+        progress: "整体生产进度",
+      },
+      trend: {
+        title: "数据生产趋势",
+        period: { day: "按日", week: "按周", month: "按月" },
+      },
+    },
+    projectOverview: {
+      title: "项目运行概览",
+      subtitle: "项目状态、进度与整体健康度",
+      healthTitle: "项目健康度",
+      statusTitle: "项目状态分布",
+      progressTitle: "项目进度分布",
+      total: "项目总数",
+      health: { normal: "正常进行", attention: "持续关注", risk: "风险预警" },
+      status: {
+        pending: "待启动",
+        running: "进行中",
+        paused: "已暂停",
+        completed: "已完成",
+        cancelled: "已取消",
+      },
+    },
+    riskOverview: {
+      title: "风险与待办",
+      subtitle: "需要管理者关注的异常与任务",
+      metrics: {
+        risk: "风险项目",
+        overdue: "超期项目",
+        dueSoon: "即将到期项目",
+        stale: "长期未收敛项目",
       },
     },
   },

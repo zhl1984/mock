@@ -2,57 +2,82 @@
 import { computed, ref, watch } from "vue";
 
 import { LinkOutlined } from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
-import type { LabelProperty } from "@/api/label";
-import { type AnnotationTool, useLabelToolStore } from "@/stores/label-tool";
-
 import {
-  createPropertyToolDraft,
-  normalizePropertyToolAssociations,
-  type PropertyToolDraftItem,
-  updatePropertyToolCode,
-} from "./label-property-tool-association";
+  saveLabelPropertyToolBindingsApi,
+  type LabelAttribute,
+} from "@/api/label";
+import type { AnnotationTool } from "@/api/development-config";
+import { useAnnotationToolStore } from "@/stores/annotation-tool";
+
+type PropertyToolDraftItem = {
+  toolCode: string;
+  checked: boolean;
+  toolPropertyCode?: string;
+};
 
 type PropertyToolRow = AnnotationTool & PropertyToolDraftItem;
 
 const props = defineProps<{
   open: boolean;
-  property: LabelProperty | undefined;
+  property: LabelAttribute | undefined;
+  labelId: number;
 }>();
-const emit = defineEmits<{ "update:open": [value: boolean] }>();
+const emit = defineEmits<{
+  "update:open": [value: boolean];
+  saved: [];
+}>();
 const { t } = useI18n();
-const toolStore = useLabelToolStore();
 const draft = ref<PropertyToolDraftItem[]>([]);
+const annotationToolStore = useAnnotationToolStore();
 
+/** 组件创建时加载固定工具列表；组件由 v-if 控制，仅在打开弹窗时创建。 */
 // 工具定义与草稿按 value 合并，模板无需执行查找或类型兼容逻辑。
 const toolRows = computed<PropertyToolRow[]>(() =>
-  toolStore.tools.map((tool) => ({
+  annotationToolStore.tools.map((tool) => ({
     ...tool,
-    ...(draft.value.find((item) => item.toolValue === tool.value) ?? {
-      toolValue: tool.value,
+    toolProperties: tool.toolProperties,
+    ...(draft.value.find((item) => item.toolCode === tool.toolCode) ?? {
+      toolCode: tool.toolCode,
       checked: false,
     }),
   })),
 );
 
+function createDraft(): PropertyToolDraftItem[] {
+  const saved = props.property?.toolBindings ?? [];
+  return annotationToolStore.tools.map((tool) => {
+    const binding = saved.find(
+      (item) =>
+        item.toolCode === tool.toolCode &&
+        tool.toolProperties.some(
+          (property) => property.code === item.toolPropertyCode,
+        ),
+    );
+    return {
+      toolCode: tool.toolCode,
+      checked: Boolean(binding),
+      toolPropertyCode: binding?.toolPropertyCode,
+    };
+  });
+}
+
 /** 根据当前属性重新创建完整工具草稿，避免不同属性共享临时状态。 */
 watch(
-  () => [props.open, props.property?.id] as const,
+  () => [props.open, props.property?.id, annotationToolStore.tools] as const,
   ([open, propertyId]) => {
     if (!open || propertyId === undefined) return;
-    draft.value = createPropertyToolDraft(
-      toolStore.tools,
-      toolStore.getPropertyAssociations(propertyId),
-    );
+    draft.value = createDraft();
   },
   { immediate: true },
 );
 
 /** 更新工具勾选状态；取消勾选时由草稿函数同步清除工具属性。 */
-function handleToolChecked(toolValue: string): void {
+function handleToolChecked(toolCode: string): void {
   draft.value = draft.value.map((item) =>
-    item.toolValue === toolValue
+    item.toolCode === toolCode
       ? {
           ...item,
           checked: !item.checked,
@@ -63,11 +88,14 @@ function handleToolChecked(toolValue: string): void {
 }
 
 /** 接收 Select 的宽泛值，并仅保留有效字符串工具属性编码。 */
-function handleToolPropertyChange(toolValue: string, value: unknown): void {
-  draft.value = updatePropertyToolCode(
-    draft.value,
-    toolValue,
-    typeof value === "string" ? value : undefined,
+function handleToolPropertyChange(toolCode: string, value: unknown): void {
+  draft.value = draft.value.map((item) =>
+    item.toolCode === toolCode
+      ? {
+          ...item,
+          toolPropertyCode: typeof value === "string" ? value : undefined,
+        }
+      : item,
   );
 }
 
@@ -77,44 +105,47 @@ function handleCancel(): void {
 }
 
 /** 过滤不完整关联后整体保存当前标签属性的工具配置。 */
-function handleSubmit(): void {
+async function handleSubmit(): Promise<void> {
   if (props.property) {
-    toolStore.setPropertyAssociations(
-      props.property.id,
-      normalizePropertyToolAssociations(toolStore.tools, draft.value),
-    );
+    const bindings = annotationToolStore.tools.flatMap((tool) => {
+      const item = draft.value.find(
+        (draftItem) => draftItem.toolCode === tool.toolCode,
+      );
+      const property = tool.toolProperties.find(
+        (candidate) => candidate.code === item?.toolPropertyCode,
+      );
+      return item?.checked && property
+        ? [
+            {
+              toolId: tool.toolId,
+              toolCode: tool.toolCode,
+              toolName: tool.toolName,
+              toolDescription: null,
+              toolPropertyCode: property.code,
+              toolPropertyName: property.name,
+              toolPropertyType: property.type,
+            },
+          ]
+        : [];
+    });
+    try {
+      await saveLabelPropertyToolBindingsApi(
+        props.labelId,
+        props.property.id,
+        bindings,
+      );
+      emit("saved");
+      message.success(t("labelManagement.tools.feedback.success"));
+    } catch (error: unknown) {
+      message.error(
+        error instanceof Error && error.message
+          ? error.message
+          : t("labelManagement.tools.feedback.error"),
+      );
+      throw error;
+    }
   }
   emit("update:open", false);
-}
-
-/** 将工具标识转换为现有国际化定义使用的驼峰键。 */
-function getToolTextKey(
-  toolValue: string,
-  field: "name" | "description",
-): string {
-  const key =
-    toolValue === "lung_segmentation" ? "lungSegmentation" : toolValue;
-  return `labelManagement.tools.definitions.${key}.${field}`;
-}
-
-// 工具属性编码与语言包键集中维护，避免模板内嵌套条件转换。
-const toolPropertyTextKeys: Record<string, string> = {
-  region: "region",
-  long_diameter: "longDiameter",
-  short_diameter: "shortDiameter",
-  outline: "outline",
-  volume: "volume",
-  segmentation: "segmentation",
-  long_line: "longLine",
-  short_line: "shortLine",
-  distance: "distance",
-  segment_name: "segmentName",
-  lobe: "lobe",
-};
-
-/** 返回工具属性的国际化键，未知编码保留原值以支持后续定义。 */
-function getToolPropertyTextKey(code: string): string {
-  return `labelManagement.tools.properties.${toolPropertyTextKeys[code] ?? code}`;
 }
 </script>
 
@@ -135,7 +166,9 @@ function getToolPropertyTextKey(code: string): string {
           <div class="font-xl">{{ t("labelManagement.tools.title") }}</div>
           <p class="lptam-description font-sm">
             {{
-              t("labelManagement.tools.description", { name: property?.name })
+              t("labelManagement.tools.description", {
+                name: property?.attributeName,
+              })
             }}
           </p>
         </div>
@@ -152,39 +185,34 @@ function getToolPropertyTextKey(code: string): string {
     <div class="lptam-tools">
       <article
         v-for="tool in toolRows"
-        :key="tool.value"
+        :key="tool.toolCode"
         class="lptam-tool-row"
         :class="tool.checked ? 'checked' : ''"
       >
         <a-checkbox
           :checked="tool.checked"
-          @change="handleToolChecked(tool.toolValue)"
+          @change="handleToolChecked(tool.toolCode)"
         />
         <div
           class="lptam-tool-info pointer"
-          @click="handleToolChecked(tool.toolValue)"
+          @click="handleToolChecked(tool.toolCode)"
         >
-          <strong class="font-base">{{
-            t(getToolTextKey(tool.value, "name"))
-          }}</strong>
-          <span class="font-xs">{{
-            t(getToolTextKey(tool.value, "description"))
-          }}</span>
+          <strong class="font-base">{{ tool.toolName }}</strong>
         </div>
         <a-select
           class="lptam-tool-select"
-          :data-tool-value="tool.value"
+          :data-tool-value="tool.toolCode"
           :value="tool.toolPropertyCode"
-          :disabled="!tool.checked || tool.properties.length === 0"
+          :disabled="!tool.checked || tool.toolProperties.length === 0"
           :placeholder="t('labelManagement.tools.propertyPlaceholder')"
-          @change="handleToolPropertyChange(tool.value, $event)"
+          @change="handleToolPropertyChange(tool.toolCode, $event)"
         >
           <a-select-option
-            v-for="toolProperty in tool.properties"
+            v-for="toolProperty in tool.toolProperties"
             :key="toolProperty.code"
             :value="toolProperty.code"
           >
-            {{ t(getToolPropertyTextKey(toolProperty.code)) }}
+            {{ toolProperty.name }}
           </a-select-option>
         </a-select>
       </article>
@@ -221,7 +249,7 @@ function getToolPropertyTextKey(code: string): string {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-height: max(480px, 80vh);
+    max-height: max(480px, 60vh);
     overflow-y: auto;
   }
 
@@ -230,7 +258,6 @@ function getToolPropertyTextKey(code: string): string {
     grid-template-columns: 22px minmax(0, 1fr) minmax(240px, 340px);
     gap: 16px;
     align-items: center;
-    min-height: 78px;
     padding: 14px 16px;
     border: 1px solid var(--dm-border-2);
     border-radius: 8px;

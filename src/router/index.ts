@@ -11,7 +11,7 @@ import type { MemberInfo } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import {
   ApartmentOutlined,
-  // AppstoreOutlined,
+  AppstoreAddOutlined,
   CheckCircleOutlined,
   CodeOutlined,
   DatabaseOutlined,
@@ -183,7 +183,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.modelConfig",
       groupKey: "navigation.groups.configuration",
@@ -199,7 +199,6 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.labelManagement",
       groupKey: "navigation.groups.configuration",
@@ -230,7 +229,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.qualityPlan",
       groupKey: "navigation.groups.configuration",
@@ -269,6 +268,42 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 40,
       order: 10,
       icon: TeamOutlined,
+    },
+  },
+  {
+    path: "/scene-dashboard",
+    name: "scene-dashboard",
+    component: () => import("@/views/scene-dashboard/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      developing: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.sceneDashboard",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 70,
+      icon: AppstoreAddOutlined,
+    },
+  },
+  {
+    path: "/executive-dashboard",
+    name: "executive-dashboard",
+    component: () => import("@/views/executive-dashboard/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      developing: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.executiveDashboard",
+      groupKey: "navigation.groups.overview",
+      groupOrder: 10,
+      order: 1,
+      icon: AppstoreAddOutlined,
     },
   },
 ];
@@ -352,7 +387,17 @@ export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
 
   return businessRoutes
     .filter((route) => {
-      const requiredKeys = route.meta?.permissionKeys ?? [String(route.name)];
+      // 场景看板当前仅由前端放行，后续接入后端权限时再移除此例外。
+      const requiredKeys = ["scene-dashboard", "executive-dashboard"].includes(
+        String(route.name),
+      )
+        ? []
+        : (route.meta?.permissionKeys ?? [String(route.name)]);
+      if (
+        ["scene-dashboard", "executive-dashboard"].includes(String(route.name))
+      ) {
+        return true;
+      }
       return requiredKeys.some((key) => permissionKeys.has(key));
     })
     .sort((routeA, routeB) => {

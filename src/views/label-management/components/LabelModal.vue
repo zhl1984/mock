@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 
 import {
   createLabelTreeNodeApi,
+  type LabelTreeNode,
   type LabelTreeLeafNode,
   updateLabelTreeNodeApi,
 } from "@/api/label";
@@ -40,6 +41,16 @@ const { t } = useI18n();
 const labelStore = useLabelStore();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+
+/** 优先提取接口返回的业务错误文案，缺失时回退到模块提示。 */
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** 确认接口返回节点为标签节点后再触发 saved 事件。 */
+function isLabelNode(node: LabelTreeNode): node is LabelTreeLeafNode {
+  return node.nodeType === "LABEL";
+}
 const isEditMode = computed(() => props.mode === "edit");
 const copyKey = computed(() =>
   isEditMode.value
@@ -126,13 +137,13 @@ async function handleSubmit(): Promise<void> {
     const saved =
       isEditMode.value && props.nodeId !== null
         ? await updateLabelTreeNodeApi(
-            props.nodeId,
+            Number(props.nodeId),
             buildLabelUpdate(formModel),
           )
         : await createLabelTreeNodeApi(buildCreateLabelInput(formModel));
 
     // 标签弹窗只接受标签返回值，防止接口类型或实现意外偏移。
-    if (saved.type !== "label") {
+    if (!isLabelNode(saved)) {
       throw new Error("Expected saved label");
     }
 
@@ -144,7 +155,9 @@ async function handleSubmit(): Promise<void> {
   } catch (error: unknown) {
     // 字段错误由表单展示，接口或返回类型异常使用全局反馈。
     if (!(error && typeof error === "object" && "errorFields" in error)) {
-      message.error(t(`${copyKey.value}.feedback.error`));
+      message.error(
+        getErrorMessage(error, t(`${copyKey.value}.feedback.error`)),
+      );
     }
   } finally {
     submitting.value = false;
@@ -211,6 +224,7 @@ watch(
       </a-form-item>
 
       <a-form-item
+        class="hidden"
         :label="t('labelManagement.createLabel.fields.parent')"
         name="parentPath"
       >

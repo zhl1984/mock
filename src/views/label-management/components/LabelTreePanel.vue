@@ -12,7 +12,7 @@ import {
 } from "@/api/label";
 import { type LabelTreeStoreNode, useLabelStore } from "@/stores/label";
 import { throttle } from "@/utils/lodash";
-import { deepFilter } from "@/utils/tree";
+import { deepFilter, deepMap } from "@/utils/tree";
 
 import type { LabelModalMode } from "./create-label-group";
 import LabelGroupModal from "./LabelGroupModal.vue";
@@ -20,6 +20,7 @@ import LabelModal from "./LabelModal.vue";
 import LabelTreeNode from "./LabelTreeNode.vue";
 
 type LabelNodeId = string | number;
+type LabelTreeDisplayNode = LabelTreeStoreNode & { count: number };
 
 const emit = defineEmits<{
   select: [id: LabelNodeId | null];
@@ -32,7 +33,7 @@ const expandedKeys = ref<LabelNodeId[]>([]);
 const selectedKeys = ref<LabelNodeId[]>([]);
 const expandedKeysBeforeSearch = ref<LabelNodeId[]>([]);
 const loadFailed = ref(false);
-const currentTreeData = shallowRef(labelStore.tree);
+const currentTreeData = shallowRef<LabelTreeDisplayNode[]>([]);
 const groupModalVisible = ref(false);
 const labelModalVisible = ref(false);
 const groupModalMode = ref<LabelModalMode>("create");
@@ -44,18 +45,35 @@ const canCreateLabel = computed(() => {
   return selectedId !== undefined && labelStore.mapping.has(selectedId);
 });
 
+const labelTreeData = computed(() => {
+  const countMap = new Map<number, number>();
+  return deepMap(labelStore.tree, (item) => {
+    const parentId = item?.parentId;
+    const node: LabelTreeDisplayNode = {
+      ...item,
+      count: item.nodeType === "GROUP" ? (countMap.get(item.id) ?? 0) : 1,
+    };
+    // parentId === 0 是根节点；沿递归遍历累计分组下的节点数量。
+    if (parentId) {
+      countMap.set(parentId, (countMap.get(parentId) ?? 0) + node.count);
+    }
+
+    return node;
+  });
+});
+
 /** 节流过滤标签树，并在过滤回调中同步收集需要展开的分组。 */
 const updateTreeData = throttle((value: string) => {
   const text = value.trim().toLocaleLowerCase("zh-CN");
 
   if (!text) {
-    currentTreeData.value = labelStore.tree;
+    currentTreeData.value = labelTreeData.value;
     expandedKeys.value = [...expandedKeysBeforeSearch.value];
     return;
   }
 
   const nextExpandedKeys: LabelNodeId[] = [];
-  currentTreeData.value = deepFilter(labelStore.tree, (item) => {
+  currentTreeData.value = deepFilter(labelTreeData.value, (item) => {
     const matches = item.nodeName.toLocaleLowerCase("zh-CN").includes(text);
     const keepNode =
       item.nodeType === "LABEL"
@@ -153,12 +171,12 @@ function handleEditNode(node: LabelTreeStoreNode): void {
 /** 弹窗刷新 store 后，同步搜索、展开和选中状态。 */
 function handleGroupSaved(node: LabelGroupTreeNode): void {
   keyword.value = "";
-  currentTreeData.value = labelStore.tree;
+  currentTreeData.value = labelTreeData.value;
   const savedPath = labelStore.mapping.get(node.id)?.path;
-  const parentId = "parentId" in node ? node.parentId : node.pid;
+  const parentId = node.parentId;
   const parentPath = savedPath
     ? savedPath.slice(0, -1)
-    : parentId === 0 || parentId === null
+    : parentId === 0
       ? []
       : (labelStore.mapping.get(parentId)?.path ?? []);
 
@@ -172,12 +190,12 @@ function handleGroupSaved(node: LabelGroupTreeNode): void {
 /** 弹窗刷新 store 后，展开所属分组并选中保存后的标签。 */
 function handleLabelSaved(node: LabelTreeLeafNode): void {
   keyword.value = "";
-  currentTreeData.value = labelStore.tree;
+  currentTreeData.value = labelTreeData.value;
   const savedPath = labelStore.mapping.get(node.id)?.path;
-  const parentId = "parentId" in node ? node.parentId : node.pid;
+  const parentId = node.parentId;
   const parentPath = savedPath
     ? savedPath.slice(0, -1)
-    : parentId === 0 || parentId === null
+    : parentId === 0
       ? []
       : (labelStore.mapping.get(parentId)?.path ?? []);
 
@@ -199,11 +217,21 @@ function containsDescendantLabel(node: LabelTreeStoreNode): boolean {
 
 /** 删除节点并刷新树；搜索状态下重新应用当前关键字。 */
 async function deleteNode(node: LabelTreeStoreNode): Promise<void> {
-  await deleteLabelTreeNodeApi(node.id);
-  await labelStore.refresh();
+  try {
+    await deleteLabelTreeNodeApi(Number(node.id));
+    await labelStore.refresh();
 
-  if (keyword.value.trim()) {
-    updateTreeData(keyword.value);
+    if (keyword.value.trim()) {
+      updateTreeData(keyword.value);
+    }
+  } catch (error: unknown) {
+    // API 层已保留后端业务 message；缺失时使用删除节点的通用提示。
+    message.error(
+      error instanceof Error && error.message
+        ? error.message
+        : t("labelManagement.feedback.detailFailed"),
+    );
+    throw error;
   }
 }
 
@@ -218,7 +246,7 @@ function handleDeleteNode(node: LabelTreeStoreNode): void {
 
   // 纯分组子树不包含业务标签，按确认规则直接级联清理。
   if (node.nodeType === "GROUP" && (node.children?.length ?? 0) > 0) {
-    void deleteNode(node);
+    void deleteNode(node).catch(() => undefined);
     return;
   }
 
@@ -246,9 +274,9 @@ function handleDeleteNode(node: LabelTreeStoreNode): void {
 
 watch(
   [() => labelStore.tree, () => labelStore.mapping],
-  ([tree]) => {
+  ([_tree]) => {
     if (!keyword.value.trim()) {
-      currentTreeData.value = tree;
+      currentTreeData.value = labelTreeData.value;
     }
 
     const currentId = selectedKeys.value[0];
@@ -357,6 +385,7 @@ onBeforeUnmount(() => updateTreeData.cancel());
           <LabelTreeNode
             :expanded="Boolean(node.expanded)"
             :node="node"
+            :count="node.count"
             @delete="handleDeleteNode"
             @edit="handleEditNode"
           />
@@ -493,7 +522,7 @@ onBeforeUnmount(() => updateTreeData.cancel());
   @node-height: 60px;
   :deep(.ltp-tree) {
     height: 100%;
-    overflow: hidden;
+    overflow-y: auto;
     background: transparent;
 
     .ant-tree-treenode {

@@ -1,4 +1,4 @@
-import type { LabelProperty, LabelPropertyType } from "@/api/label";
+import type { LabelAttribute, LabelAttributeValueType } from "@/api/label";
 import type {
   RuleConditionGroup,
   RuleLogic,
@@ -31,7 +31,7 @@ export function createConditionGroup(): ConditionFormGroup {
 /** 创建或重置条件项，操作符固定恢复为等于。 */
 export function resetConditionItem(
   labelAttributeId?: string | number,
-  propertyType?: LabelPropertyType,
+  propertyType?: LabelAttributeValueType,
 ): ConditionFormItem {
   return {
     labelAttributeId,
@@ -44,17 +44,18 @@ export function resetConditionItem(
 
 /** 根据标签属性类型创建供对应值控件使用的可辨识表单模型。 */
 export function createConditionValueModel(
-  propertyType: LabelPropertyType,
+  propertyType: LabelAttributeValueType,
 ): ConditionValueModel {
-  return { kind: propertyType, value: undefined } as ConditionValueModel;
+  const kind = propertyType.toLowerCase() as ConditionValueModel["kind"];
+  return { kind, value: undefined } as ConditionValueModel;
 }
 
 /** 将接口布尔值转换为选择框使用的字符串值，其他类型保持原值。 */
 function normalizeRuleValue(
   value: RuleValue,
-  propertyType: LabelPropertyType,
+  propertyType: LabelAttributeValueType,
 ): ConditionValueModel["value"] {
-  if (propertyType !== "boolean") return value as ConditionValueModel["value"];
+  if (propertyType !== "BOOLEAN") return value as ConditionValueModel["value"];
   if (Array.isArray(value))
     return value.map((item) => String(item)) as Array<"true" | "false">;
   return String(value) as "true" | "false";
@@ -63,7 +64,7 @@ function normalizeRuleValue(
 /** 将接口条件组转换为按标签属性类型区分的 UI 表单模型。 */
 export function createConditionGroupFromRule(
   group: RuleConditionGroup,
-  properties: readonly LabelProperty[],
+  properties: readonly LabelAttribute[],
 ): ConditionFormGroup {
   return {
     logic: group.logic,
@@ -75,8 +76,8 @@ export function createConditionGroupFromRule(
         labelAttributeId: condition.labelAttributeId,
         operator: condition.operator,
         valueModel: {
-          kind: property.type,
-          value: normalizeRuleValue(condition.value, property.type),
+          kind: property.config.valueType.toLowerCase(),
+          value: normalizeRuleValue(condition.value, property.config.valueType),
         } as ConditionValueModel,
       };
     }),

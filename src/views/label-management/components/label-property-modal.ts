@@ -1,12 +1,24 @@
 import type {
-  LabelProperty,
-  LabelPropertyInput,
-  LabelPropertyOption,
-  LabelPropertyType,
-  LabelPropertyUpdate,
+  LabelAttribute,
+  LabelAttributeInput,
+  LabelAttributeValueType,
+  LabelAttributeOption,
 } from "@/api/label";
 
 export type LabelPropertyModalMode = "create" | "edit";
+export type LabelPropertyFormType =
+  | "number"
+  | "text"
+  | "date"
+  | "boolean"
+  | "enum"
+  | "json";
+export type LabelPropertyFormOption = {
+  value: string;
+  label: string;
+  description?: string;
+};
+
 type BaseForm = {
   name: string;
   description: string;
@@ -14,6 +26,7 @@ type BaseForm = {
   readonly: boolean;
   required: boolean;
 };
+
 export type LabelPropertyForm =
   | (BaseForm & {
       type: "number";
@@ -37,8 +50,8 @@ export type LabelPropertyForm =
     })
   | (BaseForm & {
       type: "enum";
-      defaultValue?: string | number | Array<string | number>;
-      options: LabelPropertyOption[];
+      defaultValue?: string | string[];
+      options: LabelPropertyFormOption[];
       optionsMultiple: boolean;
     })
   | (BaseForm & {
@@ -50,91 +63,133 @@ export type LabelPropertyForm =
       optionsMultiple: false;
     });
 
-/** 创建按类型收窄的独立表单。 */
-export function createPropertyForm(
-  property?: LabelProperty,
-): LabelPropertyForm {
-  const base = {
-    name: property?.name ?? "",
-    description: property?.description ?? "",
-    unit: property?.unit ?? "",
-    readonly: property?.readonly ?? false,
-    required: property?.required ?? false,
+const FORM_TYPE_FROM_API: Record<
+  LabelAttributeValueType,
+  LabelPropertyFormType
+> = {
+  NUMBER: "number",
+  TEXT: "text",
+  DATE: "date",
+  BOOLEAN: "boolean",
+  ENUM: "enum",
+  JSON: "json",
+};
+
+const FORM_TYPE_TO_API: Record<LabelPropertyFormType, LabelAttributeValueType> =
+  {
+    number: "NUMBER",
+    text: "TEXT",
+    date: "DATE",
+    boolean: "BOOLEAN",
+    enum: "ENUM",
+    json: "JSON",
   };
-  if (property?.type === "number")
+
+/** 将接口枚举值转换为弹窗编辑行，表单字段不进入 API 数据模型。 */
+function createFormOptions(
+  options?: LabelAttributeOption[],
+): LabelPropertyFormOption[] {
+  if (!options?.length) {
+    return [{ label: "", value: "", description: "" }];
+  }
+
+  return options.map((option) => ({
+    value: option.value,
+    label: option.label,
+    description: option.description ?? "",
+  }));
+}
+
+/** 创建按值类型收窄的独立表单，并从后端嵌套字段回填。 */
+export function createPropertyForm(
+  property?: LabelAttribute,
+): LabelPropertyForm {
+  const type = property
+    ? FORM_TYPE_FROM_API[property.config.valueType]
+    : "text";
+  const constraint = property?.config.constraint ?? {};
+  const defaultValue = property?.config.defaultValue;
+  const base = {
+    name: property?.attributeName ?? "",
+    description: property?.attributeDescription ?? "",
+    unit: constraint.unit ?? "",
+    readonly: property?.config.readOnly ?? false,
+    required: property?.config.required ?? false,
+  };
+
+  if (type === "number") {
     return {
       ...base,
-      type: "number",
-      defaultValue:
-        typeof property.defaultValue === "number"
-          ? property.defaultValue
-          : undefined,
-      min: property.min,
-      max: property.max,
+      type,
+      defaultValue: typeof defaultValue === "number" ? defaultValue : undefined,
+      min: constraint.min ?? undefined,
+      max: constraint.max ?? undefined,
       options: [],
       optionsMultiple: false,
     };
-  if (property?.type === "boolean")
+  }
+
+  if (type === "boolean") {
     return {
       ...base,
-      type: "boolean",
+      type,
       defaultValue:
-        typeof property.defaultValue === "boolean"
-          ? property.defaultValue
-          : undefined,
+        typeof defaultValue === "boolean" ? defaultValue : undefined,
       options: [],
       optionsMultiple: false,
     };
-  if (property?.type === "enum")
+  }
+
+  if (type === "enum") {
+    const enumDefault = Array.isArray(defaultValue)
+      ? defaultValue.filter((item): item is string => typeof item === "string")
+      : typeof defaultValue === "string"
+        ? defaultValue
+        : undefined;
     return {
       ...base,
-      type: "enum",
-      defaultValue: Array.isArray(property.defaultValue)
-        ? [...property.defaultValue]
-        : typeof property.defaultValue === "string" ||
-            typeof property.defaultValue === "number"
-          ? property.defaultValue
-          : undefined,
-      options: property.options?.map((item) => ({ ...item })) || [
-        { label: "", value: "", description: "" },
-      ],
-      optionsMultiple: property.optionsMultiple ?? false,
+      type,
+      defaultValue: enumDefault,
+      options: createFormOptions(constraint.options),
+      optionsMultiple: Array.isArray(defaultValue),
     };
-  if (property?.type === "json")
+  }
+
+  if (type === "json") {
     return {
       ...base,
-      type: "json",
+      type,
       defaultValue: undefined,
       unit: "",
-      readonly: true,
+      readonly: false,
       options: [],
       optionsMultiple: false,
     };
+  }
+
   return {
     ...base,
-    type: property?.type ?? "text",
-    defaultValue:
-      typeof property?.defaultValue === "string"
-        ? property.defaultValue
-        : undefined,
+    type,
+    defaultValue: typeof defaultValue === "string" ? defaultValue : undefined,
     options: [],
     optionsMultiple: false,
   };
 }
 
-/** 切换类型并清空旧类型专属字段。 */
+/** 切换值类型并清空旧类型专属字段。 */
 export function changePropertyType(
-  _form: LabelPropertyForm,
-  type: LabelPropertyType,
+  form: LabelPropertyForm,
+  type: LabelPropertyFormType,
 ): LabelPropertyForm {
   const base = {
-    name: _form.name,
-    description: _form.description,
+    name: form.name,
+    description: form.description,
     unit: "",
-    readonly: _form.readonly,
-    required: _form.required,
+    readonly: form.readonly,
+    required: form.required,
   };
-  if (type === "number")
+
+  if (type === "number") {
     return {
       ...base,
       type,
@@ -144,7 +199,9 @@ export function changePropertyType(
       options: [],
       optionsMultiple: false,
     };
-  if (type === "boolean")
+  }
+
+  if (type === "boolean") {
     return {
       ...base,
       type,
@@ -152,7 +209,9 @@ export function changePropertyType(
       options: [],
       optionsMultiple: false,
     };
-  if (type === "enum")
+  }
+
+  if (type === "enum") {
     return {
       ...base,
       type,
@@ -160,7 +219,9 @@ export function changePropertyType(
       options: [{ label: "", value: "", description: "" }],
       optionsMultiple: false,
     };
-  if (type === "json")
+  }
+
+  if (type === "json") {
     return {
       ...base,
       type,
@@ -169,6 +230,8 @@ export function changePropertyType(
       options: [],
       optionsMultiple: false,
     };
+  }
+
   return {
     ...base,
     type,
@@ -178,39 +241,59 @@ export function changePropertyType(
   };
 }
 
-/** 转换为 API 新增参数。 */
-export function buildLabelPropertyInput(
-  form: LabelPropertyForm,
-  labelId: string | number,
-): LabelPropertyInput {
-  return {
-    ...form,
-    labelId,
-    defaultValue: form.defaultValue ?? null,
-    options: form.options.map((item) => ({ ...item })),
-  } as LabelPropertyInput;
+/** 过滤完整枚举行，生成接口 constraint.options 的原始值数组。 */
+function buildEnumOptions(options: LabelPropertyFormOption[]): LabelPropertyFormOption[] {
+  return options.filter((option) => {
+    const value = String(option.value ?? "").trim();
+    const label = String(option.label ?? "").trim();
+    return Boolean(value && label);
+  });
 }
 
-/** 转换为 API 编辑参数。 */
+/** 将弹窗表单转换为接口文档定义的完整属性请求体。 */
+export function buildLabelPropertyInput(
+  form: LabelPropertyForm,
+): LabelAttributeInput {
+  const constraint =
+    form.type === "number"
+      ? {
+          min: form.min ?? null,
+          max: form.max ?? null,
+          unit: form.unit || null,
+        }
+      : form.type === "enum"
+        ? { options: buildEnumOptions(form.options) }
+        : {};
+
+  return {
+    attributeName: form.name.trim(),
+    attributeDescription: form.description.trim() || null,
+    config: {
+      valueType: FORM_TYPE_TO_API[form.type],
+      defaultValue: form.type === "json" ? null : (form.defaultValue ?? null),
+      readOnly: form.type === "json" ? false : form.readonly,
+      required: form.required,
+      constraint,
+    },
+  };
+}
+
+/** 更新与创建使用同一完整请求体，避免编辑接口产生部分字段。 */
 export function buildLabelPropertyUpdate(
   form: LabelPropertyForm,
-): LabelPropertyUpdate {
-  return {
-    ...form,
-    defaultValue: form.defaultValue ?? null,
-    options: form.options.map((item) => ({ ...item })),
-  } as LabelPropertyUpdate;
+): LabelAttributeInput {
+  return buildLabelPropertyInput(form);
 }
 
 /** 过滤枚举默认值，仅保留当前枚举项中仍然存在的值。 */
 export function normalizeEnumDefaultValue(
-  value: string | number | Array<string | number> | undefined,
-  options: readonly LabelPropertyOption[],
+  value: string | string[] | undefined,
+  options: readonly LabelPropertyFormOption[],
   multiple: boolean,
-): string | number | Array<string | number> | undefined {
+): string | string[] | undefined {
   const validValues = new Set(
     options.flatMap((option) =>
-      option.value === undefined || option.value === "" ? [] : [option.value],
+      option.value === "" ? [] : [option.value],
     ),
   );
   if (multiple) {

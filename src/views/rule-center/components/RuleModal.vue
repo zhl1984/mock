@@ -9,7 +9,7 @@ import {
   type RuleInput,
   type RuleType,
 } from "@/api/rule";
-import { getLabelDetailApi, type LabelProperty } from "@/api/label";
+import { getLabelDetailApi, type LabelAttribute } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
 import { deepMap } from "@/utils/tree";
 import RuleConditionPanel from "./RuleConditionPanel.vue";
@@ -33,12 +33,13 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const labelStore = useLabelStore();
-const properties = ref<LabelProperty[]>([]);
+const properties = ref<LabelAttribute[]>([]);
 const whileGroup = ref<ConditionFormGroup>(createConditionGroup());
 const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
 const whileInvalid = ref(false);
 const thenInvalid = ref(false);
 const submitting = ref(false);
+const formRef = ref();
 const labelTreeRenderKey = ref(0);
 const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
 const form = reactive({
@@ -93,9 +94,7 @@ async function resetForm(): Promise<void> {
 
   const labelPath = labelStore.mapping.get(props.rule.labelId)?.path ?? [];
   defaultExpandedLabelKeys.value = labelPath.slice(0, -1);
-  const propertyResponse = await getLabelDetailApi(props.rule.labelId);
-  if (propertyResponse.code !== "0") throw new Error(propertyResponse.message);
-  properties.value = propertyResponse.data ?? [];
+  properties.value = (await getLabelDetailApi(props.rule.labelId)).attributes;
   thenGroup.value = createConditionGroupFromRule(
     props.rule.ruleContent.then,
     properties.value,
@@ -122,9 +121,7 @@ async function handleLabelChange(labelId?: string | number): Promise<void> {
     properties.value = [];
     return;
   }
-  const propertyResponse = await getLabelDetailApi(labelId);
-  if (propertyResponse.code !== "0") throw new Error(propertyResponse.message);
-  properties.value = propertyResponse.data ?? [];
+  properties.value = (await getLabelDetailApi(Number(labelId))).attributes;
 }
 
 /** 保存前校验可见面板至少存在一条完整条件。 */
@@ -155,6 +152,11 @@ function normalizeSubmitValue(
 
 /** 校验并提交新增或编辑规则，成功后通知页面刷新列表。 */
 async function handleSubmit(): Promise<void> {
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
   whileInvalid.value =
     form.ruleType === "WHILE_THEN" && !isConditionGroupValid(whileGroup.value);
   thenInvalid.value = !isConditionGroupValid(thenGroup.value);
@@ -224,8 +226,8 @@ watch(
 
       <div class="rcm-top-grid">
         <a-card class="rcm-basic-card" :bordered="false">
-          <a-form layout="vertical">
-            <a-form-item :label="t('ruleCenter.modal.fields.name')" required>
+          <a-form ref="formRef" :model="form" layout="vertical">
+            <a-form-item :label="t('ruleCenter.modal.fields.name')" name="ruleName" :rules="[{ required: true, whitespace: true, message: t('ruleCenter.modal.validation.name') }]">
               <a-input
                 v-model:value="form.ruleName"
                 :disabled="readonly"

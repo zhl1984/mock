@@ -27,7 +27,6 @@ const memberModalOpen = ref(false);
 const groupModalOpen = ref(false);
 const detailModalOpen = ref(false);
 const selectedMember = ref<MemberRecord | null>(null);
-const memberCount = ref(0);
 const memberRefreshKey = ref(0);
 const groupRefreshKey = ref(0);
 
@@ -61,7 +60,11 @@ async function handleSubmitMember(form: MemberForm): Promise<void> {
     memberModalOpen.value = false;
     memberRefreshKey.value += 1;
   } catch (error: unknown) {
-    message.error(error instanceof Error ? error.message : t("memberManagement.feedback.operationFailed"));
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("memberManagement.feedback.operationFailed"),
+    );
   }
 }
 
@@ -84,7 +87,11 @@ async function handleSubmitGroup(form: AddGroupForm): Promise<void> {
     groupRefreshKey.value += 1;
     message.success(t("memberManagement.feedback.groupSaved"));
   } catch (error: unknown) {
-    message.error(error instanceof Error ? error.message : t("memberManagement.feedback.operationFailed"));
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("memberManagement.feedback.operationFailed"),
+    );
   }
 }
 
@@ -102,9 +109,6 @@ function handleOpenMemberDetail(member: MemberRecord): void {
         <div class="eyebrow">{{ t("memberManagement.eyebrow") }}</div>
         <div class="title-row">
           <h1>{{ t("memberManagement.title") }}</h1>
-          <a-tag color="blue">{{
-            t("memberManagement.memberCount", { count: memberCount })
-          }}</a-tag>
         </div>
         <p>{{ t("memberManagement.description") }}</p>
       </div>
@@ -137,7 +141,6 @@ function handleOpenMemberDetail(member: MemberRecord): void {
       v-if="activeTab === 'members'"
       @role-change="activeRole = $event"
       @detail="handleOpenMemberDetail"
-      @member-count="memberCount = $event"
     />
     <WorkGroupsPanel v-else :refresh-key="groupRefreshKey" />
     <MemberModal

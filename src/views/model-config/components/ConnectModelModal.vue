@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { FormInstance } from "ant-design-vue";
+import { message, type FormInstance } from "ant-design-vue";
 import {
-  CheckOutlined,
   DeleteOutlined,
+  ApiOutlined,
   PlusOutlined,
   RightOutlined,
 } from "@ant-design/icons-vue";
+import {
+  getLabelTreeNodeListApi,
+  type LabelTreeNode as BackendLabelTreeNode,
+} from "@/api/label";
+import { getAssociatedModelLabelIdsApi } from "@/api/model-config";
 
-interface OutputLabel {
+export interface OutputLabel {
   code: string;
   related: string;
-  relatedKey?: string;
+  relatedKey?: number;
 }
 type LabelTreeNode = {
   children?: LabelTreeNode[];
-  key: string;
+  key: number;
   selectable?: boolean;
+  disabled?: boolean;
   title: string;
 };
 export interface ConnectModelForm {
@@ -29,7 +35,10 @@ export interface ConnectModelForm {
   supportsIteration: boolean;
 }
 
-const props = defineProps<{ open: boolean }>();
+const props = withDefaults(
+  defineProps<{ open: boolean; submitting?: boolean }>(),
+  { submitting: false },
+);
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
   (event: "submit", value: ConnectModelForm): void;
@@ -42,54 +51,66 @@ const form = reactive<ConnectModelForm>({
   endpoint: "",
   apiKey: "",
   supportsIteration: false,
-  labels: [{ code: "", related: "", relatedKey: "" }],
+  labels: [{ code: "", related: "" }],
 });
 const expandedLabelIndex = ref<number | null>(null);
+const labelTreeData = ref<LabelTreeNode[]>([]);
+const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
+const labelTreeLoading = ref(false);
+const associatedLabelIds = ref<number[]>([]);
 const modalBodyStyle = {
   maxHeight: "calc(100vh - 220px)",
   overflowY: "auto",
   paddingRight: "8px",
 } as const;
-const labelTreeData: LabelTreeNode[] = [
-  {
-    key: "thyroid-system",
-    title: "甲状腺超声精细标注标签体系",
-    selectable: false,
-    children: [
-      {
-        key: "anatomy",
-        title: "解剖结构",
-        selectable: false,
-        children: [
-          { key: "thyroid_left", title: "甲状腺左叶" },
-          { key: "thyroid_right", title: "甲状腺右叶" },
-          { key: "isthmus", title: "峡部" },
-        ],
-      },
-      {
-        key: "lesion",
-        title: "病灶",
-        selectable: false,
-        children: [
-          { key: "thyroid_nodule", title: "甲状腺结节" },
-          { key: "lymph_node", title: "可疑淋巴结" },
-        ],
-      },
-    ],
-  },
-];
+
+/** 将标签接口节点转换为 Ant Design 树结构，仅标签节点允许选择。 */
+function mapLabelTreeNode(node: BackendLabelTreeNode): LabelTreeNode {
+  return {
+    children: node.children?.map(mapLabelTreeNode),
+    key: node.id,
+    selectable: node.nodeType === "LABEL",
+    disabled:
+      node.nodeType === "LABEL" &&
+      (associatedLabelIds.value.includes(node.id) ||
+        form.labels.some((label) => label.relatedKey === node.id)),
+    title: node.nodeName,
+  };
+}
+
+/** 加载关联标签树，失败时保留空树并提示接口返回信息。 */
+async function loadLabelTree(): Promise<void> {
+  labelTreeLoading.value = true;
+  try {
+    const [response, usedLabelIds] = await Promise.all([
+      getLabelTreeNodeListApi(),
+      getAssociatedModelLabelIdsApi(),
+    ]);
+    associatedLabelIds.value = Array.isArray(usedLabelIds) ? usedLabelIds : [];
+    rawLabelTreeData.value = response ?? [];
+    labelTreeData.value = rawLabelTreeData.value.map(mapLabelTreeNode);
+  } catch (error: unknown) {
+    labelTreeData.value = [];
+    const errorMessage = error instanceof Error ? error.message : "";
+    message.error(errorMessage || t("modelConfig.feedback.labelTreeFailed"));
+  } finally {
+    labelTreeLoading.value = false;
+  }
+}
 
 /** 每次打开弹窗重置为一行空标签，避免残留上次编辑内容。 */
 function handleOpenChange(open: boolean): void {
-  if (open)
+  if (open) {
     Object.assign(form, {
       name: "",
       purpose: "",
       endpoint: "",
       apiKey: "",
       supportsIteration: false,
-      labels: [{ code: "", related: "", relatedKey: "" }],
+      labels: [{ code: "", related: "" }],
     });
+    void loadLabelTree();
+  }
   expandedLabelIndex.value = null;
 }
 
@@ -97,7 +118,7 @@ watch(() => props.open, handleOpenChange);
 
 /** 新增一行模型输出标签配置。 */
 function handleAddLabel(): void {
-  form.labels.push({ code: "", related: "", relatedKey: "" });
+  form.labels.push({ code: "", related: "" });
 }
 
 /** 删除标签配置行，并始终保留至少一行输入区域。 */
@@ -122,9 +143,15 @@ function handleSelectLabel(
   _keys: (number | string)[],
   info: { node: LabelTreeNode },
 ): void {
-  if (info.node.children?.length || info.node.selectable === false) return;
+  if (
+    info.node.disabled ||
+    info.node.children?.length ||
+    info.node.selectable === false
+  )
+    return;
   form.labels[index].related = info.node.title;
   form.labels[index].relatedKey = info.node.key;
+  labelTreeData.value = rawLabelTreeData.value.map(mapLabelTreeNode);
   expandedLabelIndex.value = null;
 }
 
@@ -135,7 +162,6 @@ async function handleSubmit(): Promise<void> {
     ...form,
     labels: form.labels.map((label) => ({ ...label })),
   });
-  emit("update:open", false);
 }
 function handleCancel(): void {
   emit("update:open", false);
@@ -145,9 +171,7 @@ function handleCancel(): void {
 <template>
   <a-modal
     :open="props.open"
-    :title="t('modelConfig.connectModal.title')"
-    :ok-text="t('modelConfig.connectModal.submit')"
-    :cancel-text="t('modelConfig.connectModal.cancel')"
+    :confirm-loading="props.submitting"
     width="800px"
     centered
     destroy-on-close
@@ -157,9 +181,19 @@ function handleCancel(): void {
     @ok="handleSubmit"
     @cancel="handleCancel"
   >
-    <p class="modal-description">
-      {{ t("modelConfig.connectModal.description") }}
-    </p>
+    <template #title>
+      <div class="modal-heading">
+        <span class="modal-heading__icon"><ApiOutlined /></span>
+        <div class="modal-heading__copy">
+          <div class="modal-heading__title">
+            {{ t("modelConfig.connectModal.title") }}
+          </div>
+          <div class="modal-heading__description">
+            {{ t("modelConfig.connectModal.description") }}
+          </div>
+        </div>
+      </div>
+    </template>
     <a-form ref="formRef" :model="form" layout="vertical" class="connect-form">
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
@@ -225,23 +259,16 @@ function handleCancel(): void {
       <div class="iteration-grid form-full">
         <div class="iteration-option">
           <strong>{{ t("modelConfig.connectModal.supportsIteration") }}</strong
-          ><a-button size="large" disabled>{{
+          ><span class="iteration-status">{{
             t("modelConfig.connectModal.support")
-          }}</a-button>
+          }}</span>
         </div>
         <div class="iteration-option">
           <strong>{{ t("modelConfig.connectModal.enableIteration") }}</strong
-          ><a-button
-            :type="form.supportsIteration ? 'primary' : 'default'"
-            size="large"
-            :ghost="form.supportsIteration"
-            @click="handleToggleIteration"
-            >{{
-              form.supportsIteration
-                ? t("modelConfig.connectModal.enable")
-                : t("modelConfig.connectModal.close")
-            }}</a-button
-          >
+          ><a-switch
+            :checked="form.supportsIteration"
+            @change="handleToggleIteration"
+          />
         </div>
       </div>
       <div class="labels-section form-full">
@@ -270,16 +297,14 @@ function handleCancel(): void {
             /><a-input
               v-model:value="label.related"
               size="large"
+              readonly
               :placeholder="t('modelConfig.connectModal.relatedLabel')"
             /><a-button
               aria-label="关联标签"
               @click="handleToggleLabelTree(index)"
               ><RightOutlined
                 :class="{ expanded: expandedLabelIndex === index }" /></a-button
-            ><a-button type="text" aria-label="确认标签"
-              ><CheckOutlined /></a-button
             ><a-button
-              type="text"
               danger
               aria-label="删除标签"
               @click="handleRemoveLabel(index)"
@@ -298,24 +323,40 @@ function handleCancel(): void {
                 label.related
               }}</a-tag>
             </div>
-            <a-tree
-              :tree-data="labelTreeData"
-              default-expand-all
-              block-node
-              :selected-keys="label.relatedKey ? [label.relatedKey] : []"
-              @select="
-                (keys, info) =>
-                  handleSelectLabel(
-                    index,
-                    keys,
-                    info as { node: LabelTreeNode },
-                  )
-              "
-            />
+            <a-spin :spinning="labelTreeLoading">
+              <a-tree
+                :tree-data="labelTreeData"
+                default-expand-all
+                block-node
+                :selected-keys="label.relatedKey ? [label.relatedKey] : []"
+                @select="
+                  (keys, info) =>
+                    handleSelectLabel(
+                      index,
+                      keys,
+                      info as { node: LabelTreeNode },
+                    )
+                "
+              />
+            </a-spin>
           </div>
         </div>
       </div>
     </a-form>
+    <template #footer>
+      <div class="modal-footer">
+        <a-button size="large" @click="handleCancel">{{
+          t("modelConfig.connectModal.cancel")
+        }}</a-button>
+        <a-button
+          type="primary"
+          size="large"
+          :loading="props.submitting"
+          @click="handleSubmit"
+          >{{ t("modelConfig.connectModal.submit") }}</a-button
+        >
+      </div>
+    </template>
   </a-modal>
 </template>
 
@@ -323,12 +364,69 @@ function handleCancel(): void {
 :deep(.ant-modal-body) {
   max-height: calc(100vh - 220px);
   overflow-y: auto;
-  padding-right: 8px;
+  padding: 0 24px 20px;
 }
-
-.modal-description {
-  margin: 0 0 14px;
+:deep(.ant-modal-header) {
+  padding: 22px 24px 16px;
+}
+:deep(.ant-modal-content) {
+  overflow: hidden;
+  border-radius: 12px;
+}
+:deep(.ant-modal-footer) {
+  padding: 14px 24px 20px;
+}
+:deep(.ant-form-item-label) {
+  padding: 0 0 7px;
+}
+:deep(.ant-form-item-label > label) {
+  height: auto;
+  color: var(--dm-text);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+:deep(.ant-form-item-required::before) {
+  color: var(--dm-error) !important;
+  font-size: 14px;
+}
+.modal-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.modal-heading__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--dm-link);
+  background: var(--dm-primary-bg);
+  font-size: 18px;
+  flex: 0 0 auto;
+}
+.modal-heading__copy {
+  min-width: 0;
+}
+.modal-heading__title {
+  color: var(--dm-text);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.modal-heading__description {
+  margin-top: 4px;
   color: var(--dm-text-2);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
 }
 .connect-form {
   display: grid;
@@ -351,10 +449,37 @@ function handleCancel(): void {
   display: grid;
   gap: 8px;
   align-content: start;
-  width: 1.12rem;
+  width: 180px;
 }
 .iteration-option .ant-btn {
   width: 100%;
+}
+.iteration-status {
+  color: var(--dm-text-2);
+  line-height: 22px;
+}
+.iteration-option :deep(.ant-switch) {
+  width: 52px;
+  min-width: 52px;
+  height: 22px;
+  margin-top: 2px;
+  padding: 0;
+  background: #b8bec8;
+}
+.iteration-option :deep(.ant-switch-handle) {
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 18px;
+  height: 18px;
+}
+.iteration-option :deep(.ant-switch-handle::before) {
+  border-radius: 50%;
+}
+.iteration-option :deep(.ant-switch-checked) {
+  background: var(--dm-link);
+}
+.iteration-option :deep(.ant-switch-checked .ant-switch-handle) {
+  inset-inline-start: calc(100% - 20px);
 }
 .iteration-grid strong,
 .labels-heading strong {
@@ -377,7 +502,7 @@ function handleCancel(): void {
 }
 .label-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 36px 36px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 36px;
   gap: 8px;
   align-items: center;
 }
@@ -448,7 +573,7 @@ function handleCancel(): void {
     flex-wrap: wrap;
   }
   .label-row {
-    grid-template-columns: 1fr 1fr 32px 32px 32px;
+    grid-template-columns: 1fr 1fr 32px 32px;
   }
 }
 </style>
