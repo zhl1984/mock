@@ -12,14 +12,10 @@ variables:
   echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
 .buildx: &buildx |
-  {
-    printf '[registry."%s"]\n  http = true\n  insecure = true\n' "$CI_REGISTRY"
-    printf '  [registry."%s".auth]\n    username = "%s"\n    password = "%s"\n' "$CI_REGISTRY" "$CI_REGISTRY_USER" "$CI_JOB_TOKEN"
-    printf '\n[registry."docker.io"]\n  mirrors = ["https://docker.1ms.run"]\n'
-  } >/tmp/buildkitd.toml
-  docker buildx rm ci-builder-p${CI_PROJECT_ID} >/dev/null 2>&1 || true
-  docker buildx create--use --name ci-builder-p${CI_PROJECT_ID} --driver docker-container --driver-opt image=git.whdei.com:5050/autolabeling/xtreme1/buildkit:buildx-stable-1 --buildkitd-config /tmp/buildkitd.toml
-  docker buildx inspect --bootstrap
+  set -eu
+  # Use the host docker driver so builds reuse images already on runner 92.
+  # docker-container builder has a separate cache and needs extra registry auth.
+  docker buildx use default
 
 test:
   stage: test
@@ -37,11 +33,13 @@ test:
 build:
   stage: build
   image: docker:24
+  tags:
+    - build
   before_script:
     - *registry-login
     - *buildx
   script:
-    - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
   rules:
     - if: '$CI_COMMIT_BRANCH == "dev"'
 
