@@ -508,7 +508,7 @@ watch(
   margin: 0;
   font-weight: 600;
 }
-.dm-table__title::before {
+/* .dm-table__title::before {
   display: inline-block;
   width: 4px;
   height: 20px;
@@ -516,7 +516,7 @@ watch(
   margin-right: 10px;
   background: var(--dm-primary);
   content: "";
-}
+} */
 .dm-table__tools {
   display: flex;
   align-items: center;
