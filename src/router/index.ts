@@ -11,7 +11,7 @@ import type { MemberInfo } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import {
   ApartmentOutlined,
-  // AppstoreOutlined,
+  AppstoreAddOutlined,
   CheckCircleOutlined,
   CodeOutlined,
   DatabaseOutlined,
@@ -270,6 +270,24 @@ const businessRoutes: RouteRecordRaw[] = [
       icon: TeamOutlined,
     },
   },
+  {
+    path: "/scene-dashboard",
+    name: "scene-dashboard",
+    component: () => import("@/views/scene-dashboard/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      developing: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.sceneDashboard",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 70,
+      icon: AppstoreAddOutlined,
+    },
+  },
 ];
 
 export const router: Router = createRouter({
@@ -351,7 +369,14 @@ export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
 
   return businessRoutes
     .filter((route) => {
-      const requiredKeys = route.meta?.permissionKeys ?? [String(route.name)];
+      // 场景看板当前仅由前端放行，后续接入后端权限时再移除此例外。
+      const requiredKeys =
+        route.name === "scene-dashboard"
+          ? []
+          : (route.meta?.permissionKeys ?? [String(route.name)]);
+      if (route.name === "scene-dashboard") {
+        return true;
+      }
       return requiredKeys.some((key) => permissionKeys.has(key));
     })
     .sort((routeA, routeB) => {
