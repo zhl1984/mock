@@ -53,6 +53,7 @@ deploy-830-management:
     - build
   resource_group: xtreme1-830
   script:
+    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
   rules:
     - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
