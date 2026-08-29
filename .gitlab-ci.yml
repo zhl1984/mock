@@ -23,6 +23,8 @@ variables:
 test:
   stage: test
   image: node:22-bookworm-slim
+  tags:
+    - build
   script:
     - corepack enable
     - yarn config set npmRegistryServer https://registry.npmmirror.com
