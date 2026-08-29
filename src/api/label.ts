@@ -64,11 +64,13 @@ export type LabelAttributeConfig = {
 };
 
 export type LabelPropertyToolBinding = {
+  toolId: number;
   toolCode: string;
   toolName: string;
   toolDescription?: string | null;
   toolPropertyCode: string;
   toolPropertyName: string;
+  toolPropertyType: string;
 };
 
 /** 标签详情中的属性对象，字段与接口文档完全一致。 */

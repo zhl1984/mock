@@ -117,11 +117,13 @@ async function handleSubmit(): Promise<void> {
       return item?.checked && property
         ? [
             {
+              toolId: tool.toolId,
               toolCode: tool.toolCode,
               toolName: tool.toolName,
               toolDescription: null,
               toolPropertyCode: property.code,
               toolPropertyName: property.name,
+              toolPropertyType: property.type,
             },
           ]
         : [];
