@@ -170,6 +170,7 @@ function hiddenToolCount(tools: AnnotationDesigner["tools"]): number {
   gap: 16px;
   width: 100%;
   min-width: 0;
+  align-items: start;
   overflow-x: auto;
   overflow-y: hidden;
   padding-bottom: 4px;
@@ -177,7 +178,6 @@ function hiddenToolCount(tools: AnnotationDesigner["tools"]): number {
 
 .designer-card {
   min-width: 0;
-  height: 190px;
   box-sizing: border-box;
   padding: 20px;
   border: 1px solid var(--dm-border-2);
