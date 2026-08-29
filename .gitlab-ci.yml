@@ -17,7 +17,8 @@ variables:
     printf '  [registry."%s".auth]\n    username = "%s"\n    password = "%s"\n' "$CI_REGISTRY" "$CI_REGISTRY_USER" "$CI_JOB_TOKEN"
     printf '\n[registry."docker.io"]\n  mirrors = ["https://docker.1ms.run"]\n'
   } >/tmp/buildkitd.toml
-  docker buildx inspect ci-builder-p${CI_PROJECT_ID} >/dev/null 2>&1 || docker buildx create --use --name ci-builder-p${CI_PROJECT_ID} --driver docker-container --driver-opt image=git.whdei.com:5050/autolabeling/xtreme1/buildkit:buildx-stable-1 --buildkitd-config /tmp/buildkitd.toml
+  docker buildx rm ci-builder-p${CI_PROJECT_ID} >/dev/null 2>&1 || true
+  docker buildx create--use --name ci-builder-p${CI_PROJECT_ID} --driver docker-container --driver-opt image=git.whdei.com:5050/autolabeling/xtreme1/buildkit:buildx-stable-1 --buildkitd-config /tmp/buildkitd.toml
   docker buildx inspect --bootstrap
 
 test:
