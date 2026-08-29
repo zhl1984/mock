@@ -276,7 +276,7 @@ async function handleSubmit() {
               {{ $t("qualityPlan.form.levelsDescription") }}
             </div>
           </div>
-          <a-button v-if="!isReadonly" type="dashed" @click="handleAddLevel">
+          <a-button v-if="!isReadonly" @click="handleAddLevel">
             {{ $t("qualityPlan.actions.addLevel") }}
           </a-button>
         </div>
@@ -367,7 +367,7 @@ async function handleSubmit() {
           </a-row>
 
           <a-row :gutter="16">
-            <a-col :span="12">
+            <a-col :span="8">
               <a-form-item
                 :label="$t('qualityPlan.form.executionMode')"
                 :name="['levels', index, 'executionMode']"
@@ -383,7 +383,7 @@ async function handleSubmit() {
                 </a-select>
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :span="8">
               <a-form-item
                 :label="$t('qualityPlan.form.assignmentMode')"
                 :name="['levels', index, 'assignmentMode']"
