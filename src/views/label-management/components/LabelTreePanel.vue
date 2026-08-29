@@ -522,7 +522,7 @@ onBeforeUnmount(() => updateTreeData.cancel());
   @node-height: 60px;
   :deep(.ltp-tree) {
     height: 100%;
-    overflow: hidden;
+    overflow-y: auto;
     background: transparent;
 
     .ant-tree-treenode {
