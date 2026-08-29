@@ -21,6 +21,7 @@ import {
 const { t } = useI18n();
 const connectModalOpen = ref(false);
 const editModalOpen = ref(false);
+const viewModelReadonly = ref(false);
 const editingModel = ref<ModelRecord | null>(null);
 const modelRecords = ref<ModelRecord[]>([]);
 const loading = ref(false);
@@ -122,6 +123,7 @@ async function handleSubmitModel(form: ConnectModelForm): Promise<void> {
 
 /** 查询最新模型详情后打开编辑弹窗，避免使用列表中的省略字段。 */
 async function handleEditModel(model: ModelRecord): Promise<void> {
+  viewModelReadonly.value = false;
   try {
     editingModel.value = mapModelRecord(
       await getModelConfigDetailApi(model.key),
@@ -134,6 +136,13 @@ async function handleEditModel(model: ModelRecord): Promise<void> {
         : t("modelConfig.feedback.operationFailed"),
     );
   }
+}
+
+/** 查看模型详情时复用编辑弹窗，但切换为完全只读模式。 */
+async function handleViewModel(model: ModelRecord): Promise<void> {
+  viewModelReadonly.value = true;
+  await handleEditModel(model);
+  viewModelReadonly.value = true;
 }
 
 /** 更新当前模型并刷新接口列表。 */
@@ -199,17 +208,6 @@ function handlePaginationChange(page: number, size: number): void {
 <template>
   <div class="model-config-page">
     <!-- 页面头部只承载模型配置的定位说明和主操作入口。 -->
-    <a-card :bordered="false" class="model-hero">
-      <div class="model-hero__copy">
-        <div class="model-hero__eyebrow">{{ t("modelConfig.eyebrow") }}</div>
-        <h1>{{ t("modelConfig.title") }}</h1>
-        <p>{{ t("modelConfig.description") }}</p>
-      </div>
-      <a-button type="primary" size="large" @click="connectModalOpen = true">
-        <template #icon><PlusOutlined /></template>
-        {{ t("modelConfig.connectModel") }}
-      </a-button>
-    </a-card>
 
     <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
     <!-- <GpuComputeResources /> -->
@@ -220,6 +218,8 @@ function handlePaginationChange(page: number, size: number): void {
       :page-size="pageSize"
       :total="total"
       @edit="handleEditModel"
+      @view="handleViewModel"
+      @create="connectModalOpen = true"
       @delete="handleDeleteModel"
       @pagination-change="handlePaginationChange"
     />
@@ -231,6 +231,7 @@ function handlePaginationChange(page: number, size: number): void {
     <EditModelModal
       v-model:open="editModalOpen"
       :model="editingModel"
+      :readonly="viewModelReadonly"
       :submitting="submitting"
       @submit="handleSaveModel"
     />
@@ -240,12 +241,19 @@ function handlePaginationChange(page: number, size: number): void {
 <style scoped lang="less">
 /* 页面纵向编排与主布局的 24px 内容边距配合。 */
 .model-config-page {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 18px;
   height: 100%;
   min-height: 0;
   color: var(--dm-text);
+}
+
+.model-config-page :deep(.model-list-table-card) {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  background: var(--dm-bg-container);
 }
 
 /* 标题卡使用与原型一致的水平主次布局。 */

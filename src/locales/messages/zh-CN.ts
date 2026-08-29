@@ -710,6 +710,7 @@ export default {
     },
   },
   modelConfig: {
+    addModel: "新增模型",
     eyebrow: "配置中心",
     title: "模型配置",
     description:
@@ -759,6 +760,9 @@ export default {
       title: "编辑模型",
       description:
         "编辑模型时仅可修改模型用途、API 密钥和自迭代配置，已保存的模型输出标签不可直接修改，但可继续新增标签。",
+      viewTitle: "查看模型",
+      viewDescription:
+        "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
       save: "保存修改",
       labelTree: {
         root: "甲状腺超声精细标注标签体系",
@@ -788,11 +792,15 @@ export default {
       updatedAt: "2026-07-30 18:32",
       currentVersion: "当前版本",
       confidence: "平均置信度",
+      accessTime: "接入时间",
+      selfIterationStatus: "自迭代状态",
+      actions: "操作栏",
       outputLabels: "模型输出标签",
       unconfigured: "未配置",
       versionHistory: "版本记录",
-      edit: "编辑模型",
-      delete: "删除模型",
+      edit: "编辑",
+      view: "查看",
+      delete: "删除",
       empty: "暂无模型",
       paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },

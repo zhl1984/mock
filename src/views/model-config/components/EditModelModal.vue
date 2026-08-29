@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import {
@@ -43,6 +43,7 @@ const props = defineProps<{
   model: ModelRecord | null;
   open: boolean;
   submitting?: boolean;
+  readonly?: boolean;
 }>();
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
@@ -67,6 +68,14 @@ const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
+const modalTitle = computed(() =>
+  props.readonly ? t("modelConfig.editModal.viewTitle") : t("modelConfig.editModal.title"),
+);
+const modalDescription = computed(() =>
+  props.readonly
+    ? t("modelConfig.editModal.viewDescription")
+    : t("modelConfig.editModal.description"),
+);
 
 function mapLabelTreeNode(node: BackendLabelTreeNode): LabelTreeNode {
   return {
@@ -190,10 +199,10 @@ function handleCancel(): void {
         <span class="modal-heading__icon"><EditOutlined /></span>
         <div class="modal-heading__copy">
           <div class="modal-heading__title">
-            {{ t("modelConfig.editModal.title") }}
+            {{ modalTitle }}
           </div>
           <div class="modal-heading__description">
-            {{ t("modelConfig.editModal.description") }}
+            {{ modalDescription }}
           </div>
         </div>
       </div>
@@ -227,7 +236,11 @@ function handleCancel(): void {
         :label="t('modelConfig.connectModal.purpose')"
         class="form-full"
       >
-        <a-textarea v-model:value="form.purpose" :rows="3" />
+        <a-textarea
+          v-model:value="form.purpose"
+          :rows="3"
+          :disabled="props.readonly"
+        />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
@@ -259,6 +272,7 @@ function handleCancel(): void {
           <strong>{{ t("modelConfig.connectModal.enableIteration") }}</strong>
           <a-switch
             :checked="form.supportsIteration"
+            :disabled="props.readonly"
             @change="handleToggleIteration"
           />
         </div>
@@ -272,7 +286,7 @@ function handleCancel(): void {
               t("modelConfig.connectModal.outputLabelsDescription")
             }}</span>
           </div>
-          <a-button @click="handleAddLabel">
+          <a-button :disabled="props.readonly" @click="handleAddLabel">
             <template #icon><PlusOutlined /></template>
             {{ t("modelConfig.connectModal.addLabel") }}
           </a-button>
@@ -287,18 +301,18 @@ function handleCancel(): void {
             <a-input
               v-model:value="label.code"
               size="large"
-              :disabled="label.locked"
+              :disabled="props.readonly || label.locked"
               :placeholder="t('modelConfig.connectModal.labelCode')"
             />
             <a-input
               v-model:value="label.related"
               size="large"
-              :disabled="label.locked"
+              :disabled="props.readonly || label.locked"
               :placeholder="t('modelConfig.connectModal.relatedLabel')"
             />
             <a-button
               :aria-label="t('modelConfig.connectModal.relatedLabel')"
-              :disabled="label.locked"
+              :disabled="props.readonly || label.locked"
               @click="handleToggleLabelTree(index)"
             >
               <RightOutlined
@@ -309,12 +323,13 @@ function handleCancel(): void {
               type="text"
               danger
               :aria-label="t('modelConfig.connectModal.deleteLabel')"
+              :disabled="props.readonly"
               @click="handleRemoveLabel(index)"
             >
               <DeleteOutlined />
             </a-button>
           </div>
-          <div v-if="expandedLabelIndex === index" class="label-tree-panel">
+          <div v-if="expandedLabelIndex === index && !props.readonly" class="label-tree-panel">
             <a-spin :spinning="labelTreeLoading">
               <a-tree
                 :tree-data="labelTreeData"
@@ -342,7 +357,7 @@ function handleCancel(): void {
         <a-button size="large" @click="handleCancel">{{
           t("modelConfig.connectModal.cancel")
         }}</a-button>
-        <a-button
+        <a-button v-if="!props.readonly"
           type="primary"
           size="large"
           :loading="props.submitting"
