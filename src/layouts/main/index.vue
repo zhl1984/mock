@@ -53,12 +53,18 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
     <a-layout class="main-layout__right">
       <Header />
 
-      <a-layout-content class="main-layout__content pd-24">
+      <a-layout-content
+        class="main-layout__content"
+        :class="route.meta?.contentClass ?? 'pd-24'"
+      >
         <DmWatermark
           v-if="route.meta?.developing"
           text="developing···"
         ></DmWatermark>
-        <a-breadcrumb class="main-layout__breadcrumb m-b-16">
+        <a-breadcrumb
+          v-if="route.meta?.showPath ?? true"
+          class="main-layout__breadcrumb m-b-16"
+        >
           <a-breadcrumb-item v-for="item in pathList" :key="item.path">
             <RouterLink :to="item.path">{{ item.title }}</RouterLink>
           </a-breadcrumb-item>

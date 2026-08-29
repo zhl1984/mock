@@ -831,6 +831,7 @@ export default {
       qualityPlan: "质量方案",
       scenarioConfig: "场景配置",
       memberManagement: "成员管理",
+      sceneDashboard: "场景看板",
     },
     pages: {
       home: "首页",
@@ -1119,6 +1120,17 @@ export default {
         create: "创建并检查配置",
       },
     },
+  },
+  sceneDashboard: {
+    hero: {
+      ariaLabel: "行业场景推荐",
+      previous: "上一个场景",
+      next: "下一个场景",
+    },
+    scenes: { ariaLabel: "正在接入的场景列表", imageAlt: "{title}场景图片", comingSoon: "即将开放", previous: "上一个场景", next: "下一个场景" },
+    capabilities: { ariaLabel: "专业能力", title: "专业能力", subtitle: "覆盖复杂数据生产、模型后训练与质量治理", searchPlaceholder: "搜索专业能力", searchLabel: "搜索专业能力", empty: "未找到匹配的专业能力" },
+    actions: { comingSoon: "即将开放", enterScene: "进入场景", enterCapability: "进入工作台" },
+    messages: { capabilityEntered: "已进入{title}能力介绍", sceneComingSoon: "{title}场景暂未开通", sceneEntered: "已进入{title}场景" },
   },
   notFound: {
     back: "返回上一页",

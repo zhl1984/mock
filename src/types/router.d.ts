@@ -7,6 +7,8 @@ export type AppLayout = "fullscreen" | "main";
 declare module "vue-router" {
   interface RouteMeta {
     layout: AppLayout;
+    contentClass?: string;
+    showPath?: boolean;
     groupKey?: string;
     groupOrder?: number;
     developing?: boolean;
