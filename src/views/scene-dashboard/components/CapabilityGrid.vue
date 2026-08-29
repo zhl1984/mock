@@ -100,7 +100,7 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
 
 <style scoped>
 .capability-grid {
-  width: 100%;
+  max-width: 1400px;
   box-sizing: border-box;
   padding: 0 24px;
   margin: 42px auto 0;
@@ -164,8 +164,7 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
 .capability-grid__items {
   display: grid;
   grid-template-columns: repeat(4, 282px);
-  justify-content: space-between;
-  row-gap: clamp(24px, calc(3vw - 12px), 72px);
+  gap: 24px;
 }
 .capability-grid__icon {
   width: 40px;
