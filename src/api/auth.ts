@@ -52,7 +52,11 @@ export async function loginApi(data: LoginPayload): Promise<LoginResult> {
       skipAuth: true,
     },
   );
-  return response.data.data;
+  const result = response.data;
+  if (result.code !== "0") {
+    throw new Error(result.message);
+  }
+  return result.data ?? {};
 }
 
 /** 获取当前登录用户的完整资料。 */
