@@ -297,6 +297,7 @@ function handleCancel(): void {
             /><a-input
               v-model:value="label.related"
               size="large"
+              readonly
               :placeholder="t('modelConfig.connectModal.relatedLabel')"
             /><a-button
               aria-label="关联标签"

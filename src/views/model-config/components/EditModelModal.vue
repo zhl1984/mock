@@ -294,7 +294,7 @@ function handleCancel(): void {
 
         <div
           v-for="(label, index) in form.labels"
-          :key="`${label.code}-${index}`"
+          :key="index"
           class="label-entry"
         >
           <div class="label-row">
@@ -308,6 +308,7 @@ function handleCancel(): void {
               v-model:value="label.related"
               size="large"
               :disabled="props.readonly || label.locked"
+              readonly
               :placeholder="t('modelConfig.connectModal.relatedLabel')"
             />
             <a-button
