@@ -1,4 +1,4 @@
-export default {
+﻿export default {
   app: {
     title: "顺昌标注",
     subtitle: "SHUNCHANG",
@@ -821,6 +821,7 @@ export default {
   },
   navigation: {
     groups: {
+      overview: "总览",
       workspace: "工作台",
       production: "项目生产",
       configuration: "配置中心",
@@ -840,6 +841,7 @@ export default {
       scenarioConfig: "场景配置",
       memberManagement: "成员管理",
       sceneDashboard: "场景看板",
+      executiveDashboard: "数据总览",
     },
     pages: {
       home: "首页",
@@ -1141,9 +1143,18 @@ export default {
     actions: { comingSoon: "即将开放", enterScene: "进入场景", enterCapability: "进入工作台" },
     messages: { capabilityEntered: "已进入{title}能力介绍", sceneComingSoon: "{title}场景暂未开通", sceneEntered: "已进入{title}场景" },
   },
+  executiveDashboard: {
+    title: "数据总览", badge: "商户管理洞视",
+    filters: { ariaLabel: "数据筛选", scope: "统计范围", projectType: "项目类型", period: "统计周期", refresh: "刷新" },
+    overview: { title: "经营概览", subtitle: "核心经营指标与项目生产规模", projectTotal: "项目总数", runningProjectTotal: "进行中项目", dataTotal: "数据总量", completedDataTotal: "已完成数据", completionRate: "整体完成率", modelLabelRate: "模型标注占比" },
+    dataOverview: { title: "数据概览", subtitle: "人工与模型协同生产效率", saltTitle: "SALT 智能数据生产", metrics: { manualSavingRate: "人工节省率", cycleReductionRate: "周期缩短率", modelTargetRate: "模型达标项目率" }, composition: { title: "全局数据生产构成（按最终标注来源）", manual: "人工最终标注量", model: "模型最终标注量", progress: "整体生产进度" }, trend: { title: "数据生产趋势", period: { day: "按日", week: "按周", month: "按月" } } },
+    projectOverview: { title: "项目运行概览", subtitle: "项目状态、进度与整体健康度", healthTitle: "项目健康度", statusTitle: "项目状态分布", progressTitle: "项目进度分布", total: "项目总数", health: { normal: "正常进行", attention: "持续关注", risk: "风险预警" }, status: { pending: "待启动", running: "进行中", paused: "已暂停", completed: "已完成", cancelled: "已取消" } },
+    riskOverview: { title: "风险与待办", subtitle: "需要管理者关注的异常与任务", metrics: { risk: "风险项目", overdue: "超期项目", dueSoon: "即将到期项目", stale: "长期未收敛项目" } },
+  },
   notFound: {
     back: "返回上一页",
     description: "抱歉，你访问的页面不存在。",
     home: "返回首页",
   },
 };
+

@@ -81,6 +81,7 @@
 - 组件短前缀使用小写字母和连字符，例如 `label-detail-panel` 使用 `ldp`，内部类名写作 `ldp-header`、`ldp-property`、`ldp-title-placeholder`；不要使用下划线形式的前缀类名。
 - 状态和变体统一使用同一短前缀的 BEM 修饰符，例如 `ldp-property--required`、`ldp-line--short`；类名应表达稳定职责，不按 DOM 层级无限拼接。
 - CSS Modules 暂不作为项目默认方案。除非项目后续统一迁移样式体系，否则优先沿用 `<style scoped>` 与组件短前缀组合；全局样式、公共组件和工具类仍必须使用完整且不冲突的命名。
+- Less 样式中的组件类名使用可直接检索的完整选择器（如 `.ed-header`），不要使用 `&` 拼接类名。
 - 新增界面时同时考虑浅色主题、深色主题和常见内容溢出情况。
 
 ## 修改与验证

@@ -288,6 +288,24 @@ const businessRoutes: RouteRecordRaw[] = [
       icon: AppstoreAddOutlined,
     },
   },
+  {
+    path: "/executive-dashboard",
+    name: "executive-dashboard",
+    component: () => import("@/views/executive-dashboard/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      developing: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.executiveDashboard",
+      groupKey: "navigation.groups.overview",
+      groupOrder: 10,
+      order: 1,
+      icon: AppstoreAddOutlined,
+    },
+  },
 ];
 
 export const router: Router = createRouter({
@@ -370,11 +388,14 @@ export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
   return businessRoutes
     .filter((route) => {
       // 场景看板当前仅由前端放行，后续接入后端权限时再移除此例外。
-      const requiredKeys =
-        route.name === "scene-dashboard"
-          ? []
-          : (route.meta?.permissionKeys ?? [String(route.name)]);
-      if (route.name === "scene-dashboard") {
+      const requiredKeys = ["scene-dashboard", "executive-dashboard"].includes(
+        String(route.name),
+      )
+        ? []
+        : (route.meta?.permissionKeys ?? [String(route.name)]);
+      if (
+        ["scene-dashboard", "executive-dashboard"].includes(String(route.name))
+      ) {
         return true;
       }
       return requiredKeys.some((key) => permissionKeys.has(key));

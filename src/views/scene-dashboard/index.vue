@@ -67,8 +67,10 @@ function handleSceneSelect(scene: SceneDefinition): void {
 
 <style scoped>
 .scene-dashboard-page {
+  min-width: 1400px;
   display: flex;
   flex-direction: column;
   padding-bottom: 72px;
+  overflow: auto;
 }
 </style>
