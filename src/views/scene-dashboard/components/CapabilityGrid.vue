@@ -100,7 +100,6 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
 
 <style scoped>
 .capability-grid {
-  max-width: 1400px;
   box-sizing: border-box;
   padding: 0 24px;
   margin: 42px auto 0;
