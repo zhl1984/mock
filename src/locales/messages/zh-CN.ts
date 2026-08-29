@@ -630,6 +630,7 @@
     },
     annotationType: {
       title: "标注类型",
+      tableTitle: "标注类型列表",
       create: "新建标注类型",
       searchPlaceholder: "搜索标注类型、数据类型或描述",
       empty: "没有匹配的标注类型",

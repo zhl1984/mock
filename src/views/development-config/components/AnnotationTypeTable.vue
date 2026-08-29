@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  SearchOutlined,
-} from "@ant-design/icons-vue";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -68,11 +63,6 @@ async function loadRecords(): Promise<void> {
       status: "ENABLED",
     });
     records.value = Array.isArray(result?.list) ? result.list : [];
-    console.log(
-      "%c [  records.value ]-45",
-      "font-size:13px; background:#d3e1a8; color:#ffffec;",
-      records.value,
-    );
     total.value = result?.total ?? 0;
     if (result?.pageNo && result.pageNo !== currentPage.value) {
       currentPage.value = result.pageNo;
@@ -182,10 +172,10 @@ function formatPaginationTotal(
         <template #icon><PlusOutlined /></template>
         {{ t("developmentConfig.annotationType.create") }}
       </a-button>
-    </header> -->
+      </header> -->
     <DmAppTable
-      :key="`${currentPage}-${records.length}-${loading}`"
       row-key="annotationTypeId"
+      :table-title="t('developmentConfig.annotationType.tableTitle')"
       :columns="columns"
       :data-source="records"
       :loading="loading"
@@ -222,15 +212,19 @@ function formatPaginationTotal(
           <p>{{ record.annotationTypeDesc }}</p>
         </template>
         <template v-else-if="column.key === 'actions'">
-          <a-button :disabled="record.isUsed" @click="handleEdit(record)"
-            ><EditOutlined
-          /></a-button>
-          <a-button
-            danger
-            :disabled="record.isUsed"
-            @click="handleDelete(record)"
-            ><DeleteOutlined
-          /></a-button>
+          <div class="table-actions">
+            <a-button type="link" :disabled="record.isUsed" @click="handleEdit(record)">
+              {{ t("developmentConfig.annotationType.actions.edit") }}
+            </a-button>
+            <a-button
+              type="link"
+              danger
+              :disabled="record.isUsed"
+              @click="handleDelete(record)"
+            >
+              {{ t("developmentConfig.annotationType.actions.delete") }}
+            </a-button>
+          </div>
         </template>
       </template>
     </DmAppTable>
