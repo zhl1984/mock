@@ -491,7 +491,7 @@ watch(selectedNode, (node) => {
     flex-direction: column;
     gap: 12px;
     margin-top: 12px;
-    overflow: hidden;
+    overflow-y: auto;
   }
 
   .ldp-property-card {
