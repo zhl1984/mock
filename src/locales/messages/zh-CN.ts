@@ -18,6 +18,9 @@
     errors: {
       default: "登录失败，请检查账号和密码",
     },
+    feedback: {
+      success: "登录成功",
+    },
   },
   header: {
     theme: {
