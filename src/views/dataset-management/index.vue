@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-
+import { computed, ref } from "vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
-import { message, type TableColumnsType } from "ant-design-vue";
+import { message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
-
+import DmAppTable from "@/components/Table/index.vue";
+import type { DmTableColumn } from "@/components/Table/types";
 import { useDatasetStore } from "@/stores/dataset";
 import CreateDataset from "@/views/dataset-management/components/CreateDataset.vue";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 import {
   buildDatasetDisplayRows,
   filterDatasetRows,
-  paginateDatasetRows,
 } from "@/views/dataset-management/utils";
-
-const DEFAULT_PAGE_SIZE = 10;
 
 const { t } = useI18n();
 const datasetStore = useDatasetStore();
 const keyword = ref("");
-const currentPage = ref(1);
-const pageSize = ref(DEFAULT_PAGE_SIZE);
-
-const columns = computed<TableColumnsType<DatasetDisplayRow>>(() => [
+const displayRows = computed(() =>
+  buildDatasetDisplayRows(datasetStore.datasets),
+);
+const filteredRows = computed(() =>
+  filterDatasetRows(displayRows.value, keyword.value),
+);
+const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   {
     title: t("datasetManagement.columns.dataset"),
     key: "dataset",
@@ -36,18 +36,7 @@ const columns = computed<TableColumnsType<DatasetDisplayRow>>(() => [
   },
 ]);
 
-const displayRows = computed(() =>
-  buildDatasetDisplayRows(datasetStore.datasets),
-);
-const filteredRows = computed(() =>
-  filterDatasetRows(displayRows.value, keyword.value),
-);
-const paginatedRows = computed(() =>
-  paginateDatasetRows(filteredRows.value, currentPage.value, pageSize.value),
-);
-const isSearching = computed(() => Boolean(keyword.value.trim()));
-
-/** 创建成功后刷新 store 列表，使新数据立即出现在当前页面。 */
+/** 创建完成后刷新数据集集合，确保新记录立即可见。 */
 async function handleDatasetCreated(): Promise<void> {
   try {
     await datasetStore.refresh();
@@ -55,213 +44,91 @@ async function handleDatasetCreated(): Promise<void> {
     message.error(t("datasetManagement.error.description"));
   }
 }
-
-/** 更新当前页，保持分页状态由页面统一管理。 */
-function handlePageChange(page: number, nextPageSize: number): void {
-  currentPage.value = page;
-  pageSize.value = nextPageSize;
-}
-
-/** 格式化分页范围和总数，帮助用户确认当前查看的数据区间。 */
-function formatPaginationTotal(total: number, range: [number, number]): string {
-  return t("datasetManagement.paginationTotal", {
-    end: range[1],
-    start: range[0],
-    total,
-  });
-}
-
-watch(keyword, () => {
-  // 新搜索从第一页开始，避免当前页超出筛选后的结果范围。
-  currentPage.value = 1;
-});
-
-watch(
-  () => filteredRows.value.length,
-  (total) => {
-    const lastPage = Math.max(1, Math.ceil(total / pageSize.value));
-
-    // 数据减少时回退到最后一个有效页，避免展示空白分页。
-    if (currentPage.value > lastPage) {
-      currentPage.value = lastPage;
-    }
-  },
-);
 </script>
-
 <template>
-  <section class="dataset-management flex flex-column gap-16">
-    <a-card :bordered="false" class="dataset-management__hero">
-      <div class="flex-between gap-24">
-        <div class="flex-1">
-          <div class="dataset-management__eyebrow font-xs m-b-8">
-            {{ t("datasetManagement.eyebrow") }}
-          </div>
-          <div class="flex items-center flex-wrap gap-8">
-            <h1 class="dataset-management__title font-xxl">
-              {{ t("datasetManagement.title") }}
-            </h1>
-            <a-tag color="blue">
-              {{
-                t("datasetManagement.recordCount", {
-                  count: filteredRows.length,
-                })
-              }}
-            </a-tag>
-          </div>
-          <p class="dataset-management__description font-base m-t-8 m-b-0">
-            {{ t("datasetManagement.description") }}
-          </p>
+  <section class="dataset-management">
+    <DmAppTable
+      :table-title="t('datasetManagement.title')"
+      :columns="columns"
+      :data-source="filteredRows"
+      :loading="datasetStore.status === 'loading'"
+      row-key="id"
+    >
+      <template #titleTool>
+        <div class="dataset-management__tools">
+          <a-input
+            v-model:value="keyword"
+            :placeholder="t('datasetManagement.searchPlaceholder')"
+            size="large"
+            allow-clear
+            class="dataset-management__search"
+            ><template #prefix> <SearchOutlined /> </template
+          ></a-input>
+          <CreateDataset @created="handleDatasetCreated" />
         </div>
-
-        <CreateDataset @created="handleDatasetCreated" />
-      </div>
-    </a-card>
-
-    <a-card :bordered="false" class="dataset-management__content">
-      <div class="dataset-management__toolbar flex-between gap-16 pd-16">
-        <a-input
-          v-model:value="keyword"
-          :placeholder="t('datasetManagement.searchPlaceholder')"
-          allow-clear
-          class="dataset-management__search"
-        >
-          <template #prefix>
-            <SearchOutlined />
-          </template>
-        </a-input>
-      </div>
-
-      <a-table
-        :columns="columns"
-        :data-source="paginatedRows"
-        :loading="datasetStore.status === 'loading'"
-        :pagination="false"
-        :scroll="{ x: 970 }"
-        row-key="id"
+      </template>
+      <template #emptyText
+        ><a-empty
+          :description="
+            t(
+              keyword.trim()
+                ? 'datasetManagement.empty.search'
+                : 'datasetManagement.empty.default',
+            )
+          "
+      /></template>
+      <template #bodyCell="{ column, record }"
+        ><template v-if="column.key === 'dataset'">
+          <div class="dataset-management__dataset-name">{{ record.name }}</div>
+          <div class="dataset-management__dataset-description font-xs m-t-4">
+            {{ record.description || record.dataType }}
+          </div> </template
+        ><template v-else-if="column.key === 'projectReferenceCount'">{{
+          t("datasetManagement.projectReferenceCount", {
+            count: record.projectReferenceCount,
+          })
+        }}</template></template
       >
-        <template #emptyText>
-          <a-empty
-            :description="
-              t(
-                isSearching
-                  ? 'datasetManagement.empty.search'
-                  : 'datasetManagement.empty.default',
-              )
-            "
-          />
-        </template>
-
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'dataset'">
-            <div class="dataset-management__dataset-name">
-              {{ record.name }}
-            </div>
-            <div class="dataset-management__dataset-description font-xs m-t-4">
-              {{ record.description || record.dataType }}
-            </div>
-          </template>
-
-          <template v-else-if="column.key === 'projectReferenceCount'">
-            {{
-              t("datasetManagement.projectReferenceCount", {
-                count: record.projectReferenceCount,
-              })
-            }}
-          </template>
-        </template>
-      </a-table>
-
-      <div
-        v-if="filteredRows.length > 0 && datasetStore.status !== 'loading'"
-        class="dataset-management__pagination flex justify-end pd-16"
-      >
-        <a-pagination
-          :current="currentPage"
-          :page-size="pageSize"
-          :show-size-changer="false"
-          :show-total="formatPaginationTotal"
-          :total="filteredRows.length"
-          @change="handlePageChange"
-        />
-      </div>
-    </a-card>
+    </DmAppTable>
   </section>
 </template>
-
 <style scoped lang="less">
 .dataset-management {
   min-width: 0;
+  height: 100%;
+  padding: 16px;
+  background-color: var(--dm-bg-container);
+}
 
-  &__hero,
-  &__content {
-    border: 1px solid var(--dm-border-2);
-  }
+.dataset-management__tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 
-  &__hero :deep(.ant-card-body),
-  &__content :deep(.ant-card-body) {
-    padding: 0;
-  }
+.dataset-management__search {
+  width: min(384px, 100%);
+}
 
-  &__hero :deep(.ant-card-body) {
-    padding: 24px;
-  }
+.dataset-management__dataset-name {
+  color: var(--dm-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 
-  &__eyebrow {
-    color: var(--dm-primary);
-    font-weight: 600;
-  }
-
-  &__title {
-    margin: 0;
-    color: var(--dm-text);
-    line-height: 1.4;
-  }
-
-  &__description,
-  &__dataset-description {
-    color: var(--dm-text-3);
-  }
-
-  &__toolbar {
-    border-bottom: 1px solid var(--dm-border-2);
-  }
-
-  &__search {
-    width: min(384px, 100%);
-  }
-
-  &__state {
-    min-height: 320px;
-    padding: 32px;
-  }
-
-  &__dataset-name {
-    color: var(--dm-text);
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  &__dataset-description {
-    overflow-wrap: anywhere;
-  }
-
-  &__pagination {
-    border-top: 1px solid var(--dm-border-2);
-  }
+.dataset-management__dataset-description {
+  color: var(--dm-text-3);
+  overflow-wrap: anywhere;
 }
 
 @media (width <=768px) {
-  .dataset-management {
-    &__hero .flex-between,
-    &__toolbar {
-      align-items: stretch;
-      flex-direction: column;
-    }
+  .dataset-management__tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
 
-    &__search {
-      width: 100%;
-    }
+  .dataset-management__search {
+    width: 100%;
   }
 }
 </style>

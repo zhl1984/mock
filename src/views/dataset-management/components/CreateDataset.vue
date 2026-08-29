@@ -201,8 +201,9 @@ watch(
 </script>
 
 <template>
-  <a-button type="primary" @click="handleOpen"
-    ><template #icon><PlusOutlined /></template
+  <a-button type="primary" size="large" @click="handleOpen"
+    ><template #icon>
+      <PlusOutlined /> </template
     >{{ t("datasetManagement.actions.create") }}</a-button
   >
   <a-modal
@@ -262,14 +263,15 @@ watch(
           :before-upload="handleBeforeUpload"
           :max-count="1"
           ><a-button
-            ><template #icon><UploadOutlined /></template
+            ><template #icon>
+              <UploadOutlined /> </template
             >{{ t("datasetManagement.create.upload.select") }}</a-button
           ></a-upload
         >
         <div class="create-dataset__hint font-xs m-t-8">
           {{ uploadHint }}
-        </div></a-form-item
-      >
+        </div>
+      </a-form-item>
     </a-form>
   </a-modal>
 </template>
@@ -280,6 +282,7 @@ watch(
   &__hint {
     color: var(--dm-text-3);
   }
+
   &__description {
     padding-bottom: 16px;
     border-bottom: 1px solid var(--dm-border-2);

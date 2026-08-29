@@ -150,16 +150,16 @@ export async function getDatasetListApi(): Promise<
   );
 
   const data = response.data.data;
+  const datasetList =
+    data.list?.flatMap(({ dataset }) => (dataset ? [dataset] : [])) || [];
+  const successDatasetList = datasetList.filter(
+    (dataset) => dataset.status === "SUCCESS",
+  );
   return {
     ...response.data,
-    data: data
-      ? {
-          list:
-            data.list
-              ?.flatMap(({ dataset }) => (dataset ? [dataset] : []))
-              .filter((dataset) => dataset.status === "SUCCESS") ?? [],
-          hasRunningImport: data.hasRunningImport === true,
-        }
-      : null,
+    data: {
+      list: successDatasetList,
+      hasRunningImport: data.hasRunningImport === true,
+    },
   };
 }
