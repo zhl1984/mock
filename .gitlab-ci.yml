@@ -37,8 +37,6 @@ build:
   before_script:
     - *registry-login
     - *buildx
-  needs:
-    - build
   script:
     - docker buildx build --provenance=false --pull -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
   rules:
