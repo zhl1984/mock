@@ -100,13 +100,6 @@ async function handleEditAnnotationType(form: CreateAnnotationTypeForm): Promise
 <template>
   <div class="development-config-page">
     <!-- 页面头部只说明开发配置的用途，业务区域在后续需求中实现。 -->
-    <a-card :bordered="false" class="development-config-hero">
-      <div class="development-config-hero__eyebrow">
-        {{ t("developmentConfig.eyebrow") }}
-      </div>
-      <h1>{{ t("developmentConfig.title") }}</h1>
-      <p>{{ t("developmentConfig.description") }}</p>
-    </a-card>
     <AnnotationDesignerPanel :designers="designers" :loading="designersLoading" />
     <AnnotationTypeTable
       :refresh-key="annotationTypeRefreshKey"
@@ -133,7 +126,7 @@ async function handleEditAnnotationType(form: CreateAnnotationTypeForm): Promise
 /* 页面容器沿用配置中心页面的主题文字色。 */
 .development-config-page {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 18px;
   height: calc(100vh - 88px);
   min-height: 0;
