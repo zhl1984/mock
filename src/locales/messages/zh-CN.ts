@@ -928,7 +928,7 @@ export default {
       assignmentMode: "分配方式",
     },
     level: {
-      title: "第 {level} 级",
+      title: "第{level}级",
       defaultName: "初检",
     },
     validation: {
@@ -940,7 +940,7 @@ export default {
       removePlanTitle: "删除质量方案",
       removePlanContent: "确认删除“{name}”吗？删除后不可恢复。",
       removeLevelTitle: "删除质检层级",
-      removeLevelContent: "确认删除第 {level} 级吗？",
+      removeLevelContent: "确认删除第{level}级吗？",
     },
     feedback: {
       createSuccess: "质量方案新建成功",
@@ -1136,10 +1136,31 @@ export default {
       previous: "上一个场景",
       next: "下一个场景",
     },
-    scenes: { ariaLabel: "正在接入的场景列表", imageAlt: "{title}场景图片", comingSoon: "即将开放", previous: "上一个场景", next: "下一个场景" },
-    capabilities: { ariaLabel: "专业能力", title: "专业能力", subtitle: "覆盖复杂数据生产、模型后训练与质量治理", searchPlaceholder: "搜索专业能力", searchLabel: "搜索专业能力", empty: "未找到匹配的专业能力" },
-    actions: { comingSoon: "即将开放", enterScene: "进入场景", enterCapability: "进入工作台" },
-    messages: { capabilityEntered: "已进入{title}能力介绍", sceneComingSoon: "{title}场景暂未开通", sceneEntered: "已进入{title}场景" },
+    scenes: {
+      ariaLabel: "正在接入的场景列表",
+      imageAlt: "{title}场景图片",
+      comingSoon: "即将开放",
+      previous: "上一个场景",
+      next: "下一个场景",
+    },
+    capabilities: {
+      ariaLabel: "专业能力",
+      title: "专业能力",
+      subtitle: "覆盖复杂数据生产、模型后训练与质量治理",
+      searchPlaceholder: "搜索专业能力",
+      searchLabel: "搜索专业能力",
+      empty: "未找到匹配的专业能力",
+    },
+    actions: {
+      comingSoon: "即将开放",
+      enterScene: "进入场景",
+      enterCapability: "进入工作台",
+    },
+    messages: {
+      capabilityEntered: "已进入{title}能力介绍",
+      sceneComingSoon: "{title}场景暂未开通",
+      sceneEntered: "已进入{title}场景",
+    },
   },
   notFound: {
     back: "返回上一页",
