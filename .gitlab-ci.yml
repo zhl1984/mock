@@ -68,8 +68,6 @@ build-prod:
   before_script:
     - *registry-login
     - *buildx
-  needs:
-    - build
   script:
     - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
   rules:
