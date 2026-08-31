@@ -1,1 +1,92 @@
-c3RhZ2VzOgogIC0gdGVzdAogIC0gYnVpbGQKICAtIGRlcGxveQoKdmFyaWFibGVzOgogIElNQUdFX1RBRzogJENJX0NPTU1JVF9TSE9SVF9TSEEKICBDT1JFUEFDS19OUE1fUkVHSVNUUlk6IGh0dHBzOi8vcmVnaXN0cnkubnBtbWlycm9yLmNvbQoKLnJlZ2lzdHJ5LWxvZ2luOiAmcmVnaXN0cnktbG9naW4gfAogIHNldCAtZXUKICBlY2hvICIkQ0lfSk9CX1RPS0VOIiB8IGRvY2tlciBsb2dpbiAtdSAiJENJX1JFR0lTVFJZX1VTRVIiIC0tcGFzc3dvcmQtc3RkaW4gIiRDSV9SRUdJU1RSWSIKCi5idWlsZHg6ICZidWlsZHggfAogIHNldCAtZXUKICBkb2NrZXIgYnVpbGR4IHVzZSBkZWZhdWx0Cgp0ZXN0OgogIHN0YWdlOiB0ZXN0CiAgaW1hZ2U6IG5vZGU6MjItYm9va3dvcm0tc2xpbQogIHRhZ3M6CiAgICAtIGJ1aWxkCiAgc2NyaXB0OgogICAgLSBjb3JlcGFjayBlbmFibGUKICAgIC0geWFybiBjb25maWcgc2V0IG5wbVJlZ2lzdHJ5U2VydmVyIGh0dHBzOi8vcmVnaXN0cnkubnBtbWlycm9yLmNvbQogICAgLSB5YXJuIGluc3RhbGwgLS1pbW11dGFibGUKICAgIC0geWFybiB0eXBlLWNoZWNrCiAgcnVsZXM6CiAgICAtIGlmOiAnJENJX0NPTU1JVF9CUkFOQ0ggPT0gImRldiInCgpidWlsZDoKICBzdGFnZTogYnVpbGQKICBpbWFnZTogZG9ja2VyOjI0CiAgdGFnczoKICAgIC0gYnVpbGQKICBiZWZvcmVfc2NyaXB0OgogICAgLSAqcmVnaXN0cnktbG9naW4KICAgIC0gKmJ1aWxkeAogIHNjcmlwdDoKICAgIC0gZG9ja2VyIGJ1aWxkeCBidWlsZCAtLXByb3ZlbmFuY2U9ZmFsc2UgLXQgIiRDSV9SRUdJU1RSWV9JTUFHRTpkZXYtJElNQUdFX1RBRyIgLS1wdXNoIC4KICBydWxlczoKICAgIC0gaWY6ICckQ0lfQ09NTUlUX0JSQU5DSCA9PSAiZGV2IicKCmRlcGxveS04MzAtbWFuYWdlbWVudDoKICBzdGFnZTogZGVwbG95CiAgdGFnczoKICAgIC0gZGVwbG95LTgzMAogIHZhcmlhYmxlczoKICAgIEdJVF9TVFJBVEVHWTogbm9uZQogIG5lZWRzOgogICAgLSBidWlsZAogIHJlc291cmNlX2dyb3VwOiB4dHJlbWUxLTgzMAogIHNjcmlwdDoKICAgIC0gc3VkbyAvZGF0YS94dHJlbWUxL29wcy9jaS1kZXBsb3kvZGVwbG95LXNlcnZpY2Uuc2ggbWFuYWdlbWVudCAiJENJX1JFR0lTVFJZX0lNQUdFOmRldi0kSU1BR0VfVEFHIgogIHJ1bGVzOgogICAgLSBpZjogJyRDSV9DT01NSVRfQlJBTkNIID09ICJkZXYiICYmICRBVVRPX0RFUExPWV84MzAgPT0gInRydWUiJwogICAgICB3aGVuOiBvbl9zdWNjZXNzCiAgICAtIHdoZW46IG5ldmVyCgoKIyA9PT09PT09PT09PT09PT09PT09PSDnlJ/kuqfnjq/looPvvIhtYWlu5YiG5pSv77yJID09PT09PT09PT09PT09PT09PT09CgpidWlsZC1wcm9kOgogIHN0YWdlOiBidWlsZAogIGltYWdlOiBkb2NrZXI6MjQKICB0YWdzOgogICAgLSBidWlsZAogIGJlZm9yZV9zY3JpcHQ6CiAgICAtICpyZWdpc3RyeS1sb2dpbgogICAgLSAqYnVpbGR4CiAgbmVlZHM6CiAgICAtIGJ1aWxkCiAgc2NyaXB0OgogICAgLSBkb2NrZXIgYnVpbGR4IGJ1aWxkIC0tcHJvdmVuYW5jZT1mYWxzZSAtdCAiJENJX1JFR0lTVFJZX0lNQUdFOnByb2QtJElNQUdFX1RBRyIgLS1wdXNoIC4KICBydWxlczoKICAgIC0gaWY6ICckQ0lfQ09NTUlUX0JSQU5DSCA9PSAibWFpbiInCgpkZXBsb3ktcHJvZC1tYW5hZ2VtZW50OgogIHN0YWdlOiBkZXBsb3kKICB0YWdzOgogICAgLSBkZXBsb3ktcHJvZAogIHZhcmlhYmxlczoKICAgIEdJVF9TVFJBVEVHWTogbm9uZQogIG5lZWRzOgogICAgLSBidWlsZC1wcm9kCiAgcmVzb3VyY2VfZ3JvdXA6IHh0cmVtZTEtcHJvZAogIHNjcmlwdDoKICAgIC0gc3NoIC1vIFN0cmljdEhvc3RLZXlDaGVja2luZz1ubyByb290QDguMTM0LjE3Ny4zOSAiL2RhdGEveHRyZW1lMS9vcHMvY2ktZGVwbG95L2RlcGxveS1zZXJ2aWNlLnNoIG1hbmFnZW1lbnQgXCIkQ0lfUkVHSVNUUllfSU1BR0U6cHJvZC0kSU1BR0VfVEFHXCIiCiAgcnVsZXM6CiAgICAtIGlmOiAnJENJX0NPTU1JVF9CUkFOQ0ggPT0gIm1haW4iICYmICRBVVRPX0RFUExPWV9QUk9EID09ICJ0cnVlIicKICAgICAgd2hlbjogb25fc3VjY2VzcwogICAgLSB3aGVuOiBuZXZlcg==
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
+
+.registry-login: &registry-login |
+  set -eu
+  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+.buildx: &buildx |
+  set -eu
+  docker buildx use default
+
+test:
+  stage: test
+  image: node:22-bookworm-slim
+  tags:
+    - build
+  script:
+    - corepack enable
+    - yarn config set npmRegistryServer https://registry.npmmirror.com
+    - yarn install --immutable
+    - yarn type-check
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+build:
+  stage: build
+  image: docker:24
+  tags:
+    - build
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+deploy-830-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build
+  resource_group: xtreme1-830
+  script:
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_830 == "true"'
+      when: on_success
+    - when: never
+
+
+# ==================== 生产环境（main分支） ====================
+
+build-prod:
+  stage: build
+  image: docker:24
+  tags:
+    - build
+  before_script:
+    - *registry-login
+    - *buildx
+  needs:
+    - build
+  script:
+    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+deploy-prod-management:
+  stage: deploy
+  tags:
+    - deploy-prod
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-prod
+  resource_group: xtreme1-prod
+  script:
+    - ssh -o StrictHostKeyChecking=no root@8.134.177.39 "/data/xtreme1/ops/ci-deploy/deploy-service.sh management \"$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG\""
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $AUTO_DEPLOY_PROD == "true"'
+      when: on_success
+    - when: never
