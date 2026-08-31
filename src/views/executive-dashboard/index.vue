@@ -83,6 +83,8 @@ function handleRefresh() {
 
 <style scoped lang="less">
 .executive-dashboard {
+  max-width: 1520px;
+  margin: 0 auto;
   min-height: 100%;
   :deep(.ant-select) {
     width: 120px;

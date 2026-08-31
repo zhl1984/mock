@@ -1,6 +1,5 @@
 import { ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
-import { MENU_TREE } from "@/router/menuTree";
 
 import {
   getMemberInfoApi,
@@ -50,7 +49,7 @@ export const useUserStore = defineStore("user", () => {
     initializationPromise = getMemberInfoApi()
       .then((member) => {
         user.value = normalizeMemberInfo(member);
-        menus.value = organizeMenuTree(MENU_TREE || member.menuTree);
+        menus.value = organizeMenuTree(member.menuTree);
       })
       .catch(() => {
         user.value = null;
