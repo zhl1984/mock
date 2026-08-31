@@ -831,6 +831,7 @@
       production: "项目生产",
       configuration: "配置中心",
       members: "成员管理",
+      merchant: "商户管理",
     },
     menus: {
       workbench: "工作台",
@@ -847,6 +848,7 @@
       memberManagement: "成员管理",
       sceneDashboard: "场景看板",
       executiveDashboard: "数据总览",
+      merchantManagement: "商户列表",
     },
     pages: {
       home: "首页",
