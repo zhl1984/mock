@@ -22,6 +22,7 @@ import {
   FolderOpenOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
+  MenuOutlined,
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
@@ -35,7 +36,9 @@ export type MenuItem = {
 
 export type MenuGroup = {
   children: MenuItem[];
+  direct?: boolean;
   icon?: Component;
+  path?: string;
   key: string;
   order: number;
   title: string;
@@ -331,7 +334,7 @@ const businessRoutes: RouteRecordRaw[] = [
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
       order: 1,
-      icon: AppstoreAddOutlined,
+      icon: BarChartOutlined,
     },
   },
 ];
@@ -425,9 +428,8 @@ export function getGroupedMenus(
   });
 
   return menuTree
-    .filter((group) => group.menuType === 1)
-    .map((group, groupIndex) => ({
-      children: group.children
+    .map((group, groupIndex) => {
+      const children = group.children
         .filter((menu) => menu.menuType === 2)
         .map((menu, menuIndex) => {
           const route = routeMap.get(menu.permissionKey);
@@ -440,12 +442,24 @@ export function getGroupedMenus(
               : menu.menuName,
           };
         })
-        .filter((menu) => menu.path),
-      key: String(group.id),
-      icon: menuGroupIcons[group.permissionKey],
-      order: groupIndex,
-      title: group.menuName,
-    }));
+        .filter((menu) => menu.path);
+      return {
+        direct: group.menuType === 2,
+        path:
+          group.menuType === 2
+            ? routeMap.get(group.permissionKey)?.path
+            : undefined,
+        children,
+        key: String(group.id),
+        icon:
+          group.menuType === 2
+            ? routeMap.get(group.permissionKey)?.meta?.icon
+            : menuGroupIcons[group.permissionKey] || MenuOutlined,
+        order: groupIndex,
+        title: group.menuName,
+      };
+    })
+    .filter((group) => group.direct || group.children.length > 0);
 }
 
 /** 根据当前地址查找应高亮的菜单路径。 */

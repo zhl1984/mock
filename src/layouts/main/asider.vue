@@ -25,6 +25,7 @@ import UploadTasksModal from "./components/UploadTasksModal.vue";
 const SIDER_WIDTH = 224;
 const SIDER_COLLAPSED_WIDTH = 64;
 const POPOVER_OFFSET: [number, number] = [12, 0];
+type MenuKey = string | number;
 
 const route = useRoute();
 const router = useRouter();
@@ -63,6 +64,10 @@ const selectedKeys = computed(() => [
 
 /** 判断当前分组是否包含正在访问的子菜单。 */
 function isGroupActive(group: (typeof menuGroups.value)[number]): boolean {
+  if (group.direct && group.path) {
+    return route.path === group.path || route.path.startsWith(`${group.path}/`);
+  }
+
   return group.children.some((item) => selectedKeys.value.includes(item.path));
 }
 
@@ -70,14 +75,25 @@ function isGroupActive(group: (typeof menuGroups.value)[number]): boolean {
 function handleMenuSelect({ key }: { key: string | number }) {
   const path = String(key);
 
+  // 分组节点的 key 不是路由地址（例如 trigger），避免被菜单事件冒泡误认为路径。
+  if (!path.startsWith("/")) {
+    return;
+  }
+
   if (route.path !== path) {
     void router.push(path);
   }
 }
 
+/** 点击分组时优先进入分组路由，否则进入其第一个可用子菜单。 */
+function handleGroupSelect(group: (typeof menuGroups.value)[number]) {
+  const targetPath = group.path || group.children[0]?.path;
+  if (targetPath && route.path !== targetPath) void router.push(targetPath);
+}
+
 /** 同步侧栏分组展开状态，展开模式下由用户控制显示的二级菜单。 */
-function handleGroupOpenChange(keys: string[]) {
-  openGroupKeys.value = keys;
+function handleGroupOpenChange(keys: MenuKey[]) {
+  openGroupKeys.value = keys.map((key) => String(key));
 }
 
 /** 固定在侧栏底部的用户菜单，负责退出会话并打开上传任务。 */
@@ -130,41 +146,70 @@ async function handleLogout() {
       @open-change="handleGroupOpenChange"
     >
       <template v-if="collapsed">
-        <a-popover
-          v-for="group in menuGroups"
-          :key="group.key"
-          placement="rightTop"
-          trigger="hover"
-          :arrow="false"
-          :align="{ offset: POPOVER_OFFSET }"
-        >
-          <template #content>
-            <div class="main-asider__popover-menu">
-              <a-button
-                v-for="item in group.children"
-                :key="item.path"
-                type="text"
-                :class="{ 'is-active': selectedKeys.includes(item.path) }"
-                @click="handleMenuSelect({ key: item.path })"
-              >
-                {{ item.title }}
-              </a-button>
-            </div>
-          </template>
-          <a-menu-item
+        <template v-for="group in menuGroups" :key="group.key">
+          <a-popover
+            v-if="!group.direct"
             :key="group.key"
+            placement="rightTop"
+            trigger="hover"
+            :arrow="false"
+            :align="{ offset: POPOVER_OFFSET }"
+          >
+            <template #content>
+              <div class="main-asider__popover-menu">
+                <a-button
+                  v-for="item in group.children"
+                  :key="item.path"
+                  type="text"
+                  :class="{ 'is-active': selectedKeys.includes(item.path) }"
+                  @click="handleMenuSelect({ key: item.path })"
+                >
+                  {{ item.title }}
+                </a-button>
+              </div>
+            </template>
+            <a-menu-item
+              :class="{ 'is-active': isGroupActive(group) }"
+              @click="handleGroupSelect(group)"
+            >
+              <template v-if="group.icon" #icon>
+                <component :is="group.icon" />
+              </template>
+            </a-menu-item>
+          </a-popover>
+          <a-menu-item
+            v-else
             :class="{ 'is-active': isGroupActive(group) }"
+            @click="handleGroupSelect(group)"
           >
             <template v-if="group.icon" #icon>
               <component :is="group.icon" />
             </template>
           </a-menu-item>
-        </a-popover>
+        </template>
       </template>
 
       <template v-else>
-        <a-sub-menu v-for="group in menuGroups" :key="group.key">
-          <template #title>{{ group.title }}</template>
+        <a-menu-item
+          v-for="group in menuGroups.filter((item) => item.direct)"
+          :key="group.key"
+          :class="{ 'is-active': isGroupActive(group) }"
+          @click="handleGroupSelect(group)"
+        >
+          <template v-if="group.icon" #icon
+            ><component :is="group.icon"
+          /></template>
+          {{ group.title }}
+        </a-menu-item>
+        <a-sub-menu
+          v-for="group in menuGroups.filter((item) => !item.direct)"
+          :key="group.key"
+        >
+          <template #title>
+            <span @click.stop="handleGroupSelect(group)">{{
+              group.title
+            }}</span>
+          </template>
           <a-menu-item v-for="item in group.children" :key="item.path">
             <template v-if="item.icon" #icon>
               <component :is="item.icon" />
@@ -176,7 +221,7 @@ async function handleLogout() {
     </a-menu>
     <div class="main-asider__user">
       <a-dropdown
-        placement="right"
+        placement="rightBottom"
         :align="{ offset: POPOVER_OFFSET }"
         :trigger="['hover']"
         :mouse-leave-delay="0.3"
@@ -292,11 +337,21 @@ async function handleLogout() {
     color: var(--dm-text-bg);
   }
 
+  :deep(.ant-menu-item.is-active) {
+    background-color: var(--dm-primary);
+    color: var(--dm-text-bg);
+  }
+
   &__popover-menu {
     display: flex;
     min-width: 140px;
     flex-direction: column;
     gap: 4px;
+  }
+
+  &__popover-menu :deep(.ant-btn) {
+    justify-content: flex-start;
+    text-align: left;
   }
 
   &__popover-menu .is-active {
