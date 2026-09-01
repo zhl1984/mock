@@ -13,8 +13,6 @@ variables:
 
 .buildx: &buildx |
   set -eu
-  # Use the host docker driver so builds reuse images already on runner 92.
-  # docker-container builder has a separate cache and needs extra registry auth.
   docker buildx use default
 
 test:
@@ -39,7 +37,7 @@ build:
     - *registry-login
     - *buildx
   script:
-    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
+    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
   rules:
     - if: '$CI_COMMIT_BRANCH == "test"'
 
@@ -61,7 +59,7 @@ deploy-830-management:
     - when: never
 
 
-# ==================== 生产环境（test 分支）====================
+# ==================== 生产环境（main分支） ====================
 
 build-prod:
   stage: build
@@ -71,12 +69,10 @@ build-prod:
   before_script:
     - *registry-login
     - *buildx
-  needs:
-    - build
   script:
     - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
   rules:
-    - if: '$CI_COMMIT_BRANCH == "test"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
 deploy-prod-management:
   stage: deploy
@@ -90,6 +86,6 @@ deploy-prod-management:
   script:
     - ssh -o StrictHostKeyChecking=no root@8.134.177.39 "/data/xtreme1/ops/ci-deploy/deploy-service.sh management \"$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG\""
   rules:
-    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_PROD == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $AUTO_DEPLOY_PROD == "true"'
       when: on_success
     - when: never
