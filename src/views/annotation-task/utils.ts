@@ -4,14 +4,10 @@ import type {
   AnnotationTaskStatus,
 } from "./types";
 
-/** 将原始任务状态归并为列表统计使用的四类聚合状态，复核中属于标注中。 */
+/** 后端仅返回四种任务状态，聚合状态直接复用页面状态。 */
 export function getAggregateStatus(
   status: AnnotationTaskStatus,
 ): AnnotationTaskAggregateStatus {
-  if (status === "reviewing") {
-    return "annotating";
-  }
-
   return status;
 }
 
@@ -23,18 +19,46 @@ export function matchesAggregateStatus(
   return status === "all" || getAggregateStatus(task.status) === status;
 }
 
-/** 返回 Ant Design 标签所需的任务状态颜色。 */
+/** 返回符合原型色值要求的 Ant Design 标签颜色。 */
 export function getTaskStatusColor(status: AnnotationTaskStatus): string {
-  const colors: Record<AnnotationTaskStatus, string> = {
-    annotating: "blue",
-    qualityChecking: "purple",
-    reworking: "orange",
-    reviewing: "gold",
-    completed: "green",
-  };
-
-  return colors[status];
+  return taskStatusTagStyles[status].color;
 }
+
+/** 返回状态标签的文字、背景和边框样式，避免 Ant Design 自定义色渲染为实心深色标签。 */
+export function getTaskStatusTagStyle(
+  status: AnnotationTaskStatus,
+): TaskStatusTagStyle {
+  return taskStatusTagStyles[status];
+}
+
+type TaskStatusTagStyle = {
+  color: string;
+  backgroundColor: string;
+  borderColor: string;
+};
+
+const taskStatusTagStyles: Record<AnnotationTaskStatus, TaskStatusTagStyle> = {
+  annotating: {
+    color: "#2F63D9",
+    backgroundColor: "#E6F4FF",
+    borderColor: "transparent",
+  },
+  qualityChecking: {
+    color: "#7B4AD8",
+    backgroundColor: "#F9F0FF",
+    borderColor: "transparent",
+  },
+  reworking: {
+    color: "#D66A21",
+    backgroundColor: "#FFF7E6",
+    borderColor: "transparent",
+  },
+  completed: {
+    color: "#2F8F67",
+    backgroundColor: "#F6FFED",
+    borderColor: "transparent",
+  },
+};
 
 /** 将样本问题级别转换为可读状态键。 */
 export function getSampleIssueClass(

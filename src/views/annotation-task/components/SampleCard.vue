@@ -114,7 +114,15 @@ function getIssueLevel(handling: string) {
 <style scoped lang="less">
 .annotation-sample-card {
   cursor: pointer;
-  border: 1px solid var(--dm-border-2);
+  border: 1px solid var(--dm-border);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.annotation-sample-card:hover {
+  border-color: var(--dm-text-3);
+  background: var(--dm-fill-3);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 10%);
 }
 .annotation-sample-card :deep(.ant-card-body) {
   min-height: 0;
@@ -132,8 +140,16 @@ function getIssueLevel(handling: string) {
   border-color: var(--dm-error-border);
   background: var(--dm-error-bg);
 }
+.annotation-task-sample--must-fix:hover {
+  border-color: var(--dm-error);
+  background: var(--dm-error-bg);
+}
 .annotation-task-sample--suggestion {
   border-color: var(--dm-warning-border);
+  background: var(--dm-warning-bg);
+}
+.annotation-task-sample--suggestion:hover {
+  border-color: var(--dm-warning);
   background: var(--dm-warning-bg);
 }
 .annotation-sample-card--compact.annotation-task-sample--must-fix {
