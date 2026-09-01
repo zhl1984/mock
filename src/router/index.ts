@@ -21,7 +21,7 @@ import {
   DeploymentUnitOutlined,
   FolderOpenOutlined,
   SafetyCertificateOutlined,
-  ShopOutlined,
+  ClusterOutlined,
   MenuOutlined,
   TagsOutlined,
   TeamOutlined,
@@ -49,7 +49,7 @@ const menuGroupIcons: Record<string, Component> = {
   config: AppstoreOutlined,
   project: DeploymentUnitOutlined,
   member: TeamOutlined,
-  merchant: ShopOutlined,
+  "system-management": ClusterOutlined,
 };
 
 type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
@@ -403,7 +403,10 @@ export function getRoutes(
   });
   const routes: RouteRecordRaw[] = [];
   deepEach(menuTree, (item) => {
-    if (item.menuType === 2 && item.permissionKey) {
+    // 不用区分类型，只要能匹配上就视为有效
+    // 所以 permissionKey 要唯一
+    // 设计理由：menuType 3 设计上是button，但也可能是路由的吐口的button
+    if (item.permissionKey) {
       routes.push(...(routeMap.get(item.permissionKey) ?? []));
     }
   });

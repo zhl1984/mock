@@ -8,7 +8,7 @@
     <div class="top-line"></div>
 
     <div class="page-brand">
-      <img class="page-logo" src="@/assets/images/logo.png" alt="" />
+      <img class="page-logo" :src="logoSrc" alt="" />
       <span>{{ t("login.platformName") }}</span>
     </div>
 
@@ -88,6 +88,9 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicImageUrl } from "@/utils/common";
+
+const logoSrc = getPublicImageUrl("logo/Logo.png");
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
