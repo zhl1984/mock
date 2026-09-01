@@ -39,6 +39,7 @@ const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
 const whileInvalid = ref(false);
 const thenInvalid = ref(false);
 const submitting = ref(false);
+const formRef = ref();
 const labelTreeRenderKey = ref(0);
 const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
 const form = reactive({
@@ -151,6 +152,11 @@ function normalizeSubmitValue(
 
 /** 校验并提交新增或编辑规则，成功后通知页面刷新列表。 */
 async function handleSubmit(): Promise<void> {
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
   whileInvalid.value =
     form.ruleType === "WHILE_THEN" && !isConditionGroupValid(whileGroup.value);
   thenInvalid.value = !isConditionGroupValid(thenGroup.value);
@@ -220,8 +226,8 @@ watch(
 
       <div class="rcm-top-grid">
         <a-card class="rcm-basic-card" :bordered="false">
-          <a-form layout="vertical">
-            <a-form-item :label="t('ruleCenter.modal.fields.name')" required>
+          <a-form ref="formRef" :model="form" layout="vertical">
+            <a-form-item :label="t('ruleCenter.modal.fields.name')" name="ruleName" :rules="[{ required: true, whitespace: true, message: t('ruleCenter.modal.validation.name') }]">
               <a-input
                 v-model:value="form.ruleName"
                 :disabled="readonly"

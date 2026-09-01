@@ -1,5 +1,5 @@
-<template>
-  <main :class="['login-page', { 'is-dark': isDark }]">
+﻿<template>
+  <main class="login-page">
     <div class="login-bg"></div>
     <div class="login-grid"></div>
     <div class="login-scan"></div>
@@ -61,7 +61,9 @@
               </a-input-password>
             </a-form-item>
 
-            <div v-if="error" class="error-message">{{ error }}</div>
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
 
             <a-form-item class="submit-item">
               <a-button
@@ -90,19 +92,15 @@ import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import { storeToRefs } from "pinia";
-
 import { loginApi } from "@/api/auth";
-import { useThemeStore } from "@/stores/theme";
+import { message } from "ant-design-vue";
 import { useUserStore } from "@/stores/user";
 import { LockOutlined, MailOutlined } from "@ant-design/icons-vue";
 
 const router = useRouter();
 const route = useRoute();
 const { locale, t } = useI18n();
-const themeStore = useThemeStore();
 const userStore = useUserStore();
-const { isDark } = storeToRefs(themeStore);
 const loginTitleClass = computed(() =>
   locale.value.startsWith("zh") ? "login-title--zh" : "",
 );
@@ -149,6 +147,7 @@ async function submit() {
       loginPassword: loginForm.password,
     });
 
+    message.success(t("login.feedback.success"));
     await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
     userStore.clearSession();
@@ -176,11 +175,6 @@ async function submit() {
     sans-serif;
 }
 
-.login-page.is-dark {
-  color: #fff;
-  background: #020617;
-}
-
 .login-bg,
 .login-grid,
 .login-scan {
@@ -196,14 +190,6 @@ async function submit() {
     linear-gradient(135deg, #f8fafc 0%, #eff6ff 48%, #f8fafc 100%);
 }
 
-.is-dark .login-bg {
-  background:
-    radial-gradient(circle at 20% 18%, rgb(37 99 235 / 38%), transparent 28%),
-    radial-gradient(circle at 78% 18%, rgb(16 185 129 / 22%), transparent 24%),
-    radial-gradient(circle at 50% 88%, rgb(139 92 246 / 26%), transparent 30%),
-    linear-gradient(135deg, #020617 0%, #07111f 48%, #020617 100%);
-}
-
 .login-grid {
   opacity: 0.55;
   background-image:
@@ -211,10 +197,6 @@ async function submit() {
     linear-gradient(90deg, rgb(96 165 250 / 12%) 1px, transparent 1px);
   background-size: 52px 52px;
   animation: grid-flow 18s linear infinite;
-}
-
-.is-dark .login-grid {
-  opacity: 0.4;
 }
 
 .login-scan {
@@ -249,14 +231,6 @@ async function submit() {
   height: 320px;
   background: rgb(52 211 153 / 26%);
   animation: orb-float-delayed 11s ease-in-out infinite;
-}
-
-.is-dark .orb-primary {
-  background: rgb(37 99 235 / 25%);
-}
-
-.is-dark .orb-success {
-  background: rgb(16 185 129 / 20%);
 }
 
 .top-line {
@@ -328,16 +302,6 @@ async function submit() {
   text-align: center;
 }
 
-.is-dark .login-footer {
-  color: rgb(255 255 255 / 45%);
-}
-
-.is-dark .login-card {
-  background: rgb(255 255 255 / 8%);
-  border-color: rgb(255 255 255 / 12%);
-  box-shadow: 0 28px 90px rgb(0 0 0 / 38%);
-}
-
 .form-heading {
   text-align: center;
   margin: 18px 0 32px;
@@ -380,10 +344,6 @@ async function submit() {
   display: none;
 }
 
-.is-dark .login-form :deep(.ant-form-item-label > label) {
-  color: rgb(255 255 255 / 45%);
-}
-
 .login-form :deep(.login-input.ant-input-affix-wrapper) {
   display: flex;
   align-items: center;
@@ -395,11 +355,6 @@ async function submit() {
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
-}
-
-.is-dark .login-form :deep(.login-input.ant-input-affix-wrapper) {
-  background: rgb(2 6 23 / 45%);
-  border-color: rgb(255 255 255 / 10%);
 }
 
 .login-form :deep(.login-input.input-primary.ant-input-affix-wrapper-focused) {
@@ -430,16 +385,8 @@ async function submit() {
   outline: 0;
 }
 
-.is-dark .login-form :deep(.login-input .ant-input) {
-  color: #fff;
-}
-
 .login-form :deep(.login-input .ant-input::placeholder) {
   color: #94a3b8;
-}
-
-.is-dark .login-form :deep(.login-input .ant-input::placeholder) {
-  color: rgb(255 255 255 / 25%);
 }
 
 .login-form :deep(.ant-input-password-icon:hover) {
@@ -447,12 +394,16 @@ async function submit() {
 }
 
 .error-message {
-  padding: 8px 12px;
+  height: 18px;
+  line-height: 18px;
   font-size: 12px;
   color: #ef4444;
-  background: rgb(239 68 68 / 10%);
-  border: 1px solid rgb(239 68 68 / 25%);
   border-radius: 12px;
+  visibility: hidden;
+}
+
+.error-message.is-visible {
+  visibility: visible;
 }
 
 .submit-button {
@@ -463,7 +414,7 @@ async function submit() {
   gap: 8px;
   width: 100%;
   height: 48px;
-  margin-top: 32px;
+  margin-top: 24px;
   overflow: hidden;
   font-size: 20px;
   font-weight: 600;

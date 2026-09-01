@@ -90,15 +90,7 @@ function handleTextValueChange(index: number, event: Event): void {
 
 /** 将接口枚举原始值转换为 Select 可使用的选项。 */
 function getEnumOptions(id?: string | number) {
-  return (getProperty(id)?.config.constraint.options ?? []).flatMap(
-    (option) => {
-      if (typeof option === "string" || typeof option === "number") {
-        return [{ value: option, label: String(option) }];
-      }
-
-      return [];
-    },
-  );
+  return getProperty(id)?.config.constraint.options ?? [];
 }
 </script>
 

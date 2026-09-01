@@ -3,14 +3,8 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { message, Modal } from "ant-design-vue";
-import type { TableColumnsType } from "ant-design-vue";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlusOutlined,
-  SearchOutlined,
-} from "@ant-design/icons-vue";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
 import {
   createQualityPlanApi,
@@ -35,7 +29,7 @@ const qualityPlans = ref<QualityPlanListItem[]>([]);
 const searchInput = ref("");
 const submittedKeyword = ref("");
 const currentPage = ref(QUALITY_PLAN_DEFAULT_PAGE);
-const pageSize = QUALITY_PLAN_DEFAULT_PAGE_SIZE;
+const pageSize = ref(QUALITY_PLAN_DEFAULT_PAGE_SIZE);
 const total = ref(0);
 const loading = ref(false);
 const loadFailed = ref(false);
@@ -46,18 +40,49 @@ const modalPlan = ref<QualityPlan | null>(null);
 const detailLoading = ref(false);
 const submitting = ref(false);
 const deletingPlanId = ref<number | null>(null);
+const levelFilter = ref<LevelFilter>();
 let latestRequestId = 0;
 
-const columns = computed<TableColumnsType<QualityPlanListItem>>(() => [
+type LevelFilter = {
+  min?: number;
+  max?: number;
+  strict?: boolean;
+};
+
+const tableData = computed(() =>
+  qualityPlans.value.filter((plan) => matchesLevelFilter(plan.levelCount)),
+);
+
+const pagination = computed(() => ({
+  current: currentPage.value,
+  pageSize: pageSize.value,
+  total: total.value,
+  showSizeChanger: true,
+  pageSizeOptions: ["10", "20", "50"],
+  showTotal: formatPaginationTotal,
+}));
+
+const columns = computed<DmTableColumn<QualityPlanListItem>[]>(() => [
   {
-    title: t("qualityPlan.table.plan"),
+    title: t("qualityPlan.table.name"),
     dataIndex: "name",
-    key: "plan",
+    key: "name",
+    className: "table-bold-cell",
+    fixed: "left",
+    width: 280,
+  },
+  {
+    title: t("qualityPlan.table.description"),
+    dataIndex: "description",
+    key: "description",
+    minWidth: 320,
   },
   {
     title: t("qualityPlan.table.levels"),
+    dataIndex: "levelCount",
     key: "levels",
     width: 160,
+    dmFilter: { type: "number" },
   },
   {
     title: t("qualityPlan.table.actions"),
@@ -67,6 +92,22 @@ const columns = computed<TableColumnsType<QualityPlanListItem>>(() => [
     width: 148,
   },
 ]);
+
+/** 按表格内置数字筛选项过滤当前已加载页的层级数量。 */
+function matchesLevelFilter(levelCount: number): boolean {
+  const filter = levelFilter.value;
+  if (!filter || (filter.min === undefined && filter.max === undefined)) {
+    return true;
+  }
+
+  const strict = filter.strict ?? true;
+  return (
+    (filter.min === undefined ||
+      (strict ? levelCount >= filter.min : levelCount > filter.min)) &&
+    (filter.max === undefined ||
+      (strict ? levelCount <= filter.max : levelCount < filter.max))
+  );
+}
 
 const emptyDescription = computed(() =>
   submittedKeyword.value
@@ -85,7 +126,7 @@ async function loadQualityPlans() {
     const result = await getQualityPlanListApi({
       keyword: submittedKeyword.value,
       page: currentPage.value,
-      pageSize,
+      pageSize: pageSize.value,
     });
 
     // 搜索或翻页可能产生并发请求，只允许最后一次请求更新页面。
@@ -136,14 +177,47 @@ function handleSearchInputChange(event: Event) {
   }
 }
 
-/** 切换页码时保留已提交关键词并重新查询。 */
-function handlePageChange(page: number) {
-  if (page === currentPage.value) {
+/** 响应 DmAppTable 的分页和内置筛选，分页仍由真实接口处理。 */
+function handleTableFilter(query: DmTableQuery) {
+  const nextLevelFilter = parseLevelFilter(query.filters.levels);
+  const filterChanged =
+    JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value);
+  const nextPageSize = query.pagination.pageSize ?? pageSize.value;
+  const pageSizeChanged = nextPageSize !== pageSize.value;
+
+  levelFilter.value = nextLevelFilter;
+  pageSize.value = nextPageSize;
+  if (filterChanged || pageSizeChanged) {
+    const shouldReloadFirstPage =
+      pageSizeChanged || currentPage.value !== QUALITY_PLAN_DEFAULT_PAGE;
+    currentPage.value = QUALITY_PLAN_DEFAULT_PAGE;
+    if (shouldReloadFirstPage) {
+      void loadQualityPlans();
+    }
     return;
   }
 
-  currentPage.value = page;
-  void loadQualityPlans();
+  const nextPage = query.pagination.current ?? QUALITY_PLAN_DEFAULT_PAGE;
+  if (nextPage !== currentPage.value) {
+    currentPage.value = nextPage;
+    void loadQualityPlans();
+  }
+}
+
+/** 将 DmAppTable 数字筛选值收窄为页面可消费的范围对象。 */
+function parseLevelFilter(value: unknown): LevelFilter | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (!candidate || typeof candidate !== "object") {
+    return undefined;
+  }
+
+  const filter = candidate as Record<string, unknown>;
+  const min = typeof filter.min === "number" ? filter.min : undefined;
+  const max = typeof filter.max === "number" ? filter.max : undefined;
+  const strict = typeof filter.strict === "boolean" ? filter.strict : true;
+  return min === undefined && max === undefined
+    ? undefined
+    : { min, max, strict };
 }
 
 /** 失败状态下按当前查询条件重新请求。 */
@@ -189,7 +263,7 @@ async function handleOpenPlan(
   }
 }
 
-/** 接收弹窗表单并调用对应的创建或更新 Mock API。 */
+/** 接收弹窗表单并调用对应的创建或更新真实 API。 */
 async function handlePlanSubmit(input: QualityPlanInput) {
   if (submitting.value) {
     return;
@@ -262,52 +336,7 @@ onMounted(() => {
 
 <template>
   <main class="quality-plan-page">
-    <a-card class="quality-plan-summary-card" :bordered="false">
-      <div class="quality-plan-summary flex-between gap-24">
-        <div class="flex-1">
-          <div class="quality-plan-category m-b-8">
-            {{ $t("qualityPlan.category") }}
-          </div>
-
-          <div class="flex items-center gap-10 flex-wrap">
-            <h1 class="quality-plan-title">
-              {{ $t("qualityPlan.title") }}
-            </h1>
-            <a-tag color="blue">
-              {{ $t("qualityPlan.recordCount", { count: total }) }}
-            </a-tag>
-          </div>
-
-          <p class="quality-plan-description m-t-8 m-b-0">
-            {{ $t("qualityPlan.description") }}
-          </p>
-        </div>
-
-        <a-button type="primary" @click="handleCreate">
-          <template #icon>
-            <PlusOutlined />
-          </template>
-          {{ $t("qualityPlan.actions.create") }}
-        </a-button>
-      </div>
-    </a-card>
-
-    <a-card class="quality-plan-data-card m-t-16" :bordered="false">
-      <a-input
-        v-model:value="searchInput"
-        class="quality-plan-search m-b-12"
-        :placeholder="$t('qualityPlan.search.placeholder')"
-        :maxlength="100"
-        allow-clear
-        @press-enter="handleSearch"
-        @blur="handleSearch"
-        @change="handleSearchInputChange"
-      >
-        <template #prefix>
-          <SearchOutlined class="quality-plan-search-icon" />
-        </template>
-      </a-input>
-
+    <a-card class="quality-plan-data-card" :bordered="false">
       <a-result
         v-if="loadFailed"
         status="error"
@@ -322,78 +351,68 @@ onMounted(() => {
       </a-result>
 
       <template v-else>
-        <a-table
+        <DmAppTable
           row-key="id"
+          :table-title="t('qualityPlan.title')"
           :columns="columns"
-          :data-source="qualityPlans"
+          :data-source="tableData"
           :loading="loading"
-          :pagination="false"
-          :scroll="{ x: 720 }"
+          mode="service"
+          :pagination="pagination"
+          :scroll="{ x: 1040 }"
+          @filter="handleTableFilter"
         >
+          <template #titleTool>
+            <a-input
+              v-model:value="searchInput"
+              class="quality-plan-search"
+              :placeholder="$t('qualityPlan.search.placeholder')"
+              :maxlength="100"
+              size="large"
+              allow-clear
+              @press-enter="handleSearch"
+              @blur="handleSearch"
+              @change="handleSearchInputChange"
+            >
+              <template #prefix><SearchOutlined /></template>
+            </a-input>
+            <a-button type="primary" size="large" @click="handleCreate">
+              <template #icon><PlusOutlined /></template>
+              {{ t("qualityPlan.actions.create") }}
+            </a-button>
+          </template>
           <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'plan'">
-              <strong class="quality-plan-name">{{ record.name }}</strong>
-              <span class="quality-plan-row-description m-t-4">
+            <template v-if="column.key === 'description'">
+              <span class="quality-plan-row-description">
                 {{ record.description || $t("qualityPlan.descriptionEmpty") }}
               </span>
             </template>
-
             <template v-else-if="column.key === 'levels'">
-              <span class="quality-plan-level-count">
-                {{ $t("qualityPlan.levelCount", { count: record.levelCount }) }}
-              </span>
+              {{ $t("qualityPlan.levelCount", { count: record.levelCount }) }}
             </template>
-
             <template v-else-if="column.key === 'actions'">
               <div class="table-actions">
-                <a-tooltip :title="$t('qualityPlan.actions.view')">
-                  <a-button
-                    :aria-label="$t('qualityPlan.actions.view')"
-                    @click="handleOpenPlan(record, 'view')"
-                  >
-                    <template #icon><EyeOutlined /></template>
-                  </a-button>
-                </a-tooltip>
-                <a-tooltip :title="$t('qualityPlan.actions.edit')">
-                  <a-button
-                    :aria-label="$t('qualityPlan.actions.edit')"
-                    @click="handleOpenPlan(record, 'edit')"
-                  >
-                    <template #icon><EditOutlined /></template>
-                  </a-button>
-                </a-tooltip>
-                <a-tooltip :title="$t('qualityPlan.actions.delete')">
-                  <a-button
-                    danger
-                    :loading="deletingPlanId === record.id"
-                    :aria-label="$t('qualityPlan.actions.delete')"
-                    @click="handleDelete(record)"
-                  >
-                    <template #icon><DeleteOutlined /></template>
-                  </a-button>
-                </a-tooltip>
+                <a-button type="link" @click="handleOpenPlan(record, 'view')">
+                  {{ t("qualityPlan.actions.view") }}
+                </a-button>
+                <a-button type="link" @click="handleOpenPlan(record, 'edit')">
+                  {{ t("qualityPlan.actions.edit") }}
+                </a-button>
+                <a-button
+                  type="link"
+                  danger
+                  :loading="deletingPlanId === record.id"
+                  @click="handleDelete(record)"
+                >
+                  {{ t("qualityPlan.actions.delete") }}
+                </a-button>
               </div>
             </template>
           </template>
-
           <template #emptyText>
             <a-empty :description="emptyDescription" />
           </template>
-        </a-table>
-
-        <div
-          v-if="total > 0 && !loading"
-          class="quality-plan-pagination flex justify-end pd-16"
-        >
-          <a-pagination
-            :current="currentPage"
-            :page-size="pageSize"
-            :show-total="formatPaginationTotal"
-            :total="total"
-            :show-size-changer="false"
-            @change="handlePageChange"
-          />
-        </div>
+        </DmAppTable>
       </template>
     </a-card>
 
@@ -410,79 +429,35 @@ onMounted(() => {
 
 <style scoped lang="less">
 .quality-plan-page {
-  min-height: 100%;
+  height: 100%;
   color: var(--dm-text);
 }
 
-.quality-plan-summary-card,
 .quality-plan-data-card {
+  height: 100%;
   background: var(--dm-bg-container);
 }
 
-.quality-plan-pagination {
-  border-top: 1px solid var(--dm-border-2);
+.quality-plan-data-card :deep(.ant-card-body) {
+  height: 100%;
 }
 
-.quality-plan-summary {
-  align-items: center;
-}
-
-.quality-plan-category {
-  color: var(--dm-primary);
-  font-size: 0.12rem;
-  font-weight: 600;
-}
-
-.quality-plan-title {
-  margin: 0;
-  color: var(--dm-text);
-  font-size: 0.28rem;
-  line-height: 1.35;
-}
-
-.quality-plan-description,
-.quality-plan-row-description,
-.quality-plan-level-count {
+.quality-plan-row-description {
   color: var(--dm-text-3);
-}
-
-.quality-plan-description {
   line-height: 1.5;
 }
 
 .quality-plan-search {
-  width: min(4.96rem, 100%);
-}
-
-.quality-plan-search-icon {
-  color: var(--dm-text-3);
-}
-
-.quality-plan-name,
-.quality-plan-row-description {
-  display: block;
-}
-
-.quality-plan-name {
-  color: var(--dm-text);
-}
-
-.quality-plan-row-description {
-  max-width: 7.68rem;
-  overflow: hidden;
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: max(15vw, 300px);
 }
 
 @media (width <= 48rem) {
-  .quality-plan-summary {
-    align-items: stretch;
-    flex-direction: column;
+  .quality-plan-search {
+    width: 100%;
   }
 
-  .quality-plan-summary :deep(.ant-btn) {
-    width: 100%;
+  .quality-plan-data-card :deep(.dm-table__tools) {
+    flex-wrap: wrap;
   }
 }
 </style>
