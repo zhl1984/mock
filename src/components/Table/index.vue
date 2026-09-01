@@ -235,7 +235,10 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
   });
   return {
     ...forwarded,
-    columns: syncQueryToColumns(currentColumns.value),
+    // 如果关闭了字段管理功能，columnManager组件就无法同步数据，就需要用原始数据
+    columns: syncQueryToColumns(
+      props.columnManager ? currentColumns.value : resolvedColumns.value,
+    ),
     dataSource: displaySourceData.value,
     pagination: syncQueryToPagination(resolvedPagination.value),
     scroll: resolvedScroll.value,
