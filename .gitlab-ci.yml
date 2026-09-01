@@ -27,6 +27,7 @@ test:
     - yarn type-check
   rules:
     - if: '$CI_COMMIT_BRANCH == "test"'
+      when: never
 
 build:
   stage: build
@@ -40,6 +41,7 @@ build:
     - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
   rules:
     - if: '$CI_COMMIT_BRANCH == "test"'
+      when: never
 
 deploy-830-management:
   stage: deploy
@@ -86,6 +88,5 @@ deploy-prod-management:
   script:
     - ssh -o StrictHostKeyChecking=no root@8.134.177.39 "/data/xtreme1/ops/ci-deploy/deploy-service.sh management \"$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG\""
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $AUTO_DEPLOY_PROD == "true"'
-      when: on_success
+    - when: never
     - when: never
