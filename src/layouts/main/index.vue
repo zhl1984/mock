@@ -9,7 +9,6 @@ import {
 } from "@/constants/inject.ts";
 
 import Asider from "./asider.vue";
-import Header from "./header.vue";
 
 /** 主布局面包屑中的单个可导航路径。 */
 /** 子页面基于路由变化前后快照生成完整面包屑列表。 */
@@ -51,8 +50,6 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
     <Asider />
 
     <a-layout class="main-layout__right">
-      <Header />
-
       <a-layout-content
         class="main-layout__content"
         :class="route.meta?.contentClass ?? 'pd-24'"

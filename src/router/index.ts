@@ -9,15 +9,20 @@ import {
 
 import type { MemberInfo } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
+import { deepEach } from "@/utils/tree";
 import {
   ApartmentOutlined,
   AppstoreAddOutlined,
+  AppstoreOutlined,
+  BarChartOutlined,
   CheckCircleOutlined,
   CodeOutlined,
   DatabaseOutlined,
   DeploymentUnitOutlined,
   FolderOpenOutlined,
   SafetyCertificateOutlined,
+  ShopOutlined,
+  MenuOutlined,
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
@@ -31,9 +36,20 @@ export type MenuItem = {
 
 export type MenuGroup = {
   children: MenuItem[];
+  direct?: boolean;
+  icon?: Component;
+  path?: string;
   key: string;
   order: number;
   title: string;
+};
+
+const menuGroupIcons: Record<string, Component> = {
+  dashboard: BarChartOutlined,
+  config: AppstoreOutlined,
+  project: DeploymentUnitOutlined,
+  member: TeamOutlined,
+  merchant: ShopOutlined,
 };
 
 type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
@@ -271,6 +287,21 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/merchant-management",
+    name: "merchant-management",
+    component: notFoundComponent,
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.merchantManagement",
+      groupKey: "navigation.groups.merchant",
+      groupOrder: 50,
+      order: 10,
+      icon: TeamOutlined,
+    },
+  },
+  {
     path: "/scene-dashboard",
     name: "scene-dashboard",
     component: () => import("@/views/scene-dashboard/index.vue"),
@@ -303,7 +334,7 @@ const businessRoutes: RouteRecordRaw[] = [
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
       order: 1,
-      icon: AppstoreAddOutlined,
+      icon: BarChartOutlined,
     },
   },
 ];
@@ -355,116 +386,80 @@ export const router: Router = createRouter({
   ],
 });
 
-function getOrder(order: number | null | undefined) {
-  // 空的排后面
-  return order ?? Number.MAX_SAFE_INTEGER;
-}
-
-/** 递归收集菜单树全部权限键，兼容后端将业务菜单放在模块节点下。 */
-function collectPermissionKeys(
-  menus: MemberInfo["menuTree"],
-  permissionKeys = new Set<string>(),
-): Set<string> {
-  menus.forEach((menu) => {
-    if (menu.permissionKey) {
-      permissionKeys.add(menu.permissionKey);
-    }
-    // 子菜单可能承载真正的页面权限，需要继续向下遍历完整菜单树。
-    if (menu.children.length) {
-      collectPermissionKeys(menu.children, permissionKeys);
-    }
-  });
-  return permissionKeys;
-}
-
 /** 根据当前用户返回允许动态注册的业务路由。 */
-export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
-  if (!user) {
+export function getRoutes(
+  menuTree: MemberInfo["menuTree"] | null,
+): RouteRecordRaw[] {
+  if (!menuTree) {
     return [];
   }
 
-  const permissionKeys = collectPermissionKeys(user.menuTree);
-
-  return businessRoutes
-    .filter((route) => {
-      // 场景看板当前仅由前端放行，后续接入后端权限时再移除此例外。
-      const requiredKeys = ["scene-dashboard", "executive-dashboard"].includes(
-        String(route.name),
-      )
-        ? []
-        : (route.meta?.permissionKeys ?? [String(route.name)]);
-      if (
-        ["scene-dashboard", "executive-dashboard"].includes(String(route.name))
-      ) {
-        return true;
-      }
-      return requiredKeys.some((key) => permissionKeys.has(key));
-    })
-    .sort((routeA, routeB) => {
-      const _groupOrderA = getOrder(routeA.meta?.groupOrder);
-      const _groupOrderB = getOrder(routeB.meta?.groupOrder);
-      const _orderA = getOrder(routeA.meta?.order);
-      const _orderB = getOrder(routeB.meta?.order);
-      return _groupOrderA === _groupOrderB
-        ? _orderA - _orderB
-        : _groupOrderA - _groupOrderB;
+  const routeMap = new Map<string, RouteRecordRaw[]>();
+  businessRoutes.forEach((route) => {
+    const keys = route.meta?.permissionKeys ?? [String(route.name)];
+    keys.forEach((key) => {
+      routeMap.set(key, (routeMap.get(key) || []).concat(route));
     });
+  });
+  const routes: RouteRecordRaw[] = [];
+  deepEach(menuTree, (item) => {
+    if (item.menuType === 2 && item.permissionKey) {
+      routes.push(...(routeMap.get(item.permissionKey) ?? []));
+    }
+  });
+  return routes;
 }
 
 /** 将可见路由转换为按顺序排列的国际化菜单分组。 */
 export function getGroupedMenus(
+  menuTree: readonly MemberInfo["menuTree"][number][],
   routes: readonly MenuRoute[],
   translate: (key: string) => string,
 ): MenuGroup[] {
-  const groups = new Map<string, MenuGroup>();
-
+  const routeMap = new Map<string, MenuRoute>();
   routes.forEach((route) => {
-    const meta = route.meta;
-
-    // RouteRecordRaw 允许省略 meta，无菜单元数据的路由无需参与投影。
-    if (!meta) {
-      return;
-    }
-
-    const {
-      groupKey,
-      groupOrder = 0,
-      icon,
-      layout,
-      menu,
-      order = 0,
-      titleKey,
-    } = meta;
-
-    // 仅完整声明菜单元数据的主布局路由可以进入侧栏。
-    if (layout !== "main" || !menu || !groupKey || !titleKey) {
-      return;
-    }
-
-    const group: MenuGroup = groups.get(groupKey) ?? {
-      children: [],
-      key: groupKey,
-      order: groupOrder,
-      title: translate(groupKey),
-    };
-
-    group.children.push({
-      icon,
-      order,
-      path: route.path,
-      title: translate(titleKey),
+    const keys = route.meta?.permissionKeys ?? [String(route.name)];
+    keys.forEach((key) => {
+      // 同一权限可能对应页面和详情等多个路由，菜单只绑定一个可展示入口。
+      if (route.meta?.menu === true && !routeMap.has(key)) {
+        routeMap.set(key, route);
+      }
     });
-    groups.set(groupKey, group);
   });
 
-  return [...groups.values()]
-    .map((group) => ({
-      ...group,
-      children: [...group.children].sort(
-        (left, right) => left.order - right.order,
-      ),
-    }))
-    .sort((left, right) => left.order - right.order);
+  return menuTree
+    .map((group, groupIndex) => {
+      const children = group.children
+        .filter((menu) => menu.menuType === 2)
+        .map((menu, menuIndex) => {
+          const route = routeMap.get(menu.permissionKey);
+          return {
+            icon: route?.meta?.icon,
+            order: menuIndex,
+            path: route?.path ?? "",
+            title: route?.meta?.titleKey
+              ? translate(route.meta.titleKey)
+              : menu.menuName,
+          };
+        })
+        .filter((menu) => menu.path);
+      return {
+        direct: group.menuType === 2,
+        path:
+          group.menuType === 2
+            ? routeMap.get(group.permissionKey)?.path
+            : undefined,
+        children,
+        key: String(group.id),
+        icon:
+          group.menuType === 2
+            ? routeMap.get(group.permissionKey)?.meta?.icon
+            : menuGroupIcons[group.permissionKey] || MenuOutlined,
+        order: groupIndex,
+        title: group.menuName,
+      };
+    })
+    .filter((group) => group.direct || group.children.length > 0);
 }
 
 /** 根据当前地址查找应高亮的菜单路径。 */
@@ -540,7 +535,7 @@ router.beforeEach(async (to) => {
     };
   }
 
-  const currentRoutes = getRoutesForUser(userStore.user);
+  const currentRoutes = getRoutes(userStore.menus);
   const routesAdded = registerUserRoutes(currentRoutes);
 
   // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。
