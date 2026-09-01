@@ -12,16 +12,45 @@ import {
   SearchOutlined,
 } from "@ant-design/icons-vue";
 import { useScenarioStore } from "@/stores/scenario";
+import { useUserStore } from "@/stores/user";
+import { useRouter } from "vue-router";
 import { deleteScenarioApi, type Scenario } from "@/api/scenario";
 import ScenarioModal from "./components/ScenarioModal.vue";
 import type { ScenarioModalMode } from "./scenario-form";
 
 const { t } = useI18n();
 const store = useScenarioStore();
+const router = useRouter();
+const userStore = useUserStore();
 const keyword = ref("");
 const currentPage = ref(1);
 const pageSize = 10;
 const modalOpen = ref(false);
+
+const scenarioButtons = computed(() => {
+  const scenarioMenu = userStore.menus
+    .flatMap((group) => group.children)
+    .find((menu) => menu.permissionKey === "scenario-config");
+  const buttons = (scenarioMenu?.children || []).filter(
+    (item) => item.menuType === 3,
+  );
+  const routes = router.getRoutes();
+  return buttons
+    .map((button) => ({
+      ...button,
+      path: routes.find((record) =>
+        (record.meta?.permissionKeys ?? [String(record.name)]).includes(
+          button.permissionKey,
+        ),
+      )?.path,
+    }))
+    .filter((button) => button.path);
+});
+
+/** 跳转到场景配置菜单授权的扩展功能页面。 */
+function handleScenarioButtonClick(path: string | undefined): void {
+  if (path) void router.push(path);
+}
 const modalMode = ref<ScenarioModalMode>("create");
 const activeScenario = ref<Scenario | null>(null);
 const filteredScenarios = computed<Scenario[]>(() => {
@@ -141,10 +170,19 @@ function handleDeleteScenario(scenario: Scenario): void {
           <h1 class="scp-title">{{ t("scenarioConfig.title") }}</h1>
           <p class="scp-description">{{ t("scenarioConfig.description") }}</p>
         </div>
-        <a-button type="primary" @click="handleCreate">
-          <template #icon><PlusOutlined /></template>
-          {{ t("scenarioConfig.actions.create") }}
-        </a-button>
+        <div class="scp-header-actions">
+          <a-button
+            v-for="button in scenarioButtons"
+            :key="button.permissionKey"
+            @click="handleScenarioButtonClick(button.path)"
+          >
+            {{ button.menuName }}
+          </a-button>
+          <a-button type="primary" @click="handleCreate">
+            <template #icon><PlusOutlined /></template>
+            {{ t("scenarioConfig.actions.create") }}
+          </a-button>
+        </div>
       </div>
     </a-card>
 
@@ -279,6 +317,12 @@ function handleDeleteScenario(scenario: Scenario): void {
 }
 .scp-summary-content {
   align-items: center;
+}
+.scp-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 .scp-category {
   margin-bottom: 8px;

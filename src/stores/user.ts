@@ -9,22 +9,6 @@ import {
 
 export type CurrentUser = Omit<MemberInfo, "menuTree">;
 
-/** 将后端菜单树中的按钮节点提取到父菜单 buttons 字段。 */
-function organizeMenuTree(nodes: MenuTreeNode[]): MenuTreeNode[] {
-  return nodes.map((node) => {
-    const buttons = node.children.filter((child) => child.menuType === 3);
-    const children = organizeMenuTree(
-      node.children.filter((child) => child.menuType !== 3),
-    );
-
-    return {
-      ...node,
-      children,
-      ...(buttons.length > 0 ? { buttons } : {}),
-    };
-  });
-}
-
 /** 复制用户资料并整理菜单树，避免直接修改 API 返回对象。 */
 function normalizeMemberInfo(member: MemberInfo): CurrentUser {
   const { menuTree: _menuTree, ...currentUser } = member;
@@ -49,7 +33,7 @@ export const useUserStore = defineStore("user", () => {
     initializationPromise = getMemberInfoApi()
       .then((member) => {
         user.value = normalizeMemberInfo(member);
-        menus.value = organizeMenuTree(member.menuTree);
+        menus.value = member.menuTree;
       })
       .catch(() => {
         user.value = null;
@@ -64,7 +48,7 @@ export const useUserStore = defineStore("user", () => {
   /** 登录成功后仅更新内存用户资料，凭证由服务端 Cookie 管理。 */
   function setUser(member: MemberInfo) {
     user.value = normalizeMemberInfo(member);
-    menus.value = organizeMenuTree(member.menuTree);
+    menus.value = member.menuTree;
   }
 
   /** 清理内存中的用户资料，不尝试读取或删除 HttpOnly Cookie。 */
