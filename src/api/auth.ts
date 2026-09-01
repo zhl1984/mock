@@ -20,8 +20,6 @@ export type MenuTreeNode = {
   menuType: number;
   permissionKey: string;
   children: MenuTreeNode[];
-  /** 菜单节点下的按钮权限，由前端从 children 中整理得出。 */
-  buttons?: MenuTreeNode[];
 };
 
 export type MemberInfo = {
