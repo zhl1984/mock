@@ -112,7 +112,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.annotationTask",
       groupKey: "navigation.groups.production",

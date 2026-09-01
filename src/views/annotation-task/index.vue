@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { SearchOutlined, TagsOutlined } from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
@@ -261,7 +261,6 @@ onMounted(() => {
               {{ t("annotationTask.description") }}
             </p>
           </div>
-          <TagsOutlined class="annotation-task-hero-icon" />
         </div>
       </a-card>
 
@@ -397,12 +396,6 @@ onMounted(() => {
 }
 .annotation-task-description {
   color: var(--dm-text-3);
-}
-.annotation-task-hero-icon {
-  color: var(--dm-primary);
-  flex: 0 0 auto;
-  font-size: 0.4rem;
-  opacity: 0.85;
 }
 .annotation-task-statistics {
   display: grid;
