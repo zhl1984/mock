@@ -1,7 +1,7 @@
 ﻿export default {
   app: {
     title: "顺昌标注",
-    subtitle: "SHUNCHANG",
+    subtitle: "顺昌智能数据标注平台",
   },
   login: {
     copyright: "© 2026 顺昌标注平台",
@@ -30,6 +30,9 @@
     user: {
       unknownName: "未知用户",
       unknownRole: "未知角色",
+      profile: "个人中心",
+      accountSettings: "账号设置",
+      comingSoon: "功能正在建设中，即将开放",
       logout: "退出登录",
       uploadTasks: "上传任务（{count}）",
     },

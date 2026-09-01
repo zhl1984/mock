@@ -90,7 +90,7 @@
 <script setup lang="ts">
 import { getPublicImageUrl } from "@/utils/common";
 
-const logoSrc = getPublicImageUrl("logo/logo.png");
+const logoSrc = getPublicImageUrl("logo/Logo.png");
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";

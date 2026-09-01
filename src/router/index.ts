@@ -21,7 +21,7 @@ import {
   DeploymentUnitOutlined,
   FolderOpenOutlined,
   SafetyCertificateOutlined,
-  ShopOutlined,
+  ClusterOutlined,
   MenuOutlined,
   TagsOutlined,
   TeamOutlined,
@@ -49,7 +49,7 @@ const menuGroupIcons: Record<string, Component> = {
   config: AppstoreOutlined,
   project: DeploymentUnitOutlined,
   member: TeamOutlined,
-  systemManagement: ShopOutlined,
+  "system-management": ClusterOutlined,
 };
 
 type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
