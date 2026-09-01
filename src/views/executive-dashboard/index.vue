@@ -83,6 +83,7 @@ function handleRefresh() {
 
 <style scoped lang="less">
 .executive-dashboard {
+  width: 100%;
   max-width: 1520px;
   margin: 0 auto;
   min-height: 100%;

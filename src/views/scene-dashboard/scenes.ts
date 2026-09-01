@@ -1,12 +1,14 @@
-import autonomousDrivingImage from "@/assets/images/autonomous-driving.jpg";
-import embodiedAiImage from "@/assets/images/embodied-ai.jpg";
-import integratedCircuitImage from "@/assets/images/integrated-circuit.jpg";
-import lifeScienceImage from "@/assets/images/life-science.jpg";
-import lowAltitudeEconomyImage from "@/assets/images/low-altitude-economy.jpg";
-import medicalImagingImage from "@/assets/images/medical-imaging.jpg";
-import railTransitImage from "@/assets/images/rail-transit.jpg";
-import remoteSensingImage from "@/assets/images/remote-sensing.jpg";
-import smartManufacturingImage from "@/assets/images/smart-manufacturing.jpg";
+import { getPublicImageUrl } from "@/utils/common";
+const image = (name: string) => getPublicImageUrl(`dashboards/${name}`);
+const autonomousDrivingImage = image("autonomous-driving.jpg");
+const embodiedAiImage = image("embodied-ai.jpg");
+const integratedCircuitImage = image("integrated-circuit.jpg");
+const lifeScienceImage = image("life-science.jpg");
+const lowAltitudeEconomyImage = image("low-altitude-economy.jpg");
+const medicalImagingImage = image("medical-imaging.jpg");
+const railTransitImage = image("rail-transit.jpg");
+const remoteSensingImage = image("remote-sensing.jpg");
+const smartManufacturingImage = image("smart-manufacturing.jpg");
 import type { IndustryScene, ProfessionalCapability } from "./scene";
 
 export const industryScenes: IndustryScene[] = [

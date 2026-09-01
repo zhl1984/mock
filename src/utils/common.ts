@@ -24,6 +24,13 @@ export function toMap<T, K extends keyof T, V extends keyof T>(
 
 export type CommonUtils = {
   toMap: typeof toMap;
+  getPublicImageUrl: typeof getPublicImageUrl;
 };
 
-export const commonUtils: CommonUtils = { toMap };
+/** 生成兼容 Vite base 配置的 public/images 静态资源地址。 */
+export function getPublicImageUrl(path: string): string {
+  const imageUrl = `${import.meta.env.BASE_URL}images/${path.replace(/^\/+/, "")}`;
+  return `${imageUrl}?v=${encodeURIComponent(__ASSET_VERSION__)}`;
+}
+
+export const commonUtils: CommonUtils = { getPublicImageUrl, toMap };
