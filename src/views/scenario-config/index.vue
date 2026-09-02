@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref } from "vue";
+import { computed, h, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, type TableColumnsType } from "ant-design-vue";
 import {
@@ -17,11 +17,18 @@ import { useRouter } from "vue-router";
 import { deleteScenarioApi, type Scenario } from "@/api/scenario";
 import ScenarioModal from "./components/ScenarioModal.vue";
 import type { ScenarioModalMode } from "./scenario-form";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
 
 const { t } = useI18n();
 const store = useScenarioStore();
 const router = useRouter();
 const userStore = useUserStore();
+const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
+  MAIN_LAYOUT_BREADCRUMB,
+);
 const keyword = ref("");
 const currentPage = ref(1);
 const pageSize = 10;
@@ -48,8 +55,18 @@ const scenarioButtons = computed(() => {
 });
 
 /** 跳转到场景配置菜单授权的扩展功能页面。 */
-function handleScenarioButtonClick(path: string | undefined): void {
-  if (path) void router.push(path);
+function handleScenarioButtonClick(scenarioButton: {
+  path?: string;
+  menuName: string;
+}): void {
+  const path = scenarioButton.path;
+  if (!path) return;
+
+  setLayoutPath?.((pathList) => {
+    return [...pathList, { path, title: scenarioButton.menuName }];
+  });
+
+  void router.push(path);
 }
 const modalMode = ref<ScenarioModalMode>("create");
 const activeScenario = ref<Scenario | null>(null);
@@ -174,7 +191,7 @@ function handleDeleteScenario(scenario: Scenario): void {
           <a-button
             v-for="button in scenarioButtons"
             :key="button.permissionKey"
-            @click="handleScenarioButtonClick(button.path)"
+            @click="handleScenarioButtonClick(button)"
           >
             {{ button.menuName }}
           </a-button>
