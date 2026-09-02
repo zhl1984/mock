@@ -1,11 +1,12 @@
 ﻿export default {
   app: {
     title: "顺昌标注",
-    subtitle: "顺昌智能数据标注平台",
+    subtitle: "高价值数据生产工具",
   },
   login: {
-    copyright: "© 2026 顺昌标注平台",
-    platformName: "顺昌标注平台",
+    copyright: "© 2026 武汉数本智能科技有限公司",
+    platformName: "顺昌智能数据标注平台",
+    adminSubtitle: "管理中台",
     title: "欢迎登录",
     accountLabel: "账号",
     accountPlaceholder: "请输入账号",

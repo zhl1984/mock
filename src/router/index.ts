@@ -364,6 +364,16 @@ export const router: Router = createRouter({
       },
     },
     {
+      path: "/admin/login",
+      name: "admin-login",
+      component: () => import("@/views/login/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        requiresAuth: false,
+        titleKey: "navigation.pages.login",
+      },
+    },
+    {
       path: "/404",
       name: "not-found",
       component: () => import("@/views/not-found/index.vue"),
