@@ -417,8 +417,7 @@ onMounted(() => {
   height: var(--main-header-height);
   flex: 0 0 var(--main-header-height);
   align-items: center;
-  gap: 10px;
-  padding: 0 16px;
+  padding: 0;
   box-shadow: var(--main-layout-shadow);
   color: var(--dm-text);
   overflow: hidden;
@@ -429,6 +428,7 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
+  margin: 0 12px;
   align-items: center;
   justify-content: center;
 }
@@ -455,6 +455,7 @@ onMounted(() => {
   flex: 1;
   padding: 10px 12px;
   overflow-y: auto;
+  border-width: 0;
   box-shadow: inset 0 1px 0 var(--dm-border-2);
   background-color: #fff;
   scrollbar-width: none;

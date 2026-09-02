@@ -41,6 +41,11 @@ const selectedLabelIds = computed(() =>
   draft.value.labelList.map((item) => item.id),
 );
 const title = computed(() => `scenarioConfig.modal.title.${props.mode}`);
+const formHeaderMode = computed(() => {
+  if (props.mode === "view") return "read" as const;
+  if (props.mode === "edit" || props.mode === "copy") return "update" as const;
+  return "create" as const;
+});
 const submitText = computed(() =>
   props.mode === "edit"
     ? "scenarioConfig.modal.actions.save"
@@ -95,14 +100,20 @@ async function handleSubmit(): Promise<void> {
   <a-modal
     :open="open"
     :width="980"
-    wrap-class-name="scenario-modal-wrap"
-    :title="$t(title)"
+    wrap-class-name="form-modal"
     :mask-closable="!submitting"
     :keyboard="!submitting"
     :closable="!submitting"
     :destroy-on-close="true"
     @cancel="emit('update:open', false)"
   >
+    <template #title>
+      <DmAppFormHeader :mode="formHeaderMode">
+        <template #title>{{ $t(title) }}</template>
+        <template #subtitle>{{ $t("scenarioConfig.modal.subtitle") }}</template>
+      </DmAppFormHeader>
+    </template>
+
     <a-form
       ref="formRef"
       :model="draft"
@@ -111,7 +122,7 @@ async function handleSubmit(): Promise<void> {
     >
       <section class="scm-section">
         <h3>{{ $t("scenarioConfig.modal.basic.title") }}</h3>
-        <a-row :gutter="16">
+        <a-row :gutter="24" justify="space-between">
           <a-col :span="12"
             ><a-form-item
               name="name"
@@ -200,16 +211,5 @@ async function handleSubmit(): Promise<void> {
 .scm-section h3 {
   margin: 0 0 16px;
   color: var(--dm-text);
-}
-</style>
-
-<style lang="less">
-.scenario-modal-wrap .ant-modal {
-  top: 20px;
-  padding-bottom: 20px;
-}
-.scenario-modal-wrap .ant-modal-body {
-  max-height: calc(100vh - 190px);
-  overflow-y: auto;
 }
 </style>

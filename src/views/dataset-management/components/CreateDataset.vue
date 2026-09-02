@@ -202,8 +202,7 @@ watch(
 
 <template>
   <a-button type="primary" size="large" @click="handleOpen"
-    ><template #icon>
-      <PlusOutlined /> </template
+    ><template #icon> <PlusOutlined /> </template
     >{{ t("datasetManagement.actions.create") }}</a-button
   >
   <a-modal
@@ -212,14 +211,19 @@ watch(
     :confirm-loading="submitting"
     :mask-closable="!submitting"
     :ok-text="t('datasetManagement.create.actions.submit')"
-    :title="t('datasetManagement.create.title')"
     :width="632"
+    wrap-class-name="form-modal create-dataset-modal"
     @cancel="handleCancel"
     @ok="handleSubmit"
   >
-    <p class="create-dataset__description font-base m-b-16">
-      {{ t("datasetManagement.create.description") }}
-    </p>
+    <template #title>
+      <DmAppFormHeader mode="create">
+        <template #title>{{ t("datasetManagement.create.title") }}</template>
+        <template #subtitle>
+          {{ t("datasetManagement.create.description") }}
+        </template>
+      </DmAppFormHeader>
+    </template>
     <a-form
       ref="formRef"
       :label-col="{ span: 24 }"
@@ -241,7 +245,7 @@ watch(
         name="description"
         ><a-textarea
           v-model:value="formModel.description"
-          :auto-size="{ minRows: 4, maxRows: 6 }"
+          :auto-size="{ minRows: 1, maxRows: 3 }"
           :maxlength="2000"
           :placeholder="t('datasetManagement.create.placeholders.description')"
       /></a-form-item>
@@ -263,8 +267,7 @@ watch(
           :before-upload="handleBeforeUpload"
           :max-count="1"
           ><a-button
-            ><template #icon>
-              <UploadOutlined /> </template
+            ><template #icon> <UploadOutlined /> </template
             >{{ t("datasetManagement.create.upload.select") }}</a-button
           ></a-upload
         >
@@ -277,15 +280,7 @@ watch(
 </template>
 
 <style scoped lang="less">
-.create-dataset {
-  &__description,
-  &__hint {
-    color: var(--dm-text-3);
-  }
-
-  &__description {
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--dm-border-2);
-  }
+.create-dataset__hint {
+  color: var(--dm-text-3);
 }
 </style>

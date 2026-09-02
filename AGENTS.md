@@ -7,8 +7,6 @@
 - 本项目是以表单、表格和卡片页面为主的 Web 管理平台。
 - 技术栈为 Vue 3、TypeScript、Vite、Pinia、Vue Router、Axios 和 Ant Design Vue。
 - 使用 Yarn 管理依赖，并计划支持国际化和主题切换。
-- 具体标注业务尚未确定，不要自行假设或创建业务模块。
-- 当前未初始化项目；除非用户明确要求，否则不要执行初始化、安装依赖或批量生成文件。
 
 ## 编码规则
 
@@ -30,10 +28,9 @@
 - 页面组件负责业务编排，不同业务职责应拆分为独立组件。
 - 仅当代码被多个页面复用时，才提升至全局 `components/`、`composables/`、`types/` 或 `utils/`。
 - 拆分组件时保持 props 和事件接口清晰，子组件不得直接修改 props。
-- 表格或列表的行级操作统一使用 Ant Design Vue 普通按钮，不默认使用 `type="text"`；仅显示图标时必须使用 `a-tooltip` 提供可见操作名称，并设置与国际化文案一致的 `aria-label`。
-- 表格操作列在列配置中设置 `className: "table-actions-cell"`，按钮容器使用全局 `table-actions` 类；该组合统一禁止单元格换行，并让按钮横向排列、垂直居中且保持 `8px` 间距。操作列宽度应按按钮数量明确设置，避免按钮换行、重叠或挤压相邻数据列。
-- 删除、移除等高风险行级操作使用普通按钮的 `danger` 状态；页面主要操作应放在标题区或工具栏，不在每一行重复使用 `type="primary"`。
-- 树节点悬浮操作、输入框尾部操作、卡片角标等空间明显受限的紧凑场景可以使用 `type="text"`，但必须在对应需求文档中说明原因，并继续满足 Tooltip、`aria-label`、危险态和一致间距要求。
+
+- 表格（包括 `appTable`/Table）开发与修改必须先阅读 [`src/components/Table/requirements.md`](./src/components/Table/requirements.md) 和 [`docs/requirements/styles/table-actions.md`](./docs/requirements/styles/table-actions.md)，以其中规范为准。
+- 表单弹窗开发与修改必须先阅读 [`docs/requirements/form-modal-guidelines.md`](./docs/requirements/form-modal-guidelines.md)，以其中规范为准。
 
 ## 需求文档前置
 
