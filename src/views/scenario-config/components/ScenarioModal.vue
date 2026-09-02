@@ -16,12 +16,9 @@ import {
   validateScenarioDraft,
   type ScenarioModalMode,
 } from "../scenario-form";
+import { useQualityPlanStore } from "@/stores/quality-plan";
 import ScenarioLabelSelector from "./ScenarioLabelSelector.vue";
 import ScenarioRuleSelector from "./ScenarioRuleSelector.vue";
-
-const QUALITY_PLAN_OPTIONS = [
-  { id: "quality-plan-001", name: "肺部CT一级全量质检" },
-] as const;
 
 const props = defineProps<{
   open: boolean;
@@ -33,6 +30,7 @@ const emit = defineEmits<{
   (event: "saved"): void;
 }>();
 const { t } = useI18n();
+const qualityPlanStore = useQualityPlanStore();
 const formRef = ref<FormInstance>();
 const draft = ref<ScenarioInput>(createScenarioDraft());
 const submitting = ref(false);
@@ -177,11 +175,13 @@ async function handleSubmit(): Promise<void> {
               message: $t('scenarioConfig.modal.validation.quality'),
             },
           ]"
-          ><a-select v-model:value="draft.qualityId"
+          ><a-select
+            v-model:value="draft.qualityId"
+            :loading="qualityPlanStore.status === 'loading'"
             ><a-select-option
-              v-for="plan in QUALITY_PLAN_OPTIONS"
+              v-for="plan in qualityPlanStore.qualityPlans"
               :key="plan.id"
-              :value="plan.id"
+              :value="String(plan.id)"
               >{{ plan.name }}</a-select-option
             ></a-select
           ></a-form-item
