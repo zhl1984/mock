@@ -12,7 +12,7 @@
         <img class="card-logo" :src="logoSrc" alt="" />
         <h1 class="card-title">{{ t("login.platformName") }}</h1>
         <p :class="['card-subtitle', { 'card-subtitle--admin': isAdmin }]">
-          {{ isAdmin ? t("login.adminSubtitle") : t("app.subtitle") }}
+          {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
         </p>
       </div>
       <a-form
@@ -82,7 +82,7 @@
 <script setup lang="ts">
 import { getPublicImageUrl } from "@/utils/common";
 
-const logoSrc = getPublicImageUrl("logo/Logo.png");
+const logoSrc = getPublicImageUrl("logo/Logo512.png");
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
