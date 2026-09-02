@@ -1111,6 +1111,7 @@
         edit: "编辑场景",
         copy: "复制场景",
       },
+      subtitle: "组装标签、规则和质量方案。",
       basic: {
         title: "1. 场景基础配置",
         name: "场景名称",
@@ -1131,6 +1132,7 @@
         selectAll: "全选",
         selectNone: "全不选",
         empty: "当前标签暂无适用规则",
+        noDescription: "暂无",
       },
       quality: { title: "4. 质量方案选择", field: "质量方案" },
       validation: { name: "请输入场景名称", quality: "请选择质量方案" },
