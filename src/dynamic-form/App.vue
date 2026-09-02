@@ -2,7 +2,13 @@
   <ConfigProvider :theme="themeConfig">
     <main
       class="dynamic-form-demo"
-      :class="{ 'dynamic-form-demo--embedded': !standaloneDemo }"
+      :class="{
+        'dynamic-form-demo--embedded': !standaloneDemo,
+        'dynamic-form-demo--embedded-dark':
+          !standaloneDemo && currentTheme === 'dark',
+        'dynamic-form-demo--embedded-light':
+          !standaloneDemo && currentTheme === 'light',
+      }"
     >
       <div v-if="standaloneDemo" class="demo-banner">
         独立 dynamic-form Demo：当前为本地 sample schema，未连接宿主页面。
@@ -467,6 +473,14 @@ onBeforeUnmount(() => window.removeEventListener("message", handleMessage));
 .dynamic-form-demo--embedded {
   min-height: 0;
   padding: 0;
+}
+
+.dynamic-form-demo--embedded-dark {
+  background: #111827;
+}
+
+.dynamic-form-demo--embedded-light {
+  background: #fff;
 }
 
 .demo-banner,
