@@ -93,6 +93,7 @@ function handleRefresh() {
 }
 
 .ed-header {
+  margin-top: 40px;
   display: flex;
   min-height: 72px;
   align-items: center;
