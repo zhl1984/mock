@@ -12,16 +12,13 @@ import Asider from "./asider.vue";
 
 /** 主布局面包屑中的单个可导航路径。 */
 /** 子页面基于路由变化前后快照生成完整面包屑列表。 */
-type BreadcrumbPathList = MainLayoutBreadcrumbPathList;
-type BreadcrumbUpdateCallback = MainLayoutBreadcrumbCallback;
 
 const route = useRoute();
 const { t } = useI18n();
 
-const initialPathList: BreadcrumbPathList = [getPathByRoute(route)];
+const initialPathList: MainLayoutBreadcrumbPathList = [getPathByRoute(route)];
 
-const pathList = ref<BreadcrumbPathList>(initialPathList);
-const oldPathList = ref<BreadcrumbPathList>(initialPathList);
+const pathList = ref<MainLayoutBreadcrumbPathList>(initialPathList);
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
   return { title: t(route.meta?.titleKey ?? ""), path: route.fullPath };
@@ -29,18 +26,22 @@ function getPathByRoute(route: RouteLocationNormalizedLoaded) {
 
 /** 路由变化时保存旧快照，并使用当前匹配记录整体重置默认面包屑。 */
 function handleRouteChange(): void {
-  oldPathList.value = [...pathList.value];
+  // 子页面可能已提前追加目标路径，路由切换后保留这条定制面包屑。
+  if (pathList.value[pathList.value.length - 1]?.path === route.fullPath) {
+    return;
+  }
   pathList.value = [getPathByRoute(route)];
 }
 
 /** 允许子页面基于导航前后的完整快照替换当前面包屑。 */
-function doSetLayoutPath(callback: BreadcrumbUpdateCallback): void {
-  pathList.value = [
-    ...callback(route, [...oldPathList.value], [...pathList.value]),
-  ];
+async function doSetLayoutPath(
+  callback: MainLayoutBreadcrumbCallback,
+): Promise<void> {
+  const list = await callback([...pathList.value], route);
+  pathList.value = [...list];
 }
 
-watch(() => route.fullPath, handleRouteChange, { immediate: true });
+watch(() => route.fullPath, handleRouteChange);
 
 provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
 </script>
