@@ -12,7 +12,7 @@ import { storeToRefs } from "pinia";
 import { message } from "ant-design-vue";
 
 import { i18n } from "@/locales";
-import { clearUserRoutes, getActiveMenuPath, getGroupedMenus } from "@/router";
+import { clearUserRoutes } from "@/router";
 import { logoutApi } from "@/api/auth";
 import { useUpload } from "@/composables/upload";
 import { useUserStore } from "@/stores/user";
@@ -20,6 +20,8 @@ import { useThemeStore } from "@/stores/theme";
 
 import { getPublicImageUrl } from "@/utils/common";
 import UploadTasksModal from "./components/UploadTasksModal.vue";
+import { MENU_ROUTE, getGroupedMenus, getActiveMenuPath } from "./menu.ts";
+import { deepEach } from "@/utils/tree.ts";
 
 const SIDER_WIDTH = 224;
 const SIDER_COLLAPSED_WIDTH = 64;
@@ -62,26 +64,35 @@ const menuGroups = computed(() => {
     i18n.global.t(key),
   );
 });
+const groupMap = computed(() => {
+  const map = new Map();
+  deepEach(menuGroups.value, (item) => {
+    map.set(item.key, item);
+  });
+  return map;
+});
+const activeRouteMenuPath = computed(() =>
+  getActiveMenuPath(menuGroups.value, route),
+);
 
-const selectedKeys = computed(() => [
-  getActiveMenuPath(route.path, menuGroups.value),
-]);
+const selectedKeys = computed(() =>
+  activeRouteMenuPath.value.map((item) => item.key),
+);
 
 /** 判断当前分组是否包含正在访问的子菜单。 */
 function isGroupActive(group: (typeof menuGroups.value)[number]): boolean {
-  if (group.direct && group.path) {
-    return route.path === group.path || route.path.startsWith(`${group.path}/`);
-  }
-
-  return group.children.some((item) => selectedKeys.value.includes(item.path));
+  return activeRouteMenuPath.value.some(
+    (item) => item.permissionKey === group.permissionKey,
+  );
 }
 
 /** 跳转到用户选择的业务菜单路由，并避免重复导航当前地址。 */
-function handleMenuSelect({ key }: { key: string | number }) {
-  const path = String(key);
+function handleMenuSelect(item: { key: string | number }) {
+  const menu = groupMap.value.get(item.key);
+  const path = menu?.path;
 
   // 分组节点的 key 不是路由地址（例如 trigger），避免被菜单事件冒泡误认为路径。
-  if (!path.startsWith("/")) {
+  if (!path || !path.startsWith("/")) {
     return;
   }
 
@@ -134,7 +145,7 @@ watch(collapsed, async (value) => {
   if (!value) {
     await nextTick();
     const activeGroup = menuGroups.value.find(
-      (group) => !group.direct && isGroupActive(group),
+      (group) => group.type !== MENU_ROUTE && isGroupActive(group),
     );
     if (activeGroup) {
       openGroupKeys.value = [...openGroupKeys.value, activeGroup.key];
@@ -144,7 +155,7 @@ watch(collapsed, async (value) => {
 
 onMounted(() => {
   const activeGroup = menuGroups.value.find(
-    (group) => !group.direct && isGroupActive(group),
+    (group) => group.type !== MENU_ROUTE && isGroupActive(group),
   );
   if (activeGroup) {
     openGroupKeys.value = [activeGroup.key];
@@ -186,7 +197,7 @@ onMounted(() => {
       <template v-if="collapsed">
         <template v-for="group in menuGroups" :key="group.key">
           <a-popover
-            v-if="!group.direct"
+            v-if="group.type !== MENU_ROUTE"
             :key="group.key"
             overlay-class-name="main-asider__popover"
             placement="rightTop"
@@ -200,8 +211,8 @@ onMounted(() => {
                   v-for="item in group.children"
                   :key="item.path"
                   type="text"
-                  :class="{ 'is-active': selectedKeys.includes(item.path) }"
-                  @click="handleMenuSelect({ key: item.path })"
+                  :class="{ 'is-active': selectedKeys.includes(item.key) }"
+                  @click="handleMenuSelect({ key: item.key })"
                 >
                   {{ item.title }}
                 </a-button>
@@ -231,7 +242,7 @@ onMounted(() => {
       <template v-else>
         <template v-for="group in menuGroups" :key="group.key">
           <a-menu-item
-            v-if="group.direct"
+            v-if="group.type === MENU_ROUTE"
             :key="group.key"
             :class="{ 'is-active': isGroupActive(group) }"
             @click="handleGroupSelect(group)"
@@ -242,7 +253,7 @@ onMounted(() => {
             {{ group.title }}
           </a-menu-item>
           <a-sub-menu
-            v-if="!group.direct"
+            v-if="group.type !== MENU_ROUTE"
             :key="group.key"
             :class="{ 'is-active': isGroupActive(group) }"
           >
@@ -254,7 +265,7 @@ onMounted(() => {
                 group.title
               }}</span>
             </template>
-            <a-menu-item v-for="item in group.children" :key="item.path">
+            <a-menu-item v-for="item in group.children" :key="item.key">
               {{ item.title }}
             </a-menu-item>
           </a-sub-menu>
