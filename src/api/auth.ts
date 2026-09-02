@@ -5,6 +5,7 @@ import type { ApiResponse } from "@/types/api";
 export type LoginPayload = {
   loginName: string;
   loginPassword: string;
+  platform?: number;
 };
 
 export type LoginResult = {
