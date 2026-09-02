@@ -521,8 +521,10 @@ watch(
   content: "";
 } */
 .dm-table__tools {
+  flex: 1;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
   margin-left: auto;
 }

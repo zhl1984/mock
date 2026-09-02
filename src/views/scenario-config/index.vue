@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { computed, h, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, Modal, type TableColumnsType } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 import {
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
   ExclamationCircleOutlined,
-  EyeOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -15,8 +11,10 @@ import { useScenarioStore } from "@/stores/scenario";
 import { useUserStore } from "@/stores/user";
 import { useRouter } from "vue-router";
 import { deleteScenarioApi, type Scenario } from "@/api/scenario";
+import { getPermissionKeys } from "@/router/index.ts";
 import ScenarioModal from "./components/ScenarioModal.vue";
 import type { ScenarioModalMode } from "./scenario-form";
+import type { DmTableColumn } from "@/components/Table/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -30,8 +28,6 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 const keyword = ref("");
-const currentPage = ref(1);
-const pageSize = 10;
 const modalOpen = ref(false);
 
 const scenarioButtons = computed(() => {
@@ -43,27 +39,32 @@ const scenarioButtons = computed(() => {
   );
   const routes = router.getRoutes();
   return buttons
-    .map((button) => ({
-      ...button,
-      path: routes.find((record) =>
-        (record.meta?.permissionKeys ?? [String(record.name)]).includes(
-          button.permissionKey,
-        ),
-      )?.path,
-    }))
+    .map((button) => {
+      const route = routes.find((record) =>
+        getPermissionKeys(record).includes(button.permissionKey),
+      );
+      return {
+        ...button,
+        path: route?.path,
+        icon: route?.meta?.icon,
+        title: route?.meta?.titleKey
+          ? t(route?.meta?.titleKey)
+          : button.menuName,
+      };
+    })
     .filter((button) => button.path);
 });
 
 /** 跳转到场景配置菜单授权的扩展功能页面。 */
 function handleScenarioButtonClick(scenarioButton: {
   path?: string;
-  menuName: string;
+  title: string;
 }): void {
   const path = scenarioButton.path;
   if (!path) return;
 
   setLayoutPath?.((pathList) => {
-    return [...pathList, { path, title: scenarioButton.menuName }];
+    return [...pathList, { path, title: scenarioButton.title }];
   });
 
   void router.push(path);
@@ -81,11 +82,7 @@ const filteredScenarios = computed<Scenario[]>(() => {
       .includes(value),
   );
 });
-const scenarios = computed(() => {
-  const start = (currentPage.value - 1) * pageSize;
-  return filteredScenarios.value.slice(start, start + pageSize);
-});
-const columns = computed<TableColumnsType<Scenario>>(() => [
+const columns = computed<DmTableColumn<Scenario>[]>(() => [
   {
     title: t("scenarioConfig.table.name"),
     dataIndex: "name",
@@ -118,15 +115,6 @@ function formatNames(items: readonly { name: string }[]): string {
 }
 
 /** Resets pagination after the visible search criteria changes. */
-function handleSearchInput(): void {
-  currentPage.value = 1;
-}
-
-/** Changes the local page while retaining the current search keyword. */
-function handlePageChange(page: number): void {
-  currentPage.value = page;
-}
-
 /** 打开新增场景弹窗。 */
 function handleCreate(): void {
   modalMode.value = "create";
@@ -162,11 +150,8 @@ function handleDeleteScenario(scenario: Scenario): void {
     okType: "danger",
     centered: true,
     async onOk() {
-      const shouldGoPreviousPage =
-        currentPage.value > 1 && scenarios.value.length === 1;
       try {
         await deleteScenarioApi(scenario.id);
-        if (shouldGoPreviousPage) currentPage.value -= 1;
         await store.refresh();
         message.success(t("scenarioConfig.feedback.deleteSuccess"));
       } catch {
@@ -180,48 +165,43 @@ function handleDeleteScenario(scenario: Scenario): void {
 
 <template>
   <main class="scenario-config-page">
-    <a-card class="scp-summary" :bordered="false">
-      <div class="scp-summary-content flex-between gap-24">
-        <div>
-          <div class="scp-category">{{ t("scenarioConfig.category") }}</div>
-          <h1 class="scp-title">{{ t("scenarioConfig.title") }}</h1>
-          <p class="scp-description">{{ t("scenarioConfig.description") }}</p>
-        </div>
-        <div class="scp-header-actions">
-          <a-button
-            v-for="button in scenarioButtons"
-            :key="button.permissionKey"
-            @click="handleScenarioButtonClick(button)"
-          >
-            {{ button.menuName }}
-          </a-button>
-          <a-button type="primary" @click="handleCreate">
-            <template #icon><PlusOutlined /></template>
-            {{ t("scenarioConfig.actions.create") }}
-          </a-button>
-        </div>
-      </div>
-    </a-card>
-
-    <a-card class="scp-data m-t-16" :bordered="false">
-      <a-input
-        v-model:value="keyword"
-        class="scp-search m-b-12"
-        :placeholder="t('scenarioConfig.searchPlaceholder')"
-        allow-clear
-        @input="handleSearchInput"
-      >
-        <template #prefix><SearchOutlined /></template>
-      </a-input>
-
-      <a-table
+    <a-card class="scp-data" :bordered="false">
+      <DmAppTable
+        row-key="id"
+        :table-title="t('scenarioConfig.title')"
         :columns="columns"
-        :data-source="scenarios"
-        :pagination="false"
+        :data-source="filteredScenarios"
         :loading="store.status === 'loading'"
         :scroll="{ x: 1120 }"
-        row-key="id"
       >
+        <template #titleTool>
+          <a-input
+            v-model:value="keyword"
+            class="scp-search"
+            size="large"
+            :placeholder="t('scenarioConfig.searchPlaceholder')"
+            allow-clear
+          >
+            <template #prefix><SearchOutlined /></template>
+          </a-input>
+          <a-button type="primary" size="large" @click="handleCreate"
+            ><template #icon><PlusOutlined /></template
+            >{{ t("scenarioConfig.actions.create") }}</a-button
+          >
+          <a-tooltip
+            v-for="button in scenarioButtons"
+            :key="button.permissionKey"
+            :title="button.title"
+          >
+            <a-button
+              size="large"
+              :aria-label="button.title"
+              @click="handleScenarioButtonClick(button)"
+            >
+              <template #icon><component :is="button.icon" /></template>
+            </a-button>
+          </a-tooltip>
+        </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'name'">
             <strong class="scp-name">{{ record.name }}</strong>
@@ -238,81 +218,34 @@ function handleDeleteScenario(scenario: Scenario): void {
           }}</template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <a-tooltip :title="t('scenarioConfig.actions.view')">
-                <a-button
-                  :aria-label="t('scenarioConfig.actions.view')"
-                  @click="handleOpenScenario(record as Scenario, 'view')"
-                >
-                  <template #icon><EyeOutlined /></template>
-                </a-button>
-              </a-tooltip>
-              <a-tooltip
-                :title="
-                  record.projectList.length > 0
-                    ? t('scenarioConfig.disabled.edit')
-                    : t('scenarioConfig.actions.edit')
-                "
+              <a-button type="link" @click="handleOpenScenario(record, 'view')">
+                {{ t("scenarioConfig.actions.view") }}
+              </a-button>
+              <a-button
+                type="link"
+                :disabled="record.projectList.length > 0"
+                @click="handleOpenScenario(record, 'edit')"
               >
-                <span>
-                  <a-button
-                    :disabled="record.projectList.length > 0"
-                    :aria-label="t('scenarioConfig.actions.edit')"
-                    @click="handleOpenScenario(record as Scenario, 'edit')"
-                  >
-                    <template #icon><EditOutlined /></template>
-                  </a-button>
-                </span>
-              </a-tooltip>
-              <a-tooltip
-                :title="
-                  record.projectList.length > 0
-                    ? t('scenarioConfig.disabled.delete')
-                    : t('scenarioConfig.actions.delete')
-                "
+                {{ t("scenarioConfig.actions.edit") }}
+              </a-button>
+              <a-button
+                type="link"
+                danger
+                :disabled="record.projectList.length > 0"
+                @click="handleDeleteScenario(record)"
               >
-                <span>
-                  <a-button
-                    danger
-                    :disabled="record.projectList.length > 0"
-                    :aria-label="t('scenarioConfig.actions.delete')"
-                    @click="handleDeleteScenario(record as Scenario)"
-                  >
-                    <template #icon><DeleteOutlined /></template>
-                  </a-button>
-                </span>
-              </a-tooltip>
-              <a-tooltip :title="t('scenarioConfig.actions.copy')">
-                <a-button
-                  :aria-label="t('scenarioConfig.actions.copy')"
-                  @click="handleOpenScenario(record as Scenario, 'copy')"
-                >
-                  <template #icon><CopyOutlined /></template>
-                </a-button>
-              </a-tooltip>
+                {{ t("scenarioConfig.actions.delete") }}
+              </a-button>
+              <a-button type="link" @click="handleOpenScenario(record, 'copy')">
+                {{ t("scenarioConfig.actions.copy") }}
+              </a-button>
             </div>
           </template>
         </template>
         <template #emptyText>
           <a-empty :description="t('scenarioConfig.empty.default')" />
         </template>
-      </a-table>
-
-      <div class="scp-pagination flex justify-end pd-16">
-        <span>{{
-          t("scenarioConfig.pagination", {
-            start: scenarios.length > 0 ? (currentPage - 1) * pageSize + 1 : 0,
-            end: (currentPage - 1) * pageSize + scenarios.length,
-            total: filteredScenarios.length,
-          })
-        }}</span>
-        <a-pagination
-          :current="currentPage"
-          :page-size="pageSize"
-          :total="filteredScenarios.length"
-          :show-size-changer="false"
-          @change="handlePageChange"
-        />
-      </div>
+      </DmAppTable>
     </a-card>
     <ScenarioModal
       v-model:open="modalOpen"
@@ -325,40 +258,17 @@ function handleDeleteScenario(scenario: Scenario): void {
 
 <style scoped lang="less">
 .scenario-config-page {
-  min-height: 100%;
   color: var(--dm-text);
 }
-.scp-summary,
 .scp-data {
+  height: 100%;
   background: var(--dm-bg-container);
 }
-.scp-summary-content {
-  align-items: center;
+.scp-data :deep(.ant-card-body) {
+  height: 100%;
 }
-.scp-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
-.scp-category {
-  margin-bottom: 8px;
-  color: var(--dm-primary);
-  font-size: 0.12rem;
-  font-weight: 600;
-}
-.scp-title {
-  margin: 0;
-  color: var(--dm-text);
-  font-size: 0.28rem;
-  line-height: 1.35;
-}
-.scp-description,
 .scp-row-description {
   color: var(--dm-text-3);
-}
-.scp-description {
-  margin: 8px 0 0;
 }
 .scp-search {
   width: min(5.2rem, 100%);
@@ -373,20 +283,5 @@ function handleDeleteScenario(scenario: Scenario): void {
 .scp-row-description {
   margin-top: 4px;
   line-height: 1.5;
-}
-.scp-pagination {
-  align-items: center;
-  gap: 20px;
-  border-top: 1px solid var(--dm-border-2);
-  color: var(--dm-text-2);
-}
-@media (width <= 48rem) {
-  .scp-summary-content {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .scp-summary-content :deep(.ant-btn) {
-    width: 100%;
-  }
 }
 </style>
