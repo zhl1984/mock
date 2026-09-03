@@ -104,8 +104,16 @@ function buildWorkbenchUrl(sample?: AnnotationTaskSample): string | null {
   );
   workbenchUrl.searchParams.set("taskId", taskId.value);
   workbenchUrl.searchParams.set("clipId", sample.id);
-  // 标注员身份进入 pc-tool 时按当前业务约定使用质检模式入口。
-  workbenchUrl.searchParams.set("mode", "qc");
+  const modeByStatus: Partial<Record<AnnotationTaskDetail["status"], string>> =
+    {
+      qualityChecking: "qc",
+      reworking: "re",
+      completed: "readonly",
+    };
+  const mode = modeByStatus[detail.value?.status ?? "annotating"];
+  if (mode) {
+    workbenchUrl.searchParams.set("mode", mode);
+  }
   return workbenchUrl.toString();
 }
 

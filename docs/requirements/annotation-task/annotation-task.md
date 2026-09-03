@@ -59,7 +59,7 @@
 ### 2.3 工作台边界
 
 - 工作台负责标注修改、质检填写、问题处理和工作台内提交。
-- pc-tool 使用静态入口 `/tool/pc/`，标注员身份进入时管理端通过 `VITE_PC_TOOL_URL`（未配置时回退当前域名 `/tool/pc/`）拼接 `taskId`、`clipId` 和 `mode=qc` 查询参数；`clipId` 取任务样本的后端 `itemId`。
+- pc-tool 使用静态入口 `/tool/pc/`，标注员身份进入时管理端通过 `VITE_PC_TOOL_URL`（未配置时回退当前域名 `/tool/pc/`）拼接 `taskId`、`clipId` 查询参数，并按任务状态追加模式：质检中为 `mode=qc`、返修中为 `mode=re`、已完成为 `mode=readonly`，其他状态不传 `mode`；`clipId` 取任务样本的后端 `itemId`。
 - 前端不得根据项目名称、任务标题、数据类型关键词推导工作台 URL，也不得使用固定任务或样本 ID。
 - 点击具体样本或质检问题样本时，复用同一入口并传入当前样本的 `itemId`，由 pc-tool 按 task -> item -> frame 加载并定位。
 
@@ -432,7 +432,7 @@ docs/requirements/annotation-task/annotation-task.md
 - 搜索、Tab、分页均可用。
 - 列表和详情加载、空态、失败状态明确。
 - 样本每页 30 条，每行 5 条。
-- 标签配置来自 `/annotation-tasks/{id}/label-config`，仅供标注工作台加载动态表单，详情页不展示；标注员工作台入口为 `/tool/pc/?taskId=<任务ID>&clipId=<样本itemId>&mode=qc`，地址基于 `VITE_PC_TOOL_URL` 配置生成，不按标题推导且不使用固定 ID。
+- 标签配置来自 `/annotation-tasks/{id}/label-config`，仅供标注工作台加载动态表单，详情页不展示；标注员工作台入口为 `/tool/pc/?taskId=<任务ID>&clipId=<样本itemId>[&mode=qc|re|readonly]`，仅在质检中、返修中、已完成状态追加对应模式，地址基于 `VITE_PC_TOOL_URL` 配置生成，不按标题推导且不使用固定 ID。
 - 人工质检记录不因前端状态判断被擅自隐藏。
 - 点击流程动作先确认，取消不请求，确认只请求一次。
 - 请求期间按钮禁用，成功后刷新数据。
