@@ -1,10 +1,10 @@
-import type { Component } from "vue";
 import {
   createRouter,
   createWebHistory,
   type Router,
   type RouteRecordNormalized,
   type RouteRecordRaw,
+  type RouteLocationNormalizedLoaded,
 } from "vue-router";
 
 import type { MemberInfo } from "@/api/auth";
@@ -13,7 +13,6 @@ import { deepEach } from "@/utils/tree";
 import {
   ApartmentOutlined,
   AppstoreAddOutlined,
-  AppstoreOutlined,
   BarChartOutlined,
   CheckCircleOutlined,
   CodeOutlined,
@@ -21,38 +20,11 @@ import {
   DeploymentUnitOutlined,
   FolderOpenOutlined,
   SafetyCertificateOutlined,
-  ClusterOutlined,
-  MenuOutlined,
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
 
-export type MenuItem = {
-  icon?: Component;
-  order: number;
-  path: string;
-  title: string;
-};
-
-export type MenuGroup = {
-  children: MenuItem[];
-  direct?: boolean;
-  icon?: Component;
-  path?: string;
-  key: string;
-  order: number;
-  title: string;
-};
-
-const menuGroupIcons: Record<string, Component> = {
-  dashboard: BarChartOutlined,
-  config: AppstoreOutlined,
-  project: DeploymentUnitOutlined,
-  member: TeamOutlined,
-  "system-management": ClusterOutlined,
-};
-
-type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
+export type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 
 const notFoundComponent = () => import("@/views/not-found/index.vue");
 const memberManagementComponent = () =>
@@ -261,7 +233,6 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.scenarioConfig",
       groupKey: "navigation.groups.configuration",
@@ -396,6 +367,13 @@ export const router: Router = createRouter({
   ],
 });
 
+export function getPermissionKeys(
+  route: Pick<MenuRoute | RouteLocationNormalizedLoaded, "meta" | "name">,
+): string[] {
+  if (!route) return [];
+  return route.meta?.permissionKeys ?? (route.name ? [String(route.name)] : []);
+}
+
 /** 根据当前用户返回允许动态注册的业务路由。 */
 export function getRoutes(
   menuTree: MemberInfo["menuTree"] | null,
@@ -421,74 +399,6 @@ export function getRoutes(
     }
   });
   return routes;
-}
-
-/** 将可见路由转换为按顺序排列的国际化菜单分组。 */
-export function getGroupedMenus(
-  menuTree: readonly MemberInfo["menuTree"][number][],
-  routes: readonly MenuRoute[],
-  translate: (key: string) => string,
-): MenuGroup[] {
-  const routeMap = new Map<string, MenuRoute>();
-  routes.forEach((route) => {
-    const keys = route.meta?.permissionKeys ?? [String(route.name)];
-    keys.forEach((key) => {
-      // 同一权限可能对应页面和详情等多个路由，菜单只绑定一个可展示入口。
-      if (route.meta?.menu === true && !routeMap.has(key)) {
-        routeMap.set(key, route);
-      }
-    });
-  });
-
-  return menuTree
-    .map((group, groupIndex) => {
-      const children = group.children
-        .filter((menu) => menu.menuType === 2)
-        .map((menu, menuIndex) => {
-          const route = routeMap.get(menu.permissionKey);
-          return {
-            icon: route?.meta?.icon,
-            order: menuIndex,
-            path: route?.path ?? "",
-            title: route?.meta?.titleKey
-              ? translate(route.meta.titleKey)
-              : menu.menuName,
-          };
-        })
-        .filter((menu) => menu.path);
-      return {
-        direct: group.menuType === 2,
-        path:
-          group.menuType === 2
-            ? routeMap.get(group.permissionKey)?.path
-            : undefined,
-        children,
-        key: String(group.id),
-        icon:
-          group.menuType === 2
-            ? routeMap.get(group.permissionKey)?.meta?.icon
-            : menuGroupIcons[group.permissionKey] || MenuOutlined,
-        order: groupIndex,
-        title: group.menuName,
-      };
-    })
-    .filter((group) => group.direct || group.children.length > 0);
-}
-
-/** 根据当前地址查找应高亮的菜单路径。 */
-export function getActiveMenuPath(
-  path: string,
-  groups: readonly MenuGroup[],
-): string {
-  const menuPaths = groups.flatMap((group) =>
-    group.children.map((item) => item.path),
-  );
-
-  return (
-    menuPaths.find(
-      (menuPath) => path === menuPath || path.startsWith(`${menuPath}/`),
-    ) ?? ""
-  );
 }
 
 /** 为当前用户幂等注册主布局的动态业务子路由。 */

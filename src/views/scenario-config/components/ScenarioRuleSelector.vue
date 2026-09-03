@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
-import type { ScenarioRule } from "@/api/scenario";
+import type { ScenarioRuleMappingInput } from "@/api/scenario";
 import type { RuleListItem } from "@/api/rule";
 import { useRuleStore } from "@/stores/rule";
 import { useI18n } from "vue-i18n";
 
 const props = defineProps<{
-  value: ScenarioRule[];
+  value: ScenarioRuleMappingInput[];
   selectedLabelIds: number[];
   readonly: boolean;
 }>();
 const emit = defineEmits<{
-  (event: "update:value", value: ScenarioRule[]): void;
+  (event: "update:value", value: ScenarioRuleMappingInput[]): void;
 }>();
 const ruleStore = useRuleStore();
 const { t } = useI18n();
@@ -27,7 +27,7 @@ const applicableRules = computed<RuleListItem[]>(() =>
 const selectedRules = computed<Array<RuleListItem & { enabled: boolean }>>(
   () => {
     const enabledMap = new Map(
-      props.value.map((item) => [item.id, item.enabled]),
+      props.value.map((item) => [item.ruleId, item.status === "ENABLED"]),
     );
 
     return applicableRules.value.map((rule) => ({
@@ -43,8 +43,8 @@ function handleToggle(id: number): void {
   emit(
     "update:value",
     selectedRules.value.map((item) => ({
-      id: item.id,
-      enabled: item.id === id ? !item.enabled : (item.enabled ?? false),
+      ruleId: item.id,
+      status: item.id === id ? (item.enabled ? "DISABLED" : "ENABLED") : (item.enabled ? "ENABLED" : "DISABLED"),
     })),
   );
 }
@@ -53,21 +53,21 @@ function handleToggleAll(enabled: boolean): void {
   if (props.readonly) return;
   emit(
     "update:value",
-    selectedRules.value.map((item) => ({ id: item.id, enabled })),
+    selectedRules.value.map((item) => ({ ruleId: item.id, status: enabled ? "ENABLED" : "DISABLED" })),
   );
 }
 
 watch(applicableRules, (rules) => {
-  const nextValue = rules.map((rule) => ({
-    id: rule.id!,
-    enabled: true,
+  const nextValue: ScenarioRuleMappingInput[] = rules.map((rule) => ({
+    ruleId: rule.id!,
+    status: "ENABLED",
   }));
   const unchanged =
     nextValue.length === props.value.length &&
     nextValue.every(
       (item, index) =>
-        item.id === props.value[index]?.id &&
-        item.enabled === props.value[index]?.enabled,
+        item.ruleId === props.value[index]?.ruleId &&
+        item.status === props.value[index]?.status,
     );
 
   // 标签变化后默认启用全部适用规则，相同结果不重复同步以避免父子组件循环更新。
