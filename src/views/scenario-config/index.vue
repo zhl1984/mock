@@ -76,7 +76,7 @@ const filteredScenarios = computed<Scenario[]>(() => {
   // 无搜索条件时返回列表快照，避免表格内部操作影响 store 中的顺序。
   if (!value) return [...store.scenarios];
   return store.scenarios.filter((scenario) =>
-    [scenario.name, scenario.labelingType, scenario.description]
+    [scenario.sceneName, scenario.annotationTypeName, scenario.sceneDesc]
       .join(" ")
       .toLowerCase()
       .includes(value),
@@ -85,18 +85,21 @@ const filteredScenarios = computed<Scenario[]>(() => {
 const columns = computed<DmTableColumn<Scenario>[]>(() => [
   {
     title: t("scenarioConfig.table.name"),
-    dataIndex: "name",
-    key: "name",
+    dataIndex: "sceneName",
+    key: "sceneName",
     width: 280,
   },
   {
     title: t("scenarioConfig.table.labelingType"),
-    dataIndex: "labelingType",
-    key: "labelingType",
+    dataIndex: "annotationTypeName",
+    key: "annotationTypeName",
   },
   { title: t("scenarioConfig.table.labels"), key: "labels" },
-  { title: t("scenarioConfig.table.qualityPlan"), key: "qualityPlan" },
-  { title: t("scenarioConfig.table.projects"), key: "projects" },
+  {
+    title: t("scenarioConfig.table.qualityPlan"),
+    dataIndex: "qualityPlanName",
+    key: "qualityPlanName",
+  },
   {
     title: t("scenarioConfig.table.actions"),
     key: "actions",
@@ -107,10 +110,14 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
 ]);
 
 /** Formats related names for compact table display. */
-function formatNames(items: readonly { name: string }[]): string {
+function formatNames(
+  items: readonly { labelName?: string; name?: string }[],
+): string {
   return (
-    items.map((item) => item.name).join(", ") ||
-    t("scenarioConfig.empty.related")
+    items
+      .map((item) => item.labelName ?? item.name ?? "")
+      .filter(Boolean)
+      .join(", ") || t("scenarioConfig.empty.related")
   );
 }
 
@@ -139,11 +146,9 @@ function handleSaved(): void {
 
 /** 删除未被项目引用的场景，并在当前页清空时回退上一页。 */
 function handleDeleteScenario(scenario: Scenario): void {
-  if (scenario.projectList.length > 0) return;
-
   Modal.confirm({
     title: t("scenarioConfig.delete.title"),
-    content: t("scenarioConfig.delete.confirm", { name: scenario.name }),
+    content: t("scenarioConfig.delete.confirm", { name: scenario.sceneName }),
     icon: h(ExclamationCircleOutlined),
     okText: t("scenarioConfig.delete.actions.confirm"),
     cancelText: t("scenarioConfig.delete.actions.cancel"),
@@ -151,7 +156,7 @@ function handleDeleteScenario(scenario: Scenario): void {
     centered: true,
     async onOk() {
       try {
-        await deleteScenarioApi(scenario.id);
+        await deleteScenarioApi(String(scenario.sceneId));
         await store.refresh();
         message.success(t("scenarioConfig.feedback.deleteSuccess"));
       } catch {
@@ -167,7 +172,7 @@ function handleDeleteScenario(scenario: Scenario): void {
   <main class="scenario-config-page">
     <a-card class="scp-data" :bordered="false">
       <DmAppTable
-        row-key="id"
+        row-key="sceneId"
         :table-title="t('scenarioConfig.title')"
         :columns="columns"
         :data-source="filteredScenarios"
@@ -203,35 +208,24 @@ function handleDeleteScenario(scenario: Scenario): void {
           </a-tooltip>
         </template>
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'name'">
-            <strong class="scp-name">{{ record.name }}</strong>
-            <span class="scp-row-description">{{ record.description }}</span>
+          <template v-if="column.key === 'sceneName'">
+            <strong class="scp-name">{{ record.sceneName }}</strong>
+            <span class="scp-row-description">{{ record.sceneDesc }}</span>
           </template>
           <template v-else-if="column.key === 'labels'">{{
-            formatNames(record.labelList)
-          }}</template>
-          <template v-else-if="column.key === 'qualityPlan'">{{
-            t("scenarioConfig.qualityPlan", { id: record.qualityId })
-          }}</template>
-          <template v-else-if="column.key === 'projects'">{{
-            formatNames(record.projectList)
+            formatNames(record.labelModelMappings)
           }}</template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
               <a-button type="link" @click="handleOpenScenario(record, 'view')">
                 {{ t("scenarioConfig.actions.view") }}
               </a-button>
-              <a-button
-                type="link"
-                :disabled="record.projectList.length > 0"
-                @click="handleOpenScenario(record, 'edit')"
-              >
+              <a-button type="link" @click="handleOpenScenario(record, 'edit')">
                 {{ t("scenarioConfig.actions.edit") }}
               </a-button>
               <a-button
                 type="link"
                 danger
-                :disabled="record.projectList.length > 0"
                 @click="handleDeleteScenario(record)"
               >
                 {{ t("scenarioConfig.actions.delete") }}

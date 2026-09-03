@@ -1,36 +1,69 @@
 import type { Scenario, ScenarioInput } from "@/api/scenario";
-import utils from "@/utils";
 
 export type ScenarioModalMode = "create" | "view" | "edit" | "copy";
-export const SCENARIO_LABELING_TYPE = "Lung CT annotation";
+export type ScenarioDraft = Omit<ScenarioInput, "annotationTypeId" | "qualityPlanId"> & {
+  annotationTypeId: number | undefined;
+  qualityPlanId: number | undefined;
+};
 
-/** 创建新增或详情模式的场景草稿。 */
-export function createScenarioDraft(source?: Scenario): ScenarioInput {
-  if (source) return utils.cloneDeep(source);
+/** 创建场景表单草稿，字段严格对应后端请求契约。 */
+export function createScenarioDraft(source?: Scenario): ScenarioDraft {
+  if (source) {
+    return {
+      sceneName: source.sceneName,
+      sceneDesc: source.sceneDesc,
+      annotationTypeId: source.annotationTypeId,
+      qualityPlanId: source.qualityPlanId,
+      labelModels: source.labelModelMappings.map(
+        ({ labelId, annotationType, modelId, modelVersionId }) => ({
+          labelId,
+          annotationType,
+          modelId,
+          modelVersionId,
+        }),
+      ),
+      ruleMappings: (source.ruleMappings ?? []).map(({ ruleId, status }) => ({
+        ruleId,
+        status,
+      })),
+    };
+  }
   return {
-    name: "",
-    labelingType: SCENARIO_LABELING_TYPE,
-    description: "",
-    labelList: [],
-    ruleList: [],
-    qualityId: "",
-    projectList: [],
+    sceneName: "",
+    sceneDesc: "",
+    annotationTypeId: undefined,
+    qualityPlanId: undefined,
+    labelModels: [],
+    ruleMappings: [],
   };
 }
-/** 创建复制模式草稿，并移除原场景的项目引用。 */
-export function createCopyScenarioDraft(source: Scenario): ScenarioInput {
+
+/** 创建复制草稿。 */
+export function createCopyScenarioDraft(
+  source: Scenario,
+  copySuffix: string,
+): ScenarioDraft {
   return {
     ...createScenarioDraft(source),
-    name: `${source.name} - 副本`,
-    projectList: [],
+    sceneName: `${source.sceneName} - ${copySuffix}`,
   };
 }
-/** 返回场景草稿缺少的必填业务字段。 */
-export function validateScenarioDraft(draft: ScenarioInput): string[] {
+
+/** 返回必填字段校验错误。 */
+export function validateScenarioDraft(draft: ScenarioDraft): string[] {
   const errors: string[] = [];
-  if (!draft.name.trim()) errors.push("name");
-  if (!draft.labelingType) errors.push("labelingType");
-  if (!draft.labelList.length) errors.push("labels");
-  if (!draft.qualityId) errors.push("qualityId");
+  if (!draft.sceneName.trim()) errors.push("sceneName");
+  if (!draft.sceneDesc.trim()) errors.push("sceneDesc");
+  if (!draft.annotationTypeId) errors.push("annotationTypeId");
+  if (!draft.qualityPlanId) errors.push("qualityPlanId");
+  if (!draft.labelModels.length) errors.push("labelModels");
   return errors;
+}
+
+/** 将已通过校验的草稿转换为后端请求模型。 */
+export function toScenarioInput(draft: ScenarioDraft): ScenarioInput {
+  if (draft.annotationTypeId === undefined || draft.qualityPlanId === undefined) {
+    throw new Error("Scenario type and quality plan are required");
+  }
+  return { ...draft, annotationTypeId: draft.annotationTypeId, qualityPlanId: draft.qualityPlanId };
 }

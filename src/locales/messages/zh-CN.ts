@@ -1080,6 +1080,7 @@
     title: "场景配置",
     description: "维护标注类型、标签、规则与质量方案的场景组合。",
     searchPlaceholder: "搜索场景、标注类型或描述",
+    copySuffix: "副本",
     pagination: "第 {start}-{end} 条，共 {total} 条",
     qualityPlan: "质量方案 #{id}",
     table: {
