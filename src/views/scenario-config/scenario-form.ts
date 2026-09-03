@@ -65,7 +65,7 @@ export function createCopyScenarioDraft(
 export function validateScenarioDraft(draft: ScenarioDraft): string[] {
   const errors: string[] = [];
   if (!draft.sceneName.trim()) errors.push("sceneName");
-  if (!draft.sceneDesc.trim()) errors.push("sceneDesc");
+  // if (!draft.sceneDesc.trim()) errors.push("sceneDesc");
   if (!draft.annotationTypeId) errors.push("annotationTypeId");
   if (!draft.qualityPlanId) errors.push("qualityPlanId");
   if (!draft.labelModels.length) errors.push("labelModels");

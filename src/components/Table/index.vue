@@ -131,7 +131,18 @@ const resolvedColumns = computed(() => {
   return deepMap<DmTableRuntimeColumn, DmTableRuntimeColumn>(
     props.columns as unknown as DmTableRuntimeColumn[],
     (column) => {
-      const rawKey = column.key ?? column.dataIndex;
+      let rawKey = column.key;
+      if (rawKey === null || rawKey === undefined) {
+        const dataIndex = column.dataIndex;
+        if (Array.isArray(dataIndex)) {
+          rawKey = JSON.stringify(dataIndex);
+        } else if (
+          typeof dataIndex === "string" ||
+          typeof dataIndex === "number"
+        ) {
+          rawKey = dataIndex;
+        }
+      }
       if (props.columnManager && import.meta.env.DEV) {
         if (rawKey === undefined || rawKey === null || String(rawKey) === "") {
           throw new Error(
