@@ -81,7 +81,7 @@ const filteredScenarios = computed<Scenario[]>(() => {
   // 无搜索条件时返回列表快照，避免表格内部操作影响 store 中的顺序。
   if (!value) return [...store.scenarios];
   return store.scenarios.filter((scenario) =>
-    [scenario.sceneName, scenario.annotationTypeName, scenario.sceneDesc]
+    [scenario.sceneName, scenario.sceneDesc]
       .join(" ")
       .toLowerCase()
       .includes(value),

@@ -11,7 +11,7 @@
 ## 编码规则
 
 - 使用 Vue Composition API 和 `<script setup lang="ts">`。
-- Vue 单文件组件的 `<template>` 应尽量只保留简单的数据绑定、条件渲染和具名方法调用；TypeScript 类型断言、联合类型收窄、事件参数转换以及较复杂的 JavaScript 表达式应优先放在 `<script setup>` 的计算属性或具名处理函数中，避免在模板内直接书写 `as`、复杂内联回调或类型兼容逻辑。
+- Vue 单文件组件的 `<template>` 应尽量只保留简单的数据绑定、条件渲染和具名方法调用；动态类名映射、状态转换、TypeScript 类型断言、联合类型收窄、事件参数转换以及较复杂的 JavaScript 表达式，应提前放在 `<script setup>` 的配置对象、计算属性或具名处理函数中，避免在模板内直接书写复杂条件、`as`、复杂内联回调或类型兼容逻辑。
 - 为 props、事件、接口参数、接口响应和公共数据结构定义明确类型，原则上不使用 `any`。
 - 遵循 ESLint 和 Prettier 配置，不要通过关闭规则规避问题。
 - 组件使用 `PascalCase` 命名，composable 使用 `useXxx` 命名，事件处理函数使用 `handleXxx` 命名。
