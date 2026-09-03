@@ -1,9 +1,20 @@
-import type { Scenario, ScenarioInput } from "@/api/scenario";
+import type {
+  Scenario,
+  ScenarioInput,
+  ScenarioLabelModelInput,
+} from "@/api/scenario";
 
 export type ScenarioModalMode = "create" | "view" | "edit" | "copy";
-export type ScenarioDraft = Omit<ScenarioInput, "annotationTypeId" | "qualityPlanId"> & {
+export type ScenarioLabelModelDraft = ScenarioLabelModelInput & {
+  labelName?: string;
+};
+export type ScenarioDraft = Omit<
+  ScenarioInput,
+  "annotationTypeId" | "qualityPlanId" | "labelModels"
+> & {
   annotationTypeId: number | undefined;
   qualityPlanId: number | undefined;
+  labelModels: ScenarioLabelModelDraft[];
 };
 
 /** 创建场景表单草稿，字段严格对应后端请求契约。 */
@@ -15,8 +26,9 @@ export function createScenarioDraft(source?: Scenario): ScenarioDraft {
       annotationTypeId: source.annotationTypeId,
       qualityPlanId: source.qualityPlanId,
       labelModels: source.labelModelMappings.map(
-        ({ labelId, annotationType, modelId, modelVersionId }) => ({
+        ({ labelId, labelName, annotationType, modelId, modelVersionId }) => ({
           labelId,
+          labelName,
           annotationType,
           modelId,
           modelVersionId,
@@ -45,7 +57,7 @@ export function createCopyScenarioDraft(
 ): ScenarioDraft {
   return {
     ...createScenarioDraft(source),
-    sceneName: `${source.sceneName} - ${copySuffix}`,
+    sceneName: `${source.sceneName}-${copySuffix}`,
   };
 }
 
@@ -62,8 +74,23 @@ export function validateScenarioDraft(draft: ScenarioDraft): string[] {
 
 /** 将已通过校验的草稿转换为后端请求模型。 */
 export function toScenarioInput(draft: ScenarioDraft): ScenarioInput {
-  if (draft.annotationTypeId === undefined || draft.qualityPlanId === undefined) {
+  if (
+    draft.annotationTypeId === undefined ||
+    draft.qualityPlanId === undefined
+  ) {
     throw new Error("Scenario type and quality plan are required");
   }
-  return { ...draft, annotationTypeId: draft.annotationTypeId, qualityPlanId: draft.qualityPlanId };
+  return {
+    ...draft,
+    annotationTypeId: draft.annotationTypeId,
+    qualityPlanId: draft.qualityPlanId,
+    labelModels: draft.labelModels.map(
+      ({ labelId, annotationType, modelId, modelVersionId }) => ({
+        labelId,
+        annotationType,
+        modelId,
+        modelVersionId,
+      }),
+    ),
+  };
 }

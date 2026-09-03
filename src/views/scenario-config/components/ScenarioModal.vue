@@ -18,6 +18,7 @@ import {
   type ScenarioModalMode,
 } from "../scenario-form";
 import { useQualityPlanStore } from "@/stores/quality-plan";
+import { useAnnotationTypeStore } from "@/stores/annotation-type";
 import ScenarioLabelSelector from "./ScenarioLabelSelector.vue";
 import ScenarioRuleSelector from "./ScenarioRuleSelector.vue";
 
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const qualityPlanStore = useQualityPlanStore();
+const annotationTypeStore = useAnnotationTypeStore();
 const formRef = ref<FormInstance>();
 const draft = ref<ScenarioDraft>(createScenarioDraft());
 const submitting = ref(false);
@@ -143,9 +145,14 @@ async function handleSubmit(): Promise<void> {
               name="annotationTypeId"
               :label="$t('scenarioConfig.modal.basic.labelingType')"
               required
-              ><a-select v-model:value="draft.annotationTypeId"
-                ><a-select-option value="Lung CT annotation"
-                  >Lung CT annotation</a-select-option
+              ><a-select
+                v-model:value="draft.annotationTypeId"
+                :loading="annotationTypeStore.status === 'loading'"
+                ><a-select-option
+                  v-for="item in annotationTypeStore.annotationTypes"
+                  :key="item.annotationTypeId"
+                  :value="item.annotationTypeId"
+                  >{{ item.annotationTypeName }}</a-select-option
                 ></a-select
               ></a-form-item
             ></a-col

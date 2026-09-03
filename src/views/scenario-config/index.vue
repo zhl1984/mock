@@ -10,7 +10,11 @@ import {
 import { useScenarioStore } from "@/stores/scenario";
 import { useUserStore } from "@/stores/user";
 import { useRouter } from "vue-router";
-import { deleteScenarioApi, type Scenario } from "@/api/scenario";
+import {
+  deleteScenarioApi,
+  getScenarioDetailApi,
+  type Scenario,
+} from "@/api/scenario";
 import { getPermissionKeys } from "@/router/index.ts";
 import ScenarioModal from "./components/ScenarioModal.vue";
 import type { ScenarioModalMode } from "./scenario-form";
@@ -29,6 +33,7 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
 );
 const keyword = ref("");
 const modalOpen = ref(false);
+const detailLoading = ref(false);
 
 const scenarioButtons = computed(() => {
   const scenarioMenu = userStore.menus
@@ -130,13 +135,22 @@ function handleCreate(): void {
 }
 
 /** 使用列表行数据打开查看、编辑或复制模式。 */
-function handleOpenScenario(
+async function handleOpenScenario(
   scenario: Scenario,
   mode: Exclude<ScenarioModalMode, "create">,
-): void {
-  modalMode.value = mode;
-  activeScenario.value = scenario;
-  modalOpen.value = true;
+): Promise<void> {
+  if (detailLoading.value) return;
+  detailLoading.value = true;
+  try {
+    const detail = await getScenarioDetailApi(String(scenario.sceneId));
+    activeScenario.value = detail;
+    modalMode.value = mode;
+    modalOpen.value = true;
+  } catch {
+    message.error(t("scenarioConfig.feedback.detailFailed"));
+  } finally {
+    detailLoading.value = false;
+  }
 }
 
 /** 弹窗保存完成后刷新全局场景列表。 */

@@ -124,6 +124,9 @@ export async function getScenarioLabelModelsApi(
 ): Promise<ScenarioLabelModelMapping[]> {
   const response = await http.get<
     ScenarioApiResponse<ScenarioLabelModelMapping[]>
-  >("/scenes/label-models", { params: { labelIds: labelIds.join(",") } });
+  >("/scenes/label-models", {
+    params: { labelIds: labelIds.join(",") },
+    autoCancel: "scenario-label-models",
+  });
   return assertSuccess(response.data) ?? [];
 }
