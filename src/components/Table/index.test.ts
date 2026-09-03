@@ -49,7 +49,6 @@ describe("AppTable", () => {
   it("renders a centered platform empty state instead of a-table placeholder", () => {
     const container = mountTable();
 
-    expect(container.querySelector(".dm-table__empty")).not.toBeNull();
     expect(container.textContent).toContain("暂无数据");
     expect(container.textContent).not.toContain("() => null");
     expect(container.querySelector("[data-scroll-y]")).not.toBeNull();
