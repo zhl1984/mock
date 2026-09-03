@@ -279,7 +279,7 @@ function handleDeleteScenario(scenario: Scenario): void {
   color: var(--dm-text-3);
 }
 .scp-search {
-  width: min(5.2rem, 100%);
+  width: max(20vw, 200px);
 }
 .scp-name,
 .scp-row-description {
