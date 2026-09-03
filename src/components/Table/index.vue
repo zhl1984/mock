@@ -25,6 +25,7 @@ import {
   OPTION_NULL,
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
+import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
 defineOptions({ name: "AppTable", inheritAttrs: false });
@@ -67,7 +68,7 @@ const query = ref<DmTableQuery>({
   sorter: {},
   pagination: {
     current: initialPagination?.current ?? 1,
-    pageSize: initialPagination?.pageSize ?? 10,
+    pageSize: initialPagination?.pageSize ?? TABLE_PAGE_SIZE,
   },
 });
 const filterConfigMap = ref(new Map());
@@ -112,13 +113,13 @@ const resolvedPagination = computed<false | TablePaginationConfig>(() => {
   return {
     ...pagination,
     current: pagination.current ?? 1,
-    pageSize: pagination.pageSize ?? 10,
+    pageSize: pagination.pageSize ?? TABLE_PAGE_SIZE,
     total:
       props.mode === "client"
         ? currentDataSource.value.length
         : pagination.total,
     showSizeChanger: pagination.showSizeChanger ?? true,
-    pageSizeOptions: pagination.pageSizeOptions ?? ["10", "20", "50"],
+    pageSizeOptions: pagination.pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS,
     showTotal: pagination.showTotal ?? defaultShowTotal,
   } satisfies TablePaginationConfig;
 });
@@ -437,8 +438,15 @@ watch(props, () => {
 watch(
   () => props.dataSource,
   () => {
-    // 过滤一次
     if (props.mode === "client") {
+      // 非受控客户端表格在数据集替换后回到第一页，避免旧页码超出新数据范围。
+      const isControlledPage =
+        props.pagination !== false &&
+        typeof props.pagination === "object" &&
+        props.pagination.current !== undefined;
+      if (!isControlledPage) {
+        query.value.pagination.current = 1;
+      }
       onFilter();
     } else {
       displaySourceData.value = props.dataSource ?? [];

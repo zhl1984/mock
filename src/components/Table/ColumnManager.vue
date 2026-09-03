@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { /* deepEach2,  */ deepMap2 } from "@/utils/tree";
+import { /* deepEach2,  */ deepMap2, deepFilter } from "@/utils/tree";
 import type { DmTableColumnManagerConfig, DmTableRuntimeColumn } from "./types";
 import APopover from "ant-design-vue/es/popover";
 import AButton from "ant-design-vue/es/button";
@@ -54,6 +54,14 @@ const columnManagerTitle = computed(() => {
   return t("components.table.columnManager.title");
 });
 
+function onColumnsChange(columns: ColumnTreeNode[] = treeData.value) {
+  const filterColumns = deepFilter(
+    columns,
+    (item) => item.column.visible !== false || Boolean(item.children?.length),
+  );
+  emit("change", treeToColumns(filterColumns));
+}
+
 /** 生成稳定列 key，供树节点、勾选状态和拖拽定位共同使用。 */
 function getColumnKey(column: DmTableRuntimeColumn): string {
   return String(column.key ?? column.dataIndex ?? "");
@@ -79,7 +87,7 @@ function handleCheck(
       children: node.children ? update(node.children) : undefined,
     }));
   treeData.value = update(treeData.value);
-  emit("change", treeToColumns(treeData.value));
+  onColumnsChange();
 }
 
 /** 在同一父级数组内移动节点；跨层级或拖到节点内部的操作直接忽略。 */
@@ -115,14 +123,31 @@ function handleDrop(info: DropInfo) {
     (info.dropPosition > 0 ? 1 : 0) -
     (sourceIndex < targetIndex && info.dropPosition > 0 ? 1 : 0);
   nextSiblings.splice(insertIndex, 0, moved);
-  emit("change", treeToColumns(treeData.value));
+  onColumnsChange();
 }
 
 /** 恢复首次载入的完整树结构、顺序和显隐状态。 */
 function reset() {
   visibleState.value = {};
   treeData.value = cloneTree(initialTreeData.value);
-  emit("change", initialColumns.value);
+  checkedKeys.value = collectCheckedKeys(treeData.value);
+  onColumnsChange();
+}
+
+/** 递归收集恢复后的可见列，确保树组件勾选状态与表格列保持一致。 */
+function collectCheckedKeys(tree: ColumnTreeNode[]): string[] {
+  return tree.flatMap((node) => [
+    ...((node.column.visible ?? true) ? [node.key] : []),
+    ...(node.children ? collectCheckedKeys(node.children) : []),
+  ]);
+}
+
+/** 将字段管理器内部树节点转换为表格使用的列配置，避免暴露节点元数据。 */
+function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
+  return tree.map((node) => ({
+    ...node.column,
+    children: node.children ? treeToColumns(node.children) : undefined,
+  }));
 }
 
 watch(
@@ -190,7 +215,7 @@ watch(
       }));
       initialTreeData.value = cloneTree(treeData.value);
       // 初始化触发一次同步
-      emit("change", initialColumns.value);
+      onColumnsChange();
     }
   },
   { immediate: true },
@@ -200,13 +225,6 @@ function cloneTree(tree: ColumnTreeNode[]): ColumnTreeNode[] {
   return tree.map((node) => ({
     ...node,
     children: node.children ? cloneTree(node.children) : undefined,
-  }));
-}
-
-function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
-  return tree.map((node) => ({
-    ...node.column,
-    children: node.children ? treeToColumns(node.children) : undefined,
   }));
 }
 </script>
