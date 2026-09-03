@@ -25,6 +25,7 @@ import {
   OPTION_NULL,
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
+import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
 defineOptions({ name: "AppTable", inheritAttrs: false });
@@ -67,7 +68,7 @@ const query = ref<DmTableQuery>({
   sorter: {},
   pagination: {
     current: initialPagination?.current ?? 1,
-    pageSize: initialPagination?.pageSize ?? 10,
+    pageSize: initialPagination?.pageSize ?? TABLE_PAGE_SIZE,
   },
 });
 const filterConfigMap = ref(new Map());
@@ -112,13 +113,13 @@ const resolvedPagination = computed<false | TablePaginationConfig>(() => {
   return {
     ...pagination,
     current: pagination.current ?? 1,
-    pageSize: pagination.pageSize ?? 10,
+    pageSize: pagination.pageSize ?? TABLE_PAGE_SIZE,
     total:
       props.mode === "client"
         ? currentDataSource.value.length
         : pagination.total,
     showSizeChanger: pagination.showSizeChanger ?? true,
-    pageSizeOptions: pagination.pageSizeOptions ?? ["10", "20", "50"],
+    pageSizeOptions: pagination.pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS,
     showTotal: pagination.showTotal ?? defaultShowTotal,
   } satisfies TablePaginationConfig;
 });
@@ -126,26 +127,44 @@ const resolvedPagination = computed<false | TablePaginationConfig>(() => {
 /** 递归把所有叶子列的 dmFilter 转换成 a-table 原生过滤配置。 */
 const resolvedColumns = computed(() => {
   filterConfigMap.value.clear();
+  const columnKeys = new Set<string>();
   return deepMap<DmTableRuntimeColumn, DmTableRuntimeColumn>(
     props.columns as unknown as DmTableRuntimeColumn[],
     (column) => {
-      if (
-        column.children?.length ||
-        !column.dmFilter ||
-        column.filterDropdown
-      ) {
-        return { ...column, filteredValue: undefined };
+      const rawKey = column.key ?? column.dataIndex;
+      if (props.columnManager && import.meta.env.DEV) {
+        if (rawKey === undefined || rawKey === null || String(rawKey) === "") {
+          throw new Error(
+            `ColumnManager requires a unique key or dataIndex. Column: ${JSON.stringify(column)}`,
+          );
+        }
+        const normalizedKey = String(rawKey);
+        if (columnKeys.has(normalizedKey)) {
+          throw new Error(
+            `ColumnManager found duplicate column key "${normalizedKey}". Column: ${JSON.stringify(column)}`,
+          );
+        }
+        columnKeys.add(normalizedKey);
       }
-      const dmFilter = { ...column.dmFilter };
-      filterConfigMap.value.set(column.key || column.dataIndex, column);
+      const normalizedColumn =
+        rawKey === undefined ? column : { ...column, key: rawKey };
+      if (
+        normalizedColumn.children?.length ||
+        !normalizedColumn.dmFilter ||
+        normalizedColumn.filterDropdown
+      ) {
+        return { ...normalizedColumn, filteredValue: undefined };
+      }
+      const dmFilter = { ...normalizedColumn.dmFilter };
+      filterConfigMap.value.set(rawKey, normalizedColumn);
       if (props.mode === "client" && dmFilter.type === "enum") {
         if (!dmFilter.options?.length) {
           const allUniqueValues = Array.from(
             new Set(
-              column.dataIndex === undefined
+              normalizedColumn.dataIndex === undefined
                 ? []
                 : (props.dataSource ?? []).map((record) =>
-                    getRecordValue(record, column.dataIndex!),
+                    getRecordValue(record, normalizedColumn.dataIndex!),
                   ),
             ),
           );
@@ -168,7 +187,7 @@ const resolvedColumns = computed(() => {
       }
 
       return {
-        ...column,
+        ...normalizedColumn,
         dmFilter: dmFilter,
         filterDropdown: (scope: Record<string, unknown>) =>
           h(DmFilterDropdown, {
@@ -437,8 +456,15 @@ watch(props, () => {
 watch(
   () => props.dataSource,
   () => {
-    // 过滤一次
     if (props.mode === "client") {
+      // 非受控客户端表格在数据集替换后回到第一页，避免旧页码超出新数据范围。
+      const isControlledPage =
+        props.pagination !== false &&
+        typeof props.pagination === "object" &&
+        props.pagination.current !== undefined;
+      if (!isControlledPage) {
+        query.value.pagination.current = 1;
+      }
       onFilter();
     } else {
       displaySourceData.value = props.dataSource ?? [];

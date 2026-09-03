@@ -1,17 +1,50 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import type { ScenarioLabel } from "@/api/scenario";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import {
+  getScenarioLabelModelsApi,
+  type ScenarioLabelModelMapping,
+} from "@/api/scenario";
+import type { ScenarioLabelModelDraft } from "../scenario-form";
 import { useLabelStore, type LabelTreeStoreNode } from "@/stores/label";
+import utils from "@/utils";
 
 const props = defineProps<{
-  labels: ScenarioLabel[];
+  labels: ScenarioLabelModelDraft[];
   readonly: boolean;
 }>();
 const emit = defineEmits<{
-  (event: "update:labels", value: ScenarioLabel[]): void;
+  (event: "update:labels", value: ScenarioLabelModelDraft[]): void;
 }>();
 const labelStore = useLabelStore();
-const checkedKeys = computed(() => props.labels.map((item) => item.id));
+const loading = ref(false);
+const { t } = useI18n();
+const annotationTypeLabels: Record<string, string> = {
+  PRE_ANNOTATION: t("scenarioConfig.modal.labelType.pre-annotation"),
+  MANUAL: t("scenarioConfig.modal.labelType.manual"),
+};
+let checkRequestId = 0;
+const checkedKeys = computed(() => props.labels.map((item) => item.labelId));
+
+/** 统一组装标签草稿，合并当前配置与接口返回的模型映射。 */
+function buildLabelDraft(
+  labelIds: number[],
+  current: Map<number, ScenarioLabelModelDraft>,
+  mappings: ScenarioLabelModelMapping[] = [],
+): ScenarioLabelModelDraft[] {
+  const mappingMap = new Map(mappings.map((item) => [item.labelId, item]));
+  return labelIds.map((labelId) => {
+    const mapping = mappingMap.get(labelId);
+    const previous = current.get(labelId);
+    return {
+      labelId,
+      labelName: mapping?.labelName ?? previous?.labelName,
+      annotationType: mapping?.annotationType ?? previous?.annotationType ?? "MANUAL",
+      modelId: mapping?.modelId ?? previous?.modelId ?? null,
+      modelVersionId: mapping?.modelVersionId ?? previous?.modelVersionId ?? null,
+    };
+  });
+}
 
 /** 递归收集标签树中的实际标签节点。 */
 function collectLabels(
@@ -23,43 +56,32 @@ function collectLabels(
 }
 
 /** 将树勾选结果转换为场景标签关联，新标签默认使用手动类型。 */
-function handleCheck(keys: Array<string | number>): void {
-  const current = new Map(props.labels.map((item) => [item.id, item]));
-  const selected = collectLabels(labelStore.tree).filter((node) =>
-    keys.includes(node.id),
-  );
-  emit(
-    "update:labels",
-    selected.flatMap((node) =>
-      typeof node.id === "number"
-        ? [
-            {
-              id: node.id,
-              name: node.nodeName,
-              labelType: current.get(node.id)?.labelType ?? "manual",
-            },
-          ]
-        : [],
-    ),
-  );
+async function handleCheckImmediate(
+  keys: Array<string | number>,
+): Promise<void> {
+  const current = new Map(props.labels.map((item) => [item.labelId, item]));
+  const labelIds = collectLabels(labelStore.tree)
+    .filter((node) => keys.includes(node.id))
+    .flatMap((node) => (typeof node.id === "number" ? [node.id] : []));
+  const requestId = ++checkRequestId;
+  emit("update:labels", buildLabelDraft(labelIds, current));
+  loading.value = true;
+  try {
+    const mappings = await getScenarioLabelModelsApi(labelIds);
+    if (requestId !== checkRequestId) return;
+    const nextLabels = buildLabelDraft(labelIds, current, mappings);
+    emit("update:labels", nextLabels);
+    if (requestId === checkRequestId) loading.value = false;
+  } catch {
+    loading.value = false;
+    return;
+    // 自动取消或请求失败时保留当前选择，避免树操作被错误提示打断。
+  } finally {
+    if (requestId === checkRequestId) loading.value = false;
+  }
 }
 
-/** 在手动与预标注两种状态之间切换单个标签。 */
-// function handleToggleType(id: number): void {
-//   if (props.readonly) return;
-//   emit(
-//     "update:labels",
-//     props.labels.map((item) =>
-//       item.id === id
-//         ? {
-//             ...item,
-//             labelType:
-//               item.labelType === "manual" ? "pre-annotation" : "manual",
-//           }
-//         : item,
-//     ),
-//   );
-// }
+const handleCheck = utils.debounce(handleCheckImmediate, 250);
 </script>
 
 <template>
@@ -110,29 +132,33 @@ function handleCheck(keys: Array<string | number>): void {
             }}
           </a-tag>
         </template>
-        <a-empty
-          v-if="labels.length === 0"
-          :description="$t('scenarioConfig.modal.labels.empty')"
-        />
-        <div v-else class="sls-cards">
-          <div
-            v-for="label in labels"
-            :key="label.id"
-            class="sls-card flex-between gap-8"
-          >
-            <strong>{{ label.name }}</strong>
-            <a-tag
-              class="sls-type-tag"
-              :color="
-                label.labelType === 'pre-annotation' ? 'success' : 'default'
-              "
-              :role="readonly ? undefined : 'button'"
-              :tabindex="readonly ? undefined : 0"
+        <a-spin :spinning="loading">
+          <a-empty
+            v-if="labels.length === 0"
+            :description="$t('scenarioConfig.modal.labels.empty')"
+          />
+          <div v-else class="sls-cards">
+            <div
+              v-for="label in labels"
+              :key="label.labelId"
+              class="sls-card flex-between gap-8"
             >
-              {{ $t(`scenarioConfig.modal.labelType.${label.labelType}`) }}
-            </a-tag>
+              <strong>{{ label.labelName ?? label.labelId }}</strong>
+              <a-tag
+                class="sls-type-tag"
+                :color="
+                  label.annotationType === 'PRE_ANNOTATION'
+                    ? 'success'
+                    : 'default'
+                "
+                :role="readonly ? undefined : 'button'"
+                :tabindex="readonly ? undefined : 0"
+              >
+                {{ annotationTypeLabels[label.annotationType] }}
+              </a-tag>
+            </div>
           </div>
-        </div>
+        </a-spin>
       </a-card>
     </div>
   </div>

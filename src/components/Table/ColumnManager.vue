@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { /* deepEach2,  */ deepMap2 } from "@/utils/tree";
+import { /* deepEach2,  */ deepMap2, deepFilter } from "@/utils/tree";
 import type { DmTableColumnManagerConfig, DmTableRuntimeColumn } from "./types";
 import APopover from "ant-design-vue/es/popover";
 import AButton from "ant-design-vue/es/button";
@@ -43,9 +43,25 @@ const treeData = ref<ColumnTreeNode[]>([]);
 const nodeMap = new Map<string, ColumnTreeNode>();
 const maxTreeDepth = ref<number>(0);
 const checkedKeys = ref<string[]>([]);
-// 找到最后一个fixed左边的和第一个fixed右边的
-type FixedBoundary = { leftIndex: number; rightIndex: number };
-const fixedBoundaries = ref<Record<string, FixedBoundary>>({});
+const treeSections = computed(() =>
+  treeData.value.reduce(
+    (sections, node) => {
+      const section =
+        node.column.fixed === "left"
+          ? sections[0]
+          : node.column.fixed === "right"
+            ? sections[2]
+            : sections[1];
+      section.data.push(node);
+      return sections;
+    },
+    [
+      { key: "left", data: [] as ColumnTreeNode[], draggable: false },
+      { key: "center", data: [] as ColumnTreeNode[], draggable: true },
+      { key: "right", data: [] as ColumnTreeNode[], draggable: false },
+    ],
+  ),
+);
 
 const columnManagerTitle = computed(() => {
   if (props.config && typeof props.config === "object") {
@@ -53,6 +69,17 @@ const columnManagerTitle = computed(() => {
   }
   return t("components.table.columnManager.title");
 });
+
+function onColumnsChange(): void {
+  // 三棵树按固定左、普通、固定右的区域顺序合并，确保输出列顺序稳定。
+  const columns = treeSections.value.flatMap((section) =>
+    deepFilter(
+      section.data,
+      (item) => item.column.visible !== false || Boolean(item.children?.length),
+    ),
+  );
+  emit("change", treeToColumns(columns));
+}
 
 /** 生成稳定列 key，供树节点、勾选状态和拖拽定位共同使用。 */
 function getColumnKey(column: DmTableRuntimeColumn): string {
@@ -79,7 +106,7 @@ function handleCheck(
       children: node.children ? update(node.children) : undefined,
     }));
   treeData.value = update(treeData.value);
-  emit("change", treeToColumns(treeData.value));
+  onColumnsChange();
 }
 
 /** 在同一父级数组内移动节点；跨层级或拖到节点内部的操作直接忽略。 */
@@ -89,40 +116,47 @@ function handleDrop(info: DropInfo) {
   const targetNode = nodeMap.get(String(info.node.key));
   if (!sourceNode || !targetNode || sourceNode.pid !== targetNode.pid) return;
   if (!info.dropToGap) return;
-  const boundary = fixedBoundaries.value[sourceNode.pid ?? "root"];
-  if (!boundary) return;
-  const boundaryInsertIndex =
-    targetNode.index + (info.dropPosition > 0 ? 1 : 0);
-  if (
-    boundaryInsertIndex <= boundary.leftIndex ||
-    boundaryInsertIndex > boundary.rightIndex
-  )
-    return;
-  const siblings = sourceNode.pid
-    ? nodeMap.get(sourceNode.pid)?.children
-    : treeData.value;
-  if (!siblings) return;
-  const sourceIndex = sourceNode.index;
-  const targetIndex = targetNode.index;
-  if (sourceIndex === targetIndex) return;
   const nextSiblings = sourceNode.pid
     ? nodeMap.get(sourceNode.pid)?.children
     : treeData.value;
   if (!nextSiblings) return;
+  const sourceIndex = nextSiblings.findIndex(
+    (node) => node.key === sourceNode.key,
+  );
+  const targetIndex = nextSiblings.findIndex(
+    (node) => node.key === targetNode.key,
+  );
+  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
   const [moved] = nextSiblings.splice(sourceIndex, 1);
-  const insertIndex =
-    targetIndex +
-    (info.dropPosition > 0 ? 1 : 0) -
-    (sourceIndex < targetIndex && info.dropPosition > 0 ? 1 : 0);
+  // 删除源节点后，目标节点在源节点之前时索引不变，否则目标索引左移一位。
+  const adjustedTargetIndex = targetIndex - (sourceIndex < targetIndex ? 1 : 0);
+  const insertIndex = adjustedTargetIndex + (info.dropPosition > 0 ? 1 : 0);
   nextSiblings.splice(insertIndex, 0, moved);
-  emit("change", treeToColumns(treeData.value));
+  onColumnsChange();
 }
 
 /** 恢复首次载入的完整树结构、顺序和显隐状态。 */
 function reset() {
   visibleState.value = {};
   treeData.value = cloneTree(initialTreeData.value);
-  emit("change", initialColumns.value);
+  checkedKeys.value = collectCheckedKeys(treeData.value);
+  onColumnsChange();
+}
+
+/** 递归收集恢复后的可见列，确保树组件勾选状态与表格列保持一致。 */
+function collectCheckedKeys(tree: ColumnTreeNode[]): string[] {
+  return tree.flatMap((node) => [
+    ...((node.column.visible ?? true) ? [node.key] : []),
+    ...(node.children ? collectCheckedKeys(node.children) : []),
+  ]);
+}
+
+/** 将字段管理器内部树节点转换为表格使用的列配置，避免暴露节点元数据。 */
+function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
+  return tree.map((node) => ({
+    ...node.column,
+    children: node.children ? treeToColumns(node.children) : undefined,
+  }));
 }
 
 watch(
@@ -131,7 +165,6 @@ watch(
     // 更新树结构数据
     checkedKeys.value = [];
     maxTreeDepth.value = 0;
-    fixedBoundaries.value = {};
     nodeMap.clear();
     treeData.value = deepMap2<DmTableRuntimeColumn, ColumnTreeNode>(
       newValue || [],
@@ -141,17 +174,6 @@ watch(
         maxTreeDepth.value = Math.max(depth, maxTreeDepth.value);
         if (column.visible ?? true) {
           checkedKeys.value.push(key);
-        }
-        if (column.fixed) {
-          const fixed = column.fixed === "right" ? "right" : "left";
-          const parentKey = parent ? getColumnKey(parent) : "root";
-          const boundary = fixedBoundaries.value[parentKey] ?? {
-            leftIndex: -1,
-            rightIndex: Number.MAX_SAFE_INTEGER,
-          };
-          if (fixed === "left") boundary.leftIndex = index;
-          else boundary.rightIndex = Math.min(boundary.rightIndex, index);
-          fixedBoundaries.value[parentKey] = boundary;
         }
         const treeNode = {
           key,
@@ -190,7 +212,7 @@ watch(
       }));
       initialTreeData.value = cloneTree(treeData.value);
       // 初始化触发一次同步
-      emit("change", initialColumns.value);
+      onColumnsChange();
     }
   },
   { immediate: true },
@@ -200,13 +222,6 @@ function cloneTree(tree: ColumnTreeNode[]): ColumnTreeNode[] {
   return tree.map((node) => ({
     ...node,
     children: node.children ? cloneTree(node.children) : undefined,
-  }));
-}
-
-function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
-  return tree.map((node) => ({
-    ...node.column,
-    children: node.children ? treeToColumns(node.children) : undefined,
   }));
 }
 </script>
@@ -219,9 +234,11 @@ function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
         :class="{ 'dm-tcm--flat': maxTreeDepth === 0 }"
       >
         <a-tree
+          v-for="section in treeSections"
+          :key="section.key"
           checkable
-          draggable
-          :tree-data="treeData"
+          :draggable="section.draggable"
+          :tree-data="section.data"
           :checked-keys="checkedKeys"
           @check="handleCheck"
           @drop="handleDrop"
@@ -249,7 +266,10 @@ function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
 </template>
 
 <style scoped>
-.dm-tcm--flat {
-  margin-left: -24px;
+.dm-tcm--flat :deep(.ant-tree .ant-tree-switcher) {
+  display: none;
+}
+.dm-table-column-manager :deep(.ant-tree .ant-tree-checkbox) {
+  margin-block-start: 0;
 }
 </style>

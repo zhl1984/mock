@@ -1,29 +1,38 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import {
   deleteAnnotationTypeApi,
-  getAnnotationTypePageApi,
   type AnnotationTypeRecord,
 } from "@/api/development-config";
+import { useAnnotationTypeStore } from "@/stores/annotation-type";
 import type { EditableAnnotationType } from "./CreateAnnotationTypeModal.vue";
 import DmAppTable from "@/components/Table/index.vue";
 
-const props = defineProps<{ refreshKey?: number }>();
 const emit = defineEmits<{
   (event: "create"): void;
   (event: "edit", record: EditableAnnotationType): void;
 }>();
 const { t } = useI18n();
-const records = ref<AnnotationTypeRecord[]>([]);
+const annotationTypeStore = useAnnotationTypeStore();
 const searchKeyword = ref("");
-const currentPage = ref(1);
-const pageSize = ref(10);
-const pageSizeOptions = [5, 10, 20, 50, 100].map(String);
-const total = ref(0);
-const loading = ref(false);
+const filteredRecords = computed(() => {
+  const keyword = searchKeyword.value.trim().toLowerCase();
+  if (!keyword) return annotationTypeStore.annotationTypes;
+  return annotationTypeStore.annotationTypes.filter((record) =>
+    [
+      record.annotationTypeName,
+      record.annotationTypeDesc,
+      record.dataFormat,
+      record.designerName,
+    ]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(keyword)),
+  );
+});
+const loading = computed(() => annotationTypeStore.status === "loading");
 const columns = [
   {
     title: t("developmentConfig.annotationType.fields.annotationType"),
@@ -52,55 +61,6 @@ const columns = [
   },
 ];
 
-/** 查询标注类型接口数据，并同步当前筛选条件和分页状态。 */
-async function loadRecords(): Promise<void> {
-  loading.value = true;
-  try {
-    const result = await getAnnotationTypePageApi({
-      keyword: searchKeyword.value.trim() || undefined,
-      pageNo: currentPage.value,
-      pageSize: pageSize.value,
-      status: "ENABLED",
-    });
-    records.value = Array.isArray(result?.list) ? result.list : [];
-    total.value = result?.total ?? 0;
-    if (result?.pageNo && result.pageNo !== currentPage.value) {
-      currentPage.value = result.pageNo;
-    }
-  } catch {
-    records.value = [];
-    total.value = 0;
-  } finally {
-    loading.value = false;
-  }
-}
-
-/** 暴露刷新方法，供新增或编辑成功后重新获取列表。 */
-async function reload(): Promise<void> {
-  await loadRecords();
-}
-defineExpose({ reload });
-onMounted(reload);
-watch(() => props.refreshKey, reload);
-watch(searchKeyword, () => {
-  currentPage.value = 1;
-  void loadRecords();
-});
-
-/** 使用与成员管理一致的分页事件，同时重新请求接口数据。 */
-function handlePaginationChange(page: number, size: number): void {
-  currentPage.value = page;
-  pageSize.value = size;
-  void loadRecords();
-}
-
-/** 接收统一 Table 的查询事件，仅在分页变化时重新请求服务端数据。 */
-function handleTableFilter(query: {
-  pagination: { current: number; pageSize: number };
-}): void {
-  handlePaginationChange(query.pagination.current, query.pagination.pageSize);
-}
-
 /** 使用接口删除当前记录，后端拒绝时保持列表不变。 */
 function handleDelete(record: AnnotationTypeRecord): void {
   Modal.confirm({
@@ -117,7 +77,7 @@ function handleDelete(record: AnnotationTypeRecord): void {
       try {
         await deleteAnnotationTypeApi(record.annotationTypeId);
         message.success(t("developmentConfig.annotationType.feedback.deleted"));
-        await loadRecords();
+        await annotationTypeStore.refresh();
       } catch (error: unknown) {
         message.error(
           error instanceof Error && error.message
@@ -137,18 +97,6 @@ function handleEdit(record: AnnotationTypeRecord): void {
     designer: record.designerId,
     dataType: record.dataFormat,
     description: record.annotationTypeDesc,
-  });
-}
-
-/** 按 Ant Design 分页范围生成中文总数说明。 */
-function formatPaginationTotal(
-  totalCount: number,
-  range: [number, number],
-): string {
-  return t("developmentConfig.annotationType.pagination.total", {
-    start: range[0],
-    end: range[1],
-    total: totalCount,
   });
 }
 </script>
@@ -177,19 +125,9 @@ function formatPaginationTotal(
       row-key="annotationTypeId"
       :table-title="t('developmentConfig.annotationType.tableTitle')"
       :columns="columns"
-      :data-source="records"
+      :data-source="filteredRecords"
       :loading="loading"
       :scroll="{ x: 1010 }"
-      mode="service"
-      :pagination="{
-        current: currentPage,
-        pageSize,
-        total,
-        pageSizeOptions,
-        showSizeChanger: true,
-        showTotal: formatPaginationTotal,
-      }"
-      @filter="handleTableFilter"
     >
       <template #titleTool>
         <a-input
@@ -197,7 +135,6 @@ function formatPaginationTotal(
           :placeholder="t('developmentConfig.annotationType.searchPlaceholder')"
           allow-clear
           size="large"
-          @press-enter="loadRecords"
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
@@ -213,7 +150,11 @@ function formatPaginationTotal(
         </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
-            <a-button type="link" :disabled="record.isUsed" @click="handleEdit(record)">
+            <a-button
+              type="link"
+              :disabled="record.isUsed"
+              @click="handleEdit(record)"
+            >
               {{ t("developmentConfig.annotationType.actions.edit") }}
             </a-button>
             <a-button
@@ -354,9 +295,15 @@ function formatPaginationTotal(
   min-height: 0;
   flex: 1;
 }
-.annotation-type-table :deep(.dm-table__tools) { gap: 12px; }
-.annotation-type-table :deep(.dm-table__tools .ant-input-affix-wrapper) { width: max(15vw, 300px); }
-.annotation-type-table :deep(.table-actions-cell) { white-space: nowrap; }
+.annotation-type-table :deep(.dm-table__tools) {
+  gap: 12px;
+}
+.annotation-type-table :deep(.dm-table__tools .ant-input-affix-wrapper) {
+  width: max(15vw, 300px);
+}
+.annotation-type-table :deep(.table-actions-cell) {
+  white-space: nowrap;
+}
 @media (max-width: 720px) {
   .annotation-type-table__toolbar {
     align-items: stretch;
