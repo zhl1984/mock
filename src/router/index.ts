@@ -52,7 +52,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/project-management",
     name: "project-management",
-    component: notFoundComponent,
+    component: () => import("@/views/project-management/index.vue"),
     meta: {
       layout: "main",
       menu: true,
