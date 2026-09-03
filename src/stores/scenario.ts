@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { type Scenario, getScenarioListApi } from "@/api/scenario";
 
 export type ScenarioLoadStatus = "uninitialized" | "loading" | "initialized";
+const SCENARIO_STORE_PAGE_SIZE = "10000";
 
 export const useScenarioStore = defineStore("scenario", () => {
   const scenarios = shallowRef<Scenario[]>([]);
@@ -14,7 +15,10 @@ export const useScenarioStore = defineStore("scenario", () => {
     if (status.value === "initialized") return Promise.resolve();
     if (loadingPromise) return loadingPromise;
     status.value = "loading";
-    loadingPromise = getScenarioListApi()
+    loadingPromise = getScenarioListApi({
+      pageNo: "1",
+      pageSize: SCENARIO_STORE_PAGE_SIZE,
+    })
       .then((page) => {
         scenarios.value = page.list;
         status.value = "initialized";
