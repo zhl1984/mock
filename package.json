@@ -6,9 +6,7 @@
   "packageManager": "yarn@4.16.0",
   "scripts": {
     "dev": "vite",
-    "dev:quality-comment": "vite --config vite.config.quality-comment.ts",
     "build": "yarn type-check && vite build",
-    "build:quality-comment": "yarn type-check && vite build --config vite.config.quality-comment.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "type-check": "vue-tsc --noEmit",

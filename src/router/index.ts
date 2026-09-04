@@ -326,6 +326,18 @@ export const router: Router = createRouter({
       },
     },
     {
+      path: "/tool/quality-comment",
+      name: "embedded-quality-comment",
+      component: () => import("@/views/quality-comment/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: false,
+        showPath: false,
+        titleKey: "navigation.pages.qualityComment",
+      },
+    },
+    {
       path: "/",
       name: "home",
       component: () => import("@/layouts/main/index.vue"),
