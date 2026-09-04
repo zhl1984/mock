@@ -405,9 +405,8 @@ type LocateRequest = {
 
 其他工作台采用相同协议，但可以使用自己的 API 模块、鉴权方式和后端地址。`fe-management` 中的子应用不放置具体业务评论 API。
 
-当前本地闭环使用 `xtreme-frontend/pc-tool/mock/quality-comment.js` 提供
-`GET /api/quality-comments/history` 和 `POST /api/quality-comments`。这是可剥离的 Demo Mock：正式接口确认后由宿主替换
-`pc-tool/src/api/quality-comment.ts`，删除该 Mock 文件及其 `mock/index.js` 注册项，不修改 iframe 子应用。
+pc-tool 宿主通过 `POST /api/quality-tasks/{qualityTaskId}/quality-issues` 保存样本级或标签级质检问题，保存成功后调用
+`GET /api/quality-tasks/{qualityTaskId}/quality-records?itemId={itemId}` 重新查询历史。iframe 子应用仍不直接调用接口。
 
 ### 9.2 接口适配器职责
 
@@ -842,7 +841,7 @@ Clip 级评论和对象级评论必须通过显式入口区分，历史统一展
 - 历史入口由宿主提供唯一 header；历史列表不再展示重复的标题、说明或统计摘要。历史卡片按“时间、质检员-姓名、目标/意见性质、评论内容”排版；可定位的标签级卡片整卡点击触发定位，不额外显示“定位”按钮。
 - 桥接层发送消息前会将响应式数据转换为可结构化克隆的 JSON 快照，避免历史定位或提交时触发 `DataCloneError`；消息发送异常会释放提交 loading 状态。
 - 提交请求增加 15 秒超时兜底；宿主无回包或网络悬挂时自动释放 loading，并记录控制台错误，允许用户重新提交。
-- 当前闭环链路：`COMMENT_SUBMIT_REQUEST → pc-tool/src/api/quality-comment.ts → mock/quality-comment.js POST → SUBMIT_RESULT(history) → iframe history state`。Mock 仍为进程内 Demo 数据，重启 pc-tool 后重置，正式接口确认后整体剥离。
+- 当前闭环链路：`COMMENT_SUBMIT_REQUEST → pc-tool/src/api/quality-comment.ts → POST quality-issues → GET quality-records → SUBMIT_RESULT(history) → iframe history state`。
 
 ### 20.8 本轮修改文件
 
@@ -896,3 +895,24 @@ Clip 级评论和对象级评论必须通过显式入口区分，历史统一展
 `sessionId`。iframe 可能在宿主 `load` 回调之前发送 `READY`，此时清空会话会导致后续
 `COMMENT_SUBMIT_REQUEST` 在宿主会话校验处被直接丢弃；现在由 `READY` 作为新 iframe 会话
 的唯一建立入口。
+
+### 20.11 质检问题正式接口接入（2026-09-03）
+
+- 删除 `pc-tool/mock/quality-comment.js` 及其 Mock 注册，质检评论请求改为透传现有 `/api` 代理。
+- 样本级和标签级评论统一调用 `POST /api/quality-tasks/{qualityTaskId}/quality-issues`；标签级额外传入 `annotationObjectId` 和 `annotationObjectName`。
+- 质检历史调用 `GET /api/quality-tasks/{qualityTaskId}/quality-records?itemId={itemId}`，并将提交记录中的 `samples[].issues[]` 展开成 iframe 使用的单条历史卡片。
+- `POST quality-issues` 仅返回问题 ID，工作台以该 ID 判断保存成功，随后重新查询历史，再关闭评论窗口并提示成功。
+- 当前入口优先读取 URL 的 `qualityTaskId`，未提供时暂以 `taskId` 作为联调兼容值；正式质检入口字段确认后应移除该兼容分支。
+- `quality-records` 暂未返回单条问题 ID、帧 ID、帧序号和 tracing ID；当前使用“提交记录 ID + 样本 ID + 问题序号”生成前端历史键，对象历史定位能力以后端补齐定位字段为准。
+
+本轮修改文件：
+
+| 文件                                                                               | 修改内容                                              |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `D:/document/code/xtreme-frontend/pc-tool/src/api/quality-comment.ts`              | 接入质检问题新增、历史查询及响应转换                  |
+| `D:/document/code/xtreme-frontend/pc-tool/src/components/QualityCommentIframe.vue` | 使用工作台真实任务/样本上下文提交，成功后重新查询历史 |
+| `D:/document/code/xtreme-frontend/pc-tool/tests/unit/api/quality-comment.spec.ts`  | 覆盖历史展开和新增问题请求映射                        |
+| `D:/document/code/xtreme-frontend/pc-tool/mock/index.js`                           | 移除质检评论 Mock 注册                                |
+| `D:/document/code/xtreme-frontend/pc-tool/mock/quality-comment.js`                 | 删除可剥离的进程内 Demo Mock                          |
+| `D:/document/code/xtreme-frontend/pc-tool/mock/README.md`                          | 更新质检接口边界说明                                  |
+| `D:/document/code/xtreme-frontend/pc-tool/mock/PENDING.md`                         | 移除已对接的质检评论待办                              |

@@ -277,16 +277,6 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
   } as Partial<TableProps>;
 });
 
-/** 空数据加载期间仍渲染 a-table，只有稳定空状态才交给平台 AEmpty 托管。 */
-const isTableLoading = computed(() =>
-  typeof props.loading === "boolean"
-    ? props.loading
-    : Boolean(props.loading?.spinning),
-);
-const showEmptyState = computed(
-  () => !isTableLoading.value && displaySourceData.value.length === 0,
-);
-
 const forwardedSlotNames = computed(() =>
   Object.keys(slots).filter(
     (slotName) => slotName !== "titleTool" && slotName !== "emptyText",
@@ -510,7 +500,11 @@ watch(
     </header>
     <div class="dm-table__content">
       <ATable v-if="mergedTableProps.columns?.length" v-bind="mergedTableProps">
-        <template #emptyText />
+        <template #emptyText>
+          <slot name="emptyText">
+            <AEmpty :description="t('components.table.empty')" />
+          </slot>
+        </template>
         <template
           v-for="slotName in forwardedSlotNames"
           #[slotName]="slotProps"
@@ -518,11 +512,6 @@ watch(
           <slot :name="slotName" v-bind="slotProps ?? {}" />
         </template>
       </ATable>
-      <div v-if="showEmptyState" class="dm-table__empty">
-        <slot name="emptyText">
-          <AEmpty :description="t('components.table.empty')" />
-        </slot>
-      </div>
     </div>
   </section>
 </template>
@@ -574,16 +563,6 @@ watch(
   position: relative;
   min-height: 0;
 }
-.dm-table__empty {
-  display: flex;
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 55px 0 64px;
-  pointer-events: none;
-}
 .dm-table :deep(.ant-table-wrapper),
 .dm-table :deep(.ant-spin-nested-loading),
 .dm-table :deep(.ant-spin-container) {
@@ -616,9 +595,6 @@ watch(
   max-height: none !important;
   /* Ant 固定表头默认强制使用 scroll，内容不足时也会保留右侧滚动条。 */
   /* overflow-y: auto !important; */
-  .ant-table-placeholder {
-    display: none;
-  }
 }
 .dm-table :deep(.ant-table-wrapper .ant-table-thead > tr > th) {
   padding: 10px 16px;

@@ -5,6 +5,10 @@ import type {
   AnnotationTaskDetail,
   AnnotationTaskListParams,
   AnnotationTaskListResult,
+  AnnotationTaskLabelConfig,
+  AnnotationTaskQualityRecord,
+  AnnotationTaskQualityRecordsParams,
+  AnnotationTaskQualityRecordsResult,
   AnnotationTaskSample,
   AnnotationTaskStatus,
   AnnotationTaskSubmitQualityResult,
@@ -14,6 +18,7 @@ import type {
 export const ANNOTATION_TASK_DEFAULT_PAGE = 1;
 export const ANNOTATION_TASK_DEFAULT_PAGE_SIZE = 10;
 export const ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE = 30;
+export const ANNOTATION_TASK_QUALITY_RECORD_DEFAULT_PAGE_SIZE = 10;
 
 type ApiResponse<T> = {
   code: string | number;
@@ -109,6 +114,30 @@ type AnnotationTaskRuleCheckPageDto = {
   total: number;
   list: AnnotationTaskRuleCheckDto[];
 };
+
+type AnnotationTaskQualityRecordDto = {
+  id: number;
+  result: "PASS" | "FAIL";
+  createdAt: string;
+  submitterName?: string | null;
+  inspectorName?: string | null;
+  samples: Array<{
+    itemId: number;
+    itemName: string;
+    itemOrder: number;
+    issues: AnnotationTaskSampleIssueDto[];
+  }>;
+};
+
+type AnnotationTaskQualityRecordPageDto = {
+  summary?: AnnotationTaskListDataDto["summary"];
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: AnnotationTaskQualityRecordDto[];
+};
+
+type AnnotationTaskLabelConfigDto = AnnotationTaskLabelConfig;
 
 function assertSuccess<T>(response: ApiResponse<T>): void {
   if (String(response.code) !== "0") {
@@ -225,6 +254,19 @@ function toValidationRecord(
   };
 }
 
+function toQualityRecord(
+  dto: AnnotationTaskQualityRecordDto,
+): AnnotationTaskQualityRecord {
+  return {
+    id: String(dto.id),
+    result: dto.result === "PASS" ? "passed" : "failed",
+    submittedAt: dto.createdAt,
+    submitterName: dto.submitterName || undefined,
+    inspectorName: dto.inspectorName || undefined,
+    samples: dto.samples.map((sample) => toSample(sample)),
+  };
+}
+
 function toTaskId(taskId: string): number {
   const id = Number(taskId);
   if (!Number.isInteger(id) || id < 1) {
@@ -296,6 +338,58 @@ export async function getAnnotationTaskValidationRecordsApi(
     throw new Error("规则校验记录响应格式无效");
   }
   return data.list.map(toValidationRecord);
+}
+
+/** 分页查询任务人工质检记录，并转换为详情页业务模型。 */
+export async function getAnnotationTaskQualityRecordsApi(
+  taskId: string,
+  params: AnnotationTaskQualityRecordsParams = {},
+): Promise<AnnotationTaskQualityRecordsResult> {
+  const response = await http.get<
+    ApiResponse<AnnotationTaskQualityRecordPageDto>
+  >(`/annotation-tasks/${toTaskId(taskId)}/quality-records`, {
+    params: {
+      submissionId: params.submissionId,
+      itemId: params.itemId,
+      issueLevel: params.issueLevel,
+      pageNo: params.page ?? 1,
+      pageSize:
+        params.pageSize ?? ANNOTATION_TASK_QUALITY_RECORD_DEFAULT_PAGE_SIZE,
+    },
+  });
+  const data = unwrapRequired(response.data, "人工质检记录数据为空");
+  if (!Array.isArray(data.list)) {
+    throw new Error("人工质检记录响应格式无效");
+  }
+  return {
+    list: data.list.map(toQualityRecord),
+    total: data.total,
+    page: data.pageNo,
+    pageSize: data.pageSize,
+    statistics: data.summary,
+  };
+}
+
+/** 重新指派标注员；成功响应的 data 按接口约定为 null。 */
+export async function assignAnnotationTaskApi(
+  taskId: string,
+  annotatorId: number,
+): Promise<void> {
+  const response = await http.post<ApiResponse<null>>(
+    `/annotation-tasks/${toTaskId(taskId)}/assign`,
+    { annotatorId },
+  );
+  assertSuccess(response.data);
+}
+
+/** 查询任务标签及动态属性配置，供标注工作台加载标签表单。 */
+export async function getAnnotationTaskLabelConfigApi(
+  taskId: string,
+): Promise<AnnotationTaskLabelConfig> {
+  const response = await http.get<ApiResponse<AnnotationTaskLabelConfigDto>>(
+    `/annotation-tasks/${toTaskId(taskId)}/label-config`,
+  );
+  return unwrapRequired(response.data, "标注任务标签配置数据为空");
 }
 
 /** 提交标注任务质检，状态流转和质检任务编排由后端完成。 */

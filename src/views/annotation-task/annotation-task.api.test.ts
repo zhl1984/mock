@@ -4,8 +4,11 @@ const httpMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/api/http", () => ({ default: httpMock }));
 
 import {
+  assignAnnotationTaskApi,
   getAnnotationTaskDetailApi,
+  getAnnotationTaskLabelConfigApi,
   getAnnotationTaskListApi,
+  getAnnotationTaskQualityRecordsApi,
   getAnnotationTaskValidationRecordsApi,
   submitAnnotationTaskQualityApi,
 } from "@/api/annotation-task";
@@ -159,6 +162,108 @@ describe("annotation task API adapter", () => {
     });
     expect(httpMock.post).toHaveBeenCalledWith(
       "/annotation-tasks/9001/submit-quality",
+    );
+  });
+
+  it("maps quality records and forwards their filters", async () => {
+    httpMock.get.mockResolvedValueOnce({
+      data: {
+        code: "0",
+        data: {
+          pageNo: 2,
+          pageSize: 10,
+          total: 1,
+          list: [
+            {
+              id: 8201,
+              result: "FAIL",
+              createdAt: "2026-08-04T18:30:26.000+08:00",
+              submitterName: "许安",
+              inspectorName: "韩真",
+              samples: [
+                {
+                  itemId: 5003,
+                  itemName: "样本 003",
+                  itemOrder: 3,
+                  issues: [
+                    {
+                      issueSource: "MANUAL",
+                      issueLevel: "MUST_FIX",
+                      annotationObjectId: 7103,
+                      annotationObjectName: "肺部结节 1",
+                      description: "属性缺少必要字段。",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const result = await getAnnotationTaskQualityRecordsApi("9001", {
+      submissionId: 8201,
+      itemId: 5003,
+      issueLevel: "MUST_FIX",
+      page: 2,
+    });
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/annotation-tasks/9001/quality-records",
+      {
+        params: {
+          submissionId: 8201,
+          itemId: 5003,
+          issueLevel: "MUST_FIX",
+          pageNo: 2,
+          pageSize: 10,
+        },
+      },
+    );
+    expect(result.list[0]).toMatchObject({
+      id: "8201",
+      result: "failed",
+      inspectorName: "韩真",
+      samples: [{ id: "5003", issueLevel: "mustFix" }],
+    });
+  });
+
+  it("supports task reassignment and label configuration queries", async () => {
+    httpMock.post.mockResolvedValueOnce({ data: { code: "0", data: null } });
+    await expect(
+      assignAnnotationTaskApi("9001", 3002),
+    ).resolves.toBeUndefined();
+    expect(httpMock.post).toHaveBeenCalledWith(
+      "/annotation-tasks/9001/assign",
+      { annotatorId: 3002 },
+    );
+
+    httpMock.get.mockResolvedValueOnce({
+      data: {
+        code: "0",
+        data: {
+          annotationTaskId: 9001,
+          qualityTaskId: null,
+          projectCode: "DEMO_PROJECT",
+          sceneId: 940001,
+          labels: [
+            {
+              labelId: 1001,
+              labelName: "肺部结节",
+              labelDescription: null,
+              attributes: [],
+            },
+          ],
+        },
+      },
+    });
+    await expect(
+      getAnnotationTaskLabelConfigApi("9001"),
+    ).resolves.toMatchObject({
+      annotationTaskId: 9001,
+      labels: [{ labelId: 1001, labelName: "肺部结节" }],
+    });
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/annotation-tasks/9001/label-config",
     );
   });
 });

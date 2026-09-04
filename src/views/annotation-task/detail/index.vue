@@ -12,10 +12,15 @@ import { message, Modal } from "ant-design-vue";
 import {
   ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
   getAnnotationTaskDetailApi,
+  getAnnotationTaskQualityRecordsApi,
   getAnnotationTaskValidationRecordsApi,
   submitAnnotationTaskQualityApi,
 } from "@/api/annotation-task";
-import type { AnnotationTaskDetail, AnnotationTaskSample } from "../types";
+import type {
+  AnnotationTaskDetail,
+  AnnotationTaskQualityRecord,
+  AnnotationTaskSample,
+} from "../types";
 import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
@@ -29,6 +34,8 @@ const samples = ref<AnnotationTaskSample[]>([]);
 const samplePage = ref(1);
 const sampleTotal = ref(0);
 const sampleStatistics = ref({ mustFix: 0, suggestion: 0 });
+const qualityRecords = ref<AnnotationTaskQualityRecord[]>([]);
+const qualityRecordTotal = ref(0);
 const loading = ref(true);
 const loadFailed = ref(false);
 const actionLoading = ref(false);
@@ -41,10 +48,19 @@ async function loadDetail() {
   route.meta.title = undefined;
   try {
     const baseDetail = await getAnnotationTaskDetailApi(taskId.value);
-    const validationRecords = await getAnnotationTaskValidationRecordsApi(
-      taskId.value,
-    );
-    detail.value = { ...baseDetail, validationRecords };
+    const [validationResult, qualityResult] = await Promise.allSettled([
+      getAnnotationTaskValidationRecordsApi(taskId.value),
+      getAnnotationTaskQualityRecordsApi(taskId.value),
+    ]);
+    detail.value = {
+      ...baseDetail,
+      validationRecords:
+        validationResult.status === "fulfilled" ? validationResult.value : [],
+    };
+    qualityRecords.value =
+      qualityResult.status === "fulfilled" ? qualityResult.value.list : [];
+    qualityRecordTotal.value =
+      qualityResult.status === "fulfilled" ? qualityResult.value.total : 0;
     route.meta.title = baseDetail.displayName;
     updateSamplePage();
   } catch {
@@ -73,36 +89,71 @@ function updateSamplePage() {
   };
 }
 
-/** 使用当前任务及首个样本打开工作台，避免固定测试 ID。 */
-function handleOpenWorkbench() {
-  const workbenchUrl = new URL(
-    import.meta.env.VITE_PC_TOOL_URL || "/tool/pc/",
-    window.location.origin,
-  );
-  workbenchUrl.searchParams.set("taskId", taskId.value);
-  const firstSample = detail.value?.samples[0];
-  if (firstSample) workbenchUrl.searchParams.set("clipId", firstSample.id);
-  window.open(workbenchUrl.toString(), "_blank", "noopener,noreferrer");
-}
+/**
+ * 按 pc-tool 的真实入口构造任务样本地址。
+ * 详情 API 的 sample.id 已映射为后端 itemId，pc-tool 当前以该值作为 clipId。
+ */
+function buildWorkbenchUrl(sample?: AnnotationTaskSample): string | null {
+  if (!taskId.value || !sample?.id) {
+    return null;
+  }
 
-/** 使用样本 ID 定位打开工作台；具体任务和样本关系由工作台接口解析。 */
-function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
   const workbenchUrl = new URL(
     import.meta.env.VITE_PC_TOOL_URL || "/tool/pc/",
     window.location.origin,
   );
   workbenchUrl.searchParams.set("taskId", taskId.value);
   workbenchUrl.searchParams.set("clipId", sample.id);
-  window.open(workbenchUrl.toString(), "_blank", "noopener,noreferrer");
+  const modeByStatus: Partial<Record<AnnotationTaskDetail["status"], string>> =
+    {
+      qualityChecking: "qc",
+      reworking: "re",
+      completed: "readonly",
+    };
+  const mode = modeByStatus[detail.value?.status ?? "annotating"];
+  if (mode) {
+    workbenchUrl.searchParams.set("mode", mode);
+  }
+  return workbenchUrl.toString();
 }
 
-/** 统一处理提交质检确认，任务状态由后端接口决定。 */
+/** 打开 pc-tool；任务入口默认定位详情接口返回的首个真实样本。 */
+function openWorkbench(sample?: AnnotationTaskSample) {
+  const workbenchUrl = buildWorkbenchUrl(sample);
+  if (!workbenchUrl) {
+    message.warning(t("annotationTask.feedback.workbenchFailed"));
+    return;
+  }
+
+  window.open(workbenchUrl, "_blank", "noopener,noreferrer");
+}
+
+/** 使用当前任务首个样本进入工作台。 */
+function handleOpenWorkbench() {
+  openWorkbench(detail.value?.samples[0]);
+}
+
+/** 使用样本对应的 itemId（页面模型中的 id）定位进入工作台。 */
+function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
+  openWorkbench(sample);
+}
+
+/** 根据当前任务状态打开提交质检确认，任务状态由后端接口决定。 */
 function handleSubmitQuality() {
+  const isRework = detail.value?.status === "reworking";
   Modal.confirm({
     icon: h(ExclamationCircleOutlined),
-    title: t("annotationTask.confirm.submitTitle"),
-    content: t("annotationTask.confirm.submitContent"),
-    okText: t("annotationTask.actions.submitQuality"),
+    title: t(
+      isRework
+        ? "annotationTask.confirm.resubmitTitle"
+        : "annotationTask.confirm.submitTitle",
+    ),
+    content: t(
+      isRework
+        ? "annotationTask.confirm.resubmitContent"
+        : "annotationTask.confirm.submitContent",
+    ),
+    okText: detailActionText.value,
     okType: "primary",
     cancelText: t("annotationTask.actions.cancel"),
     onOk: async () => {
@@ -118,6 +169,15 @@ function handleSubmitQuality() {
       }
     },
   });
+}
+
+/** 顶部动作按任务状态切换文案；查看状态不触发提交请求。 */
+function handleDetailAction() {
+  if (canSubmitQuality.value) {
+    handleSubmitQuality();
+    return;
+  }
+  handleOpenWorkbench();
 }
 
 /** 返回标注任务列表。 */
@@ -142,12 +202,27 @@ function getValidationResultText(result: string): string {
   return resultMap[result] ?? result;
 }
 
+/** 仅展示人工质检记录中带问题的问题样本，保持与样本列表一致的卡片交互。 */
+function getQualityIssueSamples(record: AnnotationTaskQualityRecord) {
+  return record.samples.filter((sample) => sample.issueLevel !== "none");
+}
+
+/** 将动态属性默认值转换为稳定的详情文案。 */
 /** 根据状态展示详情操作按钮。 */
 const canSubmitQuality = computed(
   () =>
     detail.value?.status === "annotating" ||
     detail.value?.status === "reworking",
 );
+const detailActionText = computed(() => {
+  if (detail.value?.status === "annotating") {
+    return t("annotationTask.actions.submitQuality");
+  }
+  if (detail.value?.status === "reworking") {
+    return t("annotationTask.actions.resubmitQuality");
+  }
+  return t("annotationTask.actions.revisit");
+});
 onMounted(() => {
   void loadDetail();
 });
@@ -162,6 +237,8 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   if (nextTaskId && nextTaskId !== previousTaskId) {
     detail.value = null;
     samples.value = [];
+    qualityRecords.value = [];
+    qualityRecordTotal.value = 0;
     samplePage.value = 1;
     void loadDetail();
   }
@@ -213,11 +290,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               }}</a-button
             >
             <a-button
-              v-if="canSubmitQuality"
-              type="primary"
+              :type="canSubmitQuality ? 'primary' : 'default'"
               :loading="actionLoading"
-              @click="handleSubmitQuality"
-              >{{ t("annotationTask.actions.submitQuality") }}</a-button
+              @click="handleDetailAction"
+              >{{ detailActionText }}</a-button
             >
           </div>
         </div>
@@ -368,6 +444,71 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             </article>
           </div>
         </a-card>
+        <a-card :bordered="false" class="annotation-task-record-card">
+          <template #title>
+            <div class="annotation-task-section-heading">
+              <div>
+                <div class="annotation-task-section-title">
+                  {{ t("annotationTask.detail.qualityRecords") }}
+                </div>
+                <div class="annotation-task-section-description">
+                  {{ t("annotationTask.detail.qualityDescription") }}
+                </div>
+              </div>
+              <span class="annotation-task-record-count">
+                {{
+                  t("annotationTask.detail.recordCount", {
+                    count: qualityRecordTotal,
+                  })
+                }}
+              </span>
+            </div>
+          </template>
+          <a-empty
+            v-if="qualityRecords.length === 0"
+            :description="t('annotationTask.detail.qualityEmpty')"
+          />
+          <div v-else class="annotation-task-quality-list">
+            <article
+              v-for="record in qualityRecords"
+              :key="record.id"
+              class="annotation-task-quality-record"
+            >
+              <div class="annotation-task-quality-meta">
+                <span>{{ formatDateTime(record.submittedAt) }}</span>
+                <a-tag
+                  :color="record.result === 'passed' ? 'success' : 'error'"
+                >
+                  {{ t(`annotationTask.detail.${record.result}`) }}
+                </a-tag>
+              </div>
+              <div class="annotation-task-quality-people">
+                <span
+                  >{{ t("annotationTask.detail.submitter") }}：{{
+                    record.submitterName || "--"
+                  }}</span
+                >
+                <span
+                  >{{ t("annotationTask.detail.reviewer") }}：{{
+                    record.inspectorName || "--"
+                  }}</span
+                >
+              </div>
+              <div
+                v-if="getQualityIssueSamples(record).length"
+                class="annotation-task-quality-samples"
+              >
+                <SampleCard
+                  v-for="sample in getQualityIssueSamples(record)"
+                  :key="sample.id"
+                  :sample="sample"
+                  compact
+                  @open="handleOpenSampleWorkbench"
+                />
+              </div>
+            </article>
+          </div>
+        </a-card>
       </div>
     </template>
     <a-spin v-else :spinning="loading" />
@@ -481,6 +622,44 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text-3);
   font-size: 0.13rem;
   font-weight: 400;
+}
+.annotation-task-quality-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  color: var(--dm-text-3);
+  font-size: 0.12rem;
+}
+.annotation-task-quality-list {
+  display: grid;
+  gap: 12px;
+}
+.annotation-task-quality-record {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+.annotation-task-quality-record:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.annotation-task-quality-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--dm-text);
+  font-size: 0.12rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.annotation-task-quality-meta :deep(.ant-tag) {
+  margin-inline-end: 0;
+}
+.annotation-task-quality-samples {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
 }
 .annotation-task-validation-record + .annotation-task-validation-record {
   margin-top: 12px;

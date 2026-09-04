@@ -55,6 +55,7 @@ export type AnnotationTaskListResult = {
 };
 
 export type AnnotationTaskSample = {
+  /** 后端 annotation itemId；pc-tool 入口将其作为 clipId 传递。 */
   id: string;
   code: string;
   name: string;
@@ -64,6 +65,71 @@ export type AnnotationTaskSample = {
   issues?: AnnotationTaskSampleIssue[];
   issueDetail?: AnnotationTaskSampleIssue;
   location?: Record<string, string | number>;
+};
+
+export type AnnotationTaskQualityRecord = {
+  id: string;
+  result: "passed" | "failed";
+  submittedAt: string;
+  submitterName?: string;
+  inspectorName?: string;
+  samples: AnnotationTaskSample[];
+};
+
+export type AnnotationTaskQualityRecordsParams = {
+  submissionId?: number;
+  itemId?: number;
+  issueLevel?: "MUST_FIX" | "SUGGESTION";
+  page?: number;
+  pageSize?: number;
+};
+
+export type AnnotationTaskQualityRecordsResult = {
+  list: AnnotationTaskQualityRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  statistics?: AnnotationTaskStatistics;
+};
+
+export type AnnotationTaskLabelAttributeConfig = {
+  valueType: string;
+  defaultValue: unknown;
+  readOnly: boolean;
+  required: boolean;
+  constraint?: Record<string, unknown>;
+};
+
+export type AnnotationTaskLabelToolBinding = {
+  toolId: number;
+  toolCode: string;
+  toolName: string;
+  toolDescription?: string | null;
+  toolPropertyCode: string;
+  toolPropertyType: string;
+  toolPropertyName: string;
+};
+
+export type AnnotationTaskLabelAttribute = {
+  attributeId: number;
+  attributeName: string;
+  config: AnnotationTaskLabelAttributeConfig;
+  attributeDescription?: string | null;
+  sortOrder?: number;
+  toolBindings: AnnotationTaskLabelToolBinding[];
+};
+
+export type AnnotationTaskLabelConfig = {
+  annotationTaskId: number;
+  qualityTaskId?: number | null;
+  projectCode: string;
+  sceneId: number;
+  labels: Array<{
+    labelId: number;
+    labelName: string;
+    labelDescription?: string | null;
+    attributes: AnnotationTaskLabelAttribute[];
+  }>;
 };
 
 export type AnnotationTaskValidationRule = {
