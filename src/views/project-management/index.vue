@@ -13,10 +13,14 @@ import {
   type ProjectStatus,
   type ProjectStatistics,
 } from "@/api/project";
+import ProjectModal from "./components/ProjectModal.vue";
 
 const { t } = useI18n();
 
 const loading = ref(false);
+const modalOpen = ref(false);
+const modalMode = ref<"create" | "view">("create");
+const modalProjectCode = ref<string>();
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
@@ -188,6 +192,10 @@ async function loadProjectStatistics() {
 async function initializePage() {
   await Promise.all([loadProjectStatistics(), loadProjectList()]);
 }
+/** 创建成功后刷新列表与统计卡片。 */
+async function handleProjectCreated() {
+  await initializePage();
+}
 
 /** 搜索项目名称并回到第一页。 */
 function handleSearch() {
@@ -205,6 +213,18 @@ function handleTableFilter(payload: {
     pagination.pageSize = payload.pagination.pageSize ?? 10;
     void loadProjectList();
   }
+}
+/** 打开新建项目弹窗。 */
+function handleCreateProject() {
+  modalMode.value = "create";
+  modalProjectCode.value = undefined;
+  modalOpen.value = true;
+}
+/** 打开项目只读详情弹窗。 */
+function handleViewProject(record: ProjectListItem) {
+  modalMode.value = "view";
+  modalProjectCode.value = record.projectCode;
+  modalOpen.value = true;
 }
 onMounted(initializePage);
 </script>
@@ -244,7 +264,7 @@ onMounted(initializePage);
             @press-enter="handleSearch"
             ><template #prefix><SearchOutlined /></template
           ></a-input>
-          <a-button type="primary" size="large" disabled>
+          <a-button type="primary" size="large" @click="handleCreateProject">
             <PlusOutlined /> {{ t("projectManagement.actions.create") }}
           </a-button>
         </template>
@@ -266,9 +286,11 @@ onMounted(initializePage);
           }}</template
           ><template v-else-if="column.key === 'actions'"
             ><div class="table-actions">
-              <a-button type="link" size="small">{{
-                t("projectManagement.actions.view")
-              }}</a-button
+              <a-button
+                type="link"
+                size="small"
+                @click="handleViewProject(record)"
+                >{{ t("projectManagement.actions.view") }}</a-button
               ><a-button type="link" danger size="small">{{
                 t("projectManagement.actions.delete")
               }}</a-button>
@@ -277,6 +299,12 @@ onMounted(initializePage);
         >
       </DmAppTable>
     </section>
+    <ProjectModal
+      v-model:open="modalOpen"
+      :mode="modalMode"
+      :project-code="modalProjectCode"
+      @created="handleProjectCreated"
+    />
   </div>
 </template>
 

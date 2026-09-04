@@ -32,6 +32,39 @@ export interface ProjectStatistics {
   COMPLETED: number;
   FAILED: number;
 }
+export interface ProjectIterationConfig {
+  targetAccuracy: number;
+  maxRounds: number;
+}
+export interface CreateProjectParams {
+  projectName: string;
+  projectDesc: string;
+  ownerUserId: number;
+  deadline: string;
+  annotationTypeId: number;
+  sceneId: number;
+  datasetId: number;
+  dataType: string;
+  batchSize: number;
+  annotatorUserIds: number[];
+  qualityUserIds: Record<string, number[]>;
+  iterationEnabled: boolean;
+  iterationConfig: ProjectIterationConfig;
+}
+export interface ProjectDetail extends ProjectListItem {
+  projectDesc: string;
+  ownerUserId: number;
+  ownerUserName?: string;
+  annotationTypeId: number;
+  sceneId: number;
+  sceneName?: string;
+  datasetId: number;
+  dataType: string;
+  errorMessage?: string | null;
+  iterationConfig?: ProjectIterationConfig | null;
+  annotatorUserIds?: number[];
+  qualityUserIds?: Record<string, number[]>;
+}
 interface ApiResponse<T> {
   code: string | number;
   message?: string;
@@ -75,6 +108,34 @@ export async function deleteProjectApi(projectCode: string): Promise<boolean> {
     throw new Error(
       response.data.message ||
         i18n.global.t("projectManagement.feedback.deleteFailed"),
+    );
+  return response.data.data === true;
+}
+
+/** 查询项目详情，返回用于查看弹窗初始化的详情对象。 */
+export async function getProjectDetailApi(
+  projectCode: string,
+): Promise<ProjectDetail> {
+  const response = await http.get<ApiResponse<ProjectDetail>>(
+    `/projects/${projectCode}`,
+  );
+  if (String(response.data.code) !== "0" || !response.data.data)
+    throw new Error(
+      response.data.message ||
+        i18n.global.t("projectManagement.feedback.detailFailed"),
+    );
+  return response.data.data;
+}
+
+/** 创建项目，返回后端是否创建成功。 */
+export async function createProjectApi(
+  params: CreateProjectParams,
+): Promise<boolean> {
+  const response = await http.post<ApiResponse<boolean>>("/projects", params);
+  if (String(response.data.code) !== "0")
+    throw new Error(
+      response.data.message ||
+        i18n.global.t("projectManagement.feedback.createFailed"),
     );
   return response.data.data === true;
 }
