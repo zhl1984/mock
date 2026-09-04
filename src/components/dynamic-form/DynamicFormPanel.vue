@@ -302,7 +302,7 @@ defineExpose({ validate });
   box-sizing: border-box;
   min-height: 0;
   padding: 0;
-  background: transparent;
+  background: #111827;
   color: var(--dm-text);
   font-size: 14px;
 }

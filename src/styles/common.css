@@ -43,6 +43,16 @@ body,
   background-color: var(--dm-bg-layout);
 }
 
+/* iframe 文档不能可靠透出父窗口底色，使用 pc-tool 属性窗口同款底色避免黑色块。 */
+html.dynamic-form-embedded-page,
+html.dynamic-form-embedded-page body,
+html.dynamic-form-embedded-page #app,
+html.dynamic-form-embedded-page .dynamic-form-embedded,
+html.dynamic-form-embedded-page .dynamic-form-panel {
+  background: #111827 !important;
+  background-color: #111827 !important;
+}
+
 body {
   min-width: 320px;
 }

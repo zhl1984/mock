@@ -146,6 +146,6 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding: 0;
   overflow: visible;
-  background: transparent;
+  background: #111827;
 }
 </style>
