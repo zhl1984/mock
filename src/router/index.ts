@@ -56,7 +56,6 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.projectManagement",
       groupKey: "navigation.groups.production",
@@ -68,7 +67,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/project-management/:id",
     name: "project-detail",
-    component: notFoundComponent,
+    component: () => import("@/views/project-details/index.vue"),
     meta: {
       layout: "main",
       menu: false,

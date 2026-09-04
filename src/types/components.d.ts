@@ -56,6 +56,7 @@ declare module 'vue' {
     DmFilterDropdown: typeof import('./../components/Table/filters/DmFilterDropdown.vue')['default']
     FormHeader: typeof import('./../components/Form/FormHeader.vue')['default']
     IconFont: typeof import('./../components/IconFont.vue')['default']
+    Input: typeof import('./../components/Input.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     Table: typeof import('./../components/Table/index.vue')['default']

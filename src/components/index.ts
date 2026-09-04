@@ -33,6 +33,9 @@ export function registerGlobalComponents(app: App) {
       return;
     }
 
-    app.component(`Dm${componentName}`, component);
+    app.component(
+      componentName.startsWith("Dm") ? componentName : `Dm${componentName}`,
+      component,
+    );
   });
 }
