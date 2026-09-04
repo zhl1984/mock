@@ -862,6 +862,7 @@
       projectDetail: "项目详情",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
+      dynamicForm: "动态表单",
     },
   },
   http: {

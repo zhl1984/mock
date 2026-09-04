@@ -314,6 +314,18 @@ export const router: Router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
+      path: "/tool/dynamic-form",
+      name: "embedded-dynamic-form",
+      component: () => import("@/views/dynamic-form/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: false,
+        showPath: false,
+        titleKey: "navigation.pages.dynamicForm",
+      },
+    },
+    {
       path: "/",
       name: "home",
       component: () => import("@/layouts/main/index.vue"),
