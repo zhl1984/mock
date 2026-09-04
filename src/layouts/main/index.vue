@@ -15,14 +15,40 @@ import Asider from "./asider.vue";
 
 const route = useRoute();
 const { t } = useI18n();
-
-const initialPathList: MainLayoutBreadcrumbPathList = [getPathByRoute(route)];
-
-const pathList = ref<MainLayoutBreadcrumbPathList>(initialPathList);
+const BREADCRUMB_STORAGE_KEY = "main-layout-breadcrumb-path-list";
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
   return { title: t(route.meta?.titleKey ?? ""), path: route.fullPath };
 }
+
+/** 从会话缓存恢复当前路由之前的面包屑路径，缓存异常时回退默认路径。 */
+function getInitialPathList(): MainLayoutBreadcrumbPathList {
+  const fallback = [getPathByRoute(route)];
+  const cached = sessionStorage.getItem(BREADCRUMB_STORAGE_KEY);
+  if (!cached) return fallback;
+
+  try {
+    const parsed: unknown = JSON.parse(cached);
+    if (!Array.isArray(parsed)) return fallback;
+    const list = parsed.filter(
+      (item): item is { path: string; title: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as { path?: unknown }).path === "string" &&
+        typeof (item as { title?: unknown }).title === "string",
+    );
+    const currentIndex = list.reduce(
+      (lastIndex, item, index) =>
+        item.path === route.fullPath ? index : lastIndex,
+      -1,
+    );
+    return currentIndex >= 0 ? list.slice(0, currentIndex + 1) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const pathList = ref<MainLayoutBreadcrumbPathList>(getInitialPathList());
 
 /** 路由变化时保存旧快照，并使用当前匹配记录整体重置默认面包屑。 */
 function handleRouteChange(): void {
@@ -42,6 +68,14 @@ async function doSetLayoutPath(
 }
 
 watch(() => route.fullPath, handleRouteChange);
+
+watch(
+  pathList,
+  (list) => {
+    sessionStorage.setItem(BREADCRUMB_STORAGE_KEY, JSON.stringify(list));
+  },
+  { deep: true },
+);
 
 provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
 </script>
