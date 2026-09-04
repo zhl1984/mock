@@ -10,7 +10,6 @@ const DATE_ONLY_OPTIONS: Intl.DateTimeFormatOptions = {
   month: "2-digit",
   year: "numeric",
 };
-
 const AUTO_NUMBER_UNITS = [
   { divisor: 100_000_000, suffix: "亿" },
   { divisor: 10_000, suffix: "万" },
@@ -142,7 +141,7 @@ export function formatDateTime(
 
 /** 仅格式化年月日，无效日期返回占位符。 */
 export function formatDate(value: DateFormatValue, locale = "zh-CN"): string {
-  return formatDateTime(value, DATE_ONLY_OPTIONS, locale);
+  return formatDateTime(value, DATE_ONLY_OPTIONS, locale).replace(/\//g, "-");
 }
 
 /** 将字节数格式化为易读的文件大小。 */

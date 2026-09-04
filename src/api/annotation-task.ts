@@ -294,6 +294,7 @@ export async function getAnnotationTaskListApi(
                 .toUpperCase()
             : undefined,
         keyword: params.keyword?.trim() || undefined,
+        projectCode: params.projectCode,
       },
     },
   );

@@ -57,6 +57,7 @@ declare module 'vue' {
     DynamicFormPanel: typeof import('./../components/dynamic-form/DynamicFormPanel.vue')['default']
     FormHeader: typeof import('./../components/Form/FormHeader.vue')['default']
     IconFont: typeof import('./../components/IconFont.vue')['default']
+    Input: typeof import('./../components/Input.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     Table: typeof import('./../components/Table/index.vue')['default']

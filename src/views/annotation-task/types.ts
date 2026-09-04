@@ -40,6 +40,7 @@ export type AnnotationTaskStatistics = {
 };
 
 export type AnnotationTaskListParams = {
+  projectCode?: string;
   status?: AnnotationTaskAggregateStatus | "all";
   keyword?: string;
   page?: number;
