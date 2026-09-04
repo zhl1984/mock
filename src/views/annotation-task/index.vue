@@ -248,22 +248,6 @@ onMounted(() => {
 <template>
   <main class="annotation-task-page flex flex-column gap-16">
     <section class="annotation-task-overview">
-      <a-card :bordered="false" class="annotation-task-hero">
-        <div class="flex-between gap-24">
-          <div>
-            <div class="annotation-task-eyebrow font-xs m-b-8">
-              {{ t("annotationTask.eyebrow") }}
-            </div>
-            <h1 class="annotation-task-title font-xxl">
-              {{ t("annotationTask.title") }}
-            </h1>
-            <p class="annotation-task-description font-base m-t-8 m-b-0">
-              {{ t("annotationTask.description") }}
-            </p>
-          </div>
-        </div>
-      </a-card>
-
       <div class="annotation-task-statistics">
         <a-card
           v-for="item in statisticsCards"
@@ -353,55 +337,33 @@ onMounted(() => {
 <style scoped lang="less">
 .annotation-task-page {
   min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .annotation-task-overview,
 .annotation-task-content {
   border: 1px solid var(--dm-border-2);
   border-radius: 12px;
   background: var(--dm-bg-container);
-  overflow: hidden;
 }
 .annotation-task-overview {
   box-shadow: 0 4px 16px rgb(31 56 88 / 4%);
 }
 .annotation-task-content {
-  box-shadow: 0 4px 16px rgb(31 56 88 / 3%);
-}
-.annotation-task-hero,
-.annotation-task-content {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-}
-.annotation-task-hero {
-  border-bottom: 0 !important;
-}
-.annotation-task-statistics {
-  border-top: 0 !important;
 }
 .annotation-task-overview :deep(.ant-card) {
   border: 0 !important;
   box-shadow: none !important;
 }
-.annotation-task-hero :deep(.ant-card-body) {
-  padding: 28px 32px 22px;
-}
-.annotation-task-eyebrow {
-  color: var(--dm-primary);
-  font-weight: 600;
-}
-.annotation-task-title {
-  margin: 0;
-  color: var(--dm-text);
-}
-.annotation-task-description {
-  color: var(--dm-text-3);
-}
 .annotation-task-statistics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  padding: 0 32px 28px;
+  padding: 16px;
 }
 .annotation-task-stat-card {
   min-height: 92px;
@@ -452,20 +414,5 @@ onMounted(() => {
 }
 .annotation-task-content :deep(.ant-card-body) {
   padding: 16px;
-}
-.annotation-task-content :deep(.ant-table-body) {
-  overflow-y: hidden !important;
-}
-@media (width <= 768px) {
-  .annotation-task-hero :deep(.ant-card-body) {
-    padding: 22px 20px 18px;
-  }
-  .annotation-task-statistics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 0 20px 20px;
-  }
-  .annotation-task-search {
-    width: 100%;
-  }
 }
 </style>
