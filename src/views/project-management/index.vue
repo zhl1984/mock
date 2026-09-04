@@ -298,15 +298,16 @@ onMounted(initializePage);
         @filter="handleTableFilter"
       >
         <template #titleTool>
-          <a-input
+          <DmInput
             v-model:value="keyword"
             class="project-list-keyword"
             :placeholder="t('projectManagement.searchPlaceholder')"
             size="large"
             allow-clear
+            @clear="handleSearch"
             @press-enter="handleSearch"
             ><template #prefix> <SearchOutlined /> </template
-          ></a-input>
+          ></DmInput>
           <a-button type="primary" size="large" @click="handleCreateProject">
             <PlusOutlined /> {{ t("projectManagement.actions.create") }}
           </a-button>
