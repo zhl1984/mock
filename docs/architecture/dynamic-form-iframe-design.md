@@ -9,13 +9,13 @@
 | 文档状态 | 方案评审稿                                                     |
 | 目标版本 | V1.0                                                           |
 | 编写日期 | 2026-08-25                                                     |
-| 方案结论 | 采用独立构建的 dynamic-form 子应用，通过 iframe 嵌入工作台     |
+| 方案结论 | 采用管理端普通组件 + 隐藏路由，通过 iframe 嵌入工作台          |
 
 ## 2. 摘要
 
 当前 `pc-tool` 已具备标签动态表单能力，但动态表单的接口归一化、控件渲染、校验和编辑器状态更新均位于点云工作台内部。未来工作台可能采用 React 实现，如果继续将动态表单作为 pc-tool 内部 Vue 组件维护，将导致动态表单能力与具体工作台框架、编辑器状态模型和组件库产生较强耦合。
 
-本方案拟在 `fe-management` 仓库中新建 dynamic-form 模块，独立构建为可嵌入的静态子应用，并通过 iframe 嵌入 `pc-tool` 或未来 React 工作台。dynamic-form 不进入 fe-management 主路由，不负责业务数据持久化，不负责对象状态管理，也不直接承担鉴权职责。工作台作为唯一业务数据源，负责请求标签信息和动态表单定义，向 iframe 传递渲染所需的纯 JSON 数据；dynamic-form 负责控件渲染、局部联动、前端校验和尺寸通知，并通过标准化消息协议向工作台返回字段变化和校验结果。
+本方案在 `fe-management` 仓库中维护 dynamic-form 普通组件，并通过隐藏的 `/tool/dynamic-form/` 路由提供 iframe 页面。它不作为独立构建和独立部署的子应用，不进入管理端菜单，不负责业务数据持久化、对象状态管理或鉴权。工作台作为唯一业务数据源，负责请求标签信息和动态表单定义，向 iframe 传递渲染所需的纯 JSON 数据；dynamic-form 负责控件渲染、局部联动、前端校验和尺寸通知，并通过标准化消息协议向工作台返回字段变化和校验结果。
 
 生产环境中，主站、pc-tool 和 dynamic-form 通过同一公开域名和不同路径提供服务：
 
@@ -82,9 +82,10 @@ https://<host>/api/                     # 后端接口
 2. 支持 Vue 工作台和未来 React 工作台复用同一个动态表单子应用。
 3. 保证工作台是标签、对象、属性值、权限和保存状态的唯一正确数据源。
 4. 通过稳定、版本化、框架无关的消息协议实现组件通信。
-5. dynamic-form 独立构建，但不单独部署为独立业务站点。
+5. dynamic-form 复用管理端构建，不单独生成或部署业务站点。
 6. 生产环境通过同一公开 origin 简化 Cookie 鉴权和 API 访问。
 7. dynamic-form 在接口未使用阶段保持纯渲染器特性，不引入不必要的认证和业务依赖。
+8. 复用管理端主应用的构建、Ant Design 依赖、主题变量和 API 基础设施，不再维护独立 dynamic-form 构建入口。
 
 ### 4.2 非目标
 
@@ -145,32 +146,27 @@ https://<host>/api/                     # 后端接口
 
 ## 6. dynamic-form 子应用设计
 
-### 6.1 构建入口
+### 6.1 组件与路由入口
 
-dynamic-form 在 `fe-management` 仓库中维护源代码，但使用独立入口和独立构建配置：
+dynamic-form 在 `fe-management` 仓库中作为普通组件维护，由管理端 Vue Router 提供 iframe 入口：
 
 ```text
 fe-management/
 ├─ src/
-│  └─ modules/
-│     └─ dynamic-form/
-│        ├─ app.vue
-│        ├─ components/
-│        ├─ composables/
-│        ├─ types.ts
-│        ├─ protocol.ts
-│        └─ requirements.md
-├─ dynamic-form.html
-└─ vite.config.dynamic-form.ts
+│  ├─ components/dynamic-form/
+│  │  ├─ DynamicFormPanel.vue
+│  │  └─ requirements.md
+│  ├─ views/dynamic-form/
+│  │  ├─ index.vue
+│  │  └─ requirements.md
+│  └─ dynamic-form/
+│     ├─ LegacyDateTimePicker.vue
+│     ├─ protocol.ts
+│     ├─ types.ts
+│     └─ validation.ts
 ```
 
-推荐使用单独的 `vite.config.dynamic-form.ts`，避免把 dynamic-form 的入口、依赖和生命周期混入管理端主入口。构建结果输出到：
-
-```text
-dist/tool/dynamic-form/
-```
-
-dynamic-form 不使用主站 Router、主布局、菜单和用户权限路由。它可以复用公共类型、基础样式和 Ant Design Vue，但应使用自己的最小启动入口。
+`/tool/dynamic-form/` 是隐藏的 `fullscreen` 路由，不进入主布局、菜单和面包屑。它渲染 `DynamicFormPanel` 并负责 `postMessage` 协议适配。主站使用一次 `yarn build` 即可产出该路由所需的懒加载资源；阶段 4 起不再维护独立 dynamic-form 入口和配置。
 
 ### 6.2 功能范围
 
@@ -545,38 +541,33 @@ dynamic-form 如果未来收到 401：
 | --------------------- | -------------------------- | ----------------------- |
 | `/`                   | fe-management 主应用       | fe-management           |
 | `/tool/pc/`           | 点云工作台                 | xtreme-frontend/pc-tool |
-| `/tool/dynamic-form/` | 动态表单 iframe 静态子应用 | fe-management           |
+| `/tool/dynamic-form/` | 管理端动态表单 iframe 路由 | fe-management           |
 | `/api/`               | 后端接口代理               | 网关/Nginx              |
 
 ### 10.2 单镜像一起部署
 
-本方案采用一起部署方式：dynamic-form 源码和构建流程位于 fe-management，主应用与 dynamic-form 共同进入同一个 `dist`，由当前 fe-management Nginx 镜像统一提供静态文件。
+本方案采用一起部署方式：dynamic-form 源码和构建流程位于 fe-management，主应用和动态表单路由共同由同一个管理端 SPA 提供，使用当前 fe-management Nginx 镜像统一发布。dynamic-form 不再生成独立 `dist/tool/dynamic-form/index.html`。
 
 目标结构：
 
 ```text
 dist/
 ├─ index.html
-├─ assets/
-└─ tool/
-   └─ dynamic-form/
-      ├─ index.html
-      └─ assets/
+└─ assets/                 # 含 dynamic-form 路由懒加载 chunk
 ```
 
 pc-tool 仍由 xtreme-frontend 按 `/tool/pc/` 提供，外部网关将 `/tool/pc/` 和 `/tool/dynamic-form/` 暴露到同一个公开 host 下。
 
 ### 10.3 主 SPA fallback 处理
 
-Nginx 必须为 `/tool/dynamic-form/` 设置比 `/` 更具体的 location，避免 dynamic-form 请求被主应用的 `/index.html` fallback 接管。
+Nginx 只需保证 `/tool/dynamic-form/` 回退到管理端 `index.html`，由 Vue Router 匹配隐藏全屏路由；同时不得将该路径转发给 pc-tool。
 
 ### 10.4 发布一致性
 
-由于 pc-tool 和 dynamic-form 可能来自不同仓库，发布时需要保证：
+由于 pc-tool 和管理端可能来自不同仓库，发布时需要保证：
 
 - 消息协议版本兼容；
-- dynamic-form 静态资源已经上传完成后再切换入口；
-- HTML 和 chunk 文件版本一致；
+- 管理端主 SPA 及其 dynamic-form 懒加载 chunk 版本一致；
 - 不删除仍可能被旧 HTML 引用的静态资源；
 - 发布后进行实际 iframe 加载和 `READY` 握手检查。
 
@@ -672,8 +663,8 @@ dynamic-form 应覆盖：
 
 发布后应使用浏览器验证：
 
-- `/tool/dynamic-form/` 返回正确的 dynamic-form HTML；
-- HTML 引用的 JS/CSS 路径均以 `/tool/dynamic-form/` 为基准；
+- `/tool/dynamic-form/` 返回管理端 `index.html` 并匹配正确的 dynamic-form 路由；
+- 路由懒加载的 JS/CSS chunk 可从管理端 `assets/` 正常加载；
 - pc-tool iframe 加载成功；
 - `READY` 和 `INIT` 完成握手；
 - DevTools Network 中未来 API 请求包含 Cookie；
@@ -697,10 +688,10 @@ dynamic-form 应覆盖：
 
 ## 15. 分阶段实施建议
 
-### 阶段一：协议和子应用骨架
+### 阶段一：组件和路由骨架
 
-- 建立 dynamic-form 独立入口；
-- 完成静态构建和 `/tool/dynamic-form/` 部署；
+- 建立 `DynamicFormPanel` 普通组件和 `/tool/dynamic-form/` 隐藏路由；
+- 完成主站构建和路由访问验证；
 - 实现 `READY`、`INIT`、`RESIZE`、`ERROR`；
 - 使用固定 schema 和 values 完成独立渲染验证。
 
@@ -711,14 +702,22 @@ dynamic-form 应覆盖：
 - 接收 `CHANGE` 并接入现有对象状态更新链路；
 - 接入对象切换和 revision 控制。
 
-### 阶段三：功能完整性
+### 阶段三：功能完整性（当前交付）
 
 - 补齐动态控件类型；
 - 补齐联动和校验；
 - 同步主题、语言、只读权限和尺寸；
-- 完成父子应用集成测试。
+- 完成父子应用集成测试；
+- 保留旧版独立 Demo 和构建配置，待方案验证通过后再清理。
 
-### 阶段四：接口扩展
+### 阶段四：入口收敛与废弃清理（当前交付）
+
+- 删除独立 `dynamic-form/index.html`、独立入口 `main.ts`、独立 Vite 配置及旧 Demo 页面；
+- 删除 `dev:dynamic-form`、`build:dynamic-form` 构建脚本；
+- pc-tool 只允许加载管理端 `/tool/dynamic-form/` 路由，不再读取旧入口或可覆盖地址；
+- 保留协议、类型、校验和日期控件等可复用模块，继续由管理端组件使用。
+
+### 阶段五：接口扩展
 
 - 只有在业务确认需要时，才允许 dynamic-form 使用同源 `/api`；
 - 复用主站 Cookie 鉴权；
@@ -742,7 +741,7 @@ dynamic-form 应覆盖：
 
 ## 17. 结论
 
-在“工作台维护唯一业务数据、dynamic-form 只负责渲染和简单联动、两个应用一起部署并通过同一站点访问”的前提下，iframe 是当前较稳妥的跨框架集成方案。
+在“工作台维护唯一业务数据、dynamic-form 只负责渲染和简单联动、两个应用一起部署并通过同一站点访问”的前提下，管理端路由 iframe 是当前较稳妥的跨框架集成方案。
 
 该方案的核心不是把动态表单做成另一个业务系统，而是把它做成一个有明确输入输出协议的渲染子应用：
 
@@ -751,7 +750,7 @@ dynamic-form 应覆盖：
 dynamic-form 负责界面和局部交互
 postMessage 负责边界通信
 同站点 Cookie 负责未来接口鉴权
-独立静态入口负责部署隔离
+管理端隐藏路由负责入口隔离
 ```
 
 只要严格执行数据单一所有权、同源路径部署、协议版本控制和 Nginx 路由隔离，dynamic-form 可以在不依赖 pc-tool 内部 Vue 实现的情况下，为当前 Vue 工作台和未来 React 工作台提供统一的动态表单能力。

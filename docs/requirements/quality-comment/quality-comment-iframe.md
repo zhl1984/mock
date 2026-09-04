@@ -1,15 +1,58 @@
-# 质检评论 iframe 子应用实施基准
+# 质检评论管理端页面与 pc-tool iframe 集成方案
+
+> 2026-09-04 架构调整：质检评论不再作为独立构建子应用，而是 fe-management 普通路由页面；pc-tool 仅通过同域 iframe 调用。以下历史章节保留作为迁移记录，独立构建配置与 standalone 方案不再作为当前实现基准。
+
+## 当前实现基准（2026-09-04）
+
+- 路由入口：`/tool/quality-comment`，使用管理端主应用路由和全屏布局，不配置业务权限；默认复用管理端登录态。
+- 页面入口：`src/views/quality-comment/index.vue`，复用管理端主题、全局样式和 API 层。
+- 管理端页面先由 `QualityCommentEntry` 顶级承接组件按 URL `entry=clip|object|history` 分发，再渲染样本评论、对象评论或独立历史列表；非法入口显示错误，不默认回退样本评论。
+- `taskId` 只表示标注任务；`qualityTaskId` 只表示质检任务。质检接口缺少 `qualityTaskId` 时直接阻止请求，禁止回退到 `taskId`。
+- pc-tool 仅生成同域 iframe URL、传递上下文、处理关闭和历史定位；评论新增与历史查询由管理端页面调用 `/quality-tasks/{qualityTaskId}/quality-issues` 和 `/quality-tasks/{qualityTaskId}/quality-records`。`qualityTaskId` 由 `label-config` 返回并写入 pc-tool 工作台全局状态，禁止使用 URL 或 `taskId` 降级替代。
+- iframe 边界仅保留 `channel=quality-comment` 的轻量消息：`SUBMIT_SUCCESS`、`SUBMIT_ERROR`、`LOCATE`、`CLOSE`；旧 bridge、session、MessageChannel 和独立 resize 机制不再作为新页面依赖。
+- `mode=qc`、`mode=re` 的工作台行为由 pc-tool 控制；管理端质检页面只消费 URL 上下文。
+
+### 本次迁移文件记录
+
+新增：
+
+- `src/views/quality-comment/index.vue`
+- `src/views/quality-comment/components/QualityCommentEntry.vue`
+- `src/api/quality-comment.ts`
+
+修改：
+
+- `src/router/index.ts`
+- `src/locales/messages/zh-CN.ts`
+- `src/quality-comment/types.ts`
+- `src/quality-comment/validation.ts`
+- `vite.config.ts`
+- `package.json`
+- `xtreme-frontend/pc-tool/src/components/QualityCommentIframe.vue`
+- `xtreme-frontend/pc-tool/src/components/QualityCommentLayer.vue`
+- `xtreme-frontend/pc-tool/src/api/common.ts`
+- `xtreme-frontend/pc-tool/src/hook/useTool.ts`
+- `xtreme-frontend/pc-tool/src/state.ts`
+- `xtreme-frontend/pc-tool/src/type.ts`
+
+删除：
+
+- `quality-comment/index.html`
+- `quality-comment/main.ts`
+- `vite.config.quality-comment.ts`
+
+迁移期间保留的 `src/quality-comment/` bridge/protocol 文件仅用于旧测试和过渡代码，后续确认所有调用方切换到路由页面后应删除，不得继续新增依赖。
 
 ## 1. 文档信息
 
-| 项目     | 内容                                                                      |
-| -------- | ------------------------------------------------------------------------- |
-| 文档名称 | 质检评论 iframe 子应用实施基准                                            |
-| 适用范围 | `fe-management`、`xtreme-frontend/pc-tool` 及未来同域工作台               |
-| 关联 PRD | `.prototype/4D点云标注与质检工作台V1.1_PRD.docx`                          |
-| 文档状态 | 开发基准方案                                                              |
-| 目标版本 | V1.0                                                                      |
-| 方案结论 | 由 `fe-management` 构建并部署纯交互评论子应用，各工作台负责接口和业务状态 |
+| 项目     | 内容                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| 文档名称 | 质检评论 iframe 子应用实施基准                                                                 |
+| 适用范围 | `fe-management`、`xtreme-frontend/pc-tool` 及未来同域工作台                                    |
+| 关联 PRD | `.prototype/4D点云标注与质检工作台V1.1_PRD.docx`                                               |
+| 文档状态 | 开发基准方案                                                                                   |
+| 目标版本 | V1.0                                                                                           |
+| 方案结论 | 由 `fe-management` 提供普通路由页面，pc-tool 通过同域 iframe 调用；接口由管理端 API 层统一处理 |
 
 本文是开发、联调和验收的基准文档。若后端接口、入口协议或 PRD 发生变化，应先更新本文，再修改实现。
 
@@ -20,13 +63,13 @@
 1. Clip/样本级评论：关联当前 3D 样本或 4D Clip，与是否选中对象无关。
 2. 对象级评论：关联对象、标签；4D 额外关联帧和 `tracingID`。
 
-评论能力未来会被当前两个项目之外的其他前端工作台调用。为降低多项目重复开发和发布成本，评论 UI 作为 `fe-management` 的独立静态子应用构建，并通过 iframe 嵌入所有同域工作台。
+评论能力未来会被当前两个项目之外的其他前端工作台调用。为降低多项目重复开发和发布成本，评论 UI 统一维护在 `fe-management` 的普通路由页面中，并通过同域 iframe 嵌入所有工作台。
 
 核心目标：
 
 - 一套评论 UI 支持多个工作台和不同前端框架。
-- 子应用不直接调用业务接口，不读取 Token、Cookie、Pinia 或编辑器实例。
-- 工作台负责权限、上下文、API、对象定位和任务状态。
+- 页面复用管理端 API 层处理评论接口，不读取 pc-tool Pinia 或编辑器实例。
+- 工作台负责权限、上下文、对象定位和任务状态。
 - Clip 级评论与对象级评论在同一子应用中实现为两个明确的组件入口。
 - 质检历史同时展示 Clip 级和对象级记录。
 - 保留版本化、可扩展的跨窗口通信能力。
@@ -38,8 +81,7 @@
 - 所有前端项目部署在同一域名下。
 - 评论子应用由 `fe-management` 维护和部署。
 - 子应用通过 iframe 供工作台调用。
-- 子应用只根据传入信息进行渲染和本地交互。
-- 用户提交或定位操作由子应用回传工作台，再由工作台调用自己的业务逻辑。
+- 页面根据 URL 上下文渲染；提交成功/失败和定位操作通过轻量消息回传工作台。
 - Clip 级评论不依赖当前对象选中状态。
 - Clip 级和对象级评论是同一子应用下的两个不同评论组件。
 - 历史记录同时展示 Clip 级和对象级评论。
@@ -78,11 +120,11 @@
 ┌──────────────────────────────────────────────────────────┐
 │ 工作台宿主：pc-tool / 其他同域工作台                      │
 │                                                          │
-│ 任务、Clip、帧、对象、权限、评论 API、对象定位             │
+│ 任务、Clip、帧、对象、权限、对象定位、iframe 生命周期       │
 │                                                          │
 │ 1. 组装上下文                                              │
 │ 2. 打开评论组件                                             │
-│ 3. 调用本工作台的评论接口                                   │
+│ 3. 处理管理端页面的成功/失败和关闭消息                       │
 │ 4. 处理对象定位和任务状态                                   │
 └─────────────────────────┬────────────────────────────────┘
                           │ postMessage / MessageChannel
@@ -92,7 +134,7 @@
 │ ClipCommentModal / ObjectCommentModal / HistoryDrawer      │
 │ 表单校验、加载状态、展示状态、用户意图回传                  │
 │                                                          │
-│ 不访问接口、不读取 Token、不持有编辑器对象                  │
+│ 复用管理端登录态和 API 层，不持有 pc-tool 编辑器对象           │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -102,41 +144,33 @@
 | ------------------------ | ----------------------- | ------------------------------------ |
 | 当前任务、Clip、帧、对象 | 工作台                  | iframe 只接收展示快照                |
 | 当前用户和质检权限       | 工作台/后端             | iframe 不自行判断权限                |
-| 评论历史真实数据         | 后端，经工作台获取      | iframe 只展示宿主传入结果            |
+| 评论历史真实数据         | 后端，经管理端 API 获取 | 页面直接展示管理端 API 结果          |
 | 评论输入草稿             | iframe                  | 提交失败时保留，成功后由宿主确认结果 |
-| 评论新增请求             | iframe 产生，工作台执行 | 宿主重新校验目标后调用 API           |
+| 评论新增请求             | 页面产生，管理端执行    | 成功/失败结果通过消息通知工作台      |
 | 对象定位                 | 工作台                  | iframe 只发出定位请求                |
 | 任务通过/退回            | 任务页或工作台          | 评论子应用不处理                     |
 | 认证信息                 | 宿主请求层              | 不放入 URL 或消息 payload            |
 
-## 5. 子应用目录与部署
+## 5. 路由页面与 iframe 部署
 
 建议目录：
 
 ```text
 fe-management/
-├─ quality-comment/
-│  └─ index.html
-├─ src/quality-comment/
-│  ├─ main.ts
-│  ├─ App.vue
-│  ├─ bridge.ts
-│  ├─ protocol.ts
-│  ├─ types.ts
-│  ├─ validation.ts
-│  ├─ components/
-│  │  ├─ ClipQualityCommentPanel.vue
-│  │  ├─ ObjectQualityCommentPanel.vue
-│  │  ├─ QualityCommentEditor.vue
-│  │  └─ QualityCommentHistoryDrawer.vue
-│  └─ styles.less
-└─ vite.config.quality-comment.ts
+├─ src/views/quality-comment/index.vue
+├─ src/views/quality-comment/components/QualityCommentEntry.vue
+├─ src/api/quality-comment.ts
+└─ src/quality-comment/components/
+   ├─ ClipQualityCommentPanel.vue
+   ├─ ObjectQualityCommentPanel.vue
+   ├─ QualityCommentEditor.vue
+   └─ QualityCommentHistoryList.vue
 ```
 
 构建输出：
 
 ```text
-dist/tool/quality-comment/
+dist/（管理端主应用构建产物）
 ```
 
 生产访问地址：
@@ -145,7 +179,7 @@ dist/tool/quality-comment/
 https://<host>/tool/quality-comment/
 ```
 
-子应用不注册到 `fe-management` 主 Router，不进入主布局和菜单权限体系。它与管理端一起构建、一起部署，但入口和静态资源目录独立。
+质检页面注册在管理端主 Router 的 `/tool/quality-comment` 全屏路由中，不进入菜单；pc-tool 通过同域 iframe 访问该路由。管理端页面复用登录态、主题和 API 层，不再维护独立构建入口。
 
 所有工作台优先使用同源相对地址：
 
@@ -902,7 +936,7 @@ Clip 级评论和对象级评论必须通过显式入口区分，历史统一展
 - 样本级和标签级评论统一调用 `POST /api/quality-tasks/{qualityTaskId}/quality-issues`；标签级额外传入 `annotationObjectId` 和 `annotationObjectName`。
 - 质检历史调用 `GET /api/quality-tasks/{qualityTaskId}/quality-records?itemId={itemId}`，并将提交记录中的 `samples[].issues[]` 展开成 iframe 使用的单条历史卡片。
 - `POST quality-issues` 仅返回问题 ID，工作台以该 ID 判断保存成功，随后重新查询历史，再关闭评论窗口并提示成功。
-- 当前入口优先读取 URL 的 `qualityTaskId`，未提供时暂以 `taskId` 作为联调兼容值；正式质检入口字段确认后应移除该兼容分支。
+- 当前入口由 pc-tool 从 `label-config` 读取 `qualityTaskId` 后写入工作台全局状态，再写入 iframe URL；管理端质检接口仅消费该字段，严禁以 `taskId` 兼容替代。
 - `quality-records` 暂未返回单条问题 ID、帧 ID、帧序号和 tracing ID；当前使用“提交记录 ID + 样本 ID + 问题序号”生成前端历史键，对象历史定位能力以后端补齐定位字段为准。
 
 本轮修改文件：

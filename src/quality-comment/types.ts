@@ -29,6 +29,7 @@ export interface QualityCommentFrameSnapshot {
 
 export interface QualityCommentTargetSnapshot {
   taskId: string;
+  qualityTaskId?: string;
   unitType: QualityCommentUnitType;
   unitId: string;
   frameId?: string;
@@ -49,6 +50,7 @@ export interface QualityCommentCapabilitySnapshot {
 
 export interface QualityCommentContext {
   taskId: string;
+  qualityTaskId?: string;
   taskName?: string;
   platformSource: string;
   hostAppId?: string;

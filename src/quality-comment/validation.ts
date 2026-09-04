@@ -48,6 +48,7 @@ export function buildQualityCommentTarget(
   const object = scope === "OBJECT" ? context.selectedObject : undefined;
   return {
     taskId: context.taskId,
+    qualityTaskId: context.qualityTaskId,
     unitType: context.unit.type,
     unitId: context.unit.id,
     frameId: context.frame?.id,
