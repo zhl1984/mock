@@ -996,6 +996,11 @@
       actions: "操作栏",
     },
     actions: { create: "新建项目", view: "查看", delete: "删除" },
+    delete: {
+      title: "删除项目",
+      confirm: "确认删除项目 {name} 吗？",
+      actions: { cancel: "取消", confirm: "删除" },
+    },
     modal: {
       title: { create: "新建标注项目", view: "项目详情" },
       subtitle: "步骤 {current}/{total}：{step}",
@@ -1080,6 +1085,7 @@
       listFailed: "项目列表加载失败",
       statisticsFailed: "项目统计加载失败",
       deleteFailed: "项目删除失败",
+      deleteSuccess: "项目删除成功",
       detailFailed: "项目详情加载失败",
       createFailed: "项目创建失败",
       createSuccess: "项目创建成功",

@@ -1,21 +1,31 @@
 ﻿<script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, inject, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, Tag } from "ant-design-vue";
+import { message, Modal, Tag } from "ant-design-vue";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons-vue";
+import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
   getProjectStatisticsApi,
+  deleteProjectApi,
   type ProjectListItem,
   type ProjectStatus,
   type ProjectStatistics,
 } from "@/api/project";
 import ProjectModal from "./components/ProjectModal.vue";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
 
 const { t } = useI18n();
+const router = useRouter();
+const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
+  MAIN_LAYOUT_BREADCRUMB,
+);
 
 const loading = ref(false);
 const modalOpen = ref(false);
@@ -128,7 +138,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 100,
+    width: 80,
     fixed: "right",
   },
 ]);
@@ -220,11 +230,44 @@ function handleCreateProject() {
   modalProjectCode.value = undefined;
   modalOpen.value = true;
 }
-/** 打开项目只读详情弹窗。 */
+/** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
-  modalMode.value = "view";
-  modalProjectCode.value = record.projectCode;
-  modalOpen.value = true;
+  const path = `/project-management/${record.projectCode}`;
+  setLayoutPath?.((pathList) => [
+    ...pathList,
+    { path, title: t("navigation.pages.projectDetail") },
+  ]);
+  void router.push({
+    name: "project-detail",
+    params: { id: record.projectCode },
+  });
+}
+
+/** 确认删除项目，并在删除成功后刷新列表和统计数据。 */
+function handleDeleteProject(record: ProjectListItem) {
+  Modal.confirm({
+    title: t("projectManagement.delete.title"),
+    content: t("projectManagement.delete.confirm", {
+      name: record.projectName,
+    }),
+    okType: "danger",
+    okText: t("projectManagement.delete.actions.confirm"),
+    cancelText: t("projectManagement.delete.actions.cancel"),
+    async onOk() {
+      try {
+        await deleteProjectApi(record.projectCode);
+        await initializePage();
+        message.success(t("projectManagement.feedback.deleteSuccess"));
+      } catch (error) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("projectManagement.feedback.deleteFailed"),
+        );
+        throw error;
+      }
+    },
+  });
 }
 onMounted(initializePage);
 </script>
@@ -262,40 +305,44 @@ onMounted(initializePage);
             size="large"
             allow-clear
             @press-enter="handleSearch"
-            ><template #prefix><SearchOutlined /></template
+            ><template #prefix> <SearchOutlined /> </template
           ></a-input>
           <a-button type="primary" size="large" @click="handleCreateProject">
             <PlusOutlined /> {{ t("projectManagement.actions.create") }}
           </a-button>
         </template>
         <template #bodyCell="{ column, record }"
-          ><template v-if="column.key === 'projectStatus'"
-            ><Tag :class="getProjectStatus(record).className">{{
+          ><template v-if="column.key === 'projectStatus'">
+            <Tag :class="getProjectStatus(record).className">{{
               getProjectStatus(record).label
-            }}</Tag></template
-          ><template v-else-if="column.key === 'iterationEnabled'"
-            ><Tag
+            }}</Tag> </template
+          ><template v-else-if="column.key === 'iterationEnabled'">
+            <Tag
               :class="getIterationStatus(record.iterationEnabled).className"
               >{{ getIterationStatus(record.iterationEnabled).label }}</Tag
-            ></template
+            > </template
           ><template v-else-if="column.key === 'projectId'">{{
             formatCount(record.projectId)
           }}</template
           ><template v-else-if="column.key === 'dataCount'">{{
             formatCount(record.dataCount)
           }}</template
-          ><template v-else-if="column.key === 'actions'"
-            ><div class="table-actions">
+          ><template v-else-if="column.key === 'actions'">
+            <div class="table-actions">
               <a-button
                 type="link"
                 size="small"
                 @click="handleViewProject(record)"
                 >{{ t("projectManagement.actions.view") }}</a-button
-              ><a-button type="link" danger size="small">{{
-                t("projectManagement.actions.delete")
-              }}</a-button>
-            </div></template
-          ></template
+              ><a-button
+                type="link"
+                danger
+                size="small"
+                @click="handleDeleteProject(record)"
+                >{{ t("projectManagement.actions.delete") }}</a-button
+              >
+            </div>
+          </template></template
         >
       </DmAppTable>
     </section>
@@ -315,6 +362,7 @@ onMounted(initializePage);
   background: var(--dm-bg-layout);
   overflow: hidden;
 }
+
 .project-summary {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -323,21 +371,25 @@ onMounted(initializePage);
   background: var(--dm-bg-container);
   border-radius: 10px;
 }
+
 .summary-card {
   padding: 18px 16px;
   border-radius: 8px;
 }
+
 .summary-card span {
   display: block;
   color: var(--dm-text-2);
   font-size: 13px;
 }
+
 .summary-card strong {
   display: block;
   margin-top: 10px;
   font-size: 24px;
   color: var(--dm-card-text-1);
 }
+
 .project-list {
   flex: 1;
   overflow: hidden;
@@ -347,9 +399,11 @@ onMounted(initializePage);
   background: var(--dm-bg-container);
   border-radius: 12px;
 }
+
 .project-list-keyword {
   width: max(20vw, 200px);
 }
+
 .table-actions {
   display: flex;
   gap: 8px;
