@@ -1,15 +1,17 @@
 import { round, toNumber } from "@/utils/lodash";
+import dayjs from "dayjs";
+import {
+  DATE_FORMAT,
+  DATE_TIME_FORMAT,
+  DATE_TIME_PARAMS_FORMAT,
+  TIME_FORMAT,
+} from "@/constants/date";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 
 export type FormatValue = number | string | null | undefined;
 export type DateFormatValue = Date | number | string | null | undefined;
 
-const DEFAULT_EMPTY_TEXT = "--";
 const MAX_FRACTION_DIGITS = 20;
-const DATE_ONLY_OPTIONS: Intl.DateTimeFormatOptions = {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-};
 const AUTO_NUMBER_UNITS = [
   { divisor: 100_000_000, suffix: "亿" },
   { divisor: 10_000, suffix: "万" },
@@ -115,33 +117,33 @@ export function formatAutoUnit(
     : formatThousands(number, fractionDigits, locale);
 }
 
-/** 使用 Intl.DateTimeFormat 格式化日期时间，无效日期返回占位符。 */
+/** 使用统一日期格式格式化日期时间，无效日期返回占位符。 */
 export function formatDateTime(
   value: DateFormatValue,
-  options: Intl.DateTimeFormatOptions = {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "2-digit",
-    second: "2-digit",
-    year: "numeric",
-  },
-  locale = "zh-CN",
+  format: string | undefined = DATE_TIME_FORMAT,
 ): string {
   if (value === null || value === undefined || value === "") {
     return DEFAULT_EMPTY_TEXT;
   }
 
-  const date = value instanceof Date ? value : new Date(value);
+  const date = dayjs(value);
 
-  return Number.isNaN(date.getTime())
-    ? DEFAULT_EMPTY_TEXT
-    : new Intl.DateTimeFormat(locale, options).format(date);
+  return date.isValid() ? date.format(format) : DEFAULT_EMPTY_TEXT;
 }
 
 /** 仅格式化年月日，无效日期返回占位符。 */
-export function formatDate(value: DateFormatValue, locale = "zh-CN"): string {
-  return formatDateTime(value, DATE_ONLY_OPTIONS, locale).replace(/\//g, "-");
+export function formatDate(value: DateFormatValue): string {
+  return formatDateTime(value, DATE_FORMAT);
+}
+
+/** 按接口参数约定格式化日期时间，保留时区偏移。 */
+export function formatDateTimeParams(value: DateFormatValue): string {
+  return formatDateTime(value, DATE_TIME_PARAMS_FORMAT);
+}
+
+/** 仅格式化时间部分，无效值返回占位符。 */
+export function formatTime(value: DateFormatValue): string {
+  return formatDateTime(value, TIME_FORMAT);
 }
 
 /** 将字节数格式化为易读的文件大小。 */
@@ -170,11 +172,13 @@ export const formatUtils = {
   formatAutoUnit,
   formatDate,
   formatDateTime,
+  formatDateTimeParams,
   formatDecimal,
   formatFileSize,
   formatNumber,
   formatPercent,
   formatThousands,
+  formatTime,
 };
 
 export type FormatUtils = typeof formatUtils;

@@ -3121,6 +3121,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"dayjs@npm:^1.11.23":
+  version: 1.11.23
+  resolution: "dayjs@npm:1.11.23"
+  checksum: 10c0/69ab04bf19c676e44ab50cc2fca223d265f3dafd107151ef3b0f3ad74d360c37caa602abe62f87cb25d90bd9f6bee003698af47df5b0dbf10a998b7b5f3bb3f1
+  languageName: node
+  linkType: hard
+
 "de-indent@npm:^1.0.2":
   version: 1.0.2
   resolution: "de-indent@npm:1.0.2"
@@ -5386,6 +5393,7 @@ __metadata:
     "@vue/tsconfig": "npm:0.7.0"
     ant-design-vue: "npm:4.2.6"
     axios: "npm:1.8.4"
+    dayjs: "npm:^1.11.23"
     eslint: "npm:9.22.0"
     eslint-config-prettier: "npm:10.1.1"
     eslint-plugin-vue: "npm:10.0.0"
