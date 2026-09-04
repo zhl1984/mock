@@ -180,7 +180,7 @@ onMounted(() => {
     <div class="main-asider__logo">
       <img class="main-asider__logo-mark" :src="logoSrc" />
       <span class="main-asider__logo-title" :class="{ 'is-hidden': collapsed }">
-        <p class="font-bold font-base">{{ $t("app.subtitle") }}</p>
+        <p class="font-bold font-base">{{ $t("app.title") }}</p>
       </span>
     </div>
 
@@ -466,7 +466,7 @@ onMounted(() => {
   flex: 1;
   padding: 10px 12px;
   overflow-y: auto;
-  border-width: 0;
+  border-width: 0 !important;
   box-shadow: inset 0 1px 0 var(--dm-border-2);
   background-color: #fff;
   scrollbar-width: none;
