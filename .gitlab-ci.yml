@@ -1,89 +1,103 @@
-stages:
-  - test
-  - build
-  - deploy
-
-variables:
-  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
-  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
-
-.registry-login: &registry-login |
-  set -eu
-  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-
-.buildx: &buildx |
-  set -eu
-  docker buildx use default
-
-test:
-  stage: test
-  image: node:22-bookworm-slim
-  tags:
-    - build
-  script:
-    - corepack enable
-    - yarn config set npmRegistryServer https://registry.npmmirror.com
-    - yarn install --immutable
-    - yarn type-check
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "test"'
-
-build:
-  stage: build
-  image: docker:24
-  tags:
-    - build
-  before_script:
-    - *registry-login
-    - *buildx
-  script:
-    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "test"'
-
-deploy-830-management:
-  stage: deploy
-  tags:
-    - deploy-test
-  variables:
-    GIT_STRATEGY: none
-  needs:
-    - build
-  resource_group: management-test
-  script:
-    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
-      when: on_success
-    - if: '$CI_COMMIT_BRANCH == "test"'
-      when: manual
-    - when: never
-
-build-prod:
-  stage: build
-  image: docker:24
-  tags:
-    - build
-  before_script:
-    - *registry-login
-    - *buildx
-  script:
-    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
-  rules:
-    - when: never
-
-deploy-prod-management:
-  stage: deploy
-  tags:
-    - deploy-prod
-  variables:
-    GIT_STRATEGY: none
-  needs:
-    - build-prod
-  resource_group: xtreme1-prod
-  script:
-    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
-  rules:
-    - when: never
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
+
+.registry-login: &registry-login |
+  set -eu
+  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+.buildx: &buildx |
+  set -eu
+  docker buildx use default
+
+test:
+  stage: test
+  image: node:22-bookworm-slim
+  tags:
+    - build
+  script:
+    - corepack enable
+    - yarn config set npmRegistryServer https://registry.npmmirror.com
+    - yarn install --immutable
+    - yarn type-check
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+
+build:
+  stage: build
+  image: docker:24
+  tags:
+    - build
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - |
+      set +e
+      attempt=1
+      while [ "$attempt" -le 3 ]; do
+        echo "Registry push attempt $attempt/3"
+        docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
+        rc=$?
+        if [ "$rc" -eq 0 ]; then exit 0; fi
+        if [ "$attempt" -lt 3 ]; then
+          echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+          sleep 5
+        fi
+        attempt=$((attempt + 1))
+      done
+      exit "$rc"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test"'
+
+deploy-830-management:
+  stage: deploy
+  tags:
+    - deploy-test
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build
+  resource_group: management-test
+  script:
+    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_830 == "true"'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "test"'
+      when: manual
+    - when: never
+
+build-prod:
+  stage: build
+  image: docker:24
+  tags:
+    - build
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
+  rules:
+    - when: never
+
+deploy-prod-management:
+  stage: deploy
+  tags:
+    - deploy-prod
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-prod
+  resource_group: xtreme1-prod
+  script:
+    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
+  rules:
+    - when: never
