@@ -58,3 +58,5 @@ deploy-830-management:
     - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_DEV == "true"'
       when: on_success
     - when: never
+  environment:
+    name: dev
