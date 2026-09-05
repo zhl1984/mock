@@ -51,7 +51,7 @@ deploy-830-management:
     GIT_STRATEGY: none
   needs:
     - build
-  resource_group: xtreme1-830
+  resource_group: management-dev
   script:
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
   rules:
