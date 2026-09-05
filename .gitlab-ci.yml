@@ -55,6 +55,6 @@ deploy-830-management:
   script:
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_830 == "true"'
+    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_DEV == "true"'
       when: on_success
     - when: never
