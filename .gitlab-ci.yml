@@ -122,11 +122,6 @@ deploy-830-management:
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
 
   rules:
-
-    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_TEST == "true"'
-
-      when: on_success
-
     - if: '$CI_COMMIT_BRANCH == "test"'
 
       when: manual
