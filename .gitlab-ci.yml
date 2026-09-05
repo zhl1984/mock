@@ -106,6 +106,7 @@ deploy-830-management:
     - deploy-test
 
   variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
 
     GIT_STRATEGY: none
 
@@ -121,6 +122,36 @@ deploy-830-management:
 
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
 
+  after_script:
+    - |
+      # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
+      set +e
+      mkdir -p deploy-evidence
+      started_at="${CI_JOB_STARTED_AT:-}"
+      log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
+      inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
+      if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ]; then
+        ssh -o StrictHostKeyChecking=no root@8.134.177.39 \
+          "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '$DEPLOY_CONTAINER'; docker logs --since '$started_at' '$DEPLOY_CONTAINER'" \
+          >"$log_file" 2>&1
+      else
+        sudo docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
+        sudo docker logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
+      fi
+      # 日志证据脱敏，避免 JDBC password、Token 等值进入 Artifact。
+      sed -E -i \
+        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
+        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
+        "$log_file" "$inspect_file" 2>/dev/null || true
+      grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
+        "$log_file" >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+      echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
+      cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
   rules:
     - if: '$CI_COMMIT_BRANCH == "test"'
 
@@ -167,6 +198,7 @@ deploy-prod-management:
     - deploy-prod
 
   variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
 
     GIT_STRATEGY: none
 
@@ -182,6 +214,38 @@ deploy-prod-management:
 
     - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
 
+  environment:
+    name: production
+  after_script:
+    - |
+      # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
+      set +e
+      mkdir -p deploy-evidence
+      started_at="${CI_JOB_STARTED_AT:-}"
+      log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
+      inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
+      if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ]; then
+        ssh -o StrictHostKeyChecking=no root@8.134.177.39 \
+          "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '$DEPLOY_CONTAINER'; docker logs --since '$started_at' '$DEPLOY_CONTAINER'" \
+          >"$log_file" 2>&1
+      else
+        sudo docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
+        sudo docker logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
+      fi
+      # 日志证据脱敏，避免 JDBC password、Token 等值进入 Artifact。
+      sed -E -i \
+        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
+        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
+        "$log_file" "$inspect_file" 2>/dev/null || true
+      grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
+        "$log_file" >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+      echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
+      cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
   rules:
 
     - when: never
