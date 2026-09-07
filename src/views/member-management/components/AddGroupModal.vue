@@ -2,7 +2,6 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance } from "ant-design-vue";
-import { TeamOutlined } from "@ant-design/icons-vue";
 import {
   getMemberListApi,
   type MemberRecordDto,
@@ -140,25 +139,20 @@ function handleCancel(): void {
     width="620px"
     centered
     destroy-on-close
-    class="add-group-modal"
+    wrap-class-name="form-modal add-group-modal"
     @cancel="handleCancel"
   >
     <template #title>
-      <div class="group-modal-title">
-        <span class="group-modal-title__icon" aria-hidden="true">
-          <TeamOutlined />
-        </span>
-        <span class="group-modal-title__copy">
-          <strong>
-            {{
-              isEdit
-                ? t("memberManagement.groupModal.editTitle")
-                : t("memberManagement.groupModal.title")
-            }}
-          </strong>
-          <small>{{ t("memberManagement.groupModal.description") }}</small>
-        </span>
-      </div>
+      <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
+        <template #title>{{
+          isEdit
+            ? t("memberManagement.groupModal.editTitle")
+            : t("memberManagement.groupModal.title")
+        }}</template>
+        <template #subtitle>{{
+          t("memberManagement.groupModal.description")
+        }}</template>
+      </DmAppFormHeader>
     </template>
     <a-form ref="formRef" :model="form" layout="vertical" class="group-form">
       <a-form-item
@@ -172,7 +166,6 @@ function handleCancel(): void {
         ]"
         ><a-input
           v-model:value="form.name"
-          size="large"
           :placeholder="t('memberManagement.groupModal.namePlaceholder')"
       /></a-form-item>
       <a-form-item :label="t('memberManagement.groupModal.descriptionLabel')"
@@ -230,10 +223,10 @@ function handleCancel(): void {
       >
     </a-form>
     <template #footer>
-      <a-button size="large" @click="handleCancel">
+      <a-button @click="handleCancel">
         {{ t("memberManagement.groupModal.cancel") }}
       </a-button>
-      <a-button type="primary" size="large" @click="handleSubmit">
+      <a-button type="primary" @click="handleSubmit">
         {{
           isEdit
             ? t("memberManagement.groupModal.save")
@@ -245,45 +238,8 @@ function handleCancel(): void {
 </template>
 
 <style scoped lang="less">
-.group-modal-title {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-.group-modal-title__icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 0.1rem;
-  background: #edf3ff;
-  color: #4f6fe2;
-  font-size: 0.2rem;
-}
-.group-modal-title__copy strong,
-.group-modal-title__copy small {
-  display: block;
-}
-.group-modal-title__copy strong {
-  color: var(--dm-text);
-  font-size: 0.2rem;
-  line-height: 1.3;
-}
-.group-modal-title__copy small {
-  margin-top: 4px;
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
-  font-weight: 400;
-}
-.group-form {
-  padding-top: 12px;
-}
-.group-form :deep(.ant-form-item) {
-  margin-bottom: 18px;
-}
 .group-form :deep(.ant-form-item-label > label) {
-  font-weight: 600;
+  font-weight: 500;
 }
 .usage-grid {
   display: grid;
@@ -294,7 +250,7 @@ function handleCancel(): void {
   min-height: 76px;
   padding: 14px 16px;
   border: 1px solid var(--dm-border);
-  border-radius: 0.12rem;
+  border-radius: 6px;
   background: var(--dm-bg-container);
   color: var(--dm-text-2);
   text-align: left;
@@ -307,10 +263,10 @@ function handleCancel(): void {
 .usage-option strong {
   margin-bottom: 3px;
   color: var(--dm-text);
-  font-size: 0.15rem;
+  font-size: 0.14rem;
 }
 .usage-option span {
-  font-size: 0.13rem;
+  font-size: 0.12rem;
 }
 .usage-option.active {
   border-color: var(--dm-primary-border);
@@ -328,7 +284,7 @@ function handleCancel(): void {
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--dm-border);
-  border-radius: 0.12rem;
+  border-radius: 6px;
   gap: 4px;
 }
 .member-option {
@@ -336,7 +292,7 @@ function handleCancel(): void {
   align-items: center;
   min-height: 42px;
   padding: 0 12px;
-  border-radius: 0.08rem;
+  border-radius: 4px;
   cursor: pointer;
 }
 .member-option:hover {
@@ -354,7 +310,7 @@ function handleCancel(): void {
 .member-option em {
   color: var(--dm-text-2);
   font-style: normal;
-  font-size: 0.13rem;
+  font-size: 0.12rem;
 }
 @media (max-width: 720px) {
   .usage-grid {
