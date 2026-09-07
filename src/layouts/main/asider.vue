@@ -55,7 +55,7 @@ const displayName = computed(
 const displayRole = computed(
   () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
 );
-const logoSrc = getPublicImageUrl("logo/Logo.png");
+const logoSrc = getPublicImageUrl("logo/Logo128.png");
 
 const menuGroups = computed(() => {
   // 路由变化时重新读取路由表，确保动态注册完成后菜单立即更新。
