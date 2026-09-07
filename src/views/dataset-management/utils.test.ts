@@ -36,8 +36,12 @@ const datasets: Dataset[] = [
 describe("dataset display utilities", () => {
   const rows = buildDatasetDisplayRows(datasets);
   it("copies backend summaries without synthetic fields", () => {
-    expect(rows[0]).toEqual(datasets[0]);
+    expect(rows[0]).toMatchObject(datasets[0]);
+    expect(rows[0].descriptionDisplay).toBe("道路采集");
     expect(rows[0]).not.toBe(datasets[0]);
+  });
+  it("uses a dash when the description is not filled", () => {
+    expect(rows[1].descriptionDisplay).toBe("-");
   });
   it.each([
     ["城市", 1],

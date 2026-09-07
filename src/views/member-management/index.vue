@@ -46,13 +46,15 @@ function handlePrimaryAction(): void {
 
 /** 将页面表单转换为 OpenAPI 参数并创建成员。 */
 async function handleSubmitMember(form: MemberForm): Promise<void> {
+  const phone = form.phone.trim();
   try {
     await createMemberApi({
       email: form.email,
       jobDescription: form.responsibility || undefined,
       loginName: form.account,
       loginPassword: form.password,
-      phone: form.phone,
+      // 手机号不是必填项，留空时省略请求字段，避免触发后端手机号格式校验。
+      ...(phone ? { phone } : {}),
       roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
       userName: form.name,
     });
