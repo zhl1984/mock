@@ -53,7 +53,7 @@ export interface CreateMemberInput {
   jobDescription?: string;
   loginName: string;
   loginPassword: string;
-  phone: string;
+  phone?: string;
   roleId: number;
   userName: string;
 }
@@ -119,9 +119,7 @@ function unwrap<T>(response: MemberApiResponse<T>): T {
 }
 
 /** 校验成员管理写接口的业务状态，400 时透传后端 message。 */
-function unwrapMutation<T>(
-  response: AxiosResponse<MemberApiResponse<T>>,
-): T {
+function unwrapMutation<T>(response: AxiosResponse<MemberApiResponse<T>>): T {
   const payload = response.data;
   if (response.status === 400 || String(payload.code) === "400") {
     throw new Error(payload.message || "请求处理失败");

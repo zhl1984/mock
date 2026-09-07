@@ -92,7 +92,7 @@
   },
   datasetManagement: {
     eyebrow: "项目生产",
-    title: "数据集",
+    title: "数据集列表",
     recordCount: "{count} 条记录",
     paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     projectReferenceCount: "{count} 个",
@@ -103,9 +103,11 @@
       view: "查看",
       retry: "重新加载",
     },
-    searchPlaceholder: "搜索名称、说明或文件格式",
+    searchPlaceholder: "搜索名称、说明或数据集类型",
     columns: {
-      dataset: "数据集",
+      datasetName: "数据集名称",
+      dataType: "数据集类型",
+      description: "数据集说明",
       version: "当前版本",
       projectReference: "项目引用",
       samples: "样本",

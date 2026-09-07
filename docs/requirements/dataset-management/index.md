@@ -13,11 +13,11 @@
 
 ## 字段与展示内容
 
-- 页面标题：数据集，并展示当前筛选结果数量。
-- 数据集名称：`Dataset.name`。
-- 数据集说明：`Dataset.description`，允许为空。
-- 数据类型：`Dataset.dataType`。
-- 项目引用：`Dataset.projectReferenceCount`。
+- 卡片标题：数据集列表。
+- 数据集名称：`Dataset.name`，列表第一列展示。
+- 数据集类型：`Dataset.dataType`，列表第二列展示。
+- 数据集说明：`Dataset.description`，列表第三列展示；未填写时显示 `-`。
+- 项目引用：`Dataset.projectReferenceCount`，列表第四列展示。
 - 数据单元数：`Dataset.itemCount`。
 - 状态：`Dataset.status`，支持 `SUCCESS`、`FAILED` 和空值。
 - 创建表单：数据集名称、可选说明、数据类型和单个源文件；导入格式不展示。

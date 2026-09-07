@@ -5,7 +5,11 @@ import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 export function buildDatasetDisplayRows(
   datasets: readonly Dataset[],
 ): DatasetDisplayRow[] {
-  return datasets.map((dataset) => ({ ...dataset }));
+  return datasets.map((dataset) => ({
+    ...dataset,
+    // 说明允许为空，列表统一以短横线表达未填写状态。
+    descriptionDisplay: dataset.description?.trim() || "-",
+  }));
 }
 
 /** 按名称、说明和数据类型筛选数据集，空关键字保留全部数据。 */
