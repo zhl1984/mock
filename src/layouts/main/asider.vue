@@ -12,7 +12,7 @@ import { storeToRefs } from "pinia";
 import { message } from "ant-design-vue";
 
 import { i18n } from "@/locales";
-import { clearUserRoutes } from "@/router";
+import { clearUserRoutes, toLogin } from "@/router";
 import { logoutApi } from "@/api/auth";
 import { useUpload } from "@/composables/upload";
 import { useUserStore } from "@/stores/user";
@@ -130,7 +130,7 @@ async function handleLogout() {
   try {
     await logoutApi();
     userStore.clearSession();
-    await router.replace("/login");
+    await toLogin();
     clearUserRoutes();
   } catch {
     // 请求失败时保留当前会话，交由请求层展示错误提示并允许用户重试。

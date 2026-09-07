@@ -23,6 +23,7 @@ import {
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
+import { LOGIN_PLATFORM } from "@/constants/storage";
 
 export type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 
@@ -390,6 +391,39 @@ export const router: Router = createRouter({
   ],
 });
 
+let loginRedirectPromise: Promise<void> | null = null;
+
+/** 跳转到对应平台的登录页，并保留安全的站内返回地址。 */
+export async function toLogin(toFullPath?: string): Promise<void> {
+  if (loginRedirectPromise) {
+    await loginRedirectPromise;
+    return;
+  }
+
+  loginRedirectPromise = redirectToLogin(toFullPath);
+  try {
+    await loginRedirectPromise;
+  } finally {
+    loginRedirectPromise = null;
+  }
+}
+
+/** 执行单次登录页跳转，供并发失效请求共享。 */
+async function redirectToLogin(toFullPath?: string): Promise<void> {
+  const platform = window.sessionStorage.getItem(LOGIN_PLATFORM);
+  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const currentRoute = router.resolve(currentPath);
+
+  if (currentRoute.name === "login" || currentRoute.name === "admin-login") {
+    return;
+  }
+
+  await router.replace({
+    name: platform === "2" ? "admin-login" : "login",
+    query: { redirect: toFullPath || currentPath },
+  });
+}
+
 export function getPermissionKeys(
   route: Pick<MenuRoute | RouteLocationNormalizedLoaded, "meta" | "name">,
 ): string[] {
@@ -475,10 +509,7 @@ router.beforeEach(async (to) => {
   await userStore.initialize();
 
   if (!userStore.user) {
-    return {
-      path: "/login",
-      query: { redirect: to.fullPath },
-    };
+    return toLogin(to.fullPath);
   }
 
   const currentRoutes = getRoutes(userStore.menus);

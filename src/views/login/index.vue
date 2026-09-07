@@ -11,7 +11,7 @@
       <div class="card-brand">
         <img class="card-logo" :src="logoSrc" alt="" />
         <h1 class="card-title">{{ t("login.platformName") }}</h1>
-        <p :class="['card-subtitle', { 'card-subtitle--admin': isAdmin }]">
+        <p class="card-subtitle">
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
         </p>
       </div>
@@ -293,13 +293,6 @@ async function submit() {
   font-size: 14px;
   line-height: 1em;
   font-weight: 500;
-}
-
-.card-subtitle--admin {
-  margin-top: 20px;
-  color: var(--dm-text);
-  font-weight: 600;
-  font-size: 18px;
 }
 
 .login-form {

@@ -7,6 +7,7 @@ import {
   type MainLayoutBreadcrumbCallback,
   type MainLayoutBreadcrumbPathList,
 } from "@/constants/inject.ts";
+import { BREADCRUMB_STORAGE_KEY } from "@/constants/storage.ts";
 
 import Asider from "./asider.vue";
 
@@ -15,7 +16,6 @@ import Asider from "./asider.vue";
 
 const route = useRoute();
 const { t } = useI18n();
-const BREADCRUMB_STORAGE_KEY = "main-layout-breadcrumb-path-list";
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
   return { title: t(route.meta?.titleKey ?? ""), path: route.fullPath };
