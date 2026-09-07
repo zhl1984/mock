@@ -128,6 +128,7 @@ const columns = computed<DmTableColumn<AnnotationTask>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
+    customCell: () => ({ class: "annotation-task-number-cell" }),
   },
   {
     title: t("annotationTask.table.deadline"),
@@ -253,7 +254,7 @@ onMounted(() => {
           v-for="item in statisticsCards"
           :key="item.key"
           :bordered="false"
-          :class="['annotation-task-stat-card', item.className]"
+          class="annotation-task-stat-card"
         >
           <div class="annotation-task-stat-label">{{ item.label }}</div>
           <div class="annotation-task-stat-value">{{ item.value }}</div>
@@ -341,18 +342,23 @@ onMounted(() => {
   overflow-x: hidden;
   overflow-y: auto;
 }
-.annotation-task-overview,
+
+.annotation-task-page :deep(.annotation-task-number-cell) {
+  text-align: right !important;
+}
+
 .annotation-task-content {
   border: 1px solid var(--dm-border-2);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 .annotation-task-overview {
-  box-shadow: 0 4px 16px rgb(31 56 88 / 4%);
+  border: 0;
+  background: transparent;
 }
 .annotation-task-content {
   border: 0;
-  border-radius: 0;
+  border-radius: 8px;
   box-shadow: none;
 }
 .annotation-task-overview :deep(.ant-card) {
@@ -363,48 +369,25 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  padding: 16px;
 }
 .annotation-task-stat-card {
-  min-height: 92px;
-  border: 0;
+  box-sizing: border-box;
+  height: 108px;
+  border: 1px solid var(--dm-border-2);
   border-radius: 10px;
+  background: var(--dm-bg-container);
 }
 .annotation-task-stat-card :deep(.ant-card-body) {
   padding: 16px 18px;
 }
-.annotation-task-stat-card--all {
-  background: #eaf2ff;
-}
-.annotation-task-stat-card--quality {
-  background: #f1eaff;
-}
-.annotation-task-stat-card--reworking {
-  background: #fff1e4;
-}
-.annotation-task-stat-card--completed {
-  background: #e8f7ef;
-}
-:global(html.theme-dark) .annotation-task-stat-card--all {
-  background: #162b4a;
-}
-:global(html.theme-dark) .annotation-task-stat-card--quality {
-  background: #30234a;
-}
-:global(html.theme-dark) .annotation-task-stat-card--reworking {
-  background: #49301d;
-}
-:global(html.theme-dark) .annotation-task-stat-card--completed {
-  background: #1f3a2a;
-}
 .annotation-task-stat-label {
-  color: var(--dm-soft-card-text);
+  color: var(--dm-text-2);
   font-size: 0.13rem;
   font-weight: 600;
 }
 .annotation-task-stat-value {
   margin-top: 8px;
-  color: var(--dm-soft-card-text);
+  color: var(--dm-text);
   font-size: 0.28rem;
   font-weight: 700;
   line-height: 1;

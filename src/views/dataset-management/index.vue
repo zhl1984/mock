@@ -27,25 +27,25 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
     title: t("datasetManagement.columns.datasetName"),
     dataIndex: "name",
     key: "name",
-    minWidth: 280,
+    width: 200,
   },
   {
     title: t("datasetManagement.columns.dataType"),
     dataIndex: "dataType",
     key: "dataType",
-    width: 180,
+    width: 160,
   },
   {
     title: t("datasetManagement.columns.description"),
     dataIndex: "description",
     key: "description",
-    minWidth: 280,
+    width: 160,
   },
   {
     title: t("datasetManagement.columns.projectReference"),
     dataIndex: "projectReferenceCount",
     key: "projectReferenceCount",
-    width: 120,
+    width: 100,
   },
 ]);
 
@@ -114,6 +114,7 @@ async function handleDatasetCreated(): Promise<void> {
   height: 100%;
   padding: 16px;
   background-color: var(--dm-bg-container);
+  border-radius: 8px;
 }
 
 .dataset-management__tools {
