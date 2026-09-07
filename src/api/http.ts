@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { Modal } from "ant-design-vue";
 
 import { i18n } from "@/locales";
+import { toLogin } from "@/router";
 
 export interface HttpError extends Error {
   code?: string;
@@ -114,7 +115,8 @@ function getResponseMessage(data: unknown): string | undefined {
 
 /** 将 Axios 错误转换为包含状态码和响应数据的统一请求错误。 */
 function createHttpError(error: AxiosError): HttpError {
-  const responseMessage = getHttpResponseMessage(error.response) ??
+  const responseMessage =
+    getHttpResponseMessage(error.response) ??
     getResponseMessage(error.response?.data);
   const message = responseMessage ?? error.message ?? "Request failed";
   const httpError = new Error(message) as HttpError;
@@ -126,21 +128,6 @@ function createHttpError(error: AxiosError): HttpError {
   httpError.status = error.response?.status;
 
   return httpError;
-}
-
-/** 清理失效登录凭证，并携带当前站内地址返回登录页。 */
-function redirectToLogin() {
-  if (window.location.pathname === "/login") {
-    return;
-  }
-
-  const { pathname, search, hash } = window.location;
-  if (pathname && pathname !== "/") {
-    const redirect = `${pathname}${search}${hash}`;
-    window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
-  } else {
-    window.location.assign(`/login`);
-  }
 }
 
 /** 将无权限或资源不存在的请求统一导向 404 页面，不打断用户操作。 */
@@ -170,10 +157,6 @@ function showHttpErrorModal(error: HttpError) {
     okText: i18n.global.t("common.confirm"),
     onOk: () => {
       visibleErrorModals.delete(modalKey);
-
-      if (error.status === 401) {
-        redirectToLogin();
-      }
     },
     afterClose: () => {
       visibleErrorModals.delete(modalKey);
@@ -186,7 +169,7 @@ http.interceptors.response.use(
     clearAutoCancel(response.config);
     return response;
   },
-  (error: unknown) => {
+  async (error: unknown) => {
     if (axios.isAxiosError(error)) {
       const axiosError = error;
       const axiosResponse = axiosError.response;
@@ -206,7 +189,7 @@ http.interceptors.response.use(
 
       // 登录失效不弹窗，避免遮挡登录跳转；403 提示后再跳转，404 直接跳转。
       if (httpError.status === 401) {
-        redirectToLogin();
+        await toLogin();
         return Promise.reject(httpError);
       }
       if (httpError.status === 404) {
