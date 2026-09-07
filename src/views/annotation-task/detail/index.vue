@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  h,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import {
-  ArrowLeftOutlined,
-  ExclamationCircleOutlined,
-  LinkOutlined,
-} from "@ant-design/icons-vue";
+import { ExclamationCircleOutlined, LinkOutlined } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
+import type { DmTableColumn } from "@/components/Table/types";
 
 import {
   ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
@@ -20,14 +25,22 @@ import type {
   AnnotationTaskDetail,
   AnnotationTaskQualityRecord,
   AnnotationTaskSample,
+  AnnotationTaskValidationRecord,
 } from "../types";
 import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
+  MAIN_LAYOUT_BREADCRUMB,
+);
 const taskId = computed(() => String(route.params.id ?? ""));
 const detail = ref<AnnotationTaskDetail | null>(null);
 const samples = ref<AnnotationTaskSample[]>([]);
@@ -39,6 +52,39 @@ const qualityRecordTotal = ref(0);
 const loading = ref(true);
 const loadFailed = ref(false);
 const actionLoading = ref(false);
+
+type ValidationRecordTableRow = AnnotationTaskValidationRecord & {
+  recordNo: number;
+};
+
+const validationTableRows = computed<ValidationRecordTableRow[]>(() =>
+  (detail.value?.validationRecords ?? []).map((record, index) => ({
+    ...record,
+    recordNo: index + 1,
+  })),
+);
+
+const validationColumns = computed<DmTableColumn<ValidationRecordTableRow>[]>(
+  () => [
+    {
+      title: "记录序号",
+      dataIndex: "recordNo",
+      key: "recordNo",
+      width: 120,
+    },
+    {
+      title: "校验时间",
+      dataIndex: "submittedAt",
+      key: "submittedAt",
+    },
+    {
+      title: "校验结果",
+      dataIndex: "result",
+      key: "result",
+      width: 120,
+    },
+  ],
+);
 
 /** 加载详情顶部及记录信息。 */
 async function loadDetail() {
@@ -62,6 +108,16 @@ async function loadDetail() {
     qualityRecordTotal.value =
       qualityResult.status === "fulfilled" ? qualityResult.value.total : 0;
     route.meta.title = baseDetail.displayName;
+    setLayoutPath?.(() => [
+      {
+        path: "/annotation-task",
+        title: t("navigation.menus.annotationTask"),
+      },
+      {
+        path: route.fullPath,
+        title: t("navigation.pages.annotationTaskDetail"),
+      },
+    ]);
     updateSamplePage();
   } catch {
     loadFailed.value = true;
@@ -261,18 +317,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
       <a-card :bordered="false" class="annotation-task-hero-card">
         <div class="annotation-task-detail-header flex-between gap-16">
           <div>
-            <a-button
-              type="link"
-              class="annotation-task-back"
-              @click="handleBack"
-              ><ArrowLeftOutlined />{{
-                t("annotationTask.actions.back")
-              }}</a-button
-            >
-            <div class="annotation-task-eyebrow font-xs m-t-12">
-              {{ t("annotationTask.detail.eyebrow") }}
-            </div>
-            <div class="flex items-center gap-8 flex-wrap m-t-8">
+            <div class="flex items-center gap-8 flex-wrap">
               <h1 class="annotation-task-detail-title font-xxl">
                 {{ detail.displayName }}
               </h1>
@@ -280,6 +325,32 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 t(`annotationTask.status.${detail.status}`)
               }}</a-tag>
             </div>
+          </div>
+        </div>
+        <div class="annotation-task-hero-meta">
+          <div class="annotation-task-hero-meta-info">
+            <span>{{ detail.projectCode || "--" }}</span>
+            <span v-if="detail.batchNo !== undefined">
+              {{
+                t("annotationTask.detail.batchNo", { count: detail.batchNo })
+              }}
+            </span>
+            <span>{{
+              detail.assigneeName || t("annotationTask.unassigned")
+            }}</span>
+            <span
+              >{{ t("annotationTask.detail.sampleCount") }}
+              {{ detail.sampleCount
+              }}{{ t("annotationTask.detail.sampleUnit") }}</span
+            >
+            <span
+              >{{ t("annotationTask.detail.startedAtShort") }}
+              {{ formatDate(detail.startedAt) }}</span
+            >
+            <span
+              >{{ t("annotationTask.detail.deadlineAtShort") }}
+              {{ formatDate(detail.deadlineAt) }}</span
+            >
           </div>
           <div
             class="annotation-task-detail-actions flex items-center gap-8 flex-wrap"
@@ -297,27 +368,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             >
           </div>
         </div>
-        <div class="annotation-task-hero-meta">
-          <span>{{ detail.projectCode || "--" }}</span>
-          <span v-if="detail.batchNo !== undefined">
-            {{ t("annotationTask.detail.batchNo", { count: detail.batchNo }) }}
-          </span>
-          <span>{{
-            detail.assigneeName || t("annotationTask.unassigned")
-          }}</span>
-          <span
-            >{{ t("annotationTask.detail.sampleCount") }} {{ detail.sampleCount
-            }}{{ t("annotationTask.detail.sampleUnit") }}</span
-          >
-          <span
-            >{{ t("annotationTask.detail.startedAtShort") }}
-            {{ formatDate(detail.startedAt) }}</span
-          >
-          <span
-            >{{ t("annotationTask.detail.deadlineAtShort") }}
-            {{ formatDate(detail.deadlineAt) }}</span
-          >
-        </div>
       </a-card>
 
       <a-card :bordered="false" class="annotation-task-samples-card m-t-16">
@@ -326,9 +376,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             <div>
               <div class="annotation-task-section-title">
                 {{ t("annotationTask.detail.samples") }}
-              </div>
-              <div class="annotation-task-section-description">
-                {{ t("annotationTask.detail.samplesDescription") }}
               </div>
             </div>
             <div class="annotation-task-sample-statistics">
@@ -342,9 +389,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                   count: sampleStatistics.suggestion,
                 })
               }}</a-tag>
-              <span class="annotation-task-sample-total">{{
-                t("annotationTask.detail.totalItems", { count: sampleTotal })
-              }}</span>
             </div>
           </div>
         </template>
@@ -395,18 +439,21 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               }}</span>
             </div></template
           >
-          <a-empty
-            v-if="detail.validationRecords.length === 0"
-            :description="t('annotationTask.detail.validationEmpty')"
-          />
-          <div v-else class="annotation-task-validation-list">
-            <article
-              v-for="record in detail.validationRecords"
-              :key="record.id"
-              class="annotation-task-validation-record"
-            >
-              <div class="annotation-task-validation-time">
+          <DmAppTable
+            class="annotation-task-validation-table"
+            row-key="id"
+            :columns="validationColumns"
+            :data-source="validationTableRows"
+            :loading="false"
+            :pagination="false"
+            :column-manager="false"
+            :table-title="false"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'submittedAt'">
                 {{ formatDateTime(record.submittedAt) }}
+              </template>
+              <template v-else-if="column.key === 'result'">
                 <a-tag
                   :color="
                     record.result === 'passed'
@@ -415,34 +462,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                         ? 'error'
                         : 'processing'
                   "
-                  >{{ getValidationResultText(record.result) }}</a-tag
                 >
-              </div>
-              <div
-                v-for="rule in record.rules"
-                :key="rule.id"
-                class="annotation-task-rule-box"
-              >
-                <div class="annotation-task-rule-title">{{ rule.name }}</div>
-                <div class="annotation-task-rule-summary">
-                  {{ rule.description }}
-                </div>
-                <div
-                  v-if="rule.issueSamples.length"
-                  class="annotation-task-rule-meta"
-                >
-                  <span>{{ t("annotationTask.detail.matchedSamples") }}</span>
-                  <SampleCard
-                    v-for="sample in rule.issueSamples"
-                    :key="sample.id"
-                    :sample="sample"
-                    compact
-                    @open="handleOpenSampleWorkbench"
-                  />
-                </div>
-              </div>
-            </article>
-          </div>
+                  {{ getValidationResultText(record.result) }}
+                </a-tag>
+              </template>
+            </template>
+            <template #emptyText>
+              <a-empty
+                :description="t('annotationTask.detail.validationEmpty')"
+              />
+            </template>
+          </DmAppTable>
         </a-card>
         <a-card :bordered="false" class="annotation-task-record-card">
           <template #title>
@@ -524,7 +554,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   background: var(--dm-bg-container);
 }
 .annotation-task-hero-card :deep(.ant-card-body) {
-  padding: 26px 32px 22px;
+  padding: 14px 32px;
 }
 .annotation-task-section-description {
   color: var(--dm-text-3);
@@ -532,23 +562,23 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-hero-meta {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 24px;
-  margin-top: 18px;
+  margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--dm-border-2);
   color: var(--dm-text-2);
   font-size: 0.13rem;
 }
+.annotation-task-hero-meta-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  min-width: 0;
+}
 .annotation-task-detail-header {
-  align-items: flex-start;
-}
-.annotation-task-back {
-  padding: 0;
-}
-.annotation-task-eyebrow {
-  color: var(--dm-primary);
-  font-weight: 600;
+  align-items: center;
 }
 .annotation-task-detail-title {
   margin: 0;
@@ -571,10 +601,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   :deep(.annotation-sample-card--compact > .ant-card-body) {
   padding: 2px 8px;
 }
-.annotation-task-sample-total {
-  color: var(--dm-text-3);
-  font-weight: 400;
-}
 .annotation-task-section-description {
   margin-top: 4px;
   font-size: 0.13rem;
@@ -582,7 +608,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-section-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   min-width: 0;
@@ -593,17 +619,26 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-weight: 400;
   line-height: 1.4;
 }
+.annotation-task-record-card .annotation-task-section-title {
+  font-size: 0.2rem;
+  font-weight: 600;
+}
+.annotation-task-samples-card .annotation-task-section-title {
+  font-size: 0.2rem;
+  font-weight: 600;
+}
 .annotation-task-sample-statistics {
   display: flex;
   align-items: center;
+  align-self: flex-end;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
 .annotation-task-sample-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 .annotation-task-sample-pagination {
   border-top: 1px solid var(--dm-border-2);
@@ -611,11 +646,24 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-records {
   display: grid;
-  grid-template-columns: 7fr 3fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .annotation-task-record-card :deep(.ant-card-head) {
   border-bottom-color: var(--dm-border-2);
+}
+.annotation-task-validation-table {
+  height: auto;
+}
+.annotation-task-validation-table :deep(.dm-table__content),
+.annotation-task-validation-table :deep(.ant-table-wrapper),
+.annotation-task-validation-table :deep(.ant-spin-nested-loading),
+.annotation-task-validation-table :deep(.ant-spin-container) {
+  display: block;
+}
+.annotation-task-validation-table :deep(.ant-table-body) {
+  height: auto;
+  overflow-y: visible !important;
 }
 .annotation-task-record-count {
   flex: 0 0 auto;
@@ -661,14 +709,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   gap: 6px;
   margin-top: 10px;
 }
-.annotation-task-validation-record + .annotation-task-validation-record {
-  margin-top: 12px;
-}
-.annotation-task-validation-time {
-  margin-bottom: 8px;
-  color: var(--dm-text);
-  font-weight: 600;
-}
 .annotation-task-rule-box {
   padding: 14px 16px;
   border: 1px solid var(--dm-border-2);
@@ -697,6 +737,14 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   .annotation-task-detail-header {
     flex-direction: column;
   }
+  .annotation-task-hero-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .annotation-task-hero-meta-info {
+    gap: 12px 24px;
+  }
   .annotation-task-sample-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -714,6 +762,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   }
   .annotation-task-sample-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width <= 420px) {
+  .annotation-task-sample-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

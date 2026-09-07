@@ -119,14 +119,16 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectId",
     key: "projectId",
     width: 120,
-    align: "right",
+    align: "left",
+    customCell: () => ({ class: "project-table-number-cell" }),
   },
   {
     title: t("projectManagement.table.sampleCount"),
     dataIndex: "dataCount",
     key: "dataCount",
     width: 120,
-    align: "right",
+    align: "left",
+    customCell: () => ({ class: "project-table-number-cell" }),
   },
   {
     title: t("projectManagement.table.deadline"),
@@ -279,7 +281,6 @@ onMounted(initializePage);
         v-for="card in cards"
         :key="card.tone"
         class="summary-card"
-        :class="card.className"
       >
         <span>{{ card.label }}</span
         ><strong>{{ card.value }}</strong>
@@ -368,27 +369,31 @@ onMounted(initializePage);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 12px;
-  padding: 12px;
-  background: var(--dm-bg-container);
-  border-radius: 10px;
 }
 
 .summary-card {
+  box-sizing: border-box;
+  height: 108px;
   padding: 18px 16px;
+  border: 1px solid var(--dm-border-2);
   border-radius: 8px;
+  background: var(--dm-bg-container);
 }
 
 .summary-card span {
   display: block;
   color: var(--dm-text-2);
-  font-size: 13px;
+  font-size: 0.13rem;
+  font-weight: 600;
 }
 
 .summary-card strong {
   display: block;
   margin-top: 10px;
-  font-size: 24px;
-  color: var(--dm-card-text-1);
+  color: var(--dm-text);
+  font-size: 0.28rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .project-list {
@@ -410,4 +415,9 @@ onMounted(initializePage);
   gap: 8px;
   white-space: nowrap;
 }
+
+.project-management-page :deep(.project-table-number-cell) {
+  text-align: right !important;
+}
+
 </style>
