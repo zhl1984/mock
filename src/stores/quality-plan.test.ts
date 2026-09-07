@@ -79,4 +79,41 @@ describe("quality plan store", () => {
     expect(store.qualityPlans).toEqual(qualityPlans);
     expect(mockedGetQualityPlanListApi).toHaveBeenCalledTimes(2);
   });
+
+  it("刷新时等待进行中的懒加载完成后重新获取最新列表", async () => {
+    let resolveInitialRequest: (value: {
+      list: QualityPlanListItem[];
+      total: number;
+      page: number;
+      pageSize: number;
+    }) => void = () => undefined;
+    mockedGetQualityPlanListApi
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveInitialRequest = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        list: qualityPlans,
+        total: qualityPlans.length,
+        page: 1,
+        pageSize: 10000,
+      });
+
+    const store = useQualityPlanStore();
+    const initialLoad = store.initialize();
+    const refresh = store.refresh();
+
+    expect(mockedGetQualityPlanListApi).toHaveBeenCalledTimes(1);
+    resolveInitialRequest({
+      list: [],
+      total: 0,
+      page: 1,
+      pageSize: 10000,
+    });
+    await Promise.all([initialLoad, refresh]);
+
+    expect(mockedGetQualityPlanListApi).toHaveBeenCalledTimes(2);
+    expect(store.qualityPlans).toEqual(qualityPlans);
+  });
 });

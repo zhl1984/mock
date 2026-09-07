@@ -14,8 +14,12 @@ function isEmptyValue(value: unknown) {
 }
 
 function toNumber(value: unknown) {
-  if (value === undefined || value === "") return undefined;
-  const result = Number(value);
+  // 与控件边界归一化保持一致，避免未配置的 null/空白值被解释为 0。
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  const result = Number(value.trim());
   return Number.isFinite(result) ? result : undefined;
 }
 

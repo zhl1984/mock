@@ -23,8 +23,8 @@ export interface DynamicFormField {
   parentValue?: unknown;
   unit?: string;
   readOnly?: boolean;
-  minValue?: number | string;
-  maxValue?: number | string;
+  minValue?: number | string | null;
+  maxValue?: number | string | null;
   description?: string;
   value?: unknown;
 }

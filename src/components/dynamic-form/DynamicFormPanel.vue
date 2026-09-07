@@ -258,8 +258,12 @@ function asNumber(value: unknown) {
 }
 
 function toNumber(value: unknown) {
-  if (value === undefined || value === "") return undefined;
-  const result = Number(value);
+  // 未配置边界可能以 null、空字符串或空白字符串返回；这些值不能被 Number() 转成 0。
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  const result = Number(value.trim());
   return Number.isFinite(result) ? result : undefined;
 }
 

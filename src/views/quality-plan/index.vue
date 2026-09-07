@@ -19,11 +19,13 @@ import {
   type QualityPlanInput,
   type QualityPlanListItem,
 } from "@/api/quality-plan";
+import { useQualityPlanStore } from "@/stores/quality-plan";
 import QualityPlanModal from "./components/QualityPlanModal.vue";
 
 type QualityPlanModalMode = "create" | "view" | "edit";
 
 const { t } = useI18n();
+const qualityPlanStore = useQualityPlanStore();
 
 const qualityPlans = ref<QualityPlanListItem[]>([]);
 const searchInput = ref("");
@@ -114,6 +116,20 @@ const emptyDescription = computed(() =>
     ? t("qualityPlan.empty.search")
     : t("qualityPlan.empty.default"),
 );
+
+/** CRUD 成功后刷新全局质量方案集合，供场景等其他模块使用。 */
+async function refreshQualityPlanStore(): Promise<void> {
+  try {
+    await qualityPlanStore.refresh();
+  } catch (error) {
+    message.error(
+      getQualityPlanErrorMessage(
+        error,
+        t("qualityPlan.loadFailed.description"),
+      ),
+    );
+  }
+}
 
 /** 查询当前关键词和页码对应的质量方案，并忽略已过期请求的结果。 */
 async function loadQualityPlans() {
@@ -283,6 +299,7 @@ async function handlePlanSubmit(input: QualityPlanInput) {
 
     modalOpen.value = false;
     await loadQualityPlans();
+    await refreshQualityPlanStore();
   } catch (error) {
     message.error(
       getQualityPlanErrorMessage(error, t("qualityPlan.feedback.submitFailed")),
@@ -315,6 +332,7 @@ function handleDelete(plan: QualityPlanListItem) {
 
         message.success(t("qualityPlan.feedback.deleteSuccess"));
         await loadQualityPlans();
+        await refreshQualityPlanStore();
       } catch (error) {
         message.error(
           getQualityPlanErrorMessage(

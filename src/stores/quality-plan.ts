@@ -47,6 +47,10 @@ export const useQualityPlanStore = defineStore("quality-plan", () => {
 
   /** 强制重新读取质量方案集合，供质量方案 CRUD 后同步所有调用方。 */
   async function refresh(): Promise<void> {
+    // 若首次请求仍在进行，先等待其结束，再发起一次变更后的最新查询。
+    if (loadingPromise) {
+      await loadingPromise;
+    }
     status.value = "uninitialized";
     await initialize();
   }

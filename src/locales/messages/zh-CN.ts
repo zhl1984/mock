@@ -1236,7 +1236,7 @@
       reviewer: "质检人",
       passed: "质检通过",
       failed: "质检未通过",
-      issue: { mustFix: "必须修改", suggestion: "建议修改" },
+      issue: { none: "无需修改", mustFix: "必须修改", suggestion: "建议修改" },
       labelConfig: {
         title: "标签配置",
         description: "展示当前任务可用标签及其动态属性配置。",
