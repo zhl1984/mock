@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
 
 import {
   CloudUploadOutlined,
@@ -10,7 +9,7 @@ import {
 import { storeToRefs } from "pinia";
 
 import { logoutApi } from "@/api/auth";
-import { clearUserRoutes } from "@/router";
+import { clearUserRoutes, toLogin } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
@@ -18,7 +17,6 @@ import { useUserStore } from "@/stores/user";
 
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 
-const router = useRouter();
 const userStore = useUserStore();
 // const themeStore = useThemeStore();
 // const { isDark } = storeToRefs(themeStore);
@@ -61,7 +59,7 @@ async function handleLogout() {
   try {
     await logoutApi();
     userStore.clearSession();
-    await router.replace("/login");
+    await toLogin();
     // 先离开当前业务路由，再移除动态路由，避免当前地址瞬间失配触发路由警告。
     clearUserRoutes();
   } catch {

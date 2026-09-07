@@ -102,32 +102,28 @@ function handleSceneSelect(scene: SceneDefinition): void {
   padding: 120px 12%;
   .sh__subtitle {
     font-size: 12px;
+    line-height: 1;
     color: rgba(255, 255, 255, 0.7);
   }
   .sh__title {
     font-size: 48px;
-    line-height: 60px;
     text-align: left;
-    margin: 12px 0 -4px;
+    line-height: 1;
+    margin-top: 24px;
     color: #fff;
   }
   .sh__content {
     max-width: 880px;
     font-size: 16px;
-    line-height: 28px;
+    line-height: 1;
     text-align: left;
-    margin: 0;
+    margin-top: 16px;
     color: rgba(255, 255, 255, 0.78);
   }
   .sh__scene_btn {
-    margin-top: 26px;
+    margin-top: 40px;
+    line-height: 1;
   }
-}
-.scene-hero__content h1 {
-  margin: 16px 0;
-}
-.scene-hero__content p {
-  line-height: 1.75;
 }
 .scene-hero__carousel-button {
   position: absolute;

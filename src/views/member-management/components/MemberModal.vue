@@ -2,7 +2,6 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance } from "ant-design-vue";
-import { UserAddOutlined, UserOutlined } from "@ant-design/icons-vue";
 import {
   getRoleListApi,
   getWorkGroupListApi,
@@ -158,31 +157,30 @@ function handleGroupChange(value: string | undefined): void {
     width="760px"
     centered
     destroy-on-close
-    :class="isDetail ? 'member-detail-modal' : 'add-member-modal'"
+    :wrap-class-name="
+      isDetail
+        ? 'form-modal member-detail-modal'
+        : 'form-modal add-member-modal'
+    "
     @cancel="handleClose"
   >
     <template #title>
-      <div class="member-modal-title">
-        <span class="member-modal-title__icon" aria-hidden="true">
-          <component :is="isDetail ? UserOutlined : UserAddOutlined" />
-        </span>
-        <span class="member-modal-title__copy">
-          <strong>{{
-            t(
-              isDetail
-                ? "memberManagement.detailModal.title"
-                : "memberManagement.modal.title",
-            )
-          }}</strong>
-          <small>{{
-            t(
-              isDetail
-                ? "memberManagement.detailModal.description"
-                : "memberManagement.modal.description",
-            )
-          }}</small>
-        </span>
-      </div>
+      <DmAppFormHeader :mode="isDetail ? 'read' : 'create'">
+        <template #title>{{
+          t(
+            isDetail
+              ? "memberManagement.detailModal.title"
+              : "memberManagement.modal.title",
+          )
+        }}</template>
+        <template #subtitle>{{
+          t(
+            isDetail
+              ? "memberManagement.detailModal.description"
+              : "memberManagement.modal.description",
+          )
+        }}</template>
+      </DmAppFormHeader>
     </template>
 
     <a-form ref="formRef" layout="vertical" :model="form" class="member-form">
@@ -202,7 +200,6 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.name"
-          size="large"
           :disabled="isDetail"
           :placeholder="t('memberManagement.modal.namePlaceholder')"
         />
@@ -223,7 +220,6 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.account"
-          size="large"
           :disabled="isDetail"
           :placeholder="t('memberManagement.modal.accountPlaceholder')"
         />
@@ -231,7 +227,6 @@ function handleGroupChange(value: string | undefined): void {
       <a-form-item :label="t('memberManagement.modal.phone')" name="phone">
         <a-input
           v-model:value="form.phone"
-          size="large"
           :disabled="isDetail"
           :placeholder="t('memberManagement.modal.phonePlaceholder')"
         />
@@ -252,7 +247,6 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.email"
-          size="large"
           :disabled="isDetail"
           placeholder="name@example.com"
         />
@@ -274,7 +268,6 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input-password
           v-model:value="form.password"
-          size="large"
           :disabled="isDetail"
           autocomplete="new-password"
           :placeholder="t('memberManagement.modal.passwordPlaceholder')"
@@ -283,10 +276,7 @@ function handleGroupChange(value: string | undefined): void {
       <a-form-item :label="t('memberManagement.modal.group')">
         <a-select
           :value="selectedGroup"
-          @change="handleGroupChange"
           allow-clear
-          size="large"
-          :disabled="groupDisabled"
           :placeholder="
             t(
               groupDisabled
@@ -294,8 +284,10 @@ function handleGroupChange(value: string | undefined): void {
                 : 'memberManagement.modal.groupPlaceholder',
             )
           "
+          :disabled="groupDisabled"
           :options="groupOptions"
           class="full-width"
+          @change="handleGroupChange"
         />
       </a-form-item>
       <a-form-item
@@ -315,7 +307,6 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-select
           v-model:value="form.role"
-          size="large"
           :disabled="isDetail"
           :options="roleOptions"
           class="full-width"
@@ -335,19 +326,14 @@ function handleGroupChange(value: string | undefined): void {
     </a-form>
 
     <template #footer>
-      <a-button
-        v-if="isDetail"
-        type="primary"
-        size="large"
-        @click="handleClose"
-      >
+      <a-button v-if="isDetail" type="primary" @click="handleClose">
         {{ t("memberManagement.detailModal.close") }}
       </a-button>
       <template v-else>
-        <a-button size="large" @click="handleClose">{{
+        <a-button @click="handleClose">{{
           t("memberManagement.modal.cancel")
         }}</a-button>
-        <a-button type="primary" size="large" @click="handleSubmit">{{
+        <a-button type="primary" @click="handleSubmit">{{
           t("memberManagement.modal.confirm")
         }}</a-button>
       </template>
@@ -356,42 +342,10 @@ function handleGroupChange(value: string | undefined): void {
 </template>
 
 <style scoped lang="less">
-.member-modal-title {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-.member-modal-title__icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 0.1rem;
-  background: #edf3ff;
-  color: #4f6fe2;
-  font-size: 0.2rem;
-}
-.member-modal-title__copy strong,
-.member-modal-title__copy small {
-  display: block;
-}
-.member-modal-title__copy strong {
-  color: var(--dm-text);
-  font-size: 0.2rem;
-  line-height: 1.3;
-}
-.member-modal-title__copy small {
-  margin-top: 4px;
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
-  font-weight: 400;
-}
 .member-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 16px;
-  padding-top: 12px;
 }
 .form-full {
   grid-column: 1 / -1;
@@ -399,18 +353,15 @@ function handleGroupChange(value: string | undefined): void {
 .full-width {
   width: 100%;
 }
-.member-form :deep(.ant-form-item) {
-  margin-bottom: 16px;
-}
 .member-form :deep(.ant-form-item-label > label) {
-  font-weight: 600;
+  font-weight: 500;
 }
 .member-form :deep(.ant-input[disabled]),
 .member-form :deep(.ant-input-affix-wrapper-disabled),
 .member-form :deep(.ant-select-disabled .ant-select-selector),
 .member-form :deep(.ant-input-textarea textarea[disabled]) {
   color: var(--dm-text-2);
-  background: #f5f7fa;
+  background: var(--dm-bg-elevated);
 }
 .member-form :deep(.ant-select-disabled .ant-select-selection-placeholder) {
   color: var(--dm-text-3);

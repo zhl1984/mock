@@ -59,9 +59,9 @@
 ### 2.3 工作台边界
 
 - 工作台负责标注修改、质检填写、问题处理和工作台内提交。
-- 管理端点击“进入工作台”时，通过接口获取符合当前任务的工作台地址。
-- 前端不得根据项目名称、任务标题、数据类型关键词推导工作台 URL。
-- 点击具体样本或质检问题样本时，可携带样本定位参数获取对应工作台入口。
+- pc-tool 使用静态入口 `/tool/pc/`，标注员身份进入时管理端通过 `VITE_PC_TOOL_URL`（未配置时回退当前域名 `/tool/pc/`）拼接 `taskId`、`clipId` 查询参数，并按任务状态追加模式：质检中为 `mode=qc`、返修中为 `mode=re`、已完成为 `mode=readonly`，其他状态不传 `mode`；`clipId` 取任务样本的后端 `itemId`。
+- 前端不得根据项目名称、任务标题、数据类型关键词推导工作台 URL，也不得使用固定任务或样本 ID。
+- 点击具体样本或质检问题样本时，复用同一入口并传入当前样本的 `itemId`，由 pc-tool 按 task -> item -> frame 加载并定位。
 
 ## 三、列表页需求
 
@@ -137,13 +137,7 @@
 - 通过。
 - 不通过。
 
-本任务书按三个拆分接口实现，不使用 `allowedActions`：
-
-1. 标注员提交质检。
-2. 质检员通过。
-3. 质检员不通过。
-
-前端不做权限校验；按钮是否显示、接口是否允许执行由具体页面场景和后端权限控制决定。
+当前标注任务页面实现标注员提交质检和人工质检记录展示；标签配置仅供标注工作台使用，重新指派接口已纳入 API 层，页面交互按后续需求接入。
 
 ### 4.3 二次确认弹窗
 
@@ -290,62 +284,51 @@ GET /annotation-tasks
 GET /annotation-tasks/{taskId}
 ```
 
-返回任务顶部信息、具体状态、聚合状态、复核标签范围和工作台相关信息。
+返回任务顶部信息、具体状态、聚合状态、复核标签范围和任务样本 `itemId`；工作台地址不由该接口返回。
 
-### 8.3 样本列表
+### 8.3 样本数据
 
-```http
-GET /annotation-tasks/{taskId}/samples
-```
-
-参数：
-
-```ts
-{
-  page: number;
-  pageSize: 30;
-}
-```
+任务详情接口的 `samples` 字段直接返回任务样本及最新规则问题，不再单独请求样本列表接口。
 
 ### 8.4 规则校验记录
 
 ```http
-GET /annotation-tasks/{taskId}/validation-records
+GET /annotation-tasks/{taskId}/rule-check-records
 ```
 
-### 8.5 质检记录
+支持 `recordId`、`itemId`、`pageNo` 和 `pageSize` 查询参数。
+
+### 8.5 人工质检记录
 
 ```http
 GET /annotation-tasks/{taskId}/quality-records
 ```
 
-### 8.6 工作台会话
+支持 `submissionId`、`itemId`、`issueLevel`、`pageNo` 和 `pageSize` 查询参数。
+
+### 8.6 重新指派
 
 ```http
-POST /annotation-tasks/{taskId}/workbench-session
+POST /annotation-tasks/{taskId}/assign
 ```
 
-点击具体样本时可携带：
+请求体为 `{ annotatorId: number }`，成功时 `data` 为 `null`。
 
-```ts
-{
-  sampleId?: string;
-}
+### 8.7 标签配置
+
+```http
+GET /annotation-tasks/{taskId}/label-config
 ```
 
-返回工作台启动地址和可选的过期时间。前端不推导固定工作台 URL。
+返回任务标签、属性配置和工作台工具绑定信息，供标注工作台加载动态表单。
 
-### 8.7 三个流程动作
+### 8.8 提交质检
 
-接口拆分，不使用 `allowedActions`：
-
-```ts
-submitAnnotationTaskQualityApi(taskId: string)
-passQualityTaskApi(taskId: string)
-failQualityTaskApi(taskId: string)
+```http
+POST /annotation-tasks/{taskId}/submit-quality
 ```
 
-实际 URL 以接口文档为准。三个动作都必须在确认弹窗确认后调用。
+提交后由后端执行规则质检并编排质检任务，返回规则校验记录及质检任务信息。
 
 ## 九、建议文件落点
 
@@ -378,15 +361,15 @@ docs/requirements/annotation-task/annotation-task.md
 
 - 创建并维护页面需求文档。
 - 固化聚合状态与复核子状态关系。
-- 固化三个拆分动作接口。
+- 固化提交质检、重新指派和标签配置接口边界。
 - 固化样本分页规则。
 - 固化权限和工作台边界。
 
 ### 阶段 1：类型、API 和路由
 
 - 定义列表、详情、样本、规则记录、质检记录类型。
-- 实现列表、详情、样本、记录和工作台 API 方法。
-- 实现三个流程动作 API 方法。
+- 实现列表、详情、规则校验、人工质检和标签配置 API 方法。
+- 实现提交质检和重新指派 API 方法。
 - 替换 `/annotation-task` 占位组件。
 - 增加独立的 `/annotation-task/:id` 详情路由。
 - 补充路由和菜单高亮测试。
@@ -449,8 +432,8 @@ docs/requirements/annotation-task/annotation-task.md
 - 搜索、Tab、分页均可用。
 - 列表和详情加载、空态、失败状态明确。
 - 样本每页 30 条，每行 5 条。
-- 工作台地址来自接口，不按标题推导。
-- 质检记录不因前端状态判断被擅自隐藏。
+- 标签配置来自 `/annotation-tasks/{id}/label-config`，仅供标注工作台加载动态表单，详情页不展示；标注员工作台入口为 `/tool/pc/?taskId=<任务ID>&clipId=<样本itemId>[&mode=qc|re|readonly]`，仅在质检中、返修中、已完成状态追加对应模式，地址基于 `VITE_PC_TOOL_URL` 配置生成，不按标题推导且不使用固定 ID。
+- 人工质检记录不因前端状态判断被擅自隐藏。
 - 点击流程动作先确认，取消不请求，确认只请求一次。
 - 请求期间按钮禁用，成功后刷新数据。
 - 业务显示值均来自 API、视图模型或格式化函数，不保留原型静态业务数字。
@@ -462,13 +445,13 @@ docs/requirements/annotation-task/annotation-task.md
 - `allowedActions` 动态动作模型。
 - 根据任务标题推导工作台类型或地址。
 - 管理端表单化的标注内容编辑。
-- 未经接口确认的导出、重新指派、任务创建和任务删除。
+- 未经页面需求确认的导出、重新指派交互、任务创建和任务删除。
 - 未经产品确认的新增状态、状态颜色或状态迁移规则。
 
 ## 十三、风险与待接口确认项
 
-- 后端统一响应结构和分页字段名称。
-- 三个动作接口的真实 URL、请求体和幂等规则。
+- 后端统一响应结构和部分分页字段的扩展约束。
+- 标签配置中的动态属性类型与工具绑定扩展规则。
 - 工作台会话接口是否需要任务版本、样本定位参数或短期凭证。
 - 详情记录是否分页。
 - 时间时区和空截止时间规则。

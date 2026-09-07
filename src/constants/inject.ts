@@ -11,9 +11,8 @@ export type MainLayoutBreadcrumbPathList = MainLayoutBreadcrumbPath[];
 
 /** 页面基于当前路由及前后路径列表定制完整面包屑。 */
 export type MainLayoutBreadcrumbCallback = (
+  pathList: MainLayoutBreadcrumbPathList,
   route: RouteLocationNormalizedLoaded,
-  oldPathList: MainLayoutBreadcrumbPathList,
-  newPathList: MainLayoutBreadcrumbPathList,
 ) => MainLayoutBreadcrumbPathList;
 
 export type MainLayoutBreadcrumbSetter = (

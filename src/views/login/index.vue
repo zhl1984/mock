@@ -7,80 +7,72 @@
     <div class="orb orb-success"></div>
     <div class="top-line"></div>
 
-    <div class="page-brand">
-      <img class="page-logo" src="@/assets/images/logo.png" alt="" />
-      <span>{{ t("login.platformName") }}</span>
-    </div>
-
-    <div class="login-shell">
-      <section class="form-panel">
-        <div class="login-card">
-          <div class="form-heading">
-            <h2 :class="['login-title', loginTitleClass]">
-              {{ t("login.title") }}
-            </h2>
-          </div>
-
-          <a-form
-            class="login-form"
-            :model="loginForm"
-            layout="vertical"
-            @finish="submit"
+    <section class="form-panel">
+      <div class="card-brand">
+        <img class="card-logo" :src="logoSrc" alt="" />
+        <h1 class="card-title">{{ t("login.platformName") }}</h1>
+        <p class="card-subtitle">
+          {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
+        </p>
+      </div>
+      <a-form
+        class="login-form"
+        :model="loginForm"
+        layout="vertical"
+        @finish="submit"
+      >
+        <a-form-item
+          class="form-field"
+          :label="t('login.accountLabel')"
+          name="account"
+        >
+          <a-input
+            v-model:value="loginForm.account"
+            class="login-input"
+            :maxlength="100"
+            :placeholder="t('login.accountPlaceholder')"
           >
-            <a-form-item
-              class="form-field"
-              :label="t('login.accountLabel')"
-              name="account"
-            >
-              <a-input
-                v-model:value="loginForm.account"
-                class="login-input input-primary"
-                :maxlength="100"
-                :placeholder="t('login.accountPlaceholder')"
-              >
-                <template #prefix>
-                  <MailOutlined />
-                </template>
-              </a-input>
-            </a-form-item>
+            <template #prefix>
+              <MailOutlined />
+            </template>
+          </a-input>
+        </a-form-item>
 
-            <a-form-item
-              class="form-field"
-              :label="t('login.passwordLabel')"
-              name="password"
-            >
-              <a-input-password
-                v-model:value="loginForm.password"
-                class="login-input input-success"
-                :maxlength="32"
-                :placeholder="t('login.passwordPlaceholder')"
-              >
-                <template #prefix>
-                  <LockOutlined />
-                </template>
-              </a-input-password>
-            </a-form-item>
+        <a-form-item
+          class="form-field"
+          :label="t('login.passwordLabel')"
+          name="password"
+        >
+          <a-input-password
+            v-model:value="loginForm.password"
+            class="login-input"
+            :maxlength="32"
+            :placeholder="t('login.passwordPlaceholder')"
+          >
+            <template #prefix>
+              <LockOutlined />
+            </template>
+          </a-input-password>
+        </a-form-item>
 
-            <div :class="['error-message', { 'is-visible': error }]">
-              {{ error }}
-            </div>
-
-            <a-form-item class="submit-item">
-              <a-button
-                class="submit-button"
-                type="primary"
-                html-type="submit"
-                block
-                :loading="submitting"
-              >
-                <span class="button-shine"></span>
-                <span>{{ t("login.submit") }}</span>
-              </a-button>
-            </a-form-item>
-          </a-form>
+        <div :class="['error-message', { 'is-visible': error }]">
+          {{ error }}
         </div>
-      </section>
-    </div>
+
+        <a-form-item class="submit-item">
+          <a-button
+            class="submit-button"
+            type="primary"
+            html-type="submit"
+            block
+            :loading="submitting"
+          >
+            <span class="button-shine"></span>
+            <span>{{ t("login.submit") }}</span>
+          </a-button>
+        </a-form-item>
+      </a-form>
+    </section>
     <footer class="login-footer">
       <div>{{ t("login.copyright") }}</div>
     </footer>
@@ -88,7 +80,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { getPublicImageUrl } from "@/utils/common";
+
+const logoSrc = getPublicImageUrl("logo/Logo512.png");
+import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -99,11 +94,9 @@ import { LockOutlined, MailOutlined } from "@ant-design/icons-vue";
 
 const router = useRouter();
 const route = useRoute();
-const { locale, t } = useI18n();
+const { t } = useI18n();
 const userStore = useUserStore();
-const loginTitleClass = computed(() =>
-  locale.value.startsWith("zh") ? "login-title--zh" : "",
-);
+const isAdmin = route.name === "admin-login";
 
 const loginForm = reactive({
   account: "",
@@ -145,6 +138,7 @@ async function submit() {
     await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
+      platform: isAdmin ? 2 : 1,
     });
 
     message.success(t("login.feedback.success"));
@@ -245,49 +239,18 @@ async function submit() {
   );
 }
 
-.login-shell {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-}
-
-.page-brand {
-  position: absolute;
-  top: 5vh;
-  left: 6vw;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.page-logo {
-  width: auto;
-  height: 48px;
-  object-fit: contain;
-}
-
 .form-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: 48px 24px 72px;
-}
-
-.login-card {
-  width: 100%;
-  max-width: 448px;
-  padding: 24px;
+  flex-direction: column;
+  width: 450px;
+  // height: 480px;
+  border-radius: 10px;
   background: rgb(255 255 255 / 82%);
-  border: 1px solid #fff;
-  border-radius: 32px;
-  box-shadow: 0 28px 90px rgb(37 99 235 / 18%);
+  box-shadow: 0 18px 48px rgb(37 99 235 / 14%);
   backdrop-filter: blur(40px);
 }
 
@@ -302,35 +265,46 @@ async function submit() {
   text-align: center;
 }
 
-.form-heading {
-  text-align: center;
-  margin: 18px 0 32px;
+.card-brand {
+  margin-top: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  // text-align: center;
 }
 
-.form-heading h2 {
-  margin: 0;
-  font-size: 32px;
+.card-logo {
+  width: 74px;
+  height: 74px;
+  display: block;
+}
+
+.card-title {
+  margin-top: 18px;
+  font-size: 28px;
+  line-height: 1em;
   font-weight: 600;
 }
 
-.login-title--zh {
-  letter-spacing: 0.2em;
-  margin-right: -0.2em;
+.card-subtitle {
+  margin-top: 10px;
+  color: var(--dm-text-3);
+  font-size: 14px;
+  line-height: 1em;
+  font-weight: 500;
 }
 
 .login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-bottom: 12px;
+  padding: 30px 40px;
 }
 
 .login-form :deep(.ant-form-item) {
-  margin-bottom: 0;
+  margin-bottom: 16px;
 }
 
 .login-form :deep(.ant-form-item-label) {
-  padding-bottom: 8px;
+  display: none;
 }
 
 .login-form :deep(.ant-form-item-label > label) {
@@ -347,32 +321,25 @@ async function submit() {
 .login-form :deep(.login-input.ant-input-affix-wrapper) {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 8px;
+  height: 52px;
+  padding: 10px;
+  font-size: 16px;
   background: rgb(255 255 255 / 72%);
   border: 1px solid #dbeafe;
-  border-radius: 16px;
+  border-radius: 8px;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.login-form :deep(.login-input.input-primary.ant-input-affix-wrapper-focused) {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 2px rgb(37 99 235 / 20%);
+.login-form :deep(.ant-input-prefix .anticon) {
+  color: var(--dm-primary);
 }
 
-.login-form :deep(.login-input.input-success.ant-input-affix-wrapper-focused) {
-  border-color: #34d399;
-  box-shadow: 0 0 0 2px rgb(16 185 129 / 20%);
-}
-
-.login-form :deep(.input-primary > .ant-input-prefix .anticon) {
-  color: #2563eb;
-}
-
-.login-form :deep(.input-success > .ant-input-prefix .anticon) {
-  color: #10b981;
+.login-form :deep(.ant-input-suffix .anticon) {
+  font-size: 20px;
+  color: var(--dm-primary);
 }
 
 .login-form :deep(.login-input .ant-input) {
@@ -394,6 +361,9 @@ async function submit() {
 }
 
 .error-message {
+  position: absolute;
+  bottom: 100px;
+  left: 42px;
   height: 18px;
   line-height: 18px;
   font-size: 12px;
@@ -407,20 +377,14 @@ async function submit() {
 }
 
 .submit-button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  margin-top: 8px;
   width: 100%;
-  height: 48px;
-  margin-top: 24px;
-  overflow: hidden;
-  font-size: 20px;
+  height: 50px;
+  font-size: 16px;
   font-weight: 600;
   color: #fff;
   background: #2563eb;
-  border-radius: 16px;
+  border-radius: 8px;
   box-shadow: 0 18px 42px rgb(37 99 235 / 32%);
 }
 
@@ -495,33 +459,6 @@ async function submit() {
 
   50% {
     transform: translate3d(-30px, 22px, 0) scale(1.08);
-  }
-}
-
-@media (max-width: 1023px) {
-  .login-shell {
-    min-height: 100vh;
-  }
-}
-
-@media (max-width: 520px) {
-  .page-brand {
-    top: 16px;
-    left: 16px;
-    font-size: 16px;
-  }
-
-  .page-logo {
-    height: 40px;
-  }
-
-  .form-panel {
-    padding: 72px 16px 96px;
-  }
-
-  .login-card {
-    padding: 20px;
-    border-radius: 24px;
   }
 }
 </style>

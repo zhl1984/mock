@@ -24,15 +24,28 @@ const filteredRows = computed(() =>
 );
 const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   {
-    title: t("datasetManagement.columns.dataset"),
-    key: "dataset",
-    minWidth: 420,
+    title: t("datasetManagement.columns.datasetName"),
+    dataIndex: "name",
+    key: "name",
+    width: 200,
+  },
+  {
+    title: t("datasetManagement.columns.dataType"),
+    dataIndex: "dataType",
+    key: "dataType",
+    width: 160,
+  },
+  {
+    title: t("datasetManagement.columns.description"),
+    dataIndex: "description",
+    key: "description",
+    width: 160,
   },
   {
     title: t("datasetManagement.columns.projectReference"),
     dataIndex: "projectReferenceCount",
     key: "projectReferenceCount",
-    width: 120,
+    width: 100,
   },
 ]);
 
@@ -78,10 +91,13 @@ async function handleDatasetCreated(): Promise<void> {
           "
       /></template>
       <template #bodyCell="{ column, record }"
-        ><template v-if="column.key === 'dataset'">
-          <div class="dataset-management__dataset-name">{{ record.name }}</div>
-          <div class="dataset-management__dataset-description font-xs m-t-4">
-            {{ record.description || record.dataType }}
+        ><template v-if="column.key === 'name'">
+          <div class="dataset-management__dataset-name">
+            {{ record.name }}
+          </div> </template
+        ><template v-else-if="column.key === 'description'">
+          <div class="dataset-management__dataset-description">
+            {{ record.descriptionDisplay }}
           </div> </template
         ><template v-else-if="column.key === 'projectReferenceCount'">{{
           t("datasetManagement.projectReferenceCount", {
@@ -98,6 +114,7 @@ async function handleDatasetCreated(): Promise<void> {
   height: 100%;
   padding: 16px;
   background-color: var(--dm-bg-container);
+  border-radius: 8px;
 }
 
 .dataset-management__tools {

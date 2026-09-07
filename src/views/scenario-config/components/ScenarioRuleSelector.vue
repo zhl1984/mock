@@ -1,33 +1,41 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
-import type { ScenarioRule } from "@/api/scenario";
-import type { Rule } from "@/api/rule";
+import type { ScenarioRuleMappingInput } from "@/api/scenario";
+import type { RuleListItem } from "@/api/rule";
 import { useRuleStore } from "@/stores/rule";
+import { useI18n } from "vue-i18n";
 
 const props = defineProps<{
-  value: ScenarioRule[];
+  value: ScenarioRuleMappingInput[];
   selectedLabelIds: number[];
   readonly: boolean;
 }>();
 const emit = defineEmits<{
-  (event: "update:value", value: ScenarioRule[]): void;
+  (event: "update:value", value: ScenarioRuleMappingInput[]): void;
 }>();
 const ruleStore = useRuleStore();
-const applicableRules = computed<Rule[]>(() =>
+const { t } = useI18n();
+/** 返回规则描述，无描述时使用统一空值文案。 */
+function getRuleDescription(rule: RuleListItem): string {
+  return rule.ruleDescription ?? t("scenarioConfig.modal.rules.noDescription");
+}
+const applicableRules = computed<RuleListItem[]>(() =>
   ruleStore.rules.filter(
     (rule) => rule.id !== null && props.selectedLabelIds.includes(rule.labelId),
   ),
 );
-const selectedRules = computed<Array<Rule & { enabled: boolean }>>(() => {
-  const enabledMap = new Map(
-    props.value.map((item) => [item.id, item.enabled]),
-  );
+const selectedRules = computed<Array<RuleListItem & { enabled: boolean }>>(
+  () => {
+    const enabledMap = new Map(
+      props.value.map((item) => [item.ruleId, item.status === "ENABLED"]),
+    );
 
-  return applicableRules.value.map((rule) => ({
-    ...rule,
-    enabled: enabledMap.get(rule.id!) ?? false,
-  }));
-});
+    return applicableRules.value.map((rule) => ({
+      ...rule,
+      enabled: enabledMap.get(rule.id!) ?? false,
+    }));
+  },
+);
 
 /** 切换单条适用规则的启用状态。 */
 function handleToggle(id: number): void {
@@ -35,8 +43,8 @@ function handleToggle(id: number): void {
   emit(
     "update:value",
     selectedRules.value.map((item) => ({
-      id: item.id,
-      enabled: item.id === id ? !item.enabled : (item.enabled ?? false),
+      ruleId: item.id,
+      status: item.id === id ? (item.enabled ? "DISABLED" : "ENABLED") : (item.enabled ? "ENABLED" : "DISABLED"),
     })),
   );
 }
@@ -45,21 +53,21 @@ function handleToggleAll(enabled: boolean): void {
   if (props.readonly) return;
   emit(
     "update:value",
-    selectedRules.value.map((item) => ({ id: item.id, enabled })),
+    selectedRules.value.map((item) => ({ ruleId: item.id, status: enabled ? "ENABLED" : "DISABLED" })),
   );
 }
 
 watch(applicableRules, (rules) => {
-  const nextValue = rules.map((rule) => ({
-    id: rule.id!,
-    enabled: true,
+  const nextValue: ScenarioRuleMappingInput[] = rules.map((rule) => ({
+    ruleId: rule.id!,
+    status: "ENABLED",
   }));
   const unchanged =
     nextValue.length === props.value.length &&
     nextValue.every(
       (item, index) =>
-        item.id === props.value[index]?.id &&
-        item.enabled === props.value[index]?.enabled,
+        item.ruleId === props.value[index]?.ruleId &&
+        item.status === props.value[index]?.status,
     );
 
   // 标签变化后默认启用全部适用规则，相同结果不重复同步以避免父子组件循环更新。
@@ -103,9 +111,9 @@ watch(applicableRules, (rules) => {
           </a-checkbox>
 
           <div class="m-l-12">
-            <strong>{{ rule.name }}</strong>
-            <p class="font-xs" :title="rule.description">
-              {{ rule.description }}
+            <strong>{{ rule.ruleName }}</strong>
+            <p class="font-xs" :title="getRuleDescription(rule)">
+              {{ getRuleDescription(rule) }}
             </p>
           </div>
         </div>
@@ -138,6 +146,7 @@ watch(applicableRules, (rules) => {
 .srs-card p {
   display: -webkit-box;
   overflow: hidden;
+  margin: 0;
   color: var(--dm-text-3);
   height: 2.4em;
   line-height: 1.2;

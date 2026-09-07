@@ -15,6 +15,7 @@ import type {
   CreateAnnotationTypeForm,
   EditableAnnotationType,
 } from "./components/CreateAnnotationTypeModal.vue";
+import { useAnnotationTypeStore } from "@/stores/annotation-type";
 
 const { t } = useI18n();
 const createAnnotationTypeModalOpen = ref(false);
@@ -22,7 +23,7 @@ const editAnnotationTypeModalOpen = ref(false);
 const editingAnnotationType = ref<EditableAnnotationType | null>(null);
 const designers = ref<AnnotationDesigner[]>([]);
 const designersLoading = ref(false);
-const annotationTypeRefreshKey = ref(0);
+const annotationTypeStore = useAnnotationTypeStore();
 const submitting = ref(false);
 
 /** 加载启用的标注设计器，供只读卡片和标注类型表单共同使用。 */
@@ -41,7 +42,9 @@ async function loadDesigners(): Promise<void> {
 onMounted(loadDesigners);
 
 /** 将新建表单转换为接口参数，成功后刷新列表并提示结果。 */
-async function handleCreateAnnotationType(form: CreateAnnotationTypeForm): Promise<void> {
+async function handleCreateAnnotationType(
+  form: CreateAnnotationTypeForm,
+): Promise<void> {
   submitting.value = true;
   try {
     await createAnnotationTypeApi({
@@ -52,7 +55,7 @@ async function handleCreateAnnotationType(form: CreateAnnotationTypeForm): Promi
     });
     message.success(t("developmentConfig.annotationType.feedback.created"));
     createAnnotationTypeModalOpen.value = false;
-    annotationTypeRefreshKey.value += 1;
+    await annotationTypeStore.refresh();
   } catch (error: unknown) {
     message.error(
       error instanceof Error && error.message
@@ -71,7 +74,9 @@ function handleOpenEditAnnotationType(record: EditableAnnotationType): void {
 }
 
 /** 将编辑表单提交到接口，成功后关闭弹窗并刷新列表。 */
-async function handleEditAnnotationType(form: CreateAnnotationTypeForm): Promise<void> {
+async function handleEditAnnotationType(
+  form: CreateAnnotationTypeForm,
+): Promise<void> {
   if (!editingAnnotationType.value) return;
   submitting.value = true;
   try {
@@ -84,7 +89,7 @@ async function handleEditAnnotationType(form: CreateAnnotationTypeForm): Promise
     message.success(t("developmentConfig.annotationType.feedback.updated"));
     editAnnotationTypeModalOpen.value = false;
     editingAnnotationType.value = null;
-    annotationTypeRefreshKey.value += 1;
+    await annotationTypeStore.refresh();
   } catch (error: unknown) {
     message.error(
       error instanceof Error && error.message
@@ -100,9 +105,11 @@ async function handleEditAnnotationType(form: CreateAnnotationTypeForm): Promise
 <template>
   <div class="development-config-page">
     <!-- 页面头部只说明开发配置的用途，业务区域在后续需求中实现。 -->
-    <AnnotationDesignerPanel :designers="designers" :loading="designersLoading" />
+    <AnnotationDesignerPanel
+      :designers="designers"
+      :loading="designersLoading"
+    />
     <AnnotationTypeTable
-      :refresh-key="annotationTypeRefreshKey"
       @create="createAnnotationTypeModalOpen = true"
       @edit="handleOpenEditAnnotationType"
     />

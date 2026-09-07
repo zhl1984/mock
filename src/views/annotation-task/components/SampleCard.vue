@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { CheckOutlined, ExclamationOutlined } from "@ant-design/icons-vue";
 
 import type { AnnotationTaskSample } from "../types";
 import { getSampleIssueClass } from "../utils";
@@ -21,6 +22,20 @@ const { t } = useI18n();
 const hasIssue = computed(
   () => props.sample.issueLevel !== "none" && props.sample.issueCount > 0,
 );
+const isPassed = computed(() => props.sample.issueLevel === "none");
+const issueLevelText = computed(() =>
+  props.sample.issueLevel === "none"
+    ? t("annotationTask.detail.issue.none")
+    : t(`annotationTask.detail.issue.${props.sample.issueLevel}`),
+);
+const sampleCardStatusClass = computed(() => {
+  const statusClassMap: Record<AnnotationTaskSample["issueLevel"], string> = {
+    none: "annotation-sample-card--none",
+    mustFix: "annotation-sample-card--must-fix",
+    suggestion: "annotation-sample-card--suggestion",
+  };
+  return statusClassMap[props.sample.issueLevel];
+});
 
 const popoverOverlayStyle = {
   padding: "0",
@@ -84,28 +99,37 @@ function getIssueLevel(handling: string) {
       </div>
     </template>
     <a-card
-      :hoverable="hasIssue"
-      size="small"
+      :hoverable="true"
       :class="[
         'annotation-sample-card',
         { 'annotation-sample-card--compact': compact },
-        getSampleIssueClass(sample.issueLevel),
+        compact
+          ? getSampleIssueClass(sample.issueLevel)
+          : sampleCardStatusClass,
       ]"
       @click="handleOpen"
     >
-      <div class="annotation-sample-card-line">
-        <template v-if="!compact">
-          <span class="annotation-sample-card-code">{{ sample.code }}</span>
-          <span class="annotation-sample-card-name">{{ sample.name }}</span>
-        </template>
-        <span v-else class="annotation-sample-card-name">{{
-          sample.name
-        }}</span>
+      <template v-if="!compact">
+        <div class="annotation-sample-card-status-icon" aria-hidden="true">
+          <CheckOutlined v-if="isPassed" />
+          <ExclamationOutlined v-else />
+        </div>
+        <div class="annotation-sample-card-code">{{ sample.code }}</div>
+        <div class="annotation-sample-card-name">{{ sample.name }}</div>
         <a-tag
-          v-if="!compact && sample.issueLevel !== 'none'"
-          :color="sample.issueLevel === 'mustFix' ? 'error' : 'warning'"
-          >{{ t(`annotationTask.detail.issue.${sample.issueLevel}`) }}</a-tag
+          class="annotation-sample-card-status"
+          :color="
+            sample.issueLevel === 'none'
+              ? 'success'
+              : sample.issueLevel === 'mustFix'
+                ? 'error'
+                : 'warning'
+          "
+          >{{ issueLevelText }}</a-tag
         >
+      </template>
+      <div v-else class="annotation-sample-card-line">
+        <span class="annotation-sample-card-name">{{ sample.name }}</span>
       </div>
     </a-card>
   </a-popover>
@@ -113,27 +137,118 @@ function getIssueLevel(handling: string) {
 
 <style scoped lang="less">
 .annotation-sample-card {
+  position: relative;
   cursor: pointer;
+  min-height: 148px;
   border: 1px solid var(--dm-border-2);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    background-color 0.2s;
+}
+.annotation-sample-card:hover {
+  border-color: var(--dm-text-3);
+  background: var(--dm-fill-3);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
 }
 .annotation-sample-card :deep(.ant-card-body) {
-  min-height: 0;
-  padding: 8px 16px;
+  display: flex;
+  min-height: 148px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
 }
 .annotation-sample-card--compact {
   display: inline-block;
   width: auto;
+  min-height: 0;
   box-shadow: none;
 }
 .annotation-sample-card--compact :deep(.ant-card-body) {
+  display: block;
+  min-height: 0;
   padding: 2px 8px;
+}
+.annotation-sample-card--none {
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+}
+.annotation-sample-card--none:hover {
+  border-color: var(--dm-text-3);
+  background: var(--dm-fill-3);
+}
+.annotation-sample-card--must-fix {
+  border-color: var(--dm-error-border);
+  background: var(--dm-error-bg);
+}
+.annotation-sample-card--must-fix:hover {
+  border-color: var(--dm-error);
+  background: var(--dm-error-bg);
+}
+.annotation-sample-card--suggestion {
+  border-color: var(--dm-warning-border);
+  background: var(--dm-warning-bg);
+}
+.annotation-sample-card--suggestion:hover {
+  border-color: var(--dm-warning);
+  background: var(--dm-warning-bg);
+}
+.annotation-sample-card-status-icon {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 72%);
+  color: var(--dm-success);
+  font-size: 14px;
+}
+.annotation-sample-card--must-fix .annotation-sample-card-status-icon,
+.annotation-sample-card--suggestion .annotation-sample-card-status-icon {
+  color: var(--dm-error);
+}
+.annotation-sample-card--suggestion .annotation-sample-card-status-icon {
+  color: var(--dm-warning);
+}
+.annotation-sample-card-code {
+  color: var(--dm-text-3);
+  font-size: 0.12rem;
+  line-height: 1.4;
+}
+.annotation-sample-card-name {
+  width: 100%;
+  margin-top: 12px;
+  overflow: hidden;
+  color: var(--dm-text);
+  font-size: 0.18rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.annotation-sample-card-status {
+  margin-top: auto;
+  margin-inline-end: 0;
+  font-size: 0.12rem;
 }
 .annotation-task-sample--must-fix {
   border-color: var(--dm-error-border);
   background: var(--dm-error-bg);
 }
+.annotation-task-sample--must-fix:hover {
+  border-color: var(--dm-error);
+  background: var(--dm-error-bg);
+}
 .annotation-task-sample--suggestion {
   border-color: var(--dm-warning-border);
+  background: var(--dm-warning-bg);
+}
+.annotation-task-sample--suggestion:hover {
+  border-color: var(--dm-warning);
   background: var(--dm-warning-bg);
 }
 .annotation-sample-card--compact.annotation-task-sample--must-fix {
@@ -150,22 +265,10 @@ function getIssueLevel(handling: string) {
   gap: 8px;
   min-width: 0;
 }
-.annotation-sample-card-code {
-  flex: 0 0 auto;
-  color: var(--dm-text-3);
-  font-size: 0.11rem;
-}
-.annotation-sample-card-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dm-text);
-  font-size: 0.13rem;
-  font-weight: 600;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .annotation-sample-card--compact .annotation-sample-card-name {
+  margin-top: 0;
+  min-width: 0;
+  font-size: 0.13rem;
   color: var(--dm-primary);
   font-weight: 400;
 }
