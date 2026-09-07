@@ -138,7 +138,7 @@ async function submit() {
     await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
-      platform: isAdmin ? 1 : undefined,
+      platform: isAdmin ? 2 : 1,
     });
 
     message.success(t("login.feedback.success"));

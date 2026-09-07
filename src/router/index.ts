@@ -259,7 +259,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/merchant-management",
     name: "merchant-management",
-    component: notFoundComponent,
+    component: () => import("@/views/merchant-management/index.vue"),
     meta: {
       layout: "main",
       menu: true,
