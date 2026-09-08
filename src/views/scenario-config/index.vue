@@ -35,6 +35,7 @@ const keyword = ref("");
 const modalOpen = ref(false);
 const detailLoading = ref(false);
 
+/** 解析场景扩展按钮，并将开发配置入口置于首位。 */
 const scenarioButtons = computed(() => {
   const scenarioMenu = userStore.menus
     .flatMap((group) => group.children)
@@ -57,7 +58,14 @@ const scenarioButtons = computed(() => {
           : button.menuName,
       };
     })
-    .filter((button) => button.path);
+    .filter((button) => button.path)
+    .sort((left, right) => {
+      // 开发配置入口是首要的扩展操作，应优先展示。
+      const leftPriority = left.permissionKey === "development-config" ? 0 : 1;
+      const rightPriority =
+        right.permissionKey === "development-config" ? 0 : 1;
+      return leftPriority - rightPriority;
+    });
 });
 
 /** 跳转到场景配置菜单授权的扩展功能页面。 */
@@ -114,7 +122,7 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
   },
 ]);
 
-/** Formats related names for compact table display. */
+/** 格式化关联名称，以便在表格中紧凑展示。 */
 function formatNames(
   items: readonly { labelName?: string; name?: string }[],
 ): string {
@@ -126,7 +134,7 @@ function formatNames(
   );
 }
 
-/** Resets pagination after the visible search criteria changes. */
+/** 根据搜索条件过滤场景列表。 */
 /** 打开新增场景弹窗。 */
 function handleCreate(): void {
   modalMode.value = "create";
