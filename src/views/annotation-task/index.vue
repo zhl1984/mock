@@ -354,7 +354,7 @@ onMounted(() => {
 }
 
 .annotation-task-content {
-  border: 1px solid var(--dm-border-2);
+  border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
@@ -379,12 +379,16 @@ onMounted(() => {
 .annotation-task-stat-card {
   box-sizing: border-box;
   height: 108px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 .annotation-task-stat-card :deep(.ant-card-body) {
-  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 0 18px;
 }
 .annotation-task-stat-label {
   color: var(--dm-text-2);

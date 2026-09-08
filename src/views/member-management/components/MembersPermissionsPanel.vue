@@ -306,7 +306,9 @@ function handleDetail(member: MemberRecord): void {
   transform: translateY(-1px);
 }
 .role-card.active {
-  outline: 1px solid #a5b7f5;
+  box-shadow:
+    0 1px 4px rgb(15 23 42 / 3%),
+    inset 0 0 0 1px #a5b7f5;
 }
 .role-card :deep(.ant-card-body) {
   min-height: 142px;
