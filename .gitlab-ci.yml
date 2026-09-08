@@ -109,10 +109,7 @@ validate-release-ci:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
-    - if: '$CI_COMMIT_BRANCH'
-      when: on_success
-    - when: never
-
+    - when: on_success
 variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
