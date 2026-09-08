@@ -6,7 +6,7 @@ interface WatermarkProps {
 }
 
 withDefaults(defineProps<WatermarkProps>(), {
-  text: "顺昌标注平台",
+  text: "顺昌智能数据生产平台",
 });
 
 const watermarkItems = Array.from({ length: 24 }, (_, index) => index);
