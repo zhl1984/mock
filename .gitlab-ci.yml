@@ -10,26 +10,32 @@ validate-release-ci:
       echo "validate-release-ci: branch=$BRANCH"
       fail() { echo "ERROR: $*"; exit 1; }
 
+      # Detect MR target inside mr-validate job only (ignore this job's own script text).
+      mr_target_is() {
+        local want="$1"
+        awk -v want="$want" '
+          /^mr-validate:[[:space:]]*$/ {in_job=1; next}
+          /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
+          in_job && $0 ~ ("CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"" want "\"") {found=1}
+          END {exit found ? 0 : 1}
+        ' "$FILE"
+      }
+
       case "$BRANCH" in
         test)
-          if grep -F 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"' "$FILE" >/dev/null; then
-            fail "test branch CI still has MR target=dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
+          if mr_target_is dev; then
+            fail "test branch mr-validate still targets dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
+          fi
+          if ! mr_target_is test; then
+            fail "test branch mr-validate missing target=test"
           fi
           if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
             fail "test branch CI missing test-$IMAGE_TAG image tagging/push"
           fi
-          if grep -F ':dev-$IMAGE_TAG' "$FILE" >/dev/null && ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
-            fail "test branch CI only has dev-$IMAGE_TAG"
-          fi
-          if grep -F 'AUTO_DEPLOY_DEV' "$FILE" >/dev/null \
-            && ! grep -E 'deploy-test|AUTO_DEPLOY_TEST|CI_COMMIT_BRANCH == "test"' "$FILE" >/dev/null; then
-            fail "test branch deploy rules look like dev (AUTO_DEPLOY_DEV) without test conditions"
-          fi
           ;;
         dev)
-          if grep -F 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "test"' "$FILE" >/dev/null \
-            && ! grep -F 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"' "$FILE" >/dev/null; then
-            fail "dev branch CI MR target is test only"
+          if mr_target_is test && ! mr_target_is dev; then
+            fail "dev branch mr-validate targets test only"
           fi
           ;;
         master|main)
