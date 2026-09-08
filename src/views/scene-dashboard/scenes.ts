@@ -60,7 +60,7 @@ export const industryScenes: IndustryScene[] = [
   {
     key: "medical-imaging",
     title: "医学影像",
-    kicker: "专业场景",
+    kicker: "行业场景",
     description:
       "面向 CT、MRI、X-Ray 与 DICOM 影像，提供病灶检测、器官分割、结构化诊断及多级专家审核能力。",
     image: medicalImagingImage,
