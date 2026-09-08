@@ -1137,6 +1137,38 @@
       createSuccess: "项目创建成功",
     },
   },
+  qualityTask: {
+    searchPlaceholder: "搜索质检任务名称",
+    summary: {
+      total: "全部",
+      qualityChecking: "质检中",
+      reworking: "返修中",
+      completed: "已完成",
+    },
+    status: {
+      qualityChecking: "质检中",
+      reworking: "返修中",
+      completed: "已完成",
+    },
+    table: {
+      title: "任务列表",
+      name: "任务名称",
+      status: "任务状态",
+      inspector: "处理人",
+      sampleCount: "样本数量",
+      deadline: "截止时间",
+      actions: "操作栏",
+    },
+    actions: { view: "查看详情" },
+    feedback: {
+      loadFailed: "质检任务加载失败",
+      listEmpty: "质检任务列表为空",
+      invalidList: "质检任务列表数据异常",
+      detailEmpty: "质检任务详情为空",
+      submitEmpty: "质检结果提交失败",
+      detailPending: "质检任务详情暂未开放",
+    },
+  },
   merchantManagement: {
     searchPlaceholder: "请输入商户名称",
     table: {

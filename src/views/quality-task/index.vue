@@ -1,0 +1,275 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { message, Tag } from "ant-design-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
+import DmAppTable from "@/components/Table/index.vue";
+import type { DmTableColumn } from "@/components/Table/types";
+import { getQualityTaskListApi } from "@/api/quality-task";
+import type {
+  QualityTask,
+  QualityTaskStatus,
+  QualityTaskStatistics,
+} from "./types";
+import { getQualityTaskStatusTagStyle } from "./utils";
+
+const { t } = useI18n();
+const loading = ref(false);
+const searchInput = ref("");
+const keyword = ref("");
+const status = ref<QualityTaskStatus | "all">("all");
+const tableData = ref<QualityTask[]>([]);
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const stats = ref<QualityTaskStatistics>({
+  total: 0,
+  qualityChecking: 0,
+  reworking: 0,
+  completed: 0,
+});
+
+const cards = computed(() => [
+  {
+    key: "total",
+    label: t("qualityTask.summary.total"),
+    value: stats.value.total,
+    className: "qt-card--all",
+  },
+  {
+    key: "qualityChecking",
+    label: t("qualityTask.summary.qualityChecking"),
+    value: stats.value.qualityChecking,
+    className: "qt-card--checking",
+  },
+  {
+    key: "reworking",
+    label: t("qualityTask.summary.reworking"),
+    value: stats.value.reworking,
+    className: "qt-card--reworking",
+  },
+  {
+    key: "completed",
+    label: t("qualityTask.summary.completed"),
+    value: stats.value.completed,
+    className: "qt-card--completed",
+  },
+]);
+const columns = computed<DmTableColumn<QualityTask>[]>(() => [
+  {
+    title: t("qualityTask.table.name"),
+    dataIndex: "displayName",
+    key: "displayName",
+    className: "font-bold",
+    width: 320,
+    fixed: "left",
+  },
+  {
+    title: t("qualityTask.table.status"),
+    dataIndex: "status",
+    key: "status",
+    width: 160,
+  },
+  {
+    title: t("qualityTask.table.inspector"),
+    dataIndex: "inspectorName",
+    key: "inspectorName",
+    width: 160,
+  },
+  {
+    title: t("qualityTask.table.sampleCount"),
+    dataIndex: "sampleCount",
+    key: "sampleCount",
+    width: 140,
+  },
+  {
+    title: t("qualityTask.table.deadline"),
+    dataIndex: "deadlineAt",
+    key: "deadlineAt",
+    width: 180,
+  },
+  {
+    title: t("qualityTask.table.actions"),
+    key: "actions",
+    className: "table-actions-cell",
+    width: 120,
+    fixed: "right",
+  },
+]);
+const statusLabels = computed<Record<QualityTaskStatus, string>>(() => ({
+  qualityChecking: t("qualityTask.status.qualityChecking"),
+  reworking: t("qualityTask.status.reworking"),
+  completed: t("qualityTask.status.completed"),
+}));
+
+/** 根据任务状态返回当前语言的展示文案，确保模板索引使用受限的状态联合类型。 */
+function getQualityTaskStatusLabel(taskStatus: QualityTaskStatus): string {
+  return statusLabels.value[taskStatus];
+}
+
+/** 加载质检任务列表及统计数据。 */
+async function loadList() {
+  loading.value = true;
+  try {
+    const result = await getQualityTaskListApi({
+      keyword: keyword.value,
+      status: status.value,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    tableData.value = result.list;
+    pagination.total = result.total;
+    stats.value = result.statistics;
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("qualityTask.feedback.loadFailed"),
+    );
+  } finally {
+    loading.value = false;
+  }
+}
+/** 搜索任务并回到第一页。 */
+function handleSearch() {
+  const nextKeyword = searchInput.value.trim();
+  if (nextKeyword === keyword.value) return;
+  keyword.value = nextKeyword;
+  pagination.current = 1;
+  void loadList();
+}
+/** 处理服务端分页变化。 */
+function handleTableFilter(payload: {
+  action?: string;
+  pagination?: { current?: number; pageSize?: number };
+}) {
+  if (payload.action === "paginate" && payload.pagination) {
+    pagination.current = payload.pagination.current ?? 1;
+    pagination.pageSize = payload.pagination.pageSize ?? 10;
+    void loadList();
+  }
+}
+/** 提示详情能力尚未纳入本期开发范围。 */
+function handleView(_task: QualityTask) {
+  message.info(t("qualityTask.feedback.detailPending"));
+}
+onMounted(loadList);
+</script>
+
+<template>
+  <div class="quality-task-page">
+    <section class="quality-task-overview">
+      <div class="quality-task-statistics">
+        <a-card
+          v-for="card in cards"
+          :key="card.key"
+          :bordered="false"
+          class="quality-task-stat-card"
+        >
+          <div class="quality-task-stat-label">{{ card.label }}</div>
+          <div class="quality-task-stat-value">{{ card.value }}</div>
+        </a-card>
+      </div>
+    </section>
+    <section class="quality-task-list">
+      <DmAppTable
+        row-key="id"
+        :table-title="t('qualityTask.table.title')"
+        :columns="columns"
+        :data-source="tableData"
+        mode="service"
+        :loading="loading"
+        :scroll="{ x: 1080 }"
+        :pagination="pagination"
+        @filter="handleTableFilter"
+      >
+        <template #titleTool
+          ><a-input
+            v-model:value="searchInput"
+            class="quality-task-search"
+            :placeholder="t('qualityTask.searchPlaceholder')"
+            allow-clear
+            size="large"
+            @press-enter="handleSearch"
+            @blur="handleSearch"
+            ><template #prefix><SearchOutlined /></template></a-input
+        ></template>
+        <template #bodyCell="{ column, record }"
+          ><template v-if="column.key === 'status'"
+            ><Tag :style="getQualityTaskStatusTagStyle(record.status)">{{
+              getQualityTaskStatusLabel(record.status)
+            }}</Tag></template
+          ><template v-else-if="column.key === 'deadlineAt'">{{
+            record.deadlineAt || "-"
+          }}</template
+          ><template v-else-if="column.key === 'actions'"
+            ><a-button type="link" size="small" @click="handleView(record)">{{
+              t("qualityTask.actions.view")
+            }}</a-button></template
+          ></template
+        >
+      </DmAppTable>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.quality-task-page {
+  display: flex;
+  flex-direction: column;
+  background: var(--dm-bg-layout);
+  overflow: hidden;
+}
+.quality-task-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 12px;
+  background: var(--dm-bg-container);
+  border-radius: 10px;
+}
+.quality-task-overview {
+  border: 0;
+  background: transparent;
+}
+.quality-task-statistics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.quality-task-stat-card {
+  box-sizing: border-box;
+  height: 108px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dm-bg-container);
+  padding: 0;
+}
+.quality-task-stat-card :deep(.ant-card-body) {
+  padding: 16px 18px;
+}
+.quality-task-stat-label {
+  display: block;
+  color: var(--dm-text-2);
+  font-size: 0.13rem;
+  font-weight: 600;
+}
+.quality-task-stat-value {
+  display: block;
+  margin-top: 8px;
+  color: var(--dm-text);
+  font-size: 0.28rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.quality-task-list {
+  flex: 1;
+  overflow: hidden;
+  height: 100%;
+  margin-top: 16px;
+  padding: 20px;
+  background: var(--dm-bg-container);
+  border-radius: 12px;
+}
+.quality-task-search {
+  width: min(280px, 100%);
+}
+</style>

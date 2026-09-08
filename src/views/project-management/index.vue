@@ -406,7 +406,7 @@ onMounted(initializePage);
   flex: 1;
   overflow: hidden;
   height: 100%;
-  margin-top: 20px;
+  margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
   border-radius: 12px;

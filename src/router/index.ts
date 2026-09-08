@@ -108,11 +108,11 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/quality-task",
     name: "quality-task",
-    component: notFoundComponent,
+    component: () => import("@/views/quality-task/index.vue"),
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.qualityTask",
       groupKey: "navigation.groups.production",
