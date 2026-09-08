@@ -247,6 +247,10 @@ onMounted(loadList);
   border-radius: 8px;
   background: var(--dm-bg-container);
   padding: 0;
+  box-shadow: none;
+}
+.quality-task-stat-card.ant-card {
+  box-shadow: none !important;
 }
 .quality-task-stat-card :deep(.ant-card-body) {
   display: flex;
