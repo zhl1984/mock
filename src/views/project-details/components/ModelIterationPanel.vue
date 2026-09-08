@@ -54,7 +54,7 @@ const option = computed<EChartsOption>(() => ({
     type: "value",
     min: 70,
     max: 80,
-    axisLabel: { formatter: "{value}%" },
+    axisLabel: { formatter: "{value}" },
   },
   series: [
     {

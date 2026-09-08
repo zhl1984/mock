@@ -116,8 +116,8 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
   },
   {
     title: t("projectManagement.table.memberCount"),
-    dataIndex: "projectId",
-    key: "projectId",
+    dataIndex: "memberCount",
+    key: "memberCount",
     width: 96,
     align: "right",
     customCell: () => ({ class: "project-table-number-cell" }),
