@@ -1182,7 +1182,7 @@
       actions: "操作栏",
     },
     actions: {
-      view: "查看详情",
+      view: "查看",
       back: "返回任务列表",
       workbench: "进入工作台",
       pass: "通过",
