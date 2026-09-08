@@ -12,11 +12,15 @@
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # test/master/main：即使有开放 MR，也必须跑分支流水线（build + 点播放部署）
+    - if: '$CI_COMMIT_BRANCH =~ /^(test|master|main)$/'
+    # 其它分支：有开放 MR 时跳过 push 流水线，避免与 MR 流水线重复
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
+
 # MR 校验
 mr-validate:
   stage: test
