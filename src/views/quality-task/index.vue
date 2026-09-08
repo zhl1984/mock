@@ -229,7 +229,7 @@ onMounted(loadList);
   gap: 12px;
   padding: 12px;
   background: var(--dm-bg-container);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .quality-task-overview {
   border: 0;
@@ -244,12 +244,16 @@ onMounted(loadList);
   box-sizing: border-box;
   height: 108px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
   padding: 0;
 }
 .quality-task-stat-card :deep(.ant-card-body) {
-  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 0 18px;
 }
 .quality-task-stat-label {
   display: block;
@@ -272,7 +276,7 @@ onMounted(loadList);
   margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .quality-task-search {
   width: min(280px, 100%);

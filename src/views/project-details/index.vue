@@ -283,9 +283,12 @@ onMounted(() => void loadPage());
 
 .summary-card {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   height: 108px;
-  padding: 18px 16px;
-  border: 1px solid var(--dm-border-2);
+  padding: 16px;
+  border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
