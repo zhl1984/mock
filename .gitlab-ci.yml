@@ -1,55 +1,3 @@
-validate-release-ci:
-  stage: test
-  tags:
-    - build
-  script:
-    - |
-      set -eu
-      BRANCH="${CI_COMMIT_BRANCH:-unknown}"
-      FILE=".gitlab-ci.yml"
-      echo "validate-release-ci: branch=$BRANCH"
-      fail() { echo "ERROR: $*"; exit 1; }
-
-      # Detect MR target inside mr-validate job only (ignore this job's own script text).
-      mr_target_is() {
-        local want="$1"
-        awk -v want="$want" '
-          /^mr-validate:[[:space:]]*$/ {in_job=1; next}
-          /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
-          in_job && $0 ~ ("CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"" want "\"") {found=1}
-          END {exit found ? 0 : 1}
-        ' "$FILE"
-      }
-
-      case "$BRANCH" in
-        test)
-          if mr_target_is dev; then
-            fail "test branch mr-validate still targets dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
-          fi
-          if ! mr_target_is test; then
-            fail "test branch mr-validate missing target=test"
-          fi
-          if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
-            fail "test branch CI missing test-$IMAGE_TAG image tagging/push"
-          fi
-          ;;
-        dev)
-          if mr_target_is test && ! mr_target_is dev; then
-            fail "dev branch mr-validate targets test only"
-          fi
-          ;;
-        master|main)
-          true
-          ;;
-      esac
-      echo "validate-release-ci OK"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: never
-    - if: '$CI_COMMIT_BRANCH'
-      when: on_success
-    - when: never
-
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -167,3 +115,57 @@ deploy-830-management:
     - when: never
   environment:
     name: dev
+validate-release-ci:
+  stage: test
+  tags:
+    - build
+  script:
+    - |
+      set -eu
+      BRANCH="${CI_COMMIT_BRANCH:-unknown}"
+      FILE=".gitlab-ci.yml"
+      echo "validate-release-ci: branch=$BRANCH"
+      fail() { echo "ERROR: $*"; exit 1; }
+
+      mr_target_is() {
+        local want="$1"
+          awk -v want="$want" '
+          /^mr-validate:[[:space:]]*$/ {in_job=1; next}
+          /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
+          in_job {
+            needle = sprintf("CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"%s\"", want)
+            if (index($0, needle)) found=1
+          }
+          END {exit found ? 0 : 1}
+        ' "$FILE"
+      }
+
+      case "$BRANCH" in
+        test)
+          if mr_target_is dev; then
+            fail "test branch mr-validate still targets dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
+          fi
+          if ! mr_target_is test; then
+            fail "test branch mr-validate missing target=test"
+          fi
+          if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "test branch CI missing test-$IMAGE_TAG image tagging/push"
+          fi
+          ;;
+        dev)
+          if mr_target_is test && ! mr_target_is dev; then
+            fail "dev branch mr-validate targets test only"
+          fi
+          ;;
+        master|main)
+          true
+          ;;
+      esac
+      echo "validate-release-ci OK"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+      when: on_success
+    - when: never
+
