@@ -40,7 +40,7 @@ validate-release-ci:
   stage: test
   tags:
     - build
-  # 分支配置自检：防止 dev→test 合并时误用 dev 的 CI
+  # 分支配置自检：防 CI 被盖坏；各环境必须带对镜像前缀与 --push
   script:
     - |
       set -eu
@@ -66,11 +66,17 @@ validate-release-ci:
           if ! mr_target_is test; then
             fail "test branch mr-validate missing target=test"
           fi
+          if ! grep -F 'BRANCH_ROLE: test' "$FILE" >/dev/null; then
+            fail "test branch CI missing header BRANCH_ROLE: test"
+          fi
           if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
             fail "test branch CI missing test-$IMAGE_TAG"
           fi
-          if ! grep -F 'BRANCH_ROLE: test' "$FILE" >/dev/null; then
-            fail "test branch CI missing header BRANCH_ROLE: test"
+          if ! grep -E -- '--push' "$FILE" >/dev/null; then
+            fail "test branch CI missing --push (images must be pushed to registry)"
+          fi
+          if grep -E '^(build-prod|deploy-prod)' "$FILE" >/dev/null; then
+            fail "test branch must not keep build-prod/deploy-prod jobs (prod only on master/main)"
           fi
           ;;
         dev)
@@ -80,10 +86,19 @@ validate-release-ci:
           if ! grep -F 'BRANCH_ROLE: dev' "$FILE" >/dev/null; then
             fail "dev branch CI missing header BRANCH_ROLE: dev"
           fi
+          if ! grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "dev branch CI missing dev-$IMAGE_TAG"
+          fi
           ;;
         master|main)
           if ! grep -E 'BRANCH_ROLE: (master|main)' "$FILE" >/dev/null; then
             fail "prod branch CI missing header BRANCH_ROLE"
+          fi
+          if ! grep -F 'prod-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "prod branch CI missing prod-$IMAGE_TAG"
+          fi
+          if ! grep -E -- '--push' "$FILE" >/dev/null; then
+            fail "prod branch CI missing --push"
           fi
           ;;
       esac
@@ -94,7 +109,7 @@ validate-release-ci:
     - if: '$CI_COMMIT_BRANCH'
       when: on_success
     - when: never
-# 全局变量
+
 variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
