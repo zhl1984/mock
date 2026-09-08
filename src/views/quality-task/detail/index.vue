@@ -193,6 +193,11 @@ function getValidationResultText(result: string): string {
   return resultMap[result] ?? result;
 }
 
+/** 质检记录结果：PASS 视为通过，其余一律未通过。 */
+function isQualityRecordPassed(result?: string): boolean {
+  return (result ?? "").toUpperCase() === "PASS";
+}
+
 /** 将质检记录映射为页面结构，展示提交人、质检人和问题样本。 */
 function mapQualityRecords(
   result: QualityTaskQualityRecordResult,
@@ -598,8 +603,14 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                   }}</span
                 >
                 <Tag
-                  :color="record.result === 'passed' ? 'success' : 'error'"
-                  >{{ t(`qualityTask.detail.${record.result}`) }}</Tag
+                  :color="
+                    isQualityRecordPassed(record.result) ? 'success' : 'error'
+                  "
+                  >{{
+                    isQualityRecordPassed(record.result)
+                      ? t("qualityTask.detail.pass")
+                      : t("qualityTask.detail.fail")
+                  }}</Tag
                 >
               </div>
               <div class="quality-task-quality-samples">

@@ -21,7 +21,7 @@ export interface MemberForm {
   responsibility: string;
 }
 
-type MemberModalMode = "create" | "detail";
+type MemberModalMode = "create" | "edit" | "detail";
 
 const props = withDefaults(
   defineProps<{
@@ -51,6 +51,16 @@ const form = reactive<MemberForm>({
   responsibility: "",
 });
 const isDetail = computed(() => props.mode === "detail");
+const isEdit = computed(() => props.mode === "edit");
+/** 创建和编辑模式允许修改表单字段，详情模式只读。 */
+const isEditable = computed(() => props.mode !== "detail");
+/** 密码仅在创建时必填，编辑时留空表示沿用原密码。 */
+const isPasswordEditable = computed(() => props.mode === "create");
+const formHeaderMode = computed(() => {
+  if (isDetail.value) return "read";
+  if (isEdit.value) return "update";
+  return "create";
+});
 const roleOptions = computed(() =>
   roleList.value.map((role) => ({
     value:
@@ -71,7 +81,7 @@ const selectedGroup = computed<string | undefined>(
 );
 /** 系统管理员和项目经理不能归属工作分组，其余角色可以选择。 */
 const groupDisabled = computed(
-  () => isDetail.value || form.role === "admin" || form.role === "manager",
+  () => !isEditable.value || form.role === "admin" || form.role === "manager",
 );
 
 /** 将成员数据映射为表单展示值，详情模式使用接口职责说明和掩码密码。 */
@@ -118,7 +128,7 @@ watch(
   () => [props.open, props.member, props.defaultRole] as const,
   ([open, member]) => {
     if (open) {
-      fillForm(isDetail.value ? member : null);
+      fillForm(isDetail.value || isEdit.value ? member : null);
       void loadLookups();
     }
   },
@@ -129,7 +139,7 @@ watch(
 watch(
   () => form.role,
   () => {
-    if (!isDetail.value && groupDisabled.value) form.group = "";
+    if (isEditable.value && groupDisabled.value) form.group = "";
   },
 );
 
@@ -165,19 +175,23 @@ function handleGroupChange(value: string | undefined): void {
     @cancel="handleClose"
   >
     <template #title>
-      <DmAppFormHeader :mode="isDetail ? 'read' : 'create'">
+      <DmAppFormHeader :mode="formHeaderMode">
         <template #title>{{
           t(
             isDetail
               ? "memberManagement.detailModal.title"
-              : "memberManagement.modal.title",
+              : isEdit
+                ? "memberManagement.modal.editTitle"
+                : "memberManagement.modal.title",
           )
         }}</template>
         <template #subtitle>{{
           t(
             isDetail
               ? "memberManagement.detailModal.description"
-              : "memberManagement.modal.description",
+              : isEdit
+                ? "memberManagement.modal.editDescription"
+                : "memberManagement.modal.description",
           )
         }}</template>
       </DmAppFormHeader>
@@ -188,7 +202,7 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.name')"
         name="name"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -200,7 +214,7 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.name"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.namePlaceholder')"
         />
       </a-form-item>
@@ -208,7 +222,7 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.account')"
         name="account"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -220,14 +234,14 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.account"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.accountPlaceholder')"
         />
       </a-form-item>
       <a-form-item :label="t('memberManagement.modal.phone')" name="phone">
         <a-input
           v-model:value="form.phone"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.phonePlaceholder')"
         />
       </a-form-item>
@@ -235,7 +249,7 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.email')"
         name="email"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -247,7 +261,7 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.email"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           placeholder="name@example.com"
         />
       </a-form-item>
@@ -255,20 +269,20 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.password')"
         name="password"
         :rules="
-          isDetail
-            ? undefined
-            : [
+          isPasswordEditable
+            ? [
                 {
                   required: true,
                   min: 8,
                   message: t('memberManagement.modal.requiredPassword'),
                 },
               ]
+            : undefined
         "
       >
         <a-input-password
           v-model:value="form.password"
-          :disabled="isDetail"
+          :disabled="!isPasswordEditable"
           autocomplete="new-password"
           :placeholder="t('memberManagement.modal.passwordPlaceholder')"
         />
@@ -295,7 +309,7 @@ function handleGroupChange(value: string | undefined): void {
         name="role"
         class="form-full"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -307,7 +321,7 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-select
           v-model:value="form.role"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :options="roleOptions"
           class="full-width"
         />
@@ -319,7 +333,7 @@ function handleGroupChange(value: string | undefined): void {
         <a-textarea
           v-model:value="form.responsibility"
           :rows="4"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.responsibilityPlaceholder')"
         />
       </a-form-item>
@@ -334,7 +348,11 @@ function handleGroupChange(value: string | undefined): void {
           t("memberManagement.modal.cancel")
         }}</a-button>
         <a-button type="primary" @click="handleSubmit">{{
-          t("memberManagement.modal.confirm")
+          t(
+            isEdit
+              ? "memberManagement.modal.save"
+              : "memberManagement.modal.confirm",
+          )
         }}</a-button>
       </template>
     </template>

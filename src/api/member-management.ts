@@ -16,12 +16,16 @@ export interface MemberListParams {
   pageNo?: number;
   pageSize?: number;
   roleId?: number;
+  sortField?: string;
+  sortOrder?: "ascend" | "descend";
 }
 
 export interface MemberRecordDto {
+  createdAt?: string;
   email: string;
   id: number;
   jobDescription?: string;
+  lastLoginAt?: string;
   loginName: string;
   phone: string;
   roleCode: MemberRoleCode;
@@ -59,9 +63,12 @@ export interface CreateMemberInput {
 }
 
 export interface RoleDto {
+  createdAt?: string;
+  description?: string;
   id: number;
   roleCode: MemberRoleCode;
   roleName: string;
+  userCount?: number;
 }
 
 export interface RoleMenuNode {
@@ -84,6 +91,7 @@ export interface WorkGroupMemberDto {
 }
 
 export interface WorkGroupDto {
+  createdAt?: string;
   description?: string;
   groupName: string;
   groupType: WorkGroupType;
