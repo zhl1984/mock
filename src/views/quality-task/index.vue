@@ -79,6 +79,9 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
+    align: "right",
+    customCell: () => ({ class: "quality-task-number-cell" }),
+    customHeaderCell: () => ({ class: "quality-task-number-header" }),
   },
   {
     title: t("qualityTask.table.deadline"),
@@ -279,5 +282,10 @@ onMounted(loadList);
 }
 .quality-task-search {
   width: min(280px, 100%);
+}
+
+.quality-task-page :deep(.quality-task-number-cell),
+.quality-task-page :deep(.quality-task-number-header) {
+  text-align: right !important;
 }
 </style>
