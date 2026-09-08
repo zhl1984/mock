@@ -339,10 +339,12 @@ onMounted(() => {
 
 <style scoped lang="less">
 .annotation-task-page {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow-x: hidden;
-  overflow-y: auto;
+  overflow-y: hidden;
 }
 
 .annotation-task-page :deep(.annotation-task-number-cell) {
@@ -359,13 +361,27 @@ onMounted(() => {
   background: var(--dm-bg-container);
 }
 .annotation-task-overview {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
 }
 .annotation-task-content {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
   border: 0;
   border-radius: 8px;
   box-shadow: none;
+}
+.annotation-task-content :deep(.ant-card-body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 16px;
 }
 .annotation-task-overview :deep(.ant-card) {
   border: 0 !important;
@@ -409,7 +425,50 @@ onMounted(() => {
 .annotation-task-search {
   width: min(280px, 100%);
 }
-.annotation-task-content :deep(.ant-card-body) {
-  padding: 16px;
+.annotation-task-content :deep(.dm-table__content) {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.annotation-task-content :deep(.dm-table),
+.annotation-task-content :deep(.ant-table-wrapper),
+.annotation-task-content :deep(.ant-spin-nested-loading),
+.annotation-task-content :deep(.ant-spin-container) {
+  min-width: 0;
+  max-width: 100%;
+}
+.annotation-task-content :deep(.ant-table-body) {
+  overflow-y: auto !important;
+}
+
+@media (max-width: 1024px) {
+  .annotation-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annotation-task-content :deep(.dm-table__header) {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .annotation-task-content :deep(.dm-table__tools) {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .annotation-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annotation-task-content :deep(.dm-table__tools) {
+    flex-wrap: wrap;
+  }
+
+  .annotation-task-search {
+    flex: 1 1 220px;
+  }
 }
 </style>
