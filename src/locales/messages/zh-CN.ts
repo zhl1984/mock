@@ -1018,6 +1018,28 @@
         deadlineAt: "截止时间",
         actions: "操作栏",
       },
+      modelIteration: {
+        title: "模型自迭代",
+        subtitle: "每轮智能采样、边标边训",
+        empty: "暂无",
+        expand: "展开详情",
+        collapse: "收起详情",
+        roundLabel: "第 {round} 轮",
+        chartTitle: "准确度趋势",
+        unit: "单位 %",
+        table: {
+          round: "轮次",
+          status: "阶段",
+          accuracy: "准确度",
+          delta: "较上轮",
+        },
+        status: {
+          completed: "已完成",
+          manualReviewing: "待人工复核",
+          fullPreLabeling: "全量预标注",
+          failed: "失败",
+        },
+      },
       actions: {
         back: "返回项目列表",
         reassign: "重新指派",
