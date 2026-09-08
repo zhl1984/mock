@@ -1,7 +1,7 @@
 # =============================================================================
-# GitLab CI — autolabeling/fe-management @ dev
-# BRANCH_ROLE: dev
-# 环境: 开发 34；镜像 dev-<SHA>；可自动部署
+# GitLab CI — autolabeling/fe-management @ test
+# BRANCH_ROLE: test
+# 环境: 测试 35；镜像 test-<SHA>；手动部署；dev→test 冲突务必保留本文件
 # 规则:
 #   1) 禁止用其它分支 .gitlab-ci.yml 覆盖本文件（尤其 dev → test）
 #   2) MR 不构建镜像；分支 push 才 build/push 到 Registry
@@ -33,7 +33,7 @@ mr-validate:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "test"'
 # 阶段顺序
 stages:
   - test
@@ -118,8 +118,6 @@ variables:
   echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 .buildx: &buildx |
   set -eu
-  # Use the host docker driver so builds reuse images already on runner 92.
-  # docker-container builder has a separate cache and needs extra registry auth.
   docker buildx use default
 test:
   stage: test
@@ -132,7 +130,7 @@ test:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_COMMIT_BRANCH == "test"'
 # 构建并推送业务镜像
 build:
   stage: build
@@ -143,24 +141,39 @@ build:
     - *registry-login
     - *buildx
   script:
-    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+    - |
+      set +e
+      attempt=1
+      while [ "$attempt" -le 3 ]; do
+        echo "Registry push attempt $attempt/3"
+        docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
+        rc=$?
+        if [ "$rc" -eq 0 ]; then exit 0; fi
+        if [ "$attempt" -lt 3 ]; then
+          echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+          sleep 5
+        fi
+        attempt=$((attempt + 1))
+      done
+      exit "$rc"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
-    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_COMMIT_BRANCH == "test"'
 # 部署到开发/测试机
 deploy-830-management:
   stage: deploy
   tags:
-    - deploy-830
+    - deploy-test
   variables:
     DEPLOY_CONTAINER: xtreme1-management-1
     GIT_STRATEGY: none
   needs:
     - build
-  resource_group: management-dev
+  resource_group: management-test
   script:
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
   after_script:
     - |
       # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
@@ -192,8 +205,8 @@ deploy-830-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_DEV == "true"'
-      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "test"'
+      when: manual
     - when: never
   environment:
-    name: dev
+    name: test
