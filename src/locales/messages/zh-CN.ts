@@ -1,11 +1,11 @@
 ﻿export default {
   app: {
-    title: "顺昌智能数据标注平台",
+    title: "顺昌智能数据生产平台",
     subtitle: "SHUNCHANG",
   },
   login: {
     copyright: "© 2026 武汉数本智能科技有限公司",
-    platformName: "顺昌智能数据标注平台",
+    platformName: "顺昌智能数据生产平台",
     title: "欢迎登录",
     subtitle: "高质量数据驱动模型持续进化",
     adminSubtitle: "管理中台",
@@ -1303,7 +1303,7 @@
   },
   scenarioConfig: {
     category: "配置中心",
-    title: "场景配置",
+    title: "场景列表",
     description: "维护标注类型、标签、规则与质量方案的场景组合。",
     searchPlaceholder: "搜索场景或描述",
     copySuffix: "副本",
@@ -1418,7 +1418,7 @@
   },
   executiveDashboard: {
     title: "数据总览",
-    badge: "商户管理洞视",
+    badge: "商户管理洞察",
     filters: {
       ariaLabel: "数据筛选",
       scope: "统计范围",
@@ -1446,7 +1446,8 @@
         modelTargetRate: "模型达标项目率",
       },
       composition: {
-        title: "全局数据生产构成（按最终标注来源）",
+        title: "全局数据生产构成",
+        subtitle: "按最终标注来源",
         manual: "人工最终标注量",
         model: "模型最终标注量",
         progress: "整体生产进度",

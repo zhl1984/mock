@@ -224,7 +224,6 @@ function handleDeleteScenario(scenario: Scenario): void {
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'sceneName'">
             <strong class="scp-name">{{ record.sceneName }}</strong>
-            <span class="scp-row-description">{{ record.sceneDesc }}</span>
           </template>
           <template v-else-if="column.key === 'labels'">{{
             formatNames(record.labelModelMappings)
@@ -275,21 +274,13 @@ function handleDeleteScenario(scenario: Scenario): void {
 .scp-data :deep(.ant-card-body) {
   height: 100%;
 }
-.scp-row-description {
-  color: var(--dm-text-3);
-}
 .scp-search {
   width: max(20vw, 200px);
 }
-.scp-name,
-.scp-row-description {
+.scp-name {
   display: block;
 }
 .scp-name {
   color: var(--dm-text);
-}
-.scp-row-description {
-  margin-top: 4px;
-  line-height: 1.5;
 }
 </style>
