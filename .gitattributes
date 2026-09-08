@@ -4,3 +4,7 @@
 # Windows 命令脚本保留系统原生 CRLF 行尾。
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Keep each long-lived branch's CI when merging between environments (dev/test/main|master).
+# Local clones need once: git config merge.ours.driver true
+.gitlab-ci.yml merge=ours
