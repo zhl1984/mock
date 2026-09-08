@@ -521,16 +521,14 @@ router.beforeEach(async (to) => {
   }
 
   // 根路径没有实际页面，进入当前用户有权限的第一个菜单。
-  if (to.path === "/") {
-    const firstMenuPath = currentRoutes.find(
-      (route) => route.meta?.menu === true,
-    )?.path;
+  const firstMenuPath = currentRoutes.find(
+    (route) => route.meta?.menu === true,
+  )?.path;
 
-    if (firstMenuPath) {
-      return { path: firstMenuPath, replace: true };
-    }
-
-    return { path: "/404", replace: true };
+  // 根路径没有实际页面，进入当前用户有权限的第一个菜单。
+  // 如果找不到也兜底去第一个菜单吧。
+  if (firstMenuPath && (to.path === "/" || !to.matched.length)) {
+    return { path: firstMenuPath, replace: true };
   }
 
   // 动态路由处理完成后仍没有匹配记录，才确认目标地址不存在。
