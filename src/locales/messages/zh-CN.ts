@@ -1159,7 +1159,7 @@
       deadline: "截止时间",
       actions: "操作栏",
     },
-    actions: { view: "查看详情" },
+    actions: { view: "查看" },
     feedback: {
       loadFailed: "质检任务加载失败",
       listEmpty: "质检任务列表为空",

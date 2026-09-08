@@ -279,25 +279,39 @@ onMounted(() => void loadPage());
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  padding: 12px;
-  background: var(--dm-bg-container);
-  border-radius: 10px;
 }
 
 .summary-card {
+  box-sizing: border-box;
+  height: 108px;
   padding: 18px 16px;
+  border: 1px solid var(--dm-border-2);
   border-radius: 8px;
+  background: var(--dm-bg-container);
 }
 
 .summary-card span {
   display: block;
-  font-size: 13px;
+  color: var(--dm-text-2);
+  font-size: 0.13rem;
+  font-weight: 400;
 }
 
 .summary-card strong {
   display: block;
   margin-top: 10px;
-  font-size: 24px;
+  font-family:
+    "Barlow Condensed",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+  color: var(--dm-text);
+  font-size: 0.28rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .project-list {
