@@ -10,6 +10,7 @@ import type {
   AnnotationTaskQualityRecordsParams,
   AnnotationTaskQualityRecordsResult,
   AnnotationTaskSample,
+  AnnotationTaskSampleStatus,
   AnnotationTaskStatus,
   AnnotationTaskSubmitQualityResult,
   AnnotationTaskValidationRecord,
@@ -69,7 +70,7 @@ type AnnotationTaskSampleDto = {
   itemId: number;
   itemName: string;
   itemOrder: number;
-  itemStatus: string;
+  itemStatus: "ANNOTATING" | "COMPLETED" | "REWORKING";
   latestCheckIssueCount: number;
   latestCheckIssues: AnnotationTaskSampleIssueDto[];
 };
@@ -207,10 +208,19 @@ function toSample(
     : mappedIssues.length > 0
       ? "suggestion"
       : "none";
+  const sampleStatusMap: Record<
+    AnnotationTaskSampleDto["itemStatus"],
+    AnnotationTaskSampleStatus
+  > = {
+    ANNOTATING: "annotating",
+    COMPLETED: "completed",
+    REWORKING: "reworking",
+  };
   return {
     id: String(dto.itemId),
     code: `#${dto.itemOrder}`,
     name: dto.itemName,
+    status: "itemStatus" in dto ? sampleStatusMap[dto.itemStatus] : undefined,
     issueLevel,
     issueCount:
       "latestCheckIssueCount" in dto

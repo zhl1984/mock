@@ -8,6 +8,11 @@ export type AnnotationTaskAggregateStatus = AnnotationTaskStatus;
 
 export type AnnotationTaskSampleIssueLevel = "none" | "mustFix" | "suggestion";
 
+export type AnnotationTaskSampleStatus =
+  | "annotating"
+  | "completed"
+  | "reworking";
+
 export type AnnotationTaskSampleIssue = {
   objectName: string;
   comment: string;
@@ -60,6 +65,8 @@ export type AnnotationTaskSample = {
   id: string;
   code: string;
   name: string;
+  /** 详情接口返回的样本状态；规则和质检历史快照可能不返回。 */
+  status?: AnnotationTaskSampleStatus;
   issueLevel: AnnotationTaskSampleIssueLevel;
   issueCount: number;
   issueSummary?: string;

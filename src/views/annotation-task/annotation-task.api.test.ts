@@ -132,6 +132,7 @@ describe("annotation task API adapter", () => {
     const records = await getAnnotationTaskValidationRecordsApi("9001");
     expect(detail.samples[0]).toMatchObject({
       id: "5003",
+      status: "reworking",
       issueLevel: "mustFix",
       issueCount: 1,
     });

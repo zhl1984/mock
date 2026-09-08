@@ -1305,7 +1305,7 @@
       issueLocation: "定位信息",
       validationRecords: "规则校验记录",
       qualityRecords: "质检记录",
-      validationEmpty: "首次提交后，这里会展示规则校验记录。",
+      validationEmpty: "暂无规则校验记录",
       qualityEmpty: "暂无质检记录",
       issueCount: "个问题",
       recordCount: "{count} 条记录",

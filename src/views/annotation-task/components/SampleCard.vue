@@ -29,12 +29,16 @@ const issueLevelText = computed(() =>
     : t(`annotationTask.detail.issue.${props.sample.issueLevel}`),
 );
 const sampleCardStatusClass = computed(() => {
-  const statusClassMap: Record<AnnotationTaskSample["issueLevel"], string> = {
-    none: "annotation-sample-card--none",
-    mustFix: "annotation-sample-card--must-fix",
-    suggestion: "annotation-sample-card--suggestion",
-  };
-  return statusClassMap[props.sample.issueLevel];
+  if (props.sample.issueLevel === "mustFix") {
+    return "annotation-sample-card--must-fix";
+  }
+  if (props.sample.issueLevel === "suggestion") {
+    return "annotation-sample-card--suggestion";
+  }
+  return props.sample.status === "annotating" ||
+    props.sample.status === "completed"
+    ? "annotation-sample-card--success"
+    : "annotation-sample-card--none";
 });
 
 const popoverOverlayStyle = {
@@ -176,6 +180,14 @@ function getIssueLevel(handling: string) {
 .annotation-sample-card--none:hover {
   border-color: var(--dm-text-3);
   background: var(--dm-fill-3);
+}
+.annotation-sample-card--success {
+  border-color: var(--dm-success-border);
+  background: var(--dm-success-bg);
+}
+.annotation-sample-card--success:hover {
+  border-color: var(--dm-success);
+  background: var(--dm-success-bg);
 }
 .annotation-sample-card--must-fix {
   border-color: var(--dm-error-border);
