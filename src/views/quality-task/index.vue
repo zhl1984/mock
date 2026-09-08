@@ -250,11 +250,19 @@ onMounted(loadList);
   display: block;
   color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 .quality-task-stat-value {
   display: block;
   margin-top: 8px;
+  font-family:
+    "Barlow Condensed",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
   font-weight: 700;
