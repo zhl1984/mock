@@ -1,14 +1,14 @@
 # =============================================================================
 # GitLab CI — autolabeling/fe-management @ dev
 # BRANCH_ROLE: dev
-# 环境说明: 开发环境 34，镜像前缀 dev-<SHA>，可自动部署
-# 注意:
-#   1) 禁止用其它分支的本文件直接覆盖本分支（尤其是 dev → test）
-#   2) MR 流水线不跑镜像构建；分支 push 才构建并推送 Registry
-#   3) 构建在 Runner(92)，测试/生产机只 pull 镜像，不在业务机上 build
+# 环境: 开发 34；镜像 dev-<SHA>；可自动部署
+# 规则:
+#   1) 禁止用其它分支 .gitlab-ci.yml 覆盖本文件（尤其 dev → test）
+#   2) MR 不构建镜像；分支 push 才 build/push 到 Registry
+#   3) 构建在 Runner(92)；业务机只 pull
 # =============================================================================
 
-# 流水线触发规则（MR / 分支 push / Web）
+# 流水线触发规则
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -17,7 +17,7 @@ workflow:
     - if: '$CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
-# MR 校验（仅 merge_request_event）
+# MR 校验
 mr-validate:
   stage: test
   image: node:22-bookworm-slim
@@ -35,12 +35,12 @@ stages:
   - test
   - build
   - deploy
-# 分支 CI 防覆盖自检（test 被 dev 盖掉会失败）
+# 防 CI 覆盖自检
 validate-release-ci:
   stage: test
   tags:
     - build
-  # 分支配置自检：防止 dev→test 合并时误用 dev 的 CI（会导致不推 test-$SHA、manifest unknown）
+  # 分支配置自检：防止 dev→test 合并时误用 dev 的 CI
   script:
     - |
       set -eu
@@ -50,13 +50,11 @@ validate-release-ci:
       fail() { echo "ERROR: $*"; exit 1; }
       mr_target_is() {
         local want="$1"
-        awk -v want="$want" '
+        local needle="CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"$want\""
+        awk -v needle="$needle" '
           /^mr-validate:[[:space:]]*$/ {in_job=1; next}
           /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
-          in_job {
-            needle = sprintf("CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"%s\"", want)
-            if (index($0, needle)) found=1
-          }
+          in_job && index($0, needle) {found=1}
           END {exit found ? 0 : 1}
         ' "$FILE"
       }
@@ -69,9 +67,8 @@ validate-release-ci:
             fail "test branch mr-validate missing target=test"
           fi
           if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
-            fail "test branch CI missing test-$IMAGE_TAG image tagging/push"
+            fail "test branch CI missing test-$IMAGE_TAG"
           fi
-          # 文件头 BRANCH_ROLE 标记（合并冲突时保留 test 侧）
           if ! grep -F 'BRANCH_ROLE: test' "$FILE" >/dev/null; then
             fail "test branch CI missing header BRANCH_ROLE: test"
           fi
@@ -86,7 +83,7 @@ validate-release-ci:
           ;;
         master|main)
           if ! grep -E 'BRANCH_ROLE: (master|main)' "$FILE" >/dev/null; then
-            fail "prod branch CI missing header BRANCH_ROLE: master|main"
+            fail "prod branch CI missing header BRANCH_ROLE"
           fi
           ;;
       esac
@@ -97,3 +94,91 @@ validate-release-ci:
     - if: '$CI_COMMIT_BRANCH'
       when: on_success
     - when: never
+# 全局变量
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
+.registry-login: &registry-login |
+  set -eu
+  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+.buildx: &buildx |
+  set -eu
+  # Use the host docker driver so builds reuse images already on runner 92.
+  # docker-container builder has a separate cache and needs extra registry auth.
+  docker buildx use default
+test:
+  stage: test
+  image: node:22-bookworm-slim
+  tags:
+    - build
+  script:
+    - corepack enable
+    - yarn config set npmRegistryServer https://registry.npmmirror.com
+    - yarn install --immutable
+    - yarn type-check
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+# 构建并推送业务镜像
+build:
+  stage: build
+  image: docker:24
+  tags:
+    - build
+  before_script:
+    - *registry-login
+    - *buildx
+  script:
+    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+# 部署到开发/测试机
+deploy-830-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
+    GIT_STRATEGY: none
+  needs:
+    - build
+  resource_group: management-dev
+  script:
+    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+  after_script:
+    - |
+      # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
+      set +e
+      mkdir -p deploy-evidence
+      started_at="${CI_JOB_STARTED_AT:-}"
+      log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
+      inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
+      if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ]; then
+        ssh -o StrictHostKeyChecking=no root@8.134.177.39 \
+          "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '$DEPLOY_CONTAINER'; docker logs --since '$started_at' '$DEPLOY_CONTAINER'" \
+          >"$log_file" 2>&1
+      else
+        sudo docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
+        sudo docker logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
+      fi
+      # 日志证据脱敏，避免 JDBC password、Token 等值进入 Artifact。
+      sed -E -i \
+        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
+        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
+        "$log_file" "$inspect_file" 2>/dev/null || true
+      grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
+        "$log_file" >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+      echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
+      cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $AUTO_DEPLOY_DEV == "true"'
+      when: on_success
+    - when: never
+  environment:
+    name: dev
