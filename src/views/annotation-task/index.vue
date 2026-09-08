@@ -341,10 +341,10 @@ onMounted(() => {
 .annotation-task-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: hidden;
+  overflow: hidden;
 }
 
 .annotation-task-page :deep(.annotation-task-number-cell) {
@@ -371,6 +371,7 @@ onMounted(() => {
   width: 100%;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
   border: 0;
   border-radius: 8px;
   box-shadow: none;
@@ -381,6 +382,7 @@ onMounted(() => {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
   padding: 16px;
 }
 .annotation-task-overview :deep(.ant-card) {
