@@ -35,7 +35,6 @@ stages:
   - test
   - build
   - deploy
-# 防 CI 覆盖自检
 validate-release-ci:
   stage: test
   tags:
