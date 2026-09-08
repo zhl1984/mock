@@ -351,6 +351,7 @@ onMounted(() => {
   :deep(.ant-menu-item-selected) {
     background-color: var(--dm-primary);
     color: var(--dm-text-bg);
+    border-radius: 8px;
   }
 
   :deep(.ant-menu-item) {

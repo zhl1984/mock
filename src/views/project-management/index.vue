@@ -371,9 +371,12 @@ onMounted(initializePage);
 
 .summary-card {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   height: 108px;
-  padding: 18px 16px;
-  border: 1px solid var(--dm-border-2);
+  padding: 16px;
+  border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
@@ -388,17 +391,9 @@ onMounted(initializePage);
 .summary-card strong {
   display: block;
   margin-top: 10px;
-  font-family:
-    "Barlow Condensed",
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 
@@ -409,7 +404,7 @@ onMounted(initializePage);
   margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .project-list-keyword {

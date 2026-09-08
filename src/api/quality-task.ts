@@ -81,6 +81,7 @@ type QualityTaskDetailDto = QualityTaskListItemDto & {
   totalQualityLevels: number;
   checkScope: string;
   executionType: string;
+  annotationTaskName?: string | null;
   samples?: QualityTaskSampleDto[] | null;
 };
 
@@ -246,6 +247,7 @@ function toQualityTaskDetail(dto: QualityTaskDetailDto): QualityTaskDetail {
     checkScope: dto.checkScope,
     executionType: dto.executionType,
     samples: (dto.samples ?? []).map(toSample),
+    annotationTaskName: dto.annotationTaskName || undefined,
   };
 }
 

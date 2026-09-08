@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message, Tag } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
@@ -14,6 +15,7 @@ import type {
 import { getQualityTaskStatusTagStyle } from "./utils";
 
 const { t } = useI18n();
+const router = useRouter();
 const loading = ref(false);
 const searchInput = ref("");
 const keyword = ref("");
@@ -79,6 +81,9 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
+    align: "right",
+    customCell: () => ({ class: "quality-task-number-cell" }),
+    customHeaderCell: () => ({ class: "quality-task-number-header" }),
   },
   {
     title: t("qualityTask.table.deadline"),
@@ -147,9 +152,9 @@ function handleTableFilter(payload: {
     void loadList();
   }
 }
-/** 提示详情能力尚未纳入本期开发范围。 */
-function handleView(_task: QualityTask) {
-  message.info(t("qualityTask.feedback.detailPending"));
+/** 跳转到质检任务详情页，由详情页承接查看和处理动作。 */
+function handleView(task: QualityTask) {
+  void router.push({ name: "quality-task-detail", params: { id: task.id } });
 }
 onMounted(loadList);
 </script>
@@ -224,7 +229,7 @@ onMounted(loadList);
   gap: 12px;
   padding: 12px;
   background: var(--dm-bg-container);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .quality-task-overview {
   border: 0;
@@ -239,25 +244,33 @@ onMounted(loadList);
   box-sizing: border-box;
   height: 108px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
   padding: 0;
+  box-shadow: none;
+}
+.quality-task-stat-card.ant-card {
+  box-shadow: none !important;
 }
 .quality-task-stat-card :deep(.ant-card-body) {
-  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 0 18px;
 }
 .quality-task-stat-label {
   display: block;
   color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 .quality-task-stat-value {
   display: block;
   margin-top: 8px;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 .quality-task-list {
@@ -267,9 +280,14 @@ onMounted(loadList);
   margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .quality-task-search {
   width: min(280px, 100%);
+}
+
+.quality-task-page :deep(.quality-task-number-cell),
+.quality-task-page :deep(.quality-task-number-header) {
+  text-align: right !important;
 }
 </style>

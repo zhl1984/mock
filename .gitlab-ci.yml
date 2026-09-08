@@ -1,12 +1,27 @@
+# =============================================================================
+# GitLab CI — autolabeling/fe-management @ dev
+# BRANCH_ROLE: dev
+# 环境: 开发 34；镜像 dev-<SHA>；可自动部署
+# 规则:
+#   1) 禁止用其它分支 .gitlab-ci.yml 覆盖本文件（尤其 dev → test）
+#   2) MR 不构建镜像；分支 push 才 build/push 到 Registry
+#   3) 构建在 Runner(92)；业务机只 pull
+# =============================================================================
+
+# 流水线触发规则
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # test/master/main：即使有开放 MR，也必须跑分支流水线（build + 点播放部署）
+    - if: '$CI_COMMIT_BRANCH =~ /^(test|master|main)$/'
+    # 其它分支：有开放 MR 时跳过 push 流水线，避免与 MR 流水线重复
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
+# MR 校验
 mr-validate:
   stage: test
   image: node:22-bookworm-slim
@@ -19,26 +34,93 @@ mr-validate:
     - yarn type-check
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"'
-
+# 阶段顺序
 stages:
   - test
   - build
   - deploy
-
+validate-release-ci:
+  stage: test
+  tags:
+    - build
+  # 分支配置自检：防 CI 被盖坏；各环境必须带对镜像前缀与 --push
+  script:
+    - |
+      set -eu
+      BRANCH="${CI_COMMIT_BRANCH:-unknown}"
+      FILE=".gitlab-ci.yml"
+      echo "validate-release-ci: branch=$BRANCH"
+      fail() { echo "ERROR: $*"; exit 1; }
+      mr_target_is() {
+        local want="$1"
+        local needle="CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"$want\""
+        awk -v needle="$needle" '
+          /^mr-validate:[[:space:]]*$/ {in_job=1; next}
+          /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
+          in_job && index($0, needle) {found=1}
+          END {exit found ? 0 : 1}
+        ' "$FILE"
+      }
+      case "$BRANCH" in
+        test)
+          if mr_target_is dev; then
+            fail "test branch mr-validate still targets dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
+          fi
+          if ! mr_target_is test; then
+            fail "test branch mr-validate missing target=test"
+          fi
+          if ! grep -F 'BRANCH_ROLE: test' "$FILE" >/dev/null; then
+            fail "test branch CI missing header BRANCH_ROLE: test"
+          fi
+          if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "test branch CI missing test-$IMAGE_TAG"
+          fi
+          if ! grep -E -- '--push' "$FILE" >/dev/null; then
+            fail "test branch CI missing --push (images must be pushed to registry)"
+          fi
+          if grep -E '^(build-prod|deploy-prod)' "$FILE" >/dev/null; then
+            fail "test branch must not keep build-prod/deploy-prod jobs (prod only on master/main)"
+          fi
+          ;;
+        dev)
+          if mr_target_is test && ! mr_target_is dev; then
+            fail "dev branch mr-validate targets test only"
+          fi
+          if ! grep -F 'BRANCH_ROLE: dev' "$FILE" >/dev/null; then
+            fail "dev branch CI missing header BRANCH_ROLE: dev"
+          fi
+          if ! grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "dev branch CI missing dev-$IMAGE_TAG"
+          fi
+          ;;
+        master|main)
+          if ! grep -E 'BRANCH_ROLE: (master|main)' "$FILE" >/dev/null; then
+            fail "prod branch CI missing header BRANCH_ROLE"
+          fi
+          if ! grep -F 'prod-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "prod branch CI missing prod-$IMAGE_TAG"
+          fi
+          if ! grep -E -- '--push' "$FILE" >/dev/null; then
+            fail "prod branch CI missing --push"
+          fi
+          ;;
+      esac
+      echo "validate-release-ci OK"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - when: on_success
 variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
-
 .registry-login: &registry-login |
   set -eu
   echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-
 .buildx: &buildx |
   set -eu
   # Use the host docker driver so builds reuse images already on runner 92.
   # docker-container builder has a separate cache and needs extra registry auth.
   docker buildx use default
-
 test:
   stage: test
   image: node:22-bookworm-slim
@@ -51,7 +133,7 @@ test:
     - yarn type-check
   rules:
     - if: '$CI_COMMIT_BRANCH == "dev"'
-
+# 构建并推送业务镜像
 build:
   stage: build
   image: docker:24
@@ -63,8 +145,10 @@ build:
   script:
     - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
     - if: '$CI_COMMIT_BRANCH == "dev"'
-
+# 部署到开发/测试机
 deploy-830-management:
   stage: deploy
   tags:
