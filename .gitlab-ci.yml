@@ -1,3 +1,49 @@
+validate-release-ci:
+  stage: test
+  tags:
+    - build
+  script:
+    - |
+      set -eu
+      BRANCH="${CI_COMMIT_BRANCH:-unknown}"
+      FILE=".gitlab-ci.yml"
+      echo "validate-release-ci: branch=$BRANCH"
+      fail() { echo "ERROR: $*"; exit 1; }
+
+      case "$BRANCH" in
+        test)
+          if grep -F 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"' "$FILE" >/dev/null; then
+            fail "test branch CI still has MR target=dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
+          fi
+          if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "test branch CI missing test-$IMAGE_TAG image tagging/push"
+          fi
+          if grep -F ':dev-$IMAGE_TAG' "$FILE" >/dev/null && ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
+            fail "test branch CI only has dev-$IMAGE_TAG"
+          fi
+          if grep -F 'AUTO_DEPLOY_DEV' "$FILE" >/dev/null \
+            && ! grep -E 'deploy-test|AUTO_DEPLOY_TEST|CI_COMMIT_BRANCH == "test"' "$FILE" >/dev/null; then
+            fail "test branch deploy rules look like dev (AUTO_DEPLOY_DEV) without test conditions"
+          fi
+          ;;
+        dev)
+          if grep -F 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "test"' "$FILE" >/dev/null \
+            && ! grep -F 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"' "$FILE" >/dev/null; then
+            fail "dev branch CI MR target is test only"
+          fi
+          ;;
+        master|main)
+          true
+          ;;
+      esac
+      echo "validate-release-ci OK"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+      when: on_success
+    - when: never
+
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
