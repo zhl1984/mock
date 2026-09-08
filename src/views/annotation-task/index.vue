@@ -393,23 +393,15 @@ onMounted(() => {
 }
 .annotation-task-stat-value {
   margin-top: 8px;
-  font-family:
-    "Barlow Condensed",
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 .annotation-task-search {
   width: min(280px, 100%);
 }
 .annotation-task-content :deep(.ant-card-body) {
-  padding: 16px;
+  padding: 20px;
 }
 </style>

@@ -110,7 +110,7 @@ function handleSceneSelect(scene: SceneDefinition): void {
   flex-direction: column;
   align-items: flex-start;
   width: min(760px, calc(100% - 180px));
-  margin-left: 96px;
+  margin-left: 120px;
 }
 .scene-hero__panel .sh__subtitle {
   font-size: 12px;
@@ -119,7 +119,7 @@ function handleSceneSelect(scene: SceneDefinition): void {
   margin-bottom: 24px;
 }
 .scene-hero__panel .sh__title {
-  margin: 0 0 24px;
+  margin: 0 0 16px;
   color: #fff;
   font-size: 48px;
   line-height: 1.2;
@@ -134,7 +134,7 @@ function handleSceneSelect(scene: SceneDefinition): void {
   text-align: left;
 }
 .scene-hero__panel .sh__scene_btn {
-  margin-top: 24px;
+  margin-top: 40px;
   line-height: 1;
 }
 .scene-hero__carousel-button {
