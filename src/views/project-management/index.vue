@@ -118,17 +118,19 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.memberCount"),
     dataIndex: "projectId",
     key: "projectId",
-    width: 120,
-    align: "left",
+    width: 96,
+    align: "right",
     customCell: () => ({ class: "project-table-number-cell" }),
+    customHeaderCell: () => ({ class: "project-table-number-header" }),
   },
   {
     title: t("projectManagement.table.sampleCount"),
     dataIndex: "dataCount",
     key: "dataCount",
-    width: 120,
-    align: "left",
+    width: 96,
+    align: "right",
     customCell: () => ({ class: "project-table-number-cell" }),
+    customHeaderCell: () => ({ class: "project-table-number-header" }),
   },
   {
     title: t("projectManagement.table.deadline"),
@@ -277,11 +279,7 @@ onMounted(initializePage);
 <template>
   <div class="project-management-page">
     <div class="project-summary">
-      <div
-        v-for="card in cards"
-        :key="card.tone"
-        class="summary-card"
-      >
+      <div v-for="card in cards" :key="card.tone" class="summary-card">
         <span>{{ card.label }}</span
         ><strong>{{ card.value }}</strong>
       </div>
@@ -384,12 +382,20 @@ onMounted(initializePage);
   display: block;
   color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .summary-card strong {
   display: block;
   margin-top: 10px;
+  font-family:
+    "Barlow Condensed",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
   font-weight: 700;
@@ -420,4 +426,7 @@ onMounted(initializePage);
   text-align: right !important;
 }
 
+.project-management-page :deep(.project-table-number-header) {
+  text-align: right !important;
+}
 </style>

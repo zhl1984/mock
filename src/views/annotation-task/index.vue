@@ -127,8 +127,10 @@ const columns = computed<DmTableColumn<AnnotationTask>[]>(() => [
     title: t("annotationTask.table.sampleCount"),
     dataIndex: "sampleCount",
     key: "sampleCount",
-    width: 140,
+    width: 96,
+    align: "right",
     customCell: () => ({ class: "annotation-task-number-cell" }),
+    customHeaderCell: () => ({ class: "annotation-task-number-header" }),
   },
   {
     title: t("annotationTask.table.deadline"),
@@ -347,6 +349,10 @@ onMounted(() => {
   text-align: right !important;
 }
 
+.annotation-task-page :deep(.annotation-task-number-header) {
+  text-align: right !important;
+}
+
 .annotation-task-content {
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
@@ -383,10 +389,18 @@ onMounted(() => {
 .annotation-task-stat-label {
   color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 .annotation-task-stat-value {
   margin-top: 8px;
+  font-family:
+    "Barlow Condensed",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
   font-weight: 700;
