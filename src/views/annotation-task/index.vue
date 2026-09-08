@@ -148,7 +148,7 @@ const columns = computed<DmTableColumn<AnnotationTask>[]>(() => [
   },
 ]);
 
-/** 加载当前筛选条件的任务列表，使用请求序号避免旧响应覆盖新查询。 */
+/** 加载当前筛选条件的任务列表，使用请求序号避免旧响应覆盖新查询*/
 async function loadTasks() {
   const requestId = ++latestRequestId;
   loading.value = true;
