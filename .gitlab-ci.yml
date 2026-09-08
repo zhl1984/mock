@@ -1,3 +1,14 @@
+# =============================================================================
+# GitLab CI — autolabeling/fe-management @ test
+# BRANCH_ROLE: test
+# 环境说明: 测试环境 35，镜像前缀 test-<SHA>，手动部署；合并冲突时必须保留本文件（test 侧）
+# 注意:
+#   1) 禁止用其它分支的本文件直接覆盖本分支（尤其是 dev → test）
+#   2) MR 流水线不跑镜像构建；分支 push 才构建并推送 Registry
+#   3) 构建在 Runner(92)，测试/生产机只 pull 镜像，不在业务机上 build
+# =============================================================================
+
+# 流水线触发规则（MR / 分支 push / Web）
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -6,7 +17,7 @@ workflow:
     - if: '$CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
-
+# MR 校验（仅 merge_request_event）
 mr-validate:
   stage: test
   image: node:22-bookworm-slim
@@ -19,265 +30,17 @@ mr-validate:
     - yarn type-check
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "test"'
-
+# 阶段顺序
 stages:
-
   - test
-
   - build
-
   - deploy
-
-
-
-variables:
-
-  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
-
-  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
-
-
-
-.registry-login: &registry-login |
-
-  set -eu
-
-  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-
-
-
-.buildx: &buildx |
-
-  set -eu
-
-  docker buildx use default
-
-
-
-test:
-
-  stage: test
-
-  image: node:22-bookworm-slim
-
-  tags:
-
-    - build
-
-  script:
-
-    - corepack enable
-
-    - yarn config set npmRegistryServer https://registry.npmmirror.com
-
-    - yarn install --immutable
-
-    - yarn type-check
-
-  rules:
-
-    - if: '$CI_COMMIT_BRANCH == "test"'
-
-
-
-build:
-
-  stage: build
-
-  image: docker:24
-
-  tags:
-
-    - build
-
-  before_script:
-
-    - *registry-login
-
-    - *buildx
-
-  script:
-
-    - |
-      set +e
-      attempt=1
-      while [ "$attempt" -le 3 ]; do
-        echo "Registry push attempt $attempt/3"
-        docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG" --push .
-        rc=$?
-        if [ "$rc" -eq 0 ]; then exit 0; fi
-        if [ "$attempt" -lt 3 ]; then
-          echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-          sleep 5
-        fi
-        attempt=$((attempt + 1))
-      done
-      exit "$rc"
-  rules:
-
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: never
-    - if: '$CI_COMMIT_BRANCH == "test"'
-
-
-
-deploy-830-management:
-
-  stage: deploy
-
-  tags:
-
-    - deploy-test
-
-  variables:
-    DEPLOY_CONTAINER: xtreme1-management-1
-
-    GIT_STRATEGY: none
-
-  needs:
-
-    - build
-
-  resource_group: management-test
-
-  script:
-
-    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
-
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
-
-  after_script:
-    - |
-      # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
-      set +e
-      mkdir -p deploy-evidence
-      started_at="${CI_JOB_STARTED_AT:-}"
-      log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
-      inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
-      if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ]; then
-        ssh -o StrictHostKeyChecking=no root@8.134.177.39 \
-          "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '$DEPLOY_CONTAINER'; docker logs --since '$started_at' '$DEPLOY_CONTAINER'" \
-          >"$log_file" 2>&1
-      else
-        sudo docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
-        sudo docker logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
-      fi
-      # 日志证据脱敏，避免 JDBC password、Token 等值进入 Artifact。
-      sed -E -i \
-        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
-        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
-        "$log_file" "$inspect_file" 2>/dev/null || true
-      grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
-        "$log_file" >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
-      echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
-      cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
-  artifacts:
-    when: always
-    expire_in: 14 days
-    paths:
-      - deploy-evidence/
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "test"'
-
-      when: manual
-
-    - when: never
-
-
-
-  environment:
-    name: test
-build-prod:
-
-  stage: build
-
-  image: docker:24
-
-  tags:
-
-    - build
-
-  before_script:
-
-    - *registry-login
-
-    - *buildx
-
-  script:
-
-    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG" --push .
-
-  rules:
-
-    - when: never
-
-
-
-deploy-prod-management:
-
-  stage: deploy
-
-  tags:
-
-    - deploy-prod
-
-  variables:
-    DEPLOY_CONTAINER: xtreme1-management-1
-
-    GIT_STRATEGY: none
-
-  needs:
-
-    - build-prod
-
-  resource_group: xtreme1-prod
-
-  script:
-
-    - echo "$CI_JOB_TOKEN" | sudo docker login -u "${CI_REGISTRY_USER:-gitlab-ci-token}" --password-stdin "$CI_REGISTRY"
-
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
-
-  environment:
-    name: production
-  after_script:
-    - |
-      # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
-      set +e
-      mkdir -p deploy-evidence
-      started_at="${CI_JOB_STARTED_AT:-}"
-      log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
-      inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
-      if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ]; then
-        ssh -o StrictHostKeyChecking=no root@8.134.177.39 \
-          "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '$DEPLOY_CONTAINER'; docker logs --since '$started_at' '$DEPLOY_CONTAINER'" \
-          >"$log_file" 2>&1
-      else
-        sudo docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
-        sudo docker logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
-      fi
-      # 日志证据脱敏，避免 JDBC password、Token 等值进入 Artifact。
-      sed -E -i \
-        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
-        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
-        "$log_file" "$inspect_file" 2>/dev/null || true
-      grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
-        "$log_file" >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
-      echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
-      cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
-  artifacts:
-    when: always
-    expire_in: 14 days
-    paths:
-      - deploy-evidence/
-  rules:
-
-    - when: never
-
+# 分支 CI 防覆盖自检（test 被 dev 盖掉会失败）
 validate-release-ci:
   stage: test
   tags:
     - build
+  # 分支配置自检：防止 dev→test 合并时误用 dev 的 CI（会导致不推 test-$SHA、manifest unknown）
   script:
     - |
       set -eu
@@ -285,10 +48,9 @@ validate-release-ci:
       FILE=".gitlab-ci.yml"
       echo "validate-release-ci: branch=$BRANCH"
       fail() { echo "ERROR: $*"; exit 1; }
-
       mr_target_is() {
         local want="$1"
-          awk -v want="$want" '
+        awk -v want="$want" '
           /^mr-validate:[[:space:]]*$/ {in_job=1; next}
           /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
           in_job {
@@ -298,7 +60,6 @@ validate-release-ci:
           END {exit found ? 0 : 1}
         ' "$FILE"
       }
-
       case "$BRANCH" in
         test)
           if mr_target_is dev; then
@@ -310,14 +71,23 @@ validate-release-ci:
           if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
             fail "test branch CI missing test-$IMAGE_TAG image tagging/push"
           fi
+          # 文件头 BRANCH_ROLE 标记（合并冲突时保留 test 侧）
+          if ! grep -F 'BRANCH_ROLE: test' "$FILE" >/dev/null; then
+            fail "test branch CI missing header BRANCH_ROLE: test"
+          fi
           ;;
         dev)
           if mr_target_is test && ! mr_target_is dev; then
             fail "dev branch mr-validate targets test only"
           fi
+          if ! grep -F 'BRANCH_ROLE: dev' "$FILE" >/dev/null; then
+            fail "dev branch CI missing header BRANCH_ROLE: dev"
+          fi
           ;;
         master|main)
-          true
+          if ! grep -E 'BRANCH_ROLE: (master|main)' "$FILE" >/dev/null; then
+            fail "prod branch CI missing header BRANCH_ROLE: master|main"
+          fi
           ;;
       esac
       echo "validate-release-ci OK"
@@ -327,4 +97,3 @@ validate-release-ci:
     - if: '$CI_COMMIT_BRANCH'
       when: on_success
     - when: never
-
