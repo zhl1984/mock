@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { message } from "ant-design-vue";
+import { useRouter } from "vue-router";
 import {
   ApiOutlined,
   ClockCircleOutlined,
@@ -22,6 +23,7 @@ import { industryScenes, professionalCapabilities } from "./scenes";
 import type { CapabilityIconMap, SceneDefinition } from "./types";
 
 const { t } = useI18n();
+const router = useRouter();
 const icons: CapabilityIconMap = {
   fusion: ApiOutlined,
   cube: DeploymentUnitOutlined,
@@ -51,9 +53,7 @@ function handleSceneSelect(scene: SceneDefinition): void {
     );
     return;
   }
-  message.success(
-    t("sceneDashboard.messages.sceneEntered", { title: scene.title }),
-  );
+  void router.push({ name: "scenario-config" });
 }
 </script>
 

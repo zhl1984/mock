@@ -289,10 +289,11 @@ async function submit() {
 
 .card-subtitle {
   margin-top: 10px;
+  padding: 8px;
   color: var(--dm-text-3);
   font-size: 14px;
   line-height: 1em;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .login-form {

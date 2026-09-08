@@ -218,8 +218,13 @@ function handleSubmitQuality() {
         await submitAnnotationTaskQualityApi(taskId.value);
         message.success(t("annotationTask.feedback.actionSuccess"));
         await loadDetail();
-      } catch {
-        message.error(t("annotationTask.feedback.actionFailed"));
+      } catch (error: unknown) {
+        // 400 业务响应由 API 层转为 Error，优先展示后端返回的可读 message。
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("annotationTask.feedback.actionFailed"),
+        );
       } finally {
         actionLoading.value = false;
       }
@@ -245,6 +250,15 @@ function handleBack() {
 function handleSamplePageChange(page: number) {
   samplePage.value = page;
   updateSamplePage();
+}
+
+/** 使用列表页统一格式展示当前样本范围和总数。 */
+function formatSamplePaginationTotal(total: number, range: [number, number]) {
+  return t("annotationTask.paginationTotal", {
+    start: range[0],
+    end: range[1],
+    total,
+  });
 }
 
 /** 将规则校验结果映射为页面文案，未知状态保留原值。 */
@@ -415,6 +429,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             :page-size="ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE"
             :total="sampleTotal"
             :show-size-changer="false"
+            :show-total="formatSamplePaginationTotal"
             @change="handleSamplePageChange"
           />
         </div>
@@ -422,15 +437,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 
       <div class="annotation-task-records m-t-16">
         <a-card :bordered="false" class="annotation-task-record-card">
-          <template #title
+          <template v-if="validationTableRows.length > 0" #title
             ><div class="annotation-task-section-heading">
-              <div>
-                <div class="annotation-task-section-title">
-                  {{ t("annotationTask.detail.validationRecords") }}
-                </div>
-                <div class="annotation-task-section-description">
-                  {{ t("annotationTask.detail.validationDescription") }}
-                </div>
+              <div class="annotation-task-section-title">
+                {{ t("annotationTask.detail.validationRecords") }}
               </div>
               <span class="annotation-task-record-count">{{
                 t("annotationTask.detail.recordCount", {
@@ -439,7 +449,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               }}</span>
             </div></template
           >
+          <a-empty
+            v-if="validationTableRows.length === 0"
+            class="annotation-task-record-empty"
+            :description="t('annotationTask.detail.validationEmpty')"
+          />
           <DmAppTable
+            v-else
             class="annotation-task-validation-table"
             row-key="id"
             :columns="validationColumns"
@@ -467,23 +483,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 </a-tag>
               </template>
             </template>
-            <template #emptyText>
-              <a-empty
-                :description="t('annotationTask.detail.validationEmpty')"
-              />
-            </template>
           </DmAppTable>
         </a-card>
         <a-card :bordered="false" class="annotation-task-record-card">
-          <template #title>
+          <template v-if="qualityRecords.length > 0" #title>
             <div class="annotation-task-section-heading">
-              <div>
-                <div class="annotation-task-section-title">
-                  {{ t("annotationTask.detail.qualityRecords") }}
-                </div>
-                <div class="annotation-task-section-description">
-                  {{ t("annotationTask.detail.qualityDescription") }}
-                </div>
+              <div class="annotation-task-section-title">
+                {{ t("annotationTask.detail.qualityRecords") }}
               </div>
               <span class="annotation-task-record-count">
                 {{
@@ -496,6 +502,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           </template>
           <a-empty
             v-if="qualityRecords.length === 0"
+            class="annotation-task-record-empty"
             :description="t('annotationTask.detail.qualityEmpty')"
           />
           <div v-else class="annotation-task-quality-list">
@@ -588,23 +595,31 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-records :deep(.ant-card) {
   border: 1px solid var(--dm-border-2);
 }
-.annotation-task-samples-card :deep(.ant-card-head),
 .annotation-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 8px 16px;
+  padding: 0 20px;
+  border-bottom: 0;
 }
-.annotation-task-samples-card > :deep(.ant-card-body),
+.annotation-task-record-card :deep(.ant-card-head-title) {
+  padding: 20px 0 16px;
+}
 .annotation-task-record-card > :deep(.ant-card-body) {
-  padding: 16px;
+  padding: 0 20px 20px;
+}
+.annotation-task-samples-card :deep(.ant-card-head) {
+  min-height: 0;
+  padding: 0 20px;
+  border-bottom: 0;
+}
+.annotation-task-samples-card :deep(.ant-card-head-title) {
+  padding: 20px 0 16px;
+}
+.annotation-task-samples-card > :deep(.ant-card-body) {
+  padding: 0 20px 20px;
 }
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {
   padding: 2px 8px;
-}
-.annotation-task-section-description {
-  margin-top: 4px;
-  font-size: 0.13rem;
-  font-weight: 400;
 }
 .annotation-task-section-heading {
   display: flex;
@@ -637,20 +652,24 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-sample-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px;
 }
 .annotation-task-sample-pagination {
-  border-top: 1px solid var(--dm-border-2);
-  padding-top: 16px;
+  min-height: 32px;
 }
 .annotation-task-records {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-.annotation-task-record-card :deep(.ant-card-head) {
-  border-bottom-color: var(--dm-border-2);
+.annotation-task-record-empty {
+  display: flex;
+  min-height: 240px;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
 }
 .annotation-task-validation-table {
   height: auto;
@@ -750,6 +769,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   }
   .annotation-task-records {
     grid-template-columns: 1fr;
+  }
+}
+@media (width <= 1200px) and (width > 992px) {
+  .annotation-task-sample-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (width <= 576px) {

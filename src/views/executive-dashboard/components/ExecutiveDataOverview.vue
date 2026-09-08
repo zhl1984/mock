@@ -84,7 +84,12 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
     </div>
     <div class="edo-grid">
       <div class="edo-card edo-composition">
-        <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
+        <div class="edo-composition-head">
+          <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
+          <span>{{
+            $t("executiveDashboard.dataOverview.composition.subtitle")
+          }}</span>
+        </div>
         <div class="edo-composition-values">
           <div>
             <strong>{{ formatAutoUnit(composition.manual, 1) }}</strong
@@ -183,6 +188,18 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
   margin: 0 0 24px;
   color: var(--dm-text);
   font-size: 16px;
+}
+.edo-composition-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.edo-composition-head h3 {
+  margin-bottom: 0;
+}
+.edo-composition-head span {
+  color: var(--dm-text-2);
+  font-size: 12px;
 }
 .edo-metrics {
   display: grid;

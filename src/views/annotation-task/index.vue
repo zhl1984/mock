@@ -127,8 +127,10 @@ const columns = computed<DmTableColumn<AnnotationTask>[]>(() => [
     title: t("annotationTask.table.sampleCount"),
     dataIndex: "sampleCount",
     key: "sampleCount",
-    width: 140,
+    width: 96,
+    align: "right",
     customCell: () => ({ class: "annotation-task-number-cell" }),
+    customHeaderCell: () => ({ class: "annotation-task-number-header" }),
   },
   {
     title: t("annotationTask.table.deadline"),
@@ -337,13 +339,19 @@ onMounted(() => {
 
 <style scoped lang="less">
 .annotation-task-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   min-width: 0;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .annotation-task-page :deep(.annotation-task-number-cell) {
+  text-align: right !important;
+}
+
+.annotation-task-page :deep(.annotation-task-number-header) {
   text-align: right !important;
 }
 
@@ -353,13 +361,29 @@ onMounted(() => {
   background: var(--dm-bg-container);
 }
 .annotation-task-overview {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
 }
 .annotation-task-content {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   border: 0;
   border-radius: 8px;
   box-shadow: none;
+}
+.annotation-task-content :deep(.ant-card-body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 16px;
 }
 .annotation-task-overview :deep(.ant-card) {
   border: 0 !important;
@@ -383,10 +407,18 @@ onMounted(() => {
 .annotation-task-stat-label {
   color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 .annotation-task-stat-value {
   margin-top: 8px;
+  font-family:
+    "Barlow Condensed",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
   font-weight: 700;
@@ -395,7 +427,50 @@ onMounted(() => {
 .annotation-task-search {
   width: min(280px, 100%);
 }
-.annotation-task-content :deep(.ant-card-body) {
-  padding: 16px;
+.annotation-task-content :deep(.dm-table__content) {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.annotation-task-content :deep(.dm-table),
+.annotation-task-content :deep(.ant-table-wrapper),
+.annotation-task-content :deep(.ant-spin-nested-loading),
+.annotation-task-content :deep(.ant-spin-container) {
+  min-width: 0;
+  max-width: 100%;
+}
+.annotation-task-content :deep(.ant-table-body) {
+  overflow-y: auto !important;
+}
+
+@media (max-width: 1024px) {
+  .annotation-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annotation-task-content :deep(.dm-table__header) {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .annotation-task-content :deep(.dm-table__tools) {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .annotation-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annotation-task-content :deep(.dm-table__tools) {
+    flex-wrap: wrap;
+  }
+
+  .annotation-task-search {
+    flex: 1 1 220px;
+  }
 }
 </style>

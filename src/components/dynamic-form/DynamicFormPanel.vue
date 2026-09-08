@@ -76,16 +76,6 @@
         </div>
       </section>
       <a-empty v-else description="等待宿主页面发送动态表单 schema" />
-
-      <div class="form-actions">
-        <a-button size="small" @click="validate">校验表单</a-button>
-        <span
-          v-if="lastValidation !== undefined"
-          :class="lastValidation ? 'valid' : 'invalid'"
-        >
-          {{ lastValidation ? "校验通过" : "存在字段问题" }}
-        </span>
-      </div>
     </main>
   </ConfigProvider>
 </template>
@@ -93,7 +83,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import {
-  Button as AButton,
   ConfigProvider,
   Empty as AEmpty,
   theme as antTheme,
@@ -145,7 +134,6 @@ const booleanOptions = [
 ];
 const formValues = ref<DynamicFormValues>({});
 const validationErrors = ref<DynamicFormValidationErrors>({});
-const lastValidation = ref<boolean>();
 const errorMessage = ref("");
 const themeMode = computed<DynamicFormTheme>(() =>
   props.theme === "light" ? "light" : "dark",
@@ -174,7 +162,6 @@ watch(
   () => {
     formValues.value = { ...props.values };
     validationErrors.value = {};
-    lastValidation.value = undefined;
     errorMessage.value = "";
     notifyResize();
   },
@@ -191,7 +178,6 @@ function handleValueChange(name: string, value: unknown) {
     value: plainValue,
   });
   validationErrors.value = {};
-  lastValidation.value = undefined;
   emit("change", name, plainValue);
   notifyResize();
 }
@@ -213,11 +199,10 @@ function handleDatePickerOpenChange() {
 function validate() {
   const errors = validateDynamicForm(props.schema, formValues.value);
   validationErrors.value = errors;
-  lastValidation.value = Object.keys(errors).length === 0;
   console.info("[dynamic-form] 校验当前表单数据", {
     values: toPlainData(formValues.value),
   });
-  emit("validation", lastValidation.value, { ...errors });
+  emit("validation", Object.keys(errors).length === 0, { ...errors });
   notifyResize();
 }
 
@@ -357,18 +342,6 @@ defineExpose({ validate });
 
 .field-error {
   margin-top: 4px;
-  font-size: 12px;
-}
-
-.form-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.valid {
-  color: var(--dm-success);
   font-size: 12px;
 }
 

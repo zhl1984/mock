@@ -11,3 +11,8 @@
   gap: 8px;
   color: var(--dm-text2);
 }
+
+// 仅在表体包含空状态占位行时铺满表格高度，避免单条数据被拉伸。
+.ant-table-body:has(.ant-table-placeholder) > table {
+  height: 100%;
+}

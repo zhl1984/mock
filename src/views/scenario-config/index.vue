@@ -35,6 +35,7 @@ const keyword = ref("");
 const modalOpen = ref(false);
 const detailLoading = ref(false);
 
+/** 解析场景扩展按钮，并将开发配置入口置于首位。 */
 const scenarioButtons = computed(() => {
   const scenarioMenu = userStore.menus
     .flatMap((group) => group.children)
@@ -57,7 +58,14 @@ const scenarioButtons = computed(() => {
           : button.menuName,
       };
     })
-    .filter((button) => button.path);
+    .filter((button) => button.path)
+    .sort((left, right) => {
+      // 开发配置入口是首要的扩展操作，应优先展示。
+      const leftPriority = left.permissionKey === "development-config" ? 0 : 1;
+      const rightPriority =
+        right.permissionKey === "development-config" ? 0 : 1;
+      return leftPriority - rightPriority;
+    });
 });
 
 /** 跳转到场景配置菜单授权的扩展功能页面。 */
@@ -114,7 +122,7 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
   },
 ]);
 
-/** Formats related names for compact table display. */
+/** 格式化关联名称，以便在表格中紧凑展示。 */
 function formatNames(
   items: readonly { labelName?: string; name?: string }[],
 ): string {
@@ -126,7 +134,7 @@ function formatNames(
   );
 }
 
-/** Resets pagination after the visible search criteria changes. */
+/** 根据搜索条件过滤场景列表。 */
 /** 打开新增场景弹窗。 */
 function handleCreate(): void {
   modalMode.value = "create";
@@ -224,7 +232,6 @@ function handleDeleteScenario(scenario: Scenario): void {
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'sceneName'">
             <strong class="scp-name">{{ record.sceneName }}</strong>
-            <span class="scp-row-description">{{ record.sceneDesc }}</span>
           </template>
           <template v-else-if="column.key === 'labels'">{{
             formatNames(record.labelModelMappings)
@@ -275,21 +282,13 @@ function handleDeleteScenario(scenario: Scenario): void {
 .scp-data :deep(.ant-card-body) {
   height: 100%;
 }
-.scp-row-description {
-  color: var(--dm-text-3);
-}
 .scp-search {
   width: max(20vw, 200px);
 }
-.scp-name,
-.scp-row-description {
+.scp-name {
   display: block;
 }
 .scp-name {
   color: var(--dm-text);
-}
-.scp-row-description {
-  margin-top: 4px;
-  line-height: 1.5;
 }
 </style>

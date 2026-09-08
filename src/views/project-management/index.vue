@@ -116,19 +116,21 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
   },
   {
     title: t("projectManagement.table.memberCount"),
-    dataIndex: "projectId",
-    key: "projectId",
-    width: 120,
-    align: "left",
+    dataIndex: "memberCount",
+    key: "memberCount",
+    width: 96,
+    align: "right",
     customCell: () => ({ class: "project-table-number-cell" }),
+    customHeaderCell: () => ({ class: "project-table-number-header" }),
   },
   {
     title: t("projectManagement.table.sampleCount"),
     dataIndex: "dataCount",
     key: "dataCount",
-    width: 120,
-    align: "left",
+    width: 96,
+    align: "right",
     customCell: () => ({ class: "project-table-number-cell" }),
+    customHeaderCell: () => ({ class: "project-table-number-header" }),
   },
   {
     title: t("projectManagement.table.deadline"),
@@ -277,11 +279,7 @@ onMounted(initializePage);
 <template>
   <div class="project-management-page">
     <div class="project-summary">
-      <div
-        v-for="card in cards"
-        :key="card.tone"
-        class="summary-card"
-      >
+      <div v-for="card in cards" :key="card.tone" class="summary-card">
         <span>{{ card.label }}</span
         ><strong>{{ card.value }}</strong>
       </div>
@@ -373,9 +371,12 @@ onMounted(initializePage);
 
 .summary-card {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   height: 108px;
-  padding: 18px 16px;
-  border: 1px solid var(--dm-border-2);
+  padding: 16px;
+  border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
@@ -384,7 +385,7 @@ onMounted(initializePage);
   display: block;
   color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .summary-card strong {
@@ -392,7 +393,7 @@ onMounted(initializePage);
   margin-top: 10px;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 
@@ -400,10 +401,10 @@ onMounted(initializePage);
   flex: 1;
   overflow: hidden;
   height: 100%;
-  margin-top: 20px;
+  margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .project-list-keyword {
@@ -420,4 +421,7 @@ onMounted(initializePage);
   text-align: right !important;
 }
 
+.project-management-page :deep(.project-table-number-header) {
+  text-align: right !important;
+}
 </style>

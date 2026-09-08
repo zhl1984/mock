@@ -9,11 +9,13 @@ import type { DmTableColumn } from "@/components/Table/types";
 import { getProjectDetailApi, type ProjectDetail } from "@/api/project";
 import { formatDate } from "@/utils/format";
 import { getAnnotationTaskListApi } from "@/api/annotation-task";
+import { getProjectIterationsApi, type ProjectIteration } from "@/api/project";
 import type {
   AnnotationTask,
   AnnotationTaskStatus,
 } from "@/views/annotation-task/types";
 import ReassignModal from "./components/ReassignModal.vue";
+import ModelIterationPanel from "./components/ModelIterationPanel.vue";
 type ProjectTask = AnnotationTask;
 type ProjectTaskDisplay = ProjectTask & { startedAtDisplay: string };
 type ProjectTaskStatus = AnnotationTaskStatus;
@@ -27,6 +29,7 @@ const tasks = ref<ProjectTaskDisplay[]>([]);
 const keyword = ref("");
 const loading = ref(true);
 const failed = ref(false);
+const iterations = ref<ProjectIteration[]>([]);
 const reassignOpen = ref(false);
 const reassignTask = ref<ProjectTask>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
@@ -135,7 +138,7 @@ async function loadPage() {
   loading.value = true;
   failed.value = false;
   try {
-    const [project, taskResult] = await Promise.all([
+    const [project, taskResult, iterationResult] = await Promise.all([
       getProjectDetailApi(projectCode.value),
       getAnnotationTaskListApi({
         projectCode: projectCode.value,
@@ -143,6 +146,7 @@ async function loadPage() {
         page: pagination.current,
         pageSize: pagination.pageSize,
       }),
+      getProjectIterationsApi(projectCode.value),
     ]);
     detail.value = project;
     tasks.value = taskResult.list.map((task) => ({
@@ -150,6 +154,7 @@ async function loadPage() {
       startedAtDisplay: formatDate(task.startedAt),
     }));
     pagination.total = taskResult.total;
+    iterations.value = iterationResult;
   } catch (error) {
     failed.value = true;
     message.error(
@@ -216,6 +221,7 @@ onMounted(() => void loadPage());
           ><strong>{{ card.value }}</strong>
         </div>
       </div>
+      <ModelIterationPanel :iterations="iterations" />
       <section class="project-list">
         <DmAppTable
           row-key="id"
@@ -279,25 +285,34 @@ onMounted(() => void loadPage());
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  padding: 12px;
-  background: var(--dm-bg-container);
-  border-radius: 10px;
 }
 
 .summary-card {
-  padding: 18px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 108px;
+  padding: 16px;
+  border: 0;
   border-radius: 8px;
+  background: var(--dm-bg-container);
 }
 
 .summary-card span {
   display: block;
-  font-size: 13px;
+  color: var(--dm-text-2);
+  font-size: 0.13rem;
+  font-weight: 400;
 }
 
 .summary-card strong {
   display: block;
   margin-top: 10px;
-  font-size: 24px;
+  color: var(--dm-text);
+  font-size: 0.28rem;
+  font-weight: 400;
+  line-height: 1;
 }
 
 .project-list {

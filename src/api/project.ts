@@ -36,6 +36,29 @@ export interface ProjectIterationConfig {
   targetAccuracy: number;
   maxRounds: number;
 }
+export type IterationStatus =
+  | "NOT_STARTED"
+  | "SELECTING"
+  | "PRE_LABELING"
+  | "MANUAL_REVIEWING"
+  | "TRAINING"
+  | "VERSION_CONFIRMING"
+  | "FULL_PRE_LABELING"
+  | "COMPLETED"
+  | "FAILED";
+export interface ProjectIteration {
+  iterationId: number;
+  projectCode: string;
+  runId: number;
+  roundNo: number;
+  modelId: number;
+  modelVersionNo: string;
+  nextModelVersionNo: string;
+  status: IterationStatus;
+  accuracy: number;
+  accuracyDelta: number | null;
+  stopReason: string | null;
+}
 export interface CreateProjectParams {
   projectName: string;
   projectDesc: string;
@@ -138,4 +161,24 @@ export async function createProjectApi(
         i18n.global.t("projectManagement.feedback.createFailed"),
     );
   return response.data.data === true;
+}
+
+/** 查询项目模型自迭代轮次；接口无数据时返回空列表。 */
+export async function getProjectIterationsApi(
+  projectCode: string,
+): Promise<ProjectIteration[]> {
+  try {
+    const response = await http.get<ApiResponse<ProjectIteration[]>>(
+      `/projects/${projectCode}/iterations`,
+    );
+    if (
+      String(response.data.code) === "0" &&
+      Array.isArray(response.data.data)
+    ) {
+      return response.data.data;
+    }
+  } catch {
+    /* 迭代接口异常时返回空列表，避免展示过期或伪造的静态数据。 */
+  }
+  return [];
 }
