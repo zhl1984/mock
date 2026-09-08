@@ -388,17 +388,9 @@ onMounted(initializePage);
 .summary-card strong {
   display: block;
   margin-top: 10px;
-  font-family:
-    "Barlow Condensed",
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 

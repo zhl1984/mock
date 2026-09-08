@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message, Tag } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
@@ -14,6 +15,7 @@ import type {
 import { getQualityTaskStatusTagStyle } from "./utils";
 
 const { t } = useI18n();
+const router = useRouter();
 const loading = ref(false);
 const searchInput = ref("");
 const keyword = ref("");
@@ -150,9 +152,9 @@ function handleTableFilter(payload: {
     void loadList();
   }
 }
-/** 提示详情能力尚未纳入本期开发范围。 */
-function handleView(_task: QualityTask) {
-  message.info(t("qualityTask.feedback.detailPending"));
+/** 跳转到质检任务详情页，由详情页承接查看和处理动作。 */
+function handleView(task: QualityTask) {
+  void router.push({ name: "quality-task-detail", params: { id: task.id } });
 }
 onMounted(loadList);
 </script>
@@ -258,17 +260,9 @@ onMounted(loadList);
 .quality-task-stat-value {
   display: block;
   margin-top: 8px;
-  font-family:
-    "Barlow Condensed",
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 .quality-task-list {

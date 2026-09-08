@@ -27,7 +27,6 @@ import { LOGIN_PLATFORM } from "@/constants/storage";
 
 export type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 
-const notFoundComponent = () => import("@/views/not-found/index.vue");
 const memberManagementComponent = () =>
   import("@/views/member-management/index.vue");
 const modelConfigComponent = () => import("@/views/model-config/index.vue");
@@ -124,7 +123,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/quality-task/:id",
     name: "quality-task-detail",
-    component: notFoundComponent,
+    component: () => import("@/views/quality-task/detail/index.vue"),
     meta: {
       layout: "main",
       menu: false,

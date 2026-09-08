@@ -645,9 +645,15 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   padding-top: 16px;
 }
 .annotation-task-records {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  align-items: flex-start;
   gap: 16px;
+}
+.annotation-task-records > .annotation-task-record-card {
+  flex: 1 1 0;
+  align-self: flex-start;
+  min-width: 0;
+  height: fit-content;
 }
 .annotation-task-record-card :deep(.ant-card-head) {
   border-bottom-color: var(--dm-border-2);
@@ -749,7 +755,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .annotation-task-records {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+  .annotation-task-records > .annotation-task-record-card {
+    width: 100%;
   }
 }
 @media (width <= 576px) {

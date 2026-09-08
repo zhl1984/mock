@@ -65,6 +65,59 @@ export type QualityTaskDetail = QualityTask & {
   checkScope: string;
   executionType: string;
   samples: QualityTaskSample[];
+  roundText?: string;
+  summary?: QualityTaskDetailSummary[];
+  validationRecords?: QualityTaskDetailRuleRecord[];
+  qualityRecords?: QualityTaskDetailQualityRecord[];
+  annotationTaskName?: string;
+};
+
+export type QualityTaskDetailRecord = {
+  id: string;
+  title: string;
+  description?: string;
+  value: string;
+};
+
+export type QualityTaskDetailSummary = {
+  label: string;
+  value: string;
+};
+
+export type QualityTaskDetailIssue = {
+  objectName: string;
+  handling: string;
+  comment: string;
+  location?: string;
+};
+
+export type QualityTaskDetailSample = {
+  id: string;
+  code: string;
+  name: string;
+  issueLevel: QualityTaskIssueLevel;
+  issueCount: number;
+  issueSummary?: string;
+  issueDetail?: QualityTaskDetailIssue;
+  issues: QualityTaskDetailIssue[];
+};
+
+export type QualityTaskDetailRuleRecord = {
+  id: string;
+  createdAt: string;
+  title: string;
+  summary: string;
+  matchedSamples: QualityTaskDetailSample[];
+  evidenceObjects: string[];
+};
+
+export type QualityTaskDetailQualityRecord = {
+  id: string;
+  createdAt: string;
+  submitterName?: string;
+  inspectorName?: string;
+  result: "passed" | "failed";
+  samples: QualityTaskDetailSample[];
 };
 
 export type QualityTaskValidationRule = {
