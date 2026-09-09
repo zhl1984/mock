@@ -16,7 +16,7 @@ vi.mock("@/components/Table/index.vue", async () => {
   return {
     default: defineComponent({
       emits: ["filter"],
-      template: `<button class="paginate" @click="$emit('filter', { action: 'paginate', pagination: { current: 2, pageSize: 20 } })" />`,
+      template: `<button class="paginate" @click="$emit('filter', { filters: {}, sorter: {}, pagination: { current: 2, pageSize: 20 } })" />`,
     }),
   };
 });

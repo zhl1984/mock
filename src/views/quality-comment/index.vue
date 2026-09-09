@@ -1,7 +1,5 @@
 <template>
   <main class="quality-comment-page">
-    <a-alert v-if="pageError" type="error" show-icon :message="pageError" />
-
     <QualityCommentEntry
       :entry="entry"
       :context="context"
@@ -19,7 +17,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
+import { message } from "ant-design-vue";
 
 import {
   createQualityCommentApi,
@@ -45,7 +51,8 @@ const entry: Entry =
     ? rawEntry
     : "invalid";
 const taskId = query.get("taskId") || "";
-const qualityTaskId = query.get("qualityTaskId") || "";
+const annotationTaskId = query.get("annotationTaskId") || taskId;
+const qualityTaskId = query.get("qualityTaskId")?.trim() || "";
 const itemId =
   query.get("itemId") || query.get("clipId") || query.get("sampleId") || "";
 const platformSource = query.get("platformSource") || "pc-tool";
@@ -95,24 +102,29 @@ const history = ref<QualityCommentHistoryItem[]>([]);
 const submitting = ref(false);
 const pageError = ref("");
 
+/** 页面错误通过全局消息提示，避免错误内容撑开评论窗口布局。 */
+watch(pageError, (errorMessage) => {
+  if (errorMessage) message.error(errorMessage);
+});
+
 const validationMessage = computed(() => {
   const error = validateQualityCommentContent(draft.content);
   if (!error) return "";
   return error.code === "required"
-    ? "评论内容不能为空"
+    ? ""
     : `评论最多 ${error.limit ?? 1000} 字符`;
 });
 
-/** 读取当前质检任务的历史；缺少 qualityTaskId 时禁止请求，避免串用标注任务 ID。 */
+/** 根据 URL 是否携带 qualityTaskId 读取对应历史。 */
 async function loadHistory() {
-  if (entry === "invalid" || !qualityTaskId || (entry !== "history" && !itemId))
-    return;
+  if (entry === "invalid" || (entry !== "history" && !itemId)) return;
   try {
     history.value = await getQualityCommentHistoryApi(
-      qualityTaskId,
+      annotationTaskId,
       entry === "history" ? undefined : itemId,
       context.unit.type,
       platformSource,
+      qualityTaskId || undefined,
     );
   } catch (error) {
     pageError.value =
@@ -167,6 +179,7 @@ async function handleSubmit() {
     submitting.value ||
     !qualityTaskId ||
     !itemId ||
+    !draft.content.trim() ||
     validationMessage.value
   )
     return;
@@ -228,7 +241,6 @@ onMounted(() => {
   }
   if (entry === "invalid")
     pageError.value = `不支持的质检入口：${rawEntry || "空"}`;
-  else if (!qualityTaskId) pageError.value = "当前任务尚未生成质检任务";
   else if (entry !== "history" && !itemId) pageError.value = "缺少样本 ID";
   void loadHistory();
 });
@@ -241,11 +253,11 @@ onBeforeUnmount(() => window.removeEventListener("message", handleHostMessage));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  height: 100vh;
+  gap: 0;
+  height: auto;
   min-height: 0;
-  padding: 16px;
-  overflow: hidden;
+  padding: 0;
+  overflow: visible;
   background: var(--dm-bg-layout);
 }
 
@@ -257,5 +269,9 @@ onBeforeUnmount(() => window.removeEventListener("message", handleHostMessage));
 
 .quality-comment-page :deep(.quality-comment-entry__surface) {
   flex: 0 1 auto;
+}
+
+.quality-comment-page :deep(.ant-card-body) {
+  padding: 0;
 }
 </style>

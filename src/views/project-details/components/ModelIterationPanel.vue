@@ -1,24 +1,29 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  DownOutlined,
-  ThunderboltOutlined,
-  UpOutlined,
-} from "@ant-design/icons-vue";
 import { use } from "echarts/core";
+import { graphic } from "echarts/core";
 import { LineChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
+import {
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+} from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
 import VChart from "vue-echarts";
 import type { ProjectIteration } from "@/api/project";
 
-use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+use([
+  LineChart,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+  CanvasRenderer,
+]);
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
 const chartRef = ref<InstanceType<typeof VChart>>();
-const isCollapsed = ref(false);
 const statusLabels: Record<string, string> = {
   COMPLETED: t("projectManagement.detail.modelIteration.status.completed"),
   MANUAL_REVIEWING: t(
@@ -32,15 +37,44 @@ const statusLabels: Record<string, string> = {
 const rows = computed(() =>
   [...props.iterations].sort((a, b) => a.roundNo - b.roundNo),
 );
-const latestRow = computed(() => rows.value[rows.value.length - 1]);
-const collapseButtonLabel = computed(() =>
-  isCollapsed.value
-    ? t("projectManagement.detail.modelIteration.expand")
-    : t("projectManagement.detail.modelIteration.collapse"),
-);
+/** 将后端可能为空或非法的数值转换为 ECharts 可插值的有限数字，避免 hover 动画报错。 */
+function toChartValue(value: number | null | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
 const option = computed<EChartsOption>(() => ({
-  grid: { left: 40, right: 16, top: 16, bottom: 28 },
-  tooltip: { trigger: "axis", valueFormatter: (value) => `${value}%` },
+  // 图例文字高度约 18px，绘图区额外保留 4px 间距。
+  grid: { left: 44, right: 48, top: 32, bottom: 28 },
+  legend: {
+    top: 0,
+    left: "center",
+    icon: "circle",
+    itemWidth: 8,
+    itemHeight: 8,
+    itemStyle: { borderWidth: 0 },
+    textStyle: { color: "#667085" },
+  },
+  tooltip: {
+    trigger: "axis",
+    backgroundColor: "rgb(0 0 0 / 65%)",
+    borderWidth: 0,
+    textStyle: { color: "#fff" },
+    // 准确率以百分比展示，数量序列保留原始数值格式。
+    formatter: (params) => {
+      const items = Array.isArray(params) ? params : [params];
+      return items
+        .map((item) => {
+          const value = Array.isArray(item.value) ? item.value[1] : item.value;
+          const suffix =
+            item.seriesName ===
+            t("projectManagement.detail.modelIteration.chart.accuracy")
+              ? "%"
+              : "";
+          return `${item.marker ?? ""}${item.seriesName}: ${value}${suffix}`;
+        })
+        .join("<br/>");
+    },
+  },
+  animation: false,
   xAxis: {
     type: "category",
     data: rows.value.map((item) =>
@@ -48,30 +82,64 @@ const option = computed<EChartsOption>(() => ({
         round: item.roundNo,
       }),
     ),
-    boundaryGap: false,
+    // 使用显式百分比控制两端留白，避免 boolean 模式产生过大的半类目间距。
+    boundaryGap: ["2%", "2%"],
+    axisLabel: { color: "#bfbfbf" },
+    axisTick: { show: false },
   },
-  yAxis: {
-    type: "value",
-    min: 70,
-    max: 80,
-    axisLabel: { formatter: "{value}" },
-  },
+  yAxis: [
+    {
+      type: "value",
+      min: 0,
+      max: 100,
+      axisLabel: { color: "#bfbfbf", formatter: "{value}%" },
+      nameTextStyle: { color: "var(--dm-text)", padding: [0, 0, 0, -8] },
+      splitLine: { lineStyle: { type: "dashed" } },
+    },
+    {
+      type: "value",
+      min: 0,
+      axisLabel: { color: "#bfbfbf", formatter: "{value}" },
+      splitLine: { show: false },
+    },
+  ],
   series: [
     {
       type: "line",
-      data: rows.value.map((item) => item.accuracy),
+      name: t("projectManagement.detail.modelIteration.chart.accuracy"),
+      data: rows.value.map((item) => toChartValue(item.accuracy)),
       symbolSize: 7,
       lineStyle: { color: "#2f66d8", width: 2 },
       itemStyle: { color: "#2f66d8" },
+      areaStyle: {
+        color: new graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: "rgba(47, 102, 216, 0.16)" },
+          { offset: 1, color: "rgba(47, 102, 216, 0.02)" },
+        ]),
+      },
+    },
+    {
+      type: "line",
+      name: t("projectManagement.detail.modelIteration.chart.manual"),
+      yAxisIndex: 1,
+      data: rows.value.map((item) => toChartValue(item.manualCount)),
+      symbolSize: 7,
+      lineStyle: { color: "#f05b5b", width: 2 },
+      itemStyle: { color: "#f05b5b" },
+    },
+    {
+      type: "line",
+      name: t("projectManagement.detail.modelIteration.chart.preLabel"),
+      yAxisIndex: 1,
+      data: rows.value.map((item) => toChartValue(item.preLabelCount)),
+      symbolSize: 7,
+      lineStyle: { color: "#22a06b", width: 2 },
+      itemStyle: { color: "#22a06b" },
     },
   ],
 }));
 function handleResize() {
   chartRef.value?.resize();
-}
-/** 切换模型自迭代详情的展开状态，保留当前轮次标签展示。 */
-function handleToggleCollapse() {
-  isCollapsed.value = !isCollapsed.value;
 }
 watch(option, () => chartRef.value?.setOption(option.value, true));
 onBeforeUnmount(() => {
@@ -83,36 +151,12 @@ onBeforeUnmount(() => {
   <section class="model-iteration-panel">
     <header class="mip-header">
       <div class="mip-title-group">
-        <ThunderboltOutlined class="mip-icon" />
-        <strong>{{
+        <strong class="mip-title font-xl">{{
           t("projectManagement.detail.modelIteration.title")
         }}</strong>
-        <span class="mip-subtitle">{{
-          t("projectManagement.detail.modelIteration.subtitle")
-        }}</span>
-      </div>
-      <div class="mip-actions">
-        <a-tag color="blue">{{
-          latestRow
-            ? (statusLabels[latestRow.status] ?? latestRow.status)
-            : t("projectManagement.detail.modelIteration.empty")
-        }}</a-tag>
-        <a-tooltip :title="collapseButtonLabel">
-          <a-button
-            class="mip-collapse-button"
-            size="small"
-            :aria-label="collapseButtonLabel"
-            @click="handleToggleCollapse"
-          >
-            <template #icon>
-              <DownOutlined v-if="isCollapsed" />
-              <UpOutlined v-else />
-            </template>
-          </a-button>
-        </a-tooltip>
       </div>
     </header>
-    <div v-show="!isCollapsed" class="mip-content">
+    <div class="mip-content">
       <div class="mip-table">
         <div v-if="rows.length" class="mip-row mip-head">
           <span>{{
@@ -135,7 +179,7 @@ onBeforeUnmount(() => {
             })
           }}</strong
           ><span>{{ statusLabels[row.status] ?? row.status }}</span
-          ><span>{{ row.accuracy }}%</span
+          ><span>{{ row.accuracy == null ? "-" : `${row.accuracy}%` }}</span
           ><span>{{
             row.accuracyDelta == null ? "-" : `+${row.accuracyDelta}%`
           }}</span>
@@ -147,9 +191,8 @@ onBeforeUnmount(() => {
         />
       </div>
       <div class="mip-chart">
-        <div class="mip-chart-title">
+        <div class="mip-chart-title font-md">
           {{ t("projectManagement.detail.modelIteration.chartTitle") }}
-          <span>{{ t("projectManagement.detail.modelIteration.unit") }}</span>
         </div>
         <VChart
           ref="chartRef"
@@ -165,7 +208,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .model-iteration-panel {
   margin-top: 20px;
-  overflow: hidden;
   border: 1px solid var(--dm-border-2);
   border-radius: 12px;
   background: var(--dm-bg-container);
@@ -175,38 +217,19 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  background: #eaf1ff;
   color: var(--dm-text);
 }
-.mip-title-group,
-.mip-actions {
+.mip-title-group {
   display: flex;
   align-items: center;
-}
-.mip-icon {
-  margin-right: 10px;
-  color: #2f63d9;
-  font-size: 20px;
 }
 .mip-title-group {
   min-width: 0;
   white-space: nowrap;
 }
-.mip-actions {
-  gap: 8px;
-  margin-left: 16px;
-}
-.mip-collapse-button :deep(.anticon) {
-  font-size: 10px;
-}
-.mip-subtitle {
-  margin-left: 10px;
-  color: var(--dm-text-2);
-  font-size: 12px;
-}
 .mip-content {
   display: grid;
-  grid-template-columns: 2fr 1.15fr;
+  grid-template-columns: 1fr 1fr;
   gap: 14px;
   padding: 12px 20px 10px;
 }
@@ -218,18 +241,36 @@ onBeforeUnmount(() => {
 .mip-row {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr 1fr;
-  min-height: 44px;
+  min-height: 48px;
   align-items: center;
+  padding: 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
-  color: var(--dm-text-2);
-  font-size: 13px;
+  color: var(--dm-text);
+  font-size: 14px;
 }
 .mip-row strong {
   color: var(--dm-text);
 }
+.mip-row > :not(:first-child) {
+  padding-left: 16px;
+}
 .mip-head {
-  color: var(--dm-text-2);
-  font-size: 12px;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  /* 对齐任务列表表头的浅色填充，并兼容深色主题。 */
+  background: var(--dm-fill-4);
+  color: var(--dm-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mip-head > span:not(:first-child) {
+  border-left: 1px solid var(--dm-border-2);
+}
+.mip-head > span:first-child {
+  border-top-left-radius: 8px;
+}
+.mip-head > span:last-child {
+  border-top-right-radius: 8px;
 }
 .mip-empty {
   display: flex;
@@ -246,17 +287,17 @@ onBeforeUnmount(() => {
   min-width: 0;
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
-  padding: 10px;
+  padding: 16px;
 }
 .mip-chart-title {
-  color: var(--dm-text-2);
-  font-size: 12px;
+  color: var(--dm-text);
+  font-weight: 600;
 }
 .mip-chart-title span {
   float: right;
 }
 .mip-chart-canvas {
-  height: 210px;
+  height: 260px;
   width: 100%;
 }
 @media (width <= 768px) {

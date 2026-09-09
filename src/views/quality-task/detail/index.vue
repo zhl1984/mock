@@ -15,9 +15,6 @@ import {
   LinkOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  FileSearchOutlined,
-  CheckOutlined,
-  ExclamationOutlined,
 } from "@ant-design/icons-vue";
 import { message, Modal, Tag } from "ant-design-vue";
 import {
@@ -39,6 +36,9 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import { formatDate, formatDateTime } from "@/utils/format";
+import SampleCard from "@/views/annotation-task/components/SampleCard.vue";
+import { goToScenarioWorkbench } from "@/utils/common";
+import type { SCENARIO_TYPE } from "@/constants/scenario";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -56,7 +56,7 @@ const qualityRecords = ref<QualityTaskDetailQualityRecord[]>([]);
 const validationCount = ref(0);
 const qualityCount = ref(0);
 const samplePage = ref(1);
-const samplePageSize = ref(5);
+const samplePageSize = ref(30);
 const sampleTotal = ref(0);
 
 type ValidationRecordTableRow = QualityTaskValidationRecord & {
@@ -91,14 +91,20 @@ const validationColumns = computed<DmTableColumn<ValidationRecordTableRow>[]>(
     },
   ],
 );
+const qualityColumns = computed(() => [
+  { title: "记录序号", dataIndex: "id", key: "id" },
+  { title: "提交人", dataIndex: "submitterName", key: "submitterName" },
+  { title: "质检人", dataIndex: "inspectorName", key: "inspectorName" },
+  { title: "质检时间", dataIndex: "createdAt", key: "createdAt" },
+  { title: "质检结果", dataIndex: "result", key: "result" },
+]);
 
 const taskId = computed(() => String(route.params.id ?? ""));
-const samples = computed(() => {
+const samples = computed<QualityTaskDetailSample[]>(() => {
   const start = (samplePage.value - 1) * samplePageSize.value;
-  return (detail.value?.samples ?? []).slice(
-    start,
-    start + samplePageSize.value,
-  );
+  return (detail.value?.samples ?? [])
+    .slice(start, start + samplePageSize.value)
+    .map(toDetailSample);
 });
 const statusTagStyle = computed(() => getStatusTagStyle(detail.value?.status));
 const canSubmitPass = computed(
@@ -193,6 +199,11 @@ function getValidationResultText(result: string): string {
   return resultMap[result] ?? result;
 }
 
+/** 质检记录结果：PASS 视为通过，其余一律未通过。 */
+function isQualityRecordPassed(result?: string): boolean {
+  return (result ?? "").toUpperCase() === "PASS";
+}
+
 /** 将质检记录映射为页面结构，展示提交人、质检人和问题样本。 */
 function mapQualityRecords(
   result: QualityTaskQualityRecordResult,
@@ -212,11 +223,19 @@ function toDetailSample(
   sample: QualityTaskDetail["samples"][number],
 ): QualityTaskDetailSample {
   const firstIssue = sample.issues[0];
+  // 问题级别以实际问题的处理等级为准：必须修改>建议修改>无需修改。
+  const issueLevel =
+    sample.issues.some((issue) => issue.level === "mustFix") ||
+    sample.issueCount > 0
+      ? "mustFix"
+      : sample.issues.some((issue) => issue.level === "suggestion")
+        ? "suggestion"
+        : "none";
   return {
     id: sample.id,
     code: sample.code,
     name: sample.name,
-    issueLevel: sample.issueCount > 0 ? "mustFix" : "suggestion",
+    issueLevel,
     issueCount: sample.issueCount,
     issueSummary: sample.issueSummary,
     issueDetail: firstIssue
@@ -236,64 +255,39 @@ function toDetailSample(
   };
 }
 
+/** 使用标注详情一致的分页范围文案。 */
+function formatSamplePaginationTotal(total: number, range: [number, number]) {
+  return t("annotationTask.paginationTotal", {
+    start: range[0],
+    end: range[1],
+    total,
+  });
+}
+
 /** 将样本分页切换为指定页，详情其它区域保持稳定。 */
 function handleSamplePageChange(page: number) {
   samplePage.value = page;
 }
 
-/** 返回样本卡片的处理结果文案，质检样本无问题时展示无需修改。 */
-function getSampleStatusText(sample: QualityTaskDetailSample): string {
-  return sample.issueCount > 0
-    ? t("qualityTask.detail.mustFix")
-    : t("qualityTask.detail.noIssue");
-}
-
-/** 返回样本卡片状态样式，保持与标注任务详情页一致。 */
-function getSampleStatusColor(sample: QualityTaskDetailSample): string {
-  return sample.issueCount > 0 ? "error" : "success";
-}
-
-/** 按质检任务状态和样本 ID 构造 pc-tool 工作台地址。 */
-function buildWorkbenchUrl(sample?: QualityTaskDetailSample): string | null {
+/** 使用统一场景工作台入口打开质检样本。 */
+function openWorkbench(sample?: { id: string }) {
   // pc-tool 的 taskId 表示标注任务 ID，质检任务信息单独用 qualityTaskId 传递。
   const annotationTaskId = detail.value?.annotationTaskId;
   if (!taskId.value || !annotationTaskId || !sample?.id) {
-    return null;
-  }
-
-  const workbenchUrl = new URL(
-    import.meta.env.VITE_PC_TOOL_URL || "/tool/pc/",
-    window.location.origin,
-  );
-  workbenchUrl.searchParams.set("taskId", annotationTaskId);
-  workbenchUrl.searchParams.set("qualityTaskId", taskId.value);
-  workbenchUrl.searchParams.set("clipId", sample.id);
-  const modeByStatus: Partial<Record<QualityTaskDetail["status"], string>> = {
-    qualityChecking: "qc",
-    reworking: "re",
-    completed: "readonly",
-  };
-  const mode = modeByStatus[detail.value?.status ?? "qualityChecking"];
-  if (mode) {
-    workbenchUrl.searchParams.set("mode", mode);
-  }
-  return workbenchUrl.toString();
-}
-
-/** 打开 pc-tool；顶部入口默认定位详情接口返回的首个真实样本。 */
-function openWorkbench(sample?: QualityTaskDetailSample) {
-  const workbenchUrl = buildWorkbenchUrl(sample);
-  if (!workbenchUrl) {
     message.warning(t("qualityTask.feedback.workbenchFailed"));
     return;
   }
-
-  window.open(workbenchUrl, "_blank", "noopener,noreferrer");
+  goToScenarioWorkbench(detail.value?.designerCode as SCENARIO_TYPE, {
+    taskId: annotationTaskId,
+    itemId: sample.id,
+    qualityTaskId: taskId.value,
+    status: detail.value?.status,
+  });
 }
 
-/** 使用当前任务首个样本进入工作台。 */
-function handleOpenWorkbench() {
-  openWorkbench(detail.value?.samples[0]);
+/** 使用当前任务首个样本进入工作台；传入样本则定位到对应样本。 */
+function handleOpenWorkbench(sample?: { id: string }) {
+  openWorkbench(sample ?? detail.value?.samples[0]);
 }
 
 /** 质检任务的“通过/不通过”使用二次确认控制提交。 */
@@ -370,41 +364,31 @@ watch(taskId, (nextTaskId, previousTaskId) => {
     </a-result>
     <a-spin v-else-if="loading && !detail" :spinning="true" />
     <template v-else-if="detail">
-      <a-card :bordered="false" class="quality-task-hero-card">
-        <div class="quality-task-hero-head">
-          <div class="quality-task-hero-title-row">
-            <h1 class="quality-task-title font-xxl">
+      <!-- 外层卡片：任务名称 + 状态在头部，右侧放置功能按钮 -->
+      <a-card :bordered="false" class="quality-task-detail-card">
+        <template #title>
+          <div class="quality-task-detail-head">
+            <h1 class="quality-task-detail-title font-xxl">
               {{ detail.displayName }}
             </h1>
             <a-tag :style="statusTagStyle">{{
               t(`qualityTask.status.${detail.status}`)
             }}</a-tag>
           </div>
-        </div>
-        <div class="quality-task-hero-meta">
-          <div class="quality-task-hero-meta-info">
-            <span>{{ detail.inspectorName || "--" }}</span>
-            <span>{{
-              t("qualityTask.detail.sampleCount", { count: detail.sampleCount })
-            }}</span>
-            <span
-              >{{ t("qualityTask.detail.startedAt") }}
-              {{ formatDate(detail.startedAt) }}</span
+        </template>
+        <template #extra>
+          <div class="quality-task-detail-actions">
+            <a-button
+              class="quality-task-workbench-button"
+              type="primary"
+              @click="handleOpenWorkbench()"
             >
-            <span
-              >{{ t("qualityTask.detail.deadlineAt") }}
-              {{ formatDate(detail.deadlineAt) }}</span
-            >
-          </div>
-          <div class="quality-task-hero-actions">
-            <a-button @click="handleOpenWorkbench()">
               <LinkOutlined />
               {{ t("qualityTask.actions.workbench") }}
             </a-button>
             <a-button
               v-if="canSubmitPass"
-              class="quality-task-review-action"
-              type="primary"
+              class="quality-task-pass-button"
               :loading="actionLoading"
               @click="handleSubmit('pass')"
             >
@@ -413,78 +397,108 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             </a-button>
             <a-button
               v-if="canSubmitPass"
-              class="quality-task-review-action"
-              danger
+              class="quality-task-fail-button"
               :loading="actionLoading"
               @click="handleSubmit('fail')"
             >
               <CloseCircleOutlined />
-              {{ t("qualityTask.actions.fail") }}
+              {{ t("qualityTask.actions.reject") }}
             </a-button>
+          </div>
+        </template>
+        <div class="quality-task-detail-body">
+          <div class="quality-task-basic-grid">
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.taskCode")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                detail.id || "--"
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.relatedTask")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                detail.annotationTaskName || "--"
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.operator")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                detail.inspectorName || "--"
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.sampleQuantity")
+              }}</span>
+              <span class="quality-task-basic-value"
+                >{{ detail.sampleCount }}
+                {{ t("qualityTask.detail.sampleUnit") }}</span
+              >
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.startedAt")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                formatDate(detail.startedAt)
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.deadlineAt")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                formatDate(detail.deadlineAt)
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.roundInfo")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                t("qualityTask.detail.roundSummary", {
+                  roundName: detail.qualityRoundName,
+                  level: detail.qualityLevel,
+                  total: detail.totalQualityLevels,
+                })
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.checkScope")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                t("qualityTask.detail.scopeSummary", {
+                  scope: getCheckScopeText(detail.checkScope),
+                  count: detail.sampleCount,
+                })
+              }}</span>
+            </div>
           </div>
         </div>
       </a-card>
 
-      <div class="quality-task-info-grid">
-        <a-card :bordered="false" class="quality-task-info-card">
-          <div class="quality-task-info-label">
-            {{ t("qualityTask.detail.roundInfo") }}
-          </div>
-          <div class="quality-task-info-value">
-            {{
-              t("qualityTask.detail.roundSummary", {
-                roundName: detail.qualityRoundName,
-                level: detail.qualityLevel,
-                total: detail.totalQualityLevels,
-              })
-            }}
-          </div>
-          <div class="quality-task-info-desc">
-            {{ t("qualityTask.detail.roundDescription") }}
-          </div>
-        </a-card>
-        <a-card :bordered="false" class="quality-task-info-card">
-          <div class="quality-task-info-label">
-            {{ t("qualityTask.detail.checkScope") }}
-          </div>
-          <div class="quality-task-info-value">
-            {{
-              t("qualityTask.detail.scopeSummary", {
-                scope: getCheckScopeText(detail.checkScope),
-                count: detail.sampleCount,
-              })
-            }}
-          </div>
-          <div class="quality-task-info-desc">
-            {{ t("qualityTask.detail.scopeHint") }}
-          </div>
-        </a-card>
-      </div>
-
       <a-card :bordered="false" class="quality-task-sample-card">
         <template #title>
-          <div class="quality-task-section-title">
-            {{ t("qualityTask.detail.samples") }}
+          <div class="quality-task-section-heading">
+            <div class="quality-task-section-title">
+              {{ t("qualityTask.detail.samples") }}
+            </div>
           </div>
         </template>
         <div v-if="samples.length" class="quality-task-sample-grid">
-          <a-card
+          <SampleCard
             v-for="sample in samples"
             :key="sample.id"
-            :hoverable="true"
-            class="quality-task-sample-item"
-            @click="handleOpenWorkbench(sample)"
-          >
-            <div class="quality-task-sample-status-icon" aria-hidden="true">
-              <CheckOutlined v-if="sample.issueCount === 0" />
-              <ExclamationOutlined v-else />
-            </div>
-            <div class="quality-task-sample-code">{{ sample.code }}</div>
-            <div class="quality-task-sample-name">{{ sample.name }}</div>
-            <a-tag :color="getSampleStatusColor(sample)">
-              {{ getSampleStatusText(sample) }}
-            </a-tag>
-          </a-card>
+            :sample="sample"
+            @open="handleOpenWorkbench"
+          />
         </div>
         <a-empty v-else :description="t('qualityTask.detail.samplesEmpty')" />
         <div v-if="sampleTotal > 0" class="quality-task-pagination">
@@ -493,6 +507,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             :page-size="samplePageSize"
             :total="sampleTotal"
             :show-size-changer="false"
+            :show-total="formatSamplePaginationTotal"
             @change="handleSamplePageChange"
           />
         </div>
@@ -506,17 +521,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           <template #title>
             <div class="quality-task-section-head">
               <div>
-                <div class="quality-task-section-title">
-                  <FileSearchOutlined />
-                  {{ t("qualityTask.detail.validationRecords") }}
-                </div>
-                <div class="quality-task-section-desc">
-                  {{ t("qualityTask.detail.validationDescription") }}
+                <div class="quality-task-section-title-row">
+                  <div class="quality-task-section-title">
+                    {{ t("qualityTask.detail.validationRecords") }}
+                  </div>
+                  <span class="quality-task-section-count">{{
+                    t("qualityTask.detail.recordCount", {
+                      count: validationCount,
+                    })
+                  }}</span>
                 </div>
               </div>
-              <span class="quality-task-section-count">{{
-                t("qualityTask.detail.recordCount", { count: validationCount })
-              }}</span>
             </div>
           </template>
           <DmAppTable
@@ -548,7 +563,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               </template>
             </template>
             <template #emptyText>
-              <a-empty :description="t('qualityTask.detail.validationEmpty')" />
+              <a-empty :description="t('qualityTask.detail.noData')" />
             </template>
           </DmAppTable>
         </a-card>
@@ -560,65 +575,46 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           <template #title>
             <div class="quality-task-section-head">
               <div>
-                <div class="quality-task-section-title">
-                  <CheckCircleOutlined />
-                  {{ t("qualityTask.detail.qualityRecords") }}
-                </div>
-                <div class="quality-task-section-desc">
-                  {{ t("qualityTask.detail.qualityDescription") }}
+                <div class="quality-task-section-title-row">
+                  <div class="quality-task-section-title">
+                    {{ t("qualityTask.detail.qualityRecords") }}
+                  </div>
+                  <span class="quality-task-section-count">{{
+                    t("qualityTask.detail.recordCount", { count: qualityCount })
+                  }}</span>
                 </div>
               </div>
-              <span class="quality-task-section-count">{{
-                t("qualityTask.detail.recordCount", { count: qualityCount })
-              }}</span>
             </div>
           </template>
-          <a-empty
-            v-if="qualityRecords.length === 0"
-            :description="t('qualityTask.detail.qualityEmpty')"
-          />
-          <div v-else class="quality-task-quality-list">
-            <article
-              v-for="record in qualityRecords"
-              :key="record.id"
-              class="quality-task-quality-item"
-            >
-              <div class="quality-task-quality-time">
-                {{ formatDateTime(record.createdAt) }}
-              </div>
-              <div class="quality-task-quality-meta">
-                <span
-                  >{{ t("qualityTask.detail.submitter") }}：{{
-                    record.submitterName || "--"
-                  }}</span
-                >
-                <span
-                  >{{ t("qualityTask.detail.reviewer") }}：{{
-                    record.inspectorName || "--"
-                  }}</span
-                >
-                <Tag
-                  :color="record.result === 'passed' ? 'success' : 'error'"
-                  >{{ t(`qualityTask.detail.${record.result}`) }}</Tag
-                >
-              </div>
-              <div class="quality-task-quality-samples">
-                <article
-                  v-for="sample in record.samples"
-                  :key="sample.id"
-                  class="quality-task-quality-sample"
-                  @click="handleOpenWorkbench(sample)"
-                >
-                  <div class="quality-task-quality-sample-thumb">
-                    {{ sample.code }}
-                  </div>
-                  <div class="quality-task-quality-sample-name">
-                    {{ sample.name }}
-                  </div>
-                </article>
-              </div>
-            </article>
-          </div>
+          <DmAppTable
+            :columns="qualityColumns"
+            :data-source="qualityRecords"
+            :pagination="false"
+            :column-manager="false"
+            :table-title="false"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'createdAt'">{{
+                formatDateTime(record.createdAt)
+              }}</template>
+              <template v-else-if="column.key === 'result'"
+                ><Tag
+                  :color="
+                    isQualityRecordPassed(record.result) ? 'success' : 'error'
+                  "
+                  >{{
+                    isQualityRecordPassed(record.result)
+                      ? t("qualityTask.detail.pass")
+                      : t("qualityTask.detail.fail")
+                  }}</Tag
+                ></template
+              >
+            </template>
+            <template #emptyText
+              ><a-empty :description="t('qualityTask.detail.noData')"
+            /></template>
+          </DmAppTable>
         </a-card>
       </div>
     </template>
@@ -629,58 +625,72 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .quality-task-detail-page {
   min-width: 0;
 }
-.quality-task-hero-card,
+.quality-task-detail-card,
 .quality-task-sample-card,
 .quality-task-record-card {
   border: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
-.quality-task-hero-card :deep(.ant-card-body) {
-  padding: 14px 32px;
+.quality-task-detail-card :deep(.ant-card-head) {
+  min-height: 0;
+  padding: 20px 32px 0;
+  border-bottom: 0;
 }
-.quality-task-hero-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.quality-task-detail-card :deep(.ant-card-head-title) {
+  padding: 0;
 }
-.quality-task-hero-title-row {
+.quality-task-detail-card > :deep(.ant-card-body) {
+  padding: 18px;
+}
+.quality-task-detail-head {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
 }
-.quality-task-title {
+.quality-task-detail-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.quality-task-pass-button {
+  background: #3fd98e !important;
+  border-color: #3fd98e !important;
+  color: #fff !important;
+}
+.quality-task-fail-button {
+  background: #ff4d52 !important;
+  border-color: #ff4d52 !important;
+  color: #fff !important;
+}
+.quality-task-detail-title {
   margin: 0;
   color: var(--dm-text);
-  font-weight: 700;
 }
-.quality-task-hero-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-width: 0;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--dm-border-2);
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
+.quality-task-detail-body {
+  padding: 8px 13px 12px;
 }
-.quality-task-hero-meta-info {
+.quality-task-basic-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px 48px;
+}
+.quality-task-basic-item {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 24px;
+  align-items: baseline;
+  gap: 16px;
   min-width: 0;
 }
-.quality-task-hero-actions {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 12px;
+.quality-task-basic-label {
+  flex: 0 0 88px;
+  color: var(--dm-text-3);
 }
-.quality-task-review-action {
-  width: 138px;
+.quality-task-basic-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--dm-text);
 }
 .quality-task-info-grid {
   display: grid;
@@ -694,7 +704,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-info-card :deep(.ant-card-body) {
   min-height: 112px;
-  padding: 24px 28px;
+  padding: 24px 32px;
 }
 .quality-task-info-label {
   color: var(--dm-text-3);
@@ -714,20 +724,48 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .quality-task-record-card {
   margin-top: 16px;
 }
-.quality-task-sample-card :deep(.ant-card-head),
 .quality-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 8px 16px;
-  border-bottom-color: var(--dm-border-2);
+  padding: 0 20px;
+  border-bottom: 0;
 }
-.quality-task-sample-card :deep(.ant-card-body),
+.quality-task-record-card :deep(.ant-card-head-title) {
+  padding: 20px 0 16px;
+}
+.quality-task-sample-card :deep(.ant-card-head) {
+  min-height: 0;
+  padding: 0 20px;
+  border-bottom: 0;
+}
+.quality-task-sample-card :deep(.ant-card-head-title) {
+  padding: 20px 0 16px;
+}
+.quality-task-sample-card {
+  font-size: 0.16rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
 .quality-task-record-card :deep(.ant-card-body) {
-  padding: 16px;
+  padding: 0px 20px;
+}
+.quality-task-sample-card :deep(.ant-card-body) {
+  padding: 10px 20px 20px;
+}
+.quality-task-sample-card
+  :deep(
+    .annotation-sample-card:not(.annotation-sample-card--compact)
+      > .ant-card-body
+  ) {
+  display: flex;
+  min-height: 148px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
 }
 .quality-task-section-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
 }
 .quality-task-section-title {
@@ -738,6 +776,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.2rem;
   font-weight: 600;
 }
+.quality-task-section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .quality-task-section-desc {
   margin-top: 4px;
   color: var(--dm-text-3);
@@ -745,72 +788,20 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-weight: 400;
 }
 .quality-task-section-count {
+  margin-left: 10px;
   flex: 0 0 auto;
   color: var(--dm-text-3);
   font-size: 0.13rem;
 }
 .quality-task-sample-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
-}
-.quality-task-sample-item {
-  position: relative;
-  cursor: pointer;
-  min-height: 148px;
-  border: 1px solid var(--dm-border-2);
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    background-color 0.2s;
-}
-.quality-task-sample-item:hover {
-  border-color: var(--dm-text-3);
-  background: var(--dm-fill-3);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
-}
-.quality-task-sample-item :deep(.ant-card-body) {
-  display: flex;
-  min-height: 148px;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 20px;
-}
-.quality-task-sample-status-icon {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 72%);
-  color: var(--dm-success);
-  font-size: 14px;
-}
-.quality-task-sample-code {
-  color: var(--dm-text-3);
-  font-size: 0.12rem;
-  line-height: 1.4;
-}
-.quality-task-sample-name {
-  margin-top: 12px;
-  color: var(--dm-text);
-  font-size: 0.18rem;
-  font-weight: 600;
-}
-.quality-task-sample-item :deep(.ant-tag) {
-  margin-top: auto;
-  margin-inline-end: 0;
 }
 .quality-task-pagination {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--dm-border-2);
 }
 .quality-task-record-grid {
   display: grid;
@@ -827,9 +818,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-.quality-task-record-card--validation :deep(.ant-card-body) {
-  padding-top: 12px;
 }
 .quality-task-record-card--quality :deep(.ant-empty) {
   margin: auto;
@@ -895,21 +883,14 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   background: #eef3fb;
   color: var(--dm-text);
 }
-@media (width <= 1200px) {
-  .quality-task-sample-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (width <= 992px) {
-  .quality-task-hero-meta {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
+  .quality-task-detail-card :deep(.ant-card-head) {
+    padding: 16px 24px;
   }
-  .quality-task-hero-meta-info {
-    gap: 12px 24px;
+  .quality-task-detail-body {
+    padding: 8px 13px 12px;
   }
-  .quality-task-sample-grid {
+  .quality-task-basic-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .quality-task-info-grid {
@@ -920,17 +901,9 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   }
 }
 @media (width <= 576px) {
-  .quality-task-sample-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .quality-task-quality-meta {
     flex-wrap: wrap;
     white-space: normal;
-  }
-}
-@media (width <= 420px) {
-  .quality-task-sample-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>

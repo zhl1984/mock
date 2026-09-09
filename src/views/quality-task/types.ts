@@ -21,6 +21,7 @@ export type QualityTask = {
   sampleCount: number;
   startedAt?: string;
   deadlineAt?: string | null;
+  designerCode?: string;
 };
 
 export type QualityTaskListParams = {
@@ -95,7 +96,7 @@ export type QualityTaskDetailSample = {
   id: string;
   code: string;
   name: string;
-  issueLevel: QualityTaskIssueLevel;
+  issueLevel: "none" | QualityTaskIssueLevel;
   issueCount: number;
   issueSummary?: string;
   issueDetail?: QualityTaskDetailIssue;

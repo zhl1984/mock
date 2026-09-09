@@ -47,39 +47,6 @@
             @submit="handleSubmit('OBJECT')"
           />
         </a-card>
-
-        <a-card
-          v-if="contentMode !== 'HISTORY'"
-          :bordered="false"
-          class="quality-comment-app__summary"
-          title="当前上下文"
-        >
-          <a-descriptions :column="1" size="small" bordered>
-            <a-descriptions-item label="任务">
-              {{
-                bridge.context.taskName || bridge.context.taskId || "待宿主传入"
-              }}
-            </a-descriptions-item>
-            <a-descriptions-item label="作业单元">
-              {{ unitText }}
-            </a-descriptions-item>
-            <a-descriptions-item label="帧">
-              {{ frameText }}
-            </a-descriptions-item>
-            <a-descriptions-item label="对象">
-              {{ objectText }}
-            </a-descriptions-item>
-            <a-descriptions-item label="历史数量">
-              {{ historyItems.length }}
-            </a-descriptions-item>
-          </a-descriptions>
-          <div class="quality-comment-app__summary-actions">
-            <a-button @click="historyOpen = true"> 查看历史 </a-button>
-            <a-button :disabled="!connected" @click="bridge.requestClose">
-              请求关闭
-            </a-button>
-          </div>
-        </a-card>
       </section>
 
       <QualityCommentHistoryDrawer
@@ -183,37 +150,11 @@ const bridge = useQualityCommentBridge({
 });
 
 // bridge 返回的 ref 在模板中通过顶层 computed 解包，避免把 Ref 对象传给 Ant Design 组件。
-const connected = computed(() => bridge.connected.value);
 const historyItems = computed(() => bridge.history.value);
 const submitPending = computed(() => bridge.submitPending.value);
 const locatePendingCommentId = computed(
   () => bridge.locatePendingCommentId.value,
 );
-
-/** 构造可展示的标题，尽量把宿主传来的快照直接透出给用户核对。 */
-const unitText = computed(() => {
-  const name =
-    bridge.context.unit.name || bridge.context.unit.id || "待宿主传入";
-  return `${bridge.context.unit.type} · ${name}`;
-});
-
-/** 把帧信息聚合成短文本，4D 优先展示帧号，3D 则只保留说明。 */
-const frameText = computed(() => {
-  const frame = bridge.context.frame;
-  if (!frame) return "3D 场景 / 未传帧信息";
-  return frame.no !== undefined ? `#${frame.no} · ${frame.id}` : frame.id;
-});
-
-/** 对象摘要同时显示标签与 tracingID，便于质检人员确认当前评论目标。 */
-const objectText = computed(() => {
-  const object = bridge.context.selectedObject;
-  if (!object) return "未选中对象";
-  const segments = [
-    object.labelCode || object.labelName || object.id,
-    object.tracingId,
-  ].filter(Boolean);
-  return segments.join(" · ");
-});
 
 /** 主题完全由宿主上下文驱动，子应用只负责把算法映射到 antd。 */
 const themeConfig = computed(() => ({
@@ -526,7 +467,7 @@ onBeforeUnmount(() => {
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 20px;
+  padding: 0;
   background:
     radial-gradient(circle at top left, rgb(22 119 255 / 14%), transparent 28%),
     radial-gradient(
@@ -540,9 +481,7 @@ onBeforeUnmount(() => {
 .quality-comment-app__body {
   min-height: 0;
   overflow: visible;
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
-  gap: 16px;
+  display: block;
 }
 
 .quality-comment-app__body--history {
@@ -567,38 +506,24 @@ onBeforeUnmount(() => {
   overflow: visible;
 }
 
-.quality-comment-app__surface,
-.quality-comment-app__summary {
+.quality-comment-app__surface {
   border: 1px solid var(--dm-border-2);
   border-radius: 18px;
   background: var(--dm-bg-container);
   box-shadow: 0 12px 28px rgb(31 56 88 / 4%);
 }
 
-.quality-comment-app__surface :deep(.ant-card-body),
-.quality-comment-app__summary :deep(.ant-card-body) {
-  padding: 20px;
+.quality-comment-app__surface :deep(.ant-card-body) {
+  padding: 0;
 }
 
 .quality-comment-app__segmented {
   margin-bottom: 16px;
 }
 
-.quality-comment-app__summary-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-@media (width <= 1080px) {
-  .quality-comment-app__body {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (width <= 768px) {
   .quality-comment-app {
-    padding: 12px;
+    padding: 0;
   }
 }
 </style>

@@ -1,3 +1,5 @@
+import type { SCENARIO_TYPE } from "@/constants/scenario";
+
 export type AnnotationTaskStatus =
   | "annotating"
   | "qualityChecking"
@@ -17,12 +19,13 @@ export type AnnotationTaskSampleIssue = {
   objectName: string;
   comment: string;
   handling: string;
-  location: string;
+  location?: string;
 };
 
 export type AnnotationTask = {
   id: string;
   projectCode?: string;
+  designerCode?: SCENARIO_TYPE;
   displayName: string;
   taskType?: string;
   batchNo?: number;
@@ -165,3 +168,5 @@ export type AnnotationTaskSubmitQualityResult = {
   annotationTaskId: number;
   qualityTaskId: number | null;
 };
+
+export type AnnotationTaskCompleteIterativeResult = boolean;

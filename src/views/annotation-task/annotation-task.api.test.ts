@@ -5,6 +5,7 @@ vi.mock("@/api/http", () => ({ default: httpMock }));
 
 import {
   assignAnnotationTaskApi,
+  completeIterativeAnnotationTaskApi,
   getAnnotationTaskDetailApi,
   getAnnotationTaskLabelConfigApi,
   getAnnotationTaskListApi,
@@ -15,6 +16,18 @@ import {
 
 describe("annotation task API adapter", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("completes iterative pre-annotation tasks", async () => {
+    httpMock.post.mockResolvedValueOnce({
+      data: { code: "0", message: "success", data: true },
+    });
+    await expect(completeIterativeAnnotationTaskApi("9001")).resolves.toBe(
+      true,
+    );
+    expect(httpMock.post).toHaveBeenCalledWith(
+      "/annotation-tasks/9001/complete-iterative",
+    );
+  });
 
   it("maps list query and backend fields", async () => {
     httpMock.get.mockResolvedValueOnce({

@@ -3,9 +3,15 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message, Tag } from "ant-design-vue";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import {
+  CheckCircleFilled,
+  FileTextFilled,
+  FormOutlined,
+  SearchOutlined,
+  SyncOutlined,
+} from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import { getQualityTaskListApi } from "@/api/quality-task";
 import type {
   QualityTask,
@@ -22,6 +28,7 @@ const keyword = ref("");
 const status = ref<QualityTaskStatus | "all">("all");
 const tableData = ref<QualityTask[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const selectedStatus = ref<QualityTaskStatus>();
 const stats = ref<QualityTaskStatistics>({
   total: 0,
   qualityChecking: 0,
@@ -34,26 +41,35 @@ const cards = computed(() => [
     key: "total",
     label: t("qualityTask.summary.total"),
     value: stats.value.total,
+    icon: FileTextFilled,
     className: "qt-card--all",
   },
   {
     key: "qualityChecking",
     label: t("qualityTask.summary.qualityChecking"),
     value: stats.value.qualityChecking,
+    icon: SyncOutlined,
     className: "qt-card--checking",
   },
   {
     key: "reworking",
     label: t("qualityTask.summary.reworking"),
     value: stats.value.reworking,
+    icon: FormOutlined,
     className: "qt-card--reworking",
   },
   {
     key: "completed",
     label: t("qualityTask.summary.completed"),
     value: stats.value.completed,
+    icon: CheckCircleFilled,
     className: "qt-card--completed",
   },
+]);
+const statusOptions = computed(() => [
+  { label: t("qualityTask.status.qualityChecking"), value: "qualityChecking" },
+  { label: t("qualityTask.status.reworking"), value: "reworking" },
+  { label: t("qualityTask.status.completed"), value: "completed" },
 ]);
 const columns = computed<DmTableColumn<QualityTask>[]>(() => [
   {
@@ -69,6 +85,7 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 160,
+    dmFilter: { type: "enum", multiple: false, options: statusOptions.value },
   },
   {
     title: t("qualityTask.table.inspector"),
@@ -142,13 +159,32 @@ function handleSearch() {
   void loadList();
 }
 /** 处理服务端分页变化。 */
-function handleTableFilter(payload: {
-  action?: string;
-  pagination?: { current?: number; pageSize?: number };
-}) {
-  if (payload.action === "paginate" && payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
+function handleTableFilter(query: DmTableQuery) {
+  const candidate = Array.isArray(query.filters.status)
+    ? query.filters.status[0]
+    : query.filters.status;
+  const nextStatus: QualityTaskStatus | undefined =
+    candidate === "qualityChecking" ||
+    candidate === "reworking" ||
+    candidate === "completed"
+      ? candidate
+      : undefined;
+  const nextPageSize = query.pagination.pageSize ?? pagination.pageSize;
+  const statusChanged = nextStatus !== selectedStatus.value;
+  const pageSizeChanged = nextPageSize !== pagination.pageSize;
+  selectedStatus.value = nextStatus;
+  status.value = nextStatus ?? "all";
+  pagination.pageSize = nextPageSize;
+  if (statusChanged || pageSizeChanged) {
+    pagination.current = 1;
+    void loadList();
+    return;
+  }
+  if (
+    query.pagination.current &&
+    query.pagination.current !== pagination.current
+  ) {
+    pagination.current = query.pagination.current;
     void loadList();
   }
 }
@@ -169,8 +205,13 @@ onMounted(loadList);
           :bordered="false"
           class="quality-task-stat-card"
         >
-          <div class="quality-task-stat-label">{{ card.label }}</div>
-          <div class="quality-task-stat-value">{{ card.value }}</div>
+          <div class="quality-task-stat-icon">
+            <component :is="card.icon" />
+          </div>
+          <div class="quality-task-stat-content">
+            <div class="quality-task-stat-label">{{ card.label }}</div>
+            <div class="quality-task-stat-value">{{ card.value }}</div>
+          </div>
         </a-card>
       </div>
     </section>
@@ -197,6 +238,9 @@ onMounted(loadList);
             @blur="handleSearch"
             ><template #prefix><SearchOutlined /></template></a-input
         ></template>
+        <template #emptyText>
+          <a-empty :description="t('components.table.empty')" />
+        </template>
         <template #bodyCell="{ column, record }"
           ><template v-if="column.key === 'status'"
             ><Tag :style="getQualityTaskStatusTagStyle(record.status)">{{
@@ -220,6 +264,10 @@ onMounted(loadList);
 .quality-task-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 16px;
   background: var(--dm-bg-layout);
   overflow: hidden;
 }
@@ -232,6 +280,7 @@ onMounted(loadList);
   border-radius: 8px;
 }
 .quality-task-overview {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
 }
@@ -242,6 +291,9 @@ onMounted(loadList);
 }
 .quality-task-stat-card {
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   height: 108px;
   border: 0;
   border-radius: 8px;
@@ -254,10 +306,24 @@ onMounted(loadList);
 }
 .quality-task-stat-card :deep(.ant-card-body) {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100%;
-  padding: 0 18px;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  padding: 16px;
+}
+.quality-task-stat-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1677ff;
+  background: #edf5ff;
+  font-size: 20px;
+}
+.quality-task-stat-content {
+  min-width: 0;
 }
 .quality-task-stat-label {
   display: block;
@@ -267,7 +333,7 @@ onMounted(loadList);
 }
 .quality-task-stat-value {
   display: block;
-  margin-top: 8px;
+  margin-top: 10px;
   color: var(--dm-text);
   font-size: 0.28rem;
   font-weight: 400;
@@ -277,7 +343,6 @@ onMounted(loadList);
   flex: 1;
   overflow: hidden;
   height: 100%;
-  margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
   border-radius: 8px;
@@ -289,5 +354,17 @@ onMounted(loadList);
 .quality-task-page :deep(.quality-task-number-cell),
 .quality-task-page :deep(.quality-task-number-header) {
   text-align: right !important;
+}
+
+@media (max-width: 1024px) {
+  .quality-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .quality-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

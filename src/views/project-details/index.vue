@@ -3,7 +3,13 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { message, Tag } from "ant-design-vue";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import {
+  CheckCircleFilled,
+  FileTextFilled,
+  FormOutlined,
+  SearchOutlined,
+  SyncOutlined,
+} from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import { getProjectDetailApi, type ProjectDetail } from "@/api/project";
@@ -113,22 +119,26 @@ const cards = computed(() => [
   {
     label: t("projectManagement.detail.status.annotating"),
     value: tasks.value.filter((item) => item.status === "annotating").length,
+    icon: FileTextFilled,
     className: "dm-card-3",
   },
   {
     label: t("projectManagement.detail.status.qualityChecking"),
     value: tasks.value.filter((item) => item.status === "qualityChecking")
       .length,
+    icon: SyncOutlined,
     className: "dm-card-2",
   },
   {
     label: t("projectManagement.detail.status.reworking"),
     value: tasks.value.filter((item) => item.status === "reworking").length,
+    icon: FormOutlined,
     className: "dm-card-5",
   },
   {
     label: t("projectManagement.detail.status.completed"),
     value: tasks.value.filter((item) => item.status === "completed").length,
+    icon: CheckCircleFilled,
     className: "dm-card-4",
   },
 ]);
@@ -138,15 +148,18 @@ async function loadPage() {
   loading.value = true;
   failed.value = false;
   try {
-    const [project, taskResult, iterationResult] = await Promise.all([
-      getProjectDetailApi(projectCode.value),
+    const project = await getProjectDetailApi(projectCode.value);
+    const [taskResult, iterationResult] = await Promise.all([
       getAnnotationTaskListApi({
         projectCode: projectCode.value,
         keyword: keyword.value,
         page: pagination.current,
         pageSize: pagination.pageSize,
       }),
-      getProjectIterationsApi(projectCode.value),
+      // 项目关闭模型迭代时不请求无效的迭代轮次数据。
+      project.iterationEnabled
+        ? getProjectIterationsApi(projectCode.value)
+        : Promise.resolve([] as ProjectIteration[]),
     ]);
     detail.value = project;
     tasks.value = taskResult.list.map((task) => ({
@@ -217,11 +230,17 @@ onMounted(() => void loadPage());
           class="summary-card"
           :class="card.className"
         >
-          <span>{{ card.label }}</span
-          ><strong>{{ card.value }}</strong>
+          <div class="summary-card__icon"><component :is="card.icon" /></div>
+          <div class="summary-card__content">
+            <span>{{ card.label }}</span>
+            <strong>{{ card.value }}</strong>
+          </div>
         </div>
       </div>
-      <ModelIterationPanel :iterations="iterations" />
+      <ModelIterationPanel
+        v-if="detail?.iterationEnabled"
+        :iterations="iterations"
+      />
       <section class="project-list">
         <DmAppTable
           row-key="id"
@@ -231,7 +250,7 @@ onMounted(() => void loadPage());
           mode="service"
           :loading="loading"
           :pagination="pagination"
-          :scroll="{ x: 1100 }"
+          :scroll="{ x: 1100, y: 240 }"
           @filter="handleFilter"
         >
           <template #titleTool>
@@ -277,31 +296,65 @@ onMounted(() => void loadPage());
 .project-detail-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  gap: 16px;
   background: var(--dm-bg-layout);
   min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .project-summary {
+  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
 .summary-card {
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  gap: 16px;
   height: 108px;
   padding: 16px;
   border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
+  box-shadow: none;
+}
+
+/* 统计卡片统一使用标注任务页的白色容器，状态色仅保留在图标语义上。 */
+.summary-card[class*="dm-card-"] {
+  background: var(--dm-bg-container);
+  border-color: transparent;
+  color: inherit;
+}
+
+.summary-card__icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1677ff !important;
+  background: #edf5ff;
+  font-size: 20px;
+}
+
+.summary-card__icon :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.summary-card__content {
+  min-width: 0;
 }
 
 .summary-card span {
   display: block;
-  color: var(--dm-text-2);
   font-size: 0.13rem;
   font-weight: 400;
 }
@@ -317,10 +370,9 @@ onMounted(() => void loadPage());
 
 .project-list {
   flex: 1;
-  margin-top: 20px;
   padding: 20px;
   background: var(--dm-bg-container);
-  border-radius: 12px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -328,7 +380,7 @@ onMounted(() => void loadPage());
   width: max(20vw, 200px);
 }
 
-@media (width <=768px) {
+@media (max-width: 1024px) {
   .project-summary {
     grid-template-columns: repeat(2, 1fr);
   }

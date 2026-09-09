@@ -55,9 +55,11 @@ export interface ProjectIteration {
   modelVersionNo: string;
   nextModelVersionNo: string;
   status: IterationStatus;
-  accuracy: number;
+  accuracy: number | null;
   accuracyDelta: number | null;
   stopReason: string | null;
+  manualCount: number;
+  preLabelCount: number;
 }
 export interface CreateProjectParams {
   projectName: string;

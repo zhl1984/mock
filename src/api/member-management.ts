@@ -16,12 +16,17 @@ export interface MemberListParams {
   pageNo?: number;
   pageSize?: number;
   roleId?: number;
+  workGroupId?: number;
+  sortField?: string;
+  sortOrder?: "ascend" | "descend";
 }
 
 export interface MemberRecordDto {
+  createdAt?: string;
   email: string;
   id: number;
   jobDescription?: string;
+  lastLoginAt?: string;
   loginName: string;
   phone: string;
   roleCode: MemberRoleCode;
@@ -56,12 +61,16 @@ export interface CreateMemberInput {
   phone?: string;
   roleId: number;
   userName: string;
+  workGroupId?: number;
 }
 
 export interface RoleDto {
+  createdAt?: string;
+  description?: string;
   id: number;
   roleCode: MemberRoleCode;
   roleName: string;
+  userCount?: number;
 }
 
 export interface RoleMenuNode {
@@ -84,6 +93,7 @@ export interface WorkGroupMemberDto {
 }
 
 export interface WorkGroupDto {
+  createdAt?: string;
   description?: string;
   groupName: string;
   groupType: WorkGroupType;
@@ -138,7 +148,7 @@ export async function getMemberListApi(
   return unwrap(response.data);
 }
 
-/** 创建成员；工作分组由后端按接口约定保持未分配。 */
+/** 创建成员；可选工作分组通过 workGroupId 传递所属分组。 */
 export async function createMemberApi(
   data: CreateMemberInput,
 ): Promise<MemberRecordDto> {
@@ -175,7 +185,14 @@ export async function getWorkGroupListApi(
     MEMBER_API.workGroups,
     { params },
   );
-  return unwrap(response.data);
+  const payload = unwrap(response.data);
+  // 后端部分环境将列表包装为 { list }，统一转换为数组供页面使用。
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === "object" && "list" in payload) {
+    const list = (payload as { list?: unknown }).list;
+    return Array.isArray(list) ? (list as WorkGroupDto[]) : [];
+  }
+  return [];
 }
 
 /** 创建工作分组。 */
