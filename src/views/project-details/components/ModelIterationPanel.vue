@@ -241,6 +241,8 @@ onBeforeUnmount(() => {
   padding-left: 16px;
 }
 .mip-head {
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
   /* 对齐任务列表表头的浅色填充，并兼容深色主题。 */
   background: var(--dm-fill-4);
   color: var(--dm-text);
@@ -249,6 +251,12 @@ onBeforeUnmount(() => {
 }
 .mip-head > span:not(:first-child) {
   border-left: 1px solid var(--dm-border-2);
+}
+.mip-head > span:first-child {
+  border-top-left-radius: 8px;
+}
+.mip-head > span:last-child {
+  border-top-right-radius: 8px;
 }
 .mip-empty {
   display: flex;
@@ -265,7 +273,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
-  padding: 10px;
+  padding: 16px;
 }
 .mip-chart-title {
   color: var(--dm-text);
