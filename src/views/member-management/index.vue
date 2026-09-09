@@ -151,6 +151,7 @@ async function handleSubmitMember(form: MemberForm): Promise<void> {
     loginName: form.account,
     roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
     userName: form.name,
+    ...(form.groupId !== undefined ? { workGroupId: form.groupId } : {}),
   };
   try {
     await createMemberApi({
@@ -270,7 +271,7 @@ function handleViewMember(record: MemberRecordDto): void {
 .member-management {
   min-width: 0;
   height: 100%;
-  padding: 16px;
+  padding: 20px;
   background-color: var(--dm-bg-container);
   border-radius: 8px;
 }

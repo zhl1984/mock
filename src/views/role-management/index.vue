@@ -145,7 +145,7 @@ function handleView(role: RoleRow): void {
 .role-management {
   min-width: 0;
   height: 100%;
-  padding: 16px;
+  padding: 20px;
   background-color: var(--dm-bg-container);
   border-radius: 8px;
 }

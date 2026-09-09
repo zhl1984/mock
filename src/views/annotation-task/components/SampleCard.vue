@@ -35,10 +35,8 @@ const sampleCardStatusClass = computed(() => {
   if (props.sample.issueLevel === "suggestion") {
     return "annotation-sample-card--suggestion";
   }
-  return props.sample.status === "annotating" ||
-    props.sample.status === "completed"
-    ? "annotation-sample-card--success"
-    : "annotation-sample-card--none";
+  // 无需修改：始终使用绿色背景，不再依赖样本状态字段，保证状态色稳定命中。
+  return "annotation-sample-card--success";
 });
 
 const popoverOverlayStyle = {
@@ -144,16 +142,21 @@ function getIssueLevel(handling: string) {
   position: relative;
   cursor: pointer;
   min-height: 148px;
-  border: 1px solid var(--dm-border-2);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
   transition:
     border-color 0.2s,
     box-shadow 0.2s,
     background-color 0.2s;
 }
 .annotation-sample-card:hover {
-  border-color: var(--dm-text-3);
-  background: var(--dm-fill-3);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
+  box-shadow: none;
+}
+.annotation-sample-card :deep(.ant-card-body) {
+  background: transparent !important;
+  background: transparent;
 }
 .annotation-sample-card :deep(.ant-card-body) {
   display: flex;
@@ -173,37 +176,29 @@ function getIssueLevel(handling: string) {
   min-height: 0;
   padding: 2px 8px;
 }
-.annotation-sample-card--none {
-  border-color: var(--dm-border);
-  background: var(--dm-bg-container);
-}
-.annotation-sample-card--none:hover {
-  border-color: var(--dm-text-3);
-  background: var(--dm-fill-3);
-}
 .annotation-sample-card--success {
   border-color: var(--dm-success-border);
-  background: var(--dm-success-bg);
+  background: #3fd98e !important;
 }
 .annotation-sample-card--success:hover {
   border-color: var(--dm-success);
-  background: var(--dm-success-bg);
+  background: #3fd98e !important;
 }
 .annotation-sample-card--must-fix {
   border-color: var(--dm-error-border);
-  background: var(--dm-error-bg);
+  background: #ff4d52;
 }
 .annotation-sample-card--must-fix:hover {
   border-color: var(--dm-error);
-  background: var(--dm-error-bg);
+  background: #ff4d52;
 }
 .annotation-sample-card--suggestion {
   border-color: var(--dm-warning-border);
-  background: var(--dm-warning-bg);
+  background: #ffc02e;
 }
 .annotation-sample-card--suggestion:hover {
   border-color: var(--dm-warning);
-  background: var(--dm-warning-bg);
+  background: #ffc02e;
 }
 .annotation-sample-card-status-icon {
   position: absolute;

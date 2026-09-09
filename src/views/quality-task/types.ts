@@ -95,7 +95,7 @@ export type QualityTaskDetailSample = {
   id: string;
   code: string;
   name: string;
-  issueLevel: QualityTaskIssueLevel;
+  issueLevel: "none" | QualityTaskIssueLevel;
   issueCount: number;
   issueSummary?: string;
   issueDetail?: QualityTaskDetailIssue;

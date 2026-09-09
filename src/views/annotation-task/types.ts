@@ -17,7 +17,7 @@ export type AnnotationTaskSampleIssue = {
   objectName: string;
   comment: string;
   handling: string;
-  location: string;
+  location?: string;
 };
 
 export type AnnotationTask = {
