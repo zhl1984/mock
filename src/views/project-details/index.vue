@@ -373,7 +373,6 @@ onMounted(() => void loadPage());
   padding: 20px;
   background: var(--dm-bg-container);
   border-radius: 8px;
-  overflow: hidden;
 }
 
 .project-list-keyword {
