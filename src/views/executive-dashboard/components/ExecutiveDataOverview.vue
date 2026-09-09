@@ -8,6 +8,8 @@ import {
 import type { Component } from "vue";
 import { formatAutoUnit, formatPercent } from "@/utils/format";
 
+const props = defineProps<{ showStaticData: boolean }>();
+
 type MetricKey = "manualSavingRate" | "cycleReductionRate" | "modelTargetRate";
 type Metric = {
   key: MetricKey;
@@ -44,14 +46,24 @@ const items = computed(() =>
   metrics.map((m) => ({
     ...m,
     label: `executiveDashboard.dataOverview.metrics.${m.label}`,
-    displayValue: m.format(response[m.key]),
+    displayValue: m.format(props.showStaticData ? response[m.key] : 0),
   })),
 );
 const trendPeriod = ref("day");
 const trendOptions = ["day", "week", "month"];
 const composition = { manual: 4_148_000, model: 7_092_000, pending: 4_620_000 };
-const total = composition.manual + composition.model + composition.pending;
-const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
+const displayedComposition = computed(() =>
+  props.showStaticData ? composition : { manual: 0, model: 0, pending: 0 },
+);
+const total = computed(
+  () =>
+    displayedComposition.value.manual +
+    displayedComposition.value.model +
+    displayedComposition.value.pending,
+);
+/** 格式化构成占比；无权限用户总量为 0 时避免出现 NaN。 */
+const percent = (value: number) =>
+  total.value === 0 ? "0.0%" : `${((value / total.value) * 100).toFixed(1)}%`;
 </script>
 
 <template>
@@ -92,13 +104,13 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
         </div>
         <div class="edo-composition-values">
           <div>
-            <strong>{{ formatAutoUnit(composition.manual, 1) }}</strong
+            <strong>{{ formatAutoUnit(displayedComposition.manual, 1) }}</strong
             ><span>{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ formatAutoUnit(composition.model, 1) }}</strong
+            <strong>{{ formatAutoUnit(displayedComposition.model, 1) }}</strong
             ><span>{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
@@ -109,19 +121,25 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
             $t("executiveDashboard.dataOverview.composition.progress")
           }}</span
           ><span
-            >{{ formatAutoUnit(total - composition.pending, 0) }} /
+            >{{ formatAutoUnit(total - displayedComposition.pending, 0) }} /
             {{ formatAutoUnit(total, 0) }}</span
           >
         </div>
         <div class="edo-progress">
-          <i :style="{ width: `${(composition.manual / total) * 100}%` }" /><i
-            :style="{ width: `${(composition.model / total) * 100}%` }"
+          <i
+            :style="{
+              width: `${total ? (displayedComposition.manual / total) * 100 : 0}%`,
+            }"
+          /><i
+            :style="{
+              width: `${total ? (displayedComposition.model / total) * 100 : 0}%`,
+            }"
           />
         </div>
         <div class="edo-progress-legend">
-          <span>{{ percent(composition.manual) }}</span
-          ><span>{{ percent(composition.model) }}</span
-          ><span>{{ percent(composition.pending) }}</span>
+          <span>{{ percent(displayedComposition.manual) }}</span
+          ><span>{{ percent(displayedComposition.model) }}</span
+          ><span>{{ percent(displayedComposition.pending) }}</span>
         </div>
       </div>
       <div class="edo-card edo-trend">
@@ -141,9 +159,10 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
         </div>
         <div class="edo-chart-placeholder">
           <div
-            v-for="(value, index) in [120, 160, 210, 260, 305, 345, 380].map(
-              (item) => item * 0.6,
-            )"
+            v-for="(value, index) in (showStaticData
+              ? [120, 160, 210, 260, 305, 345, 380]
+              : [0, 0, 0, 0, 0, 0, 0]
+            ).map((item) => item * 0.6)"
             :key="index"
             class="edo-bar"
             :style="{ height: `${value}px` }"
