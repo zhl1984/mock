@@ -45,7 +45,8 @@ const entry: Entry =
     ? rawEntry
     : "invalid";
 const taskId = query.get("taskId") || "";
-const qualityTaskId = query.get("qualityTaskId") || "";
+const annotationTaskId = query.get("annotationTaskId") || taskId;
+const qualityTaskId = query.get("qualityTaskId")?.trim() || "";
 const itemId =
   query.get("itemId") || query.get("clipId") || query.get("sampleId") || "";
 const platformSource = query.get("platformSource") || "pc-tool";
@@ -103,16 +104,16 @@ const validationMessage = computed(() => {
     : `评论最多 ${error.limit ?? 1000} 字符`;
 });
 
-/** 读取当前质检任务的历史；缺少 qualityTaskId 时禁止请求，避免串用标注任务 ID。 */
+/** 根据 URL 是否携带 qualityTaskId 读取对应历史。 */
 async function loadHistory() {
-  if (entry === "invalid" || !qualityTaskId || (entry !== "history" && !itemId))
-    return;
+  if (entry === "invalid" || (entry !== "history" && !itemId)) return;
   try {
     history.value = await getQualityCommentHistoryApi(
-      qualityTaskId,
+      annotationTaskId,
       entry === "history" ? undefined : itemId,
       context.unit.type,
       platformSource,
+      qualityTaskId || undefined,
     );
   } catch (error) {
     pageError.value =
@@ -228,7 +229,6 @@ onMounted(() => {
   }
   if (entry === "invalid")
     pageError.value = `不支持的质检入口：${rawEntry || "空"}`;
-  else if (!qualityTaskId) pageError.value = "当前任务尚未生成质检任务";
   else if (entry !== "history" && !itemId) pageError.value = "缺少样本 ID";
   void loadHistory();
 });

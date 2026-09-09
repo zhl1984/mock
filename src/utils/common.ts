@@ -36,6 +36,8 @@ export type CommonUtils = {
 export interface ScenarioWorkbenchParams {
   taskId: string;
   itemId: string;
+  /** 质检任务上下文；普通标注任务不传。 */
+  qualityTaskId?: string;
   status?: string;
 }
 
@@ -61,11 +63,20 @@ export function goToScenarioWorkbench(
   if (designerCode === "3D_DY") {
     url.searchParams.set("taskId", String(params.taskId));
     url.searchParams.set("clipId", String(params.itemId));
-    const modeByStatus: Record<string, string> = {
-      qualityChecking: "qc",
-      reworking: "re",
-      completed: "readonly",
-    };
+    if (params.qualityTaskId) {
+      url.searchParams.set("qualityTaskId", String(params.qualityTaskId));
+    }
+    const modeByStatus: Record<string, string> = params.qualityTaskId
+      ? {
+          qualityChecking: "qc",
+          reworking: "readonly",
+          completed: "readonly",
+        }
+      : {
+          qualityChecking: "readonly",
+          reworking: "re",
+          completed: "readonly",
+        };
     const mode = params.status ? modeByStatus[params.status] : undefined;
     if (mode) url.searchParams.set("mode", mode);
   } else {

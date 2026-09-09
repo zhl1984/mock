@@ -6,8 +6,8 @@
 
 ## 参数与规则
 
-- 入参为 `designerCode` 与 `{ taskId, itemId, status? }`。
-- `3D_DY` 使用 `taskId`、`clipId`（由 `itemId` 映射）和状态模式参数。
+- 入参为 `designerCode` 与 `{ taskId, itemId, qualityTaskId?, status? }`。
+- `3D_DY` 使用 `taskId`、`clipId`（由 `itemId` 映射）和状态模式参数；质检任务场景额外传 `qualityTaskId`，普通标注任务不传。
 - 其他工作台使用通用 `taskId`、`itemId`，并透传可选 `status`。
 - 未配置地址时提示并终止跳转。
 

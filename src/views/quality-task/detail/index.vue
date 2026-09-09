@@ -279,6 +279,7 @@ function openWorkbench(sample?: { id: string }) {
   goToScenarioWorkbench(detail.value?.designerCode as SCENARIO_TYPE, {
     taskId: annotationTaskId,
     itemId: sample.id,
+    qualityTaskId: taskId.value,
     status: detail.value?.status,
   });
 }
