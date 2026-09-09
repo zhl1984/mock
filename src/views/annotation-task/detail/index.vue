@@ -628,7 +628,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-basic-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 12px 24px;
 }
 .annotation-task-basic-item {

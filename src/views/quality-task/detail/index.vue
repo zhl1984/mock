@@ -658,7 +658,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-basic-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 12px 48px;
 }
 .quality-task-basic-item {
