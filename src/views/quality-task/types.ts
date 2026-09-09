@@ -21,6 +21,7 @@ export type QualityTask = {
   sampleCount: number;
   startedAt?: string;
   deadlineAt?: string | null;
+  designerCode?: string;
 };
 
 export type QualityTaskListParams = {
