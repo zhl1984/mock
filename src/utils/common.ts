@@ -71,9 +71,18 @@ export function goToScenarioWorkbench(
   } else {
     url.searchParams.set("taskId", String(params.taskId));
     url.searchParams.set("itemId", String(params.itemId));
+    const StudyInstanceUIDsList = [
+      "1.2.840.113820.106.2616.120250810085336067",
+      "1.2.840.113619.2.334.3.2831194113.531.1774049871.173",
+      "1.2.840.113820.106.2873.120260506084229210",
+      "1.2.840.113820.106.2616.120260611113313667",
+      "1.2.840.113704.1.111.10224.1785547841.1",
+    ];
     url.searchParams.set(
       "StudyInstanceUIDs",
-      "1.2.4.3387.867318.231613245.979386429.2097688014.726130523",
+      StudyInstanceUIDsList[
+        Number(params.itemId || 0) % StudyInstanceUIDsList.length
+      ],
     );
   }
 
