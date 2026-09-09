@@ -11,7 +11,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import { getQualityTaskListApi } from "@/api/quality-task";
 import type {
   QualityTask,
@@ -28,6 +28,7 @@ const keyword = ref("");
 const status = ref<QualityTaskStatus | "all">("all");
 const tableData = ref<QualityTask[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const selectedStatus = ref<QualityTaskStatus>();
 const stats = ref<QualityTaskStatistics>({
   total: 0,
   qualityChecking: 0,
@@ -65,6 +66,11 @@ const cards = computed(() => [
     className: "qt-card--completed",
   },
 ]);
+const statusOptions = computed(() => [
+  { label: t("qualityTask.status.qualityChecking"), value: "qualityChecking" },
+  { label: t("qualityTask.status.reworking"), value: "reworking" },
+  { label: t("qualityTask.status.completed"), value: "completed" },
+]);
 const columns = computed<DmTableColumn<QualityTask>[]>(() => [
   {
     title: t("qualityTask.table.name"),
@@ -79,6 +85,7 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 160,
+    dmFilter: { type: "enum", multiple: false, options: statusOptions.value },
   },
   {
     title: t("qualityTask.table.inspector"),
@@ -152,13 +159,32 @@ function handleSearch() {
   void loadList();
 }
 /** 处理服务端分页变化。 */
-function handleTableFilter(payload: {
-  action?: string;
-  pagination?: { current?: number; pageSize?: number };
-}) {
-  if (payload.action === "paginate" && payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
+function handleTableFilter(query: DmTableQuery) {
+  const candidate = Array.isArray(query.filters.status)
+    ? query.filters.status[0]
+    : query.filters.status;
+  const nextStatus: QualityTaskStatus | undefined =
+    candidate === "qualityChecking" ||
+    candidate === "reworking" ||
+    candidate === "completed"
+      ? candidate
+      : undefined;
+  const nextPageSize = query.pagination.pageSize ?? pagination.pageSize;
+  const statusChanged = nextStatus !== selectedStatus.value;
+  const pageSizeChanged = nextPageSize !== pagination.pageSize;
+  selectedStatus.value = nextStatus;
+  status.value = nextStatus ?? "all";
+  pagination.pageSize = nextPageSize;
+  if (statusChanged || pageSizeChanged) {
+    pagination.current = 1;
+    void loadList();
+    return;
+  }
+  if (
+    query.pagination.current &&
+    query.pagination.current !== pagination.current
+  ) {
+    pagination.current = query.pagination.current;
     void loadList();
   }
 }

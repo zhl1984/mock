@@ -10,7 +10,7 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { ExclamationCircleOutlined, LinkOutlined } from "@ant-design/icons-vue";
+import { ExclamationCircleOutlined, LinkOutlined, SendOutlined } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import type { DmTableColumn } from "@/components/Table/types";
 
@@ -368,18 +368,20 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </template>
         <template #extra>
           <div class="annotation-task-detail-actions">
-            <a-button :loading="actionLoading" @click="handleOpenWorkbench()"
+            <a-button class="annotation-task-workbench-button" :loading="actionLoading" @click="handleOpenWorkbench()"
               ><LinkOutlined />{{
                 t("annotationTask.actions.workbench")
               }}</a-button
             >
             <a-button
+              v-if="canSubmitQuality || canCompleteIterative"
+              class="annotation-task-submit-button"
               :type="
                 canSubmitQuality || canCompleteIterative ? 'primary' : 'default'
               "
               :loading="actionLoading"
               @click="handleDetailAction"
-              >{{ detailActionText }}</a-button
+              ><SendOutlined />{{ canCompleteIterative ? detailActionText : t("annotationTask.actions.submit") }}</a-button
             >
           </div>
         </template>
@@ -619,6 +621,8 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   flex-wrap: wrap;
   gap: 12px;
 }
+.annotation-task-workbench-button { background: #1677ff; border-color: #1677ff; color: #fff; }
+.annotation-task-submit-button { background: #3fd98e; border-color: #3fd98e; color: #fff; }
 .annotation-task-detail-title {
   margin: 0;
   color: var(--dm-text);
@@ -653,25 +657,25 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 .annotation-task-record-card :deep(.ant-card-head-title) {
   padding: 20px 0 16px;
 }
 .annotation-task-record-card > :deep(.ant-card-body) {
-  padding: 0 32px 20px;
+  padding: 0 20px 20px;
 }
 .annotation-task-samples-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 .annotation-task-samples-card :deep(.ant-card-head-title) {
   padding: 20px 0 16px;
 }
 .annotation-task-samples-card > :deep(.ant-card-body) {
-  padding: 10px 32px 20px;
+  padding: 10px 20px 20px;
 }
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {
