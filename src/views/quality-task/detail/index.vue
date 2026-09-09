@@ -633,7 +633,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-detail-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 20px 32px 0;
+  padding: 20px 20px 0;
   border-bottom: 0;
 }
 .quality-task-detail-card :deep(.ant-card-head-title) {
@@ -670,7 +670,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text);
 }
 .quality-task-detail-body {
-  padding: 8px 13px 12px;
+  padding: 8px 0 12px 0;
 }
 .quality-task-basic-grid {
   display: grid;

@@ -10,7 +10,11 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { ExclamationCircleOutlined, LinkOutlined, SendOutlined } from "@ant-design/icons-vue";
+import {
+  ExclamationCircleOutlined,
+  LinkOutlined,
+  SendOutlined,
+} from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import type { DmTableColumn } from "@/components/Table/types";
 
@@ -368,7 +372,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </template>
         <template #extra>
           <div class="annotation-task-detail-actions">
-            <a-button class="annotation-task-workbench-button" :loading="actionLoading" @click="handleOpenWorkbench()"
+            <a-button
+              class="annotation-task-workbench-button"
+              :loading="actionLoading"
+              @click="handleOpenWorkbench()"
               ><LinkOutlined />{{
                 t("annotationTask.actions.workbench")
               }}</a-button
@@ -381,7 +388,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               "
               :loading="actionLoading"
               @click="handleDetailAction"
-              ><SendOutlined />{{ canCompleteIterative ? detailActionText : t("annotationTask.actions.submit") }}</a-button
+              ><SendOutlined />{{
+                canCompleteIterative
+                  ? detailActionText
+                  : t("annotationTask.actions.submit")
+              }}</a-button
             >
           </div>
         </template>
@@ -599,7 +610,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-detail-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 20px 32px 0;
+  padding: 20px 20px 0;
   border-bottom: 0;
 }
 .annotation-task-detail-card :deep(.ant-card-head-title) {
@@ -621,14 +632,22 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   flex-wrap: wrap;
   gap: 12px;
 }
-.annotation-task-workbench-button { background: #1677ff; border-color: #1677ff; color: #fff; }
-.annotation-task-submit-button { background: #3fd98e; border-color: #3fd98e; color: #fff; }
+.annotation-task-workbench-button {
+  background: #1677ff;
+  border-color: #1677ff;
+  color: #fff;
+}
+.annotation-task-submit-button {
+  background: #3fd98e;
+  border-color: #3fd98e;
+  color: #fff;
+}
 .annotation-task-detail-title {
   margin: 0;
   color: var(--dm-text);
 }
 .annotation-task-detail-body {
-  padding: 8px 16px 12px;
+  padding: 8px 0 12px 0;
 }
 .annotation-task-basic-grid {
   display: grid;
