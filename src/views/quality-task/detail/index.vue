@@ -423,104 +423,83 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             </a-button>
           </div>
         </template>
-        <!-- 内层卡片：基本信息，字段名与取值横向排列 -->
         <div class="quality-task-detail-body">
-          <a-card :bordered="false" class="quality-task-basic-card">
-            <template #title>
-              <div class="quality-task-section-title">
-                {{ t("qualityTask.detail.basicInfo") }}
-              </div>
-            </template>
-            <div class="quality-task-basic-grid">
-              <div class="quality-task-basic-item">
-                <span class="quality-task-basic-label">{{
-                  t("qualityTask.detail.taskCode")
-                }}</span>
-                <span class="quality-task-basic-value">{{
-                  detail.id || "--"
-                }}</span>
-              </div>
-              <div class="quality-task-basic-item">
-                <span class="quality-task-basic-label">{{
-                  t("qualityTask.detail.relatedTask")
-                }}</span>
-                <span class="quality-task-basic-value">{{
-                  detail.annotationTaskName || "--"
-                }}</span>
-              </div>
-              <div class="quality-task-basic-item">
-                <span class="quality-task-basic-label">{{
-                  t("qualityTask.detail.operator")
-                }}</span>
-                <span class="quality-task-basic-value">{{
-                  detail.inspectorName || "--"
-                }}</span>
-              </div>
-              <div class="quality-task-basic-item">
-                <span class="quality-task-basic-label">{{
-                  t("qualityTask.detail.sampleQuantity")
-                }}</span>
-                <span class="quality-task-basic-value"
-                  >{{ detail.sampleCount }}
-                  {{ t("qualityTask.detail.sampleUnit") }}</span
-                >
-              </div>
-              <div class="quality-task-basic-item">
-                <span class="quality-task-basic-label">{{
-                  t("qualityTask.detail.startedAt")
-                }}</span>
-                <span class="quality-task-basic-value">{{
-                  formatDate(detail.startedAt)
-                }}</span>
-              </div>
-              <div class="quality-task-basic-item">
-                <span class="quality-task-basic-label">{{
-                  t("qualityTask.detail.deadlineAt")
-                }}</span>
-                <span class="quality-task-basic-value">{{
-                  formatDate(detail.deadlineAt)
-                }}</span>
-              </div>
+          <div class="quality-task-basic-grid">
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.taskCode")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                detail.id || "--"
+              }}</span>
             </div>
-          </a-card>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.relatedTask")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                detail.annotationTaskName || "--"
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.operator")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                detail.inspectorName || "--"
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.sampleQuantity")
+              }}</span>
+              <span class="quality-task-basic-value"
+                >{{ detail.sampleCount }}
+                {{ t("qualityTask.detail.sampleUnit") }}</span
+              >
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.startedAt")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                formatDate(detail.startedAt)
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.deadlineAt")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                formatDate(detail.deadlineAt)
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.roundInfo")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                t("qualityTask.detail.roundSummary", {
+                  roundName: detail.qualityRoundName,
+                  level: detail.qualityLevel,
+                  total: detail.totalQualityLevels,
+                })
+              }}</span>
+            </div>
+            <div class="quality-task-basic-item">
+              <span class="quality-task-basic-label">{{
+                t("qualityTask.detail.checkScope")
+              }}</span>
+              <span class="quality-task-basic-value">{{
+                t("qualityTask.detail.scopeSummary", {
+                  scope: getCheckScopeText(detail.checkScope),
+                  count: detail.sampleCount,
+                })
+              }}</span>
+            </div>
+          </div>
         </div>
       </a-card>
-
-      <div class="quality-task-info-grid">
-        <a-card :bordered="false" class="quality-task-info-card">
-          <div class="quality-task-info-label">
-            {{ t("qualityTask.detail.roundInfo") }}
-          </div>
-          <div class="quality-task-info-value">
-            {{
-              t("qualityTask.detail.roundSummary", {
-                roundName: detail.qualityRoundName,
-                level: detail.qualityLevel,
-                total: detail.totalQualityLevels,
-              })
-            }}
-          </div>
-          <div class="quality-task-info-desc">
-            {{ t("qualityTask.detail.roundDescription") }}
-          </div>
-        </a-card>
-        <a-card :bordered="false" class="quality-task-info-card">
-          <div class="quality-task-info-label">
-            {{ t("qualityTask.detail.checkScope") }}
-          </div>
-          <div class="quality-task-info-value">
-            {{
-              t("qualityTask.detail.scopeSummary", {
-                scope: getCheckScopeText(detail.checkScope),
-                count: detail.sampleCount,
-              })
-            }}
-          </div>
-          <div class="quality-task-info-desc">
-            {{ t("qualityTask.detail.scopeHint") }}
-          </div>
-        </a-card>
-      </div>
 
       <a-card :bordered="false" class="quality-task-sample-card">
         <template #title>
@@ -601,7 +580,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               </template>
             </template>
             <template #emptyText>
-              <a-empty :description="t('qualityTask.detail.validationEmpty')" />
+              <a-empty :description="t('qualityTask.detail.noData')" />
             </template>
           </DmAppTable>
         </a-card>
@@ -652,7 +631,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               >
             </template>
             <template #emptyText
-              ><a-empty :description="t('qualityTask.detail.qualityEmpty')"
+              ><a-empty :description="t('qualityTask.detail.noData')"
             /></template>
           </DmAppTable>
         </a-card>
@@ -679,6 +658,9 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .quality-task-detail-card :deep(.ant-card-head-title) {
   padding: 0;
 }
+.quality-task-detail-card > :deep(.ant-card-body) {
+  padding: 18px;
+}
 .quality-task-detail-head {
   display: flex;
   align-items: center;
@@ -697,31 +679,12 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text);
 }
 .quality-task-detail-body {
-  padding: 16px 32px 20px;
-}
-.quality-task-basic-card {
-  border: 1px solid var(--dm-border-2);
-  background: var(--dm-bg-container);
-}
-.quality-task-basic-card :deep(.ant-card-head) {
-  min-height: 0;
-  padding: 0 24px;
-  border-bottom: 0;
-}
-.quality-task-basic-card :deep(.ant-card-head-title) {
-  padding: 12px 0 10px;
-}
-.quality-task-basic-card > :deep(.ant-card-body) {
-  padding: 0 24px 14px;
-}
-.quality-task-basic-card .quality-task-section-title {
-  font-size: 0.16rem;
-  font-weight: 600;
+  padding: 8px 13px 12px;
 }
 .quality-task-basic-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
+  gap: 12px 48px;
 }
 .quality-task-basic-item {
   display: flex;
@@ -730,8 +693,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   min-width: 0;
 }
 .quality-task-basic-label {
-  flex: 0 0 auto;
-  min-width: 88px;
+  flex: 0 0 88px;
   color: var(--dm-text-3);
 }
 .quality-task-basic-value {
@@ -793,7 +755,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   padding: 16px 32px;
 }
 .quality-task-sample-card :deep(.ant-card-body) {
-  padding: 0 32px 20px;
+  padding: 10px 32px 20px;
 }
 .quality-task-sample-card
   :deep(
@@ -929,10 +891,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
     padding: 16px 24px;
   }
   .quality-task-detail-body {
-    padding: 16px 24px 24px;
+    padding: 8px 13px 12px;
   }
   .quality-task-basic-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .quality-task-info-grid {
     grid-template-columns: 1fr;

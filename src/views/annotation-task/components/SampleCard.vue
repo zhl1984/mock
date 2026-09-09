@@ -118,17 +118,7 @@ function getIssueLevel(handling: string) {
         </div>
         <div class="annotation-sample-card-code">{{ sample.code }}</div>
         <div class="annotation-sample-card-name">{{ sample.name }}</div>
-        <a-tag
-          class="annotation-sample-card-status"
-          :color="
-            sample.issueLevel === 'none'
-              ? 'success'
-              : sample.issueLevel === 'mustFix'
-                ? 'error'
-                : 'warning'
-          "
-          >{{ issueLevelText }}</a-tag
-        >
+        <div class="annotation-sample-card-status">{{ issueLevelText }}</div>
       </template>
       <div v-else class="annotation-sample-card-line">
         <span class="annotation-sample-card-name">{{ sample.name }}</span>
@@ -239,6 +229,8 @@ function getIssueLevel(handling: string) {
 }
 .annotation-sample-card-status {
   margin-top: auto;
+  font-size: 0.2rem;
+  font-weight: 400;
   margin-inline-end: 0;
   font-size: 0.12rem;
 }

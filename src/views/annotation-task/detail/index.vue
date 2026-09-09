@@ -363,69 +363,61 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             >
           </div>
         </template>
-        <!-- 内层卡片：基本信息，字段名与取值横向排列 -->
         <div class="annotation-task-detail-body">
-          <a-card :bordered="false" class="annotation-task-basic-card">
-            <template #title>
-              <div class="annotation-task-section-title">
-                {{ t("annotationTask.detail.basicInfo") }}
-              </div>
-            </template>
-            <div class="annotation-task-basic-grid">
-              <div class="annotation-task-basic-item">
-                <span class="annotation-task-basic-label">{{
-                  t("annotationTask.detail.taskCode")
-                }}</span>
-                <span class="annotation-task-basic-value">{{
-                  detail.projectCode || "--"
-                }}</span>
-              </div>
-              <div
-                v-if="detail.batchNo !== undefined"
-                class="annotation-task-basic-item"
-              >
-                <span class="annotation-task-basic-label">{{
-                  t("annotationTask.detail.batch")
-                }}</span>
-                <span class="annotation-task-basic-value">{{
-                  t("annotationTask.detail.batchNo", { count: detail.batchNo })
-                }}</span>
-              </div>
-              <div class="annotation-task-basic-item">
-                <span class="annotation-task-basic-label">{{
-                  t("annotationTask.detail.operator")
-                }}</span>
-                <span class="annotation-task-basic-value">{{
-                  detail.assigneeName || t("annotationTask.unassigned")
-                }}</span>
-              </div>
-              <div class="annotation-task-basic-item">
-                <span class="annotation-task-basic-label">{{
-                  t("annotationTask.detail.sampleQuantity")
-                }}</span>
-                <span class="annotation-task-basic-value"
-                  >{{ detail.sampleCount }}
-                  {{ t("annotationTask.detail.sampleUnit") }}</span
-                >
-              </div>
-              <div class="annotation-task-basic-item">
-                <span class="annotation-task-basic-label">{{
-                  t("annotationTask.detail.startedAt")
-                }}</span>
-                <span class="annotation-task-basic-value">{{
-                  formatDate(detail.startedAt)
-                }}</span>
-              </div>
-              <div class="annotation-task-basic-item">
-                <span class="annotation-task-basic-label">{{
-                  t("annotationTask.detail.deadlineAt")
-                }}</span>
-                <span class="annotation-task-basic-value">{{
-                  formatDate(detail.deadlineAt)
-                }}</span>
-              </div>
+          <div class="annotation-task-basic-grid">
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.taskCode")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                detail.projectCode || "--"
+              }}</span>
             </div>
-          </a-card>
+            <div
+              v-if="detail.batchNo !== undefined"
+              class="annotation-task-basic-item"
+            >
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.batch")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                t("annotationTask.detail.batchNo", { count: detail.batchNo })
+              }}</span>
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.operator")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                detail.assigneeName || t("annotationTask.unassigned")
+              }}</span>
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.sampleQuantity")
+              }}</span>
+              <span class="annotation-task-basic-value"
+                >{{ detail.sampleCount }}
+                {{ t("annotationTask.detail.sampleUnit") }}</span
+              >
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.startedAt")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                formatDate(detail.startedAt)
+              }}</span>
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.deadlineAt")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                formatDate(detail.deadlineAt)
+              }}</span>
+            </div>
+          </div>
         </div>
       </a-card>
 
@@ -482,7 +474,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 
       <div class="annotation-task-records m-t-16">
         <a-card :bordered="false" class="annotation-task-record-card">
-          <template v-if="validationTableRows.length > 0" #title
+          <template #title
             ><div class="annotation-task-section-heading">
               <div class="annotation-task-section-title">
                 {{ t("annotationTask.detail.validationRecords") }}
@@ -494,13 +486,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               }}</span>
             </div></template
           >
-          <a-empty
-            v-if="validationTableRows.length === 0"
-            class="annotation-task-record-empty"
-            :description="t('annotationTask.detail.validationEmpty')"
-          />
           <DmAppTable
-            v-else
             class="annotation-task-validation-table"
             row-key="id"
             :columns="validationColumns"
@@ -531,7 +517,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           </DmAppTable>
         </a-card>
         <a-card :bordered="false" class="annotation-task-record-card">
-          <template v-if="qualityRecords.length > 0" #title>
+          <template #title>
             <div class="annotation-task-section-heading">
               <div class="annotation-task-section-title">
                 {{ t("annotationTask.detail.qualityRecords") }}
@@ -565,7 +551,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               >
             </template>
             <template #emptyText
-              ><a-empty :description="t('annotationTask.detail.qualityEmpty')"
+              ><a-empty :description="t('annotationTask.detail.noData')"
             /></template>
           </DmAppTable>
         </a-card>
@@ -591,6 +577,9 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-detail-card :deep(.ant-card-head-title) {
   padding: 0;
 }
+.annotation-task-detail-card > :deep(.ant-card-body) {
+  padding: 18px;
+}
 .annotation-task-detail-head {
   display: flex;
   align-items: center;
@@ -609,26 +598,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text);
 }
 .annotation-task-detail-body {
-  padding: 16px 32px 20px;
-}
-.annotation-task-basic-card {
-  border: 1px solid var(--dm-border-2);
-  background: var(--dm-bg-container);
-}
-.annotation-task-basic-card :deep(.ant-card-head) {
-  min-height: 0;
-  padding: 0 24px;
-  border-bottom: 0;
-}
-.annotation-task-basic-card :deep(.ant-card-head-title) {
-  padding: 12px 0 10px;
-}
-.annotation-task-basic-card > :deep(.ant-card-body) {
-  padding: 0 24px 14px;
-}
-.annotation-task-basic-card .annotation-task-section-title {
-  font-size: 0.16rem;
-  font-weight: 600;
+  padding: 8px 16px 12px;
 }
 .annotation-task-basic-grid {
   display: grid;
@@ -675,7 +645,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   padding: 20px 0 16px;
 }
 .annotation-task-samples-card > :deep(.ant-card-body) {
-  padding: 0 32px 20px;
+  padding: 10px 32px 20px;
 }
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {
@@ -817,7 +787,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
     padding: 16px 24px;
   }
   .annotation-task-detail-body {
-    padding: 16px 24px 24px;
+    padding: 8px 16px 12px;
   }
   .annotation-task-basic-grid {
     grid-template-columns: 1fr;
