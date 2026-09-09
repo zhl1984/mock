@@ -7,6 +7,7 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatPercent, formatThousands } from "@/utils/format";
+const props = defineProps<{ showStaticData: boolean }>();
 type Key = "normal" | "attention" | "risk";
 const health = [
   { key: "normal", value: 24, icon: SafetyCertificateFilled },
@@ -21,9 +22,21 @@ const statuses = [
   { key: "cancelled", value: 2, color: "#ef6b62" },
 ];
 const total = computed(() =>
-  statuses.reduce((sum, item) => sum + item.value, 0),
+  props.showStaticData
+    ? statuses.reduce((sum, item) => sum + item.value, 0)
+    : 0,
 );
-const progress = [5, 7, 10, 6, 8];
+const displayedHealth = computed(() =>
+  props.showStaticData ? health : health.map((item) => ({ ...item, value: 0 })),
+);
+const displayedStatuses = computed(() =>
+  props.showStaticData
+    ? statuses
+    : statuses.map((item) => ({ ...item, value: 0 })),
+);
+const displayedProgress = computed(() =>
+  props.showStaticData ? [5, 7, 10, 6, 8] : [0, 0, 0, 0, 0],
+);
 </script>
 <template>
   <section class="executive-project-overview">
@@ -35,7 +48,7 @@ const progress = [5, 7, 10, 6, 8];
       <h3>{{ $t("executiveDashboard.projectOverview.healthTitle") }}</h3>
       <div class="epo-health">
         <div
-          v-for="(item, index) in health"
+          v-for="(item, index) in displayedHealth"
           :key="item.key"
           class="epo-metric"
           :class="{ 'epo-metric--divided': index > 0 }"
@@ -60,7 +73,7 @@ const progress = [5, 7, 10, 6, 8];
           </div>
           <div>
             <div
-              v-for="item in statuses"
+              v-for="item in displayedStatuses"
               :key="item.key"
               class="epo-status-row"
             >
@@ -68,7 +81,9 @@ const progress = [5, 7, 10, 6, 8];
                 $t(`executiveDashboard.projectOverview.status.${item.key}`)
               }}</span
               ><b>{{ item.value }}</b
-              ><em>{{ formatPercent(item.value / total, 1) }}</em>
+              ><em>{{
+                total ? formatPercent(item.value / total, 1) : "0.0%"
+              }}</em>
             </div>
           </div>
         </div>
@@ -77,7 +92,7 @@ const progress = [5, 7, 10, 6, 8];
         <h3>{{ $t("executiveDashboard.projectOverview.progressTitle") }}</h3>
         <div class="epo-bars">
           <div
-            v-for="(value, index) in progress"
+            v-for="(value, index) in displayedProgress"
             :key="index"
             class="epo-bar"
             :style="{ height: `${value * 16}px` }"

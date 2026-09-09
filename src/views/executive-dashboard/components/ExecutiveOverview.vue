@@ -10,6 +10,8 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 
+const props = defineProps<{ showStaticData: boolean }>();
+
 import { formatAutoUnit, formatPercent, formatThousands } from "@/utils/format";
 
 type OverviewKey =
@@ -78,7 +80,9 @@ const overviewMetrics: OverviewMetric[] = [
 const overviewItems = computed(() =>
   overviewMetrics.map((metric) => ({
     ...metric,
-    displayValue: metric.format(overviewResponse[metric.key]),
+    displayValue: metric.format(
+      props.showStaticData ? overviewResponse[metric.key] : 0,
+    ),
   })),
 );
 </script>

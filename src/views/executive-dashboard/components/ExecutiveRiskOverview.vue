@@ -8,6 +8,7 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatThousands } from "@/utils/format";
+const props = defineProps<{ showStaticData: boolean }>();
 type Key = "risk" | "overdue" | "dueSoon" | "stale";
 const response: Record<Key, number> = {
   risk: 4,
@@ -25,7 +26,7 @@ const items = computed(() =>
   metrics.map((item) => ({
     ...item,
     label: `executiveDashboard.riskOverview.metrics.${item.key}`,
-    value: formatThousands(response[item.key], 0),
+    value: formatThousands(props.showStaticData ? response[item.key] : 0, 0),
   })),
 );
 </script>
