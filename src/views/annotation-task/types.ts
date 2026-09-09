@@ -1,3 +1,5 @@
+import type { SCENARIO_TYPE } from "@/constants/scenario";
+
 export type AnnotationTaskStatus =
   | "annotating"
   | "qualityChecking"
@@ -23,6 +25,7 @@ export type AnnotationTaskSampleIssue = {
 export type AnnotationTask = {
   id: string;
   projectCode?: string;
+  designerCode?: SCENARIO_TYPE;
   displayName: string;
   taskType?: string;
   batchNo?: number;

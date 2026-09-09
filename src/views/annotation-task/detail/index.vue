@@ -31,6 +31,7 @@ import type {
 import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
+import { goToScenarioWorkbench } from "@/utils/common";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -146,43 +147,19 @@ function updateSamplePage() {
   };
 }
 
-/**
- * 按 pc-tool 的真实入口构造任务样本地址。
- * 详情 API 的 sample.id 已映射为后端 itemId，pc-tool 当前以该值作为 clipId。
- */
-function buildWorkbenchUrl(sample?: AnnotationTaskSample): string | null {
-  if (!taskId.value || !sample?.id) {
-    return null;
-  }
-
-  const workbenchUrl = new URL(
-    import.meta.env.VITE_PC_TOOL_URL || "/tool/pc/",
-    window.location.origin,
-  );
-  workbenchUrl.searchParams.set("taskId", taskId.value);
-  workbenchUrl.searchParams.set("clipId", sample.id);
-  const modeByStatus: Partial<Record<AnnotationTaskDetail["status"], string>> =
-    {
-      qualityChecking: "qc",
-      reworking: "re",
-      completed: "readonly",
-    };
-  const mode = modeByStatus[detail.value?.status ?? "annotating"];
-  if (mode) {
-    workbenchUrl.searchParams.set("mode", mode);
-  }
-  return workbenchUrl.toString();
-}
-
-/** 打开 pc-tool；任务入口默认定位详情接口返回的首个真实样本。 */
+/** 调用公共工作台入口，定位到当前任务的指定样本。 */
 function openWorkbench(sample?: AnnotationTaskSample) {
-  const workbenchUrl = buildWorkbenchUrl(sample);
-  if (!workbenchUrl) {
+  const designerCode = detail.value?.designerCode;
+  if (!taskId.value || !sample?.id || !designerCode) {
     message.warning(t("annotationTask.feedback.workbenchFailed"));
     return;
   }
 
-  window.open(workbenchUrl, "_blank", "noopener,noreferrer");
+  goToScenarioWorkbench(designerCode, {
+    taskId: taskId.value,
+    itemId: sample.id,
+    status: detail.value?.status,
+  });
 }
 
 /** 使用当前任务首个样本进入工作台。 */

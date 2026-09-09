@@ -16,6 +16,7 @@ import type {
   AnnotationTaskSubmitQualityResult,
   AnnotationTaskValidationRecord,
 } from "@/views/annotation-task/types";
+import type { SCENARIO_TYPE } from "@/constants/scenario";
 
 export const ANNOTATION_TASK_DEFAULT_PAGE = 1;
 export const ANNOTATION_TASK_DEFAULT_PAGE_SIZE = 10;
@@ -79,6 +80,7 @@ type AnnotationTaskSampleDto = {
 type AnnotationTaskDetailDto = {
   id: number;
   projectCode: string;
+  designerCode: SCENARIO_TYPE;
   iterationId?: number | null;
   taskType: string;
   iterationNo?: number | null;
@@ -176,6 +178,7 @@ function toTask(
   return {
     id: String(dto.id),
     projectCode: detail ? dto.projectCode : undefined,
+    designerCode: detail ? dto.designerCode : undefined,
     displayName: dto.taskName,
     taskType: detail ? dto.taskType : undefined,
     batchNo: detail ? dto.batchNo : undefined,
