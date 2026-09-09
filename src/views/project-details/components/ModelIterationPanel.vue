@@ -78,16 +78,13 @@ const option = computed<EChartsOption>(() => ({
       min: 0,
       max: 100,
       axisLabel: { color: "#bfbfbf", formatter: "{value}%" },
-      name: t("projectManagement.detail.modelIteration.chart.accuracy"),
-      nameTextStyle: { padding: [0, 0, 0, -8] },
+      nameTextStyle: { color: "var(--dm-text)", padding: [0, 0, 0, -8] },
       splitLine: { lineStyle: { type: "dashed" } },
     },
     {
       type: "value",
       min: 0,
-      name: t("projectManagement.detail.modelIteration.chart.count"),
       axisLabel: { color: "#bfbfbf", formatter: "{value}" },
-      nameTextStyle: {},
       splitLine: { show: false },
     },
   ],
@@ -271,7 +268,7 @@ onBeforeUnmount(() => {
   padding: 10px;
 }
 .mip-chart-title {
-  color: var(--dm-text-2);
+  color: var(--dm-text);
   font-weight: 600;
 }
 .mip-chart-title span {

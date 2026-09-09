@@ -1070,7 +1070,7 @@
         expand: "展开详情",
         collapse: "收起详情",
         roundLabel: "第 {round} 轮",
-        chartTitle: "自迭代准确率",
+        chartTitle: "模型准确率",
         unit: "单位 %",
         chart: {
           accuracy: "准确率",
