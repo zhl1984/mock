@@ -58,6 +58,21 @@ const option = computed<EChartsOption>(() => ({
     backgroundColor: "rgb(0 0 0 / 65%)",
     borderWidth: 0,
     textStyle: { color: "#fff" },
+    // 准确率以百分比展示，数量序列保留原始数值格式。
+    formatter: (params) => {
+      const items = Array.isArray(params) ? params : [params];
+      return items
+        .map((item) => {
+          const value = Array.isArray(item.value) ? item.value[1] : item.value;
+          const suffix =
+            item.seriesName ===
+            t("projectManagement.detail.modelIteration.chart.accuracy")
+              ? "%"
+              : "";
+          return `${item.marker ?? ""}${item.seriesName}: ${value}${suffix}`;
+        })
+        .join("<br/>");
+    },
   },
   animation: false,
   xAxis: {
@@ -193,7 +208,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .model-iteration-panel {
   margin-top: 20px;
-  overflow: hidden;
   border: 1px solid var(--dm-border-2);
   border-radius: 12px;
   background: var(--dm-bg-container);
