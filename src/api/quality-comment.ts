@@ -66,16 +66,20 @@ function normalizeId(value: string | number | null | undefined) {
     : String(value);
 }
 
-/** 查询指定质检任务和样本的人工质检历史。仅使用 qualityTaskId。 */
+/** 按 URL 是否携带 qualityTaskId 选择质检或标注任务历史接口。 */
 export async function getQualityCommentHistoryApi(
-  qualityTaskId: string,
+  annotationTaskId: string,
   itemId: string | undefined,
   unitType: "SAMPLE" | "CLIP",
   platformSource: string,
+  qualityTaskId?: string,
 ) {
-  if (!qualityTaskId) throw new Error("缺少质检任务 ID");
+  const validQualityTaskId = qualityTaskId?.trim();
+  const path = validQualityTaskId
+    ? `/quality-tasks/${encodeURIComponent(validQualityTaskId)}/quality-records`
+    : `/annotation-tasks/${encodeURIComponent(annotationTaskId)}/quality-records`;
   const response = await http.get<ApiResponse<{ list?: QualityRecord[] }>>(
-    `/quality-tasks/${encodeURIComponent(qualityTaskId)}/quality-records`,
+    path,
     { params: itemId ? { itemId } : undefined },
   );
   const page = unwrap(response.data, "质检历史数据为空");
@@ -93,7 +97,6 @@ export async function getQualityCommentHistoryApi(
           reviewerName: record.inspectorName || record.submitterName || "",
           createdAt: record.createdAt ?? "",
           target: {
-            qualityTaskId,
             unitType,
             unitId: sampleId,
             objectId,

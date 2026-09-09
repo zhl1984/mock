@@ -35,9 +35,7 @@
                 <div class="quality-comment-history__target">
                   目标：{{ formatTarget(item) }}
                 </div>
-                <a-tag
-                  :color="item.severity === 'MUST_FIX' ? 'red' : 'default'"
-                >
+                <a-tag :color="item.severity === 'MUST_FIX' ? 'red' : 'gold'">
                   {{ item.severity === "MUST_FIX" ? "必须修改" : "建议修改" }}
                 </a-tag>
               </div>
