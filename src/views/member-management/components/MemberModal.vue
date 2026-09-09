@@ -14,6 +14,7 @@ export interface MemberForm {
   account: string;
   email: string;
   group: string;
+  groupId?: number;
   name: string;
   password: string;
   phone: string;
@@ -49,6 +50,7 @@ const form = reactive<MemberForm>({
   group: "",
   role: props.defaultRole,
   responsibility: "",
+  groupId: undefined,
 });
 const isDetail = computed(() => props.mode === "detail");
 const isEdit = computed(() => props.mode === "edit");
@@ -72,13 +74,11 @@ const roleOptions = computed(() =>
 );
 const groupOptions = computed(() =>
   groupList.value.map((group) => ({
-    value: group.groupName,
+    value: group.id,
     label: group.groupName,
   })),
 );
-const selectedGroup = computed<string | undefined>(
-  () => form.group || undefined,
-);
+const selectedGroup = computed<number | undefined>(() => form.groupId);
 /** 系统管理员和项目经理不能归属工作分组，其余角色可以选择。 */
 const groupDisabled = computed(
   () => !isEditable.value || form.role === "admin" || form.role === "manager",
@@ -94,6 +94,7 @@ function fillForm(member: MemberRecord | null): void {
           // 详情页不返回真实密码，用固定掩码表示账号已设置密码。
           password: "********",
           responsibility: member.responsibility?.trim() || "-",
+          groupId: undefined,
         }
       : {
           name: "",
@@ -104,6 +105,7 @@ function fillForm(member: MemberRecord | null): void {
           group: "",
           role: props.defaultRole,
           responsibility: "",
+          groupId: undefined,
         },
   );
 }
@@ -156,8 +158,9 @@ function handleClose(): void {
 }
 
 /** 将下拉框清空状态转换为空字符串，保持提交参数类型稳定。 */
-function handleGroupChange(value: string | undefined): void {
-  form.group = value ?? "";
+function handleGroupChange(value: number | undefined): void {
+  form.groupId = value;
+  form.group = groupList.value.find((group) => group.id === value)?.groupName ?? "";
 }
 </script>
 
