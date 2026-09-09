@@ -2,7 +2,15 @@
 import { computed, inject, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag } from "ant-design-vue";
-import { SearchOutlined, PlusOutlined } from "@ant-design/icons-vue";
+import {
+  CheckCircleFilled,
+  ExclamationCircleFilled,
+  FileTextFilled,
+  PlayCircleFilled,
+  PlusOutlined,
+  SearchOutlined,
+  SyncOutlined,
+} from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
@@ -65,30 +73,35 @@ const cards = computed(() => [
   {
     label: t("projectManagement.summary.total"),
     value: stats.value.total,
+    icon: FileTextFilled,
     tone: "all",
     className: "dm-card-1",
   },
   {
     label: t("projectManagement.status.processing"),
     value: stats.value.PROCESSING,
+    icon: SyncOutlined,
     tone: "processing",
     className: "dm-card-2",
   },
   {
     label: t("projectManagement.status.running"),
     value: stats.value.RUNNING,
+    icon: PlayCircleFilled,
     tone: "running",
     className: "dm-card-3",
   },
   {
     label: t("projectManagement.status.completed"),
     value: stats.value.COMPLETED,
+    icon: CheckCircleFilled,
     tone: "completed",
     className: "dm-card-4",
   },
   {
     label: t("projectManagement.status.failed"),
     value: stats.value.FAILED,
+    icon: ExclamationCircleFilled,
     tone: "failed",
     className: "dm-card-5",
   },
@@ -280,8 +293,11 @@ onMounted(initializePage);
   <div class="project-management-page">
     <div class="project-summary">
       <div v-for="card in cards" :key="card.tone" class="summary-card">
-        <span>{{ card.label }}</span
-        ><strong>{{ card.value }}</strong>
+        <div class="summary-card__icon"><component :is="card.icon" /></div>
+        <div class="summary-card__content">
+          <span>{{ card.label }}</span>
+          <strong>{{ card.value }}</strong>
+        </div>
       </div>
     </div>
     <section class="project-list">
@@ -310,6 +326,9 @@ onMounted(initializePage);
           <a-button type="primary" size="large" @click="handleCreateProject">
             <PlusOutlined /> {{ t("projectManagement.actions.create") }}
           </a-button>
+        </template>
+        <template #emptyText>
+          <a-empty :description="t('components.table.empty')" />
         </template>
         <template #bodyCell="{ column, record }"
           ><template v-if="column.key === 'projectStatus'">
@@ -359,31 +378,64 @@ onMounted(initializePage);
 .project-management-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 16px;
   background: var(--dm-bg-layout);
   overflow: hidden;
 }
 
 .project-summary {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
 .summary-card {
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  gap: 16px;
   height: 108px;
   padding: 16px;
   border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
+  box-shadow: none;
+}
+.summary-card[class*="dm-card-"] {
+  background: var(--dm-bg-container);
+  border-color: transparent;
+  color: inherit;
+}
+.summary-card :deep(.ant-card-body) {
+  padding: 16px;
+}
+
+.summary-card__icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1677ff !important;
+  background: #edf5ff;
+  font-size: 20px;
+}
+
+.summary-card__icon :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.summary-card__content {
+  min-width: 0;
 }
 
 .summary-card span {
   display: block;
-  color: var(--dm-text-2);
   font-size: 0.13rem;
   font-weight: 400;
 }
@@ -401,7 +453,6 @@ onMounted(initializePage);
   flex: 1;
   overflow: hidden;
   height: 100%;
-  margin-top: 16px;
   padding: 20px;
   background: var(--dm-bg-container);
   border-radius: 8px;

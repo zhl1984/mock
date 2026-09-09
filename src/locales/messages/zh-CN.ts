@@ -1,11 +1,11 @@
 ﻿export default {
   app: {
-    title: "顺昌智能数据生产平台",
+    title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
   },
   login: {
     copyright: "© 2026 武汉数本智能科技有限公司",
-    platformName: "顺昌智能数据生产平台",
+    platformName: "顺昌高质量数据生产平台",
     title: "欢迎登录",
     subtitle: "高质量数据驱动模型持续进化",
     adminSubtitle: "管理中台",
@@ -120,7 +120,7 @@
       unknown: "未知",
     },
     empty: {
-      default: "暂无数据集",
+      default: "暂无数据",
       search: "没有找到匹配的数据集",
     },
     error: {
@@ -527,7 +527,7 @@
       role: "角色",
       group: "所属分组",
       remark: "备注",
-      lastLogin: "最后登录",
+      lastLogin: "最后登录时间",
       createTime: "创建时间",
       actions: "操作",
     },
@@ -632,7 +632,7 @@
     eyebrow: "角色权限",
     title: "角色列表",
     description: "查看平台角色及其关联账号信息。",
-    searchPlaceholder: "搜索角色名称或备注",
+    searchPlaceholder: "搜索角色名称",
     viewDetail: "查看",
     empty: {
       default: "暂无角色",
@@ -640,7 +640,7 @@
     },
     columns: {
       name: "角色名称",
-      accountCount: "关联账号",
+      accountCount: "关联账号数量",
       remark: "备注",
       createTime: "创建时间",
       actions: "操作",
@@ -1358,7 +1358,7 @@
       reworking: "返修中",
       completed: "已完成",
     },
-    empty: { default: "暂无标注任务", search: "未找到匹配的标注任务" },
+    empty: { default: "暂无数据", search: "未找到匹配的标注任务" },
     loadFailed: { title: "标注任务加载失败", description: "请稍后重试。" },
     actions: {
       detail: "查看详情",

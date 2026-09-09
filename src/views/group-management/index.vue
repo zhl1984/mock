@@ -77,12 +77,6 @@ const columns = computed<DmTableColumn<GroupRow>[]>(() => [
     sorter: (a, b) => a.memberCount - b.memberCount,
   },
   {
-    title: t("groupManagement.columns.description"),
-    dataIndex: "description",
-    key: "description",
-    width: 240,
-  },
-  {
     title: t("groupManagement.columns.createTime"),
     dataIndex: "createTime",
     key: "createTime",
@@ -222,10 +216,7 @@ function handleDelete(group: GroupRow): void {
         />
       </template>
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'description'">
-          <span class="group-description">{{ record.description || "-" }}</span>
-        </template>
-        <template v-else-if="column.key === 'createTime'">
+        <template v-if="column.key === 'createTime'">
           <span class="group-create-time">{{ record.createTime || "-" }}</span>
         </template>
         <template v-else-if="column.key === 'actions'">

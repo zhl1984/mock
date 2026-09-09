@@ -71,12 +71,6 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
       (a.workGroupName ?? "").localeCompare(b.workGroupName ?? ""),
   },
   {
-    title: t("memberManagement.columns.remark"),
-    dataIndex: "jobDescription",
-    key: "remark",
-    width: 180,
-  },
-  {
     title: t("memberManagement.columns.lastLogin"),
     dataIndex: "lastLoginAt",
     key: "lastLogin",
@@ -236,9 +230,6 @@ function handleViewMember(record: MemberRecordDto): void {
           <span :class="{ 'member-muted': !record.workGroupName }">{{
             record.workGroupName || "-"
           }}</span>
-        </template>
-        <template v-else-if="column.key === 'remark'">
-          <span class="member-muted">{{ record.jobDescription || "-" }}</span>
         </template>
         <template v-else-if="column.key === 'lastLogin'">
           <span class="member-muted">{{
