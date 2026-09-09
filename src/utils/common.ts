@@ -48,7 +48,7 @@ export function getPublicImageUrl(path: string): string {
 /* 获取场景地址 */
 export function goToScenarioWorkbench(
   designerCode: SCENARIO_TYPE,
-  params?: ScenarioWorkbenchParams,
+  params: ScenarioWorkbenchParams,
 ): void {
   const workbenchUrl = SCENARIO_URL_MAPPING[designerCode];
   if (!workbenchUrl) {
@@ -59,19 +59,30 @@ export function goToScenarioWorkbench(
   /** 不同工作台沿用各自协议的查询参数，避免页面层重复拼接地址。 */
   const url = new URL(workbenchUrl, window.location.origin);
   if (designerCode === "3D_DY") {
-    url.searchParams.set("taskId", String(params?.taskId));
-    url.searchParams.set("clipId", String(params?.itemId));
+    url.searchParams.set("taskId", String(params.taskId));
+    url.searchParams.set("clipId", String(params.itemId));
     const modeByStatus: Record<string, string> = {
       qualityChecking: "qc",
       reworking: "re",
       completed: "readonly",
     };
-    const mode = params?.status ? modeByStatus[params.status] : undefined;
+    const mode = params.status ? modeByStatus[params.status] : undefined;
     if (mode) url.searchParams.set("mode", mode);
   } else {
+    url.searchParams.set("taskId", String(params.taskId));
+    url.searchParams.set("itemId", String(params.itemId));
+    const StudyInstanceUIDsList = [
+      "1.2.840.113820.106.2616.120250810085336067",
+      "1.2.840.113619.2.334.3.2831194113.531.1774049871.173",
+      "1.2.840.113820.106.2873.120260506084229210",
+      "1.2.840.113820.106.2616.120260611113313667",
+      "1.2.840.113704.1.111.10224.1785547841.1",
+    ];
     url.searchParams.set(
       "StudyInstanceUIDs",
-      "1.2.4.3387.867318.231613245.979386429.2097688014.726130523",
+      StudyInstanceUIDsList[
+        Number(params.itemId || 0) % StudyInstanceUIDsList.length
+      ],
     );
   }
 

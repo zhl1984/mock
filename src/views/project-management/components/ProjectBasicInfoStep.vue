@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { message } from "ant-design-vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
+import dayjs, { type Dayjs } from "dayjs";
 import { useI18n } from "vue-i18n";
 import {
   getMemberListApi,
@@ -56,6 +57,10 @@ const ownerOptions = computed(() =>
     value: member.id,
   })),
 );
+/** 新建项目时禁止选择今天之前的日期；查看模式保留详情中的原始截止日期。 */
+function disablePastDates(currentDate: Dayjs): boolean {
+  return props.mode === "create" && currentDate.isBefore(dayjs(), "day");
+}
 /** 加载项目经理成员，作为项目负责人候选项。 */
 async function loadOwnerOptions(): Promise<void> {
   ownerLoading.value = true;
@@ -125,6 +130,7 @@ onMounted(loadOwnerOptions);
         v-model:value="form.deadline"
         value-format="YYYY-MM-DD"
         class="basic-info-full"
+        :disabled-date="disablePastDates"
         :placeholder="t('projectManagement.modal.basic.deadlinePlaceholder')"
       />
     </a-form-item>

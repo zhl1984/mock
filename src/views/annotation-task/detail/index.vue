@@ -87,6 +87,19 @@ const validationColumns = computed<DmTableColumn<ValidationRecordTableRow>[]>(
     },
   ],
 );
+const qualityColumns = computed(() => [
+  { title: "记录序号", dataIndex: "recordNo", key: "recordNo", width: 120 },
+  { title: "提交人", dataIndex: "submitterName", key: "submitterName" },
+  { title: "质检人", dataIndex: "inspectorName", key: "inspectorName" },
+  { title: "质检时间", dataIndex: "submittedAt", key: "submittedAt" },
+  { title: "质检结果", dataIndex: "result", key: "result", width: 120 },
+]);
+const qualityTableRows = computed(() =>
+  qualityRecords.value.map((record, index) => ({
+    ...record,
+    recordNo: index + 1,
+  })),
+);
 
 /** 加载详情顶部及记录信息。 */
 async function loadDetail() {
@@ -282,11 +295,6 @@ function getValidationResultText(result: string): string {
   return resultMap[result] ?? result;
 }
 
-/** 仅展示人工质检记录中带问题的问题样本，保持与样本列表一致的卡片交互。 */
-function getQualityIssueSamples(record: AnnotationTaskQualityRecord) {
-  return record.samples.filter((sample) => sample.issueLevel !== "none");
-}
-
 /** 将动态属性默认值转换为稳定的详情文案。 */
 /** 根据状态展示详情操作按钮。 */
 const canSubmitQuality = computed(
@@ -346,47 +354,20 @@ watch(taskId, (nextTaskId, previousTaskId) => {
       ></a-result
     >
     <template v-else-if="detail">
-      <a-card :bordered="false" class="annotation-task-hero-card">
-        <div class="annotation-task-detail-header flex-between gap-16">
-          <div>
-            <div class="flex items-center gap-8 flex-wrap">
-              <h1 class="annotation-task-detail-title font-xxl">
-                {{ detail.displayName }}
-              </h1>
-              <a-tag :style="getTaskStatusTagStyle(detail.status)">{{
-                t(`annotationTask.status.${detail.status}`)
-              }}</a-tag>
-            </div>
+      <!-- 外层卡片：任务名称 + 状态在头部，右侧放置两个功能按钮 -->
+      <a-card :bordered="false" class="annotation-task-detail-card">
+        <template #title>
+          <div class="annotation-task-detail-head">
+            <h1 class="annotation-task-detail-title font-xxl">
+              {{ detail.displayName }}
+            </h1>
+            <a-tag :style="getTaskStatusTagStyle(detail.status)">{{
+              t(`annotationTask.status.${detail.status}`)
+            }}</a-tag>
           </div>
-        </div>
-        <div class="annotation-task-hero-meta">
-          <div class="annotation-task-hero-meta-info">
-            <span>{{ detail.projectCode || "--" }}</span>
-            <span v-if="detail.batchNo !== undefined">
-              {{
-                t("annotationTask.detail.batchNo", { count: detail.batchNo })
-              }}
-            </span>
-            <span>{{
-              detail.assigneeName || t("annotationTask.unassigned")
-            }}</span>
-            <span
-              >{{ t("annotationTask.detail.sampleCount") }}
-              {{ detail.sampleCount
-              }}{{ t("annotationTask.detail.sampleUnit") }}</span
-            >
-            <span
-              >{{ t("annotationTask.detail.startedAtShort") }}
-              {{ formatDate(detail.startedAt) }}</span
-            >
-            <span
-              >{{ t("annotationTask.detail.deadlineAtShort") }}
-              {{ formatDate(detail.deadlineAt) }}</span
-            >
-          </div>
-          <div
-            class="annotation-task-detail-actions flex items-center gap-8 flex-wrap"
-          >
+        </template>
+        <template #extra>
+          <div class="annotation-task-detail-actions">
             <a-button :loading="actionLoading" @click="handleOpenWorkbench()"
               ><LinkOutlined />{{
                 t("annotationTask.actions.workbench")
@@ -400,6 +381,62 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               @click="handleDetailAction"
               >{{ detailActionText }}</a-button
             >
+          </div>
+        </template>
+        <div class="annotation-task-detail-body">
+          <div class="annotation-task-basic-grid">
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.taskCode")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                detail.projectCode || "--"
+              }}</span>
+            </div>
+            <div
+              v-if="detail.batchNo !== undefined"
+              class="annotation-task-basic-item"
+            >
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.batch")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                t("annotationTask.detail.batchNo", { count: detail.batchNo })
+              }}</span>
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.operator")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                detail.assigneeName || t("annotationTask.unassigned")
+              }}</span>
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.sampleQuantity")
+              }}</span>
+              <span class="annotation-task-basic-value"
+                >{{ detail.sampleCount }}
+                {{ t("annotationTask.detail.sampleUnit") }}</span
+              >
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.startedAt")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                formatDate(detail.startedAt)
+              }}</span>
+            </div>
+            <div class="annotation-task-basic-item">
+              <span class="annotation-task-basic-label">{{
+                t("annotationTask.detail.deadlineAt")
+              }}</span>
+              <span class="annotation-task-basic-value">{{
+                formatDate(detail.deadlineAt)
+              }}</span>
+            </div>
           </div>
         </div>
       </a-card>
@@ -457,10 +494,15 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 
       <div class="annotation-task-records m-t-16">
         <a-card :bordered="false" class="annotation-task-record-card">
-          <template v-if="validationTableRows.length > 0" #title
+          <template #title
             ><div class="annotation-task-section-heading">
-              <div class="annotation-task-section-title">
-                {{ t("annotationTask.detail.validationRecords") }}
+              <div>
+                <div class="annotation-task-section-title">
+                  {{ t("annotationTask.detail.validationRecords") }}
+                </div>
+                <div class="annotation-task-section-desc">
+                  {{ t("annotationTask.detail.validationDescription") }}
+                </div>
               </div>
               <span class="annotation-task-record-count">{{
                 t("annotationTask.detail.recordCount", {
@@ -469,13 +511,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               }}</span>
             </div></template
           >
-          <a-empty
-            v-if="validationTableRows.length === 0"
-            class="annotation-task-record-empty"
-            :description="t('annotationTask.detail.validationEmpty')"
-          />
           <DmAppTable
-            v-else
             class="annotation-task-validation-table"
             row-key="id"
             :columns="validationColumns"
@@ -506,10 +542,15 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           </DmAppTable>
         </a-card>
         <a-card :bordered="false" class="annotation-task-record-card">
-          <template v-if="qualityRecords.length > 0" #title>
+          <template #title>
             <div class="annotation-task-section-heading">
-              <div class="annotation-task-section-title">
-                {{ t("annotationTask.detail.qualityRecords") }}
+              <div>
+                <div class="annotation-task-section-title">
+                  {{ t("annotationTask.detail.qualityRecords") }}
+                </div>
+                <div class="annotation-task-section-desc">
+                  {{ t("annotationTask.detail.qualityDescription") }}
+                </div>
               </div>
               <span class="annotation-task-record-count">
                 {{
@@ -520,51 +561,29 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               </span>
             </div>
           </template>
-          <a-empty
-            v-if="qualityRecords.length === 0"
-            class="annotation-task-record-empty"
-            :description="t('annotationTask.detail.qualityEmpty')"
-          />
-          <div v-else class="annotation-task-quality-list">
-            <article
-              v-for="record in qualityRecords"
-              :key="record.id"
-              class="annotation-task-quality-record"
-            >
-              <div class="annotation-task-quality-meta">
-                <span>{{ formatDateTime(record.submittedAt) }}</span>
-                <a-tag
+          <DmAppTable
+            :columns="qualityColumns"
+            :data-source="qualityTableRows"
+            :pagination="false"
+            :column-manager="false"
+            :table-title="false"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'submittedAt'">{{
+                formatDateTime(record.submittedAt)
+              }}</template>
+              <template v-else-if="column.key === 'result'"
+                ><a-tag
                   :color="record.result === 'passed' ? 'success' : 'error'"
-                >
-                  {{ t(`annotationTask.detail.${record.result}`) }}
-                </a-tag>
-              </div>
-              <div class="annotation-task-quality-people">
-                <span
-                  >{{ t("annotationTask.detail.submitter") }}：{{
-                    record.submitterName || "--"
-                  }}</span
-                >
-                <span
-                  >{{ t("annotationTask.detail.reviewer") }}：{{
-                    record.inspectorName || "--"
-                  }}</span
-                >
-              </div>
-              <div
-                v-if="getQualityIssueSamples(record).length"
-                class="annotation-task-quality-samples"
+                  >{{ t(`annotationTask.detail.${record.result}`) }}</a-tag
+                ></template
               >
-                <SampleCard
-                  v-for="sample in getQualityIssueSamples(record)"
-                  :key="sample.id"
-                  :sample="sample"
-                  compact
-                  @open="handleOpenSampleWorkbench"
-                />
-              </div>
-            </article>
-          </div>
+            </template>
+            <template #emptyText
+              ><a-empty :description="t('annotationTask.detail.noData')"
+            /></template>
+          </DmAppTable>
         </a-card>
       </div>
     </template>
@@ -576,39 +595,60 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-detail-page {
   min-width: 0;
 }
-.annotation-task-hero-card {
+.annotation-task-detail-card {
   border: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
-.annotation-task-hero-card :deep(.ant-card-body) {
-  padding: 14px 32px;
+.annotation-task-detail-card :deep(.ant-card-head) {
+  min-height: 0;
+  padding: 20px 32px 0;
+  border-bottom: 0;
 }
-.annotation-task-section-description {
-  color: var(--dm-text-3);
+.annotation-task-detail-card :deep(.ant-card-head-title) {
+  padding: 0;
 }
-.annotation-task-hero-meta {
+.annotation-task-detail-card > :deep(.ant-card-body) {
+  padding: 18px;
+}
+.annotation-task-detail-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--dm-border-2);
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
-.annotation-task-hero-meta-info {
+.annotation-task-detail-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 24px;
-  min-width: 0;
-}
-.annotation-task-detail-header {
-  align-items: center;
+  gap: 12px;
 }
 .annotation-task-detail-title {
   margin: 0;
+  color: var(--dm-text);
+}
+.annotation-task-detail-body {
+  padding: 8px 16px 12px;
+}
+.annotation-task-basic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+.annotation-task-basic-item {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-width: 0;
+}
+.annotation-task-basic-label {
+  flex: 0 0 auto;
+  min-width: 88px;
+  color: var(--dm-text-3);
+}
+.annotation-task-basic-value {
+  flex: 1;
+  min-width: 0;
   color: var(--dm-text);
 }
 .annotation-task-samples-card,
@@ -617,25 +657,25 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 20px;
+  padding: 0 32px;
   border-bottom: 0;
 }
 .annotation-task-record-card :deep(.ant-card-head-title) {
   padding: 20px 0 16px;
 }
 .annotation-task-record-card > :deep(.ant-card-body) {
-  padding: 0 20px 20px;
+  padding: 0 32px 20px;
 }
 .annotation-task-samples-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 20px;
+  padding: 0 32px;
   border-bottom: 0;
 }
 .annotation-task-samples-card :deep(.ant-card-head-title) {
   padding: 20px 0 16px;
 }
 .annotation-task-samples-card > :deep(.ant-card-body) {
-  padding: 0 20px 20px;
+  padding: 10px 32px 20px;
 }
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {
@@ -653,6 +693,12 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.16rem;
   font-weight: 400;
   line-height: 1.4;
+}
+.annotation-task-section-desc {
+  margin-top: 4px;
+  color: var(--dm-text-3);
+  font-size: 0.13rem;
+  font-weight: 400;
 }
 .annotation-task-record-card .annotation-task-section-title {
   font-size: 0.2rem;
@@ -672,7 +718,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-sample-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
 }
 .annotation-task-sample-pagination {
@@ -773,27 +819,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.13rem;
 }
 @media (width <= 992px) {
-  .annotation-task-detail-header {
-    flex-direction: column;
+  .annotation-task-detail-card :deep(.ant-card-head) {
+    padding: 16px 24px;
   }
-  .annotation-task-hero-meta {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
+  .annotation-task-detail-body {
+    padding: 8px 16px 12px;
   }
-  .annotation-task-hero-meta-info {
-    gap: 12px 24px;
-  }
-  .annotation-task-sample-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .annotation-task-basic-grid {
+    grid-template-columns: 1fr;
   }
   .annotation-task-records {
     grid-template-columns: 1fr;
-  }
-}
-@media (width <= 1200px) and (width > 992px) {
-  .annotation-task-sample-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (width <= 576px) {
@@ -803,14 +839,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   }
   .annotation-task-sample-statistics {
     justify-content: flex-start;
-  }
-  .annotation-task-sample-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (width <= 420px) {
-  .annotation-task-sample-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>

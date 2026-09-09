@@ -71,12 +71,6 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
       (a.workGroupName ?? "").localeCompare(b.workGroupName ?? ""),
   },
   {
-    title: t("memberManagement.columns.remark"),
-    dataIndex: "jobDescription",
-    key: "remark",
-    width: 180,
-  },
-  {
     title: t("memberManagement.columns.lastLogin"),
     dataIndex: "lastLoginAt",
     key: "lastLogin",
@@ -157,6 +151,7 @@ async function handleSubmitMember(form: MemberForm): Promise<void> {
     loginName: form.account,
     roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
     userName: form.name,
+    ...(form.groupId !== undefined ? { workGroupId: form.groupId } : {}),
   };
   try {
     await createMemberApi({
@@ -237,9 +232,6 @@ function handleViewMember(record: MemberRecordDto): void {
             record.workGroupName || "-"
           }}</span>
         </template>
-        <template v-else-if="column.key === 'remark'">
-          <span class="member-muted">{{ record.jobDescription || "-" }}</span>
-        </template>
         <template v-else-if="column.key === 'lastLogin'">
           <span class="member-muted">{{
             record.lastLoginAt
@@ -279,7 +271,7 @@ function handleViewMember(record: MemberRecordDto): void {
 .member-management {
   min-width: 0;
   height: 100%;
-  padding: 16px;
+  padding: 20px;
   background-color: var(--dm-bg-container);
   border-radius: 8px;
 }

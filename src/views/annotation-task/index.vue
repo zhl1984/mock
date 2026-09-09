@@ -2,7 +2,13 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import {
+  CheckCircleFilled,
+  FileTextFilled,
+  FormOutlined,
+  SearchOutlined,
+  SyncOutlined,
+} from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
@@ -46,24 +52,28 @@ const statisticsCards = computed(() => [
     key: "all",
     label: t("annotationTask.status.all"),
     value: statistics.value.total,
+    icon: FileTextFilled,
     className: "annotation-task-stat-card--all",
   },
   {
     key: "qualityChecking",
     label: t("annotationTask.status.qualityChecking"),
     value: statistics.value.qualityChecking,
+    icon: SyncOutlined,
     className: "annotation-task-stat-card--quality",
   },
   {
     key: "reworking",
     label: t("annotationTask.status.reworking"),
     value: statistics.value.reworking,
+    icon: FormOutlined,
     className: "annotation-task-stat-card--reworking",
   },
   {
     key: "completed",
     label: t("annotationTask.status.completed"),
     value: statistics.value.completed,
+    icon: CheckCircleFilled,
     className: "annotation-task-stat-card--completed",
   },
 ]);
@@ -258,8 +268,13 @@ onMounted(() => {
           :bordered="false"
           class="annotation-task-stat-card"
         >
-          <div class="annotation-task-stat-label">{{ item.label }}</div>
-          <div class="annotation-task-stat-value">{{ item.value }}</div>
+          <div class="annotation-task-stat-icon">
+            <component :is="item.icon" />
+          </div>
+          <div class="annotation-task-stat-content">
+            <div class="annotation-task-stat-label">{{ item.label }}</div>
+            <div class="annotation-task-stat-value">{{ item.value }}</div>
+          </div>
         </a-card>
       </div>
     </section>
@@ -383,7 +398,7 @@ onMounted(() => {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  padding: 16px;
+  padding: 20px;
 }
 .annotation-task-overview :deep(.ant-card) {
   border: 0 !important;
@@ -396,13 +411,34 @@ onMounted(() => {
 }
 .annotation-task-stat-card {
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   height: 108px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
+.annotation-task-stat-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1677ff;
+  background: #edf5ff;
+  font-size: 20px;
+}
+.annotation-task-stat-content {
+  min-width: 0;
+}
 .annotation-task-stat-card :deep(.ant-card-body) {
-  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  padding: 16px;
 }
 .annotation-task-stat-label {
   color: var(--dm-text-2);
@@ -410,18 +446,10 @@ onMounted(() => {
   font-weight: 400;
 }
 .annotation-task-stat-value {
-  margin-top: 8px;
-  font-family:
-    "Barlow Condensed",
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
+  margin-top: 10px;
   color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
 }
 .annotation-task-search {

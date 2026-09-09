@@ -60,6 +60,7 @@ export interface CreateMemberInput {
   phone?: string;
   roleId: number;
   userName: string;
+  workGroupId?: number;
 }
 
 export interface RoleDto {
@@ -146,7 +147,7 @@ export async function getMemberListApi(
   return unwrap(response.data);
 }
 
-/** 创建成员；工作分组由后端按接口约定保持未分配。 */
+/** 创建成员；可选工作分组通过 workGroupId 传递所属分组。 */
 export async function createMemberApi(
   data: CreateMemberInput,
 ): Promise<MemberRecordDto> {

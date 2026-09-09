@@ -57,12 +57,6 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     sorter: (a, b) => a.accountCount - b.accountCount,
   },
   {
-    title: t("roleManagement.columns.remark"),
-    dataIndex: "remark",
-    key: "remark",
-    width: 240,
-  },
-  {
     title: t("roleManagement.columns.createTime"),
     dataIndex: "createTime",
     key: "createTime",
@@ -131,10 +125,7 @@ function handleView(role: RoleRow): void {
         />
       </template>
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'remark'">
-          <span class="role-remark">{{ record.remark || "-" }}</span>
-        </template>
-        <template v-else-if="column.key === 'createTime'">
+        <template v-if="column.key === 'createTime'">
           <span class="role-create-time">{{ record.createTime || "-" }}</span>
         </template>
         <template v-else-if="column.key === 'actions'">
@@ -154,7 +145,7 @@ function handleView(role: RoleRow): void {
 .role-management {
   min-width: 0;
   height: 100%;
-  padding: 16px;
+  padding: 20px;
   background-color: var(--dm-bg-container);
   border-radius: 8px;
 }
@@ -169,7 +160,6 @@ function handleView(role: RoleRow): void {
   width: min(384px, 100%);
 }
 
-.role-remark,
 .role-create-time {
   color: var(--dm-text-3);
   overflow-wrap: anywhere;
