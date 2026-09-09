@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
   CheckCircleFilled,
+  EditOutlined,
   FileTextFilled,
   FormOutlined,
   SearchOutlined,
@@ -54,6 +55,13 @@ const statisticsCards = computed(() => [
     value: statistics.value.total,
     icon: FileTextFilled,
     className: "annotation-task-stat-card--all",
+  },
+  {
+    key: "annotating",
+    label: t("annotationTask.status.annotating"),
+    value: statistics.value.annotating,
+    icon: EditOutlined,
+    className: "annotation-task-stat-card--annotating",
   },
   {
     key: "qualityChecking",
@@ -406,7 +414,7 @@ onMounted(() => {
 }
 .annotation-task-statistics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 .annotation-task-stat-card {

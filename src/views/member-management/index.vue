@@ -4,13 +4,14 @@ import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
 import MemberModal from "./components/MemberModal.vue";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
 import {
   createMemberApi,
   getMemberListApi,
+  getWorkGroupListApi,
   type MemberRecordDto,
 } from "@/api/member-management";
 import type { MemberForm } from "./components/MemberModal.vue";
@@ -42,6 +43,21 @@ function roleKey(roleId: number): RoleKey {
   return roleKeyMap[roleId] ?? "admin";
 }
 
+/** 「角色」列筛选选项：值为后端 roleId，标签取角色中英文。 */
+const roleFilterOptions = computed<DmFilterOption[]>(() => [
+  { label: t("memberManagement.roles.admin.name"), value: 1 },
+  { label: t("memberManagement.roles.manager.name"), value: 2 },
+  { label: t("memberManagement.roles.annotator.name"), value: 3 },
+  { label: t("memberManagement.roles.reviewer.name"), value: 4 },
+]);
+
+/** 「所属分组」列筛选选项，动态加载自工作分组接口。 */
+const groupFilterOptions = ref<DmFilterOption[]>([]);
+
+/** 当前生效的角色 / 分组筛选值，和服务端排序一样由后端处理。 */
+const roleFilterId = ref<number>();
+const groupFilterId = ref<number>();
+
 const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   {
     title: t("memberManagement.columns.name"),
@@ -60,15 +76,22 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     dataIndex: "roleName",
     key: "role",
     width: 120,
-    sorter: (a, b) => a.roleName.localeCompare(b.roleName),
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: roleFilterOptions.value,
+    },
   },
   {
     title: t("memberManagement.columns.group"),
     dataIndex: "workGroupName",
     key: "group",
     width: 160,
-    sorter: (a, b) =>
-      (a.workGroupName ?? "").localeCompare(b.workGroupName ?? ""),
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: groupFilterOptions.value,
+    },
   },
   {
     title: t("memberManagement.columns.lastLogin"),
@@ -100,6 +123,8 @@ async function load(): Promise<void> {
       keyword: keyword.value.trim() || undefined,
       pageNo: pagination.current,
       pageSize: pagination.pageSize,
+      roleId: roleFilterId.value,
+      workGroupId: groupFilterId.value,
       sortField: sortState.field,
       sortOrder: sortState.order,
     });
@@ -113,7 +138,23 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  void loadGroupFilterOptions();
+});
+
+/** 加载工作分组筛选选项，分组名称取自分组管理列表接口。 */
+async function loadGroupFilterOptions(): Promise<void> {
+  try {
+    const groups = await getWorkGroupListApi();
+    groupFilterOptions.value = groups.map((group) => ({
+      value: group.id,
+      label: group.groupName,
+    }));
+  } catch {
+    groupFilterOptions.value = [];
+  }
+}
 
 /** 搜索后回到第一页并重新请求。 */
 function search(): void {
@@ -121,10 +162,17 @@ function search(): void {
   void load();
 }
 
-/** 响应 DmAppTable 的分页与排序事件，分页和排序仍由真实接口处理。 */
+/** 将表格列筛选值收窄为单个数字 ID，空值时返回 undefined。 */
+function singleFilterValue(value: unknown): number | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return typeof candidate === "number" ? candidate : undefined;
+}
+
+/** 响应 DmAppTable 的分页、排序与列筛选事件，三者仍由真实接口处理。 */
 function handleFilter(payload: {
   pagination?: { current?: number; pageSize?: number };
   sorter?: { field?: string; order?: "ascend" | "descend" };
+  filters?: { role?: unknown; group?: unknown };
 }): void {
   if (payload.pagination) {
     pagination.current = payload.pagination.current ?? 1;
@@ -132,6 +180,15 @@ function handleFilter(payload: {
   }
   sortState.field = payload.sorter?.field;
   sortState.order = payload.sorter?.order;
+  const nextRoleId = singleFilterValue(payload.filters?.role);
+  const nextGroupId = singleFilterValue(payload.filters?.group);
+  const filterChanged =
+    nextRoleId !== roleFilterId.value || nextGroupId !== groupFilterId.value;
+  roleFilterId.value = nextRoleId;
+  groupFilterId.value = nextGroupId;
+  if (filterChanged) {
+    pagination.current = 1;
+  }
   void load();
 }
 
@@ -201,6 +258,7 @@ function handleViewMember(record: MemberRecordDto): void {
       row-key="id"
       :pagination="pagination"
       :scroll="{ x: 1200 }"
+      :column-manager="false"
       @filter="handleFilter"
     >
       <template #titleTool>
@@ -228,9 +286,10 @@ function handleViewMember(record: MemberRecordDto): void {
           }}</a-tag>
         </template>
         <template v-else-if="column.key === 'group'">
-          <span :class="{ 'member-muted': !record.workGroupName }">{{
-            record.workGroupName || "-"
-          }}</span>
+          <a-tag v-if="record.workGroupName" class="member-group-tag">
+            {{ record.workGroupName }}
+          </a-tag>
+          <span v-else class="member-muted">-</span>
         </template>
         <template v-else-if="column.key === 'lastLogin'">
           <span class="member-muted">{{
@@ -294,6 +353,12 @@ function handleViewMember(record: MemberRecordDto): void {
 .member-role-tag {
   margin: 0;
   border: 0;
+}
+.member-group-tag {
+  margin: 0;
+  border: 0;
+  background: #edf3ff;
+  color: #4f6fe2;
 }
 
 .member-role-tag.admin {

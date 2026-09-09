@@ -1238,6 +1238,7 @@
       workbench: "进入工作台",
       pass: "通过",
       fail: "不通过",
+      reject: "驳回",
       cancel: "取消",
     },
     feedback: {
@@ -1382,6 +1383,7 @@
       back: "返回任务列表",
       workbench: "进入工作台",
       submitQuality: "提交质检",
+      submit: "提交",
       resubmitQuality: "重新提交",
       completeIterative: "完成复核",
       revisit: "重新查看",
