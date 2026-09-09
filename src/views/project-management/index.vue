@@ -394,7 +394,7 @@ onMounted(initializePage);
   align-items: center;
   gap: 16px;
   height: 108px;
-  padding: 16px;
+  padding: 16px 32px;
   border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
