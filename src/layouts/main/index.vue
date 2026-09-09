@@ -10,6 +10,7 @@ import {
 import { BREADCRUMB_STORAGE_KEY } from "@/constants/storage.ts";
 
 import Asider from "./asider.vue";
+import Header from "./header.vue";
 
 /** 主布局面包屑中的单个可导航路径。 */
 /** 子页面基于路由变化前后快照生成完整面包屑列表。 */
@@ -85,6 +86,10 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
     <Asider />
 
     <a-layout class="main-layout__right">
+      <Header
+        :path-list="pathList"
+        :show-breadcrumb="route.meta?.showPath ?? true"
+      />
       <a-layout-content
         class="main-layout__content"
         :class="route.meta?.contentClass ?? 'pd-24'"
@@ -93,14 +98,6 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
           v-if="route.meta?.developing"
           text="developing···"
         ></DmWatermark>
-        <a-breadcrumb
-          v-if="route.meta?.showPath ?? true"
-          class="main-layout__breadcrumb m-b-16"
-        >
-          <a-breadcrumb-item v-for="item in pathList" :key="item.path">
-            <RouterLink :to="item.path">{{ item.title }}</RouterLink>
-          </a-breadcrumb-item>
-        </a-breadcrumb>
         <router-view class="main-layout__page"></router-view>
       </a-layout-content>
     </a-layout>
@@ -109,7 +106,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
 
 <style scoped lang="less">
 .main-layout {
-  --main-header-height: 64px;
+  --main-header-height: 56px;
   --main-layout-shadow: 0 2px 8px rgb(0 0 0 / 8%);
 
   height: 100vh;
@@ -130,18 +127,6 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
     overflow: hidden;
     display: flex;
     flex-direction: column;
-  }
-
-  &__breadcrumb :deep(li) {
-    .ant-breadcrumb-link {
-      font-size: 0.14rem;
-    }
-    &:last-child {
-      .ant-breadcrumb-link a {
-        font-weight: bold;
-        color: var(--dm-text);
-      }
-    }
   }
 
   &__page {

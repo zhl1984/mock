@@ -148,15 +148,18 @@ async function loadPage() {
   loading.value = true;
   failed.value = false;
   try {
-    const [project, taskResult, iterationResult] = await Promise.all([
-      getProjectDetailApi(projectCode.value),
+    const project = await getProjectDetailApi(projectCode.value);
+    const [taskResult, iterationResult] = await Promise.all([
       getAnnotationTaskListApi({
         projectCode: projectCode.value,
         keyword: keyword.value,
         page: pagination.current,
         pageSize: pagination.pageSize,
       }),
-      getProjectIterationsApi(projectCode.value),
+      // 项目关闭模型迭代时不请求无效的迭代轮次数据。
+      project.iterationEnabled
+        ? getProjectIterationsApi(projectCode.value)
+        : Promise.resolve([] as ProjectIteration[]),
     ]);
     detail.value = project;
     tasks.value = taskResult.list.map((task) => ({
@@ -234,7 +237,10 @@ onMounted(() => void loadPage());
           </div>
         </div>
       </div>
-      <ModelIterationPanel :iterations="iterations" />
+      <ModelIterationPanel
+        v-if="detail?.iterationEnabled"
+        :iterations="iterations"
+      />
       <section class="project-list">
         <DmAppTable
           row-key="id"

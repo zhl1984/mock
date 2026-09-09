@@ -25,6 +25,8 @@
     },
   },
   header: {
+    help: "帮助中心",
+    messages: "消息中心",
     theme: {
       switchToLight: "切换为浅色主题",
       switchToDark: "切换为深色主题",
