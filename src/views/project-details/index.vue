@@ -250,7 +250,7 @@ onMounted(() => void loadPage());
           mode="service"
           :loading="loading"
           :pagination="pagination"
-          :scroll="{ x: 1100 }"
+          :scroll="{ x: 1100, y: 240 }"
           @filter="handleFilter"
         >
           <template #titleTool>
@@ -301,7 +301,8 @@ onMounted(() => void loadPage());
   background: var(--dm-bg-layout);
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .project-summary {
