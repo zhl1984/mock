@@ -497,18 +497,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           <template #title
             ><div class="annotation-task-section-heading">
               <div>
-                <div class="annotation-task-section-title">
-                  {{ t("annotationTask.detail.validationRecords") }}
-                </div>
-                <div class="annotation-task-section-desc">
-                  {{ t("annotationTask.detail.validationDescription") }}
+                <div class="annotation-task-section-title-row">
+                  <div class="annotation-task-section-title">
+                    {{ t("annotationTask.detail.validationRecords") }}
+                  </div>
+                  <span class="annotation-task-record-count">{{
+                    t("annotationTask.detail.recordCount", {
+                      count: detail.validationRecords.length,
+                    })
+                  }}</span>
                 </div>
               </div>
-              <span class="annotation-task-record-count">{{
-                t("annotationTask.detail.recordCount", {
-                  count: detail.validationRecords.length,
-                })
-              }}</span>
             </div></template
           >
           <DmAppTable
@@ -545,20 +544,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           <template #title>
             <div class="annotation-task-section-heading">
               <div>
-                <div class="annotation-task-section-title">
-                  {{ t("annotationTask.detail.qualityRecords") }}
-                </div>
-                <div class="annotation-task-section-desc">
-                  {{ t("annotationTask.detail.qualityDescription") }}
+                <div class="annotation-task-section-title-row">
+                  <div class="annotation-task-section-title">
+                    {{ t("annotationTask.detail.qualityRecords") }}
+                  </div>
+                  <span class="annotation-task-record-count">{{
+                    t("annotationTask.detail.recordCount", {
+                      count: qualityRecordTotal,
+                    })
+                  }}</span>
                 </div>
               </div>
-              <span class="annotation-task-record-count">
-                {{
-                  t("annotationTask.detail.recordCount", {
-                    count: qualityRecordTotal,
-                  })
-                }}
-              </span>
             </div>
           </template>
           <DmAppTable
@@ -684,7 +680,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-section-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
   min-width: 0;
 }
@@ -693,6 +689,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.16rem;
   font-weight: 400;
   line-height: 1.4;
+}
+.annotation-task-section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .annotation-task-section-desc {
   margin-top: 4px;
@@ -711,7 +712,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-sample-statistics {
   display: flex;
   align-items: center;
-  align-self: flex-end;
+  align-self: center;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
@@ -751,6 +752,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   overflow-y: visible !important;
 }
 .annotation-task-record-count {
+  margin-left: 10px;
   flex: 0 0 auto;
   color: var(--dm-text-3);
   font-size: 0.13rem;

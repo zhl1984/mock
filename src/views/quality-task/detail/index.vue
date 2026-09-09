@@ -515,16 +515,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           <template #title>
             <div class="quality-task-section-head">
               <div>
-                <div class="quality-task-section-title">
-                  {{ t("qualityTask.detail.validationRecords") }}
-                </div>
-                <div class="quality-task-section-desc">
-                  {{ t("qualityTask.detail.validationDescription") }}
+                <div class="quality-task-section-title-row">
+                  <div class="quality-task-section-title">
+                    {{ t("qualityTask.detail.validationRecords") }}
+                  </div>
+                  <span class="quality-task-section-count">{{
+                    t("qualityTask.detail.recordCount", {
+                      count: validationCount,
+                    })
+                  }}</span>
                 </div>
               </div>
-              <span class="quality-task-section-count">{{
-                t("qualityTask.detail.recordCount", { count: validationCount })
-              }}</span>
             </div>
           </template>
           <DmAppTable
@@ -568,16 +569,15 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           <template #title>
             <div class="quality-task-section-head">
               <div>
-                <div class="quality-task-section-title">
-                  {{ t("qualityTask.detail.qualityRecords") }}
-                </div>
-                <div class="quality-task-section-desc">
-                  {{ t("qualityTask.detail.qualityDescription") }}
+                <div class="quality-task-section-title-row">
+                  <div class="quality-task-section-title">
+                    {{ t("qualityTask.detail.qualityRecords") }}
+                  </div>
+                  <span class="quality-task-section-count">{{
+                    t("qualityTask.detail.recordCount", { count: qualityCount })
+                  }}</span>
                 </div>
               </div>
-              <span class="quality-task-section-count">{{
-                t("qualityTask.detail.recordCount", { count: qualityCount })
-              }}</span>
             </div>
           </template>
           <DmAppTable
@@ -710,8 +710,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 8px 32px;
-  border-bottom-color: var(--dm-border-2);
+  padding: 0 32px;
+  border-bottom: 0;
+}
+.quality-task-record-card :deep(.ant-card-head-title) {
+  padding: 20px 0 16px;
 }
 .quality-task-sample-card :deep(.ant-card-head) {
   min-height: 0;
@@ -727,7 +730,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   line-height: 1.4;
 }
 .quality-task-record-card :deep(.ant-card-body) {
-  padding: 16px 32px;
+  padding: 0px 32px;
 }
 .quality-task-sample-card :deep(.ant-card-body) {
   padding: 10px 32px 20px;
@@ -746,7 +749,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .quality-task-section-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
 }
 .quality-task-section-title {
@@ -757,6 +760,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.2rem;
   font-weight: 600;
 }
+.quality-task-section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .quality-task-section-desc {
   margin-top: 4px;
   color: var(--dm-text-3);
@@ -764,6 +772,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-weight: 400;
 }
 .quality-task-section-count {
+  margin-left: 10px;
   flex: 0 0 auto;
   color: var(--dm-text-3);
   font-size: 0.13rem;
@@ -793,9 +802,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-.quality-task-record-card--validation :deep(.ant-card-body) {
-  padding-top: 12px;
 }
 .quality-task-record-card--quality :deep(.ant-empty) {
   margin: auto;
