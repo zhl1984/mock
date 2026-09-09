@@ -75,6 +75,7 @@ type QualityTaskSampleDto = {
 };
 
 type QualityTaskDetailDto = QualityTaskListItemDto & {
+  designerCode?: string | null;
   qualitySchemeLevelId: number;
   qualityLevel: number;
   qualityRoundName: string;
@@ -248,6 +249,7 @@ function toQualityTaskDetail(dto: QualityTaskDetailDto): QualityTaskDetail {
     executionType: dto.executionType,
     samples: (dto.samples ?? []).map(toSample),
     annotationTaskName: dto.annotationTaskName || undefined,
+    designerCode: dto.designerCode || undefined,
   };
 }
 

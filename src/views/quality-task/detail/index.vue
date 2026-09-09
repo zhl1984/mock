@@ -37,6 +37,7 @@ import {
 import { formatDate, formatDateTime } from "@/utils/format";
 import SampleCard from "@/views/annotation-task/components/SampleCard.vue";
 import { goToScenarioWorkbench } from "@/utils/common";
+import type { SCENARIO_TYPE } from "@/constants/scenario";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -275,7 +276,7 @@ function openWorkbench(sample?: { id: string }) {
     message.warning(t("qualityTask.feedback.workbenchFailed"));
     return;
   }
-  goToScenarioWorkbench("3D_DY", {
+  goToScenarioWorkbench(detail.value?.designerCode as SCENARIO_TYPE, {
     taskId: annotationTaskId,
     itemId: sample.id,
     status: detail.value?.status,
