@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { ref } from "vue";
 
 import {
   CloudUploadOutlined,
@@ -8,7 +8,6 @@ import {
   LogoutOutlined,
   UserOutlined,
 } from "@ant-design/icons-vue";
-import { storeToRefs } from "pinia";
 import { message } from "ant-design-vue";
 
 import { logoutApi } from "@/api/auth";
@@ -29,21 +28,21 @@ const props = withDefaults(
 const userStore = useUserStore();
 // const themeStore = useThemeStore();
 // const { isDark } = storeToRefs(themeStore);
-const { user } = storeToRefs(userStore);
 const isLoggingOut = ref(false);
 const uploadTasksOpen = ref(false);
 const { unfinishedCount } = useUpload();
 
-const displayName = computed(
-  () =>
-    user.value?.userName ||
-    user.value?.loginName ||
-    i18n.global.t("header.user.unknownName"),
-);
-
-const displayRole = computed(
-  () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
-);
+// 暂时隐藏头像旁的用户名称和角色描述，保留后续恢复展示所需的模板结构。
+// const { user } = storeToRefs(userStore);
+// const displayName = computed(
+//   () =>
+//     user.value?.userName ||
+//     user.value?.loginName ||
+//     i18n.global.t("header.user.unknownName"),
+// );
+// const displayRole = computed(
+//   () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
+// );
 
 // const themeToggleLabel = computed(() =>
 //   i18n.global.t(
@@ -144,14 +143,13 @@ function handleUserSettingClick(): void {
             </a-avatar>
           </a-badge>
 
+          <!-- 暂时注释用户名称和角色文字描述。 -->
+          <!--
           <span class="main-header__user-text">
-            <span class="main-header__user-name font-base">{{
-              displayName
-            }}</span>
-            <span class="main-header__user-role font-xs">{{
-              displayRole
-            }}</span>
+            <span class="main-header__user-name font-base">{{ displayName }}</span>
+            <span class="main-header__user-role font-xs">{{ displayRole }}</span>
           </span>
+          -->
         </button>
 
         <template #overlay>
@@ -225,7 +223,7 @@ function handleUserSettingClick(): void {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding-inline: 2px;
+    padding-inline: 6px;
     color: var(--dm-text-2);
   }
 
