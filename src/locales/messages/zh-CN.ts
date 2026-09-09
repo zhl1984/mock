@@ -1064,14 +1064,20 @@
         actions: "操作栏",
       },
       modelIteration: {
-        title: "模型自迭代",
+        title: "SALT 自主学习",
         subtitle: "每轮智能采样、边标边训",
         empty: "暂无",
         expand: "展开详情",
         collapse: "收起详情",
         roundLabel: "第 {round} 轮",
-        chartTitle: "准确度趋势",
+        chartTitle: "自迭代准确率",
         unit: "单位 %",
+        chart: {
+          accuracy: "准确率",
+          manual: "人工标注",
+          preLabel: "AI 预标注",
+          count: "标注数量",
+        },
         table: {
           round: "轮次",
           status: "阶段",
