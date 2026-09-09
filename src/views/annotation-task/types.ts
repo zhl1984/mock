@@ -165,3 +165,5 @@ export type AnnotationTaskSubmitQualityResult = {
   annotationTaskId: number;
   qualityTaskId: number | null;
 };
+
+export type AnnotationTaskCompleteIterativeResult = boolean;

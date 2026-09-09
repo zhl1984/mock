@@ -2,6 +2,7 @@ import { i18n } from "@/locales";
 import http from "./http";
 import type {
   AnnotationTask,
+  AnnotationTaskCompleteIterativeResult,
   AnnotationTaskDetail,
   AnnotationTaskListParams,
   AnnotationTaskListResult,
@@ -411,4 +412,14 @@ export async function submitAnnotationTaskQualityApi(
     ApiResponse<AnnotationTaskSubmitQualityResult>
   >(`/annotation-tasks/${toTaskId(taskId)}/submit-quality`);
   return unwrapRequired(response.data, "提交质检未返回结果");
+}
+
+/** 直接完成迭代预标注任务复核，跳过规则质检和人工质检流程。 */
+export async function completeIterativeAnnotationTaskApi(
+  taskId: string,
+): Promise<AnnotationTaskCompleteIterativeResult> {
+  const response = await http.post<ApiResponse<boolean>>(
+    `/annotation-tasks/${toTaskId(taskId)}/complete-iterative`,
+  );
+  return unwrapRequired(response.data, "完成复核未返回结果");
 }

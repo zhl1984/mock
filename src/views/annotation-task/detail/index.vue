@@ -16,6 +16,7 @@ import type { DmTableColumn } from "@/components/Table/types";
 
 import {
   ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
+  completeIterativeAnnotationTaskApi,
   getAnnotationTaskDetailApi,
   getAnnotationTaskQualityRecordsApi,
   getAnnotationTaskValidationRecordsApi,
@@ -232,8 +233,40 @@ function handleSubmitQuality() {
   });
 }
 
+/** 直接完成迭代预标注任务复核，确认后刷新详情数据。 */
+function handleCompleteIterative() {
+  Modal.confirm({
+    icon: h(ExclamationCircleOutlined),
+    title: t("annotationTask.confirm.completeIterativeTitle"),
+    content: t("annotationTask.confirm.completeIterativeContent"),
+    okText: t("annotationTask.actions.completeIterative"),
+    okType: "primary",
+    cancelText: t("annotationTask.actions.cancel"),
+    onOk: async () => {
+      actionLoading.value = true;
+      try {
+        await completeIterativeAnnotationTaskApi(taskId.value);
+        message.success(t("annotationTask.feedback.actionSuccess"));
+        await loadDetail();
+      } catch (error: unknown) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("annotationTask.feedback.actionFailed"),
+        );
+      } finally {
+        actionLoading.value = false;
+      }
+    },
+  });
+}
+
 /** 顶部动作按任务状态切换文案；查看状态不触发提交请求。 */
 function handleDetailAction() {
+  if (canCompleteIterative.value) {
+    handleCompleteIterative();
+    return;
+  }
   if (canSubmitQuality.value) {
     handleSubmitQuality();
     return;
@@ -284,7 +317,15 @@ const canSubmitQuality = computed(
     detail.value?.status === "annotating" ||
     detail.value?.status === "reworking",
 );
+const canCompleteIterative = computed(
+  () =>
+    detail.value?.taskType === "ITERATIVE_PRE_ANNOTATION" &&
+    detail.value?.status !== "completed",
+);
 const detailActionText = computed(() => {
+  if (canCompleteIterative.value) {
+    return t("annotationTask.actions.completeIterative");
+  }
   if (detail.value?.status === "annotating") {
     return t("annotationTask.actions.submitQuality");
   }
@@ -375,7 +416,9 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               }}</a-button
             >
             <a-button
-              :type="canSubmitQuality ? 'primary' : 'default'"
+              :type="
+                canSubmitQuality || canCompleteIterative ? 'primary' : 'default'
+              "
               :loading="actionLoading"
               @click="handleDetailAction"
               >{{ detailActionText }}</a-button
