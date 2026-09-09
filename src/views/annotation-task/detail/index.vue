@@ -476,8 +476,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         <a-card :bordered="false" class="annotation-task-record-card">
           <template #title
             ><div class="annotation-task-section-heading">
-              <div class="annotation-task-section-title">
-                {{ t("annotationTask.detail.validationRecords") }}
+              <div>
+                <div class="annotation-task-section-title">
+                  {{ t("annotationTask.detail.validationRecords") }}
+                </div>
+                <div class="annotation-task-section-desc">
+                  {{ t("annotationTask.detail.validationDescription") }}
+                </div>
               </div>
               <span class="annotation-task-record-count">{{
                 t("annotationTask.detail.recordCount", {
@@ -519,8 +524,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         <a-card :bordered="false" class="annotation-task-record-card">
           <template #title>
             <div class="annotation-task-section-heading">
-              <div class="annotation-task-section-title">
-                {{ t("annotationTask.detail.qualityRecords") }}
+              <div>
+                <div class="annotation-task-section-title">
+                  {{ t("annotationTask.detail.qualityRecords") }}
+                </div>
+                <div class="annotation-task-section-desc">
+                  {{ t("annotationTask.detail.qualityDescription") }}
+                </div>
               </div>
               <span class="annotation-task-record-count">
                 {{
@@ -663,6 +673,12 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.16rem;
   font-weight: 400;
   line-height: 1.4;
+}
+.annotation-task-section-desc {
+  margin-top: 4px;
+  color: var(--dm-text-3);
+  font-size: 0.13rem;
+  font-weight: 400;
 }
 .annotation-task-record-card .annotation-task-section-title {
   font-size: 0.2rem;

@@ -13,9 +13,7 @@ import { useI18n } from "vue-i18n";
 import {
   ExclamationCircleOutlined,
   LinkOutlined,
-  CheckCircleOutlined,
   CloseCircleOutlined,
-  FileSearchOutlined,
 } from "@ant-design/icons-vue";
 import { message, Modal, Tag } from "ant-design-vue";
 import {
@@ -38,6 +36,7 @@ import {
 } from "@/constants/inject";
 import { formatDate, formatDateTime } from "@/utils/format";
 import SampleCard from "@/views/annotation-task/components/SampleCard.vue";
+import { goToScenarioWorkbench } from "@/utils/common";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -268,42 +267,19 @@ function handleSamplePageChange(page: number) {
   samplePage.value = page;
 }
 
-/** 按质检任务状态和样本 ID 构造 pc-tool 工作台地址。 */
-function buildWorkbenchUrl(sample?: { id: string }): string | null {
+/** 使用统一场景工作台入口打开质检样本。 */
+function openWorkbench(sample?: { id: string }) {
   // pc-tool 的 taskId 表示标注任务 ID，质检任务信息单独用 qualityTaskId 传递。
   const annotationTaskId = detail.value?.annotationTaskId;
   if (!taskId.value || !annotationTaskId || !sample?.id) {
-    return null;
-  }
-
-  const workbenchUrl = new URL(
-    import.meta.env.VITE_PC_TOOL_URL || "/tool/pc/",
-    window.location.origin,
-  );
-  workbenchUrl.searchParams.set("taskId", annotationTaskId);
-  workbenchUrl.searchParams.set("qualityTaskId", taskId.value);
-  workbenchUrl.searchParams.set("clipId", sample.id);
-  const modeByStatus: Partial<Record<QualityTaskDetail["status"], string>> = {
-    qualityChecking: "qc",
-    reworking: "re",
-    completed: "readonly",
-  };
-  const mode = modeByStatus[detail.value?.status ?? "qualityChecking"];
-  if (mode) {
-    workbenchUrl.searchParams.set("mode", mode);
-  }
-  return workbenchUrl.toString();
-}
-
-/** 打开 pc-tool；顶部入口默认定位详情接口返回的首个真实样本。 */
-function openWorkbench(sample?: { id: string }) {
-  const workbenchUrl = buildWorkbenchUrl(sample);
-  if (!workbenchUrl) {
     message.warning(t("qualityTask.feedback.workbenchFailed"));
     return;
   }
-
-  window.open(workbenchUrl, "_blank", "noopener,noreferrer");
+  goToScenarioWorkbench("3D_DY", {
+    taskId: annotationTaskId,
+    itemId: sample.id,
+    status: detail.value?.status,
+  });
 }
 
 /** 使用当前任务首个样本进入工作台；传入样本则定位到对应样本。 */
@@ -539,7 +515,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             <div class="quality-task-section-head">
               <div>
                 <div class="quality-task-section-title">
-                  <FileSearchOutlined />
                   {{ t("qualityTask.detail.validationRecords") }}
                 </div>
                 <div class="quality-task-section-desc">
@@ -593,7 +568,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             <div class="quality-task-section-head">
               <div>
                 <div class="quality-task-section-title">
-                  <CheckCircleOutlined />
                   {{ t("qualityTask.detail.qualityRecords") }}
                 </div>
                 <div class="quality-task-section-desc">
