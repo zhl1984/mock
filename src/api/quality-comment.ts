@@ -14,6 +14,7 @@ export interface QualityCommentHistoryItem {
     qualityTaskId: string;
     unitType: "SAMPLE" | "CLIP";
     unitId: string;
+    unitName?: string;
     frameId?: string;
     frameNo?: number;
     objectId?: string;
@@ -49,7 +50,11 @@ type QualityRecord = {
   createdAt?: string;
   submitterName?: string | null;
   inspectorName?: string | null;
-  samples?: Array<{ itemId?: string | number; issues?: QualityIssue[] }>;
+  samples?: Array<{
+    itemId?: string | number;
+    itemName?: string;
+    issues?: QualityIssue[];
+  }>;
 };
 
 function unwrap<T>(response: ApiResponse<T>, emptyMessage: string): T {
@@ -99,6 +104,7 @@ export async function getQualityCommentHistoryApi(
           target: {
             unitType,
             unitId: sampleId,
+            unitName: sample.itemName ?? undefined,
             objectId,
             labelName: issue.annotationObjectName ?? undefined,
             platformSource,

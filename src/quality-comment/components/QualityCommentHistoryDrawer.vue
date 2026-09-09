@@ -83,7 +83,11 @@ function canLocate(item: QualityCommentHistoryItem) {
 
 /** 把 target 摘成一行，历史项列表只保留最关键的定位信息。 */
 function formatTarget(item: QualityCommentHistoryItem) {
-  if (item.scope === "CLIP") return "Clip 级";
+  if (item.scope === "CLIP") {
+    return item.target.unitName
+      ? `Clip 级 · ${item.target.unitName}`
+      : "Clip 级";
+  }
   const parts = [
     item.target.frameNo !== undefined
       ? `第 ${item.target.frameNo} 帧`

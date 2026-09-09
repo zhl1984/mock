@@ -32,6 +32,7 @@ export interface QualityCommentTargetSnapshot {
   qualityTaskId?: string;
   unitType: QualityCommentUnitType;
   unitId: string;
+  unitName?: string;
   frameId?: string;
   frameNo?: number;
   objectId?: string;
