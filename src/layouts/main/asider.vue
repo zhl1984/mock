@@ -1,35 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-
-import {
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  UserOutlined,
-} from "@ant-design/icons-vue";
-
+import { MenuFoldOutlined, MenuUnfoldOutlined } from "@ant-design/icons-vue";
 import { storeToRefs } from "pinia";
-import { message } from "ant-design-vue";
-
 import { i18n } from "@/locales";
-import { clearUserRoutes, toLogin } from "@/router";
-import { logoutApi } from "@/api/auth";
-import { useUpload } from "@/composables/upload";
 import { useUserStore } from "@/stores/user";
 import { useThemeStore } from "@/stores/theme";
-
 import { getPublicImageUrl } from "@/utils/common";
-import UploadTasksModal from "./components/UploadTasksModal.vue";
 import { MENU_ROUTE, getGroupedMenus, getActiveMenuPath } from "./menu.ts";
 import { deepEach } from "@/utils/tree.ts";
 
 const SIDER_WIDTH = 224;
 const SIDER_COLLAPSED_WIDTH = 64;
 const POPOVER_OFFSET: [number, number] = [20, 0];
-const USER_POPOVER_OFFSET: [number, number] = [
-  POPOVER_OFFSET[0] - 12,
-  POPOVER_OFFSET[1],
-];
 const COLLAPSED_STORAGE_KEY = "main-asider-collapsed";
 type MenuKey = string | number;
 
@@ -38,23 +21,9 @@ const router = useRouter();
 const themeStore = useThemeStore();
 const userStore = useUserStore();
 const { isDark } = storeToRefs(themeStore);
-const { user } = storeToRefs(userStore);
 const { menus } = storeToRefs(userStore);
 const collapsed = ref(localStorage.getItem(COLLAPSED_STORAGE_KEY) === "true");
 const openGroupKeys = ref<string[]>([]);
-const isLoggingOut = ref(false);
-const uploadTasksOpen = ref(false);
-const { unfinishedCount } = useUpload();
-
-const displayName = computed(
-  () =>
-    user.value?.userName ||
-    user.value?.loginName ||
-    i18n.global.t("header.user.unknownName"),
-);
-const displayRole = computed(
-  () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
-);
 const logoSrc = getPublicImageUrl("logo/Logo128.png");
 
 const menuGroups = computed(() => {
@@ -118,13 +87,8 @@ function handleGroupOpenChange(keys: MenuKey[]) {
   }
 }
 
-/** 提示用户个人中心与账号设置尚未开放，避免点击后产生无效跳转。 */
-function handleUserSettingClick() {
-  message.info(i18n.global.t("header.user.comingSoon"));
-}
-
 /** 固定在侧栏底部的用户菜单，负责退出会话并打开上传任务。 */
-async function handleLogout() {
+/* async function handleLogout() {
   if (isLoggingOut.value) return;
   isLoggingOut.value = true;
   try {
@@ -138,7 +102,7 @@ async function handleLogout() {
   } finally {
     isLoggingOut.value = false;
   }
-}
+} */
 
 watch(collapsed, async (value) => {
   localStorage.setItem(COLLAPSED_STORAGE_KEY, String(value));
@@ -272,6 +236,8 @@ onMounted(() => {
         </template>
       </template>
     </a-menu>
+    <!-- 用户信息已移动至主布局 Header。 -->
+    <!--
     <div class="main-asider__user">
       <a-popover
         overlay-class-name="main-asider__popover"
@@ -324,6 +290,7 @@ onMounted(() => {
       </a-popover>
     </div>
     <UploadTasksModal v-model:open="uploadTasksOpen" />
+    -->
   </a-layout-sider>
 </template>
 

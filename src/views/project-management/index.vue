@@ -13,7 +13,7 @@ import {
 } from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
@@ -230,16 +230,12 @@ function handleSearch() {
   void loadProjectList();
 }
 
-/** 响应服务端表格分页变化，仅刷新项目列表。 */
-function handleTableFilter(payload: {
-  action?: string;
-  pagination?: { current?: number; pageSize?: number };
-}) {
-  if (payload.action === "paginate" && payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
-    void loadProjectList();
-  }
+/** 响应服务端表格查询变化；分页信息由统一 DmTableQuery 直接提供。 */
+function handleTableFilter(payload: DmTableQuery) {
+  if (!payload.pagination) return;
+  pagination.current = payload.pagination.current ?? 1;
+  pagination.pageSize = payload.pagination.pageSize ?? 10;
+  void loadProjectList();
 }
 /** 打开新建项目弹窗。 */
 function handleCreateProject() {

@@ -18,6 +18,8 @@
 
 通过 `/project-management/:id` 加载项目详情、该项目任务及模型自迭代轮次；支持任务名称搜索、分页和状态展示。重新指派作为占位按钮，不执行实际请求。
 
+项目详情接口返回 `iterationEnabled` 为 `false` 时，不加载并不展示模型自迭代面板；仅在值为 `true` 时加载迭代轮次并展示面板。
+
 ## 接口依赖
 
 使用项目详情接口 `/projects/{projectCode}`、任务列表接口 `/annotation-tasks`（按 projectCode 过滤）和模型自迭代接口 `/projects/{projectCode}/iterations`。迭代列表以接口返回为准，空列表展示统一空状态，不使用静态回退数据。
