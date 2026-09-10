@@ -50,89 +50,24 @@ mr-protect-gitlab-ci:
       echo "合入 ${TARGET} 时禁止用源分支覆盖目标分支的 .gitlab-ci.yml。"
       synced=0
       if [ -n "${MR_CI_SYNC_TOKEN:-}" ] && [ -n "$SOURCE" ] && [ -n "${CI_API_V4_URL:-}" ] && [ -n "${CI_PROJECT_ID:-}" ]; then
-        if command -v python3 >/dev/null; then
+        if command -v python3 >/dev/null && command -v base64 >/dev/null; then
           echo "检测到 MR_CI_SYNC_TOKEN：尝试自动回写源分支 ${SOURCE} ..."
           TMP_CI="$(mktemp)"
+          TMP_PY="$(mktemp)"
           git show "origin/${TARGET}:.gitlab-ci.yml" > "$TMP_CI"
+          printf '%s' 'aW1wb3J0IGJhc2U2NCwganNvbiwgb3MsIHVybGxpYi5lcnJvciwgdXJsbGliLnBhcnNlLCB1cmxsaWIucmVxdWVzdAphcGkgPSBvcy5lbnZpcm9uWyJDSV9BUElfVjRfVVJMIl0ucnN0cmlwKCIvIikKcGlkID0gb3MuZW52aXJvblsiQ0lfUFJPSkVDVF9JRCJdCnRva2VuID0gb3MuZW52aXJvblsiTVJfQ0lfU1lOQ19UT0tFTiJdCnNvdXJjZSA9IG9zLmVudmlyb25bIlNPVVJDRSJdCnRhcmdldCA9IG9zLmVudmlyb25bIlRBUkdFVCJdCmVuY19wYXRoID0gdXJsbGliLnBhcnNlLnF1b3RlKCIuZ2l0bGFiLWNpLnltbCIsIHNhZmU9IiIpCmNvbnRlbnQgPSBvcGVuKG9zLmVudmlyb25bIk1SX0NJX1NZTkNfQ09OVEVOVF9GSUxFIl0sICJyYiIpLnJlYWQoKQpiNjQgPSBiYXNlNjQuYjY0ZW5jb2RlKGNvbnRlbnQpLmRlY29kZSgiYXNjaWkiKQoKZGVmIGNhbGwobWV0aG9kLCB1cmwsIGRhdGE9Tm9uZSk6CiAgICBib2R5ID0gTm9uZSBpZiBkYXRhIGlzIE5vbmUgZWxzZSBqc29uLmR1bXBzKGRhdGEpLmVuY29kZSgidXRmLTgiKQogICAgcmVxID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdCgKICAgICAgICB1cmwsCiAgICAgICAgZGF0YT1ib2R5LAogICAgICAgIG1ldGhvZD1tZXRob2QsCiAgICAgICAgaGVhZGVycz17CiAgICAgICAgICAgICJQUklWQVRFLVRPS0VOIjogdG9rZW4sCiAgICAgICAgICAgICJDb250ZW50LVR5cGUiOiAiYXBwbGljYXRpb24vanNvbiIsCiAgICAgICAgICAgICJBY2NlcHQiOiAiYXBwbGljYXRpb24vanNvbiIsCiAgICAgICAgfSwKICAgICkKICAgIHRyeToKICAgICAgICB3aXRoIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ocmVxLCB0aW1lb3V0PTYwKSBhcyByZXNwOgogICAgICAgICAgICByYXcgPSByZXNwLnJlYWQoKS5kZWNvZGUoInV0Zi04IikKICAgICAgICAgICAgcmV0dXJuIHJlc3Auc3RhdHVzLCAoanNvbi5sb2FkcyhyYXcpIGlmIHJhdyBlbHNlIHt9KQogICAgZXhjZXB0IHVybGxpYi5lcnJvci5IVFRQRXJyb3IgYXMgZXhjOgogICAgICAgIHJhdyA9IGV4Yy5yZWFkKCkuZGVjb2RlKCJ1dGYtOCIsIGVycm9ycz0icmVwbGFjZSIpCiAgICAgICAgcmFpc2UgUnVudGltZUVycm9yKCJIVFRQICVzOiAlcyIgJSAoZXhjLmNvZGUsIHJhdykpCgptZXRhX3VybCA9ICIlcy9wcm9qZWN0cy8lcy9yZXBvc2l0b3J5L2ZpbGVzLyVzP3JlZj0lcyIgJSAoCiAgICBhcGksIHBpZCwgZW5jX3BhdGgsIHVybGxpYi5wYXJzZS5xdW90ZShzb3VyY2UsIHNhZmU9IiIpCikKdHJ5OgogICAgXywgbWV0YSA9IGNhbGwoIkdFVCIsIG1ldGFfdXJsKQpleGNlcHQgUnVudGltZUVycm9yIGFzIGV4YzoKICAgIGlmICJIVFRQIDQwNCIgbm90IGluIHN0cihleGMpOgogICAgICAgIHJhaXNlCiAgICBjYWxsKAogICAgICAgICJQT1NUIiwKICAgICAgICAiJXMvcHJvamVjdHMvJXMvcmVwb3NpdG9yeS9maWxlcy8lcyIgJSAoYXBpLCBwaWQsIGVuY19wYXRoKSwKICAgICAgICB7CiAgICAgICAgICAgICJicmFuY2giOiBzb3VyY2UsCiAgICAgICAgICAgICJjb250ZW50IjogYjY0LAogICAgICAgICAgICAiZW5jb2RpbmciOiAiYmFzZTY0IiwKICAgICAgICAgICAgImNvbW1pdF9tZXNzYWdlIjogImNob3JlOiBrZWVwIHRhcmdldCAlcyAuZ2l0bGFiLWNpLnltbCIgJSB0YXJnZXQsCiAgICAgICAgfSwKICAgICkKICAgIHByaW50KCJjcmVhdGVkIikKZWxzZToKICAgIHJlbW90ZV9iNjQgPSBzdHIobWV0YS5nZXQoImNvbnRlbnQiKSBvciAiIikucmVwbGFjZSgiXG4iLCAiIikKICAgIGlmIHJlbW90ZV9iNjQgPT0gYjY0OgogICAgICAgIHByaW50KCJhbHJlYWR5LXN5bmNlZCIpCiAgICBlbHNlOgogICAgICAgIHBheWxvYWQgPSB7CiAgICAgICAgICAgICJicmFuY2giOiBzb3VyY2UsCiAgICAgICAgICAgICJjb250ZW50IjogYjY0LAogICAgICAgICAgICAiZW5jb2RpbmciOiAiYmFzZTY0IiwKICAgICAgICAgICAgImNvbW1pdF9tZXNzYWdlIjogImNob3JlOiBrZWVwIHRhcmdldCAlcyAuZ2l0bGFiLWNpLnltbCIgJSB0YXJnZXQsCiAgICAgICAgfQogICAgICAgIGxhc3QgPSBtZXRhLmdldCgibGFzdF9jb21taXRfaWQiKQogICAgICAgIGlmIGxhc3Q6CiAgICAgICAgICAgIHBheWxvYWRbImxhc3RfY29tbWl0X2lkIl0gPSBsYXN0CiAgICAgICAgY2FsbCgiUFVUIiwgIiVzL3Byb2plY3RzLyVzL3JlcG9zaXRvcnkvZmlsZXMvJXMiICUgKGFwaSwgcGlkLCBlbmNfcGF0aCksIHBheWxvYWQpCiAgICAgICAgcHJpbnQoInVwZGF0ZWQiKQo=' | base64 -d > "$TMP_PY"
           export TARGET SOURCE CI_API_V4_URL CI_PROJECT_ID MR_CI_SYNC_TOKEN
           export MR_CI_SYNC_CONTENT_FILE="$TMP_CI"
-          if python3 - <<'PY'
-import base64, json, os, urllib.error, urllib.parse, urllib.request
-
-api = os.environ["CI_API_V4_URL"].rstrip("/")
-pid = os.environ["CI_PROJECT_ID"]
-token = os.environ["MR_CI_SYNC_TOKEN"]
-source = os.environ["SOURCE"]
-target = os.environ["TARGET"]
-enc_path = urllib.parse.quote(".gitlab-ci.yml", safe="")
-content = open(os.environ["MR_CI_SYNC_CONTENT_FILE"], "rb").read()
-b64 = base64.b64encode(content).decode("ascii")
-
-def call(method, url, data=None):
-    body = None if data is None else json.dumps(data).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        method=method,
-        headers={
-            "PRIVATE-TOKEN": token,
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            raw = resp.read().decode("utf-8")
-            return resp.status, (json.loads(raw) if raw else {})
-    except urllib.error.HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {exc.code}: {raw}")
-
-meta_url = f"{api}/projects/{pid}/repository/files/{enc_path}?ref={urllib.parse.quote(source, safe='')}"
-try:
-    _, meta = call("GET", meta_url)
-except RuntimeError as exc:
-    if "HTTP 404" not in str(exc):
-        raise
-    call(
-        "POST",
-        f"{api}/projects/{pid}/repository/files/{enc_path}",
-        {
-            "branch": source,
-            "content": b64,
-            "encoding": "base64",
-            "commit_message": f"chore: keep target {target} .gitlab-ci.yml",
-        },
-    )
-    print("created")
-else:
-    remote_b64 = str(meta.get("content") or "").replace("
-", "")
-    if remote_b64 == b64:
-        print("already-synced")
-    else:
-        payload = {
-            "branch": source,
-            "content": b64,
-            "encoding": "base64",
-            "commit_message": f"chore: keep target {target} .gitlab-ci.yml",
-        }
-        last = meta.get("last_commit_id")
-        if last:
-            payload["last_commit_id"] = last
-        call("PUT", f"{api}/projects/{pid}/repository/files/{enc_path}", payload)
-        print("updated")
-PY
-          then
+          if python3 "$TMP_PY"; then
             synced=1
             echo "已自动对齐：源分支 ${SOURCE} 的 .gitlab-ci.yml 已回写为 ${TARGET} 版本。"
             echo "请等待源分支 / MR 新流水线；本 Job 仍失败一次，避免继续使用旧 CI。"
           else
             echo "自动回写失败，回退为手动修复说明。"
           fi
-          rm -f "$TMP_CI"
+          rm -f "$TMP_CI" "$TMP_PY"
         else
-          echo "Runner 缺少 python3，无法自动回写。"
+          echo "Runner 缺少 python3/base64，无法自动回写。"
         fi
       else
         echo "未配置 MR_CI_SYNC_TOKEN（或缺少源分支名），跳过自动回写。"
