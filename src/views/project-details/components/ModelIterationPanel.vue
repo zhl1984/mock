@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
   padding: 24px 0;
 }
 .mip-empty :deep(.ant-empty-description) {
-  color: var(--dm-text-2);
+  color: rgba(0, 0, 0, 0.25);
 }
 .mip-chart {
   min-width: 0;

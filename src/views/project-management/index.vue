@@ -13,7 +13,11 @@ import {
 } from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import type {
+  DmFilterOption,
+  DmTableColumn,
+  DmTableQuery,
+} from "@/components/Table/types";
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
@@ -76,13 +80,13 @@ const statusFilterOptions = computed(() =>
     label: statusMap.value[value].label,
   })),
 );
-const iterationFilterOptions = computed(() => [
+const iterationFilterOptions = computed<DmFilterOption[]>(() => [
   {
-    value: true,
+    value: "true",
     label: t("projectManagement.iteration.enabled"),
   },
   {
-    value: false,
+    value: "false",
     label: t("projectManagement.iteration.disabled"),
   },
 ]);
@@ -303,8 +307,13 @@ function handleTableFilter(payload: DmTableQuery) {
     typeof statusValue === "string" && statusValue in statusMap.value
       ? (statusValue as ProjectStatus)
       : undefined;
+  // 枚举筛选项只能使用 SelectValue，布尔条件用 "true"/"false" 往返转换。
   const nextIterationEnabled =
-    typeof iterationValue === "boolean" ? iterationValue : undefined;
+    iterationValue === "true"
+      ? true
+      : iterationValue === "false"
+        ? false
+        : undefined;
   const nextSortOrder =
     payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
   const filterChanged =

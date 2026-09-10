@@ -125,7 +125,11 @@ function handleUserSettingClick(): void {
       </a-button>
       </a-tooltip> -->
 
-      <a-dropdown placement="bottomRight" :trigger="['click']">
+      <a-dropdown
+        overlay-class-name="main-header__user-dropdown"
+        placement="bottomRight"
+        :trigger="['click']"
+      >
         <button class="main-header__user" type="button">
           <a-badge
             :count="unfinishedCount"
@@ -282,5 +286,15 @@ function handleUserSettingClick(): void {
     color: var(--dm-text-3);
     font-size: 11px;
   }
+}
+
+// 浮层挂在 body，用全局选择器控制宽度，避免插入 Header 后挤动头像。
+:global(.main-header__user-dropdown) {
+  min-width: 180px;
+}
+
+// 在默认 8px 图标间距上再加宽 8px，与退出登录等菜单项保持一致。
+:global(.main-header__user-dropdown .ant-dropdown-menu-item .anticon) {
+  margin-right: 6px;
 }
 </style>
