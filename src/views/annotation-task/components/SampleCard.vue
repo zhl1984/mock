@@ -341,6 +341,7 @@ function getIssueLevel(handling: string) {
   background-color: var(--dm-bg-mask) !important;
   box-shadow: none !important;
 }
+/* 标注与质检详情共用该浮层；限制问题区高度，避免大量明细撑出当前视口。 */
 .annotation-sample-popover {
   display: grid;
   gap: 12px;
