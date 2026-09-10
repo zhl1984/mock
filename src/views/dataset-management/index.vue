@@ -47,7 +47,18 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
     key: "projectReferenceCount",
     width: 100,
   },
+  {
+    title: t("datasetManagement.columns.actions"),
+    key: "actions",
+    className: "table-actions-cell",
+    width: 100,
+  },
 ]);
+
+/** 查看数据集详情入口，详情页完成后替换为路由跳转。 */
+function handleViewDataset(): void {
+  message.info(t("datasetManagement.actions.view"));
+}
 
 /** 创建完成后刷新数据集集合，确保新记录立即可见。 */
 async function handleDatasetCreated(): Promise<void> {
@@ -99,7 +110,11 @@ async function handleDatasetCreated(): Promise<void> {
           <div class="dataset-management__dataset-description">
             {{ record.descriptionDisplay }}
           </div> </template
-        ><template v-else-if="column.key === 'projectReferenceCount'">{{
+        ><template v-else-if="column.key === 'actions'">
+          <a-button type="link" size="small" @click="handleViewDataset">
+            {{ t("datasetManagement.actions.view") }}
+          </a-button>
+        </template><template v-else-if="column.key === 'projectReferenceCount'">{{
           t("datasetManagement.projectReferenceCount", {
             count: record.projectReferenceCount,
           })
