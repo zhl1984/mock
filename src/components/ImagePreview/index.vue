@@ -201,37 +201,37 @@ watch(
             @pointerup="handlePointerUp"
             @pointercancel="handlePointerUp"
           />
-        </div>
-        <div class="ip-toolbar">
-          <a-button
-            type="text"
-            class="ip-action"
-            :aria-label="t('components.imagePreview.zoomOut')"
-            :title="t('components.imagePreview.zoomOut')"
-            :disabled="zoomOutDisabled"
-            @click="handleZoomOut"
-          >
-            <ZoomOutOutlined />
-          </a-button>
-          <a-button
-            type="text"
-            class="ip-action"
-            :aria-label="t('components.imagePreview.zoomIn')"
-            :title="t('components.imagePreview.zoomIn')"
-            :disabled="zoomInDisabled"
-            @click="handleZoomIn"
-          >
-            <ZoomInOutlined />
-          </a-button>
-          <a-button
-            type="text"
-            class="ip-action"
-            :aria-label="t('components.imagePreview.fit')"
-            :title="t('components.imagePreview.fit')"
-            @click="handleFit"
-          >
-            <FullscreenOutlined />
-          </a-button>
+          <div class="ip-toolbar">
+            <a-button
+              type="text"
+              class="ip-action"
+              :aria-label="t('components.imagePreview.zoomOut')"
+              :title="t('components.imagePreview.zoomOut')"
+              :disabled="zoomOutDisabled"
+              @click="handleZoomOut"
+            >
+              <ZoomOutOutlined />
+            </a-button>
+            <a-button
+              type="text"
+              class="ip-action"
+              :aria-label="t('components.imagePreview.zoomIn')"
+              :title="t('components.imagePreview.zoomIn')"
+              :disabled="zoomInDisabled"
+              @click="handleZoomIn"
+            >
+              <ZoomInOutlined />
+            </a-button>
+            <a-button
+              type="text"
+              class="ip-action"
+              :aria-label="t('components.imagePreview.fit')"
+              :title="t('components.imagePreview.fit')"
+              @click="handleFit"
+            >
+              <FullscreenOutlined />
+            </a-button>
+          </div>
         </div>
       </div>
     </div>
@@ -243,26 +243,24 @@ watch(
   width: 100%;
 }
 
-/* 高度仅随视口初始化，图片缩放不会改变该区域或弹窗高度。 */
+/* 初始高度随图片比例自适应；缩放仅使用 transform，不会改变弹窗高度。 */
 .ip-stage {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  width: 100%;
-  height: clamp(240px, calc(100vh - 220px), 760px);
-  overflow: hidden;
-  background: var(--dm-fill-4);
-}
-
-.ip-image-wrap {
-  display: flex;
-  flex: 0 1 auto;
   align-items: center;
   justify-content: center;
   width: 100%;
-  max-height: calc(clamp(240px, calc(100vh - 220px), 760px) - 64px);
-  min-height: 0;
+  max-height: min(calc(100vh - 220px), 760px);
+  overflow: hidden;
+  background: transparent;
+}
+
+.ip-image-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
   overflow: hidden;
 }
 
@@ -271,7 +269,7 @@ watch(
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: calc(clamp(240px, calc(100vh - 220px), 760px) - 64px);
+  max-height: clamp(240px, calc(100vh - 220px), 760px);
   object-fit: contain;
   transform-origin: center;
   transition: transform 0.2s ease;
@@ -290,16 +288,17 @@ watch(
 }
 
 .ip-toolbar {
+  position: absolute;
   z-index: 1;
-  align-self: center;
+  bottom: clamp(12px, 2vh, 24px);
+  left: 50%;
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: none;
-  margin-top: clamp(8px, 1.5vh, 16px);
   padding: 2px 6px;
   border-radius: 6px;
   background: rgba(9, 30, 66, 0.78);
+  transform: translateX(-50%);
 }
 
 .ip-action {
