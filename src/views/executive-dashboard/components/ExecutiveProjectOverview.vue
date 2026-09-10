@@ -7,19 +7,23 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatPercent, formatThousands } from "@/utils/format";
+
+import ProjectProgressChart from "./ProjectProgressChart.vue";
 const props = defineProps<{ showStaticData: boolean }>();
 type Key = "normal" | "attention" | "risk";
+/** 项目健康度 mock 计数，零值项仍保留以便结构与筛选项对齐。 */
 const health = [
-  { key: "normal", value: 24, icon: SafetyCertificateFilled },
-  { key: "attention", value: 8, icon: CheckSquareFilled },
-  { key: "risk", value: 4, icon: AlertFilled },
+  { key: "normal", value: 4, icon: SafetyCertificateFilled },
+  { key: "attention", value: 0, icon: CheckSquareFilled },
+  { key: "risk", value: 0, icon: AlertFilled },
 ] as { key: Key; value: number; icon: Component }[];
+/** 项目状态分布 mock 计数；合计可与经营概览项目总数不一致，以本模块展示为准。 */
 const statuses = [
-  { key: "pending", value: 6, color: "#6ea1ff" },
-  { key: "running", value: 18, color: "#1677ff" },
-  { key: "paused", value: 4, color: "#f5bd4f" },
-  { key: "completed", value: 6, color: "#22b983" },
-  { key: "cancelled", value: 2, color: "#ef6b62" },
+  { key: "pending", value: 0, color: "#6ea1ff" },
+  { key: "running", value: 1, color: "#1677ff" },
+  { key: "paused", value: 0, color: "#f5bd4f" },
+  { key: "completed", value: 2, color: "#22b983" },
+  { key: "cancelled", value: 0, color: "#ef6b62" },
 ];
 const total = computed(() =>
   props.showStaticData
@@ -33,9 +37,6 @@ const displayedStatuses = computed(() =>
   props.showStaticData
     ? statuses
     : statuses.map((item) => ({ ...item, value: 0 })),
-);
-const displayedProgress = computed(() =>
-  props.showStaticData ? [5, 7, 10, 6, 8] : [0, 0, 0, 0, 0],
 );
 </script>
 <template>
@@ -88,19 +89,10 @@ const displayedProgress = computed(() =>
           </div>
         </div>
       </div>
-      <div class="epo-card">
-        <h3>{{ $t("executiveDashboard.projectOverview.progressTitle") }}</h3>
-        <div class="epo-bars">
-          <div
-            v-for="(value, index) in displayedProgress"
-            :key="index"
-            class="epo-bar"
-            :style="{ height: `${value * 16}px` }"
-          >
-            <span>{{ value }}</span>
-          </div>
-        </div>
-      </div>
+      <ProjectProgressChart
+        class="epo-card"
+        :show-static-data="showStaticData"
+      />
     </div>
   </section>
 </template>
@@ -214,34 +206,6 @@ const displayedProgress = computed(() =>
 .epo-status-row em {
   font-style: normal;
   color: var(--dm-text);
-}
-.epo-bars {
-  display: flex;
-  height: 220px;
-  align-items: flex-end;
-  justify-content: space-around;
-}
-.epo-bar {
-  position: relative;
-  width: 24px;
-  border-radius: 3px 3px 0 0;
-  background: #1677ff;
-}
-.epo-bar span {
-  position: absolute;
-  top: -20px;
-  width: 100%;
-  text-align: center;
-  font-size: 12px;
-}
-.epo-bar::after {
-  position: absolute;
-  top: calc(100% + 10px);
-  width: 60px;
-  transform: translateX(-18px);
-  content: "";
-  color: var(--dm-text-3);
-  font-size: 10px;
 }
 @media (max-width: 900px) {
   .epo-grid {

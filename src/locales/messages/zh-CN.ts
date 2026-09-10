@@ -1633,6 +1633,9 @@
       trend: {
         title: "数据生产趋势",
         period: { day: "按日", week: "按周", month: "按月" },
+        manual: "人工完成量",
+        model: "模型完成量",
+        empty: "暂无数据",
       },
     },
     projectOverview: {
@@ -1641,6 +1644,14 @@
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
       progressTitle: "项目进度分布",
+      progressEmpty: "暂无数据",
+      progressBuckets: {
+        r0: "0–25%",
+        r25: "25–50%",
+        r50: "50–75%",
+        r75: "75–99%",
+        r100: "100%",
+      },
       total: "项目总数",
       health: { normal: "正常进行", attention: "持续关注", risk: "风险预警" },
       status: {
