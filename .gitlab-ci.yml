@@ -6,7 +6,7 @@
 #
 # 分支与发布目标：
 #   dev  -> dev-<SHA>  -> 34 开发环境（AUTO_DEPLOY_DEV=true 时自动部署）
-#   test -> test-<SHA> -> 35 测试环境（人工点击部署）
+#   test -> test-<SHA> -> 35 测试机（AUTO_DEPLOY_TEST=true 时自动部署，否则 manual）
 #   main -> prod-<SHA> -> 生产环境（人工确认部署）
 #
 # MR 只做校验，分支流水线负责构建镜像；部署统一调用 deploy-service.sh。
@@ -362,6 +362,8 @@ deploy-test-management:
     paths:
       - deploy-evidence/
   rules:
+    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_TEST == "true"'
+      when: on_success
     - if: '$CI_COMMIT_BRANCH == "test"'
       when: manual
     - when: never
