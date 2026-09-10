@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { PlusOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";

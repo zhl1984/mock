@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
@@ -14,10 +14,10 @@ import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
 import {
   createWorkGroupApi,
   deleteWorkGroupApi,
-  getWorkGroupListApi,
   updateWorkGroupApi,
   type WorkGroupDto,
 } from "@/api/member-management";
+import { useMemberManagementStore } from "@/stores/member-management";
 
 const { t } = useI18n();
 
@@ -46,8 +46,10 @@ function mapGroup(group: WorkGroupDto): GroupRow {
 }
 
 const keyword = ref("");
-const loading = ref(false);
-const groups = ref<GroupRow[]>([]);
+const store = useMemberManagementStore();
+const loading = computed(() => store.status === "loading");
+const groups = computed<GroupRow[]>(() => store.groups.map(mapGroup));
+const pagination = ref({ current: 1, pageSize: 10 });
 const modalOpen = ref(false);
 const editingGroup = ref<GroupRow | null>(null);
 
@@ -94,15 +96,10 @@ const columns = computed<DmTableColumn<GroupRow>[]>(() => [
 
 /** 加载工作分组列表。 */
 async function loadGroups(): Promise<void> {
-  loading.value = true;
-  try {
-    groups.value = (await getWorkGroupListApi()).map(mapGroup);
-  } finally {
-    loading.value = false;
-  }
+  await store.initialize();
 }
 
-onMounted(loadGroups);
+void loadGroups();
 
 /** 打开新增分组弹窗。 */
 function handleCreate(): void {
@@ -139,7 +136,7 @@ async function handleSubmit(form: AddGroupForm): Promise<void> {
     }
     modalOpen.value = false;
     editingGroup.value = null;
-    await loadGroups();
+    await store.refresh();
     message.success(t("memberManagement.feedback.groupSaved"));
   } catch (error: unknown) {
     message.error(
@@ -164,7 +161,7 @@ function handleDelete(group: GroupRow): void {
     onOk: async () => {
       try {
         await deleteWorkGroupApi(group.id);
-        await loadGroups();
+        await store.refresh();
         message.success(t("memberManagement.feedback.groupDeleted"));
       } catch (error: unknown) {
         message.error(
@@ -186,6 +183,7 @@ function handleDelete(group: GroupRow): void {
       :data-source="filteredGroups"
       :loading="loading"
       row-key="id"
+      :pagination="pagination"
       :scroll="{ x: 930 }"
     >
       <template #titleTool>

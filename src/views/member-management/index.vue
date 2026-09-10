@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, reactive, ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
@@ -8,24 +8,17 @@ import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
 import MemberModal from "./components/MemberModal.vue";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import {
-  createMemberApi,
-  getMemberListApi,
-  getWorkGroupListApi,
-  type MemberRecordDto,
-} from "@/api/member-management";
+import { createMemberApi, type MemberRecordDto } from "@/api/member-management";
 import type { MemberForm } from "./components/MemberModal.vue";
 import { type MemberRecord, type RoleKey } from "./data";
+import { useMemberManagementStore } from "@/stores/member-management.ts";
 
 const { t } = useI18n();
-const loading = ref(false);
+const store = useMemberManagementStore();
+const loading = computed(() => store.status === "loading");
 const keyword = ref("");
-const data = ref<MemberRecordDto[]>([]);
+const data = computed(() => store.members);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-/** 服务端排序条件，不设置时后端按默认顺序返回。 */
-const sortState = reactive<{ field?: string; order?: "ascend" | "descend" }>(
-  {},
-);
 const memberModalOpen = ref(false);
 const selectedMember = ref<MemberRecord | null>(null);
 /** 成员弹窗模式：新增或查看详情。 */
@@ -52,11 +45,8 @@ const roleFilterOptions = computed<DmFilterOption[]>(() => [
 ]);
 
 /** 「所属分组」列筛选选项，动态加载自工作分组接口。 */
-const groupFilterOptions = ref<DmFilterOption[]>([]);
 
 /** 当前生效的角色 / 分组筛选值，和服务端排序一样由后端处理。 */
-const roleFilterId = ref<number>();
-const groupFilterId = ref<number>();
 
 const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   {
@@ -115,82 +105,18 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
 ]);
 
-/** 按关键字和分页条件加载成员，失败时保留空状态。 */
-async function load(): Promise<void> {
-  loading.value = true;
-  try {
-    const result = await getMemberListApi({
-      keyword: keyword.value.trim() || undefined,
-      pageNo: pagination.current,
-      pageSize: pagination.pageSize,
-      roleId: roleFilterId.value,
-      workGroupId: groupFilterId.value,
-      sortField: sortState.field,
-      sortOrder: sortState.order,
-    });
-    data.value = result.list;
-    pagination.total = result.total;
-  } catch {
-    data.value = [];
-    pagination.total = 0;
-  } finally {
-    loading.value = false;
-  }
-}
+/** 确保成员和分组集合已由共享 Store 加载。 */
+async function load(): Promise<void> { await store.initialize(); }
 
-onMounted(() => {
-  void load();
-  void loadGroupFilterOptions();
-});
+onMounted(() => { void load(); });
 
-/** 加载工作分组筛选选项，分组名称取自分组管理列表接口。 */
-async function loadGroupFilterOptions(): Promise<void> {
-  try {
-    const groups = await getWorkGroupListApi();
-    groupFilterOptions.value = groups.map((group) => ({
-      value: group.id,
-      label: group.groupName,
-    }));
-  } catch {
-    groupFilterOptions.value = [];
-  }
-}
+/** 从共享 Store 生成分组筛选项，避免重复请求分组接口。 */
+const groupFilterOptions = computed<DmFilterOption[]>(() =>
+  store.groups.map((group) => ({ value: group.id, label: group.groupName })),
+);
 
-/** 搜索后回到第一页并重新请求。 */
-function search(): void {
-  pagination.current = 1;
-  void load();
-}
-
-/** 将表格列筛选值收窄为单个数字 ID，空值时返回 undefined。 */
-function singleFilterValue(value: unknown): number | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return typeof candidate === "number" ? candidate : undefined;
-}
-
-/** 响应 DmAppTable 的分页、排序与列筛选事件，三者仍由真实接口处理。 */
-function handleFilter(payload: {
-  pagination?: { current?: number; pageSize?: number };
-  sorter?: { field?: string; order?: "ascend" | "descend" };
-  filters?: { role?: unknown; group?: unknown };
-}): void {
-  if (payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
-  }
-  sortState.field = payload.sorter?.field;
-  sortState.order = payload.sorter?.order;
-  const nextRoleId = singleFilterValue(payload.filters?.role);
-  const nextGroupId = singleFilterValue(payload.filters?.group);
-  const filterChanged =
-    nextRoleId !== roleFilterId.value || nextGroupId !== groupFilterId.value;
-  roleFilterId.value = nextRoleId;
-  groupFilterId.value = nextGroupId;
-  if (filterChanged) {
-    pagination.current = 1;
-  }
-  void load();
-}
+/** 搜索条件变化时回到第一页，由表格在前端完成分页。 */
+function search(): void { pagination.current = 1; }
 
 /** 打开新增成员弹窗。 */
 function handleOpenMemberModal(): void {
@@ -250,16 +176,15 @@ function handleViewMember(record: MemberRecordDto): void {
 <template>
   <section class="member-management">
     <DmAppTable
+      mode="client"
       :table-title="t('memberManagement.title')"
       :columns="columns"
       :data-source="data"
       :loading="loading"
-      mode="service"
       row-key="id"
       :pagination="pagination"
       :scroll="{ x: 1200 }"
       :column-manager="false"
-      @filter="handleFilter"
     >
       <template #titleTool>
         <div class="member-management__tools">

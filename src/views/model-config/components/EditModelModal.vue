@@ -358,7 +358,8 @@ function handleCancel(): void {
         <a-button size="large" @click="handleCancel">{{
           t("modelConfig.connectModal.cancel")
         }}</a-button>
-        <a-button v-if="!props.readonly"
+        <a-button
+          v-if="!props.readonly"
           type="primary"
           size="large"
           :loading="props.submitting"
