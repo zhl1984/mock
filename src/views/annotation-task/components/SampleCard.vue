@@ -344,6 +344,10 @@ function getIssueLevel(handling: string) {
 .annotation-sample-popover {
   display: grid;
   gap: 12px;
+  max-height: clamp(240px, calc(100vh - 240px), 640px);
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: #fff;
 }
 .annotation-sample-popover-title {
