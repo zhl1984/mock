@@ -30,6 +30,7 @@ const loading = ref(false);
 const roles = ref<RoleRow[]>([]);
 const detailOpen = ref(false);
 const viewingRole = ref<RoleRow | null>(null);
+const pagination = { current: 1, pageSize: 10 };
 
 /** 按角色名称或备注对角色做客户端过滤，角色数量较少，与分组管理保持一致。 */
 const filteredRoles = computed(() => {
@@ -99,6 +100,7 @@ function handleView(role: RoleRow): void {
       :data-source="filteredRoles"
       :loading="loading"
       row-key="id"
+      :pagination="pagination"
       :scroll="{ x: 860 }"
     >
       <template #titleTool>

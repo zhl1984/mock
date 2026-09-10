@@ -441,7 +441,7 @@ export async function toLogin(toFullPath?: string): Promise<void> {
   }
 }
 
-/** 执行单次登录页跳转，供并发失效请求共享。 */
+/** 执行单次登录页整页跳转，供并发失效请求共享并销毁内存状态。 */
 async function redirectToLogin(toFullPath?: string): Promise<void> {
   const platform = window.sessionStorage.getItem(LOGIN_PLATFORM);
   const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -451,10 +451,13 @@ async function redirectToLogin(toFullPath?: string): Promise<void> {
     return;
   }
 
-  await router.replace({
+  const loginLocation = router.resolve({
     name: platform === "2" ? "admin-login" : "login",
     query: { redirect: toFullPath || currentPath },
   });
+
+  // 通过整页刷新重建 Vue/Pinia 实例，统一清理所有会话级 Store 缓存。
+  window.location.replace(loginLocation.href);
 }
 
 export function getPermissionKeys(

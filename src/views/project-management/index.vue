@@ -69,6 +69,22 @@ const statusMap = computed<
     className: "dm-tag-4",
   },
 }));
+const statusFilterOptions = computed(() =>
+  (Object.keys(statusMap.value) as ProjectStatus[]).map((value) => ({
+    value,
+    label: statusMap.value[value].label,
+  })),
+);
+const iterationFilterOptions = computed(() => [
+  {
+    value: true,
+    label: t("projectManagement.iteration.enabled"),
+  },
+  {
+    value: false,
+    label: t("projectManagement.iteration.disabled"),
+  },
+]);
 const cards = computed(() => [
   {
     label: t("projectManagement.summary.total"),
@@ -120,12 +136,22 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 140,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: statusFilterOptions.value,
+    },
   },
   {
     title: t("projectManagement.table.iterationStatus"),
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
     width: 120,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: iterationFilterOptions.value,
+    },
   },
   {
     title: t("projectManagement.table.memberCount"),
@@ -186,6 +212,10 @@ async function loadProjectList() {
   try {
     const list = await getProjectListApi({
       keyword: keyword.value || undefined,
+      ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
+      ...(selectedIterationEnabled.value === undefined
+        ? {}
+        : { iterationEnabled: selectedIterationEnabled.value }),
       pageNo: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -201,6 +231,9 @@ async function loadProjectList() {
     loading.value = false;
   }
 }
+
+const selectedStatus = ref<ProjectStatus>();
+const selectedIterationEnabled = ref<boolean>();
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
@@ -232,9 +265,27 @@ function handleSearch() {
 
 /** 响应服务端表格查询变化；分页信息由统一 DmTableQuery 直接提供。 */
 function handleTableFilter(payload: DmTableQuery) {
+  const statusValue = Array.isArray(payload.filters.projectStatus)
+    ? payload.filters.projectStatus[0]
+    : payload.filters.projectStatus;
+  const iterationValue = Array.isArray(payload.filters.iterationEnabled)
+    ? payload.filters.iterationEnabled[0]
+    : payload.filters.iterationEnabled;
+  const nextStatus =
+    typeof statusValue === "string" && statusValue in statusMap.value
+      ? (statusValue as ProjectStatus)
+      : undefined;
+  const nextIterationEnabled =
+    typeof iterationValue === "boolean" ? iterationValue : undefined;
+  const filterChanged =
+    nextStatus !== selectedStatus.value ||
+    nextIterationEnabled !== selectedIterationEnabled.value;
+  selectedStatus.value = nextStatus;
+  selectedIterationEnabled.value = nextIterationEnabled;
   if (!payload.pagination) return;
   pagination.current = payload.pagination.current ?? 1;
   pagination.pageSize = payload.pagination.pageSize ?? 10;
+  if (filterChanged) pagination.current = 1;
   void loadProjectList();
 }
 /** 打开新建项目弹窗。 */
@@ -394,7 +445,7 @@ onMounted(initializePage);
   align-items: center;
   gap: 16px;
   height: 108px;
-  padding: 16px;
+  padding: 16px 32px;
   border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
