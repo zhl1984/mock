@@ -93,6 +93,8 @@ validate-release-ci:
       grep -F -- '--push' "$FILE" >/dev/null || fail "缺少 Registry 推送"
       grep -F 'Registry push attempt' "$FILE" >/dev/null || fail "缺少 Registry 推送重试"
       grep -F 'docker login' "$FILE" >/dev/null || fail "缺少 Registry 登录预检"
+      grep -F 'PROD_DEPLOY_HOST' "$FILE" >/dev/null || fail "缺少 PROD_DEPLOY_HOST（避免项目变量 DEPLOY_HOST 覆盖生产地址）"
+      grep -E '^deploy-prod-' "$FILE" >/dev/null || fail "缺少 deploy-prod-* Job"
       if grep -Eq 'BRANCH_ROLE:[[:space:]]*(dev|test|master|main)' "$FILE"; then
         fail "检测到旧 BRANCH_ROLE 分支专用标记"
       fi
@@ -102,8 +104,8 @@ validate-release-ci:
       esac
       echo "validate-release-ci OK: unified three-environment configuration"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main)$/'
+      when: on_success
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
       when: on_success
     - if: '$CI_PIPELINE_SOURCE == "web"'
@@ -406,14 +408,20 @@ deploy-prod-management:
   variables:
     DEPLOY_CONTAINER: xtreme1-management-1
     DEPLOY_SERVICE: management
-    DEPLOY_HOST: 8.134.177.39
+    PROD_DEPLOY_HOST: "8.134.177.39"
     IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
     GIT_STRATEGY: none
   needs:
     - build-prod-management
   resource_group: management-production
   script:
-    - ssh -o StrictHostKeyChecking=no "root@${DEPLOY_HOST}" "/data/xtreme1/ops/ci-deploy/deploy-service.sh ${DEPLOY_SERVICE} '${IMAGE_REF}'"
+    - |
+      set -eu
+      HOST="${PROD_DEPLOY_HOST:-8.134.177.39}"
+      echo "prod SSH target=${HOST} (ignores project DEPLOY_HOST to avoid override)"
+      ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 "root@${HOST}" "true" \
+        || { echo "ERROR: cannot reach prod host ${HOST}:22"; exit 1; }
+      ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 "root@${HOST}" "/data/xtreme1/ops/ci-deploy/deploy-service.sh ${DEPLOY_SERVICE} '${IMAGE_REF}'"
   after_script:
     - *deploy-evidence
   artifacts:
