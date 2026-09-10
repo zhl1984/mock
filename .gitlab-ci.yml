@@ -29,6 +29,35 @@ stages:
   - deploy
 
 # MR 校验：所有目标环境共用同一套检查
+mr-protect-gitlab-ci:
+  stage: test
+  image: alpine:3.20
+  tags:
+    - build
+  script:
+    - |
+      set -eu
+      fail() { echo "ERROR: $*"; exit 1; }
+      TARGET="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
+      test -n "$TARGET" || fail "缺少 CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      apk add --no-cache git >/dev/null
+      git fetch --depth=200 origin "$TARGET"
+      if ! git diff --quiet "origin/${TARGET}" -- .gitlab-ci.yml; then
+        echo "======= .gitlab-ci.yml 保护 ======="
+        echo "合入 ${TARGET} 时禁止用源分支覆盖目标分支的 .gitlab-ci.yml。"
+        echo "请在本分支执行后重新推送："
+        echo "  git fetch origin ${TARGET}"
+        echo "  git checkout origin/${TARGET} -- .gitlab-ci.yml"
+        echo "  git commit -m \"chore: keep target ${TARGET} .gitlab-ci.yml\""
+        echo "本地合并冲突时一律：git checkout --ours .gitlab-ci.yml  （ours=目标分支）"
+        fail ".gitlab-ci.yml 与目标分支 ${TARGET} 不一致"
+      fi
+      echo "mr-protect-gitlab-ci OK: .gitlab-ci.yml matches origin/${TARGET}"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(test|master|main)$/'
+      when: on_success
+    - when: never
+
 mr-validate:
   stage: test
   image: node:22-bookworm-slim
@@ -55,7 +84,7 @@ validate-release-ci:
       BRANCH="${CI_COMMIT_BRANCH:-${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-unknown}}"
       fail() { echo "ERROR: $*"; exit 1; }
       test -s "$FILE" || fail "$FILE 不存在或为空"
-      for job in mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release; do
+      for job in mr-protect-gitlab-ci mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release; do
         grep -Eq "^${job}:" "$FILE" || fail "缺少统一 Job：${job}"
       done
       grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null || fail "缺少 dev 镜像标签"
