@@ -6,6 +6,7 @@ import {
   BellOutlined,
   QuestionCircleOutlined,
   LogoutOutlined,
+  SettingOutlined,
   UserOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
@@ -150,9 +151,11 @@ function handleUserSettingClick(): void {
         <template #overlay>
           <a-menu>
             <a-menu-item key="profile" @click="handleUserSettingClick">
+              <UserOutlined />
               {{ $t("header.user.profile") }}
             </a-menu-item>
             <a-menu-item key="account-settings" @click="handleUserSettingClick">
+              <SettingOutlined />
               {{ $t("header.user.accountSettings") }}
             </a-menu-item>
             <a-menu-divider />
