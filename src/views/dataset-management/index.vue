@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import { useDatasetStore } from "@/stores/dataset";
@@ -14,6 +15,7 @@ import {
 } from "@/views/dataset-management/utils";
 
 const { t } = useI18n();
+const router = useRouter();
 const datasetStore = useDatasetStore();
 const keyword = ref("");
 const displayRows = computed(() =>
@@ -55,9 +57,9 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   },
 ]);
 
-/** 查看数据集详情入口，详情页完成后替换为路由跳转。 */
-function handleViewDataset(): void {
-  message.info(t("datasetManagement.actions.view"));
+/** 跳转到数据集详情页，由详情页展示基本信息与样本图库。 */
+function handleViewDataset(record: DatasetDisplayRow): void {
+  void router.push({ name: "dataset-detail", params: { id: record.id } });
 }
 
 /** 创建完成后刷新数据集集合，确保新记录立即可见。 */
@@ -111,10 +113,17 @@ async function handleDatasetCreated(): Promise<void> {
             {{ record.descriptionDisplay }}
           </div> </template
         ><template v-else-if="column.key === 'actions'">
-          <a-button type="link" size="small" @click="handleViewDataset">
+          <a-button
+            type="link"
+            size="small"
+            :aria-label="
+              t('datasetManagement.actions.viewName', { name: record.name })
+            "
+            @click="handleViewDataset(record)"
+          >
             {{ t("datasetManagement.actions.view") }}
-          </a-button>
-        </template><template v-else-if="column.key === 'projectReferenceCount'">{{
+          </a-button> </template
+        ><template v-else-if="column.key === 'projectReferenceCount'">{{
           t("datasetManagement.projectReferenceCount", {
             count: record.projectReferenceCount,
           })
