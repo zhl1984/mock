@@ -37,16 +37,39 @@ const statusLabels: Record<string, string> = {
 const rows = computed(() =>
   [...props.iterations].sort((a, b) => a.roundNo - b.roundNo),
 );
+/** 汇总所有迭代的人工与模型标注数量，供预标注阶段构成图展示。 */
+const annotationSummary = computed(() => {
+  const manualCount = props.iterations.reduce(
+    (total, item) => total + toChartValue(item.manualCount),
+    0,
+  );
+  const modelCount = props.iterations.reduce(
+    (total, item) => total + toChartValue(item.preLabelCount),
+    0,
+  );
+  const total = manualCount + modelCount;
+  return {
+    manualCount,
+    modelCount,
+    manualPercent: total ? (manualCount / total) * 100 : 0,
+    modelPercent: total ? (modelCount / total) * 100 : 0,
+  };
+});
 /** 将后端可能为空或非法的数值转换为 ECharts 可插值的有限数字，避免 hover 动画报错。 */
 function toChartValue(value: number | null | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+/** 将占比格式化为紧凑的百分比文案，避免长小数破坏分段图布局。 */
+function formatPercent(value: number): string {
+  return `${value.toFixed(1)}%`;
 }
 const option = computed<EChartsOption>(() => ({
   // 图例文字高度约 18px，绘图区额外保留 4px 间距。
   grid: { left: 44, right: 48, top: 32, bottom: 28 },
   legend: {
     top: 0,
-    left: "center",
+    right: 0,
+    orient: "horizontal",
     icon: "circle",
     itemWidth: 8,
     itemHeight: 8,
@@ -58,7 +81,7 @@ const option = computed<EChartsOption>(() => ({
     backgroundColor: "rgb(0 0 0 / 65%)",
     borderWidth: 0,
     textStyle: { color: "#fff" },
-    // 准确率以百分比展示，数量序列保留原始数值格式。
+    // 当前趋势图仅展示准确率，提示内容与图表中的唯一曲线保持一致。
     formatter: (params) => {
       const items = Array.isArray(params) ? params : [params];
       return items
@@ -87,22 +110,14 @@ const option = computed<EChartsOption>(() => ({
     axisLabel: { color: "#bfbfbf" },
     axisTick: { show: false },
   },
-  yAxis: [
-    {
-      type: "value",
-      min: 0,
-      max: 100,
-      axisLabel: { color: "#bfbfbf", formatter: "{value}%" },
-      nameTextStyle: { color: "var(--dm-text)", padding: [0, 0, 0, -8] },
-      splitLine: { lineStyle: { type: "dashed" } },
-    },
-    {
-      type: "value",
-      min: 0,
-      axisLabel: { color: "#bfbfbf", formatter: "{value}" },
-      splitLine: { show: false },
-    },
-  ],
+  yAxis: {
+    type: "value",
+    min: 0,
+    max: 100,
+    axisLabel: { color: "#bfbfbf", formatter: "{value}%" },
+    nameTextStyle: { color: "var(--dm-text)", padding: [0, 0, 0, -8] },
+    splitLine: { lineStyle: { type: "dashed" } },
+  },
   series: [
     {
       type: "line",
@@ -117,24 +132,6 @@ const option = computed<EChartsOption>(() => ({
           { offset: 1, color: "rgba(47, 102, 216, 0.02)" },
         ]),
       },
-    },
-    {
-      type: "line",
-      name: t("projectManagement.detail.modelIteration.chart.manual"),
-      yAxisIndex: 1,
-      data: rows.value.map((item) => toChartValue(item.manualCount)),
-      symbolSize: 7,
-      lineStyle: { color: "#f05b5b", width: 2 },
-      itemStyle: { color: "#f05b5b" },
-    },
-    {
-      type: "line",
-      name: t("projectManagement.detail.modelIteration.chart.preLabel"),
-      yAxisIndex: 1,
-      data: rows.value.map((item) => toChartValue(item.preLabelCount)),
-      symbolSize: 7,
-      lineStyle: { color: "#22a06b", width: 2 },
-      itemStyle: { color: "#22a06b" },
     },
   ],
 }));
@@ -157,10 +154,60 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <div class="mip-content">
+      <div class="mip-top-row">
+        <section class="mip-segment-card">
+          <div class="mip-card-title font-md">
+            {{ t("projectManagement.detail.modelIteration.segmentTitle") }}
+          </div>
+          <div class="mip-segment-summary">
+            <div>
+              <strong>{{ annotationSummary.manualCount }}</strong>
+              <span>{{
+                t("projectManagement.detail.modelIteration.chart.manual")
+              }}</span>
+            </div>
+            <div>
+              <strong>{{ annotationSummary.modelCount }}</strong>
+              <span>{{
+                t("projectManagement.detail.modelIteration.chart.preLabel")
+              }}</span>
+            </div>
+          </div>
+          <div class="mip-segment-bar">
+            <div
+              class="mip-segment mip-segment--manual"
+              :style="{ width: `${annotationSummary.manualPercent}%` }"
+            />
+            <div
+              class="mip-segment mip-segment--model"
+              :style="{ width: `${annotationSummary.modelPercent}%` }"
+            />
+          </div>
+          <div class="mip-segment-labels">
+            <span>{{ formatPercent(annotationSummary.manualPercent) }}</span>
+            <span>{{ formatPercent(annotationSummary.modelPercent) }}</span>
+          </div>
+        </section>
+        <section class="mip-chart">
+          <div class="mip-chart-title font-md">
+            {{ t("projectManagement.detail.modelIteration.chartTitle") }}
+          </div>
+          <VChart
+            ref="chartRef"
+            class="mip-chart-canvas"
+            :option="option"
+            autoresize
+            @resize="handleResize"
+          />
+        </section>
+      </div>
       <div class="mip-table">
         <div v-if="rows.length" class="mip-row mip-head">
           <span>{{
             t("projectManagement.detail.modelIteration.table.round")
+          }}</span
+          ><span>{{
+            t("projectManagement.detail.modelIteration.table.stage")
           }}</span
           ><span>{{
             t("projectManagement.detail.modelIteration.table.status")
@@ -178,6 +225,9 @@ onBeforeUnmount(() => {
               round: row.roundNo,
             })
           }}</strong
+          ><span>{{
+            t("projectManagement.detail.modelIteration.table.preLabelStage")
+          }}</span
           ><span>{{ statusLabels[row.status] ?? row.status }}</span
           ><span>{{ row.accuracy == null ? "-" : `${row.accuracy}%` }}</span
           ><span>{{
@@ -188,18 +238,6 @@ onBeforeUnmount(() => {
           v-if="!rows.length"
           class="mip-empty font-base"
           :description="t('components.table.empty')"
-        />
-      </div>
-      <div class="mip-chart">
-        <div class="mip-chart-title font-md">
-          {{ t("projectManagement.detail.modelIteration.chartTitle") }}
-        </div>
-        <VChart
-          ref="chartRef"
-          class="mip-chart-canvas"
-          :option="option"
-          autoresize
-          @resize="handleResize"
         />
       </div>
     </div>
@@ -228,10 +266,73 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .mip-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 20px 10px;
+}
+.mip-top-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  padding: 12px 20px 10px;
+}
+.mip-segment-card {
+  min-width: 0;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  padding: 16px;
+}
+.mip-card-title {
+  color: var(--dm-text);
+  font-weight: 600;
+}
+.mip-segment-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 32px 0 30px;
+}
+.mip-segment-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mip-segment-summary div:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+.mip-segment-summary strong {
+  color: var(--dm-text);
+  font-size: 28px;
+  line-height: 1;
+}
+.mip-segment-summary span,
+.mip-segment-labels {
+  color: var(--dm-text-2);
+  font-size: 14px;
+}
+.mip-segment-bar {
+  display: flex;
+  width: 100%;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--dm-fill-3);
+}
+.mip-segment {
+  min-width: 0;
+  height: 100%;
+}
+.mip-segment--manual {
+  background: #2f7df6;
+}
+.mip-segment--model {
+  background: #2fb889;
+}
+.mip-segment-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
 }
 .mip-table {
   display: flex;
@@ -240,7 +341,7 @@ onBeforeUnmount(() => {
 }
 .mip-row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr 1fr;
+  grid-template-columns: 1.2fr 1fr 1.2fr 1fr 1fr;
   min-height: 48px;
   align-items: center;
   padding: 0 16px;
@@ -301,7 +402,7 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 @media (width <= 768px) {
-  .mip-content {
+  .mip-top-row {
     grid-template-columns: 1fr;
   }
 }
