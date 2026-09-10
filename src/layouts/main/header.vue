@@ -11,11 +11,10 @@ import {
 import { message } from "ant-design-vue";
 
 import { logoutApi } from "@/api/auth";
-import { clearUserRoutes, toLogin } from "@/router";
+import { toLogin } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
-import { useUserStore } from "@/stores/user";
 
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 
@@ -25,7 +24,6 @@ const props = withDefaults(
   { showBreadcrumb: true },
 );
 
-const userStore = useUserStore();
 // const themeStore = useThemeStore();
 // const { isDark } = storeToRefs(themeStore);
 const isLoggingOut = ref(false);
@@ -66,10 +64,7 @@ async function handleLogout() {
 
   try {
     await logoutApi();
-    userStore.clearSession();
     await toLogin();
-    // 先离开当前业务路由，再移除动态路由，避免当前地址瞬间失配触发路由警告。
-    clearUserRoutes();
   } catch {
     // HTTP 层已经展示请求错误，保留当前会话和页面供用户重试。
     return;
