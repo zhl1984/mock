@@ -73,6 +73,12 @@
     loading: {
       tip: "加载中...",
     },
+    imagePreview: {
+      title: "查看图片",
+      zoomOut: "缩小图片",
+      zoomIn: "放大图片",
+      fit: "适应窗口",
+    },
     table: {
       empty: "暂无数据",
       columnManager: {
@@ -103,6 +109,7 @@
       create: "创建数据集",
       archived: "查看归档数据集",
       view: "查看",
+      viewName: "查看 {name}",
       retry: "重新加载",
     },
     searchPlaceholder: "搜索名称、说明或数据集类型",
@@ -129,6 +136,27 @@
     error: {
       title: "数据集加载失败",
       description: "暂时无法获取数据集列表，请稍后重试。",
+      samplesTitle: "样本加载失败",
+      samplesDescription: "暂时无法获取数据集样本，请稍后重试。",
+    },
+    detail: {
+      loadFailed: "数据集不存在或加载失败",
+      basicInfo: "基本信息",
+      name: "数据集名称",
+      dataType: "数据类型",
+      description: "数据集说明",
+      projectReference: "项目引用",
+      itemCount: "数据单元数",
+      itemCountValue: "{count} 个",
+      status: "状态",
+      createdAt: "创建时间",
+      updatedAt: "更新时间",
+      samples: "样本图库",
+      samplesEmpty: "暂无数据",
+      thumbnailEmpty: "暂无图片",
+      sampleNo: "样本 {no}",
+      workbenchUnavailable: "标注工作台暂未开放，敬请期待",
+      back: "返回数据集列表",
     },
     create: {
       title: "创建数据集",
@@ -910,6 +938,7 @@
       projectDetail: "项目详情",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
+      datasetDetail: "数据集详情",
       dynamicForm: "动态表单",
       qualityComment: "质检评论",
     },
@@ -1071,7 +1100,7 @@
         expand: "展开详情",
         collapse: "收起详情",
         roundLabel: "第 {round} 轮",
-        segmentTitle: "预标注阶段构成",
+        segmentTitle: "人机协同",
         chartTitle: "迭代趋势",
         unit: "单位 %",
         chart: {
@@ -1633,6 +1662,9 @@
       trend: {
         title: "数据生产趋势",
         period: { day: "按日", week: "按周", month: "按月" },
+        manual: "人工完成量",
+        model: "模型完成量",
+        empty: "暂无数据",
       },
     },
     projectOverview: {
@@ -1641,6 +1673,14 @@
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
       progressTitle: "项目进度分布",
+      progressEmpty: "暂无数据",
+      progressBuckets: {
+        r0: "0–25%",
+        r25: "25–50%",
+        r50: "50–75%",
+        r75: "75–99%",
+        r100: "100%",
+      },
       total: "项目总数",
       health: { normal: "正常进行", attention: "持续关注", risk: "风险预警" },
       status: {

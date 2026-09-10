@@ -29,13 +29,14 @@ type OverviewMetric = {
 };
 type OverviewResponse = Record<OverviewKey, number>;
 
+/** 经营概览 mock 指标；接入接口前仅用于指定账号静态展示。 */
 const overviewResponse: OverviewResponse = {
-  projectTotal: 36,
-  runningProjectTotal: 18,
-  dataTotal: 15_860_000,
-  completedDataTotal: 11_240_000,
-  completionRate: 0.708,
-  modelLabelRate: 0.631,
+  projectTotal: 4,
+  runningProjectTotal: 0,
+  dataTotal: 1576,
+  completedDataTotal: 1280,
+  completionRate: 0.81,
+  modelLabelRate: 0.8,
 };
 
 const overviewMetrics: OverviewMetric[] = [
@@ -67,13 +68,13 @@ const overviewMetrics: OverviewMetric[] = [
     key: "completionRate",
     label: "整体完成率",
     icon: CheckCircleFilled,
-    format: (value) => formatPercent(value, 1),
+    format: (value) => formatPercent(value, 0),
   },
   {
     key: "modelLabelRate",
     label: "模型标注占比",
     icon: FileTextFilled,
-    format: (value) => formatPercent(value, 1),
+    format: (value) => formatPercent(value, 0),
   },
 ];
 

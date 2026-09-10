@@ -341,9 +341,14 @@ function getIssueLevel(handling: string) {
   background-color: var(--dm-bg-mask) !important;
   box-shadow: none !important;
 }
+/* 标注与质检详情共用该浮层；限制问题区高度，避免大量明细撑出当前视口。 */
 .annotation-sample-popover {
   display: grid;
   gap: 12px;
+  max-height: clamp(240px, calc(100vh - 240px), 640px);
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: #fff;
 }
 .annotation-sample-popover-title {

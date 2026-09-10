@@ -13,7 +13,11 @@ import {
 } from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import type {
+  DmFilterOption,
+  DmTableColumn,
+  DmTableQuery,
+} from "@/components/Table/types";
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
@@ -41,6 +45,7 @@ const modalMode = ref<"create" | "view">("create");
 const modalProjectCode = ref<string>();
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
+const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ProjectStatistics>({
   total: 0,
@@ -75,13 +80,13 @@ const statusFilterOptions = computed(() =>
     label: statusMap.value[value].label,
   })),
 );
-const iterationFilterOptions = computed(() => [
+const iterationFilterOptions = computed<DmFilterOption[]>(() => [
   {
-    value: true,
+    value: "true",
     label: t("projectManagement.iteration.enabled"),
   },
   {
-    value: false,
+    value: "false",
     label: t("projectManagement.iteration.disabled"),
   },
 ]);
@@ -175,6 +180,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.deadline"),
     dataIndex: "deadline",
     key: "deadline",
+    sorter: true,
     width: 120,
   },
   {
@@ -234,6 +240,32 @@ async function loadProjectList() {
 
 const selectedStatus = ref<ProjectStatus>();
 const selectedIterationEnabled = ref<boolean>();
+const displayTableData = computed(() =>
+  sortRecordsByDeadline(
+    tableData.value,
+    deadlineSortOrder.value,
+    (item) => item.deadline,
+  ),
+);
+
+/** 按截止时间对当前页记录做展示排序，空值始终排在末尾。 */
+function sortRecordsByDeadline<T>(
+  records: T[],
+  order: "ascend" | "descend" | undefined,
+  getDeadline: (item: T) => string | null | undefined,
+): T[] {
+  if (!order) return records;
+  const direction = order === "ascend" ? 1 : -1;
+  return [...records].sort((left, right) => {
+    const leftDeadline = getDeadline(left);
+    const rightDeadline = getDeadline(right);
+    // 空截止时间无法比较，统一沉底以免打乱有效日期顺序。
+    if (!leftDeadline && !rightDeadline) return 0;
+    if (!leftDeadline) return 1;
+    if (!rightDeadline) return -1;
+    return (Date.parse(leftDeadline) - Date.parse(rightDeadline)) * direction;
+  });
+}
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
@@ -275,18 +307,32 @@ function handleTableFilter(payload: DmTableQuery) {
     typeof statusValue === "string" && statusValue in statusMap.value
       ? (statusValue as ProjectStatus)
       : undefined;
+  // 枚举筛选项只能使用 SelectValue，布尔条件用 "true"/"false" 往返转换。
   const nextIterationEnabled =
-    typeof iterationValue === "boolean" ? iterationValue : undefined;
+    iterationValue === "true"
+      ? true
+      : iterationValue === "false"
+        ? false
+        : undefined;
+  const nextSortOrder =
+    payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
   const filterChanged =
     nextStatus !== selectedStatus.value ||
     nextIterationEnabled !== selectedIterationEnabled.value;
   selectedStatus.value = nextStatus;
   selectedIterationEnabled.value = nextIterationEnabled;
+  deadlineSortOrder.value = nextSortOrder;
   if (!payload.pagination) return;
-  pagination.current = payload.pagination.current ?? 1;
-  pagination.pageSize = payload.pagination.pageSize ?? 10;
-  if (filterChanged) pagination.current = 1;
-  void loadProjectList();
+  const nextPage = payload.pagination.current ?? 1;
+  const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
+  const pageChanged =
+    nextPage !== pagination.current || nextPageSize !== pagination.pageSize;
+  pagination.current = filterChanged ? 1 : nextPage;
+  pagination.pageSize = nextPageSize;
+  // 仅排序时不重新请求，避免覆盖当前页展示排序。
+  if (filterChanged || pageChanged) {
+    void loadProjectList();
+  }
 }
 /** 打开新建项目弹窗。 */
 function handleCreateProject() {
@@ -352,7 +398,7 @@ onMounted(initializePage);
         row-key="projectId"
         :table-title="t('projectManagement.table.title')"
         :columns="columns"
-        :data-source="tableData"
+        :data-source="displayTableData"
         mode="service"
         :loading="loading"
         :scroll="{ x: 1220 }"

@@ -148,6 +148,19 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/dataset-management/:id",
+    name: "dataset-detail",
+    component: () => import("@/views/dataset-management/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      // 详情页沿用列表页的权限键，否则动态注册时无法从菜单树匹配到该路由。
+      permissionKeys: ["dataset-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.datasetDetail",
+    },
+  },
+  {
     path: "/development-config",
     name: "development-config",
     component: developmentConfigComponent,
@@ -314,7 +327,7 @@ const businessRoutes: RouteRecordRaw[] = [
       contentClass: "",
       menu: true,
       showPath: false,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.sceneDashboard",
       groupKey: "navigation.groups.configuration",
@@ -332,7 +345,7 @@ const businessRoutes: RouteRecordRaw[] = [
       contentClass: "",
       menu: true,
       showPath: false,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.executiveDashboard",
       groupKey: "navigation.groups.overview",
