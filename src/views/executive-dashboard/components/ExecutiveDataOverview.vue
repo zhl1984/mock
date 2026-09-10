@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import {
   ClockCircleFilled,
   TrophyFilled,
@@ -7,6 +7,7 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatAutoUnit, formatPercent } from "@/utils/format";
+import ProductionTrendChart from "./ProductionTrendChart.vue";
 
 const props = defineProps<{ showStaticData: boolean }>();
 
@@ -17,10 +18,11 @@ type Metric = {
   icon: Component;
   format: (value: number) => string;
 };
+/** SALT 效率 mock 指标，按业务约定保留一位小数百分比。 */
 const response: Record<MetricKey, number> = {
-  manualSavingRate: 0.392,
-  cycleReductionRate: 0.287,
-  modelTargetRate: 0.854,
+  manualSavingRate: 0.423,
+  cycleReductionRate: 0.312,
+  modelTargetRate: 0.737,
 };
 const metrics: Metric[] = [
   {
@@ -49,9 +51,8 @@ const items = computed(() =>
     displayValue: m.format(props.showStaticData ? response[m.key] : 0),
   })),
 );
-const trendPeriod = ref("day");
-const trendOptions = ["day", "week", "month"];
-const composition = { manual: 4_148_000, model: 7_092_000, pending: 4_620_000 };
+/** 全局数据生产构成 mock：人工最终量、模型最终量与剩余量。 */
+const composition = { manual: 96, model: 1_200, pending: 200 };
 const displayedComposition = computed(() =>
   props.showStaticData ? composition : { manual: 0, model: 0, pending: 0 },
 );
@@ -104,14 +105,16 @@ const percent = (value: number) =>
         </div>
         <div class="edo-composition-values">
           <div>
-            <strong>{{ formatAutoUnit(displayedComposition.manual, 1) }}</strong
-            ><span>{{
+            <strong>{{
+              formatAutoUnit(displayedComposition.manual, 0)
+            }}</strong>
+            <span>{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ formatAutoUnit(displayedComposition.model, 1) }}</strong
-            ><span>{{
+            <strong>{{ formatAutoUnit(displayedComposition.model, 0) }}</strong>
+            <span>{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
           </div>
@@ -142,35 +145,10 @@ const percent = (value: number) =>
           ><span>{{ percent(displayedComposition.pending) }}</span>
         </div>
       </div>
-      <div class="edo-card edo-trend">
-        <div class="edo-trend-head">
-          <h3>{{ $t("executiveDashboard.dataOverview.trend.title") }}</h3>
-          <a-segmented
-            v-model:value="trendPeriod"
-            :options="
-              trendOptions.map((value) => ({
-                label: $t(
-                  `executiveDashboard.dataOverview.trend.period.${value}`,
-                ),
-                value,
-              }))
-            "
-          />
-        </div>
-        <div class="edo-chart-placeholder">
-          <div
-            v-for="(value, index) in (showStaticData
-              ? [120, 160, 210, 260, 305, 345, 380]
-              : [0, 0, 0, 0, 0, 0, 0]
-            ).map((item) => item * 0.6)"
-            :key="index"
-            class="edo-bar"
-            :style="{ height: `${value}px` }"
-          >
-            <i :style="{ height: `${value * 0.4}px` }" />
-          </div>
-        </div>
-      </div>
+      <ProductionTrendChart
+        class="edo-card"
+        :show-static-data="showStaticData"
+      />
     </div>
   </section>
 </template>
@@ -290,33 +268,6 @@ const percent = (value: number) =>
   background: #1677ff;
 }
 .edo-progress i + i {
-  background: #2dbb83;
-}
-.edo-trend-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.edo-chart-placeholder {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  height: 260px;
-  padding-top: 20px;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-.edo-bar {
-  width: 28px;
-  position: relative;
-  background: #1677ff;
-  border-radius: 3px 3px 0 0;
-}
-.edo-bar i {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: block;
   background: #2dbb83;
 }
 @media (max-width: 900px) {

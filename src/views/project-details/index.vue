@@ -11,7 +11,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import { getProjectDetailApi, type ProjectDetail } from "@/api/project";
 import { formatDate } from "@/utils/format";
 import { getAnnotationTaskListApi } from "@/api/annotation-task";
@@ -38,6 +38,8 @@ const failed = ref(false);
 const iterations = ref<ProjectIteration[]>([]);
 const reassignOpen = ref(false);
 const reassignTask = ref<ProjectTask>();
+const selectedStatus = ref<ProjectTaskStatus>();
+const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const statusMap: Record<
   ProjectTaskStatus,
@@ -67,6 +69,27 @@ function getTaskStatus(status: unknown) {
   }
   return { label: "--", className: "" };
 }
+/** 任务状态筛选选项与顶部状态卡片使用同一套文案。 */
+const statusFilterOptions = computed(() =>
+  (Object.keys(statusMap) as ProjectTaskStatus[]).map((value) => ({
+    value,
+    label: statusMap[value].label,
+  })),
+);
+/** 按当前页截止时间排序后的任务列表，空值沉底。 */
+const displayTasks = computed(() => {
+  const records = [...tasks.value];
+  if (!deadlineSortOrder.value) return records;
+  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
+  return records.sort((left, right) => {
+    if (!left.deadlineAt && !right.deadlineAt) return 0;
+    if (!left.deadlineAt) return 1;
+    if (!right.deadlineAt) return -1;
+    return (
+      (Date.parse(left.deadlineAt) - Date.parse(right.deadlineAt)) * direction
+    );
+  });
+});
 const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
   {
     title: t("projectManagement.detail.table.name"),
@@ -81,6 +104,11 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 140,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: statusFilterOptions.value,
+    },
   },
   {
     title: t("projectManagement.detail.table.assignee"),
@@ -106,6 +134,7 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
     title: t("projectManagement.detail.table.deadlineAt"),
     dataIndex: "deadlineAt",
     key: "deadlineAt",
+    sorter: true,
     width: 160,
   },
   {
@@ -155,6 +184,7 @@ async function loadPage() {
         keyword: keyword.value,
         page: pagination.current,
         pageSize: pagination.pageSize,
+        status: selectedStatus.value ?? "all",
       }),
       // 项目关闭模型迭代时不请求无效的迭代轮次数据。
       project.iterationEnabled
@@ -184,16 +214,38 @@ function handleSearch() {
   pagination.current = 1;
   void loadPage();
 }
-/** 任务表格分页变化。 */
-function handleFilter(payload: {
-  action?: string;
-  pagination?: { current?: number; pageSize?: number };
-}) {
-  if (payload.action === "paginate" && payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
+/** 响应任务列表的状态筛选、截止时间排序和分页。 */
+function handleFilter(payload: DmTableQuery) {
+  const nextStatus = parseTaskStatusFilter(payload.filters.status);
+  const nextSortOrder =
+    payload.sorter?.field === "deadlineAt" ? payload.sorter.order : undefined;
+  const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
+  const statusChanged = nextStatus !== selectedStatus.value;
+  const pageSizeChanged = nextPageSize !== pagination.pageSize;
+  selectedStatus.value = nextStatus;
+  deadlineSortOrder.value = nextSortOrder;
+  pagination.pageSize = nextPageSize;
+  if (statusChanged || pageSizeChanged) {
+    pagination.current = 1;
+    void loadPage();
+    return;
+  }
+  const nextPage = payload.pagination.current ?? 1;
+  if (nextPage !== pagination.current) {
+    pagination.current = nextPage;
     void loadPage();
   }
+}
+
+/** 将状态筛选值收窄为项目任务支持的单个状态。 */
+function parseTaskStatusFilter(value: unknown): ProjectTaskStatus | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return candidate === "annotating" ||
+    candidate === "qualityChecking" ||
+    candidate === "reworking" ||
+    candidate === "completed"
+    ? candidate
+    : undefined;
 }
 /** 重新指派占位操作。 */
 function handleReassign(task: ProjectTask) {
@@ -205,6 +257,8 @@ function handleBack() {
 }
 watch(projectCode, () => {
   pagination.current = 1;
+  selectedStatus.value = undefined;
+  deadlineSortOrder.value = undefined;
   void loadPage();
 });
 onMounted(() => void loadPage());
@@ -246,7 +300,7 @@ onMounted(() => void loadPage());
           row-key="id"
           :table-title="t('projectManagement.detail.table.title')"
           :columns="columns"
-          :data-source="tasks"
+          :data-source="displayTasks"
           mode="service"
           :loading="loading"
           :pagination="pagination"

@@ -26,9 +26,10 @@ const loading = ref(false);
 const searchInput = ref("");
 const keyword = ref("");
 const status = ref<QualityTaskStatus | "all">("all");
-const tableData = ref<QualityTask[]>([]);
+const tasks = ref<QualityTask[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const selectedStatus = ref<QualityTaskStatus>();
+const deadlineSortOrder = ref<"ascend" | "descend">();
 const stats = ref<QualityTaskStatistics>({
   total: 0,
   qualityChecking: 0,
@@ -106,6 +107,7 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     title: t("qualityTask.table.deadline"),
     dataIndex: "deadlineAt",
     key: "deadlineAt",
+    sorter: true,
     width: 180,
   },
   {
@@ -116,6 +118,20 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     fixed: "right",
   },
 ]);
+/** 按当前页截止时间排序后的质检任务列表，空值沉底。 */
+const tableData = computed(() => {
+  const records = [...tasks.value];
+  if (!deadlineSortOrder.value) return records;
+  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
+  return records.sort((left, right) => {
+    if (!left.deadlineAt && !right.deadlineAt) return 0;
+    if (!left.deadlineAt) return 1;
+    if (!right.deadlineAt) return -1;
+    return (
+      (Date.parse(left.deadlineAt) - Date.parse(right.deadlineAt)) * direction
+    );
+  });
+});
 const statusLabels = computed<Record<QualityTaskStatus, string>>(() => ({
   qualityChecking: t("qualityTask.status.qualityChecking"),
   reworking: t("qualityTask.status.reworking"),
@@ -137,7 +153,7 @@ async function loadList() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
-    tableData.value = result.list;
+    tasks.value = result.list;
     pagination.total = result.total;
     stats.value = result.statistics;
   } catch (error) {
@@ -158,7 +174,7 @@ function handleSearch() {
   pagination.current = 1;
   void loadList();
 }
-/** 处理服务端分页变化。 */
+/** 响应服务端表格的状态筛选、截止时间排序和分页。 */
 function handleTableFilter(query: DmTableQuery) {
   const candidate = Array.isArray(query.filters.status)
     ? query.filters.status[0]
@@ -172,7 +188,10 @@ function handleTableFilter(query: DmTableQuery) {
   const nextPageSize = query.pagination.pageSize ?? pagination.pageSize;
   const statusChanged = nextStatus !== selectedStatus.value;
   const pageSizeChanged = nextPageSize !== pagination.pageSize;
+  const nextSortOrder =
+    query.sorter?.field === "deadlineAt" ? query.sorter.order : undefined;
   selectedStatus.value = nextStatus;
+  deadlineSortOrder.value = nextSortOrder;
   status.value = nextStatus ?? "all";
   pagination.pageSize = nextPageSize;
   if (statusChanged || pageSizeChanged) {
