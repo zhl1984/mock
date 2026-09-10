@@ -115,6 +115,7 @@
       samples: "样本",
       status: "状态",
       detail: "详情",
+      actions: "操作",
     },
     status: {
       success: "成功",
@@ -1416,7 +1417,7 @@
       eyebrow: "标注任务详情",
       loadFailed: "任务详情不存在或加载失败",
       basicInfo: "基本信息",
-      taskCode: "任务编号",
+      taskCode: "项目编号",
       batch: "批次",
       operator: "负责人",
       sampleQuantity: "样本数量",
