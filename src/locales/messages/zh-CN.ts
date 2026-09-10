@@ -1071,7 +1071,7 @@
         expand: "展开详情",
         collapse: "收起详情",
         roundLabel: "第 {round} 轮",
-        segmentTitle: "预标注阶段构成",
+        segmentTitle: "人机协同",
         chartTitle: "迭代趋势",
         unit: "单位 %",
         chart: {

@@ -68,7 +68,7 @@ const option = computed<EChartsOption>(() => ({
   grid: { left: 44, right: 48, top: 32, bottom: 28 },
   legend: {
     top: 0,
-    right: 0,
+    right: 42,
     orient: "horizontal",
     icon: "circle",
     itemWidth: 8,
@@ -107,6 +107,8 @@ const option = computed<EChartsOption>(() => ({
     ),
     // 使用显式百分比控制两端留白，避免 boolean 模式产生过大的半类目间距。
     boundaryGap: ["2%", "2%"],
+    // X 轴线使用设计边框浅灰色，避免默认深色轴线压过折线。
+    axisLine: { lineStyle: { color: "#d9d9d9" } },
     axisLabel: { color: "#bfbfbf" },
     axisTick: { show: false },
   },
@@ -202,7 +204,7 @@ onBeforeUnmount(() => {
         </section>
       </div>
       <div class="mip-table">
-        <div v-if="rows.length" class="mip-row mip-head">
+        <div class="mip-row mip-head">
           <span>{{
             t("projectManagement.detail.modelIteration.table.round")
           }}</span
@@ -234,6 +236,7 @@ onBeforeUnmount(() => {
             row.accuracyDelta == null ? "-" : `+${row.accuracyDelta}%`
           }}</span>
         </div>
+        <!-- 无迭代数据时仍保留表头，空态只替换表体行。 -->
         <a-empty
           v-if="!rows.length"
           class="mip-empty font-base"
@@ -290,7 +293,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  margin: 32px 0 30px;
+  margin: 78px 0 30px;
 }
 .mip-segment-summary div {
   display: flex;
@@ -303,7 +306,8 @@ onBeforeUnmount(() => {
 }
 .mip-segment-summary strong {
   color: var(--dm-text);
-  font-size: 28px;
+  font-size: 0.28rem;
+  font-weight: 400;
   line-height: 1;
 }
 .mip-segment-summary span,
@@ -336,8 +340,8 @@ onBeforeUnmount(() => {
 }
 .mip-table {
   display: flex;
-  min-height: 210px;
   flex-direction: column;
+  padding-bottom: 20px;
 }
 .mip-row {
   display: grid;
@@ -379,7 +383,10 @@ onBeforeUnmount(() => {
   align-items: center;
   flex-direction: column;
   justify-content: center;
+  /* 空态位于表头下方，保留基本高度避免贴死表头。 */
+  min-height: 160px;
   margin: 0;
+  padding: 24px 0;
 }
 .mip-empty :deep(.ant-empty-description) {
   color: var(--dm-text-2);

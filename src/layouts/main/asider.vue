@@ -407,7 +407,7 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
-  margin: 0 5px 0 12px;
+  margin: 0 6px 0 6px;
   align-items: center;
   justify-content: center;
 }
