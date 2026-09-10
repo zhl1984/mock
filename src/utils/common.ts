@@ -81,12 +81,12 @@ export function goToScenarioWorkbench(
     if (mode) url.searchParams.set("mode", mode);
   } else {
     // 先跳到原型图
-    window.open(
-      "http://112.124.57.152:8999/chest-ct?StudyInstanceUIDs=1.3.12.2.1107.5.1.4.60175.30000008042114404745300000010",
-      "_blank",
-      "noopener,noreferrer",
-    );
-    return;
+    // window.open(
+    //   "http://112.124.57.152:8999/chest-ct?StudyInstanceUIDs=1.3.12.2.1107.5.1.4.60175.30000008042114404745300000010",
+    //   "_blank",
+    //   "noopener,noreferrer",
+    // );
+    // return;
     url.searchParams.set("taskId", String(params.taskId));
     url.searchParams.set("itemId", String(params.itemId));
     const StudyInstanceUIDsList = [
