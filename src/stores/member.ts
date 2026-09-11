@@ -7,10 +7,13 @@ import {
   type MemberRecordDto,
   type WorkGroupDto,
 } from "@/api/member-management";
+import { deepFilter } from "@/utils/tree";
 
 type LoadStatus = "uninitialized" | "loading" | "initialized";
 
 export interface MemberTreeMemberNode {
+  /** 叶子节点不挂子树；字段仅用于满足树工具对 children 的类型约束。 */
+  children?: readonly MemberTreeNode[];
   key: number;
   label: string;
   member: MemberRecordDto;
@@ -28,6 +31,10 @@ export interface MemberTreeGroupNode {
 export type MemberTreeNode = MemberTreeGroupNode | MemberTreeMemberNode;
 
 const PAGE_SIZE = 10000;
+/** 标注员角色 ID，与成员管理角色映射保持一致。 */
+const ANNOTATOR_ROLE_ID = 3;
+/** 质检员角色 ID，与成员管理角色映射保持一致。 */
+const QUALITY_ROLE_ID = 4;
 
 /**
  * 按成员记录中的分组 ID 组合分组与成员树。
@@ -75,10 +82,32 @@ export function buildMemberTree(
   return [...nodes, ...unassignedMembers];
 }
 
+/**
+ * 基于完整成员树生成角色选择树。
+ * 过滤条件按 deepFilter 保留规则实现：先剔除不满足角色的成员节点，再去掉没有剩余成员的分组。
+ * @param tree 完整分组-成员关系树。
+ * @param keepMember 成员节点是否保留；标注树排除 roleId !== 3，质检树排除 roleId !== 4。
+ */
+export function filterMemberTree(
+  tree: readonly MemberTreeNode[],
+  keepMember: (node: MemberTreeMemberNode) => boolean,
+): MemberTreeNode[] {
+  return deepFilter<MemberTreeNode>(tree, (node) => {
+    if (node.nodeType === "member") {
+      return keepMember(node);
+    }
+
+    // 分组在成员过滤后若已无叶子，则不再进入选择树。
+    return (node.children?.length ?? 0) > 0;
+  });
+}
+
 export const useMemberStore = defineStore("member", () => {
   const members = shallowRef<MemberRecordDto[]>([]);
   const groups = shallowRef<WorkGroupDto[]>([]);
   const tree = shallowRef<MemberTreeNode[]>([]);
+  const annotatorTree = shallowRef<MemberTreeNode[]>([]);
+  const qualityTree = shallowRef<MemberTreeNode[]>([]);
   const status = ref<LoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
 
@@ -97,9 +126,19 @@ export const useMemberStore = defineStore("member", () => {
         const nextGroups = groupResult ?? [];
 
         // 同一批接口结果整体替换原始集合和关系树，保证调用方读取一致快照。
+        const nextTree = buildMemberTree(nextMembers, nextGroups);
         members.value = nextMembers;
         groups.value = nextGroups;
-        tree.value = buildMemberTree(nextMembers, nextGroups);
+        tree.value = nextTree;
+        // 标注树剔除 member && roleId !== 3；质检树剔除 member && roleId !== 4。
+        annotatorTree.value = filterMemberTree(
+          nextTree,
+          (node) => node.member.roleId === ANNOTATOR_ROLE_ID,
+        );
+        qualityTree.value = filterMemberTree(
+          nextTree,
+          (node) => node.member.roleId === QUALITY_ROLE_ID,
+        );
         status.value = "initialized";
       })
       .catch((error: unknown) => {
@@ -113,7 +152,7 @@ export const useMemberStore = defineStore("member", () => {
     return loadingPromise;
   }
 
-  /** CRUD 成功后整体刷新成员、分组和关系树，确保调用方数据一致。 */
+  /** CRUD 成功后整体刷新成员、分组、完整树和角色选择树，确保调用方数据一致。 */
   async function refresh(): Promise<void> {
     status.value = "uninitialized";
     await initialize();
@@ -125,6 +164,8 @@ export const useMemberStore = defineStore("member", () => {
     members,
     groups,
     tree,
+    annotatorTree,
+    qualityTree,
     status: readonly(status),
     initialize,
     refresh,

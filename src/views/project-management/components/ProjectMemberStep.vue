@@ -3,11 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { message } from "ant-design-vue";
 import { AuditOutlined, FormOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
-import {
-  getWorkGroupListApi,
-  type WorkGroupDto,
-} from "@/api/member-management";
 import { getQualityPlanDetailApi, type QualityPlan } from "@/api/quality-plan";
+import { useMemberStore, type MemberTreeNode } from "@/stores/member";
 import { useScenarioStore } from "@/stores/scenario";
 import type {
   ProjectFormDraft,
@@ -15,16 +12,23 @@ import type {
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
+
+type MemberSelectTreeNode = {
+  children?: MemberSelectTreeNode[];
+  disableCheckbox?: boolean;
+  key: number | string;
+  title: string;
+};
+
 const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectMemberForm;
   draft: ProjectFormDraft;
 }>();
 const { t } = useI18n();
+const memberStore = useMemberStore();
 const scenarioStore = useScenarioStore();
 const loading = ref(false);
-const annotationGroups = ref<WorkGroupDto[]>([]);
-const qualityGroups = ref<WorkGroupDto[]>([]);
 const qualityPlan = ref<QualityPlan | null>(null);
 const activeFlow = ref("annotator");
 const form = reactive({
@@ -62,20 +66,30 @@ const activeIds = computed<Array<string | number>>({
         memberIds;
   },
 });
-const activeGroups = computed(() =>
-  activeFlow.value === "annotator"
-    ? annotationGroups.value
-    : qualityGroups.value,
-);
+/** 将成员 Store 树转成 a-tree 数据，分组 key 加前缀避免与成员 ID 冲突。 */
+function toSelectTreeData(nodes: MemberTreeNode[]): MemberSelectTreeNode[] {
+  return nodes.map((node) => {
+    if (node.nodeType === "group") {
+      return {
+        children: toSelectTreeData(node.children),
+        disableCheckbox: true,
+        key: `group-${node.key}`,
+        title: node.label,
+      };
+    }
+
+    return {
+      key: node.key,
+      title: node.label,
+    };
+  });
+}
 const treeData = computed(() =>
-  activeGroups.value.map((group) => ({
-    key: `group-${group.id}`,
-    title: group.groupName,
-    children: group.members.map((member) => ({
-      key: member.id,
-      title: member.userName,
-    })),
-  })),
+  toSelectTreeData(
+    activeFlow.value === "annotator"
+      ? memberStore.annotatorTree
+      : memberStore.qualityTree,
+  ),
 );
 const qualitySelectedCount = computed(() =>
   Object.values(form.qualityUserIds).reduce(
@@ -97,30 +111,25 @@ const summaryLevels = computed(() =>
     count: form.qualityUserIds[String(level.levelOrder)]?.length ?? 0,
   })),
 );
-/** 加载标注、质检工作组，并按当前场景查询质量方案详情。 */
+/** 等待成员选择树就绪，并按当前场景查询质量方案详情。 */
 async function loadMemberContext(): Promise<void> {
   loading.value = true;
   try {
     const scene = scenarioStore.scenarios.find(
       (item) => item.sceneId === props.draft.scene.sceneId,
     );
-    const [annotation, quality, plan] = await Promise.all([
-      getWorkGroupListApi({ groupType: "ANNOTATION" }),
-      getWorkGroupListApi({ groupType: "QUALITY" }),
+    const [, plan] = await Promise.all([
+      memberStore.initialize(),
       scene?.qualityPlanId
         ? getQualityPlanDetailApi(scene.qualityPlanId)
         : Promise.resolve(null),
     ]);
-    annotationGroups.value = annotation ?? [];
-    qualityGroups.value = quality ?? [];
     qualityPlan.value = plan;
     qualityPlan.value?.levels.forEach((level) => {
       const key = String(level.levelOrder);
       form.qualityUserIds[key] ??= [];
     });
   } catch {
-    annotationGroups.value = [];
-    qualityGroups.value = [];
     qualityPlan.value = null;
     message.error(t("projectManagement.modal.members.loadFailed"));
   } finally {
