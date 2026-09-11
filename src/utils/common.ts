@@ -81,26 +81,27 @@ export function goToScenarioWorkbench(
     if (mode) url.searchParams.set("mode", mode);
   } else {
     // 先跳到原型图
-    window.open(
-      "http://112.124.57.152:8999/chest-ct?StudyInstanceUIDs=1.3.12.2.1107.5.1.4.60175.30000008042114404745300000010",
-      "_blank",
-      "noopener,noreferrer",
-    );
-    return;
+    // window.open(
+    //   "http://112.124.57.152:8999/chest-ct?StudyInstanceUIDs=1.3.12.2.1107.5.1.4.60175.30000008042114404745300000010",
+    //   "_blank",
+    //   "noopener,noreferrer",
+    // );
+    // return;
     url.searchParams.set("taskId", String(params.taskId));
     url.searchParams.set("itemId", String(params.itemId));
-    const StudyInstanceUIDsList = [
-      "1.2.840.113820.106.2873.120260506084229210",
-      "1.2.840.113820.106.2616.120260611113313667",
-      "1.2.840.113820.106.2616.120250810085336067",
-      "1.2.840.113619.2.334.3.2831194113.531.1774049871.173",
-      "1.2.840.113704.1.111.10224.1785547841.1",
-    ];
+    // const StudyInstanceUIDsList = [
+    //   "1.2.840.113820.106.2873.120260506084229210",
+    //   "1.2.840.113820.106.2616.120260611113313667",
+    //   "1.2.840.113820.106.2616.120250810085336067",
+    //   "1.2.840.113619.2.334.3.2831194113.531.1774049871.173",
+    //   "1.2.840.113704.1.111.10224.1785547841.1",
+    // ];
     url.searchParams.set(
       "StudyInstanceUIDs",
-      StudyInstanceUIDsList[
-        Number(params.itemId || 0) % StudyInstanceUIDsList.length
-      ],
+      "1.2.840.113820.106.2616.120260611113313667",
+      // StudyInstanceUIDsList[
+      //   Number(params.itemId || 0) % StudyInstanceUIDsList.length
+      // ],
     );
   }
 

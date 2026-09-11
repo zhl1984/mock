@@ -12,7 +12,7 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
 import VChart from "vue-echarts";
-import type { ProjectIteration } from "@/api/project";
+import type { IterationStatus, ProjectIteration } from "@/api/project";
 
 use([
   LineChart,
@@ -24,14 +24,22 @@ use([
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
 const chartRef = ref<InstanceType<typeof VChart>>();
-const statusLabels: Record<string, string> = {
-  COMPLETED: t("projectManagement.detail.modelIteration.status.completed"),
+/** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
+const statusLabels: Record<IterationStatus, string> = {
+  NOT_STARTED: t("projectManagement.detail.modelIteration.status.notStarted"),
+  SELECTING: t("projectManagement.detail.modelIteration.status.selecting"),
+  PRE_LABELING: t("projectManagement.detail.modelIteration.status.preLabeling"),
   MANUAL_REVIEWING: t(
     "projectManagement.detail.modelIteration.status.manualReviewing",
+  ),
+  TRAINING: t("projectManagement.detail.modelIteration.status.training"),
+  VERSION_CONFIRMING: t(
+    "projectManagement.detail.modelIteration.status.versionConfirming",
   ),
   FULL_PRE_LABELING: t(
     "projectManagement.detail.modelIteration.status.fullPreLabeling",
   ),
+  COMPLETED: t("projectManagement.detail.modelIteration.status.completed"),
   FAILED: t("projectManagement.detail.modelIteration.status.failed"),
 };
 const rows = computed(() =>
@@ -58,6 +66,10 @@ const annotationSummary = computed(() => {
 /** 将后端可能为空或非法的数值转换为 ECharts 可插值的有限数字，避免 hover 动画报错。 */
 function toChartValue(value: number | null | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+/** 准确率缺失时保留 null，配合折线 disconnect 避免把空值连成 0。 */
+function toAccuracyPoint(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 /** 将占比格式化为紧凑的百分比文案，避免长小数破坏分段图布局。 */
 function formatPercent(value: number): string {
@@ -87,6 +99,10 @@ const option = computed<EChartsOption>(() => ({
       return items
         .map((item) => {
           const value = Array.isArray(item.value) ? item.value[1] : item.value;
+          // 空准确率不拼接百分号，避免 tooltip 出现 null%。
+          if (value == null || value === "-") {
+            return `${item.marker ?? ""}${item.seriesName}: -`;
+          }
           const suffix =
             item.seriesName ===
             t("projectManagement.detail.modelIteration.chart.accuracy")
@@ -124,7 +140,9 @@ const option = computed<EChartsOption>(() => ({
     {
       type: "line",
       name: t("projectManagement.detail.modelIteration.chart.accuracy"),
-      data: rows.value.map((item) => toChartValue(item.accuracy)),
+      data: rows.value.map((item) => toAccuracyPoint(item.accuracy)),
+      // 空点（含末尾 null）断开折线，避免与上一轮有效准确率相连。
+      connectNulls: false,
       symbolSize: 7,
       lineStyle: { color: "#2f66d8", width: 2 },
       itemStyle: { color: "#2f66d8" },

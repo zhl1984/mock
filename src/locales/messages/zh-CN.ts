@@ -1118,9 +1118,14 @@
           delta: "较上轮提升",
         },
         status: {
-          completed: "已完成",
-          manualReviewing: "待人工复核",
+          notStarted: "待开始",
+          selecting: "选样中",
+          preLabeling: "可迭代预标注中",
+          manualReviewing: "人工复核",
+          training: "训练中",
+          versionConfirming: "版本确认",
           fullPreLabeling: "全量预标注",
+          completed: "已完成",
           failed: "失败",
         },
       },
@@ -1651,7 +1656,7 @@
       metrics: {
         manualSavingRate: "人工节省率",
         cycleReductionRate: "周期缩短率",
-        modelTargetRate: "模型达标项目率",
+        modelTargetRate: "模型准确率",
       },
       composition: {
         title: "全局数据生产构成",

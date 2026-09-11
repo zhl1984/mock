@@ -20,9 +20,9 @@ type Metric = {
 };
 /** SALT 效率 mock 指标，按业务约定保留一位小数百分比。 */
 const response: Record<MetricKey, number> = {
-  manualSavingRate: 0.423,
-  cycleReductionRate: 0.312,
-  modelTargetRate: 0.737,
+  manualSavingRate: 0.628,
+  cycleReductionRate: 0.562,
+  modelTargetRate: 0.859,
 };
 const metrics: Metric[] = [
   {

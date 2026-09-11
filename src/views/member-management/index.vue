@@ -11,10 +11,10 @@ import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
 import { createMemberApi, type MemberRecordDto } from "@/api/member-management";
 import type { MemberForm } from "./components/MemberModal.vue";
 import { type MemberRecord, type RoleKey } from "./data";
-import { useMemberManagementStore } from "@/stores/member-management.ts";
+import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
-const store = useMemberManagementStore();
+const store = useMemberStore();
 const loading = computed(() => store.status === "loading");
 const keyword = ref("");
 const data = computed(() => store.members);
@@ -63,7 +63,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
   {
     title: t("memberManagement.columns.role"),
-    dataIndex: "roleName",
+    dataIndex: "roleId",
     key: "role",
     width: 120,
     dmFilter: {
@@ -74,7 +74,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
   {
     title: t("memberManagement.columns.group"),
-    dataIndex: "workGroupName",
+    dataIndex: "workGroupId",
     key: "group",
     width: 160,
     dmFilter: {
@@ -106,9 +106,13 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
 ]);
 
 /** 确保成员和分组集合已由共享 Store 加载。 */
-async function load(): Promise<void> { await store.initialize(); }
+async function load(): Promise<void> {
+  await store.initialize();
+}
 
-onMounted(() => { void load(); });
+onMounted(() => {
+  void load();
+});
 
 /** 从共享 Store 生成分组筛选项，避免重复请求分组接口。 */
 const groupFilterOptions = computed<DmFilterOption[]>(() =>
@@ -116,7 +120,9 @@ const groupFilterOptions = computed<DmFilterOption[]>(() =>
 );
 
 /** 搜索条件变化时回到第一页，由表格在前端完成分页。 */
-function search(): void { pagination.current = 1; }
+function search(): void {
+  pagination.current = 1;
+}
 
 /** 打开新增成员弹窗。 */
 function handleOpenMemberModal(): void {
@@ -143,9 +149,11 @@ async function handleSubmitMember(form: MemberForm): Promise<void> {
       // 手机号不是必填项，留空时省略请求字段，避免触发后端手机号格式校验。
       ...(phone ? { phone } : {}),
     });
+    // initialize 不会重复加载已初始化的 Store；创建后必须强制刷新才能立即显示新成员。
+    await store.refresh();
+    pagination.current = 1;
     message.success(t("memberManagement.feedback.memberCreated"));
     memberModalOpen.value = false;
-    void load();
   } catch (error: unknown) {
     message.error(
       error instanceof Error
