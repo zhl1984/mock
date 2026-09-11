@@ -61,11 +61,13 @@ describe("ImagePreview", () => {
     const wrap = document.body.querySelector<HTMLDivElement>(".ip-image-wrap");
     const actions =
       document.body.querySelectorAll<HTMLButtonElement>(".ip-action");
-    const zoomIn = actions[1];
+    const zoomIn = actions[0];
     const fit = actions[2];
     expect(image).not.toBeNull();
     expect(wrap).not.toBeNull();
     expect(actions).toHaveLength(3);
+    expect(actions[0]?.getAttribute("aria-label")).toBe("放大图片");
+    expect(actions[1]?.getAttribute("aria-label")).toBe("缩小图片");
 
     Object.defineProperties(image as HTMLImageElement, {
       clientWidth: { configurable: true, value: 800 },

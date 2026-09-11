@@ -11,10 +11,10 @@ import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
 import { createMemberApi, type MemberRecordDto } from "@/api/member-management";
 import type { MemberForm } from "./components/MemberModal.vue";
 import { type MemberRecord, type RoleKey } from "./data";
-import { useMemberManagementStore } from "@/stores/member-management.ts";
+import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
-const store = useMemberManagementStore();
+const store = useMemberStore();
 const loading = computed(() => store.status === "loading");
 const keyword = ref("");
 const data = computed(() => store.members);
@@ -63,7 +63,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
   {
     title: t("memberManagement.columns.role"),
-    dataIndex: "roleName",
+    dataIndex: "roleId",
     key: "role",
     width: 120,
     dmFilter: {
@@ -74,7 +74,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
   {
     title: t("memberManagement.columns.group"),
-    dataIndex: "workGroupName",
+    dataIndex: "workGroupId",
     key: "group",
     width: 160,
     dmFilter: {
