@@ -62,10 +62,10 @@
 
 - ExecutiveDataOverview 承载 SALT 指标、全局数据生产构成，并组合 ProductionTrendChart。
 - 指标采用 key、label、icon、format 配置驱动，数值通过 `src/utils/format.ts` 格式化。
-- ProductionTrendChart 使用 vue-echarts 堆叠柱状图展示人工与模型完成量，按日/周/月切换 mock；Tooltip 展示类别与两系列数值；无数据时保留高度并显示空状态。
+- ProductionTrendChart 使用公共 `DmCharts` 组件以堆叠柱状图展示人工与模型完成量，按日/周/月切换 mock；Tooltip 展示类别与两系列数值；无数据时保留高度并显示空状态。
 - 所有文案通过国际化语言包管理。
 
 ### 项目运行概览组件
 
 - ExecutiveProjectOverview 承载健康度、状态分布，并组合 ProjectProgressChart。
-- ProjectProgressChart 使用 vue-echarts 柱状图展示各进度区间项目数，柱顶标注数量，Y 轴从 0 起按数据自适应；无数据时保留高度并显示空状态。
+- ProjectProgressChart 使用公共 `DmCharts` 组件以柱状图展示各进度区间项目数，柱顶标注数量，Y 轴从 0 起按数据自适应；无数据时保留高度并显示空状态。
