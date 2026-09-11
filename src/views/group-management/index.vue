@@ -17,7 +17,7 @@ import {
   updateWorkGroupApi,
   type WorkGroupDto,
 } from "@/api/member-management";
-import { useMemberManagementStore } from "@/stores/member-management";
+import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
 
@@ -46,7 +46,7 @@ function mapGroup(group: WorkGroupDto): GroupRow {
 }
 
 const keyword = ref("");
-const store = useMemberManagementStore();
+const store = useMemberStore();
 const loading = computed(() => store.status === "loading");
 const groups = computed<GroupRow[]>(() => store.groups.map(mapGroup));
 const pagination = ref({ current: 1, pageSize: 10 });
