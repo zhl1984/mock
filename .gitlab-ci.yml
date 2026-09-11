@@ -23,7 +23,7 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
-# cicd-process-remediation-20260911-1789115719
+# cicd-harden-20260911
 stages:
   - test
   - build
