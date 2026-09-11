@@ -48,3 +48,30 @@ export function buildSampleNo(
   const safeIndex = Math.max(0, index);
   return (safePage - 1) * safePageSize + safeIndex + 1;
 }
+
+/**
+ * 在桌面端 4～6 列中选择末行空位最少的列数。
+ *
+ * @param total 样本总数；接口异常值按 0 处理。
+ * @returns 建议的桌面端列数。6 条以内保持 6 列槽位，避免少量卡片被过度拉宽。
+ */
+export function getBalancedSampleColumnCount(total: number): number {
+  const safeTotal = Number.isFinite(total) ? Math.max(0, total) : 0;
+  // 6 条以内沿用一行 6 列的卡片尺寸，6 条时正好铺满一行。
+  if (safeTotal <= 6) return 6;
+
+  let bestColumns = 6;
+  let fewestEmptyCells = 6;
+  for (let columns = 4; columns <= 6; columns += 1) {
+    const emptyCells = (columns - (safeTotal % columns)) % columns;
+    // 空位相同时优先更多列，在同等整齐程度下保持更紧凑的卡片尺寸。
+    if (
+      emptyCells < fewestEmptyCells ||
+      (emptyCells === fewestEmptyCells && columns > bestColumns)
+    ) {
+      bestColumns = columns;
+      fewestEmptyCells = emptyCells;
+    }
+  }
+  return bestColumns;
+}
