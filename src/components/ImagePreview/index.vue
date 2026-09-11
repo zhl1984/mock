@@ -205,22 +205,22 @@ watch(
             <a-button
               type="text"
               class="ip-action"
-              :aria-label="t('components.imagePreview.zoomOut')"
-              :title="t('components.imagePreview.zoomOut')"
-              :disabled="zoomOutDisabled"
-              @click="handleZoomOut"
-            >
-              <ZoomOutOutlined />
-            </a-button>
-            <a-button
-              type="text"
-              class="ip-action"
               :aria-label="t('components.imagePreview.zoomIn')"
               :title="t('components.imagePreview.zoomIn')"
               :disabled="zoomInDisabled"
               @click="handleZoomIn"
             >
               <ZoomInOutlined />
+            </a-button>
+            <a-button
+              type="text"
+              class="ip-action"
+              :aria-label="t('components.imagePreview.zoomOut')"
+              :title="t('components.imagePreview.zoomOut')"
+              :disabled="zoomOutDisabled"
+              @click="handleZoomOut"
+            >
+              <ZoomOutOutlined />
             </a-button>
             <a-button
               type="text"
