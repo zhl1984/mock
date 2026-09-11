@@ -1,29 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { use } from "echarts/core";
-import { graphic } from "echarts/core";
-import { LineChart } from "echarts/charts";
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
+import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
-import VChart from "vue-echarts";
+
+import DmCharts from "@/components/Charts/index.vue";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
 
-use([
-  LineChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  CanvasRenderer,
-]);
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
-const chartRef = ref<InstanceType<typeof VChart>>();
 /** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
 const statusLabels: Record<IterationStatus, string> = {
   NOT_STARTED: t("projectManagement.detail.modelIteration.status.notStarted"),
@@ -155,14 +140,6 @@ const option = computed<EChartsOption>(() => ({
     },
   ],
 }));
-function handleResize() {
-  chartRef.value?.resize();
-}
-watch(option, () => chartRef.value?.setOption(option.value, true));
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", handleResize);
-  chartRef.value?.dispose();
-});
 </script>
 <template>
   <section class="model-iteration-panel">
@@ -212,13 +189,7 @@ onBeforeUnmount(() => {
           <div class="mip-chart-title font-md">
             {{ t("projectManagement.detail.modelIteration.chartTitle") }}
           </div>
-          <VChart
-            ref="chartRef"
-            class="mip-chart-canvas"
-            :option="option"
-            autoresize
-            @resize="handleResize"
-          />
+          <DmCharts class="mip-chart-canvas" :option="option" />
         </section>
       </div>
       <div class="mip-table">

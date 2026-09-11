@@ -5425,7 +5425,6 @@ __metadata:
     vite: "npm:6.2.2"
     vitest: "npm:4.1.10"
     vue: "npm:3.5.13"
-    vue-echarts: "npm:7.0.3"
     vue-eslint-parser: "npm:10.1.1"
     vue-i18n: "npm:11.1.2"
     vue-router: "npm:4.5.0"
@@ -6050,22 +6049,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-demi@npm:^0.13.11":
-  version: 0.13.11
-  resolution: "vue-demi@npm:0.13.11"
-  peerDependencies:
-    "@vue/composition-api": ^1.0.0-rc.1
-    vue: ^3.0.0-0 || ^2.6.0
-  peerDependenciesMeta:
-    "@vue/composition-api":
-      optional: true
-  bin:
-    vue-demi-fix: bin/vue-demi-fix.js
-    vue-demi-switch: bin/vue-demi-switch.js
-  checksum: 10c0/8f1a38e41e3dd0a4821c87231c664dcc00e6dbf5eecd3de397b7ddb6ae01f173aed5385c55a3c3239be36145742f1a5be407662fc67f9c4515ea691dd0ac93e1
-  languageName: node
-  linkType: hard
-
 "vue-demi@npm:^0.14.10":
   version: 0.14.10
   resolution: "vue-demi@npm:0.14.10"
@@ -6079,22 +6062,6 @@ __metadata:
     vue-demi-fix: bin/vue-demi-fix.js
     vue-demi-switch: bin/vue-demi-switch.js
   checksum: 10c0/a9ed8712fa36d01bc13c39757f95f30cebf42d557b99e94bff86d8660c81f2911b41220f7affc023d1ffcc19e13999e4a83019991e264787cca2c616e83aea48
-  languageName: node
-  linkType: hard
-
-"vue-echarts@npm:7.0.3":
-  version: 7.0.3
-  resolution: "vue-echarts@npm:7.0.3"
-  dependencies:
-    vue-demi: "npm:^0.13.11"
-  peerDependencies:
-    "@vue/runtime-core": ^3.0.0
-    echarts: ^5.5.1
-    vue: ^2.7.0 || ^3.1.1
-  peerDependenciesMeta:
-    "@vue/runtime-core":
-      optional: true
-  checksum: 10c0/9c52c930d2ad2d786cf01b7d13fdc3cff8b6d086335bd25b59cfa13350bb6856e7eb03e28de3c8832d780645cf808808e087f762dc500e0069086e9b623d9f0c
   languageName: node
   linkType: hard
 

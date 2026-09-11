@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { use } from "echarts/core";
-import { BarChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
-import VChart from "vue-echarts";
 
+import DmCharts from "@/components/Charts/index.vue";
 import { useThemeStore } from "@/stores/theme";
-
-use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 const props = defineProps<{ showStaticData: boolean }>();
 const { t } = useI18n();
@@ -117,11 +111,10 @@ const chartOption = computed<EChartsOption>(() => {
   <div class="project-progress-chart">
     <h3>{{ t("executiveDashboard.projectOverview.progressTitle") }}</h3>
     <div class="ppc-chart">
-      <VChart
+      <DmCharts
         v-if="showStaticData"
         class="ppc-canvas"
         :option="chartOption"
-        autoresize
       />
       <a-empty
         v-else
