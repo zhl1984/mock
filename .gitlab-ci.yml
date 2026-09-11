@@ -1,6 +1,7 @@
 # =============================================================================
 # GitLab CI — autolabeling/fe-management（三环境统一配置）
 #
+# 注意：绿流水线 ≠ 已上生产；生产 deploy-prod-* 默认 manual（AUTO_DEPLOY_PROD=false）。
 # 本文件必须在 dev, test, main 分支保持完全一致。
 # 环境只由 CI_COMMIT_BRANCH 选择，禁止把某个分支的完整 CI 文件覆盖到另一个分支。
 #
@@ -22,6 +23,7 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
+# cicd-process-remediation-20260911-1789115539
 stages:
   - test
   - build
