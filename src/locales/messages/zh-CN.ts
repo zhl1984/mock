@@ -1478,6 +1478,7 @@
       issueComment: "问题说明",
       issueHandling: "处理类型",
       issueLocation: "定位信息",
+      noLocation: "无需定位",
       validationRecords: "规则校验记录",
       qualityRecords: "质检记录",
       validationEmpty: "暂无规则校验记录",

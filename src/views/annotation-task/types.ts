@@ -16,7 +16,9 @@ export type AnnotationTaskSampleStatus =
   | "reworking";
 
 export type AnnotationTaskSampleIssue = {
+  source?: string;
   objectName: string;
+  objectId?: string;
   comment: string;
   handling: string;
   location?: string;

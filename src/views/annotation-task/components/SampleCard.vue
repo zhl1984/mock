@@ -80,8 +80,15 @@ function getIssueLevel(handling: string) {
           :key="`${sample.id}-issue-${index}`"
           class="annotation-sample-issue"
         >
+          <!-- <div v-if="issue.source" class="annotation-sample-issue-source">
+            {{ issue.source }}
+          </div> -->
           <div class="annotation-sample-issue-head">
-            <strong>{{ issue.objectName }}</strong>
+            <div class="annotation-sample-issue-target">
+              <strong>{{
+                issue.objectName ? issue.objectName : sample.name
+              }}</strong>
+            </div>
             <span
               class="annotation-sample-issue-level"
               :class="`annotation-sample-issue-level--${getIssueLevel(issue.handling)}`"
@@ -89,9 +96,9 @@ function getIssueLevel(handling: string) {
             >
           </div>
           <div class="annotation-sample-issue-comment">{{ issue.comment }}</div>
-          <div v-if="issue.location" class="annotation-sample-issue-location">
-            {{ issue.location }}
-          </div>
+          <!-- <div class="annotation-sample-issue-location">
+            {{ issue.objectId ? issue.objectId : t("annotationTask.detail.noLocation") }}
+          </div> -->
         </article>
         <div
           v-if="!sample.issues?.length && !sample.issueDetail"

@@ -200,7 +200,13 @@ function toSample(
 ): AnnotationTaskSample {
   const issues = dto.latestCheckIssues ?? dto.issues ?? [];
   const mappedIssues = issues.map((issue) => ({
-    objectName: issue.annotationObjectName || "样本",
+    source: issue.issueSource,
+    objectName: issue.annotationObjectName ?? "",
+    objectId:
+      issue.annotationObjectId === null ||
+      issue.annotationObjectId === undefined
+        ? undefined
+        : String(issue.annotationObjectId),
     comment: issue.description,
     handling: issue.issueLevel === "MUST_FIX" ? "必须修改" : "建议修改",
     location: issue.annotationObjectId
