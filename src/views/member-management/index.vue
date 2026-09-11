@@ -63,7 +63,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
   {
     title: t("memberManagement.columns.role"),
-    dataIndex: "roleName",
+    dataIndex: "roleId",
     key: "role",
     width: 120,
     dmFilter: {
@@ -74,7 +74,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
   },
   {
     title: t("memberManagement.columns.group"),
-    dataIndex: "workGroupName",
+    dataIndex: "workGroupId",
     key: "group",
     width: 160,
     dmFilter: {

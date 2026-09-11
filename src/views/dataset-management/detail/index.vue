@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type CSSProperties,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -16,7 +24,7 @@ import {
 } from "@/constants/inject";
 import ImagePreview from "@/components/ImagePreview/index.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
-import { buildSampleNo, resolveSampleImageUrl } from "./utils";
+import { getBalancedSampleColumnCount, resolveSampleImageUrl } from "./utils";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -41,9 +49,12 @@ const detail = computed(() => {
 });
 
 const samples = ref<DatasetSample[]>([]);
-const samplePage = ref(1);
+const samplePage = ref(0);
 const sampleTotal = ref(0);
 const samplesLoading = ref(false);
+const samplesExhausted = ref(false);
+const samplesLoadFailed = ref(false);
+const loadTrigger = ref<HTMLElement | null>(null);
 const loadFailed = ref(false);
 const previewOpen = ref(false);
 const previewImageUrl = ref("");
@@ -51,6 +62,25 @@ const previewDialogWidth = ref(0);
 
 /** 递增的请求标识，用于丢弃快速翻页时后到的过期响应。 */
 let sampleRequestId = 0;
+let loadObserver: IntersectionObserver | null = null;
+
+/** 首屏请求使用整块 loading；追加请求仅在列表底部提示，避免已有内容闪烁。 */
+const initialSamplesLoading = computed(
+  () => samplesLoading.value && samples.value.length === 0,
+);
+
+/** 结合接口总数与异常状态判断是否仍允许自动请求下一页。 */
+const hasMoreSamples = computed(
+  () =>
+    !samplesExhausted.value &&
+    !samplesLoadFailed.value &&
+    samples.value.length < sampleTotal.value,
+);
+
+/** 桌面端选择尾行最均衡的列数；响应式断点会继续限制窄屏列数。 */
+const sampleGridStyle = computed<CSSProperties>(() => ({
+  "--dd-sample-columns": getBalancedSampleColumnCount(sampleTotal.value),
+}));
 
 /** 状态标签文案，兼容空值状态。 */
 const statusText = computed(() => {
@@ -127,28 +157,37 @@ async function loadBasicInfo(): Promise<void> {
   }
 }
 
-/** 按当前页码请求样本；分页由后端处理，页面不做切片。 */
-async function loadSamples(): Promise<void> {
+/** 请求指定页并追加样本；第一页会重置图库，后续页保留已有内容。 */
+async function loadSamples(page: number): Promise<void> {
   const id = datasetId.value;
-  if (id === null) return;
+  if (id === null || samplesLoading.value) return;
 
   const requestId = ++sampleRequestId;
   samplesLoading.value = true;
   try {
     const result = await getDatasetSamplesApi({
       datasetId: id,
-      page: samplePage.value,
+      page,
       pageSize: DATASET_SAMPLE_DEFAULT_PAGE_SIZE,
     });
-    // 页码快速切换时丢弃过期响应，避免旧结果覆盖新页码数据。
+    // 切换数据集时丢弃过期响应，避免旧数据追加到新图库。
     if (requestId !== sampleRequestId) return;
-    samples.value = result.list;
+    samples.value =
+      page === 1 ? result.list : [...samples.value, ...result.list];
+    samplePage.value = page;
     sampleTotal.value = result.total;
+    samplesLoadFailed.value = false;
+    // 空页或累计数量达到总数时停止观察，防止异常分页数据触发连续空请求。
+    samplesExhausted.value =
+      result.list.length === 0 || samples.value.length >= result.total;
   } catch {
     if (requestId !== sampleRequestId) return;
-    // 请求失败时清空旧页数据，统一进入无数据状态，避免展示过期样本。
-    samples.value = [];
-    sampleTotal.value = 0;
+    samplesLoadFailed.value = true;
+    // 首屏失败时清空图库；追加失败时保留用户已经浏览到的样本。
+    if (page === 1) {
+      samples.value = [];
+      sampleTotal.value = 0;
+    }
   } finally {
     if (requestId === sampleRequestId) {
       samplesLoading.value = false;
@@ -164,33 +203,21 @@ async function loadPage(): Promise<void> {
   samplePage.value = 1;
   samples.value = [];
   sampleTotal.value = 0;
+  samplesExhausted.value = false;
+  samplesLoadFailed.value = false;
 
-  await Promise.allSettled([loadBasicInfo(), loadSamples()]);
+  await Promise.allSettled([loadBasicInfo(), loadSamples(1)]);
 }
 
-/** 分页切换后重新请求对应页的样本。 */
-function handleSamplePageChange(page: number): void {
-  samplePage.value = page;
-  void loadSamples();
+/** 滚动触底后请求下一页；加载态与结束态共同避免重复请求。 */
+function loadNextSamples(): void {
+  if (!hasMoreSamples.value || samplesLoading.value) return;
+  void loadSamples(samplePage.value + 1);
 }
 
-/** 样本在数据集内的全局编号，保证跨页连续。 */
+/** 样本在累计列表内的全局编号，从 1 连续递增。 */
 function getSampleNo(index: number): number {
-  return buildSampleNo(
-    index,
-    samplePage.value,
-    DATASET_SAMPLE_DEFAULT_PAGE_SIZE,
-  );
-}
-
-/** 分页总数文案，与列表页保持同一展示格式。 */
-function formatSamplePaginationTotal(total: number): string {
-  const start = (samplePage.value - 1) * DATASET_SAMPLE_DEFAULT_PAGE_SIZE + 1;
-  const end = Math.min(
-    samplePage.value * DATASET_SAMPLE_DEFAULT_PAGE_SIZE,
-    total,
-  );
-  return t("datasetManagement.paginationTotal", { start, end, total });
+  return index + 1;
 }
 
 /** 按视口约 68% 的宽度打开大图预览，并限制弹窗不超出当前视口。 */
@@ -226,12 +253,27 @@ onMounted(() => {
     },
     { path: route.fullPath, title: t("navigation.pages.datasetDetail") },
   ]);
+  // 提前 160px 触发下一页，让用户滚动到末尾前尽量完成加载。
+  loadObserver = new IntersectionObserver(
+    ([entry]) => {
+      if (entry?.isIntersecting) loadNextSamples();
+    },
+    { rootMargin: "0px 0px 160px" },
+  );
   void loadPage();
 });
 
 onBeforeUnmount(() => {
+  loadObserver?.disconnect();
+  sampleRequestId += 1;
   // 离开详情页时清理共享路由元数据，避免动态标题污染后续页面。
   route.meta.title = undefined;
+});
+
+watch(loadTrigger, (element, previousElement) => {
+  // v-if 切换哨兵节点时同步观察目标，避免保留已经卸载的元素引用。
+  if (previousElement) loadObserver?.unobserve(previousElement);
+  if (element) loadObserver?.observe(element);
 });
 
 watch(datasetId, () => {
@@ -281,8 +323,12 @@ watch(datasetId, () => {
             {{ t("datasetManagement.detail.samples") }}
           </div>
         </template>
-        <a-spin :spinning="samplesLoading">
-          <div v-if="samples.length > 0" class="dd-sample-grid">
+        <a-spin :spinning="initialSamplesLoading">
+          <div
+            v-if="samples.length > 0"
+            class="dd-sample-grid"
+            :style="sampleGridStyle"
+          >
             <div
               v-for="(sample, index) in samples"
               :key="sample.id"
@@ -296,22 +342,16 @@ watch(datasetId, () => {
             </div>
           </div>
           <a-empty
-            v-else-if="!samplesLoading"
+            v-else-if="!initialSamplesLoading"
             :description="t('datasetManagement.detail.samplesEmpty')"
           />
         </a-spin>
         <div
-          v-if="sampleTotal > 0"
-          class="dataset-detail-pagination flex justify-end m-t-16"
+          v-if="hasMoreSamples"
+          ref="loadTrigger"
+          class="dd-load-trigger flex justify-center"
         >
-          <a-pagination
-            :current="samplePage"
-            :page-size="DATASET_SAMPLE_DEFAULT_PAGE_SIZE"
-            :total="sampleTotal"
-            :show-size-changer="false"
-            :show-total="formatSamplePaginationTotal"
-            @change="handleSamplePageChange"
-          />
+          <a-spin v-if="samplesLoading" size="small" />
         </div>
       </a-card>
 
@@ -405,12 +445,18 @@ watch(datasetId, () => {
   color: var(--dm-text);
 }
 
-/* 样本图库默认一行 6 张，窄屏逐级降列。 */
+/* 桌面端按接口总数选择 4～6 列，让最后一行尽量保持均衡。 */
 .dd-sample-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--dd-sample-columns, 6), minmax(0, 1fr));
   /* 间距需大于高亮出血量的两倍，避免相邻高亮粘连。 */
   gap: 16px;
+}
+
+/* 哨兵保留稳定高度，进入视口后触发下一页并承载追加 loading。 */
+.dd-load-trigger {
+  min-height: 40px;
+  padding-top: 16px;
 }
 
 /* 网格项承担悬停底色：左右各外扩 6px，使蓝色底块宽于卡片本身。 */
