@@ -18,7 +18,7 @@ const refreshing = ref(false);
 const userStore = useUserStore();
 /** 仅为指定账号保留面板静态数据，其余账号统一展示零值。 */
 const showStaticData = computed(() =>
-  [98, 99].includes(userStore.user?.id ?? 0),
+  [98, 99, 65].includes(userStore.user?.id ?? 0),
 );
 
 const scopeOptions: SelectOption[] = [

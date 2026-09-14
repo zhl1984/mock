@@ -6,9 +6,11 @@ import {
   SafetyCertificateFilled,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
-import { formatPercent, formatThousands } from "@/utils/format";
+import { formatThousands } from "@/utils/format";
 
 import ProjectProgressChart from "./ProjectProgressChart.vue";
+import ProjectStatusChart from "./ProjectStatusChart.vue";
+
 const props = defineProps<{ showStaticData: boolean }>();
 type Key = "normal" | "attention" | "risk";
 /** 项目健康度 mock 计数，零值项仍保留以便结构与筛选项对齐。 */
@@ -17,26 +19,8 @@ const health = [
   { key: "attention", value: 0, icon: CheckSquareFilled },
   { key: "risk", value: 0, icon: AlertFilled },
 ] as { key: Key; value: number; icon: Component }[];
-/** 项目状态分布 mock 计数；合计可与经营概览项目总数不一致，以本模块展示为准。 */
-const statuses = [
-  { key: "pending", value: 0, color: "#6ea1ff" },
-  { key: "running", value: 1, color: "#1677ff" },
-  { key: "paused", value: 0, color: "#f5bd4f" },
-  { key: "completed", value: 2, color: "#22b983" },
-  { key: "cancelled", value: 0, color: "#ef6b62" },
-];
-const total = computed(() =>
-  props.showStaticData
-    ? statuses.reduce((sum, item) => sum + item.value, 0)
-    : 0,
-);
 const displayedHealth = computed(() =>
   props.showStaticData ? health : health.map((item) => ({ ...item, value: 0 })),
-);
-const displayedStatuses = computed(() =>
-  props.showStaticData
-    ? statuses
-    : statuses.map((item) => ({ ...item, value: 0 })),
 );
 </script>
 <template>
@@ -65,30 +49,7 @@ const displayedStatuses = computed(() =>
       </div>
     </div>
     <div class="epo-grid">
-      <div class="epo-card epo-status">
-        <h3>{{ $t("executiveDashboard.projectOverview.statusTitle") }}</h3>
-        <div class="epo-status-body">
-          <div class="epo-donut">
-            <strong>{{ total }}</strong
-            ><span>{{ $t("executiveDashboard.projectOverview.total") }}</span>
-          </div>
-          <div>
-            <div
-              v-for="item in displayedStatuses"
-              :key="item.key"
-              class="epo-status-row"
-            >
-              <i :style="{ background: item.color }" /><span>{{
-                $t(`executiveDashboard.projectOverview.status.${item.key}`)
-              }}</span
-              ><b>{{ item.value }}</b
-              ><em>{{
-                total ? formatPercent(item.value / total, 1) : "0.0%"
-              }}</em>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ProjectStatusChart class="epo-card" :show-static-data="showStaticData" />
       <ProjectProgressChart
         class="epo-card"
         :show-static-data="showStaticData"
@@ -112,8 +73,7 @@ const displayedStatuses = computed(() =>
   font-size: 20px;
 }
 .epo-heading span,
-.epo-label,
-.epo-status-row {
+.epo-label {
   color: var(--dm-text-2);
   font-size: 12px;
 }
@@ -164,48 +124,6 @@ const displayedStatuses = computed(() =>
   grid-template-columns: 1fr 1fr;
   gap: 24px;
   margin-top: 20px;
-}
-.epo-status-body {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-}
-.epo-donut {
-  display: flex;
-  width: 160px;
-  height: 160px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 16px solid #1677ff;
-  border-top-color: #6ea1ff;
-  border-right-color: #22b983;
-  border-bottom-color: #f5bd4f;
-  border-radius: 50%;
-}
-.epo-donut strong {
-  font-size: 24px;
-}
-.epo-donut span {
-  color: var(--dm-text-3);
-  font-size: 12px;
-}
-.epo-status-row {
-  display: grid;
-  grid-template-columns: 12px 100px 30px 55px;
-  gap: 8px;
-  align-items: center;
-  margin: 10px 0;
-}
-.epo-status-row i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-.epo-status-row b,
-.epo-status-row em {
-  font-style: normal;
-  color: var(--dm-text);
 }
 @media (max-width: 900px) {
   .epo-grid {

@@ -1677,6 +1677,7 @@
       subtitle: "项目状态、进度与整体健康度",
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
+      statusEmpty: "暂无数据",
       progressTitle: "项目进度分布",
       progressEmpty: "暂无数据",
       progressBuckets: {
