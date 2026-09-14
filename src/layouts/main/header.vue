@@ -1,42 +1,47 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { ref } from "vue";
 
 import {
   CloudUploadOutlined,
+  BellOutlined,
+  QuestionCircleOutlined,
   LogoutOutlined,
+  SettingOutlined,
   UserOutlined,
 } from "@ant-design/icons-vue";
-import { storeToRefs } from "pinia";
+import { message } from "ant-design-vue";
 
 import { logoutApi } from "@/api/auth";
-import { clearUserRoutes } from "@/router";
+import { toLogin } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
-import { useUserStore } from "@/stores/user";
 
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 
-const router = useRouter();
-const userStore = useUserStore();
+type BreadcrumbItem = { title: string; path: string };
+const props = withDefaults(
+  defineProps<{ pathList: BreadcrumbItem[]; showBreadcrumb?: boolean }>(),
+  { showBreadcrumb: true },
+);
+
 // const themeStore = useThemeStore();
 // const { isDark } = storeToRefs(themeStore);
-const { user } = storeToRefs(userStore);
 const isLoggingOut = ref(false);
 const uploadTasksOpen = ref(false);
 const { unfinishedCount } = useUpload();
 
-const displayName = computed(
-  () =>
-    user.value?.userName ||
-    user.value?.loginName ||
-    i18n.global.t("header.user.unknownName"),
-);
-
-const displayRole = computed(
-  () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
-);
+// 暂时隐藏头像旁的用户名称和角色描述，保留后续恢复展示所需的模板结构。
+// const { user } = storeToRefs(userStore);
+// const displayName = computed(
+//   () =>
+//     user.value?.userName ||
+//     user.value?.loginName ||
+//     i18n.global.t("header.user.unknownName"),
+// );
+// const displayRole = computed(
+//   () => user.value?.roleName || i18n.global.t("header.user.unknownRole"),
+// );
 
 // const themeToggleLabel = computed(() =>
 //   i18n.global.t(
@@ -60,10 +65,7 @@ async function handleLogout() {
 
   try {
     await logoutApi();
-    userStore.clearSession();
-    await router.replace("/login");
-    // 先离开当前业务路由，再移除动态路由，避免当前地址瞬间失配触发路由警告。
-    clearUserRoutes();
+    await toLogin();
   } catch {
     // HTTP 层已经展示请求错误，保留当前会话和页面供用户重试。
     return;
@@ -71,11 +73,47 @@ async function handleLogout() {
     isLoggingOut.value = false;
   }
 }
+
+/** Header 中帮助与消息功能尚未开放，禁用入口避免无效交互。 */
+function handleUnavailable(): void {
+  message.info(i18n.global.t("header.user.comingSoon"));
+}
+
+/** 用户中心入口暂未开放，沿用侧栏原有的提示反馈。 */
+function handleUserSettingClick(): void {
+  message.info(i18n.global.t("header.user.comingSoon"));
+}
 </script>
 
 <template>
   <a-layout-header class="main-header flex items-center">
-    <!-- <a-tooltip :title="themeToggleLabel">
+    <a-breadcrumb v-if="props.showBreadcrumb" class="main-header__breadcrumb">
+      <a-breadcrumb-item v-for="item in props.pathList" :key="item.path">
+        <RouterLink :to="item.path">{{ item.title }}</RouterLink>
+      </a-breadcrumb-item>
+    </a-breadcrumb>
+    <div class="main-header__actions">
+      <a-tooltip :title="$t('header.help')">
+        <a-button
+          class="main-header__icon-button"
+          type="text"
+          :aria-label="$t('header.help')"
+          @click="handleUnavailable"
+        >
+          <QuestionCircleOutlined />
+        </a-button>
+      </a-tooltip>
+      <a-tooltip :title="$t('header.messages')">
+        <a-button
+          class="main-header__icon-button"
+          type="text"
+          :aria-label="$t('header.messages')"
+          @click="handleUnavailable"
+        >
+          <BellOutlined />
+        </a-button>
+      </a-tooltip>
+      <!-- <a-tooltip :title="themeToggleLabel">
       <a-button
         :aria-label="themeToggleLabel"
         class="main-header__theme-toggle flex-center font-xl"
@@ -85,51 +123,66 @@ async function handleLogout() {
       >
         <dm-icon-font :name="isDark ? 'sun' : 'moon'" />
       </a-button>
-    </a-tooltip> -->
+      </a-tooltip> -->
 
-    <a-dropdown placement="bottomRight" :trigger="['click']">
-      <button class="main-header__user" type="button">
-        <a-badge
-          :count="unfinishedCount"
-          :offset="[-2, 2]"
-          :overflow-count="99"
-        >
-          <a-avatar class="main-header__avatar">
-            <template #icon>
+      <a-dropdown
+        overlay-class-name="main-header__user-dropdown"
+        placement="bottomRight"
+        :trigger="['click']"
+      >
+        <button class="main-header__user" type="button">
+          <a-badge
+            :count="unfinishedCount"
+            :offset="[-2, 2]"
+            :overflow-count="99"
+          >
+            <a-avatar class="main-header__avatar">
+              <template #icon>
+                <UserOutlined />
+              </template>
+            </a-avatar>
+          </a-badge>
+
+          <!-- 暂时注释用户名称和角色文字描述。 -->
+          <!--
+          <span class="main-header__user-text">
+            <span class="main-header__user-name font-base">{{ displayName }}</span>
+            <span class="main-header__user-role font-xs">{{ displayRole }}</span>
+          </span>
+          -->
+        </button>
+
+        <template #overlay>
+          <a-menu>
+            <a-menu-item key="profile" @click="handleUserSettingClick">
               <UserOutlined />
-            </template>
-          </a-avatar>
-        </a-badge>
-
-        <span class="main-header__user-text">
-          <span class="main-header__user-name font-base">{{
-            displayName
-          }}</span>
-          <span class="main-header__user-role font-xs">{{ displayRole }}</span>
-        </span>
-      </button>
-
-      <template #overlay>
-        <a-menu>
-          <a-menu-item
-            v-if="unfinishedCount > 0"
-            key="upload-tasks"
-            @click="uploadTasksOpen = true"
-          >
-            <CloudUploadOutlined />
-            {{ $t("header.user.uploadTasks", { count: unfinishedCount }) }}
-          </a-menu-item>
-          <a-menu-item
-            key="logout"
-            :disabled="isLoggingOut"
-            @click="handleLogout"
-          >
-            <LogoutOutlined />
-            {{ $t("header.user.logout") }}
-          </a-menu-item>
-        </a-menu>
-      </template>
-    </a-dropdown>
+              {{ $t("header.user.profile") }}
+            </a-menu-item>
+            <a-menu-item key="account-settings" @click="handleUserSettingClick">
+              <SettingOutlined />
+              {{ $t("header.user.accountSettings") }}
+            </a-menu-item>
+            <a-menu-divider />
+            <a-menu-item
+              v-if="unfinishedCount > 0"
+              key="upload-tasks"
+              @click="uploadTasksOpen = true"
+            >
+              <CloudUploadOutlined />
+              {{ $t("header.user.uploadTasks", { count: unfinishedCount }) }}
+            </a-menu-item>
+            <a-menu-item
+              key="logout"
+              :disabled="isLoggingOut"
+              @click="handleLogout"
+            >
+              <LogoutOutlined />
+              {{ $t("header.user.logout") }}
+            </a-menu-item>
+          </a-menu>
+        </template>
+      </a-dropdown>
+    </div>
 
     <UploadTasksModal v-model:open="uploadTasksOpen" />
   </a-layout-header>
@@ -139,8 +192,8 @@ async function handleLogout() {
 .main-header {
   height: var(--main-header-height);
   justify-content: flex-end;
-  gap: 12px;
-  padding: 0 20px;
+  gap: 16px;
+  padding: 0 24px;
   background-color: var(--dm-bg-container);
   box-shadow: var(--main-layout-shadow);
   line-height: normal;
@@ -149,6 +202,31 @@ async function handleLogout() {
   &__theme-toggle {
     flex: 0 0 auto;
     color: var(--dm-text);
+  }
+
+  &__breadcrumb {
+    margin-right: auto;
+  }
+  &__breadcrumb :deep(li) {
+    .ant-breadcrumb-link {
+      font-size: 0.14rem;
+    }
+    &:last-child .ant-breadcrumb-link a {
+      font-weight: bold;
+      color: var(--dm-text);
+    }
+  }
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &__icon-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 6px;
+    color: var(--dm-text-2);
   }
 
   &__user {
@@ -208,5 +286,15 @@ async function handleLogout() {
     color: var(--dm-text-3);
     font-size: 11px;
   }
+}
+
+// 浮层挂在 body，用全局选择器控制宽度，避免插入 Header 后挤动头像。
+:global(.main-header__user-dropdown) {
+  min-width: 180px;
+}
+
+// 在默认 8px 图标间距上再加宽 8px，与退出登录等菜单项保持一致。
+:global(.main-header__user-dropdown .ant-dropdown-menu-item .anticon) {
+  margin-right: 6px;
 }
 </style>

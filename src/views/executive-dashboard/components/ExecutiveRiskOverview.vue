@@ -8,12 +8,14 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatThousands } from "@/utils/format";
+const props = defineProps<{ showStaticData: boolean }>();
 type Key = "risk" | "overdue" | "dueSoon" | "stale";
+/** 风险与待办 mock 计数，接口接入前仅用于指定账号静态展示。 */
 const response: Record<Key, number> = {
-  risk: 4,
-  overdue: 6,
-  dueSoon: 5,
-  stale: 7,
+  risk: 0,
+  overdue: 0,
+  dueSoon: 1,
+  stale: 1,
 };
 const metrics: { key: Key; icon: Component }[] = [
   { key: "risk", icon: AlertFilled },
@@ -25,7 +27,7 @@ const items = computed(() =>
   metrics.map((item) => ({
     ...item,
     label: `executiveDashboard.riskOverview.metrics.${item.key}`,
-    value: formatThousands(response[item.key], 0),
+    value: formatThousands(props.showStaticData ? response[item.key] : 0, 0),
   })),
 );
 </script>

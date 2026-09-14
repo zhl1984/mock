@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import {
   ClockCircleFilled,
   TrophyFilled,
@@ -7,6 +7,9 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatAutoUnit, formatPercent } from "@/utils/format";
+import ProductionTrendChart from "./ProductionTrendChart.vue";
+
+const props = defineProps<{ showStaticData: boolean }>();
 
 type MetricKey = "manualSavingRate" | "cycleReductionRate" | "modelTargetRate";
 type Metric = {
@@ -15,10 +18,11 @@ type Metric = {
   icon: Component;
   format: (value: number) => string;
 };
+/** SALT 效率 mock 指标，按业务约定保留一位小数百分比。 */
 const response: Record<MetricKey, number> = {
-  manualSavingRate: 0.392,
-  cycleReductionRate: 0.287,
-  modelTargetRate: 0.854,
+  manualSavingRate: 0.628,
+  cycleReductionRate: 0.562,
+  modelTargetRate: 0.859,
 };
 const metrics: Metric[] = [
   {
@@ -44,14 +48,23 @@ const items = computed(() =>
   metrics.map((m) => ({
     ...m,
     label: `executiveDashboard.dataOverview.metrics.${m.label}`,
-    displayValue: m.format(response[m.key]),
+    displayValue: m.format(props.showStaticData ? response[m.key] : 0),
   })),
 );
-const trendPeriod = ref("day");
-const trendOptions = ["day", "week", "month"];
-const composition = { manual: 4_148_000, model: 7_092_000, pending: 4_620_000 };
-const total = composition.manual + composition.model + composition.pending;
-const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
+/** 全局数据生产构成 mock：人工最终量、模型最终量与剩余量。 */
+const composition = { manual: 96, model: 1_200, pending: 200 };
+const displayedComposition = computed(() =>
+  props.showStaticData ? composition : { manual: 0, model: 0, pending: 0 },
+);
+const total = computed(
+  () =>
+    displayedComposition.value.manual +
+    displayedComposition.value.model +
+    displayedComposition.value.pending,
+);
+/** 格式化构成占比；无权限用户总量为 0 时避免出现 NaN。 */
+const percent = (value: number) =>
+  total.value === 0 ? "0.0%" : `${((value / total.value) * 100).toFixed(1)}%`;
 </script>
 
 <template>
@@ -84,17 +97,24 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
     </div>
     <div class="edo-grid">
       <div class="edo-card edo-composition">
-        <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
+        <div class="edo-composition-head">
+          <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
+          <span>{{
+            $t("executiveDashboard.dataOverview.composition.subtitle")
+          }}</span>
+        </div>
         <div class="edo-composition-values">
           <div>
-            <strong>{{ formatAutoUnit(composition.manual, 1) }}</strong
-            ><span>{{
+            <strong>{{
+              formatAutoUnit(displayedComposition.manual, 0)
+            }}</strong>
+            <span>{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ formatAutoUnit(composition.model, 1) }}</strong
-            ><span>{{
+            <strong>{{ formatAutoUnit(displayedComposition.model, 0) }}</strong>
+            <span>{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
           </div>
@@ -104,49 +124,31 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
             $t("executiveDashboard.dataOverview.composition.progress")
           }}</span
           ><span
-            >{{ formatAutoUnit(total - composition.pending, 0) }} /
+            >{{ formatAutoUnit(total - displayedComposition.pending, 0) }} /
             {{ formatAutoUnit(total, 0) }}</span
           >
         </div>
         <div class="edo-progress">
-          <i :style="{ width: `${(composition.manual / total) * 100}%` }" /><i
-            :style="{ width: `${(composition.model / total) * 100}%` }"
+          <i
+            :style="{
+              width: `${total ? (displayedComposition.manual / total) * 100 : 0}%`,
+            }"
+          /><i
+            :style="{
+              width: `${total ? (displayedComposition.model / total) * 100 : 0}%`,
+            }"
           />
         </div>
         <div class="edo-progress-legend">
-          <span>{{ percent(composition.manual) }}</span
-          ><span>{{ percent(composition.model) }}</span
-          ><span>{{ percent(composition.pending) }}</span>
+          <span>{{ percent(displayedComposition.manual) }}</span
+          ><span>{{ percent(displayedComposition.model) }}</span
+          ><span>{{ percent(displayedComposition.pending) }}</span>
         </div>
       </div>
-      <div class="edo-card edo-trend">
-        <div class="edo-trend-head">
-          <h3>{{ $t("executiveDashboard.dataOverview.trend.title") }}</h3>
-          <a-segmented
-            v-model:value="trendPeriod"
-            :options="
-              trendOptions.map((value) => ({
-                label: $t(
-                  `executiveDashboard.dataOverview.trend.period.${value}`,
-                ),
-                value,
-              }))
-            "
-          />
-        </div>
-        <div class="edo-chart-placeholder">
-          <div
-            v-for="(value, index) in [120, 160, 210, 260, 305, 345, 380].map(
-              (item) => item * 0.6,
-            )"
-            :key="index"
-            class="edo-bar"
-            :style="{ height: `${value}px` }"
-          >
-            <i :style="{ height: `${value * 0.4}px` }" />
-          </div>
-        </div>
-      </div>
+      <ProductionTrendChart
+        class="edo-card"
+        :show-static-data="showStaticData"
+      />
     </div>
   </section>
 </template>
@@ -183,6 +185,18 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
   margin: 0 0 24px;
   color: var(--dm-text);
   font-size: 16px;
+}
+.edo-composition-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.edo-composition-head h3 {
+  margin-bottom: 0;
+}
+.edo-composition-head span {
+  color: var(--dm-text-2);
+  font-size: 12px;
 }
 .edo-metrics {
   display: grid;
@@ -254,33 +268,6 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
   background: #1677ff;
 }
 .edo-progress i + i {
-  background: #2dbb83;
-}
-.edo-trend-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.edo-chart-placeholder {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  height: 260px;
-  padding-top: 20px;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-.edo-bar {
-  width: 28px;
-  position: relative;
-  background: #1677ff;
-  border-radius: 3px 3px 0 0;
-}
-.edo-bar i {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: block;
   background: #2dbb83;
 }
 @media (max-width: 900px) {

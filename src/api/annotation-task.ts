@@ -1,471 +1,428 @@
-import utils from "@/utils";
+import { i18n } from "@/locales";
+import http from "./http";
 import type {
   AnnotationTask,
+  AnnotationTaskCompleteIterativeResult,
   AnnotationTaskDetail,
   AnnotationTaskListParams,
   AnnotationTaskListResult,
+  AnnotationTaskLabelConfig,
   AnnotationTaskQualityRecord,
+  AnnotationTaskQualityRecordsParams,
+  AnnotationTaskQualityRecordsResult,
   AnnotationTaskSample,
-  AnnotationTaskSamplesParams,
-  AnnotationTaskSamplesResult,
-  AnnotationTaskStatistics,
+  AnnotationTaskSampleStatus,
+  AnnotationTaskStatus,
+  AnnotationTaskSubmitQualityResult,
   AnnotationTaskValidationRecord,
-  AnnotationWorkbenchSession,
 } from "@/views/annotation-task/types";
-import { getAggregateStatus } from "@/views/annotation-task/utils";
+import type { SCENARIO_TYPE } from "@/constants/scenario";
 
 export const ANNOTATION_TASK_DEFAULT_PAGE = 1;
 export const ANNOTATION_TASK_DEFAULT_PAGE_SIZE = 10;
 export const ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE = 30;
+export const ANNOTATION_TASK_QUALITY_RECORD_DEFAULT_PAGE_SIZE = 10;
 
-let mockTasks: AnnotationTask[] = [
-  {
-    id: "annotation-task-001",
-    projectId: "project-001",
-    projectName: "甲状腺超声数据",
-    displayName: "甲状腺超声数据·第 1 批常规任务",
-    taskType: "normal",
-    status: "annotating",
-    assigneeName: "张三",
-    sampleCount: 120,
-    startedAt: "2026-08-10T09:00:00+08:00",
-    deadlineAt: "2026-08-18T18:00:00+08:00",
-    workbenchType: "medical",
-    roundInfo: { name: "初检", current: 1, total: 3, description: "依次质检" },
-    checkScope: {
-      name: "全检 · 本任务 120 个样本",
-      description: "抽检范围仅限当前标注任务",
-    },
-  },
-  {
-    id: "annotation-task-002",
-    projectId: "project-002",
-    projectName: "城市道路点云",
-    displayName: "城市道路点云·第 2 轮第 1 批训练任务",
-    taskType: "training",
-    status: "reviewing",
-    assigneeName: "李四",
-    sampleCount: 80,
-    startedAt: "2026-08-08T10:30:00+08:00",
-    deadlineAt: "2026-08-16T18:00:00+08:00",
-    workbenchType: "pointCloud",
-    roundInfo: {
-      name: "复核",
-      current: 2,
-      total: 3,
-      description: "复核标注结果",
-    },
-    checkScope: {
-      name: "全检 · 本任务 80 个样本",
-      description: "抽检范围仅限当前标注任务",
-    },
-  },
-  {
-    id: "annotation-task-003",
-    projectId: "project-003",
-    projectName: "肺部 CT 数据",
-    displayName: "肺部 CT 数据·第 3 批常规任务",
-    taskType: "normal",
-    status: "qualityChecking",
-    assigneeName: "王五",
-    sampleCount: 60,
-    startedAt: "2026-08-07T08:00:00+08:00",
-    deadlineAt: "2026-08-15T18:00:00+08:00",
-    workbenchType: "medical",
-    roundInfo: { name: "初检", current: 1, total: 2, description: "依次质检" },
-    checkScope: {
-      name: "抽检 · 本任务 60 个样本",
-      description: "按质量方案抽取样本",
-    },
-  },
-  {
-    id: "annotation-task-004",
-    projectId: "project-004",
-    projectName: "道路设施点云",
-    displayName: "道路设施点云·第 1 批返修任务",
-    taskType: "normal",
-    status: "reworking",
-    assigneeName: "赵六",
-    sampleCount: 45,
-    startedAt: "2026-08-05T13:00:00+08:00",
-    deadlineAt: "2026-08-14T18:00:00+08:00",
-    workbenchType: "pointCloud",
-    roundInfo: {
-      name: "返修",
-      current: 1,
-      total: 1,
-      description: "根据质检结果返修",
-    },
-    checkScope: {
-      name: "全检 · 本任务 45 个样本",
-      description: "抽检范围仅限当前标注任务",
-    },
-  },
-  {
-    id: "annotation-task-005",
-    projectId: "project-005",
-    projectName: "腹部超声数据",
-    displayName: "腹部超声数据·第 4 批常规任务",
-    taskType: "normal",
-    status: "completed",
-    assigneeName: "钱七",
-    sampleCount: 30,
-    startedAt: "2026-08-01T09:00:00+08:00",
-    deadlineAt: "2026-08-12T18:00:00+08:00",
-    workbenchType: "medical",
-    roundInfo: {
-      name: "终检",
-      current: 3,
-      total: 3,
-      description: "流程已完成",
-    },
-    checkScope: {
-      name: "全检 · 本任务 30 个样本",
-      description: "抽检范围仅限当前标注任务",
-    },
-  },
-];
+type ApiResponse<T> = {
+  code: string | number;
+  message?: string | null;
+  data?: T | null;
+};
 
-function clone<T>(value: T): T {
-  return utils.cloneDeep(value);
-}
+type AnnotationTaskStatusDto =
+  | "ANNOTATING"
+  | "QUALITY_CHECKING"
+  | "REWORKING"
+  | "COMPLETED";
 
-function normalizePage(
-  page = ANNOTATION_TASK_DEFAULT_PAGE,
-  pageSize = ANNOTATION_TASK_DEFAULT_PAGE_SIZE,
-) {
-  if (
-    !Number.isInteger(page) ||
-    page < 1 ||
-    !Number.isInteger(pageSize) ||
-    pageSize < 1
-  ) {
-    throw new Error("Invalid pagination parameters");
-  }
-  return { page, pageSize };
-}
+type AnnotationTaskListItemDto = {
+  id: number;
+  taskName: string;
+  status: AnnotationTaskStatusDto;
+  annotatorId: number;
+  annotatorName: string;
+  sampleCount: number;
+  startedAt: string;
+  dueAt: string | null;
+};
 
-function createStatistics(
-  tasks: readonly AnnotationTask[],
-): AnnotationTaskStatistics {
-  const statistics: AnnotationTaskStatistics = {
-    annotating: 0,
-    qualityChecking: 0,
-    reworking: 0,
-    completed: 0,
+type AnnotationTaskListDataDto = {
+  summary: {
+    total: number;
+    annotating: number;
+    qualityChecking: number;
+    reworking: number;
+    completed: number;
   };
-  tasks.forEach((task) => {
-    statistics[getAggregateStatus(task.status)] += 1;
-  });
-  return statistics;
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: AnnotationTaskListItemDto[];
+};
+
+type AnnotationTaskSampleIssueDto = {
+  issueSource: string;
+  issueLevel: string;
+  annotationObjectId?: number | null;
+  annotationObjectName?: string | null;
+  description: string;
+};
+
+type AnnotationTaskSampleDto = {
+  itemId: number;
+  itemName: string;
+  itemOrder: number;
+  itemStatus: "ANNOTATING" | "COMPLETED" | "REWORKING";
+  latestCheckIssueCount: number;
+  latestCheckIssues: AnnotationTaskSampleIssueDto[];
+};
+
+type AnnotationTaskDetailDto = {
+  id: number;
+  projectCode: string;
+  designerCode: SCENARIO_TYPE;
+  iterationId?: number | null;
+  taskType: string;
+  iterationNo?: number | null;
+  batchNo: number;
+  taskName: string;
+  annotatorId: number;
+  annotatorName?: string | null;
+  status: AnnotationTaskStatusDto;
+  startedAt?: string;
+  dueAt?: string | null;
+  sampleCount: number;
+  samples: AnnotationTaskSampleDto[];
+};
+
+type AnnotationTaskRuleCheckDto = {
+  id: number;
+  result: "PROCESSING" | "PASS" | "FAIL" | "ERROR";
+  createdAt: string;
+  rules: Array<{
+    ruleId: number;
+    ruleName: string;
+    description: string;
+    samples: Array<{
+      itemId: number;
+      itemName: string;
+      itemOrder: number;
+      issues: AnnotationTaskSampleIssueDto[];
+    }>;
+  }>;
+};
+
+type AnnotationTaskRuleCheckPageDto = {
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: AnnotationTaskRuleCheckDto[];
+};
+
+type AnnotationTaskQualityRecordDto = {
+  id: number;
+  result: "PASS" | "FAIL";
+  createdAt: string;
+  submitterName?: string | null;
+  inspectorName?: string | null;
+  samples: Array<{
+    itemId: number;
+    itemName: string;
+    itemOrder: number;
+    issues: AnnotationTaskSampleIssueDto[];
+  }>;
+};
+
+type AnnotationTaskQualityRecordPageDto = {
+  summary?: AnnotationTaskListDataDto["summary"];
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: AnnotationTaskQualityRecordDto[];
+};
+
+type AnnotationTaskLabelConfigDto = AnnotationTaskLabelConfig;
+
+function assertSuccess<T>(response: ApiResponse<T>): void {
+  if (String(response.code) !== "0") {
+    throw new Error(
+      response.message || i18n.global.t("annotationTask.loadFailed.title"),
+    );
+  }
 }
 
-/** 查询标注任务列表、聚合统计和服务端分页结果。接口文档落地后仅替换本方法实现。 */
+function unwrapRequired<T>(response: ApiResponse<T>, message: string): T {
+  assertSuccess(response);
+  if (response.data === null || response.data === undefined) {
+    throw new Error(message);
+  }
+  return response.data;
+}
+
+function toTaskStatus(status: AnnotationTaskStatusDto): AnnotationTaskStatus {
+  const statusMap: Record<AnnotationTaskStatusDto, AnnotationTaskStatus> = {
+    ANNOTATING: "annotating",
+    QUALITY_CHECKING: "qualityChecking",
+    REWORKING: "reworking",
+    COMPLETED: "completed",
+  };
+  return statusMap[status];
+}
+
+function toTask(dto: AnnotationTaskListItemDto): AnnotationTask;
+function toTask(dto: AnnotationTaskDetailDto): AnnotationTask;
+function toTask(
+  dto: AnnotationTaskListItemDto | AnnotationTaskDetailDto,
+): AnnotationTask {
+  const detail = "projectCode" in dto;
+  return {
+    id: String(dto.id),
+    projectCode: detail ? dto.projectCode : undefined,
+    designerCode: detail ? dto.designerCode : undefined,
+    displayName: dto.taskName,
+    taskType: detail ? dto.taskType : undefined,
+    batchNo: detail ? dto.batchNo : undefined,
+    iterationId: detail ? dto.iterationId : null,
+    iterationNo: detail ? dto.iterationNo : null,
+    status: toTaskStatus(dto.status),
+    annotatorId: dto.annotatorId,
+    assigneeName: dto.annotatorName || undefined,
+    sampleCount: dto.sampleCount,
+    startedAt: dto.startedAt,
+    deadlineAt: dto.dueAt,
+  };
+}
+
+function toSample(
+  dto:
+    | AnnotationTaskSampleDto
+    | AnnotationTaskRuleCheckDto["rules"][number]["samples"][number],
+): AnnotationTaskSample {
+  const issues = dto.latestCheckIssues ?? dto.issues ?? [];
+  const mappedIssues = issues.map((issue) => ({
+    objectName: issue.annotationObjectName || "样本",
+    comment: issue.description,
+    handling: issue.issueLevel === "MUST_FIX" ? "必须修改" : "建议修改",
+    location: issue.annotationObjectId
+      ? `对象 ${issue.annotationObjectId}`
+      : "",
+  }));
+  const issueLevel = mappedIssues.some((issue) => issue.handling === "必须修改")
+    ? "mustFix"
+    : mappedIssues.length > 0
+      ? "suggestion"
+      : "none";
+  const sampleStatusMap: Record<
+    AnnotationTaskSampleDto["itemStatus"],
+    AnnotationTaskSampleStatus
+  > = {
+    ANNOTATING: "annotating",
+    COMPLETED: "completed",
+    REWORKING: "reworking",
+  };
+  return {
+    id: String(dto.itemId),
+    code: `#${dto.itemOrder}`,
+    name: dto.itemName,
+    status: "itemStatus" in dto ? sampleStatusMap[dto.itemStatus] : undefined,
+    issueLevel,
+    issueCount:
+      "latestCheckIssueCount" in dto
+        ? dto.latestCheckIssueCount
+        : mappedIssues.length,
+    issueSummary: mappedIssues[0]?.comment,
+    issues: mappedIssues.length ? mappedIssues : undefined,
+    issueDetail: mappedIssues[0],
+    location: { itemOrder: dto.itemOrder },
+  };
+}
+
+function toValidationResult(
+  result: AnnotationTaskRuleCheckDto["result"],
+): AnnotationTaskValidationRecord["result"] {
+  const resultMap: Record<
+    AnnotationTaskRuleCheckDto["result"],
+    AnnotationTaskValidationRecord["result"]
+  > = {
+    PROCESSING: "processing",
+    PASS: "passed",
+    FAIL: "failed",
+    ERROR: "error",
+  };
+  return resultMap[result];
+}
+
+function toValidationRecord(
+  dto: AnnotationTaskRuleCheckDto,
+): AnnotationTaskValidationRecord {
+  return {
+    id: String(dto.id),
+    submittedAt: dto.createdAt,
+    result: toValidationResult(dto.result),
+    rules: dto.rules.map((rule) => ({
+      id: String(rule.ruleId),
+      name: rule.ruleName,
+      description: rule.description,
+      issueSamples: rule.samples.map(toSample),
+    })),
+  };
+}
+
+function toQualityRecord(
+  dto: AnnotationTaskQualityRecordDto,
+): AnnotationTaskQualityRecord {
+  return {
+    id: String(dto.id),
+    result: dto.result === "PASS" ? "passed" : "failed",
+    submittedAt: dto.createdAt,
+    submitterName: dto.submitterName || undefined,
+    inspectorName: dto.inspectorName || undefined,
+    samples: dto.samples.map((sample) => toSample(sample)),
+  };
+}
+
+function toTaskId(taskId: string): number {
+  const id = Number(taskId);
+  if (!Number.isInteger(id) || id < 1) {
+    throw new Error(`Invalid annotation task id: ${taskId}`);
+  }
+  return id;
+}
+
+/** 分页查询当前用户的标注任务，并将后端状态和字段转换为页面模型。 */
 export async function getAnnotationTaskListApi(
   params: AnnotationTaskListParams = {},
 ): Promise<AnnotationTaskListResult> {
-  const { page, pageSize } = normalizePage(params.page, params.pageSize);
-  const keyword = params.keyword?.trim().toLocaleLowerCase() ?? "";
-  const filtered = mockTasks.filter((task) => {
-    const matchesKeyword = [
-      task.displayName,
-      task.projectName,
-      task.assigneeName,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLocaleLowerCase()
-      .includes(keyword);
-    const aggregateStatus = getAggregateStatus(task.status);
-    const matchesStatus =
-      !params.status ||
-      params.status === "all" ||
-      aggregateStatus === params.status;
-    return matchesKeyword && matchesStatus;
-  });
-  const startIndex = (page - 1) * pageSize;
+  const pageNo = params.page ?? ANNOTATION_TASK_DEFAULT_PAGE;
+  const pageSize = params.pageSize ?? ANNOTATION_TASK_DEFAULT_PAGE_SIZE;
+  const response = await http.get<ApiResponse<AnnotationTaskListDataDto>>(
+    "/annotation-tasks",
+    {
+      params: {
+        pageNo,
+        pageSize,
+        statusFilter:
+          params.status && params.status !== "all"
+            ? params.status
+                .replace(/[A-Z]/g, (letter) => `_${letter}`)
+                .toUpperCase()
+            : undefined,
+        keyword: params.keyword?.trim() || undefined,
+        projectCode: params.projectCode,
+      },
+    },
+  );
+  const data = unwrapRequired(response.data, "标注任务列表数据为空");
+  if (!data.summary || !Array.isArray(data.list)) {
+    throw new Error("标注任务列表响应格式无效");
+  }
   return {
-    list: clone(filtered.slice(startIndex, startIndex + pageSize)),
-    total: filtered.length,
-    page,
-    pageSize,
-    statistics: createStatistics(mockTasks),
+    list: data.list.map(toTask),
+    total: data.total,
+    page: data.pageNo,
+    pageSize: data.pageSize,
+    statistics: data.summary,
   };
 }
 
-/** 查询详情顶部信息、规则校验记录与质检记录。 */
+/** 查询标注任务详情；样本由详情接口一次性返回。 */
 export async function getAnnotationTaskDetailApi(
   taskId: string,
 ): Promise<AnnotationTaskDetail> {
-  const task = mockTasks.find((item) => item.id === taskId);
-  if (!task) throw new Error(`Annotation task not found: ${taskId}`);
-  return clone({
-    ...task,
-    reviewLabelScope: [
-      { id: "label-001", name: "目标区域" },
-      { id: "label-002", name: "病灶属性" },
-    ],
-    validationRecords: createValidationRecords(task).sort((left, right) =>
-      right.submittedAt.localeCompare(left.submittedAt),
-    ),
-    qualityRecords: createQualityRecords(task).sort((left, right) =>
-      right.submittedAt.localeCompare(left.submittedAt),
-    ),
-  });
-}
-
-/** 查询详情样本，默认每页 30 条供五列网格展示。 */
-export async function getAnnotationTaskSamplesApi(
-  taskId: string,
-  params: AnnotationTaskSamplesParams = {},
-): Promise<AnnotationTaskSamplesResult> {
-  const { page, pageSize } = normalizePage(
-    params.page,
-    params.pageSize ?? ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
+  const response = await http.get<ApiResponse<AnnotationTaskDetailDto>>(
+    `/annotation-tasks/${toTaskId(taskId)}`,
   );
-  const task = mockTasks.find((item) => item.id === taskId);
-  if (!task) throw new Error(`Annotation task not found: ${taskId}`);
-  const samples: AnnotationTaskSample[] = Array.from(
-    { length: task.sampleCount },
-    (_, index) => ({
-      id: `${task.id}-sample-${index + 1}`,
-      code: `S-${String(index + 1).padStart(4, "0")}`,
-      name: `样本 ${index + 1}`,
-      issueLevel:
-        index % 13 === 0 ? "mustFix" : index % 7 === 0 ? "suggestion" : "none",
-      issueCount: index % 13 === 0 ? 2 : index % 7 === 0 ? 1 : 0,
-      issueSummary:
-        index % 13 === 0
-          ? "存在标签缺失，请补充必填属性"
-          : index % 7 === 0
-            ? "建议检查轮廓边界"
-            : undefined,
-      issueDetail:
-        index % 13 === 0
-          ? {
-              objectName: "车辆目标",
-              comment: "标签属性不完整，请补充车辆类型和车道属性。",
-              handling: "必须修改",
-              location: `第 ${index + 1} 帧，目标 1`,
-            }
-          : index % 7 === 0
-            ? {
-                objectName: "道路边界",
-                comment: "轮廓边界与可见区域存在轻微偏差。",
-                handling: "建议复核",
-                location: `第 ${index + 1} 帧，目标 2`,
-              }
-            : undefined,
-      issues:
-        index % 13 === 0
-          ? [
-              {
-                objectName: "样本",
-                comment: "整体未标注",
-                handling: "必须修改",
-                location: "",
-              },
-              {
-                objectName: "卡车1",
-                comment: "连续帧 Track ID 连续性异常",
-                handling: "必须修改",
-                location: `Frame urban-lidar-${String(index + 3).padStart(3, "0")} - 车辆3D框`,
-              },
-            ]
-          : index % 7 === 0
-            ? [
-                {
-                  objectName: "卡车2",
-                  comment: "3D框超出场景关注范围",
-                  handling: "建议修改",
-                  location: `Frame urban-lidar-${String(index + 4).padStart(3, "0")} - 车辆3D框`,
-                },
-              ]
-            : undefined,
-      location: { frame: index + 1 },
-    }),
-  );
-  const startIndex = (page - 1) * pageSize;
-  const mustFixCount = samples.filter(
-    (sample) => sample.issueLevel === "mustFix",
-  ).length;
-  const suggestionCount = samples.filter(
-    (sample) => sample.issueLevel === "suggestion",
-  ).length;
+  const data = unwrapRequired(response.data, "标注任务详情数据为空");
   return {
-    list: clone(samples.slice(startIndex, startIndex + pageSize)),
-    total: samples.length,
-    page,
-    pageSize,
-    statistics: { mustFix: mustFixCount, suggestion: suggestionCount },
+    ...toTask(data),
+    samples: (data.samples ?? []).map(toSample),
+    validationRecords: [],
   };
 }
 
-/** 查询规则校验记录；详情接口拆分后可直接替换为独立请求。 */
+/** 查询任务规则校验记录，并转换为详情页展示模型。 */
 export async function getAnnotationTaskValidationRecordsApi(
   taskId: string,
 ): Promise<AnnotationTaskValidationRecord[]> {
-  const task = await ensureTask(taskId);
-  return clone(createValidationRecords(task));
+  const response = await http.get<ApiResponse<AnnotationTaskRuleCheckPageDto>>(
+    `/annotation-tasks/${toTaskId(taskId)}/rule-check-records`,
+    { params: { pageNo: 1, pageSize: 100 } },
+  );
+  const data = unwrapRequired(response.data, "规则校验记录数据为空");
+  if (!Array.isArray(data.list)) {
+    throw new Error("规则校验记录响应格式无效");
+  }
+  return data.list.map(toValidationRecord);
 }
 
-/** 查询质检记录；详情接口拆分后可直接替换为独立请求。 */
+/** 分页查询任务人工质检记录，并转换为详情页业务模型。 */
 export async function getAnnotationTaskQualityRecordsApi(
   taskId: string,
-): Promise<AnnotationTaskQualityRecord[]> {
-  const task = await ensureTask(taskId);
-  return clone(createQualityRecords(task));
-}
-
-/** 获取工作台会话地址，禁止页面根据任务名称自行推导地址。 */
-export async function createAnnotationWorkbenchSessionApi(
-  taskId: string,
-  sampleId?: string,
-): Promise<AnnotationWorkbenchSession> {
-  const task = mockTasks.find((item) => item.id === taskId);
-  if (!task) throw new Error(`Annotation task not found: ${taskId}`);
+  params: AnnotationTaskQualityRecordsParams = {},
+): Promise<AnnotationTaskQualityRecordsResult> {
+  const response = await http.get<
+    ApiResponse<AnnotationTaskQualityRecordPageDto>
+  >(`/annotation-tasks/${toTaskId(taskId)}/quality-records`, {
+    params: {
+      submissionId: params.submissionId,
+      itemId: params.itemId,
+      issueLevel: params.issueLevel,
+      pageNo: params.page ?? 1,
+      pageSize:
+        params.pageSize ?? ANNOTATION_TASK_QUALITY_RECORD_DEFAULT_PAGE_SIZE,
+    },
+  });
+  const data = unwrapRequired(response.data, "人工质检记录数据为空");
+  if (!Array.isArray(data.list)) {
+    throw new Error("人工质检记录响应格式无效");
+  }
   return {
-    url: `/workbench?taskId=${encodeURIComponent(taskId)}${sampleId ? `&sampleId=${encodeURIComponent(sampleId)}` : ""}`,
-    taskId,
-    sampleId,
+    list: data.list.map(toQualityRecord),
+    total: data.total,
+    page: data.pageNo,
+    pageSize: data.pageSize,
+    statistics: data.summary,
   };
 }
 
-/** 标注员提交质检；后端负责权限与状态迁移。 */
+/** 重新指派标注员；成功响应的 data 按接口约定为 null。 */
+export async function assignAnnotationTaskApi(
+  taskId: string,
+  annotatorId: number,
+): Promise<void> {
+  const response = await http.post<ApiResponse<null>>(
+    `/annotation-tasks/${toTaskId(taskId)}/assign`,
+    { annotatorId },
+  );
+  assertSuccess(response.data);
+}
+
+/** 查询任务标签及动态属性配置，供标注工作台加载标签表单。 */
+export async function getAnnotationTaskLabelConfigApi(
+  taskId: string,
+): Promise<AnnotationTaskLabelConfig> {
+  const response = await http.get<ApiResponse<AnnotationTaskLabelConfigDto>>(
+    `/annotation-tasks/${toTaskId(taskId)}/label-config`,
+  );
+  return unwrapRequired(response.data, "标注任务标签配置数据为空");
+}
+
+/** 提交标注任务质检，状态流转和质检任务编排由后端完成。 */
 export async function submitAnnotationTaskQualityApi(
   taskId: string,
-): Promise<void> {
-  const task = await ensureTask(taskId);
-  updateTaskStatus(task.id, "qualityChecking");
+): Promise<AnnotationTaskSubmitQualityResult> {
+  const response = await http.post<
+    ApiResponse<AnnotationTaskSubmitQualityResult>
+  >(`/annotation-tasks/${toTaskId(taskId)}/submit-quality`);
+  return unwrapRequired(response.data, "提交质检未返回结果");
 }
 
-/** 质检员通过任务；后端负责权限与状态迁移。 */
-export async function passQualityTaskApi(taskId: string): Promise<void> {
-  const task = await ensureTask(taskId);
-  updateTaskStatus(task.id, "completed");
-}
-
-/** 质检员驳回任务；后端负责权限与状态迁移。 */
-export async function failQualityTaskApi(taskId: string): Promise<void> {
-  const task = await ensureTask(taskId);
-  updateTaskStatus(task.id, "reworking");
-}
-
-function updateTaskStatus(
+/** 直接完成迭代预标注任务复核，跳过规则质检和人工质检流程。 */
+export async function completeIterativeAnnotationTaskApi(
   taskId: string,
-  status: AnnotationTask["status"],
-): void {
-  mockTasks = mockTasks.map((task) =>
-    task.id === taskId ? { ...task, status } : task,
+): Promise<AnnotationTaskCompleteIterativeResult> {
+  const response = await http.post<ApiResponse<boolean>>(
+    `/annotation-tasks/${toTaskId(taskId)}/complete-iterative`,
   );
-}
-
-function createValidationRecords(
-  task: AnnotationTask,
-): AnnotationTaskValidationRecord[] {
-  return task.status === "annotating"
-    ? []
-    : [
-        {
-          id: `${task.id}-validation-001`,
-          submittedAt: "2026-08-12T15:20:00+08:00",
-          ruleId: "RULE-LABEL-001",
-          ruleName: "标签完整性校验",
-          ruleVersion: "v1.2",
-          issueCount: 3,
-          summary: "发现 3 个样本缺少必填属性",
-          issueSamples: [
-            {
-              id: `${task.id}-sample-3`,
-              code: "S-0003",
-              name: "样本 3",
-              issueLevel: "mustFix",
-              issueCount: 2,
-              issueSummary: "标签属性不完整",
-              issueDetail: {
-                objectName: "车辆目标",
-                comment: "标签属性不完整，请补充车辆类型和车道属性。",
-                handling: "必须修改",
-                location: "第 3 帧，目标 1",
-              },
-              issues: [
-                {
-                  objectName: "样本",
-                  comment: "整体未标注",
-                  handling: "必须修改",
-                  location: "",
-                },
-                {
-                  objectName: "卡车1",
-                  comment: "连续帧 Track ID 连续性异常",
-                  handling: "必须修改",
-                  location: "Frame urban-lidar-003 - 车辆3D框",
-                },
-              ],
-              location: { frame: 3 },
-            },
-          ],
-          evidenceObjects: ["目标对象 1", "目标对象 2", "目标对象 3"],
-        },
-      ];
-}
-
-function createQualityRecords(
-  task: AnnotationTask,
-): AnnotationTaskQualityRecord[] {
-  return task.status === "annotating"
-    ? []
-    : [
-        {
-          id: `${task.id}-quality-001`,
-          submittedAt: "2026-08-12T16:00:00+08:00",
-          submitterName: task.assigneeName,
-          reviewerName: "质检员",
-          result: task.status === "completed" ? "passed" : "failed",
-          issueSamples: [
-            {
-              id: `${task.id}-sample-3`,
-              code: "S-0003",
-              name: "样本 3",
-              issueLevel: "mustFix",
-              issueCount: 2,
-              issueSummary: "标签属性不完整",
-              location: { frame: 3 },
-            },
-            {
-              id: `${task.id}-sample-4`,
-              code: "S-0004",
-              name: "样本 4",
-              issueLevel: "suggestion",
-              issueCount: 1,
-              issueSummary: "建议复核边界",
-              issueDetail: {
-                objectName: "道路边界",
-                comment: "轮廓边界与可见区域存在轻微偏差。",
-                handling: "建议复核",
-                location: "第 4 帧，目标 2",
-              },
-              issues: [
-                {
-                  objectName: "卡车2",
-                  comment: "3D框超出场景关注范围",
-                  handling: "建议修改",
-                  location: "Frame urban-lidar-004 - 车辆3D框",
-                },
-              ],
-              location: { frame: 4 },
-            },
-          ],
-          comment:
-            task.status === "completed" ? "本次质检通过" : "请关注问题样本",
-        },
-      ];
-}
-
-async function ensureTask(taskId: string): Promise<AnnotationTask> {
-  const task = mockTasks.find((item) => item.id === taskId);
-  if (!task) {
-    throw new Error(`Annotation task not found: ${taskId}`);
-  }
-  return task;
+  return unwrapRequired(response.data, "完成复核未返回结果");
 }

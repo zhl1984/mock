@@ -7,13 +7,11 @@
 - 本项目是以表单、表格和卡片页面为主的 Web 管理平台。
 - 技术栈为 Vue 3、TypeScript、Vite、Pinia、Vue Router、Axios 和 Ant Design Vue。
 - 使用 Yarn 管理依赖，并计划支持国际化和主题切换。
-- 具体标注业务尚未确定，不要自行假设或创建业务模块。
-- 当前未初始化项目；除非用户明确要求，否则不要执行初始化、安装依赖或批量生成文件。
 
 ## 编码规则
 
 - 使用 Vue Composition API 和 `<script setup lang="ts">`。
-- Vue 单文件组件的 `<template>` 应尽量只保留简单的数据绑定、条件渲染和具名方法调用；TypeScript 类型断言、联合类型收窄、事件参数转换以及较复杂的 JavaScript 表达式应优先放在 `<script setup>` 的计算属性或具名处理函数中，避免在模板内直接书写 `as`、复杂内联回调或类型兼容逻辑。
+- Vue 单文件组件的 `<template>` 应尽量只保留简单的数据绑定、条件渲染和具名方法调用；动态类名映射、状态转换、TypeScript 类型断言、联合类型收窄、事件参数转换以及较复杂的 JavaScript 表达式，应提前放在 `<script setup>` 的配置对象、计算属性或具名处理函数中，避免在模板内直接书写复杂条件、`as`、复杂内联回调或类型兼容逻辑。
 - 为 props、事件、接口参数、接口响应和公共数据结构定义明确类型，原则上不使用 `any`。
 - 遵循 ESLint 和 Prettier 配置，不要通过关闭规则规避问题。
 - 组件使用 `PascalCase` 命名，composable 使用 `useXxx` 命名，事件处理函数使用 `handleXxx` 命名。
@@ -30,10 +28,9 @@
 - 页面组件负责业务编排，不同业务职责应拆分为独立组件。
 - 仅当代码被多个页面复用时，才提升至全局 `components/`、`composables/`、`types/` 或 `utils/`。
 - 拆分组件时保持 props 和事件接口清晰，子组件不得直接修改 props。
-- 表格或列表的行级操作统一使用 Ant Design Vue 普通按钮，不默认使用 `type="text"`；仅显示图标时必须使用 `a-tooltip` 提供可见操作名称，并设置与国际化文案一致的 `aria-label`。
-- 表格操作列在列配置中设置 `className: "table-actions-cell"`，按钮容器使用全局 `table-actions` 类；该组合统一禁止单元格换行，并让按钮横向排列、垂直居中且保持 `8px` 间距。操作列宽度应按按钮数量明确设置，避免按钮换行、重叠或挤压相邻数据列。
-- 删除、移除等高风险行级操作使用普通按钮的 `danger` 状态；页面主要操作应放在标题区或工具栏，不在每一行重复使用 `type="primary"`。
-- 树节点悬浮操作、输入框尾部操作、卡片角标等空间明显受限的紧凑场景可以使用 `type="text"`，但必须在对应需求文档中说明原因，并继续满足 Tooltip、`aria-label`、危险态和一致间距要求。
+
+- 表格（包括 `appTable`/Table）开发与修改必须先阅读 [`src/components/Table/requirements.md`](./src/components/Table/requirements.md) 和 [`docs/requirements/styles/table-actions.md`](./docs/requirements/styles/table-actions.md)，以其中规范为准。
+- 表单弹窗开发与修改必须先阅读 [`docs/requirements/form-modal-guidelines.md`](./docs/requirements/form-modal-guidelines.md)，以其中规范为准。
 
 ## 需求文档前置
 
@@ -63,6 +60,7 @@
 - 加载状态、当前用户、主题模式、计数器以及确实需要细粒度响应的临时状态继续使用 `ref` 或 `computed`；不得机械地将所有 Store 状态改为 `shallowRef`。加载状态等不允许调用方修改的简单状态可以继续只读暴露。
 - 表单应明确区分初始值、校验规则、展示数据和提交数据，并防止重复提交。
 - 表格的查询、分页、排序和筛选参数应采用统一结构，同时处理加载、空数据和请求失败状态。
+- 列表字段需要格式化或翻译时，应在具体业务调用层预先生成展示字段，但不得替换 API 返回的原始字段。展示字段统一使用 `<field>Display` 命名（例如 `startedAtDisplay`、`statusDisplay`），以明确表示其仅用于界面展示；表格列的 `dataIndex` 仍指向原始字段，并通过 `customRender` 展示对应的展示字段。原始字段必须继续用于排序、筛选、分页、计算和接口交互，`*Display` 字段不得作为排序、筛选或接口参数字段。API 层只负责返回稳定的业务原始模型，不向公共响应模型附加页面专属展示字段。
 
 ## 路由、样式与文案
 

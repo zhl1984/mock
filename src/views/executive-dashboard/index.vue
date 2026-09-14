@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 import { ReloadOutlined } from "@ant-design/icons-vue";
+import { useUserStore } from "@/stores/user";
 
 import ExecutiveDataOverview from "./components/ExecutiveDataOverview.vue";
 import ExecutiveOverview from "./components/ExecutiveOverview.vue";
@@ -14,6 +15,11 @@ const statisticScope = ref("all");
 const projectType = ref("all");
 const statisticPeriod = ref("7d");
 const refreshing = ref(false);
+const userStore = useUserStore();
+/** 仅为指定账号保留面板静态数据，其余账号统一展示零值。 */
+const showStaticData = computed(() =>
+  [98, 99].includes(userStore.user?.id ?? 0),
+);
 
 const scopeOptions: SelectOption[] = [
   { label: "全部项目", value: "all" },
@@ -74,15 +80,18 @@ function handleRefresh() {
       </div>
     </header>
 
-    <ExecutiveOverview />
-    <ExecutiveDataOverview />
-    <ExecutiveProjectOverview />
-    <ExecutiveRiskOverview />
+    <ExecutiveOverview :show-static-data="showStaticData" />
+    <ExecutiveDataOverview :show-static-data="showStaticData" />
+    <ExecutiveProjectOverview :show-static-data="showStaticData" />
+    <ExecutiveRiskOverview :show-static-data="showStaticData" />
   </div>
 </template>
 
 <style scoped lang="less">
 .executive-dashboard {
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
   min-height: 100%;
   :deep(.ant-select) {
     width: 120px;
@@ -90,6 +99,7 @@ function handleRefresh() {
 }
 
 .ed-header {
+  margin-top: 40px;
   display: flex;
   min-height: 72px;
   align-items: center;

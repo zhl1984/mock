@@ -11,7 +11,7 @@
 - `mode="client"`：前端数据集执行过滤、排序和分页。
 - `mode="service"`：组件仅维护查询状态，页面通过 API 获取数据。
 - `mode` 默认使用 `client`；client 模式由组件统一执行筛选、排序和分页，service 模式仅抛出查询状态。
-- 两种模式统一通过 `filter` 事件对外通知查询变化，payload 使用 `action` 区分 `filter`、`sort` 和 `paginate`。
+- 两种模式统一通过 `filter` 事件对外通知查询变化，payload 使用`filters`、`sort` 和 `paginate`。
 - `sorter: true` 按列 `dataIndex` 执行默认排序；传入排序函数时复用调用方比较函数。
 - 不再支持 Ant Design Vue 原生查询事件；开发环境传入 `onChange`、`onFilter`、`onSort`、`onPageChange` 或 `onPaginationChange` 时抛出错误。
 
@@ -25,7 +25,7 @@
 - 表格数据区默认在剩余高度内滚动，表头固定展示，分页固定在组件底部。
 - 横向滚动条位于表体底部、分页上方，不得被分页遮挡或挤出组件容器。
 - 表体内容未超过可用高度时不展示纵向滚动条，超出后再按需展示。
-- 空数据且非加载状态通过空的 `emptyText` Slot 隐藏 a-table 原生 placeholder，由组件使用浮层 `AEmpty` 覆盖表体区域；原生 `locale` 不被改写，列头和分页继续展示且保持可交互。
+- 空数据且非加载状态使用 a-table 原生 `emptyText` 行展示空态，表头和空态保持在同一个表格内部；调用方可通过 `emptyText` Slot 自定义内容，原生 `locale` 不被改写，列头和分页继续展示且保持可交互。
 - 调用方传入的 `scroll.x` 和显式 `scroll.y` 保持优先，组件仅补充缺省的容器高度滚动。
 - `columns` 兼容 Ant Design Vue 原生列配置。
 - 列可使用 `visible` 控制默认显隐，使用 `configurable` 控制字段管理器是否允许修改。

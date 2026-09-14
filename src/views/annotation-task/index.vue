@@ -2,7 +2,16 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { SearchOutlined, TagsOutlined } from "@ant-design/icons-vue";
+import {
+  CheckCircleFilled,
+  EditOutlined,
+  FileTextFilled,
+  FormOutlined,
+  SearchOutlined,
+  SyncOutlined,
+} from "@ant-design/icons-vue";
+import DmAppTable from "@/components/Table/index.vue";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
 import {
   ANNOTATION_TASK_DEFAULT_PAGE,
@@ -14,7 +23,7 @@ import type {
   AnnotationTaskAggregateStatus,
   AnnotationTaskStatistics,
 } from "./types";
-import { getTaskStatusColor } from "./utils";
+import { getTaskStatusTagStyle } from "./utils";
 import { formatDate } from "@/utils/format";
 
 const { t } = useI18n();
@@ -24,58 +33,140 @@ const searchInput = ref("");
 const keyword = ref("");
 const activeStatus = ref<AnnotationTaskAggregateStatus | "all">("all");
 const currentPage = ref(ANNOTATION_TASK_DEFAULT_PAGE);
+const pageSize = ref(ANNOTATION_TASK_DEFAULT_PAGE_SIZE);
 const total = ref(0);
 const loading = ref(false);
 const loadFailed = ref(false);
 const statistics = ref<AnnotationTaskStatistics>({
+  total: 0,
   annotating: 0,
   qualityChecking: 0,
   reworking: 0,
   completed: 0,
 });
+const selectedStatus = ref<AnnotationTaskAggregateStatus>();
+const deadlineSortOrder = ref<"ascend" | "descend">();
 let latestRequestId = 0;
-
-const statusTabs = computed(() => [
-  { key: "all" as const, label: t("annotationTask.status.all") },
-  {
-    key: "qualityChecking" as const,
-    label: t("annotationTask.status.qualityChecking"),
-  },
-  { key: "reworking" as const, label: t("annotationTask.status.reworking") },
-  { key: "completed" as const, label: t("annotationTask.status.completed") },
-]);
 
 const statisticsCards = computed(() => [
   {
     key: "all",
     label: t("annotationTask.status.all"),
-    value: Object.values(statistics.value).reduce(
-      (sum, count) => sum + count,
-      0,
-    ),
+    value: statistics.value.total,
+    icon: FileTextFilled,
     className: "annotation-task-stat-card--all",
+  },
+  {
+    key: "annotating",
+    label: t("annotationTask.status.annotating"),
+    value: statistics.value.annotating,
+    icon: EditOutlined,
+    className: "annotation-task-stat-card--annotating",
   },
   {
     key: "qualityChecking",
     label: t("annotationTask.status.qualityChecking"),
     value: statistics.value.qualityChecking,
+    icon: SyncOutlined,
     className: "annotation-task-stat-card--quality",
   },
   {
     key: "reworking",
     label: t("annotationTask.status.reworking"),
     value: statistics.value.reworking,
+    icon: FormOutlined,
     className: "annotation-task-stat-card--reworking",
   },
   {
     key: "completed",
     label: t("annotationTask.status.completed"),
     value: statistics.value.completed,
+    icon: CheckCircleFilled,
     className: "annotation-task-stat-card--completed",
   },
 ]);
 
-/** 加载当前筛选条件的任务列表，使用请求序号避免旧响应覆盖新查询。 */
+const tableData = computed(() => {
+  const records = [...tasks.value];
+  if (!deadlineSortOrder.value) return records;
+  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
+  return records.sort((left, right) => {
+    if (!left.deadlineAt && !right.deadlineAt) return 0;
+    if (!left.deadlineAt) return 1;
+    if (!right.deadlineAt) return -1;
+    const leftTime = Date.parse(left.deadlineAt);
+    const rightTime = Date.parse(right.deadlineAt);
+    return (leftTime - rightTime) * direction;
+  });
+});
+
+const pagination = computed(() => ({
+  current: currentPage.value,
+  pageSize: pageSize.value,
+  total: total.value,
+  showSizeChanger: true,
+  pageSizeOptions: ["10", "20", "50"],
+  showTotal: formatPaginationTotal,
+}));
+
+const statusOptions = computed(() => [
+  { label: t("annotationTask.status.annotating"), value: "annotating" },
+  {
+    label: t("annotationTask.status.qualityChecking"),
+    value: "qualityChecking",
+  },
+  { label: t("annotationTask.status.reworking"), value: "reworking" },
+  { label: t("annotationTask.status.completed"), value: "completed" },
+]);
+
+const columns = computed<DmTableColumn<AnnotationTask>[]>(() => [
+  {
+    title: t("annotationTask.table.taskName"),
+    dataIndex: "displayName",
+    key: "displayName",
+    className: "table-bold-cell",
+    fixed: "left",
+    width: 300,
+  },
+  {
+    title: t("annotationTask.table.status"),
+    dataIndex: "status",
+    key: "status",
+    width: 150,
+    dmFilter: { type: "enum", multiple: false, options: statusOptions.value },
+  },
+  {
+    title: t("annotationTask.table.assignee"),
+    dataIndex: "assigneeName",
+    key: "assigneeName",
+    width: 150,
+  },
+  {
+    title: t("annotationTask.table.sampleCount"),
+    dataIndex: "sampleCount",
+    key: "sampleCount",
+    width: 96,
+    align: "right",
+    customCell: () => ({ class: "annotation-task-number-cell" }),
+    customHeaderCell: () => ({ class: "annotation-task-number-header" }),
+  },
+  {
+    title: t("annotationTask.table.deadline"),
+    dataIndex: "deadlineAt",
+    key: "deadlineAt",
+    sorter: true,
+    width: 180,
+  },
+  {
+    title: t("annotationTask.table.actions"),
+    key: "actions",
+    className: "table-actions-cell",
+    fixed: "right",
+    width: 120,
+  },
+]);
+
+/** 加载当前筛选条件的任务列表，使用请求序号避免旧响应覆盖新查询*/
 async function loadTasks() {
   const requestId = ++latestRequestId;
   loading.value = true;
@@ -84,7 +175,7 @@ async function loadTasks() {
     const result = await getAnnotationTaskListApi({
       keyword: keyword.value,
       page: currentPage.value,
-      pageSize: ANNOTATION_TASK_DEFAULT_PAGE_SIZE,
+      pageSize: pageSize.value,
       status: activeStatus.value,
     });
     if (requestId !== latestRequestId) return;
@@ -111,18 +202,41 @@ function handleSearch() {
   void loadTasks();
 }
 
-/** 切换聚合状态，复核中会随标注中一并返回。 */
-function handleStatusChange(status: AnnotationTaskAggregateStatus | "all") {
-  if (status === activeStatus.value) return;
-  activeStatus.value = status;
-  currentPage.value = ANNOTATION_TASK_DEFAULT_PAGE;
-  void loadTasks();
+/** 响应封装表格的状态筛选、截止时间排序和分页事件。 */
+function handleTableFilter(query: DmTableQuery) {
+  const nextStatus = parseStatusFilter(query.filters.status);
+  const statusChanged = nextStatus !== selectedStatus.value;
+  const nextPageSize = query.pagination.pageSize ?? pageSize.value;
+  const pageSizeChanged = nextPageSize !== pageSize.value;
+  const nextSortOrder =
+    query.sorter?.field === "deadlineAt" ? query.sorter.order : undefined;
+  selectedStatus.value = nextStatus;
+  deadlineSortOrder.value = nextSortOrder;
+  pageSize.value = nextPageSize;
+  activeStatus.value = nextStatus ?? "all";
+  if (statusChanged || pageSizeChanged) {
+    currentPage.value = ANNOTATION_TASK_DEFAULT_PAGE;
+    void loadTasks();
+    return;
+  }
+  const nextPage = query.pagination.current ?? ANNOTATION_TASK_DEFAULT_PAGE;
+  if (nextPage !== currentPage.value) {
+    currentPage.value = nextPage;
+    void loadTasks();
+  }
 }
 
-/** 翻页时保留关键词和状态条件。 */
-function handlePageChange(page: number) {
-  currentPage.value = page;
-  void loadTasks();
+/** 将状态筛选值收窄为单个后端状态。 */
+function parseStatusFilter(
+  value: unknown,
+): AnnotationTaskAggregateStatus | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return candidate === "annotating" ||
+    candidate === "qualityChecking" ||
+    candidate === "reworking" ||
+    candidate === "completed"
+    ? candidate
+    : undefined;
 }
 
 /** 打开任务详情。 */
@@ -155,61 +269,25 @@ onMounted(() => {
 <template>
   <main class="annotation-task-page flex flex-column gap-16">
     <section class="annotation-task-overview">
-      <a-card :bordered="false" class="annotation-task-hero">
-        <div class="flex-between gap-24">
-          <div>
-            <div class="annotation-task-eyebrow font-xs m-b-8">
-              {{ t("annotationTask.eyebrow") }}
-            </div>
-            <h1 class="annotation-task-title font-xxl">
-              {{ t("annotationTask.title") }}
-            </h1>
-            <p class="annotation-task-description font-base m-t-8 m-b-0">
-              {{ t("annotationTask.description") }}
-            </p>
-          </div>
-          <TagsOutlined class="annotation-task-hero-icon" />
-        </div>
-      </a-card>
-
       <div class="annotation-task-statistics">
         <a-card
           v-for="item in statisticsCards"
           :key="item.key"
           :bordered="false"
-          :class="['annotation-task-stat-card', item.className]"
+          class="annotation-task-stat-card"
         >
-          <div class="annotation-task-stat-label">{{ item.label }}</div>
-          <div class="annotation-task-stat-value">{{ item.value }}</div>
+          <div class="annotation-task-stat-icon">
+            <component :is="item.icon" />
+          </div>
+          <div class="annotation-task-stat-content">
+            <div class="annotation-task-stat-label">{{ item.label }}</div>
+            <div class="annotation-task-stat-value">{{ item.value }}</div>
+          </div>
         </a-card>
       </div>
     </section>
 
     <a-card :bordered="false" class="annotation-task-content">
-      <div class="annotation-task-toolbar flex-between gap-16 flex-wrap">
-        <a-tabs
-          :active-key="activeStatus"
-          size="small"
-          @change="handleStatusChange"
-        >
-          <a-tab-pane
-            v-for="tab in statusTabs"
-            :key="tab.key"
-            :tab="tab.label"
-          />
-        </a-tabs>
-        <a-input
-          v-model:value="searchInput"
-          allow-clear
-          class="annotation-task-search"
-          :placeholder="t('annotationTask.searchPlaceholder')"
-          @press-enter="handleSearch"
-          @blur="handleSearch"
-        >
-          <template #prefix><SearchOutlined /></template>
-        </a-input>
-      </div>
-
       <a-result
         v-if="loadFailed"
         status="error"
@@ -223,287 +301,212 @@ onMounted(() => {
         >
       </a-result>
 
-      <a-list
+      <DmAppTable
         v-else
-        :data-source="tasks"
+        row-key="id"
+        :table-title="t('annotationTask.table.title')"
+        :columns="columns"
+        :data-source="tableData"
         :loading="loading"
-        item-layout="horizontal"
+        mode="service"
+        :pagination="pagination"
+        :scroll="{ x: 1040 }"
+        @filter="handleTableFilter"
       >
-        <template #renderItem="{ item }">
-          <a-list-item
-            class="annotation-task-item"
-            @click="handleOpenDetail(item)"
+        <template #titleTool>
+          <a-input
+            v-model:value="searchInput"
+            allow-clear
+            size="large"
+            class="annotation-task-search"
+            :placeholder="t('annotationTask.searchPlaceholder')"
+            @press-enter="handleSearch"
+            @blur="handleSearch"
           >
-            <div class="annotation-task-item-icon"><TagsOutlined /></div>
-            <div class="annotation-task-item-main flex-1">
-              <div class="flex items-center gap-8 flex-wrap">
-                <strong>{{ item.displayName }}</strong>
-                <a-tag :color="getTaskStatusColor(item.status)">{{
-                  getStatusText(item.status)
-                }}</a-tag>
-              </div>
-              <div class="annotation-task-item-meta font-xs m-t-8">
-                {{ item.projectName }} ·
-                {{ item.assigneeName || t("annotationTask.unassigned") }} ·
-                {{
-                  t("annotationTask.sampleCount", { count: item.sampleCount })
-                }}
-              </div>
-              <div class="annotation-task-item-meta font-xs m-t-4">
-                {{ t(`annotationTask.taskType.${item.taskType}`) }} ·
-                {{ formatDate(item.startedAt) }} -
-                {{ formatDate(item.deadlineAt) }}
-              </div>
-            </div>
-            <a-button
-              type="link"
-              class="annotation-task-item-action"
-              @click.stop="handleOpenDetail(item)"
-            >
-              {{ t("annotationTask.actions.detail") }}
-              <span aria-hidden="true">→</span>
-            </a-button>
-          </a-list-item>
+            <template #prefix><SearchOutlined /></template>
+          </a-input>
         </template>
-        <template v-if="!loading && tasks.length === 0" #header
-          ><a-empty
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'status'">
+            <a-tag :style="getTaskStatusTagStyle(record.status)">
+              {{ getStatusText(record.status) }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'sampleCount'">
+            {{ record.sampleCount }}
+          </template>
+          <template v-else-if="column.key === 'deadlineAt'">
+            {{ formatDate(record.deadlineAt) }}
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <div class="table-actions">
+              <a-button type="link" @click="handleOpenDetail(record)">
+                {{ t("annotationTask.actions.view") }}
+              </a-button>
+            </div>
+          </template>
+        </template>
+        <template #emptyText>
+          <a-empty
             :description="
               keyword
                 ? t('annotationTask.empty.search')
                 : t('annotationTask.empty.default')
             "
-        /></template>
-      </a-list>
-
-      <div
-        v-if="total > 0 && !loading"
-        class="annotation-task-pagination flex justify-end pd-16"
-      >
-        <a-pagination
-          :current="currentPage"
-          :page-size="ANNOTATION_TASK_DEFAULT_PAGE_SIZE"
-          :total="total"
-          :show-size-changer="false"
-          :show-total="formatPaginationTotal"
-          @change="handlePageChange"
-        />
-      </div>
+          />
+        </template>
+      </DmAppTable>
     </a-card>
   </main>
 </template>
 
 <style scoped lang="less">
 .annotation-task-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   min-width: 0;
-}
-.annotation-task-overview,
-.annotation-task-content {
-  border: 1px solid var(--dm-border-2);
-  border-radius: 12px;
-  background: var(--dm-bg-container);
+  min-height: 0;
   overflow: hidden;
 }
+
+.annotation-task-page :deep(.annotation-task-number-cell) {
+  text-align: right !important;
+}
+
+.annotation-task-page :deep(.annotation-task-number-header) {
+  text-align: right !important;
+}
+
+.annotation-task-content {
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
 .annotation-task-overview {
-  box-shadow: 0 4px 16px rgb(31 56 88 / 4%);
-}
-.annotation-task-content {
-  box-shadow: 0 4px 16px rgb(31 56 88 / 3%);
-}
-.annotation-task-hero,
-.annotation-task-content {
+  flex: 0 0 auto;
   border: 0;
-  border-radius: 0;
+  background: transparent;
+}
+.annotation-task-content {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
   box-shadow: none;
 }
-.annotation-task-hero {
-  border-bottom: 0 !important;
-}
-.annotation-task-statistics {
-  border-top: 0 !important;
+.annotation-task-content :deep(.ant-card-body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 20px;
 }
 .annotation-task-overview :deep(.ant-card) {
   border: 0 !important;
   box-shadow: none !important;
 }
-.annotation-task-hero :deep(.ant-card-body) {
-  padding: 28px 32px 22px;
-}
-.annotation-task-eyebrow {
-  color: var(--dm-primary);
-  font-weight: 600;
-}
-.annotation-task-title {
-  margin: 0;
-  color: var(--dm-text);
-}
-.annotation-task-description,
-.annotation-task-item-meta {
-  color: var(--dm-text-3);
-}
-.annotation-task-hero-icon {
-  color: var(--dm-primary);
-  flex: 0 0 auto;
-  font-size: 0.4rem;
-  opacity: 0.85;
-}
 .annotation-task-statistics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
-  padding: 0 32px 28px;
 }
 .annotation-task-stat-card {
-  min-height: 92px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 108px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+.annotation-task-stat-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1677ff;
+  background: #edf5ff;
+  font-size: 20px;
+}
+.annotation-task-stat-content {
+  min-width: 0;
 }
 .annotation-task-stat-card :deep(.ant-card-body) {
-  padding: 16px 18px;
-}
-.annotation-task-stat-card--all {
-  background: #eaf2ff;
-}
-.annotation-task-stat-card--quality {
-  background: #f1eaff;
-}
-.annotation-task-stat-card--reworking {
-  background: #fff1e4;
-}
-.annotation-task-stat-card--completed {
-  background: #e8f7ef;
-}
-:global(html.theme-dark) .annotation-task-stat-card--all {
-  background: #162b4a;
-}
-:global(html.theme-dark) .annotation-task-stat-card--quality {
-  background: #30234a;
-}
-:global(html.theme-dark) .annotation-task-stat-card--reworking {
-  background: #49301d;
-}
-:global(html.theme-dark) .annotation-task-stat-card--completed {
-  background: #1f3a2a;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  padding: 16px;
 }
 .annotation-task-stat-label {
-  color: var(--dm-soft-card-text);
+  color: var(--dm-text-2);
   font-size: 0.13rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 .annotation-task-stat-value {
-  margin-top: 8px;
-  color: var(--dm-soft-card-text);
+  margin-top: 10px;
+  color: var(--dm-text);
   font-size: 0.28rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
-}
-.annotation-task-toolbar {
-  border-bottom: 1px solid var(--dm-border-2);
-  min-height: 68px;
-  padding: 12px 24px;
-}
-.annotation-task-toolbar :deep(.ant-tabs-nav) {
-  margin: 0;
-}
-.annotation-task-toolbar :deep(.ant-tabs-nav::before) {
-  display: none;
-}
-.annotation-task-toolbar :deep(.ant-tabs-nav-list) {
-  gap: 4px;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--dm-fill-4);
-}
-.annotation-task-toolbar :deep(.ant-tabs-tab) {
-  margin: 0;
-  padding: 8px 16px;
-  border-radius: 7px;
-  transition:
-    color 0.2s,
-    background 0.2s;
-}
-.annotation-task-toolbar :deep(.ant-tabs-tab-active) {
-  background: var(--dm-primary);
-}
-.annotation-task-toolbar :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-  color: var(--dm-text-bg);
-}
-.annotation-task-toolbar :deep(.ant-tabs-ink-bar) {
-  display: none;
 }
 .annotation-task-search {
   width: min(280px, 100%);
 }
-.annotation-task-content :deep(.ant-card-body) {
-  padding: 0;
-}
-.annotation-task-content :deep(.ant-list-header) {
-  padding: 24px;
-}
-.annotation-task-content :deep(.ant-list-items) {
-  border-top: 0;
-}
-.annotation-task-item {
-  cursor: pointer;
-  align-items: center;
-  min-height: 84px;
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--dm-border-2);
-  transition: background 0.2s;
-}
-.annotation-task-item:last-child {
-  border-bottom: 0;
-}
-.annotation-task-item:hover {
-  background: var(--dm-item-hover-bg);
-}
-.annotation-task-item-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  margin-right: 16px;
-  place-items: center;
-  color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  border-radius: 10px;
-  font-size: 0.17rem;
-}
-.annotation-task-item-main {
+.annotation-task-content :deep(.dm-table__content) {
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
 }
-.annotation-task-item-main strong {
-  color: var(--dm-text);
-  font-size: 0.15rem;
-  line-height: 1.4;
+.annotation-task-content :deep(.dm-table),
+.annotation-task-content :deep(.ant-table-wrapper),
+.annotation-task-content :deep(.ant-spin-nested-loading),
+.annotation-task-content :deep(.ant-spin-container) {
+  min-width: 0;
+  max-width: 100%;
 }
-.annotation-task-item-meta {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.annotation-task-content :deep(.ant-table-body) {
+  overflow-y: auto !important;
 }
-.annotation-task-item-action {
-  flex: 0 0 auto;
-  padding-inline: 8px 0;
-  color: var(--dm-link);
-}
-.annotation-task-pagination {
-  border-top: 1px solid var(--dm-border-2);
-  padding: 16px 24px;
-}
-@media (width <= 768px) {
-  .annotation-task-hero :deep(.ant-card-body) {
-    padding: 22px 20px 18px;
-  }
+
+@media (max-width: 1024px) {
   .annotation-task-statistics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 0 20px 20px;
   }
-  .annotation-task-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-    padding: 12px 16px 16px;
+
+  .annotation-task-content :deep(.dm-table__header) {
+    align-items: flex-start;
+    flex-wrap: wrap;
   }
+
+  .annotation-task-content :deep(.dm-table__tools) {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .annotation-task-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annotation-task-content :deep(.dm-table__tools) {
+    flex-wrap: wrap;
+  }
+
   .annotation-task-search {
-    width: 100%;
+    flex: 1 1 220px;
   }
 }
 </style>

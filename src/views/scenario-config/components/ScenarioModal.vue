@@ -7,21 +7,20 @@ import {
   createScenarioApi,
   updateScenarioApi,
   type Scenario,
-  type ScenarioInput,
 } from "@/api/scenario";
 import utils from "@/utils";
 import {
   createCopyScenarioDraft,
   createScenarioDraft,
   validateScenarioDraft,
+  toScenarioInput,
+  type ScenarioDraft,
   type ScenarioModalMode,
 } from "../scenario-form";
+import { useQualityPlanStore } from "@/stores/quality-plan";
+import { useAnnotationTypeStore } from "@/stores/annotation-type";
 import ScenarioLabelSelector from "./ScenarioLabelSelector.vue";
 import ScenarioRuleSelector from "./ScenarioRuleSelector.vue";
-
-const QUALITY_PLAN_OPTIONS = [
-  { id: "quality-plan-001", name: "肺部CT一级全量质检" },
-] as const;
 
 const props = defineProps<{
   open: boolean;
@@ -33,14 +32,21 @@ const emit = defineEmits<{
   (event: "saved"): void;
 }>();
 const { t } = useI18n();
+const qualityPlanStore = useQualityPlanStore();
+const annotationTypeStore = useAnnotationTypeStore();
 const formRef = ref<FormInstance>();
-const draft = ref<ScenarioInput>(createScenarioDraft());
+const draft = ref<ScenarioDraft>(createScenarioDraft());
 const submitting = ref(false);
 const isReadonly = computed(() => props.mode === "view");
 const selectedLabelIds = computed(() =>
-  draft.value.labelList.map((item) => item.id),
+  draft.value.labelModels.map((item) => item.labelId),
 );
 const title = computed(() => `scenarioConfig.modal.title.${props.mode}`);
+const formHeaderMode = computed(() => {
+  if (props.mode === "view") return "read" as const;
+  if (props.mode === "edit" || props.mode === "copy") return "update" as const;
+  return "create" as const;
+});
 const submitText = computed(() =>
   props.mode === "edit"
     ? "scenarioConfig.modal.actions.save"
@@ -53,7 +59,10 @@ watch(
     if (!open) return;
     draft.value =
       props.mode === "copy" && props.scenario
-        ? createCopyScenarioDraft(props.scenario)
+        ? createCopyScenarioDraft(
+            props.scenario,
+            t("scenarioConfig.copySuffix"),
+          )
         : createScenarioDraft(props.scenario ?? undefined);
   },
   { deep: true },
@@ -73,10 +82,10 @@ async function handleSubmit(): Promise<void> {
   if (validateScenarioDraft(draft.value).length) return;
   submitting.value = true;
   try {
-    const input = utils.cloneDeep(draft.value);
+    const input = toScenarioInput(utils.cloneDeep(draft.value));
     // 编辑替换当前场景，新增和复制均创建新记录。
     if (props.mode === "edit" && props.scenario) {
-      await updateScenarioApi(props.scenario.id, input);
+      await updateScenarioApi(String(props.scenario.sceneId), input);
     } else {
       await createScenarioApi(input);
     }
@@ -95,14 +104,20 @@ async function handleSubmit(): Promise<void> {
   <a-modal
     :open="open"
     :width="980"
-    wrap-class-name="scenario-modal-wrap"
-    :title="$t(title)"
+    wrap-class-name="form-modal"
     :mask-closable="!submitting"
     :keyboard="!submitting"
     :closable="!submitting"
     :destroy-on-close="true"
     @cancel="emit('update:open', false)"
   >
+    <template #title>
+      <DmAppFormHeader :mode="formHeaderMode">
+        <template #title>{{ $t(title) }}</template>
+        <template #subtitle>{{ $t("scenarioConfig.modal.subtitle") }}</template>
+      </DmAppFormHeader>
+    </template>
+
     <a-form
       ref="formRef"
       :model="draft"
@@ -111,10 +126,10 @@ async function handleSubmit(): Promise<void> {
     >
       <section class="scm-section">
         <h3>{{ $t("scenarioConfig.modal.basic.title") }}</h3>
-        <a-row :gutter="16">
+        <a-row :gutter="24" justify="space-between">
           <a-col :span="12"
             ><a-form-item
-              name="name"
+              name="sceneName"
               :label="$t('scenarioConfig.modal.basic.name')"
               :rules="[
                 {
@@ -123,34 +138,39 @@ async function handleSubmit(): Promise<void> {
                   message: $t('scenarioConfig.modal.validation.name'),
                 },
               ]"
-              ><a-input v-model:value="draft.name" /></a-form-item
+              ><a-input v-model:value="draft.sceneName" /></a-form-item
           ></a-col>
           <a-col :span="12"
             ><a-form-item
-              name="labelingType"
+              name="annotationTypeId"
               :label="$t('scenarioConfig.modal.basic.labelingType')"
               required
-              ><a-select v-model:value="draft.labelingType"
-                ><a-select-option value="Lung CT annotation"
-                  >Lung CT annotation</a-select-option
+              ><a-select
+                v-model:value="draft.annotationTypeId"
+                :loading="annotationTypeStore.status === 'loading'"
+                ><a-select-option
+                  v-for="item in annotationTypeStore.annotationTypes"
+                  :key="item.annotationTypeId"
+                  :value="item.annotationTypeId"
+                  >{{ item.annotationTypeName }}</a-select-option
                 ></a-select
               ></a-form-item
             ></a-col
           >
         </a-row>
         <a-form-item :label="$t('scenarioConfig.modal.basic.description')"
-          ><a-textarea v-model:value="draft.description" :rows="3"
+          ><a-textarea v-model:value="draft.sceneDesc" :rows="3"
         /></a-form-item>
       </section>
       <section class="scm-section">
         <ScenarioLabelSelector
-          v-model:labels="draft.labelList"
+          v-model:labels="draft.labelModels"
           :readonly="isReadonly"
         />
       </section>
       <section class="scm-section">
         <ScenarioRuleSelector
-          v-model:value="draft.ruleList"
+          v-model:value="draft.ruleMappings"
           :selected-label-ids="selectedLabelIds"
           :readonly="isReadonly"
         />
@@ -158,7 +178,7 @@ async function handleSubmit(): Promise<void> {
       <section class="scm-section">
         <h3>{{ $t("scenarioConfig.modal.quality.title") }}</h3>
         <a-form-item
-          name="qualityId"
+          name="qualityPlanId"
           :label="$t('scenarioConfig.modal.quality.field')"
           :rules="[
             {
@@ -166,9 +186,11 @@ async function handleSubmit(): Promise<void> {
               message: $t('scenarioConfig.modal.validation.quality'),
             },
           ]"
-          ><a-select v-model:value="draft.qualityId"
+          ><a-select
+            v-model:value="draft.qualityPlanId"
+            :loading="qualityPlanStore.status === 'loading'"
             ><a-select-option
-              v-for="plan in QUALITY_PLAN_OPTIONS"
+              v-for="plan in qualityPlanStore.qualityPlans"
               :key="plan.id"
               :value="plan.id"
               >{{ plan.name }}</a-select-option
@@ -200,16 +222,5 @@ async function handleSubmit(): Promise<void> {
 .scm-section h3 {
   margin: 0 0 16px;
   color: var(--dm-text);
-}
-</style>
-
-<style lang="less">
-.scenario-modal-wrap .ant-modal {
-  top: 20px;
-  padding-bottom: 20px;
-}
-.scenario-modal-wrap .ant-modal-body {
-  max-height: calc(100vh - 190px);
-  overflow-y: auto;
 }
 </style>

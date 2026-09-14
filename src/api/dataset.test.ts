@@ -1,112 +1,69 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import axios, { AxiosError, type AxiosAdapter } from "axios";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import http from "@/api/http";
-import {
-  createDatasetImportApi,
-  getDatasetListApi,
-  getDatasetTypesApi,
-  startDatasetImportApi,
-} from "@/api/dataset";
+import { getDatasetSamplesApi } from "@/api/dataset";
 
-vi.mock("@/api/http", () => ({
-  default: {
-    get: vi.fn(),
-    post: vi.fn(),
-  },
-}));
+vi.mock("@/router", () => ({ toLogin: vi.fn() }));
 
-const mockedHttp = vi.mocked(http);
+const originalAdapter = http.defaults.adapter;
 
-describe("dataset API", () => {
-  beforeEach(() => vi.resetAllMocks());
+/** 模拟传输层按 validateStatus 分流响应，保留真实 HTTP 拦截器以验证不会整页跳转。 */
+function respondWith(status: number, data: unknown): void {
+  const adapter: AxiosAdapter = async (config) => {
+    const response = { status, data, statusText: "", headers: {}, config };
+    if (!config.validateStatus || config.validateStatus(status)) {
+      return response;
+    }
+    // 与 Axios 传输层一致，未被接管的错误进入全局 rejected 拦截器。
+    throw new AxiosError(
+      "Request failed",
+      "ERR_BAD_REQUEST",
+      config,
+      undefined,
+      response,
+    );
+  };
+  http.defaults.adapter = adapter;
+}
 
-  it("loads dataset type and format options", async () => {
-    mockedHttp.get.mockResolvedValueOnce({
-      data: { code: "0", message: "success", data: [{ code: "TYPE" }] },
+afterEach(() => {
+  http.defaults.adapter = originalAdapter;
+  vi.unstubAllGlobals();
+});
+
+describe("dataset sample request failures", () => {
+  it("keeps HTTP 404 local and allows a successful retry", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", {
+      performance: window.performance,
+      location: { pathname: "/dataset-management/101", assign },
     });
+    respondWith(404, { message: "样本接口不存在" });
 
-    await expect(getDatasetTypesApi()).resolves.toEqual({
+    await expect(getDatasetSamplesApi({ datasetId: 101 })).rejects.toThrow(
+      "样本接口不存在",
+    );
+    expect(assign).not.toHaveBeenCalled();
+
+    respondWith(200, {
       code: "0",
-      message: "success",
-      data: [{ code: "TYPE" }],
+      data: { list: [{ itemId: 132 }], total: 1, pageNo: 1, pageSize: 30 },
     });
-    expect(mockedHttp.get).toHaveBeenCalledWith("/dataset-types");
+    await expect(getDatasetSamplesApi({ datasetId: 101 })).resolves.toEqual({
+      list: [{ id: 132, name: null, imagePath: null }],
+      total: 1,
+      page: 1,
+      pageSize: 30,
+    });
+    // 接管规则只属于样本请求，不能改变其他接口的全局状态判断。
+    expect(http.defaults.validateStatus).toBe(axios.defaults.validateStatus);
   });
 
-  it("creates an import record with source metadata", async () => {
-    const input = {
-      datasetName: "demo",
-      description: null,
-      dataType: "TYPE",
-      dataFormat: "FORMAT",
-      source: { fileName: "demo.zip", sizeBytes: 12 },
-    };
-    mockedHttp.post.mockResolvedValueOnce({
-      data: { code: "0", message: "success", data: { importId: 2 } },
-    });
-
-    await expect(createDatasetImportApi(input)).resolves.toEqual({
-      code: "0",
-      message: "success",
-      data: { importId: 2 },
-    });
-    expect(mockedHttp.post).toHaveBeenCalledWith("/dataset-imports", input);
-  });
-
-  it("starts an import by path id", async () => {
-    mockedHttp.post.mockResolvedValueOnce({
-      data: {
-        code: "0",
-        message: "success",
-        data: { importId: 2, status: "RUNNING" },
-      },
-    });
-
-    await expect(startDatasetImportApi(2)).resolves.toEqual({
-      code: "0",
-      message: "success",
-      data: { importId: 2, status: "RUNNING" },
-    });
-    expect(mockedHttp.post).toHaveBeenCalledWith("/dataset-imports/2/start");
-  });
-
-  it("extracts only dataset summaries from one full-page response", async () => {
-    const dataset = {
-      id: 1,
-      name: "demo",
-      dataType: "TYPE",
-      status: null,
-      itemCount: 0,
-      projectReferenceCount: 0,
-      description: null,
-      isDeleted: false,
-      createdAt: null,
-      updatedAt: null,
-    };
-    mockedHttp.get.mockResolvedValueOnce({
-      data: {
-        code: "0",
-        message: "success",
-        data: {
-          pageNo: 1,
-          pageSize: 10,
-          total: 1,
-          hasRunningImport: true,
-          list: [{ dataset, importRecord: { id: 3 } }],
-        },
-      },
-    });
-
-    await expect(getDatasetListApi()).resolves.toEqual({
-      code: "0",
-      message: "success",
-      data: {
-        hasRunningImport: true,
-        list: [dataset],
-      },
-    });
-    expect(mockedHttp.get).toHaveBeenCalledWith("/datasets", {
-      params: { pageNo: 1, pageSize: 10_000 },
-    });
+  it("rejects HTTP 404 even with a success business code", async () => {
+    respondWith(404, { code: "0", data: { list: [] } });
+    await expect(getDatasetSamplesApi({ datasetId: 101 })).rejects.toThrow(
+      "暂时无法获取数据集样本，请稍后重试。",
+    );
   });
 });

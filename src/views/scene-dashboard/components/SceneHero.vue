@@ -29,22 +29,24 @@ function handleSceneSelect(scene: SceneDefinition): void {
       >
         <img class="scene-hero__image" :src="scene.image" alt="" />
         <div class="scene-hero__content">
-          <span class="sh__subtitle">{{ scene.kicker }}</span>
-          <h1 class="sh__title">{{ scene.title }}</h1>
-          <p class="sh__content">{{ scene.description }}</p>
-          <a-button
-            class="sh__scene_btn"
-            type="primary"
-            @click="handleSceneSelect(scene)"
-          >
-            {{
-              t(
-                scene.status === "coming-soon"
-                  ? "sceneDashboard.actions.comingSoon"
-                  : "sceneDashboard.actions.enterScene",
-              )
-            }}
-          </a-button>
+          <div class="scene-hero__panel">
+            <span class="sh__subtitle">{{ scene.kicker }}</span>
+            <h1 class="sh__title">{{ scene.title }}</h1>
+            <p class="sh__content">{{ scene.description }}</p>
+            <a-button
+              class="sh__scene_btn"
+              type="primary"
+              @click="handleSceneSelect(scene)"
+            >
+              {{
+                t(
+                  scene.status === "coming-soon"
+                    ? "sceneDashboard.actions.comingSoon"
+                    : "sceneDashboard.actions.enterScene",
+                )
+              }}
+            </a-button>
+          </div>
         </div>
       </div>
       <template #prevArrow>
@@ -96,38 +98,44 @@ function handleSceneSelect(scene: SceneDefinition): void {
   object-fit: cover;
 }
 .scene-hero__content {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 1;
-  max-width: 880px;
-  padding: 120px 12%;
-  .sh__subtitle {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.7);
-  }
-  .sh__title {
-    font-size: 48px;
-    line-height: 60px;
-    text-align: left;
-    margin: 12px 0 -4px;
-    color: #fff;
-  }
-  .sh__content {
-    max-width: 880px;
-    font-size: 16px;
-    line-height: 28px;
-    text-align: left;
-    margin: 0;
-    color: rgba(255, 255, 255, 0.78);
-  }
-  .sh__scene_btn {
-    margin-top: 26px;
-  }
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
-.scene-hero__content h1 {
-  margin: 16px 0;
+.scene-hero__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: min(760px, calc(100% - 180px));
+  margin-left: 120px;
 }
-.scene-hero__content p {
-  line-height: 1.75;
+.scene-hero__panel .sh__subtitle {
+  font-size: 12px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 24px;
+}
+.scene-hero__panel .sh__title {
+  margin: 0 0 16px;
+  color: #fff;
+  font-size: 48px;
+  line-height: 1.2;
+  text-align: left;
+  margin-left: -5px;
+}
+.scene-hero__panel .sh__content {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: left;
+}
+.scene-hero__panel .sh__scene_btn {
+  margin-top: 40px;
+  line-height: 1;
 }
 .scene-hero__carousel-button {
   position: absolute;

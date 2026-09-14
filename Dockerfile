@@ -3,7 +3,7 @@ FROM git.whdei.com:5050/autolabeling/fe-management/base-node:22-bookworm-slim AS
 WORKDIR /app
 ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
 COPY package.json yarn.lock .yarnrc.yml ./
-COPY .yarn/ .yarn/
+# COPY .yarn/ .yarn/
 RUN corepack enable \
     && corepack prepare yarn@4.16.0 --activate \
     && yarn config set npmRegistryServer https://registry.npmmirror.com \

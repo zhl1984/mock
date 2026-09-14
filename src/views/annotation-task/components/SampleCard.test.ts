@@ -19,13 +19,16 @@ const sample: AnnotationTaskSample = {
 const mountedApps: Array<() => void> = [];
 
 /** 挂载样本卡片并用轻量 Ant Design 桩暴露卡片和悬浮内容。 */
-function mountSampleCard(compact: boolean) {
+function mountSampleCard(
+  compact: boolean,
+  sampleValue: AnnotationTaskSample = sample,
+) {
   const opened: AnnotationTaskSample[] = [];
   const root = defineComponent({
     setup: () => () =>
       h(SampleCard, {
         compact,
-        sample,
+        sample: sampleValue,
         onOpen: (value: AnnotationTaskSample) => opened.push(value),
       }),
   });
@@ -86,4 +89,29 @@ describe("SampleCard", () => {
     expect(container.textContent).toContain("样本 29");
     expect(container.textContent).toContain("建议修改");
   });
+
+  it("shows the no-change status for a sample without issues", () => {
+    const { container } = mountSampleCard(false, {
+      ...sample,
+      issueLevel: "none",
+      issueCount: 0,
+    });
+    expect(container.textContent).toContain("无需修改");
+  });
+
+  it.each(["annotating", "completed"] as const)(
+    "uses the success style for a no-issue %s sample",
+    (status) => {
+      const { container } = mountSampleCard(false, {
+        ...sample,
+        issueLevel: "none",
+        issueCount: 0,
+        status,
+      });
+
+      expect(
+        container.querySelector(".annotation-sample-card--success"),
+      ).not.toBeNull();
+    },
+  );
 });

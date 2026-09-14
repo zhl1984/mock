@@ -25,6 +25,7 @@ import {
   OPTION_NULL,
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
+import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
 defineOptions({ name: "AppTable", inheritAttrs: false });
@@ -67,7 +68,7 @@ const query = ref<DmTableQuery>({
   sorter: {},
   pagination: {
     current: initialPagination?.current ?? 1,
-    pageSize: initialPagination?.pageSize ?? 10,
+    pageSize: initialPagination?.pageSize ?? TABLE_PAGE_SIZE,
   },
 });
 const filterConfigMap = ref(new Map());
@@ -112,13 +113,13 @@ const resolvedPagination = computed<false | TablePaginationConfig>(() => {
   return {
     ...pagination,
     current: pagination.current ?? 1,
-    pageSize: pagination.pageSize ?? 10,
+    pageSize: pagination.pageSize ?? TABLE_PAGE_SIZE,
     total:
       props.mode === "client"
         ? currentDataSource.value.length
         : pagination.total,
     showSizeChanger: pagination.showSizeChanger ?? true,
-    pageSizeOptions: pagination.pageSizeOptions ?? ["10", "20", "50"],
+    pageSizeOptions: pagination.pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS,
     showTotal: pagination.showTotal ?? defaultShowTotal,
   } satisfies TablePaginationConfig;
 });
@@ -126,26 +127,55 @@ const resolvedPagination = computed<false | TablePaginationConfig>(() => {
 /** 递归把所有叶子列的 dmFilter 转换成 a-table 原生过滤配置。 */
 const resolvedColumns = computed(() => {
   filterConfigMap.value.clear();
+  const columnKeys = new Set<string>();
   return deepMap<DmTableRuntimeColumn, DmTableRuntimeColumn>(
     props.columns as unknown as DmTableRuntimeColumn[],
     (column) => {
-      if (
-        column.children?.length ||
-        !column.dmFilter ||
-        column.filterDropdown
-      ) {
-        return { ...column, filteredValue: undefined };
+      let rawKey = column.key;
+      if (rawKey === null || rawKey === undefined) {
+        const dataIndex = column.dataIndex;
+        if (Array.isArray(dataIndex)) {
+          rawKey = JSON.stringify(dataIndex);
+        } else if (
+          typeof dataIndex === "string" ||
+          typeof dataIndex === "number"
+        ) {
+          rawKey = dataIndex;
+        }
       }
-      const dmFilter = { ...column.dmFilter };
-      filterConfigMap.value.set(column.key || column.dataIndex, column);
+      if (props.columnManager && import.meta.env.DEV) {
+        if (rawKey === undefined || rawKey === null || String(rawKey) === "") {
+          throw new Error(
+            `ColumnManager requires a unique key or dataIndex. Column: ${JSON.stringify(column)}`,
+          );
+        }
+        const normalizedKey = String(rawKey);
+        if (columnKeys.has(normalizedKey)) {
+          throw new Error(
+            `ColumnManager found duplicate column key "${normalizedKey}". Column: ${JSON.stringify(column)}`,
+          );
+        }
+        columnKeys.add(normalizedKey);
+      }
+      const normalizedColumn =
+        rawKey === undefined ? column : { ...column, key: rawKey };
+      if (
+        normalizedColumn.children?.length ||
+        !normalizedColumn.dmFilter ||
+        normalizedColumn.filterDropdown
+      ) {
+        return { ...normalizedColumn, filteredValue: undefined };
+      }
+      const dmFilter = { ...normalizedColumn.dmFilter };
+      filterConfigMap.value.set(rawKey, normalizedColumn);
       if (props.mode === "client" && dmFilter.type === "enum") {
         if (!dmFilter.options?.length) {
           const allUniqueValues = Array.from(
             new Set(
-              column.dataIndex === undefined
+              normalizedColumn.dataIndex === undefined
                 ? []
                 : (props.dataSource ?? []).map((record) =>
-                    getRecordValue(record, column.dataIndex!),
+                    getRecordValue(record, normalizedColumn.dataIndex!),
                   ),
             ),
           );
@@ -168,7 +198,7 @@ const resolvedColumns = computed(() => {
       }
 
       return {
-        ...column,
+        ...normalizedColumn,
         dmFilter: dmFilter,
         filterDropdown: (scope: Record<string, unknown>) =>
           h(DmFilterDropdown, {
@@ -235,7 +265,10 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
   });
   return {
     ...forwarded,
-    columns: syncQueryToColumns(currentColumns.value),
+    // 如果关闭了字段管理功能，columnManager组件就无法同步数据，就需要用原始数据
+    columns: syncQueryToColumns(
+      props.columnManager ? currentColumns.value : resolvedColumns.value,
+    ),
     dataSource: displaySourceData.value,
     pagination: syncQueryToPagination(resolvedPagination.value),
     scroll: resolvedScroll.value,
@@ -243,16 +276,6 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
     onChange: handleTableChange,
   } as Partial<TableProps>;
 });
-
-/** 空数据加载期间仍渲染 a-table，只有稳定空状态才交给平台 AEmpty 托管。 */
-const isTableLoading = computed(() =>
-  typeof props.loading === "boolean"
-    ? props.loading
-    : Boolean(props.loading?.spinning),
-);
-const showEmptyState = computed(
-  () => !isTableLoading.value && displaySourceData.value.length === 0,
-);
 
 const forwardedSlotNames = computed(() =>
   Object.keys(slots).filter(
@@ -266,7 +289,6 @@ function handleTableChange(
   filters: Record<string, unknown>,
   sorter: unknown,
 ): void {
-  console.log("table change   ---> ", pagination, filters, sorter);
   query.value = {
     filters,
     sorter: normalizeSorter(sorter),
@@ -434,8 +456,15 @@ watch(props, () => {
 watch(
   () => props.dataSource,
   () => {
-    // 过滤一次
     if (props.mode === "client") {
+      // 非受控客户端表格在数据集替换后回到第一页，避免旧页码超出新数据范围。
+      const isControlledPage =
+        props.pagination !== false &&
+        typeof props.pagination === "object" &&
+        props.pagination.current !== undefined;
+      if (!isControlledPage) {
+        query.value.pagination.current = 1;
+      }
       onFilter();
     } else {
       displaySourceData.value = props.dataSource ?? [];
@@ -470,7 +499,11 @@ watch(
     </header>
     <div class="dm-table__content">
       <ATable v-if="mergedTableProps.columns?.length" v-bind="mergedTableProps">
-        <template #emptyText />
+        <template #emptyText>
+          <slot name="emptyText">
+            <AEmpty :description="t('components.table.empty')" />
+          </slot>
+        </template>
         <template
           v-for="slotName in forwardedSlotNames"
           #[slotName]="slotProps"
@@ -478,11 +511,6 @@ watch(
           <slot :name="slotName" v-bind="slotProps ?? {}" />
         </template>
       </ATable>
-      <div v-if="showEmptyState" class="dm-table__empty">
-        <slot name="emptyText">
-          <AEmpty :description="t('components.table.empty')" />
-        </slot>
-      </div>
     </div>
   </section>
 </template>
@@ -518,8 +546,10 @@ watch(
   content: "";
 } */
 .dm-table__tools {
+  flex: 1;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
   margin-left: auto;
 }
@@ -531,16 +561,6 @@ watch(
   flex: 1;
   position: relative;
   min-height: 0;
-}
-.dm-table__empty {
-  display: flex;
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 55px 0 64px;
-  pointer-events: none;
 }
 .dm-table :deep(.ant-table-wrapper),
 .dm-table :deep(.ant-spin-nested-loading),
@@ -574,9 +594,6 @@ watch(
   max-height: none !important;
   /* Ant 固定表头默认强制使用 scroll，内容不足时也会保留右侧滚动条。 */
   /* overflow-y: auto !important; */
-  .ant-table-placeholder {
-    display: none;
-  }
 }
 .dm-table :deep(.ant-table-wrapper .ant-table-thead > tr > th) {
   padding: 10px 16px;

@@ -1,17 +1,19 @@
-import type { Component } from "vue";
 import {
   createRouter,
   createWebHistory,
   type Router,
   type RouteRecordNormalized,
   type RouteRecordRaw,
+  type RouteLocationNormalizedLoaded,
 } from "vue-router";
 
 import type { MemberInfo } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
+import { deepEach } from "@/utils/tree";
 import {
   ApartmentOutlined,
   AppstoreAddOutlined,
+  BarChartOutlined,
   CheckCircleOutlined,
   CodeOutlined,
   DatabaseOutlined,
@@ -21,24 +23,10 @@ import {
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
+import { LOGIN_PLATFORM } from "@/constants/storage";
 
-export type MenuItem = {
-  icon?: Component;
-  order: number;
-  path: string;
-  title: string;
-};
+export type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 
-export type MenuGroup = {
-  children: MenuItem[];
-  key: string;
-  order: number;
-  title: string;
-};
-
-type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
-
-const notFoundComponent = () => import("@/views/not-found/index.vue");
 const memberManagementComponent = () =>
   import("@/views/member-management/index.vue");
 const modelConfigComponent = () => import("@/views/model-config/index.vue");
@@ -64,11 +52,10 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/project-management",
     name: "project-management",
-    component: notFoundComponent,
+    component: () => import("@/views/project-management/index.vue"),
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.projectManagement",
       groupKey: "navigation.groups.production",
@@ -80,7 +67,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/project-management/:id",
     name: "project-detail",
-    component: notFoundComponent,
+    component: () => import("@/views/project-details/index.vue"),
     meta: {
       layout: "main",
       menu: false,
@@ -96,7 +83,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.annotationTask",
       groupKey: "navigation.groups.production",
@@ -120,11 +107,11 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/quality-task",
     name: "quality-task",
-    component: notFoundComponent,
+    component: () => import("@/views/quality-task/index.vue"),
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.qualityTask",
       groupKey: "navigation.groups.production",
@@ -136,7 +123,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/quality-task/:id",
     name: "quality-task-detail",
-    component: notFoundComponent,
+    component: () => import("@/views/quality-task/detail/index.vue"),
     meta: {
       layout: "main",
       menu: false,
@@ -158,6 +145,19 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 20,
       order: 40,
       icon: DatabaseOutlined,
+    },
+  },
+  {
+    path: "/dataset-management/:id",
+    name: "dataset-detail",
+    component: () => import("@/views/dataset-management/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      // 详情页沿用列表页的权限键，否则动态注册时无法从菜单树匹配到该路由。
+      permissionKeys: ["dataset-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.datasetDetail",
     },
   },
   {
@@ -245,7 +245,6 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
       requiresAuth: true,
       titleKey: "navigation.menus.scenarioConfig",
       groupKey: "navigation.groups.configuration",
@@ -271,6 +270,55 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/group-management",
+    name: "group-management",
+    component: () => import("@/views/group-management/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      developing: false,
+      requiresAuth: true,
+      permissionKeys: ["group-management"],
+      titleKey: "navigation.menus.groupManagement",
+      groupKey: "navigation.groups.members",
+      groupOrder: 40,
+      order: 20,
+      icon: ApartmentOutlined,
+    },
+  },
+  {
+    path: "/role-management",
+    name: "role-management",
+    component: () => import("@/views/role-management/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      developing: false,
+      requiresAuth: true,
+      permissionKeys: ["permission-management"],
+      titleKey: "navigation.menus.roleManagement",
+      groupKey: "navigation.groups.members",
+      groupOrder: 40,
+      order: 30,
+      icon: SafetyCertificateOutlined,
+    },
+  },
+  {
+    path: "/merchant-management",
+    name: "merchant-management",
+    component: () => import("@/views/merchant-management/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.merchantManagement",
+      groupKey: "navigation.groups.merchant",
+      groupOrder: 50,
+      order: 10,
+      icon: TeamOutlined,
+    },
+  },
+  {
     path: "/scene-dashboard",
     name: "scene-dashboard",
     component: () => import("@/views/scene-dashboard/index.vue"),
@@ -279,7 +327,7 @@ const businessRoutes: RouteRecordRaw[] = [
       contentClass: "",
       menu: true,
       showPath: false,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.sceneDashboard",
       groupKey: "navigation.groups.configuration",
@@ -297,13 +345,13 @@ const businessRoutes: RouteRecordRaw[] = [
       contentClass: "",
       menu: true,
       showPath: false,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.executiveDashboard",
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
       order: 1,
-      icon: AppstoreAddOutlined,
+      icon: BarChartOutlined,
     },
   },
 ];
@@ -311,6 +359,30 @@ const businessRoutes: RouteRecordRaw[] = [
 export const router: Router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    {
+      path: "/tool/dynamic-form",
+      name: "embedded-dynamic-form",
+      component: () => import("@/views/dynamic-form/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: false,
+        showPath: false,
+        titleKey: "navigation.pages.dynamicForm",
+      },
+    },
+    {
+      path: "/tool/quality-comment",
+      name: "embedded-quality-comment",
+      component: () => import("@/views/quality-comment/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: false,
+        showPath: false,
+        titleKey: "navigation.pages.qualityComment",
+      },
+    },
     {
       path: "/",
       name: "home",
@@ -325,6 +397,16 @@ export const router: Router = createRouter({
     {
       path: "/login",
       name: "login",
+      component: () => import("@/views/login/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        requiresAuth: false,
+        titleKey: "navigation.pages.login",
+      },
+    },
+    {
+      path: "/admin/login",
+      name: "admin-login",
       component: () => import("@/views/login/index.vue"),
       meta: {
         layout: "fullscreen",
@@ -355,132 +437,74 @@ export const router: Router = createRouter({
   ],
 });
 
-function getOrder(order: number | null | undefined) {
-  // 空的排后面
-  return order ?? Number.MAX_SAFE_INTEGER;
+let loginRedirectPromise: Promise<void> | null = null;
+
+/** 跳转到对应平台的登录页，并保留安全的站内返回地址。 */
+export async function toLogin(toFullPath?: string): Promise<void> {
+  if (loginRedirectPromise) {
+    await loginRedirectPromise;
+    return;
+  }
+
+  loginRedirectPromise = redirectToLogin(toFullPath);
+  try {
+    await loginRedirectPromise;
+  } finally {
+    loginRedirectPromise = null;
+  }
 }
 
-/** 递归收集菜单树全部权限键，兼容后端将业务菜单放在模块节点下。 */
-function collectPermissionKeys(
-  menus: MemberInfo["menuTree"],
-  permissionKeys = new Set<string>(),
-): Set<string> {
-  menus.forEach((menu) => {
-    if (menu.permissionKey) {
-      permissionKeys.add(menu.permissionKey);
-    }
-    // 子菜单可能承载真正的页面权限，需要继续向下遍历完整菜单树。
-    if (menu.children.length) {
-      collectPermissionKeys(menu.children, permissionKeys);
-    }
+/** 执行单次登录页整页跳转，供并发失效请求共享并销毁内存状态。 */
+async function redirectToLogin(toFullPath?: string): Promise<void> {
+  const platform = window.sessionStorage.getItem(LOGIN_PLATFORM);
+  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const currentRoute = router.resolve(currentPath);
+
+  if (currentRoute.name === "login" || currentRoute.name === "admin-login") {
+    return;
+  }
+
+  const loginLocation = router.resolve({
+    name: platform === "2" ? "admin-login" : "login",
+    query: { redirect: toFullPath || currentPath },
   });
-  return permissionKeys;
+
+  // 通过整页刷新重建 Vue/Pinia 实例，统一清理所有会话级 Store 缓存。
+  window.location.replace(loginLocation.href);
+}
+
+export function getPermissionKeys(
+  route: Pick<MenuRoute | RouteLocationNormalizedLoaded, "meta" | "name">,
+): string[] {
+  if (!route) return [];
+  return route.meta?.permissionKeys ?? (route.name ? [String(route.name)] : []);
 }
 
 /** 根据当前用户返回允许动态注册的业务路由。 */
-export function getRoutesForUser(user: MemberInfo | null): RouteRecordRaw[] {
-  if (!user) {
+export function getRoutes(
+  menuTree: MemberInfo["menuTree"] | null,
+): RouteRecordRaw[] {
+  if (!menuTree) {
     return [];
   }
 
-  const permissionKeys = collectPermissionKeys(user.menuTree);
-
-  return businessRoutes
-    .filter((route) => {
-      // 场景看板当前仅由前端放行，后续接入后端权限时再移除此例外。
-      const requiredKeys = ["scene-dashboard", "executive-dashboard"].includes(
-        String(route.name),
-      )
-        ? []
-        : (route.meta?.permissionKeys ?? [String(route.name)]);
-      if (
-        ["scene-dashboard", "executive-dashboard"].includes(String(route.name))
-      ) {
-        return true;
-      }
-      return requiredKeys.some((key) => permissionKeys.has(key));
-    })
-    .sort((routeA, routeB) => {
-      const _groupOrderA = getOrder(routeA.meta?.groupOrder);
-      const _groupOrderB = getOrder(routeB.meta?.groupOrder);
-      const _orderA = getOrder(routeA.meta?.order);
-      const _orderB = getOrder(routeB.meta?.order);
-      return _groupOrderA === _groupOrderB
-        ? _orderA - _orderB
-        : _groupOrderA - _groupOrderB;
+  const routeMap = new Map<string, RouteRecordRaw[]>();
+  businessRoutes.forEach((route) => {
+    const keys = route.meta?.permissionKeys ?? [String(route.name)];
+    keys.forEach((key) => {
+      routeMap.set(key, (routeMap.get(key) || []).concat(route));
     });
-}
-
-/** 将可见路由转换为按顺序排列的国际化菜单分组。 */
-export function getGroupedMenus(
-  routes: readonly MenuRoute[],
-  translate: (key: string) => string,
-): MenuGroup[] {
-  const groups = new Map<string, MenuGroup>();
-
-  routes.forEach((route) => {
-    const meta = route.meta;
-
-    // RouteRecordRaw 允许省略 meta，无菜单元数据的路由无需参与投影。
-    if (!meta) {
-      return;
-    }
-
-    const {
-      groupKey,
-      groupOrder = 0,
-      icon,
-      layout,
-      menu,
-      order = 0,
-      titleKey,
-    } = meta;
-
-    // 仅完整声明菜单元数据的主布局路由可以进入侧栏。
-    if (layout !== "main" || !menu || !groupKey || !titleKey) {
-      return;
-    }
-
-    const group: MenuGroup = groups.get(groupKey) ?? {
-      children: [],
-      key: groupKey,
-      order: groupOrder,
-      title: translate(groupKey),
-    };
-
-    group.children.push({
-      icon,
-      order,
-      path: route.path,
-      title: translate(titleKey),
-    });
-    groups.set(groupKey, group);
   });
-
-  return [...groups.values()]
-    .map((group) => ({
-      ...group,
-      children: [...group.children].sort(
-        (left, right) => left.order - right.order,
-      ),
-    }))
-    .sort((left, right) => left.order - right.order);
-}
-
-/** 根据当前地址查找应高亮的菜单路径。 */
-export function getActiveMenuPath(
-  path: string,
-  groups: readonly MenuGroup[],
-): string {
-  const menuPaths = groups.flatMap((group) =>
-    group.children.map((item) => item.path),
-  );
-
-  return (
-    menuPaths.find(
-      (menuPath) => path === menuPath || path.startsWith(`${menuPath}/`),
-    ) ?? ""
-  );
+  const routes: RouteRecordRaw[] = [];
+  deepEach(menuTree, (item) => {
+    // 不用区分类型，只要能匹配上就视为有效
+    // 所以 permissionKey 要唯一
+    // 设计理由：menuType 3 设计上是button，但也可能是路由的吐口的button
+    if (item.permissionKey) {
+      routes.push(...(routeMap.get(item.permissionKey) ?? []));
+    }
+  });
+  return routes;
 }
 
 /** 为当前用户幂等注册主布局的动态业务子路由。 */
@@ -534,13 +558,10 @@ router.beforeEach(async (to) => {
   await userStore.initialize();
 
   if (!userStore.user) {
-    return {
-      path: "/login",
-      query: { redirect: to.fullPath },
-    };
+    return toLogin(to.fullPath);
   }
 
-  const currentRoutes = getRoutesForUser(userStore.user);
+  const currentRoutes = getRoutes(userStore.menus);
   const routesAdded = registerUserRoutes(currentRoutes);
 
   // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。
@@ -549,16 +570,14 @@ router.beforeEach(async (to) => {
   }
 
   // 根路径没有实际页面，进入当前用户有权限的第一个菜单。
-  if (to.path === "/") {
-    const firstMenuPath = currentRoutes.find(
-      (route) => route.meta?.menu === true,
-    )?.path;
+  const firstMenuPath = currentRoutes.find(
+    (route) => route.meta?.menu === true,
+  )?.path;
 
-    if (firstMenuPath) {
-      return { path: firstMenuPath, replace: true };
-    }
-
-    return { path: "/404", replace: true };
+  // 根路径没有实际页面，进入当前用户有权限的第一个菜单。
+  // 如果找不到也兜底去第一个菜单吧。
+  if (firstMenuPath && (to.path === "/" || !to.matched.length)) {
+    return { path: firstMenuPath, replace: true };
   }
 
   // 动态路由处理完成后仍没有匹配记录，才确认目标地址不存在。

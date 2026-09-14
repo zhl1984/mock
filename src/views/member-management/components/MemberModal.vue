@@ -2,7 +2,6 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance } from "ant-design-vue";
-import { UserAddOutlined, UserOutlined } from "@ant-design/icons-vue";
 import {
   getRoleListApi,
   getWorkGroupListApi,
@@ -15,6 +14,7 @@ export interface MemberForm {
   account: string;
   email: string;
   group: string;
+  groupId?: number;
   name: string;
   password: string;
   phone: string;
@@ -22,7 +22,7 @@ export interface MemberForm {
   responsibility: string;
 }
 
-type MemberModalMode = "create" | "detail";
+type MemberModalMode = "create" | "edit" | "detail";
 
 const props = withDefaults(
   defineProps<{
@@ -50,8 +50,19 @@ const form = reactive<MemberForm>({
   group: "",
   role: props.defaultRole,
   responsibility: "",
+  groupId: undefined,
 });
 const isDetail = computed(() => props.mode === "detail");
+const isEdit = computed(() => props.mode === "edit");
+/** 创建和编辑模式允许修改表单字段，详情模式只读。 */
+const isEditable = computed(() => props.mode !== "detail");
+/** 密码仅在创建时必填，编辑时留空表示沿用原密码。 */
+const isPasswordEditable = computed(() => props.mode === "create");
+const formHeaderMode = computed(() => {
+  if (isDetail.value) return "read";
+  if (isEdit.value) return "update";
+  return "create";
+});
 const roleOptions = computed(() =>
   roleList.value.map((role) => ({
     value:
@@ -63,16 +74,14 @@ const roleOptions = computed(() =>
 );
 const groupOptions = computed(() =>
   groupList.value.map((group) => ({
-    value: group.groupName,
+    value: group.id,
     label: group.groupName,
   })),
 );
-const selectedGroup = computed<string | undefined>(
-  () => form.group || undefined,
-);
+const selectedGroup = computed<number | undefined>(() => form.groupId);
 /** 系统管理员和项目经理不能归属工作分组，其余角色可以选择。 */
 const groupDisabled = computed(
-  () => isDetail.value || form.role === "admin" || form.role === "manager",
+  () => !isEditable.value || form.role === "admin" || form.role === "manager",
 );
 
 /** 将成员数据映射为表单展示值，详情模式使用接口职责说明和掩码密码。 */
@@ -85,6 +94,7 @@ function fillForm(member: MemberRecord | null): void {
           // 详情页不返回真实密码，用固定掩码表示账号已设置密码。
           password: "********",
           responsibility: member.responsibility?.trim() || "-",
+          groupId: undefined,
         }
       : {
           name: "",
@@ -95,6 +105,7 @@ function fillForm(member: MemberRecord | null): void {
           group: "",
           role: props.defaultRole,
           responsibility: "",
+          groupId: undefined,
         },
   );
 }
@@ -119,7 +130,7 @@ watch(
   () => [props.open, props.member, props.defaultRole] as const,
   ([open, member]) => {
     if (open) {
-      fillForm(isDetail.value ? member : null);
+      fillForm(isDetail.value || isEdit.value ? member : null);
       void loadLookups();
     }
   },
@@ -130,7 +141,7 @@ watch(
 watch(
   () => form.role,
   () => {
-    if (!isDetail.value && groupDisabled.value) form.group = "";
+    if (isEditable.value && groupDisabled.value) form.group = "";
   },
 );
 
@@ -147,8 +158,9 @@ function handleClose(): void {
 }
 
 /** 将下拉框清空状态转换为空字符串，保持提交参数类型稳定。 */
-function handleGroupChange(value: string | undefined): void {
-  form.group = value ?? "";
+function handleGroupChange(value: number | undefined): void {
+  form.groupId = value;
+  form.group = groupList.value.find((group) => group.id === value)?.groupName ?? "";
 }
 </script>
 
@@ -158,31 +170,34 @@ function handleGroupChange(value: string | undefined): void {
     width="760px"
     centered
     destroy-on-close
-    :class="isDetail ? 'member-detail-modal' : 'add-member-modal'"
+    :wrap-class-name="
+      isDetail
+        ? 'form-modal member-detail-modal'
+        : 'form-modal add-member-modal'
+    "
     @cancel="handleClose"
   >
     <template #title>
-      <div class="member-modal-title">
-        <span class="member-modal-title__icon" aria-hidden="true">
-          <component :is="isDetail ? UserOutlined : UserAddOutlined" />
-        </span>
-        <span class="member-modal-title__copy">
-          <strong>{{
-            t(
-              isDetail
-                ? "memberManagement.detailModal.title"
+      <DmAppFormHeader :mode="formHeaderMode">
+        <template #title>{{
+          t(
+            isDetail
+              ? "memberManagement.detailModal.title"
+              : isEdit
+                ? "memberManagement.modal.editTitle"
                 : "memberManagement.modal.title",
-            )
-          }}</strong>
-          <small>{{
-            t(
-              isDetail
-                ? "memberManagement.detailModal.description"
+          )
+        }}</template>
+        <template #subtitle>{{
+          t(
+            isDetail
+              ? "memberManagement.detailModal.description"
+              : isEdit
+                ? "memberManagement.modal.editDescription"
                 : "memberManagement.modal.description",
-            )
-          }}</small>
-        </span>
-      </div>
+          )
+        }}</template>
+      </DmAppFormHeader>
     </template>
 
     <a-form ref="formRef" layout="vertical" :model="form" class="member-form">
@@ -190,7 +205,7 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.name')"
         name="name"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -202,8 +217,7 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.name"
-          size="large"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.namePlaceholder')"
         />
       </a-form-item>
@@ -211,7 +225,7 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.account')"
         name="account"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -223,16 +237,14 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.account"
-          size="large"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.accountPlaceholder')"
         />
       </a-form-item>
       <a-form-item :label="t('memberManagement.modal.phone')" name="phone">
         <a-input
           v-model:value="form.phone"
-          size="large"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.phonePlaceholder')"
         />
       </a-form-item>
@@ -240,7 +252,7 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.email')"
         name="email"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -252,8 +264,7 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-input
           v-model:value="form.email"
-          size="large"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           placeholder="name@example.com"
         />
       </a-form-item>
@@ -261,21 +272,20 @@ function handleGroupChange(value: string | undefined): void {
         :label="t('memberManagement.modal.password')"
         name="password"
         :rules="
-          isDetail
-            ? undefined
-            : [
+          isPasswordEditable
+            ? [
                 {
                   required: true,
                   min: 8,
                   message: t('memberManagement.modal.requiredPassword'),
                 },
               ]
+            : undefined
         "
       >
         <a-input-password
           v-model:value="form.password"
-          size="large"
-          :disabled="isDetail"
+          :disabled="!isPasswordEditable"
           autocomplete="new-password"
           :placeholder="t('memberManagement.modal.passwordPlaceholder')"
         />
@@ -283,10 +293,7 @@ function handleGroupChange(value: string | undefined): void {
       <a-form-item :label="t('memberManagement.modal.group')">
         <a-select
           :value="selectedGroup"
-          @change="handleGroupChange"
           allow-clear
-          size="large"
-          :disabled="groupDisabled"
           :placeholder="
             t(
               groupDisabled
@@ -294,8 +301,10 @@ function handleGroupChange(value: string | undefined): void {
                 : 'memberManagement.modal.groupPlaceholder',
             )
           "
+          :disabled="groupDisabled"
           :options="groupOptions"
           class="full-width"
+          @change="handleGroupChange"
         />
       </a-form-item>
       <a-form-item
@@ -303,7 +312,7 @@ function handleGroupChange(value: string | undefined): void {
         name="role"
         class="form-full"
         :rules="
-          isDetail
+          !isEditable
             ? undefined
             : [
                 {
@@ -315,8 +324,7 @@ function handleGroupChange(value: string | undefined): void {
       >
         <a-select
           v-model:value="form.role"
-          size="large"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :options="roleOptions"
           class="full-width"
         />
@@ -328,27 +336,26 @@ function handleGroupChange(value: string | undefined): void {
         <a-textarea
           v-model:value="form.responsibility"
           :rows="4"
-          :disabled="isDetail"
+          :disabled="!isEditable"
           :placeholder="t('memberManagement.modal.responsibilityPlaceholder')"
         />
       </a-form-item>
     </a-form>
 
     <template #footer>
-      <a-button
-        v-if="isDetail"
-        type="primary"
-        size="large"
-        @click="handleClose"
-      >
+      <a-button v-if="isDetail" type="primary" @click="handleClose">
         {{ t("memberManagement.detailModal.close") }}
       </a-button>
       <template v-else>
-        <a-button size="large" @click="handleClose">{{
+        <a-button @click="handleClose">{{
           t("memberManagement.modal.cancel")
         }}</a-button>
-        <a-button type="primary" size="large" @click="handleSubmit">{{
-          t("memberManagement.modal.confirm")
+        <a-button type="primary" @click="handleSubmit">{{
+          t(
+            isEdit
+              ? "memberManagement.modal.save"
+              : "memberManagement.modal.confirm",
+          )
         }}</a-button>
       </template>
     </template>
@@ -356,42 +363,10 @@ function handleGroupChange(value: string | undefined): void {
 </template>
 
 <style scoped lang="less">
-.member-modal-title {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-.member-modal-title__icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 0.1rem;
-  background: #edf3ff;
-  color: #4f6fe2;
-  font-size: 0.2rem;
-}
-.member-modal-title__copy strong,
-.member-modal-title__copy small {
-  display: block;
-}
-.member-modal-title__copy strong {
-  color: var(--dm-text);
-  font-size: 0.2rem;
-  line-height: 1.3;
-}
-.member-modal-title__copy small {
-  margin-top: 4px;
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
-  font-weight: 400;
-}
 .member-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 16px;
-  padding-top: 12px;
 }
 .form-full {
   grid-column: 1 / -1;
@@ -399,18 +374,15 @@ function handleGroupChange(value: string | undefined): void {
 .full-width {
   width: 100%;
 }
-.member-form :deep(.ant-form-item) {
-  margin-bottom: 16px;
-}
 .member-form :deep(.ant-form-item-label > label) {
-  font-weight: 600;
+  font-weight: 500;
 }
 .member-form :deep(.ant-input[disabled]),
 .member-form :deep(.ant-input-affix-wrapper-disabled),
 .member-form :deep(.ant-select-disabled .ant-select-selector),
 .member-form :deep(.ant-input-textarea textarea[disabled]) {
   color: var(--dm-text-2);
-  background: #f5f7fa;
+  background: var(--dm-bg-elevated);
 }
 .member-form :deep(.ant-select-disabled .ant-select-selection-placeholder) {
   color: var(--dm-text-3);
