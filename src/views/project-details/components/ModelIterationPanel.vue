@@ -66,18 +66,10 @@ const option = computed<EChartsOption>(() => ({
   legend: {
     top: 0,
     right: 42,
-    orient: "horizontal",
-    icon: "circle",
     itemWidth: 8,
     itemHeight: 8,
-    itemStyle: { borderWidth: 0 },
-    textStyle: { color: "#667085" },
   },
   tooltip: {
-    trigger: "axis",
-    backgroundColor: "rgb(0 0 0 / 65%)",
-    borderWidth: 0,
-    textStyle: { color: "#fff" },
     // 当前趋势图仅展示准确率，提示内容与图表中的唯一曲线保持一致。
     formatter: (params) => {
       const items = Array.isArray(params) ? params : [params];
@@ -98,9 +90,7 @@ const option = computed<EChartsOption>(() => ({
         .join("<br/>");
     },
   },
-  animation: false,
   xAxis: {
-    type: "category",
     data: rows.value.map((item) =>
       t("projectManagement.detail.modelIteration.roundLabel", {
         round: item.roundNo,
@@ -108,18 +98,12 @@ const option = computed<EChartsOption>(() => ({
     ),
     // 使用显式百分比控制两端留白，避免 boolean 模式产生过大的半类目间距。
     boundaryGap: ["2%", "2%"],
-    // X 轴线使用设计边框浅灰色，避免默认深色轴线压过折线。
-    axisLine: { lineStyle: { color: "#d9d9d9" } },
-    axisLabel: { color: "#bfbfbf" },
-    axisTick: { show: false },
   },
   yAxis: {
-    type: "value",
     min: 0,
     max: 100,
     axisLabel: { color: "#bfbfbf", formatter: "{value}%" },
     nameTextStyle: { color: "var(--dm-text)", padding: [0, 0, 0, -8] },
-    splitLine: { lineStyle: { type: "dashed" } },
   },
   series: [
     {
@@ -129,7 +113,7 @@ const option = computed<EChartsOption>(() => ({
       // 空点（含末尾 null）断开折线，避免与上一轮有效准确率相连。
       connectNulls: false,
       symbolSize: 7,
-      lineStyle: { color: "#2f66d8", width: 2 },
+      lineStyle: { color: "#2f66d8" },
       itemStyle: { color: "#2f66d8" },
       areaStyle: {
         color: new graphic.LinearGradient(0, 0, 0, 1, [
