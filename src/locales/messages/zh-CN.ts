@@ -79,6 +79,9 @@
       zoomIn: "放大图片",
       fit: "适应窗口",
     },
+    charts: {
+      empty: "暂无数据",
+    },
     table: {
       empty: "暂无数据",
       columnManager: {
@@ -1669,7 +1672,6 @@
         period: { day: "按日", week: "按周", month: "按月" },
         manual: "人工完成量",
         model: "模型完成量",
-        empty: "暂无数据",
       },
     },
     projectOverview: {
@@ -1677,9 +1679,7 @@
       subtitle: "项目状态、进度与整体健康度",
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
-      statusEmpty: "暂无数据",
       progressTitle: "项目进度分布",
-      progressEmpty: "暂无数据",
       progressBuckets: {
         r0: "0–25%",
         r25: "25–50%",

@@ -151,16 +151,18 @@ describe("mergeChartOption", () => {
     ]);
   });
 
-  it("applies lineStyle.width to line series and keeps business color", () => {
+  it("applies line series defaults and keeps business lineStyle color", () => {
     const merged = mergeChartOption({
-      series: [{ type: "line", data: [1], lineStyle: { color: "#2f66d8" } }],
+      series: [{ type: "line", data: [1], lineStyle: { color: "#1677ff" } }],
     });
 
     expect(merged.series).toEqual([
       {
         type: "line",
         data: [1],
-        lineStyle: { color: "#2f66d8", width: 2 },
+        symbolSize: 8,
+        lineStyle: { color: "#1677ff", width: 2 },
+        itemStyle: { color: "#2f66d8" },
       },
     ]);
   });

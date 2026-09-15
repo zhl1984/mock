@@ -9,7 +9,9 @@ export const lineOption: EChartsOption = {
   ...axisOption,
 };
 
-/** 折线默认线宽；按条 merge，业务可覆盖 color 等其余 lineStyle。 */
+/** 折线点大小、线宽与描边颜色；按条 merge，业务可覆盖 color。 */
 export const lineSeriesOption: LineSeriesOption = {
-  lineStyle: { width: 2 },
+  symbolSize: 8,
+  lineStyle: { width: 2, color: "#2f66d8" },
+  itemStyle: { color: "#2f66d8" },
 };

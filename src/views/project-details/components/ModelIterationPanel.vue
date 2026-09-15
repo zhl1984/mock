@@ -64,7 +64,6 @@ const option = computed<EChartsOption>(() => ({
   // 图例文字高度约 18px，绘图区额外保留 4px 间距。
   grid: { left: 44, right: 48, top: 32, bottom: 28 },
   legend: {
-    top: 0,
     right: 42,
     itemWidth: 8,
     itemHeight: 8,
@@ -112,9 +111,6 @@ const option = computed<EChartsOption>(() => ({
       data: rows.value.map((item) => toAccuracyPoint(item.accuracy)),
       // 空点（含末尾 null）断开折线，避免与上一轮有效准确率相连。
       connectNulls: false,
-      symbolSize: 7,
-      lineStyle: { color: "#2f66d8" },
-      itemStyle: { color: "#2f66d8" },
       areaStyle: {
         color: new graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: "rgba(47, 102, 216, 0.16)" },

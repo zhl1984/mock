@@ -15,7 +15,9 @@
 ## 字段与展示内容
 
 - 默认配置按类型拆在 `option/`：`base`（含 `axisOption`）、`line`、`bar`、`pie`；类型识别与 merge 辅助函数在 `option/index.ts`。
-- `option`：业务侧 ECharts 配置。组件先按 `series.type` 识别图表类型，再用 lodash `merge` 按 `baseOption` → 图表特定 option（`line` / `bar` / `pie`）→ 业务 `option` 的顺序合并；再按类型把系列默认值 merge 到每一条 series（折线 `lineStyle.width`，柱状 `barWidth`，饼图 `radius` / `center` / `avoidLabelOverlap` / `silent` / `labelLine` / `emphasis` / `label`（不含 `formatter`））。业务字段覆盖同名默认值。引用变化时对合并结果执行 `setOption`，默认整份替换（`notMerge: true`），不做深度监听。无 series、无 type 或未登记类型时只合并 `baseOption` 与业务配置。饼图默认将 tooltip `trigger` 覆盖为 `item`。
+- `option`：业务侧 ECharts 配置。组件先按 `series.type` 识别图表类型，再用 lodash `merge` 按 `baseOption` → 图表特定 option（`line` / `bar` / `pie`）→ 业务 `option` 的顺序合并；再按类型把系列默认值 merge 到每一条 series（折线 `symbolSize` / `lineStyle` / `itemStyle`，柱状 `barWidth`，饼图 `radius` / `center` / `avoidLabelOverlap` / `silent` / `labelLine` / `emphasis` / `label`（不含 `formatter`））。业务字段覆盖同名默认值。引用变化时对合并结果执行 `setOption`，默认整份替换（`notMerge: true`），不做深度监听。无 series、无 type 或未登记类型时只合并 `baseOption` 与业务配置。饼图默认将 tooltip `trigger` 覆盖为 `item`。
+- `showEmpty`：可选，默认 `false`。为 `true` 时展示组件内空状态（插图与文案分两行水平居中）；为 `false` 时渲染图表画布，即使业务 `option` 数据为空。
+- `emptyText`：可选。空状态文案，默认「暂无数据」（`components.charts.empty`）。
 - `events`：可选。key 仅允许 ECharts 图形事件、常用组件事件和 `rendered` / `finished`；value 按事件类别收窄 payload。引用变化时先解绑旧回调再绑定新回调。
 - 组件根节点铺满父级宽高，由调用方控制图表区域尺寸。
 - 通过 `defineExpose` 暴露 `getInstance` 与 `resize`，避免业务页重复持有实例或自行监听窗口尺寸。
@@ -32,7 +34,7 @@
 
 - 容器尚未挂载或实例已销毁时，忽略 `setOption` / `resize`。
 - `option` 就地修改嵌套字段不会触发更新；调用方需替换整个 `option` 对象（例如使用 `computed` 返回新对象）。合并结果是新对象，不改写模块级默认配置，也不向业务 option 回写坐标轴等默认字段。
-- 组件不处理空数据文案；无数据展示由业务页在外层决定是否渲染图表。
+- 组件在 `showEmpty` 为 `true` 时展示空状态；默认仍渲染图表，空数据由业务 `option` 决定。
 
 ## 接口依赖
 
