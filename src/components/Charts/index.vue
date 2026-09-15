@@ -2,8 +2,8 @@
 import { computed } from "vue";
 import type { EChartsOption } from "echarts";
 import type { ChartEventHandlers } from "./types";
-import { mergeChartOption } from "./common-option";
-import { useEcharts } from "./use-echarts";
+import { mergeChartOption } from "./option";
+import { useEcharts } from "./useEcharts";
 
 // 不声明 name，避免 eager 全局注册把全量 echarts 打进主包。
 

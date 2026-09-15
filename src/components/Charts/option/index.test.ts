@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EChartsOption } from "echarts";
 
-import { mergeChartOption } from "./common-option";
+import { mergeChartOption } from "./index";
 
 describe("mergeChartOption", () => {
   it("merges bar axis defaults and keeps business overrides", () => {
@@ -54,7 +54,7 @@ describe("mergeChartOption", () => {
       {
         type: "pie",
         data: [{ value: 1, name: "a" }],
-        radius: ["62%", "80%"],
+        radius: ["60%", "80%"],
         center: ["50%", "50%"],
         avoidLabelOverlap: false,
         silent: false,

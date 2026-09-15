@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EChartsOption } from "echarts";
 
 import { getOrCreateChart } from "./echarts";
-import { useEcharts } from "./use-echarts";
+import { useEcharts } from "./useEcharts";
 import type { ChartEventHandlers } from "./types";
 
 type MockChart = {
