@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import ConnectModelModal from "./components/ConnectModelModal.vue";
 import EditModelModal from "./components/EditModelModal.vue";
 import type { ModelRecord } from "@/views/model-config/types";
+import type { DmTableQuery } from "@/components/Table/types";
 import type { ConnectModelForm } from "./components/ConnectModelModal.vue";
 import type { EditModelForm } from "./components/EditModelModal.vue";
 import {
@@ -28,6 +29,11 @@ const submitting = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
+const selectedSelfIterationSupported = ref<boolean>();
+const accessTimeSortOrder = ref<"ascend" | "descend">();
+const displayModelRecords = computed(() =>
+  sortRecordsByAccessTime(modelRecords.value, accessTimeSortOrder.value),
+);
 
 /** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
 function formatModelAccessTime(value: string | null | undefined): string {
@@ -64,11 +70,7 @@ function mapModelRecord(model: ModelConfigRecord): ModelRecord {
       model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
     selfIterationEnabled: model.selfIterationEnabled,
     selfIterationSupported: model.selfIterationSupported,
-    status: !model.selfIterationSupported
-      ? "unsupported"
-      : model.selfIterationEnabled
-        ? "ready"
-        : "notReady",
+    status: model.selfIterationEnabled ? "ready" : "notReady",
     updatedAt: formatModelAccessTime(model.updatedAt),
     version: model.versionNo,
   };
@@ -81,6 +83,11 @@ async function loadModels(): Promise<void> {
     const result = await getModelConfigPageApi({
       pageNo: pageNo.value,
       pageSize: pageSize.value,
+      ...(selectedSelfIterationSupported.value === undefined
+        ? {}
+        : {
+            selfIterationSupported: selectedSelfIterationSupported.value,
+          }),
     });
     modelRecords.value = result.list.map(mapModelRecord);
     total.value = result.total;
@@ -213,11 +220,47 @@ async function handleDeleteModel(model: ModelRecord): Promise<void> {
   }
 }
 
-/** 切换模型列表页码或每页条数并重新查询接口。 */
-function handlePaginationChange(page: number, size: number): void {
-  pageNo.value = page;
-  pageSize.value = size;
-  void loadModels();
+/** 按接入时间对当前页模型排序，缺失或无效时间始终沉底。 */
+function sortRecordsByAccessTime(
+  records: ModelRecord[],
+  order: "ascend" | "descend" | undefined,
+): ModelRecord[] {
+  if (!order) return records;
+  const direction = order === "ascend" ? 1 : -1;
+  return [...records].sort((left, right) => {
+    const leftTime = Date.parse(left.updatedAt);
+    const rightTime = Date.parse(right.updatedAt);
+    const leftInvalid = Number.isNaN(leftTime);
+    const rightInvalid = Number.isNaN(rightTime);
+    // 无效接入时间不参与先后比较，统一放在有效记录之后。
+    if (leftInvalid && rightInvalid) return 0;
+    if (leftInvalid) return 1;
+    if (rightInvalid) return -1;
+    return (leftTime - rightTime) * direction;
+  });
+}
+
+/** 响应模型列表的过滤、排序和分页变化，并按需刷新服务端数据。 */
+function handleTableQuery(query: DmTableQuery): void {
+  const filterValue = Array.isArray(query.filters.selfIterationSupported)
+    ? query.filters.selfIterationSupported[0]
+    : query.filters.selfIterationSupported;
+  // 表格枚举值使用字符串传递，接口参数在页面层还原为布尔值。
+  const nextSupported =
+    filterValue === "true" ? true : filterValue === "false" ? false : undefined;
+  const nextSortOrder =
+    query.sorter?.field === "updatedAt" ? query.sorter.order : undefined;
+  const filterChanged = nextSupported !== selectedSelfIterationSupported.value;
+  const nextPage = query.pagination.current ?? 1;
+  const nextPageSize = query.pagination.pageSize ?? pageSize.value;
+  const pageChanged =
+    nextPage !== pageNo.value || nextPageSize !== pageSize.value;
+  selectedSelfIterationSupported.value = nextSupported;
+  accessTimeSortOrder.value = nextSortOrder;
+  pageNo.value = filterChanged ? 1 : nextPage;
+  pageSize.value = nextPageSize;
+  // 当前页排序由计算属性完成，只有过滤或分页变化才重新调用接口。
+  if (filterChanged || pageChanged) void loadModels();
 }
 </script>
 
@@ -228,7 +271,7 @@ function handlePaginationChange(page: number, size: number): void {
     <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
     <!-- <GpuComputeResources /> -->
     <ModelListPanel
-      :models="modelRecords"
+      :models="displayModelRecords"
       :loading="loading"
       :page-no="pageNo"
       :page-size="pageSize"
@@ -237,7 +280,7 @@ function handlePaginationChange(page: number, size: number): void {
       @view="handleViewModel"
       @create="connectModalOpen = true"
       @delete="handleDeleteModel"
-      @pagination-change="handlePaginationChange"
+      @query-change="handleTableQuery"
     />
     <ConnectModelModal
       v-model:open="connectModalOpen"

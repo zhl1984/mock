@@ -871,9 +871,13 @@
       title: "模型列表",
       description: "接入模型后，可在场景配置中与标签进行关联。",
       status: {
-        notReady: "未开启自迭代",
-        ready: "已开启自迭代",
-        unsupported: "不支持自迭代",
+        notReady: "未开启",
+        ready: "已开启",
+        unsupported: "未开启",
+      },
+      filter: {
+        supported: "已开启",
+        unsupported: "未开启",
       },
       protocol: "HTTP JSON",
       updatedAt: "2026-07-30 18:32",
