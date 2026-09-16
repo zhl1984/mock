@@ -62,6 +62,11 @@ const displayedStatuses = computed<StatusItem[]>(() => {
   });
 });
 
+/** 空状态时铺满卡片，避免 Empty 被限制在 180px 圆环区域内。 */
+const chartCanvasClass = computed(() => ({
+  "psc-canvas--fill": !props.showStaticData,
+}));
+
 /** 组装环形图：扇区按真实占比，中心展示项目总数；ECharts 图例关闭，改由右侧自定义列表呈现。 */
 const chartOption = computed<EChartsOption>(() => {
   const sum = total.value;
@@ -106,26 +111,24 @@ const chartOption = computed<EChartsOption>(() => {
       {{ t("executiveDashboard.projectOverview.statusTitle") }}
     </h3>
     <div class="psc-body">
-      <template v-if="showStaticData">
-        <DmCharts class="psc-canvas" :option="chartOption" />
-        <div class="psc-legend">
-          <div
-            v-for="item in displayedStatuses"
-            :key="item.key"
-            class="psc-status-row"
-          >
-            <i :style="{ background: item.color }" />
-            <span>{{ item.nameDisplay }}</span>
-            <b>{{ item.value }}</b>
-            <em>{{ item.percentDisplay }}</em>
-          </div>
-        </div>
-      </template>
-      <a-empty
-        v-else
-        class="psc-empty"
-        :description="t('executiveDashboard.projectOverview.statusEmpty')"
+      <DmCharts
+        class="psc-canvas"
+        :class="chartCanvasClass"
+        :option="chartOption"
+        :show-empty="!showStaticData"
       />
+      <div v-if="showStaticData" class="psc-legend">
+        <div
+          v-for="item in displayedStatuses"
+          :key="item.key"
+          class="psc-status-row"
+        >
+          <i :style="{ background: item.color }" />
+          <span>{{ item.nameDisplay }}</span>
+          <b>{{ item.value }}</b>
+          <em>{{ item.percentDisplay }}</em>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -155,6 +158,11 @@ const chartOption = computed<EChartsOption>(() => {
   flex-shrink: 0;
 }
 
+.psc-canvas--fill {
+  width: 100%;
+  height: 100%;
+}
+
 .psc-legend {
   min-width: 0;
 }
@@ -178,9 +186,5 @@ const chartOption = computed<EChartsOption>(() => {
 .psc-status-row em {
   font-style: normal;
   color: var(--dm-text);
-}
-
-.psc-empty :deep(.ant-empty-description) {
-  color: var(--dm-text-3);
 }
 </style>

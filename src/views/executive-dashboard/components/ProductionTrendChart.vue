@@ -124,16 +124,7 @@ const chartOption = computed<EChartsOption>(() => {
       />
     </div>
     <div class="ptc-chart">
-      <DmCharts
-        v-if="showStaticData"
-        class="ptc-canvas"
-        :option="chartOption"
-      />
-      <a-empty
-        v-else
-        class="ptc-empty"
-        :description="t('executiveDashboard.dataOverview.trend.empty')"
-      />
+      <DmCharts :option="chartOption" :show-empty="!showStaticData" />
     </div>
   </div>
 </template>
@@ -158,12 +149,5 @@ const chartOption = computed<EChartsOption>(() => {
   justify-content: center;
   height: 260px;
   margin-top: 12px;
-}
-.ptc-canvas {
-  width: 100%;
-  height: 100%;
-}
-.ptc-empty :deep(.ant-empty-description) {
-  color: var(--dm-text-3);
 }
 </style>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EChartsOption } from "echarts";
 
-import { mergeChartOption } from "./common-option";
+import { mergeChartOption } from "./index";
 
 describe("mergeChartOption", () => {
   it("merges bar axis defaults and keeps business overrides", () => {
@@ -54,7 +54,7 @@ describe("mergeChartOption", () => {
       {
         type: "pie",
         data: [{ value: 1, name: "a" }],
-        radius: ["62%", "80%"],
+        radius: ["60%", "80%"],
         center: ["50%", "50%"],
         avoidLabelOverlap: false,
         silent: false,
@@ -151,16 +151,18 @@ describe("mergeChartOption", () => {
     ]);
   });
 
-  it("applies lineStyle.width to line series and keeps business color", () => {
+  it("applies line series defaults and keeps business lineStyle color", () => {
     const merged = mergeChartOption({
-      series: [{ type: "line", data: [1], lineStyle: { color: "#2f66d8" } }],
+      series: [{ type: "line", data: [1], lineStyle: { color: "#1677ff" } }],
     });
 
     expect(merged.series).toEqual([
       {
         type: "line",
         data: [1],
-        lineStyle: { color: "#2f66d8", width: 2 },
+        symbolSize: 8,
+        lineStyle: { color: "#1677ff", width: 2 },
+        itemStyle: { color: "#2f66d8" },
       },
     ]);
   });

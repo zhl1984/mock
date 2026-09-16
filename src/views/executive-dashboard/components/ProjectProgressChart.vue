@@ -95,16 +95,7 @@ const chartOption = computed<EChartsOption>(() => {
   <div class="project-progress-chart">
     <h3>{{ t("executiveDashboard.projectOverview.progressTitle") }}</h3>
     <div class="ppc-chart">
-      <DmCharts
-        v-if="showStaticData"
-        class="ppc-canvas"
-        :option="chartOption"
-      />
-      <a-empty
-        v-else
-        class="ppc-empty"
-        :description="t('executiveDashboard.projectOverview.progressEmpty')"
-      />
+      <DmCharts :option="chartOption" :show-empty="!showStaticData" />
     </div>
   </div>
 </template>
@@ -124,12 +115,5 @@ const chartOption = computed<EChartsOption>(() => {
   justify-content: center;
   height: 220px;
   margin-top: 12px;
-}
-.ppc-canvas {
-  width: 100%;
-  height: 100%;
-}
-.ppc-empty :deep(.ant-empty-description) {
-  color: var(--dm-text-3);
 }
 </style>
