@@ -9,6 +9,7 @@ import {
   getAnnotationTaskDetailApi,
   getAnnotationTaskLabelConfigApi,
   getAnnotationTaskListApi,
+  getAnnotationTaskOhifStudyInstanceUidApi,
   getAnnotationTaskQualityRecordsApi,
   getAnnotationTaskValidationRecordsApi,
   submitAnnotationTaskQualityApi,
@@ -279,5 +280,18 @@ describe("annotation task API adapter", () => {
     expect(httpMock.get).toHaveBeenCalledWith(
       "/annotation-tasks/9001/label-config",
     );
+  });
+
+  it("returns OHIF studyInstanceUID by itemId", async () => {
+    httpMock.get.mockResolvedValueOnce({
+      data: {
+        code: "0",
+        data: { studyInstanceUID: "1.2.840.113820.106.2616.120260611113313667" },
+      },
+    });
+    await expect(
+      getAnnotationTaskOhifStudyInstanceUidApi("5003"),
+    ).resolves.toBe("1.2.840.113820.106.2616.120260611113313667");
+    expect(httpMock.get).toHaveBeenCalledWith("/annotation-tasks/ohif/5003");
   });
 });
