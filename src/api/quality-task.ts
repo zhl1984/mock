@@ -316,7 +316,7 @@ function toQualityTaskId(taskId: string): number {
   return id;
 }
 
-/** 分页查询质检任务列表，返回页面使用的列表、分页和统计模型。 */
+/** 分页查询质检任务列表，支持截止时间服务端排序并返回页面分页统计模型。 */
 export async function getQualityTaskListApi(
   params: QualityTaskListParams = {},
 ): Promise<QualityTaskListResult> {
@@ -330,6 +330,8 @@ export async function getQualityTaskListApi(
         pageSize,
         statusFilter: toQualityTaskStatusDto(params.status),
         keyword: params.keyword?.trim() || undefined,
+        sortField: params.sortField,
+        ascSort: params.ascSort,
       },
     },
   );

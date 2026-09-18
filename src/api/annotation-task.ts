@@ -322,6 +322,8 @@ export async function getAnnotationTaskListApi(
             : undefined,
         keyword: params.keyword?.trim() || undefined,
         projectCode: params.projectCode,
+        sortField: params.sortField,
+        ascSort: params.ascSort,
       },
     },
   );

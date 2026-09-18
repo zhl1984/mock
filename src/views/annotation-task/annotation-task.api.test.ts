@@ -61,9 +61,11 @@ describe("annotation task API adapter", () => {
       },
     });
     const result = await getAnnotationTaskListApi({
+      ascSort: false,
       status: "qualityChecking",
       keyword: " AAA ",
       page: 2,
+      sortField: "deadline",
     });
     expect(httpMock.get).toHaveBeenCalledWith("/annotation-tasks", {
       params: {
@@ -71,6 +73,8 @@ describe("annotation task API adapter", () => {
         pageSize: 10,
         statusFilter: "QUALITY_CHECKING",
         keyword: "AAA",
+        sortField: "deadline",
+        ascSort: false,
       },
     });
     expect(result.list[0]).toMatchObject({
