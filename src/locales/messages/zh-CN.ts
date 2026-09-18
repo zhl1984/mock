@@ -1060,6 +1060,17 @@
   projectManagement: {
     searchPlaceholder: "请输入项目名称",
     summary: { total: "全部项目" },
+    charts: {
+      empty: "暂无统计数据",
+      projectTotal: "项目总数",
+      project: { title: "项目统计" },
+      samples: { title: "样本统计", total: "数据总量：{total}" },
+      dailyWorkload: {
+        title: "日工作量",
+        period: { week: "7天", month: "30天" },
+        series: "完成样本数",
+      },
+    },
     status: {
       processing: "系统处理中",
       running: "进行中",
@@ -1244,12 +1255,22 @@
       loadFailed: "项目数据加载失败",
       listFailed: "项目列表加载失败",
       statisticsFailed: "项目统计加载失败",
+      sampleStatisticsFailed: "样本统计加载失败",
       deleteFailed: "项目删除失败",
       deleteSuccess: "项目删除成功",
       detailFailed: "项目详情加载失败",
       createFailed: "项目创建失败",
       createSuccess: "项目创建成功",
     },
+  },
+  taskStatisticsDashboard: {
+    empty: "暂无统计数据",
+    taskTitle: "任务统计",
+    sampleTitle: "样本统计",
+    taskTotal: "任务总数",
+    sampleTotal: "数据总量：{total}",
+    dailyWorkload: "日工作量",
+    period: { week: "7天", month: "30天" },
   },
   qualityTask: {
     searchPlaceholder: "搜索质检任务名称",

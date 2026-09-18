@@ -32,6 +32,10 @@ export interface ProjectStatistics {
   COMPLETED: number;
   FAILED: number;
 }
+export type ProjectSampleStatistics = {
+  total: number;
+  byStatus: Record<ProjectStatus, number>;
+};
 export interface ProjectIterationConfig {
   targetAccuracy: number;
   maxRounds: number;
@@ -109,6 +113,43 @@ export async function getProjectListApi(
         i18n.global.t("projectManagement.feedback.listFailed"),
     );
   return { ...response.data.data, list: response.data.data.list ?? [] };
+}
+
+/** 分页读取所有项目并按项目状态聚合样本数量，供项目管理页的全局样本统计使用。 */
+export async function getProjectSampleStatisticsApi(): Promise<ProjectSampleStatistics> {
+  const byStatus: Record<ProjectStatus, number> = {
+    PROCESSING: 0,
+    RUNNING: 0,
+    COMPLETED: 0,
+    FAILED: 0,
+  };
+  const pageSize = 100;
+  let pageNo = 1;
+  let loadedCount = 0;
+  let total = 0;
+
+  do {
+    const result = await getProjectListApi({ pageNo, pageSize });
+    total = result.total;
+    result.list.forEach((project) => {
+      // 后端字段异常时按零值处理，避免一个非法项目阻断全局统计。
+      const dataCount = Number.isFinite(project.dataCount)
+        ? Math.max(project.dataCount, 0)
+        : 0;
+      if (project.projectStatus in byStatus) {
+        byStatus[project.projectStatus] += dataCount;
+      }
+    });
+    loadedCount += result.list.length;
+    pageNo += 1;
+    // 空页表示服务端没有更多可读取数据，防止异常分页响应造成无限请求。
+    if (!result.list.length) break;
+  } while (loadedCount < total);
+
+  return {
+    total: Object.values(byStatus).reduce((sum, value) => sum + value, 0),
+    byStatus,
+  };
 }
 
 /** 查询项目状态统计数据。 */

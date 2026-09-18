@@ -46,6 +46,10 @@ export type AnnotationTaskStatistics = {
   reworking: number;
   completed: number;
 };
+export type AnnotationTaskSampleStatistics = {
+  total: number;
+  byStatus: Record<AnnotationTaskStatus, number>;
+};
 
 export type AnnotationTaskListParams = {
   projectCode?: string;

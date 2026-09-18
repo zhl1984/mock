@@ -11,6 +11,7 @@ import type {
   AnnotationTaskQualityRecordsParams,
   AnnotationTaskQualityRecordsResult,
   AnnotationTaskSample,
+  AnnotationTaskSampleStatistics,
   AnnotationTaskSampleStatus,
   AnnotationTaskStatus,
   AnnotationTaskSubmitQualityResult,
@@ -322,6 +323,40 @@ export async function getAnnotationTaskListApi(
     page: data.pageNo,
     pageSize: data.pageSize,
     statistics: data.summary,
+  };
+}
+
+/** 分页读取全部标注任务并按任务状态汇总样本数量，避免统计仅覆盖当前表格页。 */
+export async function getAnnotationTaskSampleStatisticsApi(): Promise<AnnotationTaskSampleStatistics> {
+  const byStatus: AnnotationTaskSampleStatistics["byStatus"] = {
+    annotating: 0,
+    qualityChecking: 0,
+    reworking: 0,
+    completed: 0,
+  };
+  const pageSize = 100;
+  let page = 1;
+  let loaded = 0;
+  let total = 0;
+  do {
+    const result = await getAnnotationTaskListApi({
+      page,
+      pageSize,
+      status: "all",
+    });
+    total = result.total;
+    result.list.forEach((task) => {
+      byStatus[task.status] += Number.isFinite(task.sampleCount)
+        ? Math.max(task.sampleCount, 0)
+        : 0;
+    });
+    loaded += result.list.length;
+    page += 1;
+    if (!result.list.length) break;
+  } while (loaded < total);
+  return {
+    total: Object.values(byStatus).reduce((sum, value) => sum + value, 0),
+    byStatus,
   };
 }
 

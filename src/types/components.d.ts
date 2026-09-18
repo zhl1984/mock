@@ -70,6 +70,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     Table: typeof import('./../components/Table/index.vue')['default']
+    TaskStatisticsDashboard: typeof import('./../components/TaskStatisticsDashboard/index.vue')['default']
     Watermark: typeof import('./../components/Watermark.vue')['default']
   }
 }

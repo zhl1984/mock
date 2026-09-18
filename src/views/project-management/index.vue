@@ -2,15 +2,7 @@
 import { computed, inject, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag } from "ant-design-vue";
-import {
-  CheckCircleFilled,
-  ExclamationCircleFilled,
-  FileTextFilled,
-  PlayCircleFilled,
-  PlusOutlined,
-  SearchOutlined,
-  SyncOutlined,
-} from "@ant-design/icons-vue";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type {
@@ -21,13 +13,18 @@ import type {
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
+  getProjectSampleStatisticsApi,
   getProjectStatisticsApi,
   deleteProjectApi,
   type ProjectListItem,
+  type ProjectSampleStatistics,
   type ProjectStatus,
   type ProjectStatistics,
 } from "@/api/project";
 import ProjectModal from "./components/ProjectModal.vue";
+import ProjectDailyWorkloadChart from "./components/ProjectDailyWorkloadChart.vue";
+import ProjectSampleStatisticsChart from "./components/ProjectSampleStatisticsChart.vue";
+import ProjectStatisticsChart from "./components/ProjectStatisticsChart.vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -53,6 +50,15 @@ const stats = ref<ProjectStatistics>({
   RUNNING: 0,
   COMPLETED: 0,
   FAILED: 0,
+});
+const sampleStatistics = ref<ProjectSampleStatistics>({
+  total: 0,
+  byStatus: {
+    PROCESSING: 0,
+    RUNNING: 0,
+    COMPLETED: 0,
+    FAILED: 0,
+  },
 });
 const statusMap = computed<
   Record<ProjectStatus, { label: string; className: string }>
@@ -88,43 +94,6 @@ const iterationFilterOptions = computed<DmFilterOption[]>(() => [
   {
     value: "false",
     label: t("projectManagement.iteration.disabled"),
-  },
-]);
-const cards = computed(() => [
-  {
-    label: t("projectManagement.summary.total"),
-    value: stats.value.total,
-    icon: FileTextFilled,
-    tone: "all",
-    className: "dm-card-1",
-  },
-  {
-    label: t("projectManagement.status.processing"),
-    value: stats.value.PROCESSING,
-    icon: SyncOutlined,
-    tone: "processing",
-    className: "dm-card-2",
-  },
-  {
-    label: t("projectManagement.status.running"),
-    value: stats.value.RUNNING,
-    icon: PlayCircleFilled,
-    tone: "running",
-    className: "dm-card-3",
-  },
-  {
-    label: t("projectManagement.status.completed"),
-    value: stats.value.COMPLETED,
-    icon: CheckCircleFilled,
-    tone: "completed",
-    className: "dm-card-4",
-  },
-  {
-    label: t("projectManagement.status.failed"),
-    value: stats.value.FAILED,
-    icon: ExclamationCircleFilled,
-    tone: "failed",
-    className: "dm-card-5",
   },
 ]);
 const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
@@ -280,9 +249,26 @@ async function loadProjectStatistics() {
   }
 }
 
+/** 加载全量项目样本统计；接口异常时保留零值并提示加载失败。 */
+async function loadProjectSampleStatistics() {
+  try {
+    sampleStatistics.value = await getProjectSampleStatisticsApi();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("projectManagement.feedback.sampleStatisticsFailed"),
+    );
+  }
+}
+
 /** 首次进入页面时并行加载统计信息与首屏项目列表。 */
 async function initializePage() {
-  await Promise.all([loadProjectStatistics(), loadProjectList()]);
+  await Promise.all([
+    loadProjectStatistics(),
+    loadProjectSampleStatistics(),
+    loadProjectList(),
+  ]);
 }
 /** 创建成功后刷新列表与统计卡片。 */
 async function handleProjectCreated() {
@@ -384,15 +370,11 @@ onMounted(initializePage);
 
 <template>
   <div class="project-management-page">
-    <div class="project-summary">
-      <div v-for="card in cards" :key="card.tone" class="summary-card">
-        <div class="summary-card__icon"><component :is="card.icon" /></div>
-        <div class="summary-card__content">
-          <span>{{ card.label }}</span>
-          <strong>{{ card.value }}</strong>
-        </div>
-      </div>
-    </div>
+    <section class="project-dashboard">
+      <ProjectStatisticsChart :statistics="stats" />
+      <ProjectSampleStatisticsChart :statistics="sampleStatistics" />
+      <ProjectDailyWorkloadChart />
+    </section>
     <section class="project-list">
       <DmAppTable
         row-key="projectId"
@@ -479,67 +461,23 @@ onMounted(initializePage);
   overflow: hidden;
 }
 
-.project-summary {
+.project-dashboard {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.8fr) minmax(
+      320px,
+      2fr
+    );
   gap: 12px;
 }
 
-.summary-card {
+.project-dashboard > * {
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: 108px;
-  padding: 16px 32px;
+  min-height: 224px;
+  padding: 18px 24px;
   border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
   box-shadow: none;
-}
-.summary-card[class*="dm-card-"] {
-  background: var(--dm-bg-container);
-  border-color: transparent;
-  color: inherit;
-}
-.summary-card :deep(.ant-card-body) {
-  padding: 16px;
-}
-
-.summary-card__icon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  place-items: center;
-  border-radius: 50%;
-  color: #1677ff !important;
-  background: #edf5ff;
-  font-size: 20px;
-}
-
-.summary-card__icon :deep(svg) {
-  width: 20px;
-  height: 20px;
-}
-
-.summary-card__content {
-  min-width: 0;
-}
-
-.summary-card span {
-  display: block;
-  font-size: 0.13rem;
-  font-weight: 400;
-}
-
-.summary-card strong {
-  display: block;
-  margin-top: 10px;
-  color: var(--dm-text);
-  font-size: 0.28rem;
-  font-weight: 400;
-  line-height: 1;
 }
 
 .project-list {
@@ -567,5 +505,17 @@ onMounted(initializePage);
 
 .project-management-page :deep(.project-table-number-header) {
   text-align: right !important;
+}
+
+@media (max-width: 1100px) {
+  .project-dashboard {
+    grid-template-columns: repeat(2, minmax(280px, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .project-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

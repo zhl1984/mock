@@ -9,6 +9,7 @@ import {
   getAnnotationTaskDetailApi,
   getAnnotationTaskLabelConfigApi,
   getAnnotationTaskListApi,
+  getAnnotationTaskSampleStatisticsApi,
   getAnnotationTaskQualityRecordsApi,
   getAnnotationTaskValidationRecordsApi,
   submitAnnotationTaskQualityApi,
@@ -77,6 +78,76 @@ describe("annotation task API adapter", () => {
       displayName: "AAA·第1批常规任务",
       status: "annotating",
       deadlineAt: null,
+    });
+  });
+
+  it("aggregates sample counts from every task page", async () => {
+    const response = (pageNo: number, list: unknown[]) => ({
+      data: {
+        code: "0",
+        data: {
+          summary: {
+            total: 3,
+            annotating: 1,
+            qualityChecking: 1,
+            reworking: 0,
+            completed: 1,
+          },
+          pageNo,
+          pageSize: 100,
+          total: 3,
+          list,
+        },
+      },
+    });
+    httpMock.get
+      .mockResolvedValueOnce(
+        response(1, [
+          {
+            id: 1,
+            taskName: "任务 1",
+            status: "ANNOTATING",
+            annotatorId: 1,
+            annotatorName: "甲",
+            sampleCount: 10,
+            startedAt: "",
+            dueAt: null,
+          },
+          {
+            id: 2,
+            taskName: "任务 2",
+            status: "QUALITY_CHECKING",
+            annotatorId: 1,
+            annotatorName: "甲",
+            sampleCount: 20,
+            startedAt: "",
+            dueAt: null,
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        response(2, [
+          {
+            id: 3,
+            taskName: "任务 3",
+            status: "COMPLETED",
+            annotatorId: 1,
+            annotatorName: "甲",
+            sampleCount: 5,
+            startedAt: "",
+            dueAt: null,
+          },
+        ]),
+      );
+
+    await expect(getAnnotationTaskSampleStatisticsApi()).resolves.toEqual({
+      total: 35,
+      byStatus: {
+        annotating: 10,
+        qualityChecking: 20,
+        reworking: 0,
+        completed: 5,
+      },
     });
   });
 
