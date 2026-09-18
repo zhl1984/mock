@@ -28,13 +28,13 @@
 
 ## 交互与状态
 
-通过 `/project-management/:id` 加载项目详情、该项目任务及模型自迭代轮次；支持任务名称搜索、任务状态表头筛选、截止时间表头排序、分页和状态展示。任务状态筛选使用标注任务列表接口的 `statusFilter`；截止时间排序仅对当前页返回结果做展示排序。重新指派作为占位按钮，不执行实际请求。
+通过 `/project-management/:id` 加载项目详情、该项目任务及模型自迭代轮次；支持任务名称搜索、任务状态表头筛选、截止时间表头排序、分页和状态展示。任务状态筛选使用标注任务列表接口的 `statusFilter`；截止时间排序由服务端作用于完整结果集，升序发送 `sortField=deadline&ascSort=true`，降序发送 `sortField=deadline&ascSort=false`，恢复默认顺序时不传排序参数。重新指派作为占位按钮，不执行实际请求。
 
 项目详情接口返回 `iterationEnabled` 为 `false` 时，不加载并不展示模型自迭代面板；仅在值为 `true` 时加载迭代轮次并展示面板。
 
 ## 接口依赖
 
-使用项目详情接口 `/projects/{projectCode}`、任务列表接口 `/annotation-tasks`（按 projectCode 过滤）和模型自迭代接口 `/projects/{projectCode}/iterations`。迭代列表以接口返回为准，空列表展示统一空状态，不使用静态回退数据。
+使用项目详情接口 `/projects/{projectCode}`、任务列表接口 `/annotation-tasks`（按 `projectCode` 过滤，并通过 `sortField/ascSort` 排序）和模型自迭代接口 `/projects/{projectCode}/iterations`。迭代列表以接口返回为准，空列表展示统一空状态，不使用静态回退数据。
 
 ## 验收标准
 
@@ -44,4 +44,4 @@
 统计卡片文字左侧展示与任务状态匹配的蓝色图标，图标置于浅蓝色圆形底中，并与标注任务列表页保持一致。
 
 - 任务列表内容区高度固定为 240px，超出内容在表格内部滚动；详情页内容超出可视区域时允许 Y 轴自动滚动。
-- 任务状态列使用 `DmAppTable` 枚举筛选，截止时间列使用内置排序；筛选变化会重新请求任务列表并回到第一页。
+- 任务状态列使用 `DmAppTable` 枚举筛选，截止时间列使用内置排序；筛选或排序变化会重新请求任务列表并回到第一页。

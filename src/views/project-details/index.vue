@@ -76,20 +76,6 @@ const statusFilterOptions = computed(() =>
     label: statusMap[value].label,
   })),
 );
-/** 按当前页截止时间排序后的任务列表，空值沉底。 */
-const displayTasks = computed(() => {
-  const records = [...tasks.value];
-  if (!deadlineSortOrder.value) return records;
-  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
-  return records.sort((left, right) => {
-    if (!left.deadlineAt && !right.deadlineAt) return 0;
-    if (!left.deadlineAt) return 1;
-    if (!right.deadlineAt) return -1;
-    return (
-      (Date.parse(left.deadlineAt) - Date.parse(right.deadlineAt)) * direction
-    );
-  });
-});
 const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
   {
     title: t("projectManagement.detail.table.name"),
@@ -185,6 +171,12 @@ async function loadPage() {
         page: pagination.current,
         pageSize: pagination.pageSize,
         status: selectedStatus.value ?? "all",
+        ...(deadlineSortOrder.value
+          ? {
+              sortField: "deadline" as const,
+              ascSort: deadlineSortOrder.value === "ascend",
+            }
+          : {}),
       }),
       // 项目关闭模型迭代时不请求无效的迭代轮次数据。
       project.iterationEnabled
@@ -221,11 +213,13 @@ function handleFilter(payload: DmTableQuery) {
     payload.sorter?.field === "deadlineAt" ? payload.sorter.order : undefined;
   const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
   const statusChanged = nextStatus !== selectedStatus.value;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   const pageSizeChanged = nextPageSize !== pagination.pageSize;
   selectedStatus.value = nextStatus;
   deadlineSortOrder.value = nextSortOrder;
   pagination.pageSize = nextPageSize;
-  if (statusChanged || pageSizeChanged) {
+  // 筛选和排序由服务端作用于完整任务集，条件变化时从第一页重新查询。
+  if (statusChanged || sortChanged || pageSizeChanged) {
     pagination.current = 1;
     void loadPage();
     return;
@@ -300,7 +294,7 @@ onMounted(() => void loadPage());
           row-key="id"
           :table-title="t('projectManagement.detail.table.title')"
           :columns="columns"
-          :data-source="displayTasks"
+          :data-source="tasks"
           mode="service"
           :loading="loading"
           :pagination="pagination"

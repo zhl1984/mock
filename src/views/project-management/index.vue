@@ -222,6 +222,12 @@ async function loadProjectList() {
       ...(selectedIterationEnabled.value === undefined
         ? {}
         : { iterationEnabled: selectedIterationEnabled.value }),
+      ...(deadlineSortOrder.value
+        ? {
+            sortField: "deadline" as const,
+            ascSort: deadlineSortOrder.value === "ascend",
+          }
+        : {}),
       pageNo: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -240,32 +246,6 @@ async function loadProjectList() {
 
 const selectedStatus = ref<ProjectStatus>();
 const selectedIterationEnabled = ref<boolean>();
-const displayTableData = computed(() =>
-  sortRecordsByDeadline(
-    tableData.value,
-    deadlineSortOrder.value,
-    (item) => item.deadline,
-  ),
-);
-
-/** 按截止时间对当前页记录做展示排序，空值始终排在末尾。 */
-function sortRecordsByDeadline<T>(
-  records: T[],
-  order: "ascend" | "descend" | undefined,
-  getDeadline: (item: T) => string | null | undefined,
-): T[] {
-  if (!order) return records;
-  const direction = order === "ascend" ? 1 : -1;
-  return [...records].sort((left, right) => {
-    const leftDeadline = getDeadline(left);
-    const rightDeadline = getDeadline(right);
-    // 空截止时间无法比较，统一沉底以免打乱有效日期顺序。
-    if (!leftDeadline && !rightDeadline) return 0;
-    if (!leftDeadline) return 1;
-    if (!rightDeadline) return -1;
-    return (Date.parse(leftDeadline) - Date.parse(rightDeadline)) * direction;
-  });
-}
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
@@ -319,6 +299,7 @@ function handleTableFilter(payload: DmTableQuery) {
   const filterChanged =
     nextStatus !== selectedStatus.value ||
     nextIterationEnabled !== selectedIterationEnabled.value;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   selectedStatus.value = nextStatus;
   selectedIterationEnabled.value = nextIterationEnabled;
   deadlineSortOrder.value = nextSortOrder;
@@ -327,10 +308,10 @@ function handleTableFilter(payload: DmTableQuery) {
   const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
   const pageChanged =
     nextPage !== pagination.current || nextPageSize !== pagination.pageSize;
-  pagination.current = filterChanged ? 1 : nextPage;
+  pagination.current = filterChanged || sortChanged ? 1 : nextPage;
   pagination.pageSize = nextPageSize;
-  // 仅排序时不重新请求，避免覆盖当前页展示排序。
-  if (filterChanged || pageChanged) {
+  // 筛选和排序均由服务端作用于完整结果集，条件变化时重新请求第一页。
+  if (filterChanged || sortChanged || pageChanged) {
     void loadProjectList();
   }
 }
@@ -398,7 +379,7 @@ onMounted(initializePage);
         row-key="projectId"
         :table-title="t('projectManagement.table.title')"
         :columns="columns"
-        :data-source="displayTableData"
+        :data-source="tableData"
         mode="service"
         :loading="loading"
         :scroll="{ x: 1220 }"

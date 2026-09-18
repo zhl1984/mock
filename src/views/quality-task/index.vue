@@ -118,20 +118,6 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     fixed: "right",
   },
 ]);
-/** 按当前页截止时间排序后的质检任务列表，空值沉底。 */
-const tableData = computed(() => {
-  const records = [...tasks.value];
-  if (!deadlineSortOrder.value) return records;
-  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
-  return records.sort((left, right) => {
-    if (!left.deadlineAt && !right.deadlineAt) return 0;
-    if (!left.deadlineAt) return 1;
-    if (!right.deadlineAt) return -1;
-    return (
-      (Date.parse(left.deadlineAt) - Date.parse(right.deadlineAt)) * direction
-    );
-  });
-});
 const statusLabels = computed<Record<QualityTaskStatus, string>>(() => ({
   qualityChecking: t("qualityTask.status.qualityChecking"),
   reworking: t("qualityTask.status.reworking"),
@@ -152,6 +138,12 @@ async function loadList() {
       status: status.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
+      ...(deadlineSortOrder.value
+        ? {
+            sortField: "deadline" as const,
+            ascSort: deadlineSortOrder.value === "ascend",
+          }
+        : {}),
     });
     tasks.value = result.list;
     pagination.total = result.total;
@@ -190,11 +182,13 @@ function handleTableFilter(query: DmTableQuery) {
   const pageSizeChanged = nextPageSize !== pagination.pageSize;
   const nextSortOrder =
     query.sorter?.field === "deadlineAt" ? query.sorter.order : undefined;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   selectedStatus.value = nextStatus;
   deadlineSortOrder.value = nextSortOrder;
   status.value = nextStatus ?? "all";
   pagination.pageSize = nextPageSize;
-  if (statusChanged || pageSizeChanged) {
+  // 状态筛选和截止时间排序由服务端处理，条件变化时从第一页重新查询。
+  if (statusChanged || sortChanged || pageSizeChanged) {
     pagination.current = 1;
     void loadList();
     return;
@@ -239,7 +233,7 @@ onMounted(loadList);
         row-key="id"
         :table-title="t('qualityTask.table.title')"
         :columns="columns"
-        :data-source="tableData"
+        :data-source="tasks"
         mode="service"
         :loading="loading"
         :scroll="{ x: 1080 }"

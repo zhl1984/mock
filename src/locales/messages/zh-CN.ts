@@ -869,6 +869,7 @@
     },
     modelList: {
       title: "模型列表",
+      searchPlaceholder: "请输入模型名称",
       description: "接入模型后，可在场景配置中与标签进行关联。",
       status: {
         notReady: "未开启",

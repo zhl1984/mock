@@ -13,11 +13,13 @@ export interface ProjectListItem {
   iterationEnabled: boolean;
 }
 export interface ProjectListQuery {
+  ascSort?: boolean;
   keyword?: string;
   status?: ProjectStatus;
   iterationEnabled?: boolean;
   pageNo: number;
   pageSize: number;
+  sortField?: "deadline";
 }
 export interface ProjectListResult {
   pageNo: number;
@@ -96,7 +98,7 @@ interface ApiResponse<T> {
   data?: T | null;
 }
 
-/** 分页查询项目列表，返回后端分页结果。 */
+/** 分页查询项目列表，支持筛选及按截止时间服务端排序，并返回后端分页结果。 */
 export async function getProjectListApi(
   query: ProjectListQuery,
 ): Promise<ProjectListResult> {

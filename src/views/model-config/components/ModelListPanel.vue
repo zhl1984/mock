@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { PlusOutlined } from "@ant-design/icons-vue";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import DmAppTable from "@/components/Table/index.vue";
@@ -15,6 +15,7 @@ const props = defineProps<{
   models: ModelRecord[];
   pageNo: number;
   pageSize: number;
+  searchValue: string;
   total: number;
 }>();
 const emit = defineEmits<{
@@ -23,6 +24,8 @@ const emit = defineEmits<{
   (event: "edit", model: ModelRecord): void;
   (event: "view", model: ModelRecord): void;
   (event: "queryChange", query: DmTableQuery): void;
+  (event: "search", value: string): void;
+  (event: "update:searchValue", value: string): void;
 }>();
 const { t } = useI18n();
 const iterationFilterOptions = computed<DmFilterOption[]>(() => [
@@ -85,6 +88,16 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
 function handleTableFilter(query: DmTableQuery): void {
   emit("queryChange", query);
 }
+/** 将搜索框当前值提交给页面层，由页面统一管理接口查询条件。 */
+function handleSearch(): void {
+  emit("search", props.searchValue);
+}
+/** 同步搜索框输入值；清空时立即提交空关键词以恢复完整列表。 */
+function handleSearchInput(value: string): void {
+  emit("update:searchValue", value);
+  // a-input 的清除按钮通过值更新事件返回空字符串，需要在此主动查询。
+  if (value === "") emit("search", "");
+}
 /** 打开删除确认并通知页面层执行删除。 */
 function handleDeleteModel(model: ModelRecord): void {
   Modal.confirm({
@@ -118,6 +131,17 @@ function handleDeleteModel(model: ModelRecord): void {
       @filter="handleTableFilter"
     >
       <template #titleTool>
+        <a-input
+          :value="props.searchValue"
+          class="model-list-search"
+          :placeholder="t('modelConfig.modelList.searchPlaceholder')"
+          allow-clear
+          size="large"
+          @update:value="handleSearchInput"
+          @press-enter="handleSearch"
+        >
+          <template #prefix><SearchOutlined /></template>
+        </a-input>
         <a-button type="primary" size="large" @click="emit('create')">
           <template #icon><PlusOutlined /></template>
           {{ t("modelConfig.addModel") }}
@@ -174,5 +198,8 @@ function handleDeleteModel(model: ModelRecord): void {
   color: var(--dm-text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.model-list-search {
+  width: min(320px, 100%);
 }
 </style>

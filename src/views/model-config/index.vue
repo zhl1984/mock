@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
@@ -29,11 +29,10 @@ const submitting = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
+const searchInput = ref("");
+const keyword = ref("");
 const selectedSelfIterationSupported = ref<boolean>();
 const accessTimeSortOrder = ref<"ascend" | "descend">();
-const displayModelRecords = computed(() =>
-  sortRecordsByAccessTime(modelRecords.value, accessTimeSortOrder.value),
-);
 
 /** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
 function formatModelAccessTime(value: string | null | undefined): string {
@@ -71,7 +70,7 @@ function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     selfIterationEnabled: model.selfIterationEnabled,
     selfIterationSupported: model.selfIterationSupported,
     status: model.selfIterationEnabled ? "ready" : "notReady",
-    updatedAt: formatModelAccessTime(model.updatedAt),
+    updatedAt: formatModelAccessTime(model.createdAt),
     version: model.versionNo,
   };
 }
@@ -81,6 +80,7 @@ async function loadModels(): Promise<void> {
   loading.value = true;
   try {
     const result = await getModelConfigPageApi({
+      keyword: keyword.value || undefined,
       pageNo: pageNo.value,
       pageSize: pageSize.value,
       ...(selectedSelfIterationSupported.value === undefined
@@ -88,6 +88,12 @@ async function loadModels(): Promise<void> {
         : {
             selfIterationSupported: selectedSelfIterationSupported.value,
           }),
+      ...(accessTimeSortOrder.value
+        ? {
+            sortField: "createdAt" as const,
+            ascSort: accessTimeSortOrder.value === "ascend",
+          }
+        : {}),
     });
     modelRecords.value = result.list.map(mapModelRecord);
     total.value = result.total;
@@ -103,6 +109,20 @@ async function loadModels(): Promise<void> {
   } finally {
     loading.value = false;
   }
+}
+
+/** 提交模型名称关键词并回到第一页，重复提交相同条件时不重复请求。 */
+function handleSearchModel(value: string): void {
+  const nextKeyword = value.trim();
+  searchInput.value = value;
+  if (nextKeyword === keyword.value) return;
+  keyword.value = nextKeyword;
+  pageNo.value = 1;
+  void loadModels();
+}
+/** 同步模型名称搜索框的临时输入值，查询仅在提交或清空时触发。 */
+function handleSearchInput(value: string): void {
+  searchInput.value = value;
 }
 onMounted(loadModels);
 
@@ -220,26 +240,6 @@ async function handleDeleteModel(model: ModelRecord): Promise<void> {
   }
 }
 
-/** 按接入时间对当前页模型排序，缺失或无效时间始终沉底。 */
-function sortRecordsByAccessTime(
-  records: ModelRecord[],
-  order: "ascend" | "descend" | undefined,
-): ModelRecord[] {
-  if (!order) return records;
-  const direction = order === "ascend" ? 1 : -1;
-  return [...records].sort((left, right) => {
-    const leftTime = Date.parse(left.updatedAt);
-    const rightTime = Date.parse(right.updatedAt);
-    const leftInvalid = Number.isNaN(leftTime);
-    const rightInvalid = Number.isNaN(rightTime);
-    // 无效接入时间不参与先后比较，统一放在有效记录之后。
-    if (leftInvalid && rightInvalid) return 0;
-    if (leftInvalid) return 1;
-    if (rightInvalid) return -1;
-    return (leftTime - rightTime) * direction;
-  });
-}
-
 /** 响应模型列表的过滤、排序和分页变化，并按需刷新服务端数据。 */
 function handleTableQuery(query: DmTableQuery): void {
   const filterValue = Array.isArray(query.filters.selfIterationSupported)
@@ -251,16 +251,17 @@ function handleTableQuery(query: DmTableQuery): void {
   const nextSortOrder =
     query.sorter?.field === "updatedAt" ? query.sorter.order : undefined;
   const filterChanged = nextSupported !== selectedSelfIterationSupported.value;
+  const sortChanged = nextSortOrder !== accessTimeSortOrder.value;
   const nextPage = query.pagination.current ?? 1;
   const nextPageSize = query.pagination.pageSize ?? pageSize.value;
   const pageChanged =
     nextPage !== pageNo.value || nextPageSize !== pageSize.value;
   selectedSelfIterationSupported.value = nextSupported;
   accessTimeSortOrder.value = nextSortOrder;
-  pageNo.value = filterChanged ? 1 : nextPage;
+  pageNo.value = filterChanged || sortChanged ? 1 : nextPage;
   pageSize.value = nextPageSize;
-  // 当前页排序由计算属性完成，只有过滤或分页变化才重新调用接口。
-  if (filterChanged || pageChanged) void loadModels();
+  // 筛选和排序由服务端作用于完整结果集，条件变化时重新查询第一页。
+  if (filterChanged || sortChanged || pageChanged) void loadModels();
 }
 </script>
 
@@ -271,16 +272,19 @@ function handleTableQuery(query: DmTableQuery): void {
     <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
     <!-- <GpuComputeResources /> -->
     <ModelListPanel
-      :models="displayModelRecords"
+      :models="modelRecords"
       :loading="loading"
       :page-no="pageNo"
       :page-size="pageSize"
+      :search-value="searchInput"
       :total="total"
       @edit="handleEditModel"
       @view="handleViewModel"
       @create="connectModalOpen = true"
       @delete="handleDeleteModel"
       @query-change="handleTableQuery"
+      @search="handleSearchModel"
+      @update:search-value="handleSearchInput"
     />
     <ConnectModelModal
       v-model:open="connectModalOpen"

@@ -289,7 +289,7 @@ function toTaskId(taskId: string): number {
   return id;
 }
 
-/** 分页查询当前用户的标注任务，并将后端状态和字段转换为页面模型。 */
+/** 分页查询当前用户的标注任务，支持截止时间服务端排序并转换页面模型。 */
 export async function getAnnotationTaskListApi(
   params: AnnotationTaskListParams = {},
 ): Promise<AnnotationTaskListResult> {
@@ -309,6 +309,8 @@ export async function getAnnotationTaskListApi(
             : undefined,
         keyword: params.keyword?.trim() || undefined,
         projectCode: params.projectCode,
+        sortField: params.sortField,
+        ascSort: params.ascSort,
       },
     },
   );
