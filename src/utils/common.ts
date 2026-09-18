@@ -100,6 +100,22 @@ export async function goToScenarioWorkbench(
     );
     url.searchParams.set("taskId", String(params.taskId));
     url.searchParams.set("itemId", String(params.itemId));
+    if (params.qualityTaskId) {
+      url.searchParams.set("qualityTaskId", String(params.qualityTaskId));
+    }
+    const modeByStatus: Record<string, string> = params.qualityTaskId
+      ? {
+          qualityChecking: "qc",
+          reworking: "readonly",
+          completed: "readonly",
+        }
+      : {
+          qualityChecking: "readonly",
+          reworking: "re",
+          completed: "readonly",
+        };
+    const mode = params.status ? modeByStatus[params.status] : undefined;
+    if (mode) url.searchParams.set("mode", mode);
     url.searchParams.set("StudyInstanceUIDs", studyInstanceUID);
     window.open(url.toString(), "_blank", "noopener,noreferrer");
   } catch (error: unknown) {

@@ -166,7 +166,6 @@ function updateSamplePage() {
 /** 调用公共工作台入口，定位到当前任务的指定样本。 */
 function openWorkbench(sample?: AnnotationTaskSample) {
   const designerCode = detail.value?.designerCode;
-  console.log("🌈 designerCode", designerCode);
   if (!taskId.value || !sample?.id || !designerCode) {
     message.warning(t("annotationTask.feedback.workbenchFailed"));
     return;
