@@ -38,10 +38,10 @@
 
 ## 接口与数据约束
 
-- 列表使用 `GET /annotation-tasks`，服务端负责关键字、状态筛选、分页和统计；前端不再计算或维护任务 Mock 数据。
+- 列表使用 `GET /annotation-tasks`，服务端负责关键字、状态筛选、截止时间排序、分页和统计；前端不再计算或维护任务 Mock 数据。
 - 详情使用 `GET /annotation-tasks/{id}`，样本由详情响应一次性返回，页面仅在内存中按 30 条/页切分。
 - 规则校验记录使用真实分页接口；人工质检记录使用真实分页接口并在详情右侧展示。
-- 工作台标签配置使用 `GET /annotation-tasks/{id}/label-config`；该接口不在详情页展示。标注员身份进入 pc-tool 使用静态入口 `/tool/pc/`，管理端通过 `VITE_PC_TOOL_URL`（未配置时回退当前域名 `/tool/pc/`）拼接 `taskId`、`clipId` 查询参数，并按任务状态追加模式：质检中为 `mode=qc`、返修中为 `mode=re`、已完成为 `mode=readonly`，其他状态不传 `mode`；`clipId` 取详情样本的后端 `itemId`，不使用固定测试值或管理端详情路由。
+- 工作台标签配置使用 `GET /annotation-tasks/{id}/label-config`；该接口不在详情页展示。标注员身份进入 pc-tool 使用静态入口 `/tool/pc/`，管理端通过 `VITE_PC_TOOL_URL`（未配置时回退当前域名 `/tool/pc/`）拼接 `taskId`、`clipId` 查询参数，并按任务状态追加模式：质检中为 `mode=qc`、返修中为 `mode=re`、已完成为 `mode=readonly`，其他状态不传 `mode`；`clipId` 取详情样本的后端 `itemId`，不使用固定测试值或管理端详情路由。CT 工作台另通过 `GET /annotation-tasks/ohif/{itemId}` 获取 `studyInstanceUID`，写入 `StudyInstanceUIDs` 后打开。
 - 当前接口未提供项目名称、任务类型本地化名称等列表字段，列表缺失时展示占位符，不补造业务值。
 - 任务列表使用封装的 `DmAppTable`：状态列使用内置枚举筛选，截止时间列使用内置排序，分页配置与质量方案页面一致（支持切换 10/20/50 条）。
-- 后端列表接口暂不接收排序参数，截止时间排序仅对当前接口返回页进行展示排序；若后端后续支持排序字段，应将排序条件转发到接口。
+- 截止时间排序由服务端作用于完整结果集：升序发送 `sortField=deadline&ascSort=true`，降序发送 `sortField=deadline&ascSort=false`；恢复默认顺序时不传排序参数，切换排序后回到第一页。

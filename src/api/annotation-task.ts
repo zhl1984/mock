@@ -143,6 +143,10 @@ type AnnotationTaskQualityRecordPageDto = {
 
 type AnnotationTaskLabelConfigDto = AnnotationTaskLabelConfig;
 
+type AnnotationTaskOhifDto = {
+  studyInstanceUID?: string | null;
+};
+
 function assertSuccess<T>(response: ApiResponse<T>): void {
   if (String(response.code) !== "0") {
     throw new Error(
@@ -289,6 +293,15 @@ function toTaskId(taskId: string): number {
   return id;
 }
 
+/** 将页面样本 ID 转为后端 itemId；非法值直接拒绝，避免请求错误路径。 */
+function toItemId(itemId: string): number {
+  const id = Number(itemId);
+  if (!Number.isInteger(id) || id < 1) {
+    throw new Error(`Invalid annotation item id: ${itemId}`);
+  }
+  return id;
+}
+
 /** 分页查询当前用户的标注任务，并将后端状态和字段转换为页面模型。 */
 export async function getAnnotationTaskListApi(
   params: AnnotationTaskListParams = {},
@@ -309,6 +322,8 @@ export async function getAnnotationTaskListApi(
             : undefined,
         keyword: params.keyword?.trim() || undefined,
         projectCode: params.projectCode,
+        sortField: params.sortField,
+        ascSort: params.ascSort,
       },
     },
   );
@@ -415,6 +430,24 @@ export async function submitAnnotationTaskQualityApi(
     ApiResponse<AnnotationTaskSubmitQualityResult>
   >(`/annotation-tasks/${toTaskId(taskId)}/submit-quality`);
   return unwrapRequired(response.data, "提交质检未返回结果");
+}
+
+/**
+ * 按样本 itemId 查询 OHIF 工作台所需的 studyInstanceUID。
+ * 请求参数为路径中的 itemId；成功时返回非空影像标识字符串。
+ */
+export async function getAnnotationTaskOhifStudyInstanceUidApi(
+  itemId: string,
+): Promise<string> {
+  const response = await http.get<ApiResponse<AnnotationTaskOhifDto>>(
+    `/annotation-tasks/ohif/${toItemId(itemId)}`,
+  );
+  const data = unwrapRequired(response.data, "OHIF 影像标识为空");
+  const studyInstanceUID = data.studyInstanceUID?.trim();
+  if (!studyInstanceUID) {
+    throw new Error("OHIF 影像标识为空");
+  }
+  return studyInstanceUID;
 }
 
 /** 直接完成迭代预标注任务复核，跳过规则质检和人工质检流程。 */

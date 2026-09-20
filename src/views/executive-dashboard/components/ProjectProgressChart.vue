@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { use } from "echarts/core";
-import { BarChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
-import VChart from "vue-echarts";
 
+import DmCharts from "@/components/Charts/index.vue";
 import { useThemeStore } from "@/stores/theme";
-
-use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 const props = defineProps<{ showStaticData: boolean }>();
 const { t } = useI18n();
@@ -62,11 +56,7 @@ const chartOption = computed<EChartsOption>(() => {
 
   return {
     tooltip: {
-      trigger: "axis",
       axisPointer: { type: "shadow" },
-      backgroundColor: "rgb(0 0 0 / 65%)",
-      borderWidth: 0,
-      textStyle: { color: "#fff" },
       // 提示区间与项目数，避免仅依赖柱顶数字在窄屏被裁切。
       formatter: (params) => {
         const items = Array.isArray(params) ? params : [params];
@@ -75,30 +65,18 @@ const chartOption = computed<EChartsOption>(() => {
         return `${item?.name ?? ""}: ${value ?? 0}`;
       },
     },
-    grid: { left: 8, right: 8, top: 28, bottom: 8, containLabel: true },
+    grid: { top: 28 },
     xAxis: {
-      type: "category",
       data: labels,
-      axisTick: { show: false },
-      axisLine: { show: false },
-      axisLabel: { color: colors.label, fontSize: 12 },
     },
     yAxis: {
-      type: "value",
       min: 0,
       minInterval: 1,
-      axisTick: { show: false },
-      axisLine: { show: false },
-      axisLabel: { color: colors.label, fontSize: 12 },
-      splitLine: {
-        lineStyle: { type: "dashed", color: colors.split },
-      },
     },
     series: [
       {
         type: "bar",
         name: t("executiveDashboard.projectOverview.progressTitle"),
-        barWidth: 28,
         data: values,
         itemStyle: { color: BAR_COLOR, borderRadius: [3, 3, 0, 0] },
         label: {
@@ -117,17 +95,7 @@ const chartOption = computed<EChartsOption>(() => {
   <div class="project-progress-chart">
     <h3>{{ t("executiveDashboard.projectOverview.progressTitle") }}</h3>
     <div class="ppc-chart">
-      <VChart
-        v-if="showStaticData"
-        class="ppc-canvas"
-        :option="chartOption"
-        autoresize
-      />
-      <a-empty
-        v-else
-        class="ppc-empty"
-        :description="t('executiveDashboard.projectOverview.progressEmpty')"
-      />
+      <DmCharts :option="chartOption" :show-empty="!showStaticData" />
     </div>
   </div>
 </template>
@@ -147,12 +115,5 @@ const chartOption = computed<EChartsOption>(() => {
   justify-content: center;
   height: 220px;
   margin-top: 12px;
-}
-.ppc-canvas {
-  width: 100%;
-  height: 100%;
-}
-.ppc-empty :deep(.ant-empty-description) {
-  color: var(--dm-text-3);
 }
 </style>

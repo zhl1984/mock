@@ -17,7 +17,6 @@ import {
 } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import type { DmTableColumn } from "@/components/Table/types";
-
 import {
   ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
   completeIterativeAnnotationTaskApi,

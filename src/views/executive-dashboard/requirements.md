@@ -16,6 +16,7 @@
 - 生产概览：人工节省率、周期缩短率、模型准确率，以及人工/模型/待完成数据构成。
 - 趋势分析：按日、按周或按月展示人工与模型完成量堆叠柱状图，图例区分人工完成量与模型完成量，支持悬浮查看明细。
 - 项目运行：项目健康度、项目状态分布和项目进度分布。
+- 项目状态分布：使用公共 `DmCharts` 以环形图按实际占比展示各状态；中心展示项目总数；右侧图例列出全部状态的数量与占比（含零值）；悬浮切片可查看明细。
 - 项目进度分布：按完成率区间统计项目数量，柱状图展示 0–25%、25–50%、50–75%、75–99%、100% 五档，柱顶标注数量。
 - 风险待办：风险项目、超期项目、即将到期项目、长期未收敛项目。
 
@@ -62,10 +63,11 @@
 
 - ExecutiveDataOverview 承载 SALT 指标、全局数据生产构成，并组合 ProductionTrendChart。
 - 指标采用 key、label、icon、format 配置驱动，数值通过 `src/utils/format.ts` 格式化。
-- ProductionTrendChart 使用 vue-echarts 堆叠柱状图展示人工与模型完成量，按日/周/月切换 mock；Tooltip 展示类别与两系列数值；无数据时保留高度并显示空状态。
+- ProductionTrendChart 使用公共 `DmCharts` 组件以堆叠柱状图展示人工与模型完成量，按日/周/月切换 mock；Tooltip 展示类别与两系列数值；无数据时通过 `showEmpty` 由 DmCharts 展示空状态。
 - 所有文案通过国际化语言包管理。
 
 ### 项目运行概览组件
 
-- ExecutiveProjectOverview 承载健康度、状态分布，并组合 ProjectProgressChart。
-- ProjectProgressChart 使用 vue-echarts 柱状图展示各进度区间项目数，柱顶标注数量，Y 轴从 0 起按数据自适应；无数据时保留高度并显示空状态。
+- ExecutiveProjectOverview 承载健康度，并组合 ProjectStatusChart 与 ProjectProgressChart。
+- ProjectStatusChart 使用公共 `DmCharts` 组件以环形图展示项目状态占比，中心文案为项目总数；右侧自定义图例展示状态名、数量与占比，零值状态仍保留；无数据时通过 `showEmpty` 由 DmCharts 展示空状态，并隐藏图例。
+- ProjectProgressChart 使用公共 `DmCharts` 组件以柱状图展示各进度区间项目数，柱顶标注数量，Y 轴从 0 起按数据自适应；无数据时通过 `showEmpty` 由 DmCharts 展示空状态。

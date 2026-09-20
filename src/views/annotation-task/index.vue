@@ -86,20 +86,6 @@ const statisticsCards = computed(() => [
   },
 ]);
 
-const tableData = computed(() => {
-  const records = [...tasks.value];
-  if (!deadlineSortOrder.value) return records;
-  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
-  return records.sort((left, right) => {
-    if (!left.deadlineAt && !right.deadlineAt) return 0;
-    if (!left.deadlineAt) return 1;
-    if (!right.deadlineAt) return -1;
-    const leftTime = Date.parse(left.deadlineAt);
-    const rightTime = Date.parse(right.deadlineAt);
-    return (leftTime - rightTime) * direction;
-  });
-});
-
 const pagination = computed(() => ({
   current: currentPage.value,
   pageSize: pageSize.value,
@@ -177,6 +163,12 @@ async function loadTasks() {
       page: currentPage.value,
       pageSize: pageSize.value,
       status: activeStatus.value,
+      ...(deadlineSortOrder.value
+        ? {
+            sortField: "deadline" as const,
+            ascSort: deadlineSortOrder.value === "ascend",
+          }
+        : {}),
     });
     if (requestId !== latestRequestId) return;
     tasks.value = result.list;
@@ -210,11 +202,13 @@ function handleTableFilter(query: DmTableQuery) {
   const pageSizeChanged = nextPageSize !== pageSize.value;
   const nextSortOrder =
     query.sorter?.field === "deadlineAt" ? query.sorter.order : undefined;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   selectedStatus.value = nextStatus;
   deadlineSortOrder.value = nextSortOrder;
   pageSize.value = nextPageSize;
   activeStatus.value = nextStatus ?? "all";
-  if (statusChanged || pageSizeChanged) {
+  // 状态筛选和截止时间排序由服务端处理，条件变化时从第一页重新查询。
+  if (statusChanged || sortChanged || pageSizeChanged) {
     currentPage.value = ANNOTATION_TASK_DEFAULT_PAGE;
     void loadTasks();
     return;
@@ -306,7 +300,7 @@ onMounted(() => {
         row-key="id"
         :table-title="t('annotationTask.table.title')"
         :columns="columns"
-        :data-source="tableData"
+        :data-source="tasks"
         :loading="loading"
         mode="service"
         :pagination="pagination"
