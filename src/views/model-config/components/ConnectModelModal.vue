@@ -58,6 +58,7 @@ const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
+const submitInFlight = ref(false);
 const modalBodyStyle = {
   maxHeight: "calc(100vh - 220px)",
   overflowY: "auto",
@@ -100,6 +101,7 @@ async function loadLabelTree(): Promise<void> {
 
 /** 每次打开弹窗重置为一行空标签，避免残留上次编辑内容。 */
 function handleOpenChange(open: boolean): void {
+  submitInFlight.value = false;
   if (open) {
     Object.assign(form, {
       name: "",
@@ -115,6 +117,12 @@ function handleOpenChange(open: boolean): void {
 }
 
 watch(() => props.open, handleOpenChange);
+watch(
+  () => props.submitting,
+  (submitting, wasSubmitting) => {
+    if (wasSubmitting && !submitting) submitInFlight.value = false;
+  },
+);
 
 /** 新增一行模型输出标签配置。 */
 function handleAddLabel(): void {
@@ -157,8 +165,14 @@ function handleSelectLabel(
 
 /** 校验模型接入表单并发出提交事件。 */
 async function handleSubmit(): Promise<void> {
-  if (props.submitting) return;
-  await formRef.value?.validate();
+  if (props.submitting || submitInFlight.value) return;
+  submitInFlight.value = true;
+  try {
+    await formRef.value?.validate();
+  } catch {
+    submitInFlight.value = false;
+    return;
+  }
   emit("submit", {
     ...form,
     labels: form.labels.map((label) => ({ ...label })),
@@ -172,7 +186,7 @@ function handleCancel(): void {
 <template>
   <a-modal
     :open="props.open"
-    :confirm-loading="props.submitting"
+    :confirm-loading="props.submitting || submitInFlight"
     width="800px"
     centered
     destroy-on-close
@@ -352,8 +366,8 @@ function handleCancel(): void {
         <a-button
           type="primary"
           size="large"
-          :loading="props.submitting"
-          :disabled="props.submitting"
+          :loading="props.submitting || submitInFlight"
+          :disabled="props.submitting || submitInFlight"
           @click="handleSubmit"
           >{{ t("modelConfig.connectModal.submit") }}</a-button
         >

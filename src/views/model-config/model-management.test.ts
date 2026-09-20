@@ -24,6 +24,7 @@ const {
   getModelConfigDetailApi,
   getModelConfigPageApi,
   updateModelConfigApi,
+  validateConnectForm,
 } = vi.hoisted(() => ({
   createModelConfigApi: vi.fn(),
   deleteModelConfigApi: vi.fn(),
@@ -32,7 +33,36 @@ const {
   getModelConfigDetailApi: vi.fn(),
   getModelConfigPageApi: vi.fn(),
   updateModelConfigApi: vi.fn(),
+  validateConnectForm: vi.fn(),
 }));
+
+vi.mock("ant-design-vue/es", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ant-design-vue/es")>();
+  const { defineComponent: defineTestComponent, h: render } = await import(
+    "vue"
+  );
+  return {
+    ...actual,
+    Form: defineTestComponent({
+      name: "AFormTestStub",
+      setup(_, { expose, slots }) {
+        expose({ validate: validateConnectForm });
+        return () => render("form", slots.default?.());
+      },
+    }),
+    FormItem: defineTestComponent({
+      name: "AFormItemTestStub",
+      props: { label: { type: String, default: "" } },
+      setup(props, { slots }) {
+        return () =>
+          render("label", [
+            render("span", { class: "form-item-label" }, props.label),
+            slots.default?.(),
+          ]);
+      },
+    }),
+  };
+});
 
 vi.mock("@/api/model-config", () => ({
   createModelConfigApi,
@@ -125,6 +155,7 @@ vi.mock("@/components/Table/index.vue", () => ({
   }),
 }));
 
+import ConnectModelModal from "./components/ConnectModelModal.vue";
 import EditModelModal from "./components/EditModelModal.vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import ModelManagement from "./index.vue";
@@ -195,6 +226,16 @@ async function flushUi(): Promise<void> {
   await nextTick();
 }
 
+function setInputValue(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set;
+  setter?.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -211,6 +252,7 @@ beforeEach(() => {
   });
   getAssociatedModelLabelIdsApi.mockResolvedValue([]);
   getLabelTreeNodeListApi.mockResolvedValue([]);
+  validateConnectForm.mockResolvedValue(undefined);
   getModelConfigPageApi.mockImplementation(
     async (params: { pageNo?: number; pageSize?: number }) => ({
       list: [backendFixture],
@@ -225,11 +267,23 @@ afterEach(() => {
   mountedApps.splice(0).forEach((app) => app.unmount());
   document.body.innerHTML = "";
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("model management list", () => {
   it("renders the confirmed model columns and keeps the GPU entry inert", async () => {
-    let actionCount = 0;
+    const pageEvents = {
+      create: 0,
+      delete: 0,
+      edit: 0,
+      iterationFilterChange: 0,
+      paginationChange: 0,
+      search: 0,
+      view: 0,
+    };
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    const pushState = vi.spyOn(window.history, "pushState");
+    const replaceState = vi.spyOn(window.history, "replaceState");
     const Parent = defineComponent({
       setup() {
         return () =>
@@ -239,10 +293,14 @@ describe("model management list", () => {
             pageNo: 1,
             pageSize: 10,
             total: 1,
-            onCreate: () => (actionCount += 1),
-            onDelete: () => (actionCount += 1),
-            onEdit: () => (actionCount += 1),
-            onView: () => (actionCount += 1),
+            onCreate: () => (pageEvents.create += 1),
+            onDelete: () => (pageEvents.delete += 1),
+            onEdit: () => (pageEvents.edit += 1),
+            onIterationFilterChange: () =>
+              (pageEvents.iterationFilterChange += 1),
+            onPaginationChange: () => (pageEvents.paginationChange += 1),
+            onSearch: () => (pageEvents.search += 1),
+            onView: () => (pageEvents.view += 1),
           });
       },
     });
@@ -269,9 +327,30 @@ describe("model management list", () => {
     expect(gpuButton?.closest("[title]")?.getAttribute("title")).toBe(
       "功能待接入",
     );
+
+    const snapshotSideEffects = () => ({
+      apiCalls: {
+        create: createModelConfigApi.mock.calls.length,
+        delete: deleteModelConfigApi.mock.calls.length,
+        detail: getModelConfigDetailApi.mock.calls.length,
+        labelIds: getAssociatedModelLabelIdsApi.mock.calls.length,
+        labelTree: getLabelTreeNodeListApi.mock.calls.length,
+        page: getModelConfigPageApi.mock.calls.length,
+        update: updateModelConfigApi.mock.calls.length,
+      },
+      navigation: {
+        historyLength: window.history.length,
+        href: window.location.href,
+        open: windowOpen.mock.calls.length,
+        pushState: pushState.mock.calls.length,
+        replaceState: replaceState.mock.calls.length,
+      },
+      pageEvents: { ...pageEvents },
+    });
+    const beforeGpuClick = snapshotSideEffects();
     gpuButton?.click();
     await flushUi();
-    expect(actionCount).toBe(0);
+    expect(snapshotSideEffects()).toEqual(beforeGpuClick);
     expect(container.textContent).not.toContain("等待队列");
     expect(container.textContent).not.toContain("最近训练记录");
   });
@@ -384,6 +463,77 @@ describe("model dialog modes", () => {
     expect(endpoint?.disabled).toBe(true);
     expect(purpose?.disabled).toBe(false);
     expect(apiKey?.disabled).toBe(false);
+  });
+
+  it("emits one connect submission during validation and resets after reopen", async () => {
+    let submitCount = 0;
+    let setOpen: (value: boolean) => void = () => undefined;
+    const validationResolvers: Array<() => void> = [];
+    validateConnectForm.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          validationResolvers.push(resolve);
+        }),
+    );
+    mount(
+      defineComponent({
+        setup() {
+          const open = ref(false);
+          setOpen = (value) => {
+            open.value = value;
+          };
+          onMounted(() => setOpen(true));
+          return () =>
+            h(ConnectModelModal, {
+              open: open.value,
+              "onUpdate:open": setOpen,
+              onSubmit: () => {
+                submitCount += 1;
+                setOpen(false);
+              },
+            });
+        },
+      }),
+    );
+    await flushUi();
+
+    const fillRequiredFields = async () => {
+      const name = document.body.querySelector<HTMLInputElement>(
+        'input[placeholder="请输入模型名称"]',
+      );
+      const endpoint = document.body.querySelector<HTMLInputElement>(
+        'input[placeholder^="https://model-gateway"]',
+      );
+      expect(name).not.toBeNull();
+      expect(endpoint).not.toBeNull();
+      if (!name || !endpoint) return;
+      setInputValue(name, "ThyroidNet");
+      setInputValue(endpoint, "https://model.example/predict");
+      await nextTick();
+    };
+    const findSubmitButton = () =>
+      [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent?.includes("确认接入"),
+      );
+
+    await fillRequiredFields();
+    const firstSubmit = findSubmitButton();
+    expect(firstSubmit).toBeDefined();
+    firstSubmit?.click();
+    firstSubmit?.click();
+    expect(validateConnectForm).toHaveBeenCalledTimes(1);
+    validationResolvers[0]?.();
+    await flushUi();
+    expect(submitCount).toBe(1);
+
+    setOpen(true);
+    await flushUi();
+    await fillRequiredFields();
+    findSubmitButton()?.click();
+    expect(validateConnectForm).toHaveBeenCalledTimes(2);
+    validationResolvers[1]?.();
+    await flushUi();
+    expect(submitCount).toBe(2);
   });
 
   it("disables every form control in view mode", async () => {
