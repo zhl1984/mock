@@ -57,7 +57,10 @@ const baseMenuTree: MenuTreeNode[] = [
 ];
 
 /** 创建包含完整字段的用户资料，确保测试数据与真实接口结构一致。 */
-function createMember(loginName: string): MemberInfo {
+function createMember(
+  loginName: string,
+  menuTree: MenuTreeNode[] = baseMenuTree,
+): MemberInfo {
   return {
     id: 1,
     loginName,
@@ -70,8 +73,16 @@ function createMember(loginName: string): MemberInfo {
     workGroupId: null,
     workGroupName: null,
     jobDescription: "维护平台配置",
-    menuTree: baseMenuTree,
+    menuTree,
   };
+}
+
+/** 收集可用于路由授权的非分组权限键。 */
+function getLeafPermissionKeys(menuTree: readonly MenuTreeNode[]): string[] {
+  return menuTree.flatMap((menu) => [
+    ...(menu.menuType === 1 ? [] : [menu.permissionKey]),
+    ...getLeafPermissionKeys(menu.children),
+  ]);
 }
 
 describe("user store local design menus", () => {
@@ -122,5 +133,83 @@ describe("user store local design menus", () => {
     store.setUser(member);
 
     expect(store.menus).toEqual(baseMenuTree);
+  });
+
+  it("本地开发时不会引入服务端未授予的页面权限", () => {
+    const sparseMenuTree: MenuTreeNode[] = [
+      {
+        id: 2,
+        parentId: 0,
+        menuName: "数据总览",
+        menuType: 2,
+        permissionKey: "executive-dashboard",
+        children: [],
+      },
+      {
+        id: 3,
+        parentId: 0,
+        menuName: "配置中心",
+        menuType: 1,
+        permissionKey: "config",
+        children: [
+          {
+            id: 4,
+            parentId: 3,
+            menuName: "标签管理",
+            menuType: 3,
+            permissionKey: "label-management",
+            children: [],
+          },
+        ],
+      },
+    ];
+    const store = useUserStore();
+
+    store.setUser(createMember("admin", sparseMenuTree));
+
+    expect(getLeafPermissionKeys(store.menus).sort()).toEqual([
+      "executive-dashboard",
+      "label-management",
+      "merchant-management",
+    ]);
+  });
+
+  it("服务端已授予商户权限时只保留运维管理中的唯一入口", () => {
+    const serverMerchantMenu: MenuTreeNode[] = [
+      {
+        id: 19,
+        parentId: 0,
+        menuName: "商户管理",
+        menuType: 1,
+        permissionKey: "merchant",
+        children: [
+          {
+            id: 20,
+            parentId: 19,
+            menuName: "商户列表",
+            menuType: 2,
+            permissionKey: "merchant-management",
+            children: [],
+          },
+        ],
+      },
+    ];
+    const store = useUserStore();
+
+    store.setUser(createMember("admin", serverMerchantMenu));
+
+    expect(
+      getLeafPermissionKeys(store.menus).filter(
+        (permissionKey) => permissionKey === "merchant-management",
+      ),
+    ).toHaveLength(1);
+    expect(
+      store.menus
+        .find((menu) => menu.permissionKey === "operations-management")
+        ?.children.map((menu) => menu.permissionKey),
+    ).toContain("merchant-management");
+    expect(
+      store.menus.some((menu) => menu.permissionKey === "system-management"),
+    ).toBe(false);
   });
 });

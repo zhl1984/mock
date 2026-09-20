@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { MenuTreeNode } from "@/api/auth";
 import type { MenuRoute } from "@/router";
-import { getGroupedMenus } from "@/layouts/main/menu";
+import { getEffectiveMenuTree } from "@/stores/user";
+import { getActiveMenuPath, getGroupedMenus } from "@/layouts/main/menu";
 
 const syntheticMenuTree: MenuTreeNode[] = [
   {
@@ -110,5 +111,43 @@ describe("getGroupedMenus", () => {
         children: [{ path: "/model-config", title: "模型管理" }],
       },
     ]);
+  });
+
+  it("本地补充的商户菜单保持唯一且可正确激活", () => {
+    const merchantRoute: MenuRoute = {
+      path: "/merchant-management",
+      name: "merchant-management",
+      component: () => Promise.resolve({}),
+      meta: {
+        menu: true,
+        titleKey: "navigation.menus.merchantManagement",
+      },
+    };
+    const effectiveMenuTree = getEffectiveMenuTree({
+      id: 1,
+      loginName: "admin",
+      userName: "系统管理员",
+      roleId: 1,
+      roleCode: "R1",
+      roleName: "系统管理员",
+      workGroupId: null,
+      workGroupName: null,
+      jobDescription: null,
+      menuTree: [],
+    });
+    const menus = getGroupedMenus(
+      effectiveMenuTree,
+      [merchantRoute],
+      (key) => translations[key] ?? key,
+    );
+
+    expect(
+      menus
+        .flatMap((group) => group.children)
+        .filter((menu) => menu.permissionKey === "merchant-management"),
+    ).toHaveLength(1);
+    expect(
+      getActiveMenuPath(menus, merchantRoute).map((menu) => menu.permissionKey),
+    ).toEqual(["system-management", "merchant-management"]);
   });
 });
