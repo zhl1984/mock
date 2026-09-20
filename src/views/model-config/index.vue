@@ -28,6 +28,8 @@ const submitting = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
+const keyword = ref("");
+const selfIterationSupported = ref<boolean>();
 
 /** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
 function formatModelAccessTime(value: string | null | undefined): string {
@@ -69,7 +71,7 @@ function mapModelRecord(model: ModelConfigRecord): ModelRecord {
       : model.selfIterationEnabled
         ? "ready"
         : "notReady",
-    updatedAt: formatModelAccessTime(model.updatedAt),
+    updatedAt: formatModelAccessTime(model.createdAt),
     version: model.versionNo,
   };
 }
@@ -79,8 +81,10 @@ async function loadModels(): Promise<void> {
   loading.value = true;
   try {
     const result = await getModelConfigPageApi({
+      keyword: keyword.value || undefined,
       pageNo: pageNo.value,
       pageSize: pageSize.value,
+      selfIterationSupported: selfIterationSupported.value,
     });
     modelRecords.value = result.list.map(mapModelRecord);
     total.value = result.total;
@@ -219,25 +223,39 @@ function handlePaginationChange(page: number, size: number): void {
   pageSize.value = size;
   void loadModels();
 }
+
+/** 按模型名称搜索，并从第一页重新请求服务端列表。 */
+function handleSearch(value: string): void {
+  keyword.value = value.trim();
+  pageNo.value = 1;
+  void loadModels();
+}
+
+/** 按模型是否支持自迭代筛选，并从第一页重新请求服务端列表。 */
+function handleIterationFilterChange(value: boolean | undefined): void {
+  selfIterationSupported.value = value;
+  pageNo.value = 1;
+  void loadModels();
+}
 </script>
 
 <template>
   <div class="model-config-page">
-    <!-- 页面头部只承载模型配置的定位说明和主操作入口。 -->
-
-    <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
-    <!-- <GpuComputeResources /> -->
     <ModelListPanel
       :models="modelRecords"
       :loading="loading"
+      :keyword="keyword"
       :page-no="pageNo"
       :page-size="pageSize"
+      :self-iteration-supported="selfIterationSupported"
       :total="total"
       @edit="handleEditModel"
       @view="handleViewModel"
       @create="connectModalOpen = true"
       @delete="handleDeleteModel"
+      @iteration-filter-change="handleIterationFilterChange"
       @pagination-change="handlePaginationChange"
+      @search="handleSearch"
     />
     <ConnectModelModal
       v-model:open="connectModalOpen"

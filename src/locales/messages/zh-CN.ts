@@ -870,6 +870,13 @@
     modelList: {
       title: "模型列表",
       description: "接入模型后，可在场景配置中与标签进行关联。",
+      searchPlaceholder: "搜索模型名称",
+      iterationFilterPlaceholder: "自迭代状态",
+      iterationOptions: {
+        all: "全部自迭代状态",
+        supported: "支持自迭代",
+        unsupported: "不支持自迭代",
+      },
       status: {
         notReady: "未开启自迭代",
         ready: "已开启自迭代",
@@ -881,7 +888,7 @@
       confidence: "平均置信度",
       accessTime: "接入时间",
       selfIterationStatus: "自迭代状态",
-      actions: "操作栏",
+      actions: "操作",
       outputLabels: "模型输出标签",
       unconfigured: "未配置",
       versionHistory: "版本记录",
@@ -893,6 +900,8 @@
     },
     gpu: {
       title: "GPU 计算资源",
+      entry: "GPU 资源",
+      unavailable: "功能待接入",
       running: "进行中",
       queue: "等待队列",
       history: "最近训练记录",

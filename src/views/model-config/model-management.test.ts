@@ -1,0 +1,401 @@
+/* eslint-disable vue/one-component-per-file */
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  onMounted,
+  ref,
+  type App,
+  type PropType,
+} from "vue";
+import { createI18n } from "vue-i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import zhCN from "@/locales/messages/zh-CN";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import type { ModelRecord } from "./types";
+
+const {
+  createModelConfigApi,
+  deleteModelConfigApi,
+  getAssociatedModelLabelIdsApi,
+  getLabelTreeNodeListApi,
+  getModelConfigDetailApi,
+  getModelConfigPageApi,
+  updateModelConfigApi,
+} = vi.hoisted(() => ({
+  createModelConfigApi: vi.fn(),
+  deleteModelConfigApi: vi.fn(),
+  getAssociatedModelLabelIdsApi: vi.fn(),
+  getLabelTreeNodeListApi: vi.fn(),
+  getModelConfigDetailApi: vi.fn(),
+  getModelConfigPageApi: vi.fn(),
+  updateModelConfigApi: vi.fn(),
+}));
+
+vi.mock("@/api/model-config", () => ({
+  createModelConfigApi,
+  deleteModelConfigApi,
+  getAssociatedModelLabelIdsApi,
+  getModelConfigDetailApi,
+  getModelConfigPageApi,
+  updateModelConfigApi,
+}));
+
+vi.mock("@/api/label", () => ({ getLabelTreeNodeListApi }));
+
+vi.mock("@/components/Table/index.vue", () => ({
+  default: defineComponent({
+    name: "DmAppTableStub",
+    props: {
+      columns: {
+        type: Array as PropType<DmTableColumn<ModelRecord>[]>,
+        default: () => [],
+      },
+      dataSource: {
+        type: Array as PropType<ModelRecord[]>,
+        default: () => [],
+      },
+      pagination: {
+        type: Object as PropType<{ current?: number; pageSize?: number }>,
+        default: () => ({}),
+      },
+      tableTitle: { type: String, default: "" },
+    },
+    emits: ["filter"],
+    setup(props, { emit, slots }) {
+      return () =>
+        h("section", { class: "dm-table-stub" }, [
+          h("h3", props.tableTitle),
+          h("div", { class: "dm-table-stub__tools" }, slots.titleTool?.()),
+          h(
+            "button",
+            {
+              class: "dm-table-stub__paginate",
+              onClick: () =>
+                emit("filter", {
+                  filters: {},
+                  sorter: {},
+                  pagination: { current: 3, pageSize: 10 },
+                } satisfies DmTableQuery),
+            },
+            "page 3",
+          ),
+          h("table", [
+            h(
+              "thead",
+              h(
+                "tr",
+                props.columns.map((column) =>
+                  h("th", { key: String(column.key) }, String(column.title)),
+                ),
+              ),
+            ),
+            h(
+              "tbody",
+              props.dataSource.map((record) =>
+                h(
+                  "tr",
+                  { key: record.key },
+                  props.columns.map((column) => {
+                    const usesCustomCell = [
+                      "description",
+                      "iteration",
+                      "actions",
+                    ].includes(String(column.key));
+                    const cell = usesCustomCell
+                      ? slots.bodyCell?.({ column, record })
+                      : undefined;
+                    const rawValue = column.dataIndex
+                      ? record[column.dataIndex as keyof ModelRecord]
+                      : "";
+                    return h(
+                      "td",
+                      { key: String(column.key) },
+                      cell?.length ? cell : String(rawValue ?? ""),
+                    );
+                  }),
+                ),
+              ),
+            ),
+          ]),
+        ]);
+    },
+  }),
+}));
+
+import EditModelModal from "./components/EditModelModal.vue";
+import ModelListPanel from "./components/ModelListPanel.vue";
+import ModelManagement from "./index.vue";
+
+const fixture: ModelRecord = {
+  apiKey: "secret",
+  confidence: "0.93",
+  description: "甲状腺结节预标注",
+  endpoint: "https://model.example/predict",
+  key: 7,
+  labels: [
+    {
+      outputLabelName: "nodule",
+      platformLabelId: 19,
+      platformLabelName: "甲状腺结节",
+    },
+  ],
+  name: "ThyroidNet",
+  protocol: "HTTP JSON",
+  selfIterationEnabled: true,
+  selfIterationSupported: true,
+  status: "ready",
+  updatedAt: "2026-09-20 10:30:00",
+  version: "v1.2.0",
+};
+
+const backendFixture = {
+  accuracy: 0.93,
+  apiEndpoint: fixture.endpoint,
+  apiKey: fixture.apiKey,
+  apiProtocol: "HTTP_JSON",
+  createdAt: "2026-09-01 09:15:00",
+  createdBy: 1,
+  latestVersionId: 12,
+  labels: fixture.labels,
+  modelDesc: fixture.description,
+  modelId: fixture.key,
+  modelName: fixture.name,
+  selfIterationEnabled: true,
+  selfIterationSupported: true,
+  status: "ENABLED",
+  updatedAt: "2026-09-20 10:30:00",
+  updatedBy: 1,
+  versionNo: fixture.version,
+};
+
+const mountedApps: App[] = [];
+
+function mount(component: Parameters<typeof createApp>[0]): HTMLDivElement {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(component);
+  app.use(
+    createI18n({
+      legacy: false,
+      locale: "zh-CN",
+      messages: { "zh-CN": zhCN },
+    }),
+  );
+  app.mount(container);
+  mountedApps.push(app);
+  return container;
+}
+
+async function flushUi(): Promise<void> {
+  await nextTick();
+  await Promise.resolve();
+  await nextTick();
+}
+
+beforeEach(() => {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: false,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+  getAssociatedModelLabelIdsApi.mockResolvedValue([]);
+  getLabelTreeNodeListApi.mockResolvedValue([]);
+  getModelConfigPageApi.mockImplementation(
+    async (params: { pageNo?: number; pageSize?: number }) => ({
+      list: [backendFixture],
+      pageNo: params.pageNo ?? 1,
+      pageSize: params.pageSize ?? 10,
+      total: 1,
+    }),
+  );
+});
+
+afterEach(() => {
+  mountedApps.splice(0).forEach((app) => app.unmount());
+  document.body.innerHTML = "";
+  vi.clearAllMocks();
+});
+
+describe("model management list", () => {
+  it("renders the confirmed model columns and keeps the GPU entry inert", async () => {
+    let actionCount = 0;
+    const Parent = defineComponent({
+      setup() {
+        return () =>
+          h(ModelListPanel, {
+            loading: false,
+            models: [fixture],
+            pageNo: 1,
+            pageSize: 10,
+            total: 1,
+            onCreate: () => (actionCount += 1),
+            onDelete: () => (actionCount += 1),
+            onEdit: () => (actionCount += 1),
+            onView: () => (actionCount += 1),
+          });
+      },
+    });
+    const container = mount(Parent);
+    await flushUi();
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("模型名称");
+    expect(text).toContain("模型用途");
+    expect(text).toContain("自迭代状态");
+    expect(text).toContain("接入时间");
+    expect(text).toContain("平均置信度");
+    expect(text).toContain("操作");
+    expect(text).toContain(fixture.name);
+    expect(text).toContain(fixture.description);
+    expect(text).toContain("已开启自迭代");
+    expect(text).toContain(fixture.updatedAt);
+    expect(text).toContain(fixture.confidence);
+
+    const gpuButton = container.querySelector<HTMLButtonElement>(
+      "button.model-list-gpu",
+    );
+    expect(gpuButton?.disabled).toBe(true);
+    expect(gpuButton?.closest("[title]")?.getAttribute("title")).toBe(
+      "功能待接入",
+    );
+    gpuButton?.click();
+    await flushUi();
+    expect(actionCount).toBe(0);
+    expect(container.textContent).not.toContain("等待队列");
+    expect(container.textContent).not.toContain("最近训练记录");
+  });
+
+  it("sends keyword and capability filters to the page API from page one", async () => {
+    const container = mount(ModelManagement);
+    await flushUi();
+    expect(container.textContent).toContain("2026-09-01 09:15:00");
+    expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
+      keyword: undefined,
+      pageNo: 1,
+      pageSize: 10,
+      selfIterationSupported: undefined,
+    });
+
+    container
+      .querySelector<HTMLButtonElement>(".dm-table-stub__paginate")
+      ?.click();
+    await flushUi();
+    expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
+      keyword: undefined,
+      pageNo: 3,
+      pageSize: 10,
+      selfIterationSupported: undefined,
+    });
+
+    const search = container.querySelector<HTMLInputElement>(
+      ".model-list-search input",
+    );
+    expect(search).not.toBeNull();
+    if (!search) return;
+    search.value = "  ThyroidNet  ";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    search.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    const enterEvent = new KeyboardEvent("keydown", {
+      bubbles: true,
+      code: "Enter",
+      key: "Enter",
+    });
+    Object.defineProperties(enterEvent, {
+      keyCode: { value: 13 },
+      which: { value: 13 },
+    });
+    search.dispatchEvent(enterEvent);
+    await flushUi();
+    expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
+      keyword: "ThyroidNet",
+      pageNo: 1,
+      pageSize: 10,
+      selfIterationSupported: undefined,
+    });
+
+    const selector = container.querySelector<HTMLElement>(
+      ".model-list-iteration-filter .ant-select-selector",
+    );
+    selector?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await flushUi();
+    const supportedOption = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ].find((option) => option.textContent?.includes("支持自迭代"));
+    supportedOption?.click();
+    await flushUi();
+    expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
+      keyword: "ThyroidNet",
+      pageNo: 1,
+      pageSize: 10,
+      selfIterationSupported: true,
+    });
+  });
+});
+
+describe("model dialog modes", () => {
+  function mountEditModal(readonly: boolean): void {
+    mount(
+      defineComponent({
+        setup() {
+          const open = ref(false);
+          onMounted(() => {
+            open.value = true;
+          });
+          return () =>
+            h(EditModelModal, {
+              model: fixture,
+              open: open.value,
+              readonly,
+            });
+        },
+      }),
+    );
+  }
+
+  it("keeps identity fields locked in edit mode", async () => {
+    mountEditModal(false);
+    await flushUi();
+
+    const form = document.body.querySelector<HTMLElement>(".edit-form");
+    const name = form?.querySelector<HTMLInputElement>(
+      `input[value="${fixture.name}"]`,
+    );
+    const endpoint = form?.querySelector<HTMLInputElement>(
+      `input[value="${fixture.endpoint}"]`,
+    );
+    const purpose = form?.querySelector<HTMLTextAreaElement>("textarea");
+    const apiKey = form?.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    );
+
+    expect(name?.disabled).toBe(true);
+    expect(endpoint?.disabled).toBe(true);
+    expect(purpose?.disabled).toBe(false);
+    expect(apiKey?.disabled).toBe(false);
+  });
+
+  it("disables every form control in view mode", async () => {
+    mountEditModal(true);
+    await flushUi();
+
+    const controls = [
+      ...document.body.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement
+      >(".edit-form input, .edit-form textarea, .edit-form button"),
+    ];
+    expect(controls.length).toBeGreaterThan(0);
+    expect(controls.every((control) => control.disabled)).toBe(true);
+  });
+});

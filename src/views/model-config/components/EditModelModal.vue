@@ -134,20 +134,24 @@ watch(() => props.open, handleOpenChange);
 
 /** 新增一行允许填写编码的模型输出标签。 */
 function handleAddLabel(): void {
+  if (props.readonly) return;
   form.labels.push({ code: "", locked: false, related: "" });
 }
 
 /** 删除当前模型输出标签行。 */
 function handleRemoveLabel(index: number): void {
+  if (props.readonly || form.labels[index]?.locked) return;
   form.labels.splice(index, 1);
 }
 
 /** 切换编辑模型的自迭代开启状态。 */
 function handleToggleIteration(): void {
+  if (props.readonly) return;
   form.supportsIteration = !form.supportsIteration;
 }
 
 function handleToggleLabelTree(index: number): void {
+  if (props.readonly || form.labels[index]?.locked) return;
   expandedLabelIndex.value = expandedLabelIndex.value === index ? null : index;
 }
 
@@ -170,6 +174,7 @@ function handleSelectLabel(
 
 /** 提交表单副本，避免父组件持有可被继续修改的响应式对象。 */
 function handleSubmit(): void {
+  if (props.readonly || props.submitting) return;
   emit("submit", {
     ...form,
     labels: form.labels.map((label) => ({ ...label })),
@@ -256,6 +261,7 @@ function handleCancel(): void {
         <a-input-password
           v-model:value="form.apiKey"
           size="large"
+          :disabled="props.readonly"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
         />
@@ -324,7 +330,7 @@ function handleCancel(): void {
               type="text"
               danger
               :aria-label="t('modelConfig.connectModal.deleteLabel')"
-              :disabled="props.readonly"
+              :disabled="props.readonly || label.locked"
               @click="handleRemoveLabel(index)"
             >
               <DeleteOutlined />
@@ -363,6 +369,7 @@ function handleCancel(): void {
           type="primary"
           size="large"
           :loading="props.submitting"
+          :disabled="props.submitting"
           @click="handleSubmit"
           >{{ t("modelConfig.editModal.save") }}</a-button
         >

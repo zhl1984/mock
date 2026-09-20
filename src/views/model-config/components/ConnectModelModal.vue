@@ -157,6 +157,7 @@ function handleSelectLabel(
 
 /** 校验模型接入表单并发出提交事件。 */
 async function handleSubmit(): Promise<void> {
+  if (props.submitting) return;
   await formRef.value?.validate();
   emit("submit", {
     ...form,
@@ -352,6 +353,7 @@ function handleCancel(): void {
           type="primary"
           size="large"
           :loading="props.submitting"
+          :disabled="props.submitting"
           @click="handleSubmit"
           >{{ t("modelConfig.connectModal.submit") }}</a-button
         >
