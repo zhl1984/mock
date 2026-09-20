@@ -297,6 +297,21 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => labelStore.status,
+  (status, previousStatus) => {
+    // Store 失败后回到 uninitialized，保留显式重试入口而不伪装成空树。
+    if (previousStatus === "loading" && status === "uninitialized") {
+      loadFailed.value = true;
+      return;
+    }
+
+    if (status === "initialized") {
+      loadFailed.value = false;
+    }
+  },
+);
+
 onBeforeUnmount(() => updateTreeData.cancel());
 </script>
 
@@ -330,6 +345,7 @@ onBeforeUnmount(() => updateTreeData.cancel());
 
     <div class="ltp-search-row">
       <a-input
+        allow-clear
         class="ltp-search"
         :placeholder="t('labelManagement.tree.searchPlaceholder')"
         :value="keyword"
@@ -420,12 +436,14 @@ onBeforeUnmount(() => updateTreeData.cancel());
     height: 100%;
     min-height: 0;
     flex-direction: column;
-    padding: 20px;
+    padding: 0;
     overflow: hidden;
   }
 
   .ltp-header {
-    min-height: 48px;
+    min-height: 72px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--dm-border-2);
   }
 
   .ltp-heading {
@@ -473,6 +491,10 @@ onBeforeUnmount(() => updateTreeData.cancel());
     width: 100%;
   }
 
+  .ltp-search-row {
+    margin: 16px 24px 0;
+  }
+
   .ltp-search-icon {
     display: inline-block;
     width: 12px;
@@ -498,8 +520,9 @@ onBeforeUnmount(() => updateTreeData.cancel());
   .ltp-content {
     min-height: 0;
     flex: 1;
-    margin-top: 16px;
-    overflow: hidden;
+    margin-top: 0;
+    padding: 16px 24px 24px;
+    overflow: auto;
   }
 
   .ltp-state {

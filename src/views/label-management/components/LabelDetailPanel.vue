@@ -32,6 +32,7 @@ const labelStore = useLabelStore();
  */
 const properties = shallowRef<LabelAttribute[]>([]);
 const propertiesLoading = ref(false);
+const propertyLoadError = ref("");
 const propertyToolModalOpen = ref(false);
 const propertyModalOpen = ref(false);
 const propertyModalMode = ref<LabelPropertyModalMode>("create");
@@ -84,6 +85,7 @@ async function getLabelProperty(): Promise<void> {
   const node = selectedNode.value;
   const currentVersion = ++requestVersion;
   properties.value = [];
+  propertyLoadError.value = "";
 
   // 分组、空选择和失效选择都没有属性，请求状态应立即结束。
   if (!node || node.nodeType !== "LABEL") {
@@ -97,10 +99,14 @@ async function getLabelProperty(): Promise<void> {
     if (currentVersion === requestVersion) {
       properties.value = nextProperties;
     }
-  } catch {
-    // 属性加载失败只回退属性空态，标签基础信息仍保持可见。
+  } catch (error: unknown) {
+    // 属性加载失败只影响属性区，并保留后端业务消息与重试入口。
     if (currentVersion === requestVersion) {
       properties.value = [];
+      propertyLoadError.value = getErrorMessage(
+        error,
+        t("labelManagement.detail.property.error"),
+      );
     }
   } finally {
     // 旧请求完成时不得关闭新请求的 loading 状态。
@@ -220,6 +226,14 @@ watch(selectedNode, (node) => {
         </div>
 
         <div class="flex-1"></div>
+        <a-button
+          v-if="selectedNode.nodeType === 'LABEL'"
+          class="ldp-add-button"
+          @click="handleCreateProperty"
+        >
+          <template #icon><PlusOutlined /></template>
+          {{ t("labelManagement.detail.actions.addProperty") }}
+        </a-button>
       </div>
 
       <p class="ldp-description font-sm">
@@ -230,20 +244,30 @@ watch(selectedNode, (node) => {
 
       <template v-if="selectedNode.nodeType === 'LABEL'">
         <!-- 分组分支在此结束，确保其没有任何操作按钮和属性内容。 -->
-        <!-- 属性操作按钮仅保留视觉入口，本阶段不绑定点击行为。 -->
         <div class="ldp-section-header flex-between gap-12">
-          <h3 class="ldp-section-title font-base">
-            {{ t("labelManagement.detail.actions.addProperty") }}
-          </h3>
-          <a-button class="ldp-add-button" @click="handleCreateProperty">
-            <template #icon><PlusOutlined /></template>
-            {{ t("labelManagement.detail.actions.addProperty") }}
-          </a-button>
+          <div>
+            <h3 class="ldp-section-title font-base">
+              {{ t("labelManagement.detail.property.sectionTitle") }}
+            </h3>
+            <p class="ldp-property-count font-xs">
+              {{
+                t("labelManagement.detail.property.count", {
+                  count: properties.length,
+                })
+              }}
+            </p>
+          </div>
         </div>
 
         <div class="ldp-properties">
           <!-- 加载、空数据和属性卡片为互斥状态，避免布局叠加。 -->
           <a-spin v-if="propertiesLoading" class="ldp-state" :spinning="true" />
+          <div v-else-if="propertyLoadError" class="ldp-state">
+            <p class="ldp-error font-sm">{{ propertyLoadError }}</p>
+            <a-button size="small" @click="getLabelProperty">
+              {{ t("labelManagement.detail.actions.retry") }}
+            </a-button>
+          </div>
           <a-empty
             v-else-if="properties.length === 0"
             class="ldp-state"
@@ -436,7 +460,10 @@ watch(selectedNode, (node) => {
   .ldp-header {
     // 头部不参与剩余高度伸缩，属性区域承担主要空间分配。
     flex-shrink: 0;
-    min-height: 40px;
+    min-height: 72px;
+    padding: 0 24px;
+    margin: -20px -20px 0;
+    border-bottom: 1px solid var(--dm-border-2);
   }
 
   .ldp-heading {
@@ -480,7 +507,19 @@ watch(selectedNode, (node) => {
   .ldp-section-header {
     // 属性标题与新增入口保持固定高度，不随卡片数量变化。
     flex-shrink: 0;
-    margin-top: 24px;
+    margin-top: 20px;
+  }
+
+  .ldp-property-count {
+    margin: 4px 0 0;
+    color: var(--dm-text-3);
+  }
+
+  .ldp-error {
+    max-width: 320px;
+    margin: 0 0 12px;
+    color: var(--dm-text-2);
+    text-align: center;
   }
 
   .ldp-properties {

@@ -39,7 +39,7 @@ function handleSelectNode(id: string | number | null): void {
   &__panels {
     // 两个业务面板共享剩余高度，并分别约束内部溢出。
     display: grid;
-    grid-template-columns: 1.3fr 1fr;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
     gap: 16px;
     height: 100%;
     overflow: hidden;

@@ -31,6 +31,8 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const draft = ref<PropertyToolDraftItem[]>([]);
+const submitting = ref(false);
+const toolLoadError = ref("");
 const annotationToolStore = useAnnotationToolStore();
 
 /** 组件创建时加载固定工具列表；组件由 v-if 控制，仅在打开弹窗时创建。 */
@@ -64,12 +66,37 @@ function createDraft(): PropertyToolDraftItem[] {
   });
 }
 
+/** 加载真实工具定义，失败时保留错误态并禁止提交空绑定。 */
+async function loadTools(): Promise<void> {
+  toolLoadError.value = "";
+
+  try {
+    await annotationToolStore.initialize();
+  } catch (error: unknown) {
+    toolLoadError.value =
+      error instanceof Error && error.message
+        ? error.message
+        : t("labelManagement.tools.feedback.loadError");
+    message.error(toolLoadError.value);
+  }
+}
+
 /** 根据当前属性重新创建完整工具草稿，避免不同属性共享临时状态。 */
 watch(
   () => [props.open, props.property?.id, annotationToolStore.tools] as const,
   ([open, propertyId]) => {
     if (!open || propertyId === undefined) return;
     draft.value = createDraft();
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) {
+      void loadTools();
+    }
   },
   { immediate: true },
 );
@@ -106,7 +133,17 @@ function handleCancel(): void {
 
 /** 过滤不完整关联后整体保存当前标签属性的工具配置。 */
 async function handleSubmit(): Promise<void> {
-  if (props.property) {
+  if (
+    !props.property ||
+    submitting.value ||
+    toolLoadError.value ||
+    annotationToolStore.status === "loading"
+  ) {
+    return;
+  }
+
+  submitting.value = true;
+  try {
     const bindings = annotationToolStore.tools.flatMap((tool) => {
       const item = draft.value.find(
         (draftItem) => draftItem.toolCode === tool.toolCode,
@@ -128,24 +165,23 @@ async function handleSubmit(): Promise<void> {
           ]
         : [];
     });
-    try {
-      await saveLabelPropertyToolBindingsApi(
-        props.labelId,
-        props.property.id,
-        bindings,
-      );
-      emit("saved");
-      message.success(t("labelManagement.tools.feedback.success"));
-    } catch (error: unknown) {
-      message.error(
-        error instanceof Error && error.message
-          ? error.message
-          : t("labelManagement.tools.feedback.error"),
-      );
-      throw error;
-    }
+    await saveLabelPropertyToolBindingsApi(
+      props.labelId,
+      props.property.id,
+      bindings,
+    );
+    emit("saved");
+    message.success(t("labelManagement.tools.feedback.success"));
+    emit("update:open", false);
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error && error.message
+        ? error.message
+        : t("labelManagement.tools.feedback.error"),
+    );
+  } finally {
+    submitting.value = false;
   }
-  emit("update:open", false);
 }
 </script>
 
@@ -153,6 +189,11 @@ async function handleSubmit(): Promise<void> {
   <a-modal
     :open="open"
     :width="780"
+    :confirm-loading="submitting"
+    :ok-button-props="{
+      disabled:
+        Boolean(toolLoadError) || annotationToolStore.status === 'loading',
+    }"
     :ok-text="t('labelManagement.tools.actions.submit')"
     :cancel-text="t('labelManagement.tools.actions.cancel')"
     class="label-property-tool-association-modal"
@@ -182,7 +223,23 @@ async function handleSubmit(): Promise<void> {
       }}</span>
     </div>
 
-    <div class="lptam-tools">
+    <a-spin
+      v-if="annotationToolStore.status === 'loading'"
+      class="lptam-state"
+      :spinning="true"
+    />
+    <div v-else-if="toolLoadError" class="lptam-state">
+      <p>{{ toolLoadError }}</p>
+      <a-button size="small" @click="loadTools">
+        {{ t("labelManagement.tools.retry") }}
+      </a-button>
+    </div>
+    <a-empty
+      v-else-if="toolRows.length === 0"
+      class="lptam-state"
+      :description="t('labelManagement.tools.empty')"
+    />
+    <div v-else class="lptam-tools">
       <article
         v-for="tool in toolRows"
         :key="tool.toolCode"
@@ -251,6 +308,20 @@ async function handleSubmit(): Promise<void> {
     gap: 12px;
     max-height: max(480px, 60vh);
     overflow-y: auto;
+  }
+
+  .lptam-state {
+    display: flex;
+    min-height: 240px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+
+    p {
+      margin: 0;
+      color: var(--dm-text-2);
+    }
   }
 
   .lptam-tool-row {

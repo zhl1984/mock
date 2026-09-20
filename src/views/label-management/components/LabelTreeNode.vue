@@ -42,7 +42,7 @@ const { t } = useI18n();
     </div>
 
     <span v-if="node.nodeType === 'GROUP'" class="ltn-count font-xs">
-      {{ count ?? 0 }}个标签
+      {{ t("labelManagement.tree.count", { count: count ?? 0 }) }}
     </span>
     <span class="ltn-actions">
       <a-button

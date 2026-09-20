@@ -223,6 +223,7 @@
         addProperty: "属性",
         editProperty: "编辑",
         deleteProperty: "删除",
+        retry: "重新加载",
       },
       fields: {
         labelCode: "标签编码",
@@ -235,7 +236,10 @@
         tools: "关联工具",
       },
       property: {
+        sectionTitle: "业务属性",
+        count: "{count} 项",
         empty: "暂无属性",
+        error: "属性加载失败，请稍后重试",
         required: "必填",
         readonly: "只读",
         single: "单选",
@@ -317,7 +321,10 @@
       feedback: {
         success: "工具关联保存成功",
         error: "工具关联保存失败，请稍后重试",
+        loadError: "工具定义加载失败，请稍后重试",
       },
+      empty: "暂无可用工具",
+      retry: "重新加载",
       properties: {
         region: "目标区域",
         longDiameter: "长径",
@@ -352,8 +359,9 @@
       },
     },
     tree: {
-      title: "标签体系",
+      title: "标签树",
       total: "共 {count} 个标签",
+      count: "{count}个标签",
       actions: {
         createGroup: "分组",
         createLabel: "标签",
@@ -363,7 +371,7 @@
         editNode: "编辑{name}",
         retry: "重新加载",
       },
-      searchPlaceholder: "搜索分组或标签",
+      searchPlaceholder: "请输入标签或分组",
       empty: {
         default: "暂无标签",
         search: "没有找到匹配的分组或标签",
