@@ -32,7 +32,7 @@ const keyword = ref("");
 const expandedKeys = ref<LabelNodeId[]>([]);
 const selectedKeys = ref<LabelNodeId[]>([]);
 const expandedKeysBeforeSearch = ref<LabelNodeId[]>([]);
-const loadFailed = ref(false);
+const loadFailed = ref(labelStore.status === "uninitialized");
 const currentTreeData = shallowRef<LabelTreeDisplayNode[]>([]);
 const groupModalVisible = ref(false);
 const labelModalVisible = ref(false);

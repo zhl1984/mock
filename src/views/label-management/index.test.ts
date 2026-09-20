@@ -1,6 +1,6 @@
 import { createApp, nextTick, type Component } from "vue";
 
-import { createPinia } from "pinia";
+import { createPinia, type Pinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -225,9 +225,50 @@ vi.mock("./components/LabelModal.vue", async () => {
   };
 });
 
-vi.mock("./components/LabelPropertyModal.vue", () => ({
-  default: { name: "LabelPropertyModal", render: () => null },
-}));
+vi.mock("./components/LabelPropertyModal.vue", async () => {
+  const { h } = await import("vue");
+  return {
+    default: {
+      name: "LabelPropertyModal",
+      emits: ["saved"],
+      setup(
+        _: unknown,
+        { emit }: { emit: (event: "saved", detail: unknown) => void },
+      ) {
+        return () =>
+          h(
+            "button",
+            {
+              "data-property-saved": "true",
+              onClick: () =>
+                emit("saved", {
+                  id: 2,
+                  labelName: "肺结节",
+                  labelDescription: "肺部结节",
+                  attributes: [
+                    {
+                      id: 22,
+                      attributeName: "短径",
+                      attributeDescription: "保存后返回的属性",
+                      sortOrder: 1,
+                      toolBindings: [],
+                      config: {
+                        valueType: "NUMBER",
+                        defaultValue: 8,
+                        readOnly: false,
+                        required: false,
+                        constraint: { min: 0, max: 30, unit: "mm" },
+                      },
+                    },
+                  ],
+                }),
+            },
+            "save property",
+          );
+      },
+    },
+  };
+});
 vi.mock("./components/LabelPropertyToolAssociationModal.vue", () => ({
   default: { name: "LabelPropertyToolAssociationModal", render: () => null },
 }));
@@ -295,10 +336,10 @@ const properties: LabelAttribute[] = [
 const mountedApps: Array<() => void> = [];
 
 /** Mount the real page with its tree and detail components. */
-function mountPage(): HTMLDivElement {
+function mountPage(pinia: Pinia = createPinia()): HTMLDivElement {
   const container = document.createElement("div");
   const app = createApp(LabelManagement as Component);
-  app.use(createPinia());
+  app.use(pinia);
   app.use(
     createI18n({
       legacy: false,
@@ -406,5 +447,66 @@ describe("label management page", () => {
     expect(container.textContent).toContain("属性服务不可用");
     expect(container.textContent).toContain("重新加载");
     expect(container.textContent).not.toContain("暂无属性");
+  });
+
+  it("keeps the tree load failure retryable after remounting with the same store", async () => {
+    apiMocks.getLabelTreeNodeListApi.mockRejectedValue(
+      new Error("标签树服务不可用"),
+    );
+    const pinia = createPinia();
+    const firstContainer = mountPage(pinia);
+    await flushView();
+
+    expect(firstContainer.textContent).toContain(
+      "标签树加载失败，请稍后重试。",
+    );
+
+    mountedApps.pop()?.();
+    const remountedContainer = mountPage(pinia);
+    await flushView();
+
+    expect(remountedContainer.textContent).toContain(
+      "标签树加载失败，请稍后重试。",
+    );
+    expect(remountedContainer.textContent).toContain("重新加载");
+  });
+
+  it("uses saved properties after an error without an older request restoring stale state", async () => {
+    let rejectPendingRequest: (error: unknown) => void = () => undefined;
+    const pendingRequest = new Promise<LabelAttribute[]>((_, reject) => {
+      rejectPendingRequest = reject;
+    });
+    apiMocks.getLabelPropertyListApi
+      .mockRejectedValueOnce(new Error("属性服务不可用"))
+      .mockReturnValueOnce(pendingRequest);
+    const container = mountPage();
+    await flushView();
+    await selectNode(container, 2);
+
+    expect(container.textContent).toContain("属性服务不可用");
+
+    const retryButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((button) => button.textContent?.includes("重新加载"));
+    retryButton?.click();
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>(".ldp-add-button")
+      ?.click();
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>("[data-property-saved]")
+      ?.click();
+    await nextTick();
+
+    expect(container.textContent).toContain("短径");
+    expect(container.textContent).not.toContain("属性服务不可用");
+    expect(container.querySelector(".ASpin-stub")).toBeNull();
+
+    rejectPendingRequest(new Error("过期请求失败"));
+    await flushView();
+
+    expect(container.textContent).toContain("短径");
+    expect(container.textContent).not.toContain("过期请求失败");
   });
 });

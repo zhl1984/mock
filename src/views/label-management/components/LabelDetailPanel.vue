@@ -77,6 +77,9 @@ function handleEditProperty(property: LabelAttribute): void {
 
 /** 保存后直接使用接口返回详情中的属性列表，保持顺序与服务端一致。 */
 function handlePropertySaved(detail: LabelDetail): void {
+  requestVersion += 1;
+  propertiesLoading.value = false;
+  propertyLoadError.value = "";
   properties.value = detail.attributes ?? [];
 }
 
