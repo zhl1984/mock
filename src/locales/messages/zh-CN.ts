@@ -490,11 +490,11 @@
       edit: "场景已被项目引用，无法编辑",
       delete: "场景已被项目引用，无法删除",
     },
-    searchPlaceholder: "搜索规则、标签或属性",
+    searchPlaceholder: "搜索规则名称、规则描述或标签名称",
     table: {
       rule: "规则",
+      description: "规则描述",
       label: "标签名称",
-      conditions: "条件约束",
       actions: "操作",
     },
     pagination: "第 {start}-{end} 条，共 {total} 条",
@@ -522,7 +522,11 @@
       placeholder: { while: "当这些条件成立", then: "则必须满足" },
       conditionPanel: {
         titles: { while: "当这些条件成立", then: "则必须满足" },
-        actions: { while: "添加条件", then: "添加约束" },
+        actions: {
+          while: "添加条件",
+          then: "添加约束",
+          delete: "删除条件",
+        },
         placeholders: {
           property: "选择标签属性",
           propertyRequired: "请先选择标签属性",

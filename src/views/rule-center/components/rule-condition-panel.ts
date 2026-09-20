@@ -66,21 +66,42 @@ export function createConditionGroupFromRule(
   group: RuleConditionGroup,
   properties: readonly LabelAttribute[],
 ): ConditionFormGroup {
-  return {
-    logic: group.logic,
-    conditions: group.conditions.map((condition) => {
-      const property = properties.find(
-        (item) => item.id === condition.labelAttributeId,
-      )!;
-      return {
+  const propertiesById = new Map(properties.map((item) => [item.id, item]));
+  const conditions = group.conditions.flatMap((condition) => {
+    const property = propertiesById.get(condition.labelAttributeId);
+    // 已不存在的属性不能继续进入编辑模型或后续提交。
+    if (!property) return [];
+    return [
+      {
         labelAttributeId: condition.labelAttributeId,
         operator: condition.operator,
         valueModel: {
           kind: property.config.valueType.toLowerCase(),
           value: normalizeRuleValue(condition.value, property.config.valueType),
         } as ConditionValueModel,
-      };
-    }),
+      },
+    ];
+  });
+  return {
+    logic: group.logic,
+    conditions: conditions.length ? conditions : [resetConditionItem()],
+  };
+}
+
+/** 切换标签后仅保留新标签仍可用的属性条件。 */
+export function retainAvailableConditions(
+  group: ConditionFormGroup,
+  properties: readonly LabelAttribute[],
+): ConditionFormGroup {
+  const availableIds = new Set(properties.map((item) => String(item.id)));
+  const conditions = group.conditions.filter(
+    (item) =>
+      item.labelAttributeId !== undefined &&
+      availableIds.has(String(item.labelAttributeId)),
+  );
+  return {
+    ...group,
+    conditions: conditions.length ? conditions : [resetConditionItem()],
   };
 }
 

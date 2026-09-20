@@ -150,4 +150,44 @@ describe("rule condition panel helpers", () => {
       ],
     });
   });
+
+  it("drops conditions whose attributes are unavailable", () => {
+    const properties: LabelAttribute[] = [
+      {
+        id: 1,
+        attributeName: "数量",
+        config: {
+          valueType: "NUMBER",
+          defaultValue: null,
+          readOnly: false,
+          required: false,
+          constraint: {},
+        },
+        sortOrder: 1,
+        toolBindings: [],
+      },
+    ];
+
+    expect(
+      createConditionGroupFromRule(
+        {
+          logic: "AND",
+          conditions: [
+            { labelAttributeId: 1, operator: "EQUALS", value: 2 },
+            { labelAttributeId: 99, operator: "EQUALS", value: 3 },
+          ],
+        },
+        properties,
+      ),
+    ).toEqual({
+      logic: "AND",
+      conditions: [
+        {
+          labelAttributeId: 1,
+          operator: "EQUALS",
+          valueModel: { kind: "number", value: 2 },
+        },
+      ],
+    });
+  });
 });

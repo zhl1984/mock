@@ -6,8 +6,10 @@ import {
   createRuleApi,
   updateRuleApi,
   type Rule,
+  type RuleConditionGroup,
   type RuleInput,
   type RuleType,
+  type RuleValue,
 } from "@/api/rule";
 import { getLabelDetailApi, type LabelAttribute } from "@/api/label";
 import { useLabelStore } from "@/stores/label";
@@ -17,7 +19,9 @@ import {
   createConditionGroup,
   createConditionGroupFromRule,
   isConditionGroupValid,
+  retainAvailableConditions,
   type ConditionFormGroup,
+  type ConditionValueModel,
 } from "./rule-condition-panel";
 
 export type RuleModalMode = "create" | "view" | "edit";
@@ -49,6 +53,9 @@ const form = reactive({
   labelId: undefined as string | number | undefined,
 });
 const readonly = computed(() => props.mode === "view");
+const submitDisabled = computed(
+  () => Boolean(props.loading) || submitting.value,
+);
 const title = computed(() => t(`ruleCenter.modal.${props.mode}.title`));
 const selectedLabelKeys = computed<(string | number)[]>({
   get: () => (form.labelId === undefined ? [] : [form.labelId]),
@@ -112,20 +119,26 @@ function handleCancel(): void {
   emit("update:open", false);
 }
 
-/** 切换标签后重新加载属性并重置条件与约束。 */
+/** 切换标签后重新加载属性，并清除新标签不支持的条件。 */
 async function handleLabelChange(labelId?: string | number): Promise<void> {
   form.labelId = labelId;
-  whileGroup.value = createConditionGroup();
-  thenGroup.value = createConditionGroup();
   if (labelId === undefined) {
     properties.value = [];
+    whileGroup.value = createConditionGroup();
+    thenGroup.value = createConditionGroup();
     return;
   }
-  properties.value = (await getLabelDetailApi(Number(labelId))).attributes;
+  const nextProperties = (await getLabelDetailApi(Number(labelId))).attributes;
+  properties.value = nextProperties;
+  whileGroup.value = retainAvailableConditions(
+    whileGroup.value,
+    nextProperties,
+  );
+  thenGroup.value = retainAvailableConditions(thenGroup.value, nextProperties);
 }
 
 /** 保存前校验可见面板至少存在一条完整条件。 */
-function toApiConditionGroup(group: ConditionFormGroup) {
+function toApiConditionGroup(group: ConditionFormGroup): RuleConditionGroup {
   return {
     logic: group.logic,
     conditions: group.conditions.map((item) => ({
@@ -137,9 +150,7 @@ function toApiConditionGroup(group: ConditionFormGroup) {
 }
 
 /** 将表单控件值还原为后端条件值，布尔字符串必须转换为布尔类型。 */
-function normalizeSubmitValue(
-  value: unknown,
-): string | number | boolean | Array<string | number | boolean> {
+function normalizeSubmitValue(value: ConditionValueModel["value"]): RuleValue {
   if (Array.isArray(value)) {
     return value.map((item) =>
       item === "true" ? true : item === "false" ? false : item,
@@ -212,6 +223,7 @@ watch(
     :width="1040"
     :footer="readonly ? null : undefined"
     :confirm-loading="submitting"
+    :ok-button-props="{ disabled: submitDisabled }"
     :cancel-text="t('ruleCenter.modal.actions.cancel')"
     :ok-text="t('ruleCenter.modal.actions.save')"
     wrap-class-name="rule-center-modal"
@@ -224,10 +236,20 @@ watch(
     <a-spin :spinning="loading">
       <p class="rcm-description">{{ t("ruleCenter.modal.description") }}</p>
 
-      <div class="rcm-top-grid">
-        <a-card class="rcm-basic-card" :bordered="false">
-          <a-form ref="formRef" :model="form" layout="vertical">
-            <a-form-item :label="t('ruleCenter.modal.fields.name')" name="ruleName" :rules="[{ required: true, whitespace: true, message: t('ruleCenter.modal.validation.name') }]">
+      <a-form ref="formRef" :model="form" layout="vertical">
+        <div class="rcm-top-grid">
+          <a-card class="rcm-basic-card" :bordered="false">
+            <a-form-item
+              :label="t('ruleCenter.modal.fields.name')"
+              name="ruleName"
+              :rules="[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: t('ruleCenter.modal.validation.name'),
+                },
+              ]"
+            >
               <a-input
                 v-model:value="form.ruleName"
                 :disabled="readonly"
@@ -248,68 +270,66 @@ watch(
                 }}</a-select-option>
               </a-select>
             </a-form-item>
-            <a-form-item :label="t('ruleCenter.modal.fields.description')">
-              <a-textarea
-                v-model:value="form.ruleDescription"
-                :disabled="readonly"
-                :rows="4"
-                :placeholder="t('ruleCenter.modal.placeholders.description')"
-              />
-            </a-form-item>
-          </a-form>
-        </a-card>
+          </a-card>
 
-        <a-card class="rcm-label-card" :bordered="false">
-          <div class="rcm-label-heading flex-between">
-            <div>
-              <strong>{{ t("ruleCenter.modal.label.title") }}</strong>
-              <p>{{ t("ruleCenter.modal.label.description") }}</p>
+          <a-card class="rcm-label-card" :bordered="false">
+            <div class="rcm-label-heading flex-between">
+              <div>
+                <strong>{{ t("ruleCenter.modal.label.title") }}</strong>
+                <p>{{ t("ruleCenter.modal.label.description") }}</p>
+              </div>
+              <a-tag v-if="form.labelId !== undefined" color="blue">{{
+                selectLabelNode?.nodeName
+              }}</a-tag>
             </div>
-            <a-tag v-if="form.labelId !== undefined" color="blue">{{
-              selectLabelNode?.nodeName
-            }}</a-tag>
-          </div>
-          <a-tree
-            :key="labelTreeRenderKey"
-            v-model:selected-keys="selectedLabelKeys"
-            class="rcm-label-tree"
-            :default-expanded-keys="defaultExpandedLabelKeys"
-            :tree-data="treeData"
-            :show-line="false"
-            :selectable="true"
-            :disabled="readonly"
-            block-node
-            @select="
-              (keys) => {
-                if (!readonly)
-                  handleLabelChange(keys[0] as string | number | undefined);
-              }
-            "
-          />
-        </a-card>
-      </div>
+            <a-tree
+              :key="labelTreeRenderKey"
+              v-model:selected-keys="selectedLabelKeys"
+              class="rcm-label-tree"
+              :default-expanded-keys="defaultExpandedLabelKeys"
+              :tree-data="treeData"
+              :show-line="false"
+              :selectable="true"
+              :disabled="readonly"
+              block-node
+            />
+          </a-card>
+        </div>
 
-      <div
-        class="rcm-rule-placeholder"
-        :class="{ 'rcm-rule-placeholder--then': form.ruleType === 'THEN' }"
-      >
-        <RuleConditionPanel
-          v-show="form.ruleType === 'WHILE_THEN'"
-          v-model="whileGroup"
-          variant="while"
-          :properties="properties"
-          :disabled="readonly"
-          :invalid="whileInvalid"
-        />
-        <span class="rcm-arrow">→</span>
-        <RuleConditionPanel
-          v-model="thenGroup"
-          variant="then"
-          :properties="properties"
-          :disabled="readonly"
-          :invalid="thenInvalid"
-        />
-      </div>
+        <a-form-item
+          class="rcm-description-field"
+          :label="t('ruleCenter.modal.fields.description')"
+        >
+          <a-textarea
+            v-model:value="form.ruleDescription"
+            :disabled="readonly"
+            :rows="4"
+            :placeholder="t('ruleCenter.modal.placeholders.description')"
+          />
+        </a-form-item>
+
+        <div
+          class="rcm-rule-placeholder"
+          :class="{ 'rcm-rule-placeholder--then': form.ruleType === 'THEN' }"
+        >
+          <RuleConditionPanel
+            v-if="form.ruleType === 'WHILE_THEN'"
+            v-model="whileGroup"
+            variant="while"
+            :properties="properties"
+            :disabled="readonly"
+            :invalid="whileInvalid"
+          />
+          <span v-if="form.ruleType === 'WHILE_THEN'" class="rcm-arrow">→</span>
+          <RuleConditionPanel
+            v-model="thenGroup"
+            variant="then"
+            :properties="properties"
+            :disabled="readonly"
+            :invalid="thenInvalid"
+          />
+        </div>
+      </a-form>
     </a-spin>
   </a-modal>
 </template>
@@ -327,6 +347,9 @@ watch(
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+}
+.rcm-description-field {
+  margin-top: 18px;
 }
 .rcm-basic-card,
 .rcm-label-card {

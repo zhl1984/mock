@@ -69,12 +69,9 @@ function filterRules(keyword: string): RuleRecord[] {
   const records = ruleStore.rules;
   if (!keyword) return [...records];
   return records.filter((rule) =>
-    [
-      rule.ruleName,
-      rule.ruleDescription,
-      rule.labelName,
-      rule.conditionSummary,
-    ].some((value) => value?.toLocaleLowerCase().includes(keyword)),
+    [rule.ruleName, rule.ruleDescription, rule.labelName].some((value) =>
+      value?.toLocaleLowerCase().includes(keyword),
+    ),
   );
 }
 /** 搜索输入防抖后更新过滤集合，分页重置由 AppTable 统一处理。 */
@@ -131,16 +128,16 @@ const columns = computed<DmTableColumn<RuleRecord>[]>(() => [
     width: 280,
   },
   {
+    title: t("ruleCenter.table.description"),
+    key: "description",
+    dataIndex: "ruleDescription",
+    minWidth: 300,
+  },
+  {
     title: t("ruleCenter.table.label"),
     key: "label",
     dataIndex: "labelName",
     width: 180,
-  },
-  {
-    title: t("ruleCenter.table.conditions"),
-    key: "conditions",
-    dataIndex: "conditionSummary",
-    minWidth: 300,
   },
   {
     title: t("ruleCenter.table.actions"),

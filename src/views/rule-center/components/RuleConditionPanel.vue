@@ -154,9 +154,17 @@ function getEnumOptions(id?: string | number) {
               }}</a-select-option
             >
           </a-select>
-          <a-button :disabled="disabled" danger @click="removeItem(index)"
-            ><template #icon><DeleteOutlined /></template
-          ></a-button>
+          <a-tooltip
+            :title="t('ruleCenter.modal.conditionPanel.actions.delete')"
+          >
+            <a-button
+              :aria-label="t('ruleCenter.modal.conditionPanel.actions.delete')"
+              :disabled="disabled"
+              danger
+              @click="removeItem(index)"
+              ><template #icon><DeleteOutlined /></template
+            ></a-button>
+          </a-tooltip>
         </div>
         <template v-if="item.valueModel">
           <a-input-number
