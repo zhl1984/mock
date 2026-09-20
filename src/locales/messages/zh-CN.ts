@@ -910,10 +910,10 @@
     groups: {
       overview: "总览",
       workspace: "工作台",
-      production: "项目生产",
+      production: "生产中心",
       configuration: "配置中心",
       members: "成员管理",
-      merchant: "商户管理",
+      merchant: "运维管理",
     },
     menus: {
       workbench: "工作台",
@@ -923,8 +923,10 @@
       datasetManagement: "数据集管理",
       developmentConfig: "开发配置",
       modelConfig: "模型配置",
+      modelManagement: "模型管理",
       labelManagement: "标签管理",
       ruleCenter: "规则中心",
+      ruleManagement: "规则管理",
       qualityPlan: "质量方案",
       scenarioConfig: "场景配置",
       memberManagement: "成员管理",

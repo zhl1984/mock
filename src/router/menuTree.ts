@@ -39,38 +39,6 @@ export const MENU_TREE = [
         permissionKey: "scenario-config",
         children: [
           {
-            id: 21,
-            parentId: 5,
-            menuName: "标签管理",
-            menuType: 3,
-            permissionKey: "label-management",
-            children: [],
-          },
-          {
-            id: 6,
-            parentId: 5,
-            menuName: "模型配置",
-            menuType: 3,
-            permissionKey: "model-config",
-            children: [],
-          },
-          {
-            id: 7,
-            parentId: 5,
-            menuName: "规则中心",
-            menuType: 3,
-            permissionKey: "rule-center",
-            children: [],
-          },
-          {
-            id: 8,
-            parentId: 5,
-            menuName: "质量方案",
-            menuType: 3,
-            permissionKey: "quality-plan",
-            children: [],
-          },
-          {
             id: 9,
             parentId: 5,
             menuName: "开发配置",
@@ -85,9 +53,9 @@ export const MENU_TREE = [
   {
     id: 10,
     parentId: 0,
-    menuName: "项目生产",
+    menuName: "生产中心",
     menuType: 1,
-    permissionKey: "project",
+    permissionKey: "production-center",
     children: [
       {
         id: 11,
@@ -119,6 +87,30 @@ export const MENU_TREE = [
         menuName: "数据集管理",
         menuType: 2,
         permissionKey: "dataset-management",
+        children: [],
+      },
+      {
+        id: 21,
+        parentId: 10,
+        menuName: "标签管理",
+        menuType: 2,
+        permissionKey: "label-management",
+        children: [],
+      },
+      {
+        id: 22,
+        parentId: 10,
+        menuName: "规则管理",
+        menuType: 2,
+        permissionKey: "rule-center",
+        children: [],
+      },
+      {
+        id: 23,
+        parentId: 10,
+        menuName: "质量方案",
+        menuType: 2,
+        permissionKey: "quality-plan",
         children: [],
       },
     ],
@@ -159,9 +151,9 @@ export const MENU_TREE = [
   {
     id: 19,
     parentId: 0,
-    menuName: "商户管理",
+    menuName: "运维管理",
     menuType: 1,
-    permissionKey: "merchant",
+    permissionKey: "operations-management",
     children: [
       {
         id: 20,
@@ -169,6 +161,14 @@ export const MENU_TREE = [
         menuName: "商户列表",
         menuType: 2,
         permissionKey: "merchant-management",
+        children: [],
+      },
+      {
+        id: 24,
+        parentId: 19,
+        menuName: "模型管理",
+        menuType: 2,
+        permissionKey: "model-config",
         children: [],
       },
     ],

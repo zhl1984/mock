@@ -35,8 +35,17 @@ export const menuGroupIcons: Record<string, Component> = {
   dashboard: BarChartOutlined,
   config: AppstoreOutlined,
   project: DeploymentUnitOutlined,
+  "production-center": DeploymentUnitOutlined,
   member: TeamOutlined,
+  "operations-management": TeamOutlined,
   "system-management": ClusterOutlined,
+};
+
+const menuGroupTitleKeys: Record<string, string> = {
+  project: "navigation.groups.production",
+  "production-center": "navigation.groups.production",
+  merchant: "navigation.groups.merchant",
+  "operations-management": "navigation.groups.merchant",
 };
 
 export const MENU_GROUP = "GROUP";
@@ -81,7 +90,9 @@ export function getGroupedMenus(
       order: index,
       title: route?.meta?.titleKey
         ? translate(route?.meta?.titleKey)
-        : item.menuName,
+        : menuGroupTitleKeys[item.permissionKey]
+          ? translate(menuGroupTitleKeys[item.permissionKey])
+          : item.menuName,
     };
   });
   return deepFilter(groupTree, (item) =>
