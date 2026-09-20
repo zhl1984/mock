@@ -404,6 +404,19 @@ describe("model management list", () => {
       selfIterationSupported: undefined,
     });
 
+    const clearSearch = container.querySelector<HTMLElement>(
+      ".model-list-search .ant-input-clear-icon",
+    );
+    expect(clearSearch).not.toBeNull();
+    clearSearch?.click();
+    await flushUi();
+    expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
+      keyword: undefined,
+      pageNo: 1,
+      pageSize: 10,
+      selfIterationSupported: undefined,
+    });
+
     const selector = container.querySelector<HTMLElement>(
       ".model-list-iteration-filter .ant-select-selector",
     );
@@ -415,7 +428,7 @@ describe("model management list", () => {
     supportedOption?.click();
     await flushUi();
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
-      keyword: "ThyroidNet",
+      keyword: undefined,
       pageNo: 1,
       pageSize: 10,
       selfIterationSupported: true,

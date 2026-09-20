@@ -48,6 +48,13 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
 function handleTableFilter(query: DmTableQuery): void { emit("paginationChange", query.pagination.current, query.pagination.pageSize); }
 /** 提交去除首尾空格的模型名称关键词。 */
 function handleSearch(): void { emit("search", searchKeyword.value.trim()); }
+/** Ant Input 清空时通过 change 事件显式恢复无关键词查询。 */
+function handleSearchInputChange(event: Event): void {
+  const value = (event.target as HTMLInputElement | null)?.value;
+  if (value !== "") return;
+  searchKeyword.value = "";
+  emit("search", "");
+}
 /** 将选项值收窄为正式接口支持的布尔条件。 */
 function handleIterationFilterChange(value: unknown): void {
   emit(
@@ -68,7 +75,7 @@ function handleDeleteModel(model: ModelRecord): void { Modal.confirm({ title: t(
           :placeholder="t('modelConfig.modelList.searchPlaceholder')"
           allow-clear
           size="large"
-          @clear="handleSearch"
+          @change="handleSearchInputChange"
           @press-enter="handleSearch"
         >
           <template #prefix><SearchOutlined /></template>
