@@ -248,6 +248,7 @@ async function handleSubmit() {
               <a-input
                 v-model:value="formModel.name"
                 :maxlength="50"
+                :disabled="isReadonly"
                 :placeholder="$t('qualityPlan.form.namePlaceholder')"
               />
             </a-form-item>
@@ -259,6 +260,7 @@ async function handleSubmit() {
             >
               <a-textarea
                 v-model:value="formModel.description"
+                :disabled="isReadonly"
                 :maxlength="200"
                 :rows="2"
                 :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
@@ -334,6 +336,7 @@ async function handleSubmit() {
               >
                 <a-select
                   v-model:value="level.scope"
+                  :disabled="isReadonly"
                   @change="handleScopeChange(index, $event)"
                 >
                   <a-select-option
