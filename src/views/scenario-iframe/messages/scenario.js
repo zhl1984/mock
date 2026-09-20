@@ -1,8 +1,5 @@
-import {
-  MessageReceiptManager,
-  createMessageReceiptId,
-  logPostMessage,
-} from "../utils";
+import { logPostMessage } from "../utils";
+import { BaseMessageClient } from "./base";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
@@ -16,31 +13,18 @@ const PLATFORM_TYPES = new Set([
 ]);
 
 /** 场景工作台消息客户端，负责平台 iframe 注册、广播和平台间消息中继。 */
-export class ScenarioMessageClient {
+export class ScenarioMessageClient extends BaseMessageClient {
   constructor(options = {}) {
+    super();
     this.iframes = new Map();
     this.onRemove = options.onAnnotationsRemove;
     this.onActivate = options.onAnnotationActive;
-    this.handleMessage = this.handleMessage.bind(this);
-    this.initialized = false;
-    this.receipts = new MessageReceiptManager();
     this.context = { ...DEFAULT_CONTEXT, ...options.context };
-  }
-
-  /** 初始化平台消息监听。 */
-  init() {
-    if (this.initialized) return;
-    window.addEventListener("message", this.handleMessage);
-    this.initialized = true;
   }
 
   /** 销毁场景创建的 iframe、监听和未完成的消息回执。 */
   destroy() {
-    if (this.initialized) {
-      window.removeEventListener("message", this.handleMessage);
-      this.initialized = false;
-    }
-    this.receipts.destroy();
+    super.destroy();
     this.iframes.forEach(({ element }) => element.remove());
     this.iframes.clear();
   }
@@ -116,15 +100,6 @@ export class ScenarioMessageClient {
     });
   }
 
-  /** 向指定业务端点发送需要回执的消息；默认广播给全部平台。 */
-  request(type, payload, options = {}) {
-    const receiptId = createMessageReceiptId(type);
-    return this.post(type, payload, {
-      ...options,
-      receiptId,
-    });
-  }
-
   /**
    * 从场景向平台发送消息。
    * target 为 platform 时广播；为具体 type 时只发送给对应平台注册 iframe。
@@ -137,13 +112,7 @@ export class ScenarioMessageClient {
         new Error(`No platform iframe matches target: ${target}`),
       );
     }
-    const pending = options.receiptId
-      ? this.receipts.wait(
-          options.receiptId,
-          recipients.length,
-          options.timeout,
-        )
-      : undefined;
+    const pending = this.createPendingReceipt(options, recipients.length);
     const message = {
       channel: CHANNEL,
       protocolVersion: VERSION,
@@ -178,7 +147,7 @@ export class ScenarioMessageClient {
     }
     if (
       message.receiptId &&
-      this.receipts.resolve(message.receiptId, message.payload)
+      this.resolveReceipt(message.receiptId, message.payload)
     ) {
       return;
     }

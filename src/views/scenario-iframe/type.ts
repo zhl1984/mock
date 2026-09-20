@@ -1,4 +1,4 @@
-import type { CSSProperties, Component } from "vue";
+import type { Component } from "vue";
 
 import type {
   SCENARIO_MODES,
@@ -47,54 +47,33 @@ export type ScenarioObjectAction =
   | "rename"
   | "relationChange";
 
-/** 标签面板配置。 */
-export interface ScenarioLabelPanelProps {
-  flat?: boolean;
+/** iframe 布局在场景中的具体业务通信身份。 */
+export type ScenarioPlatformType = Exclude<
+  ScenarioMessageEndpoint,
+  "scenario" | "platform"
+>;
+
+/** 布局业务事件到跨 iframe 消息的受控映射。 */
+export interface ScenarioLayoutMessageEvent {
+  type: string;
+  target?: ScenarioMessageEndpoint;
+  request?: boolean;
 }
 
-/** 对象面板配置。 */
-export interface ScenarioObjectPanelProps {
-  actions?: ScenarioObjectAction[];
+/** 场景消息管理器向布局组件提供的入站状态。 */
+export interface ScenarioLayoutMessageProps {
+  annotations: ScenarioAnnotation[];
+  context?: ScenarioContext;
+  collectRequest?: { mode: ScenarioCollectMode };
 }
 
-/** 属性、质检和历史面板当前没有额外配置。 */
-export type ScenarioEmptyPanelProps = Record<string, never>;
-
-/** 不同面板 ID 对应的受控配置，避免布局 JSON 任意传入组件参数。 */
-export interface ScenarioPanelPropsMap {
-  label: ScenarioLabelPanelProps;
-  object: ScenarioObjectPanelProps;
-  property: ScenarioEmptyPanelProps;
-  qc: ScenarioEmptyPanelProps;
-  "qc-history": ScenarioEmptyPanelProps;
-}
-
-/** 布局节点可使用的插槽配置。 */
-export interface ScenarioLayoutSlot {
-  name: string;
-  component: Component;
-  props?: Record<string, unknown>;
-  className?: string;
-  style?: CSSProperties;
-}
-
-/** 布局面板节点，children 只允许嵌套受控的面板节点。 */
-export type ScenarioLayoutNode<K extends ScenarioPanelId = ScenarioPanelId> = {
-  id: K;
-  component: Component;
-  className?: string;
-  style?: CSSProperties;
-  props?: ScenarioPanelPropsMap[K];
-  slots?: ScenarioLayoutSlot[];
-};
-
-/** 场景布局配置，className 仅用于页面根容器的样式变体。 */
+/** 场景布局配置，component 负责组合模板与布局级业务编排。 */
 export interface ScenarioLayoutConfig {
   scenarioType: ScenarioType;
   layoutId: string;
-  className?: string;
-  style?: CSSProperties;
-  layout: ScenarioLayoutNode[];
+  platformType: ScenarioPlatformType;
+  component: Component;
+  messageEvents?: Record<string, ScenarioLayoutMessageEvent>;
 }
 
 /** 单个场景导出的布局集合。 */

@@ -27,17 +27,29 @@
 
 当参数完整但找不到 `scenarioType + layoutId` 对应布局时，展示“未找到对应场景布局，无法打开面板”。
 
-## 前端布局注册
+## 场景布局注册与模板编排
 
-布局由前端 TypeScript 文件维护，而不是后端 JSON。布局目录结构：
+布局由前端 TypeScript 注册表维护，而不是后端 JSON。每一个 `scenarioType + layoutId` 对应一个场景布局组件；布局组件负责组合通用模板和处理页面级状态，通用消息管理器由入口统一包裹布局组件。目录结构：
 
 ```text
-templates/      # 通用模板组件及其懒加载注册表
-layouts/        # 各场景布局配置
-  index.ts      # 导出 { [scenarioType]: scenarioLayoutCollection }
+templates/            # 可复用业务模板组件及其懒加载注册表
+layouts/
+  api.ts                # 汇总现有 src/api，向所有布局提供统一业务调用入口
+  health/
+    label-panel.vue   # 医疗标签面板的模板组合和消息编排
+    qc.vue
+    qc-history.vue
+    index.ts           # health 下 layoutId 到布局组件的注册
+  road/
+    road-2d.vue
+    index.ts           # road 下 layoutId 到布局组件的注册
+  index.ts             # 导出 { [scenarioType]: scenarioLayoutCollection }
+messages/
+  ScenarioMessageManager.vue # 平台消息生命周期、事件监听与入站状态透传
+  base.js              # 场景端和平台端共享的监听生命周期与异步回执基类
 ```
 
-`templates/index.ts` 使用 `defineAsyncComponent` 注册受控组件。布局配置通过 `component` 引用注册组件，不使用运行时字符串动态 import。
+`templates/index.ts` 使用 `defineAsyncComponent` 显式注册受控模板组件。`layouts/index.ts` 和各场景注册文件同样通过受控的懒加载组件引用完成注册，不使用运行时字符串动态 import。
 
 全部布局注册表结构：
 
@@ -47,24 +59,26 @@ layouts/        # 各场景布局配置
     [layoutId]: {
       scenarioType,
       layoutId,
-      className?,
-      style?,
-      layout: [
-        {
-          id,
-          component,
-          className?,
-          style?,
-          props?,
-          slots?: [{ name, component, className?, style?, props? }]
-        }
-      ]
+      platformType,
+      component,
     }
   }
 }
 ```
 
-`index.vue` 根据 `scenarioType + layoutId` 查找布局并通过动态组件渲染。布局根容器、节点和 slot 容器均可使用 `className` 和 `style` 控制上下布局、比例及局部样式。未知布局和未知组件不得渲染。
+`index.vue` 根据 `scenarioType + layoutId` 查找并渲染布局组件。布局的分栏、比例、局部样式和模板嵌套由对应 `.vue` 文件表达，未知布局不得渲染。
+
+当前布局的模板组合为：`health/label-panel` 使用标签模板包裹对象模板，并与属性模板并列；`health/qc` 使用质检模板；`health/qc-history` 使用质检历史模板；`road/road-2d` 使用标签、对象和属性模板。布局只能通过 `templates/index.ts` 的受控注册表引入模板。
+
+所有布局调用后端能力时统一使用 `layouts/api.ts`。该文件只组合现有 `src/api` 的公开函数：标签和任务标签配置来自 `annotation-task`，标签定义属性来自 `label`，任务详情作为当前标注数据入口，质检列表和提交分别来自 `annotation-task` 的质检记录与提交接口。当前项目尚无保存标注、提交标注底层 API，不能在 facade 中猜测接口路径；待底层 API 补齐后再加入统一封装。
+
+通用模板只暴露明确的 props 与业务事件，不依赖场景、iframe 或 `postMessage`。Vue 自定义事件不会自动冒泡：嵌套模板必须在其父模板中显式监听后再 `emit` 给上层。例如 `object-form` 发出 `select-object`，嵌套它的 `label-form` 监听并继续发出同名事件，最终由场景布局组件接收。
+
+`platformType` 标识当前 iframe 在场景中的业务身份，例如 `label`、`qc` 或 `qc-history`；它用于创建 `PlatformMessageClient`，不得从模板组件或 URL 临时推断。
+
+`index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，并通过 scoped slot 向 `index.vue` 提供两类受控数据：事件监听器和入站状态；`index.vue` 再将它们作为 `v-on`、`v-bind` 绑定到具体布局组件。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
+
+布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站标注、主题国际化上下文和收集请求以明确的布局 props 形式提供，布局可选择接收；不存在的 prop 不得被注入。
 
 ## iframe 注册与通信身份
 
@@ -134,6 +148,8 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 `request(type, payload, options)` 自动生成 `<type>-<random>` 格式的 `receiptId` 并调用 `post`。场景广播请求由 `post` 根据实际已登记接收方数量自动等待多个同一 `receiptId` 的回执，调用方不传接收方数量；单目标平台请求默认等待一个回执。
 
 回执管理器按 `receiptId` 累计响应，收齐预期接收方后才 resolve。广播请求 resolve 为响应数组，单目标请求 resolve 为单个 payload。消息超时、客户端销毁或没有匹配的目标 iframe 时必须 reject。
+
+`ScenarioMessageClient` 和 `PlatformMessageClient` 继承 `BaseMessageClient`。基类统一维护浏览器消息监听生命周期、回执 ID 生成、回执等待、回执消费和销毁清理；子类只实现不同的消息发送目标、接收来源安全校验和业务消息分发。场景子类创建回执时以实际匹配 iframe 数量作为预期响应数，平台子类保持单窗口单回执。
 
 ## 数据收集与保存提交
 

@@ -5,31 +5,19 @@
       class="sip__empty"
       :description="panelState.message"
     />
-    <section
-      v-else
-      class="sip__panel"
-      :class="panelState.className"
-      :style="panelState.style"
-      :data-layout-id="panelState.layoutId"
-    >
-      <component
-        :is="node.component"
-        v-for="node in panelState.layout"
-        :key="node.id"
-        :class="node.className"
-        :style="node.style"
-        v-bind="node.props"
+    <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
+      <ScenarioMessageManager
+        :platform-type="panelState.platformType"
+        :message-events="panelState.messageEvents"
       >
-        <template
-          v-for="slot in node.slots ?? []"
-          :key="slot.name"
-          #[slot.name]
-        >
-          <div :class="slot.className" :style="slot.style">
-            <component :is="slot.component" v-bind="slot.props" />
-          </div>
+        <template #default="{ messageListeners, messageProps }">
+          <component
+            :is="panelState.component"
+            v-bind="messageProps"
+            v-on="messageListeners"
+          />
         </template>
-      </component>
+      </ScenarioMessageManager>
     </section>
   </main>
 </template>
@@ -40,7 +28,9 @@ import { useRoute } from "vue-router";
 
 import { getScenarioLayout } from "./layouts";
 import { SCENARIO_MISSING_PARAMS_MESSAGE } from "./config";
-import type { ScenarioLayoutConfig } from "./type";
+import ScenarioMessageManager from "./messages/ScenarioMessageManager.vue";
+import type { Component } from "vue";
+import type { ScenarioLayoutConfig, ScenarioPlatformType } from "./type";
 
 interface ScenarioRouteParams {
   scenarioType?: string;
@@ -52,9 +42,9 @@ interface ScenarioPanelState {
   ready: boolean;
   message: string;
   layoutId: string;
-  layout: ScenarioLayoutConfig["layout"];
-  className?: string;
-  style?: ScenarioLayoutConfig["style"];
+  component?: Component;
+  platformType?: ScenarioPlatformType;
+  messageEvents?: ScenarioLayoutConfig["messageEvents"];
 }
 
 const route = useRoute();
@@ -79,9 +69,9 @@ const panelState = computed<ScenarioPanelState>(() => {
     return {
       ready: false,
       layoutId: "",
-      layout: [],
-      className: undefined,
-      style: undefined,
+      component: undefined,
+      platformType: undefined,
+      messageEvents: undefined,
       message: `${SCENARIO_MISSING_PARAMS_MESSAGE}：${missing.join("、")}`,
     };
   }
@@ -94,9 +84,9 @@ const panelState = computed<ScenarioPanelState>(() => {
     return {
       ready: false,
       layoutId: layoutId.value,
-      layout: [],
-      className: undefined,
-      style: undefined,
+      component: undefined,
+      platformType: undefined,
+      messageEvents: undefined,
       message: `暂无数据，未找到场景「${params.value.scenarioType}」的布局「${layoutId.value}」，无法打开面板`,
     };
   }
@@ -104,9 +94,9 @@ const panelState = computed<ScenarioPanelState>(() => {
   return {
     ready: true,
     layoutId: layout.layoutId,
-    layout: layout.layout,
-    className: layout.className,
-    style: layout.style,
+    component: layout.component,
+    platformType: layout.platformType,
+    messageEvents: layout.messageEvents,
     message: "",
   };
 });
@@ -114,9 +104,8 @@ const panelState = computed<ScenarioPanelState>(() => {
 
 <style scoped lang="less">
 .scenario-iframe-page {
-  width: 100%;
-  height: 100%;
-  min-height: 100vh;
+  width: 100vw;
+  height: 100vh;
   display: flex;
   flex-direction: column;
 }

@@ -1,15 +1,13 @@
-import {
-  MessageReceiptManager,
-  createMessageReceiptId,
-  logPostMessage,
-} from "../utils";
+import { logPostMessage } from "../utils";
+import { BaseMessageClient } from "./base";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
 
 /** 平台 iframe 消息客户端；所有平台间通信均经顶级场景窗口中继。 */
-export class PlatformMessageClient {
+export class PlatformMessageClient extends BaseMessageClient {
   constructor(options = {}) {
+    super();
     this.type = options.type;
     this.targetWindow = options.targetWindow || window.parent;
     this.targetOrigin = options.targetOrigin || window.location.origin;
@@ -18,25 +16,6 @@ export class PlatformMessageClient {
     this.onCollectRequest = options.onCollectRequest;
     this.onContextChange = options.onContextChange;
     this.onMessage = options.onMessage;
-    this.handleMessage = this.handleMessage.bind(this);
-    this.initialized = false;
-    this.receipts = new MessageReceiptManager();
-  }
-
-  /** 初始化来自顶级场景窗口的消息监听。 */
-  init() {
-    if (this.initialized) return;
-    window.addEventListener("message", this.handleMessage);
-    this.initialized = true;
-  }
-
-  /** 清理监听和未完成的异步消息。 */
-  destroy() {
-    if (this.initialized) {
-      window.removeEventListener("message", this.handleMessage);
-      this.initialized = false;
-    }
-    this.receipts.destroy();
   }
 
   /** 通知场景删除指定标注。 */
@@ -54,18 +33,10 @@ export class PlatformMessageClient {
     return this.post(type, payload, { ...options, target });
   }
 
-  /** 向场景发送需要回执的消息。 */
-  request(type, payload, options = {}) {
-    const receiptId = createMessageReceiptId(type);
-    return this.post(type, payload, { ...options, receiptId });
-  }
-
   /** 向顶级场景窗口发送统一协议消息。 */
   post(type, payload, options = {}) {
     if (!this.type) throw new Error("Platform message type is not configured");
-    const pending = options.receiptId
-      ? this.receipts.wait(options.receiptId, 1, options.timeout)
-      : undefined;
+    const pending = this.createPendingReceipt(options);
     const message = {
       channel: CHANNEL,
       protocolVersion: VERSION,
@@ -78,6 +49,20 @@ export class PlatformMessageClient {
     logPostMessage(this.type, this.targetOrigin, message, message.target);
     this.targetWindow.postMessage(message, this.targetOrigin);
     return pending;
+  }
+
+  /** 将场景收集协议标准化为布局可直接处理的保存或提交模式。 */
+  getCollectRequest(message) {
+    if (message.type === "COLLECT_SAVE_DATA") return { mode: "save" };
+    if (message.type === "COLLECT_SUBMIT_DATA") return { mode: "submit" };
+    // 保留旧协议入口，避免场景和平台灰度升级时丢失收集请求。
+    if (
+      message.type === "COLLECT_REQUEST" &&
+      (message.payload?.mode === "save" || message.payload?.mode === "submit")
+    ) {
+      return { mode: message.payload.mode };
+    }
+    return undefined;
   }
 
   /** 只处理来自顶级场景窗口且业务目标匹配当前平台类型的消息。 */
@@ -94,7 +79,7 @@ export class PlatformMessageClient {
     }
     if (
       message.receiptId &&
-      this.receipts.resolve(message.receiptId, message.payload)
+      this.resolveReceipt(message.receiptId, message.payload)
     ) {
       return;
     }
@@ -102,8 +87,8 @@ export class PlatformMessageClient {
       this.onAnnotationAdd?.(message.payload);
     if (message.type === "ANNOTATIONS_SYNC")
       this.onAnnotationsSync?.(message.payload);
-    if (message.type === "COLLECT_REQUEST")
-      this.onCollectRequest?.(message.payload);
+    const collectRequest = this.getCollectRequest(message);
+    if (collectRequest) this.onCollectRequest?.(collectRequest);
     if (message.type === "SCENARIO_CONTEXT")
       this.onContextChange?.(message.payload);
     this.onMessage?.(message);
