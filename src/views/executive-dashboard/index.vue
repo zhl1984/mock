@@ -22,7 +22,7 @@ const { t } = useI18n();
 const annotationTypeStore = useAnnotationTypeStore();
 const statisticScope = ref("all");
 const selectedProjects = ref<string[]>([]);
-const annotationTypeId = ref<number>();
+const annotationTypeId = ref<number | "">("");
 const statisticPeriod = ref<DashboardPeriod>("7d");
 const trendPeriod = ref<TrendPeriod>("day");
 const projectOptions = shallowRef<SelectOption[]>([]);
@@ -40,7 +40,8 @@ const query = computed<DashboardQuery | null>(() => {
     return null;
   return {
     period: statisticPeriod.value,
-    annotationTypeId: annotationTypeId.value,
+    annotationTypeId:
+      annotationTypeId.value === "" ? undefined : annotationTypeId.value,
     ...(statisticScope.value === "project"
       ? { projectCodes: [...selectedProjects.value] }
       : {}),
@@ -62,12 +63,16 @@ const scopeOptions = computed(() => [
   { label: t("executiveDashboard.filters.allProjects"), value: "all" },
   { label: t("executiveDashboard.filters.selectedProjects"), value: "project" },
 ]);
-const projectTypeOptions = computed(() =>
-  annotationTypeStore.annotationTypes.map((item) => ({
+const projectTypeOptions = computed(() => [
+  {
+    label: t("executiveDashboard.filters.allType"),
+    value: "",
+  },
+  ...annotationTypeStore.annotationTypes.map((item) => ({
     label: item.annotationTypeName,
     value: item.annotationTypeId,
   })),
-);
+]);
 const periodOptions = computed(() =>
   (["7d", "30d", "3m", "6m", "1y"] as DashboardPeriod[]).map((value) => ({
     label: t(`executiveDashboard.filters.periods.${value}`),
@@ -191,12 +196,14 @@ onScopeDispose(() => {
           <span>{{ $t("executiveDashboard.filters.projects") }}</span>
           <a-select
             v-model:value="selectedProjects"
+            class="ed-project-select"
             mode="multiple"
             show-search
             :filter-option="false"
             :options="projectOptions"
             :loading="projectLoading"
             :max-tag-count="1"
+            :max-tag-text-length="8"
             :placeholder="$t('executiveDashboard.filters.selectProjects')"
             @search="handleProjectSearch"
             @popup-scroll="handleProjectScroll"
@@ -206,7 +213,6 @@ onScopeDispose(() => {
           <span>{{ $t("executiveDashboard.filters.projectType") }}</span>
           <a-select
             v-model:value="annotationTypeId"
-            allow-clear
             :options="projectTypeOptions"
             :loading="annotationTypeStore.status === 'loading'"
             :placeholder="$t('executiveDashboard.filters.allTypes')"
@@ -270,6 +276,14 @@ onScopeDispose(() => {
   justify-content: space-between;
   gap: 24px;
   padding: 0 24px;
+}
+
+/* 项目名称与省略标签共用一行，避免多选时撑高筛选栏。 */
+.executive-dashboard :deep(.ed-project-select) {
+  width: 210px;
+}
+.ed-project-select :deep(.ant-select-selection-overflow) {
+  flex-wrap: nowrap;
 }
 
 .ed-title-group,

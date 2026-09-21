@@ -1644,6 +1644,7 @@
       ariaLabel: "数据筛选",
       scope: "统计范围",
       projectType: "标注类型",
+      allType: "全部类型",
       period: "统计周期",
       refresh: "刷新",
       allProjects: "全部项目",
