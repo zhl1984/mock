@@ -1,29 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { use } from "echarts/core";
-import { graphic } from "echarts/core";
-import { LineChart } from "echarts/charts";
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
+import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
-import VChart from "vue-echarts";
+
+import DmCharts from "@/components/Charts/index.vue";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
 
-use([
-  LineChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  CanvasRenderer,
-]);
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
-const chartRef = ref<InstanceType<typeof VChart>>();
 /** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
 const statusLabels: Record<IterationStatus, string> = {
   NOT_STARTED: t("projectManagement.detail.modelIteration.status.notStarted"),
@@ -79,20 +64,11 @@ const option = computed<EChartsOption>(() => ({
   // 图例文字高度约 18px，绘图区额外保留 4px 间距。
   grid: { left: 44, right: 48, top: 32, bottom: 28 },
   legend: {
-    top: 0,
     right: 42,
-    orient: "horizontal",
-    icon: "circle",
     itemWidth: 8,
     itemHeight: 8,
-    itemStyle: { borderWidth: 0 },
-    textStyle: { color: "#667085" },
   },
   tooltip: {
-    trigger: "axis",
-    backgroundColor: "rgb(0 0 0 / 65%)",
-    borderWidth: 0,
-    textStyle: { color: "#fff" },
     // 当前趋势图仅展示准确率，提示内容与图表中的唯一曲线保持一致。
     formatter: (params) => {
       const items = Array.isArray(params) ? params : [params];
@@ -113,9 +89,7 @@ const option = computed<EChartsOption>(() => ({
         .join("<br/>");
     },
   },
-  animation: false,
   xAxis: {
-    type: "category",
     data: rows.value.map((item) =>
       t("projectManagement.detail.modelIteration.roundLabel", {
         round: item.roundNo,
@@ -123,18 +97,12 @@ const option = computed<EChartsOption>(() => ({
     ),
     // 使用显式百分比控制两端留白，避免 boolean 模式产生过大的半类目间距。
     boundaryGap: ["2%", "2%"],
-    // X 轴线使用设计边框浅灰色，避免默认深色轴线压过折线。
-    axisLine: { lineStyle: { color: "#d9d9d9" } },
-    axisLabel: { color: "#bfbfbf" },
-    axisTick: { show: false },
   },
   yAxis: {
-    type: "value",
     min: 0,
     max: 100,
     axisLabel: { color: "#bfbfbf", formatter: "{value}%" },
     nameTextStyle: { color: "var(--dm-text)", padding: [0, 0, 0, -8] },
-    splitLine: { lineStyle: { type: "dashed" } },
   },
   series: [
     {
@@ -143,9 +111,6 @@ const option = computed<EChartsOption>(() => ({
       data: rows.value.map((item) => toAccuracyPoint(item.accuracy)),
       // 空点（含末尾 null）断开折线，避免与上一轮有效准确率相连。
       connectNulls: false,
-      symbolSize: 7,
-      lineStyle: { color: "#2f66d8", width: 2 },
-      itemStyle: { color: "#2f66d8" },
       areaStyle: {
         color: new graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: "rgba(47, 102, 216, 0.16)" },
@@ -155,14 +120,6 @@ const option = computed<EChartsOption>(() => ({
     },
   ],
 }));
-function handleResize() {
-  chartRef.value?.resize();
-}
-watch(option, () => chartRef.value?.setOption(option.value, true));
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", handleResize);
-  chartRef.value?.dispose();
-});
 </script>
 <template>
   <section class="model-iteration-panel">
@@ -212,13 +169,7 @@ onBeforeUnmount(() => {
           <div class="mip-chart-title font-md">
             {{ t("projectManagement.detail.modelIteration.chartTitle") }}
           </div>
-          <VChart
-            ref="chartRef"
-            class="mip-chart-canvas"
-            :option="option"
-            autoresize
-            @resize="handleResize"
-          />
+          <DmCharts class="mip-chart-canvas" :option="option" />
         </section>
       </div>
       <div class="mip-table">

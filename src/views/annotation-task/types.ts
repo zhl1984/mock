@@ -50,11 +50,13 @@ export type AnnotationTaskStatistics = {
 };
 
 export type AnnotationTaskListParams = {
+  ascSort?: boolean;
   projectCode?: string;
   status?: AnnotationTaskAggregateStatus | "all";
   keyword?: string;
   page?: number;
   pageSize?: number;
+  sortField?: "deadline";
 };
 
 export type AnnotationTaskListResult = {

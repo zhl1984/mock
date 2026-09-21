@@ -8,7 +8,7 @@
 
 - 入参为 `designerCode` 与 `{ taskId, itemId, qualityTaskId?, status? }`。
 - `3D_DY` 使用 `taskId`、`clipId`（由 `itemId` 映射）和状态模式参数；质检任务场景额外传 `qualityTaskId`，普通标注任务不传。
-- 其他工作台使用通用 `taskId`、`itemId`，并透传可选 `status`。
+- 其他工作台使用通用 `taskId`、`itemId`，并通过 `GET /annotation-tasks/ohif/{itemId}` 查询 `studyInstanceUID` 后写入 `StudyInstanceUIDs`；查询失败时提示并终止跳转。
 - 未配置地址时提示并终止跳转。
 
 ## 验收标准

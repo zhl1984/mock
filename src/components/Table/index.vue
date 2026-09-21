@@ -289,7 +289,6 @@ function handleTableChange(
   filters: Record<string, unknown>,
   sorter: unknown,
 ): void {
-  console.log("table change   ---> ", pagination, filters, sorter);
   query.value = {
     filters,
     sorter: normalizeSorter(sorter),

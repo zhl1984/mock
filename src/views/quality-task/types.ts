@@ -25,10 +25,12 @@ export type QualityTask = {
 };
 
 export type QualityTaskListParams = {
+  ascSort?: boolean;
   status?: QualityTaskStatus | "all";
   keyword?: string;
   page?: number;
   pageSize?: number;
+  sortField?: "deadline";
 };
 
 export type QualityTaskListResult = {

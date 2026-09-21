@@ -79,6 +79,9 @@
       zoomIn: "放大图片",
       fit: "适应窗口",
     },
+    charts: {
+      empty: "暂无数据",
+    },
     table: {
       empty: "暂无数据",
       columnManager: {
@@ -866,11 +869,16 @@
     },
     modelList: {
       title: "模型列表",
+      searchPlaceholder: "请输入模型名称",
       description: "接入模型后，可在场景配置中与标签进行关联。",
       status: {
-        notReady: "未开启自迭代",
-        ready: "已开启自迭代",
-        unsupported: "不支持自迭代",
+        notReady: "未开启",
+        ready: "已开启",
+        unsupported: "未开启",
+      },
+      filter: {
+        supported: "已开启",
+        unsupported: "未开启",
       },
       protocol: "HTTP JSON",
       updatedAt: "2026-07-30 18:32",
@@ -1670,7 +1678,6 @@
         period: { day: "按日", week: "按周", month: "按月" },
         manual: "人工完成量",
         model: "模型完成量",
-        empty: "暂无数据",
       },
     },
     projectOverview: {
@@ -1679,7 +1686,6 @@
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
       progressTitle: "项目进度分布",
-      progressEmpty: "暂无数据",
       progressBuckets: {
         r0: "0–25%",
         r25: "25–50%",
