@@ -8,6 +8,6 @@ export const roadLayouts: ScenarioLayoutCollection = {
     scenarioType: "road",
     layoutId: "road-2d",
     platformType: "label",
-    component: defineAsyncComponent(() => import("./road-2d.vue")),
+    component: defineAsyncComponent(() => import("./Road2D.vue")),
   },
 };

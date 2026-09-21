@@ -4,11 +4,11 @@ import type { ScenarioPanelId } from "../type";
 
 /** 面板 ID 到懒加载 Vue 组件的受控注册表。 */
 export const SCENARIO_TEMPLATE_COMPONENTS = {
-  label: defineAsyncComponent(() => import("./label-form.vue")),
-  object: defineAsyncComponent(() => import("./object-form.vue")),
-  property: defineAsyncComponent(() => import("./property-form.vue")),
-  qc: defineAsyncComponent(() => import("./qc-form.vue")),
-  "qc-history": defineAsyncComponent(() => import("./qc-history.vue")),
+  label: defineAsyncComponent(() => import("./LabelForm.vue")),
+  object: defineAsyncComponent(() => import("./ObjectForm.vue")),
+  property: defineAsyncComponent(() => import("./PropertyForm.vue")),
+  qc: defineAsyncComponent(() => import("./QcForm.vue")),
+  "qc-history": defineAsyncComponent(() => import("./QcHistory.vue")),
 } satisfies Record<ScenarioPanelId, Component>;
 
 /** 根据面板 ID 获取模板组件，未知 ID 返回 undefined。 */

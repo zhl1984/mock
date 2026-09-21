@@ -47,9 +47,12 @@ function handleCollapseChange(value: string | number | Array<string | number>) {
 watch(() => props.active, syncActiveKey, { immediate: true });
 </script>
 
-<style scoped>
+<style lang="less" scoped>
 .scenario-label-form {
   width: 100%;
   height: 100%;
+  :deep(.ant-collapse-content .ant-collapse-content-box) {
+    padding: 0;
+  }
 }
 </style>

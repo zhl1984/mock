@@ -8,7 +8,7 @@ export const healthLayouts: ScenarioLayoutCollection = {
     scenarioType: "health",
     layoutId: "label-panel",
     platformType: "label",
-    component: defineAsyncComponent(() => import("./label-panel.vue")),
+    component: defineAsyncComponent(() => import("./LabelPanel.vue")),
     messageEvents: {
       "state-change": { type: "LABEL_PANEL_STATE_SYNC", target: "scenario" },
     },
@@ -23,6 +23,6 @@ export const healthLayouts: ScenarioLayoutCollection = {
     scenarioType: "health",
     layoutId: "qc-history",
     platformType: "qc-history",
-    component: defineAsyncComponent(() => import("./qc-history.vue")),
+    component: defineAsyncComponent(() => import("./QcHistory.vue")),
   },
 };

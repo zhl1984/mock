@@ -36,12 +36,12 @@ templates/            # 可复用业务模板组件及其懒加载注册表
 layouts/
   api.ts                # 汇总现有 src/api，向所有布局提供统一业务调用入口
   health/
-    label-panel.vue   # 医疗标签面板的模板组合和消息编排
+    LabelPanel.vue   # 医疗标签面板的模板组合和消息编排
     qc.vue
-    qc-history.vue
+    QcHistory.vue
     index.ts           # health 下 layoutId 到布局组件的注册
   road/
-    road-2d.vue
+    Road2D.vue
     index.ts           # road 下 layoutId 到布局组件的注册
   index.ts             # 导出 { [scenarioType]: scenarioLayoutCollection }
 messages/
