@@ -535,7 +535,7 @@ deploy-review-management-ui:
   variables:
     GIT_STRATEGY: none
   needs:
-    - build-review-management
+    - build-review-management-ui
   resource_group: review-deploy
   script:
     - |
