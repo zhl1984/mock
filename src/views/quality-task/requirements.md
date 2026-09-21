@@ -26,7 +26,7 @@
 
 - 搜索框输入任务名称，按 Enter 或清空时触发查询，并回到第一页。
 - 表格状态筛选使用接口参数 `statusFilter`，枚举值为 `QUALITY_CHECKING`、`REWORKING`、`COMPLETED`。
-- 截止时间列启用 `DmAppTable` 表头排序，仅对当前接口返回页进行前端展示排序；当前接口未声明服务端排序参数。
+- 截止时间列启用 `DmAppTable` 表头排序，由服务端对完整结果集排序；升序发送 `sortField=deadline&ascSort=true`，降序发送 `sortField=deadline&ascSort=false`，恢复默认顺序时不传排序参数，切换排序后回到第一页。
 - 分页使用服务端分页，参数为 `pageNo` 和 `pageSize`，默认 10 条。
 - 点击“查看详情”进入 `/quality-task/:id`，并追加主布局面包屑“质检任务详情”。
 - 详情页“进入工作台”使用 `VITE_PC_TOOL_URL` 或同域 `/tool/pc/` 生成地址，并传递 `taskId`、`qualityTaskId`、`clipId` 与 `mode`；本地开发环境通过环境变量指向 dev 工作台，避免依赖未启动的本地 pc-tool 服务。
@@ -44,7 +44,7 @@
 
 ## 接口依赖
 
-- `GET /quality-tasks`：质检任务列表、分页和状态统计。
+- `GET /quality-tasks`：质检任务列表、分页、状态统计和截止时间排序；排序参数为 `sortField` 字符串及 `ascSort` 布尔值。
 - `GET /quality-tasks/{qualityTaskId}`：质检任务详情和质检样本。
 - `GET /quality-tasks/{qualityTaskId}/rule-check-records`：规则校验记录。
 - `GET /quality-tasks/{qualityTaskId}/quality-records`：人工质检记录。
@@ -59,7 +59,7 @@
 - 详情页顶部任务信息与操作按钮在宽屏保持同一水平线；“通过”和“不通过”按钮使用一致的固定尺寸，窄屏时按布局规则换行。
 - 页面视觉与参考图保持一致：顶部浅色统计卡片、白色列表容器、右上搜索框和表格操作链接。
 - 质检任务列表顶部统计卡片使用 8px 圆角且不显示阴影。
-- 搜索、状态筛选和分页会调用真实列表接口；统计卡片使用接口返回 `summary`。
+- 搜索、状态筛选、截止时间排序和分页会调用真实列表接口；统计卡片使用接口返回 `summary`。
 - 表格状态、日期和数量有稳定展示，空值显示占位符，不抛运行时异常。
 - 详情页样本卡片、规则校验记录和质检记录能正常展示，点击样本可进入工作台。
 - 样本问题较多时，悬浮问题明细不会超出常见屏幕高度，用户可在浮层内容区滚动查看全部问题。

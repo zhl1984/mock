@@ -1,65 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { use } from "echarts/core";
-import { BarChart } from "echarts/charts";
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
-import VChart from "vue-echarts";
+import DmCharts from "@/components/Charts/index.vue";
+import { formatThousands } from "@/utils/format";
+import type {
+  DashboardTrendPoint,
+  TrendPeriod,
+} from "@/views/executive-dashboard/types";
 
-import { useThemeStore } from "@/stores/theme";
-
-use([
-  BarChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  CanvasRenderer,
-]);
-
-const props = defineProps<{ showStaticData: boolean }>();
+const props = defineProps<{
+  points: DashboardTrendPoint[];
+  period: TrendPeriod;
+  loading: boolean;
+  error: string;
+}>();
+const emit = defineEmits<{ "update:period": [value: TrendPeriod] }>();
 const { t } = useI18n();
-const themeStore = useThemeStore();
-
-type TrendPeriod = "day" | "week" | "month";
-type TrendSeries = {
-  labels: string[];
-  manual: number[];
-  model: number[];
-};
 
 const MANUAL_COLOR = "#1677ff";
 const MODEL_COLOR = "#2dbb83";
-const trendPeriod = ref<TrendPeriod>("day");
 const trendPeriods: TrendPeriod[] = ["day", "week", "month"];
 
-/**
- * 按日/周/月的生产趋势 mock。
- * 按日序列对齐设计稿 05-14 至 05-20 的堆叠柱形态，周/月仅切换类目与量级。
- */
-const trendMock: Record<TrendPeriod, TrendSeries> = {
-  day: {
-    labels: ["09-09", "09-10"],
-    manual: [50, 46],
-    model: [500, 700],
-  },
-  week: {
-    labels: ["9月第一周"],
-    manual: [96],
-    model: [1200],
-  },
-  month: {
-    labels: ["09月"],
-    manual: [96],
-    model: [1200],
-  },
-};
-
+/** 语言变化时更新窗口标签，选中窗口由父页面统一维护。 */
 const trendPeriodOptions = computed(() =>
   trendPeriods.map((value) => ({
     label: t(`executiveDashboard.dataOverview.trend.period.${value}`),
@@ -67,26 +30,23 @@ const trendPeriodOptions = computed(() =>
   })),
 );
 
-/** 当前周期下的展示序列；无权限账号返回空数组以触发空状态。 */
-const displayedTrend = computed<TrendSeries>(() => {
-  if (!props.showStaticData) {
-    return { labels: [], manual: [], model: [] };
+/** 仅接收受支持的窗口值，避免 UI 组件宽类型进入业务请求。 */
+function handlePeriodChange(value: string | number) {
+  if (value === "day" || value === "week" || value === "month") {
+    emit("update:period", value);
   }
-  return trendMock[trendPeriod.value];
-});
-
-/** 按主题读取坐标轴与分割线颜色，避免深色模式下沿用浅色稿默认值。 */
-function resolveAxisColors() {
-  return {
-    label: themeStore.isDark ? "rgb(255 255 255 / 45%)" : "rgb(0 0 0 / 45%)",
-    split: themeStore.isDark ? "rgb(255 255 255 / 12%)" : "#e8edf3",
-  };
 }
+
+/** 没有有效指标时展示空状态；真实零值仍保留日期坐标轴。 */
+const isEmpty = computed(
+  () =>
+    !props.points.some(
+      (point) => point.manual !== null || point.model !== null,
+    ),
+);
 
 /** 组装堆叠柱状图配置：人工在下、模型在上，图例与 Tooltip 文案走国际化。 */
 const chartOption = computed<EChartsOption>(() => {
-  const series = displayedTrend.value;
-  const axisColors = resolveAxisColors();
   const manualName = t("executiveDashboard.dataOverview.trend.manual");
   const modelName = t("executiveDashboard.dataOverview.trend.model");
 
@@ -96,61 +56,45 @@ const chartOption = computed<EChartsOption>(() => {
       left: 0,
       top: 0,
       icon: "roundRect",
-      itemWidth: 10,
-      itemHeight: 10,
-      itemGap: 20,
-      textStyle: { color: axisColors.label, fontSize: 12 },
     },
     tooltip: {
-      trigger: "axis",
+      renderMode: "richText",
       axisPointer: { type: "shadow" },
-      backgroundColor: "rgb(0 0 0 / 65%)",
-      borderWidth: 0,
-      textStyle: { color: "#fff" },
-      // 按类目汇总人工与模型完成量，便于对照堆叠柱的分段高度。
+      // 日期来自接口，使用富文本渲染以避免把接口内容解释成 HTML。
       formatter: (params) => {
         const items = Array.isArray(params) ? params : [params];
         const title = String(items[0]?.name ?? "");
         const lines = items.map((item) => {
           const value = Array.isArray(item.value) ? item.value[1] : item.value;
-          return `${item.marker ?? ""}${item.seriesName}: ${value ?? 0}`;
+          const displayValue = formatThousands(
+            typeof value === "number" ? value : null,
+            0,
+          );
+          return `${item.marker ?? ""}${item.seriesName}: ${displayValue}`;
         });
-        return [title, ...lines].join("<br/>");
+        return [title, ...lines].join("\n");
       },
     },
-    grid: { left: 8, right: 8, top: 44, bottom: 8, containLabel: true },
+    grid: { top: 44 },
     xAxis: {
-      type: "category",
-      data: series.labels,
-      axisTick: { show: false },
-      axisLine: { show: false },
-      axisLabel: { color: axisColors.label, fontSize: 12 },
+      data: props.points.map((point) => point.date),
     },
     yAxis: {
-      type: "value",
       min: 0,
-      axisTick: { show: false },
-      axisLine: { show: false },
-      axisLabel: { color: axisColors.label, fontSize: 12 },
-      splitLine: {
-        lineStyle: { type: "dashed", color: axisColors.split },
-      },
     },
     series: [
       {
         type: "bar",
         name: manualName,
         stack: "production",
-        barWidth: 28,
-        data: series.manual,
+        data: props.points.map((point) => point.manual),
         itemStyle: { color: MANUAL_COLOR },
       },
       {
         type: "bar",
         name: modelName,
         stack: "production",
-        barWidth: 28,
-        data: series.model,
+        data: props.points.map((point) => point.model),
         itemStyle: {
           color: MODEL_COLOR,
           // 仅顶部系列圆角，贴合设计稿堆叠柱上沿。
@@ -167,23 +111,16 @@ const chartOption = computed<EChartsOption>(() => {
     <div class="ptc-head">
       <h3>{{ t("executiveDashboard.dataOverview.trend.title") }}</h3>
       <a-segmented
-        v-model:value="trendPeriod"
+        :value="period"
         size="small"
         :options="trendPeriodOptions"
+        @change="handlePeriodChange"
       />
     </div>
     <div class="ptc-chart">
-      <VChart
-        v-if="showStaticData"
-        class="ptc-canvas"
-        :option="chartOption"
-        autoresize
-      />
-      <a-empty
-        v-else
-        class="ptc-empty"
-        :description="t('executiveDashboard.dataOverview.trend.empty')"
-      />
+      <a-spin v-if="loading" />
+      <a-alert v-else-if="error" type="error" :message="error" show-icon />
+      <DmCharts v-else :option="chartOption" :show-empty="isEmpty" />
     </div>
   </div>
 </template>
@@ -208,12 +145,5 @@ const chartOption = computed<EChartsOption>(() => {
   justify-content: center;
   height: 260px;
   margin-top: 12px;
-}
-.ptc-canvas {
-  width: 100%;
-  height: 100%;
-}
-.ptc-empty :deep(.ant-empty-description) {
-  color: var(--dm-text-3);
 }
 </style>

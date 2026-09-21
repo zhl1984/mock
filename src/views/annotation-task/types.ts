@@ -16,7 +16,9 @@ export type AnnotationTaskSampleStatus =
   | "reworking";
 
 export type AnnotationTaskSampleIssue = {
+  source?: string;
   objectName: string;
+  objectId?: string;
   comment: string;
   handling: string;
   location?: string;
@@ -48,11 +50,13 @@ export type AnnotationTaskStatistics = {
 };
 
 export type AnnotationTaskListParams = {
+  ascSort?: boolean;
   projectCode?: string;
   status?: AnnotationTaskAggregateStatus | "all";
   keyword?: string;
   page?: number;
   pageSize?: number;
+  sortField?: "deadline";
 };
 
 export type AnnotationTaskListResult = {

@@ -79,6 +79,9 @@
       zoomIn: "放大图片",
       fit: "适应窗口",
     },
+    charts: {
+      empty: "暂无数据",
+    },
     table: {
       empty: "暂无数据",
       columnManager: {
@@ -866,11 +869,16 @@
     },
     modelList: {
       title: "模型列表",
+      searchPlaceholder: "请输入模型名称",
       description: "接入模型后，可在场景配置中与标签进行关联。",
       status: {
-        notReady: "未开启自迭代",
-        ready: "已开启自迭代",
-        unsupported: "不支持自迭代",
+        notReady: "未开启",
+        ready: "已开启",
+        unsupported: "未开启",
+      },
+      filter: {
+        supported: "已开启",
+        unsupported: "未开启",
       },
       protocol: "HTTP JSON",
       updatedAt: "2026-07-30 18:32",
@@ -1483,6 +1491,7 @@
       issueComment: "问题说明",
       issueHandling: "处理类型",
       issueLocation: "定位信息",
+      noLocation: "无需定位",
       validationRecords: "规则校验记录",
       qualityRecords: "质检记录",
       validationEmpty: "暂无规则校验记录",
@@ -1634,9 +1643,25 @@
     filters: {
       ariaLabel: "数据筛选",
       scope: "统计范围",
-      projectType: "项目类型",
+      projectType: "标注类型",
+      allType: "全部类型",
       period: "统计周期",
       refresh: "刷新",
+      allProjects: "全部项目",
+      selectedProjects: "指定项目",
+      projects: "项目",
+      selectProjects: "请选择需要统计的项目",
+      allTypes: "全部类型",
+      periods: {
+        "7d": "7天",
+        "30d": "30天",
+        "3m": "3个月",
+        "6m": "6个月",
+        "1y": "1年",
+      },
+    },
+    feedback: {
+      loadFailed: "数据总览加载失败，请刷新重试。",
     },
     overview: {
       title: "经营概览",
@@ -1655,21 +1680,22 @@
       metrics: {
         manualSavingRate: "人工节省率",
         cycleReductionRate: "周期缩短率",
-        modelTargetRate: "模型准确率",
+        modelTargetRate: "模型达标项目率",
       },
       composition: {
         title: "全局数据生产构成",
         subtitle: "按最终标注来源",
-        manual: "人工最终标注量",
-        model: "模型最终标注量",
-        progress: "整体生产进度",
+        manual: "人工标注框总量",
+        model: "模型标注框总量",
+        progress: "标注量构成",
+        manualShare: "人工占比",
+        modelShare: "模型占比",
       },
       trend: {
         title: "数据生产趋势",
         period: { day: "按日", week: "按周", month: "按月" },
-        manual: "人工完成量",
-        model: "模型完成量",
-        empty: "暂无数据",
+        manual: "人工标注框数量",
+        model: "模型标注框数量",
       },
     },
     projectOverview: {
@@ -1678,7 +1704,6 @@
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
       progressTitle: "项目进度分布",
-      progressEmpty: "暂无数据",
       progressBuckets: {
         r0: "0–25%",
         r25: "25–50%",

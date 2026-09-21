@@ -42,10 +42,12 @@ export interface ModelConfigRecord {
 
 /** 模型分页查询参数。 */
 export interface ModelConfigPageParams {
+  ascSort?: boolean;
   keyword?: string;
   pageNo?: number;
   pageSize?: number;
   selfIterationSupported?: boolean;
+  sortField?: "createdAt";
 }
 
 /** 模型分页查询结果。 */
@@ -121,7 +123,7 @@ export async function getAssociatedModelLabelIdsApi(): Promise<number[]> {
   return unwrap(response);
 }
 
-/** 分页查询模型列表，支持关键词和自迭代能力筛选。 */
+/** 分页查询模型列表，支持关键词、自迭代能力筛选和创建时间服务端排序。 */
 export async function getModelConfigPageApi(
   params: ModelConfigPageParams = {},
 ): Promise<ModelConfigPageData> {

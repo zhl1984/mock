@@ -6,65 +6,68 @@ import {
   UserOutlined,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { formatAutoUnit, formatPercent } from "@/utils/format";
+import type {
+  DashboardProduction,
+  DashboardTrendPoint,
+  TrendPeriod,
+} from "@/views/executive-dashboard/types";
 import ProductionTrendChart from "./ProductionTrendChart.vue";
 
-const props = defineProps<{ showStaticData: boolean }>();
+const props = defineProps<{
+  data: DashboardProduction | null;
+  trend: DashboardTrendPoint[];
+  trendPeriod: TrendPeriod;
+  trendLoading: boolean;
+  trendError: string;
+}>();
+const emit = defineEmits<{ "update:trendPeriod": [value: TrendPeriod] }>();
 
 type MetricKey = "manualSavingRate" | "cycleReductionRate" | "modelTargetRate";
 type Metric = {
   key: MetricKey;
-  label: string;
   icon: Component;
-  format: (value: number) => string;
-};
-/** SALT 效率 mock 指标，按业务约定保留一位小数百分比。 */
-const response: Record<MetricKey, number> = {
-  manualSavingRate: 0.628,
-  cycleReductionRate: 0.562,
-  modelTargetRate: 0.859,
 };
 const metrics: Metric[] = [
-  {
-    key: "manualSavingRate",
-    label: "manualSavingRate",
-    icon: UserOutlined,
-    format: (v) => formatPercent(v, 1),
-  },
-  {
-    key: "cycleReductionRate",
-    label: "cycleReductionRate",
-    icon: ClockCircleFilled,
-    format: (v) => formatPercent(v, 1),
-  },
-  {
-    key: "modelTargetRate",
-    label: "modelTargetRate",
-    icon: TrophyFilled,
-    format: (v) => formatPercent(v, 1),
-  },
+  { key: "manualSavingRate", icon: UserOutlined },
+  { key: "cycleReductionRate", icon: ClockCircleFilled },
+  { key: "modelTargetRate", icon: TrophyFilled },
 ];
+/** SALT 比例直接展示后端百分比字符串，保留精度和业务口径。 */
 const items = computed(() =>
-  metrics.map((m) => ({
-    ...m,
-    label: `executiveDashboard.dataOverview.metrics.${m.label}`,
-    displayValue: m.format(props.showStaticData ? response[m.key] : 0),
+  metrics.map((metric) => ({
+    ...metric,
+    label: `executiveDashboard.dataOverview.metrics.${metric.key}`,
+    displayValue: props.data?.[metric.key] ?? DEFAULT_EMPTY_TEXT,
   })),
 );
-/** 全局数据生产构成 mock：人工最终量、模型最终量与剩余量。 */
-const composition = { manual: 96, model: 1_200, pending: 200 };
-const displayedComposition = computed(() =>
-  props.showStaticData ? composition : { manual: 0, model: 0, pending: 0 },
-);
-const total = computed(
-  () =>
-    displayedComposition.value.manual +
-    displayedComposition.value.model +
-    displayedComposition.value.pending,
-);
-/** 格式化构成占比；无权限用户总量为 0 时避免出现 NaN。 */
-const percent = (value: number) =>
-  total.value === 0 ? "0.0%" : `${((value / total.value) * 100).toFixed(1)}%`;
+
+/** 来源占比只以人工和模型标注框总量为分母，不与样本量或待完成量混算。 */
+const composition = computed(() => {
+  const manual = props.data?.manual;
+  const model = props.data?.model;
+  const total = manual == null || model == null ? null : manual + model;
+  // 总量缺失或为零时无法定义来源比例，仅保留数量与占位。
+  const manualRatio =
+    total != null && total > 0 && manual != null ? manual / total : null;
+  const modelRatio =
+    total != null && total > 0 && model != null ? model / total : null;
+  return {
+    manualDisplay: formatAutoUnit(manual, 0),
+    modelDisplay: formatAutoUnit(model, 0),
+    totalDisplay: formatAutoUnit(total, 0),
+    manualShareDisplay: formatPercent(manualRatio, 1),
+    modelShareDisplay: formatPercent(modelRatio, 1),
+    manualStyle: { width: `${(manualRatio ?? 0) * 100}%` },
+    modelStyle: { width: `${(modelRatio ?? 0) * 100}%` },
+  };
+});
+
+/** 将趋势窗口变化交给页面请求，子组件不保存重复的筛选状态。 */
+function handleTrendPeriodChange(value: TrendPeriod) {
+  emit("update:trendPeriod", value);
+}
 </script>
 
 <template>
@@ -105,15 +108,13 @@ const percent = (value: number) =>
         </div>
         <div class="edo-composition-values">
           <div>
-            <strong>{{
-              formatAutoUnit(displayedComposition.manual, 0)
-            }}</strong>
+            <strong>{{ composition.manualDisplay }}</strong>
             <span>{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ formatAutoUnit(displayedComposition.model, 0) }}</strong>
+            <strong>{{ composition.modelDisplay }}</strong>
             <span>{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
@@ -122,32 +123,31 @@ const percent = (value: number) =>
         <div class="edo-progress-label">
           <span>{{
             $t("executiveDashboard.dataOverview.composition.progress")
-          }}</span
-          ><span
-            >{{ formatAutoUnit(total - displayedComposition.pending, 0) }} /
-            {{ formatAutoUnit(total, 0) }}</span
-          >
+          }}</span>
+          <span>{{ composition.totalDisplay }}</span>
         </div>
         <div class="edo-progress">
-          <i
-            :style="{
-              width: `${total ? (displayedComposition.manual / total) * 100 : 0}%`,
-            }"
-          /><i
-            :style="{
-              width: `${total ? (displayedComposition.model / total) * 100 : 0}%`,
-            }"
-          />
+          <i :style="composition.manualStyle" />
+          <i :style="composition.modelStyle" />
         </div>
         <div class="edo-progress-legend">
-          <span>{{ percent(displayedComposition.manual) }}</span
-          ><span>{{ percent(displayedComposition.model) }}</span
-          ><span>{{ percent(displayedComposition.pending) }}</span>
+          <span>
+            {{ $t("executiveDashboard.dataOverview.composition.manualShare") }}
+            {{ composition.manualShareDisplay }}
+          </span>
+          <span>
+            {{ $t("executiveDashboard.dataOverview.composition.modelShare") }}
+            {{ composition.modelShareDisplay }}
+          </span>
         </div>
       </div>
       <ProductionTrendChart
         class="edo-card"
-        :show-static-data="showStaticData"
+        :points="trend"
+        :period="trendPeriod"
+        :loading="trendLoading"
+        :error="trendError"
+        @update:period="handleTrendPeriodChange"
       />
     </div>
   </section>
