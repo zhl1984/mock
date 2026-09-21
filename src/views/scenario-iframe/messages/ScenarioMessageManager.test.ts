@@ -1,6 +1,9 @@
 import { createApp, defineComponent, h, nextTick } from "vue";
+import { createPinia } from "pinia";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { i18n } from "@/locales";
 
 import ScenarioMessageManager from "./ScenarioMessageManager.vue";
 
@@ -23,7 +26,36 @@ const LayoutStub = defineComponent({
   },
 });
 
-afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
+/** 向场景消息管理器派发来自顶级场景窗口的上下文消息。 */
+function dispatchContextMessage(payload: unknown) {
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      source: window,
+      origin: window.location.origin,
+      data: {
+        channel: "scenario-annotation",
+        protocolVersion: "1.0",
+        source: "scenario",
+        target: "label",
+        type: "SCENARIO_CONTEXT",
+        payload,
+      },
+    }),
+  );
+}
+
+afterEach(() => {
+  mountedApps.splice(0).forEach((unmount) => unmount());
+  document.documentElement.classList.remove("theme-light", "theme-dark");
+  i18n.global.locale.value = "zh-CN";
+});
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+  }));
+});
 
 describe("ScenarioMessageManager", () => {
   it("maps a layout emit to the configured scenario message", async () => {
@@ -46,6 +78,7 @@ describe("ScenarioMessageManager", () => {
     });
     const container = document.createElement("div");
     const app = createApp(root);
+    app.use(createPinia());
     app.mount(container);
     mountedApps.push(() => app.unmount());
 
@@ -64,5 +97,70 @@ describe("ScenarioMessageManager", () => {
       window.location.origin,
     );
     postMessage.mockRestore();
+  });
+
+  it("applies a valid context without passing it to the layout", async () => {
+    const receivedProps: Record<string, unknown>[] = [];
+    const root = defineComponent({
+      setup: () => () =>
+        h(
+          ScenarioMessageManager,
+          { platformType: "label" },
+          {
+            default: ({
+              messageProps,
+            }: {
+              messageProps: Record<string, unknown>;
+            }) => {
+              receivedProps.push(messageProps);
+              return h("div");
+            },
+          },
+        ),
+    });
+    const container = document.createElement("div");
+    const app = createApp(root);
+    app.use(createPinia());
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+
+    dispatchContextMessage({ theme: "dark", locale: "zh-CN" });
+    await nextTick();
+
+    expect(document.documentElement.classList.contains("theme-dark")).toBe(
+      true,
+    );
+    expect(i18n.global.locale.value).toBe("zh-CN");
+    expect(receivedProps.at(-1)).not.toHaveProperty("context");
+  });
+
+  it("falls back to light theme and zh-CN without persisting context", async () => {
+    const setItem = vi.spyOn(window.localStorage, "setItem");
+    const root = defineComponent({
+      setup: () => () =>
+        h(
+          ScenarioMessageManager,
+          { platformType: "label" },
+          { default: () => h("div") },
+        ),
+    });
+    const container = document.createElement("div");
+    const app = createApp(root);
+    app.use(createPinia());
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+
+    dispatchContextMessage({ theme: "unknown", locale: "en-US" });
+    await nextTick();
+
+    expect(document.documentElement.classList.contains("theme-light")).toBe(
+      true,
+    );
+    expect(document.documentElement.classList.contains("theme-dark")).toBe(
+      false,
+    );
+    expect(i18n.global.locale.value).toBe("zh-CN");
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });

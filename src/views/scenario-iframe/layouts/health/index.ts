@@ -9,6 +9,9 @@ export const healthLayouts: ScenarioLayoutCollection = {
     layoutId: "label-panel",
     platformType: "label",
     component: defineAsyncComponent(() => import("./label-panel.vue")),
+    messageEvents: {
+      "state-change": { type: "LABEL_PANEL_STATE_SYNC", target: "scenario" },
+    },
   },
   qc: {
     scenarioType: "health",

@@ -13,7 +13,6 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.targetOrigin = options.targetOrigin || window.location.origin;
     this.onAnnotationAdd = options.onAnnotationAdd;
     this.onAnnotationsSync = options.onAnnotationsSync;
-    this.onCollectRequest = options.onCollectRequest;
     this.onContextChange = options.onContextChange;
     this.onMessage = options.onMessage;
   }
@@ -87,8 +86,6 @@ export class PlatformMessageClient extends BaseMessageClient {
       this.onAnnotationAdd?.(message.payload);
     if (message.type === "ANNOTATIONS_SYNC")
       this.onAnnotationsSync?.(message.payload);
-    const collectRequest = this.getCollectRequest(message);
-    if (collectRequest) this.onCollectRequest?.(collectRequest);
     if (message.type === "SCENARIO_CONTEXT")
       this.onContextChange?.(message.payload);
     this.onMessage?.(message);

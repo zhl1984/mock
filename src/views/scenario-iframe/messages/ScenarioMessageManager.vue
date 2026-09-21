@@ -11,6 +11,9 @@ import {
   ref,
   toHandlerKey,
 } from "vue";
+import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
+import { setLocale } from "@/locales";
+import { useThemeStore } from "@/stores/theme";
 
 import { PlatformMessageClient } from "./platform";
 import type {
@@ -23,6 +26,7 @@ import type {
 
 interface ScenarioMessageManagerProps {
   platformType: ScenarioPlatformType;
+  taskId?: string;
   messageEvents?: Record<string, ScenarioLayoutMessageEvent>;
 }
 
@@ -30,15 +34,14 @@ const props = withDefaults(defineProps<ScenarioMessageManagerProps>(), {
   messageEvents: () => ({}),
 });
 
+const themeStore = useThemeStore();
+
 const annotations = ref<ScenarioAnnotation[]>([]);
-const context = ref<ScenarioContext>();
-const collectRequest = ref<ScenarioLayoutMessageProps["collectRequest"]>();
 
 /** 向布局提供由场景下发消息转换得到的受控状态。 */
 const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
   annotations: annotations.value,
-  context: context.value,
-  collectRequest: collectRequest.value,
+  taskId: props.taskId,
 }));
 
 const client = new PlatformMessageClient({
@@ -46,7 +49,6 @@ const client = new PlatformMessageClient({
   onAnnotationAdd: handleAnnotationAdd,
   onAnnotationsSync: handleAnnotationsSync,
   onContextChange: handleContextChange,
-  onCollectRequest: handleCollectRequest,
 });
 
 /** 将新标注追加到布局可消费的标注状态。 */
@@ -61,16 +63,13 @@ function handleAnnotationsSync(payload: {
   annotations.value = payload.annotations ?? [];
 }
 
-/** 缓存场景统一下发的主题与国际化上下文。 */
+/** 处理场景统一下发的主题与国际化上下文。 */
 function handleContextChange(value: ScenarioContext) {
-  context.value = value;
+  themeStore.setRuntimeThemeMode(value?.theme ?? DEFAULT_THEME);
+  setLocale(value?.locale ?? DEFAULT_LOCALE);
 }
 
 /** 缓存当前保存或提交收集请求，交由布局决定返回的数据。 */
-function handleCollectRequest(value: { mode: "save" | "submit" }) {
-  collectRequest.value = value;
-}
-
 /** 将布局 emit 的 payload 发送给注册项指定的业务目标。 */
 function postLayoutEvent(event: ScenarioLayoutMessageEvent, payload: unknown) {
   const options = event.target ? { target: event.target } : undefined;
@@ -91,7 +90,9 @@ const messageListeners = computed<Record<string, (payload: unknown) => void>>(
 );
 
 /** 组件挂载后开始接收顶级场景窗口消息。 */
-onMounted(() => client.init());
+onMounted(() => {
+  client.init();
+});
 
 /** 页面离开时释放监听器和未完成的异步回执。 */
 onBeforeUnmount(() => client.destroy());

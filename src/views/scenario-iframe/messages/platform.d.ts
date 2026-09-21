@@ -1,6 +1,5 @@
 import type {
   ScenarioAnnotation,
-  ScenarioCollectMode,
   ScenarioContext,
   ScenarioMessage,
   ScenarioMessageEndpoint,
@@ -21,7 +20,6 @@ export interface PlatformMessageClientOptions {
   targetOrigin?: string;
   onAnnotationAdd?: (annotation: ScenarioAnnotation) => void;
   onAnnotationsSync?: (payload: { annotations: ScenarioAnnotation[] }) => void;
-  onCollectRequest?: (request: { mode: ScenarioCollectMode }) => void;
   onContextChange?: (context: ScenarioContext) => void;
   onMessage?: (message: ScenarioMessage<string>) => void;
 }
@@ -62,9 +60,6 @@ export class PlatformMessageClient {
     options?: PlatformMessagePostOptions,
   ): Promise<unknown> | undefined;
   /** 将收集协议归一化为保存或提交模式。 */
-  getCollectRequest(
-    message: ScenarioMessage<string>,
-  ): { mode: ScenarioCollectMode } | undefined;
   /** 校验并处理浏览器消息事件。 */
   handleMessage(event: MessageEvent<unknown>): void;
 }

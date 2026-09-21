@@ -7,7 +7,8 @@
     />
     <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
       <ScenarioMessageManager
-        :platform-type="panelState.platformType"
+        :platform-type="getPanelPlatformType(panelState)"
+        :task-id="params.taskId"
         :message-events="panelState.messageEvents"
       >
         <template #default="{ messageListeners, messageProps }">
@@ -100,6 +101,13 @@ const panelState = computed<ScenarioPanelState>(() => {
     message: "",
   };
 });
+/** 仅在已匹配布局的渲染分支读取平台类型，避免污染未就绪状态。 */
+function getPanelPlatformType(state: ScenarioPanelState): ScenarioPlatformType {
+  if (!state.platformType) {
+    throw new Error("Cannot render a panel without a platform type");
+  }
+  return state.platformType;
+}
 </script>
 
 <style scoped lang="less">

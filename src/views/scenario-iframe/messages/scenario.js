@@ -3,7 +3,6 @@ import { BaseMessageClient } from "./base";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
-const DEFAULT_CONTEXT = { theme: "light", locale: "zh-CN" };
 const PLATFORM_TYPES = new Set([
   "label",
   "object",
@@ -12,24 +11,24 @@ const PLATFORM_TYPES = new Set([
   "qc-history",
 ]);
 
-/** 场景工作台消息客户端，负责平台 iframe 注册、广播和平台间消息中继。 */
+/** 场景工作台消息客户端，负责平台 iframe 注册、广播和平台间中继。 */
 export class ScenarioMessageClient extends BaseMessageClient {
   constructor(options = {}) {
     super();
     this.iframes = new Map();
     this.onRemove = options.onAnnotationsRemove;
     this.onActivate = options.onAnnotationActive;
-    this.context = { ...DEFAULT_CONTEXT, ...options.context };
+    this.context = { theme: "light", locale: "zh-CN", ...options.context };
   }
 
-  /** 销毁场景创建的 iframe、监听和未完成的消息回执。 */
+  /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
   destroy() {
     super.destroy();
     this.iframes.forEach(({ element }) => element.remove());
     this.iframes.clear();
   }
 
-  /** 创建并登记平台 iframe；type 既标识业务身份，也用于定向转发。 */
+  /** 创建并登记平台 iframe，同时标记平台类型并下发当前上下文。 */
   createIframe(src, options = {}) {
     if (!PLATFORM_TYPES.has(options.type)) {
       throw new Error(`Unsupported platform iframe type: ${options.type}`);
@@ -43,67 +42,48 @@ export class ScenarioMessageClient extends BaseMessageClient {
     if (options.className) element.className = options.className;
     (options.container || document.body).appendChild(element);
     this.iframes.set(element, { element, type: options.type });
-    // 新创建的 iframe 必须先获得当前主题和语言，避免首次渲染与场景不一致。
     this.sendContext([{ element, type: options.type }]);
     return element;
   }
 
-  /** 移除已登记的平台 iframe，并停止接收其消息。 */
+  /** 移除已登记的平台 iframe。 */
   removeIframe(element) {
     this.iframes.delete(element);
     element.remove();
   }
 
-  /** 获取全部标注信息。 */
-  async getAnnotations() {
-    // TODO 获取全部标注的接口
-    return [];
-  }
-
-  /** 将新增标注广播给全部平台 iframe。 */
+  /** 广播新增加的场景标注。 */
   addAnnotation(annotation) {
     this.post("ANNOTATION_ADD", annotation);
   }
 
-  /** 将完整标注快照广播给全部平台 iframe。 */
+  /** 广播完整场景标注快照。 */
   syncAnnotations(annotations) {
     this.post("ANNOTATIONS_SYNC", { annotations });
   }
 
-  /** 替换并广播场景通用上下文，供所有平台 iframe 同步主题和语言。 */
+  /** 广播标签面板统一状态快照。 */
+  syncLabelPanelState(state) {
+    this.post("LABEL_PANEL_STATE_SYNC", state);
+  }
+
+  /** 更新并广播场景主题和语言上下文。 */
   setContext(context) {
     this.context = { ...this.context, ...context };
     this.sendContext(this.getRecipients("platform"));
   }
 
-  /** 更新并广播当前场景主题。 */
+  /** 更新并广播场景主题。 */
   setTheme(theme) {
     this.setContext({ theme });
   }
 
-  /** 更新并广播当前场景语言。 */
+  /** 更新并广播场景语言。 */
   setLocale(locale) {
     this.setContext({ locale });
   }
 
-  /** 请求全部平台 iframe 收集保存数据。 */
-  handleSaveData() {
-    return this.request("COLLECT_SAVE_DATA").then(() => {
-      // TODO 保存全部的数据的接口
-    });
-  }
-
-  /** 请求全部平台 iframe 收集提交数据。 */
-  handleSubmitData() {
-    return this.request("COLLECT_SUBMIT_DATA").then(() => {
-      // TODO 提交全部的数据的接口
-    });
-  }
-
-  /**
-   * 从场景向平台发送消息。
-   * target 为 platform 时广播；为具体 type 时只发送给对应平台注册 iframe。
-   */
+  /** 向顶级场景窗口发送消息，支持广播或定向平台。 */
   post(type, payload, options = {}) {
     const target = options.target || "platform";
     const recipients = this.getRecipients(target);
@@ -126,7 +106,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     return pending;
   }
 
-  /** 处理平台发给场景的消息，或中继到另一个平台 iframe。 */
+  /** 处理中继平台消息，或处理平台发往场景的删除/激活通知。 */
   handleMessage(event) {
     const sender = this.findPlatformSource(event);
     const message = event.data;
@@ -159,7 +139,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     }
   }
 
-  /** 按业务目标筛选平台 iframe；platform 表示广播，排除发送者防止中继回环。 */
+  /** 按消息目标筛选平台 iframe，并排除中继发送者。 */
   getRecipients(target, excludedElement) {
     return Array.from(this.iframes.values()).filter(
       ({ element, type }) =>
@@ -168,15 +148,15 @@ export class ScenarioMessageClient extends BaseMessageClient {
     );
   }
 
-  /** 向已筛选的平台 iframe 发送同一条协议消息。 */
+  /** 向筛选后的平台 iframe 发送同一条协议消息。 */
   sendToRecipients(message, recipients) {
     recipients.forEach(({ element, type }) => {
-      logPostMessage("scenario", message, type);
-      element.contentWindow?.postMessage(message);
+      logPostMessage("scenario", window.location.origin, message, type);
+      element.contentWindow?.postMessage(message, window.location.origin);
     });
   }
 
-  /** 将当前场景上下文发送给指定的平台 iframe，不等待业务回执。 */
+  /** 向平台 iframe 下发当前上下文。 */
   sendContext(recipients) {
     this.sendToRecipients(
       {
@@ -191,12 +171,10 @@ export class ScenarioMessageClient extends BaseMessageClient {
     );
   }
 
-  /** 查找并校验已登记的平台 iframe 消息来源。 */
+  /** 查找并校验已登记的平台消息来源。 */
   findPlatformSource(event) {
     for (const iframe of this.iframes.values()) {
-      if (event.source === iframe.element.contentWindow) {
-        return iframe;
-      }
+      if (event.source === iframe.element.contentWindow) return iframe;
     }
     return undefined;
   }

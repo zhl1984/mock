@@ -63,8 +63,7 @@ export interface ScenarioLayoutMessageEvent {
 /** 场景消息管理器向布局组件提供的入站状态。 */
 export interface ScenarioLayoutMessageProps {
   annotations: ScenarioAnnotation[];
-  context?: ScenarioContext;
-  collectRequest?: { mode: ScenarioCollectMode };
+  taskId?: string;
 }
 
 /** 场景布局配置，component 负责组合模板与布局级业务编排。 */
@@ -94,6 +93,34 @@ export interface ScenarioAnnotation {
 
 /** 场景收集请求的模式。 */
 export type ScenarioCollectMode = "save" | "submit";
+
+/** 标签面板中用于同步的标签展示项。 */
+export interface ScenarioLabelPanelLabel {
+  id: number;
+  label: string;
+}
+
+/** 标签面板中用于同步的对象展示项。 */
+export interface ScenarioLabelPanelObject {
+  id: string | number;
+  label: string;
+  annotations: Array<string | number>;
+  form: Record<string, unknown>;
+  labelKey: number;
+}
+
+/** 标签面板向场景同步的完整状态。 */
+export interface ScenarioLabelPanelState {
+  labels: {
+    active: number | null;
+    list: ScenarioLabelPanelLabel[];
+  };
+  objects: {
+    active: string | number | null;
+    list: ScenarioLabelPanelObject[];
+  };
+  annotations: ScenarioAnnotation[];
+}
 
 /** iframe 收集结果中的字段错误。 */
 export interface ScenarioCollectError {

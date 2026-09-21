@@ -100,7 +100,15 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 场景维护统一的 `{ theme, locale }` 上下文，其中 `theme` 为 `light` 或 `dark`，`locale` 为语言标识。场景使用 `setContext()`、`setTheme()` 或 `setLocale()` 更新上下文，并通过 `SCENARIO_CONTEXT` 广播给全部已登记平台 iframe；新创建 iframe 后也必须立即收到当前上下文。
 
-平台 iframe 不读取场景的 DOM、Pinia 或本地主题状态。`PlatformMessageClient` 收到 `SCENARIO_CONTEXT` 后调用 `onContextChange(context)`，由具体平台应用主题 class、组件主题令牌和 i18n locale。
+平台 iframe 不读取场景的 DOM、Pinia 或本地主题状态。`PlatformMessageClient` 收到 `SCENARIO_CONTEXT` 后调用 `onContextChange(context)`，由 `ScenarioMessageManager` 统一应用主题 class、组件主题令牌和 i18n locale。
+
+### ScenarioMessageManager 当前实现约束
+
+`ScenarioMessageManager` 收到 `SCENARIO_CONTEXT` 后直接处理运行时全局环境，不再通过 `messageProps.context` 向 layout 透传。管理器会移除根节点已有的 `theme-light`、`theme-dark` class 后应用当前主题，并将 locale 写入全局 `i18n.global.locale`。
+
+主题或语言缺失、非法时分别回退为 `light` 和 `zh-CN`。这次处理只改变当前 iframe 运行时状态，不调用主题 Store 的持久化 action，也不写入 localStorage、Cookie 或其他持久化介质；场景与平台的完整主题/i18n 联动待后续协议完善。
+
+主题 Store 保留 `setThemeMode(mode)` 的用户偏好持久化行为，并额外提供 `setRuntimeThemeMode(mode)` 供 iframe 上下文临时切换。国际化模块提供 `setLocale(locale)` 统一处理运行时语言和非法语言回退。
 
 ## 消息协议与安全
 
@@ -170,6 +178,22 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 - 提交：各参与 iframe 自行校验并展示错误；任一 `valid: false` 时场景不得提交；全部通过后组合场景标注、标签、对象属性和质检数据。
 
 ## 状态、接口与验收
+
+### 标签面板统一状态
+
+健康场景的 `label-panel` 是标注数据的统一状态容器，向场景同步以下完整结构：
+
+```ts
+{
+  labels: { active: number | null, list: Array<{ id: number; label: string }> },
+  objects: { active: string | number | null, list: Array<{ id: string | number; label: string; annotations: string[]; form: object; labelKey: number }> },
+  annotations: object[]
+}
+```
+
+模板组件仅使用按钮展示和抛出 `list-change`、`active-change`、`change` 事件；`label-panel` 负责标签切换刷新对象、对象激活刷新属性、将属性合并回对象，并通过统一的 `state-change` 消息同步完整状态。保存或提交不再通过 `collect_request` 跨 iframe 收集。
+
+属性模板复用全局 `DynamicFormPanel`。`label-panel` 保存 `getScenarioLabelListApi` 返回的完整标签配置，并将当前标签的 `attributes` 及当前对象的 `form` 透传给属性模板；属性模板只负责把属性配置转换为动态表单 schema，并上报字段变化。
 
 页面必须处理加载中、空数据、参数无效、布局不存在、配置加载失败、通信来源不可信、协议不兼容、收集超时、校验失败、保存失败、提交失败和权限失效。无有效上下文时不得保存或提交。
 
