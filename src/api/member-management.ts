@@ -54,10 +54,11 @@ export interface MemberListData {
 }
 
 export interface CreateMemberInput {
-  email: string;
+  /** 按设计稿新增成员页不采集邮箱与密码，两字段改为可选；默认值策略待后端确认。 */
+  email?: string;
   jobDescription?: string;
   loginName: string;
-  loginPassword: string;
+  loginPassword?: string;
   phone?: string;
   roleId: number;
   userName: string;
@@ -110,7 +111,8 @@ export interface WorkGroupListParams {
 export interface CreateWorkGroupInput {
   description?: string;
   groupName: string;
-  groupType: WorkGroupType;
+  /** 按设计稿新增分组页不展示分组用途；groupType 默认策略待后端确认。 */
+  groupType?: WorkGroupType;
 }
 
 export interface UpdateWorkGroupInput extends CreateWorkGroupInput {

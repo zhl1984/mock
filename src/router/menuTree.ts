@@ -89,9 +89,18 @@ export const MENU_TREE = [
         permissionKey: "dataset-management",
         children: [],
       },
+    ],
+  },
+  {
+    id: 25,
+    parentId: 0,
+    menuName: "配置管理",
+    menuType: 1,
+    permissionKey: "configuration-management",
+    children: [
       {
         id: 21,
-        parentId: 10,
+        parentId: 25,
         menuName: "标签管理",
         menuType: 2,
         permissionKey: "label-management",
@@ -99,7 +108,7 @@ export const MENU_TREE = [
       },
       {
         id: 22,
-        parentId: 10,
+        parentId: 25,
         menuName: "规则管理",
         menuType: 2,
         permissionKey: "rule-center",
@@ -107,8 +116,8 @@ export const MENU_TREE = [
       },
       {
         id: 23,
-        parentId: 10,
-        menuName: "质量方案",
+        parentId: 25,
+        menuName: "质检方案",
         menuType: 2,
         permissionKey: "quality-plan",
         children: [],
@@ -118,7 +127,7 @@ export const MENU_TREE = [
   {
     id: 15,
     parentId: 0,
-    menuName: "成员管理",
+    menuName: "团队管理",
     menuType: 1,
     permissionKey: "member",
     children: [
@@ -141,7 +150,7 @@ export const MENU_TREE = [
       {
         id: 18,
         parentId: 15,
-        menuName: "权限管理",
+        menuName: "角色权限",
         menuType: 2,
         permissionKey: "permission-management",
         children: [],
@@ -153,7 +162,7 @@ export const MENU_TREE = [
     parentId: 0,
     menuName: "运维管理",
     menuType: 1,
-    permissionKey: "operations-management",
+    permissionKey: "system-management",
     children: [
       {
         id: 20,

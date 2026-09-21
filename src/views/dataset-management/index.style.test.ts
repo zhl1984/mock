@@ -26,11 +26,3 @@ describe("dataset management table states", () => {
     expect(pageSource).not.toContain("<DmLoading");
   });
 });
-
-describe("dataset management creation", () => {
-  it("delegates the create trigger and modal to the page component", () => {
-    expect(pageSource).toContain(
-      '<CreateDataset @created="handleDatasetCreated" />',
-    );
-  });
-});

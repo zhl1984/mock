@@ -2,6 +2,8 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
+import { Modal as ModalView } from "ant-design-vue/es";
+import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import {
   EditOutlined,
   DeleteOutlined,
@@ -42,6 +44,7 @@ export interface EditModelForm {
 const props = defineProps<{
   model: ModelRecord | null;
   open: boolean;
+  page?: boolean;
   submitting?: boolean;
   readonly?: boolean;
 }>();
@@ -69,7 +72,9 @@ const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
 const modalTitle = computed(() =>
-  props.readonly ? t("modelConfig.editModal.viewTitle") : t("modelConfig.editModal.title"),
+  props.readonly
+    ? t("modelConfig.editModal.viewTitle")
+    : t("modelConfig.editModal.title"),
 );
 const modalDescription = computed(() =>
   props.readonly
@@ -130,7 +135,7 @@ function handleOpenChange(open: boolean): void {
   }
 }
 
-watch(() => props.open, handleOpenChange);
+watch(() => props.open, handleOpenChange, { immediate: true });
 
 /** 新增一行允许填写编码的模型输出标签。 */
 function handleAddLabel(): void {
@@ -183,12 +188,17 @@ function handleSubmit(): void {
 
 /** 关闭弹窗且不提交本次修改。 */
 function handleCancel(): void {
+  if (props.submitting) return;
   emit("update:open", false);
 }
 </script>
 
 <template>
-  <a-modal
+  <component
+    :is="page ? FormPageFrame : ModalView"
+    :mode="props.readonly ? 'read' : 'update'"
+    :title="modalTitle"
+    :subtitle="modalDescription"
     :open="props.open"
     :confirm-loading="props.submitting"
     :body-style="modalBodyStyle"
@@ -212,7 +222,12 @@ function handleCancel(): void {
         </div>
       </div>
     </template>
-    <a-form :model="form" layout="vertical" class="edit-form">
+    <a-form
+      :model="form"
+      layout="vertical"
+      class="edit-form"
+      :class="{ 'app-form-page-form': page }"
+    >
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
         class="form-half"
@@ -336,7 +351,10 @@ function handleCancel(): void {
               <DeleteOutlined />
             </a-button>
           </div>
-          <div v-if="expandedLabelIndex === index && !props.readonly" class="label-tree-panel">
+          <div
+            v-if="expandedLabelIndex === index && !props.readonly"
+            class="label-tree-panel"
+          >
             <a-spin :spinning="labelTreeLoading">
               <a-tree
                 :tree-data="labelTreeData"
@@ -360,22 +378,24 @@ function handleCancel(): void {
       </div>
     </a-form>
     <template #footer>
-      <div class="modal-footer">
-        <a-button size="large" @click="handleCancel">{{
-          t("modelConfig.connectModal.cancel")
-        }}</a-button>
-        <a-button
-          v-if="!props.readonly"
-          type="primary"
-          size="large"
-          :loading="props.submitting"
-          :disabled="props.submitting"
-          @click="handleSubmit"
-          >{{ t("modelConfig.editModal.save") }}</a-button
-        >
-      </div>
+      <a-button size="large" @click="handleCancel">{{
+        t(
+          props.readonly && page
+            ? "common.backToList"
+            : "modelConfig.connectModal.cancel",
+        )
+      }}</a-button>
+      <a-button
+        v-if="!props.readonly"
+        type="primary"
+        size="large"
+        :loading="props.submitting"
+        :disabled="props.submitting"
+        @click="handleSubmit"
+        >{{ t("modelConfig.editModal.save") }}</a-button
+      >
     </template>
-  </a-modal>
+  </component>
 </template>
 
 <style scoped lang="less">
@@ -440,11 +460,6 @@ function handleCancel(): void {
   font-size: 13px;
   line-height: 20px;
   font-weight: 400;
-}
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 .edit-form {
   display: grid;

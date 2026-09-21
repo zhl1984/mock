@@ -1,10 +1,5 @@
 /* eslint-disable vue/one-component-per-file */
-import {
-  createApp,
-  h,
-  nextTick,
-  type App,
-} from "vue";
+import { createApp, h, nextTick, type App } from "vue";
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,22 +42,26 @@ vi.mock("ant-design-vue/es", async () => {
   const input = (name: string, tag: "input" | "textarea") =>
     defineComponent({
       name,
-    props: { disabled: Boolean, value: { type: null, default: undefined } },
+      props: { disabled: Boolean, value: { type: null, default: undefined } },
       emits: ["update:value", "change"],
       setup(props, { emit, slots }) {
         return () =>
-          h(tag, {
-            disabled: props.disabled,
-            type: name.includes("Number") ? "number" : undefined,
-            value: props.value as string | number | undefined,
-            onChange: (event: Event) => {
-              const value = (event.target as HTMLInputElement).value;
-              emit("update:value", value);
-              emit("change", value);
+          h(
+            tag,
+            {
+              disabled: props.disabled,
+              type: name.includes("Number") ? "number" : undefined,
+              value: props.value as string | number | undefined,
+              onChange: (event: Event) => {
+                const value = (event.target as HTMLInputElement).value;
+                emit("update:value", value);
+                emit("change", value);
+              },
+              onInput: (event: Event) =>
+                emit("update:value", (event.target as HTMLInputElement).value),
             },
-            onInput: (event: Event) =>
-              emit("update:value", (event.target as HTMLInputElement).value),
-          }, slots.default?.());
+            slots.default?.(),
+          );
       },
     });
   const select = defineComponent({
@@ -71,15 +70,19 @@ vi.mock("ant-design-vue/es", async () => {
     emits: ["update:value", "change"],
     setup(props, { emit, slots }) {
       return () =>
-        h("select", {
-          disabled: props.disabled,
-          value: props.value,
-          onChange: (event: Event) => {
-            const value = (event.target as HTMLSelectElement).value;
-            emit("update:value", value);
-            emit("change", value);
+        h(
+          "select",
+          {
+            disabled: props.disabled,
+            value: props.value,
+            onChange: (event: Event) => {
+              const value = (event.target as HTMLSelectElement).value;
+              emit("update:value", value);
+              emit("change", value);
+            },
           },
-        }, slots.default?.());
+          slots.default?.(),
+        );
     },
   });
   const selectOption = defineComponent({
@@ -93,9 +96,13 @@ vi.mock("ant-design-vue/es", async () => {
     name: "AModal",
     props: { open: Boolean },
     setup(props, { slots }) {
-      return () => props.open
-        ? h("section", { class: "modal-stub" }, [slots.default?.(), slots.footer?.()])
-        : null;
+      return () =>
+        props.open
+          ? h("section", { class: "modal-stub" }, [
+              slots.default?.(),
+              slots.footer?.(),
+            ])
+          : null;
     },
   });
   return {
@@ -105,20 +112,25 @@ vi.mock("ant-design-vue/es", async () => {
       emits: ["click"],
       setup(props, { emit, slots }) {
         return () =>
-          h("button", { disabled: props.disabled, onClick: (event: MouseEvent) => emit("click", event) }, [
-            slots.icon?.(),
-            slots.default?.(),
-          ]);
+          h(
+            "button",
+            {
+              disabled: props.disabled,
+              onClick: (event: MouseEvent) => emit("click", event),
+            },
+            [slots.icon?.(), slots.default?.()],
+          );
       },
     }),
     Card: defineComponent({
       name: "ACard",
       setup(_, { slots }) {
-        return () => h("section", { class: "quality-plan-level-card" }, [
-          h("header", slots.title?.()),
-          slots.extra?.(),
-          slots.default?.(),
-        ]);
+        return () =>
+          h("section", { class: "quality-plan-level-card" }, [
+            h("header", slots.title?.()),
+            slots.extra?.(),
+            slots.default?.(),
+          ]);
       },
     }),
     Col: passthrough("ACol"),
@@ -126,7 +138,10 @@ vi.mock("ant-design-vue/es", async () => {
       name: "AForm",
       props: { disabled: Boolean },
       setup(_, { expose, slots }) {
-        expose({ validateFields: () => Promise.resolve(), clearValidate: () => undefined });
+        expose({
+          validateFields: () => Promise.resolve(),
+          clearValidate: () => undefined,
+        });
         return () => h("form", slots.default?.());
       },
     }),
@@ -158,17 +173,24 @@ import QualityPlanModal from "./components/QualityPlanModal.vue";
 
 const mountedApps: App[] = [];
 
-function mountModal(mode: "create" | "view" | "edit", plan: QualityPlan | null = null): HTMLDivElement {
+function mountModal(
+  mode: "create" | "view" | "edit",
+  plan: QualityPlan | null = null,
+  page = false,
+): HTMLDivElement {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(QualityPlanModal, {
     open: true,
+    page,
     mode,
     plan,
     detailLoading: false,
     submitting: false,
   });
-  app.use(createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zhCN } }));
+  app.use(
+    createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zhCN } }),
+  );
   app.mount(container);
   mountedApps.push(app);
   return container;
@@ -182,7 +204,9 @@ async function flushView() {
 
 beforeEach(() => {
   modalMocks.confirm.mockReset();
-  modalMocks.confirm.mockImplementation(({ onOk }: { onOk?: () => void }) => onOk?.());
+  modalMocks.confirm.mockImplementation(({ onOk }: { onOk?: () => void }) =>
+    onOk?.(),
+  );
 });
 
 afterEach(() => {
@@ -192,6 +216,22 @@ afterEach(() => {
 });
 
 describe("quality plan modal", () => {
+  it("新建页面保留层级操作与底部按钮，不再显示弹窗", async () => {
+    const container = mountModal("create", null, true);
+    expect(container.querySelector(".modal-stub")).toBeNull();
+    expect(container.textContent).toContain("新建方案");
+    const add = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.includes("增加一级"));
+    add?.click();
+    await flushView();
+    expect(container.textContent).toContain("第2级");
+    expect(container.querySelector(".afp-actions")?.textContent).toContain(
+      "取消",
+    );
+    expect(container.querySelectorAll("select")).toHaveLength(6);
+  });
+
   it("starts create mode with one initial inspection level", () => {
     const container = mountModal("create");
     expect(
@@ -199,7 +239,9 @@ describe("quality plan modal", () => {
         (input) => input.value === "初检",
       ),
     ).toBe(true);
-    expect(container.querySelectorAll(".quality-plan-level-card")).toHaveLength(1);
+    expect(container.querySelectorAll(".quality-plan-level-card")).toHaveLength(
+      1,
+    );
   });
 
   it("appends the next level and keeps at least one level", async () => {
@@ -207,7 +249,9 @@ describe("quality plan modal", () => {
     container.querySelector<HTMLButtonElement>("button")?.click();
     await flushView();
 
-    expect(container.querySelectorAll(".quality-plan-level-card")).toHaveLength(2);
+    expect(container.querySelectorAll(".quality-plan-level-card")).toHaveLength(
+      2,
+    );
     expect(container.textContent).toContain("第2级");
     const removeButtons = container.querySelectorAll<HTMLButtonElement>(
       '[aria-label="删除本级"]',
@@ -215,9 +259,14 @@ describe("quality plan modal", () => {
     expect(removeButtons).toHaveLength(2);
     removeButtons[0]?.click();
     await flushView();
-    expect(container.querySelectorAll(".quality-plan-level-card")).toHaveLength(1);
+    expect(container.querySelectorAll(".quality-plan-level-card")).toHaveLength(
+      1,
+    );
     expect(modalMocks.confirm).toHaveBeenCalledTimes(1);
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="删除本级"]')?.disabled).toBe(true);
+    expect(
+      container.querySelector<HTMLButtonElement>('[aria-label="删除本级"]')
+        ?.disabled,
+    ).toBe(true);
   });
 
   it("links scope and sample rate", async () => {
@@ -229,7 +278,9 @@ describe("quality plan modal", () => {
     scope.value = "sample";
     scope.dispatchEvent(new Event("change", { bubbles: true }));
     await flushView();
-    const sampleRate = container.querySelector<HTMLInputElement>("input[type='number']");
+    const sampleRate = container.querySelector<HTMLInputElement>(
+      "input[type='number']",
+    );
     expect(sampleRate?.value).toBe("");
 
     scope.value = "full";
@@ -239,27 +290,39 @@ describe("quality plan modal", () => {
     expect(sampleRate?.disabled).toBe(true);
   });
 
-  it("disables fields and hides mutation controls in view mode", () => {
-    const container = mountModal("view", {
-      id: 1,
-      name: "方案",
-      description: "描述",
-      levels: [
+  it.each([false, true])(
+    "disables fields and hides mutation controls in view mode (page=%s)",
+    (page) => {
+      const container = mountModal(
+        "view",
         {
-          id: 2,
-          draftKey: "level-2",
-          name: "初检",
-          levelOrder: 1,
-          scope: "full",
-          sampleRate: 100,
-          executionMode: "single",
-          assignmentMode: "automatic",
+          id: 1,
+          name: "方案",
+          description: "描述",
+          levels: [
+            {
+              id: 2,
+              draftKey: "level-2",
+              name: "初检",
+              levelOrder: 1,
+              scope: "full",
+              sampleRate: 100,
+              executionMode: "single",
+              assignmentMode: "automatic",
+            },
+          ],
         },
-      ],
-    });
-    expect(container.textContent).not.toContain("增加一级");
-    expect(container.querySelector('[aria-label="删除本级"]')).toBeNull();
-    expect(container.querySelector<HTMLInputElement>("input")?.disabled).toBe(true);
-    expect(container.textContent).toContain("关闭");
-  });
+        page,
+      );
+      expect(container.querySelector<HTMLInputElement>("input")?.value).toBe(
+        "方案",
+      );
+      expect(container.textContent).not.toContain("增加一级");
+      expect(container.querySelector('[aria-label="删除本级"]')).toBeNull();
+      expect(container.querySelector<HTMLInputElement>("input")?.disabled).toBe(
+        true,
+      );
+      expect(container.textContent).toContain(page ? "返回列表" : "关闭");
+    },
+  );
 });

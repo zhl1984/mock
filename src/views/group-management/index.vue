@@ -3,23 +3,17 @@ import { computed, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
-import AddGroupModal, {
-  type AddGroupForm,
-} from "@/views/member-management/components/AddGroupModal.vue";
 import type { WorkGroup } from "@/views/member-management/data";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import {
-  createWorkGroupApi,
-  deleteWorkGroupApi,
-  updateWorkGroupApi,
-  type WorkGroupDto,
-} from "@/api/member-management";
+import { deleteWorkGroupApi, type WorkGroupDto } from "@/api/member-management";
 import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
+const router = useRouter();
 
 /** 表格行在接口分组基础上补充稳定的 id 主键与列表展示字段。 */
 type GroupRow = WorkGroup & {
@@ -50,8 +44,6 @@ const store = useMemberStore();
 const loading = computed(() => store.status === "loading");
 const groups = computed<GroupRow[]>(() => store.groups.map(mapGroup));
 const pagination = ref({ current: 1, pageSize: 10 });
-const modalOpen = ref(false);
-const editingGroup = ref<GroupRow | null>(null);
 
 /** 按名称或说明对分组做客户端过滤，与数据集管理保持一致。 */
 const filteredGroups = computed(() => {
@@ -79,6 +71,12 @@ const columns = computed<DmTableColumn<GroupRow>[]>(() => [
     sorter: (a, b) => a.memberCount - b.memberCount,
   },
   {
+    title: t("groupManagement.columns.description"),
+    dataIndex: "description",
+    key: "description",
+    width: 200,
+  },
+  {
     title: t("groupManagement.columns.createTime"),
     dataIndex: "createTime",
     key: "createTime",
@@ -101,50 +99,17 @@ async function loadGroups(): Promise<void> {
 
 void loadGroups();
 
-/** 打开新增分组弹窗。 */
-function handleCreate(): void {
-  editingGroup.value = null;
-  modalOpen.value = true;
+/** 跳转新增分组二级页面。 */
+function goCreate(): void {
+  void router.push({ name: "group-management-create" });
 }
 
-/** 打开编辑分组弹窗并传入当前行数据用于回显。 */
-function handleEdit(group: GroupRow): void {
-  editingGroup.value = group;
-  modalOpen.value = true;
-}
-
-/** 接收提交事件，按编辑或新增调用对应接口后刷新列表。 */
-async function handleSubmit(form: AddGroupForm): Promise<void> {
-  const input = {
-    description: form.description || undefined,
-    groupName: form.name,
-    groupType: form.usage === "annotation" ? "ANNOTATION" : "QUALITY",
-  } as const;
-  const group = editingGroup.value;
-  try {
-    const saved = group
-      ? await updateWorkGroupApi(group.id, {
-          ...input,
-          memberIds: form.memberIds.map(Number),
-        })
-      : await createWorkGroupApi(input);
-    if (!group && form.memberIds.length) {
-      await updateWorkGroupApi(saved.id, {
-        ...input,
-        memberIds: form.memberIds.map(Number),
-      });
-    }
-    modalOpen.value = false;
-    editingGroup.value = null;
-    await store.refresh();
-    message.success(t("memberManagement.feedback.groupSaved"));
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("memberManagement.feedback.operationFailed"),
-    );
-  }
+/** 跳转编辑分组二级页面。 */
+function goEdit(group: GroupRow): void {
+  void router.push({
+    name: "group-management-edit",
+    params: { id: group.id },
+  });
 }
 
 /** 删除前展示不可逆影响说明，确认后调用接口并刷新。 */
@@ -196,7 +161,7 @@ function handleDelete(group: GroupRow): void {
             class="group-management__search"
             ><template #prefix> <SearchOutlined /> </template
           ></a-input>
-          <a-button type="primary" size="large" @click="handleCreate">
+          <a-button type="primary" size="large" @click="goCreate">
             <template #icon><PlusOutlined /></template>
             {{ t("groupManagement.addGroup") }}
           </a-button>
@@ -217,9 +182,12 @@ function handleDelete(group: GroupRow): void {
         <template v-if="column.key === 'createTime'">
           <span class="group-create-time">{{ record.createTime || "-" }}</span>
         </template>
+        <template v-else-if="column.key === 'description'">
+          <span class="group-description">{{ record.description || "-" }}</span>
+        </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
-            <a-button type="link" size="small" @click="handleEdit(record)">{{
+            <a-button type="link" size="small" @click="goEdit(record)">{{
               t("groupManagement.edit")
             }}</a-button>
             <a-button
@@ -233,11 +201,6 @@ function handleDelete(group: GroupRow): void {
         </template>
       </template>
     </DmAppTable>
-    <AddGroupModal
-      v-model:open="modalOpen"
-      :group="editingGroup"
-      @submit="handleSubmit"
-    />
   </section>
 </template>
 

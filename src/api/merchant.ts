@@ -24,7 +24,8 @@ export interface MerchantListResult {
   list: Merchant[];
 }
 export type MerchantForm = Omit<Merchant, "id" | "loginPassword"> & {
-  loginPassword: string;
+  /** 商户初始密码；新增页面按设计稿不采集，默认密码策略待后端确认。 */
+  loginPassword?: string;
 };
 interface ApiResponse<T> {
   code: string | number;

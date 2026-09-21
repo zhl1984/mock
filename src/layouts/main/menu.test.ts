@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { MenuTreeNode } from "@/api/auth";
 import type { MenuRoute } from "@/router";
+import { getRoutes } from "@/router";
+import { MENU_TREE } from "@/router/menuTree";
 import { getEffectiveMenuTree } from "@/stores/user";
 import { getActiveMenuPath, getGroupedMenus } from "@/layouts/main/menu";
 
@@ -89,6 +91,71 @@ const translations: Record<string, string> = {
 };
 
 describe("getGroupedMenus", () => {
+  it("配置管理和所有详情编辑页面均匹配稳定的列表权限", () => {
+    const permitted = getRoutes(MENU_TREE);
+    const groups = getGroupedMenus(MENU_TREE, permitted, (key) => key);
+    expect(
+      groups
+        .find((group) => group.permissionKey === "configuration-management")
+        ?.children.map((item) => item.permissionKey),
+    ).toEqual(["label-management", "rule-center", "quality-plan"]);
+    for (const name of ["model-config", "rule-center", "quality-plan"]) {
+      for (const mode of ["detail", "edit"]) {
+        const route = permitted.find((item) => item.name === name + "-" + mode);
+        expect(route?.meta).toMatchObject({
+          menu: false,
+          layout: "main",
+          permissionKeys: [name],
+        });
+        const active = getActiveMenuPath(groups, route! as MenuRoute);
+        expect(active.at(-1)?.permissionKey).toBe(name);
+        expect(active[0]?.permissionKey).toBe(
+          name === "model-config"
+            ? "system-management"
+            : "configuration-management",
+        );
+      }
+    }
+  });
+
+  it("新建页面沿用列表权限，隐藏侧栏入口且激活对应列表", () => {
+    const permitted = getRoutes(syntheticMenuTree);
+    const groups = getGroupedMenus(syntheticMenuTree, permitted, (key) => key);
+    for (const name of ["model-config", "rule-center"]) {
+      const createRoute = permitted.find(
+        (route) => route.name === name + "-create",
+      );
+      expect(createRoute?.path).toBe("/" + name + "/create");
+      expect(createRoute?.meta).toMatchObject({
+        layout: "main",
+        menu: false,
+        permissionKeys: [name],
+      });
+      expect(
+        getActiveMenuPath(groups, createRoute! as MenuRoute).at(-1)
+          ?.permissionKey,
+      ).toBe(name);
+    }
+    const qualityRoutes = getRoutes([
+      {
+        id: 99,
+        parentId: 0,
+        menuName: "质检方案",
+        permissionKey: "quality-plan",
+        menuType: 2,
+        children: [],
+      },
+    ]);
+    expect(
+      qualityRoutes.find((route) => route.name === "quality-plan-create")?.meta,
+    ).toMatchObject({
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+    });
+    expect(getRoutes([])).toEqual([]);
+  });
+
   it("uses localized synthetic group titles and target route paths", () => {
     const menus = getGroupedMenus(
       syntheticMenuTree,

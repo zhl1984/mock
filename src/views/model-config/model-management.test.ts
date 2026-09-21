@@ -437,7 +437,7 @@ describe("model management list", () => {
 });
 
 describe("model dialog modes", () => {
-  function mountEditModal(readonly: boolean): void {
+  function mountEditModal(readonly: boolean, page = false): void {
     mount(
       defineComponent({
         setup() {
@@ -450,33 +450,37 @@ describe("model dialog modes", () => {
               model: fixture,
               open: open.value,
               readonly,
+              page,
             });
         },
       }),
     );
   }
 
-  it("keeps identity fields locked in edit mode", async () => {
-    mountEditModal(false);
-    await flushUi();
+  it.each([false, true])(
+    "keeps identity fields locked in edit mode (page=%s)",
+    async (page) => {
+      mountEditModal(false, page);
+      await flushUi();
 
-    const form = document.body.querySelector<HTMLElement>(".edit-form");
-    const name = form?.querySelector<HTMLInputElement>(
-      `input[value="${fixture.name}"]`,
-    );
-    const endpoint = form?.querySelector<HTMLInputElement>(
-      `input[value="${fixture.endpoint}"]`,
-    );
-    const purpose = form?.querySelector<HTMLTextAreaElement>("textarea");
-    const apiKey = form?.querySelector<HTMLInputElement>(
-      'input[type="password"]',
-    );
+      const form = document.body.querySelector<HTMLElement>(".edit-form");
+      const name = form?.querySelector<HTMLInputElement>(
+        `input[value="${fixture.name}"]`,
+      );
+      const endpoint = form?.querySelector<HTMLInputElement>(
+        `input[value="${fixture.endpoint}"]`,
+      );
+      const purpose = form?.querySelector<HTMLTextAreaElement>("textarea");
+      const apiKey = form?.querySelector<HTMLInputElement>(
+        'input[type="password"]',
+      );
 
-    expect(name?.disabled).toBe(true);
-    expect(endpoint?.disabled).toBe(true);
-    expect(purpose?.disabled).toBe(false);
-    expect(apiKey?.disabled).toBe(false);
-  });
+      expect(name?.disabled).toBe(true);
+      expect(endpoint?.disabled).toBe(true);
+      expect(purpose?.disabled).toBe(false);
+      expect(apiKey?.disabled).toBe(false);
+    },
+  );
 
   it("emits one connect submission during validation and resets after reopen", async () => {
     let submitCount = 0;
@@ -549,16 +553,19 @@ describe("model dialog modes", () => {
     expect(submitCount).toBe(2);
   });
 
-  it("disables every form control in view mode", async () => {
-    mountEditModal(true);
-    await flushUi();
+  it.each([false, true])(
+    "disables every form control in view mode (page=%s)",
+    async (page) => {
+      mountEditModal(true, page);
+      await flushUi();
 
-    const controls = [
-      ...document.body.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement
-      >(".edit-form input, .edit-form textarea, .edit-form button"),
-    ];
-    expect(controls.length).toBeGreaterThan(0);
-    expect(controls.every((control) => control.disabled)).toBe(true);
-  });
+      const controls = [
+        ...document.body.querySelectorAll<
+          HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement
+        >(".edit-form input, .edit-form textarea, .edit-form button"),
+      ];
+      expect(controls.length).toBeGreaterThan(0);
+      expect(controls.every((control) => control.disabled)).toBe(true);
+    },
+  );
 });

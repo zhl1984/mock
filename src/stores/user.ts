@@ -14,7 +14,7 @@ export type CurrentUser = Omit<MemberInfo, "menuTree">;
 const LOCAL_SYSTEM_MANAGEMENT_MENU: MenuTreeNode = {
   id: -1,
   parentId: 0,
-  menuName: "系统管理",
+  menuName: "运维管理",
   menuType: 1,
   permissionKey: "system-management",
   children: [
@@ -31,7 +31,8 @@ const LOCAL_SYSTEM_MANAGEMENT_MENU: MenuTreeNode = {
 
 const LOCAL_TARGET_GROUP_KEYS = new Set([
   "production-center",
-  "operations-management",
+  "configuration-management",
+  "system-management",
 ]);
 const LOCAL_TARGET_GROUPS = MENU_TREE.filter((menu) =>
   LOCAL_TARGET_GROUP_KEYS.has(menu.permissionKey),
@@ -77,8 +78,16 @@ function projectGrantedMenuTree(menuTree: readonly MenuTreeNode[]): {
 
       const children = extractProjectedMenus(menu.children);
 
-      if (LOCAL_TARGET_GROUP_KEYS.has(menu.permissionKey)) {
-        retainedTargetGroupChildren.set(menu.permissionKey, children);
+      // 旧运维分组并入原系统管理，未知子项也保留在合并后的分组。
+      const groupKey =
+        menu.permissionKey === "operations-management"
+          ? "system-management"
+          : menu.permissionKey;
+      if (LOCAL_TARGET_GROUP_KEYS.has(groupKey)) {
+        retainedTargetGroupChildren.set(groupKey, [
+          ...(retainedTargetGroupChildren.get(groupKey) ?? []),
+          ...children,
+        ]);
         return [];
       }
 
@@ -104,6 +113,7 @@ function projectGrantedMenuTree(menuTree: readonly MenuTreeNode[]): {
         return [
           {
             ...grantedMenu,
+            menuName: template.menuName,
             parentId: group.id,
             menuType: template.menuType,
           },
@@ -140,15 +150,38 @@ export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
   }
 
   const projection = projectGrantedMenuTree(member.menuTree);
+  const menus = projection.menuTree;
 
-  if (projection.hasMerchantPermission) {
-    return projection.menuTree;
+  if (!projection.hasMerchantPermission) {
+    const systemGroup = menus.find(
+      (menu) => menu.permissionKey === "system-management",
+    );
+    // 模型已投影到系统组时，商户设计入口追加到同组，避免重复分组。
+    if (systemGroup) {
+      systemGroup.children.unshift({
+        ...cloneMenuTree(LOCAL_SYSTEM_MANAGEMENT_MENU.children)[0],
+        parentId: systemGroup.id,
+      });
+    } else {
+      menus.push(cloneMenuTree([LOCAL_SYSTEM_MANAGEMENT_MENU])[0]);
+    }
   }
 
-  return [
-    ...projection.menuTree,
-    cloneMenuTree([LOCAL_SYSTEM_MANAGEMENT_MENU])[0],
-  ];
+  const teamIndex = menus.findIndex((menu) => menu.permissionKey === "member");
+  if (teamIndex >= 0) {
+    const [team] = menus.splice(teamIndex, 1);
+    team.menuName = "团队管理";
+    // 团队管理排在配置管理之后；无配置权限时仍紧接生产中心。
+    const configurationIndex = menus.findIndex(
+      (menu) => menu.permissionKey === "configuration-management",
+    );
+    const precedingIndex =
+      configurationIndex >= 0
+        ? configurationIndex
+        : menus.findIndex((menu) => menu.permissionKey === "production-center");
+    menus.splice(precedingIndex >= 0 ? precedingIndex + 1 : teamIndex, 0, team);
+  }
+  return menus;
 }
 
 export const useUserStore = defineStore("user", () => {

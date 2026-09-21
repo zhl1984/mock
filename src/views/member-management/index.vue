@@ -1,28 +1,24 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
-import { message } from "ant-design-vue";
+import { useRouter } from "vue-router";
+import { Modal, message } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
-import MemberModal from "./components/MemberModal.vue";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import { createMemberApi, type MemberRecordDto } from "@/api/member-management";
-import type { MemberForm } from "./components/MemberModal.vue";
-import { type MemberRecord, type RoleKey } from "./data";
+import type { MemberRecordDto } from "@/api/member-management";
+import type { RoleKey } from "./data";
 import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
+const router = useRouter();
 const store = useMemberStore();
 const loading = computed(() => store.status === "loading");
 const keyword = ref("");
 const data = computed(() => store.members);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const memberModalOpen = ref(false);
-const selectedMember = ref<MemberRecord | null>(null);
-/** 成员弹窗模式：新增或查看详情。 */
-const memberModalMode = ref<"create" | "detail">("create");
 
 /** 将接口角色 ID 映射为页面角色键，用于角色标签配色和详情回显。 */
 const roleKeyMap: Record<number, RoleKey> = {
@@ -84,6 +80,12 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     },
   },
   {
+    title: t("memberManagement.columns.remark"),
+    dataIndex: "jobDescription",
+    key: "remark",
+    width: 160,
+  },
+  {
     title: t("memberManagement.columns.lastLogin"),
     dataIndex: "lastLoginAt",
     key: "lastLogin",
@@ -100,7 +102,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     title: t("memberManagement.columns.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 100,
+    width: 190,
     fixed: "right",
   },
 ]);
@@ -124,60 +126,46 @@ function search(): void {
   pagination.current = 1;
 }
 
-/** 打开新增成员弹窗。 */
-function handleOpenMemberModal(): void {
-  memberModalMode.value = "create";
-  selectedMember.value = null;
-  memberModalOpen.value = true;
+/** 跳转新增成员二级页面。 */
+function goCreate(): void {
+  void router.push({ name: "member-management-create" });
 }
 
-/** 将页面表单转换为 OpenAPI 参数并创建或更新成员。 */
-async function handleSubmitMember(form: MemberForm): Promise<void> {
-  const phone = form.phone.trim();
-  const base = {
-    email: form.email,
-    jobDescription: form.responsibility || undefined,
-    loginName: form.account,
-    roleId: { admin: 1, manager: 2, annotator: 3, reviewer: 4 }[form.role],
-    userName: form.name,
-    ...(form.groupId !== undefined ? { workGroupId: form.groupId } : {}),
-  };
-  try {
-    await createMemberApi({
-      ...base,
-      loginPassword: form.password,
-      // 手机号不是必填项，留空时省略请求字段，避免触发后端手机号格式校验。
-      ...(phone ? { phone } : {}),
-    });
-    // initialize 不会重复加载已初始化的 Store；创建后必须强制刷新才能立即显示新成员。
-    await store.refresh();
-    pagination.current = 1;
-    message.success(t("memberManagement.feedback.memberCreated"));
-    memberModalOpen.value = false;
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("memberManagement.feedback.operationFailed"),
-    );
-  }
+/** 跳转编辑成员二级页面。 */
+function goEdit(record: MemberRecordDto): void {
+  void router.push({
+    name: "member-management-edit",
+    params: { id: record.id },
+  });
 }
 
-/** 打开成员详情弹窗并回显完整信息，仅供查看。 */
-function handleViewMember(record: MemberRecordDto): void {
-  memberModalMode.value = "detail";
-  selectedMember.value = {
-    id: String(record.id),
-    name: record.userName,
-    account: record.loginName,
-    email: record.email,
-    phone: record.phone,
-    group: record.workGroupName ?? t("memberManagement.unassignedGroup"),
-    role: roleKey(record.roleId),
-    responsibility: record.jobDescription ?? "-",
-    status: "active",
-  };
-  memberModalOpen.value = true;
+/** 重置成员密码；后端暂未提供对应接口，二次确认后明确提示。 */
+function handleResetPassword(record: MemberRecordDto): void {
+  Modal.confirm({
+    title: t("memberManagement.reset.title"),
+    content: t("memberManagement.reset.confirm", { name: record.userName }),
+    okText: t("memberManagement.reset.okText"),
+    cancelText: t("memberManagement.createPage.cancel"),
+    onOk: async () => {
+      message.warning(t("memberManagement.feedback.actionUnavailable"));
+    },
+  });
+}
+
+/** 删除成员；后端暂未提供删除接口，二次确认后明确提示。 */
+function handleDelete(record: MemberRecordDto): void {
+  Modal.confirm({
+    title: t("memberManagement.deleteConfirm.title"),
+    content: t("memberManagement.deleteConfirm.content", {
+      name: record.userName,
+    }),
+    okText: t("memberManagement.deleteConfirm.confirm"),
+    cancelText: t("memberManagement.createPage.cancel"),
+    okButtonProps: { danger: true },
+    onOk: async () => {
+      message.warning(t("memberManagement.feedback.actionUnavailable"));
+    },
+  });
 }
 </script>
 
@@ -206,7 +194,7 @@ function handleViewMember(record: MemberRecordDto): void {
             @clear="search"
             ><template #prefix> <SearchOutlined /> </template
           ></a-input>
-          <a-button type="primary" size="large" @click="handleOpenMemberModal">
+          <a-button type="primary" size="large" @click="goCreate">
             <template #icon><PlusOutlined /></template>
             {{ t("memberManagement.addMember") }}
           </a-button>
@@ -224,6 +212,9 @@ function handleViewMember(record: MemberRecordDto): void {
           </a-tag>
           <span v-else class="member-muted">-</span>
         </template>
+        <template v-else-if="column.key === 'remark'">
+          <span class="member-muted">{{ record.jobDescription || "-" }}</span>
+        </template>
         <template v-else-if="column.key === 'lastLogin'">
           <span class="member-muted">{{
             record.lastLoginAt
@@ -240,22 +231,26 @@ function handleViewMember(record: MemberRecordDto): void {
         </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
+            <a-button type="link" size="small" @click="goEdit(record)">{{
+              t("memberManagement.actions.edit")
+            }}</a-button>
             <a-button
               type="link"
               size="small"
-              @click="handleViewMember(record)"
-              >{{ t("memberManagement.viewDetail") }}</a-button
+              @click="handleResetPassword(record)"
+              >{{ t("memberManagement.actions.reset") }}</a-button
+            >
+            <a-button
+              type="link"
+              danger
+              size="small"
+              @click="handleDelete(record)"
+              >{{ t("memberManagement.actions.delete") }}</a-button
             >
           </div>
         </template>
       </template>
     </DmAppTable>
-    <MemberModal
-      v-model:open="memberModalOpen"
-      :mode="memberModalMode"
-      :member="selectedMember"
-      @submit="handleSubmitMember"
-    />
   </section>
 </template>
 

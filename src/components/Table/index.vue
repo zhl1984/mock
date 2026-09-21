@@ -598,6 +598,15 @@ watch(
 .dm-table :deep(.ant-table-wrapper .ant-table-thead > tr > th) {
   padding: 10px 16px;
 }
+/* 筛选列头：antd 默认 space-between 会把触发图标推到单元格右缘，改为紧贴表头文字右侧。 */
+.dm-table :deep(.ant-table-wrapper .ant-table-filter-column) {
+  justify-content: flex-start;
+}
+.dm-table :deep(.ant-table-wrapper .ant-table-filter-trigger) {
+  margin-inline: 0;
+  margin-left: 6px;
+  padding: 0 4px;
+}
 .dm-table :deep(.ant-spin-nested-loading > div > .ant-spin) {
   max-height: 100%;
 }

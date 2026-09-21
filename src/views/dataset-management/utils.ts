@@ -1,5 +1,24 @@
+import { i18n } from "@/locales";
 import type { Dataset } from "@/api/dataset";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
+
+/**
+ * 后端数据集状态到设计稿状态文案的映射。
+ * 后端暂只返回 SUCCESS/FAILED，无状态的导入记录视为待上传；
+ * 其余设计稿状态待后端提供行级中间态后在此扩展。
+ */
+const DATASET_STATUS_DISPLAY_KEYS: Record<string, string> = {
+  SUCCESS: "datasetManagement.datasetStatus.ready",
+  FAILED: "datasetManagement.datasetStatus.process_failed",
+};
+
+/** 将接口状态映射为设计稿状态文案；空状态视为待上传。 */
+export function buildDatasetStatusDisplay(status: Dataset["status"]): string {
+  const key = status ? DATASET_STATUS_DISPLAY_KEYS[status] : undefined;
+  return key
+    ? i18n.global.t(key)
+    : i18n.global.t("datasetManagement.datasetStatus.pending");
+}
 
 /** 将接口集合复制为列表展示行，避免页面意外修改 Store 数据。 */
 export function buildDatasetDisplayRows(
@@ -9,6 +28,8 @@ export function buildDatasetDisplayRows(
     ...dataset,
     // 说明允许为空，列表统一以短横线表达未填写状态。
     descriptionDisplay: dataset.description?.trim() || "-",
+    statusDisplay: buildDatasetStatusDisplay(dataset.status),
+    itemCountDisplay: dataset.itemCount.toLocaleString("zh-CN"),
   }));
 }
 

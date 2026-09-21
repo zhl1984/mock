@@ -1,0 +1,374 @@
+<script setup lang="ts">
+import { computed, inject, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { message, type UploadFile } from "ant-design-vue";
+import type { FormInstance } from "ant-design-vue";
+import type { RuleObject } from "ant-design-vue/es/form/interface";
+import {
+  CloseOutlined,
+  FolderOpenOutlined,
+  UploadOutlined,
+} from "@ant-design/icons-vue";
+import { useI18n } from "vue-i18n";
+import {
+  createDatasetImportApi,
+  getDatasetTypesApi,
+  startDatasetImportApi,
+  type DatasetTypeOption,
+} from "@/api/dataset";
+import {
+  buildDatasetImportInput,
+  getDefaultDatasetFormat,
+  isDatasetFileExtensionAllowed,
+  uploadDatasetSource,
+  type CreateDatasetFormValues,
+} from "@/views/dataset-management/components/create-dataset";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
+  MAIN_LAYOUT_BREADCRUMB,
+);
+
+const submitting = ref(false);
+const loadingOptions = ref(false);
+const formRef = ref<FormInstance>();
+const datasetTypes = ref<DatasetTypeOption[]>([]);
+
+/** 创建数据集表单，字段与既有创建弹窗一致。 */
+const formModel = reactive<CreateDatasetFormValues & { files: UploadFile[] }>({
+  description: "",
+  files: [],
+  name: "",
+  dataType: undefined,
+  dataFormat: undefined,
+});
+
+const typeOptions = computed(() =>
+  datasetTypes.value.map(({ code, name }) => ({ label: name, value: code })),
+);
+const formatOptions = computed(
+  () =>
+    datasetTypes.value
+      .find(({ code }) => code === formModel.dataType)
+      ?.formats.map(({ code, name }) => ({ label: name, value: code })) ?? [],
+);
+const selectedFormat = computed(() =>
+  datasetTypes.value
+    .find(({ code }) => code === formModel.dataType)
+    ?.formats.find(({ code }) => code === formModel.dataFormat),
+);
+const uploadAccept = computed(() => {
+  const extensions = selectedFormat.value?.fileExtensions ?? [];
+  return extensions.length > 0
+    ? extensions.map((extension) => `.${extension}`).join(",")
+    : undefined;
+});
+const uploadHint = computed(() => {
+  const extensions = selectedFormat.value?.fileExtensions ?? [];
+  return extensions.length > 0
+    ? t("datasetManagement.create.upload.extensionsHint", {
+        formats: extensions.join("、"),
+      })
+    : t("datasetManagement.create.upload.backendValidationHint");
+});
+
+/** 已选文件的展示名与是否存在，用于上传框的文件态展示。 */
+const uploadFile = computed(() => formModel.files[0]);
+const uploadFileName = computed(
+  () =>
+    uploadFile.value?.originFileObj?.name ?? uploadFile.value?.name ?? "",
+);
+
+const rules: Record<string, RuleObject[]> = {
+  name: [
+    {
+      required: true,
+      whitespace: true,
+      message: t("datasetManagement.create.validation.name"),
+      trigger: "blur",
+    },
+  ],
+  dataType: [
+    {
+      required: true,
+      message: t("datasetManagement.create.validation.type"),
+      trigger: "change",
+    },
+  ],
+  files: [
+    {
+      required: true,
+      type: "array",
+      message: t("datasetManagement.create.validation.file"),
+      trigger: "change",
+      validator: (_rule: unknown, value: unknown) => {
+        const file = Array.isArray(value) ? value[0] : undefined;
+        const fileName = file?.originFileObj?.name ?? file?.name;
+        if (!fileName) {
+          return Promise.reject(
+            new Error(t("datasetManagement.create.validation.file")),
+          );
+        }
+        const extensions = selectedFormat.value?.fileExtensions ?? [];
+        return isDatasetFileExtensionAllowed(fileName, extensions)
+          ? Promise.resolve()
+          : Promise.reject(
+              new Error(
+                t("datasetManagement.create.validation.fileFormat", {
+                  formats: extensions.join("、"),
+                }),
+              ),
+            );
+      },
+    },
+  ],
+};
+
+/** 阻止 Upload 自动上传，统一由提交流程直传。 */
+function handleBeforeUpload(): boolean {
+  return false;
+}
+
+/** 移除已选文件。 */
+function handleRemoveFile(): void {
+  formModel.files = [];
+  formRef.value?.clearValidate("files");
+}
+
+/** 加载后端允许的数据类型及对应导入格式。 */
+async function loadDatasetTypes(): Promise<void> {
+  loadingOptions.value = true;
+  try {
+    const response = await getDatasetTypesApi();
+    if (response.code !== "0") throw new Error(response.message);
+    datasetTypes.value = response.data ?? [];
+  } catch {
+    message.error(t("datasetManagement.create.feedback.optionsError"));
+  } finally {
+    loadingOptions.value = false;
+  }
+}
+
+/** 返回数据集列表页。 */
+function handleBack(): void {
+  void router.push({ name: "dataset-management" });
+}
+
+/** 校验并依次创建导入、直传源文件、启动异步导入。 */
+async function handleSubmit(): Promise<void> {
+  if (submitting.value) return;
+  try {
+    await formRef.value?.validate();
+    const file = formModel.files[0]?.originFileObj;
+    if (!formModel.dataType || !file) return;
+    // 所选数据类型必须包含后端允许的导入格式，否则不能创建导入记录。
+    if (!formModel.dataFormat) {
+      message.error(t("datasetManagement.create.validation.format"));
+      return;
+    }
+    submitting.value = true;
+    const response = await createDatasetImportApi(
+      buildDatasetImportInput(
+        {
+          ...formModel,
+          dataType: formModel.dataType,
+          dataFormat: formModel.dataFormat,
+        },
+        file,
+      ),
+    );
+    if (response.code !== "0") throw new Error(response.message);
+    if (!response.data?.uploadTarget || response.data.importId == null)
+      throw new Error(t("datasetManagement.create.feedback.error"));
+    await uploadDatasetSource(response.data.uploadTarget, file);
+    const startResponse = await startDatasetImportApi(response.data.importId);
+    if (startResponse.code !== "0") throw new Error(startResponse.message);
+    message.success(t("datasetManagement.create.feedback.success"));
+    handleBack();
+  } catch (error: unknown) {
+    if (!(error && typeof error === "object" && "errorFields" in error))
+      message.error(t("datasetManagement.create.feedback.error"));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+// 类型变化时自动选中默认导入格式，并重新校验已选文件的格式兼容性。
+watch(
+  () => formModel.dataType,
+  () => {
+    formModel.dataFormat = getDefaultDatasetFormat(formatOptions.value);
+    if (formModel.files.length > 0) {
+      void formRef.value?.validateFields(["files"]).catch(() => undefined);
+    }
+  },
+);
+
+onMounted(() => {
+  // 二级页面自行定制主布局面包屑：数据集管理 > 新建数据集。
+  setLayoutPath?.(() => [
+    {
+      path: "/dataset-management",
+      title: t("navigation.menus.datasetManagement"),
+    },
+    { path: route.fullPath, title: t("navigation.pages.datasetCreate") },
+  ]);
+  void loadDatasetTypes();
+});
+</script>
+
+<template>
+  <main class="dataset-create-page">
+    <DmAppFormPageShell>
+      <DmAppFormHeader mode="create">
+        <template #icon>
+          <UploadOutlined />
+        </template>
+        <template #title>{{ t("datasetManagement.create.title") }}</template>
+        <template #subtitle>{{
+          t("datasetManagement.create.description")
+        }}</template>
+      </DmAppFormHeader>
+      <a-form
+        ref="formRef"
+        class="app-form-page-form"
+        :model="formModel"
+        :rules="rules"
+        layout="vertical"
+      >
+        <a-form-item
+          name="name"
+          :label="t('datasetManagement.create.fields.name')"
+          required
+        >
+          <a-input
+            v-model:value="formModel.name"
+            :maxlength="255"
+            :placeholder="t('datasetManagement.create.placeholders.name')"
+          />
+        </a-form-item>
+        <a-form-item
+          name="dataType"
+          :label="t('datasetManagement.create.fields.type')"
+          required
+        >
+          <a-select
+            v-model:value="formModel.dataType"
+            :loading="loadingOptions"
+            :options="typeOptions"
+            :placeholder="t('datasetManagement.create.placeholders.type')"
+          />
+        </a-form-item>
+        <a-form-item name="files" required>
+          <template #label>
+            <span class="dcp-upload-label">{{
+              t("datasetManagement.create.fields.file")
+            }}</span>
+          </template>
+          <a-upload
+            v-model:file-list="formModel.files"
+            :accept="uploadAccept"
+            :before-upload="handleBeforeUpload"
+            :max-count="1"
+            :show-upload-list="false"
+          >
+            <div class="dcp-upload-box" :class="{ 'dcp-upload-box--has-file': !!uploadFile }">
+              <FolderOpenOutlined class="dcp-upload-box-icon" />
+              <span class="dcp-upload-box-name">{{
+                uploadFileName || t("datasetManagement.create.upload.select")
+              }}</span>
+              <a-button
+                v-if="uploadFile"
+                type="text"
+                size="small"
+                :aria-label="t('common.reset')"
+                @click.stop="handleRemoveFile"
+              >
+                <CloseOutlined />
+              </a-button>
+            </div>
+          </a-upload>
+          <div class="dcp-upload-hint">{{ uploadHint }}</div>
+        </a-form-item>
+        <a-form-item
+          name="description"
+          :label="t('datasetManagement.create.fields.description')"
+        >
+          <a-textarea
+            v-model:value="formModel.description"
+            :rows="4"
+            :maxlength="2000"
+            :placeholder="t('datasetManagement.create.placeholders.description')"
+          />
+        </a-form-item>
+      </a-form>
+      <template #actions>
+        <a-button :disabled="submitting" @click="handleBack">{{
+          t("datasetManagement.create.actions.cancel")
+        }}</a-button>
+        <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
+          t("datasetManagement.create.actions.submit")
+        }}</a-button>
+      </template>
+    </DmAppFormPageShell>
+  </main>
+</template>
+
+<style scoped>
+.dataset-create-page {
+  height: 100%;
+}
+
+/* 上传框：设计稿的大尺寸可点击框，已选文件时高亮并展示移除按钮。 */
+.dataset-create-page :deep(.ant-upload-wrapper),
+.dataset-create-page :deep(.ant-upload-wrapper .ant-upload) {
+  display: block;
+  width: 100%;
+}
+
+.dcp-upload-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--dm-border);
+  border-radius: 6px;
+  color: var(--dm-text-2);
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.dcp-upload-box:hover {
+  border-color: var(--dm-primary);
+}
+
+.dcp-upload-box--has-file {
+  border-style: solid;
+  color: var(--dm-text);
+}
+
+.dcp-upload-box-icon {
+  font-size: 16px;
+}
+
+.dcp-upload-box-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dcp-upload-hint {
+  margin-top: 8px;
+  color: var(--dm-text-3);
+  font-size: 0.12rem;
+}
+</style>

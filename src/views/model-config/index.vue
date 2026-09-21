@@ -1,80 +1,25 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
-import ConnectModelModal from "./components/ConnectModelModal.vue";
-import EditModelModal from "./components/EditModelModal.vue";
+import { mapModelRecord } from "./model-record";
 import type { ModelRecord } from "@/views/model-config/types";
-import type { ConnectModelForm } from "./components/ConnectModelModal.vue";
-import type { EditModelForm } from "./components/EditModelModal.vue";
 import {
-  createModelConfigApi,
   deleteModelConfigApi,
-  getModelConfigDetailApi,
   getModelConfigPageApi,
-  updateModelConfigApi,
-  type ModelConfigRecord,
 } from "@/api/model-config";
 
 const { t } = useI18n();
-const connectModalOpen = ref(false);
-const editModalOpen = ref(false);
-const viewModelReadonly = ref(false);
-const editingModel = ref<ModelRecord | null>(null);
+const router = useRouter();
 const modelRecords = ref<ModelRecord[]>([]);
 const loading = ref(false);
-const submitting = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
 const keyword = ref("");
 const selfIterationSupported = ref<boolean>();
-
-/** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
-function formatModelAccessTime(value: string | null | undefined): string {
-  if (!value) return "--";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
-  const second = String(date.getSeconds()).padStart(2, "0");
-
-  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
-}
-
-/** 将模型接口记录转换为卡片及编辑弹窗共用的展示结构。 */
-function mapModelRecord(model: ModelConfigRecord): ModelRecord {
-  return {
-    apiKey: model.apiKey ?? "",
-    confidence: model.accuracy === null ? "-" : String(model.accuracy),
-    description: model.modelDesc ?? "-",
-    endpoint: model.apiEndpoint,
-    key: model.modelId,
-    labels: model.labels.map((label) => ({
-      outputLabelName: label.outputLabelName,
-      platformLabelId: label.platformLabelId,
-      platformLabelName: label.platformLabelName ?? "-",
-    })),
-    name: model.modelName,
-    protocol:
-      model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
-    selfIterationEnabled: model.selfIterationEnabled,
-    selfIterationSupported: model.selfIterationSupported,
-    status: !model.selfIterationSupported
-      ? "unsupported"
-      : model.selfIterationEnabled
-        ? "ready"
-        : "notReady",
-    updatedAt: formatModelAccessTime(model.createdAt),
-    version: model.versionNo,
-  };
-}
 
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
 async function loadModels(): Promise<void> {
@@ -103,102 +48,19 @@ async function loadModels(): Promise<void> {
 }
 onMounted(loadModels);
 
-/** 创建模型，成功后关闭弹窗并回到第一页刷新列表。 */
-async function handleSubmitModel(form: ConnectModelForm): Promise<void> {
-  submitting.value = true;
-  try {
-    await createModelConfigApi({
-      apiEndpoint: form.endpoint,
-      apiKey: form.apiKey,
-      apiProtocol: "HTTP_JSON",
-      labels: form.labels.flatMap((label) =>
-        label.code.trim() && label.relatedKey
-          ? [
-              {
-                outputLabelName: label.code.trim(),
-                platformLabelId: label.relatedKey,
-              },
-            ]
-          : [],
-      ),
-      modelDesc: form.purpose,
-      modelName: form.name,
-      selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: true,
-    });
-    connectModalOpen.value = false;
-    pageNo.value = 1;
-    await loadModels();
-    message.success(t("modelConfig.feedback.created"));
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.operationFailed"),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 进入新增模型二级页面。 */
+function handleCreate(): void {
+  void router.push({ name: "model-config-create" });
 }
 
-/** 查询最新模型详情后打开编辑弹窗，避免使用列表中的省略字段。 */
-async function handleEditModel(model: ModelRecord): Promise<void> {
-  viewModelReadonly.value = false;
-  try {
-    editingModel.value = mapModelRecord(
-      await getModelConfigDetailApi(model.key),
-    );
-    editModalOpen.value = true;
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.operationFailed"),
-    );
-  }
+/** 进入编辑页，由独立页面加载完整模型详情。 */
+function handleEditModel(model: ModelRecord): void {
+  void router.push({ name: "model-config-edit", params: { id: model.key } });
 }
 
-/** 查看模型详情时复用编辑弹窗，但切换为完全只读模式。 */
-async function handleViewModel(model: ModelRecord): Promise<void> {
-  viewModelReadonly.value = true;
-  await handleEditModel(model);
-  viewModelReadonly.value = true;
-}
-
-/** 更新当前模型并刷新接口列表。 */
-async function handleSaveModel(form: EditModelForm): Promise<void> {
-  if (!editingModel.value) return;
-  submitting.value = true;
-  try {
-    await updateModelConfigApi(editingModel.value.key, {
-      apiKey: form.apiKey,
-      labels: form.labels.flatMap((label) =>
-        label.code.trim() && label.platformLabelId
-          ? [
-              {
-                outputLabelName: label.code.trim(),
-                platformLabelId: label.platformLabelId,
-              },
-            ]
-          : [],
-      ),
-      modelDesc: form.purpose,
-      selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: editingModel.value.selfIterationSupported,
-    });
-    editModalOpen.value = false;
-    editingModel.value = null;
-    await loadModels();
-    message.success(t("modelConfig.feedback.updated"));
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.operationFailed"),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 查看页使用相同表单并保持全部字段只读。 */
+function handleViewModel(model: ModelRecord): void {
+  void router.push({ name: "model-config-detail", params: { id: model.key } });
 }
 
 /** 删除模型后修正空页并重新加载当前页。 */
@@ -251,23 +113,11 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       :total="total"
       @edit="handleEditModel"
       @view="handleViewModel"
-      @create="connectModalOpen = true"
+      @create="handleCreate"
       @delete="handleDeleteModel"
       @iteration-filter-change="handleIterationFilterChange"
       @pagination-change="handlePaginationChange"
       @search="handleSearch"
-    />
-    <ConnectModelModal
-      v-model:open="connectModalOpen"
-      :submitting="submitting"
-      @submit="handleSubmitModel"
-    />
-    <EditModelModal
-      v-model:open="editModalOpen"
-      :model="editingModel"
-      :readonly="viewModelReadonly"
-      :submitting="submitting"
-      @submit="handleSaveModel"
     />
   </div>
 </template>

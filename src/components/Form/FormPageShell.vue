@@ -1,0 +1,99 @@
+<script setup lang="ts">
+// 表单二级页面公共布局壳：内容卡片占满剩余高度并内部滚动，底部操作条固定展示。
+// 页面表单元素添加 app-form-page-form 类即可获得统一的表单宽度与控件规范。
+defineOptions({ name: "AppFormPageShell" });
+</script>
+
+<template>
+  <div class="app-form-page">
+    <div class="afp-body">
+      <a-card :bordered="false" class="afp-card">
+        <slot />
+      </a-card>
+    </div>
+    <div class="afp-actions">
+      <slot name="actions" />
+    </div>
+  </div>
+</template>
+
+<style scoped lang="less">
+/* 页面纵向布局：上方卡片内部滚动，底部操作条固定展示。 */
+.app-form-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--dm-text);
+}
+
+/* 内容区占满剩余高度并作为唯一滚动容器，卡片至少撑满视口高度。 */
+.afp-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.afp-card {
+  min-height: 100%;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.afp-card :deep(.ant-card-body) {
+  padding: 28px 32px 32px;
+}
+
+.afp-card :deep(.app-form-header) {
+  margin-bottom: 24px;
+}
+
+/* 表单区按设计稿宽度收窄，控件高度与间距按表单页规范还原。 */
+.afp-card :deep(.app-form-page-form) {
+  width: min(720px, 100%);
+}
+
+.afp-card :deep(.app-form-page-form .ant-form-item) {
+  margin-bottom: 20px;
+}
+
+.afp-card :deep(.app-form-page-form .ant-form-item-label) {
+  padding-bottom: 5px;
+}
+
+.afp-card :deep(.app-form-page-form .ant-form-item-label > label) {
+  color: var(--dm-text-2);
+  font-size: 0.13rem;
+}
+
+.afp-card :deep(.app-form-page-form .ant-input),
+.afp-card :deep(.app-form-page-form .ant-input-affix-wrapper),
+.afp-card :deep(.app-form-page-form .ant-picker),
+.afp-card :deep(.app-form-page-form .ant-select-selector),
+.afp-card :deep(.app-form-page-form textarea.ant-input) {
+  min-height: 38px;
+}
+
+.afp-card :deep(.app-form-page-form .ant-input-affix-wrapper .ant-input) {
+  min-height: auto;
+}
+
+/* 底部操作条固定在页面底部：上边框分隔、容器背景色、按钮左对齐。 */
+.afp-actions {
+  display: flex;
+  flex: 0 0 65px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 24px;
+  border-top: 1px solid var(--dm-border-2);
+  background: var(--dm-bg-container);
+}
+
+.afp-actions :deep(.ant-btn) {
+  min-width: 76px;
+  height: 38px;
+}
+
+.afp-actions :deep(.ant-btn-primary) {
+  min-width: 92px;
+}
+</style>

@@ -411,7 +411,7 @@ async function flushView(): Promise<void> {
 /** Mount the rule modal with fixed props for one mode. */
 function mountModal(
   mode: "create" | "view" | "edit",
-  options: { loading?: boolean; rule?: Rule } = {},
+  options: { loading?: boolean; rule?: Rule; page?: boolean } = {},
 ): HTMLDivElement {
   return mount(
     defineComponent({
@@ -422,6 +422,7 @@ function mountModal(
             mode,
             open: true,
             rule: options.rule,
+            page: options.page,
           });
       },
     }),
@@ -525,22 +526,35 @@ describe("rule modal behavior", () => {
     expect(input.ruleContent).not.toHaveProperty("while");
   });
 
-  it("disables every rendered control and removes submit in view mode", async () => {
-    const container = mountModal("view", { rule: thenRule });
-    await flushView();
+  it.each([false, true])(
+    "disables form controls and removes submit in view mode (page=%s)",
+    async (page) => {
+      const container = mountModal("view", { rule: thenRule, page });
+      await flushView();
 
-    const controls = [
-      ...container.querySelectorAll("input, textarea, select, button"),
-    ];
-    expect(controls.length).toBeGreaterThan(0);
-    expect(controls.every((control) => control.hasAttribute("disabled"))).toBe(
-      true,
-    );
-    expect(container.querySelector(".modal-ok")).toBeNull();
-    expect(
-      container
-        .querySelector('[data-condition-group="then"]')
-        ?.getAttribute("data-disabled"),
-    ).toBe("true");
-  });
+      const controls = [
+        ...container.querySelectorAll(
+          "form input, form textarea, form select, form button",
+        ),
+      ];
+      expect(controls.length).toBeGreaterThan(0);
+      expect(
+        controls.every((control) => control.hasAttribute("disabled")),
+      ).toBe(true);
+      expect(container.querySelector(".modal-ok")).toBeNull();
+      if (page) {
+        expect(container.querySelector(".afp-actions")?.textContent).toContain(
+          "返回列表",
+        );
+        expect(container.querySelectorAll(".afp-actions button")).toHaveLength(
+          1,
+        );
+      }
+      expect(
+        container
+          .querySelector('[data-condition-group="then"]')
+          ?.getAttribute("data-disabled"),
+      ).toBe("true");
+    },
+  );
 });

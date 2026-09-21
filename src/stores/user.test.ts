@@ -96,15 +96,15 @@ describe("user store local design menus", () => {
 
     store.setUser(member);
 
-    const productionCenter = store.menus.find(
-      (menu) => menu.permissionKey === "production-center",
+    const configurationManagement = store.menus.find(
+      (menu) => menu.permissionKey === "configuration-management",
     );
     const operationsManagement = store.menus.find(
-      (menu) => menu.permissionKey === "operations-management",
+      (menu) => menu.permissionKey === "system-management",
     );
 
     expect(
-      productionCenter?.children.map((menu) => menu.permissionKey),
+      configurationManagement?.children.map((menu) => menu.permissionKey),
     ).toEqual(
       expect.arrayContaining([
         "label-management",
@@ -205,11 +205,118 @@ describe("user store local design menus", () => {
     ).toHaveLength(1);
     expect(
       store.menus
-        .find((menu) => menu.permissionKey === "operations-management")
+        .find((menu) => menu.permissionKey === "system-management")
         ?.children.map((menu) => menu.permissionKey),
     ).toContain("merchant-management");
     expect(
-      store.menus.some((menu) => menu.permissionKey === "system-management"),
+      store.menus.some(
+        (menu) => menu.permissionKey === "operations-management",
+      ),
     ).toBe(false);
+  });
+
+  it("合并旧运维与系统分组，配置管理位于团队管理之前，权限键保持唯一", () => {
+    const store = useUserStore();
+    store.setUser(
+      createMember("admin", [
+        ...baseMenuTree,
+        {
+          id: 60,
+          parentId: 0,
+          menuName: "项目生产",
+          menuType: 1,
+          permissionKey: "project",
+          children: [
+            {
+              id: 61,
+              parentId: 60,
+              menuName: "项目管理",
+              menuType: 2,
+              permissionKey: "project-management",
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 30,
+          parentId: 0,
+          menuName: "团队管理",
+          menuType: 1,
+          permissionKey: "member",
+          children: [
+            {
+              id: 31,
+              parentId: 30,
+              menuName: "成员管理",
+              menuType: 2,
+              permissionKey: "member-management",
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 40,
+          parentId: 0,
+          menuName: "旧运维",
+          menuType: 1,
+          permissionKey: "operations-management",
+          children: [
+            {
+              id: 41,
+              parentId: 40,
+              menuName: "模型管理",
+              menuType: 2,
+              permissionKey: "model-config",
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 50,
+          parentId: 0,
+          menuName: "系统管理",
+          menuType: 1,
+          permissionKey: "system-management",
+          children: [
+            {
+              id: 51,
+              parentId: 50,
+              menuName: "商户列表",
+              menuType: 2,
+              permissionKey: "merchant-management",
+              children: [],
+            },
+          ],
+        },
+      ]),
+    );
+    const keys = store.menus.map((menu) => menu.permissionKey);
+    expect(keys.slice(keys.indexOf("production-center"))).toEqual([
+      "production-center",
+      "configuration-management",
+      "member",
+      "system-management",
+    ]);
+    expect(keys).not.toContain("operations-management");
+    const system = store.menus.filter(
+      (menu) => menu.permissionKey === "system-management",
+    );
+    expect(system).toHaveLength(1);
+    expect(system[0].menuName).toBe("运维管理");
+    expect(system[0].children.map((menu) => menu.permissionKey)).toEqual([
+      "merchant-management",
+      "model-config",
+    ]);
+    expect(
+      getLeafPermissionKeys(store.menus).filter(
+        (key) => key === "model-config",
+      ),
+    ).toHaveLength(1);
+    expect(
+      store.menus
+        .find((menu) => menu.permissionKey === "configuration-management")
+        ?.children.find((menu) => menu.permissionKey === "quality-plan")
+        ?.menuName,
+    ).toBe("质检方案");
   });
 });

@@ -1,30 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import { message, Modal } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
 import {
-  createQualityPlanApi,
   deleteQualityPlanApi,
   getQualityPlanErrorMessage,
-  getQualityPlanDetailApi,
   getQualityPlanListApi,
   QUALITY_PLAN_DEFAULT_PAGE,
   QUALITY_PLAN_DEFAULT_PAGE_SIZE,
-  updateQualityPlanApi,
-  type QualityPlan,
-  type QualityPlanInput,
   type QualityPlanListItem,
 } from "@/api/quality-plan";
 import { useQualityPlanStore } from "@/stores/quality-plan";
-import QualityPlanModal from "./components/QualityPlanModal.vue";
-
-type QualityPlanModalMode = "create" | "view" | "edit";
 
 const { t } = useI18n();
+const router = useRouter();
 const qualityPlanStore = useQualityPlanStore();
 
 const qualityPlans = ref<QualityPlanListItem[]>([]);
@@ -36,11 +30,6 @@ const total = ref(0);
 const loading = ref(false);
 const loadFailed = ref(false);
 const loadErrorMessage = ref("");
-const modalOpen = ref(false);
-const modalMode = ref<QualityPlanModalMode>("create");
-const modalPlan = ref<QualityPlan | null>(null);
-const detailLoading = ref(false);
-const submitting = ref(false);
 const deletingPlanId = ref<number | null>(null);
 const levelFilter = ref<LevelFilter>();
 let latestRequestId = 0;
@@ -250,63 +239,20 @@ function formatPaginationTotal(totalCount: number, range: [number, number]) {
   });
 }
 
-/** 打开新建弹窗，表单由弹窗组件生成默认层级。 */
-function handleCreate() {
-  modalMode.value = "create";
-  modalPlan.value = null;
-  modalOpen.value = true;
+/** 进入新建方案二级页面，表单保留默认初检层级。 */
+function handleCreate(): void {
+  void router.push({ name: "quality-plan-create" });
 }
 
-/** 加载详情后打开查看或编辑弹窗，避免先展示旧方案内容。 */
-async function handleOpenPlan(
+/** 查看和编辑方案进入独立表单页，列表不再托管弹窗状态。 */
+function handleOpenPlan(
   plan: QualityPlanListItem,
-  mode: Exclude<QualityPlanModalMode, "create">,
-) {
-  modalMode.value = mode;
-  modalPlan.value = null;
-  modalOpen.value = true;
-  detailLoading.value = true;
-
-  try {
-    modalPlan.value = await getQualityPlanDetailApi(plan.id);
-  } catch (error) {
-    modalOpen.value = false;
-    message.error(
-      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.detailFailed")),
-    );
-  } finally {
-    detailLoading.value = false;
-  }
-}
-
-/** 接收弹窗表单并调用对应的创建或更新真实 API。 */
-async function handlePlanSubmit(input: QualityPlanInput) {
-  if (submitting.value) {
-    return;
-  }
-
-  submitting.value = true;
-
-  try {
-    if (modalMode.value === "edit" && modalPlan.value) {
-      await updateQualityPlanApi(modalPlan.value.id, input);
-      message.success(t("qualityPlan.feedback.updateSuccess"));
-    } else {
-      await createQualityPlanApi(input);
-      currentPage.value = QUALITY_PLAN_DEFAULT_PAGE;
-      message.success(t("qualityPlan.feedback.createSuccess"));
-    }
-
-    modalOpen.value = false;
-    await loadQualityPlans();
-    await refreshQualityPlanStore();
-  } catch (error) {
-    message.error(
-      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.submitFailed")),
-    );
-  } finally {
-    submitting.value = false;
-  }
+  mode: "view" | "edit",
+): void {
+  void router.push({
+    name: mode === "view" ? "quality-plan-detail" : "quality-plan-edit",
+    params: { id: plan.id },
+  });
 }
 
 /** 删除方案前二次确认，并在删除当前页最后一条时回退上一页。 */
@@ -433,15 +379,6 @@ onMounted(() => {
         </DmAppTable>
       </template>
     </a-card>
-
-    <QualityPlanModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :plan="modalPlan"
-      :detail-loading="detailLoading"
-      :submitting="submitting"
-      @submit="handlePlanSubmit"
-    />
   </main>
 </template>
 

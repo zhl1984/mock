@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { Modal } from "ant-design-vue";
+import { Modal as ModalView } from "ant-design-vue/es";
 import type { FormInstance, RuleObject } from "ant-design-vue";
 import { DeleteOutlined } from "@ant-design/icons-vue";
 
@@ -15,11 +16,13 @@ import {
   type QualityPlanLevel,
 } from "@/api/quality-plan";
 import utils from "@/utils";
+import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 
 type QualityPlanModalMode = "create" | "view" | "edit";
 
 type Props = {
   open: boolean;
+  page?: boolean;
   mode: QualityPlanModalMode;
   plan: QualityPlan | null;
   detailLoading: boolean;
@@ -39,6 +42,10 @@ let draftLevelSequence = 0;
 const formModel = ref<QualityPlanInput>(createDefaultFormModel());
 
 const isReadonly = computed(() => props.mode === "view");
+// 表单页壳使用统一的新增、查看与编辑标题图标。
+const pageMode = computed(() =>
+  props.mode === "view" ? "read" : props.mode === "edit" ? "update" : "create",
+);
 const modalTitle = computed(() => {
   if (props.mode === "view") {
     return t("qualityPlan.modal.viewTitle");
@@ -103,7 +110,7 @@ watch(
       resetFormModel();
     }
   },
-  { deep: true },
+  { deep: true, immediate: true },
 );
 
 /** 返回抽检比例校验规则；全量检查不显示比例输入，也不参与校验。 */
@@ -208,9 +215,11 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <a-modal
+  <component
+    :is="page ? FormPageFrame : ModalView"
     :open="open"
     :title="modalTitle"
+    :mode="pageMode"
     :width="920"
     :body-style="modalBodyStyle"
     :mask-closable="!submitting"
@@ -227,6 +236,7 @@ async function handleSubmit() {
       <a-form
         v-if="!detailLoading"
         ref="formRef"
+        :class="{ 'app-form-page-form': page }"
         :model="formModel"
         layout="vertical"
         :disabled="isReadonly"
@@ -417,10 +427,14 @@ async function handleSubmit() {
         :disabled="detailLoading"
         @click="isReadonly ? handleCancel() : handleSubmit()"
       >
-        {{ isReadonly ? $t("qualityPlan.actions.close") : submitText }}
+        {{
+          isReadonly
+            ? $t(page ? "common.backToList" : "qualityPlan.actions.close")
+            : submitText
+        }}
       </a-button>
     </template>
-  </a-modal>
+  </component>
 </template>
 
 <style scoped lang="less">

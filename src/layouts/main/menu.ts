@@ -34,6 +34,7 @@ export type MenuGroup = {
 export const menuGroupIcons: Record<string, Component> = {
   dashboard: BarChartOutlined,
   config: AppstoreOutlined,
+  "configuration-management": AppstoreOutlined,
   project: DeploymentUnitOutlined,
   "production-center": DeploymentUnitOutlined,
   member: TeamOutlined,
@@ -43,8 +44,11 @@ export const menuGroupIcons: Record<string, Component> = {
 
 const menuGroupTitleKeys: Record<string, string> = {
   project: "navigation.groups.production",
+  "configuration-management": "navigation.groups.configurationManagement",
   "production-center": "navigation.groups.production",
   merchant: "navigation.groups.merchant",
+  "system-management": "navigation.groups.merchant",
+  member: "navigation.groups.members",
   "operations-management": "navigation.groups.merchant",
 };
 

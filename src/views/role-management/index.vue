@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { Modal, message } from "ant-design-vue";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
-import RoleDetailModal from "./components/RoleDetailModal.vue";
 import type { RoleRow } from "./data";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
 import { getRoleListApi, type RoleDto } from "@/api/member-management";
 
 const { t } = useI18n();
+const router = useRouter();
 
 /** 将接口角色映射为表格行，缺失字段使用空值回退展示。 */
 function mapRole(role: RoleDto): RoleRow {
@@ -28,8 +30,6 @@ function mapRole(role: RoleDto): RoleRow {
 const keyword = ref("");
 const loading = ref(false);
 const roles = ref<RoleRow[]>([]);
-const detailOpen = ref(false);
-const viewingRole = ref<RoleRow | null>(null);
 const pagination = { current: 1, pageSize: 10 };
 
 /** 按角色名称或备注对角色做客户端过滤，角色数量较少，与分组管理保持一致。 */
@@ -58,6 +58,12 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     sorter: (a, b) => a.accountCount - b.accountCount,
   },
   {
+    title: t("roleManagement.columns.remark"),
+    dataIndex: "remark",
+    key: "remark",
+    width: 180,
+  },
+  {
     title: t("roleManagement.columns.createTime"),
     dataIndex: "createTime",
     key: "createTime",
@@ -69,7 +75,7 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     dataIndex: "actions",
     key: "actions",
     className: "table-actions-cell",
-    width: 100,
+    width: 130,
   },
 ]);
 
@@ -85,11 +91,30 @@ async function loadRoles(): Promise<void> {
 
 onMounted(loadRoles);
 
-/** 打开角色详情弹窗，仅查看角色数据。 */
-function handleView(role: RoleRow): void {
-  viewingRole.value = role;
-  detailOpen.value = true;
+/** 跳转编辑角色二级页面。 */
+function goEdit(role: RoleRow): void {
+  void router.push({ name: "role-management-edit", params: { id: role.id } });
 }
+
+/** 删除角色；后端暂未提供删除接口，二次确认后明确提示。 */
+function handleDelete(role: RoleRow): void {
+  Modal.confirm({
+    title: t("roleManagement.deleteConfirm.title"),
+    content: t("roleManagement.deleteConfirm.content", { name: role.name }),
+    okText: t("roleManagement.deleteConfirm.confirm"),
+    cancelText: t("roleManagement.createPage.cancel"),
+    okButtonProps: { danger: true },
+    onOk: async () => {
+      message.warning(t("roleManagement.feedback.actionUnavailable"));
+    },
+  });
+}
+
+/** 跳转新增角色二级页面。 */
+function goCreate(): void {
+  void router.push({ name: "role-management-create" });
+}
+
 </script>
 
 <template>
@@ -113,6 +138,10 @@ function handleView(role: RoleRow): void {
             class="role-management__search"
             ><template #prefix> <SearchOutlined /> </template
           ></a-input>
+          <a-button type="primary" size="large" @click="goCreate">
+            <template #icon><PlusOutlined /></template>
+            {{ t("roleManagement.addRole") }}
+          </a-button>
         </div>
       </template>
       <template #emptyText>
@@ -132,14 +161,25 @@ function handleView(role: RoleRow): void {
         </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
-            <a-button type="link" size="small" @click="handleView(record)">{{
-              t("roleManagement.viewDetail")
-            }}</a-button>
+            <a-button
+              type="link"
+              size="small"
+              :disabled="record.id === 1"
+              @click="goEdit(record)"
+              >{{ t("roleManagement.actions.edit") }}</a-button
+            >
+            <a-button
+              type="link"
+              danger
+              size="small"
+              :disabled="record.id === 1"
+              @click="handleDelete(record)"
+              >{{ t("roleManagement.actions.delete") }}</a-button
+            >
           </div>
         </template>
       </template>
     </DmAppTable>
-    <RoleDetailModal v-model:open="detailOpen" :role="viewingRole" />
   </section>
 </template>
 

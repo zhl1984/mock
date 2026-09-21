@@ -18,6 +18,8 @@ import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
 
 import UploadTasksModal from "./components/UploadTasksModal.vue";
+import UploadTaskDrawer from "./components/UploadTaskDrawer.vue";
+import { useUploadTaskMockStore } from "@/stores/upload-task-mock";
 
 type BreadcrumbItem = { title: string; path: string };
 const props = withDefaults(
@@ -30,6 +32,9 @@ const props = withDefaults(
 const isLoggingOut = ref(false);
 const uploadTasksOpen = ref(false);
 const { unfinishedCount } = useUpload();
+// 数据集导入上传任务栏（设计稿还原，当前为 Mock 数据）。
+const uploadTaskStore = useUploadTaskMockStore();
+const taskDrawerOpen = ref(false);
 
 // 暂时隐藏头像旁的用户名称和角色描述，保留后续恢复展示所需的模板结构。
 // const { user } = storeToRefs(userStore);
@@ -125,6 +130,22 @@ function handleUserSettingClick(): void {
       </a-button>
       </a-tooltip> -->
 
+      <a-tooltip :title="$t('datasetManagement.uploadTask.title')">
+        <a-badge
+          :count="uploadTaskStore.activeCount"
+          size="small"
+          :offset="[-2, 2]"
+        >
+          <a-button
+            class="main-header__icon-button"
+            type="text"
+            :aria-label="$t('datasetManagement.uploadTask.title')"
+            @click="taskDrawerOpen = true"
+          >
+            <CloudUploadOutlined />
+          </a-button>
+        </a-badge>
+      </a-tooltip>
       <a-dropdown
         overlay-class-name="main-header__user-dropdown"
         placement="bottomRight"
@@ -185,6 +206,7 @@ function handleUserSettingClick(): void {
     </div>
 
     <UploadTasksModal v-model:open="uploadTasksOpen" />
+    <UploadTaskDrawer :open="taskDrawerOpen" @update:open="taskDrawerOpen = $event" />
   </a-layout-header>
 </template>
 

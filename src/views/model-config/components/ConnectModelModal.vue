@@ -2,6 +2,7 @@
 import { reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, type FormInstance } from "ant-design-vue";
+import { Modal as ModalView } from "ant-design-vue/es";
 import {
   DeleteOutlined,
   ApiOutlined,
@@ -13,6 +14,7 @@ import {
   type LabelTreeNode as BackendLabelTreeNode,
 } from "@/api/label";
 import { getAssociatedModelLabelIdsApi } from "@/api/model-config";
+import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 
 export interface OutputLabel {
   code: string;
@@ -36,7 +38,7 @@ export interface ConnectModelForm {
 }
 
 const props = withDefaults(
-  defineProps<{ open: boolean; submitting?: boolean }>(),
+  defineProps<{ open: boolean; submitting?: boolean; page?: boolean }>(),
   { submitting: false },
 );
 const emit = defineEmits<{
@@ -116,7 +118,7 @@ function handleOpenChange(open: boolean): void {
   expandedLabelIndex.value = null;
 }
 
-watch(() => props.open, handleOpenChange);
+watch(() => props.open, handleOpenChange, { immediate: true });
 watch(
   () => props.submitting,
   (submitting, wasSubmitting) => {
@@ -178,13 +180,18 @@ async function handleSubmit(): Promise<void> {
     labels: form.labels.map((label) => ({ ...label })),
   });
 }
+/** 取消新建；提交中不离开当前表单。 */
 function handleCancel(): void {
+  if (props.submitting) return;
   emit("update:open", false);
 }
 </script>
 
 <template>
-  <a-modal
+  <component
+    :is="page ? FormPageFrame : ModalView"
+    :title="t('modelConfig.addModel')"
+    :subtitle="t('modelConfig.connectModal.description')"
     :open="props.open"
     :confirm-loading="props.submitting || submitInFlight"
     width="800px"
@@ -209,7 +216,13 @@ function handleCancel(): void {
         </div>
       </div>
     </template>
-    <a-form ref="formRef" :model="form" layout="vertical" class="connect-form">
+    <a-form
+      ref="formRef"
+      :model="form"
+      layout="vertical"
+      class="connect-form"
+      :class="{ 'app-form-page-form': page }"
+    >
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
         name="name"
@@ -359,21 +372,19 @@ function handleCancel(): void {
       </div>
     </a-form>
     <template #footer>
-      <div class="modal-footer">
-        <a-button size="large" @click="handleCancel">{{
-          t("modelConfig.connectModal.cancel")
-        }}</a-button>
-        <a-button
-          type="primary"
-          size="large"
-          :loading="props.submitting || submitInFlight"
-          :disabled="props.submitting || submitInFlight"
-          @click="handleSubmit"
-          >{{ t("modelConfig.connectModal.submit") }}</a-button
-        >
-      </div>
+      <a-button size="large" @click="handleCancel">{{
+        t("modelConfig.connectModal.cancel")
+      }}</a-button>
+      <a-button
+        type="primary"
+        size="large"
+        :loading="props.submitting || submitInFlight"
+        :disabled="props.submitting || submitInFlight"
+        @click="handleSubmit"
+        >{{ t("modelConfig.connectModal.submit") }}</a-button
+      >
     </template>
-  </a-modal>
+  </component>
 </template>
 
 <style scoped lang="less">
@@ -438,11 +449,6 @@ function handleCancel(): void {
   font-size: 13px;
   line-height: 20px;
   font-weight: 400;
-}
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 .connect-form {
   display: grid;

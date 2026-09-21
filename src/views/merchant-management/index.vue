@@ -3,21 +3,20 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { message, Modal } from "ant-design-vue";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import {
   deleteMerchantApi,
   getMerchantListApi,
+  updateMerchantApi,
   type Merchant,
 } from "@/api/merchant";
-import MerchantModal from "./components/MerchantModal.vue";
 const { t } = useI18n();
+const router = useRouter();
 const loading = ref(false);
 const keyword = ref("");
 const data = ref<Merchant[]>([]);
-const modalOpen = ref(false);
-const modalMode = ref<"create" | "view" | "edit">("create");
-const merchantId = ref<number>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const columns = computed<DmTableColumn<Merchant>[]>(() => [
   {
@@ -50,7 +49,7 @@ const columns = computed<DmTableColumn<Merchant>[]>(() => [
     title: t("merchantManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 150,
+    width: 190,
     fixed: "right",
   },
 ]);
@@ -89,10 +88,42 @@ function handleFilter(payload: {
     void load();
   }
 }
-function openModal(mode: "create" | "view" | "edit", record?: Merchant) {
-  modalMode.value = mode;
-  merchantId.value = record?.id;
-  modalOpen.value = true;
+/** 跳转编辑商户二级页面。 */
+function goEdit(record: Merchant) {
+  void router.push({
+    name: "merchant-management-edit",
+    params: { id: record.id },
+  });
+}
+
+/** 重置密码使用的默认值；设计稿为 123456，复杂度策略需与后端确认后调整。 */
+const RESET_PASSWORD_DEFAULT = "123456";
+
+/** 弹出二次确认后重置商户密码为默认值。 */
+function resetPassword(record: Merchant) {
+  Modal.confirm({
+    title: t("merchantManagement.reset.title"),
+    content: t("merchantManagement.reset.confirm", {
+      name: record.merchantName,
+    }),
+    okText: t("merchantManagement.reset.okText"),
+    cancelText: t("merchantManagement.formPage.cancel"),
+    onOk: async () => {
+      await updateMerchantApi(record.id, {
+        merchantName: record.merchantName,
+        expireDate: record.expireDate,
+        contact: record.contact,
+        contactWay: record.contactWay,
+        loginName: record.loginName,
+        loginPassword: RESET_PASSWORD_DEFAULT,
+      });
+      message.success(t("merchantManagement.reset.success"));
+    },
+  });
+}
+/** 跳转新增商户二级页面。 */
+function goCreate() {
+  void router.push({ name: "merchant-management-create" });
 }
 function remove(record: Merchant) {
   Modal.confirm({
@@ -134,7 +165,7 @@ onMounted(load);
             @clear="search"
           >
             <template #prefix> <SearchOutlined /> </template> </DmInput
-          ><a-button type="primary" size="large" @click="openModal('create')">
+          ><a-button type="primary" size="large" @click="goCreate">
             <PlusOutlined />
             {{ t("merchantManagement.actions.create") }}
           </a-button> </template
@@ -144,13 +175,13 @@ onMounted(load);
               <a-button
                 type="link"
                 size="small"
-                @click="openModal('view', record)"
-                >{{ t("merchantManagement.actions.view") }}</a-button
+                @click="goEdit(record)"
+                >{{ t("merchantManagement.actions.edit") }}</a-button
               ><a-button
                 type="link"
                 size="small"
-                @click="openModal('edit', record)"
-                >{{ t("merchantManagement.actions.edit") }}</a-button
+                @click="resetPassword(record)"
+                >{{ t("merchantManagement.actions.reset") }}</a-button
               ><a-button
                 type="link"
                 danger
@@ -163,12 +194,6 @@ onMounted(load);
         ></DmAppTable
       >
     </a-card>
-    <MerchantModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :merchant-id="merchantId"
-      @saved="load"
-    />
   </main>
 </template>
 <style scoped>

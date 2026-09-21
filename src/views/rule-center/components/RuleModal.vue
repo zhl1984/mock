@@ -2,6 +2,8 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
+import { Modal as ModalView } from "ant-design-vue/es";
+import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import {
   createRuleApi,
   updateRuleApi,
@@ -27,6 +29,7 @@ import {
 export type RuleModalMode = "create" | "view" | "edit";
 const props = defineProps<{
   open: boolean;
+  page?: boolean;
   mode: RuleModalMode;
   rule?: Rule;
   loading?: boolean;
@@ -57,6 +60,10 @@ const submitDisabled = computed(
   () => Boolean(props.loading) || submitting.value,
 );
 const title = computed(() => t(`ruleCenter.modal.${props.mode}.title`));
+// 页面标题图标与只读底部操作保持一致，弹窗仍使用既有模式。
+const pageMode = computed(() =>
+  props.mode === "view" ? "read" : props.mode === "edit" ? "update" : "create",
+);
 const selectedLabelKeys = computed<(string | number)[]>({
   get: () => (form.labelId === undefined ? [] : [form.labelId]),
   set: (keys) => {
@@ -115,7 +122,9 @@ async function resetForm(): Promise<void> {
       : createConditionGroup();
 }
 
+/** 关闭表单；提交中保留输入。 */
 function handleCancel(): void {
+  if (submitting.value) return;
   emit("update:open", false);
 }
 
@@ -163,6 +172,7 @@ function normalizeSubmitValue(value: ConditionValueModel["value"]): RuleValue {
 
 /** 校验并提交新增或编辑规则，成功后通知页面刷新列表。 */
 async function handleSubmit(): Promise<void> {
+  if (submitDisabled.value) return;
   try {
     await formRef.value?.validate();
   } catch {
@@ -218,13 +228,22 @@ watch(
 </script>
 
 <template>
-  <a-modal
+  <component
+    :is="page ? FormPageFrame : ModalView"
+    :title="title"
+    :mode="pageMode"
     :open="open"
     :width="1040"
     :footer="readonly ? null : undefined"
     :confirm-loading="submitting"
     :ok-button-props="{ disabled: submitDisabled }"
-    :cancel-text="t('ruleCenter.modal.actions.cancel')"
+    :cancel-text="
+      t(
+        readonly && page
+          ? 'common.backToList'
+          : 'ruleCenter.modal.actions.cancel',
+      )
+    "
     :ok-text="t('ruleCenter.modal.actions.save')"
     wrap-class-name="rule-center-modal"
     @cancel="handleCancel"
@@ -236,7 +255,12 @@ watch(
     <a-spin :spinning="loading">
       <p class="rcm-description">{{ t("ruleCenter.modal.description") }}</p>
 
-      <a-form ref="formRef" :model="form" layout="vertical">
+      <a-form
+        ref="formRef"
+        :model="form"
+        layout="vertical"
+        :class="{ 'app-form-page-form': page }"
+      >
         <div class="rcm-top-grid">
           <a-card class="rcm-basic-card" :bordered="false">
             <a-form-item
@@ -331,7 +355,7 @@ watch(
         </div>
       </a-form>
     </a-spin>
-  </a-modal>
+  </component>
 </template>
 
 <style scoped lang="less">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { DATE_FORMAT } from "@/constants/date";
 import type { DmFilterConfig, FilterForm } from "../types";
@@ -12,7 +12,6 @@ const props = defineProps<{
   clearFilters?: () => void;
 }>();
 const { t } = useI18n();
-const multiple = computed(() => props.config.multiple ?? true);
 const defaultStrict = computed(() => props.config.strict ?? true);
 
 /** 将已提交的筛选值转换为面板表单，空值时回退到筛选配置默认值。 */
@@ -51,6 +50,44 @@ function createForm(selectedKeys = props.selectedKeys): FilterForm {
 
 const form = reactive<FilterForm>(createForm());
 
+/** 枚举筛选的选中集合；按设计稿勾选后即时生效。 */
+const enumValues = ref<unknown[]>(
+  Array.isArray(form.enum)
+    ? [...form.enum]
+    : form.enum !== undefined
+      ? [form.enum]
+      : [],
+);
+
+/** 底部计数文案：未选时显示"全部"，否则显示已选数量。 */
+const enumCountText = computed(() =>
+  enumValues.value.length
+    ? t("components.table.filter.selectedCount", {
+        count: enumValues.value.length,
+      })
+    : t("components.table.filter.all"),
+);
+
+/** 将枚举选中集合写入 selectedKeys 并立即触发过滤。 */
+function applyEnumValues(values: unknown[]): void {
+  props.setSelectedKeys?.(values.length ? [values] : []);
+  props.confirm?.();
+}
+
+/** 勾选或取消单个枚举选项。 */
+function toggleEnum(value: unknown, checked: boolean): void {
+  enumValues.value = checked
+    ? [...enumValues.value, value]
+    : enumValues.value.filter((item) => item !== value);
+  applyEnumValues(enumValues.value);
+}
+
+/** 清空枚举筛选。 */
+function handleEnumClear(): void {
+  enumValues.value = [];
+  applyEnumValues([]);
+}
+
 /** 在 RangePicker 数组值与筛选表单的起止字段之间同步。 */
 const dateRange = computed<[string, string] | undefined>({
   get: () =>
@@ -83,7 +120,8 @@ function getFilterValue(): unknown {
     };
   }
   if (props.config.type === "text") return form.text;
-  if (props.config.type === "enum") return form.enum;
+  if (props.config.type === "enum")
+    return enumValues.value.length ? [...enumValues.value] : undefined;
   return form.date;
 }
 
@@ -133,23 +171,25 @@ function handleReset() {
         }}</a-checkbox>
       </div>
     </div>
-    <a-select
-      v-else-if="config.type === 'enum'"
-      v-model:value="form.enum"
-      class="dfd-control"
-      :mode="multiple ? 'multiple' : undefined"
-      :placeholder="t('components.table.filter.enumPlaceholder')"
-      allow-clear
-    >
-      <a-select-option
-        v-for="option in config.options ?? []"
-        :key="String(option.value)"
-        :value="option.value"
-        :disabled="option.disabled"
-      >
-        {{ option.label }}
-      </a-select-option>
-    </a-select>
+    <div v-else-if="config.type === 'enum'" class="dfd-enum">
+      <div class="dfd-enum-list">
+        <a-checkbox
+          v-for="option in config.options ?? []"
+          :key="String(option.value)"
+          :checked="enumValues.includes(option.value)"
+          :disabled="option.disabled"
+          @change="(e) => toggleEnum(option.value, e.target.checked)"
+        >
+          {{ option.label }}
+        </a-checkbox>
+      </div>
+      <div class="dm-filter-dropdown__footer">
+        <a-button size="small" @click="handleEnumClear">{{
+          t("components.table.filter.clear")
+        }}</a-button>
+        <span class="dfd-enum-count">{{ enumCountText }}</span>
+      </div>
+    </div>
     <a-date-picker
       v-else-if="config.type === 'date'"
       v-model:value="form.date"
@@ -175,7 +215,10 @@ function handleReset() {
         }}</a-checkbox>
       </div>
     </div>
-    <div class="dm-filter-dropdown__actions">
+    <div
+      v-if="config.type !== 'enum'"
+      class="dm-filter-dropdown__actions"
+    >
       <a-button size="small" @click="handleReset">{{
         t("common.reset")
       }}</a-button>
@@ -208,5 +251,22 @@ function handleReset() {
 }
 .dfd-date-range-control {
   width: 240px;
+}
+.dfd-enum-list {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  max-height: 240px;
+  overflow-y: auto;
+  gap: 8px;
+}
+.dm-filter-dropdown__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.dfd-enum-count {
+  color: var(--dm-text-3);
 }
 </style>
