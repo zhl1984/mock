@@ -7,6 +7,7 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { useUserStore } from "@/stores/user";
 import { formatAutoUnit, formatPercent } from "@/utils/format";
 import type {
   DashboardProduction,
@@ -23,6 +24,7 @@ const props = defineProps<{
   trendError: string;
 }>();
 const emit = defineEmits<{ "update:trendPeriod": [value: TrendPeriod] }>();
+const userStore = useUserStore();
 
 type MetricKey = "manualSavingRate" | "cycleReductionRate" | "modelTargetRate";
 type Metric = {
@@ -34,14 +36,25 @@ const metrics: Metric[] = [
   { key: "cycleReductionRate", icon: ClockCircleFilled },
   { key: "modelTargetRate", icon: TrophyFilled },
 ];
+/** 指定演示账号固定展示 SALT 比例，不跟随接口实时值。 */
+const STATIC_SALT_USER_IDS = new Set([98, 99]);
+const STATIC_SALT_RATES: Record<MetricKey, string> = {
+  manualSavingRate: "85.3%",
+  cycleReductionRate: "73.2%",
+  modelTargetRate: "88.7%",
+};
+
 /** SALT 比例直接展示后端百分比字符串，保留精度和业务口径。 */
-const items = computed(() =>
-  metrics.map((metric) => ({
+const items = computed(() => {
+  const useStaticRates = STATIC_SALT_USER_IDS.has(userStore.user?.id ?? -1);
+  return metrics.map((metric) => ({
     ...metric,
     label: `executiveDashboard.dataOverview.metrics.${metric.key}`,
-    displayValue: props.data?.[metric.key] ?? DEFAULT_EMPTY_TEXT,
-  })),
-);
+    displayValue: useStaticRates
+      ? STATIC_SALT_RATES[metric.key]
+      : (props.data?.[metric.key] ?? DEFAULT_EMPTY_TEXT),
+  }));
+});
 
 /** 来源占比只以人工和模型标注框总量为分母，不与样本量或待完成量混算。 */
 const composition = computed(() => {
