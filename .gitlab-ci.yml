@@ -486,7 +486,23 @@ build-review-management:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
-    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_COMMIT_BRANCH != "ui/preview" && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+
+# UI 平行环境（ui/preview）构建：35 本机构建（default builder），不再占用共享构建机
+build-review-management-ui:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  tags:
+    - deploy-35
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "ui/preview" && $CI_REGISTRY_IMAGE'
       when: on_success
     - when: never
 
