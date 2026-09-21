@@ -468,3 +468,66 @@ deploy-prod-management:
     - when: never
   environment:
     name: production
+
+# =============================================================================
+# 个人预览环境（Review Apps）[review-apps-20260920]
+# 分支约定：<拼音>/<描述>（如 yangkang/api-fix）自动部署到
+# http://<拼音>.sc.dev.whdei.com:8190/（34 上 deploy-review.sh 承接，7 天不活跃自动回收）
+# 特例 ui/preview：UI 平行环境部署到 35（http://172.16.42.35:8390/，共用 test 主栈），由 35 专属 runner（tag deploy-35）执行
+# 本段必须在 dev / test / master|main 三分支保持一致。
+# =============================================================================
+
+build-review-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+
+deploy-review-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      # 取分支第一段作为个人环境名；Registry 登录/拉取/重建/健康检查由 deploy-review.sh 完成
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review.sh "${CI_COMMIT_BRANCH%%/*}" management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_COMMIT_BRANCH != "ui/preview"'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+
+# UI 平行环境（ui/preview）：35 本机部署（deploy-review-ui.sh 更新镜像→重建→8390 健康检查）
+deploy-review-management-ui:
+  stage: deploy
+  tags:
+    - deploy-35
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review-ui.sh ui management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "ui/preview"'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
