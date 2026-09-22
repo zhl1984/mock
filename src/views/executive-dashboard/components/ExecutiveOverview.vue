@@ -9,81 +9,43 @@ import {
   PlayCircleFilled,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { formatAutoUnit, formatThousands } from "@/utils/format";
+import type { DashboardOverview } from "@/views/executive-dashboard/types";
 
-const props = defineProps<{ showStaticData: boolean }>();
+const props = defineProps<{ data: DashboardOverview | null }>();
 
-import { formatAutoUnit, formatPercent, formatThousands } from "@/utils/format";
-
-type OverviewKey =
-  | "projectTotal"
-  | "runningProjectTotal"
-  | "dataTotal"
-  | "completedDataTotal"
-  | "completionRate"
-  | "modelLabelRate";
 type OverviewMetric = {
-  key: OverviewKey;
-  label: string;
+  key: keyof DashboardOverview;
   icon: Component;
-  format: (value: number) => string;
-};
-type OverviewResponse = Record<OverviewKey, number>;
-
-/** 经营概览 mock 指标；接入接口前仅用于指定账号静态展示。 */
-const overviewResponse: OverviewResponse = {
-  projectTotal: 4,
-  runningProjectTotal: 0,
-  dataTotal: 1576,
-  completedDataTotal: 1280,
-  completionRate: 0.81,
-  modelLabelRate: 0.8,
 };
 
 const overviewMetrics: OverviewMetric[] = [
-  {
-    key: "projectTotal",
-    label: "项目总数",
-    icon: FundFilled,
-    format: (value) => formatThousands(value, 0),
-  },
-  {
-    key: "runningProjectTotal",
-    label: "进行中项目",
-    icon: PlayCircleFilled,
-    format: (value) => formatThousands(value, 0),
-  },
-  {
-    key: "dataTotal",
-    label: "数据总量",
-    icon: DatabaseFilled,
-    format: (value) => formatAutoUnit(value, 0),
-  },
-  {
-    key: "completedDataTotal",
-    label: "已完成数据",
-    icon: CheckCircleFilled,
-    format: (value) => formatAutoUnit(value, 0),
-  },
-  {
-    key: "completionRate",
-    label: "整体完成率",
-    icon: CheckCircleFilled,
-    format: (value) => formatPercent(value, 0),
-  },
-  {
-    key: "modelLabelRate",
-    label: "模型标注占比",
-    icon: FileTextFilled,
-    format: (value) => formatPercent(value, 0),
-  },
+  { key: "projectTotal", icon: FundFilled },
+  { key: "runningProjectTotal", icon: PlayCircleFilled },
+  { key: "dataTotal", icon: DatabaseFilled },
+  { key: "completedDataTotal", icon: CheckCircleFilled },
+  { key: "completionRate", icon: CheckCircleFilled },
+  { key: "modelLabelRate", icon: FileTextFilled },
 ];
 
+/** 按指标口径格式化数量，百分比保留接口原值；未返回数据时显示占位。 */
+function formatMetric(key: keyof DashboardOverview): string {
+  // 后端百分比已包含单位，不能再次乘以 100。
+  if (key === "completionRate" || key === "modelLabelRate") {
+    return props.data?.[key] ?? DEFAULT_EMPTY_TEXT;
+  }
+  return key === "dataTotal" || key === "completedDataTotal"
+    ? formatAutoUnit(props.data?.[key], 0)
+    : formatThousands(props.data?.[key], 0);
+}
+
+/** 接口结果变化时更新展示字段，保持图标与指标顺序稳定。 */
 const overviewItems = computed(() =>
   overviewMetrics.map((metric) => ({
     ...metric,
-    displayValue: metric.format(
-      props.showStaticData ? overviewResponse[metric.key] : 0,
-    ),
+    label: `executiveDashboard.overview.${metric.key}`,
+    displayValue: formatMetric(metric.key),
   })),
 );
 </script>
@@ -91,8 +53,8 @@ const overviewItems = computed(() =>
 <template>
   <section class="executive-overview" aria-labelledby="overview-title">
     <div class="eo-heading">
-      <h2 id="overview-title">经营概览</h2>
-      <span>核心经营指标与项目生产规模</span>
+      <h2 id="overview-title">{{ $t("executiveDashboard.overview.title") }}</h2>
+      <span>{{ $t("executiveDashboard.overview.subtitle") }}</span>
     </div>
     <div class="eo-card">
       <div
@@ -105,7 +67,7 @@ const overviewItems = computed(() =>
           <component :is="item.icon" />
         </div>
         <div>
-          <div class="eo-label">{{ item.label }}</div>
+          <div class="eo-label">{{ $t(item.label) }}</div>
           <div class="eo-value">{{ item.displayValue }}</div>
         </div>
       </div>

@@ -7,21 +7,30 @@ import {
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
 import { formatThousands } from "@/utils/format";
+import type { DashboardProjects } from "@/views/executive-dashboard/types";
 
 import ProjectProgressChart from "./ProjectProgressChart.vue";
 import ProjectStatusChart from "./ProjectStatusChart.vue";
 
-const props = defineProps<{ showStaticData: boolean }>();
+const props = defineProps<{ data: DashboardProjects | null }>();
 type Key = "normal" | "attention" | "risk";
-/** 项目健康度 mock 计数，零值项仍保留以便结构与筛选项对齐。 */
-const health = [
-  { key: "normal", value: 4, icon: SafetyCertificateFilled },
-  { key: "attention", value: 0, icon: CheckSquareFilled },
-  { key: "risk", value: 0, icon: AlertFilled },
-] as { key: Key; value: number; icon: Component }[];
+const health: { key: Key; icon: Component }[] = [
+  { key: "normal", icon: SafetyCertificateFilled },
+  { key: "attention", icon: CheckSquareFilled },
+  { key: "risk", icon: AlertFilled },
+];
+/** 保持健康度卡片顺序，并在接口未返回时显示占位而非零。 */
 const displayedHealth = computed(() =>
-  props.showStaticData ? health : health.map((item) => ({ ...item, value: 0 })),
+  health.map((item) => ({
+    ...item,
+    label: `executiveDashboard.projectOverview.health.${item.key}`,
+    valueDisplay: formatThousands(props.data?.[item.key], 0),
+  })),
 );
+/** 数据未返回时传入空集合，图表自行展示空状态。 */
+const statuses = computed(() => props.data?.statuses ?? []);
+/** 进度分桶只使用接口结果，不补造前端固定区间。 */
+const progress = computed(() => props.data?.progress ?? []);
 </script>
 <template>
   <section class="executive-project-overview">
@@ -41,19 +50,16 @@ const displayedHealth = computed(() =>
           <div class="epo-icon"><component :is="item.icon" /></div>
           <div>
             <div class="epo-label">
-              {{ $t(`executiveDashboard.projectOverview.health.${item.key}`) }}
+              {{ $t(item.label) }}
             </div>
-            <div class="epo-value">{{ formatThousands(item.value, 0) }}</div>
+            <div class="epo-value">{{ item.valueDisplay }}</div>
           </div>
         </div>
       </div>
     </div>
     <div class="epo-grid">
-      <ProjectStatusChart class="epo-card" :show-static-data="showStaticData" />
-      <ProjectProgressChart
-        class="epo-card"
-        :show-static-data="showStaticData"
-      />
+      <ProjectStatusChart class="epo-card" :items="statuses" />
+      <ProjectProgressChart class="epo-card" :items="progress" />
     </div>
   </section>
 </template>

@@ -240,14 +240,14 @@ function toDetailSample(
     issueSummary: sample.issueSummary,
     issueDetail: firstIssue
       ? {
-          objectName: firstIssue.objectName ?? firstIssue.source ?? sample.name,
+          objectName: firstIssue.objectName ?? "",
           handling: firstIssue.level === "mustFix" ? "必须修改" : "建议修改",
           comment: firstIssue.description,
           location: firstIssue.objectId,
         }
       : undefined,
     issues: sample.issues.map((issue) => ({
-      objectName: issue.objectName ?? issue.source ?? sample.name,
+      objectName: issue.objectName ?? "",
       handling: issue.level === "mustFix" ? "必须修改" : "建议修改",
       comment: issue.description,
       location: issue.objectId,

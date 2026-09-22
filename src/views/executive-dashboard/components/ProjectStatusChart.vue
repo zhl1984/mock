@@ -4,84 +4,58 @@ import { useI18n } from "vue-i18n";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
-import { formatPercent } from "@/utils/format";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { formatThousands } from "@/utils/format";
+import type { DashboardDistribution } from "@/views/executive-dashboard/types";
 
-const props = defineProps<{ showStaticData: boolean }>();
+const props = defineProps<{ items: DashboardDistribution[] }>();
 const { t } = useI18n();
 
-type StatusKey = "pending" | "running" | "paused" | "completed" | "cancelled";
-
-type StatusItem = {
-  key: StatusKey;
-  value: number;
-  color: string;
-  nameDisplay: string;
-  percentDisplay: string;
+/** 已知状态保持稳定颜色，新增后端状态以中性色展示。 */
+const statusColors: Record<string, string> = {
+  PROCESSING: "#6ea1ff",
+  RUNNING: "#1677ff",
+  COMPLETED: "#22b983",
+  FAILED: "#ef6b62",
 };
 
-/** 项目状态分布 mock 计数；零值项仍进入图例，环形图只绘制大于 0 的扇区。 */
-const statusMock: Record<StatusKey, { value: number; color: string }> = {
-  pending: { value: 0, color: "#6ea1ff" },
-  running: { value: 1, color: "#1677ff" },
-  paused: { value: 0, color: "#f5bd4f" },
-  completed: { value: 2, color: "#22b983" },
-  cancelled: { value: 0, color: "#ef6b62" },
-};
-
-const statusKeys: StatusKey[] = [
-  "pending",
-  "running",
-  "paused",
-  "completed",
-  "cancelled",
-];
-
-/** 有权限时展示 mock 合计；无权限走空状态，不把零值当成有效环形图。 */
+/** 环形中心使用接口各状态的项目数合计，不混用其他统计范围。 */
 const total = computed(() =>
-  props.showStaticData
-    ? statusKeys.reduce((sum, key) => sum + statusMock[key].value, 0)
-    : 0,
+  props.items.reduce((sum, item) => sum + item.count, 0),
 );
 
-/**
- * 生成图例行：保留全部状态，占比按合计计算。
- * 合计为 0 时统一显示 0.0%，避免除零。
- */
-const displayedStatuses = computed<StatusItem[]>(() => {
-  const sum = total.value;
-  return statusKeys.map((key) => {
-    const item = statusMock[key];
-    const value = props.showStaticData ? item.value : 0;
-    return {
-      key,
-      value,
-      color: item.color,
-      nameDisplay: t(`executiveDashboard.projectOverview.status.${key}`),
-      percentDisplay: sum ? formatPercent(value / sum, 1) : "0.0%",
-    };
-  });
-});
+/** 图例保留零值状态，标签和百分比直接展示接口内容。 */
+const displayedStatuses = computed(() =>
+  props.items.map((item) => ({
+    ...item,
+    color: statusColors[item.key] ?? "#8c8c8c",
+    countDisplay: formatThousands(item.count, 0),
+    percentDisplay: item.percentage ?? DEFAULT_EMPTY_TEXT,
+  })),
+);
 
-/** 空状态时铺满卡片，避免 Empty 被限制在 180px 圆环区域内。 */
+/** 无分布数据时铺满卡片；有零值图例时仍保留左右布局。 */
 const chartCanvasClass = computed(() => ({
-  "psc-canvas--fill": !props.showStaticData,
+  "psc-canvas--fill": props.items.length === 0,
 }));
 
 /** 组装环形图：扇区按真实占比，中心展示项目总数；ECharts 图例关闭，改由右侧自定义列表呈现。 */
 const chartOption = computed<EChartsOption>(() => {
   const sum = total.value;
   const caption = t("executiveDashboard.projectOverview.total");
+  const chartItems = displayedStatuses.value.filter((item) => item.count > 0);
 
   return {
     legend: { show: false },
     tooltip: {
-      // 展示状态名、数量与占比，补齐仅看图例时不便对照的明细。
+      renderMode: "richText",
+      // API 标签采用富文本渲染，百分比使用后端原值而非图表自动计算值。
       formatter: (params) => {
         const item = Array.isArray(params) ? params[0] : params;
-        const raw = item.value;
-        const value = typeof raw === "number" ? raw : 0;
-        const ratio = sum ? value / sum : 0;
-        return `${item.marker ?? ""}${item.name}: ${value} (${formatPercent(ratio, 1)})`;
+        const status = chartItems[item.dataIndex];
+        return status
+          ? `${item.marker ?? ""}${status.label}: ${status.countDisplay} (${status.percentDisplay})`
+          : DEFAULT_EMPTY_TEXT;
       },
     },
     series: [
@@ -89,16 +63,14 @@ const chartOption = computed<EChartsOption>(() => {
         type: "pie",
         // 圆心总数文案随数据变化；show / position / rich 走公共饼图默认配置。
         label: {
-          formatter: `{total|${sum}}\n{caption|${caption}}`,
+          formatter: `{total|${formatThousands(sum, 0)}}\n{caption|${caption}}`,
         },
         // 零值不绘制扇区，避免占位角；图例仍用 displayedStatuses 展示全部状态。
-        data: displayedStatuses.value
-          .filter((item) => item.value > 0)
-          .map((item) => ({
-            name: item.nameDisplay,
-            value: item.value,
-            itemStyle: { color: item.color },
-          })),
+        data: chartItems.map((item) => ({
+          name: item.label,
+          value: item.count,
+          itemStyle: { color: item.color },
+        })),
       },
     ],
   };
@@ -115,17 +87,17 @@ const chartOption = computed<EChartsOption>(() => {
         class="psc-canvas"
         :class="chartCanvasClass"
         :option="chartOption"
-        :show-empty="!showStaticData"
+        :show-empty="total === 0"
       />
-      <div v-if="showStaticData" class="psc-legend">
+      <div v-if="items.length" class="psc-legend">
         <div
           v-for="item in displayedStatuses"
           :key="item.key"
           class="psc-status-row"
         >
           <i :style="{ background: item.color }" />
-          <span>{{ item.nameDisplay }}</span>
-          <b>{{ item.value }}</b>
+          <span>{{ item.label }}</span>
+          <b>{{ item.countDisplay }}</b>
           <em>{{ item.percentDisplay }}</em>
         </div>
       </div>
