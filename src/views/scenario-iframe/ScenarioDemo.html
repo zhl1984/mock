@@ -433,7 +433,28 @@
         report(`打开 ${type} 面板`);
       }
 
-      const client = new ScenarioMessageClient();
+      /** 响应平台激活通知；Demo 以列表定位代替场景跳帧，不重复回发 active。 */
+      function handlePlatformAnnotationActive(annotationId) {
+        const id = String(annotationId);
+        if (!annotations.some((item) => item.annotationId === id)) return;
+        activeId = id;
+        render();
+        document
+          .querySelector('#annotations tr[aria-selected="true"]')
+          ?.scrollIntoView({ block: "nearest" });
+        report("平台激活标注");
+      }
+
+      /** 响应平台批量删除，统一 ID 格式并复用场景删除及数据同步流程。 */
+      function handlePlatformAnnotationsRemove(annotationIds) {
+        if (!Array.isArray(annotationIds)) return;
+        handleAnnotationRemove(annotationIds.map(String));
+      }
+
+      const client = new ScenarioMessageClient({
+        onAnnotationsRemove: handlePlatformAnnotationsRemove,
+        onAnnotationActive: handlePlatformAnnotationActive,
+      });
 
       // ==================== 2. Demo 辅助功能（非场景接入协议） ====================
       // session、表单、DOM 与页面启动集中在这里；不定义新的平台消息。

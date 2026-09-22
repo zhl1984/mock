@@ -11,6 +11,7 @@ export const healthLayouts: ScenarioLayoutCollection = {
     component: defineAsyncComponent(() => import("./LabelPanel.vue")),
     messageEvents: {
       "state-change": { type: "PLATFORM_STATE_SYNC", target: "scenario" },
+      "annotation-remove": { type: "ANNOTATION_REMOVE", target: "scenario" },
     },
   },
   qc: {

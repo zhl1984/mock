@@ -15,6 +15,7 @@
             @active-change="handleObjectActiveChange"
             @annotation-active="handleAnnotationActiveChange"
             @annotation-delete="handleAnnotationDelete"
+            @delete="handleObjectDelete"
           />
         </template>
       </ScenarioLabelForm>
@@ -57,6 +58,10 @@ const emit = defineEmits<{
   (
     event: "state-change",
     value: ScenarioAnnotationState<ScenarioLabelPanelState>,
+  ): void;
+  (
+    event: "annotation-remove",
+    value: { annotationIds: Array<string | number> },
   ): void;
 }>();
 
@@ -150,12 +155,18 @@ function handleLabelListChange(list: ScenarioLabelPanelLabel[]) {
     labelId: active,
     labels: list,
     objectId: null,
+    annotationId: null,
   };
 }
 
 /** 切换标签保留对象列表，失去当前标签归属的激活对象不接收新标注。 */
 function handleLabelActiveChange(active: number) {
-  state.value = { ...state.value, labelId: active, objectId: null };
+  state.value = {
+    ...state.value,
+    labelId: active,
+    objectId: null,
+    annotationId: null,
+  };
 }
 
 /**
@@ -308,17 +319,33 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
     ...state.value,
     objects: list,
     objectId: newObjectId,
+    annotationId: newAnnotations[0]?.annotationId ?? null,
   };
 }
 
-/** 接收对象组件的列表更新。 */
+/** 更新对象列表，清理删除对象后残留的对象和标注激活状态。 */
 function handleObjectListChange(list: ScenarioLabelPanelObject[]) {
-  state.value = { ...state.value, objects: list };
+  const object = list.find((item) => item.id === state.value.objectId);
+  state.value = {
+    ...state.value,
+    objects: list,
+    objectId: object?.id ?? null,
+    annotationId: object
+      ? object.annotations.includes(state.value.annotationId ?? "")
+        ? state.value.annotationId
+        : (object.annotations[0] ?? null)
+      : null,
+  };
 }
 
-/** 接收对象组件的激活变化。 */
+/** 对象切换默认选中其首个标注，取消激活或空对象时清空标注选择。 */
 function handleObjectActiveChange(active: string | number | null) {
-  state.value = { ...state.value, objectId: active };
+  const object = state.value.objects.find((item) => item.id === active);
+  state.value = {
+    ...state.value,
+    objectId: object?.id ?? null,
+    annotationId: object?.annotations[0] ?? null,
+  };
 }
 
 /** 激活对象下的标注，并同步当前对象，供场景定位绘制结果。 */
@@ -338,6 +365,7 @@ function handleAnnotationDelete(value: {
   objectId: string | number;
   annotationId: string | number;
 }) {
+  emit("annotation-remove", { annotationIds: [value.annotationId] });
   const objects = state.value.objects.map((item) =>
     item.id === value.objectId
       ? {
@@ -356,6 +384,16 @@ function handleAnnotationDelete(value: {
         ? null
         : state.value.annotationId,
   };
+}
+
+/** 删除对象时通知场景移除该对象关联的全部标注。 */
+function handleObjectDelete(item: ScenarioLabelPanelObject) {
+  if (item.annotations.length > 0) {
+    emit("annotation-remove", { annotationIds: [...item.annotations] });
+  }
+  if (state.value.objectId === item.id) {
+    state.value = { ...state.value, objectId: null, annotationId: null };
+  }
 }
 
 /** 将属性变化合并到当前对象的 form 字段中。 */

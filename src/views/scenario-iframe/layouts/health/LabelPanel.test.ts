@@ -28,7 +28,17 @@ vi.mock("../../templates", () => ({
           ]);
       },
     },
-    object: { render: () => null },
+    object: {
+      emits: ["active-change"],
+      /** 模拟对象面板取消选择，验证状态同步不会残留标注激活。 */
+      setup(_: unknown, { emit }: SetupContext<["active-change"]>) {
+        return () =>
+          h("button", {
+            "data-object-clear": "true",
+            onClick: () => emit("active-change", null),
+          });
+      },
+    },
     property: {
       emits: ["change"],
       /** 模拟属性编辑，验证全量同步不会重置用户输入。 */
@@ -63,6 +73,15 @@ describe("LabelPanel state notification", () => {
       info.value = { action: "add", annotation: a, annotations: [a] };
       await nextTick();
       const object = received.at(-1)!.data.objects[0]!;
+      expect(received.at(-1)!.data.annotationId).toBe("a");
+      container
+        .querySelector<HTMLButtonElement>('[data-object-clear="true"]')!
+        .click();
+      await nextTick();
+      expect(received.at(-1)!.data).toMatchObject({
+        objectId: null,
+        annotationId: null,
+      });
       info.value = { action: "sync", annotations: [a, b] };
       await nextTick();
       info.value = { action: "update", annotation: b };

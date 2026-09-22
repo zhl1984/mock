@@ -2,6 +2,8 @@
 
 ## 本地 ScenarioDemo
 
+- 初始化 `ScenarioMessageClient` 时注册 `onAnnotationsRemove` 和 `onAnnotationActive`。平台删除通知复用本地删除入口，清理列表、选中项及编辑状态，并以 delete 动作同步各面板；平台激活通知只选中并展示对应行，不回发 active，避免消息循环。
+
 - 主题按钮同时更新 Demo 根页面背景、文字及原生控件的明暗主题。session 除连接参数外保存 `theme`，主题独立于连接字段恢复（任务、样本为空也可恢复），非法或缺失主题回退浅色；恢复主题早于自动创建 iframe。标注数据仍不缓存。
 
 - Demo 占满当前视口，页面整体不滚动；左右模块使用剩余高度，标注表格和平台 iframe 填满各自控制区下方的空间。表格、平台内容及展开的配置/编辑区域内部允许滚动，较小视口下不将页面撑高。
@@ -33,11 +35,13 @@
 
 ## 数据职责
 
+对象激活变化时同步标注选择：切换到对象默认激活其第一个标注，空对象的 annotationId 为 null；取消对象激活或删除当前对象同时清空 objectId、annotationId，不自动选择其他对象。删除非激活对象保留当前选择，标签切换清空对象时也清空标注选择。
+
 `ScenarioAnnotationsSyncPayload` 按动作约束字段：`sync` 必须提供 `annotations`，`annotation` 可省略；`add/update/delete/active` 必须提供单条 `annotation`，`annotations` 可省略。单条动作基于现有 state 增删改选；只有 `sync` 整体对账列表、清理过期关联和无效激活 ID，保留空对象与属性，不为未关联标注创建对象。
 
 标注同步按 `action` 分发：`add` 去重并为未关联标注分配对象；`update` 只更新完整标注数据，保留对象关系和属性；`delete` 根据全量列表清理失效关联及失效选中标注，保留空对象且不重新分配；`active` 更新选中标注及所属对象、标签，不创建对象。激活未关联标注时清空对象选择，空或无效标注清空标注与对象选择。Demo 行选择发送 `active`。
 
-对象允许不选中：再次点击当前对象发送 `active-change(null)` 取消激活。删除当前对象时清空激活 ID，不自动选择其他对象；删除非激活对象保持原选择，删除最后一个对象后同样保持空选择。
+对象允许不选中：再次点击当前对象发送 `active-change(null)` 取消激活。删除当前对象时清空激活 ID，不自动选择其他对象；删除非激活对象保持原选择，删除最后一个对象后同样保持空选择。对象或对象下的标注被删除时，标签面板通过 `annotation-remove` 通知场景删除对应标注；删除对象一次性发送其全部关联标注 ID。
 
 `ScenarioMessageManager` 将 `ANNOTATIONS_SYNC` 的完整载荷保存为 `annotationInfo`，整体替换并作为同名 prop 透传到布局，未收到消息时为 `null`。保留 `action`、`annotation`、`annotations`，不在管理器按动作处理业务；`LabelPanel` 监听完整信息，使用其中的全量列表同步状态，各场景可根据动作和当前标注细化业务。
 
