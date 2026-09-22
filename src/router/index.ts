@@ -53,6 +53,21 @@ const businessRoutes: RouteRecordRaw[] = [
     path: "/project-management",
     name: "project-management",
     component: () => import("@/views/project-management/index.vue"),
+    // 新建页作为模块子路由，保留列表查询状态且沿用项目管理权限。
+    children: [
+      {
+        path: "create",
+        name: "project-create",
+        component: () => import("@/views/project-management/create/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          permissionKeys: ["project-management"],
+          requiresAuth: true,
+          titleKey: "projectManagement.create.title",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,

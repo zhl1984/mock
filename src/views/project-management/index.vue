@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, inject, onMounted, reactive, ref } from "vue";
+import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag } from "ant-design-vue";
 import {
@@ -11,7 +11,7 @@ import {
   SearchOutlined,
   SyncOutlined,
 } from "@ant-design/icons-vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type {
   DmFilterOption,
@@ -27,7 +27,6 @@ import {
   type ProjectStatus,
   type ProjectStatistics,
 } from "@/api/project";
-import ProjectModal from "./components/ProjectModal.vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -35,14 +34,14 @@ import {
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
+/** 新建作为列表子路由，保留列表实例以恢复原查询与原生表格状态。 */
+const isCreating = computed(() => route?.name === "project-create");
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 
 const loading = ref(false);
-const modalOpen = ref(false);
-const modalMode = ref<"create" | "view">("create");
-const modalProjectCode = ref<string>();
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
@@ -264,11 +263,6 @@ async function loadProjectStatistics() {
 async function initializePage() {
   await Promise.all([loadProjectStatistics(), loadProjectList()]);
 }
-/** 创建成功后刷新列表与统计卡片。 */
-async function handleProjectCreated() {
-  await initializePage();
-}
-
 /** 搜索项目名称并回到第一页。 */
 function handleSearch() {
   pagination.current = 1;
@@ -315,11 +309,9 @@ function handleTableFilter(payload: DmTableQuery) {
     void loadProjectList();
   }
 }
-/** 打开新建项目弹窗。 */
+/** 进入独立新建页；列表保留挂载，返回时无需重建查询控件。 */
 function handleCreateProject() {
-  modalMode.value = "create";
-  modalProjectCode.value = undefined;
-  modalOpen.value = true;
+  void router.push({ name: "project-create" });
 }
 /** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
@@ -360,99 +352,110 @@ function handleDeleteProject(record: ProjectListItem) {
     },
   });
 }
-onMounted(initializePage);
+/** 首次直达新建页不请求隐藏列表，返回列表时再刷新真实数据。 */
+onMounted(() => {
+  if (!isCreating.value) void initializePage();
+});
+/** 子路由退出时刷新数据；原分页、筛选与排序实例继续保留。 */
+watch(isCreating, (creating, wasCreating) => {
+  if (!creating && wasCreating) void initializePage();
+});
 </script>
 
 <template>
-  <div class="project-management-page">
-    <div class="project-summary">
-      <div v-for="card in cards" :key="card.tone" class="summary-card">
-        <div class="summary-card__icon"><component :is="card.icon" /></div>
-        <div class="summary-card__content">
-          <span>{{ card.label }}</span>
-          <strong>{{ card.value }}</strong>
+  <div class="project-management-route">
+    <div v-show="!isCreating" class="project-management-page">
+      <div class="project-summary">
+        <div v-for="card in cards" :key="card.tone" class="summary-card">
+          <div class="summary-card__icon"><component :is="card.icon" /></div>
+          <div class="summary-card__content">
+            <span>{{ card.label }}</span>
+            <strong>{{ card.value }}</strong>
+          </div>
         </div>
       </div>
-    </div>
-    <section class="project-list">
-      <DmAppTable
-        row-key="projectId"
-        :table-title="t('projectManagement.table.title')"
-        :columns="columns"
-        :data-source="tableData"
-        mode="service"
-        :loading="loading"
-        :scroll="{ x: 1220 }"
-        :pagination="pagination"
-        @filter="handleTableFilter"
-      >
-        <template #titleTool>
-          <DmInput
-            v-model:value="keyword"
-            class="project-list-keyword"
-            :placeholder="t('projectManagement.searchPlaceholder')"
-            size="large"
-            allow-clear
-            @clear="handleSearch"
-            @press-enter="handleSearch"
-            ><template #prefix> <SearchOutlined /> </template
-          ></DmInput>
-          <a-button type="primary" size="large" @click="handleCreateProject">
-            <PlusOutlined /> {{ t("projectManagement.actions.create") }}
-          </a-button>
-        </template>
-        <template #emptyText>
-          <a-empty :description="t('components.table.empty')" />
-        </template>
-        <template #bodyCell="{ column, record }"
-          ><template v-if="column.key === 'projectStatus'">
-            <Tag :class="getProjectStatus(record).className">{{
-              getProjectStatus(record).label
-            }}</Tag> </template
-          ><template v-else-if="column.key === 'iterationEnabled'">
-            <Tag
-              :class="getIterationStatus(record.iterationEnabled).className"
-              >{{ getIterationStatus(record.iterationEnabled).label }}</Tag
-            > </template
-          ><template v-else-if="column.key === 'projectId'">{{
-            formatCount(record.projectId)
-          }}</template
-          ><template v-else-if="column.key === 'dataCount'">{{
-            formatCount(record.dataCount)
-          }}</template
-          ><template v-else-if="column.key === 'actions'">
-            <div class="table-actions">
-              <a-button
-                type="link"
-                size="small"
-                @click="handleViewProject(record)"
-                >{{ t("projectManagement.actions.view") }}</a-button
-              ><a-button
-                type="link"
-                danger
-                size="small"
-                @click="handleDeleteProject(record)"
-                >{{ t("projectManagement.actions.delete") }}</a-button
-              >
-            </div>
-          </template></template
+      <section class="project-list">
+        <DmAppTable
+          row-key="projectId"
+          :table-title="t('projectManagement.table.title')"
+          :columns="columns"
+          :data-source="tableData"
+          mode="service"
+          :loading="loading"
+          :scroll="{ x: 1220 }"
+          :pagination="pagination"
+          @filter="handleTableFilter"
         >
-      </DmAppTable>
-    </section>
-    <ProjectModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :project-code="modalProjectCode"
-      @created="handleProjectCreated"
-    />
+          <template #titleTool>
+            <DmInput
+              v-model:value="keyword"
+              class="project-list-keyword"
+              :placeholder="t('projectManagement.searchPlaceholder')"
+              size="large"
+              allow-clear
+              @clear="handleSearch"
+              @press-enter="handleSearch"
+              ><template #prefix> <SearchOutlined /> </template
+            ></DmInput>
+            <a-button type="primary" size="large" @click="handleCreateProject">
+              <PlusOutlined /> {{ t("projectManagement.actions.create") }}
+            </a-button>
+          </template>
+          <template #emptyText>
+            <a-empty :description="t('components.table.empty')" />
+          </template>
+          <template #bodyCell="{ column, record }"
+            ><template v-if="column.key === 'projectStatus'">
+              <Tag :class="getProjectStatus(record).className">{{
+                getProjectStatus(record).label
+              }}</Tag> </template
+            ><template v-else-if="column.key === 'iterationEnabled'">
+              <Tag
+                :class="getIterationStatus(record.iterationEnabled).className"
+                >{{ getIterationStatus(record.iterationEnabled).label }}</Tag
+              > </template
+            ><template v-else-if="column.key === 'projectId'">{{
+              formatCount(record.projectId)
+            }}</template
+            ><template v-else-if="column.key === 'dataCount'">{{
+              formatCount(record.dataCount)
+            }}</template
+            ><template v-else-if="column.key === 'actions'">
+              <div class="table-actions">
+                <a-button
+                  type="link"
+                  size="small"
+                  @click="handleViewProject(record)"
+                  >{{ t("projectManagement.actions.view") }}</a-button
+                ><a-button
+                  type="link"
+                  danger
+                  size="small"
+                  @click="handleDeleteProject(record)"
+                  >{{ t("projectManagement.actions.delete") }}</a-button
+                >
+              </div>
+            </template></template
+          >
+        </DmAppTable>
+      </section>
+    </div>
+    <router-view />
   </div>
 </template>
 
 <style scoped>
+.project-management-route {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
 .project-management-page {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   gap: 16px;
