@@ -1,14 +1,49 @@
 # 场景标注 iframe 需求
 
+## 本地 ScenarioDemo
+
+- Demo 占满当前视口，页面整体不滚动；左右模块使用剩余高度，标注表格和平台 iframe 填满各自控制区下方的空间。表格、平台内容及展开的配置/编辑区域内部允许滚动，较小视口下不将页面撑高。
+
+- “切换主题”按钮位于左侧场景操作区，由场景在 light/dark 之间切换，通过 `client.setTheme()` 广播给平台 iframe；嵌入面板只接收主题，不提供主题切换入口。按钮显示当前主题，后续加载面板沿用当前上下文，不重置为浅色。此按钮用于测试平台主题通信，Demo 本身保留原生样式。
+
+- 场景接入流程在同目录的 `场景接入通讯.md` 中由用户逐步规划，面向其他场景开发者说明初始化和事件处理；不在 Demo 增加占位 script，不预设流程实现。
+
+- 右侧连接表单与使用说明收纳在默认折叠的“平台配置”区域，按需展开；最终生成的 URL 与“加载平台”按钮放在折叠区域外，始终可见。外部按钮通过 form 属性提交连接表单，保留必填校验；校验失败时展开配置以便填写。折叠不销毁字段、不影响 session 缓存或已加载 iframe。
+
+- 不提供“返回标注面板”快捷按钮；需要重新打开标注面板时，通过右侧布局选择和“加载平台”操作完成。
+
+- 首次进入时 taskId、itemId 为空。使用当前标签页的 sessionStorage（`scenario-demo:v1`）只缓存连接表单字段及生成的 URL；标注列表、选中标注和平台最近状态不写入 session。刷新后恢复有效 URL 参数并自动加载 iframe，标注列表从当前页面初始状态开始。未确认的编辑表单不缓存；缓存损坏时回退初始状态并在页面提示，存储不可用时继续支持内存调试。
+
+- Demo 同时作为其他开发者的接入示例，脚本仅分为两个职责区域：“Scenario 场景流程”包含场景状态、标注增删改选、保存/质检入口、iframe 创建及消息收发、数据快照；“Demo 辅助功能”包含 session 缓存、连接表单联动、DOM 渲染、编辑表单与事件绑定初始化。辅助功能不是平台接入协议的一部分，开发者可独立阅读场景流程了解通信方法和数据结构。
+- 内存快照包含场景 `annotations`、`activeId` 和从 `client.state` 读取的 `platformState`，后者按平台类型保存 `{ status, errorMessage, data }`，初始为 `{}`。暂存/保存只更新页面提示及连接参数缓存，不将业务状态写入 session，不主动收集或提交后端。
+
+- `ScenarioDemo.html` 是本地交互与消息联调入口，通过 Vite 的 `/src/views/scenario-iframe/ScenarioDemo.html` 访问，不增加业务路由或生产构建入口。
+- 左侧显示“标注列表”，字段为 `annotationId`、`annotationType`、`annotationName`；支持单选、新建、编辑和删除。初始为空，ID 必填且唯一，编辑时 ID 不变。
+- 标题右侧提供暂存、保存、质检、质检历史、创建一个新的标注。Demo 不包含 console 输出，调试通信时查看 messages 模块已有日志；暂存和保存不调用接口、不模拟后端保存成功。
+- 右侧通过 scenarioType、layoutId、mode 下拉框和 taskId、itemId 输入框配置同源平台地址，默认提供 health/label-panel 路由示例。布局选项随场景联动（health：label-panel、qc、qc-history；road：road-2d），完整 URL 只读预览；任务和样本必填且不能只有空白，路径参数编码后再拼接。字段变更只更新预览，点击加载后生效，iframe 业务身份与所选布局匹配。质检和质检历史使用相同任务、样本的 health/qc 与 health/qc-history 布局；切换保留已打开 iframe，重新加载地址时清理旧 iframe 和状态。
+- 复用 ScenarioMessageClient 新增、全量同步和中继能力；iframe load 后补发上下文和当前标注。接收消息校验窗口、origin、channel、version 和业务身份，处理删除、激活并缓存标签面板状态。选中行仅改变场景选中项，不虚构平台尚未支持的入站激活协议。
+- 用户明确要求本地测试，使用原生 HTML 控件和最少分栏样式，不接入应用样式、国际化或后端。平台 iframe 仍运行现有页面，其鉴权和接口行为保持现状。
+- 验收：列表增删改选更新缓存和页面提示；重复/空 ID 无法提交；编辑取消不改变数据；质检切换正常；可信消息可处理和中继，不可信消息忽略；保存无后端请求；Demo 无额外 console 日志。
+
 ## 功能目标
 
 场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
 
 ## 数据职责
 
+`ScenarioMessageManager` 将 `ANNOTATIONS_SYNC` 的完整载荷保存为 `annotationInfo`，整体替换并作为同名 prop 透传到布局，未收到消息时为 `null`。保留 `action`、`annotation`、`annotations`，不在管理器按动作处理业务；`LabelPanel` 监听完整信息，使用其中的全量列表同步状态，各场景可根据动作和当前标注细化业务。
+
+对象模板默认在每个对象的名称和操作按钮下方展开其 `annotations` 列表，逐条展示关联标注 ID；无关联标注时不渲染列表，但保留对象。长 ID 自动换行，列表随对象数据更新，不新增接口或标注操作事件。
+
+LabelPanel 的标注同步业务直接集中在 `syncAnnotationState` 方法中，包含失效关联清理、新标注识别、归属和状态更新，不再拆成对象刷新与对账工具两层。
+
+新对象使用 `src/views/scenario-iframe/utils.ts` 的 `createObjectUuid()` 生成 ID；名称由 `createObjectName(labelName, objects, labelId)` 生成，只统计当前标签下符合 `labelName + 数字` 的对象并取最大数字加一。
+
+平台通过通用事件 `PLATFORM_STATE_SYNC` 单向发送 `{ status: boolean, errorMessage: string, data }`，`data` 由具体面板定义。`ScenarioMessageClient.state` 初始为 `{}`，根据已登记并通过来源校验的 `scenarioPlatformType` 更新 `state[type]`，例如 `state.label`、`state.qc`。每次只替换对应类型的完整状态，其他面板状态保留；未上报的类型没有对应键，同类型多个 iframe 以最后一次合法上报为准。场景保存、提交时按需要读取各面板状态，不需要状态变化回调；不广播收到的状态，不因 `status: false` 丢弃业务错误。非法来源、伪造类型或非法包装不改变缓存。当前标签面板正常变更不代表已完成提交校验。
+
 通用平台是标注数据唯一持久化来源，负责任务相关数据查询、对象属性编辑、质检、保存和提交。场景工作台只维护绘制过程的临时状态，不独立保存业务标注结果。
 
-场景完成一次新增标注后发送 `ANNOTATION_ADD`，载荷至少包含 `annotationId`、`annotationName` 和 `annotation`。场景发生批量操作或需要恢复一致性时发送 `ANNOTATIONS_SYNC`，载荷为完整场景标注快照。
+场景新增、编辑、删除及初始化统一调用 `syncAnnotations` 发送 `ANNOTATIONS_SYNC`，载荷为完整场景标注快照，不再提供单条新增消息。LabelPanel 内部先建立当前标注 ID 集合，遍历展平的 objects 过滤失效标注关联，保留所有对象（包括空对象）和属性，并收集已有关联 ID。未关联的标注按 ID 去重；没有未关联标注则结束，没有激活标签也结束。有激活标签时，将全部未关联标注追加到激活对象；无有效激活对象时创建一个对象，关联这些标注并将 labelKey 设为当前标签 ID。标签切换不重建对象列表，重复全量同步不会重复创建或追加。
 
 ## 路由和权限
 
@@ -78,6 +113,8 @@ messages/
 
 `index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，并通过 scoped slot 向 `index.vue` 提供两类受控数据：事件监听器和入站状态；`index.vue` 再将它们作为 `v-on`、`v-bind` 绑定到具体布局组件。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
 
+插槽参数不自动绑定到布局，必须由上述 `v-bind` 和 `v-on` 显式消费。`messageListeners` 使用原始事件名（如 `state-change`）作为键，不能预先转换为 `onStateChange`，避免 `v-on` 重复添加监听器前缀。
+
 布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站标注、主题国际化上下文和收集请求以明确的布局 props 形式提供，布局可选择接收；不存在的 prop 不得被注入。
 
 ## iframe 注册与通信身份
@@ -111,6 +148,10 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 主题 Store 保留 `setThemeMode(mode)` 的用户偏好持久化行为，并额外提供 `setRuntimeThemeMode(mode)` 供 iframe 上下文临时切换。国际化模块提供 `setLocale(locale)` 统一处理运行时语言和非法语言回退。
 
 ## 消息协议与安全
+
+布局事件在 `ScenarioMessageManager` 发送前使用已有深拷贝工具生成独立业务数据快照，去除嵌套普通对象、数组中的 Vue 响应式代理，避免 `postMessage` 结构化克隆失败。普通发送和回执请求使用同一处理；消息仍须为可结构化克隆的数据，不允许函数或 DOM 节点。
+
+开发环境通信日志分两行：第一行显示 `[scenario-iframe] ${sender} postMessage`，消息 type 使用加粗、背景色及圆角标签，targetOrigin 使用同色边框标签；scenario 使用 Ant Design 默认品牌蓝 `#1677ff`，平台身份（包括 label、qc 等）使用默认成功绿 `#52c41a`。第二行输出原始 message 对象。日志样式仅用于控制台，不依赖页面主题或 DOM；生产环境不输出。
 
 所有消息使用：
 
@@ -181,12 +222,17 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ### 标签面板统一状态
 
-健康场景的 `label-panel` 是标注数据的统一状态容器，向场景同步以下完整结构：
+`LabelPanel` 统一深度监听 `state`，通过 `emitState` 发送状态包装；业务处理方法仅修改状态，不手动通知。同一轮同步修改合并后发送最终状态，避免标注关联处理过程中的中间状态外发。
+
+健康场景的 `label-panel` 是标注数据的统一状态容器，向场景发送统一包装，其中 `data` 为以下完整结构：
 
 ```ts
 {
-  labels: { active: number | null, list: Array<{ id: number; label: string }> },
-  objects: { active: string | number | null, list: Array<{ id: string | number; label: string; annotations: string[]; form: object; labelKey: number }> },
+  labelId: number | null,
+  labels: Array<{ id: number; label: string }>,
+  objectId: string | number | null,
+  objects: Array<{ id: string | number; label: string; annotations: string[]; form: object; labelKey: number }>,
+  annotationId: string | number | null,
   annotations: object[]
 }
 ```

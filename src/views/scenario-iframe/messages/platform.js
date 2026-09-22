@@ -11,7 +11,6 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.type = options.type;
     this.targetWindow = options.targetWindow || window.parent;
     this.targetOrigin = options.targetOrigin || window.location.origin;
-    this.onAnnotationAdd = options.onAnnotationAdd;
     this.onAnnotationsSync = options.onAnnotationsSync;
     this.onContextChange = options.onContextChange;
     this.onMessage = options.onMessage;
@@ -45,7 +44,7 @@ export class PlatformMessageClient extends BaseMessageClient {
       payload,
       receiptId: options.receiptId,
     };
-    logPostMessage(this.type, this.targetOrigin, message, message.target);
+    logPostMessage(this.type, this.targetOrigin, message);
     this.targetWindow.postMessage(message, this.targetOrigin);
     return pending;
   }
@@ -82,8 +81,6 @@ export class PlatformMessageClient extends BaseMessageClient {
     ) {
       return;
     }
-    if (message.type === "ANNOTATION_ADD")
-      this.onAnnotationAdd?.(message.payload);
     if (message.type === "ANNOTATIONS_SYNC")
       this.onAnnotationsSync?.(message.payload);
     if (message.type === "SCENARIO_CONTEXT")

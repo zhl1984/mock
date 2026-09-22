@@ -1,5 +1,5 @@
 import type {
-  ScenarioAnnotation,
+  ScenarioAnnotationsSyncPayload,
   ScenarioContext,
   ScenarioMessage,
   ScenarioMessageEndpoint,
@@ -18,8 +18,7 @@ export interface PlatformMessageClientOptions {
   type: ScenarioPlatformType;
   targetWindow?: Window;
   targetOrigin?: string;
-  onAnnotationAdd?: (annotation: ScenarioAnnotation) => void;
-  onAnnotationsSync?: (payload: { annotations: ScenarioAnnotation[] }) => void;
+  onAnnotationsSync?: (payload: ScenarioAnnotationsSyncPayload) => void;
   onContextChange?: (context: ScenarioContext) => void;
   onMessage?: (message: ScenarioMessage<string>) => void;
 }

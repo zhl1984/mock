@@ -62,7 +62,7 @@ export interface ScenarioLayoutMessageEvent {
 
 /** 场景消息管理器向布局组件提供的入站状态。 */
 export interface ScenarioLayoutMessageProps {
-  annotations: ScenarioAnnotation[];
+  annotationInfo: ScenarioAnnotationsSyncPayload | null;
   taskId?: string;
 }
 
@@ -91,6 +91,16 @@ export interface ScenarioAnnotation {
   annotation: Record<string, unknown>;
 }
 
+/** 场景标注全量同步的业务动作。 */
+export type ScenarioAnnotationSyncAction = "add" | "update" | "delete";
+
+/** 场景发送给平台的标注变更与完整快照。 */
+export interface ScenarioAnnotationsSyncPayload {
+  action: ScenarioAnnotationSyncAction;
+  annotation: ScenarioAnnotation | null;
+  annotations: ScenarioAnnotation[];
+}
+
 /** 场景收集请求的模式。 */
 export type ScenarioCollectMode = "save" | "submit";
 
@@ -109,16 +119,25 @@ export interface ScenarioLabelPanelObject {
   labelKey: number;
 }
 
-/** 标签面板向场景同步的完整状态。 */
+/** 平台单向同步的状态包装；data 的业务类型由发送面板明确指定。 */
+export interface ScenarioAnnotationState<TData = unknown> {
+  status: boolean;
+  errorMessage: string;
+  data: TData;
+}
+
+/** 按已登记平台类型缓存状态；尚未上报的平台没有对应键。 */
+export type ScenarioPlatformStates = Partial<
+  Record<ScenarioPlatformType, ScenarioAnnotationState>
+>;
+
+/** 标签面板状态包装中 data 的完整业务模型。 */
 export interface ScenarioLabelPanelState {
-  labels: {
-    active: number | null;
-    list: ScenarioLabelPanelLabel[];
-  };
-  objects: {
-    active: string | number | null;
-    list: ScenarioLabelPanelObject[];
-  };
+  labelId: number | null;
+  labels: ScenarioLabelPanelLabel[];
+  objectId: string | number | null;
+  objects: ScenarioLabelPanelObject[];
+  annotationId: string | number | null;
   annotations: ScenarioAnnotation[];
 }
 

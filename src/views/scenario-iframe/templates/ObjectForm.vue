@@ -73,6 +73,39 @@
             </a-button>
           </template>
         </span>
+        <!-- 对象只保存标注 ID，直接展示已有关系，不推断标注名称或绘制数据。 -->
+        <ul v-if="item.annotations.length" class="sof-annotations">
+          <li
+            v-for="annotationKey in item.annotations"
+            :key="annotationKey"
+            class="sof-annotation"
+            :class="{
+              'sof-annotation--active': annotationKey === props.annotationId,
+            }"
+            @click.stop="
+              emit('annotation-active', {
+                objectId: item.id,
+                annotationId: annotationKey,
+              })
+            "
+          >
+            {{ annotationKey }}
+            <a-button
+              type="text"
+              size="small"
+              title="删除标注关联"
+              class="sof-annotation-delete"
+              @click.stop="
+                emit('annotation-delete', {
+                  objectId: item.id,
+                  annotationId: annotationKey,
+                })
+              "
+            >
+              <DeleteOutlined />
+            </a-button>
+          </li>
+        </ul>
       </div>
     </div>
   </div>
@@ -95,13 +128,22 @@ const props = withDefaults(
   defineProps<{
     items?: ScenarioLabelPanelObject[];
     active?: string | number | null;
+    annotationId?: string | number | null;
   }>(),
-  { items: () => [], active: null },
+  { items: () => [], active: null, annotationId: null },
 );
 
 const emit = defineEmits<{
   (event: "list-change", value: ScenarioLabelPanelObject[]): void;
   (event: "active-change", value: string | number): void;
+  (
+    event: "annotation-active",
+    value: { objectId: string | number; annotationId: string | number },
+  ): void;
+  (
+    event: "annotation-delete",
+    value: { objectId: string | number; annotationId: string | number },
+  ): void;
   (event: "relate", value: ScenarioLabelPanelObject): void;
   (event: "merge", value: ScenarioLabelPanelObject): void;
   (event: "delete", value: ScenarioLabelPanelObject): void;
@@ -161,6 +203,7 @@ function handleDelete(item: ScenarioLabelPanelObject) {
 
 .sof-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 44px;
@@ -196,5 +239,26 @@ function handleDelete(item: ScenarioLabelPanelObject) {
 .sof-actions {
   display: inline-flex;
   flex-shrink: 0;
+}
+
+.sof-annotations {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.sof-annotation {
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sof-annotation--active {
+  color: #1677ff;
+  font-weight: 600;
+}
+
+.sof-annotation-delete {
+  margin-left: 4px;
 }
 </style>

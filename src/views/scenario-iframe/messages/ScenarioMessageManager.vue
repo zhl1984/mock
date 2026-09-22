@@ -3,21 +3,15 @@
 </template>
 
 <script setup lang="ts">
-import {
-  camelize,
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  toHandlerKey,
-} from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
 import { setLocale } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
+import utils from "@/utils";
 
 import { PlatformMessageClient } from "./platform";
 import type {
-  ScenarioAnnotation,
+  ScenarioAnnotationsSyncPayload,
   ScenarioContext,
   ScenarioLayoutMessageEvent,
   ScenarioLayoutMessageProps,
@@ -31,36 +25,29 @@ interface ScenarioMessageManagerProps {
 }
 
 const props = withDefaults(defineProps<ScenarioMessageManagerProps>(), {
+  taskId: undefined,
   messageEvents: () => ({}),
 });
 
 const themeStore = useThemeStore();
 
-const annotations = ref<ScenarioAnnotation[]>([]);
+const annotationInfo = ref<ScenarioAnnotationsSyncPayload | null>(null);
 
 /** 向布局提供由场景下发消息转换得到的受控状态。 */
 const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
-  annotations: annotations.value,
+  annotationInfo: annotationInfo.value,
   taskId: props.taskId,
 }));
 
 const client = new PlatformMessageClient({
   type: props.platformType,
-  onAnnotationAdd: handleAnnotationAdd,
   onAnnotationsSync: handleAnnotationsSync,
   onContextChange: handleContextChange,
 });
 
-/** 将新标注追加到布局可消费的标注状态。 */
-function handleAnnotationAdd(annotation: ScenarioAnnotation) {
-  annotations.value = [...annotations.value, annotation];
-}
-
-/** 使用场景全量快照替换布局可消费的标注状态。 */
-function handleAnnotationsSync(payload: {
-  annotations?: ScenarioAnnotation[];
-}) {
-  annotations.value = payload.annotations ?? [];
+/** 完整保留动作、当前标注和全量列表，由各场景布局决定如何处理。 */
+function handleAnnotationsSync(payload: ScenarioAnnotationsSyncPayload) {
+  annotationInfo.value = payload;
 }
 
 /** 处理场景统一下发的主题与国际化上下文。 */
@@ -69,13 +56,14 @@ function handleContextChange(value: ScenarioContext) {
   setLocale(value?.locale ?? DEFAULT_LOCALE);
 }
 
-/** 缓存当前保存或提交收集请求，交由布局决定返回的数据。 */
-/** 将布局 emit 的 payload 发送给注册项指定的业务目标。 */
+/** 将布局状态转换为独立数据快照，再发送给注册项指定的业务目标。 */
 function postLayoutEvent(event: ScenarioLayoutMessageEvent, payload: unknown) {
   const options = event.target ? { target: event.target } : undefined;
+  // 浅拷贝及顶层 toRaw 都无法清除嵌套 Proxy；业务对象需深拷贝后才能 postMessage。
+  const snapshot = utils.cloneDeep(payload);
   // 只有显式声明需要回执的业务事件才挂起 Promise。
-  if (event.request) return client.request(event.type, payload, options);
-  return client.post(event.type, payload, options);
+  if (event.request) return client.request(event.type, snapshot, options);
+  return client.post(event.type, snapshot, options);
 }
 
 /** 为注册项声明的布局事件生成 Vue 监听器，未声明事件不参与跨 iframe 通信。 */
@@ -83,7 +71,7 @@ const messageListeners = computed<Record<string, (payload: unknown) => void>>(
   () =>
     Object.fromEntries(
       Object.entries(props.messageEvents).map(([eventName, event]) => [
-        toHandlerKey(camelize(eventName)),
+        eventName,
         (payload: unknown) => postLayoutEvent(event, payload),
       ]),
     ),

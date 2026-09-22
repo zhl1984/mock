@@ -59,18 +59,53 @@ export function createMessageReceiptId(type: string): string {
   return `${type}-${random}`;
 }
 
-/** 开发环境打印实际发送的跨窗口消息，便于核对中继和回执链路。 */
+/** 生成场景对象的稳定唯一 ID，优先使用浏览器原生 UUID。 */
+export function createObjectUuid(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `object-${Math.random().toString(36).slice(2)}`
+  );
+}
+
+/**
+ * 按当前标签名称生成对象名称：只统计该标签下符合「标签名+数字」的对象，取最大序号加一。
+ * 没有匹配对象时从 1 开始，标签名称中的正则特殊字符会按普通文本处理。
+ */
+export function createObjectName(
+  labelName: string,
+  objects: Array<{ label: string; labelKey: number }>,
+  labelId: number,
+): string {
+  const escapedLabel = labelName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${escapedLabel}(\\d+)$`);
+  const max = objects.reduce((highest, object) => {
+    if (object.labelKey !== labelId) return highest;
+    const match = object.label.match(pattern);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  return `${labelName}${max + 1}`;
+}
+
+/** 开发环境分两行打印消息：首行以 Ant Design 默认品牌色区分来源，次行保留原始对象。 */
 export function logPostMessage(
   sender: string,
   targetOrigin: string,
   message: unknown,
-  targetType?: string,
 ): void {
   if (!import.meta.env.DEV) return;
-  console.info("[scenario-iframe] postMessage", {
+  // 通信客户端也用于独立场景，不依赖平台 DOM 主题变量或引入 UI 组件库。
+  const color = sender === "scenario" ? "#1677ff" : "#52c41a";
+  const type =
+    message !== null && typeof message === "object" && "type" in message
+      ? String(message.type ?? "")
+      : "";
+  // 动态文本通过 %s 传入，避免消息类型或地址中的 % 被解释成格式占位符。
+  console.info(
+    "%c%s%c[scenario-iframe] %s postMessage ",
+    `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 4px 0 0 4px; background-color: ${color}; color: #fff;`,
+    type,
+    `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 0 4px 4px 0; color: ${color};`,
     sender,
-    targetOrigin,
-    targetType,
-    message,
-  });
+  );
+  console.info(message);
 }

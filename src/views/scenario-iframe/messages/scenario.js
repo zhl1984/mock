@@ -18,6 +18,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.iframes = new Map();
     this.onRemove = options.onAnnotationsRemove;
     this.onActivate = options.onAnnotationActive;
+    /** @type {import("../type").ScenarioPlatformStates} 未收到消息的平台不创建状态项。 */
+    this.state = {};
     this.context = { theme: "light", locale: "zh-CN", ...options.context };
   }
 
@@ -52,19 +54,9 @@ export class ScenarioMessageClient extends BaseMessageClient {
     element.remove();
   }
 
-  /** 广播新增加的场景标注。 */
-  addAnnotation(annotation) {
-    this.post("ANNOTATION_ADD", annotation);
-  }
-
-  /** 广播完整场景标注快照。 */
-  syncAnnotations(annotations) {
-    this.post("ANNOTATIONS_SYNC", { annotations });
-  }
-
-  /** 广播标签面板统一状态快照。 */
-  syncLabelPanelState(state) {
-    this.post("LABEL_PANEL_STATE_SYNC", state);
+  /** 广播标注变更动作及完整场景标注快照。 */
+  syncAnnotations(payload) {
+    this.post("ANNOTATIONS_SYNC", payload);
   }
 
   /** 更新并广播场景主题和语言上下文。 */
@@ -106,7 +98,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     return pending;
   }
 
-  /** 处理中继平台消息，或处理平台发往场景的删除/激活通知。 */
+  /** 处理中继平台消息，或处理平台发往场景的删除、激活及状态通知。 */
   handleMessage(event) {
     const sender = this.findPlatformSource(event);
     const message = event.data;
@@ -137,6 +129,21 @@ export class ScenarioMessageClient extends BaseMessageClient {
     if (message.type === "ANNOTATION_ACTIVATE") {
       this.onActivate?.(message.payload?.annotationId);
     }
+    if (message.type === "PLATFORM_STATE_SYNC") {
+      const state = message.payload;
+      // 只接受统一包装；错误状态同样需要交给场景用于保存/提交提示。
+      if (
+        !state ||
+        Array.isArray(state) ||
+        typeof state.status !== "boolean" ||
+        typeof state.errorMessage !== "string" ||
+        !Object.prototype.hasOwnProperty.call(state, "data")
+      )
+        return;
+      // 使用已登记并校验过的业务类型，同类型更新不覆盖其他面板状态。
+      this.state[sender.type] = state;
+      // 仅缓存状态，供保存和提交读取；不回发平台，避免状态同步形成循环。
+    }
   }
 
   /** 按消息目标筛选平台 iframe，并排除中继发送者。 */
@@ -150,8 +157,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
 
   /** 向筛选后的平台 iframe 发送同一条协议消息。 */
   sendToRecipients(message, recipients) {
-    recipients.forEach(({ element, type }) => {
-      logPostMessage("scenario", window.location.origin, message, type);
+    recipients.forEach(({ element }) => {
+      logPostMessage("scenario", window.location.origin, message);
       element.contentWindow?.postMessage(message, window.location.origin);
     });
   }
@@ -173,6 +180,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
 
   /** 查找并校验已登记的平台消息来源。 */
   findPlatformSource(event) {
+    // 当前客户端固定同源发送，接收也必须验证 origin，避免 iframe 导航后伪造状态。
+    if (event.origin !== window.location.origin) return undefined;
     for (const iframe of this.iframes.values()) {
       if (event.source === iframe.element.contentWindow) return iframe;
     }
