@@ -159,9 +159,104 @@ function handleLabelActiveChange(active: number) {
 }
 
 /**
- * 同步标注业务状态：保留空对象和属性，清理失效关联，将新标注挂到激活对象或新对象。
+ * 按动作同步标注；只有 add 分配对象，避免编辑和激活重新关联已解除的标注。
  */
-function syncAnnotationState() {
+function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
+  if (info.action === "sync") {
+    // 全量对账只保留快照中的数据与关联，不把历史未关联标注重新分配给对象。
+    const ids = new Set(info.annotations.map((item) => item.annotationId));
+    const objects = state.value.objects.map((item) => ({
+      ...item,
+      annotations: item.annotations.filter((id) => ids.has(String(id))),
+    }));
+    state.value = {
+      ...state.value,
+      annotations: info.annotations,
+      objects,
+      annotationId:
+        state.value.annotationId !== null &&
+        ids.has(String(state.value.annotationId))
+          ? state.value.annotationId
+          : null,
+      objectId: objects.some((item) => item.id === state.value.objectId)
+        ? state.value.objectId
+        : null,
+      labelId: state.value.labels.some(
+        (item) => item.id === state.value.labelId,
+      )
+        ? state.value.labelId
+        : null,
+    };
+    return;
+  }
+  const currentId = info.annotation.annotationId;
+  // 单条动作以本地 state 为基准；可选全量字段不覆盖本次动作之外的数据。
+  if (info.action === "add") {
+    state.value.annotations = [
+      ...state.value.annotations.filter(
+        (item) => item.annotationId !== currentId,
+      ),
+      info.annotation,
+    ];
+  } else if (info.action === "update") {
+    state.value.annotations = state.value.annotations.map((item) =>
+      item.annotationId === currentId ? info.annotation : item,
+    );
+  } else if (info.action === "delete") {
+    state.value.annotations = state.value.annotations.filter(
+      (item) => item.annotationId !== currentId,
+    );
+  }
+  switch (info.action) {
+    case "active": {
+      // 空标注表示取消激活；未知 ID 不产生虚假的选中状态。
+      const id = info.annotation?.annotationId;
+      const annotationId = state.value.annotations.some(
+        (item) => item.annotationId === id,
+      )
+        ? (id ?? null)
+        : null;
+      const object =
+        annotationId === null
+          ? undefined
+          : state.value.objects.find((item) =>
+              item.annotations.some((id) => String(id) === annotationId),
+            );
+      state.value = {
+        ...state.value,
+        annotationId,
+        objectId: object?.id ?? null,
+        labelId: object?.labelKey ?? state.value.labelId,
+      };
+      return;
+    }
+    case "update":
+      // 编辑只替换数据，不改变用户维护的对象关联、属性和选中状态。
+      return;
+    case "delete": {
+      const ids = new Set(
+        state.value.annotations.map((item) => item.annotationId),
+      );
+      state.value = {
+        ...state.value,
+        objects: state.value.objects.map((item) => ({
+          ...item,
+          annotations: item.annotations.filter((id) => ids.has(String(id))),
+        })),
+        annotationId:
+          state.value.annotationId !== null &&
+          ids.has(String(state.value.annotationId))
+            ? state.value.annotationId
+            : null,
+      };
+      return;
+    }
+    case "add":
+      // 新增沿用全量去重规则，重复投递不会生成重复对象或关系。
+      break;
+    default:
+      return;
+  }
   const labelId = state.value.labelId;
   const { annotations, objects } = state.value;
   const annotationIds = new Set(annotations.map((item) => item.annotationId));
@@ -178,6 +273,7 @@ function syncAnnotationState() {
   // 先写入清理结果，后续业务条件不满足时仍保留失效关联的清理。
   state.value = { ...state.value, objects: list };
   const newAnnotations = annotations.filter((item) => {
+    if (item.annotationId !== currentId) return false;
     // 以对象已有关系为准，而不是上一份标注快照；同时排除本批次重复 ID。
     if (knownIds.has(item.annotationId)) return false;
     knownIds.add(item.annotationId);
@@ -221,7 +317,7 @@ function handleObjectListChange(list: ScenarioLabelPanelObject[]) {
 }
 
 /** 接收对象组件的激活变化。 */
-function handleObjectActiveChange(active: string | number) {
+function handleObjectActiveChange(active: string | number | null) {
   state.value = { ...state.value, objectId: active };
 }
 
@@ -277,9 +373,8 @@ function handlePropertyChange(properties: Record<string, unknown>) {
 watch(
   () => props.annotationInfo,
   (info) => {
-    // 全量同步只对账关联，不重建用户已编辑的对象属性和合并关系。
-    state.value = { ...state.value, annotations: info?.annotations ?? [] };
-    syncAnnotationState();
+    // 未收到消息不执行业务动作；保留完整载荷供当前场景分发处理。
+    if (info) syncAnnotationState(info);
   },
   { deep: true },
 );

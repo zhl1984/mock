@@ -37,6 +37,45 @@ afterEach(() => {
 });
 
 describe("ScenarioMessageClient annotation state", () => {
+  it("initializes context through URL and uses messages only for later changes", () => {
+    const client = new ScenarioMessageClient();
+    clients.push(client);
+    const sendContext = vi.spyOn(client, "sendContext");
+    const iframe = client.createIframe(location.href, { type: "label" });
+    const post = vi.spyOn(iframe.contentWindow!, "postMessage");
+    expect(post).not.toHaveBeenCalled();
+    iframe.dispatchEvent(new Event("load"));
+    expect(sendContext).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(new URL(iframe.src).searchParams.get("theme")).toBe("light");
+    expect(new URL(iframe.src).searchParams.get("locale")).toBe("zh-CN");
+    client.setContext({ theme: "dark", locale: "en-US" });
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "SCENARIO_CONTEXT" }),
+      location.origin,
+    );
+  });
+
+  it("preserves explicit URL context and fills only missing parameters", () => {
+    const client = new ScenarioMessageClient();
+    clients.push(client);
+    client.setContext({ theme: "dark", locale: "en-US" });
+    const iframe = client.createIframe(
+      "/panel?theme=light&layoutId=label-panel#details",
+      { type: "label" },
+    );
+    const url = new URL(iframe.src);
+    expect(url.searchParams.get("theme")).toBe("light");
+    expect(url.searchParams.get("locale")).toBe("en-US");
+    expect(url.searchParams.get("layoutId")).toBe("label-panel");
+    expect(url.hash).toBe("#details");
+    const explicit = client.createIframe("/panel?locale=zh-CN", {
+      type: "label",
+    });
+    expect(new URL(explicit.src).searchParams.get("theme")).toBe("dark");
+    expect(new URL(explicit.src).searchParams.get("locale")).toBe("zh-CN");
+  });
+
   it("starts empty and stores state without broadcasting it", () => {
     const { client, dispatch, post } = setup();
     expect(client.state).toEqual({});

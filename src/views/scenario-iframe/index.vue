@@ -26,6 +26,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
+import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
+import { useThemeStore } from "@/stores/theme";
+import { setLocale } from "@/locales";
 
 import { getScenarioLayout } from "./layouts";
 import { SCENARIO_MISSING_PARAMS_MESSAGE } from "./config";
@@ -49,6 +52,14 @@ interface ScenarioPanelState {
 }
 
 const route = useRoute();
+// 仅初始化时读取 URL；后续 setContext 消息更新不能被初始参数覆盖。
+const themeStore = useThemeStore();
+themeStore.setRuntimeThemeMode(
+  typeof route.query.theme === "string" ? route.query.theme : DEFAULT_THEME,
+);
+setLocale(
+  typeof route.query.locale === "string" ? route.query.locale : DEFAULT_LOCALE,
+);
 const params = computed(() => route.params as ScenarioRouteParams);
 const layoutId = computed(() => {
   const value = route.query.layoutId;

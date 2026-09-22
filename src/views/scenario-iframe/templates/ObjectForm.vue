@@ -135,7 +135,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (event: "list-change", value: ScenarioLabelPanelObject[]): void;
-  (event: "active-change", value: string | number): void;
+  (event: "active-change", value: string | number | null): void;
   (
     event: "annotation-active",
     value: { objectId: string | number; annotationId: string | number },
@@ -152,9 +152,9 @@ const emit = defineEmits<{
 const editingId = ref<string | number | null>(null);
 const editingName = ref("");
 
-/** 激活当前对象并通知面板切换属性表单。 */
+/** 切换对象激活状态；再次点击当前对象允许取消选择。 */
 function handleActiveChange(id: string | number) {
-  emit("active-change", id);
+  emit("active-change", props.active === id ? null : id);
 }
 
 /** 进入当前对象的重命名编辑态。 */
@@ -185,7 +185,8 @@ function handleDelete(item: ScenarioLabelPanelObject) {
   const list = props.items.filter((current) => current.id !== item.id);
   emit("list-change", list);
   emit("delete", item);
-  if (props.active === item.id && list[0]) emit("active-change", list[0].id);
+  // 删除激活对象仅清空选择，不强制激活其他对象，包括列表变空的情况。
+  if (props.active === item.id) emit("active-change", null);
 }
 </script>
 

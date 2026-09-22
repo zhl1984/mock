@@ -6,12 +6,26 @@
     <title>场景通信 Demo</title>
     <style>
       /* 视口高度沿 flex 布局传递，滚动限制在内容模块内部。 */
+      :root {
+        color-scheme: light;
+        --sd-background: #fff;
+        --sd-text: #1f1f1f;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --sd-background: #141414;
+        --sd-text: #e8e8e8;
+      }
+
       * {
         box-sizing: border-box;
       }
 
       html,
       body {
+        background: var(--sd-background);
+        color: var(--sd-text);
         height: 100%;
         overflow: hidden;
       }
@@ -124,7 +138,7 @@
         <div class="sd-controls">
           <header class="sd-toolbar">
             <h2>场景标注</h2>
-            <button id="theme" type="button">切换主题（当前：浅色）</button>
+            <button id="theme" type="button">切换主题</button>
             <button id="draft" type="button">暂存</button>
             <button id="save" type="button">保存</button>
             <button id="qc" type="button">质检</button>
@@ -267,9 +281,14 @@
       /** 切换平台主题并广播上下文，新创建的 iframe 同样沿用当前主题。 */
       function handleThemeToggle() {
         const theme = client.context.theme === "dark" ? "light" : "dark";
+        applyDemoTheme(theme);
+        persistSession();
+      }
+
+      /** 统一恢复或切换宿主主题、按钮文字和平台上下文，保持三者一致。 */
+      function applyDemoTheme(theme) {
         client.setTheme(theme);
-        document.getElementById("theme").textContent =
-          `切换主题（当前：${theme === "dark" ? "深色" : "浅色"}）`;
+        document.documentElement.dataset.theme = theme;
       }
 
       /** 加载按钮：校验字段 → 生成同源 URL → 清理旧窗口 → 按布局登记平台身份。 */
@@ -347,26 +366,29 @@
         report(action);
       }
 
-      /** 单选仅更新场景状态；当前平台没有入站激活协议，不虚构消息。 */
+      /** 单选更新场景状态，并通知平台定位标注所属对象。 */
       function handleAnnotationSelect(id) {
-        if (!annotations.some((item) => item.annotationId === id)) return;
+        const annotation = annotations.find((item) => item.annotationId === id);
+        if (!annotation) return;
         activeId = id;
+        client.syncAnnotations({ action: "active", annotation, annotations });
         render();
         report("选中标注");
       }
 
       /** 删除后同步完整列表，同时清理失效选中项及正在编辑的记录。 */
       function handleAnnotationRemove(ids) {
+        const removed = annotations.filter((item) =>
+          ids.includes(item.annotationId),
+        );
         annotations = annotations.filter(
           (item) => !ids.includes(item.annotationId),
         );
         if (ids.includes(activeId)) activeId = null;
         if (ids.includes(editingId)) closeEditor();
-        client.syncAnnotations({
-          action: "delete",
-          annotation: null,
-          annotations,
-        });
+        removed.forEach((annotation) =>
+          client.syncAnnotations({ action: "delete", annotation }),
+        );
         render();
         report("删除标注");
       }
@@ -474,7 +496,7 @@
         document.getElementById("connection").closest("details").open = true;
       }
 
-      /** 只保存连接 URL 参数；标注列表和平台状态不写入 session。 */
+      /** 保存连接参数与主题；标注列表和平台状态不写入 session。 */
       function persistSession() {
         if (restoringSession) return;
         const connection = Object.fromEntries(
@@ -484,6 +506,7 @@
           sessionStorage.setItem(
             sessionKey,
             JSON.stringify({
+              theme: client.context.theme,
               connection,
               url: document.getElementById("platform-url").value,
             }),
@@ -502,6 +525,8 @@
           const raw = sessionStorage.getItem(sessionKey);
           if (!raw) return;
           const cached = JSON.parse(raw);
+          // 主题不依赖连接完整性；未填写任务、样本时同样可以恢复。
+          applyDemoTheme(cached?.theme === "dark" ? "dark" : "light");
           const connection = cached?.connection;
           // 只校验连接参数，避免旧版本缓存中的标注数据影响当前初始化。
           if (
@@ -509,8 +534,6 @@
             !connectionFields.every(
               (id) => typeof connection[id] === "string",
             ) ||
-            !connection["task-id"].trim() ||
-            !connection["item-id"].trim() ||
             !Object.hasOwn(layoutOptions, connection["scenario-type"]) ||
             !layoutOptions[connection["scenario-type"]].includes(
               connection["layout-id"],
@@ -525,7 +548,9 @@
           for (const id of connectionFields)
             document.getElementById(id).value = connection[id];
           handleConnectionChange();
-          shouldAutoLoad = true;
+          shouldAutoLoad = Boolean(
+            connection["task-id"].trim() && connection["item-id"].trim(),
+          );
         } catch {
           document.getElementById("session-status").textContent =
             "session 恢复失败，使用初始数据。";

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import LabelPanel from "./LabelPanel.vue";
 import type {
   ScenarioAnnotationState,
+  ScenarioAnnotationsSyncPayload,
   ScenarioLabelPanelState,
 } from "../../type";
 
@@ -44,6 +45,63 @@ vi.mock("../../templates", () => ({
 vi.mock("../api", () => ({ getScenarioLabelListApi: vi.fn() }));
 
 describe("LabelPanel state notification", () => {
+  it("separates update, active and delete from object allocation", async () => {
+    const a = { annotationId: "a", annotationName: "a", annotation: {} };
+    const b = { annotationId: "b", annotationName: "b", annotation: {} };
+    const info = ref<ScenarioAnnotationsSyncPayload | null>(null);
+    const received: ScenarioAnnotationState<ScenarioLabelPanelState>[] = [];
+    const container = document.createElement("div");
+    const app = createApp(() =>
+      h(LabelPanel, {
+        annotationInfo: info.value,
+        onStateChange: (state) => received.push(state),
+      }),
+    );
+    app.mount(container);
+    try {
+      container.querySelector<HTMLButtonElement>('[data-label="1"]')!.click();
+      info.value = { action: "add", annotation: a, annotations: [a] };
+      await nextTick();
+      const object = received.at(-1)!.data.objects[0]!;
+      info.value = { action: "sync", annotations: [a, b] };
+      await nextTick();
+      info.value = { action: "update", annotation: b };
+      await nextTick();
+      expect(received.at(-1)!.data.objects).toEqual([object]);
+      container.querySelector<HTMLButtonElement>('[data-label="2"]')!.click();
+      info.value = { action: "active", annotation: a, annotations: [a, b] };
+      await nextTick();
+      expect(received.at(-1)!.data).toMatchObject({
+        labelId: 1,
+        objectId: object.id,
+        annotationId: "a",
+      });
+      info.value = { action: "delete", annotation: a, annotations: [b] };
+      await nextTick();
+      expect(received.at(-1)!.data).toMatchObject({
+        annotationId: null,
+        objects: [{ ...object, annotations: [] }],
+      });
+      info.value = { action: "active", annotation: b, annotations: [b] };
+      await nextTick();
+      expect(received.at(-1)!.data).toMatchObject({
+        annotationId: "b",
+        objectId: null,
+        objects: [{ ...object, annotations: [] }],
+      });
+      // 全量空快照移除旧标注和选中项，但保留对象及其属性。
+      info.value = { action: "sync", annotations: [] };
+      await nextTick();
+      expect(received.at(-1)!.data).toMatchObject({
+        annotations: [],
+        annotationId: null,
+        objectId: null,
+        objects: [{ ...object, annotations: [] }],
+      });
+    } finally {
+      app.unmount();
+    }
+  });
   it("retains empty objects and attaches only unlinked annotations to the active object", async () => {
     const received: ScenarioAnnotationState<ScenarioLabelPanelState>[] = [];
     const annotations = ref([
@@ -57,8 +115,12 @@ describe("LabelPanel state notification", () => {
     const app = createApp(() =>
       h(LabelPanel, {
         annotationInfo: {
-          action: "update",
-          annotation: null,
+          ...(annotations.value.length
+            ? {
+                action: "add" as const,
+                annotation: annotations.value[annotations.value.length - 1]!,
+              }
+            : { action: "sync" as const }),
           annotations: annotations.value,
         },
         onStateChange,
@@ -128,8 +190,7 @@ describe("LabelPanel state notification", () => {
     const root = createApp(() =>
       h(LabelPanel, {
         annotationInfo: {
-          action: "update",
-          annotation: null,
+          action: "sync",
           annotations: annotations.value,
         },
         onStateChange,

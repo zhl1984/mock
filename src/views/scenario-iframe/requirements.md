@@ -2,9 +2,11 @@
 
 ## 本地 ScenarioDemo
 
+- 主题按钮同时更新 Demo 根页面背景、文字及原生控件的明暗主题。session 除连接参数外保存 `theme`，主题独立于连接字段恢复（任务、样本为空也可恢复），非法或缺失主题回退浅色；恢复主题早于自动创建 iframe。标注数据仍不缓存。
+
 - Demo 占满当前视口，页面整体不滚动；左右模块使用剩余高度，标注表格和平台 iframe 填满各自控制区下方的空间。表格、平台内容及展开的配置/编辑区域内部允许滚动，较小视口下不将页面撑高。
 
-- “切换主题”按钮位于左侧场景操作区，由场景在 light/dark 之间切换，通过 `client.setTheme()` 广播给平台 iframe；嵌入面板只接收主题，不提供主题切换入口。按钮显示当前主题，后续加载面板沿用当前上下文，不重置为浅色。此按钮用于测试平台主题通信，Demo 本身保留原生样式。
+- “切换主题”按钮位于左侧场景操作区，由场景在 light/dark 之间切换，通过 `client.setTheme()` 广播给平台 iframe；嵌入面板只接收主题，不提供主题切换入口。按钮显示当前主题，后续加载面板沿用当前上下文，不重置为浅色。此按钮用于测试平台主题通信，Demo 原生控件随宿主主题切换。
 
 - 场景接入流程在同目录的 `场景接入通讯.md` 中由用户逐步规划，面向其他场景开发者说明初始化和事件处理；不在 Demo 增加占位 script，不预设流程实现。
 
@@ -12,7 +14,7 @@
 
 - 不提供“返回标注面板”快捷按钮；需要重新打开标注面板时，通过右侧布局选择和“加载平台”操作完成。
 
-- 首次进入时 taskId、itemId 为空。使用当前标签页的 sessionStorage（`scenario-demo:v1`）只缓存连接表单字段及生成的 URL；标注列表、选中标注和平台最近状态不写入 session。刷新后恢复有效 URL 参数并自动加载 iframe，标注列表从当前页面初始状态开始。未确认的编辑表单不缓存；缓存损坏时回退初始状态并在页面提示，存储不可用时继续支持内存调试。
+- 首次进入时 taskId、itemId 为空。使用当前标签页的 sessionStorage（`scenario-demo:v1`）只缓存主题、连接表单字段及生成的 URL；标注列表、选中标注和平台最近状态不写入 session。刷新后恢复有效 URL 参数并自动加载 iframe，标注列表从当前页面初始状态开始。未确认的编辑表单不缓存；缓存损坏时回退初始状态并在页面提示，存储不可用时继续支持内存调试。
 
 - Demo 同时作为其他开发者的接入示例，脚本仅分为两个职责区域：“Scenario 场景流程”包含场景状态、标注增删改选、保存/质检入口、iframe 创建及消息收发、数据快照；“Demo 辅助功能”包含 session 缓存、连接表单联动、DOM 渲染、编辑表单与事件绑定初始化。辅助功能不是平台接入协议的一部分，开发者可独立阅读场景流程了解通信方法和数据结构。
 - 内存快照包含场景 `annotations`、`activeId` 和从 `client.state` 读取的 `platformState`，后者按平台类型保存 `{ status, errorMessage, data }`，初始为 `{}`。暂存/保存只更新页面提示及连接参数缓存，不将业务状态写入 session，不主动收集或提交后端。
@@ -30,6 +32,12 @@
 场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
 
 ## 数据职责
+
+`ScenarioAnnotationsSyncPayload` 按动作约束字段：`sync` 必须提供 `annotations`，`annotation` 可省略；`add/update/delete/active` 必须提供单条 `annotation`，`annotations` 可省略。单条动作基于现有 state 增删改选；只有 `sync` 整体对账列表、清理过期关联和无效激活 ID，保留空对象与属性，不为未关联标注创建对象。
+
+标注同步按 `action` 分发：`add` 去重并为未关联标注分配对象；`update` 只更新完整标注数据，保留对象关系和属性；`delete` 根据全量列表清理失效关联及失效选中标注，保留空对象且不重新分配；`active` 更新选中标注及所属对象、标签，不创建对象。激活未关联标注时清空对象选择，空或无效标注清空标注与对象选择。Demo 行选择发送 `active`。
+
+对象允许不选中：再次点击当前对象发送 `active-change(null)` 取消激活。删除当前对象时清空激活 ID，不自动选择其他对象；删除非激活对象保持原选择，删除最后一个对象后同样保持空选择。
 
 `ScenarioMessageManager` 将 `ANNOTATIONS_SYNC` 的完整载荷保存为 `annotationInfo`，整体替换并作为同名 prop 透传到布局，未收到消息时为 `null`。保留 `action`、`annotation`、`annotations`，不在管理器按动作处理业务；`LabelPanel` 监听完整信息，使用其中的全量列表同步状态，各场景可根据动作和当前标注细化业务。
 
@@ -135,7 +143,9 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 主题和国际化上下文
 
-场景维护统一的 `{ theme, locale }` 上下文，其中 `theme` 为 `light` 或 `dark`，`locale` 为语言标识。场景使用 `setContext()`、`setTheme()` 或 `setLocale()` 更新上下文，并通过 `SCENARIO_CONTEXT` 广播给全部已登记平台 iframe；新创建 iframe 后也必须立即收到当前上下文。
+初始上下文通过 URL 的 `theme`、`locale` query 参数传递。`createIframe` 仅为缺失参数补入当前 context，保留显式参数及其他 URL 内容，不在创建或 load 时发送上下文消息。入口 `index.vue` 在初始化时读取参数并设置运行时主题和语言，缺失、非法或重复参数回退项目默认值，不写入用户持久偏好。后续变化通过 `setContext` 消息处理，入口不重复用 URL 覆盖消息更新。
+
+场景维护统一的 `{ theme, locale }` 上下文，其中 `theme` 为 `light` 或 `dark`，`locale` 为语言标识。场景使用 `setContext()`、`setTheme()` 或 `setLocale()` 更新上下文，并通过 `SCENARIO_CONTEXT` 广播给全部已登记平台 iframe；新 iframe 通过 URL 获得初始上下文。
 
 平台 iframe 不读取场景的 DOM、Pinia 或本地主题状态。`PlatformMessageClient` 收到 `SCENARIO_CONTEXT` 后调用 `onContextChange(context)`，由 `ScenarioMessageManager` 统一应用主题 class、组件主题令牌和 i18n locale。
 

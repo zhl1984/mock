@@ -92,14 +92,25 @@ export interface ScenarioAnnotation {
 }
 
 /** 场景标注全量同步的业务动作。 */
-export type ScenarioAnnotationSyncAction = "add" | "update" | "delete";
+export type ScenarioAnnotationSyncAction =
+  | "add"
+  | "update"
+  | "delete"
+  | "active"
+  | "sync";
 
 /** 场景发送给平台的标注变更与完整快照。 */
-export interface ScenarioAnnotationsSyncPayload {
-  action: ScenarioAnnotationSyncAction;
-  annotation: ScenarioAnnotation | null;
-  annotations: ScenarioAnnotation[];
-}
+export type ScenarioAnnotationsSyncPayload =
+  | {
+      action: "sync";
+      annotations: ScenarioAnnotation[];
+      annotation?: ScenarioAnnotation;
+    }
+  | {
+      action: Exclude<ScenarioAnnotationSyncAction, "sync">;
+      annotation: ScenarioAnnotation;
+      annotations?: ScenarioAnnotation[];
+    };
 
 /** 场景收集请求的模式。 */
 export type ScenarioCollectMode = "save" | "submit";

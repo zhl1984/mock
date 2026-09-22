@@ -30,13 +30,18 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.iframes.clear();
   }
 
-  /** 创建并登记平台 iframe，同时标记平台类型并下发当前上下文。 */
+  /** 创建并登记平台 iframe，使用 URL 补齐初始上下文，不依赖消息就绪时机。 */
   createIframe(src, options = {}) {
     if (!PLATFORM_TYPES.has(options.type)) {
       throw new Error(`Unsupported platform iframe type: ${options.type}`);
     }
     const element = document.createElement("iframe");
     const url = new URL(src, window.location.href);
+    // 显式 URL 参数优先；仅补齐缺失项，后续上下文变化仍走 setContext。
+    if (!url.searchParams.has("theme"))
+      url.searchParams.set("theme", this.context.theme);
+    if (!url.searchParams.has("locale"))
+      url.searchParams.set("locale", this.context.locale);
     element.src = url.toString();
     element.dataset.scenarioPlatform = "true";
     element.dataset.scenarioPlatformType = options.type;
@@ -44,7 +49,6 @@ export class ScenarioMessageClient extends BaseMessageClient {
     if (options.className) element.className = options.className;
     (options.container || document.body).appendChild(element);
     this.iframes.set(element, { element, type: options.type });
-    this.sendContext([{ element, type: options.type }]);
     return element;
   }
 
