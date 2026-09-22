@@ -37,7 +37,7 @@ const metrics: Metric[] = [
   { key: "modelTargetRate", icon: TrophyFilled },
 ];
 /** 指定演示账号固定展示 SALT 比例，不跟随接口实时值。 */
-const STATIC_SALT_USER_IDS = new Set([98, 99]);
+const STATIC_SALT_USER_IDS = new Set([98, 99, 6]);
 const STATIC_SALT_RATES: Record<MetricKey, string> = {
   manualSavingRate: "85.3%",
   cycleReductionRate: "73.2%",
