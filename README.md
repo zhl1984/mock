@@ -35,6 +35,8 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 
 ## 本地开发
 
+场景通信 SDK 以固定文件名 IIFE 文件发布，外部通过普通 `<script>` 引入。接入方法见 [场景接入通讯](src/views/scenario-iframe/场景接入通讯.md)。
+
 ```bash
 yarn install
 yarn dev

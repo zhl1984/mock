@@ -31,6 +31,8 @@
 
 ## 功能目标
 
+场景通信 SDK 使用固定文件名 IIFE 文件，外部通过普通 `<script src="/sdk/scenario-client.js">` 引入，并从 `window.ScenarioSDK.ScenarioMessageClient` 获取客户端。SDK 不依赖应用 hash chunk；Demo 和接入文档均使用该全局方式。
+
 场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
 
 ## 数据职责

@@ -235,8 +235,9 @@
         <div id="platform"></div>
       </section>
     </main>
-    <script type="module">
-      import { ScenarioMessageClient } from "./messages/scenario.js";
+    <script src="/dist/sdk/scenario-client.js"></script>
+    <script>
+      const { ScenarioMessageClient } = window.ScenarioSDK;
 
       // ==================== 1. Scenario 场景流程 ====================
       /** @typedef {{ annotationId: string, annotationType: string, annotationName: string, annotation: Record<string, unknown> }} Annotation */

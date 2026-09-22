@@ -1,0 +1,27 @@
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vite";
+
+// 由统一 build 在应用构建后执行，SDK 随应用一起发布，不复制平台 public 资源。
+export default defineConfig({
+  publicDir: false,
+  build: {
+    outDir: "dist/sdk",
+    // 保留前一步应用构建产物，SDK 固定文件名仅覆盖自己的输出。
+    emptyOutDir: false,
+    target: "es2020",
+    sourcemap: true,
+    lib: {
+      entry: fileURLToPath(
+        new URL(
+          "./src/views/scenario-iframe/messages/scenario.js",
+          import.meta.url,
+        ),
+      ),
+      name: "ScenarioSDK",
+      formats: ["iife", "es"],
+      // 外部引用固定路径，不依赖应用 hash chunk；ES 产物供模块化场景使用。
+      fileName: (format) =>
+        format === "iife" ? "scenario-client.js" : "scenario-client.es.js",
+    },
+  },
+});
