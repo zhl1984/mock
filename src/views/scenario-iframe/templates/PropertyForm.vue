@@ -1,6 +1,10 @@
 <template>
   <div class="scenario-property-form">
-    <a-form layout="vertical">
+    <a-empty
+      v-if="values == null"
+      :description="$t('scenarioPropertyForm.noActiveObject')"
+    />
+    <a-form v-else layout="vertical">
       <a-form-item
         v-for="attribute in attributes"
         :key="attribute.attributeId"
@@ -72,9 +76,9 @@ import type { ScenarioTaskLabelAttribute } from "../layouts/api";
 const props = withDefaults(
   defineProps<{
     attributes?: ScenarioTaskLabelAttribute[];
-    values?: Record<string, unknown>;
+    values?: Record<string, unknown> | null;
   }>(),
-  { attributes: () => [], values: () => ({}) },
+  { attributes: () => [], values: null },
 );
 
 const emit = defineEmits<{
@@ -89,6 +93,8 @@ watch(
   () => props.values,
   (values) => {
     Object.keys(formValues).forEach((key) => delete formValues[key]);
+    // 对象变更或取消选中后，不保留上一个对象的校验提示。
+    Object.keys(errors).forEach((key) => delete errors[Number(key)]);
     Object.assign(formValues, values ?? {});
   },
   { deep: true, immediate: true },

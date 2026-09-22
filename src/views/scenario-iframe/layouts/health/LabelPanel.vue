@@ -56,6 +56,10 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (
+    event: "annotation-activate",
+    value: { annotationId: string | number | null },
+  ): void;
+  (
     event: "state-change",
     value: ScenarioAnnotationState<ScenarioLabelPanelState>,
   ): void;
@@ -97,9 +101,9 @@ const activeLabelAttributes = computed<ScenarioTaskLabelAttribute[]>(() => {
 });
 
 /** 获取当前对象已保存的属性值，切换对象时动态表单据此回显。 */
-const activeObjectForm = computed<Record<string, unknown>>(() => {
+const activeObjectForm = computed<Record<string, unknown> | null>(() => {
   const active = state.value.objectId;
-  return state.value.objects.find((item) => item.id === active)?.form ?? {};
+  return state.value.objects.find((item) => item.id === active)?.form ?? null;
 });
 
 /** 从路由参数中提取单值字符串，兼容 Vue Router 的数组参数。 */
@@ -144,6 +148,12 @@ function emitState() {
 
 // 深度监听覆盖嵌套属性变化，默认批量调度只发送本轮业务处理完成后的状态。
 watch(state, emitState, { deep: true });
+
+// 对象切换、标注点击及删除引起的选中变化统一通知场景，null 同步取消激活。
+watch(
+  () => state.value.annotationId,
+  (annotationId) => emit("annotation-activate", { annotationId }),
+);
 
 /** 更新标签列表，并清理已不存在的激活标签。 */
 function handleLabelListChange(list: ScenarioLabelPanelLabel[]) {

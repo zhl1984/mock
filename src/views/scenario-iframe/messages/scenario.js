@@ -58,6 +58,36 @@ export class ScenarioMessageClient extends BaseMessageClient {
     element.remove();
   }
 
+  /** 暂存格式化快照；接口统一后在此接入，当前不持久化或伪造成功。
+   * @param {Record<string, unknown>} snapshot 场景组织的完整提交数据。
+   * @returns {Promise<{success: boolean, message: string}>} 暂存结果。
+   */
+  async saveDraft(snapshot) {
+    return this.persistSnapshot("draft", snapshot);
+  }
+
+  /** 保存格式化快照，返回统一结果供场景提示。
+   * @param {Record<string, unknown>} snapshot 场景组织的完整提交数据。
+   * @returns {Promise<{success: boolean, message: string}>} 保存结果。
+   */
+  async save(snapshot) {
+    return this.persistSnapshot("save", snapshot);
+  }
+
+  /** 预留统一接口接入点；未接入时只返回失败，不发送未知接口请求。
+   * @param {"draft" | "save"} mode 持久化动作。
+   * @param {Record<string, unknown>} snapshot 格式化业务快照。
+   */
+  async persistSnapshot(mode, snapshot) {
+    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+      return { success: false, message: "快照数据格式无效" };
+    }
+    return {
+      success: false,
+      message: mode === "draft" ? "暂存接口尚未接入" : "保存接口尚未接入",
+    };
+  }
+
   /** 广播标注变更动作及完整场景标注快照。 */
   syncAnnotations(payload) {
     this.post("ANNOTATIONS_SYNC", payload);
