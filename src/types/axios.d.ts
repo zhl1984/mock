@@ -9,6 +9,7 @@ export type AutoCancelOption = boolean | string | AutoCancelKeyFactory;
 declare module "axios" {
   interface AxiosRequestConfig {
     autoCancel?: AutoCancelOption;
+    redirectOnNotFound?: boolean;
     skipAuth?: boolean;
     skipError?: boolean;
   }
@@ -17,6 +18,7 @@ declare module "axios" {
     autoCancel?: AutoCancelOption;
     autoCancelController?: AbortController;
     autoCancelKey?: string;
+    redirectOnNotFound?: boolean;
     skipAuth?: boolean;
     skipError?: boolean;
   }
