@@ -103,7 +103,7 @@ async function loadOwnerOptions(): Promise<void> {
   ownerReady.value = false;
   try {
     const result = await getMemberListApi({
-      roleId: 2,
+      // roleId: 2,
       pageNo: 1,
       pageSize: 1000,
     });
