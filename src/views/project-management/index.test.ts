@@ -1,7 +1,6 @@
 /* eslint-disable vue/one-component-per-file */
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPinia } from "pinia";
 import { i18n } from "@/locales";
 import ProjectManagement from "./index.vue";
 
@@ -21,7 +20,6 @@ const {
   deleteProjectApi: vi.fn(),
   errorMessage: vi.fn(),
   getProjectListApi: vi.fn(),
-  getProjectSampleStatisticsApi: vi.fn(),
   getProjectStatisticsApi: vi.fn(),
   infoMessage: vi.fn(),
   routerPush: vi.fn(),
@@ -34,7 +32,6 @@ vi.mock("vue-router", async (importOriginal) => {
 vi.mock("@/api/project", () => ({
   deleteProjectApi,
   getProjectListApi,
-  getProjectSampleStatisticsApi,
   getProjectStatisticsApi,
 }));
 vi.mock("ant-design-vue", async (importOriginal) => {
@@ -104,9 +101,6 @@ vi.mock("@/components/Table/index.vue", async () => {
     }),
   };
 });
-vi.mock("./components/ProjectDailyWorkloadChart.vue", () => {
-  return { default: { template: "<div />" } };
-});
 
 const mountedApps: Array<() => void> = [];
 describe("ProjectManagement", () => {
@@ -143,20 +137,17 @@ describe("ProjectManagement", () => {
     const container = document.createElement("div");
     const app = createApp(ProjectManagement);
     app.use(i18n);
-    app.use(createPinia());
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
     expect(getProjectStatisticsApi).toHaveBeenCalledTimes(1);
-    expect(getProjectSampleStatisticsApi).toHaveBeenCalledTimes(1);
     expect(getProjectListApi).toHaveBeenCalledTimes(1);
 
     container.querySelector<HTMLButtonElement>(".paginate")?.click();
     await nextTick();
     await Promise.resolve();
     expect(getProjectStatisticsApi).toHaveBeenCalledTimes(1);
-    expect(getProjectSampleStatisticsApi).toHaveBeenCalledTimes(1);
     expect(getProjectListApi).toHaveBeenCalledTimes(2);
     expect(getProjectListApi).toHaveBeenLastCalledWith({
       pageNo: 2,
