@@ -3,20 +3,19 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message, Tag } from "ant-design-vue";
-import {
-  CheckCircleFilled,
-  FileTextFilled,
-  FormOutlined,
-  SearchOutlined,
-  SyncOutlined,
-} from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
+import TaskStatisticsDashboard from "@/components/TaskStatisticsDashboard/index.vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
-import { getQualityTaskListApi } from "@/api/quality-task";
+import {
+  getQualityTaskListApi,
+  getQualityTaskSampleStatisticsApi,
+} from "@/api/quality-task";
 import type {
   QualityTask,
   QualityTaskStatus,
   QualityTaskStatistics,
+  QualityTaskSampleStatistics,
 } from "./types";
 import { getQualityTaskStatusTagStyle } from "./utils";
 
@@ -36,35 +35,32 @@ const stats = ref<QualityTaskStatistics>({
   reworking: 0,
   completed: 0,
 });
+const sampleStatistics = ref<QualityTaskSampleStatistics>({
+  total: 0,
+  byStatus: { qualityChecking: 0, reworking: 0, completed: 0 },
+});
 
-const cards = computed(() => [
-  {
-    key: "total",
-    label: t("qualityTask.summary.total"),
-    value: stats.value.total,
-    icon: FileTextFilled,
-    className: "qt-card--all",
-  },
+const dashboardItems = computed(() => [
   {
     key: "qualityChecking",
     label: t("qualityTask.summary.qualityChecking"),
-    value: stats.value.qualityChecking,
-    icon: SyncOutlined,
-    className: "qt-card--checking",
+    taskCount: stats.value.qualityChecking,
+    sampleCount: sampleStatistics.value.byStatus.qualityChecking,
+    color: "#8b5cf6",
   },
   {
     key: "reworking",
     label: t("qualityTask.summary.reworking"),
-    value: stats.value.reworking,
-    icon: FormOutlined,
-    className: "qt-card--reworking",
+    taskCount: stats.value.reworking,
+    sampleCount: sampleStatistics.value.byStatus.reworking,
+    color: "#f59e0b",
   },
   {
     key: "completed",
     label: t("qualityTask.summary.completed"),
-    value: stats.value.completed,
-    icon: CheckCircleFilled,
-    className: "qt-card--completed",
+    taskCount: stats.value.completed,
+    sampleCount: sampleStatistics.value.byStatus.completed,
+    color: "#22c55e",
   },
 ]);
 const statusOptions = computed(() => [
@@ -166,6 +162,17 @@ async function loadList() {
     loading.value = false;
   }
 }
+/** 加载全量质检任务样本统计，避免统计只覆盖当前表格页。 */
+async function loadSampleStatistics() {
+  try {
+    sampleStatistics.value = await getQualityTaskSampleStatisticsApi();
+  } catch {
+    sampleStatistics.value = {
+      total: 0,
+      byStatus: { qualityChecking: 0, reworking: 0, completed: 0 },
+    };
+  }
+}
 /** 搜索任务并回到第一页。 */
 function handleSearch() {
   const nextKeyword = searchInput.value.trim();
@@ -211,28 +218,19 @@ function handleTableFilter(query: DmTableQuery) {
 function handleView(task: QualityTask) {
   void router.push({ name: "quality-task-detail", params: { id: task.id } });
 }
-onMounted(loadList);
+onMounted(() => {
+  void Promise.all([loadList(), loadSampleStatistics()]);
+});
 </script>
 
 <template>
   <div class="quality-task-page">
     <section class="quality-task-overview">
-      <div class="quality-task-statistics">
-        <a-card
-          v-for="card in cards"
-          :key="card.key"
-          :bordered="false"
-          class="quality-task-stat-card"
-        >
-          <div class="quality-task-stat-icon">
-            <component :is="card.icon" />
-          </div>
-          <div class="quality-task-stat-content">
-            <div class="quality-task-stat-label">{{ card.label }}</div>
-            <div class="quality-task-stat-value">{{ card.value }}</div>
-          </div>
-        </a-card>
-      </div>
+      <TaskStatisticsDashboard
+        :items="dashboardItems"
+        :task-title="t('taskStatisticsDashboard.taskTitle')"
+        :sample-title="t('taskStatisticsDashboard.sampleTitle')"
+      />
     </section>
     <section class="quality-task-list">
       <DmAppTable

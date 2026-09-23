@@ -32,6 +32,7 @@ export type MenuGroup = {
 };
 
 export const menuGroupIcons: Record<string, Component> = {
+  overview: BarChartOutlined,
   dashboard: BarChartOutlined,
   config: AppstoreOutlined,
   "configuration-management": AppstoreOutlined,

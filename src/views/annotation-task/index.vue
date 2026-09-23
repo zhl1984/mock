@@ -2,26 +2,22 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import {
-  CheckCircleFilled,
-  EditOutlined,
-  FileTextFilled,
-  FormOutlined,
-  SearchOutlined,
-  SyncOutlined,
-} from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
+import TaskStatisticsDashboard from "@/components/TaskStatisticsDashboard/index.vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
 import {
   ANNOTATION_TASK_DEFAULT_PAGE,
   ANNOTATION_TASK_DEFAULT_PAGE_SIZE,
   getAnnotationTaskListApi,
+  getAnnotationTaskSampleStatisticsApi,
 } from "@/api/annotation-task";
 import type {
   AnnotationTask,
   AnnotationTaskAggregateStatus,
   AnnotationTaskStatistics,
+  AnnotationTaskSampleStatistics,
 } from "./types";
 import { getTaskStatusTagStyle } from "./utils";
 import { formatDate } from "@/utils/format";
@@ -44,45 +40,42 @@ const statistics = ref<AnnotationTaskStatistics>({
   reworking: 0,
   completed: 0,
 });
+const sampleStatistics = ref<AnnotationTaskSampleStatistics>({
+  total: 0,
+  byStatus: { annotating: 0, qualityChecking: 0, reworking: 0, completed: 0 },
+});
 const selectedStatus = ref<AnnotationTaskAggregateStatus>();
 const deadlineSortOrder = ref<"ascend" | "descend">();
 let latestRequestId = 0;
 
-const statisticsCards = computed(() => [
-  {
-    key: "all",
-    label: t("annotationTask.status.all"),
-    value: statistics.value.total,
-    icon: FileTextFilled,
-    className: "annotation-task-stat-card--all",
-  },
+const dashboardItems = computed(() => [
   {
     key: "annotating",
     label: t("annotationTask.status.annotating"),
-    value: statistics.value.annotating,
-    icon: EditOutlined,
-    className: "annotation-task-stat-card--annotating",
+    taskCount: statistics.value.annotating,
+    sampleCount: sampleStatistics.value.byStatus.annotating,
+    color: "#1677ff",
   },
   {
     key: "qualityChecking",
     label: t("annotationTask.status.qualityChecking"),
-    value: statistics.value.qualityChecking,
-    icon: SyncOutlined,
-    className: "annotation-task-stat-card--quality",
+    taskCount: statistics.value.qualityChecking,
+    sampleCount: sampleStatistics.value.byStatus.qualityChecking,
+    color: "#8b5cf6",
   },
   {
     key: "reworking",
     label: t("annotationTask.status.reworking"),
-    value: statistics.value.reworking,
-    icon: FormOutlined,
-    className: "annotation-task-stat-card--reworking",
+    taskCount: statistics.value.reworking,
+    sampleCount: sampleStatistics.value.byStatus.reworking,
+    color: "#f59e0b",
   },
   {
     key: "completed",
     label: t("annotationTask.status.completed"),
-    value: statistics.value.completed,
-    icon: CheckCircleFilled,
-    className: "annotation-task-stat-card--completed",
+    taskCount: statistics.value.completed,
+    sampleCount: sampleStatistics.value.byStatus.completed,
+    color: "#22c55e",
   },
 ]);
 
@@ -193,6 +186,23 @@ async function loadTasks() {
   }
 }
 
+/** 加载全量标注任务样本统计，避免统计只覆盖当前表格页。 */
+async function loadSampleStatistics() {
+  try {
+    sampleStatistics.value = await getAnnotationTaskSampleStatisticsApi();
+  } catch {
+    sampleStatistics.value = {
+      total: 0,
+      byStatus: {
+        annotating: 0,
+        qualityChecking: 0,
+        reworking: 0,
+        completed: 0,
+      },
+    };
+  }
+}
+
 /** 提交搜索词并回到第一页。 */
 function handleSearch() {
   const nextKeyword = searchInput.value.trim();
@@ -262,29 +272,18 @@ function formatPaginationTotal(count: number, range: [number, number]) {
 }
 
 onMounted(() => {
-  void loadTasks();
+  void Promise.all([loadTasks(), loadSampleStatistics()]);
 });
 </script>
 
 <template>
   <main class="annotation-task-page flex flex-column gap-16">
     <section class="annotation-task-overview">
-      <div class="annotation-task-statistics">
-        <a-card
-          v-for="item in statisticsCards"
-          :key="item.key"
-          :bordered="false"
-          class="annotation-task-stat-card"
-        >
-          <div class="annotation-task-stat-icon">
-            <component :is="item.icon" />
-          </div>
-          <div class="annotation-task-stat-content">
-            <div class="annotation-task-stat-label">{{ item.label }}</div>
-            <div class="annotation-task-stat-value">{{ item.value }}</div>
-          </div>
-        </a-card>
-      </div>
+      <TaskStatisticsDashboard
+        :items="dashboardItems"
+        :task-title="t('taskStatisticsDashboard.taskTitle')"
+        :sample-title="t('taskStatisticsDashboard.sampleTitle')"
+      />
     </section>
 
     <a-card :bordered="false" class="annotation-task-content">

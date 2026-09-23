@@ -38,12 +38,14 @@ export interface DmTableColumn<
   RecordType extends object = Record<string, unknown>,
 > extends ColumnType<RecordType> {
   visible?: boolean;
+  titleDisplay?: string;
   dmFilter?: DmFilterConfig;
 }
 
 /** 组件内部使用的轻量列结构，避免 Vue 反复展开原生递归泛型。 */
 export type DmTableRuntimeColumn = Record<string, unknown> & {
   key?: string | number;
+  titleDisplay?: string;
   dataIndex?: string | number | readonly (string | number)[];
   visible?: boolean;
   dmFilter?: DmFilterConfig;

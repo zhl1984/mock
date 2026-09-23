@@ -9,7 +9,7 @@ import { formatPercent } from "@/utils/format";
 const props = defineProps<{ showStaticData: boolean }>();
 const { t } = useI18n();
 
-type StatusKey = "pending" | "running" | "paused" | "completed" | "cancelled";
+type StatusKey = "pending" | "running" | "paused" | "completed" | "closed";
 
 type StatusItem = {
   key: StatusKey;
@@ -25,7 +25,7 @@ const statusMock: Record<StatusKey, { value: number; color: string }> = {
   running: { value: 1, color: "#1677ff" },
   paused: { value: 0, color: "#f5bd4f" },
   completed: { value: 2, color: "#22b983" },
-  cancelled: { value: 0, color: "#ef6b62" },
+  closed: { value: 0, color: "#ef6b62" },
 };
 
 const statusKeys: StatusKey[] = [
@@ -33,7 +33,7 @@ const statusKeys: StatusKey[] = [
   "running",
   "paused",
   "completed",
-  "cancelled",
+  "closed",
 ];
 
 /** 有权限时展示 mock 合计；无权限走空状态，不把零值当成有效环形图。 */

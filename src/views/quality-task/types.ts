@@ -10,6 +10,10 @@ export type QualityTaskStatistics = {
   reworking: number;
   completed: number;
 };
+export type QualityTaskSampleStatistics = {
+  total: number;
+  byStatus: Record<QualityTaskStatus, number>;
+};
 
 export type QualityTask = {
   id: string;

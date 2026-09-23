@@ -8,7 +8,6 @@ import { useI18n } from "vue-i18n";
 import ATable from "ant-design-vue/es/table";
 import AEmpty from "ant-design-vue/es/empty";
 import ColumnManager from "./ColumnManager.vue";
-import utils from "@/utils";
 import { deepMap } from "@/utils/tree";
 import type { TableProps, TablePaginationConfig } from "ant-design-vue";
 import type {
@@ -431,8 +430,26 @@ function handlePage(
 
 /** 字段显隐变更只更新列配置，并向外派发完整列快照。 */
 function handleColumnChange(columns: DmTableRuntimeColumn[]) {
-  currentColumns.value = utils.cloneDeep(columns);
+  // 表头可能包含 Tooltip 等 Vue VNode，深拷贝 VNode 会破坏其内部响应式结构并导致页面白屏。
+  currentColumns.value = columns.map((column) => ({
+    ...column,
+    children: column.children
+      ? cloneColumnChildren(column.children)
+      : undefined,
+  }));
   emit("column-change", columns as unknown as DmTableColumn<RecordType>[]);
+}
+
+/** 仅复制列配置树，保留 title VNode 和其他不可序列化的渲染引用。 */
+function cloneColumnChildren(
+  columns: DmTableRuntimeColumn[],
+): DmTableRuntimeColumn[] {
+  return columns.map((column) => ({
+    ...column,
+    children: column.children
+      ? cloneColumnChildren(column.children)
+      : undefined,
+  }));
 }
 
 const emit = defineEmits<{

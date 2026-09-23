@@ -11,7 +11,21 @@ import { formatThousands } from "@/utils/format";
 import ProjectProgressChart from "./ProjectProgressChart.vue";
 import ProjectStatusChart from "./ProjectStatusChart.vue";
 
-const props = defineProps<{ showStaticData: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    showStaticData: boolean;
+    showHealth?: boolean;
+    progressMode?: "range" | "risk";
+    titleKey?: string;
+    subtitleKey?: string;
+  }>(),
+  {
+    showHealth: true,
+    progressMode: "range",
+    titleKey: "executiveDashboard.projectOverview.title",
+    subtitleKey: "executiveDashboard.projectOverview.subtitle",
+  },
+);
 type Key = "normal" | "attention" | "risk";
 /** 项目健康度 mock 计数，零值项仍保留以便结构与筛选项对齐。 */
 const health = [
@@ -26,10 +40,10 @@ const displayedHealth = computed(() =>
 <template>
   <section class="executive-project-overview">
     <div class="epo-heading">
-      <h2>{{ $t("executiveDashboard.projectOverview.title") }}</h2>
-      <span>{{ $t("executiveDashboard.projectOverview.subtitle") }}</span>
+      <h2>{{ $t(props.titleKey) }}</h2>
+      <span>{{ $t(props.subtitleKey) }}</span>
     </div>
-    <div class="epo-card">
+    <div v-if="props.showHealth" class="epo-card">
       <h3>{{ $t("executiveDashboard.projectOverview.healthTitle") }}</h3>
       <div class="epo-health">
         <div
@@ -53,6 +67,7 @@ const displayedHealth = computed(() =>
       <ProjectProgressChart
         class="epo-card"
         :show-static-data="showStaticData"
+        :mode="props.progressMode"
       />
     </div>
   </section>

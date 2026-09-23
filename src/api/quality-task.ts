@@ -8,6 +8,7 @@ import type {
   QualityTaskListParams,
   QualityTaskListResult,
   QualityTaskQualityRecord,
+  QualityTaskSampleStatistics,
   QualityTaskQualityRecordResult,
   QualityTaskRecordListParams,
   QualityTaskStatistics,
@@ -348,6 +349,39 @@ export async function getQualityTaskListApi(
     page: data.pageNo,
     pageSize: data.pageSize,
     statistics: toQualityTaskStatistics(data.summary),
+  };
+}
+
+/** 分页读取全部质检任务并按任务状态汇总样本数量，避免统计仅覆盖当前表格页。 */
+export async function getQualityTaskSampleStatisticsApi(): Promise<QualityTaskSampleStatistics> {
+  const byStatus: QualityTaskSampleStatistics["byStatus"] = {
+    qualityChecking: 0,
+    reworking: 0,
+    completed: 0,
+  };
+  const pageSize = 100;
+  let page = 1;
+  let loaded = 0;
+  let total = 0;
+  do {
+    const result = await getQualityTaskListApi({
+      page,
+      pageSize,
+      status: "all",
+    });
+    total = result.total;
+    result.list.forEach((task) => {
+      byStatus[task.status] += Number.isFinite(task.sampleCount)
+        ? Math.max(task.sampleCount, 0)
+        : 0;
+    });
+    loaded += result.list.length;
+    page += 1;
+    if (!result.list.length) break;
+  } while (loaded < total);
+  return {
+    total: Object.values(byStatus).reduce((sum, value) => sum + value, 0),
+    byStatus,
   };
 }
 

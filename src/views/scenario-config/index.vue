@@ -141,9 +141,7 @@ function formatNames(
 /** 根据搜索条件过滤场景列表。 */
 /** 打开新增场景弹窗。 */
 function handleCreate(): void {
-  modalMode.value = "create";
-  activeScenario.value = null;
-  modalOpen.value = true;
+  void router.push({ name: "scenario-create" });
 }
 
 /** 使用列表行数据打开查看、编辑或复制模式。 */

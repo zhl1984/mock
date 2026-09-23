@@ -21,12 +21,17 @@ import { useQualityPlanStore } from "@/stores/quality-plan";
 import { useAnnotationTypeStore } from "@/stores/annotation-type";
 import ScenarioLabelSelector from "./ScenarioLabelSelector.vue";
 import ScenarioRuleSelector from "./ScenarioRuleSelector.vue";
+import FormShell from "@/components/Form/FormShell.vue";
 
-const props = defineProps<{
-  open: boolean;
-  mode: ScenarioModalMode;
-  scenario: Scenario | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    mode: ScenarioModalMode;
+    scenario: Scenario | null;
+    standalone?: boolean;
+  }>(),
+  { standalone: false },
+);
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
   (event: "saved"): void;
@@ -101,10 +106,12 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <a-modal
+  <FormShell
     :open="open"
     :width="980"
-    wrap-class-name="form-modal"
+    :wrap-class-name="
+      props.standalone ? 'form-modal scenario-create-form-modal' : 'form-modal'
+    "
     :mask-closable="!submitting"
     :keyboard="!submitting"
     :closable="!submitting"
@@ -209,7 +216,7 @@ async function handleSubmit(): Promise<void> {
         $t(isReadonly ? "scenarioConfig.modal.actions.close" : submitText)
       }}</a-button></template
     >
-  </a-modal>
+  </FormShell>
 </template>
 
 <style scoped lang="less">

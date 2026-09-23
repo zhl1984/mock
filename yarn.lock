@@ -5425,6 +5425,7 @@ __metadata:
     vite: "npm:6.2.2"
     vitest: "npm:4.1.10"
     vue: "npm:3.5.13"
+    vue-echarts: "npm:^8.3.0"
     vue-eslint-parser: "npm:10.1.1"
     vue-i18n: "npm:11.1.2"
     vue-router: "npm:4.5.0"
@@ -6062,6 +6063,16 @@ __metadata:
     vue-demi-fix: bin/vue-demi-fix.js
     vue-demi-switch: bin/vue-demi-switch.js
   checksum: 10c0/a9ed8712fa36d01bc13c39757f95f30cebf42d557b99e94bff86d8660c81f2911b41220f7affc023d1ffcc19e13999e4a83019991e264787cca2c616e83aea48
+  languageName: node
+  linkType: hard
+
+"vue-echarts@npm:^8.3.0":
+  version: 8.3.0
+  resolution: "vue-echarts@npm:8.3.0"
+  peerDependencies:
+    echarts: ^6.0.0
+    vue: ^3.3.0
+  checksum: 10c0/2c3409edaf11d9086f9cb358cefaecca450907bdc35538acaab9b7867d14fe2596cb89e1e32bc6734663128c0709d078b25833b18fb2097cbf8a2511bdbe8dcf
   languageName: node
   linkType: hard
 

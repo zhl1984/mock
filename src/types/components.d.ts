@@ -67,12 +67,14 @@ declare module 'vue' {
     FormHeader: typeof import('./../components/Form/FormHeader.vue')['default']
     FormPageFrame: typeof import('./../components/Form/FormPageFrame.vue')['default']
     FormPageShell: typeof import('./../components/Form/FormPageShell.vue')['default']
+    FormShell: typeof import('./../components/Form/FormShell.vue')['default']
     IconFont: typeof import('./../components/IconFont.vue')['default']
     ImagePreview: typeof import('./../components/ImagePreview/index.vue')['default']
     Input: typeof import('./../components/Input.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     Table: typeof import('./../components/Table/index.vue')['default']
+    TaskStatisticsDashboard: typeof import('./../components/TaskStatisticsDashboard/index.vue')['default']
     Watermark: typeof import('./../components/Watermark.vue')['default']
   }
 }

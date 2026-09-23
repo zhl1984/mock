@@ -6,19 +6,40 @@ import type { EChartsOption } from "echarts";
 import DmCharts from "@/components/Charts/index.vue";
 import { useThemeStore } from "@/stores/theme";
 
-const props = defineProps<{ showStaticData: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    showStaticData: boolean;
+    mode?: "range" | "risk";
+  }>(),
+  { mode: "range" },
+);
 const { t } = useI18n();
 const themeStore = useThemeStore();
 
-type ProgressBucketKey = "r0" | "r25" | "r50" | "r75" | "r100";
+type ProgressBucketKey =
+  | "r0"
+  | "r25"
+  | "r50"
+  | "r75"
+  | "r100"
+  | "risk"
+  | "overdue"
+  | "dueSoon"
+  | "stale";
 
 const BAR_COLOR = "#1677ff";
-const progressBucketKeys: ProgressBucketKey[] = [
+const rangeBucketKeys: ProgressBucketKey[] = [
   "r0",
   "r25",
   "r50",
   "r75",
   "r100",
+];
+const riskBucketKeys: ProgressBucketKey[] = [
+  "risk",
+  "overdue",
+  "dueSoon",
+  "stale",
 ];
 /** 进度区间 mock 计数，柱顶依次为 0 / 0 / 1 / 0 / 0。 */
 const progressMock: Record<ProgressBucketKey, number> = {
@@ -27,6 +48,10 @@ const progressMock: Record<ProgressBucketKey, number> = {
   r50: 1,
   r75: 0,
   r100: 0,
+  risk: 0,
+  overdue: 0,
+  dueSoon: 1,
+  stale: 1,
 };
 
 /** 按主题读取坐标轴、分割线与柱顶文字颜色。 */
@@ -47,11 +72,16 @@ function resolveChartColors() {
 /** 组装进度分布柱状图：Y 轴从 0 起自适应，柱顶展示各区间项目数。 */
 const chartOption = computed<EChartsOption>(() => {
   const colors = resolveChartColors();
-  const labels = progressBucketKeys.map((key) =>
-    t(`executiveDashboard.projectOverview.progressBuckets.${key}`),
+  const keys = props.mode === "risk" ? riskBucketKeys : rangeBucketKeys;
+  const labels = keys.map((key) =>
+    t(
+      props.mode === "risk"
+        ? `projectOverview.progress.${key}`
+        : `executiveDashboard.projectOverview.progressBuckets.${key}`,
+    ),
   );
   const values = props.showStaticData
-    ? progressBucketKeys.map((key) => progressMock[key])
+    ? keys.map((key) => progressMock[key])
     : [];
 
   return {
@@ -93,7 +123,15 @@ const chartOption = computed<EChartsOption>(() => {
 
 <template>
   <div class="project-progress-chart">
-    <h3>{{ t("executiveDashboard.projectOverview.progressTitle") }}</h3>
+    <h3>
+      {{
+        t(
+          props.mode === "risk"
+            ? "projectOverview.charts.progress"
+            : "executiveDashboard.projectOverview.progressTitle",
+        )
+      }}
+    </h3>
     <div class="ppc-chart">
       <DmCharts :option="chartOption" :show-empty="!showStaticData" />
     </div>
