@@ -82,6 +82,7 @@
       unknownRole: "未知角色",
       profile: "个人中心",
       accountSettings: "账号设置",
+      changePassword: "修改密码",
       comingSoon: "功能正在建设中，即将开放",
       logout: "退出登录",
       uploadTasks: "上传任务（{count}）",
