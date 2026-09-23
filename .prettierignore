@@ -4,3 +4,4 @@ yarn.lock
 .yarn
 coverage
 .husky
+src/types/components.d.ts

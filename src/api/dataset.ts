@@ -372,7 +372,6 @@ export async function deleteDatasetUploadRecordApi(
 export async function deleteDatasetApi(datasetId: number): Promise<void> {
   const response = await http.delete<ApiResponse<unknown>>(
     `/datasets/${datasetId}`,
-    { redirectOnNotFound: false },
   );
   assertSuccess(response.data);
 }
