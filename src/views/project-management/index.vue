@@ -322,9 +322,7 @@ function handleTableFilter(payload: DmTableQuery) {
 }
 /** 打开新建项目弹窗。 */
 function handleCreateProject() {
-  modalMode.value = "create";
-  modalProjectCode.value = undefined;
-  modalOpen.value = true;
+  void router.push({ name: "project-create" });
 }
 /** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {

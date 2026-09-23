@@ -2,7 +2,7 @@ export const MENU_TREE = [
   {
     id: 1,
     parentId: 0,
-    menuName: "总览",
+    menuName: "数据总览",
     menuType: 1,
     permissionKey: "dashboard",
     children: [
@@ -12,6 +12,22 @@ export const MENU_TREE = [
         menuName: "数据总览",
         menuType: 2,
         permissionKey: "executive-dashboard",
+        children: [],
+      },
+      {
+        id: 22,
+        parentId: 1,
+        menuName: "项目总览",
+        menuType: 2,
+        permissionKey: "project-overview",
+        children: [],
+      },
+      {
+        id: 23,
+        parentId: 1,
+        menuName: "工作总览",
+        menuType: 2,
+        permissionKey: "work-overview",
         children: [],
       },
     ],

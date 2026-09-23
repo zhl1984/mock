@@ -177,7 +177,7 @@ watch(
         }
         const treeNode = {
           key,
-          title: String(column.title ?? ""),
+          title: String(column.titleDisplay ?? column.title ?? ""),
           disabled: Boolean(column.fixed),
           disableCheckbox: Boolean(column.fixed),
           pid: parent ? getColumnKey(parent) : undefined,

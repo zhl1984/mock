@@ -14,12 +14,17 @@ import ProjectBasicInfoStep from "./ProjectBasicInfoStep.vue";
 import ProjectSceneStep from "./ProjectSceneStep.vue";
 import ProjectMemberStep from "./ProjectMemberStep.vue";
 import ProjectDataSourceStep from "./ProjectDataSourceStep.vue";
+import FormShell from "@/components/Form/FormShell.vue";
 
-const props = defineProps<{
-  open: boolean;
-  mode: ProjectModalMode;
-  projectCode?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    mode: ProjectModalMode;
+    projectCode?: string;
+    standalone?: boolean;
+  }>(),
+  { projectCode: undefined, standalone: false },
+);
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
   (event: "created", value: ReturnType<typeof toCreateProjectParams>): void;
@@ -165,9 +170,11 @@ watch(
 );
 </script>
 <template>
-  <a-modal
+  <FormShell
     class="pm-dialog"
-    wrap-class-name="form-modal"
+    :wrap-class-name="
+      props.standalone ? 'form-modal project-create-form-modal' : 'form-modal'
+    "
     :open="open"
     :width="800"
     :mask-closable="!submitting"
@@ -245,7 +252,7 @@ watch(
         </a-button>
       </div></template
     >
-  </a-modal>
+  </FormShell>
 </template>
 <style scoped>
 .pm-body {
