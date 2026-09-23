@@ -10,6 +10,8 @@ export type LoginPayload = {
 
 export type LoginResult = {
   user?: MemberInfo;
+  /** 当前密码为系统默认密码时，进入主页后需要提示用户修改。 */
+  pwdChangeRequired?: boolean;
 };
 
 /** 登录入口。1 为非超级管理员入口，2 为超级管理员入口；不传时服务端默认为 1。 */

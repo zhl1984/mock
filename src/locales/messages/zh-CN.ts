@@ -36,6 +36,11 @@
       success: "登录成功",
       codeSent: "验证码已发送",
     },
+    defaultPassword: {
+      title: "提示",
+      content: "您当前使用系统的默认密码，为了您的数据安全请修改密码后使用。",
+      action: "修改密码",
+    },
   },
   header: {
     help: "帮助中心",

@@ -298,11 +298,12 @@ async function submit() {
   submitting.value = true;
 
   try {
-    await loginApi({
+    const result = await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
       platform: platform.value,
     });
+    userStore.pwdChangeRequired = result.pwdChangeRequired === true;
 
     message.success(t("login.feedback.success"));
     await router.replace(getRedirectPath(route.query.redirect));
@@ -372,6 +373,7 @@ async function submitSms() {
       verificationCode,
       platform: platform.value,
     });
+    userStore.pwdChangeRequired = false;
     message.success(t("login.feedback.success"));
     await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
