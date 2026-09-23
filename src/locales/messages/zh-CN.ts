@@ -41,6 +41,34 @@
       content: "您当前使用系统的默认密码，为了您的数据安全请修改密码后使用。",
       action: "修改密码",
     },
+    changePassword: {
+      title: "修改密码",
+      adminSubtitle: "更新当前管理员账号的登录密码",
+      oldPassword: "原密码",
+      newPassword: "新密码",
+      confirmPassword: "两次输入",
+      oldPasswordPlaceholder: "请输入原密码",
+      newPasswordPlaceholder: "请输入 8 至 32 位新密码",
+      confirmPasswordPlaceholder: "请再次输入新密码",
+      submit: "确认修改",
+      success: "密码已修改，请重新登录",
+      failed: "密码修改失败，请稍后重试",
+      validation: {
+        oldPassword: {
+          required: "请输入原密码",
+        },
+        newPassword: {
+          required: "请输入新密码",
+          length: "密码长度为 8 至 32 位",
+          categories: "至少包含大写字母、小写字母、数字中的两类",
+          repeat: "不能包含连续 3 个及以上相同字符",
+        },
+        confirmPassword: {
+          required: "请再次输入新密码",
+          mismatch: "两次输入的密码不一致",
+        },
+      },
+    },
   },
   header: {
     help: "帮助中心",

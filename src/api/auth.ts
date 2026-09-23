@@ -32,6 +32,12 @@ export type SmsLoginResult = {
   pwdChangeRequired: boolean;
 };
 
+export type ChangeOwnPasswordPayload = {
+  oldPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
 export type MemberRoleCode = string;
 
 export type MenuTreeNode = {
@@ -63,6 +69,7 @@ const AUTH_API = {
   smsCode: "/auth/sms/code",
   smsLogin: "/auth/sms/login",
   info: "/users/me",
+  changePassword: "/users/me/password",
   logout: "/auth/logout",
 } as const;
 
@@ -111,6 +118,23 @@ export async function loginBySmsCodeApi(
     throw new Error(result.message);
   }
   return result.data;
+}
+
+/**
+ * 当前登录成员修改自己的密码。
+ * 成功后服务端撤销该成员的全部令牌并清除 Cookie，客户端需重新登录。
+ */
+export async function changeOwnPasswordApi(
+  data: ChangeOwnPasswordPayload,
+): Promise<void> {
+  const response = await http.patch<ApiResponse<null>>(
+    AUTH_API.changePassword,
+    data,
+  );
+  const result = response.data;
+  if (result.code !== "0") {
+    throw new Error(result.message);
+  }
 }
 
 /** 获取当前登录用户的完整资料。 */

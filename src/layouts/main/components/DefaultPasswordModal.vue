@@ -1,14 +1,19 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useUserStore } from "@/stores/user";
 
+import ChangePasswordModal from "./ChangePasswordModal.vue";
+
 const { t } = useI18n();
 const userStore = useUserStore();
+const changePasswordOpen = ref(false);
 
-/** 确认后关闭本次默认密码提示。 */
+/** 关闭默认密码提示，并打开修改密码表单。 */
 function handleGoChange() {
   userStore.pwdChangeRequired = false;
+  changePasswordOpen.value = true;
 }
 </script>
 
@@ -32,6 +37,11 @@ function handleGoChange() {
       </a-button>
     </div>
   </a-modal>
+  <ChangePasswordModal
+    v-model:open="changePasswordOpen"
+    :sub-title="t('login.changePassword.adminSubtitle')"
+    :cancelable="false"
+  />
 </template>
 
 <style scoped lang="less">

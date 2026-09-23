@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { isValidMobilePhone } from "@/utils/verify";
+import {
+  getPasswordFormatResult,
+  isValidMobilePhone,
+} from "@/utils/verify";
+
+describe("getPasswordFormatResult", () => {
+  it("checks length, character mix, and repeated characters", () => {
+    expect(getPasswordFormatResult("Ab1")).toBe("length");
+    expect(getPasswordFormatResult("Ab1".repeat(11))).toBe("length");
+    expect(getPasswordFormatResult("abcdefgh")).toBe("categories");
+    expect(getPasswordFormatResult("ABCDEFGH")).toBe("categories");
+    expect(getPasswordFormatResult("12345678")).toBe("categories");
+    expect(getPasswordFormatResult("Aaaa1234")).toBe("repeat");
+    expect(getPasswordFormatResult("Aa111234")).toBe("repeat");
+    expect(getPasswordFormatResult("Abcdefgh")).toBeNull();
+    expect(getPasswordFormatResult("abcdefg1")).toBeNull();
+    expect(getPasswordFormatResult("ABCDEFG1")).toBeNull();
+    expect(getPasswordFormatResult("abc123456")).toBeNull();
+  });
+});
 
 describe("isValidMobilePhone", () => {
   it("accepts an 11-digit number in a 3-digit prefix", () => {
