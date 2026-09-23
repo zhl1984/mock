@@ -281,6 +281,32 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/scenario-config/create",
+    name: "scenario-create",
+    component: () =>
+      import("@/views/scenario-config/components/ScenarioFormPage.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioCreate",
+    },
+  },
+  {
+    path: "/scenario-config/:id/edit",
+    name: "scenario-edit",
+    component: () =>
+      import("@/views/scenario-config/components/ScenarioFormPage.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioEdit",
+    },
+  },
+  {
     path: "/member-management",
     name: "member-management",
     component: memberManagementComponent,

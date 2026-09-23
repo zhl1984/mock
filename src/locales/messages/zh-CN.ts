@@ -1189,6 +1189,8 @@ export default {
       roleEdit: "编辑角色",
       memberCreate: "新增成员",
       memberEdit: "编辑成员",
+      scenarioCreate: "新增场景",
+      scenarioEdit: "编辑场景",
       dynamicForm: "动态表单",
       qualityComment: "质检评论",
     },
@@ -1875,7 +1877,16 @@ export default {
         noDescription: "暂无",
       },
       quality: { title: "4. 质量方案选择", field: "质量方案" },
-      validation: { name: "请输入场景名称", quality: "请选择质量方案" },
+      validation: {
+        name: "请输入场景名称",
+        labelingType: "请选择标注类型",
+        quality: "请选择质量方案",
+      },
+      placeholders: {
+        labelingType: "请选择标注类型",
+        description: "请输入场景说明",
+        quality: "请选择质量方案",
+      },
       actions: {
         cancel: "取消",
         close: "关闭",
