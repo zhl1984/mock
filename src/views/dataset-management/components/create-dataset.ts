@@ -1,4 +1,5 @@
 import type { CreateDatasetImportInput } from "@/api/dataset";
+import { v4 as uuidv4 } from "uuid";
 
 export type CreateDatasetFormValues = {
   name: string;
@@ -56,12 +57,9 @@ export function isDatasetFileSizeAllowed(sizeBytes: number): boolean {
   return sizeBytes > 0 && sizeBytes <= DATASET_MAX_FILE_SIZE_BYTES;
 }
 
-/** 生成创建请求幂等 ID；不支持 randomUUID 时使用页面内唯一回退值。 */
+/** 生成符合后端约束的 UUID v4 幂等 ID。 */
 export function createClientRequestId(): string {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  );
+  return uuidv4();
 }
 
 /** 将表单、文件指纹和幂等 ID转换为 Multipart 创建请求。 */
