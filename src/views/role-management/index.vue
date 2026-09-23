@@ -36,6 +36,7 @@ function mapRole(role: RoleDto): RoleRow {
     name: role.roleName,
     roleCode: role.roleCode,
     accountCount: role.userCount ?? 0,
+    description: role.description ?? "",
     createdAt: role.createdAt ?? "",
     createTime: role.createdAt
       ? formatDateTime(role.createdAt, DATE_TIME_MINUTE_FORMAT)
@@ -61,7 +62,6 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     dataIndex: "name",
     key: "name",
     width: 220,
-    sorter: (a, b) => a.name.localeCompare(b.name, "zh-CN"),
   },
   {
     title: t("roleManagement.columns.accountCount"),
@@ -69,6 +69,12 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     key: "accountCount",
     width: 150,
     sorter: (a, b) => a.accountCount - b.accountCount,
+  },
+  {
+    title: t("roleManagement.columns.remark"),
+    dataIndex: "description",
+    key: "description",
+    width: 260,
   },
   {
     title: t("roleManagement.columns.createTime"),
@@ -163,7 +169,7 @@ onMounted(() => void loadRoles());
       :loading="loading"
       row-key="id"
       :pagination="pagination"
-      :scroll="{ x: 790 }"
+      :scroll="{ x: 1050 }"
     >
       <template #titleTool>
         <div class="role-management__tools">
@@ -194,7 +200,10 @@ onMounted(() => void loadRoles());
         />
       </template>
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'createTime'">
+        <template v-if="column.key === 'description'">
+          {{ record.description || "-" }}
+        </template>
+        <template v-else-if="column.key === 'createTime'">
           <span class="role-create-time">{{ record.createTime || "-" }}</span>
         </template>
         <template v-else-if="column.key === 'actions'">

@@ -109,6 +109,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     dataIndex: "lastLoginAt",
     key: "lastLogin",
     width: 170,
+    sorter: (a, b) => (a.lastLoginAt ?? "").localeCompare(b.lastLoginAt ?? ""),
   },
   {
     title: t("memberManagement.columns.createTime"),
