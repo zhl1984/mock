@@ -66,6 +66,14 @@ export const MENU_TREE = [
         children: [],
       },
       {
+        id: 26,
+        parentId: 10,
+        menuName: "任务管理",
+        menuType: 2,
+        permissionKey: "task-management",
+        children: [],
+      },
+      {
         id: 12,
         parentId: 10,
         menuName: "标注任务",
@@ -101,7 +109,7 @@ export const MENU_TREE = [
       {
         id: 21,
         parentId: 25,
-        menuName: "标签管理",
+        menuName: "标签模版",
         menuType: 2,
         permissionKey: "label-management",
         children: [],

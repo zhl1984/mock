@@ -1,0 +1,265 @@
+<script setup lang="ts">
+import { inject, nextTick, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
+import dayjs from "dayjs";
+import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
+import ProjectFormSection from "../components/ProjectFormSection.vue";
+import ProjectBasicInfoStep from "../components/ProjectBasicInfoStep.vue";
+import ProjectMemberStep from "../components/ProjectMemberStep.vue";
+import ProjectDataSourceStep from "../components/ProjectDataSourceStep.vue";
+import ProjectLabelTemplateStep from "../components/ProjectLabelTemplateStep.vue";
+import ProjectQualityPlanStep from "../components/ProjectQualityPlanStep.vue";
+import ProjectIterationStep from "../components/ProjectIterationStep.vue";
+import type { ProjectFormDraft } from "../types";
+
+const { t } = useI18n();
+const router = useRouter();
+const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
+const basicRef = ref<InstanceType<typeof ProjectBasicInfoStep>>();
+const membersRef = ref<InstanceType<typeof ProjectMemberStep>>();
+const dataRef = ref<InstanceType<typeof ProjectDataSourceStep>>();
+const labelTemplateRef = ref<InstanceType<typeof ProjectLabelTemplateStep>>();
+const qualityPlanRef = ref<InstanceType<typeof ProjectQualityPlanStep>>();
+const iterationRef = ref<InstanceType<typeof ProjectIterationStep>>();
+const contentRef = ref<HTMLElement>();
+const submitting = ref(false);
+const draft = reactive<ProjectFormDraft>({
+  basic: {
+    projectName: "",
+    projectDesc: "",
+    dateRange: [dayjs().format("YYYY-MM-DD"), dayjs().format("YYYY-MM-DD")],
+    projectTypeCategory: "image",
+    projectType: undefined,
+  },
+  members: { memberUserIds: [] },
+  qualityPlan: { qualityPlanId: undefined },
+  dataSource: {
+    datasetId: undefined,
+    dataType: "",
+    batchSize: 100,
+  },
+  labelTemplate: { labelTemplateId: undefined },
+  iteration: {
+    preAnnotationEnabled: false,
+    iterationEnabled: false,
+    iterationConfig: { targetAccuracy: 90, maxRounds: 5 },
+  },
+});
+
+/** 独立路由始终保留列表返回入口，并激活原项目管理菜单。 */
+onMounted(() => {
+  setLayoutPath?.(() => [
+    {
+      path: "/project-management",
+      title: t("navigation.menus.projectManagement"),
+    },
+    {
+      path: "/project-management/create",
+      title: t("projectManagement.createPage.title"),
+    },
+  ]);
+});
+
+/** 取消或创建成功后返回列表，重新挂载时刷新列表与统计。 */
+function handleBack(): void {
+  void router.push({ name: "project-management" });
+}
+
+/** 按显示顺序校验全部区域；首个失败区域进入视口并保留所有输入。 */
+async function handleCreate(): Promise<void> {
+  if (submitting.value) return;
+  submitting.value = true;
+  const sections = [
+    basicRef.value,
+    dataRef.value,
+    labelTemplateRef.value,
+    membersRef.value,
+    qualityPlanRef.value,
+    iterationRef.value,
+  ];
+  try {
+    for (let index = 0; index < sections.length; index += 1) {
+      try {
+        await sections[index]?.validate();
+      } catch {
+        // 子表单负责显示错误，这里只负责滚动定位，不发送创建请求。
+        await nextTick();
+        const failedField = contentRef.value?.querySelector<HTMLElement>(
+          ".ant-form-item-has-error, .pmc-error",
+        );
+        const failedSection =
+          failedField?.closest<HTMLElement>(".project-form-section") ??
+          contentRef.value?.querySelectorAll<HTMLElement>(
+            ".project-form-section",
+          )[index];
+        failedSection?.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
+    }
+    // 组件始终挂载，统一收集最新快照后复用既有 API 转换边界。
+    draft.basic = basicRef.value!.getForm();
+    draft.dataSource = dataRef.value!.getForm();
+    draft.labelTemplate = labelTemplateRef.value!.getForm();
+    draft.members = membersRef.value!.getForm();
+    draft.qualityPlan = qualityPlanRef.value!.getForm();
+    draft.iteration = iterationRef.value!.getForm();
+    message.success(t("projectManagement.feedback.createSuccess"));
+    handleBack();
+  } catch (error: unknown) {
+    // 服务端失败时留在原页，用户可修改后重新提交。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("projectManagement.feedback.createFailed"),
+    );
+  } finally {
+    submitting.value = false;
+  }
+}
+</script>
+
+<template>
+  <DmAppFormPageShell class="project-create-page">
+    <div
+      ref="contentRef"
+      class="pc-sections app-form-page-form"
+      :inert="submitting"
+      :aria-busy="submitting"
+    >
+      <ProjectFormSection :title="t('projectManagement.createPage.basic')">
+        <ProjectBasicInfoStep
+          ref="basicRef"
+          mode="create"
+          :model-value="draft.basic"
+          :draft="draft"
+        />
+      </ProjectFormSection>
+      <ProjectFormSection :title="t('projectManagement.createPage.dataSource')">
+        <ProjectDataSourceStep
+          ref="dataRef"
+          mode="create"
+          :model-value="draft.dataSource"
+          :draft="draft"
+        />
+      </ProjectFormSection>
+      <ProjectFormSection
+        :title="t('projectManagement.createPage.labelTemplate')"
+      >
+        <ProjectLabelTemplateStep
+          ref="labelTemplateRef"
+          mode="create"
+          :model-value="draft.labelTemplate"
+          :draft="draft"
+        />
+      </ProjectFormSection>
+      <ProjectFormSection :title="t('projectManagement.createPage.members')">
+        <ProjectMemberStep
+          ref="membersRef"
+          mode="create"
+          :model-value="draft.members"
+          :draft="draft"
+        />
+      </ProjectFormSection>
+      <ProjectFormSection
+        :title="t('projectManagement.createPage.qualityPlan')"
+      >
+        <ProjectQualityPlanStep
+          ref="qualityPlanRef"
+          mode="create"
+          :model-value="draft.qualityPlan"
+          :draft="draft"
+        />
+      </ProjectFormSection>
+      <ProjectIterationStep
+        ref="iterationRef"
+        mode="create"
+        :model-value="draft.iteration"
+        :draft="draft"
+      />
+    </div>
+    <template #actions>
+      <a-button :disabled="submitting" @click="handleBack">{{
+        t("projectManagement.createPage.cancel")
+      }}</a-button>
+      <a-button type="primary" :loading="submitting" @click="handleCreate">{{
+        t("projectManagement.modal.actions.create")
+      }}</a-button>
+    </template>
+  </DmAppFormPageShell>
+</template>
+
+<style scoped>
+/* 保留公共壳的单一滚动区和固定操作栏，项目页内容由五张卡片组成。 */
+.project-create-page :deep(.afp-card) {
+  background: transparent;
+}
+.project-create-page :deep(.afp-card > .ant-card-body) {
+  padding: 0 4px 20px 0;
+}
+.project-create-page :deep(.app-form-page-form) {
+  width: 100%;
+}
+.project-create-page {
+  --project-control-width: 40%;
+}
+.pc-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.project-create-page :deep(.ant-form-item) {
+  margin-bottom: 18px;
+}
+.project-create-page :deep(.ant-form-item:last-child) {
+  margin-bottom: 0;
+}
+.project-create-page :deep(.ant-form-item-label) {
+  padding-bottom: 6px;
+}
+.project-create-page :deep(.ant-form-item-control-input-content) {
+  flex: 0 0 var(--project-control-width);
+  max-width: var(--project-control-width);
+  width: var(--project-control-width);
+}
+.project-create-page
+  :deep(.project-type-form-item .ant-form-item-control-input-content) {
+  flex: 0 0 100%;
+  max-width: 100%;
+  width: 100%;
+}
+.project-create-page :deep(.pmc-tree) {
+  width: calc(var(--project-control-width) / 2);
+}
+.project-create-page :deep(.ant-input),
+.project-create-page :deep(.ant-picker),
+.project-create-page :deep(.ant-select-selector),
+.project-create-page :deep(.ant-input-number) {
+  min-height: 40px;
+  border-radius: 8px;
+}
+.project-create-page :deep(.ant-input-number-input) {
+  height: 38px;
+}
+.project-create-page :deep(.ant-select-single .ant-select-selection-item),
+.project-create-page
+  :deep(.ant-select-single .ant-select-selection-placeholder) {
+  line-height: 38px;
+}
+.project-create-page :deep(textarea.ant-input) {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+@media (width <= 640px) {
+  .project-create-page :deep(.ant-form-item-control-input-content) {
+    flex-basis: 100%;
+    max-width: 100%;
+    width: 100%;
+  }
+  .project-create-page :deep(.pmc-tree) {
+    width: 100%;
+  }
+}
+</style>

@@ -99,6 +99,21 @@ vi.mock("@/components/Table/index.vue", () => ({
         h("section", { class: "dm-table-stub" }, [
           h("h3", props.tableTitle),
           h("div", { class: "dm-table-stub__tools" }, slots.titleTool?.()),
+          props.columns.some((column) => column.key === "iteration" && column.dmFilter)
+            ? h(
+                "button",
+                {
+                  class: "dm-table-stub__iteration-filter",
+                  onClick: () =>
+                    emit("filter", {
+                      filters: { iteration: ["supported"] },
+                      sorter: {},
+                      pagination: { current: 1, pageSize: 10 },
+                    } satisfies DmTableQuery),
+                },
+                "filter iteration",
+              )
+            : null,
           h(
             "button",
             {
@@ -327,6 +342,7 @@ describe("model management list", () => {
     expect(gpuButton?.closest("[title]")?.getAttribute("title")).toBe(
       "功能待接入",
     );
+    expect(container.querySelector(".model-list-iteration-filter")).toBeNull();
 
     const snapshotSideEffects = () => ({
       apiCalls: {
@@ -353,6 +369,23 @@ describe("model management list", () => {
     expect(snapshotSideEffects()).toEqual(beforeGpuClick);
     expect(container.textContent).not.toContain("等待队列");
     expect(container.textContent).not.toContain("最近训练记录");
+  });
+
+  it("maps the model status column filter to the capability query", async () => {
+    const container = mount(ModelManagement);
+    await flushUi();
+
+    container
+      .querySelector<HTMLButtonElement>(".dm-table-stub__iteration-filter")
+      ?.click();
+    await flushUi();
+
+    expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
+      keyword: undefined,
+      pageNo: 1,
+      pageSize: 10,
+      selfIterationSupported: true,
+    });
   });
 
   it("sends keyword and capability filters to the page API from page one", async () => {
@@ -417,15 +450,9 @@ describe("model management list", () => {
       selfIterationSupported: undefined,
     });
 
-    const selector = container.querySelector<HTMLElement>(
-      ".model-list-iteration-filter .ant-select-selector",
-    );
-    selector?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    await flushUi();
-    const supportedOption = [
-      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
-    ].find((option) => option.textContent?.includes("支持自迭代"));
-    supportedOption?.click();
+    container
+      .querySelector<HTMLButtonElement>(".dm-table-stub__iteration-filter")
+      ?.click();
     await flushUi();
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
       keyword: undefined,

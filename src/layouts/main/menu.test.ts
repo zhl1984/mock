@@ -85,12 +85,59 @@ const routes: MenuRoute[] = [
 const translations: Record<string, string> = {
   "navigation.groups.production": "生产中心",
   "navigation.groups.merchant": "运维管理",
-  "navigation.menus.labelManagement": "标签管理",
+  "navigation.menus.labelManagement": "标签模版",
   "navigation.menus.ruleManagement": "规则管理",
   "navigation.menus.modelManagement": "模型管理",
 };
 
 describe("getGroupedMenus", () => {
+  it("生产中心在项目管理后提供独立任务管理入口", () => {
+    const permitted = getRoutes(MENU_TREE);
+    const production = getGroupedMenus(MENU_TREE, permitted, (key) => key).find(
+      (group) => group.permissionKey === "production-center",
+    );
+
+    expect(production?.children.map((item) => item.permissionKey)).toEqual([
+      "project-management",
+      "task-management",
+      "annotation-task",
+      "quality-task",
+      "dataset-management",
+    ]);
+    expect(
+      permitted.find((route) => route.name === "task-management"),
+    ).toMatchObject({
+      path: "/task-management",
+      meta: {
+        layout: "main",
+        menu: true,
+        titleKey: "navigation.menus.taskManagement",
+      },
+    });
+    expect(
+      permitted.find((route) => route.name === "project-tasks"),
+    ).toMatchObject({
+      path: "/task-management/:id/tasks",
+      meta: {
+        layout: "main",
+        menu: false,
+        permissionKeys: ["task-management"],
+        titleKey: "navigation.pages.projectTasks",
+      },
+    });
+    expect(
+      permitted.find((route) => route.name === "project-management-tasks"),
+    ).toMatchObject({
+      path: "/project-management/:id/tasks",
+      meta: {
+        layout: "main",
+        menu: false,
+        permissionKeys: ["project-management"],
+        titleKey: "navigation.pages.projectTasks",
+      },
+    });
+  });
+
   it("配置管理和所有详情编辑页面均匹配稳定的列表权限", () => {
     const permitted = getRoutes(MENU_TREE);
     const groups = getGroupedMenus(MENU_TREE, permitted, (key) => key);
@@ -99,6 +146,15 @@ describe("getGroupedMenus", () => {
         .find((group) => group.permissionKey === "configuration-management")
         ?.children.map((item) => item.permissionKey),
     ).toEqual(["label-management", "rule-center", "quality-plan"]);
+    for (const name of ["label-management-detail", "label-management-edit"]) {
+      expect(
+        permitted.find((route) => route.name === name)?.meta,
+      ).toMatchObject({
+        layout: "main",
+        menu: false,
+        permissionKeys: ["label-management"],
+      });
+    }
     for (const name of ["model-config", "rule-center", "quality-plan"]) {
       for (const mode of ["detail", "edit"]) {
         const route = permitted.find((item) => item.name === name + "-" + mode);
@@ -116,6 +172,26 @@ describe("getGroupedMenus", () => {
         );
       }
     }
+  });
+
+  it("新建项目路由沿用项目权限且不会被详情路由吞掉", () => {
+    const routes = getRoutes(MENU_TREE);
+    const create = routes.find((route) => route.name === "project-create");
+    expect(create?.path).toBe("/project-management/create");
+    expect(create?.meta).toMatchObject({
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+    });
+    expect(
+      getRoutes([]).find((route) => route.name === "project-create"),
+    ).toBeUndefined();
+    expect(
+      getActiveMenuPath(
+        getGroupedMenus(MENU_TREE, routes, (key) => key),
+        create! as MenuRoute,
+      ).at(-1)?.permissionKey,
+    ).toBe("project-management");
   });
 
   it("新建页面沿用列表权限，隐藏侧栏入口且激活对应列表", () => {
@@ -168,7 +244,7 @@ describe("getGroupedMenus", () => {
         permissionKey: "production-center",
         title: "生产中心",
         children: [
-          { path: "/label-management", title: "标签管理" },
+          { path: "/label-management", title: "标签模版" },
           { path: "/rule-center", title: "规则管理" },
         ],
       },

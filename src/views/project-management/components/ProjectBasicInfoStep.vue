@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { message } from "ant-design-vue";
-import type { FormInstance, Rule } from "ant-design-vue/es/form";
-import dayjs, { type Dayjs } from "dayjs";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  getMemberListApi,
-  type MemberRecordDto,
-} from "@/api/member-management";
+import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import type {
   ProjectBasicInfoForm,
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
+import {
+  PROJECT_TYPE_CATEGORIES,
+  type ProjectTypeCategoryKey,
+  type ProjectTypeOption,
+} from "../project-type-options";
 
 const props = defineProps<{
   mode: ProjectModalMode;
@@ -21,9 +20,16 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
-const ownerLoading = ref(false);
-const ownerMembers = ref<MemberRecordDto[]>([]);
 const form = reactive({ ...props.modelValue });
+const projectTypeCategories = PROJECT_TYPE_CATEGORIES;
+const activeCategory = computed(
+  () =>
+    projectTypeCategories.find(
+      (category) => category.value === form.projectTypeCategory,
+    ) ?? projectTypeCategories[0],
+);
+const projectTypeOptions = computed(() => activeCategory.value.options);
+
 watch(
   () => props.modelValue,
   (value) => Object.assign(form, value),
@@ -38,57 +44,44 @@ const rules: Record<string, Rule[]> = {
       message: t("projectManagement.modal.basic.nameRequired"),
     },
   ],
-  ownerUserId: [
+  dateRange: [
     {
       required: true,
-      message: t("projectManagement.modal.basic.ownerRequired"),
+      type: "array",
+      len: 2,
+      message: t("projectManagement.createPage.dateRangeRequired"),
     },
   ],
-  deadline: [
+  projectType: [
     {
       required: true,
-      message: t("projectManagement.modal.basic.deadlineRequired"),
+      message: t("projectManagement.createPage.projectTypeRequired"),
     },
   ],
 };
-const ownerOptions = computed(() =>
-  ownerMembers.value.map((member) => ({
-    label: member.userName,
-    value: member.id,
-  })),
-);
-/** 新建项目时禁止选择今天之前的日期；查看模式保留详情中的原始截止日期。 */
-function disablePastDates(currentDate: Dayjs): boolean {
-  return props.mode === "create" && currentDate.isBefore(dayjs(), "day");
-}
-/** 加载项目经理成员，作为项目负责人候选项。 */
-async function loadOwnerOptions(): Promise<void> {
-  ownerLoading.value = true;
-  try {
-    const result = await getMemberListApi({
-      roleId: 2,
-      pageNo: 1,
-      pageSize: 1000,
-    });
-    ownerMembers.value = result.list ?? [];
-  } catch {
-    ownerMembers.value = [];
-    message.error(t("projectManagement.modal.basic.ownerLoadFailed"));
-  } finally {
-    ownerLoading.value = false;
-  }
-}
-/** 校验基础信息必填字段，查看模式由外层跳过该方法。 */
+
 async function validate(): Promise<void> {
   await formRef.value?.validate();
 }
-/** 返回基础信息快照，避免外层直接修改内部状态。 */
+
 function getForm(): ProjectBasicInfoForm {
   return { ...form };
 }
+
+function handleProjectTypeCategoryChange(category: ProjectTypeCategoryKey) {
+  form.projectTypeCategory = category;
+  form.projectType = undefined;
+  formRef.value?.clearValidate("projectType");
+}
+
+function handleProjectTypeChange(option: ProjectTypeOption) {
+  form.projectType = option.value;
+  formRef.value?.clearValidate("projectType");
+}
+
 defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
-onMounted(loadOwnerOptions);
 </script>
+
 <template>
   <a-form
     ref="formRef"
@@ -107,47 +100,186 @@ onMounted(loadOwnerOptions);
         :placeholder="t('projectManagement.modal.basic.namePlaceholder')"
       />
     </a-form-item>
+
     <a-form-item
-      :label="t('projectManagement.modal.basic.owner')"
-      name="ownerUserId"
+      class="project-type-form-item"
+      :label="t('projectManagement.createPage.projectType')"
+      name="projectType"
       required
     >
-      <a-select
-        v-model:value="form.ownerUserId"
-        :placeholder="t('projectManagement.modal.basic.ownerPlaceholder')"
-        :options="ownerOptions"
-        :loading="ownerLoading"
-        show-search
-        option-filter-prop="label"
-      />
+      <div class="project-type-selector">
+        <div class="project-type-tabs" role="tablist">
+          <button
+            v-for="category in projectTypeCategories"
+            :key="category.value"
+            type="button"
+            role="tab"
+            class="project-type-tab"
+            :class="{
+              'is-active': form.projectTypeCategory === category.value,
+            }"
+            :aria-selected="form.projectTypeCategory === category.value"
+            @click="handleProjectTypeCategoryChange(category.value)"
+          >
+            {{ category.label }}
+          </button>
+        </div>
+        <div class="project-type-options-panel">
+          <div class="project-type-card-grid">
+            <button
+              v-for="option in projectTypeOptions"
+              :key="option.value"
+              type="button"
+              class="project-type-card"
+              :class="{ 'is-selected': form.projectType === option.value }"
+              @click="handleProjectTypeChange(option)"
+            >
+              <span class="project-type-card__title">
+                <span class="project-type-card__mark">{{
+                  activeCategory.mark
+                }}</span>
+                {{ option.label }}
+              </span>
+              <span class="project-type-card__description">{{
+                option.description
+              }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </a-form-item>
+
     <a-form-item
-      :label="t('projectManagement.modal.basic.deadline')"
-      name="deadline"
+      :label="t('projectManagement.createPage.dateRange')"
+      name="dateRange"
       required
     >
-      <a-date-picker
-        v-model:value="form.deadline"
+      <a-range-picker
+        v-model:value="form.dateRange"
         value-format="YYYY-MM-DD"
+        format="YYYY-MM-DD"
+        :show-time="false"
         class="basic-info-full"
-        :disabled-date="disablePastDates"
-        :placeholder="t('projectManagement.modal.basic.deadlinePlaceholder')"
+        :placeholder="[
+          t('projectManagement.createPage.startDatePlaceholder'),
+          t('projectManagement.createPage.endDatePlaceholder'),
+        ]"
       />
     </a-form-item>
+
     <a-form-item
-      :label="t('projectManagement.modal.basic.description')"
+      :label="t('projectManagement.createPage.description')"
       name="projectDesc"
     >
       <a-textarea
         v-model:value="form.projectDesc"
-        :placeholder="t('projectManagement.modal.basic.descriptionPlaceholder')"
-        :auto-size="{ minRows: 1, maxRows: 3 }"
+        :placeholder="t('projectManagement.createPage.descriptionPlaceholder')"
+        :rows="1"
       />
     </a-form-item>
   </a-form>
 </template>
+
 <style scoped>
 .basic-info-full {
   width: 100%;
+}
+.project-type-selector {
+  width: 100%;
+  margin-top: 16px;
+}
+.project-type-options-panel {
+  height: 352px;
+  padding-top: 16px;
+  overflow-y: auto;
+}
+.project-type-tabs {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+.project-type-tab {
+  position: relative;
+  padding: 0 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--dm-text);
+  cursor: pointer;
+  font-size: 14px;
+}
+.project-type-tab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--dm-primary);
+  content: "";
+  opacity: 0;
+}
+.project-type-tab.is-active {
+  color: var(--dm-primary);
+}
+.project-type-tab.is-active::after {
+  opacity: 1;
+}
+.project-type-card-grid {
+  width: 66.6667%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.project-type-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100px;
+  padding: 14px 12px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 4px;
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
+  cursor: pointer;
+  text-align: left;
+}
+.project-type-card:hover,
+.project-type-card.is-selected {
+  border-color: var(--dm-primary);
+  box-shadow: 0 0 0 1px rgb(22 119 255 / 12%);
+}
+.project-type-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.project-type-card__mark {
+  color: var(--dm-primary);
+}
+.project-type-card__description {
+  margin-top: 8px;
+  color: var(--dm-text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+@media (width <= 900px) {
+  .project-type-card-grid {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width <= 640px) {
+  .project-type-card-grid {
+    grid-template-columns: 1fr;
+  }
+  .project-type-card {
+    width: 100%;
+  }
+  .project-type-tabs {
+    gap: 16px;
+    overflow-x: auto;
+  }
 }
 </style>

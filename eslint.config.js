@@ -34,6 +34,7 @@ export default tseslint.config(
     // 工程配置文件运行于 Node 环境。
     files: [
       "**/*.config.{js,mjs,cjs,ts}",
+      "scripts/**/*.{js,mjs,cjs}",
       "eslint.config.js",
       ".prettierrc.cjs",
     ],

@@ -1,512 +1,366 @@
-import { createApp, nextTick, type Component } from "vue";
-
-import { createPinia, type Pinia } from "pinia";
-import { createI18n } from "vue-i18n";
+/* eslint-disable vue/one-component-per-file */
+import { createApp, defineComponent, h, nextTick, type PropType } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LabelAttribute, LabelTreeNode } from "@/api/label";
-import zhCN from "@/locales/messages/zh-CN";
+import type { DmTableColumn } from "@/components/Table/types";
+import { i18n } from "@/locales";
 
-const apiMocks = vi.hoisted(() => ({
-  getLabelPropertyListApi:
-    vi.fn<(labelId: number) => Promise<LabelAttribute[]>>(),
-  getLabelTreeNodeListApi: vi.fn<() => Promise<LabelTreeNode[]>>(),
-}));
+const routerPush = vi.hoisted(() => vi.fn());
+const confirmModal = vi.hoisted(() => vi.fn());
+const successMessage = vi.hoisted(() => vi.fn());
 
-vi.mock("@/api/label", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/api/label")>();
+vi.mock("vue-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue-router")>();
+  return { ...actual, useRouter: () => ({ push: routerPush }) };
+});
+vi.mock("ant-design-vue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ant-design-vue")>();
   return {
     ...actual,
-    getLabelPropertyListApi: apiMocks.getLabelPropertyListApi,
-    getLabelTreeNodeListApi: apiMocks.getLabelTreeNodeListApi,
+    message: { ...actual.message, success: successMessage },
+    Modal: { ...actual.Modal, confirm: confirmModal },
   };
 });
 
-vi.mock("ant-design-vue", () => ({
-  message: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
-  Modal: { confirm: vi.fn() },
+vi.mock("./components/LabelTreePanel.vue", () => ({
+  default: defineComponent({
+    name: "LabelTreePanel",
+    setup: () => () => h("div", "旧标签树"),
+  }),
 }));
-
-vi.mock("@ant-design/icons-vue", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@ant-design/icons-vue")>();
-  const { h } = await import("vue");
-  const icon = (name: string) => () => h("span", { "data-icon": name });
-  return {
-    ...actual,
-    ExclamationCircleOutlined: icon("exclamation"),
-    FolderOpenOutlined: icon("folder-open"),
-    FolderOutlined: icon("folder"),
-    PlusOutlined: icon("plus"),
-    TagOutlined: icon("tag"),
-  };
-});
-
-vi.mock("ant-design-vue/es", async () => {
-  const { h } = await import("vue");
-  const passthrough = (name: string) => ({
-    name,
-    setup(_: unknown, { slots }: { slots: Record<string, () => unknown> }) {
-      return () => h("div", { class: `${name}-stub` }, slots.default?.());
-    },
-  });
-
-  return {
-    Button: {
-      name: "AButton",
-      props: {
-        disabled: Boolean,
-        loading: Boolean,
-        title: { type: String, default: "" },
+vi.mock("./components/LabelDetailPanel.vue", () => ({
+  default: defineComponent({
+    name: "LabelDetailPanel",
+    setup: () => () => h("div", "旧标签详情"),
+  }),
+}));
+vi.mock("@/components/Table/index.vue", () => ({
+  default: defineComponent({
+    name: "DmAppTable",
+    props: {
+      tableTitle: { type: String, default: "" },
+      columns: {
+        type: Array as PropType<DmTableColumn<Record<string, unknown>>[]>,
+        default: () => [],
       },
-      emits: ["click"],
-      setup(
-        props: { disabled: boolean; loading: boolean; title: string },
-        {
-          emit,
-          slots,
-        }: {
-          emit: (event: "click", value: MouseEvent) => void;
-          slots: Record<string, () => unknown>;
-        },
-      ) {
-        return () =>
-          h(
-            "button",
-            {
-              disabled: props.disabled || props.loading,
-              title: props.title,
-              onClick: (event: MouseEvent) => emit("click", event),
-            },
-            [slots.icon?.(), slots.default?.()],
-          );
+      dataSource: {
+        type: Array as PropType<Array<Record<string, unknown>>>,
+        default: () => [],
       },
     },
-    Card: passthrough("ACard"),
-    Empty: {
-      name: "AEmpty",
-      props: { description: { type: String, default: "" } },
-      setup(props: { description: string }) {
-        return () => h("div", { "data-empty": "true" }, props.description);
-      },
-    },
-    Input: {
-      name: "AInput",
-      props: {
-        placeholder: { type: String, default: "" },
-        value: { type: String, default: "" },
-      },
-      emits: ["input"],
-      setup(
-        props: { placeholder: string; value: string },
-        {
-          emit,
-          slots,
-        }: {
-          emit: (event: "input", value: Event) => void;
-          slots: Record<string, () => unknown>;
-        },
-      ) {
-        return () =>
-          h("label", [
-            slots.prefix?.(),
-            h("input", {
-              placeholder: props.placeholder,
-              value: props.value,
-              onInput: (event: Event) => emit("input", event),
-            }),
-          ]);
-      },
-    },
-    Spin: passthrough("ASpin"),
-    Tag: passthrough("ATag"),
-    Tree: {
-      name: "ATree",
-      props: {
-        expandedKeys: { type: Array, default: () => [] },
-        selectedKeys: { type: Array, default: () => [] },
-        treeData: { type: Array, default: () => [] },
-      },
-      emits: ["expand", "select", "update:expandedKeys", "update:selectedKeys"],
-      setup(
-        props: {
-          expandedKeys: Array<string | number>;
-          selectedKeys: Array<string | number>;
-          treeData: LabelTreeNode[];
-        },
-        {
-          emit,
-          slots,
-        }: {
-          emit: (event: string, ...values: unknown[]) => void;
-          slots: Record<
-            string,
-            (node: LabelTreeNode & { expanded: boolean }) => unknown
-          >;
-        },
-      ) {
-        const renderNodes = (nodes: LabelTreeNode[]): unknown[] =>
-          nodes.flatMap((node) => [
-            h(
-              "div",
-              {
-                "data-select-node": String(node.id),
-                onClick: () =>
-                  emit("select", [node.id], { node, selected: true }),
-              },
-              slots.title?.({
-                ...node,
-                expanded: props.expandedKeys.includes(node.id),
-              }),
-            ),
-            ...renderNodes(node.children ?? []),
-          ]);
-
-        return () =>
+    setup(props, { slots }) {
+      return () =>
+        h("section", [
+          h("h2", { class: "template-table-title" }, props.tableTitle),
+          h("div", { class: "template-table-tools" }, slots.titleTool?.()),
           h(
             "div",
-            {
-              "data-selected-keys": JSON.stringify(props.selectedKeys),
-              "data-tree": JSON.stringify(props.treeData),
-            },
-            [
+            { class: "template-table-headers" },
+            props.columns.map((column) =>
               h(
-                "button",
+                "span",
                 {
-                  "data-clear-selection": "true",
-                  onClick: () => emit("select", [], { selected: false }),
+                  "data-column-key": String(column.key),
+                  "data-filter-options":
+                    column.dmFilter?.options
+                      ?.map((option) => option.label)
+                      .join(",") ?? "",
                 },
-                "clear selection",
+                String(column.title),
               ),
-              ...renderNodes(props.treeData),
-            ],
-          );
-      },
-    },
-  };
-});
-
-vi.mock("./components/LabelGroupModal.vue", async () => {
-  const { h } = await import("vue");
-  return {
-    default: {
-      name: "LabelGroupModal",
-      props: { groupVisible: Boolean, mode: String, nodeId: [String, Number] },
-      setup(props: { groupVisible: boolean; mode: string; nodeId?: number }) {
-        return () =>
-          props.groupVisible
-            ? h("div", {
-                "data-group-modal": "true",
-                "data-mode": props.mode,
-                "data-node-id": String(props.nodeId ?? ""),
-              })
-            : null;
-      },
-    },
-  };
-});
-
-vi.mock("./components/LabelModal.vue", async () => {
-  const { h } = await import("vue");
-  return {
-    default: {
-      name: "LabelModal",
-      props: { labelVisible: Boolean, mode: String, nodeId: [String, Number] },
-      setup(props: { labelVisible: boolean; mode: string; nodeId?: number }) {
-        return () =>
-          props.labelVisible
-            ? h("div", {
-                "data-label-modal": "true",
-                "data-mode": props.mode,
-                "data-node-id": String(props.nodeId ?? ""),
-              })
-            : null;
-      },
-    },
-  };
-});
-
-vi.mock("./components/LabelPropertyModal.vue", async () => {
-  const { h } = await import("vue");
-  return {
-    default: {
-      name: "LabelPropertyModal",
-      emits: ["saved"],
-      setup(
-        _: unknown,
-        { emit }: { emit: (event: "saved", detail: unknown) => void },
-      ) {
-        return () =>
+            ),
+          ),
           h(
-            "button",
-            {
-              "data-property-saved": "true",
-              onClick: () =>
-                emit("saved", {
-                  id: 2,
-                  labelName: "肺结节",
-                  labelDescription: "肺部结节",
-                  attributes: [
-                    {
-                      id: 22,
-                      attributeName: "短径",
-                      attributeDescription: "保存后返回的属性",
-                      sortOrder: 1,
-                      toolBindings: [],
-                      config: {
-                        valueType: "NUMBER",
-                        defaultValue: 8,
-                        readOnly: false,
-                        required: false,
-                        constraint: { min: 0, max: 30, unit: "mm" },
-                      },
-                    },
-                  ],
-                }),
-            },
-            "save property",
-          );
-      },
+            "div",
+            { class: "template-table-rows" },
+            props.dataSource.map((record) =>
+              h("div", { class: "template-table-row" }, [
+                h("span", { class: "template-row-id" }, String(record.id)),
+                h(
+                  "span",
+                  { class: "template-row-model-match" },
+                  slots.bodyCell?.({
+                    column: props.columns.find(
+                      (column) => column.key === "modelMatched",
+                    ) ?? { key: "modelMatched" },
+                    record,
+                  }),
+                ),
+                h(
+                  "span",
+                  { class: "template-row-description" },
+                  String(record.description ?? ""),
+                ),
+                h(
+                  "div",
+                  { class: "template-row-actions" },
+                  slots.bodyCell?.({
+                    column: props.columns.find(
+                      (column) => column.key === "actions",
+                    ),
+                    record,
+                  }),
+                ),
+              ]),
+            ),
+          ),
+        ]);
     },
-  };
-});
-vi.mock("./components/LabelPropertyToolAssociationModal.vue", () => ({
-  default: { name: "LabelPropertyToolAssociationModal", render: () => null },
+  }),
 }));
 
 import LabelManagement from "./index.vue";
 
-const nodes: LabelTreeNode[] = [
-  {
-    id: 1,
-    parentId: 0,
-    nodeType: "GROUP",
-    nodeName: "影像标签",
-    nodeDescription: "医学影像标签",
-    sortOrder: 1,
-    children: [
-      {
-        id: 2,
-        parentId: 1,
-        nodeType: "LABEL",
-        nodeName: "肺结节",
-        nodeDescription: "肺部结节",
-        sortOrder: 1,
-        children: [],
-      },
-    ],
-  },
-  {
-    id: 3,
-    parentId: 0,
-    nodeType: "GROUP",
-    nodeName: "点云标签",
-    nodeDescription: "自动驾驶点云",
-    sortOrder: 2,
-    children: [
-      {
-        id: 4,
-        parentId: 3,
-        nodeType: "LABEL",
-        nodeName: "车辆",
-        nodeDescription: "道路车辆",
-        sortOrder: 1,
-        children: [],
-      },
-    ],
-  },
-];
-
-const properties: LabelAttribute[] = [
-  {
-    id: 21,
-    attributeName: "长径",
-    attributeDescription: "病灶最长径",
-    sortOrder: 1,
-    toolBindings: [],
-    config: {
-      valueType: "NUMBER",
-      defaultValue: 12,
-      readOnly: false,
-      required: true,
-      constraint: { min: 0, max: 50, unit: "mm" },
-    },
-  },
-];
-
 const mountedApps: Array<() => void> = [];
 
-/** Mount the real page with its tree and detail components. */
-function mountPage(pinia: Pinia = createPinia()): HTMLDivElement {
+function mountPage(): HTMLDivElement {
   const container = document.createElement("div");
-  const app = createApp(LabelManagement as Component);
-  app.use(pinia);
-  app.use(
-    createI18n({
-      legacy: false,
-      locale: "zh-CN",
-      messages: { "zh-CN": zhCN },
+  document.body.append(container);
+  const app = createApp(LabelManagement);
+  app.use(i18n);
+  app.component(
+    "AButton",
+    defineComponent({
+      emits: ["click"],
+      setup(_, { emit, slots }) {
+        return () =>
+          h(
+            "button",
+            { type: "button", onClick: () => emit("click") },
+            slots.default?.(),
+          );
+      },
+    }),
+  );
+  app.component(
+    "AInput",
+    defineComponent({
+      setup(_, { slots }) {
+        return () => h("label", [slots.prefix?.(), h("input")]);
+      },
     }),
   );
   app.mount(container);
-  mountedApps.push(() => app.unmount());
+  mountedApps.push(() => {
+    app.unmount();
+    container.remove();
+  });
   return container;
 }
 
-/** Flush API promises and the Vue render queue. */
-async function flushView(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
-
-/** Select a rendered tree node through the tree component contract. */
-async function selectNode(container: HTMLElement, id: number): Promise<void> {
-  container.querySelector<HTMLElement>(`[data-select-node="${id}"]`)?.click();
-  await flushView();
-}
-
-/** Read the rendered projection supplied to the tree component. */
-function readTree(container: HTMLElement): LabelTreeNode[] {
-  const tree = container.querySelector<HTMLElement>("[data-tree]");
-  return JSON.parse(tree?.dataset.tree ?? "[]") as LabelTreeNode[];
-}
-
 beforeEach(() => {
-  apiMocks.getLabelPropertyListApi.mockReset();
-  apiMocks.getLabelTreeNodeListApi.mockReset();
-  apiMocks.getLabelTreeNodeListApi.mockResolvedValue(nodes);
-  apiMocks.getLabelPropertyListApi.mockResolvedValue(properties);
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+  sessionStorage.clear();
+  confirmModal.mockReset();
+  routerPush.mockReset();
+  successMessage.mockReset();
 });
 
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
 });
 
-describe("label management page", () => {
-  it("routes tree search, create actions, and clear selection through the workspace", async () => {
+describe("label template list", () => {
+  it("以数据集列表结构展示模版字段和从 0001 开始的 Mock 数据", () => {
     const container = mountPage();
-    await flushView();
 
-    expect(container.textContent).toContain("标签树");
-    expect(container.textContent).toContain("选择分组或者标签查看详情");
-
-    container.querySelector<HTMLButtonElement>('button[title="分组"]')?.click();
-    await nextTick();
-    expect(container.querySelector("[data-group-modal]")).not.toBeNull();
-
-    await selectNode(container, 1);
-    const labelButton =
-      container.querySelector<HTMLButtonElement>('button[title="标签"]');
-    expect(labelButton?.disabled).toBe(false);
-    labelButton?.click();
-    await nextTick();
+    expect(container.querySelector(".template-table-title")?.textContent).toBe(
+      "模版列表",
+    );
     expect(
-      container.querySelector<HTMLElement>("[data-label-modal]")?.dataset
-        .nodeId,
-    ).toBe("1");
-
-    const input = container.querySelector<HTMLInputElement>(
-      'input[placeholder="请输入标签或分组"]',
-    );
-    expect(input).not.toBeNull();
-    if (input) {
-      input.value = "车辆";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    await new Promise((resolve) => setTimeout(resolve, 320));
-    await nextTick();
-    expect(readTree(container).map((node) => node.id)).toEqual([3]);
-
-    container.querySelector<HTMLElement>("[data-clear-selection]")?.click();
-    await nextTick();
-    expect(container.textContent).toContain("选择分组或者标签查看详情");
+      [...container.querySelectorAll<HTMLElement>("[data-column-key]")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual([
+      "模版ID",
+      "模版名称",
+      "所属类型",
+      "模型匹配",
+      "创建人",
+      "描述",
+      "操作",
+    ]);
+    expect(
+      container
+        .querySelector('[data-column-key="category"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("图像,点云,文本,大模型,音视频,采集");
+    expect(
+      container
+        .querySelector('[data-column-key="modelMatched"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("是,否");
+    expect(
+      [...container.querySelectorAll(".template-row-id")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0001", "0002", "0003", "0004", "0005", "0006"]);
+    expect(
+      [...container.querySelectorAll(".template-row-model-match")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["是", "否", "是", "否", "是", "否"]);
+    expect(
+      [...container.querySelectorAll(".template-row-description")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual([
+      "适用于机动车目标检测与全局属性标注",
+      "适用于城市道路三维点云目标标注",
+      "适用于客服对话文本分类",
+      "适用于大模型回答质量评测",
+      "适用于语音内容转录",
+      "适用于图片数据采集",
+    ]);
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (button) => button.textContent?.trim() === "新增模版",
+      ),
+    ).toBe(true);
   });
 
-  it("passes label selection to the detail panel and renders attributes", async () => {
+  it("查看和编辑进入二级页面，新增在当前列表打开弹窗", async () => {
     const container = mountPage();
-    await flushView();
-    await selectNode(container, 2);
+    const buttons = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ];
 
-    expect(apiMocks.getLabelPropertyListApi).toHaveBeenCalledWith(2);
-    expect(container.textContent).toContain("肺结节");
-    expect(container.textContent).toContain("业务属性");
-    expect(container.textContent).toContain("1 项");
-    expect(container.textContent).toContain("长径");
-    expect(container.textContent).toContain("12");
-    expect(container.textContent).toContain("mm");
-  });
-
-  it("keeps label metadata and renders an explicit retryable detail error", async () => {
-    apiMocks.getLabelPropertyListApi.mockRejectedValue(
-      new Error("属性服务不可用"),
-    );
-    const container = mountPage();
-    await flushView();
-    await selectNode(container, 2);
-
-    expect(container.textContent).toContain("肺结节");
-    expect(container.textContent).toContain("属性服务不可用");
-    expect(container.textContent).toContain("重新加载");
-    expect(container.textContent).not.toContain("暂无属性");
-  });
-
-  it("keeps the tree load failure retryable after remounting with the same store", async () => {
-    apiMocks.getLabelTreeNodeListApi.mockRejectedValue(
-      new Error("标签树服务不可用"),
-    );
-    const pinia = createPinia();
-    const firstContainer = mountPage(pinia);
-    await flushView();
-
-    expect(firstContainer.textContent).toContain(
-      "标签树加载失败，请稍后重试。",
-    );
-
-    mountedApps.pop()?.();
-    const remountedContainer = mountPage(pinia);
-    await flushView();
-
-    expect(remountedContainer.textContent).toContain(
-      "标签树加载失败，请稍后重试。",
-    );
-    expect(remountedContainer.textContent).toContain("重新加载");
-  });
-
-  it("uses saved properties after an error without an older request restoring stale state", async () => {
-    let rejectPendingRequest: (error: unknown) => void = () => undefined;
-    const pendingRequest = new Promise<LabelAttribute[]>((_, reject) => {
-      rejectPendingRequest = reject;
+    buttons.find((button) => button.textContent?.trim() === "查看")?.click();
+    expect(routerPush).toHaveBeenLastCalledWith({
+      name: "label-management-detail",
+      params: { id: "0001" },
     });
-    apiMocks.getLabelPropertyListApi
-      .mockRejectedValueOnce(new Error("属性服务不可用"))
-      .mockReturnValueOnce(pendingRequest);
+
+    buttons.find((button) => button.textContent?.trim() === "编辑")?.click();
+    expect(routerPush).toHaveBeenLastCalledWith({
+      name: "label-management-edit",
+      params: { id: "0001" },
+    });
+
+    buttons
+      .find((button) => button.textContent?.trim() === "新增模版")
+      ?.click();
+    await nextTick();
+    expect(document.body.querySelector(".ant-modal")).not.toBeNull();
+    expect(routerPush).toHaveBeenCalledTimes(2);
+  });
+
+  it("弹窗提交后生成模版并追加到列表", async () => {
     const container = mountPage();
-    await flushView();
-    await selectNode(container, 2);
 
-    expect(container.textContent).toContain("属性服务不可用");
-
-    const retryButton = Array.from(
-      container.querySelectorAll<HTMLButtonElement>("button"),
-    ).find((button) => button.textContent?.includes("重新加载"));
-    retryButton?.click();
-    await nextTick();
-    container
-      .querySelector<HTMLButtonElement>(".ldp-add-button")
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "新增模版")
       ?.click();
     await nextTick();
-    container
-      .querySelector<HTMLButtonElement>("[data-property-saved]")
+    const modal = document.body.querySelector(".ant-modal")!;
+    const nameInput = modal.querySelector<HTMLInputElement>("input")!;
+    nameInput.value = "新增图像模版";
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    modal
+      .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')
+      ?.click();
+    const textarea = modal.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.value = "新增模版描述";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    [...modal.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "新增模版")
       ?.click();
     await nextTick();
+    await Promise.resolve();
 
-    expect(container.textContent).toContain("短径");
-    expect(container.textContent).not.toContain("属性服务不可用");
-    expect(container.querySelector(".ASpin-stub")).toBeNull();
+    expect(
+      [...container.querySelectorAll(".template-row-id")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007"]);
+    const saved = JSON.parse(
+      sessionStorage.getItem("label-template-mocks") ?? "[]",
+    ) as Array<Record<string, unknown>>;
+    expect(saved.at(-1)).toMatchObject({
+      id: "0007",
+      name: "新增图像模版",
+      category: "image",
+      dataType: "image-2d",
+      modelMatch: "no",
+      description: "新增模版描述",
+      createdBy: "系统管理员",
+    });
+  });
 
-    rejectPendingRequest(new Error("过期请求失败"));
-    await flushView();
+  it("复制后生成下一个四位 ID 并进入副本编辑页", async () => {
+    const container = mountPage();
+    const copyButton = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.trim() === "复制");
 
-    expect(container.textContent).toContain("短径");
-    expect(container.textContent).not.toContain("过期请求失败");
+    copyButton?.click();
+    await nextTick();
+
+    expect(
+      [...container.querySelectorAll(".template-row-id")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007"]);
+    expect(routerPush).toHaveBeenLastCalledWith({
+      name: "label-management-edit",
+      params: { id: "0007" },
+    });
+    const saved = JSON.parse(
+      sessionStorage.getItem("label-template-mocks") ?? "[]",
+    ) as Array<{ id: string; name: string }>;
+    expect(saved.at(-1)).toMatchObject({
+      id: "0007",
+      name: "机动车标签模版副本",
+    });
+  });
+
+  it("删除需二次确认，确认后同步删除列表和会话 Mock 数据", async () => {
+    const container = mountPage();
+    const firstRow = container.querySelector(".template-table-row");
+    const deleteButton = [
+      ...(firstRow?.querySelectorAll<HTMLButtonElement>("button") ?? []),
+    ].find((button) => button.textContent?.trim() === "删除");
+
+    expect(deleteButton).toBeDefined();
+    deleteButton?.click();
+    expect(confirmModal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "删除模版",
+        content: "确认删除“机动车标签模版”吗？",
+        okType: "danger",
+        okText: "删除",
+      }),
+    );
+    expect(container.querySelectorAll(".template-table-row")).toHaveLength(6);
+
+    const onOk = confirmModal.mock.calls[0]?.[0]?.onOk;
+    expect(onOk).toBeTypeOf("function");
+    await onOk();
+    await nextTick();
+
+    expect(
+      [...container.querySelectorAll(".template-row-id")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0002", "0003", "0004", "0005", "0006"]);
+    const saved = JSON.parse(
+      sessionStorage.getItem("label-template-mocks") ?? "[]",
+    ) as Array<{ id: string }>;
+    expect(saved.map((item) => item.id)).toEqual([
+      "0002",
+      "0003",
+      "0004",
+      "0005",
+      "0006",
+    ]);
+    expect(successMessage).toHaveBeenCalledWith("删除成功");
   });
 });

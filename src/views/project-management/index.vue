@@ -1,9 +1,10 @@
 ﻿<script setup lang="ts">
-import { computed, inject, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag } from "ant-design-vue";
 import {
   CheckCircleFilled,
+  CopyOutlined,
   ExclamationCircleFilled,
   FileTextFilled,
   PlayCircleFilled,
@@ -18,7 +19,8 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
-import { formatThousands } from "@/utils/format";
+import { getAnnotationTypePageApi } from "@/api/development-config";
+import type { ProjectDisplayRow } from "./types";
 import {
   getProjectListApi,
   getProjectStatisticsApi,
@@ -27,24 +29,14 @@ import {
   type ProjectStatus,
   type ProjectStatistics,
 } from "@/api/project";
-import ProjectModal from "./components/ProjectModal.vue";
-import {
-  MAIN_LAYOUT_BREADCRUMB,
-  type MainLayoutBreadcrumbSetter,
-} from "@/constants/inject";
 
 const { t } = useI18n();
 const router = useRouter();
-const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
-  MAIN_LAYOUT_BREADCRUMB,
-);
 
 const loading = ref(false);
-const modalOpen = ref(false);
-const modalMode = ref<"create" | "view">("create");
-const modalProjectCode = ref<string>();
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
+const annotationTypeNames = shallowRef(new Map<number, string>());
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ProjectStatistics>({
@@ -127,7 +119,7 @@ const cards = computed(() => [
     className: "dm-card-5",
   },
 ]);
-const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
+const columns = computed<DmTableColumn<ProjectDisplayRow>[]>(() => [
   {
     title: t("projectManagement.table.name"),
     dataIndex: "projectName",
@@ -135,6 +127,13 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     className: "font-bold",
     width: 240,
     fixed: "left",
+  },
+  {
+    title: t("projectManagement.table.projectCode"),
+    dataIndex: "projectCode",
+    key: "projectCode",
+    width: 180,
+    customRender: ({ text }) => text || "-",
   },
   {
     title: t("projectManagement.table.status"),
@@ -148,6 +147,14 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     },
   },
   {
+    title: t("projectManagement.table.type"),
+    dataIndex: "annotationTypeId",
+    key: "annotationTypeId",
+    width: 160,
+    ellipsis: true,
+    customRender: ({ record }) => record.annotationTypeIdDisplay,
+  },
+  {
     title: t("projectManagement.table.iterationStatus"),
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
@@ -159,22 +166,12 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     },
   },
   {
-    title: t("projectManagement.table.memberCount"),
-    dataIndex: "memberCount",
-    key: "memberCount",
-    width: 96,
-    align: "right",
-    customCell: () => ({ class: "project-table-number-cell" }),
-    customHeaderCell: () => ({ class: "project-table-number-header" }),
-  },
-  {
-    title: t("projectManagement.table.sampleCount"),
-    dataIndex: "dataCount",
-    key: "dataCount",
-    width: 96,
-    align: "right",
-    customCell: () => ({ class: "project-table-number-cell" }),
-    customHeaderCell: () => ({ class: "project-table-number-header" }),
+    title: t("projectManagement.table.description"),
+    dataIndex: "projectDesc",
+    key: "projectDesc",
+    width: 240,
+    ellipsis: true,
+    customRender: ({ record }) => record.projectDescDisplay,
   },
   {
     title: t("projectManagement.table.deadline"),
@@ -187,7 +184,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 80,
+    width: 180,
     fixed: "right",
   },
 ]);
@@ -205,11 +202,6 @@ function getIterationStatus(enabled: boolean) {
         label: t("projectManagement.iteration.disabled"),
         className: "dm-tag-6",
       };
-}
-
-/** 将人数和样本数量格式化为无小数位的千分位文本。 */
-function formatCount(value: number) {
-  return formatThousands(value, 0);
 }
 
 /** 按当前搜索与分页条件刷新项目列表。 */
@@ -240,9 +232,15 @@ async function loadProjectList() {
 
 const selectedStatus = ref<ProjectStatus>();
 const selectedIterationEnabled = ref<boolean>();
-const displayTableData = computed(() =>
+// 原始字段用于路由和接口，名称与占位文案仅在列表显示时补充。
+const displayTableData = computed<ProjectDisplayRow[]>(() =>
   sortRecordsByDeadline(
-    tableData.value,
+    tableData.value.map((item) => ({
+      ...item,
+      annotationTypeIdDisplay:
+        annotationTypeNames.value.get(item.annotationTypeId) || "-",
+      projectDescDisplay: item.projectDesc?.trim() || "-",
+    })),
     deadlineSortOrder.value,
     (item) => item.deadline,
   ),
@@ -280,19 +278,50 @@ async function loadProjectStatistics() {
   }
 }
 
+/** 一次查询全部标注类型，已停用类型仍用于历史项目展示。 */
+async function loadAnnotationTypeNames(): Promise<void> {
+  try {
+    const result = await getAnnotationTypePageApi({
+      pageNo: 1,
+      pageSize: 10000,
+    });
+    annotationTypeNames.value = new Map(
+      (result.list ?? []).map((item) => [
+        item.annotationTypeId,
+        item.annotationTypeName,
+      ]),
+    );
+  } catch (error: unknown) {
+    // 类型加载失败不阻止项目列表展示，未解析的类型显示占位。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("projectManagement.feedback.typesFailed"),
+    );
+  }
+}
+
 /** 首次进入页面时并行加载统计信息与首屏项目列表。 */
 async function initializePage() {
   await Promise.all([loadProjectStatistics(), loadProjectList()]);
-}
-/** 创建成功后刷新列表与统计卡片。 */
-async function handleProjectCreated() {
-  await initializePage();
 }
 
 /** 搜索项目名称并回到第一页。 */
 function handleSearch() {
   pagination.current = 1;
   void loadProjectList();
+}
+
+/** 将项目名称或项目 ID 复制到剪贴板。 */
+async function handleCopy(value: string) {
+  try {
+    if (!navigator.clipboard?.writeText)
+      throw new Error("Clipboard unavailable");
+    await navigator.clipboard.writeText(value);
+    message.success(t("projectManagement.feedback.copySuccess"));
+  } catch {
+    message.error(t("projectManagement.feedback.copyFailed"));
+  }
 }
 
 /** 响应服务端表格查询变化；分页信息由统一 DmTableQuery 直接提供。 */
@@ -334,26 +363,43 @@ function handleTableFilter(payload: DmTableQuery) {
     void loadProjectList();
   }
 }
-/** 打开新建项目弹窗。 */
+/** 进入独立新建页，返回列表时重新加载项目数据与统计。 */
 function handleCreateProject() {
-  modalMode.value = "create";
-  modalProjectCode.value = undefined;
-  modalOpen.value = true;
+  void router.push({ name: "project-create" });
 }
 /** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
-  const path = `/project-management/${record.projectCode}`;
-  setLayoutPath?.((pathList) => [
-    ...pathList,
-    { path, title: t("navigation.pages.projectDetail") },
-  ]);
   void router.push({
     name: "project-detail",
     params: { id: record.projectCode },
   });
 }
 
-/** 确认删除项目，并在删除成功后刷新列表和统计数据。 */
+/** 从项目经理入口进入当前项目的任务列表。 */
+function handleProjectTasks(record: ProjectListItem) {
+  void router.push({
+    name: "project-management-tasks",
+    params: { id: record.projectCode },
+  });
+}
+
+/** 从当前本地项目列表和统计中移除指定项目。 */
+function deleteProjectLocally(record: ProjectListItem) {
+  const nextTableData = tableData.value.filter(
+    (item) => item.projectCode !== record.projectCode,
+  );
+  if (nextTableData.length === tableData.value.length) return;
+
+  tableData.value = nextTableData;
+  pagination.total = Math.max(0, pagination.total - 1);
+  stats.value = {
+    ...stats.value,
+    total: Math.max(0, stats.value.total - 1),
+    [record.projectStatus]: Math.max(0, stats.value[record.projectStatus] - 1),
+  };
+}
+
+/** 确认删除项目；本地开发时仅更新页面数据。 */
 function handleDeleteProject(record: ProjectListItem) {
   Modal.confirm({
     title: t("projectManagement.delete.title"),
@@ -365,8 +411,12 @@ function handleDeleteProject(record: ProjectListItem) {
     cancelText: t("projectManagement.delete.actions.cancel"),
     async onOk() {
       try {
-        await deleteProjectApi(record.projectCode);
-        await initializePage();
+        if (import.meta.env.DEV) {
+          deleteProjectLocally(record);
+        } else {
+          await deleteProjectApi(record.projectCode);
+          await initializePage();
+        }
         message.success(t("projectManagement.feedback.deleteSuccess"));
       } catch (error) {
         message.error(
@@ -379,7 +429,10 @@ function handleDeleteProject(record: ProjectListItem) {
     },
   });
 }
-onMounted(initializePage);
+onMounted(() => {
+  void initializePage();
+  void loadAnnotationTypeNames();
+});
 </script>
 
 <template>
@@ -401,7 +454,7 @@ onMounted(initializePage);
         :data-source="displayTableData"
         mode="service"
         :loading="loading"
-        :scroll="{ x: 1220 }"
+        :scroll="{ x: 1280 }"
         :pagination="pagination"
         @filter="handleTableFilter"
       >
@@ -424,7 +477,41 @@ onMounted(initializePage);
           <a-empty :description="t('components.table.empty')" />
         </template>
         <template #bodyCell="{ column, record }"
-          ><template v-if="column.key === 'projectStatus'">
+          ><template v-if="column.key === 'projectName'">
+            <div class="project-copy-cell">
+              <span class="project-copy-cell__text">{{
+                record.projectName || "-"
+              }}</span>
+              <a-button
+                type="link"
+                size="small"
+                class="project-copy-button"
+                :aria-label="t('projectManagement.actions.copyName')"
+                :title="t('projectManagement.actions.copyName')"
+                @click.stop="handleCopy(record.projectName)"
+              >
+                <CopyOutlined />
+              </a-button>
+            </div>
+          </template>
+          <template v-else-if="column.key === 'projectCode'">
+            <div class="project-copy-cell">
+              <span class="project-copy-cell__text">{{
+                record.projectCode || "-"
+              }}</span>
+              <a-button
+                type="link"
+                size="small"
+                class="project-copy-button"
+                :aria-label="t('projectManagement.actions.copyProjectCode')"
+                :title="t('projectManagement.actions.copyProjectCode')"
+                @click.stop="handleCopy(record.projectCode)"
+              >
+                <CopyOutlined />
+              </a-button>
+            </div>
+          </template>
+          <template v-else-if="column.key === 'projectStatus'">
             <Tag :class="getProjectStatus(record).className">{{
               getProjectStatus(record).label
             }}</Tag> </template
@@ -433,19 +520,18 @@ onMounted(initializePage);
               :class="getIterationStatus(record.iterationEnabled).className"
               >{{ getIterationStatus(record.iterationEnabled).label }}</Tag
             > </template
-          ><template v-else-if="column.key === 'projectId'">{{
-            formatCount(record.projectId)
-          }}</template
-          ><template v-else-if="column.key === 'dataCount'">{{
-            formatCount(record.dataCount)
-          }}</template
           ><template v-else-if="column.key === 'actions'">
             <div class="table-actions">
               <a-button
                 type="link"
                 size="small"
                 @click="handleViewProject(record)"
-                >{{ t("projectManagement.actions.view") }}</a-button
+                >{{ t("projectManagement.actions.detail") }}</a-button
+              ><a-button
+                type="link"
+                size="small"
+                @click="handleProjectTasks(record)"
+                >{{ t("projectManagement.actions.task") }}</a-button
               ><a-button
                 type="link"
                 danger
@@ -458,12 +544,6 @@ onMounted(initializePage);
         >
       </DmAppTable>
     </section>
-    <ProjectModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :project-code="modalProjectCode"
-      @created="handleProjectCreated"
-    />
   </div>
 </template>
 
@@ -555,17 +635,36 @@ onMounted(initializePage);
   width: max(20vw, 200px);
 }
 
+.project-copy-cell {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.project-copy-cell__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-copy-button {
+  flex: 0 0 auto;
+  padding: 0;
+  color: var(--dm-primary);
+  line-height: 1;
+}
+
+.project-copy-button:hover,
+.project-copy-button:focus {
+  color: var(--dm-primary-hover);
+}
+
 .table-actions {
   display: flex;
   gap: 8px;
   white-space: nowrap;
-}
-
-.project-management-page :deep(.project-table-number-cell) {
-  text-align: right !important;
-}
-
-.project-management-page :deep(.project-table-number-header) {
-  text-align: right !important;
 }
 </style>

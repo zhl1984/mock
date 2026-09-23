@@ -1,0 +1,136 @@
+/* eslint-disable vue/one-component-per-file */
+import { createApp, nextTick } from "vue";
+import Antd from "ant-design-vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { i18n } from "@/locales";
+import LabelTemplateCreateModal from "./LabelTemplateCreateModal.vue";
+
+let dispose = () => {};
+
+beforeEach(() => {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+});
+
+afterEach(() => {
+  dispose();
+  document.body.innerHTML = "";
+});
+
+describe("label template create modal", () => {
+  it("按名称、数据类型、描述的顺序展示参考页内容", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(LabelTemplateCreateModal, { open: true });
+    app.use(i18n).use(Antd);
+    app.mount(container);
+    dispose = () => app.unmount();
+    await nextTick();
+
+    const modalText = document.body.textContent ?? "";
+    const nameIndex = modalText.indexOf("标签模版名称");
+    const typeIndex = modalText.indexOf("数据类型");
+    const descriptionIndex = modalText.indexOf("描述");
+    expect(nameIndex).toBeGreaterThan(-1);
+    expect(typeIndex).toBeGreaterThan(nameIndex);
+    expect(descriptionIndex).toBeGreaterThan(typeIndex);
+    for (const category of [
+      "图像",
+      "点云",
+      "文本",
+      "大模型",
+      "音视频",
+      "采集",
+    ]) {
+      expect(modalText).toContain(category);
+    }
+    expect(modalText).toContain("2D图像");
+    expect(modalText).toContain("视频识别追踪");
+    expect(modalText).toContain("图片数据清洗");
+    expect(modalText).toContain("合成孔径雷达(SAR)");
+
+    const typePanel = document.body.querySelector(
+      ".label-template-data-type-panel",
+    );
+    expect(typePanel).not.toBeNull();
+    const firstCard = document.body.querySelector(
+      '[data-template-type="image-2d"]',
+    );
+    expect(
+      firstCard?.querySelector(".label-template-type-icon"),
+    ).not.toBeNull();
+    expect(
+      firstCard?.querySelector(".label-template-type-label")?.textContent,
+    ).toBe("2D图像");
+    expect(
+      firstCard?.querySelector(".label-template-type-description")?.textContent,
+    ).toContain("分类、目标检测、语义分割");
+
+    [...document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find((button) => button.textContent?.trim() === "文本")
+      ?.click();
+    await nextTick();
+    expect(document.body.querySelector(".label-template-data-type-panel")).toBe(
+      typePanel,
+    );
+    expect(
+      document.body.querySelectorAll(".label-template-type-card"),
+    ).toHaveLength(8);
+
+    [...document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find((button) => button.textContent?.trim() === "大模型")
+      ?.click();
+    await nextTick();
+    expect(document.body.querySelector(".label-template-data-type-panel")).toBe(
+      typePanel,
+    );
+    expect(
+      document.body.querySelectorAll(".label-template-type-card"),
+    ).toHaveLength(2);
+  });
+
+  it("提交名称、具体数据类型和描述", async () => {
+    const created = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(LabelTemplateCreateModal, {
+      open: true,
+      onCreated: created,
+    });
+    app.use(i18n).use(Antd);
+    app.mount(container);
+    dispose = () => app.unmount();
+    await nextTick();
+
+    const modal = document.body.querySelector(".ant-modal")!;
+    const inputs = modal.querySelectorAll<HTMLInputElement>("input");
+    inputs[0]!.value = "新建肺部模版";
+    inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
+    modal
+      .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')
+      ?.click();
+    const textarea = modal.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.value = "肺部图像标注描述";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    [...modal.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "新增模版")
+      ?.click();
+    await nextTick();
+    await Promise.resolve();
+
+    expect(created).toHaveBeenCalledWith({
+      name: "新建肺部模版",
+      category: "image",
+      dataType: "image-2d",
+      description: "肺部图像标注描述",
+    });
+  });
+});

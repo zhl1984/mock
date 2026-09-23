@@ -6,6 +6,8 @@ export interface ProjectListItem {
   projectId: number;
   projectCode: string;
   projectName: string;
+  projectDesc: string | null;
+  annotationTypeId: number;
   deadline: string;
   dataCount: number;
   batchSize: number;
