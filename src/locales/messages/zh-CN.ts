@@ -1,4 +1,4 @@
-﻿export default {
+export default {
   app: {
     title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
@@ -142,6 +142,7 @@
   common: {
     reset: "重置",
     confirm: "确定",
+    save: "保存",
     cancel: "取消",
   },
   components: {
@@ -1304,6 +1305,14 @@
     },
   },
   projectManagement: {
+    create: {
+      title: "新建项目",
+      basic: "基础配置",
+      iteration: "开启项目内迭代",
+      cancel: "取消",
+      confirm: "确认",
+      invalidForm: "请检查并补全项目配置",
+    },
     searchPlaceholder: "请输入项目名称",
     summary: { total: "全部项目" },
     status: {
@@ -1380,12 +1389,15 @@
       },
       actions: {
         back: "返回项目列表",
-        reassign: "重新指派",
+        reassign: "指派",
         cancel: "取消",
         confirmReassign: "确认指派",
+        retry: "重试",
       },
       reassign: {
-        title: "重新指派",
+        title: "指派",
+        taskSubtitle: "为任务「{name}」选择一名处理人",
+        emptyMembers: "暂无可选成员",
         subtitle: "按分组选择单个人员，确认后会更新当前任务的负责人",
         searchPlaceholder: "搜索成员",
         selected: "已选：{name}",
@@ -1394,12 +1406,13 @@
       },
       feedback: {
         loadFailed: "项目详情加载失败",
-        reassignSoon: "重新指派功能即将上线",
+        completedAssignment: "已完成任务不能指派",
+        taskViewUnauthorized: "当前账号没有标注任务查看权限",
         memberLoadFailed: "成员加载失败",
         selectMember: "请选择一名标注人员",
         sameAssignee: "指派处理人与当前处理人相同，请重新选择",
         reassignSuccess: "已将任务指派给 {name}",
-        reassignFailed: "重新指派失败",
+        reassignFailed: "指派失败",
       },
     },
     delete: {
@@ -1409,6 +1422,9 @@
     },
     modal: {
       title: { create: "新建标注项目", view: "项目详情" },
+      retry: "重新加载",
+      dependenciesNotReady: "配置仍在加载，请稍后重试",
+      selectionUnavailable: "所选配置不可用，请重新选择",
       subtitle: "步骤 {current}/{total}：{step}",
       loading: "加载中...",
       steps: {
@@ -1446,6 +1462,7 @@
         sceneRequired: "请选择标注场景",
         loadFailed: "标注类型或标注场景加载失败",
         detailLoadFailed: "标注场景详情加载失败",
+        optionsLoadFailed: "标注类型或标注场景加载失败",
         labels: "标签",
         rules: "规则",
         qualityPlan: "质量方案",
@@ -1453,6 +1470,12 @@
       },
       members: {
         annotators: "标注人员",
+        flowLabel: "成员工作环节",
+        empty: "暂无可选成员",
+        retry: "重新加载",
+        loadingRequired: "成员信息仍在加载，请稍后重试",
+        sceneRequired: "请先选择标注场景",
+        sceneUnavailable: "所选标注场景不可用，请重新选择",
         qualityLevel: "第 {level} 级质检人员：{name}",
         qualityLevelShort: "第 {level} 级质检",
         qualityCurrent: "第 {level} 级质检人员",
@@ -1470,6 +1493,7 @@
         dataset: "选择数据集",
         datasetPlaceholder: "请选择数据集",
         datasetRequired: "请选择数据集",
+        datasetLoadFailed: "可用数据集加载失败",
         dataType: "数据类型",
         dataTypePlaceholder: "选择数据集后自动带出",
         dataTypeRequired: "请选择数据集并确认数据类型",
@@ -1477,7 +1501,7 @@
         batchSizePlaceholder: "请输入每批样本数",
         batchSizeRequired: "请输入大于 0 的整数",
         batchDetailLabel: "批次详情",
-        batchDetail: "总样本：{total}；预计批次：{batches}",
+        batchDetail: "总样本：{total}；预计批次：{tasks}",
         iteration: "开启 SALT 自主学习",
         accuracy: "达标准确度（%）",
         accuracyRequired: "请输入大于 0 且小于 100 的整数",
@@ -1598,7 +1622,18 @@
       expireDate: "授权截止日期",
       actions: "操作栏",
     },
-    actions: { create: "新增商户", view: "查看", edit: "编辑", delete: "删除" },
+    actions: {
+      create: "新增商户",
+      view: "查看",
+      edit: "编辑",
+      delete: "删除",
+      resetPassword: "重置密码",
+      retry: "重试",
+    },
+    reset: {
+      title: "重置商户密码",
+      confirm: "确认将“{name}”的密码重置为默认密码吗？",
+    },
     fields: {
       merchantName: "商户名称",
       expireDate: "授权截止日期",
@@ -1623,6 +1658,8 @@
       saveFailed: "商户保存失败",
       deleteSuccess: "商户删除成功",
       deleteFailed: "商户删除失败",
+      resetSuccess: "商户密码重置成功",
+      resetFailed: "商户密码重置失败",
     },
     validation: {
       merchantName: "请输入商户名称",
@@ -1633,6 +1670,7 @@
       contact: "请输入商户联系人",
       contactWay: "请输入联系方式",
       mobile: "请输入正确的手机号",
+      maxLength: "最多输入 50 个字符",
     },
   },
   annotationTask: {
