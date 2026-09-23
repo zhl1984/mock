@@ -29,141 +29,141 @@
           class="login-form-track"
           :class="{ 'is-password': loginMode === 'password' }"
         >
-      <a-form
-        class="login-form"
-        :inert="loginMode !== 'sms'"
-        :model="smsForm"
-        layout="vertical"
-        @finish="submitSms"
-      >
-        <a-form-item name="phone">
-          <a-input
-            class="login-input"
-            type="text"
-            inputmode="numeric"
-            :value="smsForm.phone"
-            :maxlength="11"
-            :placeholder="t('login.phonePlaceholder')"
-            @keydown="blockNonDigitKey"
-            @beforeinput="blockNonDigitBeforeInput"
-            @update:value="onPhoneInput"
+          <a-form
+            class="login-form"
+            :inert="loginMode !== 'sms'"
+            :model="smsForm"
+            layout="vertical"
+            @finish="submitSms"
           >
-            <template #prefix>
-              <MobileOutlined />
-            </template>
-          </a-input>
-        </a-form-item>
-
-        <a-form-item name="code">
-          <a-input
-            class="login-input"
-            type="text"
-            inputmode="numeric"
-            :value="smsForm.code"
-            :maxlength="6"
-            :placeholder="t('login.codePlaceholder')"
-            @keydown="blockNonDigitKey"
-            @beforeinput="blockNonDigitBeforeInput"
-            @update:value="onCodeInput"
-          >
-            <template #prefix>
-              <SafetyCertificateOutlined />
-            </template>
-            <template #suffix>
-              <a-button
-                class="code-button"
-                type="link"
-                html-type="button"
-                :disabled="countdown > 0 || sendingCode"
-                :loading="sendingCode"
-                @click="sendCode"
+            <a-form-item name="phone">
+              <a-input
+                class="login-input"
+                type="text"
+                inputmode="numeric"
+                :value="smsForm.phone"
+                :maxlength="11"
+                :placeholder="t('login.phonePlaceholder')"
+                @keydown="blockNonDigitKey"
+                @beforeinput="blockNonDigitBeforeInput"
+                @update:value="onPhoneInput"
               >
-                {{
-                  countdown > 0
-                    ? t("login.codeCountdown", { seconds: countdown })
-                    : t("login.getCode")
-                }}
+                <template #prefix>
+                  <MobileOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <a-form-item name="code">
+              <a-input
+                class="login-input"
+                type="text"
+                inputmode="numeric"
+                :value="smsForm.code"
+                :maxlength="6"
+                :placeholder="t('login.codePlaceholder')"
+                @keydown="blockNonDigitKey"
+                @beforeinput="blockNonDigitBeforeInput"
+                @update:value="onCodeInput"
+              >
+                <template #prefix>
+                  <SafetyCertificateOutlined />
+                </template>
+                <template #suffix>
+                  <a-button
+                    class="code-button"
+                    type="link"
+                    html-type="button"
+                    :disabled="countdown > 0 || sendingCode"
+                    :loading="sendingCode"
+                    @click="sendCode"
+                  >
+                    {{
+                      countdown > 0
+                        ? t("login.codeCountdown", { seconds: countdown })
+                        : t("login.getCode")
+                    }}
+                  </a-button>
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
+
+            <a-form-item class="submit-item">
+              <a-button
+                class="submit-button"
+                type="primary"
+                html-type="submit"
+                block
+                :loading="submitting"
+              >
+                <span class="button-shine"></span>
+                <span>{{ t("login.submit") }}</span>
               </a-button>
-            </template>
-          </a-input>
-        </a-form-item>
+            </a-form-item>
+          </a-form>
 
-        <div :class="['error-message', { 'is-visible': error }]">
-          {{ error }}
-        </div>
-
-        <a-form-item class="submit-item">
-          <a-button
-            class="submit-button"
-            type="primary"
-            html-type="submit"
-            block
-            :loading="submitting"
+          <a-form
+            class="login-form"
+            :inert="loginMode !== 'password'"
+            :model="loginForm"
+            layout="vertical"
+            @finish="submit"
           >
-            <span class="button-shine"></span>
-            <span>{{ t("login.submit") }}</span>
-          </a-button>
-        </a-form-item>
-      </a-form>
+            <a-form-item
+              class="form-field"
+              :label="t('login.accountLabel')"
+              name="account"
+            >
+              <a-input
+                v-model:value="loginForm.account"
+                class="login-input"
+                :maxlength="100"
+                :placeholder="t('login.accountPlaceholder')"
+              >
+                <template #prefix>
+                  <MailOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
 
-      <a-form
-        class="login-form"
-        :inert="loginMode !== 'password'"
-        :model="loginForm"
-        layout="vertical"
-        @finish="submit"
-      >
-        <a-form-item
-          class="form-field"
-          :label="t('login.accountLabel')"
-          name="account"
-        >
-          <a-input
-            v-model:value="loginForm.account"
-            class="login-input"
-            :maxlength="100"
-            :placeholder="t('login.accountPlaceholder')"
-          >
-            <template #prefix>
-              <MailOutlined />
-            </template>
-          </a-input>
-        </a-form-item>
+            <a-form-item
+              class="form-field"
+              :label="t('login.passwordLabel')"
+              name="password"
+            >
+              <a-input-password
+                v-model:value="loginForm.password"
+                class="login-input"
+                :maxlength="32"
+                :placeholder="t('login.passwordPlaceholder')"
+              >
+                <template #prefix>
+                  <LockOutlined />
+                </template>
+              </a-input-password>
+            </a-form-item>
 
-        <a-form-item
-          class="form-field"
-          :label="t('login.passwordLabel')"
-          name="password"
-        >
-          <a-input-password
-            v-model:value="loginForm.password"
-            class="login-input"
-            :maxlength="32"
-            :placeholder="t('login.passwordPlaceholder')"
-          >
-            <template #prefix>
-              <LockOutlined />
-            </template>
-          </a-input-password>
-        </a-form-item>
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
 
-        <div :class="['error-message', { 'is-visible': error }]">
-          {{ error }}
-        </div>
-
-        <a-form-item class="submit-item">
-          <a-button
-            class="submit-button"
-            type="primary"
-            html-type="submit"
-            block
-            :loading="submitting"
-          >
-            <span class="button-shine"></span>
-            <span>{{ t("login.submit") }}</span>
-          </a-button>
-        </a-form-item>
-      </a-form>
+            <a-form-item class="submit-item">
+              <a-button
+                class="submit-button"
+                type="primary"
+                html-type="submit"
+                block
+                :loading="submitting"
+              >
+                <span class="button-shine"></span>
+                <span>{{ t("login.submit") }}</span>
+              </a-button>
+            </a-form-item>
+          </a-form>
         </div>
       </div>
     </section>
@@ -189,65 +189,9 @@ import { loginApi, loginBySmsCodeApi, sendSmsLoginCodeApi } from "@/api/auth";
 import type { LoginPlatform } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import { getPublicImageUrl } from "@/utils/common";
+import { isValidMobilePhone } from "@/utils/verify";
 
 const logoSrc = getPublicImageUrl("logo/Logo512.png");
-const MOBILE_PREFIXES = new Set([
-  "130",
-  "131",
-  "132",
-  "133",
-  "134",
-  "135",
-  "136",
-  "137",
-  "138",
-  "139",
-  "145",
-  "147",
-  "148",
-  "149",
-  "150",
-  "151",
-  "152",
-  "153",
-  "155",
-  "156",
-  "157",
-  "158",
-  "159",
-  "162",
-  "165",
-  "166",
-  "167",
-  "170",
-  "171",
-  "172",
-  "173",
-  "175",
-  "176",
-  "177",
-  "178",
-  "180",
-  "181",
-  "182",
-  "183",
-  "184",
-  "185",
-  "186",
-  "187",
-  "188",
-  "189",
-  "190",
-  "191",
-  "192",
-  "193",
-  "195",
-  "196",
-  "197",
-  "198",
-  "199",
-]);
-const MOBILE_PREFIXES_EXTENDED = new Set(["1610"]);
 const CODE_PATTERN = /^\d{6}$/;
 const CODE_COUNTDOWN_SECONDS = 60;
 
@@ -273,17 +217,6 @@ const countdown = ref(0);
 let countdownTimer: number | undefined;
 
 const platform = computed<LoginPlatform>(() => (isAdmin ? 2 : 1));
-
-/** 手机号必须为 11 位，且前几位属于合法号段。 */
-function isValidMobilePhone(phone: string) {
-  if (!/^\d{11}$/.test(phone)) {
-    return false;
-  }
-  return (
-    MOBILE_PREFIXES_EXTENDED.has(phone.slice(0, 4)) ||
-    MOBILE_PREFIXES.has(phone.slice(0, 3))
-  );
-}
 
 /** 拦截字母、符号等非数字按键，保留退格、方向键和快捷键。 */
 function blockNonDigitKey(event: KeyboardEvent) {
