@@ -52,13 +52,13 @@ const roleFilterOptions = computed<DmFilterOption[]>(() => [
 const groupFilterOptions = computed<DmFilterOption[]>(() =>
   store.groups.map((group) => ({ value: group.id, label: group.groupName })),
 );
-/** 搜索同时覆盖姓名、账号、邮箱和手机字段。 */
+/** 搜索仅覆盖成员姓名和登录账号。 */
 const data = computed(() => {
   const normalizedKeyword = activeKeyword.value.trim().toLowerCase();
   if (!normalizedKeyword) return store.members;
   return store.members.filter((member) =>
-    [member.userName, member.loginName, member.email, member.phone].some(
-      (value) => value?.toLowerCase().includes(normalizedKeyword),
+    [member.userName, member.loginName].some((value) =>
+      value.toLowerCase().includes(normalizedKeyword),
     ),
   );
 });

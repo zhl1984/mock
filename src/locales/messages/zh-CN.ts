@@ -670,7 +670,7 @@ export default {
     },
     notLoggedIn: "暂未登录",
     viewDetail: "查看",
-    searchPlaceholder: "按姓名、账号、邮箱或手机号搜索",
+    searchPlaceholder: "按姓名、账号搜索",
     emptySearch: "没有匹配的成员",
     paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     unassignedGroup: "未分配",
