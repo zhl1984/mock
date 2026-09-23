@@ -13,6 +13,7 @@ import {
   type PermissionMenuDto,
   type RoleDto,
 } from "@/api/member-management";
+import { MemberRoleCode } from "@/constants/member";
 import { useMemberStore } from "@/stores/member";
 import {
   collectCheckedPermissionIds,
@@ -74,7 +75,7 @@ function getErrorMessage(error: unknown): string {
 
 /** 系统默认管理员不可通过直接编辑地址绕过列表限制。 */
 function isSystemAdmin(role: RoleDto): boolean {
-  return role.roleCode === "R1";
+  return role.roleCode === MemberRoleCode.SystemAdministrator;
 }
 
 /** 加载重名校验所需角色列表，并在编辑模式回填角色与权限。 */

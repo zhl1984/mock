@@ -5,6 +5,7 @@ import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 
 import type { MemberRecordDto } from "@/api/member-management";
+import { MemberRoleCode } from "@/constants/member";
 import { useMemberStore } from "@/stores/member";
 
 export type MemberFormMode = "create" | "edit";
@@ -44,9 +45,11 @@ const form = reactive<MemberFormValues>({
   roleId: undefined,
 });
 const isEdit = computed(() => props.mode === "edit");
-/** 系统管理员使用稳定角色编码 R1，编辑时必须保持原角色。 */
+/** 系统管理员编辑时必须保持原角色。 */
 const roleDisabled = computed(
-  () => isEdit.value && props.member?.roleCode === "R1",
+  () =>
+    isEdit.value &&
+    props.member?.roleCode === MemberRoleCode.SystemAdministrator,
 );
 /** 按角色编码识别管理员，新增和编辑时均禁止关联业务分组。 */
 const groupDisabled = computed(() => {
@@ -55,8 +58,9 @@ const groupDisabled = computed(() => {
     (role) => role.id === form.roleId,
   );
   return (
-    selectedRole?.roleCode === "R1" ||
-    (props.member?.roleId === form.roleId && props.member.roleCode === "R1")
+    selectedRole?.roleCode === MemberRoleCode.SystemAdministrator ||
+    (props.member?.roleId === form.roleId &&
+      props.member.roleCode === MemberRoleCode.SystemAdministrator)
   );
 });
 const loadingOptions = computed(() => memberStore.status === "loading");

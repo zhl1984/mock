@@ -42,6 +42,7 @@
 
 ## 数据与状态
 
+- 后端预置角色编码统一维护在 `src/constants/member.ts` 的 `MemberRoleCode` 枚举中；业务逻辑必须使用具有业务语义的枚举成员判断角色，不得直接书写 `R0`、`R1` 等编码字符串。新增预置角色编码时先扩展该枚举，再在业务中引用。
 - 优先使用项目已经注册的全局能力，例如 `$utils` 和 `$t`，不得重复封装 Lodash 方法或实现功能相同的工具函数。
 - 在可以访问 Vue 组件实例的上下文中使用 `$utils`；在 `<script setup>`、composable 和普通 TypeScript 模块中从 `@/utils` 导入同一能力，不要通过 `getCurrentInstance` 强行访问全局属性。
 - 使用 `$utils` 或 `@/utils` 前先确认已有方法；确实缺少且具有通用价值时再补充，并保持函数级 Lodash 导入，避免引入完整 Lodash 包。

@@ -1,5 +1,6 @@
 import http from "./http";
 
+import type { MemberRoleCodeValue } from "@/constants/member";
 import type { ApiResponse } from "@/types/api";
 
 export type LoginPayload = {
@@ -38,8 +39,6 @@ export type ChangeOwnPasswordPayload = {
   confirmPassword: string;
 };
 
-export type MemberRoleCode = string;
-
 export type MenuTreeNode = {
   id: number;
   parentId: number;
@@ -56,7 +55,7 @@ export type MemberInfo = {
   phone?: string | null;
   email?: string | null;
   roleId: number;
-  roleCode: MemberRoleCode;
+  roleCode: MemberRoleCodeValue;
   roleName: string;
   workGroupId: number | null;
   workGroupName: string | null;

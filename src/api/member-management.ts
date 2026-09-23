@@ -1,6 +1,8 @@
 import http from "./http";
 import type { AxiosResponse } from "axios";
 
+import type { MemberRoleCodeValue } from "@/constants/member";
+
 /** OpenAPI 统一响应包装，业务数据位于 data 字段。 */
 export interface MemberApiResponse<T> {
   code: string;
@@ -8,7 +10,6 @@ export interface MemberApiResponse<T> {
   message: string;
 }
 
-export type MemberRoleCode = "R1" | "R2" | "R3" | "R4" | string;
 export type WorkGroupType = "ANNOTATION" | "QUALITY";
 
 export interface MemberListParams {
@@ -29,7 +30,7 @@ export interface MemberRecordDto {
   lastLoginAt?: string;
   loginName: string;
   phone: string;
-  roleCode: MemberRoleCode;
+  roleCode: MemberRoleCodeValue;
   roleId: number;
   roleName: string;
   userName: string;
@@ -76,7 +77,7 @@ export interface RoleDto {
   createdAt?: string;
   description?: string;
   id: number;
-  roleCode: MemberRoleCode;
+  roleCode: MemberRoleCodeValue;
   roleName: string;
   userCount?: number;
 }
@@ -94,7 +95,7 @@ export interface PermissionMenuDto {
 export interface RolePermissionsDto {
   id: number;
   menuTree: PermissionMenuDto[];
-  roleCode: MemberRoleCode | null;
+  roleCode: MemberRoleCodeValue | null;
   roleName: string;
 }
 

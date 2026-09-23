@@ -15,6 +15,7 @@ import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
+import { MemberRoleCode } from "@/constants/member";
 import { useMemberStore } from "@/stores/member";
 import MemberFormPanel, {
   type MemberFormValues,
@@ -81,7 +82,9 @@ async function handleSubmit(values: MemberFormValues): Promise<void> {
         email: member.value.email || undefined,
         // 系统管理员即使遭遇异常表单事件，也必须保持原角色。
         roleId:
-          member.value.roleCode === "R1" ? member.value.roleId : input.roleId,
+          member.value.roleCode === MemberRoleCode.SystemAdministrator
+            ? member.value.roleId
+            : input.roleId,
         workGroupId: values.groupId ?? null,
       });
     } else {
