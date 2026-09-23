@@ -297,6 +297,30 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/member-management/create",
+    name: "member-create",
+    component: () => import("@/views/member-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["member-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.memberCreate",
+    },
+  },
+  {
+    path: "/member-management/:id/edit",
+    name: "member-edit",
+    component: () => import("@/views/member-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["member-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.memberEdit",
+    },
+  },
+  {
     path: "/group-management",
     name: "group-management",
     component: () => import("@/views/group-management/index.vue"),
@@ -314,6 +338,30 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/group-management/create",
+    name: "group-create",
+    component: () => import("@/views/group-management/editor/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["group-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.groupCreate",
+    },
+  },
+  {
+    path: "/group-management/:id/edit",
+    name: "group-edit",
+    component: () => import("@/views/group-management/editor/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["group-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.groupEdit",
+    },
+  },
+  {
     path: "/role-management",
     name: "role-management",
     component: () => import("@/views/role-management/index.vue"),
@@ -328,6 +376,30 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 40,
       order: 30,
       icon: SafetyCertificateOutlined,
+    },
+  },
+  {
+    path: "/role-management/create",
+    name: "role-create",
+    component: () => import("@/views/role-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["permission-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.roleCreate",
+    },
+  },
+  {
+    path: "/role-management/:id/edit",
+    name: "role-edit",
+    component: () => import("@/views/role-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["permission-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.roleEdit",
     },
   },
   {

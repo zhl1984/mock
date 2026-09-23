@@ -10,6 +10,8 @@ export type LoginPayload = {
 
 export type LoginResult = {
   user?: MemberInfo;
+  /** 当前密码为系统默认密码时，进入主页后需要提示用户修改。 */
+  pwdChangeRequired?: boolean;
 };
 
 /** 登录入口。1 为非超级管理员入口，2 为超级管理员入口；不传时服务端默认为 1。 */
@@ -28,6 +30,12 @@ export type SmsLoginPayload = {
 
 export type SmsLoginResult = {
   pwdChangeRequired: boolean;
+};
+
+export type ChangeOwnPasswordPayload = {
+  oldPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 };
 
 export type MemberRoleCode = string;
@@ -61,6 +69,7 @@ const AUTH_API = {
   smsCode: "/auth/sms/code",
   smsLogin: "/auth/sms/login",
   info: "/users/me",
+  changePassword: "/users/me/password",
   logout: "/auth/logout",
 } as const;
 
@@ -109,6 +118,23 @@ export async function loginBySmsCodeApi(
     throw new Error(result.message);
   }
   return result.data;
+}
+
+/**
+ * 当前登录成员修改自己的密码。
+ * 成功后服务端撤销该成员的全部令牌并清除 Cookie，客户端需重新登录。
+ */
+export async function changeOwnPasswordApi(
+  data: ChangeOwnPasswordPayload,
+): Promise<void> {
+  const response = await http.patch<ApiResponse<null>>(
+    AUTH_API.changePassword,
+    data,
+  );
+  const result = response.data;
+  if (result.code !== "0") {
+    throw new Error(result.message);
+  }
 }
 
 /** 获取当前登录用户的完整资料。 */
