@@ -1,0 +1,144 @@
+import { getLabelTemplateMock } from "./mock-data";
+
+export type LabelAttributeType = "single" | "multiple" | "input";
+export type ConstraintMode = "standard" | "range";
+
+export type LabelEditorAttribute = {
+  id: string;
+  displayName: string;
+  exportName: string;
+  type: LabelAttributeType;
+};
+
+export type LabelEditorItem = {
+  id: string;
+  displayName: string;
+  exportName: string;
+  color: string;
+  tool?: string;
+  exampleImageName?: string;
+  attributes: LabelEditorAttribute[];
+  keypointAttributes: LabelEditorAttribute[];
+  constraintMode: ConstraintMode;
+  constraints: {
+    length: [string, string];
+    width: [string, string];
+    area: [string, string];
+  };
+};
+
+export type LabelTemplateEditorData = {
+  name: string;
+  labels: LabelEditorItem[];
+  globalLabels: LabelEditorItem[];
+};
+
+const EDITOR_STORAGE_PREFIX = "label-template-editor:";
+
+function emptyConstraints(): LabelEditorItem["constraints"] {
+  return { length: ["", ""], width: ["", ""], area: ["", ""] };
+}
+
+function label(
+  id: string,
+  displayName: string,
+  exportName: string,
+  color: string,
+): LabelEditorItem {
+  return {
+    id,
+    displayName,
+    exportName,
+    color,
+    tool: "rectangle",
+    attributes: [],
+    keypointAttributes: [],
+    constraintMode: "range",
+    constraints: emptyConstraints(),
+  };
+}
+
+function vehicleEditor(): LabelTemplateEditorData {
+  return {
+    name: "机动车标签模版",
+    labels: [
+      label("car", "小轿车", "car", "#3b82f6"),
+      label("suv", "suv", "suv", "#a855f7"),
+      label("bus", "公交车", "bus", "#2563eb"),
+      label("truck", "卡车", "truck", "#662af5"),
+    ],
+    globalLabels: [
+      {
+        ...label("headstock", "车头", "headstock", "#13a987"),
+        tool: undefined,
+        attributes: [
+          {
+            id: "is-headstock",
+            displayName: "是否是车头",
+            exportName: "headstock",
+            type: "single",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function blankEditor(templateId: string): LabelTemplateEditorData {
+  return {
+    name: getLabelTemplateMock(templateId)?.name ?? "标签模版",
+    labels: [],
+    globalLabels: [],
+  };
+}
+
+export function cloneEditorData(
+  data: LabelTemplateEditorData,
+): LabelTemplateEditorData {
+  return JSON.parse(JSON.stringify(data)) as LabelTemplateEditorData;
+}
+
+function isEditorData(value: unknown): value is LabelTemplateEditorData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Partial<LabelTemplateEditorData>;
+  return (
+    typeof data.name === "string" &&
+    Array.isArray(data.labels) &&
+    Array.isArray(data.globalLabels)
+  );
+}
+
+export function getLabelTemplateEditorData(
+  templateId: string,
+): LabelTemplateEditorData {
+  try {
+    const saved = JSON.parse(
+      sessionStorage.getItem(`${EDITOR_STORAGE_PREFIX}${templateId}`) ?? "null",
+    ) as unknown;
+    if (isEditorData(saved)) return cloneEditorData(saved);
+  } catch {
+    // 本地草稿损坏时恢复默认编辑数据。
+  }
+  return templateId === "0001" ? vehicleEditor() : blankEditor(templateId);
+}
+
+export function saveLabelTemplateEditorData(
+  templateId: string,
+  data: LabelTemplateEditorData,
+): void {
+  sessionStorage.setItem(
+    `${EDITOR_STORAGE_PREFIX}${templateId}`,
+    JSON.stringify(data),
+  );
+}
+
+export function parseLabelTemplateEditorJson(
+  text: string,
+): LabelTemplateEditorData | null {
+  try {
+    const data = JSON.parse(text) as unknown;
+    return isEditorData(data) ? cloneEditorData(data) : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,99 @@
+/* eslint-disable vue/one-component-per-file */
+import { createApp, nextTick } from "vue";
+import Antd from "ant-design-vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/locales";
+import ProjectLabelTemplateStep from "./ProjectLabelTemplateStep.vue";
+import type {
+  ProjectFormDraft,
+  ProjectLabelTemplateForm,
+  ProjectStepExpose,
+} from "../types";
+
+const draft: ProjectFormDraft = {
+  basic: {
+    projectName: "",
+    projectDesc: "",
+    dateRange: [],
+    projectTypeCategory: "image",
+    projectType: undefined,
+  },
+  dataSource: { datasetId: undefined, dataType: "", batchSize: 100 },
+  labelTemplate: { labelTemplateId: undefined },
+  members: { memberUserIds: [] },
+  qualityPlan: { qualityPlanId: undefined },
+  iteration: {
+    preAnnotationEnabled: false,
+    iterationEnabled: false,
+    iterationConfig: { targetAccuracy: 90, maxRounds: 5 },
+  },
+};
+
+let dispose = () => {};
+afterEach(() => dispose());
+
+beforeEach(() => {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+});
+
+describe("项目标签模版", () => {
+  it("提供单选下拉并要求必选", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(ProjectLabelTemplateStep, {
+      mode: "create",
+      modelValue: draft.labelTemplate,
+      draft,
+    });
+    app.use(i18n).use(Antd);
+    const exposed = app.mount(
+      container,
+    ) as unknown as ProjectStepExpose<ProjectLabelTemplateForm>;
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+
+    expect(container.querySelectorAll(".ant-select")).toHaveLength(1);
+    await expect(exposed.validate()).rejects.toBeDefined();
+  });
+
+  it("图像项目只展示可引用的图像标签模版", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(ProjectLabelTemplateStep, {
+      mode: "create",
+      modelValue: draft.labelTemplate,
+      draft,
+    });
+    app.use(i18n).use(Antd);
+    app.mount(container);
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+
+    container
+      .querySelector<HTMLElement>(".ant-select-selector")
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+
+    const optionTexts = [
+      ...document.body.querySelectorAll<HTMLElement>(
+        ".ant-select-item-option-content",
+      ),
+    ].map((element) => element.textContent?.trim());
+    expect(optionTexts).toEqual(["机动车标签模版"]);
+  });
+});

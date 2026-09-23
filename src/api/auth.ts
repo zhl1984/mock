@@ -12,6 +12,16 @@ export type LoginResult = {
   user?: MemberInfo;
 };
 
+export class AuthApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AuthApiError";
+  }
+}
+
 export type MemberRoleCode = string;
 
 export type MenuTreeNode = {
@@ -55,7 +65,7 @@ export async function loginApi(data: LoginPayload): Promise<LoginResult> {
   );
   const result = response.data;
   if (result.code !== "0") {
-    throw new Error(result.message);
+    throw new AuthApiError(result.code, result.message);
   }
   return result.data ?? {};
 }

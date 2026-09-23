@@ -76,9 +76,13 @@ function handleScenarioButtonClick(scenarioButton: {
   const path = scenarioButton.path;
   if (!path) return;
 
-  setLayoutPath?.((pathList) => {
-    return [...pathList, { path, title: scenarioButton.title }];
-  });
+  setLayoutPath?.(() => [
+    {
+      path: "/scenario-config",
+      title: t("navigation.menus.scenarioConfig"),
+    },
+    { path, title: scenarioButton.title },
+  ]);
 
   void router.push(path);
 }

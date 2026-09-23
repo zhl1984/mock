@@ -1,0 +1,266 @@
+/* eslint-disable vue/one-component-per-file */
+import { createApp, defineComponent, h, nextTick, type PropType } from "vue";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { DmTableColumn } from "@/components/Table/types";
+import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import { i18n } from "@/locales";
+
+const infoMessage = vi.hoisted(() => vi.fn());
+const routeState = vi.hoisted(() => ({
+  fullPath: "/task-management/PJ202609220001/tasks",
+  name: "project-tasks",
+  params: { id: "PJ202609220001" },
+}));
+
+vi.mock("vue-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue-router")>();
+  return {
+    ...actual,
+    useRoute: () => routeState,
+  };
+});
+vi.mock("ant-design-vue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ant-design-vue")>();
+  return {
+    ...actual,
+    message: { ...actual.message, info: infoMessage },
+  };
+});
+
+vi.mock("@/components/Table/index.vue", () => ({
+  default: defineComponent({
+    name: "DmAppTable",
+    props: {
+      tableTitle: { type: String, default: "" },
+      columns: {
+        type: Array as PropType<DmTableColumn<Record<string, unknown>>[]>,
+        default: () => [],
+      },
+      dataSource: {
+        type: Array as PropType<Array<Record<string, unknown>>>,
+        default: () => [],
+      },
+    },
+    setup(props, { slots }) {
+      return () =>
+        h("section", [
+          h("div", { class: "project-task-table-title" }, props.tableTitle),
+          h(
+            "div",
+            { class: "project-task-table-headers" },
+            props.columns.map((column) =>
+              h(
+                "span",
+                {
+                  "data-column-key": String(column.key),
+                  "data-filter-options":
+                    column.dmFilter?.options
+                      ?.map((option) => option.label)
+                      .join(",") ?? "",
+                },
+                String(column.title),
+              ),
+            ),
+          ),
+          h(
+            "div",
+            { class: "project-task-localized-cells" },
+            props.dataSource.flatMap((record) =>
+              ["type", "status", "actions"].map((columnKey) =>
+                h(
+                  "span",
+                  { "data-rendered-cell": `${record.id}-${columnKey}` },
+                  slots.bodyCell?.({
+                    column: props.columns.find(
+                      (column) => column.key === columnKey,
+                    ),
+                    record,
+                  }),
+                ),
+              ),
+            ),
+          ),
+          h("div", {
+            class: "project-task-rows",
+            "data-row-count": String(props.dataSource.length),
+          }),
+        ]);
+    },
+  }),
+}));
+
+import ProjectTasksPage from "./index.vue";
+
+const mountedApps: Array<() => void> = [];
+
+afterEach(() => {
+  mountedApps.splice(0).forEach((unmount) => unmount());
+  infoMessage.mockReset();
+  routeState.fullPath = "/task-management/PJ202609220001/tasks";
+  routeState.name = "project-tasks";
+  routeState.params.id = "PJ202609220001";
+});
+
+describe("project tasks page", () => {
+  it("展示项目任务字段并按类型和状态控制操作", async () => {
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage);
+    app.use(i18n);
+    app.component(
+      "AButton",
+      defineComponent({
+        props: { disabled: Boolean },
+        emits: ["click"],
+        setup(props, { emit, slots }) {
+          return () =>
+            h(
+              "button",
+              {
+                type: "button",
+                disabled: props.disabled,
+                onClick: () => emit("click"),
+              },
+              slots.default?.(),
+            );
+        },
+      }),
+    );
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+
+    const basicInfoCard = container.querySelector(".project-task-basic-info");
+    const taskListCard = container.querySelector(".project-task-content");
+    expect(basicInfoCard).not.toBeNull();
+    expect(
+      basicInfoCard?.compareDocumentPosition(taskListCard!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(basicInfoCard?.textContent).toContain("基本信息");
+    expect(basicInfoCard?.textContent).toContain("项目名称");
+    expect(basicInfoCard?.textContent).toContain("医学影像项目");
+    expect(basicInfoCard?.textContent).toContain("项目状态");
+    expect(basicInfoCard?.textContent).toContain("进行中");
+    expect(basicInfoCard?.textContent).toContain("标注类型");
+    expect(basicInfoCard?.textContent).toContain("图像");
+    expect(basicInfoCard?.textContent).toContain("项目负责人");
+    expect(basicInfoCard?.textContent).toContain("未分配");
+    expect(basicInfoCard?.textContent).toContain("截止时间");
+    expect(basicInfoCard?.textContent).toContain("2026-10-08");
+    expect(basicInfoCard?.textContent).toContain("项目描述");
+    expect(basicInfoCard?.textContent).toContain("医学影像目标检测任务");
+    expect(container.querySelector(".project-task-statistics")).toBeNull();
+    expect(
+      container.querySelector(".project-task-table-title")?.textContent,
+    ).toBe("任务列表");
+    expect(
+      [...container.querySelectorAll<HTMLElement>("[data-column-key]")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual([
+      "任务名称",
+      "类型",
+      "状态",
+      "样本总数",
+      "待领取样本",
+      "已领取样本",
+      "已提交/已审核",
+      "操作",
+    ]);
+    expect(
+      container
+        .querySelector('[data-column-key="type"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("标注,审核");
+    expect(
+      container
+        .querySelector('[data-column-key="status"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("进行中,已完成");
+    expect(
+      container
+        .querySelector(".project-task-rows")
+        ?.getAttribute("data-row-count"),
+    ).toBe("4");
+
+    const actions = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ];
+    expect(actions.map((button) => button.textContent?.trim())).toEqual([
+      "标注",
+      "审核",
+      "标注",
+      "审核",
+    ]);
+    expect(actions.slice(0, 2).some((button) => button.disabled)).toBe(false);
+    expect(actions.slice(2).every((button) => button.disabled)).toBe(true);
+    actions[0]?.click();
+    expect(infoMessage).toHaveBeenCalledWith("建设中");
+  });
+
+  it("固定生成任务管理到项目任务的完整面包屑", async () => {
+    const breadcrumbResult = vi.fn();
+    const setLayoutPath = vi.fn((callback) => {
+      breadcrumbResult(
+        callback(
+          [
+            {
+              path: "/task-management/PJ202609220001/tasks",
+              title: "项目任务",
+            },
+          ],
+          { fullPath: "/task-management/PJ202609220001/tasks" },
+        ),
+      );
+    });
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage);
+    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+
+    expect(breadcrumbResult).toHaveBeenCalledWith([
+      { path: "/task-management", title: "任务管理" },
+      {
+        path: "/task-management/PJ202609220001/tasks",
+        title: "项目任务",
+      },
+    ]);
+  });
+
+  it("从项目管理入口固定生成项目管理到项目任务的完整面包屑", async () => {
+    routeState.fullPath = "/project-management/PJ202609210001/tasks";
+    routeState.name = "project-management-tasks";
+    routeState.params.id = "PJ202609210001";
+    const breadcrumbResult = vi.fn();
+    const setLayoutPath = vi.fn((callback) => {
+      breadcrumbResult(
+        callback(
+          [
+            {
+              path: "/project-management/PJ202609210001/tasks",
+              title: "项目任务",
+            },
+          ],
+          { fullPath: routeState.fullPath },
+        ),
+      );
+    });
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage);
+    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+
+    expect(breadcrumbResult).toHaveBeenCalledWith([
+      { path: "/project-management", title: "项目管理" },
+      {
+        path: "/project-management/PJ202609210001/tasks",
+        title: "项目任务",
+      },
+    ]);
+  });
+});

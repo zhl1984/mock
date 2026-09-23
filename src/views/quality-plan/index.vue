@@ -5,7 +5,11 @@ import { useRouter } from "vue-router";
 
 import { message, Modal } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import type {
+  DmFilterOption,
+  DmTableColumn,
+  DmTableQuery,
+} from "@/components/Table/types";
 
 import {
   deleteQualityPlanApi,
@@ -32,6 +36,7 @@ const loadFailed = ref(false);
 const loadErrorMessage = ref("");
 const deletingPlanId = ref<number | null>(null);
 const levelFilter = ref<LevelFilter>();
+const dataFlowFilter = ref<QualityPlanDataFlow[]>([]);
 let latestRequestId = 0;
 
 type LevelFilter = {
@@ -40,8 +45,29 @@ type LevelFilter = {
   strict?: boolean;
 };
 
-const tableData = computed(() =>
-  qualityPlans.value.filter((plan) => matchesLevelFilter(plan.levelCount)),
+type QualityPlanDataFlow = "team" | "original";
+
+type QualityPlanDisplayRow = QualityPlanListItem & {
+  dataFlow: QualityPlanDataFlow;
+  dataFlowDisplay: string;
+};
+
+const dataFlowFilterOptions = computed<DmFilterOption[]>(() => [
+  { label: t("qualityPlan.workflow.randomReview"), value: "team" },
+  { label: t("qualityPlan.workflow.originalReview"), value: "original" },
+]);
+
+const tableData = computed<QualityPlanDisplayRow[]>(() =>
+  qualityPlans.value
+    .map((plan) => ({
+      ...plan,
+      dataFlow: "team" as const,
+      dataFlowDisplay: t("qualityPlan.workflow.randomReview"),
+    }))
+    .filter(
+      (plan) =>
+        matchesLevelFilter(plan.levelCount) && matchesDataFlowFilter(plan),
+    ),
 );
 
 const pagination = computed(() => ({
@@ -53,7 +79,7 @@ const pagination = computed(() => ({
   showTotal: formatPaginationTotal,
 }));
 
-const columns = computed<DmTableColumn<QualityPlanListItem>[]>(() => [
+const columns = computed<DmTableColumn<QualityPlanDisplayRow>[]>(() => [
   {
     title: t("qualityPlan.table.name"),
     dataIndex: "name",
@@ -63,17 +89,27 @@ const columns = computed<DmTableColumn<QualityPlanListItem>[]>(() => [
     width: 280,
   },
   {
-    title: t("qualityPlan.table.description"),
-    dataIndex: "description",
-    key: "description",
-    minWidth: 320,
-  },
-  {
     title: t("qualityPlan.table.levels"),
     dataIndex: "levelCount",
     key: "levels",
     width: 160,
     dmFilter: { type: "number" },
+  },
+  {
+    title: t("qualityPlan.table.dataFlow"),
+    dataIndex: "dataFlow",
+    key: "dataFlow",
+    width: 180,
+    dmFilter: {
+      type: "enum",
+      options: dataFlowFilterOptions.value,
+    },
+  },
+  {
+    title: t("qualityPlan.table.description"),
+    dataIndex: "description",
+    key: "description",
+    minWidth: 320,
   },
   {
     title: t("qualityPlan.table.actions"),
@@ -97,6 +133,14 @@ function matchesLevelFilter(levelCount: number): boolean {
       (strict ? levelCount >= filter.min : levelCount > filter.min)) &&
     (filter.max === undefined ||
       (strict ? levelCount <= filter.max : levelCount < filter.max))
+  );
+}
+
+/** 按当前页的前端展示字段过滤数据流转方式。 */
+function matchesDataFlowFilter(plan: QualityPlanDisplayRow): boolean {
+  return (
+    dataFlowFilter.value.length === 0 ||
+    dataFlowFilter.value.includes(plan.dataFlow)
   );
 }
 
@@ -185,12 +229,15 @@ function handleSearchInputChange(event: Event) {
 /** 响应 DmAppTable 的分页和内置筛选，分页仍由真实接口处理。 */
 function handleTableFilter(query: DmTableQuery) {
   const nextLevelFilter = parseLevelFilter(query.filters.levels);
+  const nextDataFlowFilter = parseDataFlowFilter(query.filters.dataFlow);
   const filterChanged =
-    JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value);
+    JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value) ||
+    JSON.stringify(nextDataFlowFilter) !== JSON.stringify(dataFlowFilter.value);
   const nextPageSize = query.pagination.pageSize ?? pageSize.value;
   const pageSizeChanged = nextPageSize !== pageSize.value;
 
   levelFilter.value = nextLevelFilter;
+  dataFlowFilter.value = nextDataFlowFilter;
   pageSize.value = nextPageSize;
   if (filterChanged || pageSizeChanged) {
     const shouldReloadFirstPage =
@@ -207,6 +254,19 @@ function handleTableFilter(query: DmTableQuery) {
     currentPage.value = nextPage;
     void loadQualityPlans();
   }
+}
+
+/** 将枚举筛选值收窄为页面支持的数据流转类型。 */
+function parseDataFlowFilter(value: unknown): QualityPlanDataFlow[] {
+  const values = Array.isArray(value)
+    ? value
+    : value === undefined
+      ? []
+      : [value];
+  return values.filter(
+    (item): item is QualityPlanDataFlow =>
+      item === "team" || item === "original",
+  );
 }
 
 /** 将 DmAppTable 数字筛选值收窄为页面可消费的范围对象。 */
@@ -353,6 +413,9 @@ onMounted(() => {
             </template>
             <template v-else-if="column.key === 'levels'">
               {{ $t("qualityPlan.levelCount", { count: record.levelCount }) }}
+            </template>
+            <template v-else-if="column.key === 'dataFlow'">
+              {{ record.dataFlowDisplay }}
             </template>
             <template v-else-if="column.key === 'actions'">
               <div class="table-actions">

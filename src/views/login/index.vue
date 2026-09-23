@@ -87,7 +87,7 @@ import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import { loginApi } from "@/api/auth";
+import { AuthApiError, loginApi } from "@/api/auth";
 import { message } from "ant-design-vue";
 import { useUserStore } from "@/stores/user";
 import { LockOutlined, MailOutlined } from "@ant-design/icons-vue";
@@ -144,6 +144,17 @@ async function submit() {
     message.success(t("login.feedback.success"));
     await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
+    if (
+      import.meta.env.DEV &&
+      loginForm.account.trim() === "admin" &&
+      err instanceof AuthApiError &&
+      err.code === "110004" &&
+      userStore.setLocalDesignAdmin()
+    ) {
+      message.success(t("login.feedback.success"));
+      await router.replace(getRedirectPath(route.query.redirect));
+      return;
+    }
     userStore.clearSession();
     error.value = getLoginErrorMessage(err);
   } finally {

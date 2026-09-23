@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberInfo, MenuTreeNode } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
@@ -90,7 +90,11 @@ describe("user store local design menus", () => {
     setActivePinia(createPinia());
   });
 
-  it("本地开发时为 admin 按目标分组投影菜单，且不修改接口菜单树", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("设计菜单按目标分组投影且不修改接口菜单树", () => {
     const member = createMember("admin");
     const store = useUserStore();
 
@@ -126,16 +130,98 @@ describe("user store local design menus", () => {
     expect(member.menuTree).toEqual(baseMenuTree);
   });
 
-  it("本地开发时不修改非 admin 账号的菜单", () => {
-    const member = createMember("project-manager");
+  it("设计菜单在生产中心按固定顺序补齐全部页面入口", () => {
+    const store = useUserStore();
+    store.setUser(
+      createMember("admin", [
+        {
+          id: 60,
+          parentId: 0,
+          menuName: "生产中心",
+          menuType: 1,
+          permissionKey: "production-center",
+          children: [
+            {
+              id: 61,
+              parentId: 60,
+              menuName: "项目管理",
+              menuType: 2,
+              permissionKey: "project-management",
+              children: [],
+            },
+            {
+              id: 62,
+              parentId: 60,
+              menuName: "标注任务",
+              menuType: 2,
+              permissionKey: "annotation-task",
+              children: [],
+            },
+          ],
+        },
+      ]),
+    );
+
+    expect(
+      store.menus
+        .find((menu) => menu.permissionKey === "production-center")
+        ?.children.map((menu) => menu.permissionKey),
+    ).toEqual([
+      "project-management",
+      "task-management",
+      "annotation-task",
+      "quality-task",
+      "dataset-management",
+    ]);
+  });
+
+  it("普通账号也能访问完整设计菜单且不会修改接口菜单树", () => {
+    const member = createMember("project-manager", []);
     const store = useUserStore();
 
     store.setUser(member);
 
-    expect(store.menus).toEqual(baseMenuTree);
+    expect(getLeafPermissionKeys(store.menus).sort()).toEqual(
+      [
+        "annotation-task",
+        "dataset-management",
+        "development-config",
+        "executive-dashboard",
+        "group-management",
+        "label-management",
+        "member-management",
+        "merchant-management",
+        "model-config",
+        "permission-management",
+        "project-management",
+        "quality-plan",
+        "quality-task",
+        "rule-center",
+        "scenario-config",
+        "scene-dashboard",
+        "task-management",
+      ].sort(),
+    );
+    expect(member.menuTree).toEqual([]);
   });
 
-  it("本地开发时不会引入服务端未授予的页面权限", () => {
+  it("生产构建也为普通账号补齐设计菜单", () => {
+    vi.stubEnv("DEV", false);
+    const store = useUserStore();
+
+    store.setUser(createMember("reviewer", []));
+
+    expect(getLeafPermissionKeys(store.menus)).toEqual(
+      expect.arrayContaining([
+        "project-management",
+        "task-management",
+        "label-management",
+        "merchant-management",
+      ]),
+    );
+  });
+
+  it("补齐设计菜单时保留服务端额外权限且不重复静态权限", () => {
     const sparseMenuTree: MenuTreeNode[] = [
       {
         id: 2,
@@ -165,13 +251,25 @@ describe("user store local design menus", () => {
     ];
     const store = useUserStore();
 
-    store.setUser(createMember("admin", sparseMenuTree));
+    store.setUser(
+      createMember("operator", [
+        ...sparseMenuTree,
+        {
+          id: 90,
+          parentId: 0,
+          menuName: "服务端扩展",
+          menuType: 2,
+          permissionKey: "server-extension",
+          children: [],
+        },
+      ]),
+    );
 
-    expect(getLeafPermissionKeys(store.menus).sort()).toEqual([
-      "executive-dashboard",
-      "label-management",
-      "merchant-management",
-    ]);
+    const permissionKeys = getLeafPermissionKeys(store.menus);
+    expect(permissionKeys).toContain("server-extension");
+    expect(
+      permissionKeys.filter((key) => key === "label-management"),
+    ).toHaveLength(1);
   });
 
   it("服务端已授予商户权限时只保留运维管理中的唯一入口", () => {

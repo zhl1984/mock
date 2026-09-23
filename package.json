@@ -5,7 +5,9 @@
   "type": "module",
   "packageManager": "yarn@4.16.0",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/start-preview.mjs",
+    "dev:vite": "vite",
+    "start-preview": "node scripts/start-preview.mjs",
     "build": "yarn type-check && vite build",
     "preview": "vite preview",
     "test": "vitest run",

@@ -1,21 +1,24 @@
-import type { CreateProjectParams, ProjectDetail } from "@/api/project";
+import type {
+  CreateProjectParams,
+  ProjectDetail,
+  ProjectListItem,
+} from "@/api/project";
+import type { ProjectTypeCategoryKey } from "./project-type-options";
 
 export type ProjectModalMode = "create" | "view";
-export type ProjectStepKey = "basic" | "scene" | "members" | "dataSource";
 
 export interface ProjectBasicInfoForm {
   projectName: string;
   projectDesc: string;
-  ownerUserId: number | undefined;
-  deadline: string;
-}
-export interface ProjectSceneForm {
-  annotationTypeId: number | undefined;
-  sceneId: number | undefined;
+  dateRange: [] | [string, string];
+  projectTypeCategory: ProjectTypeCategoryKey;
+  projectType: string | undefined;
 }
 export interface ProjectMemberForm {
-  annotatorUserIds: number[];
-  qualityUserIds: Record<string, number[]>;
+  memberUserIds: number[];
+}
+export interface ProjectQualityPlanForm {
+  qualityPlanId: number | undefined;
 }
 export interface ProjectIterationConfigForm {
   targetAccuracy: number | undefined;
@@ -25,14 +28,22 @@ export interface ProjectDataSourceForm {
   datasetId: number | undefined;
   dataType: string;
   batchSize: number | undefined;
+}
+export interface ProjectLabelTemplateForm {
+  labelTemplateId: string | undefined;
+}
+export interface ProjectIterationForm {
+  preAnnotationEnabled: boolean;
   iterationEnabled: boolean;
   iterationConfig: ProjectIterationConfigForm;
 }
 export interface ProjectFormDraft {
   basic: ProjectBasicInfoForm;
-  scene: ProjectSceneForm;
-  members: ProjectMemberForm;
   dataSource: ProjectDataSourceForm;
+  labelTemplate: ProjectLabelTemplateForm;
+  members: ProjectMemberForm;
+  qualityPlan: ProjectQualityPlanForm;
+  iteration: ProjectIterationForm;
 }
 export interface ProjectStepExpose<TForm> {
   validate: () => Promise<void>;
@@ -40,3 +51,9 @@ export interface ProjectStepExpose<TForm> {
 }
 export type ProjectDetailForForm = ProjectDetail;
 export type ProjectCreateFormParams = CreateProjectParams;
+
+/** 列表展示字段与接口原值并存，不影响查询及路由使用的项目编码。 */
+export interface ProjectDisplayRow extends ProjectListItem {
+  annotationTypeIdDisplay: string;
+  projectDescDisplay: string;
+}

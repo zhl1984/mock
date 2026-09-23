@@ -1,267 +1,92 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, inject, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { message, Tag } from "ant-design-vue";
-import {
-  CheckCircleFilled,
-  FileTextFilled,
-  FormOutlined,
-  SearchOutlined,
-  SyncOutlined,
-} from "@ant-design/icons-vue";
-import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import { message } from "ant-design-vue";
+
 import { getProjectDetailApi, type ProjectDetail } from "@/api/project";
-import { formatDate } from "@/utils/format";
-import { getAnnotationTaskListApi } from "@/api/annotation-task";
-import { getProjectIterationsApi, type ProjectIteration } from "@/api/project";
-import type {
-  AnnotationTask,
-  AnnotationTaskStatus,
-} from "@/views/annotation-task/types";
-import ReassignModal from "./components/ReassignModal.vue";
-import ModelIterationPanel from "./components/ModelIterationPanel.vue";
-type ProjectTask = AnnotationTask;
-type ProjectTaskDisplay = ProjectTask & { startedAtDisplay: string };
-type ProjectTaskStatus = AnnotationTaskStatus;
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
+import ProjectFormSection from "@/views/project-management/components/ProjectFormSection.vue";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
+  MAIN_LAYOUT_BREADCRUMB,
+);
 const projectCode = computed(() => String(route.params.id ?? ""));
 const detail = ref<ProjectDetail | null>(null);
-const tasks = ref<ProjectTaskDisplay[]>([]);
-const keyword = ref("");
 const loading = ref(true);
 const failed = ref(false);
-const iterations = ref<ProjectIteration[]>([]);
-const reassignOpen = ref(false);
-const reassignTask = ref<ProjectTask>();
-const selectedStatus = ref<ProjectTaskStatus>();
-const deadlineSortOrder = ref<"ascend" | "descend">();
-const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const statusMap: Record<
-  ProjectTaskStatus,
-  { label: string; className: string }
-> = {
-  annotating: {
-    label: t("projectManagement.detail.status.annotating"),
-    className: "dm-tag-2",
-  },
-  qualityChecking: {
-    label: t("projectManagement.detail.status.qualityChecking"),
-    className: "dm-tag-1",
-  },
-  reworking: {
-    label: t("projectManagement.detail.status.reworking"),
-    className: "dm-tag-5",
-  },
-  completed: {
-    label: t("projectManagement.detail.status.completed"),
-    className: "dm-tag-3",
-  },
-};
-/** 返回任务状态展示配置，兼容表格插槽的宽泛记录类型。 */
-function getTaskStatus(status: unknown) {
-  if (typeof status === "string" && status in statusMap) {
-    return statusMap[status as ProjectTaskStatus];
-  }
-  return { label: "--", className: "" };
-}
-/** 任务状态筛选选项与顶部状态卡片使用同一套文案。 */
-const statusFilterOptions = computed(() =>
-  (Object.keys(statusMap) as ProjectTaskStatus[]).map((value) => ({
-    value,
-    label: statusMap[value].label,
-  })),
-);
-/** 按当前页截止时间排序后的任务列表，空值沉底。 */
-const displayTasks = computed(() => {
-  const records = [...tasks.value];
-  if (!deadlineSortOrder.value) return records;
-  const direction = deadlineSortOrder.value === "ascend" ? 1 : -1;
-  return records.sort((left, right) => {
-    if (!left.deadlineAt && !right.deadlineAt) return 0;
-    if (!left.deadlineAt) return 1;
-    if (!right.deadlineAt) return -1;
-    return (
-      (Date.parse(left.deadlineAt) - Date.parse(right.deadlineAt)) * direction
-    );
-  });
-});
-const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
-  {
-    title: t("projectManagement.detail.table.name"),
-    dataIndex: "displayName",
-    key: "displayName",
-    className: "font-bold",
-    width: 300,
-    fixed: "left",
-  },
-  {
-    title: t("projectManagement.detail.table.status"),
-    dataIndex: "status",
-    key: "status",
-    width: 140,
-    dmFilter: {
-      type: "enum",
-      multiple: false,
-      options: statusFilterOptions.value,
-    },
-  },
-  {
-    title: t("projectManagement.detail.table.assignee"),
-    dataIndex: "assigneeName",
-    key: "assigneeName",
-    width: 140,
-  },
-  {
-    title: t("projectManagement.detail.table.sampleCount"),
-    dataIndex: "sampleCount",
-    key: "sampleCount",
-    width: 140,
-    align: "right",
-  },
-  {
-    title: t("projectManagement.detail.table.startedAt"),
-    dataIndex: "startedAt",
-    key: "startedAt",
-    width: 160,
-    customRender: ({ record }) => record.startedAtDisplay,
-  },
-  {
-    title: t("projectManagement.detail.table.deadlineAt"),
-    dataIndex: "deadlineAt",
-    key: "deadlineAt",
-    sorter: true,
-    width: 160,
-  },
-  {
-    title: t("projectManagement.detail.table.actions"),
-    key: "actions",
-    width: 120,
-    fixed: "right",
-  },
-]);
-const cards = computed(() => [
-  {
-    label: t("projectManagement.detail.status.annotating"),
-    value: tasks.value.filter((item) => item.status === "annotating").length,
-    icon: FileTextFilled,
-    className: "dm-card-3",
-  },
-  {
-    label: t("projectManagement.detail.status.qualityChecking"),
-    value: tasks.value.filter((item) => item.status === "qualityChecking")
-      .length,
-    icon: SyncOutlined,
-    className: "dm-card-2",
-  },
-  {
-    label: t("projectManagement.detail.status.reworking"),
-    value: tasks.value.filter((item) => item.status === "reworking").length,
-    icon: FormOutlined,
-    className: "dm-card-5",
-  },
-  {
-    label: t("projectManagement.detail.status.completed"),
-    value: tasks.value.filter((item) => item.status === "completed").length,
-    icon: CheckCircleFilled,
-    className: "dm-card-4",
-  },
-]);
 
-/** 加载项目详情及其任务列表。 */
-async function loadPage() {
+const emptyText = computed(() =>
+  t("projectManagement.modal.scene.detailEmpty"),
+);
+const memberIds = computed(() => {
+  const project = detail.value;
+  if (!project) return [];
+  return Array.from(
+    new Set([
+      ...(project.annotatorUserIds ?? []),
+      ...Object.values(project.qualityUserIds ?? {}).flat(),
+    ]),
+  );
+});
+
+/** 加载项目详情；页面不再请求任务列表或模型迭代记录。 */
+async function loadDetail() {
   loading.value = true;
   failed.value = false;
   try {
-    const project = await getProjectDetailApi(projectCode.value);
-    const [taskResult, iterationResult] = await Promise.all([
-      getAnnotationTaskListApi({
-        projectCode: projectCode.value,
-        keyword: keyword.value,
-        page: pagination.current,
-        pageSize: pagination.pageSize,
-        status: selectedStatus.value ?? "all",
-      }),
-      // 项目关闭模型迭代时不请求无效的迭代轮次数据。
-      project.iterationEnabled
-        ? getProjectIterationsApi(projectCode.value)
-        : Promise.resolve([] as ProjectIteration[]),
-    ]);
-    detail.value = project;
-    tasks.value = taskResult.list.map((task) => ({
-      ...task,
-      startedAtDisplay: formatDate(task.startedAt),
-    }));
-    pagination.total = taskResult.total;
-    iterations.value = iterationResult;
+    detail.value = await getProjectDetailApi(projectCode.value);
   } catch (error) {
+    detail.value = null;
     failed.value = true;
     message.error(
       error instanceof Error
         ? error.message
-        : t("projectManagement.detail.feedback.loadFailed"),
+        : t("projectManagement.feedback.detailFailed"),
     );
   } finally {
     loading.value = false;
   }
 }
-/** 搜索任务并回到第一页。 */
-function handleSearch() {
-  pagination.current = 1;
-  void loadPage();
-}
-/** 响应任务列表的状态筛选、截止时间排序和分页。 */
-function handleFilter(payload: DmTableQuery) {
-  const nextStatus = parseTaskStatusFilter(payload.filters.status);
-  const nextSortOrder =
-    payload.sorter?.field === "deadlineAt" ? payload.sorter.order : undefined;
-  const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
-  const statusChanged = nextStatus !== selectedStatus.value;
-  const pageSizeChanged = nextPageSize !== pagination.pageSize;
-  selectedStatus.value = nextStatus;
-  deadlineSortOrder.value = nextSortOrder;
-  pagination.pageSize = nextPageSize;
-  if (statusChanged || pageSizeChanged) {
-    pagination.current = 1;
-    void loadPage();
-    return;
+
+/** 将空值统一显示为暂无，避免只读详情出现空白。 */
+function displayValue(value: unknown): string {
+  if (value === undefined || value === null || value === "") {
+    return emptyText.value;
   }
-  const nextPage = payload.pagination.current ?? 1;
-  if (nextPage !== pagination.current) {
-    pagination.current = nextPage;
-    void loadPage();
-  }
+  return String(value);
 }
 
-/** 将状态筛选值收窄为项目任务支持的单个状态。 */
-function parseTaskStatusFilter(value: unknown): ProjectTaskStatus | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return candidate === "annotating" ||
-    candidate === "qualityChecking" ||
-    candidate === "reworking" ||
-    candidate === "completed"
-    ? candidate
-    : undefined;
+/** 将成员 ID 列表格式化为只读展示文本。 */
+function displayMembers(): string {
+  return memberIds.value.length
+    ? memberIds.value.map((id) => `#${id}`).join("、")
+    : emptyText.value;
 }
-/** 重新指派占位操作。 */
-function handleReassign(task: ProjectTask) {
-  reassignTask.value = task;
-  reassignOpen.value = true;
-}
+
+/** 返回项目列表。 */
 function handleBack() {
   void router.push({ name: "project-management" });
 }
-watch(projectCode, () => {
-  pagination.current = 1;
-  selectedStatus.value = undefined;
-  deadlineSortOrder.value = undefined;
-  void loadPage();
+
+onMounted(() => {
+  const path = `/project-management/${projectCode.value}`;
+  setLayoutPath?.(() => [
+    {
+      path: "/project-management",
+      title: t("navigation.menus.projectManagement"),
+    },
+    { path, title: t("navigation.pages.projectDetail") },
+  ]);
+  void loadDetail();
 });
-onMounted(() => void loadPage());
+watch(projectCode, () => void loadDetail());
 </script>
 
 <template>
@@ -269,173 +94,201 @@ onMounted(() => void loadPage());
     <a-result
       v-if="failed"
       status="404"
-      :title="t('projectManagement.detail.feedback.loadFailed')"
-      ><template #extra
-        ><a-button @click="handleBack">{{
-          t("projectManagement.detail.actions.back")
-        }}</a-button></template
-      ></a-result
+      :title="t('projectManagement.feedback.detailFailed')"
     >
-    <template v-else>
-      <div class="project-summary">
-        <div
-          v-for="card in cards"
-          :key="card.label"
-          class="summary-card"
-          :class="card.className"
-        >
-          <div class="summary-card__icon"><component :is="card.icon" /></div>
-          <div class="summary-card__content">
-            <span>{{ card.label }}</span>
-            <strong>{{ card.value }}</strong>
+      <template #extra>
+        <a-button @click="handleBack">{{ t("common.backToList") }}</a-button>
+      </template>
+    </a-result>
+
+    <a-spin v-else :spinning="loading">
+      <template v-if="detail">
+        <header class="pdp-header">
+          <div>
+            <h1 class="font-xl">{{ detail.projectName }}</h1>
+            <p>{{ detail.projectCode }}</p>
           </div>
-        </div>
-      </div>
-      <ModelIterationPanel
-        v-if="detail?.iterationEnabled"
-        :iterations="iterations"
-      />
-      <section class="project-list">
-        <DmAppTable
-          row-key="id"
-          :table-title="t('projectManagement.detail.table.title')"
-          :columns="columns"
-          :data-source="displayTasks"
-          mode="service"
-          :loading="loading"
-          :pagination="pagination"
-          :scroll="{ x: 1100, y: 240 }"
-          @filter="handleFilter"
-        >
-          <template #titleTool>
-            <DmInput
-              v-model:value="keyword"
-              class="project-list-keyword"
-              :placeholder="t('projectManagement.detail.searchPlaceholder')"
-              size="large"
-              allow-clear
-              @clear="handleSearch"
-              @press-enter="handleSearch"
-            >
-              <template #prefix> <SearchOutlined /> </template>
-            </DmInput>
-          </template>
-          <template #bodyCell="{ column, record }"
-            ><template v-if="column.key === 'status'">
-              <Tag :class="getTaskStatus(record.status).className">{{
-                getTaskStatus(record.status).label
-              }}</Tag>
-            </template>
-            <template v-else-if="column.key === 'actions'"
-              ><a-button
-                type="link"
-                size="small"
-                @click="handleReassign(record)"
-                >{{ t("projectManagement.detail.actions.reassign") }}</a-button
-              ></template
-            ></template
+          <a-button @click="handleBack">{{ t("common.backToList") }}</a-button>
+        </header>
+
+        <div class="pdp-sections">
+          <ProjectFormSection :title="t('projectManagement.createPage.basic')">
+            <dl class="pdp-grid">
+              <div>
+                <dt>{{ t("projectManagement.modal.basic.name") }}</dt>
+                <dd>{{ displayValue(detail.projectName) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.table.projectCode") }}</dt>
+                <dd>{{ displayValue(detail.projectCode) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.createPage.projectType") }}</dt>
+                <dd>#{{ detail.annotationTypeId }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.createPage.dateRange") }}</dt>
+                <dd>{{ displayValue(detail.deadline) }}</dd>
+              </div>
+              <div class="pdp-grid-wide">
+                <dt>{{ t("projectManagement.createPage.description") }}</dt>
+                <dd>{{ displayValue(detail.projectDesc) }}</dd>
+              </div>
+            </dl>
+          </ProjectFormSection>
+
+          <ProjectFormSection
+            :title="t('projectManagement.createPage.dataSource')"
           >
-        </DmAppTable>
-      </section>
-      <ReassignModal
-        v-model:open="reassignOpen"
-        :task="reassignTask"
-        @assigned="loadPage"
-      />
-    </template>
+            <dl class="pdp-grid">
+              <div>
+                <dt>{{ t("projectManagement.modal.dataSource.dataset") }}</dt>
+                <dd>
+                  {{ detail.datasetId ? `#${detail.datasetId}` : emptyText }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.modal.dataSource.dataType") }}</dt>
+                <dd>{{ displayValue(detail.dataType) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.modal.dataSource.batchSize") }}</dt>
+                <dd>{{ displayValue(detail.batchSize) }}</dd>
+              </div>
+            </dl>
+          </ProjectFormSection>
+
+          <ProjectFormSection
+            :title="t('projectManagement.createPage.labelTemplate')"
+          >
+            <p class="pdp-empty">{{ emptyText }}</p>
+          </ProjectFormSection>
+
+          <ProjectFormSection
+            :title="t('projectManagement.createPage.members')"
+          >
+            <dl class="pdp-grid">
+              <div class="pdp-grid-wide">
+                <dt>{{ t("projectManagement.createPage.memberList") }}</dt>
+                <dd>{{ displayMembers() }}</dd>
+              </div>
+            </dl>
+          </ProjectFormSection>
+
+          <ProjectFormSection
+            :title="t('projectManagement.createPage.qualityPlan')"
+          >
+            <p class="pdp-empty">{{ emptyText }}</p>
+          </ProjectFormSection>
+
+          <ProjectFormSection
+            :title="t('projectManagement.createPage.iteration')"
+          >
+            <dl class="pdp-grid">
+              <div>
+                <dt>{{ t("projectManagement.createPage.preAnnotation") }}</dt>
+                <dd>{{ t("projectManagement.iteration.disabled") }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.createPage.modelIteration") }}</dt>
+                <dd>
+                  {{
+                    t(
+                      detail.iterationEnabled
+                        ? "projectManagement.iteration.enabled"
+                        : "projectManagement.iteration.disabled",
+                    )
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.createPage.accuracy") }}</dt>
+                <dd>
+                  {{ displayValue(detail.iterationConfig?.targetAccuracy) }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.modal.dataSource.rounds") }}</dt>
+                <dd>{{ displayValue(detail.iterationConfig?.maxRounds) }}</dd>
+              </div>
+            </dl>
+          </ProjectFormSection>
+        </div>
+      </template>
+    </a-spin>
   </main>
 </template>
 
 <style scoped>
 .project-detail-page {
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  gap: 16px;
-  background: var(--dm-bg-layout);
   min-width: 0;
-  min-height: 0;
-  overflow-x: hidden;
+  height: 100%;
   overflow-y: auto;
 }
 
-.project-summary {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.summary-card {
-  box-sizing: border-box;
+.pdp-header {
   display: flex;
   align-items: center;
-  gap: 16px;
-  height: 108px;
-  padding: 16px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--dm-bg-container);
-  box-shadow: none;
-}
-
-/* 统计卡片统一使用标注任务页的白色容器，状态色仅保留在图标语义上。 */
-.summary-card[class*="dm-card-"] {
-  background: var(--dm-bg-container);
-  border-color: transparent;
-  color: inherit;
-}
-
-.summary-card__icon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  place-items: center;
-  border-radius: 50%;
-  color: #1677ff !important;
-  background: #edf5ff;
-  font-size: 20px;
-}
-
-.summary-card__icon :deep(svg) {
-  width: 20px;
-  height: 20px;
-}
-
-.summary-card__content {
-  min-width: 0;
-}
-
-.summary-card span {
-  display: block;
-  font-size: 0.13rem;
-  font-weight: 400;
-}
-
-.summary-card strong {
-  display: block;
-  margin-top: 10px;
-  color: var(--dm-text);
-  font-size: 0.28rem;
-  font-weight: 400;
-  line-height: 1;
-}
-
-.project-list {
-  flex: 1;
+  justify-content: space-between;
+  margin-bottom: 16px;
   padding: 20px;
-  background: var(--dm-bg-container);
   border-radius: 8px;
+  background: var(--dm-bg-container);
 }
 
-.project-list-keyword {
-  width: max(20vw, 200px);
+.pdp-header h1,
+.pdp-header p {
+  margin: 0;
 }
 
-@media (max-width: 1024px) {
-  .project-summary {
-    grid-template-columns: repeat(2, 1fr);
+.pdp-header p {
+  margin-top: 8px;
+  color: var(--dm-text-3);
+}
+
+.pdp-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+
+.pdp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 40px;
+  margin: 0;
+}
+
+.pdp-grid-wide {
+  grid-column: 1 / -1;
+}
+
+.pdp-grid dt {
+  margin-bottom: 8px;
+  color: var(--dm-text-3);
+}
+
+.pdp-grid dd {
+  margin: 0;
+  color: var(--dm-text);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pdp-empty {
+  margin: 0;
+  color: var(--dm-text-3);
+}
+
+@media (width <= 640px) {
+  .pdp-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pdp-grid-wide {
+    grid-column: auto;
   }
 }
 </style>

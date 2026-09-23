@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import {
+  ExperimentOutlined,
   PlusOutlined,
   SearchOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons-vue";
 import { Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
@@ -39,13 +39,29 @@ watch(
 const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
   { title: t("modelConfig.connectModal.name"), dataIndex: "name", key: "name", className: "table-bold-cell", fixed: "left", width: 240 },
   { title: t("modelConfig.connectModal.purpose"), dataIndex: "description", key: "description", width: 220 },
-  { title: t("modelConfig.modelList.selfIterationStatus"), dataIndex: "status", key: "iteration", width: 180 },
+  {
+    title: t("modelConfig.modelList.selfIterationStatus"),
+    dataIndex: "status",
+    key: "iteration",
+    width: 180,
+    dmFilter: {
+      type: "enum",
+      options: [
+        {
+          label: t("modelConfig.modelList.iterationOptions.supported"),
+          value: "supported",
+        },
+        {
+          label: t("modelConfig.modelList.iterationOptions.unsupported"),
+          value: "unsupported",
+        },
+      ],
+    },
+  },
   { title: t("modelConfig.modelList.accessTime"), dataIndex: "updatedAt", key: "updatedAt", width: 200 },
   { title: t("modelConfig.modelList.confidence"), dataIndex: "confidence", key: "confidence", width: 160 },
   { title: t("modelConfig.modelList.actions"), key: "actions", className: "table-actions-cell", fixed: "right", width: 180 },
 ]);
-/** 通知页面层按统一 Table 的服务端分页参数重新请求。 */
-function handleTableFilter(query: DmTableQuery): void { emit("paginationChange", query.pagination.current, query.pagination.pageSize); }
 /** 提交去除首尾空格的模型名称关键词。 */
 function handleSearch(): void { emit("search", searchKeyword.value.trim()); }
 /** Ant Input 清空时通过 change 事件显式恢复无关键词查询。 */
@@ -55,12 +71,29 @@ function handleSearchInputChange(event: Event): void {
   searchKeyword.value = "";
   emit("search", "");
 }
-/** 将选项值收窄为正式接口支持的布尔条件。 */
-function handleIterationFilterChange(value: unknown): void {
-  emit(
-    "iterationFilterChange",
-    typeof value === "boolean" ? value : undefined,
+/** 将表头筛选值映射为正式接口支持的布尔条件。 */
+function resolveIterationFilter(value: unknown): boolean | undefined {
+  const values = Array.isArray(value) ? value.flat() : [value];
+  if (values.length !== 1) return undefined;
+  if (values[0] === "supported" || values[0] === true) return true;
+  if (values[0] === "unsupported" || values[0] === false) return false;
+  return undefined;
+}
+
+/** 表头筛选变化重置到第一页，普通分页只更新当前页。 */
+function handleTableFilter(query: DmTableQuery): void {
+  const hasIterationFilter = Object.prototype.hasOwnProperty.call(
+    query.filters,
+    "iteration",
   );
+  const nextValue = hasIterationFilter
+    ? resolveIterationFilter(query.filters.iteration)
+    : props.selfIterationSupported;
+  if (nextValue !== props.selfIterationSupported) {
+    emit("iterationFilterChange", nextValue);
+    return;
+  }
+  emit("paginationChange", query.pagination.current, query.pagination.pageSize);
 }
 /** 打开删除确认并通知页面层执行删除。 */
 function handleDeleteModel(model: ModelRecord): void { Modal.confirm({ title: t("modelConfig.deleteModal.title"), content: t("modelConfig.deleteModal.description", { name: model.name }), okText: t("modelConfig.deleteModal.confirm"), cancelText: t("modelConfig.connectModal.cancel"), okButtonProps: { danger: true }, centered: true, onOk: () => emit("delete", model) }); }
@@ -80,28 +113,6 @@ function handleDeleteModel(model: ModelRecord): void { Modal.confirm({ title: t(
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
-        <a-select
-          class="model-list-iteration-filter"
-          :value="props.selfIterationSupported"
-          :placeholder="t('modelConfig.modelList.iterationFilterPlaceholder')"
-          :options="[
-            {
-              label: t('modelConfig.modelList.iterationOptions.all'),
-              value: undefined,
-            },
-            {
-              label: t('modelConfig.modelList.iterationOptions.supported'),
-              value: true,
-            },
-            {
-              label: t('modelConfig.modelList.iterationOptions.unsupported'),
-              value: false,
-            },
-          ]"
-          allow-clear
-          size="large"
-          @change="handleIterationFilterChange"
-        />
         <span :title="t('modelConfig.gpu.unavailable')">
           <a-button
             class="model-list-gpu"
@@ -109,8 +120,7 @@ function handleDeleteModel(model: ModelRecord): void { Modal.confirm({ title: t(
             disabled
             :aria-label="`${t('modelConfig.gpu.entry')}（${t('modelConfig.gpu.unavailable')}）`"
           >
-            <template #icon><ThunderboltOutlined /></template>
-            {{ t("modelConfig.gpu.entry") }}
+            <template #icon><ExperimentOutlined /></template>
           </a-button>
         </span>
         <a-button type="primary" size="large" @click="emit('create')">
@@ -129,8 +139,9 @@ function handleDeleteModel(model: ModelRecord): void { Modal.confirm({ title: t(
 <style scoped lang="less">
 .model-list-table-card { height: 100%; min-height: 0; border-radius: 12px; background: var(--dm-bg-container); }
 .model-list-table-card :deep(.ant-card-body) { height: 100%; min-height: 0; padding: 20px; }
-.model-list-search { width: 240px; }
-.model-list-iteration-filter { width: 180px; }
+.model-list-search { width: 322px; }
+.model-list-gpu { width: 54px; height: 44px; padding: 0; border-radius: 8px; }
+.model-list-gpu.ant-btn[disabled] { border-color: #d9dde5; background: #f6f7f9; color: #a6afbd; }
 .model-purpose { display: block; overflow: hidden; color: var(--dm-text-2); text-overflow: ellipsis; white-space: nowrap; }
 .model-status { margin: 0; border: 0; }
 .model-status.ready { background: var(--dm-success-bg); color: var(--dm-success); }

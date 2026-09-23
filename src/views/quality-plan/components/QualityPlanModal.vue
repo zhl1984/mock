@@ -5,7 +5,11 @@ import { useI18n } from "vue-i18n";
 import { Modal } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import type { FormInstance, RuleObject } from "ant-design-vue";
-import { DeleteOutlined } from "@ant-design/icons-vue";
+import {
+  CopyOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+} from "@ant-design/icons-vue";
 
 import {
   QUALITY_PLAN_SCOPE_OPTIONS,
@@ -39,9 +43,12 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 let draftLevelSequence = 0;
-const formModel = ref<QualityPlanInput>(createDefaultFormModel());
 
 const isReadonly = computed(() => props.mode === "view");
+const isWorkflowCreatePage = computed(
+  () => props.page === true && props.mode === "create",
+);
+const formModel = ref<QualityPlanInput>(createDefaultFormModel());
 // 表单页壳使用统一的新增、查看与编辑标题图标。
 const pageMode = computed(() =>
   props.mode === "view" ? "read" : props.mode === "edit" ? "update" : "create",
@@ -84,13 +91,66 @@ function createDefaultLevel(
   };
 }
 
+/** 创建新建页工作流节点，复用既有层级模型承载纯前端交互状态。 */
+function createWorkflowNode(name: string): QualityPlanLevel {
+  const node = createDefaultLevel(name);
+
+  return {
+    ...node,
+    scope: "sample",
+    assignmentMode: "automatic",
+  };
+}
+
 /** 创建新建模式的最小表单副本，不写入 API Mock 数据。 */
 function createDefaultFormModel(): QualityPlanInput {
   return {
     name: "",
     description: "",
-    levels: [createDefaultLevel()],
+    levels: isWorkflowCreatePage.value
+      ? [createWorkflowNode(t("qualityPlan.workflow.firstReview"))]
+      : [createDefaultLevel()],
   };
+}
+
+/** 按当前数组末尾追加节点，页面不提供拖拽排序。 */
+function handleAddWorkflowNode() {
+  const nextIndex = formModel.value.levels.length + 1;
+  formModel.value.levels.push(
+    createWorkflowNode(
+      t("qualityPlan.workflow.appendedNode", { index: nextIndex }),
+    ),
+  );
+  normalizeWorkflowOrder();
+}
+
+/** 复制节点并紧邻原节点插入，避免改变其他节点的相对顺序。 */
+function handleCopyWorkflowNode(index: number) {
+  const source = formModel.value.levels[index];
+  if (!source) return;
+
+  const copiedNode = createWorkflowNode(
+    t("qualityPlan.workflow.copiedNode", { name: source.name }),
+  );
+  copiedNode.sampleRate = source.sampleRate;
+  copiedNode.assignmentMode = source.assignmentMode;
+  formModel.value.levels.splice(index + 1, 0, copiedNode);
+  normalizeWorkflowOrder();
+}
+
+/** 删除指定节点并至少保留一个节点。 */
+function handleRemoveWorkflowNode(index: number) {
+  if (formModel.value.levels.length <= 1) return;
+
+  formModel.value.levels.splice(index, 1);
+  normalizeWorkflowOrder();
+}
+
+/** 根据当前展示顺序维护连续序号，新增和删除均不重排现有相对顺序。 */
+function normalizeWorkflowOrder() {
+  formModel.value.levels.forEach((level, index) => {
+    level.levelOrder = index + 1;
+  });
 }
 
 /** 根据父组件当前模式和详情重置表单，隔离弹窗内的临时编辑状态。 */
@@ -263,6 +323,103 @@ async function handleSubmit() {
               />
             </a-form-item>
           </a-col>
+        </a-row>
+
+        <div v-if="isWorkflowCreatePage" class="quality-plan-workflow m-b-16">
+          <div class="quality-plan-workflow-header">
+            <div>{{ $t("qualityPlan.workflow.nodeName") }}</div>
+            <div>{{ $t("qualityPlan.workflow.sampleRate") }}</div>
+            <div>{{ $t("qualityPlan.workflow.dataFlow") }}</div>
+            <div>{{ $t("qualityPlan.workflow.actions") }}</div>
+          </div>
+          <div
+            v-for="(level, index) in formModel.levels"
+            :key="level.draftKey"
+            class="quality-plan-workflow-row"
+          >
+            <div class="quality-plan-workflow-cell quality-plan-workflow-name">
+              <a-form-item
+                no-style
+                :name="['levels', index, 'name']"
+                :rules="[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: $t('qualityPlan.validation.levelName'),
+                  },
+                ]"
+              >
+                <a-input
+                  v-model:value="level.name"
+                  allow-clear
+                  :maxlength="50"
+                  :placeholder="$t('qualityPlan.form.levelNamePlaceholder')"
+                />
+              </a-form-item>
+            </div>
+            <div class="quality-plan-workflow-cell">
+              <a-form-item
+                no-style
+                :name="['levels', index, 'sampleRate']"
+                :rules="getSampleRateRules(level)"
+              >
+                <a-input-number
+                  v-model:value="level.sampleRate"
+                  class="w-full"
+                  :min="1"
+                  :max="100"
+                  :precision="0"
+                >
+                  <template #addonAfter>%</template>
+                </a-input-number>
+              </a-form-item>
+            </div>
+            <div class="quality-plan-workflow-cell">
+              <a-form-item no-style :name="['levels', index, 'assignmentMode']">
+                <a-radio-group v-model:value="level.assignmentMode">
+                  <a-radio value="automatic">
+                    {{ $t("qualityPlan.workflow.randomReview") }}
+                  </a-radio>
+                  <a-radio value="original">
+                    {{ $t("qualityPlan.workflow.originalReview") }}
+                  </a-radio>
+                </a-radio-group>
+              </a-form-item>
+            </div>
+            <div class="quality-plan-workflow-actions">
+              <a-tooltip :title="$t('qualityPlan.actions.copyWorkflowNode')">
+                <a-button
+                  type="text"
+                  :aria-label="$t('qualityPlan.actions.copyWorkflowNode')"
+                  @click="handleCopyWorkflowNode(index)"
+                >
+                  <template #icon><CopyOutlined /></template>
+                </a-button>
+              </a-tooltip>
+              <a-tooltip :title="$t('qualityPlan.actions.removeWorkflowNode')">
+                <a-button
+                  type="text"
+                  danger
+                  :disabled="formModel.levels.length <= 1"
+                  :aria-label="$t('qualityPlan.actions.removeWorkflowNode')"
+                  @click="handleRemoveWorkflowNode(index)"
+                >
+                  <template #icon><DeleteOutlined /></template>
+                </a-button>
+              </a-tooltip>
+            </div>
+          </div>
+          <a-button
+            block
+            class="quality-plan-workflow-add"
+            @click="handleAddWorkflowNode"
+          >
+            <template #icon><PlusOutlined /></template>
+            {{ $t("qualityPlan.actions.addWorkflowNode") }}
+          </a-button>
+        </div>
+
+        <a-row :gutter="16">
           <a-col :span="24">
             <a-form-item
               :label="$t('qualityPlan.form.description')"
@@ -279,7 +436,10 @@ async function handleSubmit() {
           </a-col>
         </a-row>
 
-        <div class="quality-plan-level-heading flex-between gap-12 m-b-12">
+        <div
+          v-if="!isWorkflowCreatePage"
+          class="quality-plan-level-heading flex-between gap-12 m-b-12"
+        >
           <div>
             <div class="quality-plan-section-title">
               {{ $t("qualityPlan.form.levelsTitle") }}
@@ -293,127 +453,129 @@ async function handleSubmit() {
           </a-button>
         </div>
 
-        <a-card
-          v-for="(level, index) in formModel.levels"
-          :key="level.draftKey"
-          size="small"
-          class="quality-plan-level-card m-b-12"
-        >
-          <template #title>
-            {{ $t("qualityPlan.level.title", { level: index + 1 }) }}
-          </template>
-          <template #extra>
-            <a-tooltip
-              v-if="!isReadonly"
-              :title="$t('qualityPlan.actions.removeLevel')"
-            >
-              <a-button
-                type="text"
-                danger
-                :disabled="formModel.levels.length <= 1"
-                :aria-label="$t('qualityPlan.actions.removeLevel')"
-                @click="handleRemoveLevel(index)"
+        <template v-if="!isWorkflowCreatePage">
+          <a-card
+            v-for="(level, index) in formModel.levels"
+            :key="level.draftKey"
+            size="small"
+            class="quality-plan-level-card m-b-12"
+          >
+            <template #title>
+              {{ $t("qualityPlan.level.title", { level: index + 1 }) }}
+            </template>
+            <template #extra>
+              <a-tooltip
+                v-if="!isReadonly"
+                :title="$t('qualityPlan.actions.removeLevel')"
               >
-                <template #icon><DeleteOutlined /></template>
-              </a-button>
-            </a-tooltip>
-          </template>
-
-          <a-row :gutter="16">
-            <a-col :span="8">
-              <a-form-item
-                :label="$t('qualityPlan.form.levelName')"
-                :name="['levels', index, 'name']"
-                :rules="[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: $t('qualityPlan.validation.levelName'),
-                  },
-                ]"
-              >
-                <a-input
-                  v-model:value="level.name"
-                  :maxlength="50"
-                  :placeholder="$t('qualityPlan.form.levelNamePlaceholder')"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item
-                :label="$t('qualityPlan.form.scope')"
-                :name="['levels', index, 'scope']"
-              >
-                <a-select
-                  v-model:value="level.scope"
-                  :disabled="isReadonly"
-                  @change="handleScopeChange(index, $event)"
+                <a-button
+                  type="text"
+                  danger
+                  :disabled="formModel.levels.length <= 1"
+                  :aria-label="$t('qualityPlan.actions.removeLevel')"
+                  @click="handleRemoveLevel(index)"
                 >
-                  <a-select-option
-                    v-for="option in QUALITY_PLAN_SCOPE_OPTIONS"
-                    :key="option.value"
-                    :value="option.value"
-                  >
-                    {{ $t(option.labelKey) }}
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item
-                :label="$t('qualityPlan.form.sampleRate')"
-                :name="['levels', index, 'sampleRate']"
-                :rules="getSampleRateRules(level)"
-              >
-                <a-input-number
-                  v-model:value="level.sampleRate"
-                  class="w-full"
-                  :min="1"
-                  :max="100"
-                  :precision="0"
-                  :disabled="isReadonly || level.scope === 'full'"
-                >
-                  <template #addonAfter>%</template>
-                </a-input-number>
-              </a-form-item>
-            </a-col>
-          </a-row>
+                  <template #icon><DeleteOutlined /></template>
+                </a-button>
+              </a-tooltip>
+            </template>
 
-          <a-row :gutter="16">
-            <a-col :span="8">
-              <a-form-item
-                :label="$t('qualityPlan.form.executionMode')"
-                :name="['levels', index, 'executionMode']"
-              >
-                <a-select v-model:value="level.executionMode" disabled>
-                  <a-select-option
-                    v-for="option in QUALITY_EXECUTION_MODE_OPTIONS"
-                    :key="option.value"
-                    :value="option.value"
+            <a-row :gutter="16">
+              <a-col :span="8">
+                <a-form-item
+                  :label="$t('qualityPlan.form.levelName')"
+                  :name="['levels', index, 'name']"
+                  :rules="[
+                    {
+                      required: true,
+                      whitespace: true,
+                      message: $t('qualityPlan.validation.levelName'),
+                    },
+                  ]"
+                >
+                  <a-input
+                    v-model:value="level.name"
+                    :maxlength="50"
+                    :placeholder="$t('qualityPlan.form.levelNamePlaceholder')"
+                  />
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item
+                  :label="$t('qualityPlan.form.scope')"
+                  :name="['levels', index, 'scope']"
+                >
+                  <a-select
+                    v-model:value="level.scope"
+                    :disabled="isReadonly"
+                    @change="handleScopeChange(index, $event)"
                   >
-                    {{ $t(option.labelKey) }}
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item
-                :label="$t('qualityPlan.form.assignmentMode')"
-                :name="['levels', index, 'assignmentMode']"
-              >
-                <a-select v-model:value="level.assignmentMode" disabled>
-                  <a-select-option
-                    v-for="option in QUALITY_ASSIGNMENT_MODE_OPTIONS"
-                    :key="option.value"
-                    :value="option.value"
+                    <a-select-option
+                      v-for="option in QUALITY_PLAN_SCOPE_OPTIONS"
+                      :key="option.value"
+                      :value="option.value"
+                    >
+                      {{ $t(option.labelKey) }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item
+                  :label="$t('qualityPlan.form.sampleRate')"
+                  :name="['levels', index, 'sampleRate']"
+                  :rules="getSampleRateRules(level)"
+                >
+                  <a-input-number
+                    v-model:value="level.sampleRate"
+                    class="w-full"
+                    :min="1"
+                    :max="100"
+                    :precision="0"
+                    :disabled="isReadonly || level.scope === 'full'"
                   >
-                    {{ $t(option.labelKey) }}
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-          </a-row>
-        </a-card>
+                    <template #addonAfter>%</template>
+                  </a-input-number>
+                </a-form-item>
+              </a-col>
+            </a-row>
+
+            <a-row :gutter="16">
+              <a-col :span="8">
+                <a-form-item
+                  :label="$t('qualityPlan.form.executionMode')"
+                  :name="['levels', index, 'executionMode']"
+                >
+                  <a-select v-model:value="level.executionMode" disabled>
+                    <a-select-option
+                      v-for="option in QUALITY_EXECUTION_MODE_OPTIONS"
+                      :key="option.value"
+                      :value="option.value"
+                    >
+                      {{ $t(option.labelKey) }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item
+                  :label="$t('qualityPlan.form.assignmentMode')"
+                  :name="['levels', index, 'assignmentMode']"
+                >
+                  <a-select v-model:value="level.assignmentMode" disabled>
+                    <a-select-option
+                      v-for="option in QUALITY_ASSIGNMENT_MODE_OPTIONS"
+                      :key="option.value"
+                      :value="option.value"
+                    >
+                      {{ $t(option.labelKey) }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </a-card>
+        </template>
       </a-form>
     </a-spin>
 
@@ -462,7 +624,78 @@ async function handleSubmit() {
   color: var(--dm-text);
 }
 
+.quality-plan-workflow {
+  border: 1px solid var(--dm-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.quality-plan-workflow-header,
+.quality-plan-workflow-row {
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 1.5fr) minmax(140px, 0.9fr) minmax(240px, 1.35fr)
+    88px;
+}
+
+.quality-plan-workflow-header {
+  align-items: center;
+  background: var(--dm-fill-4);
+  color: var(--dm-text);
+  font-weight: 600;
+  min-height: 48px;
+}
+
+.quality-plan-workflow-header > div,
+.quality-plan-workflow-cell,
+.quality-plan-workflow-actions {
+  padding: 10px 16px;
+}
+
+.quality-plan-workflow-row {
+  align-items: center;
+  border-top: 1px solid var(--dm-border-2);
+}
+
+.quality-plan-workflow-cell {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  min-height: 78px;
+}
+
+.quality-plan-workflow-cell :deep(.ant-form-item) {
+  margin-bottom: 0;
+  width: 100%;
+}
+
+.quality-plan-workflow-actions {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  min-height: 78px;
+}
+
+.quality-plan-workflow-add.ant-btn {
+  border-color: var(--dm-border);
+  border-radius: 0;
+  border-style: dashed;
+  border-width: 1px 0 0;
+  height: 40px;
+}
+
 @media (width <= 48rem) {
+  .quality-plan-workflow {
+    overflow-x: auto;
+  }
+
+  .quality-plan-workflow-header,
+  .quality-plan-workflow-row {
+    min-width: 760px;
+  }
+
   .quality-plan-level-heading {
     align-items: stretch;
     flex-direction: column;

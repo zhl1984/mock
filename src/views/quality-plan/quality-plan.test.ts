@@ -1,9 +1,17 @@
 /* eslint-disable vue/one-component-per-file */
-import { createApp, h, nextTick, type App } from "vue";
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  type App,
+  type PropType,
+} from "vue";
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { QualityPlan } from "@/api/quality-plan";
+import type { QualityPlan, QualityPlanListItem } from "@/api/quality-plan";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import zhCN from "@/locales/messages/zh-CN";
 
 const apiMocks = vi.hoisted(() => ({
@@ -15,6 +23,12 @@ const apiMocks = vi.hoisted(() => ({
 }));
 const storeMocks = vi.hoisted(() => ({ refresh: vi.fn() }));
 const modalMocks = vi.hoisted(() => ({ confirm: vi.fn() }));
+const routerMocks = vi.hoisted(() => ({ push: vi.fn() }));
+
+vi.mock("vue-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue-router")>();
+  return { ...actual, useRouter: () => routerMocks };
+});
 
 vi.mock("@/api/quality-plan", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/quality-plan")>();
@@ -31,7 +45,8 @@ vi.mock("ant-design-vue", () => ({
 }));
 
 vi.mock("ant-design-vue/es", async () => {
-  const { defineComponent, h } = await import("vue");
+  const { computed, defineComponent, h, inject, provide } = await import("vue");
+  const radioGroupKey = Symbol("radio-group");
   const passthrough = (name: string) =>
     defineComponent({
       name,
@@ -92,6 +107,50 @@ vi.mock("ant-design-vue/es", async () => {
       return () => h("option", { value: props.value }, slots.default?.());
     },
   });
+  const radioGroup = defineComponent({
+    name: "ARadioGroup",
+    props: { value: { type: String, default: "" } },
+    emits: ["update:value", "change"],
+    setup(props, { emit, slots }) {
+      provide(
+        radioGroupKey,
+        computed(() => props.value),
+      );
+      return () =>
+        h(
+          "div",
+          {
+            onChange: (event: Event) => {
+              const value = (event.target as HTMLInputElement).value;
+              emit("update:value", value);
+              emit("change", value);
+            },
+          },
+          slots.default?.({ value: props.value }),
+        );
+    },
+  });
+  const radio = defineComponent({
+    name: "ARadio",
+    props: {
+      value: { type: String, default: "" },
+    },
+    setup(props, { slots }) {
+      const groupValue = inject(
+        radioGroupKey,
+        computed(() => ""),
+      );
+      return () =>
+        h("label", [
+          h("input", {
+            checked: groupValue.value === props.value,
+            type: "radio",
+            value: props.value,
+          }),
+          slots.default?.(),
+        ]);
+    },
+  });
   const modal = defineComponent({
     name: "AModal",
     props: { open: Boolean },
@@ -105,17 +164,39 @@ vi.mock("ant-design-vue/es", async () => {
           : null;
     },
   });
+  const formItem = defineComponent({
+    name: "AFormItem",
+    inheritAttrs: false,
+    props: {
+      label: { type: String, default: "" },
+      name: { type: null, default: undefined },
+      noStyle: Boolean,
+      rules: { type: null, default: undefined },
+    },
+    setup(props, { slots }) {
+      return () =>
+        props.noStyle
+          ? h("span", { style: "display: contents" }, slots.default?.())
+          : h("div", [
+              props.label ? h("label", props.label) : null,
+              slots.default?.(),
+            ]);
+    },
+  });
   return {
     Button: defineComponent({
       name: "AButton",
+      inheritAttrs: false,
       props: { disabled: Boolean },
       emits: ["click"],
-      setup(props, { emit, slots }) {
+      setup(props, { attrs, emit, slots }) {
         return () =>
           h(
             "button",
             {
+              ...attrs,
               disabled: props.disabled,
+              type: "button",
               onClick: (event: MouseEvent) => emit("click", event),
             },
             [slots.icon?.(), slots.default?.()],
@@ -145,10 +226,14 @@ vi.mock("ant-design-vue/es", async () => {
         return () => h("form", slots.default?.());
       },
     }),
-    FormItem: passthrough("AFormItem"),
+    FormItem: formItem,
     Input: input("AInput", "input"),
     InputNumber: input("AInputNumber", "input"),
     InputTextArea: input("ATextarea", "textarea"),
+    Radio: radio,
+    RadioGroup: radioGroup,
+    Empty: passthrough("AEmpty"),
+    Result: passthrough("AResult"),
     Textarea: input("ATextarea", "textarea"),
     Row: passthrough("ARow"),
     Select: select,
@@ -164,12 +249,14 @@ vi.mock("@ant-design/icons-vue", async (importOriginal) => {
   return {
     ...actual,
     DeleteOutlined: () => h("span", { "data-icon": "delete" }),
+    CopyOutlined: () => h("span", { "data-icon": "copy" }),
     PlusOutlined: () => h("span", { "data-icon": "plus" }),
     SearchOutlined: () => h("span", { "data-icon": "search" }),
   };
 });
 
 import QualityPlanModal from "./components/QualityPlanModal.vue";
+import QualityPlanList from "./index.vue";
 
 const mountedApps: App[] = [];
 
@@ -196,6 +283,81 @@ function mountModal(
   return container;
 }
 
+const tableStub = defineComponent({
+  name: "DmAppTable",
+  props: {
+    columns: {
+      type: Array as PropType<DmTableColumn<QualityPlanListItem>[]>,
+      default: () => [],
+    },
+    dataSource: {
+      type: Array as PropType<
+        Array<QualityPlanListItem & Record<string, unknown>>
+      >,
+      default: () => [],
+    },
+  },
+  emits: ["filter"],
+  setup(props, { emit }) {
+    const emitOriginalReviewFilter = () =>
+      emit("filter", {
+        filters: { dataFlow: ["original"] },
+        pagination: { current: 1, pageSize: 20 },
+      } satisfies DmTableQuery);
+
+    return () =>
+      h("section", { class: "quality-plan-table-stub" }, [
+        h(
+          "div",
+          { class: "quality-plan-table-headers" },
+          props.columns.map((column) =>
+            h(
+              "span",
+              {
+                "data-column-key": String(column.key),
+                "data-filter-options":
+                  column.dmFilter?.options
+                    ?.map((option) => option.label)
+                    .join(",") ?? "",
+              },
+              String(column.title),
+            ),
+          ),
+        ),
+        h(
+          "div",
+          { class: "quality-plan-table-rows" },
+          props.dataSource.map((record) =>
+            h("div", { class: "quality-plan-table-row" }, [
+              String(record.name),
+              String(record.levelCount),
+              String(record.dataFlowDisplay ?? ""),
+              String(record.description),
+            ]),
+          ),
+        ),
+        h(
+          "button",
+          { type: "button", onClick: emitOriginalReviewFilter },
+          "筛选原人复审",
+        ),
+      ]);
+  },
+});
+
+function mountList(): HTMLDivElement {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(QualityPlanList);
+  app.component("DmAppTable", tableStub);
+  app.use(
+    createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zhCN } }),
+  );
+  app.mount(container);
+  mountedApps.push(app);
+  return container;
+}
+
 async function flushView() {
   await nextTick();
   await Promise.resolve();
@@ -207,6 +369,19 @@ beforeEach(() => {
   modalMocks.confirm.mockImplementation(({ onOk }: { onOk?: () => void }) =>
     onOk?.(),
   );
+  apiMocks.getQualityPlanListApi.mockResolvedValue({
+    list: [
+      {
+        id: 1,
+        name: "默认方案",
+        description: "方案说明",
+        levelCount: 1,
+      },
+    ],
+    page: 1,
+    pageSize: 20,
+    total: 1,
+  });
 });
 
 afterEach(() => {
@@ -216,20 +391,67 @@ afterEach(() => {
 });
 
 describe("quality plan modal", () => {
-  it("新建页面保留层级操作与底部按钮，不再显示弹窗", async () => {
+  it("新建页面使用工作流节点表格替换质检层级卡片", () => {
     const container = mountModal("create", null, true);
     expect(container.querySelector(".modal-stub")).toBeNull();
     expect(container.textContent).toContain("新建方案");
-    const add = [
-      ...container.querySelectorAll<HTMLButtonElement>("button"),
-    ].find((button) => button.textContent?.includes("增加一级"));
-    add?.click();
-    await flushView();
-    expect(container.textContent).toContain("第2级");
+    expect(container.textContent).toContain("节点名称");
+    expect(container.textContent).toContain("抽样比例");
+    expect(container.textContent).toContain("数据流转");
+    expect(container.textContent).not.toContain("质检层级与顺序");
+    expect(
+      container.querySelectorAll(".quality-plan-workflow-row"),
+    ).toHaveLength(1);
+    const inputValues = [
+      ...container.querySelectorAll<HTMLInputElement>("input"),
+    ].map((input) => input.value);
+    expect(inputValues).toContain("一审");
+    expect(inputValues).not.toContain("质检");
+    expect(container.textContent).toContain("团队复审");
+    expect(container.textContent).not.toContain("随机复审");
+    expect(container.textContent).toContain("描述");
+    expect(container.textContent).not.toContain("质检方案描述");
     expect(container.querySelector(".afp-actions")?.textContent).toContain(
       "取消",
     );
-    expect(container.querySelectorAll("select")).toHaveLength(6);
+  });
+
+  it("支持添加、复制和删除工作流节点", async () => {
+    const container = mountModal("create", null, true);
+    const addButton = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.includes("添加工作流节点"));
+    addButton?.click();
+    await flushView();
+    expect(
+      container.querySelectorAll(".quality-plan-workflow-row"),
+    ).toHaveLength(2);
+
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="复制节点"]')
+      ?.click();
+    await flushView();
+    expect(
+      container.querySelectorAll(".quality-plan-workflow-row"),
+    ).toHaveLength(3);
+
+    container
+      .querySelectorAll<HTMLButtonElement>('[aria-label="删除节点"]')[1]
+      ?.click();
+    await flushView();
+    expect(
+      container.querySelectorAll(".quality-plan-workflow-row"),
+    ).toHaveLength(2);
+  });
+
+  it("支持切换数据流转", async () => {
+    const container = mountModal("create", null, true);
+    const originalReviewer = container.querySelector<HTMLInputElement>(
+      'input[type="radio"][value="original"]',
+    );
+    originalReviewer?.click();
+    await flushView();
+    expect(originalReviewer?.checked).toBe(true);
   });
 
   it("starts create mode with one initial inspection level", () => {
@@ -325,4 +547,38 @@ describe("quality plan modal", () => {
       expect(container.textContent).toContain(page ? "返回列表" : "关闭");
     },
   );
+});
+
+describe("quality plan list", () => {
+  it("按指定顺序展示字段并支持数据流转筛选", async () => {
+    const container = mountList();
+    await flushView();
+
+    const headers = [
+      ...container.querySelectorAll<HTMLElement>("[data-column-key]"),
+    ].map((element) => element.textContent);
+    expect(headers).toEqual([
+      "方案名称",
+      "节点层级",
+      "数据流转",
+      "描述",
+      "操作",
+    ]);
+    expect(
+      container.querySelector(".quality-plan-table-rows")?.textContent,
+    ).toContain("团队复审");
+    expect(
+      container
+        .querySelector('[data-column-key="dataFlow"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("团队复审,原人复审");
+    const filterButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "筛选原人复审",
+    );
+    filterButton?.click();
+    await flushView();
+    expect(container.querySelectorAll(".quality-plan-table-row")).toHaveLength(
+      0,
+    );
+  });
 });
