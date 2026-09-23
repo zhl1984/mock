@@ -12,6 +12,7 @@ import { BREADCRUMB_STORAGE_KEY } from "@/constants/storage.ts";
 // import { useUserStore } from "@/stores/user.ts";
 
 import Asider from "./asider.vue";
+import DefaultPasswordModal from "./components/DefaultPasswordModal.vue";
 import Header from "./header.vue";
 
 /** 主布局面包屑中的单个可导航路径。 */
@@ -111,6 +112,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
         <router-view class="main-layout__page"></router-view>
       </a-layout-content>
     </a-layout>
+    <DefaultPasswordModal />
   </a-layout>
 </template>
 

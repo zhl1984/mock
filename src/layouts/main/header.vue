@@ -5,6 +5,7 @@ import {
   CloudUploadOutlined,
   BellOutlined,
   QuestionCircleOutlined,
+  LockOutlined,
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
@@ -17,6 +18,7 @@ import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
 
+import ChangePasswordModal from "./components/ChangePasswordModal.vue";
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 
 type BreadcrumbItem = { title: string; path: string };
@@ -28,6 +30,7 @@ const props = withDefaults(
 // const themeStore = useThemeStore();
 // const { isDark } = storeToRefs(themeStore);
 const isLoggingOut = ref(false);
+const changePasswordOpen = ref(false);
 const {
   openTaskList,
   readyCount,
@@ -182,6 +185,13 @@ function handleUserSettingClick(): void {
               <SettingOutlined />
               {{ $t("header.user.accountSettings") }}
             </a-menu-item>
+            <a-menu-item
+              key="change-password"
+              @click="changePasswordOpen = true"
+            >
+              <LockOutlined />
+              {{ $t("header.user.changePassword") }}
+            </a-menu-item>
             <a-menu-divider />
             <a-menu-item
               key="logout"
@@ -197,6 +207,7 @@ function handleUserSettingClick(): void {
     </div>
 
     <UploadTasksModal :open="taskListOpen" @update:open="setTaskListOpen" />
+    <ChangePasswordModal v-model:open="changePasswordOpen" />
   </a-layout-header>
 </template>
 
