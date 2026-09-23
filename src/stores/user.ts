@@ -6,6 +6,7 @@ import {
   type MemberInfo,
   type MenuTreeNode,
 } from "@/api/auth";
+import { MemberRoleCode } from "@/constants/member";
 import { LOGIN_PLATFORM } from "@/constants/storage";
 
 export type CurrentUser = Omit<MemberInfo, "menuTree">;
@@ -39,7 +40,7 @@ export const useUserStore = defineStore("user", () => {
         menus.value = member.menuTree;
         window.sessionStorage.setItem(
           LOGIN_PLATFORM,
-          member.roleCode === "R0" ? "2" : "1",
+          member.roleCode === MemberRoleCode.MerchantAdministrator ? "2" : "1",
         );
       })
       .catch(() => {

@@ -13,6 +13,7 @@ import {
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
+import { MemberRoleCode } from "@/constants/member";
 import { useMemberStore } from "@/stores/member";
 import { formatDateTime } from "@/utils/format";
 import type { RoleKey } from "./data";
@@ -27,9 +28,9 @@ const resettingMemberId = ref<number>();
 const deletingMemberId = ref<number>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 
-/** 商户管理员使用 R0 角色码，不允许执行成员写操作。 */
+/** 商户管理员不允许执行成员写操作。 */
 function isMerchantAdmin(record: MemberRecordDto): boolean {
-  return record.roleCode === "R0";
+  return record.roleCode === MemberRoleCode.MerchantAdministrator;
 }
 
 /** 将接口角色 ID 转为稳定样式键。 */

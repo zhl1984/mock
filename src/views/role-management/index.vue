@@ -13,6 +13,7 @@ import { deleteRoleApi, type RoleDto } from "@/api/member-management";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
+import { MemberRoleCode } from "@/constants/member";
 import { useMemberStore } from "@/stores/member";
 import { formatDateTime } from "@/utils/format";
 import type { RoleRow } from "./data";
@@ -44,9 +45,9 @@ function mapRole(role: RoleDto): RoleRow {
   };
 }
 
-/** R1 为平台系统默认管理员角色，不允许编辑或删除。 */
+/** 平台系统默认管理员角色不允许编辑或删除。 */
 function isSystemAdmin(role: RoleRow): boolean {
-  return role.roleCode === "R1";
+  return role.roleCode === MemberRoleCode.SystemAdministrator;
 }
 
 /** 按角色名称筛选，搜索条件变化后由表格组件自动重置分页。 */
