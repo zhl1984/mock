@@ -5,6 +5,7 @@ export interface RoleRow {
   accountCount: number;
   createTime: string;
   createdAt: string;
+  description: string;
   id: number;
   name: string;
   roleCode: string;
