@@ -322,7 +322,11 @@ async function loadAnnotationTypeNames(): Promise<void> {
 
 /** 首次进入页面时并行加载统计信息与首屏项目列表。 */
 async function initializePage() {
-  await Promise.all([loadProjectStatistics(), loadProjectList()]);
+  await Promise.all([
+    loadProjectStatistics(),
+    loadProjectSampleStatistics(),
+    loadProjectList(),
+  ]);
 }
 /** 创建成功后刷新列表与统计卡片。 */
 async function handleProjectCreated() {

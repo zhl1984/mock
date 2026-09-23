@@ -51,6 +51,7 @@
         needsFile: "等待重新选择原文件",
         completed: "已完成",
         closed: "已关闭",
+        closed: "已关闭",
       },
       actions: {
         pause: "暂停",

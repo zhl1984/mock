@@ -1,30 +1,34 @@
-export const MENU_TREE = [
+import { deepMap2 } from "@/utils/tree";
+
+import type { MenuTreeNode } from "@/api/auth";
+
+/** 菜单树原始数据，仅描述业务字段，id 与 parentId 由 MENU_TREE 导出时生成。 */
+interface MenuTreeSourceNode {
+  menuName: string;
+  menuType: number;
+  permissionKey: string;
+  children: MenuTreeSourceNode[];
+}
+
+const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
   {
-    id: 1,
-    parentId: 0,
     menuName: "数据总览",
     menuType: 1,
     permissionKey: "dashboard",
     children: [
       {
-        id: 2,
-        parentId: 1,
         menuName: "数据总览",
         menuType: 2,
         permissionKey: "executive-dashboard",
         children: [],
       },
       {
-        id: 22,
-        parentId: 1,
         menuName: "项目总览",
         menuType: 2,
         permissionKey: "project-overview",
         children: [],
       },
       {
-        id: 23,
-        parentId: 1,
         menuName: "工作总览",
         menuType: 2,
         permissionKey: "work-overview",
@@ -33,30 +37,22 @@ export const MENU_TREE = [
     ],
   },
   {
-    id: 3,
-    parentId: 0,
     menuName: "配置中心",
     menuType: 1,
     permissionKey: "config",
     children: [
       {
-        id: 4,
-        parentId: 3,
         menuName: "场景看板",
         menuType: 2,
         permissionKey: "scene-dashboard",
         children: [],
       },
       {
-        id: 5,
-        parentId: 3,
         menuName: "场景配置",
         menuType: 2,
         permissionKey: "scenario-config",
         children: [
           {
-            id: 9,
-            parentId: 5,
             menuName: "开发配置",
             menuType: 3,
             permissionKey: "development-config",
@@ -67,47 +63,35 @@ export const MENU_TREE = [
     ],
   },
   {
-    id: 10,
-    parentId: 0,
     menuName: "生产中心",
     menuType: 1,
     permissionKey: "production-center",
     children: [
       {
-        id: 11,
-        parentId: 10,
         menuName: "项目管理",
         menuType: 2,
         permissionKey: "project-management",
         children: [],
       },
       {
-        id: 26,
-        parentId: 10,
         menuName: "任务管理",
         menuType: 2,
         permissionKey: "task-management",
         children: [],
       },
       {
-        id: 12,
-        parentId: 10,
         menuName: "标注任务",
         menuType: 2,
         permissionKey: "annotation-task",
         children: [],
       },
       {
-        id: 13,
-        parentId: 10,
         menuName: "质检任务",
         menuType: 2,
         permissionKey: "quality-task",
         children: [],
       },
       {
-        id: 14,
-        parentId: 10,
         menuName: "数据集管理",
         menuType: 2,
         permissionKey: "dataset-management",
@@ -116,31 +100,23 @@ export const MENU_TREE = [
     ],
   },
   {
-    id: 25,
-    parentId: 0,
     menuName: "配置管理",
     menuType: 1,
     permissionKey: "configuration-management",
     children: [
       {
-        id: 21,
-        parentId: 25,
         menuName: "标签模版",
         menuType: 2,
         permissionKey: "label-management",
         children: [],
       },
       {
-        id: 22,
-        parentId: 25,
         menuName: "规则管理",
         menuType: 2,
         permissionKey: "rule-center",
         children: [],
       },
       {
-        id: 23,
-        parentId: 25,
         menuName: "质检方案",
         menuType: 2,
         permissionKey: "quality-plan",
@@ -149,31 +125,23 @@ export const MENU_TREE = [
     ],
   },
   {
-    id: 15,
-    parentId: 0,
     menuName: "团队管理",
     menuType: 1,
     permissionKey: "member",
     children: [
       {
-        id: 16,
-        parentId: 15,
         menuName: "成员管理",
         menuType: 2,
         permissionKey: "member-management",
         children: [],
       },
       {
-        id: 17,
-        parentId: 15,
         menuName: "分组管理",
         menuType: 2,
         permissionKey: "group-management",
         children: [],
       },
       {
-        id: 18,
-        parentId: 15,
         menuName: "角色权限",
         menuType: 2,
         permissionKey: "permission-management",
@@ -182,23 +150,17 @@ export const MENU_TREE = [
     ],
   },
   {
-    id: 19,
-    parentId: 0,
     menuName: "运维管理",
     menuType: 1,
     permissionKey: "system-management",
     children: [
       {
-        id: 20,
-        parentId: 19,
         menuName: "商户列表",
         menuType: 2,
         permissionKey: "merchant-management",
         children: [],
       },
       {
-        id: 24,
-        parentId: 19,
         menuName: "模型管理",
         menuType: 2,
         permissionKey: "model-config",
@@ -207,3 +169,23 @@ export const MENU_TREE = [
     ],
   },
 ];
+
+/** 模块级自增 id，按前序遍历顺序保证全树唯一。 */
+let nextMenuId = 1;
+
+/**
+ * 平台侧边菜单树：由原始数据派生，节点 id 唯一，根节点 parentId 为 0。
+ * 使用前序映射（deepMap2），父节点 id 生成后再映射子节点，子节点可直接引用。
+ */
+export const MENU_TREE: MenuTreeNode[] = deepMap2<MenuTreeSourceNode, MenuTreeNode>(
+  MENU_TREE_SOURCE,
+  (node, _index, parent) => {
+    // children 实际由 deepMap2 统一用映射后的子树覆盖，此处仅需满足返回类型。
+    return {
+      ...node,
+      id: nextMenuId++,
+      parentId: parent ? parent.id : 0,
+      children: [] as MenuTreeNode[],
+    };
+  },
+) as MenuTreeNode[];
