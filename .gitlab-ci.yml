@@ -101,7 +101,7 @@ mr-validate:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
 
 # CI 文件结构自检：不再检查 BRANCH_ROLE，三分支共用同一份配置
 validate-release-ci:
@@ -135,7 +135,7 @@ validate-release-ci:
       esac
       echo "validate-release-ci OK: unified three-environment configuration"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
       when: on_success
@@ -488,6 +488,8 @@ build-review-management:
       when: never
     - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
       when: on_success
+    - if: '$CI_COMMIT_BRANCH == "UI" && $CI_REGISTRY_IMAGE'
+      when: on_success
     - when: never
 
 deploy-review-management:
@@ -511,7 +513,7 @@ deploy-review-management:
   environment:
     name: review/$CI_COMMIT_REF_SLUG
 
-# UI 平行环境（ui/preview）：35 本机部署（deploy-review-ui.sh 更新镜像→重建→8390 健康检查）
+# UI 平行环境（UI 分支为主，ui/preview 兼容保留）：35 本机部署（deploy-review-ui.sh 更新镜像→重建→8390 健康检查）
 deploy-review-management-ui:
   stage: deploy
   tags:
@@ -526,7 +528,7 @@ deploy-review-management-ui:
       set -eu
       sudo -n /data/xtreme1/ops/ci-deploy/deploy-review-ui.sh ui management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "ui/preview"'
+    - if: '$CI_COMMIT_BRANCH == "UI" || $CI_COMMIT_BRANCH == "ui/preview"'
       when: on_success
     - when: never
   environment:
