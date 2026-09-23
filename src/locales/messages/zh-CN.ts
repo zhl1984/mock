@@ -1,4 +1,4 @@
-﻿export default {
+export default {
   app: {
     title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
@@ -108,6 +108,7 @@
   common: {
     reset: "重置",
     confirm: "确定",
+    save: "保存",
     cancel: "取消",
   },
   components: {
@@ -1449,7 +1450,18 @@
       expireDate: "授权截止日期",
       actions: "操作栏",
     },
-    actions: { create: "新增商户", view: "查看", edit: "编辑", delete: "删除" },
+    actions: {
+      create: "新增商户",
+      view: "查看",
+      edit: "编辑",
+      delete: "删除",
+      resetPassword: "重置密码",
+      retry: "重试",
+    },
+    reset: {
+      title: "重置商户密码",
+      confirm: "确认将“{name}”的密码重置为默认密码吗？",
+    },
     fields: {
       merchantName: "商户名称",
       expireDate: "授权截止日期",
@@ -1474,6 +1486,8 @@
       saveFailed: "商户保存失败",
       deleteSuccess: "商户删除成功",
       deleteFailed: "商户删除失败",
+      resetSuccess: "商户密码重置成功",
+      resetFailed: "商户密码重置失败",
     },
     validation: {
       merchantName: "请输入商户名称",
@@ -1484,6 +1498,7 @@
       contact: "请输入商户联系人",
       contactWay: "请输入联系方式",
       mobile: "请输入正确的手机号",
+      maxLength: "最多输入 50 个字符",
     },
   },
   annotationTask: {

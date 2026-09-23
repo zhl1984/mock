@@ -334,6 +334,39 @@ const businessRoutes: RouteRecordRaw[] = [
     path: "/merchant-management",
     name: "merchant-management",
     component: () => import("@/views/merchant-management/index.vue"),
+    // 商户二级页面随现有模块注册，父列表保留查询状态。
+    children: [
+      {
+        path: "create",
+        name: "merchant-create",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.create",
+        },
+      },
+      {
+        path: ":id/view",
+        name: "merchant-view",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.view",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "merchant-edit",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.edit",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
