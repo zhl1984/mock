@@ -15,7 +15,6 @@ import type {
 
 type MemberSelectTreeNode = {
   children?: MemberSelectTreeNode[];
-  disableCheckbox?: boolean;
   key: number | string;
   title: string;
 };
@@ -72,7 +71,6 @@ function toSelectTreeData(nodes: MemberTreeNode[]): MemberSelectTreeNode[] {
     if (node.nodeType === "group") {
       return {
         children: toSelectTreeData(node.children),
-        disableCheckbox: true,
         key: `group-${node.key}`,
         title: node.label,
       };
