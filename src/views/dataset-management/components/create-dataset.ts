@@ -1,4 +1,4 @@
-import type { CreateDatasetImportInput, UploadTarget } from "@/api/dataset";
+import type { CreateDatasetImportInput } from "@/api/dataset";
 
 export type CreateDatasetFormValues = {
   name: string;
@@ -9,6 +9,14 @@ export type CreateDatasetFormValues = {
 
 export type DatasetFormatSelectOption = { label: string; value: string };
 
+export const DATASET_ARCHIVE_EXTENSIONS = [
+  "zip",
+  "rar",
+  "7z",
+  "tar.gz",
+] as const;
+export const DATASET_MAX_FILE_SIZE_BYTES = 5 * 1024 ** 3;
+
 /** 获取所选数据类型的默认导入格式，无可用格式时返回空值。 */
 export function getDefaultDatasetFormat(
   options: readonly DatasetFormatSelectOption[],
@@ -16,45 +24,81 @@ export function getDefaultDatasetFormat(
   return options[0]?.value;
 }
 
-/** 判断文件名扩展名是否满足后端格式限制，空限制列表表示允许全部。 */
+/** 判断完整文件名后缀是否满足限制，优先支持 `.tar.gz` 等多段后缀。 */
 export function isDatasetFileExtensionAllowed(
   fileName: string,
   fileExtensions: readonly string[],
 ): boolean {
-  if (fileExtensions.length === 0) return false;
-  const extension = fileName.includes(".") ? fileName.split(".").pop() : "";
-  if (!extension) return false;
-  const normalizedExtension = extension.toLocaleLowerCase();
-  return fileExtensions.some(
-    (allowed) => allowed.toLocaleLowerCase() === normalizedExtension,
+  if (fileExtensions.length === 0) return true;
+  const normalizedFileName = fileName.toLocaleLowerCase();
+  return fileExtensions.some((allowed) => {
+    const normalized = allowed.replace(/^\./, "").toLocaleLowerCase();
+    return normalizedFileName.endsWith(`.${normalized}`);
+  });
+}
+
+/** 将后端格式限制收窄到产品明确支持的四种压缩包格式。 */
+export function getAllowedDatasetFileExtensions(
+  backendExtensions: readonly string[],
+): string[] {
+  const normalizedBackend = backendExtensions.map((extension) =>
+    extension.replace(/^\./, "").toLocaleLowerCase(),
+  );
+  // 后端未返回限制时仍使用产品范围，不能退化为允许任意文件。
+  if (normalizedBackend.length === 0) return [...DATASET_ARCHIVE_EXTENSIONS];
+  return DATASET_ARCHIVE_EXTENSIONS.filter((extension) =>
+    normalizedBackend.includes(extension),
   );
 }
 
-/** 将已校验的表单和文件转换为创建导入记录的请求参数。 */
+/** 判断压缩包是否未超过产品约定的 5 GiB 上限。 */
+export function isDatasetFileSizeAllowed(sizeBytes: number): boolean {
+  return sizeBytes > 0 && sizeBytes <= DATASET_MAX_FILE_SIZE_BYTES;
+}
+
+/** 生成创建请求幂等 ID；不支持 randomUUID 时使用页面内唯一回退值。 */
+export function createClientRequestId(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  );
+}
+
+/** 将表单、文件指纹和幂等 ID转换为 Multipart 创建请求。 */
 export function buildDatasetImportInput(
   values: CreateDatasetFormValues & { dataType: string; dataFormat: string },
   file: File,
+  clientRequestId: string,
+  sha256: string,
 ): CreateDatasetImportInput {
   return {
     datasetName: values.name.trim(),
     description: values.description.trim() || null,
     dataType: values.dataType,
     dataFormat: values.dataFormat,
-    source: { fileName: file.name, sizeBytes: file.size },
+    uploadMode: "MULTIPART",
+    clientRequestId,
+    source: {
+      fileName: file.name,
+      sizeBytes: file.size,
+      sha256: sha256.toLowerCase(),
+    },
   };
 }
 
-/** 按后端预签名指令直传文件，非成功响应视为上传失败。 */
-export async function uploadDatasetSource(
-  target: UploadTarget,
+/** 生成当前页面内校验缓存键，表单或 File 变化后必须重新计算。 */
+export function buildDatasetPreparationKey(
+  values: CreateDatasetFormValues & { dataType: string; dataFormat: string },
   file: File,
-): Promise<void> {
-  const response = await fetch(target.url, {
-    method: target.method,
-    headers: target.headers,
-    body: file,
+): string {
+  return JSON.stringify({
+    datasetName: values.name.trim(),
+    description: values.description.trim() || null,
+    dataType: values.dataType,
+    dataFormat: values.dataFormat,
+    fileName: file.name,
+    sizeBytes: file.size,
+    lastModified: file.lastModified,
+    type: file.type,
   });
-  if (!response.ok) {
-    throw new Error(`Dataset source upload failed: ${response.status}`);
-  }
 }

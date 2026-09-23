@@ -86,6 +86,7 @@ const sampleGridStyle = computed<CSSProperties>(() => ({
 const statusText = computed(() => {
   const status = detail.value?.status;
   if (status === "SUCCESS") return t("datasetManagement.status.success");
+  if (status === "CANCELLED") return t("datasetManagement.status.cancelled");
   if (status === "FAILED") return t("datasetManagement.status.failed");
   return t("datasetManagement.status.unknown");
 });
