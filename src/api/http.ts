@@ -130,7 +130,7 @@ function createHttpError(error: AxiosError): HttpError {
   return httpError;
 }
 
-/** 将无权限或资源不存在的请求统一导向 404 页面，不打断用户操作。 */
+/** 将未豁免全局处理的资源不存在响应导向前端 404 页面。 */
 function redirectToNotFound() {
   if (window.location.pathname === "/404") return;
   window.location.assign("/404");
@@ -187,12 +187,17 @@ http.interceptors.response.use(
         return Promise.resolve(axiosResponse);
       }
 
-      // 登录失效不弹窗，避免遮挡登录跳转；403 提示后再跳转，404 直接跳转。
+      // 登录失效不弹窗，统一销毁当前会话并跳转至对应登录页。
       if (httpError.status === 401) {
         await toLogin();
         return Promise.reject(httpError);
       }
-      if (httpError.status === 404) {
+
+      // 历史请求沿用全局 404 跳转；联调中的新接口可显式关闭，避免接口未部署导致连跳。
+      if (
+        httpError.status === 404 &&
+        requestConfig?.redirectOnNotFound !== false
+      ) {
         redirectToNotFound();
         return Promise.reject(httpError);
       }

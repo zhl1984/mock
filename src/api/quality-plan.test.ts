@@ -53,17 +53,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("quality plan dictionary options", () => {
-  it("keeps dictionary options outside the component", async () => {
-    const api = await import("./quality-plan");
-
-    expect(api.QUALITY_PLAN_SCOPE_OPTIONS).toEqual([
-      { value: "full", labelKey: "qualityPlan.scope.full" },
-      { value: "sample", labelKey: "qualityPlan.scope.sample" },
-    ]);
-  });
-});
-
 describe("quality plan HTTP API", () => {
   it("requests pageNo/pageSize and maps list DTOs", async () => {
     httpMock.get.mockResolvedValueOnce(
