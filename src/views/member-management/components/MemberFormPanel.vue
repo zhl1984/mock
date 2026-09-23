@@ -48,6 +48,17 @@ const isEdit = computed(() => props.mode === "edit");
 const roleDisabled = computed(
   () => isEdit.value && props.member?.roleCode === "R1",
 );
+/** 按角色编码识别管理员，新增和编辑时均禁止关联业务分组。 */
+const groupDisabled = computed(() => {
+  if (!form.roleId) return false;
+  const selectedRole = memberStore.roles.find(
+    (role) => role.id === form.roleId,
+  );
+  return (
+    selectedRole?.roleCode === "R1" ||
+    (props.member?.roleId === form.roleId && props.member.roleCode === "R1")
+  );
+});
 const loadingOptions = computed(() => memberStore.status === "loading");
 const roleOptions = computed(() =>
   memberStore.roles.map((role) => ({ label: role.roleName, value: role.id })),
@@ -86,11 +97,14 @@ function resetForm(): void {
   formRef.value?.clearValidate();
 }
 
-/** 校验必填字段后提交表单快照，防止连续点击。 */
+/** 校验必填字段后提交表单快照，管理员提交时强制移除分组。 */
 async function handleSubmit(): Promise<void> {
   if (props.submitting) return;
   await formRef.value?.validate();
-  emit("submit", { ...form });
+  emit("submit", {
+    ...form,
+    groupId: groupDisabled.value ? undefined : form.groupId,
+  });
 }
 
 /** 账号重新输入后清除后端唯一性错误。 */
@@ -140,6 +154,15 @@ const rules: Record<string, RuleObject[]> = {
 watch(
   () => [props.mode, props.member] as const,
   () => resetForm(),
+  { immediate: true },
+);
+
+watch(
+  groupDisabled,
+  (disabled) => {
+    // 切换到管理员角色时立即清空分组，避免保存不可见的历史关联。
+    if (disabled) form.groupId = undefined;
+  },
   { immediate: true },
 );
 </script>
@@ -212,6 +235,7 @@ watch(
           <a-select
             v-model:value="form.groupId"
             allow-clear
+            :disabled="groupDisabled"
             :loading="loadingOptions"
             :options="groupOptions"
             :placeholder="t('memberManagement.form.placeholders.group')"
