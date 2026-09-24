@@ -1395,15 +1395,12 @@
       },
       actions: {
         back: "返回项目列表",
-        reassign: "指派",
+        reassign: "重新指派",
         cancel: "取消",
         confirmReassign: "确认指派",
-        retry: "重试",
       },
       reassign: {
-        title: "指派",
-        taskSubtitle: "为任务「{name}」选择一名处理人",
-        emptyMembers: "暂无可选成员",
+        title: "重新指派",
         subtitle: "按分组选择单个人员，确认后会更新当前任务的负责人",
         searchPlaceholder: "搜索成员",
         selected: "已选：{name}",
@@ -1412,13 +1409,12 @@
       },
       feedback: {
         loadFailed: "项目详情加载失败",
-        completedAssignment: "已完成任务不能指派",
-        taskViewUnauthorized: "当前账号没有标注任务查看权限",
+        reassignSoon: "重新指派功能即将上线",
         memberLoadFailed: "成员加载失败",
         selectMember: "请选择一名标注人员",
         sameAssignee: "指派处理人与当前处理人相同，请重新选择",
         reassignSuccess: "已将任务指派给 {name}",
-        reassignFailed: "指派失败",
+        reassignFailed: "重新指派失败",
       },
     },
     delete: {

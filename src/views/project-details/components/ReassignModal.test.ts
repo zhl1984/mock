@@ -35,9 +35,9 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
-/** 挂载真实 Ant Design 弹窗，验证组件事件、异步状态与关闭门禁。 */
-function mountModal() {
-  const open = ref(true);
+/** 模拟原有先挂载再打开的流程，验证单人指派和成功、失败状态。 */
+async function mountModal() {
+  const open = ref(false);
   const currentTask = ref({ ...task });
   const assigned = vi.fn();
   const host = document.createElement("div");
@@ -58,6 +58,9 @@ function mountModal() {
   app.component("DmAppFormHeader", FormHeader);
   app.mount(host);
   cleanups.push(() => app.unmount());
+  await nextTick();
+  open.value = true;
+  await settle();
   return { container, open, currentTask, assigned };
 }
 
@@ -111,7 +114,7 @@ async function selectMember(container: HTMLElement, name: string) {
 
 describe("任务指派", () => {
   it("空选、同人和组节点不请求", async () => {
-    const { container } = mountModal();
+    const { container } = await mountModal();
     await settle();
     clickText(container, "确认指派");
     await selectMember(container, "标注组");
@@ -123,42 +126,20 @@ describe("任务指派", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it("提交只发一次并锁定关闭，接受 null 成功结果", async () => {
-    let resolveRequest: (value: null) => void = () => undefined;
-    assign.mockImplementation(
-      () =>
-        new Promise<null>((resolve) => {
-          resolveRequest = resolve;
-        }),
-    );
-    const { container, open, assigned } = mountModal();
-    await settle();
+  it("单人指派接受 null 成功结果并通知刷新、关闭", async () => {
+    const { container, open, assigned } = await mountModal();
     await selectMember(container, "新成员");
     await nextTick();
     clickText(container, "确认指派");
-    clickText(container, "确认指派");
-    await nextTick();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
-    expect(container.querySelector(".ant-modal-close")).toBeNull();
-    clickText(container, "取消");
-    container.querySelector<HTMLElement>(".ant-modal-wrap")?.click();
-    container.querySelector<HTMLElement>(".ant-modal-wrap")?.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        keyCode: 27,
-        bubbles: true,
-      }),
-    );
-    expect(open.value).toBe(true);
-    resolveRequest(null);
     await settle();
-    expect(open.value).toBe(false);
+    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
     expect(assigned).toHaveBeenCalledOnce();
+    expect(open.value).toBe(false);
   });
 
   it("后端失败保留选择，重试成功后才关闭刷新", async () => {
     assign.mockRejectedValueOnce(new Error("任务已完成"));
-    const { container, open, assigned } = mountModal();
+    const { container, open, assigned } = await mountModal();
     await settle();
     await selectMember(container, "新成员");
     await nextTick();
@@ -173,50 +154,5 @@ describe("任务指派", () => {
     clickText(container, "确认指派");
     await settle();
     expect(open.value).toBe(false);
-  });
-
-  it("已完成任务在提交函数中拦截，含同帧状态变更", async () => {
-    const { container, currentTask } = mountModal();
-    await settle();
-    await selectMember(container, "新成员");
-    await nextTick();
-    // 原任务对象原地更新后按钮尚未重渲染，处理函数仍需检查状态。
-    currentTask.value.status = "completed";
-    clickText(container, "确认指派");
-    expect(assign).not.toHaveBeenCalled();
-  });
-
-  it("手动收起有效，重新打开清空选择和搜索且复用成功候选", async () => {
-    const { container, open } = mountModal();
-    await settle();
-    await selectMember(container, "新成员");
-    container.querySelector<HTMLElement>(".ant-tree-switcher_open")?.click();
-    await settle();
-    expect(container.querySelector(".ant-tree-switcher_close")).not.toBeNull();
-    const input = container.querySelector("input");
-    if (input) {
-      input.value = "新成员";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    await nextTick();
-    clickText(container, "取消");
-    await settle();
-    open.value = true;
-    await settle();
-    expect(container.querySelector(".ant-tree-node-selected")).toBeNull();
-    expect(container.querySelector("input")?.value).toBe("");
-    expect(getGroups).toHaveBeenCalledExactlyOnceWith({
-      groupType: "ANNOTATION",
-    });
-  });
-
-  it("加载失败显示重试入口且重试后可选择成员", async () => {
-    getGroups.mockRejectedValueOnce(new Error("加载失败"));
-    const { container } = mountModal();
-    await settle();
-    clickText(container, "重试");
-    await settle();
-    expect(getGroups).toHaveBeenCalledTimes(2);
-    await selectMember(container, "新成员");
   });
 });

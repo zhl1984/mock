@@ -35,7 +35,6 @@ import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
 import { goToScenarioWorkbench } from "@/utils/common";
-import { getTaskProjectContext } from "./project-context";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -58,42 +57,6 @@ const qualityRecordTotal = ref(0);
 const loading = ref(true);
 const loadFailed = ref(false);
 const actionLoading = ref(false);
-// 来源只决定导航上下文，详情及执行动作继续沿用原有授权。
-const sourceProjectCode = computed(() =>
-  getTaskProjectContext(
-    route.query,
-    detail.value?.projectCode,
-    router.hasRoute("project-detail"),
-  ),
-);
-
-/** 使用命名路由生成项目路径，避免将任意来源参数作为跳转地址。 */
-function updateBreadcrumb() {
-  const project = sourceProjectCode.value;
-  setLayoutPath?.(() => [
-    ...(project
-      ? [
-          {
-            path: "/project-management",
-            title: t("navigation.menus.projectManagement"),
-          },
-          {
-            path: router.resolve({
-              name: "project-detail",
-              params: { id: project },
-            }).fullPath,
-            title: t("navigation.pages.projectDetail"),
-          },
-        ]
-      : [
-          {
-            path: "/annotation-task",
-            title: t("navigation.menus.annotationTask"),
-          },
-        ]),
-    { path: route.fullPath, title: t("navigation.pages.annotationTaskDetail") },
-  ]);
-}
 
 type ValidationRecordTableRow = AnnotationTaskValidationRecord & {
   recordNo: number;
@@ -163,7 +126,16 @@ async function loadDetail() {
     qualityRecordTotal.value =
       qualityResult.status === "fulfilled" ? qualityResult.value.total : 0;
     route.meta.title = baseDetail.displayName;
-    updateBreadcrumb();
+    setLayoutPath?.(() => [
+      {
+        path: "/annotation-task",
+        title: t("navigation.menus.annotationTask"),
+      },
+      {
+        path: route.fullPath,
+        title: t("navigation.pages.annotationTaskDetail"),
+      },
+    ]);
     updateSamplePage();
   } catch {
     loadFailed.value = true;
@@ -295,13 +267,9 @@ function handleDetailAction() {
   handleOpenWorkbench();
 }
 
-/** 有效项目来源返回原项目，其他情况保留标注任务入口。 */
+/** 返回标注任务列表。 */
 function handleBack() {
-  void router.push(
-    sourceProjectCode.value
-      ? { name: "project-detail", params: { id: sourceProjectCode.value } }
-      : { name: "annotation-task" },
-  );
+  void router.push({ name: "annotation-task" });
 }
 
 /** 翻页后仅请求当前样本页。 */
@@ -374,8 +342,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
     void loadDetail();
   }
 });
-// 同一任务在不同来源之间导航时更新面包屑；组件卸载时由 Vue 清理侦听。
-watch(() => route.query, updateBreadcrumb);
 </script>
 
 <template>

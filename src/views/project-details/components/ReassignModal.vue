@@ -31,8 +31,6 @@ const search = ref("");
 const loading = ref(false);
 const submitting = ref(false);
 const membersLoaded = ref(false);
-const loadFailed = ref(false);
-// 搜索仅过滤现有真实候选，选择结果仍由完整候选集合校验。
 const filteredGroups = computed(() => {
   const keyword = search.value.trim();
   if (!keyword) return groups.value;
@@ -60,7 +58,6 @@ const treeData = computed(() =>
   })),
 );
 const expandedKeys = ref<TreeKey[]>([]);
-// 候选或搜索结果改变时展开可见组；手动展开通过双向绑定独立保存。
 watch(
   treeData,
   (data) => {
@@ -75,16 +72,13 @@ const selectedName = computed(
       .find((member) => member.id === selectedId.value)?.userName ?? "--",
 );
 
-/** 沿用现有标注分组查询，失败时保留重试入口，不缓存失败结果。 */
+/** 加载标注分组成员，重新指派仅允许选择标注组成员。 */
 async function loadMembers() {
-  if (loading.value) return;
   loading.value = true;
-  loadFailed.value = false;
   try {
     groups.value = await getWorkGroupListApi({ groupType: "ANNOTATION" });
     membersLoaded.value = true;
   } catch (error) {
-    loadFailed.value = true;
     message.error(
       error instanceof Error
         ? error.message
@@ -96,30 +90,20 @@ async function loadMembers() {
 }
 /** 提交任务负责人变更并关闭弹窗。 */
 async function handleSubmit() {
-  // 锁定中的请求不能重复执行；已完成任务在提交时再次拦截。
-  if (submitting.value || loading.value) return;
-  if (props.task?.status === "completed") {
-    message.warning(t("projectManagement.detail.feedback.completedAssignment"));
-    return;
-  }
-  const memberId = selectedId.value;
-  const member = groups.value
-    .flatMap((group) => group.members)
-    .find((candidate) => candidate.id === memberId);
-  if (!props.task?.id || !member || !membersLoaded.value) {
+  if (!props.task?.id || !selectedId.value) {
     message.warning(t("projectManagement.detail.feedback.selectMember"));
     return;
   }
-  if (props.task.annotatorId === member.id) {
+  if (props.task.annotatorId === selectedId.value) {
     message.warning(t("projectManagement.detail.feedback.sameAssignee"));
     return;
   }
   submitting.value = true;
   try {
-    await assignAnnotationTaskApi(props.task.id, member.id);
+    await assignAnnotationTaskApi(props.task.id, selectedId.value);
     message.success(
       t("projectManagement.detail.feedback.reassignSuccess", {
-        name: member.userName,
+        name: selectedName.value,
       }),
     );
     emit("assigned");
@@ -134,12 +118,9 @@ async function handleSubmit() {
     submitting.value = false;
   }
 }
-/** 统一取消、遮罩、关闭图标和 Esc 的关闭门禁。 */
 function handleClose() {
-  if (submitting.value) return;
   emit("update:open", false);
 }
-// 每次开启重置临时选择；候选仅在尚未成功加载时请求。
 watch(
   () => props.open,
   (open) => {
@@ -151,17 +132,12 @@ watch(
       }
     }
   },
-  { immediate: true },
 );
 </script>
 <template>
   <a-modal
     :open="open"
     :width="640"
-    centered
-    :closable="!submitting"
-    :mask-closable="!submitting"
-    :keyboard="!submitting"
     wrap-class-name="form-modal"
     @cancel="handleClose"
   >
@@ -172,46 +148,24 @@ watch(
           t("projectManagement.detail.reassign.title")
         }}</template>
         <template #subtitle>{{
-          t("projectManagement.detail.reassign.taskSubtitle", {
-            name: task?.displayName ?? "",
-          })
+          t("projectManagement.detail.reassign.subtitle")
         }}</template>
       </DmAppFormHeader>
     </template>
     <div class="reassign-modal-body">
       <a-input
         v-model:value="search"
-        :disabled="submitting"
         :placeholder="t('projectManagement.detail.reassign.searchPlaceholder')"
         allow-clear
       >
         <template #prefix><SearchOutlined /></template>
       </a-input>
       <a-spin :spinning="loading">
-        <a-alert
-          v-if="loadFailed"
-          type="error"
-          :message="t('projectManagement.detail.feedback.memberLoadFailed')"
-          class="m-t-16"
-        >
-          <template #action
-            ><a-button size="small" @click="loadMembers">{{
-              t("projectManagement.detail.actions.retry")
-            }}</a-button></template
-          >
-        </a-alert>
         <a-tree
-          v-else-if="treeData.length"
           v-model:selected-keys="selectedKeys"
-          v-model:expanded-keys="expandedKeys"
-          :disabled="submitting"
           block-node
           :tree-data="treeData"
-        />
-        <a-empty
-          v-else-if="!loading"
-          :description="t('projectManagement.detail.reassign.emptyMembers')"
-          class="m-t-16"
+          :expanded-keys="expandedKeys"
         />
       </a-spin>
       <div class="reassign-selected">
@@ -227,14 +181,10 @@ watch(
       </div>
     </div>
     <template #footer>
-      <a-button :disabled="submitting" @click="handleClose">
+      <a-button @click="handleClose">
         {{ t("projectManagement.detail.actions.cancel") }}
       </a-button>
-      <a-button
-        type="primary"
-        :loading="submitting"
-        :disabled="loading || loadFailed || task?.status === 'completed'"
-        @click="handleSubmit"
+      <a-button type="primary" :loading="submitting" @click="handleSubmit"
         >{{ t("projectManagement.detail.actions.confirmReassign") }}
       </a-button>
     </template>
