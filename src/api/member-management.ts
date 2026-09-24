@@ -29,6 +29,7 @@ export interface MemberRecordDto {
   jobDescription?: string;
   lastLoginAt?: string;
   loginName: string;
+  merchantEntryAdmin: boolean;
   phone: string;
   roleCode: MemberRoleCodeValue;
   roleId: number;
