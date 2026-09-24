@@ -1472,6 +1472,8 @@ export default {
         detailEmpty: "暂无",
       },
       members: {
+        owner: "项目负责人",
+        ownerRequired: "请选择项目负责人",
         annotators: "标注人员",
         flowLabel: "成员工作环节",
         empty: "暂无可选成员",

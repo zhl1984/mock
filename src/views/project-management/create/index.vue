@@ -20,7 +20,6 @@ const draft = reactive(createEmptyProjectDraft());
 const confirming = ref(false);
 const basicRef = ref<ProjectStepExpose<unknown>>();
 const sceneRef = ref<ProjectStepExpose<unknown>>();
-const ownerRef = ref<ProjectStepExpose<unknown>>();
 const membersRef = ref<ProjectStepExpose<unknown>>();
 const dataRef = ref<ProjectStepExpose<unknown>>();
 const iterationRef = ref<ProjectStepExpose<unknown>>();
@@ -45,7 +44,6 @@ async function validateSections(): Promise<boolean> {
   const sections = [
     { key: "basic", control: basicRef.value },
     { key: "scene", control: sceneRef.value },
-    { key: "members", control: ownerRef.value },
     { key: "members", control: membersRef.value },
     { key: "data", control: dataRef.value },
     { key: "iteration", control: iterationRef.value },
@@ -117,7 +115,6 @@ onMounted(() => {
         ref="basicRef"
         v-model="draft.basic"
         class="pc-form"
-        section="basic"
         :mode="formMode"
         :draft="draft"
       />
@@ -138,17 +135,10 @@ onMounted(() => {
       <h2 class="font-md m-b-24">
         {{ t("projectManagement.modal.steps.members") }}
       </h2>
-      <ProjectBasicInfoStep
-        ref="ownerRef"
-        v-model="draft.basic"
-        class="pc-form pc-form--owner"
-        section="owner"
-        :mode="formMode"
-        :draft="draft"
-      />
       <ProjectMemberStep
         ref="membersRef"
         v-model="draft.members"
+        v-model:owner-user-id="draft.basic.ownerUserId"
         class="pc-form"
         :mode="formMode"
         :draft="draft"
@@ -221,9 +211,6 @@ onMounted(() => {
 @media (width > 1200px) {
   .pc-section > .pc-form {
     width: 60%;
-  }
-  .pc-section > .pc-form--owner {
-    width: 27%;
   }
   .pc-form :deep(.pbi-row),
   .pc-form :deep(.psc-row),
