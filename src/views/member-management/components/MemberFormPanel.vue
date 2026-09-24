@@ -64,8 +64,14 @@ const groupDisabled = computed(() => {
   );
 });
 const loadingOptions = computed(() => memberStore.status === "loading");
+/** 新增成员不允许选择系统管理员，编辑模式保留完整角色用于稳定回显。 */
 const roleOptions = computed(() =>
-  memberStore.roles.map((role) => ({ label: role.roleName, value: role.id })),
+  memberStore.roles
+    .filter(
+      (role) =>
+        isEdit.value || role.roleCode !== MemberRoleCode.SystemAdministrator,
+    )
+    .map((role) => ({ label: role.roleName, value: role.id })),
 );
 const groupOptions = computed(() =>
   memberStore.groups.map((group) => ({
