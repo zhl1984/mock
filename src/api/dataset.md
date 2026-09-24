@@ -246,6 +246,69 @@ POST /dataset-imports/{importId}/start
 
 # 数据集/Dataset Query
 
+<a id="opIdlistDatasetSamples"></a>
+
+## GET 分页查询数据集样本列表
+
+GET /datasets/samples/pageList
+
+按数据集分页查询其下的样本；每个样本返回数据单元 ID、图片地址和名称，图片地址与名称允许为空。
+
+### 请求参数
+
+|名称|位置|类型|必选|说明|
+|---|---|---|---|---|
+|pageNo|query|string| 否 |页码，从 1 开始，默认 1。|
+|pageSize|query|string| 否 |每页数量，默认 10。|
+|datasetId|query|string| 否 |数据集 ID。|
+|Authorization|header|string| 是 |调用 Dataset 接口所需的 Bearer 访问令牌，例如 Bearer eyJ...|
+
+> 返回示例
+
+> 200 Response
+
+```json
+{
+    "code": "0",
+    "message": "success",
+    "data": {
+        "pageNo": 1,
+        "pageSize": 10,
+        "total": 1,
+        "list": [
+            {
+                "itemId": 132,
+                "imagePath": null,
+                "name": null
+            }
+        ]
+    }
+}
+```
+
+### 返回结果
+
+|状态码|状态码含义|说明|数据模型|
+|---|---|---|---|
+|200|[OK](https://tools.ietf.org/html/rfc7231#section-6.3.1)|返回指定数据集的样本分页列表。|Inline|
+
+### 返回数据结构
+
+状态码 **200**
+
+|名称|类型|必选|约束|中文名|说明|
+|---|---|---|---|---|---|
+|» code|string|false|none||统一响应码，成功固定为 0|
+|» message|string|false|none||统一响应消息，成功固定为 success|
+|» data|object|false|none||分页结果。|
+|»» pageNo|integer(int64)|false|none||当前页码|
+|»» pageSize|integer(int64)|false|none||每页数量|
+|»» total|integer(int64)|false|none||样本总数|
+|»» list|array|false|none||样本列表。|
+|»»» itemId|integer(int64)|false|none||数据单元 ID|
+|»»» imagePath|string¦null|false|none||图片地址，可能为空|
+|»»» name|string¦null|false|none||样本名称，可能为空|
+
 <a id="opIdlistDatasets"></a>
 
 ## GET 分页查询数据集

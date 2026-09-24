@@ -53,6 +53,21 @@ const businessRoutes: RouteRecordRaw[] = [
     path: "/project-management",
     name: "project-management",
     component: () => import("@/views/project-management/index.vue"),
+    // 新建页作为模块子路由，保留列表查询状态且沿用项目管理权限。
+    children: [
+      {
+        path: "create",
+        name: "project-create",
+        component: () => import("@/views/project-management/create/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          permissionKeys: ["project-management"],
+          requiresAuth: true,
+          titleKey: "projectManagement.create.title",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
@@ -145,6 +160,31 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 20,
       order: 40,
       icon: DatabaseOutlined,
+    },
+  },
+  {
+    path: "/dataset-management/create",
+    name: "dataset-create",
+    component: () => import("@/views/dataset-management/create/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["dataset-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.datasetCreate",
+    },
+  },
+  {
+    path: "/dataset-management/:id",
+    name: "dataset-detail",
+    component: () => import("@/views/dataset-management/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      // 详情页沿用列表页的权限键，否则动态注册时无法从菜单树匹配到该路由。
+      permissionKeys: ["dataset-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.datasetDetail",
     },
   },
   {
@@ -241,6 +281,32 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/scenario-config/create",
+    name: "scenario-create",
+    component: () =>
+      import("@/views/scenario-config/components/ScenarioFormPage.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioCreate",
+    },
+  },
+  {
+    path: "/scenario-config/:id/edit",
+    name: "scenario-edit",
+    component: () =>
+      import("@/views/scenario-config/components/ScenarioFormPage.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioEdit",
+    },
+  },
+  {
     path: "/member-management",
     name: "member-management",
     component: memberManagementComponent,
@@ -254,6 +320,30 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 40,
       order: 10,
       icon: TeamOutlined,
+    },
+  },
+  {
+    path: "/member-management/create",
+    name: "member-create",
+    component: () => import("@/views/member-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["member-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.memberCreate",
+    },
+  },
+  {
+    path: "/member-management/:id/edit",
+    name: "member-edit",
+    component: () => import("@/views/member-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["member-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.memberEdit",
     },
   },
   {
@@ -274,6 +364,30 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/group-management/create",
+    name: "group-create",
+    component: () => import("@/views/group-management/editor/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["group-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.groupCreate",
+    },
+  },
+  {
+    path: "/group-management/:id/edit",
+    name: "group-edit",
+    component: () => import("@/views/group-management/editor/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["group-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.groupEdit",
+    },
+  },
+  {
     path: "/role-management",
     name: "role-management",
     component: () => import("@/views/role-management/index.vue"),
@@ -291,9 +405,66 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/role-management/create",
+    name: "role-create",
+    component: () => import("@/views/role-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["permission-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.roleCreate",
+    },
+  },
+  {
+    path: "/role-management/:id/edit",
+    name: "role-edit",
+    component: () => import("@/views/role-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["permission-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.roleEdit",
+    },
+  },
+  {
     path: "/merchant-management",
     name: "merchant-management",
     component: () => import("@/views/merchant-management/index.vue"),
+    // 商户二级页面随现有模块注册，父列表保留查询状态。
+    children: [
+      {
+        path: "create",
+        name: "merchant-create",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.create",
+        },
+      },
+      {
+        path: ":id/view",
+        name: "merchant-view",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.view",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "merchant-edit",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.edit",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
@@ -314,7 +485,7 @@ const businessRoutes: RouteRecordRaw[] = [
       contentClass: "",
       menu: true,
       showPath: false,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.sceneDashboard",
       groupKey: "navigation.groups.configuration",
@@ -332,7 +503,7 @@ const businessRoutes: RouteRecordRaw[] = [
       contentClass: "",
       menu: true,
       showPath: false,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.executiveDashboard",
       groupKey: "navigation.groups.overview",

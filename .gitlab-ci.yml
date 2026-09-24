@@ -1,191 +1,395 @@
 # =============================================================================
-# GitLab CI — autolabeling/fe-management @ dev
-# BRANCH_ROLE: dev
-# 环境: 开发 34；镜像 dev-<SHA>；可自动部署
-# 规则:
-#   1) 禁止用其它分支 .gitlab-ci.yml 覆盖本文件（尤其 dev → test）
-#   2) MR 不构建镜像；分支 push 才 build/push 到 Registry
-#   3) 构建在 Runner(92)；业务机只 pull
+# GitLab CI — autolabeling/fe-management（三环境统一配置）
+#
+# 注意：绿流水线 ≠ 已上生产；生产 deploy-prod-* 默认 manual（AUTO_DEPLOY_PROD=false）。
+# 本文件必须在 dev, test, main 分支保持完全一致。
+# 环境只由 CI_COMMIT_BRANCH 选择，禁止把某个分支的完整 CI 文件覆盖到另一个分支。
+#
+# 分支与发布目标：
+#   dev  -> dev-<SHA>  -> 34 开发环境（AUTO_DEPLOY_DEV=true 时自动部署）
+#   test -> test-<SHA> -> 35 测试机（AUTO_DEPLOY_TEST=true 时自动部署，否则 manual）
+#   main -> prod-<SHA> -> 生产环境（人工确认部署）
+#
+# MR 只做校验，分支流水线负责构建镜像；部署统一调用 deploy-service.sh。
 # =============================================================================
 
-# 流水线触发规则
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    # test/master/main：即使有开放 MR，也必须跑分支流水线（build + 点播放部署）
-    - if: '$CI_COMMIT_BRANCH =~ /^(test|master|main)$/'
-    # 其它分支：有开放 MR 时跳过 push 流水线，避免与 MR 流水线重复
+    - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
-# MR 校验
+# cicd-harden-20260911
+stages:
+  - test
+  - build
+  - tag
+  - deploy
+
+# MR 校验：所有目标环境共用同一套检查
+mr-protect-gitlab-ci:
+  stage: test
+  tags:
+    - build
+  script:
+    - |
+      set -eu
+      fail() { echo "ERROR: $*"; exit 1; }
+      TARGET="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
+      SOURCE="${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}"
+      test -n "$TARGET" || fail "缺少 CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      command -v git >/dev/null || fail "当前 Runner 没有 git（Shell 执行器不能使用 apk / 不要依赖 alpine image）"
+      git fetch --depth=200 origin "$TARGET"
+      if git diff --quiet "origin/${TARGET}" -- .gitlab-ci.yml; then
+        echo "mr-protect-gitlab-ci OK: .gitlab-ci.yml matches origin/${TARGET}"
+        exit 0
+      fi
+      echo "======= .gitlab-ci.yml 保护 ======="
+      echo "合入 ${TARGET} 时禁止用源分支覆盖目标分支的 .gitlab-ci.yml。"
+      synced=0
+      if [ -n "${MR_CI_SYNC_TOKEN:-}" ] && [ -n "$SOURCE" ] && [ -n "${CI_API_V4_URL:-}" ] && [ -n "${CI_PROJECT_ID:-}" ]; then
+        if command -v python3 >/dev/null && command -v base64 >/dev/null; then
+          echo "检测到 MR_CI_SYNC_TOKEN：尝试自动回写源分支 ${SOURCE} ..."
+          TMP_CI="$(mktemp)"
+          TMP_PY="$(mktemp)"
+          git show "origin/${TARGET}:.gitlab-ci.yml" > "$TMP_CI"
+          printf '%s' 'aW1wb3J0IGJhc2U2NCwganNvbiwgb3MsIHVybGxpYi5lcnJvciwgdXJsbGliLnBhcnNlLCB1cmxsaWIucmVxdWVzdAphcGkgPSBvcy5lbnZpcm9uWyJDSV9BUElfVjRfVVJMIl0ucnN0cmlwKCIvIikKcGlkID0gb3MuZW52aXJvblsiQ0lfUFJPSkVDVF9JRCJdCnRva2VuID0gb3MuZW52aXJvblsiTVJfQ0lfU1lOQ19UT0tFTiJdCnNvdXJjZSA9IG9zLmVudmlyb25bIlNPVVJDRSJdCnRhcmdldCA9IG9zLmVudmlyb25bIlRBUkdFVCJdCmVuY19wYXRoID0gdXJsbGliLnBhcnNlLnF1b3RlKCIuZ2l0bGFiLWNpLnltbCIsIHNhZmU9IiIpCmNvbnRlbnQgPSBvcGVuKG9zLmVudmlyb25bIk1SX0NJX1NZTkNfQ09OVEVOVF9GSUxFIl0sICJyYiIpLnJlYWQoKQpiNjQgPSBiYXNlNjQuYjY0ZW5jb2RlKGNvbnRlbnQpLmRlY29kZSgiYXNjaWkiKQoKZGVmIGNhbGwobWV0aG9kLCB1cmwsIGRhdGE9Tm9uZSk6CiAgICBib2R5ID0gTm9uZSBpZiBkYXRhIGlzIE5vbmUgZWxzZSBqc29uLmR1bXBzKGRhdGEpLmVuY29kZSgidXRmLTgiKQogICAgcmVxID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdCgKICAgICAgICB1cmwsCiAgICAgICAgZGF0YT1ib2R5LAogICAgICAgIG1ldGhvZD1tZXRob2QsCiAgICAgICAgaGVhZGVycz17CiAgICAgICAgICAgICJQUklWQVRFLVRPS0VOIjogdG9rZW4sCiAgICAgICAgICAgICJDb250ZW50LVR5cGUiOiAiYXBwbGljYXRpb24vanNvbiIsCiAgICAgICAgICAgICJBY2NlcHQiOiAiYXBwbGljYXRpb24vanNvbiIsCiAgICAgICAgfSwKICAgICkKICAgIHRyeToKICAgICAgICB3aXRoIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ocmVxLCB0aW1lb3V0PTYwKSBhcyByZXNwOgogICAgICAgICAgICByYXcgPSByZXNwLnJlYWQoKS5kZWNvZGUoInV0Zi04IikKICAgICAgICAgICAgcmV0dXJuIHJlc3Auc3RhdHVzLCAoanNvbi5sb2FkcyhyYXcpIGlmIHJhdyBlbHNlIHt9KQogICAgZXhjZXB0IHVybGxpYi5lcnJvci5IVFRQRXJyb3IgYXMgZXhjOgogICAgICAgIHJhdyA9IGV4Yy5yZWFkKCkuZGVjb2RlKCJ1dGYtOCIsIGVycm9ycz0icmVwbGFjZSIpCiAgICAgICAgcmFpc2UgUnVudGltZUVycm9yKCJIVFRQICVzOiAlcyIgJSAoZXhjLmNvZGUsIHJhdykpCgptZXRhX3VybCA9ICIlcy9wcm9qZWN0cy8lcy9yZXBvc2l0b3J5L2ZpbGVzLyVzP3JlZj0lcyIgJSAoCiAgICBhcGksIHBpZCwgZW5jX3BhdGgsIHVybGxpYi5wYXJzZS5xdW90ZShzb3VyY2UsIHNhZmU9IiIpCikKdHJ5OgogICAgXywgbWV0YSA9IGNhbGwoIkdFVCIsIG1ldGFfdXJsKQpleGNlcHQgUnVudGltZUVycm9yIGFzIGV4YzoKICAgIGlmICJIVFRQIDQwNCIgbm90IGluIHN0cihleGMpOgogICAgICAgIHJhaXNlCiAgICBjYWxsKAogICAgICAgICJQT1NUIiwKICAgICAgICAiJXMvcHJvamVjdHMvJXMvcmVwb3NpdG9yeS9maWxlcy8lcyIgJSAoYXBpLCBwaWQsIGVuY19wYXRoKSwKICAgICAgICB7CiAgICAgICAgICAgICJicmFuY2giOiBzb3VyY2UsCiAgICAgICAgICAgICJjb250ZW50IjogYjY0LAogICAgICAgICAgICAiZW5jb2RpbmciOiAiYmFzZTY0IiwKICAgICAgICAgICAgImNvbW1pdF9tZXNzYWdlIjogImNob3JlOiBrZWVwIHRhcmdldCAlcyAuZ2l0bGFiLWNpLnltbCIgJSB0YXJnZXQsCiAgICAgICAgfSwKICAgICkKICAgIHByaW50KCJjcmVhdGVkIikKZWxzZToKICAgIHJlbW90ZV9iNjQgPSBzdHIobWV0YS5nZXQoImNvbnRlbnQiKSBvciAiIikucmVwbGFjZSgiXG4iLCAiIikKICAgIGlmIHJlbW90ZV9iNjQgPT0gYjY0OgogICAgICAgIHByaW50KCJhbHJlYWR5LXN5bmNlZCIpCiAgICBlbHNlOgogICAgICAgIHBheWxvYWQgPSB7CiAgICAgICAgICAgICJicmFuY2giOiBzb3VyY2UsCiAgICAgICAgICAgICJjb250ZW50IjogYjY0LAogICAgICAgICAgICAiZW5jb2RpbmciOiAiYmFzZTY0IiwKICAgICAgICAgICAgImNvbW1pdF9tZXNzYWdlIjogImNob3JlOiBrZWVwIHRhcmdldCAlcyAuZ2l0bGFiLWNpLnltbCIgJSB0YXJnZXQsCiAgICAgICAgfQogICAgICAgIGxhc3QgPSBtZXRhLmdldCgibGFzdF9jb21taXRfaWQiKQogICAgICAgIGlmIGxhc3Q6CiAgICAgICAgICAgIHBheWxvYWRbImxhc3RfY29tbWl0X2lkIl0gPSBsYXN0CiAgICAgICAgY2FsbCgiUFVUIiwgIiVzL3Byb2plY3RzLyVzL3JlcG9zaXRvcnkvZmlsZXMvJXMiICUgKGFwaSwgcGlkLCBlbmNfcGF0aCksIHBheWxvYWQpCiAgICAgICAgcHJpbnQoInVwZGF0ZWQiKQo=' | base64 -d > "$TMP_PY"
+          export TARGET SOURCE CI_API_V4_URL CI_PROJECT_ID MR_CI_SYNC_TOKEN
+          export MR_CI_SYNC_CONTENT_FILE="$TMP_CI"
+          if python3 "$TMP_PY"; then
+            synced=1
+            echo "已自动对齐：源分支 ${SOURCE} 的 .gitlab-ci.yml 已回写为 ${TARGET} 版本。"
+            echo "请等待源分支 / MR 新流水线；本 Job 仍失败一次，避免继续使用旧 CI。"
+          else
+            echo "自动回写失败，回退为手动修复说明。"
+          fi
+          rm -f "$TMP_CI" "$TMP_PY"
+        else
+          echo "Runner 缺少 python3/base64，无法自动回写。"
+        fi
+      else
+        echo "未配置 MR_CI_SYNC_TOKEN（或缺少源分支名），跳过自动回写。"
+      fi
+      echo "手动修复（在源分支执行）："
+      echo "  git fetch origin ${TARGET}"
+      echo "  git checkout origin/${TARGET} -- .gitlab-ci.yml"
+      echo "  git commit -m \"chore: keep target ${TARGET} .gitlab-ci.yml\""
+      echo "  git push"
+      echo "本地合并冲突时一律：git checkout --ours .gitlab-ci.yml  （ours=目标分支）"
+      if [ "$synced" = "1" ]; then
+        fail ".gitlab-ci.yml 曾不一致；已自动回写，请等新流水线"
+      fi
+      fail ".gitlab-ci.yml 与目标分支 ${TARGET} 不一致"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(test|master|main)$/'
+      when: on_success
+    - when: never
+
 mr-validate:
   stage: test
   image: node:22-bookworm-slim
   tags:
     - build
-  script:
+  before_script:
     - corepack enable
     - yarn config set npmRegistryServer https://registry.npmmirror.com
+  script:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"'
-# 阶段顺序
-stages:
-  - test
-  - build
-  - deploy
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+
+# CI 文件结构自检：不再检查 BRANCH_ROLE，三分支共用同一份配置
 validate-release-ci:
   stage: test
   tags:
     - build
-  # 分支配置自检：防 CI 被盖坏；各环境必须带对镜像前缀与 --push
   script:
     - |
       set -eu
-      BRANCH="${CI_COMMIT_BRANCH:-unknown}"
       FILE=".gitlab-ci.yml"
-      echo "validate-release-ci: branch=$BRANCH"
+      BRANCH="${CI_COMMIT_BRANCH:-${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-unknown}}"
       fail() { echo "ERROR: $*"; exit 1; }
-      mr_target_is() {
-        local want="$1"
-        local needle="CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"$want\""
-        awk -v needle="$needle" '
-          /^mr-validate:[[:space:]]*$/ {in_job=1; next}
-          /^[A-Za-z0-9_.-]+:[[:space:]]*$/ {in_job=0}
-          in_job && index($0, needle) {found=1}
-          END {exit found ? 0 : 1}
-        ' "$FILE"
-      }
+      test -s "$FILE" || fail "$FILE 不存在或为空"
+      for job in mr-protect-gitlab-ci mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release; do
+        grep -Eq "^${job}:" "$FILE" || fail "缺少统一 Job：${job}"
+      done
+      grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null || fail "缺少 dev 镜像标签"
+      grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null || fail "缺少 test 镜像标签"
+      grep -F 'prod-$IMAGE_TAG' "$FILE" >/dev/null || fail "缺少 prod 镜像标签"
+      grep -F -- '--push' "$FILE" >/dev/null || fail "缺少 Registry 推送"
+      grep -F 'Registry push attempt' "$FILE" >/dev/null || fail "缺少 Registry 推送重试"
+      grep -F 'docker login' "$FILE" >/dev/null || fail "缺少 Registry 登录预检"
+      grep -F 'PROD_DEPLOY_HOST' "$FILE" >/dev/null || fail "缺少 PROD_DEPLOY_HOST（避免项目变量 DEPLOY_HOST 覆盖生产地址）"
+      grep -E '^deploy-prod-' "$FILE" >/dev/null || fail "缺少 deploy-prod-* Job"
+      if grep -Eq 'BRANCH_ROLE:[[:space:]]*(dev|test|master|main)' "$FILE"; then
+        fail "检测到旧 BRANCH_ROLE 分支专用标记"
+      fi
       case "$BRANCH" in
-        test)
-          if mr_target_is dev; then
-            fail "test branch mr-validate still targets dev (dev CI overwrite?). Keep test-side .gitlab-ci.yml when merging."
-          fi
-          if ! mr_target_is test; then
-            fail "test branch mr-validate missing target=test"
-          fi
-          if ! grep -F 'BRANCH_ROLE: test' "$FILE" >/dev/null; then
-            fail "test branch CI missing header BRANCH_ROLE: test"
-          fi
-          if ! grep -F 'test-$IMAGE_TAG' "$FILE" >/dev/null; then
-            fail "test branch CI missing test-$IMAGE_TAG"
-          fi
-          if ! grep -E -- '--push' "$FILE" >/dev/null; then
-            fail "test branch CI missing --push (images must be pushed to registry)"
-          fi
-          if grep -E '^(build-prod|deploy-prod)' "$FILE" >/dev/null; then
-            fail "test branch must not keep build-prod/deploy-prod jobs (prod only on master/main)"
-          fi
-          ;;
-        dev)
-          if mr_target_is test && ! mr_target_is dev; then
-            fail "dev branch mr-validate targets test only"
-          fi
-          if ! grep -F 'BRANCH_ROLE: dev' "$FILE" >/dev/null; then
-            fail "dev branch CI missing header BRANCH_ROLE: dev"
-          fi
-          if ! grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null; then
-            fail "dev branch CI missing dev-$IMAGE_TAG"
-          fi
-          ;;
-        master|main)
-          if ! grep -E 'BRANCH_ROLE: (master|main)' "$FILE" >/dev/null; then
-            fail "prod branch CI missing header BRANCH_ROLE"
-          fi
-          if ! grep -F 'prod-$IMAGE_TAG' "$FILE" >/dev/null; then
-            fail "prod branch CI missing prod-$IMAGE_TAG"
-          fi
-          if ! grep -E -- '--push' "$FILE" >/dev/null; then
-            fail "prod branch CI missing --push"
-          fi
-          ;;
+        dev|test|master|main|unknown) ;;
+        *) fail "未知分支：$BRANCH" ;;
       esac
-      echo "validate-release-ci OK"
+      echo "validate-release-ci OK: unified three-environment configuration"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: never
-    - when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: on_success
+    - when: never
+
 variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
-  COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
-.registry-login: &registry-login |
+  RELEASE_TAG: ""
+  npm_config_registry: "https://registry.npmmirror.com"
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+
+# 所有构建任务共用 Registry 登录预检和重试
+.docker-registry-login: &docker-registry-login |
   set -eu
-  echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-.buildx: &buildx |
+  : "${CI_REGISTRY:?CI_REGISTRY 未配置}"
+  : "${CI_REGISTRY_IMAGE:?CI_REGISTRY_IMAGE 未配置}"
+  : "${CI_REGISTRY_USER:?CI_REGISTRY_USER 未配置}"
+  : "${CI_JOB_TOKEN:?CI_JOB_TOKEN 未配置}"
+  max_attempts="${REGISTRY_LOGIN_RETRIES:-5}"
+  attempt=1
+  while ! docker info >/dev/null 2>&1; do
+    if [ "$attempt" -ge "$max_attempts" ]; then
+      echo "Docker daemon 预检失败，已重试 ${max_attempts} 次。"
+      exit 1
+    fi
+    echo "Docker daemon 预检失败，${attempt}/${max_attempts}，稍后重试。"
+    sleep $((attempt * 3))
+    attempt=$((attempt + 1))
+  done
+  attempt=1
+  while :; do
+    if printf '%s' "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"; then
+      echo "Registry login preflight OK"
+      break
+    fi
+    if [ "$attempt" -ge "$max_attempts" ]; then
+      echo "Registry 登录预检失败，已重试 ${max_attempts} 次。"
+      exit 1
+    fi
+    echo "Registry 登录失败，${attempt}/${max_attempts}，稍后重试。"
+    sleep $((attempt * 3))
+    attempt=$((attempt + 1))
+  done
+
+.docker-buildx-setup: &docker-buildx-setup |
   set -eu
-  # Use the host docker driver so builds reuse images already on runner 92.
-  # docker-container builder has a separate cache and needs extra registry auth.
-  docker buildx use default
+  if docker buildx inspect default >/dev/null 2>&1; then
+    docker buildx use default
+  else
+    docker buildx create --name default --use
+  fi
+
+.build-push-template:
+  stage: build
+  image: docker:24
+  tags:
+    - build
+  variables:
+    DOCKER_BUILDKIT: "1"
+    BUILDKIT_PROGRESS: plain
+  before_script:
+    - *docker-registry-login
+    - *docker-buildx-setup
+  script:
+    - |
+      set +e
+      attempt=1
+      max_attempts="${REGISTRY_PUSH_RETRIES:-3}"
+      rc=1
+      while [ "$attempt" -le "$max_attempts" ]; do
+        echo "Registry push attempt ${attempt}/${max_attempts}: ${IMAGE_REF}"
+        docker buildx build --provenance=false ${BUILD_FLAGS:-} -f "${DOCKERFILE:-Dockerfile}" -t "$IMAGE_REF" --push "${BUILD_CONTEXT:-.}"
+        rc=$?
+        if [ "$rc" -eq 0 ]; then
+          exit 0
+        fi
+        if [ "$attempt" -lt "$max_attempts" ]; then
+          printf '%s' "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY" || true
+          sleep $((attempt * 5))
+        fi
+        attempt=$((attempt + 1))
+      done
+      echo "镜像推送失败，已重试 ${max_attempts} 次。"
+      exit "$rc"
+
 test:
   stage: test
   image: node:22-bookworm-slim
   tags:
     - build
-  script:
+  before_script:
     - corepack enable
     - yarn config set npmRegistryServer https://registry.npmmirror.com
+  script:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev"'
-# 构建并推送业务镜像
-build:
+    - if: '$CI_PIPELINE_SOURCE != "merge_request_event" && $CI_COMMIT_BRANCH =~ /^(dev|test)$/ '
+      when: on_success
+    - when: never
+
+# Web 手动发布：推送 RELEASE_TAG，并创建 Git Tag
+validate-release:
   stage: build
-  image: docker:24
-  tags:
-    - build
-  before_script:
-    - *registry-login
-    - *buildx
   script:
-    - docker buildx build --provenance=false -t "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG" --push .
+    - test -n "${RELEASE_TAG:-}" || (echo "RELEASE_TAG 是 Web 手动发布必填项。"; exit 1)
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: on_success
+    - when: never
+
+push:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:$RELEASE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  needs:
+    - validate-release
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
-    - if: '$CI_COMMIT_BRANCH == "dev"'
-# 部署到开发/测试机
-deploy-830-management:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_REGISTRY_IMAGE && $RELEASE_TAG'
+      when: on_success
+    - when: never
+
+tag-release:
+  stage: tag
+  image:
+    name: alpine/git:latest
+    entrypoint: [""]
+  needs:
+    - push
+  script:
+    - |
+      set -eu
+      : "${RELEASE_TAG:?RELEASE_TAG 是必填项}"
+      : "${GIT_PUSH_TOKEN:?GIT_PUSH_TOKEN 未配置}"
+      git config user.name "gitlab-ci"
+      git config user.email "gitlab-ci@${CI_SERVER_HOST}"
+      project_url_without_scheme="${CI_PROJECT_URL#http://}"
+      project_url_without_scheme="${project_url_without_scheme#https://}"
+      git remote set-url origin "${CI_SERVER_PROTOCOL}://oauth2:${GIT_PUSH_TOKEN}@${project_url_without_scheme}.git"
+      if git ls-remote --tags origin "refs/tags/${RELEASE_TAG}" | grep -q "refs/tags/${RELEASE_TAG}$"; then
+        echo "Tag ${RELEASE_TAG} 已存在。"
+        exit 1
+      fi
+      git tag -a "${RELEASE_TAG}" -m "Release ${RELEASE_TAG}" "${CI_COMMIT_SHA}"
+      git push origin "${RELEASE_TAG}"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $RELEASE_TAG'
+      when: on_success
+    - when: never
+
+build-dev-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "dev" && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+
+build-test-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "test" && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+
+build-prod-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: on_success
+    - when: never
+
+.deploy-evidence: &deploy-evidence |
+  set +e
+  mkdir -p deploy-evidence
+  started_at="${CI_JOB_STARTED_AT:-1h}"
+  log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
+  inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
+  if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ] && [ -n "${DEPLOY_HOST:-}" ]; then
+    ssh -o StrictHostKeyChecking=no "root@${DEPLOY_HOST}" \
+      "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '${DEPLOY_CONTAINER}'" \
+      >"$inspect_file" 2>&1
+    ssh -o StrictHostKeyChecking=no "root@${DEPLOY_HOST}" \
+      "docker logs --since '${started_at}' '${DEPLOY_CONTAINER}'" \
+      >"$log_file" 2>&1
+  else
+    if docker info >/dev/null 2>&1; then
+      docker_cmd="docker"
+    elif sudo -n docker info >/dev/null 2>&1; then
+      docker_cmd="sudo -n docker"
+    else
+      echo "部署 Runner 未授权单独读取 Docker；容器检查由 deploy-service.sh 完成。" >"$inspect_file"
+      echo "CI 未直接读取容器日志，请查看 deploy-service.sh 输出或主机日志。" >"$log_file"
+      docker_cmd=""
+    fi
+    if [ -n "$docker_cmd" ]; then
+      $docker_cmd inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
+      $docker_cmd logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
+    fi
+  fi
+  for evidence in "$log_file" "$inspect_file"; do
+    if [ -f "$evidence" ]; then
+      sed -E -i \
+        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
+        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
+        "$evidence" 2>/dev/null || true
+    fi
+  done
+  cat "$log_file" "$inspect_file" 2>/dev/null | \
+    grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
+    >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+  echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
+  cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" 2>/dev/null || true
+
+deploy-dev-management:
   stage: deploy
   tags:
     - deploy-830
   variables:
     DEPLOY_CONTAINER: xtreme1-management-1
+    DEPLOY_SERVICE: management
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
     GIT_STRATEGY: none
   needs:
-    - build
+    - build-dev-management
   resource_group: management-dev
   script:
-    - sudo /data/xtreme1/ops/ci-deploy/deploy-service.sh management "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
+    - sudo -n /data/xtreme1/ops/ci-deploy/deploy-service.sh "$DEPLOY_SERVICE" "$IMAGE_REF"
   after_script:
-    - |
-      # 无论部署成功或失败，都保存部署窗口内的容器日志，便于追查 Flyway/SQL 问题。
-      set +e
-      mkdir -p deploy-evidence
-      started_at="${CI_JOB_STARTED_AT:-}"
-      log_file="deploy-evidence/${CI_JOB_NAME}.container.log"
-      inspect_file="deploy-evidence/${CI_JOB_NAME}.inspect.log"
-      if [ "${CI_ENVIRONMENT_NAME:-}" = "production" ]; then
-        ssh -o StrictHostKeyChecking=no root@8.134.177.39 \
-          "docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' '$DEPLOY_CONTAINER'; docker logs --since '$started_at' '$DEPLOY_CONTAINER'" \
-          >"$log_file" 2>&1
-      else
-        sudo docker inspect -f 'Status={{.State.Status}} Health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' "$DEPLOY_CONTAINER" >"$inspect_file" 2>&1
-        sudo docker logs --since "$started_at" "$DEPLOY_CONTAINER" >"$log_file" 2>&1
-      fi
-      # 日志证据脱敏，避免 JDBC password、Token 等值进入 Artifact。
-      sed -E -i \
-        -e 's/(password[=:])[^[:space:]]+/\1[REDACTED]/Ig' \
-        -e 's/((token|authorization)[=:])[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' \
-        "$log_file" "$inspect_file" 2>/dev/null || true
-      grep -Ei 'Flyway|migration|SQLException|SQLSyntaxErrorException|Unknown column|ERROR' \
-        "$log_file" >"deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
-      echo "--- Flyway/SQL 关键日志摘要（已脱敏） ---"
-      cat "deploy-evidence/${CI_JOB_NAME}.flyway-error-summary.log" || true
+    - *deploy-evidence
   artifacts:
     when: always
     expire_in: 14 days
@@ -197,3 +401,135 @@ deploy-830-management:
     - when: never
   environment:
     name: dev
+
+deploy-test-management:
+  stage: deploy
+  tags:
+    - deploy-test
+  variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
+    DEPLOY_SERVICE: management
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
+    GIT_STRATEGY: none
+  needs:
+    - build-test-management
+  resource_group: management-test
+  script:
+    - sudo -n /data/xtreme1/ops/ci-deploy/deploy-service.sh "$DEPLOY_SERVICE" "$IMAGE_REF"
+  after_script:
+    - *deploy-evidence
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test" && $AUTO_DEPLOY_TEST == "true"'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "test"'
+      when: manual
+    - when: never
+  environment:
+    name: test
+
+deploy-prod-management:
+  stage: deploy
+  tags:
+    - deploy-prod
+  variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
+    DEPLOY_SERVICE: management
+    PROD_DEPLOY_HOST: "8.134.177.39"
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
+    GIT_STRATEGY: none
+  needs:
+    - build-prod-management
+  resource_group: management-production
+  script:
+    - |
+      set -eu
+      HOST="${PROD_DEPLOY_HOST:-8.134.177.39}"
+      echo "prod SSH target=${HOST} (ignores project DEPLOY_HOST to avoid override)"
+      ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 "root@${HOST}" "true" \
+        || { echo "ERROR: cannot reach prod host ${HOST}:22"; exit 1; }
+      ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 "root@${HOST}" "/data/xtreme1/ops/ci-deploy/deploy-service.sh ${DEPLOY_SERVICE} '${IMAGE_REF}'"
+  after_script:
+    - *deploy-evidence
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
+  rules:
+    - if: '($CI_COMMIT_BRANCH == "main") && $AUTO_DEPLOY_PROD == "true"'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+    - when: never
+  environment:
+    name: production
+
+# =============================================================================
+# 个人预览环境（Review Apps）[review-apps-20260920]
+# 分支约定：<拼音>/<描述>（如 yangkang/api-fix）自动部署到
+# http://<拼音>.sc.dev.whdei.com:8190/（34 上 deploy-review.sh 承接，7 天不活跃自动回收）
+# 特例 ui/preview：UI 平行环境部署到 35（http://172.16.42.35:8390/，共用 test 主栈），由 35 专属 runner（tag deploy-35）执行
+# 本段必须在 dev / test / master|main 三分支保持一致。
+# =============================================================================
+
+build-review-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "UI" && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+
+deploy-review-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      # 取分支第一段作为个人环境名；Registry 登录/拉取/重建/健康检查由 deploy-review.sh 完成
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review.sh "${CI_COMMIT_BRANCH%%/*}" management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_COMMIT_BRANCH != "ui/preview"'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+
+# UI 平行环境（UI 分支为主，ui/preview 兼容保留）：35 本机部署（deploy-review-ui.sh 更新镜像→重建→8390 健康检查）
+deploy-review-management-ui:
+  stage: deploy
+  tags:
+    - deploy-35
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review-ui.sh ui management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "UI" || $CI_COMMIT_BRANCH == "ui/preview"'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG

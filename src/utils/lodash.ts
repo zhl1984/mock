@@ -5,6 +5,7 @@ import floor from "lodash-es/floor";
 import get from "lodash-es/get";
 import isEmpty from "lodash-es/isEmpty";
 import isEqual from "lodash-es/isEqual";
+import merge from "lodash-es/merge";
 import round from "lodash-es/round";
 import throttle from "lodash-es/throttle";
 import toNumber from "lodash-es/toNumber";
@@ -18,6 +19,7 @@ export {
   get,
   isEmpty,
   isEqual,
+  merge,
   round,
   throttle,
   toNumber,
@@ -32,6 +34,7 @@ export const lodashUtils = {
   get,
   isEmpty,
   isEqual,
+  merge,
   round,
   throttle,
   toNumber,

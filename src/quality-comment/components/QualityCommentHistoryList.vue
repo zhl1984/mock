@@ -24,7 +24,7 @@
               <div class="quality-comment-history-list__target">
                 目标：{{ formatTarget(item) }}
               </div>
-              <a-tag :color="item.severity === 'MUST_FIX' ? 'red' : 'default'">
+              <a-tag :color="item.severity === 'MUST_FIX' ? 'red' : 'gold'">
                 {{ item.severity === "MUST_FIX" ? "必须修改" : "建议修改" }}
               </a-tag>
             </div>
@@ -67,8 +67,11 @@ function canLocate(item: QualityCommentHistoryItem) {
 
 /** 把历史目标整理成一行，保证长 ID 不破坏列表布局。 */
 function formatTarget(item: QualityCommentHistoryItem) {
-  if (item.scope === "CLIP") return "Clip 级";
+  if (item.scope === "CLIP") {
+    return item.target.unitName || "Clip";
+  }
   return [
+    item.target.unitName,
     item.target.frameNo !== undefined
       ? `第 ${item.target.frameNo} 帧`
       : item.target.frameId
@@ -109,7 +112,7 @@ function handleLocate(item: QualityCommentHistoryItem) {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding-right: 6px;
+  padding: 0 14px;
 }
 
 .quality-comment-history-list__item {

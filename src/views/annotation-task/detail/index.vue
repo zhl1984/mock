@@ -10,10 +10,13 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { ExclamationCircleOutlined, LinkOutlined } from "@ant-design/icons-vue";
+import {
+  ExclamationCircleOutlined,
+  LinkOutlined,
+  SendOutlined,
+} from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import type { DmTableColumn } from "@/components/Table/types";
-
 import {
   ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
   completeIterativeAnnotationTaskApi,
@@ -32,6 +35,7 @@ import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
 import { goToScenarioWorkbench } from "@/utils/common";
+import { getTaskProjectContext } from "./project-context";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -54,6 +58,42 @@ const qualityRecordTotal = ref(0);
 const loading = ref(true);
 const loadFailed = ref(false);
 const actionLoading = ref(false);
+// 来源只决定导航上下文，详情及执行动作继续沿用原有授权。
+const sourceProjectCode = computed(() =>
+  getTaskProjectContext(
+    route.query,
+    detail.value?.projectCode,
+    router.hasRoute("project-detail"),
+  ),
+);
+
+/** 使用命名路由生成项目路径，避免将任意来源参数作为跳转地址。 */
+function updateBreadcrumb() {
+  const project = sourceProjectCode.value;
+  setLayoutPath?.(() => [
+    ...(project
+      ? [
+          {
+            path: "/project-management",
+            title: t("navigation.menus.projectManagement"),
+          },
+          {
+            path: router.resolve({
+              name: "project-detail",
+              params: { id: project },
+            }).fullPath,
+            title: t("navigation.pages.projectDetail"),
+          },
+        ]
+      : [
+          {
+            path: "/annotation-task",
+            title: t("navigation.menus.annotationTask"),
+          },
+        ]),
+    { path: route.fullPath, title: t("navigation.pages.annotationTaskDetail") },
+  ]);
+}
 
 type ValidationRecordTableRow = AnnotationTaskValidationRecord & {
   recordNo: number;
@@ -123,16 +163,7 @@ async function loadDetail() {
     qualityRecordTotal.value =
       qualityResult.status === "fulfilled" ? qualityResult.value.total : 0;
     route.meta.title = baseDetail.displayName;
-    setLayoutPath?.(() => [
-      {
-        path: "/annotation-task",
-        title: t("navigation.menus.annotationTask"),
-      },
-      {
-        path: route.fullPath,
-        title: t("navigation.pages.annotationTaskDetail"),
-      },
-    ]);
+    updateBreadcrumb();
     updateSamplePage();
   } catch {
     loadFailed.value = true;
@@ -264,9 +295,13 @@ function handleDetailAction() {
   handleOpenWorkbench();
 }
 
-/** 返回标注任务列表。 */
+/** 有效项目来源返回原项目，其他情况保留标注任务入口。 */
 function handleBack() {
-  void router.push({ name: "annotation-task" });
+  void router.push(
+    sourceProjectCode.value
+      ? { name: "project-detail", params: { id: sourceProjectCode.value } }
+      : { name: "annotation-task" },
+  );
 }
 
 /** 翻页后仅请求当前样本页。 */
@@ -339,6 +374,8 @@ watch(taskId, (nextTaskId, previousTaskId) => {
     void loadDetail();
   }
 });
+// 同一任务在不同来源之间导航时更新面包屑；组件卸载时由 Vue 清理侦听。
+watch(() => route.query, updateBreadcrumb);
 </script>
 
 <template>
@@ -368,18 +405,27 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </template>
         <template #extra>
           <div class="annotation-task-detail-actions">
-            <a-button :loading="actionLoading" @click="handleOpenWorkbench()"
+            <a-button
+              class="annotation-task-workbench-button"
+              :loading="actionLoading"
+              @click="handleOpenWorkbench()"
               ><LinkOutlined />{{
                 t("annotationTask.actions.workbench")
               }}</a-button
             >
             <a-button
+              v-if="canSubmitQuality || canCompleteIterative"
+              class="annotation-task-submit-button"
               :type="
                 canSubmitQuality || canCompleteIterative ? 'primary' : 'default'
               "
               :loading="actionLoading"
               @click="handleDetailAction"
-              >{{ detailActionText }}</a-button
+              ><SendOutlined />{{
+                canCompleteIterative
+                  ? detailActionText
+                  : t("annotationTask.actions.submit")
+              }}</a-button
             >
           </div>
         </template>
@@ -597,7 +643,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-detail-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 20px 32px 0;
+  padding: 20px 20px 0;
   border-bottom: 0;
 }
 .annotation-task-detail-card :deep(.ant-card-head-title) {
@@ -619,12 +665,22 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   flex-wrap: wrap;
   gap: 12px;
 }
+.annotation-task-workbench-button {
+  background: #1677ff;
+  border-color: #1677ff;
+  color: #fff;
+}
+.annotation-task-submit-button {
+  background: #3fd98e;
+  border-color: #3fd98e;
+  color: #fff;
+}
 .annotation-task-detail-title {
   margin: 0;
   color: var(--dm-text);
 }
 .annotation-task-detail-body {
-  padding: 8px 16px 12px;
+  padding: 8px 0 12px 0;
 }
 .annotation-task-basic-grid {
   display: grid;
@@ -653,25 +709,25 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 .annotation-task-record-card :deep(.ant-card-head-title) {
   padding: 20px 0 16px;
 }
 .annotation-task-record-card > :deep(.ant-card-body) {
-  padding: 0 32px 20px;
+  padding: 0 20px 20px;
 }
 .annotation-task-samples-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 .annotation-task-samples-card :deep(.ant-card-head-title) {
   padding: 20px 0 16px;
 }
 .annotation-task-samples-card > :deep(.ant-card-body) {
-  padding: 10px 32px 20px;
+  padding: 10px 20px 20px;
 }
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {

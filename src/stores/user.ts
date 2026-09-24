@@ -6,6 +6,7 @@ import {
   type MemberInfo,
   type MenuTreeNode,
 } from "@/api/auth";
+import { MemberRoleCode } from "@/constants/member";
 import { LOGIN_PLATFORM } from "@/constants/storage";
 
 export type CurrentUser = Omit<MemberInfo, "menuTree">;
@@ -19,6 +20,8 @@ function normalizeMemberInfo(member: MemberInfo): CurrentUser {
 export const useUserStore = defineStore("user", () => {
   const user = ref<CurrentUser | null>(null);
   const menus = shallowRef<MenuTreeNode[]>([]);
+  /** 账号密码登录返回需要修改默认密码时，进入主页后展示提示。 */
+  const pwdChangeRequired = ref(false);
   let initializationPromise: Promise<void> | null = null;
 
   /** 用户资料为空时通过 HttpOnly Cookie 获取最新用户资料。 */
@@ -37,7 +40,7 @@ export const useUserStore = defineStore("user", () => {
         menus.value = member.menuTree;
         window.sessionStorage.setItem(
           LOGIN_PLATFORM,
-          member.roleCode === "R0" ? "2" : "1",
+          member.roleCode === MemberRoleCode.MerchantAdministrator ? "2" : "1",
         );
       })
       .catch(() => {
@@ -60,11 +63,13 @@ export const useUserStore = defineStore("user", () => {
   function clearSession() {
     user.value = null;
     menus.value = [];
+    pwdChangeRequired.value = false;
   }
 
   return {
     clearSession,
     initialize,
+    pwdChangeRequired,
     setUser,
     user,
     menus,

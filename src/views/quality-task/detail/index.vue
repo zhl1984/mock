@@ -13,6 +13,7 @@ import { useI18n } from "vue-i18n";
 import {
   ExclamationCircleOutlined,
   LinkOutlined,
+  CheckCircleOutlined,
   CloseCircleOutlined,
 } from "@ant-design/icons-vue";
 import { message, Modal, Tag } from "ant-design-vue";
@@ -239,14 +240,14 @@ function toDetailSample(
     issueSummary: sample.issueSummary,
     issueDetail: firstIssue
       ? {
-          objectName: firstIssue.objectName ?? firstIssue.source ?? sample.name,
+          objectName: firstIssue.objectName ?? "",
           handling: firstIssue.level === "mustFix" ? "必须修改" : "建议修改",
           comment: firstIssue.description,
           location: firstIssue.objectId,
         }
       : undefined,
     issues: sample.issues.map((issue) => ({
-      objectName: issue.objectName ?? issue.source ?? sample.name,
+      objectName: issue.objectName ?? "",
       handling: issue.level === "mustFix" ? "必须修改" : "建议修改",
       comment: issue.description,
       location: issue.objectId,
@@ -377,13 +378,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </template>
         <template #extra>
           <div class="quality-task-detail-actions">
-            <a-button @click="handleOpenWorkbench()">
+            <a-button
+              class="quality-task-workbench-button"
+              type="primary"
+              @click="handleOpenWorkbench()"
+            >
               <LinkOutlined />
               {{ t("qualityTask.actions.workbench") }}
             </a-button>
             <a-button
               v-if="canSubmitPass"
-              type="primary"
+              class="quality-task-pass-button"
               :loading="actionLoading"
               @click="handleSubmit('pass')"
             >
@@ -392,12 +397,12 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             </a-button>
             <a-button
               v-if="canSubmitPass"
-              danger
+              class="quality-task-fail-button"
               :loading="actionLoading"
               @click="handleSubmit('fail')"
             >
               <CloseCircleOutlined />
-              {{ t("qualityTask.actions.fail") }}
+              {{ t("qualityTask.actions.reject") }}
             </a-button>
           </div>
         </template>
@@ -628,7 +633,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-detail-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 20px 32px 0;
+  padding: 20px 20px 0;
   border-bottom: 0;
 }
 .quality-task-detail-card :deep(.ant-card-head-title) {
@@ -650,12 +655,22 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   flex-wrap: wrap;
   gap: 12px;
 }
+.quality-task-pass-button {
+  background: #3fd98e !important;
+  border-color: #3fd98e !important;
+  color: #fff !important;
+}
+.quality-task-fail-button {
+  background: #ff4d52 !important;
+  border-color: #ff4d52 !important;
+  color: #fff !important;
+}
 .quality-task-detail-title {
   margin: 0;
   color: var(--dm-text);
 }
 .quality-task-detail-body {
-  padding: 8px 13px 12px;
+  padding: 8px 0 12px 0;
 }
 .quality-task-basic-grid {
   display: grid;
@@ -711,7 +726,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-record-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 .quality-task-record-card :deep(.ant-card-head-title) {
@@ -719,7 +734,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-sample-card :deep(.ant-card-head) {
   min-height: 0;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 .quality-task-sample-card :deep(.ant-card-head-title) {
@@ -731,10 +746,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   line-height: 1.4;
 }
 .quality-task-record-card :deep(.ant-card-body) {
-  padding: 0px 32px;
+  padding: 0px 20px;
 }
 .quality-task-sample-card :deep(.ant-card-body) {
-  padding: 10px 32px 20px;
+  padding: 10px 20px 20px;
 }
 .quality-task-sample-card
   :deep(

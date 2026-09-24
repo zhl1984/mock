@@ -11,7 +11,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import { getQualityTaskListApi } from "@/api/quality-task";
 import type {
   QualityTask,
@@ -26,8 +26,10 @@ const loading = ref(false);
 const searchInput = ref("");
 const keyword = ref("");
 const status = ref<QualityTaskStatus | "all">("all");
-const tableData = ref<QualityTask[]>([]);
+const tasks = ref<QualityTask[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const selectedStatus = ref<QualityTaskStatus>();
+const deadlineSortOrder = ref<"ascend" | "descend">();
 const stats = ref<QualityTaskStatistics>({
   total: 0,
   qualityChecking: 0,
@@ -65,6 +67,11 @@ const cards = computed(() => [
     className: "qt-card--completed",
   },
 ]);
+const statusOptions = computed(() => [
+  { label: t("qualityTask.status.qualityChecking"), value: "qualityChecking" },
+  { label: t("qualityTask.status.reworking"), value: "reworking" },
+  { label: t("qualityTask.status.completed"), value: "completed" },
+]);
 const columns = computed<DmTableColumn<QualityTask>[]>(() => [
   {
     title: t("qualityTask.table.name"),
@@ -79,6 +86,7 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 160,
+    dmFilter: { type: "enum", multiple: false, options: statusOptions.value },
   },
   {
     title: t("qualityTask.table.inspector"),
@@ -99,6 +107,7 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     title: t("qualityTask.table.deadline"),
     dataIndex: "deadlineAt",
     key: "deadlineAt",
+    sorter: true,
     width: 180,
   },
   {
@@ -129,8 +138,14 @@ async function loadList() {
       status: status.value,
       page: pagination.current,
       pageSize: pagination.pageSize,
+      ...(deadlineSortOrder.value
+        ? {
+            sortField: "deadline" as const,
+            ascSort: deadlineSortOrder.value === "ascend",
+          }
+        : {}),
     });
-    tableData.value = result.list;
+    tasks.value = result.list;
     pagination.total = result.total;
     stats.value = result.statistics;
   } catch (error) {
@@ -151,14 +166,38 @@ function handleSearch() {
   pagination.current = 1;
   void loadList();
 }
-/** 处理服务端分页变化。 */
-function handleTableFilter(payload: {
-  action?: string;
-  pagination?: { current?: number; pageSize?: number };
-}) {
-  if (payload.action === "paginate" && payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
+/** 响应服务端表格的状态筛选、截止时间排序和分页。 */
+function handleTableFilter(query: DmTableQuery) {
+  const candidate = Array.isArray(query.filters.status)
+    ? query.filters.status[0]
+    : query.filters.status;
+  const nextStatus: QualityTaskStatus | undefined =
+    candidate === "qualityChecking" ||
+    candidate === "reworking" ||
+    candidate === "completed"
+      ? candidate
+      : undefined;
+  const nextPageSize = query.pagination.pageSize ?? pagination.pageSize;
+  const statusChanged = nextStatus !== selectedStatus.value;
+  const pageSizeChanged = nextPageSize !== pagination.pageSize;
+  const nextSortOrder =
+    query.sorter?.field === "deadlineAt" ? query.sorter.order : undefined;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
+  selectedStatus.value = nextStatus;
+  deadlineSortOrder.value = nextSortOrder;
+  status.value = nextStatus ?? "all";
+  pagination.pageSize = nextPageSize;
+  // 状态筛选和截止时间排序由服务端处理，条件变化时从第一页重新查询。
+  if (statusChanged || sortChanged || pageSizeChanged) {
+    pagination.current = 1;
+    void loadList();
+    return;
+  }
+  if (
+    query.pagination.current &&
+    query.pagination.current !== pagination.current
+  ) {
+    pagination.current = query.pagination.current;
     void loadList();
   }
 }
@@ -194,7 +233,7 @@ onMounted(loadList);
         row-key="id"
         :table-title="t('qualityTask.table.title')"
         :columns="columns"
-        :data-source="tableData"
+        :data-source="tasks"
         mode="service"
         :loading="loading"
         :scroll="{ x: 1080 }"

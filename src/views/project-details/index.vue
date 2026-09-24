@@ -11,7 +11,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import { getProjectDetailApi, type ProjectDetail } from "@/api/project";
 import { formatDate } from "@/utils/format";
 import { getAnnotationTaskListApi } from "@/api/annotation-task";
@@ -38,7 +38,13 @@ const failed = ref(false);
 const iterations = ref<ProjectIteration[]>([]);
 const reassignOpen = ref(false);
 const reassignTask = ref<ProjectTask>();
+const selectedStatus = ref<ProjectTaskStatus>();
+const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+/** 复用动态注册的详情授权，来源参数不会增加权限。 */
+function canViewTask() {
+  return router.hasRoute("annotation-task-detail");
+}
 const statusMap: Record<
   ProjectTaskStatus,
   { label: string; className: string }
@@ -67,6 +73,13 @@ function getTaskStatus(status: unknown) {
   }
   return { label: "--", className: "" };
 }
+/** 任务状态筛选选项与顶部状态卡片使用同一套文案。 */
+const statusFilterOptions = computed(() =>
+  (Object.keys(statusMap) as ProjectTaskStatus[]).map((value) => ({
+    value,
+    label: statusMap[value].label,
+  })),
+);
 const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
   {
     title: t("projectManagement.detail.table.name"),
@@ -81,6 +94,11 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 140,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: statusFilterOptions.value,
+    },
   },
   {
     title: t("projectManagement.detail.table.assignee"),
@@ -95,23 +113,25 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
     width: 140,
     align: "right",
   },
-  {
-    title: t("projectManagement.detail.table.startedAt"),
-    dataIndex: "startedAt",
-    key: "startedAt",
-    width: 160,
-    customRender: ({ record }) => record.startedAtDisplay,
-  },
+  // {
+  //   title: t("projectManagement.detail.table.startedAt"),
+  //   dataIndex: "startedAt",
+  //   key: "startedAt",
+  //   width: 160,
+  //   customRender: ({ record }) => record.startedAtDisplay,
+  // },
   {
     title: t("projectManagement.detail.table.deadlineAt"),
     dataIndex: "deadlineAt",
     key: "deadlineAt",
+    sorter: true,
     width: 160,
   },
   {
     title: t("projectManagement.detail.table.actions"),
     key: "actions",
-    width: 120,
+    className: "table-actions-cell",
+    width: 180,
     fixed: "right",
   },
 ]);
@@ -155,6 +175,13 @@ async function loadPage() {
         keyword: keyword.value,
         page: pagination.current,
         pageSize: pagination.pageSize,
+        status: selectedStatus.value ?? "all",
+        ...(deadlineSortOrder.value
+          ? {
+              sortField: "deadline" as const,
+              ascSort: deadlineSortOrder.value === "ascend",
+            }
+          : {}),
       }),
       // 项目关闭模型迭代时不请求无效的迭代轮次数据。
       project.iterationEnabled
@@ -184,27 +211,64 @@ function handleSearch() {
   pagination.current = 1;
   void loadPage();
 }
-/** 任务表格分页变化。 */
-function handleFilter(payload: {
-  action?: string;
-  pagination?: { current?: number; pageSize?: number };
-}) {
-  if (payload.action === "paginate" && payload.pagination) {
-    pagination.current = payload.pagination.current ?? 1;
-    pagination.pageSize = payload.pagination.pageSize ?? 10;
+/** 响应任务列表的状态筛选、截止时间排序和分页。 */
+function handleFilter(payload: DmTableQuery) {
+  const nextStatus = parseTaskStatusFilter(payload.filters.status);
+  const nextSortOrder =
+    payload.sorter?.field === "deadlineAt" ? payload.sorter.order : undefined;
+  const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
+  const statusChanged = nextStatus !== selectedStatus.value;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
+  const pageSizeChanged = nextPageSize !== pagination.pageSize;
+  selectedStatus.value = nextStatus;
+  deadlineSortOrder.value = nextSortOrder;
+  pagination.pageSize = nextPageSize;
+  // 筛选和排序由服务端作用于完整任务集，条件变化时从第一页重新查询。
+  if (statusChanged || sortChanged || pageSizeChanged) {
+    pagination.current = 1;
+    void loadPage();
+    return;
+  }
+  const nextPage = payload.pagination.current ?? 1;
+  if (nextPage !== pagination.current) {
+    pagination.current = nextPage;
     void loadPage();
   }
 }
-/** 重新指派占位操作。 */
+
+/** 将状态筛选值收窄为项目任务支持的单个状态。 */
+function parseTaskStatusFilter(value: unknown): ProjectTaskStatus | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return candidate === "annotating" ||
+    candidate === "qualityChecking" ||
+    candidate === "reworking" ||
+    candidate === "completed"
+    ? candidate
+    : undefined;
+}
+/** 仅打开未完成任务；提交阶段仍由弹窗和后端再次检查。 */
 function handleReassign(task: ProjectTask) {
+  if (task.status === "completed") return;
   reassignTask.value = task;
   reassignOpen.value = true;
 }
+/** 进入现有授权的任务详情，并携带仅用于返回的项目来源。 */
+function handleViewTask(task: ProjectTask) {
+  if (!canViewTask()) return;
+  void router.push({
+    name: "annotation-task-detail",
+    params: { id: task.id },
+    query: { source: "project", projectCode: projectCode.value },
+  });
+}
+/** 返回项目列表，沿用既有导航目标。 */
 function handleBack() {
   void router.push({ name: "project-management" });
 }
 watch(projectCode, () => {
   pagination.current = 1;
+  selectedStatus.value = undefined;
+  deadlineSortOrder.value = undefined;
   void loadPage();
 });
 onMounted(() => void loadPage());
@@ -250,7 +314,7 @@ onMounted(() => void loadPage());
           mode="service"
           :loading="loading"
           :pagination="pagination"
-          :scroll="{ x: 1100 }"
+          :scroll="{ x: 1100, y: 240 }"
           @filter="handleFilter"
         >
           <template #titleTool>
@@ -272,14 +336,38 @@ onMounted(() => void loadPage());
                 getTaskStatus(record.status).label
               }}</Tag>
             </template>
-            <template v-else-if="column.key === 'actions'"
-              ><a-button
-                type="link"
-                size="small"
-                @click="handleReassign(record)"
-                >{{ t("projectManagement.detail.actions.reassign") }}</a-button
-              ></template
-            ></template
+            <template v-else-if="column.key === 'actions'">
+              <div class="table-actions">
+                <a-tooltip
+                  :title="
+                    canViewTask()
+                      ? undefined
+                      : t(
+                          'projectManagement.detail.feedback.taskViewUnauthorized',
+                        )
+                  "
+                >
+                  <span
+                    ><a-button
+                      type="link"
+                      size="small"
+                      :disabled="!canViewTask()"
+                      @click="handleViewTask(record)"
+                      >{{ t("projectManagement.actions.view") }}</a-button
+                    ></span
+                  >
+                </a-tooltip>
+                <a-button
+                  v-if="record.status !== 'completed'"
+                  type="link"
+                  size="small"
+                  @click="handleReassign(record)"
+                  >{{
+                    t("projectManagement.detail.actions.reassign")
+                  }}</a-button
+                >
+              </div>
+            </template></template
           >
         </DmAppTable>
       </section>
@@ -301,7 +389,8 @@ onMounted(() => void loadPage());
   background: var(--dm-bg-layout);
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .project-summary {
@@ -372,7 +461,6 @@ onMounted(() => void loadPage());
   padding: 20px;
   background: var(--dm-bg-container);
   border-radius: 8px;
-  overflow: hidden;
 }
 
 .project-list-keyword {

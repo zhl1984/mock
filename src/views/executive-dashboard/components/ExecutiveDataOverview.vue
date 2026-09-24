@@ -1,57 +1,86 @@
 ﻿<script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import {
   ClockCircleFilled,
   TrophyFilled,
   UserOutlined,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { useUserStore } from "@/stores/user";
 import { formatAutoUnit, formatPercent } from "@/utils/format";
+import type {
+  DashboardProduction,
+  DashboardTrendPoint,
+  TrendPeriod,
+} from "@/views/executive-dashboard/types";
+import ProductionTrendChart from "./ProductionTrendChart.vue";
+
+const props = defineProps<{
+  data: DashboardProduction | null;
+  trend: DashboardTrendPoint[];
+  trendPeriod: TrendPeriod;
+  trendLoading: boolean;
+  trendError: string;
+}>();
+const emit = defineEmits<{ "update:trendPeriod": [value: TrendPeriod] }>();
+const userStore = useUserStore();
 
 type MetricKey = "manualSavingRate" | "cycleReductionRate" | "modelTargetRate";
 type Metric = {
   key: MetricKey;
-  label: string;
   icon: Component;
-  format: (value: number) => string;
-};
-const response: Record<MetricKey, number> = {
-  manualSavingRate: 0.392,
-  cycleReductionRate: 0.287,
-  modelTargetRate: 0.854,
 };
 const metrics: Metric[] = [
-  {
-    key: "manualSavingRate",
-    label: "manualSavingRate",
-    icon: UserOutlined,
-    format: (v) => formatPercent(v, 1),
-  },
-  {
-    key: "cycleReductionRate",
-    label: "cycleReductionRate",
-    icon: ClockCircleFilled,
-    format: (v) => formatPercent(v, 1),
-  },
-  {
-    key: "modelTargetRate",
-    label: "modelTargetRate",
-    icon: TrophyFilled,
-    format: (v) => formatPercent(v, 1),
-  },
+  { key: "manualSavingRate", icon: UserOutlined },
+  { key: "cycleReductionRate", icon: ClockCircleFilled },
+  { key: "modelTargetRate", icon: TrophyFilled },
 ];
-const items = computed(() =>
-  metrics.map((m) => ({
-    ...m,
-    label: `executiveDashboard.dataOverview.metrics.${m.label}`,
-    displayValue: m.format(response[m.key]),
-  })),
-);
-const trendPeriod = ref("day");
-const trendOptions = ["day", "week", "month"];
-const composition = { manual: 4_148_000, model: 7_092_000, pending: 4_620_000 };
-const total = composition.manual + composition.model + composition.pending;
-const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
+/** 指定演示账号固定展示 SALT 比例，不跟随接口实时值。 */
+const STATIC_SALT_USER_IDS = new Set([98, 99, 6]);
+const STATIC_SALT_RATES: Record<MetricKey, string> = {
+  manualSavingRate: "85.3%",
+  cycleReductionRate: "73.2%",
+  modelTargetRate: "88.7%",
+};
+
+/** SALT 比例直接展示后端百分比字符串，保留精度和业务口径。 */
+const items = computed(() => {
+  const useStaticRates = STATIC_SALT_USER_IDS.has(userStore.user?.id ?? -1);
+  return metrics.map((metric) => ({
+    ...metric,
+    label: `executiveDashboard.dataOverview.metrics.${metric.key}`,
+    displayValue: useStaticRates
+      ? STATIC_SALT_RATES[metric.key]
+      : (props.data?.[metric.key] ?? DEFAULT_EMPTY_TEXT),
+  }));
+});
+
+/** 来源占比只以人工和模型标注框总量为分母，不与样本量或待完成量混算。 */
+const composition = computed(() => {
+  const manual = props.data?.manual;
+  const model = props.data?.model;
+  const total = manual == null || model == null ? null : manual + model;
+  // 总量缺失或为零时无法定义来源比例，仅保留数量与占位。
+  const manualRatio =
+    total != null && total > 0 && manual != null ? manual / total : null;
+  const modelRatio =
+    total != null && total > 0 && model != null ? model / total : null;
+  return {
+    manualDisplay: formatAutoUnit(manual, 0),
+    modelDisplay: formatAutoUnit(model, 0),
+    totalDisplay: formatAutoUnit(total, 0),
+    manualShareDisplay: formatPercent(manualRatio, 1),
+    modelShareDisplay: formatPercent(modelRatio, 1),
+    manualStyle: { width: `${(manualRatio ?? 0) * 100}%` },
+    modelStyle: { width: `${(modelRatio ?? 0) * 100}%` },
+  };
+});
+
+/** 将趋势窗口变化交给页面请求，子组件不保存重复的筛选状态。 */
+function handleTrendPeriodChange(value: TrendPeriod) {
+  emit("update:trendPeriod", value);
+}
 </script>
 
 <template>
@@ -92,14 +121,14 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
         </div>
         <div class="edo-composition-values">
           <div>
-            <strong>{{ formatAutoUnit(composition.manual, 1) }}</strong
-            ><span>{{
+            <strong>{{ composition.manualDisplay }}</strong>
+            <span>{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ formatAutoUnit(composition.model, 1) }}</strong
-            ><span>{{
+            <strong>{{ composition.modelDisplay }}</strong>
+            <span>{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
           </div>
@@ -107,51 +136,32 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
         <div class="edo-progress-label">
           <span>{{
             $t("executiveDashboard.dataOverview.composition.progress")
-          }}</span
-          ><span
-            >{{ formatAutoUnit(total - composition.pending, 0) }} /
-            {{ formatAutoUnit(total, 0) }}</span
-          >
+          }}</span>
+          <span>{{ composition.totalDisplay }}</span>
         </div>
         <div class="edo-progress">
-          <i :style="{ width: `${(composition.manual / total) * 100}%` }" /><i
-            :style="{ width: `${(composition.model / total) * 100}%` }"
-          />
+          <i :style="composition.manualStyle" />
+          <i :style="composition.modelStyle" />
         </div>
         <div class="edo-progress-legend">
-          <span>{{ percent(composition.manual) }}</span
-          ><span>{{ percent(composition.model) }}</span
-          ><span>{{ percent(composition.pending) }}</span>
+          <span>
+            {{ $t("executiveDashboard.dataOverview.composition.manualShare") }}
+            {{ composition.manualShareDisplay }}
+          </span>
+          <span>
+            {{ $t("executiveDashboard.dataOverview.composition.modelShare") }}
+            {{ composition.modelShareDisplay }}
+          </span>
         </div>
       </div>
-      <div class="edo-card edo-trend">
-        <div class="edo-trend-head">
-          <h3>{{ $t("executiveDashboard.dataOverview.trend.title") }}</h3>
-          <a-segmented
-            v-model:value="trendPeriod"
-            :options="
-              trendOptions.map((value) => ({
-                label: $t(
-                  `executiveDashboard.dataOverview.trend.period.${value}`,
-                ),
-                value,
-              }))
-            "
-          />
-        </div>
-        <div class="edo-chart-placeholder">
-          <div
-            v-for="(value, index) in [120, 160, 210, 260, 305, 345, 380].map(
-              (item) => item * 0.6,
-            )"
-            :key="index"
-            class="edo-bar"
-            :style="{ height: `${value}px` }"
-          >
-            <i :style="{ height: `${value * 0.4}px` }" />
-          </div>
-        </div>
-      </div>
+      <ProductionTrendChart
+        class="edo-card"
+        :points="trend"
+        :period="trendPeriod"
+        :loading="trendLoading"
+        :error="trendError"
+        @update:period="handleTrendPeriodChange"
+      />
     </div>
   </section>
 </template>
@@ -271,33 +281,6 @@ const percent = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
   background: #1677ff;
 }
 .edo-progress i + i {
-  background: #2dbb83;
-}
-.edo-trend-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.edo-chart-placeholder {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  height: 260px;
-  padding-top: 20px;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-.edo-bar {
-  width: 28px;
-  position: relative;
-  background: #1677ff;
-  border-radius: 3px 3px 0 0;
-}
-.edo-bar i {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: block;
   background: #2dbb83;
 }
 @media (max-width: 900px) {

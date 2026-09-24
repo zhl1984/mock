@@ -51,6 +51,8 @@ yarn type-check
 yarn build
 ```
 
+安装依赖后，Husky 会注册 `pre-commit` 钩子。提交时会对暂存区中的代码执行 Prettier 和 ESLint；未使用的导入、变量或参数等 ESLint 错误会阻止提交，需修复后重新暂存并提交。
+
 ## 项目目标
 
 - 建立统一的管理端页面布局和导航体系。

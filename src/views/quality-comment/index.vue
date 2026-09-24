@@ -1,7 +1,5 @@
 <template>
   <main class="quality-comment-page">
-    <a-alert v-if="pageError" type="error" show-icon :message="pageError" />
-
     <QualityCommentEntry
       :entry="entry"
       :context="context"
@@ -19,7 +17,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
+import { message } from "ant-design-vue";
 
 import {
   createQualityCommentApi,
@@ -96,11 +102,16 @@ const history = ref<QualityCommentHistoryItem[]>([]);
 const submitting = ref(false);
 const pageError = ref("");
 
+/** 页面错误通过全局消息提示，避免错误内容撑开评论窗口布局。 */
+watch(pageError, (errorMessage) => {
+  if (errorMessage) message.error(errorMessage);
+});
+
 const validationMessage = computed(() => {
   const error = validateQualityCommentContent(draft.content);
   if (!error) return "";
   return error.code === "required"
-    ? "评论内容不能为空"
+    ? ""
     : `评论最多 ${error.limit ?? 1000} 字符`;
 });
 
@@ -168,6 +179,7 @@ async function handleSubmit() {
     submitting.value ||
     !qualityTaskId ||
     !itemId ||
+    !draft.content.trim() ||
     validationMessage.value
   )
     return;
@@ -241,11 +253,11 @@ onBeforeUnmount(() => window.removeEventListener("message", handleHostMessage));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  height: 100vh;
+  gap: 0;
+  height: auto;
   min-height: 0;
-  padding: 16px;
-  overflow: hidden;
+  padding: 0;
+  overflow: visible;
   background: var(--dm-bg-layout);
 }
 
@@ -257,5 +269,9 @@ onBeforeUnmount(() => window.removeEventListener("message", handleHostMessage));
 
 .quality-comment-page :deep(.quality-comment-entry__surface) {
   flex: 0 1 auto;
+}
+
+.quality-comment-page :deep(.ant-card-body) {
+  padding: 0;
 }
 </style>

@@ -1,29 +1,28 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { computed, h, ref } from "vue";
+import {
+  ExclamationCircleFilled,
+  PlusOutlined,
+  SearchOutlined,
+} from "@ant-design/icons-vue";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
-import AddGroupModal, {
-  type AddGroupForm,
-} from "@/views/member-management/components/AddGroupModal.vue";
-import type { WorkGroup } from "@/views/member-management/data";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import {
-  createWorkGroupApi,
-  deleteWorkGroupApi,
-  getWorkGroupListApi,
-  updateWorkGroupApi,
-  type WorkGroupDto,
-} from "@/api/member-management";
+import { deleteWorkGroupApi, type WorkGroupDto } from "@/api/member-management";
+import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
+const router = useRouter();
 
 /** 表格行在接口分组基础上补充稳定的 id 主键与列表展示字段。 */
-type GroupRow = WorkGroup & {
+type GroupRow = {
+  description: string;
   id: number;
+  name: string;
   createTime: string;
   memberCount: number;
 };
@@ -33,32 +32,26 @@ function mapGroup(group: WorkGroupDto): GroupRow {
   return {
     id: group.id,
     name: group.groupName,
-    usage: group.groupType === "ANNOTATION" ? "annotation" : "quality",
-    status: group.memberCount > 0 ? "inUse" : "active",
     description: group.description ?? "",
     createTime: group.createdAt
       ? formatDateTime(group.createdAt, DATE_TIME_MINUTE_FORMAT)
       : "",
     memberCount: group.memberCount,
-    memberIds: group.members.map((member) => String(member.id)),
-    members: group.members.map((member) => member.userName),
   };
 }
 
 const keyword = ref("");
-const loading = ref(false);
-const groups = ref<GroupRow[]>([]);
-const modalOpen = ref(false);
-const editingGroup = ref<GroupRow | null>(null);
+const store = useMemberStore();
+const loading = computed(() => store.status === "loading");
+const groups = computed<GroupRow[]>(() => store.groups.map(mapGroup));
+const pagination = ref({ current: 1, pageSize: 10 });
 
-/** 按名称或说明对分组做客户端过滤，与数据集管理保持一致。 */
+/** 按名称对分组做客户端过滤，并保留原始集合供重名校验使用。 */
 const filteredGroups = computed(() => {
   const word = keyword.value.trim().toLowerCase();
   if (!word) return groups.value;
-  return groups.value.filter(
-    (group) =>
-      group.name.toLowerCase().includes(word) ||
-      group.description.toLowerCase().includes(word),
+  return groups.value.filter((group) =>
+    group.name.toLowerCase().includes(word),
   );
 });
 
@@ -88,66 +81,26 @@ const columns = computed<DmTableColumn<GroupRow>[]>(() => [
     dataIndex: "actions",
     key: "actions",
     className: "table-actions-cell",
-    width: 130,
+    width: 180,
+    fixed: "right",
   },
 ]);
 
 /** 加载工作分组列表。 */
 async function loadGroups(): Promise<void> {
-  loading.value = true;
-  try {
-    groups.value = (await getWorkGroupListApi()).map(mapGroup);
-  } finally {
-    loading.value = false;
-  }
+  await store.initialize();
 }
 
-onMounted(loadGroups);
+void loadGroups();
 
-/** 打开新增分组弹窗。 */
+/** 进入新增分组二级页。 */
 function handleCreate(): void {
-  editingGroup.value = null;
-  modalOpen.value = true;
+  void router.push({ name: "group-create" });
 }
 
-/** 打开编辑分组弹窗并传入当前行数据用于回显。 */
+/** 进入编辑分组二级页，并以路由参数定位当前分组。 */
 function handleEdit(group: GroupRow): void {
-  editingGroup.value = group;
-  modalOpen.value = true;
-}
-
-/** 接收提交事件，按编辑或新增调用对应接口后刷新列表。 */
-async function handleSubmit(form: AddGroupForm): Promise<void> {
-  const input = {
-    description: form.description || undefined,
-    groupName: form.name,
-    groupType: form.usage === "annotation" ? "ANNOTATION" : "QUALITY",
-  } as const;
-  const group = editingGroup.value;
-  try {
-    const saved = group
-      ? await updateWorkGroupApi(group.id, {
-          ...input,
-          memberIds: form.memberIds.map(Number),
-        })
-      : await createWorkGroupApi(input);
-    if (!group && form.memberIds.length) {
-      await updateWorkGroupApi(saved.id, {
-        ...input,
-        memberIds: form.memberIds.map(Number),
-      });
-    }
-    modalOpen.value = false;
-    editingGroup.value = null;
-    await loadGroups();
-    message.success(t("memberManagement.feedback.groupSaved"));
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("memberManagement.feedback.operationFailed"),
-    );
-  }
+  void router.push({ name: "group-edit", params: { id: group.id } });
 }
 
 /** 删除前展示不可逆影响说明，确认后调用接口并刷新。 */
@@ -157,14 +110,18 @@ function handleDelete(group: GroupRow): void {
     content: t("memberManagement.groupDeleteConfirm.content", {
       name: group.name,
     }),
+    icon: h(ExclamationCircleFilled, {
+      style: { color: "var(--dm-error)" },
+    }),
     okText: t("memberManagement.groupDeleteConfirm.confirm"),
     cancelText: t("memberManagement.groupDeleteConfirm.cancel"),
     okButtonProps: { danger: true },
     centered: true,
+    width: 600,
     onOk: async () => {
       try {
         await deleteWorkGroupApi(group.id);
-        await loadGroups();
+        await store.refresh();
         message.success(t("memberManagement.feedback.groupDeleted"));
       } catch (error: unknown) {
         message.error(
@@ -186,6 +143,7 @@ function handleDelete(group: GroupRow): void {
       :data-source="filteredGroups"
       :loading="loading"
       row-key="id"
+      :pagination="pagination"
       :scroll="{ x: 930 }"
     >
       <template #titleTool>
@@ -229,17 +187,13 @@ function handleDelete(group: GroupRow): void {
               size="small"
               danger
               @click="handleDelete(record)"
-              >{{ t("groupManagement.delete") }}</a-button
             >
+              {{ t("groupManagement.delete") }}
+            </a-button>
           </div>
         </template>
       </template>
     </DmAppTable>
-    <AddGroupModal
-      v-model:open="modalOpen"
-      :group="editingGroup"
-      @submit="handleSubmit"
-    />
   </section>
 </template>
 

@@ -6,24 +6,31 @@ import {
   SafetyCertificateFilled,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
-import { formatPercent, formatThousands } from "@/utils/format";
+import { formatThousands } from "@/utils/format";
+import type { DashboardProjects } from "@/views/executive-dashboard/types";
+
+import ProjectProgressChart from "./ProjectProgressChart.vue";
+import ProjectStatusChart from "./ProjectStatusChart.vue";
+
+const props = defineProps<{ data: DashboardProjects | null }>();
 type Key = "normal" | "attention" | "risk";
-const health = [
-  { key: "normal", value: 24, icon: SafetyCertificateFilled },
-  { key: "attention", value: 8, icon: CheckSquareFilled },
-  { key: "risk", value: 4, icon: AlertFilled },
-] as { key: Key; value: number; icon: Component }[];
-const statuses = [
-  { key: "pending", value: 6, color: "#6ea1ff" },
-  { key: "running", value: 18, color: "#1677ff" },
-  { key: "paused", value: 4, color: "#f5bd4f" },
-  { key: "completed", value: 6, color: "#22b983" },
-  { key: "cancelled", value: 2, color: "#ef6b62" },
+const health: { key: Key; icon: Component }[] = [
+  { key: "normal", icon: SafetyCertificateFilled },
+  { key: "attention", icon: CheckSquareFilled },
+  { key: "risk", icon: AlertFilled },
 ];
-const total = computed(() =>
-  statuses.reduce((sum, item) => sum + item.value, 0),
+/** 保持健康度卡片顺序，并在接口未返回时显示占位而非零。 */
+const displayedHealth = computed(() =>
+  health.map((item) => ({
+    ...item,
+    label: `executiveDashboard.projectOverview.health.${item.key}`,
+    valueDisplay: formatThousands(props.data?.[item.key], 0),
+  })),
 );
-const progress = [5, 7, 10, 6, 8];
+/** 数据未返回时传入空集合，图表自行展示空状态。 */
+const statuses = computed(() => props.data?.statuses ?? []);
+/** 进度分桶只使用接口结果，不补造前端固定区间。 */
+const progress = computed(() => props.data?.progress ?? []);
 </script>
 <template>
   <section class="executive-project-overview">
@@ -35,7 +42,7 @@ const progress = [5, 7, 10, 6, 8];
       <h3>{{ $t("executiveDashboard.projectOverview.healthTitle") }}</h3>
       <div class="epo-health">
         <div
-          v-for="(item, index) in health"
+          v-for="(item, index) in displayedHealth"
           :key="item.key"
           class="epo-metric"
           :class="{ 'epo-metric--divided': index > 0 }"
@@ -43,49 +50,16 @@ const progress = [5, 7, 10, 6, 8];
           <div class="epo-icon"><component :is="item.icon" /></div>
           <div>
             <div class="epo-label">
-              {{ $t(`executiveDashboard.projectOverview.health.${item.key}`) }}
+              {{ $t(item.label) }}
             </div>
-            <div class="epo-value">{{ formatThousands(item.value, 0) }}</div>
+            <div class="epo-value">{{ item.valueDisplay }}</div>
           </div>
         </div>
       </div>
     </div>
     <div class="epo-grid">
-      <div class="epo-card epo-status">
-        <h3>{{ $t("executiveDashboard.projectOverview.statusTitle") }}</h3>
-        <div class="epo-status-body">
-          <div class="epo-donut">
-            <strong>{{ total }}</strong
-            ><span>{{ $t("executiveDashboard.projectOverview.total") }}</span>
-          </div>
-          <div>
-            <div
-              v-for="item in statuses"
-              :key="item.key"
-              class="epo-status-row"
-            >
-              <i :style="{ background: item.color }" /><span>{{
-                $t(`executiveDashboard.projectOverview.status.${item.key}`)
-              }}</span
-              ><b>{{ item.value }}</b
-              ><em>{{ formatPercent(item.value / total, 1) }}</em>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="epo-card">
-        <h3>{{ $t("executiveDashboard.projectOverview.progressTitle") }}</h3>
-        <div class="epo-bars">
-          <div
-            v-for="(value, index) in progress"
-            :key="index"
-            class="epo-bar"
-            :style="{ height: `${value * 16}px` }"
-          >
-            <span>{{ value }}</span>
-          </div>
-        </div>
-      </div>
+      <ProjectStatusChart class="epo-card" :items="statuses" />
+      <ProjectProgressChart class="epo-card" :items="progress" />
     </div>
   </section>
 </template>
@@ -105,8 +79,7 @@ const progress = [5, 7, 10, 6, 8];
   font-size: 20px;
 }
 .epo-heading span,
-.epo-label,
-.epo-status-row {
+.epo-label {
   color: var(--dm-text-2);
   font-size: 12px;
 }
@@ -157,76 +130,6 @@ const progress = [5, 7, 10, 6, 8];
   grid-template-columns: 1fr 1fr;
   gap: 24px;
   margin-top: 20px;
-}
-.epo-status-body {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-}
-.epo-donut {
-  display: flex;
-  width: 160px;
-  height: 160px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 16px solid #1677ff;
-  border-top-color: #6ea1ff;
-  border-right-color: #22b983;
-  border-bottom-color: #f5bd4f;
-  border-radius: 50%;
-}
-.epo-donut strong {
-  font-size: 24px;
-}
-.epo-donut span {
-  color: var(--dm-text-3);
-  font-size: 12px;
-}
-.epo-status-row {
-  display: grid;
-  grid-template-columns: 12px 100px 30px 55px;
-  gap: 8px;
-  align-items: center;
-  margin: 10px 0;
-}
-.epo-status-row i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-.epo-status-row b,
-.epo-status-row em {
-  font-style: normal;
-  color: var(--dm-text);
-}
-.epo-bars {
-  display: flex;
-  height: 220px;
-  align-items: flex-end;
-  justify-content: space-around;
-}
-.epo-bar {
-  position: relative;
-  width: 24px;
-  border-radius: 3px 3px 0 0;
-  background: #1677ff;
-}
-.epo-bar span {
-  position: absolute;
-  top: -20px;
-  width: 100%;
-  text-align: center;
-  font-size: 12px;
-}
-.epo-bar::after {
-  position: absolute;
-  top: calc(100% + 10px);
-  width: 60px;
-  transform: translateX(-18px);
-  content: "";
-  color: var(--dm-text-3);
-  font-size: 10px;
 }
 @media (max-width: 900px) {
   .epo-grid {

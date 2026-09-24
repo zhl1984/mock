@@ -1,4 +1,4 @@
-import http from "./http";
+import http, { getHttpResponseMessage } from "./http";
 import { i18n } from "@/locales";
 
 export type ProjectStatus = "PROCESSING" | "RUNNING" | "COMPLETED" | "FAILED";
@@ -13,11 +13,13 @@ export interface ProjectListItem {
   iterationEnabled: boolean;
 }
 export interface ProjectListQuery {
+  ascSort?: boolean;
   keyword?: string;
   status?: ProjectStatus;
   iterationEnabled?: boolean;
   pageNo: number;
   pageSize: number;
+  sortField?: "deadline";
 }
 export interface ProjectListResult {
   pageNo: number;
@@ -74,7 +76,8 @@ export interface CreateProjectParams {
   annotatorUserIds: number[];
   qualityUserIds: Record<string, number[]>;
   iterationEnabled: boolean;
-  iterationConfig: ProjectIterationConfig;
+  /** 关闭迭代时允许保留未填写的配置，开启时由创建表单校验完整参数。 */
+  iterationConfig: Partial<ProjectIterationConfig>;
 }
 export interface ProjectDetail extends ProjectListItem {
   projectDesc: string;
@@ -96,7 +99,7 @@ interface ApiResponse<T> {
   data?: T | null;
 }
 
-/** 分页查询项目列表，返回后端分页结果。 */
+/** 分页查询项目列表，支持筛选及按截止时间服务端排序，并返回后端分页结果。 */
 export async function getProjectListApi(
   query: ProjectListQuery,
 ): Promise<ProjectListResult> {
@@ -152,14 +155,14 @@ export async function getProjectDetailApi(
   return response.data.data;
 }
 
-/** 创建项目，返回后端是否创建成功。 */
+/** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */
 export async function createProjectApi(
   params: CreateProjectParams,
 ): Promise<boolean> {
   const response = await http.post<ApiResponse<boolean>>("/projects", params);
-  if (String(response.data.code) !== "0")
+  if (String(response.data?.code) !== "0")
     throw new Error(
-      response.data.message ||
+      getHttpResponseMessage(response) ||
         i18n.global.t("projectManagement.feedback.createFailed"),
     );
   return response.data.data === true;
