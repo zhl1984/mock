@@ -44,7 +44,14 @@ function handleToggle(id: number): void {
     "update:value",
     selectedRules.value.map((item) => ({
       ruleId: item.id,
-      status: item.id === id ? (item.enabled ? "DISABLED" : "ENABLED") : (item.enabled ? "ENABLED" : "DISABLED"),
+      status:
+        item.id === id
+          ? item.enabled
+            ? "DISABLED"
+            : "ENABLED"
+          : item.enabled
+            ? "ENABLED"
+            : "DISABLED",
     })),
   );
 }
@@ -53,14 +60,21 @@ function handleToggleAll(enabled: boolean): void {
   if (props.readonly) return;
   emit(
     "update:value",
-    selectedRules.value.map((item) => ({ ruleId: item.id, status: enabled ? "ENABLED" : "DISABLED" })),
+    selectedRules.value.map((item) => ({
+      ruleId: item.id,
+      status: enabled ? "ENABLED" : "DISABLED",
+    })),
   );
 }
 
 watch(applicableRules, (rules) => {
+  const currentStatus = new Map(
+    props.value.map((item) => [item.ruleId, item.status]),
+  );
   const nextValue: ScenarioRuleMappingInput[] = rules.map((rule) => ({
     ruleId: rule.id!,
-    status: "ENABLED",
+    // 首次加载或新增适用规则默认启用，已存在的接口状态必须原样保留。
+    status: currentStatus.get(rule.id!) ?? "ENABLED",
   }));
   const unchanged =
     nextValue.length === props.value.length &&
@@ -70,7 +84,7 @@ watch(applicableRules, (rules) => {
         item.status === props.value[index]?.status,
     );
 
-  // 标签变化后默认启用全部适用规则，相同结果不重复同步以避免父子组件循环更新。
+  // 仅在适用规则集合或状态发生变化时同步，避免父子组件循环更新。
   if (!unchanged) emit("update:value", nextValue);
 });
 </script>
