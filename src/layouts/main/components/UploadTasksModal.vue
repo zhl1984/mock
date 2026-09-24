@@ -164,8 +164,12 @@ function handleClose(): void {
     root-class-name="upload-tasks-drawer"
     @close="handleClose"
   >
-    <a-spin :spinning="loadingRecords">
-      <a-empty v-if="!hasTasks" :description="t('header.upload.empty')" />
+    <a-spin class="utd-loading" :spinning="loadingRecords">
+      <a-empty
+        v-if="!hasTasks"
+        class="utd-empty"
+        :description="t('header.upload.empty')"
+      />
       <div v-else class="upload-tasks flex flex-column gap-12">
         <article
           v-for="task in tasks"
@@ -381,7 +385,25 @@ function handleClose(): void {
 </style>
 
 <style lang="less">
+.upload-tasks-drawer .ant-drawer-header {
+  border-bottom: 0;
+}
+
 .upload-tasks-drawer .ant-drawer-body {
   background: var(--dm-bg-layout);
+}
+
+.upload-tasks-drawer .utd-loading,
+.upload-tasks-drawer .utd-loading > .ant-spin-container {
+  height: 100%;
+}
+
+.upload-tasks-drawer .utd-empty {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
 }
 </style>
