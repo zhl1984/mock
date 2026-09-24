@@ -74,18 +74,29 @@ async function handleSubmit(values: MemberFormValues): Promise<void> {
   accountError.value = "";
   try {
     const input = buildMemberInput(values);
+    // 编辑路由必须同时具有有效 ID 和列表成员快照；新增模式没有当前成员。
+    const currentMember = isEdit.value ? member.value : null;
+    if (isEdit.value && (!Number.isInteger(memberId.value) || !currentMember)) {
+      throw new Error(t("memberManagement.feedback.memberNotFound"));
+    }
+    const selectedRole = memberStore.roles.find(
+      (role) => role.id === input.roleId,
+    );
+    // 仅系统管理员本人可以保留系统管理员角色，普通成员与新增成员均不得选择。
+    if (
+      selectedRole?.roleCode === MemberRoleCode.SystemAdministrator &&
+      currentMember?.roleCode !== MemberRoleCode.SystemAdministrator
+    ) {
+      throw new Error(t("memberManagement.feedback.systemAdminRoleForbidden"));
+    }
     if (isEdit.value) {
-      // 编辑路由必须同时具有有效 ID 和列表成员快照。
-      if (!Number.isInteger(memberId.value) || !member.value) {
-        throw new Error(t("memberManagement.feedback.memberNotFound"));
-      }
       await updateMemberApi(memberId.value, {
         ...input,
-        email: member.value.email || undefined,
+        email: currentMember?.email || undefined,
         // 系统管理员即使遭遇异常表单事件，也必须保持原角色。
         roleId:
-          member.value.roleCode === MemberRoleCode.SystemAdministrator
-            ? member.value.roleId
+          currentMember?.roleCode === MemberRoleCode.SystemAdministrator
+            ? currentMember.roleId
             : input.roleId,
         workGroupId: values.groupId ?? null,
       });
