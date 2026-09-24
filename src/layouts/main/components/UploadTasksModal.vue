@@ -284,7 +284,7 @@ function handleClose(): void {
 }
 
 .upload-tasks__card {
-  padding: 16px;
+  padding: 20px;
   border: 1px solid var(--dm-border-2);
   border-radius: 10px;
   background: var(--dm-bg-container);
@@ -386,10 +386,12 @@ function handleClose(): void {
 
 <style lang="less">
 .upload-tasks-drawer .ant-drawer-header {
+  padding: 20px;
   border-bottom: 0;
 }
 
 .upload-tasks-drawer .ant-drawer-body {
+  padding: 20px;
   background: var(--dm-bg-layout);
 }
 
