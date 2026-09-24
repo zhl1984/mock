@@ -13,7 +13,6 @@ import {
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import { MemberRoleCode } from "@/constants/member";
 import { useMemberStore } from "@/stores/member";
 import { formatDateTime } from "@/utils/format";
 import type { RoleKey } from "./data";
@@ -28,9 +27,9 @@ const resettingMemberId = ref<number>();
 const deletingMemberId = ref<number>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 
-/** 商户管理员不允许执行成员写操作。 */
+/** 商户管理员由接口专用标识判断，不允许执行成员写操作。 */
 function isMerchantAdmin(record: MemberRecordDto): boolean {
-  return record.roleCode === MemberRoleCode.MerchantAdministrator;
+  return record.merchantEntryAdmin;
 }
 
 /** 将接口角色 ID 转为稳定样式键。 */
@@ -44,12 +43,10 @@ function roleKey(roleId: number): RoleKey {
   return roleKeyMap[roleId] ?? "admin";
 }
 
-const roleFilterOptions = computed<DmFilterOption[]>(() => [
-  { label: t("memberManagement.roles.admin.name"), value: 1 },
-  { label: t("memberManagement.roles.manager.name"), value: 2 },
-  { label: t("memberManagement.roles.annotator.name"), value: 3 },
-  { label: t("memberManagement.roles.reviewer.name"), value: 4 },
-]);
+/** 使用后端角色列表生成筛选项，确保新增或调整角色后无需修改前端。 */
+const roleFilterOptions = computed<DmFilterOption[]>(() =>
+  store.roles.map((role) => ({ value: role.id, label: role.roleName })),
+);
 const groupFilterOptions = computed<DmFilterOption[]>(() =>
   store.groups.map((group) => ({ value: group.id, label: group.groupName })),
 );

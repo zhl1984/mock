@@ -68,6 +68,8 @@ function handleCancel(): void {
 /** 按页面模式创建或更新成员，成功后刷新共享列表。 */
 async function handleSubmit(values: MemberFormValues): Promise<void> {
   if (submitting.value || !values.roleId) return;
+  // 商户管理员即使通过直接地址进入，也不得提交编辑请求。
+  if (isEdit.value && member.value?.merchantEntryAdmin) return;
   submitting.value = true;
   accountError.value = "";
   try {
@@ -129,6 +131,12 @@ onMounted(async () => {
   }
   if (isEdit.value && !member.value) {
     message.error(t("memberManagement.feedback.memberNotFound"));
+    await router.replace({ name: "member-management" });
+    return;
+  }
+  // 商户管理员不开放编辑页，直接访问时提示并返回成员列表。
+  if (isEdit.value && member.value?.merchantEntryAdmin) {
+    message.warning(t("memberManagement.feedback.merchantAdminReadonly"));
     await router.replace({ name: "member-management" });
     return;
   }

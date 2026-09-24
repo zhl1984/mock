@@ -684,6 +684,7 @@ export default {
       memberUpdated: "成员信息保存成功",
       memberDeleted: "成员删除成功",
       memberNotFound: "成员不存在或已被删除",
+      merchantAdminReadonly: "商户管理员不支持编辑",
       passwordReset: "密码已重置为默认密码，该成员需重新登录并修改密码",
       groupSaved: "工作分组保存成功",
       groupDeleted: "工作分组删除成功",
