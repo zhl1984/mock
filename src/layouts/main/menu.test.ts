@@ -100,8 +100,6 @@ describe("getGroupedMenus", () => {
     expect(production?.children.map((item) => item.permissionKey)).toEqual([
       "project-management",
       "task-management",
-      "annotation-task",
-      "quality-task",
       "dataset-management",
     ]);
     expect(

@@ -56,8 +56,6 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "quality-plan": "navigation.menus.qualityPlan",
   "development-config": "navigation.menus.developmentConfig",
   "project-management": "navigation.menus.projectManagement",
-  "annotation-task": "navigation.menus.annotationTask",
-  "quality-task": "navigation.menus.qualityTask",
   "dataset-management": "navigation.menus.datasetManagement",
   "member-management": "navigation.menus.memberManagement",
   "group-management": "navigation.menus.groupManagement",

@@ -11,6 +11,9 @@ import {
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
+  CheckCircleOutlined,
+  CheckSquareOutlined,
+  CloseCircleOutlined,
   ExclamationCircleOutlined,
   LinkOutlined,
   SendOutlined,
@@ -40,6 +43,10 @@ import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
+import {
+  applyProjectTaskReviewDecision,
+  submitProjectAnnotationTask,
+} from "@/views/task-management/project-task-mock";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -47,17 +54,41 @@ const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
-const taskId = computed(() => String(route.params.id ?? ""));
+const isProjectTaskDetail = computed(
+  () =>
+    route.name === "project-task-annotation-detail" ||
+    route.name === "project-management-task-annotation-detail" ||
+    route.name === "project-task-review-detail" ||
+    route.name === "project-management-task-review-detail",
+);
+const isReviewTaskDetail = computed(
+  () =>
+    route.name === "project-task-review-detail" ||
+    route.name === "project-management-task-review-detail",
+);
+const taskId = computed(() =>
+  isProjectTaskDetail.value
+    ? String(route.params.taskId ?? "")
+    : String(route.params.id ?? ""),
+);
 const detail = ref<AnnotationTaskDetail | null>(null);
 const samples = ref<AnnotationTaskSample[]>([]);
 const samplePage = ref(1);
 const sampleTotal = ref(0);
-const sampleStatistics = ref({ mustFix: 0, suggestion: 0 });
 const qualityRecords = ref<AnnotationTaskQualityRecord[]>([]);
 const qualityRecordTotal = ref(0);
+const qualityDrawerOpen = ref(false);
+const sampleSearch = ref("");
+type SampleFilter = "all" | "labeled" | "unlabeled" | "rework" | "ai";
+const sampleFilter = ref<SampleFilter>("all");
 const loading = ref(true);
 const loadFailed = ref(false);
 const actionLoading = ref(false);
+const detailStatusText = computed(() =>
+  isReviewTaskDetail.value
+    ? t("annotationTask.detail.reviewingStatus")
+    : t(`annotationTask.status.${detail.value?.status ?? "annotating"}`),
+);
 
 type ValidationRecordTableRow = AnnotationTaskValidationRecord & {
   recordNo: number;
@@ -72,25 +103,12 @@ const validationTableRows = computed<ValidationRecordTableRow[]>(() =>
 
 const validationColumns = computed<DmTableColumn<ValidationRecordTableRow>[]>(
   () => [
-    {
-      title: "记录序号",
-      dataIndex: "recordNo",
-      key: "recordNo",
-      width: 120,
-    },
-    {
-      title: "校验时间",
-      dataIndex: "submittedAt",
-      key: "submittedAt",
-    },
-    {
-      title: "校验结果",
-      dataIndex: "result",
-      key: "result",
-      width: 120,
-    },
+    { title: "记录序号", dataIndex: "recordNo", key: "recordNo", width: 120 },
+    { title: "校验时间", dataIndex: "submittedAt", key: "submittedAt" },
+    { title: "校验结果", dataIndex: "result", key: "result", width: 120 },
   ],
 );
+
 const qualityColumns = computed(() => [
   { title: "记录序号", dataIndex: "recordNo", key: "recordNo", width: 120 },
   { title: "提交人", dataIndex: "submitterName", key: "submitterName" },
@@ -98,12 +116,113 @@ const qualityColumns = computed(() => [
   { title: "质检时间", dataIndex: "submittedAt", key: "submittedAt" },
   { title: "质检结果", dataIndex: "result", key: "result", width: 120 },
 ]);
+
 const qualityTableRows = computed(() =>
   qualityRecords.value.map((record, index) => ({
     ...record,
     recordNo: index + 1,
   })),
 );
+
+/** 为任务管理三级页面提供与截图一致的前端设计数据，不调用标注任务接口。 */
+function createProjectTaskMockDetail(): AnnotationTaskDetail {
+  const projectCode = String(route.params.projectId ?? "PJ202609230001");
+  return {
+    id: taskId.value,
+    projectCode,
+    designerCode: "CT_DESIGNER",
+    displayName: isReviewTaskDetail.value
+      ? "医学影像人工标注5·第1批审核任务"
+      : "医学影像人工标注5·第1批常规任务",
+    taskType: "NORMAL",
+    batchNo: 1,
+    iterationId: null,
+    iterationNo: null,
+    status: "annotating",
+    annotatorId: 1,
+    assigneeName: "标注员A",
+    sampleCount: 6,
+    startedAt: "2026-09-23",
+    deadlineAt: "2026-09-30",
+    samples: Array.from({ length: 6 }, (_, index) => ({
+      id: `project-sample-${index + 1}`,
+      code: `#${index + 1}`,
+      name: `样本${index + 1}`,
+      status: "completed" as const,
+      issueLevel:
+        index === 2 || index === 3
+          ? ("suggestion" as const)
+          : index === 4
+            ? ("mustFix" as const)
+            : ("none" as const),
+      issueCount: isReviewTaskDetail.value
+        ? index === 2 || index === 3 || index === 4
+          ? 3
+          : 0
+        : index === 2 || index === 3 || index === 4
+          ? 1
+          : 0,
+    })),
+    validationRecords: [],
+  };
+}
+
+const sampleFilters = computed(() => [
+  { key: "all" as const, label: t("annotationTask.detail.sampleFilters.all") },
+  {
+    key: "labeled" as const,
+    label: t(
+      isReviewTaskDetail.value
+        ? "annotationTask.detail.sampleFilters.reviewed"
+        : "annotationTask.detail.sampleFilters.labeled",
+    ),
+  },
+  {
+    key: "unlabeled" as const,
+    label: t(
+      isReviewTaskDetail.value
+        ? "annotationTask.detail.sampleFilters.unreviewed"
+        : "annotationTask.detail.sampleFilters.unlabeled",
+    ),
+  },
+  {
+    key: "rework" as const,
+    label: t(
+      isReviewTaskDetail.value
+        ? "annotationTask.detail.sampleFilters.reviewRework"
+        : "annotationTask.detail.sampleFilters.rework",
+    ),
+  },
+  ...(isReviewTaskDetail.value
+    ? []
+    : [
+        {
+          key: "ai" as const,
+          label: t("annotationTask.detail.sampleFilters.ai"),
+        },
+      ]),
+]);
+
+const displayedSamples = computed(() => {
+  const keyword = sampleSearch.value.trim().toLowerCase();
+  return samples.value.filter((sample) => {
+    const matchesKeyword =
+      !keyword || sample.name.toLowerCase().includes(keyword);
+    const matchesFilter =
+      sampleFilter.value === "all" ||
+      (sampleFilter.value === "labeled" &&
+        (isReviewTaskDetail.value
+          ? sample.issueLevel === "none"
+          : sample.issueLevel !== "none")) ||
+      (sampleFilter.value === "unlabeled" &&
+        (isReviewTaskDetail.value
+          ? sample.issueLevel !== "none"
+          : sample.issueLevel === "none")) ||
+      (sampleFilter.value === "rework" && sample.issueLevel === "mustFix") ||
+      (sampleFilter.value === "ai" && sample.issueLevel === "suggestion");
+    return matchesKeyword && matchesFilter;
+  });
+});
 
 /** 加载详情顶部及记录信息。 */
 async function loadDetail() {
@@ -112,6 +231,61 @@ async function loadDetail() {
   // 切换任务后先清除旧标题，避免加载失败时保留上一任务名称。
   route.meta.title = undefined;
   try {
+    if (isProjectTaskDetail.value) {
+      const mockDetail = createProjectTaskMockDetail();
+      detail.value = mockDetail;
+      qualityRecords.value = [
+        {
+          id: "project-quality-1",
+          result: "passed",
+          submittedAt: "2026-08-04 18:30:26",
+          submitterName: "许安",
+          inspectorName: "韩真",
+          samples: [],
+        },
+        {
+          id: "project-quality-2",
+          result: "failed",
+          submittedAt: "2026-08-04 16:57:57",
+          submitterName: "许安",
+          inspectorName: "韩真",
+          samples: [mockDetail.samples[2]!],
+        },
+      ];
+      qualityRecordTotal.value = qualityRecords.value.length;
+      route.meta.title = detail.value.displayName;
+      setLayoutPath?.(() => [
+        {
+          path:
+            route.name === "project-management-task-annotation-detail"
+              ? "/project-management"
+              : "/task-management",
+          title: t(
+            route.name === "project-management-task-annotation-detail"
+              ? "navigation.menus.projectManagement"
+              : "navigation.menus.taskManagement",
+          ),
+        },
+        {
+          path: `${
+            route.name === "project-management-task-annotation-detail"
+              ? "/project-management"
+              : "/task-management"
+          }/${String(route.params.projectId ?? "")}/tasks`,
+          title: t("navigation.pages.projectTasks"),
+        },
+        {
+          path: route.fullPath,
+          title: t(
+            isReviewTaskDetail.value
+              ? "navigation.pages.reviewTaskDetail"
+              : "navigation.pages.annotationTaskDetail",
+          ),
+        },
+      ]);
+      updateSamplePage();
+      return;
+    }
     const baseDetail = await getAnnotationTaskDetailApi(taskId.value);
     const [validationResult, qualityResult] = await Promise.allSettled([
       getAnnotationTaskValidationRecordsApi(taskId.value),
@@ -155,13 +329,6 @@ function updateSamplePage() {
     start + ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
   );
   sampleTotal.value = allSamples.length;
-  sampleStatistics.value = {
-    mustFix: allSamples.filter((sample) => sample.issueLevel === "mustFix")
-      .length,
-    suggestion: allSamples.filter(
-      (sample) => sample.issueLevel === "suggestion",
-    ).length,
-  };
 }
 
 /** 调用公共工作台入口，定位到当前任务的指定样本。 */
@@ -181,6 +348,10 @@ function openWorkbench(sample?: AnnotationTaskSample) {
 
 /** 使用当前任务首个样本进入工作台。 */
 function handleOpenWorkbench() {
+  if (isProjectTaskDetail.value) {
+    message.info(t("taskManagement.feedback.projectBuilding"));
+    return;
+  }
   openWorkbench(detail.value?.samples[0]);
 }
 
@@ -191,6 +362,10 @@ function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
 
 /** 根据当前任务状态打开提交质检确认，任务状态由后端接口决定。 */
 function handleSubmitQuality() {
+  if (isProjectTaskDetail.value) {
+    message.info(t("taskManagement.feedback.projectBuilding"));
+    return;
+  }
   const isRework = detail.value?.status === "reworking";
   Modal.confirm({
     icon: h(ExclamationCircleOutlined),
@@ -257,6 +432,15 @@ function handleCompleteIterative() {
 
 /** 顶部动作按任务状态切换文案；查看状态不触发提交请求。 */
 function handleDetailAction() {
+  if (isProjectTaskDetail.value) {
+    if (!isReviewTaskDetail.value) {
+      const projectCode = String(route.params.projectId ?? "");
+      submitProjectAnnotationTask(projectCode, taskId.value);
+      message.success(t("taskManagement.feedback.annotationSubmitted"));
+      handleBack();
+    }
+    return;
+  }
   if (canCompleteIterative.value) {
     handleCompleteIterative();
     return;
@@ -268,8 +452,33 @@ function handleDetailAction() {
   handleOpenWorkbench();
 }
 
+/** 审核详情保留前端演示交互，点击审核结论暂不调用真实接口。 */
+function handleReviewDecision(decision: "reject" | "pass"): void {
+  const projectCode = String(route.params.projectId ?? "");
+  applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
+  message.success(
+    t(
+      decision === "reject"
+        ? "taskManagement.feedback.reviewRejected"
+        : "taskManagement.feedback.reviewPassed",
+    ),
+  );
+  handleBack();
+}
+
 /** 返回标注任务列表。 */
 function handleBack() {
+  if (isProjectTaskDetail.value) {
+    void router.push({
+      name:
+        route.name === "project-management-task-annotation-detail" ||
+        route.name === "project-management-task-review-detail"
+          ? "project-management-tasks"
+          : "project-tasks",
+      params: { id: route.params.projectId },
+    });
+    return;
+  }
   void router.push({ name: "annotation-task" });
 }
 
@@ -346,7 +555,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 </script>
 
 <template>
-  <main class="annotation-task-detail-page">
+  <main
+    class="annotation-task-detail-page"
+    :class="{ 'project-task-detail-page': isProjectTaskDetail }"
+  >
     <a-result
       v-if="loadFailed"
       status="404"
@@ -366,34 +578,65 @@ watch(taskId, (nextTaskId, previousTaskId) => {
               {{ detail.displayName }}
             </h1>
             <a-tag :style="getTaskStatusTagStyle(detail.status)">{{
-              t(`annotationTask.status.${detail.status}`)
+              detailStatusText
             }}</a-tag>
           </div>
         </template>
         <template #extra>
           <div class="annotation-task-detail-actions">
-            <a-button
-              class="annotation-task-workbench-button"
-              :loading="actionLoading"
-              @click="handleOpenWorkbench()"
-              ><LinkOutlined />{{
-                t("annotationTask.actions.workbench")
-              }}</a-button
+            <a-tooltip
+              v-if="isProjectTaskDetail"
+              :title="t('annotationTask.detail.qualityRecords')"
             >
-            <a-button
-              v-if="canSubmitQuality || canCompleteIterative"
-              class="annotation-task-submit-button"
-              :type="
-                canSubmitQuality || canCompleteIterative ? 'primary' : 'default'
-              "
-              :loading="actionLoading"
-              @click="handleDetailAction"
-              ><SendOutlined />{{
-                canCompleteIterative
-                  ? detailActionText
-                  : t("annotationTask.actions.submit")
-              }}</a-button
-            >
+              <a-button
+                :aria-label="t('annotationTask.detail.qualityRecords')"
+                @click="qualityDrawerOpen = true"
+              >
+                <CheckSquareOutlined />
+              </a-button>
+            </a-tooltip>
+            <template v-if="isReviewTaskDetail">
+              <a-button
+                class="annotation-task-review-reject-button"
+                @click="handleReviewDecision('reject')"
+              >
+                <CloseCircleOutlined />
+                {{ t("annotationTask.detail.reviewReject") }}
+              </a-button>
+              <a-button
+                class="annotation-task-review-pass-button"
+                @click="handleReviewDecision('pass')"
+              >
+                <CheckCircleOutlined />
+                {{ t("annotationTask.detail.reviewPass") }}
+              </a-button>
+            </template>
+            <template v-else>
+              <a-button
+                class="annotation-task-workbench-button"
+                :loading="actionLoading"
+                @click="handleOpenWorkbench()"
+                ><LinkOutlined />{{
+                  t("annotationTask.actions.workbench")
+                }}</a-button
+              >
+              <a-button
+                v-if="canSubmitQuality || canCompleteIterative"
+                class="annotation-task-submit-button"
+                :type="
+                  canSubmitQuality || canCompleteIterative
+                    ? 'primary'
+                    : 'default'
+                "
+                :loading="actionLoading"
+                @click="handleDetailAction"
+                ><SendOutlined />{{
+                  canCompleteIterative
+                    ? detailActionText
+                    : t("annotationTask.actions.submit")
+                }}</a-button
+              >
+            </template>
           </div>
         </template>
         <div class="annotation-task-detail-body">
@@ -454,7 +697,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </div>
       </a-card>
 
-      <a-card :bordered="false" class="annotation-task-samples-card m-t-16">
+      <a-card
+        :bordered="false"
+        class="annotation-task-samples-card m-t-16"
+        :class="{ 'project-task-samples-card': isProjectTaskDetail }"
+      >
         <template #title>
           <div class="annotation-task-section-heading">
             <div>
@@ -462,24 +709,77 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 {{ t("annotationTask.detail.samples") }}
               </div>
             </div>
-            <div class="annotation-task-sample-statistics">
-              <a-tag color="error">{{
-                t("annotationTask.detail.mustFixCount", {
-                  count: sampleStatistics.mustFix,
-                })
-              }}</a-tag>
-              <a-tag color="warning">{{
-                t("annotationTask.detail.suggestionCount", {
-                  count: sampleStatistics.suggestion,
-                })
-              }}</a-tag>
+            <div
+              v-if="isProjectTaskDetail"
+              class="annotation-task-sample-filters"
+            >
+              <button
+                v-for="filter in sampleFilters"
+                :key="filter.key"
+                type="button"
+                :class="{ 'is-active': sampleFilter === filter.key }"
+                @click="sampleFilter = filter.key"
+              >
+                {{ filter.label }}
+              </button>
+              <a-input
+                v-model:value="sampleSearch"
+                allow-clear
+                class="annotation-task-sample-search"
+                :placeholder="
+                  t('annotationTask.detail.sampleSearchPlaceholder')
+                "
+              />
             </div>
           </div>
         </template>
         <a-spin :spinning="false">
-          <div class="annotation-task-sample-grid">
+          <div v-if="isProjectTaskDetail" class="project-task-sample-grid">
+            <article
+              v-for="(sample, index) in displayedSamples"
+              :key="sample.id"
+              class="project-task-sample-card"
+            >
+              <div class="project-task-sample-preview" />
+              <div class="project-task-sample-content">
+                <strong>样本 {{ String(index + 1).padStart(3, "0") }}</strong>
+                <div class="project-task-sample-tags">
+                  <template v-if="isReviewTaskDetail">
+                    <a-tag
+                      :color="
+                        sample.issueLevel === 'none' ? 'success' : 'default'
+                      "
+                    >
+                      {{
+                        sample.issueLevel === "none"
+                          ? t("annotationTask.detail.sampleReviewed")
+                          : t("annotationTask.detail.sampleUnreviewed")
+                      }}
+                    </a-tag>
+                    <a-tag v-if="sample.issueCount" color="error">
+                      {{
+                        t("annotationTask.detail.sampleIssues", {
+                          count: sample.issueCount,
+                        })
+                      }}
+                    </a-tag>
+                  </template>
+                  <template v-else>
+                    <a-tag color="success">人工 1</a-tag>
+                    <a-tag v-if="sample.issueLevel !== 'none'" color="blue">
+                      AI 1
+                    </a-tag>
+                    <a-tag v-if="sample.issueCount" color="error">
+                      问题 {{ sample.issueCount }}
+                    </a-tag>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div v-else class="annotation-task-sample-grid">
             <SampleCard
-              v-for="sample in samples"
+              v-for="sample in displayedSamples"
               :key="sample.id"
               :sample="sample"
               @open="handleOpenSampleWorkbench"
@@ -487,7 +787,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
           </div>
         </a-spin>
         <a-empty
-          v-if="samples.length === 0"
+          v-if="displayedSamples.length === 0"
           :description="t('annotationTask.detail.samplesEmpty')"
         />
         <div
@@ -505,24 +805,79 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </div>
       </a-card>
 
-      <div class="annotation-task-records m-t-16">
-        <a-card :bordered="false" class="annotation-task-record-card">
-          <template #title
-            ><div class="annotation-task-section-heading">
-              <div>
-                <div class="annotation-task-section-title-row">
-                  <div class="annotation-task-section-title">
-                    {{ t("annotationTask.detail.validationRecords") }}
-                  </div>
-                  <span class="annotation-task-record-count">{{
-                    t("annotationTask.detail.recordCount", {
-                      count: detail.validationRecords.length,
-                    })
-                  }}</span>
-                </div>
-              </div>
-            </div></template
+      <a-drawer
+        v-if="isProjectTaskDetail"
+        v-model:open="qualityDrawerOpen"
+        placement="right"
+        :width="520"
+        :title="t('annotationTask.detail.qualityRecords')"
+      >
+        <div class="annotation-task-quality-drawer-description">
+          <span>{{ t("annotationTask.detail.qualityDrawerDescription") }}</span>
+          <span
+            >{{ qualityRecordTotal }}
+            {{ t("annotationTask.detail.recordUnit") }}</span
           >
+        </div>
+        <div v-if="qualityRecords.length" class="annotation-task-quality-list">
+          <article
+            v-for="record in qualityRecords"
+            :key="record.id"
+            class="annotation-task-quality-record"
+          >
+            <div class="annotation-task-quality-meta">
+              <strong>{{ formatDateTime(record.submittedAt) }}</strong>
+              <span
+                >{{ t("annotationTask.detail.submitter") }}：{{
+                  record.submitterName
+                }}</span
+              >
+            </div>
+            <div class="annotation-task-quality-meta">
+              <span
+                >{{ t("annotationTask.detail.reviewer") }}：{{
+                  record.inspectorName
+                }}</span
+              >
+              <a-tag :color="record.result === 'passed' ? 'success' : 'error'">
+                {{
+                  t(
+                    record.result === "passed"
+                      ? "annotationTask.detail.qualityDrawerPassed"
+                      : "annotationTask.detail.qualityDrawerFailed",
+                  )
+                }}
+              </a-tag>
+            </div>
+            <div
+              v-if="record.samples.length"
+              class="annotation-task-quality-issues"
+            >
+              <a-tag
+                v-for="sample in record.samples"
+                :key="sample.id"
+                color="error"
+              >
+                {{ sample.issueCount }}
+              </a-tag>
+            </div>
+          </article>
+        </div>
+        <a-empty v-else :description="t('annotationTask.detail.noData')" />
+      </a-drawer>
+
+      <div v-else class="annotation-task-records m-t-16">
+        <a-card :bordered="false" class="annotation-task-record-card">
+          <template #title>
+            <div class="annotation-task-section-title-row">
+              <div class="annotation-task-section-title">
+                {{ t("annotationTask.detail.validationRecords") }}
+              </div>
+              <span class="annotation-task-record-count">
+                {{ t("annotationTask.detail.recordCount", { count: 0 }) }}
+              </span>
+            </div>
+          </template>
           <DmAppTable
             class="annotation-task-validation-table"
             row-key="id"
@@ -555,19 +910,17 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </a-card>
         <a-card :bordered="false" class="annotation-task-record-card">
           <template #title>
-            <div class="annotation-task-section-heading">
-              <div>
-                <div class="annotation-task-section-title-row">
-                  <div class="annotation-task-section-title">
-                    {{ t("annotationTask.detail.qualityRecords") }}
-                  </div>
-                  <span class="annotation-task-record-count">{{
-                    t("annotationTask.detail.recordCount", {
-                      count: qualityRecordTotal,
-                    })
-                  }}</span>
-                </div>
+            <div class="annotation-task-section-title-row">
+              <div class="annotation-task-section-title">
+                {{ t("annotationTask.detail.qualityRecords") }}
               </div>
+              <span class="annotation-task-record-count">
+                {{
+                  t("annotationTask.detail.recordCount", {
+                    count: qualityRecordTotal,
+                  })
+                }}
+              </span>
             </div>
           </template>
           <DmAppTable
@@ -579,19 +932,20 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             row-key="id"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'submittedAt'">{{
-                formatDateTime(record.submittedAt)
-              }}</template>
-              <template v-else-if="column.key === 'result'"
-                ><a-tag
+              <template v-if="column.key === 'submittedAt'">
+                {{ formatDateTime(record.submittedAt) }}
+              </template>
+              <template v-else-if="column.key === 'result'">
+                <a-tag
                   :color="record.result === 'passed' ? 'success' : 'error'"
-                  >{{ t(`annotationTask.detail.${record.result}`) }}</a-tag
-                ></template
-              >
+                >
+                  {{ t(`annotationTask.detail.${record.result}`) }}
+                </a-tag>
+              </template>
             </template>
-            <template #emptyText
-              ><a-empty :description="t('annotationTask.detail.noData')"
-            /></template>
+            <template #emptyText>
+              <a-empty :description="t('annotationTask.detail.noData')" />
+            </template>
           </DmAppTable>
         </a-card>
       </div>
@@ -603,6 +957,12 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 <style scoped lang="less">
 .annotation-task-detail-page {
   min-width: 0;
+}
+.project-task-detail-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
 }
 .annotation-task-detail-card {
   border: 1px solid var(--dm-border-2);
@@ -640,6 +1000,16 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-submit-button {
   background: #3fd98e;
   border-color: #3fd98e;
+  color: #fff;
+}
+.annotation-task-review-reject-button {
+  background: #ff4d4f;
+  border-color: #ff4d4f;
+  color: #fff;
+}
+.annotation-task-review-pass-button {
+  background: #2fbe72;
+  border-color: #2fbe72;
   color: #fff;
 }
 .annotation-task-detail-title {
@@ -696,6 +1066,21 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .annotation-task-samples-card > :deep(.ant-card-body) {
   padding: 10px 20px 20px;
 }
+.project-task-samples-card {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+.project-task-samples-card > :deep(.ant-card-body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+.project-task-samples-card .annotation-task-sample-pagination {
+  margin-top: auto !important;
+  padding-top: 16px;
+}
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {
   padding: 2px 8px;
@@ -740,10 +1125,78 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   justify-content: flex-end;
   gap: 6px;
 }
+.annotation-task-sample-filters {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.annotation-task-sample-filters button:not(.ant-btn) {
+  position: relative;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  color: var(--dm-text-2);
+  background: transparent;
+  cursor: pointer;
+}
+.annotation-task-sample-filters button.is-active {
+  color: var(--dm-primary);
+}
+.annotation-task-sample-filters button.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--dm-primary);
+  content: "";
+}
+.annotation-task-sample-search {
+  width: 240px;
+}
 .annotation-task-sample-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
+}
+.project-task-sample-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(150px, 1fr));
+  min-height: 360px;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 14px;
+}
+.project-task-sample-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+.project-task-sample-preview {
+  height: 82px;
+  background: #eef2f8;
+}
+.project-task-sample-content {
+  display: flex;
+  min-height: 74px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.project-task-sample-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.project-task-sample-tags :deep(.ant-tag) {
+  margin: 0;
+  border: 0;
+  border-radius: 10px;
 }
 .annotation-task-sample-pagination {
   min-height: 32px;
@@ -793,9 +1246,16 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   display: grid;
   gap: 12px;
 }
+.annotation-task-quality-drawer-description {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  color: var(--dm-text-3);
+}
 .annotation-task-quality-record {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--dm-border-2);
+  padding: 18px 20px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
 }
 .annotation-task-quality-record:last-child {
   padding-bottom: 0;
@@ -813,6 +1273,11 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .annotation-task-quality-meta :deep(.ant-tag) {
   margin-inline-end: 0;
+}
+.annotation-task-quality-issues {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
 }
 .annotation-task-quality-samples {
   display: grid;
@@ -855,6 +1320,13 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   }
   .annotation-task-records {
     grid-template-columns: 1fr;
+  }
+  .project-task-sample-grid {
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+  }
+  .annotation-task-sample-filters {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 }
 @media (width <= 576px) {

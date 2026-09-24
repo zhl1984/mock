@@ -74,22 +74,6 @@ export const MENU_TREE = [
         children: [],
       },
       {
-        id: 12,
-        parentId: 10,
-        menuName: "标注任务",
-        menuType: 2,
-        permissionKey: "annotation-task",
-        children: [],
-      },
-      {
-        id: 13,
-        parentId: 10,
-        menuName: "质检任务",
-        menuType: 2,
-        permissionKey: "quality-task",
-        children: [],
-      },
-      {
         id: 14,
         parentId: 10,
         menuName: "数据集管理",

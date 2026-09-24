@@ -35,6 +35,7 @@ function collectPermissionKeys(
 }
 
 const DESIGN_PERMISSION_KEYS = collectPermissionKeys(MENU_TREE);
+const RETIRED_PERMISSION_KEYS = new Set(["annotation-task", "quality-task"]);
 
 /** 按权限键索引服务端菜单，设计节点可复用其额外按钮配置。 */
 function indexMenuTree(
@@ -51,7 +52,11 @@ function indexMenuTree(
 
 /** 复制服务端专属节点，同时移除已迁移到设计树的静态权限。 */
 function cloneServerOnlyMenu(menu: MenuTreeNode): MenuTreeNode[] {
-  if (DESIGN_PERMISSION_KEYS.has(menu.permissionKey)) return [];
+  if (
+    DESIGN_PERMISSION_KEYS.has(menu.permissionKey) ||
+    RETIRED_PERMISSION_KEYS.has(menu.permissionKey)
+  )
+    return [];
 
   const children = menu.children.flatMap(cloneServerOnlyMenu);
   // 子页面已迁移后不保留空的旧分组，避免侧栏出现无效入口。

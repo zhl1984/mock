@@ -3,7 +3,7 @@ import { computed, inject, onMounted, ref } from "vue";
 import { message } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
@@ -11,20 +11,12 @@ import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
-
-type ProjectTaskType = "annotation" | "review";
-type ProjectTaskStatus = "running" | "completed";
-
-type ProjectTaskRow = {
-  id: string;
-  taskName: string;
-  type: ProjectTaskType;
-  status: ProjectTaskStatus;
-  sampleTotal: number;
-  unclaimedSamples: number;
-  claimedSamples: number;
-  processedSamples: number;
-};
+import {
+  getProjectTaskMockRows,
+  type ProjectTaskRow,
+  type ProjectTaskStatus,
+  type ProjectTaskType,
+} from "../project-task-mock";
 
 type ProjectBasicInfo = {
   projectName: string;
@@ -37,6 +29,7 @@ type ProjectBasicInfo = {
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -74,48 +67,7 @@ const projectInfo = computed<ProjectBasicInfo>(() => {
   return projectInfoMap[projectCode] ?? projectInfoMap.PJ202609220001;
 });
 
-const mockRows: ProjectTaskRow[] = [
-  {
-    id: "project-task-1",
-    taskName: "医学影像标注任务",
-    type: "annotation",
-    status: "running",
-    sampleTotal: 1200,
-    unclaimedSamples: 320,
-    claimedSamples: 880,
-    processedSamples: 640,
-  },
-  {
-    id: "project-task-2",
-    taskName: "医学影像审核任务",
-    type: "review",
-    status: "running",
-    sampleTotal: 640,
-    unclaimedSamples: 180,
-    claimedSamples: 460,
-    processedSamples: 280,
-  },
-  {
-    id: "project-task-3",
-    taskName: "历史影像标注任务",
-    type: "annotation",
-    status: "completed",
-    sampleTotal: 800,
-    unclaimedSamples: 0,
-    claimedSamples: 800,
-    processedSamples: 800,
-  },
-  {
-    id: "project-task-4",
-    taskName: "历史影像审核任务",
-    type: "review",
-    status: "completed",
-    sampleTotal: 800,
-    unclaimedSamples: 0,
-    claimedSamples: 800,
-    processedSamples: 800,
-  },
-];
+const taskRows = ref<ProjectTaskRow[]>([]);
 
 const typeOptions = computed(() => [
   {
@@ -205,13 +157,39 @@ function getStatusText(status: ProjectTaskStatus): string {
 
 function handleTaskAction(row: ProjectTaskRow): void {
   if (row.status === "completed") return;
+  if (row.type === "annotation") {
+    void router.push({
+      name:
+        route.name === "project-management-tasks"
+          ? "project-management-task-annotation-detail"
+          : "project-task-annotation-detail",
+      params: {
+        projectId: String(route.params.id ?? ""),
+        taskId: row.id,
+      },
+    });
+    return;
+  }
+  if (row.type === "review") {
+    void router.push({
+      name:
+        route.name === "project-management-tasks"
+          ? "project-management-task-review-detail"
+          : "project-task-review-detail",
+      params: {
+        projectId: String(route.params.id ?? ""),
+        taskId: row.id,
+      },
+    });
+    return;
+  }
   message.info(t("taskManagement.feedback.projectBuilding"));
 }
 
 const pagination = computed(() => ({
   current: 1,
   pageSize: 20,
-  total: mockRows.length,
+  total: taskRows.value.length,
   showSizeChanger: true,
   pageSizeOptions: ["10", "20", "50"],
   showTotal: (total: number, range: [number, number]) =>
@@ -224,6 +202,7 @@ const pagination = computed(() => ({
 
 onMounted(() => {
   const projectCode = String(route.params.id ?? "");
+  taskRows.value = getProjectTaskMockRows(projectCode);
   const fromProjectManagement = route.name === "project-management-tasks";
   const parentPath = fromProjectManagement
     ? "/project-management"
@@ -288,7 +267,7 @@ onMounted(() => {
         row-key="id"
         :table-title="t('taskManagement.projectTasks.table.title')"
         :columns="columns"
-        :data-source="mockRows"
+        :data-source="taskRows"
         mode="client"
         :pagination="pagination"
         :scroll="{ x: 1160 }"

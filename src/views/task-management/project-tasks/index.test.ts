@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DmTableColumn } from "@/components/Table/types";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { i18n } from "@/locales";
+import { applyProjectTaskReviewDecision } from "../project-task-mock";
 
 const infoMessage = vi.hoisted(() => vi.fn());
+const routerPush = vi.hoisted(() => vi.fn());
 const routeState = vi.hoisted(() => ({
   fullPath: "/task-management/PJ202609220001/tasks",
   name: "project-tasks",
@@ -18,6 +20,7 @@ vi.mock("vue-router", async (importOriginal) => {
   return {
     ...actual,
     useRoute: () => routeState,
+    useRouter: () => ({ push: routerPush }),
   };
 });
 vi.mock("ant-design-vue", async (importOriginal) => {
@@ -97,9 +100,11 @@ const mountedApps: Array<() => void> = [];
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   infoMessage.mockReset();
+  routerPush.mockReset();
   routeState.fullPath = "/task-management/PJ202609220001/tasks";
   routeState.name = "project-tasks";
   routeState.params.id = "PJ202609220001";
+  sessionStorage.clear();
 });
 
 describe("project tasks page", () => {
@@ -193,10 +198,62 @@ describe("project tasks page", () => {
       "标注",
       "审核",
     ]);
-    expect(actions.slice(0, 2).some((button) => button.disabled)).toBe(false);
+    expect(actions[0]?.disabled).toBe(true);
+    expect(actions[1]?.disabled).toBe(false);
     expect(actions.slice(2).every((button) => button.disabled)).toBe(true);
-    actions[0]?.click();
-    expect(infoMessage).toHaveBeenCalledWith("建设中");
+    actions[1]?.click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "project-task-review-detail",
+      params: {
+        projectId: "PJ202609220001",
+        taskId: "project-task-2",
+      },
+    });
+  });
+
+  it("审核驳回后恢复的标注任务可进入三级标注任务详情页", async () => {
+    applyProjectTaskReviewDecision(
+      "PJ202609220001",
+      "project-task-2",
+      "reject",
+    );
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage);
+    app.use(i18n);
+    app.component(
+      "AButton",
+      defineComponent({
+        props: { disabled: Boolean },
+        emits: ["click"],
+        setup(props, { emit, slots }) {
+          return () =>
+            h(
+              "button",
+              {
+                type: "button",
+                disabled: props.disabled,
+                onClick: () => emit("click"),
+              },
+              slots.default?.(),
+            );
+        },
+      }),
+    );
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+
+    const annotationButton = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.trim() === "标注");
+    annotationButton?.click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "project-task-annotation-detail",
+      params: {
+        projectId: "PJ202609220001",
+        taskId: "project-task-1",
+      },
+    });
   });
 
   it("固定生成任务管理到项目任务的完整面包屑", async () => {

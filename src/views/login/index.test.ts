@@ -72,21 +72,16 @@ async function mountAndSubmit(account: string, password = "valid-password") {
   container
     .querySelector("form")
     ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-  await vi.waitFor(() => expect(loginApi).toHaveBeenCalledOnce());
+  await nextTick();
 
   return { container, pinia };
 }
 
-describe("login local design fallback", () => {
-  it("admin 遇到后端角色缺失时进入本地设计会话", async () => {
-    loginApi.mockRejectedValue(new AuthApiError("110004", "Role not found"));
-    const { container, pinia } = await mountAndSubmit("admin");
+describe("login local design session", () => {
+  it("开发环境任意非空账号直接进入本地设计会话且不请求登录接口", async () => {
+    const { container, pinia } = await mountAndSubmit("designer-a");
 
-    expect(loginApi).toHaveBeenCalledWith({
-      loginName: "admin",
-      loginPassword: "valid-password",
-      platform: 1,
-    });
+    expect(loginApi).not.toHaveBeenCalled();
     const store = useUserStore(pinia);
     await vi.waitFor(() => {
       expect(store.user?.loginName).toBe("admin");
@@ -98,40 +93,12 @@ describe("login local design fallback", () => {
     expect(container.textContent).not.toContain("Role not found");
   });
 
-  it.each([
-    [
-      "账号不是精确的小写 admin",
-      "Admin",
-      () => new AuthApiError("110004", "Role not found"),
-      "Role not found",
-    ],
-    [
-      "业务错误码不是 110004",
-      "admin",
-      () => new AuthApiError("110005", "Other login error"),
-      "Other login error",
-    ],
-    [
-      "异常不是 AuthApiError",
-      "admin",
-      () => Object.assign(new Error("Role not found"), { code: "110004" }),
-      "Role not found",
-    ],
-  ])("%s 时不启用本地设计会话", async (_name, account, createError, text) => {
-    loginApi.mockRejectedValue(createError());
-    const { container, pinia } = await mountAndSubmit(account);
-
-    await vi.waitFor(() => expect(container.textContent).toContain(text));
-    expect(useUserStore(pinia).user).toBeNull();
-    expect(routerReplace).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem("local-design-admin-session")).toBeNull();
-  });
-
-  it("生产环境不启用本地设计会话", async () => {
+  it("生产环境继续调用登录接口且不启用本地设计会话", async () => {
     vi.stubEnv("DEV", false);
     loginApi.mockRejectedValue(new AuthApiError("110004", "Role not found"));
     const { container, pinia } = await mountAndSubmit("admin");
 
+    await vi.waitFor(() => expect(loginApi).toHaveBeenCalledOnce());
     await vi.waitFor(() =>
       expect(container.textContent).toContain("Role not found"),
     );
