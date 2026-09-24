@@ -32,11 +32,21 @@ import {
 
 const { t } = useI18n();
 const router = useRouter();
+const tableMode = import.meta.env.DEV ? "client" : "service";
 
 const loading = ref(false);
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
 const annotationTypeNames = shallowRef(new Map<number, string>());
+const localAnnotationTypeNames = new Map<number, string>([
+  [1, "图像"],
+  [2, "点云"],
+  [3, "文本"],
+  [4, "大模型"],
+  [5, "音视频"],
+  [6, "采集"],
+  [7, "大模型"],
+]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ProjectStatistics>({
@@ -46,6 +56,101 @@ const stats = ref<ProjectStatistics>({
   COMPLETED: 0,
   FAILED: 0,
 });
+
+const localProjectMockRows: ProjectListItem[] = [
+  {
+    projectId: 9001,
+    projectCode: "PJ202609230001",
+    projectName: "医学影像项目",
+    projectDesc: "医学影像目标检测任务",
+    annotationTypeId: 1,
+    deadline: "2026-10-08",
+    dataCount: 1200,
+    batchSize: 100,
+    projectStatus: "RUNNING",
+    iterationEnabled: true,
+  },
+  {
+    projectId: 9002,
+    projectCode: "PJ202609230002",
+    projectName: "城市点云项目",
+    projectDesc: "城市道路三维点云标注",
+    annotationTypeId: 2,
+    deadline: "2026-10-12",
+    dataCount: 860,
+    batchSize: 100,
+    projectStatus: "PROCESSING",
+    iterationEnabled: false,
+  },
+  {
+    projectId: 9003,
+    projectCode: "PJ202609230003",
+    projectName: "客服文本项目",
+    projectDesc: "客服对话文本处理任务",
+    annotationTypeId: 3,
+    deadline: "2026-10-15",
+    dataCount: 2400,
+    batchSize: 200,
+    projectStatus: "RUNNING",
+    iterationEnabled: false,
+  },
+  {
+    projectId: 9004,
+    projectCode: "PJ202609230004",
+    projectName: "大模型评测项目",
+    projectDesc: "大模型回答质量评测",
+    annotationTypeId: 4,
+    deadline: "2026-09-18",
+    dataCount: 520,
+    batchSize: 100,
+    projectStatus: "COMPLETED",
+    iterationEnabled: false,
+  },
+  {
+    projectId: 9005,
+    projectCode: "PJ202609230005",
+    projectName: "视频分析项目",
+    projectDesc: "视频内容识别与切分任务",
+    annotationTypeId: 5,
+    deadline: "2026-10-18",
+    dataCount: 760,
+    batchSize: 100,
+    projectStatus: "RUNNING",
+    iterationEnabled: false,
+  },
+  {
+    projectId: 9006,
+    projectCode: "PJ202609230006",
+    projectName: "图片采集项目",
+    projectDesc: "图片数据采集与质量校验",
+    annotationTypeId: 6,
+    deadline: "2026-09-21",
+    dataCount: 430,
+    batchSize: 100,
+    projectStatus: "COMPLETED",
+    iterationEnabled: false,
+  },
+  {
+    projectId: 9007,
+    projectCode: "PJ202609230007",
+    projectName: "智能问答项目",
+    projectDesc: "智能问答数据准备任务",
+    annotationTypeId: 7,
+    deadline: "2026-10-22",
+    dataCount: 680,
+    batchSize: 100,
+    projectStatus: "FAILED",
+    iterationEnabled: true,
+  },
+];
+
+const localProjectMockStats: ProjectStatistics = {
+  total: localProjectMockRows.length,
+  PROCESSING: 1,
+  RUNNING: 3,
+  COMPLETED: 2,
+  FAILED: 1,
+};
 const statusMap = computed<
   Record<ProjectStatus, { label: string; className: string }>
 >(() => ({
@@ -206,6 +311,12 @@ function getIterationStatus(enabled: boolean) {
 
 /** 按当前搜索与分页条件刷新项目列表。 */
 async function loadProjectList() {
+  if (import.meta.env.DEV) {
+    tableData.value = localProjectMockRows.map((item) => ({ ...item }));
+    pagination.total = tableData.value.length;
+    return;
+  }
+
   loading.value = true;
   try {
     const list = await getProjectListApi({
@@ -235,12 +346,29 @@ const selectedIterationEnabled = ref<boolean>();
 // 原始字段用于路由和接口，名称与占位文案仅在列表显示时补充。
 const displayTableData = computed<ProjectDisplayRow[]>(() =>
   sortRecordsByDeadline(
-    tableData.value.map((item) => ({
-      ...item,
-      annotationTypeIdDisplay:
-        annotationTypeNames.value.get(item.annotationTypeId) || "-",
-      projectDescDisplay: item.projectDesc?.trim() || "-",
-    })),
+    tableData.value
+      .filter((item) => {
+        if (!import.meta.env.DEV) return true;
+        const word = keyword.value.trim().toLowerCase();
+        const matchesKeyword =
+          !word ||
+          item.projectName.toLowerCase().includes(word) ||
+          item.projectCode.toLowerCase().includes(word);
+        const matchesStatus =
+          !selectedStatus.value || item.projectStatus === selectedStatus.value;
+        const matchesIteration =
+          selectedIterationEnabled.value === undefined ||
+          item.iterationEnabled === selectedIterationEnabled.value;
+        return matchesKeyword && matchesStatus && matchesIteration;
+      })
+      .map((item) => ({
+        ...item,
+        annotationTypeIdDisplay:
+          annotationTypeNames.value.get(item.annotationTypeId) ||
+          localAnnotationTypeNames.get(item.annotationTypeId) ||
+          "-",
+        projectDescDisplay: item.projectDesc?.trim() || "-",
+      })),
     deadlineSortOrder.value,
     (item) => item.deadline,
   ),
@@ -267,6 +395,11 @@ function sortRecordsByDeadline<T>(
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
+  if (import.meta.env.DEV) {
+    stats.value = { ...localProjectMockStats };
+    return;
+  }
+
   try {
     stats.value = await getProjectStatisticsApi();
   } catch (error) {
@@ -280,6 +413,11 @@ async function loadProjectStatistics() {
 
 /** 一次查询全部标注类型，已停用类型仍用于历史项目展示。 */
 async function loadAnnotationTypeNames(): Promise<void> {
+  if (import.meta.env.DEV) {
+    annotationTypeNames.value = new Map(localAnnotationTypeNames);
+    return;
+  }
+
   try {
     const result = await getAnnotationTypePageApi({
       pageNo: 1,
@@ -309,7 +447,7 @@ async function initializePage() {
 /** 搜索项目名称并回到第一页。 */
 function handleSearch() {
   pagination.current = 1;
-  void loadProjectList();
+  if (!import.meta.env.DEV) void loadProjectList();
 }
 
 /** 将项目名称或项目 ID 复制到剪贴板。 */
@@ -358,6 +496,7 @@ function handleTableFilter(payload: DmTableQuery) {
     nextPage !== pagination.current || nextPageSize !== pagination.pageSize;
   pagination.current = filterChanged ? 1 : nextPage;
   pagination.pageSize = nextPageSize;
+  if (import.meta.env.DEV) return;
   // 仅排序时不重新请求，避免覆盖当前页展示排序。
   if (filterChanged || pageChanged) {
     void loadProjectList();
@@ -452,7 +591,7 @@ onMounted(() => {
         :table-title="t('projectManagement.table.title')"
         :columns="columns"
         :data-source="displayTableData"
-        mode="service"
+        :mode="tableMode"
         :loading="loading"
         :scroll="{ x: 1280 }"
         :pagination="pagination"
@@ -515,6 +654,8 @@ onMounted(() => {
             <Tag :class="getProjectStatus(record).className">{{
               getProjectStatus(record).label
             }}</Tag> </template
+          ><template v-else-if="column.key === 'annotationTypeId'">
+            {{ record.annotationTypeIdDisplay }} </template
           ><template v-else-if="column.key === 'iterationEnabled'">
             <Tag
               :class="getIterationStatus(record.iterationEnabled).className"

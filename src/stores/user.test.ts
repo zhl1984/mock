@@ -166,13 +166,7 @@ describe("user store local design menus", () => {
       store.menus
         .find((menu) => menu.permissionKey === "production-center")
         ?.children.map((menu) => menu.permissionKey),
-    ).toEqual([
-      "project-management",
-      "task-management",
-      "annotation-task",
-      "quality-task",
-      "dataset-management",
-    ]);
+    ).toEqual(["project-management", "task-management", "dataset-management"]);
   });
 
   it("普通账号也能访问完整设计菜单且不会修改接口菜单树", () => {
@@ -183,7 +177,6 @@ describe("user store local design menus", () => {
 
     expect(getLeafPermissionKeys(store.menus).sort()).toEqual(
       [
-        "annotation-task",
         "dataset-management",
         "development-config",
         "executive-dashboard",
@@ -195,7 +188,6 @@ describe("user store local design menus", () => {
         "permission-management",
         "project-management",
         "quality-plan",
-        "quality-task",
         "rule-center",
         "scenario-config",
         "scene-dashboard",

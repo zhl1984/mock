@@ -161,6 +161,162 @@ describe("label template editor", () => {
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(5);
   });
 
+  it("支持属性和关键点属性新增同级、子级并展开收起", async () => {
+    const container = await mountEditor();
+    const attributeAddButtons = container.querySelectorAll<HTMLButtonElement>(
+      ".label-editor-attribute-add",
+    );
+
+    attributeAddButtons[0]!.click();
+    await nextTick();
+    const attributeRows = () =>
+      container.querySelectorAll(
+        "[data-attribute-target='attributes'][data-attribute-row]",
+      );
+    const attributeOptions = () =>
+      container.querySelectorAll(
+        "[data-attribute-target='attributes'][data-attribute-option]",
+      );
+    expect(attributeRows()).toHaveLength(1);
+
+    const attributeRoot = attributeRows()[0]!;
+    attributeRoot
+      .querySelector<HTMLButtonElement>("[data-add-child-attribute]")
+      ?.click();
+    await nextTick();
+    expect(attributeRows()).toHaveLength(1);
+    expect(attributeOptions()).toHaveLength(1);
+
+    attributeRows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-toggle-attribute]")
+      ?.click();
+    await nextTick();
+    expect(attributeRows()).toHaveLength(1);
+    expect(attributeOptions()).toHaveLength(0);
+    attributeRows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-toggle-attribute]")
+      ?.click();
+    await nextTick();
+    expect(attributeOptions()).toHaveLength(1);
+
+    attributeRows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-add-sibling-attribute]")
+      ?.click();
+    await nextTick();
+    expect(attributeRows()).toHaveLength(2);
+
+    attributeAddButtons[1]!.click();
+    await nextTick();
+    const keypointRows = () =>
+      container.querySelectorAll(
+        "[data-attribute-target='keypointAttributes'][data-attribute-row]",
+      );
+    const keypointOptions = () =>
+      container.querySelectorAll(
+        "[data-attribute-target='keypointAttributes'][data-attribute-option]",
+      );
+    expect(keypointRows()).toHaveLength(1);
+    keypointRows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-add-child-attribute]")
+      ?.click();
+    await nextTick();
+    expect(keypointRows()).toHaveLength(1);
+    expect(keypointOptions()).toHaveLength(1);
+  });
+
+  it("全局标签属性支持同级、子级和布尔默认选择", async () => {
+    const container = await mountEditor();
+    container
+      .querySelector<HTMLButtonElement>('[data-global-label-row="headstock"]')
+      ?.click();
+    await nextTick();
+
+    const rows = () =>
+      container.querySelectorAll(
+        "[data-attribute-target='attributes'][data-attribute-row]",
+      );
+    const options = () =>
+      container.querySelectorAll<HTMLElement>(
+        "[data-attribute-target='attributes'][data-attribute-option]",
+      );
+    expect(rows()).toHaveLength(1);
+    expect(
+      [...options()].map((item) =>
+        [...item.querySelectorAll<HTMLInputElement>('input[type="text"]')].map(
+          (input) => input.value,
+        ),
+      ),
+    ).toEqual([
+      ["是", "yes"],
+      ["否", "no"],
+    ]);
+    expect(
+      options()[0]?.querySelector<HTMLInputElement>('input[type="radio"]')
+        ?.checked,
+    ).toBe(true);
+
+    rows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-add-sibling-attribute]")
+      ?.click();
+    await nextTick();
+    expect(rows()).toHaveLength(2);
+
+    rows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-add-child-attribute]")
+      ?.click();
+    await nextTick();
+    expect(options()).toHaveLength(3);
+
+    options()[1]
+      ?.querySelector<HTMLInputElement>('input[type="radio"]')
+      ?.click();
+    await nextTick();
+    expect(
+      options()[1]?.querySelector<HTMLInputElement>('input[type="radio"]')
+        ?.checked,
+    ).toBe(true);
+    expect(
+      options()[0]?.querySelector<HTMLInputElement>('input[type="radio"]')
+        ?.checked,
+    ).toBe(false);
+  });
+
+  it("支持标签和全局标签分组展开收起", async () => {
+    const container = await mountEditor();
+    const labelsSection = container.querySelector<HTMLElement>(
+      '[data-editor-section="labels"]',
+    )!;
+    const globalSection = container.querySelector<HTMLElement>(
+      '[data-editor-section="global"]',
+    )!;
+
+    labelsSection
+      .querySelector<HTMLButtonElement>("[data-section-toggle]")
+      ?.click();
+    await nextTick();
+    expect(labelsSection.querySelectorAll("[data-label-row]")).toHaveLength(0);
+    labelsSection
+      .querySelector<HTMLButtonElement>("[data-section-toggle]")
+      ?.click();
+    await nextTick();
+    expect(labelsSection.querySelectorAll("[data-label-row]")).toHaveLength(4);
+
+    globalSection
+      .querySelector<HTMLButtonElement>("[data-section-toggle]")
+      ?.click();
+    await nextTick();
+    expect(
+      globalSection.querySelectorAll("[data-global-label-row]"),
+    ).toHaveLength(0);
+    globalSection
+      .querySelector<HTMLButtonElement>("[data-section-toggle]")
+      ?.click();
+    await nextTick();
+    expect(
+      globalSection.querySelectorAll("[data-global-label-row]"),
+    ).toHaveLength(1);
+  });
+
   it("切换 JSON 模式、全局标签和高级约束", async () => {
     const container = await mountEditor();
 

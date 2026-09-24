@@ -80,18 +80,6 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
-        menuName: "标注任务",
-        menuType: 2,
-        permissionKey: "annotation-task",
-        children: [],
-      },
-      {
-        menuName: "质检任务",
-        menuType: 2,
-        permissionKey: "quality-task",
-        children: [],
-      },
-      {
         menuName: "数据集管理",
         menuType: 2,
         permissionKey: "dataset-management",
@@ -177,15 +165,15 @@ let nextMenuId = 1;
  * 平台侧边菜单树：由原始数据派生，节点 id 唯一，根节点 parentId 为 0。
  * 使用前序映射（deepMap2），父节点 id 生成后再映射子节点，子节点可直接引用。
  */
-export const MENU_TREE: MenuTreeNode[] = deepMap2<MenuTreeSourceNode, MenuTreeNode>(
-  MENU_TREE_SOURCE,
-  (node, _index, parent) => {
-    // children 实际由 deepMap2 统一用映射后的子树覆盖，此处仅需满足返回类型。
-    return {
-      ...node,
-      id: nextMenuId++,
-      parentId: parent ? parent.id : 0,
-      children: [] as MenuTreeNode[],
-    };
-  },
-) as MenuTreeNode[];
+export const MENU_TREE: MenuTreeNode[] = deepMap2<
+  MenuTreeSourceNode,
+  MenuTreeNode
+>(MENU_TREE_SOURCE, (node, _index, parent) => {
+  // children 实际由 deepMap2 统一用映射后的子树覆盖，此处仅需满足返回类型。
+  return {
+    ...node,
+    id: nextMenuId++,
+    parentId: parent ? parent.id : 0,
+    children: [] as MenuTreeNode[],
+  };
+}) as MenuTreeNode[];

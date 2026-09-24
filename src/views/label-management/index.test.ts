@@ -227,17 +227,15 @@ describe("label template list", () => {
     ).toBe(true);
   });
 
-  it("查看和编辑进入二级页面，新增在当前列表打开弹窗", async () => {
+  it("编辑进入二级页面，新增在当前列表打开弹窗且不展示查看操作", async () => {
     const container = mountPage();
     const buttons = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ];
 
-    buttons.find((button) => button.textContent?.trim() === "查看")?.click();
-    expect(routerPush).toHaveBeenLastCalledWith({
-      name: "label-management-detail",
-      params: { id: "0001" },
-    });
+    expect(
+      buttons.some((button) => button.textContent?.trim() === "查看"),
+    ).toBe(false);
 
     buttons.find((button) => button.textContent?.trim() === "编辑")?.click();
     expect(routerPush).toHaveBeenLastCalledWith({
@@ -250,7 +248,7 @@ describe("label template list", () => {
       ?.click();
     await nextTick();
     expect(document.body.querySelector(".ant-modal")).not.toBeNull();
-    expect(routerPush).toHaveBeenCalledTimes(2);
+    expect(routerPush).toHaveBeenCalledTimes(1);
   });
 
   it("弹窗提交后生成模版并追加到列表", async () => {

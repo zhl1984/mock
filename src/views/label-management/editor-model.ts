@@ -3,11 +3,19 @@ import { getLabelTemplateMock } from "./mock-data";
 export type LabelAttributeType = "single" | "multiple" | "input";
 export type ConstraintMode = "standard" | "range";
 
+export type LabelEditorAttributeOption = {
+  id: string;
+  displayName: string;
+  exportName: string;
+  isDefault: boolean;
+};
+
 export type LabelEditorAttribute = {
   id: string;
   displayName: string;
   exportName: string;
   type: LabelAttributeType;
+  children: LabelEditorAttributeOption[];
 };
 
 export type LabelEditorItem = {
@@ -77,6 +85,20 @@ function vehicleEditor(): LabelTemplateEditorData {
             displayName: "是否是车头",
             exportName: "headstock",
             type: "single",
+            children: [
+              {
+                id: "headstock-yes",
+                displayName: "是",
+                exportName: "yes",
+                isDefault: true,
+              },
+              {
+                id: "headstock-no",
+                displayName: "否",
+                exportName: "no",
+                isDefault: false,
+              },
+            ],
           },
         ],
       },
@@ -108,6 +130,21 @@ function isEditorData(value: unknown): value is LabelTemplateEditorData {
   );
 }
 
+/** 为旧会话草稿补齐属性子级数组，避免升级后读取历史数据时报错。 */
+function normalizeEditorData(
+  data: LabelTemplateEditorData,
+): LabelTemplateEditorData {
+  const cloned = cloneEditorData(data);
+  [...cloned.labels, ...cloned.globalLabels].forEach((item) => {
+    [...item.attributes, ...item.keypointAttributes].forEach((attribute) => {
+      attribute.children = Array.isArray(attribute.children)
+        ? attribute.children
+        : [];
+    });
+  });
+  return cloned;
+}
+
 export function getLabelTemplateEditorData(
   templateId: string,
 ): LabelTemplateEditorData {
@@ -115,7 +152,7 @@ export function getLabelTemplateEditorData(
     const saved = JSON.parse(
       sessionStorage.getItem(`${EDITOR_STORAGE_PREFIX}${templateId}`) ?? "null",
     ) as unknown;
-    if (isEditorData(saved)) return cloneEditorData(saved);
+    if (isEditorData(saved)) return normalizeEditorData(saved);
   } catch {
     // 本地草稿损坏时恢复默认编辑数据。
   }
@@ -137,7 +174,7 @@ export function parseLabelTemplateEditorJson(
 ): LabelTemplateEditorData | null {
   try {
     const data = JSON.parse(text) as unknown;
-    return isEditorData(data) ? cloneEditorData(data) : null;
+    return isEditorData(data) ? normalizeEditorData(data) : null;
   } catch {
     return null;
   }

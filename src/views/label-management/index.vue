@@ -94,7 +94,7 @@ const columns = computed<DmTableColumn<LabelTemplateMock>[]>(() => [
     title: t("labelManagement.templateList.columns.description"),
     dataIndex: "description",
     key: "description",
-    width: 260,
+    width: 220,
     ellipsis: true,
   },
   {
@@ -112,13 +112,6 @@ function getCategoryText(record: LabelTemplateMock): string {
 
 function goCreate(): void {
   createModalOpen.value = true;
-}
-
-function goView(record: LabelTemplateMock): void {
-  void router.push({
-    name: "label-management-detail",
-    params: { id: record.id },
-  });
 }
 
 function goEdit(record: LabelTemplateMock): void {
@@ -207,9 +200,6 @@ function handleDelete(record: LabelTemplateMock): void {
         </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
-            <a-button type="link" size="small" @click="goView(record)">
-              {{ t("labelManagement.templateList.actions.view") }}
-            </a-button>
             <a-button type="link" size="small" @click="goEdit(record)">
               {{ t("labelManagement.templateList.actions.edit") }}
             </a-button>

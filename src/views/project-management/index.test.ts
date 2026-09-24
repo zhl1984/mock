@@ -110,6 +110,8 @@ describe("ProjectManagement", () => {
     clipboardWriteText.mockResolvedValue(undefined);
     deleteProjectApi.mockReset();
     errorMessage.mockReset();
+    getProjectListApi.mockReset();
+    getProjectStatisticsApi.mockReset();
     getProjectListApi.mockResolvedValue({
       pageNo: 1,
       pageSize: 10,
@@ -131,9 +133,13 @@ describe("ProjectManagement", () => {
       value: { writeText: clipboardWriteText },
     });
   });
-  afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
+  afterEach(() => {
+    mountedApps.splice(0).forEach((unmount) => unmount());
+    vi.unstubAllEnvs();
+  });
 
   it("loads statistics once while pagination only refreshes the project list", async () => {
+    vi.stubEnv("DEV", false);
     const container = document.createElement("div");
     const app = createApp(ProjectManagement);
     app.use(i18n);
@@ -153,6 +159,64 @@ describe("ProjectManagement", () => {
       pageNo: 2,
       pageSize: 20,
     });
+  });
+
+  it("开发环境直接展示本地项目 Mock 且不调用查询接口", async () => {
+    const container = document.createElement("div");
+    const app = createApp(ProjectManagement);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    await Promise.resolve();
+    await nextTick();
+
+    expect(getProjectListApi).not.toHaveBeenCalled();
+    expect(getProjectStatisticsApi).not.toHaveBeenCalled();
+
+    expect(container.querySelector(".project-codes")?.textContent).toContain(
+      "PJ202609230001",
+    );
+    expect(container.textContent).toContain("医学影像项目");
+    expect(
+      container.querySelector(".project-codes")?.textContent?.split(","),
+    ).toHaveLength(7);
+    expect(container.textContent).toContain("城市点云项目");
+    expect(container.textContent).toContain("客服文本项目");
+    expect(container.textContent).toContain("大模型评测项目");
+    expect(container.textContent).toContain("视频分析项目");
+    expect(container.textContent).toContain("图片采集项目");
+    expect(container.textContent).toContain("智能问答项目");
+    expect(container.textContent).toContain("图像");
+    expect(container.textContent).toContain("点云");
+    expect(container.textContent).toContain("文本");
+    expect(container.textContent).toContain("大模型");
+    expect(container.textContent).toContain("音视频");
+    expect(container.textContent).toContain("采集");
+    expect(container.textContent).toContain("系统处理中");
+    expect(container.textContent).toContain("进行中");
+    expect(container.textContent).toContain("已完成");
+    expect(container.textContent).toContain("异常");
+  });
+
+  it("开发环境统计卡片始终基于本地项目 Mock 数据", async () => {
+    const container = document.createElement("div");
+    const app = createApp(ProjectManagement);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    await Promise.resolve();
+    await nextTick();
+
+    expect(
+      container.querySelector(".project-codes")?.textContent?.split(","),
+    ).toHaveLength(7);
+    expect(container.textContent).toContain("全部项目7");
+    expect(container.textContent).toContain("系统处理中1");
+    expect(container.textContent).toContain("进行中3");
+    expect(container.textContent).toContain("已完成2");
+    expect(container.textContent).toContain("异常1");
   });
 
   it("deletes a project locally in development without calling the API", async () => {
@@ -202,30 +266,12 @@ describe("ProjectManagement", () => {
     await nextTick();
 
     expect(deleteProjectApi).not.toHaveBeenCalled();
-    expect(container.querySelector(".project-codes")?.textContent).toBe("");
+    expect(
+      container.querySelector(".project-codes")?.textContent?.split(","),
+    ).toHaveLength(6);
   });
 
   it("copies the project name and project ID from their list cells", async () => {
-    getProjectListApi.mockResolvedValue({
-      pageNo: 1,
-      pageSize: 10,
-      total: 1,
-      list: [
-        {
-          projectId: 1,
-          projectCode: "PJ202609210001",
-          projectName: "医学影像项目",
-          projectDesc: null,
-          annotationTypeId: 1,
-          deadline: "2026-09-30",
-          dataCount: 0,
-          batchSize: 1,
-          projectStatus: "PROCESSING",
-          iterationEnabled: false,
-        },
-      ],
-    });
-
     const container = document.createElement("div");
     const app = createApp(ProjectManagement);
     app.use(i18n);
@@ -256,7 +302,7 @@ describe("ProjectManagement", () => {
     const copyButtons = container.querySelectorAll<HTMLButtonElement>(
       ".project-copy-button",
     );
-    expect(copyButtons).toHaveLength(2);
+    expect(copyButtons).toHaveLength(14);
     copyButtons[0]?.click();
     await Promise.resolve();
     expect(clipboardWriteText).toHaveBeenCalledWith("医学影像项目");
@@ -264,31 +310,11 @@ describe("ProjectManagement", () => {
 
     copyButtons[1]?.click();
     await Promise.resolve();
-    expect(clipboardWriteText).toHaveBeenLastCalledWith("PJ202609210001");
+    expect(clipboardWriteText).toHaveBeenLastCalledWith("PJ202609230001");
     expect(successMessage).toHaveBeenCalledTimes(2);
   });
 
   it("提供详情、任务和删除操作，任务操作进入对应项目任务页", async () => {
-    getProjectListApi.mockResolvedValue({
-      pageNo: 1,
-      pageSize: 10,
-      total: 1,
-      list: [
-        {
-          projectId: 1,
-          projectCode: "PJ202609210001",
-          projectName: "医学影像项目",
-          projectDesc: null,
-          annotationTypeId: 1,
-          deadline: "2026-09-30",
-          dataCount: 0,
-          batchSize: 1,
-          projectStatus: "PROCESSING",
-          iterationEnabled: false,
-        },
-      ],
-    });
-
     const container = document.createElement("div");
     const app = createApp(ProjectManagement);
     app.use(i18n);
@@ -301,22 +327,20 @@ describe("ProjectManagement", () => {
     const actionButtons = [
       ...container.querySelectorAll<HTMLButtonElement>(".table-actions button"),
     ];
-    expect(actionButtons.map((button) => button.textContent?.trim())).toEqual([
-      "详情",
-      "任务",
-      "删除",
-    ]);
+    expect(
+      actionButtons.slice(0, 3).map((button) => button.textContent?.trim()),
+    ).toEqual(["详情", "任务", "删除"]);
 
     actionButtons[0]?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-detail",
-      params: { id: "PJ202609210001" },
+      params: { id: "PJ202609230001" },
     });
 
     actionButtons[1]?.click();
     expect(routerPush).toHaveBeenLastCalledWith({
       name: "project-management-tasks",
-      params: { id: "PJ202609210001" },
+      params: { id: "PJ202609230001" },
     });
   });
 
@@ -359,10 +383,7 @@ describe("ProjectManagement", () => {
     await nextTick();
     await Promise.resolve();
 
-    expect(getProjectListApi).toHaveBeenLastCalledWith({
-      keyword: "PJ202609210001",
-      pageNo: 1,
-      pageSize: 10,
-    });
+    expect(getProjectListApi).not.toHaveBeenCalled();
+    expect(container.querySelector(".project-codes")?.textContent).toBe("");
   });
 });

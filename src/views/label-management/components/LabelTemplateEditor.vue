@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import {
+  BranchesOutlined,
   CopyOutlined,
   DeleteOutlined,
   PlusOutlined,
+  RightOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 
@@ -14,6 +16,8 @@ import {
   saveLabelTemplateEditorData,
   type ConstraintMode,
   type LabelAttributeType,
+  type LabelEditorAttribute,
+  type LabelEditorAttributeOption,
   type LabelEditorItem,
 } from "../editor-model";
 import { updateLabelTemplateMock } from "../mock-data";
@@ -34,6 +38,10 @@ const selectedId = ref(
     "",
 );
 const newLabelKind = ref<"label" | "global" | null>(null);
+const labelsExpanded = ref(true);
+const globalLabelsExpanded = ref(true);
+const collapsedAttributeIds = ref(new Set<string>());
+let attributeSequence = 0;
 const newLabel = reactive({
   displayName: "",
   exportName: "",
@@ -147,25 +155,117 @@ function deleteItem(kind: "label" | "global", id: string): void {
   }
 }
 
-function addAttribute(target: "attributes" | "keypointAttributes"): void {
-  if (!selectedItem.value) return;
-  const index = selectedItem.value[target].length + 1;
-  selectedItem.value[target].push({
-    id: `${target}-${Date.now()}-${index}`,
+type AttributeTarget = "attributes" | "keypointAttributes";
+
+/** 创建空属性并生成当前草稿内唯一标识。 */
+function createEmptyAttribute(target: AttributeTarget): LabelEditorAttribute {
+  attributeSequence += 1;
+  return {
+    id: `${target}-${Date.now()}-${attributeSequence}`,
     displayName: "",
     exportName: "",
     type: "single",
+    children: [],
+  };
+}
+
+/** 创建空的属性子级选项，默认不选中。 */
+function createEmptyAttributeOption(
+  target: AttributeTarget,
+): LabelEditorAttributeOption {
+  attributeSequence += 1;
+  return {
+    id: `${target}-option-${Date.now()}-${attributeSequence}`,
+    displayName: "",
+    exportName: "",
+    isDefault: false,
+  };
+}
+
+/** 在当前属性列表末尾新增一条根属性。 */
+function addAttribute(target: AttributeTarget): void {
+  if (!selectedItem.value) return;
+  selectedItem.value[target].push(createEmptyAttribute(target));
+}
+
+/** 在指定属性后插入一条同级属性，保持顺序新增。 */
+function addSiblingAttribute(target: AttributeTarget, id: string): void {
+  if (!selectedItem.value) return;
+  const attributes = selectedItem.value[target];
+  const index = attributes.findIndex((attribute) => attribute.id === id);
+  if (index >= 0) attributes.splice(index + 1, 0, createEmptyAttribute(target));
+}
+
+/** 为指定属性追加子级选项并自动展开该属性。 */
+function addChildAttribute(target: AttributeTarget, id: string): void {
+  if (!selectedItem.value) return;
+  const attribute = selectedItem.value[target].find((item) => item.id === id);
+  if (!attribute) return;
+  attribute.children ??= [];
+  attribute.children.push(createEmptyAttributeOption(target));
+  collapsedAttributeIds.value = new Set(
+    [...collapsedAttributeIds.value].filter(
+      (attributeId) => attributeId !== id,
+    ),
+  );
+}
+
+/** 切换属性子级选项的展开状态，不改写草稿数据。 */
+function toggleAttribute(id: string): void {
+  const next = new Set(collapsedAttributeIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  collapsedAttributeIds.value = next;
+}
+
+/** 删除属性及其子级选项。 */
+function deleteAttribute(target: AttributeTarget, id: string): void {
+  if (!selectedItem.value) return;
+  selectedItem.value[target] = selectedItem.value[target].filter(
+    (attribute) => attribute.id !== id,
+  );
+  collapsedAttributeIds.value = new Set(
+    [...collapsedAttributeIds.value].filter(
+      (attributeId) => attributeId !== id,
+    ),
+  );
+}
+
+/** 删除指定属性下的一条子级选项。 */
+function deleteAttributeOption(
+  target: AttributeTarget,
+  attributeId: string,
+  optionId: string,
+): void {
+  if (!selectedItem.value) return;
+  const attribute = selectedItem.value[target].find(
+    (item) => item.id === attributeId,
+  );
+  if (!attribute) return;
+  attribute.children = attribute.children.filter(
+    (option) => option.id !== optionId,
+  );
+}
+
+/** 设置属性的唯一默认选项，并取消同级其他默认值。 */
+function setDefaultAttributeOption(
+  target: AttributeTarget,
+  attributeId: string,
+  optionId: string,
+): void {
+  if (!selectedItem.value) return;
+  const attribute = selectedItem.value[target].find(
+    (item) => item.id === attributeId,
+  );
+  attribute?.children.forEach((option) => {
+    option.isDefault = option.id === optionId;
   });
 }
 
-function deleteAttribute(
-  target: "attributes" | "keypointAttributes",
-  id: string,
-): void {
-  if (!selectedItem.value) return;
-  selectedItem.value[target] = selectedItem.value[target].filter(
-    (item) => item.id !== id,
-  );
+/** 切换左侧标签或全局标签分组的展开状态。 */
+function toggleSection(section: "labels" | "global"): void {
+  if (section === "labels") labelsExpanded.value = !labelsExpanded.value;
+  else globalLabelsExpanded.value = !globalLabelsExpanded.value;
 }
 
 function switchMode(mode: "visual" | "json"): void {
@@ -248,10 +348,20 @@ function attributeTypeName(value: LabelAttributeType): string {
       <aside class="label-editor-sidebar">
         <section data-editor-section="labels" class="label-editor-tree-section">
           <div class="label-editor-tree-heading">
+            <button
+              type="button"
+              class="label-editor-section-toggle"
+              data-section-toggle
+              :aria-expanded="labelsExpanded"
+              title="展开或收起标签"
+              @click="toggleSection('labels')"
+            >
+              <RightOutlined :class="{ 'is-expanded': labelsExpanded }" />
+            </button>
             <strong>标签 ({{ draft.labels.length }})</strong>
             <span>对标注结果进行分类与描述</span>
           </div>
-          <div class="label-editor-tree-list">
+          <div v-if="labelsExpanded" class="label-editor-tree-list">
             <button
               v-for="item in draft.labels"
               :key="item.id"
@@ -291,49 +401,61 @@ function attributeTypeName(value: LabelAttributeType): string {
               </span>
             </button>
           </div>
-          <div
-            v-if="newLabelKind === 'label'"
-            class="label-editor-new-row"
-            data-new-label="label"
-          >
-            <input v-model="newLabel.color" type="color" title="标签颜色" />
-            <a-input
-              v-model:value="newLabel.displayName"
-              placeholder="标签显示名称"
-            />
-            <a-input
-              v-model:value="newLabel.exportName"
-              placeholder="标签导出名称"
-            />
-            <a-select v-model:value="newLabel.tool" :options="toolOptions" />
-            <a-button
-              type="primary"
-              :disabled="
-                !newLabel.displayName.trim() || !newLabel.exportName.trim()
-              "
-              @click="confirmNewLabel('label')"
-              >添加</a-button
+          <template v-if="labelsExpanded">
+            <div
+              v-if="newLabelKind === 'label'"
+              class="label-editor-new-row"
+              data-new-label="label"
             >
-            <a-button type="text" title="取消新增" @click="closeNewLabel"
-              ><DeleteOutlined
-            /></a-button>
-          </div>
-          <a-button
-            v-else
-            block
-            class="label-editor-add-button"
-            @click="openNewLabel('label')"
-          >
-            <PlusOutlined /> 新增标签
-          </a-button>
+              <input v-model="newLabel.color" type="color" title="标签颜色" />
+              <a-input
+                v-model:value="newLabel.displayName"
+                placeholder="标签显示名称"
+              />
+              <a-input
+                v-model:value="newLabel.exportName"
+                placeholder="标签导出名称"
+              />
+              <a-select v-model:value="newLabel.tool" :options="toolOptions" />
+              <a-button
+                type="primary"
+                :disabled="
+                  !newLabel.displayName.trim() || !newLabel.exportName.trim()
+                "
+                @click="confirmNewLabel('label')"
+                >添加</a-button
+              >
+              <a-button type="text" title="取消新增" @click="closeNewLabel"
+                ><DeleteOutlined
+              /></a-button>
+            </div>
+            <a-button
+              v-else
+              block
+              class="label-editor-add-button"
+              @click="openNewLabel('label')"
+            >
+              <PlusOutlined /> 新增标签
+            </a-button>
+          </template>
         </section>
 
         <section data-editor-section="global" class="label-editor-tree-section">
           <div class="label-editor-tree-heading">
+            <button
+              type="button"
+              class="label-editor-section-toggle"
+              data-section-toggle
+              :aria-expanded="globalLabelsExpanded"
+              title="展开或收起全局标签"
+              @click="toggleSection('global')"
+            >
+              <RightOutlined :class="{ 'is-expanded': globalLabelsExpanded }" />
+            </button>
             <strong>全局标签</strong>
             <span>对整个资源进行分类与描述</span>
           </div>
-          <div class="label-editor-tree-list">
+          <div v-if="globalLabelsExpanded" class="label-editor-tree-list">
             <div v-for="item in draft.globalLabels" :key="item.id">
               <button
                 type="button"
@@ -367,49 +489,66 @@ function attributeTypeName(value: LabelAttributeType): string {
                   /></a-button>
                 </span>
               </button>
-              <div
+              <template
                 v-for="attribute in item.attributes"
                 :key="attribute.id"
-                class="label-editor-tree-attribute"
               >
-                {{ attribute.displayName }} {{ attribute.exportName }}
-                {{ attributeTypeName(attribute.type) }}
-              </div>
+                <div class="label-editor-tree-attribute">
+                  <RightOutlined
+                    :class="{
+                      'is-expanded': !collapsedAttributeIds.has(attribute.id),
+                    }"
+                  />
+                  {{ attribute.displayName }} {{ attribute.exportName }}
+                  {{ attributeTypeName(attribute.type) }}
+                </div>
+                <div
+                  v-for="option in collapsedAttributeIds.has(attribute.id)
+                    ? []
+                    : attribute.children"
+                  :key="option.id"
+                  class="label-editor-tree-option"
+                >
+                  {{ option.displayName }} {{ option.exportName }}
+                </div>
+              </template>
             </div>
           </div>
-          <div
-            v-if="newLabelKind === 'global'"
-            class="label-editor-new-row is-global"
-            data-new-label="global"
-          >
-            <a-input
-              v-model:value="newLabel.displayName"
-              placeholder="标签显示名称"
-            />
-            <a-input
-              v-model:value="newLabel.exportName"
-              placeholder="标签导出名称"
-            />
-            <a-button
-              type="primary"
-              :disabled="
-                !newLabel.displayName.trim() || !newLabel.exportName.trim()
-              "
-              @click="confirmNewLabel('global')"
-              >添加</a-button
+          <template v-if="globalLabelsExpanded">
+            <div
+              v-if="newLabelKind === 'global'"
+              class="label-editor-new-row is-global"
+              data-new-label="global"
             >
-            <a-button type="text" title="取消新增" @click="closeNewLabel"
-              ><DeleteOutlined
-            /></a-button>
-          </div>
-          <a-button
-            v-else
-            block
-            class="label-editor-add-button"
-            @click="openNewLabel('global')"
-          >
-            <PlusOutlined /> 新增标签
-          </a-button>
+              <a-input
+                v-model:value="newLabel.displayName"
+                placeholder="标签显示名称"
+              />
+              <a-input
+                v-model:value="newLabel.exportName"
+                placeholder="标签导出名称"
+              />
+              <a-button
+                type="primary"
+                :disabled="
+                  !newLabel.displayName.trim() || !newLabel.exportName.trim()
+                "
+                @click="confirmNewLabel('global')"
+                >添加</a-button
+              >
+              <a-button type="text" title="取消新增" @click="closeNewLabel"
+                ><DeleteOutlined
+              /></a-button>
+            </div>
+            <a-button
+              v-else
+              block
+              class="label-editor-add-button"
+              @click="openNewLabel('global')"
+            >
+              <PlusOutlined /> 新增标签
+            </a-button>
+          </template>
         </section>
       </aside>
 
@@ -454,30 +593,108 @@ function attributeTypeName(value: LabelAttributeType): string {
               }}</small>
             </h2>
             <div class="label-editor-attribute-list">
-              <div
+              <template
                 v-for="attribute in selectedItem.attributes"
                 :key="attribute.id"
-                class="label-editor-attribute-row"
               >
-                <a-input
-                  v-model:value="attribute.displayName"
-                  placeholder="属性显示名称"
-                />
-                <a-input
-                  v-model:value="attribute.exportName"
-                  placeholder="属性导出名称"
-                />
-                <a-select
-                  v-model:value="attribute.type"
-                  :options="attributeTypeOptions"
-                />
-                <a-button
-                  type="text"
-                  danger
-                  @click="deleteAttribute('attributes', attribute.id)"
-                  ><DeleteOutlined
-                /></a-button>
-              </div>
+                <div
+                  class="label-editor-attribute-row"
+                  data-attribute-target="attributes"
+                  data-attribute-row
+                >
+                  <a-button
+                    type="text"
+                    class="label-editor-attribute-toggle"
+                    data-toggle-attribute
+                    title="展开或收起子级"
+                    @click="toggleAttribute(attribute.id)"
+                  >
+                    <RightOutlined
+                      :class="{
+                        'is-expanded': !collapsedAttributeIds.has(attribute.id),
+                      }"
+                    />
+                  </a-button>
+                  <a-input
+                    v-model:value="attribute.displayName"
+                    placeholder="属性显示名称"
+                  />
+                  <a-input
+                    v-model:value="attribute.exportName"
+                    placeholder="属性导出名称"
+                  />
+                  <a-select
+                    v-model:value="attribute.type"
+                    :options="attributeTypeOptions"
+                  />
+                  <div class="label-editor-attribute-actions">
+                    <a-button
+                      type="text"
+                      data-add-sibling-attribute
+                      title="新增同级属性"
+                      @click="addSiblingAttribute('attributes', attribute.id)"
+                      ><PlusOutlined
+                    /></a-button>
+                    <a-button
+                      type="text"
+                      data-add-child-attribute
+                      title="新增子级选项"
+                      @click="addChildAttribute('attributes', attribute.id)"
+                      ><BranchesOutlined
+                    /></a-button>
+                    <a-button
+                      type="text"
+                      danger
+                      title="删除属性"
+                      @click="deleteAttribute('attributes', attribute.id)"
+                      ><DeleteOutlined
+                    /></a-button>
+                  </div>
+                </div>
+                <div
+                  v-for="option in collapsedAttributeIds.has(attribute.id)
+                    ? []
+                    : attribute.children"
+                  :key="option.id"
+                  class="label-editor-attribute-option"
+                  data-attribute-target="attributes"
+                  data-attribute-option
+                >
+                  <span class="label-editor-option-indent" />
+                  <a-input
+                    v-model:value="option.displayName"
+                    placeholder="选项显示名称"
+                  />
+                  <a-input
+                    v-model:value="option.exportName"
+                    placeholder="选项导出名称"
+                  />
+                  <a-radio
+                    :checked="option.isDefault"
+                    @change="
+                      setDefaultAttributeOption(
+                        'attributes',
+                        attribute.id,
+                        option.id,
+                      )
+                    "
+                    >默认</a-radio
+                  >
+                  <a-button
+                    type="text"
+                    danger
+                    title="删除子级选项"
+                    @click="
+                      deleteAttributeOption(
+                        'attributes',
+                        attribute.id,
+                        option.id,
+                      )
+                    "
+                    ><DeleteOutlined
+                  /></a-button>
+                </div>
+              </template>
             </div>
             <a-button
               dashed
@@ -492,30 +709,114 @@ function attributeTypeName(value: LabelAttributeType): string {
               关键点属性信息 <small>对点进行分类与更详细的属性描述</small>
             </h2>
             <div class="label-editor-attribute-list">
-              <div
+              <template
                 v-for="attribute in selectedItem.keypointAttributes"
                 :key="attribute.id"
-                class="label-editor-attribute-row"
               >
-                <a-input
-                  v-model:value="attribute.displayName"
-                  placeholder="属性显示名称"
-                />
-                <a-input
-                  v-model:value="attribute.exportName"
-                  placeholder="属性导出名称"
-                />
-                <a-select
-                  v-model:value="attribute.type"
-                  :options="attributeTypeOptions"
-                />
-                <a-button
-                  type="text"
-                  danger
-                  @click="deleteAttribute('keypointAttributes', attribute.id)"
-                  ><DeleteOutlined
-                /></a-button>
-              </div>
+                <div
+                  class="label-editor-attribute-row"
+                  data-attribute-target="keypointAttributes"
+                  data-attribute-row
+                >
+                  <a-button
+                    type="text"
+                    class="label-editor-attribute-toggle"
+                    data-toggle-attribute
+                    title="展开或收起子级"
+                    @click="toggleAttribute(attribute.id)"
+                  >
+                    <RightOutlined
+                      :class="{
+                        'is-expanded': !collapsedAttributeIds.has(attribute.id),
+                      }"
+                    />
+                  </a-button>
+                  <a-input
+                    v-model:value="attribute.displayName"
+                    placeholder="属性显示名称"
+                  />
+                  <a-input
+                    v-model:value="attribute.exportName"
+                    placeholder="属性导出名称"
+                  />
+                  <a-select
+                    v-model:value="attribute.type"
+                    :options="attributeTypeOptions"
+                  />
+                  <div class="label-editor-attribute-actions">
+                    <a-button
+                      type="text"
+                      data-add-sibling-attribute
+                      title="新增同级属性"
+                      @click="
+                        addSiblingAttribute('keypointAttributes', attribute.id)
+                      "
+                      ><PlusOutlined
+                    /></a-button>
+                    <a-button
+                      type="text"
+                      data-add-child-attribute
+                      title="新增子级选项"
+                      @click="
+                        addChildAttribute('keypointAttributes', attribute.id)
+                      "
+                      ><BranchesOutlined
+                    /></a-button>
+                    <a-button
+                      type="text"
+                      danger
+                      title="删除属性"
+                      @click="
+                        deleteAttribute('keypointAttributes', attribute.id)
+                      "
+                      ><DeleteOutlined
+                    /></a-button>
+                  </div>
+                </div>
+                <div
+                  v-for="option in collapsedAttributeIds.has(attribute.id)
+                    ? []
+                    : attribute.children"
+                  :key="option.id"
+                  class="label-editor-attribute-option"
+                  data-attribute-target="keypointAttributes"
+                  data-attribute-option
+                >
+                  <span class="label-editor-option-indent" />
+                  <a-input
+                    v-model:value="option.displayName"
+                    placeholder="选项显示名称"
+                  />
+                  <a-input
+                    v-model:value="option.exportName"
+                    placeholder="选项导出名称"
+                  />
+                  <a-radio
+                    :checked="option.isDefault"
+                    @change="
+                      setDefaultAttributeOption(
+                        'keypointAttributes',
+                        attribute.id,
+                        option.id,
+                      )
+                    "
+                    >默认</a-radio
+                  >
+                  <a-button
+                    type="text"
+                    danger
+                    title="删除子级选项"
+                    @click="
+                      deleteAttributeOption(
+                        'keypointAttributes',
+                        attribute.id,
+                        option.id,
+                      )
+                    "
+                    ><DeleteOutlined
+                  /></a-button>
+                </div>
+              </template>
             </div>
             <a-button
               dashed
@@ -664,9 +965,28 @@ function attributeTypeName(value: LabelAttributeType): string {
 }
 .label-editor-tree-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+}
+.label-editor-section-toggle {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dm-text-2);
+  cursor: pointer;
+  place-items: center;
+}
+.label-editor-section-toggle :deep(.anticon),
+.label-editor-attribute-toggle :deep(.anticon) {
+  transition: transform 0.18s ease;
+}
+.label-editor-section-toggle :deep(.anticon.is-expanded),
+.label-editor-attribute-toggle :deep(.anticon.is-expanded) {
+  transform: rotate(90deg);
 }
 .label-editor-tree-heading strong {
   font-size: 16px;
@@ -712,9 +1032,24 @@ function attributeTypeName(value: LabelAttributeType): string {
   display: flex;
 }
 .label-editor-tree-attribute {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: 42px;
   padding: 8px;
   color: var(--dm-text-2);
+  font-size: 13px;
+}
+.label-editor-tree-attribute :deep(.anticon) {
+  transition: transform 0.18s ease;
+}
+.label-editor-tree-attribute :deep(.anticon.is-expanded) {
+  transform: rotate(90deg);
+}
+.label-editor-tree-option {
+  margin-left: 76px;
+  padding: 7px 8px;
+  color: var(--dm-text-3);
   font-size: 13px;
 }
 .label-editor-add-button {
@@ -796,8 +1131,35 @@ function attributeTypeName(value: LabelAttributeType): string {
 }
 .label-editor-attribute-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) 130px 36px;
+  grid-template-columns:
+    28px minmax(140px, 1fr) minmax(140px, 1fr) 130px
+    auto;
+  align-items: center;
   gap: 10px;
+}
+.label-editor-attribute-option {
+  display: grid;
+  grid-template-columns:
+    52px minmax(140px, 1fr) minmax(140px, 1fr) 130px
+    32px;
+  align-items: center;
+  gap: 10px;
+}
+.label-editor-option-indent {
+  height: 1px;
+}
+.label-editor-attribute-toggle {
+  width: 28px;
+  height: 32px;
+  padding: 0;
+}
+.label-editor-attribute-actions {
+  display: flex;
+  align-items: center;
+}
+.label-editor-attribute-actions :deep(.ant-btn) {
+  width: 32px;
+  padding: 0;
 }
 .label-editor-attribute-add {
   width: 66.6667%;
@@ -872,8 +1234,12 @@ function attributeTypeName(value: LabelAttributeType): string {
   .label-editor-constraints {
     grid-template-columns: 1fr;
   }
-  .label-editor-attribute-row {
+  .label-editor-attribute-row,
+  .label-editor-attribute-option {
     grid-template-columns: 1fr;
+  }
+  .label-editor-option-indent {
+    display: none;
   }
   .label-editor-new-row,
   .label-editor-new-row.is-global {

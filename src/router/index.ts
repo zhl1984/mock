@@ -101,6 +101,30 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/project-management/:projectId/tasks/:taskId/annotation",
+    name: "project-management-task-annotation-detail",
+    component: () => import("@/views/annotation-task/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.annotationTaskDetail",
+    },
+  },
+  {
+    path: "/project-management/:projectId/tasks/:taskId/review",
+    name: "project-management-task-review-detail",
+    component: () => import("@/views/annotation-task/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewTaskDetail",
+    },
+  },
+  {
     path: "/task-management",
     name: "task-management",
     component: () => import("@/views/task-management/index.vue"),
@@ -126,6 +150,30 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["task-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.projectTasks",
+    },
+  },
+  {
+    path: "/task-management/:projectId/tasks/:taskId/annotation",
+    name: "project-task-annotation-detail",
+    component: () => import("@/views/annotation-task/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.annotationTaskDetail",
+    },
+  },
+  {
+    path: "/task-management/:projectId/tasks/:taskId/review",
+    name: "project-task-review-detail",
+    component: () => import("@/views/annotation-task/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewTaskDetail",
     },
   },
   {
