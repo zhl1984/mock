@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>场景通信 Demo</title>
+    <style>
+      /* 视口高度沿 flex 布局传递，滚动限制在内容模块内部。 */
+      :root {
+        color-scheme: light;
+        --sd-background: #fff;
+        --sd-text: #1f1f1f;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --sd-background: #141414;
+        --sd-text: #e8e8e8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        background: var(--sd-background);
+        color: var(--sd-text);
+        height: 100%;
+        overflow: hidden;
+      }
+
+      body {
+        margin: 0;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .sd-intro {
+        flex-shrink: 0;
+        max-height: 15%;
+        overflow: auto;
+      }
+
+      .scenario-demo {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+        gap: 16px;
+        overflow: hidden;
+      }
+
+      .sd-scene,
+      .sd-platform {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* 控制区自身可滚动，展开表单时仍给表格与 iframe 留出空间。 */
+      .sd-controls {
+        flex-shrink: 0;
+        max-height: 50%;
+        overflow: auto;
+        overflow-wrap: anywhere;
+      }
+
+      .sd-table-container,
+      #platform {
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        overflow: auto;
+      }
+
+      .sd-toolbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .sd-toolbar h2 {
+        margin-right: auto;
+      }
+
+      #status {
+        color: rgb(190, 190, 13);
+      }
+
+      .sd-frame {
+        width: 100%;
+        height: 100%;
+        border: 1px solid;
+      }
+
+      .sd-frame:not([hidden]) {
+        display: block;
+      }
+
+      .sd-url {
+        width: 90%;
+      }
+
+      td,
+      th {
+        padding: 8px;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+
+      table {
+        width: 100%;
+        table-layout: fixed;
+      }
+
+      tr[aria-selected="true"] {
+        outline: 1px solid;
+      }
+
+      .sd-code-panel {
+        height: 300px;
+        flex: 0 1 300px;
+        min-height: 100px;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid currentColor;
+      }
+
+      .sd-code-toolbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px;
+      }
+
+      .sd-code-content {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+        padding: 8px;
+        overflow: auto;
+        white-space: pre;
+      }
+
+      .sd-quality-dialog {
+        width: 80vw;
+        height: 80vh;
+        background: var(--sd-background);
+        color: var(--sd-text);
+      }
+      .sd-quality-dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      .sd-quality-content {
+        flex: 1;
+        min-height: 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="sd-intro">
+      <p>
+        设计逻辑：场景仅仅作为查看器和标注工具，数据集的解析和数据的渲染标注以开源平台的设计为主。标注数据是平台的资产，同时[标注管理]
+        ->
+        [质检流转]是平台的通用业务流程，平台可以通过iframe的形式嵌入场景，避免多框架下的同种业务多次开发和后期维护。
+      </p>
+      <p id="session-status" role="status"></p>
+    </div>
+    <main class="scenario-demo">
+      <section class="sd-scene">
+        <div class="sd-controls">
+          <header class="sd-toolbar">
+            <h2>场景标注</h2>
+            <button id="theme" type="button">切换主题</button>
+            <button id="draft" type="button">暂存</button>
+            <button id="save" type="button">保存</button>
+            <button id="qc" type="button">质检</button>
+            <button id="qc-history" type="button">质检历史</button>
+            <button id="create" type="button">创建标注</button>
+          </header>
+          <form id="editor" hidden>
+            <p>
+              <label>annotationId <input id="annotationId" required /></label>
+            </p>
+            <p>
+              <label
+                >annotationType <input id="annotationType" required
+              /></label>
+            </p>
+            <p>
+              <label
+                >annotationName <input id="annotationName" required
+              /></label>
+            </p>
+            <button type="submit">确认</button>
+            <button id="cancel" type="button">取消</button>
+          </form>
+          <p id="status" role="status">暂无标注，请创建一个新的标注。</p>
+        </div>
+        <div class="sd-table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>选中</th>
+                <th>Id</th>
+                <th>Type</th>
+                <th>Name</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="annotations"></tbody>
+          </table>
+        </div>
+        <section class="sd-code-panel" aria-label="场景实现代码">
+          <header class="sd-code-toolbar">
+            <strong id="code-title">初始化</strong>
+            <button id="copy-code" type="button">复制代码</button>
+            <span id="code-status" role="status"></span>
+          </header>
+          <pre
+            class="sd-code-content"
+            tabindex="0"
+          ><code id="scenario-code"></code></pre>
+        </section>
+      </section>
+      <section class="sd-platform">
+        <div class="sd-controls">
+          <h2>平台 iframe</h2>
+          <details>
+            <summary>平台配置（展开填写参数并加载）</summary>
+            <form id="connection">
+              <p>
+                <label
+                  >场景类型 scenarioType
+                  <select id="scenario-type">
+                    <option value="health">health</option>
+                    <option value="road">road</option>
+                  </select></label
+                >
+              </p>
+              <p>
+                <label>任务 ID taskId <input id="task-id" required /></label>
+              </p>
+              <p>
+                <label>样本 ID itemId <input id="item-id" required /></label>
+              </p>
+              <p>
+                <label
+                  >布局 layoutId
+                  <select id="layout-id"></select
+                ></label>
+              </p>
+              <p>
+                <label
+                  >模式 mode
+                  <select id="mode">
+                    <option value="annotation">annotation（标注）</option>
+                    <option value="quality">quality（质检）</option>
+                    <option value="view">view（查看）</option>
+                  </select></label
+                >
+              </p>
+            </form>
+            <p>
+              通过本项目 Vite 地址打开此 HTML；iframe
+              沿用平台现有登录与接口逻辑。
+            </p>
+          </details>
+          <p>
+            <label
+              >生成的同源 URL（点击加载后生效）<input
+                id="platform-url"
+                class="sd-url"
+                readonly
+            /></label>
+            <button type="submit" form="connection">加载平台</button>
+          </p>
+        </div>
+        <div id="platform"></div>
+      </section>
+    </main>
+    <dialog id="quality-dialog" class="sd-quality-dialog">
+      <form method="dialog"><button>关闭面板</button></form>
+      <div id="quality-content" class="sd-quality-content"></div>
+    </dialog>
+    <script src="/dist/sdk/scenario-client.js"></script>
+    <script>
+      const { ScenarioMessageClient } = window.ScenarioSDK;
+
+      // ==================== 1. Scenario 场景流程 ====================
+      /** @typedef {{ annotationId: string, annotationType: string, annotationName: string, annotation: Record<string, unknown> }} Annotation */
+      /** 场景维护标注、选中项及平台快照；Demo 的缓存与渲染实现在第 2 区。 */
+      /** @type {Annotation[]} */
+      let annotations = [];
+      let activeId = null;
+      let baseUrl = null;
+      const frames = new Map();
+      /**
+       * 流程：加载平台 → 创建并确认 → 编辑/选中/删除 → 暂存或保存。
+       * 场景 → 平台：syncAnnotations 发 ANNOTATIONS_SYNC（{ action, annotation, annotations }）；
+       * 平台 → 场景：PLATFORM_STATE_SYNC 按平台类型缓存到 client.state[type]；
+       * ANNOTATION_REMOVE / ANNOTATION_ACTIVATE 复用下面的删除/选中入口。
+       * 平台 → 平台：客户端按 target 中继，不需要按钮参与。
+       *
+       * session 只缓存连接 URL 参数和生成的 URL；标注列表与平台状态属于本次页面运行数据。
+       * 本区的 report、render、表单读取和 persistSession 调用是 Demo 适配点，
+       * 实际场景可替换成自己的 UI 与存储；client 的调用才是平台通信流程。
+       */
+
+      /** 暂存按钮：交由客户端统一处理快照。 */
+      function handleDraft() {
+        return handlePersist("draft");
+      }
+
+      /** 保存按钮：交由客户端返回保存结果。 */
+      function handleSave() {
+        return handlePersist("save");
+      }
+
+      /** 场景只组织快照，持久化结果由客户端统一返回。 */
+      async function handlePersist(mode) {
+        const buttons = [
+          document.getElementById("draft"),
+          document.getElementById("save"),
+        ];
+        if (buttons.some((button) => button.disabled)) return;
+        buttons.forEach((button) => {
+          button.disabled = true;
+        });
+        try {
+          const result =
+            mode === "draft"
+              ? await client.saveDraft(snapshot())
+              : await client.save(snapshot());
+          report((result.success ? "成功：" : "失败：") + result.message);
+        } catch (error) {
+          report(
+            "失败：" + (error instanceof Error ? error.message : String(error)),
+          );
+        } finally {
+          buttons.forEach((button) => {
+            button.disabled = false;
+          });
+        }
+      }
+
+      /** 质检按钮：打开 qc iframe，首次加载同步标注；不是提交质检结果。 */
+      function handleQualityCheck() {
+        openQualityPanel("qc");
+      }
+
+      /** 质检历史按钮：打开 qc-history iframe，按钮本身不查询后端。 */
+      function handleQualityHistory() {
+        openQualityPanel("qc-history");
+      }
+
+      let qualityFrame = null;
+      const qualityDialog = document.getElementById("quality-dialog");
+      /** 通过 createIframe 创建独立质检弹窗面板。 */
+      function openQualityPanel(type) {
+        if (!baseUrl) {
+          report("请先加载平台地址");
+          return;
+        }
+        const url = new URL(baseUrl);
+        url.pathname = url.pathname.replace(
+          /\/scenario-iframe\/[^/]+\//,
+          "/scenario-iframe/health/",
+        );
+        url.searchParams.set("layoutId", type);
+        url.searchParams.set("mode", type === "qc" ? "quality" : "view");
+        if (qualityFrame) client.removeIframe(qualityFrame);
+        qualityFrame = client.createIframe(url.href, {
+          type,
+          container: document.getElementById("quality-content"),
+          className: "sd-frame",
+          title: type,
+        });
+        if (!qualityDialog.open) qualityDialog.showModal();
+      }
+      qualityDialog.addEventListener("close", () => {
+        if (qualityFrame) client.removeIframe(qualityFrame);
+        qualityFrame = null;
+      });
+
+      /** 切换平台主题并广播上下文，新创建的 iframe 同样沿用当前主题。 */
+      function handleThemeToggle() {
+        const theme = client.context.theme === "dark" ? "light" : "dark";
+        applyDemoTheme(theme);
+        persistSession();
+      }
+
+      /** 统一恢复或切换宿主主题、按钮文字和平台上下文，保持三者一致。 */
+      function applyDemoTheme(theme) {
+        client.setTheme(theme);
+        document.documentElement.dataset.theme = theme;
+      }
+
+      /** 加载按钮：校验字段 → 生成同源 URL → 清理旧窗口 → 按布局登记平台身份。 */
+      function handleConnectionSubmit(event) {
+        event.preventDefault();
+        try {
+          const url = buildPlatformUrl();
+          if (
+            url.origin !== location.origin ||
+            !/^https?:$/.test(url.protocol) ||
+            !/\/scenario-iframe\/[^/]+\/[^/]+\/[^/]+\/?$/.test(url.pathname)
+          ) {
+            throw new Error(
+              "请输入同源平台路由，包含场景、任务 ID 和样本 ID。",
+            );
+          }
+          qualityDialog.close();
+          if (qualityFrame) client.removeIframe(qualityFrame);
+          qualityFrame = null;
+          frames.forEach((frame) => client.removeIframe(frame));
+          frames.clear();
+          client.state = {};
+          baseUrl = url.href;
+          const layout = url.searchParams.get("layoutId");
+          showPanel(
+            layout === "qc" || layout === "qc-history" ? layout : "label",
+          );
+        } catch (error) {
+          document.getElementById("status").textContent = error.message;
+        }
+      }
+
+      /**
+       * 确认按钮：读取三个字段 → 校验 → 更新列表 → 通知平台 → 缓存快照。
+       * 新建、编辑、删除：syncAnnotations → ANNOTATIONS_SYNC → { action, annotation, annotations }。
+       * annotation 为绘制数据，本 Demo 新建时为空对象，编辑保留原载荷。
+       */
+      function handleEditorSubmit(event) {
+        event.preventDefault();
+        const values = Object.fromEntries(
+          fields.map((field) => [
+            field,
+            document.getElementById(field).value.trim(),
+          ]),
+        );
+        // 空白字符不算有效值，新建 ID 必须唯一。
+        if (
+          Object.values(values).some((value) => !value) ||
+          (!editingId &&
+            annotations.some(
+              (item) => item.annotationId === values.annotationId,
+            ))
+        ) {
+          document.getElementById("status").textContent =
+            "字段不能为空，annotationId 不可重复。";
+          return;
+        }
+        const existing = annotations.find(
+          (item) => item.annotationId === editingId,
+        );
+        const annotation = {
+          ...values,
+          annotation: existing?.annotation ?? {},
+        };
+        const action = editingId ? "编辑标注" : "创建标注";
+        if (editingId) {
+          annotations = annotations.map((item) =>
+            item.annotationId === editingId ? annotation : item,
+          );
+          client.syncAnnotations({ action: "update", annotation, annotations });
+        } else {
+          annotations = [...annotations, annotation];
+          client.syncAnnotations({ action: "add", annotation, annotations });
+        }
+        activeId = annotation.annotationId;
+        closeEditor();
+        render();
+        report(action);
+      }
+
+      /** 单选更新场景状态，并通知平台定位标注所属对象。 */
+      function handleAnnotationSelect(id) {
+        const annotation = annotations.find((item) => item.annotationId === id);
+        if (!annotation) return;
+        activeId = id;
+        client.syncAnnotations({ action: "active", annotation, annotations });
+        render();
+        report("选中标注");
+      }
+
+      /** 删除后同步完整列表，同时清理失效选中项及正在编辑的记录。 */
+      function handleAnnotationRemove(ids) {
+        const removed = annotations.filter((item) =>
+          ids.includes(item.annotationId),
+        );
+        annotations = annotations.filter(
+          (item) => !ids.includes(item.annotationId),
+        );
+        if (ids.includes(activeId)) activeId = null;
+        if (ids.includes(editingId)) closeEditor();
+        removed.forEach((annotation) =>
+          client.syncAnnotations({ action: "delete", annotation }),
+        );
+        render();
+        report("删除标注");
+      }
+
+      /** 汇总场景列表和平台最近同步的数据，不触发保存或收集请求。 */
+      function snapshot() {
+        return { annotations, activeId, platformState: client.state };
+      }
+
+      /** 按需创建并保留各平台窗口，使隐藏窗口仍可参与跨 iframe 中继。 */
+      function showPanel(type) {
+        if (!baseUrl) {
+          report("请先加载平台地址");
+          return;
+        }
+        let frame = frames.get(type);
+        if (!frame) {
+          const url = new URL(baseUrl);
+          if (type !== "label") {
+            // 当前质检布局只注册在 health 场景，沿用用户填写的任务与样本。
+            url.pathname = url.pathname.replace(
+              /\/scenario-iframe\/[^/]+\//,
+              "/scenario-iframe/health/",
+            );
+            // 直接加载所选布局时保留用户模式，按钮切换到另一布局时才使用默认模式。
+            if (url.searchParams.get("layoutId") !== type) {
+              url.searchParams.set("layoutId", type);
+              url.searchParams.set("mode", type === "qc" ? "quality" : "view");
+            }
+          }
+          frame = client.createIframe(url.href, {
+            type,
+            container: document.getElementById("platform"),
+            className: "sd-frame",
+            title: type,
+          });
+          frames.set(type, frame);
+        }
+        frames.forEach((element) => {
+          element.hidden = element !== frame;
+        });
+        report(`打开 ${type} 面板`);
+      }
+
+      /** 响应平台激活通知；Demo 以列表定位代替场景跳帧，不重复回发 active。 */
+      function handlePlatformAnnotationActive(annotationId) {
+        // 平台取消对象或标注激活时，场景也必须清空旧选择，且不回发消息。
+        if (annotationId === null) {
+          activeId = null;
+          render();
+          report("平台取消激活标注");
+          return;
+        }
+        const id = String(annotationId);
+        if (!annotations.some((item) => item.annotationId === id)) return;
+        activeId = id;
+        render();
+        document
+          .querySelector('#annotations tr[aria-selected="true"]')
+          ?.scrollIntoView({ block: "nearest" });
+        report("平台激活标注");
+      }
+
+      /** 响应平台批量删除，统一 ID 格式并复用场景删除及数据同步流程。 */
+      function handlePlatformAnnotationsRemove(annotationIds) {
+        if (!Array.isArray(annotationIds)) return;
+        handleAnnotationRemove(annotationIds.map(String));
+      }
+
+      const client = new ScenarioMessageClient({
+        onAnnotationsRemove: handlePlatformAnnotationsRemove,
+        onAnnotationActive: handlePlatformAnnotationActive,
+      });
+
+      // ==================== 2. Demo 辅助功能（非场景接入协议） ====================
+      // session、表单、DOM 与页面启动集中在这里；不定义新的平台消息。
+
+      let editingId = null;
+      const editor = document.getElementById("editor");
+      const fields = ["annotationId", "annotationType", "annotationName"];
+      const sessionKey = "scenario-demo:v1";
+      const connectionFields = [
+        "scenario-type",
+        "task-id",
+        "item-id",
+        "layout-id",
+        "mode",
+      ];
+      // 初始化完成前禁止写缓存，避免默认字段覆盖待恢复的数据。
+      let restoringSession = true;
+      // 对应 layouts/health 与 layouts/road 的已注册布局，不开放不存在的组合。
+      const layoutOptions = {
+        health: ["label-panel", "qc", "qc-history"],
+        road: ["road-2d"],
+      };
+
+      /** 创建按钮：打开空表单，确认前不修改列表、不发送消息。 */
+      function handleAnnotationCreate() {
+        openEditor();
+      }
+
+      /** 编辑按钮：回填当前行，确认后向平台发送完整列表。 */
+      function handleAnnotationEdit(annotation) {
+        openEditor(annotation);
+      }
+
+      /** 取消按钮：丢弃表单草稿，不改变列表、不发送消息。 */
+      function handleEditorCancel() {
+        closeEditor();
+        report("取消编辑");
+      }
+
+      /** 场景选择变化时重建布局选项，避免沿用其他场景的 layoutId。 */
+      function handleScenarioChange() {
+        const select = document.getElementById("layout-id");
+        select.replaceChildren();
+        for (const layout of layoutOptions[
+          document.getElementById("scenario-type").value
+        ]) {
+          select.add(new Option(layout, layout));
+        }
+        handleConnectionChange();
+      }
+
+      /** 输入只刷新地址预览，不中断已加载的平台或丢弃面板状态。 */
+      function handleConnectionChange() {
+        document.getElementById("platform-url").value = buildPlatformUrl().href;
+        persistSession();
+      }
+
+      /** 外部加载按钮触发必填校验时展开配置，使浏览器能聚焦无效字段。 */
+      function handleConnectionInvalid() {
+        document.getElementById("connection").closest("details").open = true;
+      }
+
+      /** 保存连接参数与主题；标注列表和平台状态不写入 session。 */
+      function persistSession() {
+        if (restoringSession) return;
+        const connection = Object.fromEntries(
+          connectionFields.map((id) => [id, document.getElementById(id).value]),
+        );
+        try {
+          sessionStorage.setItem(
+            sessionKey,
+            JSON.stringify({
+              theme: client.context.theme,
+              connection,
+              url: document.getElementById("platform-url").value,
+            }),
+          );
+          document.getElementById("session-status").textContent = "";
+        } catch {
+          document.getElementById("session-status").textContent =
+            "session 保存失败，当前数据仍保留在内存。";
+        }
+      }
+
+      /** 恢复 URL 参数；存在有效连接信息时自动加载平台，标注从场景初始状态开始。 */
+      function restoreSession() {
+        let shouldAutoLoad = false;
+        try {
+          const raw = sessionStorage.getItem(sessionKey);
+          if (!raw) return;
+          const cached = JSON.parse(raw);
+          // 主题不依赖连接完整性；未填写任务、样本时同样可以恢复。
+          applyDemoTheme(cached?.theme === "dark" ? "dark" : "light");
+          const connection = cached?.connection;
+          // 只校验连接参数，避免旧版本缓存中的标注数据影响当前初始化。
+          if (
+            !connection ||
+            !connectionFields.every(
+              (id) => typeof connection[id] === "string",
+            ) ||
+            !Object.hasOwn(layoutOptions, connection["scenario-type"]) ||
+            !layoutOptions[connection["scenario-type"]].includes(
+              connection["layout-id"],
+            ) ||
+            !["annotation", "quality", "view"].includes(connection.mode)
+          ) {
+            throw new Error("session 数据结构无效");
+          }
+          document.getElementById("scenario-type").value =
+            connection["scenario-type"];
+          handleScenarioChange();
+          for (const id of connectionFields)
+            document.getElementById(id).value = connection[id];
+          handleConnectionChange();
+          shouldAutoLoad = Boolean(
+            connection["task-id"].trim() && connection["item-id"].trim(),
+          );
+        } catch {
+          document.getElementById("session-status").textContent =
+            "session 恢复失败，使用初始数据。";
+        } finally {
+          restoringSession = false;
+        }
+        if (shouldAutoLoad) {
+          handleConnectionSubmit(new Event("submit"));
+          report("已恢复平台连接配置并自动加载平台");
+        }
+      }
+
+      /** 对路径参数分别编码；URLSearchParams 负责查询参数，origin 固定为本地站点。 */
+      function buildPlatformUrl() {
+        const segments = ["scenario-type", "task-id", "item-id"].map((id) =>
+          encodeURIComponent(document.getElementById(id).value.trim()),
+        );
+        const url = new URL(
+          `/scenario-iframe/${segments.join("/")}`,
+          location.origin,
+        );
+        url.searchParams.set(
+          "layoutId",
+          document.getElementById("layout-id").value,
+        );
+        url.searchParams.set("mode", document.getElementById("mode").value);
+        return url;
+      }
+
+      /** 更新调试缓存并在页面显示操作结果。 */
+      function report(action) {
+        persistSession();
+        document.getElementById("status").textContent = action;
+      }
+
+      /** 创建具名操作按钮，阻止操作点击误触行选中。 */
+      function actionButton(label, handler) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          handler();
+        });
+        return button;
+      }
+
+      /** 使用 textContent 渲染用户输入，避免测试数据被解释为 HTML。 */
+      function render() {
+        const body = document.getElementById("annotations");
+        body.replaceChildren();
+        for (const item of annotations) {
+          const row = body.insertRow();
+          row.setAttribute(
+            "aria-selected",
+            String(item.annotationId === activeId),
+          );
+          row.addEventListener("click", () =>
+            handleAnnotationSelect(item.annotationId),
+          );
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "annotation-selection";
+          radio.checked = item.annotationId === activeId;
+          radio.setAttribute("aria-label", `选中 ${item.annotationName}`);
+          radio.addEventListener("change", () =>
+            handleAnnotationSelect(item.annotationId),
+          );
+          row.insertCell().append(radio);
+          for (const field of fields)
+            row.insertCell().textContent = item[field];
+          row.insertCell().append(
+            actionButton("编辑", () => handleAnnotationEdit(item)),
+            actionButton("删除", () =>
+              handleAnnotationRemove([item.annotationId]),
+            ),
+          );
+        }
+      }
+
+      /** 编辑期间锁定 ID，避免平台对象引用因改 ID 失效。 */
+      function openEditor(item) {
+        editingId = item?.annotationId ?? null;
+        editor.reset();
+        for (const field of fields)
+          document.getElementById(field).value = item?.[field] ?? "";
+        document.getElementById("annotationId").readOnly = editingId !== null;
+        editor.hidden = false;
+        document
+          .getElementById(editingId ? "annotationName" : "annotationId")
+          .focus();
+      }
+
+      /** 取消或结束编辑，不保留尚未提交的草稿。 */
+      function closeEditor() {
+        editor.hidden = true;
+        editor.reset();
+        editingId = null;
+      }
+
+      const buttonHandlers = {
+        theme: handleThemeToggle,
+        draft: handleDraft,
+        save: handleSave,
+        create: handleAnnotationCreate,
+        cancel: handleEditorCancel,
+        qc: handleQualityCheck,
+        "qc-history": handleQualityHistory,
+      };
+      for (const [id, handler] of Object.entries(buttonHandlers)) {
+        document.getElementById(id).addEventListener("click", handler);
+      }
+      editor.addEventListener("submit", handleEditorSubmit);
+      document
+        .getElementById("connection")
+        .addEventListener("submit", handleConnectionSubmit);
+      document
+        .getElementById("scenario-type")
+        .addEventListener("change", handleScenarioChange);
+      document
+        .getElementById("connection")
+        .addEventListener("input", handleConnectionChange);
+      client.init();
+      handleScenarioChange();
+      restoreSession();
+      // invalid 不冒泡，使用捕获监听确保折叠表单中的必填项可以显示。
+      document
+        .getElementById("connection")
+        .addEventListener("invalid", handleConnectionInvalid, true);
+      /** 离开页面前保存客户端最新状态，无需为缓存额外订阅平台事件。 */
+      function handlePageHide() {
+        persistSession();
+        client.destroy();
+      }
+      window.addEventListener("pagehide", handlePageHide, {
+        once: true,
+      });
+    </script>
+    <script>
+      // 代码教学展示独立于场景业务；以下字符串可直接按接入文档修改。
+      (() => {
+        const code = document.getElementById("scenario-code");
+        const title = document.getElementById("code-title");
+        const status = document.getElementById("code-status");
+        const snippets = {
+          init: {
+            title: "初始化",
+            code: `// 1. 从固定 IIFE SDK 的全局命名空间获取客户端构造函数
+const { ScenarioMessageClient } = window.ScenarioSDK;
+
+// onAnnotationsRemove(annotationIds)：移除指定 ID 的场景标注和绘制结果
+// onAnnotationActive(annotationId)：定位并选中标注；null 表示清空选择
+// 这两个函数由场景实现，激活回调不要再回发 active 消息
+// 2. 注册平台发往场景的回调
+const scenarioMessageClient = new ScenarioMessageClient({
+  onAnnotationsRemove,
+  onAnnotationActive,
+});
+
+// 3. 开始监听跨 iframe 消息
+scenarioMessageClient.init();`,
+          },
+          theme: {
+            title: "切换主题",
+            code: `// 场景主题变化时广播给所有已登记的平台 iframe
+scenarioMessageClient.setTheme("dark");
+
+// 也可以一次更新主题和国际化上下文
+scenarioMessageClient.setContext({
+  theme: "dark",
+  locale: "zh-CN",
+});`,
+          },
+          draft: {
+            title: "暂存",
+            code: `// annotations 是场景绘制器维护的完整标注列表
+// state 按平台类型保存最近一次合法状态，例如 label、qc
+// 每项结构：{ status: boolean, errorMessage: string, data: 面板业务数据 }
+// 尚未上报的类型为 undefined；场景按业务需要组织 snapshot
+const snapshot = {
+  annotations,
+  platformState: scenarioMessageClient.state,
+};
+const result = await scenarioMessageClient.saveDraft(snapshot);
+// 接口未接入时 success 为 false，message 说明原因
+showMessage(result.success, result.message);`,
+          },
+          save: {
+            title: "保存",
+            code: `// 保存前分别读取需要提交的平台状态
+// status 为 false 时使用 errorMessage 组织提示
+// 未收到状态时为 undefined，读取 data 前需判断；具体校验由业务定义
+const snapshot = { annotations, platformState: scenarioMessageClient.state };
+const result = await scenarioMessageClient.save(snapshot);
+// showMessage 由场景实现，不是 SDK 方法
+showMessage(result.success, result.message);`,
+          },
+          qc: {
+            title: "质检",
+            code: `// qcUrl 包含当前任务、样本及 layoutId=qc&mode=quality
+// dialogContainer 是场景提供的弹窗内容节点
+const iframe = scenarioMessageClient.createIframe(qcUrl, {
+  type: "qc",
+  container: dialogContainer,
+});
+// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);`,
+          },
+          "qc-history": {
+            title: "质检历史",
+            code: `// historyUrl 包含当前任务、样本及 layoutId=qc-history&mode=view
+const iframe = scenarioMessageClient.createIframe(historyUrl, {
+  type: "qc-history",
+  container: dialogContainer,
+});
+// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);`,
+          },
+          create: {
+            title: "创建标注",
+            code: `// annotation 是场景绘制结果的最小业务模型
+const annotation = {
+  annotationId,             // 场景内唯一 ID，创建后保持不变
+  annotationType,           // Demo 使用的标注类型字段
+  annotationName,           // 列表展示名称
+  annotation: drawingData,  // 场景定义的绘制数据，例如坐标、帧信息
+};
+
+// 先更新场景本地列表，再通知平台建立对象关联
+annotations = [...annotations, annotation];
+scenarioMessageClient.syncAnnotations({
+  action: "add",
+  annotation,
+});`,
+          },
+          edit: {
+            title: "编辑标注",
+            code: `// 编辑时保持 annotationId 不变，避免对象关联丢失
+annotations = annotations.map((item) =>
+  item.annotationId === annotation.annotationId
+    ? annotation
+    : item,
+);
+
+scenarioMessageClient.syncAnnotations({
+  action: "update",
+  annotation,
+});`,
+          },
+          remove: {
+            title: "删除标注",
+            code: `// 删除场景标注后同步删除动作，平台清理对应对象关联
+annotations = annotations.filter(
+  (item) => item.annotationId !== annotation.annotationId,
+);
+
+scenarioMessageClient.syncAnnotations({
+  action: "delete",
+  annotation,
+});`,
+          },
+          active: {
+            title: "激活标注",
+            code: `// 激活只改变场景当前选中项，不创建或删除对象
+activeAnnotationId = annotation.annotationId;
+
+scenarioMessageClient.syncAnnotations({
+  action: "active",
+  annotation,
+});`,
+          },
+          sync: {
+            title: "全量同步",
+            code: `// 全量对账用于初始化或恢复场景数据
+// 平台会清理过期关联和无效激活状态，但保留空对象
+// annotations 必传且是完整列表；空数组表示清空，annotation 可省略
+scenarioMessageClient.syncAnnotations({
+  action: "sync",
+  annotations,
+});`,
+          },
+          connection: {
+            title: "加载平台",
+            code: `// url 可带 theme、locale；缺失参数由 createIframe 使用当前 context 补齐
+// type 决定平台 iframe 的业务身份和状态缓存键
+// url、container 由场景提供；container 是放置 iframe 的 DOM 容器
+const iframe = scenarioMessageClient.createIframe(url, {
+  type: "label",
+  container,
+});`,
+          },
+        };
+        /** 以纯文本展示源码，不执行或解释源码中的 HTML。 */
+        function showSnippet(key) {
+          const snippet = snippets[key] ?? snippets.init;
+          title.textContent = snippet.title;
+          code.textContent = snippet.code;
+          code.parentElement.scrollTop = 0;
+          status.textContent = "";
+        }
+
+        // 捕获阶段可读取动态列表操作，且不受业务按钮 stopPropagation 影响。
+        document.addEventListener(
+          "click",
+          (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const button = target.closest("button");
+            if (button && snippets[button.id]) showSnippet(button.id);
+            else if (target.closest("#annotations")) {
+              showSnippet(
+                button
+                  ? button.textContent === "编辑"
+                    ? "edit"
+                    : "remove"
+                  : "active",
+              );
+            }
+          },
+          true,
+        );
+        document.addEventListener(
+          "submit",
+          (event) => {
+            if (event.target.id === "editor") showSnippet("submit");
+            if (event.target.id === "connection") showSnippet("connection");
+          },
+          true,
+        );
+
+        /** 复制当前完整片段；非安全上下文失败时选中代码供用户手动复制。 */
+        async function handleCopyCode() {
+          try {
+            await navigator.clipboard.writeText(code.textContent);
+            status.textContent = "已复制";
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            status.textContent = "自动复制不可用，已选中代码，请按 Ctrl+C / ⌘C";
+          }
+        }
+        document
+          .getElementById("copy-code")
+          .addEventListener("click", handleCopyCode);
+        showSnippet("init");
+      })();
+    </script>
+  </body>
+</html>

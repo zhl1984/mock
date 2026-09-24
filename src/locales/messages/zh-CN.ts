@@ -1,4 +1,7 @@
-export default {
+﻿export default {
+  scenarioPropertyForm: {
+    noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
+  },
   app: {
     title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
