@@ -1401,7 +1401,8 @@
       },
       reassign: {
         title: "重新指派",
-        subtitle: "按分组选择单个人员，确认后会更新当前任务的负责人",
+        subtitle: "为「{name}」选择处理人",
+        empty: "暂无匹配的标注员",
         searchPlaceholder: "搜索成员",
         selected: "已选：{name}",
         currentAssignee: "当前处理人：",
@@ -1411,7 +1412,7 @@
         loadFailed: "项目详情加载失败",
         reassignSoon: "重新指派功能即将上线",
         memberLoadFailed: "成员加载失败",
-        selectMember: "请选择一名标注人员",
+        selectMember: "请选择一名标注员",
         sameAssignee: "指派处理人与当前处理人相同，请重新选择",
         reassignSuccess: "已将任务指派给 {name}",
         reassignFailed: "重新指派失败",

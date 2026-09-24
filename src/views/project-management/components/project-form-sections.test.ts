@@ -241,11 +241,10 @@ describe("项目表单分区", () => {
   });
 
   it("确认切为只读后仍拒绝过去截止日期", async () => {
-    const current = mount(
-      ProjectBasicInfoStep,
-      { ...draft().basic, deadline: "2000-01-01" },
-      "basic",
-    );
+    const current = mount(ProjectBasicInfoStep, {
+      ...draft().basic,
+      deadline: "2000-01-01",
+    });
     current.mode.value = "view";
     await settle();
     await expect(current.exposed.value?.validate()).rejects.toThrow();
@@ -266,7 +265,7 @@ describe("项目表单分区", () => {
 
   it("输入即时输出快照且不直接修改父级原始对象", async () => {
     const original = Object.freeze(draft().basic);
-    const current = mount(ProjectBasicInfoStep, original, "basic");
+    const current = mount(ProjectBasicInfoStep, original);
     await settle();
     const input = current.host.querySelector<HTMLInputElement>("input");
     expect(input).not.toBeNull();
@@ -278,29 +277,31 @@ describe("项目表单分区", () => {
     expect(original.projectName).toBe("project");
   });
 
-  it("基础分区不加载负责人，负责人分区保留原 roleId 查询", async () => {
-    const basic = mount(ProjectBasicInfoStep, draft().basic, "basic");
+  it("基础配置不加载或校验负责人，负责人由团队成员区统一选择", async () => {
+    const basic = mount(ProjectBasicInfoStep, {
+      ...draft().basic,
+      ownerUserId: undefined,
+    });
     await settle();
     expect(mocks.owner).not.toHaveBeenCalled();
     await expect(basic.exposed.value?.validate()).resolves.toBeUndefined();
-    const owner = mount(ProjectBasicInfoStep, draft().basic, "owner");
-    await settle();
-    expect(mocks.owner).toHaveBeenCalledWith({
-      roleId: 2,
-      pageNo: 1,
-      pageSize: 1000,
-    });
-    await expect(owner.exposed.value?.validate()).resolves.toBeUndefined();
+    expect(basic.exposed.value?.getForm().ownerUserId).toBeUndefined();
   });
 
-  it("负责人加载失败阻止提交，重试成功后可继续", async () => {
-    mocks.owner.mockRejectedValueOnce(new Error("offline"));
-    const owner = mount(ProjectBasicInfoStep, draft().basic, "owner");
+  it("父草稿更新负责人后立即编辑名称，保留最新负责人", async () => {
+    const current = mount(ProjectBasicInfoStep, draft().basic);
     await settle();
-    await expect(owner.exposed.value?.validate()).rejects.toThrow();
-    owner.host.querySelector<HTMLButtonElement>(".ant-alert button")?.click();
+    const input = current.host.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("未找到项目名称输入框");
+    // 模拟成员区更新同一父草稿，不等待基础配置的监听器同步旧快照。
+    current.value.value.ownerUserId = 10;
+    expect(current.exposed.value?.getForm().ownerUserId).toBe(10);
+    input.value = "新项目名称";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(current.value.value.ownerUserId).toBe(10);
     await settle();
-    await expect(owner.exposed.value?.validate()).resolves.toBeUndefined();
+    expect(current.value.value.projectName).toBe("新项目名称");
+    expect(current.exposed.value?.getForm().ownerUserId).toBe(10);
   });
 
   it("场景快速切换时只接受最新详情", async () => {

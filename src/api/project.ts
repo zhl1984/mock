@@ -99,6 +99,52 @@ interface ApiResponse<T> {
   data?: T | null;
 }
 
+/** 项目已登记的成员关系；同一用户可以在不同角色或质检层级重复出现。 */
+export interface ProjectMember {
+  id: number;
+  userId: number;
+  userName: string | null;
+  memberRole: "ANNOTATOR" | "QUALITY";
+  qaLevel: number | null;
+  groupId: number | null;
+}
+
+/** 按项目业务编码查询不分页成员列表；保留用户身份、角色和关系信息。 */
+export async function getProjectMembersApi(
+  projectCode: string,
+): Promise<ProjectMember[]> {
+  const response = await http.get<ApiResponse<ProjectMember[]>>(
+    `/projects/${encodeURIComponent(projectCode)}/members`,
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.detail.feedback.memberLoadFailed"),
+    );
+  }
+  const members = response.data.data ?? [];
+  // 拒绝不完整身份和未知角色，避免将错误用户加入指派候选列表。
+  if (
+    !Array.isArray(members) ||
+    members.some(
+      (member) =>
+        !member ||
+        !Number.isSafeInteger(member.id) ||
+        !Number.isSafeInteger(member.userId) ||
+        member.userId <= 0 ||
+        (member.userName !== null && typeof member.userName !== "string") ||
+        !["ANNOTATOR", "QUALITY"].includes(member.memberRole),
+    )
+  ) {
+    throw new Error(
+      i18n.global.t("projectManagement.detail.feedback.memberLoadFailed"),
+    );
+  }
+  return members;
+}
+
 /** 分页查询项目列表，支持筛选及按截止时间服务端排序，并返回后端分页结果。 */
 export async function getProjectListApi(
   query: ProjectListQuery,

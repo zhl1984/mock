@@ -34,6 +34,18 @@
 
 ## 接口依赖
 
+### 重新指派成员
+
+- 每次打开弹窗按当前项目编码请求 `GET /projects/{projectCode}/members`，不再读取全局工作组；项目切换后不得沿用旧项目成员。
+- 接口返回不分页数组，字段为成员关系 `id`、用户 `userId`、可空姓名 `userName`、角色 `memberRole`、质检层级 `qaLevel` 和工作组 `groupId`。
+- 仅展示 `memberRole=ANNOTATOR` 的标注员，列表平铺，不展示分类标题、折叠入口或质检员。顶部说明为“为「{任务名称}」选择处理人”，任务名称取当前任务 `displayName`。
+- 标注员按 `userId` 去重并保持接口顺序。提交身份使用 `userId`，不得使用成员关系 `id`。
+- 当前处理人按任务 `annotatorId` 与成员 `userId` 匹配，在列表中置灰禁选；不按姓名判断，提交时继续保留同人校验。
+- 支持按标注员姓名搜索；无标注员或搜索无结果时显示空态。姓名缺失显示 `--`，不生成虚构姓名。
+- 请求先校验业务码，失败优先显示后端消息；空列表按空态处理，异常数据结构按加载失败处理。新接口联调期间设置 `redirectOnNotFound: false`。
+- 成员加载期间禁用确认；关闭或项目变化后忽略过期响应，避免旧数据覆盖当前列表。
+- 仅标注员可单选；调用现有 `POST /annotation-tasks/{taskId}/assign`，请求体为 `{ annotatorId: userId }`。保留空选、同人拦截及成功后刷新行为，提交期间阻止重复提交和关闭。
+
 使用项目详情接口 `/projects/{projectCode}`、任务列表接口 `/annotation-tasks`（按 `projectCode` 过滤，并通过 `sortField/ascSort` 排序）和模型自迭代接口 `/projects/{projectCode}/iterations`。迭代列表以接口返回为准，空列表展示统一空状态，不使用静态回退数据。
 
 ## 验收标准
