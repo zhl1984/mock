@@ -12,8 +12,8 @@ const state = vi.hoisted(() => ({
   validate: vi.fn(),
   section: {
     name: "ProjectSectionStub",
-    props: ["modelValue", "section"],
-    emits: ["update:modelValue"],
+    props: ["modelValue", "section", "ownerUserId"],
+    emits: ["update:modelValue", "update:ownerUserId"],
     setup(
       props: { modelValue: Record<string, unknown> },
       { expose, emit }: SetupContext,
@@ -29,17 +29,18 @@ const state = vi.hoisted(() => ({
           emit("update:modelValue", {
             projectName: "测试项目",
             projectDesc: "",
-            ownerUserId: 9,
+            ownerUserId: undefined,
             deadline: "2099-01-01",
           });
         else if ("sceneId" in value)
           emit("update:modelValue", { sceneId: 2, annotationTypeId: 1 });
-        else if ("annotatorUserIds" in value)
+        else if ("annotatorUserIds" in value) {
           emit("update:modelValue", {
             annotatorUserIds: [3],
             qualityUserIds: { "1": [4] },
           });
-        else
+          emit("update:ownerUserId", 9);
+        } else
           emit("update:modelValue", {
             datasetId: 5,
             dataType: "IMAGE",

@@ -113,13 +113,13 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
     width: 140,
     align: "right",
   },
-  {
-    title: t("projectManagement.detail.table.startedAt"),
-    dataIndex: "startedAt",
-    key: "startedAt",
-    width: 160,
-    customRender: ({ record }) => record.startedAtDisplay,
-  },
+  // {
+  //   title: t("projectManagement.detail.table.startedAt"),
+  //   dataIndex: "startedAt",
+  //   key: "startedAt",
+  //   width: 160,
+  //   customRender: ({ record }) => record.startedAtDisplay,
+  // },
   {
     title: t("projectManagement.detail.table.deadlineAt"),
     dataIndex: "deadlineAt",
@@ -349,6 +349,8 @@ onMounted(() => void loadPage());
                 >
                   <span
                     ><a-button
+                      type="link"
+                      size="small"
                       :disabled="!canViewTask()"
                       @click="handleViewTask(record)"
                       >{{ t("projectManagement.actions.view") }}</a-button
@@ -357,6 +359,8 @@ onMounted(() => void loadPage());
                 </a-tooltip>
                 <a-button
                   v-if="record.status !== 'completed'"
+                  type="link"
+                  size="small"
                   @click="handleReassign(record)"
                   >{{
                     t("projectManagement.detail.actions.reassign")
