@@ -6,11 +6,14 @@ import {
   nextTick,
   reactive,
   type EffectScope,
+  type VNode,
 } from "vue";
 import { Tree } from "ant-design-vue";
 import { createPinia, setActivePinia } from "pinia";
 import {
+  getAssignablePermissionsApi,
   getMemberListApi,
+  getRoleListApi,
   getWorkGroupListApi,
   type MemberRecordDto,
   type WorkGroupDto,
@@ -32,7 +35,9 @@ vi.mock("vue-i18n", () => ({
   }),
 }));
 vi.mock("@/api/member-management", () => ({
+  getAssignablePermissionsApi: vi.fn(),
   getMemberListApi: vi.fn(),
+  getRoleListApi: vi.fn(),
   getWorkGroupListApi: vi.fn(),
 }));
 vi.mock("@/api/scenario", () => ({ getScenarioListApi: vi.fn() }));
@@ -112,14 +117,26 @@ function deferred<T>() {
 }
 const scopes: EffectScope[] = [];
 const unmounts: Array<() => void> = [];
+/** 统一挂载原生树并登记清理，两类选择行为复用同一组件宿主。 */
+function mountTree(render: () => VNode): HTMLElement {
+  const container = document.createElement("div");
+  const app = createApp({ render });
+  app.mount(container);
+  unmounts.push(() => app.unmount());
+  return container;
+}
 /** 在 Vue 作用域中创建逻辑，并模拟父级实时回写，不依赖实现源码。 */
-function setup(mode: ProjectModalMode = "create", initial?: ProjectMemberForm) {
+function setup(
+  mode: ProjectModalMode = "create",
+  initial?: ProjectMemberForm,
+  activeFlow = "annotator",
+) {
   const model = initial ?? { annotatorUserIds: [], qualityUserIds: {} };
   const draft: ProjectFormDraft = {
     basic: {
       projectName: "",
       projectDesc: "",
-      ownerUserId: undefined,
+      ownerUserId: 1,
       deadline: "",
     },
     scene: { annotationTypeId: 1, sceneId: 1 },
@@ -132,16 +149,27 @@ function setup(mode: ProjectModalMode = "create", initial?: ProjectMemberForm) {
       iterationConfig: { targetAccuracy: undefined, maxRounds: undefined },
     },
   };
-  const props = reactive({ mode, modelValue: model, draft });
+  const props = reactive({
+    mode,
+    modelValue: model,
+    draft,
+    ownerUserId: draft.basic.ownerUserId,
+  });
   const update = vi.fn((value: ProjectMemberForm) => {
     props.modelValue = value;
     props.draft.members = value;
   });
+  const updateOwner = vi.fn((value: number | undefined) => {
+    props.ownerUserId = value;
+    props.draft.basic.ownerUserId = value;
+  });
   const scope = effectScope();
   scopes.push(scope);
-  const state = scope.run(() => useProjectMembers(props, update));
+  const state = scope.run(() => useProjectMembers(props, update, updateOwner));
   if (!state) throw new Error("作用域未创建");
-  return { props, update, scope, state };
+  // 旧用例显式进入标注环节；负责人用例保留页面默认的首张卡片。
+  if (activeFlow !== "owner") state.handleFlowChange(activeFlow);
+  return { props, update, updateOwner, scope, state };
 }
 /** 等待 Store、方案和父级回写构成的异步链。 */
 async function flush() {
@@ -151,6 +179,8 @@ async function flush() {
 beforeEach(() => {
   vi.resetAllMocks();
   setActivePinia(createPinia());
+  vi.mocked(getAssignablePermissionsApi).mockResolvedValue([]);
+  vi.mocked(getRoleListApi).mockResolvedValue([]);
   vi.mocked(getMemberListApi).mockResolvedValue({
     list: [member(1, 2, 1), member(2, 3, 1), member(3, 4, null)],
     total: 3,
@@ -174,24 +204,86 @@ afterEach(() => {
 });
 
 describe("新建项目团队成员", () => {
+  it("默认负责人卡片单选真实成员，分组不可选且独立于标注人数", async () => {
+    const { props, state, updateOwner } = setup("create", undefined, "owner");
+    expect(state.activeFlow.value).toBe("owner");
+    state.ownerIds.value = [2];
+    expect(updateOwner).not.toHaveBeenCalled();
+    await flush();
+    expect(state.flowItems.value[0]?.key).toBe("owner");
+    const container = mountTree(() =>
+      h(Tree, {
+        treeData: state.treeData.value,
+        selectedKeys: state.ownerIds.value,
+        defaultExpandAll: true,
+        "onUpdate:selectedKeys": (keys) => {
+          state.ownerIds.value = keys;
+        },
+      }),
+    );
+    await flush();
+    updateOwner.mockClear();
+    const nodes = container.querySelectorAll<HTMLElement>(
+      ".ant-tree-node-content-wrapper",
+    );
+    expect(nodes).toHaveLength(4);
+    nodes[0]?.click();
+    await flush();
+    expect(updateOwner).not.toHaveBeenCalled();
+    nodes[2]?.click();
+    await flush();
+    expect(state.ownerIds.value).toEqual([2]);
+    expect(props.draft.basic.ownerUserId).toBe(2);
+    expect(state.annotatorCount.value).toBe(0);
+    expect(state.qualitySelectedCount.value).toBe(0);
+    state.handleFlowChange("annotator");
+    state.activeIds.value = [1, 3];
+    expect(state.annotatorCount.value).toBe(2);
+    expect(props.draft.basic.ownerUserId).toBe(2);
+    state.handleFlowChange("owner");
+    state.activeIds.value = [3];
+    expect(props.draft.basic.ownerUserId).toBe(3);
+    expect(state.getForm().annotatorUserIds).toEqual([1, 3]);
+  });
+  it("负责人过滤组和失效 ID，多选输入只保留一个有效成员", async () => {
+    const { props, state } = setup("create", undefined, "owner");
+    await flush();
+    state.ownerIds.value = ["group-1", "1", 999, 2, 3];
+    expect(state.ownerIds.value).toEqual([2]);
+    expect(props.draft.basic.ownerUserId).toBe(2);
+    state.ownerIds.value = ["group-1", 999];
+    expect(state.ownerIds.value).toEqual([]);
+    expect(props.draft.basic.ownerUserId).toBeUndefined();
+  });
+  it("缺少负责人时优先定位负责人卡片，补选后再校验标注人员", async () => {
+    const { props, state } = setup();
+    await flush();
+    props.ownerUserId = undefined;
+    props.draft.basic.ownerUserId = undefined;
+    await expect(state.validate()).rejects.toThrow("ownerRequired");
+    expect(state.activeFlow.value).toBe("owner");
+    expect(state.flowItems.value[0]?.classes["pm-flow-item--error"]).toBe(true);
+    state.ownerIds.value = [2];
+    await expect(state.validate()).rejects.toThrow("annotatorRequired");
+    expect(state.activeFlow.value).toBe("annotator");
+    expect(state.flowItems.value[0]?.classes["pm-flow-item--error"]).toBe(
+      false,
+    );
+  });
   it("原生树分组全选、半选、取消正确联动叶子且不提交组 ID", async () => {
     const { state } = setup();
     await flush();
-    const container = document.createElement("div");
-    const app = createApp({
-      render: () =>
-        h(Tree, {
-          treeData: state.treeData.value,
-          checkedKeys: state.activeIds.value,
-          checkable: true,
-          defaultExpandAll: true,
-          "onUpdate:checkedKeys": (keys) => {
-            state.activeIds.value = Array.isArray(keys) ? keys : keys.checked;
-          },
-        }),
-    });
-    app.mount(container);
-    unmounts.push(() => app.unmount());
+    const container = mountTree(() =>
+      h(Tree, {
+        treeData: state.treeData.value,
+        checkedKeys: state.activeIds.value,
+        checkable: true,
+        defaultExpandAll: true,
+        "onUpdate:checkedKeys": (keys) => {
+          state.activeIds.value = Array.isArray(keys) ? keys : keys.checked;
+        },
+      }),
+    );
     await flush();
     const checkboxes =
       container.querySelectorAll<HTMLElement>(".ant-tree-checkbox");
@@ -219,6 +311,7 @@ describe("新建项目团队成员", () => {
       {
         key: "group-1",
         title: "组1",
+        selectable: false,
         children: [
           { key: 1, title: "成员1" },
           { key: 2, title: "成员2" },
@@ -226,7 +319,7 @@ describe("新建项目团队成员", () => {
       },
       { key: 3, title: "成员3" },
     ]);
-    expect(state.flowItems.value).toHaveLength(4);
+    expect(state.flowItems.value).toHaveLength(5);
     const tree = state.treeData.value;
     state.activeIds.value = ["group-1", 1, 2, 2, 999];
     expect(state.getForm().annotatorUserIds).toEqual([1, 2]);
@@ -304,10 +397,10 @@ describe("新建项目团队成员", () => {
     await flush();
     props.draft.scene.sceneId = 3;
     await flush();
-    expect(state.flowItems.value).toHaveLength(2);
+    expect(state.flowItems.value).toHaveLength(3);
     old.resolve(plan(10, 3));
     await flush();
-    expect(state.flowItems.value).toHaveLength(2);
+    expect(state.flowItems.value).toHaveLength(3);
     const late = deferred<QualityPlan>();
     vi.mocked(getQualityPlanDetailApi).mockReturnValueOnce(late.promise);
     props.draft.scene.sceneId = 1;
@@ -328,18 +421,24 @@ describe("新建项目团队成员", () => {
     await expect(state.validate()).rejects.toThrow("方案请求失败");
     await state.loadMemberContext();
     expect(state.loadError.value).toBe("");
-    expect(state.flowItems.value).toHaveLength(4);
+    expect(state.flowItems.value).toHaveLength(5);
     useMemberStore().members = [];
     useMemberStore().tree = [];
     expect(state.treeData.value).toEqual([]);
-    await expect(state.validate()).rejects.toThrow("annotatorRequired");
+    await expect(state.validate()).rejects.toThrow("ownerRequired");
   });
   it("无场景不能提交，查看模式不允许树事件更改选择", async () => {
-    const { props, state, update } = setup("view", {
+    const { props, state, update, updateOwner } = setup("view", {
       annotatorUserIds: [1],
       qualityUserIds: { "1": [2] },
     });
     await flush();
+    state.ownerIds.value = [3];
+    state.handleFlowChange("owner");
+    state.activeIds.value = [2];
+    expect(props.draft.basic.ownerUserId).toBe(1);
+    expect(updateOwner).not.toHaveBeenCalled();
+    state.handleFlowChange("annotator");
     state.activeIds.value = [3];
     expect(state.getForm().annotatorUserIds).toEqual([1]);
     expect(update).not.toHaveBeenCalled();

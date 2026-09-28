@@ -16,6 +16,7 @@ import type {
 export interface MemberSelectTreeNode {
   children?: MemberSelectTreeNode[];
   key: number | string;
+  selectable?: boolean;
   title: string;
 }
 
@@ -28,7 +29,14 @@ export function toMemberSelectTree(
       return [{ key: node.key, title: node.label }];
     const children = toMemberSelectTree(node.children);
     return children.length
-      ? [{ key: `group-${node.key}`, title: node.label, children }]
+      ? [
+          {
+            key: `group-${node.key}`,
+            title: node.label,
+            selectable: false,
+            children,
+          },
+        ]
       : [];
   });
 }
@@ -54,8 +62,10 @@ export function useProjectMembers(
     mode: ProjectModalMode;
     modelValue: ProjectMemberForm;
     draft: ProjectFormDraft;
+    ownerUserId: number | undefined;
   },
   emitUpdate: (value: ProjectMemberForm) => void,
+  emitOwnerUpdate: (value: number | undefined) => void,
 ) {
   const { t } = useI18n();
   const memberStore = useMemberStore();
@@ -66,7 +76,7 @@ export function useProjectMembers(
   const loadError = ref("");
   const validationAttempted = ref(false);
   const qualityPlan = ref<QualityPlan | null>(null);
-  const activeFlow = ref("annotator");
+  const activeFlow = ref("owner");
   // appliedPlanId 仅在有效响应后更新，失败响应不能改变分配归属。
   // undefined 表示尚未应用方案；null 表示有效的无质检方案。
   let requestVersion = 0;
@@ -93,6 +103,27 @@ export function useProjectMembers(
   );
   const disabled = computed(
     () => props.mode === "view" || !ready.value || loading.value,
+  );
+
+  // 负责人单选与多选环节共用真实候选，单独回写基础草稿且不计入成员人数。
+  const ownerIds = computed<Array<string | number>>({
+    get: () =>
+      typeof props.ownerUserId === "number" ? [props.ownerUserId] : [],
+    set: (ids) => {
+      if (disabled.value) return;
+      const ownerId = ids.find(
+        (id): id is number =>
+          typeof id === "number" && validMemberIds.value.has(id),
+      );
+      emitOwnerUpdate(ownerId);
+    },
+  });
+  // 成员刷新后失效的负责人不能满足必选校验，也不能显示为已完成环节。
+  const ownerSelectedCount = computed(() =>
+    typeof props.ownerUserId === "number" &&
+    validMemberIds.value.has(props.ownerUserId)
+      ? 1
+      : 0,
   );
 
   /** 树回调会包含组 key；仅保留候选中的真实数字成员 ID 并去重。 */
@@ -128,13 +159,20 @@ export function useProjectMembers(
   // a-tree 的级联全选/半选保持原生行为，仅在写入时移除组节点。
   const activeIds = computed<Array<string | number>>({
     get: () =>
-      activeFlow.value === "annotator"
-        ? form.annotatorUserIds
-        : (form.qualityUserIds[String(activeQualityLevel.value?.levelOrder)] ??
-          []),
+      activeFlow.value === "owner"
+        ? ownerIds.value
+        : activeFlow.value === "annotator"
+          ? form.annotatorUserIds
+          : (form.qualityUserIds[
+              String(activeQualityLevel.value?.levelOrder)
+            ] ?? []),
     set: (value) => {
       // 加载期间及查看模式不接受残留树事件。
       if (disabled.value) return;
+      if (activeFlow.value === "owner") {
+        ownerIds.value = value;
+        return;
+      }
       const ids = sanitizeIds(value);
       if (activeFlow.value === "annotator") form.annotatorUserIds = ids;
       else if (activeQualityLevel.value)
@@ -160,6 +198,11 @@ export function useProjectMembers(
   // 只在尝试提交后标红缺人环节，首次进入不将空表单误报为错误。
   const flowItems = computed(() =>
     [
+      {
+        key: "owner",
+        label: t("projectManagement.modal.members.owner"),
+        count: ownerSelectedCount.value,
+      },
       {
         key: "annotator",
         label: t("projectManagement.modal.members.annotators"),
@@ -188,6 +231,8 @@ export function useProjectMembers(
       return t("projectManagement.modal.members.loadingRequired");
     if (loadError.value) return loadError.value;
     if (!ready.value) return t("projectManagement.modal.members.sceneRequired");
+    if (!ownerSelectedCount.value)
+      return t("projectManagement.modal.members.ownerRequired");
     if (!annotatorCount.value)
       return t("projectManagement.modal.members.annotatorRequired");
     const emptyLevel = summaryLevels.value.find((level) => !level.count);
@@ -218,7 +263,7 @@ export function useProjectMembers(
       if (sceneId === undefined) {
         if (appliedPlanId !== undefined) form.qualityUserIds = {};
         appliedPlanId = undefined;
-        activeFlow.value = "annotator";
+        if (activeFlow.value !== "owner") activeFlow.value = "annotator";
         publishForm();
         return;
       }
@@ -306,6 +351,7 @@ export function useProjectMembers(
     loadError,
     loadMemberContext,
     loading,
+    ownerIds,
     qualitySelectedCount,
     summaryLevels,
     treeData,

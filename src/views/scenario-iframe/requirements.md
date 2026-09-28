@@ -1,0 +1,271 @@
+# 场景标注 iframe 需求
+
+## 本地 ScenarioDemo
+
+- 暂存、保存由场景格式化 snapshot 后调用客户端 `saveDraft(snapshot)`、`save(snapshot)`，异步返回 `{ success, message }`。当前接口未统一，两方法明确返回失败提示，不伪造保存成功、不缓存业务快照；未来接口在统一入口维护。操作期间禁用提交按钮，异常同样显示失败。
+- 质检和质检历史通过 `createIframe` 在独立模态弹窗中打开，保留右侧主面板；关闭或切换任务时移除 iframe 登记及窗口，Esc 同样清理。URL 沿用当前任务和样本，使用对应质检布局。
+
+- 左侧标注区下方增加 300px 高的实现代码展示区，代码内部滚动且支持复制。独立 script 负责展示，默认展示客户端初始化及回调；操作时切换到对应真实函数源码，不改变业务通信。复制不可用时提供明确提示及手动复制方式。
+
+- 初始化 `ScenarioMessageClient` 时注册 `onAnnotationsRemove` 和 `onAnnotationActive`。平台删除通知复用本地删除入口，清理列表、选中项及编辑状态，并以 delete 动作同步各面板；平台激活通知只选中并展示对应行，不回发 active，避免消息循环。
+
+- 主题按钮同时更新 Demo 根页面背景、文字及原生控件的明暗主题。session 除连接参数外保存 `theme`，主题独立于连接字段恢复（任务、样本为空也可恢复），非法或缺失主题回退浅色；恢复主题早于自动创建 iframe。标注数据仍不缓存。
+
+- Demo 占满当前视口，页面整体不滚动；左右模块使用剩余高度，标注表格和平台 iframe 填满各自控制区下方的空间。表格、平台内容及展开的配置/编辑区域内部允许滚动，较小视口下不将页面撑高。
+
+- “切换主题”按钮位于左侧场景操作区，由场景在 light/dark 之间切换，通过 `client.setTheme()` 广播给平台 iframe；嵌入面板只接收主题，不提供主题切换入口。按钮显示当前主题，后续加载面板沿用当前上下文，不重置为浅色。此按钮用于测试平台主题通信，Demo 原生控件随宿主主题切换。
+
+- 场景接入流程在同目录的 `场景接入通讯.md` 中由用户逐步规划，面向其他场景开发者说明初始化和事件处理；不在 Demo 增加占位 script，不预设流程实现。
+
+- 右侧连接表单与使用说明收纳在默认折叠的“平台配置”区域，按需展开；最终生成的 URL 与“加载平台”按钮放在折叠区域外，始终可见。外部按钮通过 form 属性提交连接表单，保留必填校验；校验失败时展开配置以便填写。折叠不销毁字段、不影响 session 缓存或已加载 iframe。
+
+- 不提供“返回标注面板”快捷按钮；需要重新打开标注面板时，通过右侧布局选择和“加载平台”操作完成。
+
+- 首次进入时 taskId、itemId 为空。使用当前标签页的 sessionStorage（`scenario-demo:v1`）只缓存主题、连接表单字段及生成的 URL；标注列表、选中标注和平台最近状态不写入 session。刷新后恢复有效 URL 参数并自动加载 iframe，标注列表从当前页面初始状态开始。未确认的编辑表单不缓存；缓存损坏时回退初始状态并在页面提示，存储不可用时继续支持内存调试。
+
+- Demo 同时作为其他开发者的接入示例，脚本仅分为两个职责区域：“Scenario 场景流程”包含场景状态、标注增删改选、保存/质检入口、iframe 创建及消息收发、数据快照；“Demo 辅助功能”包含 session 缓存、连接表单联动、DOM 渲染、编辑表单与事件绑定初始化。辅助功能不是平台接入协议的一部分，开发者可独立阅读场景流程了解通信方法和数据结构。
+- 内存快照包含场景 `annotations`、`activeId` 和从 `client.state` 读取的 `platformState`，后者按平台类型保存 `{ status, errorMessage, data }`，初始为 `{}`。暂存/保存只更新页面提示及连接参数缓存，不将业务状态写入 session，不主动收集或提交后端。
+
+- `ScenarioDemo.html` 是本地交互与消息联调入口，通过 Vite 的 `/src/views/scenario-iframe/ScenarioDemo.html` 访问，不增加业务路由或生产构建入口。
+- 左侧显示“标注列表”，字段为 `annotationId`、`annotationType`、`annotationName`；支持单选、新建、编辑和删除。初始为空，ID 必填且唯一，编辑时 ID 不变。
+- 标题右侧提供暂存、保存、质检、质检历史、创建一个新的标注。Demo 不包含 console 输出，调试通信时查看 messages 模块已有日志；暂存和保存不调用接口、不模拟后端保存成功。
+- 右侧通过 scenarioType、layoutId、mode 下拉框和 taskId、itemId 输入框配置同源平台地址，默认提供 health/label-panel 路由示例。布局选项随场景联动（health：label-panel、qc、qc-history；road：road-2d），完整 URL 只读预览；任务和样本必填且不能只有空白，路径参数编码后再拼接。字段变更只更新预览，点击加载后生效，iframe 业务身份与所选布局匹配。质检和质检历史使用相同任务、样本的 health/qc 与 health/qc-history 布局；切换保留已打开 iframe，重新加载地址时清理旧 iframe 和状态。
+- 复用 ScenarioMessageClient 新增、全量同步和中继能力；iframe load 后补发上下文和当前标注。接收消息校验窗口、origin、channel、version 和业务身份，处理删除、激活并缓存标签面板状态。选中行仅改变场景选中项，不虚构平台尚未支持的入站激活协议。
+- 用户明确要求本地测试，使用原生 HTML 控件和最少分栏样式，不接入应用样式、国际化或后端。平台 iframe 仍运行现有页面，其鉴权和接口行为保持现状。
+- 验收：列表增删改选更新缓存和页面提示；重复/空 ID 无法提交；编辑取消不改变数据；质检切换正常；可信消息可处理和中继，不可信消息忽略；保存无后端请求；Demo 无额外 console 日志。
+
+## 功能目标
+
+场景通信 SDK 使用固定文件名 IIFE 文件，外部通过普通 `<script src="/sdk/scenario-client.js">` 引入，并从 `window.ScenarioSDK.ScenarioMessageClient` 获取客户端。SDK 不依赖应用 hash chunk；Demo 和接入文档均使用该全局方式。
+
+场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
+
+## 数据职责
+
+属性模板使用 null/undefined 表示没有激活对象，隐藏表单并显示“请创建或者选择一个对象，这里会展示当前对象的属性信息。”。已选对象的空属性对象 `{}` 仍展示表单，允许首次填写；切换对象时清理旧校验错误。
+
+标签面板的 `annotationId` 变化时发送 `annotation-activate`，布局映射为 `ANNOTATION_ACTIVATE`，载荷 `{ annotationId }`。`null` 表示取消激活，Demo 更新或清空行选中，不回发 active，避免循环。状态快照缓存不能代替激活通知。
+
+对象激活变化时同步标注选择：切换到对象默认激活其第一个标注，空对象的 annotationId 为 null；取消对象激活或删除当前对象同时清空 objectId、annotationId，不自动选择其他对象。删除非激活对象保留当前选择，标签切换清空对象时也清空标注选择。
+
+`ScenarioAnnotationsSyncPayload` 按动作约束字段：`sync` 必须提供 `annotations`，`annotation` 可省略；`add/update/delete/active` 必须提供单条 `annotation`，`annotations` 可省略。单条动作基于现有 state 增删改选；只有 `sync` 整体对账列表、清理过期关联和无效激活 ID，保留空对象与属性，不为未关联标注创建对象。
+
+标注同步按 `action` 分发：`add` 去重并为未关联标注分配对象；`update` 只更新完整标注数据，保留对象关系和属性；`delete` 根据全量列表清理失效关联及失效选中标注，保留空对象且不重新分配；`active` 更新选中标注及所属对象、标签，不创建对象。激活未关联标注时清空对象选择，空或无效标注清空标注与对象选择。Demo 行选择发送 `active`。
+
+对象允许不选中：再次点击当前对象发送 `active-change(null)` 取消激活。删除当前对象时清空激活 ID，不自动选择其他对象；删除非激活对象保持原选择，删除最后一个对象后同样保持空选择。对象或对象下的标注被删除时，标签面板通过 `annotation-remove` 通知场景删除对应标注；删除对象一次性发送其全部关联标注 ID。
+
+`ScenarioMessageManager` 将 `ANNOTATIONS_SYNC` 的完整载荷保存为 `annotationInfo`，整体替换并作为同名 prop 透传到布局，未收到消息时为 `null`。保留 `action`、`annotation`、`annotations`，不在管理器按动作处理业务；`LabelPanel` 监听完整信息，使用其中的全量列表同步状态，各场景可根据动作和当前标注细化业务。
+
+对象模板默认在每个对象的名称和操作按钮下方展开其 `annotations` 列表，逐条展示关联标注 ID；无关联标注时不渲染列表，但保留对象。长 ID 自动换行，列表随对象数据更新，不新增接口或标注操作事件。
+
+LabelPanel 的标注同步业务直接集中在 `syncAnnotationState` 方法中，包含失效关联清理、新标注识别、归属和状态更新，不再拆成对象刷新与对账工具两层。
+
+新对象使用 `src/views/scenario-iframe/utils.ts` 的 `createObjectUuid()` 生成 ID；名称由 `createObjectName(labelName, objects, labelId)` 生成，只统计当前标签下符合 `labelName + 数字` 的对象并取最大数字加一。
+
+平台通过通用事件 `PLATFORM_STATE_SYNC` 单向发送 `{ status: boolean, errorMessage: string, data }`，`data` 由具体面板定义。`ScenarioMessageClient.state` 初始为 `{}`，根据已登记并通过来源校验的 `scenarioPlatformType` 更新 `state[type]`，例如 `state.label`、`state.qc`。每次只替换对应类型的完整状态，其他面板状态保留；未上报的类型没有对应键，同类型多个 iframe 以最后一次合法上报为准。场景保存、提交时按需要读取各面板状态，不需要状态变化回调；不广播收到的状态，不因 `status: false` 丢弃业务错误。非法来源、伪造类型或非法包装不改变缓存。当前标签面板正常变更不代表已完成提交校验。
+
+通用平台是标注数据唯一持久化来源，负责任务相关数据查询、对象属性编辑、质检、保存和提交。场景工作台只维护绘制过程的临时状态，不独立保存业务标注结果。
+
+场景新增、编辑、删除及初始化统一调用 `syncAnnotations` 发送 `ANNOTATIONS_SYNC`，载荷为完整场景标注快照，不再提供单条新增消息。LabelPanel 内部先建立当前标注 ID 集合，遍历展平的 objects 过滤失效标注关联，保留所有对象（包括空对象）和属性，并收集已有关联 ID。未关联的标注按 ID 去重；没有未关联标注则结束，没有激活标签也结束。有激活标签时，将全部未关联标注追加到激活对象；无有效激活对象时创建一个对象，关联这些标注并将 labelKey 设为当前标签 ID。标签切换不重建对象列表，重复全量同步不会重复创建或追加。
+
+## 路由和权限
+
+路由为：
+
+```text
+/scenario-iframe/:scenarioType/:taskId/:itemId?layoutId=<layoutId>&mode=annotation|quality|view
+```
+
+- `scenarioType`：大场景类型，例如 `road`、`health`。
+- `taskId`、`itemId`：任务和样本上下文。
+- `layoutId`：同一场景的具体布局，例如 2D、3D 或独立质检布局。
+- `mode`：当前页面模式。
+
+路由使用隐藏的 `fullscreen` 布局，必须设置 `meta.requiresAuth: true`，不进入菜单、Header、侧栏和面包屑。入口先校验 `scenarioType`、`taskId`、`itemId` 和 `layoutId`；缺少任一参数时不得请求接口或解析布局，整页展示“暂无数据，无法打开面板，缺少必须参数”。
+
+当参数完整但找不到 `scenarioType + layoutId` 对应布局时，展示“未找到对应场景布局，无法打开面板”。
+
+## 场景布局注册与模板编排
+
+布局由前端 TypeScript 注册表维护，而不是后端 JSON。每一个 `scenarioType + layoutId` 对应一个场景布局组件；布局组件负责组合通用模板和处理页面级状态，通用消息管理器由入口统一包裹布局组件。目录结构：
+
+```text
+templates/            # 可复用业务模板组件及其懒加载注册表
+layouts/
+  api.ts                # 汇总现有 src/api，向所有布局提供统一业务调用入口
+  health/
+    LabelPanel.vue   # 医疗标签面板的模板组合和消息编排
+    qc.vue
+    QcHistory.vue
+    index.ts           # health 下 layoutId 到布局组件的注册
+  road/
+    Road2D.vue
+    index.ts           # road 下 layoutId 到布局组件的注册
+  index.ts             # 导出 { [scenarioType]: scenarioLayoutCollection }
+messages/
+  ScenarioMessageManager.vue # 平台消息生命周期、事件监听与入站状态透传
+  base.js              # 场景端和平台端共享的监听生命周期与异步回执基类
+```
+
+`templates/index.ts` 使用 `defineAsyncComponent` 显式注册受控模板组件。`layouts/index.ts` 和各场景注册文件同样通过受控的懒加载组件引用完成注册，不使用运行时字符串动态 import。
+
+全部布局注册表结构：
+
+```ts
+{
+  [scenarioType]: {
+    [layoutId]: {
+      scenarioType,
+      layoutId,
+      platformType,
+      component,
+    }
+  }
+}
+```
+
+`index.vue` 根据 `scenarioType + layoutId` 查找并渲染布局组件。布局的分栏、比例、局部样式和模板嵌套由对应 `.vue` 文件表达，未知布局不得渲染。
+
+当前布局的模板组合为：`health/label-panel` 使用标签模板包裹对象模板，并与属性模板并列；`health/qc` 使用质检模板；`health/qc-history` 使用质检历史模板；`road/road-2d` 使用标签、对象和属性模板。布局只能通过 `templates/index.ts` 的受控注册表引入模板。
+
+所有布局调用后端能力时统一使用 `layouts/api.ts`。该文件只组合现有 `src/api` 的公开函数：标签和任务标签配置来自 `annotation-task`，标签定义属性来自 `label`，任务详情作为当前标注数据入口，质检列表和提交分别来自 `annotation-task` 的质检记录与提交接口。当前项目尚无保存标注、提交标注底层 API，不能在 facade 中猜测接口路径；待底层 API 补齐后再加入统一封装。
+
+通用模板只暴露明确的 props 与业务事件，不依赖场景、iframe 或 `postMessage`。Vue 自定义事件不会自动冒泡：嵌套模板必须在其父模板中显式监听后再 `emit` 给上层。例如 `object-form` 发出 `select-object`，嵌套它的 `label-form` 监听并继续发出同名事件，最终由场景布局组件接收。
+
+`platformType` 标识当前 iframe 在场景中的业务身份，例如 `label`、`qc` 或 `qc-history`；它用于创建 `PlatformMessageClient`，不得从模板组件或 URL 临时推断。
+
+`index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，并通过 scoped slot 向 `index.vue` 提供两类受控数据：事件监听器和入站状态；`index.vue` 再将它们作为 `v-on`、`v-bind` 绑定到具体布局组件。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
+
+插槽参数不自动绑定到布局，必须由上述 `v-bind` 和 `v-on` 显式消费。`messageListeners` 使用原始事件名（如 `state-change`）作为键，不能预先转换为 `onStateChange`，避免 `v-on` 重复添加监听器前缀。
+
+布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站标注、主题国际化上下文和收集请求以明确的布局 props 形式提供，布局可选择接收；不存在的 prop 不得被注入。
+
+## iframe 注册与通信身份
+
+场景通过 `ScenarioMessageClient.createIframe(src, options)` 创建平台 iframe。每个 iframe 必须登记业务 `type`，目前支持：
+
+```text
+label | object | property | qc | qc-history
+```
+
+创建后写入：
+
+```html
+data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
+```
+
+场景内部维护已登记 iframe、其窗口和允许的 `targetOrigin`。普通场景消息默认广播给所有已登记平台 iframe；需要定向时以具体 `type` 作为目标。
+
+## 主题和国际化上下文
+
+初始上下文通过 URL 的 `theme`、`locale` query 参数传递。`createIframe` 仅为缺失参数补入当前 context，保留显式参数及其他 URL 内容，不在创建或 load 时发送上下文消息。入口 `index.vue` 在初始化时读取参数并设置运行时主题和语言，缺失、非法或重复参数回退项目默认值，不写入用户持久偏好。后续变化通过 `setContext` 消息处理，入口不重复用 URL 覆盖消息更新。
+
+场景维护统一的 `{ theme, locale }` 上下文，其中 `theme` 为 `light` 或 `dark`，`locale` 为语言标识。场景使用 `setContext()`、`setTheme()` 或 `setLocale()` 更新上下文，并通过 `SCENARIO_CONTEXT` 广播给全部已登记平台 iframe；新 iframe 通过 URL 获得初始上下文。
+
+平台 iframe 不读取场景的 DOM、Pinia 或本地主题状态。`PlatformMessageClient` 收到 `SCENARIO_CONTEXT` 后调用 `onContextChange(context)`，由 `ScenarioMessageManager` 统一应用主题 class、组件主题令牌和 i18n locale。
+
+### ScenarioMessageManager 当前实现约束
+
+`ScenarioMessageManager` 收到 `SCENARIO_CONTEXT` 后直接处理运行时全局环境，不再通过 `messageProps.context` 向 layout 透传。管理器会移除根节点已有的 `theme-light`、`theme-dark` class 后应用当前主题，并将 locale 写入全局 `i18n.global.locale`。
+
+主题或语言缺失、非法时分别回退为 `light` 和 `zh-CN`。这次处理只改变当前 iframe 运行时状态，不调用主题 Store 的持久化 action，也不写入 localStorage、Cookie 或其他持久化介质；场景与平台的完整主题/i18n 联动待后续协议完善。
+
+主题 Store 保留 `setThemeMode(mode)` 的用户偏好持久化行为，并额外提供 `setRuntimeThemeMode(mode)` 供 iframe 上下文临时切换。国际化模块提供 `setLocale(locale)` 统一处理运行时语言和非法语言回退。
+
+## 消息协议与安全
+
+布局事件在 `ScenarioMessageManager` 发送前使用已有深拷贝工具生成独立业务数据快照，去除嵌套普通对象、数组中的 Vue 响应式代理，避免 `postMessage` 结构化克隆失败。普通发送和回执请求使用同一处理；消息仍须为可结构化克隆的数据，不允许函数或 DOM 节点。
+
+开发环境通信日志分两行：第一行显示 `[scenario-iframe] ${sender} postMessage`，消息 type 使用加粗、背景色及圆角标签，targetOrigin 使用同色边框标签；scenario 使用 Ant Design 默认品牌蓝 `#1677ff`，平台身份（包括 label、qc 等）使用默认成功绿 `#52c41a`。第二行输出原始 message 对象。日志样式仅用于控制台，不依赖页面主题或 DOM；生产环境不输出。
+
+所有消息使用：
+
+```ts
+{
+  channel: "scenario-annotation",
+  protocolVersion: "1.0",
+  source: "scenario" | "platform" | "label" | "object" | "property" | "qc" | "qc-history",
+  target: "scenario" | "platform" | "label" | "object" | "property" | "qc" | "qc-history",
+  type: string,
+  receiptId?: string,
+  payload?: unknown
+}
+```
+
+`source` 和 `target` 是业务消息路由字段，不用 origin 表示业务身份：
+
+- `source: "scenario"`：顶级场景工作台发出的消息。
+- `target: "platform"`：广播给所有已登记平台 iframe。
+- `source/target: "label" | "object" | ...`：具体平台 iframe 的业务身份和定向目标。
+- `target: "scenario"`：交由顶级场景处理。
+
+`event.source` 和 `event.origin` 仍必须校验，用于确认消息来自已登记 iframe 或顶级场景窗口；即使所有应用部署在同域，也不能把 origin 当作业务角色标识。浏览器 `postMessage` 必须使用明确 `targetOrigin`，不得使用 `*`。Token、Cookie 和密码不得写入 URL 或消息 payload。
+
+## 场景中继与平台间通信
+
+平台 iframe 不直接访问其他 iframe 的 `contentWindow`。平台 A 向平台 B 发送消息时：
+
+1. A 通过 `PlatformMessageClient.postToPlatform(target, type, payload)` 发给顶级场景。
+2. 消息携带 `source: "<A-type>"` 与 `target: "<B-type>"`。
+3. 场景验证 `event.source`、`event.origin` 及消息 `source` 是否等于已登记 iframe 的 type。
+4. 场景只向目标 type 的已登记 iframe 转发，并排除发送者避免回环。
+
+平台发往 `target: "scenario"` 的 `ANNOTATION_REMOVE` 和 `ANNOTATION_ACTIVATE` 由场景调用对应绘制器回调处理。
+
+## 异步回执
+
+`post(type, payload, options)` 是底层统一发送方法：
+
+- 未提供 `receiptId` 时为单向消息，返回 `undefined`。
+- 提供 `receiptId` 时通过 `MessageReceiptManager` 创建 Promise。
+
+`request(type, payload, options)` 自动生成 `<type>-<random>` 格式的 `receiptId` 并调用 `post`。场景广播请求由 `post` 根据实际已登记接收方数量自动等待多个同一 `receiptId` 的回执，调用方不传接收方数量；单目标平台请求默认等待一个回执。
+
+回执管理器按 `receiptId` 累计响应，收齐预期接收方后才 resolve。广播请求 resolve 为响应数组，单目标请求 resolve 为单个 payload。消息超时、客户端销毁或没有匹配的目标 iframe 时必须 reject。
+
+`ScenarioMessageClient` 和 `PlatformMessageClient` 继承 `BaseMessageClient`。基类统一维护浏览器消息监听生命周期、回执 ID 生成、回执等待、回执消费和销毁清理；子类只实现不同的消息发送目标、接收来源安全校验和业务消息分发。场景子类创建回执时以实际匹配 iframe 数量作为预期响应数，平台子类保持单窗口单回执。
+
+## 数据收集与保存提交
+
+场景对所有平台 iframe 广播收集消息。参与收集的 iframe 返回：
+
+```ts
+{
+  collect: true,
+  valid: boolean,
+  data?: object,
+  errors?: Array<{ field?: string; message: string }>
+}
+```
+
+纯查看或不参与收集的 iframe 返回 `{ collect: false }`。
+
+- 保存：收集当前数据，不要求业务校验通过。
+- 提交：各参与 iframe 自行校验并展示错误；任一 `valid: false` 时场景不得提交；全部通过后组合场景标注、标签、对象属性和质检数据。
+
+## 状态、接口与验收
+
+### 标签面板统一状态
+
+`LabelPanel` 统一深度监听 `state`，通过 `emitState` 发送状态包装；业务处理方法仅修改状态，不手动通知。同一轮同步修改合并后发送最终状态，避免标注关联处理过程中的中间状态外发。
+
+健康场景的 `label-panel` 是标注数据的统一状态容器，向场景发送统一包装，其中 `data` 为以下完整结构：
+
+```ts
+{
+  labelId: number | null,
+  labels: Array<{ id: number; label: string }>,
+  objectId: string | number | null,
+  objects: Array<{ id: string | number; label: string; annotations: string[]; form: object; labelKey: number }>,
+  annotationId: string | number | null,
+  annotations: object[]
+}
+```
+
+模板组件仅使用按钮展示和抛出 `list-change`、`active-change`、`change` 事件；`label-panel` 负责标签切换刷新对象、对象激活刷新属性、将属性合并回对象，并通过统一的 `state-change` 消息同步完整状态。保存或提交不再通过 `collect_request` 跨 iframe 收集。
+
+属性模板复用全局 `DynamicFormPanel`。`label-panel` 保存 `getScenarioLabelListApi` 返回的完整标签配置，并将当前标签的 `attributes` 及当前对象的 `form` 透传给属性模板；属性模板只负责把属性配置转换为动态表单 schema，并上报字段变化。
+
+页面必须处理加载中、空数据、参数无效、布局不存在、配置加载失败、通信来源不可信、协议不兼容、收集超时、校验失败、保存失败、提交失败和权限失效。无有效上下文时不得保存或提交。
+
+所有后端请求托管在 `src/api/`，页面、模板和消息客户端不得直接使用 Axios 或 `http`。至少验收：参数/布局空状态正确、布局可按需懒加载并渲染、消息可广播和定向中继、未登记窗口消息被丢弃、多 iframe 回执不会提前完成、保存不强制校验、提交会阻止校验失败数据。

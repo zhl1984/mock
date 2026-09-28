@@ -542,6 +542,18 @@ export const router: Router = createRouter({
       },
     },
     {
+      path: "/scenario-iframe/:scenarioType/:taskId/:itemId",
+      name: "scenario-iframe",
+      component: () => import("@/views/scenario-iframe/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: true,
+        showPath: false,
+        titleKey: "navigation.pages.scenarioIframe",
+      },
+    },
+    {
       path: "/",
       name: "home",
       component: () => import("@/layouts/main/index.vue"),
@@ -724,7 +736,10 @@ router.beforeEach(async (to) => {
 
   // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。
   if (routesAdded) {
-    return { path: to.fullPath, replace: true };
+    return {
+      ...to,
+      replace: true,
+    };
   }
 
   // 根路径没有实际页面，进入当前用户有权限的第一个菜单。

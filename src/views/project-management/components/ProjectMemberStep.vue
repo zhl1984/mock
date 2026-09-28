@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { AuditOutlined, FormOutlined } from "@ant-design/icons-vue";
+import {
+  AuditOutlined,
+  FormOutlined,
+  UserOutlined,
+} from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import { useProjectMembers } from "../members-state";
 import type {
@@ -13,13 +17,16 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectMemberForm;
   draft: ProjectFormDraft;
+  ownerUserId: number | undefined;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: ProjectMemberForm];
+  "update:ownerUserId": [value: number | undefined];
 }>();
 const { t } = useI18n();
-// 复用同一成员状态，步骤弹窗继续通过 expose 采集，连续页面接收实时草稿。
+// 成员分配和负责人共用环节卡片，分别回写成员草稿与基础草稿。
 const {
+  activeFlow,
   activeIds,
   activeTitle,
   annotatorCount,
@@ -30,12 +37,22 @@ const {
   loadError,
   loadMemberContext,
   loading,
+  ownerIds,
   qualitySelectedCount,
   summaryLevels,
   treeData,
   validate,
   validationError,
-} = useProjectMembers(props, (value) => emit("update:modelValue", value));
+} = useProjectMembers(
+  props,
+  (value) => emit("update:modelValue", value),
+  (value) => emit("update:ownerUserId", value),
+);
+
+/** 负责人使用原生树单选，状态层仅接受真实成员 ID。 */
+function handleOwnerSelect(keys: Array<string | number>): void {
+  ownerIds.value = keys;
+}
 
 defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
 </script>
@@ -47,7 +64,7 @@ defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
         :aria-label="t('projectManagement.modal.members.flowLabel')"
       >
         <button
-          v-for="(item, index) in flowItems"
+          v-for="item in flowItems"
           :key="item.key"
           type="button"
           class="pm-flow-item"
@@ -55,7 +72,8 @@ defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
           @click="handleFlowChange(item.key)"
         >
           <span class="pm-flow-dot font-xs">
-            <FormOutlined v-if="index === 0" />
+            <UserOutlined v-if="item.key === 'owner'" />
+            <FormOutlined v-else-if="item.key === 'annotator'" />
             <AuditOutlined v-else />
           </span>
           <span>{{ item.label }}</span>
@@ -79,6 +97,15 @@ defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
         <a-empty
           v-else-if="!loading && !treeData.length"
           :description="t('projectManagement.modal.members.empty')"
+        />
+        <a-tree
+          v-else-if="!loading && activeFlow === 'owner'"
+          :selected-keys="ownerIds"
+          :tree-data="treeData"
+          :disabled="disabled"
+          selectable
+          default-expand-all
+          @select="handleOwnerSelect"
         />
         <a-tree
           v-else-if="!loading"

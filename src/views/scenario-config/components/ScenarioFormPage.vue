@@ -194,7 +194,10 @@ onMounted(async () => {
                   </a-form-item>
                 </a-col>
               </a-row>
-              <a-form-item :label="t('scenarioConfig.modal.basic.description')">
+              <a-form-item
+                class="m-t-8"
+                :label="t('scenarioConfig.modal.basic.description')"
+              >
                 <a-textarea
                   v-model:value="draft.sceneDesc"
                   :auto-size="{ minRows: 3, maxRows: 5 }"
@@ -327,7 +330,7 @@ onMounted(async () => {
 .scp-footer {
   display: flex;
   flex: 0 0 auto;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 12px;
   padding: 18px 20px;
   border-top: 1px solid var(--dm-border-2);

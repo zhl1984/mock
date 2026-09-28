@@ -45,27 +45,23 @@ const form = reactive<MemberFormValues>({
   roleId: undefined,
 });
 const isEdit = computed(() => props.mode === "edit");
-/** 系统管理员编辑时必须保持原角色。 */
-const roleDisabled = computed(
+/** 编辑系统管理员本人时，角色与所属分组均锁定为原值。 */
+const isEditingSystemAdministrator = computed(
   () =>
     isEdit.value &&
     props.member?.roleCode === MemberRoleCode.SystemAdministrator,
 );
-/** 按角色编码识别管理员，新增和编辑时均禁止关联业务分组。 */
-const groupDisabled = computed(() => {
-  if (!form.roleId) return false;
-  const selectedRole = memberStore.roles.find(
-    (role) => role.id === form.roleId,
-  );
-  return (
-    selectedRole?.roleCode === MemberRoleCode.SystemAdministrator ||
-    (props.member?.roleId === form.roleId &&
-      props.member.roleCode === MemberRoleCode.SystemAdministrator)
-  );
-});
 const loadingOptions = computed(() => memberStore.status === "loading");
+/** 普通成员不展示系统管理员，系统管理员本人仅保留当前角色用于只读回显。 */
 const roleOptions = computed(() =>
-  memberStore.roles.map((role) => ({ label: role.roleName, value: role.id })),
+  memberStore.roles
+    .filter((role) => {
+      if (role.roleCode !== MemberRoleCode.SystemAdministrator) return true;
+      return (
+        isEditingSystemAdministrator.value && role.id === props.member?.roleId
+      );
+    })
+    .map((role) => ({ label: role.roleName, value: role.id })),
 );
 const groupOptions = computed(() =>
   memberStore.groups.map((group) => ({
@@ -101,13 +97,13 @@ function resetForm(): void {
   formRef.value?.clearValidate();
 }
 
-/** 校验必填字段后提交表单快照，管理员提交时强制移除分组。 */
+/** 校验必填字段后提交表单快照，系统管理员提交时强制移除分组。 */
 async function handleSubmit(): Promise<void> {
   if (props.submitting) return;
   await formRef.value?.validate();
   emit("submit", {
     ...form,
-    groupId: groupDisabled.value ? undefined : form.groupId,
+    groupId: isEditingSystemAdministrator.value ? undefined : form.groupId,
   });
 }
 
@@ -162,10 +158,10 @@ watch(
 );
 
 watch(
-  groupDisabled,
-  (disabled) => {
-    // 切换到管理员角色时立即清空分组，避免保存不可见的历史关联。
-    if (disabled) form.groupId = undefined;
+  isEditingSystemAdministrator,
+  (isSystemAdministrator) => {
+    // 编辑系统管理员时立即清空分组，避免保存不可见的历史关联。
+    if (isSystemAdministrator) form.groupId = undefined;
   },
   { immediate: true },
 );
@@ -208,7 +204,7 @@ watch(
         >
           <a-select
             v-model:value="form.roleId"
-            :disabled="roleDisabled"
+            :disabled="isEditingSystemAdministrator"
             :loading="loadingOptions"
             :options="roleOptions"
             :placeholder="t('memberManagement.form.placeholders.role')"
@@ -239,7 +235,7 @@ watch(
           <a-select
             v-model:value="form.groupId"
             allow-clear
-            :disabled="groupDisabled"
+            :disabled="isEditingSystemAdministrator"
             :loading="loadingOptions"
             :options="groupOptions"
             :placeholder="t('memberManagement.form.placeholders.group')"

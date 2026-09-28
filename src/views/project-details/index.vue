@@ -41,10 +41,6 @@ const reassignTask = ref<ProjectTask>();
 const selectedStatus = ref<ProjectTaskStatus>();
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-/** 复用动态注册的详情授权，来源参数不会增加权限。 */
-function canViewTask() {
-  return router.hasRoute("annotation-task-detail");
-}
 const statusMap: Record<
   ProjectTaskStatus,
   { label: string; className: string }
@@ -113,13 +109,13 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
     width: 140,
     align: "right",
   },
-  // {
-  //   title: t("projectManagement.detail.table.startedAt"),
-  //   dataIndex: "startedAt",
-  //   key: "startedAt",
-  //   width: 160,
-  //   customRender: ({ record }) => record.startedAtDisplay,
-  // },
+  {
+    title: t("projectManagement.detail.table.startedAt"),
+    dataIndex: "startedAt",
+    key: "startedAt",
+    width: 160,
+    customRender: ({ record }) => record.startedAtDisplay,
+  },
   {
     title: t("projectManagement.detail.table.deadlineAt"),
     dataIndex: "deadlineAt",
@@ -130,8 +126,7 @@ const columns = computed<DmTableColumn<ProjectTaskDisplay>[]>(() => [
   {
     title: t("projectManagement.detail.table.actions"),
     key: "actions",
-    className: "table-actions-cell",
-    width: 180,
+    width: 120,
     fixed: "right",
   },
 ]);
@@ -246,22 +241,11 @@ function parseTaskStatusFilter(value: unknown): ProjectTaskStatus | undefined {
     ? candidate
     : undefined;
 }
-/** 仅打开未完成任务；提交阶段仍由弹窗和后端再次检查。 */
+/** 重新指派占位操作。 */
 function handleReassign(task: ProjectTask) {
-  if (task.status === "completed") return;
   reassignTask.value = task;
   reassignOpen.value = true;
 }
-/** 进入现有授权的任务详情，并携带仅用于返回的项目来源。 */
-function handleViewTask(task: ProjectTask) {
-  if (!canViewTask()) return;
-  void router.push({
-    name: "annotation-task-detail",
-    params: { id: task.id },
-    query: { source: "project", projectCode: projectCode.value },
-  });
-}
-/** 返回项目列表，沿用既有导航目标。 */
 function handleBack() {
   void router.push({ name: "project-management" });
 }
@@ -336,43 +320,20 @@ onMounted(() => void loadPage());
                 getTaskStatus(record.status).label
               }}</Tag>
             </template>
-            <template v-else-if="column.key === 'actions'">
-              <div class="table-actions">
-                <a-tooltip
-                  :title="
-                    canViewTask()
-                      ? undefined
-                      : t(
-                          'projectManagement.detail.feedback.taskViewUnauthorized',
-                        )
-                  "
-                >
-                  <span
-                    ><a-button
-                      type="link"
-                      size="small"
-                      :disabled="!canViewTask()"
-                      @click="handleViewTask(record)"
-                      >{{ t("projectManagement.actions.view") }}</a-button
-                    ></span
-                  >
-                </a-tooltip>
-                <a-button
-                  v-if="record.status !== 'completed'"
-                  type="link"
-                  size="small"
-                  @click="handleReassign(record)"
-                  >{{
-                    t("projectManagement.detail.actions.reassign")
-                  }}</a-button
-                >
-              </div>
-            </template></template
+            <template v-else-if="column.key === 'actions'"
+              ><a-button
+                type="link"
+                size="small"
+                @click="handleReassign(record)"
+                >{{ t("projectManagement.detail.actions.reassign") }}</a-button
+              ></template
+            ></template
           >
         </DmAppTable>
       </section>
       <ReassignModal
         v-model:open="reassignOpen"
+        :project-code="projectCode"
         :task="reassignTask"
         @assigned="loadPage"
       />

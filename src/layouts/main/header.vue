@@ -267,6 +267,10 @@ function handleUserSettingClick(): void {
   margin-right: 14px;
 }
 
+.main-header__upload-badge :deep(.ant-badge-count) {
+  background-color: var(--dm-success);
+}
+
 .main-header__user {
   display: flex;
   width: 32px;
