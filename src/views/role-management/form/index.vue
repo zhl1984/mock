@@ -33,6 +33,8 @@ interface PermissionGroup {
   items: PermissionItem[];
 }
 
+const WORKBENCH_PERMISSION_KEY = "work-overview";
+
 /** 顶级菜单组标题的国际化键映射。 */
 const GROUP_TITLE_KEYS: Record<string, string> = {
   dashboard: "navigation.groups.overview",
@@ -49,6 +51,8 @@ const GROUP_TITLE_KEYS: Record<string, string> = {
 const MENU_TITLE_KEYS: Record<string, string> = {
   workbench: "navigation.menus.workbench",
   "executive-dashboard": "navigation.menus.executiveDashboard",
+  "project-overview": "navigation.menus.projectOverview",
+  "work-overview": "navigation.menus.workbench",
   "scene-dashboard": "navigation.menus.sceneDashboard",
   "scenario-config": "navigation.menus.scenarioConfig",
   "label-management": "navigation.menus.labelManagement",
@@ -78,14 +82,25 @@ function collectItems(nodes: MenuTreeNode[]): PermissionItem[] {
   return items;
 }
 
-/** 权限组数据源：与平台侧边菜单树保持一致。 */
+/** 权限组数据源：工作总览在权限配置中以“工作台”展示，并移至生产中心首位。 */
 const permissionGroups: PermissionGroup[] = (
   MENU_TREE as readonly MenuTreeNode[]
-).map((group) => ({
-  key: group.permissionKey,
-  titleKey: GROUP_TITLE_KEYS[group.permissionKey] ?? "",
-  items: collectItems(group.children),
-}));
+).map((group) => {
+  const items = collectItems(group.children).filter(
+    (item) => item.key !== WORKBENCH_PERMISSION_KEY,
+  );
+  if (group.permissionKey === "production-center") {
+    items.unshift({
+      key: WORKBENCH_PERMISSION_KEY,
+      titleKey: MENU_TITLE_KEYS[WORKBENCH_PERMISSION_KEY],
+    });
+  }
+  return {
+    key: group.permissionKey,
+    titleKey: GROUP_TITLE_KEYS[group.permissionKey] ?? "",
+    items,
+  };
+});
 
 /** 从权限树节点中收集页面级菜单 permissionKey，用于编辑回填。 */
 function collectMenuKeys(nodes: MenuTreeNode[]): string[] {
@@ -188,9 +203,10 @@ async function load(): Promise<void> {
     form.remark = role.description ?? "";
     const permissions = await getRolePermissionsApi(roleId.value);
     const grantedKeys = new Set(collectMenuKeys(permissions.menuTree));
-    selectedKeys.value = permissionGroups
+    const loadedKeys = permissionGroups
       .flatMap((group) => group.items.map((item) => item.key))
       .filter((key) => grantedKeys.has(key));
+    selectedKeys.value = loadedKeys;
   } catch {
     loadFailed.value = true;
     message.error(t("roleManagement.feedback.actionUnavailable"));
