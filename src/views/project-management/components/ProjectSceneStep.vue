@@ -67,6 +67,13 @@ const sceneOptions = computed(() =>
     .filter((item) => item.annotationTypeId === form.annotationTypeId)
     .map((item) => ({ label: item.sceneName, value: item.sceneId })),
 );
+/** 规则区只展示启用项，停用规则不进入标签列表。 */
+const enabledRuleMappings = computed(
+  () =>
+    scenarioDetail.value?.ruleMappings?.filter(
+      (item) => item.status !== "DISABLED",
+    ) ?? [],
+);
 
 /** 先清空旧场景及联动详情，再默认选择当前类型的首个真实候选。 */
 async function handleAnnotationTypeChange(value: unknown): Promise<void> {
@@ -287,13 +294,13 @@ onBeforeUnmount(() => {
           </div>
           <div class="psc-wrap">
             <a-tag
-              v-for="item in scenarioDetail.ruleMappings ?? []"
+              v-for="item in enabledRuleMappings"
               :key="item.id"
               color="green"
             >
               {{ item.ruleName }}
             </a-tag>
-            <em v-if="!(scenarioDetail.ruleMappings ?? []).length">
+            <em v-if="!enabledRuleMappings.length">
               {{ t("projectManagement.modal.scene.detailEmpty") }}
             </em>
           </div>
