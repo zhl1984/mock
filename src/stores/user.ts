@@ -14,10 +14,98 @@ import { MENU_TREE } from "@/router/menuTree";
 
 export type CurrentUser = Omit<MemberInfo, "menuTree">;
 
-/** 复制用户资料并整理菜单树，避免直接修改 API 返回对象。 */
+function cloneMenuTree(menuTree: readonly MenuTreeNode[]): MenuTreeNode[] {
+  return menuTree.map((menu) => ({
+    ...menu,
+    children: cloneMenuTree(menu.children),
+  }));
+}
+
+function collectPermissionKeys(
+  menuTree: readonly MenuTreeNode[],
+  keys = new Set<string>(),
+): Set<string> {
+  menuTree.forEach((menu) => {
+    keys.add(menu.permissionKey);
+    collectPermissionKeys(menu.children, keys);
+  });
+  return keys;
+}
+
+const DESIGN_PERMISSION_KEYS = collectPermissionKeys(MENU_TREE);
+const RETIRED_PERMISSION_KEYS = new Set(["annotation-task", "quality-task"]);
+
+function indexMenuTree(
+  menuTree: readonly MenuTreeNode[],
+  index = new Map<string, MenuTreeNode>(),
+): Map<string, MenuTreeNode> {
+  menuTree.forEach((menu) => {
+    if (!index.has(menu.permissionKey)) index.set(menu.permissionKey, menu);
+    indexMenuTree(menu.children, index);
+  });
+  return index;
+}
+
+function cloneServerOnlyMenu(menu: MenuTreeNode): MenuTreeNode[] {
+  if (
+    DESIGN_PERMISSION_KEYS.has(menu.permissionKey) ||
+    RETIRED_PERMISSION_KEYS.has(menu.permissionKey)
+  )
+    return [];
+
+  const children = menu.children.flatMap(cloneServerOnlyMenu);
+  if (menu.menuType === 1 && children.length === 0) return [];
+  return [{ ...menu, children }];
+}
+
+function mergeDesignMenuTree(
+  menuTree: readonly MenuTreeNode[],
+): MenuTreeNode[] {
+  const serverMenus = indexMenuTree(menuTree);
+
+  function createDesignMenu(template: MenuTreeNode): MenuTreeNode {
+    const serverMenu = serverMenus.get(template.permissionKey);
+    const serverOnlyChildren =
+      serverMenu?.children.flatMap(cloneServerOnlyMenu) ?? [];
+    return {
+      ...template,
+      children: [
+        ...template.children.map(createDesignMenu),
+        ...serverOnlyChildren,
+      ],
+    };
+  }
+
+  return [
+    ...MENU_TREE.map(createDesignMenu),
+    ...menuTree.flatMap(cloneServerOnlyMenu),
+  ];
+}
+
 function normalizeMemberInfo(member: MemberInfo): CurrentUser {
   const { menuTree: _menuTree, ...currentUser } = member;
   return currentUser;
+}
+
+function createLocalDesignAdmin(): MemberInfo {
+  return {
+    id: -1,
+    loginName: "admin",
+    userName: "本地设计管理员",
+    phone: null,
+    email: null,
+    roleId: -1,
+    roleCode: "R0",
+    roleName: "系统管理员",
+    workGroupId: null,
+    workGroupName: null,
+    jobDescription: "本地前端设计预览",
+    menuTree: cloneMenuTree(MENU_TREE),
+  };
+}
+
+export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
+  return mergeDesignMenuTree(member.menuTree);
 }
 
 export const useUserStore = defineStore("user", () => {
@@ -25,21 +113,23 @@ export const useUserStore = defineStore("user", () => {
   const menus = shallowRef<MenuTreeNode[]>([]);
   let initializationPromise: Promise<void> | null = null;
 
-  /** 用户资料为空时通过 HttpOnly Cookie 获取最新用户资料。 */
   function initialize(): Promise<void> {
-    if (user.value) {
-      return Promise.resolve();
-    }
+    if (user.value) return Promise.resolve();
+    if (initializationPromise) return initializationPromise;
 
-    if (initializationPromise) {
-      return initializationPromise;
+    if (
+      import.meta.env.DEV &&
+      window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
+    ) {
+      setLocalDesignAdmin();
+      return Promise.resolve();
     }
 
     initializationPromise = getMemberInfoApi()
       .then((member) => {
         window.sessionStorage.removeItem(LOCAL_DESIGN_ADMIN_SESSION);
         user.value = normalizeMemberInfo(member);
-        menus.value = MENU_TREE;
+        menus.value = getEffectiveMenuTree(member);
         window.sessionStorage.setItem(
           LOGIN_PLATFORM,
           member.roleCode === "R0" ? "2" : "1",
@@ -55,14 +145,21 @@ export const useUserStore = defineStore("user", () => {
     return initializationPromise;
   }
 
-  /** 登录成功后仅更新内存用户资料，凭证由服务端 Cookie 管理。 */
   function setUser(member: MemberInfo) {
     window.sessionStorage.removeItem(LOCAL_DESIGN_ADMIN_SESSION);
     user.value = normalizeMemberInfo(member);
-    menus.value = MENU_TREE;
+    menus.value = getEffectiveMenuTree(member);
   }
 
-  /** 清理内存中的用户资料，不尝试读取或删除 HttpOnly Cookie。 */
+  function setLocalDesignAdmin(): boolean {
+    if (!import.meta.env.DEV) return false;
+    const member = createLocalDesignAdmin();
+    user.value = normalizeMemberInfo(member);
+    menus.value = getEffectiveMenuTree(member);
+    window.sessionStorage.setItem(LOCAL_DESIGN_ADMIN_SESSION, "1");
+    return true;
+  }
+
   function clearSession() {
     user.value = null;
     menus.value = [];
@@ -72,6 +169,7 @@ export const useUserStore = defineStore("user", () => {
   return {
     clearSession,
     initialize,
+    setLocalDesignAdmin,
     setUser,
     user,
     menus,

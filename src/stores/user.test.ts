@@ -192,11 +192,13 @@ describe("user store local design menus", () => {
         "model-config",
         "permission-management",
         "project-management",
+        "project-overview",
         "quality-plan",
         "rule-center",
         "scenario-config",
         "scene-dashboard",
         "task-management",
+        "work-overview",
         "workbench",
       ].sort(),
     );
