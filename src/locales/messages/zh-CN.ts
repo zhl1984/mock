@@ -292,6 +292,11 @@
       },
       validation: {
         name: "请输入数据集名称",
+        nameCharacters:
+          "数据集名称仅支持中文、英文字母、数字、内部空格及（）【】《》·，-_()",
+        nameLength: "数据集名称长度须为 1-50 个字符",
+        nameNumeric: "数据集名称不能全为数字",
+        nameSurroundingWhitespace: "数据集名称首尾不能包含空格",
         type: "请选择数据类型",
         format: "请选择导入格式",
         file: "请选择数据文件",

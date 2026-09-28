@@ -30,6 +30,12 @@ const annotationTypeStore = useAnnotationTypeStore();
 const scenarioStore = useScenarioStore();
 const formRef = ref<FormInstance>();
 const scenarioDetail = ref<Scenario | null>(null);
+// 随场景详情更新卡片规则及空态，隐藏禁用项并保留原始详情。
+const enabledRuleMappings = computed(() =>
+  (scenarioDetail.value?.ruleMappings ?? []).filter(
+    (item) => item.status !== "DISABLED",
+  ),
+);
 const scenarioDetailLoading = ref(false);
 const optionsError = ref(false);
 const detailError = ref(false);
@@ -66,13 +72,6 @@ const sceneOptions = computed(() =>
   scenarioStore.scenarios
     .filter((item) => item.annotationTypeId === form.annotationTypeId)
     .map((item) => ({ label: item.sceneName, value: item.sceneId })),
-);
-/** 规则区只展示启用项，停用规则不进入标签列表。 */
-const enabledRuleMappings = computed(
-  () =>
-    scenarioDetail.value?.ruleMappings?.filter(
-      (item) => item.status !== "DISABLED",
-    ) ?? [],
 );
 
 /** 先清空旧场景及联动详情，再默认选择当前类型的首个真实候选。 */

@@ -9,7 +9,7 @@ import {
 } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
-import type { Scenario } from "@/api/scenario";
+import type { Scenario, ScenarioRuleStatus } from "@/api/scenario";
 import type {
   ProjectDataSourceForm,
   ProjectFormDraft,
@@ -238,6 +238,37 @@ describe("项目表单分区", () => {
     });
     await settle();
     expect(current.value.value.sceneId).toBe(12);
+  });
+
+  it.each<{ statuses: ScenarioRuleStatus[] | null }>([
+    { statuses: ["ENABLED", "DISABLED"] },
+    { statuses: ["DISABLED"] },
+    { statuses: [] },
+    { statuses: null },
+  ])("场景卡片隐藏禁用规则并正确展示空态：$statuses", async ({ statuses }) => {
+    const ruleMappings =
+      statuses?.map((status, id) => ({
+        id,
+        sceneId: 11,
+        ruleId: id,
+        ruleName: `规则 ${status}`,
+        status,
+        ruleDescription: "",
+      })) ?? null;
+    mocks.detail.mockResolvedValue({ ...scene(11, 1), ruleMappings });
+    const current = mount<ProjectSceneForm>(ProjectSceneStep, draft().scene);
+    await settle();
+    const rules = current.host.querySelectorAll(".psc-group")[1];
+    expect(rules?.textContent).not.toContain("规则 DISABLED");
+    if (ruleMappings?.some((item) => item.status === "ENABLED")) {
+      expect(rules?.textContent).toContain("规则 ENABLED");
+      expect(rules?.querySelector("em")).toBeNull();
+    } else {
+      // 全部禁用与原始空集合均显示相同空态，避免留下空白规则行。
+      expect(rules?.querySelector("em")?.textContent).toBe(
+        i18n.global.t("projectManagement.modal.scene.detailEmpty"),
+      );
+    }
   });
 
   it("确认切为只读后仍拒绝过去截止日期", async () => {
