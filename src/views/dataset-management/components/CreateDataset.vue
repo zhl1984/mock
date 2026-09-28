@@ -29,7 +29,9 @@ import {
   getDefaultDatasetFormat,
   isDatasetFileExtensionAllowed,
   isDatasetFileSizeAllowed,
+  validateDatasetName,
   type CreateDatasetFormValues,
+  type DatasetNameValidationError,
 } from "./create-dataset";
 import { formatFileSize } from "@/utils/format";
 
@@ -98,12 +100,30 @@ const uploadStatusText = computed(() => {
     return t("datasetManagement.create.upload.creating");
   return t("datasetManagement.create.upload.hashing");
 });
+const datasetNameValidationKeys = {
+  characters: "datasetManagement.create.validation.nameCharacters",
+  length: "datasetManagement.create.validation.nameLength",
+  numeric: "datasetManagement.create.validation.nameNumeric",
+  required: "datasetManagement.create.validation.name",
+  surroundingWhitespace:
+    "datasetManagement.create.validation.nameSurroundingWhitespace",
+} as const satisfies Record<DatasetNameValidationError, string>;
+
+/** 将数据集名称业务校验结果转换为表单字段提示。 */
+function validateDatasetNameField(
+  _rule: RuleObject,
+  value: unknown,
+): Promise<void> {
+  const error = validateDatasetName(typeof value === "string" ? value : "");
+  return error
+    ? Promise.reject(new Error(t(datasetNameValidationKeys[error])))
+    : Promise.resolve();
+}
+
 const rules: Record<string, RuleObject[]> = {
   name: [
     {
-      required: true,
-      whitespace: true,
-      message: t("datasetManagement.create.validation.name"),
+      validator: validateDatasetNameField,
       trigger: "blur",
     },
   ],
@@ -342,7 +362,7 @@ watch(
           name="name"
           ><a-input
             v-model:value="formModel.name"
-            :maxlength="255"
+            :maxlength="50"
             :placeholder="t('datasetManagement.create.placeholders.name')"
             size="large"
         /></a-form-item>

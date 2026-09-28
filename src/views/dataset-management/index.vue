@@ -26,6 +26,11 @@ const datasetStore = useDatasetStore();
 const { cancel: cancelUpload, openTaskList } = useUpload();
 const keyword = ref("");
 const deletingDatasetIds = ref<number[]>([]);
+// 数据集列表按产品稿独立配置分页，不改变其他表格的全局默认值。
+const pagination = {
+  pageSize: 10,
+  pageSizeOptions: ["5", "10", "20", "50", "100"],
+};
 const statusLabels = computed<Record<DatasetDisplayStatus, string>>(() => ({
   pendingUpload: t("datasetManagement.status.pendingUpload"),
   cancelled: t("datasetManagement.status.cancelled"),
@@ -171,6 +176,7 @@ function isDeletingDataset(datasetId: number): boolean {
       :columns="columns"
       :data-source="filteredRows"
       :loading="datasetStore.status === 'loading'"
+      :pagination="pagination"
       row-key="id"
     >
       <template #titleTool>

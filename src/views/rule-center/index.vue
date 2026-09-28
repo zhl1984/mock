@@ -29,6 +29,11 @@ const modalOpen = ref(false);
 const modalMode = ref<RuleModalMode>("create");
 const activeRule = ref<Rule>();
 const detailLoading = ref(false);
+// 规则中心按产品稿独立配置分页，不改变其他表格的全局默认值。
+const pagination = {
+  pageSize: 10,
+  pageSizeOptions: ["5", "10", "20", "50", "100"],
+};
 
 function handleCreate(): void {
   modalMode.value = "create";
@@ -165,6 +170,7 @@ onUnmounted(() => {
         :columns="columns"
         :data-source="filteredRules"
         :loading="ruleStore.status === 'loading'"
+        :pagination="pagination"
         :scroll="{ x: 1040 }"
       >
         <template #titleTool>
