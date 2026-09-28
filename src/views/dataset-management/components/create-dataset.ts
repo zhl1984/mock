@@ -17,6 +17,26 @@ export const DATASET_ARCHIVE_EXTENSIONS = [
   "tar.gz",
 ] as const;
 export const DATASET_MAX_FILE_SIZE_BYTES = 5 * 1024 ** 3;
+const DATASET_NAME_PATTERN = /^[\u3400-\u9fffA-Za-z0-9 （）【】《》·，_()-]+$/u;
+
+export type DatasetNameValidationError =
+  | "characters"
+  | "length"
+  | "numeric"
+  | "required"
+  | "surroundingWhitespace";
+
+/** 校验数据集名称的长度、字符范围、首尾空格和纯数字限制。 */
+export function validateDatasetName(
+  name: string,
+): DatasetNameValidationError | undefined {
+  if (name.trim().length === 0) return "required";
+  if (name.length > 50) return "length";
+  if (!DATASET_NAME_PATTERN.test(name)) return "characters";
+  if (name !== name.trim()) return "surroundingWhitespace";
+  if (/^\d+$/.test(name)) return "numeric";
+  return undefined;
+}
 
 /** 获取所选数据类型的默认导入格式，无可用格式时返回空值。 */
 export function getDefaultDatasetFormat(
