@@ -22,14 +22,14 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 | HTTP 客户端  | Axios          | `1.8.x`      | 请求后端接口                                           |
 | UI 组件库    | Ant Design Vue | `4.2.x`      | 表单、表格、卡片等管理端组件                           |
 | CSS 预处理器 | Less           | `4.2.x`      | 样式组织和通用工具类生成                               |
-| 包管理器     | Yarn           | `1.22.x`     | 依赖安装与脚本管理                                     |
+| 包管理器     | Yarn           | `4.16.0`     | 依赖安装与脚本管理                                     |
 
 版本选择以成熟、兼容和便于维护为原则。正式初始化时应锁定依赖版本并提交 `yarn.lock`，后续升级需经过兼容性验证。
 
 ## 运行环境建议
 
 - Node.js：`22.x LTS`
-- Yarn：`1.22.x`
+- Yarn：`4.16.0`
 - 浏览器：Chrome、Edge、Firefox、Safari 的现代版本
 - 编辑器：Visual Studio Code
 
