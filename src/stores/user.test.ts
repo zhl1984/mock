@@ -166,7 +166,12 @@ describe("user store local design menus", () => {
       store.menus
         .find((menu) => menu.permissionKey === "production-center")
         ?.children.map((menu) => menu.permissionKey),
-    ).toEqual(["project-management", "task-management", "dataset-management"]);
+    ).toEqual([
+      "workbench",
+      "project-management",
+      "task-management",
+      "dataset-management",
+    ]);
   });
 
   it("普通账号也能访问完整设计菜单且不会修改接口菜单树", () => {
@@ -192,6 +197,7 @@ describe("user store local design menus", () => {
         "scenario-config",
         "scene-dashboard",
         "task-management",
+        "workbench",
       ].sort(),
     );
     expect(member.menuTree).toEqual([]);
@@ -205,6 +211,7 @@ describe("user store local design menus", () => {
 
     expect(getLeafPermissionKeys(store.menus)).toEqual(
       expect.arrayContaining([
+        "workbench",
         "project-management",
         "task-management",
         "label-management",

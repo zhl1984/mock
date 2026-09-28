@@ -58,6 +58,14 @@ export const MENU_TREE = [
     permissionKey: "production-center",
     children: [
       {
+        id: 27,
+        parentId: 10,
+        menuName: "工作台",
+        menuType: 2,
+        permissionKey: "workbench",
+        children: [],
+      },
+      {
         id: 11,
         parentId: 10,
         menuName: "项目管理",
