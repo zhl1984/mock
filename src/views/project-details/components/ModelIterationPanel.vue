@@ -357,9 +357,6 @@ const option = computed<EChartsOption>(() => ({
   margin: 0;
   padding: 24px 0;
 }
-.mip-empty :deep(.ant-empty-description) {
-  color: rgba(0, 0, 0, 0.25);
-}
 .mip-chart {
   min-width: 0;
   border: 1px solid var(--dm-border-2);

@@ -2,7 +2,7 @@
   <ConfigProvider :theme="themeConfig">
     <main
       class="dynamic-form-panel"
-      :class="`dynamic-form-panel--${themeMode}`"
+      :class="[`dynamic-form-panel--${themeMode}`, $attrs.class]"
     >
       <div v-if="errorMessage" class="error-banner">{{ errorMessage }}</div>
 

@@ -28,11 +28,23 @@
 
 ## 交互与状态
 
-通过 `/project-management/:id` 加载项目详情、该项目任务及模型自迭代轮次；支持任务名称搜索、任务状态表头筛选、截止时间表头排序、分页和状态展示。任务状态筛选使用标注任务列表接口的 `statusFilter`；截止时间排序由服务端作用于完整结果集，升序发送 `sortField=deadline&ascSort=true`，降序发送 `sortField=deadline&ascSort=false`，恢复默认顺序时不传排序参数。重新指派作为占位按钮，不执行实际请求。
+通过 `/project-management/:id` 加载项目详情、该项目任务及模型自迭代轮次；支持任务名称搜索、任务状态表头筛选、截止时间表头排序、分页和状态展示。任务状态筛选使用标注任务列表接口的 `statusFilter`；截止时间排序由服务端作用于完整结果集，升序发送 `sortField=deadline&ascSort=true`，降序发送 `sortField=deadline&ascSort=false`，恢复默认顺序时不传排序参数。重新指派沿用原有单人成员选择和真实接口调用，成功后刷新当前项目详情；本轮不新增任务查看入口或完成态限制。
 
 项目详情接口返回 `iterationEnabled` 为 `false` 时，不加载并不展示模型自迭代面板；仅在值为 `true` 时加载迭代轮次并展示面板。
 
 ## 接口依赖
+
+### 重新指派成员
+
+- 每次打开弹窗按当前项目编码请求 `GET /projects/{projectCode}/members`，不再读取全局工作组；项目切换后不得沿用旧项目成员。
+- 接口返回不分页数组，字段为成员关系 `id`、用户 `userId`、可空姓名 `userName`、角色 `memberRole`、质检层级 `qaLevel` 和工作组 `groupId`。
+- 仅展示 `memberRole=ANNOTATOR` 的标注员，列表平铺，不展示分类标题、折叠入口或质检员。顶部说明为“为「{任务名称}」选择处理人”，任务名称取当前任务 `displayName`。
+- 标注员按 `userId` 去重并保持接口顺序。提交身份使用 `userId`，不得使用成员关系 `id`。
+- 当前处理人按任务 `annotatorId` 与成员 `userId` 匹配，在列表中置灰禁选；不按姓名判断，提交时继续保留同人校验。
+- 支持按标注员姓名搜索；无标注员或搜索无结果时显示空态。姓名缺失显示 `--`，不生成虚构姓名。
+- 请求先校验业务码，失败优先显示后端消息；空列表按空态处理，异常数据结构按加载失败处理。新接口联调期间设置 `redirectOnNotFound: false`。
+- 成员加载期间禁用确认；关闭或项目变化后忽略过期响应，避免旧数据覆盖当前列表。
+- 仅标注员可单选；调用现有 `POST /annotation-tasks/{taskId}/assign`，请求体为 `{ annotatorId: userId }`。保留空选、同人拦截及成功后刷新行为，提交期间阻止重复提交和关闭。
 
 使用项目详情接口 `/projects/{projectCode}`、任务列表接口 `/annotation-tasks`（按 `projectCode` 过滤，并通过 `sortField/ascSort` 排序）和模型自迭代接口 `/projects/{projectCode}/iterations`。迭代列表以接口返回为准，空列表展示统一空状态，不使用静态回退数据。
 

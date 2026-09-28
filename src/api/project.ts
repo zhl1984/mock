@@ -1,4 +1,4 @@
-import http from "./http";
+import http, { getHttpResponseMessage } from "./http";
 import { i18n } from "@/locales";
 
 export type ProjectStatus = "PROCESSING" | "RUNNING" | "COMPLETED" | "FAILED";
@@ -76,7 +76,8 @@ export interface CreateProjectParams {
   annotatorUserIds: number[];
   qualityUserIds: Record<string, number[]>;
   iterationEnabled: boolean;
-  iterationConfig: ProjectIterationConfig;
+  /** 关闭迭代时允许保留未填写的配置，开启时由创建表单校验完整参数。 */
+  iterationConfig: Partial<ProjectIterationConfig>;
 }
 export interface ProjectDetail extends ProjectListItem {
   projectDesc: string;
@@ -96,6 +97,52 @@ interface ApiResponse<T> {
   code: string | number;
   message?: string;
   data?: T | null;
+}
+
+/** 项目已登记的成员关系；同一用户可以在不同角色或质检层级重复出现。 */
+export interface ProjectMember {
+  id: number;
+  userId: number;
+  userName: string | null;
+  memberRole: "ANNOTATOR" | "QUALITY";
+  qaLevel: number | null;
+  groupId: number | null;
+}
+
+/** 按项目业务编码查询不分页成员列表；保留用户身份、角色和关系信息。 */
+export async function getProjectMembersApi(
+  projectCode: string,
+): Promise<ProjectMember[]> {
+  const response = await http.get<ApiResponse<ProjectMember[]>>(
+    `/projects/${encodeURIComponent(projectCode)}/members`,
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.detail.feedback.memberLoadFailed"),
+    );
+  }
+  const members = response.data.data ?? [];
+  // 拒绝不完整身份和未知角色，避免将错误用户加入指派候选列表。
+  if (
+    !Array.isArray(members) ||
+    members.some(
+      (member) =>
+        !member ||
+        !Number.isSafeInteger(member.id) ||
+        !Number.isSafeInteger(member.userId) ||
+        member.userId <= 0 ||
+        (member.userName !== null && typeof member.userName !== "string") ||
+        !["ANNOTATOR", "QUALITY"].includes(member.memberRole),
+    )
+  ) {
+    throw new Error(
+      i18n.global.t("projectManagement.detail.feedback.memberLoadFailed"),
+    );
+  }
+  return members;
 }
 
 /** 分页查询项目列表，支持筛选及按截止时间服务端排序，并返回后端分页结果。 */
@@ -154,14 +201,14 @@ export async function getProjectDetailApi(
   return response.data.data;
 }
 
-/** 创建项目，返回后端是否创建成功。 */
+/** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */
 export async function createProjectApi(
   params: CreateProjectParams,
 ): Promise<boolean> {
   const response = await http.post<ApiResponse<boolean>>("/projects", params);
-  if (String(response.data.code) !== "0")
+  if (String(response.data?.code) !== "0")
     throw new Error(
-      response.data.message ||
+      getHttpResponseMessage(response) ||
         i18n.global.t("projectManagement.feedback.createFailed"),
     );
   return response.data.data === true;

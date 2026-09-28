@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { message } from "ant-design-vue";
-import { AuditOutlined, FormOutlined } from "@ant-design/icons-vue";
+import {
+  AuditOutlined,
+  FormOutlined,
+  UserOutlined,
+} from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
-import { getQualityPlanDetailApi, type QualityPlan } from "@/api/quality-plan";
-import { useMemberStore, type MemberTreeNode } from "@/stores/member";
-import { useScenarioStore } from "@/stores/scenario";
+import { useProjectMembers } from "../members-state";
 import type {
   ProjectFormDraft,
   ProjectMemberForm,
@@ -13,179 +13,67 @@ import type {
   ProjectStepExpose,
 } from "../types";
 
-type MemberSelectTreeNode = {
-  children?: MemberSelectTreeNode[];
-  disableCheckbox?: boolean;
-  key: number | string;
-  title: string;
-};
-
 const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectMemberForm;
   draft: ProjectFormDraft;
+  ownerUserId: number | undefined;
+}>();
+const emit = defineEmits<{
+  "update:modelValue": [value: ProjectMemberForm];
+  "update:ownerUserId": [value: number | undefined];
 }>();
 const { t } = useI18n();
-const memberStore = useMemberStore();
-const scenarioStore = useScenarioStore();
-const loading = ref(false);
-const qualityPlan = ref<QualityPlan | null>(null);
-const activeFlow = ref("annotator");
-const form = reactive({
-  annotatorUserIds: [...props.modelValue.annotatorUserIds],
-  qualityUserIds: { ...props.modelValue.qualityUserIds },
-});
-watch(
-  () => props.modelValue,
-  (value) => {
-    form.annotatorUserIds = [...value.annotatorUserIds];
-    form.qualityUserIds = { ...value.qualityUserIds };
-  },
-  { immediate: true, deep: true },
+// 成员分配和负责人共用环节卡片，分别回写成员草稿与基础草稿。
+const {
+  activeFlow,
+  activeIds,
+  activeTitle,
+  annotatorCount,
+  disabled,
+  flowItems,
+  getForm,
+  handleFlowChange,
+  loadError,
+  loadMemberContext,
+  loading,
+  ownerIds,
+  qualitySelectedCount,
+  summaryLevels,
+  treeData,
+  validate,
+  validationError,
+} = useProjectMembers(
+  props,
+  (value) => emit("update:modelValue", value),
+  (value) => emit("update:ownerUserId", value),
 );
-const qualityLevels = computed(() => qualityPlan.value?.levels ?? []);
-const activeQualityLevel = computed(() =>
-  qualityLevels.value.find(
-    (level) => `quality-${level.levelOrder}` === activeFlow.value,
-  ),
-);
-const activeIds = computed<Array<string | number>>({
-  get: () =>
-    activeFlow.value === "annotator"
-      ? form.annotatorUserIds
-      : (form.qualityUserIds[
-          String(activeQualityLevel.value?.levelOrder ?? 0)
-        ] ?? []),
-  set: (value) => {
-    const memberIds = value.filter(
-      (key): key is number => typeof key === "number",
-    );
-    if (activeFlow.value === "annotator") form.annotatorUserIds = memberIds;
-    else if (activeQualityLevel.value)
-      form.qualityUserIds[String(activeQualityLevel.value.levelOrder)] =
-        memberIds;
-  },
-});
-/** 将成员 Store 树转成 a-tree 数据，分组 key 加前缀避免与成员 ID 冲突。 */
-function toSelectTreeData(nodes: MemberTreeNode[]): MemberSelectTreeNode[] {
-  return nodes.map((node) => {
-    if (node.nodeType === "group") {
-      return {
-        children: toSelectTreeData(node.children),
-        disableCheckbox: true,
-        key: `group-${node.key}`,
-        title: node.label,
-      };
-    }
 
-    return {
-      key: node.key,
-      title: node.label,
-    };
-  });
+/** 负责人使用原生树单选，状态层仅接受真实成员 ID。 */
+function handleOwnerSelect(keys: Array<string | number>): void {
+  ownerIds.value = keys;
 }
-const treeData = computed(() =>
-  toSelectTreeData(
-    activeFlow.value === "annotator"
-      ? memberStore.annotatorTree
-      : memberStore.qualityTree,
-  ),
-);
-const qualitySelectedCount = computed(() =>
-  Object.values(form.qualityUserIds).reduce(
-    (total, ids) => total + ids.length,
-    0,
-  ),
-);
-const flowItems = computed(() => [
-  { key: "annotator", label: t("projectManagement.modal.members.annotators") },
-  ...qualityLevels.value.map((level) => ({
-    key: `quality-${level.levelOrder}`,
-    label: level.name,
-  })),
-]);
-const summaryLevels = computed(() =>
-  qualityLevels.value.map((level) => ({
-    level: level.levelOrder,
-    name: level.name,
-    count: form.qualityUserIds[String(level.levelOrder)]?.length ?? 0,
-  })),
-);
-/** 等待成员选择树就绪，并按当前场景查询质量方案详情。 */
-async function loadMemberContext(): Promise<void> {
-  loading.value = true;
-  try {
-    const scene = scenarioStore.scenarios.find(
-      (item) => item.sceneId === props.draft.scene.sceneId,
-    );
-    const [, plan] = await Promise.all([
-      memberStore.initialize(),
-      scene?.qualityPlanId
-        ? getQualityPlanDetailApi(scene.qualityPlanId)
-        : Promise.resolve(null),
-    ]);
-    qualityPlan.value = plan;
-    qualityPlan.value?.levels.forEach((level) => {
-      const key = String(level.levelOrder);
-      form.qualityUserIds[key] ??= [];
-    });
-  } catch {
-    qualityPlan.value = null;
-    message.error(t("projectManagement.modal.members.loadFailed"));
-  } finally {
-    loading.value = false;
-  }
-}
-/** 校验标注人员及质量方案中的每个质检层级至少选择一人。 */
-async function validate(): Promise<void> {
-  if (!form.annotatorUserIds.length) {
-    const error = t("projectManagement.modal.members.annotatorRequired");
-    message.error(error);
-    throw new Error(error);
-  }
-  const emptyLevel = qualityLevels.value.find(
-    (level) => !form.qualityUserIds[String(level.levelOrder)]?.length,
-  );
-  if (emptyLevel) {
-    const error = t("projectManagement.modal.members.qualityRequired", {
-      levelName: emptyLevel.name,
-    });
-    message.error(error);
-    throw new Error(error);
-  }
-}
-/** 返回团队成员步骤的独立快照。 */
-function getForm(): ProjectMemberForm {
-  return {
-    annotatorUserIds: [...form.annotatorUserIds],
-    qualityUserIds: { ...form.qualityUserIds },
-  };
-}
+
 defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
-watch(() => props.draft.scene.sceneId, loadMemberContext);
-onMounted(loadMemberContext);
 </script>
 <template>
-  <a-spin class="pm-members-container" :spinning="loading">
+  <a-spin class="project-member-step" :spinning="loading">
     <div class="pm-members">
-      <nav class="pm-flow" aria-label="成员流程">
+      <nav
+        class="pm-flow"
+        :aria-label="t('projectManagement.modal.members.flowLabel')"
+      >
         <button
-          v-for="(item, index) in flowItems"
+          v-for="item in flowItems"
           :key="item.key"
           type="button"
           class="pm-flow-item"
-          :class="{
-            'pm-flow-item--active': activeFlow === item.key,
-            'pm-flow-item--error':
-              item.key === 'annotator'
-                ? !form.annotatorUserIds.length
-                : !form.qualityUserIds[item.key.replace('quality-', '')]
-                    ?.length,
-          }"
-          @click="activeFlow = item.key"
+          :class="item.classes"
+          @click="handleFlowChange(item.key)"
         >
-          <span class="pm-flow-dot">
-            <FormOutlined v-if="index === 0" />
+          <span class="pm-flow-dot font-xs">
+            <UserOutlined v-if="item.key === 'owner'" />
+            <FormOutlined v-else-if="item.key === 'annotator'" />
             <AuditOutlined v-else />
           </span>
           <span>{{ item.label }}</span>
@@ -193,64 +81,67 @@ onMounted(loadMemberContext);
       </nav>
       <section class="pm-member-tree-panel">
         <header class="pm-tree-header">
-          <h3>
-            {{
-              activeFlow === "annotator"
-                ? t("projectManagement.modal.members.annotators")
-                : t("projectManagement.modal.members.qualityCurrent", {
-                    level: activeQualityLevel?.levelOrder ?? 0,
-                  })
-            }}
-          </h3>
+          <h3>{{ activeTitle }}</h3>
         </header>
+        <a-alert v-if="loadError" type="error" :message="loadError" show-icon>
+          <template #action>
+            <a-button
+              size="small"
+              :loading="loading"
+              @click="loadMemberContext"
+            >
+              {{ t("projectManagement.modal.members.retry") }}
+            </a-button>
+          </template>
+        </a-alert>
+        <a-empty
+          v-else-if="!loading && !treeData.length"
+          :description="t('projectManagement.modal.members.empty')"
+        />
         <a-tree
+          v-else-if="!loading && activeFlow === 'owner'"
+          :selected-keys="ownerIds"
+          :tree-data="treeData"
+          :disabled="disabled"
+          selectable
+          default-expand-all
+          @select="handleOwnerSelect"
+        />
+        <a-tree
+          v-else-if="!loading"
           v-model:checked-keys="activeIds"
           checkable
           :tree-data="treeData"
-          :disabled="mode === 'view'"
+          :disabled="disabled"
           default-expand-all
         />
       </section>
     </div>
     <div class="pm-member-summary">
       <span>{{ t("projectManagement.modal.members.summaryPrefix") }}</span>
-      <strong
-        :class="[
-          'm-x-4',
-          form.annotatorUserIds.length ? 'pm-count--ok' : 'pm-count--error',
-        ]"
-        >{{ form.annotatorUserIds.length }}</strong
-      >
-      <span>
-        {{ t("projectManagement.modal.members.annotatorUnit") }}；{{
+      <strong class="m-x-4 pm-member-count">{{ annotatorCount }}</strong>
+      <span
+        >{{ t("projectManagement.modal.members.annotatorUnit") }}；{{
           t("projectManagement.modal.members.qualityTotalPrefix")
-        }}
-      </span>
-      <strong
-        :class="[
-          'm-x-4',
-          qualitySelectedCount ? 'pm-count--ok' : 'pm-count--error',
-        ]"
-        >{{ qualitySelectedCount }}</strong
+        }}</span
       >
+      <strong class="m-x-4 pm-member-count">{{ qualitySelectedCount }}</strong>
       <span>{{ t("projectManagement.modal.members.qualityTotalSuffix") }}</span>
       <template v-for="item in summaryLevels" :key="item.level">
         <span>，{{ item.name }} </span>
-        <strong
-          :class="['m-x-4', item.count ? 'pm-count--ok' : 'pm-count--error']"
-        >
-          {{ item.count }}
-        </strong>
+        <strong class="m-x-4 pm-member-count">{{ item.count }}</strong>
         <span>{{ t("projectManagement.modal.members.personUnit") }}</span>
       </template>
       <span>。</span>
     </div>
+    <div v-if="validationError" class="pm-member-error m-t-8" role="alert">
+      {{ validationError }}
+    </div>
   </a-spin>
 </template>
 <style scoped>
-.pm-members-container {
-  height: 100%;
-  overflow: hidden;
+.project-member-step {
+  width: 100%;
 }
 .pm-members {
   display: grid;
@@ -271,7 +162,6 @@ onMounted(loadMemberContext);
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 0;
   background: transparent;
   color: var(--dm-text-2);
   padding: 10px 12px;
@@ -298,12 +188,15 @@ onMounted(loadMemberContext);
   place-items: center;
   width: 24px;
   height: 24px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--dm-bg-layout);
-  font-size: 12px;
+}
+.pm-flow-item span:last-child {
+  overflow-wrap: anywhere;
 }
 .pm-member-tree-panel {
-  min-width: 300px;
+  min-width: 0;
   height: 100%;
   border: 1px solid var(--dm-border);
   border-radius: 8px;
@@ -317,25 +210,30 @@ onMounted(loadMemberContext);
 .pm-member-tree-panel :deep(.ant-tree) {
   flex: 1;
   height: 0;
-  overflow-y: auto;
+  overflow: auto;
 }
 .pm-member-summary {
   margin-top: 16px;
   color: var(--dm-text-2);
 }
-.pm-count--ok {
+.pm-member-count {
   color: var(--dm-primary);
 }
-.pm-count--error {
+.pm-member-error {
   color: var(--dm-error);
 }
 @media (width <= 640px) {
   .pm-members {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 300px;
+    gap: 16px;
   }
   .pm-flow {
     flex-direction: row;
     overflow-x: auto;
+  }
+  .pm-flow-item {
+    flex-shrink: 0;
   }
 }
 </style>

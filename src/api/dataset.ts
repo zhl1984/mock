@@ -1,13 +1,23 @@
 import http from "@/api/http";
 import { i18n } from "@/locales";
 
-export type DatasetStatus = "SUCCESS" | "FAILED";
+export type DatasetStatus = "SUCCESS" | "FAILED" | "CANCELLED";
 export type DatasetImportStatus = "WAITING_UPLOAD" | "RUNNING" | DatasetStatus;
 export type DatasetImportPhase =
   | "PREPARING_SOURCE"
   | "PARSING"
   | "STORING"
   | "COMPLETED";
+export type DatasetUploadMode = "SINGLE" | "MULTIPART";
+export type DatasetUploadStatus =
+  | "INITIALIZING"
+  | "UPLOADING"
+  | "COMPLETING"
+  | "COMPLETED"
+  | "ABORTING"
+  | "ABORTED"
+  | "EXPIRED"
+  | "FAILED";
 
 export type Dataset = {
   id: number;
@@ -20,6 +30,7 @@ export type Dataset = {
   isDeleted: boolean;
   createdAt: string | null;
   updatedAt: string | null;
+  importRecord: DatasetImportRecord | null;
 };
 
 export type DatasetFormatOption = {
@@ -41,9 +52,12 @@ export type CreateDatasetImportInput = {
   description?: string | null;
   dataType: string;
   dataFormat: string;
+  uploadMode?: DatasetUploadMode;
+  clientRequestId?: string;
   source: {
     fileName: string;
     sizeBytes: number;
+    sha256?: string;
   };
 };
 
@@ -57,7 +71,9 @@ export type UploadTarget = {
 export type CreateDatasetImportResult = {
   datasetId: number;
   importId: number;
-  uploadTarget: UploadTarget;
+  uploadMode?: DatasetUploadMode;
+  uploadTarget: UploadTarget | null;
+  uploadSession?: DatasetUploadSessionSummary | null;
 };
 
 export type StartDatasetImportResult = {
@@ -66,7 +82,7 @@ export type StartDatasetImportResult = {
   phase: DatasetImportPhase | null;
 };
 
-type DatasetImportRecord = {
+export type DatasetImportRecord = {
   id: number;
   datasetId: number;
   dataFormat: string;
@@ -82,10 +98,15 @@ type DatasetImportRecord = {
   finishedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  uploadMode: DatasetUploadMode | null;
+  uploadStatus: DatasetUploadStatus | null;
+  uploadExpiresAt: string | null;
+  canResume: boolean | null;
+  canStart: boolean | null;
 };
 
 type DatasetListItem = {
-  dataset: Dataset;
+  dataset: Omit<Dataset, "importRecord">;
   importRecord: DatasetImportRecord | null;
 };
 
@@ -100,6 +121,84 @@ type DatasetListResponse = {
 export type DatasetListResult = {
   list: Dataset[];
   hasRunningImport: boolean;
+};
+
+export type DatasetUploadSessionSummary = {
+  status: DatasetUploadStatus;
+  partSizeBytes: number;
+  partCount: number;
+  concurrency: number;
+  expiresAt: string;
+};
+
+export type DatasetUploadSession = DatasetUploadSessionSummary & {
+  importId: number;
+  fileName: string;
+  sizeBytes: number;
+  sha256: string;
+  canUpload: boolean;
+  canResume: boolean;
+  canStart: boolean;
+  cleanupPending: boolean;
+  errorCode: string | null;
+  errorMessage: string | null;
+};
+
+export type DatasetUploadPartUrl = {
+  partNumber: number;
+  method: "PUT";
+  url: string;
+  headers: Record<string, string>;
+  expiresInSeconds: number;
+};
+
+export type DatasetUploadedPart = {
+  partNumber: number;
+  sizeBytes: number;
+  etag: string;
+};
+
+export type CompleteDatasetUploadResult = {
+  status: "COMPLETING" | "COMPLETED";
+  canStart: boolean;
+};
+
+export type DatasetUploadOperationResult = {
+  status: "ABORTING" | "ABORTED" | "FAILED";
+  cleanupPending: boolean;
+  importStatus: DatasetImportStatus;
+  datasetStatus: DatasetStatus;
+  errorCode?: string | null;
+};
+
+export type DatasetUploadRecord = {
+  datasetId: number;
+  importId: number;
+  datasetName: string;
+  dataType: string;
+  dataFormat: string;
+  fileName: string;
+  sizeBytes: number;
+  uploadedBytes: number | null;
+  uploadedPartCount: number | null;
+  progressPercent: number | null;
+  progressAvailable: boolean;
+  submittedAt: string;
+  updatedAt: string;
+  uploadStatus: DatasetUploadStatus;
+  importStatus: DatasetImportStatus;
+  expiresAt: string;
+  canResume: boolean;
+  canStart: boolean;
+  canCancel: boolean;
+  canDelete: boolean;
+  errorMessage: string | null;
+};
+
+type DatasetUploadPartPage = {
+  list?: DatasetUploadedPart[] | null;
+  nextPartNumberMarker?: number | null;
+  hasMore?: boolean;
 };
 
 type ApiResponse<T> = {
@@ -139,6 +238,144 @@ export async function startDatasetImportApi(
   ).data;
 }
 
+/** 查询 Multipart 上传会话及后端允许的最新操作能力。 */
+export async function getDatasetUploadSessionApi(
+  importId: number,
+): Promise<DatasetUploadSession> {
+  const response = await http.get<ApiResponse<DatasetUploadSession>>(
+    `/dataset-imports/${importId}/upload`,
+  );
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("datasetManagement.create.feedback.error"),
+  );
+}
+
+/** 为一个或多个分片申请 MinIO 预签名 PUT 地址。 */
+export async function getDatasetUploadPartUrlsApi(
+  importId: number,
+  partNumbers: number[],
+): Promise<DatasetUploadPartUrl[]> {
+  const response = await http.post<
+    ApiResponse<{ parts?: DatasetUploadPartUrl[] | null }>
+  >(`/dataset-imports/${importId}/upload/part-urls`, { partNumbers });
+  const data = unwrapRequired(
+    response.data,
+    i18n.global.t("datasetManagement.create.feedback.error"),
+  );
+  return data.parts ?? [];
+}
+
+/** 分页遍历 MinIO 已确认分片，供暂停恢复和响应丢失后重建状态。 */
+export async function getDatasetUploadedPartsApi(
+  importId: number,
+): Promise<DatasetUploadedPart[]> {
+  const parts: DatasetUploadedPart[] = [];
+  let marker = 0;
+  let hasMore = true;
+
+  while (hasMore) {
+    const response = await http.get<ApiResponse<DatasetUploadPartPage>>(
+      `/dataset-imports/${importId}/upload/parts`,
+      {
+        params: { partNumberMarker: marker, pageSize: 1000 },
+      },
+    );
+    const data = unwrapRequired(
+      response.data,
+      i18n.global.t("datasetManagement.create.feedback.error"),
+    );
+    parts.push(...(data.list ?? []));
+    hasMore = data.hasMore === true;
+
+    // 后端声明仍有下一页时必须返回递增 marker，防止异常响应造成死循环。
+    if (hasMore) {
+      const nextMarker = data.nextPartNumberMarker;
+      if (
+        nextMarker === null ||
+        nextMarker === undefined ||
+        nextMarker <= marker
+      )
+        throw new Error(
+          i18n.global.t("datasetManagement.create.feedback.error"),
+        );
+      marker = nextMarker;
+    }
+  }
+  return parts;
+}
+
+/** 提交完整分片清单并请求后端合并 Multipart 对象。 */
+export async function completeDatasetUploadApi(
+  importId: number,
+  parts: Array<{ partNumber: number; etag: string }>,
+): Promise<CompleteDatasetUploadResult> {
+  const response = await http.post<ApiResponse<CompleteDatasetUploadResult>>(
+    `/dataset-imports/${importId}/upload/complete`,
+    { parts },
+  );
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("datasetManagement.create.feedback.error"),
+  );
+}
+
+/** 用户明确取消上传时终止会话并让后端清理 Multipart 分片。 */
+export async function abortDatasetUploadApi(
+  importId: number,
+): Promise<DatasetUploadOperationResult> {
+  const response = await http.post<ApiResponse<DatasetUploadOperationResult>>(
+    `/dataset-imports/${importId}/upload/abort`,
+    undefined,
+  );
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("datasetManagement.create.feedback.error"),
+  );
+}
+
+/** 上传上下文真正丢失时将任务标记为失败；暂停和断网不得调用。 */
+export async function abandonDatasetUploadApi(
+  importId: number,
+): Promise<DatasetUploadOperationResult> {
+  const response = await http.post<ApiResponse<DatasetUploadOperationResult>>(
+    `/dataset-imports/${importId}/upload/abandon`,
+    { reason: "CLIENT_UPLOAD_CONTEXT_LOST" },
+  );
+  return unwrapRequired(
+    response.data,
+    i18n.global.t("datasetManagement.create.feedback.error"),
+  );
+}
+
+/** 查询当前用户全部未隐藏的 Multipart 上传记录。 */
+export async function getDatasetUploadRecordsApi(): Promise<
+  DatasetUploadRecord[]
+> {
+  const response =
+    await http.get<ApiResponse<DatasetUploadRecord[]>>("/dataset-uploads");
+  assertSuccess(response.data);
+  return response.data.data ?? [];
+}
+
+/** 隐藏一条终态上传历史，不删除数据集、导入记录或存储对象。 */
+export async function deleteDatasetUploadRecordApi(
+  importId: number,
+): Promise<void> {
+  const response = await http.delete<ApiResponse<unknown>>(
+    `/dataset-uploads/${importId}`,
+  );
+  assertSuccess(response.data);
+}
+
+/** 软删除满足后端门禁的数据集并释放其名称。 */
+export async function deleteDatasetApi(datasetId: number): Promise<void> {
+  const response = await http.delete<ApiResponse<unknown>>(
+    `/datasets/${datasetId}`,
+  );
+  assertSuccess(response.data);
+}
+
 /** 分页查询数据集并返回摘要集合及后端的新鲜度标记。 */
 export async function getDatasetListApi(): Promise<
   ApiResponse<DatasetListResult | null>
@@ -153,14 +390,13 @@ export async function getDatasetListApi(): Promise<
   // 分页数据整体可能缺失，读取前统一兜底为空集合。
   const data = response.data.data ?? null;
   const datasetList =
-    data?.list?.flatMap(({ dataset }) => (dataset ? [dataset] : [])) || [];
-  const successDatasetList = datasetList.filter(
-    (dataset) => dataset.status === "SUCCESS",
-  );
+    data?.list?.flatMap(({ dataset, importRecord }) =>
+      dataset ? [{ ...dataset, importRecord: importRecord ?? null }] : [],
+    ) || [];
   return {
     ...response.data,
     data: {
-      list: successDatasetList,
+      list: datasetList,
       hasRunningImport: data?.hasRunningImport === true,
     },
   };
@@ -206,12 +442,12 @@ type DatasetSamplePageDto = {
  * 校验统一响应包装的业务码。
  * HTTP 200/400 都不能代表业务成功，必须先判断 code；失败时优先使用后端 message。
  */
-function assertSuccess<T>(response: ApiResponse<T> | undefined): void {
+function assertSuccess<T>(
+  response: ApiResponse<T> | undefined,
+  fallbackMessage = i18n.global.t("datasetManagement.error.samplesTitle"),
+): void {
   if (String(response?.code) !== "0") {
-    throw new Error(
-      response?.message ||
-        i18n.global.t("datasetManagement.error.samplesTitle"),
-    );
+    throw new Error(response?.message || fallbackMessage);
   }
 }
 
@@ -220,7 +456,7 @@ function unwrapRequired<T>(
   response: ApiResponse<T> | undefined,
   message: string,
 ): T {
-  assertSuccess(response);
+  assertSuccess(response, message);
   // 即使业务码成功也不无条件信任 data 一定存在，读取前统一兜底。
   if (response?.data === null || response?.data === undefined) {
     throw new Error(message);

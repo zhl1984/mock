@@ -1,0 +1,350 @@
+<script setup lang="ts">
+import { computed, inject, onMounted, ref } from "vue";
+import type { FormInstance } from "ant-design-vue";
+import { message } from "ant-design-vue";
+import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
+
+import {
+  createScenarioApi,
+  getScenarioDetailApi,
+  updateScenarioApi,
+} from "@/api/scenario";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
+import { useAnnotationTypeStore } from "@/stores/annotation-type";
+import { useQualityPlanStore } from "@/stores/quality-plan";
+import { useScenarioStore } from "@/stores/scenario";
+import utils from "@/utils";
+import ScenarioLabelSelector from "@/views/scenario-config/components/ScenarioLabelSelector.vue";
+import ScenarioRuleSelector from "@/views/scenario-config/components/ScenarioRuleSelector.vue";
+import {
+  createScenarioDraft,
+  toScenarioInput,
+  validateScenarioDraft,
+} from "@/views/scenario-config/scenario-form";
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const scenarioStore = useScenarioStore();
+const qualityPlanStore = useQualityPlanStore();
+const annotationTypeStore = useAnnotationTypeStore();
+const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
+  MAIN_LAYOUT_BREADCRUMB,
+);
+const formRef = ref<FormInstance>();
+const draft = ref(createScenarioDraft());
+const submitting = ref(false);
+const loadingDetail = ref(false);
+const isEdit = computed(() => route.name === "scenario-edit");
+const scenarioId = computed(() => Number(route.params.id));
+const pageTitleKey = computed(() =>
+  isEdit.value
+    ? "navigation.pages.scenarioEdit"
+    : "navigation.pages.scenarioCreate",
+);
+const formTitleKey = computed(() =>
+  isEdit.value
+    ? "scenarioConfig.modal.title.edit"
+    : "scenarioConfig.modal.title.create",
+);
+const submitTextKey = computed(() =>
+  isEdit.value
+    ? "scenarioConfig.modal.actions.save"
+    : "scenarioConfig.modal.actions.create",
+);
+const selectedLabelIds = computed(() =>
+  draft.value.labelModels.map((item) => item.labelId),
+);
+
+/** 取消场景编辑并返回场景配置列表。 */
+function handleCancel(): void {
+  if (!submitting.value) void router.push({ name: "scenario-config" });
+}
+
+/** 校验场景配置并创建或更新记录，成功后刷新列表。 */
+async function handleSubmit(): Promise<void> {
+  if (submitting.value) return;
+  try {
+    await formRef.value?.validateFields();
+  } catch {
+    return;
+  }
+  if (validateScenarioDraft(draft.value).length) return;
+
+  submitting.value = true;
+  try {
+    const input = toScenarioInput(utils.cloneDeep(draft.value));
+    if (isEdit.value) {
+      // 编辑路由必须具有有效场景 ID，避免向异常地址提交更新请求。
+      if (!Number.isInteger(scenarioId.value)) {
+        throw new Error(t("scenarioConfig.feedback.detailFailed"));
+      }
+      await updateScenarioApi(String(scenarioId.value), input);
+    } else {
+      await createScenarioApi(input);
+    }
+    await scenarioStore.refresh();
+    message.success(t("scenarioConfig.feedback.saved"));
+    await router.push({ name: "scenario-config" });
+  } catch {
+    message.error(t("scenarioConfig.feedback.saveFailed"));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/** 加载编辑详情并设置场景表单二级页面面包屑。 */
+onMounted(async () => {
+  setLayoutPath?.(() => [
+    {
+      path: "/scenario-config",
+      title: t("navigation.menus.scenarioConfig"),
+    },
+    { path: route.fullPath, title: t(pageTitleKey.value) },
+  ]);
+
+  if (!isEdit.value) return;
+  if (!Number.isInteger(scenarioId.value)) {
+    message.error(t("scenarioConfig.feedback.detailFailed"));
+    await router.replace({ name: "scenario-config" });
+    return;
+  }
+
+  loadingDetail.value = true;
+  try {
+    const scenario = await getScenarioDetailApi(String(scenarioId.value));
+    draft.value = createScenarioDraft(scenario);
+  } catch {
+    message.error(t("scenarioConfig.feedback.detailFailed"));
+    await router.replace({ name: "scenario-config" });
+  } finally {
+    loadingDetail.value = false;
+  }
+});
+</script>
+
+<template>
+  <main class="scenario-create-page">
+    <section class="scp-panel">
+      <div class="scp-scroll">
+        <header class="scp-header">
+          <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
+            <template #title>
+              {{ t(formTitleKey) }}
+            </template>
+            <template #subtitle>
+              {{ t("scenarioConfig.modal.subtitle") }}
+            </template>
+          </DmAppFormHeader>
+        </header>
+
+        <a-spin :spinning="loadingDetail">
+          <a-form ref="formRef" :model="draft" layout="vertical">
+            <section class="scp-section">
+              <h3>{{ t("scenarioConfig.modal.basic.title") }}</h3>
+              <a-row :gutter="24">
+                <a-col :span="12">
+                  <a-form-item
+                    name="sceneName"
+                    :label="t('scenarioConfig.modal.basic.name')"
+                    :rules="[
+                      {
+                        required: true,
+                        whitespace: true,
+                        message: t('scenarioConfig.modal.validation.name'),
+                      },
+                    ]"
+                  >
+                    <a-input v-model:value="draft.sceneName" size="large" />
+                  </a-form-item>
+                </a-col>
+                <a-col :span="12">
+                  <a-form-item
+                    name="annotationTypeId"
+                    :label="t('scenarioConfig.modal.basic.labelingType')"
+                    :rules="[
+                      {
+                        required: true,
+                        message: t(
+                          'scenarioConfig.modal.validation.labelingType',
+                        ),
+                      },
+                    ]"
+                  >
+                    <a-select
+                      v-model:value="draft.annotationTypeId"
+                      :loading="annotationTypeStore.status === 'loading'"
+                      :placeholder="
+                        t('scenarioConfig.modal.placeholders.labelingType')
+                      "
+                      size="large"
+                    >
+                      <a-select-option
+                        v-for="item in annotationTypeStore.annotationTypes"
+                        :key="item.annotationTypeId"
+                        :value="item.annotationTypeId"
+                      >
+                        {{ item.annotationTypeName }}
+                      </a-select-option>
+                    </a-select>
+                  </a-form-item>
+                </a-col>
+              </a-row>
+              <a-form-item
+                class="m-t-8"
+                :label="t('scenarioConfig.modal.basic.description')"
+              >
+                <a-textarea
+                  v-model:value="draft.sceneDesc"
+                  :auto-size="{ minRows: 3, maxRows: 5 }"
+                  :placeholder="
+                    t('scenarioConfig.modal.placeholders.description')
+                  "
+                />
+              </a-form-item>
+            </section>
+
+            <section class="scp-section">
+              <ScenarioLabelSelector
+                v-model:labels="draft.labelModels"
+                :readonly="false"
+              />
+            </section>
+
+            <section class="scp-section">
+              <ScenarioRuleSelector
+                v-model:value="draft.ruleMappings"
+                :selected-label-ids="selectedLabelIds"
+                :readonly="false"
+              />
+            </section>
+
+            <section class="scp-section">
+              <h3>{{ t("scenarioConfig.modal.quality.title") }}</h3>
+              <a-form-item
+                name="qualityPlanId"
+                :label="t('scenarioConfig.modal.quality.field')"
+                :rules="[
+                  {
+                    required: true,
+                    message: t('scenarioConfig.modal.validation.quality'),
+                  },
+                ]"
+              >
+                <a-select
+                  v-model:value="draft.qualityPlanId"
+                  :loading="qualityPlanStore.status === 'loading'"
+                  :placeholder="t('scenarioConfig.modal.placeholders.quality')"
+                  size="large"
+                >
+                  <a-select-option
+                    v-for="plan in qualityPlanStore.qualityPlans"
+                    :key="plan.id"
+                    :value="plan.id"
+                  >
+                    {{ plan.name }}
+                  </a-select-option>
+                </a-select>
+              </a-form-item>
+            </section>
+          </a-form>
+        </a-spin>
+      </div>
+
+      <footer class="scp-footer">
+        <a-button :disabled="submitting" size="large" @click="handleCancel">
+          {{ t("scenarioConfig.modal.actions.cancel") }}
+        </a-button>
+        <a-button
+          :loading="submitting"
+          size="large"
+          type="primary"
+          @click="handleSubmit"
+        >
+          {{ t(submitTextKey) }}
+        </a-button>
+      </footer>
+    </section>
+  </main>
+</template>
+
+<style scoped lang="less">
+.scenario-create-page {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.scp-panel {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.scp-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.scp-header {
+  padding-bottom: 20px;
+}
+
+.scp-header :deep(.afh-icon) {
+  width: 48px;
+  height: 48px;
+}
+
+.scp-section {
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+}
+
+.scp-section h3 {
+  margin: 0 0 20px;
+  color: var(--dm-text);
+}
+
+.scp-section :deep(.ant-form-item:last-child) {
+  margin-bottom: 0;
+}
+
+.scp-section :deep(.ant-form-item-label > label) {
+  font-weight: 500;
+}
+
+.scp-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 18px 20px;
+  border-top: 1px solid var(--dm-border-2);
+  background: var(--dm-bg-container);
+}
+
+.scp-footer :deep(.ant-btn) {
+  min-width: 108px;
+}
+
+@media (width <= 768px) {
+  .scp-section :deep(.ant-col-12) {
+    max-width: 100%;
+    flex: 0 0 100%;
+  }
+}
+</style>

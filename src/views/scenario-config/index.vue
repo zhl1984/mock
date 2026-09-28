@@ -135,17 +135,23 @@ function formatNames(
 }
 
 /** 根据搜索条件过滤场景列表。 */
-/** 打开新增场景弹窗。 */
+/** 进入新增场景二级页面。 */
 function handleCreate(): void {
-  modalMode.value = "create";
-  activeScenario.value = null;
-  modalOpen.value = true;
+  void router.push({ name: "scenario-create" });
 }
 
-/** 使用列表行数据打开查看、编辑或复制模式。 */
+/** 进入编辑场景二级页面。 */
+function handleEdit(scenario: Scenario): void {
+  void router.push({
+    name: "scenario-edit",
+    params: { id: scenario.sceneId },
+  });
+}
+
+/** 使用列表行数据打开查看或复制模式。 */
 async function handleOpenScenario(
   scenario: Scenario,
-  mode: Exclude<ScenarioModalMode, "create">,
+  mode: Extract<ScenarioModalMode, "view" | "copy">,
 ): Promise<void> {
   if (detailLoading.value) return;
   detailLoading.value = true;
@@ -241,7 +247,7 @@ function handleDeleteScenario(scenario: Scenario): void {
               <a-button type="link" @click="handleOpenScenario(record, 'view')">
                 {{ t("scenarioConfig.actions.view") }}
               </a-button>
-              <a-button type="link" @click="handleOpenScenario(record, 'edit')">
+              <a-button type="link" @click="handleEdit(record)">
                 {{ t("scenarioConfig.actions.edit") }}
               </a-button>
               <a-button

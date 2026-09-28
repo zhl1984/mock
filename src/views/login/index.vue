@@ -15,63 +15,157 @@
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
         </p>
       </div>
-      <a-form
-        class="login-form"
-        :model="loginForm"
-        layout="vertical"
-        @finish="submit"
+      <a-tabs
+        v-model:active-key="loginMode"
+        class="login-tabs"
+        @change="error = ''"
       >
-        <a-form-item
-          class="form-field"
-          :label="t('login.accountLabel')"
-          name="account"
-        >
-          <a-input
-            v-model:value="loginForm.account"
-            class="login-input"
-            :maxlength="100"
-            :placeholder="t('login.accountPlaceholder')"
-          >
-            <template #prefix>
-              <MailOutlined />
-            </template>
-          </a-input>
-        </a-form-item>
+        <a-tab-pane key="sms" :tab="t('login.smsTab')" />
+        <a-tab-pane key="password" :tab="t('login.passwordTab')" />
+      </a-tabs>
 
-        <a-form-item
-          class="form-field"
-          :label="t('login.passwordLabel')"
-          name="password"
+      <div class="login-form-viewport">
+        <div
+          class="login-form-track"
+          :class="{ 'is-password': loginMode === 'password' }"
         >
-          <a-input-password
-            v-model:value="loginForm.password"
-            class="login-input"
-            :maxlength="32"
-            :placeholder="t('login.passwordPlaceholder')"
+          <a-form
+            class="login-form"
+            :inert="loginMode !== 'sms'"
+            :model="smsForm"
+            layout="vertical"
+            @finish="submitSms"
           >
-            <template #prefix>
-              <LockOutlined />
-            </template>
-          </a-input-password>
-        </a-form-item>
+            <a-form-item name="phone">
+              <a-input
+                class="login-input"
+                type="text"
+                inputmode="numeric"
+                :value="smsForm.phone"
+                :maxlength="11"
+                :placeholder="t('login.phonePlaceholder')"
+                @keydown="blockNonDigitKey"
+                @beforeinput="blockNonDigitBeforeInput"
+                @update:value="onPhoneInput"
+              >
+                <template #prefix>
+                  <MobileOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
 
-        <div :class="['error-message', { 'is-visible': error }]">
-          {{ error }}
+            <a-form-item name="code">
+              <a-input
+                class="login-input"
+                type="text"
+                inputmode="numeric"
+                :value="smsForm.code"
+                :maxlength="6"
+                :placeholder="t('login.codePlaceholder')"
+                @keydown="blockNonDigitKey"
+                @beforeinput="blockNonDigitBeforeInput"
+                @update:value="onCodeInput"
+              >
+                <template #prefix>
+                  <SafetyCertificateOutlined />
+                </template>
+                <template #suffix>
+                  <a-button
+                    class="code-button"
+                    type="link"
+                    html-type="button"
+                    :disabled="countdown > 0 || sendingCode"
+                    :loading="sendingCode"
+                    @click="sendCode"
+                  >
+                    {{
+                      countdown > 0
+                        ? t("login.codeCountdown", { seconds: countdown })
+                        : t("login.getCode")
+                    }}
+                  </a-button>
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
+
+            <a-form-item class="submit-item">
+              <a-button
+                class="submit-button"
+                type="primary"
+                html-type="submit"
+                block
+                :loading="submitting"
+              >
+                <span class="button-shine"></span>
+                <span>{{ t("login.submit") }}</span>
+              </a-button>
+            </a-form-item>
+          </a-form>
+
+          <a-form
+            class="login-form"
+            :inert="loginMode !== 'password'"
+            :model="loginForm"
+            layout="vertical"
+            @finish="submit"
+          >
+            <a-form-item
+              class="form-field"
+              :label="t('login.accountLabel')"
+              name="account"
+            >
+              <a-input
+                v-model:value="loginForm.account"
+                class="login-input"
+                :maxlength="100"
+                :placeholder="t('login.accountPlaceholder')"
+              >
+                <template #prefix>
+                  <MailOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <a-form-item
+              class="form-field"
+              :label="t('login.passwordLabel')"
+              name="password"
+            >
+              <a-input-password
+                v-model:value="loginForm.password"
+                class="login-input"
+                :maxlength="32"
+                :placeholder="t('login.passwordPlaceholder')"
+              >
+                <template #prefix>
+                  <LockOutlined />
+                </template>
+              </a-input-password>
+            </a-form-item>
+
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
+
+            <a-form-item class="submit-item">
+              <a-button
+                class="submit-button"
+                type="primary"
+                html-type="submit"
+                block
+                :loading="submitting"
+              >
+                <span class="button-shine"></span>
+                <span>{{ t("login.submit") }}</span>
+              </a-button>
+            </a-form-item>
+          </a-form>
         </div>
-
-        <a-form-item class="submit-item">
-          <a-button
-            class="submit-button"
-            type="primary"
-            html-type="submit"
-            block
-            :loading="submitting"
-          >
-            <span class="button-shine"></span>
-            <span>{{ t("login.submit") }}</span>
-          </a-button>
-        </a-form-item>
-      </a-form>
+      </div>
     </section>
     <footer class="login-footer">
       <div>{{ t("login.copyright") }}</div>
@@ -80,17 +174,26 @@
 </template>
 
 <script setup lang="ts">
-import { getPublicImageUrl } from "@/utils/common";
-
-const logoSrc = getPublicImageUrl("logo/Logo512.png");
-import { reactive, ref } from "vue";
+import { computed, onUnmounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-
-import { loginApi } from "@/api/auth";
 import { message } from "ant-design-vue";
+import {
+  LockOutlined,
+  MailOutlined,
+  MobileOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons-vue";
+
+import { loginApi, loginBySmsCodeApi, sendSmsLoginCodeApi } from "@/api/auth";
+import type { LoginPlatform } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
-import { LockOutlined, MailOutlined } from "@ant-design/icons-vue";
+import { getPublicImageUrl } from "@/utils/common";
+import { isValidMobilePhone } from "@/utils/verify";
+
+const logoSrc = getPublicImageUrl("logo/Logo512.png");
+const CODE_PATTERN = /^\d{6}$/;
+const CODE_COUNTDOWN_SECONDS = 60;
 
 const router = useRouter();
 const route = useRoute();
@@ -98,21 +201,81 @@ const { t } = useI18n();
 const userStore = useUserStore();
 const isAdmin = route.name === "admin-login";
 
+const loginMode = ref<"sms" | "password">("sms");
 const loginForm = reactive({
   account: "",
   password: "",
 });
+const smsForm = reactive({
+  phone: "",
+  code: "",
+});
 const error = ref("");
 const submitting = ref(false);
+const sendingCode = ref(false);
+const countdown = ref(0);
+let countdownTimer: number | undefined;
+
+const platform = computed<LoginPlatform>(() => (isAdmin ? 2 : 1));
+
+/** 拦截字母、符号等非数字按键，保留退格、方向键和快捷键。 */
+function blockNonDigitKey(event: KeyboardEvent) {
+  if (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.key.length !== 1
+  ) {
+    return;
+  }
+  if (!/^\d$/.test(event.key)) {
+    event.preventDefault();
+  }
+}
+
+/** 拦截粘贴或输入法插入的非数字内容。 */
+function blockNonDigitBeforeInput(event: Event) {
+  const inputEvent = event as InputEvent;
+  if (inputEvent.data != null && /\D/.test(inputEvent.data)) {
+    event.preventDefault();
+  }
+}
+
+/** 只保留手机号中的数字。 */
+function onPhoneInput(value: string) {
+  smsForm.phone = value.replace(/\D/g, "").slice(0, 11);
+}
+
+/** 只保留验证码中的数字。 */
+function onCodeInput(value: string) {
+  smsForm.code = value.replace(/\D/g, "").slice(0, 6);
+}
+
+/** 发送成功后开始 60 秒倒计时，与服务端同一手机号的申请间隔一致。 */
+function startCountdown() {
+  countdown.value = CODE_COUNTDOWN_SECONDS;
+  window.clearInterval(countdownTimer);
+  countdownTimer = window.setInterval(() => {
+    countdown.value -= 1;
+    if (countdown.value <= 0) {
+      window.clearInterval(countdownTimer);
+      countdownTimer = undefined;
+    }
+  }, 1000);
+}
+
+onUnmounted(() => {
+  window.clearInterval(countdownTimer);
+});
 
 /** 从未知异常中提取适合登录页展示的错误信息。 */
-function getLoginErrorMessage(err: unknown) {
+function getLoginErrorMessage(err: unknown, fallback: string) {
   if (typeof err === "object" && err !== null) {
     const data = err as { msg?: string; message?: string };
-    return data.msg || data.message || t("login.errors.default");
+    return data.msg || data.message || fallback;
   }
 
-  return t("login.errors.default");
+  return fallback;
 }
 
 /** 校验并返回安全的站内登录后跳转地址。 */
@@ -135,17 +298,87 @@ async function submit() {
   submitting.value = true;
 
   try {
-    await loginApi({
+    const result = await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,
-      platform: isAdmin ? 2 : 1,
+      platform: platform.value,
     });
+    userStore.pwdChangeRequired = result.pwdChangeRequired === true;
 
     message.success(t("login.feedback.success"));
     await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
     userStore.clearSession();
-    error.value = getLoginErrorMessage(err);
+    error.value = getLoginErrorMessage(err, t("login.errors.default"));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/** 校验手机号后发送登录验证码。 */
+async function sendCode() {
+  const phone = smsForm.phone.trim();
+  if (!phone) {
+    error.value = t("login.validation.phoneRequired");
+    return;
+  }
+  if (!isValidMobilePhone(phone)) {
+    error.value = t("login.validation.phoneInvalid");
+    return;
+  }
+  if (countdown.value > 0 || sendingCode.value) {
+    return;
+  }
+
+  error.value = "";
+  sendingCode.value = true;
+  try {
+    await sendSmsLoginCodeApi({
+      phone,
+      platform: platform.value,
+    });
+    message.success(t("login.feedback.codeSent"));
+    startCountdown();
+  } catch (err) {
+    error.value = getLoginErrorMessage(err, t("login.errors.sendCodeFailed"));
+  } finally {
+    sendingCode.value = false;
+  }
+}
+
+/** 使用手机号和验证码登录，成功后进入目标业务页面。 */
+async function submitSms() {
+  const phone = smsForm.phone.trim();
+  const verificationCode = smsForm.code.trim();
+  if (!phone || !verificationCode) {
+    error.value = !phone
+      ? t("login.validation.phoneRequired")
+      : t("login.validation.codeRequired");
+    return;
+  }
+  if (!isValidMobilePhone(phone)) {
+    error.value = t("login.validation.phoneInvalid");
+    return;
+  }
+  if (!CODE_PATTERN.test(verificationCode)) {
+    error.value = t("login.validation.codeInvalid");
+    return;
+  }
+
+  error.value = "";
+  submitting.value = true;
+  try {
+    await loginBySmsCodeApi({
+      phone,
+      verificationCode,
+      platform: platform.value,
+    });
+    userStore.pwdChangeRequired = false;
+    message.success(t("login.feedback.success"));
+    await router.replace(getRedirectPath(route.query.redirect));
+  } catch (err) {
+    userStore.clearSession();
+    error.value = getLoginErrorMessage(err, t("login.errors.smsDefault"));
   } finally {
     submitting.value = false;
   }
@@ -296,8 +529,78 @@ async function submit() {
   font-weight: 400;
 }
 
+.login-tabs {
+  margin: 8px 40px 0;
+}
+
+.login-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+
+.login-tabs :deep(.ant-tabs-nav::before) {
+  border-bottom-color: #e2e8f0;
+}
+
+.login-tabs :deep(.ant-tabs-nav-list) {
+  width: 100%;
+}
+
+.login-tabs :deep(.ant-tabs-tab) {
+  flex: 1;
+  justify-content: center;
+  margin: 0;
+  padding: 12px 0 14px;
+  font-size: 16px;
+}
+
+.login-tabs :deep(.ant-tabs-tab-btn) {
+  color: #94a3b8;
+  font-weight: 600;
+  transition: color 0.32s ease;
+}
+
+.login-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+  color: #2563eb;
+}
+
+.login-tabs :deep(.ant-tabs-ink-bar) {
+  background: #2563eb;
+  transition:
+    left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-form-viewport {
+  overflow: hidden;
+}
+
+.login-form-track {
+  display: flex;
+  width: 200%;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-form-track.is-password {
+  transform: translate3d(-50%, 0, 0);
+}
+
+.login-tabs :deep(.ant-tabs-content-holder) {
+  display: none;
+}
+
 .login-form {
-  padding: 30px 40px;
+  flex: none;
+  width: 50%;
+  padding: 24px 40px 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-form-track,
+  .login-tabs :deep(.ant-tabs-ink-bar),
+  .login-tabs :deep(.ant-tabs-tab-btn) {
+    transition: none;
+  }
 }
 
 .login-form :deep(.ant-form-item) {
@@ -361,15 +664,23 @@ async function submit() {
   color: #2563eb;
 }
 
+.code-button.ant-btn-link {
+  height: auto;
+  padding: 0;
+  font-size: 14px;
+  color: #2563eb;
+}
+
+.code-button.ant-btn-link:disabled {
+  color: #94a3b8;
+}
+
 .error-message {
-  position: absolute;
-  bottom: 100px;
-  left: 42px;
-  height: 18px;
+  min-height: 18px;
+  margin-bottom: 8px;
   line-height: 18px;
   font-size: 12px;
   color: #ef4444;
-  border-radius: 12px;
   visibility: hidden;
 }
 

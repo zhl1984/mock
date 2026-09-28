@@ -333,6 +333,7 @@ onMounted(() => void loadPage());
       </section>
       <ReassignModal
         v-model:open="reassignOpen"
+        :project-code="projectCode"
         :task="reassignTask"
         @assigned="loadPage"
       />

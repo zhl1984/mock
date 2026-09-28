@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import {
   CloudUploadOutlined,
   BellOutlined,
   QuestionCircleOutlined,
+  LockOutlined,
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
@@ -17,6 +18,7 @@ import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
 
+import ChangePasswordModal from "./components/ChangePasswordModal.vue";
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 
 type BreadcrumbItem = { title: string; path: string };
@@ -28,8 +30,17 @@ const props = withDefaults(
 // const themeStore = useThemeStore();
 // const { isDark } = storeToRefs(themeStore);
 const isLoggingOut = ref(false);
-const uploadTasksOpen = ref(false);
-const { unfinishedCount } = useUpload();
+const changePasswordOpen = ref(false);
+const {
+  openTaskList,
+  readyCount,
+  refreshRecords,
+  setTaskListOpen,
+  taskListOpen,
+} = useUpload();
+
+/** 首次进入主布局时加载服务端上传记录，使徽标无需打开面板即可准确展示。 */
+onMounted(() => void refreshRecords().catch(() => undefined));
 
 // 暂时隐藏头像旁的用户名称和角色描述，保留后续恢复展示所需的模板结构。
 // const { user } = storeToRefs(userStore);
@@ -113,6 +124,24 @@ function handleUserSettingClick(): void {
           <BellOutlined />
         </a-button>
       </a-tooltip>
+      <a-tooltip :title="$t('header.upload.title')">
+        <a-badge
+          class="main-header__upload-badge"
+          :count="readyCount"
+          :offset="[-1, 1]"
+          :overflow-count="99"
+          size="small"
+        >
+          <a-button
+            class="main-header__upload-button"
+            type="text"
+            :aria-label="$t('header.upload.title')"
+            @click="openTaskList"
+          >
+            <CloudUploadOutlined />
+          </a-button>
+        </a-badge>
+      </a-tooltip>
       <!-- <a-tooltip :title="themeToggleLabel">
       <a-button
         :aria-label="themeToggleLabel"
@@ -131,17 +160,11 @@ function handleUserSettingClick(): void {
         :trigger="['click']"
       >
         <button class="main-header__user" type="button">
-          <a-badge
-            :count="unfinishedCount"
-            :offset="[-2, 2]"
-            :overflow-count="99"
-          >
-            <a-avatar class="main-header__avatar">
-              <template #icon>
-                <UserOutlined />
-              </template>
-            </a-avatar>
-          </a-badge>
+          <a-avatar class="main-header__avatar">
+            <template #icon>
+              <UserOutlined />
+            </template>
+          </a-avatar>
 
           <!-- 暂时注释用户名称和角色文字描述。 -->
           <!--
@@ -162,15 +185,14 @@ function handleUserSettingClick(): void {
               <SettingOutlined />
               {{ $t("header.user.accountSettings") }}
             </a-menu-item>
-            <a-menu-divider />
             <a-menu-item
-              v-if="unfinishedCount > 0"
-              key="upload-tasks"
-              @click="uploadTasksOpen = true"
+              key="change-password"
+              @click="changePasswordOpen = true"
             >
-              <CloudUploadOutlined />
-              {{ $t("header.user.uploadTasks", { count: unfinishedCount }) }}
+              <LockOutlined />
+              {{ $t("header.user.changePassword") }}
             </a-menu-item>
+            <a-menu-divider />
             <a-menu-item
               key="logout"
               :disabled="isLoggingOut"
@@ -184,7 +206,8 @@ function handleUserSettingClick(): void {
       </a-dropdown>
     </div>
 
-    <UploadTasksModal v-model:open="uploadTasksOpen" />
+    <UploadTasksModal :open="taskListOpen" @update:open="setTaskListOpen" />
+    <ChangePasswordModal v-model:open="changePasswordOpen" />
   </a-layout-header>
 </template>
 
@@ -198,94 +221,116 @@ function handleUserSettingClick(): void {
   box-shadow: var(--main-layout-shadow);
   line-height: normal;
   z-index: 1;
+}
 
-  &__theme-toggle {
-    flex: 0 0 auto;
-    color: var(--dm-text);
-  }
+.main-header__theme-toggle {
+  flex: 0 0 auto;
+  color: var(--dm-text);
+}
 
-  &__breadcrumb {
-    margin-right: auto;
-  }
-  &__breadcrumb :deep(li) {
-    .ant-breadcrumb-link {
-      font-size: 0.14rem;
-    }
-    &:last-child .ant-breadcrumb-link a {
-      font-weight: bold;
-      color: var(--dm-text);
-    }
-  }
-  &__actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  &__icon-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding-inline: 6px;
-    color: var(--dm-text-2);
-  }
+.main-header__breadcrumb {
+  margin-right: auto;
+}
 
-  &__user {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 10px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--dm-text);
-    cursor: pointer;
-    font: inherit;
-    text-align: left;
-    transition: background-color 0.2s ease;
+.main-header__breadcrumb :deep(.ant-breadcrumb-link) {
+  font-size: 0.14rem;
+}
 
-    &:hover,
-    &:focus-visible {
-      background: var(--dm-item-hover-bg);
-    }
-  }
+.main-header__breadcrumb :deep(li:last-child .ant-breadcrumb-link a) {
+  color: var(--dm-text);
+  font-weight: bold;
+}
 
-  &__avatar {
-    flex: 0 0 auto;
-    background: var(--dm-primary);
-    color: var(--dm-text-bg);
-  }
+.main-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
-  &__user-text {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    line-height: 1.4;
-  }
+.main-header__icon-button,
+.main-header__upload-button {
+  display: inline-flex;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--dm-text-2);
+}
 
-  &__user-name,
-  &__user-role {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.main-header__upload-badge {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  margin-right: 14px;
+}
 
-  &__user-name {
-    color: var(--dm-text);
-    font-weight: 500;
-  }
+.main-header__upload-badge :deep(.ant-badge-count) {
+  background-color: var(--dm-success);
+}
 
-  &__user-role {
-    color: var(--dm-text-3);
-  }
+.main-header__user {
+  display: flex;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dm-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 0.2s ease;
+}
 
-  &__user-arrow {
-    flex: 0 0 auto;
-    color: var(--dm-text-3);
-    font-size: 11px;
-  }
+.main-header__user:hover,
+.main-header__user:focus-visible {
+  background: var(--dm-item-hover-bg);
+}
+
+.main-header__avatar {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  background: var(--dm-primary);
+  color: var(--dm-text-bg);
+}
+
+.main-header__user-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+
+.main-header__user-name,
+.main-header__user-role {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.main-header__user-name {
+  color: var(--dm-text);
+  font-weight: 500;
+}
+
+.main-header__user-role {
+  color: var(--dm-text-3);
+}
+
+.main-header__user-arrow {
+  flex: 0 0 auto;
+  color: var(--dm-text-3);
+  font-size: 0.11rem;
 }
 
 // 浮层挂在 body，用全局选择器控制宽度，避免插入 Header 后挤动头像。

@@ -35,6 +35,8 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 
 ## 本地开发
 
+场景通信 SDK 以固定文件名 IIFE 文件发布，外部通过普通 `<script>` 引入。接入方法见 [场景接入通讯](src/views/scenario-iframe/场景接入通讯.md)。
+
 ```bash
 yarn install
 yarn dev
@@ -48,6 +50,8 @@ yarn lint
 yarn type-check
 yarn build
 ```
+
+安装依赖后，Husky 会注册 `pre-commit` 钩子。提交时会对暂存区中的代码执行 Prettier 和 ESLint；未使用的导入、变量或参数等 ESLint 错误会阻止提交，需修复后重新暂存并提交。
 
 ## 项目目标
 
