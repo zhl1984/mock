@@ -12,6 +12,7 @@ import { useUserStore } from "@/stores/user";
 import { deepEach } from "@/utils/tree";
 import {
   ApartmentOutlined,
+  AppstoreOutlined,
   AppstoreAddOutlined,
   BarChartOutlined,
   CheckCircleOutlined,
@@ -34,21 +35,21 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
-  // {
-  //   path: "/workbench",
-  //   name: "workbench",
-  //   component: notFoundComponent,
-  //   meta: {
-  //     layout: "main",
-  //     menu: true,
-  //     requiresAuth: true,
-  //     titleKey: "navigation.menus.workbench",
-  //     groupKey: "navigation.groups.workspace",
-  //     groupOrder: 10,
-  //     order: 10,
-  //     icon: AppstoreOutlined,
-  //   },
-  // },
+  {
+    path: "/workbench",
+    name: "workbench",
+    component: () => import("@/views/operator-workbench/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.workbench",
+      groupKey: "navigation.groups.production",
+      groupOrder: 20,
+      order: 5,
+      icon: AppstoreOutlined,
+    },
+  },
   {
     path: "/project-management",
     name: "project-management",

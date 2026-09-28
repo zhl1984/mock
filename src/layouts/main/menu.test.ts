@@ -91,17 +91,28 @@ const translations: Record<string, string> = {
 };
 
 describe("getGroupedMenus", () => {
-  it("生产中心在项目管理后提供独立任务管理入口", () => {
+  it("生产中心依次提供工作台、项目管理、任务管理和数据集管理入口", () => {
     const permitted = getRoutes(MENU_TREE);
     const production = getGroupedMenus(MENU_TREE, permitted, (key) => key).find(
       (group) => group.permissionKey === "production-center",
     );
 
     expect(production?.children.map((item) => item.permissionKey)).toEqual([
+      "workbench",
       "project-management",
       "task-management",
       "dataset-management",
     ]);
+    expect(permitted.find((route) => route.name === "workbench")).toMatchObject(
+      {
+        path: "/workbench",
+        meta: {
+          layout: "main",
+          menu: true,
+          titleKey: "navigation.menus.workbench",
+        },
+      },
+    );
     expect(
       permitted.find((route) => route.name === "task-management"),
     ).toMatchObject({

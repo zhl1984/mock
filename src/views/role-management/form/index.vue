@@ -47,6 +47,7 @@ const GROUP_TITLE_KEYS: Record<string, string> = {
 
 /** 各菜单 permissionKey 对应的标题国际化键映射。 */
 const MENU_TITLE_KEYS: Record<string, string> = {
+  workbench: "navigation.menus.workbench",
   "executive-dashboard": "navigation.menus.executiveDashboard",
   "scene-dashboard": "navigation.menus.sceneDashboard",
   "scenario-config": "navigation.menus.scenarioConfig",
@@ -56,6 +57,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "quality-plan": "navigation.menus.qualityPlan",
   "development-config": "navigation.menus.developmentConfig",
   "project-management": "navigation.menus.projectManagement",
+  "task-management": "navigation.menus.taskManagement",
   "dataset-management": "navigation.menus.datasetManagement",
   "member-management": "navigation.menus.memberManagement",
   "group-management": "navigation.menus.groupManagement",

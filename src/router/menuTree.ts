@@ -68,6 +68,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     permissionKey: "production-center",
     children: [
       {
+        menuName: "工作台",
+        menuType: 2,
+        permissionKey: "workbench",
+        children: [],
+      },
+      {
         menuName: "项目管理",
         menuType: 2,
         permissionKey: "project-management",
