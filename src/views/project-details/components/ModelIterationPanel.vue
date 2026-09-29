@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
+import { TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 
-const props = defineProps<{ iterations: ProjectIteration[] }>();
+const props = withDefaults(
+  defineProps<{ iterations: ProjectIteration[]; pageSize?: number }>(),
+  { pageSize: 0 },
+);
 const { t } = useI18n();
+const currentPage = ref(1);
+const activePageSize = ref(props.pageSize);
 /** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
 const statusLabels: Record<IterationStatus, string> = {
   NOT_STARTED: t("projectManagement.detail.modelIteration.status.notStarted"),
@@ -30,6 +36,11 @@ const statusLabels: Record<IterationStatus, string> = {
 const rows = computed(() =>
   [...props.iterations].sort((a, b) => a.roundNo - b.roundNo),
 );
+const pagedRows = computed(() => {
+  if (activePageSize.value <= 0) return rows.value;
+  const start = (currentPage.value - 1) * activePageSize.value;
+  return rows.value.slice(start, start + activePageSize.value);
+});
 /** 汇总所有迭代的人工与模型标注数量，供预标注阶段构成图展示。 */
 const annotationSummary = computed(() => {
   const manualCount = props.iterations.reduce(
@@ -59,6 +70,13 @@ function toAccuracyPoint(value: number | null | undefined): number | null {
 /** 将占比格式化为紧凑的百分比文案，避免长小数破坏分段图布局。 */
 function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
+}
+function formatPaginationTotal(total: number, range: [number, number]): string {
+  return t("ruleCenter.pagination", {
+    start: range[0],
+    end: range[1],
+    total,
+  });
 }
 const option = computed<EChartsOption>(() => ({
   // 图例文字高度约 18px，绘图区额外保留 4px 间距。
@@ -190,7 +208,7 @@ const option = computed<EChartsOption>(() => ({
             t("projectManagement.detail.modelIteration.table.delta")
           }}</span>
         </div>
-        <div v-for="row in rows" :key="row.iterationId" class="mip-row">
+        <div v-for="row in pagedRows" :key="row.iterationId" class="mip-row">
           <strong>{{
             t("projectManagement.detail.modelIteration.roundLabel", {
               round: row.roundNo,
@@ -211,6 +229,19 @@ const option = computed<EChartsOption>(() => ({
           class="mip-empty font-base"
           :description="t('components.table.empty')"
         />
+        <div
+          v-if="pageSize > 0 && rows.length > 0"
+          class="mip-pagination flex justify-end m-t-16"
+        >
+          <a-pagination
+            v-model:current="currentPage"
+            v-model:page-size="activePageSize"
+            :total="rows.length"
+            :page-size-options="TABLE_PAGE_SIZE_OPTIONS"
+            :show-size-changer="true"
+            :show-total="formatPaginationTotal"
+          />
+        </div>
       </div>
     </div>
   </section>

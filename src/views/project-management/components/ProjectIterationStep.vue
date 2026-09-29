@@ -2,6 +2,7 @@
 import { reactive, ref, watch } from "vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import { useI18n } from "vue-i18n";
+import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 import ProjectFormSection from "./ProjectFormSection.vue";
 import type {
   ProjectIterationForm,
@@ -71,15 +72,43 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
     <ProjectFormSection :title="t('projectManagement.createPage.iteration')">
       <div class="pis-switches">
         <div class="pis-switch-row">
-          <span>{{ t('projectManagement.createPage.preAnnotation') }}</span>
-          <a-switch v-model:checked="form.preAnnotationEnabled" />
+          <span class="pis-switch-label">
+            {{ t("projectManagement.createPage.preAnnotation") }}
+            <a-tooltip
+              :title="t('projectManagement.createPage.preAnnotationHint')"
+            >
+              <QuestionCircleOutlined
+                class="pis-help-icon"
+                :aria-label="
+                  t('projectManagement.createPage.preAnnotationHint')
+                "
+              />
+            </a-tooltip>
+          </span>
+          <span class="pis-switch-row__control">
+            <a-switch v-model:checked="form.preAnnotationEnabled" />
+          </span>
         </div>
         <div class="pis-switch-row">
-          <span>{{ t('projectManagement.createPage.modelIteration') }}</span>
-        <a-switch
-          v-model:checked="form.iterationEnabled"
-          :aria-label="t('projectManagement.createPage.modelIteration')"
-        />
+          <span class="pis-switch-label">
+            {{ t("projectManagement.createPage.modelIteration") }}
+            <a-tooltip
+              :title="t('projectManagement.createPage.modelIterationHint')"
+            >
+              <QuestionCircleOutlined
+                class="pis-help-icon"
+                :aria-label="
+                  t('projectManagement.createPage.modelIterationHint')
+                "
+              />
+            </a-tooltip>
+          </span>
+          <span class="pis-switch-row__control">
+            <a-switch
+              v-model:checked="form.iterationEnabled"
+              :aria-label="t('projectManagement.createPage.modelIteration')"
+            />
+          </span>
         </div>
       </div>
       <div v-if="form.iterationEnabled" class="pis-row">
@@ -128,10 +157,23 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
   margin-bottom: 20px;
 }
 .pis-switch-row {
-  display: flex;
+  display: grid;
   align-items: center;
-  justify-content: space-between;
-  width: 40%;
+  grid-template-columns: 180px 44px;
+  column-gap: 16px;
+  width: 240px;
+}
+.pis-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pis-help-icon {
+  color: var(--dm-text-3);
+  cursor: help;
+}
+.pis-switch-row__control {
+  display: inline-flex;
 }
 .pis-full {
   width: 100%;

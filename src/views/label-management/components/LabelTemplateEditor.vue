@@ -12,6 +12,7 @@ import { message } from "ant-design-vue";
 import {
   cloneEditorData,
   getLabelTemplateEditorData,
+  MODEL_OUTPUT_LABEL_OPTIONS,
   parseLabelTemplateEditorJson,
   saveLabelTemplateEditorData,
   type ConstraintMode,
@@ -40,6 +41,7 @@ const selectedId = ref(
 const newLabelKind = ref<"label" | "global" | null>(null);
 const labelsExpanded = ref(true);
 const globalLabelsExpanded = ref(true);
+const modelMatchingExpanded = ref(true);
 const collapsedAttributeIds = ref(new Set<string>());
 let attributeSequence = 0;
 const newLabel = reactive({
@@ -56,8 +58,13 @@ const toolOptions = [
   { value: "line", label: "线段" },
   { value: "skeleton", label: "骨骼点" },
   { value: "point", label: "点" },
-  { value: "mask", label: "Mask" },
 ];
+type ConstraintKey = keyof LabelEditorItem["constraints"];
+type AdvancedConstraintField = {
+  key: ConstraintKey;
+  label: string;
+  unit: "px" | "个";
+};
 const attributeTypeOptions: Array<{
   value: LabelAttributeType;
   label: string;
@@ -74,6 +81,81 @@ const selectedItem = computed<LabelEditorItem | undefined>(() => {
       : draft.value.globalLabels;
   return source.find((item) => item.id === selectedId.value);
 });
+
+const advancedConstraintFields = computed<AdvancedConstraintField[]>(() => {
+  const tool = selectedItem.value?.tool;
+  if (tool === "rectangle") {
+    return [
+      { key: "length", label: "长度", unit: "px" },
+      { key: "width", label: "宽度", unit: "px" },
+      { key: "area", label: "面积", unit: "px" },
+    ];
+  }
+  if (tool === "polygon") {
+    return [
+      { key: "area", label: "面积", unit: "px" },
+      { key: "points", label: "点数", unit: "个" },
+    ];
+  }
+  if (tool === "line") {
+    return [
+      { key: "length", label: "长度", unit: "px" },
+      { key: "points", label: "点数", unit: "个" },
+    ];
+  }
+  if (tool === "skeleton") {
+    return [{ key: "points", label: "点数", unit: "个" }];
+  }
+  return [];
+});
+
+const modelMatchingRows = computed(() =>
+  draft.value.modelLabelMatches
+    .map((match) => ({
+      match,
+      label: draft.value.labels.find((item) => item.id === match.labelId),
+    }))
+    .filter(
+      (
+        item,
+      ): item is {
+        match: (typeof draft.value.modelLabelMatches)[number];
+        label: LabelEditorItem;
+      } => Boolean(item.label),
+    ),
+);
+
+function ensureModelLabelMatches(): void {
+  const existingIds = new Set(
+    draft.value.modelLabelMatches.map((match) => match.labelId),
+  );
+  draft.value.labels.forEach((item) => {
+    if (!existingIds.has(item.id)) {
+      draft.value.modelLabelMatches.push({
+        labelId: item.id,
+        modelLabel: undefined,
+      });
+    }
+  });
+}
+
+function handleModelMatchingToggle(enabled: boolean): void {
+  draft.value.modelMatchingEnabled = enabled;
+  if (enabled) {
+    ensureModelLabelMatches();
+    modelMatchingExpanded.value = true;
+  }
+}
+
+function toggleModelMatching(): void {
+  modelMatchingExpanded.value = !modelMatchingExpanded.value;
+}
+
+function deleteModelLabelMatch(labelId: string): void {
+  draft.value.modelLabelMatches = draft.value.modelLabelMatches.filter(
+    (match) => match.labelId !== labelId,
+  );
+}
 
 function selectItem(kind: "label" | "global", id: string): void {
   selectedKind.value = kind;
@@ -112,8 +194,12 @@ function confirmNewLabel(kind: "label" | "global"): void {
       length: ["", ""],
       width: ["", ""],
       area: ["", ""],
+      points: ["", ""],
     },
   });
+  if (kind === "label" && draft.value.modelMatchingEnabled) {
+    draft.value.modelLabelMatches.push({ labelId: id, modelLabel: undefined });
+  }
   selectItem(kind, id);
   closeNewLabel();
 }
@@ -142,6 +228,7 @@ function deleteItem(kind: "label" | "global", id: string): void {
   const index = source.findIndex((item) => item.id === id);
   if (index < 0) return;
   source.splice(index, 1);
+  if (kind === "label") deleteModelLabelMatch(id);
   if (selectedKind.value === kind && selectedId.value === id) {
     const fallback = source[index] ?? source[index - 1];
     if (fallback) {
@@ -318,7 +405,7 @@ function attributeTypeName(value: LabelAttributeType): string {
         class="label-editor-template-name"
         aria-label="标签模版名称"
       />
-      <div class="label-editor-mode" role="tablist">
+      <div class="label-editor-mode label-editor-segmented" role="tablist">
         <button
           type="button"
           :class="{ 'is-active': editorMode === 'visual' }"
@@ -484,6 +571,7 @@ function attributeTypeName(value: LabelAttributeType): string {
                   <a-button
                     type="text"
                     size="small"
+                    :data-delete-global-label="item.id"
                     @click.stop="deleteItem('global', item.id)"
                     ><DeleteOutlined
                   /></a-button>
@@ -550,16 +638,90 @@ function attributeTypeName(value: LabelAttributeType): string {
             </a-button>
           </template>
         </section>
+
+        <section class="label-editor-model-matching">
+          <div class="label-editor-model-matching-heading">
+            <button
+              type="button"
+              class="label-editor-section-toggle"
+              data-model-matching-toggle
+              :aria-expanded="
+                draft.modelMatchingEnabled && modelMatchingExpanded
+              "
+              title="展开或收起匹配模型标签"
+              @click="toggleModelMatching"
+            >
+              <RightOutlined
+                :class="{
+                  'is-expanded':
+                    draft.modelMatchingEnabled && modelMatchingExpanded,
+                }"
+              />
+            </button>
+            <strong>匹配模型标签</strong>
+            <span>对模型预标注提供标签对应关系</span>
+            <a-switch
+              data-model-matching-switch
+              :checked="draft.modelMatchingEnabled"
+              @change="handleModelMatchingToggle"
+            />
+          </div>
+          <div class="label-editor-model-matching-columns" aria-hidden="true">
+            <span>平台标签</span>
+            <span>→</span>
+            <span>模型对应标签</span>
+          </div>
+          <div
+            v-if="draft.modelMatchingEnabled && modelMatchingExpanded"
+            class="label-editor-model-matching-body"
+            data-model-matching-body
+          >
+            <div
+              v-for="{ label, match } in modelMatchingRows"
+              :key="match.labelId"
+              class="label-editor-model-matching-row"
+              data-model-matching-row
+            >
+              <span class="label-editor-model-matching-label">
+                {{ label.displayName }}
+              </span>
+              <span class="label-editor-model-matching-arrow" aria-hidden="true"
+                >→</span
+              >
+              <a-select
+                v-model:value="match.modelLabel"
+                class="label-editor-model-matching-select"
+                :options="MODEL_OUTPUT_LABEL_OPTIONS"
+                allow-clear
+                placeholder="请选择模型对应标签"
+                aria-label="请选择模型对应标签"
+              />
+              <a-button
+                type="text"
+                :data-model-matching-delete="match.labelId"
+                title="删除匹配标签"
+                @click="deleteModelLabelMatch(match.labelId)"
+              >
+                <DeleteOutlined />
+              </a-button>
+            </div>
+          </div>
+        </section>
       </aside>
 
       <main class="label-editor-detail">
         <template v-if="selectedItem">
           <section class="label-editor-panel">
             <h2>基本信息</h2>
-            <div class="label-editor-basic-grid">
+            <div
+              class="label-editor-basic-grid label-editor-basic-grid--aligned"
+            >
               <label>
                 <span><b>*</b> 标签显示名称</span>
-                <a-input v-model:value="selectedItem.displayName" />
+                <a-input
+                  v-model:value="selectedItem.displayName"
+                  class="label-editor-basic-name-input"
+                />
               </label>
               <label>
                 <span><b>*</b> 标签导出名称</span>
@@ -617,10 +779,12 @@ function attributeTypeName(value: LabelAttributeType): string {
                   </a-button>
                   <a-input
                     v-model:value="attribute.displayName"
+                    class="label-editor-attribute-display-name"
                     placeholder="属性显示名称"
                   />
                   <a-input
                     v-model:value="attribute.exportName"
+                    class="label-editor-attribute-export-name"
                     placeholder="属性导出名称"
                   />
                   <a-select
@@ -704,131 +868,12 @@ function attributeTypeName(value: LabelAttributeType): string {
             >
           </section>
 
-          <section v-if="selectedKind === 'label'" class="label-editor-panel">
-            <h2>
-              关键点属性信息 <small>对点进行分类与更详细的属性描述</small>
-            </h2>
-            <div class="label-editor-attribute-list">
-              <template
-                v-for="attribute in selectedItem.keypointAttributes"
-                :key="attribute.id"
-              >
-                <div
-                  class="label-editor-attribute-row"
-                  data-attribute-target="keypointAttributes"
-                  data-attribute-row
-                >
-                  <a-button
-                    type="text"
-                    class="label-editor-attribute-toggle"
-                    data-toggle-attribute
-                    title="展开或收起子级"
-                    @click="toggleAttribute(attribute.id)"
-                  >
-                    <RightOutlined
-                      :class="{
-                        'is-expanded': !collapsedAttributeIds.has(attribute.id),
-                      }"
-                    />
-                  </a-button>
-                  <a-input
-                    v-model:value="attribute.displayName"
-                    placeholder="属性显示名称"
-                  />
-                  <a-input
-                    v-model:value="attribute.exportName"
-                    placeholder="属性导出名称"
-                  />
-                  <a-select
-                    v-model:value="attribute.type"
-                    :options="attributeTypeOptions"
-                  />
-                  <div class="label-editor-attribute-actions">
-                    <a-button
-                      type="text"
-                      data-add-sibling-attribute
-                      title="新增同级属性"
-                      @click="
-                        addSiblingAttribute('keypointAttributes', attribute.id)
-                      "
-                      ><PlusOutlined
-                    /></a-button>
-                    <a-button
-                      type="text"
-                      data-add-child-attribute
-                      title="新增子级选项"
-                      @click="
-                        addChildAttribute('keypointAttributes', attribute.id)
-                      "
-                      ><BranchesOutlined
-                    /></a-button>
-                    <a-button
-                      type="text"
-                      danger
-                      title="删除属性"
-                      @click="
-                        deleteAttribute('keypointAttributes', attribute.id)
-                      "
-                      ><DeleteOutlined
-                    /></a-button>
-                  </div>
-                </div>
-                <div
-                  v-for="option in collapsedAttributeIds.has(attribute.id)
-                    ? []
-                    : attribute.children"
-                  :key="option.id"
-                  class="label-editor-attribute-option"
-                  data-attribute-target="keypointAttributes"
-                  data-attribute-option
-                >
-                  <span class="label-editor-option-indent" />
-                  <a-input
-                    v-model:value="option.displayName"
-                    placeholder="选项显示名称"
-                  />
-                  <a-input
-                    v-model:value="option.exportName"
-                    placeholder="选项导出名称"
-                  />
-                  <a-radio
-                    :checked="option.isDefault"
-                    @change="
-                      setDefaultAttributeOption(
-                        'keypointAttributes',
-                        attribute.id,
-                        option.id,
-                      )
-                    "
-                    >默认</a-radio
-                  >
-                  <a-button
-                    type="text"
-                    danger
-                    title="删除子级选项"
-                    @click="
-                      deleteAttributeOption(
-                        'keypointAttributes',
-                        attribute.id,
-                        option.id,
-                      )
-                    "
-                    ><DeleteOutlined
-                  /></a-button>
-                </div>
-              </template>
-            </div>
-            <a-button
-              dashed
-              class="label-editor-attribute-add"
-              @click="addAttribute('keypointAttributes')"
-              ><PlusOutlined /> 新增属性</a-button
-            >
-          </section>
-
-          <section v-if="selectedKind === 'label'" class="label-editor-panel">
+          <section
+            v-if="selectedKind === 'label' && advancedConstraintFields.length"
+            class="label-editor-panel"
+          >
             <h2>高级选项</h2>
-            <div class="label-editor-constraint-tabs">
+            <div class="label-editor-constraint-tabs label-editor-segmented">
               <button
                 type="button"
                 :class="{
@@ -848,39 +893,41 @@ function attributeTypeName(value: LabelAttributeType): string {
                 范围约束
               </button>
             </div>
-            <div class="label-editor-constraints">
+            <div
+              class="label-editor-constraints label-editor-constraints--aligned"
+            >
               <label
-                v-for="key in ['length', 'width', 'area'] as const"
-                :key="key"
+                v-for="field in advancedConstraintFields"
+                :key="field.key"
+                :class="
+                  selectedItem.constraintMode === 'range'
+                    ? 'label-editor-constraint-field--range'
+                    : 'label-editor-constraint-field--standard'
+                "
               >
                 <span
-                  >{{
-                    key === "length"
-                      ? "长度"
-                      : key === "width"
-                        ? "宽度"
-                        : "面积"
-                  }}{{
-                    selectedItem.constraintMode === "range" ? "范围" : ""
-                  }}</span
-                >
+                  >{{ field.label
+                  }}{{ selectedItem.constraintMode === "range" ? "范围" : "" }}
+                </span>
                 <template v-if="selectedItem.constraintMode === 'range'">
+                  <a-input v-if="field.key === 'points'" value="3" disabled />
                   <a-input
-                    v-model:value="selectedItem.constraints[key][0]"
+                    v-else
+                    v-model:value="selectedItem.constraints[field.key][0]"
                     placeholder="最小值"
                   />
                   <em>~</em>
                   <a-input
-                    v-model:value="selectedItem.constraints[key][1]"
+                    v-model:value="selectedItem.constraints[field.key][1]"
                     placeholder="最大值"
                   />
                 </template>
                 <a-input
                   v-else
-                  v-model:value="selectedItem.constraints[key][0]"
+                  v-model:value="selectedItem.constraints[field.key][0]"
                   placeholder="请输入"
                 />
-                <i>px</i>
+                <i>{{ field.unit }}</i>
               </label>
             </div>
           </section>
@@ -917,14 +964,16 @@ function attributeTypeName(value: LabelAttributeType): string {
 .label-editor-mode {
   display: flex;
   align-items: center;
-  gap: 8px;
   justify-content: center;
 }
 .label-editor-template-name {
   width: min(320px, 100%);
 }
-.label-editor-mode button,
-.label-editor-constraint-tabs button {
+.label-editor-segmented {
+  display: inline-flex;
+  align-items: stretch;
+}
+.label-editor-segmented button {
   min-height: 34px;
   padding: 0 16px;
   border: 1px solid var(--dm-border-2);
@@ -932,17 +981,14 @@ function attributeTypeName(value: LabelAttributeType): string {
   color: var(--dm-text);
   cursor: pointer;
 }
-.label-editor-mode button:first-child,
-.label-editor-constraint-tabs button:first-child {
+.label-editor-segmented button:first-child {
   border-radius: 4px 0 0 4px;
 }
-.label-editor-mode button:last-child,
-.label-editor-constraint-tabs button:last-child {
+.label-editor-segmented button:last-child {
   margin-left: -1px;
   border-radius: 0 4px 4px 0;
 }
-.label-editor-mode button.is-active,
-.label-editor-constraint-tabs button.is-active {
+.label-editor-segmented button.is-active {
   z-index: 1;
   border-color: var(--dm-primary);
   color: var(--dm-primary);
@@ -1031,6 +1077,20 @@ function attributeTypeName(value: LabelAttributeType): string {
 .label-editor-row-actions {
   display: flex;
 }
+.label-editor-sidebar .label-editor-row-actions .ant-btn,
+.label-editor-sidebar .label-editor-new-row .ant-btn,
+.label-editor-model-matching-row .ant-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--dm-text);
+}
+.label-editor-sidebar .label-editor-row-actions .ant-btn:hover,
+.label-editor-sidebar .label-editor-new-row .ant-btn:hover,
+.label-editor-model-matching-row .ant-btn:hover {
+  color: var(--dm-text);
+  background: var(--dm-fill-2);
+}
 .label-editor-tree-attribute {
   display: flex;
   align-items: center;
@@ -1055,6 +1115,67 @@ function attributeTypeName(value: LabelAttributeType): string {
 .label-editor-add-button {
   margin-top: 12px;
   border-style: dashed;
+}
+.label-editor-model-matching {
+  padding: 20px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+.label-editor-model-matching-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.label-editor-model-matching-heading strong {
+  font-size: 16px;
+}
+.label-editor-model-matching-heading > span {
+  flex: 1;
+  color: var(--dm-text-3);
+  font-size: 13px;
+}
+.label-editor-model-matching-columns {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 24px minmax(150px, 1.5fr) 32px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--dm-text-3);
+  font-size: 12px;
+}
+.label-editor-model-matching-columns span:first-child {
+  grid-column: 1;
+}
+.label-editor-model-matching-columns span:nth-child(2) {
+  grid-column: 2;
+  text-align: center;
+}
+.label-editor-model-matching-columns span:nth-child(3) {
+  grid-column: 3;
+}
+.label-editor-model-matching-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.label-editor-model-matching-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 24px minmax(150px, 1.5fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+.label-editor-model-matching-label {
+  overflow: hidden;
+  color: var(--dm-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label-editor-model-matching-arrow {
+  color: var(--dm-text-3);
+  text-align: center;
+}
+.label-editor-model-matching-select {
+  width: 100%;
 }
 .label-editor-new-row {
   display: grid;
@@ -1084,6 +1205,7 @@ function attributeTypeName(value: LabelAttributeType): string {
   padding: 16px;
 }
 .label-editor-panel {
+  --editor-basic-field-width: calc((100% - 72px) / 4);
   margin-bottom: 16px;
   padding: 24px;
   border-radius: 4px;
@@ -1103,6 +1225,9 @@ function attributeTypeName(value: LabelAttributeType): string {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px 24px;
+}
+.label-editor-basic-grid--aligned {
+  grid-template-columns: repeat(4, var(--editor-basic-field-width));
 }
 .label-editor-basic-grid label {
   display: flex;
@@ -1132,7 +1257,7 @@ function attributeTypeName(value: LabelAttributeType): string {
 .label-editor-attribute-row {
   display: grid;
   grid-template-columns:
-    28px minmax(140px, 1fr) minmax(140px, 1fr) 130px
+    28px calc((100% - 72px) / 4) calc((100% - 72px) / 4) 130px
     auto;
   align-items: center;
   gap: 10px;
@@ -1166,7 +1291,7 @@ function attributeTypeName(value: LabelAttributeType): string {
 }
 .label-editor-constraints {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, var(--editor-basic-field-width));
   gap: 24px;
   margin-top: 20px;
 }
@@ -1175,6 +1300,10 @@ function attributeTypeName(value: LabelAttributeType): string {
   grid-template-columns: 1fr auto 1fr auto;
   align-items: center;
   gap: 8px;
+}
+.label-editor-constraints label.label-editor-constraint-field--standard {
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-content: start;
 }
 .label-editor-constraints label > span {
   grid-column: 1 / -1;
@@ -1244,6 +1373,19 @@ function attributeTypeName(value: LabelAttributeType): string {
   .label-editor-new-row,
   .label-editor-new-row.is-global {
     grid-template-columns: 1fr;
+  }
+  .label-editor-model-matching-row {
+    grid-template-columns: 1fr 24px 32px;
+  }
+  .label-editor-model-matching-label {
+    grid-column: 1;
+  }
+  .label-editor-model-matching-arrow {
+    grid-column: 2;
+  }
+  .label-editor-model-matching-select {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   .label-editor-attribute-add {
     width: 100%;

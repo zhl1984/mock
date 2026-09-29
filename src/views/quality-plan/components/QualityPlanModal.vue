@@ -45,9 +45,7 @@ const formRef = ref<FormInstance>();
 let draftLevelSequence = 0;
 
 const isReadonly = computed(() => props.mode === "view");
-const isWorkflowCreatePage = computed(
-  () => props.page === true && props.mode === "create",
-);
+const isWorkflowPage = computed(() => props.page === true);
 const formModel = ref<QualityPlanInput>(createDefaultFormModel());
 // 表单页壳使用统一的新增、查看与编辑标题图标。
 const pageMode = computed(() =>
@@ -107,7 +105,7 @@ function createDefaultFormModel(): QualityPlanInput {
   return {
     name: "",
     description: "",
-    levels: isWorkflowCreatePage.value
+    levels: isWorkflowPage.value
       ? [createWorkflowNode(t("qualityPlan.workflow.firstReview"))]
       : [createDefaultLevel()],
   };
@@ -115,6 +113,7 @@ function createDefaultFormModel(): QualityPlanInput {
 
 /** 按当前数组末尾追加节点，页面不提供拖拽排序。 */
 function handleAddWorkflowNode() {
+  if (isReadonly.value) return;
   const nextIndex = formModel.value.levels.length + 1;
   formModel.value.levels.push(
     createWorkflowNode(
@@ -126,6 +125,7 @@ function handleAddWorkflowNode() {
 
 /** 复制节点并紧邻原节点插入，避免改变其他节点的相对顺序。 */
 function handleCopyWorkflowNode(index: number) {
+  if (isReadonly.value) return;
   const source = formModel.value.levels[index];
   if (!source) return;
 
@@ -140,7 +140,7 @@ function handleCopyWorkflowNode(index: number) {
 
 /** 删除指定节点并至少保留一个节点。 */
 function handleRemoveWorkflowNode(index: number) {
-  if (formModel.value.levels.length <= 1) return;
+  if (isReadonly.value || formModel.value.levels.length <= 1) return;
 
   formModel.value.levels.splice(index, 1);
   normalizeWorkflowOrder();
@@ -325,7 +325,7 @@ async function handleSubmit() {
           </a-col>
         </a-row>
 
-        <div v-if="isWorkflowCreatePage" class="quality-plan-workflow m-b-16">
+        <div v-if="isWorkflowPage" class="quality-plan-workflow m-b-16">
           <div class="quality-plan-workflow-header">
             <div>{{ $t("qualityPlan.workflow.nodeName") }}</div>
             <div>{{ $t("qualityPlan.workflow.sampleRate") }}</div>
@@ -389,6 +389,7 @@ async function handleSubmit() {
             <div class="quality-plan-workflow-actions">
               <a-tooltip :title="$t('qualityPlan.actions.copyWorkflowNode')">
                 <a-button
+                  v-if="!isReadonly"
                   type="text"
                   :aria-label="$t('qualityPlan.actions.copyWorkflowNode')"
                   @click="handleCopyWorkflowNode(index)"
@@ -398,6 +399,7 @@ async function handleSubmit() {
               </a-tooltip>
               <a-tooltip :title="$t('qualityPlan.actions.removeWorkflowNode')">
                 <a-button
+                  v-if="!isReadonly"
                   type="text"
                   danger
                   :disabled="formModel.levels.length <= 1"
@@ -410,6 +412,7 @@ async function handleSubmit() {
             </div>
           </div>
           <a-button
+            v-if="!isReadonly"
             block
             class="quality-plan-workflow-add"
             @click="handleAddWorkflowNode"
@@ -437,7 +440,7 @@ async function handleSubmit() {
         </a-row>
 
         <div
-          v-if="!isWorkflowCreatePage"
+          v-if="!isWorkflowPage"
           class="quality-plan-level-heading flex-between gap-12 m-b-12"
         >
           <div>
@@ -453,7 +456,7 @@ async function handleSubmit() {
           </a-button>
         </div>
 
-        <template v-if="!isWorkflowCreatePage">
+        <template v-if="!isWorkflowPage">
           <a-card
             v-for="(level, index) in formModel.levels"
             :key="level.draftKey"
@@ -584,6 +587,7 @@ async function handleSubmit() {
         {{ $t("qualityPlan.actions.cancel") }}
       </a-button>
       <a-button
+        v-if="!isReadonly || !page"
         type="primary"
         :loading="submitting"
         :disabled="detailLoading"

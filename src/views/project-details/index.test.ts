@@ -34,10 +34,30 @@ const mountedApps: Array<() => void> = [];
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   vi.clearAllMocks();
+  sessionStorage.clear();
 });
 
 describe("project detail page", () => {
+  it("开发环境设计会话使用本地项目详情且保持只读", async () => {
+    sessionStorage.setItem("local-design-admin-session", "1");
+    const container = document.createElement("div");
+    const app = createApp(ProjectDetailPage);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    await Promise.resolve();
+    await nextTick();
+
+    expect(apiMocks.getProjectDetailApi).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("医学影像项目");
+    expect(container.textContent).toContain("医学影像");
+    expect(container.querySelectorAll("input")).toHaveLength(0);
+    expect(container.querySelectorAll("textarea")).toHaveLength(0);
+  });
+
   it("只加载项目详情并展示新建项目的六个只读区块", async () => {
+    vi.stubEnv("DEV", false);
     apiMocks.getProjectDetailApi.mockResolvedValue({
       projectId: 1,
       projectCode: "PJ202609210001",
@@ -86,10 +106,16 @@ describe("project detail page", () => {
       expect(container.textContent).toContain(title);
     }
     expect(container.textContent).toContain("医学影像项目");
+    expect(container.textContent?.match(/医学影像项目/g) ?? []).toHaveLength(1);
+    expect(container.textContent?.match(/PJ202609210001/g) ?? []).toHaveLength(
+      1,
+    );
+    expect(container.textContent).not.toContain("返回列表");
     expect(container.textContent).not.toContain("搜索任务");
   });
 
   it("使用所属一级页面构造项目管理到项目详情的完整面包屑", async () => {
+    vi.stubEnv("DEV", false);
     apiMocks.getProjectDetailApi.mockResolvedValue({
       projectId: 1,
       projectCode: "PJ202609210001",

@@ -259,7 +259,9 @@ describe("ProjectManagement", () => {
     const actionButtons = container.querySelectorAll<HTMLButtonElement>(
       ".table-actions button",
     );
-    actionButtons[actionButtons.length - 1]?.click();
+    [...actionButtons]
+      .find((button) => button.textContent?.trim() === "删除")
+      ?.click();
     const onOk = confirmModal.mock.calls[0]?.[0]?.onOk;
     expect(onOk).toBeTypeOf("function");
     await onOk();
@@ -329,7 +331,7 @@ describe("ProjectManagement", () => {
     ];
     expect(
       actionButtons.slice(0, 3).map((button) => button.textContent?.trim()),
-    ).toEqual(["详情", "任务", "删除"]);
+    ).toEqual(["详情", "任务", "记录"]);
 
     actionButtons[0]?.click();
     expect(routerPush).toHaveBeenCalledWith({
@@ -340,6 +342,27 @@ describe("ProjectManagement", () => {
     actionButtons[1]?.click();
     expect(routerPush).toHaveBeenLastCalledWith({
       name: "project-management-tasks",
+      params: { id: "PJ202609230001" },
+    });
+  });
+
+  it("SALT 开启的项目显示学习记录入口", async () => {
+    const container = document.createElement("div");
+    const app = createApp(ProjectManagement);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    await Promise.resolve();
+    await nextTick();
+
+    const recordButton = [
+      ...container.querySelectorAll<HTMLButtonElement>(".table-actions button"),
+    ].find((button) => button.textContent?.trim() === "记录");
+    expect(recordButton).toBeDefined();
+    recordButton?.click();
+    expect(routerPush).toHaveBeenLastCalledWith({
+      name: "project-salt-records",
       params: { id: "PJ202609230001" },
     });
   });

@@ -32,19 +32,42 @@ export type LabelEditorItem = {
     length: [string, string];
     width: [string, string];
     area: [string, string];
+    points: [string, string];
   };
 };
+
+export type LabelModelMatch = {
+  labelId: string;
+  modelLabel: string | undefined;
+};
+
+/** 模型输出标签选项适配层；后续可替换为模型服务接口返回值。 */
+export const MODEL_OUTPUT_LABEL_OPTIONS = [
+  { value: "car", label: "car" },
+  { value: "suv", label: "suv" },
+  { value: "bus", label: "bus" },
+  { value: "truck", label: "truck" },
+  { value: "pedestrian", label: "pedestrian" },
+  { value: "cyclist", label: "cyclist" },
+];
 
 export type LabelTemplateEditorData = {
   name: string;
   labels: LabelEditorItem[];
   globalLabels: LabelEditorItem[];
+  modelMatchingEnabled: boolean;
+  modelLabelMatches: LabelModelMatch[];
 };
 
 const EDITOR_STORAGE_PREFIX = "label-template-editor:";
 
 function emptyConstraints(): LabelEditorItem["constraints"] {
-  return { length: ["", ""], width: ["", ""], area: ["", ""] };
+  return {
+    length: ["", ""],
+    width: ["", ""],
+    area: ["", ""],
+    points: ["", ""],
+  };
 }
 
 function label(
@@ -103,6 +126,8 @@ function vehicleEditor(): LabelTemplateEditorData {
         ],
       },
     ],
+    modelMatchingEnabled: false,
+    modelLabelMatches: [],
   };
 }
 
@@ -111,6 +136,8 @@ function blankEditor(templateId: string): LabelTemplateEditorData {
     name: getLabelTemplateMock(templateId)?.name ?? "标签模版",
     labels: [],
     globalLabels: [],
+    modelMatchingEnabled: false,
+    modelLabelMatches: [],
   };
 }
 
@@ -136,12 +163,27 @@ function normalizeEditorData(
 ): LabelTemplateEditorData {
   const cloned = cloneEditorData(data);
   [...cloned.labels, ...cloned.globalLabels].forEach((item) => {
+    item.constraints.points ??= ["", ""];
     [...item.attributes, ...item.keypointAttributes].forEach((attribute) => {
       attribute.children = Array.isArray(attribute.children)
         ? attribute.children
         : [];
     });
   });
+  cloned.modelMatchingEnabled = cloned.modelMatchingEnabled === true;
+  cloned.modelLabelMatches = Array.isArray(cloned.modelLabelMatches)
+    ? cloned.modelLabelMatches
+        .filter(
+          (match) =>
+            typeof match?.labelId === "string" &&
+            (typeof match?.modelLabel === "string" ||
+              typeof match?.modelLabel === "undefined"),
+        )
+        .map((match) => ({
+          labelId: match.labelId,
+          modelLabel: match.modelLabel || undefined,
+        }))
+    : [];
   return cloned;
 }
 

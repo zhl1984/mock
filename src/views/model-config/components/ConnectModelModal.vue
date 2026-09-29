@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, type FormInstance } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
@@ -15,6 +15,7 @@ import {
 } from "@/api/label";
 import { getAssociatedModelLabelIdsApi } from "@/api/model-config";
 import FormPageFrame from "@/components/Form/FormPageFrame.vue";
+import { CONNECT_MODEL_DESIGNER_OPTIONS } from "../designer-options";
 
 export interface OutputLabel {
   code: string;
@@ -30,6 +31,7 @@ type LabelTreeNode = {
 };
 export interface ConnectModelForm {
   apiKey: string;
+  designers: string[];
   endpoint: string;
   labels: OutputLabel[];
   name: string;
@@ -46,15 +48,24 @@ const emit = defineEmits<{
   (event: "submit", value: ConnectModelForm): void;
 }>();
 const { t } = useI18n();
+const descriptionText = computed(() =>
+  t(
+    props.page
+      ? "modelConfig.connectModal.pageDescription"
+      : "modelConfig.connectModal.description",
+  ),
+);
 const formRef = ref<FormInstance>();
 const form = reactive<ConnectModelForm>({
   name: "",
   purpose: "",
+  designers: [],
   endpoint: "",
   apiKey: "",
   supportsIteration: false,
   labels: [{ code: "", related: "" }],
 });
+const designerOptions = CONNECT_MODEL_DESIGNER_OPTIONS;
 const expandedLabelIndex = ref<number | null>(null);
 const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
@@ -108,12 +119,13 @@ function handleOpenChange(open: boolean): void {
     Object.assign(form, {
       name: "",
       purpose: "",
+      designers: [],
       endpoint: "",
       apiKey: "",
       supportsIteration: false,
       labels: [{ code: "", related: "" }],
     });
-    void loadLabelTree();
+    if (!props.page) void loadLabelTree();
   }
   expandedLabelIndex.value = null;
 }
@@ -191,7 +203,7 @@ function handleCancel(): void {
   <component
     :is="page ? FormPageFrame : ModalView"
     :title="t('modelConfig.addModel')"
-    :subtitle="t('modelConfig.connectModal.description')"
+    :subtitle="descriptionText"
     :open="props.open"
     :confirm-loading="props.submitting || submitInFlight"
     width="800px"
@@ -211,7 +223,7 @@ function handleCancel(): void {
             {{ t("modelConfig.connectModal.title") }}
           </div>
           <div class="modal-heading__description">
-            {{ t("modelConfig.connectModal.description") }}
+            {{ descriptionText }}
           </div>
         </div>
       </div>
@@ -253,6 +265,7 @@ function handleCancel(): void {
           ]"
       /></a-form-item>
       <a-form-item
+        v-if="!page"
         :label="t('modelConfig.connectModal.purpose')"
         class="form-full"
         ><a-textarea
@@ -284,22 +297,69 @@ function handleCancel(): void {
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
       /></a-form-item>
+      <a-form-item
+        v-if="page"
+        :label="t('modelConfig.connectModal.designers')"
+        name="designers"
+        required
+        :rules="[
+          {
+            required: true,
+            type: 'array',
+            min: 1,
+            message: t('modelConfig.connectModal.requiredDesigners'),
+          },
+        ]"
+        class="form-full"
+      >
+        <a-select
+          v-model:value="form.designers"
+          mode="multiple"
+          size="large"
+          :placeholder="t('modelConfig.connectModal.designersPlaceholder')"
+        >
+          <a-select-option
+            v-for="option in designerOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </a-select-option>
+        </a-select>
+      </a-form-item>
       <div class="iteration-grid form-full">
-        <div class="iteration-option">
+        <div v-if="!page" class="iteration-option">
           <strong>{{ t("modelConfig.connectModal.supportsIteration") }}</strong
           ><span class="iteration-status">{{
             t("modelConfig.connectModal.support")
           }}</span>
         </div>
         <div class="iteration-option">
-          <strong>{{ t("modelConfig.connectModal.enableIteration") }}</strong
+          <strong>{{
+            t(
+              page
+                ? "modelConfig.connectModal.modelIteration"
+                : "modelConfig.connectModal.enableIteration",
+            )
+          }}</strong
           ><a-switch
             :checked="form.supportsIteration"
             @change="handleToggleIteration"
           />
         </div>
       </div>
-      <div class="labels-section form-full">
+      <a-form-item
+        v-if="page"
+        :label="t('modelConfig.connectModal.pagePurpose')"
+        class="form-full"
+      >
+        <a-textarea
+          v-model:value="form.purpose"
+          :rows="3"
+          :placeholder="t('modelConfig.connectModal.purposePlaceholder')"
+        />
+      </a-form-item>
+      <div v-if="!page" class="labels-section form-full">
         <div class="labels-heading">
           <div>
             <strong>{{ t("modelConfig.connectModal.outputLabels") }}</strong

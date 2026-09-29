@@ -12,6 +12,19 @@ beforeEach(() => {
 });
 
 describe("project task mock state", () => {
+  it("默认数据覆盖标注和审核的全部任务状态", () => {
+    const rows = getProjectTaskMockRows(projectCode);
+
+    expect(rows.map((row) => `${row.type}:${row.status}`)).toEqual([
+      "annotation:completed",
+      "review:running",
+      "annotation:running",
+      "review:pending",
+      "annotation:pending",
+      "review:completed",
+    ]);
+  });
+
   it("审核开始前标注任务已完成且审核任务进行中", () => {
     const rows = getProjectTaskMockRows(projectCode);
 

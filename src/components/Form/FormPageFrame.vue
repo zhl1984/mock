@@ -12,6 +12,7 @@ defineProps<{
   okText?: string;
   confirmLoading?: boolean;
   okButtonProps?: { disabled?: boolean };
+  hideActions?: boolean;
 }>();
 defineEmits<{ cancel: []; ok: [] }>();
 </script>
@@ -23,7 +24,7 @@ defineEmits<{ cancel: []; ok: [] }>();
       <template v-if="subtitle" #subtitle>{{ subtitle }}</template>
     </DmAppFormHeader>
     <slot />
-    <template #actions>
+    <template v-if="!hideActions" #actions>
       <slot name="footer">
         <a-button :disabled="confirmLoading" @click="$emit('cancel')">
           {{ cancelText }}

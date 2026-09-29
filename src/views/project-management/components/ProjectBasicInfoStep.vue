@@ -21,6 +21,17 @@ const props = defineProps<{
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
+const sceneTypeOptions = [
+  "自动驾驶",
+  "医学影像",
+  "具身智能",
+  "智能制造",
+  "集成电路",
+  "生命科学",
+  "遥感测绘",
+  "轨道交通",
+  "低空经济",
+];
 const projectTypeCategories = PROJECT_TYPE_CATEGORIES;
 const activeCategory = computed(
   () =>
@@ -42,6 +53,12 @@ const rules: Record<string, Rule[]> = {
       required: true,
       whitespace: true,
       message: t("projectManagement.modal.basic.nameRequired"),
+    },
+  ],
+  sceneType: [
+    {
+      required: true,
+      message: t("projectManagement.createPage.sceneTypeRequired"),
     },
   ],
   dateRange: [
@@ -99,6 +116,26 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
         v-model:value="form.projectName"
         :placeholder="t('projectManagement.modal.basic.namePlaceholder')"
       />
+    </a-form-item>
+
+    <a-form-item
+      :label="t('projectManagement.createPage.sceneType')"
+      name="sceneType"
+      required
+    >
+      <a-select
+        v-model:value="form.sceneType"
+        class="scene-type-select"
+        :placeholder="t('projectManagement.createPage.sceneTypePlaceholder')"
+      >
+        <a-select-option
+          v-for="option in sceneTypeOptions"
+          :key="option"
+          :value="option"
+        >
+          {{ option }}
+        </a-select-option>
+      </a-select>
     </a-form-item>
 
     <a-form-item

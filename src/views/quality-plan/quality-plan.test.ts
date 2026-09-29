@@ -298,7 +298,7 @@ const tableStub = defineComponent({
     },
   },
   emits: ["filter"],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const emitOriginalReviewFilter = () =>
       emit("filter", {
         filters: { dataFlow: ["original"] },
@@ -333,6 +333,12 @@ const tableStub = defineComponent({
               String(record.levelCount),
               String(record.dataFlowDisplay ?? ""),
               String(record.description),
+              slots.bodyCell?.({
+                column: props.columns.find(
+                  (column) => column.key === "actions",
+                ),
+                record,
+              }),
             ]),
           ),
         ),
@@ -454,6 +460,56 @@ describe("quality plan modal", () => {
     expect(originalReviewer?.checked).toBe(true);
   });
 
+  it.each(["view", "edit"] as const)(
+    "%s 二级页使用与新建页一致的工作流节点布局",
+    (mode) => {
+      const container = mountModal(
+        mode,
+        {
+          id: 1,
+          name: "方案",
+          description: "描述",
+          levels: [
+            {
+              id: 2,
+              draftKey: "level-2",
+              name: "一审",
+              levelOrder: 1,
+              scope: "sample",
+              sampleRate: 30,
+              executionMode: "single",
+              assignmentMode: "automatic",
+            },
+          ],
+        },
+        true,
+      );
+
+      expect(
+        container.querySelectorAll(".quality-plan-workflow-row"),
+      ).toHaveLength(1);
+      expect(
+        container.querySelector("form .quality-plan-level-card"),
+      ).toBeNull();
+      expect(container.textContent).toContain("节点名称");
+      expect(container.textContent).toContain("抽样比例");
+      expect(container.textContent).toContain("数据流转");
+      if (mode === "view") {
+        expect(container.textContent).not.toContain("添加工作流节点");
+        expect(container.querySelector('[aria-label="复制节点"]')).toBeNull();
+        expect(container.querySelector('[aria-label="删除节点"]')).toBeNull();
+      } else {
+        expect(container.textContent).toContain("添加工作流节点");
+        expect(
+          container.querySelector('[aria-label="复制节点"]'),
+        ).not.toBeNull();
+        expect(
+          container.querySelector('[aria-label="删除节点"]'),
+        ).not.toBeNull();
+      }
+    },
+  );
+
   it("starts create mode with one initial inspection level", () => {
     const container = mountModal("create");
     expect(
@@ -544,7 +600,12 @@ describe("quality plan modal", () => {
       expect(container.querySelector<HTMLInputElement>("input")?.disabled).toBe(
         true,
       );
-      expect(container.textContent).toContain(page ? "返回列表" : "关闭");
+      if (page) {
+        expect(container.textContent).not.toContain("返回列表");
+        expect(container.querySelector(".afp-actions")?.textContent).toBe("");
+      } else {
+        expect(container.textContent).toContain("关闭");
+      }
     },
   );
 });
@@ -572,6 +633,11 @@ describe("quality plan list", () => {
         .querySelector('[data-column-key="dataFlow"]')
         ?.getAttribute("data-filter-options"),
     ).toBe("团队复审,原人复审");
+    expect(
+      [...container.querySelectorAll<HTMLButtonElement>("button")].map(
+        (button) => button.textContent?.trim(),
+      ),
+    ).toEqual(expect.arrayContaining(["查看", "编辑", "删除"]));
     const filterButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "筛选原人复审",
     );

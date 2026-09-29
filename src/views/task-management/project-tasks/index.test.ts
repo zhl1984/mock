@@ -8,6 +8,7 @@ import { i18n } from "@/locales";
 import { applyProjectTaskReviewDecision } from "../project-task-mock";
 
 const infoMessage = vi.hoisted(() => vi.fn());
+const confirmModal = vi.hoisted(() => vi.fn());
 const routerPush = vi.hoisted(() => vi.fn());
 const routeState = vi.hoisted(() => ({
   fullPath: "/task-management/PJ202609220001/tasks",
@@ -28,6 +29,7 @@ vi.mock("ant-design-vue", async (importOriginal) => {
   return {
     ...actual,
     message: { ...actual.message, info: infoMessage },
+    Modal: { ...actual.Modal, confirm: confirmModal },
   };
 });
 
@@ -100,6 +102,7 @@ const mountedApps: Array<() => void> = [];
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   infoMessage.mockReset();
+  confirmModal.mockReset();
   routerPush.mockReset();
   routeState.fullPath = "/task-management/PJ202609220001/tasks";
   routeState.name = "project-tasks";
@@ -168,8 +171,6 @@ describe("project tasks page", () => {
       "类型",
       "状态",
       "样本总数",
-      "待领取样本",
-      "已领取样本",
       "已提交/已审核",
       "操作",
     ]);
@@ -182,12 +183,20 @@ describe("project tasks page", () => {
       container
         .querySelector('[data-column-key="status"]')
         ?.getAttribute("data-filter-options"),
-    ).toBe("进行中,已完成");
+    ).toBe("待开始,进行中,已完成");
     expect(
       container
         .querySelector(".project-task-rows")
         ?.getAttribute("data-row-count"),
-    ).toBe("4");
+    ).toBe("6");
+
+    expect(
+      [
+        ...container.querySelectorAll<HTMLElement>(
+          '[data-rendered-cell$="-status"]',
+        ),
+      ].map((element) => element.textContent),
+    ).toEqual(["已完成", "进行中", "进行中", "待开始", "待开始", "已完成"]);
 
     const actions = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
@@ -196,11 +205,16 @@ describe("project tasks page", () => {
       "标注",
       "审核",
       "标注",
+      "待领取",
+      "待领取",
       "审核",
     ]);
     expect(actions[0]?.disabled).toBe(true);
     expect(actions[1]?.disabled).toBe(false);
-    expect(actions.slice(2).every((button) => button.disabled)).toBe(true);
+    expect(actions[2]?.disabled).toBe(false);
+    expect(actions[3]?.disabled).toBe(false);
+    expect(actions[4]?.disabled).toBe(false);
+    expect(actions[5]?.disabled).toBe(true);
     actions[1]?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-task-review-detail",
@@ -209,6 +223,27 @@ describe("project tasks page", () => {
         taskId: "project-task-2",
       },
     });
+
+    actions[3]?.click();
+    expect(confirmModal).toHaveBeenCalledTimes(1);
+    const confirmConfig = confirmModal.mock.calls[0]?.[0] as {
+      content: string;
+      onOk: () => void;
+    };
+    expect(confirmConfig.content).toBe(
+      "是否确认领取该任务，领取任务后，该任务无法被其他人领取？",
+    );
+    confirmConfig.onOk();
+    await nextTick();
+    expect(
+      container.querySelector('[data-rendered-cell="project-task-4-status"]')
+        ?.textContent,
+    ).toBe("进行中");
+    expect(
+      container.querySelector(
+        '[data-rendered-cell="project-task-4-actions"] button',
+      )?.textContent,
+    ).toBe("审核");
   });
 
   it("审核驳回后恢复的标注任务可进入三级标注任务详情页", async () => {
@@ -254,6 +289,86 @@ describe("project tasks page", () => {
         taskId: "project-task-1",
       },
     });
+  });
+
+  it("从项目管理入口为标注任务显示重新指派，操作员入口不显示", async () => {
+    routeState.fullPath = "/project-management/PJ202609210001/tasks";
+    routeState.name = "project-management-tasks";
+    routeState.params.id = "PJ202609210001";
+    const managerContainer = document.createElement("div");
+    const managerApp = createApp(ProjectTasksPage);
+    managerApp.use(i18n);
+    managerApp.component(
+      "AButton",
+      defineComponent({
+        props: { disabled: Boolean },
+        emits: ["click"],
+        setup(props, { emit, slots }) {
+          return () =>
+            h(
+              "button",
+              {
+                type: "button",
+                disabled: props.disabled,
+                onClick: () => emit("click"),
+              },
+              slots.default?.(),
+            );
+        },
+      }),
+    );
+    managerApp.mount(managerContainer);
+    mountedApps.push(() => managerApp.unmount());
+    await nextTick();
+
+    expect(
+      [...managerContainer.querySelectorAll("button")].map((button) =>
+        button.textContent?.trim(),
+      ),
+    ).toContain("重新指派");
+    expect(i18n.global.t("projectManagement.detail.reassign.subtitle")).toBe(
+      "项目标注员成员",
+    );
+    expect(
+      [
+        ...managerContainer.querySelectorAll<HTMLElement>(
+          '[data-rendered-cell$="-actions"]',
+        ),
+      ].map((cell) => cell.textContent?.replace(/\s+/g, "").trim()),
+    ).toEqual([
+      "查看重新指派",
+      "查看重新指派",
+      "查看重新指派",
+      "查看重新指派",
+      "查看重新指派",
+      "查看重新指派",
+    ]);
+    expect(
+      managerContainer.querySelector<HTMLButtonElement>(
+        '[data-rendered-cell="project-task-1-actions"] button:nth-child(2)',
+      )?.disabled,
+    ).toBe(true);
+    expect(
+      managerContainer.querySelector<HTMLButtonElement>(
+        '[data-rendered-cell="project-task-1-actions"] button:first-child',
+      )?.disabled,
+    ).toBe(false);
+    expect(
+      managerContainer.querySelector<HTMLButtonElement>(
+        '[data-rendered-cell="project-task-2-actions"] button:nth-child(2)',
+      )?.disabled,
+    ).toBe(false);
+
+    routeState.fullPath = "/task-management/PJ202609220001/tasks";
+    routeState.name = "project-tasks";
+    routeState.params.id = "PJ202609220001";
+    const operatorContainer = document.createElement("div");
+    const operatorApp = createApp(ProjectTasksPage);
+    operatorApp.use(i18n);
+    operatorApp.mount(operatorContainer);
+    mountedApps.push(() => operatorApp.unmount());
+    await nextTick();
+    expect(operatorContainer.textContent).not.toContain("重新指派");
   });
 
   it("固定生成任务管理到项目任务的完整面包屑", async () => {

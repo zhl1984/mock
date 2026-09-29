@@ -25,6 +25,7 @@ vi.mock("../components/ProjectBasicInfoStep.vue", () => ({
     setup(_props: unknown, { expose }: SetupContext) {
       return exposeStep(expose, () => ({
         projectName: "新项目",
+        sceneType: "医学影像",
         projectDesc: "说明",
         dateRange: ["2027-01-01", "2027-01-31"],
         projectTypeCategory: "image",
@@ -47,7 +48,11 @@ vi.mock("../components/ProjectDataSourceStep.vue", () => ({
 vi.mock("../components/ProjectMemberStep.vue", () => ({
   default: {
     setup(_props: unknown, { expose }: SetupContext) {
-      return exposeStep(expose, () => ({ memberUserIds: [5, 6] }));
+      return exposeStep(expose, () => ({
+        memberUserIds: [5, 6],
+        annotatorUserId: 5,
+        reviewerUserIds: [6],
+      }));
     },
   },
 }));
@@ -122,8 +127,8 @@ describe("新建项目二级页面", () => {
       "1. 基础配置",
       "2. 数据来源",
       "3. 标签模版",
-      "4. 团队成员",
-      "5. 质检方案",
+      "4. 质检方案",
+      "5. 团队成员",
       "6. 模型服务",
     ];
 

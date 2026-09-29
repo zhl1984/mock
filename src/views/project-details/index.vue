@@ -10,6 +10,8 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import ProjectFormSection from "@/views/project-management/components/ProjectFormSection.vue";
+import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
+import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -35,13 +37,20 @@ const memberIds = computed(() => {
     ]),
   );
 });
+const annotationTypeLabels = new Map(
+  PROJECT_TYPE_CATEGORIES.map((category, index) => [index + 1, category.label]),
+);
 
 /** 加载项目详情；页面不再请求任务列表或模型迭代记录。 */
 async function loadDetail() {
   loading.value = true;
   failed.value = false;
   try {
-    detail.value = await getProjectDetailApi(projectCode.value);
+    detail.value = import.meta.env.DEV
+      ? getLocalProjectDetail(projectCode.value)
+      : await getProjectDetailApi(projectCode.value);
+    if (!detail.value)
+      throw new Error(t("projectManagement.feedback.detailFailed"));
   } catch (error) {
     detail.value = null;
     failed.value = true;
@@ -103,14 +112,6 @@ watch(projectCode, () => void loadDetail());
 
     <a-spin v-else :spinning="loading">
       <template v-if="detail">
-        <header class="pdp-header">
-          <div>
-            <h1 class="font-xl">{{ detail.projectName }}</h1>
-            <p>{{ detail.projectCode }}</p>
-          </div>
-          <a-button @click="handleBack">{{ t("common.backToList") }}</a-button>
-        </header>
-
         <div class="pdp-sections">
           <ProjectFormSection :title="t('projectManagement.createPage.basic')">
             <dl class="pdp-grid">
@@ -124,7 +125,20 @@ watch(projectCode, () => void loadDetail());
               </div>
               <div>
                 <dt>{{ t("projectManagement.createPage.projectType") }}</dt>
-                <dd>#{{ detail.annotationTypeId }}</dd>
+                <dd>
+                  {{
+                    annotationTypeLabels.get(detail.annotationTypeId) ??
+                    `#${detail.annotationTypeId}`
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.modal.basic.owner") }}</dt>
+                <dd>{{ displayValue(detail.ownerUserName) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t("projectManagement.createPage.sceneType") }}</dt>
+                <dd>{{ displayValue(detail.sceneName) }}</dd>
               </div>
               <div>
                 <dt>{{ t("projectManagement.createPage.dateRange") }}</dt>
@@ -225,26 +239,6 @@ watch(projectCode, () => void loadDetail());
   min-width: 0;
   height: 100%;
   overflow-y: auto;
-}
-
-.pdp-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  padding: 20px;
-  border-radius: 8px;
-  background: var(--dm-bg-container);
-}
-
-.pdp-header h1,
-.pdp-header p {
-  margin: 0;
-}
-
-.pdp-header p {
-  margin-top: 8px;
-  color: var(--dm-text-3);
 }
 
 .pdp-sections {

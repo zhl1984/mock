@@ -92,13 +92,27 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/project-management/:id/tasks",
     name: "project-management-tasks",
-    component: () => import("@/views/task-management/project-tasks/index.vue"),
+    component: () =>
+      import("@/views/project-management/project-tasks/index.vue"),
     meta: {
       layout: "main",
       menu: false,
       permissionKeys: ["project-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.projectTasks",
+    },
+  },
+  {
+    path: "/project-management/:id/salt-records",
+    name: "project-salt-records",
+    component: () =>
+      import("@/views/project-management/salt-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "projectManagement.saltRecords.title",
     },
   },
   {

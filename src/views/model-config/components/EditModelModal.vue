@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message } from "ant-design-vue";
+import { message, type FormInstance } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import {
@@ -16,6 +16,7 @@ import {
   type LabelTreeNode as BackendLabelTreeNode,
 } from "@/api/label";
 import { getAssociatedModelLabelIdsApi } from "@/api/model-config";
+import { CONNECT_MODEL_DESIGNER_OPTIONS } from "../designer-options";
 
 type LabelTreeNode = {
   children?: LabelTreeNode[];
@@ -34,6 +35,7 @@ export interface EditOutputLabel {
 
 export interface EditModelForm {
   apiKey: string;
+  designers: string[];
   endpoint: string;
   labels: EditOutputLabel[];
   name: string;
@@ -53,8 +55,10 @@ const emit = defineEmits<{
   (event: "submit", value: EditModelForm): void;
 }>();
 const { t } = useI18n();
+const formRef = ref<FormInstance>();
 const form = reactive<EditModelForm>({
   apiKey: "",
+  designers: [],
   endpoint: "",
   labels: [],
   name: "",
@@ -71,15 +75,24 @@ const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
+const designerOptions = CONNECT_MODEL_DESIGNER_OPTIONS;
 const modalTitle = computed(() =>
   props.readonly
     ? t("modelConfig.editModal.viewTitle")
     : t("modelConfig.editModal.title"),
 );
 const modalDescription = computed(() =>
-  props.readonly
-    ? t("modelConfig.editModal.viewDescription")
-    : t("modelConfig.editModal.description"),
+  props.page
+    ? t(
+        props.readonly
+          ? "modelConfig.editModal.viewPageDescription"
+          : "modelConfig.editModal.pageDescription",
+      )
+    : t(
+        props.readonly
+          ? "modelConfig.editModal.viewDescription"
+          : "modelConfig.editModal.description",
+      ),
 );
 
 function mapLabelTreeNode(node: BackendLabelTreeNode): LabelTreeNode {
@@ -119,6 +132,7 @@ function handleOpenChange(open: boolean): void {
   if (open && props.model) {
     Object.assign(form, {
       apiKey: props.model.apiKey,
+      designers: [],
       endpoint: props.model.endpoint,
       labels: props.model.labels.map((label) => ({
         code: label.outputLabelName,
@@ -131,7 +145,7 @@ function handleOpenChange(open: boolean): void {
       supportsIteration: props.model.selfIterationEnabled,
     });
     expandedLabelIndex.value = null;
-    void loadLabelTree();
+    if (!props.page) void loadLabelTree();
   }
 }
 
@@ -178,8 +192,13 @@ function handleSelectLabel(
 }
 
 /** 提交表单副本，避免父组件持有可被继续修改的响应式对象。 */
-function handleSubmit(): void {
+async function handleSubmit(): Promise<void> {
   if (props.readonly || props.submitting) return;
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
   emit("submit", {
     ...form,
     labels: form.labels.map((label) => ({ ...label })),
@@ -199,6 +218,7 @@ function handleCancel(): void {
     :mode="props.readonly ? 'read' : 'update'"
     :title="modalTitle"
     :subtitle="modalDescription"
+    :hide-actions="props.readonly && page"
     :open="props.open"
     :confirm-loading="props.submitting"
     :body-style="modalBodyStyle"
@@ -223,6 +243,7 @@ function handleCancel(): void {
       </div>
     </template>
     <a-form
+      ref="formRef"
       :model="form"
       layout="vertical"
       class="edit-form"
@@ -253,6 +274,7 @@ function handleCancel(): void {
         />
       </a-form-item>
       <a-form-item
+        v-if="!page"
         :label="t('modelConfig.connectModal.purpose')"
         class="form-full"
       >
@@ -282,15 +304,65 @@ function handleCancel(): void {
         />
       </a-form-item>
 
+      <a-form-item
+        v-if="page"
+        :label="t('modelConfig.connectModal.designers')"
+        name="designers"
+        required
+        :rules="[
+          {
+            required: true,
+            type: 'array',
+            min: 1,
+            message: t('modelConfig.connectModal.requiredDesigners'),
+          },
+        ]"
+        class="form-full"
+      >
+        <a-select
+          v-model:value="form.designers"
+          mode="multiple"
+          size="large"
+          class="designer-select"
+          :disabled="props.readonly"
+          :placeholder="t('modelConfig.connectModal.designersPlaceholder')"
+        >
+          <a-select-option
+            v-for="option in designerOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </a-select-option>
+        </a-select>
+      </a-form-item>
+      <a-form-item
+        v-if="page"
+        :label="t('modelConfig.connectModal.pagePurpose')"
+        class="form-full"
+      >
+        <a-textarea
+          v-model:value="form.purpose"
+          :rows="3"
+          :disabled="props.readonly"
+        />
+      </a-form-item>
+
       <div class="iteration-grid form-full">
-        <div class="iteration-option">
+        <div v-if="!page" class="iteration-option">
           <strong>{{ t("modelConfig.connectModal.supportsIteration") }}</strong>
           <span class="iteration-status">
             {{ t("modelConfig.connectModal.support") }}
           </span>
         </div>
         <div class="iteration-option">
-          <strong>{{ t("modelConfig.connectModal.enableIteration") }}</strong>
+          <strong>{{
+            t(
+              page
+                ? "modelConfig.connectModal.modelIteration"
+                : "modelConfig.connectModal.enableIteration",
+            )
+          }}</strong>
           <a-switch
             :checked="form.supportsIteration"
             :disabled="props.readonly"
@@ -299,7 +371,7 @@ function handleCancel(): void {
         </div>
       </div>
 
-      <div class="labels-section form-full">
+      <div v-if="!page" class="labels-section form-full">
         <div class="labels-heading">
           <div>
             <strong>{{ t("modelConfig.connectModal.outputLabels") }}</strong>
@@ -378,13 +450,12 @@ function handleCancel(): void {
       </div>
     </a-form>
     <template #footer>
-      <a-button size="large" @click="handleCancel">{{
-        t(
-          props.readonly && page
-            ? "common.backToList"
-            : "modelConfig.connectModal.cancel",
-        )
-      }}</a-button>
+      <a-button
+        v-if="!(props.readonly && page)"
+        size="large"
+        @click="handleCancel"
+        >{{ t("modelConfig.connectModal.cancel") }}</a-button
+      >
       <a-button
         v-if="!props.readonly"
         type="primary"

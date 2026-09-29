@@ -1,5 +1,5 @@
 export type ProjectTaskType = "annotation" | "review";
-export type ProjectTaskStatus = "running" | "completed";
+export type ProjectTaskStatus = "pending" | "running" | "completed";
 export type ProjectTaskReviewDecision = "reject" | "pass";
 
 export type ProjectTaskRow = {
@@ -11,6 +11,7 @@ export type ProjectTaskRow = {
   unclaimedSamples: number;
   claimedSamples: number;
   processedSamples: number;
+  assigneeName?: string;
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
@@ -25,6 +26,7 @@ const defaultRows: ProjectTaskRow[] = [
     unclaimedSamples: 0,
     claimedSamples: 1200,
     processedSamples: 1200,
+    assigneeName: "未分配",
   },
   {
     id: "project-task-2",
@@ -35,26 +37,51 @@ const defaultRows: ProjectTaskRow[] = [
     unclaimedSamples: 180,
     claimedSamples: 1020,
     processedSamples: 640,
+    assigneeName: "未分配",
   },
   {
     id: "project-task-3",
-    taskName: "历史影像标注任务",
+    taskName: "医学影像标注任务二",
     type: "annotation",
-    status: "completed",
+    status: "running",
     sampleTotal: 800,
-    unclaimedSamples: 0,
-    claimedSamples: 800,
-    processedSamples: 800,
+    unclaimedSamples: 200,
+    claimedSamples: 600,
+    processedSamples: 360,
+    assigneeName: "未分配",
   },
   {
     id: "project-task-4",
     taskName: "历史影像审核任务",
     type: "review",
-    status: "completed",
+    status: "pending",
     sampleTotal: 800,
+    unclaimedSamples: 800,
+    claimedSamples: 0,
+    processedSamples: 0,
+    assigneeName: "未分配",
+  },
+  {
+    id: "project-task-5",
+    taskName: "待领取影像标注任务",
+    type: "annotation",
+    status: "pending",
+    sampleTotal: 500,
+    unclaimedSamples: 500,
+    claimedSamples: 0,
+    processedSamples: 0,
+    assigneeName: "未分配",
+  },
+  {
+    id: "project-task-6",
+    taskName: "已完成影像审核任务",
+    type: "review",
+    status: "completed",
+    sampleTotal: 500,
     unclaimedSamples: 0,
-    claimedSamples: 800,
-    processedSamples: 800,
+    claimedSamples: 500,
+    processedSamples: 500,
+    assigneeName: "未分配",
   },
 ];
 
@@ -123,6 +150,31 @@ export function submitProjectAnnotationTask(
     annotationTask.claimedSamples = annotationTask.sampleTotal;
     annotationTask.processedSamples = annotationTask.sampleTotal;
   }
+  saveProjectTaskMockRows(projectCode, rows);
+  return cloneRows(rows);
+}
+
+/** 本地设计态重新指派任务负责人。 */
+export function reassignProjectTaskMock(
+  projectCode: string,
+  taskId: string,
+  assigneeName: string,
+): ProjectTaskRow[] {
+  const rows = getProjectTaskMockRows(projectCode);
+  const task = rows.find((row) => row.id === taskId);
+  if (task) task.assigneeName = assigneeName;
+  saveProjectTaskMockRows(projectCode, rows);
+  return cloneRows(rows);
+}
+
+/** 领取待开始任务；领取后进入进行中并在当前会话内持久化。 */
+export function claimProjectTaskMock(
+  projectCode: string,
+  taskId: string,
+): ProjectTaskRow[] {
+  const rows = getProjectTaskMockRows(projectCode);
+  const task = rows.find((row) => row.id === taskId);
+  if (task?.status === "pending") task.status = "running";
   saveProjectTaskMockRows(projectCode, rows);
   return cloneRows(rows);
 }

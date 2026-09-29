@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 五个业务区域共用标题、内容边距，迭代关闭时只显示标题与开关。
+// 新建项目业务区域共用标题、内容边距，迭代关闭时只显示标题与开关。
 defineProps<{ title: string; collapsed?: boolean }>();
 </script>
 

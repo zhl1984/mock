@@ -96,6 +96,10 @@ vi.mock("@/components/Table/index.vue", () => ({
                 props.dataSource.filter((item) => item.status === "pending")
                   .length,
               ),
+              "data-abnormal-count": String(
+                props.dataSource.filter((item) => item.status === "abnormal")
+                  .length,
+              ),
             },
             props.dataSource.map((item) => String(item.projectName)),
           ),
@@ -167,7 +171,7 @@ describe("task management", () => {
       container
         .querySelector('[data-column-key="status"]')
         ?.getAttribute("data-filter-options"),
-    ).toBe("进行中,已完成,待开始");
+    ).toBe("待开始,进行中,已完成,异常");
     expect(
       container
         .querySelector(".task-table-rows")
@@ -177,7 +181,7 @@ describe("task management", () => {
       container
         .querySelector(".task-table-rows")
         ?.getAttribute("data-running-count"),
-    ).toBe("3");
+    ).toBe("2");
     expect(
       container
         .querySelector(".task-table-rows")
@@ -188,6 +192,18 @@ describe("task management", () => {
         .querySelector(".task-table-rows")
         ?.getAttribute("data-pending-count"),
     ).toBe("1");
+    expect(
+      container
+        .querySelector(".task-table-rows")
+        ?.getAttribute("data-abnormal-count"),
+    ).toBe("1");
+    expect(
+      [
+        ...container.querySelectorAll<HTMLElement>(
+          ".task-management-stat-label",
+        ),
+      ].map((element) => element.textContent),
+    ).toEqual(["全部", "进行中", "已完成", "异常"]);
     expect(
       [
         ...container.querySelectorAll('[data-rendered-cell$="-projectType"]'),
@@ -200,7 +216,7 @@ describe("task management", () => {
     ).toEqual([
       "进行中",
       "进行中",
-      "进行中",
+      "异常",
       "已完成",
       "已完成",
       "已完成",
@@ -211,10 +227,15 @@ describe("task management", () => {
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ].filter((button) => button.textContent?.trim() === "进入项目");
     expect(enterButtons).toHaveLength(7);
-    expect(enterButtons.slice(0, 3).some((button) => button.disabled)).toBe(
+    expect(enterButtons.map((button) => button.disabled)).toEqual([
       false,
-    );
-    expect(enterButtons.slice(3).every((button) => button.disabled)).toBe(true);
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+    ]);
     enterButtons[0]?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-tasks",

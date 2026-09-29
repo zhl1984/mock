@@ -14,6 +14,9 @@ const props = defineProps<{
   modelValue: ProjectQualityPlanForm;
   draft: import("../types").ProjectFormDraft;
 }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: ProjectQualityPlanForm): void;
+}>();
 const { t } = useI18n();
 const qualityPlanStore = useQualityPlanStore();
 const formRef = ref<FormInstance>();
@@ -24,6 +27,11 @@ watch(
   () => props.modelValue,
   (value) => Object.assign(form, value),
   { deep: true },
+);
+
+watch(
+  () => form.qualityPlanId,
+  (qualityPlanId) => emit("update:modelValue", { qualityPlanId }),
 );
 
 const options = computed(() =>

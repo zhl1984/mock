@@ -9,6 +9,7 @@ export type ProjectModalMode = "create" | "view";
 
 export interface ProjectBasicInfoForm {
   projectName: string;
+  sceneType: string | undefined;
   projectDesc: string;
   dateRange: [] | [string, string];
   projectTypeCategory: ProjectTypeCategoryKey;
@@ -16,6 +17,8 @@ export interface ProjectBasicInfoForm {
 }
 export interface ProjectMemberForm {
   memberUserIds: number[];
+  annotatorUserId: number | undefined;
+  reviewerUserIds: Array<number | undefined>;
 }
 export interface ProjectQualityPlanForm {
   qualityPlanId: number | undefined;

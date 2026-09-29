@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <main class="login-page">
     <div class="login-bg"></div>
     <div class="login-grid"></div>

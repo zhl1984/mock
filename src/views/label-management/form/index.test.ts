@@ -85,7 +85,7 @@ describe("label template secondary page", () => {
     expect(container.textContent).toContain("是否是车头");
     expect(container.textContent).toContain("基本信息");
     expect(container.textContent).toContain("属性信息");
-    expect(container.textContent).toContain("关键点属性信息");
+    expect(container.textContent).not.toContain("关键点属性信息");
     expect(container.textContent).toContain("高级选项");
     expect(container.textContent).not.toContain("建设中");
     expect(breadcrumbResult).toHaveBeenCalledWith([

@@ -6,6 +6,7 @@ export function fromProjectDetail(detail: ProjectDetail): ProjectFormDraft {
   return {
     basic: {
       projectName: detail.projectName ?? "",
+      sceneType: undefined,
       projectDesc: detail.projectDesc ?? "",
       dateRange: detail.deadline ? [detail.deadline, detail.deadline] : [],
       projectTypeCategory: "image",
@@ -18,6 +19,8 @@ export function fromProjectDetail(detail: ProjectDetail): ProjectFormDraft {
           ...Object.values(detail.qualityUserIds ?? {}).flat(),
         ]),
       ),
+      annotatorUserId: undefined,
+      reviewerUserIds: [undefined],
     },
     qualityPlan: { qualityPlanId: undefined },
     dataSource: {

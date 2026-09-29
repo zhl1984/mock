@@ -31,6 +31,17 @@ const options = computed(() =>
     )
     .map((template) => ({ label: template.name, value: template.id })),
 );
+const selectedTemplate = computed(() =>
+  getLabelTemplateMocks().find(
+    (template) => template.id === form.labelTemplateId,
+  ),
+);
+const modelMatchHint = computed(() => {
+  if (!selectedTemplate.value) return "";
+  return t("projectManagement.createPage.labelTemplateModelMatch", {
+    value: selectedTemplate.value.modelMatch === "yes" ? "是" : "否",
+  });
+});
 
 const rules: Record<string, Rule[]> = {
   labelTemplateId: [
@@ -68,13 +79,43 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
       name="labelTemplateId"
       required
     >
-      <a-select
-        v-model:value="form.labelTemplateId"
-        :options="options"
-        :placeholder="
-          t('projectManagement.createPage.labelTemplatePlaceholder')
-        "
-      />
+      <div class="project-label-template-control">
+        <a-select
+          v-model:value="form.labelTemplateId"
+          :options="options"
+          :placeholder="
+            t('projectManagement.createPage.labelTemplatePlaceholder')
+          "
+        />
+        <span v-if="modelMatchHint" class="project-label-template-model-hint">
+          {{ modelMatchHint }}
+        </span>
+      </div>
     </a-form-item>
   </a-form>
 </template>
+
+<style scoped>
+.project-label-template-control {
+  position: relative;
+  width: 100%;
+}
+.project-label-template-model-hint {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  width: max-content;
+  color: var(--dm-text-2);
+  font-size: 14px;
+  line-height: 1.5;
+  transform: translateY(-50%);
+}
+@media (width <= 640px) {
+  .project-label-template-model-hint {
+    position: static;
+    display: block;
+    margin-top: 8px;
+    transform: none;
+  }
+}
+</style>

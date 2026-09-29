@@ -522,6 +522,14 @@ function handleProjectTasks(record: ProjectListItem) {
   });
 }
 
+/** 从项目管理入口进入 SALT 学习记录页。 */
+function handleSaltRecords(record: ProjectListItem) {
+  void router.push({
+    name: "project-salt-records",
+    params: { id: record.projectCode },
+  });
+}
+
 /** 从当前本地项目列表和统计中移除指定项目。 */
 function deleteProjectLocally(record: ProjectListItem) {
   const nextTableData = tableData.value.filter(
@@ -673,6 +681,12 @@ onMounted(() => {
                 size="small"
                 @click="handleProjectTasks(record)"
                 >{{ t("projectManagement.actions.task") }}</a-button
+              ><a-button
+                v-if="record.iterationEnabled"
+                type="link"
+                size="small"
+                @click="handleSaltRecords(record)"
+                >{{ t("projectManagement.actions.saltRecords") }}</a-button
               ><a-button
                 type="link"
                 danger

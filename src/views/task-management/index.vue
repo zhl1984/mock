@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import {
   CheckCircleFilled,
   EditOutlined,
+  ExclamationCircleFilled,
   FileTextFilled,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -16,7 +17,7 @@ import {
   type ProjectTypeCategoryKey,
 } from "@/views/project-management/project-type-options";
 
-type TaskManagementStatus = "running" | "completed" | "pending";
+type TaskManagementStatus = "pending" | "running" | "completed" | "abnormal";
 
 type TaskManagementRow = {
   id: string;
@@ -60,10 +61,10 @@ const mockRows: TaskManagementRow[] = [
     projectCode: "PJ202609220003",
     projectName: "客服文本项目",
     projectType: "text",
-    status: "running",
+    status: "abnormal",
     sampleTotal: 2400,
     description: "客服对话文本处理任务",
-    deadline: "2026-10-15",
+    deadline: "2026-09-28",
   },
   {
     id: "task-4",
@@ -129,12 +130,20 @@ const statisticsCards = computed(() => [
     icon: CheckCircleFilled,
     className: "task-management-stat-card--completed",
   },
+  {
+    key: "abnormal",
+    label: t("taskManagement.status.abnormal"),
+    value: mockRows.filter((row) => row.status === "abnormal").length,
+    icon: ExclamationCircleFilled,
+    className: "task-management-stat-card--abnormal",
+  },
 ]);
 
 const statusOptions = computed(() => [
+  { label: t("taskManagement.status.pending"), value: "pending" },
   { label: t("taskManagement.status.running"), value: "running" },
   { label: t("taskManagement.status.completed"), value: "completed" },
-  { label: t("taskManagement.status.pending"), value: "pending" },
+  { label: t("taskManagement.status.abnormal"), value: "abnormal" },
 ]);
 
 const projectTypeOptions: DmFilterOption[] = PROJECT_TYPE_CATEGORIES.map(
@@ -321,7 +330,7 @@ const taskRows = computed(() => mockRows);
 
 .task-management-statistics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 

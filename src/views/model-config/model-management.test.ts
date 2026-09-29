@@ -52,13 +52,20 @@ vi.mock("ant-design-vue/es", async (importOriginal) => {
     }),
     FormItem: defineTestComponent({
       name: "AFormItemTestStub",
-      props: { label: { type: String, default: "" } },
+      props: {
+        label: { type: String, default: "" },
+        required: { type: Boolean, default: false },
+      },
       setup(props, { slots }) {
         return () =>
-          render("label", [
-            render("span", { class: "form-item-label" }, props.label),
-            slots.default?.(),
-          ]);
+          render(
+            "label",
+            { class: { "ant-form-item-required": props.required } },
+            [
+              render("span", { class: "form-item-label" }, props.label),
+              slots.default?.(),
+            ],
+          );
       },
     }),
   };
@@ -99,7 +106,9 @@ vi.mock("@/components/Table/index.vue", () => ({
         h("section", { class: "dm-table-stub" }, [
           h("h3", props.tableTitle),
           h("div", { class: "dm-table-stub__tools" }, slots.titleTool?.()),
-          props.columns.some((column) => column.key === "iteration" && column.dmFilter)
+          props.columns.some(
+            (column) => column.key === "iteration" && column.dmFilter,
+          )
             ? h(
                 "button",
                 {
@@ -171,6 +180,7 @@ vi.mock("@/components/Table/index.vue", () => ({
 }));
 
 import ConnectModelModal from "./components/ConnectModelModal.vue";
+import { CONNECT_MODEL_DESIGNER_OPTIONS } from "./designer-options";
 import EditModelModal from "./components/EditModelModal.vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import ModelManagement from "./index.vue";
@@ -324,7 +334,8 @@ describe("model management list", () => {
 
     const text = container.textContent ?? "";
     expect(text).toContain("模型名称");
-    expect(text).toContain("模型用途");
+    expect(text).toContain("描述");
+    expect(text).not.toContain("模型用途");
     expect(text).toContain("自迭代状态");
     expect(text).toContain("接入时间");
     expect(text).toContain("平均置信度");
@@ -334,6 +345,18 @@ describe("model management list", () => {
     expect(text).toContain("已开启自迭代");
     expect(text).toContain(fixture.updatedAt);
     expect(text).toContain(fixture.confidence);
+    expect(
+      [...container.querySelectorAll("th")].map((header) =>
+        header.textContent?.trim(),
+      ),
+    ).toEqual([
+      "模型名称",
+      "自迭代状态",
+      "接入时间",
+      "平均置信度",
+      "描述",
+      "操作",
+    ]);
 
     const gpuButton = container.querySelector<HTMLButtonElement>(
       "button.model-list-gpu",
@@ -484,6 +507,84 @@ describe("model dialog modes", () => {
     );
   }
 
+  it("新增模型页不展示支持状态和模型输出标签", async () => {
+    mount(
+      defineComponent({
+        setup: () => () =>
+          h(ConnectModelModal, {
+            open: true,
+            page: true,
+          }),
+      }),
+    );
+    await flushUi();
+
+    const pageText = document.body.textContent ?? "";
+    expect(pageText).toContain("模型自迭代");
+    expect(pageText).toContain("关联设计器");
+    expect(pageText.indexOf("关联设计器")).toBeLessThan(
+      pageText.indexOf("模型自迭代"),
+    );
+    expect(
+      document.body.querySelectorAll(".ant-select").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      CONNECT_MODEL_DESIGNER_OPTIONS.map((option) => option.label),
+    ).toEqual(["2D图像设计器", "3D点云设计器", "CT设计器"]);
+    expect(document.body.textContent).toContain("描述");
+    expect(document.body.textContent).not.toContain("模型用途");
+    expect(document.body.textContent).not.toContain("是否支持自迭代");
+    expect(document.body.textContent).not.toContain("模型输出标签");
+    expect(document.body.textContent).not.toContain("新增标签");
+    const createDesignerLabel = [
+      ...document.body.querySelectorAll("label"),
+    ].find((label) => label.textContent?.includes("关联设计器"));
+    expect(
+      createDesignerLabel?.classList.contains("ant-form-item-required"),
+    ).toBe(true);
+    expect(getLabelTreeNodeListApi).not.toHaveBeenCalled();
+    expect(getAssociatedModelLabelIdsApi).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "查看和编辑页同步新增页字段与顺序（readonly=%s）",
+    async (readonly) => {
+      mountEditModal(readonly, true);
+      await flushUi();
+
+      const pageText = document.body.textContent ?? "";
+      expect(pageText).toContain("模型自迭代");
+      expect(pageText).toContain("关联设计器");
+      expect(pageText).toContain("描述");
+      expect(pageText).not.toContain("模型用途");
+      expect(pageText).not.toContain("是否支持自迭代");
+      expect(pageText).not.toContain("模型输出标签");
+      expect(pageText).not.toContain("新增标签");
+      expect(pageText.indexOf("关联设计器")).toBeLessThan(
+        pageText.indexOf("模型自迭代"),
+      );
+      expect(pageText.indexOf("关联设计器")).toBeLessThan(
+        pageText.indexOf("描述"),
+      );
+
+      const designerSelect = document.body.querySelector<HTMLElement>(
+        ".edit-form .designer-select",
+      );
+      expect(designerSelect).not.toBeNull();
+      expect(designerSelect?.classList.contains("ant-select-disabled")).toBe(
+        readonly,
+      );
+      const editDesignerLabel = [
+        ...document.body.querySelectorAll("label"),
+      ].find((label) => label.textContent?.includes("关联设计器"));
+      expect(
+        editDesignerLabel?.classList.contains("ant-form-item-required"),
+      ).toBe(true);
+      expect(getLabelTreeNodeListApi).not.toHaveBeenCalled();
+      expect(getAssociatedModelLabelIdsApi).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([false, true])(
     "keeps identity fields locked in edit mode (page=%s)",
     async (page) => {
@@ -508,6 +609,40 @@ describe("model dialog modes", () => {
       expect(apiKey?.disabled).toBe(false);
     },
   );
+
+  it("编辑页关联设计器校验失败时不提交", async () => {
+    let submitCount = 0;
+    validateConnectForm.mockRejectedValueOnce(new Error("required"));
+    mount(
+      defineComponent({
+        setup() {
+          const open = ref(false);
+          onMounted(() => {
+            open.value = true;
+          });
+          return () =>
+            h(EditModelModal, {
+              model: fixture,
+              open: open.value,
+              page: true,
+              onSubmit: () => {
+                submitCount += 1;
+              },
+            });
+        },
+      }),
+    );
+    await flushUi();
+
+    const saveButton = [...document.body.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("保存修改"),
+    );
+    expect(saveButton).not.toBeUndefined();
+    saveButton?.click();
+    await flushUi();
+
+    expect(submitCount).toBe(0);
+  });
 
   it("emits one connect submission during validation and resets after reopen", async () => {
     let submitCount = 0;
@@ -595,4 +730,14 @@ describe("model dialog modes", () => {
       expect(controls.every((control) => control.disabled)).toBe(true);
     },
   );
+
+  it("查看二级页不展示返回列表按钮", async () => {
+    mountEditModal(true, true);
+    await flushUi();
+
+    expect(document.body.textContent).not.toContain("返回列表");
+    expect(document.body.querySelectorAll(".afp-actions button")).toHaveLength(
+      0,
+    );
+  });
 });

@@ -14,12 +14,17 @@ let dispose = () => {};
 const draft: ProjectFormDraft = {
   basic: {
     projectName: "测试项目",
+    sceneType: undefined,
     projectDesc: "",
     dateRange: ["2027-01-01", "2027-01-31"],
     projectTypeCategory: "image",
     projectType: undefined,
   },
-  members: { memberUserIds: [] },
+  members: {
+    memberUserIds: [],
+    annotatorUserId: undefined,
+    reviewerUserIds: [],
+  },
   qualityPlan: { qualityPlanId: undefined },
   dataSource: {
     datasetId: undefined,
@@ -88,7 +93,11 @@ describe("项目基础信息", () => {
     expect(container.textContent).toContain("音视频");
     expect(container.textContent).toContain("采集");
     expect(container.textContent).toContain("2D图像");
-    expect(container.querySelectorAll(".project-type-card")).toHaveLength(7);
+    expect(container.textContent).toContain("CT医学影像");
+    expect(container.textContent).toContain(
+      "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
+    );
+    expect(container.querySelectorAll(".project-type-card")).toHaveLength(8);
 
     button(container, "文本").click();
     await nextTick();
@@ -96,6 +105,44 @@ describe("项目基础信息", () => {
     expect(container.textContent).toContain("文本总结");
     expect(container.textContent).toContain("优质答案选择");
     expect(container.querySelectorAll(".project-type-card")).toHaveLength(8);
+  });
+
+  it("在项目名称后展示场景类型下拉单选并保持指定顺序", async () => {
+    const { container, exposed } = await mountBasicInfo();
+    const expectedOptions = [
+      "自动驾驶",
+      "医学影像",
+      "具身智能",
+      "智能制造",
+      "集成电路",
+      "生命科学",
+      "遥感测绘",
+      "轨道交通",
+      "低空经济",
+    ];
+    const text = container.textContent ?? "";
+
+    expect(text.indexOf("场景类型")).toBeGreaterThan(text.indexOf("项目名称"));
+    expect(text.indexOf("项目类型")).toBeGreaterThan(text.indexOf("场景类型"));
+    expect(container.querySelector(".scene-type-select")).toBeTruthy();
+    expect(container.querySelectorAll(".scene-type-option")).toHaveLength(0);
+
+    const selector = container.querySelector<HTMLElement>(
+      ".scene-type-select .ant-select-selector",
+    )!;
+    selector.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+
+    const options = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ];
+    expect(options.map((item) => item.textContent?.trim())).toEqual(
+      expectedOptions,
+    );
+    options[1].click();
+    await nextTick();
+
+    expect(exposed.getForm()).toMatchObject({ sceneType: "医学影像" });
   });
 
   it("不显示负责人，并使用起止日期和描述文案", async () => {
@@ -107,7 +154,7 @@ describe("项目基础信息", () => {
     expect(container.querySelectorAll(".ant-picker-range")).toHaveLength(1);
   });
 
-  it("必须选择项目类型后才能通过基础信息校验", async () => {
+  it("必须选择场景类型和项目类型后才能通过基础信息校验", async () => {
     const { container, exposed } = await mountBasicInfo();
 
     await expect(exposed.validate()).rejects.toBeDefined();
@@ -115,8 +162,27 @@ describe("项目基础信息", () => {
     button(container, "2D图像连续帧").click();
     await nextTick();
 
+    await expect(exposed.validate()).rejects.toMatchObject({
+      errorFields: [
+        expect.objectContaining({
+          name: ["sceneType"],
+          errors: ["请选择场景类型"],
+        }),
+      ],
+    });
+    const selector = container.querySelector<HTMLElement>(
+      ".scene-type-select .ant-select-selector",
+    )!;
+    selector.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>(".ant-select-item-option")!
+      .click();
+    await nextTick();
+
     await expect(exposed.validate()).resolves.toBeUndefined();
     expect(exposed.getForm()).toMatchObject({
+      sceneType: "自动驾驶",
       projectTypeCategory: "image",
       projectType: "image-sequence-2d",
     });

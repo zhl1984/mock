@@ -6,6 +6,7 @@ import {
   getQualityPlanListApi,
   type QualityPlanListItem,
 } from "@/api/quality-plan";
+import { LOCAL_DESIGN_ADMIN_SESSION } from "@/constants/storage";
 
 export type QualityPlanStoreLoadStatus =
   | "uninitialized"
@@ -14,6 +15,15 @@ export type QualityPlanStoreLoadStatus =
 
 // 全局选择项不受质量方案页面分页限制，按较大页容量一次加载完整集合。
 const QUALITY_PLAN_STORE_PAGE_SIZE = 10000;
+
+const LOCAL_DESIGN_QUALITY_PLANS: QualityPlanListItem[] = [
+  {
+    id: 1001,
+    name: "默认质检方案",
+    description: "本地设计预览质检方案",
+    levelCount: 1,
+  },
+];
 
 export const useQualityPlanStore = defineStore("quality-plan", () => {
   const qualityPlans = shallowRef<QualityPlanListItem[]>([]);
@@ -24,6 +34,15 @@ export const useQualityPlanStore = defineStore("quality-plan", () => {
   function initialize(): Promise<void> {
     if (status.value === "initialized") return Promise.resolve();
     if (loadingPromise) return loadingPromise;
+
+    if (
+      import.meta.env.DEV &&
+      window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
+    ) {
+      qualityPlans.value = LOCAL_DESIGN_QUALITY_PLANS;
+      status.value = "initialized";
+      return Promise.resolve();
+    }
 
     status.value = "loading";
     loadingPromise = getQualityPlanListApi({

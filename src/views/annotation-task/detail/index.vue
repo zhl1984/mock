@@ -94,6 +94,28 @@ type ValidationRecordTableRow = AnnotationTaskValidationRecord & {
   recordNo: number;
 };
 
+function filterIssueQualityRecords(
+  records: AnnotationTaskQualityRecord[],
+): AnnotationTaskQualityRecord[] {
+  return records
+    .map((record) => ({
+      ...record,
+      samples: record.samples.filter(
+        (sample) => sample.issueCount > 0 || sample.issueLevel !== "none",
+      ),
+    }))
+    .filter((record) => record.result === "failed" && record.samples.length);
+}
+
+function getQualitySampleComment(sample: AnnotationTaskSample): string {
+  return (
+    sample.issueSummary ??
+    sample.issueDetail?.comment ??
+    sample.issues?.[0]?.comment ??
+    t("annotationTask.detail.noIssue")
+  );
+}
+
 const validationTableRows = computed<ValidationRecordTableRow[]>(() =>
   (detail.value?.validationRecords ?? []).map((record, index) => ({
     ...record,
@@ -162,6 +184,14 @@ function createProjectTaskMockDetail(): AnnotationTaskDetail {
         : index === 2 || index === 3 || index === 4
           ? 1
           : 0,
+      issueSummary:
+        index === 2
+          ? "车牌区域未完整框选"
+          : index === 3
+            ? "车辆框选范围存在偏移"
+            : index === 4
+              ? "车身属性未完成审核"
+              : undefined,
     })),
     validationRecords: [],
   };
@@ -234,14 +264,14 @@ async function loadDetail() {
     if (isProjectTaskDetail.value) {
       const mockDetail = createProjectTaskMockDetail();
       detail.value = mockDetail;
-      qualityRecords.value = [
+      qualityRecords.value = filterIssueQualityRecords([
         {
           id: "project-quality-1",
-          result: "passed",
+          result: "failed",
           submittedAt: "2026-08-04 18:30:26",
           submitterName: "许安",
           inspectorName: "韩真",
-          samples: [],
+          samples: [mockDetail.samples[3]!],
         },
         {
           id: "project-quality-2",
@@ -251,7 +281,7 @@ async function loadDetail() {
           inspectorName: "韩真",
           samples: [mockDetail.samples[2]!],
         },
-      ];
+      ]);
       qualityRecordTotal.value = qualityRecords.value.length;
       route.meta.title = detail.value.displayName;
       setLayoutPath?.(() => [
@@ -297,9 +327,10 @@ async function loadDetail() {
         validationResult.status === "fulfilled" ? validationResult.value : [],
     };
     qualityRecords.value =
-      qualityResult.status === "fulfilled" ? qualityResult.value.list : [];
-    qualityRecordTotal.value =
-      qualityResult.status === "fulfilled" ? qualityResult.value.total : 0;
+      qualityResult.status === "fulfilled"
+        ? filterIssueQualityRecords(qualityResult.value.list)
+        : [];
+    qualityRecordTotal.value = qualityRecords.value.length;
     route.meta.title = baseDetail.displayName;
     setLayoutPath?.(() => [
       {
@@ -825,20 +856,43 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             :key="record.id"
             class="annotation-task-quality-record"
           >
-            <div class="annotation-task-quality-meta">
-              <strong>{{ formatDateTime(record.submittedAt) }}</strong>
-              <span
-                >{{ t("annotationTask.detail.submitter") }}：{{
-                  record.submitterName
-                }}</span
-              >
+            <div class="annotation-task-quality-record-head">
+              <div class="annotation-task-quality-record-info">
+                <strong>{{ formatDateTime(record.submittedAt) }}</strong>
+                <span
+                  >{{ t("annotationTask.detail.reviewer") }}：{{
+                    record.inspectorName
+                  }}</span
+                >
+              </div>
+              <div class="annotation-task-quality-record-status">
+                <span
+                  >{{ t("annotationTask.detail.submitter") }}：{{
+                    record.submitterName
+                  }}</span
+                >
+                <a-tag color="error">
+                  {{ t("annotationTask.detail.qualityDrawerFailed") }}
+                </a-tag>
+              </div>
             </div>
-            <div class="annotation-task-quality-meta">
+            <div
+              v-if="record.samples.length"
+              class="annotation-task-quality-record-foot"
+            >
               <span
-                >{{ t("annotationTask.detail.reviewer") }}：{{
-                  record.inspectorName
-                }}</span
+                v-for="sample in record.samples"
+                :key="sample.id"
+                class="annotation-task-quality-issue-hint"
+                :title="getQualitySampleComment(sample)"
               >
+                <span class="annotation-task-quality-sample-name">
+                  {{ t("annotationTask.detail.sampleName") }}：{{ sample.name }}
+                </span>
+                <a-tag color="error">{{ sample.issueCount }}</a-tag>
+              </span>
+            </div>
+            <div v-else class="annotation-task-quality-record-foot">
               <a-tag :color="record.result === 'passed' ? 'success' : 'error'">
                 {{
                   t(
@@ -847,18 +901,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                       : "annotationTask.detail.qualityDrawerFailed",
                   )
                 }}
-              </a-tag>
-            </div>
-            <div
-              v-if="record.samples.length"
-              class="annotation-task-quality-issues"
-            >
-              <a-tag
-                v-for="sample in record.samples"
-                :key="sample.id"
-                color="error"
-              >
-                {{ sample.issueCount }}
               </a-tag>
             </div>
           </article>
@@ -1253,31 +1295,56 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text-3);
 }
 .annotation-task-quality-record {
-  padding: 18px 20px;
+  padding: 12px;
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
 }
-.annotation-task-quality-record:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.annotation-task-quality-meta {
+.annotation-task-quality-record-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+}
+.annotation-task-quality-record-info,
+.annotation-task-quality-record-status {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
   color: var(--dm-text);
   font-size: 0.12rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
-.annotation-task-quality-meta :deep(.ant-tag) {
+.annotation-task-quality-record-info {
+  flex: 1;
+}
+.annotation-task-quality-record-info span,
+.annotation-task-quality-record-status span {
+  color: var(--dm-text-2);
+  font-size: 0.12rem;
+  font-weight: 400;
+}
+.annotation-task-quality-record-status {
+  align-items: flex-end;
+  text-align: right;
+}
+.annotation-task-quality-record-status :deep(.ant-tag) {
   margin-inline-end: 0;
 }
-.annotation-task-quality-issues {
+.annotation-task-quality-record-foot {
   display: flex;
   gap: 10px;
   margin-top: 18px;
+  min-height: 24px;
+}
+.annotation-task-quality-issue-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: help;
+}
+.annotation-task-quality-sample-name {
+  color: var(--dm-text-2);
+  font-size: 0.12rem;
 }
 .annotation-task-quality-samples {
   display: grid;

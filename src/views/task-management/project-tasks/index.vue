@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from "vue";
-import { message } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -12,15 +12,19 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import {
+  claimProjectTaskMock,
   getProjectTaskMockRows,
+  reassignProjectTaskMock,
   type ProjectTaskRow,
   type ProjectTaskStatus,
   type ProjectTaskType,
 } from "../project-task-mock";
 
+const props = defineProps<{ entryRole?: "manager" | "operator" }>();
+
 type ProjectBasicInfo = {
   projectName: string;
-  status: "running";
+  status: "running" | "abnormal";
   annotationType: string;
   owner: string;
   deadline: string;
@@ -34,6 +38,20 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 const searchInput = ref("");
+const reassignOpen = ref(false);
+const reassignTask = ref<ProjectTaskRow | null>(null);
+const reassignAssignee = ref<string>();
+const managerEntry = computed(
+  () =>
+    props.entryRole === "manager" ||
+    (props.entryRole !== "operator" &&
+      route.name === "project-management-tasks"),
+);
+const reassignOptions = [
+  { label: "林玥", value: "林玥" },
+  { label: "周衡", value: "周衡" },
+  { label: "陈思远", value: "陈思远" },
+];
 
 const projectInfoMap: Record<string, ProjectBasicInfo> = {
   PJ202609220001: {
@@ -54,7 +72,7 @@ const projectInfoMap: Record<string, ProjectBasicInfo> = {
   },
   PJ202609220003: {
     projectName: "客服文本项目",
-    status: "running",
+    status: "abnormal",
     annotationType: "文本",
     owner: "未分配",
     deadline: "2026-10-15",
@@ -77,6 +95,10 @@ const typeOptions = computed(() => [
   { label: t("taskManagement.projectTasks.type.review"), value: "review" },
 ]);
 const statusOptions = computed(() => [
+  {
+    label: t("taskManagement.projectTasks.status.pending"),
+    value: "pending",
+  },
   {
     label: t("taskManagement.projectTasks.status.running"),
     value: "running",
@@ -118,20 +140,6 @@ const columns = computed<DmTableColumn<ProjectTaskRow>[]>(() => [
     align: "right",
   },
   {
-    title: t("taskManagement.projectTasks.table.unclaimedSamples"),
-    dataIndex: "unclaimedSamples",
-    key: "unclaimedSamples",
-    width: 140,
-    align: "right",
-  },
-  {
-    title: t("taskManagement.projectTasks.table.claimedSamples"),
-    dataIndex: "claimedSamples",
-    key: "claimedSamples",
-    width: 140,
-    align: "right",
-  },
-  {
     title: t("taskManagement.projectTasks.table.processedSamples"),
     dataIndex: "processedSamples",
     key: "processedSamples",
@@ -143,7 +151,7 @@ const columns = computed<DmTableColumn<ProjectTaskRow>[]>(() => [
     key: "actions",
     className: "table-actions-cell",
     fixed: "right",
-    width: 120,
+    width: 220,
   },
 ]);
 
@@ -155,35 +163,78 @@ function getStatusText(status: ProjectTaskStatus): string {
   return t(`taskManagement.projectTasks.status.${status}`);
 }
 
+function getTaskActionText(row: ProjectTaskRow): string {
+  return row.status === "pending"
+    ? t("taskManagement.projectTasks.actions.claim")
+    : getTypeText(row.type);
+}
+
+function openTaskDetail(row: ProjectTaskRow): void {
+  const taskRouteName =
+    row.type === "annotation"
+      ? managerEntry.value
+        ? "project-management-task-annotation-detail"
+        : "project-task-annotation-detail"
+      : managerEntry.value
+        ? "project-management-task-review-detail"
+        : "project-task-review-detail";
+  void router.push({
+    name: taskRouteName,
+    params: {
+      projectId: String(route.params.id ?? ""),
+      taskId: row.id,
+    },
+  });
+}
+
 function handleTaskAction(row: ProjectTaskRow): void {
   if (row.status === "completed") return;
-  if (row.type === "annotation") {
-    void router.push({
-      name:
-        route.name === "project-management-tasks"
-          ? "project-management-task-annotation-detail"
-          : "project-task-annotation-detail",
-      params: {
-        projectId: String(route.params.id ?? ""),
-        taskId: row.id,
+  if (row.status === "pending") {
+    Modal.confirm({
+      title: t("taskManagement.projectTasks.claim.title"),
+      content: t("taskManagement.projectTasks.claim.content"),
+      okText: t("taskManagement.projectTasks.claim.confirm"),
+      cancelText: t("common.cancel"),
+      onOk: () => {
+        taskRows.value = claimProjectTaskMock(
+          String(route.params.id ?? ""),
+          row.id,
+        );
       },
     });
     return;
   }
-  if (row.type === "review") {
-    void router.push({
-      name:
-        route.name === "project-management-tasks"
-          ? "project-management-task-review-detail"
-          : "project-task-review-detail",
-      params: {
-        projectId: String(route.params.id ?? ""),
-        taskId: row.id,
-      },
-    });
+  openTaskDetail(row);
+}
+
+function handleManagerView(row: ProjectTaskRow): void {
+  openTaskDetail(row);
+}
+
+function openReassign(row: ProjectTaskRow): void {
+  reassignTask.value = row;
+  reassignAssignee.value =
+    row.assigneeName === "未分配" ? undefined : row.assigneeName;
+  reassignOpen.value = true;
+}
+
+function confirmReassign(): void {
+  if (!reassignTask.value || !reassignAssignee.value) {
+    message.warning(t("projectManagement.detail.feedback.selectMember"));
     return;
   }
-  message.info(t("taskManagement.feedback.projectBuilding"));
+  const projectCode = String(route.params.id ?? "");
+  taskRows.value = reassignProjectTaskMock(
+    projectCode,
+    reassignTask.value.id,
+    reassignAssignee.value,
+  );
+  message.success(
+    t("projectManagement.detail.feedback.reassignSuccess", {
+      name: reassignAssignee.value,
+    }),
+  );
+  reassignOpen.value = false;
 }
 
 const pagination = computed(() => ({
@@ -270,7 +321,7 @@ onMounted(() => {
         :data-source="taskRows"
         mode="client"
         :pagination="pagination"
-        :scroll="{ x: 1160 }"
+        :scroll="{ x: 880 }"
       >
         <template #titleTool>
           <a-input
@@ -294,10 +345,26 @@ onMounted(() => {
             <div class="table-actions">
               <a-button
                 type="link"
-                :disabled="record.status === 'completed'"
-                @click="handleTaskAction(record)"
+                :disabled="!managerEntry && record.status === 'completed'"
+                @click="
+                  managerEntry
+                    ? handleManagerView(record)
+                    : handleTaskAction(record)
+                "
               >
-                {{ getTypeText(record.type) }}
+                {{
+                  managerEntry
+                    ? t("projectManagement.detail.actions.view")
+                    : getTaskActionText(record)
+                }}
+              </a-button>
+              <a-button
+                v-if="managerEntry"
+                type="link"
+                :disabled="record.status === 'completed'"
+                @click="openReassign(record)"
+              >
+                {{ t("projectManagement.detail.actions.reassign") }}
               </a-button>
             </div>
           </template>
@@ -307,6 +374,20 @@ onMounted(() => {
         </template>
       </DmAppTable>
     </a-card>
+    <a-modal
+      :open="reassignOpen"
+      :title="t('projectManagement.detail.reassign.title')"
+      @cancel="reassignOpen = false"
+      @ok="confirmReassign"
+    >
+      <p>{{ t("projectManagement.detail.reassign.subtitle") }}</p>
+      <a-select
+        v-model:value="reassignAssignee"
+        style="width: 100%"
+        :options="reassignOptions"
+        :placeholder="t('projectManagement.detail.reassign.newAssignee')"
+      />
+    </a-modal>
   </main>
 </template>
 

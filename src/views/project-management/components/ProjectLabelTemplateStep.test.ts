@@ -13,6 +13,7 @@ import type {
 const draft: ProjectFormDraft = {
   basic: {
     projectName: "",
+    sceneType: undefined,
     projectDesc: "",
     dateRange: [],
     projectTypeCategory: "image",
@@ -20,7 +21,11 @@ const draft: ProjectFormDraft = {
   },
   dataSource: { datasetId: undefined, dataType: "", batchSize: 100 },
   labelTemplate: { labelTemplateId: undefined },
-  members: { memberUserIds: [] },
+  members: {
+    memberUserIds: [],
+    annotatorUserId: undefined,
+    reviewerUserIds: [],
+  },
   qualityPlan: { qualityPlanId: undefined },
   iteration: {
     preAnnotationEnabled: false,
@@ -95,5 +100,44 @@ describe("项目标签模版", () => {
       ),
     ].map((element) => element.textContent?.trim());
     expect(optionTexts).toEqual(["机动车标签模版"]);
+
+    document.body
+      .querySelector<HTMLElement>(".ant-select-item-option")
+      ?.click();
+    await nextTick();
+    expect(container.textContent).toContain("匹配模型标签：是");
+  });
+
+  it("选择未匹配模型标签的模版时不显示提示", async () => {
+    const pointCloudDraft = {
+      ...draft,
+      basic: { ...draft.basic, projectTypeCategory: "point-cloud" as const },
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(ProjectLabelTemplateStep, {
+      mode: "create",
+      modelValue: pointCloudDraft.labelTemplate,
+      draft: pointCloudDraft,
+    });
+    app.use(i18n).use(Antd);
+    app.mount(container);
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+
+    container
+      .querySelector<HTMLElement>(".ant-select-selector")
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>(".ant-select-item-option")
+      ?.click();
+    await nextTick();
+
+    expect(container.textContent).toContain("匹配模型标签：否");
   });
 });

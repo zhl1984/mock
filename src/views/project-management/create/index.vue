@@ -29,12 +29,17 @@ const submitting = ref(false);
 const draft = reactive<ProjectFormDraft>({
   basic: {
     projectName: "",
+    sceneType: undefined,
     projectDesc: "",
     dateRange: [dayjs().format("YYYY-MM-DD"), dayjs().format("YYYY-MM-DD")],
     projectTypeCategory: "image",
     projectType: undefined,
   },
-  members: { memberUserIds: [] },
+  members: {
+    memberUserIds: [],
+    annotatorUserId: undefined,
+    reviewerUserIds: [undefined],
+  },
   qualityPlan: { qualityPlanId: undefined },
   dataSource: {
     datasetId: undefined,
@@ -76,8 +81,8 @@ async function handleCreate(): Promise<void> {
     basicRef.value,
     dataRef.value,
     labelTemplateRef.value,
-    membersRef.value,
     qualityPlanRef.value,
+    membersRef.value,
     iterationRef.value,
   ];
   try {
@@ -103,8 +108,8 @@ async function handleCreate(): Promise<void> {
     draft.basic = basicRef.value!.getForm();
     draft.dataSource = dataRef.value!.getForm();
     draft.labelTemplate = labelTemplateRef.value!.getForm();
-    draft.members = membersRef.value!.getForm();
     draft.qualityPlan = qualityPlanRef.value!.getForm();
+    draft.members = membersRef.value!.getForm();
     draft.iteration = iterationRef.value!.getForm();
     message.success(t("projectManagement.feedback.createSuccess"));
     handleBack();
@@ -155,14 +160,6 @@ async function handleCreate(): Promise<void> {
           :draft="draft"
         />
       </ProjectFormSection>
-      <ProjectFormSection :title="t('projectManagement.createPage.members')">
-        <ProjectMemberStep
-          ref="membersRef"
-          mode="create"
-          :model-value="draft.members"
-          :draft="draft"
-        />
-      </ProjectFormSection>
       <ProjectFormSection
         :title="t('projectManagement.createPage.qualityPlan')"
       >
@@ -170,6 +167,15 @@ async function handleCreate(): Promise<void> {
           ref="qualityPlanRef"
           mode="create"
           :model-value="draft.qualityPlan"
+          :draft="draft"
+          @update:model-value="draft.qualityPlan = $event"
+        />
+      </ProjectFormSection>
+      <ProjectFormSection :title="t('projectManagement.createPage.members')">
+        <ProjectMemberStep
+          ref="membersRef"
+          mode="create"
+          :model-value="draft.members"
           :draft="draft"
         />
       </ProjectFormSection>
@@ -192,7 +198,7 @@ async function handleCreate(): Promise<void> {
 </template>
 
 <style scoped>
-/* 保留公共壳的单一滚动区和固定操作栏，项目页内容由五张卡片组成。 */
+/* 保留公共壳的单一滚动区和固定操作栏，项目页内容由六张卡片组成。 */
 .project-create-page :deep(.afp-card) {
   background: transparent;
 }

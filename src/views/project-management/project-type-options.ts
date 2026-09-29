@@ -64,6 +64,11 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
         description:
           "适用于 SAR 雷达影像数据的目标标注，支持复杂地物与目标的标注",
       },
+      {
+        value: "ct-medical-image",
+        label: "CT医学影像",
+        description: "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
+      },
     ],
   },
   {

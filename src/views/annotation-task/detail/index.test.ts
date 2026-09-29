@@ -163,7 +163,8 @@ describe("project annotation task detail", () => {
     expect(container.textContent).toContain("人工标注");
     expect(container.textContent).toContain("AI标注");
     expect(container.textContent).toContain("待返修");
-    expect(container.textContent).toContain("未标注");
+    expect(container.textContent).toContain("未提交");
+    expect(container.textContent).not.toContain("未标注");
     expect(container.textContent).not.toContain("进入标注");
     expect(
       [
@@ -171,7 +172,7 @@ describe("project annotation task detail", () => {
           ".annotation-task-sample-filters > button",
         ),
       ].map((button) => button.textContent?.trim()),
-    ).toEqual(["全部", "已标注", "未标注", "待返修", "AI标注"]);
+    ).toEqual(["全部", "已提交", "未提交", "待返修", "AI标注"]);
     expect(
       container.querySelector(".annotation-task-sample-search"),
     ).not.toBeNull();
@@ -186,8 +187,44 @@ describe("project annotation task detail", () => {
     await nextTick();
     expect(document.body.textContent).toContain("审核记录");
     expect(document.body.textContent).toContain("2 条记录");
-    expect(document.body.textContent).toContain("通过");
+    expect(
+      [...document.body.querySelectorAll<HTMLElement>(".ant-tag")].map((tag) =>
+        tag.textContent?.trim(),
+      ),
+    ).not.toContain("通过");
     expect(document.body.textContent).toContain("未通过");
+    const issueHints = [
+      ...document.body.querySelectorAll<HTMLElement>(
+        ".annotation-task-quality-issue-hint",
+      ),
+    ];
+    expect(issueHints.length).toBeGreaterThan(0);
+    expect(document.body.textContent).toContain("样本名称：样本3");
+    expect(
+      issueHints.some((element) =>
+        element.getAttribute("title")?.includes("车牌区域未完整框选"),
+      ),
+    ).toBe(true);
+    const qualityRecordCards = document.body.querySelectorAll(
+      ".annotation-task-quality-record",
+    );
+    expect(qualityRecordCards).toHaveLength(2);
+    expect(qualityRecordCards[1]?.textContent).toContain("2026-08-04 16:57:57");
+    expect(
+      qualityRecordCards[1]?.querySelector(
+        ".annotation-task-quality-record-head",
+      ),
+    ).not.toBeNull();
+    expect(
+      qualityRecordCards[1]?.querySelector(
+        ".annotation-task-quality-record-status",
+      ),
+    ).not.toBeNull();
+    expect(
+      qualityRecordCards[1]?.querySelector(
+        ".annotation-task-quality-record-foot",
+      ),
+    ).not.toBeNull();
     expect(breadcrumbResult).toHaveBeenCalledWith([
       { path: "/task-management", title: "任务管理" },
       {
