@@ -1967,9 +1967,9 @@
       subtitle: "核心经营指标与项目生产规模",
       projectTotal: "项目总数",
       runningProjectTotal: "进行中项目",
-      dataTotal: "数据总量",
-      completedDataTotal: "已完成数据",
-      completionRate: "整体完成率",
+      dataTotal: "样本总量",
+      completedDataTotal: "已标注数据",
+      completionRate: "项目完成率",
       modelLabelRate: "模型标注占比",
     },
     dataOverview: {
