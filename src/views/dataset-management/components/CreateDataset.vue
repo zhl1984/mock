@@ -140,8 +140,13 @@ const rules: Record<string, RuleObject[]> = {
       type: "array",
       message: t("datasetManagement.create.validation.file"),
       trigger: "change",
+    },
+    {
+      trigger: "change",
       validator: (_rule: unknown, value: unknown) => {
-        const uploadFile = Array.isArray(value) ? value[0] : undefined;
+        const uploadFile: UploadFile | undefined = Array.isArray(value)
+          ? value[0]
+          : undefined;
         const fileName = uploadFile?.originFileObj?.name ?? uploadFile?.name;
         if (!fileName) {
           return Promise.reject(
@@ -161,7 +166,7 @@ const rules: Record<string, RuleObject[]> = {
             ),
           );
         }
-        const fileSize = uploadFile?.originFileObj?.size;
+        const fileSize = uploadFile.originFileObj?.size ?? uploadFile.size;
         return typeof fileSize === "number" &&
           isDatasetFileSizeAllowed(fileSize)
           ? Promise.resolve()
