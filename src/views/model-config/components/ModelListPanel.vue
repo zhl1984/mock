@@ -54,8 +54,8 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
   },
   {
     title: t("modelConfig.modelList.selfIterationStatus"),
-    dataIndex: "selfIterationSupported",
-    key: "selfIterationSupported",
+    dataIndex: "selfIterationEnabled",
+    key: "selfIterationEnabled",
     width: 180,
     dmFilter: {
       type: "enum",
@@ -153,7 +153,7 @@ function handleDeleteModel(model: ModelRecord): void {
             record.description || "-"
           }}</span></template
         >
-        <template v-else-if="column.key === 'selfIterationSupported'"
+        <template v-else-if="column.key === 'selfIterationEnabled'"
           ><a-tag :class="iterationStatusClass[record.status]">{{
             t(`modelConfig.modelList.status.${record.status}`)
           }}</a-tag></template
