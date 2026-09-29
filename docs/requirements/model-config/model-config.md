@@ -34,6 +34,7 @@
 模型配置接口统一维护在 `src/api/model-config.ts`，包括模型分页、详情、版本、关联标签 ID 以及模型新增、编辑、删除接口。GPU 任务、等待队列和训练记录接口尚未提供，本期不假设其接口协议。
 
 - 模型列表、新增、编辑和删除均使用模型配置接口，不保留页面模拟模型数据。
+- 模型列表的自迭代状态筛选通过 `selfIterationEnabled` 布尔查询参数提交；`selfIterationSupported` 仅表示模型是否支持该能力。
 - 接入模型弹窗的关联标签树调用 `src/api/label.ts` 中的 `getLabelTreeNodeListApi`，只有 `nodeType` 为 `LABEL` 的节点可被选择并提交其标签 ID。
 
 ## 验收标准

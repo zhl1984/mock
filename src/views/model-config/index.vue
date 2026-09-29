@@ -31,7 +31,7 @@ const pageSize = ref(10);
 const total = ref(0);
 const searchInput = ref("");
 const keyword = ref("");
-const selectedSelfIterationSupported = ref<boolean>();
+const selectedSelfIterationEnabled = ref<boolean>();
 const accessTimeSortOrder = ref<"ascend" | "descend">();
 
 /** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
@@ -83,10 +83,10 @@ async function loadModels(): Promise<void> {
       keyword: keyword.value || undefined,
       pageNo: pageNo.value,
       pageSize: pageSize.value,
-      ...(selectedSelfIterationSupported.value === undefined
+      ...(selectedSelfIterationEnabled.value === undefined
         ? {}
         : {
-            selfIterationSupported: selectedSelfIterationSupported.value,
+            selfIterationEnabled: selectedSelfIterationEnabled.value,
           }),
       ...(accessTimeSortOrder.value
         ? {
@@ -242,21 +242,21 @@ async function handleDeleteModel(model: ModelRecord): Promise<void> {
 
 /** 响应模型列表的过滤、排序和分页变化，并按需刷新服务端数据。 */
 function handleTableQuery(query: DmTableQuery): void {
-  const filterValue = Array.isArray(query.filters.selfIterationSupported)
-    ? query.filters.selfIterationSupported[0]
-    : query.filters.selfIterationSupported;
+  const filterValue = Array.isArray(query.filters.selfIterationEnabled)
+    ? query.filters.selfIterationEnabled[0]
+    : query.filters.selfIterationEnabled;
   // 表格枚举值使用字符串传递，接口参数在页面层还原为布尔值。
-  const nextSupported =
+  const nextEnabled =
     filterValue === "true" ? true : filterValue === "false" ? false : undefined;
   const nextSortOrder =
     query.sorter?.field === "updatedAt" ? query.sorter.order : undefined;
-  const filterChanged = nextSupported !== selectedSelfIterationSupported.value;
+  const filterChanged = nextEnabled !== selectedSelfIterationEnabled.value;
   const sortChanged = nextSortOrder !== accessTimeSortOrder.value;
   const nextPage = query.pagination.current ?? 1;
   const nextPageSize = query.pagination.pageSize ?? pageSize.value;
   const pageChanged =
     nextPage !== pageNo.value || nextPageSize !== pageSize.value;
-  selectedSelfIterationSupported.value = nextSupported;
+  selectedSelfIterationEnabled.value = nextEnabled;
   accessTimeSortOrder.value = nextSortOrder;
   pageNo.value = filterChanged || sortChanged ? 1 : nextPage;
   pageSize.value = nextPageSize;
