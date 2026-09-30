@@ -159,6 +159,14 @@ function treeToColumns(tree: ColumnTreeNode[]): DmTableRuntimeColumn[] {
   }));
 }
 
+/** 收集列结构签名，用于识别调用方是否切换为另一套业务字段。 */
+function getColumnStructure(columns: DmTableRuntimeColumn[]): string[] {
+  return columns.flatMap((column) => [
+    getColumnKey(column),
+    ...(column.children ? getColumnStructure(column.children) : []),
+  ]);
+}
+
 watch(
   () => props.columns,
   (newValue /* , oldValue */) => {
@@ -191,27 +199,17 @@ watch(
         return treeNode;
       },
     );
-    // 更新初始值
-    // const newKeys: string[] = [];
-    // const oldKeys: string[] = [];
-    // deepEach2(newValue || [], (column) => {
-    //   newKeys.push(getColumnKey(column));
-    // });
-    // deepEach2(oldValue || [], (column) => {
-    //   oldKeys.push(getColumnKey(column));
-    // });
-    // const isSame =
-    //   newKeys.length > 0 &&
-    //   newKeys.length === oldKeys.length &&
-    //   newKeys.every((v, i) => v === oldKeys[i]);
-    // if (!isSame) {
-    if (!initialColumns.value.length) {
-      // 如果列变了，就更新初始数组
+    const nextStructure = getColumnStructure(newValue || []);
+    const initialStructure = getColumnStructure(initialColumns.value);
+    const structureChanged =
+      nextStructure.length !== initialStructure.length ||
+      nextStructure.some((key, index) => key !== initialStructure[index]);
+    if (structureChanged) {
+      // 切换业务列结构后，字段管理和表格必须同时使用新列。
       initialColumns.value = deepMap2(newValue || [], (column) => ({
         ...column,
       }));
       initialTreeData.value = cloneTree(treeData.value);
-      // 初始化触发一次同步
       onColumnsChange();
     }
   },

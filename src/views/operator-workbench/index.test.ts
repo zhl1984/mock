@@ -19,6 +19,10 @@ vi.mock("ant-design-vue", async (importOriginal) => {
   };
 });
 
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 import OperatorWorkbench from "./index.vue";
 
 const mountedApps: Array<() => void> = [];
@@ -64,7 +68,7 @@ function button(container: HTMLElement, name: string): HTMLButtonElement {
 }
 
 describe("operator workbench", () => {
-  it("以左右两列展示工作概览、进行中任务、公告栏和任务提醒", () => {
+  it("以左宽右窄三行布局展示工作台信息", () => {
     const page = mountPage();
     expect(page.querySelector("[data-workbench-hero]")).toBeNull();
     expect(page.textContent).not.toContain("早上好，林玥");
@@ -73,33 +77,22 @@ describe("operator workbench", () => {
       page.querySelector(".ow-dashboard-grid")?.previousElementSibling,
     ).toBe(null);
     expect(page.textContent).toContain("我的工作概览");
-    expect(page.textContent).toContain("我正在处理");
-    expect(page.textContent).toContain("公告栏");
-    expect(page.textContent).toContain("任务提醒");
+    expect(page.textContent).toContain("我的任务");
+    expect(page.textContent).toContain("公告");
+    expect(page.textContent).toContain("质检信息");
+    expect(page.textContent).toContain("可参与项目");
+    expect(page.textContent).not.toContain("项目动态");
     expect(page.textContent).not.toContain("今日进度");
     expect(page.textContent).not.toContain("查看统计详情");
     expect(page.textContent).not.toContain("刚刚更新");
     expect(page.querySelectorAll("[data-overview-metric]")).toHaveLength(4);
     expect(page.querySelectorAll("[data-announcement]")).toHaveLength(3);
-    expect(
-      page
-        .querySelector("[data-workbench-column='main']")
-        ?.textContent?.indexOf("我的工作概览"),
-    ).toBeLessThan(
-      page
-        .querySelector("[data-workbench-column='main']")
-        ?.textContent?.indexOf("我正在处理") ?? -1,
-    );
-    expect(
-      page
-        .querySelector("[data-workbench-column='side']")
-        ?.textContent?.indexOf("公告栏"),
-    ).toBeLessThan(
-      page
-        .querySelector("[data-workbench-column='side']")
-        ?.textContent?.indexOf("任务提醒") ?? -1,
-    );
-    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(4);
+    expect(page.querySelector(".ow-overview-block")).not.toBeNull();
+    expect(page.querySelector(".ow-current-panel")).not.toBeNull();
+    expect(page.querySelector(".ow-project-panel")).not.toBeNull();
+    expect(page.querySelector(".ow-quality-panel")).not.toBeNull();
+    expect(page.querySelector(".ow-project-reminder-panel")).toBeNull();
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
     expect(
       page.querySelector("[data-metric='annotation']")?.textContent,
     ).toContain("486");
@@ -137,9 +130,9 @@ describe("operator workbench", () => {
   it("支持项目类型筛选和名称或项目ID搜索", async () => {
     const page = mountPage();
 
-    button(page, "有标注任务 (3)").click();
+    button(page, "有标注任务 (5)").click();
     await nextTick();
-    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(3);
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(5);
 
     const search = page.querySelector<HTMLInputElement>(
       "[data-project-search]",

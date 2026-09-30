@@ -33,8 +33,39 @@ const memberManagementComponent = () =>
 const modelConfigComponent = () => import("@/views/model-config/index.vue");
 const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
+const imageAnnotationWorkbenchComponent = () =>
+  import("@/views/image-annotation-workbench/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
+  {
+    path: "/tool/image-annotation",
+    name: "image-annotation-workbench",
+    component: imageAnnotationWorkbenchComponent,
+    meta: {
+      layout: "fullscreen",
+      menu: true,
+      permissionKeys: ["image-annotation-workbench"],
+      requiresAuth: true,
+      titleKey: "navigation.menus.imageAnnotationWorkbench",
+      groupKey: "navigation.groups.designers",
+      groupOrder: 15,
+      order: 1,
+      icon: CodeOutlined,
+      openInNewTab: true,
+    },
+  },
+  {
+    path: "/tool/image-annotation-quality",
+    name: "image-annotation-quality",
+    component: imageAnnotationWorkbenchComponent,
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["image-annotation-workbench"],
+      requiresAuth: true,
+      titleKey: "navigation.menus.imageAnnotationWorkbench",
+    },
+  },
   {
     path: "/workbench",
     name: "workbench",
@@ -950,7 +981,12 @@ export function registerUserRoutes(routes: MenuRoute[]): boolean {
   routes.forEach((route) => {
     // 路由名称是动态注册的稳定标识，避免重复导航时重复添加。
     if (route.name && !router.hasRoute(route.name)) {
-      router.addRoute("home", route);
+      // 全屏工作台不能挂到主布局下，否则会错误渲染全局侧栏和顶栏。
+      if (route.meta?.layout === "fullscreen") {
+        router.addRoute(route);
+      } else {
+        router.addRoute("home", route);
+      }
       routesAdded = true;
     }
   });

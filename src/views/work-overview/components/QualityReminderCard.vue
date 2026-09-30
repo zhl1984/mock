@@ -13,6 +13,17 @@ type QualityReminder = {
 
 const router = useRouter();
 
+const props = withDefaults(
+  defineProps<{
+    title?: string;
+    description?: string;
+  }>(),
+  {
+    title: "",
+    description: "",
+  },
+);
+
 // 质检驳回动态使用稳定 Mock 数据，id 对应后续质检任务详情接口。
 const reminders: QualityReminder[] = [
   {
@@ -97,9 +108,13 @@ function handleProcess(item: QualityReminder): void {
   >
     <div class="qrc-heading">
       <h2 id="quality-reminder-title">
-        {{ $t("workOverview.qualityReminders.title") }}
+        {{ props.title || $t("workOverview.qualityReminders.title") }}
       </h2>
-      <span>{{ $t("workOverview.qualityReminders.description") }}</span>
+      <span>
+        {{
+          props.description || $t("workOverview.qualityReminders.description")
+        }}
+      </span>
     </div>
     <a-card :bordered="false" class="qrc-card">
       <div class="qrc-list">

@@ -6,6 +6,10 @@ import dayjs, { type Dayjs } from "dayjs";
 import type { DmTableColumn } from "@/components/Table/types";
 import DmAppTable from "@/components/Table/index.vue";
 import CalculationRuleHint from "@/views/executive-dashboard/components/CalculationRuleHint.vue";
+import {
+  buildPerformanceWorkbook,
+  type PerformanceExportColumn,
+} from "../performance-export";
 
 type PerformanceTab = "annotation" | "quality";
 type PerformanceRow = Record<string, string | number> & { member: string };
@@ -42,27 +46,64 @@ function createPerformanceColumn(
   };
 }
 
-/** 导出当前 Tab 的绩效明细为 CSV，方便项目经理下载 mock 结果。 */
+const annotationExportUnits: Record<string, string> = {
+  duration: "h",
+  averageDuration: "m",
+  efficiency: "样本/小时",
+  repairDuration: "h",
+  repairEfficiency: "样本/小时",
+  repairAverageDuration: "m",
+  passRate: "%",
+  accuracy: "%",
+};
+
+const qualityExportUnits: Record<string, string> = {
+  duration: "h",
+  averageDuration: "m",
+  efficiency: "样本/小时",
+  repairDuration: "h",
+  repairAverageDuration: "m",
+  repairEfficiency: "样本/小时",
+};
+
+/** 从列表列定义生成导出列，确保中文字段名称和显示顺序保持一致。 */
+function createExportColumns(
+  columns: DmTableColumn<PerformanceRow>[],
+  units: Record<string, string>,
+): PerformanceExportColumn[] {
+  return columns.flatMap((column) => {
+    const key = typeof column.dataIndex === "string" ? column.dataIndex : "";
+    const label =
+      typeof column.titleDisplay === "string" ? column.titleDisplay : "";
+    return key && label ? [{ key, label, unit: units[key] }] : [];
+  });
+}
+
+/** 导出包含标注和质检两个 Sheet 的绩效工作簿。 */
 function handleExport(): void {
-  const columns = activeColumns.value;
-  const rows = activeRows.value;
-  const header = columns.map((column) => String(column.dataIndex ?? ""));
-  const lines = [
-    header.join(","),
-    ...rows.map((row) =>
-      header
-        .map((key) => `"${String(row[key] ?? "").replaceAll('"', '""')}"`)
-        .join(","),
-    ),
-  ];
-  const blob = new Blob([`\ufeff${lines.join("\n")}`], {
-    type: "text/csv;charset=utf-8;",
+  const workbook = buildPerformanceWorkbook([
+    {
+      name: "标注",
+      columns: createExportColumns(
+        annotationColumns.value,
+        annotationExportUnits,
+      ),
+      rows: annotationRows,
+    },
+    {
+      name: "质检",
+      columns: createExportColumns(qualityColumns.value, qualityExportUnits),
+      rows: qualityRows,
+    },
+  ]);
+  const blob = new Blob([`\ufeff${workbook}`], {
+    type: "application/vnd.ms-excel;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   const [startDate, endDate] = performanceDateRange.value;
-  link.download = `${activeTab.value === "annotation" ? "标注" : "质检"}绩效明细_${startDate.format("YYYY-MM-DD")}_${endDate.format("YYYY-MM-DD")}.csv`;
+  link.download = `绩效明细_${startDate.format("YYYY-MM-DD")}_${endDate.format("YYYY-MM-DD")}.xls`;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -82,6 +123,10 @@ const annotationRows: PerformanceRow[] = [
     repairDuration: "5.2h",
     repairEfficiency: "8.1样本/小时",
     repairAverageDuration: "7.4m",
+    inspectedSampleCount: 401,
+    qualityPassedCount: 353,
+    passRate: "88.0%",
+    accuracy: "94.6%",
   },
   {
     member: "李娜",
@@ -97,6 +142,10 @@ const annotationRows: PerformanceRow[] = [
     repairDuration: "4.6h",
     repairEfficiency: "8.3样本/小时",
     repairAverageDuration: "7.3m",
+    inspectedSampleCount: 358,
+    qualityPassedCount: 319,
+    passRate: "89.1%",
+    accuracy: "95.2%",
   },
   {
     member: "王强",
@@ -112,6 +161,10 @@ const annotationRows: PerformanceRow[] = [
     repairDuration: "4.1h",
     repairEfficiency: "7.6样本/小时",
     repairAverageDuration: "7.9m",
+    inspectedSampleCount: 321,
+    qualityPassedCount: 281,
+    passRate: "87.5%",
+    accuracy: "93.9%",
   },
 ];
 
@@ -134,8 +187,6 @@ const qualityRows: PerformanceRow[] = [
     repairDuration: "3.8h",
     repairAverageDuration: "6.3m",
     repairEfficiency: "9.5样本/小时",
-    passRate: "87.7%",
-    accuracy: "94.2%",
   },
   {
     member: "陈晨",
@@ -155,8 +206,6 @@ const qualityRows: PerformanceRow[] = [
     repairDuration: "3.1h",
     repairAverageDuration: "6.4m",
     repairEfficiency: "9.4样本/小时",
-    passRate: "88.8%",
-    accuracy: "95.1%",
   },
   {
     member: "刘洋",
@@ -176,8 +225,6 @@ const qualityRows: PerformanceRow[] = [
     repairDuration: "2.8h",
     repairAverageDuration: "6.7m",
     repairEfficiency: "8.9样本/小时",
-    passRate: "87.8%",
-    accuracy: "93.8%",
   },
 ];
 
@@ -241,6 +288,26 @@ const annotationColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
     "返修平均时长",
     "repairAverageDuration",
     "驳回后修改样本的平均时长。",
+  ),
+  createPerformanceColumn(
+    "被质检样本数",
+    "inspectedSampleCount",
+    "标注提交后，被质检的样本数量。",
+  ),
+  createPerformanceColumn(
+    "质检通过样本数",
+    "qualityPassedCount",
+    "质检通过的样本数量。",
+  ),
+  createPerformanceColumn(
+    "样本通过率",
+    "passRate",
+    "质检通过样本的比例，质检通过样本数 / 被质检样本数。",
+  ),
+  createPerformanceColumn(
+    "结果准确率",
+    "accuracy",
+    "被质检样本中标注结果准确的比例，正确结果 /（正确结果 + 错误结果 + 漏标）。",
   ),
 ]);
 
@@ -320,16 +387,6 @@ const qualityColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
     "复审效率",
     "repairEfficiency",
     "复审题目的效率，n题/小时。",
-  ),
-  createPerformanceColumn(
-    "题目通过率",
-    "passRate",
-    "质检通过题目的比例，质检通过题目数 / 被质检题目数。",
-  ),
-  createPerformanceColumn(
-    "结果准确率",
-    "accuracy",
-    "正确结果 /（正确结果 + 错误结果 + 漏标）。",
   ),
 ]);
 

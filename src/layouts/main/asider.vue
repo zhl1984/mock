@@ -55,6 +55,16 @@ function isGroupActive(group: (typeof menuGroups.value)[number]): boolean {
   );
 }
 
+/** 在新标签页打开设计器等独立工作区，普通管理页面仍使用站内路由切换。 */
+function openMenuPath(path: string, openInNewTab = false): void {
+  if (openInNewTab) {
+    const target = router.resolve(path).href;
+    window.open(target, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (route.path !== path) void router.push(path);
+}
+
 /** 跳转到用户选择的业务菜单路由，并避免重复导航当前地址。 */
 function handleMenuSelect(item: { key: string | number }) {
   const menu = groupMap.value.get(item.key);
@@ -65,9 +75,7 @@ function handleMenuSelect(item: { key: string | number }) {
     return;
   }
 
-  if (route.path !== path) {
-    void router.push(path);
-  }
+  openMenuPath(path, menu?.openInNewTab);
 }
 
 /** 点击分组时优先进入分组路由，否则进入其第一个可用子菜单。 */
@@ -77,7 +85,7 @@ function handleGroupSelect(group: (typeof menuGroups.value)[number]) {
   if (collapsed.value && !targetPath) {
     targetPath = group.children[0]?.path;
   }
-  if (targetPath && route.path !== targetPath) void router.push(targetPath);
+  if (targetPath) openMenuPath(targetPath, group.openInNewTab);
 }
 
 /** 同步侧栏分组展开状态，展开模式下由用户控制显示的二级菜单。 */

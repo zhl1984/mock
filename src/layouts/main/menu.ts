@@ -2,6 +2,7 @@ import type { Component } from "vue";
 import {
   AppstoreOutlined,
   BarChartOutlined,
+  CodeOutlined,
   DeploymentUnitOutlined,
   ClusterOutlined,
   TeamOutlined,
@@ -18,6 +19,7 @@ export type MenuItem = {
   path: string;
   permissionKey: string;
   title: string;
+  openInNewTab?: boolean;
 };
 
 export type MenuGroup = {
@@ -29,6 +31,7 @@ export type MenuGroup = {
   icon?: Component;
   order: number;
   title: string;
+  openInNewTab?: boolean;
 };
 
 export const menuGroupIcons: Record<string, Component> = {
@@ -41,6 +44,7 @@ export const menuGroupIcons: Record<string, Component> = {
   member: TeamOutlined,
   "operations-management": TeamOutlined,
   "system-management": ClusterOutlined,
+  designers: CodeOutlined,
 };
 
 const menuGroupTitleKeys: Record<string, string> = {
@@ -51,6 +55,7 @@ const menuGroupTitleKeys: Record<string, string> = {
   "system-management": "navigation.groups.merchant",
   member: "navigation.groups.members",
   "operations-management": "navigation.groups.merchant",
+  designers: "navigation.groups.designers",
 };
 
 export const MENU_GROUP = "GROUP";
@@ -98,6 +103,7 @@ export function getGroupedMenus(
         : menuGroupTitleKeys[item.permissionKey]
           ? translate(menuGroupTitleKeys[item.permissionKey])
           : item.menuName,
+      openInNewTab: route?.meta?.openInNewTab === true,
     };
   });
   return deepFilter(groupTree, (item) =>
