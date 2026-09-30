@@ -88,9 +88,30 @@ const translations: Record<string, string> = {
   "navigation.menus.labelManagement": "标签模版",
   "navigation.menus.ruleManagement": "规则管理",
   "navigation.menus.modelManagement": "模型管理",
+  "navigation.groups.designers": "设计器",
+  "navigation.menus.imageAnnotationWorkbench": "2D图像标注",
 };
 
 describe("getGroupedMenus", () => {
+  it("设计器分组提供可在新标签页打开的 2D 图像标注入口", () => {
+    const permitted = getRoutes(MENU_TREE);
+    const designers = getGroupedMenus(
+      MENU_TREE,
+      permitted,
+      (key) => translations[key] ?? key,
+    ).find((group) => group.permissionKey === "designers");
+
+    expect(designers?.title).toBe("设计器");
+    expect(designers?.children).toEqual([
+      expect.objectContaining({
+        permissionKey: "image-annotation-workbench",
+        title: "2D图像标注",
+        path: "/tool/image-annotation",
+        openInNewTab: true,
+      }),
+    ]);
+  });
+
   it("生产中心依次提供工作台、项目管理、任务管理和数据集管理入口", () => {
     const permitted = getRoutes(MENU_TREE);
     const production = getGroupedMenus(MENU_TREE, permitted, (key) => key).find(
@@ -113,6 +134,16 @@ describe("getGroupedMenus", () => {
         },
       },
     );
+    expect(
+      permitted.find((route) => route.name === "image-annotation-workbench"),
+    ).toMatchObject({
+      path: "/tool/image-annotation",
+      meta: {
+        layout: "fullscreen",
+        menu: true,
+        permissionKeys: ["image-annotation-workbench"],
+      },
+    });
     expect(
       permitted.find((route) => route.name === "task-management"),
     ).toMatchObject({

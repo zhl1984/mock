@@ -162,6 +162,19 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
       },
     ],
   },
+  {
+    menuName: "设计器",
+    menuType: 1,
+    permissionKey: "designers",
+    children: [
+      {
+        menuName: "2D图像标注",
+        menuType: 2,
+        permissionKey: "image-annotation-workbench",
+        children: [],
+      },
+    ],
+  },
 ];
 
 /** 模块级自增 id，按前序遍历顺序保证全树唯一。 */

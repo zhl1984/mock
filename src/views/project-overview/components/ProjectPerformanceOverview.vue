@@ -6,6 +6,10 @@ import dayjs, { type Dayjs } from "dayjs";
 import type { DmTableColumn } from "@/components/Table/types";
 import DmAppTable from "@/components/Table/index.vue";
 import CalculationRuleHint from "@/views/executive-dashboard/components/CalculationRuleHint.vue";
+import {
+  buildPerformanceWorkbook,
+  type PerformanceExportColumn,
+} from "../performance-export";
 
 type PerformanceTab = "annotation" | "quality";
 type PerformanceRow = Record<string, string | number> & { member: string };
@@ -42,27 +46,64 @@ function createPerformanceColumn(
   };
 }
 
-/** 导出当前 Tab 的绩效明细为 CSV，方便项目经理下载 mock 结果。 */
+const annotationExportUnits: Record<string, string> = {
+  duration: "h",
+  averageDuration: "m",
+  efficiency: "样本/小时",
+  repairDuration: "h",
+  repairEfficiency: "样本/小时",
+  repairAverageDuration: "m",
+};
+
+const qualityExportUnits: Record<string, string> = {
+  duration: "h",
+  averageDuration: "m",
+  efficiency: "样本/小时",
+  repairDuration: "h",
+  repairAverageDuration: "m",
+  repairEfficiency: "样本/小时",
+  passRate: "%",
+  accuracy: "%",
+};
+
+/** 从列表列定义生成导出列，确保中文字段名称和显示顺序保持一致。 */
+function createExportColumns(
+  columns: DmTableColumn<PerformanceRow>[],
+  units: Record<string, string>,
+): PerformanceExportColumn[] {
+  return columns.flatMap((column) => {
+    const key = typeof column.dataIndex === "string" ? column.dataIndex : "";
+    const label =
+      typeof column.titleDisplay === "string" ? column.titleDisplay : "";
+    return key && label ? [{ key, label, unit: units[key] }] : [];
+  });
+}
+
+/** 导出包含标注和质检两个 Sheet 的绩效工作簿。 */
 function handleExport(): void {
-  const columns = activeColumns.value;
-  const rows = activeRows.value;
-  const header = columns.map((column) => String(column.dataIndex ?? ""));
-  const lines = [
-    header.join(","),
-    ...rows.map((row) =>
-      header
-        .map((key) => `"${String(row[key] ?? "").replaceAll('"', '""')}"`)
-        .join(","),
-    ),
-  ];
-  const blob = new Blob([`\ufeff${lines.join("\n")}`], {
-    type: "text/csv;charset=utf-8;",
+  const workbook = buildPerformanceWorkbook([
+    {
+      name: "标注",
+      columns: createExportColumns(
+        annotationColumns.value,
+        annotationExportUnits,
+      ),
+      rows: annotationRows,
+    },
+    {
+      name: "质检",
+      columns: createExportColumns(qualityColumns.value, qualityExportUnits),
+      rows: qualityRows,
+    },
+  ]);
+  const blob = new Blob([`\ufeff${workbook}`], {
+    type: "application/vnd.ms-excel;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   const [startDate, endDate] = performanceDateRange.value;
-  link.download = `${activeTab.value === "annotation" ? "标注" : "质检"}绩效明细_${startDate.format("YYYY-MM-DD")}_${endDate.format("YYYY-MM-DD")}.csv`;
+  link.download = `绩效明细_${startDate.format("YYYY-MM-DD")}_${endDate.format("YYYY-MM-DD")}.xls`;
   link.click();
   URL.revokeObjectURL(url);
 }

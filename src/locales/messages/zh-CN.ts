@@ -1128,6 +1128,7 @@
       configurationManagement: "配置管理",
       members: "团队管理",
       merchant: "运维管理",
+      designers: "设计器",
     },
     menus: {
       workbench: "工作台",
@@ -1152,6 +1153,7 @@
       projectOverview: "项目总览",
       workOverview: "工作总览",
       merchantManagement: "商户列表",
+      imageAnnotationWorkbench: "2D图像标注",
     },
     pages: {
       home: "首页",
