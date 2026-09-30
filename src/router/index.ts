@@ -38,7 +38,7 @@ const imageAnnotationWorkbenchComponent = () =>
 
 const businessRoutes: RouteRecordRaw[] = [
   {
-    path: "/tool/image-annotation",
+    path: "/uitool/image-annotation",
     name: "image-annotation-workbench",
     component: imageAnnotationWorkbenchComponent,
     meta: {
@@ -55,7 +55,7 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
-    path: "/tool/image-annotation-quality",
+    path: "/uitool/image-annotation-quality",
     name: "image-annotation-quality",
     component: imageAnnotationWorkbenchComponent,
     meta: {
