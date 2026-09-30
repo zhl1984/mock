@@ -251,6 +251,42 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/rule-center/create",
+    name: "rule-create",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleCreate",
+    },
+  },
+  {
+    path: "/rule-center/:id/view",
+    name: "rule-view",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleView",
+    },
+  },
+  {
+    path: "/rule-center/:id/edit",
+    name: "rule-edit",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleEdit",
+    },
+  },
+  {
     path: "/quality-plan",
     name: "quality-plan",
     component: () => import("@/views/quality-plan/index.vue"),

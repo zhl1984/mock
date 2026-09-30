@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { SettingOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance } from "ant-design-vue";
 import type { CheckboxValueType } from "ant-design-vue/es/checkbox/interface";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
@@ -44,11 +43,6 @@ const permissionsReady = computed(
   () =>
     (isEdit.value && editPermissionsLoaded.value) ||
     (!isEdit.value && memberStore.permissionStatus === "initialized"),
-);
-const titleKey = computed(() =>
-  isEdit.value
-    ? "roleManagement.editor.editTitle"
-    : "roleManagement.editor.createTitle",
 );
 const submitKey = computed(() =>
   isEdit.value
@@ -198,16 +192,6 @@ onMounted(() => void loadEditor());
   <section class="role-editor">
     <div class="re-scroll">
       <a-spin :spinning="loading">
-        <header class="re-header">
-          <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
-            <template #icon><SettingOutlined /></template>
-            <template #title>{{ t(titleKey) }}</template>
-            <template #subtitle>
-              {{ t("roleManagement.editor.description") }}
-            </template>
-          </DmAppFormHeader>
-        </header>
-
         <a-form
           ref="formRef"
           class="re-form"
@@ -292,9 +276,6 @@ onMounted(() => void loadEditor());
     </div>
 
     <footer class="re-footer">
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("roleManagement.editor.actions.cancel") }}
-      </a-button>
       <a-button
         :disabled="!permissionsReady"
         :loading="submitting"
@@ -303,6 +284,9 @@ onMounted(() => void loadEditor());
         @click="handleSubmit"
       >
         {{ t(submitKey) }}
+      </a-button>
+      <a-button :disabled="submitting" size="large" @click="handleCancel">
+        {{ t("roleManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -332,18 +316,8 @@ onMounted(() => void loadEditor());
   min-height: 100%;
 }
 
-.re-header {
-  padding-bottom: 8px;
-}
-
-.re-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .re-form {
-  width: min(1236px, 100%);
-  padding-top: 12px;
+  width: 33.333%;
 }
 
 .re-form :deep(.ant-form-item-label > label) {
@@ -351,7 +325,7 @@ onMounted(() => void loadEditor());
 }
 
 .re-field {
-  width: min(536px, 100%);
+  width: 100%;
   margin-bottom: 20px;
 }
 
@@ -433,7 +407,11 @@ onMounted(() => void loadEditor());
   min-width: 128px;
 }
 
-@media (width <= 768px) {
+@media (width <= 900px) {
+  .re-form {
+    width: 100%;
+  }
+
   .re-group-children {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
