@@ -7,7 +7,7 @@ import {
   ref,
   watch,
 } from "vue";
-import { FolderOpenOutlined, UploadOutlined } from "@ant-design/icons-vue";
+import { FolderOpenOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance, type UploadFile } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -344,15 +344,6 @@ watch(
 
 <template>
   <section class="create-dataset-panel">
-    <header class="cdp-header">
-      <DmAppFormHeader mode="create">
-        <template #icon><UploadOutlined /></template>
-        <template #title>{{ t("datasetManagement.create.title") }}</template>
-        <template #subtitle>
-          {{ t("datasetManagement.create.description") }}
-        </template>
-      </DmAppFormHeader>
-    </header>
     <div class="cdp-body">
       <a-form
         ref="formRef"
@@ -434,11 +425,11 @@ watch(
       </a-form>
     </div>
     <footer class="cdp-footer">
-      <a-button :disabled="submitting" @click="handleCancel">
-        {{ t("datasetManagement.create.actions.cancel") }}
-      </a-button>
       <a-button type="primary" :loading="submitting" @click="handleSubmit">
         {{ t("datasetManagement.create.actions.submit") }}
+      </a-button>
+      <a-button :disabled="submitting" @click="handleCancel">
+        {{ t("datasetManagement.create.actions.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -454,19 +445,11 @@ watch(
   background: var(--dm-bg-container);
 }
 
-.cdp-header {
-  padding: 20px;
-}
-
-.cdp-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .cdp-body {
-  width: min(1180px, 100%);
+  box-sizing: border-box;
+  width: 33.333%;
   flex: 1;
-  padding: 20px 20px 40px;
+  padding: 20px;
 }
 
 .cdp-body :deep(.ant-form-item) {
@@ -521,9 +504,9 @@ watch(
   font-size: 20px;
 }
 
-@media (width <= 768px) {
-  .cdp-header {
-    padding-top: 24px;
+@media (width <= 900px) {
+  .cdp-body {
+    width: 100%;
   }
 }
 </style>
