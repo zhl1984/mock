@@ -843,7 +843,6 @@
         selected: "已选择成员 {count}",
         selectAll: "全选成员",
         selectFiltered: "全选本页",
-        filteredMembers: "本页成员",
         selectedTitle: "已选择成员",
         clear: "清空",
         empty: "暂无可选成员",
