@@ -107,69 +107,77 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="pageRef" class="project-create-page">
-    <h1 class="font-xl m-b-24">{{ t("projectManagement.create.title") }}</h1>
-    <section class="pc-section" data-section="basic" tabindex="-1">
-      <h2 class="font-md m-b-24">{{ t("projectManagement.create.basic") }}</h2>
-      <ProjectBasicInfoStep
-        ref="basicRef"
-        v-model="draft.basic"
-        class="pc-form"
-        :mode="formMode"
-        :draft="draft"
-      />
-    </section>
-    <section class="pc-section" data-section="scene" tabindex="-1">
-      <h2 class="font-md m-b-24">
-        {{ t("projectManagement.modal.steps.scene") }}
-      </h2>
-      <ProjectSceneStep
-        ref="sceneRef"
-        v-model="draft.scene"
-        class="pc-form"
-        :mode="formMode"
-        :draft="draft"
-      />
-    </section>
-    <section class="pc-section" data-section="members" tabindex="-1">
-      <h2 class="font-md m-b-24">
-        {{ t("projectManagement.modal.steps.members") }}
-      </h2>
-      <ProjectMemberStep
-        ref="membersRef"
-        v-model="draft.members"
-        v-model:owner-user-id="draft.basic.ownerUserId"
-        class="pc-form"
-        :mode="formMode"
-        :draft="draft"
-      />
-    </section>
-    <section class="pc-section" data-section="data" tabindex="-1">
-      <h2 class="font-md m-b-24">
-        {{ t("projectManagement.modal.steps.dataSource") }}
-      </h2>
-      <ProjectDataSourceStep
-        ref="dataRef"
-        v-model="draft.dataSource"
-        class="pc-form"
-        section="data"
-        :mode="formMode"
-        :draft="draft"
-      />
-    </section>
-    <section class="pc-section" data-section="iteration" tabindex="-1">
-      <h2 class="font-md m-b-24">
-        {{ t("projectManagement.create.iteration") }}
-      </h2>
-      <ProjectDataSourceStep
-        ref="iterationRef"
-        v-model="draft.dataSource"
-        class="pc-form"
-        section="iteration"
-        :mode="formMode"
-        :draft="draft"
-      />
-    </section>
+  <div class="project-create-page">
+    <div ref="pageRef" class="pc-scroll">
+      <section class="pc-section" data-section="basic" tabindex="-1">
+        <h2 class="font-md m-b-24">
+          <span class="pc-section-index">1.</span>
+          {{ t("projectManagement.create.basic") }}
+        </h2>
+        <ProjectBasicInfoStep
+          ref="basicRef"
+          v-model="draft.basic"
+          class="pc-form"
+          :mode="formMode"
+          :draft="draft"
+        />
+      </section>
+      <section class="pc-section" data-section="scene" tabindex="-1">
+        <h2 class="font-md m-b-24">
+          <span class="pc-section-index">2.</span>
+          {{ t("projectManagement.modal.steps.scene") }}
+        </h2>
+        <ProjectSceneStep
+          ref="sceneRef"
+          v-model="draft.scene"
+          class="pc-form"
+          :mode="formMode"
+          :draft="draft"
+        />
+      </section>
+      <section class="pc-section" data-section="members" tabindex="-1">
+        <h2 class="font-md m-b-24">
+          <span class="pc-section-index">3.</span>
+          {{ t("projectManagement.modal.steps.members") }}
+        </h2>
+        <ProjectMemberStep
+          ref="membersRef"
+          v-model="draft.members"
+          v-model:owner-user-id="draft.basic.ownerUserId"
+          class="pc-form"
+          :mode="formMode"
+          :draft="draft"
+        />
+      </section>
+      <section class="pc-section" data-section="data" tabindex="-1">
+        <h2 class="font-md m-b-24">
+          <span class="pc-section-index">4.</span>
+          {{ t("projectManagement.modal.steps.dataSource") }}
+        </h2>
+        <ProjectDataSourceStep
+          ref="dataRef"
+          v-model="draft.dataSource"
+          class="pc-form"
+          section="data"
+          :mode="formMode"
+          :draft="draft"
+        />
+      </section>
+      <section class="pc-section" data-section="iteration" tabindex="-1">
+        <h2 class="font-md m-b-24">
+          <span class="pc-section-index">5.</span>
+          {{ t("projectManagement.create.iteration") }}
+        </h2>
+        <ProjectDataSourceStep
+          ref="iterationRef"
+          v-model="draft.dataSource"
+          class="pc-form"
+          section="iteration"
+          :mode="formMode"
+          :draft="draft"
+        />
+      </section>
+    </div>
     <footer class="flex pc-actions">
       <a-button :disabled="confirming" @click="handleCancel">{{
         t("projectManagement.create.cancel")
@@ -183,31 +191,46 @@ onMounted(() => {
 
 <style scoped>
 .project-create-page {
-  width: 84%;
-  margin-inline: auto;
-  height: 100%;
+  box-sizing: border-box;
+  width: calc(100% - 48px);
+  height: calc(100% - 48px);
+  min-height: 0;
+  margin: 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--dm-bg-container);
+}
+.pc-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0 8px 24px 0;
+  padding-bottom: 24px;
 }
 .pc-section {
-  margin-bottom: 24px;
+  margin: 0;
   padding: 24px;
-  border: 1px solid var(--dm-border);
-  border-radius: 8px;
-  background: var(--dm-bg-container);
+  background: transparent;
   scroll-margin-top: 16px;
 }
 .pc-section h2 {
   color: var(--dm-text);
   font-weight: 600;
 }
+.pc-section-index {
+  margin-right: 4px;
+}
 .pc-section:focus-visible {
   outline: 2px solid var(--dm-primary);
 }
 .pc-actions {
+  flex: 0 0 auto;
   gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--dm-border);
+  background: var(--dm-bg-container);
 }
-/* 桌面按原型保留右侧留白；双列各占卡片约 27%，长文本和成员区域占 60%。 */
+/* 桌面保持表单内容左对齐；双列各占模块约 27%，长文本和成员区域占 60%。 */
 @media (width > 1200px) {
   .pc-section > .pc-form {
     width: 60%;
@@ -219,9 +242,6 @@ onMounted(() => {
   }
 }
 @media (width <= 640px) {
-  .project-create-page {
-    width: 100%;
-  }
   .pc-section {
     padding: 16px;
   }

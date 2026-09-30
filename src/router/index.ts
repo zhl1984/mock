@@ -61,6 +61,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/project-management/create/index.vue"),
         meta: {
           layout: "main",
+          contentClass: "",
           menu: false,
           permissionKeys: ["project-management"],
           requiresAuth: true,
