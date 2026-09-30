@@ -34,10 +34,12 @@ const {
   flowItems,
   getForm,
   handleFlowChange,
+  handleOwnerCheck,
   loadError,
   loadMemberContext,
   loading,
   ownerIds,
+  ownerTreeData,
   qualitySelectedCount,
   summaryLevels,
   treeData,
@@ -49,9 +51,12 @@ const {
   (value) => emit("update:ownerUserId", value),
 );
 
-/** 负责人使用原生树单选，状态层仅接受真实成员 ID。 */
-function handleOwnerSelect(keys: Array<string | number>): void {
-  ownerIds.value = keys;
+/** 勾选新成员时只回写当前节点，从而取消上一次勾选。 */
+function onOwnerCheck(
+  _keys: unknown,
+  info: { checked?: boolean; node: { key: string | number } },
+): void {
+  handleOwnerCheck(info.checked === true, info.node.key);
 }
 
 defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
@@ -100,12 +105,13 @@ defineExpose<ProjectStepExpose<ProjectMemberForm>>({ validate, getForm });
         />
         <a-tree
           v-else-if="!loading && activeFlow === 'owner'"
-          :selected-keys="ownerIds"
-          :tree-data="treeData"
+          :checked-keys="ownerIds"
+          :tree-data="ownerTreeData"
           :disabled="disabled"
-          selectable
+          checkable
+          check-strictly
           default-expand-all
-          @select="handleOwnerSelect"
+          @check="onOwnerCheck"
         />
         <a-tree
           v-else-if="!loading"

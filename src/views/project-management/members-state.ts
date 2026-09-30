@@ -15,6 +15,7 @@ import type {
 
 export interface MemberSelectTreeNode {
   children?: MemberSelectTreeNode[];
+  disableCheckbox?: boolean;
   key: number | string;
   selectable?: boolean;
   title: string;
@@ -39,6 +40,21 @@ export function toMemberSelectTree(
         ]
       : [];
   });
+}
+
+/** 负责人树只允许勾选成员；分组保留展示，但复选框禁用。 */
+export function toOwnerCheckTree(
+  nodes: readonly MemberSelectTreeNode[],
+): MemberSelectTreeNode[] {
+  return nodes.map((node) =>
+    node.children?.length
+      ? {
+          ...node,
+          disableCheckbox: true,
+          children: toOwnerCheckTree(node.children),
+        }
+      : node,
+  );
 }
 
 /** 复制数组，避免父级草稿与本地选择共享可变引用。 */
@@ -90,6 +106,7 @@ export function useProjectMembers(
   );
   // 所有环节共享真实全员树，角色过滤继续留给 Store 的其他调用方。
   const treeData = computed(() => toMemberSelectTree(memberStore.tree));
+  const ownerTreeData = computed(() => toOwnerCheckTree(treeData.value));
   // 当前成员集合决定提交有效性，不能仅凭数字类型接受外部回填的 ID。
   const validMemberIds = computed(
     () => new Set(memberStore.members.map((member) => member.id)),
@@ -305,6 +322,15 @@ export function useProjectMembers(
     }
   }
 
+  /**
+   * 负责人勾选在界面上是复选框，写入时仍只保留一个真实成员。
+   * 勾选新成员会替换上一次；取消勾选则清空。分组 key 在这里被丢弃。
+   */
+  function handleOwnerCheck(checked: boolean, key: string | number): void {
+    if (typeof key !== "number") return;
+    ownerIds.value = checked ? [key] : [];
+  }
+
   /** 阻止未就绪及缺人的提交，并切换至首个缺失环节。 */
   async function validate(): Promise<void> {
     validationAttempted.value = true;
@@ -348,10 +374,12 @@ export function useProjectMembers(
     flowItems,
     getForm,
     handleFlowChange,
+    handleOwnerCheck,
     loadError,
     loadMemberContext,
     loading,
     ownerIds,
+    ownerTreeData,
     qualitySelectedCount,
     summaryLevels,
     treeData,

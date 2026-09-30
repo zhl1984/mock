@@ -204,36 +204,60 @@ afterEach(() => {
 });
 
 describe("新建项目团队成员", () => {
-  it("默认负责人卡片单选真实成员，分组不可选且独立于标注人数", async () => {
+  it("默认负责人卡片勾选单选真实成员，分组不可勾选且独立于标注人数", async () => {
     const { props, state, updateOwner } = setup("create", undefined, "owner");
     expect(state.activeFlow.value).toBe("owner");
     state.ownerIds.value = [2];
     expect(updateOwner).not.toHaveBeenCalled();
     await flush();
     expect(state.flowItems.value[0]?.key).toBe("owner");
+    expect(state.ownerTreeData.value[0]).toMatchObject({
+      key: "group-1",
+      disableCheckbox: true,
+      selectable: false,
+    });
     const container = mountTree(() =>
       h(Tree, {
-        treeData: state.treeData.value,
-        selectedKeys: state.ownerIds.value,
+        treeData: state.ownerTreeData.value,
+        checkedKeys: state.ownerIds.value,
+        checkable: true,
+        checkStrictly: true,
+        selectable: false,
         defaultExpandAll: true,
-        "onUpdate:selectedKeys": (keys) => {
-          state.ownerIds.value = keys;
+        onCheck: (
+          _keys: unknown,
+          info: { checked?: boolean; node: { key: string | number } },
+        ) => {
+          state.handleOwnerCheck(info.checked === true, info.node.key);
         },
       }),
     );
     await flush();
     updateOwner.mockClear();
-    const nodes = container.querySelectorAll<HTMLElement>(
-      ".ant-tree-node-content-wrapper",
+    const checkboxes = container.querySelectorAll<HTMLElement>(
+      ".ant-tree-checkbox",
     );
-    expect(nodes).toHaveLength(4);
-    nodes[0]?.click();
+    expect(checkboxes).toHaveLength(4);
+    expect(checkboxes[0]?.classList.contains("ant-tree-checkbox-disabled")).toBe(
+      true,
+    );
+    checkboxes[0]?.click();
     await flush();
     expect(updateOwner).not.toHaveBeenCalled();
-    nodes[2]?.click();
+    checkboxes[2]?.click();
     await flush();
     expect(state.ownerIds.value).toEqual([2]);
     expect(props.draft.basic.ownerUserId).toBe(2);
+    checkboxes[3]?.click();
+    await flush();
+    expect(state.ownerIds.value).toEqual([3]);
+    expect(props.draft.basic.ownerUserId).toBe(3);
+    checkboxes[3]?.click();
+    await flush();
+    expect(state.ownerIds.value).toEqual([]);
+    expect(props.draft.basic.ownerUserId).toBeUndefined();
+    checkboxes[2]?.click();
+    await flush();
     expect(state.annotatorCount.value).toBe(0);
     expect(state.qualitySelectedCount.value).toBe(0);
     state.handleFlowChange("annotator");
