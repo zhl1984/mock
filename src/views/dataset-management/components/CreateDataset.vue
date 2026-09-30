@@ -148,10 +148,9 @@ const rules: Record<string, RuleObject[]> = {
           ? value[0]
           : undefined;
         const fileName = uploadFile?.originFileObj?.name ?? uploadFile?.name;
+        // 空值由必选规则统一提示，避免同一字段渲染两条相同错误。
         if (!fileName) {
-          return Promise.reject(
-            new Error(t("datasetManagement.create.validation.file")),
-          );
+          return Promise.resolve();
         }
         if (
           !isDatasetFileExtensionAllowed(fileName, allowedFileExtensions.value)
