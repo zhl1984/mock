@@ -279,13 +279,12 @@ onMounted(() => void loadEditor());
       <a-button
         :disabled="!permissionsReady"
         :loading="submitting"
-        size="large"
         type="primary"
         @click="handleSubmit"
       >
         {{ t(submitKey) }}
       </a-button>
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
+      <a-button :disabled="submitting" @click="handleCancel">
         {{ t("roleManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
@@ -401,10 +400,6 @@ onMounted(() => void loadEditor());
   padding: 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
-}
-
-.re-footer :deep(.ant-btn) {
-  min-width: 128px;
 }
 
 @media (width <= 900px) {
