@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, type FormInstance } from "ant-design-vue";
 import {
   DeleteOutlined,
-  ApiOutlined,
   PlusOutlined,
   RightOutlined,
 } from "@ant-design/icons-vue";
@@ -35,14 +34,6 @@ export interface ConnectModelForm {
   supportsIteration: boolean;
 }
 
-const props = withDefaults(
-  defineProps<{ open: boolean; submitting?: boolean }>(),
-  { submitting: false },
-);
-const emit = defineEmits<{
-  (event: "update:open", value: boolean): void;
-  (event: "submit", value: ConnectModelForm): void;
-}>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive<ConnectModelForm>({
@@ -58,11 +49,6 @@ const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
-const modalBodyStyle = {
-  maxHeight: "calc(100vh - 220px)",
-  overflowY: "auto",
-  paddingRight: "8px",
-} as const;
 
 /** 将标签接口节点转换为 Ant Design 树结构，仅标签节点允许选择。 */
 function mapLabelTreeNode(node: BackendLabelTreeNode): LabelTreeNode {
@@ -98,23 +84,10 @@ async function loadLabelTree(): Promise<void> {
   }
 }
 
-/** 每次打开弹窗重置为一行空标签，避免残留上次编辑内容。 */
-function handleOpenChange(open: boolean): void {
-  if (open) {
-    Object.assign(form, {
-      name: "",
-      purpose: "",
-      endpoint: "",
-      apiKey: "",
-      supportsIteration: false,
-      labels: [{ code: "", related: "" }],
-    });
-    void loadLabelTree();
-  }
-  expandedLabelIndex.value = null;
-}
-
-watch(() => props.open, handleOpenChange);
+/** 进入页面时加载可选标签，表单以空白草稿开始。 */
+onMounted(() => {
+  void loadLabelTree();
+});
 
 /** 新增一行模型输出标签配置。 */
 function handleAddLabel(): void {
@@ -155,45 +128,20 @@ function handleSelectLabel(
   expandedLabelIndex.value = null;
 }
 
-/** 校验模型接入表单并发出提交事件。 */
-async function handleSubmit(): Promise<void> {
+/** 校验通过后返回表单副本，供页面提交接入请求。 */
+async function submit(): Promise<ConnectModelForm> {
   await formRef.value?.validate();
-  emit("submit", {
+  return {
     ...form,
     labels: form.labels.map((label) => ({ ...label })),
-  });
+  };
 }
-function handleCancel(): void {
-  emit("update:open", false);
-}
+
+defineExpose({ submit });
 </script>
 
 <template>
-  <a-modal
-    :open="props.open"
-    :confirm-loading="props.submitting"
-    width="800px"
-    centered
-    destroy-on-close
-    class="connect-model-modal"
-    :body-style="modalBodyStyle"
-    @update:open="handleOpenChange"
-    @ok="handleSubmit"
-    @cancel="handleCancel"
-  >
-    <template #title>
-      <div class="modal-heading">
-        <span class="modal-heading__icon"><ApiOutlined /></span>
-        <div class="modal-heading__copy">
-          <div class="modal-heading__title">
-            {{ t("modelConfig.connectModal.title") }}
-          </div>
-          <div class="modal-heading__description">
-            {{ t("modelConfig.connectModal.description") }}
-          </div>
-        </div>
-      </div>
-    </template>
+  <div class="connect-model-form">
     <a-form ref="formRef" :model="form" layout="vertical" class="connect-form">
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
@@ -343,39 +291,10 @@ function handleCancel(): void {
         </div>
       </div>
     </a-form>
-    <template #footer>
-      <div class="modal-footer">
-        <a-button size="large" @click="handleCancel">{{
-          t("modelConfig.connectModal.cancel")
-        }}</a-button>
-        <a-button
-          type="primary"
-          size="large"
-          :loading="props.submitting"
-          @click="handleSubmit"
-          >{{ t("modelConfig.connectModal.submit") }}</a-button
-        >
-      </div>
-    </template>
-  </a-modal>
+  </div>
 </template>
 
 <style scoped lang="less">
-:deep(.ant-modal-body) {
-  max-height: calc(100vh - 220px);
-  overflow-y: auto;
-  padding: 0 24px 20px;
-}
-:deep(.ant-modal-header) {
-  padding: 22px 24px 16px;
-}
-:deep(.ant-modal-content) {
-  overflow: hidden;
-  border-radius: 12px;
-}
-:deep(.ant-modal-footer) {
-  padding: 14px 24px 20px;
-}
 :deep(.ant-form-item-label) {
   padding: 0 0 7px;
 }
@@ -389,44 +308,6 @@ function handleCancel(): void {
 :deep(.ant-form-item-required::before) {
   color: var(--dm-error) !important;
   font-size: 14px;
-}
-.modal-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.modal-heading__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  color: var(--dm-link);
-  background: var(--dm-primary-bg);
-  font-size: 18px;
-  flex: 0 0 auto;
-}
-.modal-heading__copy {
-  min-width: 0;
-}
-.modal-heading__title {
-  color: var(--dm-text);
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-}
-.modal-heading__description {
-  margin-top: 4px;
-  color: var(--dm-text-2);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 400;
-}
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 .connect-form {
   display: grid;

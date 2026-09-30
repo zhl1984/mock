@@ -1060,6 +1060,10 @@
       labelTreeFailed: "关联标签加载失败",
     },
     connectModel: "接入模型",
+    pages: {
+      back: "返回",
+      detail: "模型详情",
+    },
     connectModal: {
       title: "接入模型",
       description:
@@ -1097,7 +1101,7 @@
       title: "编辑模型",
       description:
         "编辑模型时仅可修改模型用途、API 密钥和自迭代配置，已保存的模型输出标签不可直接修改，但可继续新增标签。",
-      viewTitle: "查看模型",
+      viewTitle: "模型详情",
       viewDescription:
         "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
       save: "保存修改",

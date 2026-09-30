@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import {
-  EditOutlined,
   DeleteOutlined,
   PlusOutlined,
   RightOutlined,
@@ -41,13 +40,7 @@ export interface EditModelForm {
 
 const props = defineProps<{
   model: ModelRecord | null;
-  open: boolean;
-  submitting?: boolean;
   readonly?: boolean;
-}>();
-const emit = defineEmits<{
-  (event: "update:open", value: boolean): void;
-  (event: "submit", value: EditModelForm): void;
 }>();
 const { t } = useI18n();
 const form = reactive<EditModelForm>({
@@ -58,24 +51,11 @@ const form = reactive<EditModelForm>({
   purpose: "",
   supportsIteration: false,
 });
-const modalBodyStyle = {
-  maxHeight: "calc(100vh - 220px)",
-  overflowY: "auto",
-  paddingRight: "8px",
-} as const;
 const expandedLabelIndex = ref<number | null>(null);
 const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
-const modalTitle = computed(() =>
-  props.readonly ? t("modelConfig.editModal.viewTitle") : t("modelConfig.editModal.title"),
-);
-const modalDescription = computed(() =>
-  props.readonly
-    ? t("modelConfig.editModal.viewDescription")
-    : t("modelConfig.editModal.description"),
-);
 
 function mapLabelTreeNode(node: BackendLabelTreeNode): LabelTreeNode {
   return {
@@ -109,28 +89,32 @@ async function loadLabelTree(): Promise<void> {
   }
 }
 
-/** 打开弹窗时根据模型卡片数据初始化表单，API 密钥始终保持空白。 */
-function handleOpenChange(open: boolean): void {
-  if (open && props.model) {
-    Object.assign(form, {
-      apiKey: props.model.apiKey,
-      endpoint: props.model.endpoint,
-      labels: props.model.labels.map((label) => ({
-        code: label.outputLabelName,
-        locked: true,
-        platformLabelId: label.platformLabelId,
-        related: label.platformLabelName,
-      })),
-      name: props.model.name,
-      purpose: props.model.description,
-      supportsIteration: props.model.selfIterationEnabled,
-    });
-    expandedLabelIndex.value = null;
-    void loadLabelTree();
-  }
+/** 根据模型详情初始化表单，并加载可选的关联标签。 */
+function applyModel(model: ModelRecord): void {
+  Object.assign(form, {
+    apiKey: model.apiKey,
+    endpoint: model.endpoint,
+    labels: model.labels.map((label) => ({
+      code: label.outputLabelName,
+      locked: true,
+      platformLabelId: label.platformLabelId,
+      related: label.platformLabelName,
+    })),
+    name: model.name,
+    purpose: model.description,
+    supportsIteration: model.selfIterationEnabled,
+  });
+  expandedLabelIndex.value = null;
+  void loadLabelTree();
 }
 
-watch(() => props.open, handleOpenChange);
+watch(
+  () => props.model,
+  (model) => {
+    if (model) applyModel(model);
+  },
+  { immediate: true },
+);
 
 /** 新增一行允许填写编码的模型输出标签。 */
 function handleAddLabel(): void {
@@ -168,45 +152,19 @@ function handleSelectLabel(
   expandedLabelIndex.value = null;
 }
 
-/** 提交表单副本，避免父组件持有可被继续修改的响应式对象。 */
-function handleSubmit(): void {
-  emit("submit", {
+/** 返回表单副本，避免页面持有可被继续修改的响应式对象。 */
+function submit(): EditModelForm {
+  return {
     ...form,
     labels: form.labels.map((label) => ({ ...label })),
-  });
+  };
 }
 
-/** 关闭弹窗且不提交本次修改。 */
-function handleCancel(): void {
-  emit("update:open", false);
-}
+defineExpose({ submit });
 </script>
 
 <template>
-  <a-modal
-    :open="props.open"
-    :confirm-loading="props.submitting"
-    :body-style="modalBodyStyle"
-    width="800px"
-    centered
-    destroy-on-close
-    @update:open="handleOpenChange"
-    @ok="handleSubmit"
-    @cancel="handleCancel"
-  >
-    <template #title>
-      <div class="modal-heading">
-        <span class="modal-heading__icon"><EditOutlined /></span>
-        <div class="modal-heading__copy">
-          <div class="modal-heading__title">
-            {{ modalTitle }}
-          </div>
-          <div class="modal-heading__description">
-            {{ modalDescription }}
-          </div>
-        </div>
-      </div>
-    </template>
+  <div class="edit-model-form">
     <a-form :model="form" layout="vertical" class="edit-form">
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
@@ -353,40 +311,10 @@ function handleCancel(): void {
         </div>
       </div>
     </a-form>
-    <template #footer>
-      <div class="modal-footer">
-        <a-button size="large" @click="handleCancel">{{
-          t("modelConfig.connectModal.cancel")
-        }}</a-button>
-        <a-button
-          v-if="!props.readonly"
-          type="primary"
-          size="large"
-          :loading="props.submitting"
-          @click="handleSubmit"
-          >{{ t("modelConfig.editModal.save") }}</a-button
-        >
-      </div>
-    </template>
-  </a-modal>
+  </div>
 </template>
 
 <style scoped lang="less">
-:deep(.ant-modal-header) {
-  padding: 22px 24px 16px;
-}
-:deep(.ant-modal-content) {
-  overflow: hidden;
-  border-radius: 12px;
-}
-:deep(.ant-modal-body) {
-  max-height: calc(100vh - 220px);
-  overflow-y: auto;
-  padding: 0 24px 20px;
-}
-:deep(.ant-modal-footer) {
-  padding: 14px 24px 20px;
-}
 :deep(.ant-form-item-label) {
   padding: 0 0 7px;
 }
@@ -400,44 +328,6 @@ function handleCancel(): void {
 :deep(.ant-form-item-required::before) {
   color: var(--dm-error) !important;
   font-size: 14px;
-}
-.modal-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.modal-heading__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  color: var(--dm-link);
-  background: var(--dm-primary-bg);
-  font-size: 18px;
-  flex: 0 0 auto;
-}
-.modal-heading__copy {
-  min-width: 0;
-}
-.modal-heading__title {
-  color: var(--dm-text);
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-}
-.modal-heading__description {
-  margin-top: 4px;
-  color: var(--dm-text-2);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 400;
-}
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 .edit-form {
   display: grid;

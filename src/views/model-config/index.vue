@@ -1,31 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
-import ConnectModelModal from "./components/ConnectModelModal.vue";
-import EditModelModal from "./components/EditModelModal.vue";
 import type { ModelRecord } from "@/views/model-config/types";
 import type { DmTableQuery } from "@/components/Table/types";
-import type { ConnectModelForm } from "./components/ConnectModelModal.vue";
-import type { EditModelForm } from "./components/EditModelModal.vue";
-import {
-  createModelConfigApi,
-  deleteModelConfigApi,
-  getModelConfigDetailApi,
-  getModelConfigPageApi,
-  updateModelConfigApi,
-  type ModelConfigRecord,
-} from "@/api/model-config";
+import { deleteModelConfigApi, getModelConfigPageApi } from "@/api/model-config";
+import { mapModelRecord } from "./record";
 
 const { t } = useI18n();
-const connectModalOpen = ref(false);
-const editModalOpen = ref(false);
-const viewModelReadonly = ref(false);
-const editingModel = ref<ModelRecord | null>(null);
+const route = useRoute();
+const router = useRouter();
+/** 接入、详情和编辑作为列表子路由，保留列表实例以恢复原查询状态。 */
+const isFormPage = computed(() => route.name !== "model-config");
 const modelRecords = ref<ModelRecord[]>([]);
 const loading = ref(false);
-const submitting = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
@@ -33,47 +23,6 @@ const searchInput = ref("");
 const keyword = ref("");
 const selectedSelfIterationEnabled = ref<boolean>();
 const accessTimeSortOrder = ref<"ascend" | "descend">();
-
-/** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
-function formatModelAccessTime(value: string | null | undefined): string {
-  if (!value) return "--";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
-  const second = String(date.getSeconds()).padStart(2, "0");
-
-  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
-}
-
-/** 将模型接口记录转换为卡片及编辑弹窗共用的展示结构。 */
-function mapModelRecord(model: ModelConfigRecord): ModelRecord {
-  return {
-    apiKey: model.apiKey ?? "",
-    confidence: model.accuracy === null ? "-" : String(model.accuracy),
-    description: model.modelDesc ?? "-",
-    endpoint: model.apiEndpoint,
-    key: model.modelId,
-    labels: model.labels.map((label) => ({
-      outputLabelName: label.outputLabelName,
-      platformLabelId: label.platformLabelId,
-      platformLabelName: label.platformLabelName ?? "-",
-    })),
-    name: model.modelName,
-    protocol:
-      model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
-    selfIterationEnabled: model.selfIterationEnabled,
-    selfIterationSupported: model.selfIterationSupported,
-    status: model.selfIterationEnabled ? "ready" : "notReady",
-    updatedAt: formatModelAccessTime(model.createdAt),
-    version: model.versionNo,
-  };
-}
 
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
 async function loadModels(): Promise<void> {
@@ -124,105 +73,46 @@ function handleSearchModel(value: string): void {
 function handleSearchInput(value: string): void {
   searchInput.value = value;
 }
-onMounted(loadModels);
-
-/** 创建模型，成功后关闭弹窗并回到第一页刷新列表。 */
-async function handleSubmitModel(form: ConnectModelForm): Promise<void> {
-  submitting.value = true;
-  try {
-    await createModelConfigApi({
-      apiEndpoint: form.endpoint,
-      apiKey: form.apiKey,
-      apiProtocol: "HTTP_JSON",
-      labels: form.labels.flatMap((label) =>
-        label.code.trim() && label.relatedKey
-          ? [
-              {
-                outputLabelName: label.code.trim(),
-                platformLabelId: label.relatedKey,
-              },
-            ]
-          : [],
-      ),
-      modelDesc: form.purpose,
-      modelName: form.name,
-      selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: true,
-    });
-    connectModalOpen.value = false;
-    pageNo.value = 1;
-    await loadModels();
-    message.success(t("modelConfig.feedback.created"));
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.operationFailed"),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 进入接入模型页；列表保留挂载，返回时无需重建查询控件。 */
+function handleCreateModel(): void {
+  void router.push({ name: "model-config-connect" });
 }
 
-/** 查询最新模型详情后打开编辑弹窗，避免使用列表中的省略字段。 */
-async function handleEditModel(model: ModelRecord): Promise<void> {
-  viewModelReadonly.value = false;
-  try {
-    editingModel.value = mapModelRecord(
-      await getModelConfigDetailApi(model.key),
-    );
-    editModalOpen.value = true;
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.operationFailed"),
-    );
-  }
+/** 进入模型详情页，由子页面查询最新详情。 */
+function handleViewModel(model: ModelRecord): void {
+  void router.push({
+    name: "model-config-detail",
+    params: { id: model.key },
+  });
 }
 
-/** 查看模型详情时复用编辑弹窗，但切换为完全只读模式。 */
-async function handleViewModel(model: ModelRecord): Promise<void> {
-  viewModelReadonly.value = true;
-  await handleEditModel(model);
-  viewModelReadonly.value = true;
+/** 进入编辑模型页，由子页面查询最新详情。 */
+function handleEditModel(model: ModelRecord): void {
+  void router.push({
+    name: "model-config-edit",
+    params: { id: model.key },
+  });
 }
 
-/** 更新当前模型并刷新接口列表。 */
-async function handleSaveModel(form: EditModelForm): Promise<void> {
-  if (!editingModel.value) return;
-  submitting.value = true;
-  try {
-    await updateModelConfigApi(editingModel.value.key, {
-      apiKey: form.apiKey,
-      labels: form.labels.flatMap((label) =>
-        label.code.trim() && label.platformLabelId
-          ? [
-              {
-                outputLabelName: label.code.trim(),
-                platformLabelId: label.platformLabelId,
-              },
-            ]
-          : [],
-      ),
-      modelDesc: form.purpose,
-      selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: editingModel.value.selfIterationSupported,
-    });
-    editModalOpen.value = false;
-    editingModel.value = null;
-    await loadModels();
-    message.success(t("modelConfig.feedback.updated"));
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelConfig.feedback.operationFailed"),
-    );
-  } finally {
-    submitting.value = false;
-  }
-}
+/** 首次直达子页面不请求隐藏列表，返回列表时再刷新真实数据。 */
+onMounted(() => {
+  if (!isFormPage.value) void loadModels();
+});
+/** 子路由退出时刷新数据；新建成功后回到第一页，其余条件继续保留。 */
+watch(
+  () => route.name,
+  (name, previousName) => {
+    if (
+      name !== "model-config" ||
+      !previousName ||
+      previousName === "model-config"
+    ) {
+      return;
+    }
+    if (previousName === "model-config-connect") pageNo.value = 1;
+    void loadModels();
+  },
+);
 
 /** 删除模型后修正空页并重新加载当前页。 */
 async function handleDeleteModel(model: ModelRecord): Promise<void> {
@@ -266,42 +156,37 @@ function handleTableQuery(query: DmTableQuery): void {
 </script>
 
 <template>
-  <div class="model-config-page">
-    <!-- 页面头部只承载模型配置的定位说明和主操作入口。 -->
-
-    <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
-    <!-- <GpuComputeResources /> -->
-    <ModelListPanel
-      :models="modelRecords"
-      :loading="loading"
-      :page-no="pageNo"
-      :page-size="pageSize"
-      :search-value="searchInput"
-      :total="total"
-      @edit="handleEditModel"
-      @view="handleViewModel"
-      @create="connectModalOpen = true"
-      @delete="handleDeleteModel"
-      @query-change="handleTableQuery"
-      @search="handleSearchModel"
-      @update:search-value="handleSearchInput"
-    />
-    <ConnectModelModal
-      v-model:open="connectModalOpen"
-      :submitting="submitting"
-      @submit="handleSubmitModel"
-    />
-    <EditModelModal
-      v-model:open="editModalOpen"
-      :model="editingModel"
-      :readonly="viewModelReadonly"
-      :submitting="submitting"
-      @submit="handleSaveModel"
-    />
+  <div class="model-config-route">
+    <div v-show="!isFormPage" class="model-config-page">
+      <!-- GPU 资源区作为独立职责组件，后续可单独接入调度接口。 -->
+      <!-- <GpuComputeResources /> -->
+      <ModelListPanel
+        :models="modelRecords"
+        :loading="loading"
+        :page-no="pageNo"
+        :page-size="pageSize"
+        :search-value="searchInput"
+        :total="total"
+        @edit="handleEditModel"
+        @view="handleViewModel"
+        @create="handleCreateModel"
+        @delete="handleDeleteModel"
+        @query-change="handleTableQuery"
+        @search="handleSearchModel"
+        @update:search-value="handleSearchInput"
+      />
+    </div>
+    <router-view />
   </div>
 </template>
 
 <style scoped lang="less">
+.model-config-route {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
 /* 页面纵向编排与主布局的 24px 内容边距配合。 */
 .model-config-page {
   display: flex;

@@ -208,6 +208,48 @@ const businessRoutes: RouteRecordRaw[] = [
     path: "/model-config",
     name: "model-config",
     component: modelConfigComponent,
+    // 接入、详情和编辑作为列表子路由，返回时保留列表查询状态。
+    children: [
+      {
+        path: "connect",
+        name: "model-config-connect",
+        component: () => import("@/views/model-config/AddModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.connectModal.title",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "model-config-edit",
+        component: () => import("@/views/model-config/EditModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.editModal.title",
+        },
+      },
+      {
+        path: ":id",
+        name: "model-config-detail",
+        component: () => import("@/views/model-config/EditModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.pages.detail",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
