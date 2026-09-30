@@ -1,31 +1,30 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
+import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 
 import { message, Modal } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
 import {
-  createQualityPlanApi,
   deleteQualityPlanApi,
   getQualityPlanErrorMessage,
-  getQualityPlanDetailApi,
   getQualityPlanListApi,
   QUALITY_PLAN_DEFAULT_PAGE,
   QUALITY_PLAN_DEFAULT_PAGE_SIZE,
-  updateQualityPlanApi,
-  type QualityPlan,
-  type QualityPlanInput,
   type QualityPlanListItem,
 } from "@/api/quality-plan";
 import { useQualityPlanStore } from "@/stores/quality-plan";
-import QualityPlanModal from "./components/QualityPlanModal.vue";
-
-type QualityPlanModalMode = "create" | "view" | "edit";
 
 const { t } = useI18n();
 const qualityPlanStore = useQualityPlanStore();
+const route = useRoute();
+const router = useRouter();
+const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
+/** 子页期间只隐藏列表，保留表格自身的筛选、分页和滚动实例。 */
+const isFormPage = computed(() => route.name !== "quality-plan");
 
 const qualityPlans = ref<QualityPlanListItem[]>([]);
 const searchInput = ref("");
@@ -36,14 +35,10 @@ const total = ref(0);
 const loading = ref(false);
 const loadFailed = ref(false);
 const loadErrorMessage = ref("");
-const modalOpen = ref(false);
-const modalMode = ref<QualityPlanModalMode>("create");
-const modalPlan = ref<QualityPlan | null>(null);
-const detailLoading = ref(false);
-const submitting = ref(false);
 const deletingPlanId = ref<number | null>(null);
 const levelFilter = ref<LevelFilter>();
 let latestRequestId = 0;
+let listInitialized = false;
 
 type LevelFilter = {
   min?: number;
@@ -133,6 +128,7 @@ async function refreshQualityPlanStore(): Promise<void> {
 
 /** 查询当前关键词和页码对应的质量方案，并忽略已过期请求的结果。 */
 async function loadQualityPlans() {
+  listInitialized = true;
   const requestId = ++latestRequestId;
   loading.value = true;
   loadFailed.value = false;
@@ -250,63 +246,21 @@ function formatPaginationTotal(totalCount: number, range: [number, number]) {
   });
 }
 
-/** 打开新建弹窗，表单由弹窗组件生成默认层级。 */
+/** 进入新建子页，由共用表单初始化默认层级。 */
 function handleCreate() {
-  modalMode.value = "create";
-  modalPlan.value = null;
-  modalOpen.value = true;
+  void router.push({ name: "quality-plan-create" });
 }
 
-/** 加载详情后打开查看或编辑弹窗，避免先展示旧方案内容。 */
-async function handleOpenPlan(
-  plan: QualityPlanListItem,
-  mode: Exclude<QualityPlanModalMode, "create">,
-) {
-  modalMode.value = mode;
-  modalPlan.value = null;
-  modalOpen.value = true;
-  detailLoading.value = true;
-
-  try {
-    modalPlan.value = await getQualityPlanDetailApi(plan.id);
-  } catch (error) {
-    modalOpen.value = false;
-    message.error(
-      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.detailFailed")),
-    );
-  } finally {
-    detailLoading.value = false;
-  }
+/** 列表只传路由 ID，子页独立加载详情以支持刷新与直达。 */
+function handleOpenPlan(plan: QualityPlanListItem, mode: "view" | "edit") {
+  void router.push({ name: `quality-plan-${mode}`, params: { id: plan.id } });
 }
 
-/** 接收弹窗表单并调用对应的创建或更新真实 API。 */
-async function handlePlanSubmit(input: QualityPlanInput) {
-  if (submitting.value) {
-    return;
-  }
-
-  submitting.value = true;
-
-  try {
-    if (modalMode.value === "edit" && modalPlan.value) {
-      await updateQualityPlanApi(modalPlan.value.id, input);
-      message.success(t("qualityPlan.feedback.updateSuccess"));
-    } else {
-      await createQualityPlanApi(input);
-      currentPage.value = QUALITY_PLAN_DEFAULT_PAGE;
-      message.success(t("qualityPlan.feedback.createSuccess"));
-    }
-
-    modalOpen.value = false;
-    await loadQualityPlans();
-    await refreshQualityPlanStore();
-  } catch (error) {
-    message.error(
-      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.submitFailed")),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 保存成功才刷新；新建回第一页，修改继续停留在原查询页。 */
+async function handlePlanSaved(mode: "create" | "edit"): Promise<void> {
+  if (mode === "create") currentPage.value = QUALITY_PLAN_DEFAULT_PAGE;
+  await loadQualityPlans();
+  await refreshQualityPlanStore();
 }
 
 /** 删除方案前二次确认，并在删除当前页最后一条时回退上一页。 */
@@ -347,14 +301,46 @@ function handleDelete(plan: QualityPlanListItem) {
   });
 }
 
-onMounted(() => {
-  void loadQualityPlans();
+/** 在布局路由监听之后恢复完整面包屑；直达子页不请求隐藏列表。 */
+watch(
+  () => route.fullPath,
+  () => {
+    // 离开本模块后的路由变化不应覆盖其他页面的面包屑。
+    if (!route.matched.some((record) => record.name === "quality-plan")) return;
+    setLayoutPath?.(() => {
+      const paths = [
+        {
+          path: "/scenario-config",
+          title: t("navigation.menus.scenarioConfig"),
+        },
+        { path: "/quality-plan", title: t("navigation.menus.qualityPlan") },
+      ];
+      if (isFormPage.value) {
+        paths.push({
+          path: route.fullPath,
+          title: t(route.meta.titleKey ?? ""),
+        });
+      }
+      return paths;
+    });
+    if (!isFormPage.value && !listInitialized) void loadQualityPlans();
+  },
+  { immediate: true, flush: "post" },
+);
+
+/** 离开整个模块后使未完成的列表请求失效，避免更新已卸载实例。 */
+onBeforeUnmount(() => {
+  latestRequestId += 1;
 });
 </script>
 
 <template>
   <main class="quality-plan-page">
-    <a-card class="quality-plan-data-card" :bordered="false">
+    <a-card
+      v-show="!isFormPage"
+      class="quality-plan-data-card"
+      :bordered="false"
+    >
       <a-result
         v-if="loadFailed"
         status="error"
@@ -434,20 +420,16 @@ onMounted(() => {
       </template>
     </a-card>
 
-    <QualityPlanModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :plan="modalPlan"
-      :detail-loading="detailLoading"
-      :submitting="submitting"
-      @submit="handlePlanSubmit"
-    />
+    <router-view @saved="handlePlanSaved" />
   </main>
 </template>
 
 <style scoped lang="less">
 .quality-plan-page {
+  width: 100%;
   height: 100%;
+  min-height: 0;
+  display: flow-root;
   color: var(--dm-text);
 }
 

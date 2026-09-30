@@ -1268,6 +1268,7 @@
     },
     form: {
       name: "质量方案名称",
+      basicTitle: "基础配置",
       namePlaceholder: "请输入质量方案名称",
       description: "质量方案描述",
       descriptionPlaceholder: "请输入质量方案描述",

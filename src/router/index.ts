@@ -254,6 +254,51 @@ const businessRoutes: RouteRecordRaw[] = [
     path: "/quality-plan",
     name: "quality-plan",
     component: () => import("@/views/quality-plan/index.vue"),
+    // 共用表单子页随列表一起授权注册，父列表保留查询和分页状态。
+    children: [
+      {
+        path: "create",
+        name: "quality-plan-create",
+        component: () => import("@/views/quality-plan/form/index.vue"),
+        props: { mode: "create" },
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["quality-plan"],
+          requiresAuth: true,
+          titleKey: "qualityPlan.modal.createTitle",
+        },
+      },
+      {
+        path: ":id",
+        name: "quality-plan-view",
+        component: () => import("@/views/quality-plan/form/index.vue"),
+        props: { mode: "view" },
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["quality-plan"],
+          requiresAuth: true,
+          titleKey: "qualityPlan.modal.viewTitle",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "quality-plan-edit",
+        component: () => import("@/views/quality-plan/form/index.vue"),
+        props: { mode: "edit" },
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["quality-plan"],
+          requiresAuth: true,
+          titleKey: "qualityPlan.modal.editTitle",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
