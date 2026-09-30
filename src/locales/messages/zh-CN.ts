@@ -301,7 +301,7 @@
         format: "请选择导入格式",
         file: "请选择数据文件",
         fileFormat: "请选择 {formats} 格式的文件",
-        fileSize: "单个压缩包大小不能超过 5 GB",
+        fileSize: "文件大小超过 5GB，请选择 5GB 以内的压缩包",
       },
       actions: {
         cancel: "取消",
