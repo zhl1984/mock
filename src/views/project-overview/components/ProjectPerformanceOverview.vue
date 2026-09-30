@@ -53,6 +53,8 @@ const annotationExportUnits: Record<string, string> = {
   repairDuration: "h",
   repairEfficiency: "样本/小时",
   repairAverageDuration: "m",
+  passRate: "%",
+  accuracy: "%",
 };
 
 const qualityExportUnits: Record<string, string> = {
@@ -62,8 +64,6 @@ const qualityExportUnits: Record<string, string> = {
   repairDuration: "h",
   repairAverageDuration: "m",
   repairEfficiency: "样本/小时",
-  passRate: "%",
-  accuracy: "%",
 };
 
 /** 从列表列定义生成导出列，确保中文字段名称和显示顺序保持一致。 */
@@ -123,6 +123,10 @@ const annotationRows: PerformanceRow[] = [
     repairDuration: "5.2h",
     repairEfficiency: "8.1样本/小时",
     repairAverageDuration: "7.4m",
+    inspectedSampleCount: 401,
+    qualityPassedCount: 353,
+    passRate: "88.0%",
+    accuracy: "94.6%",
   },
   {
     member: "李娜",
@@ -138,6 +142,10 @@ const annotationRows: PerformanceRow[] = [
     repairDuration: "4.6h",
     repairEfficiency: "8.3样本/小时",
     repairAverageDuration: "7.3m",
+    inspectedSampleCount: 358,
+    qualityPassedCount: 319,
+    passRate: "89.1%",
+    accuracy: "95.2%",
   },
   {
     member: "王强",
@@ -153,6 +161,10 @@ const annotationRows: PerformanceRow[] = [
     repairDuration: "4.1h",
     repairEfficiency: "7.6样本/小时",
     repairAverageDuration: "7.9m",
+    inspectedSampleCount: 321,
+    qualityPassedCount: 281,
+    passRate: "87.5%",
+    accuracy: "93.9%",
   },
 ];
 
@@ -175,8 +187,6 @@ const qualityRows: PerformanceRow[] = [
     repairDuration: "3.8h",
     repairAverageDuration: "6.3m",
     repairEfficiency: "9.5样本/小时",
-    passRate: "87.7%",
-    accuracy: "94.2%",
   },
   {
     member: "陈晨",
@@ -196,8 +206,6 @@ const qualityRows: PerformanceRow[] = [
     repairDuration: "3.1h",
     repairAverageDuration: "6.4m",
     repairEfficiency: "9.4样本/小时",
-    passRate: "88.8%",
-    accuracy: "95.1%",
   },
   {
     member: "刘洋",
@@ -217,8 +225,6 @@ const qualityRows: PerformanceRow[] = [
     repairDuration: "2.8h",
     repairAverageDuration: "6.7m",
     repairEfficiency: "8.9样本/小时",
-    passRate: "87.8%",
-    accuracy: "93.8%",
   },
 ];
 
@@ -282,6 +288,26 @@ const annotationColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
     "返修平均时长",
     "repairAverageDuration",
     "驳回后修改样本的平均时长。",
+  ),
+  createPerformanceColumn(
+    "被质检样本数",
+    "inspectedSampleCount",
+    "标注提交后，被质检的样本数量。",
+  ),
+  createPerformanceColumn(
+    "质检通过样本数",
+    "qualityPassedCount",
+    "质检通过的样本数量。",
+  ),
+  createPerformanceColumn(
+    "样本通过率",
+    "passRate",
+    "质检通过样本的比例，质检通过样本数 / 被质检样本数。",
+  ),
+  createPerformanceColumn(
+    "结果准确率",
+    "accuracy",
+    "被质检样本中标注结果准确的比例，正确结果 /（正确结果 + 错误结果 + 漏标）。",
   ),
 ]);
 
@@ -361,16 +387,6 @@ const qualityColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
     "复审效率",
     "repairEfficiency",
     "复审题目的效率，n题/小时。",
-  ),
-  createPerformanceColumn(
-    "题目通过率",
-    "passRate",
-    "质检通过题目的比例，质检通过题目数 / 被质检题目数。",
-  ),
-  createPerformanceColumn(
-    "结果准确率",
-    "accuracy",
-    "正确结果 /（正确结果 + 错误结果 + 漏标）。",
   ),
 ]);
 
