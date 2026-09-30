@@ -209,15 +209,10 @@ onMounted(() => void loadEditor());
     </div>
 
     <footer class="ge-footer">
-      <a-button
-        :loading="submitting"
-        size="large"
-        type="primary"
-        @click="handleSubmit"
-      >
+      <a-button :loading="submitting" type="primary" @click="handleSubmit">
         {{ t(submitKey) }}
       </a-button>
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
+      <a-button :disabled="submitting" @click="handleCancel">
         {{ t("groupManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
@@ -267,10 +262,6 @@ onMounted(() => void loadEditor());
   padding: 20px;
   border-top: 1px solid var(--dm-border-secondary);
   background: var(--dm-bg-container);
-}
-
-.ge-footer :deep(.ant-btn) {
-  min-width: 128px;
 }
 
 @media (width <= 900px) {

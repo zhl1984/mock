@@ -618,7 +618,7 @@
     modal: {
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
-      actions: { cancel: "取消", save: "保存规则" },
+      actions: { back: "返回", cancel: "取消", save: "保存规则" },
       fields: { name: "规则名称", type: "规则类型", description: "规则描述" },
       placeholders: {
         name: "例如：实性模糊结节分级约束",
@@ -1060,6 +1060,10 @@
       labelTreeFailed: "关联标签加载失败",
     },
     connectModel: "接入模型",
+    pages: {
+      back: "返回",
+      detail: "模型详情",
+    },
     connectModal: {
       title: "接入模型",
       description:
@@ -1097,7 +1101,7 @@
       title: "编辑模型",
       description:
         "编辑模型时仅可修改模型用途、API 密钥和自迭代配置，已保存的模型输出标签不可直接修改，但可继续新增标签。",
-      viewTitle: "查看模型",
+      viewTitle: "模型详情",
       viewDescription:
         "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
       save: "保存修改",
@@ -1205,10 +1209,12 @@
       memberCreate: "新增成员",
       memberEdit: "编辑成员",
       ruleCreate: "新建可信规则",
-      ruleView: "查看可信规则",
+      ruleView: "可信规则详情",
       ruleEdit: "编辑可信规则",
       scenarioCreate: "新增场景",
+      scenarioView: "场景详情",
       scenarioEdit: "编辑场景",
+      scenarioCopy: "复制场景",
       dynamicForm: "动态表单",
       qualityComment: "质检评论",
     },
@@ -1866,7 +1872,7 @@
     modal: {
       title: {
         create: "新增场景",
-        view: "查看场景",
+        view: "场景详情",
         edit: "编辑场景",
         copy: "复制场景",
       },
@@ -1905,6 +1911,7 @@
         quality: "请选择质量方案",
       },
       actions: {
+        back: "返回",
         cancel: "取消",
         close: "关闭",
         save: "保存修改",
@@ -1975,9 +1982,9 @@
       subtitle: "核心经营指标与项目生产规模",
       projectTotal: "项目总数",
       runningProjectTotal: "进行中项目",
-      dataTotal: "数据总量",
-      completedDataTotal: "已完成数据",
-      completionRate: "整体完成率",
+      dataTotal: "样本总量",
+      completedDataTotal: "已标注数据",
+      completionRate: "项目完成率",
       modelLabelRate: "模型标注占比",
     },
     dataOverview: {

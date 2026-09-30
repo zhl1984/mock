@@ -238,15 +238,10 @@ watch(
     </div>
 
     <footer class="mfp-footer">
-      <a-button
-        :loading="submitting"
-        size="large"
-        type="primary"
-        @click="handleSubmit"
-      >
+      <a-button :loading="submitting" type="primary" @click="handleSubmit">
         {{ t(submitTextKey) }}
       </a-button>
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
+      <a-button :disabled="submitting" @click="handleCancel">
         {{ t("memberManagement.form.cancel") }}
       </a-button>
     </footer>
@@ -291,10 +286,6 @@ watch(
   padding: 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
-}
-
-.mfp-footer :deep(.ant-btn) {
-  min-width: 128px;
 }
 
 @media (width <= 900px) {

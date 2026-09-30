@@ -179,11 +179,11 @@ onMounted(() => {
       </section>
     </div>
     <footer class="flex pc-actions">
-      <a-button :disabled="confirming" @click="handleCancel">{{
-        t("projectManagement.create.cancel")
-      }}</a-button>
       <a-button type="primary" :loading="confirming" @click="handleConfirm">{{
         t("projectManagement.create.confirm")
+      }}</a-button>
+      <a-button :disabled="confirming" @click="handleCancel">{{
+        t("projectManagement.create.cancel")
       }}</a-button>
     </footer>
   </div>
@@ -208,6 +208,9 @@ onMounted(() => {
   padding-bottom: 24px;
 }
 .pc-section {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(100% * 2 / 3);
   margin: 0;
   padding: 24px;
   background: transparent;
@@ -229,17 +232,6 @@ onMounted(() => {
   padding: 16px 24px;
   border-top: 1px solid var(--dm-border);
   background: var(--dm-bg-container);
-}
-/* 桌面保持表单内容左对齐；双列各占模块约 27%，长文本和成员区域占 60%。 */
-@media (width > 1200px) {
-  .pc-section > .pc-form {
-    width: 60%;
-  }
-  .pc-form :deep(.pbi-row),
-  .pc-form :deep(.psc-row),
-  .pc-form :deep(.pds-row) {
-    column-gap: 10%;
-  }
 }
 @media (width <= 640px) {
   .pc-section {
