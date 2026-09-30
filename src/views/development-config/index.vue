@@ -1,30 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
-import { message } from "ant-design-vue";
+import { useRouter } from "vue-router";
 import {
-  createAnnotationTypeApi,
   getAnnotationDesignerListApi,
-  updateAnnotationTypeApi,
   type AnnotationDesigner,
 } from "@/api/development-config";
 import AnnotationDesignerPanel from "./components/AnnotationDesignerPanel.vue";
 import AnnotationTypeTable from "./components/AnnotationTypeTable.vue";
-import CreateAnnotationTypeModal from "./components/CreateAnnotationTypeModal.vue";
-import type {
-  CreateAnnotationTypeForm,
-  EditableAnnotationType,
-} from "./components/CreateAnnotationTypeModal.vue";
-import { useAnnotationTypeStore } from "@/stores/annotation-type";
-
-const { t } = useI18n();
-const createAnnotationTypeModalOpen = ref(false);
-const editAnnotationTypeModalOpen = ref(false);
-const editingAnnotationType = ref<EditableAnnotationType | null>(null);
+const router = useRouter();
 const designers = ref<AnnotationDesigner[]>([]);
 const designersLoading = ref(false);
-const annotationTypeStore = useAnnotationTypeStore();
-const submitting = ref(false);
 
 /** 加载启用的标注设计器，供只读卡片和标注类型表单共同使用。 */
 async function loadDesigners(): Promise<void> {
@@ -41,64 +26,17 @@ async function loadDesigners(): Promise<void> {
 }
 onMounted(loadDesigners);
 
-/** 将新建表单转换为接口参数，成功后刷新列表并提示结果。 */
-async function handleCreateAnnotationType(
-  form: CreateAnnotationTypeForm,
-): Promise<void> {
-  submitting.value = true;
-  try {
-    await createAnnotationTypeApi({
-      annotationTypeName: form.name,
-      annotationTypeDesc: form.description || undefined,
-      designerId: form.designer,
-      dataFormat: form.dataType,
-    });
-    message.success(t("developmentConfig.annotationType.feedback.created"));
-    createAnnotationTypeModalOpen.value = false;
-    await annotationTypeStore.refresh();
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error && error.message
-        ? error.message
-        : t("developmentConfig.annotationType.feedback.operationFailed"),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 跳转到新增二级页，列表查询状态由路由返回后重新加载。 */
+function handleCreateAnnotationType(): void {
+  void router.push({ name: "annotation-type-create" });
 }
 
-/** 接收列表当前记录并打开编辑弹窗，保留接口记录 ID 供更新使用。 */
-function handleOpenEditAnnotationType(record: EditableAnnotationType): void {
-  editingAnnotationType.value = record;
-  editAnnotationTypeModalOpen.value = true;
-}
-
-/** 将编辑表单提交到接口，成功后关闭弹窗并刷新列表。 */
-async function handleEditAnnotationType(
-  form: CreateAnnotationTypeForm,
-): Promise<void> {
-  if (!editingAnnotationType.value) return;
-  submitting.value = true;
-  try {
-    await updateAnnotationTypeApi(editingAnnotationType.value.key, {
-      annotationTypeName: form.name,
-      annotationTypeDesc: form.description,
-      designerId: form.designer,
-      dataFormat: form.dataType,
-    });
-    message.success(t("developmentConfig.annotationType.feedback.updated"));
-    editAnnotationTypeModalOpen.value = false;
-    editingAnnotationType.value = null;
-    await annotationTypeStore.refresh();
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error && error.message
-        ? error.message
-        : t("developmentConfig.annotationType.feedback.operationFailed"),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 跳转到编辑二级页，记录 ID 由路由传递。 */
+function handleOpenEditAnnotationType(record: { key: number }): void {
+  void router.push({
+    name: "annotation-type-edit",
+    params: { id: record.key },
+  });
 }
 </script>
 
@@ -110,21 +48,8 @@ async function handleEditAnnotationType(
       :loading="designersLoading"
     />
     <AnnotationTypeTable
-      @create="createAnnotationTypeModalOpen = true"
+      @create="handleCreateAnnotationType"
       @edit="handleOpenEditAnnotationType"
-    />
-    <CreateAnnotationTypeModal
-      v-model:open="createAnnotationTypeModalOpen"
-      :designers="designers"
-      :submitting="submitting"
-      @submit="handleCreateAnnotationType"
-    />
-    <CreateAnnotationTypeModal
-      v-model:open="editAnnotationTypeModalOpen"
-      :record="editingAnnotationType"
-      :designers="designers"
-      :submitting="submitting"
-      @submit="handleEditAnnotationType"
     />
   </div>
 </template>

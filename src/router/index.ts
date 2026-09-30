@@ -205,6 +205,36 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/development-config/annotation-type/create",
+    name: "annotation-type-create",
+    component: () =>
+      import(
+        "@/views/development-config/components/AnnotationTypeFormPage.vue"
+      ),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["development-config"],
+      requiresAuth: true,
+      titleKey: "developmentConfig.annotationType.createModal.title",
+    },
+  },
+  {
+    path: "/development-config/annotation-type/:id/edit",
+    name: "annotation-type-edit",
+    component: () =>
+      import(
+        "@/views/development-config/components/AnnotationTypeFormPage.vue"
+      ),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["development-config"],
+      requiresAuth: true,
+      titleKey: "developmentConfig.annotationType.editModal.title",
+    },
+  },
+  {
     path: "/model-config",
     name: "model-config",
     component: modelConfigComponent,
