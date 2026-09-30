@@ -212,15 +212,10 @@ onMounted(() => {
         ></a-spin>
       </div>
       <footer class="atf-footer">
-        <a-button
-          type="primary"
-          :loading="submitting"
-          size="large"
-          @click="handleSubmit"
-          >{{
-            t("developmentConfig.annotationType.createModal.save")
-          }}</a-button
-        ><a-button :disabled="submitting" size="large" @click="handleCancel">{{
+        <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
+          t("developmentConfig.annotationType.createModal.save")
+        }}</a-button>
+        <a-button :disabled="submitting" @click="handleCancel">{{
           t("developmentConfig.annotationType.createModal.cancel")
         }}</a-button>
       </footer>
@@ -257,9 +252,6 @@ onMounted(() => {
   padding: 18px 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
-}
-.atf-footer :deep(.ant-btn) {
-  min-width: 108px;
 }
 @media (max-width: 900px) {
   .atf-form {

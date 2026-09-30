@@ -618,7 +618,7 @@
     modal: {
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
-      actions: { cancel: "取消", save: "保存规则" },
+      actions: { back: "返回", cancel: "取消", save: "保存规则" },
       fields: { name: "规则名称", type: "规则类型", description: "规则描述" },
       placeholders: {
         name: "例如：实性模糊结节分级约束",
@@ -1209,10 +1209,12 @@
       memberCreate: "新增成员",
       memberEdit: "编辑成员",
       ruleCreate: "新建可信规则",
-      ruleView: "查看可信规则",
+      ruleView: "可信规则详情",
       ruleEdit: "编辑可信规则",
       scenarioCreate: "新增场景",
+      scenarioView: "场景详情",
       scenarioEdit: "编辑场景",
+      scenarioCopy: "复制场景",
       dynamicForm: "动态表单",
       qualityComment: "质检评论",
     },
@@ -1870,7 +1872,7 @@
     modal: {
       title: {
         create: "新增场景",
-        view: "查看场景",
+        view: "场景详情",
         edit: "编辑场景",
         copy: "复制场景",
       },
@@ -1909,6 +1911,7 @@
         quality: "请选择质量方案",
       },
       actions: {
+        back: "返回",
         cancel: "取消",
         close: "关闭",
         save: "保存修改",

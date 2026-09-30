@@ -312,14 +312,19 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
         v-if="!readonly"
         :disabled="loading"
         :loading="submitting"
-        size="large"
         type="primary"
         @click="handleSubmit"
       >
         {{ t("ruleCenter.modal.actions.save") }}
       </a-button>
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("ruleCenter.modal.actions.cancel") }}
+      <a-button :disabled="submitting" @click="handleCancel">
+        {{
+          t(
+            readonly
+              ? "ruleCenter.modal.actions.back"
+              : "ruleCenter.modal.actions.cancel",
+          )
+        }}
       </a-button>
     </footer>
   </section>
@@ -421,10 +426,6 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
   padding: 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
-}
-
-.rcm-footer :deep(.ant-btn) {
-  min-width: 128px;
 }
 
 @media (width <= 900px) {
