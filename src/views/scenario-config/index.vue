@@ -46,9 +46,14 @@ const scenarioButtons = computed(() => {
   const routes = router.getRoutes();
   return buttons
     .map((button) => {
-      const route = routes.find((record) =>
+      const matchedRoutes = routes.filter((record) =>
         getPermissionKeys(record).includes(button.permissionKey),
       );
+      // 二级路由会复用权限键，快捷入口必须优先使用带图标的菜单主路由。
+      const route =
+        matchedRoutes.find(
+          (record) => record.meta.menu === true && record.meta.icon,
+        ) ?? matchedRoutes.find((record) => record.meta.icon);
       return {
         ...button,
         path: route?.path,

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { ApartmentOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -32,11 +31,6 @@ const submitting = ref(false);
 const currentGroup = ref<WorkGroupDto | null>(null);
 const form = reactive({ name: "", memberIds: [] as number[] });
 const isEdit = computed(() => props.mode === "edit");
-const titleKey = computed(() =>
-  isEdit.value
-    ? "groupManagement.editor.editTitle"
-    : "groupManagement.editor.createTitle",
-);
 const submitKey = computed(() =>
   isEdit.value
     ? "groupManagement.editor.actions.save"
@@ -185,16 +179,6 @@ onMounted(() => void loadEditor());
   <section class="group-editor">
     <div class="ge-scroll">
       <a-spin :spinning="loading">
-        <header class="ge-header">
-          <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
-            <template #icon><ApartmentOutlined /></template>
-            <template #title>{{ t(titleKey) }}</template>
-            <template #subtitle>
-              {{ t("groupManagement.editor.description") }}
-            </template>
-          </DmAppFormHeader>
-        </header>
-
         <a-form
           ref="formRef"
           class="ge-form"
@@ -225,9 +209,6 @@ onMounted(() => void loadEditor());
     </div>
 
     <footer class="ge-footer">
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("groupManagement.editor.actions.cancel") }}
-      </a-button>
       <a-button
         :loading="submitting"
         size="large"
@@ -235,6 +216,9 @@ onMounted(() => void loadEditor());
         @click="handleSubmit"
       >
         {{ t(submitKey) }}
+      </a-button>
+      <a-button :disabled="submitting" size="large" @click="handleCancel">
+        {{ t("groupManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -264,18 +248,8 @@ onMounted(() => void loadEditor());
   min-height: 100%;
 }
 
-.ge-header {
-  padding-bottom: 8px;
-}
-
-.ge-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .ge-form {
-  width: min(1236px, 100%);
-  padding-top: 12px;
+  width: 66.667%;
 }
 
 .ge-form :deep(.ant-form-item-label > label) {
@@ -297,5 +271,11 @@ onMounted(() => void loadEditor());
 
 .ge-footer :deep(.ant-btn) {
   min-width: 128px;
+}
+
+@media (width <= 900px) {
+  .ge-form {
+    width: 100%;
+  }
 }
 </style>

@@ -20,15 +20,14 @@ import {
   type ConditionFormGroup,
 } from "./rule-condition-panel";
 
-export type RuleModalMode = "create" | "view" | "edit";
+export type RuleEditorMode = "create" | "view" | "edit";
 const props = defineProps<{
-  open: boolean;
-  mode: RuleModalMode;
+  mode: RuleEditorMode;
   rule?: Rule;
   loading?: boolean;
 }>();
 const emit = defineEmits<{
-  "update:open": [value: boolean];
+  cancel: [];
   saved: [];
 }>();
 const { t } = useI18n();
@@ -49,7 +48,6 @@ const form = reactive({
   labelId: undefined as string | number | undefined,
 });
 const readonly = computed(() => props.mode === "view");
-const title = computed(() => t(`ruleCenter.modal.${props.mode}.title`));
 const selectedLabelKeys = computed<(string | number)[]>({
   get: () => (form.labelId === undefined ? [] : [form.labelId]),
   set: (keys) => {
@@ -109,7 +107,7 @@ async function resetForm(): Promise<void> {
 }
 
 function handleCancel(): void {
-  emit("update:open", false);
+  if (!submitting.value) emit("cancel");
 }
 
 /** 切换标签后重新加载属性并重置条件与约束。 */
@@ -152,6 +150,7 @@ function normalizeSubmitValue(
 
 /** 校验并提交新增或编辑规则，成功后通知页面刷新列表。 */
 async function handleSubmit(): Promise<void> {
+  if (readonly.value || props.loading || submitting.value) return;
   try {
     await formRef.value?.validate();
   } catch {
@@ -185,7 +184,6 @@ async function handleSubmit(): Promise<void> {
       if (response.code !== "0") throw new Error(response.message);
     }
     emit("saved");
-    emit("update:open", false);
   } catch (error: unknown) {
     message.error(
       error instanceof Error
@@ -197,168 +195,203 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
-watch(
-  [() => props.open, () => props.rule],
-  ([open]) => {
-    if (open) void resetForm();
-  },
-  { immediate: true },
-);
+watch([() => props.mode, () => props.rule], () => void resetForm(), {
+  immediate: true,
+});
 </script>
 
 <template>
-  <a-modal
-    :open="open"
-    :width="1040"
-    :footer="readonly ? null : undefined"
-    :confirm-loading="submitting"
-    :cancel-text="t('ruleCenter.modal.actions.cancel')"
-    :ok-text="t('ruleCenter.modal.actions.save')"
-    wrap-class-name="rule-center-modal"
-    @cancel="handleCancel"
-    @ok="handleSubmit"
-  >
-    <template #title>
-      <div class="rcm-title">{{ title }}</div>
-    </template>
-    <a-spin :spinning="loading">
-      <p class="rcm-description">{{ t("ruleCenter.modal.description") }}</p>
+  <section class="rule-editor">
+    <div class="rcm-scroll">
+      <a-spin :spinning="loading">
+        <div class="rcm-content">
+          <div class="rcm-top-grid">
+            <a-card class="rcm-basic-card" :bordered="false">
+              <a-form ref="formRef" :model="form" layout="vertical">
+                <a-form-item
+                  :label="t('ruleCenter.modal.fields.name')"
+                  name="ruleName"
+                  :rules="[
+                    {
+                      required: true,
+                      whitespace: true,
+                      message: t('ruleCenter.modal.validation.name'),
+                    },
+                  ]"
+                >
+                  <a-input
+                    v-model:value="form.ruleName"
+                    :disabled="readonly"
+                    :placeholder="t('ruleCenter.modal.placeholders.name')"
+                  />
+                </a-form-item>
+                <a-form-item :label="t('ruleCenter.modal.fields.type')">
+                  <a-select
+                    v-model:value="form.ruleType"
+                    :disabled="readonly"
+                    :placeholder="t('ruleCenter.modal.placeholders.type')"
+                  >
+                    <a-select-option value="WHILE_THEN">{{
+                      t("ruleCenter.modal.types.while")
+                    }}</a-select-option>
+                    <a-select-option value="THEN">{{
+                      t("ruleCenter.modal.types.then")
+                    }}</a-select-option>
+                  </a-select>
+                </a-form-item>
+                <a-form-item :label="t('ruleCenter.modal.fields.description')">
+                  <a-textarea
+                    v-model:value="form.ruleDescription"
+                    :disabled="readonly"
+                    :rows="4"
+                    :placeholder="
+                      t('ruleCenter.modal.placeholders.description')
+                    "
+                  />
+                </a-form-item>
+              </a-form>
+            </a-card>
 
-      <div class="rcm-top-grid">
-        <a-card class="rcm-basic-card" :bordered="false">
-          <a-form ref="formRef" :model="form" layout="vertical">
-            <a-form-item :label="t('ruleCenter.modal.fields.name')" name="ruleName" :rules="[{ required: true, whitespace: true, message: t('ruleCenter.modal.validation.name') }]">
-              <a-input
-                v-model:value="form.ruleName"
+            <a-card class="rcm-label-card" :bordered="false">
+              <div class="rcm-label-heading flex-between">
+                <div>
+                  <strong>{{ t("ruleCenter.modal.label.title") }}</strong>
+                  <p>{{ t("ruleCenter.modal.label.description") }}</p>
+                </div>
+                <a-tag v-if="form.labelId !== undefined" color="blue">{{
+                  selectLabelNode?.nodeName
+                }}</a-tag>
+              </div>
+              <a-tree
+                :key="labelTreeRenderKey"
+                v-model:selected-keys="selectedLabelKeys"
+                class="rcm-label-tree"
+                :default-expanded-keys="defaultExpandedLabelKeys"
+                :tree-data="treeData"
+                :show-line="false"
+                :selectable="true"
                 :disabled="readonly"
-                :placeholder="t('ruleCenter.modal.placeholders.name')"
+                block-node
+                @select="
+                  (keys) => {
+                    if (!readonly)
+                      handleLabelChange(keys[0] as string | number | undefined);
+                  }
+                "
               />
-            </a-form-item>
-            <a-form-item :label="t('ruleCenter.modal.fields.type')">
-              <a-select
-                v-model:value="form.ruleType"
-                :disabled="readonly"
-                :placeholder="t('ruleCenter.modal.placeholders.type')"
-              >
-                <a-select-option value="WHILE_THEN">{{
-                  t("ruleCenter.modal.types.while")
-                }}</a-select-option>
-                <a-select-option value="THEN">{{
-                  t("ruleCenter.modal.types.then")
-                }}</a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item :label="t('ruleCenter.modal.fields.description')">
-              <a-textarea
-                v-model:value="form.ruleDescription"
-                :disabled="readonly"
-                :rows="4"
-                :placeholder="t('ruleCenter.modal.placeholders.description')"
-              />
-            </a-form-item>
-          </a-form>
-        </a-card>
-
-        <a-card class="rcm-label-card" :bordered="false">
-          <div class="rcm-label-heading flex-between">
-            <div>
-              <strong>{{ t("ruleCenter.modal.label.title") }}</strong>
-              <p>{{ t("ruleCenter.modal.label.description") }}</p>
-            </div>
-            <a-tag v-if="form.labelId !== undefined" color="blue">{{
-              selectLabelNode?.nodeName
-            }}</a-tag>
+            </a-card>
           </div>
-          <a-tree
-            :key="labelTreeRenderKey"
-            v-model:selected-keys="selectedLabelKeys"
-            class="rcm-label-tree"
-            :default-expanded-keys="defaultExpandedLabelKeys"
-            :tree-data="treeData"
-            :show-line="false"
-            :selectable="true"
-            :disabled="readonly"
-            block-node
-            @select="
-              (keys) => {
-                if (!readonly)
-                  handleLabelChange(keys[0] as string | number | undefined);
-              }
-            "
-          />
-        </a-card>
-      </div>
 
-      <div
-        class="rcm-rule-placeholder"
-        :class="{ 'rcm-rule-placeholder--then': form.ruleType === 'THEN' }"
+          <div
+            class="rcm-rule-placeholder"
+            :class="{ 'rcm-rule-placeholder--then': form.ruleType === 'THEN' }"
+          >
+            <RuleConditionPanel
+              v-show="form.ruleType === 'WHILE_THEN'"
+              v-model="whileGroup"
+              variant="while"
+              :properties="properties"
+              :disabled="readonly"
+              :invalid="whileInvalid"
+            />
+            <span class="rcm-arrow">→</span>
+            <RuleConditionPanel
+              v-model="thenGroup"
+              variant="then"
+              :properties="properties"
+              :disabled="readonly"
+              :invalid="thenInvalid"
+            />
+          </div>
+        </div>
+      </a-spin>
+    </div>
+
+    <footer class="rcm-footer">
+      <a-button
+        v-if="!readonly"
+        :disabled="loading"
+        :loading="submitting"
+        size="large"
+        type="primary"
+        @click="handleSubmit"
       >
-        <RuleConditionPanel
-          v-show="form.ruleType === 'WHILE_THEN'"
-          v-model="whileGroup"
-          variant="while"
-          :properties="properties"
-          :disabled="readonly"
-          :invalid="whileInvalid"
-        />
-        <span class="rcm-arrow">→</span>
-        <RuleConditionPanel
-          v-model="thenGroup"
-          variant="then"
-          :properties="properties"
-          :disabled="readonly"
-          :invalid="thenInvalid"
-        />
-      </div>
-    </a-spin>
-  </a-modal>
+        {{ t("ruleCenter.modal.actions.save") }}
+      </a-button>
+      <a-button :disabled="submitting" size="large" @click="handleCancel">
+        {{ t("ruleCenter.modal.actions.cancel") }}
+      </a-button>
+    </footer>
+  </section>
 </template>
 
 <style scoped lang="less">
-.rcm-title {
-  color: var(--dm-text);
-  font-size: 20px;
-  font-weight: 600;
+.rule-editor {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
 }
-.rcm-description {
-  color: var(--dm-text-3);
+
+.rcm-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
 }
+
+.rcm-scroll :deep(.ant-spin-nested-loading),
+.rcm-scroll :deep(.ant-spin-container) {
+  min-height: 100%;
+}
+
+.rcm-content {
+  width: 66.667%;
+}
+
 .rcm-top-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+
 .rcm-basic-card,
 .rcm-label-card {
   min-height: 360px;
   border: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
+
 .rcm-label-heading p {
   margin: 6px 0 14px;
   color: var(--dm-text-3);
 }
+
 :deep(.rcm-label-tree) .ant-tree-treenode {
   height: 32px;
+
   .ant-tree-switcher {
     line-height: 32px;
   }
+
   .ant-tree-title {
     color: var(--dm-text-2);
     line-height: 32px;
   }
+
   .ant-tree-node-content-wrapper-normal .ant-tree-title {
     padding-left: 10px;
   }
 }
-:global(
-  .rule-center-modal
-    .rcm-label-tree-node--selected
-    .ant-tree-node-content-wrapper
-) {
-  // color: var(--dm-primary);
+
+:global(.rcm-label-tree-node--selected .ant-tree-node-content-wrapper) {
   background: var(--dm-primary-bg) !important;
 }
+
 .rcm-rule-placeholder {
   display: grid;
   grid-template-columns: 1fr 36px 1fr;
@@ -366,30 +399,44 @@ watch(
   align-items: center;
   margin-top: 18px;
 }
+
 .rcm-rule-placeholder--then {
   grid-template-columns: 1fr;
+
   .rcm-arrow {
     display: none;
   }
 }
+
 .rcm-arrow {
   color: var(--dm-primary);
   font-size: 28px;
   text-align: center;
 }
-:global(.rule-center-modal .ant-modal-body) {
-  max-height: calc(100vh - 158px);
-  overflow-y: auto;
+
+.rcm-footer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding: 20px;
+  border-top: 1px solid var(--dm-border-2);
+  background: var(--dm-bg-container);
 }
-:global(.rule-center-modal .ant-modal) {
-  top: 24px;
-  padding-bottom: 24px;
+
+.rcm-footer :deep(.ant-btn) {
+  min-width: 128px;
 }
-@media (width <= 48rem) {
+
+@media (width <= 900px) {
+  .rcm-content {
+    width: 100%;
+  }
+
   .rcm-top-grid,
   .rcm-rule-placeholder {
     grid-template-columns: 1fr;
   }
+
   .rcm-arrow {
     transform: rotate(90deg);
   }

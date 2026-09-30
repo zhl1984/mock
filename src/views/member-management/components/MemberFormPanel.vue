@@ -69,16 +69,6 @@ const groupOptions = computed(() =>
     value: group.id,
   })),
 );
-const titleKey = computed(() =>
-  isEdit.value
-    ? "memberManagement.form.editTitle"
-    : "memberManagement.form.createTitle",
-);
-const descriptionKey = computed(() =>
-  isEdit.value
-    ? "memberManagement.form.editDescription"
-    : "memberManagement.form.createDescription",
-);
 const submitTextKey = computed(() =>
   isEdit.value ? "memberManagement.form.save" : "memberManagement.form.create",
 );
@@ -170,13 +160,6 @@ watch(
 <template>
   <section class="member-form-panel">
     <div class="mfp-scroll">
-      <header class="mfp-header">
-        <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
-          <template #title>{{ t(titleKey) }}</template>
-          <template #subtitle>{{ t(descriptionKey) }}</template>
-        </DmAppFormHeader>
-      </header>
-
       <a-form
         ref="formRef"
         class="mfp-form"
@@ -255,9 +238,6 @@ watch(
     </div>
 
     <footer class="mfp-footer">
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("memberManagement.form.cancel") }}
-      </a-button>
       <a-button
         :loading="submitting"
         size="large"
@@ -265,6 +245,9 @@ watch(
         @click="handleSubmit"
       >
         {{ t(submitTextKey) }}
+      </a-button>
+      <a-button :disabled="submitting" size="large" @click="handleCancel">
+        {{ t("memberManagement.form.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -289,18 +272,8 @@ watch(
   padding: 20px;
 }
 
-.mfp-header {
-  padding-bottom: 8px;
-}
-
-.mfp-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .mfp-form {
-  width: min(1236px, 100%);
-  padding-top: 12px;
+  width: 33.333%;
 }
 
 .mfp-form :deep(.ant-form-item) {
@@ -322,5 +295,11 @@ watch(
 
 .mfp-footer :deep(.ant-btn) {
   min-width: 128px;
+}
+
+@media (width <= 900px) {
+  .mfp-form {
+    width: 100%;
+  }
 }
 </style>

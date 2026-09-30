@@ -609,6 +609,12 @@
       confirm: "确认删除 {name} 吗？",
       actions: { cancel: "取消", confirm: "删除" },
     },
+    feedback: {
+      detailFailed: "规则详情加载失败，请稍后重试。",
+      saveFailed: "规则保存失败，请检查后重试。",
+      deleteFailed: "规则删除失败，请稍后重试。",
+      refreshFailed: "规则已保存，列表刷新失败，请手动刷新。",
+    },
     modal: {
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
@@ -1198,6 +1204,9 @@
       roleEdit: "编辑角色",
       memberCreate: "新增成员",
       memberEdit: "编辑成员",
+      ruleCreate: "新建可信规则",
+      ruleView: "查看可信规则",
+      ruleEdit: "编辑可信规则",
       scenarioCreate: "新增场景",
       scenarioEdit: "编辑场景",
       dynamicForm: "动态表单",
