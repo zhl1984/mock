@@ -1,10 +1,14 @@
-import type { ProjectDetail } from "@/api/project";
+import type { ProjectDetailDisplay } from "./types";
 
-const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
+const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetailDisplay> = {
   PJ202609230001: {
     projectId: 9001,
     projectCode: "PJ202609230001",
     projectName: "医学影像项目",
+    projectType: "ct-medical-image",
+    datasetName: "医学影像样本集",
+    labelTemplate: { name: "医学影像标签模版", modelMatch: "yes" },
+    preAnnotationEnabled: true,
     projectDesc: "医学影像目标检测任务",
     annotationTypeId: 1,
     deadline: "2026-10-08",
@@ -19,13 +23,17 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 1,
     dataType: "IMAGE",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002] },
     iterationConfig: { targetAccuracy: 90, maxRounds: 5 },
   },
   PJ202609230002: {
     projectId: 9002,
     projectCode: "PJ202609230002",
     projectName: "城市点云项目",
+    projectType: "point-cloud-3d",
+    datasetName: "城市道路点云样本集",
+    labelTemplate: { name: "城市道路点云标注模版", modelMatch: "no" },
+    qualityPlan: { name: "两级质检方案", levelCount: 2 },
     projectDesc: "城市道路三维点云标注",
     annotationTypeId: 2,
     deadline: "2026-10-12",
@@ -40,13 +48,16 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 2,
     dataType: "POINT_CLOUD",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002], second: [1003] },
     iterationConfig: null,
   },
   PJ202609230003: {
     projectId: 9003,
     projectCode: "PJ202609230003",
     projectName: "客服文本项目",
+    projectType: "text-summary",
+    datasetName: "客服对话样本集",
+    labelTemplate: { name: "客服文本分类模版", modelMatch: "yes" },
     projectDesc: "客服对话文本处理任务",
     annotationTypeId: 3,
     deadline: "2026-10-15",
@@ -61,13 +72,16 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 3,
     dataType: "TEXT",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002] },
     iterationConfig: null,
   },
   PJ202609230004: {
     projectId: 9004,
     projectCode: "PJ202609230004",
     projectName: "大模型评测项目",
+    projectType: "large-model-evaluation",
+    datasetName: "大模型回答评测样本集",
+    labelTemplate: { name: "大模型回答评测模版", modelMatch: "no" },
     projectDesc: "大模型回答质量评测",
     annotationTypeId: 4,
     deadline: "2026-09-18",
@@ -82,13 +96,16 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 4,
     dataType: "LARGE_MODEL",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002] },
     iterationConfig: null,
   },
   PJ202609230005: {
     projectId: 9005,
     projectCode: "PJ202609230005",
     projectName: "视频分析项目",
+    projectType: "video-annotation",
+    datasetName: "视频分析样本集",
+    labelTemplate: { name: "视频事件标签模版", modelMatch: "no" },
     projectDesc: "视频内容识别与切分任务",
     annotationTypeId: 5,
     deadline: "2026-10-18",
@@ -103,13 +120,16 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 5,
     dataType: "AUDIO_VIDEO",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002] },
     iterationConfig: null,
   },
   PJ202609230006: {
     projectId: 9006,
     projectCode: "PJ202609230006",
     projectName: "图片采集项目",
+    projectType: "image-collection",
+    datasetName: "图片采集样本集",
+    labelTemplate: { name: "图片采集模版", modelMatch: "no" },
     projectDesc: "图片数据采集与质量校验",
     annotationTypeId: 6,
     deadline: "2026-09-21",
@@ -124,13 +144,17 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 6,
     dataType: "COLLECTION",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002] },
     iterationConfig: null,
   },
   PJ202609230007: {
     projectId: 9007,
     projectCode: "PJ202609230007",
     projectName: "智能问答项目",
+    projectType: "large-model-evaluation",
+    datasetName: "智能问答样本集",
+    labelTemplate: { name: "大模型回答评测模版", modelMatch: "no" },
+    qualityPlan: { name: "三级质检方案", levelCount: 3 },
     projectDesc: "智能问答数据准备任务",
     annotationTypeId: 7,
     deadline: "2026-10-22",
@@ -145,18 +169,27 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetail> = {
     datasetId: 7,
     dataType: "LARGE_MODEL",
     annotatorUserIds: [1001],
-    qualityUserIds: { first: [1001] },
+    qualityUserIds: { first: [1002], second: [1003], third: [1004] },
     iterationConfig: { targetAccuracy: 90, maxRounds: 5 },
   },
 };
 
+/** 返回与新建页六个区域一致的本地配置快照，调用方修改不会污染其他项目。 */
 export function getLocalProjectDetail(
   projectCode: string,
-): ProjectDetail | null {
+): ProjectDetailDisplay | null {
   const detail =
     LOCAL_PROJECT_DETAILS[projectCode] ??
     (projectCode === "PJ202609210001"
       ? { ...LOCAL_PROJECT_DETAILS.PJ202609230001, projectCode }
       : undefined);
-  return detail ? structuredClone(detail) : null;
+  if (!detail) return null;
+  // 这些补充信息仅服务本地设计预览，不扩展后端协议。
+  return structuredClone({
+    startDate: "2026-09-01",
+    qualityPlan: { name: "默认质检方案", levelCount: 1 },
+    memberNames: { 1001: "林玥", 1002: "张三", 1003: "李四", 1004: "王五" },
+    preAnnotationEnabled: false,
+    ...detail,
+  });
 }

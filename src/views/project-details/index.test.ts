@@ -10,12 +10,13 @@ const apiMocks = vi.hoisted(() => ({
   getProjectDetailApi: vi.fn(),
   getProjectIterationsApi: vi.fn(),
 }));
+const routeState = vi.hoisted(() => ({ params: { id: "PJ202609210001" } }));
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
   return {
     ...actual,
-    useRoute: () => ({ params: { id: "PJ202609210001" } }),
+    useRoute: () => routeState,
     useRouter: () => ({ push: vi.fn() }),
   };
 });
@@ -34,6 +35,8 @@ const mountedApps: Array<() => void> = [];
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  routeState.params.id = "PJ202609210001";
   sessionStorage.clear();
 });
 
@@ -42,7 +45,7 @@ describe("project detail page", () => {
     sessionStorage.setItem("local-design-admin-session", "1");
     const container = document.createElement("div");
     const app = createApp(ProjectDetailPage);
-    app.use(i18n);
+    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await nextTick();
@@ -52,6 +55,22 @@ describe("project detail page", () => {
     expect(apiMocks.getProjectDetailApi).not.toHaveBeenCalled();
     expect(container.textContent).toContain("医学影像项目");
     expect(container.textContent).toContain("医学影像");
+    expect(container.textContent).toContain("图像 / CT医学影像");
+    expect(container.textContent).toContain("2026-09-01 ～ 2026-10-08");
+    expect(container.textContent).toContain("医学影像样本集");
+    expect(container.textContent).toContain("医学影像标签模版");
+    expect(container.textContent).toContain("匹配模型标签：是");
+    expect(container.textContent).toContain("默认质检方案");
+    const fields = Object.fromEntries(
+      [...container.querySelectorAll("dt")].map((label) => [
+        label.textContent?.trim(),
+        label.nextElementSibling?.textContent?.trim(),
+      ]),
+    );
+    expect(fields["标注员"]).toBe("林玥");
+    expect(fields["一审审核员"]).toBe("张三");
+    expect(fields["模型预标注"]).toBe("已开启");
+    expect(fields["模型迭代"]).toBe("已开启");
     expect(container.querySelectorAll("input")).toHaveLength(0);
     expect(container.querySelectorAll("textarea")).toHaveLength(0);
   });
@@ -85,7 +104,7 @@ describe("project detail page", () => {
 
     const container = document.createElement("div");
     const app = createApp(ProjectDetailPage);
-    app.use(i18n);
+    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await nextTick();
@@ -107,11 +126,48 @@ describe("project detail page", () => {
     }
     expect(container.textContent).toContain("医学影像项目");
     expect(container.textContent?.match(/医学影像项目/g) ?? []).toHaveLength(1);
-    expect(container.textContent?.match(/PJ202609210001/g) ?? []).toHaveLength(
-      1,
+    expect(container.textContent).not.toContain("PJ202609210001");
+    expect(container.textContent).toContain("#11、#12");
+    expect(container.textContent).toContain("#13");
+    const missingFields = Object.fromEntries(
+      [...container.querySelectorAll("dt")].map((label) => [
+        label.textContent?.trim(),
+        label.nextElementSibling?.textContent?.trim(),
+      ]),
     );
+    expect(missingFields["模型预标注"]).toBe("暂无");
+    expect(missingFields["起止日期"]).toBe("暂无 ～ 2026-09-30");
+    expect(missingFields["选择标签模版"]).toBe("暂无");
+    expect(missingFields["选择质检方案"]).toBe("暂无");
     expect(container.textContent).not.toContain("返回列表");
     expect(container.textContent).not.toContain("搜索任务");
+  });
+
+  it("多审项目按节点展示成员，关闭迭代不展示准确度和轮数", async () => {
+    routeState.params.id = "PJ202609230002";
+    const container = document.createElement("div");
+    const app = createApp(ProjectDetailPage);
+    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+
+    const fields = Object.fromEntries(
+      [...container.querySelectorAll("dt")].map((label) => [
+        label.textContent?.trim(),
+        label.nextElementSibling?.textContent?.trim(),
+      ]),
+    );
+    expect(fields["项目类型"]).toBe("点云 / 3D点云");
+    expect(fields["一审审核员"]).toBe("张三");
+    expect(fields["二审审核员"]).toBe("李四");
+    expect(fields["模型预标注"]).toBe("未开启");
+    expect(fields["模型迭代"]).toBe("未开启");
+    expect(container.textContent).not.toContain("达标准确度");
+    expect(container.textContent).not.toContain("轮数上限");
+    expect(
+      container.querySelectorAll("input, textarea, select, button"),
+    ).toHaveLength(0);
   });
 
   it("使用所属一级页面构造项目管理到项目详情的完整面包屑", async () => {

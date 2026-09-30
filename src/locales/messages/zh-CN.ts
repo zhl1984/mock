@@ -1966,7 +1966,7 @@
         sampleTotal: "样本总数",
         unclaimedSamples: "待领取样本",
         claimedSamples: "已领取样本",
-        processedSamples: "已提交/已审核",
+        processedSamples: "已提交",
         actions: "操作",
       },
       type: {

@@ -55,6 +55,17 @@ export interface ProjectStepExpose<TForm> {
 export type ProjectDetailForForm = ProjectDetail;
 export type ProjectCreateFormParams = CreateProjectParams;
 
+/** 项目创建配置的前端只读快照；可选项兼容现有详情接口缺失的设计字段。 */
+export interface ProjectDetailDisplay extends ProjectDetail {
+  projectType?: string;
+  startDate?: string;
+  datasetName?: string;
+  labelTemplate?: { name: string; modelMatch: "yes" | "no" };
+  qualityPlan?: { name: string; levelCount: number };
+  memberNames?: Record<number, string>;
+  preAnnotationEnabled?: boolean;
+}
+
 /** 列表展示字段与接口原值并存，不影响查询及路由使用的项目编码。 */
 export interface ProjectDisplayRow extends ProjectListItem {
   annotationTypeIdDisplay: string;
