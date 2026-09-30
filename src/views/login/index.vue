@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <main class="login-page">
     <div class="login-bg"></div>
     <div class="login-grid"></div>
@@ -135,12 +135,6 @@ async function submit() {
   submitting.value = true;
 
   try {
-    if (import.meta.env.DEV && userStore.setLocalDesignAdmin()) {
-      message.success(t("login.feedback.success"));
-      await router.replace(getRedirectPath(route.query.redirect));
-      return;
-    }
-
     await loginApi({
       loginName: loginForm.account.trim(),
       loginPassword: loginForm.password,

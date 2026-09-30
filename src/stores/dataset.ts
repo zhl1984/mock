@@ -53,7 +53,7 @@ export const useDatasetStore = defineStore("dataset", () => {
     status.value = "loading";
     loadingPromise = getDatasetListApi()
       .then((result) => {
-        if (result.code !== "0") throw new Error(result.message);
+        if (result.code !== "0") throw new Error(result.message || "Err");
         const data = result.data;
         datasets.value = data?.list ?? [];
         status.value = "initialized";
