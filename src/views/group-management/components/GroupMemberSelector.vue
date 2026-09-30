@@ -34,11 +34,6 @@ const allFilteredSelected = computed(
     filteredMembers.value.length > 0 &&
     filteredMembers.value.every((member) => selectedIdSet.value.has(member.id)),
 );
-const partiallyFilteredSelected = computed(
-  () =>
-    !allFilteredSelected.value &&
-    filteredMembers.value.some((member) => selectedIdSet.value.has(member.id)),
-);
 
 /** 统一应用成员选择上限，超出时保留前 50 人并反馈限制原因。 */
 function applyMemberSelection(memberIds: number[]): void {
@@ -117,13 +112,6 @@ function handleClearMembers(): void {
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
-        <a-checkbox
-          :checked="allFilteredSelected"
-          :indeterminate="partiallyFilteredSelected"
-          @change="handleToggleFiltered"
-        >
-          {{ t("groupManagement.editor.members.filteredMembers") }}
-        </a-checkbox>
       </div>
       <div class="gms-list">
         <button
@@ -219,7 +207,7 @@ function handleClearMembers(): void {
 
 .gms-toolbar {
   display: flex;
-  min-height: 104px;
+  min-height: 72px;
   flex-direction: column;
   justify-content: center;
   gap: 12px;
@@ -228,7 +216,7 @@ function handleClearMembers(): void {
 
 .gms-list,
 .gms-selected-list {
-  height: calc(100% - 160px);
+  height: calc(100% - 128px);
   overflow-y: auto;
   padding: 0 16px 12px;
 }
