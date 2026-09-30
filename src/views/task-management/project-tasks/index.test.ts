@@ -166,14 +166,7 @@ describe("project tasks page", () => {
       [...container.querySelectorAll<HTMLElement>("[data-column-key]")].map(
         (element) => element.textContent,
       ),
-    ).toEqual([
-      "任务名称",
-      "类型",
-      "状态",
-      "样本总数",
-      "已提交/已审核",
-      "操作",
-    ]);
+    ).toEqual(["任务名称", "类型", "状态", "样本总数", "已提交", "操作"]);
     expect(
       container
         .querySelector('[data-column-key="type"]')

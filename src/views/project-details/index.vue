@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
+import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 
-import { getProjectDetailApi, type ProjectDetail } from "@/api/project";
+import { getProjectDetailApi } from "@/api/project";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -12,6 +13,15 @@ import {
 import ProjectFormSection from "@/views/project-management/components/ProjectFormSection.vue";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
+import type { ProjectDetailDisplay } from "@/views/project-management/types";
+
+/** 只读字段仍沿用新建页的文案，辅助说明只在有关联配置时展示。 */
+interface DetailField {
+  label: string;
+  value: string;
+  hint?: string;
+  help?: string;
+}
 
 const { t } = useI18n();
 const route = useRoute();
@@ -20,26 +30,183 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 const projectCode = computed(() => String(route.params.id ?? ""));
-const detail = ref<ProjectDetail | null>(null);
+const detail = ref<ProjectDetailDisplay | null>(null);
 const loading = ref(true);
 const failed = ref(false);
 
 const emptyText = computed(() =>
   t("projectManagement.modal.scene.detailEmpty"),
 );
-const memberIds = computed(() => {
+// 审核键按层级映射，避免对象属性顺序改变一审、二审的人员归属。
+const reviewerKeys = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+];
+const reviewerLevelNames = [
+  "一",
+  "二",
+  "三",
+  "四",
+  "五",
+  "六",
+  "七",
+  "八",
+  "九",
+];
+
+/** 按新建页六个区域组织只读数据，不再混用旧版项目运行概览字段。 */
+const sections = computed(() => {
   const project = detail.value;
   if (!project) return [];
-  return Array.from(
-    new Set([
-      ...(project.annotatorUserIds ?? []),
-      ...Object.values(project.qualityUserIds ?? {}).flat(),
-    ]),
+  const category =
+    PROJECT_TYPE_CATEGORIES.find((item) =>
+      item.options.some((option) => option.value === project.projectType),
+    ) ??
+    PROJECT_TYPE_CATEGORIES.find(
+      (item) =>
+        item.value === project.dataType?.toLowerCase().replaceAll("_", "-"),
+    );
+  const subtype = category?.options.find(
+    (item) => item.value === project.projectType,
   );
+  const typeDisplay = [category?.label, subtype?.label]
+    .filter(Boolean)
+    .join(" / ");
+  const template = project.labelTemplate;
+  // 至少保留一审；方案存在空节点时也展示该节点，避免漏掉未分配成员。
+  const qualityMembers = project.qualityUserIds ?? {};
+  const populatedLevelCount = Math.max(
+    0,
+    ...reviewerKeys.map((key, index) =>
+      key in qualityMembers ? index + 1 : 0,
+    ),
+  );
+  const reviewerCount = Math.max(
+    1,
+    project.qualityPlan?.levelCount ?? 0,
+    populatedLevelCount,
+  );
+  const memberFields: DetailField[] = [
+    {
+      label: t("projectManagement.createPage.membersRoleAnnotator"),
+      value: displayMembers(project.annotatorUserIds),
+    },
+    ...Array.from({ length: reviewerCount }, (_, index) => ({
+      label: t("projectManagement.createPage.membersRoleReviewerWithIndex", {
+        index: reviewerLevelNames[index] ?? index + 1,
+      }),
+      value: displayMembers(
+        qualityMembers[reviewerKeys[index] ?? String(index + 1)],
+      ),
+    })),
+  ];
+  const modelFields: DetailField[] = [
+    {
+      label: t("projectManagement.createPage.preAnnotation"),
+      value: displayEnabled(project.preAnnotationEnabled),
+      help: t("projectManagement.createPage.preAnnotationHint"),
+    },
+    {
+      label: t("projectManagement.createPage.modelIteration"),
+      value: displayEnabled(project.iterationEnabled),
+      help: t("projectManagement.createPage.modelIterationHint"),
+    },
+  ];
+  // 与新建页一致，关闭模型迭代时不展示准确度和轮数的配置项。
+  if (project.iterationEnabled) {
+    modelFields.push(
+      {
+        label: t("projectManagement.createPage.accuracy"),
+        value: displayValue(project.iterationConfig?.targetAccuracy),
+      },
+      {
+        label: t("projectManagement.modal.dataSource.rounds"),
+        value: displayValue(project.iterationConfig?.maxRounds),
+      },
+    );
+  }
+  return [
+    {
+      key: "basic",
+      fields: [
+        {
+          label: t("projectManagement.modal.basic.name"),
+          value: displayValue(project.projectName),
+        },
+        {
+          label: t("projectManagement.createPage.sceneType"),
+          value: displayValue(project.sceneName),
+        },
+        {
+          label: t("projectManagement.createPage.projectType"),
+          value: displayValue(typeDisplay),
+        },
+        {
+          label: t("projectManagement.createPage.dateRange"),
+          value: `${displayValue(project.startDate)} ～ ${displayValue(project.deadline)}`,
+        },
+        {
+          label: t("projectManagement.createPage.description"),
+          value: displayValue(project.projectDesc),
+        },
+      ],
+    },
+    {
+      key: "dataSource",
+      fields: [
+        {
+          label: t("projectManagement.modal.dataSource.dataset"),
+          value: project.datasetName
+            ? t("projectManagement.createPage.datasetOption", {
+                name: project.datasetName,
+                count: project.dataCount,
+              })
+            : displayValue(
+                project.datasetId ? `#${project.datasetId}` : undefined,
+              ),
+        },
+        {
+          label: t("projectManagement.modal.dataSource.batchSize"),
+          value: displayValue(project.batchSize),
+        },
+      ],
+    },
+    {
+      key: "labelTemplate",
+      fields: [
+        {
+          label: t("projectManagement.createPage.labelTemplateSelect"),
+          value: displayValue(template?.name),
+          hint: template
+            ? t("projectManagement.createPage.labelTemplateModelMatch", {
+                value: t(
+                  `labelManagement.templateList.modelMatch.${template.modelMatch}`,
+                ),
+              })
+            : undefined,
+        },
+      ],
+    },
+    {
+      key: "qualityPlan",
+      fields: [
+        {
+          label: t("projectManagement.createPage.qualityPlanSelect"),
+          value: displayValue(project.qualityPlan?.name),
+        },
+      ],
+    },
+    { key: "members", fields: memberFields },
+    { key: "iteration", fields: modelFields },
+  ] satisfies Array<{ key: string; fields: DetailField[] }>;
 });
-const annotationTypeLabels = new Map(
-  PROJECT_TYPE_CATEGORIES.map((category, index) => [index + 1, category.label]),
-);
 
 /** 加载项目详情；页面不再请求任务列表或模型迭代记录。 */
 async function loadDetail() {
@@ -73,10 +240,20 @@ function displayValue(value: unknown): string {
 }
 
 /** 将成员 ID 列表格式化为只读展示文本。 */
-function displayMembers(): string {
-  return memberIds.value.length
-    ? memberIds.value.map((id) => `#${id}`).join("、")
+function displayMembers(ids: number[] = []): string {
+  return ids.length
+    ? ids.map((id) => detail.value?.memberNames?.[id] ?? `#${id}`).join("、")
     : emptyText.value;
+}
+
+/** 未提供的开关状态显示暂无，不能把数据缺失误报为关闭。 */
+function displayEnabled(value: boolean | undefined): string {
+  if (value === undefined) return emptyText.value;
+  return t(
+    value
+      ? "projectManagement.iteration.enabled"
+      : "projectManagement.iteration.disabled",
+  );
 }
 
 /** 返回项目列表。 */
@@ -84,18 +261,22 @@ function handleBack() {
   void router.push({ name: "project-management" });
 }
 
-onMounted(() => {
-  const path = `/project-management/${projectCode.value}`;
-  setLayoutPath?.(() => [
-    {
-      path: "/project-management",
-      title: t("navigation.menus.projectManagement"),
-    },
-    { path, title: t("navigation.pages.projectDetail") },
-  ]);
-  void loadDetail();
-});
-watch(projectCode, () => void loadDetail());
+// 直接进入详情或切换项目时都显式构造父级面包屑。
+watch(
+  projectCode,
+  () => {
+    const path = `/project-management/${projectCode.value}`;
+    setLayoutPath?.(() => [
+      {
+        path: "/project-management",
+        title: t("navigation.menus.projectManagement"),
+      },
+      { path, title: t("navigation.pages.projectDetail") },
+    ]);
+    void loadDetail();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -113,117 +294,31 @@ watch(projectCode, () => void loadDetail());
     <a-spin v-else :spinning="loading">
       <template v-if="detail">
         <div class="pdp-sections">
-          <ProjectFormSection :title="t('projectManagement.createPage.basic')">
-            <dl class="pdp-grid">
-              <div>
-                <dt>{{ t("projectManagement.modal.basic.name") }}</dt>
-                <dd>{{ displayValue(detail.projectName) }}</dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.table.projectCode") }}</dt>
-                <dd>{{ displayValue(detail.projectCode) }}</dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.createPage.projectType") }}</dt>
+          <ProjectFormSection
+            v-for="section in sections"
+            :key="section.key"
+            :title="t(`projectManagement.createPage.${section.key}`)"
+          >
+            <dl
+              class="pdp-grid"
+              :class="{ 'pdp-grid--members': section.key === 'members' }"
+            >
+              <div v-for="field in section.fields" :key="field.label">
+                <dt>
+                  {{ field.label }}
+                  <a-tooltip v-if="field.help" :title="field.help">
+                    <QuestionCircleOutlined
+                      class="pdp-help"
+                      :aria-label="field.help"
+                    />
+                  </a-tooltip>
+                </dt>
                 <dd>
-                  {{
-                    annotationTypeLabels.get(detail.annotationTypeId) ??
-                    `#${detail.annotationTypeId}`
-                  }}
+                  {{ field.value }}
+                  <span v-if="field.hint" class="pdp-hint">{{
+                    field.hint
+                  }}</span>
                 </dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.modal.basic.owner") }}</dt>
-                <dd>{{ displayValue(detail.ownerUserName) }}</dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.createPage.sceneType") }}</dt>
-                <dd>{{ displayValue(detail.sceneName) }}</dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.createPage.dateRange") }}</dt>
-                <dd>{{ displayValue(detail.deadline) }}</dd>
-              </div>
-              <div class="pdp-grid-wide">
-                <dt>{{ t("projectManagement.createPage.description") }}</dt>
-                <dd>{{ displayValue(detail.projectDesc) }}</dd>
-              </div>
-            </dl>
-          </ProjectFormSection>
-
-          <ProjectFormSection
-            :title="t('projectManagement.createPage.dataSource')"
-          >
-            <dl class="pdp-grid">
-              <div>
-                <dt>{{ t("projectManagement.modal.dataSource.dataset") }}</dt>
-                <dd>
-                  {{ detail.datasetId ? `#${detail.datasetId}` : emptyText }}
-                </dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.modal.dataSource.dataType") }}</dt>
-                <dd>{{ displayValue(detail.dataType) }}</dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.modal.dataSource.batchSize") }}</dt>
-                <dd>{{ displayValue(detail.batchSize) }}</dd>
-              </div>
-            </dl>
-          </ProjectFormSection>
-
-          <ProjectFormSection
-            :title="t('projectManagement.createPage.labelTemplate')"
-          >
-            <p class="pdp-empty">{{ emptyText }}</p>
-          </ProjectFormSection>
-
-          <ProjectFormSection
-            :title="t('projectManagement.createPage.members')"
-          >
-            <dl class="pdp-grid">
-              <div class="pdp-grid-wide">
-                <dt>{{ t("projectManagement.createPage.memberList") }}</dt>
-                <dd>{{ displayMembers() }}</dd>
-              </div>
-            </dl>
-          </ProjectFormSection>
-
-          <ProjectFormSection
-            :title="t('projectManagement.createPage.qualityPlan')"
-          >
-            <p class="pdp-empty">{{ emptyText }}</p>
-          </ProjectFormSection>
-
-          <ProjectFormSection
-            :title="t('projectManagement.createPage.iteration')"
-          >
-            <dl class="pdp-grid">
-              <div>
-                <dt>{{ t("projectManagement.createPage.preAnnotation") }}</dt>
-                <dd>{{ t("projectManagement.iteration.disabled") }}</dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.createPage.modelIteration") }}</dt>
-                <dd>
-                  {{
-                    t(
-                      detail.iterationEnabled
-                        ? "projectManagement.iteration.enabled"
-                        : "projectManagement.iteration.disabled",
-                    )
-                  }}
-                </dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.createPage.accuracy") }}</dt>
-                <dd>
-                  {{ displayValue(detail.iterationConfig?.targetAccuracy) }}
-                </dd>
-              </div>
-              <div>
-                <dt>{{ t("projectManagement.modal.dataSource.rounds") }}</dt>
-                <dd>{{ displayValue(detail.iterationConfig?.maxRounds) }}</dd>
               </div>
             </dl>
           </ProjectFormSection>
@@ -250,13 +345,16 @@ watch(projectCode, () => void loadDetail());
 
 .pdp-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 40px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
   margin: 0;
+  width: 40%;
 }
 
-.pdp-grid-wide {
-  grid-column: 1 / -1;
+.pdp-grid--members {
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
 }
 
 .pdp-grid dt {
@@ -271,18 +369,20 @@ watch(projectCode, () => void loadDetail());
   overflow-wrap: anywhere;
 }
 
-.pdp-empty {
-  margin: 0;
+.pdp-help {
   color: var(--dm-text-3);
+}
+
+.pdp-hint {
+  display: inline-block;
+  margin-left: 12px;
+  color: var(--dm-text-2);
 }
 
 @media (width <= 640px) {
   .pdp-grid {
+    width: 100%;
     grid-template-columns: 1fr;
-  }
-
-  .pdp-grid-wide {
-    grid-column: auto;
   }
 }
 </style>
