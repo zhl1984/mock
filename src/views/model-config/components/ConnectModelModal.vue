@@ -15,7 +15,7 @@ import {
 } from "@/api/label";
 import { getAssociatedModelLabelIdsApi } from "@/api/model-config";
 import FormPageFrame from "@/components/Form/FormPageFrame.vue";
-import { CONNECT_MODEL_DESIGNER_OPTIONS } from "../designer-options";
+import ModelDesignerCards from "./ModelDesignerCards.vue";
 
 export interface OutputLabel {
   code: string;
@@ -65,7 +65,6 @@ const form = reactive<ConnectModelForm>({
   supportsIteration: false,
   labels: [{ code: "", related: "" }],
 });
-const designerOptions = CONNECT_MODEL_DESIGNER_OPTIONS;
 const expandedLabelIndex = ref<number | null>(null);
 const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
@@ -157,6 +156,14 @@ function handleToggleLabelTree(index: number): void {
 /** 切换当前接入模型是否开启自迭代。 */
 function handleToggleIteration(): void {
   form.supportsIteration = !form.supportsIteration;
+}
+
+/** 更新新增模型关联的标注设计器，并清除必选校验。 */
+function handleDesignersChange(value: string[]): void {
+  form.designers = value;
+  if (typeof formRef.value?.clearValidate === "function") {
+    formRef.value.clearValidate("designers");
+  }
 }
 
 /** 选择叶子标签后回填标题并自动收起树面板。 */
@@ -312,20 +319,10 @@ function handleCancel(): void {
         ]"
         class="form-full"
       >
-        <a-select
-          v-model:value="form.designers"
-          mode="multiple"
-          size="large"
-          :placeholder="t('modelConfig.connectModal.designersPlaceholder')"
-        >
-          <a-select-option
-            v-for="option in designerOptions"
-            :key="option.value"
-            :value="option.value"
-          >
-            {{ option.label }}
-          </a-select-option>
-        </a-select>
+        <ModelDesignerCards
+          :model-value="form.designers"
+          @update:model-value="handleDesignersChange"
+        />
       </a-form-item>
       <div class="iteration-grid form-full">
         <div v-if="!page" class="iteration-option">

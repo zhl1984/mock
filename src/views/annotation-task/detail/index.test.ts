@@ -176,55 +176,16 @@ describe("project annotation task detail", () => {
     expect(
       container.querySelector(".annotation-task-sample-search"),
     ).not.toBeNull();
-    expect(
-      container.querySelector<HTMLButtonElement>(
-        'button[aria-label="审核记录"]',
-      ),
-    ).not.toBeNull();
-    container
-      .querySelector<HTMLButtonElement>('button[aria-label="审核记录"]')
-      ?.click();
+    const reviewRecordsButton = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.trim() === "审核记录");
+    expect(reviewRecordsButton).not.toBeUndefined();
+    reviewRecordsButton?.click();
     await nextTick();
-    expect(document.body.textContent).toContain("审核记录");
-    expect(document.body.textContent).toContain("2 条记录");
-    expect(
-      [...document.body.querySelectorAll<HTMLElement>(".ant-tag")].map((tag) =>
-        tag.textContent?.trim(),
-      ),
-    ).not.toContain("通过");
-    expect(document.body.textContent).toContain("未通过");
-    const issueHints = [
-      ...document.body.querySelectorAll<HTMLElement>(
-        ".annotation-task-quality-issue-hint",
-      ),
-    ];
-    expect(issueHints.length).toBeGreaterThan(0);
-    expect(document.body.textContent).toContain("样本名称：样本3");
-    expect(
-      issueHints.some((element) =>
-        element.getAttribute("title")?.includes("车牌区域未完整框选"),
-      ),
-    ).toBe(true);
-    const qualityRecordCards = document.body.querySelectorAll(
-      ".annotation-task-quality-record",
-    );
-    expect(qualityRecordCards).toHaveLength(2);
-    expect(qualityRecordCards[1]?.textContent).toContain("2026-08-04 16:57:57");
-    expect(
-      qualityRecordCards[1]?.querySelector(
-        ".annotation-task-quality-record-head",
-      ),
-    ).not.toBeNull();
-    expect(
-      qualityRecordCards[1]?.querySelector(
-        ".annotation-task-quality-record-status",
-      ),
-    ).not.toBeNull();
-    expect(
-      qualityRecordCards[1]?.querySelector(
-        ".annotation-task-quality-record-foot",
-      ),
-    ).not.toBeNull();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "project-task-review-records",
+      params: { projectId: "PJ202609220001", taskId: "project-task-1" },
+    });
     expect(breadcrumbResult).toHaveBeenCalledWith([
       { path: "/task-management", title: "任务管理" },
       {
@@ -258,6 +219,21 @@ describe("project annotation task detail", () => {
       ?.click();
     buttons.find((button) => button.textContent?.includes("提交"))?.click();
     expect(infoMessage).toHaveBeenCalledWith("建设中");
+  });
+
+  it("没有审核记录时审核记录按钮置灰", async () => {
+    routeState.params.taskId = "project-task-no-record";
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+
+    const button = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((item) => item.textContent?.trim() === "审核记录");
+    expect(button?.disabled).toBe(true);
   });
 
   it("标注任务点击提交后完成任务并返回项目任务页", async () => {

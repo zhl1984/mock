@@ -192,7 +192,7 @@ describe("ProjectManagement", () => {
     expect(container.textContent).toContain("文本");
     expect(container.textContent).toContain("大模型");
     expect(container.textContent).toContain("音视频");
-    expect(container.textContent).toContain("采集");
+    expect(container.textContent).toContain("数据采集");
     expect(container.textContent).toContain("系统处理中");
     expect(container.textContent).toContain("进行中");
     expect(container.textContent).toContain("已完成");

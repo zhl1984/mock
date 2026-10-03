@@ -29,19 +29,15 @@ const options = computed(() =>
     .filter(
       (template) => template.category === props.draft.basic.projectTypeCategory,
     )
-    .map((template) => ({ label: template.name, value: template.id })),
+    .map((template) => ({
+      label: template.name,
+      selectedLabel:
+        template.modelMatch === "yes"
+          ? `${template.name}-已匹配模型标签`
+          : template.name,
+      value: template.id,
+    })),
 );
-const selectedTemplate = computed(() =>
-  getLabelTemplateMocks().find(
-    (template) => template.id === form.labelTemplateId,
-  ),
-);
-const modelMatchHint = computed(() => {
-  if (!selectedTemplate.value) return "";
-  return t("projectManagement.createPage.labelTemplateModelMatch", {
-    value: selectedTemplate.value.modelMatch === "yes" ? "是" : "否",
-  });
-});
 
 const rules: Record<string, Rule[]> = {
   labelTemplateId: [
@@ -82,14 +78,20 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
       <div class="project-label-template-control">
         <a-select
           v-model:value="form.labelTemplateId"
-          :options="options"
+          option-label-prop="label"
           :placeholder="
             t('projectManagement.createPage.labelTemplatePlaceholder')
           "
-        />
-        <span v-if="modelMatchHint" class="project-label-template-model-hint">
-          {{ modelMatchHint }}
-        </span>
+        >
+          <a-select-option
+            v-for="option in options"
+            :key="option.value"
+            :value="option.value"
+            :label="option.selectedLabel"
+          >
+            {{ option.label }}
+          </a-select-option>
+        </a-select>
       </div>
     </a-form-item>
   </a-form>
@@ -97,25 +99,6 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
 
 <style scoped>
 .project-label-template-control {
-  position: relative;
   width: 100%;
-}
-.project-label-template-model-hint {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 12px);
-  width: max-content;
-  color: var(--dm-text-2);
-  font-size: 14px;
-  line-height: 1.5;
-  transform: translateY(-50%);
-}
-@media (width <= 640px) {
-  .project-label-template-model-hint {
-    position: static;
-    display: block;
-    margin-top: 8px;
-    transform: none;
-  }
 }
 </style>

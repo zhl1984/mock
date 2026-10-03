@@ -603,6 +603,9 @@ describe("quality plan modal", () => {
       if (page) {
         expect(container.textContent).not.toContain("返回列表");
         expect(container.querySelector(".afp-actions")?.textContent).toBe("");
+        expect(container.querySelectorAll(".afp-actions button")).toHaveLength(
+          0,
+        );
       } else {
         expect(container.textContent).toContain("关闭");
       }

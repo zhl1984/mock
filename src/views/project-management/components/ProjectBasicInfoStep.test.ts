@@ -91,13 +91,23 @@ describe("项目基础信息", () => {
     expect(container.textContent).toContain("文本");
     expect(container.textContent).toContain("大模型");
     expect(container.textContent).toContain("音视频");
-    expect(container.textContent).toContain("采集");
+    expect(container.textContent).toContain("数据采集");
     expect(container.textContent).toContain("2D图像");
     expect(container.textContent).toContain("CT医学影像");
     expect(container.textContent).toContain(
       "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
     );
     expect(container.querySelectorAll(".project-type-card")).toHaveLength(8);
+    expect(
+      container
+        .querySelector(".project-type-options-panel")
+        ?.classList.contains("is-fixed-height"),
+    ).toBe(true);
+    expect(
+      container.querySelectorAll(
+        ".project-type-card button, .project-type-card a",
+      ),
+    ).toHaveLength(0);
 
     button(container, "文本").click();
     await nextTick();

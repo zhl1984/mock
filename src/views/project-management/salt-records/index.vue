@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { FullscreenOutlined } from "@ant-design/icons-vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -11,6 +12,7 @@ import ModelIterationPanel from "@/views/project-details/components/ModelIterati
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -42,6 +44,16 @@ const iterations: ProjectIteration[] = accuracyByRound.map(
   },
 );
 
+/** 在新标签页打开向量工作台，保留当前学习记录。 */
+function handleOpenVisualization() {
+  const target = router.resolve({
+    name: "project-salt-visualization",
+    params: { id: projectCode.value },
+    query: { from: "records" },
+  });
+  window.open(target.href, "_blank", "noopener,noreferrer");
+}
+
 setLayoutPath?.(() => [
   {
     path: "/project-management",
@@ -56,7 +68,15 @@ setLayoutPath?.(() => [
 
 <template>
   <main class="salt-records-page">
-    <ModelIterationPanel :iterations="iterations" :page-size="10" />
+    <ModelIterationPanel :iterations="iterations" :page-size="10">
+      <template #extra
+        ><a-button type="primary" @click="handleOpenVisualization"
+          ><FullscreenOutlined />{{
+            t("projectManagement.saltVisualization.open")
+          }}</a-button
+        ></template
+      >
+    </ModelIterationPanel>
   </main>
 </template>
 

@@ -166,7 +166,7 @@ describe("task management", () => {
       container
         .querySelector('[data-column-key="projectType"]')
         ?.getAttribute("data-filter-options"),
-    ).toBe("图像,点云,文本,大模型,音视频,采集");
+    ).toBe("图像,点云,文本,大模型,音视频,数据采集");
     expect(
       container
         .querySelector('[data-column-key="status"]')
@@ -208,7 +208,15 @@ describe("task management", () => {
       [
         ...container.querySelectorAll('[data-rendered-cell$="-projectType"]'),
       ].map((element) => element.textContent),
-    ).toEqual(["图像", "点云", "文本", "大模型", "音视频", "采集", "大模型"]);
+    ).toEqual([
+      "图像",
+      "点云",
+      "文本",
+      "大模型",
+      "音视频",
+      "数据采集",
+      "大模型",
+    ]);
     expect(
       [...container.querySelectorAll('[data-rendered-cell$="-status"]')].map(
         (element) => element.textContent,

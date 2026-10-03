@@ -9,8 +9,12 @@ import type { IterationStatus, ProjectIteration } from "@/api/project";
 import { TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 
 const props = withDefaults(
-  defineProps<{ iterations: ProjectIteration[]; pageSize?: number }>(),
-  { pageSize: 0 },
+  defineProps<{
+    iterations: ProjectIteration[];
+    pageSize?: number;
+    title?: string;
+  }>(),
+  { pageSize: 0, title: undefined },
 );
 const { t } = useI18n();
 const currentPage = ref(1);
@@ -144,9 +148,10 @@ const option = computed<EChartsOption>(() => ({
     <header class="mip-header">
       <div class="mip-title-group">
         <strong class="mip-title font-xl">{{
-          t("projectManagement.detail.modelIteration.title")
+          title ?? t("projectManagement.detail.modelIteration.title")
         }}</strong>
       </div>
+      <slot name="extra" />
     </header>
     <div class="mip-content">
       <div class="mip-top-row">
@@ -190,6 +195,7 @@ const option = computed<EChartsOption>(() => ({
           <DmCharts class="mip-chart-canvas" :option="option" />
         </section>
       </div>
+      <slot name="visualization" />
       <div class="mip-table">
         <div class="mip-row mip-head">
           <span>{{

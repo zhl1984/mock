@@ -12,7 +12,6 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
   CheckCircleOutlined,
-  CheckSquareOutlined,
   CloseCircleOutlined,
   ExclamationCircleOutlined,
   LinkOutlined,
@@ -77,7 +76,6 @@ const samplePage = ref(1);
 const sampleTotal = ref(0);
 const qualityRecords = ref<AnnotationTaskQualityRecord[]>([]);
 const qualityRecordTotal = ref(0);
-const qualityDrawerOpen = ref(false);
 const sampleSearch = ref("");
 type SampleFilter = "all" | "labeled" | "unlabeled" | "rework" | "ai";
 const sampleFilter = ref<SampleFilter>("all");
@@ -105,15 +103,6 @@ function filterIssueQualityRecords(
       ),
     }))
     .filter((record) => record.result === "failed" && record.samples.length);
-}
-
-function getQualitySampleComment(sample: AnnotationTaskSample): string {
-  return (
-    sample.issueSummary ??
-    sample.issueDetail?.comment ??
-    sample.issues?.[0]?.comment ??
-    t("annotationTask.detail.noIssue")
-  );
 }
 
 const validationTableRows = computed<ValidationRecordTableRow[]>(() =>
@@ -264,24 +253,28 @@ async function loadDetail() {
     if (isProjectTaskDetail.value) {
       const mockDetail = createProjectTaskMockDetail();
       detail.value = mockDetail;
-      qualityRecords.value = filterIssueQualityRecords([
-        {
-          id: "project-quality-1",
-          result: "failed",
-          submittedAt: "2026-08-04 18:30:26",
-          submitterName: "许安",
-          inspectorName: "韩真",
-          samples: [mockDetail.samples[3]!],
-        },
-        {
-          id: "project-quality-2",
-          result: "failed",
-          submittedAt: "2026-08-04 16:57:57",
-          submitterName: "许安",
-          inspectorName: "韩真",
-          samples: [mockDetail.samples[2]!],
-        },
-      ]);
+      const mockQualityRecords =
+        taskId.value === "project-task-no-record"
+          ? []
+          : [
+              {
+                id: "project-quality-1",
+                result: "failed",
+                submittedAt: "2026-08-04 18:30:26",
+                submitterName: "许安",
+                inspectorName: "韩真",
+                samples: [mockDetail.samples[3]!],
+              },
+              {
+                id: "project-quality-2",
+                result: "failed",
+                submittedAt: "2026-08-04 16:57:57",
+                submitterName: "许安",
+                inspectorName: "韩真",
+                samples: [mockDetail.samples[2]!],
+              },
+            ];
+      qualityRecords.value = filterIssueQualityRecords(mockQualityRecords);
       qualityRecordTotal.value = qualityRecords.value.length;
       route.meta.title = detail.value.displayName;
       setLayoutPath?.(() => [
@@ -497,6 +490,21 @@ function handleReviewDecision(decision: "reject" | "pass"): void {
   handleBack();
 }
 
+/** 进入四级审核记录列表；项目经理和操作员沿用各自任务入口。 */
+function handleOpenQualityRecords(): void {
+  const isManagerEntry =
+    route.name === "project-management-task-annotation-detail";
+  void router.push({
+    name: isManagerEntry
+      ? "project-management-task-review-records"
+      : "project-task-review-records",
+    params: {
+      projectId: route.params.projectId,
+      taskId: taskId.value,
+    },
+  });
+}
+
 /** 返回标注任务列表。 */
 function handleBack() {
   if (isProjectTaskDetail.value) {
@@ -615,17 +623,14 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </template>
         <template #extra>
           <div class="annotation-task-detail-actions">
-            <a-tooltip
+            <a-button
               v-if="isProjectTaskDetail"
-              :title="t('annotationTask.detail.qualityRecords')"
+              type="link"
+              class="annotation-task-quality-records-link"
+              :disabled="qualityRecords.length === 0"
+              @click="handleOpenQualityRecords"
+              >{{ t("annotationTask.detail.qualityRecords") }}</a-button
             >
-              <a-button
-                :aria-label="t('annotationTask.detail.qualityRecords')"
-                @click="qualityDrawerOpen = true"
-              >
-                <CheckSquareOutlined />
-              </a-button>
-            </a-tooltip>
             <template v-if="isReviewTaskDetail">
               <a-button
                 class="annotation-task-review-reject-button"
@@ -836,79 +841,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
         </div>
       </a-card>
 
-      <a-drawer
-        v-if="isProjectTaskDetail"
-        v-model:open="qualityDrawerOpen"
-        placement="right"
-        :width="520"
-        :title="t('annotationTask.detail.qualityRecords')"
-      >
-        <div class="annotation-task-quality-drawer-description">
-          <span>{{ t("annotationTask.detail.qualityDrawerDescription") }}</span>
-          <span
-            >{{ qualityRecordTotal }}
-            {{ t("annotationTask.detail.recordUnit") }}</span
-          >
-        </div>
-        <div v-if="qualityRecords.length" class="annotation-task-quality-list">
-          <article
-            v-for="record in qualityRecords"
-            :key="record.id"
-            class="annotation-task-quality-record"
-          >
-            <div class="annotation-task-quality-record-head">
-              <div class="annotation-task-quality-record-info">
-                <strong>{{ formatDateTime(record.submittedAt) }}</strong>
-                <span
-                  >{{ t("annotationTask.detail.reviewer") }}：{{
-                    record.inspectorName
-                  }}</span
-                >
-              </div>
-              <div class="annotation-task-quality-record-status">
-                <span
-                  >{{ t("annotationTask.detail.submitter") }}：{{
-                    record.submitterName
-                  }}</span
-                >
-                <a-tag color="error">
-                  {{ t("annotationTask.detail.qualityDrawerFailed") }}
-                </a-tag>
-              </div>
-            </div>
-            <div
-              v-if="record.samples.length"
-              class="annotation-task-quality-record-foot"
-            >
-              <span
-                v-for="sample in record.samples"
-                :key="sample.id"
-                class="annotation-task-quality-issue-hint"
-                :title="getQualitySampleComment(sample)"
-              >
-                <span class="annotation-task-quality-sample-name">
-                  {{ t("annotationTask.detail.sampleName") }}：{{ sample.name }}
-                </span>
-                <a-tag color="error">{{ sample.issueCount }}</a-tag>
-              </span>
-            </div>
-            <div v-else class="annotation-task-quality-record-foot">
-              <a-tag :color="record.result === 'passed' ? 'success' : 'error'">
-                {{
-                  t(
-                    record.result === "passed"
-                      ? "annotationTask.detail.qualityDrawerPassed"
-                      : "annotationTask.detail.qualityDrawerFailed",
-                  )
-                }}
-              </a-tag>
-            </div>
-          </article>
-        </div>
-        <a-empty v-else :description="t('annotationTask.detail.noData')" />
-      </a-drawer>
-
-      <div v-else class="annotation-task-records m-t-16">
+      <div v-if="!isProjectTaskDetail" class="annotation-task-records m-t-16">
         <a-card :bordered="false" class="annotation-task-record-card">
           <template #title>
             <div class="annotation-task-section-title-row">
@@ -1275,81 +1208,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text-3);
   font-size: 0.13rem;
   font-weight: 400;
-}
-.annotation-task-quality-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-top: 8px;
-  color: var(--dm-text-3);
-  font-size: 0.12rem;
-}
-.annotation-task-quality-list {
-  display: grid;
-  gap: 12px;
-}
-.annotation-task-quality-drawer-description {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 20px;
-  color: var(--dm-text-3);
-}
-.annotation-task-quality-record {
-  padding: 12px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
-}
-.annotation-task-quality-record-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.annotation-task-quality-record-info,
-.annotation-task-quality-record-status {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--dm-text);
-  font-size: 0.12rem;
-}
-.annotation-task-quality-record-info {
-  flex: 1;
-}
-.annotation-task-quality-record-info span,
-.annotation-task-quality-record-status span {
-  color: var(--dm-text-2);
-  font-size: 0.12rem;
-  font-weight: 400;
-}
-.annotation-task-quality-record-status {
-  align-items: flex-end;
-  text-align: right;
-}
-.annotation-task-quality-record-status :deep(.ant-tag) {
-  margin-inline-end: 0;
-}
-.annotation-task-quality-record-foot {
-  display: flex;
-  gap: 10px;
-  margin-top: 18px;
-  min-height: 24px;
-}
-.annotation-task-quality-issue-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: help;
-}
-.annotation-task-quality-sample-name {
-  color: var(--dm-text-2);
-  font-size: 0.12rem;
-}
-.annotation-task-quality-samples {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
 }
 .annotation-task-rule-box {
   padding: 14px 16px;

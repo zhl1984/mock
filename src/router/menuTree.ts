@@ -37,7 +37,7 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     ],
   },
   {
-    menuName: "配置中心",
+    menuName: "场景中心",
     menuType: 1,
     permissionKey: "config",
     children: [
@@ -48,7 +48,7 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
-        menuName: "场景配置",
+        menuName: "场景列表",
         menuType: 2,
         permissionKey: "scenario-config",
         children: [

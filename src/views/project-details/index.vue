@@ -208,7 +208,7 @@ const sections = computed(() => {
   ] satisfies Array<{ key: string; fields: DetailField[] }>;
 });
 
-/** 加载项目详情；页面不再请求任务列表或模型迭代记录。 */
+/** 加载项目创建配置，只读详情不加载任务或 SALT 记录数据。 */
 async function loadDetail() {
   loading.value = true;
   failed.value = false;

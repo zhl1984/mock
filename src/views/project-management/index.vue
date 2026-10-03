@@ -44,7 +44,7 @@ const localAnnotationTypeNames = new Map<number, string>([
   [3, "文本"],
   [4, "大模型"],
   [5, "音视频"],
-  [6, "采集"],
+  [6, "数据采集"],
   [7, "大模型"],
 ]);
 const deadlineSortOrder = ref<"ascend" | "descend">();

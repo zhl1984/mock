@@ -116,6 +116,19 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/project-management/:id/salt-visualization",
+    name: "project-salt-visualization",
+    component: () =>
+      import("@/views/project-management/salt-visualization/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "projectManagement.saltVisualization.pageTitle",
+    },
+  },
+  {
     path: "/project-management/:projectId/tasks/:taskId/annotation",
     name: "project-management-task-annotation-detail",
     component: () => import("@/views/annotation-task/detail/index.vue"),
@@ -137,6 +150,18 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["project-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.reviewTaskDetail",
+    },
+  },
+  {
+    path: "/project-management/:projectId/tasks/:taskId/review-records",
+    name: "project-management-task-review-records",
+    component: () => import("@/views/annotation-task/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
     },
   },
   {
@@ -189,6 +214,18 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["task-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.reviewTaskDetail",
+    },
+  },
+  {
+    path: "/task-management/:projectId/tasks/:taskId/review-records",
+    name: "project-task-review-records",
+    component: () => import("@/views/annotation-task/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
     },
   },
   {
@@ -950,7 +987,8 @@ export function registerUserRoutes(routes: MenuRoute[]): boolean {
   routes.forEach((route) => {
     // 路由名称是动态注册的稳定标识，避免重复导航时重复添加。
     if (route.name && !router.hasRoute(route.name)) {
-      router.addRoute("home", route);
+      if (route.meta?.layout === "fullscreen") router.addRoute(route);
+      else router.addRoute("home", route);
       routesAdded = true;
     }
   });

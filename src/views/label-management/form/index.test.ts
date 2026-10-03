@@ -81,12 +81,16 @@ describe("label template secondary page", () => {
     expect(container.textContent).toContain("suv");
     expect(container.textContent).toContain("公交车");
     expect(container.textContent).toContain("卡车");
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')
+      ?.click();
+    await nextTick();
     expect(container.textContent).toContain("车头");
     expect(container.textContent).toContain("是否是车头");
     expect(container.textContent).toContain("基本信息");
     expect(container.textContent).toContain("属性信息");
     expect(container.textContent).not.toContain("关键点属性信息");
-    expect(container.textContent).toContain("高级选项");
+    expect(container.textContent).not.toContain("高级选项");
     expect(container.textContent).not.toContain("建设中");
     expect(breadcrumbResult).toHaveBeenCalledWith([
       { path: "/label-management", title: "标签模版" },

@@ -204,7 +204,7 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
   },
   {
     value: "collection",
-    label: "采集",
+    label: "数据采集",
     mark: "◎",
     options: [
       {

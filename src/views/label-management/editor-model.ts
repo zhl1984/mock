@@ -1,12 +1,20 @@
 import { getLabelTemplateMock } from "./mock-data";
 
-export type LabelAttributeType = "single" | "multiple" | "input";
+export type LabelAttributeType =
+  | "number"
+  | "text"
+  | "date"
+  | "boolean"
+  | "enum"
+  | "json";
 export type ConstraintMode = "standard" | "range";
 
 export type LabelEditorAttributeOption = {
   id: string;
   displayName: string;
   exportName: string;
+  value: string;
+  description: string;
   isDefault: boolean;
 };
 
@@ -15,6 +23,13 @@ export type LabelEditorAttribute = {
   displayName: string;
   exportName: string;
   type: LabelAttributeType;
+  defaultValue?: number | string | boolean;
+  min?: number;
+  max?: number;
+  unit: string;
+  readonly: boolean;
+  required: boolean;
+  optionsMultiple: boolean;
   children: LabelEditorAttributeOption[];
 };
 
@@ -107,18 +122,26 @@ function vehicleEditor(): LabelTemplateEditorData {
             id: "is-headstock",
             displayName: "是否是车头",
             exportName: "headstock",
-            type: "single",
+            type: "enum",
+            unit: "",
+            readonly: false,
+            required: false,
+            optionsMultiple: false,
             children: [
               {
                 id: "headstock-yes",
                 displayName: "是",
                 exportName: "yes",
+                value: "yes",
+                description: "",
                 isDefault: true,
               },
               {
                 id: "headstock-no",
                 displayName: "否",
                 exportName: "no",
+                value: "no",
+                description: "",
                 isDefault: false,
               },
             ],
@@ -165,8 +188,24 @@ function normalizeEditorData(
   [...cloned.labels, ...cloned.globalLabels].forEach((item) => {
     item.constraints.points ??= ["", ""];
     [...item.attributes, ...item.keypointAttributes].forEach((attribute) => {
+      const legacyType = String(attribute.type);
+      attribute.type =
+        legacyType === "single" || legacyType === "multiple"
+          ? "enum"
+          : legacyType === "input"
+            ? "text"
+            : (legacyType as LabelAttributeType);
+      attribute.unit ??= "";
+      attribute.readonly = attribute.readonly === true;
+      attribute.required = attribute.required === true;
+      attribute.optionsMultiple =
+        legacyType === "multiple" || attribute.optionsMultiple === true;
       attribute.children = Array.isArray(attribute.children)
-        ? attribute.children
+        ? attribute.children.map((option) => ({
+            ...option,
+            value: option.value ?? option.exportName ?? option.displayName,
+            description: option.description ?? "",
+          }))
         : [];
     });
   });
