@@ -9,7 +9,6 @@ import {
   EditOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
-  NotificationOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -256,7 +255,6 @@ function refreshProjects(): void {
             <h2>公告</h2>
             <p>平台最新公告与工作安排</p>
           </div>
-          <NotificationOutlined class="ow-panel-head-icon" />
         </header>
         <div class="ow-announcement-list">
           <article
@@ -472,9 +470,11 @@ function refreshProjects(): void {
   box-sizing: border-box;
   position: relative;
   width: 100%;
+  max-width: 1520px;
   min-width: 0;
-  margin: 0;
-  padding: 0 200px 24px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 40px 24px 24px;
   color: var(--dm-text);
 }
 
@@ -510,7 +510,7 @@ function refreshProjects(): void {
 
 .ow-section-heading p,
 .ow-panel-head p {
-  margin-top: 3px;
+  margin: 0;
   color: var(--dm-text-3);
   font-size: 12px;
 }
@@ -539,8 +539,8 @@ function refreshProjects(): void {
     "current quality"
     "projects projects";
   grid-template-columns: minmax(0, 6.5fr) minmax(300px, 3.5fr);
-  grid-template-rows: 190px 400px auto;
-  gap: 16px;
+  grid-template-rows: auto minmax(400px, auto) auto;
+  gap: 24px 16px;
   align-items: stretch;
 }
 
@@ -549,26 +549,30 @@ function refreshProjects(): void {
   display: flex;
   min-width: 0;
   min-height: 0;
-  align-items: center;
-  padding: 20px;
+  flex-direction: column;
 }
 
 .ow-current-panel {
   grid-area: current;
-  height: 100%;
+  display: flex;
+  min-height: 400px;
+  flex-direction: column;
 }
 
 .ow-announcement-panel {
   grid-area: announcements;
   display: flex;
-  min-height: 0;
+  min-height: 214px;
   flex-direction: column;
-  height: 100%;
   overflow: hidden;
 }
 
 .ow-quality-panel {
   grid-area: quality;
+  display: flex;
+  min-height: 400px;
+  flex-direction: column;
+  padding: 0;
 }
 
 .ow-project-panel {
@@ -579,55 +583,20 @@ function refreshProjects(): void {
   flex-direction: column;
 }
 
-.operator-workbench .ow-quality-panel {
-  border: 1px solid var(--dm-border-2);
-  border-radius: 10px;
-  background: var(--dm-bg-container);
-  box-shadow: 0 2px 10px rgb(30 52 78 / 2%);
-  overflow: hidden;
-  padding: 0;
-}
-
-.ow-quality-panel :deep(.qrc-heading) {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 3px;
-  margin: 0;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-
-.ow-quality-panel :deep(.qrc-heading h2) {
-  color: var(--dm-text);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.ow-quality-panel :deep(.qrc-heading span) {
-  color: var(--dm-text-3);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.ow-quality-panel :deep(.qrc-card) {
-  border-radius: 0;
-  background: transparent;
-}
-
 .ow-project-content {
   display: flex;
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  padding: 0 18px 18px;
+  padding: 20px;
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
 }
 
 .ow-project-content .ow-project-toolbar {
   flex: 0 0 auto;
-  padding-top: 12px;
+  padding-top: 0;
 }
 
 .ow-project-content .ow-project-grid {
@@ -635,31 +604,27 @@ function refreshProjects(): void {
 }
 
 .ow-overview-block .ow-panel-head {
-  width: 210px;
-  flex: 0 0 auto;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  border-bottom: 0;
+  width: 100%;
 }
 
 .ow-overview-block .ow-panel-head h2 {
-  font-size: 32px;
-  line-height: 1.25;
+  font-size: 20px;
+  line-height: 1.35;
 }
 
 .ow-overview-block .ow-panel-head p {
-  margin-top: 12px;
+  margin: 0;
 }
 
 .ow-overview-block .ow-metric-grid {
-  width: min(100%, 720px);
+  width: 100%;
   align-items: center;
-  margin-left: auto;
-  margin-top: auto;
-  margin-bottom: auto;
-  padding: 0;
+  flex: 1;
+  margin: 0;
+  padding: 28px;
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
 }
 
 .ow-notice-panel {
@@ -736,22 +701,48 @@ function refreshProjects(): void {
   background: #eaf8f1;
 }
 
-.ow-panel,
+.ow-panel {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .ow-project-card {
   border: 1px solid var(--dm-border-2);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
   box-shadow: 0 2px 10px rgb(30 52 78 / 2%);
 }
 
 .ow-panel-head {
-  align-items: flex-start;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid var(--dm-border-2);
+  align-items: baseline;
+  margin-bottom: 18px;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.ow-panel-head > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
 .ow-panel-head h2 {
-  font-size: 15px;
+  margin: 0;
+  font-size: 20px;
+}
+
+.ow-current-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
 }
 
 .ow-current-task {
@@ -857,11 +848,6 @@ function refreshProjects(): void {
   color: var(--dm-primary);
 }
 
-.ow-panel-head-icon {
-  color: var(--dm-primary);
-  font-size: 18px;
-}
-
 .ow-announcement-list {
   display: grid;
   min-height: 0;
@@ -869,6 +855,9 @@ function refreshProjects(): void {
   grid-template-rows: repeat(3, minmax(0, 1fr));
   overflow: hidden;
   padding: 0 20px;
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
 }
 
 .ow-announcement-item {
