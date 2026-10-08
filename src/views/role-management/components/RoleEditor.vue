@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { message, type FormInstance } from "ant-design-vue";
-import type { CheckboxValueType } from "ant-design-vue/es/checkbox/interface";
+import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 
@@ -102,15 +102,16 @@ async function loadEditor(): Promise<void> {
   }
 }
 
-/** 同步父子菜单勾选状态，并过滤复选框组件可能返回的非数字值。 */
-function handlePermissionChange(values: CheckboxValueType[]): void {
-  const changedIds = values.filter((value): value is number =>
-    Number.isInteger(value),
-  );
+/** 按用户实际切换的节点同步当前菜单组，保留其他菜单已有选择。 */
+function handlePermissionChange(
+  permissionId: number,
+  event: CheckboxChangeEvent,
+): void {
   form.menuIds = normalizePermissionSelection(
     permissionGroups.value,
     form.menuIds,
-    changedIds,
+    permissionId,
+    event.target.checked,
   );
 }
 
@@ -240,17 +241,17 @@ onMounted(() => void loadEditor());
             <p class="re-permission-hint font-base">
               {{ t("roleManagement.editor.permissions.hint") }}
             </p>
-            <a-checkbox-group
-              class="re-groups"
-              :value="form.menuIds"
-              @change="handlePermissionChange"
-            >
+            <a-checkbox-group class="re-groups" :value="form.menuIds">
               <div
                 v-for="group in permissionGroups"
                 :key="group.id"
                 class="re-group"
               >
-                <a-checkbox class="re-group-parent font-base" :value="group.id">
+                <a-checkbox
+                  class="re-group-parent font-base"
+                  :value="group.id"
+                  @change="handlePermissionChange(group.id, $event)"
+                >
                   {{ group.menuName }}
                 </a-checkbox>
                 <div v-if="group.children.length" class="re-group-children">
@@ -259,6 +260,7 @@ onMounted(() => void loadEditor());
                     :key="permission.id"
                     class="re-permission-item font-base"
                     :value="permission.id"
+                    @change="handlePermissionChange(permission.id, $event)"
                   >
                     {{ permission.menuName }}
                   </a-checkbox>

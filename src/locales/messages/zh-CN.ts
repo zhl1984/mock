@@ -218,6 +218,7 @@
       processing: "处理中",
       ready: "已就绪",
       failed: "上传失败",
+      processingFailed: "处理失败",
     },
     delete: {
       title: "删除数据集",
