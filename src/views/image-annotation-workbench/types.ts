@@ -1,7 +1,6 @@
 /** 工具栏可选择的工作模式；几何绘制能力按标注类型逐步接入。 */
 export type ImageAnnotationTool =
   | "move"
-  | "comment"
   | "rectangle"
   | "point"
   | "skeleton-point"
@@ -54,7 +53,6 @@ export interface ImageAnnotationComment {
   labelName: string;
   reason: string;
   type: "must-fix" | "suggestion";
-  resolved: boolean;
 }
 
 /** 用于顶部样本切换的静态样本摘要。 */

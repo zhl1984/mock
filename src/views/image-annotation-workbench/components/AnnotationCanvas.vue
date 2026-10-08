@@ -16,7 +16,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   create: [result: Omit<ImageAnnotationResult, "id" | "order">];
   select: [resultId: string];
-  comment: [resultId: string];
   toolDrop: [tool: ImageAnnotationTool];
 }>();
 const imageViewport = ref<HTMLElement>();
@@ -206,7 +205,6 @@ function handlePointerDown(event: PointerEvent): void {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     return;
   }
-  if (props.tool === "comment") return;
   if (!isOnImage(event)) return;
   const point = position(event);
   if (props.tool === "point") {
@@ -333,10 +331,6 @@ function handleKeyDown(event: KeyboardEvent): void {
 function handleResultPointerDown(event: PointerEvent, id: string): void {
   if (!props.tool || props.tool === "move") return;
   event.stopPropagation();
-  if (props.tool === "comment") {
-    emit("comment", id);
-    return;
-  }
   emit("select", id);
 }
 </script>
@@ -351,7 +345,7 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
     <div class="ac-toolbar" aria-label="绘图区工具设置">
       <div class="ac-toolbar-label">
         <a-select
-          v-if="tool && tool !== 'move' && tool !== 'comment'"
+          v-if="tool && tool !== 'move'"
           class="ac-label-select"
           :value="activeLabel"
           aria-label="选择标注标签"
@@ -550,23 +544,21 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
         {{
           !tool || tool === "move"
             ? "左键拖拽移动图片，滚轮缩放"
-            : tool === "comment"
-              ? "点击标注对象添加质检评论"
-              : tool === "rectangle"
-                ? "拖拽绘制矩形标注"
-                : tool === "ai-rectangle"
-                  ? "点击生成 AI 矩形建议"
-                  : tool === "point"
-                    ? "单击添加点标注"
-                    : tool === "skeleton-point"
-                      ? "单击添加骨骼点，双击完成"
-                      : tool === "line"
-                        ? "拖拽绘制线段"
-                        : tool === "polygon"
-                          ? "单击添加顶点，双击闭合"
-                          : cuboidFront
-                            ? "移动预览深度，单击确认立体框"
-                            : "拖拽绘制立体框正面"
+            : tool === "rectangle"
+              ? "拖拽绘制矩形标注"
+              : tool === "ai-rectangle"
+                ? "点击生成 AI 矩形建议"
+                : tool === "point"
+                  ? "单击添加点标注"
+                  : tool === "skeleton-point"
+                    ? "单击添加骨骼点，双击完成"
+                    : tool === "line"
+                      ? "拖拽绘制线段"
+                      : tool === "polygon"
+                        ? "单击添加顶点，双击闭合"
+                        : cuboidFront
+                          ? "移动预览深度，单击确认立体框"
+                          : "拖拽绘制立体框正面"
         }}
       </p>
     </div>

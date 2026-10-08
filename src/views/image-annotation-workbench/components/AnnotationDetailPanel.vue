@@ -8,10 +8,12 @@ const props = defineProps<{
   result: ImageAnnotationResult;
   labelOptions: string[];
   isGlobalTag?: boolean;
+  showQualityCommentAction?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  qualityComment: [];
   update: [patch: Partial<ImageAnnotationResult>];
 }>();
 
@@ -158,6 +160,18 @@ function handleCheckboxChange(option: string, checked: boolean): void {
         >
       </fieldset>
     </div>
+    <footer
+      v-if="showQualityCommentAction && !props.isGlobalTag"
+      class="adp-footer"
+    >
+      <button
+        type="button"
+        class="adp-quality-comment-button"
+        @click="emit('qualityComment')"
+      >
+        质检批注
+      </button>
+    </footer>
   </section>
 </template>
 
@@ -238,5 +252,24 @@ function handleCheckboxChange(option: string, checked: boolean): void {
 }
 .adp-option input {
   accent-color: #00c9aa;
+}
+.adp-footer {
+  padding: 14px 16px;
+  border-top: 1px solid #20314a;
+  background: #111c2c;
+}
+.adp-quality-comment-button {
+  width: 100%;
+  height: 34px;
+  border: 1px solid #00a98d;
+  border-radius: 4px;
+  background: #007f6e;
+  color: #e8fffb;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.adp-quality-comment-button:hover {
+  background: #009b84;
 }
 </style>

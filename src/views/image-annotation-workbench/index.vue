@@ -9,7 +9,6 @@ import {
   CloudUploadOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  MessageOutlined,
   RedoOutlined,
   SaveOutlined,
   UndoOutlined,
@@ -24,24 +23,18 @@ import {
 } from "./mock-data";
 import type { ImageAnnotationResult, ImageAnnotationTool } from "./types";
 
-type AnnotationResultPanelExpose = {
-  openComments: () => void;
-};
-
 const route = useRoute();
 const router = useRouter();
 const isQualityMode = computed(() => route.name === "image-annotation-quality");
 const activeTool = ref<ImageAnnotationTool | null>(
   isQualityMode.value ? "move" : "rectangle",
 );
-const qualityTool = ref<"move" | "comment">("move");
 const currentSampleIndex = ref(0);
 const results = ref(createInitialImageAnnotationResults());
 const comments = createInitialImageAnnotationComments();
 const history = ref<ImageAnnotationResult[][]>([]);
 const redoHistory = ref<ImageAnnotationResult[][]>([]);
 const selectedResultId = ref<string>();
-const resultPanelRef = ref<AnnotationResultPanelExpose>();
 const qualityCommentOpen = ref(false);
 const qualityCommentTargetId = ref<string>();
 const qualityOpinion = ref("");
@@ -51,14 +44,13 @@ const rejectReason = ref("");
 const rejectType = ref<"must-fix" | "suggestion">("must-fix");
 const isSaved = ref(false);
 const isResultPanelOpen = ref(true);
-const isLightTheme = ref(false);
+const isLightTheme = ref(true);
 const modeLabel = computed(() =>
   isQualityMode.value ? "质检模式" : "标注模式",
 );
 
 watch(isQualityMode, (quality) => {
   activeTool.value = quality ? "move" : "rectangle";
-  qualityTool.value = "move";
 });
 
 const currentSample = computed(
@@ -67,6 +59,9 @@ const currentSample = computed(
 const canGoPrevious = computed(() => currentSampleIndex.value > 0);
 const canGoNext = computed(
   () => currentSampleIndex.value < IMAGE_ANNOTATION_SAMPLES.length - 1,
+);
+const currentSampleProgressText = computed(
+  () => `${currentSampleIndex.value + 1} / ${IMAGE_ANNOTATION_SAMPLES.length}`,
 );
 
 /** 记录一次可撤销变更；新编辑发生后，原恢复队列不再有效。 */
@@ -183,16 +178,6 @@ function handleSampleMove(step: number): void {
   selectedResultId.value = undefined;
 }
 
-/** 根据下拉选项定位样本，同时清除上一个样本的画布选中态。 */
-function handleSampleChange(sampleId: string): void {
-  const index = IMAGE_ANNOTATION_SAMPLES.findIndex(
-    (sample) => sample.id === sampleId,
-  );
-  if (index < 0) return;
-  currentSampleIndex.value = index;
-  selectedResultId.value = undefined;
-}
-
 /** 仅切换当前工具，画布根据工具类型决定拖拽或单击的创建策略。 */
 function handleToolChange(tool: ImageAnnotationTool): void {
   activeTool.value = activeTool.value === tool ? null : tool;
@@ -201,18 +186,10 @@ function handleToolChange(tool: ImageAnnotationTool): void {
 /** 质检模式将移动工具设为默认操作，标注模式仍允许再次点击取消。 */
 function handleMoveToolClick(): void {
   if (isQualityMode.value) {
-    qualityTool.value = "move";
     activeTool.value = "move";
     return;
   }
   handleToolChange("move");
-}
-
-/** 质检模式只切换移动和批注工具，不创建新的图形标注。 */
-function handleQualityToolChange(tool: "move" | "comment"): void {
-  qualityTool.value = qualityTool.value === tool ? "move" : tool;
-  activeTool.value = qualityTool.value;
-  if (qualityTool.value === "comment") resultPanelRef.value?.openComments();
 }
 
 /** 点击质检画布中的标注对象后打开质检评论表单。 */
@@ -310,18 +287,8 @@ function handleToolDragStart(
         >
           <ArrowLeftOutlined />上一样本
         </button>
-        <a-select
-          class="iaw-sample-select"
-          :value="currentSample.id"
-          @change="handleSampleChange"
-        >
-          <a-select-option
-            v-for="sample in IMAGE_ANNOTATION_SAMPLES"
-            :key="sample.id"
-            :value="sample.id"
-            >{{ sample.name }}</a-select-option
-          >
-        </a-select>
+        <span class="iaw-sample-name">{{ currentSample.name }}</span>
+        <span class="iaw-sample-progress">{{ currentSampleProgressText }}</span>
         <button
           type="button"
           :disabled="!canGoNext"
@@ -329,10 +296,6 @@ function handleToolDragStart(
         >
           下一样本<ArrowRightOutlined />
         </button>
-        <span class="iaw-sample-progress"
-          >{{ currentSampleIndex + 1 }} /
-          {{ IMAGE_ANNOTATION_SAMPLES.length }}</span
-        >
       </div>
       <div class="iaw-header-tools">
         <button
@@ -367,18 +330,7 @@ function handleToolDragStart(
         >
           <span class="iaw-tool-icon iaw-move-icon" aria-hidden="true" />
         </button>
-        <template v-if="isQualityMode">
-          <button
-            type="button"
-            title="批注工具"
-            aria-label="批注工具"
-            :class="{ 'iaw-tool--active': qualityTool === 'comment' }"
-            @click="handleQualityToolChange('comment')"
-          >
-            <MessageOutlined class="iaw-comment-tool-icon" />
-          </button>
-        </template>
-        <template v-else>
+        <template v-if="!isQualityMode">
           <button
             type="button"
             draggable="true"
@@ -504,18 +456,18 @@ function handleToolDragStart(
         :result-panel-open="isResultPanelOpen"
         @create="handleCreateResult"
         @select="selectedResultId = $event"
-        @comment="handleQualityComment"
         @tool-drop="activeTool = $event"
         @group-visibility-change="handleGroupVisibilityChange"
         @update-result="handleResultUpdate"
       />
       <AnnotationResultPanel
-        ref="resultPanelRef"
         :results="results"
         :comments="comments"
+        :is-quality-mode="isQualityMode"
         :selected-result-id="selectedResultId"
         @select="selectedResultId = $event"
         @panel-open-change="isResultPanelOpen = $event"
+        @quality-comment="handleQualityComment"
         @visibility-change="handleVisibilityChange"
       />
     </section>
@@ -770,24 +722,38 @@ function handleToolDragStart(
 :global(.iaw-quality-comment-modal--light .ant-modal-content),
 :global(.iaw-quality-comment-modal--light .ant-modal-header),
 :global(.iaw-quality-comment-modal--light .ant-modal-body) {
-  border-color: #d5e0eb;
-  background: #ffffff;
-  color: #1d3348;
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
 }
 :global(.iaw-quality-comment-modal--light .ant-modal-title) {
-  color: #1d3348;
+  color: var(--dm-text);
 }
 :global(.iaw-quality-comment-modal--light .ant-modal-close) {
-  color: #6c8298;
+  color: var(--dm-text-3);
 }
 :global(.iaw-quality-comment-modal--light .ant-input) {
-  border-color: #b9cadb;
-  background: #f7faff;
-  color: #1d3348;
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
 }
 :global(.iaw-quality-comment-modal--light .ant-form-item-label > label),
 :global(.iaw-quality-comment-modal--light .ant-radio-wrapper) {
-  color: #49647d;
+  color: var(--dm-text-2);
+}
+:global(.iaw-quality-comment-modal--light .ant-radio-checked .ant-radio-inner) {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary);
+}
+:global(.iaw-quality-comment-modal--light .iaw-quality-comment-footer button) {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary);
+}
+:global(
+  .iaw-quality-comment-modal--light .iaw-quality-comment-footer button:hover
+) {
+  border-color: var(--dm-primary-hover);
+  background: var(--dm-primary-hover);
 }
 .iaw-divider {
   width: 1px;
@@ -797,21 +763,30 @@ function handleToolDragStart(
 }
 .iaw-samples {
   justify-self: center;
-  gap: 3px;
+  gap: 8px;
 }
-.iaw-sample-select {
-  width: 126px;
-}
-.iaw-sample-select :deep(.ant-select-selector) {
-  border-color: #30445f !important;
-  background: #121f32 !important;
-  color: #d6e3ef !important;
+.iaw-sample-name,
+.iaw-sample-progress {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  border: 1px solid #30445f;
+  border-radius: 3px;
+  background: #121f32;
   font-size: 12px;
+}
+.iaw-sample-name {
+  min-width: 88px;
+  justify-content: center;
+  padding: 0 12px;
+  color: #d6e3ef;
+  font-weight: 600;
 }
 .iaw-sample-progress {
-  margin-left: 8px;
+  min-width: 58px;
+  justify-content: center;
+  padding: 0 10px;
   color: #7086a1;
-  font-size: 12px;
 }
 .iaw-status {
   gap: 7px;
@@ -1066,9 +1041,6 @@ function handleToolDragStart(
   color: #1de2c0;
   box-shadow: inset 0 0 18px rgba(0, 207, 173, 0.08);
 }
-.iaw-comment-tool-icon {
-  font-size: 23px;
-}
 .iaw-tools .iaw-tool--active .iaw-polygon-icon::before {
   background: #073d3a;
 }
@@ -1080,134 +1052,219 @@ function handleToolDragStart(
   background: #073d3a;
 }
 .image-annotation-workbench--light {
-  background: #eef3f8;
-  color: #20364b;
+  background: var(--dm-bg-layout);
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light .iaw-header {
-  border-color: #d5e0eb;
-  background: #ffffff;
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
 }
 .image-annotation-workbench--light .iaw-actions button,
 .image-annotation-workbench--light .iaw-samples button {
-  color: #48647d;
+  color: var(--dm-text-2);
 }
 .image-annotation-workbench--light .iaw-actions button:hover:not(:disabled),
 .image-annotation-workbench--light .iaw-samples button:hover:not(:disabled) {
-  border-color: #b9cadb;
-  background: #edf4fa;
-  color: #1d3348;
+  border-color: var(--dm-primary-border);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary-active);
+}
+.image-annotation-workbench--light .iaw-submit,
+.image-annotation-workbench--light .iaw-pass {
+  border-color: var(--dm-primary) !important;
+  background: var(--dm-primary) !important;
+  color: var(--dm-text-bg) !important;
+}
+.image-annotation-workbench--light .iaw-submit:hover,
+.image-annotation-workbench--light .iaw-pass:hover {
+  border-color: var(--dm-primary-hover) !important;
+  background: var(--dm-primary-hover) !important;
 }
 .image-annotation-workbench--light .iaw-divider {
-  background: #d5e0eb;
+  background: var(--dm-border-2);
 }
-.image-annotation-workbench--light
-  .iaw-sample-select
-  :deep(.ant-select-selector),
+.image-annotation-workbench--light .iaw-sample-name,
+.image-annotation-workbench--light .iaw-sample-progress,
 .image-annotation-workbench--light .iaw-mode-switch,
 .image-annotation-workbench--light .iaw-theme-switch {
-  border-color: #b9cadb !important;
-  background: #f7faff !important;
-  color: #36536c !important;
+  border-color: var(--dm-border) !important;
+  background: var(--dm-bg-container) !important;
+  color: var(--dm-text-2) !important;
 }
 .image-annotation-workbench--light .iaw-mode-switch:hover,
 .image-annotation-workbench--light .iaw-theme-switch:hover {
-  border-color: #00a98d !important;
-  color: #007f6e !important;
+  border-color: var(--dm-primary) !important;
+  color: var(--dm-primary) !important;
+}
+.image-annotation-workbench--light .iaw-mode-switch__dot,
+.image-annotation-workbench--light .iaw-status-dot--saved {
+  background: var(--dm-primary);
+  box-shadow: 0 0 7px rgb(22 119 255 / 36%);
 }
 .image-annotation-workbench--light .iaw-status,
 .image-annotation-workbench--light .iaw-sample-progress {
-  color: #58728b;
+  color: var(--dm-text-3);
 }
 .image-annotation-workbench--light .iaw-tools {
-  border-color: #d5e0eb;
-  background: #f7faff;
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
 }
 .image-annotation-workbench--light .iaw-tools .iaw-tool--active {
-  background: #d9f4ef;
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+}
+.image-annotation-workbench--light .iaw-tools .iaw-tool--active,
+.image-annotation-workbench--light
+  .iaw-tools
+  .iaw-tool--active
+  .iaw-polygon-icon::before,
+.image-annotation-workbench--light
+  .iaw-tools
+  .iaw-tool--active
+  .iaw-rectangle-icon__node,
+.image-annotation-workbench--light
+  .iaw-tools
+  .iaw-tool--active
+  .iaw-rectangle-icon--ai
+  b,
+.image-annotation-workbench--light
+  .iaw-tools
+  .iaw-tool--active
+  .iaw-skeleton-icon__node,
+.image-annotation-workbench--light
+  .iaw-tools
+  .iaw-tool--active
+  .iaw-line-icon::before,
+.image-annotation-workbench--light
+  .iaw-tools
+  .iaw-tool--active
+  .iaw-line-icon::after {
+  background: var(--dm-primary-bg);
 }
 .image-annotation-workbench--light :deep(.annotation-canvas) {
-  background: #f1f5f9;
-  color: #20364b;
+  background: var(--dm-bg-layout);
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.ac-toolbar) {
-  border-color: #d5e0eb;
-  background: #ffffff;
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
 }
 .image-annotation-workbench--light :deep(.ac-stage) {
-  background: #e8eef4;
+  background: var(--dm-bg-layout);
 }
 .image-annotation-workbench--light :deep(.ac-label-select .ant-select-selector),
 .image-annotation-workbench--light :deep(.ac-zoom-controls button) {
-  border-color: #b9cadb !important;
-  background: #f7faff !important;
-  color: #36536c !important;
+  border-color: var(--dm-border) !important;
+  background: var(--dm-bg-container) !important;
+  color: var(--dm-text-2) !important;
 }
 .image-annotation-workbench--light :deep(.ac-hint) {
-  border-color: #b9cadb;
-  background: rgba(255, 255, 255, 0.9);
-  color: #58728b;
+  border-color: var(--dm-border);
+  background: rgb(255 255 255 / 92%);
+  color: var(--dm-text-3);
+}
+.image-annotation-workbench--light :deep(.ac-result--rectangle) {
+  border-color: var(--dm-primary);
+  background: rgb(22 119 255 / 8%);
+}
+.image-annotation-workbench--light :deep(.ac-result span) {
+  background: var(--dm-primary);
+  color: var(--dm-text-bg);
+}
+.image-annotation-workbench--light :deep(.ac-result--selected) {
+  box-shadow: 0 0 0 2px rgb(22 119 255 / 22%);
+}
+.image-annotation-workbench--light
+  :deep(.ac-result--selected.ac-result--rectangle) {
+  border-color: var(--dm-primary-active);
 }
 .image-annotation-workbench--light :deep(.annotation-result-panel) {
-  border-color: #d5e0eb;
-  background: #f7faff;
-  color: #20364b;
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.arp-content),
 .image-annotation-workbench--light :deep(.arp-global-group) {
-  background: #f7faff;
+  background: var(--dm-bg-container);
 }
 .image-annotation-workbench--light :deep(.arp-tabs) {
-  border-color: #d5e0eb;
-  background: #edf3f8;
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-layout);
 }
 .image-annotation-workbench--light :deep(.arp-tabs .arp-tab--active) {
-  background: #f7faff;
+  background: var(--dm-bg-container);
+  color: var(--dm-primary);
 }
 .image-annotation-workbench--light :deep(.arp-header),
 .image-annotation-workbench--light :deep(.arp-list),
 .image-annotation-workbench--light :deep(.arp-comments-list),
 .image-annotation-workbench--light :deep(.arp-global-group) {
-  border-color: #d5e0eb;
+  border-color: var(--dm-border-2);
 }
 .image-annotation-workbench--light :deep(.arp-header strong),
 .image-annotation-workbench--light :deep(.arp-group h3),
 .image-annotation-workbench--light :deep(.arp-comment-label) {
-  color: #20364b;
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.arp-search),
 .image-annotation-workbench--light :deep(.arp-filter-button),
 .image-annotation-workbench--light :deep(.arp-result) {
-  border-color: #b9cadb;
-  background: #ffffff;
-  color: #36536c;
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+  color: var(--dm-text-2);
 }
 .image-annotation-workbench--light :deep(.arp-search input) {
-  color: #20364b;
+  color: var(--dm-text);
+}
+.image-annotation-workbench--light :deep(.arp-group-dot) {
+  background: var(--dm-primary);
 }
 .image-annotation-workbench--light :deep(.arp-result--selected) {
-  background: #d9f4ef;
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary-active);
+}
+.image-annotation-workbench--light :deep(.arp-result-index) {
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary-active);
+}
+.image-annotation-workbench--light :deep(.arp-result-source--manual) {
+  color: var(--dm-primary);
 }
 .image-annotation-workbench--light :deep(.arp-global-header) {
   background: transparent;
-  color: #20364b;
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.annotation-detail-panel) {
-  border-color: #d5e0eb;
-  background: #ffffff;
-  color: #20364b;
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.adp-header) {
-  border-color: #d5e0eb;
+  border-color: var(--dm-border-2);
+}
+.image-annotation-workbench--light :deep(.adp-footer) {
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
 }
 .image-annotation-workbench--light :deep(.adp-field),
 .image-annotation-workbench--light :deep(.adp-fieldset),
 .image-annotation-workbench--light :deep(.adp-option) {
-  color: #49647d;
+  color: var(--dm-text-2);
 }
 .image-annotation-workbench--light :deep(.adp-field .ant-input),
 .image-annotation-workbench--light :deep(.adp-field .ant-select-selector) {
-  border-color: #b9cadb !important;
-  background: #f7faff !important;
-  color: #20364b !important;
+  border-color: var(--dm-border) !important;
+  background: var(--dm-bg-container) !important;
+  color: var(--dm-text) !important;
+}
+.image-annotation-workbench--light :deep(.adp-quality-comment-button) {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary);
+}
+.image-annotation-workbench--light :deep(.adp-quality-comment-button:hover) {
+  border-color: var(--dm-primary-hover);
+  background: var(--dm-primary-hover);
 }
 </style>

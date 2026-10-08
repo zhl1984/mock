@@ -87,7 +87,6 @@ export function createInitialImageAnnotationComments(): ImageAnnotationComment[]
       labelName: "车辆1",
       reason: "错误描述XXX",
       type: "must-fix",
-      resolved: true,
     },
     {
       id: "comment-2",
@@ -95,7 +94,6 @@ export function createInitialImageAnnotationComments(): ImageAnnotationComment[]
       labelName: "车辆2",
       reason: "错误描述XXX",
       type: "suggestion",
-      resolved: false,
     },
   ];
 }

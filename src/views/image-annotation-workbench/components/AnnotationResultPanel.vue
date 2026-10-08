@@ -10,7 +10,6 @@ import {
   MessageOutlined,
   ScanOutlined,
   SearchOutlined,
-  CheckOutlined,
 } from "@ant-design/icons-vue";
 import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
@@ -19,11 +18,13 @@ import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
 const props = defineProps<{
   results: ImageAnnotationResult[];
   comments?: ImageAnnotationComment[];
+  isQualityMode?: boolean;
   selectedResultId?: string;
 }>();
 const emit = defineEmits<{
   select: [resultId: string];
   panelOpenChange: [open: boolean];
+  qualityComment: [resultId: string];
   visibilityChange: [resultId: string];
   groupVisibilityChange: [label: string];
   updateResult: [patch: Partial<ImageAnnotationResult>];
@@ -142,15 +143,11 @@ function handleGroupVisibilityChange(label: string): void {
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
   emit("updateResult", patch);
 }
-/** 切换批注解决状态，仅更新当前工作台会话中的批注展示数据。 */
-function handleCommentResolved(commentId: string): void {
-  commentItems.value = commentItems.value.map((comment) =>
-    comment.id === commentId
-      ? { ...comment, resolved: !comment.resolved }
-      : comment,
-  );
+/** 从标签详情底部按钮打开当前选中对象的质检批注弹窗。 */
+function handleQualityCommentOpen(): void {
+  if (!props.selectedResultId) return;
+  emit("qualityComment", props.selectedResultId);
 }
-
 defineExpose({ openComments });
 </script>
 
@@ -165,7 +162,9 @@ defineExpose({ openComments });
         :result="selectedResult"
         :label-options="labelOptions"
         :is-global-tag="selectedResult.isGlobalTag"
+        :show-quality-comment-action="props.isQualityMode"
         @close="handlePanelCloseDetail"
+        @quality-comment="handleQualityCommentOpen"
         @update="handleResultUpdate"
       />
     </div>
@@ -312,7 +311,6 @@ defineExpose({ openComments });
             v-for="comment in filteredComments"
             :key="comment.id"
             class="arp-comment"
-            :class="{ 'arp-comment--resolved': comment.resolved }"
           >
             <header class="arp-comment-header">
               <strong>#{{ comment.order }}</strong>
@@ -325,16 +323,6 @@ defineExpose({ openComments });
               >
                 {{ comment.type === "must-fix" ? "必须修改" : "建议修改" }}
               </span>
-              <button
-                type="button"
-                class="arp-comment-resolve"
-                :class="{ 'arp-comment-resolve--active': comment.resolved }"
-                :aria-label="comment.resolved ? '标记为未解决' : '标记为已解决'"
-                :title="comment.resolved ? '标记为未解决' : '标记为已解决'"
-                @click="handleCommentResolved(comment.id)"
-              >
-                <CheckOutlined />
-              </button>
             </header>
             <div class="arp-comment-label">{{ comment.labelName }}</div>
             <div class="arp-comment-reason">{{ comment.reason }}</div>
@@ -637,23 +625,6 @@ defineExpose({ openComments });
   color: #f0f5fb;
   font-size: 16px;
 }
-.arp-comment-resolve {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 1px solid #71839a;
-  border-radius: 50%;
-  background: transparent;
-  color: #a4b4c7;
-  cursor: pointer;
-  font-size: 14px;
-}
-.arp-comment-resolve--active {
-  border-color: #00c9aa;
-  background: #00c9aa;
-  color: #071c23;
-}
 .arp-comment-label {
   margin-top: 18px;
   color: #e7effb;
@@ -674,9 +645,6 @@ defineExpose({ openComments });
   border-radius: 999px;
   font-size: 12px;
   line-height: 1.2;
-}
-.arp-comment-type + .arp-comment-resolve {
-  margin-left: 8px;
 }
 .arp-comment-type--must-fix {
   color: #f06b6b;
