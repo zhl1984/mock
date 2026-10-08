@@ -28,6 +28,7 @@ const store = useMemberStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 const submitting = ref(false);
+const nameError = ref("");
 const currentGroup = ref<WorkGroupDto | null>(null);
 const form = reactive({ name: "", memberIds: [] as number[] });
 const isEdit = computed(() => props.mode === "edit");
@@ -91,17 +92,12 @@ function getErrorMessage(error: unknown): string {
 
 /** 名称发生变化后清除服务端重名错误，保留必填规则继续生效。 */
 function handleNameInput(): void {
-  formRef.value?.setFields([{ name: "name", errors: [] }]);
+  nameError.value = "";
 }
 
 /** 在字段下展示统一的分组重名提示。 */
 function showDuplicateNameError(): void {
-  formRef.value?.setFields([
-    {
-      name: "name",
-      errors: [t("groupManagement.editor.validation.duplicateName")],
-    },
-  ]);
+  nameError.value = t("groupManagement.editor.validation.duplicateName");
 }
 
 /** 判断接口消息是否表示分组名称冲突，兼容中英文服务端提示。 */
@@ -188,8 +184,10 @@ onMounted(() => void loadEditor());
         >
           <a-form-item
             class="ge-name-item"
+            :help="nameError || undefined"
             :label="t('groupManagement.editor.fields.name')"
             name="name"
+            :validate-status="nameError ? 'error' : undefined"
           >
             <a-input
               v-model:value="form.name"
