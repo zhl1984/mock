@@ -19,7 +19,7 @@
 - 数据集类型：`Dataset.dataType`，列表第二列展示。
 - 样本数量：`Dataset.itemCount`，列表第三列展示。
 - 样本数量列的表头与每行数值统一右对齐。
-- 状态：结合 `Dataset.status`、`importRecord.status` 和 `importRecord.uploadStatus` 生成，不直接用单一后端字段替代。
+- 状态：结合 `Dataset.status`、`importRecord.status` 和 `importRecord.uploadStatus` 生成，不直接用单一后端字段替代。状态颜色依次为待上传黄色、上传中橙色、校验中紫色、处理中蓝色、已就绪绿色、上传失败黑色、处理失败红色、已取消灰色。
 - 操作：查看和删除。该页面按产品视觉稿例外使用无边框链接按钮，按钮间距及危险、禁用状态仍遵循表格操作规范。待上传、上传中、校验中、处理中点击查看时打开全局上传任务列表查看进度；已就绪点击查看时进入数据集详情；失败和已取消的查看按钮置灰。待上传、上传中、失败和已取消可删除；校验中、处理中和已就绪的删除按钮置灰。
 - 创建二级页面：白色内容卡片不展示顶部标题区，依次展示数据集名称、数据类型、文件选择区、可选说明和底部操作栏；导入格式不展示。桌面端表单内容约占内容区三分之一，窄屏时铺满可用宽度；内容与操作栏左右内边距统一为 20px；文件选择使用紧凑的整行虚线区域；底部不展示分隔线，“上传并创建”主按钮位于取消按钮左侧，两个按钮左对齐且不得被容器裁切。
 - 数据集名称长度为 1–50 个字符，不得全为数字或包含首尾空格；允许中文、大小写英文字母、数字、内部空格以及 `（）【】《》·，-_()`，不允许其他特殊符号、制表符或换行符。
@@ -30,7 +30,7 @@
 
 - 列表使用 Store 提供的完整数据集集合，在前端按名称、说明和数据类型执行不区分大小写的包含匹配。
 - 表格列固定为数据集、数据集类型、样本数量、状态和操作；数据类型与状态使用 `AppTable` 枚举筛选。数据类型筛选项从当前完整数据集集合去重生成，并在异步数据加载后同步更新。
-- 展示状态按以下优先级计算：`SUCCESS` 为已就绪；Dataset/Import 为 `CANCELLED` 或 Upload 为 `ABORTING/ABORTED` 为已取消；Dataset/Import 为 `FAILED` 或 Upload 为 `FAILED/EXPIRED` 为上传失败；Import 为 `RUNNING` 时按阶段显示校验中或处理中；Upload 为 `COMPLETING` 显示处理中；Upload 为 `COMPLETED` 且 Import 为 `WAITING_UPLOAD` 显示校验中；Upload 为 `INITIALIZING/UPLOADING` 显示上传中；历史 SINGLE `WAITING_UPLOAD` 显示待上传。
+- 展示状态按以下优先级计算：`SUCCESS` 为已就绪；Dataset/Import 为 `CANCELLED` 或 Upload 为 `ABORTING/ABORTED` 为已取消；Upload 为 `FAILED/EXPIRED` 为上传失败；Dataset/Import 为 `FAILED` 且不是上传失败时为处理失败；Import 为 `RUNNING` 时按阶段显示校验中或处理中；Upload 为 `COMPLETING` 显示处理中；Upload 为 `COMPLETED` 且 Import 为 `WAITING_UPLOAD` 显示校验中；Upload 为 `INITIALIZING/UPLOADING` 显示上传中；历史 SINGLE `WAITING_UPLOAD` 显示待上传。
 - 待上传和上传中的数据集执行删除时，必须先通过全局上传管理器调用取消上传接口、停止本地上传任务，再调用 `DELETE /datasets/{datasetId}`；任一步失败均不得继续后续步骤。
 - 其他允许删除的失败、已取消状态在二次确认后直接调用 `DELETE /datasets/{datasetId}`；成功后整体刷新 Store，失败时保留当前列表并展示错误。
 - 搜索条件变化后回到第一页；列表默认每页 10 条，支持每页 5、10、20、50、100 条切换，并在前端分页。
