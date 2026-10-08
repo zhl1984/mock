@@ -31,6 +31,7 @@ const memberStore = useMemberStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 const submitting = ref(false);
+const nameError = ref("");
 const editPermissionGroups = ref<PermissionMenuDto[]>([]);
 const editPermissionsLoaded = ref(false);
 const form = reactive({ name: "", remark: "", menuIds: [] as number[] });
@@ -117,17 +118,12 @@ function handlePermissionChange(
 
 /** 名称变化后清除服务端或本地重名错误。 */
 function handleNameInput(): void {
-  formRef.value?.setFields([{ name: "name", errors: [] }]);
+  nameError.value = "";
 }
 
 /** 在角色名称字段下展示唯一性错误。 */
 function showDuplicateNameError(): void {
-  formRef.value?.setFields([
-    {
-      name: "name",
-      errors: [t("roleManagement.editor.validation.duplicateName")],
-    },
-  ]);
+  nameError.value = t("roleManagement.editor.validation.duplicateName");
 }
 
 /** 判断接口消息是否表示角色名称冲突，兼容中英文服务端提示。 */
@@ -202,8 +198,10 @@ onMounted(() => void loadEditor());
         >
           <a-form-item
             class="re-field"
+            :help="nameError || undefined"
             :label="t('roleManagement.editor.fields.name')"
             name="name"
+            :validate-status="nameError ? 'error' : undefined"
           >
             <a-input
               v-model:value="form.name"
