@@ -8,12 +8,13 @@ import SaltRecordsPage from "./index.vue";
 vi.mock("@/views/project-details/components/ModelIterationPanel.vue", () => ({
   default: defineComponent({
     props: { iterations: { type: Array, default: () => [] } },
-    setup(props) {
+    setup(props, { slots }) {
       return () =>
         h("section", { class: "model-iteration-panel" }, [
           h("h2", "SALT 自主学习记录"),
           h("div", "人机协同"),
           h("div", "迭代趋势"),
+          slots.extra?.(),
           ...(props.iterations as Array<{ roundNo: number }>).map((row) =>
             h("div", { class: "mip-row" }, `第 ${row.roundNo} 轮`),
           ),
@@ -27,17 +28,20 @@ const route = {
   fullPath: "/project-management/PJ202609230001/salt-records",
 };
 const breadcrumb = vi.fn();
+const resolve = vi.fn(() => ({
+  href: "/project-management/PJ202609230001/salt-visualization?from=records",
+}));
 
 vi.mock("vue-router", () => ({
   useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ resolve }),
 }));
 
 let dispose = () => {};
 afterEach(() => dispose());
 
 describe("SALT 学习记录页", () => {
-  it("展示学习记录，不展示统计卡片和任务记录", async () => {
+  it("展示学习记录，并在新标签页打开向量可视化", async () => {
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -49,6 +53,7 @@ describe("SALT 学习记录页", () => {
     });
     const container = document.createElement("div");
     document.body.append(container);
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const app = createApp(SaltRecordsPage);
     app.use(i18n).use(Antd).provide(MAIN_LAYOUT_BREADCRUMB, breadcrumb);
     app.mount(container);
@@ -80,5 +85,20 @@ describe("SALT 学习记录页", () => {
     expect(container.textContent).not.toContain("返回列表");
     expect(container.querySelector(".salt-records-header")).toBeNull();
     expect(container.querySelector(".salt-record-statistics")).toBeNull();
+    const visualizationButton = Array.from(
+      container.querySelectorAll("button"),
+    ).find((button) => button.textContent?.includes("向量可视化"));
+    expect(visualizationButton).toBeTruthy();
+    visualizationButton?.click();
+    expect(resolve).toHaveBeenCalledWith({
+      name: "project-salt-visualization",
+      params: { id: "PJ202609230001" },
+      query: { from: "records" },
+    });
+    expect(open).toHaveBeenCalledWith(
+      "/project-management/PJ202609230001/salt-visualization?from=records",
+      "_blank",
+      "noopener,noreferrer",
+    );
   });
 });

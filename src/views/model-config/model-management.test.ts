@@ -181,7 +181,9 @@ vi.mock("@/components/Table/index.vue", () => ({
 
 import ConnectModelModal from "./components/ConnectModelModal.vue";
 import { CONNECT_MODEL_DESIGNER_OPTIONS } from "./designer-options";
-import EditModelModal from "./components/EditModelModal.vue";
+import EditModelModal, {
+  type EditModelForm,
+} from "./components/EditModelModal.vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import ModelManagement from "./index.vue";
 
@@ -520,14 +522,39 @@ describe("model dialog modes", () => {
     await flushUi();
 
     const pageText = document.body.textContent ?? "";
-    expect(pageText).toContain("模型自迭代");
+    expect(pageText).toContain("SALT自主学习");
     expect(pageText).toContain("关联设计器");
     expect(pageText.indexOf("关联设计器")).toBeLessThan(
-      pageText.indexOf("模型自迭代"),
+      pageText.indexOf("SALT自主学习"),
     );
+    expect(pageText.indexOf("SALT自主学习")).toBeLessThan(
+      pageText.indexOf("描述"),
+    );
+    expect(document.body.querySelector(".designer-select")).toBeNull();
+    expect(document.body.querySelectorAll(".designer-card")).toHaveLength(3);
     expect(
-      document.body.querySelectorAll(".ant-select").length,
-    ).toBeGreaterThanOrEqual(2);
+      document.body.querySelectorAll(".designer-card.is-selected"),
+    ).toHaveLength(0);
+    const designerCards = [
+      ...document.body.querySelectorAll<HTMLButtonElement>(".designer-card"),
+    ];
+    expect(
+      designerCards[0]?.querySelector(".designer-card__icon"),
+    ).not.toBeNull();
+    expect(
+      designerCards[0]?.querySelector(".designer-card__label")?.textContent,
+    ).toBe("2D图像设计器");
+    expect(
+      designerCards[0]
+        ?.querySelector(".designer-card__label")
+        ?.classList.contains("designer-card__label--centered"),
+    ).toBe(true);
+    designerCards[0]?.click();
+    designerCards[1]?.click();
+    await flushUi();
+    expect(
+      document.body.querySelectorAll(".designer-card.is-selected"),
+    ).toHaveLength(2);
     expect(
       CONNECT_MODEL_DESIGNER_OPTIONS.map((option) => option.label),
     ).toEqual(["2D图像设计器", "3D点云设计器", "CT设计器"]);
@@ -553,7 +580,7 @@ describe("model dialog modes", () => {
       await flushUi();
 
       const pageText = document.body.textContent ?? "";
-      expect(pageText).toContain("模型自迭代");
+      expect(pageText).toContain("SALT自主学习");
       expect(pageText).toContain("关联设计器");
       expect(pageText).toContain("描述");
       expect(pageText).not.toContain("模型用途");
@@ -561,19 +588,30 @@ describe("model dialog modes", () => {
       expect(pageText).not.toContain("模型输出标签");
       expect(pageText).not.toContain("新增标签");
       expect(pageText.indexOf("关联设计器")).toBeLessThan(
-        pageText.indexOf("模型自迭代"),
+        pageText.indexOf("SALT自主学习"),
       );
       expect(pageText.indexOf("关联设计器")).toBeLessThan(
         pageText.indexOf("描述"),
       );
+      expect(pageText.indexOf("SALT自主学习")).toBeLessThan(
+        pageText.indexOf("描述"),
+      );
 
-      const designerSelect = document.body.querySelector<HTMLElement>(
-        ".edit-form .designer-select",
-      );
-      expect(designerSelect).not.toBeNull();
-      expect(designerSelect?.classList.contains("ant-select-disabled")).toBe(
-        readonly,
-      );
+      expect(
+        document.body.querySelector(".edit-form .designer-select"),
+      ).toBeNull();
+      const designerCards = [
+        ...document.body.querySelectorAll<HTMLButtonElement>(
+          ".edit-form .designer-card",
+        ),
+      ];
+      expect(designerCards).toHaveLength(3);
+      expect(designerCards.every((card) => card.disabled)).toBe(readonly);
+      designerCards[0]?.click();
+      await flushUi();
+      expect(
+        document.body.querySelectorAll(".edit-form .designer-card.is-selected"),
+      ).toHaveLength(readonly ? 0 : 1);
       const editDesignerLabel = [
         ...document.body.querySelectorAll("label"),
       ].find((label) => label.textContent?.includes("关联设计器"));
@@ -586,7 +624,7 @@ describe("model dialog modes", () => {
   );
 
   it.each([false, true])(
-    "keeps identity fields locked in edit mode (page=%s)",
+    "allows editing model name and API endpoint (page=%s)",
     async (page) => {
       mountEditModal(false, page);
       await flushUi();
@@ -603,12 +641,65 @@ describe("model dialog modes", () => {
         'input[type="password"]',
       );
 
-      expect(name?.disabled).toBe(true);
-      expect(endpoint?.disabled).toBe(true);
+      expect(name?.disabled).toBe(false);
+      expect(endpoint?.disabled).toBe(false);
       expect(purpose?.disabled).toBe(false);
       expect(apiKey?.disabled).toBe(false);
     },
   );
+
+  it("submits edited identity fields and designer card selections", async () => {
+    let submitted: EditModelForm | undefined;
+    mount(
+      defineComponent({
+        setup() {
+          const open = ref(false);
+          onMounted(() => {
+            open.value = true;
+          });
+          return () =>
+            h(EditModelModal, {
+              model: fixture,
+              open: open.value,
+              page: true,
+              onSubmit: (value: EditModelForm) => {
+                submitted = value;
+              },
+            });
+        },
+      }),
+    );
+    await flushUi();
+
+    const form = document.body.querySelector<HTMLElement>(".edit-form");
+    const name = form?.querySelector<HTMLInputElement>(
+      `input[value="${fixture.name}"]`,
+    );
+    const endpoint = form?.querySelector<HTMLInputElement>(
+      `input[value="${fixture.endpoint}"]`,
+    );
+    expect(name).not.toBeNull();
+    expect(endpoint).not.toBeNull();
+    if (!name || !endpoint) return;
+    setInputValue(name, "ThyroidNet Pro");
+    setInputValue(endpoint, "https://model.example/v2/predict");
+    form
+      ?.querySelector<HTMLButtonElement>('.designer-card[data-designer="ct"]')
+      ?.click();
+    await flushUi();
+
+    const saveButton = [...document.body.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("保存修改"),
+    );
+    saveButton?.click();
+    await flushUi();
+
+    expect(submitted).toMatchObject({
+      designers: ["ct"],
+      endpoint: "https://model.example/v2/predict",
+      name: "ThyroidNet Pro",
+    });
+  });
 
   it("编辑页关联设计器校验失败时不提交", async () => {
     let submitCount = 0;

@@ -280,6 +280,7 @@ async function handleSubmit() {
     :open="open"
     :title="modalTitle"
     :mode="pageMode"
+    :hide-actions="page && isReadonly"
     :width="920"
     :body-style="modalBodyStyle"
     :mask-closable="!submitting"

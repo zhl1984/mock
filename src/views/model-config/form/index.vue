@@ -78,6 +78,7 @@ async function handleSaveModel(form: EditModelForm): Promise<void> {
   submitting.value = true;
   try {
     await updateModelConfigApi(editingModel.value.key, {
+      apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
       labels: form.labels.flatMap((label) =>
         label.code.trim() && label.platformLabelId
@@ -90,6 +91,7 @@ async function handleSaveModel(form: EditModelForm): Promise<void> {
           : [],
       ),
       modelDesc: form.purpose,
+      modelName: form.name,
       selfIterationEnabled: form.supportsIteration,
       selfIterationSupported: editingModel.value.selfIterationSupported,
     });

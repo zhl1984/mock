@@ -9,6 +9,8 @@ const apiMocks = vi.hoisted(() => ({
   getAnnotationTaskListApi: vi.fn(),
   getProjectDetailApi: vi.fn(),
   getProjectIterationsApi: vi.fn(),
+  getSaltIterationsApi: vi.fn().mockResolvedValue([]),
+  getSaltVisualizationApi: vi.fn().mockResolvedValue(null),
 }));
 const routeState = vi.hoisted(() => ({ params: { id: "PJ202609210001" } }));
 
@@ -26,6 +28,10 @@ vi.mock("@/api/project", async (importOriginal) => {
 });
 vi.mock("@/api/annotation-task", () => ({
   getAnnotationTaskListApi: apiMocks.getAnnotationTaskListApi,
+}));
+vi.mock("@/api/salt-visualization", () => ({
+  getSaltIterationsApi: apiMocks.getSaltIterationsApi,
+  getSaltVisualizationApi: apiMocks.getSaltVisualizationApi,
 }));
 vi.mock("./components/ReassignModal.vue", () => ({ default: {} }));
 vi.mock("./components/ModelIterationPanel.vue", () => ({ default: {} }));
@@ -70,9 +76,13 @@ describe("project detail page", () => {
     expect(fields["标注员"]).toBe("林玥");
     expect(fields["一审审核员"]).toBe("张三");
     expect(fields["模型预标注"]).toBe("已开启");
-    expect(fields["模型迭代"]).toBe("已开启");
+    expect(fields["SALT自主学习"]).toBe("已开启");
     expect(container.querySelectorAll("input")).toHaveLength(0);
     expect(container.querySelectorAll("textarea")).toHaveLength(0);
+    expect(container.textContent).not.toContain("SALT 自主学习概览");
+    expect(container.textContent).not.toContain("查看实时可视化");
+    expect(apiMocks.getSaltIterationsApi).not.toHaveBeenCalled();
+    expect(apiMocks.getSaltVisualizationApi).not.toHaveBeenCalled();
   });
 
   it("只加载项目详情并展示新建项目的六个只读区块", async () => {
@@ -114,6 +124,8 @@ describe("project detail page", () => {
     expect(apiMocks.getProjectDetailApi).toHaveBeenCalledWith("PJ202609210001");
     expect(apiMocks.getAnnotationTaskListApi).not.toHaveBeenCalled();
     expect(apiMocks.getProjectIterationsApi).not.toHaveBeenCalled();
+    expect(apiMocks.getSaltIterationsApi).not.toHaveBeenCalled();
+    expect(apiMocks.getSaltVisualizationApi).not.toHaveBeenCalled();
     for (const title of [
       "基础配置",
       "数据来源",
@@ -162,7 +174,7 @@ describe("project detail page", () => {
     expect(fields["一审审核员"]).toBe("张三");
     expect(fields["二审审核员"]).toBe("李四");
     expect(fields["模型预标注"]).toBe("未开启");
-    expect(fields["模型迭代"]).toBe("未开启");
+    expect(fields["SALT自主学习"]).toBe("未开启");
     expect(container.textContent).not.toContain("达标准确度");
     expect(container.textContent).not.toContain("轮数上限");
     expect(

@@ -113,7 +113,7 @@ watch(
   <a-modal
     :open="open"
     :title="t('labelManagement.templateCreate.title')"
-    :width="760"
+    :width="800"
     centered
     :footer="null"
     wrap-class-name="label-template-create-modal"
@@ -159,7 +159,7 @@ watch(
               {{ category.label }}
             </button>
           </div>
-          <div class="label-template-type-grid">
+          <div class="label-template-type-grid is-fixed-height">
             <button
               v-for="option in activeCategory.options"
               :key="option.value"
@@ -170,11 +170,15 @@ watch(
               :title="option.description"
               @click="selectDataType(option.value)"
             >
-              <component
-                :is="categoryIcons[form.category]"
-                class="label-template-type-icon"
-              />
-              <span class="label-template-type-label">{{ option.label }}</span>
+              <span class="label-template-type-title">
+                <component
+                  :is="categoryIcons[form.category]"
+                  class="label-template-type-icon"
+                />
+                <span class="label-template-type-label is-wrappable">{{
+                  option.label
+                }}</span>
+              </span>
               <span class="label-template-type-description">
                 {{ option.description }}
               </span>
@@ -281,93 +285,112 @@ watch(
 
 .label-template-data-type-panel {
   display: flex;
-  height: 320px;
-  min-height: 320px;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .label-template-type-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: 120px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 148px;
+  box-sizing: border-box;
+  height: 320px;
   align-content: start;
-  flex: 1 1 auto;
-  gap: 16px;
-  min-height: 0;
+  gap: 12px;
+  width: min(100%, 760px);
   overflow-y: auto;
-  padding-top: 16px;
+  padding-top: 12px;
 }
 
 .label-template-type-card {
-  position: relative;
   display: flex;
+  box-sizing: border-box;
   min-width: 0;
-  height: 120px;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 12px;
-  overflow: hidden;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 4px;
-  color: var(--dm-text);
+  width: 100%;
+  height: 148px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 18px;
+  border: 0;
+  border-radius: 5px;
+  color: #20334f;
   background: var(--dm-bg-container);
   cursor: pointer;
+  box-shadow: 0 2px 10px rgb(27 49 77 / 4%);
+  text-align: left;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .label-template-type-card:hover,
 .label-template-type-card.is-selected {
-  border-color: var(--dm-primary);
-  color: var(--dm-text);
-  background: var(--dm-bg-container);
-  box-shadow: 0 0 0 1px rgb(22 119 255 / 12%);
+  border-color: transparent;
+  color: #fff;
+  background: #066bff;
+  box-shadow: none;
+}
+
+.label-template-type-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: #20334f;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  transition: 0.18s;
 }
 
 .label-template-type-icon {
-  position: absolute;
-  top: 28px;
-  left: 50%;
-  color: var(--dm-primary);
-  font-size: 22px;
-  transform: translateX(-50%);
-  transition: opacity 160ms ease;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  padding: 10px;
+  place-items: center;
+  border-radius: 5px;
+  color: #066bff;
+  background: #eaf3ff;
+  font-size: 19px;
+  transition: 0.18s;
 }
 
 .label-template-type-label {
-  position: absolute;
-  right: 12px;
-  bottom: 24px;
-  left: 12px;
+  display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
-  font-weight: 600;
-  text-align: center;
-  text-overflow: ellipsis;
-  transition: opacity 160ms ease;
-  white-space: nowrap;
+  color: inherit;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .label-template-type-description {
-  position: absolute;
-  inset: 14px;
   display: -webkit-box;
+  width: 100%;
+  margin-top: 10px;
   overflow: hidden;
-  color: var(--dm-text-2);
-  font-size: 13px;
-  line-height: 1.65;
-  opacity: 0;
-  text-align: left;
-  transition: opacity 160ms ease;
+  color: #69778c;
+  font-size: 12px;
+  line-height: 20px;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 3;
 }
 
 .label-template-type-card:hover .label-template-type-icon,
-.label-template-type-card:hover .label-template-type-label {
-  opacity: 0;
+.label-template-type-card.is-selected .label-template-type-icon {
+  color: #fff;
+  background: rgb(255 255 255 / 16%);
 }
 
-.label-template-type-card:hover .label-template-type-description {
-  opacity: 1;
+.label-template-type-card:hover .label-template-type-title,
+.label-template-type-card.is-selected .label-template-type-title,
+.label-template-type-card:hover .label-template-type-description,
+.label-template-type-card.is-selected .label-template-type-description {
+  color: #fff;
 }
 
 .label-template-create-error {
@@ -384,7 +407,7 @@ watch(
 
 @media (width <= 640px) {
   .label-template-type-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

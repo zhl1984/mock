@@ -161,7 +161,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
             {{ category.label }}
           </button>
         </div>
-        <div class="project-type-options-panel">
+        <div class="project-type-options-panel is-fixed-height">
           <div class="project-type-card-grid">
             <button
               v-for="option in projectTypeOptions"
@@ -177,9 +177,11 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
                 }}</span>
                 {{ option.label }}
               </span>
-              <span class="project-type-card__description">{{
-                option.description
-              }}</span>
+              <span
+                class="project-type-card__description"
+                :title="option.description"
+                >{{ option.description }}</span
+              >
             </button>
           </div>
         </div>
@@ -226,7 +228,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   margin-top: 16px;
 }
 .project-type-options-panel {
-  height: 352px;
+  box-sizing: border-box;
+  height: 324px;
+  min-height: 0;
   padding-top: 16px;
   overflow-y: auto;
 }
@@ -261,9 +265,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   opacity: 1;
 }
 .project-type-card-grid {
-  width: 66.6667%;
+  width: min(100%, 760px);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .project-type-card {
@@ -271,37 +275,75 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
-  min-height: 100px;
-  padding: 14px 12px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 4px;
+  height: 148px;
+  min-height: 148px;
+  padding: 18px;
+  border: 0;
+  border-radius: 5px;
   background: var(--dm-bg-container);
   color: var(--dm-text);
+  box-shadow: 0 2px 10px rgb(27 49 77 / 4%);
   cursor: pointer;
   text-align: left;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 .project-type-card:hover,
 .project-type-card.is-selected {
-  border-color: var(--dm-primary);
-  box-shadow: 0 0 0 1px rgb(22 119 255 / 12%);
+  border-color: transparent;
+  background: #066bff;
+  box-shadow: none;
+  color: #fff;
+}
+.project-type-card__mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 5px;
+  background: #eaf3ff;
+  color: #066bff;
+  font-size: 19px;
+  transition: 0.18s;
 }
 .project-type-card__title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin: 0;
+  color: #20334f;
   font-size: 14px;
   font-weight: 600;
-}
-.project-type-card__mark {
-  color: var(--dm-primary);
+  text-align: left;
+  transition: 0.18s;
 }
 .project-type-card__description {
-  margin-top: 8px;
-  color: var(--dm-text-2);
-  font-size: 13px;
-  line-height: 1.55;
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 10px 0 0;
+  color: #69778c;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  transition: 0.18s;
 }
-@media (width <= 900px) {
+.project-type-card:hover .project-type-card__mark,
+.project-type-card.is-selected .project-type-card__mark {
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+}
+.project-type-card:hover .project-type-card__title,
+.project-type-card.is-selected .project-type-card__title {
+  color: #fff;
+}
+.project-type-card:hover .project-type-card__description,
+.project-type-card.is-selected .project-type-card__description {
+  color: rgb(255 255 255 / 82%);
+}
+@media (width <= 1200px) {
   .project-type-card-grid {
     width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));

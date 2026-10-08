@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { message } from "ant-design-vue";
-import { ArrowRightOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import type { CapabilityDefinition, CapabilityIconMap } from "../types";
 
@@ -21,13 +20,6 @@ const filteredCapabilities = computed(() => {
       .includes(keyword),
   );
 });
-
-/** 显示专业能力入口提示。 */
-function handleCapabilityEnter(capability: CapabilityDefinition): void {
-  message.info(
-    t("sceneDashboard.messages.capabilityEntered", { title: capability.title }),
-  );
-}
 </script>
 
 <template>
@@ -81,13 +73,6 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
         <p class="capability-grid__card-description">
           {{ capability.description }}
         </p>
-        <a-button
-          class="capability-grid__card-action"
-          type="link"
-          @click="handleCapabilityEnter(capability)"
-          >{{ t("sceneDashboard.actions.enterCapability") }}
-          <ArrowRightOutlined class="capability-grid__card-action-icon" />
-        </a-button>
       </a-card>
     </div>
     <a-empty
@@ -204,19 +189,6 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
   transition: 0.18s;
   font-weight: 400;
 }
-.capability-grid__card-action {
-  align-self: flex-start;
-  height: auto;
-  margin-top: 48px;
-  padding: 0;
-  font-weight: 500;
-  font-size: 12px;
-}
-.capability-grid__card-action-icon {
-  margin-left: 6px;
-  color: inherit;
-  font-size: 12px;
-}
 .capability-grid__card:hover,
 .capability-grid__card:focus-within {
   background: #066bff;
@@ -230,9 +202,6 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
   }
   .capability-grid__card-description {
     color: rgba(255, 255, 255, 0.82);
-  }
-  .capability-grid__card-action {
-    color: #fff !important;
   }
 }
 </style>

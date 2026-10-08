@@ -6,6 +6,7 @@ import { getRoutes } from "@/router";
 import { MENU_TREE } from "@/router/menuTree";
 import { getEffectiveMenuTree } from "@/stores/user";
 import { getActiveMenuPath, getGroupedMenus } from "@/layouts/main/menu";
+import zhCN from "@/locales/messages/zh-CN";
 
 const syntheticMenuTree: MenuTreeNode[] = [
   {
@@ -110,6 +111,18 @@ describe("getGroupedMenus", () => {
         openInNewTab: true,
       }),
     ]);
+  });
+
+  it("场景导航统一显示场景中心和场景列表", () => {
+    const group = MENU_TREE.find((item) => item.permissionKey === "config");
+    const scenario = group?.children.find(
+      (item) => item.permissionKey === "scenario-config",
+    );
+
+    expect(group?.menuName).toBe("场景中心");
+    expect(scenario?.menuName).toBe("场景列表");
+    expect(zhCN.navigation.groups.configuration).toBe("场景中心");
+    expect(zhCN.navigation.menus.scenarioConfig).toBe("场景列表");
   });
 
   it("生产中心依次提供工作台、项目管理、任务管理和数据集管理入口", () => {

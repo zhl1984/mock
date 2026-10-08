@@ -16,7 +16,7 @@ import {
   type LabelTreeNode as BackendLabelTreeNode,
 } from "@/api/label";
 import { getAssociatedModelLabelIdsApi } from "@/api/model-config";
-import { CONNECT_MODEL_DESIGNER_OPTIONS } from "../designer-options";
+import ModelDesignerCards from "./ModelDesignerCards.vue";
 
 type LabelTreeNode = {
   children?: LabelTreeNode[];
@@ -75,7 +75,6 @@ const labelTreeData = ref<LabelTreeNode[]>([]);
 const rawLabelTreeData = ref<BackendLabelTreeNode[]>([]);
 const labelTreeLoading = ref(false);
 const associatedLabelIds = ref<number[]>([]);
-const designerOptions = CONNECT_MODEL_DESIGNER_OPTIONS;
 const modalTitle = computed(() =>
   props.readonly
     ? t("modelConfig.editModal.viewTitle")
@@ -169,6 +168,13 @@ function handleToggleIteration(): void {
   form.supportsIteration = !form.supportsIteration;
 }
 
+/** 更新编辑模型关联的设计器；查看模式保持只读。 */
+function handleDesignersChange(value: string[]): void {
+  if (props.readonly) return;
+  form.designers = value;
+  formRef.value?.clearValidate?.("designers");
+}
+
 function handleToggleLabelTree(index: number): void {
   if (props.readonly || form.labels[index]?.locked) return;
   expandedLabelIndex.value = expandedLabelIndex.value === index ? null : index;
@@ -251,10 +257,21 @@ function handleCancel(): void {
     >
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
+        name="name"
         class="form-half"
-        required
+        :rules="[
+          {
+            required: true,
+            message: t('modelConfig.connectModal.requiredName'),
+          },
+        ]"
       >
-        <a-input :value="form.name" size="large" disabled />
+        <a-input
+          v-model:value="form.name"
+          size="large"
+          :disabled="props.readonly"
+          :placeholder="t('modelConfig.connectModal.namePlaceholder')"
+        />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.protocol')"
@@ -286,10 +303,21 @@ function handleCancel(): void {
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
+        name="endpoint"
         class="form-full"
-        required
+        :rules="[
+          {
+            required: true,
+            message: t('modelConfig.connectModal.requiredEndpoint'),
+          },
+        ]"
       >
-        <a-input :value="form.endpoint" size="large" disabled />
+        <a-input
+          v-model:value="form.endpoint"
+          size="large"
+          :disabled="props.readonly"
+          :placeholder="t('modelConfig.connectModal.endpointPlaceholder')"
+        />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
@@ -319,35 +347,12 @@ function handleCancel(): void {
         ]"
         class="form-full"
       >
-        <a-select
-          v-model:value="form.designers"
-          mode="multiple"
-          size="large"
-          class="designer-select"
+        <ModelDesignerCards
+          :model-value="form.designers"
           :disabled="props.readonly"
-          :placeholder="t('modelConfig.connectModal.designersPlaceholder')"
-        >
-          <a-select-option
-            v-for="option in designerOptions"
-            :key="option.value"
-            :value="option.value"
-          >
-            {{ option.label }}
-          </a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item
-        v-if="page"
-        :label="t('modelConfig.connectModal.pagePurpose')"
-        class="form-full"
-      >
-        <a-textarea
-          v-model:value="form.purpose"
-          :rows="3"
-          :disabled="props.readonly"
+          @update:model-value="handleDesignersChange"
         />
       </a-form-item>
-
       <div class="iteration-grid form-full">
         <div v-if="!page" class="iteration-option">
           <strong>{{ t("modelConfig.connectModal.supportsIteration") }}</strong>
@@ -370,6 +375,18 @@ function handleCancel(): void {
           />
         </div>
       </div>
+
+      <a-form-item
+        v-if="page"
+        :label="t('modelConfig.connectModal.pagePurpose')"
+        class="form-full"
+      >
+        <a-textarea
+          v-model:value="form.purpose"
+          :rows="3"
+          :disabled="props.readonly"
+        />
+      </a-form-item>
 
       <div v-if="!page" class="labels-section form-full">
         <div class="labels-heading">

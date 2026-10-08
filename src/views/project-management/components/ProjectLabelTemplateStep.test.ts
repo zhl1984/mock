@@ -105,7 +105,12 @@ describe("项目标签模版", () => {
       .querySelector<HTMLElement>(".ant-select-item-option")
       ?.click();
     await nextTick();
-    expect(container.textContent).toContain("匹配模型标签：是");
+    expect(
+      container.querySelector(".ant-select-selection-item")?.textContent,
+    ).toBe("机动车标签模版-已匹配模型标签");
+    expect(
+      container.querySelector(".project-label-template-model-hint"),
+    ).toBeNull();
   });
 
   it("选择未匹配模型标签的模版时不显示提示", async () => {
@@ -138,6 +143,12 @@ describe("项目标签模版", () => {
       ?.click();
     await nextTick();
 
-    expect(container.textContent).toContain("匹配模型标签：否");
+    expect(
+      container.querySelector(".ant-select-selection-item")?.textContent,
+    ).toBe("城市道路点云标注模版");
+    expect(container.textContent).not.toContain("已匹配模型标签");
+    expect(
+      container.querySelector(".project-label-template-model-hint"),
+    ).toBeNull();
   });
 });

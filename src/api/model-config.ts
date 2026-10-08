@@ -70,9 +70,11 @@ export interface CreateModelConfigInput {
 
 /** 更新模型时允许修改的字段。 */
 export interface UpdateModelConfigInput {
+  apiEndpoint: string;
   apiKey: string;
   labels: ModelOutputLabelInput[];
   modelDesc: string;
+  modelName: string;
   selfIterationEnabled: boolean;
   selfIterationSupported: boolean;
 }

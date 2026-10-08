@@ -147,6 +147,19 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/project-management/:id/salt-visualization",
+    name: "project-salt-visualization",
+    component: () =>
+      import("@/views/project-management/salt-visualization/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "projectManagement.saltVisualization.pageTitle",
+    },
+  },
+  {
     path: "/project-management/:projectId/tasks/:taskId/annotation",
     name: "project-management-task-annotation-detail",
     component: () => import("@/views/annotation-task/detail/index.vue"),
@@ -168,6 +181,18 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["project-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.reviewTaskDetail",
+    },
+  },
+  {
+    path: "/project-management/:projectId/tasks/:taskId/review-records",
+    name: "project-management-task-review-records",
+    component: () => import("@/views/annotation-task/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
     },
   },
   {
@@ -220,6 +245,18 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["task-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.reviewTaskDetail",
+    },
+  },
+  {
+    path: "/task-management/:projectId/tasks/:taskId/review-records",
+    name: "project-task-review-records",
+    component: () => import("@/views/annotation-task/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
     },
   },
   {

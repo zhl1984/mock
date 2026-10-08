@@ -192,7 +192,7 @@ describe("label template list", () => {
       container
         .querySelector('[data-column-key="category"]')
         ?.getAttribute("data-filter-options"),
-    ).toBe("图像,点云,文本,大模型,音视频,采集");
+    ).toBe("图像,点云,文本,大模型,音视频,数据采集");
     expect(
       container
         .querySelector('[data-column-key="modelMatched"]')

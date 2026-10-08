@@ -48,11 +48,13 @@ describe("label template create modal", () => {
       "文本",
       "大模型",
       "音视频",
-      "采集",
+      "数据采集",
     ]) {
       expect(modalText).toContain(category);
     }
     expect(modalText).toContain("2D图像");
+    expect(modalText).not.toContain("2D图像v2");
+    expect(modalText).not.toContain("2D图像连续帧V2");
     expect(modalText).toContain("视频识别追踪");
     expect(modalText).toContain("图片数据清洗");
     expect(modalText).toContain("合成孔径雷达(SAR)");
@@ -73,6 +75,43 @@ describe("label template create modal", () => {
     expect(
       firstCard?.querySelector(".label-template-type-description")?.textContent,
     ).toContain("分类、目标检测、语义分割");
+    const firstTitle = firstCard?.querySelector(".label-template-type-title");
+    expect(firstTitle).not.toBeNull();
+    expect(
+      firstTitle?.querySelector(".label-template-type-icon"),
+    ).not.toBeNull();
+    expect(
+      firstTitle?.querySelector(".label-template-type-label"),
+    ).not.toBeNull();
+    expect(
+      firstTitle?.querySelector(".label-template-type-description"),
+    ).toBeNull();
+    expect(
+      document.body.querySelectorAll(".label-template-type-card"),
+    ).toHaveLength(6);
+    expect(
+      document.body
+        .querySelector(".label-template-type-grid")
+        ?.classList.contains("is-fixed-height"),
+    ).toBe(true);
+    expect(
+      document.body.querySelector('[data-template-type="image-2d-v2"]'),
+    ).toBeNull();
+    expect(
+      document.body.querySelector(
+        '[data-template-type="image-sequence-2d-v2"]',
+      ),
+    ).toBeNull();
+
+    expect(
+      document.body.querySelector<HTMLElement>(".ant-modal")?.style.width,
+    ).toBe("800px");
+
+    const sarLabel = document.body
+      .querySelector('[data-template-type="sar"]')
+      ?.querySelector(".label-template-type-label");
+    expect(sarLabel?.textContent?.trim()).toBe("合成孔径雷达(SAR)");
+    expect(sarLabel?.classList.contains("is-wrappable")).toBe(true);
 
     [...document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
       .find((button) => button.textContent?.trim() === "文本")
