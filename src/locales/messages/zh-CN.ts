@@ -1903,6 +1903,7 @@
       validation: {
         name: "请输入场景名称",
         labelingType: "请选择标注类型",
+        descriptionMax: "场景说明不能超过 200 个字符",
         quality: "请选择质量方案",
       },
       placeholders: {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from "vue";
-import type { FormInstance } from "ant-design-vue";
+import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import { message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -62,6 +62,33 @@ const submitTextKey = computed(() =>
 const selectedLabelIds = computed(() =>
   draft.value.labelModels.map((item) => item.labelId),
 );
+const rules = computed<Record<string, Rule[]>>(() => ({
+  sceneName: [
+    {
+      required: true,
+      whitespace: true,
+      message: t("scenarioConfig.modal.validation.name"),
+    },
+  ],
+  annotationTypeId: [
+    {
+      required: true,
+      message: t("scenarioConfig.modal.validation.labelingType"),
+    },
+  ],
+  sceneDesc: [
+    {
+      max: 200,
+      message: t("scenarioConfig.modal.validation.descriptionMax"),
+    },
+  ],
+  qualityPlanId: [
+    {
+      required: true,
+      message: t("scenarioConfig.modal.validation.quality"),
+    },
+  ],
+}));
 let loadVersion = 0;
 
 /** 取消场景编辑并返回场景配置列表。 */
@@ -151,6 +178,7 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
             ref="formRef"
             class="scp-form"
             :model="draft"
+            :rules="rules"
             layout="vertical"
             :disabled="isReadonly"
           >
@@ -161,13 +189,6 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
                   <a-form-item
                     name="sceneName"
                     :label="t('scenarioConfig.modal.basic.name')"
-                    :rules="[
-                      {
-                        required: true,
-                        whitespace: true,
-                        message: t('scenarioConfig.modal.validation.name'),
-                      },
-                    ]"
                   >
                     <a-input v-model:value="draft.sceneName" size="large" />
                   </a-form-item>
@@ -176,14 +197,6 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
                   <a-form-item
                     name="annotationTypeId"
                     :label="t('scenarioConfig.modal.basic.labelingType')"
-                    :rules="[
-                      {
-                        required: true,
-                        message: t(
-                          'scenarioConfig.modal.validation.labelingType',
-                        ),
-                      },
-                    ]"
                   >
                     <a-select
                       v-model:value="draft.annotationTypeId"
@@ -206,6 +219,7 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
               </a-row>
               <a-form-item
                 class="m-t-8"
+                name="sceneDesc"
                 :label="t('scenarioConfig.modal.basic.description')"
               >
                 <a-textarea
@@ -238,12 +252,6 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
               <a-form-item
                 name="qualityPlanId"
                 :label="t('scenarioConfig.modal.quality.field')"
-                :rules="[
-                  {
-                    required: true,
-                    message: t('scenarioConfig.modal.validation.quality'),
-                  },
-                ]"
               >
                 <a-select
                   v-model:value="draft.qualityPlanId"
