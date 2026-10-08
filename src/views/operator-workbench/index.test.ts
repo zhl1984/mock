@@ -146,32 +146,13 @@ describe("operator workbench", () => {
     expect(page.textContent).toContain("城市点云项目");
   });
 
-  it("进入项目后可领取20个标注样本并同步概览数据", async () => {
+  it("可参与项目仅展示信息且不提供进入项目抽屉", () => {
     const page = mountPage();
 
-    page
-      .querySelector<HTMLButtonElement>("[data-enter-project='PJ202609220001']")
-      ?.click();
-    await nextTick();
-
-    expect(page.querySelector(".ow-drawer-title")?.textContent).toContain(
-      "医学影像项目",
-    );
-    expect(page.querySelector("[data-drawer-annotation]")?.textContent).toBe(
-      "120",
-    );
-
-    button(page, "领取标注").click();
-    await nextTick();
-
-    expect(
-      page.querySelector("[data-metric='annotation']")?.textContent,
-    ).toContain("466");
-    expect(page.querySelector("[data-drawer-annotation]")?.textContent).toBe(
-      "100",
-    );
-    expect(button(page, "已领取").disabled).toBe(true);
-    expect(successMessage).toHaveBeenCalledWith("已领取 20 个标注样本");
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
+    expect(page.textContent).not.toContain("进入项目");
+    expect(page.querySelector("[data-project-drawer]")).toBeNull();
+    expect(page.querySelector(".ant-drawer")).toBeNull();
   });
 
   it("未接通的工作区入口提示建设中", () => {

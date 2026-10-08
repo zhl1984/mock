@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import {
@@ -22,6 +22,7 @@ import {
   createInitialImageAnnotationResults,
 } from "./mock-data";
 import type { ImageAnnotationResult, ImageAnnotationTool } from "./types";
+import { formatWorkbenchElapsedTime } from "./time";
 
 const route = useRoute();
 const router = useRouter();
@@ -44,10 +45,32 @@ const rejectReason = ref("");
 const rejectType = ref<"must-fix" | "suggestion">("must-fix");
 const isSaved = ref(false);
 const isResultPanelOpen = ref(true);
+const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const isLightTheme = ref(true);
+const elapsedSeconds = ref(0);
+let elapsedStartedAt = 0;
+let elapsedTimer: number | undefined;
 const modeLabel = computed(() =>
   isQualityMode.value ? "质检模式" : "标注模式",
 );
+const elapsedTimeText = computed(() =>
+  formatWorkbenchElapsedTime(elapsedSeconds.value),
+);
+
+/** 按页面进入时间刷新累计秒数，避免后台标签页降频造成计时丢失。 */
+function updateElapsedTime(): void {
+  elapsedSeconds.value = Math.floor((Date.now() - elapsedStartedAt) / 1000);
+}
+
+onMounted(() => {
+  elapsedStartedAt = Date.now();
+  updateElapsedTime();
+  elapsedTimer = window.setInterval(updateElapsedTime, 1000);
+});
+
+onBeforeUnmount(() => {
+  if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
+});
 
 watch(isQualityMode, (quality) => {
   activeTool.value = quality ? "move" : "rectangle";
@@ -79,10 +102,20 @@ function handleCreateResult(
   const sameLabelCount = results.value.filter(
     (item) => item.label === result.label,
   ).length;
-  commitResults([
-    ...results.value,
-    { ...result, id: `result-${Date.now()}`, order: sameLabelCount + 1 },
-  ]);
+  const createdResult: ImageAnnotationResult = {
+    ...result,
+    id: `result-${Date.now()}`,
+    order: sameLabelCount + 1,
+  };
+  commitResults([...results.value, createdResult]);
+  handleResultSelect(createdResult.id);
+}
+
+/** 同步画布、结果列表和详情面板的当前对象，并恢复标注结果内容区。 */
+function handleResultSelect(resultId: string): void {
+  selectedResultId.value = resultId || undefined;
+  const result = results.value.find((item) => item.id === resultId);
+  if (result) void resultPanel.value?.focusResult(result);
 }
 
 /** 翻转指定结果可见状态，并保留其余属性和值不变。 */
@@ -105,7 +138,7 @@ function handleGroupVisibilityChange(label: string): void {
   );
 }
 
-/** 写入标签详情面板的字段变化，并保留一次可撤销快照。 */
+/** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
   if (!selectedResultId.value) return;
   commitResults(
@@ -192,13 +225,13 @@ function handleMoveToolClick(): void {
   handleToolChange("move");
 }
 
-/** 点击质检画布中的标注对象后打开质检评论表单。 */
+/** 点击质检画布中的标注对象后打开质检批注表单。 */
 function handleQualityComment(resultId: string): void {
   qualityCommentTargetId.value = resultId;
   qualityCommentOpen.value = true;
 }
 
-/** 关闭质检评论弹窗并清理当前临时表单状态。 */
+/** 关闭质检批注弹窗并清理当前临时表单状态。 */
 function handleQualityCommentClose(): void {
   qualityCommentOpen.value = false;
   qualityCommentTargetId.value = undefined;
@@ -206,9 +239,9 @@ function handleQualityCommentClose(): void {
   qualityCommentType.value = "must-fix";
 }
 
-/** 保存当前质检评论，首期保留前端交互并提示结果。 */
+/** 保存当前质检批注，首期保留前端交互并提示结果。 */
 function handleQualityCommentSave(): void {
-  message.success("质检评论已保存");
+  message.success("质检批注已保存");
   handleQualityCommentClose();
 }
 
@@ -278,6 +311,9 @@ function handleToolDragStart(
             <CheckCircleOutlined />通过
           </button>
         </template>
+        <time class="iaw-elapsed-time" aria-label="本次作业时长">
+          {{ elapsedTimeText }}
+        </time>
       </div>
       <div class="iaw-samples">
         <button
@@ -328,7 +364,7 @@ function handleToolDragStart(
           @click="handleMoveToolClick"
           @dragstart="handleToolDragStart($event, 'move')"
         >
-          <span class="iaw-tool-icon iaw-move-icon" aria-hidden="true" />
+          <span class="iaw-tool-icon iaw-tool-icon--move" aria-hidden="true" />
         </button>
         <template v-if="!isQualityMode">
           <button
@@ -340,20 +376,10 @@ function handleToolDragStart(
             @click="handleToolChange('rectangle')"
             @dragstart="handleToolDragStart($event, 'rectangle')"
           >
-            <span class="iaw-rectangle-icon" aria-hidden="true">
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--tl"
-              />
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--tr"
-              />
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--bl"
-              />
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--br"
-              />
-            </span>
+            <span
+              class="iaw-tool-icon iaw-tool-icon--rectangle"
+              aria-hidden="true"
+            />
           </button>
           <button
             type="button"
@@ -365,23 +391,9 @@ function handleToolDragStart(
             @dragstart="handleToolDragStart($event, 'ai-rectangle')"
           >
             <span
-              class="iaw-rectangle-icon iaw-rectangle-icon--ai"
+              class="iaw-tool-icon iaw-tool-icon--ai-rectangle"
               aria-hidden="true"
-            >
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--tl"
-              />
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--tr"
-              />
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--bl"
-              />
-              <i
-                class="iaw-rectangle-icon__node iaw-rectangle-icon__node--br"
-              />
-              <b>AI</b>
-            </span>
+            />
           </button>
           <button
             type="button"
@@ -392,7 +404,10 @@ function handleToolDragStart(
             @click="handleToolChange('cuboid')"
             @dragstart="handleToolDragStart($event, 'cuboid')"
           >
-            <span class="iaw-tool-icon iaw-cuboid-icon" aria-hidden="true" />
+            <span
+              class="iaw-tool-icon iaw-tool-icon--cuboid"
+              aria-hidden="true"
+            />
           </button>
           <button
             type="button"
@@ -403,7 +418,10 @@ function handleToolDragStart(
             @click="handleToolChange('polygon')"
             @dragstart="handleToolDragStart($event, 'polygon')"
           >
-            <span class="iaw-polygon-icon" aria-hidden="true" />
+            <span
+              class="iaw-tool-icon iaw-tool-icon--polygon"
+              aria-hidden="true"
+            />
           </button>
           <button
             type="button"
@@ -414,7 +432,10 @@ function handleToolDragStart(
             @click="handleToolChange('line')"
             @dragstart="handleToolDragStart($event, 'line')"
           >
-            <span class="iaw-tool-icon iaw-line-icon" aria-hidden="true" />
+            <span
+              class="iaw-tool-icon iaw-tool-icon--line"
+              aria-hidden="true"
+            />
           </button>
           <button
             type="button"
@@ -425,16 +446,10 @@ function handleToolDragStart(
             @click="handleToolChange('skeleton-point')"
             @dragstart="handleToolDragStart($event, 'skeleton-point')"
           >
-            <span class="iaw-tool-icon iaw-skeleton-icon" aria-hidden="true">
-              <i class="iaw-skeleton-icon__node iaw-skeleton-icon__node--one" />
-              <i class="iaw-skeleton-icon__node iaw-skeleton-icon__node--two" />
-              <i
-                class="iaw-skeleton-icon__node iaw-skeleton-icon__node--three"
-              />
-              <i
-                class="iaw-skeleton-icon__node iaw-skeleton-icon__node--four"
-              />
-            </span>
+            <span
+              class="iaw-tool-icon iaw-tool-icon--skeleton-point"
+              aria-hidden="true"
+            />
           </button>
           <button
             type="button"
@@ -445,7 +460,10 @@ function handleToolDragStart(
             @click="handleToolChange('point')"
             @dragstart="handleToolDragStart($event, 'point')"
           >
-            <span class="iaw-tool-icon iaw-point-icon" aria-hidden="true" />
+            <span
+              class="iaw-tool-icon iaw-tool-icon--point"
+              aria-hidden="true"
+            />
           </button>
         </template>
       </aside>
@@ -455,17 +473,18 @@ function handleToolDragStart(
         :selected-result-id="selectedResultId"
         :result-panel-open="isResultPanelOpen"
         @create="handleCreateResult"
-        @select="selectedResultId = $event"
+        @select="handleResultSelect"
         @tool-drop="activeTool = $event"
         @group-visibility-change="handleGroupVisibilityChange"
         @update-result="handleResultUpdate"
       />
       <AnnotationResultPanel
+        ref="resultPanel"
         :results="results"
         :comments="comments"
         :is-quality-mode="isQualityMode"
         :selected-result-id="selectedResultId"
-        @select="selectedResultId = $event"
+        @select="handleResultSelect"
         @panel-open-change="isResultPanelOpen = $event"
         @quality-comment="handleQualityComment"
         @visibility-change="handleVisibilityChange"
@@ -473,21 +492,21 @@ function handleToolDragStart(
     </section>
     <a-modal
       :open="qualityCommentOpen"
-      title="质检评论"
+      title="质检批注"
       :footer="null"
       :wrap-class-name="`iaw-quality-comment-modal${isLightTheme ? ' iaw-quality-comment-modal--light' : ''}`"
       centered
       @cancel="handleQualityCommentClose"
     >
       <a-form layout="vertical" class="iaw-quality-comment-form">
-        <a-form-item label="质检意见">
+        <a-form-item label="批注内容">
           <a-textarea
             v-model:value="qualityOpinion"
             :rows="4"
-            placeholder="请输入质检意见"
+            placeholder="请输入批注内容"
           />
         </a-form-item>
-        <a-form-item label="意见类型">
+        <a-form-item label="批注类型">
           <a-radio-group v-model:value="qualityCommentType">
             <a-radio value="must-fix">必须修改</a-radio>
             <a-radio value="suggestion">建议修改</a-radio>
@@ -530,10 +549,15 @@ function handleToolDragStart(
 
 <style scoped lang="less">
 .image-annotation-workbench {
+  box-sizing: border-box;
+  display: flex;
   width: 100vw;
   min-width: 1000px;
   height: 100vh;
+  flex-direction: column;
+  gap: 10px;
   overflow: hidden;
+  padding: 10px;
   background: #08111f;
   color: #d8e5f4;
   // 全屏页面不经过主布局，需明确基准字号以防组件图标继承 html 的 rem 基线。
@@ -543,11 +567,14 @@ function handleToolDragStart(
 .iaw-header {
   display: grid;
   height: 52px;
+  min-height: 52px;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding: 0 16px;
-  border-bottom: 1px solid #20314a;
+  border: 1px solid #20314a;
+  border-radius: 8px;
   background: #0d1829;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 .iaw-actions,
 .iaw-samples,
@@ -557,6 +584,15 @@ function handleToolDragStart(
 }
 .iaw-actions {
   gap: 5px;
+}
+.iaw-elapsed-time {
+  min-width: 52px;
+  margin-left: 5px;
+  color: #a7b8ce;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 30px;
+  text-align: center;
 }
 .iaw-actions button,
 .iaw-samples button {
@@ -589,9 +625,9 @@ function handleToolDragStart(
   color: #e8fffb !important;
 }
 .iaw-reject {
-  border-color: #b74a4a !important;
-  background: #762f35 !important;
-  color: #fff0f0 !important;
+  border-color: var(--dm-error) !important;
+  background: var(--dm-error) !important;
+  color: #fff !important;
 }
 .iaw-pass {
   border-color: #00a98d !important;
@@ -730,16 +766,42 @@ function handleToolDragStart(
   color: var(--dm-text);
 }
 :global(.iaw-quality-comment-modal--light .ant-modal-close) {
-  color: var(--dm-text-3);
+  color: #595959;
 }
-:global(.iaw-quality-comment-modal--light .ant-input) {
-  border-color: var(--dm-border);
-  background: var(--dm-bg-container);
-  color: var(--dm-text);
+:global(.iaw-quality-comment-modal--light .iaw-quality-comment-form .ant-input),
+:global(
+  .iaw-quality-comment-modal--light
+    .iaw-quality-comment-form
+    .ant-input-textarea
+    textarea
+) {
+  border-color: var(--dm-border) !important;
+  background: #fff !important;
+  color: #1f1f1f !important;
 }
-:global(.iaw-quality-comment-modal--light .ant-form-item-label > label),
-:global(.iaw-quality-comment-modal--light .ant-radio-wrapper) {
-  color: var(--dm-text-2);
+:global(
+  .iaw-quality-comment-modal--light
+    .iaw-quality-comment-form
+    .ant-input::placeholder
+),
+:global(
+  .iaw-quality-comment-modal--light
+    .iaw-quality-comment-form
+    .ant-input-textarea
+    textarea::placeholder
+) {
+  color: #737373 !important;
+}
+:global(
+  .iaw-quality-comment-modal--light
+    .iaw-quality-comment-form
+    .ant-form-item-label
+    > label
+),
+:global(
+  .iaw-quality-comment-modal--light .iaw-quality-comment-form .ant-radio-wrapper
+) {
+  color: #434343;
 }
 :global(.iaw-quality-comment-modal--light .ant-radio-checked .ant-radio-inner) {
   border-color: var(--dm-primary);
@@ -807,22 +869,31 @@ function handleToolDragStart(
 .iaw-workspace {
   position: relative;
   display: flex;
-  height: calc(100vh - 52px);
+  min-height: 0;
+  flex: 1;
+  gap: 10px;
 }
 .iaw-tools {
+  box-sizing: border-box;
   display: flex;
-  width: 64px;
-  flex: 0 0 64px;
+  width: 52px;
+  flex: 0 0 52px;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  border-right: 1px solid #20314a;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 5px 0;
+  border: 1px solid #20314a;
+  border-radius: 8px;
   background: #101c2d;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 .iaw-tools button {
+  box-sizing: border-box;
   display: flex;
-  width: 48px;
-  min-height: 54px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -834,206 +905,48 @@ function handleToolDragStart(
   cursor: pointer;
 }
 .iaw-tool-icon {
-  position: relative;
   display: block;
   width: 28px;
   height: 28px;
-  color: currentColor;
-}
-.iaw-move-icon {
-  width: 20px;
-  height: 24px;
-  margin: 2px 0;
   background: currentColor;
-  clip-path: polygon(
-    0 0,
-    100% 62%,
-    63% 66%,
-    84% 100%,
-    70% 100%,
-    48% 69%,
-    25% 96%
-  );
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
 }
-.iaw-line-icon::before,
-.iaw-line-icon::after {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  background: #101c2d;
-  content: "";
+.iaw-tool-icon--move {
+  mask-image: url("../../assets/image-annotation-tools/move.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/move.png");
 }
-.iaw-line-icon::before {
-  top: 4px;
-  left: 2px;
+.iaw-tool-icon--rectangle {
+  mask-image: url("../../assets/image-annotation-tools/rectangle.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/rectangle.png");
 }
-.iaw-line-icon::after {
-  right: 2px;
-  bottom: 4px;
+.iaw-tool-icon--ai-rectangle {
+  mask-image: url("../../assets/image-annotation-tools/ai-rectangle.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/ai-rectangle.png");
 }
-.iaw-line-icon {
-  background: linear-gradient(
-    35deg,
-    transparent 45%,
-    currentColor 46%,
-    currentColor 53%,
-    transparent 54%
-  );
+.iaw-tool-icon--cuboid {
+  mask-image: url("../../assets/image-annotation-tools/cuboid.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/cuboid.png");
 }
-.iaw-point-icon {
-  width: 22px;
-  height: 22px;
-  margin: 3px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
+.iaw-tool-icon--polygon {
+  mask-image: url("../../assets/image-annotation-tools/polygon.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/polygon.png");
 }
-.iaw-point-icon::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: currentColor;
-  content: "";
+.iaw-tool-icon--line {
+  mask-image: url("../../assets/image-annotation-tools/line.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/line.png");
 }
-.iaw-skeleton-icon {
-  background:
-    linear-gradient(
-      30deg,
-      transparent 46%,
-      currentColor 47%,
-      currentColor 53%,
-      transparent 54%
-    ),
-    linear-gradient(
-      145deg,
-      transparent 46%,
-      currentColor 47%,
-      currentColor 53%,
-      transparent 54%
-    ),
-    linear-gradient(
-      90deg,
-      transparent 46%,
-      currentColor 47%,
-      currentColor 53%,
-      transparent 54%
-    );
+.iaw-tool-icon--skeleton-point {
+  mask-image: url("../../assets/image-annotation-tools/skeleton-point.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/skeleton-point.png");
 }
-.iaw-skeleton-icon__node {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  background: #101c2d;
-}
-.iaw-skeleton-icon__node--one {
-  top: 2px;
-  left: 3px;
-}
-.iaw-skeleton-icon__node--two {
-  top: 2px;
-  right: 3px;
-}
-.iaw-skeleton-icon__node--three {
-  bottom: 2px;
-  left: 3px;
-}
-.iaw-skeleton-icon__node--four {
-  right: 3px;
-  bottom: 2px;
-}
-.iaw-cuboid-icon {
-  width: 22px;
-  height: 19px;
-  margin: 5px 3px 4px;
-  border: 2px solid currentColor;
-  transform: skewY(-20deg);
-}
-.iaw-cuboid-icon::before {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 22px;
-  height: 19px;
-  border: 2px solid currentColor;
-  content: "";
-}
-.iaw-cuboid-icon::after {
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  width: 26px;
-  height: 23px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  content: "";
-}
-.iaw-rectangle-icon {
-  position: relative;
-  display: block;
-  width: 24px;
-  height: 20px;
-  margin: 4px 2px;
-  border: 2px solid currentColor;
-  color: #d7e4f2;
-}
-.iaw-rectangle-icon__node {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border: 1px solid currentColor;
-  border-radius: 1px;
-  background: #101c2d;
-}
-.iaw-rectangle-icon__node--tl {
-  top: -5px;
-  left: -5px;
-}
-.iaw-rectangle-icon__node--tr {
-  top: -5px;
-  right: -5px;
-}
-.iaw-rectangle-icon__node--bl {
-  bottom: -5px;
-  left: -5px;
-}
-.iaw-rectangle-icon__node--br {
-  right: -5px;
-  bottom: -5px;
-}
-.iaw-rectangle-icon--ai b {
-  position: absolute;
-  right: -11px;
-  bottom: -11px;
-  padding: 0 1px;
-  background: #101c2d;
-  color: #00d5b3;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 12px;
-}
-.iaw-polygon-icon {
-  position: relative;
-  display: block;
-  width: 26px;
-  height: 26px;
-  margin: 1px;
-  background: currentColor;
-  clip-path: polygon(50% 2%, 95% 34%, 78% 91%, 22% 91%, 5% 34%);
-}
-.iaw-polygon-icon::before {
-  position: absolute;
-  inset: 3px;
-  background: #101c2d;
-  clip-path: polygon(50% 2%, 95% 34%, 78% 91%, 22% 91%, 5% 34%);
-  content: "";
+.iaw-tool-icon--point {
+  mask-image: url("../../assets/image-annotation-tools/point.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/point.png");
 }
 .iaw-tools .iaw-tool--active {
   border-color: #00c7a8;
@@ -1041,27 +954,30 @@ function handleToolDragStart(
   color: #1de2c0;
   box-shadow: inset 0 0 18px rgba(0, 207, 173, 0.08);
 }
-.iaw-tools .iaw-tool--active .iaw-polygon-icon::before {
-  background: #073d3a;
-}
-.iaw-tools .iaw-tool--active .iaw-rectangle-icon__node,
-.iaw-tools .iaw-tool--active .iaw-rectangle-icon--ai b,
-.iaw-tools .iaw-tool--active .iaw-skeleton-icon__node,
-.iaw-tools .iaw-tool--active .iaw-line-icon::before,
-.iaw-tools .iaw-tool--active .iaw-line-icon::after {
-  background: #073d3a;
-}
 .image-annotation-workbench--light {
+  --iaw-light-text-primary: #1f1f1f;
+  --iaw-light-text-secondary: #434343;
+  --iaw-light-text-muted: #595959;
+  --iaw-light-text-disabled: #8c8c8c;
+
   background: var(--dm-bg-layout);
-  color: var(--dm-text);
+  color: var(--iaw-light-text-primary);
 }
 .image-annotation-workbench--light .iaw-header {
   border-color: var(--dm-border-2);
   background: var(--dm-bg-container);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
 }
 .image-annotation-workbench--light .iaw-actions button,
 .image-annotation-workbench--light .iaw-samples button {
-  color: var(--dm-text-2);
+  color: var(--iaw-light-text-secondary);
+}
+.image-annotation-workbench--light .iaw-elapsed-time {
+  color: var(--iaw-light-text-muted);
+}
+.image-annotation-workbench--light .iaw-actions button:disabled,
+.image-annotation-workbench--light .iaw-samples button:disabled {
+  color: var(--iaw-light-text-disabled);
 }
 .image-annotation-workbench--light .iaw-actions button:hover:not(:disabled),
 .image-annotation-workbench--light .iaw-samples button:hover:not(:disabled) {
@@ -1089,7 +1005,7 @@ function handleToolDragStart(
 .image-annotation-workbench--light .iaw-theme-switch {
   border-color: var(--dm-border) !important;
   background: var(--dm-bg-container) !important;
-  color: var(--dm-text-2) !important;
+  color: var(--iaw-light-text-secondary) !important;
 }
 .image-annotation-workbench--light .iaw-mode-switch:hover,
 .image-annotation-workbench--light .iaw-theme-switch:hover {
@@ -1103,66 +1019,47 @@ function handleToolDragStart(
 }
 .image-annotation-workbench--light .iaw-status,
 .image-annotation-workbench--light .iaw-sample-progress {
-  color: var(--dm-text-3);
+  color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light .iaw-tools {
   border-color: var(--dm-border-2);
   background: var(--dm-bg-container);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+}
+.image-annotation-workbench--light .iaw-tools button {
+  color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light .iaw-tools .iaw-tool--active {
   border-color: var(--dm-primary);
   background: var(--dm-primary-bg);
   color: var(--dm-primary);
 }
-.image-annotation-workbench--light .iaw-tools .iaw-tool--active,
-.image-annotation-workbench--light
-  .iaw-tools
-  .iaw-tool--active
-  .iaw-polygon-icon::before,
-.image-annotation-workbench--light
-  .iaw-tools
-  .iaw-tool--active
-  .iaw-rectangle-icon__node,
-.image-annotation-workbench--light
-  .iaw-tools
-  .iaw-tool--active
-  .iaw-rectangle-icon--ai
-  b,
-.image-annotation-workbench--light
-  .iaw-tools
-  .iaw-tool--active
-  .iaw-skeleton-icon__node,
-.image-annotation-workbench--light
-  .iaw-tools
-  .iaw-tool--active
-  .iaw-line-icon::before,
-.image-annotation-workbench--light
-  .iaw-tools
-  .iaw-tool--active
-  .iaw-line-icon::after {
-  background: var(--dm-primary-bg);
-}
 .image-annotation-workbench--light :deep(.annotation-canvas) {
-  background: var(--dm-bg-layout);
+  background: transparent;
   color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.ac-toolbar) {
   border-color: var(--dm-border-2);
   background: var(--dm-bg-container);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+}
+.image-annotation-workbench--light :deep(.ac-zoom-controls) {
+  color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light :deep(.ac-stage) {
+  border-color: var(--dm-border-2);
   background: var(--dm-bg-layout);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
 }
 .image-annotation-workbench--light :deep(.ac-label-select .ant-select-selector),
 .image-annotation-workbench--light :deep(.ac-zoom-controls button) {
   border-color: var(--dm-border) !important;
   background: var(--dm-bg-container) !important;
-  color: var(--dm-text-2) !important;
+  color: var(--iaw-light-text-secondary) !important;
 }
-.image-annotation-workbench--light :deep(.ac-hint) {
-  border-color: var(--dm-border);
-  background: rgb(255 255 255 / 92%);
-  color: var(--dm-text-3);
+.image-annotation-workbench--light
+  :deep(.ac-label-select .ant-select-selection-item) {
+  color: var(--iaw-light-text-primary);
 }
 .image-annotation-workbench--light :deep(.ac-result--rectangle) {
   border-color: var(--dm-primary);
@@ -1183,6 +1080,10 @@ function handleToolDragStart(
   border-color: var(--dm-border-2);
   background: var(--dm-bg-container);
   color: var(--dm-text);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+}
+.image-annotation-workbench--light :deep(.annotation-result-panel::before) {
+  background: var(--dm-bg-layout);
 }
 .image-annotation-workbench--light :deep(.arp-content),
 .image-annotation-workbench--light :deep(.arp-global-group) {
@@ -1191,6 +1092,14 @@ function handleToolDragStart(
 .image-annotation-workbench--light :deep(.arp-tabs) {
   border-color: var(--dm-border-2);
   background: var(--dm-bg-layout);
+}
+.image-annotation-workbench--light :deep(.arp-tabs button),
+.image-annotation-workbench--light :deep(.arp-close-button),
+.image-annotation-workbench--light :deep(.arp-group-eye),
+.image-annotation-workbench--light :deep(.arp-group-toggle),
+.image-annotation-workbench--light :deep(.arp-filter-button),
+.image-annotation-workbench--light :deep(.arp-visible) {
+  color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light :deep(.arp-tabs .arp-tab--active) {
   background: var(--dm-bg-container);
@@ -1212,10 +1121,25 @@ function handleToolDragStart(
 .image-annotation-workbench--light :deep(.arp-result) {
   border-color: var(--dm-border);
   background: var(--dm-bg-container);
-  color: var(--dm-text-2);
+  color: var(--iaw-light-text-secondary);
 }
 .image-annotation-workbench--light :deep(.arp-search input) {
-  color: var(--dm-text);
+  color: var(--iaw-light-text-primary);
+}
+.image-annotation-workbench--light :deep(.arp-search input::placeholder) {
+  color: var(--iaw-light-text-muted);
+}
+.image-annotation-workbench--light :deep(.arp-group em),
+.image-annotation-workbench--light :deep(.arp-empty .ant-empty-description) {
+  color: var(--iaw-light-text-muted);
+}
+.image-annotation-workbench--light :deep(.arp-comment),
+.image-annotation-workbench--light :deep(.arp-comment-header),
+.image-annotation-workbench--light :deep(.arp-comment-label) {
+  color: var(--iaw-light-text-primary);
+}
+.image-annotation-workbench--light :deep(.arp-comment-reason) {
+  color: var(--iaw-light-text-secondary);
 }
 .image-annotation-workbench--light :deep(.arp-group-dot) {
   background: var(--dm-primary);
@@ -1230,7 +1154,7 @@ function handleToolDragStart(
   color: var(--dm-primary-active);
 }
 .image-annotation-workbench--light :deep(.arp-result-source--manual) {
-  color: var(--dm-primary);
+  color: var(--dm-success);
 }
 .image-annotation-workbench--light :deep(.arp-global-header) {
   background: transparent;
@@ -1240,6 +1164,7 @@ function handleToolDragStart(
   border-color: var(--dm-border-2);
   background: var(--dm-bg-container);
   color: var(--dm-text);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
 }
 .image-annotation-workbench--light :deep(.adp-header) {
   border-color: var(--dm-border-2);
@@ -1251,13 +1176,16 @@ function handleToolDragStart(
 .image-annotation-workbench--light :deep(.adp-field),
 .image-annotation-workbench--light :deep(.adp-fieldset),
 .image-annotation-workbench--light :deep(.adp-option) {
-  color: var(--dm-text-2);
+  color: var(--iaw-light-text-secondary);
+}
+.image-annotation-workbench--light :deep(.adp-close-button) {
+  color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light :deep(.adp-field .ant-input),
 .image-annotation-workbench--light :deep(.adp-field .ant-select-selector) {
   border-color: var(--dm-border) !important;
   background: var(--dm-bg-container) !important;
-  color: var(--dm-text) !important;
+  color: var(--iaw-light-text-primary) !important;
 }
 .image-annotation-workbench--light :deep(.adp-quality-comment-button) {
   border-color: var(--dm-primary);

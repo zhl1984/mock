@@ -46,7 +46,7 @@ export interface ImageAnnotationResult {
   customCheckboxes?: string[];
 }
 
-/** 标签批注在右侧批注页签中的展示字段。 */
+/** 质检批注在右侧批注页签中的展示字段。 */
 export interface ImageAnnotationComment {
   id: string;
   order: number;

@@ -91,10 +91,11 @@ const translations: Record<string, string> = {
   "navigation.menus.modelManagement": "模型管理",
   "navigation.groups.designers": "设计器",
   "navigation.menus.imageAnnotationWorkbench": "2D图像标注",
+  "navigation.menus.pointCloudDesigner": "点云设计器",
 };
 
 describe("getGroupedMenus", () => {
-  it("设计器分组提供可在新标签页打开的 2D 图像标注入口", () => {
+  it("设计器分组提供可在新标签页打开的独立工作区入口", () => {
     const permitted = getRoutes(MENU_TREE);
     const designers = getGroupedMenus(
       MENU_TREE,
@@ -107,7 +108,13 @@ describe("getGroupedMenus", () => {
       expect.objectContaining({
         permissionKey: "image-annotation-workbench",
         title: "2D图像标注",
-        path: "/tool/image-annotation",
+        path: "/uitool/image-annotation",
+        openInNewTab: true,
+      }),
+      expect.objectContaining({
+        permissionKey: "point-cloud-designer",
+        title: "点云设计器",
+        path: "/uitool/point-cloud-designer",
         openInNewTab: true,
       }),
     ]);
@@ -123,6 +130,27 @@ describe("getGroupedMenus", () => {
     expect(scenario?.menuName).toBe("场景列表");
     expect(zhCN.navigation.groups.configuration).toBe("场景中心");
     expect(zhCN.navigation.menus.scenarioConfig).toBe("场景列表");
+  });
+
+  it("数据总览分组暂不展示工作总览入口", () => {
+    const permitted = getRoutes(MENU_TREE);
+    const overview = getGroupedMenus(MENU_TREE, permitted, (key) => key).find(
+      (group) => group.permissionKey === "dashboard",
+    );
+
+    expect(overview?.children.map((item) => item.permissionKey)).toEqual([
+      "executive-dashboard",
+      "project-overview",
+    ]);
+    expect(
+      permitted.find((route) => route.name === "work-overview"),
+    ).toMatchObject({
+      path: "/work-overview",
+      meta: {
+        menu: false,
+        titleKey: "navigation.menus.workOverview",
+      },
+    });
   });
 
   it("生产中心依次提供工作台、项目管理、任务管理和数据集管理入口", () => {
@@ -150,7 +178,7 @@ describe("getGroupedMenus", () => {
     expect(
       permitted.find((route) => route.name === "image-annotation-workbench"),
     ).toMatchObject({
-      path: "/tool/image-annotation",
+      path: "/uitool/image-annotation",
       meta: {
         layout: "fullscreen",
         menu: true,

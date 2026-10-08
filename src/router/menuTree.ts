@@ -173,6 +173,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         permissionKey: "image-annotation-workbench",
         children: [],
       },
+      {
+        menuName: "点云设计器",
+        menuType: 2,
+        permissionKey: "point-cloud-designer",
+        children: [],
+      },
     ],
   },
 ];

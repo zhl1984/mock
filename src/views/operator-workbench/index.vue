@@ -19,7 +19,6 @@ import {
   WORKBENCH_CURRENT_TASKS,
   WORKBENCH_ANNOUNCEMENTS,
   createWorkbenchProjects,
-  type WorkbenchProject,
   type WorkbenchTaskKind,
 } from "./mock-data";
 
@@ -28,16 +27,9 @@ type ProjectFilter = "all" | WorkbenchTaskKind;
 const projects = ref(createWorkbenchProjects());
 const activeFilter = ref<ProjectFilter>("all");
 const searchInput = ref("");
-const drawerOpen = ref(false);
-const selectedProjectId = ref<string>();
-const claimedTasks = ref<string[]>([]);
 const annotationAvailable = ref(486);
 const reviewAvailable = ref(124);
 const refreshing = ref(false);
-
-const selectedProject = computed(() =>
-  projects.value.find((project) => project.id === selectedProjectId.value),
-);
 
 const visibleProjects = computed(() => {
   const keyword = searchInput.value.trim().toLowerCase();
@@ -104,50 +96,6 @@ const overviewMetrics = computed(() => [
     tone: "green",
   },
 ]);
-
-function openProject(project: WorkbenchProject): void {
-  selectedProjectId.value = project.id;
-  drawerOpen.value = true;
-}
-
-function getAvailable(project: WorkbenchProject, kind: WorkbenchTaskKind) {
-  return kind === "annotation"
-    ? project.annotationAvailable
-    : project.reviewAvailable;
-}
-
-function isClaimed(project: WorkbenchProject, kind: WorkbenchTaskKind) {
-  return claimedTasks.value.includes(`${project.id}:${kind}`);
-}
-
-function getClaimButtonText(
-  project: WorkbenchProject,
-  kind: WorkbenchTaskKind,
-) {
-  if (isClaimed(project, kind)) return "已领取";
-  if (getAvailable(project, kind) === 0) return "暂未开放";
-  return kind === "annotation" ? "领取标注" : "领取质检";
-}
-
-function claimTask(kind: WorkbenchTaskKind): void {
-  const project = selectedProject.value;
-  if (!project || isClaimed(project, kind)) return;
-  const available = getAvailable(project, kind);
-  if (!available) return;
-
-  const claimed = Math.min(available, 20);
-  if (kind === "annotation") {
-    project.annotationAvailable -= claimed;
-    annotationAvailable.value -= claimed;
-  } else {
-    project.reviewAvailable -= claimed;
-    reviewAvailable.value -= claimed;
-  }
-  claimedTasks.value = [...claimedTasks.value, `${project.id}:${kind}`];
-  message.success(
-    `已领取 ${claimed} 个${kind === "annotation" ? "标注" : "质检"}样本`,
-  );
-}
 
 function showBuilding(messageText = "工作区建设中"): void {
   message.info(messageText);
@@ -376,13 +324,6 @@ function refreshProjects(): void {
                     />
                   </div>
                 </div>
-                <a-button
-                  type="primary"
-                  :data-enter-project="project.code"
-                  @click="openProject(project)"
-                >
-                  进入项目
-                </a-button>
               </footer>
             </article>
             <a-empty
@@ -394,74 +335,6 @@ function refreshProjects(): void {
         </div>
       </article>
     </section>
-
-    <a-drawer
-      v-model:open="drawerOpen"
-      :get-container="false"
-      :width="420"
-      :root-style="{ position: 'absolute' }"
-      placement="right"
-    >
-      <template #title>
-        <div class="ow-drawer-title">
-          <strong>{{ selectedProject?.name ?? "项目任务" }}</strong>
-          <span>{{ selectedProject?.code }}</span>
-        </div>
-      </template>
-      <div v-if="selectedProject" data-project-drawer class="ow-drawer-body">
-        <div class="ow-drawer-summary">
-          <div>
-            <span>待标注样本</span>
-            <strong data-drawer-annotation>
-              {{ selectedProject.annotationAvailable || "—" }}
-            </strong>
-          </div>
-          <div>
-            <span>待质检样本</span>
-            <strong data-drawer-review>
-              {{ selectedProject.reviewAvailable || "—" }}
-            </strong>
-          </div>
-          <div><span>我的完成</span><strong>24</strong></div>
-        </div>
-        <section class="ow-drawer-section">
-          <h3>选择要参与的任务</h3>
-          <article v-for="kind in ['annotation', 'review']" :key="kind">
-            <div>
-              <strong>
-                {{
-                  kind === "annotation"
-                    ? "标注任务 · 第 04 批"
-                    : "质检任务 · 第 02 批"
-                }}
-              </strong>
-              <span>
-                {{ getAvailable(selectedProject, kind as WorkbenchTaskKind) }}
-                个样本待领取 · 预计 {{ kind === "annotation" ? 2 : 1 }} 小时
-              </span>
-            </div>
-            <a-button
-              class="ow-outline-button"
-              :disabled="
-                !getAvailable(selectedProject, kind as WorkbenchTaskKind) ||
-                isClaimed(selectedProject, kind as WorkbenchTaskKind)
-              "
-              @click="claimTask(kind as WorkbenchTaskKind)"
-            >
-              {{
-                getClaimButtonText(selectedProject, kind as WorkbenchTaskKind)
-              }}
-            </a-button>
-          </article>
-        </section>
-        <section class="ow-drawer-section ow-participation-note">
-          <h3>参与说明</h3>
-          <p>
-            你可以在项目中自由领取标注或质检样本。领取后，任务会出现在“我的任务”区域，提交后自动累计到你的个人产量。
-          </p>
-        </section>
-      </div>
-    </a-drawer>
   </main>
 </template>
 
@@ -1145,79 +1018,6 @@ function refreshProjects(): void {
   border: 1px dashed var(--dm-border);
   border-radius: 10px;
   background: var(--dm-bg-container);
-}
-
-.ow-drawer-title {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ow-drawer-title span {
-  color: var(--dm-text-3);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.ow-drawer-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ow-drawer-summary > div {
-  padding: 13px 12px;
-  border-radius: 8px;
-  background: var(--dm-fill-4);
-}
-
-.ow-drawer-summary span {
-  color: var(--dm-text-3);
-  font-size: 10px;
-}
-
-.ow-drawer-summary strong {
-  display: block;
-  margin-top: 3px;
-  font-size: 20px;
-}
-
-.ow-drawer-section {
-  margin-top: 24px;
-}
-
-.ow-drawer-section > h3 {
-  margin-bottom: 10px;
-  font-size: 13px;
-}
-
-.ow-drawer-section > article {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-
-.ow-drawer-section article strong,
-.ow-drawer-section article span {
-  display: block;
-}
-
-.ow-drawer-section article strong {
-  font-size: 12px;
-}
-
-.ow-drawer-section article span,
-.ow-participation-note p {
-  margin-top: 3px;
-  color: var(--dm-text-3);
-  font-size: 11px;
-}
-
-.ow-participation-note p {
-  line-height: 1.8;
 }
 
 @media (max-width: 1100px) {

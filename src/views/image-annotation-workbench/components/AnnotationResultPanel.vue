@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import {
   CloseOutlined,
   EyeInvisibleOutlined,
@@ -39,8 +39,9 @@ const commentItems = ref(
 );
 const expandedLabels = ref<Record<string, boolean>>({});
 const globalTagsExpanded = ref(false);
+const panelRoot = ref<HTMLElement>();
 const activeContentTitle = computed(() =>
-  activeTab.value === "results" ? "标注结果" : "标签批注",
+  activeTab.value === "results" ? "标注对象" : "质检批注",
 );
 const labels = computed(() => [
   ...new Set(
@@ -91,9 +92,26 @@ function handleTabChange(tab: "results" | "comments"): void {
   panelOpen.value = true;
   emit("panelOpenChange", true);
 }
-/** 供质检工具栏直接打开标签批注内容区。 */
+/** 供质检工具栏直接打开质检批注内容区。 */
 function openComments(): void {
   handleTabChange("comments");
+}
+/** 打开并聚焦指定对象，保证画布选择与新建结果在列表和详情中同步。 */
+async function focusResult(result: ImageAnnotationResult): Promise<void> {
+  keyword.value = "";
+  if (result.isGlobalTag) {
+    globalTagsExpanded.value = true;
+  } else {
+    expandedLabels.value = { ...expandedLabels.value, [result.label]: true };
+  }
+  handleTabChange("results");
+  await nextTick();
+  const resultButton = [
+    ...(panelRoot.value?.querySelectorAll<HTMLElement>("[data-result-id]") ??
+      []),
+  ].find((element) => element.dataset.resultId === result.id);
+  resultButton?.focus({ preventScroll: true });
+  resultButton?.scrollIntoView?.({ block: "nearest" });
 }
 /** 关闭内容面板时同步清除详情，避免关闭后仍有悬空详情区。 */
 function handlePanelClose(): void {
@@ -101,7 +119,7 @@ function handlePanelClose(): void {
   emit("panelOpenChange", false);
   emit("select", "");
 }
-/** 关闭标签详情时清除选择，移除详情本身及其占位区域。 */
+/** 关闭对象属性时清除选择，移除详情本身及其占位区域。 */
 function handlePanelCloseDetail(): void {
   emit("select", "");
 }
@@ -143,19 +161,20 @@ function handleGroupVisibilityChange(label: string): void {
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
   emit("updateResult", patch);
 }
-/** 从标签详情底部按钮打开当前选中对象的质检批注弹窗。 */
+/** 从对象属性底部按钮打开当前选中对象的质检批注弹窗。 */
 function handleQualityCommentOpen(): void {
   if (!props.selectedResultId) return;
   emit("qualityComment", props.selectedResultId);
 }
-defineExpose({ openComments });
+defineExpose({ focusResult, openComments });
 </script>
 
 <template>
   <aside
+    ref="panelRoot"
     class="annotation-result-panel"
     :class="{ 'annotation-result-panel--closed': !panelOpen }"
-    aria-label="标注结果面板"
+    aria-label="标注对象面板"
   >
     <div v-if="selectedResult && panelOpen" class="arp-detail-slot">
       <AnnotationDetailPanel
@@ -174,7 +193,7 @@ defineExpose({ openComments });
         <button
           type="button"
           class="arp-close-button"
-          aria-label="关闭标注结果面板"
+          aria-label="关闭标注对象面板"
           title="关闭"
           @click="handlePanelClose"
         >
@@ -186,7 +205,9 @@ defineExpose({ openComments });
           <SearchOutlined /><input
             v-model="keyword"
             :aria-label="activeTab === 'results' ? '搜索标签名称' : '搜索批注'"
-            :placeholder="activeTab === 'results' ? '搜索标签名称' : '搜索批注'"
+            :placeholder="
+              activeTab === 'results' ? '请输入对象名称' : '搜索批注'
+            "
           />
         </div>
         <button
@@ -236,6 +257,7 @@ defineExpose({ openComments });
                   :key="result.id"
                   type="button"
                   class="arp-result"
+                  :data-result-id="result.id"
                   :class="{
                     'arp-result--selected': result.id === selectedResultId,
                   }"
@@ -265,7 +287,7 @@ defineExpose({ openComments });
               </template>
             </section>
           </div>
-          <a-empty v-else class="arp-empty" description="暂无匹配的标注结果" />
+          <a-empty v-else class="arp-empty" description="暂无匹配的标注对象" />
           <section
             v-if="globalTags.length"
             class="arp-global-group"
@@ -288,6 +310,7 @@ defineExpose({ openComments });
                 :key="tag.id"
                 type="button"
                 class="arp-result arp-global-result"
+                :data-result-id="tag.id"
                 :class="{
                   'arp-result--selected': tag.id === selectedResultId,
                 }"
@@ -334,8 +357,8 @@ defineExpose({ openComments });
       <button
         type="button"
         role="tab"
-        aria-label="标注结果"
-        title="标注结果"
+        aria-label="标注对象"
+        title="标注对象"
         :class="{ 'arp-tab--active': activeTab === 'results' }"
         @click="handleTabChange('results')"
       >
@@ -344,8 +367,8 @@ defineExpose({ openComments });
       <button
         type="button"
         role="tab"
-        aria-label="标签批注"
-        title="标签批注"
+        aria-label="质检批注"
+        title="质检批注"
         :class="{ 'arp-tab--active': activeTab === 'comments' }"
         @click="handleTabChange('comments')"
       >
@@ -365,9 +388,21 @@ defineExpose({ openComments });
   display: flex;
   width: 358px;
   overflow: visible;
-  border-left: 1px solid #20314a;
+  border: 1px solid #20314a;
+  border-radius: 8px;
   background: #111c2c;
   color: #e7effb;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+}
+.annotation-result-panel::before {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -11px;
+  width: 10px;
+  background: #08111f;
+  content: "";
+  pointer-events: none;
 }
 .annotation-result-panel--closed {
   width: 48px;
@@ -376,7 +411,7 @@ defineExpose({ openComments });
   position: absolute;
   z-index: 1;
   top: 0;
-  right: 100%;
+  right: calc(100% + 10px);
   bottom: 0;
   width: 330px;
 }
@@ -389,7 +424,12 @@ defineExpose({ openComments });
   gap: 0;
   padding-top: 0;
   border-left: 1px solid #20314a;
+  border-radius: 0 8px 8px 0;
   background: #0d1726;
+}
+.annotation-result-panel--closed .arp-tabs {
+  border-left: 0;
+  border-radius: 8px;
 }
 .arp-tabs button {
   display: grid;
@@ -423,6 +463,7 @@ defineExpose({ openComments });
   flex: 0 0 310px;
   flex-direction: column;
   overflow: hidden;
+  border-radius: 8px 0 0 8px;
   background: #111c2c;
 }
 .arp-header {

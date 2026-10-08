@@ -1,0 +1,21 @@
+---
+description: After finishing development work, commit and push to GitLab origin without waiting to be asked.
+alwaysApply: true
+---
+
+# Push to GitLab after development
+
+When implementation work in this repo is complete (including bug fixes and small follow-ups):
+
+1. If there are local changes, stage relevant files (exclude secrets like .env, and ignore node_modules / build artifacts per .gitignore).
+2. Create a clear commit message describing why the change was made.
+3. **Immediately** commit and push to origin (GitLab: http://git.whdei.com:8929/ZhangJianlong/car-demo.git) — typically `git push origin HEAD` or the tracked branch.
+4. Do **not** wait for the user to ask. After every completed change set, commit + push in the same session before ending the turn.
+5. In the final reply, briefly confirm the commit hash and that push succeeded (or report push failure).
+
+## Safety
+
+- Never force push
+- Never update git config
+- Never skip hooks (--no-verify) unless the user explicitly asks
+- Never commit secrets or credentials

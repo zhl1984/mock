@@ -327,9 +327,8 @@ function handleKeyDown(event: KeyboardEvent): void {
   cuboidFront.value = undefined;
   cuboidDepth.value = undefined;
 }
-/** 绘制状态点击对象用于选择，移动状态则让事件冒泡到平移逻辑。 */
+/** 点击已有对象始终优先选择，移动工具仅在底图空白处触发平移。 */
 function handleResultPointerDown(event: PointerEvent, id: string): void {
-  if (!props.tool || props.tool === "move") return;
   event.stopPropagation();
   emit("select", id);
 }
@@ -338,6 +337,7 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
 <template>
   <section
     class="annotation-canvas"
+    :class="{ 'annotation-canvas--panel-open': resultPanelOpen }"
     aria-label="2D 图像标注画布"
     tabindex="0"
     @keydown="handleKeyDown"
@@ -540,27 +540,6 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
           }"
         />
       </div>
-      <p class="ac-hint">
-        {{
-          !tool || tool === "move"
-            ? "左键拖拽移动图片，滚轮缩放"
-            : tool === "rectangle"
-              ? "拖拽绘制矩形标注"
-              : tool === "ai-rectangle"
-                ? "点击生成 AI 矩形建议"
-                : tool === "point"
-                  ? "单击添加点标注"
-                  : tool === "skeleton-point"
-                    ? "单击添加骨骼点，双击完成"
-                    : tool === "line"
-                      ? "拖拽绘制线段"
-                      : tool === "polygon"
-                        ? "单击添加顶点，双击闭合"
-                        : cuboidFront
-                          ? "移动预览深度，单击确认立体框"
-                          : "拖拽绘制立体框正面"
-        }}
-      </p>
     </div>
   </section>
 </template>
@@ -569,11 +548,17 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
 .annotation-canvas {
   display: flex;
   flex: 1;
-  min-width: 560px;
+  min-width: 420px;
   flex-direction: column;
-  overflow: hidden;
-  background: #070d17;
+  gap: 10px;
+  margin-right: 58px;
+  overflow: visible;
+  background: transparent;
   outline: 0;
+  transition: margin-right 0.2s ease;
+}
+.annotation-canvas--panel-open {
+  margin-right: 368px;
 }
 .ac-toolbar {
   position: relative;
@@ -583,8 +568,10 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
   align-items: center;
   justify-content: flex-start;
   padding: 0 12px;
-  border-bottom: 1px solid #20314a;
+  border: 1px solid #20314a;
+  border-radius: 8px;
   background: #0d1829;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 .ac-toolbar-label {
   display: flex;
@@ -601,7 +588,7 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
 }
 .ac-zoom-controls {
   position: absolute;
-  right: 64px;
+  right: 8px;
   top: 7px;
   z-index: 2;
   display: flex;
@@ -610,10 +597,9 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
   gap: 7px;
   color: #a9bad0;
   font-size: 12px;
-  transition: right 0.2s ease;
 }
 .ac-zoom-controls--panel-open {
-  right: 374px;
+  right: 8px;
 }
 .ac-zoom-controls button {
   display: grid;
@@ -641,7 +627,10 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
   flex: 1;
   overflow: hidden;
   touch-action: none;
+  border: 1px solid #20314a;
+  border-radius: 8px;
   background: #0b1420;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
   cursor: crosshair;
 }
 .ac-stage--pan-ready {
@@ -817,19 +806,5 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
   z-index: 7;
   pointer-events: none;
   border: 2px dashed #64a8ff;
-}
-.ac-hint {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  z-index: 8;
-  margin: 0;
-  padding: 7px 12px;
-  transform: translateX(-50%);
-  border: 1px solid #41546d;
-  border-radius: 4px;
-  background: rgba(8, 16, 29, 0.82);
-  color: #a8bad0;
-  font-size: 12px;
 }
 </style>

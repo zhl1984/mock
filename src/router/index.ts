@@ -35,6 +35,8 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 const imageAnnotationWorkbenchComponent = () =>
   import("@/views/image-annotation-workbench/index.vue");
+const pointCloudDesignerComponent = () =>
+  import("@/views/point-cloud-designer/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
   {
@@ -64,6 +66,23 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["image-annotation-workbench"],
       requiresAuth: true,
       titleKey: "navigation.menus.imageAnnotationWorkbench",
+    },
+  },
+  {
+    path: "/uitool/point-cloud-designer",
+    name: "point-cloud-designer",
+    component: pointCloudDesignerComponent,
+    meta: {
+      layout: "fullscreen",
+      menu: true,
+      permissionKeys: ["point-cloud-designer"],
+      requiresAuth: true,
+      titleKey: "navigation.menus.pointCloudDesigner",
+      groupKey: "navigation.groups.designers",
+      groupOrder: 15,
+      order: 2,
+      icon: CodeOutlined,
+      openInNewTab: true,
     },
   },
   {
@@ -832,7 +851,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       contentClass: "",
-      menu: true,
+      menu: false,
       showPath: false,
       developing: false,
       requiresAuth: true,

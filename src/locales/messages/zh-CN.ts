@@ -1162,6 +1162,7 @@
       workOverview: "工作总览",
       merchantManagement: "商户列表",
       imageAnnotationWorkbench: "2D图像标注",
+      pointCloudDesigner: "点云设计器",
     },
     pages: {
       home: "首页",

@@ -85,13 +85,13 @@ function handleCheckboxChange(option: string, checked: boolean): void {
 </script>
 
 <template>
-  <section class="annotation-detail-panel" aria-label="标签详情">
+  <section class="annotation-detail-panel" aria-label="对象属性">
     <header class="adp-header">
-      <strong>标签详情</strong>
+      <strong>对象属性</strong>
       <button
         type="button"
         class="adp-close-button"
-        aria-label="关闭标签详情"
+        aria-label="关闭对象属性"
         title="关闭"
         @click="emit('close')"
       >
@@ -100,7 +100,7 @@ function handleCheckboxChange(option: string, checked: boolean): void {
     </header>
     <div class="adp-form">
       <label class="adp-field"
-        ><span>标签类型</span
+        ><span>标签</span
         ><a-select
           :value="props.isGlobalTag ? '全局标签' : label"
           :disabled="props.isGlobalTag"
@@ -114,7 +114,7 @@ function handleCheckboxChange(option: string, checked: boolean): void {
         ></label
       >
       <label class="adp-field"
-        ><span>标签名称</span
+        ><span>对象名称</span
         ><a-input
           :value="labelName"
           :disabled="props.isGlobalTag"
@@ -177,14 +177,18 @@ function handleCheckboxChange(option: string, checked: boolean): void {
 
 <style scoped lang="less">
 .annotation-detail-panel {
+  box-sizing: border-box;
   display: flex;
   width: 330px;
+  height: 100%;
   flex: 0 0 330px;
   flex-direction: column;
   overflow: hidden;
-  border-right: 1px solid #20314a;
+  border: 1px solid #20314a;
+  border-radius: 8px;
   background: #111c2c;
   color: #dbe8f6;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 .adp-header {
   display: flex;

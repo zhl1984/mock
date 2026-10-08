@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/node_modules/**",
       "backup/**",
+      "point-cloud-designer/**",
       ".vscode/**",
       "public/**",
       "src/assets/iconfont/iconfont.js",
