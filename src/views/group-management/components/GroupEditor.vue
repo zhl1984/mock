@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { ApartmentOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -29,14 +28,10 @@ const store = useMemberStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 const submitting = ref(false);
+const nameError = ref("");
 const currentGroup = ref<WorkGroupDto | null>(null);
 const form = reactive({ name: "", memberIds: [] as number[] });
 const isEdit = computed(() => props.mode === "edit");
-const titleKey = computed(() =>
-  isEdit.value
-    ? "groupManagement.editor.editTitle"
-    : "groupManagement.editor.createTitle",
-);
 const submitKey = computed(() =>
   isEdit.value
     ? "groupManagement.editor.actions.save"
@@ -97,17 +92,12 @@ function getErrorMessage(error: unknown): string {
 
 /** 名称发生变化后清除服务端重名错误，保留必填规则继续生效。 */
 function handleNameInput(): void {
-  formRef.value?.setFields([{ name: "name", errors: [] }]);
+  nameError.value = "";
 }
 
 /** 在字段下展示统一的分组重名提示。 */
 function showDuplicateNameError(): void {
-  formRef.value?.setFields([
-    {
-      name: "name",
-      errors: [t("groupManagement.editor.validation.duplicateName")],
-    },
-  ]);
+  nameError.value = t("groupManagement.editor.validation.duplicateName");
 }
 
 /** 判断接口消息是否表示分组名称冲突，兼容中英文服务端提示。 */
@@ -185,33 +175,26 @@ onMounted(() => void loadEditor());
   <section class="group-editor">
     <div class="ge-scroll">
       <a-spin :spinning="loading">
-        <header class="ge-header">
-          <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
-            <template #icon><ApartmentOutlined /></template>
-            <template #title>{{ t(titleKey) }}</template>
-            <template #subtitle>
-              {{ t("groupManagement.editor.description") }}
-            </template>
-          </DmAppFormHeader>
-        </header>
-
         <a-form
           ref="formRef"
           class="ge-form"
           layout="vertical"
           :model="form"
           :rules="rules"
+          size="middle"
         >
           <a-form-item
             class="ge-name-item"
+            :help="nameError || undefined"
             :label="t('groupManagement.editor.fields.name')"
             name="name"
+            :validate-status="nameError ? 'error' : undefined"
           >
             <a-input
               v-model:value="form.name"
               :maxlength="100"
               :placeholder="t('groupManagement.editor.placeholders.name')"
-              size="large"
+              size="middle"
               @input="handleNameInput"
             />
           </a-form-item>
@@ -225,16 +208,11 @@ onMounted(() => void loadEditor());
     </div>
 
     <footer class="ge-footer">
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("groupManagement.editor.actions.cancel") }}
-      </a-button>
-      <a-button
-        :loading="submitting"
-        size="large"
-        type="primary"
-        @click="handleSubmit"
-      >
+      <a-button :loading="submitting" type="primary" @click="handleSubmit">
         {{ t(submitKey) }}
+      </a-button>
+      <a-button :disabled="submitting" @click="handleCancel">
+        {{ t("groupManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -264,18 +242,8 @@ onMounted(() => void loadEditor());
   min-height: 100%;
 }
 
-.ge-header {
-  padding-bottom: 8px;
-}
-
-.ge-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .ge-form {
-  width: min(1236px, 100%);
-  padding-top: 12px;
+  width: 66.667%;
 }
 
 .ge-form :deep(.ant-form-item-label > label) {
@@ -291,11 +259,13 @@ onMounted(() => void loadEditor());
   flex: 0 0 auto;
   gap: 12px;
   padding: 20px;
-  border-top: 1px solid var(--dm-border-secondary);
+  border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
 
-.ge-footer :deep(.ant-btn) {
-  min-width: 128px;
+@media (width <= 900px) {
+  .ge-form {
+    width: 100%;
+  }
 }
 </style>

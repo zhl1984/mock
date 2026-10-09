@@ -15,6 +15,9 @@ import type {
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
+
+const READY_DATASET_STATUS = "SUCCESS" as const;
+
 const props = withDefaults(
   defineProps<{
     mode: ProjectModalMode;
@@ -47,11 +50,18 @@ watch(
 );
 const showData = computed(() => props.section !== "iteration");
 const showIteration = computed(() => props.section !== "data");
+// 创建项目只能使用已完成导入的数据集，避免失败或取消的数据进入草稿。
+const availableDatasets = computed(() =>
+  datasetStore.datasets.filter((item) => item.status === READY_DATASET_STATUS),
+);
 const datasetOptions = computed(() =>
-  datasetStore.datasets.map((item) => ({ label: item.name, value: item.id })),
+  availableDatasets.value.map((item) => ({
+    label: item.name,
+    value: item.id,
+  })),
 );
 const selectedDataset = computed(() =>
-  datasetStore.datasets.find((item) => item.id === form.datasetId),
+  availableDatasets.value.find((item) => item.id === form.datasetId),
 );
 const selectedDataType = computed(() => selectedDataset.value?.dataType ?? "");
 // 批次详情随真实样本数和有效批次大小更新，不填造任务数量。
@@ -109,7 +119,7 @@ const rules: Record<string, Rule[]> = {
 /** 选择数据集后同步其数据类型，避免用户提交不匹配的组合。 */
 function handleDatasetChange(datasetId: unknown): void {
   form.datasetId = typeof datasetId === "number" ? datasetId : undefined;
-  const dataset = datasetStore.datasets.find((item) => item.id === datasetId);
+  const dataset = availableDatasets.value.find((item) => item.id === datasetId);
   form.dataType = dataset?.dataType ?? "";
   emit("update:modelValue", getForm());
 }
@@ -135,7 +145,7 @@ function handleRoundsChange(value: unknown): void {
     typeof value === "number" ? value : undefined;
   emit("update:modelValue", getForm());
 }
-/** 等待原数据集 Store 初始化，不另加类型过滤或改变来源。 */
+/** 等待原数据集 Store 初始化，状态过滤在本组件的候选集合中完成。 */
 async function loadDatasets(): Promise<void> {
   datasetError.value = false;
   try {
@@ -183,6 +193,7 @@ onBeforeUnmount(() => {
     :rules="rules"
     layout="vertical"
     :disabled="mode === 'view'"
+    size="middle"
   >
     <template v-if="showData">
       <a-alert

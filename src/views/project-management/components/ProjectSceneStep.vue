@@ -30,6 +30,12 @@ const annotationTypeStore = useAnnotationTypeStore();
 const scenarioStore = useScenarioStore();
 const formRef = ref<FormInstance>();
 const scenarioDetail = ref<Scenario | null>(null);
+// 随场景详情更新卡片规则及空态，隐藏禁用项并保留原始详情。
+const enabledRuleMappings = computed(() =>
+  (scenarioDetail.value?.ruleMappings ?? []).filter(
+    (item) => item.status !== "DISABLED",
+  ),
+);
 const scenarioDetailLoading = ref(false);
 const optionsError = ref(false);
 const detailError = ref(false);
@@ -196,6 +202,7 @@ onBeforeUnmount(() => {
     :rules="rules"
     layout="vertical"
     :disabled="mode === 'view'"
+    size="middle"
   >
     <a-alert
       v-if="optionsError"
@@ -287,13 +294,13 @@ onBeforeUnmount(() => {
           </div>
           <div class="psc-wrap">
             <a-tag
-              v-for="item in scenarioDetail.ruleMappings ?? []"
+              v-for="item in enabledRuleMappings"
               :key="item.id"
               color="green"
             >
               {{ item.ruleName }}
             </a-tag>
-            <em v-if="!(scenarioDetail.ruleMappings ?? []).length">
+            <em v-if="!enabledRuleMappings.length">
               {{ t("projectManagement.modal.scene.detailEmpty") }}
             </em>
           </div>

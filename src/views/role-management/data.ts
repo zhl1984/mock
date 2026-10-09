@@ -28,41 +28,47 @@ export function collectCheckedPermissionIds(
 }
 
 /**
- * 根据本次复选框变化同步一级菜单与直属子菜单。
+ * 根据本次明确切换的复选框同步一级菜单与直属子菜单。
  * 勾选父菜单会全选直属子菜单；全部直属子菜单选中后父菜单才进入已选集合。
  */
 export function normalizePermissionSelection(
   groups: PermissionMenuDto[],
   previousIds: number[],
-  changedIds: number[],
+  changedId: number,
+  checked: boolean,
 ): number[] {
-  const previous = new Set(previousIds);
-  const next = new Set(changedIds);
+  const next = new Set(previousIds);
+  const group = groups.find(
+    (item) =>
+      item.id === changedId ||
+      item.children.some((child) => child.id === changedId),
+  );
 
-  groups.forEach((group) => {
-    const childIds = group.children.map((child) => child.id);
-    const parentAdded = !previous.has(group.id) && next.has(group.id);
-    const parentRemoved = previous.has(group.id) && !next.has(group.id);
+  // 接口树变更导致节点暂时不在当前层级时，仍忠实保留用户的单项操作。
+  if (!group) {
+    if (checked) next.add(changedId);
+    else next.delete(changedId);
+    return [...next];
+  }
 
-    // 主动勾选父菜单时同步选中全部直属子菜单。
-    if (parentAdded) {
-      childIds.forEach((id) => next.add(id));
-      return;
-    }
+  const childIds = group.children.map((child) => child.id);
+  // 一级菜单由用户直接切换时，直属子菜单必须保持相同状态。
+  if (group.id === changedId) {
+    [group.id, ...childIds].forEach((id) => {
+      if (checked) next.add(id);
+      else next.delete(id);
+    });
+    return [...next];
+  }
 
-    // 主动取消父菜单时同步移除全部直属子菜单。
-    if (parentRemoved) {
-      childIds.forEach((id) => next.delete(id));
-      return;
-    }
-
-    // 只有全部直属子菜单选中时才提交父级；部分选中由界面展示半选状态。
-    if (childIds.length > 0 && childIds.every((id) => next.has(id))) {
-      next.add(group.id);
-    } else {
-      next.delete(group.id);
-    }
-  });
+  // 子菜单切换只影响当前分组，避免组件派生父级值缺失时误清其他分组。
+  if (checked) next.add(changedId);
+  else next.delete(changedId);
+  if (childIds.length > 0 && childIds.every((id) => next.has(id))) {
+    next.add(group.id);
+  } else {
+    next.delete(group.id);
+  }
 
   return [...next];
 }

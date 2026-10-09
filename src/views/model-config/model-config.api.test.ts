@@ -36,4 +36,29 @@ describe("model config API adapter", () => {
       },
     });
   });
+
+  it("forwards the self-iteration enabled filter", async () => {
+    httpMock.get.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        code: "0",
+        message: "success",
+        data: { list: [], pageNo: 1, pageSize: 10, total: 0 },
+      },
+    });
+
+    await getModelConfigPageApi({
+      pageNo: 1,
+      pageSize: 10,
+      selfIterationEnabled: true,
+    });
+
+    expect(httpMock.get).toHaveBeenCalledWith("/models/page", {
+      params: {
+        pageNo: 1,
+        pageSize: 10,
+        selfIterationEnabled: true,
+      },
+    });
+  });
 });

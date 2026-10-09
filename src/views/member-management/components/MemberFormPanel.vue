@@ -69,16 +69,6 @@ const groupOptions = computed(() =>
     value: group.id,
   })),
 );
-const titleKey = computed(() =>
-  isEdit.value
-    ? "memberManagement.form.editTitle"
-    : "memberManagement.form.createTitle",
-);
-const descriptionKey = computed(() =>
-  isEdit.value
-    ? "memberManagement.form.editDescription"
-    : "memberManagement.form.createDescription",
-);
 const submitTextKey = computed(() =>
   isEdit.value ? "memberManagement.form.save" : "memberManagement.form.create",
 );
@@ -170,19 +160,13 @@ watch(
 <template>
   <section class="member-form-panel">
     <div class="mfp-scroll">
-      <header class="mfp-header">
-        <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
-          <template #title>{{ t(titleKey) }}</template>
-          <template #subtitle>{{ t(descriptionKey) }}</template>
-        </DmAppFormHeader>
-      </header>
-
       <a-form
         ref="formRef"
         class="mfp-form"
         layout="vertical"
         :model="form"
         :rules="rules"
+        size="middle"
       >
         <a-form-item
           :help="accountError || undefined"
@@ -194,7 +178,7 @@ watch(
             v-model:value="form.account"
             :disabled="isEdit"
             :placeholder="t('memberManagement.form.placeholders.account')"
-            size="large"
+            size="middle"
             @input="handleAccountInput"
           />
         </a-form-item>
@@ -208,7 +192,7 @@ watch(
             :loading="loadingOptions"
             :options="roleOptions"
             :placeholder="t('memberManagement.form.placeholders.role')"
-            size="large"
+            size="middle"
           />
         </a-form-item>
         <a-form-item
@@ -218,7 +202,7 @@ watch(
           <a-input
             v-model:value="form.name"
             :placeholder="t('memberManagement.form.placeholders.name')"
-            size="large"
+            size="middle"
           />
         </a-form-item>
         <a-form-item
@@ -228,7 +212,7 @@ watch(
           <a-input
             v-model:value="form.phone"
             :placeholder="t('memberManagement.form.placeholders.phone')"
-            size="large"
+            size="middle"
           />
         </a-form-item>
         <a-form-item :label="t('memberManagement.form.fields.group')">
@@ -239,7 +223,7 @@ watch(
             :loading="loadingOptions"
             :options="groupOptions"
             :placeholder="t('memberManagement.form.placeholders.group')"
-            size="large"
+            size="middle"
           />
         </a-form-item>
         <a-form-item :label="t('memberManagement.form.fields.remark')">
@@ -248,23 +232,18 @@ watch(
             :auto-size="{ minRows: 1, maxRows: 3 }"
             :maxlength="500"
             :placeholder="t('memberManagement.form.placeholders.remark')"
-            size="large"
+            size="middle"
           />
         </a-form-item>
       </a-form>
     </div>
 
     <footer class="mfp-footer">
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("memberManagement.form.cancel") }}
-      </a-button>
-      <a-button
-        :loading="submitting"
-        size="large"
-        type="primary"
-        @click="handleSubmit"
-      >
+      <a-button :loading="submitting" type="primary" @click="handleSubmit">
         {{ t(submitTextKey) }}
+      </a-button>
+      <a-button :disabled="submitting" @click="handleCancel">
+        {{ t("memberManagement.form.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -289,18 +268,8 @@ watch(
   padding: 20px;
 }
 
-.mfp-header {
-  padding-bottom: 8px;
-}
-
-.mfp-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .mfp-form {
-  width: min(1236px, 100%);
-  padding-top: 12px;
+  width: min(66.66%, 720px);
 }
 
 .mfp-form :deep(.ant-form-item) {
@@ -320,7 +289,9 @@ watch(
   background: var(--dm-bg-container);
 }
 
-.mfp-footer :deep(.ant-btn) {
-  min-width: 128px;
+@media (width <= 900px) {
+  .mfp-form {
+    width: 100%;
+  }
 }
 </style>

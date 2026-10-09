@@ -218,6 +218,7 @@
       processing: "处理中",
       ready: "已就绪",
       failed: "上传失败",
+      processingFailed: "处理失败",
     },
     delete: {
       title: "删除数据集",
@@ -292,11 +293,16 @@
       },
       validation: {
         name: "请输入数据集名称",
+        nameCharacters:
+          "数据集名称仅支持中文、英文字母、数字、内部空格及（）【】《》·，-_()",
+        nameLength: "数据集名称长度须为 1-50 个字符",
+        nameNumeric: "数据集名称不能全为数字",
+        nameSurroundingWhitespace: "数据集名称首尾不能包含空格",
         type: "请选择数据类型",
         format: "请选择导入格式",
         file: "请选择数据文件",
         fileFormat: "请选择 {formats} 格式的文件",
-        fileSize: "单个压缩包大小不能超过 5 GB",
+        fileSize: "文件大小超过 5GB，请选择 5GB 以内的压缩包",
       },
       actions: {
         cancel: "取消",
@@ -604,10 +610,16 @@
       confirm: "确认删除 {name} 吗？",
       actions: { cancel: "取消", confirm: "删除" },
     },
+    feedback: {
+      detailFailed: "规则详情加载失败，请稍后重试。",
+      saveFailed: "规则保存失败，请检查后重试。",
+      deleteFailed: "规则删除失败，请稍后重试。",
+      refreshFailed: "规则已保存，列表刷新失败，请手动刷新。",
+    },
     modal: {
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
-      actions: { cancel: "取消", save: "保存规则" },
+      actions: { back: "返回", cancel: "取消", save: "保存规则" },
       fields: { name: "规则名称", type: "规则类型", description: "规则描述" },
       placeholders: {
         name: "例如：实性模糊结节分级约束",
@@ -838,7 +850,6 @@
         selected: "已选择成员 {count}",
         selectAll: "全选成员",
         selectFiltered: "全选本页",
-        filteredMembers: "本页成员",
         selectedTitle: "已选择成员",
         clear: "清空",
         empty: "暂无可选成员",
@@ -1050,6 +1061,10 @@
       labelTreeFailed: "关联标签加载失败",
     },
     connectModel: "接入模型",
+    pages: {
+      back: "返回",
+      detail: "模型详情",
+    },
     connectModal: {
       title: "接入模型",
       description:
@@ -1087,7 +1102,7 @@
       title: "编辑模型",
       description:
         "编辑模型时仅可修改模型用途、API 密钥和自迭代配置，已保存的模型输出标签不可直接修改，但可继续新增标签。",
-      viewTitle: "查看模型",
+      viewTitle: "模型详情",
       viewDescription:
         "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
       save: "保存修改",
@@ -1194,8 +1209,13 @@
       roleEdit: "编辑角色",
       memberCreate: "新增成员",
       memberEdit: "编辑成员",
+      ruleCreate: "新建可信规则",
+      ruleView: "可信规则详情",
+      ruleEdit: "编辑可信规则",
       scenarioCreate: "新增场景",
+      scenarioView: "场景详情",
       scenarioEdit: "编辑场景",
+      scenarioCopy: "复制场景",
       dynamicForm: "动态表单",
       qualityComment: "质检评论",
     },
@@ -1853,7 +1873,7 @@
     modal: {
       title: {
         create: "新增场景",
-        view: "查看场景",
+        view: "场景详情",
         edit: "编辑场景",
         copy: "复制场景",
       },
@@ -1884,6 +1904,7 @@
       validation: {
         name: "请输入场景名称",
         labelingType: "请选择标注类型",
+        descriptionMax: "场景说明不能超过 200 个字符",
         quality: "请选择质量方案",
       },
       placeholders: {
@@ -1892,6 +1913,7 @@
         quality: "请选择质量方案",
       },
       actions: {
+        back: "返回",
         cancel: "取消",
         close: "关闭",
         save: "保存修改",
@@ -1962,9 +1984,9 @@
       subtitle: "核心经营指标与项目生产规模",
       projectTotal: "项目总数",
       runningProjectTotal: "进行中项目",
-      dataTotal: "数据总量",
-      completedDataTotal: "已完成数据",
-      completionRate: "整体完成率",
+      dataTotal: "样本总量",
+      completedDataTotal: "已标注数据",
+      completionRate: "项目完成率",
       modelLabelRate: "模型标注占比",
     },
     dataOverview: {

@@ -46,7 +46,7 @@ export interface ModelConfigPageParams {
   keyword?: string;
   pageNo?: number;
   pageSize?: number;
-  selfIterationSupported?: boolean;
+  selfIterationEnabled?: boolean;
   sortField?: "createdAt";
 }
 
@@ -123,7 +123,7 @@ export async function getAssociatedModelLabelIdsApi(): Promise<number[]> {
   return unwrap(response);
 }
 
-/** 分页查询模型列表，支持关键词、自迭代能力筛选和创建时间服务端排序。 */
+/** 分页查询模型列表，支持关键词、自迭代开启状态筛选和创建时间服务端排序。 */
 export async function getModelConfigPageApi(
   params: ModelConfigPageParams = {},
 ): Promise<ModelConfigPageData> {

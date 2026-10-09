@@ -89,6 +89,7 @@ const chartOption = computed<EChartsOption>(() => {
         stack: "production",
         data: props.points.map((point) => point.manual),
         itemStyle: { color: MANUAL_COLOR },
+        ...(props.period === "month" ? { barWidth: 12 } : {}),
       },
       {
         type: "bar",
@@ -100,6 +101,7 @@ const chartOption = computed<EChartsOption>(() => {
           // 仅顶部系列圆角，贴合设计稿堆叠柱上沿。
           borderRadius: [3, 3, 0, 0],
         },
+        ...(props.period === "month" ? { barWidth: 12 } : {}),
       },
     ],
   };

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { SettingOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance } from "ant-design-vue";
-import type { CheckboxValueType } from "ant-design-vue/es/checkbox/interface";
+import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 
@@ -32,6 +31,7 @@ const memberStore = useMemberStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 const submitting = ref(false);
+const nameError = ref("");
 const editPermissionGroups = ref<PermissionMenuDto[]>([]);
 const editPermissionsLoaded = ref(false);
 const form = reactive({ name: "", remark: "", menuIds: [] as number[] });
@@ -44,11 +44,6 @@ const permissionsReady = computed(
   () =>
     (isEdit.value && editPermissionsLoaded.value) ||
     (!isEdit.value && memberStore.permissionStatus === "initialized"),
-);
-const titleKey = computed(() =>
-  isEdit.value
-    ? "roleManagement.editor.editTitle"
-    : "roleManagement.editor.createTitle",
 );
 const submitKey = computed(() =>
   isEdit.value
@@ -108,31 +103,27 @@ async function loadEditor(): Promise<void> {
   }
 }
 
-/** 同步父子菜单勾选状态，并过滤复选框组件可能返回的非数字值。 */
-function handlePermissionChange(values: CheckboxValueType[]): void {
-  const changedIds = values.filter((value): value is number =>
-    Number.isInteger(value),
-  );
+/** 按用户实际切换的节点同步当前菜单组，保留其他菜单已有选择。 */
+function handlePermissionChange(
+  permissionId: number,
+  event: CheckboxChangeEvent,
+): void {
   form.menuIds = normalizePermissionSelection(
     permissionGroups.value,
     form.menuIds,
-    changedIds,
+    permissionId,
+    event.target.checked,
   );
 }
 
 /** 名称变化后清除服务端或本地重名错误。 */
 function handleNameInput(): void {
-  formRef.value?.setFields([{ name: "name", errors: [] }]);
+  nameError.value = "";
 }
 
 /** 在角色名称字段下展示唯一性错误。 */
 function showDuplicateNameError(): void {
-  formRef.value?.setFields([
-    {
-      name: "name",
-      errors: [t("roleManagement.editor.validation.duplicateName")],
-    },
-  ]);
+  nameError.value = t("roleManagement.editor.validation.duplicateName");
 }
 
 /** 判断接口消息是否表示角色名称冲突，兼容中英文服务端提示。 */
@@ -198,33 +189,26 @@ onMounted(() => void loadEditor());
   <section class="role-editor">
     <div class="re-scroll">
       <a-spin :spinning="loading">
-        <header class="re-header">
-          <DmAppFormHeader :mode="isEdit ? 'update' : 'create'">
-            <template #icon><SettingOutlined /></template>
-            <template #title>{{ t(titleKey) }}</template>
-            <template #subtitle>
-              {{ t("roleManagement.editor.description") }}
-            </template>
-          </DmAppFormHeader>
-        </header>
-
         <a-form
           ref="formRef"
           class="re-form"
           layout="vertical"
           :model="form"
           :rules="rules"
+          size="middle"
         >
           <a-form-item
             class="re-field"
+            :help="nameError || undefined"
             :label="t('roleManagement.editor.fields.name')"
             name="name"
+            :validate-status="nameError ? 'error' : undefined"
           >
             <a-input
               v-model:value="form.name"
               :maxlength="100"
               :placeholder="t('roleManagement.editor.placeholders.name')"
-              size="large"
+              size="middle"
               @input="handleNameInput"
             />
           </a-form-item>
@@ -256,17 +240,17 @@ onMounted(() => void loadEditor());
             <p class="re-permission-hint font-base">
               {{ t("roleManagement.editor.permissions.hint") }}
             </p>
-            <a-checkbox-group
-              class="re-groups"
-              :value="form.menuIds"
-              @change="handlePermissionChange"
-            >
+            <a-checkbox-group class="re-groups" :value="form.menuIds">
               <div
                 v-for="group in permissionGroups"
                 :key="group.id"
                 class="re-group"
               >
-                <a-checkbox class="re-group-parent font-base" :value="group.id">
+                <a-checkbox
+                  class="re-group-parent font-base"
+                  :value="group.id"
+                  @change="handlePermissionChange(group.id, $event)"
+                >
                   {{ group.menuName }}
                 </a-checkbox>
                 <div v-if="group.children.length" class="re-group-children">
@@ -275,6 +259,7 @@ onMounted(() => void loadEditor());
                     :key="permission.id"
                     class="re-permission-item font-base"
                     :value="permission.id"
+                    @change="handlePermissionChange(permission.id, $event)"
                   >
                     {{ permission.menuName }}
                   </a-checkbox>
@@ -292,17 +277,16 @@ onMounted(() => void loadEditor());
     </div>
 
     <footer class="re-footer">
-      <a-button :disabled="submitting" size="large" @click="handleCancel">
-        {{ t("roleManagement.editor.actions.cancel") }}
-      </a-button>
       <a-button
         :disabled="!permissionsReady"
         :loading="submitting"
-        size="large"
         type="primary"
         @click="handleSubmit"
       >
         {{ t(submitKey) }}
+      </a-button>
+      <a-button :disabled="submitting" @click="handleCancel">
+        {{ t("roleManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -332,18 +316,8 @@ onMounted(() => void loadEditor());
   min-height: 100%;
 }
 
-.re-header {
-  padding-bottom: 8px;
-}
-
-.re-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .re-form {
-  width: min(1236px, 100%);
-  padding-top: 12px;
+  width: min(66.66%, 720px);
 }
 
 .re-form :deep(.ant-form-item-label > label) {
@@ -351,7 +325,7 @@ onMounted(() => void loadEditor());
 }
 
 .re-field {
-  width: min(536px, 100%);
+  width: 100%;
   margin-bottom: 20px;
 }
 
@@ -429,11 +403,11 @@ onMounted(() => void loadEditor());
   background: var(--dm-bg-container);
 }
 
-.re-footer :deep(.ant-btn) {
-  min-width: 128px;
-}
+@media (width <= 900px) {
+  .re-form {
+    width: 100%;
+  }
 
-@media (width <= 768px) {
   .re-group-children {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -7,7 +7,7 @@ import {
   ref,
   watch,
 } from "vue";
-import { FolderOpenOutlined, UploadOutlined } from "@ant-design/icons-vue";
+import { FolderOpenOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance, type UploadFile } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -29,7 +29,9 @@ import {
   getDefaultDatasetFormat,
   isDatasetFileExtensionAllowed,
   isDatasetFileSizeAllowed,
+  validateDatasetName,
   type CreateDatasetFormValues,
+  type DatasetNameValidationError,
 } from "./create-dataset";
 import { formatFileSize } from "@/utils/format";
 
@@ -98,12 +100,30 @@ const uploadStatusText = computed(() => {
     return t("datasetManagement.create.upload.creating");
   return t("datasetManagement.create.upload.hashing");
 });
+const datasetNameValidationKeys = {
+  characters: "datasetManagement.create.validation.nameCharacters",
+  length: "datasetManagement.create.validation.nameLength",
+  numeric: "datasetManagement.create.validation.nameNumeric",
+  required: "datasetManagement.create.validation.name",
+  surroundingWhitespace:
+    "datasetManagement.create.validation.nameSurroundingWhitespace",
+} as const satisfies Record<DatasetNameValidationError, string>;
+
+/** 将数据集名称业务校验结果转换为表单字段提示。 */
+function validateDatasetNameField(
+  _rule: RuleObject,
+  value: unknown,
+): Promise<void> {
+  const error = validateDatasetName(typeof value === "string" ? value : "");
+  return error
+    ? Promise.reject(new Error(t(datasetNameValidationKeys[error])))
+    : Promise.resolve();
+}
+
 const rules: Record<string, RuleObject[]> = {
   name: [
     {
-      required: true,
-      whitespace: true,
-      message: t("datasetManagement.create.validation.name"),
+      validator: validateDatasetNameField,
       trigger: "blur",
     },
   ],
@@ -120,13 +140,17 @@ const rules: Record<string, RuleObject[]> = {
       type: "array",
       message: t("datasetManagement.create.validation.file"),
       trigger: "change",
+    },
+    {
+      trigger: "change",
       validator: (_rule: unknown, value: unknown) => {
-        const uploadFile = Array.isArray(value) ? value[0] : undefined;
+        const uploadFile: UploadFile | undefined = Array.isArray(value)
+          ? value[0]
+          : undefined;
         const fileName = uploadFile?.originFileObj?.name ?? uploadFile?.name;
+        // 空值由必选规则统一提示，避免同一字段渲染两条相同错误。
         if (!fileName) {
-          return Promise.reject(
-            new Error(t("datasetManagement.create.validation.file")),
-          );
+          return Promise.resolve();
         }
         if (
           !isDatasetFileExtensionAllowed(fileName, allowedFileExtensions.value)
@@ -141,7 +165,7 @@ const rules: Record<string, RuleObject[]> = {
             ),
           );
         }
-        const fileSize = uploadFile?.originFileObj?.size;
+        const fileSize = uploadFile.originFileObj?.size ?? uploadFile.size;
         return typeof fileSize === "number" &&
           isDatasetFileSizeAllowed(fileSize)
           ? Promise.resolve()
@@ -319,15 +343,6 @@ watch(
 
 <template>
   <section class="create-dataset-panel">
-    <header class="cdp-header">
-      <DmAppFormHeader mode="create">
-        <template #icon><UploadOutlined /></template>
-        <template #title>{{ t("datasetManagement.create.title") }}</template>
-        <template #subtitle>
-          {{ t("datasetManagement.create.description") }}
-        </template>
-      </DmAppFormHeader>
-    </header>
     <div class="cdp-body">
       <a-form
         ref="formRef"
@@ -336,15 +351,16 @@ watch(
         :rules="rules"
         :wrapper-col="{ span: 24 }"
         layout="vertical"
+        size="middle"
       >
         <a-form-item
           :label="t('datasetManagement.create.fields.name')"
           name="name"
           ><a-input
             v-model:value="formModel.name"
-            :maxlength="255"
+            :maxlength="50"
             :placeholder="t('datasetManagement.create.placeholders.name')"
-            size="large"
+            size="middle"
         /></a-form-item>
         <a-form-item
           :label="t('datasetManagement.create.fields.type')"
@@ -354,7 +370,7 @@ watch(
             :loading="loadingOptions"
             :options="typeOptions"
             :placeholder="t('datasetManagement.create.placeholders.type')"
-            size="large"
+            size="middle"
         /></a-form-item>
         <a-form-item
           :label="t('datasetManagement.create.fields.file')"
@@ -404,16 +420,16 @@ watch(
             :placeholder="
               t('datasetManagement.create.placeholders.description')
             "
-            size="large"
+            size="middle"
         /></a-form-item>
       </a-form>
     </div>
     <footer class="cdp-footer">
-      <a-button :disabled="submitting" @click="handleCancel">
-        {{ t("datasetManagement.create.actions.cancel") }}
-      </a-button>
       <a-button type="primary" :loading="submitting" @click="handleSubmit">
         {{ t("datasetManagement.create.actions.submit") }}
+      </a-button>
+      <a-button :disabled="submitting" @click="handleCancel">
+        {{ t("datasetManagement.create.actions.cancel") }}
       </a-button>
     </footer>
   </section>
@@ -429,19 +445,11 @@ watch(
   background: var(--dm-bg-container);
 }
 
-.cdp-header {
-  padding: 20px;
-}
-
-.cdp-header :deep(.afh-icon) {
-  width: 48px;
-  height: 48px;
-}
-
 .cdp-body {
-  width: min(1180px, 100%);
+  box-sizing: border-box;
+  width: min(66.66%, 720px);
   flex: 1;
-  padding: 20px 20px 40px;
+  padding: 20px;
 }
 
 .cdp-body :deep(.ant-form-item) {
@@ -457,7 +465,8 @@ watch(
   flex: 0 0 auto;
   justify-content: flex-start;
   gap: 8px;
-  padding: 0 20px 20px;
+  padding: 20px;
+  border-top: 1px solid var(--dm-border-2);
 }
 
 .cdp-footer :deep(.ant-btn) {
@@ -496,9 +505,9 @@ watch(
   font-size: 20px;
 }
 
-@media (width <= 768px) {
-  .cdp-header {
-    padding-top: 24px;
+@media (width <= 900px) {
+  .cdp-body {
+    width: 100%;
   }
 }
 </style>

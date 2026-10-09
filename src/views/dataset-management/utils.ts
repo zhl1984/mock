@@ -16,13 +16,11 @@ export function getDatasetDisplayStatus(
     uploadStatus === "ABORTED"
   )
     return "cancelled";
-  if (
-    dataset.status === "FAILED" ||
-    importRecord?.status === "FAILED" ||
-    uploadStatus === "FAILED" ||
-    uploadStatus === "EXPIRED"
-  )
-    return "failed";
+  // 上传会话失败优先归入上传失败，避免同时存在 Dataset FAILED 时误报为处理失败。
+  if (uploadStatus === "FAILED" || uploadStatus === "EXPIRED")
+    return "uploadFailed";
+  if (dataset.status === "FAILED" || importRecord?.status === "FAILED")
+    return "processingFailed";
   if (importRecord?.status === "RUNNING") {
     return importRecord.phase === "PREPARING_SOURCE"
       ? "validating"
@@ -52,7 +50,7 @@ export function buildDatasetDisplayRows(
 
 /** 判断列表当前状态是否允许进入进度或数据集详情。 */
 export function canViewDataset(status: DatasetDisplayStatus): boolean {
-  return !["cancelled", "failed"].includes(status);
+  return !["cancelled", "uploadFailed", "processingFailed"].includes(status);
 }
 
 /** 判断查看操作是否应打开上传任务列表，而不是进入数据集详情。 */
@@ -64,7 +62,13 @@ export function shouldViewUploadTasks(status: DatasetDisplayStatus): boolean {
 
 /** 删除只对上传前、中断或失败状态开放。 */
 export function canDeleteDataset(status: DatasetDisplayStatus): boolean {
-  return ["pendingUpload", "uploading", "cancelled", "failed"].includes(status);
+  return [
+    "pendingUpload",
+    "uploading",
+    "cancelled",
+    "uploadFailed",
+    "processingFailed",
+  ].includes(status);
 }
 
 /** 待上传和上传中删除前必须先停止本地任务并调用取消接口。 */

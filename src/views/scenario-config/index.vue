@@ -10,14 +10,8 @@ import {
 import { useScenarioStore } from "@/stores/scenario";
 import { useUserStore } from "@/stores/user";
 import { useRouter } from "vue-router";
-import {
-  deleteScenarioApi,
-  getScenarioDetailApi,
-  type Scenario,
-} from "@/api/scenario";
+import { deleteScenarioApi, type Scenario } from "@/api/scenario";
 import { getPermissionKeys } from "@/router/index.ts";
-import ScenarioModal from "./components/ScenarioModal.vue";
-import type { ScenarioModalMode } from "./scenario-form";
 import type { DmTableColumn } from "@/components/Table/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -32,8 +26,6 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 const keyword = ref("");
-const modalOpen = ref(false);
-const detailLoading = ref(false);
 
 /** 解析场景扩展按钮，并将开发配置入口置于首位。 */
 const scenarioButtons = computed(() => {
@@ -46,9 +38,14 @@ const scenarioButtons = computed(() => {
   const routes = router.getRoutes();
   return buttons
     .map((button) => {
-      const route = routes.find((record) =>
+      const matchedRoutes = routes.filter((record) =>
         getPermissionKeys(record).includes(button.permissionKey),
       );
+      // 二级路由会复用权限键，快捷入口必须优先使用带图标的菜单主路由。
+      const route =
+        matchedRoutes.find(
+          (record) => record.meta.menu === true && record.meta.icon,
+        ) ?? matchedRoutes.find((record) => record.meta.icon);
       return {
         ...button,
         path: route?.path,
@@ -82,8 +79,6 @@ function handleScenarioButtonClick(scenarioButton: {
 
   void router.push(path);
 }
-const modalMode = ref<ScenarioModalMode>("create");
-const activeScenario = ref<Scenario | null>(null);
 const filteredScenarios = computed<Scenario[]>(() => {
   const value = keyword.value.trim().toLowerCase();
   // 无搜索条件时返回列表快照，避免表格内部操作影响 store 中的顺序。
@@ -148,28 +143,20 @@ function handleEdit(scenario: Scenario): void {
   });
 }
 
-/** 使用列表行数据打开查看或复制模式。 */
-async function handleOpenScenario(
-  scenario: Scenario,
-  mode: Extract<ScenarioModalMode, "view" | "copy">,
-): Promise<void> {
-  if (detailLoading.value) return;
-  detailLoading.value = true;
-  try {
-    const detail = await getScenarioDetailApi(String(scenario.sceneId));
-    activeScenario.value = detail;
-    modalMode.value = mode;
-    modalOpen.value = true;
-  } catch {
-    message.error(t("scenarioConfig.feedback.detailFailed"));
-  } finally {
-    detailLoading.value = false;
-  }
+/** 进入场景详情二级页面。 */
+function handleView(scenario: Scenario): void {
+  void router.push({
+    name: "scenario-view",
+    params: { id: scenario.sceneId },
+  });
 }
 
-/** 弹窗保存完成后刷新全局场景列表。 */
-function handleSaved(): void {
-  void store.refresh();
+/** 进入复制场景二级页面。 */
+function handleCopy(scenario: Scenario): void {
+  void router.push({
+    name: "scenario-copy",
+    params: { id: scenario.sceneId },
+  });
 }
 
 /** 删除未被项目引用的场景，并在当前页清空时回退上一页。 */
@@ -244,7 +231,7 @@ function handleDeleteScenario(scenario: Scenario): void {
           }}</template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <a-button type="link" @click="handleOpenScenario(record, 'view')">
+              <a-button type="link" @click="handleView(record)">
                 {{ t("scenarioConfig.actions.view") }}
               </a-button>
               <a-button type="link" @click="handleEdit(record)">
@@ -257,7 +244,7 @@ function handleDeleteScenario(scenario: Scenario): void {
               >
                 {{ t("scenarioConfig.actions.delete") }}
               </a-button>
-              <a-button type="link" @click="handleOpenScenario(record, 'copy')">
+              <a-button type="link" @click="handleCopy(record)">
                 {{ t("scenarioConfig.actions.copy") }}
               </a-button>
             </div>
@@ -268,12 +255,6 @@ function handleDeleteScenario(scenario: Scenario): void {
         </template>
       </DmAppTable>
     </a-card>
-    <ScenarioModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :scenario="activeScenario"
-      @saved="handleSaved"
-    />
   </main>
 </template>
 

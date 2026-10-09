@@ -156,6 +156,7 @@ async function handleSubmit(): Promise<void> {
       :model="form"
       class="create-annotation-type-form"
       layout="vertical"
+      size="middle"
     >
       <a-form-item
         :label="t('developmentConfig.annotationType.createModal.name')"
@@ -175,7 +176,7 @@ async function handleSubmit(): Promise<void> {
           :placeholder="
             t('developmentConfig.annotationType.createModal.namePlaceholder')
           "
-          size="large"
+          size="middle"
         />
       </a-form-item>
 
@@ -200,7 +201,7 @@ async function handleSubmit(): Promise<void> {
               'developmentConfig.annotationType.createModal.designerPlaceholder',
             )
           "
-          size="large"
+          size="middle"
           @change="handleDesignerChange"
         />
       </a-form-item>
@@ -230,7 +231,7 @@ async function handleSubmit(): Promise<void> {
                   'developmentConfig.annotationType.createModal.selectDesignerFirst',
                 )
           "
-          size="large"
+          size="middle"
         />
       </a-form-item>
 

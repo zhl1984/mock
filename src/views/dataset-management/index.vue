@@ -26,6 +26,11 @@ const datasetStore = useDatasetStore();
 const { cancel: cancelUpload, openTaskList } = useUpload();
 const keyword = ref("");
 const deletingDatasetIds = ref<number[]>([]);
+// 数据集列表按产品稿独立配置分页，不改变其他表格的全局默认值。
+const pagination = {
+  pageSize: 10,
+  pageSizeOptions: ["5", "10", "20", "50", "100"],
+};
 const statusLabels = computed<Record<DatasetDisplayStatus, string>>(() => ({
   pendingUpload: t("datasetManagement.status.pendingUpload"),
   cancelled: t("datasetManagement.status.cancelled"),
@@ -33,8 +38,17 @@ const statusLabels = computed<Record<DatasetDisplayStatus, string>>(() => ({
   validating: t("datasetManagement.status.validating"),
   processing: t("datasetManagement.status.processing"),
   ready: t("datasetManagement.status.ready"),
-  failed: t("datasetManagement.status.failed"),
+  uploadFailed: t("datasetManagement.status.failed"),
+  processingFailed: t("datasetManagement.status.processingFailed"),
 }));
+const statusColors: Partial<Record<DatasetDisplayStatus, string>> = {
+  pendingUpload: "gold",
+  uploading: "orange",
+  validating: "purple",
+  processing: "blue",
+  ready: "green",
+  processingFailed: "red",
+};
 const displayRows = computed(() =>
   buildDatasetDisplayRows(datasetStore.datasets, statusLabels.value),
 );
@@ -171,6 +185,7 @@ function isDeletingDataset(datasetId: number): boolean {
       :columns="columns"
       :data-source="filteredRows"
       :loading="datasetStore.status === 'loading'"
+      :pagination="pagination"
       row-key="id"
     >
       <template #titleTool>
@@ -206,6 +221,7 @@ function isDeletingDataset(datasetId: number): boolean {
           </div> </template
         ><template v-else-if="column.key === 'displayStatus'">
           <a-tag
+            :color="statusColors[record.displayStatus]"
             :class="[
               'dataset-management__status',
               `dataset-management__status--${record.displayStatus}`,
@@ -276,21 +292,14 @@ function isDeletingDataset(datasetId: number): boolean {
   border-radius: 6px;
 }
 
-.dataset-management__status--uploading,
-.dataset-management__status--validating,
-.dataset-management__status--processing {
-  background: var(--dm-info-bg);
-  color: var(--dm-primary);
+.dataset-management__status--uploadFailed {
+  background: var(--dm-fill-2);
+  color: var(--dm-text);
 }
 
-.dataset-management__status--ready {
-  background: var(--dm-success-bg);
-  color: var(--dm-success);
-}
-
-.dataset-management__status--failed {
-  background: var(--dm-error-bg);
-  color: var(--dm-error);
+.dataset-management__status--cancelled {
+  background: var(--dm-fill-3);
+  color: var(--dm-text-3);
 }
 
 @media (width <=768px) {

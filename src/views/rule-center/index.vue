@@ -1,68 +1,42 @@
 <script setup lang="ts">
 import { computed, h, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
 import {
   ExclamationCircleOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
-import {
-  deleteRuleApi,
-  getRuleDetailApi,
-  type Rule,
-  type RuleListItem,
-} from "@/api/rule";
+import { deleteRuleApi, type RuleListItem } from "@/api/rule";
 import { useRuleStore } from "@/stores/rule";
 import utils from "@/utils";
 import type { DmTableColumn } from "@/components/Table/types";
-import RuleModal from "./components/RuleModal.vue";
-import type { RuleModalMode } from "./components/RuleModal.vue";
 
 type RuleRecord = RuleListItem;
 
 const { t } = useI18n();
+const router = useRouter();
 const ruleStore = useRuleStore();
 const searchText = ref("");
 const filteredRules = ref<RuleRecord[]>([]);
-const modalOpen = ref(false);
-const modalMode = ref<RuleModalMode>("create");
-const activeRule = ref<Rule>();
-const detailLoading = ref(false);
+// 规则中心按产品稿独立配置分页，不改变其他表格的全局默认值。
+const pagination = {
+  pageSize: 10,
+  pageSizeOptions: ["5", "10", "20", "50", "100"],
+};
 
+/** 进入新建可信规则二级页面。 */
 function handleCreate(): void {
-  modalMode.value = "create";
-  activeRule.value = undefined;
-  modalOpen.value = true;
+  void router.push({ name: "rule-create" });
 }
 
-/** 新增或编辑成功后刷新规则集合，保持列表与服务端数据一致。 */
-async function handleRuleSaved(): Promise<void> {
-  await ruleStore.refresh();
-}
-async function handleOpenRule(
-  rule: RuleRecord,
-  mode: Exclude<RuleModalMode, "create">,
-): Promise<void> {
-  modalMode.value = mode;
-  activeRule.value = undefined;
-  modalOpen.value = true;
-  detailLoading.value = true;
-  try {
-    const response = await getRuleDetailApi(rule.id);
-    if (response.code !== "0") throw new Error(response.message);
-    if (!response.data) throw new Error(t("ruleCenter.feedback.detailFailed"));
-    activeRule.value = response.data;
-  } catch (error: unknown) {
-    modalOpen.value = false;
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("ruleCenter.feedback.detailFailed"),
-    );
-  } finally {
-    detailLoading.value = false;
-  }
+/** 进入可信规则查看或编辑二级页面。 */
+function handleOpenRule(rule: RuleRecord, mode: "view" | "edit"): void {
+  void router.push({
+    name: mode === "view" ? "rule-view" : "rule-edit",
+    params: { id: rule.id },
+  });
 }
 
 function filterRules(keyword: string): RuleRecord[] {
@@ -165,6 +139,7 @@ onUnmounted(() => {
         :columns="columns"
         :data-source="filteredRules"
         :loading="ruleStore.status === 'loading'"
+        :pagination="pagination"
         :scroll="{ x: 1040 }"
       >
         <template #titleTool>
@@ -210,13 +185,6 @@ onUnmounted(() => {
         </template>
       </DmAppTable>
     </a-card>
-    <RuleModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :rule="activeRule"
-      :loading="detailLoading"
-      @saved="handleRuleSaved"
-    />
   </main>
 </template>
 

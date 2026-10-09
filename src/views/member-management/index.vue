@@ -231,7 +231,6 @@ onMounted(() => void load());
       row-key="id"
       :pagination="pagination"
       :scroll="{ x: 1500 }"
-      :column-manager="false"
     >
       <template #titleTool>
         <div class="member-management__tools">

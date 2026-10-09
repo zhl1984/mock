@@ -61,6 +61,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/project-management/create/index.vue"),
         meta: {
           layout: "main",
+          contentClass: "",
           menu: false,
           permissionKeys: ["project-management"],
           requiresAuth: true,
@@ -204,9 +205,81 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/development-config/annotation-type/create",
+    name: "annotation-type-create",
+    component: () =>
+      import(
+        "@/views/development-config/components/AnnotationTypeFormPage.vue"
+      ),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["development-config"],
+      requiresAuth: true,
+      titleKey: "developmentConfig.annotationType.createModal.title",
+    },
+  },
+  {
+    path: "/development-config/annotation-type/:id/edit",
+    name: "annotation-type-edit",
+    component: () =>
+      import(
+        "@/views/development-config/components/AnnotationTypeFormPage.vue"
+      ),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["development-config"],
+      requiresAuth: true,
+      titleKey: "developmentConfig.annotationType.editModal.title",
+    },
+  },
+  {
     path: "/model-config",
     name: "model-config",
     component: modelConfigComponent,
+    // 接入、详情和编辑作为列表子路由，返回时保留列表查询状态。
+    children: [
+      {
+        path: "connect",
+        name: "model-config-connect",
+        component: () => import("@/views/model-config/AddModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.connectModal.title",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "model-config-edit",
+        component: () => import("@/views/model-config/EditModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.editModal.title",
+        },
+      },
+      {
+        path: ":id",
+        name: "model-config-detail",
+        component: () => import("@/views/model-config/EditModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.pages.detail",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
@@ -247,6 +320,42 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 30,
       order: 40,
       icon: CheckCircleOutlined,
+    },
+  },
+  {
+    path: "/rule-center/create",
+    name: "rule-create",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleCreate",
+    },
+  },
+  {
+    path: "/rule-center/:id/view",
+    name: "rule-view",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleView",
+    },
+  },
+  {
+    path: "/rule-center/:id/edit",
+    name: "rule-edit",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleEdit",
     },
   },
   {
@@ -304,6 +413,32 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["scenario-config"],
       requiresAuth: true,
       titleKey: "navigation.pages.scenarioEdit",
+    },
+  },
+  {
+    path: "/scenario-config/:id/copy",
+    name: "scenario-copy",
+    component: () =>
+      import("@/views/scenario-config/components/ScenarioFormPage.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioCopy",
+    },
+  },
+  {
+    path: "/scenario-config/:id",
+    name: "scenario-view",
+    component: () =>
+      import("@/views/scenario-config/components/ScenarioFormPage.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioView",
     },
   },
   {
