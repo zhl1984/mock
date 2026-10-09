@@ -28,6 +28,11 @@ async function mountEditor(templateId = "0001"): Promise<HTMLElement> {
   return container;
 }
 
+async function flushAsyncUi(): Promise<void> {
+  await Promise.resolve();
+  await nextTick();
+}
+
 async function mountEditorWithEvents(events: {
   onClose?: () => void;
   onCopied?: (templateId: string) => void;
@@ -179,7 +184,7 @@ describe("label template editor", () => {
     expect(container.textContent).not.toContain("高级选项");
   });
 
-  it("使用标签和全局标签 Tabs 切换同一卡片并显示当前编辑上下文", async () => {
+  it("使用标签和全局标签 Tabs 切换同一卡片并同步基本信息", async () => {
     const container = await mountEditor();
     const workspace = container.querySelector(".label-editor-workspace")!;
     const sidebar = workspace.querySelector(".label-editor-sidebar")!;
@@ -200,10 +205,10 @@ describe("label template editor", () => {
         ?.getAttribute("aria-selected"),
     ).toBe("true");
     expect(
-      container
-        .querySelector(".label-editor-context-bar")
-        ?.textContent?.replace(/\s/g, ""),
-    ).toContain("标签/卡车");
+      container.querySelector<HTMLInputElement>(
+        ".label-editor-basic-name-input",
+      )?.value,
+    ).toBe("卡车");
 
     sidebar
       .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')
@@ -213,14 +218,16 @@ describe("label template editor", () => {
     expect(container.querySelectorAll("[data-global-label-row]")).toHaveLength(
       1,
     );
+    expect(sidebar.querySelector(".label-editor-tree-attribute")).toBeNull();
+    expect(sidebar.querySelector(".label-editor-tree-option")).toBeNull();
     expect(
-      container
-        .querySelector(".label-editor-context-bar")
-        ?.textContent?.replace(/\s/g, ""),
-    ).toContain("全局标签/车头");
+      container.querySelector<HTMLInputElement>(
+        ".label-editor-basic-name-input",
+      )?.value,
+    ).toBe("车头");
   });
 
-  it("支持匹配模型标签开关、展开收起、单选映射和单项删除", async () => {
+  it("通过授权门禁后只在当前普通标签配置唯一模型映射", async () => {
     const container = await mountEditor();
     const section = container.querySelector(".label-editor-model-matching")!;
     const toggle = section.querySelector<HTMLButtonElement>(
@@ -233,52 +240,186 @@ describe("label template editor", () => {
     expect(section.textContent).not.toContain("模型对应标签");
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(section.querySelector("[data-model-matching-body]")).toBeNull();
+    expect(container.querySelector("[data-model-matching-detail]")).toBeNull();
+
+    toggle.click();
+    await flushAsyncUi();
+
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(section.querySelector("[data-model-matching-body]")).toBeNull();
+    const detail = container.querySelector("[data-model-matching-detail]")!;
+    expect(detail.textContent?.replace(/\s/g, "")).toContain("卡车→模型标签");
+    expect(
+      container.querySelectorAll(".label-editor-model-matching-select"),
+    ).toHaveLength(1);
+    expect(
+      detail.querySelector('[aria-label="请选择模型对应标签"]'),
+    ).not.toBeNull();
+
+    detail
+      .querySelector<HTMLElement>(".ant-select-selector")
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>('.ant-select-item-option[title="truck"]')
+      ?.click();
+    await nextTick();
+    expect(
+      container
+        .querySelector('[data-label-row="truck"]')
+        ?.textContent?.replace(/\s/g, ""),
+    ).toContain("已匹配");
+
+    container
+      .querySelector<HTMLButtonElement>('[data-label-row="car"]')
+      ?.click();
+    await nextTick();
+    container
+      .querySelector<HTMLElement>(
+        "[data-model-matching-detail] .ant-select-selector",
+      )
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const usedModelOption = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ].find((item) => item.textContent?.includes("truck"));
+    expect(usedModelOption?.textContent).toContain("已匹配：卡车");
+    expect(
+      usedModelOption?.classList.contains("ant-select-item-option-disabled"),
+    ).toBe(true);
+
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')
+      ?.click();
+    await nextTick();
+    expect(container.querySelector("[data-model-matching-detail]")).toBeNull();
+  });
+
+  it("模型授权校验失败时保持关闭并提示联系管理员", async () => {
+    sessionStorage.setItem(
+      "label-template-editor:model-matching-authorized",
+      "false",
+    );
+    const container = await mountEditor();
+    const toggle = container.querySelector<HTMLButtonElement>(
+      "[data-model-matching-switch]",
+    )!;
+
+    toggle.click();
+    await flushAsyncUi();
+
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(document.body.textContent).toContain(
+      "当前账号暂无模型标签匹配权限，请联系平台管理员申请授权",
+    );
+    expect(button(document.body, "我知道了")).not.toBeNull();
+  });
+
+  it("关闭模型匹配前二次确认并保留已配置关系", async () => {
+    const container = await mountEditor();
+    const toggle = container.querySelector<HTMLButtonElement>(
+      "[data-model-matching-switch]",
+    )!;
+    toggle.click();
+    await flushAsyncUi();
+
+    container
+      .querySelector<HTMLElement>(
+        "[data-model-matching-detail] .ant-select-selector",
+      )
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>('.ant-select-item-option[title="truck"]')
+      ?.click();
+    await nextTick();
 
     toggle.click();
     await nextTick();
-
     expect(toggle.getAttribute("aria-checked")).toBe("true");
-    expect(section.textContent).toContain("平台标签");
-    expect(section.textContent).toContain("模型对应标签");
-    expect(section.textContent).toContain("→");
-    expect(section.querySelectorAll("[data-model-matching-row]")).toHaveLength(
-      4,
+    expect(document.body.textContent).toContain(
+      "关闭后将保留已配置的模型标签关系",
     );
+
+    button(document.body, "确认关闭").click();
+    await nextTick();
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(container.querySelector("[data-model-matching-detail]")).toBeNull();
+
+    toggle.click();
+    await flushAsyncUi();
     expect(
-      section.querySelectorAll(".label-editor-model-matching-select"),
-    ).toHaveLength(4);
+      container.querySelector(
+        "[data-model-matching-detail] .ant-select-selection-item",
+      )?.textContent,
+    ).toContain("truck");
+  });
+
+  it("复制普通标签时不继承模型映射", async () => {
+    const container = await mountEditor();
+    container
+      .querySelector<HTMLButtonElement>("[data-model-matching-switch]")
+      ?.click();
+    await flushAsyncUi();
+    container
+      .querySelector<HTMLElement>(
+        "[data-model-matching-detail] .ant-select-selector",
+      )
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>('.ant-select-item-option[title="truck"]')
+      ?.click();
+    await nextTick();
+
+    container
+      .querySelector<HTMLButtonElement>('[data-copy-label="truck"]')
+      ?.click();
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>('[data-label-row="truck-copy"]')
+      ?.click();
+    await nextTick();
+
     expect(
-      section.querySelectorAll('[aria-label="请选择模型对应标签"]'),
-    ).toHaveLength(4);
+      container.querySelector("[data-model-matching-detail]"),
+    ).not.toBeNull();
     expect(
-      section.querySelectorAll(
-        ".label-editor-model-matching-select .ant-select-selection-placeholder",
+      container.querySelector(
+        "[data-model-matching-detail] .ant-select-selection-item",
       ),
-    ).toHaveLength(4);
-    expect(section.querySelectorAll("[data-model-matching-copy]")).toHaveLength(
-      0,
-    );
-    expect(
-      container.querySelectorAll(".label-editor-sidebar .ant-btn-danger"),
-    ).toHaveLength(0);
+    ).toBeNull();
+  });
 
-    section
-      .querySelector<HTMLButtonElement>("[data-model-matching-toggle]")
+  it("删除已匹配的普通标签前提示同步解除映射", async () => {
+    const container = await mountEditor();
+    container
+      .querySelector<HTMLButtonElement>("[data-model-matching-switch]")
+      ?.click();
+    await flushAsyncUi();
+    container
+      .querySelector<HTMLElement>(
+        "[data-model-matching-detail] .ant-select-selector",
+      )
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>('.ant-select-item-option[title="truck"]')
       ?.click();
     await nextTick();
-    expect(section.querySelector("[data-model-matching-body]")).toBeNull();
 
-    section
-      .querySelector<HTMLButtonElement>("[data-model-matching-toggle]")
+    container
+      .querySelector<HTMLButtonElement>('[data-delete-label="truck"]')
       ?.click();
     await nextTick();
-    section
-      .querySelector<HTMLButtonElement>('[data-model-matching-delete="car"]')
-      ?.click();
-    await nextTick();
-    expect(section.querySelectorAll("[data-model-matching-row]")).toHaveLength(
-      3,
+
+    expect(container.querySelector('[data-label-row="truck"]')).not.toBeNull();
+    expect(document.body.textContent).toContain(
+      "删除后将同时解除该标签的模型标签映射",
     );
+    button(document.body, "确认删除").click();
+    await nextTick();
+    expect(container.querySelector('[data-label-row="truck"]')).toBeNull();
   });
 
   it("保留标注工具选择并移除 Mask 和高级选项", async () => {
@@ -311,6 +452,7 @@ describe("label template editor", () => {
     await nextTick();
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(4);
     const newRow = container.querySelector('[data-new-label="label"]')!;
+    expect(newRow.querySelector(".ant-select")).toBeNull();
     const addButton = newRow.querySelector<HTMLButtonElement>(
       'button[aria-label="新增标签"]',
     )!;
@@ -378,12 +520,49 @@ describe("label template editor", () => {
       ?.click();
     await nextTick();
     expect(attributeRows()).toHaveLength(2);
+    expect(
+      container.querySelectorAll("[data-attribute-value-config]"),
+    ).toHaveLength(1);
+
+    attributeRows()[0]
+      ?.querySelector<HTMLButtonElement>("[data-toggle-attribute]")
+      ?.click();
+    await nextTick();
+    expect(
+      container.querySelectorAll("[data-attribute-value-config]"),
+    ).toHaveLength(1);
 
     expect(
       container.querySelectorAll(
         "[data-attribute-target='keypointAttributes']",
       ),
     ).toHaveLength(0);
+  });
+
+  it("属性仅提供必填开关，收起后仍展示必填状态", async () => {
+    const container = await mountEditor();
+    container
+      .querySelector<HTMLButtonElement>(".label-editor-attribute-add")
+      ?.click();
+    await nextTick();
+
+    const config = container.querySelector<HTMLElement>(
+      '[data-attribute-value-config="text"]',
+    )!;
+    const switches =
+      config.querySelectorAll<HTMLButtonElement>("[role='switch']");
+    expect(switches).toHaveLength(1);
+    expect(config.textContent).not.toContain("是否只读");
+    switches[0]?.click();
+    await nextTick();
+
+    const row = container.querySelector<HTMLElement>("[data-attribute-row]")!;
+    row.querySelector<HTMLButtonElement>("[data-toggle-attribute]")?.click();
+    await nextTick();
+
+    expect(container.querySelector("[data-attribute-value-config]")).toBeNull();
+    expect(row.textContent).not.toContain("只读");
+    expect(row.textContent).toContain("必填");
   });
 
   it("属性值类型支持六类配置，并仅在枚举类型下新增二级枚举项", async () => {
@@ -429,7 +608,7 @@ describe("label template editor", () => {
       .querySelector<HTMLElement>('.ant-select-item-option[title="枚举"]')
       ?.click();
     await nextTick();
-    expect(row.querySelector("[data-add-child-attribute]")).not.toBeNull();
+    expect(row.querySelector("[data-add-child-attribute]")).toBeNull();
     expect(
       container.querySelector('[data-attribute-value-config="enum"]'),
     ).not.toBeNull();
@@ -451,7 +630,7 @@ describe("label template editor", () => {
       ),
     ).toHaveLength(1);
 
-    row.querySelector<HTMLButtonElement>("[data-add-child-attribute]")?.click();
+    button(container, "添加枚举项").click();
     await nextTick();
     expect(container.querySelectorAll("[data-attribute-option]")).toHaveLength(
       2,
@@ -542,8 +721,10 @@ describe("label template editor", () => {
     expect(rows()).toHaveLength(2);
 
     rows()[0]
-      ?.querySelector<HTMLButtonElement>("[data-add-child-attribute]")
+      ?.querySelector<HTMLButtonElement>("[data-toggle-attribute]")
       ?.click();
+    await nextTick();
+    button(container, "添加枚举项").click();
     await nextTick();
     expect(options()).toHaveLength(3);
 
@@ -634,5 +815,36 @@ describe("label template editor", () => {
     close.mockReset();
     button(container.querySelector("[data-editor-footer]")!, "取消").click();
     expect(close).toHaveBeenCalled();
+  });
+
+  it("JSON 模式不允许保存重复的模型标签映射", async () => {
+    const close = vi.fn();
+    const container = await mountEditorWithEvents({ onClose: close });
+    button(container, "JSON模式").click();
+    await nextTick();
+
+    const editor =
+      container.querySelector<HTMLTextAreaElement>(".label-editor-json")!;
+    const data = JSON.parse(editor.value) as {
+      modelMatchingEnabled: boolean;
+      modelLabelMatches: Array<{
+        labelId: string;
+        modelLabel?: string;
+      }>;
+    };
+    data.modelMatchingEnabled = true;
+    data.modelLabelMatches = [
+      { labelId: "car", modelLabel: "truck" },
+      { labelId: "suv", modelLabel: "truck" },
+    ];
+    editor.value = JSON.stringify(data);
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+
+    button(container.querySelector("[data-editor-footer]")!, "保存").click();
+    await nextTick();
+
+    expect(close).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("label-template-editor:0001")).toBeNull();
   });
 });

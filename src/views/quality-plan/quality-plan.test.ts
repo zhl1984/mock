@@ -249,7 +249,6 @@ vi.mock("@ant-design/icons-vue", async (importOriginal) => {
   return {
     ...actual,
     DeleteOutlined: () => h("span", { "data-icon": "delete" }),
-    CopyOutlined: () => h("span", { "data-icon": "copy" }),
     PlusOutlined: () => h("span", { "data-icon": "plus" }),
     SearchOutlined: () => h("span", { "data-icon": "search" }),
   };
@@ -422,8 +421,9 @@ describe("quality plan modal", () => {
     );
   });
 
-  it("支持添加、复制和删除工作流节点", async () => {
+  it("仅支持添加和删除工作流节点，不提供复制入口", async () => {
     const container = mountModal("create", null, true);
+    expect(container.querySelector('[aria-label="复制节点"]')).toBeNull();
     const addButton = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ].find((button) => button.textContent?.includes("添加工作流节点"));
@@ -434,20 +434,12 @@ describe("quality plan modal", () => {
     ).toHaveLength(2);
 
     container
-      .querySelector<HTMLButtonElement>('[aria-label="复制节点"]')
-      ?.click();
-    await flushView();
-    expect(
-      container.querySelectorAll(".quality-plan-workflow-row"),
-    ).toHaveLength(3);
-
-    container
       .querySelectorAll<HTMLButtonElement>('[aria-label="删除节点"]')[1]
       ?.click();
     await flushView();
     expect(
       container.querySelectorAll(".quality-plan-workflow-row"),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   it("支持切换数据流转", async () => {
@@ -500,9 +492,7 @@ describe("quality plan modal", () => {
         expect(container.querySelector('[aria-label="删除节点"]')).toBeNull();
       } else {
         expect(container.textContent).toContain("添加工作流节点");
-        expect(
-          container.querySelector('[aria-label="复制节点"]'),
-        ).not.toBeNull();
+        expect(container.querySelector('[aria-label="复制节点"]')).toBeNull();
         expect(
           container.querySelector('[aria-label="删除节点"]'),
         ).not.toBeNull();

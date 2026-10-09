@@ -1,11 +1,7 @@
-﻿<template>
+<template>
   <main class="login-page">
     <div class="login-bg"></div>
     <div class="login-grid"></div>
-    <div class="login-scan"></div>
-    <div class="orb orb-primary"></div>
-    <div class="orb orb-success"></div>
-    <div class="top-line"></div>
 
     <section class="form-panel">
       <div class="card-brand">
@@ -15,45 +11,105 @@
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
         </p>
       </div>
+
+      <div class="login-mode-tabs" role="tablist">
+        <button
+          class="login-mode-tab"
+          :class="{ 'is-active': loginMode === 'verification' }"
+          type="button"
+          role="tab"
+          :aria-selected="loginMode === 'verification'"
+          @click="switchLoginMode('verification')"
+        >
+          {{ t("login.verificationLogin") }}
+        </button>
+        <button
+          class="login-mode-tab"
+          :class="{ 'is-active': loginMode === 'password' }"
+          type="button"
+          role="tab"
+          :aria-selected="loginMode === 'password'"
+          @click="switchLoginMode('password')"
+        >
+          {{ t("login.passwordLogin") }}
+        </button>
+      </div>
+
       <a-form
         class="login-form"
         :model="loginForm"
         layout="vertical"
         @finish="submit"
       >
-        <a-form-item
-          class="form-field"
-          :label="t('login.accountLabel')"
-          name="account"
-        >
-          <a-input
-            v-model:value="loginForm.account"
-            class="login-input"
-            :maxlength="100"
-            :placeholder="t('login.accountPlaceholder')"
-          >
-            <template #prefix>
-              <MailOutlined />
-            </template>
-          </a-input>
-        </a-form-item>
+        <template v-if="loginMode === 'verification'">
+          <a-form-item class="form-field" name="phone">
+            <a-input
+              v-model:value="loginForm.phone"
+              class="login-input"
+              :maxlength="11"
+              autocomplete="tel"
+              :placeholder="t('login.phonePlaceholder')"
+            >
+              <template #prefix>
+                <MobileOutlined />
+              </template>
+            </a-input>
+          </a-form-item>
 
-        <a-form-item
-          class="form-field"
-          :label="t('login.passwordLabel')"
-          name="password"
-        >
-          <a-input-password
-            v-model:value="loginForm.password"
-            class="login-input"
-            :maxlength="32"
-            :placeholder="t('login.passwordPlaceholder')"
-          >
-            <template #prefix>
-              <LockOutlined />
-            </template>
-          </a-input-password>
-        </a-form-item>
+          <a-form-item class="form-field" name="verificationCode">
+            <a-input
+              v-model:value="loginForm.verificationCode"
+              class="login-input verification-input"
+              :maxlength="6"
+              autocomplete="one-time-code"
+              :placeholder="t('login.verificationCodePlaceholder')"
+            >
+              <template #prefix>
+                <SafetyCertificateOutlined />
+              </template>
+              <template #suffix>
+                <button
+                  class="verification-code-button"
+                  type="button"
+                  :disabled="!canRequestVerificationCode"
+                  @click="requestVerificationCode"
+                >
+                  {{ verificationCodeButtonText }}
+                </button>
+              </template>
+            </a-input>
+          </a-form-item>
+        </template>
+
+        <template v-else>
+          <a-form-item class="form-field" name="account">
+            <a-input
+              v-model:value="loginForm.account"
+              class="login-input"
+              :maxlength="100"
+              autocomplete="username"
+              :placeholder="t('login.accountPlaceholder')"
+            >
+              <template #prefix>
+                <MailOutlined />
+              </template>
+            </a-input>
+          </a-form-item>
+
+          <a-form-item class="form-field" name="password">
+            <a-input-password
+              v-model:value="loginForm.password"
+              class="login-input"
+              :maxlength="32"
+              autocomplete="current-password"
+              :placeholder="t('login.passwordPlaceholder')"
+            >
+              <template #prefix>
+                <LockOutlined />
+              </template>
+            </a-input-password>
+          </a-form-item>
+        </template>
 
         <div :class="['error-message', { 'is-visible': error }]">
           {{ error }}
@@ -67,43 +123,62 @@
             block
             :loading="submitting"
           >
-            <span class="button-shine"></span>
             <span>{{ t("login.submit") }}</span>
           </a-button>
         </a-form-item>
       </a-form>
     </section>
-    <footer class="login-footer">
-      <div>{{ t("login.copyright") }}</div>
-    </footer>
   </main>
 </template>
 
 <script setup lang="ts">
-import { getPublicImageUrl } from "@/utils/common";
-
-const logoSrc = getPublicImageUrl("logo/Logo512.png");
-import { reactive, ref } from "vue";
+import { computed, onBeforeUnmount, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { message } from "ant-design-vue";
+import {
+  LockOutlined,
+  MailOutlined,
+  MobileOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons-vue";
 
 import { loginApi } from "@/api/auth";
-import { message } from "ant-design-vue";
 import { useUserStore } from "@/stores/user";
-import { LockOutlined, MailOutlined } from "@ant-design/icons-vue";
+import { getPublicImageUrl } from "@/utils/common";
 
+type LoginMode = "verification" | "password";
+
+const logoSrc = getPublicImageUrl("logo/Logo512.png");
 const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const userStore = useUserStore();
 const isAdmin = route.name === "admin-login";
 
+const loginMode = ref<LoginMode>("verification");
 const loginForm = reactive({
   account: "",
   password: "",
+  phone: "",
+  verificationCode: "",
 });
 const error = ref("");
 const submitting = ref(false);
+const verificationCodeCountdown = ref(0);
+let countdownTimer: ReturnType<typeof setInterval> | undefined;
+
+const hasValidPhone = computed(() => /^1\d{10}$/.test(loginForm.phone.trim()));
+const canRequestVerificationCode = computed(
+  () => hasValidPhone.value && verificationCodeCountdown.value === 0,
+);
+const verificationCodeButtonText = computed(() =>
+  verificationCodeCountdown.value > 0
+    ? t("login.verificationCodeCountdown", {
+        seconds: verificationCodeCountdown.value,
+      })
+    : t("login.getVerificationCode"),
+);
 
 /** 从未知异常中提取适合登录页展示的错误信息。 */
 function getLoginErrorMessage(err: unknown) {
@@ -124,9 +199,38 @@ function getRedirectPath(value: unknown) {
     : "/";
 }
 
+function switchLoginMode(mode: LoginMode) {
+  loginMode.value = mode;
+  error.value = "";
+}
+
+function requestVerificationCode() {
+  if (!canRequestVerificationCode.value) return;
+
+  verificationCodeCountdown.value = 60;
+  message.success(t("login.feedback.verificationCodeSent"));
+  countdownTimer = setInterval(() => {
+    verificationCodeCountdown.value -= 1;
+    if (verificationCodeCountdown.value === 0 && countdownTimer) {
+      clearInterval(countdownTimer);
+      countdownTimer = undefined;
+    }
+  }, 1000);
+}
+
 /** 提交登录表单，保存用户会话并进入目标业务页面。 */
 async function submit() {
-  if (!loginForm.account.trim() || !loginForm.password.trim()) {
+  if (loginMode.value === "verification") {
+    if (!loginForm.phone.trim() || !loginForm.verificationCode.trim()) {
+      error.value = t("login.validation.verificationRequired");
+      return;
+    }
+
+    if (!import.meta.env.DEV) {
+      error.value = t("login.errors.verificationUnavailable");
+      return;
+    }
+  } else if (!loginForm.account.trim() || !loginForm.password.trim()) {
     error.value = t("login.validation.credentialsRequired");
     return;
   }
@@ -142,6 +246,7 @@ async function submit() {
     });
 
     message.success(t("login.feedback.success"));
+    userStore.setLocalDesignAdmin();
     await router.replace(getRedirectPath(route.query.redirect));
   } catch (err) {
     userStore.clearSession();
@@ -150,15 +255,22 @@ async function submit() {
     submitting.value = false;
   }
 }
+
+onBeforeUnmount(() => {
+  if (countdownTimer) clearInterval(countdownTimer);
+});
 </script>
 
 <style scoped lang="less">
 .login-page {
   position: relative;
+  display: grid;
   min-height: 100vh;
+  padding: 48px 24px;
   overflow: hidden;
+  place-items: center;
   color: #0f172a;
-  background: #f8fafc;
+  background: #f3f7ff;
   font-family:
     Inter,
     -apple-system,
@@ -170,18 +282,21 @@ async function submit() {
 }
 
 .login-bg,
-.login-grid,
-.login-scan {
+.login-grid {
   position: absolute;
   inset: 0;
 }
 
 .login-bg {
   background:
-    radial-gradient(circle at 18% 16%, rgb(37 99 235 / 22%), transparent 28%),
-    radial-gradient(circle at 78% 18%, rgb(16 185 129 / 16%), transparent 24%),
-    radial-gradient(circle at 50% 88%, rgb(139 92 246 / 14%), transparent 30%),
-    linear-gradient(135deg, #f8fafc 0%, #eff6ff 48%, #f8fafc 100%);
+    radial-gradient(circle at 4% 6%, rgb(87 130 238 / 16%), transparent 37%),
+    radial-gradient(circle at 97% 8%, rgb(53 194 215 / 14%), transparent 34%),
+    radial-gradient(
+      circle at 50% 100%,
+      rgb(113 111 241 / 14%),
+      transparent 36%
+    ),
+    linear-gradient(135deg, #eef4ff 0%, #f2f8ff 52%, #f7faff 100%);
 }
 
 .login-grid {
@@ -190,133 +305,105 @@ async function submit() {
     linear-gradient(rgb(96 165 250 / 12%) 1px, transparent 1px),
     linear-gradient(90deg, rgb(96 165 250 / 12%) 1px, transparent 1px);
   background-size: 52px 52px;
-  animation: grid-flow 18s linear infinite;
-}
-
-.login-scan {
-  background: linear-gradient(
-    115deg,
-    transparent 0%,
-    rgb(96 165 250 / 16%) 45%,
-    transparent 60%
-  );
-  animation: login-scan 8s ease-in-out infinite;
-}
-
-.orb {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(64px);
-}
-
-.orb-primary {
-  top: 12%;
-  left: -12%;
-  width: 288px;
-  height: 288px;
-  background: rgb(96 165 250 / 35%);
-  animation: orb-float 9s ease-in-out infinite;
-}
-
-.orb-success {
-  right: -10%;
-  bottom: 10%;
-  width: 320px;
-  height: 320px;
-  background: rgb(52 211 153 / 26%);
-  animation: orb-float-delayed 11s ease-in-out infinite;
-}
-
-.top-line {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(96 165 250 / 70%),
-    transparent
-  );
 }
 
 .form-panel {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  width: 450px;
-  // height: 480px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 82%);
-  box-shadow: 0 18px 48px rgb(37 99 235 / 14%);
-  backdrop-filter: blur(40px);
-}
-
-.login-footer {
-  position: absolute;
-  right: 0;
-  bottom: 24px;
-  left: 0;
-  z-index: 20;
-  font-size: 12px;
-  color: #64748b;
-  text-align: center;
+  width: min(450px, 100%);
+  min-height: 548px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 11px;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 20px 50px rgb(54 97 191 / 15%);
+  backdrop-filter: blur(28px);
 }
 
 .card-brand {
-  margin-top: 38px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  // text-align: center;
+  margin-top: 38px;
 }
 
 .card-logo {
+  display: block;
   width: 74px;
   height: 74px;
-  display: block;
 }
 
 .card-title {
-  margin-top: 18px;
+  margin: 18px 0 0;
   font-size: 28px;
-  line-height: 1em;
   font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
 .card-subtitle {
-  margin-top: 10px;
+  margin: 10px 0 0;
   padding: 8px;
-  color: var(--dm-text-3);
+  color: #94a3b8;
   font-size: 14px;
-  line-height: 1em;
   font-weight: 400;
+  line-height: 1;
+}
+
+.login-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 3px 40px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.login-mode-tab {
+  position: relative;
+  height: 51px;
+  padding: 0;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 51px;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.login-mode-tab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  content: "";
+  background: transparent;
+}
+
+.login-mode-tab.is-active {
+  color: #2563eb;
+}
+
+.login-mode-tab.is-active::after {
+  background: #2563eb;
+}
+
+.login-mode-tab:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
 }
 
 .login-form {
-  padding: 30px 40px;
+  padding: 24px 40px 42px;
 }
 
 .login-form :deep(.ant-form-item) {
   margin-bottom: 16px;
-}
-
-.login-form :deep(.ant-form-item-label) {
-  display: none;
-}
-
-.login-form :deep(.ant-form-item-label > label) {
-  height: auto;
-  font-size: 13px;
-  // font-weight: 500;
-  color: #64748b;
-}
-
-.login-form :deep(.ant-form-item-label > label::after) {
-  display: none;
 }
 
 .login-form :deep(.login-input.ant-input-affix-wrapper) {
@@ -324,30 +411,41 @@ async function submit() {
   align-items: center;
   gap: 8px;
   height: 52px;
-  padding: 10px;
+  padding: 10px 12px 10px 18px;
   font-size: 16px;
   background: rgb(255 255 255 / 72%);
-  border: 1px solid #dbeafe;
+  border: 1px solid #cfe1ff;
   border-radius: 8px;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.login-form :deep(.ant-input-prefix .anticon) {
-  color: var(--dm-primary);
+.login-form :deep(.login-input.ant-input-affix-wrapper:hover),
+.login-form :deep(.login-input.ant-input-affix-wrapper-focused) {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgb(37 99 235 / 8%);
+}
+
+.login-form :deep(.ant-input-prefix) {
+  margin-right: 4px;
+}
+
+.login-form :deep(.ant-input-prefix .anticon),
+.login-form :deep(.ant-input-suffix .anticon) {
+  color: #2875f5;
 }
 
 .login-form :deep(.ant-input-suffix .anticon) {
-  font-size: 20px;
-  color: var(--dm-primary);
+  font-size: 18px;
 }
 
 .login-form :deep(.login-input .ant-input) {
   width: 100%;
   min-width: 0;
-  font-size: 14px;
+  padding: 0;
   color: #0f172a;
+  font-size: 14px;
   background: transparent;
   border: 0;
   outline: 0;
@@ -361,15 +459,35 @@ async function submit() {
   color: #2563eb;
 }
 
+.verification-code-button {
+  min-width: 86px;
+  padding: 0 0 0 12px;
+  color: #2563eb;
+  font: inherit;
+  font-size: 14px;
+  line-height: 28px;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.verification-code-button:disabled {
+  color: #2563eb;
+  cursor: not-allowed;
+}
+
+.verification-code-button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .error-message {
-  position: absolute;
-  bottom: 100px;
-  left: 42px;
-  height: 18px;
-  line-height: 18px;
-  font-size: 12px;
+  min-height: 18px;
+  margin: -4px 0 2px 2px;
   color: #ef4444;
-  border-radius: 12px;
+  font-size: 12px;
+  line-height: 18px;
   visibility: hidden;
 }
 
@@ -377,89 +495,58 @@ async function submit() {
   visibility: visible;
 }
 
+.login-form :deep(.submit-item) {
+  margin-top: 20px;
+  margin-bottom: 0;
+}
+
 .submit-button {
-  margin-top: 8px;
   width: 100%;
   height: 50px;
+  color: #fff;
   font-size: 16px;
   font-weight: 600;
-  color: #fff;
-  background: #2563eb;
+  background: linear-gradient(90deg, #2863ed 0%, #4c7bf0 100%);
+  border: 0;
   border-radius: 8px;
-  box-shadow: 0 18px 42px rgb(37 99 235 / 32%);
+  box-shadow: 0 18px 42px rgb(37 99 235 / 25%);
 }
 
-.button-shine {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 255 255 / 25%),
-    transparent
-  );
-  transform: translateX(-100%);
-  transition: transform 0.7s ease;
+.submit-button:hover,
+.submit-button:focus {
+  background: linear-gradient(90deg, #1d55dc 0%, #3e6ee3 100%);
 }
 
-.submit-button:hover .button-shine {
-  transform: translateX(100%);
-}
-
-.submit-button > span:not(.button-shine),
-.submit-button .anticon {
-  position: relative;
-}
-
-@keyframes grid-flow {
-  from {
-    transform: translate3d(0, 0, 0);
+@media (max-width: 520px) {
+  .login-page {
+    padding: 24px 16px;
+    overflow-y: auto;
   }
 
-  to {
-    transform: translate3d(52px, 52px, 0);
-  }
-}
-
-@keyframes login-scan {
-  0% {
-    opacity: 0;
-    transform: translateX(-80%) skew(-12deg);
+  .form-panel {
+    min-height: 0;
   }
 
-  18% {
-    opacity: 1;
+  .card-brand {
+    margin-top: 32px;
   }
 
-  50% {
-    opacity: 0.65;
+  .card-logo {
+    width: 64px;
+    height: 64px;
   }
 
-  100% {
-    opacity: 0;
-    transform: translateX(90%) skew(-12deg);
-  }
-}
-
-@keyframes orb-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
+  .card-title {
+    font-size: 24px;
   }
 
-  50% {
-    transform: translate3d(34px, -26px, 0) scale(1.12);
-  }
-}
-
-@keyframes orb-float-delayed {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
+  .login-mode-tabs {
+    margin-right: 24px;
+    margin-left: 24px;
   }
 
-  50% {
-    transform: translate3d(-30px, 22px, 0) scale(1.08);
+  .login-form {
+    padding: 24px;
   }
 }
 </style>

@@ -5,11 +5,7 @@ import { useI18n } from "vue-i18n";
 import { Modal } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import type { FormInstance, RuleObject } from "ant-design-vue";
-import {
-  CopyOutlined,
-  DeleteOutlined,
-  PlusOutlined,
-} from "@ant-design/icons-vue";
+import { DeleteOutlined, PlusOutlined } from "@ant-design/icons-vue";
 
 import {
   QUALITY_PLAN_SCOPE_OPTIONS,
@@ -120,21 +116,6 @@ function handleAddWorkflowNode() {
       t("qualityPlan.workflow.appendedNode", { index: nextIndex }),
     ),
   );
-  normalizeWorkflowOrder();
-}
-
-/** 复制节点并紧邻原节点插入，避免改变其他节点的相对顺序。 */
-function handleCopyWorkflowNode(index: number) {
-  if (isReadonly.value) return;
-  const source = formModel.value.levels[index];
-  if (!source) return;
-
-  const copiedNode = createWorkflowNode(
-    t("qualityPlan.workflow.copiedNode", { name: source.name }),
-  );
-  copiedNode.sampleRate = source.sampleRate;
-  copiedNode.assignmentMode = source.assignmentMode;
-  formModel.value.levels.splice(index + 1, 0, copiedNode);
   normalizeWorkflowOrder();
 }
 
@@ -388,16 +369,6 @@ async function handleSubmit() {
               </a-form-item>
             </div>
             <div class="quality-plan-workflow-actions">
-              <a-tooltip :title="$t('qualityPlan.actions.copyWorkflowNode')">
-                <a-button
-                  v-if="!isReadonly"
-                  type="text"
-                  :aria-label="$t('qualityPlan.actions.copyWorkflowNode')"
-                  @click="handleCopyWorkflowNode(index)"
-                >
-                  <template #icon><CopyOutlined /></template>
-                </a-button>
-              </a-tooltip>
               <a-tooltip :title="$t('qualityPlan.actions.removeWorkflowNode')">
                 <a-button
                   v-if="!isReadonly"

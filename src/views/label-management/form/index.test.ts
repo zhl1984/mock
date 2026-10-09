@@ -86,7 +86,11 @@ describe("label template secondary page", () => {
       ?.click();
     await nextTick();
     expect(container.textContent).toContain("车头");
-    expect(container.textContent).toContain("是否是车头");
+    expect(
+      container.querySelector<HTMLInputElement>(
+        ".label-editor-attribute-display-name",
+      )?.value,
+    ).toBe("是否是车头");
     expect(container.textContent).toContain("基本信息");
     expect(container.textContent).toContain("属性信息");
     expect(container.textContent).not.toContain("关键点属性信息");
