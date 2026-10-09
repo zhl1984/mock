@@ -4,11 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { message, type UploadFile } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
-import {
-  CloseOutlined,
-  FolderOpenOutlined,
-  UploadOutlined,
-} from "@ant-design/icons-vue";
+import { CloseOutlined, FolderOpenOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import {
   createDatasetImportApi,
@@ -81,8 +77,7 @@ const uploadHint = computed(() => {
 /** 已选文件的展示名与是否存在，用于上传框的文件态展示。 */
 const uploadFile = computed(() => formModel.files[0]);
 const uploadFileName = computed(
-  () =>
-    uploadFile.value?.originFileObj?.name ?? uploadFile.value?.name ?? "",
+  () => uploadFile.value?.originFileObj?.name ?? uploadFile.value?.name ?? "",
 );
 
 const rules: Record<string, RuleObject[]> = {
@@ -226,15 +221,6 @@ onMounted(() => {
 <template>
   <main class="dataset-create-page">
     <DmAppFormPageShell>
-      <DmAppFormHeader mode="create">
-        <template #icon>
-          <UploadOutlined />
-        </template>
-        <template #title>{{ t("datasetManagement.create.title") }}</template>
-        <template #subtitle>{{
-          t("datasetManagement.create.description")
-        }}</template>
-      </DmAppFormHeader>
       <a-form
         ref="formRef"
         class="app-form-page-form"
@@ -278,7 +264,10 @@ onMounted(() => {
             :max-count="1"
             :show-upload-list="false"
           >
-            <div class="dcp-upload-box" :class="{ 'dcp-upload-box--has-file': !!uploadFile }">
+            <div
+              class="dcp-upload-box"
+              :class="{ 'dcp-upload-box--has-file': !!uploadFile }"
+            >
               <FolderOpenOutlined class="dcp-upload-box-icon" />
               <span class="dcp-upload-box-name">{{
                 uploadFileName || t("datasetManagement.create.upload.select")
@@ -304,16 +293,18 @@ onMounted(() => {
             v-model:value="formModel.description"
             :rows="4"
             :maxlength="2000"
-            :placeholder="t('datasetManagement.create.placeholders.description')"
+            :placeholder="
+              t('datasetManagement.create.placeholders.description')
+            "
           />
         </a-form-item>
       </a-form>
       <template #actions>
+        <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
+          t("common.confirmAction")
+        }}</a-button>
         <a-button :disabled="submitting" @click="handleBack">{{
           t("datasetManagement.create.actions.cancel")
-        }}</a-button>
-        <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
-          t("datasetManagement.create.actions.submit")
         }}</a-button>
       </template>
     </DmAppFormPageShell>

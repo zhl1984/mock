@@ -64,11 +64,6 @@ watch(
   />
   <main v-else class="label-template-form-page">
     <a-card :bordered="false" class="label-template-form-card">
-      <header class="label-template-form-header">
-        <h1>{{ t(pageTitleKey) }}</h1>
-        <a-button @click="handleBack">{{ t("common.backToList") }}</a-button>
-      </header>
-
       <section class="label-template-form-section">
         <h2>{{ t("labelManagement.templateForm.basicInfo") }}</h2>
         <dl class="label-template-form-grid">

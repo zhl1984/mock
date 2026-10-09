@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 新建项目业务区域共用标题、内容边距，迭代关闭时只显示标题与开关。
+// 新建项目业务区域共用标题、内容边距，统一放在同一张页面卡片内。
 defineProps<{ title: string; collapsed?: boolean }>();
 </script>
 
@@ -15,10 +15,10 @@ defineProps<{ title: string; collapsed?: boolean }>();
 
 <style scoped>
 .project-form-section {
-  border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
   background: var(--dm-bg-container);
-  overflow: hidden;
+}
+.project-form-section:not(:last-child) {
+  border-bottom: 1px solid var(--dm-border-2);
 }
 .pfs-header {
   display: flex;
@@ -26,7 +26,6 @@ defineProps<{ title: string; collapsed?: boolean }>();
   min-height: 56px;
   gap: 24px;
   padding: 0 20px;
-  border-bottom: 1px solid var(--dm-border-2);
 }
 .pfs-header h2 {
   margin: 0;

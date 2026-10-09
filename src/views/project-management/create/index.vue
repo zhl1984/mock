@@ -187,23 +187,23 @@ async function handleCreate(): Promise<void> {
       />
     </div>
     <template #actions>
+      <a-button type="primary" :loading="submitting" @click="handleCreate">{{
+        t("common.confirmAction")
+      }}</a-button>
       <a-button :disabled="submitting" @click="handleBack">{{
         t("projectManagement.createPage.cancel")
-      }}</a-button>
-      <a-button type="primary" :loading="submitting" @click="handleCreate">{{
-        t("projectManagement.modal.actions.create")
       }}</a-button>
     </template>
   </DmAppFormPageShell>
 </template>
 
 <style scoped>
-/* 保留公共壳的单一滚动区和固定操作栏，项目页内容由六张卡片组成。 */
+/* 保留公共壳的单一滚动区和固定操作栏，所有步骤共享同一张内容卡片。 */
 .project-create-page :deep(.afp-card) {
-  background: transparent;
+  background: var(--dm-bg-container);
 }
 .project-create-page :deep(.afp-card > .ant-card-body) {
-  padding: 0 4px 20px 0;
+  padding: 0;
 }
 .project-create-page :deep(.app-form-page-form) {
   width: 100%;
@@ -214,7 +214,6 @@ async function handleCreate(): Promise<void> {
 .pc-sections {
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 .project-create-page :deep(.ant-form-item) {
   margin-bottom: 18px;

@@ -2,8 +2,7 @@
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
-import type { FormInstance } from "ant-design-vue";
-import { SettingOutlined } from "@ant-design/icons-vue";
+import type { FormInstance, TreeProps } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { getRoleListApi, getRolePermissionsApi } from "@/api/member-management";
 import { MENU_TREE } from "@/router/menuTree";
@@ -33,6 +32,8 @@ interface PermissionGroup {
   items: PermissionItem[];
 }
 
+type CheckedTreeKeys = Parameters<NonNullable<TreeProps["onCheck"]>>[0];
+
 const WORKBENCH_PERMISSION_KEY = "work-overview";
 
 /** 顶级菜单组标题的国际化键映射。 */
@@ -43,6 +44,7 @@ const GROUP_TITLE_KEYS: Record<string, string> = {
   project: "navigation.groups.production",
   "production-center": "navigation.groups.production",
   "system-management": "navigation.groups.merchant",
+  designers: "navigation.groups.designers",
   member: "navigation.groups.members",
   merchant: "navigation.groups.merchant",
 };
@@ -67,6 +69,8 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "group-management": "navigation.menus.groupManagement",
   "permission-management": "navigation.menus.roleManagement",
   "merchant-management": "navigation.menus.merchantManagement",
+  "image-annotation-workbench": "navigation.menus.imageAnnotationWorkbench",
+  "point-cloud-designer": "navigation.menus.pointCloudDesigner",
 };
 
 /** 将菜单树展开为权限项；仅收录页面级菜单（menuType 2），按钮级权限不进入功能权限分配。 */
@@ -142,6 +146,22 @@ const form = reactive({
   remark: "",
 });
 const selectedKeys = ref<string[]>([]);
+const expandedKeys = permissionGroups.map((group) => group.key);
+const permissionItemKeys = new Set(
+  permissionGroups.flatMap((group) => group.items.map((item) => item.key)),
+);
+
+/** 将权限分组转换为 Ant Design 树节点，并在语言切换后同步标题。 */
+const permissionTreeData = computed(() =>
+  permissionGroups.map((group) => ({
+    key: group.key,
+    title: t(group.titleKey),
+    children: group.items.map((item) => ({
+      key: item.key,
+      title: t(item.titleKey),
+    })),
+  })),
+);
 
 /** 表单校验规则。 */
 const rules = computed(() => ({
@@ -150,31 +170,28 @@ const rules = computed(() => ({
   ],
 }));
 
-/** 组级勾选状态：全选、半选由组内已选数量推导。 */
-function groupState(group: PermissionGroup) {
+/** 判断分组是否已选中全部二级权限，用于生成受控树的父节点状态。 */
+function isGroupChecked(group: PermissionGroup): boolean {
   const keys = group.items.map((item) => item.key);
-  const checkedCount = keys.filter((key) =>
-    selectedKeys.value.includes(key),
-  ).length;
-  return {
-    checked: keys.length > 0 && checkedCount === keys.length,
-    indeterminate: checkedCount > 0 && checkedCount < keys.length,
-  };
+  return (
+    keys.length > 0 && keys.every((key) => selectedKeys.value.includes(key))
+  );
 }
 
-/** 组级勾选切换：勾选整组或清空整组。 */
-function toggleGroup(group: PermissionGroup, checked: boolean): void {
-  const keys = group.items.map((item) => item.key);
-  selectedKeys.value = checked
-    ? Array.from(new Set([...selectedKeys.value, ...keys]))
-    : selectedKeys.value.filter((key) => !keys.includes(key));
-}
+/** 树组件的勾选集合包含完整选中的父节点，页面提交时仍只保留菜单权限键。 */
+const treeCheckedKeys = computed(() => [
+  ...selectedKeys.value,
+  ...permissionGroups
+    .filter((group) => isGroupChecked(group))
+    .map((group) => group.key),
+]);
 
-/** 子项勾选切换。 */
-function toggleItem(key: string, checked: boolean): void {
-  selectedKeys.value = checked
-    ? Array.from(new Set([...selectedKeys.value, key]))
-    : selectedKeys.value.filter((item) => item !== key);
+/** 接收树的父子联动结果，过滤掉仅用于展示层级的一级分组键。 */
+function handlePermissionCheck(checkedKeys: CheckedTreeKeys): void {
+  const keys = Array.isArray(checkedKeys) ? checkedKeys : checkedKeys.checked;
+  selectedKeys.value = keys
+    .map(String)
+    .filter((key) => permissionItemKeys.has(key));
 }
 
 /** 返回角色列表页。 */
@@ -278,21 +295,6 @@ watch(
     <template v-else>
       <DmAppFormPageShell>
         <a-spin :spinning="loading">
-          <DmAppFormHeader :mode="mode === 'create' ? 'create' : 'update'">
-            <template #icon>
-              <SettingOutlined />
-            </template>
-            <template #title>{{
-              mode === "create"
-                ? t("roleManagement.createPage.title")
-                : t("navigation.pages.roleEdit")
-            }}</template>
-            <template #subtitle>{{
-              mode === "create"
-                ? t("roleManagement.createPage.subtitle")
-                : t("roleManagement.createPage.editSubtitle")
-            }}</template>
-          </DmAppFormHeader>
           <a-form
             ref="formRef"
             class="app-form-page-form"
@@ -336,29 +338,16 @@ watch(
               <div class="rfp-hint">
                 {{ t("roleManagement.createPage.permissionHint") }}
               </div>
-              <div
-                v-for="group in permissionGroups"
-                :key="group.key"
-                class="rfp-group"
-              >
-                <a-checkbox
-                  :checked="groupState(group).checked"
-                  :indeterminate="groupState(group).indeterminate"
-                  @change="(e) => toggleGroup(group, e.target.checked)"
-                >
-                  {{ t(group.titleKey) }}
-                </a-checkbox>
-                <div class="rfp-group-items">
-                  <a-checkbox
-                    v-for="item in group.items"
-                    :key="item.key"
-                    :checked="selectedKeys.includes(item.key)"
-                    @change="(e) => toggleItem(item.key, e.target.checked)"
-                  >
-                    {{ t(item.titleKey) }}
-                  </a-checkbox>
-                </div>
-              </div>
+              <a-tree
+                class="rfp-tree"
+                checkable
+                block-node
+                :checked-keys="treeCheckedKeys"
+                :default-expanded-keys="expandedKeys"
+                :selectable="false"
+                :tree-data="permissionTreeData"
+                @check="handlePermissionCheck"
+              />
             </div>
             <div v-else class="rfp-data-empty">
               {{ t("roleManagement.createPage.dataPlaceholder") }}
@@ -366,13 +355,11 @@ watch(
           </a-form>
         </a-spin>
         <template #actions>
+          <a-button type="primary" @click="handleSubmit">{{
+            t("common.confirmAction")
+          }}</a-button>
           <a-button @click="handleBack">{{
             t("roleManagement.createPage.cancel")
-          }}</a-button>
-          <a-button type="primary" @click="handleSubmit">{{
-            mode === "create"
-              ? t("roleManagement.createPage.submit")
-              : t("roleManagement.createPage.save")
           }}</a-button>
         </template>
       </DmAppFormPageShell>
@@ -385,7 +372,7 @@ watch(
   height: 100%;
 }
 
-/* 功能权限树：组标题与子项两级勾选。 */
+/* 功能权限树：一级功能分组与二级页面菜单均使用标准树节点。 */
 .rfp-permissions {
   display: flex;
   flex-direction: column;
@@ -397,17 +384,18 @@ watch(
   color: var(--dm-text-3);
 }
 
-.rfp-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.rfp-tree {
+  background: transparent;
 }
 
-.rfp-group-items {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
-  padding-left: 24px;
+.rfp-tree :deep(.ant-tree-treenode) {
+  min-height: 32px;
+  align-items: center;
+}
+
+.rfp-tree :deep(.ant-tree-node-content-wrapper) {
+  min-height: 28px;
+  line-height: 28px;
 }
 
 .rfp-data-empty {

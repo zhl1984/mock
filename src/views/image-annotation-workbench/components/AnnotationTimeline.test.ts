@@ -1,0 +1,73 @@
+import { createApp, nextTick } from "vue";
+import Antd from "ant-design-vue";
+import { afterEach, describe, expect, it } from "vitest";
+
+import AnnotationTimeline from "./AnnotationTimeline.vue";
+import type { ImageAnnotationResult } from "../types";
+
+const mountedApps: Array<() => void> = [];
+
+afterEach(() => {
+  mountedApps.splice(0).forEach((unmount) => unmount());
+  document.body.innerHTML = "";
+});
+
+const selectedResult: ImageAnnotationResult = {
+  id: "result-1",
+  label: "车辆",
+  order: 1,
+  x: 10,
+  y: 10,
+  width: 20,
+  height: 20,
+  visible: true,
+  isAiSuggestion: false,
+};
+
+/** 挂载带选中对象的时间轴，用于验证帧控制和缩放交互。 */
+function mountTimeline(): HTMLElement {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(AnnotationTimeline, { selectedResult });
+  app.use(Antd).mount(container);
+  mountedApps.push(() => app.unmount());
+  return container;
+}
+
+describe("AnnotationTimeline", () => {
+  it("展示16帧并使用Ant Design按钮切换帧", async () => {
+    const container = mountTimeline();
+    expect(container.querySelectorAll(".atl-ruler button")).toHaveLength(16);
+    expect(container.textContent).toContain("车辆1");
+    expect(container.querySelectorAll(".atl-navigation .ant-btn")).toHaveLength(
+      6,
+    );
+
+    container.querySelector<HTMLElement>('[title="末帧"]')?.click();
+    await nextTick();
+    expect(
+      container
+        .querySelector('[aria-label="第 16 帧"]')
+        ?.classList.contains("atl-frame--active"),
+    ).toBe(true);
+  });
+
+  it("在时间轴上滚动滚轮可调整横向缩放比例", async () => {
+    const container = mountTimeline();
+    const scrollArea =
+      container.querySelector<HTMLElement>(".atl-track-scroll");
+    const track = container.querySelector<HTMLElement>(".atl-track-area");
+    expect(track?.style.width).toBe("100%");
+
+    scrollArea?.dispatchEvent(
+      new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY: -100,
+      }),
+    );
+    await nextTick();
+
+    expect(track?.style.width).toBe("110%");
+  });
+});

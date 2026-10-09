@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("label template secondary page", () => {
-  it("查看页展示模版信息、建设中状态和完整面包屑", async () => {
+  it("查看页不重复展示标题并保留模版信息和完整面包屑", async () => {
     const breadcrumbResult = vi.fn();
     const setLayoutPath = vi.fn((callback) => {
       breadcrumbResult(callback([], { fullPath: routeState.fullPath }));
@@ -44,7 +44,7 @@ describe("label template secondary page", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
 
-    expect(container.textContent).toContain("查看模版");
+    expect(container.textContent).not.toContain("查看模版");
     expect(container.textContent).toContain("0001");
     expect(container.textContent).toContain("机动车标签模版");
     expect(container.textContent).toContain("图像");

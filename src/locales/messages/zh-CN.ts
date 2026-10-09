@@ -78,6 +78,7 @@
     backToList: "返回列表",
     reset: "重置",
     confirm: "确定",
+    confirmAction: "确认",
     cancel: "取消",
   },
   components: {

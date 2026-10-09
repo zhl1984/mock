@@ -174,7 +174,7 @@ describe("label template editor", () => {
           "[data-editor-footer] button",
         ),
       ].map((item) => item.textContent?.trim()),
-    ).toEqual(["取消", "保存"]);
+    ).toEqual(["确认", "取消"]);
     expect(container.querySelector(".drag-handle")).toBeNull();
     expect(
       container.querySelector(
@@ -795,7 +795,7 @@ describe("label template editor", () => {
     expect(container.textContent).not.toContain("高级选项");
   });
 
-  it("支持直接修改模版名称、底部保存和取消", async () => {
+  it("支持直接修改模版名称、底部确认和取消", async () => {
     const close = vi.fn();
     const container = await mountEditorWithEvents({ onClose: close });
     const nameInput = container.querySelector<HTMLInputElement>(
@@ -805,7 +805,7 @@ describe("label template editor", () => {
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
 
-    button(container.querySelector("[data-editor-footer]")!, "保存").click();
+    button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     expect(close).toHaveBeenCalled();
     expect(sessionStorage.getItem("label-template-editor:0001")).toContain(

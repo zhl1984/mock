@@ -3,7 +3,6 @@ import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
-import { ApartmentOutlined } from "@ant-design/icons-vue";
 import dayjs from "dayjs";
 import { useI18n } from "vue-i18n";
 import {
@@ -87,12 +86,7 @@ const rules = computed(() => ({
 const fieldsDisabled = computed(() => mode.value === "view");
 const accountDisabled = computed(() => mode.value !== "create");
 
-/** 卡片头部复用增删改查通用图标体系：新增、编辑、查看对应三种模式。 */
-const headerMode = computed(
-  () => (mode.value === "create" ? "create" : mode.value === "edit" ? "update" : "read") as const,
-);
-
-/** 面包屑第二级与页头标题按模式取对应文案。 */
+/** 面包屑第二级按模式取对应文案。 */
 const pageTitleKey = computed(() => {
   if (mode.value === "create") return "navigation.pages.merchantCreate";
   if (mode.value === "edit") return "navigation.pages.merchantEdit";
@@ -103,8 +97,7 @@ const pageTitleKey = computed(() => {
 function formReset(): void {
   Object.assign(form, {
     merchantName: "",
-    expireDate:
-      mode.value === "create" ? dayjs().format("YYYY-MM-DD") : "",
+    expireDate: mode.value === "create" ? dayjs().format("YYYY-MM-DD") : "",
     contact: "",
     contactWay: "",
     loginName: "",
@@ -221,17 +214,6 @@ watch(
       <div class="mfp-body">
         <a-card :bordered="false" class="mfp-card">
           <a-spin :spinning="loading" class="mfp-spin">
-            <DmAppFormHeader :mode="headerMode">
-              <template #icon>
-                <ApartmentOutlined />
-              </template>
-              <template #title>{{
-                t(`merchantManagement.modal.title.${mode}`)
-              }}</template>
-              <template #subtitle>{{
-                t(`merchantManagement.modal.subtitle.${mode}`)
-              }}</template>
-            </DmAppFormHeader>
             <a-form
               ref="formRef"
               class="mfp-form"
@@ -304,17 +286,21 @@ watch(
       </div>
       <div class="mfp-actions">
         <template v-if="mode !== 'view'">
-          <a-button class="mfp-cancel-btn" :disabled="submitting" @click="handleBack">{{
-            t("merchantManagement.formPage.cancel")
-          }}</a-button>
-          <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
-            mode === "create"
-              ? t("merchantManagement.actions.create")
-              : t("merchantManagement.formPage.save")
-          }}</a-button>
+          <a-button
+            type="primary"
+            :loading="submitting"
+            @click="handleSubmit"
+            >{{ t("common.confirmAction") }}</a-button
+          >
+          <a-button
+            class="mfp-cancel-btn"
+            :disabled="submitting"
+            @click="handleBack"
+            >{{ t("merchantManagement.formPage.cancel") }}</a-button
+          >
         </template>
         <a-button v-else class="mfp-cancel-btn" @click="handleBack">{{
-          t("merchantManagement.formPage.close")
+          t("common.cancel")
         }}</a-button>
       </div>
     </template>
@@ -391,11 +377,8 @@ watch(
 }
 
 .mfp-actions :deep(.ant-btn) {
-  min-width: 76px;
-  height: 38px;
-}
-
-.mfp-actions :deep(.ant-btn-primary) {
+  width: 92px;
   min-width: 92px;
+  height: 38px;
 }
 </style>

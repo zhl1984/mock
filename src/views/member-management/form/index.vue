@@ -3,7 +3,6 @@ import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
-import { UserOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import {
   createMemberApi,
@@ -91,12 +90,7 @@ const groupOptions = computed(() =>
 /** 编辑模式登录账号创建后不可修改（生产既有规则）。 */
 const accountDisabled = computed(() => mode.value === "edit");
 
-/** 卡片头部复用增删改查通用图标体系。 */
-const headerMode = computed(() =>
-  mode.value === "create" ? ("create" as const) : ("update" as const),
-);
-
-/** 面包屑第二级与页头标题按模式取对应文案。 */
+/** 面包屑第二级按模式取对应文案。 */
 const pageTitleKey = computed(() =>
   mode.value === "create"
     ? "navigation.pages.memberCreate"
@@ -255,21 +249,6 @@ function syncBreadcrumb(): void {
     <template v-else>
       <DmAppFormPageShell>
         <a-spin :spinning="loading">
-          <DmAppFormHeader :mode="headerMode">
-            <template #icon>
-              <UserOutlined />
-            </template>
-            <template #title>{{
-              mode === "create"
-                ? t("memberManagement.createPage.title")
-                : t("navigation.pages.memberEdit")
-            }}</template>
-            <template #subtitle>{{
-              mode === "create"
-                ? t("memberManagement.createPage.subtitle")
-                : t("memberManagement.createPage.editSubtitle")
-            }}</template>
-          </DmAppFormHeader>
           <a-form
             ref="formRef"
             class="app-form-page-form"
@@ -341,19 +320,22 @@ function syncBreadcrumb(): void {
               <a-textarea
                 v-model:value="form.remark"
                 :rows="3"
-                :placeholder="t('memberManagement.createPage.remarkPlaceholder')"
+                :placeholder="
+                  t('memberManagement.createPage.remarkPlaceholder')
+                "
               />
             </a-form-item>
           </a-form>
         </a-spin>
         <template #actions>
+          <a-button
+            type="primary"
+            :loading="submitting"
+            @click="handleSubmit"
+            >{{ t("common.confirmAction") }}</a-button
+          >
           <a-button :disabled="submitting" @click="handleBack">{{
             t("memberManagement.createPage.cancel")
-          }}</a-button>
-          <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
-            mode === "create"
-              ? t("memberManagement.createPage.submit")
-              : t("memberManagement.createPage.save")
           }}</a-button>
         </template>
       </DmAppFormPageShell>

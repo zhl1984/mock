@@ -3,7 +3,7 @@ import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
-import { ApartmentOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import {
   createWorkGroupApi,
@@ -257,21 +257,6 @@ watch(
     <template v-else>
       <DmAppFormPageShell>
         <a-spin :spinning="loading">
-          <DmAppFormHeader :mode="mode === 'create' ? 'create' : 'update'">
-            <template #icon>
-              <ApartmentOutlined />
-            </template>
-            <template #title>{{
-              mode === "create"
-                ? t("groupManagement.createPage.title")
-                : t("navigation.pages.groupEdit")
-            }}</template>
-            <template #subtitle>{{
-              mode === "create"
-                ? t("groupManagement.createPage.subtitle")
-                : t("groupManagement.createPage.editSubtitle")
-            }}</template>
-          </DmAppFormHeader>
           <a-form
             ref="formRef"
             class="app-form-page-form"
@@ -383,9 +368,9 @@ watch(
                     <span>{{
                       t("groupManagement.createPage.selectedHead")
                     }}</span>
-                    <a-button type="link" size="small" @click="clearSelected"
-                      >{{ t("groupManagement.createPage.clear") }}</a-button
-                    >
+                    <a-button type="link" size="small" @click="clearSelected">{{
+                      t("groupManagement.createPage.clear")
+                    }}</a-button>
                   </div>
                   <div class="gfp-list gfp-selected-list">
                     <div
@@ -417,16 +402,15 @@ watch(
           </a-form>
         </a-spin>
         <template #actions>
+          <a-button
+            type="primary"
+            :loading="submitting"
+            @click="handleSubmit"
+            >{{ t("common.confirmAction") }}</a-button
+          >
           <a-button :disabled="submitting" @click="handleBack">{{
             t("groupManagement.createPage.cancel")
           }}</a-button>
-          <a-button type="primary" :loading="submitting" @click="handleSubmit"
-            >{{
-              mode === "create"
-                ? t("groupManagement.createPage.submit")
-                : t("groupManagement.createPage.save")
-            }}</a-button
-          >
         </template>
       </DmAppFormPageShell>
     </template>

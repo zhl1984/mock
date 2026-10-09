@@ -253,7 +253,9 @@ watch(
       <div class="rcm-title">{{ title }}</div>
     </template>
     <a-spin :spinning="loading">
-      <p class="rcm-description">{{ t("ruleCenter.modal.description") }}</p>
+      <p v-if="!page" class="rcm-description">
+        {{ t("ruleCenter.modal.description") }}
+      </p>
 
       <a-form
         ref="formRef"

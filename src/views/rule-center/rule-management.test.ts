@@ -544,7 +544,7 @@ describe("rule modal behavior", () => {
       expect(container.querySelector(".modal-ok")).toBeNull();
       if (page) {
         expect(container.querySelector(".afp-actions")?.textContent).toContain(
-          "返回列表",
+          "取消",
         );
         expect(container.querySelectorAll(".afp-actions button")).toHaveLength(
           1,

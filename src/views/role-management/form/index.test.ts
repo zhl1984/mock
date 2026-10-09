@@ -3,6 +3,7 @@ import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
 import { i18n } from "@/locales";
 
 const routeState = vi.hoisted(() => ({
@@ -29,6 +30,33 @@ import RoleFormPage from "./index.vue";
 
 const mountedApps: Array<() => void> = [];
 
+/** 挂载新增角色页面，复用统一的插件和面包屑注入。 */
+function mountRoleForm(): HTMLElement {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(RoleFormPage);
+  app
+    .use(i18n)
+    .use(Antd)
+    .component("DmAppFormPageShell", DmAppFormPageShell)
+    .provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
+  app.mount(container);
+  mountedApps.push(() => app.unmount());
+  return container;
+}
+
+/** 按完整标题查找权限树节点，避免同名菜单影响父子联动断言。 */
+function findTreeNode(container: HTMLElement, title: string): HTMLElement {
+  const node = Array.from(
+    container.querySelectorAll<HTMLElement>(".ant-tree-treenode"),
+  ).find(
+    (item) =>
+      item.querySelector(".ant-tree-title")?.textContent?.trim() === title,
+  );
+  if (!node) throw new Error(`未找到权限树节点：${title}`);
+  return node;
+}
+
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -47,13 +75,19 @@ afterEach(() => {
 });
 
 describe("角色功能权限", () => {
+  it("二级页面不重复显示标题说明且底部操作统一为取消和确认", async () => {
+    const container = mountRoleForm();
+    await nextTick();
+
+    expect(container.textContent).not.toContain("创建角色并填写基础信息");
+    const actionTexts = Array.from(
+      container.querySelectorAll<HTMLElement>(".afp-actions .ant-btn"),
+    ).map((button) => button.textContent?.replace(/\s/g, ""));
+    expect(actionTexts).toEqual(["确认", "取消"]);
+  });
+
   it("生产中心按菜单顺序展示工作台、项目管理、任务管理和数据集管理", async () => {
-    const container = document.createElement("div");
-    document.body.append(container);
-    const app = createApp(RoleFormPage);
-    app.use(i18n).use(Antd).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
-    app.mount(container);
-    mountedApps.push(() => app.unmount());
+    const container = mountRoleForm();
     await nextTick();
 
     const text = container.textContent ?? "";
@@ -75,5 +109,51 @@ describe("角色功能权限", () => {
     expect(productionText.indexOf("任务管理")).toBeLessThan(
       productionText.indexOf("数据集管理"),
     );
+  });
+
+  it("每个树节点都有复选框并支持父子联动与半选状态", async () => {
+    const container = mountRoleForm();
+    await nextTick();
+
+    const treeNodes = Array.from(
+      container.querySelectorAll<HTMLElement>(".ant-tree-treenode"),
+    ).filter((node) => node.querySelector(".ant-tree-title"));
+    expect(treeNodes.length).toBeGreaterThan(0);
+    treeNodes.forEach((node) => {
+      expect(node.querySelector(".ant-tree-checkbox")).not.toBeNull();
+    });
+    expect(container.textContent).toContain("设计器");
+    expect(container.textContent).toContain("2D图像标注");
+
+    const productionNode = findTreeNode(container, "生产中心");
+    productionNode.querySelector<HTMLElement>(".ant-tree-checkbox")?.click();
+    await nextTick();
+
+    const projectNode = findTreeNode(container, "项目管理");
+    const taskNode = findTreeNode(container, "任务管理");
+    expect(
+      productionNode
+        .querySelector(".ant-tree-checkbox")
+        ?.classList.contains("ant-tree-checkbox-checked"),
+    ).toBe(true);
+    expect(
+      projectNode
+        .querySelector(".ant-tree-checkbox")
+        ?.classList.contains("ant-tree-checkbox-checked"),
+    ).toBe(true);
+
+    taskNode.querySelector<HTMLElement>(".ant-tree-checkbox")?.click();
+    await nextTick();
+
+    expect(
+      productionNode
+        .querySelector(".ant-tree-checkbox")
+        ?.classList.contains("ant-tree-checkbox-indeterminate"),
+    ).toBe(true);
+    expect(
+      taskNode
+        .querySelector(".ant-tree-checkbox")
+        ?.classList.contains("ant-tree-checkbox-checked"),
+    ).toBe(false);
   });
 });

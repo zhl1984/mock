@@ -324,6 +324,9 @@ function refreshProjects(): void {
                     />
                   </div>
                 </div>
+                <a-button type="primary" class="ow-enter-project-button">
+                  进入项目
+                </a-button>
               </footer>
             </article>
             <a-empty
@@ -1010,6 +1013,10 @@ function refreshProjects(): void {
 
 .ow-project-progress {
   flex: 1;
+}
+
+.ow-enter-project-button {
+  flex: 0 0 auto;
 }
 
 .ow-empty {
