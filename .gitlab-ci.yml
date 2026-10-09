@@ -116,7 +116,7 @@ validate-release-ci:
       BRANCH="${CI_COMMIT_BRANCH:-${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-unknown}}"
       fail() { echo "ERROR: $*"; exit 1; }
       test -s "$FILE" || fail "$FILE 不存在或为空"
-      for job in mr-protect-gitlab-ci mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release; dodeploy-prod-management validate-release push tag-release validate-tag-release-management build-prod-tag-management deploy-prod-tag-management build-candidate-management deploy-candidate-dev-management deploy-candidate-test-management; do
+      for job in mr-protect-gitlab-ci mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release validate-tag-release-management build-prod-tag-management deploy-prod-tag-management build-candidate-management deploy-candidate-dev-management deploy-candidate-test-management; do
         grep -Eq "^${job}:" "$FILE" || fail "缺少统一 Job：${job}"
       done
       grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null || fail "缺少 dev 镜像标签"
