@@ -9,6 +9,12 @@
     title: "欢迎登录",
     subtitle: "高质量数据驱动模型持续进化",
     adminSubtitle: "管理中台",
+    verificationLogin: "验证码登录",
+    passwordLogin: "密码登录",
+    phonePlaceholder: "请输入手机号",
+    verificationCodePlaceholder: "请输入验证码",
+    getVerificationCode: "获取验证码",
+    verificationCodeCountdown: "{seconds}秒后重试",
     accountLabel: "账号",
     accountPlaceholder: "请输入账号",
     passwordLabel: "密码",
@@ -16,12 +22,15 @@
     submit: "登录",
     validation: {
       credentialsRequired: "请输入账号和密码",
+      verificationRequired: "请输入手机号和验证码",
     },
     errors: {
       default: "登录失败，请检查账号和密码",
+      verificationUnavailable: "验证码登录暂未接入，请使用密码登录",
     },
     feedback: {
       success: "登录成功",
+      verificationCodeSent: "验证码已发送",
     },
   },
   header: {
@@ -317,6 +326,29 @@
       basicInfo: "模版信息",
       pending: "待配置",
       building: "建设中",
+    },
+    editor: {
+      modelMatching: {
+        matched: "已匹配",
+        currentLabel: "当前标签",
+        modelLabel: "模型标签",
+        unauthorized: {
+          title: "无法开启匹配模型标签",
+          content: "当前账号暂无模型标签匹配权限，请联系平台管理员申请授权",
+          confirm: "我知道了",
+        },
+        disable: {
+          title: "关闭匹配模型标签",
+          content: "关闭后将保留已配置的模型标签关系，再次开启后可继续使用。",
+          confirm: "确认关闭",
+        },
+        deleteMatched: {
+          title: "删除标签",
+          content: "删除后将同时解除该标签的模型标签映射。",
+          confirm: "确认删除",
+        },
+        duplicate: "同一个模型标签不能重复匹配",
+      },
     },
     detail: {
       emptySelection: "选择分组或者标签查看详情",

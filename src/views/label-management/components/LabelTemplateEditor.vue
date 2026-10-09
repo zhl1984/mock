@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import {
-  BranchesOutlined,
+  CheckOutlined,
   CopyOutlined,
   DeleteOutlined,
   PlusOutlined,
   RightOutlined,
 } from "@ant-design/icons-vue";
-import { message } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
+import { useI18n } from "vue-i18n";
 
+import { checkModelLabelMatchingAuthorizationMock } from "@/api/label-template-editor";
 import {
   cloneEditorData,
   getLabelTemplateEditorData,
@@ -26,6 +28,7 @@ const props = defineProps<{ templateId: string }>();
 const emit = defineEmits<{
   (event: "close"): void;
 }>();
+const { t } = useI18n();
 
 const draft = ref(getLabelTemplateEditorData(props.templateId));
 const editorMode = ref<"visual" | "json">("visual");
@@ -45,8 +48,11 @@ const lastSelectedIds = reactive<Record<"label" | "global", string>>({
   global: draft.value.globalLabels[0]?.id ?? "",
 });
 const newLabelKind = ref<"label" | "global" | null>(null);
-const modelMatchingExpanded = ref(true);
-const collapsedAttributeIds = ref(new Set<string>());
+const modelMatchingChecking = ref(false);
+const expandedAttributeId = ref<string | null>(
+  draft.value.labels.find((item) => item.id === selectedId.value)?.attributes[0]
+    ?.id ?? null,
+);
 let attributeSequence = 0;
 const newLabel = reactive({
   displayName: "",
@@ -86,20 +92,30 @@ const selectedItem = computed<LabelEditorItem | undefined>(() => {
   return source.find((item) => item.id === selectedId.value);
 });
 
-const modelMatchingRows = computed(() =>
-  draft.value.modelLabelMatches
-    .map((match) => ({
-      match,
-      label: draft.value.labels.find((item) => item.id === match.labelId),
-    }))
-    .filter(
-      (
-        item,
-      ): item is {
-        match: (typeof draft.value.modelLabelMatches)[number];
-        label: LabelEditorItem;
-      } => Boolean(item.label),
-    ),
+const selectedModelMatch = computed(() => {
+  if (selectedKind.value !== "label") return undefined;
+  return draft.value.modelLabelMatches.find(
+    (match) => match.labelId === selectedId.value,
+  );
+});
+
+const modelLabelOptions = computed(() =>
+  MODEL_OUTPUT_LABEL_OPTIONS.map((option) => {
+    const usedMatch = draft.value.modelLabelMatches.find(
+      (match) =>
+        match.labelId !== selectedId.value && match.modelLabel === option.value,
+    );
+    const usedLabel = usedMatch
+      ? draft.value.labels.find((item) => item.id === usedMatch.labelId)
+      : undefined;
+    return {
+      ...option,
+      disabled: Boolean(usedLabel),
+      label: usedLabel
+        ? `${option.label}（已匹配：${usedLabel.displayName}）`
+        : option.label,
+    };
+  }),
 );
 
 function ensureModelLabelMatches(): void {
@@ -116,16 +132,38 @@ function ensureModelLabelMatches(): void {
   });
 }
 
-function handleModelMatchingToggle(enabled: boolean): void {
-  draft.value.modelMatchingEnabled = enabled;
-  if (enabled) {
-    ensureModelLabelMatches();
-    modelMatchingExpanded.value = true;
+/** 通过页面 Mock 校验授权，通过后才允许开启模型标签配置。 */
+async function enableModelMatching(): Promise<void> {
+  modelMatchingChecking.value = true;
+  const authorized = await checkModelLabelMatchingAuthorizationMock();
+  modelMatchingChecking.value = false;
+  if (!authorized) {
+    Modal.warning({
+      title: t("labelManagement.editor.modelMatching.unauthorized.title"),
+      content: t("labelManagement.editor.modelMatching.unauthorized.content"),
+      okText: t("labelManagement.editor.modelMatching.unauthorized.confirm"),
+    });
+    return;
   }
+  ensureModelLabelMatches();
+  draft.value.modelMatchingEnabled = true;
 }
 
-function toggleModelMatching(): void {
-  modelMatchingExpanded.value = !modelMatchingExpanded.value;
+/** 开启前校验授权，关闭前确认并保留已配置的映射数据。 */
+function handleModelMatchingToggle(enabled: boolean): void {
+  if (enabled) {
+    void enableModelMatching();
+    return;
+  }
+  Modal.confirm({
+    title: t("labelManagement.editor.modelMatching.disable.title"),
+    content: t("labelManagement.editor.modelMatching.disable.content"),
+    okText: t("labelManagement.editor.modelMatching.disable.confirm"),
+    cancelText: "取消",
+    onOk: () => {
+      draft.value.modelMatchingEnabled = false;
+    },
+  });
 }
 
 function deleteModelLabelMatch(labelId: string): void {
@@ -138,6 +176,10 @@ function selectItem(kind: "label" | "global", id: string): void {
   selectedKind.value = kind;
   selectedId.value = id;
   lastSelectedIds[kind] = id;
+  const source =
+    kind === "label" ? draft.value.labels : draft.value.globalLabels;
+  expandedAttributeId.value =
+    source.find((item) => item.id === id)?.attributes[0]?.id ?? null;
 }
 
 function switchLabelGroup(kind: "label" | "global"): void {
@@ -145,9 +187,12 @@ function switchLabelGroup(kind: "label" | "global"): void {
     kind === "label" ? draft.value.labels : draft.value.globalLabels;
   const target =
     source.find((item) => item.id === lastSelectedIds[kind]) ?? source[0];
-  selectedKind.value = kind;
-  selectedId.value = target?.id ?? "";
-  if (target) lastSelectedIds[kind] = target.id;
+  if (target) selectItem(kind, target.id);
+  else {
+    selectedKind.value = kind;
+    selectedId.value = "";
+    expandedAttributeId.value = null;
+  }
   newLabelKind.value = null;
 }
 
@@ -206,10 +251,14 @@ function copyItem(kind: "label" | "global", item: LabelEditorItem): void {
       .labels[0],
     id,
   });
+  if (kind === "label" && draft.value.modelMatchingEnabled) {
+    draft.value.modelLabelMatches.push({ labelId: id, modelLabel: undefined });
+  }
   message.success("复制成功");
 }
 
-function deleteItem(kind: "label" | "global", id: string): void {
+/** 执行标签删除并选中同组内的相邻项。 */
+function removeItem(kind: "label" | "global", id: string): void {
   const source =
     kind === "label" ? draft.value.labels : draft.value.globalLabels;
   const index = source.findIndex((item) => item.id === id);
@@ -228,6 +277,27 @@ function deleteItem(kind: "label" | "global", id: string): void {
       else selectedId.value = "";
     }
   }
+}
+
+/** 已匹配模型的普通标签需确认后才同步解除映射并删除。 */
+function deleteItem(kind: "label" | "global", id: string): void {
+  const hasMatch =
+    kind === "label" &&
+    draft.value.modelLabelMatches.some(
+      (match) => match.labelId === id && Boolean(match.modelLabel),
+    );
+  if (!hasMatch) {
+    removeItem(kind, id);
+    return;
+  }
+  Modal.confirm({
+    title: t("labelManagement.editor.modelMatching.deleteMatched.title"),
+    content: t("labelManagement.editor.modelMatching.deleteMatched.content"),
+    okText: t("labelManagement.editor.modelMatching.deleteMatched.confirm"),
+    cancelText: "取消",
+    okType: "danger",
+    onOk: () => removeItem(kind, id),
+  });
 }
 
 type AttributeTarget = "attributes" | "keypointAttributes";
@@ -266,7 +336,9 @@ function createEmptyAttributeOption(
 /** 在当前属性列表末尾新增一条根属性。 */
 function addAttribute(target: AttributeTarget): void {
   if (!selectedItem.value) return;
-  selectedItem.value[target].push(createEmptyAttribute(target));
+  const attribute = createEmptyAttribute(target);
+  selectedItem.value[target].push(attribute);
+  expandedAttributeId.value = attribute.id;
 }
 
 /** 在指定属性后插入一条同级属性，保持顺序新增。 */
@@ -274,7 +346,10 @@ function addSiblingAttribute(target: AttributeTarget, id: string): void {
   if (!selectedItem.value) return;
   const attributes = selectedItem.value[target];
   const index = attributes.findIndex((attribute) => attribute.id === id);
-  if (index >= 0) attributes.splice(index + 1, 0, createEmptyAttribute(target));
+  if (index < 0) return;
+  const attribute = createEmptyAttribute(target);
+  attributes.splice(index + 1, 0, attribute);
+  expandedAttributeId.value = attribute.id;
 }
 
 /** 为指定属性追加子级选项并自动展开该属性。 */
@@ -285,11 +360,7 @@ function addChildAttribute(target: AttributeTarget, id: string): void {
   if (attribute.type !== "enum") return;
   attribute.children ??= [];
   attribute.children.push(createEmptyAttributeOption(target));
-  collapsedAttributeIds.value = new Set(
-    [...collapsedAttributeIds.value].filter(
-      (attributeId) => attributeId !== id,
-    ),
-  );
+  expandedAttributeId.value = id;
 }
 
 function isLabelAttributeType(value: unknown): value is LabelAttributeType {
@@ -312,9 +383,7 @@ function handleAttributeTypeChange(
   attribute.children =
     value === "enum" ? [createEmptyAttributeOption("attributes")] : [];
   if (value === "json") attribute.readonly = false;
-  collapsedAttributeIds.value = new Set(
-    [...collapsedAttributeIds.value].filter((id) => id !== attribute.id),
-  );
+  expandedAttributeId.value = attribute.id;
 }
 
 function getBooleanDefaultValue(
@@ -346,12 +415,9 @@ function handleEnumMultipleChange(
   }
 }
 
-/** 切换属性子级选项的展开状态，不改写草稿数据。 */
+/** 展开当前属性并收起其他项，再次点击则收起当前项。 */
 function toggleAttribute(id: string): void {
-  const next = new Set(collapsedAttributeIds.value);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  collapsedAttributeIds.value = next;
+  expandedAttributeId.value = expandedAttributeId.value === id ? null : id;
 }
 
 /** 删除属性及其子级选项。 */
@@ -360,10 +426,20 @@ function deleteAttribute(target: AttributeTarget, id: string): void {
   selectedItem.value[target] = selectedItem.value[target].filter(
     (attribute) => attribute.id !== id,
   );
-  collapsedAttributeIds.value = new Set(
-    [...collapsedAttributeIds.value].filter(
-      (attributeId) => attributeId !== id,
-    ),
+  if (expandedAttributeId.value === id) expandedAttributeId.value = null;
+}
+
+/** 更新当前普通标签的可选模型标签关系。 */
+function handleSelectedModelLabelChange(value: unknown): void {
+  if (!selectedModelMatch.value) return;
+  selectedModelMatch.value.modelLabel =
+    typeof value === "string" ? value : undefined;
+}
+
+/** 判断普通标签是否已配置模型标签，用于左侧轻量状态提示。 */
+function hasModelLabelMatch(labelId: string): boolean {
+  return draft.value.modelLabelMatches.some(
+    (match) => match.labelId === labelId && Boolean(match.modelLabel),
   );
 }
 
@@ -431,6 +507,14 @@ function switchMode(mode: "visual" | "json"): void {
   editorMode.value = "visual";
 }
 
+/** 拦截 JSON 模式可能绕过下拉禁用状态产生的重复模型标签。 */
+function hasDuplicateModelLabelMatches(): boolean {
+  const selectedModelLabels = draft.value.modelLabelMatches
+    .map((match) => match.modelLabel)
+    .filter((modelLabel): modelLabel is string => Boolean(modelLabel));
+  return new Set(selectedModelLabels).size !== selectedModelLabels.length;
+}
+
 function save(): void {
   if (editorMode.value === "json") {
     const parsed = parseLabelTemplateEditorJson(jsonText.value);
@@ -440,16 +524,14 @@ function save(): void {
     }
     draft.value = parsed;
   }
+  if (hasDuplicateModelLabelMatches()) {
+    message.error(t("labelManagement.editor.modelMatching.duplicate"));
+    return;
+  }
   saveLabelTemplateEditorData(props.templateId, draft.value);
   updateLabelTemplateMock(props.templateId, { name: draft.value.name });
   message.success("保存成功");
   emit("close");
-}
-
-function attributeTypeName(value: LabelAttributeType): string {
-  return (
-    attributeTypeOptions.find((item) => item.value === value)?.label ?? "文本"
-  );
 }
 </script>
 
@@ -490,6 +572,22 @@ function attributeTypeName(value: LabelAttributeType): string {
 
     <div v-else class="label-editor-workspace">
       <aside class="label-editor-sidebar">
+        <section
+          class="label-editor-model-matching label-editor-sidebar-section"
+        >
+          <div class="label-editor-model-matching-heading">
+            <div>
+              <strong>匹配模型标签</strong>
+              <span>对模型预标注提供标签对应关系</span>
+            </div>
+            <a-switch
+              data-model-matching-switch
+              :checked="draft.modelMatchingEnabled"
+              :loading="modelMatchingChecking"
+              @change="handleModelMatchingToggle"
+            />
+          </div>
+        </section>
         <section
           data-editor-section="label-groups"
           class="label-editor-tree-section label-editor-sidebar-section"
@@ -547,6 +645,13 @@ function attributeTypeName(value: LabelAttributeType): string {
                 <span class="label-editor-tree-name">{{
                   item.displayName
                 }}</span>
+                <span
+                  v-if="hasModelLabelMatch(item.id)"
+                  class="label-editor-match-status"
+                  >{{
+                    $t("labelManagement.editor.modelMatching.matched")
+                  }}</span
+                >
                 <span class="label-editor-row-actions">
                   <a-button
                     type="text"
@@ -577,17 +682,17 @@ function attributeTypeName(value: LabelAttributeType): string {
                 v-model:value="newLabel.displayName"
                 placeholder="标签名称"
               />
-              <a-select v-model:value="newLabel.tool" :options="toolOptions" />
               <a-tooltip
                 :title="$t('labelManagement.createLabel.actions.submit')"
               >
                 <a-button
-                  type="primary"
+                  type="text"
+                  class="label-editor-confirm-add"
                   :aria-label="$t('labelManagement.createLabel.actions.submit')"
                   :disabled="!newLabel.displayName.trim()"
                   @click="confirmNewLabel('label')"
                 >
-                  <template #icon><PlusOutlined /></template>
+                  <template #icon><CheckOutlined /></template>
                 </a-button>
               </a-tooltip>
               <a-button type="text" title="取消新增" @click="closeNewLabel"
@@ -640,29 +745,6 @@ function attributeTypeName(value: LabelAttributeType): string {
                     /></a-button>
                   </span>
                 </button>
-                <template
-                  v-for="attribute in item.attributes"
-                  :key="attribute.id"
-                >
-                  <div class="label-editor-tree-attribute">
-                    <RightOutlined
-                      :class="{
-                        'is-expanded': !collapsedAttributeIds.has(attribute.id),
-                      }"
-                    />
-                    {{ attribute.displayName }}
-                    {{ attributeTypeName(attribute.type) }}
-                  </div>
-                  <div
-                    v-for="option in collapsedAttributeIds.has(attribute.id)
-                      ? []
-                      : attribute.children"
-                    :key="option.id"
-                    class="label-editor-tree-option"
-                  >
-                    {{ option.displayName }}
-                  </div>
-                </template>
               </div>
             </div>
             <div
@@ -678,12 +760,13 @@ function attributeTypeName(value: LabelAttributeType): string {
                 :title="$t('labelManagement.createLabel.actions.submit')"
               >
                 <a-button
-                  type="primary"
+                  type="text"
+                  class="label-editor-confirm-add"
                   :aria-label="$t('labelManagement.createLabel.actions.submit')"
                   :disabled="!newLabel.displayName.trim()"
                   @click="confirmNewLabel('global')"
                 >
-                  <template #icon><PlusOutlined /></template>
+                  <template #icon><CheckOutlined /></template>
                 </a-button>
               </a-tooltip>
               <a-button type="text" title="取消新增" @click="closeNewLabel"
@@ -700,101 +783,10 @@ function attributeTypeName(value: LabelAttributeType): string {
             </a-button>
           </template>
         </section>
-
-        <section
-          class="label-editor-model-matching label-editor-sidebar-section"
-        >
-          <div class="label-editor-model-matching-heading">
-            <button
-              type="button"
-              class="label-editor-section-toggle"
-              data-model-matching-toggle
-              :aria-expanded="
-                draft.modelMatchingEnabled && modelMatchingExpanded
-              "
-              title="展开或收起匹配模型标签"
-              @click="toggleModelMatching"
-            >
-              <RightOutlined
-                :class="{
-                  'is-expanded':
-                    draft.modelMatchingEnabled && modelMatchingExpanded,
-                }"
-              />
-            </button>
-            <strong>匹配模型标签</strong>
-            <span>对模型预标注提供标签对应关系</span>
-            <a-switch
-              data-model-matching-switch
-              :checked="draft.modelMatchingEnabled"
-              @change="handleModelMatchingToggle"
-            />
-          </div>
-          <div
-            v-if="draft.modelMatchingEnabled && modelMatchingExpanded"
-            class="label-editor-model-matching-columns"
-            aria-hidden="true"
-          >
-            <span>平台标签</span>
-            <span>→</span>
-            <span>模型对应标签</span>
-          </div>
-          <div
-            v-if="draft.modelMatchingEnabled && modelMatchingExpanded"
-            class="label-editor-model-matching-body"
-            data-model-matching-body
-          >
-            <div
-              v-for="{ label, match } in modelMatchingRows"
-              :key="match.labelId"
-              class="label-editor-model-matching-row"
-              data-model-matching-row
-            >
-              <span class="label-editor-model-matching-label">
-                {{ label.displayName }}
-              </span>
-              <span class="label-editor-model-matching-arrow" aria-hidden="true"
-                >→</span
-              >
-              <a-select
-                v-model:value="match.modelLabel"
-                class="label-editor-model-matching-select"
-                :options="MODEL_OUTPUT_LABEL_OPTIONS"
-                allow-clear
-                placeholder="请选择模型对应标签"
-                aria-label="请选择模型对应标签"
-              />
-              <a-button
-                type="text"
-                :data-model-matching-delete="match.labelId"
-                title="删除匹配标签"
-                @click="deleteModelLabelMatch(match.labelId)"
-              >
-                <DeleteOutlined />
-              </a-button>
-            </div>
-          </div>
-        </section>
       </aside>
 
       <main class="label-editor-detail">
         <template v-if="selectedItem">
-          <div class="label-editor-context-bar">
-            <span
-              class="label-editor-context-mark"
-              :style="{
-                borderColor: selectedItem.color,
-                backgroundColor: `${selectedItem.color}18`,
-              }"
-              aria-hidden="true"
-            />
-            <span class="label-editor-context-kind">
-              {{ selectedKind === "global" ? "全局标签" : "标签" }}
-            </span>
-            <span class="label-editor-context-divider">/</span>
-            <strong>{{ selectedItem.displayName }}</strong>
-          </div>
-
           <section class="label-editor-panel">
             <h2>基本信息</h2>
             <div
@@ -824,6 +816,41 @@ function attributeTypeName(value: LabelAttributeType): string {
                 />
               </label>
             </div>
+            <div
+              v-if="
+                selectedKind === 'label' &&
+                draft.modelMatchingEnabled &&
+                selectedModelMatch
+              "
+              class="label-editor-model-matching-detail"
+              data-model-matching-detail
+            >
+              <div class="label-editor-model-matching-platform">
+                <span>{{
+                  $t("labelManagement.editor.modelMatching.currentLabel")
+                }}</span>
+                <strong>{{ selectedItem.displayName }}</strong>
+              </div>
+              <span class="label-editor-model-matching-arrow" aria-hidden="true"
+                >→</span
+              >
+              <label>
+                <span>{{
+                  $t("labelManagement.editor.modelMatching.modelLabel")
+                }}</span>
+                <a-select
+                  :value="selectedModelMatch.modelLabel"
+                  class="label-editor-model-matching-select"
+                  :options="modelLabelOptions"
+                  allow-clear
+                  show-search
+                  option-filter-prop="label"
+                  placeholder="请选择模型对应标签"
+                  aria-label="请选择模型对应标签"
+                  @change="handleSelectedModelLabelChange"
+                />
+              </label>
+            </div>
           </section>
 
           <section class="label-editor-panel">
@@ -844,11 +871,13 @@ function attributeTypeName(value: LabelAttributeType): string {
                 <span />
                 <span>属性名称</span>
                 <span>属性类型</span>
+                <span>状态</span>
                 <span>操作</span>
               </div>
-              <template
+              <div
                 v-for="attribute in selectedItem.attributes"
                 :key="attribute.id"
+                class="label-editor-attribute-item"
               >
                 <div
                   class="label-editor-attribute-row"
@@ -864,7 +893,7 @@ function attributeTypeName(value: LabelAttributeType): string {
                   >
                     <RightOutlined
                       :class="{
-                        'is-expanded': !collapsedAttributeIds.has(attribute.id),
+                        'is-expanded': expandedAttributeId === attribute.id,
                       }"
                     />
                   </a-button>
@@ -880,6 +909,11 @@ function attributeTypeName(value: LabelAttributeType): string {
                     :options="attributeTypeOptions"
                     @change="handleAttributeTypeChange(attribute, $event)"
                   />
+                  <div class="label-editor-attribute-flags">
+                    <span v-if="attribute.required">{{
+                      $t("labelManagement.detail.property.required")
+                    }}</span>
+                  </div>
                   <div class="label-editor-attribute-actions">
                     <a-button
                       type="text"
@@ -887,14 +921,6 @@ function attributeTypeName(value: LabelAttributeType): string {
                       title="新增同级属性"
                       @click="addSiblingAttribute('attributes', attribute.id)"
                       ><PlusOutlined
-                    /></a-button>
-                    <a-button
-                      v-if="attribute.type === 'enum'"
-                      type="text"
-                      data-add-child-attribute
-                      title="新增枚举项"
-                      @click="addChildAttribute('attributes', attribute.id)"
-                      ><BranchesOutlined
                     /></a-button>
                     <a-button
                       type="text"
@@ -906,7 +932,7 @@ function attributeTypeName(value: LabelAttributeType): string {
                   </div>
                 </div>
                 <div
-                  v-if="!collapsedAttributeIds.has(attribute.id)"
+                  v-if="expandedAttributeId === attribute.id"
                   class="label-editor-attribute-config"
                   :data-attribute-value-config="attribute.type"
                 >
@@ -995,14 +1021,6 @@ function attributeTypeName(value: LabelAttributeType): string {
                       >
                         <PlusOutlined /> 添加枚举项
                       </a-button>
-                      <label>
-                        <span>是否多选</span>
-                        <a-switch
-                          data-enum-multiple
-                          :checked="attribute.optionsMultiple"
-                          @change="handleEnumMultipleChange(attribute, $event)"
-                        />
-                      </label>
                     </div>
                     <div class="label-editor-enum-columns" aria-hidden="true">
                       <span>枚举名称</span>
@@ -1081,17 +1099,21 @@ function attributeTypeName(value: LabelAttributeType): string {
                   </p>
 
                   <div class="label-editor-value-switches">
-                    <label v-if="attribute.type !== 'json'">
-                      <span>是否只读</span>
-                      <a-switch v-model:checked="attribute.readonly" />
-                    </label>
                     <label>
                       <span>是否必填</span>
                       <a-switch v-model:checked="attribute.required" />
                     </label>
+                    <label v-if="attribute.type === 'enum'">
+                      <span>是否多选</span>
+                      <a-switch
+                        data-enum-multiple
+                        :checked="attribute.optionsMultiple"
+                        @change="handleEnumMultipleChange(attribute, $event)"
+                      />
+                    </label>
                   </div>
                 </div>
-              </template>
+              </div>
             </div>
             <a-button
               dashed
@@ -1176,7 +1198,7 @@ function attributeTypeName(value: LabelAttributeType): string {
   min-width: 0;
   flex-direction: column;
   gap: 12px;
-  overflow: auto;
+  overflow: hidden;
   padding: 12px;
   border-right: 1px solid var(--dm-border-2);
   background: var(--dm-bg-layout);
@@ -1189,6 +1211,10 @@ function attributeTypeName(value: LabelAttributeType): string {
   background: var(--dm-bg-container);
 }
 .label-editor-tree-section {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
   padding: 16px;
 }
 .label-editor-group-tabs {
@@ -1237,50 +1263,23 @@ function attributeTypeName(value: LabelAttributeType): string {
   font-size: 12px;
   line-height: 20px;
 }
-.label-editor-tree-heading {
-  display: grid;
-  grid-template-columns: 24px auto minmax(0, 1fr);
-  align-items: center;
-  gap: 2px 8px;
-  margin-bottom: 12px;
-}
-.label-editor-section-toggle {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--dm-text-2);
-  cursor: pointer;
-  place-items: center;
-}
-.label-editor-section-toggle :deep(.anticon),
 .label-editor-attribute-toggle :deep(.anticon) {
   transition: transform 0.18s ease;
 }
-.label-editor-section-toggle :deep(.anticon.is-expanded),
 .label-editor-attribute-toggle :deep(.anticon.is-expanded) {
   transform: rotate(90deg);
 }
-.label-editor-tree-heading strong {
-  font-size: 15px;
-  line-height: 24px;
-}
-.label-editor-tree-heading span {
-  grid-column: 2 / -1;
-  color: var(--dm-text-3);
-  font-size: 12px;
-  line-height: 20px;
-}
 .label-editor-tree-list {
   display: flex;
+  min-height: 0;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 6px;
+  overflow-y: auto;
 }
 .label-editor-tree-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
   align-items: center;
   min-height: 42px;
   gap: 8px;
@@ -1309,6 +1308,16 @@ function attributeTypeName(value: LabelAttributeType): string {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.label-editor-match-status {
+  padding: 1px 6px;
+  border: 1px solid var(--dm-primary-border);
+  border-radius: 3px;
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
 .label-editor-color-mark {
   font-size: 20px;
 }
@@ -1316,52 +1325,33 @@ function attributeTypeName(value: LabelAttributeType): string {
   display: flex;
 }
 .label-editor-sidebar .label-editor-row-actions .ant-btn,
-.label-editor-sidebar .label-editor-new-row .ant-btn,
-.label-editor-model-matching-row .ant-btn {
+.label-editor-sidebar .label-editor-new-row .ant-btn {
   width: 32px;
   height: 32px;
   padding: 0;
 }
 .label-editor-sidebar .label-editor-row-actions .ant-btn,
-.label-editor-sidebar .label-editor-new-row .ant-btn:not(.ant-btn-primary),
-.label-editor-model-matching-row .ant-btn {
+.label-editor-sidebar .label-editor-new-row .ant-btn:not(.ant-btn-primary) {
   color: var(--dm-text);
 }
 .label-editor-sidebar .label-editor-row-actions .ant-btn:hover,
 .label-editor-sidebar
   .label-editor-new-row
-  .ant-btn:not(.ant-btn-primary):hover,
-.label-editor-model-matching-row .ant-btn:hover {
+  .ant-btn:not(.ant-btn-primary):hover {
   color: var(--dm-text);
   background: var(--dm-fill-2);
 }
-/* 添加按钮保留主题蓝色；未填写名称时仍禁用，以透明度区分可操作状态。 */
-.label-editor-sidebar .label-editor-new-row .ant-btn-primary[disabled] {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary);
-  color: var(--dm-text-bg);
+/* 确认按钮与取消按钮共用文字按钮背景，仅用绿色区分确认动作。 */
+.label-editor-sidebar .label-editor-new-row .ant-btn.label-editor-confirm-add,
+.label-editor-sidebar
+  .label-editor-new-row
+  .ant-btn.label-editor-confirm-add:hover {
+  color: var(--dm-success);
+}
+.label-editor-sidebar
+  .label-editor-new-row
+  .label-editor-confirm-add[disabled] {
   opacity: 0.45;
-}
-.label-editor-tree-attribute {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: 38px;
-  padding: 6px 8px;
-  color: var(--dm-text-2);
-  font-size: 13px;
-}
-.label-editor-tree-attribute :deep(.anticon) {
-  transition: transform 0.18s ease;
-}
-.label-editor-tree-attribute :deep(.anticon.is-expanded) {
-  transform: rotate(90deg);
-}
-.label-editor-tree-option {
-  margin-left: 70px;
-  padding: 6px 8px;
-  color: var(--dm-text-3);
-  font-size: 13px;
 }
 .label-editor-add-button {
   min-height: 36px;
@@ -1372,70 +1362,33 @@ function attributeTypeName(value: LabelAttributeType): string {
   padding: 16px;
 }
 .label-editor-model-matching-heading {
-  display: grid;
-  grid-template-columns: 24px auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 2px 8px;
+  justify-content: space-between;
+  gap: 16px;
+}
+.label-editor-model-matching-heading > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
 }
 .label-editor-model-matching-heading strong {
   font-size: 15px;
   line-height: 24px;
 }
-.label-editor-model-matching-heading > span {
-  grid-column: 2 / 4;
-  grid-row: 2;
+.label-editor-model-matching-heading span {
   color: var(--dm-text-3);
   font-size: 12px;
   line-height: 20px;
 }
 .label-editor-model-matching-heading :deep(.ant-switch) {
-  grid-column: 4;
-  grid-row: 1 / 3;
-}
-.label-editor-model-matching-columns {
-  display: grid;
-  grid-template-columns: minmax(78px, 0.9fr) 24px minmax(140px, 1.5fr) 32px;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 0 8px;
-  color: var(--dm-text-3);
-  font-size: 12px;
-}
-.label-editor-model-matching-columns span:first-child {
-  grid-column: 1;
-}
-.label-editor-model-matching-columns span:nth-child(2) {
-  grid-column: 2;
-  text-align: center;
-}
-.label-editor-model-matching-columns span:nth-child(3) {
-  grid-column: 3;
-}
-.label-editor-model-matching-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-.label-editor-model-matching-row {
-  display: grid;
-  grid-template-columns: minmax(78px, 0.9fr) 24px minmax(140px, 1.5fr) 32px;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 7px 8px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 4px;
-  background: var(--dm-fill-4);
-}
-.label-editor-model-matching-label {
-  overflow: hidden;
-  color: var(--dm-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .label-editor-model-matching-arrow {
+  display: grid;
+  height: 32px;
+  place-items: center;
   color: var(--dm-primary);
   text-align: center;
 }
@@ -1444,7 +1397,7 @@ function attributeTypeName(value: LabelAttributeType): string {
 }
 .label-editor-new-row {
   display: grid;
-  grid-template-columns: 34px minmax(90px, 1fr) 96px 32px 32px;
+  grid-template-columns: 34px minmax(0, 1fr) 32px 32px;
   gap: 8px;
   align-items: center;
   margin-top: 12px;
@@ -1459,9 +1412,6 @@ function attributeTypeName(value: LabelAttributeType): string {
   border: 1px solid var(--dm-border-2);
   border-radius: 4px;
 }
-.label-editor-new-row :deep(.ant-select) {
-  width: 100%;
-}
 .label-editor-detail {
   display: flex;
   min-width: 0;
@@ -1475,37 +1425,6 @@ function attributeTypeName(value: LabelAttributeType): string {
   min-height: 0;
   flex: 1 1 auto;
   place-items: center;
-}
-.label-editor-context-bar {
-  position: sticky;
-  top: -12px;
-  z-index: 2;
-  display: flex;
-  width: 100%;
-  max-width: 1440px;
-  min-height: 52px;
-  align-items: center;
-  gap: 8px;
-  margin: 0 auto 12px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--dm-border-2);
-  background: var(--dm-bg-container);
-}
-.label-editor-context-mark {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  border: 2px solid;
-  border-radius: 4px;
-}
-.label-editor-context-kind,
-.label-editor-context-divider {
-  color: var(--dm-text-3);
-  font-size: 13px;
-}
-.label-editor-context-bar strong {
-  color: var(--dm-text);
-  font-size: 15px;
 }
 .label-editor-panel {
   --editor-basic-field-width: calc((100% - 72px) / 4);
@@ -1550,6 +1469,45 @@ function attributeTypeName(value: LabelAttributeType): string {
 .label-editor-basic-grid :deep(.ant-select) {
   width: 100%;
 }
+.label-editor-model-matching-detail {
+  display: grid;
+  /* 两个参数列与基本信息等宽，末尾保留列间距及颜色控件的宽度。 */
+  grid-template-columns:
+    minmax(0, calc((100% - 86px) / 2)) 24px
+    minmax(0, calc((100% - 86px) / 2));
+  width: calc(50% + 50px);
+  max-width: 100%;
+  align-items: end;
+  gap: 0;
+  margin-top: 20px;
+  padding: 16px 0;
+  border-radius: 4px;
+  background: var(--dm-fill-4);
+  box-shadow: inset 0 0 0 1px var(--dm-border-2);
+}
+.label-editor-model-matching-platform,
+.label-editor-model-matching-detail label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.label-editor-model-matching-platform span,
+.label-editor-model-matching-detail label > span {
+  color: var(--dm-text-3);
+  font-size: 12px;
+}
+.label-editor-model-matching-platform {
+  padding-left: 16px;
+}
+.label-editor-model-matching-platform strong {
+  overflow: hidden;
+  color: var(--dm-text);
+  font-size: 14px;
+  line-height: 32px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .label-editor-color {
   width: 38px;
   height: 34px;
@@ -1563,9 +1521,17 @@ function attributeTypeName(value: LabelAttributeType): string {
   gap: 10px;
   margin-bottom: 12px;
 }
+.label-editor-attribute-item {
+  overflow: hidden;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 4px;
+  background: var(--dm-bg-container);
+}
 .label-editor-attribute-columns {
   display: grid;
-  grid-template-columns: 28px minmax(220px, calc((100% - 72px) / 3)) 130px auto;
+  grid-template-columns:
+    28px minmax(220px, calc((100% - 72px) / 3)) 130px minmax(90px, auto)
+    auto;
   align-items: center;
   gap: 10px;
   padding: 0 0 2px;
@@ -1577,15 +1543,32 @@ function attributeTypeName(value: LabelAttributeType): string {
 }
 .label-editor-attribute-row {
   display: grid;
-  grid-template-columns: 28px minmax(220px, calc((100% - 72px) / 3)) 130px auto;
+  grid-template-columns:
+    28px minmax(220px, calc((100% - 72px) / 3)) 130px minmax(90px, auto)
+    auto;
   align-items: center;
   gap: 10px;
+  min-height: 52px;
+  padding: 9px 12px;
+}
+.label-editor-attribute-flags {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  gap: 6px;
+}
+.label-editor-attribute-flags span {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--dm-fill-3);
+  color: var(--dm-text-2);
+  font-size: 12px;
+  line-height: 20px;
 }
 .label-editor-attribute-config {
-  margin-left: 38px;
+  margin: 0;
   padding: 14px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 6px;
+  border-top: 1px solid var(--dm-border-2);
   background: var(--dm-fill-4);
 }
 .label-editor-value-grid {
@@ -1616,7 +1599,6 @@ function attributeTypeName(value: LabelAttributeType): string {
   gap: 16px;
   margin-bottom: 12px;
 }
-.label-editor-enum-toolbar label,
 .label-editor-value-switches label {
   display: flex;
   align-items: center;
@@ -1750,18 +1732,17 @@ function attributeTypeName(value: LabelAttributeType): string {
   .label-editor-new-row.is-global {
     grid-template-columns: 1fr;
   }
-  .label-editor-model-matching-row {
-    grid-template-columns: 1fr 24px 32px;
+  .label-editor-model-matching-detail {
+    grid-template-columns: 1fr;
+    width: 100%;
+    gap: 12px;
+    padding: 16px;
   }
-  .label-editor-model-matching-label {
-    grid-column: 1;
+  .label-editor-model-matching-platform {
+    padding-left: 0;
   }
   .label-editor-model-matching-arrow {
-    grid-column: 2;
-  }
-  .label-editor-model-matching-select {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    display: none;
   }
   .label-editor-attribute-add {
     width: 100%;
