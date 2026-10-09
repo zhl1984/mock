@@ -269,7 +269,7 @@ watch(
 }
 
 .mfp-form {
-  width: 33.333%;
+  width: min(66.66%, 720px);
 }
 
 .mfp-form :deep(.ant-form-item) {

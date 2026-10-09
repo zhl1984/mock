@@ -245,7 +245,7 @@ onMounted(() => {
   padding: 24px;
 }
 .atf-form {
-  width: 33.333%;
+  width: min(66.66%, 720px);
 }
 .atf-footer {
   display: flex;

@@ -447,7 +447,7 @@ watch(
 
 .cdp-body {
   box-sizing: border-box;
-  width: 33.333%;
+  width: min(66.66%, 720px);
   flex: 1;
   padding: 20px;
 }
@@ -465,7 +465,8 @@ watch(
   flex: 0 0 auto;
   justify-content: flex-start;
   gap: 8px;
-  padding: 0 20px 20px;
+  padding: 20px;
+  border-top: 1px solid var(--dm-border-2);
 }
 
 .cdp-footer :deep(.ant-btn) {

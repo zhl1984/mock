@@ -317,7 +317,7 @@ onMounted(() => void loadEditor());
 }
 
 .re-form {
-  width: 33.333%;
+  width: min(66.66%, 720px);
 }
 
 .re-form :deep(.ant-form-item-label > label) {
