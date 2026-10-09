@@ -16,6 +16,7 @@ import {
 
 import AnnotationCanvas from "./components/AnnotationCanvas.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
+import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import {
   IMAGE_ANNOTATION_SAMPLES,
   createInitialImageAnnotationComments,
@@ -85,6 +86,9 @@ const canGoNext = computed(
 );
 const currentSampleProgressText = computed(
   () => `${currentSampleIndex.value + 1} / ${IMAGE_ANNOTATION_SAMPLES.length}`,
+);
+const selectedResult = computed(() =>
+  results.value.find((result) => result.id === selectedResultId.value),
 );
 
 /** 记录一次可撤销变更；新编辑发生后，原恢复队列不再有效。 */
@@ -467,17 +471,24 @@ function handleToolDragStart(
           </button>
         </template>
       </aside>
-      <AnnotationCanvas
-        :tool="activeTool"
-        :results="results"
-        :selected-result-id="selectedResultId"
-        :result-panel-open="isResultPanelOpen"
-        @create="handleCreateResult"
-        @select="handleResultSelect"
-        @tool-drop="activeTool = $event"
-        @group-visibility-change="handleGroupVisibilityChange"
-        @update-result="handleResultUpdate"
-      />
+      <div class="iaw-stage-column">
+        <AnnotationCanvas
+          :tool="activeTool"
+          :results="results"
+          :selected-result-id="selectedResultId"
+          :result-panel-open="isResultPanelOpen"
+          @create="handleCreateResult"
+          @select="handleResultSelect"
+          @tool-drop="activeTool = $event"
+          @group-visibility-change="handleGroupVisibilityChange"
+          @update-result="handleResultUpdate"
+        />
+        <AnnotationTimeline
+          :key="currentSample.id"
+          :selected-result="selectedResult"
+          :result-panel-open="isResultPanelOpen"
+        />
+      </div>
       <AnnotationResultPanel
         ref="resultPanel"
         :results="results"
@@ -873,6 +884,13 @@ function handleToolDragStart(
   flex: 1;
   gap: 10px;
 }
+.iaw-stage-column {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
 .iaw-tools {
   box-sizing: border-box;
   display: flex;
@@ -1050,6 +1068,68 @@ function handleToolDragStart(
   border-color: var(--dm-border-2);
   background: var(--dm-bg-layout);
   box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+}
+.image-annotation-workbench--light :deep(.annotation-timeline) {
+  border-color: var(--dm-border-2);
+  background: var(--dm-bg-container);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  color: var(--iaw-light-text-secondary);
+}
+.image-annotation-workbench--light :deep(.atl-toolbar) {
+  border-color: var(--dm-border-2);
+}
+.image-annotation-workbench--light :deep(.atl-navigation .ant-btn) {
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+  color: var(--iaw-light-text-secondary);
+}
+.image-annotation-workbench--light
+  :deep(.atl-navigation .ant-btn:hover:not(:disabled)) {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+}
+.image-annotation-workbench--light :deep(.atl-navigation .ant-btn:disabled),
+.image-annotation-workbench--light :deep(.atl-frame-total) {
+  color: var(--iaw-light-text-disabled);
+}
+.image-annotation-workbench--light :deep(.atl-frame-input) {
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+}
+.image-annotation-workbench--light
+  :deep(.atl-frame-input .ant-input-number-input) {
+  color: var(--iaw-light-text-primary);
+}
+.image-annotation-workbench--light :deep(.atl-labels) {
+  border-color: var(--dm-border-2);
+}
+.image-annotation-workbench--light :deep(.atl-labels label),
+.image-annotation-workbench--light :deep(.atl-ruler) {
+  background: var(--dm-fill-4);
+}
+.image-annotation-workbench--light :deep(.atl-title),
+.image-annotation-workbench--light :deep(.atl-labels label) {
+  color: var(--iaw-light-text-primary);
+}
+.image-annotation-workbench--light :deep(.atl-labels span),
+.image-annotation-workbench--light :deep(.atl-ruler button) {
+  color: var(--iaw-light-text-muted);
+}
+.image-annotation-workbench--light :deep(.atl-ruler button),
+.image-annotation-workbench--light :deep(.atl-object-track button) {
+  border-color: var(--dm-border-2);
+}
+.image-annotation-workbench--light :deep(.atl-object-track) {
+  background: var(--dm-bg-container);
+}
+.image-annotation-workbench--light :deep(.atl-ruler .atl-frame--active),
+.image-annotation-workbench--light
+  :deep(.atl-object-track .atl-track-cell--active) {
+  background: rgb(22 119 255 / 8%);
+}
+.image-annotation-workbench--light :deep(.atl-progress-line) {
+  background: rgb(22 119 255 / 35%);
 }
 .image-annotation-workbench--light :deep(.ac-label-select .ant-select-selector),
 .image-annotation-workbench--light :deep(.ac-zoom-controls button) {

@@ -109,6 +109,7 @@ async function handleSubmit(): Promise<void> {
   <FormShell
     :open="open"
     :width="980"
+    :hide-header="props.standalone"
     :wrap-class-name="
       props.standalone ? 'form-modal scenario-create-form-modal' : 'form-modal'
     "
@@ -208,13 +209,31 @@ async function handleSubmit(): Promise<void> {
     </a-form>
     <template #footer
       ><a-button
-        v-if="!isReadonly"
+        v-if="props.standalone && !isReadonly"
+        type="primary"
+        :loading="submitting"
+        @click="handleSubmit"
+        >{{ $t("common.confirmAction") }}</a-button
+      ><a-button
+        v-if="props.standalone || !isReadonly"
         :disabled="submitting"
         @click="emit('update:open', false)"
-        >{{ $t("scenarioConfig.modal.actions.cancel") }}</a-button
-      ><a-button type="primary" :loading="submitting" @click="handleSubmit">{{
-        $t(isReadonly ? "scenarioConfig.modal.actions.close" : submitText)
-      }}</a-button></template
+        >{{
+          $t(
+            props.standalone
+              ? "common.cancel"
+              : "scenarioConfig.modal.actions.cancel",
+          )
+        }}</a-button
+      ><a-button
+        v-if="!props.standalone"
+        type="primary"
+        :loading="submitting"
+        @click="handleSubmit"
+        >{{
+          $t(isReadonly ? "scenarioConfig.modal.actions.close" : submitText)
+        }}</a-button
+      ></template
     >
   </FormShell>
 </template>
@@ -225,6 +244,11 @@ async function handleSubmit(): Promise<void> {
   margin-bottom: 14px;
   border: 1px solid var(--dm-border-2);
   border-radius: 12px;
+}
+
+.scenario-create-form-modal .form-shell-page__footer :deep(.ant-btn) {
+  width: 92px;
+  height: 38px;
 }
 .scm-section h3 {
   margin: 0 0 16px;

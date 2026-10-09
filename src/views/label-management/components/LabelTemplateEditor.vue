@@ -1108,8 +1108,8 @@ function attributeTypeName(value: LabelAttributeType): string {
     </div>
 
     <footer class="label-editor-footer" data-editor-footer>
+      <a-button type="primary" @click="save"><span>确认</span></a-button>
       <a-button @click="emit('close')"><span>取消</span></a-button>
-      <a-button type="primary" @click="save"><span>保存</span></a-button>
     </footer>
   </div>
 </template>
@@ -1697,11 +1697,9 @@ function attributeTypeName(value: LabelAttributeType): string {
   background: var(--dm-bg-container);
 }
 .label-editor-footer :deep(.ant-btn) {
-  min-width: 76px;
-  height: 38px;
-}
-.label-editor-footer :deep(.ant-btn-primary) {
+  width: 92px;
   min-width: 92px;
+  height: 38px;
 }
 @media (width <= 900px) {
   .label-editor-header {

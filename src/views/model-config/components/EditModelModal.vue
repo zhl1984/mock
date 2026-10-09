@@ -467,20 +467,33 @@ function handleCancel(): void {
       </div>
     </a-form>
     <template #footer>
+      <a-button v-if="!page" size="large" @click="handleCancel">{{
+        t(page ? "common.cancel" : "modelConfig.connectModal.cancel")
+      }}</a-button>
       <a-button
-        v-if="!(props.readonly && page)"
-        size="large"
-        @click="handleCancel"
-        >{{ t("modelConfig.connectModal.cancel") }}</a-button
-      >
-      <a-button
-        v-if="!props.readonly"
+        v-if="!page && !props.readonly"
         type="primary"
         size="large"
         :loading="props.submitting"
         :disabled="props.submitting"
         @click="handleSubmit"
         >{{ t("modelConfig.editModal.save") }}</a-button
+      >
+      <a-button
+        v-if="page && !props.readonly"
+        type="primary"
+        size="large"
+        :loading="props.submitting"
+        :disabled="props.submitting"
+        @click="handleSubmit"
+        >{{ t("common.confirmAction") }}</a-button
+      >
+      <a-button
+        v-if="page"
+        size="large"
+        :disabled="props.submitting"
+        @click="handleCancel"
+        >{{ t("common.cancel") }}</a-button
       >
     </template>
   </component>

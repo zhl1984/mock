@@ -3,11 +3,18 @@ withDefaults(
   defineProps<{
     open: boolean;
     standalone?: boolean;
+    hideHeader?: boolean;
     width?: number | string;
     wrapClassName?: string;
     mask?: boolean;
   }>(),
-  { standalone: false, width: 720, wrapClassName: "form-modal", mask: true },
+  {
+    standalone: false,
+    hideHeader: false,
+    width: 720,
+    wrapClassName: "form-modal",
+    mask: true,
+  },
 );
 </script>
 
@@ -18,7 +25,9 @@ withDefaults(
     :class="wrapClassName"
     v-bind="$attrs"
   >
-    <div class="form-shell-page__header"><slot name="title" /></div>
+    <div v-if="!hideHeader" class="form-shell-page__header">
+      <slot name="title" />
+    </div>
     <div class="form-shell-page__body"><slot /></div>
     <div v-if="$slots.footer" class="form-shell-page__footer">
       <slot name="footer" />

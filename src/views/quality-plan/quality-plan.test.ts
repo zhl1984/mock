@@ -400,7 +400,7 @@ describe("quality plan modal", () => {
   it("新建页面使用工作流节点表格替换质检层级卡片", () => {
     const container = mountModal("create", null, true);
     expect(container.querySelector(".modal-stub")).toBeNull();
-    expect(container.textContent).toContain("新建方案");
+    expect(container.textContent).not.toContain("新建方案");
     expect(container.textContent).toContain("节点名称");
     expect(container.textContent).toContain("抽样比例");
     expect(container.textContent).toContain("数据流转");
@@ -419,6 +419,9 @@ describe("quality plan modal", () => {
     expect(container.textContent).not.toContain("质检方案描述");
     expect(container.querySelector(".afp-actions")?.textContent).toContain(
       "取消",
+    );
+    expect(container.querySelector(".afp-actions")?.textContent).toContain(
+      "确认",
     );
   });
 

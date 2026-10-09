@@ -146,11 +146,11 @@ describe("operator workbench", () => {
     expect(page.textContent).toContain("城市点云项目");
   });
 
-  it("可参与项目仅展示信息且不提供进入项目抽屉", () => {
+  it("可参与项目展示无点击功能的进入项目按钮且不提供项目抽屉", () => {
     const page = mountPage();
 
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
-    expect(page.textContent).not.toContain("进入项目");
+    expect(button(page, "进入项目")).toBeTruthy();
     expect(page.querySelector("[data-project-drawer]")).toBeNull();
     expect(page.querySelector(".ant-drawer")).toBeNull();
   });

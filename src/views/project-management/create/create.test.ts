@@ -142,14 +142,14 @@ describe("新建项目二级页面", () => {
   it("校验失败保留页面并阻止完成", async () => {
     validate.mockRejectedValueOnce(new Error("必填"));
     const page = mountPage();
-    button(page, "创建项目").click();
+    button(page, "确认").click();
     await flush();
     expect(push).not.toHaveBeenCalled();
   });
 
   it("所有区域校验通过后返回列表", async () => {
     const page = mountPage();
-    button(page, "创建项目").click();
+    button(page, "确认").click();
     await flush();
     expect(validate).toHaveBeenCalledTimes(6);
     expect(push).toHaveBeenCalledWith({ name: "project-management" });

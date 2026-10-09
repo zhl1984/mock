@@ -47,7 +47,7 @@ let draftLevelSequence = 0;
 const isReadonly = computed(() => props.mode === "view");
 const isWorkflowPage = computed(() => props.page === true);
 const formModel = ref<QualityPlanInput>(createDefaultFormModel());
-// 表单页壳使用统一的新增、查看与编辑标题图标。
+// 页面模式仍用于控制只读状态和底部操作，不再渲染重复标题头。
 const pageMode = computed(() =>
   props.mode === "view" ? "read" : props.mode === "edit" ? "update" : "create",
 );
@@ -291,7 +291,7 @@ async function handleSubmit() {
     @update:open="emit('update:open', $event)"
   >
     <a-spin :spinning="detailLoading">
-      <div class="quality-plan-modal-description m-b-16">
+      <div v-if="!page" class="quality-plan-modal-description m-b-16">
         {{ $t("qualityPlan.modal.description") }}
       </div>
       <a-form
@@ -584,21 +584,34 @@ async function handleSubmit() {
     </a-spin>
 
     <template #footer>
-      <a-button v-if="!isReadonly" :disabled="submitting" @click="handleCancel">
-        {{ $t("qualityPlan.actions.cancel") }}
-      </a-button>
       <a-button
-        v-if="!isReadonly || !page"
+        v-if="page && !isReadonly"
         type="primary"
         :loading="submitting"
         :disabled="detailLoading"
-        @click="isReadonly ? handleCancel() : handleSubmit()"
+        @click="handleSubmit"
       >
-        {{
-          isReadonly
-            ? $t(page ? "common.backToList" : "qualityPlan.actions.close")
-            : submitText
-        }}
+        {{ $t("common.confirmAction") }}
+      </a-button>
+      <a-button v-if="!isReadonly" :disabled="submitting" @click="handleCancel">
+        {{ $t(page ? "common.cancel" : "qualityPlan.actions.cancel") }}
+      </a-button>
+      <a-button
+        v-if="!page"
+        type="primary"
+        :loading="submitting"
+        :disabled="detailLoading"
+        @click="handleSubmit"
+      >
+        {{ $t(submitText) }}
+      </a-button>
+      <a-button
+        v-if="isReadonly && !page"
+        type="primary"
+        :disabled="detailLoading"
+        @click="handleCancel"
+      >
+        {{ $t("qualityPlan.actions.close") }}
       </a-button>
     </template>
   </component>

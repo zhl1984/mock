@@ -689,7 +689,7 @@ describe("model dialog modes", () => {
     await flushUi();
 
     const saveButton = [...document.body.querySelectorAll("button")].find(
-      (button) => button.textContent?.includes("保存修改"),
+      (button) => button.textContent?.replace(/\s/g, "").includes("确认"),
     );
     saveButton?.click();
     await flushUi();
@@ -726,7 +726,7 @@ describe("model dialog modes", () => {
     await flushUi();
 
     const saveButton = [...document.body.querySelectorAll("button")].find(
-      (button) => button.textContent?.includes("保存修改"),
+      (button) => button.textContent?.replace(/\s/g, "").includes("确认"),
     );
     expect(saveButton).not.toBeUndefined();
     saveButton?.click();
@@ -783,7 +783,7 @@ describe("model dialog modes", () => {
     };
     const findSubmitButton = () =>
       [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
-        (button) => button.textContent?.includes("确认接入"),
+        (button) => button.textContent?.replace(/\s/g, "").includes("确认接入"),
       );
 
     await fillRequiredFields();

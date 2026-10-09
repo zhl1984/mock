@@ -21,20 +21,20 @@
 
 ### 路由与模式
 
-| 模式 | 路由 | 路由名称 | 标题 |
-| --- | --- | --- | --- |
-| 新增 | `/merchant-management/create` | `merchant-management-create` | 新增商户 |
-| 编辑 | `/merchant-management/:id/edit` | `merchant-management-edit` | 编辑商户 |
-| 查看 | `/merchant-management/:id` | `merchant-management-detail` | 查看商户 |
+| 模式 | 路由                            | 路由名称                     | 标题     |
+| ---- | ------------------------------- | ---------------------------- | -------- |
+| 新增 | `/merchant-management/create`   | `merchant-management-create` | 新增商户 |
+| 编辑 | `/merchant-management/:id/edit` | `merchant-management-edit`   | 编辑商户 |
+| 查看 | `/merchant-management/:id`      | `merchant-management-detail` | 查看商户 |
 
 三条路由均使用主布局、要求登录、不生成侧边菜单项，沿用列表页权限键 `merchant-management`。
 
 ### 页面结构
 
 - 面包屑：商户列表 > 新增商户 / 编辑商户 / 查看商户；左侧菜单保持高亮商户列表入口。
-- 内容卡片占满页面剩余高度并内部滚动；卡片头部为组织结构图标、模式标题与副标题（复用 `DmAppFormHeader`，图标经插槽指定）。
+- 内容卡片占满页面剩余高度并内部滚动；内容区不重复展示组织结构图标、模式标题与副标题，页面层级仅由面包屑表达。
 - 表单区宽度 `min(720px, 100%)`，垂直布局；表单项间距 `20px`，标签与控件间距 `5px`，标签字号 `13px` 使用次要正文色，控件高度 `38px`。
-- 底部操作条固定展示：高 `65px`、顶部 `1px` 边框分隔、容器背景色；按钮左对齐，间距 `8px`。新增为"取消 + 新增商户"，编辑为"取消 + 保存"，查看仅"关闭"；主操作按钮 loading 防重复提交。
+- 底部操作条固定展示：高 `65px`、顶部 `1px` 边框分隔、容器背景色；按钮左对齐，间距 `8px`。新增和编辑统一为左侧“确认”、右侧“取消”，两者尺寸一致；查看态仅保留“取消”；主操作按钮 loading 防重复提交。
 
 ### 字段与展示
 

@@ -89,11 +89,8 @@ defineOptions({ name: "AppFormPageShell" });
 }
 
 .afp-actions :deep(.ant-btn) {
-  min-width: 76px;
-  height: 38px;
-}
-
-.afp-actions :deep(.ant-btn-primary) {
+  width: 92px;
   min-width: 92px;
+  height: 38px;
 }
 </style>

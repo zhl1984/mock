@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import DmAppFormPageShell from "./FormPageShell.vue";
-import DmAppFormHeader from "./FormHeader.vue";
 
 // 与弹窗共用表单及事件，页面模式只替换展示容器。
 defineOptions({ inheritAttrs: false });
@@ -15,20 +15,14 @@ defineProps<{
   hideActions?: boolean;
 }>();
 defineEmits<{ cancel: []; ok: [] }>();
+const { t } = useI18n();
 </script>
 
 <template>
   <DmAppFormPageShell>
-    <DmAppFormHeader :mode="mode ?? 'create'">
-      <template #title>{{ title }}</template>
-      <template v-if="subtitle" #subtitle>{{ subtitle }}</template>
-    </DmAppFormHeader>
     <slot />
     <template v-if="!hideActions" #actions>
       <slot name="footer">
-        <a-button :disabled="confirmLoading" @click="$emit('cancel')">
-          {{ cancelText }}
-        </a-button>
         <a-button
           v-if="mode !== 'read'"
           type="primary"
@@ -36,7 +30,10 @@ defineEmits<{ cancel: []; ok: [] }>();
           :disabled="confirmLoading || okButtonProps?.disabled"
           @click="$emit('ok')"
         >
-          {{ okText }}
+          {{ t("common.confirmAction") }}
+        </a-button>
+        <a-button :disabled="confirmLoading" @click="$emit('cancel')">
+          {{ t("common.cancel") }}
         </a-button>
       </slot>
     </template>
