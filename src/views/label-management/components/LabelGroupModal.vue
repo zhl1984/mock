@@ -213,6 +213,7 @@ watch(
       :rules="rules"
       :wrapper-col="{ span: 24 }"
       layout="vertical"
+      size="middle"
     >
       <a-form-item
         :label="t('labelManagement.createGroup.fields.name')"

@@ -87,6 +87,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
     :rules="rules"
     layout="vertical"
     :disabled="mode === 'view'"
+    size="middle"
   >
     <div class="pbi-row">
       <a-form-item

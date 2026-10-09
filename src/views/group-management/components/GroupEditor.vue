@@ -181,6 +181,7 @@ onMounted(() => void loadEditor());
           layout="vertical"
           :model="form"
           :rules="rules"
+          size="middle"
         >
           <a-form-item
             class="ge-name-item"
@@ -193,7 +194,7 @@ onMounted(() => void loadEditor());
               v-model:value="form.name"
               :maxlength="100"
               :placeholder="t('groupManagement.editor.placeholders.name')"
-              size="large"
+              size="middle"
               @input="handleNameInput"
             />
           </a-form-item>
@@ -258,7 +259,7 @@ onMounted(() => void loadEditor());
   flex: 0 0 auto;
   gap: 12px;
   padding: 20px;
-  border-top: 1px solid var(--dm-border-secondary);
+  border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
 

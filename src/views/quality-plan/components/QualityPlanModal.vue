@@ -231,6 +231,7 @@ async function handleSubmit() {
         layout="vertical"
         :disabled="isReadonly"
         :scroll-to-first-error="true"
+        size="middle"
       >
         <a-row :gutter="16">
           <a-col :span="24">

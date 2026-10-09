@@ -195,6 +195,7 @@ onMounted(() => void loadEditor());
           layout="vertical"
           :model="form"
           :rules="rules"
+          size="middle"
         >
           <a-form-item
             class="re-field"
@@ -207,7 +208,7 @@ onMounted(() => void loadEditor());
               v-model:value="form.name"
               :maxlength="100"
               :placeholder="t('roleManagement.editor.placeholders.name')"
-              size="large"
+              size="middle"
               @input="handleNameInput"
             />
           </a-form-item>

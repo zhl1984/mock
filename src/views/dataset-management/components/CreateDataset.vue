@@ -351,6 +351,7 @@ watch(
         :rules="rules"
         :wrapper-col="{ span: 24 }"
         layout="vertical"
+        size="middle"
       >
         <a-form-item
           :label="t('datasetManagement.create.fields.name')"
@@ -359,7 +360,7 @@ watch(
             v-model:value="formModel.name"
             :maxlength="50"
             :placeholder="t('datasetManagement.create.placeholders.name')"
-            size="large"
+            size="middle"
         /></a-form-item>
         <a-form-item
           :label="t('datasetManagement.create.fields.type')"
@@ -369,7 +370,7 @@ watch(
             :loading="loadingOptions"
             :options="typeOptions"
             :placeholder="t('datasetManagement.create.placeholders.type')"
-            size="large"
+            size="middle"
         /></a-form-item>
         <a-form-item
           :label="t('datasetManagement.create.fields.file')"
@@ -419,7 +420,7 @@ watch(
             :placeholder="
               t('datasetManagement.create.placeholders.description')
             "
-            size="large"
+            size="middle"
         /></a-form-item>
       </a-form>
     </div>

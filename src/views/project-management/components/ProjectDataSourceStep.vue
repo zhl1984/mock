@@ -193,6 +193,7 @@ onBeforeUnmount(() => {
     :rules="rules"
     layout="vertical"
     :disabled="mode === 'view'"
+    size="middle"
   >
     <template v-if="showData">
       <a-alert

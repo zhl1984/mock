@@ -108,7 +108,7 @@ function handleClearMembers(): void {
           v-model:value="keyword"
           allow-clear
           :placeholder="t('groupManagement.editor.placeholders.member')"
-          size="large"
+          size="middle"
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>

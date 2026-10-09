@@ -202,6 +202,7 @@ onBeforeUnmount(() => {
     :rules="rules"
     layout="vertical"
     :disabled="mode === 'view'"
+    size="middle"
   >
     <a-alert
       v-if="optionsError"

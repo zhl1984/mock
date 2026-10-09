@@ -147,6 +147,7 @@ onMounted(() => {
             :model="form"
             class="atf-form"
             layout="vertical"
+            size="middle"
             ><a-form-item
               name="name"
               :label="t('developmentConfig.annotationType.createModal.name')"
@@ -161,7 +162,7 @@ onMounted(() => {
               ><a-input
                 v-model:value="form.name"
                 :disabled="submitting"
-                size="large" /></a-form-item
+                size="middle" /></a-form-item
             ><a-form-item
               name="designer"
               :label="
@@ -179,7 +180,7 @@ onMounted(() => {
                 v-model:value="form.designer"
                 :options="designerOptions"
                 :disabled="submitting"
-                size="large"
+                size="middle"
                 @change="form.dataType = undefined" /></a-form-item
             ><a-form-item
               name="dataType"
@@ -198,7 +199,7 @@ onMounted(() => {
                 v-model:value="form.dataType"
                 :options="dataTypeOptions"
                 :disabled="!form.designer || submitting"
-                size="large" /></a-form-item
+                size="middle" /></a-form-item
             ><a-form-item
               :label="
                 t(

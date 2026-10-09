@@ -207,7 +207,12 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
         <div class="rcm-content">
           <div class="rcm-top-grid">
             <a-card class="rcm-basic-card" :bordered="false">
-              <a-form ref="formRef" :model="form" layout="vertical">
+              <a-form
+                ref="formRef"
+                :model="form"
+                layout="vertical"
+                size="middle"
+              >
                 <a-form-item
                   :label="t('ruleCenter.modal.fields.name')"
                   name="ruleName"

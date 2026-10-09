@@ -165,13 +165,13 @@ defineExpose({ submit });
 
 <template>
   <div class="edit-model-form">
-    <a-form :model="form" layout="vertical" class="edit-form">
+    <a-form :model="form" layout="vertical" class="edit-form" size="middle">
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
         class="form-half"
         required
       >
-        <a-input :value="form.name" size="large" disabled />
+        <a-input :value="form.name" size="middle" disabled />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.protocol')"
@@ -179,7 +179,7 @@ defineExpose({ submit });
         required
       >
         <a-select
-          size="large"
+          size="middle"
           disabled
           :value="t('modelConfig.connectModal.protocolValue')"
           :options="[
@@ -205,7 +205,7 @@ defineExpose({ submit });
         class="form-full"
         required
       >
-        <a-input :value="form.endpoint" size="large" disabled />
+        <a-input :value="form.endpoint" size="middle" disabled />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
@@ -213,7 +213,7 @@ defineExpose({ submit });
       >
         <a-input-password
           v-model:value="form.apiKey"
-          size="large"
+          size="middle"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
         />
@@ -258,13 +258,13 @@ defineExpose({ submit });
           <div class="label-row">
             <a-input
               v-model:value="label.code"
-              size="large"
+              size="middle"
               :disabled="props.readonly || label.locked"
               :placeholder="t('modelConfig.connectModal.labelCode')"
             />
             <a-input
               v-model:value="label.related"
-              size="large"
+              size="middle"
               :disabled="props.readonly || label.locked"
               readonly
               :placeholder="t('modelConfig.connectModal.relatedLabel')"
@@ -288,7 +288,10 @@ defineExpose({ submit });
               <DeleteOutlined />
             </a-button>
           </div>
-          <div v-if="expandedLabelIndex === index && !props.readonly" class="label-tree-panel">
+          <div
+            v-if="expandedLabelIndex === index && !props.readonly"
+            class="label-tree-panel"
+          >
             <a-spin :spinning="labelTreeLoading">
               <a-tree
                 :tree-data="labelTreeData"

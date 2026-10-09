@@ -142,7 +142,13 @@ defineExpose({ submit });
 
 <template>
   <div class="connect-model-form">
-    <a-form ref="formRef" :model="form" layout="vertical" class="connect-form">
+    <a-form
+      ref="formRef"
+      :model="form"
+      layout="vertical"
+      class="connect-form"
+      size="middle"
+    >
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
         name="name"
@@ -155,14 +161,14 @@ defineExpose({ submit });
         class="form-half"
         ><a-input
           v-model:value="form.name"
-          size="large"
+          size="middle"
           :placeholder="t('modelConfig.connectModal.namePlaceholder')"
       /></a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.protocol')"
         class="form-half"
         ><a-select
-          size="large"
+          size="middle"
           disabled
           :value="t('modelConfig.connectModal.protocolValue')"
           :options="[
@@ -192,7 +198,7 @@ defineExpose({ submit });
         class="form-full"
         ><a-input
           v-model:value="form.endpoint"
-          size="large"
+          size="middle"
           :placeholder="t('modelConfig.connectModal.endpointPlaceholder')"
       /></a-form-item>
       <a-form-item
@@ -200,7 +206,7 @@ defineExpose({ submit });
         class="form-full"
         ><a-input-password
           v-model:value="form.apiKey"
-          size="large"
+          size="middle"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
       /></a-form-item>
@@ -240,11 +246,11 @@ defineExpose({ submit });
           <div class="label-row">
             <a-input
               v-model:value="label.code"
-              size="large"
+              size="middle"
               :placeholder="t('modelConfig.connectModal.labelCode')"
             /><a-input
               v-model:value="label.related"
-              size="large"
+              size="middle"
               readonly
               :placeholder="t('modelConfig.connectModal.relatedLabel')"
             /><a-button
