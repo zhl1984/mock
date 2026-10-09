@@ -634,7 +634,7 @@ build-candidate-management:
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - when: never
 
@@ -660,7 +660,7 @@ deploy-candidate-dev-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - when: never
   environment:
@@ -688,7 +688,7 @@ deploy-candidate-test-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - when: never
   environment:
