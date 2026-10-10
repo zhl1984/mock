@@ -12,7 +12,7 @@ import ProjectProgressChart from "@/views/project-overview/components/ProjectPro
 import ProjectStatusChart from "@/views/project-overview/components/ProjectStatusChart.vue";
 import type { ProjectOverviewChartItem } from "@/views/project-overview/types";
 
-const PERIODS: ProjectOverviewPeriod[] = ["7d", "30d", "3m", "6m", "1y"];
+const PERIODS: ProjectOverviewPeriod[] = ["today", "7d", "30d"];
 
 const { t } = useI18n();
 const statisticPeriod = ref<ProjectOverviewPeriod>("7d");

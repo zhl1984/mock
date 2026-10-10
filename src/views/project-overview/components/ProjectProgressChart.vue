@@ -30,13 +30,13 @@ const chartOption = computed<EChartsOption>(() => {
     tooltip: {
       renderMode: "richText",
       axisPointer: { type: "shadow" },
-      // 没有百分比时显示缺失占位，不按柱高自行计算比例。
+      // 进度提示只展示数量，百分比留给状态分布图例。
       formatter: (params) => {
         const items = Array.isArray(params) ? params : [params];
         const item = items[0];
         const bucket = item ? props.items[item.dataIndex] : undefined;
         return bucket
-          ? `${bucket.label}: ${formatThousands(bucket.count, 0)} (${bucket.percentage ?? DEFAULT_EMPTY_TEXT})`
+          ? `${bucket.label}: ${formatThousands(bucket.count, 0)}`
           : DEFAULT_EMPTY_TEXT;
       },
     },

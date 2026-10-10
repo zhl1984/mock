@@ -1,5 +1,5 @@
-/** 项目总览周期。与数据总览选项一致，接口接入后再映射后端枚举。 */
-export type ProjectOverviewPeriod = "7d" | "30d" | "3m" | "6m" | "1y";
+/** 项目总览周期。接口接入后再映射后端枚举。 */
+export type ProjectOverviewPeriod = "today" | "7d" | "30d";
 
 /** 页面查询参数。当前静态数据不按周期变化，签名留给后续接口。 */
 export interface ProjectOverviewQuery {
