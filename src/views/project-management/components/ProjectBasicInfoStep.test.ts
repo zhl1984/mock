@@ -97,7 +97,9 @@ describe("项目基础信息", () => {
     expect(container.textContent).toContain(
       "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
     );
-    expect(container.querySelectorAll(".project-type-card")).toHaveLength(8);
+    expect(container.querySelectorAll(".project-type-card")).toHaveLength(6);
+    expect(container.textContent).not.toContain("2D图像v2");
+    expect(container.textContent).not.toContain("2D图像连续帧V2");
     expect(
       container
         .querySelector(".project-type-options-panel")

@@ -36,18 +36,6 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
         description: "支持逐帧目标检测、分割与一致性标注，常用于连续图像场景",
       },
       {
-        value: "image-2d-v2",
-        label: "2D图像v2",
-        description:
-          "支持矩形框、立体框、多边形、线段、点等标注，支持 OCR 识别",
-      },
-      {
-        value: "image-sequence-2d-v2",
-        label: "2D图像连续帧V2",
-        description:
-          "支持矩形框、立体框、多边形、线段、点等标注，满足逐帧标注需求",
-      },
-      {
         value: "video-object-tracking",
         label: "视频识别追踪",
         description: "适用视频数据的目标检测与追踪，支持目标在多帧中的持续标注",
