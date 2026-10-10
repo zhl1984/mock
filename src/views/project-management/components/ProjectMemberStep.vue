@@ -274,6 +274,7 @@ void loadMembers();
   margin-bottom: 10px;
   color: var(--dm-text-2);
   font-size: 13px;
+  font-weight: 600;
 }
 .pmc-member-picker {
   min-height: 152px;

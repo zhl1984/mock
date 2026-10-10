@@ -30,6 +30,9 @@ const currentFrame = ref(1);
 const autoLoad = ref(true);
 const playing = ref(false);
 const timelineZoom = ref(1);
+const keyframeKeys = ref<string[]>([]);
+const insertedFrameKeys = ref<string[]>([]);
+const stackFrames = ref(false);
 let playTimer: number | undefined;
 
 const frames = computed(() =>
@@ -42,6 +45,21 @@ const trackLabel = computed(() => {
   const result = props.selectedResult;
   return result ? `${result.label}${result.order}` : "请选择一个对象";
 });
+const selectedFrameKey = computed(() =>
+  props.selectedResult
+    ? `${props.selectedResult.id}:${currentFrame.value}`
+    : undefined,
+);
+const currentFrameIsKeyframe = computed(() =>
+  selectedFrameKey.value
+    ? keyframeKeys.value.includes(selectedFrameKey.value)
+    : false,
+);
+const currentFrameIsInserted = computed(() =>
+  selectedFrameKey.value
+    ? insertedFrameKeys.value.includes(selectedFrameKey.value)
+    : false,
+);
 
 /** 停止帧播放并释放定时器，避免组件卸载后继续写入状态。 */
 function stopPlaying(): void {
@@ -77,6 +95,27 @@ function replay(): void {
   stopPlaying();
   moveToFrame(1);
   togglePlaying();
+}
+
+/** 切换当前对象在当前帧的关键帧标记，仅维护原型页面内状态。 */
+function toggleKeyframe(): void {
+  const frameKey = selectedFrameKey.value;
+  if (!frameKey) return;
+  keyframeKeys.value = currentFrameIsKeyframe.value
+    ? keyframeKeys.value.filter((key) => key !== frameKey)
+    : [...keyframeKeys.value, frameKey];
+}
+
+/** 记录当前对象的插帧操作，重复点击保持该帧为已插帧状态。 */
+function insertCurrentFrame(): void {
+  const frameKey = selectedFrameKey.value;
+  if (!frameKey || currentFrameIsInserted.value) return;
+  insertedFrameKeys.value = [...insertedFrameKeys.value, frameKey];
+}
+
+/** 切换叠帧查看状态；原型阶段不改变画布数据。 */
+function toggleStackFrames(): void {
+  stackFrames.value = !stackFrames.value;
 }
 
 /** 在时间轴上滚动滚轮调整横向刻度密度，不传递到页面滚动。 */
@@ -160,7 +199,34 @@ onBeforeUnmount(stopPlaying);
           <FastForwardOutlined />
         </a-button>
       </div>
-      <span />
+      <div class="atl-actions" aria-label="帧编辑控制">
+        <a-button
+          size="small"
+          :disabled="!selectedResult"
+          :class="{ 'atl-action--active': currentFrameIsKeyframe }"
+          :aria-pressed="currentFrameIsKeyframe"
+          @click="toggleKeyframe"
+        >
+          <span>关键帧</span>
+        </a-button>
+        <a-button
+          size="small"
+          :disabled="!selectedResult"
+          :class="{ 'atl-action--active': currentFrameIsInserted }"
+          :aria-pressed="currentFrameIsInserted"
+          @click="insertCurrentFrame"
+        >
+          <span>插帧</span>
+        </a-button>
+        <a-button
+          size="small"
+          :class="{ 'atl-action--active': stackFrames }"
+          :aria-pressed="stackFrames"
+          @click="toggleStackFrames"
+        >
+          <span>叠帧</span>
+        </a-button>
+      </div>
     </div>
 
     <div class="atl-body">
@@ -248,7 +314,8 @@ onBeforeUnmount(stopPlaying);
 }
 .atl-title,
 .atl-auto-load,
-.atl-navigation {
+.atl-navigation,
+.atl-actions {
   display: flex;
   align-items: center;
 }
@@ -263,6 +330,29 @@ onBeforeUnmount(stopPlaying);
 }
 .atl-navigation {
   gap: 5px;
+}
+.atl-actions {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.atl-actions :deep(.ant-btn) {
+  min-width: 54px;
+  padding: 0 8px;
+  border-color: #30445f;
+  background: #121f32;
+  color: #b9c9da;
+}
+.atl-actions :deep(.ant-btn:hover:not(:disabled)) {
+  border-color: #00c7a8;
+  color: #45e7ca;
+}
+.atl-actions :deep(.ant-btn:disabled) {
+  color: #50637a;
+}
+.atl-actions :deep(.atl-action--active) {
+  border-color: #00c7a8;
+  background: rgb(0 201 170 / 14%);
+  color: #45e7ca;
 }
 .atl-navigation :deep(.ant-btn) {
   width: 28px;

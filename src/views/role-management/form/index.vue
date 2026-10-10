@@ -372,6 +372,11 @@ watch(
   height: 100%;
 }
 
+.role-form-page :deep(.ant-tabs-nav) {
+  width: 400px;
+  max-width: 100%;
+}
+
 /* 功能权限树：一级功能分组与二级页面菜单均使用标准树节点。 */
 .rfp-permissions {
   display: flex;

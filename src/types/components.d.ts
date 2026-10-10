@@ -59,6 +59,7 @@ declare module 'vue' {
     ATextarea: typeof import('ant-design-vue/es')['Textarea']
     ATooltip: typeof import('ant-design-vue/es')['Tooltip']
     ATree: typeof import('ant-design-vue/es')['Tree']
+    ATreeSelect: typeof import('ant-design-vue/es')['TreeSelect']
     AUpload: typeof import('ant-design-vue/es')['Upload']
     Charts: typeof import('./../components/Charts/index.vue')['default']
     ColumnManager: typeof import('./../components/Table/ColumnManager.vue')['default']

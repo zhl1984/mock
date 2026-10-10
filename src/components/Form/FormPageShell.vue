@@ -63,6 +63,12 @@ defineOptions({ name: "AppFormPageShell" });
 .afp-card :deep(.app-form-page-form .ant-form-item-label > label) {
   color: var(--dm-text-2);
   font-size: 0.13rem;
+  font-weight: 600;
+}
+
+.afp-card :deep(.app-form-page-form .ant-form-item-control-input-content) {
+  width: min(400px, 100%);
+  max-width: 400px;
 }
 
 .afp-card :deep(.app-form-page-form .ant-input),

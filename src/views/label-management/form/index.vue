@@ -171,6 +171,7 @@ watch(
 .label-template-form-grid dt {
   margin-bottom: 8px;
   color: var(--dm-text-3);
+  font-weight: 600;
 }
 
 .label-template-form-grid dd {

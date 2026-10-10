@@ -1083,6 +1083,25 @@ function handleToolDragStart(
   background: var(--dm-bg-container);
   color: var(--iaw-light-text-secondary);
 }
+.image-annotation-workbench--light :deep(.atl-actions .ant-btn) {
+  border-color: var(--dm-border);
+  background: var(--dm-bg-container);
+  color: var(--iaw-light-text-secondary);
+}
+.image-annotation-workbench--light
+  :deep(.atl-actions .ant-btn:hover:not(:disabled)) {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+}
+.image-annotation-workbench--light :deep(.atl-actions .ant-btn:disabled) {
+  color: var(--iaw-light-text-disabled);
+}
+.image-annotation-workbench--light :deep(.atl-actions .atl-action--active) {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+}
 .image-annotation-workbench--light
   :deep(.atl-navigation .ant-btn:hover:not(:disabled)) {
   border-color: var(--dm-primary);

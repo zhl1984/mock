@@ -311,6 +311,8 @@ function getEnumOptions(id?: string | number) {
 
 <style scoped lang="less">
 .rule-condition-panel {
+  box-sizing: border-box;
+  width: min(400px, 100%);
   min-height: 240px;
   padding: 20px;
   border: 1px solid var(--dm-primary-border);

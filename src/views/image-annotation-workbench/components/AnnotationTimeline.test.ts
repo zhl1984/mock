@@ -70,4 +70,27 @@ describe("AnnotationTimeline", () => {
 
     expect(track?.style.width).toBe("110%");
   });
+
+  it("展示关键帧、插帧和叠帧按钮并维护页面内状态", async () => {
+    const container = mountTimeline();
+    const actionButtons = [
+      ...container.querySelectorAll<HTMLButtonElement>(".atl-actions .ant-btn"),
+    ];
+    expect(actionButtons.map((button) => button.textContent?.trim())).toEqual([
+      "关键帧",
+      "插帧",
+      "叠帧",
+    ]);
+
+    actionButtons[0]?.click();
+    actionButtons[1]?.click();
+    actionButtons[2]?.click();
+    await nextTick();
+
+    expect(
+      actionButtons.every(
+        (button) => button.getAttribute("aria-pressed") === "true",
+      ),
+    ).toBe(true);
+  });
 });

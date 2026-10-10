@@ -66,17 +66,18 @@ function toggleDesigner(value: string): void {
 <style scoped>
 .designer-card-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  width: min(100%, 520px);
+  grid-template-columns: repeat(auto-fill, 200px);
+  gap: 0;
+  width: 100%;
+  max-width: 800px;
 }
 .designer-card {
   display: flex;
   box-sizing: border-box;
   position: relative;
-  width: 100%;
+  width: 188px;
   height: 148px;
-  min-width: 0;
+  min-width: 188px;
   align-items: center;
   justify-content: center;
   padding: 18px;
@@ -127,5 +128,16 @@ function toggleDesigner(value: string): void {
   overflow: visible;
   text-align: center;
   white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+  .designer-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .designer-card {
+    width: 100%;
+    min-width: 0;
+  }
 }
 </style>

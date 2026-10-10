@@ -345,7 +345,7 @@ function handleCancel(): void {
             message: t('modelConfig.connectModal.requiredDesigners'),
           },
         ]"
-        class="form-full"
+        class="form-full designer-form-item"
       >
         <ModelDesignerCards
           :model-value="form.designers"
@@ -573,6 +573,20 @@ function handleCancel(): void {
 }
 .form-full {
   grid-column: 1 / -1;
+}
+.edit-form.app-form-page-form .form-half {
+  grid-column: 1 / -1;
+  width: min(400px, 100%);
+  max-width: 400px;
+}
+.edit-form.app-form-page-form {
+  width: min(800px, 100%);
+}
+.edit-form.app-form-page-form
+  .designer-form-item
+  :deep(.ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: 800px;
 }
 .iteration-grid {
   display: flex;
