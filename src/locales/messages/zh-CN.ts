@@ -328,7 +328,18 @@
       building: "建设中",
     },
     editor: {
+      tabs: {
+        custom: "自定义标签",
+        global: "全局标签",
+        model: "模型标签",
+      },
+      labelGroup: "标签组",
+      addAttribute: "新增属性",
       modelMatching: {
+        title: "匹配模型标签",
+        description: "对模型预标注提供标签对应关系",
+        selectHint: "选择自定义标签，配置对应的模型输出标签",
+        disabledHint: "开启并通过授权校验后，可配置标签对应关系",
         matched: "已匹配",
         currentLabel: "当前标签",
         modelLabel: "模型标签",
