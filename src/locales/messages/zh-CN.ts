@@ -1192,6 +1192,7 @@
       roleManagement: "角色权限",
       sceneDashboard: "场景看板",
       executiveDashboard: "数据总览",
+      executiveProjectOverview: "项目总览",
       merchantManagement: "商户列表",
     },
     pages: {
@@ -1951,6 +1952,42 @@
       capabilityEntered: "已进入{title}能力介绍",
       sceneComingSoon: "{title}场景暂未开通",
       sceneEntered: "已进入{title}场景",
+    },
+  },
+  projectOverview: {
+    title: "项目总览",
+    badge: "项目经理",
+    subtitle: "整体项目状态和进度统计",
+    statusTitle: "项目状态分布",
+    progressTitle: "进度分布",
+    total: "项目总数",
+    filters: {
+      ariaLabel: "项目总览筛选",
+      period: "统计周期",
+      refresh: "刷新",
+      periods: {
+        "7d": "近 7 天",
+        "30d": "近 30 天",
+        "3m": "近 3 个月",
+        "6m": "近 6 个月",
+        "1y": "近 1 年",
+      },
+    },
+    status: {
+      NOT_STARTED: "待启动",
+      IN_PROGRESS: "进行中",
+      PAUSED: "已暂停",
+      COMPLETED: "已完成",
+      CLOSED: "已关闭",
+    },
+    progress: {
+      RISK: "风险项目",
+      OVERDUE: "超期项目",
+      DUE_SOON: "即将到期项目",
+      STALE: "长期未收敛项目",
+    },
+    feedback: {
+      loadFailed: "项目总览加载失败，请刷新重试。",
     },
   },
   executiveDashboard: {

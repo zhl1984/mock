@@ -1,5 +1,6 @@
 import http from "./http";
 
+import { mockUsersMeMenuTree } from "@/api/member-menu.mock";
 import type { MemberRoleCodeValue } from "@/constants/member";
 import type { ApiResponse } from "@/types/api";
 
@@ -136,12 +137,23 @@ export async function changeOwnPasswordApi(
   }
 }
 
-/** 获取当前登录用户的完整资料。 */
+/**
+ * 获取当前登录用户的完整资料。
+ * 用户字段仍使用 /users/me 的真实响应；menuTree 暂时套用设计分支 mock，补齐数据总览子菜单。
+ */
 export async function getMemberInfoApi(): Promise<MemberInfo> {
   const response = await http.get<ApiResponse<MemberInfo>>(AUTH_API.info, {
     skipError: true,
   });
-  return response.data.data;
+  const member = response.data.data;
+  // 资料缺失时保持原返回，避免 mock 把空响应补成菜单。
+  if (!member) {
+    return member;
+  }
+  return {
+    ...member,
+    menuTree: mockUsersMeMenuTree(member.menuTree),
+  };
 }
 
 /** 退出当前登录会话。 */
