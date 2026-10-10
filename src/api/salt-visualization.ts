@@ -139,7 +139,7 @@ export async function getSaltVisualizationApi(
   projectCode: string,
 ): Promise<SaltVisualization | null> {
   // TODO 后端：确认固定投影、选样快照、覆盖半径和实时推送协议后替换此分支。
-  if (!import.meta.env.DEV) return null;
+  // if (!import.meta.env.DEV) return null;
   const categories = MEDICAL_CATEGORIES.map((item) => ({ ...item }));
   const points = createPoints(projectCode, categories);
   return {
@@ -154,7 +154,7 @@ export async function getSaltVisualizationApi(
 export async function getSaltIterationsApi(
   projectCode: string,
 ): Promise<ProjectIteration[]> {
-  if (!import.meta.env.DEV) return getProjectIterationsApi(projectCode);
+  // if (!import.meta.env.DEV) return getProjectIterationsApi(projectCode);
   // 概览仍沿用原学习记录页的十轮指标，不与四轮向量示例混算。
   const accuracy = [63, 66, 78, 82, 88, 93, 95, 95, 95, 95];
   const manual = [5, 4, 3, 4, 4, 5, 4, 2, 2, 1];

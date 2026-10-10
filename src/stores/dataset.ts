@@ -82,7 +82,7 @@ export const useDatasetStore = defineStore("dataset", () => {
     }
 
     if (
-      import.meta.env.DEV &&
+      // import.meta.env.DEV &&
       window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
     ) {
       datasets.value = LOCAL_DESIGN_DATASETS;

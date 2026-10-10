@@ -118,7 +118,7 @@ export const useUserStore = defineStore("user", () => {
     if (initializationPromise) return initializationPromise;
 
     if (
-      import.meta.env.DEV &&
+      // import.meta.env.DEV &&
       window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
     ) {
       setLocalDesignAdmin();
@@ -152,7 +152,7 @@ export const useUserStore = defineStore("user", () => {
   }
 
   function setLocalDesignAdmin(): boolean {
-    if (!import.meta.env.DEV) return false;
+    // if (!import.meta.env.DEV) return false;
     const member = createLocalDesignAdmin();
     user.value = normalizeMemberInfo(member);
     menus.value = getEffectiveMenuTree(member);

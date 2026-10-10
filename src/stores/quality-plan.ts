@@ -36,7 +36,7 @@ export const useQualityPlanStore = defineStore("quality-plan", () => {
     if (loadingPromise) return loadingPromise;
 
     if (
-      import.meta.env.DEV &&
+      // import.meta.env.DEV &&
       window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
     ) {
       qualityPlans.value = LOCAL_DESIGN_QUALITY_PLANS;

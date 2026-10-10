@@ -32,7 +32,8 @@ import {
 
 const { t } = useI18n();
 const router = useRouter();
-const tableMode = import.meta.env.DEV ? "client" : "service";
+// const tableMode = import.meta.env.DEV ? "client" : "service";
+const tableMode = "client";
 
 const loading = ref(false);
 const keyword = ref("");
@@ -311,11 +312,11 @@ function getIterationStatus(enabled: boolean) {
 
 /** 按当前搜索与分页条件刷新项目列表。 */
 async function loadProjectList() {
-  if (import.meta.env.DEV) {
-    tableData.value = localProjectMockRows.map((item) => ({ ...item }));
-    pagination.total = tableData.value.length;
-    return;
-  }
+  // if (import.meta.env.DEV) {
+  tableData.value = localProjectMockRows.map((item) => ({ ...item }));
+  pagination.total = tableData.value.length;
+  return;
+  // }
 
   loading.value = true;
   try {
@@ -348,7 +349,7 @@ const displayTableData = computed<ProjectDisplayRow[]>(() =>
   sortRecordsByDeadline(
     tableData.value
       .filter((item) => {
-        if (!import.meta.env.DEV) return true;
+        // if (!import.meta.env.DEV) return true;
         const word = keyword.value.trim().toLowerCase();
         const matchesKeyword =
           !word ||
@@ -395,10 +396,10 @@ function sortRecordsByDeadline<T>(
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
-  if (import.meta.env.DEV) {
-    stats.value = { ...localProjectMockStats };
-    return;
-  }
+  // if (import.meta.env.DEV) {
+  stats.value = { ...localProjectMockStats };
+  return;
+  // }
 
   try {
     stats.value = await getProjectStatisticsApi();
@@ -413,10 +414,10 @@ async function loadProjectStatistics() {
 
 /** 一次查询全部标注类型，已停用类型仍用于历史项目展示。 */
 async function loadAnnotationTypeNames(): Promise<void> {
-  if (import.meta.env.DEV) {
-    annotationTypeNames.value = new Map(localAnnotationTypeNames);
-    return;
-  }
+  // if (import.meta.env.DEV) {
+  annotationTypeNames.value = new Map(localAnnotationTypeNames);
+  return;
+  // }
 
   try {
     const result = await getAnnotationTypePageApi({
@@ -447,7 +448,7 @@ async function initializePage() {
 /** 搜索项目名称并回到第一页。 */
 function handleSearch() {
   pagination.current = 1;
-  if (!import.meta.env.DEV) void loadProjectList();
+  // if (!import.meta.env.DEV) void loadProjectList();
 }
 
 /** 将项目名称或项目 ID 复制到剪贴板。 */
@@ -498,9 +499,9 @@ function handleTableFilter(payload: DmTableQuery) {
   pagination.pageSize = nextPageSize;
   if (import.meta.env.DEV) return;
   // 仅排序时不重新请求，避免覆盖当前页展示排序。
-  if (filterChanged || pageChanged) {
-    void loadProjectList();
-  }
+  // if (filterChanged || pageChanged) {
+  //   void loadProjectList();
+  // }
 }
 /** 进入独立新建页，返回列表时重新加载项目数据与统计。 */
 function handleCreateProject() {
@@ -558,12 +559,12 @@ function handleDeleteProject(record: ProjectListItem) {
     cancelText: t("projectManagement.delete.actions.cancel"),
     async onOk() {
       try {
-        if (import.meta.env.DEV) {
-          deleteProjectLocally(record);
-        } else {
-          await deleteProjectApi(record.projectCode);
-          await initializePage();
-        }
+        // if (import.meta.env.DEV) {
+        deleteProjectLocally(record);
+        // } else {
+        //   await deleteProjectApi(record.projectCode);
+        //   await initializePage();
+        // }
         message.success(t("projectManagement.feedback.deleteSuccess"));
       } catch (error) {
         message.error(

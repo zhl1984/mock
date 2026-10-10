@@ -213,9 +213,10 @@ async function loadDetail() {
   loading.value = true;
   failed.value = false;
   try {
-    detail.value = import.meta.env.DEV
-      ? getLocalProjectDetail(projectCode.value)
-      : await getProjectDetailApi(projectCode.value);
+    // detail.value = import.meta.env.DEV
+    //   ? getLocalProjectDetail(projectCode.value)
+    //   : await getProjectDetailApi(projectCode.value);
+    detail.value = getLocalProjectDetail(projectCode.value);
     if (!detail.value)
       throw new Error(t("projectManagement.feedback.detailFailed"));
   } catch (error) {

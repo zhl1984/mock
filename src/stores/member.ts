@@ -143,7 +143,7 @@ export const useMemberStore = defineStore("member", () => {
     if (loadingPromise) return loadingPromise;
 
     if (
-      import.meta.env.DEV &&
+      // import.meta.env.DEV &&
       window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
     ) {
       const nextTree = buildMemberTree(
