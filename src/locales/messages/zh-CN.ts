@@ -1984,6 +1984,36 @@
       DUE_SOON: "即将到期项目",
       STALE: "长期未收敛项目",
     },
+    work: {
+      title: "工作概览",
+      subtitle: "整体标注与质检样本量统计",
+      annotation: {
+        title: "标注样本",
+        submitted: "标注提交",
+        rework: "返修提交",
+        annotating: "标注中",
+        hints: {
+          submitted: "统计周期内提交的标注样本数",
+          rework: "统计周期内返修后再次提交的样本数",
+          annotating: "仍处于标注流程中的样本数",
+        },
+      },
+      quality: {
+        title: "质检样本",
+        submitted: "质检提交",
+        passed: "质检通过",
+        rechecked: "复检通过",
+        rejected: "质检拒绝",
+        autoPassed: "自动通过",
+        hints: {
+          submitted: "统计周期内提交质检的样本数",
+          passed: "统计周期内质检通过的样本数",
+          rechecked: "统计周期内复检通过的样本数",
+          rejected: "统计周期内质检拒绝的样本数",
+          autoPassed: "统计周期内自动通过的样本数",
+        },
+      },
+    },
     feedback: {
       loadFailed: "项目总览加载失败，请刷新重试。",
     },

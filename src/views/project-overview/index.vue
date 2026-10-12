@@ -8,8 +8,10 @@ import {
   type ProjectOverviewPeriod,
   type ProjectOverviewSnapshot,
 } from "@/api/project-overview";
+import AnnotationSampleChart from "@/views/project-overview/components/AnnotationSampleChart.vue";
 import ProjectProgressChart from "@/views/project-overview/components/ProjectProgressChart.vue";
 import ProjectStatusChart from "@/views/project-overview/components/ProjectStatusChart.vue";
+import QualitySampleChart from "@/views/project-overview/components/QualitySampleChart.vue";
 import type { ProjectOverviewChartItem } from "@/views/project-overview/types";
 
 const PERIODS: ProjectOverviewPeriod[] = ["today", "7d", "30d"];
@@ -153,16 +155,34 @@ onScopeDispose(() => {
     <a-spin :spinning="loading">
       <!-- 首次加载尚无快照时留出高度，避免转圈被压成 0。 -->
       <div v-if="!snapshot" class="po-placeholder" />
-      <section v-else class="po-section">
-        <div class="po-heading">
-          <h2>{{ $t("projectOverview.title") }}</h2>
-          <span>{{ $t("projectOverview.subtitle") }}</span>
-        </div>
-        <div class="po-grid">
-          <ProjectStatusChart class="po-card" :items="statusItems" />
-          <ProjectProgressChart class="po-card" :items="progressItems" />
-        </div>
-      </section>
+      <template v-else>
+        <section class="po-section">
+          <div class="po-heading">
+            <h2>{{ $t("projectOverview.title") }}</h2>
+            <span>{{ $t("projectOverview.subtitle") }}</span>
+          </div>
+          <div class="po-grid">
+            <ProjectStatusChart class="po-card" :items="statusItems" />
+            <ProjectProgressChart class="po-card" :items="progressItems" />
+          </div>
+        </section>
+        <section class="po-section">
+          <div class="po-heading">
+            <h2>{{ $t("projectOverview.work.title") }}</h2>
+            <span>{{ $t("projectOverview.work.subtitle") }}</span>
+          </div>
+          <div class="po-grid">
+            <AnnotationSampleChart
+              class="po-card"
+              :points="snapshot.annotationSamples"
+            />
+            <QualitySampleChart
+              class="po-card"
+              :points="snapshot.qualitySamples"
+            />
+          </div>
+        </section>
+      </template>
     </a-spin>
   </div>
 </template>
