@@ -13,6 +13,10 @@ corepack yarn dev --host 127.0.0.1 --port 5174 --strictPort --open false
 
 SALT 复用仓库已有 Vue 3、Ant Design Vue、Canvas 等依赖，无新增依赖；package.json 与 yarn.lock 已包含在分支基线中。
 
+## 开发指导
+
+接手开发请阅读 [开发指导文档](DEVELOPMENT.md)，包含架构、数据与统计口径、真实接口接入步骤、已知限制和回归清单。
+
 ## 当前功能
 
 - 固定种子生成 3000 个样本、5 类空间分布，R0–R5 累计选样数为 4/24/44/64/84/104；颜色按首次选样轮次区分。
