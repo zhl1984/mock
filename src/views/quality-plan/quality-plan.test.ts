@@ -400,6 +400,7 @@ describe("quality plan modal", () => {
     const container = mountModal("create", null, true);
     expect(container.querySelector(".modal-stub")).toBeNull();
     expect(container.textContent).not.toContain("新建方案");
+    expect(container.textContent).toContain("节点配置");
     expect(container.textContent).toContain("节点名称");
     expect(container.textContent).toContain("抽样比例");
     expect(container.textContent).toContain("数据流转");
@@ -416,6 +417,8 @@ describe("quality plan modal", () => {
     expect(container.textContent).not.toContain("随机复审");
     expect(container.textContent).toContain("描述");
     expect(container.textContent).not.toContain("质检方案描述");
+    const pageText = container.textContent ?? "";
+    expect(pageText.indexOf("描述")).toBeLessThan(pageText.indexOf("节点名称"));
     expect(container.querySelector(".afp-actions")?.textContent).toContain(
       "取消",
     );

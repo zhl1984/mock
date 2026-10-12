@@ -278,6 +278,7 @@ async function handleSubmit() {
       <a-form
         v-if="!detailLoading"
         ref="formRef"
+        class="quality-plan-form"
         :class="{ 'app-form-page-form': page }"
         :model="formModel"
         layout="vertical"
@@ -307,6 +308,26 @@ async function handleSubmit() {
           </a-col>
         </a-row>
 
+        <a-row :gutter="16">
+          <a-col :span="24">
+            <a-form-item
+              :label="$t('qualityPlan.form.description')"
+              name="description"
+            >
+              <a-textarea
+                v-model:value="formModel.description"
+                :disabled="isReadonly"
+                :maxlength="200"
+                :rows="2"
+                :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <div v-if="isWorkflowPage" class="quality-plan-workflow-title">
+          {{ $t("qualityPlan.workflow.title") }}
+        </div>
         <div v-if="isWorkflowPage" class="quality-plan-workflow m-b-16">
           <div class="quality-plan-workflow-header">
             <div>{{ $t("qualityPlan.workflow.nodeName") }}</div>
@@ -393,23 +414,6 @@ async function handleSubmit() {
             {{ $t("qualityPlan.actions.addWorkflowNode") }}
           </a-button>
         </div>
-
-        <a-row :gutter="16">
-          <a-col :span="24">
-            <a-form-item
-              :label="$t('qualityPlan.form.description')"
-              name="description"
-            >
-              <a-textarea
-                v-model:value="formModel.description"
-                :disabled="isReadonly"
-                :maxlength="200"
-                :rows="2"
-                :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
-              />
-            </a-form-item>
-          </a-col>
-        </a-row>
 
         <div
           v-if="!isWorkflowPage"
@@ -609,11 +613,24 @@ async function handleSubmit() {
   line-height: 1.5;
 }
 
+.quality-plan-form.app-form-page-form {
+  width: min(816px, 100%);
+}
+
+.quality-plan-workflow-title {
+  margin-bottom: 5px;
+  color: var(--dm-text-2);
+  font-size: 0.13rem;
+  font-weight: 600;
+}
+
 .quality-plan-level-card :deep(.ant-card-head-title) {
   color: var(--dm-text);
 }
 
 .quality-plan-workflow {
+  width: min(816px, 100%);
+  max-width: 816px;
   border: 1px solid var(--dm-border);
   border-radius: 6px;
   overflow: hidden;

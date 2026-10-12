@@ -68,6 +68,13 @@ withDefaults(
   overflow-y: auto;
   padding: 24px;
 }
+.form-shell-page__body :deep(.ant-form-item-label > label) {
+  font-weight: 600;
+}
+.form-shell-page__body :deep(.ant-form-item-control-input-content) {
+  width: min(400px, 100%);
+  max-width: 400px;
+}
 .form-shell-page__footer {
   display: flex;
   justify-content: flex-end;

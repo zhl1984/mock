@@ -1560,6 +1560,7 @@ function save(): void {
   min-width: 0;
   flex-direction: column;
   gap: 8px;
+  font-weight: 600;
 }
 .label-editor-basic-grid b {
   color: #ff4d4f;
@@ -1685,6 +1686,7 @@ function save(): void {
   gap: 6px;
   color: var(--dm-text-2);
   font-size: 12px;
+  font-weight: 600;
 }
 .label-editor-value-grid :deep(.ant-input-number),
 .label-editor-value-grid :deep(.ant-picker),
@@ -1704,6 +1706,7 @@ function save(): void {
   gap: 8px;
   color: var(--dm-text-2);
   font-size: 13px;
+  font-weight: 600;
 }
 .label-editor-enum-columns,
 .label-editor-attribute-option {

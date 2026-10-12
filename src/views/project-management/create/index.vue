@@ -209,7 +209,7 @@ async function handleCreate(): Promise<void> {
   width: 100%;
 }
 .project-create-page {
-  --project-control-width: 40%;
+  --project-control-width: 400px;
 }
 .pc-sections {
   display: flex;

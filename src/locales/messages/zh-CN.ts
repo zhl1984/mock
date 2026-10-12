@@ -661,6 +661,7 @@
       placeholders: {
         name: "例如：实性模糊结节分级约束",
         type: "请选择规则类型",
+        label: "请选择标签",
         description: "说明该规则的检查目标、适用范围或处理要求",
       },
       validation: { name: "请输入规则名称" },
@@ -1315,6 +1316,7 @@
       assignmentMode: "分配方式",
     },
     workflow: {
+      title: "节点配置",
       nodeName: "节点名称",
       sampleRate: "抽样比例",
       dataFlow: "数据流转",

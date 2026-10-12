@@ -338,16 +338,18 @@ watch(
               <div class="rfp-hint">
                 {{ t("roleManagement.createPage.permissionHint") }}
               </div>
-              <a-tree
-                class="rfp-tree"
-                checkable
-                block-node
-                :checked-keys="treeCheckedKeys"
-                :default-expanded-keys="expandedKeys"
-                :selectable="false"
-                :tree-data="permissionTreeData"
-                @check="handlePermissionCheck"
-              />
+              <div class="rfp-tree-shell">
+                <a-tree
+                  class="rfp-tree"
+                  checkable
+                  block-node
+                  :checked-keys="treeCheckedKeys"
+                  :default-expanded-keys="expandedKeys"
+                  :selectable="false"
+                  :tree-data="permissionTreeData"
+                  @check="handlePermissionCheck"
+                />
+              </div>
             </div>
             <div v-else class="rfp-data-empty">
               {{ t("roleManagement.createPage.dataPlaceholder") }}
@@ -372,6 +374,11 @@ watch(
   height: 100%;
 }
 
+.role-form-page :deep(.ant-tabs-nav) {
+  width: 400px;
+  max-width: 100%;
+}
+
 /* 功能权限树：一级功能分组与二级页面菜单均使用标准树节点。 */
 .rfp-permissions {
   display: flex;
@@ -384,11 +391,30 @@ watch(
   color: var(--dm-text-3);
 }
 
+.rfp-tree-shell {
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .rfp-tree {
+  width: 100%;
+  max-width: 100%;
   background: transparent;
 }
 
+.rfp-tree :deep(.ant-tree-list),
+.rfp-tree :deep(.ant-tree-list-holder),
+.rfp-tree :deep(.ant-tree-list-holder-inner) {
+  width: 100%;
+  max-width: 100%;
+}
+
 .rfp-tree :deep(.ant-tree-treenode) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   min-height: 32px;
   align-items: center;
 }

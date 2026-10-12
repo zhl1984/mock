@@ -167,6 +167,7 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-weight: 600;
 }
 .pis-help-icon {
   color: var(--dm-text-3);

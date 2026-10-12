@@ -224,6 +224,24 @@ vi.mock("ant-design-vue/es", async () => {
     Spin: passthrough("ASpin"),
     Tag: passthrough("ATag"),
     Textarea: input("ATextareaStub", "textarea"),
+    TreeSelect: defineComponent({
+      name: "ATreeSelectStub",
+      props: { disabled: Boolean, value: { type: null, default: undefined } },
+      emits: ["update:value"],
+      setup(props, { emit }) {
+        return () =>
+          h(
+            "button",
+            {
+              "data-select-label": "2",
+              disabled: props.disabled,
+              onClick: () => emit("update:value", 2),
+              type: "button",
+            },
+            "新标签",
+          );
+      },
+    }),
     Tree: defineComponent({
       name: "ATreeStub",
       props: { disabled: Boolean },
@@ -486,6 +504,7 @@ describe("rule modal behavior", () => {
     expect(text.indexOf("规则名称")).toBeLessThan(text.indexOf("规则类型"));
     expect(text.indexOf("规则类型")).toBeLessThan(text.indexOf("选择标签"));
     expect(text.indexOf("选择标签")).toBeLessThan(text.indexOf("规则描述"));
+    expect(container.querySelector(".ACard-stub")).toBeNull();
     expect(
       container.querySelector<HTMLButtonElement>(".modal-ok")?.disabled,
     ).toBe(true);

@@ -425,14 +425,20 @@ watch(
 /* 双栏成员选择器：左候选右已选，翻页控件固定在面板框内底部。 */
 .gfp-pickers {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, 400px);
+  width: fit-content;
+  min-width: 816px;
+  max-width: 100%;
   gap: 16px;
+  overflow-x: auto;
 }
 
 .gfp-panel {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  min-width: 400px;
+  flex: 0 0 400px;
+  width: 400px;
   height: 540px;
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
@@ -513,7 +519,19 @@ watch(
 
 @media (max-width: 960px) {
   .gfp-pickers {
-    grid-template-columns: 1fr;
+    grid-template-columns: 400px;
+    min-width: 400px;
+  }
+}
+
+@media (max-width: 440px) {
+  .gfp-pickers {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .gfp-panel {
+    min-width: 0;
   }
 }
 </style>
