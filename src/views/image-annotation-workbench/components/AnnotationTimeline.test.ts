@@ -57,7 +57,8 @@ describe("AnnotationTimeline", () => {
     const scrollArea =
       container.querySelector<HTMLElement>(".atl-track-scroll");
     const track = container.querySelector<HTMLElement>(".atl-track-area");
-    expect(track?.style.width).toBe("100%");
+    expect(track?.style.width).toBe("320px");
+    expect(track?.style.getPropertyValue("--atl-frame-width")).toBe("20px");
 
     scrollArea?.dispatchEvent(
       new WheelEvent("wheel", {
@@ -68,7 +69,20 @@ describe("AnnotationTimeline", () => {
     );
     await nextTick();
 
-    expect(track?.style.width).toBe("110%");
+    expect(track?.style.width).toBe("352px");
+    expect(track?.style.getPropertyValue("--atl-frame-width")).toBe("22px");
+
+    scrollArea?.dispatchEvent(
+      new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 100,
+      }),
+    );
+    await nextTick();
+
+    expect(track?.style.width).toBe("320px");
+    expect(track?.style.getPropertyValue("--atl-frame-width")).toBe("20px");
   });
 
   it("展示关键帧、插帧和叠帧按钮并维护页面内状态", async () => {
@@ -91,6 +105,42 @@ describe("AnnotationTimeline", () => {
       actionButtons.every(
         (button) => button.getAttribute("aria-pressed") === "true",
       ),
+    ).toBe(true);
+  });
+
+  it("使用蓝白灰状态区分已加载、关键帧对象和插帧对象", async () => {
+    const container = mountTimeline();
+    const keyframeButton = container.querySelector<HTMLButtonElement>(
+      ".atl-actions .ant-btn:nth-child(1)",
+    );
+    const insertButton = container.querySelector<HTMLButtonElement>(
+      ".atl-actions .ant-btn:nth-child(2)",
+    );
+
+    keyframeButton?.click();
+    container.querySelector<HTMLElement>('[aria-label="第 2 帧"]')?.click();
+    insertButton?.click();
+    await nextTick();
+
+    expect(
+      container
+        .querySelector('[aria-label="第 1 帧"]')
+        ?.classList.contains("atl-frame--keyframe"),
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('[aria-label="切换到第 1 帧"]')
+        ?.classList.contains("atl-track-cell--keyframe"),
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('[aria-label="切换到第 2 帧"]')
+        ?.classList.contains("atl-track-cell--inserted"),
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('[aria-label="第 2 帧"]')
+        ?.classList.contains("atl-frame--loaded"),
     ).toBe(true);
   });
 });

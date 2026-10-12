@@ -317,11 +317,11 @@ function getEnumOptions(id?: string | number) {
   padding: 20px;
   border: 1px solid var(--dm-primary-border);
   border-radius: 12px;
-  background: var(--dm-primary-bg);
+  background: var(--dm-bg-container);
 }
 .rcp--then {
   border-color: var(--dm-success-border);
-  background: var(--dm-success-bg);
+  background: var(--dm-bg-container);
 }
 .rcp--invalid {
   border-color: var(--dm-error);
