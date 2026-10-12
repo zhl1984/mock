@@ -360,6 +360,17 @@ export const router: Router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
+      path: "/salt-visualization",
+      name: "salt-visualization",
+      component: () => import("@/views/salt-visualization/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: false,
+        titleKey: "salt.title",
+      },
+    },
+    {
       path: "/tool/dynamic-form",
       name: "embedded-dynamic-form",
       component: () => import("@/views/dynamic-form/index.vue"),

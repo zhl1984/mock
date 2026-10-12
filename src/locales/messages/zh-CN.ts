@@ -1,4 +1,7 @@
-﻿export default {
+import salt from "./salt";
+
+export default {
+  salt,
   app: {
     title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
