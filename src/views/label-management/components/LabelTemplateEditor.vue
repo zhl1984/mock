@@ -580,6 +580,7 @@ function save(): void {
       class="label-editor-group-tabs"
       role="tablist"
       aria-label="标签分组"
+      aria-orientation="vertical"
     >
       <button
         type="button"
@@ -1196,16 +1197,18 @@ function save(): void {
 <style scoped lang="less">
 .label-editor-page {
   --editor-field-width: 286px;
-  display: flex;
-  flex-direction: column;
+  /* 顶部和底部跨列，中间将分组导航与标签、属性编辑区并排展示。 */
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  grid-template-rows: 64px minmax(0, 1fr) 65px;
   height: 100%;
   min-height: 0;
   background: var(--dm-bg-layout);
 }
 .label-editor-header {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  flex: 0 0 64px;
   align-items: center;
   gap: 16px;
   padding: 0 20px;
@@ -1246,11 +1249,13 @@ function save(): void {
   color: var(--dm-primary);
 }
 .label-editor-workspace {
+  grid-column: 2;
+  grid-row: 2;
   display: grid;
-  grid-template-columns: 450px minmax(0, 1fr);
-  flex: 1 1 auto;
+  grid-template-columns: 420px minmax(0, 1fr);
+  min-width: 0;
   min-height: 0;
-  margin: 0 12px 12px;
+  margin: 12px 12px 12px 8px;
   overflow: hidden;
 }
 .label-editor-workspace--model {
@@ -1277,23 +1282,27 @@ function save(): void {
   padding: 24px;
 }
 .label-editor-group-tabs {
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
-  flex: 0 0 48px;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 6px 12px;
-  background: transparent;
+  min-height: 0;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 12px 12px;
+  padding: 12px 6px;
+  overflow-y: auto;
+  background: var(--dm-bg-container);
 }
 .label-editor-group-tabs button {
   display: flex;
-  flex: 0 0 200px;
-  min-height: 36px;
+  flex: 0 0 44px;
+  min-width: 0;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 6px;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 6px;
   border: 0;
   border-radius: 4px;
   color: var(--dm-text-2);
@@ -1721,6 +1730,15 @@ function save(): void {
 .label-editor-attribute-option + .label-editor-attribute-option {
   margin-top: 8px;
 }
+/* 操作列仅宽 32px，清除文字按钮内边距以避免删除图标偏离背景中心。 */
+.label-editor-attribute-option :deep(.ant-btn) {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
 .label-editor-option-indent {
   height: 1px;
 }
@@ -1750,7 +1768,9 @@ function save(): void {
   padding: 0;
 }
 .label-editor-json {
-  flex: 1 1 auto;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
   min-height: 0;
   padding: 24px;
   border: 0;
@@ -1764,8 +1784,9 @@ function save(): void {
     monospace;
 }
 .label-editor-footer {
+  grid-column: 1 / -1;
+  grid-row: 3;
   display: flex;
-  flex: 0 0 65px;
   align-items: center;
   gap: 8px;
   padding: 0 24px;
@@ -1780,9 +1801,8 @@ function save(): void {
   min-width: 92px;
 }
 @media (width <= 900px) {
-  .label-editor-group-tabs button {
-    min-width: 0;
-    flex: 1 1 0;
+  .label-editor-page {
+    grid-template-rows: auto minmax(0, 1fr) 65px;
   }
   .label-editor-header {
     grid-template-columns: 1fr;

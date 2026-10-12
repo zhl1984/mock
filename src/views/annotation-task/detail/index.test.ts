@@ -308,8 +308,19 @@ describe("project annotation task detail", () => {
         ),
       ].map((button) => button.textContent?.trim()),
     ).toEqual(["全部", "已审核", "未审核", "返修审核"]);
-    expect(container.textContent).toContain("已质检");
-    expect(container.textContent).toContain("未质检");
+    const sampleStatuses = [
+      ...container.querySelectorAll(
+        ".project-task-sample-card .project-task-sample-tags .ant-tag:first-child",
+      ),
+    ].map((tag) => tag.textContent?.trim());
+    expect(sampleStatuses).toEqual([
+      "已审核",
+      "已审核",
+      "未审核",
+      "未审核",
+      "未审核",
+      "已审核",
+    ]);
     expect(container.textContent).toContain("问题 3");
     expect(
       container.querySelectorAll(".project-task-sample-card"),

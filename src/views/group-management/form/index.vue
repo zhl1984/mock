@@ -3,7 +3,11 @@ import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
-import { ApartmentOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import {
+  ApartmentOutlined,
+  CloseOutlined,
+  SearchOutlined,
+} from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import {
   createWorkGroupApi,
@@ -82,25 +86,6 @@ const pagedSelectedMembers = computed(() => {
   return selectedMembers.value.slice(start, start + SELECTED_PAGE_SIZE);
 });
 
-/** 当前页成员的选中数量，用于"本页成员"复选框的全选与半选状态。 */
-const currentPageKeys = computed(() =>
-  pagedMembers.value.map((member) => String(member.id)),
-);
-const currentPageSelectedCount = computed(
-  () =>
-    currentPageKeys.value.filter((key) => form.memberIds.includes(key)).length,
-);
-const currentPageAllSelected = computed(
-  () =>
-    currentPageKeys.value.length > 0 &&
-    currentPageSelectedCount.value === currentPageKeys.value.length,
-);
-const currentPageIndeterminate = computed(
-  () =>
-    currentPageSelectedCount.value > 0 &&
-    currentPageSelectedCount.value < currentPageKeys.value.length,
-);
-
 /** 重置表单；编辑模式等待详情回填。 */
 function formReset(): void {
   Object.assign(form, { name: "", memberIds: [] as string[] });
@@ -156,14 +141,20 @@ function toggleMember(memberId: string, checked: boolean): void {
 
 /** 全选或取消全选当前页成员。 */
 function toggleCurrentPage(checked: boolean): void {
+  const currentPageKeys = pagedMembers.value.map((member) => String(member.id));
   form.memberIds = checked
-    ? Array.from(new Set([...form.memberIds, ...currentPageKeys.value]))
-    : form.memberIds.filter((id) => !currentPageKeys.value.includes(id));
+    ? Array.from(new Set([...form.memberIds, ...currentPageKeys]))
+    : form.memberIds.filter((id) => !currentPageKeys.includes(id));
 }
 
 /** 全选全部候选成员。 */
 function selectAllMembers(): void {
   form.memberIds = availableMembers.value.map((member) => String(member.id));
+}
+
+/** 从已选成员集合中移除单个成员，并同步左侧勾选状态。 */
+function removeSelectedMember(memberId: string): void {
+  form.memberIds = form.memberIds.filter((id) => id !== memberId);
 }
 
 /** 清空已选成员。 */
@@ -332,16 +323,6 @@ watch(
                   >
                     <template #prefix> <SearchOutlined /> </template>
                   </a-input>
-                  <a-checkbox
-                    class="gfp-select-all"
-                    :indeterminate="currentPageIndeterminate"
-                    :checked="currentPageAllSelected"
-                    :disabled="currentPageKeys.length === 0"
-                    @change="(e) => toggleCurrentPage(e.target.checked)"
-                    >{{
-                      t("groupManagement.createPage.currentPageLabel")
-                    }}</a-checkbox
-                  >
                   <div class="gfp-list">
                     <a-checkbox
                       v-for="member in pagedMembers"
@@ -383,9 +364,9 @@ watch(
                     <span>{{
                       t("groupManagement.createPage.selectedHead")
                     }}</span>
-                    <a-button type="link" size="small" @click="clearSelected"
-                      >{{ t("groupManagement.createPage.clear") }}</a-button
-                    >
+                    <a-button type="link" size="small" @click="clearSelected">{{
+                      t("groupManagement.createPage.clear")
+                    }}</a-button>
                   </div>
                   <div class="gfp-list gfp-selected-list">
                     <div
@@ -393,7 +374,25 @@ watch(
                       :key="member.id"
                       class="gfp-selected-item"
                     >
-                      {{ member.userName }}
+                      <span>{{ member.userName }}</span>
+                      <a-button
+                        type="text"
+                        size="small"
+                        class="gfp-remove-member"
+                        :aria-label="
+                          t('groupManagement.createPage.removeMember', {
+                            name: member.userName,
+                          })
+                        "
+                        :title="
+                          t('groupManagement.createPage.removeMember', {
+                            name: member.userName,
+                          })
+                        "
+                        @click="removeSelectedMember(String(member.id))"
+                      >
+                        <CloseOutlined />
+                      </a-button>
                     </div>
                   </div>
                   <div class="gfp-pagination">
@@ -420,7 +419,10 @@ watch(
           <a-button :disabled="submitting" @click="handleBack">{{
             t("groupManagement.createPage.cancel")
           }}</a-button>
-          <a-button type="primary" :loading="submitting" @click="handleSubmit"
+          <a-button
+            type="primary"
+            :loading="submitting"
+            @click="handleSubmit"
             >{{
               mode === "create"
                 ? t("groupManagement.createPage.submit")
@@ -480,10 +482,6 @@ watch(
   padding: 12px 16px;
 }
 
-.gfp-select-all {
-  margin-top: 2px;
-}
-
 .gfp-list {
   display: flex;
   flex: 1 1 auto;
@@ -507,6 +505,7 @@ watch(
 .gfp-selected-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: 32px;
   padding: 0 8px;
   border-radius: 4px;
@@ -514,6 +513,14 @@ watch(
 
 .gfp-selected-item:hover {
   background: var(--dm-item-hover-bg);
+}
+
+.gfp-remove-member {
+  color: var(--dm-text-3);
+}
+
+.gfp-remove-member:hover {
+  color: var(--dm-error);
 }
 
 .gfp-pagination {
