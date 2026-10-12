@@ -322,6 +322,7 @@ onBeforeUnmount(() => {
                   <label>外观模式</label
                   ><a-select
                     v-model:value="darkMode"
+                    popup-class-name="salt-setting-dropdown"
                     class="sv-compact-select"
                     aria-label="外观模式"
                     :options="[
@@ -334,6 +335,7 @@ onBeforeUnmount(() => {
                   <label>{{ text.speed }}</label>
                   <a-select
                     v-model:value="speed"
+                    popup-class-name="salt-setting-dropdown"
                     class="sv-compact-select"
                     :aria-label="text.speed"
                     :options="[
@@ -382,6 +384,7 @@ onBeforeUnmount(() => {
                       <label>样本列表视图</label
                       ><a-select
                         v-model:value="view"
+                        popup-class-name="salt-setting-dropdown"
                         aria-label="样本列表视图"
                         :options="[
                           { value: 'table', label: '表格' },
@@ -799,10 +802,11 @@ onBeforeUnmount(() => {
   gap: 20px;
 }
 .sv-setting-row .ant-select {
-  width: 120px;
+  width: 100px;
+  flex-shrink: 0;
 }
 .sv-setting-row .ant-select.sv-compact-select {
-  width: 80px;
+  width: 100px;
   flex-shrink: 0;
 }
 .sv-layer-menu {
@@ -1230,6 +1234,24 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: var(--salt-control);
   margin-bottom: 8px;
+}
+.salt-visualization :deep(.salt-setting-dropdown) {
+  background: var(--salt-stat-bg);
+  border: 1px solid var(--salt-border);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+.salt-visualization
+  :deep(.salt-setting-dropdown .ant-select-item-option-selected) {
+  background: color-mix(in srgb, var(--salt-blue) 14%, var(--salt-stat-bg));
+  color: var(--salt-text);
+  font-weight: 400;
+}
+.salt-visualization
+  :deep(
+    .salt-setting-dropdown
+      .ant-select-item-option-active:not(.ant-select-item-option-selected)
+  ) {
+  background: var(--salt-control);
 }
 .sv-settings .sv-filter-dimension > label {
   display: block;
