@@ -34,12 +34,21 @@ export interface QualitySamplePoint {
   autoPassed: number;
 }
 
-/** 项目总览快照：状态、进度，以及标注和质检的按日样本。 */
+/** 效率或时长的按日趋势。annotation、quality 分别对应标注和质检。 */
+export interface EfficiencyTrendPoint {
+  date: string;
+  annotation: number;
+  quality: number;
+}
+
+/** 项目总览快照：状态、进度、样本量，以及效率和时长趋势。 */
 export interface ProjectOverviewSnapshot {
   statuses: ProjectOverviewBucket[];
   progress: ProjectOverviewBucket[];
   annotationSamples: AnnotationSamplePoint[];
   qualitySamples: QualitySamplePoint[];
+  productionEfficiency: EfficiencyTrendPoint[];
+  productionDuration: EfficiencyTrendPoint[];
 }
 
 /** 状态 key，与环形图颜色和国际化文案一一对应。 */
@@ -144,6 +153,26 @@ const STATIC_PROJECT_OVERVIEW: ProjectOverviewSnapshot = {
       autoPassed: 0,
     },
   ],
+  productionEfficiency: [
+    { date: "09-14", annotation: 83, quality: 75 },
+    { date: "09-15", annotation: 86, quality: 78 },
+    { date: "09-16", annotation: 89, quality: 80 },
+    { date: "09-17", annotation: 91, quality: 78 },
+    { date: "09-18", annotation: 93, quality: 87 },
+    { date: "09-19", annotation: 85, quality: 85 },
+    { date: "09-20", annotation: 88, quality: 86 },
+    { date: "09-21", annotation: 90, quality: 88 },
+  ],
+  productionDuration: [
+    { date: "09-14", annotation: 12.5, quality: 7 },
+    { date: "09-15", annotation: 12, quality: 8 },
+    { date: "09-16", annotation: 14, quality: 7.5 },
+    { date: "09-17", annotation: 11, quality: 6 },
+    { date: "09-18", annotation: 10, quality: 7 },
+    { date: "09-19", annotation: 12, quality: 6 },
+    { date: "09-20", annotation: 11.5, quality: 6 },
+    { date: "09-21", annotation: 11, quality: 6 },
+  ],
 };
 
 /** 返回快照副本，避免页面改到模块内的静态常量。 */
@@ -155,13 +184,19 @@ function cloneSnapshot(
     progress: snapshot.progress.map((item) => ({ ...item })),
     annotationSamples: snapshot.annotationSamples.map((item) => ({ ...item })),
     qualitySamples: snapshot.qualitySamples.map((item) => ({ ...item })),
+    productionEfficiency: snapshot.productionEfficiency.map((item) => ({
+      ...item,
+    })),
+    productionDuration: snapshot.productionDuration.map((item) => ({
+      ...item,
+    })),
   };
 }
 
 /**
  * 查询项目总览。
  * 参数 period 当前不参与计算，各周期返回同一份设计静态数据。
- * 返回状态分布、进度分布，以及标注和质检的按日样本，不含展示文案。
+ * 返回状态、进度、样本量，以及效率和时长趋势，不含展示文案。
  */
 export function getProjectOverviewApi(
   _query: ProjectOverviewQuery,

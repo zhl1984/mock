@@ -2014,6 +2014,28 @@
         },
       },
     },
+    efficiency: {
+      title: "效率概览",
+      subtitle: "整体生产与返修效率及平均耗时统计",
+      production: {
+        title: "生产效率",
+        annotation: "标注效率",
+        quality: "质检效率",
+        hints: {
+          annotation: "统计周期内标注环节的生产效率",
+          quality: "统计周期内质检环节的生产效率",
+        },
+      },
+      duration: {
+        title: "生产平均时长",
+        annotation: "标注时长",
+        quality: "质检时长",
+        hints: {
+          annotation: "标注环节的平均耗时",
+          quality: "质检环节的平均耗时",
+        },
+      },
+    },
     feedback: {
       loadFailed: "项目总览加载失败，请刷新重试。",
     },

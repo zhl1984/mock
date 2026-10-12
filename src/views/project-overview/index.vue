@@ -9,6 +9,8 @@ import {
   type ProjectOverviewSnapshot,
 } from "@/api/project-overview";
 import AnnotationSampleChart from "@/views/project-overview/components/AnnotationSampleChart.vue";
+import ProductionDurationChart from "@/views/project-overview/components/ProductionDurationChart.vue";
+import ProductionEfficiencyChart from "@/views/project-overview/components/ProductionEfficiencyChart.vue";
 import ProjectProgressChart from "@/views/project-overview/components/ProjectProgressChart.vue";
 import ProjectStatusChart from "@/views/project-overview/components/ProjectStatusChart.vue";
 import QualitySampleChart from "@/views/project-overview/components/QualitySampleChart.vue";
@@ -179,6 +181,22 @@ onScopeDispose(() => {
             <QualitySampleChart
               class="po-card"
               :points="snapshot.qualitySamples"
+            />
+          </div>
+        </section>
+        <section class="po-section">
+          <div class="po-heading">
+            <h2>{{ $t("projectOverview.efficiency.title") }}</h2>
+            <span>{{ $t("projectOverview.efficiency.subtitle") }}</span>
+          </div>
+          <div class="po-grid">
+            <ProductionEfficiencyChart
+              class="po-card"
+              :points="snapshot.productionEfficiency"
+            />
+            <ProductionDurationChart
+              class="po-card"
+              :points="snapshot.productionDuration"
             />
           </div>
         </section>
