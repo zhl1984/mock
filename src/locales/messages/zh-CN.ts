@@ -2036,6 +2036,12 @@
         },
       },
     },
+    staff: {
+      title: "人员概览",
+      subtitle: "整体标注与质检活跃人员统计",
+      annotation: "标注活跃人数",
+      quality: "质检活跃人数",
+    },
     feedback: {
       loadFailed: "项目总览加载失败，请刷新重试。",
     },

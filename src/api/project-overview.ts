@@ -41,7 +41,14 @@ export interface EfficiencyTrendPoint {
   quality: number;
 }
 
-/** 项目总览快照：状态、进度、样本量，以及效率和时长趋势。 */
+/** 按日活跃人数。annotation、quality 分别对应标注和质检。 */
+export interface StaffActivityPoint {
+  date: string;
+  annotation: number;
+  quality: number;
+}
+
+/** 项目总览快照：状态、进度、样本量、效率时长和活跃人数。 */
 export interface ProjectOverviewSnapshot {
   statuses: ProjectOverviewBucket[];
   progress: ProjectOverviewBucket[];
@@ -49,6 +56,7 @@ export interface ProjectOverviewSnapshot {
   qualitySamples: QualitySamplePoint[];
   productionEfficiency: EfficiencyTrendPoint[];
   productionDuration: EfficiencyTrendPoint[];
+  staffActivity: StaffActivityPoint[];
 }
 
 /** 状态 key，与环形图颜色和国际化文案一一对应。 */
@@ -173,6 +181,15 @@ const STATIC_PROJECT_OVERVIEW: ProjectOverviewSnapshot = {
     { date: "09-20", annotation: 11.5, quality: 6 },
     { date: "09-21", annotation: 11, quality: 6 },
   ],
+  staffActivity: [
+    { date: "09-14", annotation: 12, quality: 8 },
+    { date: "09-15", annotation: 14, quality: 9 },
+    { date: "09-16", annotation: 13, quality: 10 },
+    { date: "09-17", annotation: 16, quality: 9 },
+    { date: "09-18", annotation: 15, quality: 11 },
+    { date: "09-19", annotation: 17, quality: 10 },
+    { date: "09-20", annotation: 16, quality: 12 },
+  ],
 };
 
 /** 返回快照副本，避免页面改到模块内的静态常量。 */
@@ -190,13 +207,14 @@ function cloneSnapshot(
     productionDuration: snapshot.productionDuration.map((item) => ({
       ...item,
     })),
+    staffActivity: snapshot.staffActivity.map((item) => ({ ...item })),
   };
 }
 
 /**
  * 查询项目总览。
  * 参数 period 当前不参与计算，各周期返回同一份设计静态数据。
- * 返回状态、进度、样本量，以及效率和时长趋势，不含展示文案。
+ * 返回状态、进度、样本量、效率时长和活跃人数，不含展示文案。
  */
 export function getProjectOverviewApi(
   _query: ProjectOverviewQuery,

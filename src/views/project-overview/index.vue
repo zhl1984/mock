@@ -14,6 +14,7 @@ import ProductionEfficiencyChart from "@/views/project-overview/components/Produ
 import ProjectProgressChart from "@/views/project-overview/components/ProjectProgressChart.vue";
 import ProjectStatusChart from "@/views/project-overview/components/ProjectStatusChart.vue";
 import QualitySampleChart from "@/views/project-overview/components/QualitySampleChart.vue";
+import StaffActivityChart from "@/views/project-overview/components/StaffActivityChart.vue";
 import type { ProjectOverviewChartItem } from "@/views/project-overview/types";
 
 const PERIODS: ProjectOverviewPeriod[] = ["today", "7d", "30d"];
@@ -197,6 +198,24 @@ onScopeDispose(() => {
             <ProductionDurationChart
               class="po-card"
               :points="snapshot.productionDuration"
+            />
+          </div>
+        </section>
+        <section class="po-section">
+          <div class="po-heading">
+            <h2>{{ $t("projectOverview.staff.title") }}</h2>
+            <span>{{ $t("projectOverview.staff.subtitle") }}</span>
+          </div>
+          <div class="po-grid">
+            <StaffActivityChart
+              class="po-card"
+              kind="annotation"
+              :points="snapshot.staffActivity"
+            />
+            <StaffActivityChart
+              class="po-card"
+              kind="quality"
+              :points="snapshot.staffActivity"
             />
           </div>
         </section>
