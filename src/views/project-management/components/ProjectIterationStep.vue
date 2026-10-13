@@ -147,8 +147,9 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
 <style scoped>
 .pis-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  width: min(400px, 100%);
+  grid-template-columns: minmax(0, 400px);
+  gap: 0;
 }
 .pis-switches {
   display: flex;
@@ -159,9 +160,8 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
 .pis-switch-row {
   display: grid;
   align-items: center;
-  grid-template-columns: 180px 44px;
-  column-gap: 16px;
-  width: 240px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: min(400px, 100%);
 }
 .pis-switch-label {
   display: inline-flex;
@@ -175,14 +175,9 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
 }
 .pis-switch-row__control {
   display: inline-flex;
+  justify-self: end;
 }
 .pis-full {
   width: 100%;
-}
-@media (width <= 640px) {
-  .pis-row {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
 }
 </style>

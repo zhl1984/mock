@@ -86,6 +86,11 @@ const pagedSelectedMembers = computed(() => {
   return selectedMembers.value.slice(start, start + SELECTED_PAGE_SIZE);
 });
 
+/** 当前候选页的成员标识，用于顶部“全选本页”操作。 */
+const currentPageKeys = computed(() =>
+  pagedMembers.value.map((member) => String(member.id)),
+);
+
 /** 重置表单；编辑模式等待详情回填。 */
 function formReset(): void {
   Object.assign(form, { name: "", memberIds: [] as string[] });
@@ -132,11 +137,26 @@ async function load(): Promise<void> {
   }
 }
 
-/** 维护成员选中集合。 */
+/** 在已选数量减少后校正页码，避免停留在已经不存在的末页。 */
+function normalizeSelectedPage(): void {
+  const pageCount = Math.max(
+    1,
+    Math.ceil(selectedMembers.value.length / SELECTED_PAGE_SIZE),
+  );
+  selectedPage.value = Math.min(selectedPage.value, pageCount);
+}
+
+/** 维护成员选中集合，并同步右侧已选列表的有效页码。 */
 function toggleMember(memberId: string, checked: boolean): void {
   form.memberIds = checked
     ? Array.from(new Set([...form.memberIds, memberId]))
     : form.memberIds.filter((id) => id !== memberId);
+  normalizeSelectedPage();
+}
+
+/** 从右侧已选列表删除成员，即取消该成员的选择状态。 */
+function handleRemoveMember(memberId: string): void {
+  toggleMember(memberId, false);
 }
 
 /** 全选或取消全选当前页成员。 */
@@ -312,6 +332,7 @@ watch(
                     <a-checkbox
                       v-for="member in pagedMembers"
                       :key="member.id"
+                      class="gfp-member-item"
                       :checked="form.memberIds.includes(String(member.id))"
                       @change="
                         toggleMember(String(member.id), $event.target.checked)
@@ -359,25 +380,17 @@ watch(
                       :key="member.id"
                       class="gfp-selected-item"
                     >
-                      <span>{{ member.userName }}</span>
+                      <span class="gfp-selected-name">{{
+                        member.userName
+                      }}</span>
                       <a-button
-                        type="text"
+                        type="link"
+                        danger
                         size="small"
                         class="gfp-remove-member"
-                        :aria-label="
-                          t('groupManagement.createPage.removeMember', {
-                            name: member.userName,
-                          })
-                        "
-                        :title="
-                          t('groupManagement.createPage.removeMember', {
-                            name: member.userName,
-                          })
-                        "
-                        @click="removeSelectedMember(String(member.id))"
+                        @click="handleRemoveMember(String(member.id))"
+                        >{{ t("groupManagement.createPage.remove") }}</a-button
                       >
-                        <CloseOutlined />
-                      </a-button>
                     </div>
                   </div>
                   <div class="gfp-pagination">
@@ -479,12 +492,31 @@ watch(
   padding: 4px 0;
 }
 
+.gfp-list :deep(.ant-checkbox-wrapper + .ant-checkbox-wrapper) {
+  margin-inline-start: 0;
+}
+
+.gfp-member-item,
+.gfp-selected-item {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.gfp-member-item {
+  display: flex;
+  align-items: center;
+}
+
 .gfp-selected-head {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  box-sizing: border-box;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
   background: var(--dm-fill-4);
   border-radius: 4px;
 }
@@ -493,8 +525,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 32px;
-  padding: 0 8px;
+  gap: 8px;
   border-radius: 4px;
 }
 
@@ -502,12 +533,24 @@ watch(
   background: var(--dm-item-hover-bg);
 }
 
-.gfp-remove-member {
-  color: var(--dm-text-3);
+.gfp-selected-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.gfp-remove-member:hover {
-  color: var(--dm-error);
+.gfp-remove-member {
+  flex: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.gfp-selected-item:hover .gfp-remove-member,
+.gfp-selected-item:focus-within .gfp-remove-member {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .gfp-pagination {

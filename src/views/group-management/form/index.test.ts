@@ -1,13 +1,16 @@
-/* eslint-disable vue/one-component-per-file */
-import { createApp, defineComponent, h, nextTick } from "vue";
+import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { i18n } from "@/locales";
+
+import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import { i18n } from "@/locales";
 
 const apiMocks = vi.hoisted(() => ({
+  createWorkGroupApi: vi.fn(),
   getMemberListApi: vi.fn(),
   getWorkGroupDetailApi: vi.fn(),
+  updateWorkGroupApi: vi.fn(),
 }));
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -23,69 +26,30 @@ vi.mock("vue-router", async (importOriginal) => {
   };
 });
 
-vi.mock("@/api/member-management", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/api/member-management")>();
-  return { ...actual, ...apiMocks };
-});
+vi.mock("@/api/member-management", () => apiMocks);
 
-import GroupForm from "./index.vue";
+import GroupFormPage from "./index.vue";
 
-const members = [
-  {
-    id: 1,
-    userName: "孙七",
-    email: "sun@example.com",
-    loginName: "sun",
-    phone: "",
-    roleCode: "R1",
-    roleId: 1,
-    roleName: "标注员",
-    workGroupId: null,
-    workGroupName: null,
-  },
-  {
-    id: 2,
-    userName: "赵六",
-    email: "zhao@example.com",
-    loginName: "zhao",
-    phone: "",
-    roleCode: "R1",
-    roleId: 1,
-    roleName: "标注员",
-    workGroupId: null,
-    workGroupName: null,
-  },
-];
+const mountedApps: Array<() => void> = [];
 
-let app: ReturnType<typeof createApp> | undefined;
+/** 等待挂载钩子内的成员接口完成并刷新页面。 */
+async function flushUi(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await nextTick();
+}
 
-async function mountForm(): Promise<HTMLElement> {
+/** 挂载新增分组页，并注册页面依赖的公共组件与注入。 */
+function mountGroupForm(): HTMLElement {
   const container = document.createElement("div");
   document.body.append(container);
-  app = createApp(GroupForm);
-  app.use(i18n).use(Antd);
-  app.component(
-    "DmAppFormPageShell",
-    defineComponent({
-      setup(_, { slots }) {
-        return () => h("div", [slots.default?.(), slots.actions?.()]);
-      },
-    }),
-  );
-  app.component(
-    "DmAppFormHeader",
-    defineComponent({
-      setup:
-        (_, { slots }) =>
-        () =>
-          h("header", slots),
-    }),
-  );
-  app.provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
+  const app = createApp(GroupFormPage);
+  app
+    .use(i18n)
+    .use(Antd)
+    .component("DmAppFormPageShell", DmAppFormPageShell)
+    .provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
   app.mount(container);
-  await nextTick();
-  await nextTick();
+  mountedApps.push(() => app.unmount());
   return container;
 }
 
@@ -99,46 +63,66 @@ beforeEach(() => {
       removeListener: vi.fn(),
     })),
   });
-  apiMocks.getMemberListApi.mockResolvedValue({ list: members, total: 2 });
-  apiMocks.getWorkGroupDetailApi.mockResolvedValue({
-    id: 1,
-    groupName: "测试分组",
-    groupType: "ANNOTATION",
-    memberCount: 0,
-    members: [],
+  apiMocks.getMemberListApi.mockResolvedValue({
+    list: [
+      {
+        email: "quality@example.com",
+        id: 1,
+        loginName: "quality-a",
+        phone: "",
+        roleCode: "R3",
+        roleId: 3,
+        roleName: "质检员",
+        userName: "质检员A",
+        workGroupId: null,
+        workGroupName: null,
+      },
+    ],
+    pageNo: 1,
+    pageSize: 100,
+    stat: {
+      annotatorNum: 0,
+      projectManagerNum: 0,
+      qualityInspectorNum: 1,
+      systemAdminNum: 0,
+      totalMemberNum: 1,
+    },
+    total: 1,
   });
 });
 
 afterEach(() => {
-  app?.unmount();
-  app = undefined;
+  mountedApps.splice(0).forEach((unmount) => unmount());
   document.body.innerHTML = "";
   vi.clearAllMocks();
 });
 
-describe("group form member picker", () => {
-  it("removes the duplicated current-page checkbox and supports removing one selected member", async () => {
-    const container = await mountForm();
-    const memberCheckboxes = container.querySelectorAll(
-      ".gfp-list .ant-checkbox-input",
-    );
-    expect(memberCheckboxes).toHaveLength(2);
+describe("分组成员选择", () => {
+  it("移除本页成员行并支持从已选列表删除成员", async () => {
+    const container = mountGroupForm();
+    await flushUi();
+
     expect(container.textContent).not.toContain("本页成员");
-
-    (memberCheckboxes[0] as HTMLInputElement).click();
-    await nextTick();
-    expect(container.textContent).toContain("孙七");
-
-    const removeButton = container.querySelector<HTMLButtonElement>(
-      '[aria-label="移除成员孙七"]',
+    const candidate = container.querySelector<HTMLElement>(
+      ".gfp-member-item .ant-checkbox-input",
     );
-    expect(removeButton).not.toBeNull();
+    candidate?.click();
+    await nextTick();
+
+    const selectedItem =
+      container.querySelector<HTMLElement>(".gfp-selected-item");
+    expect(selectedItem?.textContent).toContain("质检员A");
+    const removeButton =
+      selectedItem?.querySelector<HTMLButtonElement>(".gfp-remove-member");
+    expect(removeButton?.textContent?.trim()).toBe("删除");
     removeButton?.click();
     await nextTick();
 
+    expect(container.querySelector(".gfp-selected-item")).toBeNull();
     expect(
-      container.querySelector(".gfp-selected-list")?.textContent,
-    ).not.toContain("孙七");
-    expect((memberCheckboxes[0] as HTMLInputElement).checked).toBe(false);
+      container
+        .querySelector(".gfp-member-item .ant-checkbox")
+        ?.classList.contains("ant-checkbox-checked"),
+    ).toBe(false);
   });
 });

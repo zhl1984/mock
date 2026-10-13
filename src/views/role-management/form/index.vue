@@ -2,7 +2,8 @@
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
-import type { FormInstance, TreeProps } from "ant-design-vue";
+import type { FormInstance } from "ant-design-vue";
+import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import { useI18n } from "vue-i18n";
 import { getRoleListApi, getRolePermissionsApi } from "@/api/member-management";
 import { MENU_TREE } from "@/router/menuTree";
@@ -31,8 +32,6 @@ interface PermissionGroup {
   titleKey: string;
   items: PermissionItem[];
 }
-
-type CheckedTreeKeys = Parameters<NonNullable<TreeProps["onCheck"]>>[0];
 
 const WORKBENCH_PERMISSION_KEY = "work-overview";
 
@@ -146,22 +145,7 @@ const form = reactive({
   remark: "",
 });
 const selectedKeys = ref<string[]>([]);
-const expandedKeys = permissionGroups.map((group) => group.key);
-const permissionItemKeys = new Set(
-  permissionGroups.flatMap((group) => group.items.map((item) => item.key)),
-);
-
-/** 将权限分组转换为 Ant Design 树节点，并在语言切换后同步标题。 */
-const permissionTreeData = computed(() =>
-  permissionGroups.map((group) => ({
-    key: group.key,
-    title: t(group.titleKey),
-    children: group.items.map((item) => ({
-      key: item.key,
-      title: t(item.titleKey),
-    })),
-  })),
-);
+const collapsedGroupKeys = ref<string[]>([]);
 
 /** 表单校验规则。 */
 const rules = computed(() => ({
@@ -178,20 +162,59 @@ function isGroupChecked(group: PermissionGroup): boolean {
   );
 }
 
-/** 树组件的勾选集合包含完整选中的父节点，页面提交时仍只保留菜单权限键。 */
-const treeCheckedKeys = computed(() => [
-  ...selectedKeys.value,
-  ...permissionGroups
-    .filter((group) => isGroupChecked(group))
-    .map((group) => group.key),
-]);
+/** 判断分组是否仅选中部分权限，用于呈现父节点半选状态。 */
+function isGroupIndeterminate(group: PermissionGroup): boolean {
+  const checkedCount = group.items.filter((item) =>
+    selectedKeys.value.includes(item.key),
+  ).length;
+  return checkedCount > 0 && checkedCount < group.items.length;
+}
 
-/** 接收树的父子联动结果，过滤掉仅用于展示层级的一级分组键。 */
-function handlePermissionCheck(checkedKeys: CheckedTreeKeys): void {
-  const keys = Array.isArray(checkedKeys) ? checkedKeys : checkedKeys.checked;
-  selectedKeys.value = keys
-    .map(String)
-    .filter((key) => permissionItemKeys.has(key));
+/** 判断指定叶子权限是否已选中。 */
+function isPermissionChecked(key: string): boolean {
+  return selectedKeys.value.includes(key);
+}
+
+/** 切换权限分组展开状态，默认保持全部展开。 */
+function togglePermissionGroup(groupKey: string): void {
+  collapsedGroupKeys.value = collapsedGroupKeys.value.includes(groupKey)
+    ? collapsedGroupKeys.value.filter((key) => key !== groupKey)
+    : [...collapsedGroupKeys.value, groupKey];
+}
+
+/** 判断权限分组当前是否展开。 */
+function isPermissionGroupExpanded(groupKey: string): boolean {
+  return !collapsedGroupKeys.value.includes(groupKey);
+}
+
+/** 勾选父节点时联动当前分组下的全部叶子权限。 */
+function handleGroupCheck(
+  group: PermissionGroup,
+  event: CheckboxChangeEvent,
+): void {
+  const groupKeys = new Set(group.items.map((item) => item.key));
+  const keysOutsideGroup = selectedKeys.value.filter(
+    (key) => !groupKeys.has(key),
+  );
+  selectedKeys.value = event.target.checked
+    ? [...keysOutsideGroup, ...groupKeys]
+    : keysOutsideGroup;
+}
+
+/** 独立切换单个叶子权限，父节点状态由已选叶子自动推导。 */
+function handlePermissionCheck(
+  permissionKey: string,
+  event: CheckboxChangeEvent,
+): void {
+  if (event.target.checked) {
+    selectedKeys.value = Array.from(
+      new Set([...selectedKeys.value, permissionKey]),
+    );
+    return;
+  }
+  selectedKeys.value = selectedKeys.value.filter(
+    (key) => key !== permissionKey,
+  );
 }
 
 /** 返回角色列表页。 */
@@ -339,16 +362,58 @@ watch(
                 {{ t("roleManagement.createPage.permissionHint") }}
               </div>
               <div class="rfp-tree-shell">
-                <a-tree
-                  class="rfp-tree"
-                  checkable
-                  block-node
-                  :checked-keys="treeCheckedKeys"
-                  :default-expanded-keys="expandedKeys"
-                  :selectable="false"
-                  :tree-data="permissionTreeData"
-                  @check="handlePermissionCheck"
-                />
+                <div class="rfp-tree" role="tree">
+                  <section
+                    v-for="group in permissionGroups"
+                    :key="group.key"
+                    class="rfp-tree-group"
+                    role="treeitem"
+                    :aria-expanded="isPermissionGroupExpanded(group.key)"
+                  >
+                    <div class="rfp-tree-group-row">
+                      <button
+                        type="button"
+                        class="rfp-tree-switcher"
+                        :class="{
+                          'rfp-tree-switcher--collapsed':
+                            !isPermissionGroupExpanded(group.key),
+                        }"
+                        :aria-label="t(group.titleKey)"
+                        @click="togglePermissionGroup(group.key)"
+                      />
+                      <a-checkbox
+                        :checked="isGroupChecked(group)"
+                        :indeterminate="isGroupIndeterminate(group)"
+                        @change="handleGroupCheck(group, $event)"
+                      >
+                        <span class="rfp-tree-title">{{
+                          t(group.titleKey)
+                        }}</span>
+                      </a-checkbox>
+                    </div>
+                    <div
+                      v-show="isPermissionGroupExpanded(group.key)"
+                      class="rfp-tree-leaves"
+                      role="group"
+                    >
+                      <div
+                        v-for="item in group.items"
+                        :key="item.key"
+                        class="rfp-tree-leaf"
+                        role="treeitem"
+                      >
+                        <a-checkbox
+                          :checked="isPermissionChecked(item.key)"
+                          @change="handlePermissionCheck(item.key, $event)"
+                        >
+                          <span class="rfp-tree-title">{{
+                            t(item.titleKey)
+                          }}</span>
+                        </a-checkbox>
+                      </div>
+                    </div>
+                  </section>
+                </div>
               </div>
             </div>
             <div v-else class="rfp-data-empty">
@@ -379,7 +444,7 @@ watch(
   max-width: 100%;
 }
 
-/* 功能权限树：一级功能分组与二级页面菜单均使用标准树节点。 */
+/* 功能权限树：一级功能分组纵向排列，每组叶子节点最多三列。 */
 .rfp-permissions {
   display: flex;
   flex-direction: column;
@@ -393,6 +458,7 @@ watch(
 
 .rfp-tree-shell {
   box-sizing: border-box;
+  container-type: inline-size;
   width: 400px;
   max-width: 100%;
   overflow: hidden;
@@ -404,24 +470,94 @@ watch(
   background: transparent;
 }
 
-.rfp-tree :deep(.ant-tree-list),
-.rfp-tree :deep(.ant-tree-list-holder),
-.rfp-tree :deep(.ant-tree-list-holder-inner) {
+.rfp-tree-group {
   width: 100%;
-  max-width: 100%;
 }
 
-.rfp-tree :deep(.ant-tree-treenode) {
+.rfp-tree-group-row,
+.rfp-tree-leaf {
   box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  min-height: 32px;
+  display: flex;
+  min-width: 0;
+  min-height: 36px;
   align-items: center;
+  border-radius: 4px;
 }
 
-.rfp-tree :deep(.ant-tree-node-content-wrapper) {
-  min-height: 28px;
-  line-height: 28px;
+.rfp-tree-group-row:hover,
+.rfp-tree-leaf:hover {
+  background: var(--dm-bg-hover);
+}
+
+.rfp-tree-switcher {
+  position: relative;
+  width: 24px;
+  height: 32px;
+  flex: 0 0 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rfp-tree-switcher::before {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid var(--dm-text-2);
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  content: "";
+  transform: translateY(-50%);
+}
+
+.rfp-tree-switcher--collapsed::before {
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid var(--dm-text-2);
+}
+
+.rfp-tree-group-row :deep(.ant-checkbox-wrapper) {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.rfp-tree-leaves {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 8px;
+  padding-left: 32px;
+}
+
+@container (width < 336px) {
+  .rfp-tree-leaves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width < 224px) {
+  .rfp-tree-leaves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rfp-tree-leaf {
+  padding: 0 4px;
+}
+
+.rfp-tree-leaf :deep(.ant-checkbox-wrapper) {
+  min-width: 0;
+  width: 100%;
+}
+
+.rfp-tree-title {
+  display: block;
+  overflow: hidden;
+  color: #1f1f1f;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rfp-data-empty {

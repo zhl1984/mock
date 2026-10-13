@@ -274,6 +274,7 @@ function handleCancel(): void {
         />
       </a-form-item>
       <a-form-item
+        v-if="!page"
         :label="t('modelConfig.connectModal.protocol')"
         class="form-half"
         required
@@ -304,7 +305,7 @@ function handleCancel(): void {
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
         name="endpoint"
-        class="form-full"
+        class="form-full page-wide-field"
         :rules="[
           {
             required: true,
@@ -321,7 +322,7 @@ function handleCancel(): void {
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
-        class="form-full"
+        class="form-full page-wide-field"
       >
         <a-input-password
           v-model:value="form.apiKey"
@@ -353,7 +354,10 @@ function handleCancel(): void {
           @update:model-value="handleDesignersChange"
         />
       </a-form-item>
-      <div class="iteration-grid form-full">
+      <div
+        class="iteration-grid form-full"
+        :class="{ 'iteration-grid--page': page }"
+      >
         <div v-if="!page" class="iteration-option">
           <strong>{{ t("modelConfig.connectModal.supportsIteration") }}</strong>
           <span class="iteration-status">
@@ -575,18 +579,24 @@ function handleCancel(): void {
   grid-column: 1 / -1;
 }
 .edit-form.app-form-page-form .form-half {
-  grid-column: 1 / -1;
-  width: min(400px, 100%);
+  width: 100%;
   max-width: 400px;
 }
 .edit-form.app-form-page-form {
-  width: min(800px, 100%);
+  width: min(816px, 100%);
+  grid-template-columns: repeat(2, minmax(0, 400px));
+}
+.edit-form.app-form-page-form
+  .page-wide-field
+  :deep(.ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: 816px;
 }
 .edit-form.app-form-page-form
   .designer-form-item
   :deep(.ant-form-item-control-input-content) {
   width: 100%;
-  max-width: 800px;
+  max-width: 816px;
 }
 .iteration-grid {
   display: flex;
@@ -606,7 +616,9 @@ function handleCancel(): void {
   color: var(--dm-text-2);
   line-height: 22px;
 }
-.iteration-option :deep(.ant-switch) {
+.iteration-grid:not(.iteration-grid--page)
+  .iteration-option
+  :deep(.ant-switch) {
   width: 52px;
   min-width: 52px;
   height: 22px;
@@ -614,20 +626,45 @@ function handleCancel(): void {
   padding: 0;
   background: #b8bec8;
 }
-.iteration-option :deep(.ant-switch-handle) {
+.iteration-grid:not(.iteration-grid--page)
+  .iteration-option
+  :deep(.ant-switch-handle) {
   top: 2px;
   inset-inline-start: 2px;
   width: 18px;
   height: 18px;
 }
-.iteration-option :deep(.ant-switch-handle::before) {
+.iteration-grid:not(.iteration-grid--page)
+  .iteration-option
+  :deep(.ant-switch-handle::before) {
   border-radius: 50%;
 }
-.iteration-option :deep(.ant-switch-checked) {
+.iteration-grid:not(.iteration-grid--page)
+  .iteration-option
+  :deep(.ant-switch-checked) {
   background: var(--dm-link);
 }
-.iteration-option :deep(.ant-switch-checked .ant-switch-handle) {
+.iteration-grid:not(.iteration-grid--page)
+  .iteration-option
+  :deep(.ant-switch-checked .ant-switch-handle) {
   inset-inline-start: calc(100% - 20px);
+}
+.iteration-grid--page {
+  display: block;
+  width: min(400px, 100%);
+}
+.iteration-grid--page .iteration-option {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0;
+}
+.iteration-grid--page .iteration-option :deep(.ant-switch) {
+  justify-self: end;
+}
+.iteration-grid--page .iteration-option strong {
+  color: #1f1f1f;
 }
 .iteration-option strong,
 .labels-heading strong {
@@ -686,7 +723,8 @@ function handleCancel(): void {
   background: transparent;
 }
 @media (max-width: 720px) {
-  .edit-form {
+  .edit-form,
+  .edit-form.app-form-page-form {
     grid-template-columns: 1fr;
   }
   .form-full {

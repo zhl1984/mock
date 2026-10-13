@@ -183,8 +183,6 @@ void loadMembers();
 
 <template>
   <div class="project-member-config">
-    <strong>{{ t("projectManagement.createPage.membersTitle") }}</strong>
-    <p class="pmc-hint">{{ t("projectManagement.createPage.membersHint") }}</p>
     <section class="pmc-role-config">
       <div class="pmc-role-selectors pmc-role-selectors--horizontal">
         <section class="pmc-role-tree">
@@ -247,10 +245,6 @@ void loadMembers();
 </template>
 
 <style scoped>
-.pmc-hint {
-  margin: 8px 0 16px;
-  color: var(--dm-text-2);
-}
 .pmc-role-config {
   margin-bottom: 16px;
 }
@@ -258,7 +252,6 @@ void loadMembers();
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  margin-top: 12px;
 }
 .pmc-role-selectors--horizontal {
   flex-wrap: nowrap;
@@ -267,7 +260,8 @@ void loadMembers();
   padding-bottom: 4px;
 }
 .pmc-role-tree {
-  flex: 0 0 280px;
+  width: 400px;
+  flex: 0 0 400px;
 }
 .pmc-role-label {
   display: flex;
@@ -277,6 +271,8 @@ void loadMembers();
   font-weight: 600;
 }
 .pmc-member-picker {
+  box-sizing: border-box;
+  width: 100%;
   min-height: 152px;
   max-height: 220px;
   overflow-y: auto;

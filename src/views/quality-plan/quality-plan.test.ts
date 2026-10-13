@@ -400,7 +400,7 @@ describe("quality plan modal", () => {
     const container = mountModal("create", null, true);
     expect(container.querySelector(".modal-stub")).toBeNull();
     expect(container.textContent).not.toContain("新建方案");
-    expect(container.textContent).toContain("节点配置");
+    expect(container.textContent).not.toContain("节点配置");
     expect(container.textContent).toContain("节点名称");
     expect(container.textContent).toContain("抽样比例");
     expect(container.textContent).toContain("数据流转");

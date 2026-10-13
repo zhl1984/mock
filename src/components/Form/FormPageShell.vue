@@ -35,12 +35,13 @@ defineOptions({ name: "AppFormPageShell" });
 
 .afp-card {
   min-height: 100%;
+  overflow: hidden;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
 
 .afp-card :deep(.ant-card-body) {
-  padding: 28px 32px 32px;
+  padding: 28px 24px 32px;
 }
 
 .afp-card :deep(.app-form-header) {
@@ -61,8 +62,16 @@ defineOptions({ name: "AppFormPageShell" });
 }
 
 .afp-card :deep(.app-form-page-form .ant-form-item-label > label) {
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
+  color: #1f1f1f;
+  font-size: 0.14rem;
+  font-weight: 600;
+}
+
+.afp-card :deep(.app-form-page-form .dcp-upload-label),
+.afp-card :deep(.app-form-page-form .pmc-role-label),
+.afp-card :deep(.app-form-page-form .pis-switch-label) {
+  color: #1f1f1f;
+  font-size: 0.14rem;
   font-weight: 600;
 }
 
@@ -83,6 +92,23 @@ defineOptions({ name: "AppFormPageShell" });
   min-height: auto;
 }
 
+.afp-card
+  :deep(
+    .app-form-page-form
+      .ant-select-single
+      .ant-select-selector
+      .ant-select-selection-item
+  ),
+.afp-card
+  :deep(
+    .app-form-page-form
+      .ant-select-single
+      .ant-select-selector
+      .ant-select-selection-placeholder
+  ) {
+  line-height: 36px;
+}
+
 /* 底部操作条固定在页面底部：上边框分隔、容器背景色、按钮左对齐。 */
 .afp-actions {
   display: flex;
@@ -98,5 +124,6 @@ defineOptions({ name: "AppFormPageShell" });
   width: 92px;
   min-width: 92px;
   height: 38px;
+  font-size: 16px;
 }
 </style>

@@ -45,15 +45,20 @@ function mountRoleForm(): HTMLElement {
   return container;
 }
 
-/** 按完整标题查找权限树节点，避免同名菜单影响父子联动断言。 */
-function findTreeNode(container: HTMLElement, title: string): HTMLElement {
+/** 按完整标题查找权限节点，避免同名菜单影响父子联动断言。 */
+function findPermissionNode(
+  container: HTMLElement,
+  title: string,
+): HTMLElement {
   const node = Array.from(
-    container.querySelectorAll<HTMLElement>(".ant-tree-treenode"),
+    container.querySelectorAll<HTMLElement>(
+      ".rfp-tree-group-row, .rfp-tree-leaf",
+    ),
   ).find(
     (item) =>
-      item.querySelector(".ant-tree-title")?.textContent?.trim() === title,
+      item.querySelector(".rfp-tree-title")?.textContent?.trim() === title,
   );
-  if (!node) throw new Error(`未找到权限树节点：${title}`);
+  if (!node) throw new Error(`未找到权限节点：${title}`);
   return node;
 }
 
@@ -116,44 +121,46 @@ describe("角色功能权限", () => {
     await nextTick();
 
     const treeNodes = Array.from(
-      container.querySelectorAll<HTMLElement>(".ant-tree-treenode"),
-    ).filter((node) => node.querySelector(".ant-tree-title"));
+      container.querySelectorAll<HTMLElement>(
+        ".rfp-tree-group-row, .rfp-tree-leaf",
+      ),
+    ).filter((node) => node.querySelector(".rfp-tree-title"));
     expect(treeNodes.length).toBeGreaterThan(0);
     treeNodes.forEach((node) => {
-      expect(node.querySelector(".ant-tree-checkbox")).not.toBeNull();
+      expect(node.querySelector(".ant-checkbox")).not.toBeNull();
     });
     expect(container.textContent).toContain("设计器");
     expect(container.textContent).toContain("2D图像标注");
 
-    const productionNode = findTreeNode(container, "生产中心");
-    productionNode.querySelector<HTMLElement>(".ant-tree-checkbox")?.click();
+    const productionNode = findPermissionNode(container, "生产中心");
+    productionNode.querySelector<HTMLElement>(".ant-checkbox-input")?.click();
     await nextTick();
 
-    const projectNode = findTreeNode(container, "项目管理");
-    const taskNode = findTreeNode(container, "任务管理");
+    const projectNode = findPermissionNode(container, "项目管理");
+    const taskNode = findPermissionNode(container, "任务管理");
     expect(
       productionNode
-        .querySelector(".ant-tree-checkbox")
-        ?.classList.contains("ant-tree-checkbox-checked"),
+        .querySelector(".ant-checkbox")
+        ?.classList.contains("ant-checkbox-checked"),
     ).toBe(true);
     expect(
       projectNode
-        .querySelector(".ant-tree-checkbox")
-        ?.classList.contains("ant-tree-checkbox-checked"),
+        .querySelector(".ant-checkbox")
+        ?.classList.contains("ant-checkbox-checked"),
     ).toBe(true);
 
-    taskNode.querySelector<HTMLElement>(".ant-tree-checkbox")?.click();
+    taskNode.querySelector<HTMLElement>(".ant-checkbox-input")?.click();
     await nextTick();
 
     expect(
       productionNode
-        .querySelector(".ant-tree-checkbox")
-        ?.classList.contains("ant-tree-checkbox-indeterminate"),
+        .querySelector(".ant-checkbox")
+        ?.classList.contains("ant-checkbox-indeterminate"),
     ).toBe(true);
     expect(
       taskNode
-        .querySelector(".ant-tree-checkbox")
-        ?.classList.contains("ant-tree-checkbox-checked"),
+        .querySelector(".ant-checkbox")
+        ?.classList.contains("ant-checkbox-checked"),
     ).toBe(false);
   });
 });

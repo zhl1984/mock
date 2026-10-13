@@ -111,6 +111,8 @@ describe("项目成员列表", () => {
     ).toBe(true);
     expect(container.textContent).toContain("标注员");
     expect(container.textContent).toContain("一审审核员");
+    expect(container.textContent).not.toContain("团队成员");
+    expect(container.textContent).not.toContain("为项目选择参与人员");
     expect(container.textContent).not.toContain("角色成员");
   });
 

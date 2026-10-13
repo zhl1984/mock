@@ -325,12 +325,13 @@ watch(
 
 .mfp-card {
   min-height: 100%;
+  overflow: hidden;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
 
 .mfp-card :deep(.ant-card-body) {
-  padding: 28px 32px 32px;
+  padding: 28px 24px 32px;
 }
 
 .mfp-card :deep(.app-form-header) {
@@ -351,8 +352,8 @@ watch(
 }
 
 .mfp-form :deep(.ant-form-item-label > label) {
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
+  color: #1f1f1f;
+  font-size: 0.14rem;
   font-weight: 600;
 }
 

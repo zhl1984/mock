@@ -657,7 +657,12 @@
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
       actions: { cancel: "取消", save: "保存规则" },
-      fields: { name: "规则名称", type: "规则类型", description: "规则描述" },
+      fields: {
+        name: "规则名称",
+        type: "规则类型",
+        description: "规则描述",
+        conditionConfig: "条件配置",
+      },
       placeholders: {
         name: "例如：实性模糊结节分级约束",
         type: "请选择规则类型",
@@ -879,7 +884,7 @@
       selectedTitle: "已选择成员 {count}",
       selectedHead: "已选择成员",
       clear: "清空",
-      removeMember: "移除成员{name}",
+      remove: "删除",
       total: "共 {count} 条",
     },
   },
@@ -1316,7 +1321,6 @@
       assignmentMode: "分配方式",
     },
     workflow: {
-      title: "节点配置",
       nodeName: "节点名称",
       sampleRate: "抽样比例",
       dataFlow: "数据流转",
@@ -1375,9 +1379,7 @@
       modelIterationHint: "SALT自主学习，需向平台管理员申请授权",
       preAnnotation: "模型预标注",
       cancel: "取消",
-      membersTitle: "团队成员",
       memberList: "成员列表",
-      membersHint: "为项目选择参与人员",
       membersRoleAnnotator: "标注员",
       membersRoleReviewer: "一审审核员",
       membersRoleReviewerWithIndex: "{index}审审核员",

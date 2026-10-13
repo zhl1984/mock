@@ -69,6 +69,7 @@ withDefaults(
   padding: 24px;
 }
 .form-shell-page__body :deep(.ant-form-item-label > label) {
+  font-size: 0.14rem;
   font-weight: 600;
 }
 .form-shell-page__body :deep(.ant-form-item-control-input-content) {
@@ -81,5 +82,8 @@ withDefaults(
   gap: 8px;
   padding: 12px 24px 16px;
   border-top: 1px solid var(--dm-border-2);
+}
+.form-shell-page__footer :deep(.ant-btn) {
+  font-size: 16px;
 }
 </style>
