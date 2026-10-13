@@ -410,16 +410,6 @@ watch(
           <a-button :disabled="submitting" @click="handleBack">{{
             t("groupManagement.createPage.cancel")
           }}</a-button>
-          <a-button
-            type="primary"
-            :loading="submitting"
-            @click="handleSubmit"
-            >{{
-              mode === "create"
-                ? t("groupManagement.createPage.submit")
-                : t("groupManagement.createPage.save")
-            }}</a-button
-          >
         </template>
       </DmAppFormPageShell>
     </template>
