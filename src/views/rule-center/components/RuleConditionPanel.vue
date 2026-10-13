@@ -107,16 +107,22 @@ function getEnumOptions(id?: string | number) {
         <span class="rcp-kicker font-bold">{{ variant.toUpperCase() }}</span>
         <h3>{{ t(`ruleCenter.modal.conditionPanel.titles.${variant}`) }}</h3>
       </div>
-      <a-select
-        :value="group.logic"
-        :disabled="disabled"
-        class="rcp-logic"
-        @change="(value) => updateGroup({ logic: value as RuleLogic })"
-      >
-        <a-select-option v-for="item in logics" :key="item" :value="item">{{
-          t(`ruleCenter.modal.conditionPanel.logic.${item}`)
-        }}</a-select-option>
-      </a-select>
+      <div class="rcp-header-actions">
+        <a-select
+          :value="group.logic"
+          :disabled="disabled"
+          class="rcp-logic"
+          @change="(value) => updateGroup({ logic: value as RuleLogic })"
+        >
+          <a-select-option v-for="item in logics" :key="item" :value="item">{{
+            t(`ruleCenter.modal.conditionPanel.logic.${item}`)
+          }}</a-select-option>
+        </a-select>
+        <a-button v-if="!disabled" class="rcp-add" @click="addItem">
+          <PlusOutlined />
+          {{ t(`ruleCenter.modal.conditionPanel.actions.${variant}`) }}
+        </a-button>
+      </div>
     </div>
     <div class="rcp-items">
       <div
@@ -160,7 +166,6 @@ function getEnumOptions(id?: string | number) {
             <a-button
               :aria-label="t('ruleCenter.modal.conditionPanel.actions.delete')"
               :disabled="disabled"
-              danger
               @click="removeItem(index)"
               ><template #icon><DeleteOutlined /></template
             ></a-button>
@@ -301,26 +306,21 @@ function getEnumOptions(id?: string | number) {
         />
       </div>
     </div>
-    <a-button v-if="!disabled" class="rcp-add" @click="addItem"
-      ><PlusOutlined />{{
-        t(`ruleCenter.modal.conditionPanel.actions.${variant}`)
-      }}</a-button
-    >
   </section>
 </template>
 
 <style scoped lang="less">
 .rule-condition-panel {
   box-sizing: border-box;
-  width: min(400px, 100%);
-  min-height: 240px;
-  padding: 20px;
-  border: 1px solid var(--dm-primary-border);
-  border-radius: 12px;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  padding: 12px 18px 18px;
+  border: 1px solid var(--dm-border);
+  border-radius: 6px;
   background: var(--dm-bg-container);
 }
 .rcp--then {
-  border-color: var(--dm-success-border);
   background: var(--dm-bg-container);
 }
 .rcp--invalid {
@@ -332,27 +332,88 @@ function getEnumOptions(id?: string | number) {
   letter-spacing: 3px;
 }
 .rcp-header h3 {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
+  color: var(--dm-text);
+  font-size: 16px;
+  line-height: 22px;
+}
+.rcp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .rcp-logic {
-  width: 170px;
+  width: 172px;
+  height: 40px;
+}
+.rcp-logic :deep(.ant-select-selector) {
+  width: 172px;
+  min-height: 40px;
+  height: 40px;
+  border-radius: 6px;
 }
 .rcp-items {
-  margin-top: 18px;
+  margin-top: 10px;
 }
 .rcp-item {
-  padding: 12px;
-  margin-bottom: 10px;
-  border-radius: 10px;
-  background: var(--dm-bg-container);
+  margin-bottom: 8px;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.35fr) minmax(110px, 0.8fr) minmax(0, 1.35fr)
+    40px;
+  gap: 8px;
+  align-items: start;
+}
+.rcp-item:last-child {
+  margin-bottom: 0;
 }
 .rcp-item-top {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 36px;
-  gap: 10px;
-  margin-bottom: 8px;
+  display: contents;
+}
+.rcp-item-top > :nth-child(3) {
+  grid-column: 4;
+  grid-row: 1;
+  width: 100%;
+}
+.rcp-item > :not(.rcp-item-top) {
+  grid-column: 3;
+  grid-row: 1;
+}
+.rcp-item :deep(.ant-select),
+.rcp-item :deep(.ant-input),
+.rcp-item :deep(.ant-input-number),
+.rcp-item :deep(.ant-picker),
+.rcp-item :deep(.rcp-delete),
+.rcp-item-top :deep(.ant-btn) {
+  width: 100%;
+  min-height: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+.rcp-item :deep(.ant-select-selector) {
+  min-height: 40px;
+  height: 40px;
+  align-items: center;
+  border-radius: 6px;
+}
+.rcp-delete {
+  padding: 0;
+  color: var(--dm-text-3);
+  background: var(--dm-bg-container);
+}
+.rcp-delete:not(:disabled):hover {
+  border-color: var(--dm-border);
+  color: var(--dm-text);
+  background: var(--dm-bg-container);
 }
 .rcp-add {
-  margin-top: 4px;
+  height: 40px;
+  padding: 0 14px;
+  border-color: var(--dm-border);
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
+  font-size: 14px;
+  font-weight: 500;
 }
 </style>

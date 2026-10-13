@@ -325,9 +325,6 @@ async function handleSubmit() {
           </a-col>
         </a-row>
 
-        <div v-if="isWorkflowPage" class="quality-plan-workflow-title">
-          {{ $t("qualityPlan.workflow.title") }}
-        </div>
         <div v-if="isWorkflowPage" class="quality-plan-workflow m-b-16">
           <div class="quality-plan-workflow-header">
             <div>{{ $t("qualityPlan.workflow.nodeName") }}</div>
@@ -615,13 +612,6 @@ async function handleSubmit() {
 
 .quality-plan-form.app-form-page-form {
   width: min(816px, 100%);
-}
-
-.quality-plan-workflow-title {
-  margin-bottom: 5px;
-  color: var(--dm-text-2);
-  font-size: 0.13rem;
-  font-weight: 600;
 }
 
 .quality-plan-level-card :deep(.ant-card-head-title) {

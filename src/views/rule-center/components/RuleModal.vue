@@ -317,6 +317,11 @@ watch(
           />
         </a-form-item>
 
+        <div class="rcm-condition-config">
+          <div class="rcm-condition-label">
+            {{ t("ruleCenter.modal.fields.conditionConfig") }}
+          </div>
+        </div>
         <div
           class="rcm-rule-placeholder"
           :class="{ 'rcm-rule-placeholder--then': form.ruleType === 'THEN' }"
@@ -353,13 +358,23 @@ watch(
   color: var(--dm-text-3);
 }
 .rcm-form.app-form-page-form {
-  width: min(860px, 100%);
+  width: min(1024px, 100%);
 }
 .rcm-form > :deep(.ant-form-item) {
   width: min(400px, 100%);
 }
 .rcm-description-field {
   width: min(400px, 100%);
+}
+.rcm-condition-config {
+  margin-top: 2px;
+  margin-bottom: 5px;
+}
+.rcm-condition-label {
+  color: #1f1f1f;
+  font-size: 0.14rem;
+  font-weight: 600;
+  line-height: 22px;
 }
 :global(
   .rule-center-modal
@@ -371,21 +386,27 @@ watch(
 }
 .rcm-rule-placeholder {
   display: grid;
-  grid-template-columns: 400px 36px 400px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 816px);
+  grid-template-rows: auto 20px auto;
+  width: min(816px, 100%);
+  gap: 4px;
   align-items: center;
+  justify-content: start;
   margin-top: 18px;
 }
 .rcm-rule-placeholder--then {
-  grid-template-columns: 400px;
+  grid-template-columns: minmax(0, 816px);
+  grid-template-rows: auto;
   .rcm-arrow {
     display: none;
   }
 }
 .rcm-arrow {
-  color: var(--dm-primary);
-  font-size: 28px;
+  color: var(--dm-border);
+  font-size: 20px;
+  line-height: 20px;
   text-align: center;
+  transform: rotate(90deg);
 }
 :global(.rule-center-modal .ant-modal-body) {
   max-height: calc(100vh - 158px);
@@ -397,7 +418,7 @@ watch(
 }
 @media (width <= 48rem) {
   .rcm-rule-placeholder {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .rcm-arrow {
     transform: rotate(90deg);

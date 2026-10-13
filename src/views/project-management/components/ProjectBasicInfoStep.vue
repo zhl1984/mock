@@ -265,10 +265,10 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   opacity: 1;
 }
 .project-type-card-grid {
-  width: min(100%, 760px);
+  width: min(100%, 816px);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, 192px);
+  gap: 16px;
 }
 .project-type-card {
   display: flex;

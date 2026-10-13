@@ -25,7 +25,7 @@ defineProps<{ title: string; collapsed?: boolean }>();
   align-items: center;
   min-height: 56px;
   gap: 24px;
-  padding: 0 20px;
+  padding: 0 24px;
 }
 .pfs-header h2 {
   margin: 0;
@@ -33,6 +33,6 @@ defineProps<{ title: string; collapsed?: boolean }>();
   font-weight: 600;
 }
 .pfs-body {
-  padding: 20px;
+  padding: 0 24px 20px;
 }
 </style>

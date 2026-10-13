@@ -524,6 +524,8 @@ describe("model dialog modes", () => {
     const pageText = document.body.textContent ?? "";
     expect(pageText).toContain("SALT自主学习");
     expect(pageText).toContain("关联设计器");
+    expect(pageText).not.toContain("协议类型");
+    expect(pageText).not.toContain("HTTP JSON");
     expect(pageText.indexOf("关联设计器")).toBeLessThan(
       pageText.indexOf("SALT自主学习"),
     );
@@ -531,7 +533,14 @@ describe("model dialog modes", () => {
       pageText.indexOf("描述"),
     );
     expect(document.body.querySelector(".designer-select")).toBeNull();
-    expect(document.body.querySelectorAll(".designer-card")).toHaveLength(3);
+    expect(document.body.querySelectorAll(".designer-card")).toHaveLength(2);
+    expect(
+      [
+        ...document.body.querySelectorAll<HTMLButtonElement>(
+          ".project-type-tab",
+        ),
+      ].map((tab) => tab.textContent?.trim()),
+    ).toEqual(["图像", "点云", "文本", "大模型", "音视频", "数据采集"]);
     expect(
       document.body.querySelectorAll(".designer-card.is-selected"),
     ).toHaveLength(0);
@@ -545,10 +554,8 @@ describe("model dialog modes", () => {
       designerCards[0]?.querySelector(".designer-card__label")?.textContent,
     ).toBe("2D图像设计器");
     expect(
-      designerCards[0]
-        ?.querySelector(".designer-card__label")
-        ?.classList.contains("designer-card__label--centered"),
-    ).toBe(true);
+      designerCards[0]?.querySelector(".designer-card__description"),
+    ).not.toBeNull();
     designerCards[0]?.click();
     designerCards[1]?.click();
     await flushUi();
@@ -556,8 +563,40 @@ describe("model dialog modes", () => {
       document.body.querySelectorAll(".designer-card.is-selected"),
     ).toHaveLength(2);
     expect(
-      CONNECT_MODEL_DESIGNER_OPTIONS.map((option) => option.label),
-    ).toEqual(["2D图像设计器", "3D点云设计器", "CT设计器"]);
+      CONNECT_MODEL_DESIGNER_OPTIONS.filter(
+        (option) => option.category === "text",
+      ),
+    ).toHaveLength(4);
+    expect(
+      CONNECT_MODEL_DESIGNER_OPTIONS.filter(
+        (option) => option.category === "large-model",
+      ),
+    ).toHaveLength(4);
+    expect(
+      CONNECT_MODEL_DESIGNER_OPTIONS.filter(
+        (option) => option.category === "audio-video",
+      ),
+    ).toHaveLength(4);
+    expect(
+      CONNECT_MODEL_DESIGNER_OPTIONS.filter(
+        (option) => option.category === "collection",
+      ),
+    ).toHaveLength(4);
+
+    document.body
+      .querySelector<HTMLButtonElement>('[role="tab"]:nth-child(2)')
+      ?.click();
+    await flushUi();
+    expect(document.body.querySelectorAll(".designer-card")).toHaveLength(1);
+    expect(document.body.textContent).toContain("3D点云设计器");
+
+    for (const tabIndex of [3, 4, 5, 6]) {
+      document.body
+        .querySelector<HTMLButtonElement>(`[role="tab"]:nth-child(${tabIndex})`)
+        ?.click();
+      await flushUi();
+      expect(document.body.querySelectorAll(".designer-card")).toHaveLength(4);
+    }
     expect(document.body.textContent).toContain("描述");
     expect(document.body.textContent).not.toContain("模型用途");
     expect(document.body.textContent).not.toContain("是否支持自迭代");
@@ -583,6 +622,8 @@ describe("model dialog modes", () => {
       expect(pageText).toContain("SALT自主学习");
       expect(pageText).toContain("关联设计器");
       expect(pageText).toContain("描述");
+      expect(pageText).not.toContain("协议类型");
+      expect(pageText).not.toContain("HTTP JSON");
       expect(pageText).not.toContain("模型用途");
       expect(pageText).not.toContain("是否支持自迭代");
       expect(pageText).not.toContain("模型输出标签");
@@ -605,7 +646,7 @@ describe("model dialog modes", () => {
           ".edit-form .designer-card",
         ),
       ];
-      expect(designerCards).toHaveLength(3);
+      expect(designerCards).toHaveLength(2);
       expect(designerCards.every((card) => card.disabled)).toBe(readonly);
       designerCards[0]?.click();
       await flushUi();
