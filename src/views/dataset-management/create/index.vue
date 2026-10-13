@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { message, type UploadFile } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
-import { CloseOutlined, FolderOpenOutlined } from "@ant-design/icons-vue";
+import { CloseOutlined, UploadOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import {
   createDatasetImportApi,
@@ -65,15 +65,6 @@ const uploadAccept = computed(() => {
     ? extensions.map((extension) => `.${extension}`).join(",")
     : undefined;
 });
-const uploadHint = computed(() => {
-  const extensions = selectedFormat.value?.fileExtensions ?? [];
-  return extensions.length > 0
-    ? t("datasetManagement.create.upload.extensionsHint", {
-        formats: extensions.join("、"),
-      })
-    : t("datasetManagement.create.upload.backendValidationHint");
-});
-
 /** 已选文件的展示名与是否存在，用于上传框的文件态展示。 */
 const uploadFile = computed(() => formModel.files[0]);
 const uploadFileName = computed(
@@ -257,7 +248,7 @@ onMounted(() => {
               t("datasetManagement.create.fields.file")
             }}</span>
           </template>
-          <a-upload
+          <a-upload-dragger
             v-model:file-list="formModel.files"
             :accept="uploadAccept"
             :before-upload="handleBeforeUpload"
@@ -268,7 +259,7 @@ onMounted(() => {
               class="dcp-upload-box"
               :class="{ 'dcp-upload-box--has-file': !!uploadFile }"
             >
-              <FolderOpenOutlined class="dcp-upload-box-icon" />
+              <UploadOutlined class="dcp-upload-box-icon" />
               <span class="dcp-upload-box-name">{{
                 uploadFileName || t("datasetManagement.create.upload.select")
               }}</span>
@@ -276,14 +267,20 @@ onMounted(() => {
                 v-if="uploadFile"
                 type="text"
                 size="small"
+                class="dcp-upload-remove"
                 :aria-label="t('common.reset')"
                 @click.stop="handleRemoveFile"
               >
                 <CloseOutlined />
               </a-button>
             </div>
-          </a-upload>
-          <div class="dcp-upload-hint">{{ uploadHint }}</div>
+          </a-upload-dragger>
+          <div class="dcp-upload-hint font-xs">
+            <div>
+              {{ t("datasetManagement.create.upload.supportedFormatsHint") }}
+            </div>
+            <div>{{ t("datasetManagement.create.upload.maxSizeHint") }}</div>
+          </div>
         </a-form-item>
         <a-form-item
           name="description"
@@ -291,7 +288,7 @@ onMounted(() => {
         >
           <a-textarea
             v-model:value="formModel.description"
-            :rows="4"
+            :rows="1"
             :maxlength="2000"
             :placeholder="
               t('datasetManagement.create.placeholders.description')
@@ -316,50 +313,70 @@ onMounted(() => {
   height: 100%;
 }
 
-/* 上传框：设计稿的大尺寸可点击框，已选文件时高亮并展示移除按钮。 */
-.dataset-create-page :deep(.ant-upload-wrapper),
-.dataset-create-page :deep(.ant-upload-wrapper .ant-upload) {
+/* 拖拽区与表单控件等宽，窄屏随容器收缩，文件仍由提交流程统一上传。 */
+.dataset-create-page :deep(.ant-upload-wrapper) {
   display: block;
-  width: 100%;
+  width: 400px;
+  max-width: 100%;
 }
 
-.dcp-upload-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px dashed var(--dm-border);
+.dataset-create-page :deep(.ant-upload-drag) {
+  border-color: var(--dm-border);
   border-radius: 6px;
-  color: var(--dm-text-2);
-  cursor: pointer;
-  transition: border-color 0.2s ease;
+  background: var(--dm-fill-4);
 }
 
-.dcp-upload-box:hover {
+.dataset-create-page :deep(.ant-upload-drag:hover) {
   border-color: var(--dm-primary);
 }
 
+.dataset-create-page :deep(.ant-upload-drag .ant-upload-btn) {
+  padding: 0;
+}
+
+/* 图标和提示上下居中排列；已选文件沿用相同布局，移除入口固定在右上角。 */
+.dcp-upload-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 118px;
+  padding: 16px 32px;
+  color: var(--dm-text-2);
+}
+
 .dcp-upload-box--has-file {
-  border-style: solid;
   color: var(--dm-text);
 }
 
 .dcp-upload-box-icon {
-  font-size: 16px;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+}
+
+.dcp-upload-box-icon :deep(svg) {
+  width: 100%;
+  height: 100%;
 }
 
 .dcp-upload-box-name {
-  flex: 1;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.dcp-upload-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
 .dcp-upload-hint {
   margin-top: 8px;
   color: var(--dm-text-3);
-  font-size: 0.12rem;
 }
 </style>

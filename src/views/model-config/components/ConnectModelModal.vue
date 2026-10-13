@@ -356,7 +356,7 @@ function handleCancel(): void {
       >
         <a-textarea
           v-model:value="form.purpose"
-          :rows="3"
+          :rows="1"
           :placeholder="t('modelConfig.connectModal.purposePlaceholder')"
         />
       </a-form-item>

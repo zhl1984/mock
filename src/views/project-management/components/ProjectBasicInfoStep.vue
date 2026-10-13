@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import type {
   ProjectBasicInfoForm,
@@ -172,9 +173,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
               @click="handleProjectTypeChange(option)"
             >
               <span class="project-type-card__title">
-                <span class="project-type-card__mark">{{
-                  activeCategory.mark
-                }}</span>
+                <span class="project-type-card__mark">
+                  <ProjectTypeIcon :type="option.value" />
+                </span>
                 {{ option.label }}
               </span>
               <span

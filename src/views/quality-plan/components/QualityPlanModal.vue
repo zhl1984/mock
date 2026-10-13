@@ -318,7 +318,7 @@ async function handleSubmit() {
                 v-model:value="formModel.description"
                 :disabled="isReadonly"
                 :maxlength="200"
-                :rows="2"
+                :rows="page ? 1 : 2"
                 :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
               />
             </a-form-item>

@@ -307,13 +307,25 @@ watch(
 
         <a-form-item
           class="rcm-description-field"
-          :label="t('ruleCenter.modal.fields.description')"
+          :label="
+            t(
+              page
+                ? 'ruleCenter.modal.fields.pageDescription'
+                : 'ruleCenter.modal.fields.description',
+            )
+          "
         >
           <a-textarea
             v-model:value="form.ruleDescription"
             :disabled="readonly"
-            :rows="4"
-            :placeholder="t('ruleCenter.modal.placeholders.description')"
+            :rows="page ? 1 : 4"
+            :placeholder="
+              t(
+                page
+                  ? 'ruleCenter.modal.placeholders.pageDescription'
+                  : 'ruleCenter.modal.placeholders.description',
+              )
+            "
           />
         </a-form-item>
 

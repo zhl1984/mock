@@ -80,6 +80,20 @@ afterEach(() => {
 });
 
 describe("角色功能权限", () => {
+  it("描述字段使用统一文案并保留输入内容", async () => {
+    const container = mountRoleForm();
+    await nextTick();
+    const textarea = container.querySelector("textarea")!;
+    expect(
+      textarea.closest(".ant-form-item")?.querySelector("label")?.textContent,
+    ).toBe("描述");
+    expect(textarea.placeholder).toBe("请输入描述");
+    textarea.value = "配置数据审核权限";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(textarea.value).toBe("配置数据审核权限");
+  });
+
   it("二级页面不重复显示标题说明且底部操作统一为取消和确认", async () => {
     const container = mountRoleForm();
     await nextTick();

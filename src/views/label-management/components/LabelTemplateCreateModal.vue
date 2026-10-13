@@ -1,13 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch, type Component } from "vue";
-import {
-  CloudOutlined,
-  FileTextOutlined,
-  InboxOutlined,
-  PictureOutlined,
-  RobotOutlined,
-  VideoCameraOutlined,
-} from "@ant-design/icons-vue";
+import { computed, reactive, ref, watch } from "vue";
+import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import { useI18n } from "vue-i18n";
 
 import type { CreateLabelTemplateMockInput } from "../mock-data";
@@ -50,15 +43,6 @@ const activeCategory = computed(
     categories.find((category) => category.value === form.category) ??
     categories[0],
 );
-const categoryIcons: Record<ProjectTypeCategoryKey, Component> = {
-  image: PictureOutlined,
-  "point-cloud": CloudOutlined,
-  text: FileTextOutlined,
-  "large-model": RobotOutlined,
-  "audio-video": VideoCameraOutlined,
-  collection: InboxOutlined,
-};
-
 function resetForm(): void {
   form.name = "";
   form.category = "image";
@@ -171,10 +155,9 @@ watch(
               @click="selectDataType(option.value)"
             >
               <span class="label-template-type-title">
-                <component
-                  :is="categoryIcons[form.category]"
-                  class="label-template-type-icon"
-                />
+                <span class="label-template-type-icon">
+                  <ProjectTypeIcon :type="option.value" />
+                </span>
                 <span class="label-template-type-label is-wrappable">{{
                   option.label
                 }}</span>
@@ -347,7 +330,6 @@ watch(
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
-  padding: 10px;
   place-items: center;
   border-radius: 5px;
   color: #066bff;

@@ -342,7 +342,7 @@ watch(
             >
               <a-textarea
                 v-model:value="form.remark"
-                :rows="3"
+                :rows="1"
                 :placeholder="t('roleManagement.createPage.remarkPlaceholder')"
               />
             </a-form-item>
