@@ -14,6 +14,7 @@ import ProductionEfficiencyChart from "@/views/project-overview/components/Produ
 import ProjectProgressChart from "@/views/project-overview/components/ProjectProgressChart.vue";
 import ProjectStatusChart from "@/views/project-overview/components/ProjectStatusChart.vue";
 import QualitySampleChart from "@/views/project-overview/components/QualitySampleChart.vue";
+import PerformanceOverview from "@/views/project-overview/components/PerformanceOverview.vue";
 import StaffActivityChart from "@/views/project-overview/components/StaffActivityChart.vue";
 import type { ProjectOverviewChartItem } from "@/views/project-overview/types";
 
@@ -132,7 +133,6 @@ onScopeDispose(() => {
     <header class="po-header flex-wrap">
       <div class="po-title-group">
         <h1 class="po-title">{{ $t("projectOverview.title") }}</h1>
-        <span class="po-badge">{{ $t("projectOverview.badge") }}</span>
       </div>
       <div
         class="po-filters flex-wrap"
@@ -219,6 +219,13 @@ onScopeDispose(() => {
             />
           </div>
         </section>
+        <section class="po-section">
+          <div class="po-heading">
+            <h2>{{ $t("projectOverview.performance.title") }}</h2>
+            <span>{{ $t("projectOverview.performance.subtitle") }}</span>
+          </div>
+          <PerformanceOverview />
+        </section>
       </template>
     </a-spin>
   </div>
@@ -262,14 +269,6 @@ onScopeDispose(() => {
   color: var(--dm-text);
   font-size: 24px;
   line-height: 32px;
-}
-
-.po-badge {
-  padding: 3px 8px;
-  border: 1px solid var(--dm-primary);
-  border-radius: 3px;
-  color: var(--dm-primary);
-  font-size: 12px;
 }
 
 .po-filters {
