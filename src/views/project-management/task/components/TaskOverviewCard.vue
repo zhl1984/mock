@@ -129,7 +129,6 @@ const fields = computed<OverviewField[]>(() => {
 /* 字段为「标签在上、值在下」。 */
 .toc-field {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;

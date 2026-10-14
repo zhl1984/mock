@@ -319,6 +319,271 @@ export async function getProjectTaskOverviewApi(
   };
 }
 
+/**
+ * v0.8 UI 设计稿的项目类型选项业务模型（「项目类型」公共选择组件的候选数据）。
+ * 与公共组件 DmProjectTypeSelector 的数据契约保持一致；接入真实接口后由 API 层
+ * 将后端分类树响应转换为本结构，页面与公共组件不感知协议字段。
+ */
+export interface ProjectTypeOption {
+  /** 卡片 id，选中后回传给页面。 */
+  id: number;
+  /** 类型编码（如 IMAGE_2D），公共组件用于匹配展示图标。 */
+  typeCode: string;
+  /** 类型名称，如「2D图像」。 */
+  typeName: string;
+  /** 类型描述文案。 */
+  description: string;
+}
+
+/** 项目类型分类（组件内对应一个页签）及其选项卡片。 */
+export interface ProjectTypeCategory {
+  /** 分类编码，如 IMAGE。 */
+  categoryCode: string;
+  /** 分类名称，如「图像」。 */
+  categoryName: string;
+  /** 分类下的选项卡片，按后端排序返回。 */
+  options: ProjectTypeOption[];
+}
+
+/**
+ * 查询项目类型选项列表（UI 设计分支 mock，仅服务于 v0.8 新建项目页基础配置模块）。
+ * 用途：后端项目类型接口尚未就绪，先按后端提供的全量数据结构返回静态候选，保证设计体验完整。
+ * 参数：无。
+ * 返回：ProjectTypeCategory[]，六个分类页签及其选项卡片；接入真实接口时保持函数签名
+ * 与返回结构不变，仅替换实现，并同步更新 create/requirements.md 中的 mock 说明。
+ * 说明：后端候选中的 status/designerId 字段当前交互不使用（产品确认全部卡片可选），
+ * 不进入返回模型；后续若需按状态限制可选性，由本 API 层转换补充并更新组件需求文档。
+ */
+export async function getProjectTypeOptionsApi(): Promise<
+  ProjectTypeCategory[]
+> {
+  // 静态数据来自后端提供的项目类型全量结构（2026-10）；异步返回以保持加载流程与真实接口一致。
+  return [
+    {
+      categoryCode: "IMAGE",
+      categoryName: "图像",
+      options: [
+        {
+          id: 1,
+          typeCode: "IMAGE_2D",
+          typeName: "2D图像",
+          description: "支持分类、目标检测、语义分割、关键点标注，适配模型训练",
+        },
+        {
+          id: 2,
+          typeCode: "IMAGE_2D_SEQUENCE",
+          typeName: "2D图像连续帧",
+          description: "支持逐帧目标检测、分割与一致性标注，常用于连续图像场景",
+        },
+        {
+          id: 3,
+          typeCode: "IMAGE_VIDEO_TRACKING",
+          typeName: "视频识别追踪",
+          description:
+            "适用视频数据的目标检测与追踪，支持目标在多帧中的持续标注",
+        },
+        {
+          id: 4,
+          typeCode: "IMAGE_CLEANING",
+          typeName: "图片数据清洗",
+          description:
+            "适用图像数据的质量筛选与清洗处理，支持无效数据剔除、质量判定",
+        },
+        {
+          id: 5,
+          typeCode: "IMAGE_SAR",
+          typeName: "合成孔径雷达(SAR)",
+          description:
+            "适用于SAR雷达影像数据的目标标注，支持复杂地物与目标的标注",
+        },
+        {
+          id: 6,
+          typeCode: "IMAGE_CT",
+          typeName: "CT医学影像",
+          description: "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
+        },
+      ],
+    },
+    {
+      categoryCode: "POINT_CLOUD",
+      categoryName: "点云",
+      options: [
+        {
+          id: 7,
+          typeCode: "POINT_CLOUD_3D",
+          typeName: "3D点云",
+          description:
+            "适用于3D点云数据的目标检测与分割标注，支持三维空间标注能力",
+        },
+        {
+          id: 8,
+          typeCode: "POINT_CLOUD_3D_SEQUENCE",
+          typeName: "3D点云连续帧",
+          description: "适用于连续帧3D点云数据的目标检测与分割，保持多帧一致性",
+        },
+        {
+          id: 9,
+          typeCode: "POINT_CLOUD_4D",
+          typeName: "4D点云",
+          description:
+            "适用融合时间维度的高阶点云数据标注，支持目标识别与时空建模",
+        },
+        {
+          id: 10,
+          typeCode: "POINT_CLOUD_LARGE",
+          typeName: "大点云",
+          description:
+            "适用亿级点云数据的目标检测与精细分割，流畅加载、高效渲染",
+        },
+      ],
+    },
+    {
+      categoryCode: "TEXT",
+      categoryName: "文本",
+      options: [
+        {
+          id: 11,
+          typeCode: "TEXT_SUMMARIZATION",
+          typeName: "文本总结",
+          description:
+            "长文本内容的摘要标注任务，支持人工生成或校验文本摘要结果",
+        },
+        {
+          id: 12,
+          typeCode: "TEXT_MULTI_TURN_DIALOGUE",
+          typeName: "多轮对话",
+          description:
+            "对话类数据的多轮结构化标注，支持对话关系、角色与上下文标注",
+        },
+        {
+          id: 13,
+          typeCode: "TEXT_REWRITING",
+          typeName: "文本改写",
+          description:
+            "文本重写与表达变换任务，支持同义改写、风格调整等标注需求",
+        },
+        {
+          id: 14,
+          typeCode: "TEXT_MIND_MAP",
+          typeName: "文本思维导图",
+          description:
+            "文本结构梳理与层级关系标注，将文本转化为思维导图或结构化结果",
+        },
+        {
+          id: 15,
+          typeCode: "TEXT_ENTITY_RECOGNITION",
+          typeName: "文本实体识别",
+          description: "适用于文本中实体信息的抽取与标注，支持多类型实体识别",
+        },
+        {
+          id: 16,
+          typeCode: "TEXT_PARSING",
+          typeName: "文本解析",
+          description: "适用文本结构化解析任务，将非结构化文本转化为结构化结果",
+        },
+        {
+          id: 17,
+          typeCode: "TEXT_QA_PAIR",
+          typeName: "文本问答对",
+          description:
+            "适用问答数据构建任务，支持问题与答案的配对、编辑与质量校验",
+        },
+        {
+          id: 18,
+          typeCode: "TEXT_ANSWER_SELECTION",
+          typeName: "优质答案选择",
+          description:
+            "适用多候选答案的筛选评估场景，支持人工选择或排序高质量答案",
+        },
+      ],
+    },
+    {
+      categoryCode: "LLM",
+      categoryName: "大模型",
+      options: [
+        {
+          id: 19,
+          typeCode: "LLM_MULTIDIMENSIONAL_TABLE",
+          typeName: "多维表格",
+          description:
+            "复杂表格的结构化标注与校验，支持多维字段、层级关系与语义对齐",
+        },
+        {
+          id: 20,
+          typeCode: "LLM_EVALUATION",
+          typeName: "大模型评测",
+          description:
+            "支持准确性、合规性、逻辑性多维度评测标注，评估大模型效果",
+        },
+      ],
+    },
+    {
+      categoryCode: "AUDIO_VIDEO",
+      categoryName: "音视频",
+      options: [
+        {
+          id: 21,
+          typeCode: "AUDIO_TRANSCRIPTION",
+          typeName: "语音转录",
+          description:
+            "适用于语音数据的内容转写与整体语义标注任务，满足语音类分析",
+        },
+        {
+          id: 22,
+          typeCode: "AUDIO_SEGMENTATION",
+          typeName: "语音切分",
+          description: "支持按语义、说话人、时间维度切分标注，适配语音语料加工",
+        },
+        {
+          id: 23,
+          typeCode: "AUDIO_STEREO_SEGMENTATION",
+          typeName: "双声道语音切分",
+          description:
+            "支持声道分离、说话人区分、片段精准切分，适配双轨音频处理",
+        },
+        {
+          id: 24,
+          typeCode: "VIDEO_ANNOTATION",
+          typeName: "视频标注",
+          description: "适用于视频数据的内容标注任务，支持事件与属性标注",
+        },
+        {
+          id: 25,
+          typeCode: "VIDEO_SEGMENTATION",
+          typeName: "视频切分",
+          description:
+            "支持按时间、内容或事件维度切分视频片段，适配视频素材加工",
+        },
+      ],
+    },
+    {
+      categoryCode: "DATA_COLLECTION",
+      categoryName: "数据采集",
+      options: [
+        {
+          id: 26,
+          typeCode: "COLLECTION_AGENT_TRACKER",
+          typeName: "Agent Tracker",
+          description:
+            "适用于Agent行为数据的采集与记录，支持多步骤与行为轨迹采集",
+        },
+        {
+          id: 27,
+          typeCode: "COLLECTION_IMAGE",
+          typeName: "图片采集",
+          description: "支持多场景定制化图片采集与质量校验，可按需制定规范",
+        },
+        {
+          id: 28,
+          typeCode: "COLLECTION_AUDIO",
+          typeName: "语音采集",
+          description: "支持多场景语音采集与质量筛查，适配语料构建",
+        },
+      ],
+    },
+  ];
+}
+
 /** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */
 export async function createProjectApi(
   params: CreateProjectParams,
