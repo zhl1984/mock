@@ -12,7 +12,7 @@
 统计卡片内的标签和数字整体垂直居中，四个页面保持一致。
 统计卡片文字左侧展示与卡片含义匹配的蓝色图标，图标置于浅蓝色圆形底中。
 
-列表的「详情」操作进入 v0.8 新版竖版详情页 `/project-management/detail/:id`（路由名 `project-detail-v2`，六个配置总览卡片，当前为设计稿静态 mock，详见 `detail/requirements.md`）；「任务」「记录」操作仍进入现有 `/project-management/:id` 详情路由。进入现有详情页时，使用项目编码并通过主布局面包屑 setter 在“项目管理”后追加“项目详情”路径。
+列表的「详情」操作进入 v0.8 新版竖版详情页 `/project-management/detail/:id`（路由名 `project-detail-v2`，六个配置总览卡片，当前为设计稿静态 mock，详见 `detail/requirements.md`）；「任务」操作进入 v0.8 新版项目任务页 `/project-management/task/:id`（路由名 `project-task-v2`，上为基本信息 mock 卡、下为真实接口的任务列表，详见 `task/requirements.md`）；「记录」操作仍进入现有 `/project-management/:id` 详情路由。进入现有详情页时，使用项目编码并通过主布局面包屑 setter 在“项目管理”后追加“项目详情”路径。
 
 删除项目时先弹出确认框；确认后调用删除接口，成功则刷新列表和统计卡片并提示成功，失败则提示错误。
 

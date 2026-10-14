@@ -16,10 +16,11 @@
 | --------------------------- | -------------------------------- | ------------------------ | ------------ |
 | 项目详情                    | `/project-management/:id`        | `project-detail`         | 项目详情     |
 | 项目详情（v0.8 设计版总览） | `/project-management/detail/:id` | `project-detail-v2`      | 项目详情     |
+| 项目任务（v0.8 设计版）     | `/project-management/task/:id`   | `project-task-v2`        | 项目任务     |
 | 标注任务详情                | `/annotation-task/:id`           | `annotation-task-detail` | 标注任务详情 |
 | 质检任务详情                | `/quality-task/:id`              | `quality-task-detail`    | 质检任务详情 |
 
-`project-detail-v2` 为 v0.8 UI 设计分支新增的竖版项目详情总览页（数据为设计稿静态 mock，见 `src/views/project-management/detail/requirements.md`），项目列表「详情」操作进入该页；旧 `project-detail` 页面保留，由项目列表「任务」「记录」操作继续使用。
+`project-detail-v2` 为 v0.8 UI 设计分支新增的竖版项目详情总览页（数据为设计稿静态 mock，见 `src/views/project-management/detail/requirements.md`），项目列表「详情」操作进入该页；`project-task-v2` 为同期新增的项目任务页（上区基本信息为静态 mock、下区任务列表走真实接口，见 `src/views/project-management/task/requirements.md`），项目列表「任务」操作进入该页。旧 `project-detail` 页面保留，由项目列表「记录」操作继续使用。
 
 以上路由均使用主布局并要求登录，不生成新的侧边菜单项。
 

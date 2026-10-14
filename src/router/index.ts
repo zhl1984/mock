@@ -106,6 +106,19 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    // v0.8 设计版项目任务二级页；旧 project-details 页面保留不动，记录入口继续使用旧路由。
+    path: "/project-management/task/:id",
+    name: "project-task-v2",
+    component: () => import("@/views/project-management/task/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.projectTask",
+    },
+  },
+  {
     path: "/annotation-task",
     name: "annotation-task",
     component: () => import("@/views/annotation-task/index.vue"),
