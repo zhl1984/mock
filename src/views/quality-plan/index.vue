@@ -1,30 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import { message, Modal } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 
 import {
-  createQualityPlanApi,
   deleteQualityPlanApi,
   getQualityPlanErrorMessage,
-  getQualityPlanDetailApi,
   getQualityPlanListApi,
   QUALITY_PLAN_DEFAULT_PAGE,
   QUALITY_PLAN_DEFAULT_PAGE_SIZE,
-  updateQualityPlanApi,
-  type QualityPlan,
-  type QualityPlanInput,
+  type QualityPlanDataFlow,
   type QualityPlanListItem,
 } from "@/api/quality-plan";
 import { useQualityPlanStore } from "@/stores/quality-plan";
-import QualityPlanModal from "./components/QualityPlanModal.vue";
-
-type QualityPlanModalMode = "create" | "view" | "edit";
 
 const { t } = useI18n();
+const router = useRouter();
 const qualityPlanStore = useQualityPlanStore();
 
 const qualityPlans = ref<QualityPlanListItem[]>([]);
@@ -36,14 +31,14 @@ const total = ref(0);
 const loading = ref(false);
 const loadFailed = ref(false);
 const loadErrorMessage = ref("");
-const modalOpen = ref(false);
-const modalMode = ref<QualityPlanModalMode>("create");
-const modalPlan = ref<QualityPlan | null>(null);
-const detailLoading = ref(false);
-const submitting = ref(false);
 const deletingPlanId = ref<number | null>(null);
 const levelFilter = ref<LevelFilter>();
+const dataFlowFilter = ref<QualityPlanDataFlow>();
 let latestRequestId = 0;
+
+type QualityPlanTableItem = QualityPlanListItem & {
+  dataFlowDisplay: string;
+};
 
 type LevelFilter = {
   min?: number;
@@ -52,7 +47,16 @@ type LevelFilter = {
 };
 
 const tableData = computed(() =>
-  qualityPlans.value.filter((plan) => matchesLevelFilter(plan.levelCount)),
+  qualityPlans.value
+    .filter(
+      (plan) =>
+        matchesLevelFilter(plan.levelCount) &&
+        (!dataFlowFilter.value || plan.dataFlow === dataFlowFilter.value),
+    )
+    .map<QualityPlanTableItem>((plan) => ({
+      ...plan,
+      dataFlowDisplay: t(`qualityPlan.dataFlow.${plan.dataFlow}`),
+    })),
 );
 
 const pagination = computed(() => ({
@@ -64,7 +68,7 @@ const pagination = computed(() => ({
   showTotal: formatPaginationTotal,
 }));
 
-const columns = computed<DmTableColumn<QualityPlanListItem>[]>(() => [
+const columns = computed<DmTableColumn<QualityPlanTableItem>[]>(() => [
   {
     title: t("qualityPlan.table.name"),
     dataIndex: "name",
@@ -74,17 +78,30 @@ const columns = computed<DmTableColumn<QualityPlanListItem>[]>(() => [
     width: 280,
   },
   {
-    title: t("qualityPlan.table.description"),
-    dataIndex: "description",
-    key: "description",
-    minWidth: 320,
-  },
-  {
     title: t("qualityPlan.table.levels"),
     dataIndex: "levelCount",
     key: "levels",
     width: 160,
     dmFilter: { type: "number" },
+  },
+  {
+    title: t("qualityPlan.table.dataFlow"),
+    dataIndex: "dataFlow",
+    key: "dataFlow",
+    width: 180,
+    dmFilter: {
+      type: "enum",
+      options: ["teamReview", "selfReview"].map((value) => ({
+        value,
+        label: t(`qualityPlan.dataFlow.${value}`),
+      })),
+    },
+  },
+  {
+    title: t("qualityPlan.table.description"),
+    dataIndex: "description",
+    key: "description",
+    minWidth: 320,
   },
   {
     title: t("qualityPlan.table.actions"),
@@ -196,12 +213,15 @@ function handleSearchInputChange(event: Event) {
 /** 响应 DmAppTable 的分页和内置筛选，分页仍由真实接口处理。 */
 function handleTableFilter(query: DmTableQuery) {
   const nextLevelFilter = parseLevelFilter(query.filters.levels);
+  const nextDataFlowFilter = parseDataFlowFilter(query.filters.dataFlow);
   const filterChanged =
-    JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value);
+    JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value) ||
+    nextDataFlowFilter !== dataFlowFilter.value;
   const nextPageSize = query.pagination.pageSize ?? pageSize.value;
   const pageSizeChanged = nextPageSize !== pageSize.value;
 
   levelFilter.value = nextLevelFilter;
+  dataFlowFilter.value = nextDataFlowFilter;
   pageSize.value = nextPageSize;
   if (filterChanged || pageSizeChanged) {
     const shouldReloadFirstPage =
@@ -218,6 +238,14 @@ function handleTableFilter(query: DmTableQuery) {
     currentPage.value = nextPage;
     void loadQualityPlans();
   }
+}
+
+/** 将枚举筛选值收窄为页面支持的数据流转类型。 */
+function parseDataFlowFilter(value: unknown): QualityPlanDataFlow | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return candidate === "teamReview" || candidate === "selfReview"
+    ? candidate
+    : undefined;
 }
 
 /** 将 DmAppTable 数字筛选值收窄为页面可消费的范围对象。 */
@@ -250,63 +278,19 @@ function formatPaginationTotal(totalCount: number, range: [number, number]) {
   });
 }
 
-/** 打开新建弹窗，表单由弹窗组件生成默认层级。 */
+/** 进入新建方案二级页面。 */
 function handleCreate() {
-  modalMode.value = "create";
-  modalPlan.value = null;
-  modalOpen.value = true;
+  void router.push({ name: "quality-plan-create" });
 }
 
-/** 加载详情后打开查看或编辑弹窗，避免先展示旧方案内容。 */
-async function handleOpenPlan(
-  plan: QualityPlanListItem,
-  mode: Exclude<QualityPlanModalMode, "create">,
-) {
-  modalMode.value = mode;
-  modalPlan.value = null;
-  modalOpen.value = true;
-  detailLoading.value = true;
-
-  try {
-    modalPlan.value = await getQualityPlanDetailApi(plan.id);
-  } catch (error) {
-    modalOpen.value = false;
-    message.error(
-      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.detailFailed")),
-    );
-  } finally {
-    detailLoading.value = false;
-  }
+/** 进入指定方案的只读详情二级页面。 */
+function handleViewPlan(plan: QualityPlanListItem) {
+  void router.push({ name: "quality-plan-view", params: { id: plan.id } });
 }
 
-/** 接收弹窗表单并调用对应的创建或更新真实 API。 */
-async function handlePlanSubmit(input: QualityPlanInput) {
-  if (submitting.value) {
-    return;
-  }
-
-  submitting.value = true;
-
-  try {
-    if (modalMode.value === "edit" && modalPlan.value) {
-      await updateQualityPlanApi(modalPlan.value.id, input);
-      message.success(t("qualityPlan.feedback.updateSuccess"));
-    } else {
-      await createQualityPlanApi(input);
-      currentPage.value = QUALITY_PLAN_DEFAULT_PAGE;
-      message.success(t("qualityPlan.feedback.createSuccess"));
-    }
-
-    modalOpen.value = false;
-    await loadQualityPlans();
-    await refreshQualityPlanStore();
-  } catch (error) {
-    message.error(
-      getQualityPlanErrorMessage(error, t("qualityPlan.feedback.submitFailed")),
-    );
-  } finally {
-    submitting.value = false;
-  }
+/** 进入指定方案的编辑二级页面。 */
+function handleEditPlan(plan: QualityPlanListItem) {
+  void router.push({ name: "quality-plan-edit", params: { id: plan.id } });
 }
 
 /** 删除方案前二次确认，并在删除当前页最后一条时回退上一页。 */
@@ -371,7 +355,7 @@ onMounted(() => {
       <template v-else>
         <DmAppTable
           row-key="id"
-          :table-title="t('qualityPlan.title')"
+          :table-title="t('qualityPlan.listTitle')"
           :columns="columns"
           :data-source="tableData"
           :loading="loading"
@@ -408,12 +392,15 @@ onMounted(() => {
             <template v-else-if="column.key === 'levels'">
               {{ $t("qualityPlan.levelCount", { count: record.levelCount }) }}
             </template>
+            <template v-else-if="column.key === 'dataFlow'">
+              {{ record.dataFlowDisplay }}
+            </template>
             <template v-else-if="column.key === 'actions'">
               <div class="table-actions">
-                <a-button type="link" @click="handleOpenPlan(record, 'view')">
+                <a-button type="link" @click="handleViewPlan(record)">
                   {{ t("qualityPlan.actions.view") }}
                 </a-button>
-                <a-button type="link" @click="handleOpenPlan(record, 'edit')">
+                <a-button type="link" @click="handleEditPlan(record)">
                   {{ t("qualityPlan.actions.edit") }}
                 </a-button>
                 <a-button
@@ -433,15 +420,6 @@ onMounted(() => {
         </DmAppTable>
       </template>
     </a-card>
-
-    <QualityPlanModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :plan="modalPlan"
-      :detail-loading="detailLoading"
-      :submitting="submitting"
-      @submit="handlePlanSubmit"
-    />
   </main>
 </template>
 

@@ -6,6 +6,7 @@ export type QualityPlanScope = "full" | "sample";
 // 执行方式和分配方式由字典驱动，页面模型不锁死未来取值。
 export type QualityExecutionMode = string;
 export type QualityAssignmentMode = string;
+export type QualityPlanDataFlow = "teamReview" | "selfReview";
 
 export type QualityPlanDictionaryOption = {
   value: string;
@@ -37,9 +38,12 @@ export type QualityPlanLevel = {
   sampleRate?: number;
   executionMode: QualityExecutionMode;
   assignmentMode: QualityAssignmentMode;
+  /** 新设计稿中的节点流转方式；接口字段上线前仅供表单本地展示。 */
+  dataFlow?: QualityPlanDataFlow;
 };
 
 export type QualityPlanListItem = {
+  dataFlow: QualityPlanDataFlow;
   id: number;
   name: string;
   description: string;
@@ -260,6 +264,8 @@ function toQualityPlanListItem(
   item: QualitySchemeListItemDto,
 ): QualityPlanListItem {
   return {
+    // 列表接口暂未提供数据流转，按 ID 稳定模拟，便于完整体验筛选交互。
+    dataFlow: item.id % 2 === 0 ? "selfReview" : "teamReview",
     id: item.id,
     name: item.schemeName,
     description: item.schemeDescription ?? "",

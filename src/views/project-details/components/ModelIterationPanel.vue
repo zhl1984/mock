@@ -217,7 +217,7 @@ const option = computed<EChartsOption>(() => ({
 </template>
 <style scoped>
 .model-iteration-panel {
-  margin-top: 20px;
+  /* v0.8 改造后面板为页面唯一内容，不再保留与上方统计卡的间距。 */
   border: 1px solid var(--dm-border-2);
   border-radius: 12px;
   background: var(--dm-bg-container);

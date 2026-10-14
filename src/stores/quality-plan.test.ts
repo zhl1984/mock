@@ -15,8 +15,20 @@ vi.mock("@/api/quality-plan", async () => {
 
 const mockedGetQualityPlanListApi = vi.mocked(getQualityPlanListApi);
 const qualityPlans: QualityPlanListItem[] = [
-  { id: 1, name: "肺部 CT 质检", description: "全量检查", levelCount: 1 },
-  { id: 2, name: "腹部 CT 质检", description: "抽样检查", levelCount: 2 },
+  {
+    dataFlow: "teamReview",
+    id: 1,
+    name: "肺部 CT 质检",
+    description: "全量检查",
+    levelCount: 1,
+  },
+  {
+    dataFlow: "selfReview",
+    id: 2,
+    name: "腹部 CT 质检",
+    description: "抽样检查",
+    levelCount: 2,
+  },
 ];
 
 describe("quality plan store", () => {
