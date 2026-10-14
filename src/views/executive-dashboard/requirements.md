@@ -2,10 +2,9 @@
 
 ## 导航
 
-- 侧栏「数据总览」为分组，其下有「数据总览」「项目总览」两个子菜单。
-- 「数据总览」子菜单进入本页，地址仍为 `/executive-dashboard`。
-- 后端菜单树尚未下发这两个子节点。设计分支在 `getMemberInfoApi` 中局部 mock `/users/me` 的 `menuTree`：保留其余菜单，只把权限键 `executive-dashboard` 的节点换成同字段格式的分组，并追加 `executive-dashboard-data`、`executive-dashboard-project`。页面和 store 不再改写菜单。
-- 父节点 `menuType` 使用分组值 `1`，子节点沿用接口里的路由值 `2`。登录、鉴权和其他字段仍走真实接口。
+- 侧栏「数据总览」「项目总览」由 `/users/me` 的真实 `menuTree` 下发。页面和 store 不改写菜单。
+- 「数据总览」进入本页，地址为 `/executive-dashboard`，路由权限键为 `executive-dashboard`。
+- 登录、鉴权和其他字段仍走真实接口。
 
 ## 功能目标与使用场景
 

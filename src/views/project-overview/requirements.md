@@ -202,7 +202,7 @@
 - 当前实现不发 HTTP 请求，返回上述静态快照。这是设计分支为完整体验提供的模拟数据，替换为真实接口时保持函数签名和返回结构：`statuses`、`progress` 均为 `{ key, count, percentage }`；`annotationSamples`、`qualitySamples` 为按日数量；`productionEfficiency`、`productionDuration` 为按日的标注与质检数值；`staffActivity` 为按日活跃人数。字段与上表一致。
 - 展示文案由页面按 key 做国际化，不把中文写进静态数据。
 - 真实接口联调时按新增接口规则设置 `redirectOnNotFound: false`，并在本文档更新路径、参数和错误码约定。
-- 菜单仍来自 `/users/me` 的设计分支 mock，子节点权限键为 `executive-dashboard-project`。
+- 菜单来自 `/users/me` 的真实 `menuTree`，路由权限键为 `project-overview`。
 
 ## 验收标准
 

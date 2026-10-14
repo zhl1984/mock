@@ -640,8 +640,8 @@ const businessRoutes: RouteRecordRaw[] = [
       showPath: false,
       developing: false,
       requiresAuth: true,
-      // 父级权限键留给分组，页面改由「数据总览」子菜单匹配。
-      permissionKeys: ["executive-dashboard-data"],
+      // 与 /users/me 菜单中的数据总览权限键匹配。
+      permissionKeys: ["executive-dashboard"],
       titleKey: "navigation.menus.executiveDashboard",
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
@@ -651,7 +651,7 @@ const businessRoutes: RouteRecordRaw[] = [
   },
   {
     path: "/project-overview",
-    name: "executive-project-overview",
+    name: "project-overview",
     component: () => import("@/views/project-overview/index.vue"),
     meta: {
       layout: "main",
@@ -660,7 +660,7 @@ const businessRoutes: RouteRecordRaw[] = [
       showPath: false,
       developing: false,
       requiresAuth: true,
-      permissionKeys: ["executive-dashboard-project"],
+      permissionKeys: ["project-overview"],
       titleKey: "navigation.menus.executiveProjectOverview",
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
