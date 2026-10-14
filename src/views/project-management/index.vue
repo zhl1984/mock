@@ -132,7 +132,14 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectName",
     key: "projectName",
     className: "font-bold",
-    width: 240,
+    width: 200,
+    fixed: "left",
+  },
+  {
+    title: t("projectManagement.table.projectId"),
+    dataIndex: "projectCode",
+    key: "projectCode",
+    width: 200,
     fixed: "left",
   },
   {
@@ -140,6 +147,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 140,
+    fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -151,6 +159,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
     width: 120,
+    fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -158,23 +167,38 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     },
   },
   {
-    title: t("projectManagement.table.memberCount"),
-    dataIndex: "memberCount",
-    key: "memberCount",
-    width: 96,
-    align: "right",
-    customCell: () => ({ class: "project-table-number-cell" }),
-    customHeaderCell: () => ({ class: "project-table-number-header" }),
+    title: t("projectManagement.table.type"),
+    dataIndex: "dataType",
+    key: "dataType",
+    width: 200,
+    fixed: "left",
   },
   {
-    title: t("projectManagement.table.sampleCount"),
-    dataIndex: "dataCount",
-    key: "dataCount",
-    width: 96,
-    align: "right",
-    customCell: () => ({ class: "project-table-number-cell" }),
-    customHeaderCell: () => ({ class: "project-table-number-header" }),
+    title: t("projectManagement.table.description"),
+    dataIndex: "description",
+    key: "description",
+    className: "font-bold",
+    width: 200,
+    fixed: "left",
   },
+  // {
+  //   title: t("projectManagement.table.memberCount"),
+  //   dataIndex: "memberCount",
+  //   key: "memberCount",
+  //   width: 96,
+  //   align: "right",
+  //   customCell: () => ({ class: "project-table-number-cell" }),
+  //   customHeaderCell: () => ({ class: "project-table-number-header" }),
+  // },
+  // {
+  //   title: t("projectManagement.table.sampleCount"),
+  //   dataIndex: "dataCount",
+  //   key: "dataCount",
+  //   width: 96,
+  //   align: "right",
+  //   customCell: () => ({ class: "project-table-number-cell" }),
+  //   customHeaderCell: () => ({ class: "project-table-number-header" }),
+  // },
   {
     title: t("projectManagement.table.deadline"),
     dataIndex: "deadline",
@@ -186,7 +210,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 80,
+    width: 140,
     fixed: "right",
   },
 ]);
@@ -230,6 +254,7 @@ async function loadProjectList() {
       pageNo: pagination.current,
       pageSize: pagination.pageSize,
     });
+    console.log("list", list);
     tableData.value = list.list;
     pagination.total = list.total;
   } catch (error) {
@@ -416,24 +441,44 @@ watch(isCreating, (creating, wasCreating) => {
               > </template
             ><template v-else-if="column.key === 'projectId'">{{
               formatCount(record.projectId)
-            }}</template
-            ><template v-else-if="column.key === 'dataCount'">{{
-              formatCount(record.dataCount)
-            }}</template
-            ><template v-else-if="column.key === 'actions'">
+            }}</template>
+            <template v-else-if="column.key === 'dataCount'">
+              {{ formatCount(record.dataCount) }}
+            </template>
+            <template v-else-if="column.key === 'actions'">
               <div class="table-actions">
+                <!-- <a-button
+                  type="link"
+                  size="small"
+                  @click="handleViewProject(record)"
+                  >{{ t("projectManagement.actions.view") }}
+                </a-button> -->
                 <a-button
                   type="link"
                   size="small"
                   @click="handleViewProject(record)"
-                  >{{ t("projectManagement.actions.view") }}</a-button
-                ><a-button
+                  >{{ t("projectManagement.actions.detail") }}
+                </a-button>
+                <a-button
+                  type="link"
+                  size="small"
+                  @click="handleViewProject(record)"
+                  >{{ t("projectManagement.actions.task") }}
+                </a-button>
+                <a-button
+                  type="link"
+                  size="small"
+                  @click="handleViewProject(record)"
+                  >{{ t("projectManagement.actions.record") }}
+                </a-button>
+                <a-button
                   type="link"
                   danger
                   size="small"
                   @click="handleDeleteProject(record)"
-                  >{{ t("projectManagement.actions.delete") }}</a-button
                 >
+                  {{ t("projectManagement.actions.delete") }}
+                </a-button>
               </div>
             </template></template
           >

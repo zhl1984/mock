@@ -1340,7 +1340,7 @@
       confirm: "确认",
       invalidForm: "请检查并补全项目配置",
     },
-    searchPlaceholder: "请输入项目名称",
+    searchPlaceholder: "请输入项目名称或项目ID",
     summary: { total: "全部项目" },
     status: {
       processing: "系统处理中",
@@ -1352,14 +1352,24 @@
     table: {
       title: "项目列表",
       name: "项目名称",
-      status: "项目状态",
-      iterationStatus: "SALT 自主学习状态",
+      projectId: "项目ID",
+      status: "状态",
+      type: "类型",
+      iterationStatus: "SALT",
+      description: "描述",
       memberCount: "项目人数",
       sampleCount: "样本数量",
       deadline: "截止时间",
       actions: "操作",
     },
-    actions: { create: "新建项目", view: "查看", delete: "删除" },
+    actions: {
+      create: "新建项目",
+      view: "查看",
+      detail: "详情",
+      task: "任务",
+      record: "记录",
+      delete: "删除",
+    },
     detail: {
       searchPlaceholder: "搜索任务",
       status: {
