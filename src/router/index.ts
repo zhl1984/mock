@@ -388,6 +388,42 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/quality-plan/create",
+    name: "quality-plan-create",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanCreate",
+    },
+  },
+  {
+    path: "/quality-plan/:id/view",
+    name: "quality-plan-view",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanView",
+    },
+  },
+  {
+    path: "/quality-plan/:id/edit",
+    name: "quality-plan-edit",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanEdit",
+    },
+  },
+  {
     path: "/scenario-config",
     name: "scenario-config",
     component: () => import("@/views/scenario-config/index.vue"),
