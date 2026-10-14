@@ -1969,6 +1969,13 @@
         qualityCheckedToday: "今日已质检样本",
       },
     },
+    announcements: {
+      pinned: "置顶公告",
+      normal: "公告",
+      viewAll: "全部公告",
+      collapse: "收起",
+      label: "公告",
+    },
     feedback: {
       loadFailed: "工作概览加载失败，请稍后重试",
     },

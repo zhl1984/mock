@@ -10,10 +10,13 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons-vue";
 import {
+  getWorkbenchAnnouncementsApi,
   getWorkbenchOverviewApi,
+  type WorkbenchAnnouncement,
   type WorkbenchOverview,
   type WorkbenchOverviewMetricKey,
 } from "@/api/workbench";
+import WorkbenchAnnouncements from "@/views/workbench/components/WorkbenchAnnouncements.vue";
 
 const { t } = useI18n();
 
@@ -28,9 +31,11 @@ const METRIC_ICONS: Record<WorkbenchOverviewMetricKey, Component> = {
 };
 
 const overview = shallowRef<WorkbenchOverview | null>(null);
+const announcements = shallowRef<WorkbenchAnnouncement[]>([]);
 const refreshing = ref(false);
 const error = ref("");
 let requestSerial = 0;
+let announcementSerial = 0;
 let active = true;
 
 /** 补上翻译和图标，模板只做绑定。未配置文案时回退为指标编码。 */
@@ -78,18 +83,40 @@ async function loadOverview(manual = false) {
   }
 }
 
-/** 重新读取静态概览。上一次尚未结束时不再叠一次请求。 */
+/**
+ * 读取公告列表。
+ * 失败时清空，公告条随空列表隐藏，不影响概览数字。
+ * 序号更小的响应直接丢弃。
+ */
+async function loadAnnouncements() {
+  const requestId = ++announcementSerial;
+  try {
+    const result = await getWorkbenchAnnouncementsApi();
+    // 页面已离开或已有更新的请求时，保留当前公告。
+    if (!active || requestId !== announcementSerial) return;
+    announcements.value = result;
+  } catch {
+    // 只清空最新一次失败的结果，旧请求不能把刚加载成功的公告清掉。
+    if (!active || requestId !== announcementSerial) return;
+    announcements.value = [];
+  }
+}
+
+/** 重新读取静态概览和公告。上一次概览尚未结束时不再叠一次请求。 */
 function handleRefresh() {
   if (refreshing.value) return;
   void loadOverview(true);
+  void loadAnnouncements();
 }
 
 void loadOverview();
+void loadAnnouncements();
 
 // 页面离开后丢弃迟到结果，避免写已卸载的状态。
 onScopeDispose(() => {
   active = false;
   requestSerial += 1;
+  announcementSerial += 1;
 });
 </script>
 
@@ -125,6 +152,7 @@ onScopeDispose(() => {
           </span>
         </li>
       </ul>
+      <WorkbenchAnnouncements :items="announcements" />
     </section>
   </div>
 </template>
