@@ -320,6 +320,36 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/label-template",
+    name: "label-template",
+    component: () => import("@/views/label-template/index.vue"),
+    children: [
+      {
+        path: ":id/edit",
+        name: "label-template-edit",
+        component: () => import("@/views/label-template/edit/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["label-template"],
+          titleKey: "labelTemplate.editTitle",
+          contentClass: "",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "labelTemplate.title",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 31,
+      icon: TagsOutlined,
+    },
+  },
+  {
     path: "/label-management",
     name: "label-management",
     component: () => import("@/views/label-management/index.vue"),

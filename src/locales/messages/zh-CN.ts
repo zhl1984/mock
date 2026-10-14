@@ -1,4 +1,6 @@
-﻿export default {
+import labelTemplate from "./label-template";
+export default {
+  labelTemplate,
   scenarioPropertyForm: {
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
   },
