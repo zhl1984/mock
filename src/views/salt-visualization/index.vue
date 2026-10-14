@@ -12,15 +12,39 @@ import {
 import text from "@/locales/messages/salt";
 import { getPublicImageUrl } from "@/utils/common";
 const logoSrc = getPublicImageUrl("logo/Logo128.png");
-import { dimensions } from "./model";
+import { dimensions, type Dimension } from "./model";
 import { candidateColor, darkCandidateColor, roundColors } from "./colors";
 import { useVisualization } from "./useVisualization";
 import EmbeddingCanvas from "./components/EmbeddingCanvas.vue";
 import DistributionPanel from "./components/DistributionPanel.vue";
 import SamplePanel from "./components/SamplePanel.vue";
+import LabelLegendFilter from "./components/LabelLegendFilter.vue";
 import SampleDetail from "./components/SampleDetail.vue";
 import IterationTimeline from "./components/IterationTimeline.vue";
+const legendDimension = ref<Dimension | "all">("weather");
+// 顺序遵循探索入口要求，不改变底层标签模型或轮次配色。
+const legendOrder: Dimension[] = [
+  "weather",
+  "timeOfDay",
+  "lighting",
+  "roadType",
+  "vehicleDensity",
+  "trafficAccident",
+];
+const legendOptions = [
+  { value: "all", label: text.allValues },
+  ...legendOrder.map((key) => ({
+    value: key,
+    label: dimensions.find((item) => item.key === key)!.label,
+  })),
+];
+
 const state = useVisualization();
+/** 全部是清除六维限制的显式入口，具体维度切换保留组合条件。 */
+function handleLegendDimension(value: Dimension | "all") {
+  legendDimension.value = value;
+  if (value === "all") state.clearFilters();
+}
 const {
   filters,
   round,
@@ -46,6 +70,11 @@ const {
 const root = ref<HTMLElement>(),
   workspace = ref<HTMLElement>(),
   map = ref<InstanceType<typeof EmbeddingCanvas>>();
+/** 筛选区重置同时恢复全部数据和默认视角，保留轮次与图层。 */
+function handleLegendReset() {
+  handleLegendDimension("all");
+  map.value?.reset();
+}
 const fullscreen = ref(false);
 const settingsOpen = ref(false);
 /** 两个底部抽屉互斥，避免层叠遮挡关闭入口。 */
@@ -253,6 +282,22 @@ onBeforeUnmount(() => {
                   >
                 </div>
               </div>
+              <LabelLegendFilter
+                v-show="
+                  !active &&
+                  !settingsOpen &&
+                  !samplePanelOpen &&
+                  !chartPanelOpen
+                "
+                :dimension="legendDimension"
+                :options="legendOptions"
+                :popup-container="popupContainer"
+                :data="facetData"
+                :filters="filters"
+                @dimension="handleLegendDimension"
+                @toggle="state.toggleFilter"
+                @reset-view="handleLegendReset"
+              />
             </EmbeddingCanvas>
             <IterationTimeline
               v-show="!samplePanelOpen && !chartPanelOpen"
@@ -392,30 +437,6 @@ onBeforeUnmount(() => {
                         ]"
                       />
                     </div>
-                  </div>
-                </section>
-                <section class="sv-settings-group">
-                  <h3>六维组合筛选</h3>
-                  <div class="sv-filter-menu">
-                    <div
-                      v-for="d in dimensions"
-                      :key="d.key"
-                      class="sv-filter-dimension"
-                    >
-                      <label>{{ d.label }}</label>
-                      <div>
-                        <a-checkbox
-                          v-for="value in d.values"
-                          :key="value"
-                          :checked="filters[d.key].includes(value)"
-                          @change="state.toggleFilter(d.key, value)"
-                          >{{ value }}</a-checkbox
-                        >
-                      </div>
-                    </div>
-                    <a-button block @click="state.clearFilters()">{{
-                      text.clear
-                    }}</a-button>
                   </div>
                 </section>
               </div>
@@ -755,36 +776,6 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   overflow: hidden;
 }
-.sv-filter-menu {
-  width: 350px;
-  padding: 8px;
-}
-.sv-filter-menu > strong {
-  font-size: 0.14rem;
-}
-.sv-filter-menu > p {
-  color: var(--salt-muted);
-  font-size: 0.12rem;
-  margin-top: 5px;
-}
-.sv-filter-dimension {
-  margin: 14px 0;
-}
-.sv-filter-dimension > label {
-  display: block;
-  color: var(--salt-muted);
-  font-size: 0.12rem;
-  margin-bottom: 7px;
-}
-.sv-filter-dimension > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.sv-filter-dimension .ant-checkbox-wrapper {
-  margin: 0;
-  border-color: var(--salt-border);
-}
 .sv-settings {
   width: 240px;
   padding: 8px;
@@ -1062,7 +1053,7 @@ onBeforeUnmount(() => {
 }
 .sv-top-stats {
   top: 48px;
-  right: 48px;
+  right: 80px;
   left: auto;
   height: 60px;
   display: grid;
@@ -1095,7 +1086,7 @@ onBeforeUnmount(() => {
 @media (max-width: 1200px) {
   .sv-top-stats {
     top: 148px;
-    right: 48px;
+    right: 80px;
     width: min(532px, calc(100% - 80px));
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
@@ -1121,6 +1112,10 @@ onBeforeUnmount(() => {
     background-color 160ms,
     border-color 160ms,
     color 160ms;
+}
+/* 维度筛选回到右上角，底部恢复纯操作工具栏。 */
+.sv-map-panel :deep(.sc-zoom) {
+  right: 80px;
 }
 .sv-actions .sv-tool-secondary {
   order: 1;
@@ -1149,10 +1144,6 @@ onBeforeUnmount(() => {
   width: 350px;
   max-height: min(620px, calc(100dvh - 48px));
   overflow-y: auto;
-}
-.sv-settings .sv-filter-menu {
-  width: auto;
-  padding: 0;
 }
 .sv-settings :deep(.ant-collapse-content-box) {
   padding: 8px 0;
@@ -1183,14 +1174,6 @@ onBeforeUnmount(() => {
 .sv-settings .sv-layer-menu {
   padding: 0;
   gap: 14px;
-}
-.sv-settings .sv-filter-dimension > div {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 4px;
-}
-.sv-settings .sv-filter-dimension {
-  margin-bottom: 18px;
 }
 .sv-actions .ant-btn:hover {
   border-color: #000;
@@ -1229,12 +1212,6 @@ onBeforeUnmount(() => {
   border-color: transparent !important;
   box-shadow: none !important;
 }
-.sv-settings .sv-filter-dimension {
-  padding: 12px 14px;
-  border-radius: 4px;
-  background: var(--salt-control);
-  margin-bottom: 8px;
-}
 .salt-visualization :deep(.salt-setting-dropdown) {
   background: var(--salt-stat-bg);
   border: 1px solid var(--salt-border);
@@ -1252,10 +1229,6 @@ onBeforeUnmount(() => {
       .ant-select-item-option-active:not(.ant-select-item-option-selected)
   ) {
   background: var(--salt-control);
-}
-.sv-settings .sv-filter-dimension > label {
-  display: block;
-  margin-bottom: 12px;
 }
 .salt-visualization :deep(.salt-settings-overlay .ant-popover-inner) {
   background: var(--salt-glass);
@@ -1281,12 +1254,11 @@ onBeforeUnmount(() => {
   padding: 0;
   overflow: visible;
 }
+.sv-settings .sv-setting-row {
+  background: var(--salt-stat-bg);
+}
 .sv-settings > * {
   flex-shrink: 0;
-}
-.sv-settings .sv-setting-row,
-.sv-settings .sv-filter-dimension {
-  background: var(--salt-stat-bg);
 }
 @media (max-width: 1300px) and (max-height: 810px) {
   .sv-detail-drawer {

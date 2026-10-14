@@ -1,5 +1,11 @@
 /** SALT 独立原型中文文案；集中维护，不向宿主主题或语言设置写入状态。 */
 export default {
+  expandLegend: "展开标签筛选",
+  collapseLegend: "收起标签筛选",
+  legendFilter: "标签图例筛选",
+  labelDimension: "标签维度",
+  allValues: "全部",
+  filteredDimensions: "已筛选维度",
   settings: "设置",
   switchLight: "切换为浅色模式",
   switchDark: "切换为深色模式",
