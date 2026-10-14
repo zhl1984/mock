@@ -640,7 +640,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   padding: 0;
 }
 .quality-task-detail-card > :deep(.ant-card-body) {
-  padding: 18px;
+  padding: 18px 20px 20px;
 }
 .quality-task-detail-head {
   display: flex;
@@ -670,7 +670,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text);
 }
 .quality-task-detail-body {
-  padding: 8px 0 12px 0;
+  padding: 8px 0 0;
 }
 .quality-task-basic-grid {
   display: grid;
@@ -704,7 +704,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 }
 .quality-task-info-card :deep(.ant-card-body) {
   min-height: 112px;
-  padding: 24px 32px;
+  padding: 20px;
 }
 .quality-task-info-label {
   color: var(--dm-text-3);
@@ -746,7 +746,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   line-height: 1.4;
 }
 .quality-task-record-card :deep(.ant-card-body) {
-  padding: 0px 20px;
+  padding: 0 20px 20px;
 }
 .quality-task-sample-card :deep(.ant-card-body) {
   padding: 10px 20px 20px;
@@ -884,12 +884,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text);
 }
 @media (width <= 992px) {
-  .quality-task-detail-card :deep(.ant-card-head) {
-    padding: 16px 24px;
-  }
-  .quality-task-detail-body {
-    padding: 8px 13px 12px;
-  }
   .quality-task-basic-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

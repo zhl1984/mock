@@ -4,9 +4,9 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
   CheckCircleFilled,
-  EditOutlined,
   ExclamationCircleFilled,
   FileTextFilled,
+  PlayCircleFilled,
   SearchOutlined,
 } from "@ant-design/icons-vue";
 
@@ -120,7 +120,7 @@ const statisticsCards = computed(() => [
     key: "running",
     label: t("taskManagement.status.running"),
     value: mockRows.filter((row) => row.status === "running").length,
-    icon: EditOutlined,
+    icon: PlayCircleFilled,
     className: "task-management-stat-card--annotating",
   },
   {
@@ -247,10 +247,9 @@ const taskRows = computed(() => mockRows);
   <main class="task-management-page flex flex-column gap-16">
     <section class="task-management-overview">
       <div class="task-management-statistics">
-        <a-card
+        <div
           v-for="item in statisticsCards"
           :key="item.key"
-          :bordered="false"
           class="task-management-stat-card"
         >
           <div class="task-management-stat-icon">
@@ -260,7 +259,7 @@ const taskRows = computed(() => mockRows);
             <div class="task-management-stat-label">{{ item.label }}</div>
             <div class="task-management-stat-value">{{ item.value }}</div>
           </div>
-        </a-card>
+        </div>
       </div>
     </section>
 
@@ -343,17 +342,12 @@ const taskRows = computed(() => mockRows);
   align-items: center;
   gap: 16px;
   height: 108px;
+  padding: 16px 32px;
   border: 0;
   border-radius: 8px;
   background: var(--dm-bg-container);
-}
-
-.task-management-stat-card :deep(.ant-card-body) {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-  padding: 16px;
+  box-shadow: none;
+  line-height: normal;
 }
 
 .task-management-stat-icon {
@@ -372,8 +366,13 @@ const taskRows = computed(() => mockRows);
   min-width: 0;
 }
 
+.task-management-stat-icon :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+
 .task-management-stat-label {
-  color: var(--dm-text-2);
+  color: var(--dm-text);
   font-size: 0.13rem;
   font-weight: 400;
 }
@@ -417,6 +416,11 @@ const taskRows = computed(() => mockRows);
 @media (max-width: 480px) {
   .task-management-statistics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .task-management-stat-card {
+    gap: 12px;
+    padding: 16px;
   }
 
   .task-management-search {

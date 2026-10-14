@@ -165,6 +165,7 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["project-management"],
       requiresAuth: true,
       titleKey: "projectManagement.saltRecords.title",
+      contentClass: "pd-24",
     },
   },
   {
@@ -422,6 +423,18 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 45,
       order: 30,
       icon: TagsOutlined,
+    },
+  },
+  {
+    path: "/label-management/create",
+    name: "label-management-create",
+    component: () => import("@/views/label-management/create/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["label-management"],
+      requiresAuth: true,
+      titleKey: "labelManagement.templateCreate.title",
     },
   },
   {

@@ -411,7 +411,7 @@ onMounted(() => {
 
 .project-task-basic-info :deep(.ant-card-head) {
   min-height: 56px;
-  padding: 0 32px;
+  padding: 0 20px;
   border-bottom: 0;
 }
 
@@ -423,7 +423,7 @@ onMounted(() => {
 }
 
 .project-task-basic-info :deep(.ant-card-body) {
-  padding: 14px 32px 20px;
+  padding: 14px 20px 20px;
 }
 
 .project-task-basic-info-grid {

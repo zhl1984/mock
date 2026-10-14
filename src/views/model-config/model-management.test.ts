@@ -298,7 +298,7 @@ afterEach(() => {
 });
 
 describe("model management list", () => {
-  it("renders the confirmed model columns and keeps the GPU entry inert", async () => {
+  it("renders the model columns without a GPU entry and keeps model creation available", async () => {
     const pageEvents = {
       create: 0,
       delete: 0,
@@ -308,9 +308,6 @@ describe("model management list", () => {
       search: 0,
       view: 0,
     };
-    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
-    const pushState = vi.spyOn(window.history, "pushState");
-    const replaceState = vi.spyOn(window.history, "replaceState");
     const Parent = defineComponent({
       setup() {
         return () =>
@@ -360,38 +357,16 @@ describe("model management list", () => {
       "操作",
     ]);
 
-    const gpuButton = container.querySelector<HTMLButtonElement>(
-      "button.model-list-gpu",
-    );
-    expect(gpuButton?.disabled).toBe(true);
-    expect(gpuButton?.closest("[title]")?.getAttribute("title")).toBe(
-      "功能待接入",
-    );
+    expect(container.querySelector("button.model-list-gpu")).toBeNull();
+    expect(container.querySelector('[title="功能待接入"]')).toBeNull();
     expect(container.querySelector(".model-list-iteration-filter")).toBeNull();
-
-    const snapshotSideEffects = () => ({
-      apiCalls: {
-        create: createModelConfigApi.mock.calls.length,
-        delete: deleteModelConfigApi.mock.calls.length,
-        detail: getModelConfigDetailApi.mock.calls.length,
-        labelIds: getAssociatedModelLabelIdsApi.mock.calls.length,
-        labelTree: getLabelTreeNodeListApi.mock.calls.length,
-        page: getModelConfigPageApi.mock.calls.length,
-        update: updateModelConfigApi.mock.calls.length,
-      },
-      navigation: {
-        historyLength: window.history.length,
-        href: window.location.href,
-        open: windowOpen.mock.calls.length,
-        pushState: pushState.mock.calls.length,
-        replaceState: replaceState.mock.calls.length,
-      },
-      pageEvents: { ...pageEvents },
-    });
-    const beforeGpuClick = snapshotSideEffects();
-    gpuButton?.click();
+    const createButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("接入模型"),
+    );
+    expect(createButton).toBeDefined();
+    createButton?.click();
     await flushUi();
-    expect(snapshotSideEffects()).toEqual(beforeGpuClick);
+    expect(pageEvents.create).toBe(1);
     expect(container.textContent).not.toContain("等待队列");
     expect(container.textContent).not.toContain("最近训练记录");
   });

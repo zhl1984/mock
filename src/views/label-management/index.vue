@@ -10,19 +10,15 @@ import type { DmTableColumn } from "@/components/Table/types";
 import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
 import {
   copyLabelTemplateMock,
-  createLabelTemplateMock,
   deleteLabelTemplateMock,
   getLabelTemplateMocks,
-  type CreateLabelTemplateMockInput,
   type LabelTemplateMock,
 } from "./mock-data";
-import LabelTemplateCreateModal from "./components/LabelTemplateCreateModal.vue";
 
 const { t } = useI18n();
 const router = useRouter();
 const keyword = ref("");
 const templates = ref(getLabelTemplateMocks());
-const createModalOpen = ref(false);
 
 const categoryOptions = PROJECT_TYPE_CATEGORIES.map((category) => ({
   label: category.label,
@@ -110,8 +106,9 @@ function getCategoryText(record: LabelTemplateMock): string {
   return categoryLabels.get(record.category) ?? record.category;
 }
 
+/** 进入独立新建页，避免在列表中保留未提交表单。 */
 function goCreate(): void {
-  createModalOpen.value = true;
+  void router.push({ name: "label-management-create" });
 }
 
 function goEdit(record: LabelTemplateMock): void {
@@ -126,12 +123,6 @@ function handleCopy(record: LabelTemplateMock): void {
   if (!copy) return;
   templates.value = getLabelTemplateMocks();
   goEdit(copy);
-}
-
-function handleCreated(input: CreateLabelTemplateMockInput): void {
-  createLabelTemplateMock(input);
-  templates.value = getLabelTemplateMocks();
-  createModalOpen.value = false;
 }
 
 function handleDelete(record: LabelTemplateMock): void {
@@ -219,10 +210,6 @@ function handleDelete(record: LabelTemplateMock): void {
         <a-empty :description="t('labelManagement.templateList.empty')" />
       </template>
     </DmAppTable>
-    <LabelTemplateCreateModal
-      v-model:open="createModalOpen"
-      @created="handleCreated"
-    />
   </section>
 </template>
 

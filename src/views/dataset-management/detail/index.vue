@@ -485,16 +485,6 @@ watch(datasetId, () => {
   .dd-sample-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
-  .dataset-detail-card :deep(.ant-card-head),
-  .dataset-detail-samples :deep(.ant-card-head) {
-    padding: 16px 16px 0;
-  }
-
-  .dataset-detail-card > :deep(.ant-card-body),
-  .dataset-detail-samples > :deep(.ant-card-body) {
-    padding: 0 16px 16px;
-  }
 }
 
 @media (width <= 768px) {

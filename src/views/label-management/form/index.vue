@@ -125,8 +125,8 @@ watch(
   box-shadow: none;
 }
 
-.label-template-form-card :deep(.ant-card-body) {
-  padding: 28px 32px 32px;
+.label-template-form-card > :deep(.ant-card-body) {
+  padding: 20px;
 }
 
 .label-template-form-header {
@@ -194,10 +194,6 @@ watch(
 }
 
 @media (width <= 768px) {
-  .label-template-form-card :deep(.ant-card-body) {
-    padding: 20px;
-  }
-
   .label-template-form-grid {
     grid-template-columns: 1fr;
   }

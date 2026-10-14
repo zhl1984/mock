@@ -15,6 +15,7 @@ defineProps<{ title: string; collapsed?: boolean }>();
 
 <style scoped>
 .project-form-section {
+  padding: 20px;
   background: var(--dm-bg-container);
 }
 .project-form-section:not(:last-child) {
@@ -23,9 +24,9 @@ defineProps<{ title: string; collapsed?: boolean }>();
 .pfs-header {
   display: flex;
   align-items: center;
-  min-height: 56px;
+  min-height: 22px;
   gap: 24px;
-  padding: 0 24px;
+  margin-bottom: 17px;
 }
 .pfs-header h2 {
   margin: 0;
@@ -33,6 +34,6 @@ defineProps<{ title: string; collapsed?: boolean }>();
   font-weight: 600;
 }
 .pfs-body {
-  padding: 0 24px 20px;
+  padding: 0;
 }
 </style>

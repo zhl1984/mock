@@ -277,7 +277,7 @@ watch(
           />
         </a-form-item>
 
-        <a-form-item :label="t('ruleCenter.modal.fields.type')">
+        <a-form-item :label="t('ruleCenter.modal.fields.type')" required>
           <a-select
             v-model:value="form.ruleType"
             :disabled="readonly"
@@ -292,7 +292,7 @@ watch(
           </a-select>
         </a-form-item>
 
-        <a-form-item :label="t('ruleCenter.modal.label.title')">
+        <a-form-item :label="t('ruleCenter.modal.label.title')" required>
           <a-tree-select
             v-model:value="selectedLabelValue"
             :disabled="readonly"

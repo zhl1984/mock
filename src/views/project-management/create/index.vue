@@ -202,8 +202,14 @@ async function handleCreate(): Promise<void> {
 .project-create-page :deep(.afp-card) {
   background: var(--dm-bg-container);
 }
-.project-create-page :deep(.afp-card > .ant-card-body) {
-  padding: 0;
+.project-create-page :deep(.project-form-section) {
+  padding: 20px 0;
+}
+.pc-sections > .project-form-section:first-child {
+  padding-top: 0;
+}
+.pc-sections > :last-child :deep(.project-form-section) {
+  padding-bottom: 0;
 }
 .project-create-page :deep(.app-form-page-form) {
   width: 100%;

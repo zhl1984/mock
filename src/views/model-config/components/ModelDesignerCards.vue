@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import {
   PROJECT_TYPE_CATEGORIES,
   PROJECT_TYPE_CATEGORY_ICONS,
@@ -17,10 +18,19 @@ const emit = defineEmits<{
 const selectedDesigners = ref([...props.modelValue]);
 const activeCategoryKey = ref<ProjectTypeCategoryKey>("image");
 const designerCategories = PROJECT_TYPE_CATEGORIES;
+// 模型 CT 保留原选择值，仅映射到标签模版的医学影像图形。
+const designerIconTypes: Record<string, string> = {
+  "image-2d": "image-2d",
+  ct: "ct-medical-image",
+  "point-cloud-3d": "point-cloud-3d",
+};
 const activeDesignerOptions = computed(() =>
   CONNECT_MODEL_DESIGNER_OPTIONS.filter(
     (option) => option.category === activeCategoryKey.value,
-  ),
+  ).map((option) => ({
+    ...option,
+    iconType: designerIconTypes[option.value],
+  })),
 );
 
 watch(
@@ -81,7 +91,11 @@ function toggleDesigner(value: string): void {
         >
           <span class="project-type-card__title designer-card__title">
             <span class="project-type-card__mark designer-card__icon">
-              <component :is="PROJECT_TYPE_CATEGORY_ICONS[activeCategoryKey]" />
+              <ProjectTypeIcon v-if="option.iconType" :type="option.iconType" />
+              <component
+                :is="PROJECT_TYPE_CATEGORY_ICONS[activeCategoryKey]"
+                v-else
+              />
             </span>
             <span class="designer-card__label">{{ option.label }}</span>
           </span>
@@ -191,7 +205,6 @@ function toggleDesigner(value: string): void {
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
-  padding: 10px;
   place-items: center;
   border-radius: 5px;
   background: #eaf3ff;

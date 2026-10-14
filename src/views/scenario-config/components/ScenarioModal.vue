@@ -242,6 +242,13 @@ async function handleSubmit(): Promise<void> {
 </template>
 
 <style scoped lang="less">
+/* 新建路由仍复用弹窗包装，只统一页面变体的外围边距。 */
+:global(.scenario-create-form-modal .ant-modal .ant-modal-header),
+:global(.scenario-create-form-modal .ant-modal .ant-modal-body),
+:global(.scenario-create-form-modal .ant-modal .ant-modal-footer) {
+  padding: 20px;
+}
+
 .scm-section {
   padding: 18px;
   margin-bottom: 14px;

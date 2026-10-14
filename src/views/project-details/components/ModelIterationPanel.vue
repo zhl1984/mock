@@ -263,7 +263,7 @@ const option = computed<EChartsOption>(() => ({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  padding: 20px 20px 16px;
   color: var(--dm-text);
 }
 .mip-title-group {
@@ -278,7 +278,7 @@ const option = computed<EChartsOption>(() => ({
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 12px 20px 10px;
+  padding: 12px 20px 20px;
 }
 .mip-top-row {
   display: grid;
@@ -347,7 +347,6 @@ const option = computed<EChartsOption>(() => ({
 .mip-table {
   display: flex;
   flex-direction: column;
-  padding-bottom: 20px;
 }
 .mip-row {
   display: grid;

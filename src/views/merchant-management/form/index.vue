@@ -330,8 +330,8 @@ watch(
   background: var(--dm-bg-container);
 }
 
-.mfp-card :deep(.ant-card-body) {
-  padding: 28px 24px 32px;
+.mfp-card > :deep(.ant-card-body) {
+  padding: 20px;
 }
 
 .mfp-card :deep(.app-form-header) {
@@ -378,7 +378,7 @@ watch(
   flex: 0 0 65px;
   align-items: center;
   gap: 8px;
-  padding: 0 24px;
+  padding: 0 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

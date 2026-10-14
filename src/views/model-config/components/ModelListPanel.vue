@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import {
-  ExperimentOutlined,
-  PlusOutlined,
-  SearchOutlined,
-} from "@ant-design/icons-vue";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import DmAppTable from "@/components/Table/index.vue";
@@ -169,16 +165,6 @@ function handleDeleteModel(model: ModelRecord): void {
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
-        <span :title="t('modelConfig.gpu.unavailable')">
-          <a-button
-            class="model-list-gpu"
-            size="large"
-            disabled
-            :aria-label="`${t('modelConfig.gpu.entry')}（${t('modelConfig.gpu.unavailable')}）`"
-          >
-            <template #icon><ExperimentOutlined /></template>
-          </a-button>
-        </span>
         <a-button type="primary" size="large" @click="emit('create')">
           <template #icon><PlusOutlined /></template>
           {{ t("modelConfig.connectModel") }}
@@ -231,17 +217,6 @@ function handleDeleteModel(model: ModelRecord): void {
   height: 100%;
   min-height: 0;
   padding: 20px;
-}
-.model-list-gpu {
-  width: 54px;
-  height: 40px;
-  padding: 0;
-  border-radius: 8px;
-}
-.model-list-gpu.ant-btn[disabled] {
-  border-color: #d9dde5;
-  background: #f6f7f9;
-  color: #a6afbd;
 }
 .model-purpose {
   display: block;

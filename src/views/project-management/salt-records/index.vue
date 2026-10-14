@@ -87,7 +87,6 @@ setLayoutPath?.(() => [
   gap: 16px;
   width: 100%;
   min-height: 100%;
-  padding: 20px;
   background: var(--dm-bg-layout);
 }
 .salt-records-page :deep(.model-iteration-panel) {

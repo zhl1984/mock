@@ -1279,7 +1279,7 @@ function save(): void {
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  padding: 24px;
+  padding: 20px;
 }
 .label-editor-group-tabs {
   grid-column: 1;
@@ -1444,7 +1444,7 @@ function save(): void {
 }
 .label-editor-panel.label-editor-model-matching {
   max-width: none;
-  padding: 16px;
+  padding: 20px;
 }
 .label-editor-model-matching-heading {
   display: flex;
@@ -1523,7 +1523,7 @@ function save(): void {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 20px;
   background: var(--dm-bg-container);
 }
 .label-editor-panel h2 {
@@ -1792,7 +1792,7 @@ function save(): void {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 24px;
+  padding: 0 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

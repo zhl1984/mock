@@ -60,13 +60,13 @@ withDefaults(
   box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
 }
 .form-shell-page__header {
-  padding: 20px 24px 16px;
+  padding: 20px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 .form-shell-page__body {
   max-height: calc(100vh - 250px);
   overflow-y: auto;
-  padding: 24px;
+  padding: 20px;
 }
 .form-shell-page__body :deep(.ant-form-item-label > label) {
   font-size: 0.14rem;
@@ -80,7 +80,7 @@ withDefaults(
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 24px 16px;
+  padding: 20px;
   border-top: 1px solid var(--dm-border-2);
 }
 .form-shell-page__footer :deep(.ant-btn) {

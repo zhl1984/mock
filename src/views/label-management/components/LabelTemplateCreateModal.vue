@@ -4,17 +4,17 @@ import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import { useI18n } from "vue-i18n";
 
 import FormShell from "@/components/Form/FormShell.vue";
+import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import DmAppFormHeader from "@/components/Form/FormHeader.vue";
 import type { CreateLabelTemplateMockInput } from "../mock-data";
 import {
   PROJECT_TYPE_CATEGORIES,
-  PROJECT_TYPE_CATEGORY_ICONS,
   type ProjectTypeCategoryKey,
 } from "@/views/project-management/project-type-options";
 
 defineOptions({ name: "LabelTemplateCreateModal" });
 
-const props = defineProps<{ open: boolean }>();
+const props = defineProps<{ open: boolean; page?: boolean }>();
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
   (event: "created", value: CreateLabelTemplateMockInput): void;
@@ -29,6 +29,8 @@ const form = reactive<CreateLabelTemplateMockInput>({
 });
 const nameError = ref("");
 const dataTypeError = ref("");
+// 提交成功到路由离开之间，阻止连续确认产生重复模版。
+const submitted = ref(false);
 
 const categories = PROJECT_TYPE_CATEGORIES.map((category) => ({
   ...category,
@@ -47,6 +49,7 @@ const activeCategory = computed(
     categories[0],
 );
 
+/** 重新打开时清空草稿、错误及提交保护状态。 */
 function resetForm(): void {
   form.name = "";
   form.category = "image";
@@ -54,32 +57,41 @@ function resetForm(): void {
   form.description = "";
   nameError.value = "";
   dataTypeError.value = "";
+  submitted.value = false;
 }
 
+/** 不保存草稿，交由当前容器关闭弹窗或返回列表。 */
 function closeModal(): void {
   emit("update:open", false);
 }
 
+/** 切换分类时清除旧的具体类型选择及对应错误。 */
 function selectCategory(category: ProjectTypeCategoryKey): void {
   form.category = category;
   form.dataType = "";
   dataTypeError.value = "";
 }
 
+/** 单选具体类型，保留已有选项及字段协议。 */
 function selectDataType(value: string): void {
   form.dataType = value;
   dataTypeError.value = "";
 }
 
+/** 校验名称与类型，成功后提交一次并通知容器关闭。 */
 function submit(): void {
+  // 成功后的重复事件不再写入，校验失败仍允许修改并重试。
+  if (submitted.value) return;
   nameError.value = form.name.trim()
     ? ""
     : t("labelManagement.templateCreate.validation.name");
   dataTypeError.value = form.dataType
     ? ""
     : t("labelManagement.templateCreate.validation.dataType");
+  // 缺少必填信息时保留草稿和错误，不关闭页面。
   if (nameError.value || dataTypeError.value) return;
 
+  submitted.value = true;
   emit("created", {
     name: form.name.trim(),
     category: form.category,
@@ -98,7 +110,10 @@ watch(
 </script>
 
 <template>
-  <FormShell
+  <component
+    :is="page ? FormPageFrame : FormShell"
+    :title="t('labelManagement.templateCreate.title')"
+    mode="create"
     :open="open"
     :width="800"
     wrap-class-name="form-modal label-template-create-modal"
@@ -115,27 +130,37 @@ watch(
       </DmAppFormHeader>
     </template>
 
-    <div class="label-template-create-content">
-      <div class="label-template-create-field">
-        <label for="label-template-name" class="font-base">
-          {{ t("labelManagement.templateCreate.fields.name") }}
-        </label>
+    <a-form
+      :model="form"
+      layout="vertical"
+      class="label-template-create-content"
+      :class="{ 'app-form-page-form': page }"
+    >
+      <a-form-item
+        class="label-template-create-field"
+        required
+        :label="t('labelManagement.templateCreate.fields.name')"
+        :help="nameError || undefined"
+        :validate-status="nameError ? 'error' : undefined"
+        html-for="label-template-name"
+      >
         <a-input
           id="label-template-name"
           v-model:value="form.name"
+          aria-required="true"
           :status="nameError ? 'error' : undefined"
           :placeholder="t('labelManagement.templateCreate.placeholders.name')"
           @input="nameError = ''"
         />
-        <span v-if="nameError" class="label-template-create-error">
-          {{ nameError }}
-        </span>
-      </div>
+      </a-form-item>
 
-      <div class="label-template-create-field">
-        <div class="label-template-create-label font-base">
-          {{ t("labelManagement.templateCreate.fields.dataType") }}
-        </div>
+      <a-form-item
+        class="label-template-create-field label-template-create-field--types"
+        required
+        :label="t('labelManagement.templateCreate.fields.dataType')"
+        :help="dataTypeError || undefined"
+        :validate-status="dataTypeError ? 'error' : undefined"
+      >
         <div class="label-template-data-type-panel">
           <div
             class="label-template-category-tabs"
@@ -179,57 +204,56 @@ watch(
             </button>
           </div>
         </div>
-        <span v-if="dataTypeError" class="label-template-create-error">
-          {{ dataTypeError }}
-        </span>
-      </div>
+      </a-form-item>
 
-      <div class="label-template-create-field">
-        <label for="label-template-description" class="font-base">
-          {{ t("labelManagement.templateCreate.fields.description") }}
-        </label>
+      <a-form-item
+        class="label-template-create-field"
+        :label="t('labelManagement.templateCreate.fields.description')"
+        html-for="label-template-description"
+      >
         <a-textarea
           id="label-template-description"
           v-model:value="form.description"
           class="app-description-textarea"
           :maxlength="500"
           :rows="1"
-          show-count
           :placeholder="
             t('labelManagement.templateCreate.placeholders.description')
           "
         />
-      </div>
-    </div>
+      </a-form-item>
+    </a-form>
 
     <template #footer>
-      <a-button type="primary" @click="submit">
+      <a-button type="primary" :disabled="submitted" @click="submit">
         {{ t("labelManagement.templateCreate.actions.submit") }}
       </a-button>
       <a-button @click="closeModal">
         {{ t("common.cancel") }}
       </a-button>
     </template>
-  </FormShell>
+  </component>
 </template>
 
 <style scoped lang="less">
 .label-template-create-content {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
+  width: 100%;
 }
 
 .label-template-create-field {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-bottom: 24px;
 }
 
-.label-template-create-field label,
-.label-template-create-label {
-  color: var(--dm-text);
-  font-weight: 500;
+.label-template-create-content.app-form-page-form {
+  width: min(816px, 100%);
+}
+
+/* 类型选择是复合控件，不受普通输入框 400px 宽度限制。 */
+.label-template-create-content
+  .label-template-create-field--types
+  :deep(.ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: none;
 }
 
 .label-template-category-tabs {
@@ -289,7 +313,7 @@ watch(
   height: 280px;
   align-content: start;
   gap: 12px;
-  width: min(100%, 760px);
+  width: 100%;
   overflow-y: auto;
   padding-top: 12px;
 }
@@ -384,11 +408,6 @@ watch(
 .label-template-type-card:hover .label-template-type-description,
 .label-template-type-card.is-selected .label-template-type-description {
   color: #fff;
-}
-
-.label-template-create-error {
-  color: #ff4d4f;
-  font-size: 13px;
 }
 
 @media (width <= 800px) {

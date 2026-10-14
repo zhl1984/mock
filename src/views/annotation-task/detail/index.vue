@@ -952,7 +952,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   padding: 0;
 }
 .annotation-task-detail-card > :deep(.ant-card-body) {
-  padding: 18px;
+  padding: 18px 20px 20px;
 }
 .annotation-task-detail-head {
   display: flex;
@@ -992,7 +992,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   color: var(--dm-text);
 }
 .annotation-task-detail-body {
-  padding: 8px 0 12px 0;
+  padding: 8px 0 0;
 }
 .annotation-task-basic-grid {
   display: grid;
@@ -1234,12 +1234,6 @@ watch(taskId, (nextTaskId, previousTaskId) => {
   font-size: 0.13rem;
 }
 @media (width <= 992px) {
-  .annotation-task-detail-card :deep(.ant-card-head) {
-    padding: 16px 24px;
-  }
-  .annotation-task-detail-body {
-    padding: 8px 16px 12px;
-  }
   .annotation-task-basic-grid {
     grid-template-columns: 1fr;
   }

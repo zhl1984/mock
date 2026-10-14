@@ -40,8 +40,8 @@ defineOptions({ name: "AppFormPageShell" });
   background: var(--dm-bg-container);
 }
 
-.afp-card :deep(.ant-card-body) {
-  padding: 28px 24px 32px;
+.afp-card > :deep(.ant-card-body) {
+  padding: 20px;
 }
 
 .afp-card :deep(.app-form-header) {
@@ -123,7 +123,7 @@ defineOptions({ name: "AppFormPageShell" });
   flex: 0 0 65px;
   align-items: center;
   gap: 8px;
-  padding: 0 24px;
+  padding: 0 20px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

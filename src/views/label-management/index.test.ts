@@ -110,6 +110,7 @@ vi.mock("@/components/Table/index.vue", () => ({
 }));
 
 import LabelManagement from "./index.vue";
+import { createLabelTemplateMock } from "./mock-data";
 
 const mountedApps: Array<() => void> = [];
 
@@ -227,7 +228,7 @@ describe("label template list", () => {
     ).toBe(true);
   });
 
-  it("编辑进入二级页面，新增在当前列表打开弹窗且不展示查看操作", async () => {
+  it("新增和编辑进入各自二级页面且不展示查看操作", async () => {
     const container = mountPage();
     const buttons = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
@@ -247,32 +248,21 @@ describe("label template list", () => {
       .find((button) => button.textContent?.trim() === "新增模版")
       ?.click();
     await nextTick();
-    expect(document.body.querySelector(".ant-modal")).not.toBeNull();
-    expect(routerPush).toHaveBeenCalledTimes(1);
+    expect(document.body.querySelector(".ant-modal")).toBeNull();
+    expect(routerPush).toHaveBeenLastCalledWith({
+      name: "label-management-create",
+    });
+    expect(routerPush).toHaveBeenCalledTimes(2);
   });
 
-  it("弹窗提交后生成模版并追加到列表", async () => {
+  it("新建页保存后重新进入列表读取会话中的新增模版", () => {
+    createLabelTemplateMock({
+      name: "新增图像模版",
+      category: "image",
+      dataType: "image-2d",
+      description: "新增模版描述",
+    });
     const container = mountPage();
-
-    [...container.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.trim() === "新增模版")
-      ?.click();
-    await nextTick();
-    const modal = document.body.querySelector(".ant-modal")!;
-    const nameInput = modal.querySelector<HTMLInputElement>("input")!;
-    nameInput.value = "新增图像模版";
-    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
-    modal
-      .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')
-      ?.click();
-    const textarea = modal.querySelector<HTMLTextAreaElement>("textarea")!;
-    textarea.value = "新增模版描述";
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    [...modal.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.trim() === "新增模版")
-      ?.click();
-    await nextTick();
-    await Promise.resolve();
 
     expect(
       [...container.querySelectorAll(".template-row-id")].map(

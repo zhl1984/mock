@@ -37,6 +37,10 @@ const logics: RuleLogic[] = ["AND", "OR"];
 const conditionKeyword = computed(() =>
   props.variant === "while" ? "IF" : "THEN",
 );
+// 两个条件区独立保留最后一条，只读时始终禁止删除。
+const deleteDisabled = computed(
+  () => props.disabled || group.value.conditions.length <= 1,
+);
 const isMultiple = (operator: RuleOperator) =>
   operator === "IN" || operator === "NOT_IN";
 const getProperty = (id?: string | number) =>
@@ -49,7 +53,10 @@ function addItem(): void {
     conditions: [...group.value.conditions, resetConditionItem()],
   });
 }
+/** 删除指定条件，保留最后一条并保护只读数据。 */
 function removeItem(index: number): void {
+  // 同时保护事件处理入口，避免程序触发事件绕过按钮禁用状态。
+  if (deleteDisabled.value) return;
   updateGroup({
     conditions: group.value.conditions.filter(
       (_, itemIndex) => itemIndex !== index,
@@ -329,7 +336,7 @@ function getEnumOptions(id?: string | number) {
                   :aria-label="
                     t('ruleCenter.modal.conditionPanel.actions.delete')
                   "
-                  :disabled="disabled"
+                  :disabled="deleteDisabled"
                   @click="removeItem(index)"
                 >
                   <template #icon><DeleteOutlined /></template>

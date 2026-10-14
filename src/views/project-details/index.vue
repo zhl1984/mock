@@ -5,7 +5,6 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 
-import { getProjectDetailApi } from "@/api/project";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -298,6 +297,7 @@ watch(
           <ProjectFormSection
             v-for="section in sections"
             :key="section.key"
+            class="pdp-card"
             :title="t(`projectManagement.createPage.${section.key}`)"
           >
             <dl
@@ -342,6 +342,11 @@ watch(
   flex-direction: column;
   gap: 16px;
   padding-bottom: 24px;
+}
+
+.pdp-card {
+  overflow: hidden;
+  border-radius: 8px;
 }
 
 .pdp-grid {
