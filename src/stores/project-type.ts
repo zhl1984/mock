@@ -16,7 +16,7 @@ export type ProjectTypeStoreLoadStatus =
  * 首次使用时经 API 加载全量数据并缓存，供 DmProjectTypeSelector 等多处复用。
  */
 export const useProjectTypeStore = defineStore("project-type", () => {
-  const categories = shallowRef<ProjectTypeCategory[]>([]);
+  const data = shallowRef<ProjectTypeCategory[]>([]);
   const status = ref<ProjectTypeStoreLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
 
@@ -28,7 +28,7 @@ export const useProjectTypeStore = defineStore("project-type", () => {
     loadingPromise = getProjectTypeOptionsApi()
       .then((result) => {
         // 接口成功但数据缺失时兜底为空集合，避免调用方读取异常。
-        categories.value = Array.isArray(result) ? result : [];
+        data.value = Array.isArray(result) ? result : [];
         status.value = "initialized";
       })
       .catch((error: unknown) => {
@@ -41,5 +41,5 @@ export const useProjectTypeStore = defineStore("project-type", () => {
     return loadingPromise;
   }
 
-  return { categories, status: readonly(status), initialize };
+  return { data, status: readonly(status), initialize };
 });
