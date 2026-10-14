@@ -201,6 +201,85 @@ export async function getProjectDetailApi(
   return response.data.data;
 }
 
+/**
+ * v0.8 UI 设计稿的项目详情总览展示模型。
+ * 按新版详情页六个卡片组织字段，属于前端展示结构而非后端协议；
+ * 接入真实接口后由 API 层将后端响应转换为本结构，页面不感知协议字段。
+ */
+export interface ProjectDetailOverview {
+  /** 基础配置卡片。 */
+  basic: {
+    projectName: string;
+    sceneTypeName: string;
+    projectTypeName: string;
+    startDate: string;
+    endDate: string;
+    description: string;
+  };
+  /** 数据来源卡片。 */
+  dataSource: {
+    datasetName: string;
+    sampleCount: number;
+    batchSize: number;
+  };
+  /** 标签模版卡片。 */
+  labelTemplate: { templateName: string; matchModelLabel: boolean };
+  /** 质检方案卡片。 */
+  qualityPlan: { planName: string };
+  /** 团队成员卡片。 */
+  members: { annotators: string[]; firstReviewers: string[] };
+  /** 模型服务卡片。 */
+  modelService: {
+    modelPreLabelEnabled: boolean;
+    saltSelfLearningEnabled: boolean;
+    targetAccuracy: number;
+    maxRounds: number;
+  };
+}
+
+/**
+ * 查询项目详情总览（UI 设计分支 mock，仅服务于 v0.8 新版项目详情二级页）。
+ * 用途：后端总览接口尚未就绪，先返回设计稿写死的静态数据保证设计体验完整。
+ * 参数：projectCode 项目业务编码；mock 阶段不参与取数，接入真实接口后按编码查询。
+ * 返回：ProjectDetailOverview；接入真实接口时保持函数签名与返回结构不变，仅替换实现，
+ * 并同步更新 detail/requirements.md 中的 mock 说明。
+ */
+export async function getProjectDetailOverviewApi(
+  _projectCode: string,
+): Promise<ProjectDetailOverview> {
+  // 静态数据来自 v0.8 设计稿（医学影像项目示例）；异步返回以保持页面加载流程与真实接口一致。
+  return {
+    basic: {
+      projectName: "医学影像项目",
+      sceneTypeName: "医学影像",
+      projectTypeName: "图像 / CT医学影像",
+      startDate: "2026-09-01",
+      endDate: "2026-10-08",
+      description: "医学影像目标检测任务",
+    },
+    dataSource: {
+      datasetName: "医学影像样本集",
+      sampleCount: 1200,
+      batchSize: 100,
+    },
+    labelTemplate: {
+      templateName: "医学影像标签模版",
+      matchModelLabel: true,
+    },
+    qualityPlan: { planName: "默认质检方案" },
+    members: {
+      annotators: ["林玥"],
+      firstReviewers: ["张三"],
+    },
+    modelService: {
+      modelPreLabelEnabled: true,
+      saltSelfLearningEnabled: true,
+      targetAccuracy: 90,
+      maxRounds: 5,
+    },
+  };
+}
+
 /** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */
 export async function createProjectApi(
   params: CreateProjectParams,

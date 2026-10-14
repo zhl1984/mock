@@ -351,6 +351,14 @@ function handleViewProject(record: ProjectListItem) {
   });
 }
 
+/** 进入 v0.8 新版项目详情总览二级页；面包屑由详情页自行设置。 */
+function handleViewProjectOverview(record: ProjectListItem) {
+  void router.push({
+    name: "project-detail-v2",
+    params: { id: record.projectCode },
+  });
+}
+
 /** 确认删除项目，并在删除成功后刷新列表和统计数据。 */
 function handleDeleteProject(record: ProjectListItem) {
   Modal.confirm({
@@ -456,7 +464,7 @@ watch(isCreating, (creating, wasCreating) => {
                 <a-button
                   type="link"
                   size="small"
-                  @click="handleViewProject(record)"
+                  @click="handleViewProjectOverview(record)"
                   >{{ t("projectManagement.actions.detail") }}
                 </a-button>
                 <a-button
