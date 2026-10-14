@@ -1954,6 +1954,25 @@
       sceneEntered: "已进入{title}场景",
     },
   },
+  workbench: {
+    title: "工作台",
+    refresh: "刷新",
+    overview: {
+      title: "我的工作概览",
+      subtitle: "只统计你当前可参与或已领取的样本",
+      metrics: {
+        joinableProjects: "可参与项目",
+        claimableTasks: "可领取任务",
+        claimableAnnotationSamples: "可领取标注样本",
+        claimableQualitySamples: "可领取质检样本",
+        annotatedToday: "今日已标注样本",
+        qualityCheckedToday: "今日已质检样本",
+      },
+    },
+    feedback: {
+      loadFailed: "工作概览加载失败，请稍后重试",
+    },
+  },
   projectOverview: {
     title: "项目总览",
     subtitle: "整体项目状态和进度统计",

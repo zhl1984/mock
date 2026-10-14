@@ -1,0 +1,264 @@
+<script setup lang="ts">
+import { computed, onScopeDispose, ref, shallowRef } from "vue";
+import type { Component } from "vue";
+import { useI18n } from "vue-i18n";
+import {
+  CarryOutFilled,
+  CheckSquareFilled,
+  FileTextFilled,
+  FundFilled,
+  ReloadOutlined,
+} from "@ant-design/icons-vue";
+import {
+  getWorkbenchOverviewApi,
+  type WorkbenchOverview,
+  type WorkbenchOverviewMetricKey,
+} from "@/api/workbench";
+
+const { t } = useI18n();
+
+/** 指标图标与设计稿一一对应，未知编码不渲染图标。 */
+const METRIC_ICONS: Record<WorkbenchOverviewMetricKey, Component> = {
+  joinableProjects: FundFilled,
+  claimableTasks: CarryOutFilled,
+  claimableAnnotationSamples: FileTextFilled,
+  claimableQualitySamples: CheckSquareFilled,
+  annotatedToday: FileTextFilled,
+  qualityCheckedToday: CheckSquareFilled,
+};
+
+const overview = shallowRef<WorkbenchOverview | null>(null);
+const refreshing = ref(false);
+const error = ref("");
+let requestSerial = 0;
+let active = true;
+
+/** 补上翻译和图标，模板只做绑定。未配置文案时回退为指标编码。 */
+const metricItems = computed(() =>
+  (overview.value?.metrics ?? []).map((item) => {
+    const labelKey = `workbench.overview.metrics.${item.key}`;
+    const translated = t(labelKey);
+    return {
+      key: item.key,
+      value: item.value,
+      icon: METRIC_ICONS[item.key],
+      label: translated === labelKey ? item.key : translated,
+    };
+  }),
+);
+
+/** 业务错误优先用异常消息，其余情况使用本页通用失败文案。 */
+function resolveErrorMessage(reason: unknown): string {
+  return reason instanceof Error && reason.message
+    ? reason.message
+    : t("workbench.feedback.loadFailed");
+}
+
+/**
+ * 读取工作概览。
+ * 首次进入保留空结果但不挡整页；刷新不清空已有指标，只让按钮转圈。
+ * 序号更小的响应直接丢弃，避免连续点击时旧结果覆盖新结果。
+ */
+async function loadOverview(manual = false) {
+  const requestId = ++requestSerial;
+  error.value = "";
+  // 手动刷新才占用按钮，避免进入页面时按钮空转。
+  if (manual) refreshing.value = true;
+  try {
+    const result = await getWorkbenchOverviewApi();
+    // 页面已离开或已有更新的请求时，丢弃本次结果。
+    if (!active || requestId !== requestSerial) return;
+    overview.value = result;
+  } catch (reason) {
+    // 过期请求的失败也不覆盖当前错误提示。
+    if (!active || requestId !== requestSerial) return;
+    error.value = resolveErrorMessage(reason);
+  } finally {
+    if (active && requestId === requestSerial) refreshing.value = false;
+  }
+}
+
+/** 重新读取静态概览。上一次尚未结束时不再叠一次请求。 */
+function handleRefresh() {
+  if (refreshing.value) return;
+  void loadOverview(true);
+}
+
+void loadOverview();
+
+// 页面离开后丢弃迟到结果，避免写已卸载的状态。
+onScopeDispose(() => {
+  active = false;
+  requestSerial += 1;
+});
+</script>
+
+<template>
+  <div class="workbench-page">
+    <header class="wb-header flex-wrap">
+      <h1 class="wb-title font-xxl">{{ $t("workbench.title") }}</h1>
+      <a-button type="primary" :loading="refreshing" @click="handleRefresh">
+        <template #icon><ReloadOutlined /></template>
+        {{ $t("workbench.refresh") }}
+      </a-button>
+    </header>
+    <a-alert
+      v-if="error"
+      class="m-x-24 m-b-16"
+      type="error"
+      show-icon
+      :message="error"
+    />
+    <section class="wb-section" :aria-label="$t('workbench.overview.title')">
+      <div class="wb-heading">
+        <h2 class="font-xl">{{ $t("workbench.overview.title") }}</h2>
+        <span class="font-xs">{{ $t("workbench.overview.subtitle") }}</span>
+      </div>
+      <ul class="wb-metrics">
+        <li v-for="item in metricItems" :key="item.key" class="wb-metric">
+          <span class="wb-metric-icon font-xl" aria-hidden="true">
+            <component :is="item.icon" />
+          </span>
+          <span class="wb-metric-copy">
+            <span class="wb-metric-label font-xs">{{ item.label }}</span>
+            <span class="wb-metric-value font-xl">{{ item.value }}</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>
+
+<style scoped lang="less">
+.workbench-page {
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  min-height: 100%;
+}
+
+.wb-header {
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 72px;
+  margin-top: 40px;
+  padding: 0 24px;
+}
+
+.wb-title {
+  margin: 0;
+  color: var(--dm-text);
+  line-height: 32px;
+}
+
+.wb-section {
+  padding: 22px 24px 24px;
+}
+
+.wb-heading {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin-bottom: 18px;
+}
+
+.wb-heading h2 {
+  margin: 0;
+  color: var(--dm-text);
+}
+
+.wb-heading span {
+  color: var(--dm-text-3);
+}
+
+.wb-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 48px 24px;
+  list-style: none;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.wb-metric {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+.wb-metric + .wb-metric::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 1px;
+  background: var(--dm-border-2);
+}
+
+.wb-metric-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+}
+
+.wb-metric-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-metric-label {
+  color: var(--dm-text);
+  line-height: 20px;
+}
+
+.wb-metric-value {
+  color: var(--dm-text);
+  font-size: 0.22rem;
+  line-height: 28px;
+}
+
+@media (max-width: 1200px) {
+  .wb-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+
+  .wb-metric:nth-child(3n + 1)::before {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .wb-header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .wb-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wb-metric:nth-child(3n + 1)::before {
+    display: block;
+  }
+
+  .wb-metric:nth-child(2n + 1)::before {
+    display: none;
+  }
+}
+</style>

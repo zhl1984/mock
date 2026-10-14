@@ -34,21 +34,24 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
-  // {
-  //   path: "/workbench",
-  //   name: "workbench",
-  //   component: notFoundComponent,
-  //   meta: {
-  //     layout: "main",
-  //     menu: true,
-  //     requiresAuth: true,
-  //     titleKey: "navigation.menus.workbench",
-  //     groupKey: "navigation.groups.workspace",
-  //     groupOrder: 10,
-  //     order: 10,
-  //     icon: AppstoreOutlined,
-  //   },
-  // },
+  // 工作台展示个人工作概览，边距与项目总览一致，权限按 workbench 匹配。
+  {
+    path: "/workbench",
+    name: "workbench",
+    component: () => import("@/views/workbench/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      requiresAuth: true,
+      permissionKeys: ["workbench"],
+      titleKey: "navigation.menus.workbench",
+      groupKey: "navigation.groups.production",
+      groupOrder: 10,
+      order: 10,
+    },
+  },
   {
     path: "/project-management",
     name: "project-management",

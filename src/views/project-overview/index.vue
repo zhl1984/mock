@@ -304,7 +304,7 @@ onScopeDispose(() => {
 }
 
 .po-heading span {
-  color: var(--dm-text-2);
+  color: var(--dm-text-3);
   font-size: 12px;
 }
 
