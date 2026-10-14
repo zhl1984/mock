@@ -197,6 +197,7 @@ watch(
           v-model:value="form.description"
           class="app-description-textarea"
           :maxlength="500"
+          :rows="1"
           show-count
           :placeholder="
             t('labelManagement.templateCreate.placeholders.description')

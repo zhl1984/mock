@@ -318,6 +318,7 @@ async function handleSubmit() {
                 v-model:value="formModel.description"
                 class="app-description-textarea"
                 :disabled="isReadonly"
+                :rows="1"
                 :maxlength="200"
                 :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
               />

@@ -248,6 +248,7 @@ watch(
         <a-textarea
           v-model:value="formModel.description"
           class="app-description-textarea"
+          :rows="1"
           :maxlength="500"
           :placeholder="
             t('labelManagement.createGroup.placeholders.description')

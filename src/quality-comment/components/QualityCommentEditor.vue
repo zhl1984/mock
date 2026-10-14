@@ -14,6 +14,7 @@
 
     <a-textarea
       :value="content"
+      :rows="1"
       :auto-size="{ minRows: 6, maxRows: 10 }"
       :maxlength="maxLength"
       :status="errorMessage ? 'error' : undefined"

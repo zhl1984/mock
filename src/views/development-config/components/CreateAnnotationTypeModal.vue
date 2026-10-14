@@ -243,6 +243,7 @@ async function handleSubmit(): Promise<void> {
         <a-textarea
           v-model:value="form.description"
           class="app-description-textarea"
+          :rows="1"
           :disabled="props.submitting"
           :placeholder="
             t(

@@ -223,6 +223,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
         <a-textarea
           v-model:value="form.projectDesc"
           class="app-description-textarea"
+          :rows="1"
           :placeholder="
             t('projectManagement.createPage.descriptionPlaceholder')
           "

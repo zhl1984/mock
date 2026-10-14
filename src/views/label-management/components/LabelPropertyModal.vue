@@ -267,7 +267,7 @@ watch(
       <a-form-item :label="t('labelManagement.property.fields.description')">
         <a-textarea
           v-model:value="formModel.description"
-          :rows="2"
+          :rows="1"
           :placeholder="t('labelManagement.property.placeholders.description')"
         />
       </a-form-item>

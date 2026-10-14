@@ -8,12 +8,7 @@
         @cancel="onCancel"
     >
         <p v-if="subtitle" class="qc-comment-modal__sub">{{ subtitle }}</p>
-        <a-textarea
-            v-model:value="text"
-            :rows="5"
-            :placeholder="placeholder"
-            :maxlength="1000"
-        />
+        <a-textarea v-model:value="text" :rows="1" :placeholder="placeholder" :maxlength="1000" />
         <template #footer>
             <div class="qc-comment-modal__footer">
                 <div class="qc-comment-modal__nature">
@@ -30,9 +25,7 @@
                 </div>
                 <div class="qc-comment-modal__actions">
                     <a-button @click="onCancel">取消</a-button>
-                    <a-button type="primary" :disabled="!canSubmit" @click="onOk">
-                        提交
-                    </a-button>
+                    <a-button type="primary" :disabled="!canSubmit" @click="onOk"> 提交 </a-button>
                 </div>
             </div>
         </template>

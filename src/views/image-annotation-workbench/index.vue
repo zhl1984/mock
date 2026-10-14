@@ -513,7 +513,7 @@ function handleToolDragStart(
         <a-form-item label="批注内容">
           <a-textarea
             v-model:value="qualityOpinion"
-            :rows="4"
+            :rows="1"
             placeholder="请输入批注内容"
           />
         </a-form-item>
@@ -540,7 +540,7 @@ function handleToolDragStart(
         <a-form-item label="驳回原因">
           <a-textarea
             v-model:value="rejectReason"
-            :rows="4"
+            :rows="1"
             placeholder="请输入驳回原因"
           />
         </a-form-item>
