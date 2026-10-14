@@ -288,7 +288,7 @@ onMounted(() => {
         >
           <a-textarea
             v-model:value="formModel.description"
-            :rows="1"
+            class="app-description-textarea"
             :maxlength="2000"
             :placeholder="
               t('datasetManagement.create.placeholders.description')

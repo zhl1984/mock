@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { provide, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
 import {
@@ -17,6 +17,15 @@ import Header from "./header.vue";
 
 const route = useRoute();
 const { t } = useI18n();
+
+/** 二级业务页左侧与一级页对齐，保留右侧和页面已有的纵向边距。 */
+const contentClass = computed(() => {
+  // 隐藏的概览页没有所属列表权限，不按二级业务页调整布局。
+  if (route.meta.menu === false && route.meta.permissionKeys?.length) {
+    return [route.meta.contentClass ?? "pd-y-24", "pd-l-24", "pd-r-20"];
+  }
+  return route.meta.contentClass ?? "pd-24";
+});
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
   return { title: t(route.meta?.titleKey ?? ""), path: route.fullPath };
@@ -90,10 +99,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
         :path-list="pathList"
         :show-breadcrumb="route.meta?.showPath ?? true"
       />
-      <a-layout-content
-        class="main-layout__content"
-        :class="route.meta?.contentClass ?? 'pd-24'"
-      >
+      <a-layout-content class="main-layout__content" :class="contentClass">
         <DmWatermark
           v-if="route.meta?.developing"
           text="developing···"

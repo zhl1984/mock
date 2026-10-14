@@ -92,6 +92,14 @@ defineOptions({ name: "AppFormPageShell" });
   min-height: auto;
 }
 
+/* 说明类字段最低 40px，优先于普通二级表单输入框的 38px 基线。 */
+.afp-card
+  :deep(.app-form-page-form textarea.ant-input.app-description-textarea),
+.afp-card
+  :deep(.app-form-page-form .app-description-textarea textarea.ant-input) {
+  min-height: 40px;
+}
+
 .afp-card
   :deep(
     .app-form-page-form

@@ -10,6 +10,7 @@ import type {
 } from "../types";
 import {
   PROJECT_TYPE_CATEGORIES,
+  PROJECT_TYPE_CATEGORY_ICONS,
   type ProjectTypeCategoryKey,
   type ProjectTypeOption,
 } from "../project-type-options";
@@ -108,36 +109,38 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
     layout="vertical"
     :disabled="mode === 'view'"
   >
-    <a-form-item
-      :label="t('projectManagement.modal.basic.name')"
-      name="projectName"
-      required
-    >
-      <a-input
-        v-model:value="form.projectName"
-        :placeholder="t('projectManagement.modal.basic.namePlaceholder')"
-      />
-    </a-form-item>
-
-    <a-form-item
-      :label="t('projectManagement.createPage.sceneType')"
-      name="sceneType"
-      required
-    >
-      <a-select
-        v-model:value="form.sceneType"
-        class="scene-type-select"
-        :placeholder="t('projectManagement.createPage.sceneTypePlaceholder')"
+    <div class="pc-field-row flex flex-wrap gap-16">
+      <a-form-item
+        :label="t('projectManagement.modal.basic.name')"
+        name="projectName"
+        required
       >
-        <a-select-option
-          v-for="option in sceneTypeOptions"
-          :key="option"
-          :value="option"
+        <a-input
+          v-model:value="form.projectName"
+          :placeholder="t('projectManagement.modal.basic.namePlaceholder')"
+        />
+      </a-form-item>
+
+      <a-form-item
+        :label="t('projectManagement.createPage.sceneType')"
+        name="sceneType"
+        required
+      >
+        <a-select
+          v-model:value="form.sceneType"
+          class="scene-type-select"
+          :placeholder="t('projectManagement.createPage.sceneTypePlaceholder')"
         >
-          {{ option }}
-        </a-select-option>
-      </a-select>
-    </a-form-item>
+          <a-select-option
+            v-for="option in sceneTypeOptions"
+            :key="option"
+            :value="option"
+          >
+            {{ option }}
+          </a-select-option>
+        </a-select>
+      </a-form-item>
+    </div>
 
     <a-form-item
       class="project-type-form-item"
@@ -175,6 +178,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
               <span class="project-type-card__title">
                 <span class="project-type-card__mark">
                   <ProjectTypeIcon :type="option.value" />
+                  <component
+                    :is="PROJECT_TYPE_CATEGORY_ICONS[form.projectTypeCategory]"
+                  />
                 </span>
                 {{ option.label }}
               </span>
@@ -189,34 +195,40 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       </div>
     </a-form-item>
 
-    <a-form-item
-      :label="t('projectManagement.createPage.dateRange')"
-      name="dateRange"
-      required
-    >
-      <a-range-picker
-        v-model:value="form.dateRange"
-        value-format="YYYY-MM-DD"
-        format="YYYY-MM-DD"
-        :show-time="false"
-        class="basic-info-full"
-        :placeholder="[
-          t('projectManagement.createPage.startDatePlaceholder'),
-          t('projectManagement.createPage.endDatePlaceholder'),
-        ]"
-      />
-    </a-form-item>
+    <div class="pc-field-row flex flex-wrap gap-16">
+      <a-form-item
+        :label="t('projectManagement.createPage.dateRange')"
+        name="dateRange"
+        required
+      >
+        <a-range-picker
+          v-model:value="form.dateRange"
+          value-format="YYYY-MM-DD"
+          format="YYYY-MM-DD"
+          :show-time="false"
+          class="basic-info-full"
+          :placeholder="[
+            t('projectManagement.createPage.startDatePlaceholder'),
+            t('projectManagement.createPage.endDatePlaceholder'),
+          ]"
+        />
+      </a-form-item>
+    </div>
 
-    <a-form-item
-      :label="t('projectManagement.createPage.description')"
-      name="projectDesc"
-    >
-      <a-textarea
-        v-model:value="form.projectDesc"
-        :placeholder="t('projectManagement.createPage.descriptionPlaceholder')"
-        :rows="1"
-      />
-    </a-form-item>
+    <div class="pc-field-row flex flex-wrap gap-16">
+      <a-form-item
+        :label="t('projectManagement.createPage.description')"
+        name="projectDesc"
+      >
+        <a-textarea
+          v-model:value="form.projectDesc"
+          class="app-description-textarea"
+          :placeholder="
+            t('projectManagement.createPage.descriptionPlaceholder')
+          "
+        />
+      </a-form-item>
+    </div>
   </a-form>
 </template>
 
@@ -230,29 +242,36 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
 }
 .project-type-options-panel {
   box-sizing: border-box;
-  height: 324px;
+  height: 288px;
   min-height: 0;
   padding-top: 16px;
   overflow-y: auto;
 }
 .project-type-tabs {
   display: flex;
-  gap: 28px;
+  width: min(100%, 816px);
+  overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid var(--dm-border-2);
 }
 .project-type-tab {
   position: relative;
-  padding: 0 0 12px;
+  height: 40px;
+  min-width: 72px;
+  flex: 1 0 72px;
+  padding: 0 8px;
   border: 0;
   background: transparent;
-  color: var(--dm-text);
+  color: var(--dm-text-2);
   cursor: pointer;
   font-size: 14px;
+  text-align: center;
+  white-space: nowrap;
 }
 .project-type-tab::after {
   position: absolute;
   right: 0;
-  bottom: -1px;
+  bottom: 0;
   left: 0;
   height: 2px;
   background: var(--dm-primary);
@@ -276,8 +295,8 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
-  height: 148px;
-  min-height: 148px;
+  height: 128px;
+  min-height: 128px;
   padding: 18px;
   border: 0;
   border-radius: 5px;
@@ -299,8 +318,11 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
 }
 .project-type-card__mark {
   display: grid;
+  box-sizing: border-box;
   width: 40px;
   height: 40px;
+  flex: 0 0 40px;
+  padding: 10px;
   place-items: center;
   border-radius: 5px;
   background: #eaf3ff;
@@ -310,6 +332,8 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
 }
 .project-type-card__title {
   display: flex;
+  height: 40px;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   margin: 0;
@@ -320,15 +344,14 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   transition: 0.18s;
 }
 .project-type-card__description {
-  display: -webkit-box;
-  overflow: hidden;
+  display: block;
+  min-height: 40px;
+  flex-shrink: 0;
   margin: 10px 0 0;
   color: #69778c;
   font-size: 12px;
   line-height: 20px;
   text-align: left;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
   transition: 0.18s;
 }
 .project-type-card:hover .project-type-card__mark,
@@ -356,10 +379,6 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   }
   .project-type-card {
     width: 100%;
-  }
-  .project-type-tabs {
-    gap: 16px;
-    overflow-x: auto;
   }
 }
 </style>

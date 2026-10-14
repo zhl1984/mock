@@ -264,7 +264,10 @@ const taskRows = computed(() => mockRows);
       </div>
     </section>
 
-    <a-card :bordered="false" class="task-management-content">
+    <a-card
+      :bordered="false"
+      class="task-management-content management-list-card"
+    >
       <DmAppTable
         row-key="id"
         :table-title="t('taskManagement.table.title')"
@@ -279,7 +282,7 @@ const taskRows = computed(() => mockRows);
             v-model:value="searchInput"
             allow-clear
             size="large"
-            class="task-management-search"
+            class="task-management-search management-list-search"
             :placeholder="t('taskManagement.searchPlaceholder')"
           >
             <template #prefix><SearchOutlined /></template>
@@ -403,10 +406,6 @@ const taskRows = computed(() => mockRows);
   min-height: 0;
   overflow: hidden;
   padding: 20px;
-}
-
-.task-management-search {
-  width: min(280px, 100%);
 }
 
 @media (max-width: 1024px) {

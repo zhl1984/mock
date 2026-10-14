@@ -596,7 +596,7 @@ function handleRefresh(): void {
     <header class="operator-dashboard__header">
       <div class="operator-dashboard__title">
         <h1>{{ overviewTitle }}</h1>
-        <a-tag color="blue">{{ roleLabel }}</a-tag>
+        <a-tag v-if="!isProjectOverview" color="blue">{{ roleLabel }}</a-tag>
       </div>
       <div class="operator-dashboard__filters">
         <span>{{ t("operatorDashboard.period") }}</span

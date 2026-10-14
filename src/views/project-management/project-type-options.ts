@@ -1,3 +1,13 @@
+import type { Component } from "vue";
+import {
+  CloudOutlined,
+  FileTextOutlined,
+  InboxOutlined,
+  PictureOutlined,
+  RobotOutlined,
+  VideoCameraOutlined,
+} from "@ant-design/icons-vue";
+
 export type ProjectTypeCategoryKey =
   | "image"
   | "point-cloud"
@@ -5,6 +15,19 @@ export type ProjectTypeCategoryKey =
   | "large-model"
   | "audio-video"
   | "collection";
+
+/** 项目、模型设计器与标签模版统一使用标签模版的分类图标。 */
+export const PROJECT_TYPE_CATEGORY_ICONS: Record<
+  ProjectTypeCategoryKey,
+  Component
+> = {
+  image: PictureOutlined,
+  "point-cloud": CloudOutlined,
+  text: FileTextOutlined,
+  "large-model": RobotOutlined,
+  "audio-video": VideoCameraOutlined,
+  collection: InboxOutlined,
+};
 
 export interface ProjectTypeOption {
   value: string;
@@ -28,34 +51,32 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
       {
         value: "image-2d",
         label: "2D图像",
-        description: "支持分类、目标检测、语义分割、关键点标注，适配模型训练",
+        description: "支持图像分类、目标检测、语义分割与关键点标注",
       },
       {
         value: "image-sequence-2d",
         label: "2D图像连续帧",
-        description: "支持逐帧目标检测、分割与一致性标注，常用于连续图像场景",
+        description: "支持连续帧图像的目标检测、分割与一致性标注",
       },
       {
         value: "video-object-tracking",
         label: "视频识别追踪",
-        description: "适用视频数据的目标检测与追踪，支持目标在多帧中的持续标注",
+        description: "支持视频目标检测与追踪，持续标注多帧目标轨迹",
       },
       {
         value: "image-cleaning",
         label: "图片数据清洗",
-        description:
-          "适用图像数据的质量筛选与清洗处理，支持无效数据剔除、质量判定",
+        description: "支持图像质量筛选与清洗，剔除无效和低质量数据",
       },
       {
         value: "sar",
         label: "合成孔径雷达(SAR)",
-        description:
-          "适用于 SAR 雷达影像数据的目标标注，支持复杂地物与目标的标注",
+        description: "支持SAR雷达影像数据标注，识别地物与目标",
       },
       {
         value: "ct-medical-image",
         label: "CT医学影像",
-        description: "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
+        description: "支持医学DICOM影像的多层级数据连续标注",
       },
     ],
   },
@@ -67,24 +88,22 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
       {
         value: "point-cloud-3d",
         label: "3D点云",
-        description:
-          "适用于 3D 点云数据的目标检测与分割标注，支持三维空间标注能力",
+        description: "支持三维点云目标检测与分割，标注空间目标信息",
       },
       {
         value: "point-cloud-3d-sequence",
         label: "3D点云连续帧",
-        description: "适用于连续帧 3D 点云数据的目标检测与分割，保持多帧一致性",
+        description: "支持连续帧点云检测与分割，保持跨帧标注一致性",
       },
       {
         value: "point-cloud-4d",
         label: "4D点云",
-        description:
-          "适用融合时间维度的高阶点云数据标注，支持目标识别与时空建模",
+        description: "融合时间维度进行点云标注，支持目标识别与追踪",
       },
       {
         value: "point-cloud-large",
         label: "大点云",
-        description: "适用亿级点云数据的目标检测与精细分割，流畅加载、高效渲染",
+        description: "支持亿级点云目标检测与精细分割，高效加载渲染",
       },
     ],
   },
@@ -96,46 +115,42 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
       {
         value: "text-summary",
         label: "文本总结",
-        description: "长文本内容的摘要标注任务，支持人工生成或校验文本摘要结果",
+        description: "支持长文本摘要生成与校验，提炼文本关键信息",
       },
       {
         value: "text-multi-turn-dialogue",
         label: "多轮对话",
-        description:
-          "对话类数据的多轮结构化标注，支持对话关系、角色与上下文标注",
+        description: "支持多轮对话结构化标注，识别角色与上下文关系",
       },
       {
         value: "text-rewrite",
         label: "文本改写",
-        description: "文本重写与表达变换任务，支持同义改写、风格调整等标注需求",
+        description: "支持文本同义改写与风格调整，优化内容表达方式",
       },
       {
         value: "text-mind-map",
         label: "文本思维导图",
-        description:
-          "文本结构梳理与层级关系标注，将文本转化为思维导图或结构化结果",
+        description: "支持文本结构梳理与层级标注，生成文本思维导图",
       },
       {
         value: "text-entity-recognition",
         label: "文本实体识别",
-        description: "适用于文本中实体信息的抽取与标注，支持多类型实体识别",
+        description: "支持文本中多类型实体识别，抽取并标注关键信息",
       },
       {
         value: "text-parsing",
         label: "文本解析",
-        description: "适用文本结构化解析任务，将非结构化文本转化为结构化结果",
+        description: "支持文本解析与信息提取，生成结构化标注结果",
       },
       {
         value: "text-qa-pair",
         label: "文本问答对",
-        description:
-          "适用问答数据构建任务，支持问题与答案的配对、编辑与质量校验",
+        description: "支持问答数据配对与编辑，校验问题和答案的质量",
       },
       {
         value: "text-answer-selection",
         label: "优质答案选择",
-        description:
-          "适用多候选答案的筛选评估场景，支持人工选择或排序高质量答案",
+        description: "支持候选答案质量评估，通过人工筛选或排序择优",
       },
     ],
   },
@@ -147,13 +162,12 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
       {
         value: "large-model-table",
         label: "多维表格",
-        description:
-          "复杂表格的结构化标注与校验，支持多维字段、层级关系与语义对齐",
+        description: "支持多维表格结构化标注，校验字段与层级关系",
       },
       {
         value: "large-model-evaluation",
         label: "大模型评测",
-        description: "支持准确性、合规性、逻辑性多维度评测标注，评估大模型效果",
+        description: "支持准确性、合规性与逻辑性评测，评估模型效果",
       },
     ],
   },
@@ -165,28 +179,27 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
       {
         value: "audio-transcription",
         label: "语音转录",
-        description:
-          "适用于语音数据的内容转写与整体语义标注任务，满足语音类分析",
+        description: "支持语音内容转写与语义标注，构建语音文本语料",
       },
       {
         value: "audio-segmentation",
         label: "语音切分",
-        description: "支持按语义、说话人、时间维度切分标注，适配语音语料加工",
+        description: "支持语义、说话人与时间切分语音，标注片段信息",
       },
       {
         value: "audio-dual-channel-segmentation",
         label: "双声道语音切分",
-        description: "支持声道分离、说话人区分、片段精准切分，适配双轨音频处理",
+        description: "支持双声道分离与说话人区分，精准切分语音片段",
       },
       {
         value: "video-annotation",
         label: "视频标注",
-        description: "适用于视频数据的内容标注任务，支持事件与属性标注",
+        description: "支持视频内容、事件与属性标注，记录关键场景",
       },
       {
         value: "video-segmentation",
         label: "视频切分",
-        description: "支持按时间、内容或事件维度切分视频片段，适配视频素材加工",
+        description: "支持按时间、内容或事件切分视频，整理素材片段",
       },
     ],
   },
@@ -198,18 +211,17 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
       {
         value: "agent-tracker",
         label: "Agent Tracker",
-        description:
-          "适用于Agent行为数据的采集与记录，支持多步骤与行为轨迹采集",
+        description: "支持Agent多步骤行为数据采集，记录轨迹",
       },
       {
         value: "image-collection",
         label: "图片采集",
-        description: "支持多场景定制化图片采集与质量校验，可按需制定规范",
+        description: "支持多场景定制化图片采集，按规范完成质量校验",
       },
       {
         value: "audio-collection",
         label: "语音采集",
-        description: "支持多场景语音采集与质量筛查，适配语料构建",
+        description: "支持多场景语音采集与质量筛查，构建高质量语料",
       },
     ],
   },

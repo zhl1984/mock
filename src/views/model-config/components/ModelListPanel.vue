@@ -139,7 +139,7 @@ function handleDeleteModel(model: ModelRecord): void {
 }
 </script>
 <template>
-  <a-card :bordered="false" class="model-list-table-card">
+  <a-card :bordered="false" class="model-list-table-card management-list-card">
     <DmAppTable
       row-key="key"
       :table-title="t('modelConfig.modelList.title')"
@@ -160,7 +160,7 @@ function handleDeleteModel(model: ModelRecord): void {
       <template #titleTool>
         <a-input
           v-model:value="searchKeyword"
-          class="model-list-search"
+          class="model-list-search management-list-search"
           :placeholder="t('modelConfig.modelList.searchPlaceholder')"
           allow-clear
           size="large"
@@ -232,12 +232,9 @@ function handleDeleteModel(model: ModelRecord): void {
   min-height: 0;
   padding: 20px;
 }
-.model-list-search {
-  width: 322px;
-}
 .model-list-gpu {
   width: 54px;
-  height: 44px;
+  height: 40px;
   padding: 0;
   border-radius: 8px;
 }

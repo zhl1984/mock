@@ -221,6 +221,23 @@ async function handleCreate(): Promise<void> {
 .project-create-page :deep(.ant-form-item:last-child) {
   margin-bottom: 0;
 }
+/* 成对字段保持标准列宽，空间不足时由 Flex 自动换行并收缩至容器宽度。 */
+.project-create-page :deep(.pc-field-row) {
+  margin-bottom: 18px;
+}
+.project-create-page :deep(.pc-field-row:last-child) {
+  margin-bottom: 0;
+}
+.project-create-page :deep(.pc-field-row > .ant-form-item) {
+  flex: 0 1 var(--project-control-width);
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+.project-create-page :deep(.pc-field-row .ant-form-item-control-input-content) {
+  flex-basis: auto;
+  width: 100%;
+}
 .project-create-page :deep(.ant-form-item-label) {
   padding-bottom: 6px;
 }

@@ -247,7 +247,7 @@ watch(
       >
         <a-textarea
           v-model:value="formModel.description"
-          :auto-size="{ minRows: 4, maxRows: 6 }"
+          class="app-description-textarea"
           :maxlength="500"
           :placeholder="
             t('labelManagement.createGroup.placeholders.description')

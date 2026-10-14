@@ -316,101 +316,114 @@ async function handleSubmit() {
             >
               <a-textarea
                 v-model:value="formModel.description"
+                class="app-description-textarea"
                 :disabled="isReadonly"
                 :maxlength="200"
-                :rows="page ? 1 : 2"
                 :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
               />
             </a-form-item>
           </a-col>
         </a-row>
 
-        <div v-if="isWorkflowPage" class="quality-plan-workflow m-b-16">
-          <div class="quality-plan-workflow-header">
-            <div>{{ $t("qualityPlan.workflow.nodeName") }}</div>
-            <div>{{ $t("qualityPlan.workflow.sampleRate") }}</div>
-            <div>{{ $t("qualityPlan.workflow.dataFlow") }}</div>
-            <div>{{ $t("qualityPlan.workflow.actions") }}</div>
-          </div>
-          <div
-            v-for="(level, index) in formModel.levels"
-            :key="level.draftKey"
-            class="quality-plan-workflow-row"
-          >
-            <div class="quality-plan-workflow-cell quality-plan-workflow-name">
-              <a-form-item
-                no-style
-                :name="['levels', index, 'name']"
-                :rules="[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: $t('qualityPlan.validation.levelName'),
-                  },
-                ]"
+        <a-form-item
+          v-if="isWorkflowPage"
+          class="quality-plan-workflow-field"
+          :label="$t('qualityPlan.form.configuration')"
+        >
+          <div class="quality-plan-workflow">
+            <div class="quality-plan-workflow-header">
+              <div>{{ $t("qualityPlan.workflow.nodeName") }}</div>
+              <div>{{ $t("qualityPlan.workflow.sampleRate") }}</div>
+              <div>{{ $t("qualityPlan.workflow.dataFlow") }}</div>
+              <div>{{ $t("qualityPlan.workflow.actions") }}</div>
+            </div>
+            <div
+              v-for="(level, index) in formModel.levels"
+              :key="level.draftKey"
+              class="quality-plan-workflow-row"
+            >
+              <div
+                class="quality-plan-workflow-cell quality-plan-workflow-name"
               >
-                <a-input
-                  v-model:value="level.name"
-                  allow-clear
-                  :maxlength="50"
-                  :placeholder="$t('qualityPlan.form.levelNamePlaceholder')"
-                />
-              </a-form-item>
-            </div>
-            <div class="quality-plan-workflow-cell">
-              <a-form-item
-                no-style
-                :name="['levels', index, 'sampleRate']"
-                :rules="getSampleRateRules(level)"
-              >
-                <a-input-number
-                  v-model:value="level.sampleRate"
-                  class="w-full"
-                  :min="1"
-                  :max="100"
-                  :precision="0"
+                <a-form-item
+                  no-style
+                  :name="['levels', index, 'name']"
+                  :rules="[
+                    {
+                      required: true,
+                      whitespace: true,
+                      message: $t('qualityPlan.validation.levelName'),
+                    },
+                  ]"
                 >
-                  <template #addonAfter>%</template>
-                </a-input-number>
-              </a-form-item>
-            </div>
-            <div class="quality-plan-workflow-cell">
-              <a-form-item no-style :name="['levels', index, 'assignmentMode']">
-                <a-radio-group v-model:value="level.assignmentMode">
-                  <a-radio value="automatic">
-                    {{ $t("qualityPlan.workflow.randomReview") }}
-                  </a-radio>
-                  <a-radio value="original">
-                    {{ $t("qualityPlan.workflow.originalReview") }}
-                  </a-radio>
-                </a-radio-group>
-              </a-form-item>
-            </div>
-            <div class="quality-plan-workflow-actions">
-              <a-tooltip :title="$t('qualityPlan.actions.removeWorkflowNode')">
-                <a-button
-                  v-if="!isReadonly"
-                  type="text"
-                  danger
-                  :disabled="formModel.levels.length <= 1"
-                  :aria-label="$t('qualityPlan.actions.removeWorkflowNode')"
-                  @click="handleRemoveWorkflowNode(index)"
+                  <a-input
+                    v-model:value="level.name"
+                    allow-clear
+                    :maxlength="50"
+                    :placeholder="$t('qualityPlan.form.levelNamePlaceholder')"
+                  />
+                </a-form-item>
+              </div>
+              <div class="quality-plan-workflow-cell">
+                <a-form-item
+                  no-style
+                  :name="['levels', index, 'sampleRate']"
+                  :rules="getSampleRateRules(level)"
                 >
-                  <template #icon><DeleteOutlined /></template>
-                </a-button>
-              </a-tooltip>
+                  <a-input-number
+                    v-model:value="level.sampleRate"
+                    class="w-full"
+                    :min="1"
+                    :max="100"
+                    :precision="0"
+                  >
+                    <template #addonAfter>%</template>
+                  </a-input-number>
+                </a-form-item>
+              </div>
+              <div class="quality-plan-workflow-cell">
+                <a-form-item
+                  no-style
+                  :name="['levels', index, 'assignmentMode']"
+                >
+                  <a-radio-group v-model:value="level.assignmentMode">
+                    <a-radio value="automatic">
+                      {{ $t("qualityPlan.workflow.randomReview") }}
+                    </a-radio>
+                    <a-radio value="original">
+                      {{ $t("qualityPlan.workflow.originalReview") }}
+                    </a-radio>
+                  </a-radio-group>
+                </a-form-item>
+              </div>
+              <div class="quality-plan-workflow-actions">
+                <a-tooltip
+                  :title="$t('qualityPlan.actions.removeWorkflowNode')"
+                >
+                  <a-button
+                    v-if="!isReadonly"
+                    type="text"
+                    danger
+                    :disabled="formModel.levels.length <= 1"
+                    :aria-label="$t('qualityPlan.actions.removeWorkflowNode')"
+                    @click="handleRemoveWorkflowNode(index)"
+                  >
+                    <template #icon><DeleteOutlined /></template>
+                  </a-button>
+                </a-tooltip>
+              </div>
             </div>
+            <a-button
+              v-if="!isReadonly"
+              block
+              class="quality-plan-workflow-add"
+              @click="handleAddWorkflowNode"
+            >
+              <template #icon><PlusOutlined /></template>
+              {{ $t("qualityPlan.actions.addWorkflowNode") }}
+            </a-button>
           </div>
-          <a-button
-            v-if="!isReadonly"
-            block
-            class="quality-plan-workflow-add"
-            @click="handleAddWorkflowNode"
-          >
-            <template #icon><PlusOutlined /></template>
-            {{ $t("qualityPlan.actions.addWorkflowNode") }}
-          </a-button>
-        </div>
+        </a-form-item>
 
         <div
           v-if="!isWorkflowPage"
@@ -614,6 +627,12 @@ async function handleSubmit() {
   width: min(816px, 100%);
 }
 
+.quality-plan-form
+  :deep(.quality-plan-workflow-field .ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: none;
+}
+
 .quality-plan-level-card :deep(.ant-card-head-title) {
   color: var(--dm-text);
 }
@@ -628,10 +647,13 @@ async function handleSubmit() {
 
 .quality-plan-workflow-header,
 .quality-plan-workflow-row {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns:
-    minmax(180px, 1.5fr) minmax(140px, 0.9fr) minmax(240px, 1.35fr)
-    88px;
+    minmax(180px, 1.5fr) minmax(140px, 0.9fr) 192px
+    32px;
+  column-gap: 32px;
+  padding: 0 16px;
 }
 
 .quality-plan-workflow-header {
@@ -645,7 +667,7 @@ async function handleSubmit() {
 .quality-plan-workflow-header > div,
 .quality-plan-workflow-cell,
 .quality-plan-workflow-actions {
-  padding: 10px 16px;
+  padding: 10px 0;
 }
 
 .quality-plan-workflow-row {
@@ -663,6 +685,24 @@ async function handleSubmit() {
 .quality-plan-workflow-cell :deep(.ant-form-item) {
   margin-bottom: 0;
   width: 100%;
+}
+
+.quality-plan-workflow-cell :deep(.ant-input-number) {
+  height: 38px;
+}
+
+.quality-plan-workflow-cell :deep(.ant-input-number-input) {
+  height: 36px;
+}
+
+.quality-plan-workflow-cell :deep(.ant-radio-group) {
+  display: flex;
+  gap: 16px;
+  white-space: nowrap;
+}
+
+.quality-plan-workflow-cell :deep(.ant-radio-wrapper) {
+  margin-inline-end: 0;
 }
 
 .quality-plan-workflow-actions {

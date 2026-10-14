@@ -290,127 +290,137 @@ watch(
                 :placeholder="t('groupManagement.createPage.namePlaceholder')"
               />
             </a-form-item>
-            <div class="gfp-pickers">
-              <section class="gfp-panel">
-                <header class="gfp-panel-head">
-                  <span>{{
-                    t("groupManagement.createPage.candidateTitle", {
-                      count: filteredMembers.length,
-                    })
-                  }}</span>
-                  <span class="gfp-panel-head-actions">
-                    <a-button
-                      type="link"
-                      size="small"
-                      @click="selectAllMembers"
-                      >{{
-                        t("groupManagement.createPage.selectAllMembers")
-                      }}</a-button
-                    >
-                    <a-button
-                      type="link"
-                      size="small"
-                      @click="toggleCurrentPage(true)"
-                      >{{
-                        t("groupManagement.createPage.selectCurrentPage")
-                      }}</a-button
-                    >
-                  </span>
-                </header>
-                <div class="gfp-panel-body">
-                  <a-input
-                    v-model:value="memberKeyword"
-                    allow-clear
-                    :placeholder="
-                      t('groupManagement.createPage.searchPlaceholder')
-                    "
-                    @change="memberPage = 1"
-                  >
-                    <template #prefix> <SearchOutlined /> </template>
-                  </a-input>
-                  <div class="gfp-list">
-                    <a-checkbox
-                      v-for="member in pagedMembers"
-                      :key="member.id"
-                      class="gfp-member-item"
-                      :checked="form.memberIds.includes(String(member.id))"
-                      @change="
-                        toggleMember(String(member.id), $event.target.checked)
-                      "
-                      >{{ member.userName }}</a-checkbox
-                    >
-                  </div>
-                  <div class="gfp-pagination">
+            <a-form-item
+              class="gfp-members"
+              :label="t('groupManagement.createPage.members')"
+            >
+              <div class="gfp-pickers">
+                <section class="gfp-panel">
+                  <header class="gfp-panel-head">
                     <span>{{
-                      t("groupManagement.createPage.total", {
+                      t("groupManagement.createPage.candidateTitle", {
                         count: filteredMembers.length,
                       })
                     }}</span>
-                    <a-pagination
-                      :current="memberPage"
-                      :page-size="MEMBER_PAGE_SIZE"
-                      :total="filteredMembers.length"
-                      size="small"
-                      :show-size-changer="false"
-                      @change="(page: number) => (memberPage = page)"
-                    />
-                  </div>
-                </div>
-              </section>
-              <section class="gfp-panel">
-                <header class="gfp-panel-head">
-                  <span>{{
-                    t("groupManagement.createPage.selectedTitle", {
-                      count: selectedMembers.length,
-                    })
-                  }}</span>
-                </header>
-                <div class="gfp-panel-body">
-                  <div class="gfp-selected-head">
-                    <span>{{
-                      t("groupManagement.createPage.selectedHead")
-                    }}</span>
-                    <a-button type="link" size="small" @click="clearSelected">{{
-                      t("groupManagement.createPage.clear")
-                    }}</a-button>
-                  </div>
-                  <div class="gfp-list gfp-selected-list">
-                    <div
-                      v-for="member in pagedSelectedMembers"
-                      :key="member.id"
-                      class="gfp-selected-item"
-                    >
-                      <span class="gfp-selected-name">{{
-                        member.userName
-                      }}</span>
+                    <span class="gfp-panel-head-actions">
                       <a-button
                         type="link"
-                        danger
                         size="small"
-                        class="gfp-remove-member"
-                        @click="handleRemoveMember(String(member.id))"
-                        >{{ t("groupManagement.createPage.remove") }}</a-button
+                        @click="selectAllMembers"
+                        >{{
+                          t("groupManagement.createPage.selectAllMembers")
+                        }}</a-button
+                      >
+                      <a-button
+                        type="link"
+                        size="small"
+                        @click="toggleCurrentPage(true)"
+                        >{{
+                          t("groupManagement.createPage.selectCurrentPage")
+                        }}</a-button
+                      >
+                    </span>
+                  </header>
+                  <div class="gfp-panel-body">
+                    <a-input
+                      v-model:value="memberKeyword"
+                      allow-clear
+                      :placeholder="
+                        t('groupManagement.createPage.searchPlaceholder')
+                      "
+                      @change="memberPage = 1"
+                    >
+                      <template #prefix> <SearchOutlined /> </template>
+                    </a-input>
+                    <div class="gfp-list">
+                      <a-checkbox
+                        v-for="member in pagedMembers"
+                        :key="member.id"
+                        class="gfp-member-item"
+                        :checked="form.memberIds.includes(String(member.id))"
+                        @change="
+                          toggleMember(String(member.id), $event.target.checked)
+                        "
+                        >{{ member.userName }}</a-checkbox
                       >
                     </div>
+                    <div class="gfp-pagination">
+                      <span>{{
+                        t("groupManagement.createPage.total", {
+                          count: filteredMembers.length,
+                        })
+                      }}</span>
+                      <a-pagination
+                        :current="memberPage"
+                        :page-size="MEMBER_PAGE_SIZE"
+                        :total="filteredMembers.length"
+                        size="small"
+                        :show-size-changer="false"
+                        @change="(page: number) => (memberPage = page)"
+                      />
+                    </div>
                   </div>
-                  <div class="gfp-pagination">
+                </section>
+                <section class="gfp-panel">
+                  <header class="gfp-panel-head">
                     <span>{{
-                      t("groupManagement.createPage.total", {
+                      t("groupManagement.createPage.selectedTitle", {
                         count: selectedMembers.length,
                       })
                     }}</span>
-                    <a-pagination
-                      :current="selectedPage"
-                      :page-size="SELECTED_PAGE_SIZE"
-                      :total="selectedMembers.length"
-                      size="small"
-                      :show-size-changer="false"
-                      @change="(page: number) => (selectedPage = page)"
-                    />
+                  </header>
+                  <div class="gfp-panel-body">
+                    <div class="gfp-selected-head">
+                      <span>{{
+                        t("groupManagement.createPage.selectedHead")
+                      }}</span>
+                      <a-button
+                        type="link"
+                        size="small"
+                        @click="clearSelected"
+                        >{{ t("groupManagement.createPage.clear") }}</a-button
+                      >
+                    </div>
+                    <div class="gfp-list gfp-selected-list">
+                      <div
+                        v-for="member in pagedSelectedMembers"
+                        :key="member.id"
+                        class="gfp-selected-item"
+                      >
+                        <span class="gfp-selected-name">{{
+                          member.userName
+                        }}</span>
+                        <a-button
+                          type="link"
+                          danger
+                          size="small"
+                          class="gfp-remove-member"
+                          @click="handleRemoveMember(String(member.id))"
+                          >{{
+                            t("groupManagement.createPage.remove")
+                          }}</a-button
+                        >
+                      </div>
+                    </div>
+                    <div class="gfp-pagination">
+                      <span>{{
+                        t("groupManagement.createPage.total", {
+                          count: selectedMembers.length,
+                        })
+                      }}</span>
+                      <a-pagination
+                        :current="selectedPage"
+                        :page-size="SELECTED_PAGE_SIZE"
+                        :total="selectedMembers.length"
+                        size="small"
+                        :show-size-changer="false"
+                        @change="(page: number) => (selectedPage = page)"
+                      />
+                    </div>
                   </div>
-                </div>
-              </section>
-            </div>
+                </section>
+              </div>
+            </a-form-item>
           </a-form>
         </a-spin>
         <template #actions>
@@ -432,6 +442,11 @@ watch(
 <style scoped>
 .group-form-page {
   height: 100%;
+}
+
+.group-form-page :deep(.gfp-members .ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: none;
 }
 
 /* 双栏成员选择器：左候选右已选，翻页控件固定在面板框内底部。 */

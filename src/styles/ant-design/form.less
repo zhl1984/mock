@@ -1,3 +1,19 @@
+/* 说明类表单字段统一高度；兼容字数计数包装层，避免影响 JSON / 代码编辑区。 */
+textarea.ant-input.app-description-textarea,
+.app-description-textarea textarea.ant-input {
+  height: 40px;
+  min-height: 40px;
+  max-width: 100%;
+  resize: vertical;
+  overflow: auto;
+}
+
+/* 只读表单延续禁用状态，不展示可编辑的拖拽手柄。 */
+textarea.ant-input.app-description-textarea:disabled,
+.app-description-textarea textarea.ant-input:disabled {
+  resize: none;
+}
+
 /* 通用表单弹窗视觉基线；业务组件通过 form-modal 类启用，避免影响普通 Modal。 */
 .form-modal {
   .ant-modal-content {

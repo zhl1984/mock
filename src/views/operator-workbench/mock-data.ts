@@ -1,10 +1,20 @@
 export type WorkbenchTaskKind = "annotation" | "review";
 export type WorkbenchProjectTone = "blue" | "purple";
 
+// 今日产出是独立演示数据，保留原合计 68，不用跨日任务进度推算。
+export const WORKBENCH_OVERVIEW = {
+  availableAnnotationSamples: 486,
+  availableReviewSamples: 124,
+  annotatedToday: 48,
+  reviewedToday: 20,
+};
+
 export type WorkbenchCurrentTask = {
   id: string;
+  kind: WorkbenchTaskKind;
   projectName: string;
   taskName: string;
+  deadline: string;
   progress: number;
   progressTone: WorkbenchProjectTone;
   quantityText: string;
@@ -20,9 +30,10 @@ export type WorkbenchProject = {
   type: string;
   tone: WorkbenchProjectTone;
   deadline: string;
-  kinds: WorkbenchTaskKind[];
-  annotationAvailable: number;
-  reviewAvailable: number;
+  // 当前用户在同一项目中只展示一种可领取任务，任务数与样本数独立统计。
+  kind: WorkbenchTaskKind;
+  availableTaskCount: number;
+  availableSampleCount: number;
   progress: number;
 };
 
@@ -44,8 +55,10 @@ export type WorkbenchAnnouncement = {
 export const WORKBENCH_CURRENT_TASKS: WorkbenchCurrentTask[] = [
   {
     id: "current-annotation",
+    kind: "annotation",
     projectName: "医学影像项目",
     taskName: "医学影像标注任务 · 第 04 批",
+    deadline: "2026-10-08",
     progress: 70,
     progressTone: "blue",
     quantityText: "已完成 84 / 120",
@@ -54,12 +67,62 @@ export const WORKBENCH_CURRENT_TASKS: WorkbenchCurrentTask[] = [
   },
   {
     id: "current-review",
+    kind: "review",
     projectName: "城市点云项目",
     taskName: "城市点云质检任务 · 第 02 批",
+    deadline: "2026-10-12",
     progress: 53,
     progressTone: "purple",
     quantityText: "已完成 32 / 60",
     deadlineText: "2026年10月12日截止",
+    actionText: "继续质检",
+  },
+  {
+    id: "current-annotation-point-cloud",
+    kind: "annotation",
+    projectName: "城市点云项目",
+    taskName: "城市点云标注任务 · 第 03 批",
+    deadline: "2026-10-16",
+    progress: 45,
+    progressTone: "purple",
+    quantityText: "已完成 45 / 100",
+    deadlineText: "2026年10月16日截止",
+    actionText: "继续标注",
+  },
+  {
+    id: "current-annotation-text",
+    kind: "annotation",
+    projectName: "客服文本项目",
+    taskName: "客服文本标注任务 · 第 01 批",
+    deadline: "2026-10-18",
+    progress: 23,
+    progressTone: "blue",
+    quantityText: "已完成 18 / 80",
+    deadlineText: "2026年10月18日截止",
+    actionText: "继续标注",
+  },
+  {
+    id: "current-review-video",
+    kind: "review",
+    projectName: "视频分析项目",
+    taskName: "视频分析质检任务 · 第 01 批",
+    deadline: "2026-10-20",
+    progress: 35,
+    progressTone: "purple",
+    quantityText: "已完成 28 / 80",
+    deadlineText: "2026年10月20日截止",
+    actionText: "继续质检",
+  },
+  {
+    id: "current-review-satellite",
+    kind: "review",
+    projectName: "卫星遥感项目",
+    taskName: "卫星遥感质检任务 · 第 01 批",
+    deadline: "2026-10-21",
+    progress: 30,
+    progressTone: "blue",
+    quantityText: "已完成 12 / 40",
+    deadlineText: "2026年10月21日截止",
     actionText: "继续质检",
   },
 ];
@@ -73,9 +136,9 @@ export const WORKBENCH_PROJECTS: WorkbenchProject[] = [
     type: "图像",
     tone: "blue",
     deadline: "2026-10-08",
-    kinds: ["annotation", "review"],
-    annotationAvailable: 120,
-    reviewAvailable: 36,
+    kind: "annotation",
+    availableTaskCount: 6,
+    availableSampleCount: 120,
     progress: 64,
   },
   {
@@ -86,9 +149,9 @@ export const WORKBENCH_PROJECTS: WorkbenchProject[] = [
     type: "点云",
     tone: "purple",
     deadline: "2026-10-12",
-    kinds: ["annotation", "review"],
-    annotationAvailable: 180,
-    reviewAvailable: 60,
+    kind: "review",
+    availableTaskCount: 3,
+    availableSampleCount: 60,
     progress: 48,
   },
   {
@@ -99,9 +162,9 @@ export const WORKBENCH_PROJECTS: WorkbenchProject[] = [
     type: "文本",
     tone: "blue",
     deadline: "2026-10-15",
-    kinds: ["annotation"],
-    annotationAvailable: 96,
-    reviewAvailable: 0,
+    kind: "annotation",
+    availableTaskCount: 5,
+    availableSampleCount: 96,
     progress: 31,
   },
   {
@@ -112,9 +175,9 @@ export const WORKBENCH_PROJECTS: WorkbenchProject[] = [
     type: "音视频",
     tone: "purple",
     deadline: "2026-10-18",
-    kinds: ["review"],
-    annotationAvailable: 0,
-    reviewAvailable: 28,
+    kind: "review",
+    availableTaskCount: 2,
+    availableSampleCount: 28,
     progress: 22,
   },
   {
@@ -125,9 +188,9 @@ export const WORKBENCH_PROJECTS: WorkbenchProject[] = [
     type: "图像",
     tone: "blue",
     deadline: "2026-10-21",
-    kinds: ["annotation"],
-    annotationAvailable: 44,
-    reviewAvailable: 0,
+    kind: "annotation",
+    availableTaskCount: 3,
+    availableSampleCount: 44,
     progress: 36,
   },
   {
@@ -138,9 +201,9 @@ export const WORKBENCH_PROJECTS: WorkbenchProject[] = [
     type: "音频",
     tone: "purple",
     deadline: "2026-10-24",
-    kinds: ["annotation"],
-    annotationAvailable: 46,
-    reviewAvailable: 0,
+    kind: "annotation",
+    availableTaskCount: 3,
+    availableSampleCount: 46,
     progress: 27,
   },
 ];
@@ -182,9 +245,7 @@ export const WORKBENCH_ANNOUNCEMENTS: WorkbenchAnnouncement[] = [
   },
 ];
 
+/** 每次进入页面复制项目记录，避免会话状态修改原始演示数据。 */
 export function createWorkbenchProjects(): WorkbenchProject[] {
-  return WORKBENCH_PROJECTS.map((project) => ({
-    ...project,
-    kinds: [...project.kinds],
-  }));
+  return WORKBENCH_PROJECTS.map((project) => ({ ...project }));
 }

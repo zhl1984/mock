@@ -114,11 +114,10 @@ function handleDelete(role: RoleRow): void {
 function goCreate(): void {
   void router.push({ name: "role-management-create" });
 }
-
 </script>
 
 <template>
-  <section class="role-management">
+  <section class="role-management management-list-card">
     <DmAppTable
       :table-title="t('roleManagement.title')"
       :columns="columns"
@@ -129,20 +128,18 @@ function goCreate(): void {
       :scroll="{ x: 860 }"
     >
       <template #titleTool>
-        <div class="role-management__tools">
-          <a-input
-            v-model:value="keyword"
-            :placeholder="t('roleManagement.searchPlaceholder')"
-            size="large"
-            allow-clear
-            class="role-management__search"
-            ><template #prefix> <SearchOutlined /> </template
-          ></a-input>
-          <a-button type="primary" size="large" @click="goCreate">
-            <template #icon><PlusOutlined /></template>
-            {{ t("roleManagement.addRole") }}
-          </a-button>
-        </div>
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('roleManagement.searchPlaceholder')"
+          size="large"
+          allow-clear
+          class="role-management__search management-list-search"
+          ><template #prefix> <SearchOutlined /> </template
+        ></a-input>
+        <a-button type="primary" size="large" @click="goCreate">
+          <template #icon><PlusOutlined /></template>
+          {{ t("roleManagement.addRole") }}
+        </a-button>
       </template>
       <template #emptyText>
         <a-empty
@@ -196,10 +193,6 @@ function goCreate(): void {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.role-management__search {
-  width: min(384px, 100%);
 }
 
 .role-create-time {

@@ -167,7 +167,9 @@ async function handleSubmit(): Promise<void> {
           >
         </a-row>
         <a-form-item :label="$t('scenarioConfig.modal.basic.description')"
-          ><a-textarea v-model:value="draft.sceneDesc" :rows="3"
+          ><a-textarea
+            v-model:value="draft.sceneDesc"
+            class="app-description-textarea"
         /></a-form-item>
       </section>
       <section class="scm-section">

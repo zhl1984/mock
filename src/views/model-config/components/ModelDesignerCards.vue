@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import {
   PROJECT_TYPE_CATEGORIES,
+  PROJECT_TYPE_CATEGORY_ICONS,
   type ProjectTypeCategoryKey,
 } from "@/views/project-management/project-type-options";
 import { CONNECT_MODEL_DESIGNER_OPTIONS } from "../designer-options";
@@ -16,12 +17,6 @@ const emit = defineEmits<{
 const selectedDesigners = ref([...props.modelValue]);
 const activeCategoryKey = ref<ProjectTypeCategoryKey>("image");
 const designerCategories = PROJECT_TYPE_CATEGORIES;
-const activeCategory = computed(
-  () =>
-    designerCategories.find(
-      (category) => category.value === activeCategoryKey.value,
-    ) ?? designerCategories[0],
-);
 const activeDesignerOptions = computed(() =>
   CONNECT_MODEL_DESIGNER_OPTIONS.filter(
     (option) => option.category === activeCategoryKey.value,
@@ -86,7 +81,7 @@ function toggleDesigner(value: string): void {
         >
           <span class="project-type-card__title designer-card__title">
             <span class="project-type-card__mark designer-card__icon">
-              {{ activeCategory.mark }}
+              <component :is="PROJECT_TYPE_CATEGORY_ICONS[activeCategoryKey]" />
             </span>
             <span class="designer-card__label">{{ option.label }}</span>
           </span>
@@ -117,17 +112,24 @@ function toggleDesigner(value: string): void {
 }
 .project-type-tabs {
   display: flex;
-  gap: 28px;
+  width: min(100%, 816px);
+  overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid var(--dm-border-2);
 }
 .project-type-tab {
   position: relative;
-  padding: 0 0 12px;
+  height: 40px;
+  min-width: 72px;
+  flex: 1 0 72px;
+  padding: 0 8px;
   border: 0;
   background: transparent;
-  color: var(--dm-text);
+  color: var(--dm-text-2);
   cursor: pointer;
   font-size: 14px;
+  text-align: center;
+  white-space: nowrap;
 }
 .project-type-tab:disabled {
   cursor: default;
@@ -135,7 +137,7 @@ function toggleDesigner(value: string): void {
 .project-type-tab::after {
   position: absolute;
   right: 0;
-  bottom: -1px;
+  bottom: 0;
   left: 0;
   height: 2px;
   background: var(--dm-primary);
@@ -185,9 +187,11 @@ function toggleDesigner(value: string): void {
 }
 .project-type-card__mark {
   display: grid;
+  box-sizing: border-box;
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
+  padding: 10px;
   place-items: center;
   border-radius: 5px;
   background: #eaf3ff;
@@ -233,11 +237,5 @@ function toggleDesigner(value: string): void {
 }
 .designer-card__label {
   min-width: 0;
-}
-@media (width <= 640px) {
-  .project-type-tabs {
-    gap: 16px;
-    overflow-x: auto;
-  }
 }
 </style>

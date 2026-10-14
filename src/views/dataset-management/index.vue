@@ -129,7 +129,7 @@ function goCreate(): void {
 }
 </script>
 <template>
-  <section class="dataset-management">
+  <section class="dataset-management management-list-card">
     <DmAppTable
       :table-title="t('datasetManagement.title')"
       :columns="columns"
@@ -138,23 +138,18 @@ function goCreate(): void {
       row-key="id"
     >
       <template #titleTool>
-        <div class="dataset-management__tools">
-          <a-input
-            v-model:value="keyword"
-            :placeholder="t('datasetManagement.searchPlaceholder')"
-            size="large"
-            allow-clear
-            class="dataset-management__search"
-            ><template #prefix> <SearchOutlined /> </template
-          ></a-input>
-          <a-button
-            type="primary"
-            size="large"
-            @click="goCreate"
-            ><template #icon> <PlusOutlined /> </template
-            >{{ t("datasetManagement.actions.create") }}</a-button
-          >
-        </div>
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('datasetManagement.searchPlaceholder')"
+          size="large"
+          allow-clear
+          class="dataset-management__search management-list-search"
+          ><template #prefix> <SearchOutlined /> </template
+        ></a-input>
+        <a-button type="primary" size="large" @click="goCreate"
+          ><template #icon> <PlusOutlined /> </template
+          >{{ t("datasetManagement.actions.create") }}</a-button
+        >
       </template>
       <template #emptyText
         ><a-empty
@@ -200,8 +195,8 @@ function goCreate(): void {
             >
               {{ t("datasetManagement.actions.delete") }}
             </a-button>
-          </div> </template
-      ></template
+          </div>
+        </template></template
       >
     </DmAppTable>
   </section>
@@ -219,10 +214,6 @@ function goCreate(): void {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.dataset-management__search {
-  width: min(384px, 100%);
 }
 
 .dataset-management__dataset-name {

@@ -143,7 +143,10 @@ onMounted(load);
 </script>
 <template>
   <main class="merchant-management-page">
-    <a-card class="merchant-management-data" :bordered="false">
+    <a-card
+      class="merchant-management-data management-list-card"
+      :bordered="false"
+    >
       <DmAppTable
         row-key="id"
         mode="service"
@@ -157,7 +160,7 @@ onMounted(load);
         <template #titleTool>
           <DmInput
             v-model:value="keyword"
-            class="mm-search"
+            class="mm-search management-list-search"
             :placeholder="t('merchantManagement.searchPlaceholder')"
             allow-clear
             size="large"
@@ -172,11 +175,9 @@ onMounted(load);
         ><template #bodyCell="{ column, record }"
           ><template v-if="column.key === 'actions'">
             <div class="table-actions">
-              <a-button
-                type="link"
-                size="small"
-                @click="goEdit(record)"
-                >{{ t("merchantManagement.actions.edit") }}</a-button
+              <a-button type="link" size="small" @click="goEdit(record)">{{
+                t("merchantManagement.actions.edit")
+              }}</a-button
               ><a-button
                 type="link"
                 size="small"
@@ -209,9 +210,5 @@ onMounted(load);
 
 .merchant-management-data :deep(.ant-card-body) {
   height: 100%;
-}
-
-.mm-search {
-  width: max(15vw, 300px);
 }
 </style>

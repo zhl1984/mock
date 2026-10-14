@@ -256,7 +256,11 @@ function cloneTree(tree: ColumnTreeNode[]): ColumnTreeNode[] {
       </div>
     </template>
     <a-tooltip :title="columnManagerTitle">
-      <AButton size="large" :aria-label="columnManagerTitle">
+      <AButton
+        class="dm-table-column-manager-trigger"
+        size="large"
+        :aria-label="columnManagerTitle"
+      >
         <template #icon><BarsOutlined /></template>
       </AButton>
     </a-tooltip>

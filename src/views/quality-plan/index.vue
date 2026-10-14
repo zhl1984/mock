@@ -360,7 +360,10 @@ onMounted(() => {
 
 <template>
   <main class="quality-plan-page">
-    <a-card class="quality-plan-data-card" :bordered="false">
+    <a-card
+      class="quality-plan-data-card management-list-card"
+      :bordered="false"
+    >
       <a-result
         v-if="loadFailed"
         status="error"
@@ -389,7 +392,7 @@ onMounted(() => {
           <template #titleTool>
             <a-input
               v-model:value="searchInput"
-              class="quality-plan-search"
+              class="quality-plan-search management-list-search"
               :placeholder="$t('qualityPlan.search.placeholder')"
               :maxlength="100"
               size="large"
@@ -463,10 +466,6 @@ onMounted(() => {
 .quality-plan-row-description {
   color: var(--dm-text-3);
   line-height: 1.5;
-}
-
-.quality-plan-search {
-  width: max(15vw, 300px);
 }
 
 @media (width <= 48rem) {
