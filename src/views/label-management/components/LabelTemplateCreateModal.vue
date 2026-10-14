@@ -169,10 +169,6 @@ watch(
                 <span class="label-template-type-icon">
                   <ProjectTypeIcon :type="option.value" />
                 </span>
-                <component
-                  :is="PROJECT_TYPE_CATEGORY_ICONS[form.category]"
-                  class="label-template-type-icon"
-                />
                 <span class="label-template-type-label is-wrappable">{{
                   option.label
                 }}</span>

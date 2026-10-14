@@ -178,9 +178,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
               <span class="project-type-card__title">
                 <span class="project-type-card__mark">
                   <ProjectTypeIcon :type="option.value" />
-                  <component
+                  <!-- <component
                     :is="PROJECT_TYPE_CATEGORY_ICONS[form.projectTypeCategory]"
-                  />
+                  /> -->
                 </span>
                 {{ option.label }}
               </span>
