@@ -79,6 +79,7 @@ describe("quality plan HTTP API", () => {
     expect(result).toEqual({
       list: [
         {
+          dataFlow: "teamReview",
           id: 9,
           name: "肺部 CT 质检方案",
           description: "",

@@ -84,6 +84,7 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    // v0.8 改造为 SALT 自主学习记录页，仅保留模型自迭代面板；由项目列表「记录」操作进入。
     path: "/project-management/:id",
     name: "project-detail",
     component: () => import("@/views/project-details/index.vue"),
@@ -92,7 +93,33 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: false,
       permissionKeys: ["project-management"],
       requiresAuth: true,
+      titleKey: "navigation.pages.projectSaltRecord",
+    },
+  },
+  {
+    // v0.8 设计版项目详情二级页；项目列表「详情」操作进入。
+    path: "/project-management/detail/:id",
+    name: "project-detail-v2",
+    component: () => import("@/views/project-management/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
       titleKey: "navigation.pages.projectDetail",
+    },
+  },
+  {
+    // v0.8 设计版项目任务二级页；项目列表「任务」操作进入。
+    path: "/project-management/task/:id",
+    name: "project-task-v2",
+    component: () => import("@/views/project-management/task/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.projectTask",
     },
   },
   {
@@ -296,6 +323,36 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/label-template",
+    name: "label-template",
+    component: () => import("@/views/label-template/index.vue"),
+    children: [
+      {
+        path: ":id/edit",
+        name: "label-template-edit",
+        component: () => import("@/views/label-template/edit/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["label-template"],
+          titleKey: "labelTemplate.editTitle",
+          contentClass: "",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "labelTemplate.title",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 31,
+      icon: TagsOutlined,
+    },
+  },
+  {
     path: "/label-management",
     name: "label-management",
     component: () => import("@/views/label-management/index.vue"),
@@ -375,6 +432,42 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 30,
       order: 50,
       icon: SafetyCertificateOutlined,
+    },
+  },
+  {
+    path: "/quality-plan/create",
+    name: "quality-plan-create",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanCreate",
+    },
+  },
+  {
+    path: "/quality-plan/:id/view",
+    name: "quality-plan-view",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanView",
+    },
+  },
+  {
+    path: "/quality-plan/:id/edit",
+    name: "quality-plan-edit",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanEdit",
     },
   },
   {

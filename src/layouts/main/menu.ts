@@ -86,9 +86,12 @@ export function getGroupedMenus(
         : item.menuName,
     };
   });
-  return deepFilter(groupTree, (item) =>
+  const filteredTree = deepFilter(groupTree, (item) =>
     Boolean(item.path || item.children?.length),
   ) as MenuGroup[];
+
+  // 菜单层级与顺序直接采用后端配置，不再人为抽取或插入分组。
+  return filteredTree;
 }
 
 /* 根据当前路由获取激活的菜单 */

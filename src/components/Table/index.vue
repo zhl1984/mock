@@ -226,9 +226,11 @@ function syncQueryToColumns(
       return {
         ...column,
         filteredValue:
+          // 原生清空返回 null；保持受控空态，不能包装成 [null] 误触发高亮。
           filterValue === undefined ||
+          filterValue === null ||
           (filterType && isEmptyFilterInput(filterValue, filterType))
-            ? undefined
+            ? null
             : Array.isArray(filterValue)
               ? filterValue
               : [filterValue],
