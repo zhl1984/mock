@@ -1,6 +1,6 @@
 # 项目详情总览（v0.8 新版详情二级页）
 
-> UI 设计分支说明：本页面为 v0.8 设计稿的竖版项目详情页。数据当前为设计稿写死的静态 mock，仅用于完整体验本轮设计；后续接入真实接口时替换 `src/api/project.ts` 中 `getProjectDetailOverviewApi` 的实现即可，页面结构与函数签名保持不变。旧版详情页 `src/views/project-details` 及其路由 `/project-management/:id` 保留不动。
+> UI 设计分支说明：本页面为 v0.8 设计稿的竖版项目详情页。数据当前为设计稿写死的静态 mock，仅用于完整体验本轮设计；后续接入真实接口时替换 `src/api/project.ts` 中 `getProjectDetailOverviewApi` 的实现即可，页面结构与函数签名保持不变。原 `/project-management/:id` 路由已改造为 SALT 自主学习记录页，任务列表能力由新版项目任务页承接。
 
 ## 功能目标
 

@@ -338,12 +338,12 @@ function handleTableFilter(payload: DmTableQuery) {
 function handleCreateProject() {
   void router.push({ name: "project-create" });
 }
-/** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
+/** 跳转到 SALT 自主学习记录页，并将记录页路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
   const path = `/project-management/${record.projectCode}`;
   setLayoutPath?.((pathList) => [
     ...pathList,
-    { path, title: t("navigation.pages.projectDetail") },
+    { path, title: t("navigation.pages.projectSaltRecord") },
   ]);
   void router.push({
     name: "project-detail",

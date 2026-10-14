@@ -1204,6 +1204,7 @@
       notFound: "页面未找到",
       projectDetail: "项目详情",
       projectTask: "项目任务",
+      projectSaltRecord: "SALT 自主学习记录",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
       datasetCreate: "新建数据集",
@@ -1411,7 +1412,7 @@
         actions: "操作",
       },
       modelIteration: {
-        title: "SALT 自主学习概览",
+        title: "SALT 自主学习记录",
         subtitle: "每轮智能采样、边标边训",
         empty: "暂无",
         expand: "展开详情",

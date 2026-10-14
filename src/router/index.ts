@@ -81,6 +81,7 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    // v0.8 改造为 SALT 自主学习记录页，仅保留模型自迭代面板；由项目列表「记录」操作进入。
     path: "/project-management/:id",
     name: "project-detail",
     component: () => import("@/views/project-details/index.vue"),
@@ -89,11 +90,11 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: false,
       permissionKeys: ["project-management"],
       requiresAuth: true,
-      titleKey: "navigation.pages.projectDetail",
+      titleKey: "navigation.pages.projectSaltRecord",
     },
   },
   {
-    // v0.8 设计版项目详情二级页；旧 project-details 页面保留不动，任务/记录入口继续使用旧路由。
+    // v0.8 设计版项目详情二级页；项目列表「详情」操作进入。
     path: "/project-management/detail/:id",
     name: "project-detail-v2",
     component: () => import("@/views/project-management/detail/index.vue"),
@@ -106,7 +107,7 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
-    // v0.8 设计版项目任务二级页；旧 project-details 页面保留不动，记录入口继续使用旧路由。
+    // v0.8 设计版项目任务二级页；项目列表「任务」操作进入。
     path: "/project-management/task/:id",
     name: "project-task-v2",
     component: () => import("@/views/project-management/task/index.vue"),
