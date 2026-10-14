@@ -11,12 +11,18 @@ import {
 } from "@ant-design/icons-vue";
 import {
   getWorkbenchAnnouncementsApi,
+  getWorkbenchClaimableProjectsApi,
   getWorkbenchOverviewApi,
+  getWorkbenchTodosApi,
   type WorkbenchAnnouncement,
+  type WorkbenchClaimProject,
   type WorkbenchOverview,
   type WorkbenchOverviewMetricKey,
+  type WorkbenchTodo,
 } from "@/api/workbench";
 import WorkbenchAnnouncements from "@/views/workbench/components/WorkbenchAnnouncements.vue";
+import WorkbenchClaimableProjects from "@/views/workbench/components/WorkbenchClaimableProjects.vue";
+import WorkbenchTodos from "@/views/workbench/components/WorkbenchTodos.vue";
 
 const { t } = useI18n();
 
@@ -32,10 +38,14 @@ const METRIC_ICONS: Record<WorkbenchOverviewMetricKey, Component> = {
 
 const overview = shallowRef<WorkbenchOverview | null>(null);
 const announcements = shallowRef<WorkbenchAnnouncement[]>([]);
+const todos = shallowRef<WorkbenchTodo[]>([]);
+const claimableProjects = shallowRef<WorkbenchClaimProject[]>([]);
 const refreshing = ref(false);
 const error = ref("");
 let requestSerial = 0;
 let announcementSerial = 0;
+let todoSerial = 0;
+let claimableSerial = 0;
 let active = true;
 
 /** 补上翻译和图标，模板只做绑定。未配置文案时回退为指标编码。 */
@@ -102,21 +112,65 @@ async function loadAnnouncements() {
   }
 }
 
-/** 重新读取静态概览和公告。上一次概览尚未结束时不再叠一次请求。 */
+/**
+ * 读取待办列表。
+ * 失败时清空，列表显示空状态，不影响概览和公告。
+ * 序号更小的响应直接丢弃。
+ */
+async function loadTodos() {
+  const requestId = ++todoSerial;
+  try {
+    const result = await getWorkbenchTodosApi();
+    // 页面已离开或已有更新的请求时，保留当前待办。
+    if (!active || requestId !== todoSerial) return;
+    todos.value = result;
+  } catch {
+    // 只清空最新一次失败的结果，旧请求不能把刚加载成功的待办清掉。
+    if (!active || requestId !== todoSerial) return;
+    todos.value = [];
+  }
+}
+
+/**
+ * 读取可领取项目。
+ * 失败时清空，模块显示空状态，不影响概览、公告和待办。
+ * 序号更小的响应直接丢弃。
+ */
+async function loadClaimableProjects() {
+  const requestId = ++claimableSerial;
+  try {
+    const result = await getWorkbenchClaimableProjectsApi();
+    // 页面已离开或已有更新的请求时，保留当前项目。
+    if (!active || requestId !== claimableSerial) return;
+    claimableProjects.value = result;
+  } catch {
+    // 只清空最新一次失败的结果，旧请求不能把刚加载成功的项目清掉。
+    if (!active || requestId !== claimableSerial) return;
+    claimableProjects.value = [];
+  }
+}
+
+/** 重新读取静态概览、公告、待办和可领取项目。上一次概览尚未结束时不再叠一次请求。 */
 function handleRefresh() {
   if (refreshing.value) return;
   void loadOverview(true);
   void loadAnnouncements();
+  void loadTodos();
+  void loadClaimableProjects();
 }
 
 void loadOverview();
 void loadAnnouncements();
+void loadTodos();
+void loadClaimableProjects();
 
 // 页面离开后丢弃迟到结果，避免写已卸载的状态。
 onScopeDispose(() => {
   active = false;
   requestSerial += 1;
   announcementSerial += 1;
+  todoSerial += 1;
+  claimableSerial += 1;
 });
 </script>
 
@@ -154,6 +208,20 @@ onScopeDispose(() => {
       </ul>
       <WorkbenchAnnouncements :items="announcements" />
     </section>
+    <section class="wb-section" :aria-label="$t('workbench.todos.title')">
+      <div class="wb-heading">
+        <h2 class="font-xl">{{ $t("workbench.todos.title") }}</h2>
+        <span class="font-xs">{{ $t("workbench.todos.subtitle") }}</span>
+      </div>
+      <WorkbenchTodos :items="todos" />
+    </section>
+    <section class="wb-section" :aria-label="$t('workbench.claimable.title')">
+      <div class="wb-heading">
+        <h2 class="font-xl">{{ $t("workbench.claimable.title") }}</h2>
+        <span class="font-xs">{{ $t("workbench.claimable.subtitle") }}</span>
+      </div>
+      <WorkbenchClaimableProjects :items="claimableProjects" />
+    </section>
   </div>
 </template>
 
@@ -171,6 +239,7 @@ onScopeDispose(() => {
   gap: 24px;
   min-height: 72px;
   margin-top: 40px;
+  margin-bottom: 10px;
   padding: 0 24px;
 }
 
@@ -181,7 +250,7 @@ onScopeDispose(() => {
 }
 
 .wb-section {
-  padding: 22px 24px 24px;
+  padding: 12px 24px;
 }
 
 .wb-heading {
