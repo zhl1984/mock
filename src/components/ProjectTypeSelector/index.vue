@@ -103,7 +103,7 @@ const storeLoadFailed = ref(false);
 
 /** 实际渲染数据：传入 data 时以传入内容为准，否则读取全局 store 缓存。 */
 const effectiveCategories = computed<ProjectTypeSelectorCategory[]>(
-  () => props.data ?? projectTypeStore.categories,
+  () => props.data ?? projectTypeStore.data,
 );
 
 // 自取数据模式挂载时初始化全局候选（store 内含缓存与并发请求合并）；失败仅提示，不阻断表单。
