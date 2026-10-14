@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  getProjectTypeOptionsApi,
-  type ProjectTypeCategory,
-} from "@/api/project";
 import DmProjectTypeSelector from "@/components/ProjectTypeSelector/index.vue";
 
 const { t } = useI18n();
@@ -15,12 +11,7 @@ const sceneType = ref<string>();
 const dateRange = ref<[string, string]>();
 const description = ref("");
 // 项目类型选中卡片 id，由公共组件 DmProjectTypeSelector 输出。
-const selectedProjectType = ref<number>(8);
-
-// 项目类型分类候选（UI 设计分支 mock 接口），驱动公共组件的页签与卡片渲染。
-const projectTypeCategories = ref<ProjectTypeCategory[]>([]);
-const projectTypeLoading = ref(false);
-const projectTypeFailed = ref(false);
+const selectedProjectType = ref<number>();
 
 /** 场景类型下拉选项：v0.8 设计稿固定候选、不走接口，文案统一走语言包。 */
 const sceneTypeOptions = computed(() => [
@@ -59,25 +50,6 @@ const sceneTypeOptions = computed(() => [
     label: t("projectManagement.create.sceneTypeOptions.railTransit"),
   },
 ]);
-
-/** 加载项目类型候选；失败仅提示，不阻断其余基础配置字段填写。 */
-async function loadProjectTypes(): Promise<void> {
-  projectTypeLoading.value = true;
-  projectTypeFailed.value = false;
-  try {
-    projectTypeCategories.value = await getProjectTypeOptionsApi();
-    console.log("projectTypeCategories", projectTypeCategories.value);
-  } catch {
-    // mock 阶段不会抛错；保留失败分支供接入真实接口后兜底。
-    projectTypeFailed.value = true;
-  } finally {
-    projectTypeLoading.value = false;
-  }
-}
-
-onMounted(() => {
-  void loadProjectTypes();
-});
 </script>
 
 <template>
@@ -98,17 +70,8 @@ onMounted(() => {
       </a-form-item>
     </div>
     <a-form-item :label="t('projectManagement.create.fields.projectType')">
-      <!-- 项目类型选择复用公共组件 DmProjectTypeSelector：输入回显选中卡片、输出选中卡片 id。 -->
-      <a-spin :spinning="projectTypeLoading">
-        <DmProjectTypeSelector
-          v-model="selectedProjectType"
-          :categories="projectTypeCategories"
-        />
-        <!-- 候选加载失败时仅提示，不阻断其他字段填写。 -->
-        <p v-if="projectTypeFailed" class="bcs-type-error font-sm">
-          {{ t("projectManagement.create.projectTypeFailed") }}
-        </p>
-      </a-spin>
+      <!-- 项目类型选择复用公共组件 DmProjectTypeSelector：不传 data 时自动从全局 store 加载缓存候选。 -->
+      <DmProjectTypeSelector v-model="selectedProjectType" />
     </a-form-item>
     <a-form-item :label="t('projectManagement.create.fields.dateRange')">
       <a-range-picker
@@ -138,12 +101,6 @@ onMounted(() => {
 /* 起止时间选择器占满整行，与文本框宽度一致。 */
 .bcs-date-range {
   width: 100%;
-}
-
-/* 项目类型候选加载失败时的错误提示。 */
-.bcs-type-error {
-  margin: 8px 0 0;
-  color: var(--dm-error);
 }
 
 /* 窄屏时名称与场景类型退化为单列；卡片固定宽度由公共组件流式布局自动换行。 */

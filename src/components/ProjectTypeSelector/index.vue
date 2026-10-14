@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch, type Component } from "vue";
+import { computed, onMounted, ref, watch, type Component } from "vue";
+import { useI18n } from "vue-i18n";
 import {
   AimOutlined,
   ApartmentOutlined,
@@ -31,6 +32,7 @@ import {
   TagsOutlined,
   VideoCameraOutlined,
 } from "@ant-design/icons-vue";
+import { useProjectTypeStore } from "@/stores/project-type";
 import type {
   ProjectTypeSelectorCategory,
   ProjectTypeSelectorOption,
@@ -79,8 +81,8 @@ function resolveOptionIcon(typeCode: string): Component {
 }
 
 const props = defineProps<{
-  /** 项目类型分类数据，驱动页签与卡片渲染；由 API 层转换后的业务模型提供。 */
-  categories: ProjectTypeSelectorCategory[];
+  /** 项目类型分类数据；不传时组件自动经全局 store 加载并缓存，传入时以传入内容为准。 */
+  data?: ProjectTypeSelectorCategory[];
   /** 当前选中的卡片 id；未选择时为空，选中卡片以主题蓝底高亮回显。 */
   modelValue?: number;
 }>();
@@ -90,9 +92,39 @@ const emit = defineEmits<{
   "update:modelValue": [value: number];
 }>();
 
+const { t } = useI18n();
+const projectTypeStore = useProjectTypeStore();
+
+// 自取数据模式：未传入 data 时才走全局 store；传入 data 时完全不触发 store 请求。
+const isStoreMode = computed(() => props.data === undefined);
+
+// 全局候选加载失败标记：仅自取数据模式下用于组件内提示。
+const storeLoadFailed = ref(false);
+
+/** 实际渲染数据：传入 data 时以传入内容为准，否则读取全局 store 缓存。 */
+const effectiveCategories = computed<ProjectTypeSelectorCategory[]>(
+  () => props.data ?? projectTypeStore.categories,
+);
+
+// 自取数据模式挂载时初始化全局候选（store 内含缓存与并发请求合并）；失败仅提示，不阻断表单。
+onMounted(() => {
+  if (!isStoreMode.value) return;
+  void projectTypeStore.initialize().catch(() => {
+    storeLoadFailed.value = true;
+  });
+});
+
+/** 自取数据模式下的加载中展示状态。 */
+const isLoading = computed(
+  () => isStoreMode.value && projectTypeStore.status === "loading",
+);
+
+/** 自取数据模式下的加载失败展示状态。 */
+const isLoadFailed = computed(() => isStoreMode.value && storeLoadFailed.value);
+
 /** 返回卡片 id 所在页签的分类编码；id 不存在或未选择时返回 undefined。 */
 function findCategoryCodeByOption(optionId?: number): string | undefined {
-  return props.categories.find((category) =>
+  return effectiveCategories.value.find((category) =>
     category.options.some((option) => option.id === optionId),
   )?.categoryCode;
 }
@@ -100,14 +132,14 @@ function findCategoryCodeByOption(optionId?: number): string | undefined {
 // 当前页签：初始定位到回显选中值所在页签，未选择或数据为空时取第一个页签。
 const activeTab = ref<string>(
   findCategoryCodeByOption(props.modelValue) ??
-    props.categories[0]?.categoryCode ??
+    effectiveCategories.value[0]?.categoryCode ??
     "",
 );
 
 // 选中值或分类数据变化后校正页签：回显选中值时切换到所在页签；
 // 无有效选中值时保持当前页签，仅当当前页签已不在数据内（如异步加载完成）时回退到第一个页签。
 watch(
-  () => [props.modelValue, props.categories] as const,
+  () => [props.modelValue, effectiveCategories.value] as const,
   () => {
     const selectedKey = findCategoryCodeByOption(props.modelValue);
     if (selectedKey) {
@@ -115,15 +147,17 @@ watch(
       return;
     }
     // 页签失效说明数据整体变化，回退到首个页签避免空选中态。
-    if (!props.categories.some((c) => c.categoryCode === activeTab.value)) {
-      activeTab.value = props.categories[0]?.categoryCode ?? "";
+    if (
+      !effectiveCategories.value.some((c) => c.categoryCode === activeTab.value)
+    ) {
+      activeTab.value = effectiveCategories.value[0]?.categoryCode ?? "";
     }
   },
 );
 
 /** 页签与卡片的展示配置：解析图标并标记选中态，模板仅保留简单绑定。 */
 const categoryPanes = computed(() =>
-  props.categories.map((category) => ({
+  effectiveCategories.value.map((category) => ({
     key: category.categoryCode,
     label: category.categoryName,
     options: category.options.map((option: ProjectTypeSelectorOption) => ({
@@ -144,31 +178,38 @@ function handleSelect(optionId: number): void {
 
 <template>
   <div class="project-type-selector">
-    <a-tabs v-model:active-key="activeTab" class="pts-tabs">
-      <a-tab-pane
-        v-for="pane in categoryPanes"
-        :key="pane.key"
-        :tab="pane.label"
-      >
-        <div class="pts-options">
-          <div
-            v-for="option in pane.options"
-            :key="option.id"
-            class="pts-card"
-            :class="{ 'pts-card--selected': option.selected }"
-            @click="handleSelect(option.id)"
-          >
-            <div class="pts-card-head">
-              <span class="pts-card-icon">
-                <component :is="option.icon" />
-              </span>
-              <span class="pts-card-title font-base">{{ option.title }}</span>
+    <!-- 自取数据模式下内置加载中与失败提示；传入 data 时由调用方自行控制数据状态。 -->
+    <a-spin :spinning="isLoading">
+      <a-tabs v-model:active-key="activeTab" class="pts-tabs">
+        <a-tab-pane
+          v-for="pane in categoryPanes"
+          :key="pane.key"
+          :tab="pane.label"
+        >
+          <div class="pts-options">
+            <div
+              v-for="option in pane.options"
+              :key="option.id"
+              class="pts-card"
+              :class="{ 'pts-card--selected': option.selected }"
+              @click="handleSelect(option.id)"
+            >
+              <div class="pts-card-head">
+                <span class="pts-card-icon">
+                  <component :is="option.icon" />
+                </span>
+                <span class="pts-card-title font-base">{{ option.title }}</span>
+              </div>
+              <p class="pts-card-desc font-sm">{{ option.description }}</p>
             </div>
-            <p class="pts-card-desc font-sm">{{ option.description }}</p>
           </div>
-        </div>
-      </a-tab-pane>
-    </a-tabs>
+        </a-tab-pane>
+      </a-tabs>
+      <!-- 全局候选加载失败时仅提示，不阻断表单其他字段；重新挂载组件可重试。 -->
+      <p v-if="isLoadFailed" class="pts-error font-sm">
+        {{ t("components.projectTypeSelector.loadFailed") }}
+      </p>
+    </a-spin>
   </div>
 </template>
 
@@ -183,6 +224,12 @@ function handleSelect(optionId: number): void {
   height: 40px;
   padding: 0;
   margin: 0;
+}
+
+/* 全局候选加载失败时的错误提示（仅自取数据模式展示）。 */
+.pts-error {
+  margin: 8px 0 0;
+  color: var(--dm-error);
 }
 
 /* 选项卡片流式排布：从左到右一行最多 4 张（4×192 + 3×12 间距），超出换行。 */

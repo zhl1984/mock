@@ -163,6 +163,9 @@ export default {
     charts: {
       empty: "暂无数据",
     },
+    projectTypeSelector: {
+      loadFailed: "项目类型加载失败",
+    },
     table: {
       empty: "暂无数据",
       columnManager: {
@@ -1394,7 +1397,6 @@ export default {
       cancel: "取消",
       confirm: "确认",
       invalidForm: "请检查并补全项目配置",
-      projectTypeFailed: "项目类型加载失败",
     },
     searchPlaceholder: "请输入项目名称或项目ID",
     summary: { total: "全部项目" },

@@ -18,7 +18,7 @@
 
 1. 第一行两列（窄屏单列）：项目名称（必填输入框，占位「请输入项目名称」）、场景类型（单选下拉，占位「请选择场景类型」）。
 2. 场景类型候选为设计稿固定列表，不走接口：自动驾驶、医学影像、具身智能、智能制造、集成电路、生命科学、遥感测绘、轨道交通。
-3. 项目类型：公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，输入回显选中卡片、输出选中卡片 id，详见 `docs/requirements/components/project-type-selector.md`）。候选来自 `getProjectTypeOptionsApi`（UI 设计分支 mock，数据为后端提供的项目类型全量结构）：六个分类页签「图像、点云、文本、大模型、音视频、数据采集」共 28 个选项卡片，页签与卡片文案均来自接口数据；产品确认全部卡片可选（忽略候选中的 `status` 字段）。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮与选中均为主题蓝底（`--dm-primary`）白字、指针手型。卡片图标按 `typeCode` 取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。候选加载中显示 spin，失败显示错误提示且不阻断其他字段。
+3. 项目类型：业务公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，输入回显选中卡片、输出选中卡片 id，详见 `docs/requirements/components/project-type-selector.md`）。本页不传 `data`，组件自动经全局缓存 store（`src/stores/project-type.ts`）加载 `getProjectTypeOptionsApi`（UI 设计分支 mock，数据为后端提供的项目类型全量结构）：六个分类页签「图像、点云、文本、大模型、音视频、数据采集」共 28 个选项卡片，页签与卡片文案均来自接口数据；产品确认全部卡片可选（忽略候选中的 `status` 字段）。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮与选中均为主题蓝底（`--dm-primary`）白字、指针手型。卡片图标按 `typeCode` 取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。加载中与失败提示由组件内置，不阻断表单其他字段。
 4. 起止时间：日期范围选择器（`YYYY-MM-DD`），占满整行。
 5. 描述：多行文本框（3 行），占位「请输入描述」。
 
@@ -37,7 +37,7 @@
 
 ## 接口依赖
 
-- 项目类型候选：`getProjectTypeOptionsApi`（UI 设计分支 mock，`src/api/project.ts`，数据结构与后端提供的全量结构一致；接入真实接口时保持签名与返回结构不变、仅替换实现）。公共组件 `DmProjectTypeSelector` 通过 props 接收数据，不直接依赖接口。
+- 项目类型候选：`getProjectTypeOptionsApi`（UI 设计分支 mock，`src/api/project.ts`，数据结构与后端提供的全量结构一致；接入真实接口时保持签名与返回结构不变、仅替换实现）。数据经全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）加载，`DmProjectTypeSelector` 不传 `data` 时自动读取，也可由调用方传入 `data` 覆盖。
 - 场景类型为固定候选，不走接口；表单暂不提交。
 - 创建提交待六模块完成后再设计：可能沿用 `createProjectApi` 并由 API 层做新旧字段转换，或按后端新协议调整；届时更新本节。
 
