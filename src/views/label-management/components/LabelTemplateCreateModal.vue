@@ -1,18 +1,13 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch, type Component } from "vue";
-import {
-  CloudOutlined,
-  FileTextOutlined,
-  InboxOutlined,
-  PictureOutlined,
-  RobotOutlined,
-  VideoCameraOutlined,
-} from "@ant-design/icons-vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import FormShell from "@/components/Form/FormShell.vue";
+import DmAppFormHeader from "@/components/Form/FormHeader.vue";
 import type { CreateLabelTemplateMockInput } from "../mock-data";
 import {
   PROJECT_TYPE_CATEGORIES,
+  PROJECT_TYPE_CATEGORY_ICONS,
   type ProjectTypeCategoryKey,
 } from "@/views/project-management/project-type-options";
 
@@ -50,14 +45,6 @@ const activeCategory = computed(
     categories.find((category) => category.value === form.category) ??
     categories[0],
 );
-const categoryIcons: Record<ProjectTypeCategoryKey, Component> = {
-  image: PictureOutlined,
-  "point-cloud": CloudOutlined,
-  text: FileTextOutlined,
-  "large-model": RobotOutlined,
-  "audio-video": VideoCameraOutlined,
-  collection: InboxOutlined,
-};
 
 function resetForm(): void {
   form.name = "";
@@ -110,24 +97,31 @@ watch(
 </script>
 
 <template>
-  <a-modal
+  <FormShell
     :open="open"
-    :title="t('labelManagement.templateCreate.title')"
     :width="800"
-    centered
-    :footer="null"
-    wrap-class-name="label-template-create-modal"
+    wrap-class-name="form-modal label-template-create-modal"
     @cancel="closeModal"
   >
+    <template #title>
+      <DmAppFormHeader mode="create">
+        <template #title>{{
+          t("labelManagement.templateCreate.title")
+        }}</template>
+        <template #subtitle>{{
+          t("labelManagement.templateCreate.subtitle")
+        }}</template>
+      </DmAppFormHeader>
+    </template>
+
     <div class="label-template-create-content">
       <div class="label-template-create-field">
-        <label for="label-template-name">
+        <label for="label-template-name" class="font-base">
           {{ t("labelManagement.templateCreate.fields.name") }}
         </label>
         <a-input
           id="label-template-name"
           v-model:value="form.name"
-          size="large"
           :status="nameError ? 'error' : undefined"
           :placeholder="t('labelManagement.templateCreate.placeholders.name')"
           @input="nameError = ''"
@@ -138,7 +132,7 @@ watch(
       </div>
 
       <div class="label-template-create-field">
-        <div class="label-template-create-label">
+        <div class="label-template-create-label font-base">
           {{ t("labelManagement.templateCreate.fields.dataType") }}
         </div>
         <div class="label-template-data-type-panel">
@@ -172,7 +166,7 @@ watch(
             >
               <span class="label-template-type-title">
                 <component
-                  :is="categoryIcons[form.category]"
+                  :is="PROJECT_TYPE_CATEGORY_ICONS[form.category]"
                   class="label-template-type-icon"
                 />
                 <span class="label-template-type-label is-wrappable">{{
@@ -191,13 +185,13 @@ watch(
       </div>
 
       <div class="label-template-create-field">
-        <label for="label-template-description">
+        <label for="label-template-description" class="font-base">
           {{ t("labelManagement.templateCreate.fields.description") }}
         </label>
         <a-textarea
           id="label-template-description"
           v-model:value="form.description"
-          :rows="4"
+          class="app-description-textarea"
           :maxlength="500"
           show-count
           :placeholder="
@@ -207,15 +201,15 @@ watch(
       </div>
     </div>
 
-    <div class="label-template-create-actions">
-      <a-button @click="closeModal">
-        {{ t("common.cancel") }}
-      </a-button>
+    <template #footer>
       <a-button type="primary" @click="submit">
         {{ t("labelManagement.templateCreate.actions.submit") }}
       </a-button>
-    </div>
-  </a-modal>
+      <a-button @click="closeModal">
+        {{ t("common.cancel") }}
+      </a-button>
+    </template>
+  </FormShell>
 </template>
 
 <style scoped lang="less">
@@ -223,9 +217,6 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-height: min(680px, calc(100vh - 190px));
-  overflow-y: auto;
-  padding-right: 4px;
 }
 
 .label-template-create-field {
@@ -237,14 +228,15 @@ watch(
 .label-template-create-field label,
 .label-template-create-label {
   color: var(--dm-text);
-  font-size: 14px;
   font-weight: 500;
 }
 
 .label-template-category-tabs {
   display: flex;
-  flex: 0 0 40px;
+  min-height: 40px;
+  flex: 0 0 auto;
   overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -268,7 +260,7 @@ watch(
 .label-template-category-tabs button::after {
   position: absolute;
   right: 0;
-  bottom: -1px;
+  bottom: 0;
   left: 0;
   height: 2px;
   background: transparent;
@@ -291,9 +283,9 @@ watch(
 .label-template-type-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: 148px;
+  grid-auto-rows: 128px;
   box-sizing: border-box;
-  height: 320px;
+  height: 280px;
   align-content: start;
   gap: 12px;
   width: min(100%, 760px);
@@ -306,10 +298,10 @@ watch(
   box-sizing: border-box;
   min-width: 0;
   width: 100%;
-  height: 148px;
+  height: 128px;
   flex-direction: column;
   align-items: flex-start;
-  padding: 18px;
+  padding: 18px 14px;
   border: 0;
   border-radius: 5px;
   color: #20334f;
@@ -332,6 +324,8 @@ watch(
 
 .label-template-type-title {
   display: flex;
+  height: 40px;
+  flex-shrink: 0;
   min-width: 0;
   align-items: center;
   gap: 10px;
@@ -369,15 +363,14 @@ watch(
 }
 
 .label-template-type-description {
-  display: -webkit-box;
+  display: block;
   width: 100%;
+  min-height: 40px;
+  flex-shrink: 0;
   margin-top: 10px;
-  overflow: hidden;
   color: #69778c;
   font-size: 12px;
   line-height: 20px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 .label-template-type-card:hover .label-template-type-icon,
@@ -398,14 +391,7 @@ watch(
   font-size: 13px;
 }
 
-.label-template-create-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 24px;
-}
-
-@media (width <= 640px) {
+@media (width <= 800px) {
   .label-template-type-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -413,13 +399,7 @@ watch(
 
 @media (width <= 430px) {
   .label-template-type-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
-}
-</style>
-
-<style lang="less">
-.label-template-create-modal .ant-modal-body {
-  padding-top: 8px;
 }
 </style>

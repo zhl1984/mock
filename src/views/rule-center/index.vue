@@ -124,7 +124,7 @@ onUnmounted(() => {
 
 <template>
   <main class="rule-center-page">
-    <a-card class="rule-center-data" :bordered="false">
+    <a-card class="rule-center-data management-list-card" :bordered="false">
       <DmAppTable
         row-key="id"
         :table-title="t('ruleCenter.title')"
@@ -136,7 +136,7 @@ onUnmounted(() => {
         <template #titleTool>
           <a-input
             v-model:value="searchText"
-            class="rc-search"
+            class="rc-search management-list-search"
             :placeholder="t('ruleCenter.searchPlaceholder')"
             size="large"
             allow-clear
@@ -194,9 +194,6 @@ onUnmounted(() => {
 .rc-row-description,
 .rc-conditions {
   color: var(--dm-text-3);
-}
-.rc-search {
-  width: max(15vw, 300px);
 }
 .rc-rule-name,
 .rc-row-description {

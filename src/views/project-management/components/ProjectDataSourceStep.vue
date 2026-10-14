@@ -78,7 +78,7 @@ defineExpose<ProjectStepExpose<ProjectDataSourceForm>>({ validate, getForm });
     layout="vertical"
     :disabled="mode === 'view'"
   >
-    <div class="pds-row">
+    <div class="pc-field-row flex flex-wrap gap-16">
       <a-form-item
         :label="t('projectManagement.modal.dataSource.dataset')"
         name="datasetId"
@@ -116,10 +116,6 @@ defineExpose<ProjectStepExpose<ProjectDataSourceForm>>({ validate, getForm });
 </template>
 
 <style scoped>
-.pds-row {
-  display: flex;
-  flex-direction: column;
-}
 .pds-full {
   width: 100%;
 }

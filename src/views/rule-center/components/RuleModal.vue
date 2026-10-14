@@ -311,8 +311,8 @@ watch(
         >
           <a-textarea
             v-model:value="form.ruleDescription"
+            class="app-description-textarea"
             :disabled="readonly"
-            :rows="4"
             :placeholder="t('ruleCenter.modal.placeholders.description')"
           />
         </a-form-item>
@@ -392,7 +392,7 @@ watch(
   gap: 4px;
   align-items: center;
   justify-content: start;
-  margin-top: 18px;
+  margin-top: 0;
 }
 .rcm-rule-placeholder--then {
   grid-template-columns: minmax(0, 816px);

@@ -298,7 +298,7 @@ function handleCancel(): void {
       >
         <a-textarea
           v-model:value="form.purpose"
-          :rows="3"
+          class="app-description-textarea"
           :disabled="props.readonly"
         />
       </a-form-item>
@@ -387,7 +387,7 @@ function handleCancel(): void {
       >
         <a-textarea
           v-model:value="form.purpose"
-          :rows="3"
+          class="app-description-textarea"
           :disabled="props.readonly"
         />
       </a-form-item>

@@ -36,9 +36,12 @@ describe("label template create modal", () => {
     await nextTick();
 
     const modalText = document.body.textContent ?? "";
-    const nameIndex = modalText.indexOf("标签模版名称");
-    const typeIndex = modalText.indexOf("数据类型");
-    const descriptionIndex = modalText.indexOf("描述");
+    const formText =
+      document.body.querySelector(".label-template-create-content")
+        ?.textContent ?? "";
+    const nameIndex = formText.indexOf("标签模版名称");
+    const typeIndex = formText.indexOf("数据类型");
+    const descriptionIndex = formText.indexOf("描述");
     expect(nameIndex).toBeGreaterThan(-1);
     expect(typeIndex).toBeGreaterThan(nameIndex);
     expect(descriptionIndex).toBeGreaterThan(typeIndex);
@@ -74,7 +77,7 @@ describe("label template create modal", () => {
     ).toBe("2D图像");
     expect(
       firstCard?.querySelector(".label-template-type-description")?.textContent,
-    ).toContain("分类、目标检测、语义分割");
+    ).toContain("支持图像分类、目标检测、语义分割与关键点标注");
     const firstTitle = firstCard?.querySelector(".label-template-type-title");
     expect(firstTitle).not.toBeNull();
     expect(
@@ -160,7 +163,7 @@ describe("label template create modal", () => {
     textarea.value = "肺部图像标注描述";
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     [...modal.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.trim() === "新增模版")
+      .find((button) => button.textContent?.replace(/\s/g, "") === "确认")
       ?.click();
     await nextTick();
     await Promise.resolve();

@@ -594,7 +594,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
-    <section class="project-list">
+    <section class="project-list management-list-card">
       <DmAppTable
         row-key="projectId"
         :table-title="t('projectManagement.table.title')"
@@ -609,7 +609,7 @@ onMounted(() => {
         <template #titleTool>
           <DmInput
             v-model:value="keyword"
-            class="project-list-keyword"
+            class="project-list-keyword management-list-search"
             :placeholder="t('projectManagement.searchPlaceholder')"
             size="large"
             allow-clear
@@ -785,10 +785,6 @@ onMounted(() => {
   padding: 20px;
   background: var(--dm-bg-container);
   border-radius: 8px;
-}
-
-.project-list-keyword {
-  width: max(20vw, 200px);
 }
 
 .project-copy-cell {

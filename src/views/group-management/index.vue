@@ -141,7 +141,7 @@ function handleDelete(group: GroupRow): void {
 </script>
 
 <template>
-  <section class="group-management">
+  <section class="group-management management-list-card">
     <DmAppTable
       :table-title="t('groupManagement.title')"
       :columns="columns"
@@ -152,20 +152,18 @@ function handleDelete(group: GroupRow): void {
       :scroll="{ x: 930 }"
     >
       <template #titleTool>
-        <div class="group-management__tools">
-          <a-input
-            v-model:value="keyword"
-            :placeholder="t('groupManagement.searchPlaceholder')"
-            size="large"
-            allow-clear
-            class="group-management__search"
-            ><template #prefix> <SearchOutlined /> </template
-          ></a-input>
-          <a-button type="primary" size="large" @click="goCreate">
-            <template #icon><PlusOutlined /></template>
-            {{ t("groupManagement.addGroup") }}
-          </a-button>
-        </div>
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('groupManagement.searchPlaceholder')"
+          size="large"
+          allow-clear
+          class="group-management__search management-list-search"
+          ><template #prefix> <SearchOutlined /> </template
+        ></a-input>
+        <a-button type="primary" size="large" @click="goCreate">
+          <template #icon><PlusOutlined /></template>
+          {{ t("groupManagement.addGroup") }}
+        </a-button>
       </template>
       <template #emptyText>
         <a-empty
@@ -217,10 +215,6 @@ function handleDelete(group: GroupRow): void {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.group-management__search {
-  width: min(384px, 100%);
 }
 
 .group-description,

@@ -170,7 +170,7 @@ function handleDelete(record: MemberRecordDto): void {
 </script>
 
 <template>
-  <section class="member-management">
+  <section class="member-management management-list-card">
     <DmAppTable
       mode="client"
       :table-title="t('memberManagement.title')"
@@ -180,25 +180,22 @@ function handleDelete(record: MemberRecordDto): void {
       row-key="id"
       :pagination="pagination"
       :scroll="{ x: 1200 }"
-      :column-manager="false"
     >
       <template #titleTool>
-        <div class="member-management__tools">
-          <a-input
-            v-model:value="keyword"
-            :placeholder="t('memberManagement.searchPlaceholder')"
-            size="large"
-            allow-clear
-            class="member-management__search"
-            @press-enter="search"
-            @clear="search"
-            ><template #prefix> <SearchOutlined /> </template
-          ></a-input>
-          <a-button type="primary" size="large" @click="goCreate">
-            <template #icon><PlusOutlined /></template>
-            {{ t("memberManagement.addMember") }}
-          </a-button>
-        </div>
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('memberManagement.searchPlaceholder')"
+          size="large"
+          allow-clear
+          class="member-management__search management-list-search"
+          @press-enter="search"
+          @clear="search"
+          ><template #prefix> <SearchOutlined /> </template
+        ></a-input>
+        <a-button type="primary" size="large" @click="goCreate">
+          <template #icon><PlusOutlined /></template>
+          {{ t("memberManagement.addMember") }}
+        </a-button>
       </template>
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'role'">
@@ -267,10 +264,6 @@ function handleDelete(record: MemberRecordDto): void {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.member-management__search {
-  width: min(384px, 100%);
 }
 
 .member-muted {

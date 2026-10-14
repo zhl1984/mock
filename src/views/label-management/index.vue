@@ -154,7 +154,7 @@ function handleDelete(record: LabelTemplateMock): void {
 </script>
 
 <template>
-  <section class="label-template-management">
+  <section class="label-template-management management-list-card">
     <DmAppTable
       :table-title="t('labelManagement.templateList.title')"
       :columns="columns"
@@ -163,21 +163,19 @@ function handleDelete(record: LabelTemplateMock): void {
       mode="client"
     >
       <template #titleTool>
-        <div class="label-template-management__tools">
-          <a-input
-            v-model:value="keyword"
-            :placeholder="t('labelManagement.templateList.searchPlaceholder')"
-            size="large"
-            allow-clear
-            class="label-template-management__search"
-          >
-            <template #prefix><SearchOutlined /></template>
-          </a-input>
-          <a-button type="primary" size="large" @click="goCreate">
-            <template #icon><PlusOutlined /></template>
-            {{ t("labelManagement.templateList.actions.create") }}
-          </a-button>
-        </div>
+        <a-input
+          v-model:value="keyword"
+          :placeholder="t('labelManagement.templateList.searchPlaceholder')"
+          size="large"
+          allow-clear
+          class="label-template-management__search management-list-search"
+        >
+          <template #prefix><SearchOutlined /></template>
+        </a-input>
+        <a-button type="primary" size="large" @click="goCreate">
+          <template #icon><PlusOutlined /></template>
+          {{ t("labelManagement.templateList.actions.create") }}
+        </a-button>
       </template>
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
@@ -241,10 +239,6 @@ function handleDelete(record: LabelTemplateMock): void {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.label-template-management__search {
-  width: min(384px, 100%);
 }
 
 .label-template-management__name {

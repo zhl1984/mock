@@ -950,3 +950,7 @@ Clip 级评论和对象级评论必须通过显式入口区分，历史统一展
 | `D:/document/code/xtreme-frontend/pc-tool/mock/quality-comment.js`                 | 删除可剥离的进程内 Demo Mock                          |
 | `D:/document/code/xtreme-frontend/pc-tool/mock/README.md`                          | 更新质检接口边界说明                                  |
 | `D:/document/code/xtreme-frontend/pc-tool/mock/PENDING.md`                         | 移除已对接的质检评论待办                              |
+
+## 2026-10-13 文本框调整范围确认
+
+- “质检意见”不纳入说明类表单文本框统一调整，保留原有六至十行自动扩展，以及字数限制、校验和提交交互。

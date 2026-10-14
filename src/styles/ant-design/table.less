@@ -27,3 +27,59 @@
 .ant-table-column-title {
   flex: none;
 }
+
+// 管理列表按分组页统一尺寸，仅影响显式启用的列表卡片。
+.management-list-card.ant-card > .ant-card-body {
+  padding: 20px;
+}
+
+.management-list-card .dm-table__title {
+  line-height: 29px;
+}
+
+.management-list-card .dm-table__tools {
+  min-width: 0;
+}
+
+.management-list-card .dm-table__tools .management-list-search {
+  box-sizing: border-box;
+  width: 240px;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 240px;
+}
+
+.management-list-card
+  .ant-table-wrapper
+  .ant-table-tbody
+  > tr.ant-table-row
+  > td {
+  box-sizing: border-box;
+  height: 57px;
+  padding: 12px 16px;
+}
+
+.management-list-card .dm-table-column-manager-trigger {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+// 行内文字按钮沿用分组页高度，避免最后一行边框额外撑高数据行。
+.management-list-card .table-actions .ant-btn-link {
+  height: 24px;
+  padding-block: 0;
+}
+
+@media (width <= 768px) {
+  .management-list-card .dm-table__header {
+    flex-wrap: wrap;
+  }
+
+  .management-list-card .dm-table__tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}

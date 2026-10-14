@@ -319,7 +319,7 @@ function syncBreadcrumb(): void {
             >
               <a-textarea
                 v-model:value="form.remark"
-                :rows="3"
+                class="app-description-textarea"
                 :placeholder="
                   t('memberManagement.createPage.remarkPlaceholder')
                 "

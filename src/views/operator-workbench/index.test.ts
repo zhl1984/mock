@@ -3,9 +3,11 @@ import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/locales";
+import * as workbenchData from "./mock-data";
 
 const infoMessage = vi.hoisted(() => vi.fn());
-const successMessage = vi.hoisted(() => vi.fn());
+const routerPush = vi.hoisted(() => vi.fn());
+const routerHasRoute = vi.hoisted(() => vi.fn());
 
 vi.mock("ant-design-vue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ant-design-vue")>();
@@ -14,13 +16,12 @@ vi.mock("ant-design-vue", async (importOriginal) => {
     message: {
       ...actual.message,
       info: infoMessage,
-      success: successMessage,
     },
   };
 });
 
 vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: routerPush, hasRoute: routerHasRoute }),
 }));
 
 import OperatorWorkbench from "./index.vue";
@@ -29,7 +30,8 @@ const mountedApps: Array<() => void> = [];
 
 beforeEach(() => {
   infoMessage.mockReset();
-  successMessage.mockReset();
+  routerPush.mockReset();
+  routerHasRoute.mockReturnValue(true);
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -44,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   vi.useRealTimers();
+  vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
 
@@ -67,72 +70,180 @@ function button(container: HTMLElement, name: string): HTMLButtonElement {
   return target;
 }
 
+/** 点击 Ant Design 的真实标签页，以可见任务验证状态筛选。 */
+async function selectTab(page: HTMLElement, name: string): Promise<void> {
+  const tab = [...page.querySelectorAll<HTMLElement>("[role='tab']")].find(
+    (item) => item.textContent?.trim() === name,
+  );
+  if (!tab) throw new Error(`Tab not found: ${name}`);
+  tab.click();
+  await nextTick();
+}
+
 describe("operator workbench", () => {
-  it("以左宽右窄三行布局展示工作台信息", () => {
+  it("默认展示个人统计、返修优先的全部任务及六个项目", () => {
     const page = mountPage();
-    expect(page.querySelector("[data-workbench-hero]")).toBeNull();
-    expect(page.textContent).not.toContain("早上好，林玥");
-    expect(page.textContent).not.toContain("OPERATOR WORKBENCH");
-    expect(
-      page.querySelector(".ow-dashboard-grid")?.previousElementSibling,
-    ).toBe(null);
-    expect(page.textContent).toContain("我的工作概览");
-    expect(page.textContent).toContain("我的任务");
-    expect(page.textContent).toContain("公告");
-    expect(page.textContent).toContain("质检信息");
-    expect(page.textContent).toContain("可参与项目");
-    expect(page.textContent).not.toContain("项目动态");
-    expect(page.textContent).not.toContain("今日进度");
-    expect(page.textContent).not.toContain("查看统计详情");
-    expect(page.textContent).not.toContain("刚刚更新");
-    expect(page.querySelectorAll("[data-overview-metric]")).toHaveLength(4);
-    expect(page.querySelectorAll("[data-announcement]")).toHaveLength(3);
-    expect(page.querySelector(".ow-overview-block")).not.toBeNull();
-    expect(page.querySelector(".ow-current-panel")).not.toBeNull();
-    expect(page.querySelector(".ow-project-panel")).not.toBeNull();
-    expect(page.querySelector(".ow-quality-panel")).not.toBeNull();
-    expect(page.querySelector(".ow-project-reminder-panel")).toBeNull();
+    expect(page.querySelectorAll("[data-overview-metric]")).toHaveLength(6);
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(14);
+    expect(page.querySelector("[data-current-task]")?.textContent).toContain(
+      "查看并返修",
+    );
     expect(
       page.querySelector("[data-metric='annotation']")?.textContent,
     ).toContain("486");
   });
 
-  it("搜索框后提供刷新按钮并在刷新完成后反馈成功", async () => {
+  it("工作概览按六项顺序展示，待办标题替换且保留任务标签", () => {
+    const page = mountPage();
+    const metrics = [...page.querySelectorAll("[data-overview-metric]")];
+    expect(
+      metrics.map((metric) => [
+        metric.querySelector(".sm-label")?.textContent,
+        metric.querySelector(".sm-value")?.textContent,
+      ]),
+    ).toEqual([
+      ["可参与项目", "6"],
+      ["可领取任务", "22"],
+      ["可领取标注样本", "486"],
+      ["可领取质检样本", "124"],
+      ["今日已标注样本", "48"],
+      ["今日已质检样本", "20"],
+    ]);
+    expect(
+      page.querySelector("#current-tasks-title")?.textContent?.trim(),
+    ).toBe("我的待办");
+    expect(
+      page.querySelector(".ow-task-tabs")?.getAttribute("aria-label"),
+    ).toBe("我的待办");
+    expect(
+      [...page.querySelectorAll(".ow-task-tabs [role=tab]")].map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(["全部", "待标注", "待质检", "待返修"]);
+    expect(page.textContent).not.toContain("今日已完成样本");
+    expect(page.textContent).not.toContain("我的任务");
+  });
+
+  it("顶部提供工作台标题和唯一刷新入口，项目区仅保留搜索", () => {
+    const page = mountPage();
+    expect(page.querySelector("h1")?.textContent?.trim()).toBe("工作台");
+    expect(page.querySelectorAll("[data-refresh-workbench]")).toHaveLength(1);
+    expect(button(page, "刷新")).toBeTruthy();
+    const toolbar = page.querySelector(".ow-project-toolbar");
+    expect(toolbar?.querySelector("[data-project-search]")).not.toBeNull();
+    expect(toolbar?.textContent).not.toContain("刷新");
+    expect(page.querySelector("[data-refresh-projects]")).toBeNull();
+  });
+
+  it("页面级刷新提供加载反馈、防重复点击并保留搜索与标签", async () => {
     vi.useFakeTimers();
     const page = mountPage();
-    const toolbar = page.querySelector(".ow-project-toolbar");
-    const search = toolbar?.querySelector("[data-project-search]");
-    const refresh = toolbar?.querySelector<HTMLButtonElement>(
-      "[data-refresh-projects]",
+    await selectTab(page, "待质检");
+    await selectTab(page, "有质检任务 (2)");
+    const search = page.querySelector<HTMLInputElement>(
+      "[data-project-search]",
     );
-    const projectTools = toolbar?.querySelector(".ow-project-tools");
-
-    expect(search).not.toBeNull();
-    expect(refresh).not.toBeNull();
-    expect(projectTools?.firstElementChild?.contains(search ?? null)).toBe(
-      true,
-    );
-    expect(projectTools?.lastElementChild).toBe(refresh);
-    expect(refresh?.textContent).toContain("刷新");
-
-    refresh?.click();
+    if (!search) throw new Error("Project search not found");
+    search.value = "城市";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
-    expect(refresh?.className).toContain("ant-btn-loading");
 
+    const timeout = vi.spyOn(window, "setTimeout");
+    const refresh = button(page, "刷新");
+    refresh.click();
+    refresh.click();
+    await nextTick();
+    expect(refresh.className).toContain("ant-btn-loading");
+    expect(timeout.mock.calls.filter((call) => call[1] === 400)).toHaveLength(
+      1,
+    );
     await vi.advanceTimersByTimeAsync(400);
     await nextTick();
-    expect(successMessage).toHaveBeenCalledWith("刷新成功");
-    expect(refresh?.className).not.toContain("ant-btn-loading");
-    vi.useRealTimers();
+    expect(refresh.className).not.toContain("ant-btn-loading");
+    expect(search.value).toBe("城市");
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(1);
+    expect(page.querySelector("[data-project-card]")?.textContent).toContain(
+      "城市点云项目",
+    );
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
+    expect(
+      page.querySelector("[data-current-task]")?.getAttribute("data-task-kind"),
+    ).toBe("review");
+    expect(infoMessage).not.toHaveBeenCalled();
+  });
+
+  it("离开工作台时清理尚未结束的刷新计时器", async () => {
+    vi.useFakeTimers();
+    const page = mountPage();
+    const timeout = vi.spyOn(window, "setTimeout");
+    const clearTimeout = vi.spyOn(window, "clearTimeout");
+    button(page, "刷新").click();
+    await nextTick();
+    const refreshCall = timeout.mock.calls.findIndex((call) => call[1] === 400);
+    expect(refreshCall).toBeGreaterThanOrEqual(0);
+    const timer = timeout.mock.results[refreshCall]?.value;
+    mountedApps.pop()?.();
+    expect(clearTimeout).toHaveBeenCalledWith(timer);
+  });
+
+  it("项目卡片仅展示当前类型的任务数与样本数，顺序一致", () => {
+    const page = mountPage();
+    const cards = [...page.querySelectorAll("[data-project-card]")];
+    const expected = [
+      ["annotation", "可领取标注任务", "6", "可领取标注样本", "120"],
+      ["review", "可领取质检任务", "3", "可领取质检样本", "60"],
+      ["annotation", "可领取标注任务", "5", "可领取标注样本", "96"],
+      ["review", "可领取质检任务", "2", "可领取质检样本", "28"],
+      ["annotation", "可领取标注任务", "3", "可领取标注样本", "44"],
+      ["annotation", "可领取标注任务", "3", "可领取标注样本", "46"],
+    ];
+    expect(cards).toHaveLength(expected.length);
+    cards.forEach((card, index) => {
+      expect([
+        card.getAttribute("data-project-kind"),
+        ...[
+          ...card.querySelectorAll(
+            ".ow-project-stats span, .ow-project-stats strong",
+          ),
+        ].map((item) => item.textContent?.trim()),
+      ]).toEqual(expected[index]);
+    });
+  });
+
+  it("可领取数量为零时显示零而不是另一种任务或暂未开放", () => {
+    const projects = workbenchData.createWorkbenchProjects();
+    vi.spyOn(workbenchData, "createWorkbenchProjects").mockReturnValueOnce([
+      { ...projects[0]!, availableTaskCount: 0, availableSampleCount: 0 },
+      { ...projects[1]!, availableTaskCount: 0, availableSampleCount: 0 },
+    ]);
+    const page = mountPage();
+    const cards = [...page.querySelectorAll("[data-project-card]")];
+    expect(cards).toHaveLength(2);
+    expect(
+      page.querySelector('[data-metric="availableTasks"] .sm-value')
+        ?.textContent,
+    ).toBe("0");
+    cards.forEach((card) => {
+      expect(
+        [...card.querySelectorAll(".ow-project-stats strong")].map((item) =>
+          item.textContent?.trim(),
+        ),
+      ).toEqual(["0", "0"]);
+      expect(card.textContent).not.toContain("暂未开放");
+    });
   });
 
   it("支持项目类型筛选和名称或项目ID搜索", async () => {
     const page = mountPage();
 
-    button(page, "有标注任务 (5)").click();
-    await nextTick();
-    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(5);
+    await selectTab(page, "有标注任务 (4)");
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(4);
+    expect(page.querySelector("[data-project-kind='review']")).toBeNull();
+
+    await selectTab(page, "有质检任务 (2)");
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(2);
+    expect(page.querySelector("[data-project-kind='annotation']")).toBeNull();
 
     const search = page.querySelector<HTMLInputElement>(
       "[data-project-search]",
@@ -143,7 +254,25 @@ describe("operator workbench", () => {
     await nextTick();
 
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(1);
-    expect(page.textContent).toContain("城市点云项目");
+    expect(page.querySelector("[data-project-card]")?.textContent).toContain(
+      "城市点云项目",
+    );
+
+    search.value = "视频";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(1);
+    expect(page.querySelector("[data-project-card]")?.textContent).toContain(
+      "视频分析项目",
+    );
+
+    await selectTab(page, "有标注任务 (4)");
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(0);
+    expect(page.querySelector(".ow-project-empty")).not.toBeNull();
+    expect(
+      page.querySelector('[data-metric="availableTasks"] .sm-value')
+        ?.textContent,
+    ).toBe("22");
   });
 
   it("可参与项目展示无点击功能的进入项目按钮且不提供项目抽屉", () => {
@@ -160,6 +289,108 @@ describe("operator workbench", () => {
 
     button(page, "继续标注").click();
 
+    expect(infoMessage).toHaveBeenCalledWith("工作区建设中");
+  });
+
+  it("任务标签独立筛选标注、质检及返修，保留原返修处理入口", async () => {
+    const page = mountPage();
+    await selectTab(page, "待标注");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
+    expect(
+      [...page.querySelectorAll<HTMLElement>("[data-current-task] h3")].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      "客服文本标注任务 · 第 01 批",
+      "城市点云标注任务 · 第 03 批",
+      "医学影像标注任务 · 第 04 批",
+    ]);
+    expect(page.querySelector("[data-current-task]")?.textContent).toContain(
+      "继续标注",
+    );
+    expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
+    await selectTab(page, "待质检");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
+    expect(
+      [...page.querySelectorAll<HTMLElement>("[data-current-task] h3")].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      "卫星遥感质检任务 · 第 01 批",
+      "视频分析质检任务 · 第 01 批",
+      "城市点云质检任务 · 第 02 批",
+    ]);
+    expect(page.querySelector("[data-current-task]")?.textContent).toContain(
+      "继续质检",
+    );
+    await selectTab(page, "待返修");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(8);
+    button(page, "查看并返修").click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "quality-task-detail",
+      params: { id: "quality-task-1" },
+    });
+    await selectTab(page, "全部");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(14);
+  });
+
+  it("公告仅作为轮播展示，不打开侧面抽屉", async () => {
+    const page = mountPage();
+    expect(page.querySelector('[aria-label="上一条公告"]')).toBeNull();
+    expect(page.querySelector('[aria-label="下一条公告"]')).toBeNull();
+    expect(page.textContent).toContain("全部公告");
+    expect(page.querySelector(".ow-announcement-title")).not.toBeNull();
+    page.querySelector<HTMLElement>(".ow-announcement-title")?.click();
+    await nextTick();
+    expect(document.body.querySelector(".ant-drawer")).toBeNull();
+  });
+
+  it("公告卡片滚轮按上下方向切换，并暂停自动轮播", async () => {
+    vi.useFakeTimers();
+    const page = mountPage();
+    const announcementPanel = page.querySelector<HTMLElement>(
+      ".ow-announcement-panel",
+    );
+    const carousel = page.querySelector<HTMLElement>(".ant-carousel");
+    if (!announcementPanel || !carousel) {
+      throw new Error("Announcement carousel not found");
+    }
+
+    expect(carousel.className).toContain("ant-carousel-vertical");
+    announcementPanel.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 120, bubbles: true }),
+    );
+    await vi.advanceTimersByTimeAsync(800);
+    await nextTick();
+    expect(carousel.querySelector(".slick-current")?.textContent).toContain(
+      "标注工具将于本周六",
+    );
+
+    announcementPanel.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -120, bubbles: true }),
+    );
+    await nextTick();
+    expect(carousel.querySelector(".slick-current")?.textContent).toContain(
+      "标注工具将于本周六",
+    );
+
+    vi.advanceTimersByTime(450);
+    announcementPanel.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -120, bubbles: true }),
+    );
+    await vi.advanceTimersByTimeAsync(800);
+    await nextTick();
+    expect(carousel.querySelector(".slick-current")?.textContent).toContain(
+      "医学影像项目标注规范已更新",
+    );
+    vi.useRealTimers();
+  });
+
+  it("旧质检详情路由停用时，返修提示建设中而不跳转失效入口", () => {
+    routerHasRoute.mockReturnValue(false);
+    const page = mountPage();
+    button(page, "查看并返修").click();
+    expect(routerPush).not.toHaveBeenCalled();
     expect(infoMessage).toHaveBeenCalledWith("工作区建设中");
   });
 });

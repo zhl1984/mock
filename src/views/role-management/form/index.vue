@@ -342,7 +342,7 @@ watch(
             >
               <a-textarea
                 v-model:value="form.remark"
-                :rows="3"
+                class="app-description-textarea"
                 :placeholder="t('roleManagement.createPage.remarkPlaceholder')"
               />
             </a-form-item>
@@ -442,6 +442,16 @@ watch(
 .role-form-page :deep(.ant-tabs-nav) {
   width: 400px;
   max-width: 100%;
+}
+
+.role-form-page :deep(.ant-tabs-nav-list) {
+  width: 100%;
+}
+
+.role-form-page :deep(.ant-tabs-tab) {
+  flex: 1;
+  justify-content: center;
+  margin: 0;
 }
 
 /* 功能权限树：一级功能分组纵向排列，每组叶子节点最多三列。 */

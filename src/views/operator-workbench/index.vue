@@ -1,1124 +1,814 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { message } from "ant-design-vue";
+import { computed, onBeforeUnmount, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { Grid, message } from "ant-design-vue";
 import {
-  ArrowRightOutlined,
   CalendarOutlined,
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  FolderOpenOutlined,
+  CarryOutFilled,
+  CheckSquareFilled,
+  FileTextFilled,
+  FundFilled,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
 
-import QualityReminderCard from "../work-overview/components/QualityReminderCard.vue";
-
+import { WORKBENCH_QUALITY_REMINDERS } from "@/api/operator-workbench";
+import StatisticMetric from "@/components/StatisticMetric.vue";
 import {
   WORKBENCH_CURRENT_TASKS,
   WORKBENCH_ANNOUNCEMENTS,
+  WORKBENCH_OVERVIEW,
   createWorkbenchProjects,
   type WorkbenchTaskKind,
 } from "./mock-data";
 
 type ProjectFilter = "all" | WorkbenchTaskKind;
+type TaskFilter = ProjectFilter | "rework";
+type TaskRow = {
+  id: string;
+  kind: WorkbenchTaskKind | "rework";
+  projectName: string;
+  taskName: string;
+  detail: string;
+  deadline: string;
+  quantityText: string;
+  progress: number;
+  actionText: string;
+};
+type CarouselControls = { prev: () => void; next: () => void };
 
+const { t } = useI18n();
+const router = useRouter();
+const screens = Grid.useBreakpoint();
+// 由现有响应式能力同步标签间距，避免视口变更后保留旧溢出测量。
+const taskTabGutter = computed(() => (screens.value.xs ? 8 : 24));
 const projects = ref(createWorkbenchProjects());
 const activeFilter = ref<ProjectFilter>("all");
+const activeTaskFilter = ref<TaskFilter>("all");
 const searchInput = ref("");
-const annotationAvailable = ref(486);
-const reviewAvailable = ref(124);
 const refreshing = ref(false);
+const carousel = ref<CarouselControls>();
+const announcementWheelLocked = ref(false);
+let announcementWheelTimer: number | undefined;
+let refreshTimer: number | undefined;
 
+// 任务状态来自独立字段，不通过按钮文字推断，避免翻译影响筛选。
+const taskFilters = computed(() => [
+  { key: "all", label: t("operatorWorkbench.allTasks") },
+  { key: "annotation", label: t("operatorWorkbench.annotationTasks") },
+  { key: "review", label: t("operatorWorkbench.reviewTasks") },
+  { key: "rework", label: t("operatorWorkbench.reworkTasks") },
+]);
+
+// 原质检提醒合并到返修任务，保留每条记录和对应详情 ID。
+const tasks = computed<TaskRow[]>(() => [
+  ...WORKBENCH_QUALITY_REMINDERS.map(
+    (item): TaskRow => ({
+      id: item.id,
+      kind: "rework",
+      projectName: item.project,
+      taskName: item.task,
+      detail: item.sample,
+      deadline: "",
+      quantityText: t("operatorWorkbench.rejectedBy", item),
+      progress: 0,
+      actionText: t("operatorWorkbench.rework"),
+    }),
+  ),
+  ...WORKBENCH_CURRENT_TASKS.map(
+    (task): TaskRow => ({
+      ...task,
+      detail: task.deadlineText,
+    }),
+  ),
+]);
+
+// 任务标签与下方项目筛选互相独立，返修优先后，标注和质检按截止时间倒序。
+const visibleTasks = computed(() => {
+  const filteredTasks = tasks.value.filter(
+    (task) =>
+      activeTaskFilter.value === "all" || task.kind === activeTaskFilter.value,
+  );
+  const reworkTasks = filteredTasks.filter((task) => task.kind === "rework");
+  const activeTasks = filteredTasks
+    .filter((task) => task.kind !== "rework")
+    .sort((left, right) => right.deadline.localeCompare(left.deadline));
+  return [...reworkTasks, ...activeTasks];
+});
+
+// 原始类型用于互斥筛选，翻译后的指标仅用于展示，不参与搜索或计数。
+const projectMetricKeys = {
+  annotation: {
+    tasks: "operatorWorkbench.availableAnnotationTasks",
+    samples: "operatorWorkbench.annotationSamples",
+  },
+  review: {
+    tasks: "operatorWorkbench.availableReviewTasks",
+    samples: "operatorWorkbench.reviewSamples",
+  },
+};
+
+// 项目名称/编号搜索与当前用户的单一任务类型筛选组合生效。
 const visibleProjects = computed(() => {
   const keyword = searchInput.value.trim().toLowerCase();
-  return projects.value.filter((project) => {
-    const matchesFilter =
-      activeFilter.value === "all" ||
-      project.kinds.includes(activeFilter.value);
-    const matchesKeyword =
-      !keyword ||
-      project.name.toLowerCase().includes(keyword) ||
-      project.code.toLowerCase().includes(keyword);
-    return matchesFilter && matchesKeyword;
-  });
+  return projects.value
+    .filter((project) => {
+      const matchesFilter =
+        activeFilter.value === "all" || project.kind === activeFilter.value;
+      const matchesKeyword =
+        !keyword ||
+        project.name.toLowerCase().includes(keyword) ||
+        project.code.toLowerCase().includes(keyword);
+      return matchesFilter && matchesKeyword;
+    })
+    .map((project) => ({
+      ...project,
+      taskLabelDisplay: t(projectMetricKeys[project.kind].tasks),
+      sampleLabelDisplay: t(projectMetricKeys[project.kind].samples),
+    }));
 });
 
 const projectFilters = computed(() => [
-  { key: "all" as const, label: "全部项目", count: projects.value.length },
   {
-    key: "annotation" as const,
-    label: "有标注任务",
-    count: projects.value.filter((project) =>
-      project.kinds.includes("annotation"),
-    ).length,
-  },
-  {
-    key: "review" as const,
-    label: "有质检任务",
-    count: projects.value.filter((project) => project.kinds.includes("review"))
-      .length,
-  },
-]);
-
-const overviewMetrics = computed(() => [
-  {
-    key: "projects",
-    label: "可参与项目",
-    value: projects.value.length,
-    unit: "个",
-    icon: FolderOpenOutlined,
-    tone: "blue",
+    key: "all",
+    label: t("operatorWorkbench.allProjects"),
+    count: projects.value.length,
   },
   {
     key: "annotation",
-    label: "待标注样本",
-    value: annotationAvailable.value,
-    unit: "样本",
-    icon: EditOutlined,
-    tone: "blue",
+    label: t("operatorWorkbench.hasAnnotation"),
+    count: projects.value.filter((project) => project.kind === "annotation")
+      .length,
   },
   {
     key: "review",
-    label: "待质检样本",
-    value: reviewAvailable.value,
-    unit: "样本",
-    icon: FileTextOutlined,
-    tone: "orange",
-  },
-  {
-    key: "done",
-    label: "今日已完成",
-    value: 68,
-    unit: "样本",
-    icon: CheckCircleOutlined,
-    tone: "green",
+    label: t("operatorWorkbench.hasReview"),
+    count: projects.value.filter((project) => project.kind === "review").length,
   },
 ]);
 
-function showBuilding(messageText = "工作区建设中"): void {
-  message.info(messageText);
+// 可领取任务汇总所有可见项目，不随下方筛选变化；今日产出独立于任务进度。
+const overviewMetrics = computed(() => [
+  {
+    key: "projects",
+    label: t("operatorWorkbench.projects"),
+    value: projects.value.length,
+    icon: FundFilled,
+  },
+  {
+    key: "availableTasks",
+    label: t("operatorWorkbench.availableTasks"),
+    value: projects.value.reduce(
+      (total, project) => total + project.availableTaskCount,
+      0,
+    ),
+    icon: CarryOutFilled,
+  },
+  {
+    key: "annotation",
+    label: t("operatorWorkbench.annotationSamples"),
+    value: WORKBENCH_OVERVIEW.availableAnnotationSamples,
+    icon: FileTextFilled,
+  },
+  {
+    key: "review",
+    label: t("operatorWorkbench.reviewSamples"),
+    value: WORKBENCH_OVERVIEW.availableReviewSamples,
+    icon: CheckSquareFilled,
+  },
+  {
+    key: "annotatedToday",
+    label: t("operatorWorkbench.annotatedToday"),
+    value: WORKBENCH_OVERVIEW.annotatedToday,
+    icon: FileTextFilled,
+  },
+  {
+    key: "reviewedToday",
+    label: t("operatorWorkbench.reviewedToday"),
+    value: WORKBENCH_OVERVIEW.reviewedToday,
+    icon: CheckSquareFilled,
+  },
+]);
+
+// 稳定排序让置顶公告先展示，其余公告保持原顺序。
+const announcements = [...WORKBENCH_ANNOUNCEMENTS].sort(
+  (left, right) => Number(Boolean(right.pinned)) - Number(Boolean(left.pinned)),
+);
+
+/** 鼠标滚轮按垂直方向切换公告，并限制连续触发造成的跳项。 */
+function handleAnnouncementWheel(event: WheelEvent): void {
+  if (announcements.length < 2 || announcementWheelLocked.value) return;
+
+  announcementWheelLocked.value = true;
+  if (event.deltaY > 0) {
+    carousel.value?.next();
+  } else if (event.deltaY < 0) {
+    carousel.value?.prev();
+  }
+
+  announcementWheelTimer = window.setTimeout(() => {
+    announcementWheelLocked.value = false;
+  }, 450);
 }
 
-function refreshProjects(): void {
+/** 返修保留原质检详情入口，标注/质检保持未接通工作区的反馈。 */
+function continueTask(task: TaskRow): void {
+  // 返修记录使用原任务 ID，不丢失原质检提醒的处理入口。
+  if (task.kind === "rework" && router.hasRoute("quality-task-detail")) {
+    void router.push({ name: "quality-task-detail", params: { id: task.id } });
+    return;
+  }
+  // 旧质检任务菜单当前已停用，路由缺失时与其他工作区一致提示建设中。
+  message.info(t("operatorWorkbench.building"));
+}
+
+/** 与总览页一致提供刷新加载反馈，Mock 阶段不重置当前筛选或任务状态。 */
+function handleRefresh(): void {
+  // 同一轮加载不重复启动计时器，避免后一次刷新被前一次计时器提前结束。
   if (refreshing.value) return;
   refreshing.value = true;
-  window.setTimeout(() => {
+  refreshTimer = window.setTimeout(() => {
     refreshing.value = false;
-    message.success("刷新成功");
+    refreshTimer = undefined;
   }, 400);
 }
+
+// 离开页面时清理刷新及滚轮锁定定时器；轮播组件自行销毁内部计时器。
+onBeforeUnmount(() => {
+  window.clearTimeout(refreshTimer);
+  window.clearTimeout(announcementWheelTimer);
+});
 </script>
 
 <template>
   <main class="operator-workbench">
-    <section class="ow-dashboard-grid" aria-label="工作台信息">
-      <article
-        class="ow-panel ow-overview-block"
-        aria-labelledby="work-overview-title"
+    <header class="ow-page-header flex-between gap-24">
+      <h1 class="font-xxl">{{ t("operatorWorkbench.title") }}</h1>
+      <a-button
+        data-refresh-workbench
+        type="primary"
+        :loading="refreshing"
+        @click="handleRefresh"
       >
-        <header class="ow-panel-head">
-          <div>
-            <h2 id="work-overview-title">我的工作概览</h2>
-            <p>只统计你当前可参与或已领取的样本</p>
-          </div>
+        <template #icon><ReloadOutlined /></template>
+        {{ t("operatorWorkbench.refresh") }}
+      </a-button>
+    </header>
+    <div class="ow-dashboard-grid flex-column">
+      <section class="ow-overview-block" aria-labelledby="work-overview-title">
+        <header class="ow-panel-head flex">
+          <h2 id="work-overview-title" class="font-xl">
+            {{ t("operatorWorkbench.workTitle") }}
+          </h2>
+          <p class="font-xs">{{ t("operatorWorkbench.workDescription") }}</p>
         </header>
         <div class="ow-metric-grid">
-          <article
+          <StatisticMetric
             v-for="metric in overviewMetrics"
             :key="metric.key"
             data-overview-metric
-            class="ow-metric-card"
-          >
-            <span class="ow-metric-icon" :class="`is-${metric.tone}`">
-              <component :is="metric.icon" />
-            </span>
-            <div>
-              <span>{{ metric.label }}</span>
-              <strong :data-metric="metric.key">
-                {{ metric.value }}<small>{{ metric.unit }}</small>
-              </strong>
-            </div>
-          </article>
+            :data-metric="metric.key"
+            class="ow-metric"
+            :label="metric.label"
+            :value="metric.value"
+            :icon="metric.icon"
+          />
         </div>
-      </article>
+      </section>
 
-      <article class="ow-panel ow-current-panel">
-        <header class="ow-panel-head">
-          <div>
-            <h2>我的任务</h2>
-            <p>已领取但尚未提交的任务</p>
-          </div>
-          <button
-            type="button"
-            class="ow-link-button"
-            @click="showBuilding('当前已展示全部进行中任务')"
+      <section
+        class="ow-announcement-panel items-center"
+        :aria-label="t('operatorWorkbench.announcements')"
+        @wheel.prevent.stop="handleAnnouncementWheel"
+      >
+        <div class="ow-announcement-carousel">
+          <a-carousel
+            v-if="announcements.length"
+            ref="carousel"
+            :autoplay="announcements.length > 1"
+            :autoplay-speed="5000"
+            :dots="false"
+            :pause-on-hover="true"
+            vertical
           >
-            全部任务 <ArrowRightOutlined />
-          </button>
+            <div
+              v-for="announcement in announcements"
+              :key="announcement.id"
+              data-announcement
+            >
+              <div class="ow-announcement-line items-center">
+                <a-tag color="blue">{{
+                  announcement.pinned
+                    ? t("operatorWorkbench.pinned")
+                    : announcement.category
+                }}</a-tag>
+                <span class="ow-announcement-title font-base">
+                  {{ announcement.title }}
+                </span>
+              </div>
+            </div>
+          </a-carousel>
+          <span v-else class="font-base">{{
+            t("operatorWorkbench.noAnnouncements")
+          }}</span>
+        </div>
+        <div class="ow-announcement-tools items-center">
+          <span class="ow-announcement-all font-base">
+            {{ t("operatorWorkbench.allAnnouncements") }}
+          </span>
+        </div>
+      </section>
+
+      <section class="ow-current-panel" aria-labelledby="current-tasks-title">
+        <header class="ow-panel-head flex">
+          <h2 id="current-tasks-title" class="font-xl">
+            {{ t("operatorWorkbench.tasksTitle") }}
+          </h2>
+          <p class="font-xs">{{ t("operatorWorkbench.tasksDescription") }}</p>
         </header>
         <div class="ow-current-list">
+          <a-tabs
+            v-model:active-key="activeTaskFilter"
+            :tab-bar-gutter="taskTabGutter"
+            class="ow-task-tabs"
+            :aria-label="t('operatorWorkbench.tasksTitle')"
+          >
+            <a-tab-pane
+              v-for="filter in taskFilters"
+              :key="filter.key"
+              :tab="filter.label"
+            />
+          </a-tabs>
           <article
-            v-for="task in WORKBENCH_CURRENT_TASKS"
+            v-for="task in visibleTasks"
             :key="task.id"
+            data-current-task
+            :data-task-kind="task.kind"
             class="ow-current-task"
           >
             <div class="ow-task-main">
-              <div class="ow-task-project">
-                <span
-                  class="ow-project-dot"
-                  :class="{ 'is-purple': task.progressTone === 'purple' }"
-                />
-                {{ task.projectName }}
+              <div class="ow-task-title items-center">
+                <h3 class="font-md">{{ task.taskName }}</h3>
+                <a-tag v-if="task.kind === 'rework'" color="orange">{{
+                  t("operatorWorkbench.reworkTasks")
+                }}</a-tag>
               </div>
-              <h3>{{ task.taskName }}</h3>
-              <div class="ow-task-meta">
-                <span><FileTextOutlined />{{ task.quantityText }}</span>
-                <span><ClockCircleOutlined />{{ task.deadlineText }}</span>
-              </div>
+              <p class="ow-task-meta font-base">
+                {{ task.projectName }} · {{ task.detail }}
+              </p>
             </div>
             <div class="ow-progress-wrap">
-              <div class="ow-progress-top">
-                <span>完成进度</span><strong>{{ task.progress }}%</strong>
-              </div>
-              <div class="ow-progress-track">
-                <div
-                  class="ow-progress-fill"
-                  :class="{ 'is-purple': task.progressTone === 'purple' }"
-                  :style="{ width: `${task.progress}%` }"
-                />
-              </div>
+              <span class="ow-task-quantity font-base"
+                >{{ task.quantityText
+                }}<template v-if="task.kind !== 'rework'">
+                  · {{ task.progress }}%</template
+                ></span
+              >
+              <a-progress
+                v-if="task.kind !== 'rework'"
+                :percent="task.progress"
+                :show-info="false"
+                size="small"
+              />
             </div>
-            <a-button class="ow-outline-button" @click="showBuilding()">
-              {{ task.actionText }}
-            </a-button>
+            <a-button
+              :type="task.kind === 'rework' ? 'primary' : 'default'"
+              class="ow-task-action"
+              @click="continueTask(task)"
+              >{{ task.actionText }}</a-button
+            >
           </article>
+          <a-empty
+            v-if="!visibleTasks.length"
+            class="ow-task-empty"
+            :description="t('operatorWorkbench.noTasks')"
+          />
         </div>
-      </article>
+      </section>
 
-      <article class="ow-panel ow-announcement-panel">
-        <header class="ow-panel-head">
-          <div>
-            <h2>公告</h2>
-            <p>平台最新公告与工作安排</p>
-          </div>
-        </header>
-        <div class="ow-announcement-list">
-          <article
-            v-for="announcement in WORKBENCH_ANNOUNCEMENTS"
-            :key="announcement.id"
-            data-announcement
-            class="ow-announcement-item"
-          >
-            <div class="ow-announcement-line">
-              <span :class="{ 'is-pinned': announcement.pinned }">
-                {{ announcement.pinned ? "置顶" : announcement.category }}
-              </span>
-              <h3>{{ announcement.title }}</h3>
-              <time>{{ announcement.publishedAt }}</time>
-            </div>
-          </article>
-        </div>
-      </article>
-
-      <QualityReminderCard
-        class="ow-quality-panel"
-        title="质检信息"
-        description="待处理的质检驳回事项"
-      />
-
-      <article
-        class="ow-panel ow-project-panel"
+      <section
+        class="ow-project-panel"
         aria-labelledby="available-projects-title"
       >
-        <header class="ow-panel-head">
-          <div>
-            <h2 id="available-projects-title">可参与项目</h2>
-            <p>项目经理已为你开放参与权限，选择任务即可开始工作</p>
-          </div>
+        <header class="ow-panel-head flex">
+          <h2 id="available-projects-title" class="font-xl">
+            {{ t("operatorWorkbench.availableTitle") }}
+          </h2>
+          <p class="font-xs">
+            {{ t("operatorWorkbench.availableDescription") }}
+          </p>
         </header>
-        <div class="ow-project-content">
-          <div class="ow-project-toolbar">
-            <div class="ow-tabs" role="tablist" aria-label="项目筛选">
-              <button
-                v-for="filter in projectFilters"
-                :key="filter.key"
-                type="button"
-                :class="{ 'is-active': activeFilter === filter.key }"
-                @click="activeFilter = filter.key"
-              >
-                {{ filter.label }} ({{ filter.count }})
-              </button>
-            </div>
-            <div class="ow-project-tools">
-              <a-input
-                v-model:value="searchInput"
-                data-project-search
-                allow-clear
-                class="ow-project-search"
-                placeholder="搜索项目名称或项目 ID"
-              >
-                <template #prefix><SearchOutlined /></template>
-              </a-input>
-              <a-button
-                data-refresh-projects
-                type="primary"
-                :loading="refreshing"
-                @click="refreshProjects"
-              >
-                <template #icon><ReloadOutlined /></template>
-                刷新
-              </a-button>
-            </div>
-          </div>
-
-          <div class="ow-project-grid">
-            <article
-              v-for="project in visibleProjects"
-              :key="project.id"
-              data-project-card
-              class="ow-project-card"
-            >
-              <header class="ow-project-head">
-                <div>
-                  <h3>
-                    {{ project.name }}
-                    <span class="ow-project-code">{{ project.code }}</span>
-                  </h3>
-                </div>
-                <span class="ow-type-tag" :class="`is-${project.tone}`">
-                  {{ project.type }}
-                </span>
-              </header>
-              <div class="ow-project-deadline">
-                <CalendarOutlined />截止日期：{{ project.deadline }}
-              </div>
-              <div class="ow-project-stats">
-                <div>
-                  <span>标注任务</span>
-                  <strong v-if="project.annotationAvailable">
-                    {{ project.annotationAvailable }}<small>待领取</small>
-                  </strong>
-                  <strong v-else>—<small>暂未开放</small></strong>
-                </div>
-                <div class="is-review">
-                  <span>质检任务</span>
-                  <strong v-if="project.reviewAvailable">
-                    {{ project.reviewAvailable }}<small>待领取</small>
-                  </strong>
-                  <strong v-else>—<small>暂未开放</small></strong>
-                </div>
-              </div>
-              <footer class="ow-project-footer">
-                <div class="ow-project-progress">
-                  <div class="ow-progress-top">
-                    <span>项目整体进度</span
-                    ><strong>{{ project.progress }}%</strong>
-                  </div>
-                  <div class="ow-progress-track">
-                    <div
-                      class="ow-progress-fill"
-                      :class="{ 'is-purple': project.tone === 'purple' }"
-                      :style="{ width: `${project.progress}%` }"
-                    />
-                  </div>
-                </div>
-                <a-button type="primary" class="ow-enter-project-button">
-                  进入项目
-                </a-button>
-              </footer>
-            </article>
-            <a-empty
-              v-if="visibleProjects.length === 0"
-              class="ow-empty"
-              description="没有找到匹配的项目，换个关键词试试。"
+        <div class="ow-project-toolbar flex-between">
+          <a-tabs
+            v-model:active-key="activeFilter"
+            class="ow-project-tabs"
+            :aria-label="t('operatorWorkbench.availableTitle')"
+          >
+            <a-tab-pane
+              v-for="filter in projectFilters"
+              :key="filter.key"
+              :tab="`${filter.label} (${filter.count})`"
             />
+          </a-tabs>
+          <div class="ow-project-tools items-center">
+            <a-input
+              v-model:value="searchInput"
+              data-project-search
+              allow-clear
+              class="ow-project-search"
+              :placeholder="t('operatorWorkbench.searchPlaceholder')"
+              ><template #prefix><SearchOutlined /></template
+            ></a-input>
           </div>
         </div>
-      </article>
-    </section>
+        <div class="ow-project-grid">
+          <article
+            v-for="project in visibleProjects"
+            :key="project.id"
+            data-project-card
+            :data-project-kind="project.kind"
+            class="ow-project-card"
+          >
+            <header class="ow-project-head flex-between">
+              <h3 class="font-md">{{ project.name }}</h3>
+              <a-tag>{{ project.type }}</a-tag>
+            </header>
+            <span class="ow-project-code font-xs">{{ project.code }}</span>
+            <p class="ow-project-deadline font-base items-center">
+              <CalendarOutlined />{{
+                t("operatorWorkbench.deadline", { date: project.deadline })
+              }}
+            </p>
+            <div class="ow-project-stats">
+              <div>
+                <span class="font-base">{{ project.taskLabelDisplay }}</span
+                ><strong class="font-xxl">{{
+                  project.availableTaskCount
+                }}</strong>
+              </div>
+              <div>
+                <span class="font-base">{{ project.sampleLabelDisplay }}</span
+                ><strong class="font-xxl">{{
+                  project.availableSampleCount
+                }}</strong>
+              </div>
+            </div>
+            <footer class="ow-project-footer flex-between">
+              <div class="ow-project-progress">
+                <span class="font-xs"
+                  >{{ t("operatorWorkbench.progress") }} ·
+                  {{ project.progress }}%</span
+                ><a-progress
+                  :percent="project.progress"
+                  :show-info="false"
+                  size="small"
+                />
+              </div>
+              <a-button type="primary" class="ow-enter-project-button">{{
+                t("operatorWorkbench.enterProject")
+              }}</a-button>
+            </footer>
+          </article>
+          <a-empty
+            v-if="!visibleProjects.length"
+            class="ow-project-empty"
+            :description="t('operatorWorkbench.noProjects')"
+          />
+        </div>
+      </section>
+    </div>
   </main>
 </template>
 
 <style scoped>
 .operator-workbench {
   box-sizing: border-box;
-  position: relative;
   width: 100%;
   max-width: 1520px;
   min-width: 0;
-  min-height: 100%;
   margin: 0 auto;
   padding: 40px 24px 24px;
   color: var(--dm-text);
 }
-
-.ow-section {
-  margin-top: 26px;
+.ow-page-header {
+  min-height: 72px;
+  margin-bottom: 22px;
 }
-
-.ow-section-heading,
-.ow-panel-head,
-.ow-project-toolbar,
-.ow-project-head,
-.ow-project-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.ow-section-heading {
-  align-items: flex-end;
-  margin-bottom: 13px;
-}
-
-.ow-section-heading h2,
-.ow-panel-head h2 {
-  color: var(--dm-text);
-  font-weight: 700;
-}
-
-.ow-section-heading h2 {
-  font-size: 17px;
-}
-
-.ow-section-heading p,
-.ow-panel-head p {
+.ow-page-header h1 {
   margin: 0;
-  color: var(--dm-text-3);
-  font-size: 12px;
+  line-height: 32px;
 }
-
-.ow-link-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  color: var(--dm-primary);
-  background: transparent;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ow-link-button:hover {
-  color: var(--dm-primary-active);
-}
-
 .ow-dashboard-grid {
-  display: grid;
-  grid-template-areas:
-    "overview announcements"
-    "current quality"
-    "projects projects";
-  grid-template-columns: minmax(0, 6.5fr) minmax(300px, 3.5fr);
-  grid-template-rows: auto minmax(400px, auto) auto;
-  gap: 24px 16px;
-  align-items: stretch;
+  gap: 24px;
 }
-
-.ow-overview-block {
-  grid-area: overview;
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-}
-
-.ow-current-panel {
-  grid-area: current;
-  display: flex;
-  min-height: 400px;
-  flex-direction: column;
-}
-
-.ow-announcement-panel {
-  grid-area: announcements;
-  display: flex;
-  min-height: 214px;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.ow-quality-panel {
-  grid-area: quality;
-  display: flex;
-  min-height: 400px;
-  flex-direction: column;
-  padding: 0;
-}
-
-.ow-project-panel {
-  grid-area: projects;
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-}
-
-.ow-project-content {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  padding: 20px;
-  border-radius: 6px;
-  background: var(--dm-bg-container);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
-}
-
-.ow-project-content .ow-project-toolbar {
-  flex: 0 0 auto;
-  padding-top: 0;
-}
-
-.ow-project-content .ow-project-grid {
-  padding: 1px 2px 2px;
-}
-
-.ow-overview-block .ow-panel-head {
-  width: 100%;
-}
-
-.ow-overview-block .ow-panel-head h2 {
-  font-size: 20px;
-  line-height: 1.35;
-}
-
-.ow-overview-block .ow-panel-head p {
-  margin: 0;
-}
-
-.ow-overview-block .ow-metric-grid {
-  width: 100%;
-  align-items: center;
-  flex: 1;
-  margin: 0;
-  padding: 28px;
-  border-radius: 6px;
-  background: var(--dm-bg-container);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
-}
-
-.ow-notice-panel {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.ow-metric-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-}
-
-.ow-metric-card {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 13px;
-  padding: 8px 20px;
-}
-
-.ow-metric-card:not(:first-child)::before {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 1px;
-  height: 96px;
-  background: var(--dm-border-2);
-  content: "";
-  transform: translateY(-50%);
-}
-
-.ow-metric-card > div > span {
-  color: var(--dm-text-2);
-  font-size: 12px;
-}
-
-.ow-metric-card strong {
-  display: block;
-  margin-top: 2px;
-  color: var(--dm-text);
-  font-size: 25px;
-  line-height: 1.15;
-}
-
-.ow-metric-card small {
-  margin-left: 4px;
-  color: var(--dm-text-3);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.ow-metric-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  place-items: center;
-  border-radius: 11px;
-  color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  font-size: 19px;
-}
-
-.ow-metric-icon.is-orange {
-  color: #d9822b;
-  background: #fff5e8;
-}
-
-.ow-metric-icon.is-green {
-  color: #16a36a;
-  background: #eaf8f1;
-}
-
-.ow-panel {
-  min-width: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.ow-project-card {
-  border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
-  background: var(--dm-bg-container);
-  box-shadow: 0 2px 10px rgb(30 52 78 / 2%);
-}
-
 .ow-panel-head {
   align-items: baseline;
-  margin-bottom: 18px;
-  padding: 0;
-  border-bottom: 0;
-}
-
-.ow-panel-head > div {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
   gap: 14px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
-
-.ow-panel-head h2 {
+.ow-panel-head h2,
+.ow-task-title h3,
+.ow-project-head h3 {
   margin: 0;
-  font-size: 20px;
+  font-weight: 600;
 }
-
-.ow-current-list {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 6px;
+.ow-panel-head p,
+.ow-task-meta,
+.ow-project-deadline {
+  margin: 0;
+  color: var(--dm-text-3);
+}
+.ow-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 56px 28px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
 }
-
+.ow-metric {
+  min-width: 0;
+  padding: 0 16px;
+}
+.ow-metric {
+  border-left: 1px solid var(--dm-border-2);
+}
+.ow-metric:first-child {
+  border-left: 0;
+}
+.ow-announcement-panel {
+  gap: 16px;
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+.ow-announcement-carousel {
+  height: 32px;
+  min-width: 0;
+  flex: 1;
+}
+.ow-announcement-carousel :deep(.ant-carousel),
+.ow-announcement-carousel :deep(.slick-slider),
+.ow-announcement-carousel :deep(.slick-list),
+.ow-announcement-carousel :deep(.slick-track) {
+  height: 100%;
+}
+.ow-announcement-line {
+  gap: 12px;
+  min-height: 32px;
+}
+.ow-announcement-line :deep(.ant-tag) {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.ow-announcement-title {
+  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dm-text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ow-announcement-tools {
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.ow-announcement-all {
+  color: var(--dm-primary);
+  white-space: nowrap;
+}
+.ow-current-list {
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+.ow-task-tabs :deep(.ant-tabs-nav) {
+  margin: 0;
+  padding: 0 24px;
+}
+.ow-task-tabs :deep(.ant-tabs-tab) {
+  padding: 16px 0;
+}
+.ow-task-tabs :deep(.ant-tabs-content-holder),
+.ow-project-tabs :deep(.ant-tabs-content-holder) {
+  display: none;
+}
 .ow-current-task {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px auto;
+  grid-template-columns: minmax(0, 1fr) 240px 128px;
   align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
+  gap: 24px;
+  min-height: 96px;
+  padding: 20px 24px;
   border-bottom: 1px solid var(--dm-border-2);
 }
-
 .ow-current-task:last-child {
   border-bottom: 0;
 }
-
-.ow-task-main {
+.ow-task-main,
+.ow-progress-wrap {
   min-width: 0;
 }
-
-.ow-task-project,
-.ow-task-meta,
-.ow-progress-top,
-.ow-project-deadline {
-  color: var(--dm-text-3);
-  font-size: 11px;
-}
-
-.ow-task-project,
-.ow-task-meta,
-.ow-task-meta span,
-.ow-project-deadline {
-  display: flex;
-  align-items: center;
-}
-
-.ow-task-project {
-  gap: 7px;
-}
-
-.ow-project-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--dm-primary);
-}
-
-.ow-project-dot.is-purple,
-.ow-progress-fill.is-purple {
-  background: #8c6ff2;
-}
-
-.ow-task-main h3 {
-  overflow: hidden;
-  margin-top: 5px;
-  color: var(--dm-text);
-  font-size: 13px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ow-task-meta {
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 7px;
-}
-
-.ow-task-meta span {
-  gap: 4px;
-}
-
-.ow-progress-wrap,
-.ow-project-progress {
-  min-width: 0;
-}
-
-.ow-progress-top {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 7px;
-}
-
-.ow-progress-top strong {
-  color: var(--dm-text-2);
-  font-weight: 600;
-}
-
-.ow-progress-track {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--dm-fill-3);
-}
-
-.ow-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--dm-primary);
-}
-
-.ow-outline-button {
-  border-color: var(--dm-primary-border);
-  color: var(--dm-primary);
-}
-
-.ow-announcement-list {
-  display: grid;
-  min-height: 0;
-  flex: 1;
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  overflow: hidden;
-  padding: 0 20px;
-  border-radius: 6px;
-  background: var(--dm-bg-container);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
-}
-
-.ow-announcement-item {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 0;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-
-.ow-announcement-item:last-child {
-  border-bottom: 0;
-}
-
-.ow-announcement-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.ow-announcement-line span {
-  flex: 0 0 auto;
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  font-size: 10px;
-}
-
-.ow-announcement-line span.is-pinned {
-  color: #d9485f;
-  background: #fff1f0;
-}
-
-.ow-announcement-line time {
-  flex: 0 0 auto;
-  color: var(--dm-text-3);
-  font-size: 10px;
-}
-
-.ow-announcement-line h3 {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  color: var(--dm-text);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ow-notice-list {
-  display: grid;
-  flex: 1;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  padding: 4px 20px 14px;
-}
-
-.ow-notice-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--dm-border-2);
-}
-
-.ow-notice-item:last-child {
-  border-bottom: 0;
-}
-
-.ow-notice-icon {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  place-items: center;
-  border-radius: 7px;
-  font-size: 13px;
-}
-
-.ow-notice-icon.is-warning {
-  color: #d9822b;
-  background: #fff5e8;
-}
-
-.ow-notice-icon.is-info {
-  color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-}
-
-.ow-notice-item h3 {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.ow-notice-item div > span {
-  display: block;
-  margin-top: 2px;
-  color: var(--dm-text-3);
-  font-size: 10px;
-}
-
-.ow-project-toolbar {
-  margin-bottom: 13px;
-}
-
-.ow-project-tools {
-  display: flex;
-  align-items: center;
+.ow-task-title {
   gap: 8px;
+  flex-wrap: wrap;
 }
-
-.ow-tabs {
-  display: flex;
-  align-items: center;
-  gap: 18px;
+.ow-task-title h3,
+.ow-task-meta {
+  overflow-wrap: anywhere;
 }
-
-.ow-tabs button {
-  position: relative;
-  padding: 0 0 7px;
-  border: 0;
+.ow-task-meta {
+  margin-top: 8px;
+}
+.ow-task-quantity {
   color: var(--dm-text-3);
-  background: transparent;
-  font-size: 12px;
-  cursor: pointer;
 }
-
-.ow-tabs button.is-active {
+.ow-task-action {
+  width: 128px;
+  height: 40px;
+}
+.ow-task-action.ant-btn-default {
   color: var(--dm-primary);
-  font-weight: 650;
+  border-color: var(--dm-primary-border);
 }
-
-.ow-tabs button.is-active::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--dm-primary);
-  content: "";
+.ow-task-empty {
+  margin: 32px 0;
 }
-
+.ow-project-toolbar {
+  gap: 24px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ow-project-tabs {
+  min-width: 0;
+}
+.ow-project-tabs :deep(.ant-tabs-nav) {
+  margin: 0;
+}
+.ow-project-tools {
+  gap: 8px;
+  max-width: 100%;
+}
 .ow-project-search {
   width: 240px;
+  min-width: 0;
 }
-
 .ow-project-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
-
 .ow-project-card {
-  padding: 17px 18px 16px;
-  transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease,
-    transform 0.16s ease;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
 }
-
-.ow-project-card:hover {
-  border-color: var(--dm-primary-border);
-  box-shadow: 0 8px 28px rgb(27 44 69 / 5%);
-  transform: translateY(-1px);
-}
-
 .ow-project-head {
+  gap: 8px;
   align-items: flex-start;
 }
-
-.ow-project-head > div {
-  min-width: 0;
-}
-
 .ow-project-head h3 {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-
+.ow-project-head :deep(.ant-tag) {
+  margin: 0;
+  flex: 0 0 auto;
+}
 .ow-project-code {
-  margin-left: 8px;
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
   color: var(--dm-text-3);
-  font-size: 11px;
-  font-weight: 400;
 }
-
-.ow-project-head p {
-  overflow: hidden;
-  margin-top: 3px;
-  color: var(--dm-text-3);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ow-type-tag {
-  display: inline-flex;
-  height: 22px;
-  align-items: center;
-  padding: 0 8px;
-  border-radius: 5px;
-  color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  font-size: 10px;
-}
-
-.ow-type-tag.is-purple {
-  color: #7659dc;
-  background: #f0edff;
-}
-
 .ow-project-deadline {
-  gap: 5px;
-  margin-top: 15px;
+  gap: 6px;
+  margin-top: 12px;
+  flex-wrap: wrap;
 }
-
 .ow-project-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 15px;
+  gap: 16px;
+  margin-top: 20px;
 }
-
-.ow-project-stats > div {
-  padding: 10px 11px;
-  border-radius: 7px;
-  background: var(--dm-fill-4);
-}
-
 .ow-project-stats span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--dm-text-2);
-  font-size: 10px;
+  color: var(--dm-text-3);
 }
-
-.ow-project-stats span::before {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dm-primary);
-  content: "";
-}
-
-.ow-project-stats .is-review span::before {
-  background: #8c6ff2;
-}
-
 .ow-project-stats strong {
   display: block;
-  margin-top: 3px;
-  font-size: 18px;
-  line-height: 1;
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-
-.ow-project-stats small {
-  margin-left: 3px;
-  color: var(--dm-text-3);
-  font-size: 10px;
-  font-weight: 400;
-}
-
 .ow-project-footer {
-  margin-top: 15px;
-  padding-top: 13px;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--dm-border-2);
 }
-
 .ow-project-progress {
+  min-width: 0;
   flex: 1;
+  color: var(--dm-text-3);
 }
-
-.ow-enter-project-button {
-  flex: 0 0 auto;
-}
-
-.ow-empty {
+.ow-project-empty {
   grid-column: 1 / -1;
-  padding: 34px 20px;
-  border: 1px dashed var(--dm-border);
-  border-radius: 10px;
-  background: var(--dm-bg-container);
+  padding: 24px;
 }
-
-@media (max-width: 1100px) {
-  .ow-dashboard-grid {
-    grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
-  }
-}
-
-@media (max-width: 820px) {
-  .operator-workbench {
-    padding-inline: 24px;
-  }
-
-  .ow-dashboard-grid {
-    grid-template-areas:
-      "overview"
-      "current"
-      "announcements"
-      "quality"
-      "projects";
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto auto auto;
-  }
-
+@media (max-width: 1400px) {
   .ow-metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 24px;
+  }
+  .ow-metric:nth-child(3n + 1) {
+    border-left: 0;
+  }
+}
+@media (max-width: 1100px) {
+  .ow-project-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .ow-overview-block {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .ow-overview-block .ow-panel-head,
-  .ow-overview-block .ow-metric-grid {
-    width: 100%;
-  }
-
-  .ow-overview-block .ow-metric-grid {
-    margin-top: 18px;
-  }
-
-  .ow-metric-card:nth-child(3)::before {
-    display: none;
-  }
-
-  .ow-project-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
   .ow-current-task {
-    grid-template-columns: 1fr auto;
-  }
-
-  .ow-current-task .ow-progress-wrap {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) 200px 128px;
+    gap: 16px;
   }
 }
-
-@media (max-width: 640px) {
-  .ow-section-heading,
-  .ow-project-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
+@media (max-width: 768px) {
+  .ow-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 24px;
   }
-
-  .ow-project-grid {
-    grid-template-columns: 1fr;
+  .ow-metric:nth-child(n) {
+    border-left: 1px solid var(--dm-border-2);
   }
-
-  .ow-project-search {
+  .ow-metric:nth-child(2n + 1) {
+    border-left: 0;
+  }
+  .ow-announcement-panel {
+    flex-wrap: wrap;
+  }
+  .ow-announcement-carousel {
+    flex-basis: 100%;
+  }
+  .ow-announcement-tools {
+    margin-left: auto;
+  }
+  .ow-current-task {
+    grid-template-columns: minmax(0, 1fr) 128px;
+  }
+  .ow-task-main {
+    grid-column: 1 / -1;
+  }
+  .ow-progress-wrap {
+    grid-column: 1;
+  }
+  .ow-project-tabs {
     width: 100%;
   }
+  .ow-project-footer {
+    flex-wrap: wrap;
+  }
 }
-
 @media (max-width: 480px) {
   .operator-workbench {
-    padding-inline: 16px;
+    padding: 40px 16px 24px;
   }
-
   .ow-metric-grid {
     grid-template-columns: 1fr;
+    padding: 28px 24px;
   }
-
-  .ow-metric-card:not(:first-child)::before {
-    top: 0;
+  .ow-metric {
+    padding: 0;
+    justify-content: flex-start;
+  }
+  .ow-metric:nth-child(n) {
+    border-left: 0;
+  }
+  .ow-project-grid {
+    grid-template-columns: 1fr;
+  }
+  .ow-project-tools {
     width: 100%;
-    height: 1px;
-    transform: none;
   }
-
-  .ow-metric-card:nth-child(3)::before {
-    display: block;
+  .ow-project-search {
+    flex: 1;
+  }
+  .ow-task-tabs :deep(.ant-tabs-nav) {
+    padding: 0 12px;
+  }
+  .ow-current-task {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .ow-task-action {
+    grid-column: 1;
+    justify-self: end;
   }
 }
 </style>

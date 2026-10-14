@@ -9,6 +9,7 @@ import {
   PlayCircleFilled,
 } from "@ant-design/icons-vue";
 import type { Component } from "vue";
+import StatisticMetric from "@/components/StatisticMetric.vue";
 
 const props = defineProps<{ showStaticData: boolean }>();
 
@@ -95,20 +96,15 @@ const overviewItems = computed(() =>
       <span>核心经营指标与项目生产规模</span>
     </div>
     <div class="eo-card">
-      <div
+      <StatisticMetric
         v-for="(item, index) in overviewItems"
         :key="item.key"
         class="eo-metric"
         :class="{ 'eo-metric--divided': index > 0 }"
-      >
-        <div class="eo-icon">
-          <component :is="item.icon" />
-        </div>
-        <div>
-          <div class="eo-label">{{ item.label }}</div>
-          <div class="eo-value">{{ item.displayValue }}</div>
-        </div>
-      </div>
+        :label="item.label"
+        :value="item.displayValue"
+        :icon="item.icon"
+      />
     </div>
   </section>
 </template>
@@ -139,35 +135,8 @@ const overviewItems = computed(() =>
   border-radius: 6px;
   background: var(--dm-bg-container);
 }
-.eo-metric {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-width: 0;
-}
 .eo-metric--divided {
   border-left: 1px solid var(--dm-border-2);
-}
-.eo-icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 50%;
-  color: #1677ff;
-  background: #edf5ff;
-  font-size: 20px;
-}
-.eo-label {
-  margin-bottom: 12px;
-  color: var(--dm-text-1);
-  font-size: 12px;
-}
-.eo-value {
-  color: var(--dm-text);
-  font-size: 22px;
-  line-height: 1;
 }
 @media (max-width: 900px) {
   .executive-overview__card {

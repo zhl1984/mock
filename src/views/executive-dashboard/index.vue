@@ -54,7 +54,6 @@ function handleRefresh() {
     <header class="ed-header">
       <div class="ed-title-group">
         <h1 class="ed-title">{{ $t("executiveDashboard.title") }}</h1>
-        <span class="ed-badge">{{ $t("executiveDashboard.badge") }}</span>
       </div>
 
       <div
@@ -123,13 +122,6 @@ function handleRefresh() {
   color: var(--dm-text);
   font-size: 24px;
   line-height: 32px;
-}
-.ed-badge {
-  padding: 3px 8px;
-  border: 1px solid var(--dm-primary);
-  border-radius: 3px;
-  color: var(--dm-primary);
-  font-size: 12px;
 }
 .ed-filters {
   gap: 16px;

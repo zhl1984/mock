@@ -91,6 +91,8 @@ const businessRoutes: RouteRecordRaw[] = [
     component: () => import("@/views/operator-workbench/index.vue"),
     meta: {
       layout: "main",
+      // 页面自身提供顶部留白，外层仅保留原水平与底部边距。
+      contentClass: "pd-x-24 pd-b-24",
       menu: true,
       requiresAuth: true,
       titleKey: "navigation.menus.workbench",
