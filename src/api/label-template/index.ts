@@ -55,6 +55,11 @@ export interface LabelTemplatePage {
   list: LabelTemplateRecord[];
   total: number;
 }
+/** 下拉候选使用的精简模板模型，仅保留选择所需字段。 */
+export interface LabelTemplateOption {
+  id: string;
+  name: string;
+}
 export interface CreateLabelTemplateInput {
   name: string;
   typeId: string;
@@ -346,6 +351,32 @@ export async function getLabelTemplateListApi(
     list: filtered.slice(offset, offset + query.pageSize),
     total: filtered.length,
   };
+}
+
+/**
+ * 获取全量标签模板下拉候选（仅 id 与名称），供新建项目等表单选择使用。
+ * 列表接口单页上限 100，此处按分页循环拉全；候选接口定义后由正式实现替换。
+ * 异常空页（total 未取满却无数据）直接失败，避免无限抓取或静默截断候选。
+ */
+export async function getLabelTemplateOptionsApi(): Promise<
+  LabelTemplateOption[]
+> {
+  const pageSize = 100;
+  const records: LabelTemplateRecord[] = [];
+  let pageNo = 1;
+  for (;;) {
+    const page = await getLabelTemplateListApi({
+      keyword: "",
+      pageNo,
+      pageSize,
+    });
+    records.push(...page.list);
+    // 已取满 total 时结束；仍有缺口但本页为空说明响应异常。
+    if (records.length >= page.total) break;
+    if (!page.list.length) throw invalidResponse();
+    pageNo += 1;
+  }
+  return records.map((item) => ({ id: item.id, name: item.name }));
 }
 
 /** 默认获取最新详情；指定版本回读由保存流程内部负责。 */

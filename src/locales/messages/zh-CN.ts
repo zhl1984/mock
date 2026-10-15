@@ -1362,11 +1362,11 @@ export default {
   projectManagement: {
     create: {
       title: "新建项目",
-      // v0.8 六模块分区标题；当前仅基础配置完成设计，其余模块待设计。
+      // v0.8 六模块分区标题；基础配置/数据来源/标签模版/质检方案完成设计，其余待设计。
       sections: {
         basic: "基础配置",
         dataSource: "数据来源",
-        labelTemplate: "标签模板",
+        labelTemplate: "标签模版",
         qualityPlan: "质检方案",
         members: "团队成员",
         modelService: "模型服务",
@@ -1378,12 +1378,25 @@ export default {
         projectType: "项目类型",
         dateRange: "起止时间",
         description: "描述",
+        dataset: "选择数据集",
+        batchSize: "每批样本数",
+        labelTemplate: "选择标签模版",
+        qualityPlan: "选择质检方案",
       },
       placeholders: {
         name: "请输入项目名称",
         sceneType: "请选择场景类型",
         description: "请输入描述",
+        dataset: "请选择数据集",
+        labelTemplate: "请选择标签模版",
+        qualityPlan: "请选择质检方案",
       },
+      // 数据集下拉选项文案：名称后跟样本数，样本数一并参与搜索。
+      datasetOptionLabel: "{name} · {count} 样本",
+      datasetLoadFailed: "数据集加载失败",
+      labelTemplateLoadFailed: "标签模版加载失败",
+      qualityPlanLoadFailed: "质检方案加载失败",
+      retry: "重试",
       sceneTypeOptions: {
         autoDriving: "自动驾驶",
         medicalImaging: "医学影像",
