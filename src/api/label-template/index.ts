@@ -18,11 +18,12 @@ import type {
   TemplateTool,
 } from "@/types/label-template";
 
-/** 页面使用的具体类型，候选接口尚未定义。 */
+/** 页面使用的具体类型，来源与项目类型选择器保持一致。 */
 export interface LabelTemplateType {
   id: string;
   name: string;
   description: string;
+  typeCode?: string;
   disabled?: boolean;
 }
 /** 分类仅组织候选，不作为服务端查询参数。 */
@@ -106,9 +107,13 @@ function requireDevelopment(): void {
     throw new Error(i18n.global.t("labelTemplate.errors.apiPending"));
 }
 
-/** 只在开发时加载候选，不虚构缺失的类型、工具或模型端点。 */
+/** 开发候选先加载共享项目类型，工具及模型仍保留局部 mock。 */
 async function candidates() {
-  if (import.meta.env.DEV) return import("./candidates");
+  if (import.meta.env.DEV) {
+    const module = await import("./candidates");
+    await module.loadTypes();
+    return module;
+  }
   throw new Error(i18n.global.t("labelTemplate.errors.apiPending"));
 }
 
@@ -221,7 +226,7 @@ function parsePage(value: unknown): TemplatePageDto {
   return value as unknown as TemplatePageDto;
 }
 
-/** 分类由同份开发候选映射，类型名称始终以接口返回为准。 */
+/** 分类由共享项目类型候选映射，类型名称始终以接口返回为准。 */
 function toRecord(
   dto: TemplateListItemDto,
   groups: LabelTemplateTypeGroup[],
@@ -276,7 +281,7 @@ async function readDetail(
   };
 }
 
-/** 获取分类与具体类型，后端提供端点后统一替换此处。 */
+/** 读取公共选择器的共享缓存并适配列表分类；这是本地适配入口，不对应模板后端接口。 */
 export async function getLabelTemplateTypesApi(): Promise<
   LabelTemplateTypeGroup[]
 > {

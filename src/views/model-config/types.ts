@@ -18,6 +18,7 @@ export interface ModelRecord {
   labels: ModelLabelRecord[];
   name: string;
   protocol: string;
+  projectTypeId?: number;
   selfIterationEnabled: boolean;
   selfIterationSupported: boolean;
   status: ModelStatus;

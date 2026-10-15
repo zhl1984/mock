@@ -26,7 +26,7 @@
 | 配置管理 | 规则管理   | `/rule-center`        | 检查状态 |
 | 配置管理 | 质检方案   | `/quality-plan`       | 安全盾牌 |
 | 配置中心 | 开发配置   | `/development-config` | 开发终端 |
-| 配置中心 | 模型配置   | `/model-config`       | 模型节点 |
+| 配置中心 | 模型管理   | `/model-config`       | 模型节点 |
 | 配置中心 | 场景配置   | `/scenario-config`    | 层级结构 |
 | 成员管理 | 成员管理   | `/member-management`  | 成员群组 |
 

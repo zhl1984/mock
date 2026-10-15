@@ -2,7 +2,9 @@ import type { ModelConfigRecord } from "@/api/model-config";
 import type { ModelRecord } from "@/views/model-config/types";
 
 /** 将模型接入时间格式化为“YYYY-MM-DD HH:mm:ss”，用于列表统一展示。 */
-export function formatModelAccessTime(value: string | null | undefined): string {
+export function formatModelAccessTime(
+  value: string | null | undefined,
+): string {
   if (!value) return "--";
 
   const date = new Date(value);
@@ -34,6 +36,7 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     name: model.modelName,
     protocol:
       model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
+    projectTypeId: model.projectTypeId,
     selfIterationEnabled: model.selfIterationEnabled,
     selfIterationSupported: model.selfIterationSupported,
     status: model.selfIterationEnabled ? "ready" : "notReady",

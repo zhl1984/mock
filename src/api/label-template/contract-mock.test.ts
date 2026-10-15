@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   requestLabelTemplateMock,
   resetLabelTemplateContractMock,
@@ -12,14 +13,20 @@ import type {
   TemplateSaveDto,
 } from "./dto";
 
-beforeEach(resetLabelTemplateContractMock);
+// 共享类型使用真实候选方法；隔离无关 HTTP 模块及其路由依赖。
+vi.mock("@/api/http", () => ({ default: {}, getHttpResponseMessage: vi.fn() }));
+
+beforeEach(async () => {
+  setActivePinia(createPinia());
+  await resetLabelTemplateContractMock();
+});
 
 /** 经公开端点创建无版本模板，后续断言不依赖内存实现。 */
 async function create(templateName = "测试模板") {
   const result = await requestLabelTemplateMock({
     method: "POST",
     path: "/label-templates",
-    data: { templateName, dataTypeId: 101, description: "测试描述" },
+    data: { templateName, dataTypeId: 1, description: "测试描述" },
     creatorName: "测试用户",
   });
   expect(result.code).toBe("0");
@@ -379,17 +386,17 @@ describe("标签模板 OpenAPI 内存 mock", () => {
     const first = await detail(id);
     for (const [data, code] of [
       [
-        { templateName: first.templateName, dataTypeId: 101 },
+        { templateName: first.templateName, dataTypeId: 1 },
         "LABEL_TEMPLATE_NAME_DUPLICATED",
       ],
       [
-        { templateName: "名".repeat(51), dataTypeId: 101 },
+        { templateName: "名".repeat(51), dataTypeId: 1 },
         "LABEL_TEMPLATE_SAVE_INVALID",
       ],
       [
         {
           templateName: "描述超长",
-          dataTypeId: 101,
+          dataTypeId: 1,
           description: "述".repeat(201),
         },
         "LABEL_TEMPLATE_SAVE_INVALID",
@@ -445,8 +452,8 @@ describe("标签模板 OpenAPI 内存 mock", () => {
     const groups = getTypes();
     groups[0]!.types[0]!.name = "修改";
     expect(getTypes()[0]!.types[0]!.name).not.toBe("修改");
-    expect(getTools("101")).toEqual([{ id: "1", name: "矩形框" }]);
-    expect(getModelLabels("101")[0]!.id).toBe("10001");
+    expect(getTools("1")).toEqual([{ id: "1", name: "矩形框" }]);
+    expect(getModelLabels("1")[0]!.id).toBe("10001");
     expect(getTools("missing")).toEqual([]);
     expect(getModelLabels("missing")).toEqual([]);
   });
