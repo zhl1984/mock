@@ -455,7 +455,6 @@ const businessRoutes: RouteRecordRaw[] = [
     component: () => import("@/views/label-management/form/index.vue"),
     meta: {
       layout: "main",
-      contentClass: "",
       menu: false,
       permissionKeys: ["label-management"],
       requiresAuth: true,

@@ -418,7 +418,9 @@ describe("quality plan modal", () => {
     expect(container.textContent).toContain("描述");
     expect(container.textContent).not.toContain("质检方案描述");
     const pageText = container.textContent ?? "";
-    expect(pageText.indexOf("描述")).toBeLessThan(pageText.indexOf("节点名称"));
+    expect(pageText.indexOf("描述")).toBeGreaterThan(
+      pageText.indexOf("添加工作流节点"),
+    );
     expect(container.querySelector(".afp-actions")?.textContent).toContain(
       "取消",
     );

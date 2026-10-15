@@ -4,15 +4,22 @@ import {
   CheckOutlined,
   CopyOutlined,
   DeleteOutlined,
+  GlobalOutlined,
   PlusOutlined,
   RightOutlined,
+  RobotOutlined,
+  TagOutlined,
 } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
+import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
+import LabelColorPicker from "./LabelColorPicker.vue";
+
 import { checkModelLabelMatchingAuthorizationMock } from "@/api/label-template-editor";
 import {
   cloneEditorData,
+  createDefaultLabelAttribute,
   getLabelTemplateEditorData,
   MODEL_OUTPUT_LABEL_OPTIONS,
   parseLabelTemplateEditorJson,
@@ -215,6 +222,7 @@ function closeNewLabel(): void {
   newLabelKind.value = null;
 }
 
+/** 创建标签时保留一条默认文本属性，保证配置入口始终可见。 */
 function confirmNewLabel(kind: "label" | "global"): void {
   const displayName = newLabel.displayName.trim();
   if (!displayName) return;
@@ -227,7 +235,7 @@ function confirmNewLabel(kind: "label" | "global"): void {
     exportName: displayName,
     color: newLabel.color,
     tool: kind === "label" ? newLabel.tool : undefined,
-    attributes: [],
+    attributes: [createEmptyAttribute("attributes")],
     keypointAttributes: [],
     constraintMode: "range",
     constraints: {
@@ -313,17 +321,9 @@ type AttributeTarget = "attributes" | "keypointAttributes";
 /** 创建空属性并生成当前草稿内唯一标识。 */
 function createEmptyAttribute(target: AttributeTarget): LabelEditorAttribute {
   attributeSequence += 1;
-  return {
-    id: `${target}-${Date.now()}-${attributeSequence}`,
-    displayName: "",
-    exportName: "",
-    type: "text",
-    unit: "",
-    readonly: false,
-    required: false,
-    optionsMultiple: false,
-    children: [],
-  };
+  return createDefaultLabelAttribute(
+    `${target}-${Date.now()}-${attributeSequence}`,
+  );
 }
 
 /** 创建空的属性子级选项，默认不选中。 */
@@ -410,11 +410,13 @@ function handleBooleanDefaultChange(
     value === "true" ? true : value === "false" ? false : undefined;
 }
 
+/** 状态列切换枚举多选；回到单选时仅保留顺序最前的默认项。 */
 function handleEnumMultipleChange(
   attribute: LabelEditorAttribute,
   enabled: boolean,
 ): void {
   attribute.optionsMultiple = enabled;
+  // 多选可以保留多个默认项，单选必须恢复唯一默认值。
   if (!enabled) {
     const firstDefault = attribute.children.find((option) => option.isDefault);
     attribute.children.forEach((option) => {
@@ -428,9 +430,21 @@ function toggleAttribute(id: string): void {
   expandedAttributeId.value = expandedAttributeId.value === id ? null : id;
 }
 
-/** 删除属性及其子级选项。 */
+/** 为右侧折叠按钮提供与当前展开状态一致的操作提示。 */
+function getAttributeToggleLabel(id: string): string {
+  return t(
+    expandedAttributeId.value === id
+      ? "labelManagement.editor.attributeActions.collapse"
+      : "labelManagement.editor.attributeActions.expand",
+  );
+}
+
+/** 删除属性及子级选项，主属性列表始终至少保留一条。 */
 function deleteAttribute(target: AttributeTarget, id: string): void {
   if (!selectedItem.value) return;
+  // 与禁用按钮一致，避免其他调用将主属性列表删空。
+  if (target === "attributes" && selectedItem.value.attributes.length <= 1)
+    return;
   selectedItem.value[target] = selectedItem.value[target].filter(
     (attribute) => attribute.id !== id,
   );
@@ -548,7 +562,7 @@ function save(): void {
 </script>
 
 <template>
-  <div class="label-editor-page">
+  <DmAppFormPageShell class="label-editor-shell">
     <header class="label-editor-header">
       <a-input
         v-model:value="draft.name"
@@ -590,7 +604,10 @@ function save(): void {
         :class="{ 'is-active': activeLabelTab === 'label' }"
         @click="switchLabelGroup('label')"
       >
-        <span>{{ $t("labelManagement.editor.tabs.custom") }}</span>
+        <TagOutlined aria-hidden="true" />
+        <span class="label-editor-group-text">{{
+          $t("labelManagement.editor.tabs.custom")
+        }}</span>
       </button>
       <button
         type="button"
@@ -600,7 +617,10 @@ function save(): void {
         :class="{ 'is-active': activeLabelTab === 'global' }"
         @click="switchLabelGroup('global')"
       >
-        <span>{{ $t("labelManagement.editor.tabs.global") }}</span>
+        <GlobalOutlined aria-hidden="true" />
+        <span class="label-editor-group-text">{{
+          $t("labelManagement.editor.tabs.global")
+        }}</span>
       </button>
       <button
         type="button"
@@ -610,7 +630,10 @@ function save(): void {
         :class="{ 'is-active': activeLabelTab === 'model' }"
         @click="switchLabelGroup('model')"
       >
-        <span>{{ $t("labelManagement.editor.tabs.model") }}</span>
+        <RobotOutlined aria-hidden="true" />
+        <span class="label-editor-group-text">{{
+          $t("labelManagement.editor.tabs.model")
+        }}</span>
       </button>
     </nav>
 
@@ -858,8 +881,12 @@ function save(): void {
                   allow-clear
                   show-search
                   option-filter-prop="label"
-                  placeholder="请选择模型对应标签"
-                  aria-label="请选择模型对应标签"
+                  :placeholder="
+                    $t('labelManagement.editor.modelMatching.placeholder')
+                  "
+                  :aria-label="
+                    $t('labelManagement.editor.modelMatching.placeholder')
+                  "
                   @change="handleModelLabelChange(item.id, $event)"
                 />
               </label>
@@ -898,14 +925,16 @@ function save(): void {
                   :options="toolOptions"
                 />
               </label>
-              <label v-if="selectedKind === 'label'">
-                <span>标签颜色</span>
-                <input
-                  v-model="selectedItem.color"
-                  type="color"
-                  class="label-editor-color"
+              <div
+                v-if="selectedKind === 'label'"
+                class="label-editor-color-field"
+              >
+                <span>{{ $t("labelManagement.editor.colors.label") }}</span>
+                <LabelColorPicker
+                  :key="selectedItem.id"
+                  v-model:value="selectedItem.color"
                 />
-              </label>
+              </div>
             </div>
           </section>
 
@@ -919,20 +948,15 @@ function save(): void {
                     : "对标注结果进行分类与更详细的属性描述"
                 }}</small>
               </h2>
-              <a-button
-                type="link"
-                class="label-editor-add-button label-editor-attribute-add"
-                @click="addAttribute('attributes')"
-                >{{ $t("labelManagement.editor.addAttribute") }}</a-button
-              >
             </div>
-            <div class="label-editor-attribute-list">
+            <div
+              v-if="selectedItem.attributes.length"
+              class="label-editor-attribute-list"
+            >
               <div
-                v-if="selectedItem.attributes.length"
-                class="label-editor-attribute-columns"
+                class="label-editor-attribute-columns font-base font-bold"
                 aria-hidden="true"
               >
-                <span />
                 <span>属性名称</span>
                 <span>属性类型</span>
                 <span>状态</span>
@@ -948,19 +972,6 @@ function save(): void {
                   data-attribute-target="attributes"
                   data-attribute-row
                 >
-                  <a-button
-                    type="text"
-                    class="label-editor-attribute-toggle"
-                    data-toggle-attribute
-                    title="展开或收起子级"
-                    @click="toggleAttribute(attribute.id)"
-                  >
-                    <RightOutlined
-                      :class="{
-                        'is-expanded': expandedAttributeId === attribute.id,
-                      }"
-                    />
-                  </a-button>
                   <a-input
                     v-model:value="attribute.displayName"
                     class="label-editor-attribute-display-name"
@@ -974,25 +985,70 @@ function save(): void {
                     @change="handleAttributeTypeChange(attribute, $event)"
                   />
                   <div class="label-editor-attribute-flags">
-                    <span v-if="attribute.required">{{
-                      $t("labelManagement.detail.property.required")
-                    }}</span>
+                    <a-checkbox v-model:checked="attribute.required">
+                      {{ $t("labelManagement.detail.property.required") }}
+                    </a-checkbox>
+                    <a-checkbox
+                      v-if="attribute.type === 'enum'"
+                      data-enum-multiple
+                      :checked="attribute.optionsMultiple"
+                      @update:checked="
+                        handleEnumMultipleChange(attribute, $event)
+                      "
+                    >
+                      {{ $t("labelManagement.detail.property.multiple") }}
+                    </a-checkbox>
                   </div>
                   <div class="label-editor-attribute-actions">
-                    <a-button
-                      type="text"
-                      data-add-sibling-attribute
-                      title="新增同级属性"
-                      @click="addSiblingAttribute('attributes', attribute.id)"
-                      ><PlusOutlined
-                    /></a-button>
-                    <a-button
-                      type="text"
-                      danger
-                      title="删除属性"
-                      @click="deleteAttribute('attributes', attribute.id)"
-                      ><DeleteOutlined
-                    /></a-button>
+                    <a-tooltip
+                      :title="
+                        $t('labelManagement.editor.attributeActions.addSibling')
+                      "
+                    >
+                      <a-button
+                        type="text"
+                        data-add-sibling-attribute
+                        :aria-label="
+                          $t(
+                            'labelManagement.editor.attributeActions.addSibling',
+                          )
+                        "
+                        @click="addSiblingAttribute('attributes', attribute.id)"
+                        ><PlusOutlined
+                      /></a-button>
+                    </a-tooltip>
+                    <a-tooltip
+                      :title="
+                        $t('labelManagement.editor.attributeActions.delete')
+                      "
+                    >
+                      <a-button
+                        type="text"
+                        danger
+                        :disabled="selectedItem.attributes.length <= 1"
+                        :aria-label="
+                          $t('labelManagement.editor.attributeActions.delete')
+                        "
+                        @click="deleteAttribute('attributes', attribute.id)"
+                        ><DeleteOutlined
+                      /></a-button>
+                    </a-tooltip>
+                    <a-tooltip :title="getAttributeToggleLabel(attribute.id)">
+                      <a-button
+                        type="text"
+                        class="label-editor-attribute-toggle"
+                        data-toggle-attribute
+                        :aria-label="getAttributeToggleLabel(attribute.id)"
+                        :aria-expanded="expandedAttributeId === attribute.id"
+                        @click="toggleAttribute(attribute.id)"
+                      >
+                        <RightOutlined
+                          :class="{
+                            'is-expanded': expandedAttributeId === attribute.id,
+                          }"
+                        />
+                      </a-button>
+                    </a-tooltip>
                   </div>
                 </div>
                 <div
@@ -1002,96 +1058,147 @@ function save(): void {
                 >
                   <div
                     v-if="attribute.type === 'number'"
-                    class="label-editor-value-grid label-editor-value-grid--number"
+                    class="label-editor-value-grid items-center gap-12"
                   >
-                    <label>
-                      <span>默认值</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.defaultValue")
+                      }}</span>
                       <a-input-number
                         v-model:value="attribute.defaultValue"
-                        placeholder="请输入默认值"
+                        class="label-editor-default-value"
+                        :aria-label="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
+                        :placeholder="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
                       />
                     </label>
-                    <label>
-                      <span>最小值</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.min")
+                      }}</span>
                       <a-input-number
                         v-model:value="attribute.min"
-                        placeholder="请输入最小值"
+                        :aria-label="$t('labelManagement.property.fields.min')"
+                        :placeholder="$t('labelManagement.property.fields.min')"
                       />
                     </label>
-                    <label>
-                      <span>最大值</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.max")
+                      }}</span>
                       <a-input-number
                         v-model:value="attribute.max"
-                        placeholder="请输入最大值"
+                        :aria-label="$t('labelManagement.property.fields.max')"
+                        :placeholder="$t('labelManagement.property.fields.max')"
                       />
                     </label>
-                    <label>
-                      <span>单位</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.unit")
+                      }}</span>
                       <a-input
                         v-model:value="attribute.unit"
-                        placeholder="例如：mm"
+                        :aria-label="$t('labelManagement.property.fields.unit')"
+                        :placeholder="
+                          $t('labelManagement.editor.unitPlaceholder')
+                        "
                       />
                     </label>
                   </div>
 
                   <div
                     v-else-if="attribute.type === 'text'"
-                    class="label-editor-value-grid"
+                    class="label-editor-value-grid items-center gap-12"
                   >
-                    <label>
-                      <span>默认值</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.defaultValue")
+                      }}</span>
                       <a-input
                         v-model:value="attribute.defaultValue"
-                        placeholder="请输入默认值"
+                        class="label-editor-default-value"
+                        :aria-label="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
+                        :placeholder="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
                       />
                     </label>
                   </div>
 
                   <div
                     v-else-if="attribute.type === 'date'"
-                    class="label-editor-value-grid"
+                    class="label-editor-value-grid items-center gap-12"
                   >
-                    <label>
-                      <span>默认值</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.defaultValue")
+                      }}</span>
                       <a-date-picker
                         v-model:value="attribute.defaultValue"
+                        class="label-editor-default-value"
                         value-format="YYYY-MM-DD"
-                        placeholder="请选择默认日期"
+                        :aria-label="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
+                        :placeholder="
+                          $t('labelManagement.editor.defaultDatePlaceholder')
+                        "
                       />
                     </label>
                   </div>
 
                   <div
                     v-else-if="attribute.type === 'boolean'"
-                    class="label-editor-value-grid"
+                    class="label-editor-value-grid items-center gap-12"
                   >
-                    <label>
-                      <span>默认值</span>
+                    <label class="label-editor-value-field items-center gap-8">
+                      <span class="font-sm">{{
+                        $t("labelManagement.property.fields.defaultValue")
+                      }}</span>
                       <a-select
                         :value="getBooleanDefaultValue(attribute)"
+                        class="label-editor-default-value"
                         :options="booleanDefaultOptions"
                         allow-clear
-                        placeholder="请选择是否"
+                        :aria-label="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
+                        :placeholder="
+                          $t('labelManagement.property.fields.defaultValue')
+                        "
                         @change="handleBooleanDefaultChange(attribute, $event)"
                       />
                     </label>
                   </div>
 
                   <template v-else-if="attribute.type === 'enum'">
-                    <div class="label-editor-enum-toolbar">
-                      <a-button
-                        size="small"
-                        @click="addChildAttribute('attributes', attribute.id)"
+                    <div
+                      v-if="!attribute.children.length"
+                      class="label-editor-enum-empty"
+                    >
+                      <a-tooltip
+                        :title="
+                          $t(
+                            'labelManagement.editor.attributeActions.addOption',
+                          )
+                        "
                       >
-                        <PlusOutlined /> 添加枚举项
-                      </a-button>
-                    </div>
-                    <div class="label-editor-enum-columns" aria-hidden="true">
-                      <span>枚举名称</span>
-                      <span>枚举值</span>
-                      <span>说明</span>
-                      <span>默认</span>
-                      <span />
+                        <a-button
+                          type="text"
+                          :aria-label="
+                            $t(
+                              'labelManagement.editor.attributeActions.addOption',
+                            )
+                          "
+                          @click="addChildAttribute('attributes', attribute.id)"
+                          ><PlusOutlined
+                        /></a-button>
+                      </a-tooltip>
                     </div>
                     <div
                       v-for="option in attribute.children"
@@ -1139,19 +1246,53 @@ function save(): void {
                         "
                         >默认</a-radio
                       >
-                      <a-button
-                        type="text"
-                        danger
-                        title="删除枚举项"
-                        @click="
-                          deleteAttributeOption(
-                            'attributes',
-                            attribute.id,
-                            option.id,
-                          )
-                        "
-                        ><DeleteOutlined
-                      /></a-button>
+                      <div class="label-editor-attribute-actions">
+                        <a-tooltip
+                          :title="
+                            $t(
+                              'labelManagement.editor.attributeActions.addOption',
+                            )
+                          "
+                        >
+                          <a-button
+                            type="text"
+                            :aria-label="
+                              $t(
+                                'labelManagement.editor.attributeActions.addOption',
+                              )
+                            "
+                            @click="
+                              addChildAttribute('attributes', attribute.id)
+                            "
+                            ><PlusOutlined
+                          /></a-button>
+                        </a-tooltip>
+                        <a-tooltip
+                          :title="
+                            $t(
+                              'labelManagement.editor.attributeActions.deleteOption',
+                            )
+                          "
+                        >
+                          <a-button
+                            type="text"
+                            danger
+                            :aria-label="
+                              $t(
+                                'labelManagement.editor.attributeActions.deleteOption',
+                              )
+                            "
+                            @click="
+                              deleteAttributeOption(
+                                'attributes',
+                                attribute.id,
+                                option.id,
+                              )
+                            "
+                            ><DeleteOutlined
+                          /></a-button>
+                        </a-tooltip>
+                      </div>
                     </div>
                   </template>
 
@@ -1161,23 +1302,17 @@ function save(): void {
                   >
                     JSON 类型由标注端按结构录入，不设置默认值。
                   </p>
-
-                  <div class="label-editor-value-switches">
-                    <label>
-                      <span>是否必填</span>
-                      <a-switch v-model:checked="attribute.required" />
-                    </label>
-                    <label v-if="attribute.type === 'enum'">
-                      <span>是否多选</span>
-                      <a-switch
-                        data-enum-multiple
-                        :checked="attribute.optionsMultiple"
-                        @change="handleEnumMultipleChange(attribute, $event)"
-                      />
-                    </label>
-                  </div>
                 </div>
               </div>
+              <a-button
+                type="text"
+                block
+                class="label-editor-attribute-add"
+                @click="addAttribute('attributes')"
+              >
+                <template #icon><PlusOutlined /></template>
+                {{ $t("labelManagement.editor.addAttribute") }}
+              </a-button>
             </div>
           </section>
         </template>
@@ -1186,27 +1321,48 @@ function save(): void {
         </div>
       </main>
     </div>
-
-    <footer class="label-editor-footer" data-editor-footer>
-      <a-button type="primary" @click="save"><span>确认</span></a-button>
-      <a-button @click="emit('close')"><span>取消</span></a-button>
-    </footer>
-  </div>
+    <template #actions>
+      <footer class="label-editor-footer" data-editor-footer>
+        <a-button type="primary" @click="save"><span>确认</span></a-button>
+        <a-button @click="emit('close')"><span>取消</span></a-button>
+      </footer>
+    </template>
+  </DmAppFormPageShell>
 </template>
 
 <style scoped lang="less">
-.label-editor-page {
+/* 复用二级表单壳，取消卡片内层留白，让工具栏、工作区和操作栏连续相接。 */
+.label-editor-shell {
   --editor-field-width: 286px;
-  /* 顶部和底部跨列，中间将分组导航与标签、属性编辑区并排展示。 */
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+.label-editor-shell :deep(.afp-body) {
+  overflow: hidden;
+}
+.label-editor-shell :deep(.afp-card) {
+  height: 100%;
+  border-radius: 0;
+}
+.label-editor-shell :deep(.afp-card > .ant-card-body) {
+  padding: 0;
+  /* 顶部跨列，分组导航与标签、属性编辑区并排且分别保留滚动空间。 */
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
-  grid-template-rows: 64px minmax(0, 1fr) 65px;
+  grid-template-columns: 160px minmax(0, 1fr);
+  grid-template-rows: 64px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  background: var(--dm-bg-layout);
+  background: var(--dm-bg-container);
+}
+/* Ant Card 的 clearfix 伪元素不能成为 Grid 子项，否则会将跨列工具栏推到末行。 */
+.label-editor-shell :deep(.afp-card > .ant-card-body::before),
+.label-editor-shell :deep(.afp-card > .ant-card-body::after) {
+  display: none;
 }
 .label-editor-header {
   grid-column: 1 / -1;
+  grid-row: 1;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -1255,7 +1411,6 @@ function save(): void {
   grid-template-columns: 420px minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  margin: 12px 12px 12px 8px;
   overflow: hidden;
 }
 .label-editor-workspace--model {
@@ -1288,8 +1443,8 @@ function save(): void {
   min-height: 0;
   flex-direction: column;
   gap: 4px;
-  margin: 12px 0 12px 12px;
-  padding: 12px 6px;
+  padding: 12px 20px;
+  border-right: 1px solid var(--dm-border-2);
   overflow-y: auto;
   background: var(--dm-bg-container);
 }
@@ -1299,7 +1454,7 @@ function save(): void {
   min-width: 0;
   min-height: 44px;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   margin: 0;
   padding: 0 6px;
@@ -1314,10 +1469,10 @@ function save(): void {
 .label-editor-group-tabs button.is-active {
   color: var(--dm-primary);
 }
-.label-editor-group-tabs button span {
+.label-editor-group-text {
   position: relative;
 }
-.label-editor-group-tabs button.is-active span::after {
+.label-editor-group-tabs button.is-active .label-editor-group-text::after {
   position: absolute;
   right: 0;
   bottom: -8px;
@@ -1562,9 +1717,14 @@ function save(): void {
   gap: 18px 24px;
 }
 .label-editor-basic-grid--aligned {
-  grid-template-columns: repeat(2, var(--editor-field-width)) minmax(80px, 1fr);
+  /* 颜色组需要完整一列，空间不足时整体换行，避免挤压或横向溢出。 */
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--editor-field-width)), var(--editor-field-width))
+  );
 }
-.label-editor-basic-grid label {
+.label-editor-basic-grid label,
+.label-editor-color-field {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -1616,125 +1776,101 @@ function save(): void {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.label-editor-color {
-  width: 38px;
-  height: 34px;
-  padding: 3px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 4px;
-}
 .label-editor-attribute-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   margin-bottom: 12px;
+  /* 表头与属性行共用外边框，行间使用分隔线组成连续列表。 */
+  overflow: hidden;
+  border: 1px solid var(--dm-border);
+  border-radius: 6px;
+  background: var(--dm-bg-container);
 }
 .label-editor-attribute-item {
   overflow-x: auto;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 4px;
-  background: var(--dm-bg-container);
+}
+.label-editor-attribute-add.ant-btn {
+  height: 40px;
+  border-top: 1px dashed var(--dm-border);
+  border-radius: 0;
+}
+.label-editor-attribute-item + .label-editor-attribute-item {
+  border-top: 1px solid var(--dm-border-2);
 }
 .label-editor-attribute-columns {
   display: grid;
   grid-template-columns:
-    28px var(--editor-field-width) 130px minmax(90px, auto)
-    auto;
+    minmax(120px, var(--editor-field-width)) 130px minmax(140px, 1fr)
+    112px;
   align-items: center;
   gap: 10px;
-  padding: 0 0 2px;
-  color: var(--dm-text-3);
-  font-size: 12px;
-}
-.label-editor-attribute-columns span:last-child {
-  padding-left: 6px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dm-border-2);
+  background: var(--dm-fill-4);
+  color: var(--dm-text);
 }
 .label-editor-attribute-row {
   display: grid;
   grid-template-columns:
-    28px var(--editor-field-width) 130px minmax(90px, auto)
-    auto;
+    minmax(120px, var(--editor-field-width)) 130px minmax(140px, 1fr)
+    112px;
   align-items: center;
   gap: 10px;
-  min-height: 52px;
-  padding: 9px 12px;
+  min-height: 78px;
+  padding: 20px 16px;
 }
 .label-editor-attribute-flags {
   display: flex;
   min-height: 22px;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  white-space: nowrap;
 }
-.label-editor-attribute-flags span {
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--dm-fill-3);
-  color: var(--dm-text-2);
-  font-size: 12px;
-  line-height: 20px;
+.label-editor-attribute-flags
+  :deep(.ant-checkbox-wrapper + .ant-checkbox-wrapper) {
+  margin-inline-start: 0;
 }
 .label-editor-attribute-config {
   margin: 0;
-  padding: 14px;
+  padding: 14px 16px;
   overflow-x: auto;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-fill-4);
 }
-.label-editor-value-grid {
-  display: grid;
-  grid-template-columns: minmax(0, var(--editor-field-width));
-  gap: 12px;
-}
-.label-editor-value-grid--number {
-  grid-template-columns: repeat(auto-fit, minmax(0, var(--editor-field-width)));
-}
-.label-editor-value-grid label {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 6px;
+/* 标题与控件不压缩换行，空间不足时由展开区承接横向滚动。 */
+.label-editor-value-field {
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: var(--dm-text-2);
-  font-size: 12px;
-  font-weight: 600;
 }
 .label-editor-value-grid :deep(.ant-input-number),
 .label-editor-value-grid :deep(.ant-picker),
-.label-editor-value-grid :deep(.ant-select) {
-  width: 100%;
+.label-editor-value-grid :deep(.ant-select),
+.label-editor-value-grid :deep(.ant-input) {
+  width: 130px;
+  flex-shrink: 0;
 }
-.label-editor-enum-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
+/* 默认值控件与属性类型选择框保持同宽。 */
+.label-editor-value-grid .label-editor-default-value {
+  width: 130px;
+  max-width: 100%;
 }
-.label-editor-value-switches label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--dm-text-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-.label-editor-enum-columns,
 .label-editor-attribute-option {
   display: grid;
-  grid-template-columns: repeat(3, var(--editor-field-width)) 90px 32px;
+  /* 空间不足时收窄输入列，保留默认选择及行内操作的可见空间。 */
+  grid-template-columns:
+    repeat(3, minmax(100px, var(--editor-field-width)))
+    90px 72px;
   align-items: center;
   gap: 10px;
-}
-.label-editor-enum-columns {
-  margin-bottom: 6px;
-  padding: 0 1px;
-  color: var(--dm-text-3);
-  font-size: 12px;
 }
 .label-editor-attribute-option + .label-editor-attribute-option {
   margin-top: 8px;
 }
-/* 操作列仅宽 32px，清除文字按钮内边距以避免删除图标偏离背景中心。 */
-.label-editor-attribute-option :deep(.ant-btn) {
+/* 行内加号和删除按钮保持相同点击区域，图标在悬停背景内居中。 */
+.label-editor-enum-empty :deep(.ant-btn),
+.label-editor-attribute-actions :deep(.ant-btn) {
   display: inline-flex;
   width: 32px;
   height: 32px;
@@ -1750,25 +1886,15 @@ function save(): void {
   color: var(--dm-text-3);
   font-size: 13px;
 }
-.label-editor-value-switches {
-  display: flex;
-  gap: 40px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--dm-border-2);
-}
 .label-editor-attribute-toggle {
-  width: 28px;
+  width: 32px;
   height: 32px;
   padding: 0;
 }
 .label-editor-attribute-actions {
   display: flex;
   align-items: center;
-}
-.label-editor-attribute-actions :deep(.ant-btn) {
-  width: 32px;
-  padding: 0;
+  gap: 8px;
 }
 .label-editor-json {
   grid-column: 1 / -1;
@@ -1787,14 +1913,9 @@ function save(): void {
     monospace;
 }
 .label-editor-footer {
-  grid-column: 1 / -1;
-  grid-row: 3;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 20px;
-  border-top: 1px solid var(--dm-border-2);
-  background: var(--dm-bg-container);
 }
 .label-editor-footer :deep(.ant-btn) {
   width: 92px;
@@ -1802,11 +1923,12 @@ function save(): void {
   height: 38px;
 }
 @media (width <= 900px) {
-  .label-editor-page {
-    grid-template-rows: auto minmax(0, 1fr) 65px;
+  .label-editor-shell :deep(.afp-card > .ant-card-body) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
   .label-editor-header {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
     padding: 10px 16px;
   }
@@ -1817,13 +1939,32 @@ function save(): void {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+  /* 窄屏分组导航移到工具栏下方，保证列表和颜色控件仍有可操作宽度。 */
+  .label-editor-group-tabs {
+    grid-row: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 8px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--dm-border-2);
+  }
+  .label-editor-group-tabs button {
+    flex: 1 0 auto;
+    padding: 0 8px;
+  }
   .label-editor-workspace {
+    grid-column: 1;
+    grid-row: 3;
     display: block;
     overflow: auto;
   }
   .label-editor-sidebar {
     overflow: visible;
     border-right: 0;
+    border-bottom: 1px solid var(--dm-border-2);
+  }
+  .label-editor-json {
+    grid-row: 2 / -1;
   }
   .label-editor-detail {
     overflow: visible;
@@ -1833,18 +1974,17 @@ function save(): void {
   }
   .label-editor-attribute-row,
   .label-editor-attribute-option,
-  .label-editor-enum-columns,
   .label-editor-attribute-columns {
     grid-template-columns: minmax(0, var(--editor-field-width));
   }
   .label-editor-attribute-columns {
     display: none;
+  }
+  .label-editor-attribute-actions {
+    justify-self: end;
   }
   .label-editor-option-indent {
     display: none;
-  }
-  .label-editor-value-grid--number {
-    grid-template-columns: minmax(0, var(--editor-field-width));
   }
   .label-editor-model-matching-detail {
     grid-template-columns: minmax(0, var(--editor-field-width));

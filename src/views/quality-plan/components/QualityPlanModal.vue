@@ -308,24 +308,6 @@ async function handleSubmit() {
           </a-col>
         </a-row>
 
-        <a-row :gutter="16">
-          <a-col :span="24">
-            <a-form-item
-              :label="$t('qualityPlan.form.description')"
-              name="description"
-            >
-              <a-textarea
-                v-model:value="formModel.description"
-                class="app-description-textarea"
-                :disabled="isReadonly"
-                :rows="1"
-                :maxlength="200"
-                :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
-              />
-            </a-form-item>
-          </a-col>
-        </a-row>
-
         <a-form-item
           v-if="isWorkflowPage"
           class="quality-plan-workflow-field"
@@ -425,6 +407,24 @@ async function handleSubmit() {
             </a-button>
           </div>
         </a-form-item>
+
+        <a-row :gutter="16">
+          <a-col :span="24">
+            <a-form-item
+              :label="$t('qualityPlan.form.description')"
+              name="description"
+            >
+              <a-textarea
+                v-model:value="formModel.description"
+                class="app-description-textarea"
+                :disabled="isReadonly"
+                :rows="1"
+                :maxlength="200"
+                :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
 
         <div
           v-if="!isWorkflowPage"

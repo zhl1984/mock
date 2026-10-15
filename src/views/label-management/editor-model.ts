@@ -180,13 +180,34 @@ function isEditorData(value: unknown): value is LabelTemplateEditorData {
   );
 }
 
-/** 为旧会话草稿补齐属性子级数组，避免升级后读取历史数据时报错。 */
+/** 创建默认文本属性，供空列表补齐和编辑器新增共用。 */
+export function createDefaultLabelAttribute(id: string): LabelEditorAttribute {
+  return {
+    id,
+    displayName: "",
+    exportName: "",
+    type: "text",
+    unit: "",
+    readonly: false,
+    required: false,
+    optionsMultiple: false,
+    children: [],
+  };
+}
+
+/** 补齐空属性列表与旧草稿字段，保留已有属性内容。 */
 function normalizeEditorData(
   data: LabelTemplateEditorData,
 ): LabelTemplateEditorData {
   const cloned = cloneEditorData(data);
   [...cloned.labels, ...cloned.globalLabels].forEach((item) => {
     item.constraints.points ??= ["", ""];
+    // 编辑工作区至少保留一条属性；隐藏的关键点配置不受影响。
+    if (!item.attributes.length) {
+      item.attributes.push(
+        createDefaultLabelAttribute(`${item.id}-default-attribute`),
+      );
+    }
     [...item.attributes, ...item.keypointAttributes].forEach((attribute) => {
       const legacyType = String(attribute.type);
       attribute.type =
@@ -237,7 +258,9 @@ export function getLabelTemplateEditorData(
   } catch {
     // 本地草稿损坏时恢复默认编辑数据。
   }
-  return templateId === "0001" ? vehicleEditor() : blankEditor(templateId);
+  return normalizeEditorData(
+    templateId === "0001" ? vehicleEditor() : blankEditor(templateId),
+  );
 }
 
 export function saveLabelTemplateEditorData(

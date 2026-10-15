@@ -372,6 +372,12 @@
       building: "建设中",
     },
     editor: {
+      colors: {
+        label: "标签颜色",
+        more: "更多",
+        moreLabel: "更多颜色",
+        choose: "选择颜色 {color}",
+      },
       tabs: {
         custom: "自定义标签",
         global: "全局标签",
@@ -379,6 +385,16 @@
       },
       labelGroup: "标签组",
       addAttribute: "新增属性",
+      unitPlaceholder: "单位，如 mm",
+      defaultDatePlaceholder: "默认日期",
+      attributeActions: {
+        addSibling: "新增同级属性",
+        delete: "删除属性",
+        expand: "展开属性配置",
+        collapse: "收起属性配置",
+        addOption: "添加枚举项",
+        deleteOption: "删除枚举项",
+      },
       modelMatching: {
         title: "匹配模型标签",
         description: "对模型预标注提供标签对应关系",
@@ -387,6 +403,7 @@
         matched: "已匹配",
         currentLabel: "当前标签",
         modelLabel: "模型标签",
+        placeholder: "模型对应标签",
         unauthorized: {
           title: "无法开启匹配模型标签",
           content: "当前账号暂无模型标签匹配权限，请联系平台管理员申请授权",
