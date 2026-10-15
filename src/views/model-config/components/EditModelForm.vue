@@ -168,7 +168,7 @@ defineExpose({ submit });
     <a-form :model="form" layout="vertical" class="edit-form" size="middle">
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
-        class="form-half"
+        class="form-third"
         required
       >
         <a-input :value="form.name" size="middle" disabled />
@@ -192,7 +192,7 @@ defineExpose({ submit });
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.purpose')"
-        class="form-full"
+        class="form-third"
       >
         <a-textarea
           v-model:value="form.purpose"
@@ -202,14 +202,14 @@ defineExpose({ submit });
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
-        class="form-full"
+        class="form-third"
         required
       >
         <a-input :value="form.endpoint" size="middle" disabled />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
-        class="form-full"
+        class="form-third"
       >
         <a-input-password
           v-model:value="form.apiKey"
@@ -341,6 +341,11 @@ defineExpose({ submit });
 .form-full {
   min-width: 0;
 }
+.form-third {
+  grid-column: 1 / -1;
+  width: 33.3333%;
+  min-width: 0;
+}
 .form-full {
   grid-column: 1 / -1;
 }
@@ -447,6 +452,10 @@ defineExpose({ submit });
   }
   .form-full {
     grid-column: auto;
+  }
+  .form-third {
+    grid-column: auto;
+    width: 100%;
   }
   .iteration-grid {
     flex-wrap: wrap;

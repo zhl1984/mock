@@ -31,6 +31,7 @@ export interface ModelConfigRecord {
   modelDesc: string | null;
   modelId: number;
   modelName: string;
+  projectTypeId?: number;
   selfIterationEnabled: boolean;
   selfIterationSupported: boolean;
   status: ModelConfigStatus;
@@ -66,6 +67,7 @@ export interface CreateModelConfigInput {
   labels: ModelOutputLabelInput[];
   modelDesc: string;
   modelName: string;
+  projectTypeId: number;
   selfIterationEnabled: boolean;
   selfIterationSupported: boolean;
 }
@@ -75,6 +77,7 @@ export interface UpdateModelConfigInput {
   apiKey: string;
   labels: ModelOutputLabelInput[];
   modelDesc: string;
+  projectTypeId: number;
   selfIterationEnabled: boolean;
   selfIterationSupported: boolean;
 }

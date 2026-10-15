@@ -177,7 +177,7 @@ watch(
 .model-form-section {
   box-sizing: border-box;
   width: 100%;
-  max-width: calc(100% * 2 / 3);
+  max-width: none;
   margin: 0;
   padding: 24px;
   background: transparent;
