@@ -68,7 +68,11 @@ setLayoutPath?.(() => [
 
 <template>
   <main class="salt-records-page">
-    <ModelIterationPanel :iterations="iterations" :page-size="10">
+    <ModelIterationPanel
+      class="salt-records-panel"
+      :iterations="iterations"
+      :page-size="10"
+    >
       <template #extra
         ><a-button type="primary" @click="handleOpenVisualization"
           ><FullscreenOutlined />{{
@@ -84,12 +88,57 @@ setLayoutPath?.(() => [
 .salt-records-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
   width: 100%;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   background: var(--dm-bg-layout);
+  overflow: hidden;
 }
 .salt-records-page :deep(.model-iteration-panel) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   margin-top: 0;
+}
+.salt-records-page :deep(.mip-header) {
+  flex: 0 0 auto;
+  padding-bottom: 0;
+}
+.salt-records-page :deep(.mip-content) {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 18.5px;
+}
+.salt-records-page :deep(.mip-top-row) {
+  flex: 0 0 300px;
+  height: 300px;
+}
+.salt-records-page :deep(.mip-segment-card),
+.salt-records-page :deep(.mip-chart) {
+  height: 300px;
+  box-sizing: border-box;
+}
+.salt-records-page :deep(.mip-chart-canvas) {
+  height: 240px;
+}
+.salt-records-page :deep(.mip-table) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.salt-records-page :deep(.mip-table-body) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.salt-records-page :deep(.mip-pagination) {
+  flex: 0 0 auto;
+}
+@media (width <= 768px) {
+  .salt-records-page :deep(.mip-top-row) {
+    flex-basis: auto;
+    height: auto;
+  }
 }
 </style>

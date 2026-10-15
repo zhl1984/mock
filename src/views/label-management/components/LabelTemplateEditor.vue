@@ -1353,6 +1353,14 @@ function save(): void {
   grid-template-rows: 64px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
+  /* 标题、滚动工作区与操作栏共用完整圆角外框。 */
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+/* 工作区负责内部滚动，路由外框只承担裁切。 */
+.label-editor-page.main-layout__page {
+  overflow: hidden;
   background: var(--dm-bg-container);
 }
 /* Ant Card 的 clearfix 伪元素不能成为 Grid 子项，否则会将跨列工具栏推到末行。 */

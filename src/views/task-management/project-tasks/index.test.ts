@@ -95,6 +95,15 @@ vi.mock("@/components/Table/index.vue", () => ({
   }),
 }));
 
+vi.mock("@/components/Charts/index.vue", () => ({
+  default: defineComponent({
+    props: { option: { type: Object, required: true } },
+    setup() {
+      return () => h("div");
+    },
+  }),
+}));
+
 import ProjectTasksPage from "./index.vue";
 
 const mountedApps: Array<() => void> = [];
@@ -158,7 +167,30 @@ describe("project tasks page", () => {
     expect(basicInfoCard?.textContent).toContain("2026-10-08");
     expect(basicInfoCard?.textContent).toContain("项目描述");
     expect(basicInfoCard?.textContent).toContain("医学影像目标检测任务");
-    expect(container.querySelector(".project-task-statistics")).toBeNull();
+    expect(
+      container.querySelector(".project-task-statistics")?.textContent,
+    ).toContain("任务总数");
+    expect(
+      [...container.querySelectorAll("[data-project-statistic] dd")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["240", "760", "320", "180", "640"]);
+    expect(container.querySelector(".pts-data-total")?.textContent).toBe(
+      "2140",
+    );
+    expect(
+      container
+        .querySelector('[data-project-statistic="annotation"]')
+        ?.getAttribute("title"),
+    ).toContain("760");
+    expect(
+      container
+        .querySelector('[data-project-statistic="annotation"]')
+        ?.getAttribute("title"),
+    ).not.toContain("760.0");
+    expect(
+      container.querySelector('.pts-legend [aria-label="待开始: 2"]'),
+    ).not.toBeNull();
     expect(
       container.querySelector(".project-task-table-title")?.textContent,
     ).toBe("任务列表");
@@ -228,6 +260,12 @@ describe("project tasks page", () => {
     );
     confirmConfig.onOk();
     await nextTick();
+    expect(
+      container.querySelector('.pts-legend [aria-label="待开始: 1"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('.pts-legend [aria-label="进行中: 3"]'),
+    ).not.toBeNull();
     expect(
       container.querySelector('[data-rendered-cell="project-task-4-status"]')
         ?.textContent,

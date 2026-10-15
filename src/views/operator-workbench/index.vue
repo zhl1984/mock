@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { Grid, message } from "ant-design-vue";
@@ -46,6 +46,8 @@ const taskTabGutter = computed(() => (screens.value.xs ? 8 : 24));
 const projects = ref(createWorkbenchProjects());
 const activeFilter = ref<ProjectFilter>("all");
 const activeTaskFilter = ref<TaskFilter>("all");
+const TASK_PAGE_SIZE = 5;
+const taskCurrentPage = ref(1);
 const searchInput = ref("");
 const refreshing = ref(false);
 const carousel = ref<CarouselControls>();
@@ -96,6 +98,26 @@ const visibleTasks = computed(() => {
     .sort((left, right) => right.deadline.localeCompare(left.deadline));
   return [...reworkTasks, ...activeTasks];
 });
+
+// 分页只截取已筛选、排序的列表，不影响完整数量和任务操作。
+const pagedTasks = computed(() => {
+  const start = (taskCurrentPage.value - 1) * TASK_PAGE_SIZE;
+  return visibleTasks.value.slice(start, start + TASK_PAGE_SIZE);
+});
+
+/** 切换待办标签回到第一页，避免较少结果落在空的末页。 */
+watch(activeTaskFilter, () => {
+  taskCurrentPage.value = 1;
+});
+
+/** 沿用平台列表的范围与总数文案。 */
+function showTaskTotal(total: number, range: [number, number]): string {
+  return t("ruleCenter.pagination", {
+    start: range[0],
+    end: range[1],
+    total,
+  });
+}
 
 // 原始类型用于互斥筛选，翻译后的指标仅用于展示，不参与搜索或计数。
 const projectMetricKeys = {
@@ -341,7 +363,7 @@ onBeforeUnmount(() => {
             />
           </a-tabs>
           <article
-            v-for="task in visibleTasks"
+            v-for="task in pagedTasks"
             :key="task.id"
             data-current-task
             :data-task-kind="task.kind"
@@ -384,6 +406,18 @@ onBeforeUnmount(() => {
             class="ow-task-empty"
             :description="t('operatorWorkbench.noTasks')"
           />
+          <div
+            v-if="visibleTasks.length > TASK_PAGE_SIZE"
+            class="ow-task-pagination pd-16"
+          >
+            <a-pagination
+              v-model:current="taskCurrentPage"
+              :page-size="TASK_PAGE_SIZE"
+              :total="visibleTasks.length"
+              :show-size-changer="false"
+              :show-total="showTaskTotal"
+            />
+          </div>
         </div>
       </section>
 
@@ -402,7 +436,7 @@ onBeforeUnmount(() => {
         <div class="ow-project-toolbar flex-between">
           <a-tabs
             v-model:active-key="activeFilter"
-            class="ow-project-tabs"
+            class="ow-project-tabs flex-1"
             :aria-label="t('operatorWorkbench.availableTitle')"
           >
             <a-tab-pane
@@ -610,6 +644,22 @@ onBeforeUnmount(() => {
 .ow-current-task:last-child {
   border-bottom: 0;
 }
+.ow-task-pagination {
+  display: flex;
+  justify-content: flex-end;
+}
+.ow-task-pagination :deep(.ant-pagination) {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+@media (max-width: 760px) {
+  .ow-task-pagination :deep(.ant-pagination-total-text) {
+    flex-basis: 100%;
+    text-align: right;
+  }
+}
 .ow-task-main,
 .ow-progress-wrap {
   min-width: 0;
@@ -643,9 +693,6 @@ onBeforeUnmount(() => {
   gap: 24px;
   margin-bottom: 16px;
   flex-wrap: wrap;
-}
-.ow-project-tabs {
-  min-width: 0;
 }
 .ow-project-tabs :deep(.ant-tabs-nav) {
   margin: 0;
@@ -769,7 +816,7 @@ onBeforeUnmount(() => {
     grid-column: 1;
   }
   .ow-project-tabs {
-    width: 100%;
+    flex-basis: 100%;
   }
   .ow-project-footer {
     flex-wrap: wrap;

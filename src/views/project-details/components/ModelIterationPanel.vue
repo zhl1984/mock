@@ -214,27 +214,29 @@ const option = computed<EChartsOption>(() => ({
             t("projectManagement.detail.modelIteration.table.delta")
           }}</span>
         </div>
-        <div v-for="row in pagedRows" :key="row.iterationId" class="mip-row">
-          <strong>{{
-            t("projectManagement.detail.modelIteration.roundLabel", {
-              round: row.roundNo,
-            })
-          }}</strong
-          ><span>{{
-            t("projectManagement.detail.modelIteration.table.preLabelStage")
-          }}</span
-          ><span>{{ statusLabels[row.status] ?? row.status }}</span
-          ><span>{{ row.accuracy == null ? "-" : `${row.accuracy}%` }}</span
-          ><span>{{
-            row.accuracyDelta == null ? "-" : `+${row.accuracyDelta}%`
-          }}</span>
+        <div class="mip-table-body">
+          <div v-for="row in pagedRows" :key="row.iterationId" class="mip-row">
+            <strong>{{
+              t("projectManagement.detail.modelIteration.roundLabel", {
+                round: row.roundNo,
+              })
+            }}</strong
+            ><span>{{
+              t("projectManagement.detail.modelIteration.table.preLabelStage")
+            }}</span
+            ><span>{{ statusLabels[row.status] ?? row.status }}</span
+            ><span>{{ row.accuracy == null ? "-" : `${row.accuracy}%` }}</span
+            ><span>{{
+              row.accuracyDelta == null ? "-" : `+${row.accuracyDelta}%`
+            }}</span>
+          </div>
+          <!-- 无迭代数据时仍保留表头，空态只替换表体行。 -->
+          <a-empty
+            v-if="!rows.length"
+            class="mip-empty font-base"
+            :description="t('components.table.empty')"
+          />
         </div>
-        <!-- 无迭代数据时仍保留表头，空态只替换表体行。 -->
-        <a-empty
-          v-if="!rows.length"
-          class="mip-empty font-base"
-          :description="t('components.table.empty')"
-        />
         <div
           v-if="pageSize > 0 && rows.length > 0"
           class="mip-pagination flex justify-end m-t-16"
@@ -347,6 +349,13 @@ const option = computed<EChartsOption>(() => ({
 .mip-table {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+}
+.mip-table-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
 }
 .mip-row {
   display: grid;

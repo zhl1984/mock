@@ -1532,6 +1532,11 @@
     },
     detail: {
       searchPlaceholder: "搜索任务",
+      configuration: {
+        dataset: "数据集",
+        labelTemplate: "标签模版",
+        qualityPlan: "质检方案",
+      },
       status: {
         annotating: "标注中",
         qualityChecking: "质检中",
@@ -2125,6 +2130,24 @@
     },
     projectTasks: {
       searchPlaceholder: "搜索任务名称",
+      statistics: {
+        tasksTitle: "任务统计",
+        dataTitle: "数据统计",
+        dataTotal: "数据总量",
+        dataDistribution: "数据状态分布",
+        dataSegment: "{name}：{value}，占比 {percent}",
+        total: "任务总数",
+        totalLabel: "任务总数 {total}",
+        annotation: "标注中",
+        review: "质检中",
+        rework: "返修中",
+        completed: "已完成",
+        pending: "待开始",
+        datasets: "数据集数量",
+        annotators: "标注员数",
+        samples: "样本总数",
+        quality: "质检员数",
+      },
       basicInfo: {
         title: "基本信息",
         projectName: "项目名称",

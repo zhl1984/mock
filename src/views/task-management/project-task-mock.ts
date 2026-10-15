@@ -12,6 +12,7 @@ export type ProjectTaskRow = {
   claimedSamples: number;
   processedSamples: number;
   assigneeName?: string;
+  rework?: boolean;
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
@@ -130,7 +131,10 @@ export function applyProjectTaskReviewDecision(
 
   if (decision === "reject") {
     const annotationTask = rows.find((row) => row.type === "annotation");
-    if (annotationTask) annotationTask.status = "running";
+    if (annotationTask) {
+      annotationTask.status = "running";
+      annotationTask.rework = true;
+    }
   }
 
   saveProjectTaskMockRows(projectCode, rows);
@@ -146,6 +150,7 @@ export function submitProjectAnnotationTask(
   const annotationTask = rows.find((row) => row.id === annotationTaskId);
   if (annotationTask?.type === "annotation") {
     annotationTask.status = "completed";
+    annotationTask.rework = false;
     annotationTask.unclaimedSamples = 0;
     annotationTask.claimedSamples = annotationTask.sampleTotal;
     annotationTask.processedSamples = annotationTask.sampleTotal;
