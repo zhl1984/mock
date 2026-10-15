@@ -8,24 +8,31 @@ import {
 beforeEach(() => sessionStorage.clear());
 
 describe("label template editor model", () => {
-  it("默认样例、旧草稿和 JSON 空属性列表补齐一条文本属性", () => {
+  it("初始样例提供默认属性，旧草稿和 JSON 导入保留空属性列表", () => {
     const data = getLabelTemplateEditorData("0001");
     expect(data.labels.every((item) => item.attributes.length === 1)).toBe(
       true,
     );
     data.labels[0]!.attributes = [];
+    data.globalLabels[0]!.attributes = [];
     const json = JSON.stringify(data);
     sessionStorage.setItem("label-template-editor:0001", json);
     expect(
       getLabelTemplateEditorData("0001").labels[0]!.attributes,
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     expect(
-      parseLabelTemplateEditorJson(json)?.labels[0]?.attributes[0],
-    ).toMatchObject({ type: "text", displayName: "" });
+      getLabelTemplateEditorData("0001").globalLabels[0]!.attributes,
+    ).toHaveLength(0);
+    expect(parseLabelTemplateEditorJson(json)?.labels[0]?.attributes).toEqual(
+      [],
+    );
+    expect(
+      parseLabelTemplateEditorJson(json)?.globalLabels[0]?.attributes,
+    ).toEqual([]);
     expect(data.labels[0]!.attributes).toHaveLength(0);
     expect(
-      parseLabelTemplateEditorJson(json)?.globalLabels[0]?.attributes[0]?.type,
-    ).toBe("enum");
+      parseLabelTemplateEditorJson(json)?.labels[1]?.attributes[0],
+    ).toMatchObject({ type: "text", displayName: "" });
   });
 
   it("将旧版单选属性迁移为枚举，并复用原子级选项", () => {

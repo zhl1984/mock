@@ -38,14 +38,18 @@ const draft: ProjectFormDraft = {
   },
 };
 
-async function mountBasicInfo(): Promise<{
+async function mountBasicInfo(
+  mode: "create" | "view" = "create",
+  editable = false,
+): Promise<{
   container: HTMLElement;
   exposed: ProjectStepExpose<ProjectBasicInfoForm>;
 }> {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(ProjectBasicInfoStep, {
-    mode: "create",
+    mode,
+    editable,
     modelValue: draft.basic,
     draft,
   });
@@ -83,6 +87,29 @@ beforeEach(() => {
 afterEach(() => dispose());
 
 describe("项目基础信息", () => {
+  it("详情只校验日期且拒绝倒序日期，不要求补齐锁定字段", async () => {
+    const originalRange = draft.basic.dateRange;
+    const originalType = draft.basic.projectType;
+    const originalScene = draft.basic.sceneType;
+    try {
+      draft.basic.projectType = undefined;
+      draft.basic.sceneType = undefined;
+      draft.basic.dateRange = ["2027-01-01", "2027-01-31"];
+      let mounted = await mountBasicInfo("view", true);
+      await expect(mounted.exposed.validate()).resolves.toBeUndefined();
+      dispose();
+      draft.basic.dateRange = ["2027-02-01", "2027-01-31"];
+      mounted = await mountBasicInfo("view", true);
+      await expect(mounted.exposed.validate()).rejects.toMatchObject({
+        errorFields: [expect.objectContaining({ name: ["dateRange"] })],
+      });
+    } finally {
+      draft.basic.dateRange = originalRange;
+      draft.basic.projectType = originalType;
+      draft.basic.sceneType = originalScene;
+    }
+  });
+
   it("在六个项目类型分类中切换对应选项", async () => {
     const { container } = await mountBasicInfo();
 

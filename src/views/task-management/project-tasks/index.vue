@@ -8,6 +8,9 @@ import { useRoute, useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import { getProjectTaskDataStatisticsMock } from "@/api/project-task-statistics";
 import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
+import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
+import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
+import { getProjectReviewerCount } from "@/views/project-management/utils";
 import type { DmTableColumn } from "@/components/Table/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -23,15 +26,6 @@ import {
 } from "../project-task-mock";
 
 const props = defineProps<{ entryRole?: "manager" | "operator" }>();
-
-type ProjectBasicInfo = {
-  projectName: string;
-  status: "running" | "abnormal";
-  annotationType: string;
-  owner: string;
-  deadline: string;
-  description: string;
-};
 
 const { t } = useI18n();
 const route = useRoute();
@@ -55,36 +49,65 @@ const reassignOptions = [
   { label: "陈思远", value: "陈思远" },
 ];
 
-const projectInfoMap: Record<string, ProjectBasicInfo> = {
-  PJ202609220001: {
-    projectName: "医学影像项目",
-    status: "running",
-    annotationType: "图像",
-    owner: "未分配",
-    deadline: "2026-10-08",
-    description: "医学影像目标检测任务",
-  },
-  PJ202609220002: {
-    projectName: "城市点云项目",
-    status: "running",
-    annotationType: "点云",
-    owner: "未分配",
-    deadline: "2026-10-12",
-    description: "城市道路三维点云标注",
-  },
-  PJ202609220003: {
-    projectName: "客服文本项目",
-    status: "abnormal",
-    annotationType: "文本",
-    owner: "未分配",
-    deadline: "2026-10-15",
-    description: "客服对话文本处理任务",
-  },
+// 任务入口保留历史项目编号和状态，其余配置与项目详情共用同一快照。
+const legacyProjects: Record<string, { code: string; status: string }> = {
+  PJ202609220001: { code: "PJ202609230001", status: "running" },
+  PJ202609220002: { code: "PJ202609230002", status: "running" },
+  PJ202609220003: { code: "PJ202609230003", status: "abnormal" },
+};
+const projectStatusKeys: Record<string, string> = {
+  PROCESSING: "processing",
+  RUNNING: "running",
+  COMPLETED: "completed",
+  FAILED: "failed",
 };
 
-const projectInfo = computed<ProjectBasicInfo>(() => {
+const projectInfo = computed(() => {
   const projectCode = String(route.params.id ?? "");
-  return projectInfoMap[projectCode] ?? projectInfoMap.PJ202609220001;
+  return getLocalProjectDetail(
+    legacyProjects[projectCode]?.code ?? projectCode,
+  );
+});
+
+/** 按行从左到右组织十项配置，缺失数据不使用其他项目的配置补齐。 */
+const basicInfoFields = computed(() => {
+  const project = projectInfo.value;
+  const empty = t("projectManagement.modal.scene.detailEmpty");
+  const type = PROJECT_TYPE_CATEGORIES.flatMap(
+    (category) => category.options,
+  ).find((option) => option.value === project?.projectType);
+  const legacy = legacyProjects[String(route.params.id ?? "")];
+  const status = legacy
+    ? t(`taskManagement.status.${legacy.status}`)
+    : project
+      ? t(
+          `projectManagement.status.${projectStatusKeys[project.projectStatus]}`,
+        )
+      : empty;
+  // 未知开关不能误报为未开启，已保存布尔值才转换为开关文案。
+  const enabledText = (value: boolean | undefined): string =>
+    value === undefined
+      ? empty
+      : t(
+          value
+            ? "projectManagement.iteration.enabled"
+            : "projectManagement.iteration.disabled",
+        );
+  return [
+    { key: "projectName", value: project?.projectName || empty },
+    { key: "sceneType", value: project?.sceneName || empty },
+    { key: "projectType", value: type?.label ?? project?.projectType ?? empty },
+    { key: "status", value: status },
+    { key: "startTime", value: project?.startDate || empty },
+    { key: "deadline", value: project?.deadline || empty },
+    { key: "labelTemplate", value: project?.labelTemplate?.name || empty },
+    {
+      key: "qualityLevels",
+      value: project ? String(getProjectReviewerCount(project)) : empty,
+    },
+    { key: "preAnnotation", value: enabledText(project?.preAnnotationEnabled) },
+    { key: "saltLearning", value: enabledText(project?.iterationEnabled) },
+  ];
 });
 
 const taskRows = ref<ProjectTaskRow[]>([]);
@@ -285,37 +308,11 @@ onMounted(() => {
             {{ t("taskManagement.projectTasks.basicInfo.title") }}
           </h2>
           <dl class="project-task-basic-info-grid">
-            <div>
+            <div v-for="field in basicInfoFields" :key="field.key">
               <dt>
-                {{ t("taskManagement.projectTasks.basicInfo.projectName") }}
+                {{ t(`taskManagement.projectTasks.basicInfo.${field.key}`) }}
               </dt>
-              <dd>{{ projectInfo.projectName }}</dd>
-            </div>
-            <div>
-              <dt>{{ t("taskManagement.projectTasks.basicInfo.status") }}</dt>
-              <dd>
-                {{ t(`taskManagement.status.${projectInfo.status}`) }}
-              </dd>
-            </div>
-            <div>
-              <dt>
-                {{ t("taskManagement.projectTasks.basicInfo.annotationType") }}
-              </dt>
-              <dd>{{ projectInfo.annotationType }}</dd>
-            </div>
-            <div>
-              <dt>{{ t("taskManagement.projectTasks.basicInfo.owner") }}</dt>
-              <dd>{{ projectInfo.owner }}</dd>
-            </div>
-            <div>
-              <dt>{{ t("taskManagement.projectTasks.basicInfo.deadline") }}</dt>
-              <dd>{{ projectInfo.deadline }}</dd>
-            </div>
-            <div>
-              <dt>
-                {{ t("taskManagement.projectTasks.basicInfo.description") }}
-              </dt>
-              <dd>{{ projectInfo.description }}</dd>
+              <dd>{{ field.value }}</dd>
             </div>
           </dl>
         </section>
@@ -414,7 +411,7 @@ onMounted(() => {
 
 .project-task-basic-info {
   flex: 0 0 auto;
-  height: 240px;
+  height: 260px;
   min-width: 0;
   border: 0;
   border-radius: 8px;
@@ -422,7 +419,7 @@ onMounted(() => {
 }
 
 .project-task-info-title {
-  margin: 0 0 20px;
+  margin: 0 0 16px;
   color: var(--dm-text);
   font-weight: 600;
 }
@@ -440,15 +437,16 @@ onMounted(() => {
 .project-task-summary-grid {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(0, 1.2fr) 350px minmax(360px, 1.3fr);
+  grid-template-columns: minmax(0, 1.2fr) 400px minmax(360px, 1.3fr);
   gap: 16px;
 }
 
 .project-task-basic-info-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 15px 20px;
   margin: 0;
+  line-height: 22px;
 }
 
 .project-task-basic-info-grid > div {
@@ -468,10 +466,6 @@ onMounted(() => {
   margin: 0;
   color: var(--dm-text);
   overflow-wrap: anywhere;
-}
-
-.project-task-basic-info-grid > div:last-child {
-  grid-column: 1 / -1;
 }
 
 .project-task-content {
@@ -507,7 +501,7 @@ onMounted(() => {
     overflow: auto;
   }
   .project-task-summary-grid {
-    grid-template-columns: 350px minmax(0, 1fr);
+    grid-template-columns: 400px minmax(0, 1fr);
   }
   .project-task-basic-info {
     grid-column: 1 / -1;

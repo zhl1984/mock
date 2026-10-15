@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import dayjs from "dayjs";
 import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import type {
@@ -10,7 +11,6 @@ import type {
 } from "../types";
 import {
   PROJECT_TYPE_CATEGORIES,
-  PROJECT_TYPE_CATEGORY_ICONS,
   type ProjectTypeCategoryKey,
   type ProjectTypeOption,
 } from "../project-type-options";
@@ -19,6 +19,7 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectBasicInfoForm;
   draft: import("../types").ProjectFormDraft;
+  editable?: boolean;
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
@@ -70,6 +71,21 @@ const rules: Record<string, Rule[]> = {
       len: 2,
       message: t("projectManagement.createPage.dateRangeRequired"),
     },
+    {
+      validator: async (_rule, value: ProjectBasicInfoForm["dateRange"]) => {
+        // 空端点不能通过数组长度校验，且不允许倒序或无效日期。
+        const [start, end] = value ?? [];
+        if (
+          !start ||
+          !end ||
+          !dayjs(start).isValid() ||
+          !dayjs(end).isValid() ||
+          start > end
+        ) {
+          throw new Error(t("projectManagement.detail.edit.dateRangeInvalid"));
+        }
+      },
+    },
   ],
   projectType: [
     {
@@ -79,21 +95,30 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
+/** 详情仅校验放开的日期，不要求补齐不可修改的历史字段。 */
 async function validate(): Promise<void> {
-  await formRef.value?.validate();
+  if (props.mode === "view") {
+    await formRef.value?.validateFields(["dateRange"]);
+  } else {
+    await formRef.value?.validate();
+  }
 }
 
 function getForm(): ProjectBasicInfoForm {
   return { ...form };
 }
 
+/** 仅新建模式可切换类别，详情保留已保存类别及类型。 */
 function handleProjectTypeCategoryChange(category: ProjectTypeCategoryKey) {
+  if (props.mode === "view") return;
   form.projectTypeCategory = category;
   form.projectType = undefined;
   formRef.value?.clearValidate("projectType");
 }
 
+/** 原生类型卡片不受 Ant Form 禁用控制，需要单独阻断修改。 */
 function handleProjectTypeChange(option: ProjectTypeOption) {
+  if (props.mode === "view") return;
   form.projectType = option.value;
   formRef.value?.clearValidate("projectType");
 }
@@ -107,7 +132,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
     :model="form"
     :rules="rules"
     layout="vertical"
-    :disabled="mode === 'view'"
+    :disabled="mode === 'view' && !editable"
   >
     <div class="pc-field-row flex flex-wrap gap-16">
       <a-form-item
@@ -117,7 +142,14 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       >
         <a-input
           v-model:value="form.projectName"
-          :placeholder="t('projectManagement.modal.basic.namePlaceholder')"
+          :disabled="mode === 'view'"
+          :placeholder="
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.modal.basic.namePlaceholder',
+            )
+          "
         />
       </a-form-item>
 
@@ -128,8 +160,15 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       >
         <a-select
           v-model:value="form.sceneType"
+          :disabled="mode === 'view'"
           class="scene-type-select"
-          :placeholder="t('projectManagement.createPage.sceneTypePlaceholder')"
+          :placeholder="
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.createPage.sceneTypePlaceholder',
+            )
+          "
         >
           <a-select-option
             v-for="option in sceneTypeOptions"
@@ -160,6 +199,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
               'is-active': form.projectTypeCategory === category.value,
             }"
             :aria-selected="form.projectTypeCategory === category.value"
+            :disabled="mode === 'view'"
             @click="handleProjectTypeCategoryChange(category.value)"
           >
             {{ category.label }}
@@ -173,14 +213,13 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
               type="button"
               class="project-type-card"
               :class="{ 'is-selected': form.projectType === option.value }"
+              :disabled="mode === 'view'"
+              :aria-pressed="form.projectType === option.value"
               @click="handleProjectTypeChange(option)"
             >
               <span class="project-type-card__title">
                 <span class="project-type-card__mark">
                   <ProjectTypeIcon :type="option.value" />
-                  <!-- <component
-                    :is="PROJECT_TYPE_CATEGORY_ICONS[form.projectTypeCategory]"
-                  /> -->
                 </span>
                 {{ option.label }}
               </span>
@@ -208,8 +247,16 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
           :show-time="false"
           class="basic-info-full"
           :placeholder="[
-            t('projectManagement.createPage.startDatePlaceholder'),
-            t('projectManagement.createPage.endDatePlaceholder'),
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.createPage.startDatePlaceholder',
+            ),
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.createPage.endDatePlaceholder',
+            ),
           ]"
         />
       </a-form-item>
@@ -225,7 +272,11 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
           class="app-description-textarea"
           :rows="1"
           :placeholder="
-            t('projectManagement.createPage.descriptionPlaceholder')
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.createPage.descriptionPlaceholder',
+            )
           "
         />
       </a-form-item>
@@ -285,6 +336,10 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
 .project-type-tab.is-active::after {
   opacity: 1;
 }
+.project-type-tab:disabled,
+.project-type-card:disabled {
+  cursor: default;
+}
 .project-type-card-grid {
   width: min(100%, 816px);
   display: grid;
@@ -310,7 +365,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
     background-color 0.18s ease,
     box-shadow 0.18s ease;
 }
-.project-type-card:hover,
+.project-type-card:not(:disabled):hover,
 .project-type-card.is-selected {
   border-color: transparent;
   background: #066bff;
@@ -355,16 +410,16 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
   text-align: left;
   transition: 0.18s;
 }
-.project-type-card:hover .project-type-card__mark,
+.project-type-card:not(:disabled):hover .project-type-card__mark,
 .project-type-card.is-selected .project-type-card__mark {
   background: rgb(255 255 255 / 16%);
   color: #fff;
 }
-.project-type-card:hover .project-type-card__title,
+.project-type-card:not(:disabled):hover .project-type-card__title,
 .project-type-card.is-selected .project-type-card__title {
   color: #fff;
 }
-.project-type-card:hover .project-type-card__description,
+.project-type-card:not(:disabled):hover .project-type-card__description,
 .project-type-card.is-selected .project-type-card__description {
   color: rgb(255 255 255 / 82%);
 }

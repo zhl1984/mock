@@ -105,6 +105,7 @@ vi.mock("@/components/Charts/index.vue", () => ({
 }));
 
 import ProjectTasksPage from "./index.vue";
+import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
 
 const mountedApps: Array<() => void> = [];
 
@@ -120,6 +121,77 @@ afterEach(() => {
 });
 
 describe("project tasks page", () => {
+  it("项目管理入口按项目回显类型、审核层级及模型服务关闭状态", async () => {
+    routeState.name = "project-management-tasks";
+    routeState.params.id = "PJ202609230002";
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    expect(
+      [...container.querySelectorAll(".project-task-basic-info dd")].map(
+        (node) => node.textContent?.trim(),
+      ),
+    ).toEqual([
+      "城市点云项目",
+      "自动驾驶",
+      "3D点云",
+      "系统处理中",
+      "2026-09-01",
+      "2026-10-12",
+      "城市道路点云标注模版",
+      "2",
+      "未开启",
+      "未开启",
+    ]);
+  });
+
+  it("未知项目显示缺失值，不混入默认医学影像项目配置", async () => {
+    routeState.params.id = "missing-project";
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    expect(
+      [...container.querySelectorAll(".project-task-basic-info dd")].map(
+        (node) => node.textContent?.trim(),
+      ),
+    ).toEqual(Array(10).fill("暂无"));
+  });
+
+  it("空统计保留全部状态并显示零数量和零占比", () => {
+    const container = document.createElement("div");
+    const emptyProps = {
+      rows: [],
+      data: { pending: 0, annotation: 0, review: 0, rework: 0, completed: 0 },
+    };
+    const app = createApp(ProjectTaskStatistics, emptyProps);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+
+    expect(container.querySelector(".pts-center strong")?.textContent).toBe(
+      "0",
+    );
+    expect(
+      [...container.querySelectorAll(".pts-status-row b")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0", "0", "0"]);
+    expect(
+      [...container.querySelectorAll(".pts-status-row em")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0.0%", "0.0%", "0.0%"]);
+    expect(
+      container.querySelector(".pts-data-section")?.textContent,
+    ).not.toContain("%");
+  });
+
   it("展示项目任务字段并按类型和状态控制操作", async () => {
     const container = document.createElement("div");
     const app = createApp(ProjectTasksPage);
@@ -155,18 +227,47 @@ describe("project tasks page", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(basicInfoCard?.textContent).toContain("基本信息");
-    expect(basicInfoCard?.textContent).toContain("项目名称");
+    expect(basicInfoCard?.textContent).toContain("名称");
     expect(basicInfoCard?.textContent).toContain("医学影像项目");
     expect(basicInfoCard?.textContent).toContain("项目状态");
     expect(basicInfoCard?.textContent).toContain("进行中");
-    expect(basicInfoCard?.textContent).toContain("标注类型");
-    expect(basicInfoCard?.textContent).toContain("图像");
-    expect(basicInfoCard?.textContent).toContain("项目负责人");
-    expect(basicInfoCard?.textContent).toContain("未分配");
+    expect(
+      [...basicInfoCard!.querySelectorAll("dt")].map((node) =>
+        node.textContent?.trim(),
+      ),
+    ).toEqual([
+      "名称",
+      "场景类型",
+      "项目类型",
+      "项目状态",
+      "开始时间",
+      "截止时间",
+      "标签模板",
+      "质检层级",
+      "模型预标注",
+      "SALT自主学习",
+    ]);
+    expect(
+      [...basicInfoCard!.querySelectorAll("dd")].map((node) =>
+        node.textContent?.trim(),
+      ),
+    ).toEqual([
+      "医学影像项目",
+      "医学影像",
+      "CT医学影像",
+      "进行中",
+      "2026-09-01",
+      "2026-10-08",
+      "医学影像标签模版",
+      "1",
+      "已开启",
+      "已开启",
+    ]);
+    expect(basicInfoCard?.textContent).not.toContain("标注类型");
+    expect(basicInfoCard?.textContent).not.toContain("项目负责人");
     expect(basicInfoCard?.textContent).toContain("截止时间");
     expect(basicInfoCard?.textContent).toContain("2026-10-08");
-    expect(basicInfoCard?.textContent).toContain("项目描述");
-    expect(basicInfoCard?.textContent).toContain("医学影像目标检测任务");
+    expect(basicInfoCard?.textContent).not.toContain("项目描述");
     expect(
       container.querySelector(".project-task-statistics")?.textContent,
     ).toContain("任务总数");
@@ -191,6 +292,19 @@ describe("project tasks page", () => {
     expect(
       container.querySelector('.pts-legend [aria-label="待开始: 2"]'),
     ).not.toBeNull();
+    expect(
+      [...container.querySelectorAll(".pts-status-row b")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["2", "2", "2"]);
+    expect(
+      [...container.querySelectorAll(".pts-status-row em")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["33.3%", "33.3%", "33.3%"]);
+    expect(
+      container.querySelector(".pts-data-section")?.textContent,
+    ).not.toContain("%");
     expect(
       container.querySelector(".project-task-table-title")?.textContent,
     ).toBe("任务列表");

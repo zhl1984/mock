@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useQualityPlanStore } from "@/stores/quality-plan";
 import type {
   ProjectModalMode,
+  ProjectDetailDisplay,
   ProjectQualityPlanForm,
   ProjectStepExpose,
 } from "../types";
@@ -13,6 +14,7 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectQualityPlanForm;
   draft: import("../types").ProjectFormDraft;
+  snapshot?: ProjectDetailDisplay;
 }>();
 const emit = defineEmits<{
   (event: "update:modelValue", value: ProjectQualityPlanForm): void;
@@ -34,12 +36,27 @@ watch(
   (qualityPlanId) => emit("update:modelValue", { qualityPlanId }),
 );
 
-const options = computed(() =>
-  qualityPlanStore.qualityPlans.map((plan) => ({
+// 详情只显示方案快照；名称作为展示值，不写回数值 ID 字段或全局 Store。
+const selectedValue = computed({
+  get: () =>
+    props.mode === "view"
+      ? props.snapshot?.qualityPlan?.name
+      : form.qualityPlanId,
+  set: (value: number | string | undefined) => {
+    if (props.mode !== "view")
+      form.qualityPlanId = typeof value === "number" ? value : undefined;
+  },
+});
+const options = computed(() => {
+  if (props.mode === "view") {
+    const plan = props.snapshot?.qualityPlan;
+    return plan ? [{ label: plan.name, value: plan.name }] : [];
+  }
+  return qualityPlanStore.qualityPlans.map((plan) => ({
     label: plan.name,
     value: plan.id,
-  })),
-);
+  }));
+});
 const rules: Record<string, Rule[]> = {
   qualityPlanId: [
     {
@@ -69,7 +86,10 @@ function getForm(): ProjectQualityPlanForm {
 }
 
 defineExpose<ProjectStepExpose<ProjectQualityPlanForm>>({ validate, getForm });
-onMounted(loadPlans);
+onMounted(() => {
+  // 详情不依赖当前方案列表，也不显示与回显无关的重试交互。
+  if (props.mode !== "view") void loadPlans();
+});
 </script>
 
 <template>
@@ -86,12 +106,18 @@ onMounted(loadPlans);
       required
     >
       <a-select
-        v-model:value="form.qualityPlanId"
+        v-model:value="selectedValue"
         :options="options"
         :loading="qualityPlanStore.status === 'loading'"
         show-search
         option-filter-prop="label"
-        :placeholder="t('projectManagement.createPage.qualityPlanPlaceholder')"
+        :placeholder="
+          t(
+            mode === 'view'
+              ? 'projectManagement.modal.scene.detailEmpty'
+              : 'projectManagement.createPage.qualityPlanPlaceholder',
+          )
+        "
       />
     </a-form-item>
     <a-alert

@@ -4,6 +4,7 @@ import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import { useI18n } from "vue-i18n";
 import type {
   ProjectLabelTemplateForm,
+  ProjectDetailDisplay,
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
@@ -13,6 +14,7 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectLabelTemplateForm;
   draft: import("../types").ProjectFormDraft;
+  snapshot?: ProjectDetailDisplay;
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
@@ -24,8 +26,26 @@ watch(
   { deep: true },
 );
 
-const options = computed(() =>
-  getLabelTemplateMocks()
+const options = computed(() => {
+  // 保存的模版可能已不在候选列表中，详情仍回显快照名称。
+  if (props.mode === "view") {
+    const template = props.snapshot?.labelTemplate;
+    return template
+      ? [
+          {
+            label: template.name,
+            selectedLabel:
+              template.modelMatch === "yes"
+                ? t("projectManagement.createPage.labelTemplateMatchedOption", {
+                    name: template.name,
+                  })
+                : template.name,
+            value: template.name,
+          },
+        ]
+      : [];
+  }
+  return getLabelTemplateMocks()
     .filter(
       (template) => template.category === props.draft.basic.projectTypeCategory,
     )
@@ -33,11 +53,13 @@ const options = computed(() =>
       label: template.name,
       selectedLabel:
         template.modelMatch === "yes"
-          ? `${template.name}-已匹配模型标签`
+          ? t("projectManagement.createPage.labelTemplateMatchedOption", {
+              name: template.name,
+            })
           : template.name,
       value: template.id,
-    })),
-);
+    }));
+});
 
 const rules: Record<string, Rule[]> = {
   labelTemplateId: [
@@ -80,7 +102,11 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
           v-model:value="form.labelTemplateId"
           option-label-prop="label"
           :placeholder="
-            t('projectManagement.createPage.labelTemplatePlaceholder')
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.createPage.labelTemplatePlaceholder',
+            )
           "
         >
           <a-select-option

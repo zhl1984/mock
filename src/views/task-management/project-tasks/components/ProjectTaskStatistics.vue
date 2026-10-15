@@ -16,50 +16,67 @@ const props = defineProps<{
   rows: ProjectTaskRow[];
   data: ProjectTaskDataStatistics;
 }>();
-const { t, n } = useI18n();
+const { t } = useI18n();
 
 // 任务状态与列表保持一致，待开始排在首位。
 const states = computed(() => {
   const counts = countProjectTaskStates(props.rows);
+  const total = props.rows.length;
   return [
-    { key: "pending", color: "#98a2b3", value: counts.pending },
-    { key: "running", color: "#2f63d9", value: counts.running },
-    { key: "completed", color: "#22c55e", value: counts.completed },
+    { key: "pending", color: "#6ea1ff", value: counts.pending },
+    { key: "running", color: "#1677ff", value: counts.running },
+    { key: "completed", color: "#22b983", value: counts.completed },
   ].map((state) => ({
     ...state,
     name: t(`taskManagement.projectTasks.status.${state.key}`),
+    percentDisplay: utils.formatPercent(total ? state.value / total : 0, 1),
   }));
 });
 
 // 圆心使用主题文字，画布只负责环形扇区和悬停数量，不重复渲染标签。
 const chartOption = computed<EChartsOption>(() => ({
   legend: { show: false },
-  tooltip: { trigger: "item", formatter: "{b}: {c}" },
+  tooltip: {
+    trigger: "item",
+    // 与右侧图例使用同一分母，空任务列表不产生无效占比。
+    formatter: (params) => {
+      const item = Array.isArray(params) ? params[0] : params;
+      const value = typeof item.value === "number" ? item.value : 0;
+      const total = props.rows.length;
+      const percent = utils.formatPercent(total ? value / total : 0, 1);
+      return `${item.marker ?? ""}${item.name}: ${value} (${percent})`;
+    },
+  },
   series: [
     {
       type: "pie",
-      radius: ["62%", "98%"],
+      // 与项目状态分布共用细圆环比例，保留现有独立的圆心文字。
+      radius: ["60%", "80%"],
       center: ["50%", "50%"],
+      stillShowZeroSum: false,
       label: { show: false },
       emphasis: { label: { show: false }, scale: false },
-      data: states.value.map((state) => ({
-        name: state.name,
-        value: state.value,
-        itemStyle: { color: state.color },
-      })),
+      // 零值仍列在图例中，但不绘制虚假的等分扇区。
+      data: states.value
+        .filter((state) => state.value > 0)
+        .map((state) => ({
+          name: state.name,
+          value: state.value,
+          itemStyle: { color: state.color },
+        })),
     },
   ],
 }));
 
 // 数据分布独立于任务数量，数量显示无分隔符整数，不参与总量或占比计算。
 const distribution = computed(() => getProjectDataDistribution(props.data));
-// 数据阶段独立于任务状态，保留参考原型配色并新增灰色待开始。
+// 数据阶段独立于任务状态，采用数据总览的蓝绿主色与浅灰蓝轨道。
 const dataColors = {
-  pending: "#98a2b3",
-  annotation: "#2f63d9",
+  pending: "#d9e2ef",
+  annotation: "#1677ff",
   review: "#7b4ad8",
-  rework: "#d66a21",
-  completed: "#22c55e",
+  rework: "#f5bd4f",
+  completed: "#22b983",
 };
 const dataSegments = computed(() =>
   distribution.value.segments.map((segment) => {
@@ -90,7 +107,7 @@ const dataChartOption = computed<EChartsOption>(() => ({
     name: segment.description,
     type: "bar",
     stack: "data",
-    barWidth: 10,
+    barWidth: 16,
     data: [segment.percent * 100],
     itemStyle: { color: segment.color },
     label: { show: false },
@@ -106,7 +123,7 @@ const dataChartOption = computed<EChartsOption>(() => ({
     <h2 id="project-task-statistics-title" class="pts-title font-xl">
       {{ t("taskManagement.projectTasks.statistics.tasksTitle") }}
     </h2>
-    <div class="pts-distribution items-center gap-20">
+    <div class="pts-distribution items-center">
       <div
         class="pts-donut"
         role="img"
@@ -118,7 +135,7 @@ const dataChartOption = computed<EChartsOption>(() => ({
       >
         <DmCharts :option="chartOption" aria-hidden="true" />
         <div class="pts-center" aria-hidden="true">
-          <strong class="font-xxxl">{{ n(rows.length) }}</strong>
+          <strong class="font-xxxl">{{ rows.length }}</strong>
           <span class="font-xs">{{
             t("taskManagement.projectTasks.statistics.total")
           }}</span>
@@ -128,11 +145,13 @@ const dataChartOption = computed<EChartsOption>(() => ({
         <li
           v-for="state in states"
           :key="state.key"
-          class="items-center gap-8 font-base"
+          class="pts-status-row font-base"
           :aria-label="`${state.name}: ${state.value}`"
         >
           <i :style="{ backgroundColor: state.color }" aria-hidden="true" />
           <span>{{ state.name }}</span>
+          <b>{{ state.value }}</b>
+          <em>{{ state.percentDisplay }}</em>
         </li>
       </ul>
     </div>
@@ -147,28 +166,33 @@ const dataChartOption = computed<EChartsOption>(() => ({
     <strong class="pts-data-total font-xxxl">{{
       utils.formatDecimal(distribution.total, 0)
     }}</strong>
-    <dl class="pts-data-legend">
+    <div class="pts-data-breakdown">
+      <dl class="pts-data-legend">
+        <div
+          v-for="segment in dataSegments"
+          :key="segment.key"
+          class="pts-data-item"
+          :data-project-statistic="segment.key"
+          :title="segment.description"
+        >
+          <dt class="items-center gap-6 font-base">
+            <i
+              :style="{ backgroundColor: segment.color }"
+              aria-hidden="true"
+            />{{ segment.name }}
+          </dt>
+          <dd class="font-statistic">{{ segment.valueDisplay }}</dd>
+        </div>
+      </dl>
       <div
-        v-for="segment in dataSegments"
-        :key="segment.key"
-        class="pts-data-item"
-        :data-project-statistic="segment.key"
-        :title="segment.description"
+        class="pts-data-bar"
+        role="img"
+        :aria-label="
+          t('taskManagement.projectTasks.statistics.dataDistribution')
+        "
       >
-        <dt class="items-center gap-6 font-base">
-          <i :style="{ backgroundColor: segment.color }" aria-hidden="true" />{{
-            segment.name
-          }}
-        </dt>
-        <dd class="font-statistic">{{ segment.valueDisplay }}</dd>
+        <DmCharts :option="dataChartOption" />
       </div>
-    </dl>
-    <div
-      class="pts-data-bar"
-      role="img"
-      :aria-label="t('taskManagement.projectTasks.statistics.dataDistribution')"
-    >
-      <DmCharts :option="dataChartOption" />
     </div>
   </section>
 </template>
@@ -177,14 +201,14 @@ const dataChartOption = computed<EChartsOption>(() => ({
 .pts-task-section,
 .pts-data-section {
   min-width: 0;
-  height: 240px;
+  height: 260px;
   padding: 20px;
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
 .pts-task-section {
   position: relative;
-  width: 350px;
+  width: 400px;
   max-width: 100%;
 }
 .pts-title {
@@ -194,14 +218,16 @@ const dataChartOption = computed<EChartsOption>(() => ({
 }
 .pts-distribution {
   position: absolute;
-  left: 36px;
-  bottom: 24px;
+  left: 20px;
+  right: 20px;
+  bottom: 16px;
+  gap: 12px;
 }
 .pts-donut {
   position: relative;
-  width: 164px;
-  height: 164px;
-  flex: 0 0 164px;
+  width: 190px;
+  height: 190px;
+  flex: 0 0 190px;
 }
 .pts-center {
   position: absolute;
@@ -214,83 +240,114 @@ const dataChartOption = computed<EChartsOption>(() => ({
 }
 .pts-center strong {
   color: var(--dm-text);
-  font-weight: 400;
+  font-weight: 600;
   line-height: 40px;
 }
 .pts-center span {
-  color: var(--dm-text);
+  color: var(--dm-text-3);
 }
 .pts-legend {
   display: grid;
-  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--dm-text);
 }
-.pts-legend li {
+.pts-status-row {
+  display: grid;
+  grid-template-columns: 8px minmax(42px, 1fr) minmax(16px, max-content) 46px;
+  gap: 4px;
+  align-items: center;
+  color: var(--dm-text-2);
   white-space: nowrap;
 }
 .pts-legend i {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
+}
+.pts-status-row b,
+.pts-status-row em {
+  color: var(--dm-text);
+  font-style: normal;
+}
+.pts-status-row em {
+  font-weight: 400;
+  text-align: right;
+}
+.pts-data-section .pts-title {
+  margin-bottom: 8px;
 }
 .pts-data-total {
   display: block;
   color: var(--dm-text);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 32px;
+}
+.pts-data-breakdown {
+  margin-top: 56px;
+  overflow-x: auto;
 }
 .pts-data-legend {
   display: grid;
-  grid-template-columns: repeat(5, minmax(72px, 1fr));
-  overflow-x: auto;
-  padding-bottom: 4px;
-  gap: 12px;
-  margin: 32px 0 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: 315px;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
 }
 .pts-data-item {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
   min-width: 0;
 }
 .pts-data-item dd {
   margin: 0;
   color: var(--dm-text);
+  font-weight: 400;
   line-height: 28px;
 }
 .pts-data-item dt {
-  color: var(--dm-text);
+  color: var(--dm-text-2);
   white-space: nowrap;
 }
 .pts-data-item i {
   width: 7px;
   height: 7px;
   flex: 0 0 7px;
+  border-radius: 50%;
 }
 .pts-data-bar {
-  height: 10px;
+  min-width: 315px;
+  height: 16px;
+  margin: 12px 0;
   border-radius: 3px;
   overflow: hidden;
-  background: var(--dm-border-2);
+  background: #d9e2ef;
 }
 @media (max-width: 480px) {
   .pts-distribution {
-    left: 20px;
-    gap: 12px;
+    gap: 8px;
+    bottom: 44px;
   }
   .pts-donut {
-    width: 140px;
-    height: 140px;
-    flex-basis: 140px;
+    width: 136px;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
+    flex: 1 1 136px;
   }
-  .pts-data-section .pts-title {
-    margin-bottom: 8px;
+  .pts-legend {
+    flex: 1 0 124px;
   }
-  .pts-data-legend {
-    grid-template-columns: repeat(5, 74px);
-    gap: 12px;
-    margin: 8px 0 10px;
+  .pts-center span {
+    position: absolute;
+    top: 100%;
+    line-height: 18px;
   }
 }
 </style>

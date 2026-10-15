@@ -6,6 +6,7 @@ import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 import ProjectFormSection from "./ProjectFormSection.vue";
 import type {
   ProjectIterationForm,
+  ProjectDetailDisplay,
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
@@ -14,6 +15,7 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectIterationForm;
   draft: import("../types").ProjectFormDraft;
+  snapshot?: ProjectDetailDisplay;
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
@@ -86,7 +88,15 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
             </a-tooltip>
           </span>
           <span class="pis-switch-row__control">
-            <a-switch v-model:checked="form.preAnnotationEnabled" />
+            <a-switch
+              v-if="
+                mode !== 'view' || snapshot?.preAnnotationEnabled !== undefined
+              "
+              v-model:checked="form.preAnnotationEnabled"
+            />
+            <span v-else>{{
+              t("projectManagement.modal.scene.detailEmpty")
+            }}</span>
           </span>
         </div>
         <div class="pis-switch-row">

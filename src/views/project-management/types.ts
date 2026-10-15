@@ -7,11 +7,21 @@ import type { ProjectTypeCategoryKey } from "./project-type-options";
 
 export type ProjectModalMode = "create" | "view";
 
+/** 详情允许修改的白名单，不包含名称、类型、方案或模型服务配置。 */
+export interface ProjectDetailChanges {
+  startDate: string;
+  deadline: string;
+  projectDesc: string;
+  annotatorUserIds: number[];
+  qualityUserIds: Record<string, number[]>;
+  memberNames: Record<number, string>;
+}
+
 export interface ProjectBasicInfoForm {
   projectName: string;
   sceneType: string | undefined;
   projectDesc: string;
-  dateRange: [] | [string, string];
+  dateRange: [] | [string | null, string | null];
   projectTypeCategory: ProjectTypeCategoryKey;
   projectType: string | undefined;
 }

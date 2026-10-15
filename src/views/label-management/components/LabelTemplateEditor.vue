@@ -100,6 +100,17 @@ const selectedItem = computed<LabelEditorItem | undefined>(() => {
   return source.find((item) => item.id === selectedId.value);
 });
 
+// 枚举属性共用独立多选列，其他类型保留空单元格以对齐表头。
+const hasEnumAttributes = computed(
+  () =>
+    selectedItem.value?.attributes.some(
+      (attribute) => attribute.type === "enum",
+    ) ?? false,
+);
+const attributeListClass = computed(() => ({
+  "label-editor-attribute-list--enum": hasEnumAttributes.value,
+}));
+
 /** 为全部自定义标签生成独立映射行，其他标签占用的模型输出保持置灰。 */
 const modelLabelRows = computed(() =>
   draft.value.labels.map((item) => {
@@ -222,7 +233,7 @@ function closeNewLabel(): void {
   newLabelKind.value = null;
 }
 
-/** 创建标签时保留一条默认文本属性，保证配置入口始终可见。 */
+/** 创建标签时提供一条可删除的默认文本属性，方便首次配置。 */
 function confirmNewLabel(kind: "label" | "global"): void {
   const displayName = newLabel.displayName.trim();
   if (!displayName) return;
@@ -349,17 +360,6 @@ function addAttribute(target: AttributeTarget): void {
   expandedAttributeId.value = attribute.id;
 }
 
-/** 在指定属性后插入一条同级属性，保持顺序新增。 */
-function addSiblingAttribute(target: AttributeTarget, id: string): void {
-  if (!selectedItem.value) return;
-  const attributes = selectedItem.value[target];
-  const index = attributes.findIndex((attribute) => attribute.id === id);
-  if (index < 0) return;
-  const attribute = createEmptyAttribute(target);
-  attributes.splice(index + 1, 0, attribute);
-  expandedAttributeId.value = attribute.id;
-}
-
 /** 为指定属性追加子级选项并自动展开该属性。 */
 function addChildAttribute(target: AttributeTarget, id: string): void {
   if (!selectedItem.value) return;
@@ -410,7 +410,7 @@ function handleBooleanDefaultChange(
     value === "true" ? true : value === "false" ? false : undefined;
 }
 
-/** 状态列切换枚举多选；回到单选时仅保留顺序最前的默认项。 */
+/** 是否多选列切换枚举模式；回到单选时仅保留顺序最前的默认项。 */
 function handleEnumMultipleChange(
   attribute: LabelEditorAttribute,
   enabled: boolean,
@@ -439,12 +439,9 @@ function getAttributeToggleLabel(id: string): string {
   );
 }
 
-/** 删除属性及子级选项，主属性列表始终至少保留一条。 */
+/** 删除属性及子级选项，允许清空列表并关闭已删除属性的展开配置。 */
 function deleteAttribute(target: AttributeTarget, id: string): void {
   if (!selectedItem.value) return;
-  // 与禁用按钮一致，避免其他调用将主属性列表删空。
-  if (target === "attributes" && selectedItem.value.attributes.length <= 1)
-    return;
   selectedItem.value[target] = selectedItem.value[target].filter(
     (attribute) => attribute.id !== id,
   );
@@ -593,9 +590,15 @@ function save(): void {
       v-if="editorMode === 'visual'"
       class="label-editor-group-tabs"
       role="tablist"
-      aria-label="标签分组"
+      aria-labelledby="label-editor-category-title"
       aria-orientation="vertical"
     >
+      <h2
+        id="label-editor-category-title"
+        class="label-editor-category-title font-md"
+      >
+        {{ $t("labelManagement.editor.labelCategory") }}
+      </h2>
       <button
         type="button"
         role="tab"
@@ -906,7 +909,7 @@ function save(): void {
         </section>
         <template v-else-if="selectedItem">
           <section class="label-editor-panel">
-            <h2>基本信息</h2>
+            <h2 class="font-md">基本信息</h2>
             <div
               class="label-editor-basic-grid label-editor-basic-grid--aligned"
             >
@@ -940,7 +943,7 @@ function save(): void {
 
           <section class="label-editor-panel">
             <div class="label-editor-section-heading">
-              <h2>
+              <h2 class="font-md">
                 属性信息
                 <small>{{
                   selectedKind === "global"
@@ -950,8 +953,8 @@ function save(): void {
               </h2>
             </div>
             <div
-              v-if="selectedItem.attributes.length"
               class="label-editor-attribute-list"
+              :class="attributeListClass"
             >
               <div
                 class="label-editor-attribute-columns font-base font-bold"
@@ -959,7 +962,12 @@ function save(): void {
               >
                 <span>属性名称</span>
                 <span>属性类型</span>
-                <span>状态</span>
+                <span>{{
+                  $t("labelManagement.property.fields.required")
+                }}</span>
+                <span v-if="hasEnumAttributes">{{
+                  $t("labelManagement.property.fields.multiple")
+                }}</span>
                 <span>操作</span>
               </div>
               <div
@@ -985,38 +993,56 @@ function save(): void {
                     @change="handleAttributeTypeChange(attribute, $event)"
                   />
                   <div class="label-editor-attribute-flags">
-                    <a-checkbox v-model:checked="attribute.required">
-                      {{ $t("labelManagement.detail.property.required") }}
-                    </a-checkbox>
-                    <a-checkbox
-                      v-if="attribute.type === 'enum'"
-                      data-enum-multiple
-                      :checked="attribute.optionsMultiple"
-                      @update:checked="
-                        handleEnumMultipleChange(attribute, $event)
-                      "
+                    <div
+                      class="label-editor-attribute-required items-center gap-6"
                     >
-                      {{ $t("labelManagement.detail.property.multiple") }}
-                    </a-checkbox>
+                      <a-switch
+                        v-model:checked="attribute.required"
+                        :aria-label="
+                          $t('labelManagement.property.fields.required')
+                        "
+                      />
+                      <span>{{
+                        $t(
+                          attribute.required
+                            ? "labelManagement.property.boolean.yes"
+                            : "labelManagement.property.boolean.no",
+                        )
+                      }}</span>
+                    </div>
+                  </div>
+                  <div
+                    v-if="hasEnumAttributes"
+                    class="label-editor-attribute-multiple"
+                    :class="{
+                      'label-editor-attribute-multiple--empty':
+                        attribute.type !== 'enum',
+                    }"
+                  >
+                    <div
+                      v-if="attribute.type === 'enum'"
+                      class="items-center gap-6"
+                    >
+                      <a-switch
+                        data-enum-multiple
+                        :aria-label="
+                          $t('labelManagement.property.fields.multiple')
+                        "
+                        :checked="attribute.optionsMultiple"
+                        @update:checked="
+                          handleEnumMultipleChange(attribute, $event)
+                        "
+                      />
+                      <span>{{
+                        $t(
+                          attribute.optionsMultiple
+                            ? "labelManagement.property.boolean.yes"
+                            : "labelManagement.property.boolean.no",
+                        )
+                      }}</span>
+                    </div>
                   </div>
                   <div class="label-editor-attribute-actions">
-                    <a-tooltip
-                      :title="
-                        $t('labelManagement.editor.attributeActions.addSibling')
-                      "
-                    >
-                      <a-button
-                        type="text"
-                        data-add-sibling-attribute
-                        :aria-label="
-                          $t(
-                            'labelManagement.editor.attributeActions.addSibling',
-                          )
-                        "
-                        @click="addSiblingAttribute('attributes', attribute.id)"
-                        ><PlusOutlined
-                      /></a-button>
-                    </a-tooltip>
                     <a-tooltip
                       :title="
                         $t('labelManagement.editor.attributeActions.delete')
@@ -1025,7 +1051,6 @@ function save(): void {
                       <a-button
                         type="text"
                         danger
-                        :disabled="selectedItem.attributes.length <= 1"
                         :aria-label="
                           $t('labelManagement.editor.attributeActions.delete')
                         "
@@ -1451,10 +1476,17 @@ function save(): void {
   min-height: 0;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 20px;
+  padding: 20px;
   border-right: 1px solid var(--dm-border-2);
   overflow-y: auto;
   background: var(--dm-bg-container);
+}
+.label-editor-category-title {
+  flex: 0 0 auto;
+  margin: 0 0 12px;
+  color: var(--dm-text);
+  font-weight: 600;
+  line-height: 24px;
 }
 .label-editor-group-tabs button {
   display: flex;
@@ -1463,12 +1495,12 @@ function save(): void {
   min-height: 44px;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 12px;
   margin: 0;
   padding: 0 6px;
   border: 0;
   border-radius: 4px;
-  color: var(--dm-text-2);
+  color: var(--dm-text);
   background: transparent;
   font: inherit;
   font-weight: 500;
@@ -1476,18 +1508,7 @@ function save(): void {
 }
 .label-editor-group-tabs button.is-active {
   color: var(--dm-primary);
-}
-.label-editor-group-text {
-  position: relative;
-}
-.label-editor-group-tabs button.is-active .label-editor-group-text::after {
-  position: absolute;
-  right: 0;
-  bottom: -8px;
-  left: 0;
-  height: 2px;
-  background: var(--dm-primary);
-  content: "";
+  background: var(--dm-fill-3);
 }
 .label-editor-tree-title {
   display: flex;
@@ -1694,7 +1715,6 @@ function save(): void {
   align-items: baseline;
   gap: 8px;
   margin: 0 0 16px;
-  font-size: 17px;
 }
 .label-editor-panel + .label-editor-panel {
   padding-top: 0;
@@ -1785,6 +1805,8 @@ function save(): void {
   white-space: nowrap;
 }
 .label-editor-attribute-list {
+  --attribute-grid-columns: minmax(120px, 400px) minmax(130px, 200px) 100px
+    112px;
   display: flex;
   flex-direction: column;
   margin-bottom: 12px;
@@ -1793,6 +1815,10 @@ function save(): void {
   border: 1px solid var(--dm-border);
   border-radius: 6px;
   background: var(--dm-bg-container);
+}
+.label-editor-attribute-list--enum {
+  --attribute-grid-columns: minmax(120px, 400px) minmax(130px, 200px) 100px
+    100px 112px;
 }
 .label-editor-attribute-item {
   overflow-x: auto;
@@ -1805,13 +1831,16 @@ function save(): void {
 .label-editor-attribute-item + .label-editor-attribute-item {
   border-top: 1px solid var(--dm-border-2);
 }
-.label-editor-attribute-columns {
+.label-editor-attribute-columns,
+.label-editor-attribute-row {
   display: grid;
-  grid-template-columns:
-    minmax(120px, var(--editor-field-width)) 130px minmax(140px, 1fr)
-    112px;
+  grid-template-columns: var(--attribute-grid-columns);
   align-items: center;
+  /* 主行控件适度加宽，剩余空间均分给可见列间距。 */
+  justify-content: space-between;
   gap: 10px;
+}
+.label-editor-attribute-columns {
   min-height: 48px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--dm-border-2);
@@ -1819,25 +1848,21 @@ function save(): void {
   color: var(--dm-text);
 }
 .label-editor-attribute-row {
-  display: grid;
-  grid-template-columns:
-    minmax(120px, var(--editor-field-width)) 130px minmax(140px, 1fr)
-    112px;
-  align-items: center;
-  gap: 10px;
   min-height: 78px;
   padding: 20px 16px;
 }
 .label-editor-attribute-flags {
   display: flex;
+  flex-wrap: wrap;
   min-height: 22px;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  row-gap: 2px;
   white-space: nowrap;
 }
-.label-editor-attribute-flags
-  :deep(.ant-checkbox-wrapper + .ant-checkbox-wrapper) {
-  margin-inline-start: 0;
+.label-editor-attribute-multiple {
+  min-width: 0;
+  white-space: nowrap;
 }
 .label-editor-attribute-config {
   margin: 0;
@@ -1960,6 +1985,10 @@ function save(): void {
     flex: 1 0 auto;
     padding: 0 8px;
   }
+  .label-editor-category-title {
+    flex-basis: 100%;
+    margin-bottom: 8px;
+  }
   .label-editor-workspace {
     grid-column: 1;
     grid-row: 3;
@@ -1980,10 +2009,15 @@ function save(): void {
   .label-editor-basic-grid {
     grid-template-columns: minmax(0, var(--editor-field-width));
   }
-  .label-editor-attribute-row,
   .label-editor-attribute-option,
   .label-editor-attribute-columns {
     grid-template-columns: minmax(0, var(--editor-field-width));
+  }
+  .label-editor-attribute-row {
+    grid-template-columns: minmax(0, 400px);
+  }
+  .label-editor-attribute-multiple--empty {
+    display: none;
   }
   .label-editor-attribute-columns {
     display: none;
@@ -2007,7 +2041,8 @@ function save(): void {
     display: none;
   }
   .label-editor-attribute-type {
-    width: 130px;
+    width: 200px;
+    max-width: 100%;
   }
 }
 </style>

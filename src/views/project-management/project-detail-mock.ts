@@ -1,4 +1,5 @@
 import type { ProjectDetailDisplay } from "./types";
+import { getProjectDetailDesignChanges } from "@/api/project-detail-design";
 
 const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetailDisplay> = {
   PJ202609230001: {
@@ -191,5 +192,6 @@ export function getLocalProjectDetail(
     memberNames: { 1001: "林玥", 1002: "张三", 1003: "李四", 1004: "王五" },
     preAnnotationEnabled: false,
     ...detail,
+    ...getProjectDetailDesignChanges(projectCode),
   });
 }

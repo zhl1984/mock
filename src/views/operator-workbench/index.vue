@@ -278,27 +278,6 @@ onBeforeUnmount(() => {
       </a-button>
     </header>
     <div class="ow-dashboard-grid flex-column">
-      <section class="ow-overview-block" aria-labelledby="work-overview-title">
-        <header class="ow-panel-head flex">
-          <h2 id="work-overview-title" class="font-xl">
-            {{ t("operatorWorkbench.workTitle") }}
-          </h2>
-          <p class="font-xs">{{ t("operatorWorkbench.workDescription") }}</p>
-        </header>
-        <div class="ow-metric-grid">
-          <StatisticMetric
-            v-for="metric in overviewMetrics"
-            :key="metric.key"
-            data-overview-metric
-            :data-metric="metric.key"
-            class="ow-metric"
-            :label="metric.label"
-            :value="metric.value"
-            :icon="metric.icon"
-          />
-        </div>
-      </section>
-
       <section
         class="ow-announcement-panel items-center"
         :aria-label="t('operatorWorkbench.announcements')"
@@ -339,6 +318,27 @@ onBeforeUnmount(() => {
           <span class="ow-announcement-all font-base">
             {{ t("operatorWorkbench.allAnnouncements") }}
           </span>
+        </div>
+      </section>
+
+      <section class="ow-overview-block" aria-labelledby="work-overview-title">
+        <header class="ow-panel-head flex">
+          <h2 id="work-overview-title" class="font-xl">
+            {{ t("operatorWorkbench.workTitle") }}
+          </h2>
+          <p class="font-xs">{{ t("operatorWorkbench.workDescription") }}</p>
+        </header>
+        <div class="ow-metric-grid">
+          <StatisticMetric
+            v-for="metric in overviewMetrics"
+            :key="metric.key"
+            data-overview-metric
+            :data-metric="metric.key"
+            class="ow-metric"
+            :label="metric.label"
+            :value="metric.value"
+            :icon="metric.icon"
+          />
         </div>
       </section>
 

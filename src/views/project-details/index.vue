@@ -3,23 +3,13 @@ import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
-import { QuestionCircleOutlined } from "@ant-design/icons-vue";
-
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
-import ProjectFormSection from "@/views/project-management/components/ProjectFormSection.vue";
+import ProjectConfigurationForm from "@/views/project-management/components/ProjectConfigurationForm.vue";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
-import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
-
-/** 只读字段仍沿用新建页的文案，辅助说明只在有关联配置时展示。 */
-interface DetailField {
-  label: string;
-  value: string;
-  help?: string;
-}
 
 const { t } = useI18n();
 const route = useRoute();
@@ -32,185 +22,16 @@ const detail = ref<ProjectDetailDisplay | null>(null);
 const loading = ref(true);
 const failed = ref(false);
 
-const emptyText = computed(() =>
-  t("projectManagement.modal.scene.detailEmpty"),
-);
-// 审核键按层级映射，避免对象属性顺序改变一审、二审的人员归属。
-const reviewerKeys = [
-  "first",
-  "second",
-  "third",
-  "fourth",
-  "fifth",
-  "sixth",
-  "seventh",
-  "eighth",
-  "ninth",
-];
-const reviewerLevelNames = [
-  "一",
-  "二",
-  "三",
-  "四",
-  "五",
-  "六",
-  "七",
-  "八",
-  "九",
-];
-
-/** 按新建页六个区域组织只读数据，不再混用旧版项目运行概览字段。 */
-const sections = computed(() => {
-  const project = detail.value;
-  if (!project) return [];
-  const category =
-    PROJECT_TYPE_CATEGORIES.find((item) =>
-      item.options.some((option) => option.value === project.projectType),
-    ) ??
-    PROJECT_TYPE_CATEGORIES.find(
-      (item) =>
-        item.value === project.dataType?.toLowerCase().replaceAll("_", "-"),
-    );
-  const subtype = category?.options.find(
-    (item) => item.value === project.projectType,
-  );
-  const typeDisplay = [category?.label, subtype?.label]
-    .filter(Boolean)
-    .join(" / ");
-  const template = project.labelTemplate;
-  // 至少保留一审；方案存在空节点时也展示该节点，避免漏掉未分配成员。
-  const qualityMembers = project.qualityUserIds ?? {};
-  const populatedLevelCount = Math.max(
-    0,
-    ...reviewerKeys.map((key, index) =>
-      key in qualityMembers ? index + 1 : 0,
-    ),
-  );
-  const reviewerCount = Math.max(
-    1,
-    project.qualityPlan?.levelCount ?? 0,
-    populatedLevelCount,
-  );
-  const memberFields: DetailField[] = [
-    {
-      label: t("projectManagement.createPage.membersRoleAnnotator"),
-      value: displayMembers(project.annotatorUserIds),
-    },
-    ...Array.from({ length: reviewerCount }, (_, index) => ({
-      label: t("projectManagement.createPage.membersRoleReviewerWithIndex", {
-        index: reviewerLevelNames[index] ?? index + 1,
-      }),
-      value: displayMembers(
-        qualityMembers[reviewerKeys[index] ?? String(index + 1)],
-      ),
-    })),
-  ];
-  const modelFields: DetailField[] = [
-    {
-      label: t("projectManagement.createPage.preAnnotation"),
-      value: displayEnabled(project.preAnnotationEnabled),
-      help: t("projectManagement.createPage.preAnnotationHint"),
-    },
-    {
-      label: t("projectManagement.createPage.modelIteration"),
-      value: displayEnabled(project.iterationEnabled),
-      help: t("projectManagement.createPage.modelIterationHint"),
-    },
-  ];
-  // 与新建页一致，关闭模型迭代时不展示准确度和轮数的配置项。
-  if (project.iterationEnabled) {
-    modelFields.push(
-      {
-        label: t("projectManagement.createPage.accuracy"),
-        value: displayValue(project.iterationConfig?.targetAccuracy),
-      },
-      {
-        label: t("projectManagement.modal.dataSource.rounds"),
-        value: displayValue(project.iterationConfig?.maxRounds),
-      },
-    );
-  }
-  return [
-    {
-      key: "basic",
-      fields: [
-        {
-          label: t("projectManagement.modal.basic.name"),
-          value: displayValue(project.projectName),
-        },
-        {
-          label: t("projectManagement.createPage.sceneType"),
-          value: displayValue(project.sceneName),
-        },
-        {
-          label: t("projectManagement.createPage.projectType"),
-          value: displayValue(typeDisplay),
-        },
-        {
-          label: t("projectManagement.createPage.dateRange"),
-          value: `${displayValue(project.startDate)} ～ ${displayValue(project.deadline)}`,
-        },
-        {
-          label: t("projectManagement.createPage.description"),
-          value: displayValue(project.projectDesc),
-        },
-      ],
-    },
-    {
-      key: "dataSource",
-      fields: [
-        {
-          label: t("projectManagement.detail.configuration.dataset"),
-          value: project.datasetName
-            ? t("projectManagement.createPage.datasetOption", {
-                name: project.datasetName,
-                count: project.dataCount,
-              })
-            : displayValue(
-                project.datasetId ? `#${project.datasetId}` : undefined,
-              ),
-        },
-        {
-          label: t("projectManagement.modal.dataSource.batchSize"),
-          value: displayValue(project.batchSize),
-        },
-      ],
-    },
-    {
-      key: "labelTemplate",
-      fields: [
-        {
-          label: t("projectManagement.detail.configuration.labelTemplate"),
-          value: displayValue(template?.name),
-        },
-      ],
-    },
-    {
-      key: "qualityPlan",
-      fields: [
-        {
-          label: t("projectManagement.detail.configuration.qualityPlan"),
-          value: displayValue(project.qualityPlan?.name),
-        },
-      ],
-    },
-    { key: "members", fields: memberFields },
-    { key: "iteration", fields: modelFields },
-  ] satisfies Array<{ key: string; fields: DetailField[] }>;
-});
-
-/** 加载项目创建配置，只读详情不加载任务或 SALT 记录数据。 */
-async function loadDetail() {
+/** 沿用设计分支的详情快照，只读表单不加载任务或 SALT 记录。 */
+function loadDetail(): void {
   loading.value = true;
   failed.value = false;
   try {
-    // detail.value = import.meta.env.DEV
-    //   ? getLocalProjectDetail(projectCode.value)
-    //   : await getProjectDetailApi(projectCode.value);
     detail.value = getLocalProjectDetail(projectCode.value);
+    // 未找到项目时保留原有失败提示与返回入口。
     if (!detail.value)
       throw new Error(t("projectManagement.feedback.detailFailed"));
-  } catch (error) {
+  } catch (error: unknown) {
     detail.value = null;
     failed.value = true;
     message.error(
@@ -223,49 +44,26 @@ async function loadDetail() {
   }
 }
 
-/** 将空值统一显示为暂无，避免只读详情出现空白。 */
-function displayValue(value: unknown): string {
-  if (value === undefined || value === null || value === "") {
-    return emptyText.value;
-  }
-  return String(value);
-}
-
-/** 将成员 ID 列表格式化为只读展示文本。 */
-function displayMembers(ids: number[] = []): string {
-  return ids.length
-    ? ids.map((id) => detail.value?.memberNames?.[id] ?? `#${id}`).join("、")
-    : emptyText.value;
-}
-
-/** 未提供的开关状态显示暂无，不能把数据缺失误报为关闭。 */
-function displayEnabled(value: boolean | undefined): string {
-  if (value === undefined) return emptyText.value;
-  return t(
-    value
-      ? "projectManagement.iteration.enabled"
-      : "projectManagement.iteration.disabled",
-  );
-}
-
-/** 返回项目列表。 */
-function handleBack() {
+/** 失败时返回项目列表；成功时通过面包屑返回。 */
+function handleBack(): void {
   void router.push({ name: "project-management" });
 }
 
-// 直接进入详情或切换项目时都显式构造父级面包屑。
+// 详情路由负责面包屑，公共配置组件不覆盖详情层级。
 watch(
   projectCode,
   () => {
-    const path = `/project-management/${projectCode.value}`;
     setLayoutPath?.(() => [
       {
         path: "/project-management",
         title: t("navigation.menus.projectManagement"),
       },
-      { path, title: t("navigation.pages.projectDetail") },
+      {
+        path: `/project-management/${projectCode.value}`,
+        title: t("navigation.pages.projectDetail"),
+      },
     ]);
-    void loadDetail();
+    loadDetail();
   },
   { immediate: true },
 );
@@ -282,34 +80,14 @@ watch(
         <a-button @click="handleBack">{{ t("common.backToList") }}</a-button>
       </template>
     </a-result>
-
     <a-spin v-else :spinning="loading">
-      <template v-if="detail">
-        <div class="pdp-card">
-          <ProjectFormSection
-            v-for="section in sections"
-            :key="section.key"
-            :title="t(`projectManagement.createPage.${section.key}`)"
-          >
-            <dl class="pdp-grid">
-              <div v-for="field in section.fields" :key="field.label">
-                <dt>
-                  {{ field.label }}
-                  <a-tooltip v-if="field.help" :title="field.help">
-                    <QuestionCircleOutlined
-                      class="pdp-help"
-                      :aria-label="field.help"
-                    />
-                  </a-tooltip>
-                </dt>
-                <dd>
-                  {{ field.value }}
-                </dd>
-              </div>
-            </dl>
-          </ProjectFormSection>
-        </div>
-      </template>
+      <ProjectConfigurationForm
+        v-if="detail"
+        :key="projectCode"
+        mode="view"
+        :snapshot="detail"
+        @saved="loadDetail"
+      />
     </a-spin>
   </main>
 </template>
@@ -321,78 +99,10 @@ watch(
   height: 100%;
   overflow: hidden;
 }
-
 .project-detail-page :deep(.ant-spin-nested-loading),
 .project-detail-page :deep(.ant-spin-container) {
   height: 100%;
   min-width: 0;
   min-height: 0;
-}
-
-.pdp-card {
-  box-sizing: border-box;
-  height: 100%;
-  overflow: auto;
-  padding: 20px;
-  border-radius: 8px;
-  background: var(--dm-bg-container);
-}
-
-/* 与新建页一致，由大卡片提供左右留白，分割线仅覆盖内容宽度。 */
-.pdp-card :deep(.project-form-section) {
-  padding: 20px 0;
-}
-
-.pdp-card :deep(.project-form-section:first-child) {
-  padding-top: 0;
-}
-
-.pdp-card :deep(.project-form-section:last-child) {
-  padding-bottom: 0;
-}
-
-.pdp-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 24px;
-  margin: 0;
-}
-
-.pdp-grid > div {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-  line-height: 1.5;
-}
-
-.pdp-grid dt {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  color: var(--dm-text-3);
-}
-
-.pdp-grid dd {
-  min-width: 0;
-  margin: 0;
-  color: var(--dm-text);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.pdp-help {
-  color: var(--dm-text-3);
-}
-
-@media (width <= 1100px) {
-  .pdp-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (width <= 760px) {
-  .pdp-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

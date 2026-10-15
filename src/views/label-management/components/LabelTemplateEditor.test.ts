@@ -4,6 +4,7 @@ import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/locales";
+import type { LabelTemplateEditorData } from "../editor-model";
 import LabelTemplateEditor from "./LabelTemplateEditor.vue";
 
 let dispose = () => {};
@@ -664,27 +665,67 @@ describe("label template editor", () => {
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(5);
   });
 
-  it("默认展示一条属性，单条禁止删除，新增后可删除至一条", async () => {
-    const container = await mountEditor();
-    const rows = () => container.querySelectorAll("[data-attribute-row]");
-    const remove = () =>
-      container.querySelector<HTMLButtonElement>('[aria-label="删除属性"]')!;
-    expect(rows()).toHaveLength(1);
-    expect(remove().disabled).toBe(true);
-    remove().click();
-    await nextTick();
-    expect(rows()).toHaveLength(1);
-    button(container, "新增属性").click();
-    await nextTick();
-    expect(rows()).toHaveLength(2);
-    expect(remove().disabled).toBe(false);
-    remove().click();
-    await nextTick();
-    expect(rows()).toHaveLength(1);
-    expect(remove().disabled).toBe(true);
-  });
+  it.each(["label", "global"] as const)(
+    "%s 标签可删除最后一条属性，JSON 和保存回显保留空列表",
+    async (kind) => {
+      let container = await mountEditor();
+      if (kind === "global") {
+        container
+          .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+          .click();
+        await nextTick();
+      }
+      const rows = () => container.querySelectorAll("[data-attribute-row]");
+      const remove = () =>
+        container.querySelector<HTMLButtonElement>('[aria-label="删除属性"]')!;
+      expect(rows()).toHaveLength(1);
+      expect(remove().disabled).toBe(false);
+      remove().click();
+      await nextTick();
+      expect(rows()).toHaveLength(0);
+      expect(
+        container.querySelector("[data-attribute-value-config]"),
+      ).toBeNull();
+      button(container, "JSON模式").click();
+      await nextTick();
+      const json = JSON.parse(
+        container.querySelector<HTMLTextAreaElement>(".label-editor-json")!
+          .value,
+      ) as LabelTemplateEditorData;
+      const collection = kind === "label" ? json.labels : json.globalLabels;
+      const labelId = kind === "label" ? "truck" : "headstock";
+      expect(
+        collection.find((item) => item.id === labelId)?.attributes,
+      ).toEqual([]);
+      button(container, "编辑模式").click();
+      await nextTick();
+      expect(rows()).toHaveLength(0);
+      button(container, "新增属性").click();
+      await nextTick();
+      expect(rows()).toHaveLength(1);
+      expect(
+        container.querySelector('[data-attribute-value-config="text"]'),
+      ).not.toBeNull();
+      expect(remove().disabled).toBe(false);
+      remove().click();
+      await nextTick();
+      expect(rows()).toHaveLength(0);
+      button(container.querySelector("[data-editor-footer]")!, "确认").click();
+      await nextTick();
+      dispose();
+      container = await mountEditor();
+      if (kind === "global") {
+        container
+          .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+          .click();
+        await nextTick();
+      }
+      expect(rows()).toHaveLength(0);
+      expect(button(container, "新增属性")).toBeDefined();
+    },
+  );
 
-  it("支持属性新增同级并展开收起类型配置", async () => {
+  it("仅从底部新增属性，保留删除和展开收起类型配置", async () => {
     const container = await mountEditor();
     const attributeRows = () =>
       container.querySelectorAll(
@@ -709,9 +750,9 @@ describe("label template editor", () => {
       container.querySelector('[data-attribute-value-config="text"]'),
     ).not.toBeNull();
 
-    attributeRows()[0]
-      ?.querySelector<HTMLButtonElement>("[data-add-sibling-attribute]")
-      ?.click();
+    expect(container.querySelector('[aria-label="新增同级属性"]')).toBeNull();
+    expect(container.querySelector('[aria-label="删除属性"]')).not.toBeNull();
+    button(container, "新增属性").click();
     await nextTick();
     expect(attributeRows()).toHaveLength(2);
     expect(
@@ -733,7 +774,7 @@ describe("label template editor", () => {
     ).toHaveLength(0);
   });
 
-  it("非枚举属性在状态列显示必填复选框，收起后可修改并保存", async () => {
+  it("是否必填开关显示是或否，收起后可切换并保存回显", async () => {
     const container = await mountEditor();
 
     const config = container.querySelector<HTMLElement>(
@@ -743,21 +784,34 @@ describe("label template editor", () => {
     expect(config.textContent).not.toContain("是否只读");
 
     const row = container.querySelector<HTMLElement>("[data-attribute-row]")!;
-    const required = row.querySelector<HTMLInputElement>(
-      'input[type="checkbox"]',
+    const required = row.querySelector<HTMLButtonElement>(
+      '[role="switch"][aria-label="是否必填"]',
     )!;
     expect(required).not.toBeNull();
-    expect(row.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
-    expect(required.checked).toBe(false);
+    expect(row.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    expect(required.getAttribute("aria-checked")).toBe("false");
+    expect(
+      row.querySelector(".label-editor-attribute-required")?.textContent,
+    ).toBe("否");
     row.querySelector<HTMLButtonElement>("[data-toggle-attribute]")?.click();
     await nextTick();
 
     expect(container.querySelector("[data-attribute-value-config]")).toBeNull();
     required.click();
     await nextTick();
-    expect(required.checked).toBe(true);
+    expect(required.getAttribute("aria-checked")).toBe("true");
     expect(row.textContent).not.toContain("只读");
-    expect(row.textContent).toContain("必填");
+    expect(
+      row.querySelector(".label-editor-attribute-required")?.textContent,
+    ).toBe("是");
+    required.click();
+    await nextTick();
+    expect(required.getAttribute("aria-checked")).toBe("false");
+    expect(
+      row.querySelector(".label-editor-attribute-required")?.textContent,
+    ).toBe("否");
+    required.click();
+    await nextTick();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     const saved = JSON.parse(
@@ -769,6 +823,13 @@ describe("label template editor", () => {
       saved.labels.find((label) => label.id === "truck")?.attributes[0]
         ?.required,
     ).toBe(true);
+    dispose();
+    const reopened = await mountEditor();
+    expect(
+      reopened
+        .querySelector('[role="switch"][aria-label="是否必填"]')
+        ?.getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("属性值类型支持六类配置，并仅在枚举类型下新增二级枚举项", async () => {
@@ -824,7 +885,7 @@ describe("label template editor", () => {
       container.querySelectorAll("[data-attribute-option] input[type='radio']"),
     ).toHaveLength(1);
 
-    row.querySelector<HTMLInputElement>("input[data-enum-multiple]")!.click();
+    row.querySelector<HTMLButtonElement>("[data-enum-multiple]")!.click();
     await nextTick();
     expect(
       container.querySelectorAll(
@@ -880,11 +941,11 @@ describe("label template editor", () => {
     expect(jsonConfig.textContent).toContain("不设置默认值");
     expect(jsonConfig.querySelectorAll("[role='switch']")).toHaveLength(0);
     expect(
-      container.querySelectorAll('[data-attribute-row] input[type="checkbox"]'),
+      container.querySelectorAll('[data-attribute-row] [role="switch"]'),
     ).toHaveLength(1);
   });
 
-  it("全局标签属性支持同级、子级和布尔默认选择", async () => {
+  it("全局标签属性支持底部新增、子级和布尔默认选择", async () => {
     const container = await mountEditor();
     container
       .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')
@@ -919,9 +980,7 @@ describe("label template editor", () => {
         ?.checked,
     ).toBe(true);
 
-    rows()[0]
-      ?.querySelector<HTMLButtonElement>("[data-add-sibling-attribute]")
-      ?.click();
+    button(container, "新增属性").click();
     await nextTick();
     expect(rows()).toHaveLength(2);
 
@@ -949,7 +1008,7 @@ describe("label template editor", () => {
     ).toBe(false);
   });
 
-  it("枚举状态在收起时可切换，多选切回单选仅保留首个默认项", async () => {
+  it("枚举多选开关显示是或否，收起时可切换并保留默认项互斥与保存", async () => {
     const container = await mountEditor();
     container
       .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
@@ -961,15 +1020,30 @@ describe("label template editor", () => {
         '[data-attribute-option] input[type="checkbox"], [data-attribute-option] input[type="radio"]',
       ),
     ];
-    const multiple = row.querySelector<HTMLInputElement>(
-      "input[data-enum-multiple]",
+    const multiple = row.querySelector<HTMLButtonElement>(
+      '[role="switch"][aria-label="是否多选"]',
     )!;
     expect(multiple).not.toBeNull();
-    expect(row.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+    expect(multiple.getAttribute("aria-checked")).toBe("false");
+    expect(
+      row
+        .querySelector(".label-editor-attribute-multiple")
+        ?.textContent?.trim(),
+    ).toBe("否");
+    expect(row.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    expect(
+      row.querySelector('[role="switch"][aria-label="是否必填"]'),
+    ).not.toBeNull();
     row.querySelector<HTMLButtonElement>("[data-toggle-attribute]")!.click();
     await nextTick();
     multiple.click();
     await nextTick();
+    expect(multiple.getAttribute("aria-checked")).toBe("true");
+    expect(
+      row
+        .querySelector(".label-editor-attribute-multiple")
+        ?.textContent?.trim(),
+    ).toBe("是");
     expect(container.querySelector("[data-attribute-value-config]")).toBeNull();
     row.querySelector<HTMLButtonElement>("[data-toggle-attribute]")!.click();
     await nextTick();
@@ -982,6 +1056,12 @@ describe("label template editor", () => {
     expect(defaults().map((input) => input.checked)).toEqual([true, true]);
     multiple.click();
     await nextTick();
+    expect(multiple.getAttribute("aria-checked")).toBe("false");
+    expect(
+      row
+        .querySelector(".label-editor-attribute-multiple")
+        ?.textContent?.trim(),
+    ).toBe("否");
     expect(defaults().map((input) => input.type)).toEqual(["radio", "radio"]);
     expect(defaults().map((input) => input.checked)).toEqual([true, false]);
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
@@ -1002,6 +1082,35 @@ describe("label template editor", () => {
         (option) => option.isDefault,
       ),
     ).toEqual([true, false]);
+  });
+
+  it("仅含枚举属性时显示是否多选列，其他类型不显示多选开关", async () => {
+    const container = await mountEditor();
+    const heading = () =>
+      container.querySelector(".label-editor-attribute-columns")!.textContent;
+    expect(heading()).not.toContain("是否多选");
+    const selector = container.querySelector<HTMLElement>(
+      ".label-editor-attribute-type .ant-select-selector",
+    )!;
+    selector.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>('.ant-select-item-option[title="枚举"]')!
+      .click();
+    await nextTick();
+    expect(heading()).toContain("是否多选");
+    button(container, "新增属性").click();
+    await nextTick();
+    const rows = container.querySelectorAll("[data-attribute-row]");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.querySelector('[aria-label="是否多选"]')).not.toBeNull();
+    expect(rows[1]!.querySelector('[aria-label="是否多选"]')).toBeNull();
+    rows[0]!
+      .querySelector<HTMLButtonElement>('[aria-label="删除属性"]')!
+      .click();
+    await nextTick();
+    expect(heading()).not.toContain("是否多选");
+    expect(container.querySelector('[aria-label="是否多选"]')).toBeNull();
   });
 
   it("枚举项行内加号可添加，删除全部后仍可重新添加首项", async () => {

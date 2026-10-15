@@ -97,7 +97,8 @@ function label(
     exportName,
     color,
     tool: "rectangle",
-    attributes: [],
+    // 仅新建样例提供默认属性；持久化的空列表不再自动补齐。
+    attributes: [createDefaultLabelAttribute(`${id}-default-attribute`)],
     keypointAttributes: [],
     constraintMode: "range",
     constraints: emptyConstraints(),
@@ -180,7 +181,7 @@ function isEditorData(value: unknown): value is LabelTemplateEditorData {
   );
 }
 
-/** 创建默认文本属性，供空列表补齐和编辑器新增共用。 */
+/** 创建默认文本属性，供初始样例与编辑器新增共用。 */
 export function createDefaultLabelAttribute(id: string): LabelEditorAttribute {
   return {
     id,
@@ -195,19 +196,13 @@ export function createDefaultLabelAttribute(id: string): LabelEditorAttribute {
   };
 }
 
-/** 补齐空属性列表与旧草稿字段，保留已有属性内容。 */
+/** 迁移旧草稿字段，保留用户主动清空的属性列表及已有属性内容。 */
 function normalizeEditorData(
   data: LabelTemplateEditorData,
 ): LabelTemplateEditorData {
   const cloned = cloneEditorData(data);
   [...cloned.labels, ...cloned.globalLabels].forEach((item) => {
     item.constraints.points ??= ["", ""];
-    // 编辑工作区至少保留一条属性；隐藏的关键点配置不受影响。
-    if (!item.attributes.length) {
-      item.attributes.push(
-        createDefaultLabelAttribute(`${item.id}-default-attribute`),
-      );
-    }
     [...item.attributes, ...item.keypointAttributes].forEach((attribute) => {
       const legacyType = String(attribute.type);
       attribute.type =

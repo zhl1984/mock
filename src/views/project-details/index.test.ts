@@ -1,239 +1,323 @@
 import { createApp, nextTick } from "vue";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
+import Antd from "ant-design-vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import ProjectDetailPage from "./index.vue";
+import { saveProjectDetailDesignChanges } from "@/api/project-detail-design";
 
-const apiMocks = vi.hoisted(() => ({
-  getAnnotationTaskListApi: vi.fn(),
-  getProjectDetailApi: vi.fn(),
-  getProjectIterationsApi: vi.fn(),
-  getSaltIterationsApi: vi.fn().mockResolvedValue([]),
-  getSaltVisualizationApi: vi.fn().mockResolvedValue(null),
+vi.mock("@/api/project-detail-design", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/project-detail-design")>()),
+  saveProjectDetailDesignChanges: vi.fn().mockResolvedValue(undefined),
 }));
-const routeState = vi.hoisted(() => ({ params: { id: "PJ202609210001" } }));
 
-vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>();
-  return {
-    ...actual,
-    useRoute: () => routeState,
-    useRouter: () => ({ push: vi.fn() }),
-  };
-});
-vi.mock("@/api/project", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/api/project")>();
-  return { ...actual, ...apiMocks };
-});
-vi.mock("@/api/annotation-task", () => ({
-  getAnnotationTaskListApi: apiMocks.getAnnotationTaskListApi,
+const { routeState, push, initialize, setLayoutPath } = vi.hoisted(() => ({
+  routeState: { params: { id: "PJ202609230001" } },
+  push: vi.fn(),
+  initialize: vi.fn().mockResolvedValue(undefined),
+  setLayoutPath: vi.fn(),
 }));
-vi.mock("@/api/salt-visualization", () => ({
-  getSaltIterationsApi: apiMocks.getSaltIterationsApi,
-  getSaltVisualizationApi: apiMocks.getSaltVisualizationApi,
+vi.mock("vue-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vue-router")>()),
+  useRoute: () => routeState,
+  useRouter: () => ({ push }),
 }));
-vi.mock("./components/ReassignModal.vue", () => ({ default: {} }));
-vi.mock("./components/ModelIterationPanel.vue", () => ({ default: {} }));
+vi.mock(
+  "@/views/project-management/project-detail-mock",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@/views/project-management/project-detail-mock")
+      >();
+    return { getLocalProjectDetail: vi.fn(actual.getLocalProjectDetail) };
+  },
+);
+// 空候选列表覆盖历史数据已不在当前列表中的回显场景。
+vi.mock("@/stores/dataset", () => ({
+  useDatasetStore: () => ({ datasets: [], status: "initialized" }),
+}));
+vi.mock("@/stores/member", () => ({
+  useMemberStore: () => ({ tree: [], initialize }),
+}));
+vi.mock("@/stores/quality-plan", () => ({
+  useQualityPlanStore: () => ({
+    qualityPlans: [],
+    status: "initialized",
+    initialize,
+  }),
+}));
 
-const mountedApps: Array<() => void> = [];
-
-afterEach(() => {
-  mountedApps.splice(0).forEach((unmount) => unmount());
+let dispose = () => {};
+beforeEach(() => {
   vi.clearAllMocks();
-  vi.unstubAllEnvs();
-  routeState.params.id = "PJ202609210001";
-  sessionStorage.clear();
+  vi.mocked(saveProjectDetailDesignChanges).mockResolvedValue(undefined);
+  Element.prototype.scrollIntoView = vi.fn();
+  routeState.params.id = "PJ202609230001";
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((media: string) => ({
+      matches: false,
+      media,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
 });
+afterEach(() => dispose());
 
-describe("project detail page", () => {
-  it("开发环境设计会话使用本地项目详情且保持只读", async () => {
-    sessionStorage.setItem("local-design-admin-session", "1");
-    const container = document.createElement("div");
-    const app = createApp(ProjectDetailPage);
-    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
-    app.mount(container);
-    mountedApps.push(() => app.unmount());
-    await nextTick();
-    await Promise.resolve();
-    await nextTick();
+/** 挂载真实表单控件，验证禁用状态而不是模板字符串。 */
+async function mountPage(): Promise<HTMLElement> {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(ProjectDetailPage);
+  app.use(i18n).use(Antd).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
+  app.mount(container);
+  dispose = () => {
+    app.unmount();
+    container.remove();
+  };
+  await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return container;
+}
 
-    expect(apiMocks.getProjectDetailApi).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("医学影像项目");
-    expect(container.textContent).toContain("医学影像");
-    expect(container.textContent).toContain("图像 / CT医学影像");
-    expect(container.textContent).toContain("2026-09-01 ～ 2026-10-08");
-    expect(container.textContent).toContain("医学影像样本集");
-    expect(container.textContent).toContain("医学影像标签模版");
-    expect(container.textContent).not.toContain("匹配模型标签");
-    expect(container.textContent).toContain("默认质检方案");
-    const fields = Object.fromEntries(
-      [...container.querySelectorAll("dt")].map((label) => [
-        label.textContent?.trim(),
-        label.nextElementSibling?.textContent?.trim(),
-      ]),
+/** 等待表单异步校验与保存链结束。 */
+async function confirm(page: HTMLElement): Promise<void> {
+  page.querySelector<HTMLButtonElement>(".afp-actions button")!.click();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  await nextTick();
+}
+
+describe("项目详情复用新建表单", () => {
+  it("完整回显六区块及已保存控件值，不依赖当前候选列表", async () => {
+    const page = await mountPage();
+    const titles = [...page.querySelectorAll("h2")].map((node) =>
+      node.textContent?.trim(),
     );
-    expect(fields["标注员"]).toBe("林玥");
-    expect(fields["数据集"]).toContain("医学影像样本集");
-    expect(fields["标签模版"]).toBe("医学影像标签模版");
-    expect(fields["质检方案"]).toBe("默认质检方案");
-    expect(container.textContent).not.toContain("选择数据集");
-    expect(container.textContent).not.toContain("选择标签模版");
-    expect(container.textContent).not.toContain("选择质检方案");
-    expect(fields["一审审核员"]).toBe("张三");
-    expect(fields["模型预标注"]).toBe("已开启");
-    expect(fields["SALT自主学习"]).toBe("已开启");
-    expect(container.querySelectorAll("input")).toHaveLength(0);
-    expect(container.querySelectorAll("textarea")).toHaveLength(0);
-    expect(container.textContent).not.toContain("SALT 自主学习概览");
-    expect(container.textContent).not.toContain("查看实时可视化");
-    expect(apiMocks.getSaltIterationsApi).not.toHaveBeenCalled();
-    expect(apiMocks.getSaltVisualizationApi).not.toHaveBeenCalled();
-  });
-
-  it("只加载项目详情并展示新建项目的六个只读区块", async () => {
-    vi.stubEnv("DEV", false);
-    apiMocks.getProjectDetailApi.mockResolvedValue({
-      projectId: 1,
-      projectCode: "PJ202609210001",
-      projectName: "医学影像项目",
-      projectDesc: "项目说明",
-      annotationTypeId: 1,
-      deadline: "2026-09-30",
-      dataCount: 100,
-      batchSize: 10,
-      projectStatus: "PROCESSING",
-      iterationEnabled: true,
-      ownerUserId: 1,
-      datasetId: 2,
-      dataType: "IMAGE",
-      sceneId: 3,
-      annotatorUserIds: [11, 12],
-      qualityUserIds: { first: [13] },
-      iterationConfig: { targetAccuracy: 95, maxRounds: 3 },
-    });
-    apiMocks.getAnnotationTaskListApi.mockResolvedValue({
-      list: [],
-      total: 0,
-    });
-    apiMocks.getProjectIterationsApi.mockResolvedValue([]);
-
-    const container = document.createElement("div");
-    const app = createApp(ProjectDetailPage);
-    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
-    app.mount(container);
-    mountedApps.push(() => app.unmount());
-    await nextTick();
-    await Promise.resolve();
-    await nextTick();
-
-    expect(apiMocks.getProjectDetailApi).toHaveBeenCalledWith("PJ202609210001");
-    expect(apiMocks.getAnnotationTaskListApi).not.toHaveBeenCalled();
-    expect(apiMocks.getProjectIterationsApi).not.toHaveBeenCalled();
-    expect(apiMocks.getSaltIterationsApi).not.toHaveBeenCalled();
-    expect(apiMocks.getSaltVisualizationApi).not.toHaveBeenCalled();
-    for (const title of [
-      "基础配置",
-      "数据来源",
-      "标签模版",
-      "团队成员",
-      "质检方案",
-      "模型服务",
-    ]) {
-      expect(container.textContent).toContain(title);
-    }
-    expect(container.textContent).toContain("医学影像项目");
-    expect(container.textContent?.match(/医学影像项目/g) ?? []).toHaveLength(1);
-    expect(container.textContent).not.toContain("PJ202609210001");
-    expect(container.textContent).toContain("#11、#12");
-    expect(container.textContent).toContain("#13");
-    const missingFields = Object.fromEntries(
-      [...container.querySelectorAll("dt")].map((label) => [
-        label.textContent?.trim(),
-        label.nextElementSibling?.textContent?.trim(),
-      ]),
-    );
-    expect(missingFields["模型预标注"]).toBe("暂无");
-    expect(missingFields["起止日期"]).toBe("暂无 ～ 2026-09-30");
-    expect(missingFields["标签模版"]).toBe("暂无");
-    expect(missingFields["质检方案"]).toBe("暂无");
-    expect(container.textContent).not.toContain("返回列表");
-    expect(container.textContent).not.toContain("搜索任务");
-  });
-
-  it("多审项目按节点展示成员，关闭迭代不展示准确度和轮数", async () => {
-    routeState.params.id = "PJ202609230002";
-    const container = document.createElement("div");
-    const app = createApp(ProjectDetailPage);
-    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
-    app.mount(container);
-    mountedApps.push(() => app.unmount());
-    await nextTick();
-
-    const fields = Object.fromEntries(
-      [...container.querySelectorAll("dt")].map((label) => [
-        label.textContent?.trim(),
-        label.nextElementSibling?.textContent?.trim(),
-      ]),
-    );
-    expect(fields["项目类型"]).toBe("点云 / 3D点云");
-    expect(fields["一审审核员"]).toBe("张三");
-    expect(fields["二审审核员"]).toBe("李四");
-    expect(fields["模型预标注"]).toBe("未开启");
-    expect(fields["SALT自主学习"]).toBe("未开启");
-    expect(container.textContent).not.toContain("达标准确度");
-    expect(container.textContent).not.toContain("轮数上限");
-    expect(
-      container.querySelectorAll("input, textarea, select, button"),
-    ).toHaveLength(0);
-  });
-
-  it("使用所属一级页面构造项目管理到项目详情的完整面包屑", async () => {
-    vi.stubEnv("DEV", false);
-    apiMocks.getProjectDetailApi.mockResolvedValue({
-      projectId: 1,
-      projectCode: "PJ202609210001",
-      projectName: "医学影像项目",
-      projectDesc: "",
-      annotationTypeId: 1,
-      deadline: "2026-09-30",
-      dataCount: 0,
-      batchSize: 10,
-      projectStatus: "PROCESSING",
-      iterationEnabled: false,
-      ownerUserId: 1,
-      datasetId: 2,
-      dataType: "IMAGE",
-      sceneId: 3,
-    });
-    const breadcrumbResult = vi.fn();
-    const setLayoutPath = vi.fn((callback) => {
-      breadcrumbResult(
-        callback(
-          [
-            {
-              path: "/project-management/PJ202609210001",
-              title: "项目详情",
-            },
-          ],
-          { fullPath: "/project-management/PJ202609210001" },
-        ),
-      );
-    });
-
-    const container = document.createElement("div");
-    const app = createApp(ProjectDetailPage);
-    app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
-    app.mount(container);
-    mountedApps.push(() => app.unmount());
-    await nextTick();
-
-    expect(breadcrumbResult).toHaveBeenCalledWith([
-      { path: "/project-management", title: "项目管理" },
-      {
-        path: "/project-management/PJ202609210001",
-        title: "项目详情",
-      },
+    expect(titles).toEqual([
+      "1. 基础配置",
+      "2. 数据来源",
+      "3. 标签模版",
+      "4. 质检方案",
+      "5. 团队成员",
+      "6. 模型服务",
     ]);
+    expect(
+      [...page.querySelectorAll<HTMLInputElement>("input")].some(
+        (input) => input.value === "医学影像项目",
+      ),
+    ).toBe(true);
+    expect(page.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe(
+      "医学影像目标检测任务",
+    );
+    expect(
+      [
+        ...page.querySelectorAll<HTMLInputElement>(".ant-picker-input input"),
+      ].map((input) => input.value),
+    ).toEqual(["2026-09-01", "2026-10-08"]);
+    expect(page.textContent).toContain("医学影像样本集 · 1200 样本");
+    expect(page.textContent).toContain("医学影像标签模版-已匹配模型标签");
+    expect(page.textContent).toContain("默认质检方案");
+    expect(page.textContent).toContain("林玥");
+    expect(page.textContent).toContain("张三");
+    expect(
+      page.querySelector('.project-type-card[aria-pressed="true"]')
+        ?.textContent,
+    ).toContain("CT医学影像");
+    expect(
+      page.querySelectorAll('.ant-switch[aria-checked="true"]'),
+    ).toHaveLength(2);
+    expect(initialize).toHaveBeenCalled();
+  });
+
+  it("只放开日期、描述和成员，类型卡片、页签与开关仍禁用", async () => {
+    const page = await mountPage();
+    const inputs = [
+      ...page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        "input, textarea",
+      ),
+    ];
+    expect(inputs.length).toBeGreaterThan(5);
+    // 树组件自带隐藏搜索输入不属于业务表单字段。
+    const editableInputs = inputs.filter(
+      (input) => !input.disabled && !input.closest(".ant-tree"),
+    );
+    expect(editableInputs).toHaveLength(3);
+    expect(
+      editableInputs.every(
+        (input) =>
+          input.tagName === "TEXTAREA" || !!input.closest(".ant-picker"),
+      ),
+    ).toBe(true);
+    const typeButtons = [
+      ...page.querySelectorAll<HTMLButtonElement>(
+        ".project-type-tab, .project-type-card",
+      ),
+    ];
+    expect(typeButtons.every((button) => button.disabled)).toBe(true);
+    typeButtons.forEach((button) => button.click());
+    const switches = [
+      ...page.querySelectorAll<HTMLButtonElement>(".ant-switch"),
+    ];
+    expect(switches.every((button) => button.disabled)).toBe(true);
+    switches.forEach((button) => button.click());
+    await nextTick();
+    expect(
+      page
+        .querySelector('.project-type-tab[aria-selected="true"]')
+        ?.textContent?.trim(),
+    ).toBe("图像");
+    expect(
+      page.querySelector('.project-type-card[aria-pressed="true"]')
+        ?.textContent,
+    ).toContain("CT医学影像");
+    expect(
+      page.querySelectorAll('.ant-switch[aria-checked="true"]'),
+    ).toHaveLength(2);
+    expect(
+      page.querySelectorAll(
+        ".ant-tree-checkbox:not(.ant-tree-checkbox-disabled)",
+      ),
+    ).not.toHaveLength(0);
+    expect(page.querySelectorAll(".afp-actions button")).toHaveLength(2);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("多审项目保留所有审核节点，关闭自主学习时隐藏数值配置", async () => {
+    routeState.params.id = "PJ202609230002";
+    const page = await mountPage();
+    expect(page.textContent).toContain("两级质检方案");
+    expect(page.textContent).toContain("二审审核员");
+    expect(page.textContent).toContain("李四");
+    expect(page.querySelectorAll(".pmc-role-tree")).toHaveLength(3);
+    expect(page.querySelectorAll(".ant-tree-checkbox-checked")).toHaveLength(3);
+    expect(
+      page.querySelectorAll('.ant-switch[aria-checked="true"]'),
+    ).toHaveLength(0);
+    expect(page.textContent).not.toContain("达标准确度");
+    expect(page.textContent).not.toContain("轮数上限");
+  });
+
+  it("同一角色的多位成员全部回显，缺失的名称使用成员编号", async () => {
+    const snapshot = getLocalProjectDetail("PJ202609230001")!;
+    snapshot.annotatorUserIds = [1001, 1010];
+    snapshot.qualityUserIds = { second: [1020], first: [1002, 1030] };
+    vi.mocked(getLocalProjectDetail).mockReturnValueOnce(snapshot);
+    const page = await mountPage();
+    expect(page.textContent).toContain("#1010");
+    expect(page.textContent).toContain("#1020");
+    expect(page.textContent).toContain("#1030");
+    expect(page.querySelectorAll(".ant-tree-checkbox-checked")).toHaveLength(5);
+    await confirm(page);
+    expect(saveProjectDetailDesignChanges).toHaveBeenCalledWith(
+      snapshot.projectCode,
+      expect.objectContaining({
+        annotatorUserIds: [1001, 1010],
+        qualityUserIds: { second: [1020], first: [1002, 1030] },
+      }),
+    );
+  });
+
+  it("修改描述及成员后只保存白名单字段，取消不保存", async () => {
+    const page = await mountPage();
+    const textarea = page.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.value = "更新的项目描述";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    const annotatorTree = page.querySelector(".pmc-role-tree")!;
+    const member = [
+      ...annotatorTree.querySelectorAll(".ant-tree-treenode"),
+    ].find((node) => node.textContent?.includes("张三"))!;
+    member.querySelector<HTMLElement>(".ant-tree-checkbox")!.click();
+    await nextTick();
+    await confirm(page);
+    const changes = vi.mocked(saveProjectDetailDesignChanges).mock.calls[0][1];
+    expect(changes.projectDesc).toBe("更新的项目描述");
+    expect(changes.annotatorUserIds).toEqual([1001, 1002]);
+    expect(Object.keys(changes).sort()).toEqual(
+      [
+        "startDate",
+        "deadline",
+        "projectDesc",
+        "annotatorUserIds",
+        "qualityUserIds",
+        "memberNames",
+      ].sort(),
+    );
+    vi.mocked(saveProjectDetailDesignChanges).mockClear();
+    const cancel = page.querySelectorAll<HTMLButtonElement>(
+      ".afp-actions button",
+    )[1];
+    cancel.click();
+    expect(push).toHaveBeenCalledWith({ name: "project-management" });
+    expect(saveProjectDetailDesignChanges).not.toHaveBeenCalled();
+  });
+
+  it("取消所有角色成员后阻止保存，允许重新勾选历史成员", async () => {
+    const page = await mountPage();
+    const checked = [
+      ...page.querySelectorAll<HTMLElement>(".ant-tree-checkbox-checked"),
+    ];
+    checked.forEach((node) => node.click());
+    await nextTick();
+    await confirm(page);
+    expect(saveProjectDetailDesignChanges).not.toHaveBeenCalled();
+    expect(page.textContent).toContain("请至少选择一名项目成员");
+    page.querySelector<HTMLElement>(".ant-tree-checkbox")!.click();
+    await nextTick();
+    await confirm(page);
+    expect(saveProjectDetailDesignChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it("缺失起始日期时阻止确认，保存失败保留已修改描述", async () => {
+    const snapshot = getLocalProjectDetail("PJ202609230001")!;
+    delete snapshot.startDate;
+    vi.mocked(getLocalProjectDetail).mockReturnValueOnce(snapshot);
+    let page = await mountPage();
+    await confirm(page);
+    expect(saveProjectDetailDesignChanges).not.toHaveBeenCalled();
+    dispose();
+    page = await mountPage();
+    const textarea = page.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.value = "保存失败保留草稿";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    vi.mocked(saveProjectDetailDesignChanges).mockRejectedValueOnce(
+      new Error("保存失败"),
+    );
+    await confirm(page);
+    expect(textarea.value).toBe("保存失败保留草稿");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("缺失配置不填入默认日期、模版或方案", async () => {
+    const snapshot = getLocalProjectDetail("PJ202609230001")!;
+    delete snapshot.startDate;
+    delete snapshot.labelTemplate;
+    delete snapshot.qualityPlan;
+    delete snapshot.preAnnotationEnabled;
+    vi.mocked(getLocalProjectDetail).mockReturnValueOnce(snapshot);
+    const page = await mountPage();
+    expect(
+      [
+        ...page.querySelectorAll<HTMLInputElement>(".ant-picker-input input"),
+      ].map((input) => input.value),
+    ).toEqual(["", "2026-10-08"]);
+    expect(page.textContent).not.toContain("默认质检方案");
+    expect(page.textContent).not.toContain("医学影像标签模版");
+    expect(page.textContent).toContain("暂无");
+    expect(page.querySelectorAll(".ant-switch")).toHaveLength(1);
+  });
+
+  it("详情面包屑不被共用表单覆盖，未知项目保留失败返回入口", async () => {
+    routeState.params.id = "missing";
+    const page = await mountPage();
+    expect(page.textContent).toContain("返回列表");
+    expect(setLayoutPath).toHaveBeenCalledTimes(1);
+    expect(setLayoutPath.mock.calls[0][0]()).toEqual([
+      { path: "/project-management", title: "项目管理" },
+      { path: "/project-management/missing", title: "项目详情" },
+    ]);
+    page.querySelector<HTMLButtonElement>("button")!.click();
+    expect(push).toHaveBeenCalledWith({ name: "project-management" });
   });
 });

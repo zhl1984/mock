@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useDatasetStore } from "@/stores/dataset";
 import type {
   ProjectDataSourceForm,
+  ProjectDetailDisplay,
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
@@ -13,6 +14,7 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectDataSourceForm;
   draft: import("../types").ProjectFormDraft;
+  snapshot?: ProjectDetailDisplay;
 }>();
 const { t } = useI18n();
 const datasetStore = useDatasetStore();
@@ -25,8 +27,25 @@ watch(
   { deep: true },
 );
 
-const datasetOptions = computed(() =>
-  datasetStore.datasets
+const datasetOptions = computed(() => {
+  // 详情优先使用保存的名称和样本数，不被当前数据集列表覆盖。
+  if (props.mode === "view") {
+    const snapshot = props.snapshot;
+    return snapshot?.datasetId
+      ? [
+          {
+            label: snapshot.datasetName
+              ? t("projectManagement.createPage.datasetOption", {
+                  name: snapshot.datasetName,
+                  count: snapshot.dataCount,
+                })
+              : `#${snapshot.datasetId}`,
+            value: snapshot.datasetId,
+          },
+        ]
+      : [];
+  }
+  return datasetStore.datasets
     .filter((item) => item.status === "SUCCESS")
     .map((item) => ({
       label: t("projectManagement.createPage.datasetOption", {
@@ -34,8 +53,8 @@ const datasetOptions = computed(() =>
         count: item.itemCount,
       }),
       value: item.id,
-    })),
-);
+    }));
+});
 
 const rules: Record<string, Rule[]> = {
   datasetId: [
@@ -91,7 +110,11 @@ defineExpose<ProjectStepExpose<ProjectDataSourceForm>>({ validate, getForm });
           show-search
           option-filter-prop="label"
           :placeholder="
-            t('projectManagement.modal.dataSource.datasetPlaceholder')
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.modal.dataSource.datasetPlaceholder',
+            )
           "
           @change="handleDatasetChange"
         />
@@ -107,7 +130,11 @@ defineExpose<ProjectStepExpose<ProjectDataSourceForm>>({ validate, getForm });
           :precision="0"
           class="pds-full"
           :placeholder="
-            t('projectManagement.modal.dataSource.batchSizePlaceholder')
+            t(
+              mode === 'view'
+                ? 'projectManagement.modal.scene.detailEmpty'
+                : 'projectManagement.modal.dataSource.batchSizePlaceholder',
+            )
           "
         />
       </a-form-item>
