@@ -1,5 +1,5 @@
 import utils from "@/utils";
-import { getModelLabels, getTools, getTypes } from "./candidates";
+import { getModelLabels, getTools, getTypes, loadTypes } from "./candidates";
 import type {
   TemplateAttributeDto,
   TemplateConfigDto,
@@ -27,6 +27,8 @@ interface StoredTemplate {
 const records = new Map<number, StoredTemplate>();
 let nextTemplateId = 1;
 let nextDefinitionId = 1000;
+let initialized = false;
+let initializing: Promise<void> | undefined;
 
 /**
  * 参数错误与业务冲突都返回文档业务包，由 API 层统一处理。
@@ -320,14 +322,18 @@ function sampleConfig(
 }
 
 /**
- * 重置仅限开发模块内存，用于刷新体验及隔离测试，不访问真实服务。
+ * 重置仅限开发模块内存；先加载共享类型，不访问真实模板服务。
  * 样例预存 V1 便于体验编辑；真实创建流程仍保持无版本。
  */
-export function resetLabelTemplateContractMock(): void {
+export async function resetLabelTemplateContractMock(): Promise<void> {
+  await loadTypes();
   records.clear();
   nextTemplateId = 1;
   nextDefinitionId = 1000;
-  const groups = getTypes();
+  const groups = getTypes().filter((group) => group.types.length);
+  initialized = true;
+  // 候选为空时保持空列表，不创建无效类型样例。
+  if (!groups.length) return;
   // 每个分类同时提供匹配开启和关闭样例，支持现有列表筛选验收。
   for (let index = 0; index < 12; index++) {
     const group = groups[index % groups.length]!;
@@ -481,6 +487,14 @@ function createTemplate(
 export async function requestLabelTemplateMock(
   request: TemplateMockRequest,
 ): Promise<TemplateResponse<unknown>> {
+  // 首次访问等待共享类型，后续请求复用内存，避免重新加载候选时清空用户模板。
+  if (!initialized) {
+    initializing ??= resetLabelTemplateContractMock().catch((error) => {
+      initializing = undefined;
+      throw error;
+    });
+    await initializing;
+  }
   if (request.path === "/label-templates") {
     if (request.method === "GET") return listTemplates(request.params);
     if (request.method === "POST") return createTemplate(request);
@@ -535,5 +549,3 @@ export async function requestLabelTemplateMock(
   record.versions.push(utils.cloneDeep(record.detail));
   return success({ templateId: record.detail.id, versionId });
 }
-
-resetLabelTemplateContractMock();

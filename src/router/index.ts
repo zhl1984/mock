@@ -325,6 +325,18 @@ const businessRoutes: RouteRecordRaw[] = [
     component: () => import("@/views/label-template/index.vue"),
     children: [
       {
+        path: "create",
+        name: "label-template-create",
+        component: () => import("@/views/label-template/create/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["label-template"],
+          titleKey: "labelTemplate.create.title",
+        },
+      },
+      {
         path: ":id/edit",
         name: "label-template-edit",
         component: () => import("@/views/label-template/edit/index.vue"),

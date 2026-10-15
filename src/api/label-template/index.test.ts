@@ -17,8 +17,13 @@ vi.mock("@/locales", () => ({
   },
 }));
 
-beforeEach(() => {
+// 共享类型使用真实候选方法；隔离无关 HTTP 模块及其路由依赖。
+vi.mock("@/api/http", () => ({ default: {}, getHttpResponseMessage: vi.fn() }));
+
+beforeEach(async () => {
   vi.resetModules();
+  const { createPinia, setActivePinia } = await import("pinia");
+  setActivePinia(createPinia());
   vi.stubEnv("DEV", true);
 });
 afterEach(() => {
@@ -51,12 +56,12 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     vi.stubEnv("DEV", false);
     const calls = [
       api.getLabelTemplateTypesApi(),
-      api.getLabelTemplateToolsApi("101"),
-      api.getLabelTemplateModelLabelsApi("101"),
+      api.getLabelTemplateToolsApi("1"),
+      api.getLabelTemplateModelLabelsApi("1"),
       api.getLabelTemplateListApi(query()),
       api.getLabelTemplateDetailApi("1"),
       api.createLabelTemplateApi(
-        { name: "模板", typeId: "101", description: "" },
+        { name: "模板", typeId: "1", description: "" },
         "用户",
       ),
       api.copyLabelTemplateApi("1", "用户"),
@@ -75,6 +80,69 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("共享项目类型 ID 原样创建，候选重复读取不会重置模板", async () => {
+    const project = await import("@/api/project");
+    const categories = await project.getProjectTypeOptionsApi();
+    const source = vi.spyOn(project, "getProjectTypeOptionsApi");
+    const { api, request } = await setup();
+    const { useProjectTypeStore } = await import("@/stores/project-type");
+    await useProjectTypeStore().initialize();
+    const groups = await api.getLabelTemplateTypesApi();
+    expect(groups).toEqual(
+      categories.map((category) => ({
+        id: category.categoryCode,
+        name: category.categoryName,
+        types: category.options.map((option) => ({
+          id: String(option.id),
+          name: option.typeName,
+          description: option.description,
+          typeCode: option.typeCode,
+        })),
+      })),
+    );
+    for (const category of categories) {
+      for (const option of category.options) {
+        const created = await api.createLabelTemplateApi(
+          {
+            name: `共享类型模板${option.id}`,
+            typeId: String(option.id),
+            description: "",
+          },
+          "测试用户",
+        );
+        expect(request).toHaveBeenCalledWith(
+          expect.objectContaining({
+            method: "POST",
+            data: expect.objectContaining({ dataTypeId: option.id }),
+          }),
+        );
+        await api.getLabelTemplateTypesApi();
+        expect(await api.getLabelTemplateDetailApi(created.id)).toMatchObject({
+          typeId: String(option.id),
+          typeName: option.typeName,
+          categoryId: category.categoryCode,
+        });
+        expect(
+          await api.getLabelTemplateToolsApi(String(option.id)),
+        ).not.toEqual([]);
+      }
+    }
+    expect(source).toHaveBeenCalledTimes(1);
+  });
+
+  it("共享类型加载失败后可以重试，不缓存失败状态", async () => {
+    const project = await import("@/api/project");
+    vi.spyOn(project, "getProjectTypeOptionsApi").mockRejectedValueOnce(
+      new Error("类型加载失败"),
+    );
+    const { api } = await setup();
+    await expect(api.getLabelTemplateTypesApi()).rejects.toThrow(
+      "类型加载失败",
+    );
+    expect((await api.getLabelTemplateTypesApi()).length).toBeGreaterThan(0);
+    expect((await api.getLabelTemplateListApi(query())).total).toBe(12);
+  });
+
   it("列表按名称搜索，仅发送契约query并正确适配空字段", async () => {
     const { api, request } = await setup();
     const result = await api.getLabelTemplateListApi(
@@ -83,8 +151,8 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect(result.total).toBe(2);
     expect(result.list[0]).toMatchObject({
       id: "7",
-      categoryId: "image",
-      typeId: "102",
+      categoryId: "IMAGE",
+      typeId: "2",
     });
     expect(request).toHaveBeenLastCalledWith({
       method: "GET",
@@ -131,7 +199,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
         (_, index) => ({
           id: (pageNo - 1) * 100 + index + 1,
           templateName: `模板${index}`,
-          dataTypeId: 101,
+          dataTypeId: 1,
           dataTypeName: "图像",
           modelMatchEnabled: (index % 2 ? 1 : 0) as 0 | 1,
           creatorName: "用户",
@@ -151,7 +219,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     });
     const result = await api.getLabelTemplateListApi(
       query({
-        categoryIds: ["image", "text"],
+        categoryIds: ["IMAGE", "TEXT"],
         modelMatched: false,
         pageNo: 6,
         pageSize: 10,
@@ -168,13 +236,13 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
   it("新建POST后GET，创建无版本且创建人不混入请求DTO", async () => {
     const { api, request } = await setup();
     const created = await api.createLabelTemplateApi(
-      { name: " 新模板 ", typeId: "101", description: "说明" },
+      { name: " 新模板 ", typeId: "1", description: "说明" },
       "真实用户",
     );
     expect(request.mock.calls[0]?.[0]).toEqual({
       method: "POST",
       path: "/label-templates",
-      data: { templateName: "新模板", dataTypeId: 101, description: "说明" },
+      data: { templateName: "新模板", dataTypeId: 1, description: "说明" },
       creatorName: "真实用户",
     });
     expect(request.mock.calls[1]?.[0]).toEqual({
@@ -309,7 +377,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect(detail.labels[0]!.id).not.toBe(source.labels[0]!.id);
     expect(detail.mappings).toHaveLength(2);
     const empty = await api.createLabelTemplateApi(
-      { name: "空模板", typeId: "101", description: "" },
+      { name: "空模板", typeId: "1", description: "" },
       "用户",
     );
     request.mockClear();
@@ -400,7 +468,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
   it("50 字模板名称仍可重复复制，副本名称截断并递增避免重名", async () => {
     const { api } = await setup();
     const source = await api.createLabelTemplateApi(
-      { name: "字".repeat(50), typeId: "101", description: "" },
+      { name: "字".repeat(50), typeId: "1", description: "" },
       "用户",
     );
     const first = await api.copyLabelTemplateApi(source.id, "用户");
@@ -412,6 +480,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
 
   it("引用锁定失败保留模板，解除后删除并不可访问，名称长度按新协议校验", async () => {
     const { api, mock } = await setup();
+    await api.getLabelTemplateDetailApi("1");
     mock.setLabelTemplateMockLocked(1, true);
     await expect(api.deleteLabelTemplateApi("1")).rejects.toThrow("引用");
     expect((await api.getLabelTemplateDetailApi("1")).id).toBe("1");
@@ -420,13 +489,13 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     await expect(api.getLabelTemplateDetailApi("1")).rejects.toThrow("不存在");
     await expect(
       api.createLabelTemplateApi(
-        { name: "字".repeat(51), typeId: "101", description: "" },
+        { name: "字".repeat(51), typeId: "1", description: "" },
         "用户",
       ),
     ).rejects.toThrow("不合法");
     await expect(
       api.createLabelTemplateApi(
-        { name: "模板", typeId: "101", description: "字".repeat(201) },
+        { name: "模板", typeId: "1", description: "字".repeat(201) },
         "用户",
       ),
     ).rejects.toThrow("不合法");
