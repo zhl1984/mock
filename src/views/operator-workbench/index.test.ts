@@ -3,6 +3,7 @@ import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/locales";
+import { WORKBENCH_QUALITY_REMINDERS } from "@/api/operator-workbench";
 import * as workbenchData from "./mock-data";
 
 const infoMessage = vi.hoisted(() => vi.fn());
@@ -85,7 +86,10 @@ describe("operator workbench", () => {
     const page = mountPage();
     expect(page.querySelectorAll("[data-overview-metric]")).toHaveLength(6);
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(14);
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
+    expect(page.querySelector(".ow-task-pagination")?.textContent).toContain(
+      "第 1-5 条，共 14 条",
+    );
     expect(page.querySelector("[data-current-task]")?.textContent).toContain(
       "查看并返修",
     );
@@ -284,8 +288,9 @@ describe("operator workbench", () => {
     expect(page.querySelector(".ant-drawer")).toBeNull();
   });
 
-  it("未接通的工作区入口提示建设中", () => {
+  it("未接通的工作区入口提示建设中", async () => {
     const page = mountPage();
+    await selectTab(page, "待标注");
 
     button(page, "继续标注").click();
 
@@ -324,14 +329,108 @@ describe("operator workbench", () => {
       "继续质检",
     );
     await selectTab(page, "待返修");
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(8);
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
     button(page, "查看并返修").click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "quality-task-detail",
       params: { id: "quality-task-1" },
     });
     await selectTab(page, "全部");
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(14);
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
+  });
+
+  it("全部待办分页无重复遗漏，末页保持原截止时间排序", async () => {
+    const page = mountPage();
+    const expected = [
+      ...WORKBENCH_QUALITY_REMINDERS.map((task) => task.task),
+      ...[...workbenchData.WORKBENCH_CURRENT_TASKS]
+        .sort((left, right) => right.deadline.localeCompare(left.deadline))
+        .map((task) => task.taskName),
+    ];
+    const shown: string[] = [];
+    for (const [index, count] of [5, 5, 4].entries()) {
+      if (index > 0) {
+        page
+          .querySelector<HTMLElement>(
+            ".ow-task-pagination .ant-pagination-next",
+          )
+          ?.click();
+        await nextTick();
+      }
+      const rows = [
+        ...page.querySelectorAll<HTMLElement>("[data-current-task] h3"),
+      ];
+      expect(rows).toHaveLength(count);
+      shown.push(...rows.map((row) => row.textContent ?? ""));
+    }
+    expect(shown).toEqual(expected);
+    expect(page.querySelector(".ant-pagination-total-text")?.textContent).toBe(
+      "第 11-14 条，共 14 条",
+    );
+    expect(
+      page.querySelector(".ant-pagination-next")?.getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(page.querySelector(".ant-pagination-options")).toBeNull();
+  });
+
+  it("切换待办标签重置页码，小于等于五条时隐藏分页", async () => {
+    const page = mountPage();
+    page
+      .querySelector<HTMLElement>(".ow-task-pagination .ant-pagination-item-3")
+      ?.click();
+    await nextTick();
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(4);
+    await selectTab(page, "待返修");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
+    expect(page.querySelector(".ant-pagination-total-text")?.textContent).toBe(
+      "第 1-5 条，共 8 条",
+    );
+    page
+      .querySelector<HTMLElement>(".ow-task-pagination .ant-pagination-next")
+      ?.click();
+    await nextTick();
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
+    button(page, "查看并返修").click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "quality-task-detail",
+      params: { id: "quality-task-6" },
+    });
+    await selectTab(page, "待质检");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
+    expect(page.querySelector(".ow-task-pagination")).toBeNull();
+    await selectTab(page, "全部");
+    expect(page.querySelector(".ant-pagination-total-text")?.textContent).toBe(
+      "第 1-5 条，共 14 条",
+    );
+  });
+
+  it("恰好五条及空待办均不展示分页", async () => {
+    const original = [...workbenchData.WORKBENCH_CURRENT_TASKS];
+    try {
+      const annotation = original.find((task) => task.kind === "annotation")!;
+      workbenchData.WORKBENCH_CURRENT_TASKS.splice(
+        0,
+        original.length,
+        ...Array.from({ length: 5 }, (_, index) => ({
+          ...annotation,
+          id: `test-${index}`,
+        })),
+      );
+      const page = mountPage();
+      await selectTab(page, "待标注");
+      expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
+      expect(page.querySelector(".ow-task-pagination")).toBeNull();
+      await selectTab(page, "待质检");
+      expect(page.querySelectorAll("[data-current-task]")).toHaveLength(0);
+      expect(page.querySelector(".ow-task-empty")).not.toBeNull();
+      expect(page.querySelector(".ow-task-pagination")).toBeNull();
+    } finally {
+      workbenchData.WORKBENCH_CURRENT_TASKS.splice(
+        0,
+        workbenchData.WORKBENCH_CURRENT_TASKS.length,
+        ...original,
+      );
+    }
   });
 
   it("公告仅作为轮播展示，不打开侧面抽屉", async () => {

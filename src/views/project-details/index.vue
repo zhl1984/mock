@@ -18,7 +18,6 @@ import type { ProjectDetailDisplay } from "@/views/project-management/types";
 interface DetailField {
   label: string;
   value: string;
-  hint?: string;
   help?: string;
 }
 
@@ -161,7 +160,7 @@ const sections = computed(() => {
       key: "dataSource",
       fields: [
         {
-          label: t("projectManagement.modal.dataSource.dataset"),
+          label: t("projectManagement.detail.configuration.dataset"),
           value: project.datasetName
             ? t("projectManagement.createPage.datasetOption", {
                 name: project.datasetName,
@@ -181,15 +180,8 @@ const sections = computed(() => {
       key: "labelTemplate",
       fields: [
         {
-          label: t("projectManagement.createPage.labelTemplateSelect"),
+          label: t("projectManagement.detail.configuration.labelTemplate"),
           value: displayValue(template?.name),
-          hint: template
-            ? t("projectManagement.createPage.labelTemplateModelMatch", {
-                value: t(
-                  `labelManagement.templateList.modelMatch.${template.modelMatch}`,
-                ),
-              })
-            : undefined,
         },
       ],
     },
@@ -197,7 +189,7 @@ const sections = computed(() => {
       key: "qualityPlan",
       fields: [
         {
-          label: t("projectManagement.createPage.qualityPlanSelect"),
+          label: t("projectManagement.detail.configuration.qualityPlan"),
           value: displayValue(project.qualityPlan?.name),
         },
       ],
@@ -293,17 +285,13 @@ watch(
 
     <a-spin v-else :spinning="loading">
       <template v-if="detail">
-        <div class="pdp-sections">
+        <div class="pdp-card">
           <ProjectFormSection
             v-for="section in sections"
             :key="section.key"
-            class="pdp-card"
             :title="t(`projectManagement.createPage.${section.key}`)"
           >
-            <dl
-              class="pdp-grid"
-              :class="{ 'pdp-grid--members': section.key === 'members' }"
-            >
+            <dl class="pdp-grid">
               <div v-for="field in section.fields" :key="field.label">
                 <dt>
                   {{ field.label }}
@@ -316,9 +304,6 @@ watch(
                 </dt>
                 <dd>
                   {{ field.value }}
-                  <span v-if="field.hint" class="pdp-hint">{{
-                    field.hint
-                  }}</span>
                 </dd>
               </div>
             </dl>
@@ -334,41 +319,61 @@ watch(
   width: 100%;
   min-width: 0;
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
-.pdp-sections {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-bottom: 24px;
+.project-detail-page :deep(.ant-spin-nested-loading),
+.project-detail-page :deep(.ant-spin-container) {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .pdp-card {
-  overflow: hidden;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 20px;
   border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+/* 与新建页一致，由大卡片提供左右留白，分割线仅覆盖内容宽度。 */
+.pdp-card :deep(.project-form-section) {
+  padding: 20px 0;
+}
+
+.pdp-card :deep(.project-form-section:first-child) {
+  padding-top: 0;
+}
+
+.pdp-card :deep(.project-form-section:last-child) {
+  padding-bottom: 0;
 }
 
 .pdp-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 24px;
   margin: 0;
-  width: 40%;
 }
 
-.pdp-grid--members {
-  width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+.pdp-grid > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  line-height: 1.5;
 }
 
 .pdp-grid dt {
-  margin-bottom: 8px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: var(--dm-text-3);
 }
 
 .pdp-grid dd {
+  min-width: 0;
   margin: 0;
   color: var(--dm-text);
   line-height: 1.5;
@@ -379,15 +384,14 @@ watch(
   color: var(--dm-text-3);
 }
 
-.pdp-hint {
-  display: inline-block;
-  margin-left: 12px;
-  color: var(--dm-text-2);
+@media (width <= 1100px) {
+  .pdp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-@media (width <= 640px) {
+@media (width <= 760px) {
   .pdp-grid {
-    width: 100%;
     grid-template-columns: 1fr;
   }
 }

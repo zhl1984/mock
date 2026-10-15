@@ -113,7 +113,7 @@ function getEnumOptions(id?: string | number) {
     ]"
   >
     <div class="rcp-header flex-between items-center gap-12">
-      <h3 class="font-base flex items-center gap-12">
+      <h3 class="font-base flex items-center gap-6">
         <span class="rcp-keyword">{{ conditionKeyword }}</span>
         <span>{{
           t(`ruleCenter.modal.conditionPanel.titles.${variant}`)

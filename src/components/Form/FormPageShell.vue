@@ -18,12 +18,20 @@ defineOptions({ name: "AppFormPageShell" });
 </template>
 
 <style scoped lang="less">
-/* 页面纵向布局：上方卡片内部滚动，底部操作条固定展示。 */
+/* 共同外框裁切内容与操作栏，连接处不再出现独立卡片的底部圆角。 */
 .app-form-page {
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
   color: var(--dm-text);
+}
+
+/* 路由根节点继承主布局滚动类时，仍只允许内容区独立滚动。 */
+.app-form-page.main-layout__page {
+  overflow: hidden;
 }
 
 /* 内容区占满剩余高度并作为唯一滚动容器，卡片至少撑满视口高度。 */
@@ -36,7 +44,7 @@ defineOptions({ name: "AppFormPageShell" });
 .afp-card {
   min-height: 100%;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--dm-bg-container);
 }
 

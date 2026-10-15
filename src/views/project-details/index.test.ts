@@ -65,7 +65,7 @@ describe("project detail page", () => {
     expect(container.textContent).toContain("2026-09-01 ～ 2026-10-08");
     expect(container.textContent).toContain("医学影像样本集");
     expect(container.textContent).toContain("医学影像标签模版");
-    expect(container.textContent).toContain("匹配模型标签：是");
+    expect(container.textContent).not.toContain("匹配模型标签");
     expect(container.textContent).toContain("默认质检方案");
     const fields = Object.fromEntries(
       [...container.querySelectorAll("dt")].map((label) => [
@@ -74,6 +74,12 @@ describe("project detail page", () => {
       ]),
     );
     expect(fields["标注员"]).toBe("林玥");
+    expect(fields["数据集"]).toContain("医学影像样本集");
+    expect(fields["标签模版"]).toBe("医学影像标签模版");
+    expect(fields["质检方案"]).toBe("默认质检方案");
+    expect(container.textContent).not.toContain("选择数据集");
+    expect(container.textContent).not.toContain("选择标签模版");
+    expect(container.textContent).not.toContain("选择质检方案");
     expect(fields["一审审核员"]).toBe("张三");
     expect(fields["模型预标注"]).toBe("已开启");
     expect(fields["SALT自主学习"]).toBe("已开启");
@@ -149,8 +155,8 @@ describe("project detail page", () => {
     );
     expect(missingFields["模型预标注"]).toBe("暂无");
     expect(missingFields["起止日期"]).toBe("暂无 ～ 2026-09-30");
-    expect(missingFields["选择标签模版"]).toBe("暂无");
-    expect(missingFields["选择质检方案"]).toBe("暂无");
+    expect(missingFields["标签模版"]).toBe("暂无");
+    expect(missingFields["质检方案"]).toBe("暂无");
     expect(container.textContent).not.toContain("返回列表");
     expect(container.textContent).not.toContain("搜索任务");
   });

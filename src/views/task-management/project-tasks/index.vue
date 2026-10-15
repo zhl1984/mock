@@ -6,6 +6,8 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import DmAppTable from "@/components/Table/index.vue";
+import { getProjectTaskDataStatisticsMock } from "@/api/project-task-statistics";
+import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -86,6 +88,8 @@ const projectInfo = computed<ProjectBasicInfo>(() => {
 });
 
 const taskRows = ref<ProjectTaskRow[]>([]);
+// 两个入口复用原型的数据分布演示值，独立于任务状态统计。
+const projectStatistics = getProjectTaskDataStatisticsMock();
 
 const typeOptions = computed(() => [
   {
@@ -274,46 +278,52 @@ onMounted(() => {
 
 <template>
   <main class="project-task-page">
-    <a-card
-      :bordered="false"
-      class="project-task-basic-info"
-      :title="t('taskManagement.projectTasks.basicInfo.title')"
-    >
-      <dl class="project-task-basic-info-grid">
-        <div>
-          <dt>{{ t("taskManagement.projectTasks.basicInfo.projectName") }}</dt>
-          <dd>{{ projectInfo.projectName }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("taskManagement.projectTasks.basicInfo.status") }}</dt>
-          <dd>
-            <a-tag :bordered="false">
-              {{ t(`taskManagement.status.${projectInfo.status}`) }}
-            </a-tag>
-          </dd>
-        </div>
-        <div>
-          <dt>
-            {{ t("taskManagement.projectTasks.basicInfo.annotationType") }}
-          </dt>
-          <dd>{{ projectInfo.annotationType }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("taskManagement.projectTasks.basicInfo.owner") }}</dt>
-          <dd>{{ projectInfo.owner }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("taskManagement.projectTasks.basicInfo.deadline") }}</dt>
-          <dd>{{ projectInfo.deadline }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("taskManagement.projectTasks.basicInfo.description") }}</dt>
-          <dd>{{ projectInfo.description }}</dd>
-        </div>
-      </dl>
-    </a-card>
+    <div class="project-task-summary-grid">
+      <a-card :bordered="false" class="project-task-basic-info">
+        <section class="project-task-info-section">
+          <h2 class="project-task-info-title font-xl">
+            {{ t("taskManagement.projectTasks.basicInfo.title") }}
+          </h2>
+          <dl class="project-task-basic-info-grid">
+            <div>
+              <dt>
+                {{ t("taskManagement.projectTasks.basicInfo.projectName") }}
+              </dt>
+              <dd>{{ projectInfo.projectName }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("taskManagement.projectTasks.basicInfo.status") }}</dt>
+              <dd>
+                {{ t(`taskManagement.status.${projectInfo.status}`) }}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                {{ t("taskManagement.projectTasks.basicInfo.annotationType") }}
+              </dt>
+              <dd>{{ projectInfo.annotationType }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("taskManagement.projectTasks.basicInfo.owner") }}</dt>
+              <dd>{{ projectInfo.owner }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("taskManagement.projectTasks.basicInfo.deadline") }}</dt>
+              <dd>{{ projectInfo.deadline }}</dd>
+            </div>
+            <div>
+              <dt>
+                {{ t("taskManagement.projectTasks.basicInfo.description") }}
+              </dt>
+              <dd>{{ projectInfo.description }}</dd>
+            </div>
+          </dl>
+        </section>
+      </a-card>
+      <ProjectTaskStatistics :rows="taskRows" :data="projectStatistics" />
+    </div>
 
-    <a-card :bordered="false" class="project-task-content">
+    <a-card :bordered="false" class="project-task-content management-list-card">
       <DmAppTable
         row-key="id"
         :table-title="t('taskManagement.projectTasks.table.title')"
@@ -328,7 +338,7 @@ onMounted(() => {
             v-model:value="searchInput"
             allow-clear
             size="large"
-            class="project-task-search"
+            class="management-list-search"
             :placeholder="t('taskManagement.projectTasks.searchPlaceholder')"
           >
             <template #prefix><SearchOutlined /></template>
@@ -404,32 +414,40 @@ onMounted(() => {
 
 .project-task-basic-info {
   flex: 0 0 auto;
+  height: 240px;
+  min-width: 0;
   border: 0;
   border-radius: 8px;
   box-shadow: none;
 }
 
-.project-task-basic-info :deep(.ant-card-head) {
-  min-height: 56px;
-  padding: 0 20px;
-  border-bottom: 0;
-}
-
-.project-task-basic-info :deep(.ant-card-head-title) {
-  padding: 20px 0 8px;
+.project-task-info-title {
+  margin: 0 0 20px;
   color: var(--dm-text);
-  font-size: 16px;
   font-weight: 600;
 }
 
+.project-task-info-section {
+  min-width: 0;
+}
+
 .project-task-basic-info :deep(.ant-card-body) {
-  padding: 14px 20px 20px;
+  height: 100%;
+  overflow: auto;
+  padding: 20px;
+}
+
+.project-task-summary-grid {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1.2fr) 350px minmax(360px, 1.3fr);
+  gap: 16px;
 }
 
 .project-task-basic-info-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px 48px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
   margin: 0;
 }
 
@@ -448,10 +466,12 @@ onMounted(() => {
 .project-task-basic-info-grid dd {
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   color: var(--dm-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.project-task-basic-info-grid > div:last-child {
+  grid-column: 1 / -1;
 }
 
 .project-task-content {
@@ -476,29 +496,29 @@ onMounted(() => {
   padding: 20px;
 }
 
-.project-task-search {
-  width: min(280px, 100%);
-}
-
 @media (max-width: 480px) {
   .project-task-basic-info-grid {
     grid-template-columns: 1fr;
   }
-
-  .project-task-basic-info :deep(.ant-card-head),
-  .project-task-basic-info :deep(.ant-card-body) {
-    padding-right: 20px;
-    padding-left: 20px;
-  }
-
-  .project-task-search {
-    flex: 1 1 220px;
-  }
 }
 
-@media (min-width: 481px) and (max-width: 1024px) {
-  .project-task-basic-info-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1280px) {
+  .project-task-page {
+    overflow: auto;
+  }
+  .project-task-summary-grid {
+    grid-template-columns: 350px minmax(0, 1fr);
+  }
+  .project-task-basic-info {
+    grid-column: 1 / -1;
+  }
+  .project-task-content {
+    flex: 0 0 500px;
+  }
+}
+@media (max-width: 760px) {
+  .project-task-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

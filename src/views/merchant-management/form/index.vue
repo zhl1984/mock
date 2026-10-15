@@ -308,12 +308,20 @@ watch(
 </template>
 
 <style scoped>
-/* 页面纵向布局：上方卡片内部滚动，底部操作条固定展示。 */
+/* 与公共表单壳一致，由共同外框裁切内容与固定操作栏。 */
 .merchant-form-page {
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
   color: var(--dm-text);
+}
+
+/* 防止主布局在路由根节点上重新启用整页滚动。 */
+.merchant-form-page.main-layout__page {
+  overflow: hidden;
 }
 
 /* 内容区占满剩余高度并作为唯一滚动容器，卡片至少撑满视口高度。 */
@@ -326,7 +334,7 @@ watch(
 .mfp-card {
   min-height: 100%;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--dm-bg-container);
 }
 

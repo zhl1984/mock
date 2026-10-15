@@ -1203,7 +1203,14 @@ function save(): void {
   grid-template-rows: 64px minmax(0, 1fr) 65px;
   height: 100%;
   min-height: 0;
-  background: var(--dm-bg-layout);
+  /* 标题、滚动工作区与操作栏共用完整圆角外框。 */
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+/* 工作区负责内部滚动，路由外框只承担裁切。 */
+.label-editor-page.main-layout__page {
+  overflow: hidden;
 }
 .label-editor-header {
   grid-column: 1 / -1;
