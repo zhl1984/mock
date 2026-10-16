@@ -66,7 +66,7 @@ function handleTabChange(key: string | number) {
 <style scoped lang="less">
 .performance-overview {
   padding: 12px 24px 12px 24px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 

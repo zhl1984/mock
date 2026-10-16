@@ -207,6 +207,11 @@ const visibleCards = computed(() =>
   display: none;
 }
 
+/* 只去掉页签栏通栏底线，选中项指示条仍保留。 */
+.wc-tabs :deep(.ant-tabs-nav::before) {
+  border-bottom: 0;
+}
+
 .wc-search {
   width: 260px;
   flex: 0 0 260px;

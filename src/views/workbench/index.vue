@@ -190,6 +190,9 @@ onScopeDispose(() => {
       show-icon
       :message="error"
     />
+    <div v-if="announcements.length" class="wb-announcements">
+      <WorkbenchAnnouncements :items="announcements" />
+    </div>
     <section class="wb-section" :aria-label="$t('workbench.overview.title')">
       <div class="wb-heading">
         <h2 class="font-xl">{{ $t("workbench.overview.title") }}</h2>
@@ -206,7 +209,6 @@ onScopeDispose(() => {
           </span>
         </li>
       </ul>
-      <WorkbenchAnnouncements :items="announcements" />
     </section>
     <section class="wb-section" :aria-label="$t('workbench.todos.title')">
       <div class="wb-heading">
@@ -231,6 +233,7 @@ onScopeDispose(() => {
   max-width: 1520px;
   margin: 0 auto;
   min-height: 100%;
+  padding-bottom: 32px;
 }
 
 .wb-header {
@@ -247,6 +250,10 @@ onScopeDispose(() => {
   margin: 0;
   color: var(--dm-text);
   line-height: 32px;
+}
+
+.wb-announcements {
+  padding: 12px 24px 0;
 }
 
 .wb-section {

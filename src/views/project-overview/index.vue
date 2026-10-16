@@ -316,7 +316,7 @@ onScopeDispose(() => {
 
 .po-card {
   padding: 22px 24px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 

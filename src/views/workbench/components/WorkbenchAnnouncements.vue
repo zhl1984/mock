@@ -196,8 +196,8 @@ onScopeDispose(() => {
   --wa-line: 32px;
 
   position: relative;
-  margin-top: 24px;
   border-radius: 8px;
+  margin-bottom: 12px;
   background: var(--dm-bg-container);
 }
 
