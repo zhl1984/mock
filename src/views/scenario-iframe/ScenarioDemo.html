@@ -241,6 +241,7 @@
                 <label
                   >场景类型 scenarioType
                   <select id="scenario-type">
+                    <option value="demo">demo</option>
                     <option value="health">health</option>
                     <option value="road">road</option>
                   </select></label
@@ -373,7 +374,7 @@
         const url = new URL(baseUrl);
         url.pathname = url.pathname.replace(
           /\/scenario-iframe\/[^/]+\//,
-          "/scenario-iframe/health/",
+          "/scenario-iframe/demo/",
         );
         url.searchParams.set("layoutId", type);
         url.searchParams.set("mode", type === "qc" ? "quality" : "view");
@@ -527,7 +528,7 @@
             // 当前质检布局只注册在 health 场景，沿用用户填写的任务与样本。
             url.pathname = url.pathname.replace(
               /\/scenario-iframe\/[^/]+\//,
-              "/scenario-iframe/health/",
+              "/scenario-iframe/demo/",
             );
             // 直接加载所选布局时保留用户模式，按钮切换到另一布局时才使用默认模式。
             if (url.searchParams.get("layoutId") !== type) {
@@ -597,6 +598,7 @@
       let restoringSession = true;
       // 对应 layouts/health 与 layouts/road 的已注册布局，不开放不存在的组合。
       const layoutOptions = {
+        demo: ["label-panel", "qc", "qc-history"],
         health: ["label-panel", "qc", "qc-history"],
         road: ["road-2d"],
       };

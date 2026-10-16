@@ -20,7 +20,12 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.onActivate = options.onAnnotationActive;
     /** @type {import("../type").ScenarioPlatformStates} 未收到消息的平台不创建状态项。 */
     this.state = {};
-    this.context = { theme: "light", locale: "zh-CN", ...options.context };
+    this.context = {
+      theme: "light",
+      locale: "zh-CN",
+      ...options.context,
+    };
+    this.log = options.log ?? true;
   }
 
   /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
@@ -165,15 +170,6 @@ export class ScenarioMessageClient extends BaseMessageClient {
     }
     if (message.type === "PLATFORM_STATE_SYNC") {
       const state = message.payload;
-      // 只接受统一包装；错误状态同样需要交给场景用于保存/提交提示。
-      if (
-        !state ||
-        Array.isArray(state) ||
-        typeof state.status !== "boolean" ||
-        typeof state.errorMessage !== "string" ||
-        !Object.prototype.hasOwnProperty.call(state, "data")
-      )
-        return;
       // 使用已登记并校验过的业务类型，同类型更新不覆盖其他面板状态。
       this.state[sender.type] = state;
       // 仅缓存状态，供保存和提交读取；不回发平台，避免状态同步形成循环。
@@ -192,7 +188,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
   /** 向筛选后的平台 iframe 发送同一条协议消息。 */
   sendToRecipients(message, recipients) {
     recipients.forEach(({ element }) => {
-      logPostMessage("scenario", window.location.origin, message);
+      if (this.log) logPostMessage("scenario", message);
       element.contentWindow?.postMessage(message, window.location.origin);
     });
   }

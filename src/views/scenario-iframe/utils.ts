@@ -87,12 +87,7 @@ export function createObjectName(
 }
 
 /** 开发环境分两行打印消息：首行以 Ant Design 默认品牌色区分来源，次行保留原始对象。 */
-export function logPostMessage(
-  sender: string,
-  targetOrigin: string,
-  message: unknown,
-): void {
-  if (!import.meta.env.DEV) return;
+export function logPostMessage(sender: string, message: unknown): void {
   // 通信客户端也用于独立场景，不依赖平台 DOM 主题变量或引入 UI 组件库。
   const color = sender === "scenario" ? "#1677ff" : "#52c41a";
   const type =

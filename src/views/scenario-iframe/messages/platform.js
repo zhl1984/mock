@@ -14,6 +14,7 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.onAnnotationsSync = options.onAnnotationsSync;
     this.onContextChange = options.onContextChange;
     this.onMessage = options.onMessage;
+    this.log = options.log ?? true;
   }
 
   /** 通知场景删除指定标注。 */
@@ -44,7 +45,7 @@ export class PlatformMessageClient extends BaseMessageClient {
       payload,
       receiptId: options.receiptId,
     };
-    logPostMessage(this.type, this.targetOrigin, message);
+    if (this.log) logPostMessage(this.type, message);
     this.targetWindow.postMessage(message, this.targetOrigin);
     return pending;
   }

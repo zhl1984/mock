@@ -3,7 +3,7 @@ import { defineAsyncComponent } from "vue";
 import type { ScenarioLayoutCollection } from "../../type.ts";
 
 /** 医疗场景布局集合。 */
-export const DemoLayouts: ScenarioLayoutCollection = {
+export const demoLayouts: ScenarioLayoutCollection = {
   "label-panel": {
     scenarioType: "health",
     layoutId: "label-panel",
