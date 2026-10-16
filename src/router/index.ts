@@ -890,7 +890,7 @@ export function getPermissionKeys(
   return route.meta?.permissionKeys ?? (route.name ? [String(route.name)] : []);
 }
 
-/** 根据当前用户返回允许动态注册的业务路由。 */
+/** 按后端菜单权限筛选业务路由；开发环境额外放行显式标记的在建路由。 */
 export function getRoutes(
   menuTree: MemberInfo["menuTree"] | null,
 ): RouteRecordRaw[] {
@@ -914,7 +914,14 @@ export function getRoutes(
       routes.push(...(routeMap.get(item.permissionKey) ?? []));
     }
   });
-  return routes;
+  // 开发入口仍在登录守卫之后注册，不改变 Cookie 会话和接口鉴权。
+  if (import.meta.env.DEV) {
+    routes.push(
+      ...businessRoutes.filter((route) => route.meta?.developing === true),
+    );
+  }
+  // 同一路由可能同时获得后端授权与开发放行，只需注册一次。
+  return [...new Set(routes)];
 }
 
 /** 为当前用户幂等注册主布局的动态业务子路由。 */

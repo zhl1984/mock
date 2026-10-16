@@ -1178,6 +1178,7 @@ export default {
   },
   navigation: {
     groups: {
+      developing: "在建功能",
       overview: "总览",
       workspace: "工作台",
       production: "项目生产",
