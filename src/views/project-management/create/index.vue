@@ -4,16 +4,16 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import BasicConfigSection from "./components/BasicConfigSection.vue";
+import DataSourceSection from "./components/DataSourceSection.vue";
+import LabelTemplateSection from "./components/LabelTemplateSection.vue";
+import QualityPlanSection from "./components/QualityPlanSection.vue";
 
 const { t } = useI18n();
 const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 
-/** 待设计模块分区（2～6）；每完成一个模块由对应组件替换占位。 */
+/** 待设计模块分区（5～6）；每完成一个模块由对应组件替换占位。 */
 const pendingSections = computed(() => [
-  { index: 2, label: t("projectManagement.create.sections.dataSource") },
-  { index: 3, label: t("projectManagement.create.sections.labelTemplate") },
-  { index: 4, label: t("projectManagement.create.sections.qualityPlan") },
   { index: 5, label: t("projectManagement.create.sections.members") },
   { index: 6, label: t("projectManagement.create.sections.modelService") },
 ]);
@@ -49,7 +49,31 @@ onMounted(() => {
         </h2>
         <BasicConfigSection />
       </section>
-      <!-- 模块 2～6：占位分区，待后续逐个设计。 -->
+      <!-- 模块 2：数据来源（已完成 v0.8 设计）。 -->
+      <section class="pcp-section">
+        <h2 class="pcp-title font-md m-b-24">
+          <span class="pcp-index">2.</span
+          >{{ t("projectManagement.create.sections.dataSource") }}
+        </h2>
+        <DataSourceSection />
+      </section>
+      <!-- 模块 3：标签模版（已完成 v0.8 设计）。 -->
+      <section class="pcp-section">
+        <h2 class="pcp-title font-md m-b-24">
+          <span class="pcp-index">3.</span
+          >{{ t("projectManagement.create.sections.labelTemplate") }}
+        </h2>
+        <LabelTemplateSection />
+      </section>
+      <!-- 模块 4：质检方案（已完成 v0.8 设计）。 -->
+      <section class="pcp-section">
+        <h2 class="pcp-title font-md m-b-24">
+          <span class="pcp-index">4.</span
+          >{{ t("projectManagement.create.sections.qualityPlan") }}
+        </h2>
+        <QualityPlanSection />
+      </section>
+      <!-- 模块 5～6：占位分区，待后续逐个设计。 -->
       <section
         v-for="section in pendingSections"
         :key="section.index"

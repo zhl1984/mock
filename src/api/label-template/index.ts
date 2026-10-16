@@ -18,11 +18,12 @@ import type {
   TemplateTool,
 } from "@/types/label-template";
 
-/** 页面使用的具体类型，候选接口尚未定义。 */
+/** 页面使用的具体类型，来源与项目类型选择器保持一致。 */
 export interface LabelTemplateType {
   id: string;
   name: string;
   description: string;
+  typeCode?: string;
   disabled?: boolean;
 }
 /** 分类仅组织候选，不作为服务端查询参数。 */
@@ -54,6 +55,11 @@ export interface LabelTemplateQuery {
 export interface LabelTemplatePage {
   list: LabelTemplateRecord[];
   total: number;
+}
+/** 下拉候选使用的精简模板模型，仅保留选择所需字段。 */
+export interface LabelTemplateOption {
+  id: string;
+  name: string;
 }
 export interface CreateLabelTemplateInput {
   name: string;
@@ -101,9 +107,13 @@ function requireDevelopment(): void {
     throw new Error(i18n.global.t("labelTemplate.errors.apiPending"));
 }
 
-/** 只在开发时加载候选，不虚构缺失的类型、工具或模型端点。 */
+/** 开发候选先加载共享项目类型，工具及模型仍保留局部 mock。 */
 async function candidates() {
-  if (import.meta.env.DEV) return import("./candidates");
+  if (import.meta.env.DEV) {
+    const module = await import("./candidates");
+    await module.loadTypes();
+    return module;
+  }
   throw new Error(i18n.global.t("labelTemplate.errors.apiPending"));
 }
 
@@ -216,7 +226,7 @@ function parsePage(value: unknown): TemplatePageDto {
   return value as unknown as TemplatePageDto;
 }
 
-/** 分类由同份开发候选映射，类型名称始终以接口返回为准。 */
+/** 分类由共享项目类型候选映射，类型名称始终以接口返回为准。 */
 function toRecord(
   dto: TemplateListItemDto,
   groups: LabelTemplateTypeGroup[],
@@ -271,7 +281,7 @@ async function readDetail(
   };
 }
 
-/** 获取分类与具体类型，后端提供端点后统一替换此处。 */
+/** 读取公共选择器的共享缓存并适配列表分类；这是本地适配入口，不对应模板后端接口。 */
 export async function getLabelTemplateTypesApi(): Promise<
   LabelTemplateTypeGroup[]
 > {
@@ -346,6 +356,32 @@ export async function getLabelTemplateListApi(
     list: filtered.slice(offset, offset + query.pageSize),
     total: filtered.length,
   };
+}
+
+/**
+ * 获取全量标签模板下拉候选（仅 id 与名称），供新建项目等表单选择使用。
+ * 列表接口单页上限 100，此处按分页循环拉全；候选接口定义后由正式实现替换。
+ * 异常空页（total 未取满却无数据）直接失败，避免无限抓取或静默截断候选。
+ */
+export async function getLabelTemplateOptionsApi(): Promise<
+  LabelTemplateOption[]
+> {
+  const pageSize = 100;
+  const records: LabelTemplateRecord[] = [];
+  let pageNo = 1;
+  for (;;) {
+    const page = await getLabelTemplateListApi({
+      keyword: "",
+      pageNo,
+      pageSize,
+    });
+    records.push(...page.list);
+    // 已取满 total 时结束；仍有缺口但本页为空说明响应异常。
+    if (records.length >= page.total) break;
+    if (!page.list.length) throw invalidResponse();
+    pageNo += 1;
+  }
+  return records.map((item) => ({ id: item.id, name: item.name }));
 }
 
 /** 默认获取最新详情；指定版本回读由保存流程内部负责。 */

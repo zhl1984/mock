@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useDatasetStore } from "@/stores/dataset";
+
+// 创建项目只能使用已完成导入的数据集，避免失败或取消的数据进入表单。
+const READY_DATASET_STATUS = "SUCCESS" as const;
+
+// 每批样本数设计稿默认值；重新进入页面时恢复该初始值。
+const DEFAULT_BATCH_SIZE = 100;
+
+const { t } = useI18n();
+const datasetStore = useDatasetStore();
+
+// 数据来源表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
+const datasetId = ref<number>();
+const batchSize = ref<number>(DEFAULT_BATCH_SIZE);
+
+// 数据集加载失败标记：仅控制本模块内的错误提示与重试入口。
+const datasetError = ref(false);
+let disposed = false;
+
+// 可选数据集候选：沿用旧数据来源步骤的状态过滤规则。
+const availableDatasets = computed(() =>
+  datasetStore.datasets.filter((item) => item.status === READY_DATASET_STATUS),
+);
+
+// 下拉选项文案为「名称 · N 样本」，样本数随名称一起参与前端搜索过滤。
+const datasetOptions = computed(() =>
+  availableDatasets.value.map((item) => ({
+    value: item.id,
+    label: t("projectManagement.create.datasetOptionLabel", {
+      name: item.name,
+      count: item.itemCount,
+    }),
+  })),
+);
+
+// 数据集候选加载中状态，直接映射全局 store 的加载阶段。
+const isLoading = computed(() => datasetStore.status === "loading");
+
+/** 选择数据集；非数字值（如清空）收敛为 undefined，交由必填校验兜底。 */
+function handleDatasetChange(value: unknown): void {
+  datasetId.value = typeof value === "number" ? value : undefined;
+}
+
+/** 更新每批样本数：仅接受数字，清空时保留 undefined 给必填校验。 */
+function handleBatchSizeChange(value: unknown): void {
+  batchSize.value = typeof value === "number" ? value : undefined;
+}
+
+/** 等待数据集 Store 初始化；失败时在本模块展示提示，支持手动重试。 */
+async function loadDatasets(): Promise<void> {
+  datasetError.value = false;
+  try {
+    await datasetStore.initialize();
+  } catch {
+    // 组件已卸载时不再回写状态，避免过期提示。
+    if (!disposed) datasetError.value = true;
+  }
+}
+
+// Store 获取时已自动懒加载，这里再等待一次以捕获失败状态供提示与重试。
+onMounted(() => {
+  void loadDatasets();
+});
+onBeforeUnmount(() => {
+  disposed = true;
+});
+</script>
+
+<template>
+  <a-form class="data-source-section" layout="vertical">
+    <!-- 数据集候选加载失败时不阻断表单其他字段，提供重试入口。 -->
+    <a-alert
+      v-if="datasetError"
+      class="m-b-16"
+      type="error"
+      show-icon
+      :message="t('projectManagement.create.datasetLoadFailed')"
+    >
+      <template #action>
+        <a-button size="small" @click="loadDatasets">{{
+          t("projectManagement.create.retry")
+        }}</a-button>
+      </template>
+    </a-alert>
+    <div class="dss-row">
+      <a-form-item
+        :label="t('projectManagement.create.fields.dataset')"
+        required
+      >
+        <a-select
+          :value="datasetId"
+          :options="datasetOptions"
+          :loading="isLoading"
+          show-search
+          option-filter-prop="label"
+          :placeholder="t('projectManagement.create.placeholders.dataset')"
+          @update:value="handleDatasetChange"
+        />
+      </a-form-item>
+      <a-form-item
+        :label="t('projectManagement.create.fields.batchSize')"
+        required
+      >
+        <a-input-number
+          :value="batchSize"
+          :min="1"
+          :precision="0"
+          class="w-full"
+          @update:value="handleBatchSizeChange"
+        />
+      </a-form-item>
+    </div>
+  </a-form>
+</template>
+
+<style scoped>
+/* 数据来源表单：选择数据集与每批样本数同排两列。 */
+.dss-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+
+/* 窄屏时两列退化为单列。 */
+@media (width <= 640px) {
+  .dss-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

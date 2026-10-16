@@ -14,7 +14,6 @@ import {
   type LabelTemplateTypeGroup,
 } from "@/api/label-template";
 import { useUserStore } from "@/stores/user";
-import CreateTemplateModal from "./components/CreateTemplateModal.vue";
 import { useTemplateList } from "./useTemplateList";
 
 const { t } = useI18n();
@@ -34,10 +33,13 @@ const {
 const groups = shallowRef<LabelTemplateTypeGroup[]>([]);
 const typeError = ref("");
 const typesLoading = ref(true);
-const creating = ref(false);
 const busyId = ref("");
 /** 子路由保留列表实例及公共表格的查询和字段管理状态。 */
-const isEditing = computed(() => route.name === "label-template-edit");
+const isChildPage = computed(
+  () =>
+    route.name === "label-template-edit" ||
+    route.name === "label-template-create",
+);
 /** 显示文案在业务层生成，不改写 API 原始布尔字段。 */
 const tableData = computed(() =>
   rows.value.map((row) => ({
@@ -141,11 +143,13 @@ async function loadTypes() {
 }
 /** 创建成功刷新第一页，保留用户现有筛选条件。 */
 function handleCreated() {
-  creating.value = false;
   pagination.current = 1;
-  void loadList();
 }
-/** 阶段 2 仅进入基础信息占位页，完整编辑草稿留待阶段 3。 */
+/** 新增页通过子路由独立承载表单，保留父列表状态。 */
+function handleCreate() {
+  void router.push({ name: "label-template-create" });
+}
+/** 编辑当前模板。 */
 function handleEdit(record: LabelTemplateRecord) {
   // TODO：后台引用状态确定后，进行中项目引用的模板需禁用编辑按钮及入口。
   void router.push({ name: "label-template-edit", params: { id: record.id } });
@@ -194,17 +198,17 @@ function handleDelete(record: LabelTemplateRecord) {
 /** 首次直达子页不请求隐藏列表，返回后再加载。 */
 onMounted(() => {
   void loadTypes();
-  if (!isEditing.value) void loadList();
+  if (!isChildPage.value) void loadList();
 });
 /** 返回列表时刷新副本；监听随组件实例自动销毁。 */
-watch(isEditing, (editing, previous) => {
+watch(isChildPage, (editing, previous) => {
   if (!editing && previous) void loadList();
 });
 </script>
 
 <template>
   <div class="label-template-page">
-    <section v-show="!isEditing" class="lt-list flex-column gap-16 pd-20">
+    <section v-show="!isChildPage" class="lt-list flex-column gap-16 pd-20">
       <a-alert v-if="typeError" type="error" show-icon :message="typeError">
         <template #action
           ><a-button size="small" @click="loadTypes">{{
@@ -237,7 +241,7 @@ watch(isEditing, (editing, previous) => {
             @press-enter="handleSearch"
             ><template #prefix><SearchOutlined /></template
           ></DmInput>
-          <a-button type="primary" size="large" @click="creating = true"
+          <a-button type="primary" size="large" @click="handleCreate"
             ><PlusOutlined />{{ t("labelTemplate.actions.create") }}</a-button
           >
         </template>
@@ -277,8 +281,7 @@ watch(isEditing, (editing, previous) => {
       </DmAppTable>
       <a-spin v-else class="flex-center flex-1" />
     </section>
-    <CreateTemplateModal v-model:open="creating" @saved="handleCreated" />
-    <router-view />
+    <router-view @created="handleCreated" />
   </div>
 </template>
 

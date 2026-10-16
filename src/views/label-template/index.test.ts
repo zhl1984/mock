@@ -26,9 +26,6 @@ vi.mock("@/api/label-template", () => ({
 vi.mock("@/stores/user", () => ({
   useUserStore: () => ({ user: { userName: "当前用户" } }),
 }));
-vi.mock("./components/CreateTemplateModal.vue", () => ({
-  default: { template: "<div />" },
-}));
 vi.mock("@/components/Table/index.vue", async () => {
   const { defineComponent, h, onMounted } = await import("vue");
   return {
@@ -39,7 +36,7 @@ vi.mock("@/components/Table/index.vue", async () => {
           required: true,
         },
       },
-      setup(props) {
+      setup(props, { slots }) {
         // 模拟字段管理器只读取首次列配置，快照不跟随后续 reactive 更新。
         onMounted(() => {
           const category = props.columns.find(
@@ -49,7 +46,7 @@ vi.mock("@/components/Table/index.vue", async () => {
             category?.filters?.map((option) => ({ ...option })) ?? [],
           );
         });
-        return () => h("div", { role: "table" });
+        return () => h("div", { role: "table" }, slots.titleTool?.());
       },
     }),
   };
@@ -62,7 +59,7 @@ const groups: LabelTemplateTypeGroup[] = [
 ];
 
 /** 真实列表加载和路由编排，表格仅记录其首次收到的业务列配置。 */
-async function mountPage() {
+async function mountPage(path = "/label-template") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -70,10 +67,22 @@ async function mountPage() {
         path: "/label-template",
         name: "label-template",
         component: LabelTemplatePage,
+        children: [
+          {
+            path: "create",
+            name: "label-template-create",
+            component: { template: "<div>新增二级页</div>" },
+          },
+          {
+            path: ":id/edit",
+            name: "label-template-edit",
+            component: { template: "<div>编辑二级页</div>" },
+          },
+        ],
       },
     ],
   });
-  await router.push("/label-template");
+  await router.push(path);
   const host = document.createElement("div");
   document.body.append(host);
   const app = createApp(RouterView);
@@ -83,11 +92,12 @@ async function mountPage() {
   app.mount(host);
   cleanups.push(() => app.unmount());
   await nextTick();
-  return host;
+  return { host, router };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getTypes.mockResolvedValue(groups);
   getList.mockResolvedValue({ list: [], total: 0 });
 });
 afterEach(() => {
@@ -96,6 +106,36 @@ afterEach(() => {
 });
 
 describe("标签模板列表类型筛选初始化", () => {
+  it("新增按钮进入二级页，隐藏并保留父列表，返回时刷新", async () => {
+    const { host, router } = await mountPage();
+    await vi.waitFor(() => expect(host.textContent).toContain("新增模板"));
+    const createButton = [...host.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("新增模板"),
+    );
+    createButton?.click();
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe("label-template-create"),
+    );
+    expect(host.textContent).toContain("新增二级页");
+    expect(host.querySelector<HTMLElement>("section")?.style.display).toBe(
+      "none",
+    );
+    getList.mockClear();
+    await router.push({ name: "label-template" });
+    await vi.waitFor(() => expect(getList).toHaveBeenCalledOnce());
+    expect(host.querySelector<HTMLElement>("section")?.style.display).not.toBe(
+      "none",
+    );
+  });
+
+  it("直达新增页不会加载隐藏列表，返回后才查询列表", async () => {
+    const { router } = await mountPage("/label-template/create");
+    await nextTick();
+    expect(getList).not.toHaveBeenCalled();
+    await router.push({ name: "label-template" });
+    await vi.waitFor(() => expect(getList).toHaveBeenCalledOnce());
+  });
+
   it("类型加载期间不挂载表格，首次列配置直接包含接口候选", async () => {
     let resolveTypes!: (value: LabelTemplateTypeGroup[]) => void;
     getTypes.mockReturnValue(
@@ -103,7 +143,7 @@ describe("标签模板列表类型筛选初始化", () => {
         resolveTypes = resolve;
       }),
     );
-    const host = await mountPage();
+    const { host } = await mountPage();
     expect(mountedOptions).not.toHaveBeenCalled();
     expect(host.querySelector('[role="table"]')).toBeNull();
     resolveTypes(groups);
@@ -118,7 +158,7 @@ describe("标签模板列表类型筛选初始化", () => {
 
   it("类型失败可重试，重新挂载的表格首次配置包含恢复后的候选", async () => {
     getTypes.mockRejectedValueOnce(new Error("类型接口异常"));
-    const host = await mountPage();
+    const { host } = await mountPage();
     await vi.waitFor(() => expect(host.textContent).toContain("类型接口异常"));
     expect(mountedOptions).toHaveBeenCalledExactlyOnceWith([]);
     let resolveRetry!: (value: LabelTemplateTypeGroup[]) => void;

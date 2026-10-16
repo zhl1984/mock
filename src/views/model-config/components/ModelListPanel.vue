@@ -47,12 +47,6 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     width: 240,
   },
   {
-    title: t("modelConfig.connectModal.purpose"),
-    dataIndex: "description",
-    key: "description",
-    width: 220,
-  },
-  {
     title: t("modelConfig.modelList.selfIterationStatus"),
     dataIndex: "selfIterationEnabled",
     key: "selfIterationEnabled",
@@ -75,6 +69,12 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     dataIndex: "confidence",
     key: "confidence",
     width: 160,
+  },
+  {
+    title: t("modelConfig.modelList.description"),
+    dataIndex: "description",
+    key: "description",
+    width: 220,
   },
   {
     title: t("modelConfig.modelList.actions"),
