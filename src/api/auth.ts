@@ -136,7 +136,7 @@ export async function changeOwnPasswordApi(
   }
 }
 
-/** 获取当前登录用户的完整资料。 */
+/** 获取当前登录用户的完整资料，菜单树使用 /users/me 返回的 menuTree。 */
 export async function getMemberInfoApi(): Promise<MemberInfo> {
   const response = await http.get<ApiResponse<MemberInfo>>(AUTH_API.info, {
     skipError: true,
