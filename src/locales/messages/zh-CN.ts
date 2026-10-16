@@ -1524,8 +1524,8 @@
     },
     actions: {
       create: "新建项目",
-      detail: "详情",
-      task: "任务",
+      detail: "编辑",
+      task: "详情",
       taskBuilding: "建设中",
       saltRecords: "记录",
       delete: "删除",
@@ -2138,12 +2138,18 @@
     },
     projectTasks: {
       searchPlaceholder: "搜索任务名称",
+      production: {
+        title: "日生产量",
+        rule: "按日期统计当日完成的样本数量。",
+      },
       statistics: {
         tasksTitle: "任务统计",
         dataTitle: "数据统计",
         dataTotal: "数据总量",
         dataDistribution: "数据状态分布",
         dataSegment: "{name}：{value}，占比 {percent}",
+        incomplete: "未完成",
+        progress: "整体生产进度",
         total: "任务总数",
         totalLabel: "任务总数 {total}",
         annotation: "标注中",
@@ -2155,6 +2161,13 @@
         annotators: "标注员数",
         samples: "样本总数",
         quality: "质检员数",
+      },
+      overview: {
+        title: "项目信息",
+        projectName: "项目名称",
+        projectType: "项目类型",
+        status: "项目状态",
+        deadline: "截止时间",
       },
       basicInfo: {
         title: "基本信息",

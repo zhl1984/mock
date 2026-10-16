@@ -316,7 +316,7 @@ describe("ProjectManagement", () => {
     expect(successMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("提供详情、任务和删除操作，任务操作进入对应项目任务页", async () => {
+  it("编辑与详情按钮更名后保留原有项目配置和任务页跳转", async () => {
     const container = document.createElement("div");
     const app = createApp(ProjectManagement);
     app.use(i18n);
@@ -331,7 +331,7 @@ describe("ProjectManagement", () => {
     ];
     expect(
       actionButtons.slice(0, 3).map((button) => button.textContent?.trim()),
-    ).toEqual(["详情", "任务", "记录"]);
+    ).toEqual(["编辑", "详情", "记录"]);
 
     actionButtons[0]?.click();
     expect(routerPush).toHaveBeenCalledWith({

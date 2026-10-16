@@ -8,9 +8,7 @@ import { useRoute, useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import { getProjectTaskDataStatisticsMock } from "@/api/project-task-statistics";
 import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
-import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
-import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
-import { getProjectReviewerCount } from "@/views/project-management/utils";
+import ProjectDailyProduction from "./components/ProjectDailyProduction.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -49,66 +47,8 @@ const reassignOptions = [
   { label: "陈思远", value: "陈思远" },
 ];
 
-// 任务入口保留历史项目编号和状态，其余配置与项目详情共用同一快照。
-const legacyProjects: Record<string, { code: string; status: string }> = {
-  PJ202609220001: { code: "PJ202609230001", status: "running" },
-  PJ202609220002: { code: "PJ202609230002", status: "running" },
-  PJ202609220003: { code: "PJ202609230003", status: "abnormal" },
-};
-const projectStatusKeys: Record<string, string> = {
-  PROCESSING: "processing",
-  RUNNING: "running",
-  COMPLETED: "completed",
-  FAILED: "failed",
-};
-
-const projectInfo = computed(() => {
-  const projectCode = String(route.params.id ?? "");
-  return getLocalProjectDetail(
-    legacyProjects[projectCode]?.code ?? projectCode,
-  );
-});
-
-/** 按行从左到右组织十项配置，缺失数据不使用其他项目的配置补齐。 */
-const basicInfoFields = computed(() => {
-  const project = projectInfo.value;
-  const empty = t("projectManagement.modal.scene.detailEmpty");
-  const type = PROJECT_TYPE_CATEGORIES.flatMap(
-    (category) => category.options,
-  ).find((option) => option.value === project?.projectType);
-  const legacy = legacyProjects[String(route.params.id ?? "")];
-  const status = legacy
-    ? t(`taskManagement.status.${legacy.status}`)
-    : project
-      ? t(
-          `projectManagement.status.${projectStatusKeys[project.projectStatus]}`,
-        )
-      : empty;
-  // 未知开关不能误报为未开启，已保存布尔值才转换为开关文案。
-  const enabledText = (value: boolean | undefined): string =>
-    value === undefined
-      ? empty
-      : t(
-          value
-            ? "projectManagement.iteration.enabled"
-            : "projectManagement.iteration.disabled",
-        );
-  return [
-    { key: "projectName", value: project?.projectName || empty },
-    { key: "sceneType", value: project?.sceneName || empty },
-    { key: "projectType", value: type?.label ?? project?.projectType ?? empty },
-    { key: "status", value: status },
-    { key: "startTime", value: project?.startDate || empty },
-    { key: "deadline", value: project?.deadline || empty },
-    { key: "labelTemplate", value: project?.labelTemplate?.name || empty },
-    {
-      key: "qualityLevels",
-      value: project ? String(getProjectReviewerCount(project)) : empty,
-    },
-    { key: "preAnnotation", value: enabledText(project?.preAnnotationEnabled) },
-    { key: "saltLearning", value: enabledText(project?.iterationEnabled) },
-  ];
-});
+// 当前路由的项目编号用于加载独立的日生产量演示趋势。
+const projectCode = computed(() => String(route.params.id ?? ""));
 
 const taskRows = ref<ProjectTaskRow[]>([]);
 // 两个入口复用原型的数据分布演示值，独立于任务状态统计。
@@ -302,22 +242,8 @@ onMounted(() => {
 <template>
   <main class="project-task-page">
     <div class="project-task-summary-grid">
-      <a-card :bordered="false" class="project-task-basic-info">
-        <section class="project-task-info-section">
-          <h2 class="project-task-info-title font-xl">
-            {{ t("taskManagement.projectTasks.basicInfo.title") }}
-          </h2>
-          <dl class="project-task-basic-info-grid">
-            <div v-for="field in basicInfoFields" :key="field.key">
-              <dt>
-                {{ t(`taskManagement.projectTasks.basicInfo.${field.key}`) }}
-              </dt>
-              <dd>{{ field.value }}</dd>
-            </div>
-          </dl>
-        </section>
-      </a-card>
       <ProjectTaskStatistics :rows="taskRows" :data="projectStatistics" />
+      <ProjectDailyProduction :project-code="projectCode" />
     </div>
 
     <a-card :bordered="false" class="project-task-content management-list-card">
@@ -409,63 +335,11 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.project-task-basic-info {
-  flex: 0 0 auto;
-  height: 260px;
-  min-width: 0;
-  border: 0;
-  border-radius: 8px;
-  box-shadow: none;
-}
-
-.project-task-info-title {
-  margin: 0 0 16px;
-  color: var(--dm-text);
-  font-weight: 600;
-}
-
-.project-task-info-section {
-  min-width: 0;
-}
-
-.project-task-basic-info :deep(.ant-card-body) {
-  height: 100%;
-  overflow: auto;
-  padding: 20px;
-}
-
 .project-task-summary-grid {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(0, 1.2fr) 400px minmax(360px, 1.3fr);
+  grid-template-columns: minmax(360px, 26fr) minmax(0, 40fr) minmax(0, 34fr);
   gap: 16px;
-}
-
-.project-task-basic-info-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px 20px;
-  margin: 0;
-  line-height: 22px;
-}
-
-.project-task-basic-info-grid > div {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-
-.project-task-basic-info-grid dt {
-  flex: 0 0 auto;
-  color: var(--dm-text-3);
-}
-
-.project-task-basic-info-grid dd {
-  min-width: 0;
-  margin: 0;
-  color: var(--dm-text);
-  overflow-wrap: anywhere;
 }
 
 .project-task-content {
@@ -490,27 +364,15 @@ onMounted(() => {
   padding: 20px;
 }
 
-@media (max-width: 480px) {
-  .project-task-basic-info-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 1280px) {
+@media (max-width: 1600px) {
   .project-task-page {
     overflow: auto;
-  }
-  .project-task-summary-grid {
-    grid-template-columns: 400px minmax(0, 1fr);
-  }
-  .project-task-basic-info {
-    grid-column: 1 / -1;
   }
   .project-task-content {
     flex: 0 0 500px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 1120px) {
   .project-task-summary-grid {
     grid-template-columns: minmax(0, 1fr);
   }

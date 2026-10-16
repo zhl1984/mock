@@ -1,6 +1,14 @@
 /* eslint-disable vue/one-component-per-file */
-import { createApp, defineComponent, h, nextTick, type PropType } from "vue";
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+  type PropType,
+} from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getProjectDailyProductionMock } from "@/api/project-task-statistics";
 
 import type { DmTableColumn } from "@/components/Table/types";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -10,6 +18,7 @@ import { applyProjectTaskReviewDecision } from "../project-task-mock";
 const infoMessage = vi.hoisted(() => vi.fn());
 const confirmModal = vi.hoisted(() => vi.fn());
 const routerPush = vi.hoisted(() => vi.fn());
+const chartDispatchAction = vi.hoisted(() => vi.fn());
 const routeState = vi.hoisted(() => ({
   fullPath: "/task-management/PJ202609220001/tasks",
   name: "project-tasks",
@@ -97,15 +106,51 @@ vi.mock("@/components/Table/index.vue", () => ({
 
 vi.mock("@/components/Charts/index.vue", () => ({
   default: defineComponent({
-    props: { option: { type: Object, required: true } },
-    setup() {
-      return () => h("div");
+    props: {
+      option: {
+        type: Object as PropType<{
+          xAxis?: { data?: string[] };
+          series?: Array<{
+            name?: string;
+            data?: Array<number | string | number[]>;
+          }>;
+          dataZoom?: Array<{ startValue?: number; endValue?: number }>;
+        }>,
+        required: true,
+      },
+      showEmpty: Boolean,
+    },
+    setup(props, { expose }) {
+      let start: number | undefined;
+      const instance = {
+        getOption: () => ({
+          dataZoom: [
+            { startValue: start ?? props.option.dataZoom?.[0]?.startValue },
+          ],
+        }),
+        dispatchAction: (action: { startValue: number; endValue: number }) => {
+          start = action.startValue;
+          chartDispatchAction(action);
+        },
+      };
+      expose({ getInstance: () => instance });
+      return () =>
+        h("div", {
+          "data-chart-dates": JSON.stringify(props.option.xAxis?.data ?? []),
+          "data-chart-values": JSON.stringify(
+            props.option.series?.[0]?.data ?? [],
+          ),
+          "data-chart-series": JSON.stringify(props.option.series ?? []),
+          "data-chart-window": JSON.stringify(props.option.dataZoom ?? []),
+          "data-chart-empty": String(props.showEmpty),
+        });
     },
   }),
 }));
 
 import ProjectTasksPage from "./index.vue";
 import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
+import ProjectDailyProduction from "./components/ProjectDailyProduction.vue";
 
 const mountedApps: Array<() => void> = [];
 
@@ -114,6 +159,7 @@ afterEach(() => {
   infoMessage.mockReset();
   confirmModal.mockReset();
   routerPush.mockReset();
+  chartDispatchAction.mockReset();
   routeState.fullPath = "/task-management/PJ202609220001/tasks";
   routeState.name = "project-tasks";
   routeState.params.id = "PJ202609220001";
@@ -121,7 +167,7 @@ afterEach(() => {
 });
 
 describe("project tasks page", () => {
-  it("项目管理入口按项目回显类型、审核层级及模型服务关闭状态", async () => {
+  it("项目管理入口移除项目信息并显示日生产量", async () => {
     routeState.name = "project-management-tasks";
     routeState.params.id = "PJ202609230002";
     const container = document.createElement("div");
@@ -130,37 +176,101 @@ describe("project tasks page", () => {
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await nextTick();
+    expect(container.querySelector(".project-task-overview")).toBeNull();
     expect(
-      [...container.querySelectorAll(".project-task-basic-info dd")].map(
-        (node) => node.textContent?.trim(),
-      ),
-    ).toEqual([
-      "城市点云项目",
-      "自动驾驶",
-      "3D点云",
-      "系统处理中",
-      "2026-09-01",
-      "2026-10-12",
-      "城市道路点云标注模版",
-      "2",
-      "未开启",
-      "未开启",
-    ]);
+      container.querySelector(".project-daily-production")?.textContent,
+    ).toContain("日生产量");
   });
 
-  it("未知项目显示缺失值，不混入默认医学影像项目配置", async () => {
-    routeState.params.id = "missing-project";
+  it("日生产量提供近30天单系列并默认显示末七天，切换项目后刷新", async () => {
     const container = document.createElement("div");
-    const app = createApp(ProjectTasksPage);
+    const props = reactive({
+      projectCode: "PJ202609230001",
+    });
+    const app = createApp({ render: () => h(ProjectDailyProduction, props) });
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await nextTick();
-    expect(
-      [...container.querySelectorAll(".project-task-basic-info dd")].map(
-        (node) => node.textContent?.trim(),
+    const chart = container.querySelector("[data-chart-dates]")!;
+    const series = JSON.parse(
+      chart.getAttribute("data-chart-series")!,
+    ) as Array<{
+      name: string;
+      data: number[];
+    }>;
+    expect(series.map((item) => item.name)).toEqual(["日生产量"]);
+    expect(series[0]?.data).toEqual(
+      getProjectDailyProductionMock(props.projectCode).map(
+        (row) => row.samples,
       ),
-    ).toEqual(Array(10).fill("暂无"));
+    );
+    expect(JSON.parse(chart.getAttribute("data-chart-dates")!)).toEqual(
+      getProjectDailyProductionMock(props.projectCode).map((row) => row.date),
+    );
+    const values = series.flatMap((item) => item.data);
+    expect(values).toHaveLength(30);
+    expect(JSON.parse(chart.getAttribute("data-chart-window")!)).toEqual([
+      expect.objectContaining({ startValue: 23, endValue: 29 }),
+    ]);
+    expect(values.every((value) => Number.isInteger(value) && value > 0)).toBe(
+      true,
+    );
+    expect(container.querySelector('[role="radiogroup"]')).toBeNull();
+    props.projectCode = "PJ202609230002";
+    await nextTick();
+    expect(JSON.parse(chart.getAttribute("data-chart-series")!)).not.toEqual(
+      series,
+    );
+    props.projectCode = "";
+    await nextTick();
+    expect(chart.getAttribute("data-chart-empty")).toBe("true");
+    expect(JSON.parse(chart.getAttribute("data-chart-dates")!)).toEqual([]);
+  });
+
+  it("日生产量横纵滚轮每次只移动一天，固定七天窗口且不超出边界", () => {
+    const container = document.createElement("div");
+    const app = createApp(ProjectDailyProduction, {
+      projectCode: "PJ202609230001",
+    });
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    const canvas = container.querySelector(".pdp-canvas")!;
+    const wheel = (deltaX: number, deltaY = 0) =>
+      canvas.dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaX,
+          deltaY,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    const lastRange = () =>
+      chartDispatchAction.mock.lastCall?.[0] as {
+        startValue: number;
+        endValue: number;
+      };
+    wheel(-2);
+    expect(lastRange()).toMatchObject({ startValue: 22, endValue: 28 });
+    wheel(0, -120);
+    expect(lastRange()).toMatchObject({ startValue: 21, endValue: 27 });
+    wheel(-99999);
+    expect(lastRange()).toMatchObject({ startValue: 20, endValue: 26 });
+    // 再大的滚动幅度仍只移动一天，重复滚动也不能超出30天范围。
+    for (let index = 0; index < 30; index++) wheel(-120);
+    expect(lastRange()).toMatchObject({ startValue: 0, endValue: 6 });
+    for (let index = 0; index < 30; index++) wheel(120);
+    expect(lastRange()).toMatchObject({ startValue: 23, endValue: 29 });
+  });
+
+  it("无项目编号时日生产量展示空态", () => {
+    const container = document.createElement("div");
+    const app = createApp(ProjectDailyProduction, { projectCode: "" });
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    expect(container.querySelector('[data-chart-empty="true"]')).not.toBeNull();
   });
 
   it("空统计保留全部状态并显示零数量和零占比", () => {
@@ -188,8 +298,117 @@ describe("project tasks page", () => {
       ),
     ).toEqual(["0.0%", "0.0%", "0.0%"]);
     expect(
-      container.querySelector(".pts-data-section")?.textContent,
-    ).not.toContain("%");
+      [...container.querySelectorAll("[data-project-statistic] dd")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0", "0", "0", "0", "0"]);
+    expect(
+      [...container.querySelectorAll(".pts-data-percentages span")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0.0%", "0.0%"]);
+    expect(
+      container
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuenow"),
+    ).toBe("0");
+    expect(
+      container
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("0 / 0");
+  });
+
+  it("未完成为三阶段之和，返修归入标注且数量变化保留两段进度", async () => {
+    const data = reactive({
+      pending: 240,
+      annotation: 760,
+      review: 320,
+      rework: 180,
+      completed: 640,
+    });
+    const container = document.createElement("div");
+    const app = createApp({
+      render: () => h(ProjectTaskStatistics, { rows: [], data }),
+    });
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    const value = (key: string) =>
+      Number(
+        container.querySelector(`[data-project-statistic="${key}"] dd`)
+          ?.textContent,
+      );
+    expect(value("annotation")).toBe(940);
+    expect(value("incomplete")).toBe(
+      value("pending") + value("annotation") + value("review"),
+    );
+    expect(container.querySelectorAll('[role="progressbar"] i')).toHaveLength(
+      2,
+    );
+    data.rework = 280;
+    data.review = 420;
+    await nextTick();
+    expect(value("annotation")).toBe(1040);
+    expect(value("incomplete")).toBe(1700);
+    expect(
+      container
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("640 / 2340");
+    expect(data.annotation).toBe(760);
+    expect(data.rework).toBe(280);
+  });
+
+  it("完成构成随数据变化，并正确展示全未完成和全完成", async () => {
+    const data = reactive({
+      pending: 200,
+      annotation: 0,
+      review: 0,
+      rework: 0,
+      completed: 0,
+    });
+    const container = document.createElement("div");
+    const app = createApp({
+      render: () => h(ProjectTaskStatistics, { rows: [], data }),
+    });
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    expect(
+      [...container.querySelectorAll(".pts-data-percentages span")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["0.0%", "100.0%"]);
+    expect(
+      container
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("0 / 200");
+
+    data.pending = 0;
+    data.completed = 200;
+    await nextTick();
+    expect(
+      [...container.querySelectorAll("[data-project-statistic] dd")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["200", "0", "0", "0", "0"]);
+    expect(
+      [...container.querySelectorAll(".pts-data-percentages span")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["100.0%", "0.0%"]);
+    expect(
+      container
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuenow"),
+    ).toBe("100");
+    expect(
+      container
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("200 / 200");
   });
 
   it("展示项目任务字段并按类型和状态控制操作", async () => {
@@ -219,55 +438,11 @@ describe("project tasks page", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
 
-    const basicInfoCard = container.querySelector(".project-task-basic-info");
-    const taskListCard = container.querySelector(".project-task-content");
-    expect(basicInfoCard).not.toBeNull();
+    expect(container.querySelector(".project-task-overview")).toBeNull();
+    expect(container.querySelector(".project-task-basic-info")).toBeNull();
     expect(
-      basicInfoCard?.compareDocumentPosition(taskListCard!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(basicInfoCard?.textContent).toContain("基本信息");
-    expect(basicInfoCard?.textContent).toContain("名称");
-    expect(basicInfoCard?.textContent).toContain("医学影像项目");
-    expect(basicInfoCard?.textContent).toContain("项目状态");
-    expect(basicInfoCard?.textContent).toContain("进行中");
-    expect(
-      [...basicInfoCard!.querySelectorAll("dt")].map((node) =>
-        node.textContent?.trim(),
-      ),
-    ).toEqual([
-      "名称",
-      "场景类型",
-      "项目类型",
-      "项目状态",
-      "开始时间",
-      "截止时间",
-      "标签模板",
-      "质检层级",
-      "模型预标注",
-      "SALT自主学习",
-    ]);
-    expect(
-      [...basicInfoCard!.querySelectorAll("dd")].map((node) =>
-        node.textContent?.trim(),
-      ),
-    ).toEqual([
-      "医学影像项目",
-      "医学影像",
-      "CT医学影像",
-      "进行中",
-      "2026-09-01",
-      "2026-10-08",
-      "医学影像标签模版",
-      "1",
-      "已开启",
-      "已开启",
-    ]);
-    expect(basicInfoCard?.textContent).not.toContain("标注类型");
-    expect(basicInfoCard?.textContent).not.toContain("项目负责人");
-    expect(basicInfoCard?.textContent).toContain("截止时间");
-    expect(basicInfoCard?.textContent).toContain("2026-10-08");
-    expect(basicInfoCard?.textContent).not.toContain("项目描述");
+      container.querySelector(".project-daily-production")?.textContent,
+    ).toContain("日生产量");
     expect(
       container.querySelector(".project-task-statistics")?.textContent,
     ).toContain("任务总数");
@@ -275,20 +450,27 @@ describe("project tasks page", () => {
       [...container.querySelectorAll("[data-project-statistic] dd")].map(
         (element) => element.textContent,
       ),
-    ).toEqual(["240", "760", "320", "180", "640"]);
-    expect(container.querySelector(".pts-data-total")?.textContent).toBe(
-      "2140",
-    );
+    ).toEqual(["640", "240", "940", "320", "1500"]);
+    expect(
+      [...container.querySelectorAll("[data-project-statistic] dt")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["已完成", "待开始", "标注中", "质检中", "未完成"]);
     expect(
       container
-        .querySelector('[data-project-statistic="annotation"]')
-        ?.getAttribute("title"),
-    ).toContain("760");
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("640 / 2140");
     expect(
       container
-        .querySelector('[data-project-statistic="annotation"]')
+        .querySelector('[data-project-statistic="incomplete"]')
         ?.getAttribute("title"),
-    ).not.toContain("760.0");
+    ).toContain("1500");
+    expect(
+      container
+        .querySelector('[data-project-statistic="incomplete"]')
+        ?.getAttribute("title"),
+    ).not.toContain("1500.0");
     expect(
       container.querySelector('.pts-legend [aria-label="待开始: 2"]'),
     ).not.toBeNull();
@@ -303,8 +485,10 @@ describe("project tasks page", () => {
       ),
     ).toEqual(["33.3%", "33.3%", "33.3%"]);
     expect(
-      container.querySelector(".pts-data-section")?.textContent,
-    ).not.toContain("%");
+      [...container.querySelectorAll(".pts-data-percentages span")].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["29.9%", "70.1%"]);
     expect(
       container.querySelector(".project-task-table-title")?.textContent,
     ).toBe("任务列表");
