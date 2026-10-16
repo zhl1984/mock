@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { message } from "ant-design-vue";
 import {
   getLabelTemplateDetailApi,
   getLabelTemplateToolsApi,
@@ -75,11 +76,13 @@ export function useTemplateEditor() {
       modelLabels.value = candidates;
       modelLoaded = true;
     } catch (error) {
-      if (current === modelRequestId)
+      if (current === modelRequestId) {
         modelLoadError.value =
           error instanceof Error
             ? error.message
             : i18n.global.t("labelTemplate.editor.matching.loadFailed");
+        message.error(modelLoadError.value);
+      }
     } finally {
       if (current === modelRequestId) modelLoading.value = false;
     }
@@ -163,11 +166,13 @@ export function useTemplateEditor() {
       tools.value = candidates;
       acceptDetail(detail);
     } catch (error) {
-      if (current === requestId)
+      if (current === requestId) {
         loadError.value =
           error instanceof Error
             ? error.message
             : i18n.global.t("labelTemplate.editor.loadFailed");
+        message.error(loadError.value);
+      }
     } finally {
       if (current === requestId) loading.value = false;
     }
@@ -249,6 +254,7 @@ export function useTemplateEditor() {
     saveError.value = "";
     issue.value = validateTemplate(draft.value, tools.value);
     if (issue.value) {
+      message.error(i18n.global.t(issue.value.messageKey));
       if (issue.value.labelId) {
         const group = issue.value.global ? "globalLabels" : "labels";
         selectedIds.value[group] = issue.value.labelId;
@@ -286,11 +292,13 @@ export function useTemplateEditor() {
       acceptDetail(detail);
       return true;
     } catch (error) {
-      if (current === requestId)
+      if (current === requestId) {
         saveError.value =
           error instanceof Error
             ? error.message
             : i18n.global.t("labelTemplate.editor.saveFailed");
+        message.error(saveError.value);
+      }
       return false;
     } finally {
       if (current === requestId) saving.value = false;

@@ -346,7 +346,7 @@ const businessRoutes: RouteRecordRaw[] = [
           requiresAuth: true,
           permissionKeys: ["label-template"],
           titleKey: "labelTemplate.editTitle",
-          contentClass: "",
+          contentClass: "pd-24",
         },
       },
     ],

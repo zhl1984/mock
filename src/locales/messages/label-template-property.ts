@@ -24,7 +24,9 @@ export default {
   multipleHint: "关闭多选时，仅保留排列最前的默认项",
   true: "是（true）",
   false: "否（false）",
-  jsonPlaceholder: "请输入合法 JSON 值",
+  jsonDescription: "JSON 类型由标注端按结构录入，不设置默认值。",
+  yes: "是",
+  no: "否",
   types: {
     text: "文本",
     number: "数值",

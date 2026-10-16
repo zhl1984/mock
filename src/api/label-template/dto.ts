@@ -30,7 +30,7 @@ export interface TemplateLabelDto {
   labelName: string;
   labelType: "NORMAL" | "GLOBAL";
   annotationToolId?: number;
-  annotationToolName?: string;
+  annotationToolName?: string | null;
   labelColor?: string | null;
   description?: string | null;
   modelLabelId?: number | null;
@@ -43,7 +43,7 @@ export interface TemplateDetailDto {
   id: number;
   templateName: string;
   dataTypeId: number;
-  dataTypeName: string;
+  dataTypeName: string | null;
   description?: string | null;
   versionId: number | null;
   modelMatchEnabled: 0 | 1;
@@ -52,6 +52,8 @@ export interface TemplateDetailDto {
 
 /** 创建人只在列表响应出现；详情不能用演示名称补造该信息。 */
 export interface TemplateListItemDto {
+  /** 列表授权字段，缺失时不允许编辑或删除，不推断引用状态。 */
+  modifiable?: boolean;
   id: number;
   templateName: string;
   dataTypeId?: number | null;
@@ -81,8 +83,8 @@ export interface TemplateSaveDto {
   labels: TemplateLabelDto[];
 }
 
-/** 仅本地 mock 传输上下文；创建人不混入正式 POST 请求体。 */
-export interface TemplateMockRequest {
+/** 标签模板真实请求白名单，页面状态与创建人不进入请求。 */
+export interface TemplateRequest {
   method: "GET" | "POST" | "PUT" | "DELETE";
   path: string;
   params?: {
@@ -92,5 +94,9 @@ export interface TemplateMockRequest {
     versionId?: number;
   };
   data?: unknown;
+}
+
+/** 仅协议测试夹具使用，生产请求不依赖测试上下文。 */
+export interface TemplateMockRequest extends TemplateRequest {
   creatorName?: string;
 }

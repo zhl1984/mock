@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { Button, Input } from "ant-design-vue";
+import { Button, Input, message } from "ant-design-vue";
 import type { InputRef } from "ant-design-vue/es/vc-input/inputProps";
 import { CheckOutlined, DeleteOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
@@ -51,6 +51,7 @@ function handleConfirm() {
   if (props.disabled) return;
   attempted.value = true;
   if (!props.name.trim()) {
+    message.error(t("labelTemplate.editor.errors.labelName"));
     nameInput.value?.focus();
     return;
   }
@@ -107,9 +108,6 @@ function handleRemove() {
         ><DeleteOutlined
       /></Button>
     </div>
-    <p v-if="nameError" role="alert" class="nlr-error m-t-4 m-b-0">
-      {{ t("labelTemplate.editor.errors.labelName") }}
-    </p>
   </div>
 </template>
 
@@ -126,8 +124,5 @@ function handleRemove() {
 }
 .new-label-row .nlr-confirm:not(:disabled) {
   color: var(--dm-success);
-}
-.nlr-error {
-  color: var(--dm-error);
 }
 </style>

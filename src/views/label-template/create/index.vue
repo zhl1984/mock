@@ -3,11 +3,13 @@ import { computed, nextTick, inject, onMounted, reactive, ref } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { message, type FormInstance } from "ant-design-vue";
-import type { RuleObject } from "ant-design-vue/es/form/interface";
+import type {
+  RuleObject,
+  ValidateErrorEntity,
+} from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 
 import { createLabelTemplateApi } from "@/api/label-template";
-import { useUserStore } from "@/stores/user";
 
 import ProjectTypeSelector from "@/components/ProjectTypeSelector/index.vue";
 import { useProjectTypeStore } from "@/stores/project-type";
@@ -18,7 +20,6 @@ const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 
 const { t } = useI18n();
-const userStore = useUserStore();
 const projectTypeStore = useProjectTypeStore();
 const formRef = ref<FormInstance>();
 // 新增草稿独立于类型配置，离开后随页面销毁，不污染列表记录。
@@ -89,13 +90,22 @@ function handleRetryTypes(): void {
   selectorKey.value += 1;
 }
 
+/** 失焦校验直接提示；提交期间由提交处理统一提示首错，避免重复弹出。 */
+function handleValidate(
+  _name: string | number | string[] | number[],
+  valid: boolean,
+  errors: string[],
+): void {
+  if (!submitting.value && !valid && errors[0]) message.error(errors[0]);
+}
+
 /** 取消返回列表；提交期间禁止离开，避免保存结果与页面状态错位。 */
 function handleCancel(): void {
   if (submitting.value) return;
   void router.push({ name: "label-template" });
 }
 
-/** 校验新增模板并提交当前登录用户作为创建人。 */
+/** 校验并创建模板，POST 成功后直接返回列表，创建人由后端会话确定。 */
 async function handleSubmit(): Promise<void> {
   // 类型尚未确定时不能提交；在异步校验前加锁以防同一帧重复点击。
   if (
@@ -109,23 +119,24 @@ async function handleSubmit(): Promise<void> {
     await formRef.value?.validate();
     // 空类型集合不提供创建能力，具体类型合法性仍交给 API 最终校验。
     if (!formModel.typeId || typesEmpty.value) return;
-    // 创建人只来自真实用户资料；缺失时让 API 报错，不补虚构姓名。
-    const creatorName = userStore.user?.userName ?? "";
-    await createLabelTemplateApi(
-      {
-        name: formModel.name.trim(),
-        typeId: formModel.typeId,
-        description: formModel.description,
-      },
-      creatorName,
-    );
+    await createLabelTemplateApi({
+      name: formModel.name.trim(),
+      typeId: formModel.typeId,
+      description: formModel.description,
+    });
     message.success(t("labelTemplate.create.feedback.success"));
     created.value = true;
     emit("created");
     await router.push({ name: "label-template" });
   } catch (error: unknown) {
-    // 字段校验错误已由表单展示，接口错误保留草稿并提示用户重试。
-    if (!(error && typeof error === "object" && "errorFields" in error)) {
+    // 校验只弹出首条错误，字段保留错误状态但不追加占位文字。
+    if (error && typeof error === "object" && "errorFields" in error) {
+      const validation = error as ValidateErrorEntity<typeof formModel>;
+      message.error(
+        validation.errorFields[0]?.errors[0] ||
+          t("labelTemplate.create.feedback.error"),
+      );
+    } else {
       message.error(
         error instanceof Error && error.message
           ? error.message
@@ -150,7 +161,7 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
 
 <template>
   <div class="label-template-create-page flex-column">
-    <div class="ltc-scroll flex-1 pd-24">
+    <div class="ltc-scroll flex-1 pd-20">
       <a-form
         ref="formRef"
         class="ltc-form"
@@ -160,8 +171,13 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
         :wrapper-col="{ span: 24 }"
         layout="vertical"
         size="middle"
+        @validate="handleValidate"
       >
-        <a-form-item :label="t('labelTemplate.create.fields.name')" name="name">
+        <a-form-item
+          :label="t('labelTemplate.create.fields.name')"
+          name="name"
+          help=""
+        >
           <a-input
             v-model:value="formModel.name"
             :maxlength="50"
@@ -173,6 +189,7 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
           :label="t('labelTemplate.create.fields.type')"
           class="ltc-type-field"
           name="typeId"
+          help=""
         >
           <a-empty
             v-if="typesEmpty"
@@ -201,6 +218,7 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
         <a-form-item
           :label="t('labelTemplate.create.fields.description')"
           name="description"
+          help=""
         >
           <a-textarea
             v-model:value="formModel.description"
@@ -213,7 +231,7 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
         </a-form-item>
       </a-form>
     </div>
-    <footer class="ltc-actions flex gap-12 pd-x-24 pd-y-16">
+    <footer class="ltc-actions flex gap-12 pd-20">
       <a-button
         type="primary"
         :loading="submitting"
@@ -245,6 +263,47 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
 .ltc-form :deep(.ant-form-item:not(.ltc-type-field)) {
   width: 400px;
   max-width: 100%;
+}
+/* 本页按统一设计展示 816px 类型区，不修改公共组件的数据和布局契约。 */
+.ltc-type-field {
+  width: 816px;
+  max-width: 100%;
+}
+.ltc-type-selector :deep(.ant-tabs-nav-list) {
+  width: 100%;
+}
+/* 六个分类始终均分可用宽度，避免小数像素被 Tabs 误判成溢出。 */
+.ltc-type-selector :deep(.ant-tabs-nav-operations) {
+  display: none;
+}
+.ltc-type-selector :deep(.ant-tabs-tab) {
+  flex: 1 0 0;
+  width: auto;
+  min-width: 0;
+}
+.ltc-type-selector :deep(.pts-options) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: none;
+  gap: 16px;
+}
+.ltc-type-selector :deep(.pts-card) {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  border-radius: 8px;
+}
+/* 说明最多两行，完整文案仍由公共组件数据维护。 */
+.ltc-type-selector :deep(.pts-card-desc) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .ltc-type-selector :deep(.pts-options) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* 浅色下 88% 黑叠加白底对应 #1f1f1f，深色沿用主题正文色。 */
 .ltc-form :deep(.ant-form-item-label > label) {

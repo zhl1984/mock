@@ -10,7 +10,7 @@ import type { LabelTemplateDetail } from "@/types/label-template";
 import utils from "@/utils";
 import { useTemplateEditor } from "./useTemplateEditor";
 import { useTemplateJsonEditor } from "./useTemplateJsonEditor";
-import { Modal } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 
 vi.mock("@/api/label-template", () => ({
   getLabelTemplateDetailApi: vi.fn(),
@@ -19,7 +19,10 @@ vi.mock("@/api/label-template", () => ({
   saveLabelTemplateApi: vi.fn(),
 }));
 vi.mock("@/locales", () => ({ i18n: { global: { t: (key: string) => key } } }));
-vi.mock("ant-design-vue", () => ({ Modal: { confirm: vi.fn() } }));
+vi.mock("ant-design-vue", () => ({
+  Modal: { confirm: vi.fn() },
+  message: { error: vi.fn() },
+}));
 const detailApi = vi.mocked(getLabelTemplateDetailApi);
 const toolsApi = vi.mocked(getLabelTemplateToolsApi);
 const modelApi = vi.mocked(getLabelTemplateModelLabelsApi);
@@ -142,6 +145,9 @@ describe("模板 JSON 与编辑草稿协作", () => {
       expect(state.json.mode.value).toBe("json");
       expect(state.json.jsonText.value).toBe(invalid);
       expect(state.json.jsonError.value).not.toBe("");
+      expect(message.error).toHaveBeenLastCalledWith(
+        state.json.jsonError.value,
+      );
       expect(state.draft.value!.name).toBe("原模板");
     }
     expect(saveApi).not.toHaveBeenCalled();
@@ -159,6 +165,9 @@ describe("模板 JSON 与编辑草稿协作", () => {
     expect(await state.save()).toBe(false);
     expect(state.json.mode.value).toBe("json");
     expect(state.issue.value?.field).toBe("labelName");
+    expect(message.error).toHaveBeenCalledWith(state.issue.value?.messageKey);
+    expect(await state.save()).toBe(false);
+    expect(message.error).toHaveBeenCalledTimes(2);
     expect(saveApi).not.toHaveBeenCalled();
     await state.json.changeMode("edit");
     expect(state.selectedLabel.value!.name).toBe("");
@@ -388,6 +397,7 @@ describe("模板统一草稿与手动保存", () => {
     modelApi.mockRejectedValueOnce(new Error("候选加载失败"));
     await state.loadModelLabels();
     expect(state.modelLoadError.value).toBe("候选加载失败");
+    expect(message.error).toHaveBeenCalledExactlyOnceWith("候选加载失败");
     expect(state.draft.value!.name).toBe("原模板");
     await state.loadModelLabels();
     expect(state.modelLoadError.value).toBe("");
@@ -474,6 +484,7 @@ describe("模板统一草稿与手动保存", () => {
     saveApi.mockRejectedValueOnce(new Error("后端拒绝"));
     expect(await state.save()).toBe(false);
     expect(state.saveError.value).toBe("后端拒绝");
+    expect(message.error).toHaveBeenCalledExactlyOnceWith("后端拒绝");
     expect(state.draft.value!.name).toBe("修改名称");
     expect(state.baseline.value!.name).toBe("原模板");
     const pending = deferred();
