@@ -186,8 +186,8 @@ onMounted(() => void loadEditor());
 </script>
 
 <template>
-  <section class="role-editor">
-    <div class="re-scroll">
+  <section class="role-editor secondary-form-page">
+    <div class="re-scroll secondary-form-body">
       <a-spin :spinning="loading">
         <a-form
           ref="formRef"
@@ -221,6 +221,7 @@ onMounted(() => void loadEditor());
               :maxlength="500"
               :placeholder="t('roleManagement.editor.placeholders.remark')"
               :rows="3"
+              size="middle"
             />
           </a-form-item>
 
@@ -276,8 +277,9 @@ onMounted(() => void loadEditor());
       </a-spin>
     </div>
 
-    <footer class="re-footer">
+    <footer class="re-footer secondary-form-footer">
       <a-button
+        size="middle"
         :disabled="!permissionsReady"
         :loading="submitting"
         type="primary"
@@ -285,7 +287,7 @@ onMounted(() => void loadEditor());
       >
         {{ t(submitKey) }}
       </a-button>
-      <a-button :disabled="submitting" @click="handleCancel">
+      <a-button size="middle" :disabled="submitting" @click="handleCancel">
         {{ t("roleManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
@@ -308,7 +310,7 @@ onMounted(() => void loadEditor());
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 24px;
 }
 
 .re-scroll :deep(.ant-spin-nested-loading),
@@ -317,11 +319,18 @@ onMounted(() => void loadEditor());
 }
 
 .re-form {
-  width: min(66.66%, 720px);
+  width: 100%;
+  max-width: 900px;
+}
+
+.re-form > .re-field {
+  width: 400px;
+  max-width: 100%;
 }
 
 .re-form :deep(.ant-form-item-label > label) {
-  font-weight: 500;
+  color: #1f1f1f;
+  font-weight: 600;
 }
 
 .re-field {
@@ -398,7 +407,7 @@ onMounted(() => void loadEditor());
   display: flex;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 20px;
+  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

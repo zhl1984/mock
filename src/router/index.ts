@@ -34,21 +34,24 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
-  // {
-  //   path: "/workbench",
-  //   name: "workbench",
-  //   component: notFoundComponent,
-  //   meta: {
-  //     layout: "main",
-  //     menu: true,
-  //     requiresAuth: true,
-  //     titleKey: "navigation.menus.workbench",
-  //     groupKey: "navigation.groups.workspace",
-  //     groupOrder: 10,
-  //     order: 10,
-  //     icon: AppstoreOutlined,
-  //   },
-  // },
+  // 工作台展示个人工作概览，边距与项目总览一致，权限按 workbench 匹配。
+  {
+    path: "/workbench",
+    name: "workbench",
+    component: () => import("@/views/workbench/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      requiresAuth: true,
+      permissionKeys: ["workbench"],
+      titleKey: "navigation.menus.workbench",
+      groupKey: "navigation.groups.production",
+      groupOrder: 10,
+      order: 10,
+    },
+  },
   {
     path: "/project-management",
     name: "project-management",
@@ -61,7 +64,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/project-management/create/index.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+
           menu: false,
           permissionKeys: ["project-management"],
           requiresAuth: true,
@@ -273,7 +276,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/model-config/AddModel.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+          contentClass: "pd-24",
           menu: false,
           permissionKeys: ["model-config"],
           requiresAuth: true,
@@ -286,7 +289,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/model-config/EditModel.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+          contentClass: "pd-24",
           menu: false,
           permissionKeys: ["model-config"],
           requiresAuth: true,
@@ -745,11 +748,31 @@ const businessRoutes: RouteRecordRaw[] = [
       showPath: false,
       developing: false,
       requiresAuth: true,
+      // 与 /users/me 菜单中的数据总览权限键匹配。
+      permissionKeys: ["executive-dashboard"],
       titleKey: "navigation.menus.executiveDashboard",
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
       order: 1,
       icon: BarChartOutlined,
+    },
+  },
+  {
+    path: "/project-overview",
+    name: "project-overview",
+    component: () => import("@/views/project-overview/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      developing: false,
+      requiresAuth: true,
+      permissionKeys: ["project-overview"],
+      titleKey: "navigation.menus.executiveProjectOverview",
+      groupKey: "navigation.groups.overview",
+      groupOrder: 10,
+      order: 2,
     },
   },
 ];

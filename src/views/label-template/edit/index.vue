@@ -150,7 +150,10 @@ async function handleSave() {
 </script>
 
 <template>
-  <section ref="page" class="label-template-edit flex-column">
+  <section
+    ref="page"
+    class="label-template-edit secondary-form-page flex-column"
+  >
     <a-spin v-if="loading" class="lte-loading" />
     <div v-else-if="loadError" class="pd-20">
       <a-space>
@@ -364,7 +367,9 @@ async function handleSave() {
                 </div>
               </div>
             </aside>
-            <main class="lte-content flex-column gap-12 pd-20">
+            <main
+              class="lte-content secondary-form-body flex-column gap-12 pd-24"
+            >
               <template v-if="selectedLabel">
                 <section>
                   <h3 class="font-md font-bold m-b-12">
@@ -430,7 +435,9 @@ async function handleSave() {
           </div>
         </div>
       </div>
-      <footer class="lte-footer items-center gap-12 pd-20">
+      <footer
+        class="lte-footer secondary-form-footer items-center gap-12 pd-y-12"
+      >
         <a-button
           type="primary"
           :loading="saving"

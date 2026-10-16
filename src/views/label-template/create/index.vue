@@ -160,8 +160,8 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
 </script>
 
 <template>
-  <div class="label-template-create-page flex-column">
-    <div class="ltc-scroll flex-1 pd-20">
+  <div class="label-template-create-page secondary-form-page flex-column">
+    <div class="ltc-scroll secondary-form-body flex-1 pd-24">
       <a-form
         ref="formRef"
         class="ltc-form"
@@ -231,7 +231,9 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
         </a-form-item>
       </a-form>
     </div>
-    <footer class="ltc-actions flex gap-12 pd-20">
+    <footer
+      class="ltc-actions secondary-form-footer flex gap-12 pd-x-24 pd-y-16"
+    >
       <a-button
         type="primary"
         :loading="submitting"
@@ -308,7 +310,7 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
 /* 浅色下 88% 黑叠加白底对应 #1f1f1f，深色沿用主题正文色。 */
 .ltc-form :deep(.ant-form-item-label > label) {
   font-weight: 600;
-  color: var(--dm-text);
+  color: #1f1f1f;
 }
 .ltc-actions {
   flex-shrink: 0;

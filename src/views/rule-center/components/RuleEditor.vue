@@ -201,8 +201,8 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
 </script>
 
 <template>
-  <section class="rule-editor">
-    <div class="rcm-scroll">
+  <section class="rule-editor secondary-form-page">
+    <div class="rcm-scroll secondary-form-body">
       <a-spin :spinning="loading">
         <div class="rcm-content">
           <div class="rcm-top-grid">
@@ -312,7 +312,7 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
       </a-spin>
     </div>
 
-    <footer class="rcm-footer">
+    <footer class="rcm-footer secondary-form-footer">
       <a-button
         v-if="!readonly"
         :disabled="loading"
@@ -351,7 +351,7 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 24px;
 }
 
 .rcm-scroll :deep(.ant-spin-nested-loading),
@@ -428,7 +428,7 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
   display: flex;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 20px;
+  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

@@ -187,78 +187,83 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="merchant-detail-page flex-column w-full gap-24 pd-24">
-    <header class="flex-column gap-4">
-      <h1 class="md-title font-lg m-0">{{ title }}</h1>
-      <p class="md-subtitle font-sm m-0">{{ subtitle }}</p>
-    </header>
-    <a-spin :spinning="loading" class="md-content">
-      <a-alert v-if="error" type="error" show-icon :message="error">
-        <template #action
-          ><a-button @click="loadDetail">{{
-            t("merchantManagement.actions.retry")
-          }}</a-button></template
+  <main class="merchant-detail-page secondary-form-page flex-column w-full">
+    <div class="md-body secondary-form-body flex-column gap-24">
+      <header class="flex-column gap-4">
+        <h1 class="md-title font-lg m-0">{{ title }}</h1>
+        <p class="md-subtitle font-sm m-0">{{ subtitle }}</p>
+      </header>
+      <a-spin :spinning="loading" class="md-content">
+        <a-alert v-if="error" type="error" show-icon :message="error">
+          <template #action
+            ><a-button @click="loadDetail">{{
+              t("merchantManagement.actions.retry")
+            }}</a-button></template
+          >
+        </a-alert>
+        <a-form
+          v-else-if="ready"
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          layout="vertical"
+          size="middle"
+          autocomplete="off"
+          :disabled="readOnly || submitting"
         >
-      </a-alert>
-      <a-form
-        v-else-if="ready"
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        layout="vertical"
-        autocomplete="off"
-        :disabled="readOnly || submitting"
-      >
-        <a-form-item
-          name="merchantName"
-          :label="t('merchantManagement.fields.merchantName')"
-        >
-          <a-input v-model:value="form.merchantName" :maxlength="50" />
-        </a-form-item>
-        <a-form-item
-          name="loginName"
-          :label="t('merchantManagement.fields.loginName')"
-        >
-          <a-input
-            v-model:value="form.loginName"
-            :maxlength="50"
-            :disabled="mode !== 'create' || submitting"
-            autocomplete="off"
-          />
-        </a-form-item>
-        <a-form-item
-          name="contact"
-          :label="t('merchantManagement.fields.contact')"
-        >
-          <a-input v-model:value="form.contact" :maxlength="50" />
-        </a-form-item>
-        <a-form-item
-          name="contactWay"
-          :label="t('merchantManagement.fields.contactWay')"
-        >
-          <a-input
-            v-model:value="form.contactWay"
-            :maxlength="11"
-            inputmode="tel"
-          />
-        </a-form-item>
-        <a-form-item
-          name="expireDate"
-          :label="t('merchantManagement.fields.expireDate')"
-        >
-          <a-date-picker
-            v-model:value="form.expireDate"
-            value-format="YYYY-MM-DD"
-            format="YYYY-MM-DD"
-            class="md-date"
-          />
-        </a-form-item>
-      </a-form>
-    </a-spin>
-    <div v-if="!readOnly" class="md-footer flex gap-8 pd-t-16">
-      <a-button :disabled="submitting" @click="handleBack">{{
-        t("common.cancel")
-      }}</a-button>
+          <a-form-item
+            name="merchantName"
+            :label="t('merchantManagement.fields.merchantName')"
+            class="secondary-form-field"
+          >
+            <a-input v-model:value="form.merchantName" :maxlength="50" />
+          </a-form-item>
+          <a-form-item
+            name="loginName"
+            :label="t('merchantManagement.fields.loginName')"
+            class="secondary-form-field"
+          >
+            <a-input
+              v-model:value="form.loginName"
+              :maxlength="50"
+              :disabled="mode !== 'create' || submitting"
+              autocomplete="off"
+            />
+          </a-form-item>
+          <a-form-item
+            name="contact"
+            :label="t('merchantManagement.fields.contact')"
+            class="secondary-form-field"
+          >
+            <a-input v-model:value="form.contact" :maxlength="50" />
+          </a-form-item>
+          <a-form-item
+            name="contactWay"
+            :label="t('merchantManagement.fields.contactWay')"
+            class="secondary-form-field"
+          >
+            <a-input
+              v-model:value="form.contactWay"
+              :maxlength="11"
+              inputmode="tel"
+            />
+          </a-form-item>
+          <a-form-item
+            name="expireDate"
+            :label="t('merchantManagement.fields.expireDate')"
+            class="secondary-form-field"
+          >
+            <a-date-picker
+              v-model:value="form.expireDate"
+              value-format="YYYY-MM-DD"
+              format="YYYY-MM-DD"
+              class="md-date"
+            />
+          </a-form-item>
+        </a-form>
+      </a-spin>
+    </div>
+    <footer v-if="!readOnly" class="md-footer secondary-form-footer flex gap-8">
       <a-button
         type="primary"
         :loading="submitting"
@@ -266,18 +271,26 @@ onBeforeUnmount(() => {
         @click="handleSave"
         >{{ t("common.save") }}</a-button
       >
-    </div>
+      <a-button :disabled="submitting" @click="handleBack">{{
+        t("common.cancel")
+      }}</a-button>
+    </footer>
   </main>
 </template>
 
 <style scoped>
 .merchant-detail-page {
-  max-width: 960px;
-  margin: 0 auto;
   height: 100%;
   min-height: 0;
   background: var(--dm-bg-container);
   color: var(--dm-text);
+}
+.md-body {
+  flex: 1;
+  min-height: 0;
+  padding-top: 24px;
+  padding-bottom: 24px;
+  overflow: hidden;
 }
 .md-content {
   flex: 1;
@@ -293,6 +306,9 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 .md-footer {
+  flex: 0 0 auto;
+  padding-top: 16px;
+  padding-bottom: 16px;
   border-top: 1px solid var(--dm-border);
 }
 </style>
