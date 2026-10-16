@@ -139,8 +139,8 @@ onMounted(() => {
 </script>
 <template>
   <main class="annotation-type-form-page">
-    <section class="atf-panel">
-      <div class="atf-scroll">
+    <section class="atf-panel secondary-form-page">
+      <div class="atf-scroll secondary-form-body">
         <a-spin :spinning="loading"
           ><a-form
             ref="formRef"
@@ -212,7 +212,7 @@ onMounted(() => {
                 :rows="4" /></a-form-item></a-form
         ></a-spin>
       </div>
-      <footer class="atf-footer">
+      <footer class="atf-footer secondary-form-footer">
         <a-button type="primary" :loading="submitting" @click="handleSubmit">{{
           t("developmentConfig.annotationType.createModal.save")
         }}</a-button>
@@ -250,7 +250,7 @@ onMounted(() => {
 .atf-footer {
   display: flex;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 18px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

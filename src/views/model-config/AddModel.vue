@@ -6,13 +6,13 @@ import { useRouter } from "vue-router";
 import { createModelConfigApi } from "@/api/model-config";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import ConnectModel from "./components/ConnectModel.vue";
-import type { ConnectModelForm } from "./components/ConnectModel.vue";
+import type { ConnectModelSubmission } from "./components/ConnectModel.vue";
 
 const { t } = useI18n();
 const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 const submitting = ref(false);
-const formRef = ref<{ submit: () => Promise<ConnectModelForm> }>();
+const formRef = ref<{ submit: () => Promise<ConnectModelSubmission> }>();
 
 /** 返回仍然挂载的模型列表，由列表在子路由退出时刷新真实数据。 */
 function returnToList(): void {
@@ -40,18 +40,10 @@ async function handleConfirm(): Promise<void> {
       apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
       apiProtocol: "HTTP_JSON",
-      labels: form.labels.flatMap((label) =>
-        label.code.trim() && label.relatedKey
-          ? [
-              {
-                outputLabelName: label.code.trim(),
-                platformLabelId: label.relatedKey,
-              },
-            ]
-          : [],
-      ),
+      labels: [],
       modelDesc: form.purpose,
       modelName: form.name,
+      projectTypeId: form.projectTypeId,
       selfIterationEnabled: form.supportsIteration,
       selfIterationSupported: true,
     });
@@ -85,13 +77,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="model-form-page">
+  <div class="model-form-page secondary-form-page">
     <div class="model-form-scroll">
-      <section class="model-form-section">
+      <section class="model-form-section secondary-form-body">
         <ConnectModel ref="formRef" />
       </section>
     </div>
-    <footer class="flex model-form-actions">
+    <footer class="flex model-form-actions secondary-form-footer">
       <a-button type="primary" :loading="submitting" @click="handleConfirm">{{
         t("modelConfig.connectModal.submit")
       }}</a-button>
@@ -105,10 +97,9 @@ onMounted(() => {
 <style scoped>
 .model-form-page {
   box-sizing: border-box;
-  width: calc(100% - 48px);
-  height: calc(100% - 48px);
+  width: 100%;
+  height: 100%;
   min-height: 0;
-  margin: 24px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -118,14 +109,14 @@ onMounted(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 24px;
 }
 .model-form-section {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 24px;
+  padding-top: 24px;
+  padding-bottom: 24px;
   background: transparent;
 }
 .model-form-actions {
@@ -134,10 +125,5 @@ onMounted(() => {
   padding: 16px 24px;
   border-top: 1px solid var(--dm-border);
   background: var(--dm-bg-container);
-}
-@media (width <= 640px) {
-  .model-form-section {
-    padding: 16px;
-  }
 }
 </style>

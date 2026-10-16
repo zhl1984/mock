@@ -186,8 +186,8 @@ onMounted(() => void loadEditor());
 </script>
 
 <template>
-  <section class="role-editor">
-    <div class="re-scroll">
+  <section class="role-editor secondary-form-page">
+    <div class="re-scroll secondary-form-body">
       <a-spin :spinning="loading">
         <a-form
           ref="formRef"
@@ -276,7 +276,7 @@ onMounted(() => void loadEditor());
       </a-spin>
     </div>
 
-    <footer class="re-footer">
+    <footer class="re-footer secondary-form-footer">
       <a-button
         :disabled="!permissionsReady"
         :loading="submitting"
@@ -308,7 +308,7 @@ onMounted(() => void loadEditor());
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 24px;
 }
 
 .re-scroll :deep(.ant-spin-nested-loading),
@@ -321,7 +321,8 @@ onMounted(() => void loadEditor());
 }
 
 .re-form :deep(.ant-form-item-label > label) {
-  font-weight: 500;
+  color: #1f1f1f;
+  font-weight: 600;
 }
 
 .re-field {
@@ -398,7 +399,7 @@ onMounted(() => void loadEditor());
   display: flex;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 20px;
+  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

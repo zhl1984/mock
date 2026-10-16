@@ -64,7 +64,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/project-management/create/index.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+
           menu: false,
           permissionKeys: ["project-management"],
           requiresAuth: true,
@@ -276,7 +276,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/model-config/AddModel.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+          contentClass: "pd-24",
           menu: false,
           permissionKeys: ["model-config"],
           requiresAuth: true,
@@ -289,7 +289,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/model-config/EditModel.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+          contentClass: "pd-24",
           menu: false,
           permissionKeys: ["model-config"],
           requiresAuth: true,

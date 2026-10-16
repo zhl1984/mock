@@ -342,8 +342,8 @@ watch(
 </script>
 
 <template>
-  <section class="create-dataset-panel">
-    <div class="cdp-body">
+  <section class="create-dataset-panel secondary-form-page">
+    <div class="cdp-body secondary-form-body">
       <a-form
         ref="formRef"
         :label-col="{ span: 24 }"
@@ -424,7 +424,7 @@ watch(
         /></a-form-item>
       </a-form>
     </div>
-    <footer class="cdp-footer">
+    <footer class="cdp-footer secondary-form-footer">
       <a-button type="primary" :loading="submitting" @click="handleSubmit">
         {{ t("datasetManagement.create.actions.submit") }}
       </a-button>
@@ -449,7 +449,7 @@ watch(
   box-sizing: border-box;
   width: min(66.66%, 720px);
   flex: 1;
-  padding: 20px;
+  padding: 20px 24px;
 }
 
 .cdp-body :deep(.ant-form-item) {
@@ -465,7 +465,7 @@ watch(
   flex: 0 0 auto;
   justify-content: flex-start;
   gap: 8px;
-  padding: 20px;
+  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
 }
 

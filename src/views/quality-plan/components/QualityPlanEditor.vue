@@ -169,8 +169,8 @@ watch(
 </script>
 
 <template>
-  <section class="quality-plan-editor">
-    <div class="qpe-scroll">
+  <section class="quality-plan-editor secondary-form-page">
+    <div class="qpe-scroll secondary-form-body">
       <a-spin :spinning="detailLoading">
         <a-form
           v-if="!detailLoading"
@@ -433,7 +433,7 @@ watch(
       </a-spin>
     </div>
 
-    <footer class="qpe-footer">
+    <footer class="qpe-footer secondary-form-footer">
       <a-button
         v-if="!isReadonly"
         type="primary"
@@ -474,7 +474,7 @@ watch(
 .qpe-scroll {
   flex: 1;
   min-height: 0;
-  padding: 20px;
+  padding: 20px 24px;
   overflow-y: auto;
 }
 .qpe-basic-fields {
@@ -539,7 +539,7 @@ watch(
   flex: none;
   justify-content: flex-start;
   gap: 8px;
-  padding: 16px 20px;
+  padding: 16px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

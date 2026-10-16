@@ -39,10 +39,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="project-create-page">
+  <div class="project-create-page secondary-form-page">
     <div class="pcp-scroll">
       <!-- 模块 1：基础配置（已完成 v0.8 设计）。 -->
-      <section class="pcp-section">
+      <section class="pcp-section secondary-form-body">
         <h2 class="pcp-title font-md m-b-24">
           <span class="pcp-index">1.</span
           >{{ t("projectManagement.create.sections.basic") }}
@@ -88,7 +88,7 @@ onMounted(() => {
       </section>
     </div>
     <!-- v0.8 表单设计期间确认按钮禁用，全部模块完成后恢复提交。 -->
-    <footer class="pcp-actions">
+    <footer class="pcp-actions secondary-form-footer">
       <a-button type="primary" disabled>{{
         t("projectManagement.create.confirm")
       }}</a-button>
@@ -105,10 +105,9 @@ onMounted(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: calc(100% - 48px);
-  height: calc(100% - 48px);
+  width: 100%;
+  height: 100%;
   min-height: 0;
-  margin: 24px;
   overflow: hidden;
   background: var(--dm-bg-layout);
 }
