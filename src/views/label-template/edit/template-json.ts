@@ -51,7 +51,7 @@ export function parseTemplateJson(
       if (dto[key] !== original[key])
         throw new TemplateContractError(`$.${key}`, "unknownField");
     }
-    const detail = fromTemplateDetailDto(dto, true);
+    const detail = fromTemplateDetailDto(dto);
     return {
       name: detail.name,
       modelMatched: detail.modelMatched,

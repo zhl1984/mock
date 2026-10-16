@@ -1,4 +1,5 @@
 import property from "./label-template-property";
+import colors from "./label-template-color";
 
 export default {
   title: "标签模板",
@@ -11,6 +12,7 @@ export default {
   deleteConfirm: "确定删除标签模板「{name}」吗？",
   copySuffix: "副本",
   editor: {
+    colors,
     property,
     mode: "编辑模式选择",
     visualMode: "编辑模式",
@@ -24,6 +26,7 @@ export default {
       unknownField: "{path}：不支持的字段，或该字段在当前配置下不可编辑。",
     },
     labels: "自定义标签",
+    labelCategory: "标签类别",
     labelGroup: "标签组",
     modelLabels: "模型标签",
     mapped: "已匹配",
@@ -122,7 +125,8 @@ export default {
     copyIncomplete: "复制未完成，已创建模板 {id}：{message}",
     savedReadFailed:
       "模板 {id} 已保存为版本 {versionId}，但详情读取失败：{message}。请重新加载确认，避免重复保存。",
-    apiPending: "标签模板接口待后端接入",
+    modelCandidatesPending:
+      "模型标签候选接口待后端提供，暂无法选择新的模型标签",
     notFound: "标签模板不存在",
     nameRequired: "请输入模板名称",
     typeRequired: "请选择有效的模板类型",

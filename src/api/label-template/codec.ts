@@ -13,7 +13,7 @@ import type {
   TemplateSaveDto,
 } from "./dto";
 
-/** 接口与 JSON 共用错误路径，调用方按当前场景显示国际化提示。 */
+/** JSON 输入与保存转换的错误路径，调用方按当前场景显示国际化提示。 */
 export class TemplateContractError extends Error {
   constructor(
     public path: string,
@@ -23,7 +23,7 @@ export class TemplateContractError extends Error {
   }
 }
 
-/** 不接受隐式类型转换，防止异常响应进入表单。 */
+/** 用户输入不接受隐式类型转换，避免 JSON 错误覆盖当前草稿。 */
 function check(
   valid: boolean,
   path: string,
@@ -136,7 +136,7 @@ function validateConfig(value: unknown, path: string): void {
   else check(typeof defaultValue === "string", `${path}.defaultValue`);
 }
 
-/** 解析详情响应或 JSON 输入；保留完整 config，拒绝未知的外层字段以免静默丢失。 */
+/** 校验用户编辑的 JSON；服务端响应不经过此严格输入校验。 */
 export function parseTemplateDetailDto(
   value: unknown,
   allowIncomplete = false,
@@ -287,19 +287,17 @@ function fromAttribute(dto: TemplateAttributeDto): TemplateProperty {
   };
 }
 
-/** 详情统一拆分为两组业务标签；模型关系仍覆盖全部标签。 */
+/** 按接口字段转换两组标签；展示名称为空不阻断详情，JSON 输入由调用方先校验。 */
 export function fromTemplateDetailDto(
-  value: TemplateDetailDto,
-  allowIncomplete = false,
+  dto: TemplateDetailDto,
 ): LabelTemplateDetail {
-  const dto = parseTemplateDetailDto(value, allowIncomplete);
   const detail: LabelTemplateDetail = {
     id: String(dto.id),
     name: dto.templateName,
     typeId: String(dto.dataTypeId),
-    typeName: dto.dataTypeName,
+    typeName: dto.dataTypeName ?? "",
     categoryId: String(dto.dataTypeId),
-    categoryName: dto.dataTypeName,
+    categoryName: dto.dataTypeName ?? "",
     description: dto.description ?? "",
     ...(dto.description === null ? { descriptionWasNull: true } : {}),
     creatorName: "",
@@ -319,7 +317,7 @@ export function fromTemplateDetailDto(
               item.annotationToolId === 0 ? "" : String(item.annotationToolId),
           }
         : {}),
-      ...(item.labelType === "NORMAL" && item.annotationToolName !== undefined
+      ...(item.labelType === "NORMAL" && item.annotationToolName != null
         ? { toolName: item.annotationToolName }
         : {}),
       ...(item.labelColor != null ? { color: item.labelColor } : {}),

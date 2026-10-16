@@ -17,9 +17,6 @@ vi.mock("@/api/label-template", () => ({
   createLabelTemplateApi: create,
 }));
 vi.mock("@/api/project", () => ({ getProjectTypeOptionsApi: getTypes }));
-vi.mock("@/stores/user", () => ({
-  useUserStore: () => ({ user: { userName: "当前用户" } }),
-}));
 vi.mock("ant-design-vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ant-design-vue")>()),
   message: { error, success: vi.fn() },
@@ -156,7 +153,7 @@ beforeEach(() => {
     dispatchEvent: vi.fn(),
   }));
   getTypes.mockResolvedValue(groups);
-  create.mockResolvedValue({ id: "0011", name: "模板" });
+  create.mockResolvedValue({ id: "11" });
 });
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
@@ -181,8 +178,9 @@ describe("新增标签模板", () => {
     await settle();
     clickButton("创建");
     await vi.waitFor(() =>
-      expect(document.body.textContent).toContain("模板名称不能超过 50 字"),
+      expect(error).toHaveBeenCalledWith("模板名称不能超过 50 字"),
     );
+    expect(document.body.textContent).not.toContain("模板名称不能超过 50 字");
     expect(create).not.toHaveBeenCalled();
     await fillName("名".repeat(50));
     const description =
@@ -202,7 +200,7 @@ describe("新增标签模板", () => {
     await fillName("跨分类选择");
     clickButton("创建");
     await vi.waitFor(() =>
-      expect(document.body.textContent).toContain("请选择模板类型"),
+      expect(error).toHaveBeenCalledWith("请选择模板类型"),
     );
     expect(create).not.toHaveBeenCalled();
     clickCard("目标检测");
@@ -232,7 +230,7 @@ describe("新增标签模板", () => {
     await fillName("重新创建");
     clickButton("创建");
     await vi.waitFor(() =>
-      expect(document.body.textContent).toContain("请选择模板类型"),
+      expect(error).toHaveBeenCalledWith("请选择模板类型"),
     );
     expect(create).not.toHaveBeenCalled();
   });
@@ -251,10 +249,11 @@ describe("新增标签模板", () => {
     clickButton("创建");
     clickButton("创建");
     await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(create).toHaveBeenCalledWith(
-      { name: "新模板", typeId: "1", description: "" },
-      "当前用户",
-    );
+    expect(create).toHaveBeenCalledWith({
+      name: "新模板",
+      typeId: "1",
+      description: "",
+    });
     clickButton("取消");
     await router.push({ name: "label-template" });
     expect(router.currentRoute.value.name).toBe("label-template-create");

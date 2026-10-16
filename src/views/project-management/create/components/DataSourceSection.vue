@@ -92,6 +92,7 @@ onBeforeUnmount(() => {
       >
         <a-select
           :value="datasetId"
+          size="middle"
           :options="datasetOptions"
           :loading="isLoading"
           show-search
@@ -106,6 +107,7 @@ onBeforeUnmount(() => {
       >
         <a-input-number
           :value="batchSize"
+          size="middle"
           :min="1"
           :precision="0"
           class="w-full"
@@ -120,8 +122,18 @@ onBeforeUnmount(() => {
 /* 数据来源表单：选择数据集与每批样本数同排两列。 */
 .dss-row {
   display: grid;
+  width: min(816px, 100%);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 24px;
+}
+
+.data-source-section :deep(.ant-form-item) {
+  width: 400px;
+  max-width: 100%;
+}
+
+.data-source-section :deep(.ant-form-item-control-input-content > *) {
+  width: 100%;
 }
 
 /* 窄屏时两列退化为单列。 */

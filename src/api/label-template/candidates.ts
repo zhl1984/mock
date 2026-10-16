@@ -1,8 +1,10 @@
+import { getAnnotationToolsApi } from "@/api/development-config";
+import { i18n } from "@/locales";
 import { useProjectTypeStore } from "@/stores/project-type";
 import type { LabelTemplateTypeGroup } from "./index";
 import type { TemplateModelLabel, TemplateTool } from "@/types/label-template";
 
-/** 开发 mock 与公共选择器共用全局缓存，不在模板模块再次请求或缓存类型。 */
+/** 模板与公共选择器共用全局缓存，不在模板模块再次请求或缓存类型。 */
 export async function loadTypes(): Promise<void> {
   await useProjectTypeStore().initialize();
 }
@@ -24,26 +26,29 @@ export function getTypes(): LabelTemplateTypeGroup[] {
   }));
 }
 
-/**
- * 工具列表仅保留文档中的矩形框，真实候选及类型关联待后端补充。
- * 未知类型返回空集合，不为异常数据生成可提交工具。
- */
-export function getTools(typeId: string): TemplateTool[] {
-  return getTypes().some((group) =>
-    group.types.some((type) => type.id === typeId),
+/** 工具接口返回系统候选；后端尚未提供 dataTypeId 关联，不猜测类型过滤规则。 */
+export async function getTools(_typeId: string): Promise<TemplateTool[]> {
+  const tools = await getAnnotationToolsApi();
+  if (
+    !Array.isArray(tools) ||
+    tools.some(
+      (tool) =>
+        !tool ||
+        !Number.isSafeInteger(tool.toolId) ||
+        tool.toolId <= 0 ||
+        typeof tool.toolName !== "string",
+    )
   )
-    ? [{ id: "1", name: "矩形框" }]
-    : [];
+    throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+  return tools.map((tool) => ({
+    id: String(tool.toolId),
+    name: tool.toolName,
+  }));
 }
 
-/** 模型候选只用于开发体验，不虚构文档外的请求地址。 */
-export function getModelLabels(typeId: string): TemplateModelLabel[] {
-  return getTools(typeId).length
-    ? [
-        { id: "10001", name: "car" },
-        { id: "10002", name: "person" },
-        { id: "10003", name: "target" },
-        { id: "10004", name: "suv" },
-      ]
-    : [];
+/** 待后端提供模型标签候选契约；平台标签 ID 不能冒充 modelLabelId。 */
+export async function getModelLabels(
+  _typeId: string,
+): Promise<TemplateModelLabel[]> {
+  throw new Error(i18n.global.t("labelTemplate.errors.modelCandidatesPending"));
 }

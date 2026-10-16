@@ -13,6 +13,10 @@ export interface ConnectModelForm {
   supportsIteration: boolean;
 }
 
+export type ConnectModelSubmission = ConnectModelForm & {
+  projectTypeId: number;
+};
+
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive<ConnectModelForm>({
@@ -25,9 +29,13 @@ const form = reactive<ConnectModelForm>({
 });
 
 /** 校验最新设计字段并返回独立表单副本。 */
-async function submit(): Promise<ConnectModelForm> {
+async function submit(): Promise<ConnectModelSubmission> {
   await formRef.value?.validate();
-  return { ...form };
+  // 设计器由表单规则保证必选，此处显式收窄供请求类型使用。
+  if (form.projectTypeId === undefined) {
+    throw new Error(t("modelConfig.connectModal.requiredProjectType"));
+  }
+  return { ...form, projectTypeId: form.projectTypeId };
 }
 defineExpose({ submit });
 </script>
@@ -50,7 +58,7 @@ defineExpose({ submit });
             message: t('modelConfig.connectModal.requiredName'),
           },
         ]"
-        class="cmf-field--short"
+        class="secondary-form-field"
       >
         <a-input
           v-model:value="form.name"
@@ -66,7 +74,7 @@ defineExpose({ submit });
             message: t('modelConfig.connectModal.requiredEndpoint'),
           },
         ]"
-        class="cmf-field--short"
+        class="secondary-form-field--double"
       >
         <a-input
           v-model:value="form.endpoint"
@@ -75,7 +83,7 @@ defineExpose({ submit });
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
-        class="cmf-field--short"
+        class="secondary-form-field--double"
       >
         <a-input-password
           v-model:value="form.apiKey"
@@ -92,17 +100,18 @@ defineExpose({ submit });
             message: t('modelConfig.connectModal.requiredProjectType'),
           },
         ]"
+        class="secondary-form-field--double"
       >
         <DmProjectTypeSelector v-model="form.projectTypeId" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.saltLearning')"
-        class="cmf-field--short"
+        class="secondary-form-field"
         ><a-switch v-model:checked="form.supportsIteration"
       /></a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.modelDescription')"
-        class="cmf-field--short"
+        class="secondary-form-field"
       >
         <a-textarea
           v-model:value="form.purpose"
@@ -120,17 +129,5 @@ defineExpose({ submit });
 }
 .cmf-form {
   width: 100%;
-}
-.cmf-field--short {
-  width: 33.3333%;
-}
-:deep(.ant-form-item-label > label) {
-  color: var(--dm-text);
-  font-weight: 600;
-}
-@media (width <= 640px) {
-  .cmf-field--short {
-    width: 100%;
-  }
 }
 </style>

@@ -7,8 +7,6 @@ import {
   InputNumber,
   Select,
   Switch,
-  Tag,
-  Textarea,
 } from "ant-design-vue";
 import {
   DownOutlined,
@@ -66,6 +64,12 @@ const rows = computed(() =>
   props.properties.map((property) => ({
     property,
     expanded: expandedId.value === property.id,
+    requiredLabel: t(
+      `labelTemplate.editor.property.${property.required ? "yes" : "no"}`,
+    ),
+    multipleLabel: t(
+      `labelTemplate.editor.property.${property.multiple ? "yes" : "no"}`,
+    ),
     status:
       props.errorPropertyId === property.id ? ("error" as const) : undefined,
     numberDefault:
@@ -106,7 +110,7 @@ function handlePatch(id: string, patch: Partial<TemplateProperty>) {
 
 /**
  * 空文本表示未设置默认值，不转换合法的非空内容。
- * 日期与 JSON 默认值使用同一输入边界，具体合法性由保存校验负责。
+ * 日期默认值使用同一输入边界，具体合法性由保存校验负责。
  */
 function handleDefault(id: string, value: unknown) {
   handlePatch(id, {
@@ -137,12 +141,8 @@ function handleBoolean(id: string, value: unknown) {
 }
 
 /** Ant 开关兼容多种值类型，本模板仅接收真实布尔配置。 */
-function handleFlag(
-  id: string,
-  field: "required" | "readonly",
-  value: unknown,
-) {
-  if (typeof value === "boolean") handlePatch(id, { [field]: value });
+function handleRequired(id: string, value: unknown) {
+  if (typeof value === "boolean") handlePatch(id, { required: value });
 }
 
 /** 多选仅属于枚举配置，切换时同步转换默认值形态，不改变其他属性。 */
@@ -162,20 +162,12 @@ function handleType(id: string, value: unknown) {
   if (type && property) handleChange(changePropertyType(property, type));
 }
 
-/**
- * 同级新增在当前行之后插入；标题旁新增追加到末尾，仅展开新增项。
- * 这里始终维护扁平列表，枚举项及数值配置不创建递归子属性。
- */
-function handleAdd(afterId?: string) {
+/** 从表格底部追加属性并展开新项；其他项的配置和只读字段保持不变。 */
+function handleAdd() {
   if (props.disabled) return;
-  const properties = [...props.properties];
-  const index = afterId
-    ? properties.findIndex((item) => item.id === afterId) + 1
-    : properties.length;
   const property = createProperty();
-  properties.splice(index, 0, property);
   expandedId.value = property.id;
-  emit("update:properties", properties);
+  emit("update:properties", [...props.properties, property]);
 }
 
 /**
@@ -225,229 +217,220 @@ watch(
 
 <template>
   <section ref="root" class="property-editor">
-    <div class="items-center flex-wrap gap-8 m-b-12">
+    <div class="items-center flex-wrap gap-8 m-b-16">
       <h3 class="m-0">{{ t("labelTemplate.editor.property.title") }}</h3>
       <span class="pe-description">{{
         t("labelTemplate.editor.property.description")
       }}</span>
-      <Button type="link" :disabled="disabled" @click="handleAdd()">
-        {{ t("labelTemplate.editor.property.add") }}
-      </Button>
     </div>
-    <div
-      v-if="properties.length"
-      class="pe-header pe-row font-xs gap-12 pd-x-12 m-b-8"
-    >
-      <span />
-      <span>{{ t("labelTemplate.editor.property.name") }}</span>
-      <span>{{ t("labelTemplate.editor.property.type") }}</span>
-      <span>{{ t("labelTemplate.editor.property.status") }}</span>
-      <span>{{ t("labelTemplate.editor.property.actions") }}</span>
-    </div>
-    <div
-      v-for="row in rows"
-      :key="row.property.id"
-      :data-property-id="row.property.id"
-      class="pe-item m-b-12"
-    >
-      <div class="pe-row gap-12 pd-12">
-        <Button
-          type="text"
-          :aria-expanded="row.expanded"
-          :aria-label="
-            row.expanded
-              ? t('labelTemplate.editor.property.collapse')
-              : t('labelTemplate.editor.property.expand')
-          "
-          @click="handleToggle(row.property.id)"
-        >
-          <template #icon
-            ><DownOutlined v-if="row.expanded" /><RightOutlined v-else
-          /></template>
-        </Button>
-        <Input
-          :value="row.property.name"
-          :disabled="disabled"
-          :status="row.status"
-          :placeholder="t('labelTemplate.editor.property.namePlaceholder')"
-          :aria-label="t('labelTemplate.editor.property.name')"
-          @update:value="handlePatch(row.property.id, { name: $event })"
-        />
-        <Select
-          :value="row.property.type"
-          :options="typeOptions"
-          :disabled="disabled"
-          :aria-label="t('labelTemplate.editor.property.type')"
-          @update:value="handleType(row.property.id, $event)"
-        />
-        <div>
-          <Tag v-if="row.property.required">
-            {{ t("labelTemplate.editor.property.requiredStatus") }}
-          </Tag>
-        </div>
-        <div class="items-center gap-4">
-          <Button
-            type="text"
-            :disabled="disabled"
-            :title="t('labelTemplate.editor.property.addSibling')"
-            :aria-label="t('labelTemplate.editor.property.addSibling')"
-            @click="handleAdd(row.property.id)"
-          >
-            <template #icon><PlusOutlined /></template>
-          </Button>
-          <Button
-            type="text"
-            danger
-            :disabled="disabled"
-            :title="t('labelTemplate.editor.property.remove')"
-            :aria-label="t('labelTemplate.editor.property.remove')"
-            @click="handleRemove(row.property.id)"
-          >
-            <template #icon><DeleteOutlined /></template>
-          </Button>
-        </div>
-      </div>
-      <!-- v-show 保留控件与输入状态；折叠不是删除配置或恢复默认值。 -->
-      <div v-show="row.expanded" class="pe-config pd-12">
-        <EnumOptionsEditor
-          v-if="row.property.type === 'enum'"
-          :property="row.property"
-          :disabled="disabled"
-          @change="handleChange"
-        />
-        <!-- 类型专属配置重新建立控件，旧类型数据由模型清理。 -->
+    <div class="pe-table">
+      <div class="pe-table-content">
         <div
-          v-else
-          class="pe-fields gap-12"
-          :class="{ 'pe-fields--number': row.property.type === 'number' }"
+          v-if="properties.length"
+          class="pe-header pe-row font-xs gap-16 pd-20"
         >
-          <label class="flex flex-column gap-8">
-            <span class="pe-field-title font-xs">{{
-              t("labelTemplate.editor.property.defaultValue")
-            }}</span>
-            <InputNumber
-              v-if="row.property.type === 'number'"
-              :value="row.numberDefault"
-              class="w-full"
+          <span>{{ t("labelTemplate.editor.property.name") }}</span>
+          <span>{{ t("labelTemplate.editor.property.type") }}</span>
+          <span>{{ t("labelTemplate.editor.property.required") }}</span>
+          <span>{{ t("labelTemplate.editor.property.multiple") }}</span>
+          <span>{{ t("labelTemplate.editor.property.actions") }}</span>
+        </div>
+        <div
+          v-for="row in rows"
+          :key="row.property.id"
+          :data-property-id="row.property.id"
+          class="pe-item"
+        >
+          <div class="pe-row gap-16 pd-20">
+            <Input
+              :value="row.property.name"
               :disabled="disabled"
-              :placeholder="
-                t('labelTemplate.editor.property.defaultPlaceholder')
-              "
-              @update:value="
-                handleNumber(row.property.id, 'defaultValue', $event)
-              "
-            />
-            <DatePicker
-              v-else-if="row.property.type === 'date'"
-              :value="row.textDefault"
-              :disabled="disabled"
-              class="w-full"
-              value-format="YYYY-MM-DD"
-              :placeholder="
-                t('labelTemplate.editor.property.defaultPlaceholder')
-              "
-              @update:value="handleDefault(row.property.id, $event)"
+              :status="row.status"
+              :placeholder="t('labelTemplate.editor.property.namePlaceholder')"
+              :aria-label="t('labelTemplate.editor.property.name')"
+              @update:value="handlePatch(row.property.id, { name: $event })"
             />
             <Select
-              v-else-if="row.property.type === 'boolean'"
-              :value="row.booleanDefault"
+              :value="row.property.type"
+              :options="typeOptions"
               :disabled="disabled"
-              allow-clear
-              :options="booleanOptions"
-              :placeholder="
-                t('labelTemplate.editor.property.defaultPlaceholder')
-              "
-              @update:value="handleBoolean(row.property.id, $event)"
+              :aria-label="t('labelTemplate.editor.property.type')"
+              @update:value="handleType(row.property.id, $event)"
             />
-            <Textarea
-              v-else-if="row.property.type === 'json'"
-              :value="row.textDefault"
-              :disabled="disabled"
-              :rows="3"
-              :placeholder="t('labelTemplate.editor.property.jsonPlaceholder')"
-              @update:value="handleDefault(row.property.id, $event)"
-            />
-            <Input
-              v-else
-              :value="row.textDefault"
-              :disabled="disabled"
-              :placeholder="
-                t('labelTemplate.editor.property.defaultPlaceholder')
-              "
-              @update:value="handleDefault(row.property.id, $event)"
-            />
-          </label>
-          <!-- 数值范围允许暂时不完整，统一在手动保存时校验并定位。 -->
-          <template v-if="row.property.type === 'number'">
-            <label class="flex flex-column gap-8">
-              <span class="pe-field-title font-xs">{{
-                t("labelTemplate.editor.property.min")
-              }}</span>
-              <InputNumber
-                :value="row.numberMin"
+            <label class="items-center gap-8">
+              <Switch
+                :checked="row.property.required"
                 :disabled="disabled"
-                class="w-full"
-                :placeholder="t('labelTemplate.editor.property.min')"
-                @update:value="handleNumber(row.property.id, 'min', $event)"
+                :aria-label="t('labelTemplate.editor.property.required')"
+                @update:checked="handleRequired(row.property.id, $event)"
               />
+              <span>{{ row.requiredLabel }}</span>
             </label>
-            <label class="flex flex-column gap-8">
-              <span class="pe-field-title font-xs">{{
-                t("labelTemplate.editor.property.max")
-              }}</span>
-              <InputNumber
-                :value="row.numberMax"
+            <div>
+              <label
+                v-if="row.property.type === 'enum'"
+                class="items-center gap-8"
+              >
+                <Switch
+                  :checked="row.property.multiple ?? false"
+                  :disabled="disabled"
+                  :aria-label="t('labelTemplate.editor.property.multiple')"
+                  :title="t('labelTemplate.editor.property.multipleHint')"
+                  @update:checked="handleMultiple(row.property.id, $event)"
+                />
+                <span>{{ row.multipleLabel }}</span>
+              </label>
+            </div>
+            <div class="items-center gap-8">
+              <Button
+                type="text"
+                danger
                 :disabled="disabled"
-                class="w-full"
-                :placeholder="t('labelTemplate.editor.property.max')"
-                @update:value="handleNumber(row.property.id, 'max', $event)"
-              />
-            </label>
-            <label class="flex flex-column gap-8">
-              <span class="pe-field-title font-xs">{{
-                t("labelTemplate.editor.property.unit")
-              }}</span>
-              <Input
-                :value="row.property.unit"
-                :disabled="disabled"
-                :placeholder="
-                  t('labelTemplate.editor.property.unitPlaceholder')
+                :title="t('labelTemplate.editor.property.remove')"
+                :aria-label="t('labelTemplate.editor.property.remove')"
+                @click="handleRemove(row.property.id)"
+              >
+                <template #icon><DeleteOutlined /></template>
+              </Button>
+              <Button
+                type="text"
+                :aria-expanded="row.expanded"
+                :aria-label="
+                  row.expanded
+                    ? t('labelTemplate.editor.property.collapse')
+                    : t('labelTemplate.editor.property.expand')
                 "
-                @update:value="handlePatch(row.property.id, { unit: $event })"
-              />
-            </label>
-          </template>
+                @click="handleToggle(row.property.id)"
+              >
+                <template #icon
+                  ><DownOutlined v-if="row.expanded" /><RightOutlined v-else
+                /></template>
+              </Button>
+            </div>
+          </div>
+          <!-- 折叠仅隐藏控件；readonly 与既有 JSON 默认值保留在父草稿中。 -->
+          <div v-show="row.expanded" class="pe-config pd-20">
+            <EnumOptionsEditor
+              v-if="row.property.type === 'enum'"
+              :property="row.property"
+              :disabled="disabled"
+              @change="handleChange"
+            />
+            <p
+              v-else-if="row.property.type === 'json'"
+              class="pe-description m-0"
+            >
+              {{ t("labelTemplate.editor.property.jsonDescription") }}
+            </p>
+            <template v-else>
+              <label class="pe-default items-center gap-12">
+                <span class="pe-field-title font-xs">{{
+                  t("labelTemplate.editor.property.defaultValue")
+                }}</span>
+                <InputNumber
+                  v-if="row.property.type === 'number'"
+                  :value="row.numberDefault"
+                  class="pe-control"
+                  :disabled="disabled"
+                  :placeholder="
+                    t('labelTemplate.editor.property.defaultPlaceholder')
+                  "
+                  @update:value="
+                    handleNumber(row.property.id, 'defaultValue', $event)
+                  "
+                />
+                <DatePicker
+                  v-else-if="row.property.type === 'date'"
+                  :value="row.textDefault"
+                  :disabled="disabled"
+                  class="pe-control"
+                  value-format="YYYY-MM-DD"
+                  :placeholder="
+                    t('labelTemplate.editor.property.defaultPlaceholder')
+                  "
+                  @update:value="handleDefault(row.property.id, $event)"
+                />
+                <Select
+                  v-else-if="row.property.type === 'boolean'"
+                  :value="row.booleanDefault"
+                  :disabled="disabled"
+                  class="pe-control"
+                  allow-clear
+                  :options="booleanOptions"
+                  :placeholder="
+                    t('labelTemplate.editor.property.defaultPlaceholder')
+                  "
+                  @update:value="handleBoolean(row.property.id, $event)"
+                />
+                <Input
+                  v-else
+                  :value="row.textDefault"
+                  :disabled="disabled"
+                  class="pe-control"
+                  :placeholder="
+                    t('labelTemplate.editor.property.defaultPlaceholder')
+                  "
+                  @update:value="handleDefault(row.property.id, $event)"
+                />
+              </label>
+              <!-- 数值约束单独排列，默认值不与范围控件混排。 -->
+              <div
+                v-if="row.property.type === 'number'"
+                class="pe-number-fields gap-16 m-t-16"
+              >
+                <label class="flex flex-column gap-8">
+                  <span class="pe-field-title font-xs">{{
+                    t("labelTemplate.editor.property.min")
+                  }}</span>
+                  <InputNumber
+                    :value="row.numberMin"
+                    :disabled="disabled"
+                    class="w-full"
+                    :placeholder="t('labelTemplate.editor.property.min')"
+                    @update:value="handleNumber(row.property.id, 'min', $event)"
+                  />
+                </label>
+                <label class="flex flex-column gap-8">
+                  <span class="pe-field-title font-xs">{{
+                    t("labelTemplate.editor.property.max")
+                  }}</span>
+                  <InputNumber
+                    :value="row.numberMax"
+                    :disabled="disabled"
+                    class="w-full"
+                    :placeholder="t('labelTemplate.editor.property.max')"
+                    @update:value="handleNumber(row.property.id, 'max', $event)"
+                  />
+                </label>
+                <label class="flex flex-column gap-8">
+                  <span class="pe-field-title font-xs">{{
+                    t("labelTemplate.editor.property.unit")
+                  }}</span>
+                  <Input
+                    :value="row.property.unit"
+                    :disabled="disabled"
+                    :placeholder="
+                      t('labelTemplate.editor.property.unitPlaceholder')
+                    "
+                    @update:value="
+                      handlePatch(row.property.id, { unit: $event })
+                    "
+                  />
+                </label>
+              </div>
+            </template>
+          </div>
         </div>
-        <div class="pe-flags items-center flex-wrap gap-24 pd-t-12 m-t-12">
-          <label class="items-center gap-8">
-            <span>{{ t("labelTemplate.editor.property.readonly") }}</span>
-            <Switch
-              :checked="row.property.readonly"
-              :disabled="disabled"
-              :aria-label="t('labelTemplate.editor.property.readonly')"
-              @update:checked="handleFlag(row.property.id, 'readonly', $event)"
-            />
-          </label>
-          <label class="items-center gap-8">
-            <span>{{ t("labelTemplate.editor.property.required") }}</span>
-            <Switch
-              :checked="row.property.required"
-              :disabled="disabled"
-              :aria-label="t('labelTemplate.editor.property.required')"
-              @update:checked="handleFlag(row.property.id, 'required', $event)"
-            />
-          </label>
-          <label v-if="row.property.type === 'enum'" class="items-center gap-8">
-            <span>{{ t("labelTemplate.editor.property.multiple") }}</span>
-            <Switch
-              :checked="row.property.multiple ?? false"
-              :disabled="disabled"
-              :aria-label="t('labelTemplate.editor.property.multiple')"
-              :title="t('labelTemplate.editor.property.multipleHint')"
-              @update:checked="handleMultiple(row.property.id, $event)"
-            />
-          </label>
-        </div>
+        <Button
+          class="pe-add w-full"
+          type="text"
+          :disabled="disabled"
+          :aria-label="t('labelTemplate.editor.property.add')"
+          @click="handleAdd"
+        >
+          <template #icon><PlusOutlined /></template
+          >{{ t("labelTemplate.editor.property.add") }}
+        </Button>
       </div>
     </div>
   </section>
@@ -460,45 +443,54 @@ watch(
 .pe-description {
   color: var(--dm-text-3);
 }
-/* 字段标题与枚举列头使用同一正文色，深色主题自动适配。 */
 .pe-header,
 .pe-field-title {
   color: var(--dm-text-2);
 }
+.pe-table {
+  overflow-x: auto;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+}
+/* 小窗口在表格内部滚动，保留名称、开关和操作的可用宽度。 */
+.pe-table-content {
+  min-width: 716px;
+}
 .pe-row {
   display: grid;
-  /* 桌面端按原型收敛属性名称和类型输入框，状态列继续占用剩余空间。 */
-  grid-template-columns: 32px minmax(240px, 360px) 164px minmax(60px, 1fr) 72px;
+  grid-template-columns:
+    minmax(160px, 400px) minmax(120px, 240px) minmax(80px, 1fr)
+    minmax(80px, 1fr) 72px;
   align-items: center;
 }
+.pe-header,
 .pe-config {
-  border-top: 1px solid var(--dm-border-2);
   background: var(--dm-fill-4);
 }
-.pe-fields {
-  display: grid;
-  /* 类型配置控件保持原型的紧凑宽度，避免单个输入框铺满详情区。 */
-  grid-template-columns: repeat(auto-fit, minmax(240px, 360px));
-}
-/* 数值配置四等分铺满；提高优先级，窄屏仍保持同一行。 */
-.pe-fields.pe-fields--number {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.pe-flags {
+.pe-config,
+.pe-item {
   border-top: 1px solid var(--dm-border-2);
 }
 .pe-item {
   scroll-margin: 24px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 4px;
-  overflow: hidden;
 }
-@media (max-width: 1200px) {
-  .pe-row {
-    grid-template-columns: 28px minmax(100px, 1fr) 100px 48px 68px;
-  }
-  .pe-fields {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  }
+.pe-field-title {
+  flex-shrink: 0;
+}
+.pe-control {
+  width: 400px;
+  max-width: 100%;
+}
+.pe-default {
+  max-width: 100%;
+}
+.pe-number-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 400px));
+}
+.pe-add {
+  height: 40px;
+  border-top: 1px dashed var(--dm-border-2);
+  border-radius: 0;
 }
 </style>

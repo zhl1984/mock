@@ -1,11 +1,10 @@
-import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   requestLabelTemplateMock,
   resetLabelTemplateContractMock,
   setLabelTemplateMockLocked,
 } from "./contract-mock";
-import { getModelLabels, getTools, getTypes } from "./candidates";
+import { getModelLabels, getTools, getTypes } from "./contract-test-fixtures";
 import { fromTemplateDetailDto, toTemplateSaveDto } from "./codec";
 import type {
   TemplateDetailDto,
@@ -13,11 +12,7 @@ import type {
   TemplateSaveDto,
 } from "./dto";
 
-// 共享类型使用真实候选方法；隔离无关 HTTP 模块及其路由依赖。
-vi.mock("@/api/http", () => ({ default: {}, getHttpResponseMessage: vi.fn() }));
-
 beforeEach(async () => {
-  setActivePinia(createPinia());
   await resetLabelTemplateContractMock();
 });
 

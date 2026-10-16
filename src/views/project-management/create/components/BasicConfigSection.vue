@@ -58,24 +58,30 @@ const sceneTypeOptions = computed(() => [
       <a-form-item :label="t('projectManagement.create.fields.name')" required>
         <a-input
           v-model:value="projectName"
+          size="middle"
           :placeholder="t('projectManagement.create.placeholders.name')"
         />
       </a-form-item>
       <a-form-item :label="t('projectManagement.create.fields.sceneType')">
         <a-select
           v-model:value="sceneType"
+          size="middle"
           :options="sceneTypeOptions"
           :placeholder="t('projectManagement.create.placeholders.sceneType')"
         />
       </a-form-item>
     </div>
-    <a-form-item :label="t('projectManagement.create.fields.projectType')">
+    <a-form-item
+      class="secondary-form-field--double"
+      :label="t('projectManagement.create.fields.projectType')"
+    >
       <!-- 项目类型选择复用公共组件 DmProjectTypeSelector：不传 data 时自动从全局 store 加载缓存候选。 -->
       <DmProjectTypeSelector v-model="selectedProjectType" />
     </a-form-item>
     <a-form-item :label="t('projectManagement.create.fields.dateRange')">
       <a-range-picker
         v-model:value="dateRange"
+        size="middle"
         class="bcs-date-range"
         value-format="YYYY-MM-DD"
       />
@@ -83,6 +89,7 @@ const sceneTypeOptions = computed(() => [
     <a-form-item :label="t('projectManagement.create.fields.description')">
       <a-textarea
         v-model:value="description"
+        size="middle"
         :rows="3"
         :placeholder="t('projectManagement.create.placeholders.description')"
       />
@@ -94,8 +101,23 @@ const sceneTypeOptions = computed(() => [
 /* 基础配置表单：项目名称与场景类型同排两列，其余字段整行展示。 */
 .bcs-row {
   display: grid;
+  width: min(816px, 100%);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 24px;
+}
+
+.basic-config-section :deep(.ant-form-item) {
+  width: 400px;
+  max-width: 100%;
+}
+
+.basic-config-section :deep(.ant-form-item.secondary-form-field--double) {
+  width: 816px;
+  max-width: 100%;
+}
+
+.basic-config-section :deep(.ant-form-item-control-input-content > *) {
+  width: 100%;
 }
 
 /* 起止时间选择器占满整行，与文本框宽度一致。 */

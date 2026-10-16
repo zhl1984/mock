@@ -158,8 +158,8 @@ watch(
 </script>
 
 <template>
-  <section class="member-form-panel">
-    <div class="mfp-scroll">
+  <section class="member-form-panel secondary-form-page">
+    <div class="mfp-scroll secondary-form-body">
       <a-form
         ref="formRef"
         class="mfp-form"
@@ -238,11 +238,16 @@ watch(
       </a-form>
     </div>
 
-    <footer class="mfp-footer">
-      <a-button :loading="submitting" type="primary" @click="handleSubmit">
+    <footer class="mfp-footer secondary-form-footer">
+      <a-button
+        size="middle"
+        :loading="submitting"
+        type="primary"
+        @click="handleSubmit"
+      >
         {{ t(submitTextKey) }}
       </a-button>
-      <a-button :disabled="submitting" @click="handleCancel">
+      <a-button size="middle" :disabled="submitting" @click="handleCancel">
         {{ t("memberManagement.form.cancel") }}
       </a-button>
     </footer>
@@ -265,11 +270,17 @@ watch(
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 24px;
 }
 
 .mfp-form {
-  width: min(66.66%, 720px);
+  width: 100%;
+  max-width: 816px;
+}
+
+.mfp-form :deep(.ant-form-item) {
+  width: 400px;
+  max-width: 100%;
 }
 
 .mfp-form :deep(.ant-form-item) {
@@ -277,14 +288,15 @@ watch(
 }
 
 .mfp-form :deep(.ant-form-item-label > label) {
-  font-weight: 500;
+  color: #1f1f1f;
+  font-weight: 600;
 }
 
 .mfp-footer {
   display: flex;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 20px;
+  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

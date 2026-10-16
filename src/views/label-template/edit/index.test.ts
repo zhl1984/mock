@@ -1,5 +1,6 @@
 import { createApp, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { message } from "ant-design-vue";
 import {
   getLabelTemplateDetailApi,
   getLabelTemplateToolsApi,
@@ -75,6 +76,7 @@ function saveButton(host: HTMLElement) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(message, "error");
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener: vi.fn(),
@@ -91,6 +93,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup.splice(0).forEach((unmount) => unmount());
+  message.destroy();
+  vi.restoreAllMocks();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
@@ -138,9 +142,14 @@ describe("JSON 模式页面交互", () => {
     const host = await mountPage();
     host.querySelector<HTMLInputElement>('input[value="json"]')!.click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain(
-        "$.labels[0].attributes[0].config.defaultValue",
+      expect(message.error).toHaveBeenCalledWith(
+        expect.stringContaining(
+          "$.labels[0].attributes[0].config.defaultValue",
+        ),
       ),
+    );
+    expect(host.textContent).not.toContain(
+      "$.labels[0].attributes[0].config.defaultValue",
     );
     expect(
       host.querySelector<HTMLInputElement>('input[value="edit"]')!.checked,
@@ -176,13 +185,15 @@ describe("JSON 模式页面交互", () => {
     await fillJson(host, "{");
     host.querySelector<HTMLInputElement>('input[value="edit"]')!.click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain("JSON内容格式不正确"),
+      expect(message.error).toHaveBeenCalledWith("JSON内容格式不正确"),
     );
+    expect(host.textContent).not.toContain("JSON内容格式不正确");
     expect(
       host.querySelector<HTMLInputElement>('input[value="json"]')!.checked,
     ).toBe(true);
     saveButton(host).click();
     await nextTick();
+    expect(message.error).toHaveBeenCalledTimes(2);
     expect(saveLabelTemplateApi).not.toHaveBeenCalled();
     expect(host.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe(
       "{",

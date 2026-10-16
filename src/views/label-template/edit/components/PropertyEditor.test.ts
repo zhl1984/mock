@@ -107,9 +107,7 @@ describe("模板属性编辑", () => {
 
   it("新增和错误定位只展开目标属性，删除展开项后全部收起", async () => {
     const { host, properties, errorPropertyId } = mountEditor([property()]);
-    host
-      .querySelector<HTMLButtonElement>('[aria-label="新增同级属性"]')!
-      .click();
+    host.querySelector<HTMLButtonElement>('[aria-label="新增属性"]')!.click();
     await nextTick();
     const addedId = properties.value[1]!.id;
     expect(host.querySelectorAll('[aria-expanded="true"]')).toHaveLength(1);
@@ -195,49 +193,110 @@ describe("模板属性编辑", () => {
       host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked,
     ).toBe(false);
   });
-  it("各类型保留只读配置，必填状态跟随草稿更新并在折叠后继续展示", async () => {
-    const { host, properties } = mountEditor(
-      (["text", "number", "date", "boolean", "enum", "json"] as const).map(
-        (type) => property({ id: type, type }),
-      ),
+  it("各类型隐藏只读配置，编辑名称和必填时保留后端只读值", async () => {
+    const initial = (
+      ["text", "number", "date", "boolean", "enum", "json"] as const
+    ).map((type, index) =>
+      property({ id: type, type, readonly: index % 2 === 0 }),
     );
-    const readonlySwitches = host.querySelectorAll<HTMLButtonElement>(
-      '[aria-label="是否只读"]',
-    );
-    expect(readonlySwitches).toHaveLength(6);
+    const { host, properties } = mountEditor(initial);
+    expect(host.querySelector('[aria-label="是否只读"]')).toBeNull();
     for (const row of host.querySelectorAll("[data-property-id]")) {
-      row
-        .querySelector<HTMLButtonElement>('[aria-label="展开属性配置"]')
-        ?.click();
-      await nextTick();
-      row.querySelector<HTMLButtonElement>('[aria-label="是否只读"]')!.click();
+      await fill(
+        row.querySelector<HTMLInputElement>('input[aria-label="属性名称"]')!,
+        "新名称",
+      );
+      row.querySelector<HTMLButtonElement>('[aria-label="是否必填"]')!.click();
       await nextTick();
     }
-    expect(properties.value.every((item) => item.readonly)).toBe(true);
+    expect(properties.value.every((item) => item.required)).toBe(true);
+    expect(properties.value.map((item) => item.readonly)).toEqual(
+      initial.map((item) => item.readonly),
+    );
+    expect(initial.every((item) => !item.required)).toBe(true);
     const firstRow = host.querySelector('[data-property-id="text"]')!;
-    firstRow
-      .querySelector<HTMLButtonElement>('[aria-label="展开属性配置"]')!
-      .click();
-    await nextTick();
-    firstRow
-      .querySelector<HTMLButtonElement>('[aria-label="是否必填"]')!
-      .click();
-    await nextTick();
-    expect(properties.value[0]!.required).toBe(true);
     firstRow
       .querySelector<HTMLButtonElement>('[aria-label="收起属性配置"]')!
       .click();
     await nextTick();
-    expect(firstRow.querySelector(".ant-tag")?.textContent).toBe("必填");
-    firstRow
-      .querySelector<HTMLButtonElement>('[aria-label="展开属性配置"]')!
-      .click();
+    const required = firstRow.querySelector<HTMLButtonElement>(
+      '[aria-label="是否必填"]',
+    )!;
+    expect(required.getAttribute("aria-checked")).toBe("true");
+    required.click();
     await nextTick();
-    firstRow
-      .querySelector<HTMLButtonElement>('[aria-label="是否必填"]')!
-      .click();
+    expect(properties.value[0]!.required).toBe(false);
+    expect(properties.value[0]!.readonly).toBe(true);
+  });
+
+  it("JSON 属性仅展示说明，其他编辑不会清空后端已有默认值或只读字段", async () => {
+    const { host, properties } = mountEditor([
+      property({
+        type: "json",
+        readonly: true,
+        defaultValue: '{"enabled":true}',
+      }),
+    ]);
+    expect(host.textContent).toContain(
+      "JSON 类型由标注端按结构录入，不设置默认值。",
+    );
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.querySelector('input[placeholder="未设置默认值"]')).toBeNull();
+    await fill(
+      host.querySelector<HTMLInputElement>('input[aria-label="属性名称"]')!,
+      "结构数据",
+    );
+    host.querySelector<HTMLButtonElement>('[aria-label="是否必填"]')!.click();
     await nextTick();
-    expect(firstRow.querySelector(".ant-tag")).toBeNull();
+    expect(properties.value[0]).toMatchObject({
+      name: "结构数据",
+      required: true,
+      readonly: true,
+      defaultValue: '{"enabled":true}',
+    });
+  });
+
+  it("枚举逐行插入不改变原顺序和默认关联，删空后仍能新增", async () => {
+    const { host, properties, disabled } = mountEditor([
+      property({
+        type: "enum",
+        readonly: true,
+        defaultValue: "b",
+        options: ["a", "b"].map((id) => ({
+          id,
+          name: id,
+          value: id,
+          description: "",
+        })),
+      }),
+    ]);
+    host.querySelector<HTMLButtonElement>('[aria-label="添加枚举项"]')!.click();
+    await nextTick();
+    const options = properties.value[0]!.options!;
+    expect(options.map((item) => item.name)).toEqual(["a", "", "b"]);
+    expect(options[1]!.id).not.toBe("a");
+    expect(options[1]!.id).not.toBe("b");
+    expect(properties.value[0]!.defaultValue).toBe("b");
+    expect(properties.value[0]!.readonly).toBe(true);
+    disabled.value = true;
+    await nextTick();
+    host.querySelector<HTMLButtonElement>('[aria-label="添加枚举项"]')!.click();
+    expect(properties.value[0]!.options).toHaveLength(3);
+    disabled.value = false;
+    await nextTick();
+    for (let index = 0; index < 3; index += 1) {
+      host
+        .querySelector<HTMLButtonElement>('[aria-label="删除枚举项"]')!
+        .click();
+      await nextTick();
+    }
+    expect(properties.value[0]!.defaultValue).toBeNull();
+    const add = [...host.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("添加枚举项"),
+    )!;
+    add.click();
+    await nextTick();
+    expect(properties.value[0]!.options).toHaveLength(1);
   });
   it("数值 0 可编辑并在折叠后保留，父级初始对象不被修改，保存禁用时不能新增", async () => {
     const initial = property({
@@ -266,9 +325,7 @@ describe("模板属性编辑", () => {
     expect(input?.value).toBe("0");
     disabled.value = true;
     await nextTick();
-    host
-      .querySelector<HTMLButtonElement>('[aria-label="新增同级属性"]')
-      ?.click();
+    host.querySelector<HTMLButtonElement>('[aria-label="新增属性"]')?.click();
     expect(properties.value).toHaveLength(1);
   });
 

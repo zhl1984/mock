@@ -33,11 +33,11 @@ function handleField(
 }
 
 /**
- * 新增稳定的本地选项 ID，默认项不会因名称或值修改而漂移。
+ * 在当前行后插入稳定的本地选项 ID，空列表从第一行开始；默认项关联不变。
  * 新行留空等待用户填写，不添加尚未确认的唯一性或格式约束。
  * 只发出组件变更事件，模板始终由父编辑器统一手动保存。
  */
-function handleAdd() {
+function handleAdd(afterId?: string) {
   if (props.disabled) return;
   const option: TemplateEnumOption = {
     id: crypto.randomUUID(),
@@ -45,10 +45,12 @@ function handleAdd() {
     value: "",
     description: "",
   };
-  emit("change", {
-    ...props.property,
-    options: [...(props.property.options ?? []), option],
-  });
+  const options = [...(props.property.options ?? [])];
+  const index = afterId
+    ? options.findIndex((item) => item.id === afterId) + 1
+    : options.length;
+  options.splice(index, 0, option);
+  emit("change", { ...props.property, options });
 }
 
 /**
@@ -91,8 +93,8 @@ function handleDefault(id: string) {
 
 <template>
   <div class="enum-options-editor">
-    <div class="items-center m-b-12">
-      <Button size="small" :disabled="disabled" @click="handleAdd">
+    <div v-if="!property.options?.length" class="items-center m-b-12">
+      <Button size="small" :disabled="disabled" @click="handleAdd()">
         <template #icon><PlusOutlined /></template>
         {{ t("labelTemplate.editor.property.enum.add") }}
       </Button>
@@ -100,19 +102,9 @@ function handleDefault(id: string) {
     <!-- 窄窗口允许横向滚动，避免枚举名称/值/说明被压缩到无法编辑。 -->
     <div class="eoe-table">
       <div
-        v-if="property.options?.length"
-        class="eoe-row eoe-heading font-xs gap-12 m-b-8"
-      >
-        <span>{{ t("labelTemplate.editor.property.enum.name") }}</span>
-        <span>{{ t("labelTemplate.editor.property.enum.value") }}</span>
-        <span>{{ t("labelTemplate.editor.property.enum.description") }}</span>
-        <span>{{ t("labelTemplate.editor.property.enum.default") }}</span>
-        <span />
-      </div>
-      <div
         v-for="option in property.options"
         :key="option.id"
-        class="eoe-row gap-12 m-b-8"
+        class="eoe-row gap-16 m-b-8"
       >
         <Input
           :value="option.name"
@@ -153,6 +145,15 @@ function handleDefault(id: string) {
         >
         <Button
           type="text"
+          :disabled="disabled"
+          :aria-label="t('labelTemplate.editor.property.enum.add')"
+          :title="t('labelTemplate.editor.property.enum.add')"
+          @click="handleAdd(option.id)"
+        >
+          <template #icon><PlusOutlined /></template>
+        </Button>
+        <Button
+          type="text"
           danger
           :disabled="disabled"
           :aria-label="t('labelTemplate.editor.property.enum.remove')"
@@ -176,11 +177,13 @@ function handleDefault(id: string) {
 }
 .eoe-row {
   display: grid;
-  /* 枚举名称、值和说明按原型保持约 360px，右侧保留默认项与删除操作。 */
-  grid-template-columns: repeat(3, minmax(240px, 360px)) 80px 32px;
+  /* 三个输入均匀收缩，默认项与逐行插入/删除始终保留操作空间。 */
+  grid-template-columns: repeat(3, minmax(100px, 400px)) 80px 32px 32px;
   align-items: center;
 }
-.eoe-heading {
-  color: var(--dm-text-2);
+/* 默认项保留单行，兼容 Radio 自带外边距和 Checkbox 的文字内边距。 */
+.eoe-row :deep(.ant-radio-wrapper),
+.eoe-row :deep(.ant-checkbox-wrapper) {
+  white-space: nowrap;
 }
 </style>
