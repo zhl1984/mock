@@ -174,7 +174,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 消息协议与安全
 
-布局事件在 `ScenarioMessageManager` 发送前使用已有深拷贝工具生成独立业务数据快照，去除嵌套普通对象、数组中的 Vue 响应式代理，避免 `postMessage` 结构化克隆失败。普通发送和回执请求使用同一处理；消息仍须为可结构化克隆的数据，不允许函数或 DOM 节点。
+布局事件在 `ScenarioMessageManager` 发送前使用已有深拷贝工具生成独立业务数据快照，去除嵌套普通对象、数组中的 Vue 响应式代理，避免 `postMessage` 结构化克隆失败。普通发送和回执请求使用同一处理；消息仍须为可结构化克隆的数据，不允许函数或 DOM 节点。回执请求采用握手确认和业务回执两阶段处理。
 
 开发环境通信日志分两行：第一行显示 `[scenario-iframe] ${sender} postMessage`，消息 type 使用加粗、背景色及圆角标签，targetOrigin 使用同色边框标签；scenario 使用 Ant Design 默认品牌蓝 `#1677ff`，平台身份（包括 label、qc 等）使用默认成功绿 `#52c41a`。第二行输出原始 message 对象。日志样式仅用于控制台，不依赖页面主题或 DOM；生产环境不输出。
 
@@ -188,6 +188,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
   target: "scenario" | "platform" | "label" | "object" | "property" | "qc" | "qc-history",
   type: string,
   receiptId?: string,
+  handshakeId?: string,
   payload?: unknown
 }
 ```
@@ -219,11 +220,11 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 - 未提供 `receiptId` 时为单向消息，返回 `undefined`。
 - 提供 `receiptId` 时通过 `MessageReceiptManager` 创建 Promise。
 
-`request(type, payload, options)` 自动生成 `<type>-<random>` 格式的 `receiptId` 并调用 `post`。场景广播请求由 `post` 根据实际已登记接收方数量自动等待多个同一 `receiptId` 的回执，调用方不传接收方数量；单目标平台请求默认等待一个回执。
+`request(type, payload, options)` 自动生成 `<type>-<random>` 格式的 `receiptId` 和握手标识。接收方必须立即返回 `RECEIPT_HANDSHAKE`，载荷包含 `handshakeId`、`receiptId`、`accepted` 和可选 `reason`；只有 `accepted: true` 才进入业务回执等待。握手默认超时 200ms（不建议低于 100ms），业务回执默认超时 5 分钟，均可由请求选项覆盖。需要回执的请求应在 iframe `load` 且接收方完成 `PlatformMessageClient.init()` 后发送。
 
-回执管理器按 `receiptId` 累计响应，收齐预期接收方后才 resolve。广播请求 resolve 为响应数组，单目标请求 resolve 为单个 payload。消息超时、客户端销毁或没有匹配的目标 iframe 时必须 reject。
+回执管理器按 `receiptId` 累计响应，收齐握手成功目标的业务回执后才 resolve。广播请求中拒绝或握手超时的目标不阻塞其他目标；没有任何目标握手成功时 reject。广播请求 resolve 为响应数组，单目标请求 resolve 为单个 payload。握手超时、业务回执超时、客户端销毁、目标移除或没有匹配目标时必须 reject，迟到和重复消息必须忽略。
 
-`ScenarioMessageClient` 和 `PlatformMessageClient` 继承 `BaseMessageClient`。基类统一维护浏览器消息监听生命周期、回执 ID 生成、回执等待、回执消费和销毁清理；子类只实现不同的消息发送目标、接收来源安全校验和业务消息分发。场景子类创建回执时以实际匹配 iframe 数量作为预期响应数，平台子类保持单窗口单回执。
+`ScenarioMessageClient` 和 `PlatformMessageClient` 继承 `BaseMessageClient`。基类统一维护浏览器消息监听生命周期、握手、两阶段超时、回执等待、回执消费和销毁清理；子类只实现不同的消息发送目标、接收来源安全校验和业务消息分发。两端必须使用兼容的握手协议版本，避免旧客户端不回复握手导致新客户端超时。
 
 ## 数据收集与保存提交
 

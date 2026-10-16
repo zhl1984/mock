@@ -179,6 +179,8 @@ export interface ScenarioMessage<TType extends string, TPayload = unknown> {
   target: ScenarioMessageEndpoint;
   type: TType;
   payload?: TPayload;
+  receiptId?: string;
+  handshakeId?: string;
 }
 
 /** 收集请求发送给所有嵌入的 iframe。 */
