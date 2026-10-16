@@ -201,21 +201,11 @@ watch(
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="24">
-              <a-form-item
-                :label="$t('qualityPlan.form.createDescription')"
-                name="description"
-              >
-                <a-textarea
-                  v-model:value="formModel.description"
-                  :maxlength="200"
-                  :rows="2"
-                  :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
-                />
-              </a-form-item>
-            </a-col>
           </a-row>
 
+          <div class="qpe-workflow-label">
+            {{ $t("qualityPlan.form.qualityConfig") }}
+          </div>
           <div class="qpe-workflow">
             <div class="qpe-workflow-header">
               <span>{{ $t("qualityPlan.form.nodeName") }}</span>
@@ -295,6 +285,19 @@ watch(
               {{ $t("qualityPlan.actions.addWorkflowNode") }}
             </button>
           </div>
+
+          <a-form-item
+            :label="$t('qualityPlan.form.createDescription')"
+            name="description"
+            class="qpe-description-field"
+          >
+            <a-textarea
+              v-model:value="formModel.description"
+              :maxlength="200"
+              :rows="2"
+              :placeholder="$t('qualityPlan.form.descriptionPlaceholder')"
+            />
+          </a-form-item>
 
           <template v-if="false">
             <div class="qpe-heading flex-between gap-12 m-b-12">
@@ -478,14 +481,24 @@ watch(
   overflow-y: auto;
 }
 .qpe-basic-fields {
-  width: min(100%, 460px);
+  width: min(100%, 400px);
 }
 .qpe-workflow {
-  width: min(100%, 940px);
+  width: min(100%, 816px);
   margin-top: 4px;
   overflow: hidden;
   border: 1px solid var(--dm-border);
   border-radius: 6px;
+}
+.qpe-workflow-label {
+  margin: 4px 0 8px;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.qpe-description-field {
+  width: 400px;
+  max-width: 100%;
+  margin-top: 24px;
 }
 .qpe-workflow-header,
 .qpe-workflow-row {

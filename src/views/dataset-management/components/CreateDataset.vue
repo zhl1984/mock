@@ -7,7 +7,7 @@ import {
   ref,
   watch,
 } from "vue";
-import { FolderOpenOutlined } from "@ant-design/icons-vue";
+import { UploadOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance, type UploadFile } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -383,7 +383,7 @@ watch(
             :max-count="1"
           >
             <div class="cdp-upload-select">
-              <FolderOpenOutlined class="cdp-upload-icon" />
+              <UploadOutlined class="cdp-upload-icon" />
               <span>{{ t("datasetManagement.create.upload.select") }}</span>
             </div>
           </a-upload-dragger>
@@ -415,20 +415,25 @@ watch(
           name="description"
           ><a-textarea
             v-model:value="formModel.description"
-            :auto-size="{ minRows: 5, maxRows: 8 }"
             :maxlength="2000"
             :placeholder="
               t('datasetManagement.create.placeholders.description')
             "
+            :rows="2"
             size="middle"
         /></a-form-item>
       </a-form>
     </div>
     <footer class="cdp-footer secondary-form-footer">
-      <a-button type="primary" :loading="submitting" @click="handleSubmit">
+      <a-button
+        type="primary"
+        size="middle"
+        :loading="submitting"
+        @click="handleSubmit"
+      >
         {{ t("datasetManagement.create.actions.submit") }}
       </a-button>
-      <a-button :disabled="submitting" @click="handleCancel">
+      <a-button size="middle" :disabled="submitting" @click="handleCancel">
         {{ t("datasetManagement.create.actions.cancel") }}
       </a-button>
     </footer>
@@ -447,13 +452,24 @@ watch(
 
 .cdp-body {
   box-sizing: border-box;
-  width: min(66.66%, 720px);
+  width: 100%;
   flex: 1;
-  padding: 20px 24px;
+  padding: 20px;
 }
 
 .cdp-body :deep(.ant-form-item) {
+  width: 400px;
+  max-width: 100%;
   margin-bottom: 24px;
+}
+
+.cdp-body :deep(.ant-form-item-control-input-content > *) {
+  width: 100%;
+}
+
+.cdp-body :deep(.ant-form-item-label > label) {
+  color: #1f1f1f;
+  font-weight: 600;
 }
 
 .cdp-body :deep(.ant-form-item:last-child) {
@@ -465,8 +481,8 @@ watch(
   flex: 0 0 auto;
   justify-content: flex-start;
   gap: 8px;
-  padding: 20px 24px;
-  border-top: 1px solid var(--dm-border-2);
+  padding: 16px 20px;
+  border-top: 1px solid #f0f0f0;
 }
 
 .cdp-footer :deep(.ant-btn) {
@@ -482,27 +498,34 @@ watch(
 }
 
 .cdp-upload :deep(.ant-upload-drag) {
-  min-height: 52px;
+  min-height: 120px;
   border-color: var(--dm-border);
   background: var(--dm-fill-4);
 }
 
 .cdp-upload :deep(.ant-upload-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 12px 16px;
 }
 
 .cdp-upload-select {
   display: flex;
+  width: 100%;
+  min-height: 92px;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 8px;
   color: var(--dm-text-2);
   font-weight: 500;
   text-align: left;
 }
 
 .cdp-upload-icon {
-  color: var(--dm-primary);
-  font-size: 20px;
+  color: #595959;
+  font-size: 28px;
 }
 
 @media (width <= 900px) {

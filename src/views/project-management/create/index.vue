@@ -116,19 +116,26 @@ onMounted(() => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 0;
   min-height: 0;
   padding-bottom: 24px;
   overflow-y: auto;
+  background: var(--dm-bg-container);
 }
 
 /* 模块卡片样式与新版项目详情页的总览卡片保持一致。 */
 .pcp-section {
   box-sizing: border-box;
   flex: 0 0 auto;
-  padding: 20px 24px;
-  border-radius: 8px;
+  margin-right: 20px;
+  margin-left: 20px;
+  padding: 20px 4px;
+  border-bottom: 1px solid #f0f0f0;
   background: var(--dm-bg-container);
+}
+
+.pcp-section:last-child {
+  border-bottom: 0;
 }
 
 .pcp-title {
@@ -151,8 +158,30 @@ onMounted(() => {
   flex: 0 0 auto;
   gap: 12px;
   padding: 16px 24px;
-  border-top: 1px solid var(--dm-border);
+  border-top: 1px solid #f0f0f0;
   border-radius: 0 0 8px 8px;
   background: var(--dm-bg-container);
+}
+
+.project-create-page :deep(.ant-form-item) {
+  width: 400px;
+  max-width: 100%;
+}
+
+.project-create-page :deep(.ant-form-item-control-input-content > *) {
+  width: 100%;
+}
+
+.project-create-page :deep(.ant-form-item-label > label) {
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+.project-create-page :deep(.ant-select-selector),
+.project-create-page :deep(.ant-picker),
+.project-create-page :deep(.ant-input-number),
+.project-create-page :deep(.ant-input),
+.project-create-page :deep(.ant-input-affix-wrapper) {
+  min-height: 32px;
 }
 </style>

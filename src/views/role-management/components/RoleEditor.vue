@@ -221,6 +221,7 @@ onMounted(() => void loadEditor());
               :maxlength="500"
               :placeholder="t('roleManagement.editor.placeholders.remark')"
               :rows="3"
+              size="middle"
             />
           </a-form-item>
 
@@ -278,6 +279,7 @@ onMounted(() => void loadEditor());
 
     <footer class="re-footer secondary-form-footer">
       <a-button
+        size="middle"
         :disabled="!permissionsReady"
         :loading="submitting"
         type="primary"
@@ -285,7 +287,7 @@ onMounted(() => void loadEditor());
       >
         {{ t(submitKey) }}
       </a-button>
-      <a-button :disabled="submitting" @click="handleCancel">
+      <a-button size="middle" :disabled="submitting" @click="handleCancel">
         {{ t("roleManagement.editor.actions.cancel") }}
       </a-button>
     </footer>
@@ -317,7 +319,13 @@ onMounted(() => void loadEditor());
 }
 
 .re-form {
-  width: min(66.66%, 720px);
+  width: 100%;
+  max-width: 900px;
+}
+
+.re-form > .re-field {
+  width: 400px;
+  max-width: 100%;
 }
 
 .re-form :deep(.ant-form-item-label > label) {

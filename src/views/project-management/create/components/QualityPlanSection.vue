@@ -72,6 +72,7 @@ onBeforeUnmount(() => {
       >
         <a-select
           :value="planId"
+          size="middle"
           :options="options"
           :loading="isLoading"
           show-search

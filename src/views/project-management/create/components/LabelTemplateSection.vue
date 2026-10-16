@@ -74,6 +74,7 @@ onBeforeUnmount(() => {
       >
         <a-select
           :value="templateId"
+          size="middle"
           :options="options"
           :loading="isLoading"
           show-search

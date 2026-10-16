@@ -284,7 +284,7 @@ export default {
         dicom: "DICOM",
       },
       upload: {
-        select: "选择文件",
+        select: "点击区域或拖拽文件到此处导入",
         hint: "仅选择 1 个文件；系统将在创建后解析文件格式、样本数量、大小和数据结构。",
         extensionsHint: "仅选择 1 个文件；支持 {formats} 格式。",
         extensionsAndSizeHint: "支持 {formats} 格式；单个压缩包不能超过 5 GB。",
@@ -1316,6 +1316,7 @@ export default {
       namePlaceholder: "请输入质量方案名称",
       description: "质量方案描述",
       createDescription: "描述",
+      qualityConfig: "质检配置",
       descriptionPlaceholder: "请输入质量方案描述",
       levelsTitle: "质检层级与顺序",
       levelsDescription:
