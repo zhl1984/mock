@@ -12,16 +12,16 @@ const picker = ref<HTMLInputElement>();
 // 色卡仅是页面选择项，不改变后端已保存的颜色或增加颜色必填限制。
 // 蓝色与新增标签的默认色保持一致，保证新建后能够直接显示勾选。
 const presets = [
-  { name: "red", color: "#f5222d" },
-  { name: "orange", color: "#fa541c" },
-  { name: "gold", color: "#faad14" },
-  { name: "yellow", color: "#fadb14" },
-  { name: "lime", color: "#a0d911" },
-  { name: "green", color: "#52c41a" },
-  { name: "cyan", color: "#13c2c2" },
-  { name: "blue", color: "#1677ff" },
-  { name: "darkBlue", color: "#1d39c4" },
-  { name: "purple", color: "#722ed1" },
+  { name: "darkRed", color: "#c00000" },
+  { name: "red", color: "#ff0000" },
+  { name: "gold", color: "#ffc000" },
+  { name: "yellow", color: "#ffff00" },
+  { name: "lime", color: "#92d050" },
+  { name: "green", color: "#00b050" },
+  { name: "cyan", color: "#00b0f0" },
+  { name: "blue", color: "#0070c0" },
+  { name: "darkBlue", color: "#002060" },
+  { name: "purple", color: "#662af5" },
 ];
 
 // 比较时忽略大小写；不因规范化展示而主动写回草稿。
@@ -45,7 +45,7 @@ const customColor = computed(() =>
 const customStyle = computed(() => ({ backgroundColor: customColor.value }));
 // 原生调色盘只接受六位十六进制；兜底仅用于打开调色盘，不补写业务数据。
 const pickerValue = computed(() =>
-  /^#[0-9a-f]{6}$/i.test(props.value ?? "") ? props.value : "#1677ff",
+  /^#[0-9a-f]{6}$/i.test(props.value ?? "") ? props.value : "#0070c0",
 );
 
 /** 统一阻止保存期间的鼠标、键盘和迟到的调色盘事件修改草稿。 */

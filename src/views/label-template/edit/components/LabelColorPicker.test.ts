@@ -54,13 +54,13 @@ afterEach(() => {
 
 describe("标签颜色选择", () => {
   it("预设色点击回传颜色，默认蓝色和大写回显均正确勾选", async () => {
-    const { host, value } = mountPicker("#1677FF");
+    const { host, value } = mountPicker("#0070C0");
     expect(
       host.querySelector('[aria-label="蓝色"]')?.getAttribute("aria-pressed"),
     ).toBe("true");
     host.querySelector<HTMLButtonElement>('[aria-label="红色"]')!.click();
     await nextTick();
-    expect(value.value).toBe("#f5222d");
+    expect(value.value).toBe("#ff0000");
     expect(host.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
     expect(
       host.querySelector('[aria-label="红色"]')?.getAttribute("aria-pressed"),
@@ -84,7 +84,7 @@ describe("标签颜色选择", () => {
         .querySelector('[aria-label="自定义颜色"]')
         ?.getAttribute("aria-pressed"),
     ).toBe("true");
-    value.value = "#1677ff";
+    value.value = "#0070c0";
     await nextTick();
     expect(host.querySelector('[aria-label="自定义颜色"]')).toBeNull();
     expect(host.textContent).not.toContain("#");
