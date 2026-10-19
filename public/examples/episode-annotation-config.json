@@ -1,0 +1,27 @@
+{
+  "actionNames": [
+    { "value": "LocateProduct", "label": "定位商品" },
+    { "value": "GraspProduct", "label": "抓取商品" },
+    { "value": "LiftProduct", "label": "提起商品" },
+    { "value": "MoveToShelf", "label": "移向货架" },
+    { "value": "AlignHook", "label": "对准挂钩" },
+    { "value": "HangProduct", "label": "挂放商品" },
+    { "value": "Other", "label": "其他" }
+  ],
+  "targetClasses": [
+    "包装商品",
+    "补货篮",
+    "货架陈列区",
+    "货架挂钩",
+    "人手",
+    "其他"
+  ],
+  "frequentActions": [
+    "LocateProduct",
+    "GraspProduct",
+    "LiftProduct",
+    "MoveToShelf",
+    "AlignHook",
+    "HangProduct"
+  ]
+}

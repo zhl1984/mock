@@ -1,11 +1,10 @@
 import {
   pointColor,
-  roundColors,
+  activeSelection,
   candidateColor,
   darkCandidateColor,
 } from "./colors";
 import {
-  centers,
   sampleById,
   samples,
   type Circle,
@@ -14,7 +13,7 @@ import {
 } from "./model";
 import { connectedCircles, unionArcs } from "./geometry";
 import { isCovered } from "./selectors";
-import text from "@/locales/messages/salt";
+import type { DimensionLabel } from "./labels";
 export interface Camera {
   x: number;
   y: number;
@@ -32,8 +31,12 @@ export interface RenderOptions {
   showCircles: boolean;
   showContours: boolean;
   labels: boolean;
+  stopped?: boolean;
+  completed?: boolean;
   reduced: boolean;
   dark: boolean;
+  labelColors?: Map<string, string>;
+  clusterLabels?: DimensionLabel[];
   time: number;
 }
 export interface CoverageLayer {
@@ -83,17 +86,34 @@ export function project(
     scale,
   };
 }
+const completedBitmaps = new WeakMap<CoverageLayer, HTMLCanvasElement>();
+/** 复用覆盖掩膜统一着色，避免半透明圆叠加产生深色斑块。 */
+function completedBitmap(layer: CoverageLayer) {
+  const cached = completedBitmaps.get(layer);
+  if (cached) return cached;
+  const bitmap = document.createElement("canvas");
+  bitmap.width = layer.bitmap.width;
+  bitmap.height = layer.bitmap.height;
+  const ctx = bitmap.getContext("2d")!;
+  ctx.drawImage(layer.bitmap, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#8ec5ff";
+  ctx.fillRect(0, 0, bitmap.width, bitmap.height);
+  completedBitmaps.set(layer, bitmap);
+  return bitmap;
+}
 /** 绘制一份圆并集：位图一次合成避免重叠加深，暴露圆弧包含孔洞边界。 */
 function drawLayer(
   ctx: CanvasRenderingContext2D,
   layer: CoverageLayer,
   alpha: number,
   scale: number,
+  completed = false,
 ) {
-  ctx.globalAlpha = alpha * 0.09;
-  ctx.drawImage(layer.bitmap, -600, -400);
-  ctx.globalAlpha = alpha * 0.9;
-  ctx.strokeStyle = "#32e6c2";
+  ctx.globalAlpha = alpha * (completed ? 0.16 : 0.09);
+  ctx.drawImage(completed ? completedBitmap(layer) : layer.bitmap, -600, -400);
+  ctx.globalAlpha = alpha * (completed ? 0.65 : 0.9);
+  ctx.strokeStyle = completed ? "#8ec5ff" : "#32e6c2";
   ctx.lineWidth = 1 / scale;
   ctx.beginPath();
   layer.arcs.forEach((arc) => {
@@ -126,12 +146,12 @@ export function render(
   ctx.save();
   ctx.translate(origin.x, origin.y);
   ctx.scale(scale, scale);
-  if (o.showContours) {
+  if (o.showContours && !o.stopped) {
     if (transitionLayer) {
       drawLayer(ctx, transitionLayer, 1, scale);
     } else {
       if (o.progress < 1) drawLayer(ctx, oldLayer, 1 - o.progress, scale);
-      drawLayer(ctx, layer, o.progress, scale);
+      drawLayer(ctx, layer, o.progress, scale, o.completed);
     }
   }
   const previous = new Map(
@@ -139,9 +159,11 @@ export function render(
   );
   const next = new Map(o.snapshot.coverageCircles.map((c) => [c.sampleId, c]));
   const allIds = new Set([...previous.keys(), ...next.keys()]);
-  const newIds = new Set(o.snapshot.newlySelectedIds),
+  const newIds = new Set(
+      o.stopped || o.completed ? [] : o.snapshot.newlySelectedIds,
+    ),
     visible = new Set(o.rows.map((s) => s.id));
-  if (o.showCircles)
+  if (o.showCircles && !o.stopped && !o.completed)
     for (const id of allIds) {
       const old = previous.get(id),
         current = next.get(id),
@@ -164,7 +186,7 @@ export function render(
         ctx.fillRect(c.x - 2 / scale, c.y - 2 / scale, 4 / scale, 4 / scale);
       }
     }
-  const annotated = new Set(o.snapshot.annotatedIds);
+  const annotated = new Set(o.stopped ? [] : o.snapshot.annotatedIds);
   // 先画候选，再画历史入选点，避免轮次颜色被后绘制的灰点遮挡。
   const orderedRows = [
     ...o.rows.filter((sample) => !annotated.has(sample.id)),
@@ -173,25 +195,31 @@ export function render(
     ),
   ];
   for (const sample of orderedRows) {
-    ctx.fillStyle = annotated.has(sample.id)
-      ? pointColor(sample, o.snapshot)
-      : o.dark
-        ? darkCandidateColor
-        : candidateColor;
+    const labelTint =
+      o.stopped || (o.completed && annotated.has(sample.id))
+        ? undefined
+        : o.labelColors?.get(sample.id);
+    ctx.fillStyle =
+      labelTint ??
+      (annotated.has(sample.id)
+        ? pointColor(sample, o.snapshot)
+        : o.dark
+          ? darkCandidateColor
+          : candidateColor);
     // 不透明同色重叠不会累积亮度，避免密集点形成光斑。
-    ctx.globalAlpha = annotated.has(sample.id) ? 0.62 : 1;
+    ctx.globalAlpha = 1;
     ctx.beginPath();
     ctx.arc(
       sample.x,
       sample.y,
-      (annotated.has(sample.id) ? 4 : 1.8) / scale,
+      (annotated.has(sample.id) ? (o.completed ? 2.4 : 4) : 1.8) / scale,
       0,
       Math.PI * 2,
     );
     ctx.fill();
-    if (annotated.has(sample.id)) {
-      ctx.strokeStyle = pointColor(sample, o.snapshot);
-      ctx.globalAlpha = 0.62;
+    if (annotated.has(sample.id) && !o.completed) {
+      ctx.strokeStyle = labelTint ?? pointColor(sample, o.snapshot);
+      ctx.globalAlpha = 1;
       ctx.lineWidth = 1 / scale;
       ctx.beginPath();
       ctx.moveTo(sample.x - 3 / scale, sample.y);
@@ -209,7 +237,7 @@ export function render(
     const pulse = o.reduced
       ? 1
       : (Math.sin((o.time / 3600) * Math.PI * 2 + phase) + 1) / 2;
-    ctx.fillStyle = roundColors[o.snapshot.round]!.halo;
+    ctx.fillStyle = activeSelection.halo;
     ctx.globalAlpha = (0.12 + pulse * 0.1) * o.progress;
     ctx.beginPath();
     // 使用世界坐标覆盖半径，光晕峰值与真实圆域一致，并随相机缩放。
@@ -217,11 +245,20 @@ export function render(
     const breathRadius = coverageRadius * (0.72 + pulse * 0.28);
     ctx.arc(sample.x, sample.y, breathRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = roundColors[o.snapshot.round]!.color;
+    ctx.fillStyle = activeSelection.color;
     ctx.globalAlpha = o.progress;
     ctx.beginPath();
     ctx.arc(sample.x, sample.y, 6 / scale, 0, Math.PI * 2);
     ctx.fill();
+    // 加号使用固定屏幕尺寸与白色笔画，缩放时保持清晰居中。
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.4 / scale;
+    ctx.beginPath();
+    ctx.moveTo(sample.x - 2.6 / scale, sample.y);
+    ctx.lineTo(sample.x + 2.6 / scale, sample.y);
+    ctx.moveTo(sample.x, sample.y - 2.6 / scale);
+    ctx.lineTo(sample.x, sample.y + 2.6 / scale);
+    ctx.stroke();
   }
   if (o.activeId) {
     const active = sampleById.get(o.activeId);
@@ -254,15 +291,33 @@ export function render(
   if (o.labels) {
     ctx.font = "12px sans-serif";
     ctx.textAlign = "center";
-    centers.forEach((center, i) => {
-      const p = project(
-        { x: center[0]!, y: center[1]! - 60 },
-        width,
-        height,
-        camera,
-      );
-      ctx.fillStyle = "#64748b";
-      ctx.fillText(text.clusterNames[i]!, p.x, p.y);
-    });
+    ctx.textBaseline = "middle";
+    const placed: { x: number; y: number; width: number }[] = [];
+    for (const label of o.clusterLabels ?? []) {
+      const p = project(label, width, height, camera);
+      const labelWidth = ctx.measureText(label.value).width;
+      // 相近质心的文字在屏幕坐标中上下避让，样本位置保持不变。
+      let y = p.y;
+      for (let step = 0; step < 12; step++) {
+        y =
+          p.y +
+          (step === 0 ? 0 : Math.ceil(step / 2) * 24 * (step % 2 ? -1 : 1));
+        if (
+          !placed.some(
+            (other) =>
+              Math.abs(other.x - p.x) < (other.width + labelWidth) / 2 + 12 &&
+              Math.abs(other.y - y) < 22,
+          )
+        )
+          break;
+      }
+      placed.push({ x: p.x, y, width: labelWidth });
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = o.dark ? "#0d131e" : "#f4f7fb";
+      ctx.strokeText(label.value, p.x, y);
+      ctx.fillStyle = label.color;
+      ctx.fillText(label.value, p.x, y);
+    }
   }
 }

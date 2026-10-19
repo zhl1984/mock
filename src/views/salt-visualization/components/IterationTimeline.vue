@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import text from "@/locales/messages/salt";
-import { roundColors } from "../colors";
+import { snapshots } from "../model";
+import { activeSelection } from "../colors";
 defineProps<{
   target: number;
   reduced?: boolean;
@@ -8,34 +9,35 @@ defineProps<{
 const emit = defineEmits<{
   go: [round: number];
 }>();
-const rounds = [0, 1, 2, 3, 4, 5];
-const roundLabels = [
-  "初始轮",
-  "第一轮",
-  "第二轮",
-  "第三轮",
-  "第四轮",
-  "第五轮",
-];
+const rounds = snapshots.map((snapshot) => snapshot.round);
+const lastRound = snapshots.length - 1;
+const roundLabels = text.roundLabels;
 /** 原生范围控件将拖动吸附至整数快照。 */
 function handleRange(event: Event) {
   emit("go", Number((event.target as HTMLInputElement).value));
 }
 </script>
 <template>
-  <div class="salt-timeline" :class="{ 'st-reduced': reduced }">
+  <div
+    class="salt-timeline"
+    :class="{ 'st-reduced': reduced }"
+    :style="{
+      '--iteration-red': activeSelection.color,
+      '--iteration-halo': activeSelection.halo,
+    }"
+  >
     <div class="st-track">
       <div class="st-line">
-        <span :style="{ width: `${(target / 5) * 100}%` }" />
+        <span :style="{ width: `${(target / lastRound) * 100}%` }" />
         <div
-          v-if="target < 5"
+          v-if="target < lastRound"
           :key="target"
           class="st-training"
           :class="{ 'st-training--static': reduced }"
           aria-hidden="true"
           :style="{
-            left: `${(target / 5) * 100}%`,
-            '--training-color': roundColors[target]!.color,
+            left: `${(target / lastRound) * 100}%`,
+            '--training-color': activeSelection.color,
           }"
         >
           <i />
@@ -45,13 +47,12 @@ function handleRange(event: Event) {
         <button
           v-for="r in rounds"
           :key="r"
-          :style="{ '--round-color': roundColors[r]!.color }"
           :class="{
             'st-node--active': target === r,
             'st-node--past': target > r,
           }"
-          :aria-label="`${roundLabels[r]} ${text.added} ${r ? 20 : 4} ${text.annotated} ${4 + r * 20}`"
-          :title="`${text.added} +${r ? 20 : 4} · ${text.global} ${4 + r * 20}`"
+          :aria-label="`${roundLabels[r]} ${text.added} ${snapshots[r]!.newlySelectedIds.length} ${text.annotated} ${snapshots[r]!.annotatedIds.length}`"
+          :title="`${text.added} +${snapshots[r]!.newlySelectedIds.length} · ${text.global} ${snapshots[r]!.annotatedIds.length}`"
           @click="emit('go', r)"
         >
           <i /><span>{{ roundLabels[r] }}</span>
@@ -61,7 +62,7 @@ function handleRange(event: Event) {
         class="st-range"
         type="range"
         min="0"
-        max="5"
+        :max="lastRound"
         step="1"
         :value="target"
         :aria-label="text.timeline"
@@ -110,9 +111,10 @@ function handleRange(event: Event) {
 }
 /* 训练提示只占当前到下一轮的线段，不参与命中或改变轮次。 */
 .st-training {
+  background: color-mix(in srgb, var(--iteration-red) 24%, transparent);
   position: absolute;
   top: 50%;
-  width: 20%;
+  width: calc(100% / 9);
   height: 3px;
   transform: translateY(-50%);
   pointer-events: none;
@@ -183,13 +185,20 @@ function handleRange(event: Event) {
   flex-shrink: 0;
   border: 3px solid var(--salt-panel);
   border-radius: 50%;
-  background: var(--round-color);
+  background: var(--salt-secondary);
   box-shadow: 0 0 0 1px var(--salt-track);
 }
+.st-nodes .st-node--past i {
+  background: var(--salt-blue);
+}
+.st-nodes .st-node--past {
+  color: var(--salt-blue);
+}
 .st-nodes .st-node--active i {
+  background: var(--iteration-red);
   box-shadow:
-    0 0 0 1px var(--round-color),
-    0 0 8px color-mix(in srgb, var(--round-color) 20%, transparent);
+    0 0 0 1px var(--iteration-red),
+    0 0 8px color-mix(in srgb, var(--iteration-red) 20%, transparent);
 }
 /* 呼吸只缩放独立光晕，节点中心及连线保持对齐。 */
 .st-node--active i::after {
@@ -197,7 +206,7 @@ function handleRange(event: Event) {
   position: absolute;
   inset: -9px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--round-color) 30%, transparent);
+  background: color-mix(in srgb, var(--iteration-halo) 30%, transparent);
   pointer-events: none;
   animation: st-node-breathe 2.4s ease-in-out infinite;
 }
@@ -218,7 +227,7 @@ function handleRange(event: Event) {
   opacity: 0.45;
 }
 .st-nodes .st-node--active {
-  color: var(--round-color);
+  color: var(--iteration-red);
 }
 .st-nodes button > span {
   white-space: nowrap;

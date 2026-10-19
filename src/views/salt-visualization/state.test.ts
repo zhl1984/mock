@@ -2,7 +2,7 @@ import { createApp, defineComponent, h, nextTick, type App } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { message } from "ant-design-vue";
 import { useVisualization, type Visualization } from "./useVisualization";
-import { samples } from "./model";
+import { samples, snapshots } from "./model";
 let app: App, host: HTMLDivElement, state: Visualization;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -38,24 +38,30 @@ afterEach(() => {
 describe("SALT playback and shared state", () => {
   it("commits integer snapshot counts only after the transition, and rolls back", async () => {
     state.goTo(4);
-    expect(state.stats.value.annotated).toBe(4);
+    expect(state.stats.value.annotated).toBe(snapshots[0]!.annotatedIds.length);
     await vi.advanceTimersByTimeAsync(720);
-    expect(state.stats.value.annotated).toBe(84);
+    expect(state.stats.value.annotated).toBe(snapshots[4]!.annotatedIds.length);
     state.goTo(1);
     await vi.advanceTimersByTimeAsync(720);
-    expect(state.stats.value.annotated).toBe(24);
+    expect(state.stats.value.annotated).toBe(snapshots[1]!.annotatedIds.length);
   });
-  it("starts automatically with panels collapsed and loops from R5 to R0", async () => {
+  it("starts automatically and settles into the final completed state", async () => {
     expect(state.playing.value).toBe(true);
     expect(state.samplePanelOpen.value).toBe(false);
     expect(state.chartPanelOpen.value).toBe(false);
     expect(state.contours.value).toBe(true);
     expect(state.circles.value).toBe(true);
     expect(state.labels.value).toBe(true);
-    await vi.advanceTimersByTimeAsync(31000);
-    expect(state.round.value).toBe(5);
+    await vi.advanceTimersByTimeAsync(55000);
+    expect(state.round.value).toBe(9);
     await vi.advanceTimersByTimeAsync(6000);
+    expect(state.round.value).toBe(9);
+    expect(state.completed.value).toBe(true);
+    expect(state.playing.value).toBe(false);
+    state.play();
+    await vi.advanceTimersByTimeAsync(720);
     expect(state.round.value).toBe(0);
+    expect(state.completed.value).toBe(false);
     expect(state.playing.value).toBe(true);
   });
   it("keeps autoplay after filtering and selection without mutating coverage", async () => {
@@ -72,7 +78,7 @@ describe("SALT playback and shared state", () => {
     expect(state.stats.value).toEqual(before);
     state.clearFilters();
     await nextTick();
-    expect(state.stats.value.count).toBe(3000);
+    expect(state.stats.value.count).toBe(10000);
   });
   it("clears excluded selection and prevents zero-result arithmetic errors", async () => {
     state.select(samples[0]!.id);
@@ -101,5 +107,79 @@ describe("SALT playback and shared state", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(state.round.value).toBe(3);
     expect(state.transitioning.value).toBe(false);
+  });
+  it("keeps manual pause through filters, selection, seeking and visibility until play", async () => {
+    state.pause();
+    state.toggleFilter("weather", "晴");
+    state.clearFilters();
+    state.select(samples[0]!.id);
+    state.goTo(2);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(state.playing.value).toBe(false);
+    expect(state.round.value).toBe(2);
+    state.play();
+    await vi.advanceTimersByTimeAsync(6720);
+    expect(state.playing.value).toBe(true);
+    expect(state.round.value).toBe(3);
+  });
+  it("stops pending transitions, returns to initial round and stays stopped", async () => {
+    state.goTo(4);
+    state.stop();
+    expect(state.stopped.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(state.playing.value).toBe(false);
+    expect(state.round.value).toBe(0);
+    expect(state.targetRound.value).toBe(0);
+    state.goTo(3);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(state.round.value).toBe(3);
+    expect(state.playing.value).toBe(false);
+    expect(state.stopped.value).toBe(true);
+    state.play();
+    expect(state.stopped.value).toBe(false);
+  });
+  it("allows a full final breathing interval and cancels completion when seeking away", async () => {
+    state.goTo(9);
+    await vi.advanceTimersByTimeAsync(720);
+    expect(state.completed.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(state.completed.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.completed.value).toBe(true);
+    state.play();
+    state.goTo(9);
+    state.pause();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(state.completed.value).toBe(false);
+    state.goTo(2);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(state.completed.value).toBe(false);
+    expect(state.round.value).toBe(2);
+  });
+  it("resets stopped metrics immediately and restores them only on play", async () => {
+    state.goTo(4);
+    await vi.advanceTimersByTimeAsync(720);
+    const beforePause = { ...state.stats.value };
+    state.pause();
+    expect(state.stats.value).toEqual(beforePause);
+    state.stop();
+    expect(state.round.value).toBe(0);
+    expect(state.stats.value).toEqual({
+      count: 10000,
+      added: 0,
+      annotated: 0,
+      coverage: "0%",
+      covered: 0,
+    });
+    state.toggleFilter("weather", "晴");
+    expect(state.stats.value.added).toBe(0);
+    expect(state.stats.value.annotated).toBe(0);
+    expect(state.stats.value.coverage).toBe("0%");
+    state.clearFilters();
+    state.play();
+    expect(state.stats.value.added).toBe(snapshots[0]!.newlySelectedIds.length);
+    expect(state.stats.value.annotated).toBe(snapshots[0]!.annotatedIds.length);
+    expect(state.stats.value.coverage).not.toBe("0%");
   });
 });

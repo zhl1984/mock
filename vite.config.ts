@@ -36,6 +36,10 @@ export default defineConfig(({ mode }) => {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },
+    // 媒体 Worker 首次创建才加载 mp4box，提前预构建避免导入时触发整页刷新。
+    optimizeDeps: {
+      include: ["mp4box"],
+    },
     build: {
       target: "es2015",
       minify: "terser",

@@ -28,7 +28,7 @@ export const industryScenes: IndustryScene[] = [
     description:
       "面向机器人与 VLA 模型训练，提供视觉、点云、状态、动作及操作轨迹等多模态具身数据生产能力。",
     image: embodiedAiImage,
-    status: "coming-soon",
+    status: "available",
   },
   {
     key: "smart-manufacturing",

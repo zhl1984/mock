@@ -109,6 +109,10 @@ onBeforeUnmount(() => {
           >
             {{ t("sceneDashboard.scenes.comingSoon") }}
           </span>
+          <span v-else class="scene-card-rail__entry font-xs">
+            {{ t("sceneDashboard.actions.enterCapability") }}
+            <ArrowRightOutlined />
+          </span>
         </div>
       </a-card>
     </div>
@@ -254,6 +258,20 @@ onBeforeUnmount(() => {
 }
 .scene-card-rail__overlay:hover .scene-card-rail__text {
   top: 54px;
+}
+.scene-card-rail__entry {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dm-primary);
+  font-weight: 600;
+}
+.scene-card-rail__card:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: 2px;
 }
 .scene-card-rail__status {
   font-size: 12px;

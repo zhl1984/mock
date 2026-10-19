@@ -4602,6 +4602,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"mp4box@npm:2.4.1":
+  version: 2.4.1
+  resolution: "mp4box@npm:2.4.1"
+  checksum: 10c0/9a21d861dc77935547e6594b4d81aa545c7bf162135017c78475f67b5ab987da06eff58693ff47234b0c9b94a7f2c1bb1adb3f1fbbffdac591bec3efe899c24c
+  languageName: node
+  linkType: hard
+
 "ms@npm:^2.1.3":
   version: 2.1.3
   resolution: "ms@npm:2.1.3"
@@ -5416,6 +5423,7 @@ __metadata:
     less: "npm:4.2.2"
     lint-staged: "npm:17.3.0"
     lodash-es: "npm:4.17.21"
+    mp4box: "npm:2.4.1"
     pinia: "npm:2.3.1"
     prettier: "npm:3.5.3"
     terser: "npm:5.39.0"

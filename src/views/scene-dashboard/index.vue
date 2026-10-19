@@ -53,6 +53,16 @@ function handleSceneSelect(scene: SceneDefinition): void {
     );
     return;
   }
+  // 具身智能复用场景看板权限，进入独立工作台路由。
+  if (scene.key === "embodied-ai") {
+    void router.push({ name: "embodied-ai-workspace" });
+    return;
+  }
+  // 自动驾驶使用迁入的原生工作台，其余场景保持既有入口。
+  if (scene.key === "autonomous-driving") {
+    void router.push({ name: "autonomous-driving-overview" });
+    return;
+  }
   void router.push({ name: "scenario-config" });
 }
 </script>

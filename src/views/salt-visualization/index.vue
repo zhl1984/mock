@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { theme, message } from "ant-design-vue";
 import {
+  CaretRightOutlined,
+  PauseOutlined,
+  StopOutlined,
   TableOutlined,
   BarChartOutlined,
   FullscreenOutlined,
@@ -12,8 +15,14 @@ import {
 import text from "@/locales/messages/salt";
 import { getPublicImageUrl } from "@/utils/common";
 const logoSrc = getPublicImageUrl("logo/Logo128.png");
-import { dimensions, type Dimension } from "./model";
-import { candidateColor, darkCandidateColor, roundColors } from "./colors";
+import { samples, dimensions, type Dimension } from "./model";
+import {
+  candidateColor,
+  selectedColor,
+  darkCandidateColor,
+  activeSelection,
+  labelColor,
+} from "./colors";
 import { useVisualization } from "./useVisualization";
 import EmbeddingCanvas from "./components/EmbeddingCanvas.vue";
 import DistributionPanel from "./components/DistributionPanel.vue";
@@ -21,7 +30,7 @@ import SamplePanel from "./components/SamplePanel.vue";
 import LabelLegendFilter from "./components/LabelLegendFilter.vue";
 import SampleDetail from "./components/SampleDetail.vue";
 import IterationTimeline from "./components/IterationTimeline.vue";
-const legendDimension = ref<Dimension | "all">("weather");
+const legendDimension = ref<Dimension | "all">("all");
 // 顺序遵循探索入口要求，不改变底层标签模型或轮次配色。
 const legendOrder: Dimension[] = [
   "weather",
@@ -50,6 +59,9 @@ const {
   round,
   targetRound,
   speed,
+  playing,
+  stopped,
+  completed,
   reduced,
   samplePanelOpen,
   chartPanelOpen,
@@ -67,6 +79,16 @@ const {
   covered,
   stats,
 } = state;
+// 标签着色仅用于当前展示维度的显式选项，与共享筛选统计独立。
+const labelPointColors = computed(() => {
+  const result = new Map<string, string>();
+  const dimension = legendDimension.value;
+  if (dimension === "all" || !filters[dimension].length) return result;
+  for (const sample of filtered.value) {
+    result.set(sample.id, labelColor(dimension, sample[dimension]));
+  }
+  return result;
+});
 const root = ref<HTMLElement>(),
   workspace = ref<HTMLElement>(),
   map = ref<InstanceType<typeof EmbeddingCanvas>>();
@@ -116,6 +138,7 @@ const legend = computed(() => [
     label: "候选点",
     color: darkMode.value ? darkCandidateColor : candidateColor,
   },
+  { label: text.selectedSample, color: selectedColor },
 ]);
 /** 页面全屏失败明确提示，避免显示无响应的按钮。 */
 async function handleFullscreen() {
@@ -152,6 +175,10 @@ onBeforeUnmount(() => {
             <EmbeddingCanvas
               ref="map"
               :rows="filtered"
+              :label-colors="labelPointColors"
+              :stopped="stopped"
+              :completed="completed"
+              :label-dimension="legendDimension"
               :snapshot="snapshot"
               :target="targetRound"
               :active-id="activeId"
@@ -194,6 +221,37 @@ onBeforeUnmount(() => {
                   ></a-tooltip>
 
                   <a-tooltip
+                    :title="
+                      playing ? text.pauseIterations : text.playIterations
+                    "
+                    placement="top"
+                    color="#000"
+                  >
+                    <a-button
+                      :class="{ 'sv-active': playing }"
+                      :aria-label="
+                        playing ? text.pauseIterations : text.playIterations
+                      "
+                      :aria-pressed="playing"
+                      @click="playing ? state.pause() : state.play()"
+                    >
+                      <PauseOutlined v-if="playing" /><CaretRightOutlined
+                        v-else
+                      />
+                    </a-button>
+                  </a-tooltip>
+                  <a-tooltip
+                    :title="text.stopIterations"
+                    placement="top"
+                    color="#000"
+                  >
+                    <a-button
+                      :aria-label="text.stopIterations"
+                      @click="state.stop"
+                      ><StopOutlined
+                    /></a-button>
+                  </a-tooltip>
+                  <a-tooltip
                     :title="fullscreen ? text.exitFullscreen : text.fullscreen"
                     placement="top"
                     color="#000"
@@ -220,8 +278,8 @@ onBeforeUnmount(() => {
                   ><b
                     class="sv-new-ring"
                     :style="{
-                      background: roundColors[round]!.color,
-                      boxShadow: `inset 0 0 0 2px ${roundColors[round]!.halo}`,
+                      background: activeSelection.color,
+                      boxShadow: `inset 0 0 0 2px ${activeSelection.halo}`,
                     }"
                   />{{ text.newSample }}</span
                 >
@@ -259,7 +317,7 @@ onBeforeUnmount(() => {
                   <span>{{ text.added }}</span
                   ><Transition name="sv-number" mode="out-in"
                     ><strong :key="stats.added" data-testid="added-count"
-                      >+{{ stats.added }}</strong
+                      ><span class="font-lg">+</span>{{ stats.added }}</strong
                     ></Transition
                   >
                 </div>
@@ -274,11 +332,22 @@ onBeforeUnmount(() => {
                   >
                 </div>
                 <div>
+                  <span>{{ text.totalSamples }}</span>
+                  <strong data-testid="total-count">{{
+                    samples.length
+                  }}</strong>
+                </div>
+                <div>
                   <span>{{ text.coverage }}</span
                   ><Transition name="sv-number" mode="out-in"
-                    ><strong :key="stats.coverage" data-testid="coverage">{{
-                      stats.coverage
-                    }}</strong></Transition
+                    ><strong :key="stats.coverage" data-testid="coverage"
+                      >{{ stats.coverage.replace("%", "")
+                      }}<span
+                        v-if="stats.coverage.endsWith('%')"
+                        class="font-lg"
+                        >%</span
+                      ></strong
+                    ></Transition
                   >
                 </div>
               </div>
@@ -1057,7 +1126,7 @@ onBeforeUnmount(() => {
   left: auto;
   height: 60px;
   display: grid;
-  grid-template-columns: repeat(4, 100px);
+  grid-template-columns: repeat(4, 100px) max-content;
   gap: 44px;
   width: max-content;
 }
@@ -1087,8 +1156,8 @@ onBeforeUnmount(() => {
   .sv-top-stats {
     top: 148px;
     right: 80px;
-    width: min(532px, calc(100% - 80px));
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(644px, calc(100% - 80px));
+    grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
     gap: 24px;
   }
 }

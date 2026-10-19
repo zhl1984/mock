@@ -24,6 +24,9 @@ export function useVisualization() {
     targetRound = ref(0),
     transitioning = ref(false),
     playing = ref(false),
+    stopped = ref(false),
+    completed = ref(false),
+    autoplayEnabled = ref(true),
     speed = ref(1);
   const reduced = ref(false),
     samplePanelOpen = ref(false),
@@ -58,6 +61,14 @@ export function useVisualization() {
   );
   const stats = computed(() => {
     const ids = new Set(filtered.value.map((s) => s.id));
+    if (stopped.value)
+      return {
+        count: ids.size,
+        added: 0,
+        annotated: 0,
+        coverage: "0%",
+        covered: 0,
+      };
     const count = filtered.value.filter((s) => covered.value.has(s.id)).length;
     return {
       count: ids.size,
@@ -74,14 +85,18 @@ export function useVisualization() {
     transitionTimer: ReturnType<typeof setTimeout> | undefined;
   /** 暂停仅取消下一轮调度，当前已发起的过渡仍提交目标快照。 */
   function pause() {
+    autoplayEnabled.value = false;
     playing.value = false;
     clearTimeout(timer);
   }
   /** 整数轮跳转可打断旧过渡；最终计数只在新过渡完成时提交。 */
   function goTo(value: number, automatic = false) {
-    if (!automatic) startAuto();
+    completed.value = false;
     clearTimeout(transitionTimer);
-    targetRound.value = Math.max(0, Math.min(5, Math.round(value)));
+    targetRound.value = Math.max(
+      0,
+      Math.min(snapshots.length - 1, Math.round(value)),
+    );
     transitioning.value = targetRound.value !== round.value;
     transitionTimer = setTimeout(
       () => {
@@ -90,19 +105,46 @@ export function useVisualization() {
       },
       reduced.value ? 0 : 720,
     );
+    if (!automatic) startAuto();
   }
   /** 自动循环轮次，每轮停留时长受速度控制。 */
   function schedule() {
     clearTimeout(timer);
     if (!playing.value) return;
-    timer = setTimeout(() => {
-      goTo((targetRound.value + 1) % 6, true);
-      schedule();
-    }, 6000 / speed.value);
+    timer = setTimeout(
+      () => {
+        if (targetRound.value === snapshots.length - 1) {
+          completed.value = true;
+          pause();
+          return;
+        }
+        goTo(targetRound.value + 1, true);
+        schedule();
+      },
+      targetRound.value === snapshots.length - 1
+        ? 4000 + (transitioning.value && !reduced.value ? 720 : 0)
+        : 6000 / speed.value,
+    );
   }
   function startAuto() {
-    playing.value = !document.hidden;
+    playing.value =
+      autoplayEnabled.value && !document.hidden && !completed.value;
     schedule();
+  }
+  function play() {
+    if (completed.value) goTo(0, true);
+    stopped.value = false;
+    autoplayEnabled.value = true;
+    startAuto();
+  }
+  function stop() {
+    stopped.value = true;
+    pause();
+    clearTimeout(transitionTimer);
+    completed.value = false;
+    transitioning.value = false;
+    round.value = 0;
+    targetRound.value = 0;
   }
   /** 同维多选切换，共用于浮层和分面条形图。 */
   function toggleFilter(key: Dimension, value: string) {
@@ -149,8 +191,7 @@ export function useVisualization() {
   watch(speed, schedule);
   /** 后台暂停，恢复前台重新计时，不补偿跳轮。 */
   function visibility() {
-    if (document.hidden) pause();
-    else startAuto();
+    startAuto();
   }
   /** Esc关闭查看浮窗与详情。 */
   function keyboard(event: KeyboardEvent) {
@@ -181,6 +222,8 @@ export function useVisualization() {
     targetRound,
     transitioning,
     playing,
+    stopped,
+    completed,
     speed,
     reduced,
     samplePanelOpen,
@@ -203,6 +246,8 @@ export function useVisualization() {
     stats,
     filterCount,
     pause,
+    play,
+    stop,
     goTo,
     toggleFilter,
     clearFilters,

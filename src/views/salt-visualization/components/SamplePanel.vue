@@ -14,7 +14,12 @@ import {
 } from "@ant-design/icons-vue";
 import type { TableColumnsType } from "ant-design-vue";
 import text from "@/locales/messages/salt";
-import { dimensions, type ClipSample, type RoundSnapshot } from "../model";
+import {
+  snapshots,
+  dimensions,
+  type ClipSample,
+  type RoundSnapshot,
+} from "../model";
 const props = defineProps<{
   rows: ClipSample[];
   total: number;
@@ -50,8 +55,10 @@ const added = computed(() => new Set(props.snapshot.newlySelectedIds));
 /** 未到达的选样轮次不提前显示，保证历史快照独立。 */
 function selectionRound(id: string) {
   if (!annotated.value.has(id)) return "—";
-  const index = Number(id.slice(-6)) - 1;
-  return `R${index < 4 ? 0 : Math.floor((index - 4) / 20) + 1}`;
+  const selected = snapshots.find((snapshot) =>
+    snapshot.newlySelectedIds.includes(id),
+  );
+  return selected ? `R${selected.round}` : "—";
 }
 /** 当前轮业务状态与查看态分开。 */
 function status(id: string) {

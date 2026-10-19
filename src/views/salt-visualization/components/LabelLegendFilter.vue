@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { DownOutlined, ReloadOutlined } from "@ant-design/icons-vue";
+import { labelColor } from "../colors";
 import text from "@/locales/messages/salt";
 import type { Dimension, Filters } from "../model";
 import type { facets } from "../selectors";
@@ -43,6 +44,10 @@ const displayOptions = computed(() =>
 const activeDimensions = computed(
   () => Object.values(props.filters).filter((values) => values.length).length,
 );
+// 全部模式没有枚举，回退维度只用于类型安全的配色查找。
+const itemDimension = computed(() =>
+  props.dimension === "all" ? "weather" : props.dimension,
+);
 // 分面计数忽略自身筛选，确保未选项不会因多选而消失。
 const rows = computed(
   () =>
@@ -52,6 +57,7 @@ const rows = computed(
         ...row,
         countLabel: row.count.toLocaleString(),
         selected: selectedValues.value.includes(row.value),
+        style: { "--label-color": labelColor(itemDimension.value, row.value) },
       })) ?? [],
 );
 /** 切换到具体维度直接展开，减少选择维度后的额外点击。 */
@@ -125,6 +131,7 @@ function handleReset() {
           v-for="row in rows"
           :key="row.value"
           class="sll-row"
+          :style="row.style"
           :class="{ 'sll-row--selected': row.selected }"
           :aria-pressed="row.selected"
           @click="handleToggle(row.value)"
@@ -222,7 +229,7 @@ function handleReset() {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--salt-muted);
+  color: var(--label-color);
   text-align: left;
   cursor: pointer;
   font: inherit;
@@ -233,8 +240,8 @@ function handleReset() {
 }
 .sll-row--selected,
 .sll-row--selected:hover {
-  background: var(--salt-active);
-  color: var(--salt-blue);
+  background: var(--label-color);
+  color: #091421;
 }
 .sll-count {
   font-variant-numeric: tabular-nums;

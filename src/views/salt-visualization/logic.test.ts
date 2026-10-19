@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createSamples,
+  createSnapshots,
   dimensions,
   emptyFilters,
   samples,
@@ -19,31 +20,29 @@ function circle(
   return { x, y, radius2D, sampleId };
 }
 describe("SALT deterministic data and snapshots", () => {
-  it("keeps 3000 unique stable IDs and projections across regeneration", () => {
+  it("keeps 10000 unique stable IDs and projections across regeneration", () => {
     const second = createSamples();
-    expect(samples).toHaveLength(3000);
-    expect(new Set(samples.map((s) => s.id)).size).toBe(3000);
+    expect(samples).toHaveLength(10000);
+    expect(new Set(samples.map((s) => s.id)).size).toBe(10000);
     expect(second.map((s) => [s.id, s.x, s.y])).toEqual(
       samples.map((s) => [s.id, s.x, s.y]),
     );
   });
-  it("maps five road categories to five spatial clusters with complete facet totals", () => {
-    const categories = dimensions.find((d) => d.key === "roadType")!.values;
+  it("maps five weather categories to balanced spatial clusters", () => {
+    const categories = dimensions.find((d) => d.key === "weather")!.values;
     expect(categories).toHaveLength(5);
     expect(new Set(samples.map((s) => s.clusterId)).size).toBe(5);
-    expect(new Set(samples.map((s) => s.roadType))).toEqual(
-      new Set(categories),
-    );
-    expect(samples.every((s) => s.roadType === categories[s.clusterId])).toBe(
+    expect(new Set(samples.map((s) => s.weather))).toEqual(new Set(categories));
+    expect(samples.every((s) => s.weather === categories[s.clusterId])).toBe(
       true,
     );
     expect(
       categories.reduce(
         (total, category) =>
-          total + samples.filter((s) => s.roadType === category).length,
+          total + samples.filter((s) => s.weather === category).length,
         0,
       ),
-    ).toBe(3000);
+    ).toBe(10000);
   });
   it("has locally generated varied thumbnails and separates night from weather", () => {
     expect(new Set(samples.slice(0, 24).map((s) => s.thumbnailUrl)).size).toBe(
@@ -59,13 +58,62 @@ describe("SALT deterministic data and snapshots", () => {
     ).toBe(true);
     expect(samples.some((s) => s.weather === "夜间")).toBe(false);
   });
-  it("has cumulative 4/24/44/64/84/104 with no duplicate new IDs", () => {
-    expect(snapshots.map((s) => s.annotatedIds.length)).toEqual([
-      4, 24, 44, 64, 84, 104,
-    ]);
-    expect(new Set(snapshots.flatMap((s) => s.newlySelectedIds)).size).toBe(
-      104,
+  it("adds reproducible varied counts between 80 and 100 without duplicate IDs", () => {
+    expect(snapshots).toHaveLength(10);
+    const counts = snapshots.map((s) => s.newlySelectedIds.length);
+    expect(counts.every((count) => count >= 80 && count <= 100)).toBe(true);
+    expect(new Set(counts).size).toBeGreaterThan(1);
+    expect(createSnapshots(samples).map((s) => s.newlySelectedIds)).toEqual(
+      snapshots.map((s) => s.newlySelectedIds),
     );
+    expect(new Set(snapshots.flatMap((s) => s.newlySelectedIds)).size).toBe(
+      counts.reduce((a, b) => a + b, 0),
+    );
+    snapshots.forEach((snapshot, index) =>
+      expect(snapshot.annotatedIds.length).toBe(
+        counts.slice(0, index + 1).reduce((a, b) => a + b, 0),
+      ),
+    );
+  });
+  it("fills all four quadrants and keeps each weather spatially concentrated", () => {
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        const count = samples.filter(
+          (sample) => sample.x * sx > 0 && sample.y * sy > 0,
+        ).length;
+        expect(count / samples.length).toBeGreaterThan(0.18);
+        expect(count / samples.length).toBeLessThan(0.32);
+      }
+    for (const weather of dimensions[0].values) {
+      const rows = samples.filter((sample) => sample.weather === weather);
+      const x = rows.reduce((sum, sample) => sum + sample.x, 0) / rows.length;
+      const y = rows.reduce((sum, sample) => sum + sample.y, 0) / rows.length;
+      expect(
+        rows.filter((sample) => Math.hypot(sample.x - x, sample.y - y) < 130)
+          .length / rows.length,
+      ).toBeGreaterThan(0.65);
+    }
+  });
+  it("fills the four former gaps with overlapping weather values inside an ellipse", () => {
+    const regions = [
+      samples.filter((s) => Math.abs(s.x) < 55 && s.y < -120),
+      samples.filter((s) => Math.abs(s.x) < 55 && s.y > 120),
+      samples.filter((s) => s.x < -190 && Math.abs(s.y) < 50),
+      samples.filter((s) => s.x > 190 && Math.abs(s.y) < 50),
+    ];
+    for (const rows of regions) {
+      expect(rows.length).toBeGreaterThan(20);
+      expect(new Set(rows.map((s) => s.weather)).size).toBeGreaterThanOrEqual(
+        3,
+      );
+    }
+    expect(samples.every((s) => (s.x / 280) ** 2 + (s.y / 195) ** 2 <= 1)).toBe(
+      true,
+    );
+    const edge = samples.filter(
+      (s) => (s.x / 280) ** 2 + (s.y / 195) ** 2 > 0.95,
+    );
+    expect(edge.length / samples.length).toBeLessThan(0.08);
   });
   it("does not leak future reasons or status on rollback", () => {
     const id = snapshots[4]!.newlySelectedIds[0]!;
@@ -78,6 +126,19 @@ describe("SALT deterministic data and snapshots", () => {
     expect(snapshots[1]!.coverageCircles.some((c) => c.sampleId === id)).toBe(
       false,
     );
+  });
+  it("keeps varied per-sample coverage radii reproducible across regeneration", () => {
+    expect(
+      createSnapshots(samples).map((snapshot) => snapshot.coverageCircles),
+    ).toEqual(snapshots.map((snapshot) => snapshot.coverageCircles));
+    for (const snapshot of snapshots.slice(1)) {
+      const added = new Set(snapshot.newlySelectedIds);
+      const radii = snapshot.coverageCircles
+        .filter((circle) => added.has(circle.sampleId))
+        .map((circle) => circle.radius2D);
+      expect(Math.max(...radii) / Math.min(...radii)).toBeGreaterThan(2);
+      expect(radii.every((radius) => radius > 0 && radius <= 52.5)).toBe(true);
+    }
   });
   it("retains every previous coverage circle and only expands its radius", () => {
     for (let round = 1; round < snapshots.length; round++) {
@@ -97,10 +158,11 @@ describe("SALT deterministic data and snapshots", () => {
       (snapshot) =>
         samples.filter((s) => isCovered(s, snapshot.coverageCircles)).length,
     );
-    expect(counts[0]!).toBeLessThan(samples.length * 0.05);
+    expect(counts[0]!).toBeLessThan(samples.length * 0.2);
     for (let round = 1; round < counts.length; round++)
       expect(counts[round]!).toBeGreaterThan(counts[round - 1]!);
-    expect(counts[5]!).toBeGreaterThan(samples.length * 0.8);
+    expect(counts[9]! / samples.length).toBeGreaterThanOrEqual(0.945);
+    expect(counts[9]! / samples.length).toBeLessThanOrEqual(0.955);
     for (let round = 1; round < snapshots.length; round++) {
       for (const sample of samples) {
         if (isCovered(sample, snapshots[round - 1]!.coverageCircles))
@@ -109,7 +171,7 @@ describe("SALT deterministic data and snapshots", () => {
           );
       }
     }
-    expect(counts.every((count) => count > 0 && count <= 3000)).toBe(true);
+    expect(counts.every((count) => count > 0 && count <= 10000)).toBe(true);
   });
 });
 describe("facets and stable index mapping", () => {
@@ -151,8 +213,8 @@ describe("facets and stable index mapping", () => {
     const f = emptyFilters();
     f.weather = ["雨"];
     const weather = facets(samples, f)[0]!;
-    expect(weather.total).toBe(3000);
-    expect(weather.rows.reduce((sum, r) => sum + r.count, 0)).toBe(3000);
+    expect(weather.total).toBe(10000);
+    expect(weather.rows.reduce((sum, r) => sum + r.count, 0)).toBe(10000);
     expect(facets(samples, f)[1]!.total).toBe(
       samples.filter((s) => s.weather === "雨").length,
     );

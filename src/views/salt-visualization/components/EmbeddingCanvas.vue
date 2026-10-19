@@ -17,6 +17,7 @@ import {
   sampleById,
   snapshots,
   type ClipSample,
+  type Dimension,
   type RoundSnapshot,
 } from "../model";
 import {
@@ -25,9 +26,14 @@ import {
   render,
   type Camera,
 } from "../rendering";
+import { dimensionLabels } from "../labels";
 import { interpolateCoverage } from "../motion";
 const props = defineProps<{
   rows: ClipSample[];
+  labelColors: Map<string, string>;
+  stopped: boolean;
+  completed: boolean;
+  labelDimension: Dimension | "all";
   snapshot: RoundSnapshot;
   target: number;
   activeId: string | null;
@@ -38,6 +44,9 @@ const props = defineProps<{
   reduced: boolean;
   dark: boolean;
 }>();
+const clusterLabels = computed(() =>
+  dimensionLabels(props.rows, props.labelDimension),
+);
 const emit = defineEmits<{ select: [id: string | null] }>();
 const root = ref<HTMLDivElement>(),
   canvas = ref<HTMLCanvasElement>();
@@ -239,6 +248,10 @@ function frame(time: number) {
       labels: props.labels,
       reduced: props.reduced,
       dark: props.dark,
+      labelColors: props.labelColors,
+      stopped: props.stopped,
+      completed: props.completed,
+      clusterLabels: clusterLabels.value,
       time,
     },
     layer(renderTarget),

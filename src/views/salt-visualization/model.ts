@@ -1,5 +1,6 @@
 import text from "@/locales/messages/salt";
 import { thumbnail } from "./thumbnail";
+import { stagedSelection } from "./sampling";
 
 export const dimensions = [
   {
@@ -72,11 +73,11 @@ export interface RoundSnapshot {
 }
 export const palette = ["#719CFF", "#45C8B0", "#C79BFA", "#F0C46D", "#E58FAD"];
 export const centers = [
-  [-190, -80],
-  [-20, -135],
-  [145, -30],
-  [85, 130],
-  [-55, 35],
+  [-180, -110],
+  [180, -110],
+  [180, 110],
+  [-180, 110],
+  [0, 0],
 ];
 /** 固定种子PRNG，仅数据初始化使用，不受筛选、轮次或重绘影响。 */
 export function randomSource(seed: number): () => number {
@@ -97,34 +98,34 @@ export function emptyFilters(): Filters {
     trafficAccident: [],
   };
 }
-/** 五类多峰弯曲分布，局部交叠；种子保证重新加载可复现。 */
+/** 天气局部簇与全域过渡样本构成饱满椭圆；固定种子可复现。 */
 export function createSamples(seed = 20261010): ClipSample[] {
   const rand = randomSource(seed);
   // 独立随机流避免新增标签改变既有样本点位及选样快照。
   const accidentRand = randomSource(seed ^ 0x53414c54);
-  return Array.from({ length: 3000 }, (_, index) => {
+  return Array.from({ length: 10000 }, (_, index) => {
     const cluster = index % 5;
     const center = centers[cluster]!;
-    const branch = Math.floor(rand() * 4);
-    const t = (branch - 1.5) * 40 + (rand() - 0.5) * 70;
-    const angle = rand() * Math.PI * 2;
-    const spread = Math.sqrt(-2 * Math.log(Math.max(0.001, rand())));
-    const along = t + Math.cos(angle) * spread * 27;
-    const across =
-      Math.sin(t / 48 + cluster) * 31 +
-      Math.sin(angle) * spread * (16 + branch * 5);
-    const rotation = [-0.65, 0.35, 1.1, -0.45, 0.75][cluster]!;
-    let x =
-      center[0]! + along * Math.cos(rotation) - across * Math.sin(rotation);
-    let y =
-      center[1]! + along * Math.sin(rotation) + across * Math.cos(rotation);
-    if (index % 61 === 0) {
-      x += (rand() - 0.5) * 130;
-      y += (rand() - 0.5) * 130;
+    // 宽幅局部簇与全域过渡点混合，避免细长分支形成四向空洞。
+    const bridge = rand() < 0.2;
+    let x: number, y: number;
+    if (bridge) {
+      const angle = rand() * Math.PI * 2;
+      const radius = Math.sqrt(rand());
+      x = Math.cos(angle) * radius * 280;
+      y = Math.sin(angle) * radius * 195;
+    } else {
+      // 拒绝采样而非裁切坐标，避免椭圆边缘堆成一圈。
+      do {
+        const angle = rand() * Math.PI * 2;
+        const spread = Math.sqrt(-2 * Math.log(Math.max(0.001, rand())));
+        x = center[0]! + Math.cos(angle) * spread * 78;
+        y = center[1]! + Math.sin(angle) * spread * 62;
+      } while ((x / 280) ** 2 + (y / 195) ** 2 > 1);
     }
-    const weather = dimensions[0].values[Math.floor(rand() * 5)]!;
+    const weather = dimensions[0].values[cluster]!;
     const timeOfDay = dimensions[1].values[Math.floor(rand() * 5)]!;
-    const roadType = dimensions[2].values[cluster]!;
+    const roadType = dimensions[2].values[Math.floor(rand() * 5)]!;
     const lighting =
       timeOfDay === "夜间"
         ? rand() > 0.5
@@ -161,26 +162,44 @@ export function createSamples(seed = 20261010): ClipSample[] {
 }
 /** 每轮生成完整快照；未来理由不写入当前记录，回退无需逆向撤销。 */
 export function createSnapshots(samples: ClipSample[]): RoundSnapshot[] {
-  // 从中心小范围开始，按距离分层取样，逐轮扩展到外围；不改变原始样本顺序。
-  const byDistance = [...samples].sort(
-    (a, b) =>
-      Math.hypot(a.x + 25, a.y) - Math.hypot(b.x + 25, b.y) ||
-      a.id.localeCompare(b.id),
+  const countRandom = randomSource(20261015);
+  const roundCounts = Array.from(
+    { length: 10 },
+    () => 80 + Math.floor(countRandom() * 21),
   );
-  const selectionOrder = Array.from(
-    { length: 104 },
-    (_, index) =>
-      byDistance[
-        index < 4
-          ? index
-          : 4 + Math.floor(((index - 3) / 100) * (samples.length - 5) * 0.94)
-      ]!,
+  const selectionOrder = stagedSelection(
+    samples,
+    roundCounts,
+    randomSource(20261016),
   );
-  return Array.from({ length: 6 }, (_, round) => {
-    const count = 4 + round * 20;
+  // 独立随机流为每个选样点分配固定尺度，重绘和轮次切换不重新抽样。
+  const coverageRandom = randomSource(20261014);
+  const radiusFactors = selectionOrder.map(
+    () => 0.45 + coverageRandom() * 1.05,
+  );
+  // 用全量点到各选样中心的加权最近距离校准Mock末轮覆盖目标。
+  // 95%分位数决定几何半径，页面覆盖率仍按圆域实时计算。
+  const distances = samples
+    .map((sample) => {
+      let nearest = Infinity;
+      selectionOrder.forEach((center, index) => {
+        nearest = Math.min(
+          nearest,
+          Math.hypot(sample.x - center.x, sample.y - center.y) /
+            radiusFactors[index]!,
+        );
+      });
+      return nearest;
+    })
+    .sort((a, b) => a - b);
+  const finalRadius = distances[Math.ceil(samples.length * 0.95) - 1]!;
+  return Array.from({ length: 10 }, (_, round) => {
+    const previousCount = roundCounts
+      .slice(0, round)
+      .reduce((sum, count) => sum + count, 0);
+    const count = previousCount + roundCounts[round]!;
     const chosen = selectionOrder.slice(0, count);
     const annotated = new Set(chosen.map((s) => s.id));
-    const previousCount = round ? count - 20 : 0;
     const records: RoundSnapshot["samples"] = {};
     samples.forEach((sample, index) => {
       records[sample.id] = {
@@ -207,7 +226,10 @@ export function createSnapshots(samples: ClipSample[]): RoundSnapshot[] {
         x: sample.x,
         y: sample.y,
         // 固定中心、半径只增不减，确保累计并集严格包含上一轮。
-        radius2D: ([10, 16, 23, 31, 40, 50][round]! + (index % 3)) * 0.7,
+        radius2D:
+          finalRadius *
+          (0.25 + (0.75 * round) / (roundCounts.length - 1)) *
+          radiusFactors[index]!,
       })),
     };
   });

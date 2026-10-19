@@ -1,7 +1,11 @@
 import salt from "./salt";
+import driving from "./driving";
+import embodiedWorkspace from "./embodied-workspace";
 
 export default {
   salt,
+  driving,
+  embodiedWorkspace,
   app: {
     title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",

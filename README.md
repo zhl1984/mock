@@ -216,3 +216,25 @@ src/
 - [x] 初始化项目
 - [x] 建立基础工程配置
 - [ ] 开发业务模块
+
+## salt-visualization 分支原型交接（2026-10-19）
+
+此分支包含三个本地原型及其依赖：
+
+| 页面                | 访问路径                 | 数据与访问条件                                                   |
+| ------------------- | ------------------------ | ---------------------------------------------------------------- |
+| SALT 自主学习星云图 | `/salt-visualization`    | 无需登录，10000样本、10轮、895选样、约95%二维Mock覆盖            |
+| 场景工作台          | `/scene-dashboard`       | 沿用平台登录与权限；包含自动驾驶工作台及工作流编辑器入口         |
+| 具身智能工作台      | `/embodied-ai/workspace` | 沿用平台登录与权限；本地视频、帧与标注编辑，不向后端提交原型标注 |
+
+```sh
+git switch salt-visualization
+corepack yarn install --immutable
+corepack yarn dev --host 0.0.0.0 --port 5174 --strictPort
+```
+
+本机使用 `http://127.0.0.1:5174` 加上述路径，内网同事将IP替换为服务电脑的实际内网IP。登录页面需要使用团队提供的后端环境配置（`VITE_API_BASE_URL`、`VITE_PROXY_URL`）和有效账号；此次未提交开发者本地 `.env.development` 修改。此分支未合并main，推送不等于部署。
+
+代码位于 `src/views/salt-visualization`、`src/views/scene-dashboard`、`src/views/embodied-ai`；场景关联子页面位于 `src/views/autonomous-driving`。页面目录内 `requirements.md` 记录交互约定，SALT另有 `DEVELOPMENT.md`。媒体处理使用已锁定的 `mp4box@2.4.1`，示例配置在 `public/examples`，演示视频及来源说明在 `public/videos/embodied-ai`。
+
+交付自检：范围ESLint通过，`corepack yarn build`通过（含标准类型检查），相关Vitest测试155项通过、7项跳过。跳过项需要外部 `DEI_MEDIA_FIXTURE_DIR` 媒体夹具；未在本次交付中重新执行完整浏览器端到端测试。构建存在legacy目标覆盖提示。
