@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, Modal, Tag } from "ant-design-vue";
+import { message, Modal, Tag, TypographyText } from "ant-design-vue";
 import {
   CheckCircleFilled,
   ExclamationCircleFilled,
@@ -241,6 +241,17 @@ function formatCount(value: number) {
   return formatThousands(value, 0);
 }
 
+/** 生成名称/ID 列的复制配置：复制原始文本，悬浮与成功提示文案走项目语言包。 */
+function getCopyable(text: string) {
+  return {
+    text,
+    tooltips: [
+      t("projectManagement.actions.copy"),
+      t("projectManagement.actions.copySuccess"),
+    ] as [string, string],
+  };
+}
+
 /** 按当前搜索与分页条件刷新项目列表。 */
 async function loadProjectList() {
   loading.value = true;
@@ -452,7 +463,12 @@ watch(isCreating, (creating, wasCreating) => {
             <a-empty :description="t('components.table.empty')" />
           </template>
           <template #bodyCell="{ column, record }"
-            ><template v-if="column.key === 'projectStatus'">
+            ><template v-if="column.key === 'projectName'">
+              <!-- 名称列：文本后置复制图标，复制原始项目名称。 -->
+              <TypographyText :copyable="getCopyable(record.projectName)">{{
+                record.projectName
+              }}</TypographyText> </template
+            ><template v-else-if="column.key === 'projectStatus'">
               <Tag :class="getProjectStatus(record).className">{{
                 getProjectStatus(record).label
               }}</Tag> </template
@@ -461,9 +477,13 @@ watch(isCreating, (creating, wasCreating) => {
                 :class="getIterationStatus(record.iterationEnabled).className"
                 >{{ getIterationStatus(record.iterationEnabled).label }}</Tag
               > </template
-            ><template v-else-if="column.key === 'projectId'">{{
-              formatCount(record.projectId)
-            }}</template>
+            ><template v-else-if="column.key === 'projectCode'">
+              <!-- ID 列展示千分位数字，复制不含千分位的原始 ID 文本便于直接粘贴。 -->
+              <TypographyText
+                :copyable="getCopyable(String(record.projectCode))"
+                >{{ record.projectCode }}</TypographyText
+              >
+            </template>
             <template v-else-if="column.key === 'dataCount'">
               {{ formatCount(record.dataCount) }}
             </template>
