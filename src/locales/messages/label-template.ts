@@ -43,7 +43,7 @@ export default {
     confirmLabel: "确认标签",
     addGlobalLabel: "新增全局标签",
     modelMatching: "匹配模型标签",
-    modelHint: "开启后，自定义和全局标签均需选择模型对应标签",
+    modelHint: "开启后，可为自定义和全局标签选择模型对应标签",
     matching: {
       currentLabel: "当前标签",
       modelLabel: "模型标签",
@@ -76,8 +76,6 @@ export default {
       name: "请输入模板名称",
       nameTooLong: "模板名称不能超过 50 字",
       labelsRequired: "请至少配置一个标签",
-      mappingRequired:
-        "开启模型匹配后，每个自定义和全局标签均需选择模型对应标签",
       labelName: "请输入标签名称",
       labelNameDuplicate: "自定义和全局标签的名称不能重复",
       propertyNameDuplicate: "同一标签内的属性名称不能重复",

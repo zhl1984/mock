@@ -116,6 +116,23 @@ function expectError(dto: unknown, path: string, kind: string): void {
 }
 
 describe("正式协议 JSON 转换", () => {
+  it.each([undefined, null])(
+    "JSON 未选择模型 ID=%s，往返后保存省略模型字段",
+    (modelLabelId) => {
+      const dto = fixture();
+      const current = fromTemplateDetailDto(dto);
+      dto.labels[1]!.modelLabelId = modelLabelId;
+      // 名称快照可能残留，不能据此提交一个未选择的模型关系。
+      dto.labels[1]!.modelLabelName = "残留名称";
+      const parsed = parseTemplateJson(JSON.stringify(dto), current);
+      const payload = toTemplateSaveDto(parsed);
+      expect(payload.modelMatchEnabled).toBe(1);
+      expect(payload.labels[0]!.modelLabelId).toBe(501);
+      expect(payload.labels[1]).not.toHaveProperty("modelLabelId");
+      expect(payload.labels[1]).not.toHaveProperty("modelLabelName");
+    },
+  );
+
   it("保留非当前类型的动态约束，重复读取不会重建枚举控件标识", () => {
     const dto = fixture();
     dto.labels[0]!.attributes[0]!.config.constraint.min = 0;

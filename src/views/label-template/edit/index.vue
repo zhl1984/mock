@@ -293,7 +293,7 @@ async function handleSave() {
                   >{{ t("labelTemplate.editor.addLabel") }}</a-button
                 >
               </div>
-              <p class="lte-muted m-b-12">
+              <p class="lte-muted font-xs m-b-12">
                 {{
                   t(
                     isGlobal
@@ -367,9 +367,7 @@ async function handleSave() {
                 </div>
               </div>
             </aside>
-            <main
-              class="lte-content secondary-form-body flex-column gap-12 pd-24"
-            >
+            <main class="lte-content flex-column gap-12 pd-20">
               <template v-if="selectedLabel">
                 <section>
                   <h3 class="font-md font-bold m-b-12">
@@ -617,7 +615,7 @@ async function handleSave() {
   background: var(--dm-bg-container);
 }
 .lte-model-content {
-  width: 816px;
+  width: 660px;
   max-width: 100%;
 }
 .lte-json {

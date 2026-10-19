@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe("模型标签对应关系", () => {
-  it("跨模型同名候选按来源展示和搜索，提交标签 ID 与原始名称", async () => {
+  it("候选和已选项仅显示标签名，跨模型同名候选仍按各自 ID 提交", async () => {
     const { host, state } = mountEditor();
     state.candidates = [
       { id: "101", name: "车辆", modelId: "1", modelName: "车辆检测" },
@@ -90,18 +90,24 @@ describe("模型标签对应关系", () => {
     state.mappings = [];
     await nextTick();
     await openSelect(host, 0);
-    expect(option("车辆检测 / 车辆")).toBeDefined();
+    expect(visibleOptions().map((item) => item.textContent)).toEqual([
+      "车辆",
+      "车辆",
+    ]);
     const input = host.querySelector<HTMLInputElement>(
       'input[role="combobox"]',
     )!;
-    input.value = "分割";
+    input.value = "车辆";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    await vi.waitFor(() => expect(visibleOptions()).toHaveLength(1));
-    option("车辆分割 / 车辆").click();
+    await vi.waitFor(() => expect(visibleOptions()).toHaveLength(2));
+    visibleOptions()[1]!.click();
     await nextTick();
     expect(state.mappings).toEqual([
       { labelId: "car", modelLabelId: "201", modelLabelName: "车辆" },
     ]);
+    expect(host.querySelector(".ant-select-selection-item")?.textContent).toBe(
+      "车辆",
+    );
   });
 
   it("失效历史候选按快照回显且不泄漏为其他行候选，允许清除", async () => {
@@ -187,7 +193,7 @@ describe("模型标签对应关系", () => {
     ]);
   });
 
-  it("搜索按模型名称过滤，删标签释放占用，保存态禁止选择", async () => {
+  it("搜索按标签名称过滤，删标签释放占用，保存态禁止选择", async () => {
     const { host, state, changed } = mountEditor();
     state.labels = state.labels.filter((label) => label.id !== "car");
     await nextTick();

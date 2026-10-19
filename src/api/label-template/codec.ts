@@ -440,9 +440,15 @@ function toLabels(
         ...(label.description !== undefined
           ? { description: label.description }
           : {}),
-        modelLabelId:
-          detail || input.modelMatched ? (modelLabelId ?? null) : null,
-        ...(mapping?.modelLabelName !== undefined
+        // 开启匹配但未选择时省略模型字段；关闭保存仍按协议清空关系。
+        ...(detail || !input.modelMatched || modelLabelId !== undefined
+          ? {
+              modelLabelId:
+                detail || input.modelMatched ? (modelLabelId ?? null) : null,
+            }
+          : {}),
+        ...(mapping?.modelLabelName !== undefined &&
+        (detail || !input.modelMatched || modelLabelId !== undefined)
           ? {
               modelLabelName:
                 detail || input.modelMatched ? mapping.modelLabelName : null,
