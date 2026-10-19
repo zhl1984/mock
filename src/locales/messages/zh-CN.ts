@@ -1370,7 +1370,8 @@ export default {
   projectManagement: {
     create: {
       title: "新建项目",
-      // v0.8 六模块分区标题；基础配置/数据来源/标签模版/质检方案完成设计，其余待设计。
+      // v0.8 六模块分区标题；基础配置/数据来源/标签模版/质检方案/模型服务完成设计，
+      // 团队成员临时回接旧版实现待重新设计。
       sections: {
         basic: "基础配置",
         dataSource: "数据来源",
@@ -1379,7 +1380,6 @@ export default {
         members: "团队成员",
         modelService: "模型服务",
       },
-      pendingSection: "该模块待设计",
       fields: {
         name: "项目名称",
         sceneType: "场景类型",
@@ -1390,6 +1390,14 @@ export default {
         batchSize: "每批样本数",
         labelTemplate: "选择标签模版",
         qualityPlan: "选择质检方案",
+        modelPreAnnotation: "模型预标注",
+        saltSelfLearning: "SALT自主学习",
+      },
+      // 模型服务问号图标的悬浮提示文案，说明两项能力开关的开启前提。
+      modelServiceHints: {
+        preAnnotation:
+          "开启模型预标注，标签模版中标签需与模型标签进行关联",
+        saltSelfLearning: "SALT自主学习，需向平台管理员申请授权",
       },
       placeholders: {
         name: "请输入项目名称",
