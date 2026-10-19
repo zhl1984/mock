@@ -77,7 +77,7 @@ describe("model config API adapter", () => {
       apiEndpoint: "https://model.example.com/vehicle",
       apiKey: "",
       apiProtocol: "HTTP_JSON",
-      designerIds: [1],
+      designerIds: [1, 2],
       modelDesc: "车辆识别",
       modelName: "车辆模型",
       selfIterationEnabled: false,
@@ -95,7 +95,7 @@ describe("model config API adapter", () => {
     const input = {
       apiEndpoint: "https://model.example.com/vehicle-v2",
       apiKey: "new-key",
-      designerIds: [2],
+      designerIds: [2, 3],
       modelDesc: "新版车辆识别",
       modelName: "车辆模型 v2",
       selfIterationEnabled: true,

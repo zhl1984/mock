@@ -78,7 +78,7 @@ async function handleConfirm(): Promise<void> {
     await updateModelConfigApi(current.key, {
       apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
-      designerIds: [form.projectTypeId],
+      designerIds: [...form.designerIds],
       modelDesc: form.purpose,
       modelName: form.name,
       selfIterationEnabled: form.supportsIteration,

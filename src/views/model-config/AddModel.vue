@@ -40,7 +40,7 @@ async function handleConfirm(): Promise<void> {
       apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
       apiProtocol: "HTTP_JSON",
-      designerIds: [form.projectTypeId],
+      designerIds: [...form.designerIds],
       modelDesc: form.purpose,
       modelName: form.name,
       selfIterationEnabled: form.supportsIteration,

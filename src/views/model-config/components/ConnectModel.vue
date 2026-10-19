@@ -6,24 +6,22 @@ import DmProjectTypeSelector from "@/components/ProjectTypeSelector/index.vue";
 
 export interface ConnectModelForm {
   apiKey: string;
+  designerIds: number[];
   endpoint: string;
   name: string;
-  projectTypeId?: number;
   purpose: string;
   supportsIteration: boolean;
 }
 
-export type ConnectModelSubmission = ConnectModelForm & {
-  projectTypeId: number;
-};
+export type ConnectModelSubmission = ConnectModelForm;
 
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive<ConnectModelForm>({
   apiKey: "",
+  designerIds: [],
   endpoint: "",
   name: "",
-  projectTypeId: undefined,
   purpose: "",
   supportsIteration: false,
 });
@@ -31,18 +29,13 @@ const form = reactive<ConnectModelForm>({
 /** 校验最新设计字段并返回独立表单副本。 */
 async function submit(): Promise<ConnectModelSubmission> {
   await formRef.value?.validate();
-  // 设计器由表单规则保证必选，此处显式收窄供请求类型使用。
-  if (form.projectTypeId === undefined) {
+  // 设计器为业务必选项，显式拦截空数组以避免提交无关联模型。
+  if (form.designerIds.length === 0) {
     throw new Error(t("modelConfig.connectModal.requiredProjectType"));
   }
-  return { ...form, projectTypeId: form.projectTypeId };
+  return { ...form, designerIds: [...form.designerIds] };
 }
 defineExpose({ submit });
-
-/** 选择器单选模式收敛选中值；公共组件多选集合不应出现，出现时按未选择处理。 */
-function handleProjectTypeSelect(value: number | number[]): void {
-  form.projectTypeId = typeof value === "number" ? value : undefined;
-}
 </script>
 
 <template>
@@ -98,7 +91,7 @@ function handleProjectTypeSelect(value: number | number[]): void {
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.projectType')"
-        name="projectTypeId"
+        name="designerIds"
         :rules="[
           {
             required: true,
@@ -107,10 +100,7 @@ function handleProjectTypeSelect(value: number | number[]): void {
         ]"
         class="secondary-form-field--double"
       >
-        <DmProjectTypeSelector
-          :model-value="form.projectTypeId"
-          @update:model-value="handleProjectTypeSelect"
-        />
+        <DmProjectTypeSelector v-model="form.designerIds" multiple />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.saltLearning')"

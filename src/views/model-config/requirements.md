@@ -3,8 +3,8 @@
 ## 弹窗视觉与交互
 
 - 新增、修改和查看模型页面按最新设计稿展示模型名称、API 地址、API 密钥、关联设计器、SALT 自学习和描述；不再展示协议类型及模型输出标签编辑区。
-- 关联设计器必须复用 `src/components/ProjectTypeSelector/index.vue`，通过 `v-model` 维护单选设计器 ID，不复制类型页签或卡片实现。
-- 新增和修改接口按 v0.8 契约使用 `designerIds` 提交设计器 ID 数组，详情响应使用同名字段回显；当前界面保持单选，并在 API 边界转换为单元素数组。
+- 关联设计器必须复用 `src/components/ProjectTypeSelector/index.vue` 的多选模式，通过 `v-model` 维护设计器 ID 数组，不复制类型页签或卡片实现。
+- 新增和修改接口按 v0.8 契约使用 `designerIds` 提交完整的设计器 ID 数组，详情响应使用同名字段完整回显。
 - 关联设计器为必选；修改和查看详情未返回有效 `designerIds` 时保持未选中，不使用其他字段猜测。
 - 新增、修改和查看使用统一二级页结构，路由保留主布局默认 `24px` 外部间距，白色容器铺满间距以内的可用区域并使用 `8px` 圆角；正文与 Footer 左侧均为 `24px`，主操作按钮与表单左边缘对齐。
 - 模型名称和描述使用全局标准单列 `secondary-form-field`（`400px`）；API 地址和 API 密钥使用标准双列 `secondary-form-field--double`（`816px`）；窄屏下均收缩为 `100%`。

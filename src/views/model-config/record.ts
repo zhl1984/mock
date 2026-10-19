@@ -29,6 +29,9 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
         ? "-"
         : String(model.averageConfidence ?? model.accuracy),
     description: model.modelDesc ?? "-",
+    designerIds: (model.designerIds ?? []).filter(
+      (id) => Number.isSafeInteger(id) && id > 0,
+    ),
     endpoint: model.apiEndpoint,
     key: model.modelId,
     labels: model.labels.map((label) => ({
@@ -39,9 +42,6 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     name: model.modelName,
     protocol:
       model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
-    projectTypeId: model.designerIds?.find(
-      (id) => Number.isSafeInteger(id) && id > 0,
-    ),
     selfIterationEnabled: model.selfIterationEnabled,
     status: model.selfIterationEnabled ? "ready" : "notReady",
     updatedAt: formatModelAccessTime(model.createdAt),

@@ -8,16 +8,14 @@ import type { ModelRecord } from "@/views/model-config/types";
 
 export interface EditModelForm {
   apiKey: string;
+  designerIds: number[];
   endpoint: string;
   name: string;
-  projectTypeId?: number;
   purpose: string;
   supportsIteration: boolean;
 }
 
-export type EditModelSubmission = EditModelForm & {
-  projectTypeId: number;
-};
+export type EditModelSubmission = EditModelForm;
 
 const props = defineProps<{
   model: ModelRecord | null;
@@ -27,9 +25,9 @@ const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive<EditModelForm>({
   apiKey: "",
+  designerIds: [],
   endpoint: "",
   name: "",
-  projectTypeId: undefined,
   purpose: "",
   supportsIteration: false,
 });
@@ -38,9 +36,9 @@ const form = reactive<EditModelForm>({
 function applyModel(model: ModelRecord): void {
   Object.assign(form, {
     apiKey: model.apiKey,
+    designerIds: [...model.designerIds],
     endpoint: model.endpoint,
     name: model.name,
-    projectTypeId: model.projectTypeId,
     purpose: model.description === "-" ? "" : model.description,
     supportsIteration: model.selfIterationEnabled,
   });
@@ -55,18 +53,14 @@ watch(
   { immediate: true },
 );
 
-/** 选择器单选模式收敛选中值；公共组件多选集合不应出现，出现时按未选择处理。 */
-function handleProjectTypeSelect(value: number | number[]): void {
-  form.projectTypeId = typeof value === "number" ? value : undefined;
-}
-
 /** 修改模式校验关联设计器后返回独立表单副本。 */
 async function submit(): Promise<EditModelSubmission> {
   await formRef.value?.validate();
-  if (form.projectTypeId === undefined) {
+  // 设计器为业务必选项，显式拦截空数组以避免覆盖已有关系。
+  if (form.designerIds.length === 0) {
     throw new Error(t("modelConfig.connectModal.requiredProjectType"));
   }
-  return { ...form, projectTypeId: form.projectTypeId };
+  return { ...form, designerIds: [...form.designerIds] };
 }
 
 defineExpose({ submit });
@@ -128,7 +122,7 @@ defineExpose({ submit });
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.projectType')"
-        name="projectTypeId"
+        name="designerIds"
         :rules="
           props.readonly
             ? []
@@ -145,10 +139,7 @@ defineExpose({ submit });
           class="emf-designer"
           :class="{ 'emf-designer--readonly': props.readonly }"
         >
-          <DmProjectTypeSelector
-            :model-value="form.projectTypeId"
-            @update:model-value="handleProjectTypeSelect"
-          />
+          <DmProjectTypeSelector v-model="form.designerIds" multiple />
         </div>
       </a-form-item>
       <a-form-item
