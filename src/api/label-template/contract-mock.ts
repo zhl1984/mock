@@ -217,10 +217,11 @@ function validSave(value: unknown, typeId: number): value is TemplateSaveDto {
       !toolIds.has(label.annotationToolId)
     )
       return false;
-    // 全局与自定义共同判重；开启匹配时每个标签都必须有合法模型 ID。
+    // 全局与自定义共同判重；开启匹配时仅校验已选择的模型 ID。
     names.add(label.labelName.trim());
     if (
       value.modelMatchEnabled === 1 &&
+      label.modelLabelId != null &&
       (!isId(label.modelLabelId) || !modelIds.has(label.modelLabelId))
     )
       return false;

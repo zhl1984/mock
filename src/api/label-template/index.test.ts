@@ -671,16 +671,50 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect(raw).toEqual(original);
   });
 
-  it("仅自定义工具必填，全局无工具可保存，全部模型关系校验且失败不生成版本", async () => {
+  it.each([
+    { selected: [] },
+    { selected: [0] },
+    { selected: [1] },
+    { selected: [0, 1] },
+  ])(
+    "开启匹配允许选择关系 $selected，未选标签不传模型字段",
+    async ({ selected }) => {
+      const { api, request } = await setup();
+      const detail = await api.getLabelTemplateDetailApi("1");
+      const mappings = detail.mappings.filter((_, index) =>
+        selected.includes(index),
+      );
+      const saved = await api.saveLabelTemplateApi(detail.id, {
+        ...detail,
+        mappings,
+      });
+      const payload = request.mock.calls.find(
+        ([input]) => input.method === "PUT",
+      )![0].data as TemplateSaveDto;
+      expect(payload.modelMatchEnabled).toBe(1);
+      for (const [index, label] of payload.labels.entries()) {
+        const mapping = detail.mappings[index]!;
+        if (selected.includes(index)) {
+          expect(label).toMatchObject({
+            modelLabelId: Number(mapping.modelLabelId),
+            modelLabelName: mapping.modelLabelName,
+          });
+        } else {
+          expect(label).not.toHaveProperty("modelLabelId");
+          expect(label).not.toHaveProperty("modelLabelName");
+        }
+      }
+      expect(saved.versionId).toBe(2);
+      expect(saved.modelMatched).toBe(true);
+      expect(saved.mappings.map((mapping) => mapping.modelLabelId)).toEqual(
+        mappings.map((mapping) => mapping.modelLabelId),
+      );
+    },
+  );
+
+  it("仅自定义工具必填，全局无工具可保存，失败不生成版本，关闭保存清空映射", async () => {
     const { api } = await setup();
     const detail = await api.getLabelTemplateDetailApi("1");
-    const missingGlobalMapping = {
-      ...detail,
-      mappings: detail.mappings.slice(0, 1),
-    };
-    await expect(
-      api.saveLabelTemplateApi(detail.id, missingGlobalMapping),
-    ).rejects.toThrow("配置不合法");
     const withoutNormalTool = {
       ...detail,
       labels: detail.labels.map((label) => ({

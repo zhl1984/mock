@@ -258,8 +258,7 @@ export function useTemplateEditor() {
       if (issue.value.labelId) {
         const group = issue.value.global ? "globalLabels" : "labels";
         selectedIds.value[group] = issue.value.labelId;
-        activeTab.value =
-          issue.value.field === "modelMapping" ? "models" : group;
+        activeTab.value = group;
       }
       return false;
     }

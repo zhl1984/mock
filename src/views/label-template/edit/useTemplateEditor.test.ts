@@ -362,7 +362,7 @@ describe("模板统一草稿与手动保存", () => {
     expect(state.issue.value?.messageKey).toContain("labelNameDuplicate");
     expect(saveApi).not.toHaveBeenCalled();
   });
-  it("复制时避开另一分组的同名副本，模型缺失定位到模型标签页", async () => {
+  it("复制时避开另一分组的同名副本，副本未匹配模型也可保存", async () => {
     const state = mountEditor();
     await state.load("1");
     const baseName = `车辆labelTemplate.copySuffix`;
@@ -370,10 +370,13 @@ describe("模板统一草稿与手动保存", () => {
     state.duplicateLabel("101");
     expect(state.selectedLabel.value!.name).toBe(`${baseName}2`);
     const copiedId = state.selectedLabel.value!.id;
-    expect(await state.save()).toBe(false);
-    expect(state.activeTab.value).toBe("models");
-    expect(state.issue.value?.labelId).toBe(copiedId);
-    expect(saveApi).not.toHaveBeenCalled();
+    expect(await state.save()).toBe(true);
+    expect(saveApi).toHaveBeenCalledOnce();
+    expect(
+      saveApi.mock.calls[0]![1].mappings.some(
+        (mapping) => mapping.labelId === copiedId,
+      ),
+    ).toBe(false);
   });
   it("保存两组有效映射，重进恢复关系并过滤已删除标签", async () => {
     const state = mountEditor();
@@ -424,7 +427,7 @@ describe("模板统一草稿与手动保存", () => {
     expect(state.modelLabels.value).toEqual([]);
     expect(state.modelLoading.value).toBe(false);
   });
-  it("关闭未保存可恢复关系，关闭保存后清空，再开启需要重新匹配", async () => {
+  it("关闭未保存可恢复关系，关闭保存后清空，再开启允许不匹配保存", async () => {
     const state = mountEditor();
     await state.load("1");
     state.draft.value!.modelMatched = false;
@@ -439,9 +442,11 @@ describe("模板统一草稿与手动保存", () => {
     expect(saveApi.mock.calls[0]![1].mappings).toEqual([]);
     expect(state.draft.value!.mappings).toEqual([]);
     state.draft.value!.modelMatched = true;
-    expect(await state.save()).toBe(false);
-    expect(state.activeTab.value).toBe("models");
-    expect(state.issue.value?.field).toBe("modelMapping");
+    expect(await state.save()).toBe(true);
+    expect(saveApi.mock.calls[1]![1]).toMatchObject({
+      modelMatched: true,
+      mappings: [],
+    });
   });
   it("切换标签保留修改，取消重进恢复已保存内容且不调用保存", async () => {
     const state = mountEditor();

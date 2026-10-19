@@ -219,7 +219,7 @@ watch(
   <section ref="root" class="property-editor">
     <div class="items-center flex-wrap gap-8 m-b-16">
       <h3 class="m-0">{{ t("labelTemplate.editor.property.title") }}</h3>
-      <span class="pe-description">{{
+      <span class="pe-description font-xs">{{
         t("labelTemplate.editor.property.description")
       }}</span>
     </div>
@@ -227,7 +227,7 @@ watch(
       <div class="pe-table-content">
         <div
           v-if="properties.length"
-          class="pe-header pe-row font-xs gap-16 pd-20"
+          class="pe-header pe-row font-base font-bold gap-16 pd-y-12 pd-x-20"
         >
           <span>{{ t("labelTemplate.editor.property.name") }}</span>
           <span>{{ t("labelTemplate.editor.property.type") }}</span>
@@ -443,7 +443,9 @@ watch(
 .pe-description {
   color: var(--dm-text-3);
 }
-.pe-header,
+.pe-header {
+  color: var(--dm-text);
+}
 .pe-field-title {
   color: var(--dm-text-2);
 }

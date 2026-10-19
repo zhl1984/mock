@@ -14,7 +14,7 @@ const datasetStore = useDatasetStore();
 
 // 数据来源表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
 const datasetId = ref<number>();
-const batchSize = ref<number>(DEFAULT_BATCH_SIZE);
+const batchSize = ref<number | undefined>(DEFAULT_BATCH_SIZE);
 
 // 数据集加载失败标记：仅控制本模块内的错误提示与重试入口。
 const datasetError = ref(false);

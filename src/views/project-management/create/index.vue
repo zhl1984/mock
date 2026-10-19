@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import { computed, inject, onMounted } from "vue";
+import { inject, onMounted, reactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import ProjectMemberStep from "../components/ProjectMemberStep.vue";
+import { createEmptyProjectDraft } from "../utils";
 import BasicConfigSection from "./components/BasicConfigSection.vue";
 import DataSourceSection from "./components/DataSourceSection.vue";
 import LabelTemplateSection from "./components/LabelTemplateSection.vue";
+import ModelServiceSection from "./components/ModelServiceSection.vue";
 import QualityPlanSection from "./components/QualityPlanSection.vue";
 
 const { t } = useI18n();
 const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 
-/** 待设计模块分区（5～6）；每完成一个模块由对应组件替换占位。 */
-const pendingSections = computed(() => [
-  { index: 5, label: t("projectManagement.create.sections.members") },
-  { index: 6, label: t("projectManagement.create.sections.modelService") },
-]);
+/** 旧版表单草稿；仅模块 5 临时回接旧版成员实现供对照，其余字段不参与当前页面。 */
+const legacyDraft = reactive(createEmptyProjectDraft());
 
 /** 取消返回项目列表；v0.8 改造期间无提交行为，可直接返回。 */
 function handleCancel(): void {
@@ -73,18 +73,26 @@ onMounted(() => {
         </h2>
         <QualityPlanSection />
       </section>
-      <!-- 模块 5～6：占位分区，待后续逐个设计。 -->
-      <section
-        v-for="section in pendingSections"
-        :key="section.index"
-        class="pcp-section"
-      >
+      <!-- 模块 5：团队成员（v0.8 设计中，临时回接旧版实现供对照，样式与交互暂沿用旧版）。 -->
+      <section class="pcp-section">
         <h2 class="pcp-title font-md m-b-24">
-          <span class="pcp-index">{{ section.index }}.</span>{{ section.label }}
+          <span class="pcp-index">5.</span
+          >{{ t("projectManagement.create.sections.members") }}
         </h2>
-        <p class="pcp-pending font-base">
-          {{ t("projectManagement.create.pendingSection") }}
-        </p>
+        <ProjectMemberStep
+          v-model="legacyDraft.members"
+          v-model:owner-user-id="legacyDraft.basic.ownerUserId"
+          mode="create"
+          :draft="legacyDraft"
+        />
+      </section>
+      <!-- 模块 6：模型服务（已完成 v0.8 设计）。 -->
+      <section class="pcp-section">
+        <h2 class="pcp-title font-md m-b-24">
+          <span class="pcp-index">6.</span
+          >{{ t("projectManagement.create.sections.modelService") }}
+        </h2>
+        <ModelServiceSection />
       </section>
     </div>
     <!-- v0.8 表单设计期间确认按钮禁用，全部模块完成后恢复提交。 -->
@@ -145,12 +153,6 @@ onMounted(() => {
 
 .pcp-index {
   margin-right: 4px;
-}
-
-/* 待设计模块的占位提示。 */
-.pcp-pending {
-  margin: 0;
-  color: var(--dm-text-3);
 }
 
 .pcp-actions {

@@ -11,7 +11,7 @@ import type {
 
 // 关系归父页统一草稿管理，本组件只发送新集合，不修改 props。
 // 模型候选来源和失败重试由父页负责，保持与 API 协议隔离。
-// 父页传入自定义与全局标签；开启匹配后的完整性由统一保存校验负责。
+// 父页传入自定义与全局标签，两类标签均可按需选择模型映射。
 const props = defineProps<{
   labels: TemplateLabel[];
   mappings: TemplateMapping[];
@@ -28,9 +28,6 @@ const rows = computed(() => {
   const names = new Map(props.labels.map((label) => [label.id, label.name]));
   return props.labels.map((label) => {
     const options = props.candidates.map((candidate) => {
-      const displayName = candidate.modelName
-        ? `${candidate.modelName} / ${candidate.name}`
-        : candidate.name;
       const owner = props.mappings.find(
         (mapping) =>
           mapping.modelLabelId === candidate.id &&
@@ -41,10 +38,10 @@ const rows = computed(() => {
         value: candidate.id,
         label: owner
           ? t("labelTemplate.editor.matching.occupied", {
-              name: displayName,
+              name: candidate.name,
               label: names.get(owner.labelId),
             })
-          : displayName,
+          : candidate.name,
         disabled: Boolean(owner),
       };
     });
@@ -73,7 +70,7 @@ const rows = computed(() => {
 /**
  * 只替换当前行；清除时移除该关系，未选择的标签不会生成空映射。
  * 非字符串是 Select 清空时的空值，不把控件协议写入业务映射。
- * 编辑过程允许暂时清空，保存时必须全部匹配；正式合法性仍由后端校验。
+ * 清空选择即移除该标签映射；保存允许部分匹配，已选关系合法性由后端校验。
  */
 function handleChange(labelId: string, value: SelectValue) {
   if (props.disabled) return;
@@ -115,7 +112,7 @@ function handleChange(labelId: string, value: SelectValue) {
         <span class="mme-caption">
           {{ t("labelTemplate.editor.matching.currentLabel") }}
         </span>
-        <span class="font-bold">{{ row.name }}</span>
+        <span class="mme-name font-bold items-center">{{ row.name }}</span>
       </div>
       <span class="mme-arrow" aria-hidden="true">→</span>
       <div class="mme-target flex-column gap-12">
@@ -144,7 +141,7 @@ function handleChange(labelId: string, value: SelectValue) {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   border: 1px solid var(--dm-border-2);
   border-radius: 4px;
-  background: var(--dm-bg-layout);
+  background: var(--dm-fill-4);
 }
 .mme-label,
 .mme-target {
@@ -153,6 +150,9 @@ function handleChange(labelId: string, value: SelectValue) {
 }
 .mme-caption {
   color: var(--dm-text-3);
+}
+.mme-name {
+  min-height: 32px;
 }
 .mme-arrow {
   align-self: end;
