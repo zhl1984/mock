@@ -6,6 +6,8 @@ import type {
   ScenarioPlatformType,
 } from "../type";
 import type { PlatformMessagePostOptions } from "./platform";
+import type { ScenarioTaskParams } from "../utils";
+export type { ScenarioTaskParams } from "../utils";
 
 /** 每个参与收集的 iframe 独立返回一项，避免同类型平台互相覆盖。 */
 export interface ScenarioCollectedData {
@@ -29,14 +31,22 @@ export interface ScenarioApi {
   submitAnnotations(data: unknown): Promise<ScenarioPersistenceResult>;
   /** 提交指定质检数据。 */
   submitQuality(data: unknown): Promise<ScenarioPersistenceResult>;
+  /** 确认质检通过，不收集或提交意见。 */
+  approveQuality(data: unknown): Promise<ScenarioPersistenceResult>;
+  /** 确认质检驳回，不收集或提交意见。 */
+  rejectQuality(data: unknown): Promise<ScenarioPersistenceResult>;
 }
 
-/** 场景 SDK 的对外初始化参数。 */
+/** 构造时显式配置覆盖 URL query，路由切换后由调用方更新 params。 */
 export interface ScenarioMessageClientOptions {
+  params?: ScenarioTaskParams;
   log?: boolean;
   context?: Partial<ScenarioContext>;
   onAnnotationsRemove?: (annotationIds: string[]) => void;
-  onAnnotationActive?: (annotationId: string) => void;
+  onAnnotationActive?: (
+    annotationId: string | null | undefined,
+    payload?: { annotationId?: string | null; qcId?: string },
+  ) => void;
   onMessage?: (message: ScenarioMessage<string>) => void;
 }
 
@@ -45,6 +55,8 @@ export class ScenarioMessageClient {
   constructor(options?: ScenarioMessageClientOptions);
   /** 可独立调用或覆写的纯请求入口，各实例互不影响。 */
   api: ScenarioApi;
+  /** 当前任务上下文，默认读取页面 URL query，可整体替换以切换任务。 */
+  params: ScenarioTaskParams;
   /** 清理 iframe、监听器和等待任务。 */
   destroy(): void;
   /** 创建并登记平台窗口。 */
@@ -68,11 +80,21 @@ export class ScenarioMessageClient {
     },
   ): Promise<ScenarioCollectedData[]>;
   /** 收集暂存数据后调用 api.saveAnnotationDraft。 */
-  saveAnnotationDraft(): Promise<ScenarioPersistenceResult>;
+  saveAnnotationDraft(
+    overrides?: ScenarioTaskParams,
+  ): Promise<ScenarioPersistenceResult>;
   /** 收集并校验标注数据后调用 api.submitAnnotations。 */
-  submitAnnotations(): Promise<ScenarioPersistenceResult>;
+  submitAnnotations(
+    overrides?: ScenarioTaskParams,
+  ): Promise<ScenarioPersistenceResult>;
   /** 收集并校验质检数据后调用 api.submitQuality。 */
-  submitQuality(): Promise<ScenarioPersistenceResult>;
+  submitQuality(
+    overrides?: ScenarioTaskParams,
+  ): Promise<ScenarioPersistenceResult>;
+  /** 直接调用审核通过 API；调用方先完成质检意见提交。 */
+  approveQuality(data?: ScenarioTaskParams): Promise<ScenarioPersistenceResult>;
+  /** 直接调用审核驳回 API；调用方先完成质检意见提交。 */
+  rejectQuality(data?: ScenarioTaskParams): Promise<ScenarioPersistenceResult>;
   /** 更新场景上下文并广播。 */
   setContext(context: Partial<ScenarioContext>): void;
   /** 更新主题并广播。 */

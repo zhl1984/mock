@@ -1,3 +1,33 @@
+/** 场景与平台共享的任务上下文，不自动透传无关 URL 字段。 */
+export interface ScenarioTaskParams {
+  taskId?: string;
+  itemId?: string;
+  mode?: string;
+  [key: string]: unknown;
+}
+
+/** 解析 query 与平台约定路径；query 优先，显式配置最后覆盖。 */
+export function parseScenarioParams(
+  url = window.location.href,
+  overrides: ScenarioTaskParams = {},
+): ScenarioTaskParams {
+  const parsed = new URL(url, window.location.href);
+  const params: ScenarioTaskParams = {};
+  const path = parsed.pathname.match(
+    /^\/scenario-iframe\/[^/]+\/([^/]+)\/([^/]+)\/?$/,
+  );
+  // 只识别平台固定路由，不推断外部场景的任意路径结构。
+  if (path) {
+    params.taskId = decodeURIComponent(path[1]!);
+    params.itemId = decodeURIComponent(path[2]!);
+  }
+  for (const key of ["taskId", "itemId", "mode"] as const) {
+    if (parsed.searchParams.has(key))
+      params[key] = parsed.searchParams.get(key)!;
+  }
+  return { ...params, ...overrides };
+}
+
 /** 通用 postMessage 回执管理器，仅在显式传入 receiptId 时创建等待任务。 */
 export class MessageReceiptManager {
   private readonly pending = new Map<

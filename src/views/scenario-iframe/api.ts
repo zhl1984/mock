@@ -78,7 +78,12 @@ export type ScenarioTaskLabelAttribute = AnnotationTaskLabelAttribute;
 
 /** API 尚未接入时只输出入参；不收集、不转换数据，也不模拟持久化成功。 */
 async function outputParameters(
-  purpose: "annotation-draft" | "annotation-submit" | "quality-submit",
+  purpose:
+    | "annotation-draft"
+    | "annotation-submit"
+    | "quality-submit"
+    | "quality-approve"
+    | "quality-reject",
   snapshot: unknown,
 ) {
   // 参数输出独立于通信 log 开关，便于接入方检查最终提交内容。
@@ -103,4 +108,14 @@ export function submitScenarioAnnotationsApi(data: unknown) {
 /** 提交已收集的质检数据；区别于按 taskId 提交任务质检的真实接口。 */
 export function submitScenarioQualityDataApi(data: unknown) {
   return outputParameters("quality-submit", data);
+}
+
+/** 确认质检通过，当前仅打印审核参数，不修改任务状态。 */
+export function approveScenarioQualityApi(data: unknown) {
+  return outputParameters("quality-approve", data);
+}
+
+/** 确认质检驳回，当前仅打印审核参数，不修改任务状态。 */
+export function rejectScenarioQualityApi(data: unknown) {
+  return outputParameters("quality-reject", data);
 }

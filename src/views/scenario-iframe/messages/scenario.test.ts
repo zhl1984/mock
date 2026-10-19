@@ -9,6 +9,31 @@ afterEach(() => {
 });
 
 describe("ScenarioMessageClient annotation state", () => {
+  it("将样本级历史消息的 qcId 交给现有激活回调", () => {
+    const active = vi.fn();
+    const client = new ScenarioMessageClient({
+      log: false,
+      onAnnotationActive: active,
+    });
+    clients.push(client);
+    const frame = client.createIframe(location.href, { type: "qc-history" });
+    const payload = { qcId: "qc-1" };
+    client.handleMessage(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        origin: location.origin,
+        data: {
+          channel: "scenario-annotation",
+          protocolVersion: "1.0",
+          source: "qc-history",
+          target: "scenario",
+          type: "ANNOTATION_ACTIVATE",
+          payload,
+        },
+      }),
+    );
+    expect(active).toHaveBeenCalledWith(undefined, payload);
+  });
   it("passes trusted scenario business messages to the custom callback", () => {
     const receive = vi.fn();
     const client = new ScenarioMessageClient({
