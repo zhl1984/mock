@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
 
-// 模型服务表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
+// 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 // 两个开关均为可选能力开关，默认关闭，不设必填校验。
-const preAnnotationEnabled = ref<boolean>(false);
-const saltSelfLearningEnabled = ref<boolean>(false);
+const preAnnotationEnabled = defineModel<boolean>("prelabelEnabled", {
+  default: false,
+});
+const saltSelfLearningEnabled = defineModel<boolean>("iterationEnabled", {
+  default: false,
+});
 
-// SALT 自主学习配置项：开关开启后展示并要求填写，默认值取设计稿（准确度 90、轮数 5）。
+// SALT 自主学习配置项：开关开启后展示并要求填写，默认为空由用户输入。
 // 与旧版迭代配置一致，关闭开关仅隐藏输入、保留已填值，再次开启可继续编辑。
-const targetAccuracy = ref<number | undefined>();
-const maxRounds = ref<number | undefined>();
+const targetAccuracy = defineModel<number | undefined>("targetAccuracy");
+const maxRounds = defineModel<number | undefined>("maxRounds");
 
 /** antd 开关 change 事件参数类型；统一收敛为布尔值，非布尔值按关闭处理。 */
 function toSwitchBoolean(value: boolean | string | number): boolean {
@@ -69,7 +73,7 @@ const switchItems = computed(() => [
       </div>
     </div>
     <!-- SALT 开启后展示两个必填配置项：标签在上、控件在下，与开关文案左对齐；
-         改造期间仅展示必填星号，校验与提交随提交流程统一设计。 -->
+         必填与范围校验在页面提交流程统一执行。 -->
     <a-form v-if="saltSelfLearningEnabled" class="mss-config" layout="vertical">
       <a-form-item
         :label="t('projectManagement.create.fields.targetAccuracy')"

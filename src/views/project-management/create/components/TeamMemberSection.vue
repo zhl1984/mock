@@ -24,9 +24,15 @@ const props = defineProps<{
 const { t } = useI18n();
 const memberStore = useMemberStore();
 
+// 选择状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 // 标注员选中的成员 id 集合；审核员按层级 levelOrder 分组保存。
-const annotatorIds = ref<number[]>([]);
-const reviewerIdsByLevel = shallowRef<Record<string, number[]>>({});
+const annotatorIds = defineModel<number[]>("annotatorUserIds", {
+  default: () => [],
+});
+const reviewerIdsByLevel = defineModel<Record<string, number[]>>(
+  "qualityUserIds",
+  { default: () => ({}) },
+);
 // 当前方案详情的层级列表：整体替换更新，不做嵌套修改。
 const planLevels = shallowRef<QualityPlanLevel[]>([]);
 const detailLoading = ref(false);
@@ -151,6 +157,10 @@ async function loadPlanDetail(planId: number): Promise<void> {
     // 过期响应（期间又切换了方案或组件已卸载）直接丢弃，不回写状态。
     if (disposed || requestSeq !== detailRequestSeq) return;
     planLevels.value = detail.levels;
+    // 初始化完整的层级 key 集合（每层空数组）：页面据此按层级校验必选，无需再读方案详情。
+    reviewerIdsByLevel.value = Object.fromEntries(
+      detail.levels.map((level) => [String(level.levelOrder), []]),
+    );
   } catch {
     // 详情加载失败保留空层级，展示错误提示与重试入口。
     if (!disposed && requestSeq === detailRequestSeq) {

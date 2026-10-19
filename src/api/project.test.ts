@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createProjectApi,
   getProjectMembersApi,
-  type CreateProjectParams,
+  type CreateProjectInput,
   type ProjectMember,
 } from "@/api/project";
 
@@ -11,20 +11,20 @@ vi.mock("@/api/http", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/http")>()),
   default: { get, post },
 }));
-const params: CreateProjectParams = {
+const input: CreateProjectInput = {
   projectName: "测试项目",
-  projectDesc: "",
-  ownerUserId: 1,
-  deadline: "2099-01-01",
+  sceneCode: "MEDICAL_IMAGING",
   annotationTypeId: 2,
-  sceneId: 3,
+  dateRange: ["2099-01-01", "2099-01-02"],
+  projectDesc: "",
   datasetId: 4,
-  dataType: "IMAGE",
   batchSize: 10,
+  labelTemplateId: 1,
+  qualitySchemeId: 7,
   annotatorUserIds: [5],
   qualityUserIds: { "1": [6] },
+  prelabelEnabled: false,
   iterationEnabled: false,
-  iterationConfig: {},
 };
 
 beforeEach(() => {
@@ -33,35 +33,85 @@ beforeEach(() => {
 });
 describe("创建项目接口", () => {
   it.each(["0", 0])(
-    "业务码 %s 且明确 true 才成功，载荷保持现有契约",
+    "业务码 %s 即创建成功，日期区间拆分且关闭迭代提交空配置",
     async (code) => {
-      post.mockResolvedValue({ data: { code, data: true } });
-      await expect(createProjectApi(params)).resolves.toBe(true);
-      expect(post).toHaveBeenCalledWith("/projects", params);
+      post.mockResolvedValue({ data: { code, data: null } });
+      await expect(createProjectApi(input)).resolves.toBeUndefined();
+      expect(post).toHaveBeenCalledWith(
+        "/projects",
+        {
+          projectName: "测试项目",
+          sceneCode: "MEDICAL_IMAGING",
+          annotationTypeId: 2,
+          startTime: "2099-01-01",
+          deadline: "2099-01-02",
+          projectDesc: "",
+          datasetId: 4,
+          batchSize: 10,
+          labelTemplateId: 1,
+          qualitySchemeId: 7,
+          annotatorUserIds: [5],
+          qualityUserIds: { "1": [6] },
+          prelabelEnabled: false,
+          iterationEnabled: false,
+          iterationConfig: {},
+        },
+        { redirectOnNotFound: false },
+      );
     },
   );
-  it.each([false, null, undefined])(
-    "成功码但返回 %s 不误判创建成功",
-    async (data) => {
-      post.mockResolvedValue({ data: { code: "0", data } });
-      await expect(createProjectApi(params)).resolves.toBe(false);
-    },
-  );
+  it("开启自迭代时携带已填配置提交", async () => {
+    post.mockResolvedValue({ data: { code: "0", data: null } });
+    await createProjectApi({
+      ...input,
+      iterationEnabled: true,
+      targetAccuracy: 95,
+      maxRounds: 4,
+    });
+    expect(post).toHaveBeenCalledWith(
+      "/projects",
+      expect.objectContaining({
+        iterationEnabled: true,
+        iterationConfig: { targetAccuracy: 95, maxRounds: 4 },
+      }),
+      { redirectOnNotFound: false },
+    );
+  });
+  it.each([
+    ["缺少场景编码", { sceneCode: "" }],
+    ["无标注员", { annotatorUserIds: [] }],
+    ["质检层级缺人", { qualityUserIds: { "1": [] } }],
+    [
+      "日期顺序颠倒",
+      { dateRange: ["2099-01-02", "2099-01-01"] as [string, string] },
+    ],
+  ])("结构非法（%s）在 API 边界拒绝且不发起请求", async (_, override) => {
+    await expect(createProjectApi({ ...input, ...override })).rejects.toThrow(
+      "请检查并补全项目配置",
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+  it("开启自迭代但配置缺失时在 API 边界拒绝", async () => {
+    await expect(
+      createProjectApi({ ...input, iterationEnabled: true }),
+    ).rejects.toThrow("请检查并补全项目配置");
+    expect(post).not.toHaveBeenCalled();
+  });
   it.each([200, 400])("HTTP %s 的业务失败优先返回内层错误", async (status) => {
     post.mockResolvedValue({
       status,
       message: "外层错误",
       data: { code: "1", data: true, message: "业务错误" },
     });
-    await expect(createProjectApi(params)).rejects.toThrow("业务错误");
+    await expect(createProjectApi(input)).rejects.toThrow("业务错误");
   });
   it("空业务包装使用外层消息，避免空值访问异常", async () => {
     post.mockResolvedValue({ message: "服务不可用", data: null });
-    await expect(createProjectApi(params)).rejects.toThrow("服务不可用");
+    await expect(createProjectApi(input)).rejects.toThrow("服务不可用");
   });
   it("网络失败继续向页面抛出，不转成成功", async () => {
     post.mockRejectedValue(new Error("网络失败"));
-    await expect(createProjectApi(params)).rejects.toThrow("网络失败");
+    await expect(createProjectApi(input)).rejects.toThrow("网络失败");
   });
 });
 

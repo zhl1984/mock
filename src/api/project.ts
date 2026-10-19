@@ -63,21 +63,56 @@ export interface ProjectIteration {
   manualCount: number;
   preLabelCount: number;
 }
-export interface CreateProjectParams {
+/** v0.8 新建项目页聚合后的前端业务模型；日期区间等与后端字段的差异在 API 层转换。 */
+export interface CreateProjectInput {
   projectName: string;
-  projectDesc: string;
-  ownerUserId: number;
-  deadline: string;
+  /** 场景类型编码（/projects/scene-types 返回的 code）。 */
+  sceneCode: string;
+  /** 项目类型（标注设计器）id；本页为单选。 */
   annotationTypeId: number;
-  sceneId: number;
+  /** 起止日期 [开始, 截止]，格式 YYYY-MM-DD。 */
+  dateRange: [string, string];
+  /** 项目描述；选填，为空时提交空串。 */
+  projectDesc: string;
   datasetId: number;
-  dataType: string;
+  /** 每批样本数，正整数。 */
   batchSize: number;
+  labelTemplateId: number;
+  qualitySchemeId: number;
+  annotatorUserIds: number[];
+  /** 质检员分配；key 为质检层级 levelOrder，value 为该层级质检员 id 列表。 */
+  qualityUserIds: Record<string, number[]>;
+  /** 模型预标注开关。 */
+  prelabelEnabled: boolean;
+  /** SALT 自主学习（自迭代）开关。 */
+  iterationEnabled: boolean;
+  /** 达标准确度 1～100 整数；开关关闭时可为空且不发送。 */
+  targetAccuracy?: number;
+  /** 轮数上限正整数；开关关闭时可为空且不发送。 */
+  maxRounds?: number;
+}
+
+/** /projects 创建请求体（后端 v0.8 契约）；仅 API 层内部使用。 */
+interface CreateProjectRequestDto {
+  projectName: string;
+  sceneCode: string;
+  annotationTypeId: number;
+  startTime: string;
+  deadline: string;
+  projectDesc: string;
+  datasetId: number;
+  batchSize: number;
+  labelTemplateId: number;
+  qualitySchemeId: number;
   annotatorUserIds: number[];
   qualityUserIds: Record<string, number[]>;
+  prelabelEnabled: boolean;
   iterationEnabled: boolean;
-  /** 关闭迭代时允许保留未填写的配置，开启时由创建表单校验完整参数。 */
-  iterationConfig: Partial<ProjectIterationConfig>;
+  /** 开关关闭时配置字段可为空（不发送）；开启时两项均必填。 */
+  iterationConfig: {
+    targetAccuracy?: number;
+    maxRounds?: number;
+  };
 }
 export interface ProjectDetail extends ProjectListItem {
   projectDesc: string;
@@ -497,17 +532,97 @@ export async function getSceneTypeOptionsApi(): Promise<SceneTypeOption[]> {
   return list.map((item) => ({ code: item.code, name: item.description }));
 }
 
-/** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */
+/** 校验 id 列表：非空且全部为有效整数成员 id。 */
+function isValidIdList(ids: readonly number[] | undefined): ids is number[] {
+  return (
+    Array.isArray(ids) &&
+    ids.length > 0 &&
+    ids.every((id) => Number.isSafeInteger(id) && id > 0)
+  );
+}
+
+/** 将已校验的页面草稿转换为创建请求体；结构缺失时拒绝而非断言类型。 */
+function toCreateProjectRequestDto(
+  input: CreateProjectInput,
+): CreateProjectRequestDto {
+  const [startTime, deadline] = input.dateRange;
+  // 防御性收窄必填字段，拦截绕过页面校验的调用方；日期为 YYYY-MM-DD 可直接比较先后。
+  if (
+    !input.projectName.trim() ||
+    !input.sceneCode ||
+    !Number.isSafeInteger(input.annotationTypeId) ||
+    !startTime ||
+    !deadline ||
+    startTime > deadline ||
+    !Number.isSafeInteger(input.datasetId) ||
+    !Number.isSafeInteger(input.batchSize) ||
+    input.batchSize < 1 ||
+    !Number.isSafeInteger(input.labelTemplateId) ||
+    !Number.isSafeInteger(input.qualitySchemeId) ||
+    !isValidIdList(input.annotatorUserIds) ||
+    Object.keys(input.qualityUserIds).length === 0 ||
+    Object.values(input.qualityUserIds).some((ids) => !isValidIdList(ids))
+  ) {
+    throw new Error(i18n.global.t("projectManagement.create.invalidForm"));
+  }
+  // 开启自迭代时配置项必填且需在控件限定的整数范围内；关闭时字段可为空且不发送。
+  if (
+    input.iterationEnabled &&
+    (input.targetAccuracy === undefined ||
+      !Number.isInteger(input.targetAccuracy) ||
+      input.targetAccuracy < 1 ||
+      input.targetAccuracy > 100 ||
+      input.maxRounds === undefined ||
+      !Number.isInteger(input.maxRounds) ||
+      input.maxRounds < 1)
+  ) {
+    throw new Error(i18n.global.t("projectManagement.create.invalidForm"));
+  }
+  return {
+    projectName: input.projectName.trim(),
+    sceneCode: input.sceneCode,
+    annotationTypeId: input.annotationTypeId,
+    startTime,
+    deadline,
+    projectDesc: input.projectDesc,
+    datasetId: input.datasetId,
+    batchSize: input.batchSize,
+    labelTemplateId: input.labelTemplateId,
+    qualitySchemeId: input.qualitySchemeId,
+    annotatorUserIds: [...input.annotatorUserIds],
+    qualityUserIds: Object.fromEntries(
+      Object.entries(input.qualityUserIds).map(([levelKey, ids]) => [
+        levelKey,
+        [...ids],
+      ]),
+    ),
+    prelabelEnabled: input.prelabelEnabled,
+    iterationEnabled: input.iterationEnabled,
+    // 仅发送已填写的配置字段：开关关闭且未填写时提交空对象。
+    iterationConfig: {
+      ...(input.targetAccuracy !== undefined
+        ? { targetAccuracy: input.targetAccuracy }
+        : {}),
+      ...(input.maxRounds !== undefined ? { maxRounds: input.maxRounds } : {}),
+    },
+  };
+}
+
+/** 创建项目（POST /projects）；仅业务码成功时认定创建完成，响应 data 结构暂未约定不做强校验。 */
 export async function createProjectApi(
-  params: CreateProjectParams,
-): Promise<boolean> {
-  const response = await http.post<ApiResponse<boolean>>("/projects", params);
+  input: CreateProjectInput,
+): Promise<void> {
+  const response = await http.post<ApiResponse<unknown>>(
+    "/projects",
+    toCreateProjectRequestDto(input),
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
   if (String(response.data?.code) !== "0")
     throw new Error(
       getHttpResponseMessage(response) ||
         i18n.global.t("projectManagement.feedback.createFailed"),
     );
-  return response.data.data === true;
 }
 
 /** 查询项目模型自迭代轮次；接口无数据时返回空列表。 */

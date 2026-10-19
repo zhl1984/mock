@@ -7,14 +7,14 @@ import DmProjectTypeSelector from "@/components/ProjectTypeSelector/index.vue";
 const { t } = useI18n();
 const sceneTypeStore = useSceneTypeStore();
 
-// 基础配置表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
-const projectName = ref("");
+// 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
+const projectName = defineModel<string>("projectName", { default: "" });
 // 场景类型表单值为后端编码（code），默认为空；候选加载完成后按编码回显名称。
-const sceneType = ref<string>();
-const dateRange = ref<[string, string]>();
-const description = ref("");
-// 项目类型选中卡片 id 集合（多选），由公共组件 DmProjectTypeSelector 输出。
-const selectedProjectTypeIds = ref<number[]>([]);
+const sceneType = defineModel<string | undefined>("sceneCode");
+// 项目类型（标注设计器）id；接口为单值，本页使用组件的单选模式。
+const annotationTypeId = defineModel<number | undefined>("annotationTypeId");
+const dateRange = defineModel<[string, string] | undefined>("dateRange");
+const description = defineModel<string>("description", { default: "" });
 
 // 场景类型候选加载失败标记：仅控制本模块内的错误提示与重试入口。
 const sceneTypeError = ref(false);
@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
           :placeholder="t('projectManagement.create.placeholders.name')"
         />
       </a-form-item>
-      <!-- 场景类型为必填项；改造期间仅展示必填星号，校验随提交流程统一设计。 -->
+      <!-- 场景类型为必填项；必填校验在页面提交流程统一执行。 -->
       <a-form-item
         :label="t('projectManagement.create.fields.sceneType')"
         required
@@ -92,12 +92,13 @@ onBeforeUnmount(() => {
         />
       </a-form-item>
     </div>
+    <!-- 项目类型为必填项（接口 annotationTypeId）；本页使用组件单选模式，点选卡片即输出 id。 -->
     <a-form-item
       class="secondary-form-field--double"
       :label="t('projectManagement.create.fields.projectType')"
+      required
     >
-      <!-- 项目类型选择复用公共组件 DmProjectTypeSelector：不传 data 时自动从全局 store 加载缓存候选，多选。 -->
-      <DmProjectTypeSelector v-model="selectedProjectTypeIds" multiple />
+      <DmProjectTypeSelector v-model="annotationTypeId" />
     </a-form-item>
     <a-form-item :label="t('projectManagement.create.fields.dateRange')">
       <a-range-picker

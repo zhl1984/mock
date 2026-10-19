@@ -12,9 +12,12 @@ const DEFAULT_BATCH_SIZE = 100;
 const { t } = useI18n();
 const datasetStore = useDatasetStore();
 
-// 数据来源表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
-const datasetId = ref<number>();
-const batchSize = ref<number | undefined>(DEFAULT_BATCH_SIZE);
+// 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
+const datasetId = defineModel<number | undefined>("datasetId");
+const batchSize = defineModel<number | undefined>("batchSize", {
+  // 每批样本数设计稿默认值；重新进入页面时恢复该初始值。
+  default: DEFAULT_BATCH_SIZE,
+});
 
 // 数据集加载失败标记：仅控制本模块内的错误提示与重试入口。
 const datasetError = ref(false);

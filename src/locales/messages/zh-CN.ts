@@ -1410,6 +1410,22 @@ export default {
         memberLoadFailed: "成员列表加载失败",
         planDetailLoadFailed: "质检方案详情加载失败",
       },
+      // 提交校验的错误提示文案；逐条对应页面草稿的必填与规则校验。
+      validation: {
+        projectName: "请输入项目名称",
+        sceneType: "请选择场景类型",
+        projectType: "请选择项目类型",
+        dateRange: "请选择起止时间",
+        dateRangeOrder: "开始日期不能晚于截止日期",
+        dataset: "请选择数据集",
+        batchSize: "请输入每批样本数",
+        labelTemplate: "请选择标签模版",
+        qualityPlan: "请选择质检方案",
+        annotators: "请选择标注员",
+        reviewers: "请为每个审核层级选择审核员",
+        targetAccuracy: "请输入达标准确度",
+        maxRounds: "请输入轮数上限",
+      },
       placeholders: {
         name: "请输入项目名称",
         sceneType: "请选择场景类型",

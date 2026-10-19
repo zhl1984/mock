@@ -8,8 +8,8 @@ import {
 
 const { t } = useI18n();
 
-// 标签模版表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
-const templateId = ref<string>();
+// 选中模板 id 经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
+const templateId = defineModel<string | undefined>("labelTemplateId");
 
 // 模板候选与加载状态：候选仅本模块使用，进入模块时加载一次。
 const templateOptions = ref<LabelTemplateOption[]>([]);
