@@ -307,6 +307,12 @@ onBeforeUnmount(() => {
                 <span class="ow-announcement-title font-base">
                   {{ announcement.title }}
                 </span>
+                <time
+                  class="ow-announcement-time font-base"
+                  :datetime="announcement.publishedAt"
+                >
+                  {{ announcement.publishedAt }}
+                </time>
               </div>
             </div>
           </a-carousel>
@@ -598,6 +604,7 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 .ow-announcement-title {
+  flex: 1;
   overflow: hidden;
   min-width: 0;
   padding: 0;
@@ -606,6 +613,11 @@ onBeforeUnmount(() => {
   color: var(--dm-text);
   text-align: left;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ow-announcement-time {
+  flex: 0 0 auto;
+  color: var(--dm-text-3);
   white-space: nowrap;
 }
 .ow-announcement-tools {

@@ -370,10 +370,19 @@ function openWorkbench(sample?: AnnotationTaskSample) {
   });
 }
 
-/** 使用当前任务首个样本进入工作台。 */
+/** 项目任务打开本地2D原型，真实任务仍使用场景工作台协议。 */
 function handleOpenWorkbench() {
   if (isProjectTaskDetail.value) {
-    message.info(t("taskManagement.feedback.projectBuilding"));
+    // 同步打开新标签页，避免异步调用触发浏览器弹窗拦截；保留任务详情。
+    const target = router.resolve({
+      name: "image-annotation-workbench",
+      query: {
+        projectId: String(route.params.projectId ?? ""),
+        taskId: taskId.value,
+        itemId: detail.value?.samples[0]?.id,
+      },
+    });
+    window.open(target.href, "_blank", "noopener,noreferrer");
     return;
   }
   openWorkbench(detail.value?.samples[0]);

@@ -95,7 +95,7 @@ const translations: Record<string, string> = {
 };
 
 describe("getGroupedMenus", () => {
-  it("设计器分组提供可在新标签页打开的独立工作区入口", () => {
+  it("设计器不再展示导航分组，但独立工作区路由仍可访问", () => {
     const permitted = getRoutes(MENU_TREE);
     const designers = getGroupedMenus(
       MENU_TREE,
@@ -103,21 +103,12 @@ describe("getGroupedMenus", () => {
       (key) => translations[key] ?? key,
     ).find((group) => group.permissionKey === "designers");
 
-    expect(designers?.title).toBe("设计器");
-    expect(designers?.children).toEqual([
-      expect.objectContaining({
-        permissionKey: "image-annotation-workbench",
-        title: "2D图像标注",
-        path: "/uitool/image-annotation",
-        openInNewTab: true,
-      }),
-      expect.objectContaining({
-        permissionKey: "point-cloud-designer",
-        title: "点云设计器",
-        path: "/uitool/point-cloud-designer",
-        openInNewTab: true,
-      }),
-    ]);
+    expect(designers).toBeUndefined();
+    for (const name of ["image-annotation-workbench", "point-cloud-designer"]) {
+      expect(permitted.find((route) => route.name === name)).toMatchObject({
+        meta: { menu: false, requiresAuth: true, layout: "fullscreen" },
+      });
+    }
   });
 
   it("场景导航统一显示场景中心和场景列表", () => {
@@ -181,7 +172,7 @@ describe("getGroupedMenus", () => {
       path: "/uitool/image-annotation",
       meta: {
         layout: "fullscreen",
-        menu: true,
+        menu: false,
         permissionKeys: ["image-annotation-workbench"],
       },
     });

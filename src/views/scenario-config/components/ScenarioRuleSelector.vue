@@ -9,6 +9,7 @@ const props = defineProps<{
   value: ScenarioRuleMappingInput[];
   selectedLabelIds: number[];
   readonly: boolean;
+  titleClass?: string;
 }>();
 const emit = defineEmits<{
   (event: "update:value", value: ScenarioRuleMappingInput[]): void;
@@ -44,7 +45,14 @@ function handleToggle(id: number): void {
     "update:value",
     selectedRules.value.map((item) => ({
       ruleId: item.id,
-      status: item.id === id ? (item.enabled ? "DISABLED" : "ENABLED") : (item.enabled ? "ENABLED" : "DISABLED"),
+      status:
+        item.id === id
+          ? item.enabled
+            ? "DISABLED"
+            : "ENABLED"
+          : item.enabled
+            ? "ENABLED"
+            : "DISABLED",
     })),
   );
 }
@@ -53,7 +61,10 @@ function handleToggleAll(enabled: boolean): void {
   if (props.readonly) return;
   emit(
     "update:value",
-    selectedRules.value.map((item) => ({ ruleId: item.id, status: enabled ? "ENABLED" : "DISABLED" })),
+    selectedRules.value.map((item) => ({
+      ruleId: item.id,
+      status: enabled ? "ENABLED" : "DISABLED",
+    })),
   );
 }
 
@@ -78,7 +89,7 @@ watch(applicableRules, (rules) => {
 <template>
   <div class="scenario-rule-selector">
     <div class="srs-toolbar flex justify-end gap-8 m-b-12">
-      <h3 class="srs-title flex-1">
+      <h3 class="srs-title flex-1" :class="titleClass">
         {{ $t("scenarioConfig.modal.rules.title") }}
       </h3>
       <a-button

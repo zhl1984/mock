@@ -456,6 +456,9 @@ describe("operator workbench", () => {
     }
 
     expect(carousel.className).toContain("ant-carousel-vertical");
+    expect(
+      carousel.querySelector(".slick-current time")?.textContent?.trim(),
+    ).toBe("2026-09-24");
     announcementPanel.dispatchEvent(
       new WheelEvent("wheel", { deltaY: 120, bubbles: true }),
     );
@@ -464,6 +467,9 @@ describe("operator workbench", () => {
     expect(carousel.querySelector(".slick-current")?.textContent).toContain(
       "标注工具将于本周六",
     );
+    expect(
+      carousel.querySelector(".slick-current time")?.getAttribute("datetime"),
+    ).toBe("2026-09-23");
 
     announcementPanel.dispatchEvent(
       new WheelEvent("wheel", { deltaY: -120, bubbles: true }),
@@ -482,6 +488,9 @@ describe("operator workbench", () => {
     expect(carousel.querySelector(".slick-current")?.textContent).toContain(
       "医学影像项目标注规范已更新",
     );
+    expect(
+      carousel.querySelector(".slick-current time")?.textContent?.trim(),
+    ).toBe("2026-09-24");
     vi.useRealTimers();
   });
 

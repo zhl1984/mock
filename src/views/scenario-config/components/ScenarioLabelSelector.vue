@@ -12,6 +12,7 @@ import utils from "@/utils";
 const props = defineProps<{
   labels: ScenarioLabelModelDraft[];
   readonly: boolean;
+  titleClass?: string;
 }>();
 const emit = defineEmits<{
   (event: "update:labels", value: ScenarioLabelModelDraft[]): void;
@@ -39,9 +40,11 @@ function buildLabelDraft(
     return {
       labelId,
       labelName: mapping?.labelName ?? previous?.labelName,
-      annotationType: mapping?.annotationType ?? previous?.annotationType ?? "MANUAL",
+      annotationType:
+        mapping?.annotationType ?? previous?.annotationType ?? "MANUAL",
       modelId: mapping?.modelId ?? previous?.modelId ?? null,
-      modelVersionId: mapping?.modelVersionId ?? previous?.modelVersionId ?? null,
+      modelVersionId:
+        mapping?.modelVersionId ?? previous?.modelVersionId ?? null,
     };
   });
 }
@@ -86,7 +89,9 @@ const handleCheck = utils.debounce(handleCheckImmediate, 250);
 
 <template>
   <div class="scenario-label-selector">
-    <h3 class="sls-title">{{ $t("scenarioConfig.modal.labels.title") }}</h3>
+    <h3 class="sls-title" :class="titleClass">
+      {{ $t("scenarioConfig.modal.labels.title") }}
+    </h3>
     <div class="sls-grid">
       <a-card
         class="sls-panel"

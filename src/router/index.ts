@@ -45,7 +45,7 @@ const businessRoutes: RouteRecordRaw[] = [
     component: imageAnnotationWorkbenchComponent,
     meta: {
       layout: "fullscreen",
-      menu: true,
+      menu: false,
       permissionKeys: ["image-annotation-workbench"],
       requiresAuth: true,
       titleKey: "navigation.menus.imageAnnotationWorkbench",
@@ -74,7 +74,7 @@ const businessRoutes: RouteRecordRaw[] = [
     component: pointCloudDesignerComponent,
     meta: {
       layout: "fullscreen",
-      menu: true,
+      menu: false,
       permissionKeys: ["point-cloud-designer"],
       requiresAuth: true,
       titleKey: "navigation.menus.pointCloudDesigner",

@@ -17,13 +17,16 @@ const routeState = vi.hoisted(() => ({
   meta: {} as Record<string, unknown>,
 }));
 const routerPush = vi.hoisted(() => vi.fn());
+const routerResolve = vi.hoisted(() =>
+  vi.fn(() => ({ href: "/resolved-2d-workbench" })),
+);
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
   return {
     ...actual,
     useRoute: () => routeState,
-    useRouter: () => ({ push: routerPush }),
+    useRouter: () => ({ push: routerPush, resolve: routerResolve }),
   };
 });
 vi.mock("ant-design-vue", async (importOriginal) => {
@@ -99,6 +102,8 @@ afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   infoMessage.mockReset();
   routerPush.mockReset();
+  routerResolve.mockClear();
+  vi.restoreAllMocks();
   routeState.fullPath =
     "/task-management/PJ202609220001/tasks/project-task-1/annotation";
   routeState.name = "project-task-annotation-detail";
@@ -199,7 +204,12 @@ describe("project annotation task detail", () => {
     ]);
   });
 
-  it("三级页的工作台和提交按钮在 Mock 阶段提示建设中", async () => {
+  it.each([
+    ["project-task-annotation-detail", "image-annotation-workbench"],
+    ["project-management-task-annotation-detail", "image-annotation-workbench"],
+  ])("%s 的工作台按钮在新标签页打开 %s", async (routeName, designerName) => {
+    routeState.name = routeName;
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
     const container = document.createElement("div");
     const app = createApp(AnnotationTaskDetail);
     app.use(i18n);
@@ -217,8 +227,21 @@ describe("project annotation task detail", () => {
     buttons
       .find((button) => button.textContent?.includes("进入工作台"))
       ?.click();
-    buttons.find((button) => button.textContent?.includes("提交"))?.click();
-    expect(infoMessage).toHaveBeenCalledWith("建设中");
+    expect(routerResolve).toHaveBeenCalledWith({
+      name: designerName,
+      query: {
+        projectId: "PJ202609220001",
+        taskId: "project-task-1",
+        itemId: "project-sample-1",
+      },
+    });
+    expect(open).toHaveBeenCalledWith(
+      "/resolved-2d-workbench",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(infoMessage).not.toHaveBeenCalled();
   });
 
   it("没有审核记录时审核记录按钮置灰", async () => {

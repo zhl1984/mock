@@ -2255,6 +2255,7 @@
     empty: { default: "暂无场景配置", related: "暂无" },
     feedback: {
       detailFailed: "场景详情加载失败，请稍后重试",
+      refreshFailed: "场景已保存，列表刷新失败，请稍后重试",
       saved: "场景保存成功",
       saveFailed: "场景保存失败，请检查后重试",
       deleteSuccess: "场景删除成功",
@@ -2291,7 +2292,12 @@
         noDescription: "暂无",
       },
       quality: { title: "4. 质检方案选择", field: "质检方案" },
-      validation: { name: "请输入场景名称", quality: "请选择质检方案" },
+      validation: {
+        name: "请输入场景名称",
+        labelingType: "请选择标注类型",
+        labels: "请至少选择一个标签",
+        quality: "请选择质检方案",
+      },
       actions: {
         cancel: "取消",
         close: "关闭",
