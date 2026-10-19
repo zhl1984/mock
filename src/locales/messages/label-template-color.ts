@@ -3,8 +3,8 @@ export default {
   picker: "选择自定义标签颜色",
   custom: "自定义颜色",
   presets: {
+    darkRed: "深红色",
     red: "红色",
-    orange: "橙色",
     gold: "金色",
     yellow: "黄色",
     lime: "浅绿色",
