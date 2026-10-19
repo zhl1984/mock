@@ -1,0 +1,264 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ScenarioMessageClient } from "./scenario";
+import { PlatformMessageClient } from "./platform";
+import {
+  saveScenarioAnnotationDraftApi,
+  submitScenarioAnnotationsApi,
+  submitScenarioQualityDataApi,
+} from "../api";
+
+const clients: ScenarioMessageClient[] = [];
+afterEach(() => {
+  clients.splice(0).forEach((client) => client.destroy());
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** 在真实窗口校验入口回复协议消息，模拟 iframe 的握手与业务结果。 */
+function receiver(client: ScenarioMessageClient, accepted: boolean) {
+  const frame = client.createIframe(location.href, { type: "label" });
+  vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(
+    (request: unknown) => {
+      const message = request as {
+        type: string;
+        receiptId: string;
+        handshakeId: string;
+      };
+      const reply = (type: string, payload: unknown) =>
+        client.handleMessage(
+          new MessageEvent("message", {
+            source: frame.contentWindow,
+            origin: location.origin,
+            data: {
+              ...message,
+              channel: "scenario-annotation",
+              protocolVersion: "1.0",
+              source: "label",
+              target: "scenario",
+              type,
+              payload,
+            },
+          }),
+        );
+      reply("RECEIPT_HANDSHAKE", { accepted });
+      if (accepted)
+        reply("RECEIPT_RESULT", { valid: true, data: { value: 1 } });
+    },
+  );
+  return frame;
+}
+
+describe("按用途收集平台数据", () => {
+  it("客户端只映射三个写入 API，不暴露布局查询接口", () => {
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    expect(client.api).toEqual({
+      saveAnnotationDraft: saveScenarioAnnotationDraftApi,
+      submitAnnotations: submitScenarioAnnotationsApi,
+      submitQuality: submitScenarioQualityDataApi,
+    });
+  });
+  it.each([
+    ["saveAnnotationDraft", "annotation-draft"],
+    ["submitAnnotations", "annotation-submit"],
+    ["submitQuality", "quality-submit"],
+  ] as const)("%s 仅输出调用方参数，不隐式收集", async (method, purpose) => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    const frame = receiver(client, true);
+    const collect = vi.spyOn(client, "collectData");
+    const snapshot = { annotations: [], customPayload: { value: 2 } };
+    const result = await client.api[method](snapshot);
+    expect(collect).not.toHaveBeenCalled();
+    expect(frame.contentWindow!.postMessage).not.toHaveBeenCalled();
+    expect(result.success).toBe(true);
+    expect(result.message).toContain("未调用 API");
+    expect(log).toHaveBeenCalledWith("[ScenarioMessageClient] API 参数", {
+      purpose,
+      snapshot,
+    });
+    expect(result.snapshot).toBe(snapshot);
+  });
+  it.each([
+    ["saveAnnotationDraft", "annotation-draft"],
+    ["submitAnnotations", "annotation-submit"],
+    ["submitQuality", "quality-submit"],
+  ] as const)(
+    "%s 只收集一次并原样交给可自定义 API",
+    async (method, purpose) => {
+      const client = new ScenarioMessageClient({ log: false });
+      clients.push(client);
+      receiver(client, true);
+      const collect = vi.spyOn(client, "collectData");
+      const api = vi
+        .spyOn(client.api, method)
+        .mockResolvedValue({ success: true, message: "done" });
+      await expect(client[method]()).resolves.toEqual({
+        success: true,
+        message: "done",
+      });
+      expect(collect).toHaveBeenCalledExactlyOnceWith(purpose);
+      const data = await collect.mock.results[0]!.value;
+      expect(api).toHaveBeenCalledExactlyOnceWith(data);
+      expect(api.mock.calls[0]![0]).toBe(data);
+    },
+  );
+  it("收集失败不调用 API，且覆写 API 不影响其他客户端", async () => {
+    const client = new ScenarioMessageClient({ log: false });
+    const other = new ScenarioMessageClient({ log: false });
+    clients.push(client, other);
+    vi.spyOn(client, "collectData").mockRejectedValue(new Error("invalid"));
+    const original = other.api.submitAnnotations;
+    const api = vi.spyOn(client.api, "submitAnnotations");
+    await expect(client.submitAnnotations()).rejects.toThrow("invalid");
+    expect(api).not.toHaveBeenCalled();
+    expect(other.api.submitAnnotations).toBe(original);
+  });
+  it("已接受但业务超时会失败，而不是按不参与跳过", async () => {
+    vi.useFakeTimers();
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    const frame = receiver(client, false);
+    vi.mocked(frame.contentWindow!.postMessage).mockImplementation(
+      (request: unknown) => {
+        const message = request as Record<string, unknown>;
+        client.handleMessage(
+          new MessageEvent("message", {
+            source: frame.contentWindow,
+            origin: location.origin,
+            data: {
+              ...message,
+              source: "label",
+              target: "scenario",
+              type: "RECEIPT_HANDSHAKE",
+              payload: { accepted: true },
+            },
+          }),
+        );
+      },
+    );
+    const result = client.collectData("annotation-submit", {
+      receiptTimeout: 500,
+    });
+    const check = expect(result).rejects.toThrow("Message receipt timeout");
+    await vi.advanceTimersByTimeAsync(500);
+    await check;
+  });
+
+  it("移除参与窗口会取消收集等待", async () => {
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    const frame = client.createIframe(location.href, { type: "label" });
+    const result = client.collectData("quality-submit");
+    const check = expect(result).rejects.toThrow("Collection target removed");
+    client.removeIframe(frame);
+    await check;
+  });
+
+  it("业务校验失败阻止提交", async () => {
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    const frame = receiver(client, true);
+    vi.mocked(frame.contentWindow!.postMessage).mockImplementation(
+      (request: unknown) => {
+        const message = request as Record<string, unknown>;
+        for (const response of [
+          { type: "RECEIPT_HANDSHAKE", payload: { accepted: true } },
+          {
+            type: "RECEIPT_RESULT",
+            payload: { valid: false, errors: [{ message: "invalid field" }] },
+          },
+        ])
+          client.handleMessage(
+            new MessageEvent("message", {
+              source: frame.contentWindow,
+              origin: location.origin,
+              data: {
+                ...message,
+                source: "label",
+                target: "scenario",
+                ...response,
+              },
+            }),
+          );
+      },
+    );
+    await expect(client.collectData("annotation-submit")).rejects.toThrow(
+      "invalid field",
+    );
+  });
+  it("汇总同类型的独立 iframe 并跳过不参与的目标", async () => {
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    receiver(client, true);
+    receiver(client, false);
+    receiver(client, true);
+    const result = await client.collectData("annotation-draft");
+    expect(result).toHaveLength(2);
+    expect(result.map((item: { data: unknown }) => item.data)).toEqual([
+      { value: 1 },
+      { value: 1 },
+    ]);
+  });
+
+  it("没有目标或所有目标不响应时返回空数组", async () => {
+    vi.useFakeTimers();
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    await expect(client.collectData("annotation-draft")).resolves.toEqual([]);
+    client.createIframe(location.href, { type: "label" });
+    const result = client.collectData("annotation-submit");
+    await vi.advanceTimersByTimeAsync(200);
+    await expect(result).resolves.toEqual([]);
+  });
+
+  it("平台根据 purpose 接受并在业务完成后回复数据", async () => {
+    const send = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+    const platform = new PlatformMessageClient({
+      type: "label",
+      log: false,
+      targetWindow: window,
+      collectHandlers: {
+        "annotation-draft": async () => ({ valid: true, data: { count: 2 } }),
+      },
+    });
+    try {
+      platform.handleMessage(
+        new MessageEvent("message", {
+          source: window,
+          origin: location.origin,
+          data: {
+            channel: "scenario-annotation",
+            protocolVersion: "1.0",
+            source: "scenario",
+            target: "label",
+            type: "COLLECT_DATA",
+            receiptId: "r",
+            handshakeId: "h",
+            payload: { purpose: "annotation-draft" },
+          },
+        }),
+      );
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      expect(send).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          type: "RECEIPT_HANDSHAKE",
+          payload: { accepted: true },
+        }),
+        location.origin,
+      );
+      expect(send).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          type: "RECEIPT_RESULT",
+          payload: { valid: true, data: { count: 2 } },
+        }),
+        location.origin,
+      );
+    } finally {
+      platform.destroy();
+    }
+  });
+});

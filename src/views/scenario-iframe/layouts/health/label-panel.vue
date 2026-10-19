@@ -31,8 +31,11 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import { getScenarioLabelListApi } from "../api";
-import type { ScenarioLabel, ScenarioTaskLabelAttribute } from "../api";
+import { getScenarioLabelListApi } from "@/views/scenario-iframe/api";
+import type {
+  ScenarioLabel,
+  ScenarioTaskLabelAttribute,
+} from "@/views/scenario-iframe/api";
 import type {
   ScenarioAnnotation,
   ScenarioLabelPanelLabel,

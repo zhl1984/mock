@@ -22,6 +22,7 @@
     </div>
     <div class="hlp-form flex-1">
       <ScenarioPropertyForm
+        ref="propertyForm"
         :attributes="activeLabelAttributes"
         :values="activeObjectForm"
         @change="handlePropertyChange"
@@ -31,16 +32,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute } from "vue-router";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import { getScenarioLabelListApi } from "../api";
+import { getScenarioLabelListApi } from "@/views/scenario-iframe/api";
 import { createObjectName, createObjectUuid } from "../../utils";
-import type { ScenarioLabel, ScenarioTaskLabelAttribute } from "../api";
+import type {
+  ScenarioLabel,
+  ScenarioTaskLabelAttribute,
+} from "@/views/scenario-iframe/api";
 import type {
   ScenarioAnnotation,
-  ScenarioAnnotationState,
+  ScenarioCollectError,
+  ScenarioRegisterCollector,
   ScenarioAnnotationsSyncPayload,
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
@@ -50,8 +62,9 @@ import type {
 const props = withDefaults(
   defineProps<{
     annotationInfo?: ScenarioAnnotationsSyncPayload | null;
+    registerCollector?: ScenarioRegisterCollector;
   }>(),
-  { annotationInfo: null },
+  { annotationInfo: null, registerCollector: undefined },
 );
 
 const emit = defineEmits<{
@@ -59,10 +72,7 @@ const emit = defineEmits<{
     event: "annotation-activate",
     value: { annotationId: string | number | null },
   ): void;
-  (
-    event: "state-change",
-    value: ScenarioAnnotationState<ScenarioLabelPanelState>,
-  ): void;
+
   (
     event: "annotation-remove",
     value: { annotationIds: Array<string | number> },
@@ -91,6 +101,47 @@ const state = ref<ScenarioLabelPanelState>({
   annotationId: null,
   annotations: annotations.value,
 });
+
+/** 属性模板提供同一套字段校验，避免提交与编辑时的规则分叉。 */
+const propertyForm = ref<{
+  validateValues: (
+    attributes: ScenarioTaskLabelAttribute[],
+    values: Record<string, unknown>,
+    showErrors?: boolean,
+  ) => ScenarioCollectError[];
+} | null>(null);
+
+/** 暂存直接返回快照；提交逐对象校验并定位首个错误，规则留在业务面板。 */
+async function collectAnnotations(request: { purpose: string }) {
+  const errors: ScenarioCollectError[] = [];
+  if (request.purpose === "annotation-submit") {
+    for (const object of state.value.objects) {
+      const attributes =
+        labelConfigs.value.find((label) => label.labelId === object.labelKey)
+          ?.attributes ?? [];
+      if (!propertyForm.value) throw new Error("Property panel is not ready");
+      const issues = propertyForm.value.validateValues(attributes, object.form);
+      if (issues.length) {
+        state.value.labelId = object.labelKey;
+        state.value.objectId = object.id;
+        await nextTick();
+        propertyForm.value.validateValues(attributes, object.form, true);
+        errors.push(...issues);
+        break;
+      }
+    }
+  }
+  return { valid: errors.length === 0, data: { ...state.value }, errors };
+}
+
+// 只登记本面板负责的用途，质检用途由质检业务自行登记。
+const unregisterCollectors = [
+  props.registerCollector?.("annotation-draft", collectAnnotations),
+  props.registerCollector?.("annotation-submit", collectAnnotations),
+];
+onBeforeUnmount(() =>
+  unregisterCollectors.forEach((unregister) => unregister?.()),
+);
 
 /** 获取当前标签的属性配置，供属性模板转换为动态表单 schema。 */
 const activeLabelAttributes = computed<ScenarioTaskLabelAttribute[]>(() => {
@@ -129,25 +180,6 @@ onMounted(() => {
   void itemId.value;
   void loadLabels();
 });
-
-/** 单向同步统一状态包装；当前正常变更不代表已通过提交业务校验。 */
-function emitState() {
-  emit("state-change", {
-    status: true,
-    errorMessage: "",
-    data: {
-      labelId: state.value.labelId,
-      labels: [...state.value.labels],
-      objectId: state.value.objectId,
-      objects: [...state.value.objects],
-      annotationId: state.value.annotationId,
-      annotations: [...state.value.annotations],
-    },
-  });
-}
-
-// 深度监听覆盖嵌套属性变化，默认批量调度只发送本轮业务处理完成后的状态。
-watch(state, emitState, { deep: true });
 
 // 对象切换、标注点击及删除引起的选中变化统一通知场景，null 同步取消激活。
 watch(

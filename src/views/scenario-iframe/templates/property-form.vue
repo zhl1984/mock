@@ -19,7 +19,7 @@ import type {
   DynamicFormTheme,
 } from "@/dynamic-form/types";
 
-import type { ScenarioTaskLabelAttribute } from "../layouts/api";
+import type { ScenarioTaskLabelAttribute } from "@/views/scenario-iframe/api";
 
 const props = withDefaults(
   defineProps<{

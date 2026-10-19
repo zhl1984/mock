@@ -64,7 +64,22 @@ export interface ScenarioLayoutMessageEvent {
 export interface ScenarioLayoutMessageProps {
   annotationInfo: ScenarioAnnotationsSyncPayload | null;
   taskId?: string;
+  registerCollector?: ScenarioRegisterCollector;
 }
+
+/** 收集用途由平台业务选择，传输层不解释数据内容。 */
+export type ScenarioCollectPurpose =
+  | "annotation-draft"
+  | "annotation-submit"
+  | "quality-submit";
+export type ScenarioCollectHandler = (request: {
+  purpose: ScenarioCollectPurpose;
+}) => ScenarioCollectResponse | Promise<ScenarioCollectResponse>;
+/** 注册返回注销函数，布局卸载后不再接受新请求。 */
+export type ScenarioRegisterCollector = (
+  purpose: ScenarioCollectPurpose,
+  handler: ScenarioCollectHandler,
+) => () => void;
 
 /** 场景布局配置，component 负责组合模板与布局级业务编排。 */
 export interface ScenarioLayoutConfig {
@@ -112,9 +127,6 @@ export type ScenarioAnnotationsSyncPayload =
       annotations?: ScenarioAnnotation[];
     };
 
-/** 场景收集请求的模式。 */
-export type ScenarioCollectMode = "save" | "submit";
-
 /** 标签面板中用于同步的标签展示项。 */
 export interface ScenarioLabelPanelLabel {
   id: number;
@@ -137,11 +149,6 @@ export interface ScenarioAnnotationState<TData = unknown> {
   data: TData;
 }
 
-/** 按已登记平台类型缓存状态；尚未上报的平台没有对应键。 */
-export type ScenarioPlatformStates = Partial<
-  Record<ScenarioPlatformType, ScenarioAnnotationState>
->;
-
 /** 标签面板状态包装中 data 的完整业务模型。 */
 export interface ScenarioLabelPanelState {
   labelId: number | null;
@@ -160,15 +167,9 @@ export interface ScenarioCollectError {
 
 /** 参与收集的 iframe 返回的业务数据。 */
 export interface ScenarioCollectResponse {
-  collect: true;
   valid: boolean;
-  data?: Record<string, unknown>;
+  data?: unknown;
   errors?: ScenarioCollectError[];
-}
-
-/** 不参与收集的 iframe 返回的明确标识。 */
-export interface ScenarioNonCollectResponse {
-  collect: false;
 }
 
 /** 场景协议中使用的消息类型基础结构。 */
@@ -185,6 +186,6 @@ export interface ScenarioMessage<TType extends string, TPayload = unknown> {
 
 /** 收集请求发送给所有嵌入的 iframe。 */
 export type ScenarioCollectRequest = ScenarioMessage<
-  "COLLECT_REQUEST",
-  { mode: ScenarioCollectMode }
+  "COLLECT_DATA",
+  { purpose: ScenarioCollectPurpose }
 >;

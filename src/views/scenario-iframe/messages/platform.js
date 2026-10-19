@@ -14,6 +14,7 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.onAnnotationsSync = options.onAnnotationsSync;
     this.onContextChange = options.onContextChange;
     this.onMessageCallback = options.onMessage;
+    this.collectHandlers = options.collectHandlers ?? {};
     this.log = options.log ?? true;
   }
 
@@ -44,34 +45,31 @@ export class PlatformMessageClient extends BaseMessageClient {
       type,
       payload,
       receiptId: options.receiptId,
+      handshakeId: options.handshakeId,
     };
     if (this.log) logPostMessage(this.type, message);
     this.targetWindow.postMessage(message, this.targetOrigin);
     return pending;
   }
 
-  /** 将场景收集协议标准化为布局可直接处理的保存或提交模式。 */
-  getCollectRequest(message) {
-    if (message.type === "COLLECT_SAVE_DATA") return { mode: "save" };
-    if (message.type === "COLLECT_SUBMIT_DATA") return { mode: "submit" };
-    // 保留旧协议入口，避免场景和平台灰度升级时丢失收集请求。
-    if (
-      message.type === "COLLECT_REQUEST" &&
-      (message.payload?.mode === "save" || message.payload?.mode === "submit")
-    ) {
-      return { mode: message.payload.mode };
-    }
-    return undefined;
-  }
-
   /** 提供平台端握手回复的目标窗口和业务身份。 */
-  getHandshakeOptions() {
+  getHandshakeOptions(message) {
     return {
       source: this.type,
-      target: "scenario",
-      targetWindow: this.targetWindow,
+      target: message.source,
+      targetWindow:
+        message.target === "platform" || message.target === this.type
+          ? this.targetWindow
+          : undefined,
       targetOrigin: this.targetOrigin,
     };
+  }
+
+  /** 业务平台按用途声明是否参与收集，不提供默认数据或通用校验。 */
+  getCollectHandler(purpose) {
+    return Object.hasOwn(this.collectHandlers, purpose)
+      ? this.collectHandlers[purpose]
+      : undefined;
   }
 
   /** 校验并分发平台业务消息。 */

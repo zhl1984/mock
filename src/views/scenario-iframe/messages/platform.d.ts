@@ -4,6 +4,8 @@ import type {
   ScenarioMessage,
   ScenarioMessageEndpoint,
   ScenarioPlatformType,
+  ScenarioCollectPurpose,
+  ScenarioCollectHandler,
 } from "../type";
 
 /** 平台消息发送时可覆盖的协议选项。 */
@@ -11,6 +13,9 @@ export interface PlatformMessagePostOptions {
   target?: ScenarioMessageEndpoint;
   receiptId?: string;
   timeout?: number;
+  handshakeId?: string;
+  handshakeTimeout?: number;
+  receiptTimeout?: number;
 }
 
 /** 平台消息客户端的初始化参数。 */
@@ -18,9 +23,13 @@ export interface PlatformMessageClientOptions {
   type: ScenarioPlatformType;
   targetWindow?: Window;
   targetOrigin?: string;
+  log?: boolean;
   onAnnotationsSync?: (payload: ScenarioAnnotationsSyncPayload) => void;
   onContextChange?: (context: ScenarioContext) => void;
   onMessage?: (message: ScenarioMessage<string>) => void;
+  collectHandlers?: Partial<
+    Record<ScenarioCollectPurpose, ScenarioCollectHandler>
+  >;
 }
 
 /**
@@ -30,9 +39,6 @@ export interface PlatformMessageClientOptions {
  */
 export class PlatformMessageClient {
   constructor(options: PlatformMessageClientOptions);
-
-  /** 初始化顶级场景窗口消息监听。 */
-  init(): void;
   /** 清理消息监听和未完成回执。 */
   destroy(): void;
   /** 通知顶级场景删除指定标注。 */
@@ -58,7 +64,6 @@ export class PlatformMessageClient {
     payload?: unknown,
     options?: PlatformMessagePostOptions,
   ): Promise<unknown> | undefined;
-  /** 将收集协议归一化为保存或提交模式。 */
   /** 校验并处理浏览器消息事件。 */
   handleMessage(event: MessageEvent<unknown>): void;
 }

@@ -75,3 +75,32 @@ export const SCENARIO_PENDING_API: readonly ScenarioAnnotationWriteApiPending[] 
 
 /** 任务标签属性类型别名，方便布局类型声明避免跨模块路径。 */
 export type ScenarioTaskLabelAttribute = AnnotationTaskLabelAttribute;
+
+/** API 尚未接入时只输出入参；不收集、不转换数据，也不模拟持久化成功。 */
+async function outputParameters(
+  purpose: "annotation-draft" | "annotation-submit" | "quality-submit",
+  snapshot: unknown,
+) {
+  // 参数输出独立于通信 log 开关，便于接入方检查最终提交内容。
+  console.log("[ScenarioMessageClient] API 参数", { purpose, snapshot });
+  return {
+    success: true,
+    message: "参数已输出到控制台，未调用 API",
+    snapshot,
+  };
+}
+
+/** 纯请求入口；实际业务请求接入后应托管到 src/api，不在此处理收集。 */
+export function saveScenarioAnnotationDraftApi(data: unknown) {
+  return outputParameters("annotation-draft", data);
+}
+
+/** 提交已格式化的标注数据，当前仅输出参数，返回输出结果。 */
+export function submitScenarioAnnotationsApi(data: unknown) {
+  return outputParameters("annotation-submit", data);
+}
+
+/** 提交已收集的质检数据；区别于按 taskId 提交任务质检的真实接口。 */
+export function submitScenarioQualityDataApi(data: unknown) {
+  return outputParameters("quality-submit", data);
+}

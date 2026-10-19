@@ -13,7 +13,6 @@ import type { PlatformMessageClientOptions } from "./platform";
 
 const client = vi.hoisted(() => ({
   post: vi.fn(),
-  init: vi.fn(),
   destroy: vi.fn(),
   receive: undefined as PlatformMessageClientOptions["onAnnotationsSync"],
 }));
@@ -24,7 +23,6 @@ vi.mock("./platform", () => ({
       client.receive = options.onAnnotationsSync;
     }
     post = client.post;
-    init = client.init;
     destroy = client.destroy;
   },
 }));
