@@ -1,8 +1,15 @@
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
 
 // 由统一 build 在应用构建后执行，SDK 随应用一起发布，不复制平台 public 资源。
 export default defineConfig({
+  plugins: [vue()],
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
   publicDir: false,
   build: {
     outDir: "dist/sdk",
@@ -17,6 +24,16 @@ export default defineConfig({
       },
     },
     sourcemap: true,
+    rollupOptions: {
+      treeshake: {
+        // SDK 当前仅使用写入占位函数；未使用的 API 定义模块无需初始化其应用依赖。
+        // 后续显式引用真实请求函数时，其鉴权与 HTTP 依赖仍会正常参与构建。
+        moduleSideEffects: (id) =>
+          !/\/src\/api\/(annotation-task|label)\.ts$/.test(
+            id.replace(/\\/g, "/"),
+          ),
+      },
+    },
     lib: {
       entry: fileURLToPath(
         new URL(

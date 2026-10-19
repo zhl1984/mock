@@ -1,5 +1,10 @@
 import { logPostMessage } from "../utils";
 import { BaseMessageClient } from "./base";
+import {
+  saveScenarioAnnotationDraftApi,
+  submitScenarioAnnotationsApi,
+  submitScenarioQualityDataApi,
+} from "../api";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
@@ -18,14 +23,20 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.iframes = new Map();
     this.onRemove = options.onAnnotationsRemove;
     this.onActivate = options.onAnnotationActive;
-    /** @type {import("../type").ScenarioPlatformStates} 未收到消息的平台不创建状态项。 */
-    this.state = {};
+    // 保留外部业务扩展回调，避免覆盖基类的 onMessage 分发钩子。
+    this.onMessageCallback = options.onMessage;
     this.context = {
       theme: "light",
       locale: "zh-CN",
       ...options.context,
     };
     this.log = options.log ?? true;
+    // 每个实例保留独立入口，调用方可封装请求而不影响其他客户端。
+    this.api = {
+      saveAnnotationDraft: saveScenarioAnnotationDraftApi,
+      submitAnnotations: submitScenarioAnnotationsApi,
+      submitQuality: submitScenarioQualityDataApi,
+    };
   }
 
   /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
@@ -59,38 +70,65 @@ export class ScenarioMessageClient extends BaseMessageClient {
 
   /** 移除已登记的平台 iframe。 */
   removeIframe(element) {
+    this.cancelPeerRequests(element.contentWindow);
     this.iframes.delete(element);
     element.remove();
   }
 
-  /** 暂存格式化快照；接口统一后在此接入，当前不持久化或伪造成功。
-   * @param {Record<string, unknown>} snapshot 场景组织的完整提交数据。
-   * @returns {Promise<{success: boolean, message: string}>} 暂存结果。
-   */
-  async saveDraft(snapshot) {
-    return this.persistSnapshot("draft", snapshot);
+  /** 收集模板已格式化的暂存数据，再原样交给纯 API 入口。 */
+  async saveAnnotationDraft() {
+    const data = await this.collectData("annotation-draft");
+    return this.api.saveAnnotationDraft(data);
   }
 
-  /** 保存格式化快照，返回统一结果供场景提示。
-   * @param {Record<string, unknown>} snapshot 场景组织的完整提交数据。
-   * @returns {Promise<{success: boolean, message: string}>} 保存结果。
-   */
-  async save(snapshot) {
-    return this.persistSnapshot("save", snapshot);
+  /** 收集并等待平台标注校验成功后提交；失败时不会调用 API。 */
+  async submitAnnotations() {
+    const data = await this.collectData("annotation-submit");
+    return this.api.submitAnnotations(data);
   }
 
-  /** 预留统一接口接入点；未接入时只返回失败，不发送未知接口请求。
-   * @param {"draft" | "save"} mode 持久化动作。
-   * @param {Record<string, unknown>} snapshot 格式化业务快照。
-   */
-  async persistSnapshot(mode, snapshot) {
-    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
-      return { success: false, message: "快照数据格式无效" };
+  /** 收集并等待平台质检校验成功后提交；失败时不会调用 API。 */
+  async submitQuality() {
+    const data = await this.collectData("quality-submit");
+    return this.api.submitQuality(data);
+  }
+
+  /** 仅汇总握手接受者，每个数组项代表一个独立 iframe。 */
+  async collectData(purpose, options = {}) {
+    if (
+      !["annotation-draft", "annotation-submit", "quality-submit"].includes(
+        purpose,
+      )
+    ) {
+      throw new Error(
+        `Unsupported collection purpose ["annotation-draft", "annotation-submit", "quality-submit"]`,
+      );
     }
-    return {
-      success: false,
-      message: mode === "draft" ? "暂存接口尚未接入" : "保存接口尚未接入",
-    };
+    const peers = this.getRecipients("platform");
+    const batch = Symbol("collection");
+    try {
+      const results = await Promise.all(
+        peers.map(async ({ element, type }, index) => {
+          const response = await this.requestPeer(
+            purpose,
+            {
+              type,
+              targetWindow: element.contentWindow,
+              targetOrigin: window.location.origin,
+            },
+            { ...options, batch },
+          );
+          return response
+            ? { iframeId: index, platformType: type, data: response.data }
+            : undefined;
+        }),
+      );
+      return results.filter((item) => item !== undefined);
+    } catch (error) {
+      // 一处失败后结束本批等待，其他并发收集批次不受影响。
+      this.cancelPeerRequests(undefined, batch);
+      throw error;
+    }
   }
 
   /** 广播标注变更动作及完整场景标注快照。 */
@@ -132,6 +170,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
       type,
       payload,
       receiptId: options.receiptId,
+      handshakeId: options.handshakeId,
     };
     this.sendToRecipients(message, recipients);
     return pending;
@@ -148,7 +187,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     };
   }
 
-  /** 处理中继平台消息，或处理平台发往场景的删除、激活及状态通知。 */
+  /** 校验并处理场景业务消息，内置处理后通知外部回调；中继消息只转发。 */
   onMessage(message, event) {
     const sender = this.findPlatformSource(event);
     if (!sender || message.source !== sender.type) return;
@@ -165,21 +204,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     if (message.type === "ANNOTATION_ACTIVATE") {
       this.onActivate?.(message.payload?.annotationId);
     }
-    if (message.type === "PLATFORM_STATE_SYNC") {
-      const state = message.payload;
-      if (
-        !state ||
-        typeof state !== "object" ||
-        typeof state.status !== "boolean" ||
-        typeof state.errorMessage !== "string" ||
-        !("data" in state)
-      ) {
-        return;
-      }
-      // 使用已登记并校验过的业务类型，同类型更新不覆盖其他面板状态。
-      this.state[sender.type] = state;
-      // 仅缓存状态，供保存和提交读取；不回发平台，避免状态同步形成循环。
-    }
+    this.onMessageCallback?.(message);
   }
 
   /** 按消息目标筛选平台 iframe，并排除中继发送者。 */

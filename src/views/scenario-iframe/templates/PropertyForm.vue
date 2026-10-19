@@ -71,7 +71,7 @@
 <script setup lang="ts">
 import { reactive, watch } from "vue";
 
-import type { ScenarioTaskLabelAttribute } from "../layouts/api";
+import type { ScenarioTaskLabelAttribute } from "@/views/scenario-iframe/api";
 
 const props = withDefaults(
   defineProps<{
@@ -193,6 +193,21 @@ function validate(
 function getError(attributeId: number): string | undefined {
   return errors[attributeId] || undefined;
 }
+
+/** 提交时复用字段规则校验完整对象；是否展示错误由当前对象决定。 */
+function validateValues(
+  attributes: ScenarioTaskLabelAttribute[],
+  values: Record<string, unknown>,
+  showErrors = false,
+) {
+  return attributes.flatMap((attribute) => {
+    const message = validate(attribute, values[String(attribute.attributeId)]);
+    if (showErrors) errors[attribute.attributeId] = message;
+    return message ? [{ field: String(attribute.attributeId), message }] : [];
+  });
+}
+
+defineExpose({ validateValues });
 </script>
 
 <style scoped>

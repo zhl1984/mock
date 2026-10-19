@@ -11,6 +11,7 @@ export const SCENARIO_PANEL_IDS = [
   "property",
   "qc",
   "qc-history",
+  "custom",
 ] as const;
 
 /** 场景工作台与通用平台之间的消息通道标识。 */

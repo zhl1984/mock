@@ -181,7 +181,7 @@
             <h2>场景标注</h2>
             <button id="theme" type="button">切换主题</button>
             <button id="draft" type="button">暂存</button>
-            <button id="save" type="button">保存</button>
+            <button id="save" type="button">提交标注</button>
             <button id="qc" type="button">质检</button>
             <button id="qc-history" type="button">质检历史</button>
             <button id="create" type="button">创建标注</button>
@@ -292,9 +292,10 @@
       <form method="dialog"><button>关闭面板</button></form>
       <div id="quality-content" class="sd-quality-content"></div>
     </dialog>
-    <script src="/dist/sdk/scenario-client.js"></script>
-    <script>
-      const { ScenarioMessageClient } = window.ScenarioSDK;
+    <!-- <script src="/dist/sdk/scenario-client.js"></script> -->
+    <script type="module">
+      // const { ScenarioMessageClient } = window.ScenarioSDK;
+      import { ScenarioMessageClient } from "./messages/scenario.js";
 
       // ==================== 1. Scenario 场景流程 ====================
       /** @typedef {{ annotationId: string, annotationType: string, annotationName: string, annotation: Record<string, unknown> }} Annotation */
@@ -307,7 +308,7 @@
       /**
        * 流程：加载平台 → 创建并确认 → 编辑/选中/删除 → 暂存或保存。
        * 场景 → 平台：syncAnnotations 发 ANNOTATIONS_SYNC（{ action, annotation, annotations }）；
-       * 平台 → 场景：PLATFORM_STATE_SYNC 按平台类型缓存到 client.state[type]；
+       * 场景 → 平台：COLLECT_DATA 按用途握手并收集各面板数据；
        * ANNOTATION_REMOVE / ANNOTATION_ACTIVATE 复用下面的删除/选中入口。
        * 平台 → 平台：客户端按 target 中继，不需要按钮参与。
        *
@@ -326,7 +327,7 @@
         return handlePersist("save");
       }
 
-      /** 场景只组织快照，持久化结果由客户端统一返回。 */
+      /** 默认使用便捷流程；模板负责格式化数据，客户端收集后调用 API。 */
       async function handlePersist(mode) {
         const buttons = [
           document.getElementById("draft"),
@@ -339,9 +340,9 @@
         try {
           const result =
             mode === "draft"
-              ? await client.saveDraft(snapshot())
-              : await client.save(snapshot());
-          report((result.success ? "成功：" : "失败：") + result.message);
+              ? await client.saveAnnotationDraft()
+              : await client.submitAnnotations();
+          report((result.success ? "" : "失败：") + result.message);
         } catch (error) {
           report(
             "失败：" + (error instanceof Error ? error.message : String(error)),
@@ -425,7 +426,7 @@
           qualityFrame = null;
           frames.forEach((frame) => client.removeIframe(frame));
           frames.clear();
-          client.state = {};
+
           baseUrl = url.href;
           const layout = url.searchParams.get("layoutId");
           showPanel(
@@ -517,11 +518,6 @@
           report(`${type} 面板已就绪`);
           client.syncAnnotations({ action: "sync", annotations });
         });
-      }
-
-      /** 汇总场景列表和平台最近同步的数据，不触发保存或收集请求。 */
-      function snapshot() {
-        return { annotations, activeId, platformState: client.state };
       }
 
       /** 按需创建并保留各平台窗口，使隐藏窗口仍可参与跨 iframe 中继。 */
@@ -831,7 +827,6 @@
       document
         .getElementById("connection")
         .addEventListener("input", handleConnectionChange);
-      client.init();
       handleScenarioChange();
       restoreSession();
       // invalid 不冒泡，使用捕获监听确保折叠表单中的必填项可以显示。
@@ -866,12 +861,12 @@ const { ScenarioMessageClient } = window.ScenarioSDK;
 const scenarioMessageClient = new ScenarioMessageClient({
   onAnnotationsRemove,
   onAnnotationActive,
-  // 默认 true；Demo 为避免控制台噪声显式关闭通信日志。
-  log: false,
+  // 建议仅在开发环境开启；process.env.NODE_ENV 由接入项目的构建工具提供。
+  log: process.env.NODE_ENV === "development",
 });
 
-// 3. 开始监听跨 iframe 消息
-scenarioMessageClient.init();`,
+// 创建实例后已自动开始监听跨 iframe 消息
+`,
           },
           theme: {
             title: "切换主题",
@@ -886,25 +881,23 @@ scenarioMessageClient.setContext({
           },
           draft: {
             title: "暂存",
-            code: `// annotations 是场景绘制器维护的完整标注列表
-// state 按平台类型保存最近一次合法状态，例如 label、qc
-// 每项结构：{ status: boolean, errorMessage: string, data: 面板业务数据 }
-// 尚未上报的类型为 undefined；场景按业务需要组织 snapshot
-const snapshot = {
-  annotations,
-  platformState: scenarioMessageClient.state,
-};
-const result = await scenarioMessageClient.saveDraft(snapshot);
-// 接口未接入时 success 为 false，message 说明原因
-showMessage(result.success, result.message);`,
+            code: `// 模板响应前格式化数据，默认流程收集一次后调用 api.saveAnnotationDraft
+const result = await scenarioMessageClient.saveAnnotationDraft();
+// API 未接入：SDK 在控制台输出 { purpose, snapshot }，snapshot 为收集结果数组
+// success 表示参数输出完成，message 提示未调用 API，不代表保存成功
+showMessage(result.success, result.message);
+
+// 自定义流程可替换上面的默认流程，避免两种流程同时提交：
+// const data = await scenarioMessageClient.collectData("annotation-draft");
+// await customSaveRequest(data);
+// 或 await scenarioMessageClient.api.saveAnnotationDraft(data);`,
           },
           save: {
-            title: "保存",
-            code: `// 保存前分别读取需要提交的平台状态
-// status 为 false 时使用 errorMessage 组织提示
-// 未收到状态时为 undefined，读取 data 前需判断；具体校验由业务定义
-const snapshot = { annotations, platformState: scenarioMessageClient.state };
-const result = await scenarioMessageClient.save(snapshot);
+            title: "提交标注",
+            code: `// 默认流程发送 COLLECT_DATA { purpose: "annotation-submit" } 后调用 API
+// 未参与者跳过；已接受者校验失败或超时会 reject，需要调用方捕获异常
+const result = await scenarioMessageClient.submitAnnotations();
+// API 未接入：参数会输出到控制台，message 提示未调用 API
 // showMessage 由场景实现，不是 SDK 方法
 showMessage(result.success, result.message);`,
           },

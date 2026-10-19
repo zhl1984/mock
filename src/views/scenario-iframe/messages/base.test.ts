@@ -20,6 +20,22 @@ class TestMessageClient extends BaseMessageClient {
 }
 
 describe("BaseMessageClient", () => {
+  it("starts listening during construction and stops after destroy", () => {
+    const client = new TestMessageClient();
+    const receive = vi.spyOn(client, "onMessage");
+    const event = new MessageEvent("message", {
+      data: {
+        channel: "scenario-annotation",
+        protocolVersion: "1.0",
+        type: "NOTICE",
+      },
+    });
+    window.dispatchEvent(event);
+    expect(receive).toHaveBeenCalledTimes(1);
+    client.destroy();
+    window.dispatchEvent(event);
+    expect(receive).toHaveBeenCalledTimes(1);
+  });
   it("creates a receipt ID and delegates requests to the subclass post method", () => {
     const client = new TestMessageClient();
 
@@ -96,7 +112,6 @@ describe("BaseMessageClient", () => {
     const client = new TestMessageClient();
     const eventListener = vi.spyOn(window, "removeEventListener");
     const pending = client.createPendingReceipt({ receiptId: "receipt-2" });
-    client.initialized = true;
 
     client.destroy();
 

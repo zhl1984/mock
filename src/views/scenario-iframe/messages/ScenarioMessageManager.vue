@@ -3,7 +3,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
 import { setLocale } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
@@ -16,6 +16,8 @@ import type {
   ScenarioLayoutMessageEvent,
   ScenarioLayoutMessageProps,
   ScenarioPlatformType,
+  ScenarioCollectPurpose,
+  ScenarioCollectHandler,
 } from "../type";
 
 interface ScenarioMessageManagerProps {
@@ -32,17 +34,37 @@ const props = withDefaults(defineProps<ScenarioMessageManagerProps>(), {
 const themeStore = useThemeStore();
 
 const annotationInfo = ref<ScenarioAnnotationsSyncPayload | null>(null);
+// 普通对象按处理器引用更新，无需将业务函数变成响应式数据。
+const collectHandlers: Partial<
+  Record<ScenarioCollectPurpose, ScenarioCollectHandler>
+> = {};
+
+/** 布局自行决定用途、数据与校验；管理器只清除 Proxy 并转交通信客户端。 */
+function registerCollector(
+  purpose: ScenarioCollectPurpose,
+  handler: ScenarioCollectHandler,
+) {
+  const collect: ScenarioCollectHandler = async (request) =>
+    utils.cloneDeep(await handler(request));
+  collectHandlers[purpose] = collect;
+  return () => {
+    // 旧布局卸载不得删除后续布局已经替换的处理器。
+    if (collectHandlers[purpose] === collect) delete collectHandlers[purpose];
+  };
+}
 
 /** 向布局提供由场景下发消息转换得到的受控状态。 */
 const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
   annotationInfo: annotationInfo.value,
   taskId: props.taskId,
+  registerCollector,
 }));
 
 const client = new PlatformMessageClient({
   type: props.platformType,
   onAnnotationsSync: handleAnnotationsSync,
   onContextChange: handleContextChange,
+  collectHandlers,
 });
 
 /** 完整保留动作、当前标注和全量列表，由各场景布局决定如何处理。 */
@@ -76,11 +98,6 @@ const messageListeners = computed<Record<string, (payload: unknown) => void>>(
       ]),
     ),
 );
-
-/** 组件挂载后开始接收顶级场景窗口消息。 */
-onMounted(() => {
-  client.init();
-});
 
 /** 页面离开时释放监听器和未完成的异步回执。 */
 onBeforeUnmount(() => client.destroy());
