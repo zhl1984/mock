@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { inject, onMounted, reactive } from "vue";
+import { inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
-import ProjectMemberStep from "../components/ProjectMemberStep.vue";
-import { createEmptyProjectDraft } from "../utils";
 import BasicConfigSection from "./components/BasicConfigSection.vue";
 import DataSourceSection from "./components/DataSourceSection.vue";
 import LabelTemplateSection from "./components/LabelTemplateSection.vue";
 import ModelServiceSection from "./components/ModelServiceSection.vue";
 import QualityPlanSection from "./components/QualityPlanSection.vue";
+import TeamMemberSection from "./components/TeamMemberSection.vue";
 
 const { t } = useI18n();
 const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 
-/** 旧版表单草稿；仅模块 5 临时回接旧版成员实现供对照，其余字段不参与当前页面。 */
-const legacyDraft = reactive(createEmptyProjectDraft());
+/** 模块 4 选中的质检方案 id：页面持有并下发给模块 5 渲染审核层级。 */
+const selectedQualityPlanId = ref<number>();
 
 /** 取消返回项目列表；v0.8 改造期间无提交行为，可直接返回。 */
 function handleCancel(): void {
@@ -65,26 +64,21 @@ onMounted(() => {
         </h2>
         <LabelTemplateSection />
       </section>
-      <!-- 模块 4：质检方案（已完成 v0.8 设计）。 -->
+      <!-- 模块 4：质检方案（已完成 v0.8 设计）；选中方案 id 提升到页面供模块 5 联动。 -->
       <section class="pcp-section">
         <h2 class="pcp-title font-md m-b-24">
           <span class="pcp-index">4.</span
           >{{ t("projectManagement.create.sections.qualityPlan") }}
         </h2>
-        <QualityPlanSection />
+        <QualityPlanSection v-model:scheme-id="selectedQualityPlanId" />
       </section>
-      <!-- 模块 5：团队成员（v0.8 设计中，临时回接旧版实现供对照，样式与交互暂沿用旧版）。 -->
+      <!-- 模块 5：团队成员（已完成 v0.8 设计）；审核员层级随模块 4 选中方案动态渲染。 -->
       <section class="pcp-section">
         <h2 class="pcp-title font-md m-b-24">
           <span class="pcp-index">5.</span
           >{{ t("projectManagement.create.sections.members") }}
         </h2>
-        <ProjectMemberStep
-          v-model="legacyDraft.members"
-          v-model:owner-user-id="legacyDraft.basic.ownerUserId"
-          mode="create"
-          :draft="legacyDraft"
-        />
+        <TeamMemberSection :quality-plan-id="selectedQualityPlanId" />
       </section>
       <!-- 模块 6：模型服务（已完成 v0.8 设计）。 -->
       <section class="pcp-section">

@@ -1370,8 +1370,7 @@ export default {
   projectManagement: {
     create: {
       title: "新建项目",
-      // v0.8 六模块分区标题；基础配置/数据来源/标签模版/质检方案/模型服务完成设计，
-      // 团队成员临时回接旧版实现待重新设计。
+      // v0.8 六模块分区标题；六个模块均已完成设计。
       sections: {
         basic: "基础配置",
         dataSource: "数据来源",
@@ -1400,6 +1399,16 @@ export default {
       modelServiceHints: {
         preAnnotation: "开启模型预标注，标签模版中标签需与模型标签进行关联",
         saltSelfLearning: "SALT自主学习，需向平台管理员申请授权",
+      },
+      // 模块 5 团队成员：标注员固定左侧，审核员模块标题由方案层级名拼接。
+      memberArea: {
+        annotator: "标注员",
+        reviewerTitle: "{name}审核员",
+        memberList: "成员列表",
+        planRequired: "请先选择质检方案",
+        memberEmpty: "暂无可选成员",
+        memberLoadFailed: "成员列表加载失败",
+        planDetailLoadFailed: "质检方案详情加载失败",
       },
       placeholders: {
         name: "请输入项目名称",

@@ -1,0 +1,348 @@
+<script setup lang="ts">
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
+import { useI18n } from "vue-i18n";
+import { getQualityPlanDetailApi } from "@/api/quality-plan";
+import type { QualityPlanLevel } from "@/api/quality-plan";
+import { useMemberStore } from "@/stores/member";
+import {
+  toMemberSelectTree,
+  type MemberSelectTreeNode,
+} from "@/views/project-management/members-state";
+
+const props = defineProps<{
+  /** 模块 4 选中的质检方案 id；为空时本模块仅展示选择方案提示。 */
+  qualityPlanId?: number;
+}>();
+
+const { t } = useI18n();
+const memberStore = useMemberStore();
+
+// 标注员选中的成员 id 集合；审核员按层级 levelOrder 分组保存。
+const annotatorIds = ref<number[]>([]);
+const reviewerIdsByLevel = shallowRef<Record<string, number[]>>({});
+// 当前方案详情的层级列表：整体替换更新，不做嵌套修改。
+const planLevels = shallowRef<QualityPlanLevel[]>([]);
+const detailLoading = ref(false);
+const detailFailed = ref(false);
+const memberLoadFailed = ref(false);
+let disposed = false;
+// 请求序号：仅最新一次详情请求允许回写状态，防止快速切换方案时旧响应覆盖新方案。
+let detailRequestSeq = 0;
+
+// 成员候选加载中：直接映射全局成员 store 的加载阶段。
+const memberLoading = computed(() => memberStore.status === "loading");
+
+// 全员候选树：与旧版成员模块一致使用全部成员（不按角色过滤），空分组隐藏。
+const memberTreeData = computed(() => toMemberSelectTree(memberStore.tree));
+
+// 当前成员集合决定可写入的 id，树回调中的组 key 一律丢弃。
+const validMemberIds = computed(
+  () => new Set(memberStore.members.map((member) => member.id)),
+);
+
+// 标注员已选成员集合，用于在审核员树中禁选。
+const annotatorIdSet = computed(() => new Set(annotatorIds.value));
+
+// 审核员树：在全员树上把标注员已选成员标记为禁选，其余保持可勾选与级联。
+const reviewerTreeData = computed(() =>
+  disableAnnotatorMembers(memberTreeData.value, annotatorIdSet.value),
+);
+
+// 层级展示模型：标题由层级名拼接，选中集合与勾选回调按层级 key 绑定，
+// 避免模板内书写内联箭头函数与索引取值表达式。
+const reviewerLevels = computed(() =>
+  planLevels.value.map((level) => {
+    const levelKey = String(level.levelOrder);
+    return {
+      draftKey: level.draftKey,
+      selectedIds: reviewerIdsByLevel.value[levelKey] ?? [],
+      title: t("projectManagement.create.memberArea.reviewerTitle", {
+        name: level.name,
+      }),
+      onCheck: (checked: Array<number | string>) =>
+        handleReviewerCheck(levelKey, checked),
+    };
+  }),
+);
+
+/** 递归禁选指定成员：分组节点保持级联勾选能力，仅成员叶子按集合禁用。 */
+function disableAnnotatorMembers(
+  nodes: readonly MemberSelectTreeNode[],
+  excluded: ReadonlySet<number>,
+): MemberSelectTreeNode[] {
+  return nodes.map((node) => {
+    // 分组节点递归处理子级，不整组禁用，避免影响未互斥成员的勾选。
+    if (node.children?.length) {
+      return {
+        ...node,
+        children: disableAnnotatorMembers(node.children, excluded),
+      };
+    }
+    // 组 key 为字符串不会进入集合；命中集合的成员叶子禁用复选框。
+    return excluded.has(node.key as number)
+      ? { ...node, disableCheckbox: true }
+      : node;
+  });
+}
+
+/** 树勾选回调会包含组 key；仅保留当前候选中的真实成员 ID 并去重。 */
+function sanitizeIds(ids: readonly (string | number)[]): number[] {
+  return [
+    ...new Set(
+      ids.filter(
+        (id): id is number =>
+          typeof id === "number" && validMemberIds.value.has(id),
+      ),
+    ),
+  ];
+}
+
+/** 标注员勾选：写回有效成员 id，并把本次新增的标注员从所有审核层级移除。 */
+function handleAnnotatorCheck(checked: Array<number | string>): void {
+  const previousIds = annotatorIds.value;
+  const ids = sanitizeIds(checked);
+  annotatorIds.value = ids;
+  // 互斥规则：成员一旦成为标注员，不允许再出现在任何审核模块中。
+  const added = new Set(ids.filter((id) => !previousIds.includes(id)));
+  if (!added.size) return;
+  const next: Record<string, number[]> = {};
+  for (const [levelKey, levelIds] of Object.entries(reviewerIdsByLevel.value)) {
+    next[levelKey] = levelIds.filter((id) => !added.has(id));
+  }
+  reviewerIdsByLevel.value = next;
+}
+
+/** 审核员勾选：按层级 levelOrder 写回该层级的有效成员 id。 */
+function handleReviewerCheck(
+  levelKey: string,
+  checked: Array<number | string>,
+): void {
+  reviewerIdsByLevel.value = {
+    ...reviewerIdsByLevel.value,
+    [levelKey]: sanitizeIds(checked),
+  };
+}
+
+/** 等待成员 store 初始化；失败时在本模块展示提示，支持手动重试。 */
+async function loadMembers(): Promise<void> {
+  memberLoadFailed.value = false;
+  try {
+    await memberStore.initialize();
+  } catch {
+    // 组件已卸载时不再回写提示状态，避免过期错误。
+    if (!disposed) memberLoadFailed.value = true;
+  }
+}
+
+/** 按方案 id 加载详情并重建审核层级；成功前保留空层级占位。 */
+async function loadPlanDetail(planId: number): Promise<void> {
+  const requestSeq = ++detailRequestSeq;
+  detailLoading.value = true;
+  detailFailed.value = false;
+  try {
+    const detail = await getQualityPlanDetailApi(planId);
+    // 过期响应（期间又切换了方案或组件已卸载）直接丢弃，不回写状态。
+    if (disposed || requestSeq !== detailRequestSeq) return;
+    planLevels.value = detail.levels;
+  } catch {
+    // 详情加载失败保留空层级，展示错误提示与重试入口。
+    if (!disposed && requestSeq === detailRequestSeq) {
+      planLevels.value = [];
+      detailFailed.value = true;
+    }
+  } finally {
+    if (!disposed && requestSeq === detailRequestSeq)
+      detailLoading.value = false;
+  }
+}
+
+/** 详情加载失败后的重试：重新请求当前选中的方案详情。 */
+function handleDetailRetry(): void {
+  if (props.qualityPlanId === undefined) return;
+  void loadPlanDetail(props.qualityPlanId);
+}
+
+// 方案选择变化：清空审核员选择（不同方案的层级不沿用），再按需加载详情。
+watch(
+  () => props.qualityPlanId,
+  (planId) => {
+    reviewerIdsByLevel.value = {};
+    planLevels.value = [];
+    if (planId === undefined) return;
+    void loadPlanDetail(planId);
+  },
+  { immediate: true },
+);
+
+// Store 获取时已自动懒加载，这里再等待一次以捕获失败状态供提示与重试。
+onMounted(() => {
+  void loadMembers();
+});
+onBeforeUnmount(() => {
+  disposed = true;
+});
+</script>
+
+<template>
+  <div class="team-member-section">
+    <!-- 成员候选加载失败时提供重试；不阻断方案详情的加载。 -->
+    <a-alert
+      v-if="memberLoadFailed"
+      class="m-b-16"
+      type="error"
+      show-icon
+      :message="t('projectManagement.create.memberArea.memberLoadFailed')"
+    >
+      <template #action>
+        <a-button size="small" @click="loadMembers">{{
+          t("projectManagement.create.retry")
+        }}</a-button>
+      </template>
+    </a-alert>
+    <!-- 方案详情加载失败时提供重试；重试仅重新请求当前方案详情。 -->
+    <a-alert
+      v-if="detailFailed"
+      class="m-b-16"
+      type="error"
+      show-icon
+      :message="t('projectManagement.create.memberArea.planDetailLoadFailed')"
+    >
+      <template #action>
+        <a-button size="small" @click="handleDetailRetry">{{
+          t("projectManagement.create.retry")
+        }}</a-button>
+      </template>
+    </a-alert>
+    <!-- 未选择质检方案时仅展示提示，不渲染成员选择区。 -->
+    <div v-if="qualityPlanId === undefined" class="tms-placeholder">
+      {{ t("projectManagement.create.memberArea.planRequired") }}
+    </div>
+    <!-- 方案详情加载中：整块占位，避免层级渲染完成前后布局跳变。 -->
+    <div v-else-if="detailLoading" class="tms-placeholder">
+      <a-spin />
+    </div>
+    <div v-else class="tms-grid">
+      <div class="tms-column">
+        <div class="tms-title">
+          {{ t("projectManagement.create.memberArea.annotator") }}
+        </div>
+        <div class="tms-block">
+          <div class="tms-block-title">
+            {{ t("projectManagement.create.memberArea.memberList") }}
+          </div>
+          <a-spin v-if="memberLoading" class="tms-tree-state" />
+          <a-empty
+            v-else-if="!memberTreeData.length"
+            class="tms-tree-state"
+            :description="t('projectManagement.create.memberArea.memberEmpty')"
+          />
+          <a-tree
+            v-else
+            checkable
+            default-expand-all
+            :checked-keys="annotatorIds"
+            :tree-data="memberTreeData"
+            @update:checked-keys="handleAnnotatorCheck"
+          />
+        </div>
+      </div>
+      <div class="tms-column">
+        <div v-for="level in reviewerLevels" :key="level.draftKey">
+          <div class="tms-title">{{ level.title }}</div>
+          <div class="tms-block">
+            <div class="tms-block-title">
+              {{ t("projectManagement.create.memberArea.memberList") }}
+            </div>
+            <a-spin v-if="memberLoading" class="tms-tree-state" />
+            <a-empty
+              v-else-if="!memberTreeData.length"
+              class="tms-tree-state"
+              :description="
+                t('projectManagement.create.memberArea.memberEmpty')
+              "
+            />
+            <a-tree
+              v-else
+              checkable
+              default-expand-all
+              :checked-keys="level.selectedIds"
+              :tree-data="reviewerTreeData"
+              @update:checked-keys="level.onCheck"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* 团队成员模块：左侧标注员固定，右侧审核员模块随方案层级自上而下堆叠。 */
+.tms-grid {
+  display: grid;
+  width: min(816px, 100%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+/* 右列多个审核模块按 24px 间距纵向堆叠，与左右列间距一致。 */
+.tms-column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* 模块标题：位于浅灰容器上方，加粗展示角色或层级名称。 */
+.tms-title {
+  margin-bottom: 8px;
+  color: var(--dm-text);
+  font-weight: 600;
+}
+
+/* 成员选择容器：浅灰圆角底与旧版成员区一致，深浅主题随变量适配。 */
+.tms-block {
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--dm-bg-layout);
+}
+
+.tms-block-title {
+  margin-bottom: 8px;
+  color: var(--dm-text);
+  font-weight: 600;
+}
+
+/* 未选方案提示与详情加载占位：保持与成员容器一致的浅灰视觉。 */
+.tms-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(816px, 100%);
+  min-height: 120px;
+  border-radius: 8px;
+  background: var(--dm-bg-layout);
+  color: var(--dm-text-3);
+}
+
+/* 成员树的加载与空态在容器内居中占位。 */
+.tms-tree-state {
+  width: 100%;
+  padding: 24px 0;
+}
+
+/* 窄屏时标注员与审核员模块退化为单列堆叠。 */
+@media (width <= 640px) {
+  .tms-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

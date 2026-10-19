@@ -6,8 +6,15 @@ import { useQualityPlanStore } from "@/stores/quality-plan";
 const { t } = useI18n();
 const qualityPlanStore = useQualityPlanStore();
 
-// 质检方案表单状态；v0.8 各模块设计完成后再统一聚合为页面草稿。
-const planId = ref<number>();
+// 选中方案 id 由页面持有（v-model:schemeId）：模块 5 据此加载方案详情渲染审核层级。
+defineProps<{
+  schemeId?: number;
+}>();
+
+// 选择变化上抛页面统一分发，本模块不再自存一份，避免两处状态漂移。
+const emit = defineEmits<{
+  (event: "update:schemeId", value: number | undefined): void;
+}>();
 
 // 候选加载失败标记：仅控制本模块内的错误提示与重试入口。
 const loadFailed = ref(false);
@@ -24,9 +31,9 @@ const options = computed(() =>
 // 候选加载中状态，直接映射全局 store 的加载阶段。
 const isLoading = computed(() => qualityPlanStore.status === "loading");
 
-/** 选择质检方案；非数字值（如清空）收敛为 undefined，交由必填校验兜底。 */
+/** 选择质检方案；非数字值（如清空）收敛为 undefined，交由页面与必填校验兜底。 */
 function handlePlanChange(value: unknown): void {
-  planId.value = typeof value === "number" ? value : undefined;
+  emit("update:schemeId", typeof value === "number" ? value : undefined);
 }
 
 /** 等待质量方案 store 初始化；失败时在本模块展示提示，支持手动重试。 */
@@ -71,7 +78,7 @@ onBeforeUnmount(() => {
         required
       >
         <a-select
-          :value="planId"
+          :value="schemeId"
           size="middle"
           :options="options"
           :loading="isLoading"
