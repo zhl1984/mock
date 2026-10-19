@@ -10,8 +10,8 @@ const projectName = ref("");
 const sceneType = ref<string>();
 const dateRange = ref<[string, string]>();
 const description = ref("");
-// 项目类型选中卡片 id，由公共组件 DmProjectTypeSelector 输出。
-const selectedProjectType = ref<number>();
+// 项目类型选中卡片 id 集合（多选），由公共组件 DmProjectTypeSelector 输出。
+const selectedProjectTypeIds = ref<number[]>([]);
 
 /** 场景类型下拉选项：v0.8 设计稿固定候选、不走接口，文案统一走语言包。 */
 const sceneTypeOptions = computed(() => [
@@ -75,8 +75,8 @@ const sceneTypeOptions = computed(() => [
       class="secondary-form-field--double"
       :label="t('projectManagement.create.fields.projectType')"
     >
-      <!-- 项目类型选择复用公共组件 DmProjectTypeSelector：不传 data 时自动从全局 store 加载缓存候选。 -->
-      <DmProjectTypeSelector v-model="selectedProjectType" />
+      <!-- 项目类型选择复用公共组件 DmProjectTypeSelector：不传 data 时自动从全局 store 加载缓存候选，多选。 -->
+      <DmProjectTypeSelector v-model="selectedProjectTypeIds" multiple />
     </a-form-item>
     <a-form-item :label="t('projectManagement.create.fields.dateRange')">
       <a-range-picker

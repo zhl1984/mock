@@ -55,6 +55,11 @@ watch(
   { immediate: true },
 );
 
+/** 选择器单选模式收敛选中值；公共组件多选集合不应出现，出现时按未选择处理。 */
+function handleProjectTypeSelect(value: number | number[]): void {
+  form.projectTypeId = typeof value === "number" ? value : undefined;
+}
+
 /** 修改模式校验关联设计器后返回独立表单副本。 */
 async function submit(): Promise<EditModelSubmission> {
   await formRef.value?.validate();
@@ -120,7 +125,10 @@ defineExpose({ submit });
           class="emf-designer"
           :class="{ 'emf-designer--readonly': props.readonly }"
         >
-          <DmProjectTypeSelector v-model="form.projectTypeId" />
+          <DmProjectTypeSelector
+            :model-value="form.projectTypeId"
+            @update:model-value="handleProjectTypeSelect"
+          />
         </div>
       </a-form-item>
       <a-form-item

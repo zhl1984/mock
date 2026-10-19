@@ -38,6 +38,11 @@ async function submit(): Promise<ConnectModelSubmission> {
   return { ...form, projectTypeId: form.projectTypeId };
 }
 defineExpose({ submit });
+
+/** 选择器单选模式收敛选中值；公共组件多选集合不应出现，出现时按未选择处理。 */
+function handleProjectTypeSelect(value: number | number[]): void {
+  form.projectTypeId = typeof value === "number" ? value : undefined;
+}
 </script>
 
 <template>
@@ -102,7 +107,10 @@ defineExpose({ submit });
         ]"
         class="secondary-form-field--double"
       >
-        <DmProjectTypeSelector v-model="form.projectTypeId" />
+        <DmProjectTypeSelector
+          :model-value="form.projectTypeId"
+          @update:model-value="handleProjectTypeSelect"
+        />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.saltLearning')"
