@@ -1392,11 +1392,13 @@ export default {
         qualityPlan: "选择质检方案",
         modelPreAnnotation: "模型预标注",
         saltSelfLearning: "SALT自主学习",
+        // SALT 自主学习开启后展示的两个必填配置项（设计稿标签含百分号单位）。
+        targetAccuracy: "达标准确度 (%)",
+        maxRounds: "轮数上限",
       },
       // 模型服务问号图标的悬浮提示文案，说明两项能力开关的开启前提。
       modelServiceHints: {
-        preAnnotation:
-          "开启模型预标注，标签模版中标签需与模型标签进行关联",
+        preAnnotation: "开启模型预标注，标签模版中标签需与模型标签进行关联",
         saltSelfLearning: "SALT自主学习，需向平台管理员申请授权",
       },
       placeholders: {

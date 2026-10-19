@@ -10,9 +10,24 @@ const { t } = useI18n();
 const preAnnotationEnabled = ref<boolean>(false);
 const saltSelfLearningEnabled = ref<boolean>(false);
 
+// SALT 自主学习配置项：开关开启后展示并要求填写，默认值取设计稿（准确度 90、轮数 5）。
+// 与旧版迭代配置一致，关闭开关仅隐藏输入、保留已填值，再次开启可继续编辑。
+const targetAccuracy = ref<number | undefined>();
+const maxRounds = ref<number | undefined>();
+
 /** antd 开关 change 事件参数类型；统一收敛为布尔值，非布尔值按关闭处理。 */
 function toSwitchBoolean(value: boolean | string | number): boolean {
   return typeof value === "boolean" ? value : false;
+}
+
+/** 更新达标准确度，仅接受数字；清空时置空留给后续必填校验，控件限 1～100 整数。 */
+function handleAccuracyChange(value: unknown): void {
+  targetAccuracy.value = typeof value === "number" ? value : undefined;
+}
+
+/** 更新轮数上限，仅接受数字；清空时置空留给后续必填校验，控件限正整数。 */
+function handleRoundsChange(value: unknown): void {
+  maxRounds.value = typeof value === "number" ? value : undefined;
 }
 
 // 开关行配置：标签、悬浮提示与绑定的开关状态集中维护，模板只做简单渲染。
@@ -53,6 +68,33 @@ const switchItems = computed(() => [
         <a-switch :checked="item.value" @update:checked="item.update" />
       </div>
     </div>
+    <!-- SALT 开启后展示两个必填配置项：标签在上、控件在下，与开关文案左对齐；
+         改造期间仅展示必填星号，校验与提交随提交流程统一设计。 -->
+    <a-form v-if="saltSelfLearningEnabled" class="mss-config" layout="vertical">
+      <a-form-item
+        :label="t('projectManagement.create.fields.targetAccuracy')"
+        required
+      >
+        <a-input-number
+          :value="targetAccuracy"
+          :min="1"
+          :max="100"
+          :precision="0"
+          @update:value="handleAccuracyChange"
+        />
+      </a-form-item>
+      <a-form-item
+        :label="t('projectManagement.create.fields.maxRounds')"
+        required
+      >
+        <a-input-number
+          :value="maxRounds"
+          :min="1"
+          :precision="0"
+          @update:value="handleRoundsChange"
+        />
+      </a-form-item>
+    </a-form>
   </div>
 </template>
 
@@ -88,6 +130,22 @@ const switchItems = computed(() => [
 .mss-hint-icon {
   color: var(--dm-text-3);
   cursor: help;
+}
+
+/* SALT 配置项区域：与开关行保持 24px 间距，占一列宽（400px）与其他模块输入对齐。 */
+.mss-config {
+  width: 400px;
+  max-width: 100%;
+  margin-top: 24px;
+}
+
+/* 数字输入占满表单项宽度；末项去掉默认下边距，避免模块卡片底部留白。 */
+.mss-config :deep(.ant-input-number) {
+  width: 100%;
+}
+
+.mss-config :deep(.ant-form-item:last-child) {
+  margin-bottom: 0;
 }
 
 /* 窄屏时开关行退化为单列全宽。 */
