@@ -396,6 +396,8 @@ describe("模板统一草稿与手动保存", () => {
     expect(modelApi).not.toHaveBeenCalled();
     modelApi.mockRejectedValueOnce(new Error("候选加载失败"));
     await state.loadModelLabels();
+    expect(modelApi).toHaveBeenLastCalledWith(state.draft.value!.typeId);
+    expect(toolsApi).toHaveBeenLastCalledWith(state.draft.value!.typeId);
     expect(state.modelLoadError.value).toBe("候选加载失败");
     expect(message.error).toHaveBeenCalledExactlyOnceWith("候选加载失败");
     expect(state.draft.value!.name).toBe("原模板");

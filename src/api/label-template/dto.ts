@@ -1,4 +1,4 @@
-/** 标签模板 OpenAPI 协议；候选接口尚未提供，不在这里补造端点。 */
+/** 标签模板及候选接口的统一业务响应包装。 */
 export interface TemplateResponse<T> {
   code: string | number;
   message: string;
@@ -92,6 +92,7 @@ export interface TemplateRequest {
     pageSize?: number;
     keyword?: string;
     versionId?: number;
+    designerId?: number;
   };
   data?: unknown;
 }

@@ -28,6 +28,9 @@ const rows = computed(() => {
   const names = new Map(props.labels.map((label) => [label.id, label.name]));
   return props.labels.map((label) => {
     const options = props.candidates.map((candidate) => {
+      const displayName = candidate.modelName
+        ? `${candidate.modelName} / ${candidate.name}`
+        : candidate.name;
       const owner = props.mappings.find(
         (mapping) =>
           mapping.modelLabelId === candidate.id &&
@@ -38,18 +41,25 @@ const rows = computed(() => {
         value: candidate.id,
         label: owner
           ? t("labelTemplate.editor.matching.occupied", {
-              name: candidate.name,
+              name: displayName,
               label: names.get(owner.labelId),
             })
-          : candidate.name,
+          : displayName,
         disabled: Boolean(owner),
       };
     });
+    const mapping = props.mappings.find((item) => item.labelId === label.id);
+    // 已失效候选仅在原行按保存快照回显，不能作为其他行的新候选。
+    if (mapping && !options.some((item) => item.value === mapping.modelLabelId))
+      options.push({
+        value: mapping.modelLabelId,
+        label: mapping.modelLabelName || mapping.modelLabelId,
+        disabled: true,
+      });
     return {
       id: label.id,
       name: label.name,
-      value: props.mappings.find((mapping) => mapping.labelId === label.id)
-        ?.modelLabelId,
+      value: mapping?.modelLabelId,
       options,
       accessibleName: t("labelTemplate.editor.matching.selectForLabel", {
         name: label.name,

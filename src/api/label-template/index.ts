@@ -150,6 +150,8 @@ async function request(input: TemplateRequest): Promise<unknown> {
       ...(input.params ? { params: input.params } : {}),
       ...(input.data === undefined ? {} : { data: input.data }),
       redirectOnNotFound: false,
+      // 页面统一用 message.error 反馈失败，避免公共拦截器另弹错误对话框。
+      skipError: true,
     });
   } catch (error) {
     const message = isObject(error)
@@ -290,17 +292,28 @@ export async function getLabelTemplateTypesApi(): Promise<
 > {
   return (await candidates()).getTypes();
 }
-/** 获取工具候选；数字 ID 保持页面使用的字符串形式。 */
+/** 按模板 dataTypeId 查询设计器工具；本模块约定两者 ID 相同。 */
 export async function getLabelTemplateToolsApi(
   typeId: string,
 ): Promise<TemplateTool[]> {
-  return (await candidates()).getTools(typeId);
+  const value = await request({
+    method: "GET",
+    path: `/annotation-designers/${numericId(typeId)}`,
+  });
+  const { parseTools } = await import("./candidates");
+  return parseTools(value);
 }
-/** 获取模型候选，禁止猜测文档外的请求地址。 */
+/** 查询设计器下的有效模型标签，保留跨模型同名标签及其来源。 */
 export async function getLabelTemplateModelLabelsApi(
   typeId: string,
 ): Promise<TemplateModelLabel[]> {
-  return (await candidates()).getModelLabels(typeId);
+  const value = await request({
+    method: "GET",
+    path: "/model-labels",
+    params: { designerId: numericId(typeId) },
+  });
+  const { parseModelLabels } = await import("./candidates");
+  return parseModelLabels(value);
 }
 
 /**

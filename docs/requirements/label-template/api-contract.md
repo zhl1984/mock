@@ -14,8 +14,12 @@
 - `PUT /label-templates/{templateId}`：名称、模型开关、完整标签配置，返回 `templateId/versionId`；首次 V1，以后逐次增加，前端继续显示最新版本，不新增版本选择 UI。
 - `DELETE /label-templates/{templateId}`：逻辑删除，文档定义返回 `data:true`，实测成功返回 `data:null`；两者均须业务码成功才视为删除成功，历史数据保留但删除记录不可访问。
 
+- `GET /annotation-designers/{designerId}`：本模块直接以模板 `dataTypeId` 作为正整数 `designerId`，工具候选取详情 `data.tools` 的 `toolId/toolName`；全局标签不使用工具。
+- `GET /model-labels`：本模块仅传正整数 `designerId={dataTypeId}`；成功返回数组，项为 `id/labelName/modelId/modelName`，保留不同模型下同名标签。无有效模型标签时为空数组，历史配置回显不依赖候选中仍有该标签。
+
 ## 数据结构及状态规则
 
+- 标签模板请求设置 `skipError: true`，HTTP/业务失败交给现有页面 `message.error` 展示，不触发公共错误对话框。保持 `redirectOnNotFound: false` 和原有鉴权逻辑；错误优先显示后端消息。PUT 提交完整配置，工具修改只改变自定义标签的 `annotationToolId`，不得重置其他属性。
 - JSON 使用详情字段名称与层级：`templateName`、`modelMatchEnabled`（0/1）、统一的 `labels`；`labelType` 为 `NORMAL/GLOBAL`，模型关系位于对应标签中；属性为 `attributes[].attributeName/config`，枚举为 `config.constraint.options`，默认值保存选项 `value`，不再输出前端选项 ID。
 - JSON 展示详情元数据（模板 ID、数据类型、描述、版本）供核对，这些字段不可通过编辑修改；保存请求仅包含接口白名单，不提交响应补充的 ID、工具名称等只读字段。新增标签/属性可省略服务端 ID，前端生成临时选择标识，保存后采用服务端分配的数字 ID。
 - 自定义标签未选工具的编辑草稿在 JSON 中临时使用 `annotationToolId:0`，允许切回表单继续填写；正式详情解析及 PUT 提交均拒绝该占位值，不能将其作为合法工具提交。全局标签不设置工具，JSON、保存请求均不包含 `annotationToolId`、`annotationToolName`。
@@ -27,7 +31,7 @@
 
 ## 文档缺口及临时边界
 
-- 文件说明提到类型/模型选项，但 `paths` 实际只有上述五端点。类型来源由公共选择器及其全局缓存维护；工具复用真实系统工具列表 `/annotation-tools`，不猜测类型关联；用户确认模型候选本轮暂跳过，待后续确认契约，不保留占位候选或虚构端点。
+- 原模板文档的 `paths` 只有模板五端点；本轮用户另提供 `设计器.openapi.json` 与 `查询模型列表.openapi.json`，补齐工具和模型候选契约。类型来源仍由公共选择器及其全局缓存维护；本模块直接以 `dataTypeId` 作为 `designerId`，不修改公共类型组件或其他模块。
 - 没有复制端点；页面复制通过查询详情、创建模板、保存配置组合完成，失败需要显式报告，不声称事务性复制。
 - 没有类型/匹配筛选 query；本地列表适配在读取完整接口分页后按现有筛选过滤再分页，不将未定义字段伪装为接口参数。
 - 列表已有 modifiable 用于编辑/删除置灰，详情和保存期间状态保护仍待协议；自动化测试使用锁定业务码夹具验证失败保留输入，不假造真实项目引用状态。
@@ -41,6 +45,7 @@
 - 创建无版本、保存递增版本、历史快照隔离、逻辑删除、重名及长度、空标签、自定义工具必填、全局工具字段禁传、模型必填、关闭关系清空。
 - 业务码失败与空/异常响应结构均拦截；仅 DELETE 的成功业务响应允许 `data:null`，其他接口仍拒绝空数据。保存白名单不允许改模板类型及描述；生产不加载 mock。
 - 保留模式切换错误保护、暂存标签隔离、手动保存、防重入以及现有列表交互测试。
+- 候选验收覆盖正整数 designerId 参数、设计器 tools 转换、模型来源保留、跨模型同名展示与搜索、历史关系回显、按 ID 占用、原始标签名提交快照，以及空数组/业务失败/网络异常及重试；自动化通过不代表真实浏览器联调已通过。
 
 ## 公共类型选择器接入
 
@@ -72,7 +77,7 @@
 - 实测公共选择器的 `id:1` 展示“2D图像”，但提交该 ID 后，真实详情返回 `dataTypeName: "3D点云"`；上游候选与后端类型字典尚未对齐，由候选提供方后续处理。本轮不按名称猜测或重映射 ID，不能将类型名称一致性列为已通过。
 - 实测后端 `GLOBAL` 标签详情仍可能返回工具字段。详情转换不读取全局工具字段，不因此拒绝成功响应；JSON 与 PUT 仍不包含全局工具字段，全局标签无工具的业务规则保持不变。
 - 实测 DELETE 成功响应为 `{code:"0",message:"success",data:null}`，与文档的 `data:true` 不同。仅 DELETE 在业务码成功时接受 `null` 或 `true`，`false` 或缺失 `data` 仍视为异常；其他接口继续拒绝空数据。验收同时覆盖两种删除成功响应及失败、缺失数据分支。
-- 工具候选复用已有 `/annotation-tools`，返回系统真实工具 ID/名称；接口未定义类型关联，暂不按类型猜测过滤。用户确认模型标签候选本轮暂跳过、后续再确认；移除占位数据并明确提示待接入，不能用平台标签 ID 冒充 `modelLabelId`。
+- 工具候选请求 `GET /annotation-designers/{designerId}`，将 `data.tools` 中的 `toolId/toolName` 转为候选 ID/名称；模型候选请求 `GET /model-labels`，仅传 `designerId` 查询参数，将 `id/labelName/modelId/modelName` 转为模型标签及来源。两者的 `designerId` 均直接取模板 `dataTypeId`，请求沿用标签模板 API 层封装、业务码判断与 `redirectOnNotFound: false`，不修改公共 API。不同模型下同名标签不合并，界面显示“模型名 / 标签名”；占用和提交按模型标签 ID，提交快照保留原始标签名，不能用平台标签 ID 或组合展示文案替代。历史映射按模板配置回显。
 - 列表 modifiable 已接入，详情引用状态仍待完善；真实后端业务错误必须原样反馈。
 - 验收覆盖真实列表/名称搜索、新建、详情与保存版本回读、复制和删除；自动化覆盖 HTTP 参数白名单、生产请求、业务失败、空响应及保存回读失败不重复写入。真实未完成项需单独记录，不以测试夹具替代联调结果。
 

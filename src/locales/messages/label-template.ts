@@ -125,8 +125,6 @@ export default {
     copyIncomplete: "复制未完成，已创建模板 {id}：{message}",
     savedReadFailed:
       "模板 {id} 已保存为版本 {versionId}，但详情读取失败：{message}。请重新加载确认，避免重复保存。",
-    modelCandidatesPending:
-      "模型标签候选接口待后端提供，暂无法选择新的模型标签",
     notFound: "标签模板不存在",
     nameRequired: "请输入模板名称",
     typeRequired: "请选择有效的模板类型",

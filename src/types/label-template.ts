@@ -60,6 +60,9 @@ export interface TemplateTool {
 export interface TemplateModelLabel {
   id: string;
   name: string;
+  /** 来源用于区分不同模型的同名标签，不写入标签名称快照。 */
+  modelId?: string;
+  modelName?: string;
 }
 
 export interface LabelTemplateDetail extends LabelTemplateRecord {

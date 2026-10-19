@@ -1,4 +1,3 @@
-import { getAnnotationToolsApi } from "@/api/development-config";
 import { i18n } from "@/locales";
 import { useProjectTypeStore } from "@/stores/project-type";
 import type { LabelTemplateTypeGroup } from "./index";
@@ -26,29 +25,50 @@ export function getTypes(): LabelTemplateTypeGroup[] {
   }));
 }
 
-/** 工具接口返回系统候选；后端尚未提供 dataTypeId 关联，不猜测类型过滤规则。 */
-export async function getTools(_typeId: string): Promise<TemplateTool[]> {
-  const tools = await getAnnotationToolsApi();
-  if (
-    !Array.isArray(tools) ||
-    tools.some(
-      (tool) =>
-        !tool ||
-        !Number.isSafeInteger(tool.toolId) ||
-        tool.toolId <= 0 ||
-        typeof tool.toolName !== "string",
-    )
-  )
-    throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
-  return tools.map((tool) => ({
-    id: String(tool.toolId),
-    name: tool.toolName,
-  }));
+/** 仅检查候选使用的字段，忽略设计器中不属于标签模板的其他配置。 */
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** 待后端提供模型标签候选契约；平台标签 ID 不能冒充 modelLabelId。 */
-export async function getModelLabels(
-  _typeId: string,
-): Promise<TemplateModelLabel[]> {
-  throw new Error(i18n.global.t("labelTemplate.errors.modelCandidatesPending"));
+/** 候选 ID 必须能原样转换为可提交的正整数 ID。 */
+function isId(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+/** 设计器详情只提取 tools，不以系统工具列表或类型名称推断候选。 */
+export function parseTools(value: unknown): TemplateTool[] {
+  const tools = isObject(value) ? value.tools : undefined;
+  if (!Array.isArray(tools))
+    throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+  return tools.map((tool: unknown) => {
+    if (
+      !isObject(tool) ||
+      !isId(tool.toolId) ||
+      typeof tool.toolName !== "string"
+    )
+      throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+    return { id: String(tool.toolId), name: tool.toolName };
+  });
+}
+
+/** 模型标签保留服务端 ID 和来源，不按标签名称去重或混用平台标签 ID。 */
+export function parseModelLabels(value: unknown): TemplateModelLabel[] {
+  if (!Array.isArray(value))
+    throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+  return value.map((item: unknown) => {
+    if (
+      !isObject(item) ||
+      !isId(item.id) ||
+      !isId(item.modelId) ||
+      typeof item.labelName !== "string" ||
+      typeof item.modelName !== "string"
+    )
+      throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+    return {
+      id: String(item.id),
+      name: item.labelName,
+      modelId: String(item.modelId),
+      modelName: item.modelName,
+    };
+  });
 }
