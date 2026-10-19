@@ -76,16 +76,12 @@ async function handleConfirm(): Promise<void> {
     const form = await formRef.value?.submit();
     if (!form) return;
     await updateModelConfigApi(current.key, {
+      apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
-      // 最新设计不编辑输出标签，更新时原样保留详情中的现有关联。
-      labels: current.labels.map((label) => ({
-        outputLabelName: label.outputLabelName,
-        platformLabelId: label.platformLabelId,
-      })),
+      designerIds: [form.projectTypeId],
       modelDesc: form.purpose,
-      projectTypeId: form.projectTypeId,
+      modelName: form.name,
       selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: current.selfIterationSupported,
     });
     message.success(t("modelConfig.feedback.updated"));
     returnToList();

@@ -24,7 +24,10 @@ export function formatModelAccessTime(
 export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
   return {
     apiKey: model.apiKey ?? "",
-    confidence: model.accuracy === null ? "-" : String(model.accuracy),
+    confidence:
+      (model.averageConfidence ?? model.accuracy) === null
+        ? "-"
+        : String(model.averageConfidence ?? model.accuracy),
     description: model.modelDesc ?? "-",
     endpoint: model.apiEndpoint,
     key: model.modelId,
@@ -36,9 +39,10 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     name: model.modelName,
     protocol:
       model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
-    projectTypeId: model.projectTypeId,
+    projectTypeId: model.designerIds?.find(
+      (id) => Number.isSafeInteger(id) && id > 0,
+    ),
     selfIterationEnabled: model.selfIterationEnabled,
-    selfIterationSupported: model.selfIterationSupported,
     status: model.selfIterationEnabled ? "ready" : "notReady",
     updatedAt: formatModelAccessTime(model.createdAt),
     version: model.versionNo,

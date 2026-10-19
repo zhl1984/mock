@@ -40,12 +40,10 @@ async function handleConfirm(): Promise<void> {
       apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
       apiProtocol: "HTTP_JSON",
-      labels: [],
+      designerIds: [form.projectTypeId],
       modelDesc: form.purpose,
       modelName: form.name,
-      projectTypeId: form.projectTypeId,
       selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: true,
     });
     message.success(t("modelConfig.feedback.created"));
     returnToList();

@@ -66,7 +66,7 @@ async function handleSubmit(input: QualityPlanInput): Promise<void> {
       if (!Number.isInteger(planId.value) || planId.value <= 0 || !plan.value) {
         throw new Error(t("qualityPlan.feedback.detailFailed"));
       }
-      await updateQualityPlanApi(planId.value, input);
+      await updateQualityPlanApi(planId.value, plan.value.versionId, input);
       message.success(t("qualityPlan.feedback.updateSuccess"));
     } else {
       await createQualityPlanApi(input);

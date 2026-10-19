@@ -20,7 +20,6 @@ export interface ModelRecord {
   protocol: string;
   projectTypeId?: number;
   selfIterationEnabled: boolean;
-  selfIterationSupported: boolean;
   status: ModelStatus;
   updatedAt: string;
   version: string;

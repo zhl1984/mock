@@ -91,7 +91,7 @@ const columns = computed<DmTableColumn<QualityPlanTableItem>[]>(() => [
     width: 180,
     dmFilter: {
       type: "enum",
-      options: ["teamReview", "selfReview"].map((value) => ({
+      options: ["selfReview"].map((value) => ({
         value,
         label: t(`qualityPlan.dataFlow.${value}`),
       })),
@@ -112,7 +112,7 @@ const columns = computed<DmTableColumn<QualityPlanTableItem>[]>(() => [
   },
 ]);
 
-/** 按表格内置数字筛选项过滤当前已加载页的层级数量。 */
+/** 按最小值、最大值及边界设置过滤当前已加载页的节点层级。 */
 function matchesLevelFilter(levelCount: number): boolean {
   const filter = levelFilter.value;
   if (!filter || (filter.min === undefined && filter.max === undefined)) {
@@ -243,17 +243,13 @@ function handleTableFilter(query: DmTableQuery) {
 /** 将枚举筛选值收窄为页面支持的数据流转类型。 */
 function parseDataFlowFilter(value: unknown): QualityPlanDataFlow | undefined {
   const candidate = Array.isArray(value) ? value[0] : value;
-  return candidate === "teamReview" || candidate === "selfReview"
-    ? candidate
-    : undefined;
+  return candidate === "selfReview" ? candidate : undefined;
 }
 
-/** 将 DmAppTable 数字筛选值收窄为页面可消费的范围对象。 */
+/** 将表格数字筛选值收窄为当前页区间过滤条件。 */
 function parseLevelFilter(value: unknown): LevelFilter | undefined {
   const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate || typeof candidate !== "object") {
-    return undefined;
-  }
+  if (!candidate || typeof candidate !== "object") return undefined;
 
   const filter = candidate as Record<string, unknown>;
   const min = typeof filter.min === "number" ? filter.min : undefined;

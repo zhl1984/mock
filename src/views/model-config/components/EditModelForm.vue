@@ -84,17 +84,37 @@ defineExpose({ submit });
     >
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
+        name="name"
+        :rules="
+          props.readonly
+            ? []
+            : [
+                {
+                  required: true,
+                  message: t('modelConfig.connectModal.requiredName'),
+                },
+              ]
+        "
         class="secondary-form-field"
-        required
       >
-        <a-input :value="form.name" disabled />
+        <a-input v-model:value="form.name" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
+        name="endpoint"
+        :rules="
+          props.readonly
+            ? []
+            : [
+                {
+                  required: true,
+                  message: t('modelConfig.connectModal.requiredEndpoint'),
+                },
+              ]
+        "
         class="secondary-form-field--double"
-        required
       >
-        <a-input :value="form.endpoint" disabled />
+        <a-input v-model:value="form.endpoint" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
