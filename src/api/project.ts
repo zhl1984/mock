@@ -321,23 +321,23 @@ export async function getProjectTaskOverviewApi(
 
 /**
  * v0.8 UI 设计稿的项目类型选项业务模型（「项目类型」公共选择组件的候选数据）。
- * 与公共组件 DmProjectTypeSelector 的数据契约保持一致；接入真实接口后由 API 层
- * 将后端分类树响应转换为本结构，页面与公共组件不感知协议字段。
+ * 与公共组件 DmProjectTypeSelector 的数据契约保持一致；API 层负责把
+ * /annotation-designers 响应转换为本结构，页面与公共组件不感知协议字段。
  */
 export interface ProjectTypeOption {
-  /** 卡片 id，选中后回传给页面。 */
+  /** 卡片 id（设计器 ID），选中后回传给页面。 */
   id: number;
-  /** 类型编码（如 IMAGE_2D），公共组件用于匹配展示图标。 */
+  /** 类型编码（真实接口为设计器编码 designerCode），公共组件用于匹配展示图标。 */
   typeCode: string;
-  /** 类型名称，如「2D图像」。 */
+  /** 类型名称（设计器 dataType），如「2D图像」。 */
   typeName: string;
-  /** 类型描述文案。 */
+  /** 类型描述文案（设计器 designerDesc）。 */
   description: string;
 }
 
 /** 项目类型分类（组件内对应一个页签）及其选项卡片。 */
 export interface ProjectTypeCategory {
-  /** 分类编码，如 IMAGE。 */
+  /** 分类编码；后端无独立分类编码，以分类名称（category）作为页签标识。 */
   categoryCode: string;
   /** 分类名称，如「图像」。 */
   categoryName: string;
@@ -345,243 +345,156 @@ export interface ProjectTypeCategory {
   options: ProjectTypeOption[];
 }
 
+/** 标注设计器（项目类型候选）的启用状态；仅启用设计器进入选择候选。 */
+export type AnnotationDesignerStatus = "ENABLED" | "DISABLED";
+
+/** /annotation-designers 列表项的后端协议结构；仅声明前端候选使用的字段。 */
+interface AnnotationDesignerDto {
+  designerId: number;
+  designerCode: string;
+  /** 一级分类名称（如「图像」），后端无独立分类编码。 */
+  category: string;
+  /** 卡片标题，如「2D图像」。 */
+  dataType: string;
+  designerDesc: string | null;
+}
+
 /**
- * 查询项目类型选项列表（UI 设计分支 mock，仅服务于 v0.8 新建项目页基础配置模块）。
- * 用途：后端项目类型接口尚未就绪，先按后端提供的全量数据结构返回静态候选，保证设计体验完整。
- * 参数：无。
- * 返回：ProjectTypeCategory[]，六个分类页签及其选项卡片；接入真实接口时保持函数签名
- * 与返回结构不变，仅替换实现，并同步更新 create/requirements.md 中的 mock 说明。
- * 说明：后端候选中的 status/designerId 字段当前交互不使用（产品确认全部卡片可选），
- * 不进入返回模型；后续若需按状态限制可选性，由本 API 层转换补充并更新组件需求文档。
+ * 查询标注设计器列表并转换为项目类型候选（「项目类型」公共选择组件的数据源）。
+ * 用途：v0.8 新建项目页基础配置等项目类型选择场景；分类按 category（一级分类）分组，
+ *   dataType 作为卡片标题、designerDesc 作为描述、designerCode 供组件匹配图标。
+ * 参数：status 过滤设计器状态，默认只取启用（ENABLED）；DISABLED 供后续管理场景使用。
+ * 返回：ProjectTypeCategory[]，分类与卡片均按后端返回顺序排列；空列表为合法空态。
+ * 说明：响应中的 designerName/tools 等字段当前交互不使用，不进入返回模型；
+ *   接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
  */
-export async function getProjectTypeOptionsApi(): Promise<
-  ProjectTypeCategory[]
-> {
-  // 静态数据来自后端提供的项目类型全量结构（2026-10）；异步返回以保持加载流程与真实接口一致。
-  return [
-    {
-      categoryCode: "IMAGE",
-      categoryName: "图像",
-      options: [
-        {
-          id: 1,
-          typeCode: "IMAGE_2D",
-          typeName: "2D图像",
-          description: "支持分类、目标检测、语义分割、关键点标注，适配模型训练",
-        },
-        {
-          id: 2,
-          typeCode: "IMAGE_2D_SEQUENCE",
-          typeName: "2D图像连续帧",
-          description: "支持逐帧目标检测、分割与一致性标注，常用于连续图像场景",
-        },
-        {
-          id: 3,
-          typeCode: "IMAGE_VIDEO_TRACKING",
-          typeName: "视频识别追踪",
-          description:
-            "适用视频数据的目标检测与追踪，支持目标在多帧中的持续标注",
-        },
-        {
-          id: 4,
-          typeCode: "IMAGE_CLEANING",
-          typeName: "图片数据清洗",
-          description:
-            "适用图像数据的质量筛选与清洗处理，支持无效数据剔除、质量判定",
-        },
-        {
-          id: 5,
-          typeCode: "IMAGE_SAR",
-          typeName: "合成孔径雷达(SAR)",
-          description:
-            "适用于SAR雷达影像数据的目标标注，支持复杂地物与目标的标注",
-        },
-        {
-          id: 6,
-          typeCode: "IMAGE_CT",
-          typeName: "CT医学影像",
-          description: "适用医学DICOM文件标注，支持医学样本多层级数据连续标注",
-        },
-      ],
-    },
-    {
-      categoryCode: "POINT_CLOUD",
-      categoryName: "点云",
-      options: [
-        {
-          id: 7,
-          typeCode: "POINT_CLOUD_3D",
-          typeName: "3D点云",
-          description:
-            "适用于3D点云数据的目标检测与分割标注，支持三维空间标注能力",
-        },
-        {
-          id: 8,
-          typeCode: "POINT_CLOUD_3D_SEQUENCE",
-          typeName: "3D点云连续帧",
-          description: "适用于连续帧3D点云数据的目标检测与分割，保持多帧一致性",
-        },
-        {
-          id: 9,
-          typeCode: "POINT_CLOUD_4D",
-          typeName: "4D点云",
-          description:
-            "适用融合时间维度的高阶点云数据标注，支持目标识别与时空建模",
-        },
-        {
-          id: 10,
-          typeCode: "POINT_CLOUD_LARGE",
-          typeName: "大点云",
-          description:
-            "适用亿级点云数据的目标检测与精细分割，流畅加载、高效渲染",
-        },
-      ],
-    },
-    {
-      categoryCode: "TEXT",
-      categoryName: "文本",
-      options: [
-        {
-          id: 11,
-          typeCode: "TEXT_SUMMARIZATION",
-          typeName: "文本总结",
-          description:
-            "长文本内容的摘要标注任务，支持人工生成或校验文本摘要结果",
-        },
-        {
-          id: 12,
-          typeCode: "TEXT_MULTI_TURN_DIALOGUE",
-          typeName: "多轮对话",
-          description:
-            "对话类数据的多轮结构化标注，支持对话关系、角色与上下文标注",
-        },
-        {
-          id: 13,
-          typeCode: "TEXT_REWRITING",
-          typeName: "文本改写",
-          description:
-            "文本重写与表达变换任务，支持同义改写、风格调整等标注需求",
-        },
-        {
-          id: 14,
-          typeCode: "TEXT_MIND_MAP",
-          typeName: "文本思维导图",
-          description:
-            "文本结构梳理与层级关系标注，将文本转化为思维导图或结构化结果",
-        },
-        {
-          id: 15,
-          typeCode: "TEXT_ENTITY_RECOGNITION",
-          typeName: "文本实体识别",
-          description: "适用于文本中实体信息的抽取与标注，支持多类型实体识别",
-        },
-        {
-          id: 16,
-          typeCode: "TEXT_PARSING",
-          typeName: "文本解析",
-          description: "适用文本结构化解析任务，将非结构化文本转化为结构化结果",
-        },
-        {
-          id: 17,
-          typeCode: "TEXT_QA_PAIR",
-          typeName: "文本问答对",
-          description:
-            "适用问答数据构建任务，支持问题与答案的配对、编辑与质量校验",
-        },
-        {
-          id: 18,
-          typeCode: "TEXT_ANSWER_SELECTION",
-          typeName: "优质答案选择",
-          description:
-            "适用多候选答案的筛选评估场景，支持人工选择或排序高质量答案",
-        },
-      ],
-    },
-    {
-      categoryCode: "LLM",
-      categoryName: "大模型",
-      options: [
-        {
-          id: 19,
-          typeCode: "LLM_MULTIDIMENSIONAL_TABLE",
-          typeName: "多维表格",
-          description:
-            "复杂表格的结构化标注与校验，支持多维字段、层级关系与语义对齐",
-        },
-        {
-          id: 20,
-          typeCode: "LLM_EVALUATION",
-          typeName: "大模型评测",
-          description:
-            "支持准确性、合规性、逻辑性多维度评测标注，评估大模型效果",
-        },
-      ],
-    },
-    {
-      categoryCode: "AUDIO_VIDEO",
-      categoryName: "音视频",
-      options: [
-        {
-          id: 21,
-          typeCode: "AUDIO_TRANSCRIPTION",
-          typeName: "语音转录",
-          description:
-            "适用于语音数据的内容转写与整体语义标注任务，满足语音类分析",
-        },
-        {
-          id: 22,
-          typeCode: "AUDIO_SEGMENTATION",
-          typeName: "语音切分",
-          description: "支持按语义、说话人、时间维度切分标注，适配语音语料加工",
-        },
-        {
-          id: 23,
-          typeCode: "AUDIO_STEREO_SEGMENTATION",
-          typeName: "双声道语音切分",
-          description:
-            "支持声道分离、说话人区分、片段精准切分，适配双轨音频处理",
-        },
-        {
-          id: 24,
-          typeCode: "VIDEO_ANNOTATION",
-          typeName: "视频标注",
-          description: "适用于视频数据的内容标注任务，支持事件与属性标注",
-        },
-        {
-          id: 25,
-          typeCode: "VIDEO_SEGMENTATION",
-          typeName: "视频切分",
-          description:
-            "支持按时间、内容或事件维度切分视频片段，适配视频素材加工",
-        },
-      ],
-    },
-    {
-      categoryCode: "DATA_COLLECTION",
-      categoryName: "数据采集",
-      options: [
-        {
-          id: 26,
-          typeCode: "COLLECTION_AGENT_TRACKER",
-          typeName: "Agent Tracker",
-          description:
-            "适用于Agent行为数据的采集与记录，支持多步骤与行为轨迹采集",
-        },
-        {
-          id: 27,
-          typeCode: "COLLECTION_IMAGE",
-          typeName: "图片采集",
-          description: "支持多场景定制化图片采集与质量校验，可按需制定规范",
-        },
-        {
-          id: 28,
-          typeCode: "COLLECTION_AUDIO",
-          typeName: "语音采集",
-          description: "支持多场景语音采集与质量筛查，适配语料构建",
-        },
-      ],
-    },
-  ];
+export async function getProjectTypeOptionsApi(
+  status: AnnotationDesignerStatus = "ENABLED",
+): Promise<ProjectTypeCategory[]> {
+  const response = await http.get<ApiResponse<AnnotationDesignerDto[]>>(
+    "/annotation-designers",
+    { params: { status }, redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("components.projectTypeSelector.loadFailed"),
+    );
+  }
+  // data 缺失兜底为空列表；结构不是数组则属于异常响应，不能伪装成空候选。
+  const list = response.data.data ?? [];
+  if (!Array.isArray(list))
+    throw new Error(i18n.global.t("components.projectTypeSelector.loadFailed"));
+  const seenIds = new Set<number>();
+  for (const item of list) {
+    // 逐项校验协议字段：非法记录不让其以空卡片形式混入候选。
+    if (
+      !item ||
+      !Number.isSafeInteger(item.designerId) ||
+      item.designerId <= 0 ||
+      typeof item.designerCode !== "string" ||
+      typeof item.category !== "string" ||
+      !item.category ||
+      typeof item.dataType !== "string" ||
+      !item.dataType ||
+      !(item.designerDesc === null || typeof item.designerDesc === "string")
+    ) {
+      throw new Error(
+        i18n.global.t("components.projectTypeSelector.loadFailed"),
+      );
+    }
+    // 卡片 id 需在全部页签间唯一，重复 id 会破坏选中回显语义。
+    if (seenIds.has(item.designerId))
+      throw new Error(
+        i18n.global.t("components.projectTypeSelector.loadFailed"),
+      );
+    seenIds.add(item.designerId);
+  }
+  // 按 category 分组并保持后端返回顺序；分类名同时作为页签标识。
+  const categories: ProjectTypeCategory[] = [];
+  const categoryIndex = new Map<string, ProjectTypeCategory>();
+  for (const item of list) {
+    let category = categoryIndex.get(item.category);
+    if (!category) {
+      category = {
+        categoryCode: item.category,
+        categoryName: item.category,
+        options: [],
+      };
+      categoryIndex.set(item.category, category);
+      categories.push(category);
+    }
+    category.options.push({
+      id: item.designerId,
+      typeCode: item.designerCode,
+      typeName: item.dataType,
+      description: item.designerDesc ?? "",
+    });
+  }
+  return categories;
+}
+
+/** 场景类型候选项的前端业务模型（v0.8 新建项目页「场景类型」下拉）。 */
+export interface SceneTypeOption {
+  /** 场景类型编码，选中后作为表单值返回给页面。 */
+  code: string;
+  /** 场景类型展示名称（对应后端 description 字段）。 */
+  name: string;
+}
+
+/** /projects/scene-types 列表项的后端协议结构；仅声明前端候选使用的字段。 */
+interface SceneTypeDto {
+  code: string;
+  description: string;
+}
+
+/**
+ * 查询场景类型候选列表并转换为前端选项模型。
+ * 用途：v0.8 新建项目页基础配置的「场景类型」下拉候选；无请求参数，全量返回。
+ * 返回：SceneTypeOption[]，按后端返回顺序排列；空列表为合法空态。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function getSceneTypeOptionsApi(): Promise<SceneTypeOption[]> {
+  const response = await http.get<ApiResponse<SceneTypeDto[]>>(
+    "/projects/scene-types",
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+    );
+  }
+  // data 缺失兜底为空列表；结构不是数组则属于异常响应，不能伪装成空候选。
+  const list = response.data.data ?? [];
+  if (!Array.isArray(list))
+    throw new Error(
+      i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+    );
+  const seenCodes = new Set<string>();
+  for (const item of list) {
+    // 逐项校验协议字段：编码或名称为空的记录混入候选会导致选中后无法回显。
+    if (
+      !item ||
+      typeof item.code !== "string" ||
+      !item.code ||
+      typeof item.description !== "string" ||
+      !item.description
+    ) {
+      throw new Error(
+        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+      );
+    }
+    // 编码需全局唯一，重复编码会破坏单选下拉的选中语义。
+    if (seenCodes.has(item.code))
+      throw new Error(
+        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+      );
+    seenCodes.add(item.code);
+  }
+  return list.map((item) => ({ code: item.code, name: item.description }));
 }
 
 /** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */

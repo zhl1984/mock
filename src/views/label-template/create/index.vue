@@ -48,8 +48,10 @@ const typeSelectionLocked = computed(
   () => typesLoading.value || submitting.value,
 );
 
-/** 接收公共组件选中值，并立即同步表单必填校验反馈。 */
-async function handleTypeSelect(id: number): Promise<void> {
+/** 接收公共组件选中值，并立即同步表单必填校验反馈；本页为单选模式，非数字值直接忽略。 */
+async function handleTypeSelect(id: number | number[]): Promise<void> {
+  // 公共组件支持多选集合，此处收敛为单选 id 后再同步表单。
+  if (typeof id !== "number") return;
   if (typeSelectionLocked.value) return;
   if (
     !projectTypeStore.data.some((category) =>

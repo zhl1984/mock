@@ -1392,11 +1392,13 @@ export default {
         qualityPlan: "选择质检方案",
         modelPreAnnotation: "模型预标注",
         saltSelfLearning: "SALT自主学习",
+        // SALT 自主学习开启后展示的两个必填配置项（设计稿标签含百分号单位）。
+        targetAccuracy: "达标准确度 (%)",
+        maxRounds: "轮数上限",
       },
       // 模型服务问号图标的悬浮提示文案，说明两项能力开关的开启前提。
       modelServiceHints: {
-        preAnnotation:
-          "开启模型预标注，标签模版中标签需与模型标签进行关联",
+        preAnnotation: "开启模型预标注，标签模版中标签需与模型标签进行关联",
         saltSelfLearning: "SALT自主学习，需向平台管理员申请授权",
       },
       placeholders: {
@@ -1412,17 +1414,9 @@ export default {
       datasetLoadFailed: "数据集加载失败",
       labelTemplateLoadFailed: "标签模版加载失败",
       qualityPlanLoadFailed: "质检方案加载失败",
+      // 场景类型候选接口加载失败提示（候选经全局 store 缓存一次）。
+      sceneTypeLoadFailed: "场景类型加载失败",
       retry: "重试",
-      sceneTypeOptions: {
-        autoDriving: "自动驾驶",
-        medicalImaging: "医学影像",
-        embodiedIntelligence: "具身智能",
-        intelligentManufacturing: "智能制造",
-        integratedCircuit: "集成电路",
-        lifeScience: "生命科学",
-        remoteSensing: "遥感测绘",
-        railTransit: "轨道交通",
-      },
       cancel: "取消",
       confirm: "确认",
       invalidForm: "请检查并补全项目配置",

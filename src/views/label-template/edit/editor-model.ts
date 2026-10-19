@@ -55,7 +55,7 @@ export function createLabel(global: boolean): TemplateLabel {
   return {
     id: crypto.randomUUID(),
     name: "",
-    ...(global ? {} : { toolId: "", color: "#1677ff" }),
+    ...(global ? {} : { toolId: "", color: "#0070c0" }),
     properties: [],
   };
 }

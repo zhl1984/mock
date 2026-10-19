@@ -323,24 +323,15 @@ watch(
               {{ t("labelTemplate.editor.property.jsonDescription") }}
             </p>
             <template v-else>
-              <label class="pe-default items-center gap-12">
+              <label
+                v-if="row.property.type !== 'number'"
+                class="pe-default items-center gap-12"
+              >
                 <span class="pe-field-title font-xs">{{
                   t("labelTemplate.editor.property.defaultValue")
                 }}</span>
-                <InputNumber
-                  v-if="row.property.type === 'number'"
-                  :value="row.numberDefault"
-                  class="pe-control"
-                  :disabled="disabled"
-                  :placeholder="
-                    t('labelTemplate.editor.property.defaultPlaceholder')
-                  "
-                  @update:value="
-                    handleNumber(row.property.id, 'defaultValue', $event)
-                  "
-                />
                 <DatePicker
-                  v-else-if="row.property.type === 'date'"
+                  v-if="row.property.type === 'date'"
                   :value="row.textDefault"
                   :disabled="disabled"
                   class="pe-control"
@@ -373,12 +364,28 @@ watch(
                   @update:value="handleDefault(row.property.id, $event)"
                 />
               </label>
-              <!-- 数值约束单独排列，默认值不与范围控件混排。 -->
+              <!-- 数值四项靠左紧凑排列，标题与输入框同行，小屏沿用属性表格内部滚动。 -->
               <div
                 v-if="row.property.type === 'number'"
-                class="pe-number-fields gap-16 m-t-16"
+                class="pe-number-fields gap-12"
               >
-                <label class="flex flex-column gap-8">
+                <label class="items-center gap-8">
+                  <span class="pe-field-title font-xs">{{
+                    t("labelTemplate.editor.property.defaultValue")
+                  }}</span>
+                  <InputNumber
+                    :value="row.numberDefault"
+                    class="w-full"
+                    :disabled="disabled"
+                    :placeholder="
+                      t('labelTemplate.editor.property.defaultPlaceholder')
+                    "
+                    @update:value="
+                      handleNumber(row.property.id, 'defaultValue', $event)
+                    "
+                  />
+                </label>
+                <label class="items-center gap-8">
                   <span class="pe-field-title font-xs">{{
                     t("labelTemplate.editor.property.min")
                   }}</span>
@@ -390,7 +397,7 @@ watch(
                     @update:value="handleNumber(row.property.id, 'min', $event)"
                   />
                 </label>
-                <label class="flex flex-column gap-8">
+                <label class="items-center gap-8">
                   <span class="pe-field-title font-xs">{{
                     t("labelTemplate.editor.property.max")
                   }}</span>
@@ -402,7 +409,7 @@ watch(
                     @update:value="handleNumber(row.property.id, 'max', $event)"
                   />
                 </label>
-                <label class="flex flex-column gap-8">
+                <label class="items-center gap-8">
                   <span class="pe-field-title font-xs">{{
                     t("labelTemplate.editor.property.unit")
                   }}</span>
@@ -488,7 +495,14 @@ watch(
 }
 .pe-number-fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 400px));
+  grid-template-columns: repeat(4, minmax(0, 180px));
+}
+.pe-number-fields > label {
+  min-width: 0;
+}
+.pe-number-fields :deep(.ant-input-number),
+.pe-number-fields :deep(.ant-input) {
+  min-width: 0;
 }
 .pe-add {
   height: 40px;

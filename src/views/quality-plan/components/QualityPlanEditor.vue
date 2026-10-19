@@ -57,7 +57,7 @@ function createDefaultLevel(
     sampleRate: 100,
     executionMode: "single",
     assignmentMode: "automatic",
-    dataFlow: "teamReview",
+    dataFlow: "selfReview",
   };
 }
 
@@ -71,9 +71,9 @@ function resetFormModel(): void {
   const nextModel = props.plan
     ? utils.cloneDeep<QualityPlanInput>(props.plan)
     : createDefaultFormModel();
-  // 接口尚未返回数据流转字段，详情页使用设计稿默认值保证布局完整。
+  // v0.8 当前仅支持原人复审，缺失值按接口唯一合法枚举回显。
   nextModel.levels.forEach((level) => {
-    level.dataFlow ??= "teamReview";
+    level.dataFlow ??= "selfReview";
   });
   formModel.value = nextModel;
   formRef.value?.clearValidate();
@@ -252,7 +252,7 @@ watch(
               </a-form-item>
               <a-form-item>
                 <a-radio-group v-model:value="level.dataFlow">
-                  <a-radio value="teamReview">{{
+                  <a-radio value="teamReview" disabled>{{
                     $t("qualityPlan.dataFlow.teamReview")
                   }}</a-radio>
                   <a-radio value="selfReview">{{

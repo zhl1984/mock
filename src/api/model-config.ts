@@ -3,8 +3,8 @@ import type { AxiosResponse } from "axios";
 
 /** 模型配置接口统一响应包装。 */
 export interface ModelConfigApiResponse<T> {
-  code: string;
-  data: T;
+  code: string | number;
+  data: T | null;
   message: string;
 }
 
@@ -21,6 +21,7 @@ export interface ModelOutputLabel {
 /** 模型列表、详情和版本接口共用的模型信息。 */
 export interface ModelConfigRecord {
   accuracy: number | null;
+  averageConfidence?: number | null;
   apiEndpoint: string;
   apiKey?: string | null;
   apiProtocol: ModelApiProtocol;
@@ -31,9 +32,8 @@ export interface ModelConfigRecord {
   modelDesc: string | null;
   modelId: number;
   modelName: string;
-  projectTypeId?: number;
+  designerIds?: number[] | null;
   selfIterationEnabled: boolean;
-  selfIterationSupported: boolean;
   status: ModelConfigStatus;
   updatedAt: string;
   updatedBy: number;
@@ -64,28 +64,20 @@ export interface CreateModelConfigInput {
   apiEndpoint: string;
   apiKey: string;
   apiProtocol: ModelApiProtocol;
-  labels: ModelOutputLabelInput[];
   modelDesc: string;
   modelName: string;
-  projectTypeId: number;
+  designerIds: number[];
   selfIterationEnabled: boolean;
-  selfIterationSupported: boolean;
 }
 
 /** 更新模型时允许修改的字段。 */
 export interface UpdateModelConfigInput {
+  apiEndpoint: string;
   apiKey: string;
-  labels: ModelOutputLabelInput[];
+  designerIds: number[];
   modelDesc: string;
-  projectTypeId: number;
+  modelName: string;
   selfIterationEnabled: boolean;
-  selfIterationSupported: boolean;
-}
-
-/** 新增和更新模型提交的输出标签字段。 */
-export interface ModelOutputLabelInput {
-  outputLabelName: string;
-  platformLabelId: number;
 }
 
 /** 模型版本信息。 */
@@ -95,14 +87,26 @@ export interface ModelVersionRecord {
   apiKey: string | null;
   apiProtocol: ModelApiProtocol;
   selfIterationEnabled: boolean;
-  selfIterationSupported: boolean;
   status: string;
   versionId: number;
   versionNo: string;
 }
 
+/** 按模型或设计器查询原始模型标签时的过滤条件。 */
+export type ModelLabelQueryParams =
+  | { designerId: number; modelId?: number }
+  | { designerId?: number; modelId: number };
+
+/** 后端从算法服务同步并保存的原始模型标签。 */
+export interface ModelLabelRecord {
+  id: number;
+  labelName: string;
+  modelId: number;
+  modelName: string;
+}
+
 const MODEL_CONFIG_API = {
-  associatedLabelIds: "/models/label-ids",
+  modelLabels: "/model-labels",
   modelDetail: (modelId: string | number) => `/models/${modelId}`,
   modelPage: "/models/page",
   models: "/models",
@@ -110,20 +114,25 @@ const MODEL_CONFIG_API = {
 } as const;
 
 /** 从统一响应包装中提取业务数据，页面无需感知 code/message 字段。 */
-function unwrap<T>(response: AxiosResponse<ModelConfigApiResponse<T>>): T {
+function unwrap<T>(
+  response: AxiosResponse<ModelConfigApiResponse<T>>,
+): T | null {
   const payload = response.data;
-  if (response.status === 400 || payload.code !== "0") {
+  if (String(payload?.code) !== "0") {
     throw new Error(payload.message || "模型配置请求失败");
   }
   return payload.data;
 }
 
-/** 查询已关联模型的标签 ID 列表。 */
-export async function getAssociatedModelLabelIdsApi(): Promise<number[]> {
-  const response = await http.get<ModelConfigApiResponse<number[]>>(
-    MODEL_CONFIG_API.associatedLabelIds,
+/** 按模型或设计器查询已同步的原始标签列表，返回标签所属模型信息。 */
+export async function getModelLabelListApi(
+  params: ModelLabelQueryParams,
+): Promise<ModelLabelRecord[]> {
+  const response = await http.get<ModelConfigApiResponse<ModelLabelRecord[]>>(
+    MODEL_CONFIG_API.modelLabels,
+    { params, redirectOnNotFound: false },
   );
-  return unwrap(response);
+  return unwrap(response) ?? [];
 }
 
 /** 分页查询模型列表，支持关键词、自迭代开启状态筛选和创建时间服务端排序。 */
@@ -134,7 +143,14 @@ export async function getModelConfigPageApi(
     MODEL_CONFIG_API.modelPage,
     { params },
   );
-  return unwrap(response);
+  return (
+    unwrap(response) ?? {
+      list: [],
+      pageNo: 1,
+      pageSize: params.pageSize ?? 10,
+      total: 0,
+    }
+  );
 }
 
 /** 查询指定模型的最新版本详情和输出标签。 */
@@ -144,7 +160,9 @@ export async function getModelConfigDetailApi(
   const response = await http.get<ModelConfigApiResponse<ModelConfigRecord>>(
     MODEL_CONFIG_API.modelDetail(modelId),
   );
-  return unwrap(response);
+  const detail = unwrap(response);
+  if (!detail) throw new Error("模型详情数据为空");
+  return detail;
 }
 
 /** 创建模型及其首个版本配置。 */
@@ -155,10 +173,10 @@ export async function createModelConfigApi(
     MODEL_CONFIG_API.models,
     data,
   );
-  return unwrap(response);
+  return unwrap(response) ?? false;
 }
 
-/** 更新模型最新版本的描述、密钥、自迭代配置和输出标签。 */
+/** 更新模型当前版本的名称、调用配置、设计器关联、描述和 SALT 开关。 */
 export async function updateModelConfigApi(
   modelId: string | number,
   data: UpdateModelConfigInput,
@@ -167,7 +185,7 @@ export async function updateModelConfigApi(
     MODEL_CONFIG_API.modelDetail(modelId),
     data,
   );
-  return unwrap(response);
+  return unwrap(response) ?? false;
 }
 
 /** 删除指定模型。 */
@@ -177,7 +195,7 @@ export async function deleteModelConfigApi(
   const response = await http.delete<ModelConfigApiResponse<boolean>>(
     MODEL_CONFIG_API.modelDetail(modelId),
   );
-  return unwrap(response);
+  return unwrap(response) ?? false;
 }
 
 /** 查询指定模型的历史版本列表。 */
@@ -187,5 +205,5 @@ export async function getModelVersionListApi(
   const response = await http.get<ModelConfigApiResponse<ModelVersionRecord[]>>(
     MODEL_CONFIG_API.versions(modelId),
   );
-  return unwrap(response);
+  return unwrap(response) ?? [];
 }

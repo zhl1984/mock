@@ -83,13 +83,18 @@ function resolveOptionIcon(typeCode: string): Component {
 const props = defineProps<{
   /** 项目类型分类数据；不传时组件自动经全局 store 加载并缓存，传入时以传入内容为准。 */
   data?: ProjectTypeSelectorCategory[];
-  /** 当前选中的卡片 id；未选择时为空，选中卡片以主题蓝底高亮回显。 */
-  modelValue?: number;
+  /** 是否多选：开启后 v-model 为选中卡片 id 集合，点击已选中卡片取消选中；默认单选。 */
+  multiple?: boolean;
+  /** 当前选中的卡片 id（单选）或 id 集合（多选）；选中卡片以主题蓝底高亮回显。 */
+  modelValue?: number | number[];
 }>();
 
 const emit = defineEmits<{
-  /** 用户点击选项卡片后输出该卡片 id；重复点击同一卡片输出相同值，不提供取消。 */
-  "update:modelValue": [value: number];
+  /**
+   * 用户点击卡片后输出选中值：单选输出被点击卡片 id（重复点击输出相同值，不提供取消）；
+   * 多选输出切换后的新选中集合。
+   */
+  "update:modelValue": [value: number | number[]];
 }>();
 
 const { t } = useI18n();
@@ -122,26 +127,42 @@ const isLoading = computed(
 /** 自取数据模式下的加载失败展示状态。 */
 const isLoadFailed = computed(() => isStoreMode.value && storeLoadFailed.value);
 
-/** 返回卡片 id 所在页签的分类编码；id 不存在或未选择时返回 undefined。 */
-function findCategoryCodeByOption(optionId?: number): string | undefined {
+/** 当前选中的 id 集合：按模式收敛传入值（单选取单个 id、多选取数组），统一供选中态与页签定位使用。 */
+const selectedIds = computed<number[]>(() => {
+  const value = props.modelValue;
+  if (props.multiple) return Array.isArray(value) ? value : [];
+  return typeof value === "number" ? [value] : [];
+});
+
+/** 返回首个包含选中卡片的页签分类编码；无选中或未命中数据时返回 undefined。 */
+function findCategoryCodeBySelection(): string | undefined {
   return effectiveCategories.value.find((category) =>
-    category.options.some((option) => option.id === optionId),
+    category.options.some((option) => selectedIds.value.includes(option.id)),
   )?.categoryCode;
 }
 
 // 当前页签：初始定位到回显选中值所在页签，未选择或数据为空时取第一个页签。
 const activeTab = ref<string>(
-  findCategoryCodeByOption(props.modelValue) ??
+  findCategoryCodeBySelection() ??
     effectiveCategories.value[0]?.categoryCode ??
     "",
 );
 
-// 选中值或分类数据变化后校正页签：回显选中值时切换到所在页签；
-// 无有效选中值时保持当前页签，仅当当前页签已不在数据内（如异步加载完成）时回退到第一个页签。
+// 选中值或分类数据变化后校正页签：当前页签仍包含选中卡片时保持不动（多选可能跨页签），
+// 否则定位到首个包含选中卡片的页签；无有效选中值时保持当前页签，
+// 仅当当前页签已不在数据内（如异步加载完成、data 整体替换）时回退到第一个页签。
 watch(
-  () => [props.modelValue, effectiveCategories.value] as const,
+  () => [selectedIds.value, effectiveCategories.value] as const,
   () => {
-    const selectedKey = findCategoryCodeByOption(props.modelValue);
+    const currentTabHasSelection = effectiveCategories.value.some(
+      (category) =>
+        category.categoryCode === activeTab.value &&
+        category.options.some((option) =>
+          selectedIds.value.includes(option.id),
+        ),
+    );
+    if (currentTabHasSelection) return;
+    const selectedKey = findCategoryCodeBySelection();
     if (selectedKey) {
       activeTab.value = selectedKey;
       return;
@@ -165,14 +186,33 @@ const categoryPanes = computed(() =>
       title: option.typeName,
       description: option.description,
       icon: resolveOptionIcon(option.typeCode),
-      selected: option.id === props.modelValue,
+      selected: selectedIds.value.includes(option.id),
     })),
   })),
 );
 
-/** 点击选项卡片时输出选中 id。 */
+// TODO(temp): 临时调试打印，确认接口数据结构后删除。
+watch(
+  categoryPanes,
+  (value) => {
+    console.log("[ProjectTypeSelector] effectiveCategories =", value);
+  },
+  { immediate: true },
+);
+
+/** 点击卡片输出选中值：多选切换该卡片选中态并输出新集合，单选直接输出该卡片 id。 */
 function handleSelect(optionId: number): void {
-  emit("update:modelValue", optionId);
+  if (!props.multiple) {
+    emit("update:modelValue", optionId);
+    return;
+  }
+  const current = selectedIds.value;
+  emit(
+    "update:modelValue",
+    current.includes(optionId)
+      ? current.filter((id) => id !== optionId)
+      : [...current, optionId],
+  );
 }
 </script>
 

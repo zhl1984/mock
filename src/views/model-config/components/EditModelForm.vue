@@ -8,16 +8,14 @@ import type { ModelRecord } from "@/views/model-config/types";
 
 export interface EditModelForm {
   apiKey: string;
+  designerIds: number[];
   endpoint: string;
   name: string;
-  projectTypeId?: number;
   purpose: string;
   supportsIteration: boolean;
 }
 
-export type EditModelSubmission = EditModelForm & {
-  projectTypeId: number;
-};
+export type EditModelSubmission = EditModelForm;
 
 const props = defineProps<{
   model: ModelRecord | null;
@@ -27,9 +25,9 @@ const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive<EditModelForm>({
   apiKey: "",
+  designerIds: [],
   endpoint: "",
   name: "",
-  projectTypeId: undefined,
   purpose: "",
   supportsIteration: false,
 });
@@ -38,9 +36,9 @@ const form = reactive<EditModelForm>({
 function applyModel(model: ModelRecord): void {
   Object.assign(form, {
     apiKey: model.apiKey,
+    designerIds: [...model.designerIds],
     endpoint: model.endpoint,
     name: model.name,
-    projectTypeId: model.projectTypeId,
     purpose: model.description === "-" ? "" : model.description,
     supportsIteration: model.selfIterationEnabled,
   });
@@ -58,10 +56,11 @@ watch(
 /** 修改模式校验关联设计器后返回独立表单副本。 */
 async function submit(): Promise<EditModelSubmission> {
   await formRef.value?.validate();
-  if (form.projectTypeId === undefined) {
+  // 设计器为业务必选项，显式拦截空数组以避免覆盖已有关系。
+  if (form.designerIds.length === 0) {
     throw new Error(t("modelConfig.connectModal.requiredProjectType"));
   }
-  return { ...form, projectTypeId: form.projectTypeId };
+  return { ...form, designerIds: [...form.designerIds] };
 }
 
 defineExpose({ submit });
@@ -79,17 +78,37 @@ defineExpose({ submit });
     >
       <a-form-item
         :label="t('modelConfig.connectModal.name')"
+        name="name"
+        :rules="
+          props.readonly
+            ? []
+            : [
+                {
+                  required: true,
+                  message: t('modelConfig.connectModal.requiredName'),
+                },
+              ]
+        "
         class="secondary-form-field"
-        required
       >
-        <a-input :value="form.name" disabled />
+        <a-input v-model:value="form.name" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
+        name="endpoint"
+        :rules="
+          props.readonly
+            ? []
+            : [
+                {
+                  required: true,
+                  message: t('modelConfig.connectModal.requiredEndpoint'),
+                },
+              ]
+        "
         class="secondary-form-field--double"
-        required
       >
-        <a-input :value="form.endpoint" disabled />
+        <a-input v-model:value="form.endpoint" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
@@ -103,7 +122,7 @@ defineExpose({ submit });
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.projectType')"
-        name="projectTypeId"
+        name="designerIds"
         :rules="
           props.readonly
             ? []
@@ -120,7 +139,7 @@ defineExpose({ submit });
           class="emf-designer"
           :class="{ 'emf-designer--readonly': props.readonly }"
         >
-          <DmProjectTypeSelector v-model="form.projectTypeId" />
+          <DmProjectTypeSelector v-model="form.designerIds" multiple />
         </div>
       </a-form-item>
       <a-form-item
