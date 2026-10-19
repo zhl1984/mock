@@ -10,7 +10,7 @@ import type { LabelTemplateDetail } from "@/types/label-template";
 import utils from "@/utils";
 import { useTemplateEditor } from "./useTemplateEditor";
 import { useTemplateJsonEditor } from "./useTemplateJsonEditor";
-import { Modal } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 
 vi.mock("@/api/label-template", () => ({
   getLabelTemplateDetailApi: vi.fn(),
@@ -19,7 +19,10 @@ vi.mock("@/api/label-template", () => ({
   saveLabelTemplateApi: vi.fn(),
 }));
 vi.mock("@/locales", () => ({ i18n: { global: { t: (key: string) => key } } }));
-vi.mock("ant-design-vue", () => ({ Modal: { confirm: vi.fn() } }));
+vi.mock("ant-design-vue", () => ({
+  Modal: { confirm: vi.fn() },
+  message: { error: vi.fn() },
+}));
 const detailApi = vi.mocked(getLabelTemplateDetailApi);
 const toolsApi = vi.mocked(getLabelTemplateToolsApi);
 const modelApi = vi.mocked(getLabelTemplateModelLabelsApi);
@@ -142,6 +145,9 @@ describe("模板 JSON 与编辑草稿协作", () => {
       expect(state.json.mode.value).toBe("json");
       expect(state.json.jsonText.value).toBe(invalid);
       expect(state.json.jsonError.value).not.toBe("");
+      expect(message.error).toHaveBeenLastCalledWith(
+        state.json.jsonError.value,
+      );
       expect(state.draft.value!.name).toBe("原模板");
     }
     expect(saveApi).not.toHaveBeenCalled();
@@ -159,6 +165,9 @@ describe("模板 JSON 与编辑草稿协作", () => {
     expect(await state.save()).toBe(false);
     expect(state.json.mode.value).toBe("json");
     expect(state.issue.value?.field).toBe("labelName");
+    expect(message.error).toHaveBeenCalledWith(state.issue.value?.messageKey);
+    expect(await state.save()).toBe(false);
+    expect(message.error).toHaveBeenCalledTimes(2);
     expect(saveApi).not.toHaveBeenCalled();
     await state.json.changeMode("edit");
     expect(state.selectedLabel.value!.name).toBe("");
@@ -353,7 +362,7 @@ describe("模板统一草稿与手动保存", () => {
     expect(state.issue.value?.messageKey).toContain("labelNameDuplicate");
     expect(saveApi).not.toHaveBeenCalled();
   });
-  it("复制时避开另一分组的同名副本，模型缺失定位到模型标签页", async () => {
+  it("复制时避开另一分组的同名副本，副本未匹配模型也可保存", async () => {
     const state = mountEditor();
     await state.load("1");
     const baseName = `车辆labelTemplate.copySuffix`;
@@ -361,10 +370,13 @@ describe("模板统一草稿与手动保存", () => {
     state.duplicateLabel("101");
     expect(state.selectedLabel.value!.name).toBe(`${baseName}2`);
     const copiedId = state.selectedLabel.value!.id;
-    expect(await state.save()).toBe(false);
-    expect(state.activeTab.value).toBe("models");
-    expect(state.issue.value?.labelId).toBe(copiedId);
-    expect(saveApi).not.toHaveBeenCalled();
+    expect(await state.save()).toBe(true);
+    expect(saveApi).toHaveBeenCalledOnce();
+    expect(
+      saveApi.mock.calls[0]![1].mappings.some(
+        (mapping) => mapping.labelId === copiedId,
+      ),
+    ).toBe(false);
   });
   it("保存两组有效映射，重进恢复关系并过滤已删除标签", async () => {
     const state = mountEditor();
@@ -387,7 +399,10 @@ describe("模板统一草稿与手动保存", () => {
     expect(modelApi).not.toHaveBeenCalled();
     modelApi.mockRejectedValueOnce(new Error("候选加载失败"));
     await state.loadModelLabels();
+    expect(modelApi).toHaveBeenLastCalledWith(state.draft.value!.typeId);
+    expect(toolsApi).toHaveBeenLastCalledWith(state.draft.value!.typeId);
     expect(state.modelLoadError.value).toBe("候选加载失败");
+    expect(message.error).toHaveBeenCalledExactlyOnceWith("候选加载失败");
     expect(state.draft.value!.name).toBe("原模板");
     await state.loadModelLabels();
     expect(state.modelLoadError.value).toBe("");
@@ -412,7 +427,7 @@ describe("模板统一草稿与手动保存", () => {
     expect(state.modelLabels.value).toEqual([]);
     expect(state.modelLoading.value).toBe(false);
   });
-  it("关闭未保存可恢复关系，关闭保存后清空，再开启需要重新匹配", async () => {
+  it("关闭未保存可恢复关系，关闭保存后清空，再开启允许不匹配保存", async () => {
     const state = mountEditor();
     await state.load("1");
     state.draft.value!.modelMatched = false;
@@ -427,9 +442,11 @@ describe("模板统一草稿与手动保存", () => {
     expect(saveApi.mock.calls[0]![1].mappings).toEqual([]);
     expect(state.draft.value!.mappings).toEqual([]);
     state.draft.value!.modelMatched = true;
-    expect(await state.save()).toBe(false);
-    expect(state.activeTab.value).toBe("models");
-    expect(state.issue.value?.field).toBe("modelMapping");
+    expect(await state.save()).toBe(true);
+    expect(saveApi.mock.calls[1]![1]).toMatchObject({
+      modelMatched: true,
+      mappings: [],
+    });
   });
   it("切换标签保留修改，取消重进恢复已保存内容且不调用保存", async () => {
     const state = mountEditor();
@@ -474,6 +491,7 @@ describe("模板统一草稿与手动保存", () => {
     saveApi.mockRejectedValueOnce(new Error("后端拒绝"));
     expect(await state.save()).toBe(false);
     expect(state.saveError.value).toBe("后端拒绝");
+    expect(message.error).toHaveBeenCalledExactlyOnceWith("后端拒绝");
     expect(state.draft.value!.name).toBe("修改名称");
     expect(state.baseline.value!.name).toBe("原模板");
     const pending = deferred();

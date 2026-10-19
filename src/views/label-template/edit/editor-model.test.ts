@@ -80,23 +80,19 @@ describe("模板编辑草稿", () => {
     expect(validateTemplate(input, tools)).toBeUndefined();
   });
 
-  it("开启匹配后全部标签必须选择，关闭时不要求匹配", () => {
+  it("开启匹配后允许零选择、部分或全部选择，关闭时也不要求匹配", () => {
     const input = draft();
     input.globalLabels = [{ ...createLabel(true), name: "全局" }];
     input.modelMatched = true;
-    expect(validateTemplate(input, tools)).toMatchObject({
-      field: "modelMapping",
-      global: false,
-    });
+    expect(validateTemplate(input, tools)).toBeUndefined();
     input.mappings = [{ labelId: input.labels[0]!.id, modelLabelId: "1" }];
-    expect(validateTemplate(input, tools)).toMatchObject({
-      field: "modelMapping",
-      global: true,
-    });
+    expect(validateTemplate(input, tools)).toBeUndefined();
     input.mappings.push({
       labelId: input.globalLabels[0]!.id,
       modelLabelId: "2",
     });
+    expect(validateTemplate(input, tools)).toBeUndefined();
+    input.mappings = input.mappings.slice(1);
     expect(validateTemplate(input, tools)).toBeUndefined();
     input.modelMatched = false;
     input.mappings = [];

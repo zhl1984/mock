@@ -241,6 +241,7 @@
                 <label
                   >场景类型 scenarioType
                   <select id="scenario-type">
+                    <option value="demo">demo</option>
                     <option value="health">health</option>
                     <option value="road">road</option>
                   </select></label
@@ -373,7 +374,7 @@
         const url = new URL(baseUrl);
         url.pathname = url.pathname.replace(
           /\/scenario-iframe\/[^/]+\//,
-          "/scenario-iframe/health/",
+          "/scenario-iframe/demo/",
         );
         url.searchParams.set("layoutId", type);
         url.searchParams.set("mode", type === "qc" ? "quality" : "view");
@@ -384,6 +385,7 @@
           className: "sd-frame",
           title: type,
         });
+        bindFrameReady(qualityFrame, type);
         if (!qualityDialog.open) qualityDialog.showModal();
       }
       qualityDialog.addEventListener("close", () => {
@@ -509,6 +511,14 @@
         report("删除标注");
       }
 
+      /** iframe 完成初始化后再补发上下文和完整标注，避免消息早于平台监听器发送。 */
+      function bindFrameReady(frame, type) {
+        frame.addEventListener("load", () => {
+          report(`${type} 面板已就绪`);
+          client.syncAnnotations({ action: "sync", annotations });
+        });
+      }
+
       /** 汇总场景列表和平台最近同步的数据，不触发保存或收集请求。 */
       function snapshot() {
         return { annotations, activeId, platformState: client.state };
@@ -527,7 +537,7 @@
             // 当前质检布局只注册在 health 场景，沿用用户填写的任务与样本。
             url.pathname = url.pathname.replace(
               /\/scenario-iframe\/[^/]+\//,
-              "/scenario-iframe/health/",
+              "/scenario-iframe/demo/",
             );
             // 直接加载所选布局时保留用户模式，按钮切换到另一布局时才使用默认模式。
             if (url.searchParams.get("layoutId") !== type) {
@@ -541,6 +551,7 @@
             className: "sd-frame",
             title: type,
           });
+          bindFrameReady(frame, type);
           frames.set(type, frame);
         }
         frames.forEach((element) => {
@@ -577,6 +588,8 @@
       const client = new ScenarioMessageClient({
         onAnnotationsRemove: handlePlatformAnnotationsRemove,
         onAnnotationActive: handlePlatformAnnotationActive,
+        // Demo 默认关闭 SDK 通信日志；需要调试 postMessage 时改为 true。
+        log: false,
       });
 
       // ==================== 2. Demo 辅助功能（非场景接入协议） ====================
@@ -597,6 +610,7 @@
       let restoringSession = true;
       // 对应 layouts/health 与 layouts/road 的已注册布局，不开放不存在的组合。
       const layoutOptions = {
+        demo: ["label-panel", "qc", "qc-history"],
         health: ["label-panel", "qc", "qc-history"],
         road: ["road-2d"],
       };
@@ -852,6 +866,8 @@ const { ScenarioMessageClient } = window.ScenarioSDK;
 const scenarioMessageClient = new ScenarioMessageClient({
   onAnnotationsRemove,
   onAnnotationActive,
+  // 默认 true；Demo 为避免控制台噪声显式关闭通信日志。
+  log: false,
 });
 
 // 3. 开始监听跨 iframe 消息

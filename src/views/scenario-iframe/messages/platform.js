@@ -13,7 +13,8 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.targetOrigin = options.targetOrigin || window.location.origin;
     this.onAnnotationsSync = options.onAnnotationsSync;
     this.onContextChange = options.onContextChange;
-    this.onMessage = options.onMessage;
+    this.onMessageCallback = options.onMessage;
+    this.log = options.log ?? true;
   }
 
   /** 通知场景删除指定标注。 */
@@ -44,7 +45,7 @@ export class PlatformMessageClient extends BaseMessageClient {
       payload,
       receiptId: options.receiptId,
     };
-    logPostMessage(this.type, this.targetOrigin, message);
+    if (this.log) logPostMessage(this.type, message);
     this.targetWindow.postMessage(message, this.targetOrigin);
     return pending;
   }
@@ -63,21 +64,23 @@ export class PlatformMessageClient extends BaseMessageClient {
     return undefined;
   }
 
-  /** 只处理来自顶级场景窗口且业务目标匹配当前平台类型的消息。 */
-  handleMessage(event) {
-    const message = event.data;
+  /** 提供平台端握手回复的目标窗口和业务身份。 */
+  getHandshakeOptions() {
+    return {
+      source: this.type,
+      target: "scenario",
+      targetWindow: this.targetWindow,
+      targetOrigin: this.targetOrigin,
+    };
+  }
+
+  /** 校验并分发平台业务消息。 */
+  onMessage(message, event) {
     if (
       event.source !== this.targetWindow ||
       event.origin !== this.targetOrigin ||
-      message?.channel !== CHANNEL ||
-      message?.protocolVersion !== VERSION ||
+      !message ||
       (message.target !== "platform" && message.target !== this.type)
-    ) {
-      return;
-    }
-    if (
-      message.receiptId &&
-      this.resolveReceipt(message.receiptId, message.payload)
     ) {
       return;
     }
@@ -85,6 +88,6 @@ export class PlatformMessageClient extends BaseMessageClient {
       this.onAnnotationsSync?.(message.payload);
     if (message.type === "SCENARIO_CONTEXT")
       this.onContextChange?.(message.payload);
-    this.onMessage?.(message);
+    this.onMessageCallback?.(message);
   }
 }

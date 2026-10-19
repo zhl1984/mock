@@ -1,5 +1,6 @@
 import { createApp, h, nextTick, reactive } from "vue";
 import { createI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "@/locales/messages/label-template";
 import NewLabelRow from "./NewLabelRow.vue";
@@ -46,6 +47,8 @@ function mountRow(showColor = true) {
   return { host, draft, confirm, remove };
 }
 afterEach(() => {
+  vi.restoreAllMocks();
+  message.destroy();
   cleanups.splice(0).forEach((cleanup) => cleanup());
 });
 
@@ -69,6 +72,7 @@ describe("标签区域行内新增", () => {
     expect(draft.name).toBe("天气");
   });
   it("自动聚焦、空名称拦截，颜色与名称输入实时回传，回车确认去除首尾空格", async () => {
+    const errorToast = vi.spyOn(message, "error");
     const { host, draft, confirm } = mountRow();
     await nextTick();
     const name = host.querySelector<HTMLInputElement>(
@@ -80,9 +84,8 @@ describe("标签区域行内新增", () => {
       .click();
     await nextTick();
     expect(confirm).not.toHaveBeenCalled();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      "请输入标签名称",
-    );
+    expect(errorToast).toHaveBeenCalledExactlyOnceWith("请输入标签名称");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
     name.value = "  行人  ";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     const color = host.querySelector<HTMLInputElement>('input[type="color"]')!;

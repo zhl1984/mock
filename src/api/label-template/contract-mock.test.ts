@@ -1,11 +1,10 @@
-import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   requestLabelTemplateMock,
   resetLabelTemplateContractMock,
   setLabelTemplateMockLocked,
 } from "./contract-mock";
-import { getModelLabels, getTools, getTypes } from "./candidates";
+import { getModelLabels, getTools, getTypes } from "./contract-test-fixtures";
 import { fromTemplateDetailDto, toTemplateSaveDto } from "./codec";
 import type {
   TemplateDetailDto,
@@ -13,11 +12,7 @@ import type {
   TemplateSaveDto,
 } from "./dto";
 
-// 共享类型使用真实候选方法；隔离无关 HTTP 模块及其路由依赖。
-vi.mock("@/api/http", () => ({ default: {}, getHttpResponseMessage: vi.fn() }));
-
 beforeEach(async () => {
-  setActivePinia(createPinia());
   await resetLabelTemplateContractMock();
 });
 
@@ -44,7 +39,7 @@ async function detail(id: number, versionId?: number) {
   return result.data as TemplateDetailDto;
 }
 
-/** 使用普通和全局标签覆盖统一保存与模型必填规则。 */
+/** 使用普通和全局标签覆盖统一保存与已选模型合法性规则。 */
 function input(): TemplateSaveDto {
   return {
     templateName: "测试模板",
@@ -216,12 +211,6 @@ describe("标签模板 OpenAPI 内存 mock", () => {
       "普通工具缺失",
       (data: TemplateSaveDto) => {
         delete data.labels[0]!.annotationToolId;
-      },
-    ],
-    [
-      "全局未匹配",
-      (data: TemplateSaveDto) => {
-        data.labels[1]!.modelLabelId = null;
       },
     ],
     [

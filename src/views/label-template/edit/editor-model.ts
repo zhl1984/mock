@@ -190,7 +190,7 @@ function validateProperty(property: TemplateProperty): EditorIssue | undefined {
 /**
  * 按普通/全局标签展示顺序校验全部草稿，返回首个可定位错误。
  * 不仅检查当前标签，避免切换标签后留下无法保存的隐藏错误。
- * 标签名称跨组唯一，只有自定义标签需工具；开启模型匹配时每个标签必须配置关系。
+ * 标签名称跨组唯一，只有自定义标签需工具；模型关系可选，不做完整匹配校验。
  */
 export function validateTemplate(
   input: SaveLabelTemplateInput,
@@ -234,23 +234,6 @@ export function validateTemplate(
           };
         }
         propertyNames.add(property.name.trim());
-      }
-    }
-  }
-  // 先检查全部字段，再定位缺失关系，避免模型页掩盖标签本身的错误。
-  if (input.modelMatched) {
-    for (const global of [false, true]) {
-      for (const label of global ? input.globalLabels : input.labels) {
-        if (
-          !input.mappings.some(
-            (mapping) => mapping.labelId === label.id && mapping.modelLabelId,
-          )
-        )
-          return {
-            ...issue("modelMapping", "mappingRequired"),
-            labelId: label.id,
-            global,
-          };
       }
     }
   }

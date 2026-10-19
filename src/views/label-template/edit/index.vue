@@ -3,12 +3,19 @@ import { computed, inject, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message, Modal } from "ant-design-vue";
-import { CopyOutlined, DeleteOutlined } from "@ant-design/icons-vue";
+import {
+  CopyOutlined,
+  DeleteOutlined,
+  TagOutlined,
+  GlobalOutlined,
+  RobotOutlined,
+} from "@ant-design/icons-vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import PropertyEditor from "./components/PropertyEditor.vue";
+import LabelColorPicker from "./components/LabelColorPicker.vue";
 import NewLabelRow from "./components/NewLabelRow.vue";
 import ModelMatchCard from "./components/ModelMatchCard.vue";
 import ModelMappingEditor from "./components/ModelMappingEditor.vue";
@@ -28,7 +35,6 @@ const {
   loading,
   saving,
   loadError,
-  saveError,
   issue,
   activeTab,
   labelGroup,
@@ -78,12 +84,6 @@ const matchingLabels = computed(() => [
   ...(draft.value?.labels ?? []),
   ...(draft.value?.globalLabels ?? []),
 ]);
-/** 原生色板只接收六位颜色；显示兜底不写入草稿，也不用于全局标签。 */
-const pickerColor = computed(() =>
-  /^#[\da-f]{6}$/i.test(selectedLabel.value?.color ?? "")
-    ? selectedLabel.value!.color
-    : "#000000",
-);
 
 /** 路由内切换模板时重新加载，Vue 在卸载时自动清理监听。 */
 watch(
@@ -101,11 +101,6 @@ function handleRetry() {
 /** 选择只改变定位，切换后输入仍在同一草稿。 */
 function handleSelect(id: string) {
   selectedIds.value[labelGroup.value] = id;
-}
-/** 原生颜色事件转换放在脚本中，模板不包含类型断言。 */
-function handleColor(event: Event) {
-  if (selectedLabel.value && event.target instanceof HTMLInputElement)
-    selectedLabel.value.color = event.target.value;
 }
 /** 删除先确认，操作仅改变草稿，最终仍需页面保存。 */
 function handleDelete(id: string) {
@@ -160,20 +155,18 @@ async function handleSave() {
     class="label-template-edit secondary-form-page flex-column"
   >
     <a-spin v-if="loading" class="lte-loading" />
-    <a-result v-else-if="loadError" status="error" :title="loadError">
-      <template #extra>
-        <a-space>
-          <a-button @click="handleCancel">{{
-            t("labelTemplate.actions.back")
-          }}</a-button>
-          <a-button type="primary" @click="handleRetry">{{
-            t("labelTemplate.actions.retry")
-          }}</a-button>
-        </a-space>
-      </template>
-    </a-result>
+    <div v-else-if="loadError" class="pd-20">
+      <a-space>
+        <a-button @click="handleCancel">{{
+          t("labelTemplate.actions.back")
+        }}</a-button>
+        <a-button type="primary" @click="handleRetry">{{
+          t("labelTemplate.actions.retry")
+        }}</a-button>
+      </a-space>
+    </div>
     <template v-else-if="draft">
-      <header class="lte-toolbar flex-between gap-12 pd-12">
+      <header class="lte-toolbar flex-between gap-12 pd-20">
         <div class="lte-name" data-editor-field="name">
           <a-input
             v-model:value="draft.name"
@@ -198,28 +191,7 @@ async function handleSave() {
           }}</a-radio-button>
         </a-radio-group>
       </header>
-      <div class="lte-body flex-column flex-1 pd-12">
-        <a-alert
-          v-if="issue"
-          class="m-b-12"
-          type="error"
-          show-icon
-          :message="t(issue.messageKey)"
-        />
-        <a-alert
-          v-if="saveError"
-          class="m-b-12"
-          type="error"
-          show-icon
-          :message="saveError"
-        />
-        <a-alert
-          v-if="jsonError"
-          class="m-b-12"
-          type="error"
-          show-icon
-          :message="jsonError"
-        />
+      <div class="lte-body flex-column flex-1">
         <div
           v-if="mode === 'json'"
           class="lte-json flex-column gap-12 flex-1 pd-12"
@@ -234,32 +206,47 @@ async function handleSave() {
             wrap="off"
           />
         </div>
-        <div v-else class="lte-editor flex flex-1 gap-12">
-          <a-tabs
-            v-model:active-key="activeTab"
-            class="lte-tabs"
-            tab-position="left"
-            :animated="false"
-          >
-            <a-tab-pane
-              key="labels"
-              :tab="t('labelTemplate.editor.labels')"
-              :disabled="saving"
-            />
-            <a-tab-pane
-              key="globalLabels"
-              :tab="t('labelTemplate.editor.globalLabels')"
-              :disabled="saving"
-            />
-            <a-tab-pane
-              key="models"
-              :tab="t('labelTemplate.editor.modelLabels')"
-              :disabled="saving"
-            />
-          </a-tabs>
+        <div v-else class="lte-editor flex flex-1">
+          <nav class="lte-categories pd-20">
+            <h3 class="font-md font-bold m-b-12">
+              {{ t("labelTemplate.editor.labelCategory") }}
+            </h3>
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="lte-tabs"
+              tab-position="left"
+              :animated="false"
+            >
+              <a-tab-pane key="labels" :disabled="saving"
+                ><template #tab
+                  ><span class="items-center gap-12 pd-6"
+                    ><TagOutlined />{{ t("labelTemplate.editor.labels") }}</span
+                  ></template
+                ></a-tab-pane
+              >
+              <a-tab-pane key="globalLabels" :disabled="saving"
+                ><template #tab
+                  ><span class="items-center gap-12 pd-6"
+                    ><GlobalOutlined />{{
+                      t("labelTemplate.editor.globalLabels")
+                    }}</span
+                  ></template
+                ></a-tab-pane
+              >
+              <a-tab-pane key="models" :disabled="saving"
+                ><template #tab
+                  ><span class="items-center gap-12 pd-6"
+                    ><RobotOutlined />{{
+                      t("labelTemplate.editor.modelLabels")
+                    }}</span
+                  ></template
+                ></a-tab-pane
+              >
+            </a-tabs>
+          </nav>
           <div
             v-if="activeTab === 'models'"
-            class="lte-model-page flex-1 pd-12"
+            class="lte-model-page flex-1 pd-20"
           >
             <ModelMatchCard
               v-model:checked="draft.modelMatched"
@@ -268,20 +255,12 @@ async function handleSave() {
             >
               <template v-if="draft.modelMatched">
                 <a-spin v-if="modelLoading" />
-                <a-alert
+                <a-button
                   v-else-if="modelLoadError"
-                  type="error"
-                  :message="modelLoadError"
-                  show-icon
+                  :disabled="saving"
+                  @click="editor.loadModelLabels"
+                  >{{ t("labelTemplate.actions.retry") }}</a-button
                 >
-                  <template #action>
-                    <a-button
-                      :disabled="saving"
-                      @click="editor.loadModelLabels"
-                      >{{ t("labelTemplate.actions.retry") }}</a-button
-                    >
-                  </template>
-                </a-alert>
                 <a-empty
                   v-else-if="!modelLabels.length"
                   :description="t('labelTemplate.editor.matching.empty')"
@@ -297,7 +276,7 @@ async function handleSave() {
             </ModelMatchCard>
           </div>
           <div v-else class="lte-workspace flex-1">
-            <aside class="lte-sidebar flex-column pd-24">
+            <aside class="lte-sidebar flex-column pd-20">
               <div class="flex-between gap-8 m-b-12">
                 <h3 class="font-md font-bold m-0 items-center gap-8">
                   {{ t("labelTemplate.editor.labelGroup") }}
@@ -314,7 +293,7 @@ async function handleSave() {
                   >{{ t("labelTemplate.editor.addLabel") }}</a-button
                 >
               </div>
-              <p class="lte-muted m-b-12">
+              <p class="lte-muted font-xs m-b-12">
                 {{
                   t(
                     isGlobal
@@ -388,9 +367,7 @@ async function handleSave() {
                 </div>
               </div>
             </aside>
-            <main
-              class="lte-content secondary-form-body flex-column gap-12 pd-24"
-            >
+            <main class="lte-content flex-column gap-12 pd-20">
               <template v-if="selectedLabel">
                 <section>
                   <h3 class="font-md font-bold m-b-12">
@@ -429,14 +406,11 @@ async function handleSave() {
                       v-if="!isGlobal"
                       :label="t('labelTemplate.editor.color')"
                       data-editor-field="color"
+                      class="lte-color-field"
                     >
-                      <input
-                        class="lte-color-picker"
-                        type="color"
-                        :value="pickerColor"
+                      <LabelColorPicker
+                        v-model:value="selectedLabel.color"
                         :disabled="saving"
-                        :aria-label="t('labelTemplate.editor.colorPicker')"
-                        @input="handleColor"
                       />
                     </a-form-item>
                   </a-form>
@@ -482,7 +456,8 @@ async function handleSave() {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--dm-bg-layout);
+  background: var(--dm-bg-container);
+  border-radius: 8px;
 }
 .lte-toolbar,
 .lte-footer {
@@ -502,47 +477,57 @@ async function handleSave() {
 }
 .lte-name {
   grid-column: 1;
-  width: 320px;
+  width: 400px;
   max-width: 100%;
 }
 .lte-body {
   min-height: 0;
   overflow: hidden;
 }
-.lte-tabs {
+.lte-editor {
+  min-height: 0;
+  overflow: auto;
+}
+.lte-categories {
   flex: 0 0 120px;
+  width: 120px;
+  /* 120px 为内容宽度，左右内边距额外占位，避免分类文字贴边。 */
+  box-sizing: content-box;
+  border-right: 1px solid var(--dm-border);
+}
+.lte-tabs {
   min-height: 0;
   background: var(--dm-bg-container);
 }
 .lte-tabs :deep(.ant-tabs-nav) {
   width: 100%;
   margin: 0;
-  padding-top: 12px;
 }
 .lte-tabs :deep(.ant-tabs-tab) {
-  min-height: 60px;
+  min-height: 44px;
   margin: 0;
-  padding: 12px 16px;
-  justify-content: center;
+  padding: 8px 0;
+  border-radius: 4px;
 }
 .lte-tabs :deep(.ant-tabs-tab + .ant-tabs-tab) {
   margin: 0;
 }
-/* 原型使用文字下划线标记纵向选中项，隐藏原生竖线及空内容区。 */
+/* 分类内容由右侧业务面板承载，仅保留原生页签的键盘切换能力。 */
 .lte-tabs :deep(.ant-tabs-ink-bar),
 .lte-tabs :deep(.ant-tabs-content-holder) {
   display: none;
 }
-.lte-tabs :deep(.ant-tabs-tab-btn) {
-  padding-bottom: 8px;
-  border-bottom: 2px solid transparent;
+.lte-tabs :deep(.ant-tabs-tab-active) {
+  background: var(--dm-fill-3);
 }
-.lte-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-  border-bottom-color: var(--dm-primary);
+/* 间距由 gap-12 统一控制，不叠加 Tabs 给图标添加的默认 margin。 */
+.lte-tabs :deep(.ant-tabs-tab .anticon) {
+  margin: 0;
 }
 .lte-workspace {
   display: grid;
-  grid-template-columns: clamp(320px, 26%, 520px) minmax(0, 1fr);
+  grid-template-columns: clamp(280px, 26%, 400px) minmax(0, 1fr);
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: var(--dm-bg-container);
@@ -610,24 +595,18 @@ async function handleSave() {
   border-radius: 2px;
 }
 .lte-basic {
-  display: grid;
-  grid-template-columns: minmax(180px, 300px) minmax(180px, 300px) minmax(
-      80px,
-      auto
-    );
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 .lte-basic :deep(.ant-form-item) {
   margin-bottom: 0;
+  width: 300px;
+  max-width: 100%;
 }
-.lte-color-picker {
-  width: 36px;
-  height: 32px;
-  padding: 2px;
-  border: 1px solid var(--dm-border);
-  border-radius: 4px;
-  background: var(--dm-bg-container);
-  cursor: pointer;
+.lte-basic :deep(.lte-color-field) {
+  width: auto;
+  min-width: 0;
 }
 .lte-model-page,
 .lte-json {
@@ -636,7 +615,7 @@ async function handleSave() {
   background: var(--dm-bg-container);
 }
 .lte-model-content {
-  width: 820px;
+  width: 660px;
   max-width: 100%;
 }
 .lte-json {
@@ -672,11 +651,6 @@ async function handleSave() {
 .lte-loading,
 .lte-empty {
   margin: auto;
-}
-@media (max-width: 1200px) {
-  .lte-basic {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  }
 }
 @media (max-width: 760px) {
   .lte-toolbar {

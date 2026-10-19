@@ -20,7 +20,12 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.onActivate = options.onAnnotationActive;
     /** @type {import("../type").ScenarioPlatformStates} 未收到消息的平台不创建状态项。 */
     this.state = {};
-    this.context = { theme: "light", locale: "zh-CN", ...options.context };
+    this.context = {
+      theme: "light",
+      locale: "zh-CN",
+      ...options.context,
+    };
+    this.log = options.log ?? true;
   }
 
   /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
@@ -132,29 +137,26 @@ export class ScenarioMessageClient extends BaseMessageClient {
     return pending;
   }
 
-  /** 处理中继平台消息，或处理平台发往场景的删除、激活及状态通知。 */
-  handleMessage(event) {
+  /** 提供场景端握手回复的目标窗口和业务身份。 */
+  getHandshakeOptions(message, event) {
     const sender = this.findPlatformSource(event);
-    const message = event.data;
-    if (
-      !sender ||
-      message?.channel !== CHANNEL ||
-      message?.protocolVersion !== VERSION ||
-      message.source !== sender.type
-    ) {
-      return;
-    }
+    return {
+      source: "scenario",
+      target: message.source,
+      targetWindow: sender?.element.contentWindow,
+      targetOrigin: window.location.origin,
+    };
+  }
+
+  /** 处理中继平台消息，或处理平台发往场景的删除、激活及状态通知。 */
+  onMessage(message, event) {
+    const sender = this.findPlatformSource(event);
+    if (!sender || message.source !== sender.type) return;
     if (message.target !== "scenario") {
       this.sendToRecipients(
         message,
         this.getRecipients(message.target, sender.element),
       );
-      return;
-    }
-    if (
-      message.receiptId &&
-      this.resolveReceipt(message.receiptId, message.payload)
-    ) {
       return;
     }
     if (message.type === "ANNOTATION_REMOVE") {
@@ -165,15 +167,15 @@ export class ScenarioMessageClient extends BaseMessageClient {
     }
     if (message.type === "PLATFORM_STATE_SYNC") {
       const state = message.payload;
-      // 只接受统一包装；错误状态同样需要交给场景用于保存/提交提示。
       if (
         !state ||
-        Array.isArray(state) ||
+        typeof state !== "object" ||
         typeof state.status !== "boolean" ||
         typeof state.errorMessage !== "string" ||
-        !Object.prototype.hasOwnProperty.call(state, "data")
-      )
+        !("data" in state)
+      ) {
         return;
+      }
       // 使用已登记并校验过的业务类型，同类型更新不覆盖其他面板状态。
       this.state[sender.type] = state;
       // 仅缓存状态，供保存和提交读取；不回发平台，避免状态同步形成循环。
@@ -192,7 +194,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
   /** 向筛选后的平台 iframe 发送同一条协议消息。 */
   sendToRecipients(message, recipients) {
     recipients.forEach(({ element }) => {
-      logPostMessage("scenario", window.location.origin, message);
+      if (this.log) logPostMessage("scenario", message);
       element.contentWindow?.postMessage(message, window.location.origin);
     });
   }

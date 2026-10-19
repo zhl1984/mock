@@ -81,6 +81,64 @@ afterEach(() => {
 });
 
 describe("模型标签对应关系", () => {
+  it("候选和已选项仅显示标签名，跨模型同名候选仍按各自 ID 提交", async () => {
+    const { host, state } = mountEditor();
+    state.candidates = [
+      { id: "101", name: "车辆", modelId: "1", modelName: "车辆检测" },
+      { id: "201", name: "车辆", modelId: "2", modelName: "车辆分割" },
+    ];
+    state.mappings = [];
+    await nextTick();
+    await openSelect(host, 0);
+    expect(visibleOptions().map((item) => item.textContent)).toEqual([
+      "车辆",
+      "车辆",
+    ]);
+    const input = host.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    )!;
+    input.value = "车辆";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(visibleOptions()).toHaveLength(2));
+    visibleOptions()[1]!.click();
+    await nextTick();
+    expect(state.mappings).toEqual([
+      { labelId: "car", modelLabelId: "201", modelLabelName: "车辆" },
+    ]);
+    expect(host.querySelector(".ant-select-selection-item")?.textContent).toBe(
+      "车辆",
+    );
+  });
+
+  it("失效历史候选按快照回显且不泄漏为其他行候选，允许清除", async () => {
+    const { host, state } = mountEditor();
+    state.candidates = [{ id: "201", name: "当前车辆" }];
+    state.mappings = [
+      { labelId: "car", modelLabelId: "101", modelLabelName: "历史车辆" },
+    ];
+    await nextTick();
+    expect(
+      host.querySelectorAll(".ant-select-selection-item")[0]?.textContent,
+    ).toBe("历史车辆");
+    await openSelect(host, 1);
+    expect(visibleOptions().map((item) => item.textContent)).toEqual([
+      "当前车辆",
+    ]);
+    host
+      .querySelectorAll<HTMLInputElement>('input[role="combobox"]')[1]!
+      .blur();
+    await nextTick();
+    await openSelect(host, 0);
+    expect(
+      option("历史车辆").classList.contains("ant-select-item-option-disabled"),
+    ).toBe(true);
+    host
+      .querySelector<HTMLElement>(".ant-select-clear")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    expect(state.mappings).toEqual([]);
+  });
+
   it("当前行正常回显，其他行禁选已占候选，部分选择更新草稿且不修改原数组", async () => {
     const { host, state, original, changed } = mountEditor();
     expect(host.textContent).toContain("SUV");
@@ -135,7 +193,7 @@ describe("模型标签对应关系", () => {
     ]);
   });
 
-  it("搜索按模型名称过滤，删标签释放占用，保存态禁止选择", async () => {
+  it("搜索按标签名称过滤，删标签释放占用，保存态禁止选择", async () => {
     const { host, state, changed } = mountEditor();
     state.labels = state.labels.filter((label) => label.id !== "car");
     await nextTick();

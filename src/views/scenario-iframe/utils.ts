@@ -87,21 +87,20 @@ export function createObjectName(
 }
 
 /** 开发环境分两行打印消息：首行以 Ant Design 默认品牌色区分来源，次行保留原始对象。 */
-export function logPostMessage(
-  sender: string,
-  targetOrigin: string,
-  message: unknown,
-): void {
-  if (!import.meta.env.DEV) return;
+export function logPostMessage(sender: string, message: unknown): void {
   // 通信客户端也用于独立场景，不依赖平台 DOM 主题变量或引入 UI 组件库。
   const color = sender === "scenario" ? "#1677ff" : "#52c41a";
   const type =
     message !== null && typeof message === "object" && "type" in message
       ? String(message.type ?? "")
       : "";
+  const receiptId =
+    message !== null && typeof message === "object" && "receiptId" in message
+      ? message.receiptId
+      : null;
   // 动态文本通过 %s 传入，避免消息类型或地址中的 % 被解释成格式占位符。
   console.info(
-    "%c%s%c[scenario-iframe] %s postMessage ",
+    `%c%s%c%s postMessage ${receiptId ? "[Promise]" : ""}`,
     `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 4px 0 0 4px; background-color: ${color}; color: #fff;`,
     type,
     `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 0 4px 4px 0; color: ${color};`,

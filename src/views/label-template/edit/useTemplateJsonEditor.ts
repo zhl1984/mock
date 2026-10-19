@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { Modal } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 import { i18n } from "@/locales";
 import { TemplateContractError } from "@/api/label-template/codec";
 import type { useTemplateEditor } from "./useTemplateEditor";
@@ -38,6 +38,7 @@ export function useTemplateJsonEditor(
           : i18n.global.t("labelTemplate.editor.jsonErrors.structure", {
               path: "$",
             });
+      message.error(jsonError.value);
       return false;
     }
   }
@@ -91,6 +92,7 @@ export function useTemplateJsonEditor(
           : i18n.global.t("labelTemplate.editor.jsonErrors.structure", {
               path: "$",
             });
+      message.error(jsonError.value);
       return false;
     }
   }

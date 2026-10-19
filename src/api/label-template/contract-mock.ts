@@ -1,5 +1,5 @@
 import utils from "@/utils";
-import { getModelLabels, getTools, getTypes, loadTypes } from "./candidates";
+import { getModelLabels, getTools, getTypes } from "./contract-test-fixtures";
 import type {
   TemplateAttributeDto,
   TemplateConfigDto,
@@ -217,10 +217,11 @@ function validSave(value: unknown, typeId: number): value is TemplateSaveDto {
       !toolIds.has(label.annotationToolId)
     )
       return false;
-    // 全局与自定义共同判重；开启匹配时每个标签都必须有合法模型 ID。
+    // 全局与自定义共同判重；开启匹配时仅校验已选择的模型 ID。
     names.add(label.labelName.trim());
     if (
       value.modelMatchEnabled === 1 &&
+      label.modelLabelId != null &&
       (!isId(label.modelLabelId) || !modelIds.has(label.modelLabelId))
     )
       return false;
@@ -322,11 +323,10 @@ function sampleConfig(
 }
 
 /**
- * 重置仅限开发模块内存；先加载共享类型，不访问真实模板服务。
+ * 仅重置测试夹具内存；候选完全独立，不访问真实类型或模板服务。
  * 样例预存 V1 便于体验编辑；真实创建流程仍保持无版本。
  */
 export async function resetLabelTemplateContractMock(): Promise<void> {
-  await loadTypes();
   records.clear();
   nextTemplateId = 1;
   nextDefinitionId = 1000;
@@ -483,11 +483,11 @@ function createTemplate(
   return success({ templateId: detail.id });
 }
 
-/** 五个文档端点的内存传输实现，统一返回业务包而非页面模型。 */
+/** 仅供测试的五端点协议夹具，生产 API 不引用；统一返回业务包。 */
 export async function requestLabelTemplateMock(
   request: TemplateMockRequest,
 ): Promise<TemplateResponse<unknown>> {
-  // 首次访问等待共享类型，后续请求复用内存，避免重新加载候选时清空用户模板。
+  // 首次访问初始化测试夹具，后续请求复用内存以验证版本及复制行为。
   if (!initialized) {
     initializing ??= resetLabelTemplateContractMock().catch((error) => {
       initializing = undefined;

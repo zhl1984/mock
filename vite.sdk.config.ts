@@ -9,6 +9,13 @@ export default defineConfig({
     // 保留前一步应用构建产物，SDK 固定文件名仅覆盖自己的输出。
     emptyOutDir: false,
     target: "es2020",
+    // SDK 用于外部场景调试，保留导出文件中的 console 日志。
+    minify: "terser",
+    terserOptions: {
+      compress: {
+        drop_console: false,
+      },
+    },
     sourcemap: true,
     lib: {
       entry: fileURLToPath(

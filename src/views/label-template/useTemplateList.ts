@@ -1,4 +1,5 @@
 import { onUnmounted, reactive, ref, shallowRef } from "vue";
+import { message } from "ant-design-vue";
 import {
   getLabelTemplateListApi,
   type LabelTemplateRecord,
@@ -52,6 +53,7 @@ export function useTemplateList() {
         error instanceof Error
           ? error.message
           : i18n.global.t("labelTemplate.feedback.loadFailed");
+      message.error(errorMessage.value);
     } finally {
       if (currentRequest === requestId) loading.value = false;
     }

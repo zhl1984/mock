@@ -13,13 +13,11 @@ import {
   type LabelTemplateRecord,
   type LabelTemplateTypeGroup,
 } from "@/api/label-template";
-import { useUserStore } from "@/stores/user";
 import { useTemplateList } from "./useTemplateList";
 
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
-const userStore = useUserStore();
 const {
   keyword,
   rows,
@@ -137,6 +135,7 @@ async function loadTypes() {
     groups.value = await getLabelTemplateTypesApi();
   } catch (error) {
     typeError.value = errorText(error, "labelTemplate.feedback.loadFailed");
+    message.error(typeError.value);
   } finally {
     typesLoading.value = false;
   }
@@ -149,9 +148,9 @@ function handleCreated() {
 function handleCreate() {
   void router.push({ name: "label-template-create" });
 }
-/** 编辑当前模板。 */
+/** 列表仅在后端明确授权时允许编辑，入口防止绕过按钮禁用状态。 */
 function handleEdit(record: LabelTemplateRecord) {
-  // TODO：后台引用状态确定后，进行中项目引用的模板需禁用编辑按钮及入口。
+  if (busyId.value || record.modifiable !== true) return;
   void router.push({ name: "label-template-edit", params: { id: record.id } });
 }
 /** 复制成功进入独立副本，忙碌时防止重复创建。 */
@@ -159,11 +158,9 @@ async function handleCopy(record: LabelTemplateRecord) {
   if (busyId.value) return;
   busyId.value = record.id;
   try {
-    const copy = await copyLabelTemplateApi(
-      record.id,
-      userStore.user?.userName ?? "",
-    );
-    handleEdit(copy);
+    const copy = await copyLabelTemplateApi(record.id);
+    // 副本不继承原模板引用状态，详情没有列表授权字段，直接打开新副本。
+    void router.push({ name: "label-template-edit", params: { id: copy.id } });
   } catch (error) {
     message.error(errorText(error, "labelTemplate.feedback.copyFailed"));
   } finally {
@@ -172,8 +169,7 @@ async function handleCopy(record: LabelTemplateRecord) {
 }
 /** 删除二次确认，失败保留确认框和原记录，成功刷新有效分页。 */
 function handleDelete(record: LabelTemplateRecord) {
-  if (busyId.value) return;
-  // TODO：按后端进行中引用状态置灰，不从前端推算；复制不增加引用限制。
+  if (busyId.value || record.modifiable !== true) return;
   Modal.confirm({
     title: t("labelTemplate.actions.delete"),
     content: t("labelTemplate.deleteConfirm", { name: record.name }),
@@ -181,6 +177,13 @@ function handleDelete(record: LabelTemplateRecord) {
     okText: t("labelTemplate.actions.confirm"),
     cancelText: t("labelTemplate.actions.cancel"),
     async onOk() {
+      // 确认框期间列表可能刷新；只采用当前记录，服务端仍负责最终并发校验。
+      if (
+        busyId.value ||
+        rows.value.find((row) => row.id === record.id)?.modifiable !== true
+      ) {
+        return;
+      }
       busyId.value = record.id;
       try {
         await deleteLabelTemplateApi(record.id);
@@ -209,13 +212,6 @@ watch(isChildPage, (editing, previous) => {
 <template>
   <div class="label-template-page">
     <section v-show="!isChildPage" class="lt-list flex-column gap-16 pd-20">
-      <a-alert v-if="typeError" type="error" show-icon :message="typeError">
-        <template #action
-          ><a-button size="small" @click="loadTypes">{{
-            t("labelTemplate.actions.retry")
-          }}</a-button></template
-        >
-      </a-alert>
       <DmAppTable
         v-if="!typesLoading"
         row-key="id"
@@ -230,6 +226,9 @@ watch(isChildPage, (editing, previous) => {
         @filter="handleTableFilter"
       >
         <template #titleTool>
+          <a-button v-if="typeError" @click="loadTypes">{{
+            t("labelTemplate.actions.retry")
+          }}</a-button>
           <DmInput
             v-model:value="keyword"
             class="lt-keyword"
@@ -246,7 +245,7 @@ watch(isChildPage, (editing, previous) => {
           >
         </template>
         <template #emptyText
-          ><a-empty :description="errorMessage || t('labelTemplate.empty')"
+          ><a-empty :description="t('labelTemplate.empty')"
             ><a-button v-if="errorMessage" @click="loadList">{{
               t("labelTemplate.actions.retry")
             }}</a-button></a-empty
@@ -257,7 +256,7 @@ watch(isChildPage, (editing, previous) => {
             <a-button
               type="link"
               size="small"
-              :disabled="!!busyId"
+              :disabled="!!busyId || record.modifiable !== true"
               @click="handleEdit(record)"
               >{{ t("labelTemplate.actions.edit") }}</a-button
             >
@@ -272,7 +271,7 @@ watch(isChildPage, (editing, previous) => {
               type="link"
               size="small"
               danger
-              :disabled="!!busyId"
+              :disabled="!!busyId || record.modifiable !== true"
               @click="handleDelete(record)"
               >{{ t("labelTemplate.actions.delete") }}</a-button
             >
@@ -303,6 +302,7 @@ watch(isChildPage, (editing, previous) => {
   border-radius: 8px;
 }
 .lt-keyword {
-  width: max(20vw, 200px);
+  width: 400px;
+  max-width: 100%;
 }
 </style>

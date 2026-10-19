@@ -1,3 +1,8 @@
+import { message, Modal } from "ant-design-vue";
+import {
+  copyLabelTemplateApi,
+  deleteLabelTemplateApi,
+} from "@/api/label-template";
 import { createApp, nextTick } from "vue";
 import type { PropType } from "vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
@@ -23,14 +28,15 @@ vi.mock("@/api/label-template", () => ({
   copyLabelTemplateApi: vi.fn(),
   deleteLabelTemplateApi: vi.fn(),
 }));
-vi.mock("@/stores/user", () => ({
-  useUserStore: () => ({ user: { userName: "当前用户" } }),
-}));
 vi.mock("@/components/Table/index.vue", async () => {
   const { defineComponent, h, onMounted } = await import("vue");
   return {
     default: defineComponent({
       props: {
+        dataSource: {
+          type: Array as PropType<LabelTemplateRecord[]>,
+          default: () => [],
+        },
         columns: {
           type: Array as PropType<DmTableColumn<LabelTemplateRecord>[]>,
           required: true,
@@ -46,7 +52,17 @@ vi.mock("@/components/Table/index.vue", async () => {
             category?.filters?.map((option) => ({ ...option })) ?? [],
           );
         });
-        return () => h("div", { role: "table" }, slots.titleTool?.());
+        return () =>
+          h("div", { role: "table" }, [
+            slots.titleTool?.(),
+            ...props.dataSource.map((record) =>
+              h(
+                "div",
+                { "data-row": record.id },
+                slots.bodyCell?.({ column: { key: "actions" }, record }),
+              ),
+            ),
+          ]);
       },
     }),
   };
@@ -101,6 +117,7 @@ beforeEach(() => {
   getList.mockResolvedValue({ list: [], total: 0 });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanups.splice(0).forEach((cleanup) => cleanup());
   document.body.innerHTML = "";
 });
@@ -157,9 +174,13 @@ describe("标签模板列表类型筛选初始化", () => {
   });
 
   it("类型失败可重试，重新挂载的表格首次配置包含恢复后的候选", async () => {
+    const errorToast = vi.spyOn(message, "error");
     getTypes.mockRejectedValueOnce(new Error("类型接口异常"));
     const { host } = await mountPage();
-    await vi.waitFor(() => expect(host.textContent).toContain("类型接口异常"));
+    await vi.waitFor(() =>
+      expect(errorToast).toHaveBeenCalledWith("类型接口异常"),
+    );
+    expect(host.textContent).not.toContain("类型接口异常");
     expect(mountedOptions).toHaveBeenCalledExactlyOnceWith([]);
     let resolveRetry!: (value: LabelTemplateTypeGroup[]) => void;
     getTypes.mockReturnValueOnce(
@@ -182,5 +203,119 @@ describe("标签模板列表类型筛选初始化", () => {
       { text: "文本", value: "text" },
     ]);
     expect(host.textContent).not.toContain("类型接口异常");
+  });
+});
+
+/** 列表夹具只声明服务端真实业务字段，状态用于授权按钮回归。 */
+function templateRow(modifiable?: boolean): LabelTemplateRecord {
+  return {
+    id: "1",
+    name: "模板",
+    typeId: "1",
+    typeName: "图像",
+    categoryId: "image",
+    categoryName: "图像",
+    modelMatched: false,
+    creatorName: "用户",
+    description: "",
+    modifiable,
+  };
+}
+
+/** 按可见操作名查找实际按钮，避免依赖组件 CSS 实现。 */
+function action(host: HTMLElement, name: string): HTMLButtonElement {
+  const button = [
+    ...host.querySelectorAll<HTMLButtonElement>("[data-row] button"),
+  ].find((item) => item.textContent?.replace(/\s/g, "") === name);
+  if (!button) throw new Error(`缺少操作 ${name}`);
+  return button;
+}
+
+describe("模板列表可修改状态", () => {
+  it("true 允许确认删除并刷新列表", async () => {
+    getList.mockResolvedValue({ list: [templateRow(true)], total: 1 });
+    vi.mocked(deleteLabelTemplateApi).mockResolvedValue(undefined);
+    const confirm = vi.spyOn(Modal, "confirm");
+    const { host } = await mountPage();
+    await vi.waitFor(() =>
+      expect(host.querySelector("[data-row]")).not.toBeNull(),
+    );
+    action(host, "删除").click();
+    expect(confirm).toHaveBeenCalledOnce();
+    const requestCount = getList.mock.calls.length;
+    await confirm.mock.calls[0]?.[0].onOk?.();
+    expect(deleteLabelTemplateApi).toHaveBeenCalledWith("1");
+    expect(getList.mock.calls.length).toBeGreaterThan(requestCount);
+    Modal.destroyAll();
+  });
+
+  it.each([false, undefined])(
+    "状态 %s 禁止编辑删除但允许复制进入新副本",
+    async (modifiable) => {
+      getList.mockResolvedValue({ list: [templateRow(modifiable)], total: 1 });
+      vi.mocked(copyLabelTemplateApi).mockResolvedValue({
+        id: "2",
+      });
+      const confirm = vi.spyOn(Modal, "confirm");
+      const { host, router } = await mountPage();
+      await vi.waitFor(() =>
+        expect(host.querySelector("[data-row]")).not.toBeNull(),
+      );
+      expect(action(host, "编辑").disabled).toBe(true);
+      expect(action(host, "删除").disabled).toBe(true);
+      expect(action(host, "编辑").getAttribute("title")).toBeNull();
+      expect(action(host, "删除").getAttribute("title")).toBeNull();
+      const errorMessage = vi.spyOn(message, "error");
+      action(host, "编辑").click();
+      action(host, "删除").click();
+      expect(router.currentRoute.value.name).toBe("label-template");
+      expect(confirm).not.toHaveBeenCalled();
+      expect(deleteLabelTemplateApi).not.toHaveBeenCalled();
+      expect(errorMessage).not.toHaveBeenCalled();
+      expect(action(host, "复制").disabled).toBe(false);
+      action(host, "复制").click();
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.params.id).toBe("2"),
+      );
+    },
+  );
+
+  it("删除确认期间状态变化后静默停止，不请求删除或弹出引用提示", async () => {
+    getList.mockResolvedValue({ list: [templateRow(true)], total: 1 });
+    const confirm = vi.spyOn(Modal, "confirm");
+    const errorMessage = vi.spyOn(message, "error");
+    const { host, router } = await mountPage();
+    await vi.waitFor(() =>
+      expect(host.querySelector("[data-row]")).not.toBeNull(),
+    );
+    action(host, "删除").click();
+    getList.mockResolvedValue({ list: [templateRow(false)], total: 1 });
+    await router.push("/label-template/create");
+    await router.push("/label-template");
+    await vi.waitFor(() => expect(action(host, "删除").disabled).toBe(true));
+    await confirm.mock.calls[0]?.[0].onOk?.();
+    expect(deleteLabelTemplateApi).not.toHaveBeenCalled();
+    expect(errorMessage).not.toHaveBeenCalled();
+    Modal.destroyAll();
+  });
+
+  it("true 放行编辑，返回列表后依据新状态置灰", async () => {
+    getList.mockResolvedValue({ list: [templateRow(true)], total: 1 });
+    const { host, router } = await mountPage();
+    await vi.waitFor(() =>
+      expect(host.querySelector("[data-row]")).not.toBeNull(),
+    );
+    expect(action(host, "删除").disabled).toBe(false);
+    action(host, "编辑").click();
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.params.id).toBe("1"),
+    );
+    getList.mockResolvedValue({ list: [templateRow(false)], total: 1 });
+    await router.push("/label-template");
+    await vi.waitFor(() => expect(action(host, "编辑").disabled).toBe(true));
+    getList.mockResolvedValue({ list: [templateRow(true)], total: 1 });
+    await router.push("/label-template/create");
+    await router.push("/label-template");
+    await vi.waitFor(() => expect(action(host, "编辑").disabled).toBe(false));
   });
 });

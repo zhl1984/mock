@@ -1,14 +1,15 @@
+import http from "@/api/http";
 import { i18n } from "@/locales";
 import {
   fromTemplateDetailDto,
-  parseTemplateDetailDto,
   toTemplateSaveDto,
   TemplateContractError,
 } from "./codec";
 import type {
   TemplateCreateDto,
+  TemplateDetailDto,
   TemplateListItemDto,
-  TemplateMockRequest,
+  TemplateRequest,
   TemplatePageDto,
 } from "./dto";
 import type {
@@ -34,6 +35,8 @@ export interface LabelTemplateTypeGroup {
 }
 /** 列表保留业务原始字段，格式化展示交给页面。 */
 export interface LabelTemplateRecord {
+  /** 仅列表提供可修改状态；详情不补造此字段，写操作仍由后端校验。 */
+  modifiable?: boolean;
   id: string;
   name: string;
   categoryId: string;
@@ -101,20 +104,11 @@ export class LabelTemplateSavedReadError extends Error {
   }
 }
 
-/** 防止样例或未授权真实请求进入生产；候选和传输均经此门禁。 */
-function requireDevelopment(): void {
-  if (!import.meta.env.DEV)
-    throw new Error(i18n.global.t("labelTemplate.errors.apiPending"));
-}
-
-/** 开发候选先加载共享项目类型，工具及模型仍保留局部 mock。 */
+/** 与公共选择器共享类型缓存，不重复维护模板类型数据。 */
 async function candidates() {
-  if (import.meta.env.DEV) {
-    const module = await import("./candidates");
-    await module.loadTypes();
-    return module;
-  }
-  throw new Error(i18n.global.t("labelTemplate.errors.apiPending"));
+  const module = await import("./candidates");
+  await module.loadTypes();
+  return module;
 }
 
 /** 未知返回值先检查对象形状，不能直接解构业务 data。 */
@@ -146,20 +140,19 @@ function responseMessage(value: unknown): string | undefined {
     : undefined;
 }
 
-/**
- * 请求只发文档字段，统一校验业务码；失败保留后端信息供页面展示。
- * 当前没有真实传输：接入时在这里替换，并显式配置 redirectOnNotFound: false。
- * 生产门禁先于错误转换，确保待接入提示不会被包装成普通请求失败。
- */
-async function request(input: TemplateMockRequest): Promise<unknown> {
-  requireDevelopment();
+/** 请求只发契约字段，通过统一 HTTP 封装携带会话并处理网络错误。 */
+async function request(input: TemplateRequest): Promise<unknown> {
   let response: unknown;
   try {
-    // 显式编译期分支确保生产构建删除动态导入，不能仅依赖函数门禁。
-    if (import.meta.env.DEV) {
-      const { requestLabelTemplateMock } = await import("./contract-mock");
-      response = await requestLabelTemplateMock(input);
-    }
+    response = await http.request({
+      method: input.method,
+      url: input.path,
+      ...(input.params ? { params: input.params } : {}),
+      ...(input.data === undefined ? {} : { data: input.data }),
+      redirectOnNotFound: false,
+      // 页面统一用 message.error 反馈失败，避免公共拦截器另弹错误对话框。
+      skipError: true,
+    });
   } catch (error) {
     const message = isObject(error)
       ? (responseMessage(error.response) ?? responseMessage(error))
@@ -168,7 +161,7 @@ async function request(input: TemplateMockRequest): Promise<unknown> {
       message ?? i18n.global.t("labelTemplate.errors.requestFailed"),
     );
   }
-  // 开发传输直接返回业务包，未来 HTTP 层可返回带 data 的外层包装。
+  // HTTP 响应与业务包分层校验，HTTP 200/400 都不能代替业务成功码。
   const body =
     isObject(response) && "code" in response
       ? response
@@ -181,7 +174,12 @@ async function request(input: TemplateMockRequest): Promise<unknown> {
       responseMessage(response) ??
         i18n.global.t("labelTemplate.errors.requestFailed"),
     );
-  if (body.data === undefined || body.data === null) throw invalidResponse();
+  // 实际删除接口成功返回 null；其他接口仍要求业务数据，不能放宽详情/保存校验。
+  if (
+    body.data === undefined ||
+    (body.data === null && input.method !== "DELETE")
+  )
+    throw invalidResponse();
   return body.data;
 }
 
@@ -213,6 +211,9 @@ function parsePage(value: unknown): TemplatePageDto {
     if (
       !isObject(item) ||
       !isId(item.id) ||
+      !(
+        item.modifiable === undefined || typeof item.modifiable === "boolean"
+      ) ||
       typeof item.templateName !== "string" ||
       typeof item.creatorName !== "string" ||
       ![0, 1].includes(Number(item.modelMatchEnabled)) ||
@@ -238,6 +239,7 @@ function toRecord(
   return {
     id: String(dto.id),
     name: dto.templateName,
+    modifiable: dto.modifiable,
     typeId,
     typeName: dto.dataTypeName ?? "",
     categoryId: group?.id ?? "",
@@ -249,7 +251,7 @@ function toRecord(
 }
 
 /**
- * 详情协议不含创建人；新增使用登录人上下文，读取既有记录不编造创建人。
+ * 详情协议不含创建人，读取记录不编造创建人。
  * 保存回读必须同时匹配模板与版本，防止陈旧响应覆盖刚提交的草稿。
  * 分类是候选提供的页面信息，不写回 DTO 或 JSON 协议。
  */
@@ -262,12 +264,15 @@ async function readDetail(
     path: `/label-templates/${id}`,
     ...(versionId === undefined ? {} : { params: { versionId } }),
   });
-  let dto;
-  try {
-    dto = parseTemplateDetailDto(value);
-  } catch {
+  // 只保护页面必需的标识及标签集合，不用 JSON 输入规则拒绝空展示字段或响应扩展。
+  if (
+    !isObject(value) ||
+    !isId(value.id) ||
+    !isId(value.dataTypeId) ||
+    !Array.isArray(value.labels)
+  )
     throw invalidResponse();
-  }
+  const dto = value as unknown as TemplateDetailDto;
   if (dto.id !== id || (versionId !== undefined && dto.versionId !== versionId))
     throw invalidResponse();
   const detail = fromTemplateDetailDto(dto);
@@ -287,28 +292,38 @@ export async function getLabelTemplateTypesApi(): Promise<
 > {
   return (await candidates()).getTypes();
 }
-/** 获取工具候选；数字 ID 保持页面使用的字符串形式。 */
+/** 按模板 dataTypeId 查询设计器工具；本模块约定两者 ID 相同。 */
 export async function getLabelTemplateToolsApi(
   typeId: string,
 ): Promise<TemplateTool[]> {
-  return (await candidates()).getTools(typeId);
+  const value = await request({
+    method: "GET",
+    path: `/annotation-designers/${numericId(typeId)}`,
+  });
+  const { parseTools } = await import("./candidates");
+  return parseTools(value);
 }
-/** 获取模型候选，禁止猜测文档外的请求地址。 */
+/** 查询设计器下的有效模型标签，保留跨模型同名标签及其来源。 */
 export async function getLabelTemplateModelLabelsApi(
   typeId: string,
 ): Promise<TemplateModelLabel[]> {
-  return (await candidates()).getModelLabels(typeId);
+  const value = await request({
+    method: "GET",
+    path: "/model-labels",
+    params: { designerId: numericId(typeId) },
+  });
+  const { parseModelLabels } = await import("./candidates");
+  return parseModelLabels(value);
 }
 
 /**
  * 查询只发送页码、页大小与名称关键词；本地筛选读取完整分页后再筛选。
- * 此适配仅保障现有开发预览筛选，不意味着正式接口支持客户端全量抓取。
+ * 契约尚无类型/匹配筛选字段，暂按完整分页本地筛选，数据量大时需改服务端筛选。
  * 后端提供筛选字段后替换此处，不让页面承担协议参数转换。
  */
 export async function getLabelTemplateListApi(
   query: LabelTemplateQuery,
 ): Promise<LabelTemplatePage> {
-  requireDevelopment();
   if (!isId(query.pageNo) || !isId(query.pageSize) || query.pageSize > 100)
     throw new Error(i18n.global.t("labelTemplate.errors.invalidPagination"));
   const groups = (await candidates()).getTypes();
@@ -359,8 +374,8 @@ export async function getLabelTemplateListApi(
 }
 
 /**
- * 获取全量标签模板下拉候选（仅 id 与名称），供新建项目等表单选择使用。
- * 列表接口单页上限 100，此处按分页循环拉全；候选接口定义后由正式实现替换。
+ * 获取全量标签模板候选，仅保留 ID 和名称，保持已有调用方契约。
+ * 列表接口单页上限 100，此处按分页循环拉全。
  * 异常空页（total 未取满却无数据）直接失败，避免无限抓取或静默截断候选。
  */
 export async function getLabelTemplateOptionsApi(): Promise<
@@ -388,20 +403,14 @@ export async function getLabelTemplateOptionsApi(): Promise<
 export async function getLabelTemplateDetailApi(
   id: string,
 ): Promise<LabelTemplateDetail> {
-  requireDevelopment();
   return readDetail(numericId(id));
 }
 
-/**
- * PUT 成功后仅 GET 返回的版本；回读失败也不重试 PUT，以免生成额外版本。
- * codec 负责标签字段白名单，外层额外的类型和描述不会进入保存请求。
- * 写成功、读失败与写失败明确区分，调用方仍保留原草稿供用户恢复。
- */
-export async function saveLabelTemplateApi(
+/** 保存配置并返回新版本标识；编辑页回读与复制写入共用此请求，不混入详情查询。 */
+async function saveRecord(
   id: string,
   input: SaveLabelTemplateInput,
-): Promise<LabelTemplateDetail> {
-  requireDevelopment();
+): Promise<{ templateId: number; versionId: number }> {
   const templateId = numericId(id);
   let data;
   try {
@@ -426,11 +435,20 @@ export async function saveLabelTemplateApi(
     !isId(result.versionId)
   )
     throw invalidResponse();
+  return { templateId, versionId: result.versionId };
+}
+
+/** 编辑保存后回读新版本更新草稿；回读失败单独报告已保存，不能重复 PUT。 */
+export async function saveLabelTemplateApi(
+  id: string,
+  input: SaveLabelTemplateInput,
+): Promise<LabelTemplateDetail> {
+  const result = await saveRecord(id, input);
   try {
-    return await readDetail(templateId, result.versionId);
+    return await readDetail(result.templateId, result.versionId);
   } catch (error) {
     throw new LabelTemplateSavedReadError(
-      String(templateId),
+      String(result.templateId),
       result.versionId,
       error instanceof Error
         ? error.message
@@ -439,13 +457,8 @@ export async function saveLabelTemplateApi(
   }
 }
 
-/** 新建只提交主记录白名单，创建人仅作为开发传输上下文，不混入正式 DTO。 */
-async function createRecord(
-  input: CreateLabelTemplateInput,
-  creatorName: string,
-): Promise<number> {
-  if (!creatorName.trim())
-    throw new Error(i18n.global.t("labelTemplate.errors.creatorRequired"));
+/** 新建只提交主记录白名单，创建人由后端登录上下文确定。 */
+async function createRecord(input: CreateLabelTemplateInput): Promise<number> {
   const data: TemplateCreateDto = {
     templateName: input.name.trim(),
     dataTypeId: numericId(input.typeId),
@@ -455,43 +468,38 @@ async function createRecord(
     method: "POST",
     path: "/label-templates",
     data,
-    creatorName,
   });
   if (!isObject(result) || !isId(result.templateId)) throw invalidResponse();
   return result.templateId;
 }
 
-/** POST 后查询主记录详情；无标签的新模板保持无版本，不自动生成空版本。 */
+/** 创建仅提交主记录并返回 ID，不追加详情读取，避免将已成功的写入误报为失败。 */
 export async function createLabelTemplateApi(
   input: CreateLabelTemplateInput,
-  creatorName: string,
-): Promise<LabelTemplateRecord> {
-  requireDevelopment();
-  const id = await createRecord(input, creatorName);
-  return { ...(await readDetail(id)), creatorName };
+): Promise<{ id: string }> {
+  return { id: String(await createRecord(input)) };
 }
 
 /**
  * 复制采用 GET→名称查重→POST→可选 PUT；失败显式暴露已创建模板 ID。
  * 不自动删除部分创建的模板，也不自动重试写入，避免掩盖非事务边界。
- * 空模板只复制主记录；提交空 labels 会违反接口保存规则。
+ * 空模板只复制主记录；写入完成即返回 ID，副本详情由编辑页独立加载。
  */
 export async function copyLabelTemplateApi(
   id: string,
-  creatorName: string,
-): Promise<LabelTemplateRecord> {
+): Promise<{ id: string }> {
   const source = await getLabelTemplateDetailApi(id);
   const name = await copyName(source.name);
-  const createdId = await createRecord(
-    { name, typeId: source.typeId, description: source.description },
-    creatorName,
-  );
+  const createdId = await createRecord({
+    name,
+    typeId: source.typeId,
+    description: source.description,
+  });
   try {
-    const copied =
-      source.labels.length || source.globalLabels.length
-        ? await saveLabelTemplateApi(String(createdId), { ...source, name })
-        : await readDetail(createdId);
-    return { ...copied, creatorName };
+    // 有配置才生成首个版本；不要为确认写成功再发 GET，避免读失败诱发重复复制。
+    if (source.labels.length || source.globalLabels.length)
+      await saveRecord(String(createdId), { ...source, name });
+    return { id: String(createdId) };
   } catch (error) {
     throw new LabelTemplateCopyError(
       String(createdId),
@@ -528,14 +536,11 @@ async function copyName(sourceName: string): Promise<string> {
   return name;
 }
 
-/** DELETE 必须明确返回 true；引用锁定等失败保留后端业务提示。 */
+/** DELETE 接受业务成功后的 null（实测）或 true（文档）；引用锁定等错误仍由业务码判断。 */
 export async function deleteLabelTemplateApi(id: string): Promise<void> {
-  requireDevelopment();
-  if (
-    (await request({
-      method: "DELETE",
-      path: `/label-templates/${numericId(id)}`,
-    })) !== true
-  )
-    throw invalidResponse();
+  const result = await request({
+    method: "DELETE",
+    path: `/label-templates/${numericId(id)}`,
+  });
+  if (result !== true && result !== null) throw invalidResponse();
 }

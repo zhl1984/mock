@@ -1,4 +1,5 @@
 import property from "./label-template-property";
+import colors from "./label-template-color";
 
 export default {
   title: "标签模板",
@@ -11,6 +12,7 @@ export default {
   deleteConfirm: "确定删除标签模板「{name}」吗？",
   copySuffix: "副本",
   editor: {
+    colors,
     property,
     mode: "编辑模式选择",
     visualMode: "编辑模式",
@@ -24,6 +26,7 @@ export default {
       unknownField: "{path}：不支持的字段，或该字段在当前配置下不可编辑。",
     },
     labels: "自定义标签",
+    labelCategory: "标签类别",
     labelGroup: "标签组",
     modelLabels: "模型标签",
     mapped: "已匹配",
@@ -40,7 +43,7 @@ export default {
     confirmLabel: "确认标签",
     addGlobalLabel: "新增全局标签",
     modelMatching: "匹配模型标签",
-    modelHint: "开启后，自定义和全局标签均需选择模型对应标签",
+    modelHint: "开启后，可为自定义和全局标签选择模型对应标签",
     matching: {
       currentLabel: "当前标签",
       modelLabel: "模型标签",
@@ -73,8 +76,6 @@ export default {
       name: "请输入模板名称",
       nameTooLong: "模板名称不能超过 50 字",
       labelsRequired: "请至少配置一个标签",
-      mappingRequired:
-        "开启模型匹配后，每个自定义和全局标签均需选择模型对应标签",
       labelName: "请输入标签名称",
       labelNameDuplicate: "自定义和全局标签的名称不能重复",
       propertyNameDuplicate: "同一标签内的属性名称不能重复",
@@ -122,7 +123,6 @@ export default {
     copyIncomplete: "复制未完成，已创建模板 {id}：{message}",
     savedReadFailed:
       "模板 {id} 已保存为版本 {versionId}，但详情读取失败：{message}。请重新加载确认，避免重复保存。",
-    apiPending: "标签模板接口待后端接入",
     notFound: "标签模板不存在",
     nameRequired: "请输入模板名称",
     typeRequired: "请选择有效的模板类型",

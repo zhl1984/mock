@@ -1,4 +1,5 @@
 import { createApp, h } from "vue";
+import { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getLabelTemplateListApi,
@@ -7,6 +8,7 @@ import {
 import { useTemplateList } from "./useTemplateList";
 
 vi.mock("@/api/label-template", () => ({ getLabelTemplateListApi: vi.fn() }));
+vi.mock("ant-design-vue", () => ({ message: { error: vi.fn() } }));
 vi.mock("@/locales", () => ({ i18n: { global: { t: (key: string) => key } } }));
 const listApi = vi.mocked(getLabelTemplateListApi);
 const cleanup: (() => void)[] = [];
@@ -33,6 +35,7 @@ function deferredPage() {
   return { promise, resolve };
 }
 beforeEach(() => {
+  vi.clearAllMocks();
   listApi.mockReset();
   listApi.mockResolvedValue({ list: [], total: 0 });
 });
@@ -177,6 +180,7 @@ describe("模板列表服务查询", () => {
     listApi.mockRejectedValueOnce(new Error("请求失败"));
     await state.loadList();
     expect(state.errorMessage.value).toBe("请求失败");
+    expect(message.error).toHaveBeenCalledExactlyOnceWith("请求失败");
     await state.loadList();
     expect(state.errorMessage.value).toBe("");
     expect(state.loading.value).toBe(false);
