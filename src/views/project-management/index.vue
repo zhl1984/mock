@@ -56,6 +56,11 @@ const stats = ref<ProjectStatistics>({
 const statusMap = computed<
   Record<ProjectStatus, { label: string; className: string }>
 >(() => ({
+  // PENDING 为 v0.8 创建流程新增的初始状态，用灰色中性标签表达「未开始」。
+  PENDING: {
+    label: t("projectManagement.status.pending"),
+    className: "dm-tag-6",
+  },
   PROCESSING: {
     label: t("projectManagement.status.processing"),
     className: "dm-tag-1",
@@ -147,7 +152,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 140,
-    fixed: "left",
+    // fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -159,7 +164,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
     width: 120,
-    fixed: "left",
+    // fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -171,15 +176,16 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "dataType",
     key: "dataType",
     width: 200,
-    fixed: "left",
+    // fixed: "left",
   },
   {
     title: t("projectManagement.table.description"),
-    dataIndex: "description",
-    key: "description",
-    className: "font-bold",
+    // 描述列绑定列表接口原始字段 projectDesc，后端无 description 字段。
+    dataIndex: "projectDesc",
+    key: "projectDesc",
+    // className: "font-bold",
     width: 200,
-    fixed: "left",
+    // fixed: "left",
   },
   // {
   //   title: t("projectManagement.table.memberCount"),

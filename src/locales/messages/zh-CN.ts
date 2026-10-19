@@ -1449,6 +1449,8 @@ export default {
     searchPlaceholder: "请输入项目名称或项目ID",
     summary: { total: "全部项目" },
     status: {
+      // PENDING：v0.8 创建流程新增的项目初始状态（创建后未开始）。
+      pending: "待启动",
       processing: "系统处理中",
       running: "进行中",
       completed: "已完成",

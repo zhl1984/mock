@@ -18,6 +18,11 @@ const { t } = useI18n();
 const statusConfig = computed<
   Record<ProjectStatus, { label: string; className: string }>
 >(() => ({
+  // PENDING 为 v0.8 创建流程新增的初始状态，沿用列表的灰色中性标签。
+  PENDING: {
+    label: t("projectManagement.status.pending"),
+    className: "dm-tag-6",
+  },
   PROCESSING: {
     label: t("projectManagement.status.processing"),
     className: "dm-tag-1",

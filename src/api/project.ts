@@ -1,11 +1,19 @@
 import http, { getHttpResponseMessage } from "./http";
 import { i18n } from "@/locales";
 
-export type ProjectStatus = "PROCESSING" | "RUNNING" | "COMPLETED" | "FAILED";
+/** 项目状态；PENDING 为 v0.8 创建流程新增的初始状态（项目创建后未开始）。 */
+export type ProjectStatus =
+  | "PENDING"
+  | "PROCESSING"
+  | "RUNNING"
+  | "COMPLETED"
+  | "FAILED";
 export interface ProjectListItem {
   projectId: number;
   projectCode: string;
   projectName: string;
+  /** 项目描述；新建时选填，列表按后端 projectDesc 字段原样返回。 */
+  projectDesc: string;
   deadline: string;
   dataCount: number;
   batchSize: number;
@@ -115,7 +123,6 @@ interface CreateProjectRequestDto {
   };
 }
 export interface ProjectDetail extends ProjectListItem {
-  projectDesc: string;
   ownerUserId: number;
   ownerUserName?: string;
   annotationTypeId: number;
