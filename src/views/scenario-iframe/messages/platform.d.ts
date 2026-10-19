@@ -7,6 +7,7 @@ import type {
   ScenarioCollectPurpose,
   ScenarioCollectHandler,
 } from "../type";
+import type { ScenarioTaskParams } from "../utils";
 
 /** 平台消息发送时可覆盖的协议选项。 */
 export interface PlatformMessagePostOptions {
@@ -20,6 +21,7 @@ export interface PlatformMessagePostOptions {
 
 /** 平台消息客户端的初始化参数。 */
 export interface PlatformMessageClientOptions {
+  params?: ScenarioTaskParams;
   type: ScenarioPlatformType;
   targetWindow?: Window;
   targetOrigin?: string;
@@ -39,6 +41,8 @@ export interface PlatformMessageClientOptions {
  */
 export class PlatformMessageClient {
   constructor(options: PlatformMessageClientOptions);
+  /** 从 URL 初始化的任务上下文，显式配置优先。 */
+  params: ScenarioTaskParams;
   /** 清理消息监听和未完成回执。 */
   destroy(): void;
   /** 通知顶级场景删除指定标注。 */

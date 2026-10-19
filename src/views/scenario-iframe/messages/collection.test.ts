@@ -5,6 +5,8 @@ import {
   saveScenarioAnnotationDraftApi,
   submitScenarioAnnotationsApi,
   submitScenarioQualityDataApi,
+  approveScenarioQualityApi,
+  rejectScenarioQualityApi,
 } from "../api";
 
 const clients: ScenarioMessageClient[] = [];
@@ -49,19 +51,23 @@ function receiver(client: ScenarioMessageClient, accepted: boolean) {
 }
 
 describe("按用途收集平台数据", () => {
-  it("客户端只映射三个写入 API，不暴露布局查询接口", () => {
+  it("客户端只映射写入与审核 API，不暴露布局查询接口", () => {
     const client = new ScenarioMessageClient({ log: false });
     clients.push(client);
     expect(client.api).toEqual({
       saveAnnotationDraft: saveScenarioAnnotationDraftApi,
       submitAnnotations: submitScenarioAnnotationsApi,
       submitQuality: submitScenarioQualityDataApi,
+      approveQuality: approveScenarioQualityApi,
+      rejectQuality: rejectScenarioQualityApi,
     });
   });
   it.each([
     ["saveAnnotationDraft", "annotation-draft"],
     ["submitAnnotations", "annotation-submit"],
     ["submitQuality", "quality-submit"],
+    ["approveQuality", "quality-approve"],
+    ["rejectQuality", "quality-reject"],
   ] as const)("%s 仅输出调用方参数，不隐式收集", async (method, purpose) => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const client = new ScenarioMessageClient({ log: false });
@@ -80,28 +86,106 @@ describe("按用途收集平台数据", () => {
     });
     expect(result.snapshot).toBe(snapshot);
   });
+  it.each(["approveQuality", "rejectQuality"] as const)(
+    "%s 原样转交审核参数且不隐式提交意见",
+    async (method) => {
+      const client = new ScenarioMessageClient({ log: false });
+      clients.push(client);
+      const collect = vi.spyOn(client, "collectData");
+      const submit = vi.spyOn(client, "submitQuality");
+      const api = vi
+        .spyOn(client.api, method)
+        .mockResolvedValue({ success: true, message: "未调用 API" });
+      const data = {
+        taskId: "annotation-1",
+        itemId: "sample-1",
+        mode: "quality",
+      };
+      await client[method](data);
+      expect(api).toHaveBeenCalledExactlyOnceWith(data);
+      expect(api.mock.calls[0]![0]).toEqual(data);
+      expect(collect).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+      api.mockRejectedValueOnce(new Error("review failed"));
+      await expect(client[method](data)).rejects.toThrow("review failed");
+    },
+  );
+  it("URL 初始化任务上下文，配置及单次审核参数依次覆盖且不污染默认值", async () => {
+    const originalUrl = location.href;
+    history.replaceState(
+      null,
+      "",
+      "/?taskId=url-task&itemId=url-item&mode=quality",
+    );
+    try {
+      const client = new ScenarioMessageClient({
+        log: false,
+        params: { taskId: "configured-task" },
+      });
+      clients.push(client);
+      const approve = vi
+        .spyOn(client.api, "approveQuality")
+        .mockResolvedValue({ success: true, message: "done" });
+      const reject = vi
+        .spyOn(client.api, "rejectQuality")
+        .mockResolvedValue({ success: true, message: "done" });
+      await client.approveQuality();
+      expect(approve).toHaveBeenCalledWith({
+        taskId: "configured-task",
+        itemId: "url-item",
+        mode: "quality",
+      });
+      await client.rejectQuality({ itemId: "override-item", reason: "check" });
+      expect(reject).toHaveBeenCalledWith({
+        taskId: "configured-task",
+        itemId: "override-item",
+        mode: "quality",
+        reason: "check",
+      });
+      expect(client.params.itemId).toBe("url-item");
+    } finally {
+      history.replaceState(null, "", originalUrl);
+    }
+  });
   it.each([
     ["saveAnnotationDraft", "annotation-draft"],
     ["submitAnnotations", "annotation-submit"],
     ["submitQuality", "quality-submit"],
   ] as const)(
-    "%s 只收集一次并原样交给可自定义 API",
+    "%s 只收集一次，明确补充任务字段并支持单次覆盖",
     async (method, purpose) => {
-      const client = new ScenarioMessageClient({ log: false });
+      const client = new ScenarioMessageClient({
+        log: false,
+        params: {
+          taskId: "task",
+          itemId: "item",
+          mode: "annotation",
+          ignored: "private",
+        },
+      });
       clients.push(client);
       receiver(client, true);
       const collect = vi.spyOn(client, "collectData");
       const api = vi
         .spyOn(client.api, method)
         .mockResolvedValue({ success: true, message: "done" });
-      await expect(client[method]()).resolves.toEqual({
+      await expect(
+        client[method]({ itemId: "override", extra: true }),
+      ).resolves.toEqual({
         success: true,
         message: "done",
       });
       expect(collect).toHaveBeenCalledExactlyOnceWith(purpose);
       const data = await collect.mock.results[0]!.value;
-      expect(api).toHaveBeenCalledExactlyOnceWith(data);
-      expect(api.mock.calls[0]![0]).toBe(data);
+      expect(api).toHaveBeenCalledExactlyOnceWith({
+        taskId: "task",
+        itemId: "override",
+        mode: "annotation",
+        data,
+        extra: true,
+      });
+      expect((api.mock.calls[0]![0] as { data: unknown }).data).toBe(data);
+      expect(client.params.itemId).toBe("item");
     },
   );
   it("收集失败不调用 API，且覆写 API 不影响其他客户端", async () => {

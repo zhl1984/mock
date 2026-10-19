@@ -285,4 +285,63 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 所有后端请求托管在 `src/api/`，页面、模板和消息客户端不得直接使用 Axios 或 `http`。至少验收：参数/布局空状态正确、布局可按需懒加载并渲染、消息可广播和定向中继、未登记窗口消息被丢弃、多 iframe 回执不会提前完成、保存不强制校验、提交会阻止校验失败数据。
 
-API 统一维护于页面根目录 api.ts，集中封装现有 src/api 公共请求，沿用通用平台的统一鉴权、Cookie 和错误处理。布局与 SDK 共用同一合集；client.api 仅显式映射 saveAnnotationDraft、submitAnnotations、submitQuality 三个写入方法，不暴露其他查询接口。未接入的写入接口继续输出参数，真实接口接入后复用 src/api。现有 submitScenarioQualityApi(taskId) 保持任务质检提交语义。
+API 统一维护于页面根目录 api.ts，集中封装现有 src/api 公共请求，沿用通用平台的统一鉴权、Cookie 和错误处理。布局与 SDK 共用同一合集；client.api 仅显式映射 saveAnnotationDraft、submitAnnotations、submitQuality、approveQuality、rejectQuality 五个写入和审核方法，不暴露其他查询接口。未接入的写入接口继续输出参数，真实接口接入后复用 src/api。现有 submitScenarioQualityApi(taskId) 保持任务质检提交语义。
+
+### 质检最终审核
+
+质检模式下，平台审核标注任务并通过 `submitQuality()` 收集、提交质检意见；最终审核决定使用两个独立方法：`approveQuality(data)`（通过质检）、`rejectQuality(data)`（驳回质检）。这两个方法不再收集或自动提交意见，意见提交是独立业务操作，不属于通过或驳回的调用流程，后端接入后负责状态校验与流转。SDK 不伪造任务状态，也不把意见提交等同于审核通过。
+
+纯 API 在统一 `api.ts` 中维护：`approveScenarioQualityApi`、`rejectScenarioQualityApi`；客户端映射为 `client.api.approveQuality`、`client.api.rejectQuality`，同名客户端方法直接转交参数。当前仅打印用途和入参，返回“未调用 API”，不发送真实审核请求、不推断 qualityTaskId。参数由调用方提供，Demo 仅携带当前任务、样本和模式上下文，不将标注任务 ID 冒充质检任务 ID。
+
+Demo 在已加载地址的 mode 为 quality 时允许点击“通过质检”“驳回质检”，其他模式提示先加载质检模式；两操作共享忙状态以避免重复或冲突点击，异常显示失败并恢复按钮。打开质检面板用于编辑意见，与最终审核分开。验收：两个方法均不调用 collectData，显式补充任务字段后将单次参数合并传给对应 API；纯 API 打印不同用途 quality-approve / quality-reject；占位调用不显示审核已通过或已驳回，不修改本地任务状态。
+
+```js
+// 仅确认最终审核决定，不调用 submitQuality。
+// 当前占位返回不代表持久化成功，真实接入后应确认意见已保存。
+await client.approveQuality();
+// 或由业务选择驳回，两种最终决定不要连续调用：
+// await client.rejectQuality();
+```
+
+### 接入示例完整性
+
+Demo 和接入通讯文档必须完整展示 ScenarioMessageClient 的全部构造选项：log、context.theme、context.locale、onAnnotationsRemove、onAnnotationActive、onMessage。说明各字段默认值、回调参数、触发时机及业务适配职责，不把业务处理函数当作 SDK 内置方法。Demo 注释必须列出 Vite 源码导入、发布版 ES 模块导入和 IIFE script 引入方式，明确三者择一；普通浏览器示例不得直接执行 process.env 表达式，构建项目建议 log: process.env.NODE_ENV === "development"。示例应说明监听生命周期、同源部署、数据收集与纯 API 的区别、错误处理及占位 API 不代表持久化成功。静态说明修改通过格式化与 HTML 内脚本语法检查验收，不额外添加源码字符串单元测试。
+
+### 场景任务上下文与审核默认参数
+
+ScenarioMessageClient 构造时从当前场景页面 URL query 读取 taskId、itemId、mode，存于 client.params；未提供的字段不注入，SDK 只识别平台固定路径，不猜测外部场景路径结构。options.params 可显式提供或覆盖初始化值，例如 new ScenarioMessageClient({ params: { taskId, itemId, mode: "quality" } })。单页切换任务时调用方整体替换 client.params，不依赖 SDK 自动监听路由。
+
+通过 approveQuality()、驳回 rejectQuality() 默认发送 client.params 中明确列出的 taskId、itemId、mode；可传对象覆盖指定字段，例如 rejectQuality({ itemId: "another-item" })。合并顺序为任务上下文、调用参数，调用不会修改默认上下文。纯 client.api 审核方法仍只处理明确传入的数据，不隐式读取上下文。submitQuality(overrides?) 继续收集、提交质检意见，不表示最终审核通过或驳回。
+
+Demo 通过连接表单模拟平台跳转，因此成功加载平台 URL 后将该 URL 的任务、样本和模式写入 client.params；审核按钮随后无参调用，避免使用尚未加载的表单值。初始化完整示例也应展示 params 可选覆盖配置；正常平台跳转已带 query 参数时无需再传。
+
+### 公共参数解析与业务参数透传
+
+URL 解析统一由 utils.ts 的 parseScenarioParams(url, overrides) 完成，返回明确的 taskId、itemId、mode 字段，忽略其他 URL 参数；显式配置优先。ScenarioMessageClient 与 PlatformMessageClient 构造时均使用此方法初始化 params。外部场景读取 query；通用平台的 /scenario-iframe/:scenarioType/:taskId/:itemId 路由由同一方法解析路径中的任务和样本，query 中同名值优先；不猜测其他外部路径。
+
+业务接口不自动展开整个 this.params：暂存、标注提交、意见提交先收集，向纯 API 发送 { taskId, itemId, mode, data }，data 为按 iframe 汇总的模板响应；通过与驳回发送 { taskId, itemId, mode }。五个便捷方法均支持可选 overrides，显式透传参数放在最后，可覆盖指定字段（包括 data），且不修改实例上下文。params 中额外字段不会自动提交；如需发送，必须在单次 overrides 中明确提供。client.api 保持纯请求语义，不自动补参或收集。
+
+```js
+await client.saveAnnotationDraft({
+  itemId: "another-item",
+  customOption: true,
+});
+await client.submitAnnotations();
+await client.submitQuality({ taskId: "another-task" });
+await client.approveQuality();
+await client.rejectQuality({ reason: "需要修改" });
+```
+
+此参数包装约定替代前述“将收集数组原样作为整个 API 入参”的描述；模板格式化后的数据仍保持原样，放在 data 字段中。
+
+### Demo 写入隔离
+
+Demo 所有写入演示均走自己的编排，不调用 client.api 或客户端暂存、提交、审核便捷方法。暂存／提交标注由 Demo 显式调用 collectData，补充 taskId、itemId、mode 后 console.log 参数；最终通过／驳回只打印任务参数，不隐式收集意见。即便 SDK 后续接入真实 API，Demo 写入行为仍不发送请求。iframe 内原有查询、鉴权及业务接口不属于此次隔离范围。代码示例区展示正常业务接入的两种调用方式（便捷流程、collectData 后调用纯 API 或自定义请求），与按钮实际执行的 collectData + console 演示区分；代码提示不执行。
+
+### 审核与质检历史代码示例补充
+
+通过／驳回示例不调用 submitQuality 或 api.submitQuality。便捷路线直接确认审核；自定义路线可 collectData("quality-submit") 获取业务所需数据后透传给审核纯 API，收集本身不提交意见。两条路线二选一，收集失败时不继续审核。Demo 按钮仍不执行任何写入 API。
+
+质检历史统一发送 ANNOTATION_ACTIVATE，payload 为 { annotationId?, qcId? }。场景 onAnnotationActive(annotationId, payload) 保留首参兼容现有定位逻辑，第二参提供 qcId。有 annotationId 时复用定位激活；无 annotationId 时清空激活且不跳帧，使用 qc 布局打开弹框，URL 带 qcId 和 mode=view。不增加其他样本级消息类型。
+
+质检历史弹窗示例以此为准：选中非样本级质检消息时，平台通过 post 发送 OPEN_QUALITY_VIEW，payload 携带 qcId 与可选 annotationId。场景初始化的 onMessage 处理该事件，复用提交质检弹框并设置 layoutId=qc、mode=view、qcId。该事件不属于内置标注激活协议，onAnnotationActive 仅负责已有定位／激活职责，不负责打开查看弹框。样本级消息不发送本次新增的打开事件，其处理沿用独立业务逻辑。

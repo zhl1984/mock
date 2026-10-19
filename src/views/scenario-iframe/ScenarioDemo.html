@@ -180,9 +180,11 @@
           <header class="sd-toolbar">
             <h2>场景标注</h2>
             <button id="theme" type="button">切换主题</button>
-            <button id="draft" type="button">暂存</button>
+            <button id="draft" type="button">暂存标注</button>
             <button id="save" type="button">提交标注</button>
-            <button id="qc" type="button">质检</button>
+            <button id="qc" type="button">提交质检</button>
+            <button id="qc-approve" type="button">通过质检</button>
+            <button id="qc-reject" type="button">驳回质检</button>
             <button id="qc-history" type="button">质检历史</button>
             <button id="create" type="button">创建标注</button>
           </header>
@@ -292,14 +294,27 @@
       <form method="dialog"><button>关闭面板</button></form>
       <div id="quality-content" class="sd-quality-content"></div>
     </dialog>
-    <!-- <script src="/dist/sdk/scenario-client.js"></script> -->
+    <!--
+      引入方式三选一，不要同时加载源码和发布版：
+      1. 本 Demo：下面的源码 import，需由本仓库 Vite 开发服务器提供。
+      2. 发布版 ES：将下面 import 改为从 /sdk/scenario-client.es.js 导入。
+      3. 发布版 IIFE：先在此处添加普通 script，src=/sdk/scenario-client.js，
+         再将下面 import 改为 const { ScenarioMessageClient } = window.ScenarioSDK。
+      /sdk 是部署映射示例，对应 dist/sdk；yarn dev 不自动提供该路径。
+      使用 HTTP(S) 打开，不能双击 HTML；平台 iframe 需与场景同源以沿用统一鉴权。
+    -->
     <script type="module">
-      // const { ScenarioMessageClient } = window.ScenarioSDK;
+      // 源码引入：Vite 负责解析依赖中的 TypeScript 和 @ 别名。
       import { ScenarioMessageClient } from "./messages/scenario.js";
+      import { parseScenarioParams } from "./utils.ts";
+      // 发布版 ES 替代写法（不要与源码 import 同时使用）：
+      // import { ScenarioMessageClient } from "/sdk/scenario-client.es.js";
+      // 发布版 IIFE 替代写法（先用普通 script 加载 SDK）：
+      // const { ScenarioMessageClient } = window.ScenarioSDK;
 
       // ==================== 1. Scenario 场景流程 ====================
       /** @typedef {{ annotationId: string, annotationType: string, annotationName: string, annotation: Record<string, unknown> }} Annotation */
-      /** 场景维护标注、选中项及平台快照；Demo 的缓存与渲染实现在第 2 区。 */
+      /** 场景维护绘制标注和选中项，不缓存平台业务 state；辅助实现位于第 2 区。 */
       /** @type {Annotation[]} */
       let annotations = [];
       let activeId = null;
@@ -327,7 +342,7 @@
         return handlePersist("save");
       }
 
-      /** 默认使用便捷流程；模板负责格式化数据，客户端收集后调用 API。 */
+      /** Demo 自行收集并打印参数，不调用任何写入 API 或便捷流程。 */
       async function handlePersist(mode) {
         const buttons = [
           document.getElementById("draft"),
@@ -338,11 +353,10 @@
           button.disabled = true;
         });
         try {
-          const result =
-            mode === "draft"
-              ? await client.saveAnnotationDraft()
-              : await client.submitAnnotations();
-          report((result.success ? "" : "失败：") + result.message);
+          const purpose =
+            mode === "draft" ? "annotation-draft" : "annotation-submit";
+          const data = await client.collectData(purpose);
+          outputDemoParameters(purpose, data);
         } catch (error) {
           report(
             "失败：" + (error instanceof Error ? error.message : String(error)),
@@ -354,6 +368,18 @@
         }
       }
 
+      /** 打印 Demo 的最终参数；不委托 SDK API，避免真实接口接入后产生写入。 */
+      function outputDemoParameters(purpose, data) {
+        const params = {
+          taskId: client.params.taskId,
+          itemId: client.params.itemId,
+          mode: client.params.mode,
+        };
+        if (data !== undefined) params.data = data;
+        console.log("[ScenarioDemo] 请求参数", { purpose, params });
+        report("参数已输出到控制台，Demo 未调用 API");
+      }
+
       /** 质检按钮：打开 qc iframe，首次加载同步标注；不是提交质检结果。 */
       function handleQualityCheck() {
         openQualityPanel("qc");
@@ -362,6 +388,45 @@
       /** 质检历史按钮：打开 qc-history iframe，按钮本身不查询后端。 */
       function handleQualityHistory() {
         openQualityPanel("qc-history");
+      }
+
+      /** 最终审核独立于意见提交，使用已加载上下文，避免表单未加载值串任务。 */
+      async function handleQualityDecision(approved) {
+        if (
+          !baseUrl ||
+          new URL(baseUrl).searchParams.get("mode") !== "quality"
+        ) {
+          report("请先加载质检模式，再确认审核结果");
+          return;
+        }
+        const buttons = ["qc-approve", "qc-reject"].map((id) =>
+          document.getElementById(id),
+        );
+        if (buttons.some((button) => button.disabled)) return;
+        buttons.forEach((button) => {
+          button.disabled = true;
+        });
+        try {
+          outputDemoParameters(approved ? "quality-approve" : "quality-reject");
+        } catch (error) {
+          report(
+            "失败：" + (error instanceof Error ? error.message : String(error)),
+          );
+        } finally {
+          buttons.forEach((button) => {
+            button.disabled = false;
+          });
+        }
+      }
+
+      /** 通过质检按钮，确认最终审核决定。 */
+      function handleQualityApprove() {
+        return handleQualityDecision(true);
+      }
+
+      /** 驳回质检按钮，确认最终审核决定。 */
+      function handleQualityReject() {
+        return handleQualityDecision(false);
       }
 
       let qualityFrame = null;
@@ -428,6 +493,8 @@
           frames.clear();
 
           baseUrl = url.href;
+          // Demo 模拟平台跳转：加载成功后更新上下文，不能读取未加载的表单值。
+          client.params = parseScenarioParams(url.href);
           const layout = url.searchParams.get("layoutId");
           showPanel(
             layout === "qc" || layout === "qc-history" ? layout : "label",
@@ -581,10 +648,27 @@
         handleAnnotationRemove(annotationIds.map(String));
       }
 
+      /** 接收可信平台自定义业务消息；内置删除/激活已由专属回调处理。 */
+      function handlePlatformMessage(message) {
+        if (message.type === "PLATFORM_STATE_SYNC") {
+          // Demo 只提示收到消息；实际业务自行决定消费方式，SDK 不缓存此数据。
+          report("收到平台自定义状态消息");
+        }
+      }
+
+      // 全量构造选项示例：构造即监听，无需 init()，一个工作台复用一个实例。
       const client = new ScenarioMessageClient({
+        // annotationIds 数组：删除场景绘制对象，并同步更新后的标注。
         onAnnotationsRemove: handlePlatformAnnotationsRemove,
+        // annotationId：定位并高亮；空值的选择清理由场景处理，不回发激活消息。
         onAnnotationActive: handlePlatformAnnotationActive,
+        // 完整业务消息：在内置处理后调用；握手/收集回执不会进入此回调。
+        onMessage: handlePlatformMessage,
+        // 默认 light / zh-CN；创建 iframe 时补齐 URL，后续 setContext 广播变更。
+        context: { theme: "light", locale: "zh-CN" },
         // Demo 默认关闭 SDK 通信日志；需要调试 postMessage 时改为 true。
+        // 构建项目建议 log: process.env.NODE_ENV === "development"；
+        // Vite 可用 import.meta.env.DEV；普通浏览器没有 process 全局，不直接复制执行。
         log: false,
       });
 
@@ -812,6 +896,8 @@
         create: handleAnnotationCreate,
         cancel: handleEditorCancel,
         qc: handleQualityCheck,
+        "qc-approve": handleQualityApprove,
+        "qc-reject": handleQualityReject,
         "qc-history": handleQualityHistory,
       };
       for (const [id, handler] of Object.entries(buttonHandlers)) {
@@ -851,21 +937,50 @@
         const snippets = {
           init: {
             title: "初始化",
-            code: `// 1. 从固定 IIFE SDK 的全局命名空间获取客户端构造函数
+            code: `// 引入方式三选一：
+// IIFE：先在 HTML 中通过普通 script 加载 /sdk/scenario-client.js
 const { ScenarioMessageClient } = window.ScenarioSDK;
+// ES：用下面 import 替代上面解构，在 type="module" 脚本中使用：
+// import { ScenarioMessageClient } from "/sdk/scenario-client.es.js";
+// 本仓库 Vite 源码调试：import { ScenarioMessageClient } from "./messages/scenario.js";
 
-// onAnnotationsRemove(annotationIds)：移除指定 ID 的场景标注和绘制结果
-// onAnnotationActive(annotationId)：定位并选中标注；null 表示清空选择
-// 这两个函数由场景实现，激活回调不要再回发 active 消息
-// 2. 注册平台发往场景的回调
+// /sdk 为部署映射，构建产物位于 dist/sdk，不能直接双击 HTML。
+
+// 全部构造选项：renderer、selection、handlePlatformBusinessMessage 由场景实现。
 const scenarioMessageClient = new ScenarioMessageClient({
-  onAnnotationsRemove,
-  onAnnotationActive,
-  // 建议仅在开发环境开启；process.env.NODE_ENV 由接入项目的构建工具提供。
+  // 默认从当前 URL 的 ?taskId=...&itemId=...&mode=... 初始化 client.params。
+  // 路径参数或业务状态可显式覆盖：params: { taskId, itemId, mode: "quality" },
+  context: {
+    theme: "light", // light | dark，默认 light
+    locale: "zh-CN", // 默认 zh-CN，使用平台支持的语言
+  },
+  onAnnotationsRemove(annotationIds) {
+    // 平台删除：同步删除场景数据和绘制结果，必要时广播新的全量快照
+    renderer.removeAnnotations(annotationIds);
+  },
+  onAnnotationActive(annotationId) {
+    // 平台激活：定位并选中；空值由场景清空选择，不再次回发相同激活消息
+    if (annotationId == null) {
+      selection.clear();
+      return;
+    }
+    renderer.focusAnnotation(annotationId);
+  },
+  onMessage(message) {
+    // 完整可信业务消息；内置删除/激活先处理，避免重复执行相同动作
+    // 握手/收集回执被 SDK 消费；平台间中继不进入此回调
+    if (message.type === "PLATFORM_STATE_SYNC") {
+      handlePlatformBusinessMessage(message.payload);
+    }
+  },
+  // 默认 true；构建工具替换此表达式，普通浏览器脚本请改成 true / false
   log: process.env.NODE_ENV === "development",
 });
 
-// 创建实例后已自动开始监听跨 iframe 消息
+// 构造即监听，无需 init()；创建 iframe 前完成 context 初始化。
+// SDK 提供纯 API 和便捷流程，但 Demo 写入只走 collectData + console，不调用它们。
+// 占位 API 当前只打印参数，即使 success=true 也不代表持久化成功。
+// 离开场景：scenarioMessageClient.destroy()，清理 iframe、监听及未完成等待。
 `,
           },
           theme: {
@@ -880,36 +995,98 @@ scenarioMessageClient.setContext({
 });`,
           },
           draft: {
-            title: "暂存",
-            code: `// 模板响应前格式化数据，默认流程收集一次后调用 api.saveAnnotationDraft
-const result = await scenarioMessageClient.saveAnnotationDraft();
-// API 未接入：SDK 在控制台输出 { purpose, snapshot }，snapshot 为收集结果数组
-// success 表示参数输出完成，message 提示未调用 API，不代表保存成功
-showMessage(result.success, result.message);
+            title: "暂存标注",
+            code: `// 正常业务接入示例，仅展示不执行；两种方式二选一，避免重复提交。
+// 方式一：自动收集并调用对应 API，默认补充 taskId、itemId、mode。
+await scenarioMessageClient.saveAnnotationDraft();
+// 可选单次覆盖：saveAnnotationDraft({ itemId: "other", customOption: true })
 
-// 自定义流程可替换上面的默认流程，避免两种流程同时提交：
-// const data = await scenarioMessageClient.collectData("annotation-draft");
-// await customSaveRequest(data);
-// 或 await scenarioMessageClient.api.saveAnnotationDraft(data);`,
+// 方式二：自行收集，再调用纯 API 或业务自定义请求。
+const data = await scenarioMessageClient.collectData("annotation-draft");
+const params = {
+  taskId: scenarioMessageClient.params.taskId,
+  itemId: scenarioMessageClient.params.itemId,
+  mode: scenarioMessageClient.params.mode,
+  data,
+};
+await scenarioMessageClient.api.saveAnnotationDraft(params);
+// 或用 await customRequest(params) 替代上一行；调用方捕获校验／超时／请求异常。
+// Demo 按钮实际只 collectData + console，不执行本示例中的 API。`,
           },
           save: {
             title: "提交标注",
-            code: `// 默认流程发送 COLLECT_DATA { purpose: "annotation-submit" } 后调用 API
-// 未参与者跳过；已接受者校验失败或超时会 reject，需要调用方捕获异常
-const result = await scenarioMessageClient.submitAnnotations();
-// API 未接入：参数会输出到控制台，message 提示未调用 API
-// showMessage 由场景实现，不是 SDK 方法
-showMessage(result.success, result.message);`,
+            code: `// 正常业务接入示例，仅展示不执行；两种方式二选一，避免重复提交。
+// 方式一：自动收集并调用对应 API，默认补充 taskId、itemId、mode。
+await scenarioMessageClient.submitAnnotations();
+// 可选单次覆盖：submitAnnotations({ itemId: "other", customOption: true })
+
+// 方式二：自行收集，再调用纯 API 或业务自定义请求。
+const data = await scenarioMessageClient.collectData("annotation-submit");
+const params = {
+  taskId: scenarioMessageClient.params.taskId,
+  itemId: scenarioMessageClient.params.itemId,
+  mode: scenarioMessageClient.params.mode,
+  data,
+};
+await scenarioMessageClient.api.submitAnnotations(params);
+// 或用 await customRequest(params) 替代上一行；调用方捕获校验／超时／请求异常。
+// Demo 按钮实际只 collectData + console，不执行本示例中的 API。`,
           },
           qc: {
-            title: "质检",
+            title: "提交质检",
             code: `// qcUrl 包含当前任务、样本及 layoutId=qc&mode=quality
 // dialogContainer 是场景提供的弹窗内容节点
 const iframe = scenarioMessageClient.createIframe(qcUrl, {
   type: "qc",
   container: dialogContainer,
 });
-// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);`,
+// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);
+// 意见编辑后正常提交的两种方式（二选一），此代码区仅展示：
+// 方式一：默认收集 quality-submit 数据并调用 API。
+await scenarioMessageClient.submitQuality();
+// 方式二：自定义收集，再调用纯 API；也可换成自己的请求封装。
+const data = await scenarioMessageClient.collectData("quality-submit");
+await scenarioMessageClient.api.submitQuality({
+  taskId: scenarioMessageClient.params.taskId,
+  itemId: scenarioMessageClient.params.itemId,
+  mode: scenarioMessageClient.params.mode,
+  data,
+});
+// 提交意见不等于审核通过／驳回。Demo 按钮不执行上述写入调用。`,
+          },
+          "qc-approve": {
+            title: "通过质检",
+            code: `// 通过／驳回只确认审核结果，不负责提交质检意见。
+// 两种方式二选一：方式一直接使用默认任务上下文确认审核。
+await scenarioMessageClient.approveQuality();
+
+// 方式二：如审核请求需要额外业务数据，可自行收集后透传给审核 API。
+// collectData 仅收集，不提交意见；此处不调用 submitQuality。
+const data = await scenarioMessageClient.collectData("quality-submit");
+await scenarioMessageClient.api.approveQuality({
+  taskId: scenarioMessageClient.params.taskId,
+  itemId: scenarioMessageClient.params.itemId,
+  mode: scenarioMessageClient.params.mode,
+  data,
+});
+// 调用方捕获收集／审核异常；Demo 按钮只打印，不执行上述 API。`,
+          },
+          "qc-reject": {
+            title: "驳回质检",
+            code: `// 通过／驳回只确认审核结果，不负责提交质检意见。
+// 两种方式二选一：方式一直接使用默认任务上下文确认审核。
+await scenarioMessageClient.rejectQuality();
+
+// 方式二：如审核请求需要额外业务数据，可自行收集后透传给审核 API。
+// collectData 仅收集，不提交意见；此处不调用 submitQuality。
+const data = await scenarioMessageClient.collectData("quality-submit");
+await scenarioMessageClient.api.rejectQuality({
+  taskId: scenarioMessageClient.params.taskId,
+  itemId: scenarioMessageClient.params.itemId,
+  mode: scenarioMessageClient.params.mode,
+  data,
+});
+// 调用方捕获收集／审核异常；Demo 按钮只打印，不执行上述 API。`,
           },
           "qc-history": {
             title: "质检历史",
@@ -918,7 +1095,45 @@ const iframe = scenarioMessageClient.createIframe(historyUrl, {
   type: "qc-history",
   container: dialogContainer,
 });
-// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);`,
+// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);
+
+// 质检历史 iframe 内：复用已有的 PlatformMessageClient 实例。
+// platformClient 是该实例，selectedMessage、isSampleQualityMessage 由业务提供。
+function selectQualityMessage(selectedMessage) {
+  if (isSampleQualityMessage(selectedMessage)) {
+    // 样本级消息不发送下面的打开事件，沿用样本级消息自身的处理逻辑。
+    return;
+  }
+  platformClient.post("OPEN_QUALITY_VIEW", {
+    qcId: selectedMessage.qcId,
+    annotationId: selectedMessage.annotationId,
+  }, { target: "scenario" });
+}
+
+// 场景初始化时将处理逻辑放进 onMessage，和已有回调合并，不重复建实例。
+const client = new ScenarioMessageClient({
+  // 已有的定位／激活回调保持独立，不负责打开质检弹框。
+  onAnnotationActive,
+  onMessage(message) {
+    if (message.type !== "OPEN_QUALITY_VIEW") return;
+    const qcId = message.payload?.qcId;
+    if (!qcId) return; // 无消息标识时不打开错误的历史记录。
+    const url = new URL(qcUrl, location.href);
+    url.searchParams.set("layoutId", "qc");
+    url.searchParams.set("mode", "view");
+    url.searchParams.set("qcId", qcId);
+    // 复用提交质检的弹框容器，替换旧 iframe 后显示对应历史消息。
+    // qualityFrame、qualityDialog、dialogContainer、qcUrl 由宿主维护。
+    if (qualityFrame) client.removeIframe(qualityFrame);
+    qualityFrame = client.createIframe(url.href, {
+      type: "qc",
+      container: dialogContainer,
+    });
+    if (!qualityDialog.open) qualityDialog.showModal();
+  },
+});
+// OPEN_QUALITY_VIEW 是平台和场景约定的业务消息，SDK 通过 onMessage 透传，
+// 不新增内置事件处理；查看组件根据 qcId 加载数据，mode=view 禁止编辑。`,
           },
           create: {
             title: "创建标注",
@@ -935,6 +1150,7 @@ annotations = [...annotations, annotation];
 scenarioMessageClient.syncAnnotations({
   action: "add",
   annotation,
+  annotations,
 });`,
           },
           edit: {
@@ -949,6 +1165,7 @@ annotations = annotations.map((item) =>
 scenarioMessageClient.syncAnnotations({
   action: "update",
   annotation,
+  annotations,
 });`,
           },
           remove: {
@@ -961,6 +1178,7 @@ annotations = annotations.filter(
 scenarioMessageClient.syncAnnotations({
   action: "delete",
   annotation,
+  annotations,
 });`,
           },
           active: {
@@ -971,6 +1189,7 @@ activeAnnotationId = annotation.annotationId;
 scenarioMessageClient.syncAnnotations({
   action: "active",
   annotation,
+  annotations,
 });`,
           },
           sync: {

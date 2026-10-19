@@ -1,9 +1,11 @@
-import { logPostMessage } from "../utils";
+import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
 import {
   saveScenarioAnnotationDraftApi,
   submitScenarioAnnotationsApi,
   submitScenarioQualityDataApi,
+  approveScenarioQualityApi,
+  rejectScenarioQualityApi,
 } from "../api";
 
 const CHANNEL = "scenario-annotation";
@@ -25,6 +27,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.onActivate = options.onAnnotationActive;
     // 保留外部业务扩展回调，避免覆盖基类的 onMessage 分发钩子。
     this.onMessageCallback = options.onMessage;
+    this.params = parseScenarioParams(window.location.href, options.params);
     this.context = {
       theme: "light",
       locale: "zh-CN",
@@ -36,6 +39,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
       saveAnnotationDraft: saveScenarioAnnotationDraftApi,
       submitAnnotations: submitScenarioAnnotationsApi,
       submitQuality: submitScenarioQualityDataApi,
+      approveQuality: approveScenarioQualityApi,
+      rejectQuality: rejectScenarioQualityApi,
     };
   }
 
@@ -76,21 +81,59 @@ export class ScenarioMessageClient extends BaseMessageClient {
   }
 
   /** 收集模板已格式化的暂存数据，再原样交给纯 API 入口。 */
-  async saveAnnotationDraft() {
+  async saveAnnotationDraft(overrides = {}) {
     const data = await this.collectData("annotation-draft");
-    return this.api.saveAnnotationDraft(data);
+    return this.api.saveAnnotationDraft({
+      taskId: this.params.taskId,
+      itemId: this.params.itemId,
+      mode: this.params.mode,
+      data,
+      ...overrides,
+    });
   }
 
   /** 收集并等待平台标注校验成功后提交；失败时不会调用 API。 */
-  async submitAnnotations() {
+  async submitAnnotations(overrides = {}) {
     const data = await this.collectData("annotation-submit");
-    return this.api.submitAnnotations(data);
+    return this.api.submitAnnotations({
+      taskId: this.params.taskId,
+      itemId: this.params.itemId,
+      mode: this.params.mode,
+      data,
+      ...overrides,
+    });
   }
 
   /** 收集并等待平台质检校验成功后提交；失败时不会调用 API。 */
-  async submitQuality() {
+  async submitQuality(overrides = {}) {
     const data = await this.collectData("quality-submit");
-    return this.api.submitQuality(data);
+    return this.api.submitQuality({
+      taskId: this.params.taskId,
+      itemId: this.params.itemId,
+      mode: this.params.mode,
+      data,
+      ...overrides,
+    });
+  }
+
+  /** 确认质检通过；意见提交由调用方单独完成，不隐式收集。 */
+  async approveQuality(data = {}) {
+    return this.api.approveQuality({
+      taskId: this.params.taskId,
+      itemId: this.params.itemId,
+      mode: this.params.mode,
+      ...data,
+    });
+  }
+
+  /** 确认质检驳回；意见提交由调用方单独完成，不隐式收集。 */
+  async rejectQuality(data = {}) {
+    return this.api.rejectQuality({
+      taskId: this.params.taskId,
+      itemId: this.params.itemId,
+      mode: this.params.mode,
+      ...data,
+    });
   }
 
   /** 仅汇总握手接受者，每个数组项代表一个独立 iframe。 */
@@ -202,7 +245,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
       this.onRemove?.(message.payload?.annotationIds);
     }
     if (message.type === "ANNOTATION_ACTIVATE") {
-      this.onActivate?.(message.payload?.annotationId);
+      // 保留首参供既有定位逻辑使用，附加 payload 支持质检历史的 qcId。
+      this.onActivate?.(message.payload?.annotationId, message.payload);
     }
     this.onMessageCallback?.(message);
   }

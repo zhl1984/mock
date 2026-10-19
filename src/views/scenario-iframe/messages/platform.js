@@ -1,4 +1,4 @@
-import { logPostMessage } from "../utils";
+import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
 
 const CHANNEL = "scenario-annotation";
@@ -9,6 +9,7 @@ export class PlatformMessageClient extends BaseMessageClient {
   constructor(options = {}) {
     super();
     this.type = options.type;
+    this.params = parseScenarioParams(window.location.href, options.params);
     this.targetWindow = options.targetWindow || window.parent;
     this.targetOrigin = options.targetOrigin || window.location.origin;
     this.onAnnotationsSync = options.onAnnotationsSync;
