@@ -435,6 +435,68 @@ export async function getProjectTypeOptionsApi(
   return categories;
 }
 
+/** 场景类型候选项的前端业务模型（v0.8 新建项目页「场景类型」下拉）。 */
+export interface SceneTypeOption {
+  /** 场景类型编码，选中后作为表单值返回给页面。 */
+  code: string;
+  /** 场景类型展示名称（对应后端 description 字段）。 */
+  name: string;
+}
+
+/** /projects/scene-types 列表项的后端协议结构；仅声明前端候选使用的字段。 */
+interface SceneTypeDto {
+  code: string;
+  description: string;
+}
+
+/**
+ * 查询场景类型候选列表并转换为前端选项模型。
+ * 用途：v0.8 新建项目页基础配置的「场景类型」下拉候选；无请求参数，全量返回。
+ * 返回：SceneTypeOption[]，按后端返回顺序排列；空列表为合法空态。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function getSceneTypeOptionsApi(): Promise<SceneTypeOption[]> {
+  const response = await http.get<ApiResponse<SceneTypeDto[]>>(
+    "/projects/scene-types",
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+    );
+  }
+  // data 缺失兜底为空列表；结构不是数组则属于异常响应，不能伪装成空候选。
+  const list = response.data.data ?? [];
+  if (!Array.isArray(list))
+    throw new Error(
+      i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+    );
+  const seenCodes = new Set<string>();
+  for (const item of list) {
+    // 逐项校验协议字段：编码或名称为空的记录混入候选会导致选中后无法回显。
+    if (
+      !item ||
+      typeof item.code !== "string" ||
+      !item.code ||
+      typeof item.description !== "string" ||
+      !item.description
+    ) {
+      throw new Error(
+        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+      );
+    }
+    // 编码需全局唯一，重复编码会破坏单选下拉的选中语义。
+    if (seenCodes.has(item.code))
+      throw new Error(
+        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
+      );
+    seenCodes.add(item.code);
+  }
+  return list.map((item) => ({ code: item.code, name: item.description }));
+}
+
 /** 以已校验配置创建项目；仅业务码成功且返回 true 时认定创建完成。 */
 export async function createProjectApi(
   params: CreateProjectParams,
