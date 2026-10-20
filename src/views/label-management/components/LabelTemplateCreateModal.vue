@@ -19,7 +19,7 @@ const props = defineProps<{
   open: boolean;
   page?: boolean;
   /** 页面提供实际保存操作，抛出异常时保留表单供用户重试。 */
-  persist?: (input: CreateLabelTemplateMockInput) => void;
+  persist?: (input: CreateLabelTemplateMockInput) => void | Promise<void>;
 }>();
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
@@ -37,6 +37,7 @@ const nameError = ref("");
 const dataTypeError = ref("");
 // 提交成功到路由离开之间，阻止连续确认产生重复模版。
 const submitted = ref(false);
+const saving = ref(false);
 
 const categories = PROJECT_TYPE_CATEGORIES.map((category) => ({
   ...category,
@@ -85,9 +86,9 @@ function selectDataType(value: string): void {
 }
 
 /** 校验名称与类型，成功后提交一次并通知容器关闭。 */
-function submit(): void {
+async function submit(): Promise<void> {
   // 成功后的重复事件不再写入，校验失败仍允许修改并重试。
-  if (submitted.value) return;
+  if (submitted.value || saving.value) return;
   nameError.value = form.name.trim()
     ? ""
     : t("labelManagement.templateCreate.validation.name");
@@ -103,12 +104,15 @@ function submit(): void {
     dataType: form.dataType,
     description: form.description.trim(),
   };
+  saving.value = true;
   try {
-    // 保存是同步本地写入，只有完成后才能触发关闭与重复提交保护。
-    props.persist?.(input);
+    // 等待项目文件写入完成，再触发关闭与重复提交保护。
+    await props.persist?.(input);
   } catch {
     message.error(t("common.mockSaveFailed"));
     return;
+  } finally {
+    saving.value = false;
   }
   submitted.value = true;
   emit("created", input);
@@ -239,7 +243,12 @@ watch(
     </a-form>
 
     <template #footer>
-      <a-button type="primary" :disabled="submitted" @click="submit">
+      <a-button
+        type="primary"
+        :disabled="submitted"
+        :loading="saving"
+        @click="submit"
+      >
         {{ t("labelManagement.templateCreate.actions.submit") }}
       </a-button>
       <a-button @click="closeModal">

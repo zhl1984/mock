@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import {
   CloudUploadOutlined,
@@ -34,6 +34,9 @@ const uploadTasksOpen = ref(false);
 const { unfinishedCount } = useUpload();
 // 数据集导入上传任务栏（设计稿还原，当前为 Mock 数据）。
 const uploadTaskStore = useUploadTaskMockStore();
+onMounted(() => {
+  void uploadTaskStore.loadTasks();
+});
 const taskDrawerOpen = ref(false);
 
 // 暂时隐藏头像旁的用户名称和角色描述，保留后续恢复展示所需的模板结构。
@@ -206,7 +209,10 @@ function handleUserSettingClick(): void {
     </div>
 
     <UploadTasksModal v-model:open="uploadTasksOpen" />
-    <UploadTaskDrawer :open="taskDrawerOpen" @update:open="taskDrawerOpen = $event" />
+    <UploadTaskDrawer
+      :open="taskDrawerOpen"
+      @update:open="taskDrawerOpen = $event"
+    />
   </a-layout-header>
 </template>
 

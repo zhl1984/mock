@@ -1,6 +1,12 @@
+import {
+  useMockFileStorage,
+  failMockFileWrites,
+} from "@/test/mock-file-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getWorkflowConfigApi, saveWorkflowConfigApi } from "./workflow-config";
 import { initialConfig } from "@/views/scenario-config/detail/workflow";
+
+useMockFileStorage();
 
 beforeEach(() => {
   localStorage.clear();
@@ -30,21 +36,13 @@ describe("工作流参数保存", () => {
     expect(await getWorkflowConfigApi(1, "wf-3d-detection")).toBeNull();
     const config = initialConfig();
     await saveWorkflowConfigApi(1, "wf-3d-detection", config);
-    const spy = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new Error("Storage unavailable");
-      });
-    try {
-      await expect(
-        saveWorkflowConfigApi(1, "wf-3d-detection", {
-          ...config,
-          "ai-prelabel": { ...config["ai-prelabel"], confidence: 0.99 },
-        }),
-      ).rejects.toThrow();
-    } finally {
-      spy.mockRestore();
-    }
+    failMockFileWrites();
+    await expect(
+      saveWorkflowConfigApi(1, "wf-3d-detection", {
+        ...config,
+        "ai-prelabel": { ...config["ai-prelabel"], confidence: 0.99 },
+      }),
+    ).rejects.toThrow();
     expect(
       (await getWorkflowConfigApi(1, "wf-3d-detection"))?.["ai-prelabel"]
         .confidence,

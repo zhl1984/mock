@@ -1,6 +1,13 @@
+import {
+  useMockFileStorage,
+  failMockFileWrites,
+  readTestMockRecord,
+} from "@/test/mock-file-storage";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUploadTaskMockStore } from "./upload-task-mock";
+
+useMockFileStorage();
 
 beforeEach(() => {
   localStorage.clear();
@@ -10,12 +17,14 @@ beforeEach(() => {
 });
 
 describe("上传任务 mock 持久化", () => {
-  it("取消和删除在重建 Store 后恢复", () => {
+  it("取消和删除在重建 Store 后恢复", async () => {
     const store = useUploadTaskMockStore();
-    store.cancelTask("mock-task-uploading");
-    store.deleteTask("mock-task-completed");
+    await store.loadTasks();
+    await store.cancelTask("mock-task-uploading");
+    await store.deleteTask("mock-task-completed");
     setActivePinia(createPinia());
     const restored = useUploadTaskMockStore();
+    await restored.loadTasks();
     expect(
       restored.tasks.find((task) => task.key === "mock-task-uploading")?.status,
     ).toBe("cancelled");
@@ -24,24 +33,27 @@ describe("上传任务 mock 持久化", () => {
     ).toBe(false);
   });
 
-  it("删除全部记录后重开保持空列表", () => {
+  it("删除全部记录后重开保持空列表", async () => {
     const store = useUploadTaskMockStore();
-    store.tasks.forEach((task) => store.deleteTask(task.key));
+    await store.loadTasks();
+    for (const task of [...store.tasks]) await store.deleteTask(task.key);
     sessionStorage.clear();
     setActivePinia(createPinia());
-    expect(useUploadTaskMockStore().tasks).toEqual([]);
+    const restored = useUploadTaskMockStore();
+    await restored.loadTasks();
+    expect(restored.tasks).toEqual([]);
+    expect(await readTestMockRecord("upload-task-mock")).toEqual([]);
   });
 
-  it("写入失败不改变当前状态", () => {
+  it("写入失败不改变当前状态", async () => {
     const store = useUploadTaskMockStore();
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("Full", "QuotaExceededError");
-    });
-    expect(() => store.cancelTask("mock-task-uploading")).toThrow();
+    await store.loadTasks();
+    failMockFileWrites();
+    await expect(store.cancelTask("mock-task-uploading")).rejects.toThrow();
     expect(
       store.tasks.find((task) => task.key === "mock-task-uploading")?.status,
     ).toBe("uploading");
-    expect(() => store.deleteTask("mock-task-completed")).toThrow();
+    await expect(store.deleteTask("mock-task-completed")).rejects.toThrow();
     expect(store.tasks.some((task) => task.key === "mock-task-completed")).toBe(
       true,
     );

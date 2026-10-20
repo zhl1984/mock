@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, watch } from "vue";
+import { computed, inject, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -8,7 +8,7 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
-import { getLabelTemplateMock } from "../mock-data";
+import { getLabelTemplateMock, type LabelTemplateMock } from "../mock-data";
 import LabelTemplateEditor from "../components/LabelTemplateEditor.vue";
 
 const { t } = useI18n();
@@ -25,9 +25,23 @@ const mode = computed(() => {
 const pageTitleKey = computed(
   () => `labelManagement.templateForm.title.${mode.value}`,
 );
-const template = computed(() =>
-  getLabelTemplateMock(String(route.params.id ?? "")),
-);
+const template = shallowRef<LabelTemplateMock | null>(null);
+const loadFailed = ref(false);
+const loading = ref(false);
+/** 查看信息从项目文件加载，编辑模式由编辑器独立处理快照和错误。 */
+async function loadTemplate(): Promise<void> {
+  if (mode.value === "edit") return;
+  loading.value = true;
+  try {
+    template.value = await getLabelTemplateMock(String(route.params.id ?? ""));
+    loadFailed.value = false;
+  } catch {
+    loadFailed.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+watch(() => route.params.id, loadTemplate, { immediate: true });
 const categoryName = computed(() => {
   const category = template.value?.category;
   return (
@@ -63,49 +77,64 @@ watch(
     @close="handleBack"
   />
   <main v-else class="label-template-form-page">
-    <a-card :bordered="false" class="label-template-form-card">
-      <section class="label-template-form-section">
-        <h2>{{ t("labelManagement.templateForm.basicInfo") }}</h2>
-        <dl class="label-template-form-grid">
-          <div>
-            <dt>{{ t("labelManagement.templateList.columns.id") }}</dt>
-            <dd>
-              {{ template?.id ?? t("labelManagement.templateForm.pending") }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t("labelManagement.templateList.columns.name") }}</dt>
-            <dd>
-              {{ template?.name ?? t("labelManagement.templateForm.pending") }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t("labelManagement.templateList.columns.category") }}</dt>
-            <dd>{{ categoryName }}</dd>
-          </div>
-          <div>
-            <dt>{{ t("labelManagement.templateList.columns.createdBy") }}</dt>
-            <dd>
-              {{
-                template?.createdBy ?? t("labelManagement.templateForm.pending")
-              }}
-            </dd>
-          </div>
-          <div class="label-template-form-grid-wide">
-            <dt>{{ t("labelManagement.templateList.columns.description") }}</dt>
-            <dd>
-              {{
-                template?.description ??
-                t("labelManagement.templateForm.pending")
-              }}
-            </dd>
-          </div>
-        </dl>
-      </section>
+    <a-card
+      :bordered="false"
+      :loading="loading"
+      class="label-template-form-card"
+    >
+      <template v-if="loadFailed">
+        <p role="alert">{{ t("common.mockLoadFailed") }}</p>
+        <a-button @click="loadTemplate">{{ t("common.mockReload") }}</a-button>
+      </template>
+      <template v-else>
+        <section class="label-template-form-section">
+          <h2>{{ t("labelManagement.templateForm.basicInfo") }}</h2>
+          <dl class="label-template-form-grid">
+            <div>
+              <dt>{{ t("labelManagement.templateList.columns.id") }}</dt>
+              <dd>
+                {{ template?.id ?? t("labelManagement.templateForm.pending") }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t("labelManagement.templateList.columns.name") }}</dt>
+              <dd>
+                {{
+                  template?.name ?? t("labelManagement.templateForm.pending")
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t("labelManagement.templateList.columns.category") }}</dt>
+              <dd>{{ categoryName }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("labelManagement.templateList.columns.createdBy") }}</dt>
+              <dd>
+                {{
+                  template?.createdBy ??
+                  t("labelManagement.templateForm.pending")
+                }}
+              </dd>
+            </div>
+            <div class="label-template-form-grid-wide">
+              <dt>
+                {{ t("labelManagement.templateList.columns.description") }}
+              </dt>
+              <dd>
+                {{
+                  template?.description ??
+                  t("labelManagement.templateForm.pending")
+                }}
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-      <section class="label-template-building">
-        <h2>{{ t("labelManagement.templateForm.building") }}</h2>
-      </section>
+        <section class="label-template-building">
+          <h2>{{ t("labelManagement.templateForm.building") }}</h2>
+        </section>
+      </template>
     </a-card>
   </main>
 </template>

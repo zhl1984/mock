@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 /* eslint-disable vue/one-component-per-file */
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
@@ -33,6 +34,8 @@ const draft: ProjectFormDraft = {
     iterationConfig: { targetAccuracy: 90, maxRounds: 5 },
   },
 };
+
+useMockFileStorage();
 
 let dispose = () => {};
 afterEach(() => dispose());
@@ -87,6 +90,9 @@ describe("项目标签模版", () => {
       container.remove();
     };
     await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-select-disabled")).toBeNull(),
+    );
 
     container
       .querySelector<HTMLElement>(".ant-select-selector")
@@ -132,6 +138,9 @@ describe("项目标签模版", () => {
       container.remove();
     };
     await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-select-disabled")).toBeNull(),
+    );
 
     container
       .querySelector<HTMLElement>(".ant-select-selector")

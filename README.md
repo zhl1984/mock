@@ -40,6 +40,8 @@ yarn install
 yarn dev
 ```
 
+UI 设计 mock 数据保存在项目 `mock/data/`，通过本地开发或预览服务读写，跨浏览器及重启后共享已保存结果。旧浏览器 mock 在首次读取时迁移；数据文件可随项目提交。运行方式及静态部署限制见 [Mock 文件说明](mock/README.md)。
+
 常用检查命令：
 
 ```bash

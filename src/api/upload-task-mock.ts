@@ -33,11 +33,13 @@ function isTasks(value: unknown): value is UploadTaskItem[] {
 }
 
 /** 读取 mock 上传元数据，空集合保留；不保存真实上传文件。 */
-export function readUploadTaskMock(): UploadTaskItem[] | null {
+export async function readUploadTaskMock(): Promise<UploadTaskItem[] | null> {
   return readMockStorage(STORAGE_KEY, isTasks);
 }
 
 /** 保存取消或删除后的完整列表，异常交由操作入口反馈。 */
-export function saveUploadTaskMock(tasks: UploadTaskItem[]): void {
-  writeMockStorage(STORAGE_KEY, tasks);
+export async function saveUploadTaskMock(
+  tasks: UploadTaskItem[],
+): Promise<void> {
+  await writeMockStorage(STORAGE_KEY, tasks);
 }

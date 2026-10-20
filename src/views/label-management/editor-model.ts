@@ -158,9 +158,11 @@ function vehicleEditor(): LabelTemplateEditorData {
   };
 }
 
-function blankEditor(templateId: string): LabelTemplateEditorData {
+async function blankEditor(
+  templateId: string,
+): Promise<LabelTemplateEditorData> {
   return {
-    name: getLabelTemplateMock(templateId)?.name ?? "标签模版",
+    name: (await getLabelTemplateMock(templateId))?.name ?? "标签模版",
     labels: [],
     globalLabels: [],
     modelMatchingEnabled: false,
@@ -236,22 +238,22 @@ function normalizeEditorData(
 }
 
 /** 读取已保存的完整编辑数据；只在无记录时建立默认草稿。 */
-export function getLabelTemplateEditorData(
+export async function getLabelTemplateEditorData(
   templateId: string,
-): LabelTemplateEditorData {
-  const saved = readSavedLabelEditor(templateId);
+): Promise<LabelTemplateEditorData> {
+  const saved = await readSavedLabelEditor(templateId);
   return normalizeEditorData(
     saved ??
-      (templateId === "0001" ? vehicleEditor() : blankEditor(templateId)),
+      (templateId === "0001" ? vehicleEditor() : await blankEditor(templateId)),
   );
 }
 
 /** 显式保存完整编辑数据，写入失败时由调用方保留草稿并提示。 */
-export function saveLabelTemplateEditorData(
+export async function saveLabelTemplateEditorData(
   templateId: string,
   data: LabelTemplateEditorData,
-): void {
-  writeSavedLabelEditor(templateId, data);
+): Promise<void> {
+  await writeSavedLabelEditor(templateId, data);
 }
 
 export function parseLabelTemplateEditorJson(

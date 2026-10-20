@@ -1,4 +1,44 @@
 import type { ProjectListItem } from "@/api/project";
+import type { ProjectDetailDisplay } from "@/views/project-management/types";
+
+/** 随项目分发具身智能样例，沿用已验证的项目、任务及样本编号。 */
+export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
+  projectName: "测试具身智能",
+  projectDesc: "",
+  projectType: "video-object-tracking",
+  startDate: "2026-10-19",
+  deadline: "2026-11-30",
+  annotationTypeId: 1,
+  sceneId: 0,
+  sceneName: "具身智能",
+  ownerUserId: -1,
+  datasetId: 1001,
+  dataType: "IMAGE",
+  batchSize: 100,
+  dataCount: 1200,
+  annotatorUserIds: [1001],
+  qualityUserIds: {
+    first: [1001],
+  },
+  memberNames: {
+    "1001": "林玥",
+  },
+  preAnnotationEnabled: false,
+  iterationEnabled: false,
+  iterationConfig: null,
+  datasetName: "本地设计样本集",
+  labelTemplate: {
+    name: "机动车标签模版",
+    modelMatch: "yes",
+  },
+  qualityPlan: {
+    name: "默认质检方案",
+    levelCount: 1,
+  },
+  projectId: 9008,
+  projectCode: "PJLOCAL9008",
+  projectStatus: "PROCESSING",
+};
 
 /**
  * 首次访问项目管理的设计种子，来自原页面样例。
@@ -7,6 +47,7 @@ import type { ProjectListItem } from "@/api/project";
  * 仅无存储记录时使用；删除后的空集合不重新加载这些样例。
  */
 export const projectDesignSeeds: ProjectListItem[] = [
+  embodiedProjectDesignSeed,
   {
     // 医学影像覆盖启用 SALT 的进行中项目。
     projectId: 9001,

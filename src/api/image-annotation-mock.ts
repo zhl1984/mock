@@ -3,6 +3,7 @@ import {
   createInitialImageAnnotationResults,
 } from "@/views/image-annotation-workbench/mock-data";
 import type {
+  AnnotationSequence,
   ImageAnnotationComment,
   ImageAnnotationResult,
 } from "@/views/image-annotation-workbench/types";
@@ -10,6 +11,7 @@ import { readMockStorage, writeMockStorage } from "./mock-storage";
 
 /** 每个样本独立保存结果、批注、标注提交状态和最近质检结论。 */
 export interface ImageAnnotationSnapshot {
+  sequence?: AnnotationSequence;
   results: ImageAnnotationResult[];
   comments: ImageAnnotationComment[];
   status: "draft" | "saved" | "submitted";
@@ -68,11 +70,38 @@ function isComment(value: unknown): value is ImageAnnotationComment {
   );
 }
 
+/** 跨帧轨迹需完整校验，旧单帧文件仍能按原结果恢复。 */
+function isSequence(value: unknown): value is AnnotationSequence {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.globals) ||
+    !Array.isArray(value.tracks)
+  )
+    return false;
+  return (
+    value.globals.every(isResult) &&
+    value.tracks.every((track: unknown) => {
+      if (!isRecord(track) || typeof track.id !== "string") return false;
+      return [track.keyframes, track.interpolated].every(
+        (frames) =>
+          isRecord(frames) &&
+          Object.entries(frames).every(
+            ([frame, result]) =>
+              Number.isInteger(Number(frame)) &&
+              Number(frame) > 0 &&
+              isResult(result),
+          ),
+      );
+    })
+  );
+}
+
 /** 校验样本快照；损坏记录交由页面反馈，不回填默认样例。 */
 function isSnapshot(value: unknown): value is ImageAnnotationSnapshot {
   if (!isRecord(value)) return false;
   const review = value.review;
   return (
+    (value.sequence === undefined || isSequence(value.sequence)) &&
     Array.isArray(value.results) &&
     value.results.every(isResult) &&
     Array.isArray(value.comments) &&
@@ -89,11 +118,14 @@ function isSnapshot(value: unknown): value is ImageAnnotationSnapshot {
 }
 
 /** 按样本读取已保存设计数据；仅首次无记录时返回独立种子。 */
-export function readImageAnnotationMock(
+export async function readImageAnnotationMock(
   sampleId: string,
-): ImageAnnotationSnapshot {
+): Promise<ImageAnnotationSnapshot> {
   return (
-    readMockStorage(`image-annotation-mock:${sampleId}`, isSnapshot) ?? {
+    (await readMockStorage(
+      `image-annotation-mock:${sampleId}`,
+      isSnapshot,
+    )) ?? {
       results: createInitialImageAnnotationResults(),
       comments: createInitialImageAnnotationComments(),
       status: "draft",
@@ -102,9 +134,9 @@ export function readImageAnnotationMock(
 }
 
 /** 显式保存当前样本快照；写入失败向调用方抛出，避免误报保存成功。 */
-export function saveImageAnnotationMock(
+export async function saveImageAnnotationMock(
   sampleId: string,
   snapshot: ImageAnnotationSnapshot,
-): void {
-  writeMockStorage(`image-annotation-mock:${sampleId}`, snapshot);
+): Promise<void> {
+  await writeMockStorage(`image-annotation-mock:${sampleId}`, snapshot);
 }

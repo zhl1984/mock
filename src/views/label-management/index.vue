@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
@@ -18,18 +18,22 @@ import {
 const { t } = useI18n();
 const router = useRouter();
 const keyword = ref("");
-const templates = ref<LabelTemplateMock[]>([]);
+const templates = shallowRef<LabelTemplateMock[]>([]);
+const loading = ref(false);
 const loadFailed = ref(false);
 /** 加载错误保留存储原值，阻止默认列表掩盖损坏数据。 */
-function handleReload(): void {
+async function handleReload(): Promise<void> {
+  loading.value = true;
   try {
-    templates.value = getLabelTemplateMocks();
+    templates.value = await getLabelTemplateMocks();
     loadFailed.value = false;
   } catch {
     loadFailed.value = true;
+  } finally {
+    loading.value = false;
   }
 }
-handleReload();
+void handleReload();
 
 const categoryOptions = PROJECT_TYPE_CATEGORIES.map((category) => ({
   label: category.label,
@@ -130,14 +134,18 @@ function goEdit(record: LabelTemplateMock): void {
 }
 
 /** 复制成功后进入编辑；存储失败保留当前列表并提示重试。 */
-function handleCopy(record: LabelTemplateMock): void {
+async function handleCopy(record: LabelTemplateMock): Promise<void> {
+  if (loading.value) return;
+  loading.value = true;
   try {
-    const copy = copyLabelTemplateMock(record.id);
+    const copy = await copyLabelTemplateMock(record.id);
     if (!copy) return;
-    templates.value = getLabelTemplateMocks();
+    templates.value = await getLabelTemplateMocks();
     goEdit(copy);
   } catch {
     message.error(t("common.mockSaveFailed"));
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -152,13 +160,17 @@ function handleDelete(record: LabelTemplateMock): void {
     okText: t("labelManagement.templateList.delete.submit"),
     cancelText: t("common.cancel"),
     centered: true,
-    onOk: () => {
+    onOk: async () => {
+      if (loading.value) return;
+      loading.value = true;
       try {
-        if (!deleteLabelTemplateMock(record.id)) return;
-        templates.value = getLabelTemplateMocks();
+        if (!(await deleteLabelTemplateMock(record.id))) return;
+        templates.value = await getLabelTemplateMocks();
         message.success(t("labelManagement.templateList.delete.success"));
       } catch {
         message.error(t("common.mockSaveFailed"));
+      } finally {
+        loading.value = false;
       }
     },
   });
@@ -176,6 +188,7 @@ function handleDelete(record: LabelTemplateMock): void {
       :table-title="t('labelManagement.templateList.title')"
       :columns="columns"
       :data-source="filteredTemplates"
+      :loading="loading"
       row-key="id"
       mode="client"
     >

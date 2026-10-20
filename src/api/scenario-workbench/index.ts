@@ -37,7 +37,7 @@ const storageKey = (id: number): string => `scenario-workbench-v1:${id}`;
 /** 查询持久化场景资源；只有首次访问的原始自动驾驶场景预置样例。 */
 export async function getWorkbenchApi(id: number): Promise<WorkbenchData> {
   const scene = await getScenarioDesignDetailApi(id);
-  const stored = readMockStorage(storageKey(id), isWorkbenchData);
+  const stored = await readMockStorage(storageKey(id), isWorkbenchData);
   if (stored) return stored;
   // 限制种子到原始自动驾驶场景，避免新建同名场景继承旧业务数据。
   const seeded = scene.id === 1 && scene.name === "自动驾驶";
@@ -142,7 +142,7 @@ export async function createResourceApi(
       status: "running",
       createdAt: now,
     });
-  writeMockStorage(storageKey(id), data);
+  await writeMockStorage(storageKey(id), data);
   return structuredClone(data);
 }
 
@@ -156,7 +156,7 @@ export async function assignTaskApi(
   const task = data.tasks.find((row) => row.key === key);
   if (!task || !team.trim()) throw new Error("Invalid task assignment");
   task.assignee = team.trim();
-  writeMockStorage(storageKey(id), data);
+  await writeMockStorage(storageKey(id), data);
   return structuredClone(data);
 }
 
@@ -173,7 +173,7 @@ export async function setAssignmentStrategyApi(
       ? { ...task, assignee: team.trim() }
       : task,
   );
-  writeMockStorage(storageKey(id), data);
+  await writeMockStorage(storageKey(id), data);
   return structuredClone(data);
 }
 
@@ -194,7 +194,7 @@ export async function executeResourceApi(
     if (!flow) throw new Error("Workflow not found");
     flow.status = "running";
   }
-  writeMockStorage(storageKey(id), data);
+  await writeMockStorage(storageKey(id), data);
   return structuredClone(data);
 }
 
@@ -220,7 +220,7 @@ export async function useTemplateApi(
     successRate: 0,
     updatedAt: new Date().toLocaleString("zh-CN"),
   });
-  writeMockStorage(storageKey(id), data);
+  await writeMockStorage(storageKey(id), data);
   return structuredClone(data);
 }
 

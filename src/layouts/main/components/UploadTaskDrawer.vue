@@ -50,7 +50,7 @@ function handleDelete(task: { key: string; datasetName: string }): void {
     centered: true,
     onOk: async () => {
       try {
-        store.deleteTask(task.key);
+        await store.deleteTask(task.key);
         message.success(t("datasetManagement.uploadTask.deleteSuccess"));
       } catch (error) {
         message.error(t("common.mockSaveFailed"));
@@ -61,9 +61,9 @@ function handleDelete(task: { key: string; datasetName: string }): void {
 }
 
 /** 仅在任务取消状态持久化成功后更新卡片；失败保留原任务。 */
-function handleCancel(key: string): void {
+async function handleCancel(key: string): Promise<void> {
   try {
-    store.cancelTask(key);
+    await store.cancelTask(key);
   } catch {
     message.error(t("common.mockSaveFailed"));
   }
@@ -78,8 +78,9 @@ function handleCancel(key: string): void {
     :title="t('datasetManagement.uploadTask.title')"
     @close="emit('update:open', false)"
   >
+    <a-spin v-if="store.loading" />
     <a-alert
-      v-if="store.loadError"
+      v-else-if="store.loadError"
       type="error"
       show-icon
       :message="t('common.mockLoadFailed')"
@@ -112,6 +113,7 @@ function handleCancel(key: string): void {
             >
               <a-button
                 type="text"
+                :disabled="store.saving"
                 danger
                 size="small"
                 :aria-label="t('datasetManagement.uploadTask.delete')"
@@ -151,6 +153,7 @@ function handleCancel(key: string): void {
         >
           <a-button
             type="link"
+            :disabled="store.saving"
             danger
             size="small"
             @click="handleCancel(task.key)"

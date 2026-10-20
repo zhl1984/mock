@@ -40,6 +40,7 @@ import { formatDate, formatDateTime } from "@/utils/format";
 import {
   EMBODIED_DESIGNER_CODE,
   getEmbodiedTask,
+  type EmbodiedTask,
 } from "@/api/embodied-annotation-workbench";
 import { goToScenarioWorkbench } from "@/utils/common";
 import {
@@ -76,11 +77,7 @@ const taskId = computed(() =>
     : String(route.params.id ?? ""),
 );
 // 本地具身绑定独立于真实接口的 SCENARIO_TYPE 枚举，避免扩展后端协议。
-const embodiedTool = computed(() =>
-  isProjectTaskDetail.value && !isReviewTaskDetail.value
-    ? getEmbodiedTask(String(route.params.projectId ?? ""), taskId.value)
-    : null,
-);
+const embodiedTool = ref<EmbodiedTask | null>(null);
 const detail = ref<AnnotationTaskDetail | null>(null);
 const samples = ref<AnnotationTaskSample[]>([]);
 const samplePage = ref(1);
@@ -147,13 +144,13 @@ const qualityTableRows = computed(() =>
 );
 
 /** 为项目任务三级页面提供设计数据，具身项目名称与对应列表记录保持一致。 */
-function createProjectTaskMockDetail(): AnnotationTaskDetail {
+async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
   const projectCode = String(route.params.projectId ?? "PJ202609230001");
   return {
     id: taskId.value,
     projectCode,
     designerCode: "CT_DESIGNER",
-    displayName: getProjectTaskMockDetailName(
+    displayName: await getProjectTaskMockDetailName(
       projectCode,
       taskId.value,
       isReviewTaskDetail.value ? "review" : "annotation",
@@ -264,7 +261,13 @@ async function loadDetail() {
   route.meta.title = undefined;
   try {
     if (isProjectTaskDetail.value) {
-      const mockDetail = createProjectTaskMockDetail();
+      embodiedTool.value = !isReviewTaskDetail.value
+        ? await getEmbodiedTask(
+            String(route.params.projectId ?? ""),
+            taskId.value,
+          )
+        : null;
+      const mockDetail = await createProjectTaskMockDetail();
       detail.value = mockDetail;
       const mockQualityRecords =
         taskId.value === "project-task-no-record"
@@ -486,12 +489,12 @@ function handleCompleteIterative() {
 }
 
 /** 顶部动作按任务状态切换文案；查看状态不触发提交请求。 */
-function handleDetailAction() {
+async function handleDetailAction() {
   if (isProjectTaskDetail.value) {
     if (!isReviewTaskDetail.value) {
       const projectCode = String(route.params.projectId ?? "");
       try {
-        submitProjectAnnotationTask(projectCode, taskId.value);
+        await submitProjectAnnotationTask(projectCode, taskId.value);
         message.success(t("taskManagement.feedback.annotationSubmitted"));
         handleBack();
       } catch (error: unknown) {
@@ -517,10 +520,12 @@ function handleDetailAction() {
 }
 
 /** 审核详情保留前端演示交互，点击审核结论暂不调用真实接口。 */
-function handleReviewDecision(decision: "reject" | "pass"): void {
+async function handleReviewDecision(
+  decision: "reject" | "pass",
+): Promise<void> {
   const projectCode = String(route.params.projectId ?? "");
   try {
-    applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
+    await applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
     message.success(
       t(
         decision === "reject"

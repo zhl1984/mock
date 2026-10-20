@@ -23,11 +23,11 @@ const loading = ref(true);
 const failed = ref(false);
 
 /** 沿用设计分支的详情快照，只读表单不加载任务或 SALT 记录。 */
-function loadDetail(): void {
+async function loadDetail(): Promise<void> {
   loading.value = true;
   failed.value = false;
   try {
-    detail.value = getLocalProjectDetail(projectCode.value);
+    detail.value = await getLocalProjectDetail(projectCode.value);
     // 未找到项目时保留原有失败提示与返回入口。
     if (!detail.value)
       throw new Error(t("projectManagement.feedback.detailFailed"));

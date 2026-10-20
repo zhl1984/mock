@@ -18,7 +18,7 @@ function formatModelAccessTime(value: string | null | undefined): string {
   return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 }
 
-/** 将模型接口记录转换为列表及详情页共用的展示结构。 */
+/** 转换列表及详情记录，自迭代状态只按开启值展示，不混入支持能力。 */
 export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
   return {
     apiKey: model.apiKey ?? "",
@@ -36,11 +36,7 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
       model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
     selfIterationEnabled: model.selfIterationEnabled,
     selfIterationSupported: model.selfIterationSupported,
-    status: !model.selfIterationSupported
-      ? "unsupported"
-      : model.selfIterationEnabled
-        ? "ready"
-        : "notReady",
+    status: model.selfIterationEnabled ? "ready" : "notReady",
     updatedAt: formatModelAccessTime(model.createdAt),
     version: model.versionNo,
   };

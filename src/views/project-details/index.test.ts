@@ -1,3 +1,5 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
+useMockFileStorage();
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,12 +8,10 @@ import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import ProjectDetailPage from "./index.vue";
 import { saveProjectDetailDesignChanges } from "@/api/project-detail-design";
-
 vi.mock("@/api/project-detail-design", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/project-detail-design")>()),
   saveProjectDetailDesignChanges: vi.fn().mockResolvedValue(undefined),
 }));
-
 const { routeState, push, initialize, setLayoutPath } = vi.hoisted(() => ({
   routeState: { params: { id: "PJ202609230001" } },
   push: vi.fn(),
@@ -47,7 +47,6 @@ vi.mock("@/stores/quality-plan", () => ({
     initialize,
   }),
 }));
-
 let dispose = () => {};
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,7 +64,6 @@ beforeEach(() => {
   });
 });
 afterEach(() => dispose());
-
 /** 挂载真实表单控件，验证禁用状态而不是模板字符串。 */
 async function mountPage(): Promise<HTMLElement> {
   const container = document.createElement("div");
@@ -78,17 +76,19 @@ async function mountPage(): Promise<HTMLElement> {
     container.remove();
   };
   await nextTick();
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector(".project-create-page, .ant-result"),
+    ).not.toBeNull(),
+  );
   return container;
 }
-
 /** 等待表单异步校验与保存链结束。 */
 async function confirm(page: HTMLElement): Promise<void> {
   page.querySelector<HTMLButtonElement>(".afp-actions button")!.click();
   await new Promise((resolve) => setTimeout(resolve, 60));
   await nextTick();
 }
-
 describe("项目详情复用新建表单", () => {
   it("完整回显六区块及已保存控件值，不依赖当前候选列表", async () => {
     const page = await mountPage();
@@ -130,7 +130,6 @@ describe("项目详情复用新建表单", () => {
     ).toHaveLength(2);
     expect(initialize).toHaveBeenCalled();
   });
-
   it("只放开日期、描述和成员，类型卡片、页签与开关仍禁用", async () => {
     const page = await mountPage();
     const inputs = [
@@ -183,7 +182,6 @@ describe("项目详情复用新建表单", () => {
     expect(page.querySelectorAll(".afp-actions button")).toHaveLength(2);
     expect(push).not.toHaveBeenCalled();
   });
-
   it("多审项目保留所有审核节点，关闭自主学习时隐藏数值配置", async () => {
     routeState.params.id = "PJ202609230002";
     const page = await mountPage();
@@ -198,12 +196,11 @@ describe("项目详情复用新建表单", () => {
     expect(page.textContent).not.toContain("达标准确度");
     expect(page.textContent).not.toContain("轮数上限");
   });
-
   it("同一角色的多位成员全部回显，缺失的名称使用成员编号", async () => {
-    const snapshot = getLocalProjectDetail("PJ202609230001")!;
+    const snapshot = (await getLocalProjectDetail("PJ202609230001"))!;
     snapshot.annotatorUserIds = [1001, 1010];
     snapshot.qualityUserIds = { second: [1020], first: [1002, 1030] };
-    vi.mocked(getLocalProjectDetail).mockReturnValueOnce(snapshot);
+    vi.mocked(getLocalProjectDetail).mockResolvedValueOnce(snapshot);
     const page = await mountPage();
     expect(page.textContent).toContain("#1010");
     expect(page.textContent).toContain("#1020");
@@ -218,7 +215,6 @@ describe("项目详情复用新建表单", () => {
       }),
     );
   });
-
   it("修改描述及成员后只保存白名单字段，取消不保存", async () => {
     const page = await mountPage();
     const textarea = page.querySelector<HTMLTextAreaElement>("textarea")!;
@@ -252,7 +248,6 @@ describe("项目详情复用新建表单", () => {
     expect(push).toHaveBeenCalledWith({ name: "project-management" });
     expect(saveProjectDetailDesignChanges).not.toHaveBeenCalled();
   });
-
   it("取消所有角色成员后阻止保存，允许重新勾选历史成员", async () => {
     const page = await mountPage();
     const checked = [
@@ -268,11 +263,10 @@ describe("项目详情复用新建表单", () => {
     await confirm(page);
     expect(saveProjectDetailDesignChanges).toHaveBeenCalledTimes(1);
   });
-
   it("缺失起始日期时阻止确认，保存失败保留已修改描述", async () => {
-    const snapshot = getLocalProjectDetail("PJ202609230001")!;
+    const snapshot = (await getLocalProjectDetail("PJ202609230001"))!;
     delete snapshot.startDate;
-    vi.mocked(getLocalProjectDetail).mockReturnValueOnce(snapshot);
+    vi.mocked(getLocalProjectDetail).mockResolvedValueOnce(snapshot);
     let page = await mountPage();
     await confirm(page);
     expect(saveProjectDetailDesignChanges).not.toHaveBeenCalled();
@@ -288,14 +282,13 @@ describe("项目详情复用新建表单", () => {
     expect(textarea.value).toBe("保存失败保留草稿");
     expect(push).not.toHaveBeenCalled();
   });
-
   it("缺失配置不填入默认日期、模版或方案", async () => {
-    const snapshot = getLocalProjectDetail("PJ202609230001")!;
+    const snapshot = (await getLocalProjectDetail("PJ202609230001"))!;
     delete snapshot.startDate;
     delete snapshot.labelTemplate;
     delete snapshot.qualityPlan;
     delete snapshot.preAnnotationEnabled;
-    vi.mocked(getLocalProjectDetail).mockReturnValueOnce(snapshot);
+    vi.mocked(getLocalProjectDetail).mockResolvedValueOnce(snapshot);
     const page = await mountPage();
     expect(
       [
@@ -307,7 +300,6 @@ describe("项目详情复用新建表单", () => {
     expect(page.textContent).toContain("暂无");
     expect(page.querySelectorAll(".ant-switch")).toHaveLength(1);
   });
-
   it("详情面包屑不被共用表单覆盖，未知项目保留失败返回入口", async () => {
     routeState.params.id = "missing";
     const page = await mountPage();

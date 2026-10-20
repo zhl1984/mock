@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 /* eslint-disable vue/one-component-per-file */
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -102,6 +103,7 @@ vi.mock("@/components/Table/index.vue", async () => {
   };
 });
 
+useMockFileStorage();
 const mountedApps: Array<() => void> = [];
 describe("ProjectManagement", () => {
   beforeEach(() => {
@@ -171,6 +173,11 @@ describe("ProjectManagement", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9008",
+      ),
+    );
     await nextTick();
 
     expect(getProjectListApi).not.toHaveBeenCalled();
@@ -182,7 +189,7 @@ describe("ProjectManagement", () => {
     expect(container.textContent).toContain("医学影像项目");
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(7);
+    ).toHaveLength(8);
     expect(container.textContent).toContain("城市点云项目");
     expect(container.textContent).toContain("客服文本项目");
     expect(container.textContent).toContain("大模型评测项目");
@@ -209,13 +216,18 @@ describe("ProjectManagement", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9008",
+      ),
+    );
     await nextTick();
 
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(7);
-    expect(container.textContent).toContain("全部项目7");
-    expect(container.textContent).toContain("系统处理中1");
+    ).toHaveLength(8);
+    expect(container.textContent).toContain("全部项目8");
+    expect(container.textContent).toContain("系统处理中2");
     expect(container.textContent).toContain("进行中3");
     expect(container.textContent).toContain("已完成2");
     expect(container.textContent).toContain("异常1");
@@ -256,6 +268,11 @@ describe("ProjectManagement", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9008",
+      ),
+    );
     await nextTick();
 
     const actionButtons = container.querySelectorAll<HTMLButtonElement>(
@@ -272,7 +289,7 @@ describe("ProjectManagement", () => {
     expect(deleteProjectApi).not.toHaveBeenCalled();
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
   });
 
   it("copies the project name and project ID from their list cells", async () => {
@@ -301,18 +318,23 @@ describe("ProjectManagement", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9008",
+      ),
+    );
     await nextTick();
 
     const copyButtons = container.querySelectorAll<HTMLButtonElement>(
       ".project-copy-button",
     );
-    expect(copyButtons).toHaveLength(14);
-    copyButtons[0]?.click();
+    expect(copyButtons).toHaveLength(16);
+    copyButtons[2]?.click();
     await Promise.resolve();
     expect(clipboardWriteText).toHaveBeenCalledWith("医学影像项目");
     expect(successMessage).toHaveBeenCalledTimes(1);
 
-    copyButtons[1]?.click();
+    copyButtons[3]?.click();
     await Promise.resolve();
     expect(clipboardWriteText).toHaveBeenLastCalledWith("PJ202609230001");
     expect(successMessage).toHaveBeenCalledTimes(2);
@@ -326,22 +348,27 @@ describe("ProjectManagement", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9008",
+      ),
+    );
     await nextTick();
 
     const actionButtons = [
       ...container.querySelectorAll<HTMLButtonElement>(".table-actions button"),
     ];
     expect(
-      actionButtons.slice(0, 3).map((button) => button.textContent?.trim()),
+      actionButtons.slice(3, 6).map((button) => button.textContent?.trim()),
     ).toEqual(["编辑", "详情", "记录"]);
 
-    actionButtons[0]?.click();
+    actionButtons[3]?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-detail",
       params: { id: "PJ202609230001" },
     });
 
-    actionButtons[1]?.click();
+    actionButtons[4]?.click();
     expect(routerPush).toHaveBeenLastCalledWith({
       name: "project-management-tasks",
       params: { id: "PJ202609230001" },
@@ -356,6 +383,11 @@ describe("ProjectManagement", () => {
     mountedApps.push(() => app.unmount());
     await nextTick();
     await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9008",
+      ),
+    );
     await nextTick();
 
     const recordButton = [

@@ -1,6 +1,11 @@
 {
   "extends": "@tsconfig/node22/tsconfig.json",
-  "include": ["vite.config.ts", "eslint.config.js"],
+  "include": [
+    "vite.config.ts",
+    "eslint.config.js",
+    "scripts/mock-file-storage.ts",
+    "src/api/mock-storage-keys.ts"
+  ],
   "compilerOptions": {
     "composite": true,
     "noEmit": true,

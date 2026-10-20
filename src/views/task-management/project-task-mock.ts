@@ -31,10 +31,11 @@ const embodiedTaskNameKeys: Record<string, string> = {
 };
 
 /** 仅匹配指定的新建演示项目，不把递增项目编号当作业务类型。 */
-function isEmbodiedDesignProject(projectCode: string): boolean {
+async function isEmbodiedDesignProject(projectCode: string): Promise<boolean> {
   return (
     projectCode.startsWith("PJLOCAL") &&
-    getCreatedProjectDesignDetail(projectCode)?.projectName === "测试具身智能"
+    (await getCreatedProjectDesignDetail(projectCode))?.projectName ===
+      "测试具身智能"
   );
 }
 
@@ -144,10 +145,15 @@ function isTaskRows(value: unknown): value is ProjectTaskRow[] {
 }
 
 /** 恢复项目任务；具身演示项目仅迁移名称，保留进度、分配、顺序及空集合。 */
-export function getProjectTaskMockRows(projectCode: string): ProjectTaskRow[] {
-  const saved = readMockStorage(`${STORAGE_PREFIX}${projectCode}`, isTaskRows);
+export async function getProjectTaskMockRows(
+  projectCode: string,
+): Promise<ProjectTaskRow[]> {
+  const saved = await readMockStorage(
+    `${STORAGE_PREFIX}${projectCode}`,
+    isTaskRows,
+  );
   const rows = cloneRows(saved ?? defaultRows);
-  if (!isEmbodiedDesignProject(projectCode)) return rows;
+  if (!(await isEmbodiedDesignProject(projectCode))) return rows;
   const renamed = rows.map((row) => {
     const nameKey = embodiedTaskNameKeys[row.id];
     // 未知任务可能是后续业务添加的记录，不替换其名称或补造默认任务。
@@ -163,23 +169,23 @@ export function getProjectTaskMockRows(projectCode: string): ProjectTaskRow[] {
     !saved ||
     renamed.some((row, index) => row.taskName !== rows[index]?.taskName)
   ) {
-    saveProjectTaskMockRows(projectCode, renamed);
+    await saveProjectTaskMockRows(projectCode, renamed);
   }
   return renamed;
 }
 
 /** 具身项目详情读取对应任务名称，其余项目保留既有详情演示文案。 */
-export function getProjectTaskMockDetailName(
+export async function getProjectTaskMockDetailName(
   projectCode: string,
   taskId: string,
   type: ProjectTaskType,
-): string {
-  if (!isEmbodiedDesignProject(projectCode)) {
+): Promise<string> {
+  if (!(await isEmbodiedDesignProject(projectCode))) {
     return i18n.global.t(
       `taskManagement.projectTasks.designNames.legacy${type === "review" ? "Review" : "Annotation"}`,
     );
   }
-  const task = getProjectTaskMockRows(projectCode).find(
+  const task = (await getProjectTaskMockRows(projectCode)).find(
     (row) => row.id === taskId,
   );
   // 已删除或未知任务进入现有加载错误状态，避免显示其他任务的名称。
@@ -188,20 +194,20 @@ export function getProjectTaskMockDetailName(
 }
 
 /** 写入成功后调用方才更新显示，保证列表、标注与审核详情共享已保存状态。 */
-function saveProjectTaskMockRows(
+async function saveProjectTaskMockRows(
   projectCode: string,
   rows: ProjectTaskRow[],
-): void {
-  writeMockStorage(`${STORAGE_PREFIX}${projectCode}`, rows);
+): Promise<void> {
+  await writeMockStorage(`${STORAGE_PREFIX}${projectCode}`, rows);
 }
 
 /** 应用审核结论：通过时完成审核；驳回时保持审核并恢复标注任务。 */
-export function applyProjectTaskReviewDecision(
+export async function applyProjectTaskReviewDecision(
   projectCode: string,
   reviewTaskId: string,
   decision: ProjectTaskReviewDecision,
-): ProjectTaskRow[] {
-  const rows = getProjectTaskMockRows(projectCode);
+): Promise<ProjectTaskRow[]> {
+  const rows = await getProjectTaskMockRows(projectCode);
   const reviewTask = rows.find((row) => row.id === reviewTaskId);
   if (reviewTask?.type === "review" && decision === "pass") {
     reviewTask.status = "completed";
@@ -215,16 +221,16 @@ export function applyProjectTaskReviewDecision(
     }
   }
 
-  saveProjectTaskMockRows(projectCode, rows);
+  await saveProjectTaskMockRows(projectCode, rows);
   return cloneRows(rows);
 }
 
 /** 提交标注任务：完成当前标注任务，审核任务继续保持进行中。 */
-export function submitProjectAnnotationTask(
+export async function submitProjectAnnotationTask(
   projectCode: string,
   annotationTaskId: string,
-): ProjectTaskRow[] {
-  const rows = getProjectTaskMockRows(projectCode);
+): Promise<ProjectTaskRow[]> {
+  const rows = await getProjectTaskMockRows(projectCode);
   const annotationTask = rows.find((row) => row.id === annotationTaskId);
   if (annotationTask?.type === "annotation") {
     annotationTask.status = "completed";
@@ -233,31 +239,31 @@ export function submitProjectAnnotationTask(
     annotationTask.claimedSamples = annotationTask.sampleTotal;
     annotationTask.processedSamples = annotationTask.sampleTotal;
   }
-  saveProjectTaskMockRows(projectCode, rows);
+  await saveProjectTaskMockRows(projectCode, rows);
   return cloneRows(rows);
 }
 
 /** 本地设计态重新指派任务负责人。 */
-export function reassignProjectTaskMock(
+export async function reassignProjectTaskMock(
   projectCode: string,
   taskId: string,
   assigneeName: string,
-): ProjectTaskRow[] {
-  const rows = getProjectTaskMockRows(projectCode);
+): Promise<ProjectTaskRow[]> {
+  const rows = await getProjectTaskMockRows(projectCode);
   const task = rows.find((row) => row.id === taskId);
   if (task) task.assigneeName = assigneeName;
-  saveProjectTaskMockRows(projectCode, rows);
+  await saveProjectTaskMockRows(projectCode, rows);
   return cloneRows(rows);
 }
 
-/** 领取待开始任务；领取后进入进行中并在当前站点持久化。 */
-export function claimProjectTaskMock(
+/** 领取待开始任务；领取后进入进行中并在项目文件持久化。 */
+export async function claimProjectTaskMock(
   projectCode: string,
   taskId: string,
-): ProjectTaskRow[] {
-  const rows = getProjectTaskMockRows(projectCode);
+): Promise<ProjectTaskRow[]> {
+  const rows = await getProjectTaskMockRows(projectCode);
   const task = rows.find((row) => row.id === taskId);
   if (task?.status === "pending") task.status = "running";
-  saveProjectTaskMockRows(projectCode, rows);
+  await saveProjectTaskMockRows(projectCode, rows);
   return cloneRows(rows);
 }

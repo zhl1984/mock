@@ -341,7 +341,7 @@ describe("model management list", () => {
     expect(text).toContain("操作");
     expect(text).toContain(fixture.name);
     expect(text).toContain(fixture.description);
-    expect(text).toContain("已开启自迭代");
+    expect(text).toContain("开启");
     expect(text).toContain(fixture.updatedAt);
     expect(text).toContain(fixture.confidence);
     expect(

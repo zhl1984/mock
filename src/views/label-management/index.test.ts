@@ -1,3 +1,7 @@
+import {
+  useMockFileStorage,
+  readTestMockRecord,
+} from "@/test/mock-file-storage";
 /* eslint-disable vue/one-component-per-file */
 import { createApp, defineComponent, h, nextTick, type PropType } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -117,9 +121,11 @@ vi.mock("@/components/Table/index.vue", () => ({
 import LabelManagement from "./index.vue";
 import { createLabelTemplateMock } from "./mock-data";
 
+useMockFileStorage();
+
 const mountedApps: Array<() => void> = [];
 
-function mountPage(): HTMLDivElement {
+async function mountPage(): Promise<HTMLDivElement> {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(LabelManagement);
@@ -151,6 +157,12 @@ function mountPage(): HTMLDivElement {
     app.unmount();
     container.remove();
   });
+  await vi.waitFor(() => {
+    expect(
+      container.querySelector(".template-table-row") ||
+        container.querySelector("[role=alert]"),
+    ).toBeTruthy();
+  });
   return container;
 }
 
@@ -178,15 +190,16 @@ afterEach(() => {
 });
 
 describe("label template list", () => {
-  it("损坏的列表显示加载错误，保留原数据而不展示默认列表", () => {
+  it("损坏的列表显示加载错误，保留原数据而不展示默认列表", async () => {
     localStorage.setItem("label-template-mocks", "{");
-    const container = mountPage();
+    const container = await mountPage();
     expect(container.textContent).toContain("本地模拟数据加载失败");
     expect(container.textContent).not.toContain("机动车标签模版");
-    expect(localStorage.getItem("label-template-mocks")).toBe("{");
+    expect(await readTestMockRecord("label-template-mocks")).toBe("{");
+    expect(localStorage.getItem("label-template-mocks")).toBeNull();
   });
-  it("以数据集列表结构展示模版字段和从 0001 开始的 Mock 数据", () => {
-    const container = mountPage();
+  it("以数据集列表结构展示模版字段和从 0001 开始的 Mock 数据", async () => {
+    const container = await mountPage();
 
     expect(container.querySelector(".template-table-title")?.textContent).toBe(
       "模版列表",
@@ -244,7 +257,7 @@ describe("label template list", () => {
   });
 
   it("新增和编辑进入各自二级页面且不展示查看操作", async () => {
-    const container = mountPage();
+    const container = await mountPage();
     const buttons = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ];
@@ -270,23 +283,23 @@ describe("label template list", () => {
     expect(routerPush).toHaveBeenCalledTimes(2);
   });
 
-  it("新建页保存后重新进入列表读取会话中的新增模版", () => {
-    createLabelTemplateMock({
+  it("新建页保存后重新进入列表读取项目文件中的新增模版", async () => {
+    await createLabelTemplateMock({
       name: "新增图像模版",
       category: "image",
       dataType: "image-2d",
       description: "新增模版描述",
     });
-    const container = mountPage();
+    const container = await mountPage();
 
     expect(
       [...container.querySelectorAll(".template-row-id")].map(
         (element) => element.textContent,
       ),
     ).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007"]);
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-mocks") ?? "[]",
-    ) as Array<Record<string, unknown>>;
+    const saved = (await readTestMockRecord("label-template-mocks")) as Array<
+      Record<string, unknown>
+    >;
     expect(saved.at(-1)).toMatchObject({
       id: "0007",
       name: "新增图像模版",
@@ -299,13 +312,13 @@ describe("label template list", () => {
   });
 
   it("复制后生成下一个四位 ID 并进入副本编辑页", async () => {
-    const container = mountPage();
+    const container = await mountPage();
     const copyButton = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ].find((button) => button.textContent?.trim() === "复制");
 
     copyButton?.click();
-    await nextTick();
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalled());
 
     expect(
       [...container.querySelectorAll(".template-row-id")].map(
@@ -316,9 +329,10 @@ describe("label template list", () => {
       name: "label-management-edit",
       params: { id: "0007" },
     });
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-mocks") ?? "[]",
-    ) as Array<{ id: string; name: string }>;
+    const saved = (await readTestMockRecord("label-template-mocks")) as Array<{
+      id: string;
+      name: string;
+    }>;
     expect(saved.at(-1)).toMatchObject({
       id: "0007",
       name: "机动车标签模版副本",
@@ -326,16 +340,14 @@ describe("label template list", () => {
   });
 
   it("删除保存失败时保留列表且不显示成功", async () => {
-    const container = mountPage();
+    const container = await mountPage();
     const firstRow = container.querySelector(".template-table-row")!;
     [...firstRow.querySelectorAll<HTMLButtonElement>("button")]
       .find((item) => item.textContent?.trim() === "删除")!
       .click();
     const write = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new DOMException("Full", "QuotaExceededError");
-      });
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("disk unavailable"));
     await confirmModal.mock.calls[0]![0].onOk();
     await nextTick();
     expect(container.querySelectorAll(".template-table-row")).toHaveLength(6);
@@ -345,7 +357,7 @@ describe("label template list", () => {
   });
 
   it("删除需二次确认，确认后同步删除列表和会话 Mock 数据", async () => {
-    const container = mountPage();
+    const container = await mountPage();
     const firstRow = container.querySelector(".template-table-row");
     const deleteButton = [
       ...(firstRow?.querySelectorAll<HTMLButtonElement>("button") ?? []),
@@ -373,9 +385,9 @@ describe("label template list", () => {
         (element) => element.textContent,
       ),
     ).toEqual(["0002", "0003", "0004", "0005", "0006"]);
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-mocks") ?? "[]",
-    ) as Array<{ id: string }>;
+    const saved = (await readTestMockRecord("label-template-mocks")) as Array<{
+      id: string;
+    }>;
     expect(saved.map((item) => item.id)).toEqual([
       "0002",
       "0003",

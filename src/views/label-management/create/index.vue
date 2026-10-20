@@ -30,8 +30,10 @@ function handleBack(): void {
 }
 
 /** 仅在表单校验通过后写入已有 Mock，不改变创建字段及存储协议。 */
-function handleCreated(input: CreateLabelTemplateMockInput): void {
-  createLabelTemplateMock(input);
+async function handleCreated(
+  input: CreateLabelTemplateMockInput,
+): Promise<void> {
+  await createLabelTemplateMock(input);
 }
 </script>
 

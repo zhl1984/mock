@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 /* eslint-disable vue/one-component-per-file */
 import {
   createApp,
@@ -154,6 +155,8 @@ import ProjectDailyProduction from "./components/ProjectDailyProduction.vue";
 
 const mountedApps: Array<() => void> = [];
 
+useMockFileStorage();
+
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   infoMessage.mockReset();
@@ -175,6 +178,7 @@ describe("project tasks page", () => {
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(container.querySelector(".project-task-overview")).toBeNull();
     expect(
@@ -191,6 +195,7 @@ describe("project tasks page", () => {
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     const chart = container.querySelector("[data-chart-dates]")!;
     const series = JSON.parse(
@@ -218,11 +223,13 @@ describe("project tasks page", () => {
     );
     expect(container.querySelector('[role="radiogroup"]')).toBeNull();
     props.projectCode = "PJ202609230002";
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(JSON.parse(chart.getAttribute("data-chart-series")!)).not.toEqual(
       series,
     );
     props.projectCode = "";
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(chart.getAttribute("data-chart-empty")).toBe("true");
     expect(JSON.parse(chart.getAttribute("data-chart-dates")!)).toEqual([]);
@@ -348,6 +355,7 @@ describe("project tasks page", () => {
     );
     data.rework = 280;
     data.review = 420;
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(value("annotation")).toBe(1040);
     expect(value("incomplete")).toBe(1700);
@@ -388,6 +396,7 @@ describe("project tasks page", () => {
 
     data.pending = 0;
     data.completed = 200;
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(
       [...container.querySelectorAll("[data-project-statistic] dd")].map(
@@ -436,6 +445,7 @@ describe("project tasks page", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
 
     expect(container.querySelector(".project-task-overview")).toBeNull();
@@ -551,12 +561,12 @@ describe("project tasks page", () => {
     expect(confirmModal).toHaveBeenCalledTimes(1);
     const confirmConfig = confirmModal.mock.calls[0]?.[0] as {
       content: string;
-      onOk: () => void;
+      onOk: () => Promise<void>;
     };
     expect(confirmConfig.content).toBe(
       "是否确认领取该任务，领取任务后，该任务无法被其他人领取？",
     );
-    confirmConfig.onOk();
+    await confirmConfig.onOk();
     await nextTick();
     expect(
       container.querySelector('.pts-legend [aria-label="待开始: 1"]'),
@@ -576,7 +586,7 @@ describe("project tasks page", () => {
   });
 
   it("审核驳回后恢复的标注任务可进入三级标注任务详情页", async () => {
-    applyProjectTaskReviewDecision(
+    await applyProjectTaskReviewDecision(
       "PJ202609220001",
       "project-task-2",
       "reject",
@@ -605,6 +615,7 @@ describe("project tasks page", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
 
     const annotationButton = [
@@ -648,6 +659,7 @@ describe("project tasks page", () => {
     );
     managerApp.mount(managerContainer);
     mountedApps.push(() => managerApp.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
 
     expect(
@@ -696,6 +708,7 @@ describe("project tasks page", () => {
     operatorApp.use(i18n);
     operatorApp.mount(operatorContainer);
     mountedApps.push(() => operatorApp.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(operatorContainer.textContent).not.toContain("重新指派");
   });
@@ -720,6 +733,7 @@ describe("project tasks page", () => {
     app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
 
     expect(breadcrumbResult).toHaveBeenCalledWith([
@@ -754,6 +768,7 @@ describe("project tasks page", () => {
     app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
 
     expect(breadcrumbResult).toHaveBeenCalledWith([

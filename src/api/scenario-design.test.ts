@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createScenarioDesignApi,
@@ -5,6 +6,8 @@ import {
   getScenarioDesignDetailApi,
   getScenarioDesignListApi,
 } from "./scenario-design";
+
+useMockFileStorage();
 
 beforeEach(() => {
   sessionStorage.clear();

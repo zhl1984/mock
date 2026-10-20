@@ -47,5 +47,5 @@ export async function saveWorkflowConfigApi(
 ): Promise<void> {
   await getScenarioWorkflowApi(id, key);
   if (!isParameters(config)) throw new Error("Invalid workflow parameters");
-  writeMockStorage(configKey(id, key), config);
+  await writeMockStorage(configKey(id, key), config);
 }

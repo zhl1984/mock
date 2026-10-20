@@ -1,11 +1,14 @@
+import {
+  useMockFileStorage,
+  readTestMockRecord,
+} from "@/test/mock-file-storage";
+useMockFileStorage();
 /* eslint-disable vue/one-component-per-file */
 import { createApp, defineComponent, h, nextTick, type PropType } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { DmTableColumn } from "@/components/Table/types";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { i18n } from "@/locales";
-
 const infoMessage = vi.hoisted(() => vi.fn());
 const routeState = vi.hoisted(() => ({
   fullPath: "/task-management/PJ202609220001/tasks/project-task-1/annotation",
@@ -20,7 +23,6 @@ const routerPush = vi.hoisted(() => vi.fn());
 const routerResolve = vi.hoisted(() =>
   vi.fn(() => ({ href: "/resolved-2d-workbench" })),
 );
-
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
   return {
@@ -81,13 +83,10 @@ vi.mock("../components/SampleCard.vue", () => ({
     },
   }),
 }));
-
 import AnnotationTaskDetail from "./index.vue";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
-
 const mountedApps: Array<() => void> = [];
-
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -99,7 +98,6 @@ beforeEach(() => {
     })),
   });
 });
-
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   infoMessage.mockReset();
@@ -117,7 +115,6 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
 });
-
 describe("project annotation task detail", () => {
   it("还原三级标注任务详情页的 Mock 内容和双层面包屑", async () => {
     const breadcrumbResult = vi.fn();
@@ -151,8 +148,12 @@ describe("project annotation task detail", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     expect(container.textContent).toContain("医学影像人工标注5·第1批常规任务");
     expect(container.textContent).toContain("标注中");
     expect(container.textContent).toContain("PJ202609220001");
@@ -206,7 +207,6 @@ describe("project annotation task detail", () => {
       },
     ]);
   });
-
   it.each([
     ["project-task-annotation-detail", "image-annotation-workbench"],
     ["project-management-task-annotation-detail", "image-annotation-workbench"],
@@ -222,8 +222,12 @@ describe("project annotation task detail", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     const buttons = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ];
@@ -246,7 +250,6 @@ describe("project annotation task detail", () => {
     expect(routerPush).not.toHaveBeenCalled();
     expect(infoMessage).not.toHaveBeenCalled();
   });
-
   it("没有审核记录时审核记录按钮置灰", async () => {
     routeState.params.taskId = "project-task-no-record";
     const container = document.createElement("div");
@@ -254,19 +257,22 @@ describe("project annotation task detail", () => {
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     const button = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ].find((item) => item.textContent?.trim() === "审核记录");
     expect(button?.disabled).toBe(true);
   });
-
   it("标注任务点击提交后完成任务并返回项目任务页", async () => {
     const { applyProjectTaskReviewDecision } = await import(
       "@/views/task-management/project-task-mock"
     );
-    applyProjectTaskReviewDecision(
+    await applyProjectTaskReviewDecision(
       "PJ202609220001",
       "project-task-2",
       "reject",
@@ -280,14 +286,20 @@ describe("project annotation task detail", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     [...container.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.includes("提交"))
       ?.click();
     await nextTick();
-
-    const saved = localStorage.getItem("project-task-mocks:PJ202609220001");
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalled());
+    const saved = JSON.stringify(
+      await readTestMockRecord("project-task-mocks:PJ202609220001"),
+    );
     expect(saved).toContain(
       '"id":"project-task-1","taskName":"医学影像标注任务","type":"annotation","status":"completed"',
     );
@@ -299,7 +311,6 @@ describe("project annotation task detail", () => {
       params: { id: "PJ202609220001" },
     });
   });
-
   it("审核任务三级页复用标注详情布局并使用审核面包屑", async () => {
     routeState.fullPath =
       "/task-management/PJ202609220001/tasks/project-task-2/review";
@@ -318,8 +329,12 @@ describe("project annotation task detail", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     expect(container.textContent).toContain("医学影像人工标注5·第1批审核任务");
     expect(container.textContent).toContain("审核中");
     expect(container.textContent).toContain("样本列表");
@@ -363,7 +378,6 @@ describe("project annotation task detail", () => {
       },
     ]);
   });
-
   it("审核通过后完成审核任务并返回项目任务页", async () => {
     routeState.fullPath =
       "/task-management/PJ202609220001/tasks/project-task-2/review";
@@ -378,14 +392,22 @@ describe("project annotation task detail", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     [...container.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.includes("审核通过"))
       ?.click();
     await nextTick();
-
-    expect(localStorage.getItem("project-task-mocks:PJ202609220001")).toContain(
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalled());
+    expect(
+      JSON.stringify(
+        await readTestMockRecord("project-task-mocks:PJ202609220001"),
+      ),
+    ).toContain(
       '"id":"project-task-2","taskName":"医学影像审核任务","type":"review","status":"completed"',
     );
     expect(routerPush).toHaveBeenCalledWith({
@@ -393,7 +415,6 @@ describe("project annotation task detail", () => {
       params: { id: "PJ202609220001" },
     });
   });
-
   it("审核驳回后保持审核任务进行中并恢复对应标注任务", async () => {
     routeState.fullPath =
       "/task-management/PJ202609220001/tasks/project-task-2/review";
@@ -408,14 +429,20 @@ describe("project annotation task detail", () => {
     );
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
-
     [...container.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.includes("审核驳回"))
       ?.click();
     await nextTick();
-
-    const saved = localStorage.getItem("project-task-mocks:PJ202609220001");
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalled());
+    const saved = JSON.stringify(
+      await readTestMockRecord("project-task-mocks:PJ202609220001"),
+    );
     expect(saved).toContain(
       '"id":"project-task-1","taskName":"医学影像标注任务","type":"annotation","status":"running"',
     );
@@ -424,7 +451,6 @@ describe("project annotation task detail", () => {
     );
   });
 });
-
 describe("具身智能任务详情名称", () => {
   it.each([
     [
@@ -454,8 +480,8 @@ describe("具身智能任务详情名称", () => {
       "project-management",
     ],
   ])("%s 详情显示列表对应名称 %s", async (id, type, name, entry) => {
-    const project = createProjectDesign({
-      ...getLocalProjectDetail("PJ202609230001")!,
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
       projectName: "测试具身智能",
       sceneName: "具身智能",
     });
@@ -469,17 +495,21 @@ describe("具身智能任务详情名称", () => {
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
     expect(container.textContent).toContain(name);
     expect(container.textContent).not.toContain("医学影像人工标注");
     expect(routeState.meta.title).toBe(name);
   });
 });
-
 describe("具身智能工作台新标签页入口", () => {
   it("具身标注任务点击工作台打开首个样本并保留当前详情", async () => {
-    const project = createProjectDesign({
-      ...getLocalProjectDetail("PJ202609230001")!,
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
       projectName: "测试具身智能",
       sceneName: "具身智能",
     });
@@ -495,6 +525,11 @@ describe("具身智能工作台新标签页入口", () => {
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
     await nextTick();
     [...container.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.includes("进入工作台"))

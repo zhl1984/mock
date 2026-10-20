@@ -1,3 +1,7 @@
+import {
+  useMockFileStorage,
+  failMockFileWrites,
+} from "@/test/mock-file-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createScenarioDesignApi,
@@ -12,6 +16,8 @@ import {
   executeResourceApi,
   useTemplateApi,
 } from "./index";
+
+useMockFileStorage();
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -75,22 +81,14 @@ describe("场景工作台 mock", () => {
 
   it("存储写入失败会拒绝操作且不污染已保存资源", async () => {
     const before = await getWorkbenchApi(1);
-    const write = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new DOMException("Full", "QuotaExceededError");
-      });
-    try {
-      await expect(
-        createResourceApi(1, "projects", {
-          name: "不能保存",
-          solution: "4D Tracking",
-          owner: "赵敏",
-        }),
-      ).rejects.toThrow();
-    } finally {
-      write.mockRestore();
-    }
+    failMockFileWrites();
+    await expect(
+      createResourceApi(1, "projects", {
+        name: "不能保存",
+        solution: "4D Tracking",
+        owner: "赵敏",
+      }),
+    ).rejects.toThrow();
     expect(await getWorkbenchApi(1)).toEqual(before);
   });
 

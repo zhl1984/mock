@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import {
   CheckOutlined,
   CopyOutlined,
@@ -38,26 +38,38 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const loadFailed = ref(false);
-/** 读取失败只生成不可提交的占位状态，界面显示错误并保留原数据。 */
-function loadDraft(): LabelTemplateEditorData {
+const loading = ref(true);
+const saving = ref(false);
+const draft = ref<LabelTemplateEditorData>({
+  name: "",
+  labels: [],
+  globalLabels: [],
+  modelMatchingEnabled: false,
+  modelLabelMatches: [],
+});
+/** 文件加载完成后同步标签选择；错误时保留文件并禁用提交。 */
+async function loadDraft(): Promise<void> {
   try {
-    return getLabelTemplateEditorData(props.templateId);
+    draft.value = await getLabelTemplateEditorData(props.templateId);
+    const selectedLabel =
+      draft.value.labels.find((item) => item.id === "truck") ??
+      draft.value.labels[0];
+    selectedId.value =
+      selectedLabel?.id ?? draft.value.globalLabels[0]?.id ?? "";
+    lastSelectedIds.label = selectedLabel?.id ?? "";
+    lastSelectedIds.global = draft.value.globalLabels[0]?.id ?? "";
+    expandedAttributeId.value = selectedLabel?.attributes[0]?.id ?? null;
+    loadFailed.value = false;
   } catch {
     loadFailed.value = true;
-    return {
-      name: "",
-      labels: [],
-      globalLabels: [],
-      modelMatchingEnabled: false,
-      modelLabelMatches: [],
-    };
+  } finally {
+    loading.value = false;
   }
 }
 /** 重新挂载编辑器，让标签选择与属性状态随已修复的存储一起初始化。 */
 function handleReload(): void {
   window.location.reload();
 }
-const draft = ref(loadDraft());
 const editorMode = ref<"visual" | "json">("visual");
 const jsonText = ref("");
 const activeLabelTab = ref<"label" | "global" | "model">("label");
@@ -81,6 +93,7 @@ const expandedAttributeId = ref<string | null>(
   draft.value.labels.find((item) => item.id === selectedId.value)?.attributes[0]
     ?.id ?? null,
 );
+onMounted(loadDraft);
 let attributeSequence = 0;
 const newLabel = reactive({
   displayName: "",
@@ -178,18 +191,23 @@ function ensureModelLabelMatches(): void {
 /** 通过页面 Mock 校验授权，通过后才允许开启模型标签配置。 */
 async function enableModelMatching(): Promise<void> {
   modelMatchingChecking.value = true;
-  const authorized = await checkModelLabelMatchingAuthorizationMock();
-  modelMatchingChecking.value = false;
-  if (!authorized) {
-    Modal.warning({
-      title: t("labelManagement.editor.modelMatching.unauthorized.title"),
-      content: t("labelManagement.editor.modelMatching.unauthorized.content"),
-      okText: t("labelManagement.editor.modelMatching.unauthorized.confirm"),
-    });
-    return;
+  try {
+    const authorized = await checkModelLabelMatchingAuthorizationMock();
+    if (!authorized) {
+      Modal.warning({
+        title: t("labelManagement.editor.modelMatching.unauthorized.title"),
+        content: t("labelManagement.editor.modelMatching.unauthorized.content"),
+        okText: t("labelManagement.editor.modelMatching.unauthorized.confirm"),
+      });
+      return;
+    }
+    ensureModelLabelMatches();
+    draft.value.modelMatchingEnabled = true;
+  } catch {
+    message.error(t("common.mockLoadFailed"));
+  } finally {
+    modelMatchingChecking.value = false;
   }
-  ensureModelLabelMatches();
-  draft.value.modelMatchingEnabled = true;
 }
 
 /** 开启前校验授权，关闭前确认并保留已配置的映射数据。 */
@@ -559,8 +577,8 @@ function hasDuplicateModelLabelMatches(): boolean {
 }
 
 /** 验证后保存完整编辑数据；失败保留草稿，不发出关闭或成功通知。 */
-function save(): void {
-  if (loadFailed.value) return;
+async function save(): Promise<void> {
+  if (loading.value || loadFailed.value || saving.value) return;
   if (editorMode.value === "json") {
     const parsed = parseLabelTemplateEditorJson(jsonText.value);
     if (!parsed) {
@@ -573,19 +591,23 @@ function save(): void {
     message.error(t("labelManagement.editor.modelMatching.duplicate"));
     return;
   }
+  saving.value = true;
   try {
-    saveLabelTemplateEditorData(props.templateId, draft.value);
+    await saveLabelTemplateEditorData(props.templateId, draft.value);
   } catch {
+    saving.value = false;
     message.error(t("common.mockSaveFailed"));
     return;
   }
+  saving.value = false;
   message.success("保存成功");
   emit("close");
 }
 </script>
 
 <template>
-  <main v-if="loadFailed" class="label-editor-shell pd-24">
+  <a-spin v-if="loading" />
+  <main v-else-if="loadFailed" class="label-editor-shell pd-24">
     <p role="alert">{{ t("common.mockLoadFailed") }}</p>
     <a-button @click="handleReload">{{ t("common.mockReload") }}</a-button>
   </main>
@@ -1378,7 +1400,9 @@ function save(): void {
     </div>
     <template #actions>
       <footer class="label-editor-footer" data-editor-footer>
-        <a-button type="primary" @click="save"><span>确认</span></a-button>
+        <a-button type="primary" :loading="saving" @click="save"
+          ><span>确认</span></a-button
+        >
         <a-button @click="emit('close')"><span>取消</span></a-button>
       </footer>
     </template>

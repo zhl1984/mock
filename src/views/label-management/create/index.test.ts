@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +15,8 @@ vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRouter: () => ({ push }),
 }));
+useMockFileStorage();
+
 const cleanups: Array<() => void> = [];
 const breadcrumb = vi.fn();
 
@@ -93,7 +96,7 @@ describe("label template create page", () => {
     expect(container.textContent).toContain("请输入标签模版名称");
     expect(container.textContent).toContain("请选择数据类型");
     expect(push).not.toHaveBeenCalled();
-    expect(getLabelTemplateMocks()).toHaveLength(6);
+    expect(await getLabelTemplateMocks()).toHaveLength(6);
 
     // 无效提交不写入；补齐字段后沿用现有创建协议。
     input(
@@ -111,8 +114,9 @@ describe("label template create page", () => {
     confirm.click();
     confirm.click();
     await nextTick();
-    expect(getLabelTemplateMocks()).toHaveLength(7);
-    expect(getLabelTemplateMocks().at(-1)).toMatchObject({
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(await getLabelTemplateMocks()).toHaveLength(7);
+    expect((await getLabelTemplateMocks()).at(-1)).toMatchObject({
       id: "0007",
       name: "新增图像模版",
       category: "image",
@@ -133,20 +137,22 @@ describe("label template create page", () => {
       .click();
     await nextTick();
     const write = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new DOMException("Full", "QuotaExceededError");
-      });
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("disk unavailable"));
     button(container, "确认").click();
     await nextTick();
     expect(push).not.toHaveBeenCalled();
     expect(container.querySelector<HTMLInputElement>("input")!.value).toBe(
       "失败后重试",
     );
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-btn-loading")).toBeNull(),
+    );
     write.mockRestore();
     button(container, "确认").click();
     await nextTick();
-    expect(getLabelTemplateMocks().at(-1)?.name).toBe("失败后重试");
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect((await getLabelTemplateMocks()).at(-1)?.name).toBe("失败后重试");
     expect(push).toHaveBeenCalledTimes(1);
   });
 
@@ -166,7 +172,10 @@ describe("label template create page", () => {
     container.querySelector<HTMLButtonElement>("[data-template-type]")!.click();
     button(container, "确认").click();
     await nextTick();
-    expect(getLabelTemplateMocks().at(-1)?.category).toBe("point-cloud");
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect((await getLabelTemplateMocks()).at(-1)?.category).toBe(
+      "point-cloud",
+    );
   });
 
   it("cancels without saving and starts clean on re-entry", async () => {
@@ -175,7 +184,7 @@ describe("label template create page", () => {
     button(container, "取消").click();
     await nextTick();
     expect(push).toHaveBeenCalledWith({ name: "label-management" });
-    expect(getLabelTemplateMocks()).toHaveLength(6);
+    expect(await getLabelTemplateMocks()).toHaveLength(6);
     // 路由重新挂载不恢复已经取消的草稿。
     const next = await mountPage();
     expect(next.querySelector<HTMLInputElement>("input")?.value).toBe("");

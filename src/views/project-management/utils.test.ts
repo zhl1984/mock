@@ -1,10 +1,11 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
+useMockFileStorage();
 import { describe, expect, it } from "vitest";
 import { getLocalProjectDetail } from "./project-detail-mock";
 import { fromProjectDetail, getProjectReviewerCount } from "./utils";
-
 describe("项目详情表单快照", () => {
-  it("映射类型、场景、日期、成员、模版及模型服务配置", () => {
-    const detail = getLocalProjectDetail("PJ202609230001")!;
+  it("映射类型、场景、日期、成员、模版及模型服务配置", async () => {
+    const detail = (await getLocalProjectDetail("PJ202609230001"))!;
     const draft = fromProjectDetail(detail);
     expect(draft.basic).toMatchObject({
       projectName: "医学影像项目",
@@ -27,9 +28,8 @@ describe("项目详情表单快照", () => {
     draft.iteration.iterationConfig.targetAccuracy = 1;
     expect(detail.iterationConfig?.targetAccuracy).toBe(90);
   });
-
-  it("按业务审核层级而非对象顺序映射，保留空节点及全部角色成员", () => {
-    const detail = getLocalProjectDetail("PJ202609230002")!;
+  it("按业务审核层级而非对象顺序映射，保留空节点及全部角色成员", async () => {
+    const detail = (await getLocalProjectDetail("PJ202609230002"))!;
     detail.qualityUserIds = { third: [1004], first: [1002, 1005] };
     expect(getProjectReviewerCount(detail)).toBe(3);
     expect(fromProjectDetail(detail).members).toEqual({
@@ -41,9 +41,8 @@ describe("项目详情表单快照", () => {
       "point-cloud",
     );
   });
-
-  it("缺失起始日期不能误用截止日期，缺失配置不增加默认值", () => {
-    const detail = getLocalProjectDetail("PJ202609230001")!;
+  it("缺失起始日期不能误用截止日期，缺失配置不增加默认值", async () => {
+    const detail = (await getLocalProjectDetail("PJ202609230001"))!;
     delete detail.startDate;
     delete detail.labelTemplate;
     delete detail.qualityPlan;

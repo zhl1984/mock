@@ -1,4 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
+import utils from "@/utils";
 import {
   canInterpolateTrack,
   compatibleGeometry,
@@ -308,6 +309,14 @@ export function useAnnotationSequence(
     });
   }
 
+  /** 从文件快照恢复完整轨迹，不把重新加载当作一次用户编辑。 */
+  function restore(saved: AnnotationSequence): void {
+    sequence.value = utils.cloneDeep(saved);
+    history.value = [];
+    redoHistory.value = [];
+    selectedResultId.value = undefined;
+  }
+
   /** 撤回整个跨帧操作；被撤回的新对象同时清除选择。 */
   function undo(): void {
     const previous = history.value[history.value.length - 1];
@@ -328,6 +337,8 @@ export function useAnnotationSequence(
   }
 
   return {
+    sequence,
+    restore,
     results,
     previousResults,
     nextResults,

@@ -177,11 +177,11 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetailDisplay> = {
 };
 
 /** 返回与新建页六个区域一致的本地配置快照，调用方修改不会污染其他项目。 */
-export function getLocalProjectDetail(
+export async function getLocalProjectDetail(
   projectCode: string,
-): ProjectDetailDisplay | null {
+): Promise<ProjectDetailDisplay | null> {
   const detail =
-    getCreatedProjectDesignDetail(projectCode) ??
+    (await getCreatedProjectDesignDetail(projectCode)) ??
     LOCAL_PROJECT_DETAILS[projectCode] ??
     (projectCode === "PJ202609210001"
       ? { ...LOCAL_PROJECT_DETAILS.PJ202609230001, projectCode }
@@ -194,6 +194,6 @@ export function getLocalProjectDetail(
     memberNames: { 1001: "林玥", 1002: "张三", 1003: "李四", 1004: "王五" },
     preAnnotationEnabled: false,
     ...detail,
-    ...getProjectDetailDesignChanges(projectCode),
+    ...(await getProjectDetailDesignChanges(projectCode)),
   });
 }

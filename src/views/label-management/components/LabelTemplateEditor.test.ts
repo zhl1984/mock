@@ -1,4 +1,8 @@
 /* eslint-disable vue/one-component-per-file */
+import {
+  useMockFileStorage,
+  readTestMockRecord,
+} from "@/test/mock-file-storage";
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import type { LabelTemplateEditorData } from "../editor-model";
 import LabelTemplateEditor from "./LabelTemplateEditor.vue";
+
+useMockFileStorage();
 
 let dispose = () => {};
 
@@ -25,12 +31,20 @@ async function mountEditor(templateId = "0001"): Promise<HTMLElement> {
     app.unmount();
     container.remove();
   };
-  await nextTick();
+  await vi.waitFor(() => {
+    expect(
+      container.querySelector("[data-template-name]") ||
+        container.querySelector("[role=alert]"),
+    ).toBeTruthy();
+  });
   return container;
 }
 
 async function flushAsyncUi(): Promise<void> {
-  await Promise.resolve();
+  await nextTick();
+  await vi.waitFor(() =>
+    expect(document.querySelector(".ant-switch-loading")).toBeNull(),
+  );
   await nextTick();
 }
 
@@ -51,7 +65,12 @@ async function mountEditorWithEvents(events: {
     app.unmount();
     container.remove();
   };
-  await nextTick();
+  await vi.waitFor(() => {
+    expect(
+      container.querySelector("[data-template-name]") ||
+        container.querySelector("[role=alert]"),
+    ).toBeTruthy();
+  });
   return container;
 }
 
@@ -82,7 +101,8 @@ describe("label template editor", () => {
     expect(container.textContent).toContain("本地模拟数据加载失败");
     expect(button(container, "重新加载")).toBeDefined();
     expect(button(container, "确认")).toBeUndefined();
-    expect(localStorage.getItem("label-template-editor:0001")).toBe("{");
+    expect(await readTestMockRecord("label-template-editor:0001")).toBe("{");
+    expect(localStorage.getItem("label-template-editor:0001")).toBeNull();
   });
   it("调色板自定义颜色在标签切换和保存后独立回显", async () => {
     const container = await mountEditor();
@@ -112,10 +132,12 @@ describe("label template editor", () => {
     expect(firstSwatch().getAttribute("aria-label")).toBe("选择颜色 #3f60ab");
     expect(firstSwatch().getAttribute("aria-pressed")).toBe("true");
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
-    await nextTick();
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-editor:0001")!,
-    ) as {
+    await vi.waitFor(async () =>
+      expect(
+        await readTestMockRecord("label-template-editor:0001"),
+      ).toBeTruthy(),
+    );
+    const saved = (await readTestMockRecord("label-template-editor:0001")) as {
       labels: Array<{ id: string; color: string }>;
     };
     expect(saved.labels.find((label) => label.id === "truck")?.color).toBe(
@@ -163,10 +185,14 @@ describe("label template editor", () => {
     button(container, "编辑模式").click();
     await nextTick();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
-    await nextTick();
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-editor:0001")!,
-    ) as typeof data;
+    await vi.waitFor(async () =>
+      expect(
+        await readTestMockRecord("label-template-editor:0001"),
+      ).toBeTruthy(),
+    );
+    const saved = (await readTestMockRecord(
+      "label-template-editor:0001",
+    )) as typeof data;
     expect(saved.labels.find((label) => label.id === "truck")?.color).toBe(
       "#c00000",
     );
@@ -823,10 +849,12 @@ describe("label template editor", () => {
     required.click();
     await nextTick();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
-    await nextTick();
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-editor:0001")!,
-    ) as {
+    await vi.waitFor(async () =>
+      expect(
+        await readTestMockRecord("label-template-editor:0001"),
+      ).toBeTruthy(),
+    );
+    const saved = (await readTestMockRecord("label-template-editor:0001")) as {
       labels: Array<{ id: string; attributes: Array<{ required: boolean }> }>;
     };
     expect(
@@ -1075,10 +1103,12 @@ describe("label template editor", () => {
     expect(defaults().map((input) => input.type)).toEqual(["radio", "radio"]);
     expect(defaults().map((input) => input.checked)).toEqual([true, false]);
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
-    await nextTick();
-    const saved = JSON.parse(
-      localStorage.getItem("label-template-editor:0001")!,
-    ) as {
+    await vi.waitFor(async () =>
+      expect(
+        await readTestMockRecord("label-template-editor:0001"),
+      ).toBeTruthy(),
+    );
+    const saved = (await readTestMockRecord("label-template-editor:0001")) as {
       globalLabels: Array<{
         attributes: Array<{
           optionsMultiple: boolean;
@@ -1225,14 +1255,14 @@ describe("label template editor", () => {
 
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
-    expect(close).toHaveBeenCalled();
-    expect(localStorage.getItem("label-template-editor:0001")).toContain(
-      "机动车训练模版",
-    );
+    await vi.waitFor(() => expect(close).toHaveBeenCalled());
+    expect(
+      JSON.stringify(await readTestMockRecord("label-template-editor:0001")),
+    ).toContain("机动车训练模版");
 
     close.mockReset();
     button(container.querySelector("[data-editor-footer]")!, "取消").click();
-    expect(close).toHaveBeenCalled();
+    await vi.waitFor(() => expect(close).toHaveBeenCalled());
   });
 
   it("名称与编辑内容只提交一次快照，列表同步读取保存名称", async () => {
@@ -1244,13 +1274,16 @@ describe("label template editor", () => {
     nameInput.value = "一致保存的名称";
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
-    const write = vi.spyOn(Storage.prototype, "setItem");
+    const request = vi.spyOn(globalThis, "fetch");
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
-    expect(write).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(
+      request.mock.calls.filter(([, init]) => init?.method === "PUT"),
+    ).toHaveLength(1);
     const { getLabelTemplateMock } = await import("../mock-data");
-    expect(getLabelTemplateMock("0001")?.name).toBe("一致保存的名称");
-    expect(close).toHaveBeenCalledOnce();
+    expect((await getLabelTemplateMock("0001"))?.name).toBe("一致保存的名称");
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
   });
 
   it("存储失败保留编辑内容且不关闭，恢复后可重试保存", async () => {
@@ -1263,21 +1296,22 @@ describe("label template editor", () => {
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     const write = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new DOMException("Full", "QuotaExceededError");
-      });
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("disk unavailable"));
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     expect(close).not.toHaveBeenCalled();
     expect(nameInput.value).toBe("存储失败后重试");
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-btn-loading")).toBeNull(),
+    );
     write.mockRestore();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
-    expect(close).toHaveBeenCalledOnce();
-    expect(localStorage.getItem("label-template-editor:0001")).toContain(
-      "存储失败后重试",
-    );
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(
+      JSON.stringify(await readTestMockRecord("label-template-editor:0001")),
+    ).toContain("存储失败后重试");
   });
 
   it("JSON 模式不允许保存重复的模型标签映射", async () => {

@@ -1,0 +1,15 @@
+/** 只迁移设计业务快照，不读取登录信息、界面偏好或真实上传文件。 */
+export function isMockStorageKey(key: string): boolean {
+  return (
+    [
+      "project-design-v1",
+      "scenario-design-v1",
+      "label-template-mocks",
+      "label-template-mocks:sequence",
+      "upload-task-mock",
+    ].includes(key) ||
+    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|embodied-annotation|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
+      key,
+    )
+  );
+}

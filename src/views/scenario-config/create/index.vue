@@ -14,7 +14,6 @@ import {
 
 const { t } = useI18n();
 const router = useRouter();
-const scenarioStore = useScenarioStore();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );

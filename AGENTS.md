@@ -53,6 +53,7 @@
 
 ## 数据与状态
 
+- UI 设计业务 mock 的持久化统一使用项目 `mock/data/` 文件及 `src/api/mock-storage.ts` 异步文件接口；新增 mock 不得使用 localStorage、sessionStorage、IndexedDB 或模块变量作为业务保存来源。源码只读种子和当前界面临时状态不受影响；登录会话、界面偏好及真实上传断点数据保持既有机制。业务键在 `src/api/mock-storage-keys.ts` 登记，等文件写入成功后才反馈保存成功，详见 `docs/requirements/local-mock-persistence.md`。
 - 优先使用项目已经注册的全局能力，例如 `$utils` 和 `$t`，不得重复封装 Lodash 方法或实现功能相同的工具函数。
 - 在可以访问 Vue 组件实例的上下文中使用 `$utils`；在 `<script setup>`、composable 和普通 TypeScript 模块中从 `@/utils` 导入同一能力，不要通过 `getCurrentInstance` 强行访问全局属性。
 - 使用 `$utils` 或 `@/utils` 前先确认已有方法；确实缺少且具有通用价值时再补充，并保持函数级 Lodash 导入，避免引入完整 Lodash 包。

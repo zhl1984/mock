@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { createApp, h, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +27,8 @@ vi.mock("./components/SaltVectorAtlas.vue", () => ({
   },
 }));
 const disposers: Array<() => void> = [];
+useMockFileStorage();
+
 afterEach(() => {
   disposers.splice(0).forEach((fn) => fn());
   vi.clearAllMocks();
@@ -50,7 +53,9 @@ async function mountPage() {
   app.use(i18n).use(Antd).provide(MAIN_LAYOUT_BREADCRUMB, breadcrumb);
   app.mount(container);
   disposers.push(() => app.unmount());
-  await Promise.resolve();
+  await vi.waitFor(() =>
+    expect(container.querySelector(".ant-spin")).toBeNull(),
+  );
   await nextTick();
   return { container, breadcrumb };
 }

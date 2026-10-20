@@ -186,7 +186,7 @@ async function handleCreate(): Promise<void> {
       "audio-video": 5,
       collection: 6,
     };
-    createProjectDesign({
+    await createProjectDesign({
       projectName: draft.basic.projectName,
       projectDesc: draft.basic.projectDesc,
       projectType: draft.basic.projectType,

@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getProjectTaskDataStatisticsMock } from "@/api/project-task-statistics";
 import {
@@ -11,11 +12,13 @@ import {
   getProjectDataDistribution,
 } from "./statistics";
 
+useMockFileStorage();
+
 beforeEach(() => sessionStorage.clear());
 
 describe("project task statistics", () => {
-  it("待开始纳入总数，每个任务只归入一个状态", () => {
-    const rows = getProjectTaskMockRows("PJ202609220001");
+  it("待开始纳入总数，每个任务只归入一个状态", async () => {
+    const rows = await getProjectTaskMockRows("PJ202609220001");
     const counts = countProjectTaskStates(rows);
     expect(counts).toEqual({
       running: 2,
@@ -26,10 +29,12 @@ describe("project task statistics", () => {
       rows.length,
     );
   });
-  it("领取、驳回及重新提交同步更新统计且不重复计数", () => {
+  it("领取、驳回及重新提交同步更新统计且不重复计数", async () => {
     const code = "PJ202609220001";
     expect(
-      countProjectTaskStates(claimProjectTaskMock(code, "project-task-4")),
+      countProjectTaskStates(
+        await claimProjectTaskMock(code, "project-task-4"),
+      ),
     ).toEqual({
       running: 3,
       completed: 2,
@@ -37,7 +42,7 @@ describe("project task statistics", () => {
     });
     expect(
       countProjectTaskStates(
-        applyProjectTaskReviewDecision(code, "project-task-2", "reject"),
+        await applyProjectTaskReviewDecision(code, "project-task-2", "reject"),
       ),
     ).toEqual({
       running: 4,
@@ -46,7 +51,7 @@ describe("project task statistics", () => {
     });
     expect(
       countProjectTaskStates(
-        submitProjectAnnotationTask(code, "project-task-1"),
+        await submitProjectAnnotationTask(code, "project-task-1"),
       ),
     ).toEqual({
       running: 3,

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "0001",
+    "name": "机动车标签模版",
+    "category": "image",
+    "dataType": "image-2d",
+    "modelMatch": "yes",
+    "createdBy": "系统管理员",
+    "description": "适用于机动车目标检测与全局属性标注"
+  },
+  {
+    "id": "0002",
+    "name": "城市道路点云标注模版",
+    "category": "point-cloud",
+    "dataType": "point-cloud-3d",
+    "modelMatch": "no",
+    "createdBy": "系统管理员",
+    "description": "适用于城市道路三维点云目标标注"
+  },
+  {
+    "id": "0003",
+    "name": "客服文本分类模版",
+    "category": "text",
+    "dataType": "text-summary",
+    "modelMatch": "yes",
+    "createdBy": "张三",
+    "description": "适用于客服对话文本分类"
+  },
+  {
+    "id": "0004",
+    "name": "大模型回答评测模版",
+    "category": "large-model",
+    "dataType": "large-model-evaluation",
+    "modelMatch": "no",
+    "createdBy": "李四",
+    "description": "适用于大模型回答质量评测"
+  },
+  {
+    "id": "0005",
+    "name": "语音转录模版",
+    "category": "audio-video",
+    "dataType": "audio-transcription",
+    "modelMatch": "yes",
+    "createdBy": "系统管理员",
+    "description": "适用于语音内容转录"
+  },
+  {
+    "id": "0006",
+    "name": "图片采集模版",
+    "category": "collection",
+    "dataType": "image-collection",
+    "modelMatch": "no",
+    "createdBy": "王五",
+    "description": "适用于图片数据采集"
+  },
+  {
+    "id": "0007",
+    "name": "机动车标签模版副本",
+    "category": "image",
+    "dataType": "image-2d",
+    "modelMatch": "yes",
+    "createdBy": "系统管理员",
+    "description": "适用于机动车目标检测与全局属性标注"
+  }
+]

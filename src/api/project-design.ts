@@ -1,5 +1,8 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
-import { projectDesignSeeds } from "@/api/project-design-seed";
+import {
+  projectDesignSeeds,
+  embodiedProjectDesignSeed,
+} from "@/api/project-design-seed";
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
 
@@ -104,23 +107,23 @@ function isSnapshot(value: unknown): value is ProjectDesignSnapshot {
   );
 }
 
-/** 首次无缓存才提供原样例，每次读取返回独立快照供调用方使用。 */
-function readSnapshot(): ProjectDesignSnapshot {
+/** 首次无项目文件记录才提供源码样例，每次读取返回独立快照供调用方使用。 */
+async function readSnapshot(): Promise<ProjectDesignSnapshot> {
   return structuredClone(
-    readMockStorage(STORAGE_KEY, isSnapshot) ?? {
+    (await readMockStorage(STORAGE_KEY, isSnapshot)) ?? {
       rows: projectDesignSeeds,
-      createdDetails: [],
-      nextId: 9008,
+      createdDetails: [embodiedProjectDesignSeed],
+      nextId: 9009,
     },
   );
 }
 
 /**
- * 返回当前站点已保存的设计列表，不影响真实项目 API。
+ * 返回项目文件已保存的设计列表，不影响真实项目 API。
  * 返回独立副本，调用方排序和展示格式化不会修改存储中的原始数据。
  */
-export function getProjectDesignRows(): ProjectListItem[] {
-  return readSnapshot().rows;
+export async function getProjectDesignRows(): Promise<ProjectListItem[]> {
+  return (await readSnapshot()).rows;
 }
 
 /**
@@ -128,13 +131,13 @@ export function getProjectDesignRows(): ProjectListItem[] {
  * 同一快照递增编号，全部删除后仍不复用旧项目的任务及编辑草稿标识。
  * 存储错误直接抛出，页面保留表单；不发送真实创建项目请求。
  */
-export function createProjectDesign(
+export async function createProjectDesign(
   detail: Omit<
     ProjectDetailDisplay,
     "projectId" | "projectCode" | "projectStatus"
   >,
-): ProjectDetailDisplay {
-  const snapshot = readSnapshot();
+): Promise<ProjectDetailDisplay> {
+  const snapshot = await readSnapshot();
   const created: ProjectDetailDisplay = {
     ...detail,
     projectId: snapshot.nextId,
@@ -144,7 +147,7 @@ export function createProjectDesign(
   snapshot.nextId += 1;
   snapshot.rows.unshift(created);
   snapshot.createdDetails.push(created);
-  writeMockStorage(STORAGE_KEY, snapshot);
+  await writeMockStorage(STORAGE_KEY, snapshot);
   return structuredClone(created);
 }
 
@@ -152,23 +155,23 @@ export function createProjectDesign(
  * 删除指定项目列表和新建详情，先写入成功再交由页面刷新。
  * 保留编号序列及有效空集合，不删除旧任务记录来伪造保存成功。
  */
-export function deleteProjectDesign(projectCode: string): void {
-  const snapshot = readSnapshot();
+export async function deleteProjectDesign(projectCode: string): Promise<void> {
+  const snapshot = await readSnapshot();
   snapshot.rows = snapshot.rows.filter(
     (item) => item.projectCode !== projectCode,
   );
   snapshot.createdDetails = snapshot.createdDetails.filter(
     (item) => item.projectCode !== projectCode,
   );
-  writeMockStorage(STORAGE_KEY, snapshot);
+  await writeMockStorage(STORAGE_KEY, snapshot);
 }
 
 /** 恢复新建项目完整详情，未知项目继续交给已有详情来源处理。 */
-export function getCreatedProjectDesignDetail(
+export async function getCreatedProjectDesignDetail(
   projectCode: string,
-): ProjectDetailDisplay | null {
+): Promise<ProjectDetailDisplay | null> {
   return (
-    readSnapshot().createdDetails.find(
+    (await readSnapshot()).createdDetails.find(
       (item) => item.projectCode === projectCode,
     ) ?? null
   );

@@ -225,7 +225,7 @@ function getIterationStatus(enabled: boolean) {
 async function loadProjectList() {
   if (useLocalProjectMock) {
     try {
-      tableData.value = getProjectDesignRows();
+      tableData.value = await getProjectDesignRows();
       pagination.total = tableData.value.length;
     } catch (error: unknown) {
       message.error(
@@ -317,7 +317,7 @@ function sortRecordsByDeadline<T>(
 async function loadProjectStatistics() {
   if (useLocalProjectMock) {
     try {
-      const rows = getProjectDesignRows();
+      const rows = await getProjectDesignRows();
       stats.value = rows.reduce<ProjectStatistics>(
         (result, row) => {
           result[row.projectStatus] += 1;
@@ -470,14 +470,14 @@ function handleSaltRecords(record: ProjectListItem) {
 }
 
 /** 从当前本地项目列表和统计中移除指定项目。 */
-function deleteProjectLocally(record: ProjectListItem) {
+async function deleteProjectLocally(record: ProjectListItem) {
   const nextTableData = tableData.value.filter(
     (item) => item.projectCode !== record.projectCode,
   );
   if (nextTableData.length === tableData.value.length) return;
 
   // 写入成功后才更新页面，失败时保留原列表供重试。
-  deleteProjectDesign(record.projectCode);
+  await deleteProjectDesign(record.projectCode);
   tableData.value = nextTableData;
   pagination.total = Math.max(0, pagination.total - 1);
   stats.value = {
@@ -500,7 +500,7 @@ function handleDeleteProject(record: ProjectListItem) {
     async onOk() {
       try {
         if (useLocalProjectMock) {
-          deleteProjectLocally(record);
+          await deleteProjectLocally(record);
         } else {
           await deleteProjectApi(record.projectCode);
           await initializePage();

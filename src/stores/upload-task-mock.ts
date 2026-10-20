@@ -90,12 +90,22 @@ const SEED_TASKS: UploadTaskItem[] = [
 export const useUploadTaskMockStore = defineStore("uploadTaskMock", () => {
   const tasks = ref<UploadTaskItem[]>([]);
   const loadError = ref(false);
-  try {
-    tasks.value =
-      readUploadTaskMock() ?? SEED_TASKS.map((task) => ({ ...task }));
-  } catch {
-    // 损坏记录不回填种子，避免下一次操作覆盖原数据；抽屉显示加载错误。
-    loadError.value = true;
+  const loading = ref(false);
+  const saving = ref(false);
+
+  /** 从项目文件加载任务；读取失败保留错误状态，不能以种子覆盖原文件。 */
+  async function loadTasks(): Promise<void> {
+    loading.value = true;
+    try {
+      tasks.value =
+        (await readUploadTaskMock()) ?? SEED_TASKS.map((task) => ({ ...task }));
+      loadError.value = false;
+    } catch {
+      tasks.value = [];
+      loadError.value = true;
+    } finally {
+      loading.value = false;
+    }
   }
 
   /** 进行中的任务数量（待上传 + 上传中），用于顶栏徽标。 */
@@ -119,7 +129,9 @@ export const useUploadTaskMockStore = defineStore("uploadTaskMock", () => {
   });
 
   /** 取消进行中的上传任务；终态任务不支持取消。 */
-  function cancelTask(key: string): void {
+  async function cancelTask(key: string): Promise<void> {
+    if (loading.value || saving.value || loadError.value)
+      throw new Error("Mock tasks not ready");
     const task = tasks.value.find((item) => item.key === key);
     if (!task || (task.status !== "pending" && task.status !== "uploading")) {
       return;
@@ -135,17 +147,38 @@ export const useUploadTaskMockStore = defineStore("uploadTaskMock", () => {
             }
           : item,
     );
-    saveUploadTaskMock(nextTasks);
-    tasks.value = nextTasks;
+    saving.value = true;
+    try {
+      await saveUploadTaskMock(nextTasks);
+      tasks.value = nextTasks;
+    } finally {
+      saving.value = false;
+    }
   }
 
   /** 删除终态任务的记录，不影响数据集本身。 */
-  function deleteTask(key: string): void {
+  async function deleteTask(key: string): Promise<void> {
+    if (loading.value || saving.value) throw new Error("Mock tasks not ready");
     if (loadError.value) throw new Error("Mock tasks failed to load");
     const nextTasks = tasks.value.filter((item) => item.key !== key);
-    saveUploadTaskMock(nextTasks);
-    tasks.value = nextTasks;
+    saving.value = true;
+    try {
+      await saveUploadTaskMock(nextTasks);
+      tasks.value = nextTasks;
+    } finally {
+      saving.value = false;
+    }
   }
 
-  return { tasks, loadError, activeCount, sortedTasks, cancelTask, deleteTask };
+  return {
+    tasks,
+    loadError,
+    loading,
+    saving,
+    activeCount,
+    sortedTasks,
+    loadTasks,
+    cancelTask,
+    deleteTask,
+  };
 });

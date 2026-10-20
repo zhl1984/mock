@@ -1,3 +1,7 @@
+import {
+  useMockFileStorage,
+  failMockFileWrites,
+} from "@/test/mock-file-storage";
 import { createApp, h, nextTick, type SetupContext } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -116,6 +120,8 @@ function button(container: HTMLElement, name: string): HTMLButtonElement {
   )!;
 }
 
+useMockFileStorage();
+
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
@@ -158,13 +164,17 @@ describe("新建项目二级页面", () => {
     button(page, "确认").click();
     await flush();
     expect(validate).toHaveBeenCalledTimes(6);
-    expect(push).toHaveBeenCalledWith({ name: "project-management" });
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith({ name: "project-management" }),
+    );
     sessionStorage.clear();
-    const created = getProjectDesignRows().find(
+    const created = (await getProjectDesignRows()).find(
       (row) => row.projectName === "新项目",
     )!;
     expect(created).toBeDefined();
-    expect(getCreatedProjectDesignDetail(created.projectCode)).toMatchObject({
+    expect(
+      await getCreatedProjectDesignDetail(created.projectCode),
+    ).toMatchObject({
       projectName: "新项目",
       projectDesc: "说明",
       datasetId: 7,
@@ -176,15 +186,13 @@ describe("新建项目二级页面", () => {
   });
 
   it("存储失败保留表单并且不返回列表", async () => {
-    const original = getProjectDesignRows();
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("storage unavailable");
-    });
+    const original = await getProjectDesignRows();
+    failMockFileWrites();
     const page = mountPage();
     button(page, "确认").click();
     await flush();
     expect(push).not.toHaveBeenCalled();
-    expect(getProjectDesignRows()).toEqual(original);
+    expect(await getProjectDesignRows()).toEqual(original);
     vi.restoreAllMocks();
   });
 

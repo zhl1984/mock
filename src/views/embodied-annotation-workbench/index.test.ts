@@ -1,3 +1,8 @@
+import {
+  useMockFileStorage,
+  readTestMockRecord,
+} from "@/test/mock-file-storage";
+useMockFileStorage();
 import { createApp, h, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
@@ -6,7 +11,6 @@ import { i18n } from "@/locales";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import Page from "./index.vue";
-
 let cleanup: (() => void) | undefined;
 beforeEach(() => {
   localStorage.clear();
@@ -25,11 +29,10 @@ afterEach(() => {
   cleanup = undefined;
   vi.restoreAllMocks();
 });
-
 /** 使用真实页面、控件及内存路由，检查模板和模型协作的可见结果。 */
 async function mountPage() {
-  const project = createProjectDesign({
-    ...getLocalProjectDetail("PJ202609230001")!,
+  const project = await createProjectDesign({
+    ...(await getLocalProjectDetail("PJ202609230001"))!,
     projectName: "测试具身智能",
     sceneName: "具身智能",
   });
@@ -50,6 +53,9 @@ async function mountPage() {
   const app = createApp({ render: () => h(RouterView) });
   app.use(router).use(i18n).use(Antd);
   app.mount(container);
+  await vi.waitFor(() =>
+    expect(container.querySelector(".ew-toolbar")).not.toBeNull(),
+  );
   await nextTick();
   cleanup = () => {
     app.unmount();
@@ -65,10 +71,9 @@ function click(container: HTMLElement, text: string) {
   expect(button, text).toBeDefined();
   button!.click();
 }
-
 describe("具身智能完整工作台", () => {
   it("显示 Episode 时长与动作，编辑后可撤销、重做并保存", async () => {
-    const { container } = await mountPage();
+    const { container, router } = await mountPage();
     expect(container.textContent).toContain("00:08.986");
     expect(
       container.querySelector<HTMLInputElement>(".task-panel input")?.value,
@@ -90,12 +95,20 @@ describe("具身智能完整工作台", () => {
     expect(input.value).toBe("机器人动作编辑测试");
     click(container, "暂存");
     await nextTick();
-    expect(container.textContent).toContain("已保存于");
+    await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
+    const key = `embodied-annotation:${String(router.currentRoute.value.query.projectId)}:project-task-3:project-sample-1`;
+    expect(await readTestMockRecord(key)).toMatchObject({
+      episode: {
+        actions: expect.arrayContaining([
+          expect.objectContaining({ description: "机器人动作编辑测试" }),
+        ]),
+      },
+    });
     expect(
       Object.keys(localStorage).some((key) =>
         key.startsWith("embodied-annotation:"),
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
   it("前后样本切换实际更新 Episode 与 URL，不串用其他样本草稿", async () => {
     const { container, router } = await mountPage();
@@ -103,11 +116,15 @@ describe("具身智能完整工作台", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
     expect(router.currentRoute.value.query.itemId).toBe("project-sample-2");
-    expect(container.textContent).toContain("EP-20260908-000022");
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("EP-20260908-000022"),
+    );
     click(container, "上一个");
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
     expect(router.currentRoute.value.query.itemId).toBe("project-sample-1");
-    expect(container.textContent).toContain("EP-20260908-000021");
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("EP-20260908-000021"),
+    );
   });
 });

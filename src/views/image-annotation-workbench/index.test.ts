@@ -1,3 +1,7 @@
+import {
+  useMockFileStorage,
+  failMockFileWrites,
+} from "@/test/mock-file-storage";
 import { createApp, defineComponent, h, nextTick } from "vue";
 import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +25,8 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
 }));
 
 let dispose = () => {};
+useMockFileStorage();
+
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
@@ -58,27 +64,38 @@ function click(page: HTMLElement, label: string): void {
 describe("图像标注保存操作", () => {
   it("显式保存后重建页面恢复已保存状态，样本独立", async () => {
     const page = mountPage();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
     click(page, "保存");
     await nextTick();
-    expect(readImageAnnotationMock("sample-1").status).toBe("saved");
+    await vi.waitFor(() => expect(page.textContent).toContain("已保存"));
+    expect((await readImageAnnotationMock("sample-1")).status).toBe("saved");
     click(page, "下一样本");
     await nextTick();
-    expect(page.textContent).toContain("未保存");
+    await vi.waitFor(() => expect(page.textContent).toContain("未保存"));
     dispose();
     const reopened = mountPage();
     await nextTick();
-    expect(reopened.textContent).toContain("已保存");
+    await vi.waitFor(() => expect(reopened.textContent).toContain("已保存"));
   });
 
   it("写入失败保持未保存且不提示成功", async () => {
     const page = mountPage();
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("Full", "QuotaExceededError");
-    });
+    await nextTick();
+    failMockFileWrites();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
     click(page, "保存");
     await nextTick();
     expect(page.textContent).toContain("未保存");
     expect(message.success).not.toHaveBeenCalled();
-    expect(message.error).toHaveBeenCalled();
+    await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
   });
 });

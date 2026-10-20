@@ -5,6 +5,7 @@ import vue from "@vitejs/plugin-vue";
 import Components from "unplugin-vue-components/vite";
 import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig, loadEnv } from "vite";
+import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
 
 export default defineConfig(({ mode }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
@@ -17,6 +18,7 @@ export default defineConfig(({ mode }) => {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
     },
     plugins: [
+      mockFileStoragePlugin(),
       vue(),
       Components({
         dts: "src/types/components.d.ts",

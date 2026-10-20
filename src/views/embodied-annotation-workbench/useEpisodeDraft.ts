@@ -20,10 +20,12 @@ export function useEpisodeDraft() {
   const baseline = ref("");
   const error = ref("");
   const saveState = ref<"idle" | "saving" | "saved" | "error">("idle");
+  const saving = ref(false);
+  const submitting = ref(false);
   const past = shallowRef<EmbodiedEpisode[]>([]);
   const future = shallowRef<EmbodiedEpisode[]>([]);
   const locked = computed(
-    () => snapshot.value?.episode.qualityState === "质检中",
+    () => submitting.value || snapshot.value?.episode.qualityState === "质检中",
   );
   const dirty = computed(
     () =>
@@ -37,10 +39,10 @@ export function useEpisodeDraft() {
   );
 
   /** 切换样本不得覆盖脏草稿，调用方先确认保存再重新加载。 */
-  function load(next: WorkbenchContext): boolean {
-    if (dirty.value) return false;
+  async function load(next: WorkbenchContext): Promise<boolean> {
+    if (dirty.value || saving.value) return false;
     try {
-      const loaded = loadEmbodiedEpisode(next);
+      const loaded = await loadEmbodiedEpisode(next);
       snapshot.value = loaded;
       context.value = next;
       baseline.value = JSON.stringify(loaded.episode);
@@ -68,7 +70,7 @@ export function useEpisodeDraft() {
     past.value = [...past.value.slice(-99), snapshot.value.episode];
     future.value = [];
     snapshot.value = { ...snapshot.value, episode };
-    saveState.value = "idle";
+    if (!saving.value) saveState.value = "idle";
   }
 
   /** 起止时间始终落在视频内，且保留至少 1 毫秒动作范围。 */
@@ -180,14 +182,22 @@ export function useEpisodeDraft() {
   }
 
   /** 持久化成功才更新保存标记；失败保留草稿、历史和旧时间以便重试。 */
-  function save(submit = false): boolean {
-    if (!snapshot.value || !context.value || locked.value) return false;
+  async function save(submit = false): Promise<boolean> {
+    if (!snapshot.value || !context.value || locked.value || saving.value)
+      return false;
+    const pending = snapshot.value;
+    saving.value = true;
+    submitting.value = submit;
     saveState.value = "saving";
     try {
       const saved = submit
-        ? submitEmbodiedEpisode(context.value, snapshot.value)
-        : saveEmbodiedEpisode(context.value, snapshot.value);
-      snapshot.value = saved;
+        ? await submitEmbodiedEpisode(context.value, pending)
+        : await saveEmbodiedEpisode(context.value, pending);
+      // 文件请求期间允许继续编辑；保存基线只对应已落盘版本，不覆盖新草稿。
+      snapshot.value =
+        snapshot.value === pending
+          ? saved
+          : { ...snapshot.value, savedAt: saved.savedAt };
       baseline.value = JSON.stringify(saved.episode);
       saveState.value = "saved";
       error.value = "";
@@ -203,11 +213,14 @@ export function useEpisodeDraft() {
           ? cause.message
           : i18n.global.t("embodiedWorkbench.saveFailed");
       return false;
+    } finally {
+      saving.value = false;
+      submitting.value = false;
     }
   }
 
   /** 提交和暂存共用保存边界，提交额外执行质量校验并锁定。 */
-  function submit(): boolean {
+  function submit(): Promise<boolean> {
     return save(true);
   }
 

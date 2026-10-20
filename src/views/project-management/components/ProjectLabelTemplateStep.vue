@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import { useI18n } from "vue-i18n";
 import type {
@@ -8,7 +8,10 @@ import type {
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
-import { getLabelTemplateMocks } from "@/views/label-management/mock-data";
+import {
+  getLabelTemplateMocks,
+  type LabelTemplateMock,
+} from "@/views/label-management/mock-data";
 
 const props = defineProps<{
   mode: ProjectModalMode;
@@ -19,6 +22,25 @@ const props = defineProps<{
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
+
+const templates = shallowRef<LabelTemplateMock[]>([]);
+const loading = ref(false);
+const loadFailed = ref(false);
+
+/** 选项从项目文件加载，详情模式继续使用已保存快照。 */
+async function loadTemplates(): Promise<void> {
+  if (props.mode === "view") return;
+  loading.value = true;
+  try {
+    templates.value = await getLabelTemplateMocks();
+    loadFailed.value = false;
+  } catch {
+    loadFailed.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadTemplates);
 
 watch(
   () => props.modelValue,
@@ -45,7 +67,7 @@ const options = computed(() => {
         ]
       : [];
   }
-  return getLabelTemplateMocks()
+  return templates.value
     .filter(
       (template) => template.category === props.draft.basic.projectTypeCategory,
     )
@@ -70,7 +92,11 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
+/** 模版选项加载成功后才允许提交对应 ID。 */
 async function validate(): Promise<void> {
+  if (loading.value || loadFailed.value) {
+    throw new Error(t("common.mockLoadFailed"));
+  }
   await formRef.value?.validate();
 }
 
@@ -80,7 +106,7 @@ function getForm(): ProjectLabelTemplateForm {
 
 /** 保存所选模版与模型匹配状态，后续详情保持创建时的快照。 */
 function getSnapshot(): Partial<ProjectDetailDisplay> {
-  const template = getLabelTemplateMocks().find(
+  const template = templates.value.find(
     (item) => item.id === form.labelTemplateId,
   );
   return {
@@ -110,9 +136,17 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
       name="labelTemplateId"
       required
     >
+      <p v-if="loadFailed" role="alert">
+        {{ t("common.mockLoadFailed") }}
+        <a-button type="link" @click="loadTemplates">{{
+          t("common.mockReload")
+        }}</a-button>
+      </p>
       <div class="project-label-template-control">
         <a-select
           v-model:value="form.labelTemplateId"
+          :loading="loading"
+          :disabled="loading || loadFailed"
           option-label-prop="label"
           :placeholder="
             t(

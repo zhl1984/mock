@@ -1,5 +1,5 @@
 /** 模型卡片展示及编辑弹窗共用的自迭代状态。 */
-export type ModelStatus = "notReady" | "ready" | "unsupported";
+export type ModelStatus = "notReady" | "ready";
 
 /** 模型输出标签的展示名称和平台标签关联信息。 */
 export interface ModelLabelRecord {

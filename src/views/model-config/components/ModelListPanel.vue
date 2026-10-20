@@ -237,10 +237,6 @@ function handleDeleteModel(model: ModelRecord): void {
   background: var(--dm-warning-bg);
   color: var(--dm-warning);
 }
-.model-status.unsupported {
-  background: var(--dm-fill-3);
-  color: var(--dm-text-3);
-}
 .table-actions {
   display: flex;
   align-items: center;

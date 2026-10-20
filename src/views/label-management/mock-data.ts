@@ -94,50 +94,59 @@ function isLabelTemplateMock(value: unknown): value is LabelTemplateMock {
   );
 }
 
-/** 读取已分配序号并与现有列表合并，兼容只有旧会话列表的情况。 */
-function getTemplateSequence(templates: readonly LabelTemplateMock[]): number {
+/** 从项目文件读取已分配序号，兼容尚未建立编号文件的旧列表。 */
+async function getTemplateSequence(
+  templates: readonly LabelTemplateMock[],
+): Promise<number> {
   const sequence =
-    readMockStorage(
+    (await readMockStorage(
       `${LABEL_TEMPLATE_STORAGE_KEY}:sequence`,
       (value): value is number =>
         Number.isSafeInteger(value) && Number(value) >= 0,
-    ) ?? 0;
+    )) ?? 0;
   return Math.max(sequence, 0, ...templates.map((item) => Number(item.id)));
 }
 
 /** 分配持久化递增 ID，防止删除后创建的新模版读取旧编辑数据。 */
-function getNextTemplateId(templates: readonly LabelTemplateMock[]): string {
-  const next = getTemplateSequence(templates) + 1;
+async function getNextTemplateId(
+  templates: readonly LabelTemplateMock[],
+): Promise<string> {
+  const next = (await getTemplateSequence(templates)) + 1;
   // 先占用序号；后续列表写入失败最多产生空号，不会重复分配旧模版 ID。
-  writeMockStorage(`${LABEL_TEMPLATE_STORAGE_KEY}:sequence`, next);
+  await writeMockStorage(`${LABEL_TEMPLATE_STORAGE_KEY}:sequence`, next);
   return String(next).padStart(4, "0");
 }
 
 /** 保存标签模版列表；写入失败直接交由操作页面反馈。 */
-function saveLabelTemplateMocks(templates: LabelTemplateMock[]): void {
-  writeMockStorage(LABEL_TEMPLATE_STORAGE_KEY, templates);
+async function saveLabelTemplateMocks(
+  templates: LabelTemplateMock[],
+): Promise<void> {
+  await writeMockStorage(LABEL_TEMPLATE_STORAGE_KEY, templates);
 }
 
-/** 读取持久化模版，首次迁移旧会话数据；仅没有记录时采用默认集合。 */
-export function getLabelTemplateMocks(): LabelTemplateMock[] {
-  if (typeof window === "undefined") return cloneDefaults();
-  const stored = readMockStorage(
+/** 读取项目文件中的模版，仅没有记录时采用源码默认集合。 */
+export async function getLabelTemplateMocks(): Promise<LabelTemplateMock[]> {
+  const stored = await readMockStorage(
     LABEL_TEMPLATE_STORAGE_KEY,
     (value): value is LabelTemplateMock[] =>
       Array.isArray(value) && value.every(isLabelTemplateMock),
   );
-  return (stored ?? cloneDefaults()).map((item) => ({
-    ...item,
-    name: readSavedLabelEditor(item.id)?.name ?? item.name,
-  }));
+  return Promise.all(
+    (stored ?? cloneDefaults()).map(async (item) => ({
+      ...item,
+      name: (await readSavedLabelEditor(item.id))?.name ?? item.name,
+    })),
+  );
 }
 
 /** 复制指定模版并分配下一个四位 ID。 */
-export function copyLabelTemplateMock(id: string): LabelTemplateMock | null {
-  const templates = getLabelTemplateMocks();
+export async function copyLabelTemplateMock(
+  id: string,
+): Promise<LabelTemplateMock | null> {
+  const templates = await getLabelTemplateMocks();
   const source = templates.find((item) => item.id === id);
   if (!source) return null;
-  const nextId = getNextTemplateId(templates);
+  const nextId = await getNextTemplateId(templates);
   const copy = {
     ...source,
     id: nextId,
@@ -145,53 +154,56 @@ export function copyLabelTemplateMock(id: string): LabelTemplateMock | null {
     createdBy: "系统管理员",
   };
   templates.push(copy);
-  saveLabelTemplateMocks(templates);
+  await saveLabelTemplateMocks(templates);
   return copy;
 }
 
 /** 创建标签模版 Mock，模型匹配默认关闭。 */
-export function createLabelTemplateMock(
+export async function createLabelTemplateMock(
   input: CreateLabelTemplateMockInput,
-): LabelTemplateMock {
-  const templates = getLabelTemplateMocks();
+): Promise<LabelTemplateMock> {
+  const templates = await getLabelTemplateMocks();
   const template: LabelTemplateMock = {
     ...input,
-    id: getNextTemplateId(templates),
+    id: await getNextTemplateId(templates),
     modelMatch: "no",
     createdBy: "系统管理员",
   };
   templates.push(template);
-  saveLabelTemplateMocks(templates);
+  await saveLabelTemplateMocks(templates);
   return template;
 }
 
 /** 删除指定模版并持久化列表，保留序号避免旧编辑数据串入新模版。 */
-export function deleteLabelTemplateMock(id: string): boolean {
-  const templates = getLabelTemplateMocks();
+export async function deleteLabelTemplateMock(id: string): Promise<boolean> {
+  const templates = await getLabelTemplateMocks();
   const remainingTemplates = templates.filter((item) => item.id !== id);
   if (remainingTemplates.length === templates.length) return false;
   // 删除前保留原列表的最大 ID，旧会话数据尚未分配序号时也不会复用。
-  writeMockStorage(
+  await writeMockStorage(
     `${LABEL_TEMPLATE_STORAGE_KEY}:sequence`,
-    getTemplateSequence(templates),
+    await getTemplateSequence(templates),
   );
-  saveLabelTemplateMocks(remainingTemplates);
+  await saveLabelTemplateMocks(remainingTemplates);
   return true;
 }
 
-export function getLabelTemplateMock(id: string): LabelTemplateMock | null {
-  return getLabelTemplateMocks().find((item) => item.id === id) ?? null;
+/** 根据编号读取模版，与列表共享文件中的编辑名称。 */
+export async function getLabelTemplateMock(
+  id: string,
+): Promise<LabelTemplateMock | null> {
+  return (await getLabelTemplateMocks()).find((item) => item.id === id) ?? null;
 }
 
 /** 更新并持久化模版基础信息。 */
-export function updateLabelTemplateMock(
+export async function updateLabelTemplateMock(
   id: string,
   updates: Partial<Pick<LabelTemplateMock, "name" | "description">>,
-): LabelTemplateMock | null {
-  const templates = getLabelTemplateMocks();
+): Promise<LabelTemplateMock | null> {
+  const templates = await getLabelTemplateMocks();
   const index = templates.findIndex((item) => item.id === id);
   if (index < 0) return null;
   templates[index] = { ...templates[index], ...updates };
-  saveLabelTemplateMocks(templates);
+  await saveLabelTemplateMocks(templates);
   return { ...templates[index] };
 }

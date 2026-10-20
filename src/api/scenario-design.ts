@@ -91,8 +91,8 @@ function isSnapshot(
 }
 
 /** 读取本地场景，兼容旧会话列表；空列表不恢复预置数据。 */
-function readSnapshot(): ScenarioSnapshot {
-  const stored = readMockStorage(STORAGE_KEY, isSnapshot);
+async function readSnapshot(): Promise<ScenarioSnapshot> {
+  const stored = await readMockStorage(STORAGE_KEY, isSnapshot);
   if (stored && !Array.isArray(stored)) return stored;
   const list = stored ?? initialScenarios.map((item) => ({ ...item }));
   return { list, nextId: Math.max(3, ...list.map((item) => item.id)) + 1 };
@@ -100,7 +100,7 @@ function readSnapshot(): ScenarioSnapshot {
 
 /** 查询持久化场景快照，关闭会话或重启项目后继续读取用户操作。 */
 export async function getScenarioDesignListApi(): Promise<ScenarioDesign[]> {
-  return readSnapshot().list;
+  return (await readSnapshot()).list;
 }
 
 /** 查询指定 mock 场景；删除后的记录不会回落到旧生产数据。 */
@@ -121,7 +121,7 @@ export async function createScenarioDesignApi(
   const name = input.name.trim();
   // 接口层同时拦截空名称，避免绕过表单写入无名称记录。
   if (!name) throw new Error("Scenario name is required");
-  const snapshot = readSnapshot();
+  const snapshot = await readSnapshot();
   const created: ScenarioDesign = {
     id: snapshot.nextId,
     name,
@@ -131,7 +131,7 @@ export async function createScenarioDesignApi(
     generationTaskCount: 0,
     generationModelCount: 0,
   };
-  writeMockStorage(STORAGE_KEY, {
+  await writeMockStorage(STORAGE_KEY, {
     list: [created, ...snapshot.list],
     nextId: snapshot.nextId + 1,
   });
@@ -140,8 +140,8 @@ export async function createScenarioDesignApi(
 
 /** 删除确认后的 mock 场景并保存新列表，不修改真实场景或其关联资源。 */
 export async function deleteScenarioDesignApi(id: number): Promise<void> {
-  const snapshot = readSnapshot();
-  writeMockStorage(STORAGE_KEY, {
+  const snapshot = await readSnapshot();
+  await writeMockStorage(STORAGE_KEY, {
     ...snapshot,
     list: snapshot.list.filter((item) => item.id !== id),
   });

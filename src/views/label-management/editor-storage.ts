@@ -15,16 +15,16 @@ export function isEditorData(value: unknown): value is LabelTemplateEditorData {
 }
 
 /** 列表名称与编辑器共用同一已保存快照，避免跨键提交部分成功。 */
-export function readSavedLabelEditor(
+export async function readSavedLabelEditor(
   templateId: string,
-): LabelTemplateEditorData | null {
+): Promise<LabelTemplateEditorData | null> {
   return readMockStorage(`${STORAGE_PREFIX}${templateId}`, isEditorData);
 }
 
 /** 单次原子写入名称与全部编辑内容；失败不改变原快照。 */
-export function writeSavedLabelEditor(
+export async function writeSavedLabelEditor(
   templateId: string,
   data: LabelTemplateEditorData,
-): void {
-  writeMockStorage(`${STORAGE_PREFIX}${templateId}`, data);
+): Promise<void> {
+  await writeMockStorage(`${STORAGE_PREFIX}${templateId}`, data);
 }

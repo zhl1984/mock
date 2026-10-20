@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { createApp, nextTick } from "vue";
 import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,8 +10,13 @@ import ScenarioCreate from "./index.vue";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 // 只隔离页面跳转；表单校验、控件和设计 API 均执行真实代码。
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ query: {} }),
+}));
 let dispose = () => {};
+
+useMockFileStorage();
 
 beforeEach(() => {
   sessionStorage.clear();

@@ -57,15 +57,18 @@ function copyChanges(value: ProjectDetailChanges): ProjectDetailChanges {
   };
 }
 
-/** 设计分支局部覆盖；无保存值时沿用原 Mock，读取失败交给详情页阻止保存。 */
-export function getProjectDetailDesignChanges(
+/** 设计分支局部覆盖；无文件记录时沿用原 Mock，读取失败交给详情页阻止保存。 */
+export async function getProjectDetailDesignChanges(
   projectCode: string,
-): ProjectDetailChanges | null {
-  const value = readMockStorage(`${STORAGE_PREFIX}${projectCode}`, isChanges);
+): Promise<ProjectDetailChanges | null> {
+  const value = await readMockStorage(
+    `${STORAGE_PREFIX}${projectCode}`,
+    isChanges,
+  );
   return value ? copyChanges(value) : null;
 }
 
-/** 仅模拟详情局部更新，按项目保存在当前站点；不发送真实网络请求。 */
+/** 仅模拟详情局部更新，按项目保存到项目 JSON 文件；不发送真实网络请求。 */
 export async function saveProjectDetailDesignChanges(
   projectCode: string,
   changes: ProjectDetailChanges,
@@ -84,5 +87,8 @@ export async function saveProjectDetailDesignChanges(
       i18n.global.t("projectManagement.createPage.membersRequired"),
     );
   // Storage exceptions must reach the page so unsaved edits remain available for retry.
-  writeMockStorage(`${STORAGE_PREFIX}${projectCode}`, copyChanges(changes));
+  await writeMockStorage(
+    `${STORAGE_PREFIX}${projectCode}`,
+    copyChanges(changes),
+  );
 }

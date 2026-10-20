@@ -1,3 +1,4 @@
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +22,8 @@ vi.mock("vue-router", async (importOriginal) => {
 
 import LabelTemplateFormPage from "./index.vue";
 
+useMockFileStorage();
+
 const mountedApps: Array<() => void> = [];
 
 afterEach(() => {
@@ -43,7 +46,9 @@ describe("label template secondary page", () => {
     app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
     app.mount(container);
     mountedApps.push(() => app.unmount());
-    await nextTick();
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("机动车标签模版"),
+    );
 
     expect(container.textContent).not.toContain("查看模版");
     expect(container.textContent).toContain("0001");
@@ -68,7 +73,12 @@ describe("label template secondary page", () => {
     app.use(i18n).provide(MAIN_LAYOUT_BREADCRUMB, setLayoutPath);
     app.mount(container);
     mountedApps.push(() => app.unmount());
-    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector<HTMLInputElement>("[data-template-name]")
+          ?.value,
+      ).toBe("机动车标签模版"),
+    );
 
     expect(
       container.querySelector<HTMLInputElement>("[data-template-name]")?.value,

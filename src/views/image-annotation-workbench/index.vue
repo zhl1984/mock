@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { i18n } from "@/locales";
+import utils from "@/utils";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -27,6 +28,7 @@ import {
 } from "./mock-data";
 import { useAnnotationFrames } from "./useAnnotationFrames";
 import { useAnnotationSequence } from "./useAnnotationSequence";
+import { createSequence } from "./sequence";
 import type {
   ImageAnnotationGeometry,
   ImageAnnotationResult,
@@ -47,13 +49,40 @@ const activeTool = ref<ImageAnnotationTool | null>(
   isQualityMode.value ? "move" : "rectangle",
 );
 const currentSampleIndex = ref(0);
-const results = ref(createInitialImageAnnotationResults());
+const currentSample = computed(
+  () => IMAGE_ANNOTATION_SAMPLES[currentSampleIndex.value]!,
+);
+const sampleId = computed(() => currentSample.value.id);
+const {
+  currentFrame,
+  autoLoad,
+  loadedFrames,
+  resource,
+  loading,
+  failed,
+  moveToFrame,
+} = useAnnotationFrames(sampleId, IMAGE_ANNOTATION_TIMELINE.totalFrames);
+const sequence = useAnnotationSequence(sampleId, currentFrame);
+const {
+  results,
+  previousResults,
+  nextResults,
+  motionPaths,
+  panelResults,
+  selectedResultId,
+  selectedResult,
+  keyframes,
+  interpolatedFrames,
+  history,
+  redoHistory,
+  canInterpolate,
+  isKeyframe,
+  canToggleKeyframe,
+} = sequence;
 const comments = ref(createInitialImageAnnotationComments());
 const savedSnapshot = ref<ImageAnnotationSnapshot>();
 const storageLoadFailed = ref(false);
-const history = ref<ImageAnnotationResult[][]>([]);
-const redoHistory = ref<ImageAnnotationResult[][]>([]);
-const selectedResultId = ref<string>();
+const storageBusy = ref(false);
 const qualityCommentOpen = ref(false);
 const overlayEnabled = ref(false);
 const qualityCommentTargetId = ref<string>();
@@ -82,7 +111,7 @@ function updateElapsedTime(): void {
 }
 
 onMounted(() => {
-  loadCurrentSample();
+  void loadCurrentSample();
   elapsedStartedAt = Date.now();
   updateElapsedTime();
   elapsedTimer = window.setInterval(updateElapsedTime, 1000);
@@ -181,64 +210,75 @@ function handleRedo(): void {
 }
 
 /** 恢复当前样本的已保存数据；撤回历史不跨样本串用。 */
-function loadCurrentSample(): void {
+async function loadCurrentSample(): Promise<void> {
+  storageBusy.value = true;
   history.value = [];
   redoHistory.value = [];
   selectedResultId.value = undefined;
   try {
-    const snapshot = readImageAnnotationMock(currentSample.value.id);
-    results.value = snapshot.results;
+    const snapshot = await readImageAnnotationMock(currentSample.value.id);
+    sequence.restore(snapshot.sequence ?? createSequence(snapshot.results));
     comments.value = snapshot.comments;
     savedSnapshot.value = snapshot;
     storageLoadFailed.value = false;
     isSaved.value = snapshot.status !== "draft";
   } catch {
     // 不展示其他样本或种子数据，禁止后续保存覆盖损坏缓存。
-    results.value = [];
+    sequence.restore(createSequence([]));
     comments.value = [];
     savedSnapshot.value = undefined;
     storageLoadFailed.value = true;
     isSaved.value = false;
     message.error(t("common.mockLoadFailed"));
+  } finally {
+    storageBusy.value = false;
   }
 }
 
 /** 先持久化再更新已保存状态；失败保留当前输入，允许释放空间后重试。 */
-function persistCurrentSample(
+async function persistCurrentSample(
   patch: Partial<ImageAnnotationSnapshot>,
-): boolean {
+): Promise<boolean> {
+  if (storageBusy.value) return false;
   if (storageLoadFailed.value) {
     message.error(t("common.mockLoadFailed"));
     return false;
   }
-  const snapshot: ImageAnnotationSnapshot = {
+  const snapshot: ImageAnnotationSnapshot = utils.cloneDeep({
     ...savedSnapshot.value,
     status: savedSnapshot.value?.status === "submitted" ? "submitted" : "saved",
     results: results.value,
+    sequence: sequence.sequence.value,
     comments: comments.value,
     ...patch,
-  };
+  });
+  storageBusy.value = true;
   try {
-    saveImageAnnotationMock(currentSample.value.id, snapshot);
+    await saveImageAnnotationMock(currentSample.value.id, snapshot);
     savedSnapshot.value = snapshot;
     comments.value = snapshot.comments;
-    isSaved.value = true;
+    // 文件写入期间继续编辑的内容仍需保存，不能把更新后的草稿误标为已保存。
+    isSaved.value =
+      JSON.stringify(sequence.sequence.value) ===
+      JSON.stringify(snapshot.sequence);
     return true;
   } catch {
     message.error(t("common.mockSaveFailed"));
     return false;
+  } finally {
+    storageBusy.value = false;
   }
 }
 
 /** 显式保存当前样本标注结果、属性与批注，成功后反馈。 */
-function handleSave(): void {
-  if (!persistCurrentSample({ status: "saved" })) return;
+async function handleSave(): Promise<void> {
+  if (!(await persistCurrentSample({ status: "saved" }))) return;
   message.success("标注结果已保存");
 }
 
 /** 提交结果和提交状态均留存在本地，不改变真实后端任务。 */
-function handleSubmit(): void {
-  if (!persistCurrentSample({ status: "submitted" })) return;
+async function handleSubmit(): Promise<void> {
+  if (!(await persistCurrentSample({ status: "submitted" }))) return;
   message.success("样本标注已提交");
 }
 
@@ -255,15 +295,15 @@ function handleRejectClose(): void {
 }
 
 /** 保存当前样本的驳回原因和类型，存储失败保留弹窗。 */
-function handleRejectConfirm(): void {
+async function handleRejectConfirm(): Promise<void> {
   if (
-    !persistCurrentSample({
+    !(await persistCurrentSample({
       review: {
         decision: "reject",
         reason: rejectReason.value,
         type: rejectType.value,
       },
-    })
+    }))
   )
     return;
   message.warning("样本已驳回");
@@ -271,22 +311,37 @@ function handleRejectConfirm(): void {
 }
 
 /** 保存当前样本的通过结论后再给出操作反馈。 */
-function handlePass(): void {
+async function handlePass(): Promise<void> {
   if (
-    !persistCurrentSample({
+    !(await persistCurrentSample({
       review: { decision: "pass", reason: "", type: "must-fix" },
-    })
+    }))
   )
     return;
   message.success("样本已通过");
 }
 
 /** 在有效范围内切换样本，不让下标越过首尾边界。 */
-function handleSampleMove(step: number): void {
+function handleInterpolate(): void {
+  if (isQualityMode.value || storageBusy.value) return;
+  sequence.interpolate();
+  isSaved.value = false;
+}
+
+/** 显式标记关键帧并将变化留在待保存草稿中。 */
+function handleKeyframeChange(enabled: boolean): void {
+  if (isQualityMode.value || storageBusy.value) return;
+  sequence.setKeyframe(enabled);
+  isSaved.value = false;
+}
+
+/** 在有效范围内切换样本，不让下标越过首尾边界。 */
+async function handleSampleMove(step: number): Promise<void> {
+  if (storageBusy.value) return;
   const nextIndex = currentSampleIndex.value + step;
   if (nextIndex < 0 || nextIndex >= IMAGE_ANNOTATION_SAMPLES.length) return;
   currentSampleIndex.value = nextIndex;
-  loadCurrentSample();
+  await loadCurrentSample();
 }
 
 /** 仅切换当前工具，画布根据工具类型决定拖拽或单击的创建策略。 */
@@ -318,7 +373,7 @@ function handleQualityCommentClose(): void {
 }
 
 /** 将当前对象的质检批注加入样本快照，保存失败时保留输入。 */
-function handleQualityCommentSave(): void {
+async function handleQualityCommentSave(): Promise<void> {
   const target = results.value.find(
     (result) => result.id === qualityCommentTargetId.value,
   );
@@ -337,7 +392,7 @@ function handleQualityCommentSave(): void {
       type: qualityCommentType.value,
     },
   ];
-  if (!persistCurrentSample({ comments: nextComments })) return;
+  if (!(await persistCurrentSample({ comments: nextComments }))) return;
   message.success("质检批注已保存");
   handleQualityCommentClose();
 }
@@ -365,6 +420,7 @@ function handleToolDragStart(
   <main
     class="image-annotation-workbench"
     :class="{ 'image-annotation-workbench--light': isLightTheme }"
+    :aria-busy="storageBusy"
   >
     <header class="iaw-header">
       <div class="iaw-actions">
@@ -393,18 +449,33 @@ function handleToolDragStart(
           <RedoOutlined />恢复
         </button>
         <template v-if="!isQualityMode">
-          <button type="button" @click="handleSave">
+          <button type="button" :disabled="storageBusy" @click="handleSave">
             <SaveOutlined />保存
           </button>
-          <button class="iaw-submit" type="button" @click="handleSubmit">
+          <button
+            class="iaw-submit"
+            type="button"
+            :disabled="storageBusy"
+            @click="handleSubmit"
+          >
             <CloudUploadOutlined />提交
           </button>
         </template>
         <template v-else>
-          <button type="button" class="iaw-reject" @click="handleReject">
+          <button
+            type="button"
+            class="iaw-reject"
+            :disabled="storageBusy"
+            @click="handleReject"
+          >
             <CloseCircleOutlined />驳回
           </button>
-          <button type="button" class="iaw-pass" @click="handlePass">
+          <button
+            type="button"
+            class="iaw-pass"
+            :disabled="storageBusy"
+            @click="handlePass"
+          >
             <CheckCircleOutlined />通过
           </button>
         </template>
@@ -415,7 +486,7 @@ function handleToolDragStart(
       <div class="iaw-samples">
         <button
           type="button"
-          :disabled="!canGoPrevious"
+          :disabled="!canGoPrevious || storageBusy"
           @click="handleSampleMove(-1)"
         >
           <ArrowLeftOutlined />上一样本
@@ -424,7 +495,7 @@ function handleToolDragStart(
         <span class="iaw-sample-progress">{{ currentSampleProgressText }}</span>
         <button
           type="button"
-          :disabled="!canGoNext"
+          :disabled="!canGoNext || storageBusy"
           @click="handleSampleMove(1)"
         >
           下一样本<ArrowRightOutlined />
@@ -647,7 +718,13 @@ function handleToolDragStart(
           </a-radio-group>
         </a-form-item>
         <div class="iaw-quality-comment-footer">
-          <button type="button" @click="handleQualityCommentSave">保存</button>
+          <button
+            type="button"
+            :disabled="storageBusy"
+            @click="handleQualityCommentSave"
+          >
+            保存
+          </button>
         </div>
       </a-form>
     </a-modal>
@@ -674,7 +751,13 @@ function handleToolDragStart(
           </a-radio-group>
         </a-form-item>
         <div class="iaw-quality-comment-footer">
-          <button type="button" @click="handleRejectConfirm">确认</button>
+          <button
+            type="button"
+            :disabled="storageBusy"
+            @click="handleRejectConfirm"
+          >
+            确认
+          </button>
         </div>
       </a-form>
     </a-modal>

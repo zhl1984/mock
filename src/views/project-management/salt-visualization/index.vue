@@ -42,7 +42,7 @@ async function loadVisualization() {
     // const project = import.meta.env.DEV
     //   ? getLocalProjectDetail(projectCode.value)
     //   : await getProjectDetailApi(projectCode.value);
-    const project = getLocalProjectDetail(projectCode.value);
+    const project = await getLocalProjectDetail(projectCode.value);
     if (version !== requestVersion) return;
     if (!project) throw new Error("Project not found");
     enabled.value = project.iterationEnabled;

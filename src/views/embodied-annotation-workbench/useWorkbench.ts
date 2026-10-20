@@ -8,7 +8,10 @@ import {
 import { useI18n } from "vue-i18n";
 import { Modal, message } from "ant-design-vue";
 
-import { getEmbodiedTask } from "@/api/embodied-annotation-workbench";
+import {
+  getEmbodiedTask,
+  type EmbodiedTask,
+} from "@/api/embodied-annotation-workbench";
 import type {
   ActionSegment,
   InteractionEvent,
@@ -62,9 +65,7 @@ export function useWorkbench() {
     taskId: queryString(route.query.taskId),
     itemId: queryString(route.query.itemId),
   }));
-  const task = computed(() =>
-    getEmbodiedTask(context.value.projectId, context.value.taskId),
-  );
+  const task = ref<EmbodiedTask | null>(null);
   const sampleIndex = computed(
     () => task.value?.sampleIds.indexOf(context.value.itemId) ?? -1,
   );
@@ -107,8 +108,17 @@ export function useWorkbench() {
     return typeof value === "string" ? value : "";
   }
   /** 载入明确项目、任务和样本，首次选择参考页中的第二个动作。 */
-  function handleLoad() {
-    loadError.value = !draft.load(context.value);
+  async function handleLoad() {
+    try {
+      task.value = await getEmbodiedTask(
+        context.value.projectId,
+        context.value.taskId,
+      );
+      loadError.value = !(await draft.load(context.value));
+    } catch {
+      loadError.value = true;
+      task.value = null;
+    }
     if (!loadError.value && episode.value) {
       actionId.value =
         episode.value.actions[1]?.id ?? episode.value.actions[0]?.id;
@@ -176,21 +186,22 @@ export function useWorkbench() {
     });
   }
   /** 保存失败保留草稿并反馈；成功时间由存储 API 返回。 */
-  function handleSave(): boolean {
-    const saved = draft.save();
+  async function handleSave(): Promise<boolean> {
+    const saved = await draft.save();
     if (saved) message.success(t("embodiedWorkbench.saved"));
     else message.error(t("embodiedWorkbench.saveFailed"));
     return saved;
   }
   /** 提交先展示阻断清单，通过并持久化成功后才报告提交完成。 */
-  function handleSubmit() {
+  async function handleSubmit() {
     if (issues.value.some((issue) => issue.level === "error")) {
       activeTab.value = "quality";
       qualityDrawer.value = true;
       message.error(t("embodiedWorkbench.submitBlocked"));
       return;
     }
-    if (draft.submit()) message.success(t("embodiedWorkbench.submitSuccess"));
+    if (await draft.submit())
+      message.success(t("embodiedWorkbench.submitSuccess"));
     else message.error(t("embodiedWorkbench.saveFailed"));
   }
   /** 切换样本和返回前提供保存机会，取消或保存失败均保留当前页面。 */
@@ -202,8 +213,8 @@ export function useWorkbench() {
         content: t("embodiedWorkbench.dirtyContent"),
         okText: t("embodiedWorkbench.saveAndLeave"),
         cancelText: t("embodiedWorkbench.cancel"),
-        onOk: () => {
-          resolve(handleSave());
+        onOk: async () => {
+          resolve(await handleSave());
         },
         onCancel: () => {
           resolve(false);

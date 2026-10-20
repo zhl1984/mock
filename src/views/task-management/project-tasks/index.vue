@@ -162,9 +162,9 @@ function handleTaskAction(row: ProjectTaskRow): void {
       content: t("taskManagement.projectTasks.claim.content"),
       okText: t("taskManagement.projectTasks.claim.confirm"),
       cancelText: t("common.cancel"),
-      onOk: () => {
+      onOk: async () => {
         try {
-          taskRows.value = claimProjectTaskMock(
+          taskRows.value = await claimProjectTaskMock(
             String(route.params.id ?? ""),
             row.id,
           );
@@ -194,14 +194,14 @@ function openReassign(row: ProjectTaskRow): void {
   reassignOpen.value = true;
 }
 
-function confirmReassign(): void {
+async function confirmReassign(): Promise<void> {
   if (!reassignTask.value || !reassignAssignee.value) {
     message.warning(t("projectManagement.detail.feedback.selectMember"));
     return;
   }
   try {
     const projectCode = String(route.params.id ?? "");
-    taskRows.value = reassignProjectTaskMock(
+    taskRows.value = await reassignProjectTaskMock(
       projectCode,
       reassignTask.value.id,
       reassignAssignee.value,
@@ -236,10 +236,10 @@ const pagination = computed(() => ({
     }),
 }));
 
-onMounted(() => {
+onMounted(async () => {
   const projectCode = String(route.params.id ?? "");
   try {
-    taskRows.value = getProjectTaskMockRows(projectCode);
+    taskRows.value = await getProjectTaskMockRows(projectCode);
   } catch (error: unknown) {
     // 损坏记录不回填默认任务，避免掩盖已保存状态。
     message.error(
