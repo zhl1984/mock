@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   SaveLabelTemplateInput,
   TemplateLabel,
@@ -23,6 +23,14 @@ function draft(): SaveLabelTemplateInput {
   };
 }
 const tools = [{ id: "box", name: "矩形" }];
+
+beforeEach(() => {
+  // 模拟普通 HTTP 域名：保留随机字节 API，移除仅安全上下文支持的 randomUUID。
+  vi.stubGlobal("crypto", {
+    getRandomValues: crypto.getRandomValues.bind(crypto),
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("模板编辑草稿", () => {
   it("全局标签不设置工具或默认颜色，自定义仍须选工具且颜色可为空", () => {
