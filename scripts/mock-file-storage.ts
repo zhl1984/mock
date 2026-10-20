@@ -169,7 +169,7 @@ async function readBody(
   return value as Record<string, unknown>;
 }
 
-/** dev 与 preview 使用同一项目文件目录；生产静态托管需要保留此文件接口。 */
+/** 仅本地开发挂载文件接口；构建预览与远端统一使用内置样例。 */
 export function mockFileStoragePlugin(): Plugin {
   let root: string;
   const middleware = async (
@@ -216,9 +216,6 @@ export function mockFileStoragePlugin(): Plugin {
       api = createMockFileApi(root);
     },
     configureServer(server) {
-      server.middlewares.use(middleware);
-    },
-    configurePreviewServer(server) {
       server.middlewares.use(middleware);
     },
   };

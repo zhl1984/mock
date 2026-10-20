@@ -83,18 +83,27 @@ async function importLegacyRecords(): Promise<void> {
 
 /** 多个页面并发首次访问共用一次导入；仅保留执行中的 Promise，不缓存业务数据。 */
 export function migrateLegacyMockStorage(): Promise<void> {
+  // 远端内置样例模式不读取旧浏览器记录，也不尝试调用文件服务。
+  if (!import.meta.env.DEV) return Promise.resolve();
   migration ??= importLegacyRecords().finally(() => {
     migration = undefined;
   });
   return migration;
 }
 
-/** 每次读取项目文件最新快照；文件结构不符直接报错，不回退浏览器或样例。 */
+/** 本地读取项目文件；远端直接读取内置样例及当前页面临时结果，均校验业务结构。 */
 export async function readMockStorage<T>(
   key: string,
   validate: (value: unknown) => value is T,
 ): Promise<T | null> {
   if (!isMockStorageKey(key)) throw new Error(`Unknown mock data: ${key}`);
+  if (!import.meta.env.DEV) {
+    const { readBundledMockRecord } = await import("./bundled-mock-storage");
+    const value = readBundledMockRecord(key);
+    if (value === undefined) return null;
+    if (!validate(value)) throw new Error(`Invalid mock data: ${key}`);
+    return value;
+  }
   await migrateLegacyMockStorage();
   const value = await requestMockFile(`records/${encodeURIComponent(key)}`);
   if (value === undefined) return null;
@@ -102,12 +111,17 @@ export async function readMockStorage<T>(
   return value;
 }
 
-/** 等待文件原子写入成功才完成保存；不写 localStorage、sessionStorage 或内存缓存。 */
+/** 本地等待文件落盘，远端模拟会话内保存；两者都不写浏览器持久化存储。 */
 export async function writeMockStorage<T>(
   key: string,
   value: T,
 ): Promise<void> {
   if (!isMockStorageKey(key)) throw new Error(`Unknown mock data: ${key}`);
+  if (!import.meta.env.DEV) {
+    const { writeBundledMockRecord } = await import("./bundled-mock-storage");
+    writeBundledMockRecord(key, value);
+    return;
+  }
   await migrateLegacyMockStorage();
   await requestMockFile(`records/${encodeURIComponent(key)}`, "PUT", {
     data: value,
