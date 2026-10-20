@@ -1477,6 +1477,8 @@ export default {
       task: "任务",
       record: "记录",
       delete: "删除",
+      copy: "复制",
+      copySuccess: "已复制",
     },
     detail: {
       searchPlaceholder: "搜索任务",
