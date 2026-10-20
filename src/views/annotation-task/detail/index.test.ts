@@ -212,6 +212,12 @@ describe("project annotation task detail", () => {
     ["project-management-task-annotation-detail", "image-annotation-workbench"],
   ])("%s 的工作台按钮在新标签页打开 %s", async (routeName, designerName) => {
     routeState.name = routeName;
+    routeState.params.projectId = "PJ202609230001";
+    const basePath =
+      routeName === "project-management-task-annotation-detail"
+        ? "project-management"
+        : "task-management";
+    routeState.fullPath = `/${basePath}/PJ202609230001/tasks/project-task-1/annotation`;
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const container = document.createElement("div");
     const app = createApp(AnnotationTaskDetail);
@@ -237,7 +243,7 @@ describe("project annotation task detail", () => {
     expect(routerResolve).toHaveBeenCalledWith({
       name: designerName,
       query: {
-        projectId: "PJ202609220001",
+        projectId: "PJ202609230001",
         taskId: "project-task-1",
         itemId: "project-sample-1",
       },

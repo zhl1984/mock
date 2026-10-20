@@ -1,9 +1,15 @@
 import scenarioWorkbench from "./scenario-workbench";
 import embodiedWorkbench from "./embodied-workbench";
+import {
+  imageAnnotationTimeline,
+  imageAnnotationHelp,
+} from "./image-annotation-workbench";
 
 export default {
   scenarioWorkbench,
   embodiedWorkbench,
+  imageAnnotationTimeline,
+  imageAnnotationHelp,
   operatorWorkbench: {
     title: "工作台",
     refresh: "刷新",

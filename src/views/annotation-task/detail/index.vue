@@ -404,8 +404,25 @@ function openWorkbench(sample?: AnnotationTaskSample) {
   });
 }
 
-/** 项目任务打开本地2D原型，真实任务仍使用场景工作台协议。 */
+/** 指定医学影像项目的顶部入口同步打开 2D 设计器，保留任务上下文及原详情。 */
 function handleOpenWorkbench() {
+  const projectId = String(route.params.projectId ?? "");
+  if (
+    isProjectTaskDetail.value &&
+    !isReviewTaskDetail.value &&
+    projectId === "PJ202609230001"
+  ) {
+    const { href } = router.resolve({
+      name: "image-annotation-workbench",
+      query: {
+        projectId,
+        taskId: taskId.value,
+        itemId: detail.value?.samples[0]?.id,
+      },
+    });
+    window.open(href, "_blank", "noopener,noreferrer");
+    return;
+  }
   if (isProjectTaskDetail.value && !embodiedTool.value) {
     message.info(t("taskManagement.feedback.projectBuilding"));
     return;
