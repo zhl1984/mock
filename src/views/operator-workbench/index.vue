@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 import { Grid, message } from "ant-design-vue";
 import {
   CalendarOutlined,
@@ -13,7 +12,6 @@ import {
   SearchOutlined,
 } from "@ant-design/icons-vue";
 
-import { WORKBENCH_QUALITY_REMINDERS } from "@/api/operator-workbench";
 import StatisticMetric from "@/components/StatisticMetric.vue";
 import {
   WORKBENCH_CURRENT_TASKS,
@@ -24,10 +22,10 @@ import {
 } from "./mock-data";
 
 type ProjectFilter = "all" | WorkbenchTaskKind;
-type TaskFilter = ProjectFilter | "rework";
+type TaskFilter = ProjectFilter;
 type TaskRow = {
   id: string;
-  kind: WorkbenchTaskKind | "rework";
+  kind: WorkbenchTaskKind;
   projectName: string;
   taskName: string;
   detail: string;
@@ -39,7 +37,6 @@ type TaskRow = {
 type CarouselControls = { prev: () => void; next: () => void };
 
 const { t } = useI18n();
-const router = useRouter();
 const screens = Grid.useBreakpoint();
 // 由现有响应式能力同步标签间距，避免视口变更后保留旧溢出测量。
 const taskTabGutter = computed(() => (screens.value.xs ? 8 : 24));
@@ -60,24 +57,10 @@ const taskFilters = computed(() => [
   { key: "all", label: t("operatorWorkbench.allTasks") },
   { key: "annotation", label: t("operatorWorkbench.annotationTasks") },
   { key: "review", label: t("operatorWorkbench.reviewTasks") },
-  { key: "rework", label: t("operatorWorkbench.reworkTasks") },
 ]);
 
-// 原质检提醒合并到返修任务，保留每条记录和对应详情 ID。
+// 当前仅展示标注与质检任务，共享的质检驳回数据暂不加入待办。
 const tasks = computed<TaskRow[]>(() => [
-  ...WORKBENCH_QUALITY_REMINDERS.map(
-    (item): TaskRow => ({
-      id: item.id,
-      kind: "rework",
-      projectName: item.project,
-      taskName: item.task,
-      detail: item.sample,
-      deadline: "",
-      quantityText: t("operatorWorkbench.rejectedBy", item),
-      progress: 0,
-      actionText: t("operatorWorkbench.rework"),
-    }),
-  ),
   ...WORKBENCH_CURRENT_TASKS.map(
     (task): TaskRow => ({
       ...task,
@@ -86,17 +69,15 @@ const tasks = computed<TaskRow[]>(() => [
   ),
 ]);
 
-// 任务标签与下方项目筛选互相独立，返修优先后，标注和质检按截止时间倒序。
+// 任务标签与下方项目筛选互相独立，标注和质检均按截止时间倒序。
 const visibleTasks = computed(() => {
   const filteredTasks = tasks.value.filter(
     (task) =>
       activeTaskFilter.value === "all" || task.kind === activeTaskFilter.value,
   );
-  const reworkTasks = filteredTasks.filter((task) => task.kind === "rework");
-  const activeTasks = filteredTasks
-    .filter((task) => task.kind !== "rework")
-    .sort((left, right) => right.deadline.localeCompare(left.deadline));
-  return [...reworkTasks, ...activeTasks];
+  return filteredTasks.sort((left, right) =>
+    right.deadline.localeCompare(left.deadline),
+  );
 });
 
 // 分页只截取已筛选、排序的列表，不影响完整数量和任务操作。
@@ -234,14 +215,8 @@ function handleAnnouncementWheel(event: WheelEvent): void {
   }, 450);
 }
 
-/** 返修保留原质检详情入口，标注/质检保持未接通工作区的反馈。 */
-function continueTask(task: TaskRow): void {
-  // 返修记录使用原任务 ID，不丢失原质检提醒的处理入口。
-  if (task.kind === "rework" && router.hasRoute("quality-task-detail")) {
-    void router.push({ name: "quality-task-detail", params: { id: task.id } });
-    return;
-  }
-  // 旧质检任务菜单当前已停用，路由缺失时与其他工作区一致提示建设中。
+/** 标注和质检继续沿用未接通工作区的反馈。 */
+function continueTask(): void {
   message.info(t("operatorWorkbench.building"));
 }
 
@@ -378,9 +353,6 @@ onBeforeUnmount(() => {
             <div class="ow-task-main">
               <div class="ow-task-title items-center">
                 <h3 class="font-md">{{ task.taskName }}</h3>
-                <a-tag v-if="task.kind === 'rework'" color="orange">{{
-                  t("operatorWorkbench.reworkTasks")
-                }}</a-tag>
               </div>
               <p class="ow-task-meta font-base">
                 {{ task.projectName }} · {{ task.detail }}
@@ -388,22 +360,18 @@ onBeforeUnmount(() => {
             </div>
             <div class="ow-progress-wrap">
               <span class="ow-task-quantity font-base"
-                >{{ task.quantityText
-                }}<template v-if="task.kind !== 'rework'">
-                  · {{ task.progress }}%</template
-                ></span
+                >{{ task.quantityText }} · {{ task.progress }}%</span
               >
               <a-progress
-                v-if="task.kind !== 'rework'"
                 :percent="task.progress"
                 :show-info="false"
                 size="small"
               />
             </div>
             <a-button
-              :type="task.kind === 'rework' ? 'primary' : 'default'"
+              type="default"
               class="ow-task-action"
-              @click="continueTask(task)"
+              @click="continueTask"
               >{{ task.actionText }}</a-button
             >
           </article>

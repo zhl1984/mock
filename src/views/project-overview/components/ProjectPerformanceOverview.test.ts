@@ -35,24 +35,24 @@ function mountOverview(): HTMLElement {
 }
 
 describe("ProjectPerformanceOverview", () => {
-  it("补齐标注质检结果字段并在切换后展示完整质检列", async () => {
+  it("补齐标注审核结果字段并在切换后展示完整审核列", async () => {
     const page = mountOverview();
     await nextTick();
     await nextTick();
 
-    expect(page.textContent).toContain("被质检样本数");
-    expect(page.textContent).toContain("质检通过样本数");
+    expect(page.textContent).toContain("被审核样本数");
+    expect(page.textContent).toContain("审核通过样本数");
     expect(page.textContent).toContain("样本通过率");
     expect(page.textContent).toContain("结果准确率");
 
     const qualityTab = [
       ...page.querySelectorAll<HTMLElement>(".ant-tabs-tab"),
-    ].find((tab) => tab.textContent?.trim() === "质检");
+    ].find((tab) => tab.textContent?.trim() === "审核");
     if (!qualityTab) throw new Error("Quality tab not found");
     qualityTab.click();
     await nextTick();
 
-    expect(page.textContent).toContain("质检题目数");
+    expect(page.textContent).toContain("审核题目数");
     expect(page.textContent).toContain("通过题目数");
     expect(page.textContent).toContain("复审效率");
     expect(page.textContent).not.toContain("标注样本数");

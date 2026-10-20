@@ -7,6 +7,11 @@ html {
 .font-xs {
   font-size: 0.12rem;
 }
+
+/* 紧凑刻度尺数字使用10px，避免与相邻帧刻度重叠。 */
+.font-xxs {
+  font-size: 0.1rem;
+}
 .font-sm {
   font-size: 0.13rem;
 }

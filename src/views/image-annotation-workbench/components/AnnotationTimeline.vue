@@ -1,333 +1,296 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
 import {
-  CaretRightOutlined,
-  FastBackwardOutlined,
-  FastForwardOutlined,
-  NodeIndexOutlined,
-  PauseOutlined,
-  ReloadOutlined,
-  StepBackwardOutlined,
-  StepForwardOutlined,
-} from "@ant-design/icons-vue";
-
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
+import { useI18n } from "vue-i18n";
+import AnnotationTimelineControls from "./AnnotationTimelineControls.vue";
 import type { ImageAnnotationResult } from "../types";
 
 const props = withDefaults(
   defineProps<{
-    selectedResult?: ImageAnnotationResult;
     resultPanelOpen?: boolean;
     totalFrames?: number;
+    loadedFrames?: number[];
+    currentFrame?: number;
+    autoLoad?: boolean;
+    selectedResult?: ImageAnnotationResult;
+    keyframes?: number[];
+    interpolatedFrames?: number[];
+    canInterpolate?: boolean;
+    readonly?: boolean;
+    loading?: boolean;
+    loadFailed?: boolean;
+    overlay?: boolean;
+    isKeyframe?: boolean;
+    canToggleKeyframe?: boolean;
   }>(),
   {
-    selectedResult: undefined,
     resultPanelOpen: true,
     totalFrames: 16,
+    loadedFrames: () => [],
+    currentFrame: 1,
+    autoLoad: false,
+    selectedResult: undefined,
+    keyframes: () => [],
+    interpolatedFrames: () => [],
+    canInterpolate: false,
+    readonly: false,
+    loading: false,
+    loadFailed: false,
+    overlay: false,
+    isKeyframe: false,
+    canToggleKeyframe: false,
   },
 );
-
-const currentFrame = ref(1);
-const autoLoad = ref(true);
-const playing = ref(false);
+const emit = defineEmits<{
+  frameChange: [frame: number];
+  autoLoadChange: [enabled: boolean];
+  interpolate: [];
+  overlayChange: [enabled: boolean];
+  keyframeChange: [enabled: boolean];
+}>();
+const { t } = useI18n();
 const timelineZoom = ref(1);
-const loadedFrames = ref<number[]>([1]);
-const keyframeKeys = ref<string[]>([]);
-const insertedFrameKeys = ref<string[]>([]);
-const stackFrames = ref(false);
-let playTimer: number | undefined;
+const trackScroll = ref<HTMLElement>();
+const trackArea = ref<HTMLElement>();
+const viewportWidth = ref(400);
+const dragging = ref(false);
+let resizeObserver: ResizeObserver | undefined;
 
-const frames = computed(() =>
-  Array.from({ length: props.totalFrames }, (_, index) => index + 1),
-);
+// 刻度尺可延展到20或可视区边缘，灰格数量始终严格取样本总帧数。
+const frameCount = computed(() => Math.max(0, Math.floor(props.totalFrames)));
 const frameWidth = computed(() => 20 * timelineZoom.value);
-const trackAreaStyle = computed(() => ({
-  "--atl-frame-count": String(props.totalFrames),
-  "--atl-frame-width": `${frameWidth.value}px`,
-  width: `${props.totalFrames * frameWidth.value}px`,
-}));
-const trackLabel = computed(() => {
-  const result = props.selectedResult;
-  return result ? `${result.label}${result.order}` : "请选择一个对象";
-});
-const selectedFrameKey = computed(() =>
+const rulerCount = computed(() =>
+  Math.max(
+    20,
+    frameCount.value,
+    Math.ceil(viewportWidth.value / frameWidth.value),
+  ),
+);
+const loadedSet = computed(() => new Set(props.loadedFrames));
+const keyframeSet = computed(() => new Set(props.keyframes));
+const interpolatedSet = computed(() => new Set(props.interpolatedFrames));
+const current = computed(() =>
+  Math.max(1, Math.min(frameCount.value, props.currentFrame)),
+);
+const objectName = computed(() =>
   props.selectedResult
-    ? `${props.selectedResult.id}:${currentFrame.value}`
-    : undefined,
-);
-const currentFrameIsKeyframe = computed(() =>
-  selectedFrameKey.value
-    ? keyframeKeys.value.includes(selectedFrameKey.value)
-    : false,
-);
-const currentFrameIsInserted = computed(() =>
-  selectedFrameKey.value
-    ? insertedFrameKeys.value.includes(selectedFrameKey.value)
-    : false,
+    ? (props.selectedResult.labelName ??
+      props.selectedResult.label + props.selectedResult.order)
+    : t("imageAnnotationTimeline.noObject"),
 );
 
-/** 生成对象与帧的稳定组合键，用于区分不同对象的轨迹状态。 */
-function getFrameKey(frame: number): string | undefined {
-  return props.selectedResult
-    ? `${props.selectedResult.id}:${frame}`
-    : undefined;
-}
+/** 预先计算两行共用的帧状态，选帧不会替换资源加载颜色。 */
+const rulerFrames = computed(() =>
+  Array.from({ length: rulerCount.value }, (_, index) => {
+    const frame = index + 1;
+    return {
+      frame,
+      loaded: loadedSet.value.has(frame),
+      marked: frame === 1 || frame % 5 === 0,
+      major: frame % 5 === 0,
+      outside: frame > frameCount.value,
+      selected: frame === current.value,
+      keyframe: Boolean(props.selectedResult) && keyframeSet.value.has(frame),
+      interpolated:
+        Boolean(props.selectedResult) && interpolatedSet.value.has(frame),
+      label: t("imageAnnotationTimeline.frame", { frame }),
+      title:
+        t("imageAnnotationTimeline.frame", { frame }) +
+        " · " +
+        t(
+          loadedSet.value.has(frame)
+            ? "imageAnnotationTimeline.loaded"
+            : "imageAnnotationTimeline.unloaded",
+        ),
+    };
+  }),
+);
+const frames = computed(() => rulerFrames.value.slice(0, frameCount.value));
+// 空白刻度只填充视口，只有真实帧内容可撑宽滚动轨道。
+const trackAreaStyle = computed(() => ({
+  "--atl-frame-width": frameWidth.value + "px",
+  width: frameCount.value * frameWidth.value + "px",
+}));
+const playheadStyle = computed(() => ({
+  left: (current.value - 0.5) * frameWidth.value + "px",
+}));
 
-/** 判断帧是否已经在当前页面会话中加载。 */
-function isFrameLoaded(frame: number): boolean {
-  return loadedFrames.value.includes(frame);
-}
-
-/** 判断选中对象在目标帧是否被标记为关键帧。 */
-function isFrameKeyframe(frame: number): boolean {
-  const frameKey = getFrameKey(frame);
-  return frameKey ? keyframeKeys.value.includes(frameKey) : false;
-}
-
-/** 判断选中对象在目标帧是否由插帧操作生成。 */
-function isFrameInserted(frame: number): boolean {
-  const frameKey = getFrameKey(frame);
-  return frameKey ? insertedFrameKeys.value.includes(frameKey) : false;
-}
-
-/** 小帧格仅显示首帧和每五帧数字，避免 20px 宽度下文字重叠。 */
-function shouldShowFrameLabel(frame: number): boolean {
-  return frame === 1 || frame % 5 === 0;
-}
-
-/** 停止帧播放并释放定时器，避免组件卸载后继续写入状态。 */
-function stopPlaying(): void {
-  playing.value = false;
-  if (playTimer !== undefined) window.clearInterval(playTimer);
-  playTimer = undefined;
-}
-
-/** 将目标帧限制在时间轴范围内，所有帧切换入口统一复用。 */
+/** 只发出有效帧号，由父级负责切换画布和异步资源加载。 */
 function moveToFrame(frame: number): void {
-  const nextFrame = Math.min(props.totalFrames, Math.max(1, frame));
-  currentFrame.value = nextFrame;
-  if (!loadedFrames.value.includes(nextFrame)) {
-    loadedFrames.value = [...loadedFrames.value, nextFrame];
+  if (!frameCount.value) return;
+  emit("frameChange", Math.max(1, Math.min(frameCount.value, frame)));
+}
+
+/** 资源与游标由父级管理，自动加载开关不直接涂改已加载范围。 */
+function handleAutoLoad(value: boolean | string | number): void {
+  emit("autoLoadChange", Boolean(value));
+}
+
+/** 切帧和缩放后保持当前帧可见，不重置用户的有效滚动位置。 */
+async function keepCurrentVisible(): Promise<void> {
+  await nextTick();
+  const viewport = trackScroll.value;
+  if (!viewport || !frameCount.value) return;
+  const left = (current.value - 1) * frameWidth.value;
+  const right = left + frameWidth.value;
+  if (left < viewport.scrollLeft) viewport.scrollLeft = left;
+  else if (right > viewport.scrollLeft + viewport.clientWidth) {
+    viewport.scrollLeft = Math.max(0, right - viewport.clientWidth);
   }
 }
+watch([current, frameWidth, frameCount], keepCurrentVisible);
 
-/** 根据播放状态启动或暂停连续帧切换，播放到末帧后自动停止。 */
-function togglePlaying(): void {
-  if (playing.value) {
-    stopPlaying();
-    return;
-  }
-  if (currentFrame.value >= props.totalFrames) moveToFrame(1);
-  playing.value = true;
-  playTimer = window.setInterval(() => {
-    if (currentFrame.value >= props.totalFrames) {
-      stopPlaying();
-      return;
-    }
-    moveToFrame(currentFrame.value + 1);
-  }, 700);
-}
-
-/** 从首帧开始重新播放，行为与点云设计器的重播入口一致。 */
-function replay(): void {
-  stopPlaying();
-  moveToFrame(1);
-  togglePlaying();
-}
-
-/** 切换当前对象在当前帧的关键帧标记，仅维护原型页面内状态。 */
-function toggleKeyframe(): void {
-  const frameKey = selectedFrameKey.value;
-  if (!frameKey) return;
-  keyframeKeys.value = currentFrameIsKeyframe.value
-    ? keyframeKeys.value.filter((key) => key !== frameKey)
-    : [...keyframeKeys.value, frameKey];
-}
-
-/** 记录当前对象的插帧操作，重复点击保持该帧为已插帧状态。 */
-function insertCurrentFrame(): void {
-  const frameKey = selectedFrameKey.value;
-  if (!frameKey || currentFrameIsInserted.value) return;
-  insertedFrameKeys.value = [...insertedFrameKeys.value, frameKey];
-}
-
-/** 切换叠帧查看状态；原型阶段不改变画布数据。 */
-function toggleStackFrames(): void {
-  stackFrames.value = !stackFrames.value;
-}
-
-/** 在时间轴上滚动滚轮调整横向刻度密度，不传递到页面滚动。 */
+/** 滚轮纵向缩放保持20px最小帧宽，横向滚动继续使用浏览器行为。 */
 function handleTimelineWheel(event: WheelEvent): void {
-  const step = event.deltaY < 0 ? 0.1 : -0.1;
+  if (!event.deltaY || event.shiftKey) return;
+  event.preventDefault();
   timelineZoom.value = Math.min(
     2.5,
-    // 每帧默认宽度为 20px，缩小时不允许低于该最小宽度。
-    Math.max(1, Number((timelineZoom.value + step).toFixed(2))),
+    Math.max(
+      1,
+      Number((timelineZoom.value + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)),
+    ),
   );
 }
 
-watch(
-  () => props.totalFrames,
-  () => {
-    loadedFrames.value = loadedFrames.value.filter(
-      (frame) => frame <= props.totalFrames,
-    );
-    moveToFrame(currentFrame.value);
-  },
-);
-watch(currentFrame, (frame) => moveToFrame(frame));
-onBeforeUnmount(stopPlaying);
+/** 轨道整体坐标不会受点击的子元素或已滚动距离影响。 */
+function selectAtPointer(event: PointerEvent): void {
+  if (!trackArea.value) return;
+  const offset = event.clientX - trackArea.value.getBoundingClientRect().left;
+  moveToFrame(Math.floor(offset / frameWidth.value) + 1);
+}
+
+/** 两行都支持拖动，空白扩展刻度不允许直接选择不存在的帧。 */
+function handlePointerDown(event: PointerEvent): void {
+  if (event.button !== 0 || !frameCount.value || !trackArea.value) return;
+  const offset = event.clientX - trackArea.value.getBoundingClientRect().left;
+  if (offset < 0 || offset >= frameCount.value * frameWidth.value) return;
+  dragging.value = true;
+  trackArea.value.setPointerCapture(event.pointerId);
+  selectAtPointer(event);
+}
+
+/** 连续拖动时按完整帧定位；越界夹在首帧与末帧。 */
+function handlePointerMove(event: PointerEvent): void {
+  if (dragging.value) selectAtPointer(event);
+}
+
+/** 取消、释放或丢失捕获时停止连续切帧。 */
+function handlePointerEnd(): void {
+  dragging.value = false;
+}
+
+onMounted(() => {
+  // 右侧面板开关会改变可视宽度，观察容器而非仅监听窗口变化。
+  if (typeof ResizeObserver !== "undefined" && trackScroll.value) {
+    resizeObserver = new ResizeObserver(([entry]) => {
+      viewportWidth.value = entry.contentRect.width;
+    });
+    resizeObserver.observe(trackScroll.value);
+  }
+});
+onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
 
 <template>
   <section
     class="annotation-timeline"
     :class="{ 'annotation-timeline--panel-open': resultPanelOpen }"
-    aria-label="2D 标注时间轴"
+    :aria-label="t('imageAnnotationTimeline.ariaLabel')"
   >
-    <div class="atl-toolbar">
-      <strong class="atl-title font-md">时间轴</strong>
-      <div class="atl-navigation" aria-label="帧播放控制">
-        <a-button
-          size="small"
-          title="首帧"
-          :disabled="currentFrame === 1 || playing"
-          @click="moveToFrame(1)"
-        >
-          <FastBackwardOutlined />
-        </a-button>
-        <a-button size="small" title="重播" @click="replay">
-          <ReloadOutlined />
-        </a-button>
-        <a-button
-          size="small"
-          title="上一帧"
-          :disabled="currentFrame === 1 || playing"
-          @click="moveToFrame(currentFrame - 1)"
-        >
-          <StepBackwardOutlined />
-        </a-button>
-        <a-input-number
-          v-model:value="currentFrame"
-          class="atl-frame-input"
-          size="small"
-          :min="1"
-          :max="totalFrames"
-          :precision="0"
-          :disabled="playing"
-        />
-        <span class="atl-frame-total">/ {{ totalFrames }}</span>
-        <a-button
-          size="small"
-          title="下一帧"
-          :disabled="currentFrame === totalFrames || playing"
-          @click="moveToFrame(currentFrame + 1)"
-        >
-          <StepForwardOutlined />
-        </a-button>
-        <a-button
-          size="small"
-          :title="playing ? '暂停' : '播放'"
-          class="atl-play-button"
-          :aria-pressed="playing"
-          @click="togglePlaying"
-        >
-          <PauseOutlined v-if="playing" />
-          <CaretRightOutlined v-else />
-        </a-button>
-        <a-button
-          size="small"
-          title="末帧"
-          :disabled="currentFrame === totalFrames || playing"
-          @click="moveToFrame(totalFrames)"
-        >
-          <FastForwardOutlined />
-        </a-button>
-      </div>
-      <div class="atl-actions" aria-label="帧编辑控制">
-        <a-button
-          size="small"
-          :disabled="!selectedResult"
-          :class="{ 'atl-action--active': currentFrameIsKeyframe }"
-          :aria-pressed="currentFrameIsKeyframe"
-          @click="toggleKeyframe"
-        >
-          <span>关键帧</span>
-        </a-button>
-        <a-button
-          size="small"
-          :disabled="!selectedResult"
-          :class="{ 'atl-action--active': currentFrameIsInserted }"
-          :aria-pressed="currentFrameIsInserted"
-          @click="insertCurrentFrame"
-        >
-          <span>插帧</span>
-        </a-button>
-        <a-button
-          size="small"
-          :class="{ 'atl-action--active': stackFrames }"
-          :aria-pressed="stackFrames"
-          @click="toggleStackFrames"
-        >
-          <span>叠帧</span>
-        </a-button>
-      </div>
-    </div>
-
+    <header class="atl-toolbar">
+      <strong class="atl-title font-base">{{
+        t("imageAnnotationTimeline.title")
+      }}</strong>
+      <AnnotationTimelineControls
+        :current-frame="current"
+        :total-frames="frameCount"
+        :loading="loading"
+        :load-failed="loadFailed"
+        :can-interpolate="canInterpolate"
+        :readonly="readonly"
+        :overlay="overlay"
+        :keyframe="isKeyframe"
+        :can-toggle-keyframe="canToggleKeyframe"
+        @frame-change="moveToFrame"
+        @interpolate="emit('interpolate')"
+        @overlay-change="emit('overlayChange', $event)"
+        @keyframe-change="emit('keyframeChange', $event)"
+      />
+    </header>
     <div class="atl-body">
-      <div class="atl-labels">
+      <div class="atl-labels font-xs">
         <label class="atl-auto-load">
-          <span>自动加载</span>
-          <a-switch v-model:checked="autoLoad" size="small" />
+          <span>{{ t("imageAnnotationTimeline.autoLoad") }}</span>
+          <a-switch
+            size="small"
+            :checked="autoLoad"
+            :aria-label="t('imageAnnotationTimeline.autoLoad')"
+            @change="handleAutoLoad"
+          />
         </label>
-        <span
-          class="atl-object-label"
-          :class="{ 'atl-object-label--empty': !selectedResult }"
-        >
-          <NodeIndexOutlined v-if="selectedResult" />{{ trackLabel }}
-        </span>
+        <span class="atl-object-label" :title="objectName">{{
+          objectName
+        }}</span>
       </div>
-      <div class="atl-track-scroll" @wheel.prevent="handleTimelineWheel">
-        <div class="atl-track-area" :style="trackAreaStyle">
+      <div
+        ref="trackScroll"
+        class="atl-track-scroll"
+        @wheel="handleTimelineWheel"
+      >
+        <div
+          ref="trackArea"
+          class="atl-track-area"
+          :style="trackAreaStyle"
+          @pointerdown="handlePointerDown"
+          @pointermove="handlePointerMove"
+          @pointerup="handlePointerEnd"
+          @pointercancel="handlePointerEnd"
+          @lostpointercapture="handlePointerEnd"
+        >
           <div class="atl-ruler">
             <button
-              v-for="frame in frames"
-              :key="frame"
+              v-for="item in rulerFrames"
+              :key="item.frame"
               type="button"
+              class="atl-frame font-xxs"
               :class="{
-                'atl-frame--active': frame === currentFrame,
-                'atl-frame--loaded': isFrameLoaded(frame),
-                'atl-frame--keyframe': isFrameKeyframe(frame),
+                'atl-frame--loaded': item.loaded,
+                'atl-frame--major': item.major,
               }"
-              :aria-label="`第 ${frame} 帧`"
-              @click="moveToFrame(frame)"
+              :disabled="item.outside"
+              :data-loaded="item.loaded"
+              :aria-label="item.label"
+              :aria-current="
+                item.selected && !item.outside ? 'step' : undefined
+              "
+              :title="item.title"
+              @click="moveToFrame(item.frame)"
             >
-              <span v-if="shouldShowFrameLabel(frame)">{{ frame }}</span>
-              <i v-if="isFrameKeyframe(frame)" class="atl-keyframe-dot" />
+              <span v-if="item.marked">{{ item.frame }}</span>
             </button>
           </div>
-          <div class="atl-object-track">
-            <span
-              class="atl-progress-line"
-              :style="{ width: `${(currentFrame / totalFrames) * 100}%` }"
-            />
+          <div class="atl-frame-grid">
             <button
-              v-for="frame in frames"
-              :key="`track-${frame}`"
+              v-for="item in frames"
+              :key="item.frame"
               type="button"
+              class="atl-frame-cell"
               :class="{
-                'atl-track-cell--active': frame === currentFrame,
-                'atl-track-cell--loaded': isFrameLoaded(frame),
-                'atl-track-cell--keyframe': isFrameKeyframe(frame),
-                'atl-track-cell--inserted': isFrameInserted(frame),
+                'atl-frame-cell--keyframe': item.keyframe,
+                'atl-frame-cell--interpolated': item.interpolated,
               }"
-              :aria-label="`切换到第 ${frame} 帧`"
-              @click="moveToFrame(frame)"
+              :aria-label="item.label"
+              @click="moveToFrame(item.frame)"
             />
           </div>
-          <span
-            class="atl-playhead"
-            :style="{ left: `${((currentFrame - 0.5) / totalFrames) * 100}%` }"
-          />
+          <span v-if="frameCount" class="atl-playhead" :style="playheadStyle" />
         </div>
       </div>
     </div>
@@ -336,18 +299,25 @@ onBeforeUnmount(stopPlaying);
 
 <style scoped lang="less">
 .annotation-timeline {
+  --atl-panel: #0d1829;
+  --atl-text: #dbe7f6;
+  --atl-gray: #434a55;
+  --atl-grid-border: #0d1829;
+  --atl-ruler: #111e31;
+  --atl-loaded: #455366;
+  --atl-pointer: #fff;
   box-sizing: border-box;
   display: flex;
-  min-height: 126px;
-  flex: 0 0 126px;
+  height: 106px;
+  min-height: 106px;
+  flex: 0 0 106px;
   flex-direction: column;
   margin-right: 58px;
   overflow: hidden;
-  border: 1px solid #20314a;
   border-radius: 8px;
-  background: #0d1829;
-  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
-  color: #b9c9da;
+  background: var(--atl-panel);
+  color: var(--atl-text);
+  box-shadow: 0 3px 12px rgb(31 35 41 / 6%);
   transition: margin-right 0.2s ease;
 }
 .annotation-timeline--panel-open {
@@ -355,234 +325,142 @@ onBeforeUnmount(stopPlaying);
 }
 .atl-toolbar {
   display: grid;
-  min-height: 46px;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(72px, 1fr) minmax(0, max-content) minmax(0, 1fr);
+  height: 36px;
+  flex: 0 0 36px;
   align-items: center;
-  gap: 12px;
   padding: 0 12px;
-  border-bottom: 1px solid #20314a;
-}
-.atl-title,
-.atl-auto-load,
-.atl-navigation,
-.atl-actions {
-  display: flex;
-  align-items: center;
 }
 .atl-title {
-  color: #dbe7f6;
-}
-.atl-labels .atl-auto-load {
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 8px;
-  font-size: 12px;
-}
-.atl-navigation {
-  gap: 5px;
-}
-.atl-actions {
-  justify-content: flex-start;
-  gap: 6px;
-}
-.atl-actions :deep(.ant-btn) {
-  min-width: 54px;
-  padding: 0 8px;
-  border-color: #30445f;
-  background: #121f32;
-  color: #b9c9da;
-}
-.atl-actions :deep(.ant-btn:hover:not(:disabled)) {
-  border-color: #4c9aff;
-  color: #7db5ff;
-}
-.atl-actions :deep(.ant-btn:disabled) {
-  color: #50637a;
-}
-.atl-actions :deep(.atl-action--active) {
-  border-color: #4c9aff;
-  background: rgb(76 154 255 / 16%);
-  color: #7db5ff;
-}
-.atl-navigation :deep(.ant-btn) {
-  width: 28px;
-  padding: 0;
-  border-color: #30445f;
-  background: #121f32;
-  color: #b9c9da;
-}
-.atl-navigation :deep(.ant-btn:hover:not(:disabled)) {
-  border-color: #4c9aff;
-  color: #7db5ff;
-}
-.atl-navigation :deep(.ant-btn:disabled) {
-  color: #50637a;
-}
-.atl-play-button {
-  color: #4c9aff !important;
-}
-.atl-frame-input {
-  width: 62px;
-  border-color: #30445f;
-  background: #121f32;
-}
-.atl-frame-input :deep(.ant-input-number-input) {
-  height: 26px;
-  color: #dbe7f6;
-  text-align: center;
-}
-.atl-frame-total {
-  min-width: 30px;
-  color: #7f93ac;
-  font-size: 12px;
+  color: var(--atl-text);
 }
 .atl-body {
   display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
   min-height: 0;
   flex: 1;
-  grid-template-columns: 112px minmax(0, 1fr);
 }
 .atl-labels {
   display: grid;
-  grid-template-rows: 35px 35px;
-  border-right: 1px solid #20314a;
-}
-.atl-labels > label,
-.atl-labels > span {
-  display: flex;
+  grid-template-rows: 34px 34px;
+  row-gap: 2px;
   min-width: 0;
+}
+.atl-auto-load {
+  display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 8px;
+  background: var(--atl-ruler);
+}
+.atl-object-label {
   overflow: hidden;
-  padding: 0 12px;
+  padding: 0 8px;
+  line-height: 34px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.atl-labels > label {
-  background: #111e31;
-  color: #dbe7f6;
-  font-size: 12px;
-}
-.atl-labels > span {
-  color: #91a5bd;
-  font-size: 12px;
-}
-.atl-labels .atl-object-label--empty {
-  justify-content: flex-start;
-  padding: 0 8px;
 }
 .atl-track-scroll {
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-color: #53667e transparent;
   scrollbar-width: thin;
 }
 .atl-track-area {
   position: relative;
-  height: 100%;
+  min-width: 100%;
+  overflow: hidden;
+  background: var(--atl-grid-border);
+  user-select: none;
+  touch-action: pan-y;
 }
 .atl-ruler,
-.atl-object-track {
-  display: grid;
-  grid-template-columns: repeat(var(--atl-frame-count), var(--atl-frame-width));
+.atl-frame-grid {
+  display: flex;
+  height: 34px;
 }
-.atl-ruler {
-  height: 35px;
-  background: #fff;
-}
-.atl-ruler button {
+.atl-frame,
+.atl-frame-cell {
   position: relative;
+  flex: 0 0 var(--atl-frame-width);
+  width: var(--atl-frame-width);
+  padding: 0;
   border: 0;
-  border-left: 1px solid #263750;
-  background: transparent;
-  color: #52606d;
   cursor: pointer;
-  font-size: 10px;
 }
-.atl-ruler button::after {
+.atl-frame {
+  padding-bottom: 3px;
+  background: var(--atl-ruler);
+  color: var(--atl-text);
+}
+.atl-frame:disabled {
+  cursor: default;
+}
+.atl-frame--loaded {
+  background: var(--atl-loaded);
+}
+.atl-frame::after {
   position: absolute;
   bottom: 0;
   left: 50%;
   width: 1px;
-  height: 6px;
-  background: #53667e;
+  height: 4px;
+  background: var(--atl-text);
+  opacity: 0.55;
   content: "";
 }
-.atl-ruler .atl-frame--active {
-  background: rgb(76 154 255 / 25%);
-  color: #fff;
+.atl-frame--major::after {
+  height: 9px;
 }
-.atl-ruler .atl-frame--loaded:not(.atl-frame--active) {
-  background: #d9d9d9;
-  color: #344054;
+.atl-frame-grid {
+  gap: 0;
+  margin-top: 2px;
 }
-.atl-keyframe-dot {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  z-index: 4;
-  width: 6px;
-  height: 6px;
-  border: 1px solid #4c9aff;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
-  transform: translateX(-50%);
-}
-.atl-object-track {
-  position: relative;
-  height: 35px;
-  background: #0f1a2a;
-}
-.atl-object-track button {
-  z-index: 2;
-  border: 0;
-  border-left: 1px solid #20314a;
+.atl-frame-cell {
   box-sizing: border-box;
-  background: #1b2431;
-  cursor: pointer;
+  border: 1px solid var(--atl-grid-border);
+  background: var(--atl-gray);
 }
-.atl-object-track .atl-track-cell--active {
-  box-shadow: inset 0 0 0 1px #7db5ff;
+.atl-frame-cell--keyframe {
+  background: var(--dm-primary);
 }
-.atl-object-track .atl-track-cell--loaded {
-  background: #303846;
+.atl-frame-cell--interpolated {
+  background: var(--atl-gray);
 }
-.atl-object-track .atl-track-cell--keyframe {
-  background: #1677ff;
-}
-.atl-object-track .atl-track-cell--inserted:not(.atl-track-cell--keyframe) {
-  border: 1px dashed #4c9aff;
-  background: transparent;
-}
-.atl-progress-line {
+/* 保留与实心格一致的外侧分隔，虚线只描绘同一块内部矩形。 */
+.atl-frame-cell--interpolated::before {
   position: absolute;
-  z-index: 1;
-  top: 16px;
-  left: 0;
-  height: 3px;
-  background: rgb(76 154 255 / 45%);
+  inset: 0;
+  box-sizing: border-box;
+  border: 1px dashed var(--dm-primary);
+  content: "";
   pointer-events: none;
+}
+.atl-frame:focus-visible,
+.atl-frame-cell:focus-visible {
+  z-index: 2;
+  outline: 1px solid var(--dm-primary);
+  outline-offset: -1px;
 }
 .atl-playhead {
   position: absolute;
   z-index: 3;
-  top: 0;
+  top: 7px;
   bottom: 0;
-  width: 2px;
-  background: #1677ff;
-  box-shadow: 0 0 7px rgb(22 119 255 / 45%);
+  width: 1px;
+  background: var(--atl-pointer);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 .atl-playhead::before {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 9px;
-  height: 7px;
-  border-radius: 2px 2px 5px 5px;
-  background: #1677ff;
+  width: 15px;
+  height: 21px;
+  background: var(--atl-pointer);
+  clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
   content: "";
   transform: translateX(-50%);
 }

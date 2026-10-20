@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useAnnotationTransform } from "../useAnnotationTransform";
+import { annotationCenter } from "../sequence";
 import type {
+  AnnotationMotionPath,
+  ImageAnnotationGeometry,
   ImageAnnotationPoint,
   ImageAnnotationResult,
   ImageAnnotationTool,
@@ -12,13 +17,38 @@ const props = defineProps<{
   results: ImageAnnotationResult[];
   selectedResultId?: string;
   resultPanelOpen?: boolean;
+  frame?: number;
+  sceneOffset?: number;
+  loading?: boolean;
+  loadFailed?: boolean;
+  ghostResults?: ImageAnnotationResult[];
+  nextGhostResults?: ImageAnnotationResult[];
+  motionPaths?: AnnotationMotionPath[];
+  readonly?: boolean;
 }>();
 const emit = defineEmits<{
   create: [result: Omit<ImageAnnotationResult, "id" | "order">];
   select: [resultId: string];
   toolDrop: [tool: ImageAnnotationTool];
+  retry: [];
+  transform: [resultId: string, geometry: ImageAnnotationGeometry];
 }>();
+const { t } = useI18n();
+const frameSceneStyle = computed(() => ({
+  "--ac-frame-offset": `${props.sceneOffset ?? 0}%`,
+}));
 const imageViewport = ref<HTMLElement>();
+const {
+  results: transformedResults,
+  selectedRectangle,
+  handles: resizeHandles,
+  edges: resizeEdges,
+  active: transforming,
+  start: startTransform,
+  move: moveTransform,
+  finish: finishTransform,
+  cancel: cancelTransform,
+} = useAnnotationTransform(props, imageViewport, handleTransformCommit);
 const drawingStart = ref<ImageAnnotationPoint>();
 const draft = ref<Rect>();
 const polygonPoints = ref<ImageAnnotationPoint[]>([]);
@@ -38,7 +68,55 @@ const panStart = ref<{
 }>();
 const isPanning = ref(false);
 const visibleResults = computed(() =>
-  props.results.filter((item) => item.visible && !item.isGlobalTag),
+  transformedResults.value.filter((item) => item.visible && !item.isGlobalTag),
+);
+// 叠帧只进入SVG展示层，点击目标仍只来自当前帧的visibleResults。
+const geometryResults = computed(() => [
+  ...(props.ghostResults ?? [])
+    .filter((result) => result.visible && !result.isGlobalTag)
+    .map((result) => ({
+      result,
+      ghost: true,
+      key: "ghost-previous-" + result.id,
+    })),
+  ...(props.nextGhostResults ?? [])
+    .filter((result) => result.visible && !result.isGlobalTag)
+    .map((result) => ({ result, ghost: true, key: "ghost-next-" + result.id })),
+  ...visibleResults.value.map((result) => ({
+    result,
+    ghost: false,
+    key: result.id,
+  })),
+]);
+// 拖拽预览时同步当前帧中心，其他帧轨迹仍来自已提交的跨帧标注。
+const motionPathPoints = computed(() =>
+  (props.motionPaths ?? []).map((path) => {
+    const current = visibleResults.value.find(
+      (result) => result.id === path.id,
+    );
+    const points = path.points.map((point) =>
+      current && point.frame === props.frame
+        ? { ...point, ...annotationCenter(current) }
+        : point,
+    );
+    return {
+      id: path.id,
+      points: svgPoints(points),
+      markers: points.map((point) => ({
+        key: `${path.id}-${point.frame}`,
+        current: Boolean(current && point.frame === props.frame),
+        style: {
+          left: `${point.x}%`,
+          top: `${point.y}%`,
+          transform: `translate(-50%, -50%) scale(${1 / zoom.value})`,
+        },
+      })),
+    };
+  }),
+);
+// 独立于SVG的非等比视口渲染圆点，保持正圆及固定屏幕尺寸。
+const motionMarkers = computed(() =>
+  motionPathPoints.value.flatMap((path) => path.markers),
 );
 const zoomLabel = computed(() => `${Math.round(zoom.value * 100)}%`);
 const imageTransform = computed(
@@ -51,6 +129,14 @@ const previewPolygon = computed(() =>
 const previewSkeleton = computed(() =>
   svgPoints(addCursor(skeletonPoints.value)),
 );
+
+/** 只在拖拽结束后交给页面写入当前帧几何及一次撤回快照。 */
+function handleTransformCommit(
+  id: string,
+  geometry: ImageAnnotationGeometry,
+): void {
+  emit("transform", id, geometry);
+}
 
 /** 将屏幕坐标映射为当前变换后底图的百分比坐标。 */
 function position(event: PointerEvent): ImageAnnotationPoint {
@@ -142,6 +228,7 @@ function handleLabelChange(value: string): void {
 
 /** 通过顶部按钮调整缩放比例，并保持与滚轮相同的边界。 */
 function changeZoom(step: number): void {
+  if (transforming.value) return;
   zoom.value = Math.min(3, Math.max(0.5, zoom.value + step));
 }
 /** 判断当前点击是否靠近首顶点，以提供单击闭合多边形。 */
@@ -193,6 +280,8 @@ function createCuboid(point: ImageAnnotationPoint): void {
 }
 /** 分派当前工具的单击、拖拽起点或立体框确认操作。 */
 function handlePointerDown(event: PointerEvent): void {
+  // 帧资源未准备好时禁止在前一帧场景或空场景上创建几何。
+  if (props.loading || props.loadFailed) return;
   if (event.button !== 0) return;
   if (!props.tool || props.tool === "move") {
     panStart.value = {
@@ -205,6 +294,7 @@ function handlePointerDown(event: PointerEvent): void {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     return;
   }
+  if (props.readonly) return;
   if (!isOnImage(event)) return;
   const point = position(event);
   if (props.tool === "point") {
@@ -243,6 +333,10 @@ function handlePointerDown(event: PointerEvent): void {
 }
 /** 处理平移、拖拽草稿、立体框深度和折线预览。 */
 function handlePointerMove(event: PointerEvent): void {
+  if (transforming.value) {
+    moveTransform(event);
+    return;
+  }
   const point = position(event);
   if (panStart.value) {
     panOffset.value = {
@@ -263,7 +357,11 @@ function handlePointerMove(event: PointerEvent): void {
   if (drawingStart.value) draft.value = rect(drawingStart.value, point);
 }
 /** 在线段、矩形或立体框工具释放时确认当前拖拽阶段。 */
-function handlePointerUp(): void {
+function handlePointerUp(event: PointerEvent): void {
+  if (transforming.value) {
+    finishTransform(event);
+    return;
+  }
   panStart.value = undefined;
   isPanning.value = false;
   const next = draft.value;
@@ -293,6 +391,7 @@ function handlePointerUp(): void {
 }
 /** 滚轮缩放范围限制为 50% 至 300%。 */
 function handleWheel(event: WheelEvent): void {
+  if (transforming.value) return;
   zoom.value = Math.min(3, Math.max(0.5, zoom.value - event.deltaY * 0.001));
 }
 /** 将拖入的工具类型交由父级更新为当前活动工具。 */
@@ -318,19 +417,40 @@ function handleToolDragOver(event: DragEvent): void {
   if (event.dataTransfer?.types.includes("application/x-image-tool"))
     event.preventDefault();
 }
-/** Esc 仅取消未确认的多点或立体框草稿，不影响已创建对象。 */
-function handleKeyDown(event: KeyboardEvent): void {
-  if (event.key !== "Escape") return;
+/** 切帧清理未完成的绘制，保留用户的缩放、平移和工具配置。 */
+function resetFrameDraft(): void {
+  cancelTransform();
+  drawingStart.value = undefined;
+  draft.value = undefined;
+  panStart.value = undefined;
+  isPanning.value = false;
   polygonPoints.value = [];
   skeletonPoints.value = [];
   cursorPoint.value = undefined;
   cuboidFront.value = undefined;
   cuboidDepth.value = undefined;
 }
-/** 点击已有对象始终优先选择，移动工具仅在底图空白处触发平移。 */
-function handleResultPointerDown(event: PointerEvent, id: string): void {
+watch(() => props.frame, resetFrameDraft);
+
+/** Esc 取消当前草稿，不影响已创建对象或视口变换。 */
+function handleKeyDown(event: KeyboardEvent): void {
+  if (event.key === "Escape") resetFrameDraft();
+}
+/** 点击对象先选择；移动工具从内部开始对象拖拽，空白处才平移底图。 */
+function handleResultPointerDown(
+  event: PointerEvent,
+  result: ImageAnnotationResult,
+): void {
   event.stopPropagation();
-  emit("select", id);
+  if (
+    event.button !== 0 ||
+    event.isPrimary === false ||
+    props.loading ||
+    props.loadFailed
+  )
+    return;
+  emit("select", result.id);
+  startTransform(event, result);
 }
 </script>
 
@@ -385,6 +505,8 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
     </div>
     <div
       class="ac-stage"
+      :aria-busy="loading"
+      :data-frame="frame"
       :class="{
         'ac-stage--pan-ready': !tool || tool === 'move',
         'ac-stage--panning': isPanning,
@@ -392,17 +514,19 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
       @pointerdown="handlePointerDown"
       @pointermove="handlePointerMove"
       @pointerup="handlePointerUp"
-      @pointercancel="handlePointerUp"
+      @pointercancel="resetFrameDraft"
+      @lostpointercapture="cancelTransform"
       @wheel.prevent="handleWheel"
       @dragover="handleToolDragOver"
       @drop="handleToolDrop"
     >
       <div
+        v-if="!loading && !loadFailed"
         ref="imageViewport"
         class="ac-image-viewport"
         :style="{ transform: imageTransform }"
       >
-        <div class="ac-scene" aria-hidden="true">
+        <div class="ac-scene" :style="frameSceneStyle" aria-hidden="true">
           <span class="ac-scene-road" /><span
             class="ac-scene-lane ac-scene-lane--one"
           /><span class="ac-scene-lane ac-scene-lane--two" /><span
@@ -417,7 +541,25 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          <template v-for="result in visibleResults" :key="result.id">
+          <polyline
+            v-for="path in motionPathPoints"
+            :key="`motion-${path.id}`"
+            :points="path.points"
+            class="ac-motion-path"
+          />
+          <g
+            v-for="{ result, ghost, key } in geometryResults"
+            :key="key"
+            :class="{ 'ac-geometry-ghost': ghost }"
+          >
+            <rect
+              v-if="ghost && (!result.shape || result.shape === 'rectangle')"
+              :x="result.x"
+              :y="result.y"
+              :width="result.width"
+              :height="result.height"
+              class="ac-geometry"
+            />
             <circle
               v-if="result.shape === 'point'"
               :cx="result.points?.[0]?.x"
@@ -461,7 +603,7 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
                 :y2="point.y + (result.depthOffset?.y ?? 0)"
               />
             </g>
-          </template>
+          </g>
           <polyline
             v-if="skeletonPoints.length"
             :points="previewSkeleton"
@@ -506,6 +648,14 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
             />
           </g>
         </svg>
+        <span
+          v-for="marker in motionMarkers"
+          :key="marker.key"
+          class="ac-motion-marker"
+          :class="{ 'ac-motion-marker--current': marker.current }"
+          :style="marker.style"
+          aria-hidden="true"
+        />
         <button
           v-for="result in visibleResults"
           :key="`target-${result.id}`"
@@ -514,6 +664,7 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
           :class="{
             'ac-result--selected': result.id === selectedResultId,
             'ac-result--ai': result.isAiSuggestion,
+            'ac-result--movable': tool === 'move' && !readonly,
             'ac-result--rectangle':
               !result.shape || result.shape === 'rectangle',
           }"
@@ -523,12 +674,44 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
             width: `${bounds(result).width}%`,
             height: `${bounds(result).height}%`,
           }"
-          @pointerdown="handleResultPointerDown($event, result.id)"
+          @pointerdown="handleResultPointerDown($event, result)"
         >
           <span v-if="!result.shape || result.shape === 'rectangle'">{{
             result.label
           }}</span>
         </button>
+        <div
+          v-if="selectedRectangle"
+          class="ac-transform-bounds"
+          :style="{
+            left: `${selectedRectangle.x}%`,
+            top: `${selectedRectangle.y}%`,
+            width: `${selectedRectangle.width}%`,
+            height: `${selectedRectangle.height}%`,
+            '--ac-handle-size': `${8 / zoom}px`,
+          }"
+        >
+          <span
+            v-for="edge in resizeEdges"
+            :key="`edge-${edge.mode}`"
+            class="ac-transform-edge"
+            :class="edge.className"
+            :title="t(`imageAnnotationCanvas.resize.${edge.mode}`)"
+            @pointerdown.stop="
+              startTransform($event, selectedRectangle, edge.mode)
+            "
+          />
+          <span
+            v-for="handle in resizeHandles"
+            :key="handle.mode"
+            class="ac-transform-handle"
+            :class="handle.className"
+            :title="t(`imageAnnotationCanvas.resize.${handle.mode}`)"
+            @pointerdown.stop="
+              startTransform($event, selectedRectangle, handle.mode)
+            "
+          />
+        </div>
         <span
           v-if="draft"
           class="ac-result ac-result--draft"
@@ -539,6 +722,18 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
             height: `${draft.height}%`,
           }"
         />
+      </div>
+      <div v-if="loading || loadFailed" class="ac-frame-state" role="status">
+        <span>{{
+          t(
+            loadFailed
+              ? "imageAnnotationTimeline.loadFailed"
+              : "imageAnnotationTimeline.loading",
+          )
+        }}</span>
+        <a-button v-if="loadFailed" size="small" @click.stop="emit('retry')">{{
+          t("imageAnnotationTimeline.retry")
+        }}</a-button>
       </div>
     </div>
   </section>
@@ -556,6 +751,48 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
   background: transparent;
   outline: 0;
   transition: margin-right 0.2s ease;
+}
+.ac-frame-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: inherit;
+  background: inherit;
+}
+.ac-geometry-ghost {
+  pointer-events: none;
+}
+/* 拖影只展示半透明轮廓，内部保持空心，避免遮挡底图。 */
+.ac-geometry-ghost .ac-geometry {
+  fill: none;
+  stroke: var(--dm-primary);
+  stroke-opacity: 0.6;
+  stroke-width: 2px;
+}
+.ac-motion-path {
+  fill: none;
+  stroke: var(--dm-primary);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.ac-motion-marker {
+  position: absolute;
+  z-index: 7;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dm-primary);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ac-motion-marker--current {
+  opacity: 1;
 }
 .annotation-canvas--panel-open {
   margin-right: 368px;
@@ -705,12 +942,12 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32);
 }
 .ac-scene-car--one {
-  top: 41%;
+  top: calc(41% + var(--ac-frame-offset, 0%));
   left: 25%;
   transform: rotate(-22deg);
 }
 .ac-scene-car--two {
-  top: 32%;
+  top: calc(32% - var(--ac-frame-offset, 0%));
   left: 65%;
   transform: rotate(20deg);
   background: #b9c7cd;
@@ -718,7 +955,7 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
 .ac-scene-person {
   position: absolute;
   z-index: 2;
-  top: 59%;
+  top: calc(59% + var(--ac-frame-offset, 0%));
   left: 78%;
   width: 2.5%;
   height: 7%;
@@ -774,6 +1011,81 @@ function handleResultPointerDown(event: PointerEvent, id: string): void {
 .ac-result--rectangle {
   border: 2px solid #00d2aa;
   background: rgba(0, 210, 170, 0.06);
+}
+.ac-result--movable {
+  cursor: move;
+}
+.ac-transform-bounds {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+}
+.ac-transform-handle,
+.ac-transform-edge {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+}
+.ac-transform-handle {
+  width: var(--ac-handle-size);
+  height: var(--ac-handle-size);
+  border: 1px solid var(--dm-primary);
+  background: var(--atl-panel, #fff);
+  transform: translate(-50%, -50%);
+}
+.ac-transform-edge {
+  transform: translate(-50%, -50%);
+}
+.ac-transform-edge.ac-transform-handle--n,
+.ac-transform-edge.ac-transform-handle--s {
+  width: 100%;
+  height: var(--ac-handle-size);
+}
+.ac-transform-edge.ac-transform-handle--e,
+.ac-transform-edge.ac-transform-handle--w {
+  width: var(--ac-handle-size);
+  height: 100%;
+}
+.ac-transform-handle--nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.ac-transform-handle--n {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.ac-transform-handle--ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.ac-transform-handle--e {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.ac-transform-handle--se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.ac-transform-handle--s {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.ac-transform-handle--sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.ac-transform-handle--w {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
 }
 .ac-result span {
   position: absolute;

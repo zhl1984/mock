@@ -70,6 +70,10 @@ const chartOption = computed<EChartsOption>(() => ({
 
 // 数据分布独立于任务数量，数量显示无分隔符整数，不参与总量或占比计算。
 const distribution = computed(() => getProjectDataDistribution(props.data));
+// 标题总数与进度条分母共用原始合计，避免重复累加未完成明细。
+const totalDisplay = computed(() =>
+  utils.formatDecimal(distribution.value.total, 0),
+);
 // 返修并入标注中，仅作展示汇总；未完成为三个阶段之和，不重复加入总量。
 const dataStages = computed(() => [
   { key: "pending", value: props.data.pending },
@@ -191,6 +195,7 @@ const completionPercent = computed(() =>
     <h2 id="project-data-statistics-title" class="pts-title font-md">
       {{ t("taskManagement.projectTasks.statistics.dataTotal") }}
     </h2>
+    <p class="pts-data-total font-xxxl">{{ totalDisplay }}</p>
     <dl class="pts-data-legend">
       <div
         v-for="segment in dataLegend"
@@ -321,12 +326,20 @@ const completionPercent = computed(() =>
   justify-content: space-between;
   gap: 16px;
   padding: 0;
-  margin: 70px 0 28px;
+  margin: 22px 0 28px;
+  /* 仅移动状态明细，保留总数与下方进度区域的布局位置。 */
+  transform: translateY(6px);
+}
+.pts-data-total {
+  margin: 8px 0 0;
+  color: var(--dm-text);
+  font-weight: 700;
+  line-height: 40px;
 }
 .pts-data-item {
   display: flex;
   flex: 0 0 auto;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 12px;
   min-width: 0;
 }

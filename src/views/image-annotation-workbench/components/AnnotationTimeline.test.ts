@@ -1,146 +1,192 @@
-import { createApp, nextTick } from "vue";
+import { createApp, h, nextTick, reactive } from "vue";
 import Antd from "ant-design-vue";
-import { afterEach, describe, expect, it } from "vitest";
-
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/locales";
 import AnnotationTimeline from "./AnnotationTimeline.vue";
 import type { ImageAnnotationResult } from "../types";
 
 const mountedApps: Array<() => void> = [];
-
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
+  vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
 
-const selectedResult: ImageAnnotationResult = {
-  id: "result-1",
-  label: "车辆",
-  order: 1,
-  x: 10,
-  y: 10,
-  width: 20,
-  height: 20,
-  visible: true,
-  isAiSuggestion: false,
-};
-
-/** 挂载带选中对象的时间轴，用于验证帧控制和缩放交互。 */
-function mountTimeline(): HTMLElement {
+/** 用受控父级模拟切帧，加载结果独立于点击和自动加载开关。 */
+function mountTimeline(totalFrames = 16, loadedFrames = [1]) {
+  const state = reactive({
+    totalFrames,
+    loadedFrames,
+    currentFrame: 1,
+    autoLoad: false,
+    selectedResult: undefined as ImageAnnotationResult | undefined,
+    keyframes: [] as number[],
+    interpolatedFrames: [] as number[],
+    canInterpolate: false,
+    readonly: false,
+  });
+  const interpolate = vi.fn();
+  const frameChange = vi.fn((frame: number) => {
+    state.currentFrame = frame;
+  });
   const container = document.createElement("div");
   document.body.append(container);
-  const app = createApp(AnnotationTimeline, { selectedResult });
-  app.use(Antd).mount(container);
+  const app = createApp({
+    setup: () => () =>
+      h(AnnotationTimeline, {
+        ...state,
+        onFrameChange: frameChange,
+        onAutoLoadChange: (enabled: boolean) => {
+          state.autoLoad = enabled;
+        },
+        onInterpolate: interpolate,
+      }),
+  });
+  app.use(i18n).use(Antd).mount(container);
   mountedApps.push(() => app.unmount());
-  return container;
+  return { container, state, interpolate, frameChange };
+}
+
+/** 通过无障碍状态获取当前帧，不依赖黑色游标的样式坐标。 */
+function currentFrame(container: HTMLElement) {
+  return container
+    .querySelector('[aria-current="step"]')
+    ?.getAttribute("aria-label");
 }
 
 describe("AnnotationTimeline", () => {
-  it("展示16帧并使用Ant Design按钮切换帧", async () => {
-    const container = mountTimeline();
-    expect(container.querySelectorAll(".atl-ruler button")).toHaveLength(16);
-    expect(container.textContent).toContain("车辆1");
-    expect(container.querySelectorAll(".atl-navigation .ant-btn")).toHaveLength(
-      6,
-    );
-
-    container.querySelector<HTMLElement>('[title="末帧"]')?.click();
-    await nextTick();
+  it("刻度延伸但状态格仅包含实际帧，自动加载默认关闭", () => {
+    const { container } = mountTimeline();
     expect(
-      container
-        .querySelector('[aria-label="第 16 帧"]')
-        ?.classList.contains("atl-frame--active"),
+      container.querySelectorAll(".atl-ruler button").length,
+    ).toBeGreaterThanOrEqual(20);
+    expect(container.querySelectorAll(".atl-frame-cell")).toHaveLength(16);
+    expect(container.querySelectorAll('[data-loaded="true"]')).toHaveLength(1);
+    expect(currentFrame(container)).toBe("第 1 帧");
+    expect(container.textContent).toContain("请选择一个对象");
+    expect(
+      container.querySelector('[role="switch"]')?.getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      container.querySelectorAll<HTMLButtonElement>(".atl-ruler button")[19]
+        .disabled,
     ).toBe(true);
   });
 
-  it("在时间轴上滚动滚轮可调整横向缩放比例", async () => {
-    const container = mountTimeline();
-    const scrollArea =
-      container.querySelector<HTMLElement>(".atl-track-scroll");
-    const track = container.querySelector<HTMLElement>(".atl-track-area");
-    expect(track?.style.width).toBe("320px");
-    expect(track?.style.getPropertyValue("--atl-frame-width")).toBe("20px");
-
-    scrollArea?.dispatchEvent(
-      new WheelEvent("wheel", {
-        bubbles: true,
-        cancelable: true,
-        deltaY: -100,
-      }),
-    );
+  it("上下两行均切帧，只有外部加载完成才改变加载状态", async () => {
+    const { container, state } = mountTimeline();
+    container
+      .querySelectorAll<HTMLButtonElement>(".atl-frame-cell")[15]
+      .click();
     await nextTick();
-
-    expect(track?.style.width).toBe("352px");
-    expect(track?.style.getPropertyValue("--atl-frame-width")).toBe("22px");
-
-    scrollArea?.dispatchEvent(
-      new WheelEvent("wheel", {
-        bubbles: true,
-        cancelable: true,
-        deltaY: 100,
-      }),
-    );
+    expect(currentFrame(container)).toBe("第 16 帧");
+    expect(container.querySelectorAll('[data-loaded="true"]')).toHaveLength(1);
+    state.loadedFrames = [1, 16];
     await nextTick();
-
-    expect(track?.style.width).toBe("320px");
-    expect(track?.style.getPropertyValue("--atl-frame-width")).toBe("20px");
+    expect(container.querySelectorAll('[data-loaded="true"]')).toHaveLength(2);
+    container
+      .querySelectorAll<HTMLButtonElement>(".atl-ruler button")[4]
+      .click();
+    await nextTick();
+    expect(currentFrame(container)).toBe("第 5 帧");
+    container.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await nextTick();
+    expect(state.autoLoad).toBe(true);
+    expect(container.querySelectorAll('[data-loaded="true"]')).toHaveLength(2);
   });
 
-  it("展示关键帧、插帧和叠帧按钮并维护页面内状态", async () => {
-    const container = mountTimeline();
-    const actionButtons = [
-      ...container.querySelectorAll<HTMLButtonElement>(".atl-actions .ant-btn"),
-    ];
-    expect(actionButtons.map((button) => button.textContent?.trim())).toEqual([
-      "关键帧",
-      "插帧",
-      "叠帧",
-    ]);
-
-    actionButtons[0]?.click();
-    actionButtons[1]?.click();
-    actionButtons[2]?.click();
+  it("展示选中对象关键帧及插帧，插帧入口受兼容性和质检模式约束", async () => {
+    const { container, state, interpolate } = mountTimeline();
+    state.selectedResult = {
+      id: "car",
+      label: "车辆",
+      labelName: "小轿车1",
+      order: 1,
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      visible: true,
+      isAiSuggestion: false,
+    };
+    state.keyframes = [3, 8];
+    state.interpolatedFrames = [4, 5, 6, 7];
     await nextTick();
-
+    expect(container.textContent).toContain("小轿车1");
     expect(
-      actionButtons.every(
-        (button) => button.getAttribute("aria-pressed") === "true",
-      ),
-    ).toBe(true);
+      container.querySelectorAll(".atl-frame-cell--keyframe"),
+    ).toHaveLength(2);
+    expect(
+      container.querySelectorAll(".atl-frame-cell--interpolated"),
+    ).toHaveLength(4);
+    const button =
+      container.querySelector<HTMLButtonElement>('[aria-label="插帧"]')!;
+    expect(button.disabled).toBe(true);
+    state.canInterpolate = true;
+    state.currentFrame = 12;
+    await nextTick();
+    expect(container.textContent).toContain("小轿车1");
+    container.querySelector<HTMLButtonElement>('[aria-label="插帧"]')!.click();
+    expect(interpolate).toHaveBeenCalledOnce();
+    state.readonly = true;
+    await nextTick();
+    expect(container.querySelector('[aria-label="插帧"]')).toBeNull();
   });
 
-  it("使用蓝白灰状态区分已加载、关键帧对象和插帧对象", async () => {
-    const container = mountTimeline();
-    const keyframeButton = container.querySelector<HTMLButtonElement>(
-      ".atl-actions .ant-btn:nth-child(1)",
+  it("两行拖动按完整帧定位，越界夹紧，取消后停止", async () => {
+    const { container } = mountTimeline();
+    const track = container.querySelector<HTMLElement>(".atl-track-area")!;
+    Object.defineProperty(track, "setPointerCapture", { value: vi.fn() });
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue({
+      left: 100,
+      right: 500,
+      top: 0,
+      bottom: 68,
+      width: 400,
+      height: 68,
+      x: 100,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    track.dispatchEvent(
+      new MouseEvent("pointerdown", { button: 0, clientX: 145, bubbles: true }),
     );
-    const insertButton = container.querySelector<HTMLButtonElement>(
-      ".atl-actions .ant-btn:nth-child(2)",
-    );
-
-    keyframeButton?.click();
-    container.querySelector<HTMLElement>('[aria-label="第 2 帧"]')?.click();
-    insertButton?.click();
     await nextTick();
+    expect(currentFrame(container)).toBe("第 3 帧");
+    track.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 1000, bubbles: true }),
+    );
+    await nextTick();
+    expect(currentFrame(container)).toBe("第 16 帧");
+    track.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 0, bubbles: true }),
+    );
+    await nextTick();
+    expect(currentFrame(container)).toBe("第 1 帧");
+    track.dispatchEvent(new Event("pointercancel"));
+    track.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 300, bubbles: true }),
+    );
+    await nextTick();
+    expect(currentFrame(container)).toBe("第 1 帧");
+  });
 
-    expect(
-      container
-        .querySelector('[aria-label="第 1 帧"]')
-        ?.classList.contains("atl-frame--keyframe"),
-    ).toBe(true);
-    expect(
-      container
-        .querySelector('[aria-label="切换到第 1 帧"]')
-        ?.classList.contains("atl-track-cell--keyframe"),
-    ).toBe(true);
-    expect(
-      container
-        .querySelector('[aria-label="切换到第 2 帧"]')
-        ?.classList.contains("atl-track-cell--inserted"),
-    ).toBe(true);
-    expect(
-      container
-        .querySelector('[aria-label="第 2 帧"]')
-        ?.classList.contains("atl-frame--loaded"),
-    ).toBe(true);
+  it("缩放不新增样本帧，空序列没有状态格和游标", async () => {
+    const { container, state, frameChange } = mountTimeline(3);
+    container
+      .querySelector<HTMLElement>(".atl-track-scroll")!
+      .dispatchEvent(
+        new WheelEvent("wheel", { cancelable: true, deltaY: -100 }),
+      );
+    await nextTick();
+    expect(container.querySelectorAll(".atl-frame-cell")).toHaveLength(3);
+    state.totalFrames = 0;
+    await nextTick();
+    expect(container.querySelectorAll(".atl-frame-cell")).toHaveLength(0);
+    expect(container.querySelector(".atl-playhead")).toBeNull();
+    container
+      .querySelectorAll<HTMLButtonElement>(".atl-ruler button")[0]
+      .click();
+    expect(frameChange).not.toHaveBeenCalled();
   });
 });

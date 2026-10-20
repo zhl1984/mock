@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
+import { i18n } from "@/locales";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -17,12 +18,19 @@ import {
 import AnnotationCanvas from "./components/AnnotationCanvas.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
+import AnnotationWorkbenchTools from "./components/AnnotationWorkbenchTools.vue";
 import {
   IMAGE_ANNOTATION_SAMPLES,
+  IMAGE_ANNOTATION_TIMELINE,
   createInitialImageAnnotationComments,
-  createInitialImageAnnotationResults,
 } from "./mock-data";
-import type { ImageAnnotationResult, ImageAnnotationTool } from "./types";
+import { useAnnotationFrames } from "./useAnnotationFrames";
+import { useAnnotationSequence } from "./useAnnotationSequence";
+import type {
+  ImageAnnotationGeometry,
+  ImageAnnotationResult,
+  ImageAnnotationTool,
+} from "./types";
 import { formatWorkbenchElapsedTime } from "./time";
 
 const route = useRoute();
@@ -32,12 +40,39 @@ const activeTool = ref<ImageAnnotationTool | null>(
   isQualityMode.value ? "move" : "rectangle",
 );
 const currentSampleIndex = ref(0);
-const results = ref(createInitialImageAnnotationResults());
 const comments = createInitialImageAnnotationComments();
-const history = ref<ImageAnnotationResult[][]>([]);
-const redoHistory = ref<ImageAnnotationResult[][]>([]);
-const selectedResultId = ref<string>();
+const currentSample = computed(
+  () => IMAGE_ANNOTATION_SAMPLES[currentSampleIndex.value],
+);
+const sampleId = computed(() => currentSample.value.id);
+const {
+  currentFrame,
+  autoLoad,
+  loadedFrames,
+  resource,
+  loading,
+  failed,
+  moveToFrame,
+} = useAnnotationFrames(sampleId, IMAGE_ANNOTATION_TIMELINE.totalFrames);
+const sequence = useAnnotationSequence(sampleId, currentFrame);
+const {
+  results,
+  previousResults,
+  nextResults,
+  motionPaths,
+  panelResults,
+  selectedResultId,
+  selectedResult,
+  keyframes,
+  interpolatedFrames,
+  canInterpolate,
+  isKeyframe,
+  canToggleKeyframe,
+  history,
+  redoHistory,
+} = sequence;
 const qualityCommentOpen = ref(false);
+const overlayEnabled = ref(false);
 const qualityCommentTargetId = ref<string>();
 const qualityOpinion = ref("");
 const qualityCommentType = ref<"must-fix" | "suggestion">("must-fix");
@@ -77,9 +112,6 @@ watch(isQualityMode, (quality) => {
   activeTool.value = quality ? "move" : "rectangle";
 });
 
-const currentSample = computed(
-  () => IMAGE_ANNOTATION_SAMPLES[currentSampleIndex.value],
-);
 const canGoPrevious = computed(() => currentSampleIndex.value > 0);
 const canGoNext = computed(
   () => currentSampleIndex.value < IMAGE_ANNOTATION_SAMPLES.length - 1,
@@ -87,88 +119,80 @@ const canGoNext = computed(
 const currentSampleProgressText = computed(
   () => `${currentSampleIndex.value + 1} / ${IMAGE_ANNOTATION_SAMPLES.length}`,
 );
-const selectedResult = computed(() =>
-  results.value.find((result) => result.id === selectedResultId.value),
-);
 
-/** 记录一次可撤销变更；新编辑发生后，原恢复队列不再有效。 */
-function commitResults(nextResults: ImageAnnotationResult[]): void {
-  history.value = [...history.value, results.value];
-  redoHistory.value = [];
-  results.value = nextResults;
-  isSaved.value = false;
-}
-
-/** 为新增对象分配同标签内递增序号，便于结果面板清晰识别。 */
+/** 关联跨帧对象或创建独立轨迹，不兼容的图元给出明确反馈。 */
 function handleCreateResult(
   result: Omit<ImageAnnotationResult, "id" | "order">,
 ): void {
-  const sameLabelCount = results.value.filter(
-    (item) => item.label === result.label,
-  ).length;
-  const createdResult: ImageAnnotationResult = {
-    ...result,
-    id: `result-${Date.now()}`,
-    order: sameLabelCount + 1,
-  };
-  commitResults([...results.value, createdResult]);
+  if (isQualityMode.value || loading.value || failed.value) return;
+  const createdResult = sequence.createResult(result);
+  if (!createdResult) {
+    message.warning(i18n.global.t("imageAnnotationTimeline.incompatible"));
+    return;
+  }
+  isSaved.value = false;
   handleResultSelect(createdResult.id);
 }
 
 /** 同步画布、结果列表和详情面板的当前对象，并恢复标注结果内容区。 */
 function handleResultSelect(resultId: string): void {
   selectedResultId.value = resultId || undefined;
-  const result = results.value.find((item) => item.id === resultId);
+  const result = panelResults.value.find((item) => item.id === resultId);
   if (result) void resultPanel.value?.focusResult(result);
 }
 
 /** 翻转指定结果可见状态，并保留其余属性和值不变。 */
 function handleVisibilityChange(resultId: string): void {
-  commitResults(
-    results.value.map((result) =>
-      result.id === resultId ? { ...result, visible: !result.visible } : result,
-    ),
-  );
+  const result = panelResults.value.find((item) => item.id === resultId);
+  if (!result || isQualityMode.value) return;
+  sequence.updateResult(resultId, { visible: !result.visible });
+  isSaved.value = false;
 }
 
 /** 批量切换同一标签分组的对象可见状态，并保留一次撤销记录。 */
 function handleGroupVisibilityChange(label: string): void {
-  const groupResults = results.value.filter((result) => result.label === label);
-  const shouldShow = groupResults.some((result) => !result.visible);
-  commitResults(
-    results.value.map((result) =>
-      result.label === label ? { ...result, visible: shouldShow } : result,
-    ),
+  if (isQualityMode.value) return;
+  const groupResults = panelResults.value.filter(
+    (result) => result.label === label,
   );
+  const shouldShow = groupResults.some((result) => !result.visible);
+  sequence.updateGroupVisibility(label, shouldShow);
+  isSaved.value = false;
 }
 
 /** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
-  if (!selectedResultId.value) return;
-  commitResults(
-    results.value.map((result) =>
-      result.id === selectedResultId.value ? { ...result, ...patch } : result,
-    ),
-  );
+  if (!selectedResultId.value || isQualityMode.value) return;
+  sequence.updateResult(selectedResultId.value, patch);
+  isSaved.value = false;
+}
+
+/** 画布释放拖拽后只提交当前帧的几何，质检及未就绪资源不允许编辑。 */
+function handleGeometryUpdate(
+  id: string,
+  geometry: ImageAnnotationGeometry,
+): void {
+  if (
+    isQualityMode.value ||
+    activeTool.value !== "move" ||
+    loading.value ||
+    failed.value
+  )
+    return;
+  if (sequence.updateGeometry(id, geometry)) isSaved.value = false;
 }
 
 /** 使用最近快照撤回一次编辑，空历史时不执行任何变化。 */
 function handleUndo(): void {
-  const previous = history.value.at(-1);
-  if (!previous) return;
-  redoHistory.value = [...redoHistory.value, results.value];
-  history.value = history.value.slice(0, -1);
-  results.value = previous;
+  if (isQualityMode.value) return;
+  sequence.undo();
   isSaved.value = false;
 }
 
 /** 恢复最近撤回的编辑，保持撤回与恢复之间的双向历史。 */
 function handleRedo(): void {
-  const next = redoHistory.value.at(-1);
-  if (!next) return;
-  history.value = [...history.value, results.value];
-  redoHistory.value = redoHistory.value.slice(0, -1);
-  results.value = next;
+  if (isQualityMode.value) return;
+  sequence.redo();
   isSaved.value = false;
 }
 
@@ -176,6 +200,20 @@ function handleRedo(): void {
 function handleSave(): void {
   isSaved.value = true;
   message.success("标注结果已保存");
+}
+
+/** 按关键帧生成当前轨迹的中间几何，结果作为一次完整操作保存。 */
+function handleInterpolate(): void {
+  if (isQualityMode.value || !canInterpolate.value) return;
+  sequence.interpolate();
+  isSaved.value = false;
+}
+
+/** 关键帧标记作为真实编辑进入历史，加载及质检期间不允许修改。 */
+function handleKeyframeChange(enabled: boolean): void {
+  if (isQualityMode.value || loading.value || failed.value) return;
+  sequence.setKeyframe(enabled);
+  isSaved.value = false;
 }
 
 /** 提交当前样本的原型结果，不在首期改变任务或后端状态。 */
@@ -212,6 +250,7 @@ function handleSampleMove(step: number): void {
   const nextIndex = currentSampleIndex.value + step;
   if (nextIndex < 0 || nextIndex >= IMAGE_ANNOTATION_SAMPLES.length) return;
   currentSampleIndex.value = nextIndex;
+  overlayEnabled.value = false;
   selectedResultId.value = undefined;
 }
 
@@ -347,6 +386,7 @@ function handleToolDragStart(
         >
           <BulbOutlined />
         </button>
+        <AnnotationWorkbenchTools :light="isLightTheme" />
         <button
           type="button"
           class="iaw-mode-switch"
@@ -473,25 +513,54 @@ function handleToolDragStart(
       </aside>
       <div class="iaw-stage-column">
         <AnnotationCanvas
+          :key="sampleId"
           :tool="activeTool"
           :results="results"
+          :ghost-results="overlayEnabled ? previousResults : []"
+          :next-ghost-results="overlayEnabled ? nextResults : []"
+          :motion-paths="overlayEnabled ? motionPaths : []"
+          :frame="currentFrame"
+          :scene-offset="resource?.sceneOffset ?? 0"
+          :loading="loading"
+          :load-failed="failed"
           :selected-result-id="selectedResultId"
+          :readonly="isQualityMode"
           :result-panel-open="isResultPanelOpen"
+          @retry="moveToFrame(currentFrame)"
           @create="handleCreateResult"
           @select="handleResultSelect"
+          @transform="handleGeometryUpdate"
           @tool-drop="activeTool = $event"
           @group-visibility-change="handleGroupVisibilityChange"
           @update-result="handleResultUpdate"
         />
         <AnnotationTimeline
           :key="currentSample.id"
+          :total-frames="IMAGE_ANNOTATION_TIMELINE.totalFrames"
+          :loaded-frames="loadedFrames"
+          :current-frame="currentFrame"
+          :auto-load="autoLoad"
           :selected-result="selectedResult"
+          :keyframes="keyframes"
+          :interpolated-frames="interpolatedFrames"
+          :can-interpolate="canInterpolate"
+          :is-keyframe="isKeyframe"
+          :can-toggle-keyframe="canToggleKeyframe"
+          :loading="loading"
+          :load-failed="failed"
+          :overlay="overlayEnabled"
+          :readonly="isQualityMode"
           :result-panel-open="isResultPanelOpen"
+          @frame-change="moveToFrame"
+          @auto-load-change="autoLoad = $event"
+          @interpolate="handleInterpolate"
+          @overlay-change="overlayEnabled = $event"
+          @keyframe-change="handleKeyframeChange"
         />
       </div>
       <AnnotationResultPanel
         ref="resultPanel"
-        :results="results"
+        :results="panelResults"
         :comments="comments"
         :is-quality-mode="isQualityMode"
         :selected-result-id="selectedResultId"
@@ -1070,85 +1139,15 @@ function handleToolDragStart(
   box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
 }
 .image-annotation-workbench--light :deep(.annotation-timeline) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
-  color: var(--iaw-light-text-secondary);
-}
-.image-annotation-workbench--light :deep(.atl-toolbar) {
-  border-color: var(--dm-border-2);
-}
-.image-annotation-workbench--light :deep(.atl-navigation .ant-btn) {
-  border-color: var(--dm-border);
-  background: var(--dm-bg-container);
-  color: var(--iaw-light-text-secondary);
-}
-.image-annotation-workbench--light :deep(.atl-actions .ant-btn) {
-  border-color: var(--dm-border);
-  background: var(--dm-bg-container);
-  color: var(--iaw-light-text-secondary);
-}
-.image-annotation-workbench--light
-  :deep(.atl-actions .ant-btn:hover:not(:disabled)) {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary);
-}
-.image-annotation-workbench--light :deep(.atl-actions .ant-btn:disabled) {
-  color: var(--iaw-light-text-disabled);
-}
-.image-annotation-workbench--light :deep(.atl-actions .atl-action--active) {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary);
-}
-.image-annotation-workbench--light
-  :deep(.atl-navigation .ant-btn:hover:not(:disabled)) {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary);
-}
-.image-annotation-workbench--light :deep(.atl-navigation .ant-btn:disabled),
-.image-annotation-workbench--light :deep(.atl-frame-total) {
-  color: var(--iaw-light-text-disabled);
-}
-.image-annotation-workbench--light :deep(.atl-frame-input) {
-  border-color: var(--dm-border);
-  background: var(--dm-bg-container);
-}
-.image-annotation-workbench--light
-  :deep(.atl-frame-input .ant-input-number-input) {
-  color: var(--iaw-light-text-primary);
-}
-.image-annotation-workbench--light :deep(.atl-labels) {
-  border-color: var(--dm-border-2);
-}
-.image-annotation-workbench--light :deep(.atl-labels label),
-.image-annotation-workbench--light :deep(.atl-ruler) {
-  background: var(--dm-fill-4);
-}
-.image-annotation-workbench--light :deep(.atl-title),
-.image-annotation-workbench--light :deep(.atl-labels label) {
-  color: var(--iaw-light-text-primary);
-}
-.image-annotation-workbench--light :deep(.atl-labels span),
-.image-annotation-workbench--light :deep(.atl-ruler button) {
-  color: var(--iaw-light-text-muted);
-}
-.image-annotation-workbench--light :deep(.atl-ruler button),
-.image-annotation-workbench--light :deep(.atl-object-track button) {
-  border-color: var(--dm-border-2);
-}
-.image-annotation-workbench--light :deep(.atl-object-track) {
-  background: var(--dm-bg-container);
-}
-.image-annotation-workbench--light :deep(.atl-ruler .atl-frame--active),
-.image-annotation-workbench--light
-  :deep(.atl-object-track .atl-track-cell--active) {
-  background: rgb(22 119 255 / 8%);
-}
-.image-annotation-workbench--light :deep(.atl-progress-line) {
-  background: rgb(22 119 255 / 35%);
+  --atl-panel: var(--dm-bg-container);
+  --atl-border: var(--dm-border-2);
+  --atl-text: var(--iaw-light-text-primary);
+  --atl-muted: var(--iaw-light-text-secondary);
+  --atl-gray: var(--dm-border);
+  --atl-grid-border: var(--dm-bg-container);
+  --atl-ruler: #fafafa;
+  --atl-loaded: #e2e2e2;
+  --atl-pointer: #000;
 }
 .image-annotation-workbench--light :deep(.ac-label-select .ant-select-selector),
 .image-annotation-workbench--light :deep(.ac-zoom-controls button) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import {
   CloseOutlined,
   EyeInvisibleOutlined,
@@ -31,6 +31,8 @@ const emit = defineEmits<{
 }>();
 const activeTab = ref<"results" | "comments">("results");
 const panelOpen = ref(true);
+// 属性面板的显隐独立于对象选择，关闭后仍可继续操作当前对象。
+const detailOpen = ref(true);
 const keyword = ref("");
 const commentItems = ref(
   props.comments?.length
@@ -73,6 +75,13 @@ const groupedResults = computed(() =>
 const selectedResult = computed(() =>
   props.results.find((result) => result.id === props.selectedResultId),
 );
+// 选择不同对象时打开属性；同一对象切帧更新数据时保留关闭状态。
+watch(
+  () => props.selectedResultId,
+  (resultId) => {
+    if (resultId) detailOpen.value = true;
+  },
+);
 const labelOptions = computed(() => [
   ...new Set(["车辆", "行人", "交通标志", "全局标签", ...labels.value]),
 ]);
@@ -98,6 +107,7 @@ function openComments(): void {
 }
 /** 打开并聚焦指定对象，保证画布选择与新建结果在列表和详情中同步。 */
 async function focusResult(result: ImageAnnotationResult): Promise<void> {
+  detailOpen.value = true;
   keyword.value = "";
   if (result.isGlobalTag) {
     globalTagsExpanded.value = true;
@@ -119,9 +129,9 @@ function handlePanelClose(): void {
   emit("panelOpenChange", false);
   emit("select", "");
 }
-/** 关闭对象属性时清除选择，移除详情本身及其占位区域。 */
+/** 仅隐藏对象属性及占位，保留画布、列表和时间轴的对象选择。 */
 function handlePanelCloseDetail(): void {
-  emit("select", "");
+  detailOpen.value = false;
 }
 /** 标签分组默认展开，用户折叠状态只保留在当前工作台会话。 */
 function isGroupExpanded(label: string): boolean {
@@ -144,8 +154,9 @@ function handleGroupToggle(label: string): void {
 function handleGlobalTagsToggle(): void {
   globalTagsExpanded.value = !globalTagsExpanded.value;
 }
-/** 选择列表项时交由父级同步画布选中状态。 */
+/** 重选同一对象也重新打开属性，选中状态仍由父级同步。 */
 function handleSelect(resultId: string): void {
+  detailOpen.value = true;
   emit("select", resultId);
 }
 /** 点击可见图标只切换当前对象，避免改变其余标注的展示状态。 */
@@ -176,7 +187,10 @@ defineExpose({ focusResult, openComments });
     :class="{ 'annotation-result-panel--closed': !panelOpen }"
     aria-label="标注对象面板"
   >
-    <div v-if="selectedResult && panelOpen" class="arp-detail-slot">
+    <div
+      v-if="selectedResult && panelOpen && detailOpen"
+      class="arp-detail-slot"
+    >
       <AnnotationDetailPanel
         :result="selectedResult"
         :label-options="labelOptions"

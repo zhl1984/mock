@@ -79,7 +79,7 @@ function createExportColumns(
   });
 }
 
-/** 导出包含标注和质检两个 Sheet 的绩效工作簿。 */
+/** 导出包含标注和审核两个 Sheet 的绩效工作簿。 */
 function handleExport(): void {
   const workbook = buildPerformanceWorkbook([
     {
@@ -91,7 +91,7 @@ function handleExport(): void {
       rows: annotationRows,
     },
     {
-      name: "质检",
+      name: "审核",
       columns: createExportColumns(qualityColumns.value, qualityExportUnits),
       rows: qualityRows,
     },
@@ -246,7 +246,7 @@ const annotationColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
   createPerformanceColumn(
     "标注结果数",
     "resultCount",
-    "新绘制的结果数，包括标注新增、质检修改新增和管理员编辑新增的结果。",
+    "新绘制的结果数，包括标注新增、审核修改新增和管理员编辑新增的结果。",
   ),
   createPerformanceColumn(
     "全局标签数",
@@ -290,24 +290,24 @@ const annotationColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
     "驳回后修改样本的平均时长。",
   ),
   createPerformanceColumn(
-    "被质检样本数",
+    "被审核样本数",
     "inspectedSampleCount",
-    "标注提交后，被质检的样本数量。",
+    "标注提交后，被审核的样本数量。",
   ),
   createPerformanceColumn(
-    "质检通过样本数",
+    "审核通过样本数",
     "qualityPassedCount",
-    "质检通过的样本数量。",
+    "审核通过的样本数量。",
   ),
   createPerformanceColumn(
     "样本通过率",
     "passRate",
-    "质检通过样本的比例，质检通过样本数 / 被质检样本数。",
+    "审核通过样本的比例，审核通过样本数 / 被审核样本数。",
   ),
   createPerformanceColumn(
     "结果准确率",
     "accuracy",
-    "被质检样本中标注结果准确的比例，正确结果 /（正确结果 + 错误结果 + 漏标）。",
+    "被审核样本中标注结果准确的比例，正确结果 /（正确结果 + 错误结果 + 漏标）。",
   ),
 ]);
 
@@ -317,51 +317,51 @@ const qualityColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
     fixed: "left",
   },
   createPerformanceColumn(
-    "质检题目数",
+    "审核题目数",
     "sampleCount",
-    "质检标注提交的题目数量。",
+    "审核标注提交的题目数量。",
   ),
   createPerformanceColumn(
-    "质检题目次数",
+    "审核题目次数",
     "sampleTimes",
-    "质检题目的次数，包括通过、驳回。",
+    "审核题目的次数，包括通过、驳回。",
   ),
-  createPerformanceColumn("通过题目数", "passedCount", "质检通过的题目数量。"),
+  createPerformanceColumn("通过题目数", "passedCount", "审核通过的题目数量。"),
   createPerformanceColumn(
     "通过题目次数",
     "passedTimes",
-    "质检题目的通过次数，仅包括通过。",
+    "审核题目的通过次数，仅包括通过。",
   ),
   createPerformanceColumn(
     "驳回题目数",
     "rejectedCount",
-    "质检驳回的题目数量。",
+    "审核驳回的题目数量。",
   ),
   createPerformanceColumn(
     "驳回题目次数",
     "rejectedTimes",
-    "质检题目的驳回次数，仅包括驳回。",
+    "审核题目的驳回次数，仅包括驳回。",
   ),
   createPerformanceColumn(
-    "质检标签结果数",
+    "审核标签结果数",
     "resultCount",
-    "质检题目数包含的结果数量。",
+    "审核题目数包含的结果数量。",
   ),
   createPerformanceColumn(
-    "质检全局标签数",
+    "审核全局标签数",
     "globalLabelCount",
-    "质检题目中包含的全局标签数量。",
+    "审核题目中包含的全局标签数量。",
   ),
-  createPerformanceColumn("质检时长", "duration", "质检题目数消耗的有效时长。"),
+  createPerformanceColumn("审核时长", "duration", "审核题目数消耗的有效时长。"),
   createPerformanceColumn(
-    "质检平均时长",
+    "审核平均时长",
     "averageDuration",
-    "首次质检题目的平均时长。",
+    "首次审核题目的平均时长。",
   ),
   createPerformanceColumn(
-    "质检效率",
+    "审核效率",
     "efficiency",
-    "质检题目的效率，复审时间也统计在内，n题/小时。",
+    "审核题目的效率，复审时间也统计在内，n题/小时。",
   ),
   createPerformanceColumn(
     "复审题目数",
@@ -371,7 +371,7 @@ const qualityColumns = computed<DmTableColumn<PerformanceRow>[]>(() => [
   createPerformanceColumn(
     "复审题目次数",
     "repairSampleTimes",
-    "质检题目的复审次数，仅包括复审。",
+    "审核题目的复审次数，仅包括复审。",
   ),
   createPerformanceColumn(
     "复审时长",

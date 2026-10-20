@@ -4,6 +4,11 @@ import type {
   ImageAnnotationResult,
 } from "./types";
 
+/** 时间轴原型帧数；实际加载范围由异步帧资源Mock完成事件决定。 */
+export const IMAGE_ANNOTATION_TIMELINE = {
+  totalFrames: 16,
+};
+
 /** 为工作台原型提供可切换的样本名称。 */
 export const IMAGE_ANNOTATION_SAMPLES: AnnotationSample[] = [
   { id: "sample-1", name: "样本 1" },

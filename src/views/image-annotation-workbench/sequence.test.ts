@@ -1,0 +1,410 @@
+import { effectScope, ref } from "vue";
+import { describe, expect, it } from "vitest";
+import {
+  canInterpolateTrack,
+  interpolateTrack,
+  projectSequence,
+  projectMotionPaths,
+  annotationCenter,
+} from "./sequence";
+import { useAnnotationSequence } from "./useAnnotationSequence";
+import type { AnnotationTrack, ImageAnnotationResult } from "./types";
+
+/** 使用简单矩形端点便于验证插值是否按帧号比例计算。 */
+function rectangle(x = 10): ImageAnnotationResult {
+  return {
+    id: "track-1",
+    label: "车辆",
+    order: 1,
+    x,
+    y: 20,
+    width: 10,
+    height: 20,
+    visible: true,
+    isAiSuggestion: false,
+  };
+}
+
+describe("annotation overlay motion paths", () => {
+  it("按对象连接全部帧中心并排序，同帧关键帧优先，不修改输入", () => {
+    const track: AnnotationTrack = {
+      id: "track-1",
+      keyframes: { 16: rectangle(60), 1: rectangle(10), 9: rectangle(40) },
+      interpolated: { 9: rectangle(99), 3: rectangle(20), 2: rectangle(15) },
+    };
+    const paths = projectMotionPaths({
+      tracks: [
+        track,
+        {
+          id: "track-2",
+          keyframes: {
+            1: { ...rectangle(20), id: "track-2" },
+            16: { ...rectangle(80), id: "track-2" },
+          },
+          interpolated: {},
+        },
+      ],
+      globals: [{ ...rectangle(), isGlobalTag: true }],
+    });
+    expect(paths).toEqual([
+      {
+        id: "track-1",
+        points: [
+          { frame: 1, x: 15, y: 30 },
+          { frame: 2, x: 20, y: 30 },
+          { frame: 3, x: 25, y: 30 },
+          { frame: 9, x: 45, y: 30 },
+          { frame: 16, x: 65, y: 30 },
+        ],
+      },
+      {
+        id: "track-2",
+        points: [
+          { frame: 1, x: 25, y: 30 },
+          { frame: 16, x: 85, y: 30 },
+        ],
+      },
+    ]);
+    expect(track.interpolated[9].x).toBe(99);
+    expect(track.keyframes[9].x).toBe(40);
+  });
+
+  it("隐藏、全局、无效坐标及不足两帧不生成轨迹", () => {
+    const track: AnnotationTrack = {
+      id: "track-1",
+      keyframes: {
+        1: rectangle(),
+        2: { ...rectangle(), visible: false },
+        3: { ...rectangle(), isGlobalTag: true },
+        4: rectangle(Number.NaN),
+      },
+      interpolated: {},
+    };
+    expect(projectMotionPaths({ tracks: [track], globals: [] })).toEqual([]);
+    expect(projectMotionPaths({ tracks: [], globals: [] })).toEqual([]);
+  });
+
+  it("中心点使用实际几何，点和立体框不会采用点击热区中心", () => {
+    expect(annotationCenter(rectangle())).toEqual({ x: 15, y: 30 });
+    expect(
+      annotationCenter({
+        ...rectangle(),
+        shape: "point",
+        points: [{ x: 2, y: 3 }],
+      }),
+    ).toEqual({ x: 2, y: 3 });
+    for (const shape of ["polygon", "line", "skeleton"] as const) {
+      expect(
+        annotationCenter({
+          ...rectangle(),
+          shape,
+          points: [
+            { x: 2, y: 3 },
+            { x: 20, y: 13 },
+          ],
+        }),
+      ).toEqual({ x: 11, y: 8 });
+    }
+    expect(
+      annotationCenter({
+        ...rectangle(),
+        shape: "cuboid",
+        points: [
+          { x: 10, y: 20 },
+          { x: 30, y: 40 },
+        ],
+        depthOffset: { x: 10, y: -10 },
+      }),
+    ).toEqual({ x: 25, y: 25 });
+  });
+});
+
+describe("annotation track interpolation", () => {
+  it("仅填充相邻关键帧之间的几何，保留手工帧且不外推", () => {
+    const track: AnnotationTrack = {
+      id: "track-1",
+      keyframes: {
+        3: rectangle(10),
+        7: { ...rectangle(30), width: 30 },
+        9: rectangle(50),
+      },
+      interpolated: { 1: rectangle(99) },
+    };
+    const next = interpolateTrack(track);
+    expect(next.keyframes).toBe(track.keyframes);
+    expect(Object.keys(next.interpolated)).toEqual(["4", "5", "6", "8"]);
+    expect(next.interpolated[5]).toMatchObject({ x: 20, width: 20 });
+    expect(next.interpolated[8].x).toBe(40);
+    expect(track.interpolated[1].x).toBe(99);
+    expect(projectSequence({ tracks: [next], globals: [] }, 5)[0].x).toBe(20);
+    expect(projectSequence({ tracks: [next], globals: [] }, 10)).toEqual([]);
+  });
+
+  it("点、线、多边形、骨骼和立体框按相同索引插值顶点和深度", () => {
+    for (const shape of [
+      "point",
+      "line",
+      "polygon",
+      "skeleton",
+      "cuboid",
+    ] as const) {
+      const left = {
+        ...rectangle(),
+        shape,
+        points: [
+          { x: 0, y: 10 },
+          { x: 10, y: 20 },
+        ],
+        depthOffset: { x: 2, y: 4 },
+      };
+      const right = {
+        ...left,
+        points: [
+          { x: 20, y: 30 },
+          { x: 30, y: 40 },
+        ],
+        depthOffset: { x: 6, y: 8 },
+      };
+      const next = interpolateTrack({
+        id: left.id,
+        keyframes: { 1: left, 3: right },
+        interpolated: {},
+      });
+      expect(next.interpolated[2].points).toEqual([
+        { x: 10, y: 20 },
+        { x: 20, y: 30 },
+      ]);
+      expect(next.interpolated[2].depthOffset).toEqual({ x: 4, y: 6 });
+    }
+  });
+
+  it("单关键帧、不同类型或不同顶点数不执行插值", () => {
+    const left = rectangle();
+    expect(
+      canInterpolateTrack({
+        id: left.id,
+        keyframes: { 1: left },
+        interpolated: {},
+      }),
+    ).toBe(false);
+    for (const right of [
+      { ...left, shape: "point" as const },
+      { ...left, points: [{ x: 1, y: 1 }] },
+    ]) {
+      const track = {
+        id: left.id,
+        keyframes: { 1: left, 3: right },
+        interpolated: {},
+      };
+      expect(canInterpolateTrack(track)).toBe(false);
+      expect(interpolateTrack(track)).toBe(track);
+    }
+  });
+});
+
+describe("annotation sequence session", () => {
+  it("几何拖拽只写当前帧，编辑插值帧成为关键帧，一次撤回恢复全部状态", () => {
+    const scope = effectScope();
+    const frame = ref(1);
+    const state = scope.run(() =>
+      useAnnotationSequence(ref("sample-1"), frame),
+    )!;
+    try {
+      state.selectedResultId.value = "result-1";
+      const first = state.results.value.find((item) => item.id === "result-1")!;
+      frame.value = 3;
+      state.createResult({ ...first, x: 40 });
+      const third = state.results.value.find((item) => item.id === "result-1")!;
+      state.interpolate();
+      frame.value = 2;
+      const second = state.results.value.find(
+        (item) => item.id === "result-1",
+      )!;
+      const historyLength = state.history.value.length;
+      expect(state.isKeyframe.value).toBe(false);
+      expect(
+        state.updateGeometry("result-1", {
+          x: 30,
+          y: 35,
+          width: 25,
+          height: 15,
+        }),
+      ).toBe(true);
+      expect(state.history.value).toHaveLength(historyLength + 1);
+      expect(
+        state.motionPaths.value[0].points.find((point) => point.frame === 2),
+      ).toEqual({ frame: 2, x: 42.5, y: 42.5 });
+      expect(state.isKeyframe.value).toBe(true);
+      expect(
+        state.results.value.find((item) => item.id === "result-1"),
+      ).toMatchObject({
+        x: 30,
+        y: 35,
+        width: 25,
+        height: 15,
+        label: first.label,
+      });
+      frame.value = 1;
+      expect(
+        state.results.value.find((item) => item.id === "result-1"),
+      ).toEqual(first);
+      frame.value = 3;
+      expect(
+        state.results.value.find((item) => item.id === "result-1"),
+      ).toEqual(third);
+      frame.value = 2;
+      state.undo();
+      expect(state.isKeyframe.value).toBe(false);
+      expect(
+        state.motionPaths.value[0].points.find((point) => point.frame === 2),
+      ).toEqual({ frame: 2, ...annotationCenter(second) });
+      expect(
+        state.results.value.find((item) => item.id === "result-1"),
+      ).toEqual(second);
+      state.redo();
+      expect(state.isKeyframe.value).toBe(true);
+      expect(
+        state.results.value.find((item) => item.id === "result-1")?.x,
+      ).toBe(30);
+      frame.value = 4;
+      const length = state.history.value.length;
+      expect(
+        state.updateGeometry("result-1", {
+          x: 30,
+          y: 35,
+          width: 25,
+          height: 15,
+        }),
+      ).toBe(false);
+      expect(state.history.value).toHaveLength(length);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it("关键帧标记切换保留几何与对象，支持撤回恢复，空帧不创建标注", () => {
+    const scope = effectScope();
+    const frame = ref(1);
+    const state = scope.run(() =>
+      useAnnotationSequence(ref("sample-1"), frame),
+    )!;
+    try {
+      state.selectedResultId.value = "result-1";
+      const geometry = state.results.value.find(
+        (item) => item.id === "result-1",
+      );
+      expect(state.isKeyframe.value).toBe(true);
+      state.setKeyframe(false);
+      expect(state.isKeyframe.value).toBe(false);
+      expect(
+        state.results.value.find((item) => item.id === "result-1"),
+      ).toEqual(geometry);
+      frame.value = 2;
+      expect(state.selectedResult.value?.id).toBe("result-1");
+      expect(state.canToggleKeyframe.value).toBe(false);
+      state.setKeyframe(true);
+      expect(state.history.value).toHaveLength(1);
+      frame.value = 1;
+      state.undo();
+      expect(state.isKeyframe.value).toBe(true);
+      state.redo();
+      expect(state.isKeyframe.value).toBe(false);
+      state.setKeyframe(true);
+      expect(state.isKeyframe.value).toBe(true);
+      expect(state.interpolatedFrames.value).toEqual([]);
+    } finally {
+      scope.stop();
+    }
+  });
+  it("切帧保留选中，新帧绘制关联同一对象，插帧可撤回恢复", () => {
+    const scope = effectScope();
+    const frame = ref(1);
+    const state = scope.run(() =>
+      useAnnotationSequence(ref("sample-1"), frame),
+    )!;
+    try {
+      state.selectedResultId.value = "result-1";
+      frame.value = 3;
+      expect(state.selectedResult.value?.id).toBe("result-1");
+      expect(
+        state.results.value.some((result) => result.id === "result-1"),
+      ).toBe(false);
+      const next = state.createResult(rectangle(42));
+      expect(next).toMatchObject({ id: "result-1", order: 1 });
+      expect(state.keyframes.value).toEqual([1, 3]);
+      expect(state.canInterpolate.value).toBe(true);
+      state.interpolate();
+      expect(state.interpolatedFrames.value).toEqual([2]);
+      frame.value = 2;
+      expect(
+        state.results.value.find((result) => result.id === "result-1")?.x,
+      ).toBe(32);
+      state.undo();
+      expect(state.interpolatedFrames.value).toEqual([]);
+      state.redo();
+      expect(state.interpolatedFrames.value).toEqual([2]);
+      // 手工重绘插帧提升为关键帧，清除旧插值而不改动其他关键帧。
+      state.createResult(rectangle(50));
+      expect(state.keyframes.value).toEqual([1, 2, 3]);
+      expect(state.interpolatedFrames.value).toEqual([]);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it("同帧新建为独立对象，不同样本隔离，切回保留原标注历史", () => {
+    const scope = effectScope();
+    const sampleId = ref("sample-1");
+    const frame = ref(1);
+    const state = scope.run(() => useAnnotationSequence(sampleId, frame))!;
+    try {
+      state.selectedResultId.value = "result-1";
+      const newObject = state.createResult(rectangle())!;
+      expect(newObject.id).not.toBe("result-1");
+      const count = state.results.value.length;
+      sampleId.value = "sample-2";
+      expect(state.selectedResultId.value).toBeUndefined();
+      expect(state.results.value.length).toBe(count - 1);
+      sampleId.value = "sample-1";
+      expect(state.results.value.length).toBe(count);
+      state.undo();
+      expect(
+        state.results.value.some((result) => result.id === newObject.id),
+      ).toBe(false);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it("不兼容绘制不污染选中对象，批量可见性是一条撤回记录", () => {
+    const scope = effectScope();
+    const frame = ref(2);
+    const state = scope.run(() =>
+      useAnnotationSequence(ref("sample-1"), frame),
+    )!;
+    try {
+      state.selectedResultId.value = "result-1";
+      expect(
+        state.createResult({
+          ...rectangle(),
+          shape: "point",
+          points: [{ x: 0, y: 0 }],
+        }),
+      ).toBeUndefined();
+      expect(state.keyframes.value).toEqual([1]);
+      expect(state.history.value).toHaveLength(0);
+      frame.value = 1;
+      state.updateGroupVisibility("车辆", false);
+      expect(
+        state.results.value
+          .filter((result) => result.label === "车辆")
+          .every((result) => !result.visible),
+      ).toBe(true);
+      expect(state.history.value).toHaveLength(1);
+      state.undo();
+      expect(state.results.value.every((result) => result.visible)).toBe(true);
+    } finally {
+      scope.stop();
+    }
+  });
+});

@@ -3,12 +3,9 @@ import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/locales";
-import { WORKBENCH_QUALITY_REMINDERS } from "@/api/operator-workbench";
 import * as workbenchData from "./mock-data";
 
 const infoMessage = vi.hoisted(() => vi.fn());
-const routerPush = vi.hoisted(() => vi.fn());
-const routerHasRoute = vi.hoisted(() => vi.fn());
 
 vi.mock("ant-design-vue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ant-design-vue")>();
@@ -21,18 +18,12 @@ vi.mock("ant-design-vue", async (importOriginal) => {
   };
 });
 
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: routerPush, hasRoute: routerHasRoute }),
-}));
-
 import OperatorWorkbench from "./index.vue";
 
 const mountedApps: Array<() => void> = [];
 
 beforeEach(() => {
   infoMessage.mockReset();
-  routerPush.mockReset();
-  routerHasRoute.mockReturnValue(true);
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -82,17 +73,19 @@ async function selectTab(page: HTMLElement, name: string): Promise<void> {
 }
 
 describe("operator workbench", () => {
-  it("默认展示个人统计、返修优先的全部任务及六个项目", () => {
+  it("默认仅展示标注和审核待办、个人统计及六个项目", () => {
     const page = mountPage();
     expect(page.querySelectorAll("[data-overview-metric]")).toHaveLength(6);
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
     expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
     expect(page.querySelector(".ow-task-pagination")?.textContent).toContain(
-      "第 1-5 条，共 14 条",
+      "第 1-5 条，共 6 条",
     );
     expect(page.querySelector("[data-current-task]")?.textContent).toContain(
-      "查看并返修",
+      "继续审核",
     );
+    expect(page.textContent).not.toContain("待返修");
+    expect(page.textContent).not.toContain("查看并返修");
     expect(
       page.querySelector("[data-metric='annotation']")?.textContent,
     ).toContain("486");
@@ -110,9 +103,9 @@ describe("operator workbench", () => {
       ["可参与项目", "6"],
       ["可领取任务", "22"],
       ["可领取标注样本", "486"],
-      ["可领取质检样本", "124"],
+      ["可领取审核样本", "124"],
       ["今日已标注样本", "48"],
-      ["今日已质检样本", "20"],
+      ["今日已审核样本", "20"],
     ]);
     expect(
       page.querySelector("#current-tasks-title")?.textContent?.trim(),
@@ -124,7 +117,7 @@ describe("operator workbench", () => {
       [...page.querySelectorAll(".ow-task-tabs [role=tab]")].map((tab) =>
         tab.textContent?.trim(),
       ),
-    ).toEqual(["全部", "待标注", "待质检", "待返修"]);
+    ).toEqual(["全部", "待标注", "待审核"]);
     expect(page.textContent).not.toContain("今日已完成样本");
     expect(page.textContent).not.toContain("我的任务");
   });
@@ -143,8 +136,8 @@ describe("operator workbench", () => {
   it("页面级刷新提供加载反馈、防重复点击并保留搜索与标签", async () => {
     vi.useFakeTimers();
     const page = mountPage();
-    await selectTab(page, "待质检");
-    await selectTab(page, "有质检任务 (2)");
+    await selectTab(page, "待审核");
+    await selectTab(page, "有审核任务 (2)");
     const search = page.querySelector<HTMLInputElement>(
       "[data-project-search]",
     );
@@ -196,9 +189,9 @@ describe("operator workbench", () => {
     const cards = [...page.querySelectorAll("[data-project-card]")];
     const expected = [
       ["annotation", "可领取标注任务", "6", "可领取标注样本", "120"],
-      ["review", "可领取质检任务", "3", "可领取质检样本", "60"],
+      ["review", "可领取审核任务", "3", "可领取审核样本", "60"],
       ["annotation", "可领取标注任务", "5", "可领取标注样本", "96"],
-      ["review", "可领取质检任务", "2", "可领取质检样本", "28"],
+      ["review", "可领取审核任务", "2", "可领取审核样本", "28"],
       ["annotation", "可领取标注任务", "3", "可领取标注样本", "44"],
       ["annotation", "可领取标注任务", "3", "可领取标注样本", "46"],
     ];
@@ -245,7 +238,7 @@ describe("operator workbench", () => {
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(4);
     expect(page.querySelector("[data-project-kind='review']")).toBeNull();
 
-    await selectTab(page, "有质检任务 (2)");
+    await selectTab(page, "有审核任务 (2)");
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(2);
     expect(page.querySelector("[data-project-kind='annotation']")).toBeNull();
 
@@ -297,7 +290,7 @@ describe("operator workbench", () => {
     expect(infoMessage).toHaveBeenCalledWith("工作区建设中");
   });
 
-  it("任务标签独立筛选标注、质检及返修，保留原返修处理入口", async () => {
+  it("任务标签独立筛选标注和审核", async () => {
     const page = mountPage();
     await selectTab(page, "待标注");
     expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
@@ -314,41 +307,31 @@ describe("operator workbench", () => {
       "继续标注",
     );
     expect(page.querySelectorAll("[data-project-card]")).toHaveLength(6);
-    await selectTab(page, "待质检");
+    await selectTab(page, "待审核");
     expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
     expect(
       [...page.querySelectorAll<HTMLElement>("[data-current-task] h3")].map(
         (item) => item.textContent,
       ),
     ).toEqual([
-      "卫星遥感质检任务 · 第 01 批",
-      "视频分析质检任务 · 第 01 批",
-      "城市点云质检任务 · 第 02 批",
+      "卫星遥感审核任务 · 第 01 批",
+      "视频分析审核任务 · 第 01 批",
+      "城市点云审核任务 · 第 02 批",
     ]);
     expect(page.querySelector("[data-current-task]")?.textContent).toContain(
-      "继续质检",
+      "继续审核",
     );
-    await selectTab(page, "待返修");
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
-    button(page, "查看并返修").click();
-    expect(routerPush).toHaveBeenCalledWith({
-      name: "quality-task-detail",
-      params: { id: "quality-task-1" },
-    });
     await selectTab(page, "全部");
     expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
   });
 
   it("全部待办分页无重复遗漏，末页保持原截止时间排序", async () => {
     const page = mountPage();
-    const expected = [
-      ...WORKBENCH_QUALITY_REMINDERS.map((task) => task.task),
-      ...[...workbenchData.WORKBENCH_CURRENT_TASKS]
-        .sort((left, right) => right.deadline.localeCompare(left.deadline))
-        .map((task) => task.taskName),
-    ];
+    const expected = [...workbenchData.WORKBENCH_CURRENT_TASKS]
+      .sort((left, right) => right.deadline.localeCompare(left.deadline))
+      .map((task) => task.taskName);
     const shown: string[] = [];
-    for (const [index, count] of [5, 5, 4].entries()) {
+    for (const [index, count] of [5, 1].entries()) {
       if (index > 0) {
         page
           .querySelector<HTMLElement>(
@@ -365,7 +348,7 @@ describe("operator workbench", () => {
     }
     expect(shown).toEqual(expected);
     expect(page.querySelector(".ant-pagination-total-text")?.textContent).toBe(
-      "第 11-14 条，共 14 条",
+      "第 6-6 条，共 6 条",
     );
     expect(
       page.querySelector(".ant-pagination-next")?.getAttribute("aria-disabled"),
@@ -376,31 +359,16 @@ describe("operator workbench", () => {
   it("切换待办标签重置页码，小于等于五条时隐藏分页", async () => {
     const page = mountPage();
     page
-      .querySelector<HTMLElement>(".ow-task-pagination .ant-pagination-item-3")
+      .querySelector<HTMLElement>(".ow-task-pagination .ant-pagination-item-2")
       ?.click();
     await nextTick();
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(4);
-    await selectTab(page, "待返修");
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
-    expect(page.querySelector(".ant-pagination-total-text")?.textContent).toBe(
-      "第 1-5 条，共 8 条",
-    );
-    page
-      .querySelector<HTMLElement>(".ow-task-pagination .ant-pagination-next")
-      ?.click();
-    await nextTick();
-    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
-    button(page, "查看并返修").click();
-    expect(routerPush).toHaveBeenCalledWith({
-      name: "quality-task-detail",
-      params: { id: "quality-task-6" },
-    });
-    await selectTab(page, "待质检");
+    expect(page.querySelectorAll("[data-current-task]")).toHaveLength(1);
+    await selectTab(page, "待审核");
     expect(page.querySelectorAll("[data-current-task]")).toHaveLength(3);
     expect(page.querySelector(".ow-task-pagination")).toBeNull();
     await selectTab(page, "全部");
     expect(page.querySelector(".ant-pagination-total-text")?.textContent).toBe(
-      "第 1-5 条，共 14 条",
+      "第 1-5 条，共 6 条",
     );
   });
 
@@ -420,7 +388,7 @@ describe("operator workbench", () => {
       await selectTab(page, "待标注");
       expect(page.querySelectorAll("[data-current-task]")).toHaveLength(5);
       expect(page.querySelector(".ow-task-pagination")).toBeNull();
-      await selectTab(page, "待质检");
+      await selectTab(page, "待审核");
       expect(page.querySelectorAll("[data-current-task]")).toHaveLength(0);
       expect(page.querySelector(".ow-task-empty")).not.toBeNull();
       expect(page.querySelector(".ow-task-pagination")).toBeNull();
@@ -492,13 +460,5 @@ describe("operator workbench", () => {
       carousel.querySelector(".slick-current time")?.textContent?.trim(),
     ).toBe("2026-09-24");
     vi.useRealTimers();
-  });
-
-  it("旧质检详情路由停用时，返修提示建设中而不跳转失效入口", () => {
-    routerHasRoute.mockReturnValue(false);
-    const page = mountPage();
-    button(page, "查看并返修").click();
-    expect(routerPush).not.toHaveBeenCalled();
-    expect(infoMessage).toHaveBeenCalledWith("工作区建设中");
   });
 });

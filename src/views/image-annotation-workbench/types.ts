@@ -46,6 +46,12 @@ export interface ImageAnnotationResult {
   customCheckboxes?: string[];
 }
 
+/** 当前帧几何编辑与对象级属性更新分开，避免坐标同步到其他帧。 */
+export type ImageAnnotationGeometry = Pick<
+  ImageAnnotationResult,
+  "x" | "y" | "width" | "height" | "points" | "depthOffset"
+>;
+
 /** 质检批注在右侧批注页签中的展示字段。 */
 export interface ImageAnnotationComment {
   id: string;
@@ -59,4 +65,30 @@ export interface ImageAnnotationComment {
 export interface AnnotationSample {
   id: string;
   name: string;
+}
+
+/** 每个对象的手工帧与插值帧分开保存，避免插帧覆盖人工关键帧。 */
+export interface AnnotationTrack {
+  id: string;
+  keyframes: Record<number, ImageAnnotationResult>;
+  interpolated: Record<number, ImageAnnotationResult>;
+}
+
+/** 同一对象的全部有效帧中心点，仅用于运动轨迹展示。 */
+export interface AnnotationMotionPath {
+  id: string;
+  points: Array<ImageAnnotationPoint & { frame: number }>;
+}
+
+/** 样本会话中的跨帧标注，包含不随帧变化的全局标签。 */
+export interface AnnotationSequence {
+  tracks: AnnotationTrack[];
+  globals: ImageAnnotationResult[];
+}
+
+/** 原型帧资源的场景偏移；正式接口接入时替换为图像资源。 */
+export interface AnnotationFrameResource {
+  sampleId: string;
+  frame: number;
+  sceneOffset: number;
 }
