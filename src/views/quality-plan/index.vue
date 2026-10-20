@@ -15,6 +15,7 @@ import {
   QUALITY_PLAN_DEFAULT_PAGE_SIZE,
   type QualityPlanDataFlow,
   type QualityPlanListItem,
+  type QualityPlanReviewMode,
 } from "@/api/quality-plan";
 import { useQualityPlanStore } from "@/stores/quality-plan";
 
@@ -32,31 +33,22 @@ const loading = ref(false);
 const loadFailed = ref(false);
 const loadErrorMessage = ref("");
 const deletingPlanId = ref<number | null>(null);
-const levelFilter = ref<LevelFilter>();
-const dataFlowFilter = ref<QualityPlanDataFlow>();
+const levelFilter = ref<QualityPlanLevelFilter[]>([]);
+const dataFlowFilter = ref<QualityPlanDataFlowFilter[]>([]);
 let latestRequestId = 0;
+
+type QualityPlanLevelFilter = 1 | 2 | 3;
+type QualityPlanDataFlowFilter = QualityPlanDataFlow | "teamReview";
 
 type QualityPlanTableItem = QualityPlanListItem & {
   dataFlowDisplay: string;
 };
 
-type LevelFilter = {
-  min?: number;
-  max?: number;
-  strict?: boolean;
-};
-
 const tableData = computed(() =>
-  qualityPlans.value
-    .filter(
-      (plan) =>
-        matchesLevelFilter(plan.levelCount) &&
-        (!dataFlowFilter.value || plan.dataFlow === dataFlowFilter.value),
-    )
-    .map<QualityPlanTableItem>((plan) => ({
-      ...plan,
-      dataFlowDisplay: t(`qualityPlan.dataFlow.${plan.dataFlow}`),
-    })),
+  qualityPlans.value.map<QualityPlanTableItem>((plan) => ({
+    ...plan,
+    dataFlowDisplay: t(`qualityPlan.dataFlow.${plan.dataFlow}`),
+  })),
 );
 
 const pagination = computed(() => ({
@@ -82,20 +74,22 @@ const columns = computed<DmTableColumn<QualityPlanTableItem>[]>(() => [
     dataIndex: "levelCount",
     key: "levels",
     width: 160,
-    dmFilter: { type: "number" },
+    filters: ([1, 2, 3] as const).map((value) => ({
+      value,
+      text: t("qualityPlan.levelCount", { count: value }),
+    })),
+    filterMultiple: true,
   },
   {
     title: t("qualityPlan.table.dataFlow"),
     dataIndex: "dataFlow",
     key: "dataFlow",
     width: 180,
-    dmFilter: {
-      type: "enum",
-      options: ["selfReview"].map((value) => ({
-        value,
-        label: t(`qualityPlan.dataFlow.${value}`),
-      })),
-    },
+    filters: (["teamReview", "selfReview"] as const).map((value) => ({
+      value,
+      text: t(`qualityPlan.dataFlow.${value}`),
+    })),
+    filterMultiple: true,
   },
   {
     title: t("qualityPlan.table.description"),
@@ -111,22 +105,6 @@ const columns = computed<DmTableColumn<QualityPlanTableItem>[]>(() => [
     width: 148,
   },
 ]);
-
-/** 按最小值、最大值及边界设置过滤当前已加载页的节点层级。 */
-function matchesLevelFilter(levelCount: number): boolean {
-  const filter = levelFilter.value;
-  if (!filter || (filter.min === undefined && filter.max === undefined)) {
-    return true;
-  }
-
-  const strict = filter.strict ?? true;
-  return (
-    (filter.min === undefined ||
-      (strict ? levelCount >= filter.min : levelCount > filter.min)) &&
-    (filter.max === undefined ||
-      (strict ? levelCount <= filter.max : levelCount < filter.max))
-  );
-}
 
 const emptyDescription = computed(() =>
   submittedKeyword.value
@@ -158,8 +136,10 @@ async function loadQualityPlans() {
   try {
     const result = await getQualityPlanListApi({
       keyword: submittedKeyword.value,
+      levelCount: levelFilter.value,
       page: currentPage.value,
       pageSize: pageSize.value,
+      reviewMode: dataFlowFilter.value.map(toReviewMode),
     });
 
     // 搜索或翻页可能产生并发请求，只允许最后一次请求更新页面。
@@ -216,7 +196,7 @@ function handleTableFilter(query: DmTableQuery) {
   const nextDataFlowFilter = parseDataFlowFilter(query.filters.dataFlow);
   const filterChanged =
     JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value) ||
-    nextDataFlowFilter !== dataFlowFilter.value;
+    JSON.stringify(nextDataFlowFilter) !== JSON.stringify(dataFlowFilter.value);
   const nextPageSize = query.pagination.pageSize ?? pageSize.value;
   const pageSizeChanged = nextPageSize !== pageSize.value;
 
@@ -224,12 +204,8 @@ function handleTableFilter(query: DmTableQuery) {
   dataFlowFilter.value = nextDataFlowFilter;
   pageSize.value = nextPageSize;
   if (filterChanged || pageSizeChanged) {
-    const shouldReloadFirstPage =
-      pageSizeChanged || currentPage.value !== QUALITY_PLAN_DEFAULT_PAGE;
     currentPage.value = QUALITY_PLAN_DEFAULT_PAGE;
-    if (shouldReloadFirstPage) {
-      void loadQualityPlans();
-    }
+    void loadQualityPlans();
     return;
   }
 
@@ -240,24 +216,29 @@ function handleTableFilter(query: DmTableQuery) {
   }
 }
 
-/** 将枚举筛选值收窄为页面支持的数据流转类型。 */
-function parseDataFlowFilter(value: unknown): QualityPlanDataFlow | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return candidate === "selfReview" ? candidate : undefined;
+/** 将页面数据流转值转换为分页接口的复审方式枚举。 */
+function toReviewMode(value: QualityPlanDataFlowFilter): QualityPlanReviewMode {
+  return value === "teamReview" ? "TEAM_REVIEWER" : "ORIGINAL_REVIEWER";
 }
 
-/** 将表格数字筛选值收窄为当前页区间过滤条件。 */
-function parseLevelFilter(value: unknown): LevelFilter | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate || typeof candidate !== "object") return undefined;
+/** 将表头复选值收窄为页面支持的数据流转过滤集合。 */
+function parseDataFlowFilter(value: unknown): QualityPlanDataFlowFilter[] {
+  if (!Array.isArray(value)) return [];
 
-  const filter = candidate as Record<string, unknown>;
-  const min = typeof filter.min === "number" ? filter.min : undefined;
-  const max = typeof filter.max === "number" ? filter.max : undefined;
-  const strict = typeof filter.strict === "boolean" ? filter.strict : true;
-  return min === undefined && max === undefined
-    ? undefined
-    : { min, max, strict };
+  return value.filter(
+    (item): item is QualityPlanDataFlowFilter =>
+      item === "teamReview" || item === "selfReview",
+  );
+}
+
+/** 将表头复选值收窄为当前支持的 1～3 级过滤集合。 */
+function parseLevelFilter(value: unknown): QualityPlanLevelFilter[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(
+    (item): item is QualityPlanLevelFilter =>
+      item === 1 || item === 2 || item === 3,
+  );
 }
 
 /** 失败状态下按当前查询条件重新请求。 */

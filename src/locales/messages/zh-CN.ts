@@ -1301,7 +1301,7 @@ export default {
       confirm: "确认",
       removeLevel: "删除本级",
       view: "查看",
-      edit: "修改",
+      edit: "编辑",
       delete: "删除",
       retry: "重试",
     },
