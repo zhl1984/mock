@@ -13,11 +13,12 @@ const emit = defineEmits<{
 }>();
 /** 样本级不发激活，查看事件由宿主清空选择并打开弹框。 */
 function handleSelect(record: { qcId: string; annotationId: string }) {
-  if (record.annotationId)
-    emit("annotation-activate", { annotationId: record.annotationId });
-  emit("quality-view", {
-    qcId: record.qcId,
-    annotationId: record.annotationId,
-  });
+  emit("annotation-activate", { annotationId: record.annotationId ?? null });
+  if (!record.annotationId) {
+    emit("quality-view", {
+      qcId: record.qcId,
+      annotationId: record.annotationId,
+    });
+  }
 }
 </script>

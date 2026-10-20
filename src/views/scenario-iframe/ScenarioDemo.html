@@ -79,6 +79,23 @@
         flex: 2;
       }
 
+      /* 右侧两个平台共用下方约定区，iframe 与代码区分别滚动。 */
+      .sd-platform-workspace {
+        flex: 2;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .sd-platform-panels {
+        flex: 1;
+        min-height: 180px;
+        display: flex;
+        gap: 16px;
+        overflow: hidden;
+      }
+
       .sd-platform[hidden] {
         display: none;
       }
@@ -156,9 +173,9 @@
       }
 
       .sd-code-panel {
-        height: 400px;
-        flex: 0 1 400px;
-        min-height: 200px;
+        height: 320px;
+        flex: 0 1 320px;
+        min-height: 160px;
         display: flex;
         flex-direction: column;
         border: 1px solid currentColor;
@@ -170,6 +187,24 @@
         flex-wrap: wrap;
         gap: 8px;
         padding: 8px;
+      }
+
+      /* 固定到当前文档视口，保留节点以维护示例内容和滚动位置。 */
+      .sd-code-panel.sd-code-panel--fullscreen {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        z-index: 1000;
+        background: var(--sd-background);
+        color: var(--sd-text);
+      }
+
+      .sd-code-fullscreen {
+        margin-left: auto;
       }
 
       /* 面板内部示例先保留紧凑空区域，后续逐步填充代码。 */
@@ -190,6 +225,11 @@
         padding: 8px;
         overflow: auto;
         white-space: pre;
+      }
+
+      /* 说明区只展示 radio 当前选中的内容，避免 flex 覆盖隐藏语义。 */
+      .sd-code-content[hidden] {
+        display: none;
       }
 
       .sd-quality-dialog {
@@ -322,50 +362,128 @@
           ><code id="scenario-code"></code></pre>
         </section>
       </section>
-      <section id="property-section" class="sd-platform">
-        <div class="sd-controls"><h2>属性 iframe</h2></div>
-        <output
-          id="property-url"
-          class="sd-frame-url"
-          aria-label="属性 iframe URL"
-        ></output>
-        <div id="property-platform"></div>
-        <section
-          class="sd-code-panel sd-panel-code"
-          aria-label="属性面板内部代码示例"
-        >
-          <header class="sd-code-toolbar">
-            <strong>属性面板代码示例</strong>
-            <button type="button" disabled>复制代码</button>
-          </header>
-          <pre
-            class="sd-code-content"
-            tabindex="0"
-          ><code id="property-panel-code"></code></pre>
-        </section>
-      </section>
-      <section class="sd-platform">
-        <div class="sd-controls">
-          <h2>平台 iframe</h2>
+      <section class="sd-platform-workspace" aria-label="平台面板与开发约定">
+        <div class="sd-platform-panels">
+          <section id="property-section" class="sd-platform">
+            <div class="sd-controls"><h2>属性 iframe</h2></div>
+            <output
+              id="property-url"
+              class="sd-frame-url"
+              aria-label="属性 iframe URL"
+            ></output>
+            <div id="property-platform"></div>
+          </section>
+          <section class="sd-platform">
+            <div class="sd-controls">
+              <h2>平台 iframe</h2>
+            </div>
+            <output
+              id="label-url"
+              class="sd-frame-url"
+              aria-label="标签 iframe URL"
+            ></output>
+            <div id="platform"></div>
+          </section>
         </div>
-        <output
-          id="label-url"
-          class="sd-frame-url"
-          aria-label="标签 iframe URL"
-        ></output>
-        <div id="platform"></div>
-        <section
-          class="sd-code-panel sd-panel-code"
-          aria-label="标签面板内部代码示例"
-        >
-          <header class="sd-code-toolbar">
-            <strong>标签面板代码示例</strong>
-            <button type="button" disabled>复制代码</button>
+        <section class="sd-code-panel" aria-label="平台开发说明">
+          <header
+            id="development-guide-switch"
+            class="sd-code-toolbar"
+            role="radiogroup"
+            aria-label="开发说明内容"
+          >
+            <label
+              ><input
+                type="radio"
+                name="development-guide"
+                value="conventions"
+                aria-controls="conventions-content"
+                checked
+              />开发约定</label
+            >
+            <label
+              ><input
+                type="radio"
+                name="development-guide"
+                value="message-types"
+                aria-controls="message-types-content"
+              />已注册通讯类型</label
+            >
           </header>
           <pre
+            id="conventions-content"
             class="sd-code-content"
             tabindex="0"
-          ><code id="label-panel-code"></code></pre>
+          ><code id="conventions-code">1. templates：最小可复用 UI 组件
+   只负责展示、输入、表单校验；不处理路由、接口、mock 加载和 iframe 通信。
+   通过 props 接收数据，通过模型和事件通知父级，不依赖具体业务布局。
+
+2. layouts：最终业务面板
+   组合调度 templates，托管业务状态，初始化/覆写数据，调用统一 API。
+   Demo mock 由 layout 提供；模板不直接读取 mock。
+
+2.1 出站通信：配置映射，使用 emit
+   在 layouts/&lt;scenarioType&gt;/index.ts 的对应布局配置 messageEvents：
+   "annotation-activate": { type: "ANNOTATION_ACTIVATE", target: "scenario" }
+   layout 调用 emit("annotation-activate", { annotationId }) 触发发送。
+   嵌套模板事件由父级显式转发；不要自行创建消息客户端或访问其他 iframe。
+   场景下发的激活状态不重复回发；用户主动选择/取消才通知场景。
+
+2.2 按需收集：注册处理器，包含校验
+   const unregister = props.registerCollector?.("quality-submit", () => {
+     // 使用模板的表单规则校验 layout 持有的 form。
+     const error = validateQcForm(form.value);
+     if (error) return {
+       valid: false, errors: [{ field: "opinion", message: error }],
+     };
+     return { valid: true, data: { ...form.value } };
+   });
+   onBeforeUnmount(() => unregister?.());
+   purpose 可自定义，未注册即不参与；切换注册时也需清理旧处理器。
+   返回内容需支持结构化克隆，不包含函数、DOM 等不可传输内容。</code></pre>
+          <pre
+            id="message-types-content"
+            class="sd-code-content"
+            tabindex="0"
+            hidden
+          ><code>   【SDK 内置：scenario → platform】
+   ANNOTATIONS_SYNC
+     同步标注：{ action, annotation?, annotations? }
+     action：sync / add / update / delete / active。
+   SCENARIO_CONTEXT
+     更新展示上下文：{ theme, locale }。
+   COLLECT_DATA
+     按需收集：{ purpose }；purpose 由业务约定，不是消息 type。
+
+   【SDK 内置：platform → scenario】
+   ANNOTATION_ACTIVATE
+     激活或取消标注：{ annotationId }，null 表示取消。
+   ANNOTATION_REMOVE
+     删除标注：{ annotationId } 或 { annotationIds }。
+
+   【base 内部握手与回执：接收方 → 请求方】
+   RECEIPT_HANDSHAKE
+     确认是否参与：{ accepted }，携带 handshakeId、receiptId。
+   RECEIPT_RESULT
+     返回收集结果，payload 由业务决定，如 { valid, data, errors }。
+     握手/回执由 SDK 管理，业务无需手动发送；base 不判断业务 valid。
+
+   【Demo 已注册业务消息：非 SDK 内置】
+   PROPERTY_PANEL_READY：property → label
+     属性面板就绪，请求当前对象快照。
+   PROPERTY_OBJECT_SYNC：label → property
+     { objectId, attributes, values, showErrors }。
+   PROPERTY_VALUES_CHANGE：property → label
+     { objectId, values }，按对象 ID 合并属性变化。
+   OPEN_QUALITY_VIEW：qc-history → scenario
+     { qcId, annotationId }，打开历史意见查看；无标注 ID 时不跳帧。
+
+   【保留的业务约定：通过 onMessage 自行处理】
+   PLATFORM_STATE_SYNC：platform → scenario 或其他 platform
+     payload 由业务定义，SDK 不缓存或解释该状态。
+
+   平台间消息均经 scenario 中继；post / postToPlatform 可使用自定义 type。
+   submitAnnotations、submitQuality 等是 API 方法，不是 postMessage type。</code></pre>
         </section>
       </section>
     </main>
@@ -390,21 +508,6 @@
           class="sd-code-content"
           tabindex="0"
         ><code id="qc-panel-code"></code></pre>
-      </section>
-      <section
-        id="qc-history-code-panel"
-        class="sd-code-panel sd-panel-code"
-        aria-label="质检历史内部代码示例"
-        hidden
-      >
-        <header class="sd-code-toolbar">
-          <strong>质检历史代码示例</strong>
-          <button type="button" disabled>复制代码</button>
-        </header>
-        <pre
-          class="sd-code-content"
-          tabindex="0"
-        ><code id="qc-history-panel-code"></code></pre>
       </section>
       <form method="dialog" class="sd-quality-footer">
         <button id="qc-collect" type="button">收集质检意见</button>
@@ -608,10 +711,8 @@
         url.searchParams.set("mode", type === "qc" ? "quality" : "view");
         document.getElementById("qc-collect").hidden =
           type !== "qc" || Boolean(qcId);
-        // 两种质检布局复用弹窗，但各自保留独立的内部代码示例区域。
+        // 仅质检表单保留内部代码示例，质检历史只展示业务面板。
         document.getElementById("qc-code-panel").hidden = type !== "qc";
-        document.getElementById("qc-history-code-panel").hidden =
-          type !== "qc-history";
         // 查看具体历史时复用同一弹框，显式清理旧消息参数。
         if (qcId) {
           url.searchParams.set("qcId", qcId);
@@ -833,7 +934,7 @@
       /** 响应平台激活通知；Demo 以列表定位代替场景跳帧，不重复回发 active。 */
       function handlePlatformAnnotationActive(annotationId) {
         // 平台取消对象或标注激活时，场景也必须清空旧选择，且不回发消息。
-        if (annotationId === null) {
+        if (!annotationId) {
           activeId = null;
           render();
           report("平台取消激活标注");
@@ -883,7 +984,7 @@
         // Demo 默认关闭 SDK 通信日志；需要调试 postMessage 时改为 true。
         // 构建项目建议 log: process.env.NODE_ENV === "development"；
         // Vite 可用 import.meta.env.DEV；普通浏览器没有 process 全局，不直接复制执行。
-        log: false,
+        log: true,
       });
 
       // ==================== 2. Demo 辅助功能（非场景接入协议） ====================
@@ -1577,6 +1678,69 @@ qualityFrame = null;`,
         document
           .getElementById("copy-qc-code")
           .addEventListener("click", handleCopyCode);
+        /** radio 只切换说明内容，不改变场景操作代码或质检代码。 */
+        function handleDevelopmentGuideChange(event) {
+          const showTypes = event.target.value === "message-types";
+          document.getElementById("conventions-content").hidden = showTypes;
+          document.getElementById("message-types-content").hidden = !showTypes;
+        }
+        document
+          .getElementById("development-guide-switch")
+          .addEventListener("change", handleDevelopmentGuideChange);
+
+        let fullscreenPanel = null;
+        /** 恢复当前示例原布局，保留内容节点及其滚动状态。 */
+        function restoreCodePanel() {
+          if (!fullscreenPanel) return;
+          fullscreenPanel.classList.remove("sd-code-panel--fullscreen");
+          const button = fullscreenPanel.querySelector(".sd-code-fullscreen");
+          button.textContent = "全屏";
+          button.setAttribute("aria-pressed", "false");
+          fullscreenPanel = null;
+        }
+
+        /** 同时只展开一个示例区，按钮再次点击时恢复原位置。 */
+        function handleCodeFullscreen(event) {
+          const panel = event.currentTarget.closest(".sd-code-panel");
+          const restore = panel === fullscreenPanel;
+          restoreCodePanel();
+          if (restore) return;
+          fullscreenPanel = panel;
+          panel.classList.add("sd-code-panel--fullscreen");
+          event.currentTarget.textContent = "还原";
+          event.currentTarget.setAttribute("aria-pressed", "true");
+        }
+
+        // 共用初始化覆盖场景、开发说明与质检代码区，不影响原有操作按钮。
+        document.querySelectorAll(".sd-code-panel").forEach((panel) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "sd-code-fullscreen";
+          button.textContent = "全屏";
+          button.setAttribute("aria-label", "切换代码示例全屏");
+          button.setAttribute("aria-pressed", "false");
+          button.addEventListener("click", handleCodeFullscreen);
+          panel.querySelector(".sd-code-toolbar").append(button);
+        });
+
+        // Escape 优先还原代码，避免直接关闭承载代码区的质检弹窗。
+        document.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key !== "Escape" || !fullscreenPanel) return;
+            event.preventDefault();
+            event.stopPropagation();
+            restoreCodePanel();
+          },
+          true,
+        );
+        document.addEventListener("demo-code-change", (event) => {
+          if (
+            event.detail === "qc-close" &&
+            fullscreenPanel?.id === "qc-code-panel"
+          )
+            restoreCodePanel();
+        });
         showSnippet("init");
       })();
     </script>

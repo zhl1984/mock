@@ -227,10 +227,14 @@ onMounted(() => {
   void loadLabels();
 });
 
-// 对象切换、标注点击及删除引起的选中变化统一通知场景，null 同步取消激活。
+let applyingScenarioState = false;
+// 只有本地操作通知场景；同步 watcher 让入站消息的抑制边界覆盖本次状态更新。
 watch(
   () => state.value.annotationId,
-  (annotationId) => emit("annotation-activate", { annotationId }),
+  (annotationId) => {
+    if (!applyingScenarioState) emit("annotation-activate", { annotationId });
+  },
+  { flush: "sync" },
 );
 
 /** 更新标签列表，并清理已不存在的激活标签。 */
@@ -290,7 +294,7 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
     };
     return;
   }
-  const currentId = info.annotation.annotationId;
+  const currentId = info.annotation?.annotationId;
   // 单条动作以本地 state 为基准；可选全量字段不覆盖本次动作之外的数据。
   if (info.action === "add") {
     state.value.annotations = [
@@ -312,9 +316,9 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
     case "active": {
       // 空标注表示取消激活；未知 ID 不产生虚假的选中状态。
       const id = info.annotation?.annotationId;
-      const annotationId = state.value.annotations.some(
-        (item) => item.annotationId === id,
-      )
+      // 动作携带全量快照时优先采用，避免异步挂载或快速连续消息留下旧列表。
+      const annotations = info.annotations ?? state.value.annotations;
+      const annotationId = annotations.some((item) => item.annotationId === id)
         ? (id ?? null)
         : null;
       const object =
@@ -325,6 +329,7 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
             );
       state.value = {
         ...state.value,
+        annotations,
         annotationId,
         objectId: object?.id ?? null,
         labelId: object?.labelKey ?? state.value.labelId,
@@ -496,9 +501,15 @@ watch(
   () => props.annotationInfo,
   (info) => {
     // 未收到消息不执行业务动作；保留完整载荷供当前场景分发处理。
-    if (info) syncAnnotationState(info);
+    if (!info) return;
+    applyingScenarioState = true;
+    try {
+      syncAnnotationState(info);
+    } finally {
+      applyingScenarioState = false;
+    }
   },
-  { deep: true },
+  { immediate: true },
 );
 </script>
 
