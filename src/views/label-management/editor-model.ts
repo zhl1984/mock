@@ -1,3 +1,8 @@
+import {
+  isEditorData,
+  readSavedLabelEditor,
+  writeSavedLabelEditor,
+} from "./editor-storage";
 import { getLabelTemplateMock } from "./mock-data";
 
 export type LabelAttributeType =
@@ -73,8 +78,6 @@ export type LabelTemplateEditorData = {
   modelMatchingEnabled: boolean;
   modelLabelMatches: LabelModelMatch[];
 };
-
-const EDITOR_STORAGE_PREFIX = "label-template-editor:";
 
 function emptyConstraints(): LabelEditorItem["constraints"] {
   return {
@@ -171,16 +174,6 @@ export function cloneEditorData(
   return JSON.parse(JSON.stringify(data)) as LabelTemplateEditorData;
 }
 
-function isEditorData(value: unknown): value is LabelTemplateEditorData {
-  if (!value || typeof value !== "object") return false;
-  const data = value as Partial<LabelTemplateEditorData>;
-  return (
-    typeof data.name === "string" &&
-    Array.isArray(data.labels) &&
-    Array.isArray(data.globalLabels)
-  );
-}
-
 /** 创建默认文本属性，供初始样例与编辑器新增共用。 */
 export function createDefaultLabelAttribute(id: string): LabelEditorAttribute {
   return {
@@ -242,30 +235,23 @@ function normalizeEditorData(
   return cloned;
 }
 
+/** 读取已保存的完整编辑数据；只在无记录时建立默认草稿。 */
 export function getLabelTemplateEditorData(
   templateId: string,
 ): LabelTemplateEditorData {
-  try {
-    const saved = JSON.parse(
-      sessionStorage.getItem(`${EDITOR_STORAGE_PREFIX}${templateId}`) ?? "null",
-    ) as unknown;
-    if (isEditorData(saved)) return normalizeEditorData(saved);
-  } catch {
-    // 本地草稿损坏时恢复默认编辑数据。
-  }
+  const saved = readSavedLabelEditor(templateId);
   return normalizeEditorData(
-    templateId === "0001" ? vehicleEditor() : blankEditor(templateId),
+    saved ??
+      (templateId === "0001" ? vehicleEditor() : blankEditor(templateId)),
   );
 }
 
+/** 显式保存完整编辑数据，写入失败时由调用方保留草稿并提示。 */
 export function saveLabelTemplateEditorData(
   templateId: string,
   data: LabelTemplateEditorData,
 ): void {
-  sessionStorage.setItem(
-    `${EDITOR_STORAGE_PREFIX}${templateId}`,
-    JSON.stringify(data),
-  );
+  writeSavedLabelEditor(templateId, data);
 }
 
 export function parseLabelTemplateEditorJson(

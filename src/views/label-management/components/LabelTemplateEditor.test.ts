@@ -57,6 +57,7 @@ async function mountEditorWithEvents(events: {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -71,9 +72,18 @@ beforeEach(() => {
 afterEach(() => {
   dispose();
   document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
 describe("label template editor", () => {
+  it("损坏的本地草稿显示加载错误并禁止保存覆盖", async () => {
+    localStorage.setItem("label-template-editor:0001", "{");
+    const container = await mountEditor();
+    expect(container.textContent).toContain("本地模拟数据加载失败");
+    expect(button(container, "重新加载")).toBeDefined();
+    expect(button(container, "确认")).toBeUndefined();
+    expect(localStorage.getItem("label-template-editor:0001")).toBe("{");
+  });
   it("调色板自定义颜色在标签切换和保存后独立回显", async () => {
     const container = await mountEditor();
     const input = container.querySelector<HTMLInputElement>(
@@ -104,7 +114,7 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-editor:0001")!,
+      localStorage.getItem("label-template-editor:0001")!,
     ) as {
       labels: Array<{ id: string; color: string }>;
     };
@@ -155,7 +165,7 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-editor:0001")!,
+      localStorage.getItem("label-template-editor:0001")!,
     ) as typeof data;
     expect(saved.labels.find((label) => label.id === "truck")?.color).toBe(
       "#c00000",
@@ -815,7 +825,7 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-editor:0001")!,
+      localStorage.getItem("label-template-editor:0001")!,
     ) as {
       labels: Array<{ id: string; attributes: Array<{ required: boolean }> }>;
     };
@@ -1067,7 +1077,7 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-editor:0001")!,
+      localStorage.getItem("label-template-editor:0001")!,
     ) as {
       globalLabels: Array<{
         attributes: Array<{
@@ -1216,13 +1226,58 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     expect(close).toHaveBeenCalled();
-    expect(sessionStorage.getItem("label-template-editor:0001")).toContain(
+    expect(localStorage.getItem("label-template-editor:0001")).toContain(
       "机动车训练模版",
     );
 
     close.mockReset();
     button(container.querySelector("[data-editor-footer]")!, "取消").click();
     expect(close).toHaveBeenCalled();
+  });
+
+  it("名称与编辑内容只提交一次快照，列表同步读取保存名称", async () => {
+    const close = vi.fn();
+    const container = await mountEditorWithEvents({ onClose: close });
+    const nameInput = container.querySelector<HTMLInputElement>(
+      "[data-template-name]",
+    )!;
+    nameInput.value = "一致保存的名称";
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    button(container.querySelector("[data-editor-footer]")!, "确认").click();
+    await nextTick();
+    expect(write).toHaveBeenCalledTimes(1);
+    const { getLabelTemplateMock } = await import("../mock-data");
+    expect(getLabelTemplateMock("0001")?.name).toBe("一致保存的名称");
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("存储失败保留编辑内容且不关闭，恢复后可重试保存", async () => {
+    const close = vi.fn();
+    const container = await mountEditorWithEvents({ onClose: close });
+    const nameInput = container.querySelector<HTMLInputElement>(
+      "[data-template-name]",
+    )!;
+    nameInput.value = "存储失败后重试";
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const write = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("Full", "QuotaExceededError");
+      });
+    button(container.querySelector("[data-editor-footer]")!, "确认").click();
+    await nextTick();
+    expect(close).not.toHaveBeenCalled();
+    expect(nameInput.value).toBe("存储失败后重试");
+    write.mockRestore();
+    button(container.querySelector("[data-editor-footer]")!, "确认").click();
+    await nextTick();
+    expect(close).toHaveBeenCalledOnce();
+    expect(localStorage.getItem("label-template-editor:0001")).toContain(
+      "存储失败后重试",
+    );
   });
 
   it("JSON 模式不允许保存重复的模型标签映射", async () => {
@@ -1253,6 +1308,6 @@ describe("label template editor", () => {
     await nextTick();
 
     expect(close).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem("label-template-editor:0001")).toBeNull();
+    expect(localStorage.getItem("label-template-editor:0001")).toBeNull();
   });
 });

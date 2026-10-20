@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { i18n } from "@/locales";
 import {
@@ -32,45 +33,27 @@ import type {
   ImageAnnotationTool,
 } from "./types";
 import { formatWorkbenchElapsedTime } from "./time";
+import {
+  readImageAnnotationMock,
+  saveImageAnnotationMock,
+  type ImageAnnotationSnapshot,
+} from "@/api/image-annotation-mock";
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const isQualityMode = computed(() => route.name === "image-annotation-quality");
 const activeTool = ref<ImageAnnotationTool | null>(
   isQualityMode.value ? "move" : "rectangle",
 );
 const currentSampleIndex = ref(0);
-const comments = createInitialImageAnnotationComments();
-const currentSample = computed(
-  () => IMAGE_ANNOTATION_SAMPLES[currentSampleIndex.value],
-);
-const sampleId = computed(() => currentSample.value.id);
-const {
-  currentFrame,
-  autoLoad,
-  loadedFrames,
-  resource,
-  loading,
-  failed,
-  moveToFrame,
-} = useAnnotationFrames(sampleId, IMAGE_ANNOTATION_TIMELINE.totalFrames);
-const sequence = useAnnotationSequence(sampleId, currentFrame);
-const {
-  results,
-  previousResults,
-  nextResults,
-  motionPaths,
-  panelResults,
-  selectedResultId,
-  selectedResult,
-  keyframes,
-  interpolatedFrames,
-  canInterpolate,
-  isKeyframe,
-  canToggleKeyframe,
-  history,
-  redoHistory,
-} = sequence;
+const results = ref(createInitialImageAnnotationResults());
+const comments = ref(createInitialImageAnnotationComments());
+const savedSnapshot = ref<ImageAnnotationSnapshot>();
+const storageLoadFailed = ref(false);
+const history = ref<ImageAnnotationResult[][]>([]);
+const redoHistory = ref<ImageAnnotationResult[][]>([]);
+const selectedResultId = ref<string>();
 const qualityCommentOpen = ref(false);
 const overlayEnabled = ref(false);
 const qualityCommentTargetId = ref<string>();
@@ -99,6 +82,7 @@ function updateElapsedTime(): void {
 }
 
 onMounted(() => {
+  loadCurrentSample();
   elapsedStartedAt = Date.now();
   updateElapsedTime();
   elapsedTimer = window.setInterval(updateElapsedTime, 1000);
@@ -196,29 +180,65 @@ function handleRedo(): void {
   isSaved.value = false;
 }
 
-/** 标记本地原型数据为已保存，正式接入时替换为 API 保存请求。 */
+/** 恢复当前样本的已保存数据；撤回历史不跨样本串用。 */
+function loadCurrentSample(): void {
+  history.value = [];
+  redoHistory.value = [];
+  selectedResultId.value = undefined;
+  try {
+    const snapshot = readImageAnnotationMock(currentSample.value.id);
+    results.value = snapshot.results;
+    comments.value = snapshot.comments;
+    savedSnapshot.value = snapshot;
+    storageLoadFailed.value = false;
+    isSaved.value = snapshot.status !== "draft";
+  } catch {
+    // 不展示其他样本或种子数据，禁止后续保存覆盖损坏缓存。
+    results.value = [];
+    comments.value = [];
+    savedSnapshot.value = undefined;
+    storageLoadFailed.value = true;
+    isSaved.value = false;
+    message.error(t("common.mockLoadFailed"));
+  }
+}
+
+/** 先持久化再更新已保存状态；失败保留当前输入，允许释放空间后重试。 */
+function persistCurrentSample(
+  patch: Partial<ImageAnnotationSnapshot>,
+): boolean {
+  if (storageLoadFailed.value) {
+    message.error(t("common.mockLoadFailed"));
+    return false;
+  }
+  const snapshot: ImageAnnotationSnapshot = {
+    ...savedSnapshot.value,
+    status: savedSnapshot.value?.status === "submitted" ? "submitted" : "saved",
+    results: results.value,
+    comments: comments.value,
+    ...patch,
+  };
+  try {
+    saveImageAnnotationMock(currentSample.value.id, snapshot);
+    savedSnapshot.value = snapshot;
+    comments.value = snapshot.comments;
+    isSaved.value = true;
+    return true;
+  } catch {
+    message.error(t("common.mockSaveFailed"));
+    return false;
+  }
+}
+
+/** 显式保存当前样本标注结果、属性与批注，成功后反馈。 */
 function handleSave(): void {
-  isSaved.value = true;
+  if (!persistCurrentSample({ status: "saved" })) return;
   message.success("标注结果已保存");
 }
 
-/** 按关键帧生成当前轨迹的中间几何，结果作为一次完整操作保存。 */
-function handleInterpolate(): void {
-  if (isQualityMode.value || !canInterpolate.value) return;
-  sequence.interpolate();
-  isSaved.value = false;
-}
-
-/** 关键帧标记作为真实编辑进入历史，加载及质检期间不允许修改。 */
-function handleKeyframeChange(enabled: boolean): void {
-  if (isQualityMode.value || loading.value || failed.value) return;
-  sequence.setKeyframe(enabled);
-  isSaved.value = false;
-}
-
-/** 提交当前样本的原型结果，不在首期改变任务或后端状态。 */
+/** 提交结果和提交状态均留存在本地，不改变真实后端任务。 */
 function handleSubmit(): void {
-  isSaved.value = true;
+  if (!persistCurrentSample({ status: "submitted" })) return;
   message.success("样本标注已提交");
 }
 
@@ -234,14 +254,30 @@ function handleRejectClose(): void {
   rejectType.value = "must-fix";
 }
 
-/** 确认驳回当前样本并给出操作反馈。 */
+/** 保存当前样本的驳回原因和类型，存储失败保留弹窗。 */
 function handleRejectConfirm(): void {
+  if (
+    !persistCurrentSample({
+      review: {
+        decision: "reject",
+        reason: rejectReason.value,
+        type: rejectType.value,
+      },
+    })
+  )
+    return;
   message.warning("样本已驳回");
   handleRejectClose();
 }
 
-/** 质检模式下标记当前样本为通过结果。 */
+/** 保存当前样本的通过结论后再给出操作反馈。 */
 function handlePass(): void {
+  if (
+    !persistCurrentSample({
+      review: { decision: "pass", reason: "", type: "must-fix" },
+    })
+  )
+    return;
   message.success("样本已通过");
 }
 
@@ -250,8 +286,7 @@ function handleSampleMove(step: number): void {
   const nextIndex = currentSampleIndex.value + step;
   if (nextIndex < 0 || nextIndex >= IMAGE_ANNOTATION_SAMPLES.length) return;
   currentSampleIndex.value = nextIndex;
-  overlayEnabled.value = false;
-  selectedResultId.value = undefined;
+  loadCurrentSample();
 }
 
 /** 仅切换当前工具，画布根据工具类型决定拖拽或单击的创建策略。 */
@@ -282,8 +317,27 @@ function handleQualityCommentClose(): void {
   qualityCommentType.value = "must-fix";
 }
 
-/** 保存当前质检批注，首期保留前端交互并提示结果。 */
+/** 将当前对象的质检批注加入样本快照，保存失败时保留输入。 */
 function handleQualityCommentSave(): void {
+  const target = results.value.find(
+    (result) => result.id === qualityCommentTargetId.value,
+  );
+  if (!target) return;
+  const nextComments = [
+    ...comments.value,
+    {
+      id: `comment-${crypto.randomUUID()}`,
+      order:
+        comments.value.reduce(
+          (maximum, comment) => Math.max(maximum, comment.order),
+          0,
+        ) + 1,
+      labelName: target.labelName ?? `${target.label}${target.order}`,
+      reason: qualityOpinion.value,
+      type: qualityCommentType.value,
+    },
+  ];
+  if (!persistCurrentSample({ comments: nextComments })) return;
   message.success("质检批注已保存");
   handleQualityCommentClose();
 }

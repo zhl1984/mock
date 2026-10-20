@@ -3,6 +3,7 @@ import { inject, nextTick, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
+import { createProjectDesign } from "@/api/project-design";
 import { saveProjectDetailDesignChanges } from "@/api/project-detail-design";
 import dayjs from "dayjs";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -19,7 +20,10 @@ import type {
   ProjectFormDraft,
   ProjectModalMode,
 } from "@/views/project-management/types";
-import { fromProjectDetail } from "@/views/project-management/utils";
+import {
+  PROJECT_REVIEWER_KEYS,
+  fromProjectDetail,
+} from "@/views/project-management/utils";
 
 const props = defineProps<{
   mode: ProjectModalMode;
@@ -173,6 +177,52 @@ async function handleCreate(): Promise<void> {
     draft.qualityPlan = qualityPlanRef.value!.getForm();
     draft.members = membersRef.value!.getForm();
     draft.iteration = iterationRef.value!.getForm();
+    // 仅保存用户已确认的 mock 配置；写入失败由现有错误分支保留表单。
+    const categoryIds = {
+      image: 1,
+      "point-cloud": 2,
+      text: 3,
+      "large-model": 4,
+      "audio-video": 5,
+      collection: 6,
+    };
+    createProjectDesign({
+      projectName: draft.basic.projectName,
+      projectDesc: draft.basic.projectDesc,
+      projectType: draft.basic.projectType,
+      startDate: draft.basic.dateRange[0] ?? undefined,
+      deadline: draft.basic.dateRange[1] ?? "",
+      annotationTypeId: categoryIds[draft.basic.projectTypeCategory],
+      sceneId: 0,
+      sceneName: draft.basic.sceneType,
+      ownerUserId: -1,
+      datasetId: draft.dataSource.datasetId!,
+      dataType: draft.dataSource.dataType,
+      batchSize: draft.dataSource.batchSize!,
+      dataCount: 0,
+      annotatorUserIds:
+        draft.members.annotatorUserId === undefined
+          ? []
+          : [draft.members.annotatorUserId],
+      qualityUserIds: Object.fromEntries(
+        draft.members.reviewerUserIds.map((id, index) => [
+          PROJECT_REVIEWER_KEYS[index],
+          id === undefined ? [] : [id],
+        ]),
+      ),
+      memberNames: membersRef.value!.getAssignments?.().memberNames ?? {},
+      preAnnotationEnabled: draft.iteration.preAnnotationEnabled,
+      iterationEnabled: draft.iteration.iterationEnabled,
+      iterationConfig: draft.iteration.iterationEnabled
+        ? {
+            targetAccuracy: draft.iteration.iterationConfig.targetAccuracy!,
+            maxRounds: draft.iteration.iterationConfig.maxRounds!,
+          }
+        : null,
+      ...dataRef.value!.getSnapshot?.(),
+      ...labelTemplateRef.value!.getSnapshot?.(),
+      ...qualityPlanRef.value!.getSnapshot?.(),
+    });
     message.success(t("projectManagement.feedback.createSuccess"));
     handleBack();
   } catch (error: unknown) {

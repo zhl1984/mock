@@ -28,8 +28,8 @@ import {
   type LabelEditorAttribute,
   type LabelEditorAttributeOption,
   type LabelEditorItem,
+  type LabelTemplateEditorData,
 } from "../editor-model";
-import { updateLabelTemplateMock } from "../mock-data";
 
 const props = defineProps<{ templateId: string }>();
 const emit = defineEmits<{
@@ -37,7 +37,27 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 
-const draft = ref(getLabelTemplateEditorData(props.templateId));
+const loadFailed = ref(false);
+/** 读取失败只生成不可提交的占位状态，界面显示错误并保留原数据。 */
+function loadDraft(): LabelTemplateEditorData {
+  try {
+    return getLabelTemplateEditorData(props.templateId);
+  } catch {
+    loadFailed.value = true;
+    return {
+      name: "",
+      labels: [],
+      globalLabels: [],
+      modelMatchingEnabled: false,
+      modelLabelMatches: [],
+    };
+  }
+}
+/** 重新挂载编辑器，让标签选择与属性状态随已修复的存储一起初始化。 */
+function handleReload(): void {
+  window.location.reload();
+}
+const draft = ref(loadDraft());
 const editorMode = ref<"visual" | "json">("visual");
 const jsonText = ref("");
 const activeLabelTab = ref<"label" | "global" | "model">("label");
@@ -538,7 +558,9 @@ function hasDuplicateModelLabelMatches(): boolean {
   return new Set(selectedModelLabels).size !== selectedModelLabels.length;
 }
 
+/** 验证后保存完整编辑数据；失败保留草稿，不发出关闭或成功通知。 */
 function save(): void {
+  if (loadFailed.value) return;
   if (editorMode.value === "json") {
     const parsed = parseLabelTemplateEditorJson(jsonText.value);
     if (!parsed) {
@@ -551,15 +573,23 @@ function save(): void {
     message.error(t("labelManagement.editor.modelMatching.duplicate"));
     return;
   }
-  saveLabelTemplateEditorData(props.templateId, draft.value);
-  updateLabelTemplateMock(props.templateId, { name: draft.value.name });
+  try {
+    saveLabelTemplateEditorData(props.templateId, draft.value);
+  } catch {
+    message.error(t("common.mockSaveFailed"));
+    return;
+  }
   message.success("保存成功");
   emit("close");
 }
 </script>
 
 <template>
-  <DmAppFormPageShell class="label-editor-shell">
+  <main v-if="loadFailed" class="label-editor-shell pd-24">
+    <p role="alert">{{ t("common.mockLoadFailed") }}</p>
+    <a-button @click="handleReload">{{ t("common.mockReload") }}</a-button>
+  </main>
+  <DmAppFormPageShell v-else class="label-editor-shell">
     <header class="label-editor-header">
       <a-input
         v-model:value="draft.name"

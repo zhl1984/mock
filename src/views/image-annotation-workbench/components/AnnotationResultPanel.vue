@@ -34,10 +34,9 @@ const panelOpen = ref(true);
 // 属性面板的显隐独立于对象选择，关闭后仍可继续操作当前对象。
 const detailOpen = ref(true);
 const keyword = ref("");
-const commentItems = ref(
-  props.comments?.length
-    ? [...props.comments]
-    : createInitialImageAnnotationComments(),
+// 样本恢复和新增批注会整体替换父级数组；显式空数组不能回落到预置批注。
+const commentItems = computed(
+  () => props.comments ?? createInitialImageAnnotationComments(),
 );
 const expandedLabels = ref<Record<string, boolean>>({});
 const globalTagsExpanded = ref(false);

@@ -19,6 +19,10 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
+import {
+  getProjectDesignRows,
+  deleteProjectDesign,
+} from "@/api/project-design";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -34,6 +38,7 @@ const { t } = useI18n();
 const router = useRouter();
 // const tableMode = import.meta.env.DEV ? "client" : "service";
 const tableMode = "client";
+const useLocalProjectMock = tableMode === "client";
 
 const loading = ref(false);
 const keyword = ref("");
@@ -58,100 +63,6 @@ const stats = ref<ProjectStatistics>({
   FAILED: 0,
 });
 
-const localProjectMockRows: ProjectListItem[] = [
-  {
-    projectId: 9001,
-    projectCode: "PJ202609230001",
-    projectName: "医学影像项目",
-    projectDesc: "医学影像目标检测任务",
-    annotationTypeId: 1,
-    deadline: "2026-10-08",
-    dataCount: 1200,
-    batchSize: 100,
-    projectStatus: "RUNNING",
-    iterationEnabled: true,
-  },
-  {
-    projectId: 9002,
-    projectCode: "PJ202609230002",
-    projectName: "城市点云项目",
-    projectDesc: "城市道路三维点云标注",
-    annotationTypeId: 2,
-    deadline: "2026-10-12",
-    dataCount: 860,
-    batchSize: 100,
-    projectStatus: "PROCESSING",
-    iterationEnabled: false,
-  },
-  {
-    projectId: 9003,
-    projectCode: "PJ202609230003",
-    projectName: "客服文本项目",
-    projectDesc: "客服对话文本处理任务",
-    annotationTypeId: 3,
-    deadline: "2026-10-15",
-    dataCount: 2400,
-    batchSize: 200,
-    projectStatus: "RUNNING",
-    iterationEnabled: false,
-  },
-  {
-    projectId: 9004,
-    projectCode: "PJ202609230004",
-    projectName: "大模型评测项目",
-    projectDesc: "大模型回答质量评测",
-    annotationTypeId: 4,
-    deadline: "2026-09-18",
-    dataCount: 520,
-    batchSize: 100,
-    projectStatus: "COMPLETED",
-    iterationEnabled: false,
-  },
-  {
-    projectId: 9005,
-    projectCode: "PJ202609230005",
-    projectName: "视频分析项目",
-    projectDesc: "视频内容识别与切分任务",
-    annotationTypeId: 5,
-    deadline: "2026-10-18",
-    dataCount: 760,
-    batchSize: 100,
-    projectStatus: "RUNNING",
-    iterationEnabled: false,
-  },
-  {
-    projectId: 9006,
-    projectCode: "PJ202609230006",
-    projectName: "图片采集项目",
-    projectDesc: "图片数据采集与质量校验",
-    annotationTypeId: 6,
-    deadline: "2026-09-21",
-    dataCount: 430,
-    batchSize: 100,
-    projectStatus: "COMPLETED",
-    iterationEnabled: false,
-  },
-  {
-    projectId: 9007,
-    projectCode: "PJ202609230007",
-    projectName: "智能问答项目",
-    projectDesc: "智能问答数据准备任务",
-    annotationTypeId: 7,
-    deadline: "2026-10-22",
-    dataCount: 680,
-    batchSize: 100,
-    projectStatus: "FAILED",
-    iterationEnabled: true,
-  },
-];
-
-const localProjectMockStats: ProjectStatistics = {
-  total: localProjectMockRows.length,
-  PROCESSING: 1,
-  RUNNING: 3,
-  COMPLETED: 2,
-  FAILED: 1,
-};
 const statusMap = computed<
   Record<ProjectStatus, { label: string; className: string }>
 >(() => ({
@@ -312,11 +223,19 @@ function getIterationStatus(enabled: boolean) {
 
 /** 按当前搜索与分页条件刷新项目列表。 */
 async function loadProjectList() {
-  // if (import.meta.env.DEV) {
-  tableData.value = localProjectMockRows.map((item) => ({ ...item }));
-  pagination.total = tableData.value.length;
-  return;
-  // }
+  if (useLocalProjectMock) {
+    try {
+      tableData.value = getProjectDesignRows();
+      pagination.total = tableData.value.length;
+    } catch (error: unknown) {
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("projectManagement.feedback.loadFailed"),
+      );
+    }
+    return;
+  }
 
   loading.value = true;
   try {
@@ -396,10 +315,31 @@ function sortRecordsByDeadline<T>(
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
-  // if (import.meta.env.DEV) {
-  stats.value = { ...localProjectMockStats };
-  return;
-  // }
+  if (useLocalProjectMock) {
+    try {
+      const rows = getProjectDesignRows();
+      stats.value = rows.reduce<ProjectStatistics>(
+        (result, row) => {
+          result[row.projectStatus] += 1;
+          return result;
+        },
+        {
+          total: rows.length,
+          PROCESSING: 0,
+          RUNNING: 0,
+          COMPLETED: 0,
+          FAILED: 0,
+        },
+      );
+    } catch (error: unknown) {
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("projectManagement.feedback.statisticsFailed"),
+      );
+    }
+    return;
+  }
 
   try {
     stats.value = await getProjectStatisticsApi();
@@ -414,10 +354,10 @@ async function loadProjectStatistics() {
 
 /** 一次查询全部标注类型，已停用类型仍用于历史项目展示。 */
 async function loadAnnotationTypeNames(): Promise<void> {
-  // if (import.meta.env.DEV) {
-  annotationTypeNames.value = new Map(localAnnotationTypeNames);
-  return;
-  // }
+  if (useLocalProjectMock) {
+    annotationTypeNames.value = new Map(localAnnotationTypeNames);
+    return;
+  }
 
   try {
     const result = await getAnnotationTypePageApi({
@@ -497,11 +437,9 @@ function handleTableFilter(payload: DmTableQuery) {
     nextPage !== pagination.current || nextPageSize !== pagination.pageSize;
   pagination.current = filterChanged ? 1 : nextPage;
   pagination.pageSize = nextPageSize;
-  if (import.meta.env.DEV) return;
+  if (useLocalProjectMock) return;
   // 仅排序时不重新请求，避免覆盖当前页展示排序。
-  // if (filterChanged || pageChanged) {
-  //   void loadProjectList();
-  // }
+  if (filterChanged || pageChanged) void loadProjectList();
 }
 /** 进入独立新建页，返回列表时重新加载项目数据与统计。 */
 function handleCreateProject() {
@@ -538,6 +476,8 @@ function deleteProjectLocally(record: ProjectListItem) {
   );
   if (nextTableData.length === tableData.value.length) return;
 
+  // 写入成功后才更新页面，失败时保留原列表供重试。
+  deleteProjectDesign(record.projectCode);
   tableData.value = nextTableData;
   pagination.total = Math.max(0, pagination.total - 1);
   stats.value = {
@@ -559,12 +499,12 @@ function handleDeleteProject(record: ProjectListItem) {
     cancelText: t("projectManagement.delete.actions.cancel"),
     async onOk() {
       try {
-        // if (import.meta.env.DEV) {
-        deleteProjectLocally(record);
-        // } else {
-        //   await deleteProjectApi(record.projectCode);
-        //   await initializePage();
-        // }
+        if (useLocalProjectMock) {
+          deleteProjectLocally(record);
+        } else {
+          await deleteProjectApi(record.projectCode);
+          await initializePage();
+        }
         message.success(t("projectManagement.feedback.deleteSuccess"));
       } catch (error) {
         message.error(

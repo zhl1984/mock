@@ -163,10 +163,19 @@ function handleTaskAction(row: ProjectTaskRow): void {
       okText: t("taskManagement.projectTasks.claim.confirm"),
       cancelText: t("common.cancel"),
       onOk: () => {
-        taskRows.value = claimProjectTaskMock(
-          String(route.params.id ?? ""),
-          row.id,
-        );
+        try {
+          taskRows.value = claimProjectTaskMock(
+            String(route.params.id ?? ""),
+            row.id,
+          );
+        } catch (error: unknown) {
+          // 保存失败保持待领取状态，不提前展示成功结果。
+          message.error(
+            error instanceof Error
+              ? error.message
+              : t("annotationTask.feedback.actionFailed"),
+          );
+        }
       },
     });
     return;
@@ -190,18 +199,27 @@ function confirmReassign(): void {
     message.warning(t("projectManagement.detail.feedback.selectMember"));
     return;
   }
-  const projectCode = String(route.params.id ?? "");
-  taskRows.value = reassignProjectTaskMock(
-    projectCode,
-    reassignTask.value.id,
-    reassignAssignee.value,
-  );
-  message.success(
-    t("projectManagement.detail.feedback.reassignSuccess", {
-      name: reassignAssignee.value,
-    }),
-  );
-  reassignOpen.value = false;
+  try {
+    const projectCode = String(route.params.id ?? "");
+    taskRows.value = reassignProjectTaskMock(
+      projectCode,
+      reassignTask.value.id,
+      reassignAssignee.value,
+    );
+    message.success(
+      t("projectManagement.detail.feedback.reassignSuccess", {
+        name: reassignAssignee.value,
+      }),
+    );
+    reassignOpen.value = false;
+  } catch (error: unknown) {
+    // 弹窗保留原选择，允许存储恢复后重试。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("annotationTask.feedback.actionFailed"),
+    );
+  }
 }
 
 const pagination = computed(() => ({
@@ -220,7 +238,16 @@ const pagination = computed(() => ({
 
 onMounted(() => {
   const projectCode = String(route.params.id ?? "");
-  taskRows.value = getProjectTaskMockRows(projectCode);
+  try {
+    taskRows.value = getProjectTaskMockRows(projectCode);
+  } catch (error: unknown) {
+    // 损坏记录不回填默认任务，避免掩盖已保存状态。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("projectManagement.feedback.loadFailed"),
+    );
+  }
   const fromProjectManagement = route.name === "project-management-tasks";
   const parentPath = fromProjectManagement
     ? "/project-management"

@@ -78,9 +78,22 @@ function getForm(): ProjectLabelTemplateForm {
   return { ...form };
 }
 
+/** 保存所选模版与模型匹配状态，后续详情保持创建时的快照。 */
+function getSnapshot(): Partial<ProjectDetailDisplay> {
+  const template = getLabelTemplateMocks().find(
+    (item) => item.id === form.labelTemplateId,
+  );
+  return {
+    labelTemplate: template
+      ? { name: template.name, modelMatch: template.modelMatch }
+      : undefined,
+  };
+}
+
 defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
   validate,
   getForm,
+  getSnapshot,
 });
 </script>
 

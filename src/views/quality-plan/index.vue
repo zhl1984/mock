@@ -35,15 +35,9 @@ const loading = ref(false);
 const loadFailed = ref(false);
 const loadErrorMessage = ref("");
 const deletingPlanId = ref<number | null>(null);
-const levelFilter = ref<LevelFilter>();
+const levelFilter = ref<number[]>([]);
 const dataFlowFilter = ref<QualityPlanDataFlow[]>([]);
 let latestRequestId = 0;
-
-type LevelFilter = {
-  min?: number;
-  max?: number;
-  strict?: boolean;
-};
 
 type QualityPlanDataFlow = "team" | "original";
 
@@ -51,6 +45,16 @@ type QualityPlanDisplayRow = QualityPlanListItem & {
   dataFlow: QualityPlanDataFlow;
   dataFlowDisplay: string;
 };
+
+// 从未筛选的当前接口页生成选项，勾选后其他层级仍可继续选择。
+const levelFilterOptions = computed<DmFilterOption[]>(() =>
+  [...new Set(qualityPlans.value.map((plan) => plan.levelCount))]
+    .sort((left, right) => left - right)
+    .map((count) => ({
+      label: t("qualityPlan.levelCount", { count }),
+      value: count,
+    })),
+);
 
 const dataFlowFilterOptions = computed<DmFilterOption[]>(() => [
   { label: t("qualityPlan.workflow.randomReview"), value: "team" },
@@ -93,7 +97,7 @@ const columns = computed<DmTableColumn<QualityPlanDisplayRow>[]>(() => [
     dataIndex: "levelCount",
     key: "levels",
     width: 160,
-    dmFilter: { type: "number" },
+    dmFilter: { type: "enum", options: levelFilterOptions.value },
   },
   {
     title: t("qualityPlan.table.dataFlow"),
@@ -120,19 +124,10 @@ const columns = computed<DmTableColumn<QualityPlanDisplayRow>[]>(() => [
   },
 ]);
 
-/** 按表格内置数字筛选项过滤当前已加载页的层级数量。 */
+/** 按勾选层级精确匹配当前接口页，多选为或关系，未选时展示全部。 */
 function matchesLevelFilter(levelCount: number): boolean {
-  const filter = levelFilter.value;
-  if (!filter || (filter.min === undefined && filter.max === undefined)) {
-    return true;
-  }
-
-  const strict = filter.strict ?? true;
   return (
-    (filter.min === undefined ||
-      (strict ? levelCount >= filter.min : levelCount > filter.min)) &&
-    (filter.max === undefined ||
-      (strict ? levelCount <= filter.max : levelCount < filter.max))
+    levelFilter.value.length === 0 || levelFilter.value.includes(levelCount)
   );
 }
 
@@ -269,20 +264,15 @@ function parseDataFlowFilter(value: unknown): QualityPlanDataFlow[] {
   );
 }
 
-/** 将 DmAppTable 数字筛选值收窄为页面可消费的范围对象。 */
-function parseLevelFilter(value: unknown): LevelFilter | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate || typeof candidate !== "object") {
-    return undefined;
-  }
-
-  const filter = candidate as Record<string, unknown>;
-  const min = typeof filter.min === "number" ? filter.min : undefined;
-  const max = typeof filter.max === "number" ? filter.max : undefined;
-  const strict = typeof filter.strict === "boolean" ? filter.strict : true;
-  return min === undefined && max === undefined
-    ? undefined
-    : { min, max, strict };
+/** 枚举筛选保留原始数字层级，清空或无效值按未筛选处理。 */
+function parseLevelFilter(value: unknown): number[] {
+  // 公共枚举面板将选中集合包在 selectedKeys 的首项中。
+  const selected =
+    Array.isArray(value) && Array.isArray(value[0]) ? value[0] : value;
+  const values = Array.isArray(selected) ? selected : [selected];
+  return values.filter(
+    (item): item is number => typeof item === "number" && Number.isFinite(item),
+  );
 }
 
 /** 失败状态下按当前查询条件重新请求。 */

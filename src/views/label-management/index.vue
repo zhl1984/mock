@@ -18,7 +18,18 @@ import {
 const { t } = useI18n();
 const router = useRouter();
 const keyword = ref("");
-const templates = ref(getLabelTemplateMocks());
+const templates = ref<LabelTemplateMock[]>([]);
+const loadFailed = ref(false);
+/** 加载错误保留存储原值，阻止默认列表掩盖损坏数据。 */
+function handleReload(): void {
+  try {
+    templates.value = getLabelTemplateMocks();
+    loadFailed.value = false;
+  } catch {
+    loadFailed.value = true;
+  }
+}
+handleReload();
 
 const categoryOptions = PROJECT_TYPE_CATEGORIES.map((category) => ({
   label: category.label,
@@ -118,13 +129,19 @@ function goEdit(record: LabelTemplateMock): void {
   });
 }
 
+/** 复制成功后进入编辑；存储失败保留当前列表并提示重试。 */
 function handleCopy(record: LabelTemplateMock): void {
-  const copy = copyLabelTemplateMock(record.id);
-  if (!copy) return;
-  templates.value = getLabelTemplateMocks();
-  goEdit(copy);
+  try {
+    const copy = copyLabelTemplateMock(record.id);
+    if (!copy) return;
+    templates.value = getLabelTemplateMocks();
+    goEdit(copy);
+  } catch {
+    message.error(t("common.mockSaveFailed"));
+  }
 }
 
+/** 确认后持久化删除结果，存储失败不移除当前列表记录。 */
 function handleDelete(record: LabelTemplateMock): void {
   Modal.confirm({
     title: t("labelManagement.templateList.delete.title"),
@@ -136,9 +153,13 @@ function handleDelete(record: LabelTemplateMock): void {
     cancelText: t("common.cancel"),
     centered: true,
     onOk: () => {
-      if (!deleteLabelTemplateMock(record.id)) return;
-      templates.value = getLabelTemplateMocks();
-      message.success(t("labelManagement.templateList.delete.success"));
+      try {
+        if (!deleteLabelTemplateMock(record.id)) return;
+        templates.value = getLabelTemplateMocks();
+        message.success(t("labelManagement.templateList.delete.success"));
+      } catch {
+        message.error(t("common.mockSaveFailed"));
+      }
     },
   });
 }
@@ -146,7 +167,12 @@ function handleDelete(record: LabelTemplateMock): void {
 
 <template>
   <section class="label-template-management management-list-card">
+    <template v-if="loadFailed">
+      <p role="alert">{{ t("common.mockLoadFailed") }}</p>
+      <a-button @click="handleReload">{{ t("common.mockReload") }}</a-button>
+    </template>
     <DmAppTable
+      v-else
       :table-title="t('labelManagement.templateList.title')"
       :columns="columns"
       :data-source="filteredTemplates"

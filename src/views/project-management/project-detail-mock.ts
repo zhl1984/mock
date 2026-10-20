@@ -1,3 +1,4 @@
+import { getCreatedProjectDesignDetail } from "@/api/project-design";
 import type { ProjectDetailDisplay } from "./types";
 import { getProjectDetailDesignChanges } from "@/api/project-detail-design";
 
@@ -180,6 +181,7 @@ export function getLocalProjectDetail(
   projectCode: string,
 ): ProjectDetailDisplay | null {
   const detail =
+    getCreatedProjectDesignDetail(projectCode) ??
     LOCAL_PROJECT_DETAILS[projectCode] ??
     (projectCode === "PJ202609210001"
       ? { ...LOCAL_PROJECT_DETAILS.PJ202609230001, projectCode }

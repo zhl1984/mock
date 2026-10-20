@@ -1,3 +1,7 @@
+import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
+import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import { i18n } from "@/locales";
+
 export type ProjectTaskType = "annotation" | "review";
 export type ProjectTaskStatus = "pending" | "running" | "completed";
 export type ProjectTaskReviewDecision = "reject" | "pass";
@@ -16,6 +20,23 @@ export type ProjectTaskRow = {
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
+// 固定任务 ID 与业务名称对应，兼容旧快照的顺序及已保存任务状态。
+const embodiedTaskNameKeys: Record<string, string> = {
+  "project-task-1": "graspAnnotation",
+  "project-task-2": "graspReview",
+  "project-task-3": "trajectoryAnnotation",
+  "project-task-4": "trajectoryReview",
+  "project-task-5": "intentAnnotation",
+  "project-task-6": "intentReview",
+};
+
+/** 仅匹配指定的新建演示项目，不把递增项目编号当作业务类型。 */
+function isEmbodiedDesignProject(projectCode: string): boolean {
+  return (
+    projectCode.startsWith("PJLOCAL") &&
+    getCreatedProjectDesignDetail(projectCode)?.projectName === "测试具身智能"
+  );
+}
 
 const defaultRows: ProjectTaskRow[] = [
   {
@@ -91,30 +112,87 @@ function cloneRows(rows: ProjectTaskRow[]): ProjectTaskRow[] {
   return rows.map((row) => ({ ...row }));
 }
 
-/** 读取项目任务 Mock；当前标签页没有有效状态时恢复默认任务链路。 */
-export function getProjectTaskMockRows(projectCode: string): ProjectTaskRow[] {
-  try {
-    const saved = JSON.parse(
-      sessionStorage.getItem(`${STORAGE_PREFIX}${projectCode}`) ?? "null",
-    ) as unknown;
-    if (Array.isArray(saved) && saved.length) {
-      return cloneRows(saved as ProjectTaskRow[]);
-    }
-  } catch {
-    // 会话数据损坏时恢复默认 Mock。
-  }
-  return cloneRows(defaultRows);
+/** 验证恢复的任务快照，拒绝缺字段或无效状态，空集合保持为空。 */
+function isTaskRows(value: unknown): value is ProjectTaskRow[] {
+  return (
+    Array.isArray(value) &&
+    value.every((row: unknown) => {
+      if (typeof row !== "object" || row === null) return false;
+      const item = row as Record<string, unknown>;
+      return (
+        typeof item.id === "string" &&
+        typeof item.taskName === "string" &&
+        (item.type === "annotation" || item.type === "review") &&
+        (item.status === "pending" ||
+          item.status === "running" ||
+          item.status === "completed") &&
+        [
+          item.sampleTotal,
+          item.unclaimedSamples,
+          item.claimedSamples,
+          item.processedSamples,
+        ].every(
+          (count) =>
+            typeof count === "number" && Number.isFinite(count) && count >= 0,
+        ) &&
+        (item.assigneeName === undefined ||
+          typeof item.assigneeName === "string") &&
+        (item.rework === undefined || typeof item.rework === "boolean")
+      );
+    })
+  );
 }
 
-/** 保存项目任务状态，供列表、标注详情和审核详情共享。 */
+/** 恢复项目任务；具身演示项目仅迁移名称，保留进度、分配、顺序及空集合。 */
+export function getProjectTaskMockRows(projectCode: string): ProjectTaskRow[] {
+  const saved = readMockStorage(`${STORAGE_PREFIX}${projectCode}`, isTaskRows);
+  const rows = cloneRows(saved ?? defaultRows);
+  if (!isEmbodiedDesignProject(projectCode)) return rows;
+  const renamed = rows.map((row) => {
+    const nameKey = embodiedTaskNameKeys[row.id];
+    // 未知任务可能是后续业务添加的记录，不替换其名称或补造默认任务。
+    return {
+      ...row,
+      taskName: nameKey
+        ? i18n.global.t(`taskManagement.projectTasks.designNames.${nameKey}`)
+        : row.taskName,
+    };
+  });
+  // 旧记录和首次样例写入成功才返回；失败由页面反馈且原快照保持不变。
+  if (
+    !saved ||
+    renamed.some((row, index) => row.taskName !== rows[index]?.taskName)
+  ) {
+    saveProjectTaskMockRows(projectCode, renamed);
+  }
+  return renamed;
+}
+
+/** 具身项目详情读取对应任务名称，其余项目保留既有详情演示文案。 */
+export function getProjectTaskMockDetailName(
+  projectCode: string,
+  taskId: string,
+  type: ProjectTaskType,
+): string {
+  if (!isEmbodiedDesignProject(projectCode)) {
+    return i18n.global.t(
+      `taskManagement.projectTasks.designNames.legacy${type === "review" ? "Review" : "Annotation"}`,
+    );
+  }
+  const task = getProjectTaskMockRows(projectCode).find(
+    (row) => row.id === taskId,
+  );
+  // 已删除或未知任务进入现有加载错误状态，避免显示其他任务的名称。
+  if (!task) throw new Error(i18n.global.t("annotationTask.detail.loadFailed"));
+  return task.taskName;
+}
+
+/** 写入成功后调用方才更新显示，保证列表、标注与审核详情共享已保存状态。 */
 function saveProjectTaskMockRows(
   projectCode: string,
   rows: ProjectTaskRow[],
 ): void {
-  sessionStorage.setItem(
-    `${STORAGE_PREFIX}${projectCode}`,
-    JSON.stringify(rows),
-  );
+  writeMockStorage(`${STORAGE_PREFIX}${projectCode}`, rows);
 }
 
 /** 应用审核结论：通过时完成审核；驳回时保持审核并恢复标注任务。 */
@@ -172,7 +250,7 @@ export function reassignProjectTaskMock(
   return cloneRows(rows);
 }
 
-/** 领取待开始任务；领取后进入进行中并在当前会话内持久化。 */
+/** 领取待开始任务；领取后进入进行中并在当前站点持久化。 */
 export function claimProjectTaskMock(
   projectCode: string,
   taskId: string,

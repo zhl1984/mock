@@ -1,0 +1,232 @@
+import type { Metric, ModuleKey } from "./types";
+/** 源原型汇总指标，与列表样例规模区分。 */
+export const metrics: Record<ModuleKey, Metric[]> = {
+  overview: [
+    {
+      label: "assets",
+      value: 26.4,
+      detail: "overviewDetail0",
+      precision: 1,
+      suffix: "TB",
+      path: "assets",
+    },
+    {
+      label: "sceneProjects",
+      value: 4,
+      detail: "overviewDetail1",
+      precision: 0,
+      suffix: "",
+      path: "projects",
+    },
+    {
+      label: "productionTasks",
+      value: 1693,
+      detail: "overviewDetail2",
+      precision: 0,
+      suffix: "",
+      path: "tasks",
+    },
+    {
+      label: "productionModels",
+      value: 12,
+      detail: "overviewDetail3",
+      precision: 0,
+      suffix: "",
+      path: "models",
+    },
+  ],
+  assets: [
+    {
+      label: "totalStorage",
+      value: 26.4,
+      detail: "assetsDetail0",
+      precision: 1,
+      suffix: "TB",
+    },
+    {
+      label: "linkedDatasets",
+      value: 38,
+      detail: "assetsDetail1",
+      precision: 0,
+    },
+    {
+      label: "ready",
+      value: 31,
+      detail: "assetsDetail2",
+      precision: 0,
+    },
+    {
+      label: "processing",
+      value: 4,
+      detail: "assetsDetail3",
+      precision: 0,
+    },
+    {
+      label: "warning",
+      value: 3,
+      detail: "assetsDetail4",
+      precision: 0,
+    },
+  ],
+  workflows: [
+    {
+      label: "linkedFlows",
+      value: 8,
+      detail: "workflowsDetail0",
+      precision: 0,
+    },
+    {
+      label: "running",
+      value: 3,
+      detail: "workflowsDetail1",
+      precision: 0,
+    },
+    {
+      label: "completed",
+      value: 4,
+      detail: "workflowsDetail2",
+      precision: 0,
+    },
+    {
+      label: "failed",
+      value: 1,
+      detail: "workflowsDetail3",
+      precision: 0,
+    },
+    {
+      label: "industryTemplates",
+      value: 12,
+      detail: "workflowsDetail4",
+      precision: 0,
+    },
+  ],
+  models: [
+    {
+      label: "linkedModels",
+      value: 12,
+      detail: "modelsDetail0",
+      precision: 0,
+    },
+    {
+      label: "productionVersion",
+      value: 5,
+      detail: "modelsDetail1",
+      precision: 0,
+    },
+    {
+      label: "deployed",
+      value: 4,
+      detail: "modelsDetail2",
+      precision: 0,
+    },
+    {
+      label: "validating",
+      value: 1,
+      detail: "modelsDetail3",
+      precision: 0,
+    },
+    {
+      label: "training",
+      value: 2,
+      detail: "modelsDetail4",
+      precision: 0,
+    },
+  ],
+  projects: [
+    {
+      label: "sceneProjects",
+      value: 4,
+      detail: "projectsDetail0",
+      precision: 0,
+    },
+    {
+      label: "running",
+      value: 2,
+      detail: "projectsDetail1",
+      precision: 0,
+    },
+    {
+      label: "reviewing",
+      value: 1,
+      detail: "projectsDetail2",
+      precision: 0,
+    },
+    {
+      label: "completed",
+      value: 1,
+      detail: "projectsDetail3",
+      precision: 0,
+    },
+    {
+      label: "averageProgress",
+      value: 66,
+      detail: "projectsDetail4",
+      precision: 0,
+      suffix: "%",
+    },
+  ],
+  evaluations: [
+    {
+      label: "evaluationCount",
+      value: 26,
+      detail: "evaluationsDetail0",
+      precision: 0,
+    },
+    {
+      label: "running",
+      value: 3,
+      detail: "evaluationsDetail1",
+      precision: 0,
+    },
+    {
+      label: "passed",
+      value: 18,
+      detail: "evaluationsDetail2",
+      precision: 0,
+    },
+    {
+      label: "notPassed",
+      value: 5,
+      detail: "evaluationsDetail3",
+      precision: 0,
+    },
+    {
+      label: "datasets",
+      value: 6,
+      detail: "evaluationsDetail4",
+      precision: 0,
+    },
+  ],
+  tasks: [
+    {
+      label: "taskCount",
+      value: 1693,
+      detail: "tasksDetail0",
+      precision: 0,
+    },
+    {
+      label: "pendingCount",
+      value: 24,
+      detail: "tasksDetail1",
+      precision: 0,
+    },
+    {
+      label: "running",
+      value: 168,
+      detail: "tasksDetail2",
+      precision: 0,
+    },
+    {
+      label: "todayCompleted",
+      value: 326,
+      detail: "tasksDetail3",
+      precision: 0,
+    },
+    {
+      label: "riskTasks",
+      value: 56,
+      detail: "tasksDetail4",
+      precision: 0,
+    },
+  ],
+};

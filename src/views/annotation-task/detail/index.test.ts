@@ -83,6 +83,8 @@ vi.mock("../components/SampleCard.vue", () => ({
 }));
 
 import AnnotationTaskDetail from "./index.vue";
+import { createProjectDesign } from "@/api/project-design";
+import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 
 const mountedApps: Array<() => void> = [];
 
@@ -113,6 +115,7 @@ afterEach(() => {
   };
   routeState.meta = {};
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe("project annotation task detail", () => {
@@ -284,7 +287,7 @@ describe("project annotation task detail", () => {
       ?.click();
     await nextTick();
 
-    const saved = sessionStorage.getItem("project-task-mocks:PJ202609220001");
+    const saved = localStorage.getItem("project-task-mocks:PJ202609220001");
     expect(saved).toContain(
       '"id":"project-task-1","taskName":"医学影像标注任务","type":"annotation","status":"completed"',
     );
@@ -382,9 +385,7 @@ describe("project annotation task detail", () => {
       ?.click();
     await nextTick();
 
-    expect(
-      sessionStorage.getItem("project-task-mocks:PJ202609220001"),
-    ).toContain(
+    expect(localStorage.getItem("project-task-mocks:PJ202609220001")).toContain(
       '"id":"project-task-2","taskName":"医学影像审核任务","type":"review","status":"completed"',
     );
     expect(routerPush).toHaveBeenCalledWith({
@@ -414,12 +415,103 @@ describe("project annotation task detail", () => {
       ?.click();
     await nextTick();
 
-    const saved = sessionStorage.getItem("project-task-mocks:PJ202609220001");
+    const saved = localStorage.getItem("project-task-mocks:PJ202609220001");
     expect(saved).toContain(
       '"id":"project-task-1","taskName":"医学影像标注任务","type":"annotation","status":"running"',
     );
     expect(saved).toContain(
       '"id":"project-task-2","taskName":"医学影像审核任务","type":"review","status":"running"',
     );
+  });
+});
+
+describe("具身智能任务详情名称", () => {
+  it.each([
+    [
+      "project-task-1",
+      "annotation",
+      "机器人抓取动作标注任务",
+      "project-management",
+    ],
+    [
+      "project-task-2",
+      "review",
+      "机器人抓取动作审核任务",
+      "project-management",
+    ],
+    ["project-task-3", "annotation", "机器人运动轨迹标注任务", "project"],
+    ["project-task-4", "review", "机器人运动轨迹审核任务", "project"],
+    [
+      "project-task-5",
+      "annotation",
+      "机器人交互意图标注任务",
+      "project-management",
+    ],
+    [
+      "project-task-6",
+      "review",
+      "机器人交互意图审核任务",
+      "project-management",
+    ],
+  ])("%s 详情显示列表对应名称 %s", async (id, type, name, entry) => {
+    const project = createProjectDesign({
+      ...getLocalProjectDetail("PJ202609230001")!,
+      projectName: "测试具身智能",
+      sceneName: "具身智能",
+    });
+    const basePath =
+      entry === "project" ? "task-management" : "project-management";
+    routeState.name = `${entry}-task-${type}-detail`;
+    routeState.fullPath = `/${basePath}/${project.projectCode}/tasks/${id}/${type}`;
+    routeState.params = { projectId: project.projectCode, taskId: id };
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    expect(container.textContent).toContain(name);
+    expect(container.textContent).not.toContain("医学影像人工标注");
+    expect(routeState.meta.title).toBe(name);
+  });
+});
+
+describe("具身智能工作台新标签页入口", () => {
+  it("具身标注任务点击工作台打开首个样本并保留当前详情", async () => {
+    const project = createProjectDesign({
+      ...getLocalProjectDetail("PJ202609230001")!,
+      projectName: "测试具身智能",
+      sceneName: "具身智能",
+    });
+    routeState.params = {
+      projectId: project.projectCode,
+      taskId: "project-task-3",
+    };
+    routeState.name = "project-management-task-annotation-detail";
+    routeState.fullPath = `/project-management/${project.projectCode}/tasks/project-task-3/annotation`;
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("进入工作台"))
+      ?.click();
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining("/uitool/embodied-annotation?"),
+      "_blank",
+      "noopener,noreferrer",
+    );
+    const url = new URL(String(open.mock.calls[0]?.[0]), "http://localhost");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      projectId: project.projectCode,
+      taskId: "project-task-3",
+      itemId: "project-sample-1",
+      entry: "project-management",
+    });
+    expect(routerPush).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 });

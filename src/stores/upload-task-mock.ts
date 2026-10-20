@@ -1,5 +1,6 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
+import { readUploadTaskMock, saveUploadTaskMock } from "@/api/upload-task-mock";
 
 /** 上传任务状态，与设计稿上传任务栏的状态集合一致。 */
 export type UploadTaskStatus =
@@ -87,7 +88,15 @@ const SEED_TASKS: UploadTaskItem[] = [
  * TODO: 当前为设计稿还原的 Mock 数据，仅覆盖展示与取消/删除交互，不触达后端。
  */
 export const useUploadTaskMockStore = defineStore("uploadTaskMock", () => {
-  const tasks = ref<UploadTaskItem[]>([...SEED_TASKS]);
+  const tasks = ref<UploadTaskItem[]>([]);
+  const loadError = ref(false);
+  try {
+    tasks.value =
+      readUploadTaskMock() ?? SEED_TASKS.map((task) => ({ ...task }));
+  } catch {
+    // 损坏记录不回填种子，避免下一次操作覆盖原数据；抽屉显示加载错误。
+    loadError.value = true;
+  }
 
   /** 进行中的任务数量（待上传 + 上传中），用于顶栏徽标。 */
   const activeCount = computed(
@@ -115,15 +124,28 @@ export const useUploadTaskMockStore = defineStore("uploadTaskMock", () => {
     if (!task || (task.status !== "pending" && task.status !== "uploading")) {
       return;
     }
-    task.status = "cancelled";
-    task.stage = "cancelled";
-    task.updatedAt = task.createdAt;
+    const nextTasks = tasks.value.map(
+      (item): UploadTaskItem =>
+        item.key === key
+          ? {
+              ...item,
+              status: "cancelled",
+              stage: "cancelled",
+              updatedAt: item.createdAt,
+            }
+          : item,
+    );
+    saveUploadTaskMock(nextTasks);
+    tasks.value = nextTasks;
   }
 
   /** 删除终态任务的记录，不影响数据集本身。 */
   function deleteTask(key: string): void {
-    tasks.value = tasks.value.filter((item) => item.key !== key);
+    if (loadError.value) throw new Error("Mock tasks failed to load");
+    const nextTasks = tasks.value.filter((item) => item.key !== key);
+    saveUploadTaskMock(nextTasks);
+    tasks.value = nextTasks;
   }
 
-  return { tasks, activeCount, sortedTasks, cancelTask, deleteTask };
+  return { tasks, loadError, activeCount, sortedTasks, cancelTask, deleteTask };
 });

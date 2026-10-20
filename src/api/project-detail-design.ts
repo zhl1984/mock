@@ -1,10 +1,11 @@
 import dayjs from "dayjs";
+import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { i18n } from "@/locales";
 import type { ProjectDetailChanges } from "@/views/project-management/types";
 
 const STORAGE_PREFIX = "hkydesign-project-detail:";
 
-/** 校验持久化结构，避免损坏的会话数据覆盖有效项目快照。 */
+/** 校验持久化结构，避免损坏的本地数据覆盖有效项目快照。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -56,26 +57,15 @@ function copyChanges(value: ProjectDetailChanges): ProjectDetailChanges {
   };
 }
 
-/** 设计分支局部覆盖；无保存值时沿用原 Mock，损坏数据回退并记录诊断。 */
+/** 设计分支局部覆盖；无保存值时沿用原 Mock，读取失败交给详情页阻止保存。 */
 export function getProjectDetailDesignChanges(
   projectCode: string,
 ): ProjectDetailChanges | null {
-  try {
-    const raw = window.sessionStorage.getItem(
-      `${STORAGE_PREFIX}${projectCode}`,
-    );
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    if (!isChanges(value))
-      throw new Error("Invalid project detail design changes");
-    return copyChanges(value);
-  } catch (error: unknown) {
-    console.warn("Unable to load project detail design changes", error);
-    return null;
-  }
+  const value = readMockStorage(`${STORAGE_PREFIX}${projectCode}`, isChanges);
+  return value ? copyChanges(value) : null;
 }
 
-/** 仅模拟详情局部更新，按项目保存在浏览器会话；不发送真实网络请求。 */
+/** 仅模拟详情局部更新，按项目保存在当前站点；不发送真实网络请求。 */
 export async function saveProjectDetailDesignChanges(
   projectCode: string,
   changes: ProjectDetailChanges,
@@ -94,8 +84,5 @@ export async function saveProjectDetailDesignChanges(
       i18n.global.t("projectManagement.createPage.membersRequired"),
     );
   // Storage exceptions must reach the page so unsaved edits remain available for retry.
-  window.sessionStorage.setItem(
-    `${STORAGE_PREFIX}${projectCode}`,
-    JSON.stringify(copyChanges(changes)),
-  );
+  writeMockStorage(`${STORAGE_PREFIX}${projectCode}`, copyChanges(changes));
 }

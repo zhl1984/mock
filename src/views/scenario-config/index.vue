@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, inject, ref } from "vue";
+import { computed, h, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal } from "ant-design-vue";
 import {
@@ -7,172 +7,105 @@ import {
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
-import { useScenarioStore } from "@/stores/scenario";
-import { useUserStore } from "@/stores/user";
 import { useRouter } from "vue-router";
 import {
-  deleteScenarioApi,
-  getScenarioDetailApi,
-  type Scenario,
-} from "@/api/scenario";
-import { getPermissionKeys } from "@/router/index.ts";
-import ScenarioModal from "./components/ScenarioModal.vue";
-import type { ScenarioModalMode } from "./scenario-form";
+  deleteScenarioDesignApi,
+  getScenarioDesignListApi,
+  type ScenarioDesign,
+} from "@/api/scenario-design";
 import type { DmTableColumn } from "@/components/Table/types";
-import {
-  MAIN_LAYOUT_BREADCRUMB,
-  type MainLayoutBreadcrumbSetter,
-} from "@/constants/inject";
 
 const { t } = useI18n();
-const store = useScenarioStore();
 const router = useRouter();
-const userStore = useUserStore();
-const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
-  MAIN_LAYOUT_BREADCRUMB,
-);
 const keyword = ref("");
-const modalOpen = ref(false);
-const detailLoading = ref(false);
-
-/** 解析场景扩展按钮，并将开发配置入口置于首位。 */
-const scenarioButtons = computed(() => {
-  const scenarioMenu = userStore.menus
-    .flatMap((group) => group.children)
-    .find((menu) => menu.permissionKey === "scenario-config");
-  const buttons = (scenarioMenu?.children || []).filter(
-    (item) => item.menuType === 3,
-  );
-  const routes = router.getRoutes();
-  return buttons
-    .map((button) => {
-      const route = routes.find((record) =>
-        getPermissionKeys(record).includes(button.permissionKey),
-      );
-      return {
-        ...button,
-        path: route?.path,
-        icon: route?.meta?.icon,
-        title: route?.meta?.titleKey
-          ? t(route?.meta?.titleKey)
-          : button.menuName,
-      };
-    })
-    .filter((button) => button.path)
-    .sort((left, right) => {
-      // 开发配置入口是首要的扩展操作，应优先展示。
-      const leftPriority = left.permissionKey === "development-config" ? 0 : 1;
-      const rightPriority =
-        right.permissionKey === "development-config" ? 0 : 1;
-      return leftPriority - rightPriority;
-    });
-});
-
-/** 跳转到场景配置菜单授权的扩展功能页面。 */
-function handleScenarioButtonClick(scenarioButton: {
-  path?: string;
-  title: string;
-}): void {
-  const path = scenarioButton.path;
-  if (!path) return;
-
-  setLayoutPath?.(() => [
-    {
-      path: "/scenario-config",
-      title: t("navigation.menus.scenarioConfig"),
-    },
-    { path, title: scenarioButton.title },
-  ]);
-
-  void router.push(path);
-}
-const modalMode = ref<ScenarioModalMode>("create");
-const activeScenario = ref<Scenario | null>(null);
-const filteredScenarios = computed<Scenario[]>(() => {
+const scenarios = shallowRef<ScenarioDesign[]>([]);
+const loading = ref(false);
+const loadFailed = ref(false);
+const filteredScenarios = computed(() => {
   const value = keyword.value.trim().toLowerCase();
-  // 无搜索条件时返回列表快照，避免表格内部操作影响 store 中的顺序。
-  if (!value) return [...store.scenarios];
-  return store.scenarios.filter((scenario) =>
-    [scenario.sceneName, scenario.sceneDesc]
+  return scenarios.value.filter((scenario) =>
+    [scenario.name, scenario.description]
       .join(" ")
       .toLowerCase()
       .includes(value),
   );
 });
-const columns = computed<DmTableColumn<Scenario>[]>(() => [
+const statistics = computed(
+  () =>
+    [
+      { key: "dataAssetCount", title: t("scenarioConfig.table.dataAssets") },
+      {
+        key: "projectCount",
+        title: t("scenarioConfig.table.scenarioProjects"),
+      },
+      {
+        key: "generationTaskCount",
+        title: t("scenarioConfig.table.generationTasks"),
+      },
+      {
+        key: "generationModelCount",
+        title: t("scenarioConfig.table.generationModels"),
+      },
+    ] as const,
+);
+const columns = computed<DmTableColumn<ScenarioDesign>[]>(() => [
   {
     title: t("scenarioConfig.table.name"),
-    dataIndex: "sceneName",
-    key: "sceneName",
-    width: 280,
+    dataIndex: "name",
+    key: "name",
+    width: 220,
   },
+  ...statistics.value.map((item) => ({
+    ...item,
+    dataIndex: item.key,
+    width: 130,
+  })),
   {
-    title: t("scenarioConfig.table.labelingType"),
-    dataIndex: "annotationTypeName",
-    key: "annotationTypeName",
-  },
-  { title: t("scenarioConfig.table.labels"), key: "labels" },
-  {
-    title: t("scenarioConfig.table.qualityPlan"),
-    dataIndex: "qualityPlanName",
-    key: "qualityPlanName",
+    title: t("scenarioConfig.table.description"),
+    dataIndex: "description",
+    key: "description",
+    ellipsis: true,
   },
   {
     title: t("scenarioConfig.table.actions"),
     key: "actions",
     className: "table-actions-cell",
     fixed: "right",
-    width: 188,
+    width: 140,
   },
 ]);
 
-/** 格式化关联名称，以便在表格中紧凑展示。 */
-function formatNames(
-  items: readonly { labelName?: string; name?: string }[],
-): string {
-  return (
-    items
-      .map((item) => item.labelName ?? item.name ?? "")
-      .filter(Boolean)
-      .join(", ") || t("scenarioConfig.empty.related")
-  );
+/** 加载独立的设计场景列表，失败时保留明确的重试入口。 */
+async function loadScenarios(): Promise<void> {
+  loading.value = true;
+  loadFailed.value = false;
+  try {
+    scenarios.value = await getScenarioDesignListApi();
+  } catch {
+    loadFailed.value = true;
+    message.error(t("scenarioConfig.feedback.listFailed"));
+  } finally {
+    loading.value = false;
+  }
 }
 
-/** 根据搜索条件过滤场景列表。 */
-/** 打开新增场景弹窗。 */
+/** 新增场景使用主布局内的二级表单页。 */
 function handleCreate(): void {
   void router.push({ name: "scenario-create" });
 }
 
-/** 使用列表行数据打开查看、编辑或复制模式。 */
-async function handleOpenScenario(
-  scenario: Scenario,
-  mode: Exclude<ScenarioModalMode, "create">,
-): Promise<void> {
-  if (detailLoading.value) return;
-  detailLoading.value = true;
-  try {
-    const detail = await getScenarioDetailApi(String(scenario.sceneId));
-    activeScenario.value = detail;
-    modalMode.value = mode;
-    modalOpen.value = true;
-  } catch {
-    message.error(t("scenarioConfig.feedback.detailFailed"));
-  } finally {
-    detailLoading.value = false;
-  }
+/** 查看进入场景工作台，保留列表和工作台的独立路由历史。 */
+function handleOpenScenario(scenario: ScenarioDesign): void {
+  void router.push({ name: "scenario-detail", params: { id: scenario.id } });
 }
 
-/** 弹窗保存完成后刷新全局场景列表。 */
-function handleSaved(): void {
-  void store.refresh();
-}
+onMounted(loadScenarios);
 
-/** 删除未被项目引用的场景，并在当前页清空时回退上一页。 */
-function handleDeleteScenario(scenario: Scenario): void {
+/** 二次确认后删除设计场景，刷新列表以同步分页与搜索结果。 */
+function handleDeleteScenario(scenario: ScenarioDesign): void {
   Modal.confirm({
     title: t("scenarioConfig.delete.title"),
-    content: t("scenarioConfig.delete.confirm", { name: scenario.sceneName }),
+    content: t("scenarioConfig.delete.confirm", { name: scenario.name }),
     icon: h(ExclamationCircleOutlined),
     okText: t("scenarioConfig.delete.actions.confirm"),
     cancelText: t("scenarioConfig.delete.actions.cancel"),
@@ -180,8 +113,8 @@ function handleDeleteScenario(scenario: Scenario): void {
     centered: true,
     async onOk() {
       try {
-        await deleteScenarioApi(String(scenario.sceneId));
-        await store.refresh();
+        await deleteScenarioDesignApi(scenario.id);
+        await loadScenarios();
         message.success(t("scenarioConfig.feedback.deleteSuccess"));
       } catch {
         message.error(t("scenarioConfig.feedback.deleteFailed"));
@@ -194,19 +127,19 @@ function handleDeleteScenario(scenario: Scenario): void {
 
 <template>
   <main class="scenario-config-page">
-    <a-card class="scp-data" :bordered="false">
+    <a-card class="scp-data management-list-card" :bordered="false">
       <DmAppTable
-        row-key="sceneId"
+        row-key="id"
         :table-title="t('scenarioConfig.title')"
         :columns="columns"
         :data-source="filteredScenarios"
-        :loading="store.status === 'loading'"
-        :scroll="{ x: 1120 }"
+        :loading="loading"
+        :scroll="{ x: 1180 }"
       >
         <template #titleTool>
           <a-input
             v-model:value="keyword"
-            class="scp-search"
+            class="management-list-search"
             size="large"
             :placeholder="t('scenarioConfig.searchPlaceholder')"
             allow-clear
@@ -217,34 +150,18 @@ function handleDeleteScenario(scenario: Scenario): void {
             ><template #icon><PlusOutlined /></template
             >{{ t("scenarioConfig.actions.create") }}</a-button
           >
-          <a-tooltip
-            v-for="button in scenarioButtons"
-            :key="button.permissionKey"
-            :title="button.title"
-          >
-            <a-button
-              size="large"
-              :aria-label="button.title"
-              @click="handleScenarioButtonClick(button)"
-            >
-              <template #icon><component :is="button.icon" /></template>
-            </a-button>
-          </a-tooltip>
         </template>
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'sceneName'">
-            <strong class="scp-name">{{ record.sceneName }}</strong>
+          <template v-if="column.key === 'name'">
+            <strong class="scp-name">{{ record.name }}</strong>
           </template>
-          <template v-else-if="column.key === 'labels'">{{
-            formatNames(record.labelModelMappings)
+          <template v-else-if="column.key === 'description'">{{
+            record.description || t("scenarioConfig.empty.related")
           }}</template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <a-button type="link" @click="handleOpenScenario(record, 'view')">
+              <a-button type="link" @click="handleOpenScenario(record)">
                 {{ t("scenarioConfig.actions.view") }}
-              </a-button>
-              <a-button type="link" @click="handleOpenScenario(record, 'edit')">
-                {{ t("scenarioConfig.actions.edit") }}
               </a-button>
               <a-button
                 type="link"
@@ -253,23 +170,25 @@ function handleDeleteScenario(scenario: Scenario): void {
               >
                 {{ t("scenarioConfig.actions.delete") }}
               </a-button>
-              <a-button type="link" @click="handleOpenScenario(record, 'copy')">
-                {{ t("scenarioConfig.actions.copy") }}
-              </a-button>
             </div>
           </template>
         </template>
         <template #emptyText>
-          <a-empty :description="t('scenarioConfig.empty.default')" />
+          <a-result
+            v-if="loadFailed"
+            status="error"
+            :title="t('scenarioConfig.feedback.listFailed')"
+          >
+            <template #extra
+              ><a-button @click="loadScenarios">{{
+                t("scenarioConfig.actions.retry")
+              }}</a-button></template
+            >
+          </a-result>
+          <a-empty v-else :description="t('scenarioConfig.empty.default')" />
         </template>
       </DmAppTable>
     </a-card>
-    <ScenarioModal
-      v-model:open="modalOpen"
-      :mode="modalMode"
-      :scenario="activeScenario"
-      @saved="handleSaved"
-    />
   </main>
 </template>
 
@@ -284,13 +203,8 @@ function handleDeleteScenario(scenario: Scenario): void {
 .scp-data :deep(.ant-card-body) {
   height: 100%;
 }
-.scp-search {
-  width: max(20vw, 200px);
-}
 .scp-name {
   display: block;
-}
-.scp-name {
   color: var(--dm-text);
 }
 </style>

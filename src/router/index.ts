@@ -40,6 +40,18 @@ const pointCloudDesignerComponent = () =>
 
 const businessRoutes: RouteRecordRaw[] = [
   {
+    path: "/uitool/embodied-annotation",
+    name: "embodied-annotation-workbench",
+    component: () => import("@/views/embodied-annotation-workbench/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["project-management", "task-management"],
+      requiresAuth: true,
+      titleKey: "embodiedWorkbench.title",
+    },
+  },
+  {
     path: "/uitool/image-annotation",
     name: "image-annotation-workbench",
     component: imageAnnotationWorkbenchComponent,
@@ -517,6 +529,30 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["scenario-config"],
       requiresAuth: true,
       titleKey: "scenarioConfig.actions.create",
+    },
+  },
+  {
+    path: "/scenario-config/:id/:module(assets|workflows|models|evaluations|projects|tasks)?",
+    name: "scenario-detail",
+    component: () => import("@/views/scenario-config/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "scenarioWorkbench.title",
+    },
+  },
+  {
+    path: "/scenario-config/:id/workflows/3d-detection-production",
+    name: "scenario-workflow-builder",
+    component: () => import("@/views/scenario-config/detail/builder/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "scenarioWorkbench.workflows",
     },
   },
   {
@@ -1091,9 +1127,9 @@ router.beforeEach(async (to) => {
   const currentRoutes = getRoutes(userStore.menus);
   const routesAdded = registerUserRoutes(currentRoutes);
 
-  // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。
+  // 重新匹配动态路由时显式保留查询与锚点，工作台首开不能丢失任务/样本上下文。
   if (routesAdded) {
-    return { path: to.fullPath, replace: true };
+    return { path: to.path, query: to.query, hash: to.hash, replace: true };
   }
 
   // 根路径没有实际页面，进入当前用户有权限的第一个菜单。

@@ -37,6 +37,10 @@ import type {
 import SampleCard from "../components/SampleCard.vue";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
+import {
+  EMBODIED_DESIGNER_CODE,
+  getEmbodiedTask,
+} from "@/api/embodied-annotation-workbench";
 import { goToScenarioWorkbench } from "@/utils/common";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -44,6 +48,7 @@ import {
 } from "@/constants/inject";
 import {
   applyProjectTaskReviewDecision,
+  getProjectTaskMockDetailName,
   submitProjectAnnotationTask,
 } from "@/views/task-management/project-task-mock";
 
@@ -69,6 +74,12 @@ const taskId = computed(() =>
   isProjectTaskDetail.value
     ? String(route.params.taskId ?? "")
     : String(route.params.id ?? ""),
+);
+// 本地具身绑定独立于真实接口的 SCENARIO_TYPE 枚举，避免扩展后端协议。
+const embodiedTool = computed(() =>
+  isProjectTaskDetail.value && !isReviewTaskDetail.value
+    ? getEmbodiedTask(String(route.params.projectId ?? ""), taskId.value)
+    : null,
 );
 const detail = ref<AnnotationTaskDetail | null>(null);
 const samples = ref<AnnotationTaskSample[]>([]);
@@ -135,16 +146,18 @@ const qualityTableRows = computed(() =>
   })),
 );
 
-/** 为任务管理三级页面提供与截图一致的前端设计数据，不调用标注任务接口。 */
+/** 为项目任务三级页面提供设计数据，具身项目名称与对应列表记录保持一致。 */
 function createProjectTaskMockDetail(): AnnotationTaskDetail {
   const projectCode = String(route.params.projectId ?? "PJ202609230001");
   return {
     id: taskId.value,
     projectCode,
     designerCode: "CT_DESIGNER",
-    displayName: isReviewTaskDetail.value
-      ? "医学影像人工标注5·第1批审核任务"
-      : "医学影像人工标注5·第1批常规任务",
+    displayName: getProjectTaskMockDetailName(
+      projectCode,
+      taskId.value,
+      isReviewTaskDetail.value ? "review" : "annotation",
+    ),
     taskType: "NORMAL",
     batchNo: 1,
     iterationId: null,
@@ -363,6 +376,24 @@ function openWorkbench(sample?: AnnotationTaskSample) {
     return;
   }
 
+  // 本地具身任务使用明确工具绑定；其他工具继续使用现有接口分发。
+  if (embodiedTool.value?.toolCode === EMBODIED_DESIGNER_CODE) {
+    const query = new URLSearchParams({
+      projectId: String(route.params.projectId),
+      taskId: taskId.value,
+      itemId: sample.id,
+      entry: route.fullPath.startsWith("/project-management/")
+        ? "project-management"
+        : "task-management",
+    });
+    window.open(
+      `${import.meta.env.BASE_URL}uitool/embodied-annotation?${query}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    return;
+  }
+
   goToScenarioWorkbench(designerCode, {
     taskId: taskId.value,
     itemId: sample.id,
@@ -372,17 +403,8 @@ function openWorkbench(sample?: AnnotationTaskSample) {
 
 /** 项目任务打开本地2D原型，真实任务仍使用场景工作台协议。 */
 function handleOpenWorkbench() {
-  if (isProjectTaskDetail.value) {
-    // 同步打开新标签页，避免异步调用触发浏览器弹窗拦截；保留任务详情。
-    const target = router.resolve({
-      name: "image-annotation-workbench",
-      query: {
-        projectId: String(route.params.projectId ?? ""),
-        taskId: taskId.value,
-        itemId: detail.value?.samples[0]?.id,
-      },
-    });
-    window.open(target.href, "_blank", "noopener,noreferrer");
+  if (isProjectTaskDetail.value && !embodiedTool.value) {
+    message.info(t("taskManagement.feedback.projectBuilding"));
     return;
   }
   openWorkbench(detail.value?.samples[0]);
@@ -468,9 +490,18 @@ function handleDetailAction() {
   if (isProjectTaskDetail.value) {
     if (!isReviewTaskDetail.value) {
       const projectCode = String(route.params.projectId ?? "");
-      submitProjectAnnotationTask(projectCode, taskId.value);
-      message.success(t("taskManagement.feedback.annotationSubmitted"));
-      handleBack();
+      try {
+        submitProjectAnnotationTask(projectCode, taskId.value);
+        message.success(t("taskManagement.feedback.annotationSubmitted"));
+        handleBack();
+      } catch (error: unknown) {
+        // 持久化失败停留详情，不能提前完成任务或返回列表。
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("annotationTask.feedback.actionFailed"),
+        );
+      }
     }
     return;
   }
@@ -488,15 +519,24 @@ function handleDetailAction() {
 /** 审核详情保留前端演示交互，点击审核结论暂不调用真实接口。 */
 function handleReviewDecision(decision: "reject" | "pass"): void {
   const projectCode = String(route.params.projectId ?? "");
-  applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
-  message.success(
-    t(
-      decision === "reject"
-        ? "taskManagement.feedback.reviewRejected"
-        : "taskManagement.feedback.reviewPassed",
-    ),
-  );
-  handleBack();
+  try {
+    applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
+    message.success(
+      t(
+        decision === "reject"
+          ? "taskManagement.feedback.reviewRejected"
+          : "taskManagement.feedback.reviewPassed",
+      ),
+    );
+    handleBack();
+  } catch (error: unknown) {
+    // 审核保存失败保留详情，供用户重试同一结论。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("annotationTask.feedback.actionFailed"),
+    );
+  }
 }
 
 /** 进入四级审核记录列表；项目经理和操作员沿用各自任务入口。 */

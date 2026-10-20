@@ -166,7 +166,6 @@ const resolvedColumns = computed(() => {
         return { ...normalizedColumn, filteredValue: undefined };
       }
       const dmFilter = { ...normalizedColumn.dmFilter };
-      filterConfigMap.value.set(rawKey, normalizedColumn);
       if (props.mode === "client" && dmFilter.type === "enum") {
         if (!dmFilter.options?.length) {
           const allUniqueValues = Array.from(
@@ -196,12 +195,14 @@ const resolvedColumns = computed(() => {
         }
       }
 
+      // 保存最新选项，字段管理器保留的弹层回调也从这里读取异步配置。
+      filterConfigMap.value.set(rawKey, { ...normalizedColumn, dmFilter });
       return {
         ...normalizedColumn,
         dmFilter: dmFilter,
         filterDropdown: (scope: Record<string, unknown>) =>
           h(DmFilterDropdown, {
-            config: dmFilter,
+            config: filterConfigMap.value.get(rawKey)?.dmFilter ?? dmFilter,
             ...scope,
           }),
       };
