@@ -286,6 +286,21 @@ describe("按用途收集平台数据", () => {
     ]);
   });
 
+  it("支持调用方自定义收集用途并原样发送给平台", async () => {
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    const frame = receiver(client, true);
+    const result = await client.collectData("custom-export");
+    expect(result).toHaveLength(1);
+    expect(frame.contentWindow!.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COLLECT_DATA",
+        payload: { purpose: "custom-export" },
+      }),
+      location.origin,
+    );
+  });
+
   it("没有目标或所有目标不响应时返回空数组", async () => {
     vi.useFakeTimers();
     const client = new ScenarioMessageClient({ log: false });

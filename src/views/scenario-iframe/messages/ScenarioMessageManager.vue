@@ -18,6 +18,7 @@ import type {
   ScenarioPlatformType,
   ScenarioCollectPurpose,
   ScenarioCollectHandler,
+  ScenarioRegisterMessageHandler,
 } from "../type";
 
 interface ScenarioMessageManagerProps {
@@ -34,6 +35,17 @@ const props = withDefaults(defineProps<ScenarioMessageManagerProps>(), {
 const themeStore = useThemeStore();
 
 const annotationInfo = ref<ScenarioAnnotationsSyncPayload | null>(null);
+const messageHandlers = new Set<
+  Parameters<ScenarioRegisterMessageHandler>[0]
+>();
+
+/** 分发器只转交已通过客户端校验的消息，布局自行解释业务载荷。 */
+const registerMessageHandler: ScenarioRegisterMessageHandler = (handler) => {
+  messageHandlers.add(handler);
+  return () => {
+    messageHandlers.delete(handler);
+  };
+};
 // 普通对象按处理器引用更新，无需将业务函数变成响应式数据。
 const collectHandlers: Partial<
   Record<ScenarioCollectPurpose, ScenarioCollectHandler>
@@ -58,6 +70,7 @@ const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
   annotationInfo: annotationInfo.value,
   taskId: props.taskId,
   registerCollector,
+  registerMessageHandler,
 }));
 
 const client = new PlatformMessageClient({
@@ -65,6 +78,8 @@ const client = new PlatformMessageClient({
   onAnnotationsSync: handleAnnotationsSync,
   onContextChange: handleContextChange,
   collectHandlers,
+  onMessage: (message) =>
+    messageHandlers.forEach((handler) => handler(message)),
 });
 
 /** 完整保留动作、当前标注和全量列表，由各场景布局决定如何处理。 */
@@ -100,5 +115,8 @@ const messageListeners = computed<Record<string, (payload: unknown) => void>>(
 );
 
 /** 页面离开时释放监听器和未完成的异步回执。 */
-onBeforeUnmount(() => client.destroy());
+onBeforeUnmount(() => {
+  messageHandlers.clear();
+  client.destroy();
+});
 </script>

@@ -136,17 +136,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
     });
   }
 
-  /** 仅汇总握手接受者，每个数组项代表一个独立 iframe。 */
+  /** 按调用方自定义用途收集，仅汇总握手接受者，每项代表一个独立 iframe。 */
   async collectData(purpose, options = {}) {
-    if (
-      !["annotation-draft", "annotation-submit", "quality-submit"].includes(
-        purpose,
-      )
-    ) {
-      throw new Error(
-        `Unsupported collection purpose ["annotation-draft", "annotation-submit", "quality-submit"]`,
-      );
-    }
     const peers = this.getRecipients("platform");
     const batch = Symbol("collection");
     try {
