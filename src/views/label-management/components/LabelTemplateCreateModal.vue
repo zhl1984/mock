@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import { message } from "ant-design-vue";
 import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import { useI18n } from "vue-i18n";
 
@@ -14,7 +15,12 @@ import {
 
 defineOptions({ name: "LabelTemplateCreateModal" });
 
-const props = defineProps<{ open: boolean; page?: boolean }>();
+const props = defineProps<{
+  open: boolean;
+  page?: boolean;
+  /** 页面提供实际保存操作，抛出异常时保留表单供用户重试。 */
+  persist?: (input: CreateLabelTemplateMockInput) => void;
+}>();
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
   (event: "created", value: CreateLabelTemplateMockInput): void;
@@ -91,13 +97,21 @@ function submit(): void {
   // 缺少必填信息时保留草稿和错误，不关闭页面。
   if (nameError.value || dataTypeError.value) return;
 
-  submitted.value = true;
-  emit("created", {
+  const input = {
     name: form.name.trim(),
     category: form.category,
     dataType: form.dataType,
     description: form.description.trim(),
-  });
+  };
+  try {
+    // 保存是同步本地写入，只有完成后才能触发关闭与重复提交保护。
+    props.persist?.(input);
+  } catch {
+    message.error(t("common.mockSaveFailed"));
+    return;
+  }
+  submitted.value = true;
+  emit("created", input);
   emit("update:open", false);
 }
 

@@ -86,7 +86,19 @@ function getForm(): ProjectDataSourceForm {
   return { ...form };
 }
 
-defineExpose<ProjectStepExpose<ProjectDataSourceForm>>({ validate, getForm });
+/** 保存所选数据集的显示信息，重开详情不依赖候选项是否还存在。 */
+function getSnapshot(): Partial<ProjectDetailDisplay> {
+  const dataset = datasetStore.datasets.find(
+    (item) => item.id === form.datasetId,
+  );
+  return { datasetName: dataset?.name, dataCount: dataset?.itemCount ?? 0 };
+}
+
+defineExpose<ProjectStepExpose<ProjectDataSourceForm>>({
+  validate,
+  getForm,
+  getSnapshot,
+});
 </script>
 
 <template>

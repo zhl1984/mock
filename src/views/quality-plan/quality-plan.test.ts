@@ -282,6 +282,8 @@ function mountModal(
   return container;
 }
 
+let emitTableQuery: ((query: DmTableQuery) => void) | undefined;
+
 const tableStub = defineComponent({
   name: "DmAppTable",
   props: {
@@ -298,6 +300,8 @@ const tableStub = defineComponent({
   },
   emits: ["filter"],
   setup(props, { emit, slots }) {
+    // 从表格边界触发真实页面筛选，避免在测试中复制页面过滤逻辑。
+    emitTableQuery = (query) => emit("filter", query);
     const emitOriginalReviewFilter = () =>
       emit("filter", {
         filters: { dataFlow: ["original"] },
@@ -612,6 +616,77 @@ describe("quality plan modal", () => {
 });
 
 describe("quality plan list", () => {
+  it("节点层级按实际记录生成去重升序选项，并支持精确多选及清空", async () => {
+    apiMocks.getQualityPlanListApi.mockResolvedValueOnce({
+      list: [
+        { id: 1, name: "三层方案", description: "", levelCount: 3 },
+        { id: 2, name: "单层方案", description: "", levelCount: 1 },
+        { id: 3, name: "双层方案", description: "", levelCount: 2 },
+        { id: 4, name: "另一单层方案", description: "", levelCount: 1 },
+      ],
+      page: 1,
+      pageSize: 20,
+      total: 4,
+    });
+    const container = mountList();
+    await flushView();
+    expect(
+      container
+        .querySelector('[data-column-key="levels"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("1 级,2 级,3 级");
+
+    emitTableQuery?.({
+      filters: { levels: [[1]] },
+      pagination: { current: 1, pageSize: 20 },
+    });
+    await flushView();
+    expect(container.querySelectorAll(".quality-plan-table-row")).toHaveLength(
+      2,
+    );
+    expect(
+      container.querySelector(".quality-plan-table-rows")?.textContent,
+    ).not.toContain("双层方案");
+
+    emitTableQuery?.({
+      filters: { levels: [[1, 3]] },
+      pagination: { current: 1, pageSize: 20 },
+    });
+    await flushView();
+    expect(container.querySelectorAll(".quality-plan-table-row")).toHaveLength(
+      3,
+    );
+    expect(
+      container.querySelector(".quality-plan-table-rows")?.textContent,
+    ).toContain("三层方案");
+
+    emitTableQuery?.({
+      filters: { levels: [[3]] },
+      pagination: { current: 1, pageSize: 20 },
+    });
+    await flushView();
+    expect(container.querySelectorAll(".quality-plan-table-row")).toHaveLength(
+      1,
+    );
+    expect(
+      container.querySelector(".quality-plan-table-rows")?.textContent,
+    ).toContain("三层方案");
+
+    emitTableQuery?.({
+      filters: { levels: [] },
+      pagination: { current: 1, pageSize: 20 },
+    });
+    await flushView();
+    expect(container.querySelectorAll(".quality-plan-table-row")).toHaveLength(
+      4,
+    );
+    expect(
+      container
+        .querySelector('[data-column-key="levels"]')
+        ?.getAttribute("data-filter-options"),
+    ).toBe("1 级,2 级,3 级");
+  });
+
   it("按指定顺序展示字段并支持数据流转筛选", async () => {
     const container = mountList();
     await flushView();

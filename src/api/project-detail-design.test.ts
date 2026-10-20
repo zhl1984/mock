@@ -16,6 +16,7 @@ const changes: ProjectDetailChanges = {
 };
 afterEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -47,7 +48,7 @@ describe("项目详情局部修改设计 Mock", () => {
       await expect(
         saveProjectDetailDesignChanges("project", invalid),
       ).rejects.toBeDefined();
-    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.length).toBe(0);
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("storage unavailable");
     });
@@ -55,12 +56,38 @@ describe("项目详情局部修改设计 Mock", () => {
       saveProjectDetailDesignChanges("project", changes),
     ).rejects.toThrow("storage unavailable");
   });
-  it("损坏的存储不影响原项目快照", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    sessionStorage.setItem("hkydesign-project-detail:PJ202609230001", "{}");
-    expect(getLocalProjectDetail("PJ202609230001")?.projectDesc).toBe(
-      "医学影像目标检测任务",
+  it("保存值在关闭会话后保留并优先于旧会话值", async () => {
+    await saveProjectDetailDesignChanges("project", changes);
+    sessionStorage.setItem(
+      "hkydesign-project-detail:project",
+      JSON.stringify({ ...changes, projectDesc: "旧会话" }),
     );
-    expect(warn).toHaveBeenCalled();
+    expect(getProjectDetailDesignChanges("project")?.projectDesc).toBe(
+      "修改描述",
+    );
+    sessionStorage.clear();
+    expect(getProjectDetailDesignChanges("project")).toEqual(changes);
+  });
+  it("仅在本地无记录时迁移旧会话值", () => {
+    sessionStorage.setItem(
+      "hkydesign-project-detail:project",
+      JSON.stringify(changes),
+    );
+    expect(getProjectDetailDesignChanges("project")).toEqual(changes);
+    sessionStorage.clear();
+    expect(getProjectDetailDesignChanges("project")).toEqual(changes);
+  });
+  it("损坏记录或迁移失败向页面抛错，禁止用样例覆盖", () => {
+    const key = "hkydesign-project-detail:PJ202609230001";
+    localStorage.setItem(key, "{}");
+    expect(() => getLocalProjectDetail("PJ202609230001")).toThrow();
+    expect(localStorage.getItem(key)).toBe("{}");
+    localStorage.removeItem(key);
+    sessionStorage.setItem(key, JSON.stringify(changes));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    expect(() => getLocalProjectDetail("PJ202609230001")).toThrow();
+    expect(sessionStorage.getItem(key)).toBe(JSON.stringify(changes));
   });
 });

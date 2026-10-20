@@ -1,0 +1,175 @@
+import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
+import { projectDesignSeeds } from "@/api/project-design-seed";
+import type { ProjectListItem } from "@/api/project";
+import type { ProjectDetailDisplay } from "@/views/project-management/types";
+
+const STORAGE_KEY = "project-design-v1";
+interface ProjectDesignSnapshot {
+  rows: ProjectListItem[];
+  createdDetails: ProjectDetailDisplay[];
+  nextId: number;
+}
+
+/** 只接收项目列表契约，空列表有效，避免损坏记录静默恢复为样例。 */
+function isProjectRow(value: unknown): value is ProjectListItem {
+  if (typeof value !== "object" || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return (
+    [
+      item.projectId,
+      item.annotationTypeId,
+      item.dataCount,
+      item.batchSize,
+    ].every((value) => typeof value === "number" && Number.isFinite(value)) &&
+    [item.projectCode, item.projectName, item.deadline].every(
+      (value) => typeof value === "string",
+    ) &&
+    (item.projectDesc === null || typeof item.projectDesc === "string") &&
+    typeof item.iterationEnabled === "boolean" &&
+    ["PROCESSING", "RUNNING", "COMPLETED", "FAILED"].includes(
+      String(item.projectStatus),
+    )
+  );
+}
+
+/** 新建详情需保留成员、模型配置和数据来源，不从列表推测已保存配置。 */
+function isCreatedDetail(value: unknown): value is ProjectDetailDisplay {
+  if (!isProjectRow(value)) return false;
+  const detail = value as unknown as Record<string, unknown>;
+  return (
+    typeof detail.projectDesc === "string" &&
+    [detail.ownerUserId, detail.sceneId, detail.datasetId].every(
+      (value) => typeof value === "number" && Number.isFinite(value),
+    ) &&
+    typeof detail.dataType === "string" &&
+    (detail.annotatorUserIds === undefined ||
+      isMemberIds(detail.annotatorUserIds)) &&
+    (detail.qualityUserIds === undefined ||
+      isMemberMap(detail.qualityUserIds)) &&
+    (detail.memberNames === undefined ||
+      (isRecord(detail.memberNames) &&
+        Object.values(detail.memberNames).every(
+          (name) => typeof name === "string",
+        ))) &&
+    (detail.startDate === undefined || typeof detail.startDate === "string") &&
+    (detail.projectType === undefined ||
+      typeof detail.projectType === "string") &&
+    (detail.datasetName === undefined ||
+      typeof detail.datasetName === "string") &&
+    (detail.labelTemplate === undefined ||
+      (isRecord(detail.labelTemplate) &&
+        typeof detail.labelTemplate.name === "string" &&
+        ["yes", "no"].includes(String(detail.labelTemplate.modelMatch)))) &&
+    (detail.qualityPlan === undefined ||
+      (isRecord(detail.qualityPlan) &&
+        typeof detail.qualityPlan.name === "string" &&
+        typeof detail.qualityPlan.levelCount === "number")) &&
+    (detail.iterationConfig == null ||
+      (isRecord(detail.iterationConfig) &&
+        typeof detail.iterationConfig.targetAccuracy === "number" &&
+        typeof detail.iterationConfig.maxRounds === "number"))
+  );
+}
+
+/** 只把普通对象当作配置映射，不接受数组或空值。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** 成员结构用于详情表单，恢复前保证编号数组可安全复制。 */
+function isMemberIds(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.every((id) => typeof id === "number" && Number.isFinite(id))
+  );
+}
+
+/** 各审核层级独立保留，拒绝把任意对象当作成员分配。 */
+function isMemberMap(value: unknown): value is Record<string, number[]> {
+  return isRecord(value) && Object.values(value).every(isMemberIds);
+}
+
+/** 持久化使用同一快照更新列表与新建详情，避免列表与详情部分写入。 */
+function isSnapshot(value: unknown): value is ProjectDesignSnapshot {
+  if (typeof value !== "object" || value === null) return false;
+  const snapshot = value as Record<string, unknown>;
+  return (
+    Array.isArray(snapshot.rows) &&
+    snapshot.rows.every(isProjectRow) &&
+    Array.isArray(snapshot.createdDetails) &&
+    snapshot.createdDetails.every(isCreatedDetail) &&
+    typeof snapshot.nextId === "number" &&
+    Number.isSafeInteger(snapshot.nextId) &&
+    snapshot.nextId > 9007
+  );
+}
+
+/** 首次无缓存才提供原样例，每次读取返回独立快照供调用方使用。 */
+function readSnapshot(): ProjectDesignSnapshot {
+  return structuredClone(
+    readMockStorage(STORAGE_KEY, isSnapshot) ?? {
+      rows: projectDesignSeeds,
+      createdDetails: [],
+      nextId: 9008,
+    },
+  );
+}
+
+/**
+ * 返回当前站点已保存的设计列表，不影响真实项目 API。
+ * 返回独立副本，调用方排序和展示格式化不会修改存储中的原始数据。
+ */
+export function getProjectDesignRows(): ProjectListItem[] {
+  return readSnapshot().rows;
+}
+
+/**
+ * 保存新建页已校验的完整配置，返回包含编号和初始状态的详情。
+ * 同一快照递增编号，全部删除后仍不复用旧项目的任务及编辑草稿标识。
+ * 存储错误直接抛出，页面保留表单；不发送真实创建项目请求。
+ */
+export function createProjectDesign(
+  detail: Omit<
+    ProjectDetailDisplay,
+    "projectId" | "projectCode" | "projectStatus"
+  >,
+): ProjectDetailDisplay {
+  const snapshot = readSnapshot();
+  const created: ProjectDetailDisplay = {
+    ...detail,
+    projectId: snapshot.nextId,
+    projectCode: `PJLOCAL${snapshot.nextId}`,
+    projectStatus: "PROCESSING",
+  };
+  snapshot.nextId += 1;
+  snapshot.rows.unshift(created);
+  snapshot.createdDetails.push(created);
+  writeMockStorage(STORAGE_KEY, snapshot);
+  return structuredClone(created);
+}
+
+/**
+ * 删除指定项目列表和新建详情，先写入成功再交由页面刷新。
+ * 保留编号序列及有效空集合，不删除旧任务记录来伪造保存成功。
+ */
+export function deleteProjectDesign(projectCode: string): void {
+  const snapshot = readSnapshot();
+  snapshot.rows = snapshot.rows.filter(
+    (item) => item.projectCode !== projectCode,
+  );
+  snapshot.createdDetails = snapshot.createdDetails.filter(
+    (item) => item.projectCode !== projectCode,
+  );
+  writeMockStorage(STORAGE_KEY, snapshot);
+}
+
+/** 恢复新建项目完整详情，未知项目继续交给已有详情来源处理。 */
+export function getCreatedProjectDesignDetail(
+  projectCode: string,
+): ProjectDetailDisplay | null {
+  return (
+    readSnapshot().createdDetails.find(
+      (item) => item.projectCode === projectCode,
+    ) ?? null
+  );
+}

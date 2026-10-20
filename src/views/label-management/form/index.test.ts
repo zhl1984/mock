@@ -26,6 +26,7 @@ const mountedApps: Array<() => void> = [];
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
   sessionStorage.clear();
+  localStorage.clear();
   routeState.fullPath = "/label-management/0001";
   routeState.name = "label-management-detail";
   routeState.params.id = "0001";

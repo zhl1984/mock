@@ -85,7 +85,23 @@ function getForm(): ProjectQualityPlanForm {
   return { ...form };
 }
 
-defineExpose<ProjectStepExpose<ProjectQualityPlanForm>>({ validate, getForm });
+/** 保存质检方案名称和审核层级，不依赖重开时当前方案集合。 */
+function getSnapshot(): Partial<ProjectDetailDisplay> {
+  const plan = qualityPlanStore.qualityPlans.find(
+    (item) => item.id === form.qualityPlanId,
+  );
+  return {
+    qualityPlan: plan
+      ? { name: plan.name, levelCount: plan.levelCount }
+      : undefined,
+  };
+}
+
+defineExpose<ProjectStepExpose<ProjectQualityPlanForm>>({
+  validate,
+  getForm,
+  getSnapshot,
+});
 onMounted(() => {
   // 详情不依赖当前方案列表，也不显示与回显无关的重试交互。
   if (props.mode !== "view") void loadPlans();

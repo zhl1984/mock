@@ -32,10 +32,9 @@ const emit = defineEmits<{
 const activeTab = ref<"results" | "comments">("results");
 const panelOpen = ref(true);
 const keyword = ref("");
-const commentItems = ref(
-  props.comments?.length
-    ? [...props.comments]
-    : createInitialImageAnnotationComments(),
+// 样本恢复和新增批注会整体替换父级数组；显式空数组不能回落到预置批注。
+const commentItems = computed(
+  () => props.comments ?? createInitialImageAnnotationComments(),
 );
 const expandedLabels = ref<Record<string, boolean>>({});
 const globalTagsExpanded = ref(false);

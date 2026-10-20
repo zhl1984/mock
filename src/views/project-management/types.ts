@@ -61,6 +61,7 @@ export interface ProjectFormDraft {
 export interface ProjectStepExpose<TForm> {
   validate: () => Promise<void>;
   getForm: () => TForm;
+  getSnapshot?: () => Partial<ProjectDetailDisplay>;
 }
 export type ProjectDetailForForm = ProjectDetail;
 export type ProjectCreateFormParams = CreateProjectParams;

@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   getLabelTemplateEditorData,
   parseLabelTemplateEditorJson,
+  saveLabelTemplateEditorData,
 } from "./editor-model";
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 describe("label template editor model", () => {
   it("初始样例提供默认属性，旧草稿和 JSON 导入保留空属性列表", () => {
@@ -130,5 +134,36 @@ describe("label template editor model", () => {
       getLabelTemplateEditorData("legacy-types").labels[0]!.attributes;
     expect(multiple).toMatchObject({ type: "enum", optionsMultiple: true });
     expect(input).toMatchObject({ type: "text", optionsMultiple: false });
+  });
+});
+
+describe("label template editor persistence", () => {
+  it("保存完整编辑数据后清空会话仍能恢复", () => {
+    const data = getLabelTemplateEditorData("0001");
+    data.name = "持久化模版";
+    data.labels[0]!.color = "#123456";
+    data.modelMatchingEnabled = true;
+    data.modelLabelMatches = [{ labelId: "car", modelLabel: "car" }];
+    saveLabelTemplateEditorData("0001", data);
+    sessionStorage.clear();
+    expect(getLabelTemplateEditorData("0001")).toEqual(data);
+  });
+
+  it("旧编辑数据只在首次读取时迁移并保留主动清空的列表", () => {
+    const data = getLabelTemplateEditorData("0001");
+    data.labels = [];
+    data.globalLabels = [];
+    sessionStorage.setItem("label-template-editor:0001", JSON.stringify(data));
+    expect(getLabelTemplateEditorData("0001")).toEqual(data);
+    sessionStorage.clear();
+    expect(getLabelTemplateEditorData("0001")).toEqual(data);
+  });
+
+  it("损坏编辑数据不被默认样例覆盖", () => {
+    localStorage.setItem("label-template-editor:0001", "broken-json");
+    expect(() => getLabelTemplateEditorData("0001")).toThrow();
+    expect(localStorage.getItem("label-template-editor:0001")).toBe(
+      "broken-json",
+    );
   });
 });

@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import ProjectCreate from "./index.vue";
+import {
+  getProjectDesignRows,
+  getCreatedProjectDesignDetail,
+} from "@/api/project-design";
 
 const { push, validate } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -113,6 +117,8 @@ function button(container: HTMLElement, name: string): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
   vi.clearAllMocks();
   validate.mockResolvedValue(undefined);
   Element.prototype.scrollIntoView = vi.fn();
@@ -153,6 +159,33 @@ describe("新建项目二级页面", () => {
     await flush();
     expect(validate).toHaveBeenCalledTimes(6);
     expect(push).toHaveBeenCalledWith({ name: "project-management" });
+    sessionStorage.clear();
+    const created = getProjectDesignRows().find(
+      (row) => row.projectName === "新项目",
+    )!;
+    expect(created).toBeDefined();
+    expect(getCreatedProjectDesignDetail(created.projectCode)).toMatchObject({
+      projectName: "新项目",
+      projectDesc: "说明",
+      datasetId: 7,
+      startDate: "2027-01-01",
+      deadline: "2027-01-31",
+      annotatorUserIds: [5],
+      qualityUserIds: { first: [6] },
+    });
+  });
+
+  it("存储失败保留表单并且不返回列表", async () => {
+    const original = getProjectDesignRows();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("storage unavailable");
+    });
+    const page = mountPage();
+    button(page, "确认").click();
+    await flush();
+    expect(push).not.toHaveBeenCalled();
+    expect(getProjectDesignRows()).toEqual(original);
+    vi.restoreAllMocks();
   });
 
   it("取消直接返回列表", async () => {

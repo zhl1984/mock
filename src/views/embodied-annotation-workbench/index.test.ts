@@ -1,0 +1,113 @@
+import { createApp, h, nextTick } from "vue";
+import Antd from "ant-design-vue";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/locales";
+import { createProjectDesign } from "@/api/project-design";
+import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
+import Page from "./index.vue";
+
+let cleanup: (() => void) | undefined;
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation(() => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+});
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+  vi.restoreAllMocks();
+});
+
+/** 使用真实页面、控件及内存路由，检查模板和模型协作的可见结果。 */
+async function mountPage() {
+  const project = createProjectDesign({
+    ...getLocalProjectDetail("PJ202609230001")!,
+    projectName: "测试具身智能",
+    sceneName: "具身智能",
+  });
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/uitool/embodied-annotation", component: Page }],
+  });
+  await router.push({
+    path: "/uitool/embodied-annotation",
+    query: {
+      projectId: project.projectCode,
+      taskId: "project-task-3",
+      itemId: "project-sample-1",
+    },
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp({ render: () => h(RouterView) });
+  app.use(router).use(i18n).use(Antd);
+  app.mount(container);
+  await nextTick();
+  cleanup = () => {
+    app.unmount();
+    container.remove();
+  };
+  return { container, router };
+}
+/** 基于可访问名称选择图标操作，不读取组件私有方法。 */
+function click(container: HTMLElement, text: string) {
+  const button = [
+    ...container.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((button) => button.getAttribute("aria-label") === text);
+  expect(button, text).toBeDefined();
+  button!.click();
+}
+
+describe("具身智能完整工作台", () => {
+  it("显示 Episode 时长与动作，编辑后可撤销、重做并保存", async () => {
+    const { container } = await mountPage();
+    expect(container.textContent).toContain("00:08.986");
+    expect(
+      container.querySelector<HTMLInputElement>(".task-panel input")?.value,
+    ).toBe("机器人运动轨迹标注任务");
+    expect(container.querySelectorAll("nav")).toHaveLength(0);
+    const input = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="动作描述"]',
+    )!;
+    input.value = "机器人动作编辑测试";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    expect(container.textContent).toContain("有未保存修改");
+    click(container, "撤销");
+    await nextTick();
+    expect(input.value).not.toBe("机器人动作编辑测试");
+    click(container, "重做");
+    await nextTick();
+    expect(input.value).toBe("机器人动作编辑测试");
+    click(container, "暂存");
+    await nextTick();
+    expect(container.textContent).toContain("已保存于");
+    expect(
+      Object.keys(localStorage).some((key) =>
+        key.startsWith("embodied-annotation:"),
+      ),
+    ).toBe(true);
+  });
+  it("前后样本切换实际更新 Episode 与 URL，不串用其他样本草稿", async () => {
+    const { container, router } = await mountPage();
+    click(container, "下一个");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    expect(router.currentRoute.value.query.itemId).toBe("project-sample-2");
+    expect(container.textContent).toContain("EP-20260908-000022");
+    click(container, "上一个");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    expect(router.currentRoute.value.query.itemId).toBe("project-sample-1");
+    expect(container.textContent).toContain("EP-20260908-000021");
+  });
+});

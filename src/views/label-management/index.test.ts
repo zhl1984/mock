@@ -8,6 +8,7 @@ import { i18n } from "@/locales";
 const routerPush = vi.hoisted(() => vi.fn());
 const confirmModal = vi.hoisted(() => vi.fn());
 const successMessage = vi.hoisted(() => vi.fn());
+const errorMessage = vi.hoisted(() => vi.fn());
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
@@ -17,7 +18,11 @@ vi.mock("ant-design-vue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ant-design-vue")>();
   return {
     ...actual,
-    message: { ...actual.message, success: successMessage },
+    message: {
+      ...actual.message,
+      success: successMessage,
+      error: errorMessage,
+    },
     Modal: { ...actual.Modal, confirm: confirmModal },
   };
 });
@@ -160,9 +165,12 @@ beforeEach(() => {
     })),
   });
   sessionStorage.clear();
+  localStorage.clear();
   confirmModal.mockReset();
   routerPush.mockReset();
   successMessage.mockReset();
+  errorMessage.mockReset();
+  vi.restoreAllMocks();
 });
 
 afterEach(() => {
@@ -170,6 +178,13 @@ afterEach(() => {
 });
 
 describe("label template list", () => {
+  it("损坏的列表显示加载错误，保留原数据而不展示默认列表", () => {
+    localStorage.setItem("label-template-mocks", "{");
+    const container = mountPage();
+    expect(container.textContent).toContain("本地模拟数据加载失败");
+    expect(container.textContent).not.toContain("机动车标签模版");
+    expect(localStorage.getItem("label-template-mocks")).toBe("{");
+  });
   it("以数据集列表结构展示模版字段和从 0001 开始的 Mock 数据", () => {
     const container = mountPage();
 
@@ -270,7 +285,7 @@ describe("label template list", () => {
       ),
     ).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007"]);
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-mocks") ?? "[]",
+      localStorage.getItem("label-template-mocks") ?? "[]",
     ) as Array<Record<string, unknown>>;
     expect(saved.at(-1)).toMatchObject({
       id: "0007",
@@ -302,12 +317,31 @@ describe("label template list", () => {
       params: { id: "0007" },
     });
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-mocks") ?? "[]",
+      localStorage.getItem("label-template-mocks") ?? "[]",
     ) as Array<{ id: string; name: string }>;
     expect(saved.at(-1)).toMatchObject({
       id: "0007",
       name: "机动车标签模版副本",
     });
+  });
+
+  it("删除保存失败时保留列表且不显示成功", async () => {
+    const container = mountPage();
+    const firstRow = container.querySelector(".template-table-row")!;
+    [...firstRow.querySelectorAll<HTMLButtonElement>("button")]
+      .find((item) => item.textContent?.trim() === "删除")!
+      .click();
+    const write = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("Full", "QuotaExceededError");
+      });
+    await confirmModal.mock.calls[0]![0].onOk();
+    await nextTick();
+    expect(container.querySelectorAll(".template-table-row")).toHaveLength(6);
+    expect(successMessage).not.toHaveBeenCalled();
+    expect(errorMessage).toHaveBeenCalled();
+    write.mockRestore();
   });
 
   it("删除需二次确认，确认后同步删除列表和会话 Mock 数据", async () => {
@@ -340,7 +374,7 @@ describe("label template list", () => {
       ),
     ).toEqual(["0002", "0003", "0004", "0005", "0006"]);
     const saved = JSON.parse(
-      sessionStorage.getItem("label-template-mocks") ?? "[]",
+      localStorage.getItem("label-template-mocks") ?? "[]",
     ) as Array<{ id: string }>;
     expect(saved.map((item) => item.id)).toEqual([
       "0002",

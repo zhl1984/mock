@@ -1,4 +1,9 @@
-﻿export default {
+import scenarioWorkbench from "./scenario-workbench";
+import embodiedWorkbench from "./embodied-workbench";
+
+export default {
+  scenarioWorkbench,
+  embodiedWorkbench,
   operatorWorkbench: {
     title: "工作台",
     refresh: "刷新",
@@ -114,6 +119,9 @@
     },
   },
   common: {
+    mockLoadFailed: "本地模拟数据加载失败，请检查浏览器存储记录",
+    mockSaveFailed: "本地模拟数据保存失败，请检查浏览器存储空间后重试",
+    mockReload: "重新加载",
     backToList: "返回列表",
     reset: "重置",
     confirm: "确定",
@@ -2137,6 +2145,16 @@
       abnormal: "异常",
     },
     projectTasks: {
+      designNames: {
+        graspAnnotation: "机器人抓取动作标注任务",
+        graspReview: "机器人抓取动作审核任务",
+        trajectoryAnnotation: "机器人运动轨迹标注任务",
+        trajectoryReview: "机器人运动轨迹审核任务",
+        intentAnnotation: "机器人交互意图标注任务",
+        intentReview: "机器人交互意图审核任务",
+        legacyAnnotation: "医学影像人工标注5·第1批常规任务",
+        legacyReview: "医学影像人工标注5·第1批审核任务",
+      },
       searchPlaceholder: "搜索任务名称",
       production: {
         title: "日生产量",
@@ -2230,10 +2248,16 @@
       labels: "标签",
       qualityPlan: "质检方案",
       projects: "项目引用",
+      dataAssets: "数据资产",
+      scenarioProjects: "场景项目",
+      generationTasks: "生成任务",
+      generationModels: "生成模型",
+      description: "描述",
       actions: "操作",
     },
     actions: {
       create: "新增场景",
+      retry: "重试",
       back: "返回场景配置",
       view: "查看",
       edit: "编辑",
@@ -2254,6 +2278,7 @@
     },
     empty: { default: "暂无场景配置", related: "暂无" },
     feedback: {
+      listFailed: "场景列表加载失败，请稍后重试",
       detailFailed: "场景详情加载失败，请稍后重试",
       saved: "场景保存成功",
       saveFailed: "场景保存失败，请检查后重试",

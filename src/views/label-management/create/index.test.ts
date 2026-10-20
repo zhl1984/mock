@@ -29,8 +29,10 @@ beforeEach(() => {
     })),
   });
   sessionStorage.clear();
+  localStorage.clear();
   push.mockReset();
   breadcrumb.mockReset();
+  vi.restoreAllMocks();
 });
 
 afterEach(() => {
@@ -121,6 +123,31 @@ describe("label template create page", () => {
     });
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith({ name: "label-management" });
+  });
+
+  it("存储失败保留表单并允许修复后重试", async () => {
+    const container = await mountPage();
+    input(container.querySelector<HTMLInputElement>("input")!, "失败后重试");
+    container
+      .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')!
+      .click();
+    await nextTick();
+    const write = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("Full", "QuotaExceededError");
+      });
+    button(container, "确认").click();
+    await nextTick();
+    expect(push).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLInputElement>("input")!.value).toBe(
+      "失败后重试",
+    );
+    write.mockRestore();
+    button(container, "确认").click();
+    await nextTick();
+    expect(getLabelTemplateMocks().at(-1)?.name).toBe("失败后重试");
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it("switches categories without retaining the previous selected type", async () => {

@@ -105,6 +105,8 @@ vi.mock("@/components/Table/index.vue", async () => {
 const mountedApps: Array<() => void> = [];
 describe("ProjectManagement", () => {
   beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
     confirmModal.mockReset();
     clipboardWriteText.mockReset();
     clipboardWriteText.mockResolvedValue(undefined);
