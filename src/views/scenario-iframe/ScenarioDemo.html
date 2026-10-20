@@ -1231,18 +1231,32 @@ await scenarioMessageClient.api.saveAnnotationDraft(params);
             title: "提交标注",
             code: `// 正常业务接入示例，仅展示不执行；两种方式二选一，避免重复提交。
 // 方式一：自动收集并调用对应 API，默认补充 taskId、itemId、mode。
-await scenarioMessageClient.submitAnnotations();
+try {
+  await scenarioMessageClient.submitAnnotations();
+} catch (error) {
+  window.alert(error instanceof Error ? error.message : "提交标注失败");
+}
 // 可选单次覆盖：submitAnnotations({ itemId: "other", customOption: true })
 
 // 方式二：自行收集，再调用纯 API 或业务自定义请求。
-const data = await scenarioMessageClient.collectData("annotation-submit");
-const params = {
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-  data,
-};
-await scenarioMessageClient.api.submitAnnotations(params);
+try {
+  const data = await scenarioMessageClient.collectData("annotation-submit");
+  // collectData 只收集；自定义流程自行决定如何处理业务校验。
+  const invalid = data.find((result) => result.valid === false);
+  if (invalid) {
+    throw new Error(invalid.errors?.[0]?.message || "标注校验失败");
+  }
+  const params = {
+    taskId: scenarioMessageClient.params.taskId,
+    itemId: scenarioMessageClient.params.itemId,
+    mode: scenarioMessageClient.params.mode,
+    data,
+  };
+  await scenarioMessageClient.api.submitAnnotations(params);
+} catch (error) {
+  // 可替换为业务 UI 的 message.error；失败后不会继续保存。
+  window.alert(error instanceof Error ? error.message : "提交标注失败");
+}
 // 或用 await customRequest(params) 替代上一行；调用方捕获校验／超时／请求异常。
 // Demo 按钮实际只 collectData + console，不执行本示例中的 API。`,
           },
@@ -1430,18 +1444,30 @@ const propertyIframe = scenarioMessageClient.createIframe(propertyUrl.href, {
         // 收集按钮展示 Demo 实际流程，同时保留正常接入的两种 API 调用方式。
         snippets["qc-collect"] = {
           title: "收集质检意见",
-          code: `// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);
-// 意见编辑后正常提交的两种方式（二选一），此代码区仅展示：
+          code: `// 意见编辑后正常提交的两种方式（二选一），此代码区仅展示：
 // 方式一：默认收集 quality-submit 数据并调用 API。
-await scenarioMessageClient.submitQuality();
+try {
+  await scenarioMessageClient.submitQuality();
+} catch (error) {
+  window.alert(error instanceof Error ? error.message : "提交质检意见失败");
+}
 // 方式二：自定义收集，再调用纯 API；也可换成自己的请求封装。
-const data = await scenarioMessageClient.collectData("quality-submit");
-await scenarioMessageClient.api.submitQuality({
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-  data,
-});
+try {
+  const data = await scenarioMessageClient.collectData("quality-submit");
+  const invalid = data.find((result) => result.valid === false);
+  if (invalid) {
+    throw new Error(invalid.errors?.[0]?.message || "质检意见校验失败");
+  }
+  await scenarioMessageClient.api.submitQuality({
+    taskId: scenarioMessageClient.params.taskId,
+    itemId: scenarioMessageClient.params.itemId,
+    mode: scenarioMessageClient.params.mode,
+    data,
+  });
+} catch (error) {
+  // 校验、通信超时和请求失败统一显示给用户。
+  window.alert(error instanceof Error ? error.message : "提交质检意见失败");
+}
 // 提交意见不等于审核通过／驳回。Demo 按钮不执行上述写入调用。
 
 `,

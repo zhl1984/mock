@@ -113,14 +113,8 @@ export class BaseMessageClient {
     if (message.type !== "RECEIPT_RESULT" || !pending.accepted) return true;
     clearTimeout(pending.timer);
     this.peerRequests.delete(message.receiptId);
-    const result = message.payload;
-    if (!result || result.valid !== true || !("data" in result)) {
-      pending.reject(
-        new Error(
-          result?.errors?.[0]?.message || "Collection validation failed",
-        ),
-      );
-    } else pending.resolve(result);
+    // 收到匹配回执即完成通信，业务有效性和数据结构交由调用方判断。
+    pending.resolve(message.payload);
     return true;
   }
 

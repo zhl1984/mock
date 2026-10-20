@@ -1,6 +1,9 @@
-<template><DemoQcHistory @select="handleSelect" /></template>
+<template>
+  <DemoQcHistory :items="DEMO_QUALITY_HISTORY" @select="handleSelect" />
+</template>
 <script setup lang="ts">
 import DemoQcHistory from "./templates/QcHistory.vue";
+import { DEMO_QUALITY_HISTORY } from "./mock";
 const emit = defineEmits<{
   (event: "annotation-activate", payload: { annotationId: string }): void;
   (

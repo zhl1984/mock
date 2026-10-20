@@ -17,7 +17,11 @@ afterEach(() => {
 });
 
 /** 在真实窗口校验入口回复协议消息，模拟 iframe 的握手与业务结果。 */
-function receiver(client: ScenarioMessageClient, accepted: boolean) {
+function receiver(
+  client: ScenarioMessageClient,
+  accepted: boolean,
+  result: unknown = { valid: true, data: { value: 1 } },
+) {
   const frame = client.createIframe(location.href, { type: "label" });
   vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(
     (request: unknown) => {
@@ -43,14 +47,32 @@ function receiver(client: ScenarioMessageClient, accepted: boolean) {
           }),
         );
       reply("RECEIPT_HANDSHAKE", { accepted });
-      if (accepted)
-        reply("RECEIPT_RESULT", { valid: true, data: { value: 1 } });
+      if (accepted) reply("RECEIPT_RESULT", result);
     },
   );
   return frame;
 }
 
 describe("按用途收集平台数据", () => {
+  it.each(["submitAnnotations", "submitQuality"] as const)(
+    "%s 仅拒绝明确的 valid false，缺少 valid 仍可提交",
+    async (method) => {
+      const client = new ScenarioMessageClient({ log: false });
+      clients.push(client);
+      const collect = vi.spyOn(client, "collectData");
+      const api = vi
+        .spyOn(client.api, method)
+        .mockResolvedValue({ success: true });
+      collect.mockResolvedValueOnce([{ valid: false }]);
+      await expect(client[method]()).rejects.toThrow(
+        "Collection validation failed",
+      );
+      expect(api).not.toHaveBeenCalled();
+      collect.mockResolvedValueOnce([{ data: { custom: true } }]);
+      await client[method]();
+      expect(api).toHaveBeenCalledOnce();
+    },
+  );
   it("客户端只映射写入与审核 API，不暴露布局查询接口", () => {
     const client = new ScenarioMessageClient({ log: false });
     clients.push(client);
@@ -268,10 +290,32 @@ describe("按用途收集平台数据", () => {
           );
       },
     );
-    await expect(client.collectData("annotation-submit")).rejects.toThrow(
-      "invalid field",
-    );
+    await expect(client.collectData("annotation-submit")).resolves.toEqual([
+      expect.objectContaining({
+        valid: false,
+        errors: [{ message: "invalid field" }],
+      }),
+    ]);
+    const api = vi.spyOn(client.api, "submitAnnotations");
+    await expect(client.submitAnnotations()).rejects.toThrow("invalid field");
+    expect(api).not.toHaveBeenCalled();
   });
+
+  it.each([false, 0, "", null, { custom: "result" }])(
+    "透传无需校验的回执 %j",
+    async (payload) => {
+      const client = new ScenarioMessageClient({ log: false });
+      clients.push(client);
+      const frame = receiver(client, true, payload);
+      await expect(
+        client.requestPeer("custom", {
+          type: "label",
+          targetWindow: frame.contentWindow,
+          targetOrigin: location.origin,
+        }),
+      ).resolves.toEqual(payload);
+    },
+  );
   it("汇总同类型的独立 iframe 并跳过不参与的目标", async () => {
     const client = new ScenarioMessageClient({ log: false });
     clients.push(client);

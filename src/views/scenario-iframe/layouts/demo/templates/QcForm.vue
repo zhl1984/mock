@@ -2,51 +2,71 @@
   <section class="scenario-qc-form pd-16">
     <a-form layout="vertical">
       <a-form-item label="标注 ID" extra="留空表示样本级意见"
-        ><a-input v-model:value="annotationId" :disabled="viewOnly"
+        ><a-input
+          :value="form.annotationId"
+          :disabled="viewOnly"
+          @update:value="handleAnnotationChange"
       /></a-form-item>
       <a-form-item
         label="审核意见"
         :validate-status="error ? 'error' : undefined"
         :help="error"
-        ><a-textarea v-model:value="opinion" :disabled="viewOnly" :rows="4"
+        ><a-textarea
+          :value="form.opinion"
+          :disabled="viewOnly"
+          :rows="4"
+          @update:value="handleOpinionChange"
       /></a-form-item>
     </a-form>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { validateQcForm } from "./qcForm";
+import type { QcFormData } from "./qcForm";
 const props = defineProps<{
-  initialData: { annotationId: string; opinion: string };
   viewOnly: boolean;
+  validationRequested?: boolean;
 }>();
-const annotationId = ref("");
-const opinion = ref("");
-const error = ref("");
-// 业务层替换初始数据时，重置本地编辑内容和旧校验状态。
-watch(
-  () => props.initialData,
-  () => {
-    annotationId.value = props.initialData.annotationId;
-    opinion.value = props.initialData.opinion;
-    error.value = "";
-  },
-  { immediate: true },
+const form = defineModel<QcFormData>("form", { required: true });
+const edited = ref(false);
+let lastEditedForm: QcFormData | undefined;
+const emit = defineEmits<{
+  (event: "change", form: QcFormData, changes: Partial<QcFormData>): void;
+}>();
+const error = computed(() =>
+  !props.viewOnly && (edited.value || props.validationRequested)
+    ? validateQcForm(form.value)
+    : "",
 );
-/** 校验必填意见并返回格式化数据，不负责通信或保存。 */
-function collectData() {
-  error.value = opinion.value.trim() ? "" : "请输入审核意见";
-  return error.value
-    ? { valid: false, errors: [{ field: "opinion", message: error.value }] }
-    : {
-        valid: true,
-        data: {
-          annotationId: annotationId.value.trim(),
-          opinion: opinion.value.trim(),
-        },
-      };
+// 父级覆写只重置编辑校验，不发出 change，避免初始化形成反馈循环。
+watch(
+  form,
+  (value) => {
+    // v-model 回传当前编辑对象不算历史覆写，保留本次编辑的校验提示。
+    if (value !== lastEditedForm) edited.value = false;
+  },
+  { flush: "sync" },
+);
+
+/** 以新模型通知父级，不修改传入对象；每次编辑均提供完整数据和变化快照。 */
+function handleChange(changes: Partial<QcFormData>) {
+  if (props.viewOnly) return;
+  const next = { ...form.value, ...changes };
+  lastEditedForm = next;
+  form.value = next;
+  edited.value = true;
+  emit("change", { ...next }, { ...changes });
 }
-defineExpose({ collectData });
+/** 标注 ID 留空表示样本级意见。 */
+function handleAnnotationChange(value: string) {
+  handleChange({ annotationId: value });
+}
+/** 意见编辑实时同步，包括清空及尚未通过校验的内容。 */
+function handleOpinionChange(value: string) {
+  handleChange({ opinion: value });
+}
 </script>
 
 <style scoped>

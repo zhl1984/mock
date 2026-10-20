@@ -348,6 +348,8 @@ Demo 所有写入演示均走自己的编排，不调用 client.api 或客户端
 
 ## Demo 独立模板与稳定模拟数据
 
+回执与业务校验分层：base 对匹配的最终回执原样 resolve payload，不判断 valid、data 或返回值真假。collectData 汇总时保留对象回执的所有业务字段（含 valid、errors、data），非对象返回值放在 data 中；不参与者仍跳过。submitAnnotations、submitQuality 仅在结果 valid === false 时拒绝并阻止 API 调用，缺少 valid 不视为失败。暂存及自定义收集不自动执行该业务校验。
+
 收集用途 purpose 为调用方与平台自行约定的字符串，不设业务用途白名单。annotation-draft、annotation-submit、quality-submit 仅是 SDK 便捷业务方法使用的预定义约定；collectData 与 registerCollector 均支持自定义用途，未注册的平台仍按不参与处理。
 
 ### templates 与 layouts 的职责边界
@@ -362,7 +364,7 @@ Demo QcPanel 根据 mode、qcId 查找历史、处理记录不存在状态，并
 
 QcForm 仍负责必填意见等表单校验；layout 负责协调提交校验、格式化收集参数和通信，不把实时 change 自动上传。编辑模式注册 quality-submit，查看模式不参与收集，卸载时注销。切换历史由 layout 替换 form，并重置校验状态。数据获取以父级持有的 form ref 为准；`<script setup>` 在不使用 defineExpose 时不保证父级组件 ref 可以读取内部 form，不将这种访问作为组件契约。
 
-验收：模板不依赖路由、mock 或通信类型；父级覆写正确回显；每次编辑的完整 form 与变化对象一致，父级数据不会被原地修改；只读及缺失记录状态正常，校验失败阻止提交。该模型契约替代此前 initialData 与公开 collectData 方法的设计，代码将在后续改造时对齐。
+验收：模板不依赖路由、mock 或通信类型；父级覆写正确回显；每次编辑的完整 form 与变化对象一致，父级数据不会被原地修改；只读及缺失记录状态正常，校验失败阻止提交。该模型契约替代此前 initialData 与公开 collectData 方法的设计。模板导出纯表单校验函数供布局收集时复用，布局通过 validationRequested 控制提交校验提示，不通过组件 ref 获取数据。质检历史模板通过 items 接收记录，仅发出 select，mock 数据由 QcHistoryPanel 提供。
 
 Demo 的标签、对象、属性、质检、质检历史全部从 layouts/demo/templates 显式注册加载，复制当前模板作为隔离起点，后续不依赖公共 templates 或 common 业务布局。保留统一鉴权和通信管理器；Demo 业务不调用真实标签、标注或质检 API。标签配置由 demo/mock.ts 提供，每次加载可重现，非持久化 mock 不冒充后端保存。
 
@@ -401,6 +403,8 @@ Demo 任务 ID 和样本 ID 默认均为 1，便于直接体验 mock；恢复缓
 Demo 初始化代码示例的 onMessage 必须包含 OPEN_QUALITY_VIEW：读取 qcId，以 layoutId=qc、mode=view 打开质检查看弹窗；保留已有业务消息处理，复用同一客户端。
 
 ### Demo 质检操作与代码联动
+
+提交标注（保存）及收集质检意见的代码示例必须展示错误弹出：便捷方法用 try/catch 捕获 SDK 校验与请求错误；自定义 collectData 路线显式查找 valid === false，优先使用首个 errors.message，失败时抛出并弹出错误，禁止继续调用 API。两条调用路线保持二选一。
 
 打开质检、质检历史弹窗时展示创建 iframe 和显示弹窗的代码；弹窗内收集意见展示 collectData 加 console 的实际 Demo 流程，同时保留正常 API 两种调用示例。关闭操作展示关闭弹窗和销毁 iframe；选择历史消息展示发送 OPEN_QUALITY_VIEW 及初始化 onMessage 处理代码。程序触发的业务操作也须更新示例，不仅依赖按钮点击。
 
