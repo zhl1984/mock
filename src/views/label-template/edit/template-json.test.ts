@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fromTemplateDetailDto,
   parseTemplateDetailDto,
@@ -11,6 +11,14 @@ import {
   serializeTemplateJson,
   TemplateJsonError,
 } from "./template-json";
+
+beforeEach(() => {
+  // HTTP 下手写 JSON 省略服务端 ID 时，也必须能够生成临时编辑标识。
+  vi.stubGlobal("crypto", {
+    getRandomValues: crypto.getRandomValues.bind(crypto),
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
 
 /** 覆盖完整接口详情、全局映射和未知配置，验证 JSON 使用真实协议层级。 */
 function fixture(): TemplateDetailDto {

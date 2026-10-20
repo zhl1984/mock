@@ -157,6 +157,29 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect((await api.getLabelTemplateListApi(query())).total).toBe(12);
   });
 
+  it("公共类型加载失败不阻断模板列表、详情、复制和保存回读", async () => {
+    const { api } = await setup();
+    const project = await import("@/api/project");
+    const source = vi.spyOn(project, "getProjectTypeOptionsApi");
+    source.mockClear();
+    source.mockRejectedValueOnce(new Error("项目类型加载失败"));
+    await expect(api.getLabelTemplateTypesApi()).rejects.toThrow(
+      "项目类型加载失败",
+    );
+    const page = await api.getLabelTemplateListApi(query());
+    expect(page.total).toBe(12);
+    expect(page.list[0]?.categoryName).toBe(page.list[0]?.typeName);
+    expect(
+      (await api.getLabelTemplateListApi(query({ modelMatched: false }))).total,
+    ).toBeGreaterThan(0);
+    expect(await api.getLabelTemplateOptionsApi()).toHaveLength(12);
+    const detail = await api.getLabelTemplateDetailApi("1");
+    expect(detail.id).toBe("1");
+    expect(await api.copyLabelTemplateApi("1")).toEqual({ id: "13" });
+    expect((await api.saveLabelTemplateApi("1", detail)).id).toBe("1");
+    expect(source).toHaveBeenCalledTimes(1);
+  });
+
   it("按模板类型查询设计器工具和模型标签，同名跨模型候选独立保留", async () => {
     const { api, request } = await setup();
     const project = await import("@/api/project");
@@ -260,6 +283,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
 
   it("列表按名称搜索，仅发送契约query并正确适配空字段", async () => {
     const { api, request } = await setup();
+    await api.getLabelTemplateTypesApi();
     const result = await api.getLabelTemplateListApi(
       query({ keyword: " 图像 ", pageSize: 1, pageNo: 2 }),
     );

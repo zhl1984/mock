@@ -10,7 +10,7 @@ export async function loadTypes(): Promise<void> {
 
 /**
  * 返回独立的类型候选，防止组件编辑污染其他请求。
- * 必须先等待 loadTypes；分类用于页面组织，项目类型 ID 直接用于模板接口。
+ * 未初始化时返回空缓存；仅需要完整分类候选的调用方等待 loadTypes。
  */
 export function getTypes(): LabelTemplateTypeGroup[] {
   return useProjectTypeStore().data.map((category) => ({

@@ -1,3 +1,5 @@
+// 使用已有 UUID 实现兼容 HTTP 域名，临时标识不要求安全上下文。
+import { v4 as uuidv4 } from "uuid";
 import type {
   SaveLabelTemplateInput,
   TemplateLabel,
@@ -21,7 +23,7 @@ export interface EditorIssue {
  */
 export function createProperty(): TemplateProperty {
   return {
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     name: "",
     type: "text",
     required: false,
@@ -53,7 +55,7 @@ export function changePropertyType(
 /** 自定义标签需要工具和颜色入口；全局标签不设置工具或默认颜色。 */
 export function createLabel(global: boolean): TemplateLabel {
   return {
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     name: "",
     ...(global ? {} : { toolId: "", color: "#0070c0" }),
     properties: [],
@@ -94,11 +96,11 @@ export function copyLabel(label: TemplateLabel): TemplateLabel {
   const copied = utils.cloneDeep(label);
   return {
     ...copied,
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     properties: copied.properties.map((property) => {
       const options = property.options?.map((option) => ({
         ...option,
-        id: crypto.randomUUID(),
+        id: uuidv4(),
       }));
       const selected = enumDefaultIds(property);
       const copiedDefaults =
@@ -109,7 +111,7 @@ export function copyLabel(label: TemplateLabel): TemplateLabel {
           .map((option) => option.id) ?? [];
       return {
         ...property,
-        id: crypto.randomUUID(),
+        id: uuidv4(),
         ...(options ? { options } : {}),
         defaultValue:
           property.type === "enum"
