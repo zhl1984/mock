@@ -8,6 +8,9 @@ import {
 
 const { t } = useI18n();
 
+// 编辑模式：标签模版创建后不可修改，模块整体禁用回显。
+defineProps<{ disabled?: boolean }>();
+
 // 选中模板 id 经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 const templateId = defineModel<string | undefined>("labelTemplateId");
 
@@ -77,6 +80,7 @@ onBeforeUnmount(() => {
           size="middle"
           :options="options"
           :loading="isLoading"
+          :disabled="disabled"
           show-search
           option-filter-prop="label"
           :placeholder="

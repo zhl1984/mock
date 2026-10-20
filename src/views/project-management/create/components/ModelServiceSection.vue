@@ -5,6 +5,9 @@ import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
 
+// 编辑模式：模型服务开关与配置创建后不可修改，模块整体禁用回显。
+defineProps<{ disabled?: boolean }>();
+
 // 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 // 两个开关均为可选能力开关，默认关闭，不设必填校验。
 const preAnnotationEnabled = defineModel<boolean>("prelabelEnabled", {
@@ -69,7 +72,11 @@ const switchItems = computed(() => [
             <QuestionCircleOutlined class="mss-hint-icon font-xs" />
           </a-tooltip>
         </span>
-        <a-switch :checked="item.value" @update:checked="item.update" />
+        <a-switch
+          :checked="item.value"
+          :disabled="disabled"
+          @update:checked="item.update"
+        />
       </div>
     </div>
     <!-- SALT 开启后展示两个必填配置项：标签在上、控件在下，与开关文案左对齐；
@@ -84,6 +91,7 @@ const switchItems = computed(() => [
           :min="1"
           :max="100"
           :precision="0"
+          :disabled="disabled"
           @update:value="handleAccuracyChange"
         />
       </a-form-item>
@@ -95,6 +103,7 @@ const switchItems = computed(() => [
           :value="maxRounds"
           :min="1"
           :precision="0"
+          :disabled="disabled"
           @update:value="handleRoundsChange"
         />
       </a-form-item>

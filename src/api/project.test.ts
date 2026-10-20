@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createProjectApi,
+  getProjectEditDraftApi,
   getProjectMembersApi,
+  updateProjectApi,
   type CreateProjectInput,
+  type ProjectDetail,
   type ProjectMember,
+  type UpdateProjectInput,
 } from "@/api/project";
 
-const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const { get, post, put } = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+}));
 vi.mock("@/api/http", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/http")>()),
-  default: { get, post },
+  default: { get, post, put },
 }));
 const input: CreateProjectInput = {
   projectName: "测试项目",
@@ -30,6 +38,7 @@ const input: CreateProjectInput = {
 beforeEach(() => {
   get.mockReset();
   post.mockReset();
+  put.mockReset();
 });
 describe("创建项目接口", () => {
   it.each(["0", 0])(
@@ -212,5 +221,179 @@ describe("查询项目成员接口", () => {
     get.mockRejectedValue(error);
 
     await expect(getProjectMembersApi("PJ001")).rejects.toBe(error);
+  });
+});
+
+describe("编辑项目接口", () => {
+  const updateInput: UpdateProjectInput = {
+    dateRange: ["2099-01-01", "2099-01-02"],
+    projectDesc: "描述",
+    annotatorUserIds: [5],
+    qualityUserIds: { "1": [6] },
+  };
+
+  it.each(["0", 0])(
+    "业务码 %s 即保存成功，日期区间拆分为 startTime/deadline",
+    async (code) => {
+      put.mockResolvedValue({ data: { code, data: null } });
+      await expect(
+        updateProjectApi("PJ001", updateInput),
+      ).resolves.toBeUndefined();
+      expect(put).toHaveBeenCalledWith(
+        "/projects/PJ001",
+        {
+          startTime: "2099-01-01",
+          deadline: "2099-01-02",
+          projectDesc: "描述",
+          annotatorUserIds: [5],
+          qualityUserIds: { "1": [6] },
+        },
+        { redirectOnNotFound: false },
+      );
+    },
+  );
+
+  it.each([
+    [
+      "日期顺序颠倒",
+      { dateRange: ["2099-01-02", "2099-01-01"] as [string, string] },
+    ],
+    ["无标注员", { annotatorUserIds: [] }],
+    ["质检层级缺人", { qualityUserIds: { "1": [] } }],
+  ])("结构非法（%s）在 API 边界拒绝且不发起请求", async (_, override) => {
+    await expect(
+      updateProjectApi("PJ001", { ...updateInput, ...override }),
+    ).rejects.toThrow("请检查并补全项目配置");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("业务失败优先返回内层错误", async () => {
+    put.mockResolvedValue({
+      status: 400,
+      message: "外层错误",
+      data: { code: "1", message: "业务错误" },
+    });
+    await expect(updateProjectApi("PJ001", updateInput)).rejects.toThrow(
+      "业务错误",
+    );
+  });
+});
+
+describe("编辑草稿转换", () => {
+  // 基于 GET /projects/{projectCode} 实测响应构造的完整详情。
+  const editDetail: ProjectDetail = {
+    projectId: 27,
+    projectCode: "PJ202610140002",
+    projectName: "ct-项目002",
+    projectDesc: "描述原值",
+    deadline: "2026-10-16",
+    startTime: "2026-10-15",
+    sceneCode: "MEDICAL_IMAGING",
+    annotationTypeId: 5,
+    labelTemplateId: 1,
+    qualitySchemeId: 1,
+    datasetId: 1,
+    batchSize: 2,
+    dataType: "DICOM",
+    dataCount: 2,
+    ownerUserId: 9,
+    ownerUserName: "yank2",
+    members: [
+      {
+        id: 57,
+        userId: 13,
+        userName: "李四",
+        memberRole: "ANNOTATOR",
+        qaLevel: null,
+        groupId: null,
+      },
+      {
+        id: 58,
+        userId: 14,
+        userName: "王五",
+        memberRole: "QUALITY",
+        qaLevel: 1,
+        groupId: null,
+      },
+    ],
+    projectStatus: "PENDING",
+    iterationEnabled: false,
+    prelabelEnabled: false,
+    iterationConfig: { targetAccuracy: 90, maxRounds: 4 },
+  };
+
+  it("详情按模块草稿结构转换：日期组合、模版 id 转字符串、成员按角色与层级拆分", async () => {
+    get.mockResolvedValue({ data: { code: "0", data: editDetail } });
+    await expect(getProjectEditDraftApi("PJ001")).resolves.toEqual({
+      projectName: "ct-项目002",
+      sceneCode: "MEDICAL_IMAGING",
+      annotationTypeId: 5,
+      dateRange: ["2026-10-15", "2026-10-16"],
+      projectDesc: "描述原值",
+      datasetId: 1,
+      batchSize: 2,
+      labelTemplateId: "1",
+      qualitySchemeId: 1,
+      annotatorUserIds: [13],
+      qualityUserIds: { "1": [14] },
+      prelabelEnabled: false,
+      iterationEnabled: false,
+      targetAccuracy: 90,
+      maxRounds: 4,
+    });
+    expect(get).toHaveBeenCalledWith("/projects/PJ001");
+  });
+
+  it("members 为 null 时按空成员回填，不产生空值访问异常", async () => {
+    get.mockResolvedValue({
+      data: { code: "0", data: { ...editDetail, members: null } },
+    });
+    const draft = await getProjectEditDraftApi("PJ001");
+    expect(draft.annotatorUserIds).toEqual([]);
+    expect(draft.qualityUserIds).toEqual({});
+  });
+
+  it("层级缺失的质检成员不进入审核层级分组", async () => {
+    get.mockResolvedValue({
+      data: {
+        code: "0",
+        data: {
+          ...editDetail,
+          members: [
+            ...editDetail.members,
+            {
+              id: 59,
+              userId: 15,
+              userName: "赵六",
+              memberRole: "QUALITY",
+              qaLevel: null,
+              groupId: null,
+            },
+          ],
+        },
+      },
+    });
+    const draft = await getProjectEditDraftApi("PJ001");
+    expect(draft.qualityUserIds).toEqual({ "1": [14] });
+  });
+
+  it.each([
+    ["缺少开始时间", { startTime: "" }],
+    ["缺少质检方案 id", { qualitySchemeId: Number.NaN }],
+    [
+      "成员用户身份非法",
+      {
+        members: [
+          { ...editDetail.members[0], userId: 0 },
+        ] as ProjectDetail["members"],
+      },
+    ],
+  ])("协议字段异常（%s）拒绝回填，不返回残缺草稿", async (_, override) => {
+    get.mockResolvedValue({
+      data: { code: "0", data: { ...editDetail, ...override } },
+    });
+    await expect(getProjectEditDraftApi("PJ001")).rejects.toThrow(
+      "项目信息加载失败",
+    );
   });
 });
