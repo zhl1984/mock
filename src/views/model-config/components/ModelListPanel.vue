@@ -12,7 +12,7 @@ const props = defineProps<{
   models: ModelRecord[];
   pageNo: number;
   pageSize: number;
-  selfIterationSupported?: boolean;
+  selfIterationEnabled?: boolean;
   total: number;
 }>();
 const emit = defineEmits<{
@@ -50,12 +50,12 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
       type: "enum",
       options: [
         {
-          label: t("modelConfig.modelList.iterationOptions.supported"),
-          value: "supported",
+          label: t("modelConfig.modelList.iterationOptions.enabled"),
+          value: "enabled",
         },
         {
-          label: t("modelConfig.modelList.iterationOptions.unsupported"),
-          value: "unsupported",
+          label: t("modelConfig.modelList.iterationOptions.disabled"),
+          value: "disabled",
         },
       ],
     },
@@ -97,12 +97,12 @@ function handleSearchInputChange(event: Event): void {
   searchKeyword.value = "";
   emit("search", "");
 }
-/** 将表头筛选值映射为正式接口支持的布尔条件。 */
+/** 将开关筛选映射为布尔值；全选或清空表示不限制开启状态。 */
 function resolveIterationFilter(value: unknown): boolean | undefined {
   const values = Array.isArray(value) ? value.flat() : [value];
   if (values.length !== 1) return undefined;
-  if (values[0] === "supported" || values[0] === true) return true;
-  if (values[0] === "unsupported" || values[0] === false) return false;
+  if (values[0] === "enabled" || values[0] === true) return true;
+  if (values[0] === "disabled" || values[0] === false) return false;
   return undefined;
 }
 
@@ -114,8 +114,8 @@ function handleTableFilter(query: DmTableQuery): void {
   );
   const nextValue = hasIterationFilter
     ? resolveIterationFilter(query.filters.iteration)
-    : props.selfIterationSupported;
-  if (nextValue !== props.selfIterationSupported) {
+    : props.selfIterationEnabled;
+  if (nextValue !== props.selfIterationEnabled) {
     emit("iterationFilterChange", nextValue);
     return;
   }
@@ -228,6 +228,7 @@ function handleDeleteModel(model: ModelRecord): void {
 .model-status {
   margin: 0;
   border: 0;
+  padding-inline: 0;
 }
 .model-status.ready {
   background: var(--dm-success-bg);

@@ -115,7 +115,7 @@ vi.mock("@/components/Table/index.vue", () => ({
                   class: "dm-table-stub__iteration-filter",
                   onClick: () =>
                     emit("filter", {
-                      filters: { iteration: ["supported"] },
+                      filters: { iteration: ["enabled"] },
                       sorter: {},
                       pagination: { current: 1, pageSize: 10 },
                     } satisfies DmTableQuery),
@@ -371,7 +371,7 @@ describe("model management list", () => {
     expect(container.textContent).not.toContain("最近训练记录");
   });
 
-  it("maps the model status column filter to the capability query", async () => {
+  it("maps the model status column filter to the enabled-state query", async () => {
     const container = mount(ModelManagement);
     await flushUi();
 
@@ -384,11 +384,11 @@ describe("model management list", () => {
       keyword: undefined,
       pageNo: 1,
       pageSize: 10,
-      selfIterationSupported: true,
+      selfIterationEnabled: true,
     });
   });
 
-  it("sends keyword and capability filters to the page API from page one", async () => {
+  it("sends keyword and enabled-state filters to the page API from page one", async () => {
     const container = mount(ModelManagement);
     await flushUi();
     expect(container.textContent).toContain("2026-09-01 09:15:00");
@@ -396,7 +396,7 @@ describe("model management list", () => {
       keyword: undefined,
       pageNo: 1,
       pageSize: 10,
-      selfIterationSupported: undefined,
+      selfIterationEnabled: undefined,
     });
 
     container
@@ -407,7 +407,7 @@ describe("model management list", () => {
       keyword: undefined,
       pageNo: 3,
       pageSize: 10,
-      selfIterationSupported: undefined,
+      selfIterationEnabled: undefined,
     });
 
     const search = container.querySelector<HTMLInputElement>(
@@ -434,7 +434,7 @@ describe("model management list", () => {
       keyword: "ThyroidNet",
       pageNo: 1,
       pageSize: 10,
-      selfIterationSupported: undefined,
+      selfIterationEnabled: undefined,
     });
 
     const clearSearch = container.querySelector<HTMLElement>(
@@ -447,7 +447,7 @@ describe("model management list", () => {
       keyword: undefined,
       pageNo: 1,
       pageSize: 10,
-      selfIterationSupported: undefined,
+      selfIterationEnabled: undefined,
     });
 
     container
@@ -458,7 +458,7 @@ describe("model management list", () => {
       keyword: undefined,
       pageNo: 1,
       pageSize: 10,
-      selfIterationSupported: true,
+      selfIterationEnabled: true,
     });
   });
 });

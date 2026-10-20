@@ -1,5 +1,6 @@
 import http from "@/api/http";
 import type { AxiosResponse } from "axios";
+import { i18n } from "@/locales";
 
 /** 模型配置接口统一响应包装。 */
 export interface ModelConfigApiResponse<T> {
@@ -45,6 +46,7 @@ export interface ModelConfigPageParams {
   keyword?: string;
   pageNo?: number;
   pageSize?: number;
+  selfIterationEnabled?: boolean;
   selfIterationSupported?: boolean;
 }
 
@@ -123,15 +125,67 @@ export async function getAssociatedModelLabelIdsApi(): Promise<number[]> {
   return unwrap(response);
 }
 
-/** 分页查询模型列表，支持关键词和自迭代能力筛选。 */
+/** 查询并校验单页真实模型；无效包装或页结构交给调用方反馈，不返回部分记录。 */
+async function getModelPage(
+  params: Omit<ModelConfigPageParams, "selfIterationEnabled">,
+): Promise<ModelConfigPageData> {
+  const response = await http.get<
+    ModelConfigApiResponse<ModelConfigPageData | null>
+  >(MODEL_CONFIG_API.modelPage, { params });
+  const page = unwrap(response);
+  if (
+    !page ||
+    !Array.isArray(page.list) ||
+    !Number.isSafeInteger(page.total) ||
+    page.total < 0 ||
+    !Number.isSafeInteger(page.pageSize) ||
+    page.pageSize <= 0
+  )
+    throw new Error(i18n.global.t("modelConfig.feedback.invalidPage"));
+  return page;
+}
+
+/** 查询模型分页；开启筛选跨页读取实际开关值，避免仅过滤当前页而遗漏模型。 */
 export async function getModelConfigPageApi(
   params: ModelConfigPageParams = {},
 ): Promise<ModelConfigPageData> {
-  const response = await http.get<ModelConfigApiResponse<ModelConfigPageData>>(
-    MODEL_CONFIG_API.modelPage,
-    { params },
+  const {
+    selfIterationEnabled,
+    pageNo = 1,
+    pageSize = 10,
+    ...serverParams
+  } = params;
+  if (selfIterationEnabled === undefined) {
+    return getModelPage({ ...serverParams, pageNo, pageSize });
+  }
+
+  const batchSize = 100;
+  // TODO: 后端提供 selfIterationEnabled 筛选后，改为单次服务端分页请求。
+  const first = await getModelPage({
+    ...serverParams,
+    pageNo: 1,
+    pageSize: batchSize,
+  });
+  const records = [...first.list];
+  const serverPageSize = first.pageSize;
+  const pageCount = Math.ceil(first.total / serverPageSize);
+  for (let page = 2; page <= pageCount; page += 1) {
+    const result = await getModelPage({
+      ...serverParams,
+      pageNo: page,
+      pageSize: serverPageSize,
+    });
+    records.push(...result.list);
+  }
+  const filtered = records.filter(
+    (model) => model.selfIterationEnabled === selfIterationEnabled,
   );
-  return unwrap(response);
+  return {
+    list: filtered.slice((pageNo - 1) * pageSize, pageNo * pageSize),
+    pageNo,
+    pageSize,
+    total: filtered.length,
+  };
 }
 
 /** 查询指定模型的最新版本详情和输出标签。 */

@@ -19,7 +19,7 @@ const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
 const keyword = ref("");
-const selfIterationSupported = ref<boolean>();
+const selfIterationEnabled = ref<boolean>();
 
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
 async function loadModels(): Promise<void> {
@@ -29,7 +29,7 @@ async function loadModels(): Promise<void> {
       keyword: keyword.value || undefined,
       pageNo: pageNo.value,
       pageSize: pageSize.value,
-      selfIterationSupported: selfIterationSupported.value,
+      selfIterationEnabled: selfIterationEnabled.value,
     });
     modelRecords.value = result.list.map(mapModelRecord);
     total.value = result.total;
@@ -93,9 +93,9 @@ function handleSearch(value: string): void {
   void loadModels();
 }
 
-/** 按模型是否支持自迭代筛选，并从第一页重新请求服务端列表。 */
+/** 按实际开启状态筛选，并从第一页重新查询匹配模型。 */
 function handleIterationFilterChange(value: boolean | undefined): void {
-  selfIterationSupported.value = value;
+  selfIterationEnabled.value = value;
   pageNo.value = 1;
   void loadModels();
 }
@@ -109,7 +109,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       :keyword="keyword"
       :page-no="pageNo"
       :page-size="pageSize"
-      :self-iteration-supported="selfIterationSupported"
+      :self-iteration-enabled="selfIterationEnabled"
       :total="total"
       @edit="handleEditModel"
       @view="handleViewModel"

@@ -1140,6 +1140,7 @@ export default {
       updated: "模型更新成功",
       deleted: "模型删除成功",
       operationFailed: "模型配置操作失败",
+      invalidPage: "模型分页数据无效",
       labelTreeFailed: "关联标签加载失败",
     },
     connectModel: "接入模型",
@@ -1215,8 +1216,8 @@ export default {
       iterationFilterPlaceholder: "自迭代状态",
       iterationOptions: {
         all: "全部自迭代状态",
-        supported: "支持自迭代",
-        unsupported: "不支持自迭代",
+        enabled: "开启",
+        disabled: "关闭",
       },
       status: {
         notReady: "关闭",
