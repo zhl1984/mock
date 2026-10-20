@@ -318,10 +318,14 @@ export async function getQualityPlanListApi(
     {
       params: {
         keyword: params.keyword?.trim() || undefined,
-        ...(params.levelCount?.length ? { levelCount: params.levelCount } : {}),
+        ...(params.levelCount?.length
+          ? { levelCount: params.levelCount.join(",") }
+          : {}),
         pageNo,
         pageSize,
-        ...(params.reviewMode?.length ? { reviewMode: params.reviewMode } : {}),
+        ...(params.reviewMode?.length
+          ? { reviewMode: params.reviewMode.join(",") }
+          : {}),
       },
       redirectOnNotFound: false,
     },
