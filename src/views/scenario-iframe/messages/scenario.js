@@ -95,6 +95,12 @@ export class ScenarioMessageClient extends BaseMessageClient {
   /** 收集并等待平台标注校验成功后提交；失败时不会调用 API。 */
   async submitAnnotations(overrides = {}) {
     const data = await this.collectData("annotation-submit");
+    // 只有明确的业务失败才阻止提交；通用通信层不要求返回 valid。
+    const invalid = data.find((result) => result.valid === false);
+    if (invalid)
+      throw new Error(
+        invalid.errors?.[0]?.message || "Collection validation failed",
+      );
     return this.api.submitAnnotations({
       taskId: this.params.taskId,
       itemId: this.params.itemId,
@@ -107,6 +113,12 @@ export class ScenarioMessageClient extends BaseMessageClient {
   /** 收集并等待平台质检校验成功后提交；失败时不会调用 API。 */
   async submitQuality(overrides = {}) {
     const data = await this.collectData("quality-submit");
+    // 质检意见提交沿用自身业务校验，不影响自定义用途的原始回执。
+    const invalid = data.find((result) => result.valid === false);
+    if (invalid)
+      throw new Error(
+        invalid.errors?.[0]?.message || "Collection validation failed",
+      );
     return this.api.submitQuality({
       taskId: this.params.taskId,
       itemId: this.params.itemId,
@@ -136,17 +148,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
     });
   }
 
-  /** 仅汇总握手接受者，每个数组项代表一个独立 iframe。 */
+  /** 按调用方自定义用途收集，仅汇总握手接受者，每项代表一个独立 iframe。 */
   async collectData(purpose, options = {}) {
-    if (
-      !["annotation-draft", "annotation-submit", "quality-submit"].includes(
-        purpose,
-      )
-    ) {
-      throw new Error(
-        `Unsupported collection purpose ["annotation-draft", "annotation-submit", "quality-submit"]`,
-      );
-    }
     const peers = this.getRecipients("platform");
     const batch = Symbol("collection");
     try {
@@ -161,11 +164,18 @@ export class ScenarioMessageClient extends BaseMessageClient {
             },
             { ...options, batch },
           );
-          return response
-            ? { iframeId: index, platformType: type, data: response.data }
-            : undefined;
+          if (response === undefined) return undefined;
+          // 保留业务状态及自定义字段；false、0、空字符串也属于有效回执值。
+          const result =
+            response !== null &&
+            typeof response === "object" &&
+            !Array.isArray(response)
+              ? response
+              : { data: response };
+          return { ...result, iframeId: index, platformType: type };
         }),
       );
+      if (this.log) console.log("[Scenario] collectData", { purpose, results });
       return results.filter((item) => item !== undefined);
     } catch (error) {
       // 一处失败后结束本批等待，其他并发收集批次不受影响。

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// 使用已有 UUID 实现兼容 HTTP 域名，临时标识不要求安全上下文。
+import { v4 as uuidv4 } from "uuid";
 import { computed } from "vue";
 import { Button, Checkbox, Empty, Input, Radio } from "ant-design-vue";
 import { enumDefaultIds } from "../editor-model";
@@ -40,7 +42,7 @@ function handleField(
 function handleAdd(afterId?: string) {
   if (props.disabled) return;
   const option: TemplateEnumOption = {
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     name: "",
     value: "",
     description: "",

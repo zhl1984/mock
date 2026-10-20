@@ -29,6 +29,8 @@
 
 ## 交互与状态
 
+- HTTP 域名部署也须支持新增标签、属性、枚举项、标签复制及 JSON 新增配置。临时 ID 使用已安装的 `uuid.v4()`，不直接依赖仅安全上下文可用的 `crypto.randomUUID()`；临时标识不作为后端主键提交。
+
 - 路由 `/label-template`，子路由 `create` 和 `:id/edit`，沿用主布局、登录守卫和父级菜单高亮。
 - 表格使用 service 模式，查询事件使用当前 `DmTableQuery` 的 `filters`、`pagination`；过滤或 pageSize 变化重置到第一页并请求。正式列表 query 仅 pageNo/pageSize/keyword；现有类型/匹配筛选由本地适配读取完整接口分页后过滤再分页，不伪造额外接口参数。
 - 所属类型和模型匹配的图标仅在存在已提交选项时高亮；取消全部勾选后确认、重置后确认均取消高亮，另一列未筛选时不得联动高亮。

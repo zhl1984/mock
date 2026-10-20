@@ -51,6 +51,20 @@
         overflow: hidden;
       }
 
+      /* 全局参数常驻顶部，窄屏自动换行，过高时自身滚动。 */
+      .sd-global-config {
+        flex-shrink: 0;
+        max-height: 30%;
+        overflow: auto;
+        margin-bottom: 8px;
+      }
+
+      .sd-global-fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+      }
+
       .sd-scene,
       .sd-platform {
         flex: 1;
@@ -59,6 +73,41 @@
         display: flex;
         flex-direction: column;
         overflow: hidden;
+      }
+
+      .sd-scene {
+        flex: 2;
+      }
+
+      /* 右侧两个平台共用下方约定区，iframe 与代码区分别滚动。 */
+      .sd-platform-workspace {
+        flex: 2;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .sd-platform-panels {
+        flex: 1;
+        min-height: 180px;
+        display: flex;
+        gap: 16px;
+        overflow: hidden;
+      }
+
+      .sd-platform[hidden] {
+        display: none;
+      }
+
+      /* 完整地址允许选择复制，长参数不撑宽面板。 */
+      .sd-frame-url {
+        display: block;
+        flex-shrink: 0;
+        max-height: 100px;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        user-select: text;
       }
 
       /* 控制区自身可滚动，展开表单时仍给表格与 iframe 留出空间。 */
@@ -70,6 +119,7 @@
       }
 
       .sd-table-container,
+      #property-platform,
       #platform {
         flex: 1;
         min-height: 0;
@@ -123,9 +173,9 @@
       }
 
       .sd-code-panel {
-        height: 300px;
-        flex: 0 1 300px;
-        min-height: 100px;
+        height: 320px;
+        flex: 0 1 320px;
+        min-height: 160px;
         display: flex;
         flex-direction: column;
         border: 1px solid currentColor;
@@ -139,6 +189,35 @@
         padding: 8px;
       }
 
+      /* 固定到当前文档视口，保留节点以维护示例内容和滚动位置。 */
+      .sd-code-panel.sd-code-panel--fullscreen {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        z-index: 1000;
+        background: var(--sd-background);
+        color: var(--sd-text);
+      }
+
+      .sd-code-fullscreen {
+        margin-left: auto;
+      }
+
+      /* 面板内部示例先保留紧凑空区域，后续逐步填充代码。 */
+      .sd-panel-code {
+        flex: 0 1 320px;
+        height: 320px;
+        min-height: 100px;
+      }
+
+      .sd-panel-code[hidden] {
+        display: none;
+      }
+
       .sd-code-content {
         flex: 1;
         min-height: 0;
@@ -146,6 +225,11 @@
         padding: 8px;
         overflow: auto;
         white-space: pre;
+      }
+
+      /* 说明区只展示 radio 当前选中的内容，避免 flex 覆盖隐藏语义。 */
+      .sd-code-content[hidden] {
+        display: none;
       }
 
       .sd-quality-dialog {
@@ -157,10 +241,20 @@
       .sd-quality-dialog[open] {
         display: flex;
         flex-direction: column;
+        border: none;
       }
       .sd-quality-content {
         flex: 1;
         min-height: 0;
+      }
+
+      /* 关闭操作留在底部右侧，不随 iframe 正文滚动。 */
+      .sd-quality-footer {
+        display: flex;
+        justify-content: flex-end;
+        flex-shrink: 0;
+        padding-top: 16px;
+        margin: 0;
       }
     </style>
   </head>
@@ -174,6 +268,41 @@
       </p>
       <p id="session-status" role="status"></p>
     </div>
+    <section class="sd-global-config" aria-label="全局场景参数">
+      <form id="connection" class="sd-global-fields">
+        <p>
+          <label
+            >场景类型 scenarioType
+            <select id="scenario-type">
+              <option value="demo">demo</option>
+              <option value="health">health</option>
+              <option value="road">road</option>
+            </select></label
+          >
+        </p>
+        <p>
+          <label
+            >任务 ID taskId <input id="task-id" value="1" required
+          /></label>
+        </p>
+        <p>
+          <label
+            >样本 ID itemId <input id="item-id" value="1" required
+          /></label>
+        </p>
+
+        <p>
+          <label
+            >模式 mode
+            <select id="mode">
+              <option value="annotation">annotation（标注）</option>
+              <option value="quality">quality（质检）</option>
+              <option value="view">view（查看）</option>
+            </select></label
+          >
+        </p>
+      </form>
+    </section>
     <main class="scenario-demo">
       <section class="sd-scene">
         <div class="sd-controls">
@@ -182,7 +311,7 @@
             <button id="theme" type="button">切换主题</button>
             <button id="draft" type="button">暂存标注</button>
             <button id="save" type="button">提交标注</button>
-            <button id="qc" type="button">提交质检</button>
+            <button id="qc" type="button">质检弹窗</button>
             <button id="qc-approve" type="button">通过质检</button>
             <button id="qc-reject" type="button">驳回质检</button>
             <button id="qc-history" type="button">质检历史</button>
@@ -233,66 +362,157 @@
           ><code id="scenario-code"></code></pre>
         </section>
       </section>
-      <section class="sd-platform">
-        <div class="sd-controls">
-          <h2>平台 iframe</h2>
-          <details>
-            <summary>平台配置（展开填写参数并加载）</summary>
-            <form id="connection">
-              <p>
-                <label
-                  >场景类型 scenarioType
-                  <select id="scenario-type">
-                    <option value="demo">demo</option>
-                    <option value="health">health</option>
-                    <option value="road">road</option>
-                  </select></label
-                >
-              </p>
-              <p>
-                <label>任务 ID taskId <input id="task-id" required /></label>
-              </p>
-              <p>
-                <label>样本 ID itemId <input id="item-id" required /></label>
-              </p>
-              <p>
-                <label
-                  >布局 layoutId
-                  <select id="layout-id"></select
-                ></label>
-              </p>
-              <p>
-                <label
-                  >模式 mode
-                  <select id="mode">
-                    <option value="annotation">annotation（标注）</option>
-                    <option value="quality">quality（质检）</option>
-                    <option value="view">view（查看）</option>
-                  </select></label
-                >
-              </p>
-            </form>
-            <p>
-              通过本项目 Vite 地址打开此 HTML；iframe
-              沿用平台现有登录与接口逻辑。
-            </p>
-          </details>
-          <p>
-            <label
-              >生成的同源 URL（点击加载后生效）<input
-                id="platform-url"
-                class="sd-url"
-                readonly
-            /></label>
-            <button type="submit" form="connection">加载平台</button>
-          </p>
+      <section class="sd-platform-workspace" aria-label="平台面板与开发约定">
+        <div class="sd-platform-panels">
+          <section id="property-section" class="sd-platform">
+            <div class="sd-controls"><h2>属性 iframe</h2></div>
+            <output
+              id="property-url"
+              class="sd-frame-url"
+              aria-label="属性 iframe URL"
+            ></output>
+            <div id="property-platform"></div>
+          </section>
+          <section class="sd-platform">
+            <div class="sd-controls">
+              <h2>平台 iframe</h2>
+            </div>
+            <output
+              id="label-url"
+              class="sd-frame-url"
+              aria-label="标签 iframe URL"
+            ></output>
+            <div id="platform"></div>
+          </section>
         </div>
-        <div id="platform"></div>
+        <section class="sd-code-panel" aria-label="平台开发说明">
+          <header
+            id="development-guide-switch"
+            class="sd-code-toolbar"
+            role="radiogroup"
+            aria-label="开发说明内容"
+          >
+            <label
+              ><input
+                type="radio"
+                name="development-guide"
+                value="conventions"
+                aria-controls="conventions-content"
+                checked
+              />开发约定</label
+            >
+            <label
+              ><input
+                type="radio"
+                name="development-guide"
+                value="message-types"
+                aria-controls="message-types-content"
+              />已注册通讯类型</label
+            >
+          </header>
+          <pre
+            id="conventions-content"
+            class="sd-code-content"
+            tabindex="0"
+          ><code id="conventions-code">1. templates：最小可复用 UI 组件
+   只负责展示、输入、表单校验；不处理路由、接口、mock 加载和 iframe 通信。
+   通过 props 接收数据，通过模型和事件通知父级，不依赖具体业务布局。
+
+2. layouts：最终业务面板
+   组合调度 templates，托管业务状态，初始化/覆写数据，调用统一 API。
+   Demo mock 由 layout 提供；模板不直接读取 mock。
+
+2.1 出站通信：配置映射，使用 emit
+   在 layouts/&lt;scenarioType&gt;/index.ts 的对应布局配置 messageEvents：
+   "annotation-activate": { type: "ANNOTATION_ACTIVATE", target: "scenario" }
+   layout 调用 emit("annotation-activate", { annotationId }) 触发发送。
+   嵌套模板事件由父级显式转发；不要自行创建消息客户端或访问其他 iframe。
+   场景下发的激活状态不重复回发；用户主动选择/取消才通知场景。
+
+2.2 按需收集：注册处理器，包含校验
+   const unregister = props.registerCollector?.("quality-submit", () => {
+     // 使用模板的表单规则校验 layout 持有的 form。
+     const error = validateQcForm(form.value);
+     if (error) return {
+       valid: false, errors: [{ field: "opinion", message: error }],
+     };
+     return { valid: true, data: { ...form.value } };
+   });
+   onBeforeUnmount(() => unregister?.());
+   purpose 可自定义，未注册即不参与；切换注册时也需清理旧处理器。
+   返回内容需支持结构化克隆，不包含函数、DOM 等不可传输内容。</code></pre>
+          <pre
+            id="message-types-content"
+            class="sd-code-content"
+            tabindex="0"
+            hidden
+          ><code>   【SDK 内置：scenario → platform】
+   ANNOTATIONS_SYNC
+     同步标注：{ action, annotation?, annotations? }
+     action：sync / add / update / delete / active。
+   SCENARIO_CONTEXT
+     更新展示上下文：{ theme, locale }。
+   COLLECT_DATA
+     按需收集：{ purpose }；purpose 由业务约定，不是消息 type。
+
+   【SDK 内置：platform → scenario】
+   ANNOTATION_ACTIVATE
+     激活或取消标注：{ annotationId }，null 表示取消。
+   ANNOTATION_REMOVE
+     删除标注：{ annotationId } 或 { annotationIds }。
+
+   【base 内部握手与回执：接收方 → 请求方】
+   RECEIPT_HANDSHAKE
+     确认是否参与：{ accepted }，携带 handshakeId、receiptId。
+   RECEIPT_RESULT
+     返回收集结果，payload 由业务决定，如 { valid, data, errors }。
+     握手/回执由 SDK 管理，业务无需手动发送；base 不判断业务 valid。
+
+   【Demo 已注册业务消息：非 SDK 内置】
+   PROPERTY_PANEL_READY：property → label
+     属性面板就绪，请求当前对象快照。
+   PROPERTY_OBJECT_SYNC：label → property
+     { objectId, attributes, values, showErrors }。
+   PROPERTY_VALUES_CHANGE：property → label
+     { objectId, values }，按对象 ID 合并属性变化。
+   OPEN_QUALITY_VIEW：qc-history → scenario
+     { qcId, annotationId }，打开历史意见查看；无标注 ID 时不跳帧。
+
+   【保留的业务约定：通过 onMessage 自行处理】
+   PLATFORM_STATE_SYNC：platform → scenario 或其他 platform
+     payload 由业务定义，SDK 不缓存或解释该状态。
+
+   平台间消息均经 scenario 中继；post / postToPlatform 可使用自定义 type。
+   submitAnnotations、submitQuality 等是 API 方法，不是 postMessage type。</code></pre>
+        </section>
       </section>
     </main>
     <dialog id="quality-dialog" class="sd-quality-dialog">
-      <form method="dialog"><button>关闭面板</button></form>
+      <output
+        id="quality-url"
+        class="sd-frame-url"
+        aria-label="质检面板 iframe URL"
+      ></output>
       <div id="quality-content" class="sd-quality-content"></div>
+      <section
+        id="qc-code-panel"
+        class="sd-code-panel sd-panel-code"
+        aria-label="质检面板内部代码示例"
+      >
+        <header class="sd-code-toolbar">
+          <strong id="qc-code-title">质检面板代码示例</strong>
+          <button id="copy-qc-code" type="button">复制代码</button>
+          <span id="qc-code-status" role="status"></span>
+        </header>
+        <pre
+          class="sd-code-content"
+          tabindex="0"
+        ><code id="qc-panel-code"></code></pre>
+      </section>
+      <form method="dialog" class="sd-quality-footer">
+        <button id="qc-collect" type="button">收集质检意见</button>
+        <button id="qc-close" type="button">关闭面板</button>
+      </form>
     </dialog>
     <!--
       引入方式三选一，不要同时加载源码和发布版：
@@ -316,7 +536,32 @@
       /** @typedef {{ annotationId: string, annotationType: string, annotationName: string, annotation: Record<string, unknown> }} Annotation */
       /** 场景维护绘制标注和选中项，不缓存平台业务 state；辅助实现位于第 2 区。 */
       /** @type {Annotation[]} */
-      let annotations = [];
+      let annotations = [
+        {
+          annotationId: "demo-annotation-1",
+          annotationType: "rectangle",
+          annotationName: "示例标注1",
+          annotation: { frameId: 1 },
+        },
+        {
+          annotationId: "demo-annotation-2",
+          annotationType: "rectangle",
+          annotationName: "示例标注2",
+          annotation: { frameId: 2 },
+        },
+        {
+          annotationId: "demo-annotation-3",
+          annotationType: "rectangle",
+          annotationName: "示例标注3",
+          annotation: { frameId: 3 },
+        },
+        {
+          annotationId: "demo-annotation-4",
+          annotationType: "rectangle",
+          annotationName: "示例标注4",
+          annotation: { frameId: 4 },
+        },
+      ];
       let activeId = null;
       let baseUrl = null;
       const frames = new Map();
@@ -390,12 +635,26 @@
         openQualityPanel("qc-history");
       }
 
+      /** Demo 只收集并打印意见，表单校验由质检 iframe 处理。 */
+      async function handleQualityCollect() {
+        const button = document.getElementById("qc-collect");
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const data = await client.collectData("quality-submit");
+          outputDemoParameters("quality-submit", data);
+        } catch (error) {
+          report(
+            "失败：" + (error instanceof Error ? error.message : String(error)),
+          );
+        } finally {
+          button.disabled = false;
+        }
+      }
+
       /** 最终审核独立于意见提交，使用已加载上下文，避免表单未加载值串任务。 */
       async function handleQualityDecision(approved) {
-        if (
-          !baseUrl ||
-          new URL(baseUrl).searchParams.get("mode") !== "quality"
-        ) {
+        if (!baseUrl || client.params.mode !== "quality") {
           report("请先加载质检模式，再确认审核结果");
           return;
         }
@@ -432,18 +691,33 @@
       let qualityFrame = null;
       const qualityDialog = document.getElementById("quality-dialog");
       /** 通过 createIframe 创建独立质检弹窗面板。 */
-      function openQualityPanel(type) {
+      function openQualityPanel(type, qcId) {
         if (!baseUrl) {
-          report("请先加载平台地址");
+          report("请先填写全局任务和样本参数");
           return;
         }
-        const url = new URL(baseUrl);
+        // iframe 内的历史选择无法触发宿主点击事件，按实际业务动作切换代码。
+        document.dispatchEvent(
+          new CustomEvent("demo-code-change", {
+            detail: qcId ? "quality-view" : type,
+          }),
+        );
+        const url = buildPlatformUrl();
         url.pathname = url.pathname.replace(
           /\/scenario-iframe\/[^/]+\//,
           "/scenario-iframe/demo/",
         );
         url.searchParams.set("layoutId", type);
         url.searchParams.set("mode", type === "qc" ? "quality" : "view");
+        document.getElementById("qc-collect").hidden =
+          type !== "qc" || Boolean(qcId);
+        // 仅质检表单保留内部代码示例，质检历史只展示业务面板。
+        document.getElementById("qc-code-panel").hidden = type !== "qc";
+        // 查看具体历史时复用同一弹框，显式清理旧消息参数。
+        if (qcId) {
+          url.searchParams.set("qcId", qcId);
+          url.searchParams.set("mode", "view");
+        } else url.searchParams.delete("qcId");
         if (qualityFrame) client.removeIframe(qualityFrame);
         qualityFrame = client.createIframe(url.href, {
           type,
@@ -454,9 +728,21 @@
         bindFrameReady(qualityFrame, type);
         if (!qualityDialog.open) qualityDialog.showModal();
       }
-      qualityDialog.addEventListener("close", () => {
+      /** 关闭质检弹窗并立即销毁对应 iframe。 */
+      function handleQualityClose() {
+        qualityDialog.close();
         if (qualityFrame) client.removeIframe(qualityFrame);
         qualityFrame = null;
+        document.dispatchEvent(
+          new CustomEvent("demo-code-change", { detail: "qc-close" }),
+        );
+        document.getElementById("quality-url").textContent = "";
+      }
+
+      // Escape 关闭时也执行与关闭按钮相同的 iframe 清理。
+      qualityDialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        handleQualityClose();
       });
 
       /** 切换平台主题并广播上下文，新创建的 iframe 同样沿用当前主题。 */
@@ -472,9 +758,28 @@
         document.documentElement.dataset.theme = theme;
       }
 
-      /** 加载按钮：校验字段 → 生成同源 URL → 清理旧窗口 → 按布局登记平台身份。 */
-      function handleConnectionSubmit(event) {
-        event.preventDefault();
+      /** 全局参数刷新：校验字段，清理旧窗口，再加载固定主面板。 */
+      function refreshPlatform() {
+        clearTimeout(refreshTimer);
+        // 刷新期间不展示上一个任务的地址，创建新窗口后统一回填。
+        ["property-url", "label-url", "quality-url"].forEach((id) => {
+          document.getElementById(id).textContent = "";
+        });
+        const valid = ["task-id", "item-id"].every((id) =>
+          document.getElementById(id).value.trim(),
+        );
+        client.params = parseScenarioParams(buildPlatformUrl().href);
+        // 参数缺失时不能继续展示或操作上一个任务。
+        if (!valid) {
+          qualityDialog.close();
+          if (qualityFrame) client.removeIframe(qualityFrame);
+          qualityFrame = null;
+          frames.forEach((frame) => client.removeIframe(frame));
+          frames.clear();
+          baseUrl = null;
+          report("请填写任务 ID 和样本 ID，平台将自动加载");
+          return;
+        }
         try {
           const url = buildPlatformUrl();
           if (
@@ -495,10 +800,13 @@
           baseUrl = url.href;
           // Demo 模拟平台跳转：加载成功后更新上下文，不能读取未加载的表单值。
           client.params = parseScenarioParams(url.href);
-          const layout = url.searchParams.get("layoutId");
-          showPanel(
-            layout === "qc" || layout === "qc-history" ? layout : "label",
+          const hasPropertyPanel = url.pathname.includes(
+            "/scenario-iframe/demo/",
           );
+          document.getElementById("property-section").hidden =
+            !hasPropertyPanel;
+          if (hasPropertyPanel) showPanel("property");
+          showPanel("label");
         } catch (error) {
           document.getElementById("status").textContent = error.message;
         }
@@ -581,7 +889,14 @@
 
       /** iframe 完成初始化后再补发上下文和完整标注，避免消息早于平台监听器发送。 */
       function bindFrameReady(frame, type) {
+        // 读取创建后的 src，包含 SDK 自动补齐的主题和语言等参数。
+        const addressId =
+          type === "label" || type === "property"
+            ? `${type}-url`
+            : "quality-url";
+        document.getElementById(addressId).textContent = frame.src;
         frame.addEventListener("load", () => {
+          document.getElementById(addressId).textContent = frame.src;
           report(`${type} 面板已就绪`);
           client.syncAnnotations({ action: "sync", annotations });
         });
@@ -590,43 +905,36 @@
       /** 按需创建并保留各平台窗口，使隐藏窗口仍可参与跨 iframe 中继。 */
       function showPanel(type) {
         if (!baseUrl) {
-          report("请先加载平台地址");
+          report("请先填写全局任务和样本参数");
           return;
         }
         let frame = frames.get(type);
         if (!frame) {
-          const url = new URL(baseUrl);
-          if (type !== "label") {
-            // 当前质检布局只注册在 health 场景，沿用用户填写的任务与样本。
-            url.pathname = url.pathname.replace(
-              /\/scenario-iframe\/[^/]+\//,
-              "/scenario-iframe/demo/",
-            );
-            // 直接加载所选布局时保留用户模式，按钮切换到另一布局时才使用默认模式。
-            if (url.searchParams.get("layoutId") !== type) {
-              url.searchParams.set("layoutId", type);
-              url.searchParams.set("mode", type === "qc" ? "quality" : "view");
-            }
-          }
+          const url = buildPlatformUrl();
+          // 两个主面板沿用全局参数，各自使用固定布局。
+          url.searchParams.set(
+            "layoutId",
+            type === "property" ? "property-panel" : "label-panel",
+          );
           frame = client.createIframe(url.href, {
             type,
-            container: document.getElementById("platform"),
+            container: document.getElementById(
+              type === "property" ? "property-platform" : "platform",
+            ),
             className: "sd-frame",
             title: type,
           });
           bindFrameReady(frame, type);
           frames.set(type, frame);
         }
-        frames.forEach((element) => {
-          element.hidden = element !== frame;
-        });
+        // 属性和标签 iframe 同时展示，由场景转发业务消息。
         report(`打开 ${type} 面板`);
       }
 
       /** 响应平台激活通知；Demo 以列表定位代替场景跳帧，不重复回发 active。 */
       function handlePlatformAnnotationActive(annotationId) {
         // 平台取消对象或标注激活时，场景也必须清空旧选择，且不回发消息。
-        if (annotationId === null) {
+        if (!annotationId) {
           activeId = null;
           render();
           report("平台取消激活标注");
@@ -650,6 +958,13 @@
 
       /** 接收可信平台自定义业务消息；内置删除/激活已由专属回调处理。 */
       function handlePlatformMessage(message) {
+        if (message.type === "OPEN_QUALITY_VIEW" && message.payload?.qcId) {
+          // 样本级历史无标注目标，只清空激活，不触发帧定位。
+          if (!message.payload.annotationId)
+            handlePlatformAnnotationActive(null);
+          openQualityPanel("qc", message.payload.qcId);
+          return;
+        }
         if (message.type === "PLATFORM_STATE_SYNC") {
           // Demo 只提示收到消息；实际业务自行决定消费方式，SDK 不缓存此数据。
           report("收到平台自定义状态消息");
@@ -669,7 +984,7 @@
         // Demo 默认关闭 SDK 通信日志；需要调试 postMessage 时改为 true。
         // 构建项目建议 log: process.env.NODE_ENV === "development"；
         // Vite 可用 import.meta.env.DEV；普通浏览器没有 process 全局，不直接复制执行。
-        log: false,
+        log: true,
       });
 
       // ==================== 2. Demo 辅助功能（非场景接入协议） ====================
@@ -679,21 +994,10 @@
       const editor = document.getElementById("editor");
       const fields = ["annotationId", "annotationType", "annotationName"];
       const sessionKey = "scenario-demo:v1";
-      const connectionFields = [
-        "scenario-type",
-        "task-id",
-        "item-id",
-        "layout-id",
-        "mode",
-      ];
+      const connectionFields = ["scenario-type", "task-id", "item-id", "mode"];
       // 初始化完成前禁止写缓存，避免默认字段覆盖待恢复的数据。
       let restoringSession = true;
-      // 对应 layouts/health 与 layouts/road 的已注册布局，不开放不存在的组合。
-      const layoutOptions = {
-        demo: ["label-panel", "qc", "qc-history"],
-        health: ["label-panel", "qc", "qc-history"],
-        road: ["road-2d"],
-      };
+      // 场景参数仍用于生成 URL；右侧主面板始终使用 label-panel。
 
       /** 创建按钮：打开空表单，确认前不修改列表、不发送消息。 */
       function handleAnnotationCreate() {
@@ -711,27 +1015,25 @@
         report("取消编辑");
       }
 
-      /** 场景选择变化时重建布局选项，避免沿用其他场景的 layoutId。 */
-      function handleScenarioChange() {
-        const select = document.getElementById("layout-id");
-        select.replaceChildren();
-        for (const layout of layoutOptions[
-          document.getElementById("scenario-type").value
-        ]) {
-          select.add(new Option(layout, layout));
-        }
-        handleConnectionChange();
-      }
-
-      /** 输入只刷新地址预览，不中断已加载的平台或丢弃面板状态。 */
-      function handleConnectionChange() {
-        document.getElementById("platform-url").value = buildPlatformUrl().href;
+      let refreshTimer;
+      /** 输入防抖刷新，下拉框立即生效；参数变化时关闭旧任务弹框。 */
+      function handleConnectionChange(event) {
+        clearTimeout(refreshTimer);
         persistSession();
+        client.params = parseScenarioParams(buildPlatformUrl().href);
+        qualityDialog.close();
+        if (qualityFrame) client.removeIframe(qualityFrame);
+        qualityFrame = null;
+        const valid = ["task-id", "item-id"].every((id) =>
+          document.getElementById(id).value.trim(),
+        );
+        if (!valid || event?.type === "change") refreshPlatform();
+        else refreshTimer = setTimeout(refreshPlatform, 300);
       }
 
-      /** 外部加载按钮触发必填校验时展开配置，使浏览器能聚焦无效字段。 */
-      function handleConnectionInvalid() {
-        document.getElementById("connection").closest("details").open = true;
+      /** 全局必填字段常驻顶部，校验失败时滚动至可见位置。 */
+      function handleConnectionInvalid(event) {
+        event.target.scrollIntoView({ block: "nearest" });
       }
 
       /** 保存连接参数与主题；标注列表和平台状态不写入 session。 */
@@ -746,7 +1048,6 @@
             JSON.stringify({
               theme: client.context.theme,
               connection,
-              url: document.getElementById("platform-url").value,
             }),
           );
           document.getElementById("session-status").textContent = "";
@@ -758,7 +1059,6 @@
 
       /** 恢复 URL 参数；存在有效连接信息时自动加载平台，标注从场景初始状态开始。 */
       function restoreSession() {
-        let shouldAutoLoad = false;
         try {
           const raw = sessionStorage.getItem(sessionKey);
           if (!raw) return;
@@ -772,32 +1072,25 @@
             !connectionFields.every(
               (id) => typeof connection[id] === "string",
             ) ||
-            !Object.hasOwn(layoutOptions, connection["scenario-type"]) ||
-            !layoutOptions[connection["scenario-type"]].includes(
-              connection["layout-id"],
-            ) ||
+            !["demo", "health", "road"].includes(connection["scenario-type"]) ||
             !["annotation", "quality", "view"].includes(connection.mode)
           ) {
             throw new Error("session 数据结构无效");
           }
           document.getElementById("scenario-type").value =
             connection["scenario-type"];
-          handleScenarioChange();
-          for (const id of connectionFields)
-            document.getElementById(id).value = connection[id];
-          handleConnectionChange();
-          shouldAutoLoad = Boolean(
-            connection["task-id"].trim() && connection["item-id"].trim(),
-          );
+
+          for (const id of connectionFields) {
+            // 旧缓存可能尚未填写 ID，回退到可直接体验 mock 的默认值。
+            const isContextId = id === "task-id" || id === "item-id";
+            document.getElementById(id).value =
+              isContextId && !connection[id].trim() ? "1" : connection[id];
+          }
         } catch {
           document.getElementById("session-status").textContent =
             "session 恢复失败，使用初始数据。";
         } finally {
           restoringSession = false;
-        }
-        if (shouldAutoLoad) {
-          handleConnectionSubmit(new Event("submit"));
-          report("已恢复平台连接配置并自动加载平台");
         }
       }
 
@@ -810,10 +1103,7 @@
           `/scenario-iframe/${segments.join("/")}`,
           location.origin,
         );
-        url.searchParams.set(
-          "layoutId",
-          document.getElementById("layout-id").value,
-        );
+        url.searchParams.set("layoutId", "label-panel");
         url.searchParams.set("mode", document.getElementById("mode").value);
         return url;
       }
@@ -896,9 +1186,11 @@
         create: handleAnnotationCreate,
         cancel: handleEditorCancel,
         qc: handleQualityCheck,
+        "qc-collect": handleQualityCollect,
         "qc-approve": handleQualityApprove,
         "qc-reject": handleQualityReject,
         "qc-history": handleQualityHistory,
+        "qc-close": handleQualityClose,
       };
       for (const [id, handler] of Object.entries(buttonHandlers)) {
         document.getElementById(id).addEventListener("click", handler);
@@ -906,21 +1198,25 @@
       editor.addEventListener("submit", handleEditorSubmit);
       document
         .getElementById("connection")
-        .addEventListener("submit", handleConnectionSubmit);
+        .addEventListener("submit", (event) => {
+          event.preventDefault();
+          refreshPlatform();
+        });
       document
-        .getElementById("scenario-type")
-        .addEventListener("change", handleScenarioChange);
+        .getElementById("connection")
+        .addEventListener("change", handleConnectionChange);
       document
         .getElementById("connection")
         .addEventListener("input", handleConnectionChange);
-      handleScenarioChange();
       restoreSession();
+      refreshPlatform();
       // invalid 不冒泡，使用捕获监听确保折叠表单中的必填项可以显示。
       document
         .getElementById("connection")
         .addEventListener("invalid", handleConnectionInvalid, true);
       /** 离开页面前保存客户端最新状态，无需为缓存额外订阅平台事件。 */
       function handlePageHide() {
+        clearTimeout(refreshTimer);
         persistSession();
         client.destroy();
       }
@@ -969,6 +1265,25 @@ const scenarioMessageClient = new ScenarioMessageClient({
   onMessage(message) {
     // 完整可信业务消息；内置删除/激活先处理，避免重复执行相同动作
     // 握手/收集回执被 SDK 消费；平台间中继不进入此回调
+    if (message.type === "OPEN_QUALITY_VIEW") {
+      const qcId = message.payload?.qcId;
+      if (!qcId) return; // 缺少质检消息 ID 时不打开历史查看。
+      // 样本级消息只清空标注激活，不跳转帧。
+      if (!message.payload.annotationId) selection.clear();
+      // qcUrl 为宿主提供的质检平台地址，带当前 taskId、itemId 等全局参数。
+      const url = new URL(qcUrl, location.href);
+      url.searchParams.set("layoutId", "qc");
+      url.searchParams.set("mode", "view");
+      url.searchParams.set("qcId", qcId);
+      // 宿主维护 qualityFrame、qualityDialog 和 dialogContainer，复用同一客户端。
+      if (qualityFrame) scenarioMessageClient.removeIframe(qualityFrame);
+      qualityFrame = scenarioMessageClient.createIframe(url.href, {
+        type: "qc",
+        container: dialogContainer,
+      });
+      if (!qualityDialog.open) qualityDialog.showModal();
+      return;
+    }
     if (message.type === "PLATFORM_STATE_SYNC") {
       handlePlatformBusinessMessage(message.payload);
     }
@@ -1017,42 +1332,47 @@ await scenarioMessageClient.api.saveAnnotationDraft(params);
             title: "提交标注",
             code: `// 正常业务接入示例，仅展示不执行；两种方式二选一，避免重复提交。
 // 方式一：自动收集并调用对应 API，默认补充 taskId、itemId、mode。
-await scenarioMessageClient.submitAnnotations();
+try {
+  await scenarioMessageClient.submitAnnotations();
+} catch (error) {
+  window.alert(error instanceof Error ? error.message : "提交标注失败");
+}
 // 可选单次覆盖：submitAnnotations({ itemId: "other", customOption: true })
 
 // 方式二：自行收集，再调用纯 API 或业务自定义请求。
-const data = await scenarioMessageClient.collectData("annotation-submit");
-const params = {
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-  data,
-};
-await scenarioMessageClient.api.submitAnnotations(params);
+try {
+  const data = await scenarioMessageClient.collectData("annotation-submit");
+  // collectData 只收集；自定义流程自行决定如何处理业务校验。
+  const invalid = data.find((result) => result.valid === false);
+  if (invalid) {
+    throw new Error(invalid.errors?.[0]?.message || "标注校验失败");
+  }
+  const params = {
+    taskId: scenarioMessageClient.params.taskId,
+    itemId: scenarioMessageClient.params.itemId,
+    mode: scenarioMessageClient.params.mode,
+    data,
+  };
+  await scenarioMessageClient.api.submitAnnotations(params);
+} catch (error) {
+  // 可替换为业务 UI 的 message.error；失败后不会继续保存。
+  window.alert(error instanceof Error ? error.message : "提交标注失败");
+}
 // 或用 await customRequest(params) 替代上一行；调用方捕获校验／超时／请求异常。
 // Demo 按钮实际只 collectData + console，不执行本示例中的 API。`,
           },
           qc: {
-            title: "提交质检",
-            code: `// qcUrl 包含当前任务、样本及 layoutId=qc&mode=quality
+            title: "打开质检弹窗",
+            code: `// scenarioType 为当前业务场景类型，任务和样本来自初始化上下文。
+const { taskId, itemId } = scenarioMessageClient.params;
+const { theme, locale } = scenarioMessageClient.context;
+const qcUrl = \`/scenario-iframe/\${scenarioType}/\${taskId}/\${itemId}?layoutId=qc&mode=quality&theme=\${theme}&locale=\${locale}\`;
 // dialogContainer 是场景提供的弹窗内容节点
 const iframe = scenarioMessageClient.createIframe(qcUrl, {
   type: "qc",
   container: dialogContainer,
 });
-// 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);
-// 意见编辑后正常提交的两种方式（二选一），此代码区仅展示：
-// 方式一：默认收集 quality-submit 数据并调用 API。
-await scenarioMessageClient.submitQuality();
-// 方式二：自定义收集，再调用纯 API；也可换成自己的请求封装。
-const data = await scenarioMessageClient.collectData("quality-submit");
-await scenarioMessageClient.api.submitQuality({
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-  data,
-});
-// 提交意见不等于审核通过／驳回。Demo 按钮不执行上述写入调用。`,
+qualityDialog.showModal();`,
           },
           "qc-approve": {
             title: "通过质检",
@@ -1061,13 +1381,10 @@ await scenarioMessageClient.api.submitQuality({
 await scenarioMessageClient.approveQuality();
 
 // 方式二：如审核请求需要额外业务数据，可自行收集后透传给审核 API。
-// collectData 仅收集，不提交意见；此处不调用 submitQuality。
-const data = await scenarioMessageClient.collectData("quality-submit");
 await scenarioMessageClient.api.approveQuality({
   taskId: scenarioMessageClient.params.taskId,
   itemId: scenarioMessageClient.params.itemId,
   mode: scenarioMessageClient.params.mode,
-  data,
 });
 // 调用方捕获收集／审核异常；Demo 按钮只打印，不执行上述 API。`,
           },
@@ -1078,31 +1395,32 @@ await scenarioMessageClient.api.approveQuality({
 await scenarioMessageClient.rejectQuality();
 
 // 方式二：如审核请求需要额外业务数据，可自行收集后透传给审核 API。
-// collectData 仅收集，不提交意见；此处不调用 submitQuality。
-const data = await scenarioMessageClient.collectData("quality-submit");
 await scenarioMessageClient.api.rejectQuality({
   taskId: scenarioMessageClient.params.taskId,
   itemId: scenarioMessageClient.params.itemId,
   mode: scenarioMessageClient.params.mode,
-  data,
 });
 // 调用方捕获收集／审核异常；Demo 按钮只打印，不执行上述 API。`,
           },
           "qc-history": {
             title: "质检历史",
-            code: `// historyUrl 包含当前任务、样本及 layoutId=qc-history&mode=view
+            code: `// scenarioType 为当前业务场景类型，任务和样本来自初始化上下文。
+const { taskId, itemId } = scenarioMessageClient.params;
+const { theme, locale } = scenarioMessageClient.context;
+const historyUrl = \`/scenario-iframe/\${scenarioType}/\${taskId}/\${itemId}?layoutId=qc-history&mode=view&theme=\${theme}&locale=\${locale}\`;
 const iframe = scenarioMessageClient.createIframe(historyUrl, {
   type: "qc-history",
   container: dialogContainer,
 });
+qualityDialog.showModal();
 // 弹窗关闭时调用 scenarioMessageClient.removeIframe(iframe);
 
 // 质检历史 iframe 内：复用已有的 PlatformMessageClient 实例。
-// platformClient 是该实例，selectedMessage、isSampleQualityMessage 由业务提供。
+// platformClient 是该实例，selectedMessage 为当前选择的历史消息。
 function selectQualityMessage(selectedMessage) {
-  if (isSampleQualityMessage(selectedMessage)) {
-    // 样本级消息不发送下面的打开事件，沿用样本级消息自身的处理逻辑。
-    return;
+  if (selectedMessage.annotationId) {
+    // 标注级历史先定位标注；样本级不发送激活消息，不跳帧。
+    platformClient.activateAnnotation(selectedMessage.annotationId);
   }
   platformClient.post("OPEN_QUALITY_VIEW", {
     qcId: selectedMessage.qcId,
@@ -1118,6 +1436,7 @@ const client = new ScenarioMessageClient({
     if (message.type !== "OPEN_QUALITY_VIEW") return;
     const qcId = message.payload?.qcId;
     if (!qcId) return; // 无消息标识时不打开错误的历史记录。
+    if (!message.payload.annotationId) selection.clear();
     const url = new URL(qcUrl, location.href);
     url.searchParams.set("layoutId", "qc");
     url.searchParams.set("mode", "view");
@@ -1210,16 +1529,96 @@ scenarioMessageClient.syncAnnotations({
 const iframe = scenarioMessageClient.createIframe(url, {
   type: "label",
   container,
-});`,
+});
+// Demo：属性容器置于标签容器左侧，两个 iframe 同时保留。
+const propertyUrl = new URL(url, location.href);
+propertyUrl.searchParams.set("layoutId", "property-panel");
+const propertyIframe = scenarioMessageClient.createIframe(propertyUrl.href, {
+  type: "property",
+  container: propertyContainer,
+});
+// 标签通过 PROPERTY_OBJECT_SYNC -> property 发送字段及当前对象值；
+// 属性通过 PROPERTY_VALUES_CHANGE -> label 回传 { objectId, values }。
+// 场景 SDK 自动中继，场景不保存这些表单数据。`,
           },
         };
+        // 收集按钮展示 Demo 实际流程，同时保留正常接入的两种 API 调用方式。
+        snippets["qc-collect"] = {
+          title: "收集质检意见",
+          code: `// 意见编辑后正常提交的两种方式（二选一），此代码区仅展示：
+// 方式一：默认收集 quality-submit 数据并调用 API。
+try {
+  await scenarioMessageClient.submitQuality();
+} catch (error) {
+  window.alert(error instanceof Error ? error.message : "提交质检意见失败");
+}
+// 方式二：自定义收集，再调用纯 API；也可换成自己的请求封装。
+try {
+  const data = await scenarioMessageClient.collectData("quality-submit");
+  const invalid = data.find((result) => result.valid === false);
+  if (invalid) {
+    throw new Error(invalid.errors?.[0]?.message || "质检意见校验失败");
+  }
+  await scenarioMessageClient.api.submitQuality({
+    taskId: scenarioMessageClient.params.taskId,
+    itemId: scenarioMessageClient.params.itemId,
+    mode: scenarioMessageClient.params.mode,
+    data,
+  });
+} catch (error) {
+  // 校验、通信超时和请求失败统一显示给用户。
+  window.alert(error instanceof Error ? error.message : "提交质检意见失败");
+}
+// 提交意见不等于审核通过／驳回。Demo 按钮不执行上述写入调用。
+
+`,
+        };
+        snippets["qc-close"] = {
+          title: "关闭质检／质检历史面板",
+          code: `// 关闭弹窗后立即销毁对应 iframe。
+qualityDialog.close();
+if (qualityFrame) scenarioMessageClient.removeIframe(qualityFrame);
+qualityFrame = null;`,
+        };
+        snippets["quality-view"] = {
+          title: "选择质检历史并打开查看弹窗",
+          code: snippets["qc-history"].code.slice(
+            snippets["qc-history"].code.indexOf("// 质检历史 iframe 内"),
+          ),
+        };
+        // 业务函数主动通知代码区，覆盖 iframe 消息和弹窗关闭等非点击入口。
+        document.addEventListener("demo-code-change", (event) => {
+          showSnippet(event.detail);
+        });
+
         /** 以纯文本展示源码，不执行或解释源码中的 HTML。 */
         function showSnippet(key) {
           const snippet = snippets[key] ?? snippets.init;
+          // 两个弹窗按钮只切换弹窗内部代码；历史弹窗暂沿用原展示方式。
+          if (
+            (key === "qc-collect" || key === "qc-close") &&
+            !document.getElementById("qc-code-panel").hidden
+          ) {
+            showQualitySnippet(key);
+            return;
+          }
           title.textContent = snippet.title;
           code.textContent = snippet.code;
           code.parentElement.scrollTop = 0;
           status.textContent = "";
+          // 每次打开质检或历史详情，默认回到关闭示例，不沿用上次收集代码。
+          if (key === "qc" || key === "quality-view")
+            showQualitySnippet("qc-close");
+        }
+
+        /** 更新质检弹窗内部代码，不修改场景代码区。 */
+        function showQualitySnippet(key) {
+          const snippet = snippets[key];
+          document.getElementById("qc-code-title").textContent = snippet.title;
+          const panelCode = document.getElementById("qc-panel-code");
+          panelCode.textContent = snippet.code;
+          panelCode.parentElement.scrollTop = 0;
+          document.getElementById("qc-code-status").textContent = "";
         }
 
         // 捕获阶段可读取动态列表操作，且不受业务按钮 stopPropagation 影响。
@@ -1252,22 +1651,96 @@ const iframe = scenarioMessageClient.createIframe(url, {
         );
 
         /** 复制当前完整片段；非安全上下文失败时选中代码供用户手动复制。 */
-        async function handleCopyCode() {
+        async function handleCopyCode(event) {
+          const isQuality = event.currentTarget.id === "copy-qc-code";
+          const copySource = isQuality
+            ? document.getElementById("qc-panel-code")
+            : code;
+          const copyStatus = isQuality
+            ? document.getElementById("qc-code-status")
+            : status;
           try {
-            await navigator.clipboard.writeText(code.textContent);
-            status.textContent = "已复制";
+            await navigator.clipboard.writeText(copySource.textContent);
+            copyStatus.textContent = "已复制";
           } catch {
             const range = document.createRange();
-            range.selectNodeContents(code);
+            range.selectNodeContents(copySource);
             const selection = window.getSelection();
             selection.removeAllRanges();
             selection.addRange(range);
-            status.textContent = "自动复制不可用，已选中代码，请按 Ctrl+C / ⌘C";
+            copyStatus.textContent =
+              "自动复制不可用，已选中代码，请按 Ctrl+C / ⌘C";
           }
         }
         document
           .getElementById("copy-code")
           .addEventListener("click", handleCopyCode);
+        document
+          .getElementById("copy-qc-code")
+          .addEventListener("click", handleCopyCode);
+        /** radio 只切换说明内容，不改变场景操作代码或质检代码。 */
+        function handleDevelopmentGuideChange(event) {
+          const showTypes = event.target.value === "message-types";
+          document.getElementById("conventions-content").hidden = showTypes;
+          document.getElementById("message-types-content").hidden = !showTypes;
+        }
+        document
+          .getElementById("development-guide-switch")
+          .addEventListener("change", handleDevelopmentGuideChange);
+
+        let fullscreenPanel = null;
+        /** 恢复当前示例原布局，保留内容节点及其滚动状态。 */
+        function restoreCodePanel() {
+          if (!fullscreenPanel) return;
+          fullscreenPanel.classList.remove("sd-code-panel--fullscreen");
+          const button = fullscreenPanel.querySelector(".sd-code-fullscreen");
+          button.textContent = "全屏";
+          button.setAttribute("aria-pressed", "false");
+          fullscreenPanel = null;
+        }
+
+        /** 同时只展开一个示例区，按钮再次点击时恢复原位置。 */
+        function handleCodeFullscreen(event) {
+          const panel = event.currentTarget.closest(".sd-code-panel");
+          const restore = panel === fullscreenPanel;
+          restoreCodePanel();
+          if (restore) return;
+          fullscreenPanel = panel;
+          panel.classList.add("sd-code-panel--fullscreen");
+          event.currentTarget.textContent = "还原";
+          event.currentTarget.setAttribute("aria-pressed", "true");
+        }
+
+        // 共用初始化覆盖场景、开发说明与质检代码区，不影响原有操作按钮。
+        document.querySelectorAll(".sd-code-panel").forEach((panel) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "sd-code-fullscreen";
+          button.textContent = "全屏";
+          button.setAttribute("aria-label", "切换代码示例全屏");
+          button.setAttribute("aria-pressed", "false");
+          button.addEventListener("click", handleCodeFullscreen);
+          panel.querySelector(".sd-code-toolbar").append(button);
+        });
+
+        // Escape 优先还原代码，避免直接关闭承载代码区的质检弹窗。
+        document.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key !== "Escape" || !fullscreenPanel) return;
+            event.preventDefault();
+            event.stopPropagation();
+            restoreCodePanel();
+          },
+          true,
+        );
+        document.addEventListener("demo-code-change", (event) => {
+          if (
+            event.detail === "qc-close" &&
+            fullscreenPanel?.id === "qc-code-panel"
+          )
+            restoreCodePanel();
+        });
         showSnippet("init");
       })();
     </script>

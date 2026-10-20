@@ -65,13 +65,16 @@ export interface ScenarioLayoutMessageProps {
   annotationInfo: ScenarioAnnotationsSyncPayload | null;
   taskId?: string;
   registerCollector?: ScenarioRegisterCollector;
+  registerMessageHandler?: ScenarioRegisterMessageHandler;
 }
 
-/** 收集用途由平台业务选择，传输层不解释数据内容。 */
-export type ScenarioCollectPurpose =
-  | "annotation-draft"
-  | "annotation-submit"
-  | "quality-submit";
+/** 布局按需订阅可信业务消息，返回卸载时使用的注销函数。 */
+export type ScenarioRegisterMessageHandler = (
+  handler: (message: ScenarioMessage<string>) => void,
+) => () => void;
+
+/** 收集用途由场景与平台自行约定，预定义业务用途不限制自定义字符串。 */
+export type ScenarioCollectPurpose = string;
 export type ScenarioCollectHandler = (request: {
   purpose: ScenarioCollectPurpose;
 }) => ScenarioCollectResponse | Promise<ScenarioCollectResponse>;
@@ -167,7 +170,7 @@ export interface ScenarioCollectError {
 
 /** 参与收集的 iframe 返回的业务数据。 */
 export interface ScenarioCollectResponse {
-  valid: boolean;
+  valid?: boolean;
   data?: unknown;
   errors?: ScenarioCollectError[];
 }

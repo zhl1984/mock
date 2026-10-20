@@ -64,6 +64,10 @@ async function fill(input: HTMLInputElement, value: string) {
 }
 
 beforeEach(() => {
+  // 普通 HTTP 不提供 randomUUID；新增属性和枚举项仍须正常更新受控草稿。
+  vi.stubGlobal("crypto", {
+    getRandomValues: crypto.getRandomValues.bind(crypto),
+  });
   // Ant 控件栅格依赖媒体查询；jsdom 没有浏览器原生实现。
   vi.stubGlobal("matchMedia", () => ({
     matches: false,

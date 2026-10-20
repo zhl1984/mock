@@ -345,3 +345,87 @@ Demo 所有写入演示均走自己的编排，不调用 client.api 或客户端
 质检历史统一发送 ANNOTATION_ACTIVATE，payload 为 { annotationId?, qcId? }。场景 onAnnotationActive(annotationId, payload) 保留首参兼容现有定位逻辑，第二参提供 qcId。有 annotationId 时复用定位激活；无 annotationId 时清空激活且不跳帧，使用 qc 布局打开弹框，URL 带 qcId 和 mode=view。不增加其他样本级消息类型。
 
 质检历史弹窗示例以此为准：选中非样本级质检消息时，平台通过 post 发送 OPEN_QUALITY_VIEW，payload 携带 qcId 与可选 annotationId。场景初始化的 onMessage 处理该事件，复用提交质检弹框并设置 layoutId=qc、mode=view、qcId。该事件不属于内置标注激活协议，onAnnotationActive 仅负责已有定位／激活职责，不负责打开查看弹框。样本级消息不发送本次新增的打开事件，其处理沿用独立业务逻辑。
+
+## Demo 独立模板与稳定模拟数据
+
+回执与业务校验分层：base 对匹配的最终回执原样 resolve payload，不判断 valid、data 或返回值真假。collectData 汇总时保留对象回执的所有业务字段（含 valid、errors、data），非对象返回值放在 data 中；不参与者仍跳过。submitAnnotations、submitQuality 仅在结果 valid === false 时拒绝并阻止 API 调用，缺少 valid 不视为失败。暂存及自定义收集不自动执行该业务校验。
+
+收集用途 purpose 为调用方与平台自行约定的字符串，不设业务用途白名单。annotation-draft、annotation-submit、quality-submit 仅是 SDK 便捷业务方法使用的预定义约定；collectData 与 registerCollector 均支持自定义用途，未注册的平台仍按不参与处理。
+
+### templates 与 layouts 的职责边界
+
+Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，避免管理器下发的 annotationInfo、taskId、registerMessageHandler 被当作普通 DOM 属性继承。即使当前业务不使用部分属性，多根节点布局也必须正确接收该契约；模板不接收这些通信能力。
+
+templates 是可复用展示层，只负责功能展示、表单校验和数据收集，通过表单模型与业务事件交互；不得读取路由、加载业务初始数据、调用业务接口或注册 iframe 通信收集器。layouts 是具体业务层，负责解析上下文、加载初始数据（Demo 使用稳定 mock）、调用业务 API，以及通过通信管理器提供的能力注册和注销 iframe 消息与收集请求。
+
+Demo QcPanel 根据 mode、qcId 查找历史、处理记录不存在状态，并持有完整 form，负责初始化及覆写已有审核意见。QcForm 使用 `v-model:form` 接收和更新 `{ annotationId: string, opinion: string }`，组件内部同样以 form 模型绑定字段，不再通过 initialData 复制一份独立状态，也不使用 defineExpose 暴露 collectData。只读状态单独传入。
+
+每次用户编辑字段，QcForm 先发出 `update:form` 更新完整模型，再发出 `change(form, changes)`：第一个参数为更新后的完整表单快照，第二个参数为本次变动字段对象，例如 `{ opinion: "新的审核意见" }`。无论父级是否监听，均须发出 change；清空值和校验未通过的输入同样通知。更新使用新对象，不直接修改 props 的嵌套字段；历史初始化、父级覆写和只读状态切换不重复发出编辑 change，避免反馈循环。
+
+QcForm 仍负责必填意见等表单校验；layout 负责协调提交校验、格式化收集参数和通信，不把实时 change 自动上传。编辑模式注册 quality-submit，查看模式不参与收集，卸载时注销。切换历史由 layout 替换 form，并重置校验状态。数据获取以父级持有的 form ref 为准；`<script setup>` 在不使用 defineExpose 时不保证父级组件 ref 可以读取内部 form，不将这种访问作为组件契约。
+
+验收：模板不依赖路由、mock 或通信类型；父级覆写正确回显；每次编辑的完整 form 与变化对象一致，父级数据不会被原地修改；只读及缺失记录状态正常，校验失败阻止提交。该模型契约替代此前 initialData 与公开 collectData 方法的设计。模板导出纯表单校验函数供布局收集时复用，布局通过 validationRequested 控制提交校验提示，不通过组件 ref 获取数据。质检历史模板通过 items 接收记录，仅发出 select，mock 数据由 QcHistoryPanel 提供。
+
+Demo 的标签、对象、属性、质检、质检历史全部从 layouts/demo/templates 显式注册加载，复制当前模板作为隔离起点，后续不依赖公共 templates 或 common 业务布局。保留统一鉴权和通信管理器；Demo 业务不调用真实标签、标注或质检 API。标签配置由 demo/mock.ts 提供，每次加载可重现，非持久化 mock 不冒充后端保存。
+
+宿主 Demo 初始化标注 demo-annotation-1，名称“示例标注”，支持原有增删改选与全量同步。质检表单包含可选标注 ID、必填审核意见；无标注 ID 代表样本级意见，注册 quality-submit 收集与校验，只输出数据不请求接口。mode=view 时只读，qcId 从两条固定历史数据中查找并回显；未知 qcId 展示空状态。
+
+质检历史展示两条可选记录：一条关联 demo-annotation-1，一条无 annotationId 的样本记录。标注记录发送 ANNOTATION_ACTIVATE 定位，同时发送 OPEN_QUALITY_VIEW 打开带 qcId 的查看弹框；样本记录仅发送 OPEN_QUALITY_VIEW，由宿主清空激活、不跳帧并打开同一查看弹框。事件经管理器转发，不在模板直接构造客户端。关闭、切换时清理 iframe；样本记录也必须可打开查看。
+
+验收：demo 独立模板无公共模板导入、无业务 API 请求；一条初始标注可见且自动同步；质检表单可输入与收集，查看模式只读；两条历史均可选中查看，样本记录不会触发跳帧；静态 mock 在刷新后稳定恢复。
+
+Demo 初始数据扩展为两个示例标签，每个标签两个稳定对象，每个对象绑定独立标注 ID，因此宿主共初始化 demo-annotation-1 至 demo-annotation-4。标签一表单为时间（HH:mm:ss）、备注，标签二为尺寸（非负数字）、备注。对象默认属性可编辑，标签切换保持对象和属性数据；初次自动选中第一个对象。所有 mock 每次加载独立生成，不调用真实接口。
+
+Demo 参数布局：scenarioType、taskId、itemId、mode 为整个场景的全局参数，常驻页面顶部；平台 iframe 区只保留 layoutId、生成 URL 和加载按钮。保持原字段 ID、缓存和点击加载才生效的规则；跨区 layoutId 仍通过 form=connection 关联全局表单，变更时更新预览与缓存。全局区允许窄屏换行且不遮挡主体。
+
+Demo 右侧主 iframe 固定 layoutId=label-panel、通信身份 label，移除布局选择及其缓存、校验、事件处理。全局参数仍在顶部配置；质检／历史独立弹框分别使用 qc／qc-history，不影响右侧布局。旧缓存的 layout-id 字段忽略，生成 URL 始终覆盖为 label-panel。
+
+Demo 自动刷新：删除平台 URL 预览和加载按钮。顶部全局参数变更后自动同步 params；输入防抖 300ms 刷新主 iframe，下拉框立即刷新。参数为空时立即清理旧主面板及弹框，提示填写任务、样本，禁止使用旧参数打开质检。有效刷新关闭旧质检／历史窗口；新弹框始终从当前全局参数构建地址，只追加自身 layoutId、查看 mode 与 qcId。缓存恢复后自动加载，无缓存也按当前有效参数初始化。
+
+## Demo 独立属性面板
+
+Demo label-panel 拆为标签对象面板与 property-panel，后者作为 property 身份的独立 iframe 显示在标签面板左侧，使用同一全局任务参数。仅 Demo 布局拆分，其他业务布局不变。标签持有对象属性数据，切换对象或收到 PROPERTY_PANEL_READY 后发送 PROPERTY_OBJECT_SYNC（objectId、attributes、values）；属性面板根据配置绘制并回显，编辑发送 PROPERTY_VALUES_CHANGE（objectId、values），标签按对象 ID 合并，不能按当前选中对象盲写。无对象时发送空选择并清空表单。消息经场景中继，场景不缓存业务 state。
+
+管理器提供 registerMessageHandler 注册业务监听、卸载注销，保持已有 layout 事件映射发送机制。属性面板就绪请求当前对象，标签挂载和选中变化均发送当前快照，覆盖双方加载顺序。标签提交校验保留全部对象，和属性表单共用字段校验函数；遇到错误切换到错误对象并通知属性面板显示错误。属性面板不独立收集，避免重复数据；label 收集结果包含所有已回传属性。Demo 同时创建两个主 iframe，刷新参数、销毁时统一清理。
+
+### Demo iframe 地址展示
+
+属性、标签、质检及质检历史面板的头部展示当前 iframe 的完整 URL（含查询参数）。地址只读、允许选择复制，长地址换行；重新加载及切换质检布局时同步更新，清理旧 iframe 后清空地址。不增加接口请求。验收时检查全局参数和 qcId、mode 等参数与 iframe.src 一致。
+
+### Demo 质检弹窗关闭操作
+
+质检与质检历史共用弹窗底部操作栏，关闭按钮固定在右下角，正文独立占据剩余空间；顶部继续展示 iframe URL。关闭行为及质检意见收集行为保持一致。
+
+属性表单每次字段值变化立即发送 PROPERTY_VALUES_CHANGE，无防抖、不等待失焦或保存；清空值或校验未通过的编辑值也同步给标签面板，由提交收集统一校验。
+
+Demo 任务 ID 和样本 ID 默认均为 1，便于直接体验 mock；恢复缓存时空 ID 回退为 1，用户仍可修改全局参数。
+
+Demo 初始化代码示例的 onMessage 必须包含 OPEN_QUALITY_VIEW：读取 qcId，以 layoutId=qc、mode=view 打开质检查看弹窗；保留已有业务消息处理，复用同一客户端。
+
+### Demo 质检操作与代码联动
+
+场景激活广播按已登记 iframe 分别投递，属性和标签两个目标产生两条发送日志属于正常广播。标签布局必须消费挂载时已存在的标注快照，激活动作可使用载荷中的完整标注列表定位；场景下发导致的选中变化不得回发 ANNOTATION_ACTIVATE，用户在标签面板主动选择或取消时仍通知场景。
+
+提交标注（保存）及收集质检意见的代码示例必须展示错误弹出：便捷方法用 try/catch 捕获 SDK 校验与请求错误；自定义 collectData 路线显式查找 valid === false，优先使用首个 errors.message，失败时抛出并弹出错误，禁止继续调用 API。两条调用路线保持二选一。
+
+打开质检、质检历史弹窗时展示创建 iframe 和显示弹窗的代码；弹窗内收集意见展示 collectData 加 console 的实际 Demo 流程，同时保留正常 API 两种调用示例。关闭操作展示关闭弹窗和销毁 iframe；选择历史消息展示发送 OPEN_QUALITY_VIEW 及初始化 onMessage 处理代码。程序触发的业务操作也须更新示例，不仅依赖按钮点击。
+
+### Demo 面板内部代码占位
+
+所有现有代码示例区（场景代码、开发说明、质检内部代码）右上角提供全屏/还原按钮，使用 position: fixed 铺满视口，再次点击恢复原布局，保留原内容与滚动位置。全屏区域使用当前主题背景并可独立滚动，不调用浏览器原生全屏 API；同一时间只展开一个区域，Escape 优先退出代码全屏，关闭质检弹窗时清理其代码全屏状态。
+
+右侧共用说明区头部使用原生 radio 组切换“开发约定”和“已注册通讯类型”，默认开发约定，每次只展示对应内容并独立滚动。此区域不提供复制按钮；场景及质检代码区的复制功能保持不变。
+
+“开发约定”内追加“已注册通信 type”清单，覆盖 scenario、platform、base 已知内置消息及 Demo messageEvents 业务消息，标明方向、用途及关键 payload。区分 SDK 内置类型与业务约定，不把 API 方法名或 collectData 的 purpose 当作消息 type；post/postToPlatform 支持业务自定义 type。
+
+属性和标签 iframe 共用右侧布局，两者下方提供开发说明区，内容可独立滚动，展示模板/UI 边界、layout 业务编排、messageEvents 与 emit、registerMessageHandler、registerCollector 的注册注销、表单模型及校验、回执业务判断等约定。该区不随场景业务操作切换，不恢复单独的属性、标签或历史代码区；常驻 iframe 保留可用高度。
+
+属性、标签及质检历史 iframe 下方不再提供代码示例模块或复制按钮。仅保留场景主代码区和质检弹窗内部代码区；打开质检历史时隐藏质检内部代码区，打开质检及历史详情查看时恢复。场景主代码区仍保留这些功能的业务接入示例及联动。
+
+### 质检弹窗代码展示位置调整
+
+场景代码区打开质检时只展示创建 iframe 和打开弹窗代码；每次打开质检弹窗，其内部代码区默认重置为关闭弹窗示例。收集质检意见及关闭操作的示例仅更新弹窗内部代码区，不覆盖场景代码区；内部代码区启用复制。收集示例保留 collectData 加 console 和正常 API 两种调用方式。
+
+关闭质检弹窗时直接调用 `qualityDialog.close()`，随后移除对应 iframe 并清空引用；示例与 Demo 实现均不依赖 `close` 事件监听。Escape 关闭沿用同一清理流程。
+
+打开质检及质检历史的代码示例使用完整 URL 模板字符串，以 `${scenarioType}`、`${taskId}`、`${itemId}` 标明业务参数替换位置，直接写出 layoutId、mode、theme、locale 查询参数，不使用 map、join 拆分路径。任务和样本来自 scenarioMessageClient.params，theme、locale 来自 scenarioMessageClient.context。示例不包含 Demo 表单 DOM 读取、mock 场景替换等演示专用逻辑。

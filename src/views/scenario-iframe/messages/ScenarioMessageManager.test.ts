@@ -8,19 +8,25 @@ import {
 } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import ScenarioMessageManager from "./ScenarioMessageManager.vue";
-import type { ScenarioAnnotationsSyncPayload } from "../type";
+import type {
+  ScenarioAnnotationsSyncPayload,
+  ScenarioRegisterMessageHandler,
+} from "../type";
+import { SCENARIO_MESSAGE_CHANNEL, SCENARIO_PROTOCOL_VERSION } from "../config";
 import type { PlatformMessageClientOptions } from "./platform";
 
 const client = vi.hoisted(() => ({
   post: vi.fn(),
   destroy: vi.fn(),
   receive: undefined as PlatformMessageClientOptions["onAnnotationsSync"],
+  receiveMessage: undefined as PlatformMessageClientOptions["onMessage"],
 }));
 vi.mock("./platform", () => ({
   PlatformMessageClient: class {
     /** 保留入站回调以验证消息载荷被完整传给布局。 */
     constructor(options: PlatformMessageClientOptions) {
       client.receive = options.onAnnotationsSync;
+      client.receiveMessage = options.onMessage;
     }
     post = client.post;
     destroy = client.destroy;
@@ -57,6 +63,7 @@ describe("ScenarioMessageManager slot bindings", () => {
       },
     });
     const container = document.createElement("div");
+    let registerMessageHandler: ScenarioRegisterMessageHandler | undefined;
     const app = createApp(() =>
       h(
         ScenarioMessageManager,
@@ -78,12 +85,33 @@ describe("ScenarioMessageManager slot bindings", () => {
           }: {
             messageProps: Record<string, unknown>;
             messageListeners: Record<string, (value: unknown) => void>;
-          }) => h(layout, { ...messageProps, ...toHandlers(messageListeners) }),
+          }) => {
+            registerMessageHandler =
+              messageProps.registerMessageHandler as ScenarioRegisterMessageHandler;
+            return h(layout, {
+              ...messageProps,
+              ...toHandlers(messageListeners),
+            });
+          },
         },
       ),
     );
     app.mount(container);
     try {
+      const handler = vi.fn();
+      const unregister = registerMessageHandler?.(handler);
+      const message = {
+        channel: SCENARIO_MESSAGE_CHANNEL,
+        protocolVersion: SCENARIO_PROTOCOL_VERSION,
+        source: "label" as const,
+        target: "property" as const,
+        type: "PROPERTY_OBJECT_SYNC",
+      };
+      client.receiveMessage?.(message);
+      expect(handler).toHaveBeenCalledWith(message);
+      unregister?.();
+      client.receiveMessage?.(message);
+      expect(handler).toHaveBeenCalledOnce();
       expect(container.textContent).toBe("task-1:null");
       const annotation = {
         annotationId: "a1",

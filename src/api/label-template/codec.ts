@@ -1,3 +1,5 @@
+// 使用已有 UUID 实现兼容 HTTP 域名，临时标识不要求安全上下文。
+import { v4 as uuidv4 } from "uuid";
 import type {
   LabelTemplateDetail,
   SaveLabelTemplateInput,
@@ -263,7 +265,7 @@ function fromAttribute(dto: TemplateAttributeDto): TemplateProperty {
     defaultValue = config.multiple ? selected : selected[0]!;
   }
   return {
-    id: dto.id === undefined ? crypto.randomUUID() : String(dto.id),
+    id: dto.id === undefined ? uuidv4() : String(dto.id),
     name: dto.attributeName,
     type: config.valueType.toLowerCase() as TemplatePropertyType,
     required: config.required,
@@ -309,7 +311,7 @@ export function fromTemplateDetailDto(
   };
   for (const item of dto.labels) {
     const label: TemplateLabel = {
-      id: item.id === undefined ? crypto.randomUUID() : String(item.id),
+      id: item.id === undefined ? uuidv4() : String(item.id),
       name: item.labelName,
       ...(item.labelType === "NORMAL"
         ? {

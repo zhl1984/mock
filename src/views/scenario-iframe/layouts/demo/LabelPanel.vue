@@ -6,9 +6,9 @@
         :active="state.labelId"
         @active-change="handleLabelActiveChange"
       >
-        <template #default>
+        <template #default="{ label }">
           <ScenarioObjectForm
-            :items="state.objects"
+            :items="state.objects.filter((item) => item.labelKey === label.id)"
             :active="state.objectId"
             :annotation-id="state.annotationId"
             @list-change="handleObjectListChange"
@@ -19,14 +19,6 @@
           />
         </template>
       </ScenarioLabelForm>
-    </div>
-    <div class="hlp-form flex-1">
-      <ScenarioPropertyForm
-        ref="propertyForm"
-        :attributes="activeLabelAttributes"
-        :values="activeObjectForm"
-        @change="handlePropertyChange"
-      />
     </div>
   </div>
 </template>
@@ -41,9 +33,10 @@ import {
   watch,
 } from "vue";
 import { useRoute } from "vue-router";
+import { validateDemoValues } from "./propertyValidation";
 
-import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import { getScenarioLabelListApi } from "@/views/scenario-iframe/api";
+import { SCENARIO_TEMPLATE_COMPONENTS } from "./templates";
+import { createDemoLabels, createDemoObjects } from "./mock";
 import { createObjectName, createObjectUuid } from "../../utils";
 import type {
   ScenarioLabel,
@@ -53,6 +46,7 @@ import type {
   ScenarioAnnotation,
   ScenarioCollectError,
   ScenarioRegisterCollector,
+  ScenarioRegisterMessageHandler,
   ScenarioAnnotationsSyncPayload,
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
@@ -63,11 +57,25 @@ const props = withDefaults(
   defineProps<{
     annotationInfo?: ScenarioAnnotationsSyncPayload | null;
     registerCollector?: ScenarioRegisterCollector;
+    registerMessageHandler?: ScenarioRegisterMessageHandler;
   }>(),
-  { annotationInfo: null, registerCollector: undefined },
+  {
+    annotationInfo: null,
+    registerCollector: undefined,
+    registerMessageHandler: undefined,
+  },
 );
 
 const emit = defineEmits<{
+  (
+    event: "property-sync",
+    payload: {
+      objectId: string | number | null;
+      attributes: ScenarioTaskLabelAttribute[];
+      values: Record<string, unknown> | null;
+      showErrors: boolean;
+    },
+  ): void;
   (
     event: "annotation-activate",
     value: { annotationId: string | number | null },
@@ -81,7 +89,6 @@ const emit = defineEmits<{
 
 const ScenarioLabelForm = SCENARIO_TEMPLATE_COMPONENTS.label;
 const ScenarioObjectForm = SCENARIO_TEMPLATE_COMPONENTS.object;
-const ScenarioPropertyForm = SCENARIO_TEMPLATE_COMPONENTS.property;
 
 const route = useRoute();
 const taskId = computed(() => getRouteParam(route.params.taskId));
@@ -102,15 +109,6 @@ const state = ref<ScenarioLabelPanelState>({
   annotations: annotations.value,
 });
 
-/** 属性模板提供同一套字段校验，避免提交与编辑时的规则分叉。 */
-const propertyForm = ref<{
-  validateValues: (
-    attributes: ScenarioTaskLabelAttribute[],
-    values: Record<string, unknown>,
-    showErrors?: boolean,
-  ) => ScenarioCollectError[];
-} | null>(null);
-
 /** 暂存直接返回快照；提交逐对象校验并定位首个错误，规则留在业务面板。 */
 async function collectAnnotations(request: { purpose: string }) {
   const errors: ScenarioCollectError[] = [];
@@ -119,13 +117,15 @@ async function collectAnnotations(request: { purpose: string }) {
       const attributes =
         labelConfigs.value.find((label) => label.labelId === object.labelKey)
           ?.attributes ?? [];
-      if (!propertyForm.value) throw new Error("Property panel is not ready");
-      const issues = propertyForm.value.validateValues(attributes, object.form);
+
+      const issues = validateDemoValues(attributes, object.form);
       if (issues.length) {
         state.value.labelId = object.labelKey;
         state.value.objectId = object.id;
+
+        // 等普通切换快照发送后再展示错误，避免后到的普通快照清掉提示。
         await nextTick();
-        propertyForm.value.validateValues(attributes, object.form, true);
+        sendPropertySnapshot(true);
         errors.push(...issues);
         break;
       }
@@ -157,21 +157,67 @@ const activeObjectForm = computed<Record<string, unknown> | null>(() => {
   return state.value.objects.find((item) => item.id === active)?.form ?? null;
 });
 
+/** 发送普通快照，由管理器深拷贝后经场景中继到属性 iframe。 */
+function sendPropertySnapshot(showErrors = false) {
+  emit("property-sync", {
+    objectId: state.value.objectId,
+    attributes: activeLabelAttributes.value,
+    values: activeObjectForm.value,
+    showErrors,
+  });
+}
+
+/** 属性变化按消息中的对象 ID 更新，快速切换时不会写入当前另一个对象。 */
+const unregisterMessages = props.registerMessageHandler?.((message) => {
+  if (message.source !== "property") return;
+  if (message.type === "PROPERTY_PANEL_READY") sendPropertySnapshot();
+  if (message.type === "PROPERTY_VALUES_CHANGE") {
+    const payload = message.payload as
+      | { objectId?: string | number; values?: Record<string, unknown> }
+      | undefined;
+    if (
+      !payload?.values ||
+      typeof payload.values !== "object" ||
+      Array.isArray(payload.values)
+    )
+      return;
+    state.value = {
+      ...state.value,
+      objects: state.value.objects.map((object) =>
+        object.id === payload.objectId
+          ? { ...object, form: { ...object.form, ...payload.values } }
+          : object,
+      ),
+    };
+  }
+});
+onBeforeUnmount(() => unregisterMessages?.());
+// 初始发送和就绪补发覆盖两个 iframe 的任意加载顺序。
+watch(
+  () => [
+    state.value.objectId,
+    activeLabelAttributes.value,
+    activeObjectForm.value,
+  ],
+  () => sendPropertySnapshot(),
+  { deep: true, flush: "post" },
+);
 /** 从路由参数中提取单值字符串，兼容 Vue Router 的数组参数。 */
 function getRouteParam(value: unknown): string {
   if (Array.isArray(value)) return String(value[0] ?? "");
   return typeof value === "string" ? value : "";
 }
 
-/** 从任务接口加载标签配置，面板负责数据请求，模板只负责渲染。 */
+/** 加载固定 Demo 标签配置，不调用业务接口。 */
 async function loadLabels() {
   if (!taskId.value) return;
-  labelConfigs.value = await getScenarioLabelListApi(taskId.value);
+  labelConfigs.value = createDemoLabels();
   labels.value = labelConfigs.value.map((item) => ({
     id: item.labelId,
     label: item.labelName,
   }));
   handleLabelListChange(labels.value);
+  state.value.objects = createDemoObjects();
   if (labels.value.length > 0) handleLabelActiveChange(labels.value[0].id);
 }
 
@@ -181,10 +227,14 @@ onMounted(() => {
   void loadLabels();
 });
 
-// 对象切换、标注点击及删除引起的选中变化统一通知场景，null 同步取消激活。
+let applyingScenarioState = false;
+// 只有本地操作通知场景；同步 watcher 让入站消息的抑制边界覆盖本次状态更新。
 watch(
   () => state.value.annotationId,
-  (annotationId) => emit("annotation-activate", { annotationId }),
+  (annotationId) => {
+    if (!applyingScenarioState) emit("annotation-activate", { annotationId });
+  },
+  { flush: "sync" },
 );
 
 /** 更新标签列表，并清理已不存在的激活标签。 */
@@ -203,11 +253,13 @@ function handleLabelListChange(list: ScenarioLabelPanelLabel[]) {
 
 /** 切换标签保留对象列表，失去当前标签归属的激活对象不接收新标注。 */
 function handleLabelActiveChange(active: number) {
+  // 每个标签默认展示第一个对象的表单，切换不修改已有属性值。
+  const object = state.value.objects.find((item) => item.labelKey === active);
   state.value = {
     ...state.value,
     labelId: active,
-    objectId: null,
-    annotationId: null,
+    objectId: object?.id ?? null,
+    annotationId: object?.annotations[0] ?? null,
   };
 }
 
@@ -242,7 +294,7 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
     };
     return;
   }
-  const currentId = info.annotation.annotationId;
+  const currentId = info.annotation?.annotationId;
   // 单条动作以本地 state 为基准；可选全量字段不覆盖本次动作之外的数据。
   if (info.action === "add") {
     state.value.annotations = [
@@ -264,9 +316,9 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
     case "active": {
       // 空标注表示取消激活；未知 ID 不产生虚假的选中状态。
       const id = info.annotation?.annotationId;
-      const annotationId = state.value.annotations.some(
-        (item) => item.annotationId === id,
-      )
+      // 动作携带全量快照时优先采用，避免异步挂载或快速连续消息留下旧列表。
+      const annotations = info.annotations ?? state.value.annotations;
+      const annotationId = annotations.some((item) => item.annotationId === id)
         ? (id ?? null)
         : null;
       const object =
@@ -277,6 +329,7 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
             );
       state.value = {
         ...state.value,
+        annotations,
         annotationId,
         objectId: object?.id ?? null,
         labelId: object?.labelKey ?? state.value.labelId,
@@ -370,7 +423,13 @@ function handleObjectListChange(list: ScenarioLabelPanelObject[]) {
   const object = list.find((item) => item.id === state.value.objectId);
   state.value = {
     ...state.value,
-    objects: list,
+    // 子组件只回传当前标签的列表，保留其他标签对象和属性。
+    objects: [
+      ...state.value.objects.filter(
+        (item) => item.labelKey !== state.value.labelId,
+      ),
+      ...list,
+    ],
     objectId: object?.id ?? null,
     annotationId: object
       ? object.annotations.includes(state.value.annotationId ?? "")
@@ -438,25 +497,19 @@ function handleObjectDelete(item: ScenarioLabelPanelObject) {
   }
 }
 
-/** 将属性变化合并到当前对象的 form 字段中。 */
-function handlePropertyChange(properties: Record<string, unknown>) {
-  const active = state.value.objectId;
-  if (active === null) return;
-  const list = state.value.objects.map((item) =>
-    item.id === active
-      ? { ...item, form: { ...item.form, ...properties } }
-      : item,
-  );
-  state.value = { ...state.value, objects: list };
-}
-
 watch(
   () => props.annotationInfo,
   (info) => {
     // 未收到消息不执行业务动作；保留完整载荷供当前场景分发处理。
-    if (info) syncAnnotationState(info);
+    if (!info) return;
+    applyingScenarioState = true;
+    try {
+      syncAnnotationState(info);
+    } finally {
+      applyingScenarioState = false;
+    }
   },
-  { deep: true },
+  { immediate: true },
 );
 </script>
 
