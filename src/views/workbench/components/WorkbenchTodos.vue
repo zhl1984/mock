@@ -9,23 +9,17 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-const TODO_TABS = ["all", "annotation", "quality", "rework"] as const;
+/** 待办只切换全部、待标注、待审核。 */
+const TODO_TABS = ["all", "annotation", "quality"] as const;
 type TodoTab = (typeof TODO_TABS)[number];
-
-interface TodoProgressView {
-  label: string;
-  percent: number;
-}
 
 interface TodoRowView {
   id: string;
   title: string;
   meta: string;
-  reworkTag: string;
-  ghost: boolean;
   actionLabel: string;
-  progress: TodoProgressView | null;
-  returnedLabel: string;
+  progressLabel: string;
+  percent: number;
 }
 
 const activeTab = ref<TodoTab>("all");
@@ -54,7 +48,7 @@ function toPercent(completed: number, total: number): number {
   return Math.round((completed / total) * 100);
 }
 
-/** 页签组件可能回传数字或其他文案，只接受本模块的四个页签。 */
+/** 页签组件可能回传数字或其他文案，只接受本模块的三个页签。 */
 function isTodoTab(key: string | number): key is TodoTab {
   return TODO_TABS.some((tab) => tab === key);
 }
@@ -69,26 +63,8 @@ function handleTodoAction(_todoId: string) {
   return;
 }
 
-/** 按类型生成一行展示数据。返修用退回信息，标注和质检用进度。 */
+/** 生成标注或审核行。两类待办都展示进度和线框按钮。 */
 function toRowView(item: WorkbenchTodo): TodoRowView {
-  if (item.kind === "rework") {
-    return {
-      id: item.id,
-      title: item.title,
-      meta: t("workbench.todos.sampleMeta", {
-        project: item.projectName,
-        code: item.sampleCode,
-      }),
-      reworkTag: t("workbench.todos.tabs.rework"),
-      ghost: false,
-      actionLabel: t("workbench.todos.actions.rework"),
-      progress: null,
-      returnedLabel: t("workbench.todos.returned", {
-        name: item.returnedBy,
-        time: item.returnedAgo,
-      }),
-    };
-  }
   const percent = toPercent(item.completed, item.total);
   return {
     id: item.id,
@@ -97,18 +73,13 @@ function toRowView(item: WorkbenchTodo): TodoRowView {
       project: item.projectName,
       deadline: formatDeadline(item.deadline),
     }),
-    reworkTag: "",
-    ghost: true,
     actionLabel: t(`workbench.todos.actions.${item.kind}`),
-    progress: {
-      label: t("workbench.todos.progress", {
-        completed: item.completed,
-        total: item.total,
-        percent,
-      }),
+    progressLabel: t("workbench.todos.progress", {
+      completed: item.completed,
+      total: item.total,
       percent,
-    },
-    returnedLabel: "",
+    }),
+    percent,
   };
 }
 
@@ -133,33 +104,21 @@ const visibleTodos = computed(() => {
     <ul v-else class="wt-list">
       <li v-for="item in visibleTodos" :key="item.id" class="wt-row">
         <div class="wt-main">
-          <div class="wt-title-line">
-            <span class="wt-title font-md">{{ item.title }}</span>
-            <span v-if="item.reworkTag" class="wt-tag font-xs">{{
-              item.reworkTag
-            }}</span>
-          </div>
+          <span class="wt-title font-md">{{ item.title }}</span>
           <p class="wt-meta font-base">{{ item.meta }}</p>
         </div>
         <div class="wt-side">
-          <template v-if="item.progress">
-            <span class="wt-progress-text font-base">{{
-              item.progress.label
-            }}</span>
-            <a-progress
-              :percent="item.progress.percent"
-              :show-info="false"
-              size="small"
-            />
-          </template>
-          <span v-else class="wt-return font-base">{{
-            item.returnedLabel
-          }}</span>
+          <span class="wt-progress-text font-base">{{ item.progressLabel }}</span>
+          <a-progress
+            :percent="item.percent"
+            :show-info="false"
+            size="small"
+          />
         </div>
         <a-button
           class="option-btn"
           type="primary"
-          :ghost="item.ghost"
+          ghost
           @click="handleTodoAction(item.id)"
         >
           {{ item.actionLabel }}
@@ -212,30 +171,13 @@ const visibleTodos = computed(() => {
   min-width: 0;
 }
 
-.wt-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .wt-title {
+  display: block;
   overflow: hidden;
   color: var(--dm-text);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.wt-tag {
-  flex: 0 0 auto;
-  align-items: center;
-  padding: 0 8px;
-  height: 22px;
-  border: 1px solid #ffd591;
-  border-radius: 11px;
-  color: #d46b08;
-  background: #fff7e6;
 }
 
 .wt-meta {
@@ -251,10 +193,6 @@ const visibleTodos = computed(() => {
 .wt-progress-text {
   display: block;
   margin-bottom: 6px;
-  color: var(--dm-text-2);
-}
-
-.wt-return {
   color: var(--dm-text-2);
 }
 

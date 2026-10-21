@@ -213,7 +213,6 @@ onScopeDispose(() => {
     <section class="wb-section" :aria-label="$t('workbench.todos.title')">
       <div class="wb-heading">
         <h2 class="font-xl">{{ $t("workbench.todos.title") }}</h2>
-        <span class="font-xs">{{ $t("workbench.todos.subtitle") }}</span>
       </div>
       <WorkbenchTodos :items="todos" />
     </section>

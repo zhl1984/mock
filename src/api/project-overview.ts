@@ -24,7 +24,7 @@ export interface AnnotationSamplePoint {
   annotating: number;
 }
 
-/** 质检样本按日数量。自动通过可以为 0，仍保留该日。 */
+/** 审核样本按日数量。自动通过可以为 0，仍保留该日。 */
 export interface QualitySamplePoint {
   date: string;
   submitted: number;
