@@ -73,7 +73,7 @@ collectData 返回数组，每项为 `{ iframeId, platformType, status, message,
 - 暂存、提交及收集意见按钮仅 collectData 后打印任务/样本、用途和回执；通过/驳回按钮只打印审核参数。按钮不调用真实写入 API，不把输出完成提示作为保存或审核成功。异步期间禁用相关按钮，异常提示后恢复。
 - 质检与历史通过独立 qc/qc-history 弹框创建，关闭时调用 qualityDialog.close()、removeIframe 并清空引用；切换全局参数会清理旧弹框。查看详情使用 qc、mode=view、qcId，未知记录展示空状态，查看模式不参与收集。
 - 代码区展示正常业务调用与 SDK 的实时 toString() 源码；右下角开发约定按 2.1 出站、2.2 入站、2.3 收集排列，并提供独立通讯类型清单。代码仅显示、不执行；动态示例不能因 SDK 改动保留旧手写流程。
-- 主题按钮同步宿主浅/深色背景并调用 setTheme 广播；创建 iframe 通过 URL 初始化主题/语言，load 后补发当前标注快照，不重复发送上下文。上下文后续变更由 setContext 广播。
+- 主题按钮同步宿主浅/深色背景并调用 setTheme 广播；创建 iframe 通过 URL 初始化主题/语言。Demo LabelPanel 完成配置初始化和消息订阅后发送 LABEL_PANEL_READY，场景 onMessage 收到后同步最新标注；iframe load 不代表异步布局就绪，不在 load 时补发快照。上下文后续变更由 setContext 广播。
 - 验收：增删改选、标签切换、属性编辑、收集校验、历史查看与销毁均正常；可信消息可处理及中继，不可信消息丢弃；本地 Demo 无真实业务写入请求。
 
 ## 功能目标
@@ -96,7 +96,7 @@ collectData 返回数组，每项为 `{ iframeId, platformType, status, message,
 
 对象允许不选中：再次点击当前对象发送 `active-change(null)` 取消激活。删除当前对象时清空激活 ID，不自动选择其他对象；删除非激活对象保持原选择，删除最后一个对象后同样保持空选择。对象或对象下的标注被删除时，标签面板通过 `annotation-remove` 通知场景删除对应标注；删除对象一次性发送其全部关联标注 ID。
 
-`ScenarioMessageManager` 将 `ANNOTATIONS_SYNC` 的完整载荷保存为 `annotationInfo`，整体替换并作为同名 prop 透传到布局，未收到消息时为 `null`。保留 `action`、`annotation`、`annotations`，不在管理器按动作处理业务；`LabelPanel` 监听完整信息，使用其中的全量列表同步状态，各场景可根据动作和当前标注细化业务。
+`ScenarioMessageManager` 不维护或透传 `annotationInfo`、`taskId`。业务消息通过客户端的通用 `onMessage` 分发；需要标注同步的布局通过 `registerMessageHandler` 订阅 `ANNOTATIONS_SYNC`，自行维护状态。`registerCollector` 只负责响应 `COLLECT_DATA`，不用于接收标注同步。布局通过 `useRoute()` 获取任务、样本等业务上下文。
 
 对象模板默认在每个对象的名称和操作按钮下方展开其 `annotations` 列表，逐条展示关联标注 ID；无关联标注时不渲染列表，但保留对象。长 ID 自动换行，列表随对象数据更新，不新增接口或标注操作事件。
 
@@ -145,7 +145,7 @@ layouts/
     index.ts           # road 下 layoutId 到布局组件的注册
   index.ts             # 导出 { [scenarioType]: scenarioLayoutCollection }
 messages/
-  ScenarioMessageManager.vue # 平台消息生命周期、事件监听与入站状态透传
+  ScenarioMessageManager.vue # 平台消息生命周期、事件映射与按需注册能力
   base.js              # 场景端和平台端共享的监听生命周期与异步回执基类
 ```
 
@@ -176,11 +176,11 @@ messages/
 
 `platformType` 标识当前 iframe 在场景中的业务身份，例如 `label`、`qc` 或 `qc-history`；它用于创建 `PlatformMessageClient`，不得从模板组件或 URL 临时推断。
 
-`index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，并通过 scoped slot 向 `index.vue` 提供两类受控数据：事件监听器和入站状态；`index.vue` 再将它们作为 `v-on`、`v-bind` 绑定到具体布局组件。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
+`index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，通过 scoped slot 提供出站事件监听器和通用通信注册能力，入口用 `v-on`、`v-bind` 绑定到具体布局。`messageProps` 仅提供 `registerMessageHandler`、`registerCollector`，不包含业务状态或路由参数。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
 
 插槽参数不自动绑定到布局，必须由上述 `v-bind` 和 `v-on` 显式消费。`messageListeners` 使用原始事件名（如 `state-change`）作为键，不能预先转换为 `onStateChange`，避免 `v-on` 重复添加监听器前缀。
 
-布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站标注、主题国际化上下文和收集请求以明确的布局 props 形式提供，布局可选择接收；不存在的 prop 不得被注入。
+布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站业务消息由布局按需订阅，收集用途由布局按需注册，主题与语言仍由管理器统一应用。
 
 ## iframe 注册与通信身份
 
@@ -365,7 +365,7 @@ Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模�
 
 ### templates 与 layouts 的职责边界
 
-Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，避免管理器下发的 annotationInfo、taskId、registerMessageHandler 被当作普通 DOM 属性继承。即使当前业务不使用部分属性，多根节点布局也必须正确接收该契约；模板不接收这些通信能力。
+Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，接收 registerCollector、registerMessageHandler，避免通信能力被当作普通 DOM 属性继承。管理器不下发 annotationInfo、taskId；模板不接收这些通信能力。
 
 templates 是可复用展示层，只负责功能展示、表单校验和数据收集，通过表单模型与业务事件交互；不得读取路由、加载业务初始数据、调用业务接口或注册 iframe 通信收集器。layouts 是具体业务层，负责解析上下文、加载初始数据（Demo 使用稳定 mock）、调用业务 API，以及通过通信管理器提供的能力注册和注销 iframe 消息与收集请求。
 
@@ -394,6 +394,8 @@ Demo 右侧主 iframe 固定 layoutId=label-panel、通信身份 label，移除�
 Demo 自动刷新：删除平台 URL 预览和加载按钮。顶部全局参数变更后自动同步 params；输入防抖 300ms 刷新主 iframe，下拉框立即刷新。参数为空时立即清理旧主面板及弹框，提示填写任务、样本，禁止使用旧参数打开质检。有效刷新关闭旧质检／历史窗口；新弹框始终从当前全局参数构建地址，只追加自身 layoutId、查看 mode 与 qcId。缓存恢复后自动加载，无缓存也按当前有效参数初始化。
 
 ## Demo 独立属性面板
+
+普通 PROPERTY_OBJECT_SYNC 仅在激活 objectId 变化时发送；属性值、字段配置或同对象标注激活变化不触发反向快照，避免用户输入回传后被重新回填。PROPERTY_PANEL_READY 的显式就绪补发及提交校验失败时的 showErrors 通知仍保留。
 
 Demo label-panel 拆为标签对象面板与 property-panel，后者作为 property 身份的独立 iframe 显示在标签面板左侧，使用同一全局任务参数。仅 Demo 布局拆分，其他业务布局不变。标签持有对象属性数据，切换对象或收到 PROPERTY_PANEL_READY 后发送 PROPERTY_OBJECT_SYNC（objectId、attributes、values）；属性面板根据配置绘制并回显，编辑发送 PROPERTY_VALUES_CHANGE（objectId、values），标签按对象 ID 合并，不能按当前选中对象盲写。无对象时发送空选择并清空表单。消息经场景中继，场景不缓存业务 state。
 

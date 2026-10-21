@@ -482,6 +482,8 @@
      collectData 仅汇总握手接受者，过滤 undefined，附加 iframeId、platformType。
 
    【Demo 已注册业务消息：非 SDK 内置】
+   LABEL_PANEL_READY：label → scenario
+     标签面板初始化完成，场景同步当前最新标注快照。
    PROPERTY_PANEL_READY：property → label
      属性面板就绪，请求当前对象快照。
    PROPERTY_OBJECT_SYNC：label → property
@@ -912,8 +914,7 @@
         document.getElementById(addressId).textContent = frame.src;
         frame.addEventListener("load", () => {
           document.getElementById(addressId).textContent = frame.src;
-          report(`${type} 面板已就绪`);
-          client.syncAnnotations({ action: "sync", annotations });
+          report(`${type} 页面已加载`);
         });
       }
 
@@ -973,6 +974,15 @@
 
       /** 接收可信平台自定义业务消息；内置删除/激活已由专属回调处理。 */
       function handlePlatformMessage(message) {
+        // 异步布局完成初始化后才可接收快照，始终读取场景当前标注。
+        if (
+          message.source === "label" &&
+          message.type === "LABEL_PANEL_READY"
+        ) {
+          client.syncAnnotations({ action: "sync", annotations });
+          report("标签面板已就绪，已同步最新标注");
+          return;
+        }
         if (message.type === "OPEN_QUALITY_VIEW" && message.payload?.qcId) {
           // 样本级历史无标注目标，只清空激活，不触发帧定位。
           if (!message.payload.annotationId)
@@ -1280,6 +1290,11 @@ const scenarioMessageClient = new ScenarioMessageClient({
     renderer.focusAnnotation(annotationId);
   },
   onMessage(message) {
+    // 业务就绪事件：LabelPanel 初始化完成后再同步当下最新快照。
+    if (message.source === "label" && message.type === "LABEL_PANEL_READY") {
+      scenarioMessageClient.syncAnnotations({ action: "sync", annotations });
+      return;
+    }
     // 完整可信业务消息；内置删除/激活先处理，避免重复执行相同动作
     // 握手/收集回执被 SDK 消费；平台间中继不进入此回调
     if (message.type === "OPEN_QUALITY_VIEW") {

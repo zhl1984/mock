@@ -50,9 +50,9 @@ import type {
   ScenarioTaskLabelAttribute,
 } from "@/views/scenario-iframe/api";
 import type {
-  ScenarioAnnotation,
   ScenarioCollectError,
   ScenarioRegisterCollector,
+  ScenarioRegisterMessageHandler,
   ScenarioAnnotationsSyncPayload,
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
@@ -61,10 +61,10 @@ import type {
 
 const props = withDefaults(
   defineProps<{
-    annotationInfo?: ScenarioAnnotationsSyncPayload | null;
     registerCollector?: ScenarioRegisterCollector;
+    registerMessageHandler?: ScenarioRegisterMessageHandler;
   }>(),
-  { annotationInfo: null, registerCollector: undefined },
+  { registerCollector: undefined, registerMessageHandler: undefined },
 );
 
 const emit = defineEmits<{
@@ -88,10 +88,6 @@ const taskId = computed(() => getRouteParam(route.params.taskId));
 const itemId = computed(() => getRouteParam(route.params.itemId));
 const labels = ref<ScenarioLabelPanelLabel[]>([]);
 const labelConfigs = ref<ScenarioLabel[]>([]);
-/** 未收到标注信息时使用空列表；业务处理仍可读取完整 annotationInfo。 */
-const annotations = computed<ScenarioAnnotation[]>(
-  () => props.annotationInfo?.annotations ?? [],
-);
 
 const state = ref<ScenarioLabelPanelState>({
   labelId: null,
@@ -99,7 +95,7 @@ const state = ref<ScenarioLabelPanelState>({
   objectId: null,
   objects: [],
   annotationId: null,
-  annotations: annotations.value,
+  annotations: [],
 });
 
 /** 属性模板提供同一套字段校验，避免提交与编辑时的规则分叉。 */
@@ -450,14 +446,13 @@ function handlePropertyChange(properties: Record<string, unknown>) {
   state.value = { ...state.value, objects: list };
 }
 
-watch(
-  () => props.annotationInfo,
-  (info) => {
-    // 未收到消息不执行业务动作；保留完整载荷供当前场景分发处理。
-    if (info) syncAnnotationState(info);
-  },
-  { deep: true },
-);
+/** 标注业务由布局按需订阅，卸载时清理，通用管理器不保留快照。 */
+const unregisterMessages = props.registerMessageHandler?.((message) => {
+  if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
+    syncAnnotationState(message.payload as ScenarioAnnotationsSyncPayload);
+  }
+});
+onBeforeUnmount(() => unregisterMessages?.());
 </script>
 
 <style scoped lang="less">

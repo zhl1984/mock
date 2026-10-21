@@ -8,7 +8,6 @@
     <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
       <ScenarioMessageManager
         :platform-type="getPanelPlatformType(panelState)"
-        :task-id="params.taskId"
         :message-events="panelState.messageEvents"
       >
         <template #default="{ messageListeners, messageProps }">

@@ -57,8 +57,6 @@ describe("Demo mock quality workflow", () => {
     route.query = {};
     const element = document.createElement("div");
     const app = createForm(() => () => {}, {
-      annotationInfo: null,
-      taskId: "1",
       registerMessageHandler: () => () => {},
     });
     const warn = vi.fn();

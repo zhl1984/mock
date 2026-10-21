@@ -79,9 +79,9 @@ describe("按用途收集平台数据", () => {
     expect(client.api).not.toBe(scenarioIframeApi);
     expect(client.api).not.toBe(other.api);
     expect(client.api.submitSample).toBe(scenarioIframeApi.submitSample);
-    const replacement = vi.spyOn(client.api, "getTask");
-    expect(other.api.getTask).toBe(scenarioIframeApi.getTask);
-    expect(other.api.getTask).not.toBe(replacement);
+    const replacement = vi.spyOn(client.api, "getTaskInfo");
+    expect(other.api.getTaskInfo).toBe(scenarioIframeApi.getTaskInfo);
+    expect(other.api.getTaskInfo).not.toBe(replacement);
   });
   it.each(["reviewSample"] as const)(
     "%s 原样转交审核参数且不隐式提交意见",

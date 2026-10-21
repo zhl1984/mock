@@ -12,7 +12,6 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.params = parseScenarioParams(window.location.href, options.params);
     this.targetWindow = options.targetWindow || window.parent;
     this.targetOrigin = options.targetOrigin || window.location.origin;
-    this.onAnnotationsSync = options.onAnnotationsSync;
     this.onContextChange = options.onContextChange;
     this.onMessageCallback = options.onMessage;
     this.collectHandlers = options.collectHandlers ?? {};
@@ -83,8 +82,6 @@ export class PlatformMessageClient extends BaseMessageClient {
     ) {
       return;
     }
-    if (message.type === "ANNOTATIONS_SYNC")
-      this.onAnnotationsSync?.(message.payload);
     if (message.type === "SCENARIO_CONTEXT")
       this.onContextChange?.(message.payload);
     this.onMessageCallback?.(message);
