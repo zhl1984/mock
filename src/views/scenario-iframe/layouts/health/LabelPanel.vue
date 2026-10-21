@@ -43,11 +43,11 @@ import {
 import { useRoute } from "vue-router";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import { getScenarioLabelListApi } from "@/views/scenario-iframe/api";
+import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 import { createObjectName, createObjectUuid } from "../../utils";
 import type {
-  ScenarioLabel,
-  ScenarioTaskLabelAttribute,
+  ScenarioIframeLabel as ScenarioLabel,
+  ScenarioIframeLabelAttribute as ScenarioTaskLabelAttribute,
 } from "@/views/scenario-iframe/api";
 import type {
   ScenarioCollectError,
@@ -159,10 +159,11 @@ function getRouteParam(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** 从任务接口加载标签配置，面板负责数据请求，模板只负责渲染。 */
+/** 从新版配置接口读取 labels 数组，面板负责请求，模板只负责渲染。 */
 async function loadLabels() {
   if (!taskId.value) return;
-  labelConfigs.value = await getScenarioLabelListApi(taskId.value);
+  const config = await scenarioIframeApi.getLabelConfig(taskId.value);
+  labelConfigs.value = config.labels;
   labels.value = labelConfigs.value.map((item) => ({
     id: item.labelId,
     label: item.labelName,
