@@ -7,6 +7,7 @@ export type QualityPlanScope = "full" | "sample";
 export type QualityExecutionMode = string;
 export type QualityAssignmentMode = string;
 export type QualityPlanDataFlow = "selfReview";
+export type QualityPlanReviewMode = "ORIGINAL_REVIEWER" | "TEAM_REVIEWER";
 
 export type QualityPlanDictionaryOption = {
   value: string;
@@ -62,9 +63,10 @@ export type QualityPlanInput = Omit<QualityPlan, "id" | "versionId">;
 
 export type QualityPlanListParams = {
   keyword?: string;
-  levelCount?: number;
+  levelCount?: number[];
   page?: number;
   pageSize?: number;
+  reviewMode?: QualityPlanReviewMode[];
 };
 
 export type QualityPlanListResult = {
@@ -303,10 +305,11 @@ export async function getQualityPlanListApi(
 ): Promise<QualityPlanListResult> {
   const pageNo = params.page ?? QUALITY_PLAN_DEFAULT_PAGE;
   const pageSize = params.pageSize ?? QUALITY_PLAN_DEFAULT_PAGE_SIZE;
-  // levelCount 支持 0，但负数、小数和非安全整数不能发送给精确筛选接口。
+  // 节点层数支持多选和 0，但任一非法值都不能发送给分页接口。
   if (
-    params.levelCount !== undefined &&
-    (!Number.isSafeInteger(params.levelCount) || params.levelCount < 0)
+    params.levelCount?.some(
+      (levelCount) => !Number.isSafeInteger(levelCount) || levelCount < 0,
+    )
   ) {
     throw new QualityPlanApiError("100001", "节点数量必须为非负整数");
   }
@@ -315,11 +318,14 @@ export async function getQualityPlanListApi(
     {
       params: {
         keyword: params.keyword?.trim() || undefined,
-        ...(params.levelCount === undefined
-          ? {}
-          : { levelCount: params.levelCount }),
+        ...(params.levelCount?.length
+          ? { levelCount: params.levelCount.join(",") }
+          : {}),
         pageNo,
         pageSize,
+        ...(params.reviewMode?.length
+          ? { reviewMode: params.reviewMode.join(",") }
+          : {}),
       },
       redirectOnNotFound: false,
     },

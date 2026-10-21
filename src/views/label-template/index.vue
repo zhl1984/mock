@@ -38,10 +38,14 @@ const isChildPage = computed(
     route.name === "label-template-edit" ||
     route.name === "label-template-create",
 );
-/** 显示文案在业务层生成，不改写 API 原始布尔字段。 */
+/** 类型候选与列表独立返回；候选就绪后补充分类展示，不改写业务原始字段。 */
 const tableData = computed(() =>
   rows.value.map((row) => ({
     ...row,
+    categoryNameDisplay:
+      groups.value.find((group) =>
+        group.types.some((type) => type.id === row.typeId),
+      )?.name ?? row.categoryName,
     modelMatchedDisplay: t(
       row.modelMatched ? "labelTemplate.matched" : "labelTemplate.unmatched",
     ),
@@ -69,7 +73,7 @@ const columns = computed<DmTableColumn<(typeof tableData.value)[number]>[]>(
       key: "categoryId",
       dataIndex: "categoryId",
       width: 140,
-      customRender: ({ record }) => record.categoryName,
+      customRender: ({ record }) => record.categoryNameDisplay,
       // 直接复用表格原生复选筛选，确认后一次提交全部选中的类型。
       filterMultiple: true,
       filters: groups.value.map((group) => ({

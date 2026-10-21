@@ -6,18 +6,16 @@ import { useDatasetStore } from "@/stores/dataset";
 // 创建项目只能使用已完成导入的数据集，避免失败或取消的数据进入表单。
 const READY_DATASET_STATUS = "SUCCESS" as const;
 
-// 每批样本数设计稿默认值；重新进入页面时恢复该初始值。
-const DEFAULT_BATCH_SIZE = 100;
-
 const { t } = useI18n();
 const datasetStore = useDatasetStore();
 
+// 编辑模式：数据来源创建后不可修改，模块整体禁用回显。
+defineProps<{ disabled?: boolean }>();
+
 // 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 const datasetId = defineModel<number | undefined>("datasetId");
-const batchSize = defineModel<number | undefined>("batchSize", {
-  // 每批样本数设计稿默认值；重新进入页面时恢复该初始值。
-  default: DEFAULT_BATCH_SIZE,
-});
+// 每批样本数不设默认值，初始为空，必填校验由提交流程统一执行。
+const batchSize = defineModel<number | undefined>("batchSize");
 
 // 数据集加载失败标记：仅控制本模块内的错误提示与重试入口。
 const datasetError = ref(false);
@@ -98,6 +96,7 @@ onBeforeUnmount(() => {
           size="middle"
           :options="datasetOptions"
           :loading="isLoading"
+          :disabled="disabled"
           show-search
           option-filter-prop="label"
           :placeholder="t('projectManagement.create.placeholders.dataset')"
@@ -113,6 +112,8 @@ onBeforeUnmount(() => {
           size="middle"
           :min="1"
           :precision="0"
+          :disabled="disabled"
+          :placeholder="t('projectManagement.create.placeholders.batchSize')"
           class="w-full"
           @update:value="handleBatchSizeChange"
         />

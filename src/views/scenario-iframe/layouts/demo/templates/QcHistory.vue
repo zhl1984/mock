@@ -6,10 +6,9 @@
           <a-list-item-meta
             :title="item.annotationId || '样本级质检消息'"
             :description="item.opinion + ' · ' + item.createdAt"
-          />
-          <a-button type="link" @click="handleSelect(item)">查看</a-button>
-        </a-list-item></template
-      >
+            @click="handleSelect(item)"
+          /> </a-list-item
+      ></template>
     </a-list>
   </section>
 </template>

@@ -94,15 +94,23 @@ describe("quality plan HTTP API", () => {
     });
   });
 
-  it("forwards the exact level count filter", async () => {
+  it("serializes multiple level counts and review modes as comma-separated filters", async () => {
     httpMock.get.mockResolvedValueOnce(
       success({ pageNo: 1, pageSize: 20, total: 0, list: [] }),
     );
 
-    await getQualityPlanListApi({ levelCount: 0 });
+    await getQualityPlanListApi({
+      levelCount: [1, 2],
+      reviewMode: ["TEAM_REVIEWER", "ORIGINAL_REVIEWER"],
+    });
 
     expect(httpMock.get).toHaveBeenCalledWith("/quality-schemes", {
-      params: { levelCount: 0, pageNo: 1, pageSize: 20 },
+      params: {
+        levelCount: "1,2",
+        pageNo: 1,
+        pageSize: 20,
+        reviewMode: "TEAM_REVIEWER,ORIGINAL_REVIEWER",
+      },
       redirectOnNotFound: false,
     });
   });

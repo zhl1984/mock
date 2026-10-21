@@ -104,13 +104,6 @@ export class LabelTemplateSavedReadError extends Error {
   }
 }
 
-/** 与公共选择器共享类型缓存，不重复维护模板类型数据。 */
-async function candidates() {
-  const module = await import("./candidates");
-  await module.loadTypes();
-  return module;
-}
-
 /** 未知返回值先检查对象形状，不能直接解构业务 data。 */
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -243,7 +236,7 @@ function toRecord(
     typeId,
     typeName: dto.dataTypeName ?? "",
     categoryId: group?.id ?? "",
-    categoryName: group?.name ?? "",
+    categoryName: group?.name ?? dto.dataTypeName ?? "",
     modelMatched: dto.modelMatchEnabled === 1,
     creatorName: dto.creatorName,
     description: dto.description ?? "",
@@ -276,13 +269,14 @@ async function readDetail(
   if (dto.id !== id || (versionId !== undefined && dto.versionId !== versionId))
     throw invalidResponse();
   const detail = fromTemplateDetailDto(dto);
-  const group = (await candidates())
+  // 分类仅补充展示；公共类型未加载或加载失败不能阻断详情、复制及保存回读。
+  const group = (await import("./candidates"))
     .getTypes()
     .find((group) => group.types.some((type) => type.id === detail.typeId));
   return {
     ...detail,
     categoryId: group?.id ?? "",
-    categoryName: group?.name ?? "",
+    categoryName: group?.name ?? detail.typeName,
   };
 }
 
@@ -290,7 +284,9 @@ async function readDetail(
 export async function getLabelTemplateTypesApi(): Promise<
   LabelTemplateTypeGroup[]
 > {
-  return (await candidates()).getTypes();
+  const module = await import("./candidates");
+  await module.loadTypes();
+  return module.getTypes();
 }
 /** 按模板 dataTypeId 查询设计器工具；本模块约定两者 ID 相同。 */
 export async function getLabelTemplateToolsApi(
@@ -326,7 +322,10 @@ export async function getLabelTemplateListApi(
 ): Promise<LabelTemplatePage> {
   if (!isId(query.pageNo) || !isId(query.pageSize) || query.pageSize > 100)
     throw new Error(i18n.global.t("labelTemplate.errors.invalidPagination"));
-  const groups = (await candidates()).getTypes();
+  // 仅分类筛选需要完整候选；普通查询与模型匹配筛选只读取已有缓存。
+  const groups = query.categoryIds?.length
+    ? await getLabelTemplateTypesApi()
+    : (await import("./candidates")).getTypes();
   const localFilter =
     Boolean(query.categoryIds?.length) || query.modelMatched !== undefined;
   const pageSize = localFilter ? 100 : query.pageSize;

@@ -122,18 +122,23 @@ interface CreateProjectRequestDto {
     maxRounds?: number;
   };
 }
+/** 项目详情（GET /projects/{projectCode} 响应结构，v0.8 实测契约）。 */
 export interface ProjectDetail extends ProjectListItem {
   ownerUserId: number;
   ownerUserName?: string;
-  annotationTypeId: number;
-  sceneId: number;
+  startTime: string;
+  sceneCode: string;
   sceneName?: string;
+  annotationTypeId: number;
+  labelTemplateId: number;
+  qualitySchemeId: number;
   datasetId: number;
   dataType: string;
+  /** 项目成员列表；后端可能返回 null，消费方按空列表兜底。 */
+  members: ProjectMember[] | null;
+  prelabelEnabled: boolean;
   errorMessage?: string | null;
   iterationConfig?: ProjectIterationConfig | null;
-  annotatorUserIds?: number[];
-  qualityUserIds?: Record<string, number[]>;
 }
 interface ApiResponse<T> {
   code: string | number;
@@ -241,6 +246,134 @@ export async function getProjectDetailApi(
         i18n.global.t("projectManagement.feedback.detailFailed"),
     );
   return response.data.data;
+}
+
+/** v0.8 编辑页回填草稿：与新建页六模块草稿字段对齐，由详情响应在 API 层转换得到。 */
+export interface ProjectEditDraft {
+  projectName: string;
+  sceneCode: string;
+  annotationTypeId: number;
+  /** 起止日期 [开始, 截止]，由详情 startTime/deadline 组合，格式 YYYY-MM-DD。 */
+  dateRange: [string, string];
+  projectDesc: string;
+  datasetId: number;
+  batchSize: number;
+  /** 标签模版候选 id 为字符串（模版模块契约），数字 id 转字符串以匹配候选。 */
+  labelTemplateId: string;
+  qualitySchemeId: number;
+  annotatorUserIds: number[];
+  /** 质检员分配；key 为质检层级 levelOrder（与详情成员 qaLevel 对应）。 */
+  qualityUserIds: Record<string, number[]>;
+  prelabelEnabled: boolean;
+  iterationEnabled: boolean;
+  targetAccuracy?: number;
+  maxRounds?: number;
+}
+
+/** 编辑草稿加载失败错误：文案由页面统一展示，附带重试入口。 */
+function toEditDraftFailedError(): Error {
+  return new Error(i18n.global.t("projectManagement.create.editLoadFailed"));
+}
+
+/** 校验详情协议字段并转换为编辑草稿；结构异常时拒绝，不回填残缺数据。 */
+function toProjectEditDraft(detail: ProjectDetail): ProjectEditDraft {
+  // 必填回填字段逐项校验：任一缺失都会导致模块无法完整回显，直接判为加载失败。
+  if (
+    !detail ||
+    typeof detail.projectName !== "string" ||
+    !detail.projectName ||
+    typeof detail.startTime !== "string" ||
+    !detail.startTime ||
+    typeof detail.deadline !== "string" ||
+    !detail.deadline ||
+    typeof detail.sceneCode !== "string" ||
+    !detail.sceneCode ||
+    !Number.isSafeInteger(detail.annotationTypeId) ||
+    !Number.isSafeInteger(detail.datasetId) ||
+    !Number.isSafeInteger(detail.batchSize) ||
+    !Number.isSafeInteger(detail.labelTemplateId) ||
+    !Number.isSafeInteger(detail.qualitySchemeId)
+  ) {
+    throw toEditDraftFailedError();
+  }
+  // members 为 null 时按空列表处理；结构异常的成员关系会导致提交丢失既有成员，同样拒绝。
+  const members = Array.isArray(detail.members) ? detail.members : [];
+  if (
+    members.some(
+      (member) =>
+        !member ||
+        !Number.isSafeInteger(member.userId) ||
+        member.userId <= 0 ||
+        !["ANNOTATOR", "QUALITY"].includes(member.memberRole) ||
+        !(member.qaLevel === null || Number.isSafeInteger(member.qaLevel)),
+    )
+  ) {
+    throw toEditDraftFailedError();
+  }
+  const { annotatorUserIds, qualityUserIds } =
+    toProjectMemberSelection(members);
+  return {
+    projectName: detail.projectName,
+    sceneCode: detail.sceneCode,
+    annotationTypeId: detail.annotationTypeId,
+    dateRange: [detail.startTime, detail.deadline],
+    projectDesc: detail.projectDesc ?? "",
+    datasetId: detail.datasetId,
+    batchSize: detail.batchSize,
+    labelTemplateId: String(detail.labelTemplateId),
+    qualitySchemeId: detail.qualitySchemeId,
+    annotatorUserIds,
+    qualityUserIds,
+    prelabelEnabled: detail.prelabelEnabled === true,
+    iterationEnabled: detail.iterationEnabled === true,
+    targetAccuracy: detail.iterationConfig?.targetAccuracy ?? undefined,
+    maxRounds: detail.iterationConfig?.maxRounds ?? undefined,
+  };
+}
+
+/**
+ * 查询项目详情并转换为编辑页回填草稿（v0.8 编辑模式）。
+ * 用途：项目列表「编辑」进入新建页编辑模式时回填六个模块。
+ * 参数：projectCode 项目业务编码；复用 GET /projects/{projectCode} 详情接口。
+ * 返回：ProjectEditDraft；协议字段缺失或成员结构异常时抛错，由页面展示失败与重试。
+ */
+export async function getProjectEditDraftApi(
+  projectCode: string,
+): Promise<ProjectEditDraft> {
+  const detail = await getProjectDetailApi(projectCode);
+  return toProjectEditDraft(detail);
+}
+
+/**
+ * 将项目成员列表拆分为标注员集合与按质检层级分组的审核员集合。
+ * 业务规则：ANNOTATOR 按角色收集团队成员；QUALITY 按 qaLevel（对应质检层级 levelOrder）
+ * 分组，key 为层级的字符串形式；qaLevel 缺失的异常质检成员不进入分组。
+ */
+export function toProjectMemberSelection(members: readonly ProjectMember[]): {
+  annotatorUserIds: number[];
+  qualityUserIds: Record<string, number[]>;
+} {
+  const annotatorUserIds: number[] = [];
+  const qualityUserIds: Record<string, number[]> = {};
+  for (const member of members) {
+    if (member.memberRole === "ANNOTATOR") {
+      annotatorUserIds.push(member.userId);
+      continue;
+    }
+    // 层级缺失（null）或非法的质检成员无法归属到任何审核层级，直接跳过。
+    if (
+      member.qaLevel !== null &&
+      Number.isSafeInteger(member.qaLevel) &&
+      member.qaLevel > 0
+    ) {
+      const levelKey = String(member.qaLevel);
+      qualityUserIds[levelKey] = [
+        ...(qualityUserIds[levelKey] ?? []),
+        member.userId,
+      ];
+    }
+  }
+  return { annotatorUserIds, qualityUserIds };
 }
 
 /**
@@ -629,6 +762,77 @@ export async function createProjectApi(
     throw new Error(
       getHttpResponseMessage(response) ||
         i18n.global.t("projectManagement.feedback.createFailed"),
+    );
+}
+
+/** v0.8 编辑项目输入；接口五个参数全部必填，未改动字段由调用方沿用详情原值。 */
+export interface UpdateProjectInput {
+  /** 起止日期 [开始, 截止]，格式 YYYY-MM-DD；API 层拆分为 startTime/deadline。 */
+  dateRange: [string, string];
+  projectDesc: string;
+  annotatorUserIds: number[];
+  /** 质检员分配；key 为质检层级 levelOrder。 */
+  qualityUserIds: Record<string, number[]>;
+}
+
+/** /projects/{projectCode} 编辑请求体（后端 v0.8 契约）；仅 API 层内部使用。 */
+interface UpdateProjectRequestDto {
+  startTime: string;
+  deadline: string;
+  projectDesc: string;
+  annotatorUserIds: number[];
+  qualityUserIds: Record<string, number[]>;
+}
+
+/** 将编辑输入转换为请求体；结构缺失时拒绝而非断言类型。 */
+function toUpdateProjectRequestDto(
+  input: UpdateProjectInput,
+): UpdateProjectRequestDto {
+  const [startTime, deadline] = input.dateRange;
+  // 防御性收窄：五个参数均必填，日期顺序与成员列表结构在 API 层兜底拦截。
+  if (
+    !startTime ||
+    !deadline ||
+    startTime > deadline ||
+    !isValidIdList(input.annotatorUserIds) ||
+    Object.keys(input.qualityUserIds).length === 0 ||
+    Object.values(input.qualityUserIds).some((ids) => !isValidIdList(ids))
+  ) {
+    throw new Error(i18n.global.t("projectManagement.create.invalidForm"));
+  }
+  return {
+    startTime,
+    deadline,
+    projectDesc: input.projectDesc,
+    annotatorUserIds: [...input.annotatorUserIds],
+    qualityUserIds: Object.fromEntries(
+      Object.entries(input.qualityUserIds).map(([levelKey, ids]) => [
+        levelKey,
+        [...ids],
+      ]),
+    ),
+  };
+}
+
+/**
+ * 编辑项目（PUT /projects/{projectCode}）。
+ * 用途：新建页编辑模式点击「确认」后提交可编辑字段（起止时间/描述/团队成员）；
+ *   仅业务码成功时认定保存完成，响应 data 结构暂未约定不做强校验。
+ */
+export async function updateProjectApi(
+  projectCode: string,
+  input: UpdateProjectInput,
+): Promise<void> {
+  const response = await http.put<ApiResponse<unknown>>(
+    `/projects/${encodeURIComponent(projectCode)}`,
+    toUpdateProjectRequestDto(input),
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  if (String(response.data?.code) !== "0")
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.feedback.updateFailed"),
     );
 }
 

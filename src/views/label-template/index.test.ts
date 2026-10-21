@@ -56,11 +56,16 @@ vi.mock("@/components/Table/index.vue", async () => {
           h("div", { role: "table" }, [
             slots.titleTool?.(),
             ...props.dataSource.map((record) =>
-              h(
-                "div",
-                { "data-row": record.id },
+              h("div", { "data-row": record.id }, [
+                props.columns
+                  .find((column) => column.key === "categoryId")
+                  ?.customRender?.({ record } as Parameters<
+                    NonNullable<
+                      DmTableColumn<LabelTemplateRecord>["customRender"]
+                    >
+                  >[0]),
                 slots.bodyCell?.({ column: { key: "actions" }, record }),
-              ),
+              ]),
             ),
           ]);
       },
@@ -154,6 +159,10 @@ describe("标签模板列表类型筛选初始化", () => {
   });
 
   it("类型加载期间不挂载表格，首次列配置直接包含接口候选", async () => {
+    getList.mockResolvedValue({
+      list: [{ ...templateRow(true), categoryId: "", categoryName: "2D图像" }],
+      total: 1,
+    });
     let resolveTypes!: (value: LabelTemplateTypeGroup[]) => void;
     getTypes.mockReturnValue(
       new Promise((resolve) => {
@@ -163,7 +172,10 @@ describe("标签模板列表类型筛选初始化", () => {
     const { host } = await mountPage();
     expect(mountedOptions).not.toHaveBeenCalled();
     expect(host.querySelector('[role="table"]')).toBeNull();
-    resolveTypes(groups);
+    resolveTypes([
+      { ...groups[0]!, types: [{ id: "1", name: "2D图像", description: "" }] },
+      groups[1]!,
+    ]);
     await vi.waitFor(() =>
       expect(mountedOptions).toHaveBeenCalledExactlyOnceWith([
         { text: "图像", value: "image" },
@@ -171,16 +183,23 @@ describe("标签模板列表类型筛选初始化", () => {
       ]),
     );
     expect(host.querySelector('[role="table"]')).not.toBeNull();
+    expect(host.querySelector('[data-row="1"]')?.textContent).toContain("图像");
+    expect(host.querySelector('[data-row="1"]')?.textContent).not.toContain(
+      "2D图像",
+    );
   });
 
   it("类型失败可重试，重新挂载的表格首次配置包含恢复后的候选", async () => {
     const errorToast = vi.spyOn(message, "error");
+    getList.mockResolvedValue({ list: [templateRow(true)], total: 1 });
     getTypes.mockRejectedValueOnce(new Error("类型接口异常"));
     const { host } = await mountPage();
     await vi.waitFor(() =>
       expect(errorToast).toHaveBeenCalledWith("类型接口异常"),
     );
     expect(host.textContent).not.toContain("类型接口异常");
+    expect(host.querySelector('[data-row="1"]')).not.toBeNull();
+    expect(errorToast).toHaveBeenCalledTimes(1);
     expect(mountedOptions).toHaveBeenCalledExactlyOnceWith([]);
     let resolveRetry!: (value: LabelTemplateTypeGroup[]) => void;
     getTypes.mockReturnValueOnce(
