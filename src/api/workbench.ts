@@ -54,6 +54,8 @@ export interface WorkbenchAnnouncement {
   id: string;
   pinned: boolean;
   content: string;
+  /** 发布时间，格式 YYYY-MM-DD，页面只展示日期。 */
+  publishedAt: string;
 }
 
 /**
@@ -65,26 +67,31 @@ const STATIC_WORKBENCH_ANNOUNCEMENTS: WorkbenchAnnouncement[] = [
     id: "notice-spec-updated",
     pinned: true,
     content: "医学影像项目标注规范已更新，请开始任务前及时查看",
+    publishedAt: "2026-09-22",
   },
   {
     id: "notice-quality-deadline",
     pinned: false,
     content: "审核任务请于今日 18:00 前提交，超时样本将退回待领取",
+    publishedAt: "2026-09-21",
   },
   {
     id: "notice-ct-rule",
     pinned: true,
     content: "胸部 CT 项目新增标注说明，请按最新规则处理结节",
+    publishedAt: "2026-09-18",
   },
   {
     id: "notice-samples-ready",
     pinned: false,
     content: "可领取标注样本已补充，请在任务列表中及时领取",
+    publishedAt: "2026-09-16",
   },
   {
     id: "notice-maintenance",
     pinned: false,
     content: "系统将于本周日 02:00–04:00 维护，请提前保存进行中的样本",
+    publishedAt: "2026-09-12",
   },
 ];
 
@@ -98,7 +105,7 @@ function cloneAnnouncements(
 /**
  * 查询工作台公告。
  * 当前不请求后端，固定返回 5 条设计静态数据；接口就绪后只替换本函数实现。
- * 返回 id、是否置顶和正文。
+ * 返回 id、是否置顶、正文和发布时间。
  */
 export function getWorkbenchAnnouncementsApi(): Promise<
   WorkbenchAnnouncement[]
