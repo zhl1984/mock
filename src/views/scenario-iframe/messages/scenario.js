@@ -1,12 +1,6 @@
 import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
-import {
-  saveScenarioAnnotationDraftApi,
-  submitScenarioAnnotationsApi,
-  submitScenarioQualityDataApi,
-  approveScenarioQualityApi,
-  rejectScenarioQualityApi,
-} from "../api";
+import { scenarioIframeApi } from "../api";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
@@ -34,14 +28,8 @@ export class ScenarioMessageClient extends BaseMessageClient {
       ...options.context,
     };
     this.log = options.log ?? true;
-    // 每个实例保留独立入口，调用方可封装请求而不影响其他客户端。
-    this.api = {
-      saveAnnotationDraft: saveScenarioAnnotationDraftApi,
-      submitAnnotations: submitScenarioAnnotationsApi,
-      submitQuality: submitScenarioQualityDataApi,
-      approveQuality: approveScenarioQualityApi,
-      rejectQuality: rejectScenarioQualityApi,
-    };
+    // 暴露完整语义化 API；复制集合以隔离各实例对请求方法的覆写。
+    this.api = { ...scenarioIframeApi };
   }
 
   /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
@@ -80,72 +68,81 @@ export class ScenarioMessageClient extends BaseMessageClient {
     element.remove();
   }
 
-  /** 收集模板已格式化的暂存数据，再原样交给纯 API 入口。 */
-  async saveAnnotationDraft(overrides = {}) {
-    const data = await this.collectData("annotation-draft");
-    return this.api.saveAnnotationDraft({
-      taskId: this.params.taskId,
-      itemId: this.params.itemId,
-      mode: this.params.mode,
-      data,
-      ...overrides,
-    });
+  /** 合并各平台业务 data.frames 后暂存；不校验标注完成状态，异常向外抛出。 */
+  async saveAnnotations(overrides = {}) {
+    try {
+      const data = await this.collectData("annotation-draft");
+      return await this.api.saveAnnotations(
+        overrides.taskId ?? this.params.taskId,
+        overrides.itemId ?? this.params.itemId,
+        { frames: data.flatMap((result) => result.data.frames) },
+      );
+    } catch (error) {
+      // 收集和保存失败均原样抛出，不将失败包装成成功结果。
+      if (this.log) console.error("[Scenario] saveAnnotations failed", error);
+      throw error;
+    }
   }
 
-  /** 收集并等待平台标注校验成功后提交；失败时不会调用 API。 */
+  /** 单次收集并校验标注，保存成功后提交样本；任一步失败均向外抛出。 */
   async submitAnnotations(overrides = {}) {
-    const data = await this.collectData("annotation-submit");
-    // 只有明确的业务失败才阻止提交；通用通信层不要求返回 valid。
-    const invalid = data.find((result) => result.valid === false);
-    if (invalid)
-      throw new Error(
-        invalid.errors?.[0]?.message || "Collection validation failed",
+    try {
+      const data = await this.collectData("annotation-submit");
+      // 校验失败时不写入，暂存流程仍允许保存未完成的标注。
+      const invalid = data.find((result) => result.status === false);
+      if (invalid)
+        throw new Error(invalid.message || "Collection validation failed");
+      const taskId = overrides.taskId ?? this.params.taskId;
+      const itemId = overrides.itemId ?? this.params.itemId;
+      // 回执元数据仅供校验和定位，接口只接收合并后的业务帧。
+      const input = { frames: data.flatMap((result) => result.data.frames) };
+      const saved = await this.api.saveAnnotations(taskId, itemId, input);
+      // 布尔 false 同样表示保存失败，不能继续推进样本状态。
+      if (saved !== true) throw new Error("Save annotations failed");
+      return await this.api.submitSample(taskId, itemId);
+    } catch (error) {
+      // 包含数据格式异常；await 提交请求以确保异步失败也进入此处。
+      if (this.log) console.error("[Scenario] submitAnnotations failed", error);
+      throw error;
+    }
+  }
+
+  /** 全部回执校验通过后依次保存问题，成功返回 true；失败停止且不回滚已保存项。 */
+  async saveQualityIssue(overrides = {}) {
+    try {
+      const data = await this.collectData("quality-submit");
+      // 先检查全部回执，避免已知校验失败时仍写入部分问题。
+      const invalid = data.find((result) => result.status === false);
+      if (invalid)
+        throw new Error(invalid.message || "Collection validation failed");
+      const taskId = overrides.taskId ?? this.params.taskId;
+      // 每项 data 是一条接口可用的问题；顺序等待确保失败后不再写入。
+      for (const result of data) {
+        await this.api.saveQualityIssue(taskId, result.data);
+      }
+      return true;
+    } catch (error) {
+      // 包含收集格式异常和请求失败，交由调用方显示失败状态。
+      if (this.log) console.error("[Scenario] saveQualityIssue failed", error);
+      throw error;
+    }
+  }
+
+  /** 通过或驳回质检，成功返回 true；不隐式收集或保存意见，失败原样抛出。 */
+  async reviewSample(data, overrides = {}) {
+    try {
+      // 通过或驳回参数沿用接口契约，任务与样本支持单次覆盖。
+      await this.api.reviewSample(
+        overrides.taskId ?? this.params.taskId,
+        overrides.itemId ?? this.params.itemId,
+        data,
       );
-    return this.api.submitAnnotations({
-      taskId: this.params.taskId,
-      itemId: this.params.itemId,
-      mode: this.params.mode,
-      data,
-      ...overrides,
-    });
-  }
-
-  /** 收集并等待平台质检校验成功后提交；失败时不会调用 API。 */
-  async submitQuality(overrides = {}) {
-    const data = await this.collectData("quality-submit");
-    // 质检意见提交沿用自身业务校验，不影响自定义用途的原始回执。
-    const invalid = data.find((result) => result.valid === false);
-    if (invalid)
-      throw new Error(
-        invalid.errors?.[0]?.message || "Collection validation failed",
-      );
-    return this.api.submitQuality({
-      taskId: this.params.taskId,
-      itemId: this.params.itemId,
-      mode: this.params.mode,
-      data,
-      ...overrides,
-    });
-  }
-
-  /** 确认质检通过；意见提交由调用方单独完成，不隐式收集。 */
-  async approveQuality(data = {}) {
-    return this.api.approveQuality({
-      taskId: this.params.taskId,
-      itemId: this.params.itemId,
-      mode: this.params.mode,
-      ...data,
-    });
-  }
-
-  /** 确认质检驳回；意见提交由调用方单独完成，不隐式收集。 */
-  async rejectQuality(data = {}) {
-    return this.api.rejectQuality({
-      taskId: this.params.taskId,
-      itemId: this.params.itemId,
-      mode: this.params.mode,
-      ...data,
-    });
+      return true;
+    } catch (error) {
+      // 不把审核失败包装为成功，交由调用方显示并决定是否重试。
+      if (this.log) console.error("[Scenario] reviewSample failed", error);
+      throw error;
+    }
   }
 
   /** 按调用方自定义用途收集，仅汇总握手接受者，每项代表一个独立 iframe。 */
@@ -165,18 +162,18 @@ export class ScenarioMessageClient extends BaseMessageClient {
             { ...options, batch },
           );
           if (response === undefined) return undefined;
-          // 保留业务状态及自定义字段；false、0、空字符串也属于有效回执值。
-          const result =
-            response !== null &&
-            typeof response === "object" &&
-            !Array.isArray(response)
-              ? response
-              : { data: response };
-          return { ...result, iframeId: index, platformType: type };
+          // 保留原参与者序号，过滤未参与者后同类型窗口仍可分别识别。
+          return { ...response, iframeId: index, platformType: type };
         }),
       );
-      if (this.log) console.log("[Scenario] collectData", { purpose, results });
-      return results.filter((item) => item !== undefined);
+      // 日志和调用方使用同一份有效结果，不包含未握手成功的空项。
+      const collectedResults = results.filter((item) => item !== undefined);
+      if (this.log)
+        console.log("[Scenario] collectData", {
+          purpose,
+          results: collectedResults,
+        });
+      return collectedResults;
     } catch (error) {
       // 一处失败后结束本批等待，其他并发收集批次不受影响。
       this.cancelPeerRequests(undefined, batch);

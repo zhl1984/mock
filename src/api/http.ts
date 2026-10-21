@@ -194,11 +194,8 @@ http.interceptors.response.use(
       }
 
       // 历史请求沿用全局 404 跳转；联调中的新接口可显式关闭，避免接口未部署导致连跳。
-      if (
-        httpError.status === 404 &&
-        requestConfig?.redirectOnNotFound !== false
-      ) {
-        redirectToNotFound();
+      if (httpError.status === 404) {
+        if (requestConfig?.redirectOnNotFound === true) redirectToNotFound();
         return Promise.reject(httpError);
       }
 

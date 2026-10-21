@@ -1,5 +1,42 @@
 # 场景标注 iframe 需求
 
+## Demo 开发说明维护
+
+- 右下角开发约定按 2.1 出站通信、2.2 入站自定义消息、2.3 按需收集排列；接收 panel 使用 `props.registerMessageHandler` 注册，并在卸载时调用注销函数。
+- 收集示例和回执说明使用 `{ status, message, data? }`，未握手参与者不进入汇总；汇总额外包含 `iframeId`、`platformType`，业务 API 方法不属于通讯类型。
+- 通讯列表区分 SDK 内置类型和 Demo 布局注册的业务消息；自定义 type 由接收端按来源和类型处理。验收对照当前 SDK 和布局注册表检查说明，不修改 layouts/templates 实现。
+
+## 质检审核
+
+- `reviewSample(input, overrides?)` 统一执行通过或驳回：通过传 `{ reviewResult: "APPROVED" }`，驳回传 `{ reviewResult: "REJECTED", reason, feedbackType }`，类型与底层接口一致。
+- 默认使用 `params.taskId` 和 `params.itemId`，支持单次覆盖，不修改默认上下文；只调用审核接口，不隐式收集或保存问题。
+- 审核接口成功后返回 `true`；通过 `try/catch` 记录并原样抛出异常，不依赖尚未定义的响应业务数据。Demo 展示两种操作，方式二直接展示同一方法源码；layouts/templates 不修改。
+- 验收覆盖两种审核参数、上下文覆盖、成功状态和失败透传。
+
+## 提交标注两阶段流程
+
+### 保存质检问题
+
+- `saveQualityIssue(overrides?)` 收集一次 `quality-submit` 回执，先检查全部 `status`；失败时不保存。
+- 每项回执的 `data` 为一条问题，不转换业务字段，依次调用 `api.saveQualityIssue(taskId, data)`；此处 `taskId` 为当前质检任务 ID，可单次覆盖。
+- 全部成功返回 `true`；无参与者无需写入，也返回 `true`。整个流程通过 `try/catch` 记录并原样抛出异常，失败后不继续保存后续问题；此前已保存的问题不回滚，不代表审核通过或驳回。问题 ID 仅由纯 API 返回，便捷流程不汇总。
+- Demo 展示等价流程，layouts/templates 不修改。验收覆盖校验拦截、顺序保存、失败中断与上下文覆盖。
+
+- `client.submitAnnotations(overrides?)` 面向提交标注场景，仅收集一次 `annotation-submit` 数据，使用回执的 `status` 和 `message` 校验。
+- 暂存和提交均提取各回执的 `data.frames`，按回执顺序合并成 `{ frames }`，只保存一次，不将回执元数据传给接口，不去重或改写帧内容。
+- 提交校验失败不保存、不提交；通过后调用 `api.saveAnnotations(taskId, itemId, input)`，返回 `true` 才调用 `api.submitSample(taskId, itemId)`。
+- Demo 方法二直接展示 SDK 方法的完整 `toString()` 源码（其中 `this` 指客户端实例），避免手写流程漂移；发布压缩构建时展示的也会是压缩后的源码。
+- 两阶段使用相同任务、样本上下文，支持单次覆盖；不修改默认上下文。保存返回 `false` 或任一步异常均视为失败，只有保存和提交均成功才完成。
+- 整个流程使用 `try/catch`，收集数据格式导致的运行时错误及保存、提交异常统一记录并原样抛出，不吞掉错误。
+- Demo 同时展示便捷流程和等价的纯 API 流程；layouts/templates 暂不接入。验收覆盖校验拦截、保存失败中断、顺序执行和提交异常透传。
+
+## 工作台新版 API 组合入口
+
+- `api.ts` 通过 `scenarioIframeApi` 集中提供 `src/api/scenario-iframe.ts` 的任务、标签配置、帧、资源、标注结果、质检记录、问题保存、样本提交、审核和医疗查询接口，并导出对应类型。
+- 本阶段只整理请求入口，不接入布局、模板、消息管理器或 SDK；现有导出及参数输出流程继续保持兼容，不自动发起新请求。
+- 新接口参数、响应、业务码及错误处理遵循 `场景工作台交互接口设计v0.8-1010.md` 和底层 API；不包含其他模块负责的心跳，不在组合层猜测未定义的医疗元数据或审核响应。
+- 验收：可从页面 `api.ts` 获取全部新版接口与类型，类型检查通过，既有页面 API 测试与消息收集测试继续通过。
+
 ## 按需收集协议（取代实时场景状态缓存）
 
 - 场景只负责调度，不解析、缓存 `PLATFORM_STATE_SYNC`；该消息保留供业务 `onMessage` 或平台间中继使用。
