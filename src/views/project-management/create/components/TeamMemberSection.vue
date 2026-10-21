@@ -19,6 +19,11 @@ import {
 const props = defineProps<{
   /** 模块 4 选中的质检方案 id；为空时本模块仅展示选择方案提示。 */
   qualityPlanId?: number;
+  /**
+   * 编辑模式的审核员初始选择：仅方案详情首次加载成功时用于回填各层级勾选，
+   * 此后不再读取（创建流程不传，层级行为与原设计一致）。
+   */
+  initialQualityUserIds?: Record<string, number[]>;
 }>();
 
 const { t } = useI18n();
@@ -41,6 +46,8 @@ const memberLoadFailed = ref(false);
 let disposed = false;
 // 请求序号：仅最新一次详情请求允许回写状态，防止快速切换方案时旧响应覆盖新方案。
 let detailRequestSeq = 0;
+// 编辑初始选择是否已消费：仅在方案详情首次加载成功时回填一次。
+let initialSelectionApplied = false;
 
 // 成员候选加载中：直接映射全局成员 store 的加载阶段。
 const memberLoading = computed(() => memberStore.status === "loading");
@@ -157,9 +164,19 @@ async function loadPlanDetail(planId: number): Promise<void> {
     // 过期响应（期间又切换了方案或组件已卸载）直接丢弃，不回写状态。
     if (disposed || requestSeq !== detailRequestSeq) return;
     planLevels.value = detail.levels;
-    // 初始化完整的层级 key 集合（每层空数组）：页面据此按层级校验必选，无需再读方案详情。
+    // 编辑模式首次加载成功时用调用方下发的初始选择回填；此后沿用当前选择
+    // （重试不丢勾选，切换方案由 watch 先清空），并按方案层级重建完整 key 集合，
+    // 页面据此按层级校验必选，无需再读方案详情。
+    const initialSelection =
+      !initialSelectionApplied && props.initialQualityUserIds;
+    initialSelectionApplied = true;
+    const selectionSource = initialSelection ?? reviewerIdsByLevel.value;
     reviewerIdsByLevel.value = Object.fromEntries(
-      detail.levels.map((level) => [String(level.levelOrder), []]),
+      detail.levels.map((level) => {
+        const levelKey = String(level.levelOrder);
+        // 仅保留方案层级内已有 key 的选择，避免异常数据混入其他层级。
+        return [levelKey, [...(selectionSource[levelKey] ?? [])]];
+      }),
     );
   } catch {
     // 详情加载失败保留空层级，展示错误提示与重试入口。

@@ -54,6 +54,8 @@ export interface WorkbenchAnnouncement {
   id: string;
   pinned: boolean;
   content: string;
+  /** 发布时间，格式 YYYY-MM-DD，页面只展示日期。 */
+  publishedAt: string;
 }
 
 /**
@@ -65,26 +67,31 @@ const STATIC_WORKBENCH_ANNOUNCEMENTS: WorkbenchAnnouncement[] = [
     id: "notice-spec-updated",
     pinned: true,
     content: "医学影像项目标注规范已更新，请开始任务前及时查看",
+    publishedAt: "2026-09-22",
   },
   {
     id: "notice-quality-deadline",
     pinned: false,
-    content: "质检任务请于今日 18:00 前提交，超时样本将退回待领取",
+    content: "审核任务请于今日 18:00 前提交，超时样本将退回待领取",
+    publishedAt: "2026-09-21",
   },
   {
     id: "notice-ct-rule",
     pinned: true,
     content: "胸部 CT 项目新增标注说明，请按最新规则处理结节",
+    publishedAt: "2026-09-18",
   },
   {
     id: "notice-samples-ready",
     pinned: false,
     content: "可领取标注样本已补充，请在任务列表中及时领取",
+    publishedAt: "2026-09-16",
   },
   {
     id: "notice-maintenance",
     pinned: false,
     content: "系统将于本周日 02:00–04:00 维护，请提前保存进行中的样本",
+    publishedAt: "2026-09-12",
   },
 ];
 
@@ -98,7 +105,7 @@ function cloneAnnouncements(
 /**
  * 查询工作台公告。
  * 当前不请求后端，固定返回 5 条设计静态数据；接口就绪后只替换本函数实现。
- * 返回 id、是否置顶和正文。
+ * 返回 id、是否置顶、正文和发布时间。
  */
 export function getWorkbenchAnnouncementsApi(): Promise<
   WorkbenchAnnouncement[]
@@ -106,12 +113,12 @@ export function getWorkbenchAnnouncementsApi(): Promise<
   return Promise.resolve(cloneAnnouncements(STATIC_WORKBENCH_ANNOUNCEMENTS));
 }
 
-/** 待办类型。页面按类型选择行样式和按钮文案。 */
-export type WorkbenchTodoKind = "annotation" | "quality" | "rework";
+/** 待办类型。页面按类型选择按钮文案。 */
+export type WorkbenchTodoKind = "annotation" | "quality";
 
-/** 待标注、待质检。deadline 使用 YYYY-MM-DD，进度用原始计数。 */
-export interface WorkbenchTodoProgress {
-  kind: "annotation" | "quality";
+/** 待标注、待审核。deadline 使用 YYYY-MM-DD，进度用原始计数。 */
+export interface WorkbenchTodo {
+  kind: WorkbenchTodoKind;
   id: string;
   title: string;
   projectName: string;
@@ -120,55 +127,15 @@ export interface WorkbenchTodoProgress {
   total: number;
 }
 
-/** 待返修。returnedAgo 是已经写好的相对时间，静态阶段不再换算。 */
-export interface WorkbenchTodoRework {
-  kind: "rework";
-  id: string;
-  title: string;
-  projectName: string;
-  sampleCode: string;
-  returnedBy: string;
-  returnedAgo: string;
-}
-
-export type WorkbenchTodo = WorkbenchTodoProgress | WorkbenchTodoRework;
-
 /**
  * 设计分支静态待办。
- * 待返修排在最前，全部页签直接沿用这个顺序。
+ * 只保留待标注和待审核，全部页签直接沿用这个顺序。
  */
 const STATIC_WORKBENCH_TODOS: WorkbenchTodo[] = [
   {
-    kind: "rework",
-    id: "todo-rework-image",
-    title: "影像目标检测任务",
-    projectName: "医学影像项目",
-    sampleCode: "IMG-20260924-0018",
-    returnedBy: "张莉",
-    returnedAgo: "12 分钟前",
-  },
-  {
-    kind: "rework",
-    id: "todo-rework-road",
-    title: "道路点云标注任务",
-    projectName: "城市点云项目",
-    sampleCode: "PC-20260924-0086",
-    returnedBy: "李明",
-    returnedAgo: "38 分钟前",
-  },
-  {
-    kind: "rework",
-    id: "todo-rework-dialog",
-    title: "多轮对话标注任务",
-    projectName: "客服文本项目",
-    sampleCode: "TXT-20260924-0126",
-    returnedBy: "王芳",
-    returnedAgo: "1 小时前",
-  },
-  {
     kind: "quality",
     id: "todo-quality-image",
-    title: "医学影像质检任务 · 第 02 批",
+    title: "医学影像审核任务 · 第 02 批",
     projectName: "医学影像项目",
     deadline: "2026-10-20",
     completed: 36,
@@ -211,7 +178,7 @@ function cloneTodos(items: WorkbenchTodo[]): WorkbenchTodo[] {
 /**
  * 查询我的待办。
  * 当前不请求后端，固定返回设计静态数据；接口就绪后只替换本函数实现。
- * 返回类型、标题、项目，以及进度或退回信息。
+ * 返回类型、标题、项目和完成进度。
  */
 export function getWorkbenchTodosApi(): Promise<WorkbenchTodo[]> {
   return Promise.resolve(cloneTodos(STATIC_WORKBENCH_TODOS));
@@ -248,7 +215,7 @@ export interface WorkbenchClaimProject {
 
 /**
  * 设计分支静态可领取项目。
- * 前 4 条只有标注任务，后 4 条只有质检任务。
+ * 前 4 条只有标注任务，后 4 条只有审核任务。
  */
 const STATIC_WORKBENCH_CLAIM_PROJECTS: WorkbenchClaimProject[] = [
   {
@@ -289,7 +256,7 @@ const STATIC_WORKBENCH_CLAIM_PROJECTS: WorkbenchClaimProject[] = [
   },
   {
     id: "PJ202609260011",
-    name: "胸部 CT 质检项目",
+    name: "胸部 CT 审核项目",
     modality: "image",
     deadline: "2026-10-12",
     progress: 52,
@@ -298,7 +265,7 @@ const STATIC_WORKBENCH_CLAIM_PROJECTS: WorkbenchClaimProject[] = [
   },
   {
     id: "PJ202609260018",
-    name: "道路点云质检项目",
+    name: "道路点云审核项目",
     modality: "pointCloud",
     deadline: "2026-10-19",
     progress: 41,
@@ -307,7 +274,7 @@ const STATIC_WORKBENCH_CLAIM_PROJECTS: WorkbenchClaimProject[] = [
   },
   {
     id: "PJ202609270004",
-    name: "客服对话质检项目",
+    name: "客服对话审核项目",
     modality: "text",
     deadline: "2026-10-22",
     progress: 22,
@@ -316,7 +283,7 @@ const STATIC_WORKBENCH_CLAIM_PROJECTS: WorkbenchClaimProject[] = [
   },
   {
     id: "PJ202609280015",
-    name: "产线视频质检项目",
+    name: "产线视频审核项目",
     modality: "video",
     deadline: "2026-10-28",
     progress: 18,
@@ -338,7 +305,7 @@ function cloneClaimProjects(
 
 /**
  * 查询可领取项目。
- * 当前不请求后端，固定返回 4 条标注项目和 4 条质检项目。
+ * 当前不请求后端，固定返回 4 条标注项目和 4 条审核项目。
  * 返回项目标识、名称、数据类型、截止日期、进度和分类数量。
  */
 export function getWorkbenchClaimableProjectsApi(): Promise<

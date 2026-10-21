@@ -7,8 +7,10 @@ const { t } = useI18n();
 const qualityPlanStore = useQualityPlanStore();
 
 // 选中方案 id 由页面持有（v-model:schemeId）：模块 5 据此加载方案详情渲染审核层级。
+// 编辑模式：质检方案创建后不可修改，模块禁用回显（方案 id 仍下发模块 5 渲染层级）。
 defineProps<{
   schemeId?: number;
+  disabled?: boolean;
 }>();
 
 // 选择变化上抛页面统一分发，本模块不再自存一份，避免两处状态漂移。
@@ -82,6 +84,7 @@ onBeforeUnmount(() => {
           size="middle"
           :options="options"
           :loading="isLoading"
+          :disabled="disabled"
           show-search
           option-filter-prop="label"
           :placeholder="t('projectManagement.create.placeholders.qualityPlan')"

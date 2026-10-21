@@ -368,11 +368,11 @@ function handleViewProject(record: ProjectListItem) {
   });
 }
 
-/** 进入 v0.8 新版项目详情总览二级页；面包屑由详情页自行设置。 */
-function handleViewProjectOverview(record: ProjectListItem) {
+/** 进入新建页编辑模式（query 携带项目编码，复用六模块表单）；面包屑由该页自行设置。 */
+function handleEditProject(record: ProjectListItem) {
   void router.push({
-    name: "project-detail-v2",
-    params: { id: record.projectCode },
+    name: "project-create",
+    query: { projectCode: record.projectCode },
   });
 }
 
@@ -498,8 +498,8 @@ watch(isCreating, (creating, wasCreating) => {
                 <a-button
                   type="link"
                   size="small"
-                  @click="handleViewProjectOverview(record)"
-                  >{{ t("projectManagement.actions.detail") }}
+                  @click="handleEditProject(record)"
+                  >{{ t("projectManagement.actions.edit") }}
                 </a-button>
                 <a-button
                   type="link"

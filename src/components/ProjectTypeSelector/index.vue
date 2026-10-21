@@ -87,6 +87,8 @@ const props = defineProps<{
   multiple?: boolean;
   /** 当前选中的卡片 id（单选）或 id 集合（多选）；选中卡片以主题蓝底高亮回显。 */
   modelValue?: number | number[];
+  /** 禁用态：卡片不可点击、悬浮不触发选中配色，选中卡片保持高亮回显（编辑回显场景）。 */
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -191,17 +193,10 @@ const categoryPanes = computed(() =>
   })),
 );
 
-// TODO(temp): 临时调试打印，确认接口数据结构后删除。
-watch(
-  categoryPanes,
-  (value) => {
-    console.log("[ProjectTypeSelector] effectiveCategories =", value);
-  },
-  { immediate: true },
-);
-
 /** 点击卡片输出选中值：多选切换该卡片选中态并输出新集合，单选直接输出该卡片 id。 */
 function handleSelect(optionId: number): void {
+  // 禁用态不输出选中值（编辑模式仅回显，不允许改选）。
+  if (props.disabled) return;
   if (!props.multiple) {
     emit("update:modelValue", optionId);
     return;
@@ -231,7 +226,10 @@ function handleSelect(optionId: number): void {
               v-for="option in pane.options"
               :key="option.id"
               class="pts-card"
-              :class="{ 'pts-card--selected': option.selected }"
+              :class="{
+                'pts-card--selected': option.selected,
+                'pts-card--disabled': disabled,
+              }"
               @click="handleSelect(option.id)"
             >
               <div class="pts-card-head">
@@ -303,20 +301,25 @@ function handleSelect(optionId: number): void {
     box-shadow 0.18s ease;
 }
 
-/* 悬浮与选中态一致：主题蓝底、标题与描述转白（明暗主题各自取色）。 */
-.pts-card:hover,
+/* 悬浮与选中态一致：主题蓝底、标题与描述转白（明暗主题各自取色）；禁用态不触发悬浮配色。 */
+.pts-card:not(.pts-card--disabled):hover,
 .pts-card--selected {
   background: var(--dm-primary);
 }
 
-.pts-card:hover .pts-card-title,
+.pts-card:not(.pts-card--disabled):hover .pts-card-title,
 .pts-card--selected .pts-card-title {
   color: #fff;
 }
 
-.pts-card:hover .pts-card-desc,
+.pts-card:not(.pts-card--disabled):hover .pts-card-desc,
 .pts-card--selected .pts-card-desc {
   color: rgba(255, 255, 255, 0.82);
+}
+
+/* 禁用态（编辑模式回显）：指针不可用，选中卡片保持高亮、未选中卡片保持常态。 */
+.pts-card--disabled {
+  cursor: not-allowed;
 }
 
 .pts-card-head {
