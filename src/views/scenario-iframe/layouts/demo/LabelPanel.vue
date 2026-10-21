@@ -39,9 +39,9 @@ import { SCENARIO_TEMPLATE_COMPONENTS } from "./templates";
 import { createDemoLabels, createDemoObjects } from "./mock";
 import { createObjectName, createObjectUuid } from "../../utils";
 import type {
-  ScenarioLabel,
-  ScenarioTaskLabelAttribute,
-} from "@/views/scenario-iframe/api";
+  DemoLabel,
+  DemoLabelAttribute,
+} from "@/views/scenario-iframe/layouts/demo/types";
 import type {
   ScenarioAnnotation,
   ScenarioCollectError,
@@ -71,7 +71,7 @@ const emit = defineEmits<{
     event: "property-sync",
     payload: {
       objectId: string | number | null;
-      attributes: ScenarioTaskLabelAttribute[];
+      attributes: DemoLabelAttribute[];
       values: Record<string, unknown> | null;
       showErrors: boolean;
     },
@@ -94,7 +94,7 @@ const route = useRoute();
 const taskId = computed(() => getRouteParam(route.params.taskId));
 const itemId = computed(() => getRouteParam(route.params.itemId));
 const labels = ref<ScenarioLabelPanelLabel[]>([]);
-const labelConfigs = ref<ScenarioLabel[]>([]);
+const labelConfigs = ref<DemoLabel[]>([]);
 /** 未收到标注信息时使用空列表；业务处理仍可读取完整 annotationInfo。 */
 const annotations = computed<ScenarioAnnotation[]>(
   () => props.annotationInfo?.annotations ?? [],
@@ -131,7 +131,11 @@ async function collectAnnotations(request: { purpose: string }) {
       }
     }
   }
-  return { valid: errors.length === 0, data: { ...state.value }, errors };
+  return {
+    status: errors.length === 0,
+    message: errors[0]?.message ?? "",
+    data: { ...state.value },
+  };
 }
 
 // 只登记本面板负责的用途，质检用途由质检业务自行登记。
@@ -144,7 +148,7 @@ onBeforeUnmount(() =>
 );
 
 /** 获取当前标签的属性配置，供属性模板转换为动态表单 schema。 */
-const activeLabelAttributes = computed<ScenarioTaskLabelAttribute[]>(() => {
+const activeLabelAttributes = computed<DemoLabelAttribute[]>(() => {
   const active = state.value.labelId;
   return (
     labelConfigs.value.find((item) => item.labelId === active)?.attributes ?? []

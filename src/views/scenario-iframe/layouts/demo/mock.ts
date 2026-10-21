@@ -1,4 +1,4 @@
-import type { ScenarioLabel } from "../../api";
+import type { DemoLabel } from "@/views/scenario-iframe/layouts/demo/types";
 import type { ScenarioLabelPanelObject } from "../../type";
 
 /** 固定历史，一条标注级、一条样本级；不依赖后端数据。 */
@@ -18,7 +18,7 @@ export const DEMO_QUALITY_HISTORY = [
 ];
 
 /** 返回独立配置，避免编辑污染后续加载。 */
-export function createDemoLabels(): ScenarioLabel[] {
+export function createDemoLabels(): DemoLabel[] {
   return [
     {
       labelId: 1,

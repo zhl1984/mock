@@ -21,7 +21,7 @@ export type * from "@/api/scenario-iframe";
  * 仅定义入口，不触发请求；现有面板及 SDK 在后续接入时显式选择新版方法。
  */
 export const scenarioIframeApi = {
-  getTask: getScenarioIframeTaskApi,
+  getTaskInfo: getScenarioIframeTaskApi,
   getLabelConfig: getScenarioIframeLabelConfigApi,
   getFrames: getScenarioIframeFramesApi,
   queryResources: queryScenarioIframeResourcesApi,

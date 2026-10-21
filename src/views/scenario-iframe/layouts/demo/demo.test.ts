@@ -89,15 +89,17 @@ describe("Demo mock quality workflow", () => {
     app.mount(element);
     try {
       expect(handler?.({ purpose: "quality-submit" })).toEqual({
-        valid: false,
-        errors: [{ field: "opinion", message: "请输入审核意见" }],
+        status: false,
+        message: "请输入审核意见",
+        data: undefined,
       });
       const textarea = element.querySelector("textarea")!;
       textarea.value = "检查通过";
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
       await nextTick();
       expect(handler?.({ purpose: "quality-submit" })).toEqual({
-        valid: true,
+        status: true,
+        message: "",
         data: { annotationId: "demo-annotation-1", opinion: "检查通过" },
       });
     } finally {

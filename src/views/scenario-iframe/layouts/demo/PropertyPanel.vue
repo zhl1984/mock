@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import PropertyForm from "./templates/PropertyForm.vue";
-import type { ScenarioTaskLabelAttribute } from "../../api";
+import type { DemoLabelAttribute } from "@/views/scenario-iframe/layouts/demo/types";
 import type { ScenarioRegisterMessageHandler } from "../../type";
 
 const props = defineProps<{
@@ -25,12 +25,12 @@ const emit = defineEmits<{
     payload: { objectId: string | number; values: Record<string, unknown> },
   ): void;
 }>();
-const attributes = ref<ScenarioTaskLabelAttribute[]>([]);
+const attributes = ref<DemoLabelAttribute[]>([]);
 const values = ref<Record<string, unknown> | null>(null);
 const objectId = ref<string | number | null>(null);
 const form = ref<{
   validateValues: (
-    attributes: ScenarioTaskLabelAttribute[],
+    attributes: DemoLabelAttribute[],
     values: Record<string, unknown>,
     showErrors: boolean,
   ) => unknown;
@@ -43,7 +43,7 @@ const unregister = props.registerMessageHandler?.((message) => {
   const payload = message.payload as
     | {
         objectId: string | number | null;
-        attributes: ScenarioTaskLabelAttribute[];
+        attributes: DemoLabelAttribute[];
         values: Record<string, unknown> | null;
         showErrors?: boolean;
       }
