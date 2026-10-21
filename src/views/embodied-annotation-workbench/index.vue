@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import {
   CheckCircleFilled,
   CheckOutlined,
@@ -8,255 +9,426 @@ import {
   RedoOutlined,
   LeftOutlined,
   RightOutlined,
+  QuestionCircleOutlined,
+  SkinOutlined,
+  BorderOutlined,
 } from "@ant-design/icons-vue";
-import TaskPanel from "./components/TaskPanel.vue";
+import WorkbenchSidebar from "./components/WorkbenchSidebar.vue";
 import EpisodePlayer from "./components/EpisodePlayer.vue";
 import ActionTimeline from "./components/ActionTimeline.vue";
-import AnnotationPanel from "./components/AnnotationPanel.vue";
-import QualityPanel from "./components/QualityPanel.vue";
+import WorkbenchInspector from "./components/WorkbenchInspector.vue";
 import { useWorkbench } from "./useWorkbench";
 
 const {
   t,
+  prefix,
   draft,
   snapshot,
   dirty,
   locked,
   canUndo,
   canRedo,
-  issues,
   saveState,
   episode,
+  template,
   currentAction,
-  currentTargets,
   currentTarget,
+  currentTargets,
+  targetColors,
   currentMs,
-  leftCollapsed,
-  rightCollapsed,
-  activeTab,
-  qualityDrawer,
-  showGuide,
-  loadError,
-  guideKeys,
+  actionId,
+  targetId,
+  tab,
+  view,
+  unit,
+  checked,
+  issues,
+  warningCount,
+  linkedObjects,
+  frameCount,
+  saveCaption,
+  sourceCaption,
   atStart,
   atEnd,
-  progress,
-  gridStyle,
-  saveCaption,
-  saveClass,
+  loading,
+  loadError,
+  templateError,
+  showGuide,
+  showShortcuts,
+  preview,
+  objectDialog,
+  drawing,
+  labels,
+  availableObjects,
   handleLoad,
+  handleTemplateLoad,
   handleSeek,
   handleSelect,
+  handleTab,
   handleUpdate,
-  handleTimelineUpdate,
+  handleEpisodeUpdate,
   handleAdd,
-  handleCopy,
+  handleTimelineUpdate,
+  handleBoundary,
+  handleSplit,
   handleDelete,
+  handleLocate,
+  handleConfirm,
   handleSave,
+  handleRestore,
+  handleCheck,
   handleSubmit,
   handleSample,
-  handleTargetUpdate,
-  handleTargetAdd,
-  handleEventAdd,
-  handleEventUpdate,
-  handleEventRemove,
-  handleLocate,
-  handleResolve,
-  handleTab,
-  handleTargetTab,
+  handleTheme,
+  handleBack,
+  handleUnit,
   handleTargetSelect,
-  handleLeftToggle,
-  handleRightToggle,
-  handleGuide,
-  handleQuality,
+  handleObjectAdd,
+  handleNewObject,
+  handleAssociate,
+  handleUnlink,
+  handleDrawTarget,
+  handleCancelDraw,
+  handleDraw,
+  handleTargetUpdate,
+  handleCategory,
+  handleAttribute,
+  handleInvalidDraft,
 } = useWorkbench();
+const player = ref<InstanceType<typeof EpisodePlayer> | null>(null);
+/** 右侧循环入口通过播放器公开方法复用真实视频播放能力。 */
+function handleLoop(): void {
+  player.value?.loop();
+}
+/** 模态关闭仅改变显示状态，不提交或删除任何标注。 */
+function handleObjectClose(): void {
+  objectDialog.value = false;
+}
 </script>
 
 <template>
-  <main
-    class="embodied-annotation-workbench font-base flex flex-column gap-12 pd-12"
-    :style="gridStyle"
-  >
+  <main class="embodied-annotation-workbench font-base flex-column">
     <template v-if="episode && !loadError">
-      <header class="ew-toolbar items-center gap-12 pd-x-12">
-        <div class="ew-meta items-center gap-8 flex-1">
+      <header class="ew-toolbar items-center gap-8 pd-x-16">
+        <div class="ew-episode flex-1">
           <strong>{{ episode.id }}</strong
-          ><span class="ew-completion"
-            >{{ t("embodiedWorkbench.completion") }}
-            <b>{{ progress.completed }} / {{ progress.total }}</b></span
-          >
+          ><small class="font-xs">{{ sourceCaption }}</small>
         </div>
-        <div class="ew-tools items-center gap-8">
-          <span :class="saveClass" class="font-xs"
-            ><CheckCircleFilled
-              v-if="!dirty && snapshot?.savedAt"
-            /><SyncOutlined v-else :spin="saveState === 'saving'" />
-            {{ saveCaption }}</span
-          ><a-tooltip :title="t('embodiedWorkbench.previous')">
-            <a-button
-              :disabled="atStart"
-              :aria-label="t('embodiedWorkbench.previous')"
-              @click="handleSample(-1)"
-            >
-              <template #icon><LeftOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="t('embodiedWorkbench.next')">
-            <a-button
-              :disabled="atEnd"
-              :aria-label="t('embodiedWorkbench.next')"
-              @click="handleSample(1)"
-            >
-              <template #icon><RightOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="t('embodiedWorkbench.undo')">
-            <a-button
-              :disabled="!canUndo"
-              :aria-label="t('embodiedWorkbench.undo')"
-              @click="draft.undo"
-            >
-              <template #icon><UndoOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="t('embodiedWorkbench.redo')">
-            <a-button
-              :disabled="!canRedo"
-              :aria-label="t('embodiedWorkbench.redo')"
-              @click="draft.redo"
-            >
-              <template #icon><RedoOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="t('embodiedWorkbench.draft')">
-            <a-button
-              :disabled="locked"
-              :aria-label="t('embodiedWorkbench.draft')"
-              @click="handleSave"
-            >
-              <template #icon><SaveOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <a-tooltip
-            :title="
+        <span
+          :class="[
+            'ew-save font-xs items-center gap-4',
+            { 'ew-save--saved': !dirty && snapshot?.savedAt },
+          ]"
+          aria-live="polite"
+          ><CheckCircleFilled v-if="!dirty && snapshot?.savedAt" /><SyncOutlined
+            v-else-if="saveState === 'saving'"
+            spin
+          />{{ saveCaption }}</span
+        >
+        <a-tooltip :title="t('embodiedWorkbench.previous')"
+          ><a-button
+            :disabled="atStart || loading"
+            :aria-label="t('embodiedWorkbench.previous')"
+            @click="handleSample(-1)"
+            ><template #icon><LeftOutlined /></template></a-button
+        ></a-tooltip>
+        <a-tooltip :title="t('embodiedWorkbench.next')"
+          ><a-button
+            :disabled="atEnd || loading"
+            :aria-label="t('embodiedWorkbench.next')"
+            @click="handleSample(1)"
+            ><template #icon><RightOutlined /></template></a-button
+        ></a-tooltip>
+        <a-button
+          :disabled="locked || !snapshot?.savedAt"
+          @click="handleRestore"
+          >{{ t(prefix + "restoreSaved") }}</a-button
+        >
+        <a-tooltip :title="t('embodiedWorkbench.undo')"
+          ><a-button
+            :disabled="!canUndo"
+            :aria-label="t('embodiedWorkbench.undo')"
+            @click="draft.undo"
+            ><template #icon><UndoOutlined /></template></a-button
+        ></a-tooltip>
+        <a-tooltip :title="t('embodiedWorkbench.redo')"
+          ><a-button
+            :disabled="!canRedo"
+            :aria-label="t('embodiedWorkbench.redo')"
+            @click="draft.redo"
+            ><template #icon><RedoOutlined /></template></a-button
+        ></a-tooltip>
+        <a-tooltip :title="t('embodiedWorkbench.draft')"
+          ><a-button
+            :disabled="locked || saveState === 'saving'"
+            :loading="saveState === 'saving'"
+            :aria-label="t('embodiedWorkbench.draft')"
+            @click="handleSave"
+            ><template #icon><SaveOutlined /></template></a-button
+        ></a-tooltip>
+        <a-tooltip
+          :title="
+            t(
+              locked
+                ? 'embodiedWorkbench.submitted'
+                : 'embodiedWorkbench.submit',
+            )
+          "
+          ><a-button
+            type="primary"
+            :disabled="locked || !template"
+            :aria-label="
               t(
                 locked
                   ? 'embodiedWorkbench.submitted'
                   : 'embodiedWorkbench.submit',
               )
             "
-          >
-            <a-button
-              type="primary"
-              :disabled="locked"
-              :aria-label="
-                t(
-                  locked
-                    ? 'embodiedWorkbench.submitted'
-                    : 'embodiedWorkbench.submit',
-                )
-              "
-              @click="handleSubmit"
-            >
-              <template #icon><CheckOutlined /></template>
-            </a-button>
-          </a-tooltip>
+            @click="handleCheck"
+            ><template #icon><CheckOutlined /></template></a-button
+        ></a-tooltip>
+        <div class="ew-settings items-center gap-8 pd-l-12 m-l-4">
+          <a-button type="link" @click="showShortcuts = true"
+            >{{ t(prefix + "shortcuts") }} <QuestionCircleOutlined /></a-button
+          ><a-tooltip :title="t(prefix + 'theme')"
+            ><a-button
+              type="text"
+              :aria-label="t(prefix + 'theme')"
+              @click="handleTheme"
+              ><template #icon><SkinOutlined /></template></a-button
+          ></a-tooltip>
         </div>
       </header>
-      <div class="ew-workspace">
-        <TaskPanel
+      <div class="ew-workspace pd-12">
+        <WorkbenchSidebar
           :episode="episode"
-          :action-id="currentAction?.id"
-          :collapsed="leftCollapsed"
+          :action-id="actionId"
+          :target-id="targetId"
+          :tab="tab"
+          :checked="checked"
           :locked="locked"
-          @toggle="handleLeftToggle"
+          :issues="issues"
+          :colors="targetColors"
+          @tab="handleTab"
           @select="handleSelect"
-          @add="handleAdd"
-          @guide="handleGuide"
+          @target="handleTargetSelect"
+          @add="handleAdd()"
+          @add-after="handleAdd"
+          @add-object="handleObjectAdd"
+          @guide="showGuide = true"
+          @locate="handleLocate"
+          @recheck="handleCheck"
+          @preview="handleCheck"
         />
-        <section class="ew-center flex flex-column gap-12">
+        <section class="ew-center flex-column gap-12">
           <EpisodePlayer
+            ref="player"
             :episode-id="episode.id"
             :duration-ms="episode.durationMs"
             :fps="episode.fps"
             :current-ms="currentMs"
             :action="currentAction"
-            :target="currentTarget"
+            :targets="currentTargets"
+            :target-colors="targetColors"
+            :active-target-id="targetId"
+            :drawing="drawing"
             :locked="locked"
             @seek="handleSeek"
-            @target="handleTargetTab"
+            @target="handleTargetSelect"
+            @add-object="handleObjectAdd"
+            @draw="handleDraw"
+            @cancel-draw="handleCancelDraw"
             @boundary="handleUpdate"
-          /><ActionTimeline
+          />
+          <ActionTimeline
             :actions="episode.actions"
-            :action-id="currentAction?.id"
+            :targets="currentTargets"
+            :action-id="actionId"
             :current-ms="currentMs"
             :duration-ms="episode.durationMs"
             :fps="episode.fps"
             :locked="locked"
+            :unit="unit"
             @select="handleSelect"
             @seek="handleSeek"
+            @unit="handleUnit"
+            @add="handleAdd()"
+            @split="handleSplit"
+            @boundary="handleBoundary"
+            @target="handleTargetSelect"
             @update="handleTimelineUpdate"
-            @copy="handleCopy"
             @remove="handleDelete"
           />
         </section>
-        <AnnotationPanel
+        <aside v-if="templateError" class="ew-template-error pd-20">
+          <h2 class="font-md">{{ t(prefix + "templateFailed") }}</h2>
+          <a-alert
+            class="m-y-16"
+            type="error"
+            :message="templateError"
+            show-icon
+          /><a-button @click="handleTemplateLoad">{{
+            t(prefix + "retry")
+          }}</a-button>
+        </aside>
+        <WorkbenchInspector
+          v-else
+          :episode="episode"
           :action="currentAction"
-          :targets="currentTargets"
-          :target-id="currentTarget?.id"
+          :target="currentTarget"
+          :template="template"
+          :view="view"
+          :unit="unit"
           :current-ms="currentMs"
-          :fps="episode.fps"
-          :duration-ms="episode.durationMs"
-          :issues="issues"
-          :active-tab="activeTab"
-          :collapsed="rightCollapsed"
           :locked="locked"
-          @toggle="handleRightToggle"
-          @tab="handleTab"
-          @update="handleUpdate"
-          @target-select="handleTargetSelect"
-          @target-update="handleTargetUpdate"
-          @target-add="handleTargetAdd"
-          @event-add="handleEventAdd"
-          @event-update="handleEventUpdate"
-          @event-remove="handleEventRemove"
+          :issues="issues"
+          @action="handleUpdate"
+          @episode="handleEpisodeUpdate"
+          @target="handleTargetUpdate"
+          @attribute="handleAttribute"
+          @invalid-draft="handleInvalidDraft"
+          @category="handleCategory"
+          @add-object="handleObjectAdd"
+          @select-target="handleTargetSelect"
+          @unlink-target="handleUnlink"
+          @draw-target="handleDrawTarget"
+          @back="handleBack"
+          @confirm="handleConfirm"
+          @remove="handleDelete"
+          @boundary="handleBoundary"
           @seek="handleSeek"
-          @locate="handleLocate"
-          @resolve="handleResolve"
-          @quality="handleQuality"
+          @loop="handleLoop"
+          @focusout="draft.endGroup"
         />
       </div>
     </template>
     <a-result
-      v-else
+      v-else-if="loadError"
       status="error"
       :title="t('embodiedWorkbench.loadFailed')"
-      :sub-title="draft.error.value || t('embodiedWorkbench.invalidContext')"
+      :sub-title="loadError"
       ><template #extra
         ><a-button type="primary" @click="handleLoad">{{
-          t("embodiedWorkbench.retry")
+          t(prefix + "retry")
         }}</a-button></template
       ></a-result
     >
-    <a-drawer
-      v-model:open="qualityDrawer"
-      :title="t('embodiedWorkbench.qualityTab')"
-      :width="460"
-      ><QualityPanel
-        :issues="issues"
-        :locked="locked"
-        drawer
-        @seek="handleLocate"
-        @resolve="handleResolve"
-    /></a-drawer>
+    <a-spin v-else class="ew-loading" size="large" />
+
+    <a-modal
+      v-model:open="objectDialog"
+      :title="t(prefix + 'objectDialog', { code: currentAction?.code })"
+      :width="680"
+      :footer="null"
+      class="ew-object-modal"
+      centered
+    >
+      <div class="ew-modal-content">
+        <div class="flex-between gap-12">
+          <h3 class="font-md">{{ t(prefix + "newObject") }}</h3>
+          <span class="font-xs ew-muted">{{
+            t(prefix + "templateName", { name: template?.name })
+          }}</span>
+        </div>
+        <p class="ew-muted m-t-8">{{ t(prefix + "drawHint") }}</p>
+        <div class="ew-label-options m-y-16">
+          <button
+            v-for="label in labels"
+            :key="label.id"
+            class="ew-label-option pd-12"
+            :disabled="locked"
+            @click="handleNewObject(label.id)"
+          >
+            <strong class="items-center gap-8"
+              ><BorderOutlined :style="{ color: label.color }" />{{
+                label.displayName
+              }}</strong
+            ><small class="ew-muted font-xs">{{
+              t(prefix + "rectangleProperties", {
+                count: label.attributes.length,
+              })
+            }}</small>
+          </button>
+        </div>
+        <h3 class="font-md">{{ t(prefix + "existingObject") }}</h3>
+        <p class="ew-muted font-xs m-t-8 m-b-12">
+          {{ t(prefix + "existingHint") }}
+        </p>
+        <button
+          v-for="target in availableObjects"
+          :key="target.id"
+          class="ew-existing-object flex-between pd-12 m-b-8"
+          :disabled="locked || target.linked"
+          @click="handleAssociate(target.id)"
+        >
+          <span
+            ><strong>{{ target.name }} · {{ target.trackId }}</strong
+            ><small class="font-xs ew-muted">{{ target.category }}</small></span
+          ><span v-if="target.linked" class="font-xs ew-muted">{{
+            t(prefix + "linked")
+          }}</span>
+        </button>
+        <p v-if="!availableObjects.length" class="ew-muted font-xs">
+          {{ t(prefix + "noExisting") }}
+        </p>
+      </div>
+      <div class="ew-modal-footer justify-end pd-16">
+        <a-button @click="handleObjectClose">{{
+          t("embodiedWorkbench.cancel")
+        }}</a-button>
+      </div>
+    </a-modal>
+    <a-modal
+      v-model:open="preview"
+      :title="t(prefix + 'previewTitle')"
+      :width="640"
+      :confirm-loading="saveState === 'saving'"
+      :ok-text="t(prefix + 'confirmSubmit')"
+      :cancel-text="t('embodiedWorkbench.cancel')"
+      centered
+      @ok="handleSubmit"
+    >
+      <p>{{ t(prefix + "previewHint") }}</p>
+      <a-alert
+        v-if="warningCount"
+        class="m-y-16"
+        type="warning"
+        :message="t(prefix + 'previewWarnings', { count: warningCount })"
+        show-icon
+      />
+      <p class="m-t-16">{{ episode?.taskDescription }}</p>
+      <div class="ew-preview-counts m-y-16">
+        <span>{{
+          t(prefix + "segmentCount", { count: episode?.actions.length })
+        }}</span
+        ><span>{{
+          t(prefix + "targetCount", { count: linkedObjects.length })
+        }}</span
+        ><span>{{ t(prefix + "frameCount", { count: frameCount }) }}</span
+        ><span>{{ t(prefix + "taskSemantics") }}</span>
+      </div>
+    </a-modal>
     <a-modal
       v-model:open="showGuide"
-      :title="t('embodiedWorkbench.guideTitle')"
-      :cancel-text="t('embodiedWorkbench.cancel')"
-      :ok-text="t('embodiedWorkbench.understood')"
-      @ok="showGuide = false"
-      ><p v-for="key in guideKeys" :key="key" class="m-y-12">
-        {{ t(`embodiedWorkbench.${key}`) }}
+      :title="t(prefix + 'guideTitle')"
+      :footer="null"
+      centered
+      ><p class="m-b-16">{{ episode?.taskDescription }}</p>
+      <p class="ew-guide-copy">{{ t(prefix + "guideContent") }}</p></a-modal
+    >
+    <a-modal
+      v-model:open="showShortcuts"
+      :title="t(prefix + 'shortcutTitle')"
+      :footer="null"
+      centered
+      ><ul class="ew-shortcut-list">
+        <li>{{ t(prefix + "shortcutPlayback") }}</li>
+        <li>{{ t(prefix + "shortcutBoundary") }}</li>
+        <li>{{ t(prefix + "shortcutDrawing") }}</li>
+        <li>{{ t(prefix + "shortcutHistory") }}</li>
+      </ul>
+      <p class="ew-muted font-xs m-t-16">
+        {{ t(prefix + "shortcutHint") }}
       </p></a-modal
     >
   </main>
@@ -264,47 +436,52 @@ const {
 
 <style scoped>
 .embodied-annotation-workbench {
-  width: 100%;
   height: 100vh;
-  height: 100dvh;
-  min-width: 760px;
-  overflow: hidden;
-  color: var(--dm-text);
+  min-height: 680px;
+  width: 100%;
+  overflow: auto;
   background: var(--dm-bg-layout);
+  color: var(--dm-text);
 }
 .ew-toolbar {
-  flex: 0 0 auto;
-  min-height: 50px;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
+  flex-shrink: 0;
+  min-height: 60px;
   background: var(--dm-bg-container);
-}
-.ew-toolbar {
-  flex-wrap: wrap;
-  padding-block: 8px;
-}
-.ew-meta {
-  flex-wrap: wrap;
-  color: var(--dm-text-2);
-}
-.ew-meta > strong,
-.ew-completion b {
-  color: var(--dm-primary);
-}
-.ew-completion {
-  padding-left: 12px;
-  border-left: 1px solid var(--dm-border-2);
-}
-.ew-save {
-  color: var(--dm-success);
+  border-bottom: 1px solid var(--dm-border-2);
   white-space: nowrap;
 }
-.ew-save--pending {
-  color: var(--dm-warning);
+.ew-episode strong {
+  display: block;
+  font-weight: 500;
+}
+.ew-episode small {
+  display: block;
+  color: var(--dm-text-3);
+  margin-top: 4px;
+}
+.ew-toolbar :deep(.ant-btn-icon-only) {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ew-save {
+  color: var(--dm-text-3);
+}
+.ew-save--saved {
+  color: var(--dm-success);
+}
+.ew-settings {
+  border-left: 1px solid var(--dm-border-2);
 }
 .ew-workspace {
   display: grid;
-  grid-template-columns: var(--ew-left) minmax(0, 1fr) var(--ew-right);
+  grid-template-columns: clamp(240px, 16vw, 284px) minmax(470px, 1fr) clamp(
+      340px,
+      23vw,
+      400px
+    );
   gap: 12px;
   flex: 1;
   min-height: 0;
@@ -313,56 +490,98 @@ const {
   min-height: 0;
   min-width: 0;
 }
-@media (max-width: 1500px) {
-  .ew-tools {
-    margin-left: auto;
-  }
-  .ew-meta {
-    font-size: inherit;
-  }
-  .ew-completion {
-    display: none;
-  }
+.ew-center > :first-child {
+  flex: 1;
+  min-height: 220px;
 }
-@media (max-width: 1150px) {
-  .ew-toolbar {
-    gap: 8px;
+.ew-template-error {
+  background: var(--dm-bg-container);
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+}
+.ew-loading {
+  margin: auto;
+}
+.ew-muted {
+  color: var(--dm-text-3);
+}
+.ew-modal-content {
+  padding: 8px 0 16px;
+}
+.ew-label-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ew-label-option {
+  border: 1px solid var(--dm-border);
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
+  text-align: left;
+  cursor: pointer;
+}
+.ew-label-option:hover {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+}
+.ew-label-option strong {
+  font-weight: 500;
+}
+.ew-label-option small {
+  display: block;
+  margin-top: 8px;
+}
+.ew-existing-object {
+  display: flex;
+  width: 100%;
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
+  border: 1px solid var(--dm-border);
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+.ew-existing-object strong {
+  font-weight: 500;
+}
+.ew-existing-object small {
+  display: block;
+  margin-top: 5px;
+}
+.ew-existing-object:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: var(--dm-fill-4);
+}
+.ew-modal-footer {
+  border-top: 1px solid var(--dm-border-2);
+  margin: 0 -24px -20px;
+}
+.ew-preview-counts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ew-preview-counts span {
+  padding: 14px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 6px;
+}
+.ew-shortcut-list {
+  padding-left: 18px;
+  line-height: 2.2;
+}
+.ew-guide-copy {
+  line-height: 1.9;
+}
+@media (max-width: 1200px) {
+  .ew-toolbar,
+  .ew-workspace {
+    min-width: 1100px;
   }
   .ew-workspace {
-    grid-template-columns: var(--ew-left) minmax(0, 1fr);
-    overflow-y: auto;
-  }
-  .ew-workspace > :last-child {
-    grid-column: 1 / -1;
-    min-height: 500px;
-  }
-  .ew-center {
-    min-height: 600px;
-  }
-  .ew-workspace > :first-child {
-    max-height: 600px;
-  }
-}
-@media (max-width: 780px) {
-  .embodied-annotation-workbench {
-    min-width: 360px;
-    overflow-y: auto;
-    height: auto;
-    min-height: 100dvh;
-  }
-  .ew-workspace {
-    display: flex;
-    flex-direction: column;
-    overflow: visible;
-  }
-  .ew-center {
-    min-height: 650px;
-  }
-  .ew-tools {
-    flex-wrap: wrap;
-  }
-  .ew-meta {
-    flex-basis: 100%;
+    grid-template-columns: 230px minmax(470px, 1fr) 350px;
   }
 }
 </style>

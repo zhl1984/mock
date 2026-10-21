@@ -1,299 +1,660 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import {
-  CopyOutlined,
-  DeleteOutlined,
-  StepBackwardOutlined,
-  StepForwardOutlined,
+  LeftOutlined,
   MinusOutlined,
   PlusOutlined,
+  RightOutlined,
+  ScissorOutlined,
+  StepBackwardOutlined,
+  StepForwardOutlined,
 } from "@ant-design/icons-vue";
-import type { ActionSegment } from "@/api/embodied-annotation-workbench/types";
+import type {
+  ActionSegment,
+  TargetObject,
+} from "@/api/embodied-annotation-workbench/types";
 import { formatTime } from "@/api/embodied-annotation-workbench/validation";
+import {
+  frameIndex,
+  frameTime,
+  lastFrameIndex,
+  stepFrameTime,
+} from "@/views/embodied-annotation-workbench/time-utils";
+
 const props = defineProps<{
   actions: ActionSegment[];
+  targets?: TargetObject[];
   actionId?: string;
   currentMs: number;
   durationMs: number;
   fps: number;
   locked: boolean;
+  unit: "seconds" | "frames";
 }>();
 const emit = defineEmits<{
   select: [id: string];
   seek: [ms: number];
+  unit: [value: "seconds" | "frames"];
+  add: [];
+  split: [];
+  boundary: [field: "startMs" | "endMs"];
+  target: [id: string];
   update: [id: string, patch: Partial<ActionSegment>];
   copy: [];
   remove: [];
 }>();
 const { t } = useI18n();
-const frameMode = ref(false);
+const key = "embodiedWorkbench.nextUi.timeline.";
+const scroll = ref<HTMLElement | null>(null);
+const viewportWidth = ref(650);
 const zoom = ref(100);
-const track = ref<HTMLElement | null>(null);
-const drag = ref<{
-  id: string;
-  edge: "startMs" | "endMs";
-  value: number;
-} | null>(null);
+const panning = ref(false);
+let observer: ResizeObserver | undefined;
+let pan: { x: number; left: number } | null = null;
+let suppressClick = false;
+const labelWidth = 126;
+const frameMode = computed(() => props.unit === "frames");
+const minimumZoom = computed(() => (frameMode.value ? 50 : 100));
+const lastFrame = computed(() => lastFrameIndex(props.durationMs, props.fps));
+const currentFrame = computed(() =>
+  frameIndex(props.currentMs, props.durationMs, props.fps),
+);
 const current = computed(() =>
   props.actions.find((action) => action.id === props.actionId),
 );
-const ticks = computed(() =>
-  Array.from({ length: 6 }, (_, index) => {
-    const ms = index === 5 ? props.durationMs : index * 2000;
-    return {
-      key: index,
-      label: frameMode.value
-        ? t("embodiedWorkbench.frameTick", {
-            value: Math.round((ms * props.fps) / 1000),
-          })
-        : index === 5
-          ? formatTime(ms)
-          : t("embodiedWorkbench.secondTick", { value: index * 2 }),
-    };
-  }),
+// 帧模式按真实帧数平均铺开，末帧保留完整单元宽度。
+// 秒模式严格使用原始标注时长，不因切换显示单位修改边界。
+// 126px 标签列不参与时间比例，所有轨道仅使用右侧轴宽。
+const axisDuration = computed(() =>
+  frameMode.value
+    ? frameTime(lastFrame.value + 1, props.fps)
+    : Math.max(1, props.durationMs),
 );
-const rows = computed(() =>
-  props.actions.map((action) => {
-    const segment =
-      drag.value?.id === action.id
-        ? { ...action, [drag.value.edge]: drag.value.value }
-        : action;
-    return {
-      ...segment,
-      className: [
-        "at-segment",
-        action.id === props.actionId ? "at-segment--selected" : "",
-        action.status === "待完善" ? "at-segment--warning" : "",
-      ],
-      style: {
-        left: `${(segment.startMs / props.durationMs) * 100}%`,
-        width: `${((segment.endMs - segment.startMs) / props.durationMs) * 100}%`,
-      },
-    };
-  }),
+const axisWidth = computed(
+  () =>
+    ((frameMode.value
+      ? (lastFrame.value + 1) * 16
+      : Math.max(1, viewportWidth.value - labelWidth)) *
+      zoom.value) /
+    100,
 );
-const playheadStyle = computed(() => ({
-  left: `${(props.currentMs / props.durationMs) * 100}%`,
+const sheetStyle = computed(() => ({
+  width: `${axisWidth.value + labelWidth}px`,
+  "--at-frame-width": `${(16 * zoom.value) / 100}px`,
 }));
-const zoomStyle = computed(() => ({ width: `${zoom.value}%` }));
+const scrollClass = computed(() => [
+  "at-scroll",
+  { "at-scroll--panning": panning.value },
+]);
+const secondsType = computed(() => (frameMode.value ? "default" : "primary"));
+const framesType = computed(() => (frameMode.value ? "primary" : "default"));
+const editDisabled = computed(() => props.locked || !current.value);
+const positionCaption = computed(() =>
+  frameMode.value
+    ? t(`${key}framePosition`, { frame: currentFrame.value, fps: props.fps })
+    : t(`${key}position`, { time: formatTime(props.currentMs) }),
+);
+const emptyCaption = computed(() =>
+  t(`${key}${current.value ? "emptyTargets" : "selectAction"}`),
+);
+const playheadStyle = computed(() => positionStyle(props.currentMs));
+const ticks = computed(() => {
+  const end = frameMode.value ? lastFrame.value : props.durationMs;
+  const step = frameMode.value ? Math.max(1, Math.round(props.fps)) : 2000;
+  const values = Array.from(
+    { length: Math.ceil(end / step) },
+    (_, index) => index * step,
+  );
+  values.push(end);
+  return values.map((value, index) => ({
+    value,
+    label: t(`${key}${frameMode.value ? "frameTick" : "secondTick"}`, {
+      value: frameMode.value ? value : value / 1000,
+    }),
+    style: positionStyle(frameMode.value ? frameTime(value, props.fps) : value),
+    className: [
+      "at-tick",
+      {
+        "at-tick--first": index === 0,
+        "at-tick--last": index === values.length - 1,
+      },
+    ],
+  }));
+});
+// 条形定位只使用动作原始毫秒，不用展示字符串计算范围。
+// 非法边界的条宽裁剪为零，数据本身保留给父级校验和人工修复。
+// 片段长短不决定文本长度，完整名称在可访问标签和提示中保留。
+const segments = computed(() =>
+  props.actions.map((action) => ({
+    id: action.id,
+    label: action.label || action.code,
+    className: [
+      "at-segment",
+      {
+        "at-segment--selected": action.id === props.actionId,
+        "at-segment--confirmed": action.status === "已完成",
+      },
+    ],
+    selected: action.id === props.actionId,
+    title: t(`${key}segment`, {
+      id: action.code,
+      label: action.label,
+      start: formatTime(action.startMs),
+      end: formatTime(action.endMs),
+    }),
+    style: {
+      ...positionStyle(action.startMs),
+      width: `${(Math.max(0, Math.min(props.durationMs, action.endMs) - Math.max(0, action.startMs)) / axisDuration.value) * 100}%`,
+    },
+  })),
+);
+// 每个源帧独立判断所属动作，连续格不以动作数量替代实际帧数。
+// 边界采用左闭右开，首尾相接的动作不会重复拥有同一帧。
+// 重叠时优先当前片段但保留冲突提示；空白帧也可明确定位。
+// 前一帧的所有者只用于显示分隔线，不改变任何动作时间。
+const cells = computed(() => {
+  const sorted = [...props.actions].sort((a, b) => a.startMs - b.startMs);
+  let previousOwner: string | undefined;
+  return Array.from({ length: lastFrame.value + 1 }, (_, index) => {
+    const ms = frameTime(index, props.fps);
+    const owners = sorted.filter(
+      (action) => ms >= action.startMs - 1e-6 && ms < action.endMs - 1e-6,
+    );
+    const owner =
+      owners.find((action) => action.id === props.actionId) ?? owners[0];
+    const boundary = owner?.id !== previousOwner;
+    previousOwner = owner?.id;
+    const label = t(`${key}frame`, {
+      frame: index,
+      time: formatTime(ms),
+      owner: owner ? `${owner.code} ${owner.label}` : t(`${key}unannotated`),
+    });
+    return {
+      index,
+      ms,
+      ownerId: owner?.id,
+      active: index === currentFrame.value,
+      label,
+      title: owners.length > 1 ? `${label} · ${t(`${key}conflict`)}` : label,
+      className: [
+        "at-cell",
+        {
+          "at-cell--confirmed": owner?.status === "已完成",
+          "at-cell--selected": owner?.id === props.actionId && !!owner,
+          "at-cell--boundary": boundary,
+          "at-cell--empty": !owner,
+          "at-cell--conflict": owners.length > 1,
+          "at-cell--current": index === currentFrame.value,
+        },
+      ],
+    };
+  });
+});
+// 只有当前片段显式关联的对象才产生轨道，避免混入其他动作对象。
+// 过滤段外关键帧只影响显示，不从对象全局记录中删除数据。
+// 没有关键帧的关联对象仍保留空轨道，方便发现需要补充的帧。
+const targetRows = computed(() =>
+  (props.targets ?? [])
+    .filter((target) => current.value?.targetIds.includes(target.id))
+    .map((target) => ({
+      id: target.id,
+      title: t(`${key}target`, {
+        action: current.value?.code,
+        target: target.trackId || target.id,
+      }),
+      markers: target.keyframes
+        .filter(
+          (frame) =>
+            current.value &&
+            frame.timeMs >= current.value.startMs &&
+            frame.timeMs <= current.value.endMs,
+        )
+        .map((frame, index) => ({
+          key: index,
+          ms: frame.timeMs,
+          style: positionStyle(frame.timeMs),
+          label: t(`${key}keyframe`, {
+            name: target.name,
+            time: formatTime(frame.timeMs),
+          }),
+        })),
+    })),
+);
 
-/** 鼠标位置基于缩放后的完整轨道计算，滚动后依然定位正确。 */
-function pointerTime(event: PointerEvent): number {
-  const rect = track.value?.getBoundingClientRect();
-  return rect
-    ? Math.max(
-        0,
-        Math.min(
-          props.durationMs,
-          Math.round(
-            ((event.clientX - rect.left) / rect.width) * props.durationMs,
-          ),
+/**
+ * 将源毫秒转换为轴内百分比，所有图层共用这一变换。
+ * 播放指针和历史异常时间在可视边界内裁剪，不修改原始标注。
+ */
+function positionStyle(ms: number) {
+  return {
+    left: `${(Math.max(0, Math.min(axisDuration.value, ms)) / axisDuration.value) * 100}%`,
+  };
+}
+/**
+ * 单位由父级拥有，点击当前单位无需重复发送事件。
+ * 单位切换只改变刻度和输入方式，动作起止值保持原始毫秒。
+ */
+function handleUnit(unit: "seconds" | "frames") {
+  if (unit !== props.unit) emit("unit", unit);
+}
+/**
+ * 秒级片段按钮只发送稳定动作 ID，属性面板由父级负责切换。
+ * Shift 平移之后浏览器仍可能合成 click，该次事件不能选择动作。
+ */
+function handleSelect(id: string) {
+  if (!suppressClick) emit("select", id);
+}
+/**
+ * cell.ms 是该源帧的真实起始毫秒，不读取四舍五入后的展示文本。
+ * 已归属帧先切换片段再定位，保证父级导航不会覆盖这次精确 seek。
+ * 空白帧只发送定位事件，不能凭空创建或关联动作。
+ */
+function handleCell(cell: { ms: number; ownerId?: string }) {
+  if (suppressClick) return;
+  if (cell.ownerId) emit("select", cell.ownerId);
+  emit("seek", cell.ms);
+}
+/**
+ * 选择显式关键帧先传回对象身份，父级可继续展示其模板属性。
+ * 帧模式吸附最近源帧；秒模式保留历史关键帧原始时间。
+ * 这里不补帧、不插值，也不改变记录在对象上的关键帧值。
+ */
+function handleMarker(targetId: string, ms: number) {
+  if (suppressClick) return;
+  emit("target", targetId);
+  emit(
+    "seek",
+    frameMode.value
+      ? frameTime(frameIndex(ms, props.durationMs, props.fps), props.fps)
+      : ms,
+  );
+}
+/**
+ * direction 的正负决定寻找前后真实帧，与播放器使用同一时间工具。
+ * 即使当前时刻不是整帧边界，也不累加固定的取整毫秒偏移。
+ */
+function handleFrame(direction: number) {
+  emit(
+    "seek",
+    stepFrameTime(props.currentMs, direction, props.durationMs, props.fps),
+  );
+}
+/**
+ * field 仅表示设定起点或终点，当前时间和单位的规则由父级统一处理。
+ * 无当前动作或提交锁定时不发送修改，浏览操作仍保持可用。
+ */
+function handleBoundary(field: "startMs" | "endMs") {
+  if (!editDisabled.value) emit("boundary", field);
+}
+/**
+ * 只请求创建下一片段；ID、结束后 1ms 和冲突检查由草稿模型负责。
+ * 锁定后保留浏览与缩放，但不能从底部入口创建标注。
+ */
+function handleAdd() {
+  if (!props.locked) emit("add");
+}
+/**
+ * 拆分需要当前可编辑片段，不能对整段语义或空选择执行。
+ * 帧边界和剩余时长由父级校验，时间轴不复制或拼接动作记录。
+ */
+function handleSplit() {
+  if (!editDisabled.value) emit("split");
+}
+/**
+ * 每次缩放增减 25%，帧模式最小 50%，秒模式最小 100%，上限均为 400%。
+ * 等待新轴宽渲染后重新显示当前时刻，避免基于旧几何位置滚动。
+ * 缩放只改变组件视图状态，不发送业务 update 或 seek。
+ */
+async function handleZoom(direction: number) {
+  zoom.value = Math.max(
+    minimumZoom.value,
+    Math.min(400, zoom.value + direction * 25),
+  );
+  await nextTick();
+  revealCurrent(true);
+}
+/**
+ * 按视口约三分之二宽度滚动，小视口仍保证至少移动 80px。
+ * 标尺和对象轨道位于同一容器，不需要分别同步各自滚动位置。
+ * 左右边界限制到原生 scrollWidth，不能滚出虚假的额外时间范围。
+ */
+function handlePan(direction: number) {
+  const element = scroll.value;
+  if (!element) return;
+  element.scrollLeft = Math.max(
+    0,
+    Math.min(
+      element.scrollWidth - element.clientWidth,
+      element.scrollLeft + direction * Math.max(80, element.clientWidth * 0.65),
+    ),
+  );
+}
+/**
+ * force 用于缩放或单位切换，普通播放只在当前帧离开视口时跟随。
+ * 固定标签列从可见轴宽中扣除，不能把标签下面误算为可见区域。
+ * Shift 手势进行时不抢占用户平移；静止时手动滚动不会触发定位。
+ */
+function revealCurrent(force = false) {
+  const element = scroll.value;
+  if (!element || !element.clientWidth || panning.value) return;
+  const x = (props.currentMs / axisDuration.value) * axisWidth.value;
+  const visibleWidth = element.clientWidth - labelWidth;
+  if (
+    force ||
+    x < element.scrollLeft ||
+    x > element.scrollLeft + visibleWidth - 16
+  )
+    element.scrollLeft = Math.max(
+      0,
+      Math.min(element.scrollWidth - element.clientWidth, x - visibleWidth / 2),
+    );
+}
+/**
+ * 秒级空白背景可以定位任意毫秒，坐标来自缩放后的真实轨道矩形。
+ * 动作和关键帧按钮负责自己的选择事件，背景逻辑不能再发一次 seek。
+ * 帧模式必须点明确帧格，避免背景像素产生未吸附的帧时间。
+ */
+function seekPointer(event: PointerEvent) {
+  if (!(event.target instanceof Element)) return;
+  const track = event.target.closest<HTMLElement>("[data-seek-track]");
+  if (!track || event.target.closest("button") || frameMode.value) return;
+  const rect = track.getBoundingClientRect();
+  if (!rect.width) return;
+  emit(
+    "seek",
+    Math.max(
+      0,
+      Math.min(
+        props.durationMs,
+        Math.round(
+          ((event.clientX - rect.left) / rect.width) * axisDuration.value,
         ),
-      )
-    : props.currentMs;
+      ),
+    ),
+  );
 }
-/** 捕获指针后可在轨道外继续拖动，预览不产生密集的撤销历史。 */
+/**
+ * 捕获阶段识别 Shift + 主指针，使子按钮不会先执行选择或绘制。
+ * 保存手势初始 scrollLeft，以整个手势位移计算，不累加每次事件误差。
+ * 指针捕获允许拖到视口外结束；合成 click 要在手势后继续忽略。
+ */
 function handlePointerDown(event: PointerEvent) {
-  if (event.target instanceof Element && event.target.closest("button")) return;
-  if (event.currentTarget instanceof HTMLElement)
-    event.currentTarget.setPointerCapture(event.pointerId);
-  emit("seek", pointerTime(event));
-}
-/** 点击动作只选择片段，拖动边界则在本地暂存预览。 */
-function handleRangeStart(
-  event: PointerEvent,
-  id: string,
-  edge: "startMs" | "endMs",
-) {
-  if (props.locked) return;
-  event.stopPropagation();
-  event.preventDefault();
-  if (event.currentTarget instanceof HTMLElement)
-    event.currentTarget.setPointerCapture(event.pointerId);
-  const action = props.actions.find((item) => item.id === id);
-  if (action) drag.value = { id, edge, value: action[edge] };
-}
-/** 单次拖动实时更新预览；放开时才提交一个可撤销的字段补丁。 */
-function handlePointerMove(event: PointerEvent) {
-  if (!(event.buttons & 1)) return;
-  if (!drag.value) {
-    if (!(event.target instanceof Element && event.target.closest("button")))
-      emit("seek", pointerTime(event));
+  if (event.button !== 0) return;
+  suppressClick = false;
+  if (event.shiftKey && scroll.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    pan = { x: event.clientX, left: scroll.value.scrollLeft };
+    panning.value = true;
+    suppressClick = true;
+    scroll.value.setPointerCapture?.(event.pointerId);
     return;
   }
-  const action = props.actions.find((item) => item.id === drag.value?.id);
-  if (!action) return;
-  const value =
-    drag.value.edge === "startMs"
-      ? Math.min(action.endMs - 1, pointerTime(event))
-      : Math.max(action.startMs + 1, pointerTime(event));
-  drag.value = { ...drag.value, value };
+  seekPointer(event);
 }
-/** 提交边界后清除预览，取消指针时只丢弃预览而不修改数据。 */
-function handleRangeEnd() {
-  if (drag.value)
-    emit("update", drag.value.id, { [drag.value.edge]: drag.value.value });
-  drag.value = null;
+/**
+ * 指针位移与内容移动方向相反，模拟抓住时间纸张拖动的行为。
+ * 将目标位置裁剪到原生滚动范围，避免窄内容产生负位置。
+ */
+function handlePointerMove(event: PointerEvent) {
+  if (!pan || !scroll.value) return;
+  scroll.value.scrollLeft = Math.max(
+    0,
+    Math.min(
+      scroll.value.scrollWidth - scroll.value.clientWidth,
+      pan.left + pan.x - event.clientX,
+    ),
+  );
 }
-/** 系统取消拖动时不保留半次编辑。 */
-function handleCancel() {
-  drag.value = null;
+/**
+ * pointerup 和 pointercancel 都结束手势，避免保持抓取样式。
+ * 不立即清除 suppressClick，浏览器可能在 pointerup 后再生成 click。
+ */
+function handlePointerEnd() {
+  pan = null;
+  panning.value = false;
 }
-/** 逐帧操作使用真实 fps 而非写死帧间隔。 */
-function handleFrame(direction: number) {
-  emit("seek", props.currentMs + (direction * 1000) / props.fps);
+/** 只拦截视口本身的方向键，按钮内部继续保留键盘可访问操作。 */
+function handleKeyboard(event: KeyboardEvent) {
+  if (
+    event.target !== scroll.value ||
+    (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  handlePan(event.key === "ArrowLeft" ? -1 : 1);
 }
-/** 起止点按钮采用当前播放器时间，最终范围由草稿模型约束。 */
-function handleBoundary(edge: "startMs" | "endMs") {
-  if (current.value)
-    emit("update", current.value.id, { [edge]: props.currentMs });
+/** 测量真实滚动宽度，使秒级 100% 正好填满可用区域。 */
+function measureViewport() {
+  if (scroll.value?.clientWidth) viewportWidth.value = scroll.value.clientWidth;
 }
-/** 改变时间刻度不改变标注值。 */
-function handleMode(value: boolean) {
-  frameMode.value = value;
-}
-/** 放大轨道后允许横向滚动，不压缩动作控件。 */
-function handleZoom(direction: number) {
-  zoom.value = Math.min(200, Math.max(100, zoom.value + direction * 25));
-}
-/** 片段选择与动作列表保持同一选中 ID。 */
-function handleSelect(id: string) {
-  emit("select", id);
-}
-/** 复制由父级创建新 ID，并切换到复制结果。 */
-function handleCopy() {
-  emit("copy");
-}
-/** 删除由父级展示确认，避免误触立即丢失片段。 */
-function handleRemove() {
-  emit("remove");
-}
+// 单位切换只修正缩放下限和可见位置，不触发 seek 或业务修改。
+watch(
+  () => props.unit,
+  async () => {
+    zoom.value = Math.max(minimumZoom.value, zoom.value);
+    await nextTick();
+    revealCurrent(true);
+  },
+);
+// 时间变化后再滚动，确保高亮和几何布局已经刷新。
+watch(
+  () => props.currentMs,
+  async () => {
+    await nextTick();
+    revealCurrent();
+  },
+);
+onMounted(() => {
+  measureViewport();
+  window.addEventListener("resize", measureViewport);
+  if (typeof ResizeObserver !== "undefined" && scroll.value) {
+    observer = new ResizeObserver(measureViewport);
+    observer.observe(scroll.value);
+  }
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener("resize", measureViewport);
+});
 </script>
+
 <template>
   <section class="action-timeline pd-x-12">
-    <div class="at-heading flex-between gap-8">
-      <div class="items-center gap-8">
-        <strong class="font-md">{{ t("embodiedWorkbench.timeline") }}</strong
-        ><span class="at-hint font-xs">{{
-          t("embodiedWorkbench.dragSeek")
-        }}</span>
+    <div class="at-heading flex-between flex-wrap gap-8 pd-y-8">
+      <div>
+        <strong class="font-md">{{ t(`${key}title`) }}</strong>
+        <div class="at-hint font-xs">{{ positionCaption }}</div>
       </div>
-      <div class="flex flex-wrap gap-6 items-center">
-        <div class="items-center gap-4">
+      <div class="items-center flex-wrap gap-6">
+        <div
+          class="items-center gap-4"
+          role="group"
+          :aria-label="t(`${key}unit`)"
+        >
           <a-button
-            :type="!frameMode ? 'primary' : 'default'"
+            :type="secondsType"
             :ghost="!frameMode"
             :aria-pressed="!frameMode"
-            @click="handleMode(false)"
+            :aria-label="t(`${key}seconds`)"
+            @click="handleUnit('seconds')"
+            >{{ t(`${key}seconds`) }}</a-button
           >
-            {{ t("embodiedWorkbench.seconds") }}</a-button
-          ><a-button
-            :type="frameMode ? 'primary' : 'default'"
+          <a-button
+            :type="framesType"
             :ghost="frameMode"
             :aria-pressed="frameMode"
-            @click="handleMode(true)"
+            :aria-label="t(`${key}frames`)"
+            @click="handleUnit('frames')"
+            >{{ t(`${key}frames`) }}</a-button
           >
-            {{ t("embodiedWorkbench.frames") }}
-          </a-button>
         </div>
-        <a-button @click="handleFrame(-1)"
+        <a-button
+          :aria-label="t(`${key}previousFrame`)"
+          @click="handleFrame(-1)"
           ><template #icon><StepBackwardOutlined /></template
-          >{{ t("embodiedWorkbench.previousFrame") }}</a-button
-        ><a-button @click="handleFrame(1)"
+          >{{ t(`${key}previousFrame`) }}</a-button
+        >
+        <a-button :aria-label="t(`${key}nextFrame`)" @click="handleFrame(1)"
           ><template #icon><StepForwardOutlined /></template
-          >{{ t("embodiedWorkbench.nextFrame") }}</a-button
-        ><a-button
-          :disabled="locked || !current"
+          >{{ t(`${key}nextFrame`) }}</a-button
+        >
+        <a-button
+          :disabled="editDisabled"
+          :aria-label="t(`${key}setStart`)"
           @click="handleBoundary('startMs')"
-          >{{ t("embodiedWorkbench.setStart") }}</a-button
-        ><a-button
-          :disabled="locked || !current"
+          >{{ t(`${key}setStart`) }}</a-button
+        >
+        <a-button
+          :disabled="editDisabled"
+          :aria-label="t(`${key}setEnd`)"
           @click="handleBoundary('endMs')"
-          >{{ t("embodiedWorkbench.setEnd") }}</a-button
+          >{{ t(`${key}setEnd`) }}</a-button
         >
+        <a-button
+          :disabled="editDisabled"
+          :aria-label="t(`${key}split`)"
+          @click="handleSplit"
+          ><template #icon><ScissorOutlined /></template
+        ></a-button>
       </div>
     </div>
-    <div class="at-scroll">
-      <div :style="zoomStyle">
-        <div class="at-ruler font-xs flex-between pd-y-10">
-          <span v-for="tick in ticks" :key="tick.key">{{ tick.label }}</span>
-        </div>
-        <div
-          ref="track"
-          class="at-track"
-          @pointerdown="handlePointerDown"
-          @pointermove="handlePointerMove"
-          @pointerup="handleRangeEnd"
-          @pointercancel="handleCancel"
-        >
-          <div class="at-playhead font-xs" :style="playheadStyle">
-            <b>{{ formatTime(currentMs) }}</b>
+    <div
+      ref="scroll"
+      :class="scrollClass"
+      data-timeline-scroll
+      tabindex="0"
+      role="region"
+      :aria-label="t(`${key}scroll`)"
+      @keydown="handleKeyboard"
+      @pointerdown.capture="handlePointerDown"
+      @pointermove="handlePointerMove"
+      @pointerup="handlePointerEnd"
+      @pointercancel="handlePointerEnd"
+    >
+      <div class="at-sheet" :style="sheetStyle">
+        <div class="at-row at-row--ruler font-xs">
+          <div class="at-label">{{ t(`${key}layers`) }}</div>
+          <div class="at-ruler">
+            <span
+              v-for="tick in ticks"
+              :key="tick.value"
+              :class="tick.className"
+              :style="tick.style"
+              >{{ tick.label }}</span
+            >
           </div>
-          <button
-            v-for="action in rows"
-            :key="action.id"
-            type="button"
-            :class="action.className"
-            :style="action.style"
-            :aria-pressed="action.id === actionId"
-            @click="handleSelect(action.id)"
-          >
-            <span>{{ action.label }}</span
-            ><template v-if="action.id === actionId && !locked"
-              ><i
-                class="at-handle at-handle--start"
-                role="separator"
-                :aria-label="t('embodiedWorkbench.adjustStart')"
-                @pointerdown="handleRangeStart($event, action.id, 'startMs')"
-                @pointermove="handlePointerMove"
-                @pointerup.stop="handleRangeEnd"
-                @pointercancel="handleCancel" /><i
-                class="at-handle at-handle--end"
-                role="separator"
-                :aria-label="t('embodiedWorkbench.adjustEnd')"
-                @pointerdown="handleRangeStart($event, action.id, 'endMs')"
-                @pointermove="handlePointerMove"
-                @pointerup.stop="handleRangeEnd"
-                @pointercancel="handleCancel"
-            /></template>
-          </button>
+        </div>
+        <div class="at-row">
+          <div class="at-label font-xs">
+            {{ t(`${key}actions`) }}<span>{{ actions.length }}</span>
+          </div>
+          <div class="at-track" data-seek-track>
+            <div v-if="frameMode" class="at-grid">
+              <button
+                v-for="cell in cells"
+                :key="cell.index"
+                type="button"
+                :class="cell.className"
+                :aria-label="cell.label"
+                :title="cell.title"
+                :aria-current="cell.active"
+                @click="handleCell(cell)"
+              />
+            </div>
+            <template v-else
+              ><button
+                v-for="segment in segments"
+                :key="segment.id"
+                type="button"
+                :class="segment.className"
+                :style="segment.style"
+                :title="segment.title"
+                :aria-label="segment.title"
+                :aria-pressed="segment.selected"
+                @click="handleSelect(segment.id)"
+              >
+                {{ segment.label }}
+              </button></template
+            >
+            <i class="at-playhead" :style="playheadStyle" />
+          </div>
+        </div>
+        <div v-for="row in targetRows" :key="row.id" class="at-row">
+          <div class="at-label font-xs" :title="row.title">{{ row.title }}</div>
+          <div class="at-track" data-seek-track>
+            <button
+              v-for="marker in row.markers"
+              :key="marker.key"
+              type="button"
+              class="at-keyframe"
+              :style="marker.style"
+              :title="marker.label"
+              :aria-label="marker.label"
+              @click="handleMarker(row.id, marker.ms)"
+            />
+            <span v-if="!row.markers.length" class="at-empty font-xs">{{
+              t(`${key}emptyFrames`)
+            }}</span
+            ><i class="at-playhead" :style="playheadStyle" />
+          </div>
+        </div>
+        <div v-if="!targetRows.length" class="at-row">
+          <div class="at-label font-xs">{{ t(`${key}objects`) }}</div>
+          <div class="at-track" data-seek-track>
+            <span class="at-empty font-xs">{{ emptyCaption }}</span
+            ><i class="at-playhead" :style="playheadStyle" />
+          </div>
         </div>
       </div>
     </div>
-    <div class="at-footer flex-between gap-8">
-      <div class="flex gap-8">
-        <a-tooltip :title="t('embodiedWorkbench.copyAction')">
-          <a-button
-            :disabled="locked || !current"
-            :aria-label="t('embodiedWorkbench.copyAction')"
-            @click="handleCopy"
-          >
-            <template #icon><CopyOutlined /></template>
-          </a-button>
-        </a-tooltip>
-        <a-tooltip :title="t('embodiedWorkbench.deleteAction')">
-          <a-button
-            danger
-            :disabled="locked || !current"
-            :aria-label="t('embodiedWorkbench.deleteAction')"
-            @click="handleRemove"
-          >
-            <template #icon><DeleteOutlined /></template>
-          </a-button>
-        </a-tooltip>
-      </div>
-      <div class="items-center gap-8">
-        <span>{{ t("embodiedWorkbench.zoom") }}</span
-        ><a-button
-          :aria-label="t('embodiedWorkbench.zoomOut')"
-          :disabled="zoom === 100"
+    <div class="at-pan-hint font-xs pd-y-4">{{ t(`${key}panHint`) }}</div>
+    <div class="at-footer flex-between flex-wrap gap-8 pd-y-8">
+      <a-button
+        type="text"
+        :disabled="locked"
+        :aria-label="t(`${key}add`)"
+        @click="handleAdd"
+        ><template #icon><PlusOutlined /></template
+        >{{ t(`${key}add`) }}</a-button
+      >
+      <span class="at-legend items-center gap-8 font-xs"
+        ><i class="at-action-dot" />{{ t(`${key}actions`)
+        }}<i class="at-object-dot" />{{ t(`${key}legend`) }}</span
+      >
+      <div
+        class="items-center gap-8"
+        role="group"
+        :aria-label="t(`${key}zoomGroup`)"
+      >
+        <a-button :aria-label="t(`${key}panLeft`)" @click="handlePan(-1)"
+          ><template #icon><LeftOutlined /></template
+        ></a-button>
+        <a-button :aria-label="t(`${key}panRight`)" @click="handlePan(1)"
+          ><template #icon><RightOutlined /></template
+        ></a-button>
+        <span class="font-xs">{{ t(`${key}zoom`) }}</span>
+        <a-button
+          :disabled="zoom <= minimumZoom"
+          :aria-label="t(`${key}zoomOut`)"
           @click="handleZoom(-1)"
-          ><template #icon><MinusOutlined /></template></a-button
-        ><span>{{ zoom }}%</span
-        ><a-button
-          :aria-label="t('embodiedWorkbench.zoomIn')"
-          :disabled="zoom === 200"
+          ><template #icon><MinusOutlined /></template
+        ></a-button>
+        <output class="at-zoom font-xs" aria-live="polite">{{
+          t(`${key}zoomValue`, { value: zoom })
+        }}</output>
+        <a-button
+          :disabled="zoom >= 400"
+          :aria-label="t(`${key}zoomIn`)"
           @click="handleZoom(1)"
           ><template #icon><PlusOutlined /></template
         ></a-button>
@@ -301,69 +662,167 @@ function handleRemove() {
     </div>
   </section>
 </template>
+
 <style scoped>
+/* 单一滚动表面让所有图层共享相同源时间坐标。 */
 .action-timeline {
   flex: 0 0 auto;
+  min-width: 0;
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   background: var(--dm-bg-container);
+  color: var(--dm-text);
 }
 .at-heading {
-  min-height: 48px;
-  flex-wrap: wrap;
   border-bottom: 1px solid var(--dm-border-2);
-  padding-block: 6px;
 }
 .at-heading strong {
   font-weight: 600;
 }
 .at-hint,
 .at-ruler,
-.at-footer {
+.at-footer,
+.at-pan-hint {
   color: var(--dm-text-3);
 }
 .at-scroll {
   overflow-x: auto;
-  padding-bottom: 6px;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  scrollbar-width: thin;
 }
-.at-track {
-  position: relative;
-  height: 84px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--dm-fill-4) 0,
-    var(--dm-fill-4) calc(20% - 1px),
-    var(--dm-border-2) 20%
-  );
-  border-radius: 4px;
-  touch-action: none;
-  cursor: crosshair;
+.at-sheet {
+  min-width: 100%;
 }
-.at-segment {
-  position: absolute;
-  bottom: 6px;
-  height: 38px;
-  background: var(--dm-primary-bg);
-  border: 1px solid var(--dm-primary-border);
-  border-radius: 4px;
-  color: var(--dm-primary);
-  text-align: left;
-  cursor: pointer;
-  padding-inline: 8px;
+.at-row {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  min-height: 48px;
+  border-bottom: 1px solid var(--dm-border-2);
 }
-.at-segment > span {
-  display: block;
+.at-row--ruler {
+  min-height: 34px;
+}
+/* 标签始终固定，原图帧格和全部关键帧轨道一起横移。 */
+.at-label {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  background: var(--dm-bg-container);
+  border-right: 1px solid var(--dm-border-2);
 }
-.at-segment--warning {
-  background: var(--dm-warning-bg);
-  border-color: var(--dm-warning-border);
-  color: var(--dm-warning);
+.at-label span {
+  color: var(--dm-text-3);
+}
+.at-ruler {
+  position: relative;
+}
+.at-tick {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.at-tick--first {
+  transform: none;
+}
+.at-tick--last {
+  transform: translateX(-100%);
+}
+/* 网格采用固定帧宽，缩放 50% 仍有可点击的 8px 源帧。 */
+.at-track {
+  position: relative;
+  min-width: 0;
+  background: var(--dm-fill-4);
+}
+.at-grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+}
+.at-cell {
+  flex: 0 0 var(--at-frame-width);
+  width: var(--at-frame-width);
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-right: 2px solid var(--dm-bg-container);
+  border-radius: 0;
+  background: var(--dm-primary-bg);
+  cursor: pointer;
+}
+.at-cell--confirmed {
+  background: var(--dm-border-2);
+}
+.at-cell--selected {
+  background: var(--dm-primary-border);
+}
+.at-cell--boundary {
+  border-left: 2px solid var(--dm-text-3);
+}
+.at-cell--empty {
+  background: var(--dm-fill-3);
+}
+.at-cell--conflict {
+  box-shadow: inset 0 -3px 0 var(--dm-warning);
+}
+.at-cell--current,
+.at-cell:hover {
+  background: var(--dm-primary);
+}
+.at-cell:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--dm-primary);
+  outline-offset: 1px;
+}
+/* 秒级显示原始时间范围，标签溢出只省略文本而不改条长。 */
+.at-segment {
+  position: absolute;
+  top: 8px;
+  height: 32px;
+  min-width: 1px;
+  padding-inline: 6px;
+  border: 1px solid var(--dm-primary-border);
+  border-radius: 4px;
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.at-segment--confirmed {
+  background: var(--dm-fill-3);
+  border-color: var(--dm-border-2);
+  color: var(--dm-text-2);
 }
 .at-segment--selected {
   border: 2px solid var(--dm-primary);
+  background: var(--dm-primary-bg);
+  color: var(--dm-primary);
+  z-index: 1;
+}
+/* 稀疏关键帧采用菱形，不能误读成连续对象跟踪条。 */
+.at-keyframe {
+  position: absolute;
+  top: 18px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid var(--dm-bg-container);
+  background: var(--dm-success);
+  cursor: pointer;
   z-index: 2;
 }
 .at-playhead {
@@ -372,46 +831,44 @@ function handleRemove() {
   bottom: 0;
   width: 2px;
   background: var(--dm-primary);
-  z-index: 4;
+  z-index: 3;
   pointer-events: none;
 }
-.at-playhead b {
+.at-empty {
   position: absolute;
-  top: 0;
-  left: 0;
-  padding: 1px 4px;
-  background: var(--dm-primary);
-  color: var(--dm-text-bg);
+  left: 12px;
+  top: 15px;
+  color: var(--dm-text-3);
   white-space: nowrap;
+  pointer-events: none;
 }
-.at-handle {
-  position: absolute;
-  top: -5px;
-  width: 10px;
-  height: 46px;
-  background: var(--dm-bg-container);
-  border: 2px solid var(--dm-primary);
-  border-radius: 5px;
-  cursor: ew-resize;
-  touch-action: none;
+/* 平移手势中不允许浏览器文本选择，取消或松手恢复正常操作。 */
+.at-scroll--panning,
+.at-scroll--panning .at-track {
+  cursor: grabbing;
+  user-select: none;
 }
-.at-handle--start {
-  left: -6px;
+.at-pan-hint {
+  text-align: right;
 }
-.at-handle--end {
-  right: -6px;
+.at-action-dot,
+.at-object-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dm-primary);
 }
-.at-footer {
-  min-height: 48px;
-  flex-wrap: wrap;
-  padding-block: 8px;
+.at-object-dot {
+  background: var(--dm-success);
 }
-@media (max-width: 1360px) {
-  .at-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .at-hint {
+.at-zoom {
+  min-width: 38px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* 操作区可以换行，轨道依然用自己的滚动条展示完整范围。 */
+@media (max-width: 1300px) {
+  .at-legend {
     display: none;
   }
 }

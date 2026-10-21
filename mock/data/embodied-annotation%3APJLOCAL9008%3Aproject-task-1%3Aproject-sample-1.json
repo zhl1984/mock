@@ -162,7 +162,9 @@
         "description": "双手靠近目标商品并完成视觉定位。",
         "observableFact": "目标商品位于货篮中央，双手从画面下方向目标靠近。",
         "inference": "操作员已确认抓取对象和接近路径。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-01",
@@ -190,7 +192,9 @@
         "description": "目标商品已定位且抓取区域无遮挡，双手从包装两侧合拢并抓住商品。",
         "observableFact": "双手分别接触包装两侧，商品仍与货篮保持接触。",
         "inference": "双手夹持形成稳定受力，具备提起条件。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-02",
@@ -235,7 +239,9 @@
         "description": "双手向上提起商品，使其脱离货篮并保持包装朝向稳定。",
         "observableFact": "商品底部离开货篮，手部与商品保持接触。",
         "inference": "目标已完成抓取，可进入搬运阶段。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-04",
@@ -296,27 +302,8 @@
           }
         ],
         "status": "待完善"
-      },
-      {
-        "id": "action-303fc29d-2f50-4860-8476-9e574295f132",
-        "code": "A05",
-        "label": "挂放商品",
-        "actor": "右手",
-        "phase": "对准",
-        "startMs": 3980,
-        "endMs": 4780,
-        "result": "成功",
-        "visibility": "清晰",
-        "confidence": 80,
-        "description": "",
-        "observableFact": "",
-        "inference": "",
-        "targetIds": ["target-package-01"],
-        "events": [],
-        "status": "编辑中",
-        "issues": []
       }
     ]
   },
-  "savedAt": "2026-10-20T09:30:10.805Z"
+  "savedAt": "2026-10-21T07:11:21.327Z"
 }

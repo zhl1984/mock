@@ -28,6 +28,35 @@ beforeEach(async () => {
     ...(await getLocalProjectDetail("PJ202609230001"))!,
     projectName: "测试具身智能",
     sceneName: "具身智能",
+    labelTemplate: { name: "测试模板", modelMatch: "no" },
+  });
+  // 模板读取是迁移后的加载前置条件，使用独立测试文件而非用户样例。
+  await writeTestMockRecord("label-template-mocks", [
+    { id: "test", name: "测试模板" },
+  ]);
+  await writeTestMockRecord("label-template-editor:test", {
+    name: "测试模板",
+    labels: [
+      {
+        id: "product",
+        displayName: "商品",
+        exportName: "product",
+        color: "#1677ff",
+        tool: "rectangle",
+        attributes: [],
+        keypointAttributes: [],
+        constraintMode: "range",
+        constraints: {
+          length: ["", ""],
+          width: ["", ""],
+          area: ["", ""],
+          points: ["", ""],
+        },
+      },
+    ],
+    globalLabels: [],
+    modelMatchingEnabled: false,
+    modelLabelMatches: [],
   });
   context = {
     ...context,

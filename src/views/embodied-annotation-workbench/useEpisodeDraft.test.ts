@@ -1,8 +1,10 @@
 import {
   useMockFileStorage,
+  writeTestMockRecord,
   failMockFileWrites,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
+import templateFixture from "../../../mock/data/label-template-editor%3A0001.json";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
@@ -18,7 +20,12 @@ async function setup() {
     ...(await getLocalProjectDetail("PJ202609230001"))!,
     projectName: "测试具身智能",
     sceneName: "具身智能",
+    labelTemplate: { name: "机动车标签模版", modelMatch: "no" },
   });
+  await writeTestMockRecord("label-template-mocks", [
+    { id: "0001", name: "机动车标签模版" },
+  ]);
+  await writeTestMockRecord("label-template-editor:0001", templateFixture);
   const context = {
     projectId: project.projectCode,
     taskId: "project-task-3",
@@ -107,6 +114,14 @@ describe("具身智能草稿编辑", () => {
         });
       }),
     );
+    draft.change((episode) =>
+      episode.targets.forEach((target) => {
+        target.attributes = {
+          ...target.attributes,
+          "package-condition": "intact",
+        };
+      }),
+    );
     expect(await draft.submit()).toBe(true);
     expect(draft.locked.value).toBe(true);
     draft.undo();
@@ -115,5 +130,69 @@ describe("具身智能草稿编辑", () => {
       "不能修改",
     );
     expect(draft.canUndo.value).toBe(false);
+  });
+});
+
+describe("新版工作台草稿边界", () => {
+  it("同一字段连续输入合并撤销，恢复暂存也可撤销", async () => {
+    const { draft } = await setup();
+    const original = draft.snapshot.value!.episode.actions[1]!.description;
+    draft.updateAction(
+      "action-02",
+      { description: "第" },
+      "action-02:description",
+    );
+    draft.updateAction(
+      "action-02",
+      { description: "第一次编辑" },
+      "action-02:description",
+    );
+    draft.undo();
+    expect(draft.snapshot.value!.episode.actions[1]!.description).toBe(
+      original,
+    );
+    expect(draft.canUndo.value).toBe(false);
+    draft.redo();
+    await draft.save();
+    draft.updateAction("action-02", { description: "未保存" });
+    draft.restoreSaved();
+    expect(draft.snapshot.value!.episode.actions[1]!.description).toBe(
+      "第一次编辑",
+    );
+    draft.undo();
+    expect(draft.snapshot.value!.episode.actions[1]!.description).toBe(
+      "未保存",
+    );
+  });
+  it("后续片段从结束后1ms创建且不移动紧随片段，视频末尾提示无法创建", async () => {
+    const { draft } = await setup();
+    const nextStart = draft.snapshot.value!.episode.actions[4]!.startMs;
+    const id = draft.addAfterAction("action-04");
+    const created = draft.snapshot.value!.episode.actions.find(
+      (action) => action.id === id,
+    )!;
+    expect(created.startMs).toBe(5461);
+    expect(draft.snapshot.value!.episode.actions[4]!.startMs).toBe(nextStart);
+    expect(draft.addAfterAction("action-06")).toBeUndefined();
+  });
+  it("按实际帧拆分并支持撤销，允许人工填写冲突边界", async () => {
+    const { draft } = await setup();
+    const id = draft.splitAction("action-02", 2000);
+    expect(
+      draft.snapshot.value!.episode.actions.find((action) => action.id === id)
+        ?.startMs,
+    ).toBe(2000);
+    expect(
+      draft.snapshot.value!.episode.actions.find(
+        (action) => action.id === "action-02",
+      )?.endMs,
+    ).toBe(2000);
+    draft.undo();
+    expect(draft.snapshot.value!.episode.actions).toHaveLength(6);
+    draft.updateAction("action-02", { startMs: 3000, endMs: 2000 });
+    expect(draft.snapshot.value!.episode.actions[1]!.startMs).toBe(3000);
+    expect(draft.issues.value.some((issue) => issue.level === "error")).toBe(
+      true,
+    );
   });
 });

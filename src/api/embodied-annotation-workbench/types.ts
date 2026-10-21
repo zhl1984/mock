@@ -21,6 +21,78 @@ export type Visibility = "清晰" | "部分遮挡" | "严重遮挡" | "不可见
 export type TargetState = "货架上" | "被抓取" | "搬运中" | "已放置" | "未知";
 export type QualityIssueLevel = "error" | "warning";
 
+/** 属性值保留 JSON 原始结构；undefined 表示尚未填写，不伪造默认答案。 */
+export type AttributeValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | AttributeValue[]
+  | { [key: string]: AttributeValue };
+export type AttributeValues = Record<string, AttributeValue>;
+
+/** 与标签编辑器存储协议一致，API 模型不依赖页面实现。 */
+export type WorkbenchAttribute = {
+  /** ID 用作答案键，显示名与导出名分别用于界面和下游数据。 */
+  id: string;
+  displayName: string;
+  exportName: string;
+  type: "number" | "text" | "date" | "boolean" | "enum" | "json";
+  /** 未配置默认值时保持缺失；枚举默认项由 children.isDefault 指定。 */
+  defaultValue?: number | string | boolean;
+  /** 数字上下界包含边界，unit 仅为展示单位，不改变原始数值。 */
+  min?: number;
+  max?: number;
+  unit: string;
+  /** 只读控制交互，必填控制提交；只读属性仍需满足已配置的必填规则。 */
+  readonly: boolean;
+  required: boolean;
+  optionsMultiple: boolean;
+  /** 枚举答案保存 value，不能以随语言变化的显示名替代。 */
+  children: {
+    id: string;
+    displayName: string;
+    exportName: string;
+    value: string;
+    description: string;
+    isDefault: boolean;
+  }[];
+};
+
+/** 对象标签与整段标签共享现有编辑器标签结构。 */
+export type WorkbenchLabel = {
+  id: string;
+  displayName: string;
+  exportName: string;
+  color: string;
+  /** 全局标签可以没有绘制工具，不能据此删除该标签。 */
+  tool?: string;
+  exampleImageName?: string;
+  attributes: WorkbenchAttribute[];
+  /** 保留编辑器完整协议，当前对象属性不混入关键点属性。 */
+  keypointAttributes: WorkbenchAttribute[];
+  constraintMode: "standard" | "range";
+  constraints: {
+    /** 约束保持编辑器的字符串区间结构，不在工作台中转换单位。 */
+    length: [string, string];
+    width: [string, string];
+    area: [string, string];
+    points: [string, string];
+  };
+};
+
+/** 完整保存模板，不从样本类别反向推测标签候选。 */
+export type WorkbenchTemplate = {
+  name: string;
+  labels: WorkbenchLabel[];
+  /** 全局标签答案属于整段素材，不复制到动作或每个目标中。 */
+  globalLabels: WorkbenchLabel[];
+  modelMatchingEnabled: boolean;
+  /** 未映射模型标签时仍保留该标签的映射条目。 */
+  modelLabelMatches: { labelId: string; modelLabel: string | undefined }[];
+};
+
 export type BoundingBox = {
   x: number;
   y: number;
@@ -37,6 +109,10 @@ export type TargetKeyframe = {
 
 export type TargetObject = {
   id: string;
+  /** 稳定模板身份为新增字段，旧目标可在加载时按明确别名迁移。 */
+  labelId?: string;
+  /** 属性可缺失，不能为旧快照自动填写未配置的答案。 */
+  attributes?: AttributeValues;
   trackId: string;
   category: string;
   name: string;
@@ -71,6 +147,10 @@ export type QualityIssue = {
   frame?: number;
   resolved: boolean;
   note?: string;
+  /** 问题定位使用稳定 ID，避免界面解析本地化提示或依赖数组位置。 */
+  actionId?: string;
+  targetId?: string;
+  field?: string;
 };
 
 export type ActionSegment = {
@@ -88,6 +168,7 @@ export type ActionSegment = {
   observableFact: string;
   inference: string;
   targetIds: string[];
+  /** 历史事件继续保存以兼容旧结果，但不产生新的事件编辑要求。 */
   events: InteractionEvent[];
   status: ActionStatus;
   issues: QualityIssue[];
@@ -124,6 +205,12 @@ export type EmbodiedEpisode = {
   media: MediaChannel[];
   saveState: SaveState;
   qualityState: QualityState;
+  /** 迁移字段保持可选，旧快照无需补造任务结论或属性。 */
+  taskOutcome?: "已完成" | "未完成" | "无法判断";
+  /** 任务备注与动作描述分别存储，避免整段编辑覆盖局部标注。 */
+  taskNote?: string;
+  /** 第一层键为全局标签 ID，第二层键为属性 ID。 */
+  globalAttributes?: Record<string, AttributeValues>;
 };
 
 /** URL 中明确携带的工作台归属，所有快照按这三个 ID 隔离。 */

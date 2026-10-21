@@ -24,6 +24,8 @@ export function useEpisodeDraft() {
   const submitting = ref(false);
   const past = shallowRef<EmbodiedEpisode[]>([]);
   const future = shallowRef<EmbodiedEpisode[]>([]);
+  const savedEpisode = shallowRef<EmbodiedEpisode | null>(null);
+  let editGroup: string | undefined;
   const locked = computed(
     () => submitting.value || snapshot.value?.episode.qualityState === "质检中",
   );
@@ -45,6 +47,8 @@ export function useEpisodeDraft() {
       const loaded = await loadEmbodiedEpisode(next);
       snapshot.value = loaded;
       context.value = next;
+      savedEpisode.value = structuredClone(loaded.episode);
+      editGroup = undefined;
       baseline.value = JSON.stringify(loaded.episode);
       past.value = [];
       future.value = [];
@@ -61,36 +65,42 @@ export function useEpisodeDraft() {
   }
 
   /** 单次业务修改记录为一个撤销步骤，提交锁定后拒绝任何变更。 */
-  function change(mutate: (episode: EmbodiedEpisode) => void): void {
+  function change(
+    mutate: (episode: EmbodiedEpisode) => void,
+    group?: string,
+  ): void {
     if (!snapshot.value || locked.value) return;
     const episode = structuredClone(snapshot.value.episode);
     mutate(episode);
     if (JSON.stringify(episode) === JSON.stringify(snapshot.value.episode))
       return;
-    past.value = [...past.value.slice(-99), snapshot.value.episode];
+    if (!group || group !== editGroup)
+      past.value = [...past.value.slice(-99), snapshot.value.episode];
+    editGroup = group;
     future.value = [];
     snapshot.value = { ...snapshot.value, episode };
     if (!saving.value) saveState.value = "idle";
   }
 
-  /** 起止时间始终落在视频内，且保留至少 1 毫秒动作范围。 */
-  function updateAction(id: string, patch: Partial<ActionSegment>): void {
+  /** 起止时间限定素材范围，冲突草稿保留并交由校验反馈。 */
+  function updateAction(
+    id: string,
+    patch: Partial<ActionSegment>,
+    group?: string,
+  ): void {
     change((episode) => {
       const action = episode.actions.find((item) => item.id === id);
       if (!action) return;
       const next = { ...action, ...patch };
-      next.endMs = Math.max(
-        1,
-        Math.min(episode.durationMs, Math.round(next.endMs)),
-      );
-      next.startMs = Math.max(
-        0,
-        Math.min(next.endMs - 1, Math.round(next.startMs)),
-      );
+      // 仅约束素材范围；起终点冲突保留给用户修正，不静默改写另一个边界。
+      for (const field of ["startMs", "endMs"] as const) {
+        if (Number.isFinite(next[field]))
+          next[field] = Math.max(0, Math.min(episode.durationMs, next[field]));
+      }
       episode.actions = episode.actions.map((item) =>
         item.id === id ? next : item,
       );
-    });
+    }, group);
   }
 
   /** 生成不重复的动作编号，删除旧动作后新增也不会出现重复编号。 */
@@ -113,24 +123,85 @@ export function useEpisodeDraft() {
       episode.actions.push({
         id,
         code: nextCode(episode),
-        label: i18n.global.t("embodiedWorkbench.newAction"),
-        actor: "双手",
+        label: "",
+        actor: "未知",
         phase: "接近",
         startMs,
         endMs: Math.min(episode.durationMs, startMs + 800),
-        result: "进行中",
+        result: "无法判断",
         visibility: "清晰",
-        confidence: 80,
+        confidence: 50,
         description: "",
         observableFact: "",
         inference: "",
-        targetIds: episode.targets[0] ? [episode.targets[0].id] : [],
+        targetIds: [],
         events: [],
         status: "编辑中",
         issues: [],
       });
     });
     return id;
+  }
+
+  /** 结束字段连续输入分组，下一次编辑建立独立历史步骤。 */
+  function endGroup(): void {
+    editGroup = undefined;
+  }
+
+  /** 从所选片段之后一毫秒开始；后方冲突留给用户，末尾无范围则不创建。 */
+  function addAfterAction(afterId?: string): string | undefined {
+    const episode = snapshot.value?.episode;
+    if (!episode || locked.value) return;
+    const after = episode.actions.find((action) => action.id === afterId);
+    const startMs = after
+      ? Math.round(after.endMs) + 1
+      : episode.actions.length
+        ? Math.max(
+            ...episode.actions.map((action) => Math.round(action.endMs)),
+          ) + 1
+        : 0;
+    if (!Number.isFinite(startMs) || startMs >= episode.durationMs) return;
+    const id = addAction(startMs);
+    // addAction 同一事务构造，不追加历史；默认新片段不擅自继承目标关联。
+    return id;
+  }
+
+  /** 拆分在一次历史事务内完成，两个片段都需要重新确认。 */
+  function splitAction(id: string, atMs: number): string | undefined {
+    const action = snapshot.value?.episode.actions.find(
+      (item) => item.id === id,
+    );
+    if (
+      !action ||
+      locked.value ||
+      atMs <= action.startMs ||
+      atMs >= action.endMs
+    )
+      return;
+    const copyId = `action-${crypto.randomUUID()}`;
+    change((episode) => {
+      const original = episode.actions.find((item) => item.id === id)!;
+      const copy = {
+        ...structuredClone(original),
+        id: copyId,
+        code: nextCode(episode),
+        startMs: atMs,
+        status: "编辑中" as const,
+        issues: [],
+      };
+      original.endMs = atMs;
+      original.status = "编辑中";
+      original.issues = [];
+      episode.actions.splice(episode.actions.indexOf(original) + 1, 0, copy);
+    });
+    return copyId;
+  }
+
+  /** 恢复最近真正保存的内容，但作为可撤销编辑保留当前草稿。 */
+  function restoreSaved(): void {
+    if (!savedEpisode.value || locked.value) return;
+    const saved = structuredClone(savedEpisode.value);
+    change((episode) => Object.assign(episode, saved));
   }
 
   /** 深复制片段及嵌套事件，复制品与原片段独立编辑。 */
@@ -166,6 +237,7 @@ export function useEpisodeDraft() {
   /** 撤销只恢复业务内容，保存时间仍代表最近实际写入。 */
   function undo(): void {
     if (!snapshot.value || !canUndo.value) return;
+    editGroup = undefined;
     const previous = past.value[past.value.length - 1]!;
     future.value = [...future.value, snapshot.value.episode];
     past.value = past.value.slice(0, -1);
@@ -175,6 +247,7 @@ export function useEpisodeDraft() {
   /** 重做恢复真实草稿；新编辑会清空重做路径。 */
   function redo(): void {
     if (!snapshot.value || !canRedo.value) return;
+    editGroup = undefined;
     const next = future.value[future.value.length - 1]!;
     past.value = [...past.value, snapshot.value.episode];
     future.value = future.value.slice(0, -1);
@@ -198,6 +271,8 @@ export function useEpisodeDraft() {
         snapshot.value === pending
           ? saved
           : { ...snapshot.value, savedAt: saved.savedAt };
+      savedEpisode.value = structuredClone(saved.episode);
+      editGroup = undefined;
       baseline.value = JSON.stringify(saved.episode);
       saveState.value = "saved";
       error.value = "";
@@ -237,6 +312,10 @@ export function useEpisodeDraft() {
     load,
     change,
     updateAction,
+    endGroup,
+    addAfterAction,
+    splitAction,
+    restoreSaved,
     addAction,
     duplicateAction,
     removeAction,

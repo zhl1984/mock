@@ -7,6 +7,7 @@ import {
   eventTypeOptions,
 } from "./options";
 import type { EpisodeSnapshot } from "./types";
+import { isAttributeValue } from "./template-values";
 
 /** 缓存属于不可信输入，先收窄对象再访问嵌套字段。 */
 function record(value: unknown): value is Record<string, unknown> {
@@ -30,13 +31,30 @@ function list(value: unknown, check: (item: unknown) => boolean): boolean {
 function option(value: unknown, options: readonly string[]): boolean {
   return typeof value === "string" && options.includes(value);
 }
-/** 问题可以被用户标记处理，定位帧为可选非负数。 */
+/** 属性是按 ID 存储的递归 JSON 映射，不接受数组冒充属性集合。 */
+function attributes(value: unknown): boolean {
+  return record(value) && Object.values(value).every(isAttributeValue);
+}
+/** 迁移新增的定位字段保持可选，但存在时必须是可用的字符串。 */
+function optionalStrings(
+  value: Record<string, unknown>,
+  keys: string[],
+): boolean {
+  return keys.every(
+    (key) => value[key] === undefined || typeof value[key] === "string",
+  );
+}
+/**
+ * 恢复人工问题及新增定位字段，定位帧仍为可选非负数。
+ * 存储不删除旧多模态或事件问题，由当前界面的业务校验筛选。
+ */
 function issue(value: unknown): boolean {
   return (
     record(value) &&
     strings(value, ["id", "type", "message"]) &&
     option(value.level, ["error", "warning"]) &&
     typeof value.resolved === "boolean" &&
+    optionalStrings(value, ["actionId", "targetId", "field"]) &&
     (value.frame === undefined ||
       (typeof value.frame === "number" &&
         Number.isFinite(value.frame) &&
@@ -102,18 +120,27 @@ function keyframe(value: unknown): boolean {
     Number(box.y) + Number(box.height) <= 100
   );
 }
-/** 目标空关键帧仍可存为草稿，但提交会阻止缺少有效关键帧的目标。 */
+/**
+ * 目标空关键帧可存为草稿，由提交校验阻止不完整目标。
+ * 新模板身份和属性保持可选，旧快照不需要预先迁移才能读取。
+ */
 function target(value: unknown): boolean {
   return (
     record(value) &&
     strings(value, ["id", "trackId", "category", "name"]) &&
+    optionalStrings(value, ["labelId"]) &&
+    (value.attributes === undefined || attributes(value.attributes)) &&
     option(value.state, targetStateOptions) &&
     numbers(value, ["occlusion"]) &&
     typeof value.truncated === "boolean" &&
     list(value.keyframes, keyframe)
   );
 }
-/** 完整快照校验；损坏数据由加载错误页反馈，绝不静默覆盖旧快照。 */
+/**
+ * 完整快照边界检查，损坏数据由加载错误页反馈而非被种子覆盖。
+ * 新任务语义与全局属性仅在存在时检查，旧快照继续有效。
+ * 这里只检查可安全恢复的结构，不以业务必填规则阻止保存草稿。
+ */
 export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
   if (!record(value) || !record(value.episode)) return false;
   const episode = value.episode;
@@ -134,6 +161,12 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
     Number(episode.fps) > 0 &&
     episode.scene === "具身智能" &&
     episode.source === "第一视角 RGB 视频" &&
+    optionalStrings(episode, ["taskNote"]) &&
+    (episode.taskOutcome === undefined ||
+      option(episode.taskOutcome, ["已完成", "未完成", "无法判断"])) &&
+    (episode.globalAttributes === undefined ||
+      (record(episode.globalAttributes) &&
+        Object.values(episode.globalAttributes).every(attributes))) &&
     option(episode.saveState, [
       "已保存",
       "正在保存",

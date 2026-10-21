@@ -4,6 +4,8 @@ import { i18n } from "@/locales";
 import { embodiedEpisodeMock } from "./seed";
 import { validateEpisode } from "./validation";
 import { isEpisodeSnapshot } from "./storage-validation";
+import { loadEmbodiedTemplate, normalizeEpisodeTemplate } from "./template";
+import { validateEpisodeTemplate } from "./template-values";
 import type { EpisodeSnapshot, WorkbenchContext } from "./types";
 
 /** 明确的具身任务绑定，供页面异步加载后展示入口和样本导航。 */
@@ -58,17 +60,22 @@ function storageKey(context: WorkbenchContext): string {
   return `embodied-annotation:${[context.projectId, context.taskId, context.itemId].map(encodeURIComponent).join(":")}`;
 }
 
-/** 读取经完整嵌套校验的快照；首次访问返回独立种子，损坏文件直接反馈。 */
+/**
+ * 按项目、任务和样本读取完整快照，首次访问才返回独立种子。
+ * 使用当前绑定模板规范化加载副本；损坏文件或缺失模板直接反馈。
+ * 加载不保存，不改写用户已试标的源文件及原保存时间。
+ */
 export async function loadEmbodiedEpisode(
   context: WorkbenchContext,
 ): Promise<EpisodeSnapshot> {
   const task = await getContextTask(context);
   const saved = await readMockStorage(storageKey(context), isEpisodeSnapshot);
-  if (saved) return saved;
+  const template = await loadEmbodiedTemplate(context);
+  if (saved) return normalizeEpisodeTemplate(saved, template);
   const episode = structuredClone(embodiedEpisodeMock);
   episode.taskName = task.taskName;
   episode.id = `EP-20260908-${String(task.sampleIds.indexOf(context.itemId) + 21).padStart(6, "0")}`;
-  return { episode, savedAt: null };
+  return normalizeEpisodeTemplate({ episode, savedAt: null }, template);
 }
 
 /** 保存完整样本快照，拒绝覆盖已提交结果；存储成功才返回新的保存时间。 */
@@ -91,13 +98,23 @@ export async function saveEmbodiedEpisode(
   return saved;
 }
 
-/** 模拟提交前执行业务校验，通过后原子保存质检状态以便重新进入仍锁定。 */
+/**
+ * 旧提交入口同样检查当前模板，避免绕过页面校验提交无效属性。
+ * 常规业务校验与模板校验都通过后，复用原保存入口持久化质检状态。
+ * 保存失败直接抛错，调用者仍持有原草稿，不提前显示提交成功。
+ */
 export async function submitEmbodiedEpisode(
   context: WorkbenchContext,
   snapshot: EpisodeSnapshot,
 ): Promise<EpisodeSnapshot> {
+  if (!isEpisodeSnapshot(snapshot))
+    throw new Error(i18n.global.t("embodiedWorkbench.invalidData"));
+  const template = await loadEmbodiedTemplate(context);
   if (
-    validateEpisode(snapshot.episode).some((issue) => issue.level === "error")
+    [
+      ...validateEpisode(snapshot.episode),
+      ...validateEpisodeTemplate(snapshot.episode, template),
+    ].some((issue) => issue.level === "error")
   )
     throw new Error(i18n.global.t("embodiedWorkbench.submitBlocked"));
   const submitted = structuredClone(snapshot);

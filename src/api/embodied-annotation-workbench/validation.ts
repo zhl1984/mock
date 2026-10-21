@@ -15,18 +15,28 @@ export function parseTime(value: string): number | null {
     : null;
 }
 
-/** 按实际时间排序校验完整动作范围，同时保留尚未处理的人工问题。 */
+/**
+ * 按实际时间检查动作和目标，返回片段、对象及字段定位信息。
+ * 不要求目标数量或人工确认状态；保留新界面仍能处理的人工问题。
+ * 时间检查不改变原始排序或标注时间，避免校验产生隐式业务修改。
+ */
 export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
   const issues: QualityIssue[] = [];
   const actions = episode.actions
     .filter((action) => action.status !== "已跳过")
     .sort((a, b) => a.startMs - b.startMs);
-  /** 添加业务规则问题，文案使用全局语言包以便与属性面板共享。 */
+  /**
+   * 规则结果携带稳定对象与字段 ID，界面无需解析提示文本定位。
+   * 常规文案继续复用既有国际化键，保持旧调用方错误展示一致。
+   */
   function add(
     id: string,
     rule: string,
     code: string,
-    frame?: number,
+    navigation: Pick<
+      QualityIssue,
+      "actionId" | "targetId" | "field" | "frame"
+    > = {},
     level: QualityIssue["level"] = "error",
   ) {
     issues.push({
@@ -40,61 +50,100 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
             ? "描述不完整"
             : "时间边界",
       message: i18n.global.t(`embodiedWorkbench.validation.${rule}`, { code }),
-      frame,
+      ...navigation,
       resolved: false,
     });
   }
-  if (!actions.length) add("episode-empty", "empty", "");
+  if (!actions.length) add("episode-empty", "empty", "", { field: "actions" });
   actions.forEach((action, index) => {
-    if (!action.label.trim()) add(`${action.id}-label`, "label", action.code);
+    /** 同一动作的常规字段问题使用相同定位约定。 */
+    function addAction(
+      rule: string,
+      field: string,
+      level: QualityIssue["level"] = "error",
+    ) {
+      add(
+        `${action.id}-${rule}`,
+        rule,
+        action.code,
+        { actionId: action.id, field },
+        level,
+      );
+    }
+    if (!action.label.trim()) addAction("label", "label");
+    // 非有限数与逆序区间均阻止提交，不依赖播放器自行修正输入。
     if (
       !Number.isFinite(action.startMs) ||
       !Number.isFinite(action.endMs) ||
       action.startMs >= action.endMs
     )
-      add(`${action.id}-range`, "range", action.code);
+      addAction("range", "startMs");
     if (action.startMs < 0 || action.endMs > episode.durationMs)
-      add(`${action.id}-bounds`, "bounds", action.code);
-    if (action.result === "无法判断")
-      add(`${action.id}-result`, "result", action.code);
-    if (!action.targetIds.length)
-      add(`${action.id}-target`, "target", action.code);
-    if (!action.description.trim())
-      add(`${action.id}-description`, "description", action.code);
+      addAction("bounds", action.startMs < 0 ? "startMs" : "endMs");
+    if (action.result === "无法判断") addAction("result", "result");
+    if (!action.description.trim()) addAction("description", "description");
     if (action.confidence < 70)
-      add(
-        `${action.id}-confidence`,
-        "confidence",
-        action.code,
-        undefined,
-        "warning",
-      );
+      addAction("confidence", "confidence", "warning");
+    // 不要求目标数量，但任何已关联目标都必须存在且有明确关键帧。
     action.targetIds.forEach((id) => {
       if (!episode.targets.find((target) => target.id === id)?.keyframes.length)
-        add(`${action.id}-${id}-keyframe`, "keyframe", action.code);
+        add(`${action.id}-${id}-keyframe`, "keyframe", action.code, {
+          actionId: action.id,
+          targetId: id,
+          field: "keyframes",
+        });
     });
     const previous = actions[index - 1];
-    // 用户可以增删动作，不依赖数组顺序；仅比较实际相邻时间范围。
     if (previous && action.startMs < previous.endMs)
-      add(
-        `${action.id}-overlap`,
-        "overlap",
-        action.code,
-        Math.round((action.startMs * episode.fps) / 1000),
-      );
-    if (previous && action.startMs > previous.endMs)
+      add(`${action.id}-overlap`, "overlap", action.code, {
+        actionId: action.id,
+        field: "startMs",
+        frame: Math.round((action.startMs * episode.fps) / 1000),
+      });
+    // 新片段以结束时间 +1ms 创建，允许该边界精度差，不改变原始时间。
+    if (previous && action.startMs - previous.endMs > 1)
       add(
         `${action.id}-gap`,
         "gap",
         action.code,
-        Math.round((previous.endMs * episode.fps) / 1000),
+        {
+          actionId: action.id,
+          field: "startMs",
+          frame: Math.round((previous.endMs * episode.fps) / 1000),
+        },
         "warning",
       );
   });
+  // 没有关联片段的已建对象也不能以空关键帧通过提交。
+  for (const target of episode.targets) {
+    if (
+      !target.keyframes.length &&
+      !issues.some((issue) => issue.targetId === target.id)
+    )
+      add(`${target.id}-keyframe`, "keyframe", target.name, {
+        targetId: target.id,
+        field: "keyframes",
+      });
+  }
   return [
     ...issues,
-    ...episode.actions.flatMap((action) =>
-      action.issues.filter((issue) => !issue.resolved),
-    ),
+    ...episode.actions
+      .filter((action) => action.status !== "已跳过")
+      .flatMap((action) =>
+        action.issues
+          .filter(
+            (issue) =>
+              !issue.resolved &&
+              issue.type !== "多模态" &&
+              !issue.field?.startsWith("events") &&
+              !issue.id.startsWith("event-") &&
+              // 历史样例 issue-07 专门校验已移除的释放/放置事件先后顺序。
+              issue.id !== "issue-07",
+          )
+          .map((issue) => ({
+            ...issue,
+            actionId: issue.actionId ?? action.id,
+          })),
+      ),
   ];
 }

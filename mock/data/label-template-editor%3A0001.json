@@ -1,0 +1,256 @@
+{
+  "name": "机动车标签模版",
+  "labels": [
+    {
+      "id": "retail-product",
+      "displayName": "商品",
+      "exportName": "retail-product",
+      "color": "#1677ff",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "package-condition",
+          "displayName": "包装状态",
+          "exportName": "package-condition",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "package-condition-0",
+              "displayName": "完整",
+              "exportName": "intact",
+              "value": "intact",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "package-condition-1",
+              "displayName": "破损",
+              "exportName": "damaged",
+              "value": "damaged",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "package-condition-2",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "product-code",
+          "displayName": "商品编码",
+          "exportName": "product-code",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "retail-basket",
+      "displayName": "货篮",
+      "exportName": "retail-basket",
+      "color": "#13a987",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "basket-material",
+          "displayName": "货篮材质",
+          "exportName": "basket-material",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "basket-material-0",
+              "displayName": "塑料",
+              "exportName": "plastic",
+              "value": "plastic",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "basket-material-1",
+              "displayName": "金属",
+              "exportName": "metal",
+              "value": "metal",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "basket-material-2",
+              "displayName": "其他",
+              "exportName": "other",
+              "value": "other",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "basket-material-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "basket-note",
+          "displayName": "对象备注",
+          "exportName": "basket-note",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "retail-hook",
+      "displayName": "挂钩",
+      "exportName": "retail-hook",
+      "color": "#fa8c16",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "hook-type",
+          "displayName": "挂钩类型",
+          "exportName": "hook-type",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "hook-type-0",
+              "displayName": "固定挂钩",
+              "exportName": "fixed",
+              "value": "fixed",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "hook-type-1",
+              "displayName": "活动挂钩",
+              "exportName": "movable",
+              "value": "movable",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "hook-type-2",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "hook-note",
+          "displayName": "对象备注",
+          "exportName": "hook-note",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    }
+  ],
+  "globalLabels": [
+    {
+      "id": "retail-scene",
+      "displayName": "作业环境",
+      "exportName": "retail-scene",
+      "color": "#595959",
+      "attributes": [
+        {
+          "id": "scene-type",
+          "displayName": "作业场景",
+          "exportName": "scene-type",
+          "type": "enum",
+          "unit": "",
+          "readonly": true,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "scene-type-0",
+              "displayName": "零售补货",
+              "exportName": "retail",
+              "value": "retail",
+              "description": "",
+              "isDefault": true
+            }
+          ]
+        },
+        {
+          "id": "scene-description",
+          "displayName": "环境描述",
+          "exportName": "scene-description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    }
+  ],
+  "modelMatchingEnabled": false,
+  "modelLabelMatches": []
+}

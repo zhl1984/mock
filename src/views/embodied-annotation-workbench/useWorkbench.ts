@@ -1,4 +1,12 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
@@ -7,47 +15,56 @@ import {
 } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { Modal, message } from "ant-design-vue";
-
 import {
   getEmbodiedTask,
   type EmbodiedTask,
 } from "@/api/embodied-annotation-workbench";
+import {
+  loadEmbodiedTemplate,
+  type WorkbenchTemplate,
+} from "@/api/embodied-annotation-workbench/template";
+import { validateEpisodeTemplate } from "@/api/embodied-annotation-workbench/template-values";
 import type {
   ActionSegment,
-  InteractionEvent,
-  TargetObject,
+  EmbodiedEpisode,
+  QualityIssue,
   WorkbenchContext,
 } from "@/api/embodied-annotation-workbench/types";
+import { formatTime } from "@/api/embodied-annotation-workbench/validation";
+import { useThemeStore } from "@/stores/theme";
 import { useEpisodeDraft } from "./useEpisodeDraft";
+import { useWorkbenchObjects } from "./useWorkbenchObjects";
+import { frameIndex, frameTime, stepFrameTime } from "./time-utils";
 
-/** 编排独立工作台的路由上下文、草稿保护和面板间协作。 */
+/** 原生新版工作台负责上下文编排，持久化与协议转换均留在业务 API。 */
 export function useWorkbench() {
   const { t } = useI18n();
+  const prefix = "embodiedWorkbench.nextUi.";
   const route = useRoute();
   const router = useRouter();
+  const theme = useThemeStore();
   const draft = useEpisodeDraft();
-  const { snapshot, dirty, locked, canUndo, canRedo, issues, saveState } =
-    draft;
+  const { snapshot, dirty, locked, canUndo, canRedo, saveState } = draft;
   const episode = computed(() => snapshot.value?.episode);
+  const template = shallowRef<WorkbenchTemplate | null>(null);
+  const task = shallowRef<EmbodiedTask | null>(null);
   const actionId = ref<string>();
   const targetId = ref<string>();
-  const currentMs = ref(1860);
-  const leftCollapsed = ref(false);
-  const rightCollapsed = ref(false);
-  const activeTab = ref("action");
-  const qualityDrawer = ref(false);
+  const currentMs = ref(0);
+  const tab = ref<"annotations" | "sample" | "issues">("annotations");
+  const view = ref<"segment" | "target" | "sample">("segment");
+  const unit = ref<"seconds" | "frames">("seconds");
+  const checked = ref(false);
+  const loadError = ref("");
+  const templateError = ref("");
+  const loading = ref(false);
   const showGuide = ref(false);
-  const loadError = ref(false);
-  const guideKeys = [
-    "guideActions",
-    "guideTargets",
-    "guideEvents",
-    "guideSubmit",
-  ];
-  const currentAction = computed(
-    () =>
-      episode.value?.actions.find((action) => action.id === actionId.value) ??
-      episode.value?.actions[0],
+  const showShortcuts = ref(false);
+  const preview = ref(false);
+  let requestId = 0;
+  const invalidDrafts = new Set<string>();
+  const currentAction = computed(() =>
+    episode.value?.actions.find((action) => action.id === actionId.value),
   );
   const currentTargets = computed(
     () =>
@@ -55,17 +72,41 @@ export function useWorkbench() {
         currentAction.value?.targetIds.includes(target.id),
       ) ?? [],
   );
-  const currentTarget = computed(
-    () =>
-      currentTargets.value.find((target) => target.id === targetId.value) ??
-      currentTargets.value[0],
-  );
   const context = computed<WorkbenchContext>(() => ({
     projectId: queryString(route.query.projectId),
     taskId: queryString(route.query.taskId),
     itemId: queryString(route.query.itemId),
   }));
-  const task = ref<EmbodiedTask | null>(null);
+  const issues = computed(() => {
+    if (!episode.value) return [];
+    const confirmations: QualityIssue[] = episode.value.actions
+      .filter(
+        (action) => !["已完成", "已保存", "已跳过"].includes(action.status),
+      )
+      .map((action) => ({
+        id: `${action.id}-confirmed`,
+        actionId: action.id,
+        field: "confirmed",
+        type: "动作语义",
+        level: "error",
+        message: t(prefix + "confirmationRequired", { code: action.code }),
+        resolved: false,
+      }));
+    const collected = [
+      ...draft.issues.value,
+      ...confirmations,
+      ...(template.value
+        ? validateEpisodeTemplate(episode.value, template.value)
+        : []),
+    ];
+    return [...new Map(collected.map((issue) => [issue.id, issue])).values()];
+  });
+  const errorCount = computed(
+    () => issues.value.filter((issue) => issue.level === "error").length,
+  );
+  const warningCount = computed(
+    () => issues.value.filter((issue) => issue.level === "warning").length,
+  );
   const sampleIndex = computed(
     () => task.value?.sampleIds.indexOf(context.value.itemId) ?? -1,
   );
@@ -73,104 +114,222 @@ export function useWorkbench() {
   const atEnd = computed(
     () => !task.value || sampleIndex.value >= task.value.sampleIds.length - 1,
   );
-  const progress = computed(() => ({
-    total:
-      episode.value?.actions.filter((action) => action.status !== "已跳过")
-        .length ?? 0,
-    completed:
-      episode.value?.actions.filter(
-        (action) => action.status === "已完成" || action.status === "已保存",
-      ).length ?? 0,
-  }));
-  const gridStyle = computed(() => ({
-    "--ew-left": leftCollapsed.value ? "48px" : "clamp(240px, 16vw, 284px)",
-    "--ew-right": rightCollapsed.value ? "48px" : "clamp(340px, 23vw, 400px)",
-  }));
-  const saveCaption = computed(() => {
-    if (saveState.value === "error") return t("embodiedWorkbench.saveFailed");
-    if (saveState.value === "saving") return t("embodiedWorkbench.saving");
-    if (dirty.value) return t("embodiedWorkbench.saveIdle");
-    return snapshot.value?.savedAt
-      ? t("embodiedWorkbench.savedAt", {
-          time: new Date(snapshot.value.savedAt).toLocaleTimeString("zh-CN", {
-            hour12: false,
-          }),
-        })
-      : t("embodiedWorkbench.unsaved");
+  const saveCaption = computed(() =>
+    saveState.value === "error"
+      ? t("embodiedWorkbench.saveFailed")
+      : saveState.value === "saving"
+        ? t("embodiedWorkbench.saving")
+        : dirty.value
+          ? t("embodiedWorkbench.saveIdle")
+          : snapshot.value?.savedAt
+            ? t("embodiedWorkbench.savedAt", {
+                time: new Date(snapshot.value.savedAt).toLocaleTimeString(
+                  "zh-CN",
+                  { hour12: false },
+                ),
+              })
+            : t("embodiedWorkbench.unsaved"),
+  );
+  const sourceCaption = computed(() =>
+    episode.value
+      ? `${episode.value.source} · ${(episode.value.durationMs / 1000).toFixed(3)}s`
+      : "",
+  );
+  const objects = useWorkbenchObjects({
+    draft,
+    episode,
+    template,
+    actionId,
+    targetId,
+    currentMs,
+    view,
+    seek: handleSeek,
   });
-  const saveClass = computed(() => [
-    "ew-save",
-    dirty.value || saveState.value === "error" ? "ew-save--pending" : "",
-  ]);
+  const linkedObjects = computed(
+    () =>
+      episode.value?.targets.filter((target) =>
+        episode.value?.actions.some((action) =>
+          action.targetIds.includes(target.id),
+        ),
+      ) ?? [],
+  );
+  const frameCount = computed(() =>
+    linkedObjects.value.reduce(
+      (sum, target) => sum + target.keyframes.length,
+      0,
+    ),
+  );
 
-  /** 查询参数只接受单个字符串，拒绝数组形式隐式转换造成错误归属。 */
+  /** 未完成 JSON 输入不得被当作有效属性暂存；有效后立即解除阻断。 */
+  function handleInvalidDraft(id: string, invalid: boolean): void {
+    if (invalid) invalidDrafts.add(id);
+    else invalidDrafts.delete(id);
+  }
+  /** 原始文本尚未通过属性控件校验时保留输入并提示修正。 */
+  function blockInvalidDraft(): boolean {
+    if (!invalidDrafts.size) return false;
+    message.warning(t("embodiedWorkbench.nextUi.attributes.invalidJson"));
+    return true;
+  }
+  /** URL 归属不进行猜测，数组或缺失值交由 API 拒绝。 */
   function queryString(value: unknown): string {
     return typeof value === "string" ? value : "";
   }
-  /** 载入明确项目、任务和样本，首次选择参考页中的第二个动作。 */
-  async function handleLoad() {
+  /** 首次与手工重试读取模板；失败保留可恢复的业务草稿。 */
+  async function handleTemplateLoad(): Promise<void> {
+    templateError.value = "";
     try {
-      task.value = await getEmbodiedTask(
+      template.value = await loadEmbodiedTemplate(context.value);
+    } catch (error) {
+      templateError.value =
+        error instanceof Error ? error.message : t(prefix + "templateFailed");
+    }
+  }
+  /** 路由样本切换隔离加载，异步旧请求不能覆盖当前样本页面。 */
+  async function handleLoad(): Promise<void> {
+    const request = ++requestId;
+    loading.value = true;
+    loadError.value = "";
+    template.value = null;
+    templateError.value = "";
+    try {
+      const nextTask = await getEmbodiedTask(
         context.value.projectId,
         context.value.taskId,
       );
-      loadError.value = !(await draft.load(context.value));
-    } catch {
-      loadError.value = true;
-      task.value = null;
-    }
-    if (!loadError.value && episode.value) {
-      actionId.value =
-        episode.value.actions[1]?.id ?? episode.value.actions[0]?.id;
-      targetId.value = episode.value.targets[0]?.id;
-      currentMs.value = Math.min(1860, episode.value.durationMs);
+      if (request !== requestId) return;
+      task.value = nextTask;
+      if (!(await draft.load(context.value)))
+        throw new Error(draft.error.value || t("embodiedWorkbench.loadFailed"));
+      if (request !== requestId) return;
+      await handleTemplateLoad();
+      const selected =
+        episode.value?.actions.find(
+          (action) => action.status !== "已完成" && action.status !== "已保存",
+        ) ?? episode.value?.actions[0];
+      actionId.value = selected?.id;
+      targetId.value = undefined;
+      currentMs.value = selected?.startMs ?? 0;
+      tab.value = "annotations";
+      view.value = "segment";
+      invalidDrafts.clear();
+      checked.value = false;
+      preview.value = false;
+      objects.handleCancelDraw();
+    } catch (error) {
+      loadError.value =
+        error instanceof Error
+          ? error.message
+          : t("embodiedWorkbench.loadFailed");
+    } finally {
+      if (request === requestId) loading.value = false;
     }
   }
   watch(() => route.fullPath, handleLoad, { immediate: true });
-
-  /** 动作被删除或历史恢复后，选择稳定回落至现存动作。 */
-  watch(currentAction, (action) => {
-    actionId.value = action?.id;
-    if (!action?.targetIds.includes(targetId.value ?? ""))
-      targetId.value = action?.targetIds[0];
+  /** 历史和删除可能移除当前对象，稳定回落而不读取失效引用。 */
+  watch(episode, (value) => {
+    if (!value) return;
+    if (!value.actions.some((action) => action.id === actionId.value))
+      actionId.value = value.actions[0]?.id;
+    if (!currentAction.value?.targetIds.includes(targetId.value ?? "")) {
+      targetId.value = undefined;
+      if (view.value === "target") view.value = "segment";
+    }
   });
-  /** 同时限制按钮、时间轴与键盘输入的播放位置。 */
-  function handleSeek(ms: number) {
-    currentMs.value = Math.max(
-      0,
-      Math.min(episode.value?.durationMs ?? 0, Math.round(ms)),
+  /** 视频时间可保留真实帧小数，显示与数据换算独立。 */
+  function handleSeek(ms: number): void {
+    if (Number.isFinite(ms))
+      currentMs.value = Math.max(
+        0,
+        Math.min(episode.value?.durationMs ?? 0, ms),
+      );
+  }
+  /** 选择动作让素材、结果和编辑器共享同一操作上下文。 */
+  function handleSelect(id: string): void {
+    const action = episode.value?.actions.find((item) => item.id === id);
+    if (!action) return;
+    draft.endGroup();
+    objects.handleCancelDraw();
+    actionId.value = id;
+    targetId.value = undefined;
+    view.value = "segment";
+    if (tab.value === "sample") tab.value = "annotations";
+    handleSeek(action.startMs);
+  }
+  /** 全局页签独立显示整段字段，返回时仍保留上次选择的片段。 */
+  function handleTab(value: "annotations" | "sample" | "issues"): void {
+    draft.endGroup();
+    objects.handleCancelDraw();
+    tab.value = value;
+    view.value = value === "sample" ? "sample" : "segment";
+  }
+  /** 右侧动作字段变化失效当前人工确认，连续输入按字段合并。 */
+  function handleUpdate(patch: Partial<ActionSegment>): void {
+    if (!currentAction.value) return;
+    draft.updateAction(
+      currentAction.value.id,
+      { ...patch, status: "编辑中" },
+      `action:${currentAction.value.id}:${Object.keys(patch).join(",")}`,
     );
   }
-  /** 动作列表与时间轴共享选择状态，并定位片段起点。 */
-  function handleSelect(id: string) {
-    const action = episode.value?.actions.find((item) => item.id === id);
-    if (action) {
-      actionId.value = id;
-      targetId.value = action.targetIds[0];
-      handleSeek(action.startMs);
+  /** 整段语义与模板全局值分别保存，不复制进动作模型。 */
+  function handleEpisodeUpdate(patch: Partial<EmbodiedEpisode>): void {
+    draft.change(
+      (item) => Object.assign(item, patch),
+      `episode:${Object.keys(patch).join(",")}`,
+    );
+  }
+  /** 新增严格使用当前片段结束加一毫秒；无空隙仍让用户修正冲突。 */
+  function handleAdd(id = actionId.value): void {
+    const created = draft.addAfterAction(id);
+    if (!created) {
+      message.warning(t(prefix + "atVideoEnd"));
+      return;
     }
+    handleSelect(created);
+    message.info(
+      t(prefix + "createdAfter", {
+        time: formatTime(currentAction.value?.startMs ?? 0),
+      }),
+    );
   }
-  /** 表单和快捷键修改当前动作，统一经过草稿模型的时间约束。 */
-  function handleUpdate(patch: Partial<ActionSegment>) {
-    if (currentAction.value) draft.updateAction(currentAction.value.id, patch);
+  /** 时间轴单次边界修改合并为一个业务事务。 */
+  function handleTimelineUpdate(
+    id: string,
+    patch: Partial<ActionSegment>,
+  ): void {
+    draft.updateAction(id, { ...patch, status: "编辑中" });
   }
-  /** 时间轴边界使用指定动作 ID，拖动过程中不依赖当前选择变化。 */
-  function handleTimelineUpdate(id: string, patch: Partial<ActionSegment>) {
-    draft.updateAction(id, patch);
+  /** 帧级取整到有效源帧，秒级保持毫秒精度。 */
+  function handleBoundary(field: "startMs" | "endMs"): void {
+    const item = episode.value;
+    if (!item || !currentAction.value) return;
+    const value =
+      unit.value === "frames"
+        ? frameTime(
+            frameIndex(currentMs.value, item.durationMs, item.fps),
+            item.fps,
+          )
+        : Math.round(currentMs.value);
+    draft.updateAction(currentAction.value.id, {
+      [field]: value,
+      status: "编辑中",
+    });
   }
-  /** 创建动作后立即选择它，空动作集合也可继续编辑。 */
-  function handleAdd() {
-    handleSelect(draft.addAction(currentMs.value));
-  }
-  /** 复制后进入新动作，便于继续修改时间范围。 */
-  function handleCopy() {
-    if (currentAction.value) {
-      const id = draft.duplicateAction(currentAction.value.id);
-      if (id) handleSelect(id);
+  /** 拆分动作范围保留原对象关联，两个片段独立待确认。 */
+  function handleSplit(): void {
+    const id =
+      currentAction.value &&
+      draft.splitAction(currentAction.value.id, currentMs.value);
+    if (!id) {
+      message.info(t(prefix + "splitInside"));
+      return;
     }
+    handleSelect(id);
+    message.success(t(prefix + "splitDone"));
   }
-  /** 删除可通过撤销恢复，仍保留一次明确确认避免误触。 */
-  function handleDelete() {
+  /** 删除显式确认，可用统一撤销恢复片段及关联。 */
+  function handleDelete(): void {
     const action = currentAction.value;
     if (!action || locked.value) return;
     Modal.confirm({
@@ -185,26 +344,109 @@ export function useWorkbench() {
       onOk: () => draft.removeAction(action.id),
     });
   }
-  /** 保存失败保留草稿并反馈；成功时间由存储 API 返回。 */
-  async function handleSave(): Promise<boolean> {
-    const saved = await draft.save();
-    if (saved) message.success(t("embodiedWorkbench.saved"));
-    else message.error(t("embodiedWorkbench.saveFailed"));
-    return saved;
+  /** 从自动或模板问题回到它对应的动作、对象和属性。 */
+  async function handleLocate(issue: QualityIssue): Promise<void> {
+    const target =
+      issue.targetId &&
+      episode.value?.targets.find((item) => item.id === issue.targetId);
+    const action =
+      episode.value?.actions.find((item) => item.id === issue.actionId) ??
+      episode.value?.actions.find((item) =>
+        target
+          ? item.targetIds.includes(target.id)
+          : issue.id.startsWith(item.id),
+      );
+    if (action) handleSelect(action.id);
+    if (target) {
+      targetId.value = target.id;
+      view.value = "target";
+    } else if (
+      issue.id.startsWith("episode") ||
+      issue.field?.startsWith("global:")
+    )
+      view.value = "sample";
+    if (issue.frame !== undefined && episode.value)
+      handleSeek(frameTime(issue.frame, episode.value.fps));
+    await nextTick();
+    const controls = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".workbench-inspector input, .workbench-inspector textarea, .workbench-inspector select",
+      ),
+    ];
+    const control = controls.find(
+      (item) =>
+        item.dataset.field === issue.field ||
+        item.dataset.attributeId === issue.field?.replace("attribute:", ""),
+    );
+    control?.focus();
   }
-  /** 提交先展示阻断清单，通过并持久化成功后才报告提交完成。 */
-  async function handleSubmit() {
-    if (issues.value.some((issue) => issue.level === "error")) {
-      activeTab.value = "quality";
-      qualityDrawer.value = true;
-      message.error(t("embodiedWorkbench.submitBlocked"));
+  /** 确认片段仅校验当前内容，其他片段的问题留到整体检查定位。 */
+  function handleConfirm(): void {
+    if (blockInvalidDraft()) return;
+    const action = currentAction.value;
+    if (!action || locked.value) return;
+    const issue = issues.value.find(
+      (item) =>
+        item.level === "error" &&
+        item.field !== "confirmed" &&
+        (item.actionId === action.id ||
+          (item.targetId && action.targetIds.includes(item.targetId)) ||
+          item.id.startsWith(action.id)),
+    );
+    if (issue) {
+      void handleLocate(issue);
+      message.warning(issue.message);
       return;
     }
-    if (await draft.submit())
-      message.success(t("embodiedWorkbench.submitSuccess"));
-    else message.error(t("embodiedWorkbench.saveFailed"));
+    draft.updateAction(action.id, { status: "已完成" });
+    message.success(t(prefix + "confirmed", { code: action.code }));
+    const next = episode.value?.actions.find(
+      (item) => item.status !== "已完成" && item.status !== "已保存",
+    );
+    if (next) handleSelect(next.id);
   }
-  /** 切换样本和返回前提供保存机会，取消或保存失败均保留当前页面。 */
+  /** 原 API 实际写入成功才反馈成功，并保留并发输入的脏状态。 */
+  async function handleSave(): Promise<boolean> {
+    if (blockInvalidDraft()) return false;
+    const saved = await draft.save();
+    if (saved) message.success(t("embodiedWorkbench.saveSuccess"));
+    else message.error(draft.error.value || t("embodiedWorkbench.saveFailed"));
+    return saved;
+  }
+  /** 恢复真正已保存样本，可撤销，不用默认样例覆盖当前输入。 */
+  function handleRestore(): void {
+    draft.restoreSaved();
+    message.info(t(prefix + "restored"));
+  }
+  /** 全局检查保留错误定位，全部必要条件通过才进入预览。 */
+  function handleCheck(): void {
+    if (blockInvalidDraft()) return;
+    if (!template.value || locked.value) return;
+    checked.value = true;
+    const first = issues.value.find((issue) => issue.level === "error");
+    if (first) {
+      tab.value = "issues";
+      void handleLocate(first);
+      return;
+    }
+    preview.value = true;
+  }
+  /** 预览确认后仍重新执行 API 校验，保存质检状态才锁定。 */
+  async function handleSubmit(): Promise<void> {
+    if (blockInvalidDraft()) return;
+    if (issues.value.some((issue) => issue.level === "error")) {
+      preview.value = false;
+      handleCheck();
+      return;
+    }
+    const saved = await draft.submit();
+    if (saved) {
+      preview.value = false;
+      message.success(t("embodiedWorkbench.submitSuccess"));
+    } else
+      message.error(draft.error.value || t("embodiedWorkbench.submitBlocked"));
+  }
+  /** 关页和路由离开保留现有保存确认规则。 */
   async function protectDraft(): Promise<boolean> {
     if (!dirty.value) return true;
     return new Promise((resolve) =>
@@ -213,17 +455,13 @@ export function useWorkbench() {
         content: t("embodiedWorkbench.dirtyContent"),
         okText: t("embodiedWorkbench.saveAndLeave"),
         cancelText: t("embodiedWorkbench.cancel"),
-        onOk: async () => {
-          resolve(await handleSave());
-        },
-        onCancel: () => {
-          resolve(false);
-        },
+        onOk: async () => resolve(await handleSave()),
+        onCancel: () => resolve(false),
       }),
     );
   }
-  /** 同任务样本通过明确的样本列表前后切换，不生成不存在的 ID。 */
-  async function handleSample(direction: number) {
+  /** 同任务导航只选择 API 明确提供的样本，不生成不存在的样本参数。 */
+  async function handleSample(direction: number): Promise<void> {
     const itemId = task.value?.sampleIds[sampleIndex.value + direction];
     if (itemId && (await protectDraft()))
       await router.replace({
@@ -231,203 +469,139 @@ export function useWorkbench() {
         query: { ...route.query, itemId },
       });
   }
-  /** 浏览器关页或刷新时让原生确认框保护尚未保存的编辑。 */
-  function handleBeforeUnload(event: BeforeUnloadEvent) {
+  /** 草稿未保存时使用浏览器原生离开保护。 */
+  function handleBeforeUnload(event: BeforeUnloadEvent): void {
     if (dirty.value) {
       event.preventDefault();
       event.returnValue = "";
     }
   }
+  /** 仅工作区快捷键可写标注；输入框、对话框保留控件自身键盘行为。 */
+  function handleKeyboard(event: KeyboardEvent): void {
+    const target = event.target;
+    if (
+      (target instanceof Element &&
+        target.closest(
+          "input,textarea,select,[contenteditable=true],.ant-modal",
+        )) ||
+      document.querySelector(".ant-modal-wrap:not([style*='display: none'])") ||
+      !episode.value
+    )
+      return;
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) draft.redo();
+        else draft.undo();
+      }
+      return;
+    }
+    if (event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "i" || key === "o") {
+      event.preventDefault();
+      handleBoundary(key === "i" ? "startMs" : "endMs");
+    }
+    if (key === "s") handleSplit();
+    if (key === "b") objects.handleObjectAdd();
+    if (key === "v" || key === "escape") objects.handleCancelDraw();
+    if (key === "arrowleft" || key === "arrowright") {
+      event.preventDefault();
+      handleSeek(
+        stepFrameTime(
+          currentMs.value,
+          key === "arrowleft" ? -1 : 1,
+          episode.value.durationMs,
+          episode.value.fps,
+        ),
+      );
+    }
+  }
+  /** 页面主题沿用平台主题 Store，不创建业务持久化或另一套主题配置。 */
+  function handleTheme(): void {
+    theme.setThemeMode(theme.isDark ? "light" : "dark");
+  }
+  /** 对象编辑完成返回片段，不改变视频当前位置。 */
+  function handleBack(): void {
+    draft.endGroup();
+    view.value = "segment";
+    targetId.value = undefined;
+  }
+  /** 时间单位切换只影响显示，不产生草稿修改。 */
+  function handleUnit(value: "seconds" | "frames"): void {
+    draft.endGroup();
+    unit.value = value;
+  }
   onBeforeRouteLeave(protectDraft);
   onBeforeRouteUpdate(protectDraft);
-  onMounted(() => window.addEventListener("beforeunload", handleBeforeUnload));
-  onBeforeUnmount(() =>
-    window.removeEventListener("beforeunload", handleBeforeUnload),
-  );
-
-  /** 对象属性更新在一次事务内完成，保留完整撤销记录。 */
-  function handleTargetUpdate(id: string, patch: Partial<TargetObject>) {
-    draft.change((item) => {
-      item.targets = item.targets.map((target) =>
-        target.id === id ? { ...target, ...patch } : target,
-      );
-    });
-  }
-  /** 新对象具有独立 Track ID，同时关联当前动作并选中。 */
-  function handleTargetAdd() {
-    const action = currentAction.value;
-    if (!action || !episode.value) return;
-    const id = `target-${crypto.randomUUID()}`;
-    draft.change((item) => {
-      const trackNo =
-        Math.max(
-          0,
-          ...item.targets.map((target) => Number(target.trackId.slice(1)) || 0),
-        ) + 1;
-      item.targets.push({
-        id,
-        trackId: `T${String(trackNo).padStart(2, "0")}`,
-        category: t("embodiedWorkbench.targetPackage"),
-        name: t("embodiedWorkbench.newTarget"),
-        state: "未知",
-        occlusion: 0,
-        truncated: false,
-        keyframes: [
-          {
-            frame: Math.round((currentMs.value * item.fps) / 1000),
-            timeMs: currentMs.value,
-            box: { x: 34, y: 24, width: 15, height: 30 },
-            visible: true,
-          },
-        ],
-      });
-      item.actions = item.actions.map((item) =>
-        item.id === action.id
-          ? { ...item, targetIds: [...item.targetIds, id] }
-          : item,
-      );
-    });
-    targetId.value = id;
-  }
-  /** 新事件记录真实当前帧、主体和当前目标关联。 */
-  function handleEventAdd() {
-    const action = currentAction.value;
-    if (action && episode.value)
-      handleUpdate({
-        events: [
-          ...action.events,
-          {
-            id: `event-${crypto.randomUUID()}`,
-            type: "接触开始",
-            frame: Math.round((currentMs.value * episode.value.fps) / 1000),
-            timeMs: currentMs.value,
-            actor: action.actor,
-            targetId: currentTarget.value?.id,
-          },
-        ],
-      });
-  }
-  /** 事件更新保持其他事件内容和顺序不变。 */
-  function handleEventUpdate(id: string, patch: Partial<InteractionEvent>) {
-    if (currentAction.value)
-      handleUpdate({
-        events: currentAction.value.events.map((event) =>
-          event.id === id ? { ...event, ...patch } : event,
-        ),
-      });
-  }
-  /** 删除当前动作内指定事件，可撤销恢复。 */
-  function handleEventRemove(id: string) {
-    if (currentAction.value)
-      handleUpdate({
-        events: currentAction.value.events.filter((event) => event.id !== id),
-      });
-  }
-  /** 质量问题定位同时选中该帧所属动作，避免显示无关表单。 */
-  function handleLocate(frame: number) {
-    const ms = (frame * 1000) / (episode.value?.fps ?? 30);
-    const action = episode.value?.actions.find(
-      (item) => ms >= item.startMs && ms < item.endMs,
-    );
-    if (action) {
-      actionId.value = action.id;
-      targetId.value = action.targetIds[0];
-    }
-    handleSeek(ms);
-    qualityDrawer.value = false;
-  }
-  /** 只处理用户明确确认的人工问题，不删除自动检查项。 */
-  function handleResolve(id: string) {
-    draft.change((item) => {
-      item.actions = item.actions.map((action) => ({
-        ...action,
-        issues: action.issues.map((issue) =>
-          issue.id === id ? { ...issue, resolved: true } : issue,
-        ),
-      }));
-    });
-  }
-  /** 工作台各面板的临时 UI 状态不写入业务快照。 */
-  function handleTab(key: string) {
-    activeTab.value = key;
-  }
-  /** 目标框入口打开目标页并保留当前对象。 */
-  function handleTargetTab() {
-    activeTab.value = "target";
-    rightCollapsed.value = false;
-  }
-  /** 当前动作内对象的查看选择。 */
-  function handleTargetSelect(id: string) {
-    targetId.value = id;
-  }
-  /** 折叠左栏时让中间媒体区域获得空间。 */
-  function handleLeftToggle() {
-    leftCollapsed.value = !leftCollapsed.value;
-  }
-  /** 折叠右栏时保留恢复入口。 */
-  function handleRightToggle() {
-    rightCollapsed.value = !rightCollapsed.value;
-  }
-  /** 打开规范，不修改当前数据。 */
-  function handleGuide() {
-    showGuide.value = true;
-  }
-  /** 质量面板与提交失败共用同一问题抽屉。 */
-  function handleQuality() {
-    qualityDrawer.value = true;
-  }
+  onMounted(() => {
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("keydown", handleKeyboard);
+  });
+  onBeforeUnmount(() => {
+    requestId++;
+    window.removeEventListener("beforeunload", handleBeforeUnload);
+    window.removeEventListener("keydown", handleKeyboard);
+  });
   return {
     t,
+    prefix,
     draft,
     snapshot,
     dirty,
     locked,
     canUndo,
     canRedo,
-    issues,
     saveState,
     episode,
+    template,
     currentAction,
     currentTargets,
-    currentTarget,
     currentMs,
-    leftCollapsed,
-    rightCollapsed,
-    activeTab,
-    qualityDrawer,
-    showGuide,
-    loadError,
-    guideKeys,
+    actionId,
+    targetId,
+    tab,
+    view,
+    unit,
+    checked,
+    issues,
+    errorCount,
+    warningCount,
+    linkedObjects,
+    frameCount,
+    saveCaption,
+    sourceCaption,
     atStart,
     atEnd,
-    progress,
-    gridStyle,
-    saveCaption,
-    saveClass,
+    loading,
+    loadError,
+    templateError,
+    showGuide,
+    showShortcuts,
+    preview,
+    ...objects,
     handleLoad,
+    handleTemplateLoad,
     handleSeek,
     handleSelect,
+    handleTab,
     handleUpdate,
-    handleTimelineUpdate,
+    handleEpisodeUpdate,
     handleAdd,
-    handleCopy,
+    handleTimelineUpdate,
+    handleBoundary,
+    handleSplit,
     handleDelete,
+    handleLocate,
+    handleConfirm,
     handleSave,
+    handleRestore,
+    handleCheck,
     handleSubmit,
     handleSample,
-    handleTargetUpdate,
-    handleTargetAdd,
-    handleEventAdd,
-    handleEventUpdate,
-    handleEventRemove,
-    handleLocate,
-    handleResolve,
-    handleTab,
-    handleTargetTab,
-    handleTargetSelect,
-    handleLeftToggle,
-    handleRightToggle,
-    handleGuide,
-    handleQuality,
+    handleTheme,
+    handleBack,
+    handleUnit,
+    handleInvalidDraft,
   };
 }

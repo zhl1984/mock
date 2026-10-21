@@ -1,4 +1,17 @@
+import nextUi from "./embodied-workbench-v2";
+import templateUi from "./embodied-template-v2";
+import inspectorUi from "./embodied-inspector-v2";
+import playerUi from "./embodied-player-v2";
+import timelineUi from "./embodied-timeline-v2";
+
 export default {
+  nextUi: {
+    ...nextUi,
+    ...templateUi,
+    ...inspectorUi,
+    player: playerUi,
+    timeline: timelineUi,
+  },
   title: "具身智能标注工作台",
   back: "返回任务详情",
   firstPerson: "第一视角",

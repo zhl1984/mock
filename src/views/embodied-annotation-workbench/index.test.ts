@@ -1,8 +1,11 @@
 import {
   useMockFileStorage,
+  writeTestMockRecord,
   readTestMockRecord,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
+import templateFixture from "../../../mock/data/label-template-editor%3A0001.json";
+import { createPinia } from "pinia";
 import { createApp, h, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
@@ -15,6 +18,9 @@ let cleanup: (() => void) | undefined;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+    () => undefined,
+  );
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation(() => ({
@@ -35,7 +41,12 @@ async function mountPage() {
     ...(await getLocalProjectDetail("PJ202609230001"))!,
     projectName: "测试具身智能",
     sceneName: "具身智能",
+    labelTemplate: { name: "机动车标签模版", modelMatch: "no" },
   });
+  await writeTestMockRecord("label-template-mocks", [
+    { id: "0001", name: "机动车标签模版" },
+  ]);
+  await writeTestMockRecord("label-template-editor:0001", templateFixture);
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/uitool/embodied-annotation", component: Page }],
@@ -51,10 +62,21 @@ async function mountPage() {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp({ render: () => h(RouterView) });
-  app.use(router).use(i18n).use(Antd);
+  app.use(createPinia()).use(router).use(i18n).use(Antd);
   app.mount(container);
   await vi.waitFor(() =>
     expect(container.querySelector(".ew-toolbar")).not.toBeNull(),
+  );
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('textarea[aria-label="动作描述"]'),
+    ).not.toBeNull(),
+  );
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector<HTMLButtonElement>('button[aria-label="下一个"]')
+        ?.disabled,
+    ).toBe(false),
   );
   await nextTick();
   cleanup = () => {
@@ -75,10 +97,8 @@ describe("具身智能完整工作台", () => {
   it("显示 Episode 时长与动作，编辑后可撤销、重做并保存", async () => {
     const { container, router } = await mountPage();
     expect(container.textContent).toContain("00:08.986");
-    expect(
-      container.querySelector<HTMLInputElement>(".task-panel input")?.value,
-    ).toBe("机器人运动轨迹标注任务");
-    expect(container.querySelectorAll("nav")).toHaveLength(0);
+    expect(container.textContent).toContain("机器人运动轨迹标注任务");
+
     const input = container.querySelector<HTMLTextAreaElement>(
       'textarea[aria-label="动作描述"]',
     )!;
@@ -115,16 +135,66 @@ describe("具身智能完整工作台", () => {
     click(container, "下一个");
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
-    expect(router.currentRoute.value.query.itemId).toBe("project-sample-2");
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.itemId).toBe("project-sample-2"),
+    );
     await vi.waitFor(() =>
       expect(container.textContent).toContain("EP-20260908-000022"),
     );
     click(container, "上一个");
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
-    expect(router.currentRoute.value.query.itemId).toBe("project-sample-1");
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.itemId).toBe("project-sample-1"),
+    );
     await vi.waitFor(() =>
       expect(container.textContent).toContain("EP-20260908-000021"),
     );
   });
+});
+
+it("新工作台不展示旧数据源与事件入口，整段属性独立切换且帧级显示连续帧块", async () => {
+  const { container } = await mountPage();
+  expect(container.textContent).not.toContain("交互事件");
+  expect(container.textContent).not.toContain("数据源");
+  const semantics = [
+    ...container.querySelectorAll<HTMLButtonElement>('button[role="tab"]'),
+  ].find((button) => button.textContent?.trim() === "整段语义")!;
+  semantics.click();
+  await nextTick();
+  expect(
+    container.querySelector('[data-field="taskDescription"]'),
+  ).not.toBeNull();
+  expect(container.textContent).toContain("作业环境");
+  const segments = [
+    ...container.querySelectorAll<HTMLButtonElement>('button[role="tab"]'),
+  ].find((button) => button.textContent?.includes("操作片段"))!;
+  segments.click();
+  await nextTick();
+  click(container, "帧级");
+  await nextTick();
+  expect(container.querySelectorAll(".at-cell")).toHaveLength(270);
+});
+
+it("片段内对象入口读取任务模板，保存后保留对象模板标识", async () => {
+  const { container, router } = await mountPage();
+  const add = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent?.includes("添加对象"),
+  )!;
+  add.click();
+  await nextTick();
+  expect(document.body.textContent).toContain("关联已有对象");
+  expect(document.body.textContent).toContain("机动车标签模版");
+  const cancel = [
+    ...document.body.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((button) => button.textContent?.replace(/\s/g, "") === "取消")!;
+  cancel.click();
+  await nextTick();
+  click(container, "暂存");
+  await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
+  const key = `embodied-annotation:${String(router.currentRoute.value.query.projectId)}:project-task-3:project-sample-1`;
+  const saved = (await readTestMockRecord(key)) as {
+    episode: { targets: { labelId?: string }[] };
+  };
+  expect(saved.episode.targets[0]?.labelId).toBe("retail-product");
 });
