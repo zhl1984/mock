@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import type { WorkbenchTask, WorkbenchTaskType } from "@/api/workbench";
 import { formatDate } from "@/utils/format";
 
@@ -9,6 +10,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const router = useRouter();
 
 /** 待办只切换全部、待标注、待审核。 */
 const TODO_TABS = ["all", "annotation", "quality"] as const;
@@ -18,6 +20,7 @@ type TodoTab = (typeof TODO_TABS)[number];
 
 interface TodoRowView {
   taskId: number;
+  taskType: WorkbenchTaskType;
   title: string;
   meta: string;
   actionLabel: string;
@@ -86,9 +89,18 @@ function formatPaginationTotal(total: number, range: [number, number]) {
   });
 }
 
-/** 待办按钮暂不跳转。保留 taskId，后续再接具体页面。 */
-function handleTodoAction(_taskId: number) {
-  return;
+/**
+ * 标注待办进入标注任务详情，审核待办进入质检任务详情。
+ * 两条详情页都按任务 id 取数，不额外请求。
+ */
+function handleTodoAction(taskId: number, taskType: WorkbenchTaskType) {
+  void router.push({
+    name:
+      taskType === "ANNOTATION"
+        ? "annotation-task-detail"
+        : "quality-task-detail",
+    params: { id: String(taskId) },
+  });
 }
 
 /** 生成标注或质检行。进度用已处理数和样本总数。 */
@@ -97,6 +109,7 @@ function toRowView(item: WorkbenchTask): TodoRowView {
   const actionKey = item.taskType === "ANNOTATION" ? "annotation" : "quality";
   return {
     taskId: item.taskId,
+    taskType: item.taskType,
     title: item.taskName,
     meta: t("workbench.todos.projectMeta", {
       project: item.projectName,
@@ -167,7 +180,7 @@ watch(
           class="option-btn"
           type="primary"
           ghost
-          @click="handleTodoAction(item.taskId)"
+          @click="handleTodoAction(item.taskId, item.taskType)"
         >
           {{ item.actionLabel }}
         </a-button>

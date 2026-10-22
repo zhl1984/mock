@@ -1,18 +1,22 @@
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "vue-i18n";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
-import type { WorkbenchTask } from "@/api/workbench";
+import type { WorkbenchTask, WorkbenchTaskType } from "@/api/workbench";
 import zhCN from "@/locales/messages/zh-CN";
 import WorkbenchTodos from "./WorkbenchTodos.vue";
 
 const mountedApps: Array<() => void> = [];
 
-/** 生成一条进行中待办，只变化序号和名称，方便断言当前页。 */
-function createTask(index: number): WorkbenchTask {
+/** 生成一条进行中待办，只变化序号、名称和任务类型。 */
+function createTask(
+  index: number,
+  taskType: WorkbenchTaskType = "ANNOTATION",
+): WorkbenchTask {
   return {
     taskId: index,
-    taskType: "ANNOTATION",
+    taskType,
     taskName: `待办 ${index}`,
     status: "IN_PROGRESS",
     assigneeId: 1,
@@ -41,37 +45,85 @@ function installMatchMedia() {
   });
 }
 
-/** 挂载待办列表，使用真实分页组件确认超过 5 条才出现翻页。 */
-function mountTodos(count: number) {
+/** 挂载待办列表。分页用例走标注任务，跳转用例可指定任务类型。 */
+function mountTodos(
+  count: number,
+  taskType: WorkbenchTaskType = "ANNOTATION",
+): { container: HTMLElement; router: Router } {
   installMatchMedia();
   const items = Array.from({ length: count }, (_, index) =>
-    createTask(index + 1),
+    createTask(index + 1, taskType),
   );
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/", component: { template: "<div />" } },
+      {
+        path: "/annotation-task/:id",
+        name: "annotation-task-detail",
+        component: { template: "<div />" },
+      },
+      {
+        path: "/quality-task/:id",
+        name: "quality-task-detail",
+        component: { template: "<div />" },
+      },
+    ],
+  });
   const root = defineComponent({
     setup: () => () => h(WorkbenchTodos, { items }),
   });
   const container = document.createElement("div");
   const app = createApp(root);
+  app.use(router);
   app.use(
     createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zhCN } }),
   );
   app.mount(container);
   mountedApps.push(() => app.unmount());
-  return container;
+  return { container, router };
 }
 
 afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
 
 describe("WorkbenchTodos pagination", () => {
   it("shows every row and hides the pager when there are 5 todos", () => {
-    const text = mountTodos(5).textContent ?? "";
+    const text = mountTodos(5).container.textContent ?? "";
 
     expect(text).toContain("待办 5");
     expect(text).not.toContain("共 5 条");
   });
 
+  it("opens the annotation detail for a labeling todo", async () => {
+    const { container, router } = mountTodos(1);
+    const action = [...container.querySelectorAll("button")].find((item) =>
+      item.textContent?.includes("继续标注"),
+    );
+
+    action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+    await router.isReady();
+
+    expect(router.currentRoute.value.name).toBe("annotation-task-detail");
+    expect(router.currentRoute.value.params.id).toBe("1");
+  });
+
+  it("opens the quality detail for a review todo", async () => {
+    const { container, router } = mountTodos(1, "QUALITY");
+    const action = [...container.querySelectorAll("button")].find((item) =>
+      item.textContent?.includes("继续审核"),
+    );
+
+    action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+    await router.isReady();
+
+    expect(router.currentRoute.value.name).toBe("quality-task-detail");
+    expect(router.currentRoute.value.params.id).toBe("1");
+  });
+
   it("pages 6 todos by 5 and keeps the sixth row on the next page", async () => {
-    const container = mountTodos(6);
+    const { container } = mountTodos(6);
     const pageTwo = [...container.querySelectorAll("a")].find(
       (item) => item.textContent === "2",
     );

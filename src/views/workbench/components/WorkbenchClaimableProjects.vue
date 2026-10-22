@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { CalendarOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type {
   WorkbenchProject,
@@ -13,6 +14,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const router = useRouter();
 
 const CLAIM_TABS = ["all", "annotation", "quality"] as const;
 type ClaimTab = (typeof CLAIM_TABS)[number];
@@ -49,9 +51,15 @@ function handleTabChange(key: string | number) {
   activeTab.value = key;
 }
 
-/** 进入项目尚未接入。保留 projectCode，后续再接项目页。 */
-function handleEnter(_projectCode: string) {
-  return;
+/**
+ * 进入该项目的任务页。
+ * 路径参数使用项目编码 projectCode，与项目列表「任务」入口一致。
+ */
+function handleEnter(projectCode: string) {
+  void router.push({
+    name: "project-task-v2",
+    params: { id: projectCode },
+  });
 }
 
 /** 项目名称和 projectCode 都参与匹配，忽略首尾空格和大小写。 */
