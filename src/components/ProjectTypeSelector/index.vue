@@ -1,38 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, type Component } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  AimOutlined,
-  ApartmentOutlined,
-  AppstoreOutlined,
-  AudioOutlined,
-  AuditOutlined,
-  BoxPlotOutlined,
-  CameraOutlined,
-  CopyOutlined,
-  CustomerServiceOutlined,
-  DatabaseOutlined,
-  EditOutlined,
-  FieldTimeOutlined,
-  FileSearchOutlined,
-  FileTextOutlined,
-  FilterOutlined,
-  LikeOutlined,
-  MedicineBoxOutlined,
-  MessageOutlined,
-  OneToOneOutlined,
-  PictureOutlined,
-  QuestionCircleOutlined,
-  RadarChartOutlined,
-  RobotOutlined,
-  ScissorOutlined,
-  SoundOutlined,
-  SplitCellsOutlined,
-  TableOutlined,
-  TagsOutlined,
-  VideoCameraOutlined,
-} from "@ant-design/icons-vue";
+import { AppstoreOutlined } from "@ant-design/icons-vue";
 import { useProjectTypeStore } from "@/stores/project-type";
+import DmProjectTypeIcon, {
+  PROJECT_TYPE_ICON_CODES,
+} from "@/components/icons/ProjectTypeIcon.vue";
 import type {
   ProjectTypeSelectorCategory,
   ProjectTypeSelectorOption,
@@ -40,45 +13,41 @@ import type {
 
 defineOptions({ name: "ProjectTypeSelector" });
 
-/** 类型编码到展示图标的映射：取 @ant-design/icons-vue 语义最接近的近似图标，可按设计稿替换。 */
-const TYPE_CODE_ICONS: Record<string, Component> = {
-  IMAGE_2D: PictureOutlined,
-  IMAGE_2D_SEQUENCE: CopyOutlined,
-  IMAGE_VIDEO_TRACKING: AimOutlined,
-  IMAGE_CLEANING: FilterOutlined,
-  IMAGE_SAR: RadarChartOutlined,
-  IMAGE_CT: MedicineBoxOutlined,
-  POINT_CLOUD_3D: BoxPlotOutlined,
-  POINT_CLOUD_3D_SEQUENCE: OneToOneOutlined,
-  POINT_CLOUD_4D: FieldTimeOutlined,
-  POINT_CLOUD_LARGE: DatabaseOutlined,
-  TEXT_SUMMARIZATION: FileTextOutlined,
-  TEXT_MULTI_TURN_DIALOGUE: MessageOutlined,
-  TEXT_REWRITING: EditOutlined,
-  TEXT_MIND_MAP: ApartmentOutlined,
-  TEXT_ENTITY_RECOGNITION: TagsOutlined,
-  TEXT_PARSING: FileSearchOutlined,
-  TEXT_QA_PAIR: QuestionCircleOutlined,
-  TEXT_ANSWER_SELECTION: LikeOutlined,
-  LLM_MULTIDIMENSIONAL_TABLE: TableOutlined,
-  LLM_EVALUATION: AuditOutlined,
-  AUDIO_TRANSCRIPTION: AudioOutlined,
-  AUDIO_SEGMENTATION: ScissorOutlined,
-  AUDIO_STEREO_SEGMENTATION: SoundOutlined,
-  VIDEO_ANNOTATION: VideoCameraOutlined,
-  VIDEO_SEGMENTATION: SplitCellsOutlined,
-  COLLECTION_AGENT_TRACKER: RobotOutlined,
-  COLLECTION_IMAGE: CameraOutlined,
-  COLLECTION_AUDIO: CustomerServiceOutlined,
+/**
+ * 设计器编码（designerCode）到专属图标键（DmProjectTypeIcon）的映射：
+ * 后端编码带 _DESIGNER 后缀，且个别命名与图标键不同（3D_DY 即 3D 点云、CT_DESIGNER 即 CT 医学影像），
+ * 统一在此转换为图标键；展示映射属展示层职责，不进入 API 业务模型。未收录编码回退通用图标。
+ */
+const DESIGNER_ICON_KEYS: Record<string, string> = {
+  IMAGE_2D_DESIGNER: "image-2d",
+  IMAGE_2D_SEQUENCE_DESIGNER: "image-sequence-2d",
+  IMAGE_VIDEO_TRACKING_DESIGNER: "video-object-tracking",
+  IMAGE_CLEANING_DESIGNER: "image-cleaning",
+  IMAGE_SAR_DESIGNER: "sar",
+  CT_DESIGNER: "ct-medical-image",
+  "3D_DY": "point-cloud-3d",
+  POINT_CLOUD_3D_SEQUENCE_DESIGNER: "point-cloud-3d-sequence",
+  POINT_CLOUD_4D_DESIGNER: "point-cloud-4d",
+  POINT_CLOUD_LARGE_DESIGNER: "point-cloud-large",
+  TEXT_SUMMARIZATION_DESIGNER: "text-summary",
+  TEXT_MULTI_TURN_DIALOGUE_DESIGNER: "text-multi-turn-dialogue",
+  TEXT_REWRITING_DESIGNER: "text-rewrite",
+  TEXT_MIND_MAP_DESIGNER: "text-mind-map",
+  TEXT_ENTITY_RECOGNITION_DESIGNER: "text-entity-recognition",
+  TEXT_PARSING_DESIGNER: "text-parsing",
+  TEXT_QA_PAIR_DESIGNER: "text-qa-pair",
+  TEXT_ANSWER_SELECTION_DESIGNER: "text-answer-selection",
+  LLM_MULTIDIMENSIONAL_TABLE_DESIGNER: "large-model-table",
+  LLM_EVALUATION_DESIGNER: "large-model-evaluation",
+  AUDIO_TRANSCRIPTION_DESIGNER: "audio-transcription",
+  AUDIO_SEGMENTATION_DESIGNER: "audio-segmentation",
+  AUDIO_STEREO_SEGMENTATION_DESIGNER: "audio-dual-channel-segmentation",
+  VIDEO_ANNOTATION_DESIGNER: "video-annotation",
+  VIDEO_SEGMENTATION_DESIGNER: "video-segmentation",
+  COLLECTION_AGENT_TRACKER_DESIGNER: "agent-tracker",
+  COLLECTION_IMAGE_DESIGNER: "image-collection",
+  COLLECTION_AUDIO_DESIGNER: "audio-collection",
 };
-
-/** 未匹配到类型编码时使用的兜底图标。 */
-const FALLBACK_ICON = AppstoreOutlined;
-
-/** 返回选项卡片展示图标。 */
-function resolveOptionIcon(typeCode: string): Component {
-  return TYPE_CODE_ICONS[typeCode] ?? FALLBACK_ICON;
-}
 
 const props = defineProps<{
   /** 项目类型分类数据；不传时组件自动经全局 store 加载并缓存，传入时以传入内容为准。 */
@@ -178,7 +147,7 @@ watch(
   },
 );
 
-/** 页签与卡片的展示配置：解析图标并标记选中态，模板仅保留简单绑定。 */
+/** 页签与卡片的展示配置：标记选中态与专属图标命中情况，模板仅保留简单绑定。 */
 const categoryPanes = computed(() =>
   effectiveCategories.value.map((category) => ({
     key: category.categoryCode,
@@ -187,7 +156,11 @@ const categoryPanes = computed(() =>
       id: option.id,
       title: option.typeName,
       description: option.description,
-      icon: resolveOptionIcon(option.typeCode),
+      // 设计器编码映射为专属图标键；键未收录或图标组件不含该图形时回退通用图标。
+      iconKey: DESIGNER_ICON_KEYS[option.typeCode],
+      hasTypeIcon:
+        DESIGNER_ICON_KEYS[option.typeCode] !== undefined &&
+        PROJECT_TYPE_ICON_CODES.has(DESIGNER_ICON_KEYS[option.typeCode]),
       selected: selectedIds.value.includes(option.id),
     })),
   })),
@@ -234,7 +207,12 @@ function handleSelect(optionId: number): void {
             >
               <div class="pts-card-head">
                 <span class="pts-card-icon">
-                  <component :is="option.icon" />
+                  <!-- 编码映射到专属图标时渲染对应 SVG，未收录编码回退通用图标。 -->
+                  <DmProjectTypeIcon
+                    v-if="option.hasTypeIcon"
+                    :type="option.iconKey"
+                  />
+                  <AppstoreOutlined v-else />
                 </span>
                 <span class="pts-card-title font-base">{{ option.title }}</span>
               </div>
@@ -333,19 +311,19 @@ function handleSelect(optionId: number): void {
 /* 图标底色沿用列表统计卡片的浅蓝圆底样式。 */
 .pts-card-icon {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   flex: 0 0 36px;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 5px;
   color: #1677ff;
   background: #edf5ff;
   font-size: 18px;
 }
 
 .pts-card-icon :deep(svg) {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 
 .pts-card-title {

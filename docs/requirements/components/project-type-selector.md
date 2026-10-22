@@ -15,7 +15,7 @@
   1. 调用方传入 `data`（`ProjectTypeSelectorCategory[]`，字段见 `src/components/ProjectTypeSelector/types.ts`），此时完全以传入内容为准，不触发 store 请求，数据状态由调用方自行控制；
   2. 不传 `data` 时，组件挂载后调用全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）的 `initialize()`：首次加载 `src/api/project.ts` 的 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，`status` 参数默认 `ENABLED`）并缓存，并发请求合并，后续使用直接读缓存；加载中组件内置 spin，失败内置「项目类型加载失败」提示，重新挂载组件可重试。接口处于前后端联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
 - API 层负责协议转换：`category`（一级分类名称）作为页签（后端无独立分类编码，分类名即页签标识）、`dataType` 作为卡片标题、`designerDesc` 作为描述、`designerCode` 供组件匹配图标；`designerName`/`tools` 等字段当前交互不使用。页签与卡片文案完全来自接口数据，分类与卡片按后端返回顺序排列。
-- 组件仅按 `typeCode`（设计器编码）匹配 `@ant-design/icons-vue` 近似图标，无匹配时使用 AppstoreOutlined 兜底，图标映射可按设计稿替换。
+- 组件按内置映射表把设计器编码（`designerCode`，带 `_DESIGNER` 后缀，含 `3D_DY`、`CT_DESIGNER` 两个特殊命名）转换为 `DmProjectTypeIcon`（`src/components/icons/ProjectTypeIcon.vue`）的图标键并渲染对应专属 SVG（六类 28 项一一对应）；未收录编码回退 AppstoreOutlined 通用图标。展示映射属展示层职责，不进入 API 业务模型。
 
 ## 交互规则
 
@@ -31,7 +31,7 @@
 
 ## 验收标准
 
-- 不传 `data` 时组件自动加载并渲染接口返回的分类页签与卡片，二次使用直接命中缓存（不重复请求）；页签与卡片文案与 `/annotation-designers` 接口数据一致，图标按设计器编码正确匹配（无匹配走兜底图标）。
+- 不传 `data` 时组件自动加载并渲染接口返回的分类页签与卡片，二次使用直接命中缓存（不重复请求）；页签与卡片文案与 `/annotation-designers` 接口数据一致，卡片图标按设计器编码显示对应专属 SVG（六类 28 项一一对应，未收录编码走兜底图标）。
 - 传入 `data` 时不发起 store 请求，渲染内容与传入数据一致。
 - 单选模式：点击卡片后父组件 `v-model` 收到该卡片 id，卡片保持主题蓝高亮；重新传入该 id 能正确回显并定位到所在页签。
 - 多选模式：点击卡片后 `v-model` 收到包含该 id 的新集合，再次点击移除；跨页签选择互不影响，回显时全部选中卡片高亮。
