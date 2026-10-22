@@ -126,7 +126,7 @@ describe("按用途收集平台数据", () => {
       const input = {
         reviewResult: "REJECTED",
         reason: "check",
-        feedbackType: "REQUIRED_CHANGE",
+        feedbackType: "MUST_FIX",
       } as const;
       await client.reviewSample(input, { itemId: "override-item" });
       expect(approve).toHaveBeenLastCalledWith(
