@@ -66,6 +66,7 @@ declare module 'vue' {
     ATimePicker: typeof import('ant-design-vue/es')['TimePicker']
     ATooltip: typeof import('ant-design-vue/es')['Tooltip']
     ATree: typeof import('ant-design-vue/es')['Tree']
+    ATreeSelect: typeof import('ant-design-vue/es')['TreeSelect']
     AUploadDragger: typeof import('ant-design-vue/es')['UploadDragger']
     Charts: typeof import('./../components/Charts/index.vue')['default']
     ColumnManager: typeof import('./../components/Table/ColumnManager.vue')['default']
