@@ -588,9 +588,10 @@ export default {
   ruleCenter: {
     category: "配置中心",
     title: "规则中心",
+    listTitle: "规则列表",
     description: "集中维护可依规则，供质量方案和工作流节点调用。",
     actions: {
-      create: "新建可信规则",
+      create: "新建规则",
       view: "查看",
       edit: "编辑",
       delete: "删除",
@@ -599,9 +600,10 @@ export default {
       edit: "场景已被项目引用，无法编辑",
       delete: "场景已被项目引用，无法删除",
     },
-    searchPlaceholder: "搜索规则、标签或属性",
+    searchPlaceholder: "搜索规则名称、规则描述或标签名称",
     table: {
       rule: "规则",
+      description: "规则描述",
       label: "标签名称",
       conditions: "条件约束",
       actions: "操作",
@@ -624,19 +626,29 @@ export default {
     modal: {
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
-      actions: { back: "返回", cancel: "取消", save: "保存规则" },
-      fields: { name: "规则名称", type: "规则类型", description: "规则描述" },
+      actions: { back: "取消", cancel: "取消", save: "确认" },
+      fields: { name: "规则名称", type: "规则类型", description: "描述" },
       placeholders: {
         name: "例如：实性模糊结节分级约束",
         type: "请选择规则类型",
-        description: "说明该规则的检查目标、适用范围或处理要求",
+        description: "请输入描述",
+        label: "请选择标签",
       },
       validation: { name: "请输入规则名称" },
-      types: { while: "条件规则（WHILE + THEN）", then: "通用规则（仅 THEN）" },
+      types: { while: "条件规则（IF + THEN）", then: "通用规则（仅 THEN）" },
       label: { title: "选择标签", description: "选择标签后配置对应属性规则" },
-      placeholder: { while: "当这些条件成立", then: "则必须满足" },
+      placeholder: { while: "当以下条件成立时", then: "则必须满足" },
+      conditionTitle: "条件配置",
       conditionPanel: {
-        titles: { while: "当这些条件成立", then: "则必须满足" },
+        satisfaction: "满足：",
+        remove: "删除条件",
+        columns: {
+          property: "标签属性",
+          operator: "运算符",
+          value: "属性值",
+          actions: "操作",
+        },
+        titles: { while: "当以下条件成立时", then: "则必须满足" },
         actions: { while: "添加条件", then: "添加约束" },
         placeholders: {
           property: "选择标签属性",
@@ -647,8 +659,8 @@ export default {
           input: "请输入值",
         },
         logic: {
-          AND: "全部满足（AND）",
-          OR: "任一满足（OR）",
+          AND: "全部",
+          OR: "任一",
         },
         operators: {
           EQUALS: "等于",
@@ -660,7 +672,7 @@ export default {
         },
         boolean: { true: "是", false: "否" },
       },
-      create: { title: "新建可信规则" },
+      create: { title: "新建规则" },
       view: { title: "查看可信规则" },
       edit: { title: "编辑可信规则" },
     },
@@ -1227,7 +1239,7 @@ export default {
       roleEdit: "编辑角色",
       memberCreate: "新增成员",
       memberEdit: "编辑成员",
-      ruleCreate: "新建可信规则",
+      ruleCreate: "新建规则",
       ruleView: "可信规则详情",
       ruleEdit: "编辑可信规则",
       qualityPlanCreate: "新建方案",
