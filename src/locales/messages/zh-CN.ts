@@ -2234,9 +2234,9 @@ export default {
     },
     announcements: {
       pinned: "置顶公告",
-      normal: "公告",
+      system: "系统通知",
+      task: "任务公告",
       viewAll: "全部公告",
-      collapse: "收起",
       label: "公告",
     },
     feedback: {

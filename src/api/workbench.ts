@@ -68,10 +68,13 @@ export interface WorkbenchProjectCounts {
   quality: number;
 }
 
-/** 设计分支公告。置顶、正文和发布日期按原设计稿，页面只展示日期。 */
+/** 公告标签。pinned、system、task 分别对应置顶公告、系统通知、任务公告。 */
+export type WorkbenchAnnouncementTag = "pinned" | "system" | "task";
+
+/** 设计分支公告。标签、正文和发布日期按设计稿，页面只展示日期。 */
 export interface WorkbenchAnnouncement {
   id: string;
-  pinned: boolean;
+  tag: WorkbenchAnnouncementTag;
   content: string;
   /** 发布时间，格式 YYYY-MM-DD。 */
   publishedAt: string;
@@ -114,33 +117,21 @@ export const WORKBENCH_MAX_PAGE_SIZE = 100;
 const STATIC_WORKBENCH_ANNOUNCEMENTS: WorkbenchAnnouncement[] = [
   {
     id: "notice-spec-updated",
-    pinned: true,
+    tag: "pinned",
     content: "医学影像项目标注规范已更新，请开始任务前及时查看",
+    publishedAt: "2026-09-24",
+  },
+  {
+    id: "notice-system-maintenance",
+    tag: "system",
+    content: "标注工具将于本周六 02:00—04:00 进行例行维护",
+    publishedAt: "2026-09-23",
+  },
+  {
+    id: "notice-point-cloud-batch",
+    tag: "task",
+    content: "城市点云项目新增审核批次，符合权限的操作员可领取",
     publishedAt: "2026-09-22",
-  },
-  {
-    id: "notice-quality-deadline",
-    pinned: false,
-    content: "审核任务请于今日 18:00 前提交，超时样本将退回待领取",
-    publishedAt: "2026-09-21",
-  },
-  {
-    id: "notice-ct-rule",
-    pinned: true,
-    content: "胸部 CT 项目新增标注说明，请按最新规则处理结节",
-    publishedAt: "2026-09-18",
-  },
-  {
-    id: "notice-samples-ready",
-    pinned: false,
-    content: "可领取标注样本已补充，请在任务列表中及时领取",
-    publishedAt: "2026-09-16",
-  },
-  {
-    id: "notice-maintenance",
-    pinned: false,
-    content: "系统将于本周日 02:00–04:00 维护，请提前保存进行中的样本",
-    publishedAt: "2026-09-12",
   },
 ];
 

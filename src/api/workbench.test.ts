@@ -204,13 +204,13 @@ describe("workbench announcements", () => {
   it("returns the first announcement page from the fixed mock order", async () => {
     const page = await getWorkbenchAnnouncementsApi({ pageSize: 1 });
     expect(httpMock.get).not.toHaveBeenCalled();
-    expect(page.total).toBe(5);
+    expect(page.total).toBe(3);
     expect(page.list).toEqual([
       {
         id: "notice-spec-updated",
-        pinned: true,
+        tag: "pinned",
         content: "医学影像项目标注规范已更新，请开始任务前及时查看",
-        publishedAt: "2026-09-22",
+        publishedAt: "2026-09-24",
       },
     ]);
   });
