@@ -158,7 +158,11 @@ onBeforeUnmount(() => {
     >
       <DmProjectTypeSelector v-model="annotationTypeId" :disabled="isEdit" />
     </a-form-item>
-    <a-form-item :label="t('projectManagement.create.fields.dateRange')">
+    <!-- 起止时间为必填项（标签必填标记）；必填与顺序校验在页面提交流程统一执行。 -->
+    <a-form-item
+      :label="t('projectManagement.create.fields.dateRange')"
+      required
+    >
       <!-- 创建模式：范围选择器整行占满。 -->
       <a-range-picker
         v-if="!isEdit"
