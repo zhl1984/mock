@@ -36,6 +36,7 @@ export const menuGroupIcons: Record<string, Component> = {
   "data-overview": BarChartOutlined,
   config: AppstoreOutlined,
   project: DeploymentUnitOutlined,
+  "configuration-management": AppstoreOutlined,
   member: TeamOutlined,
   "system-management": ClusterOutlined,
 };
