@@ -33,9 +33,7 @@ export type MenuGroup = {
 };
 
 export const menuGroupIcons: Record<string, Component> = {
-  dashboard: BarChartOutlined,
-  // 数据总览改为分组后不再读取路由图标，继续使用原图表图标。
-  "executive-dashboard": BarChartOutlined,
+  "data-overview": BarChartOutlined,
   config: AppstoreOutlined,
   project: DeploymentUnitOutlined,
   member: TeamOutlined,
