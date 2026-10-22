@@ -38,8 +38,9 @@ export interface ScenarioIframeTask {
   id: number;
   /** 文档未穷举任务类型编码，保留后端原始值。 */
   taskType: string;
+  productionTaskType: string;
   projectCode: string;
-  designerCode: string;
+  designerId: number;
   annotatorId: number;
   taskName?: string;
   annotatorName?: string;
@@ -216,7 +217,7 @@ export type ScenarioIframeQualityReviewInput =
   | {
       reviewResult: "REJECTED";
       reason: string;
-      feedbackType: "REQUIRED_CHANGE" | "SUGGESTED_CHANGE";
+      feedbackType: "MUST_FIX" | "SUGGESTION";
     };
 /** 复用仓库已有 OHIF 接口契约，不将 studyId 猜测为新字段。 */
 export interface ScenarioIframeOhifStudy {
@@ -264,6 +265,7 @@ export async function getScenarioIframeTaskApi(
   const data = requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeTask>>(
       `/task-items/${taskId}`,
+      { redirectOnNotFound: false },
     ),
   );
   requireArray(data.samples);
@@ -277,6 +279,7 @@ export async function getScenarioIframeLabelConfigApi(
   const data = requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeLabelConfig>>(
       `/annotation-tasks/${taskId}/label-config`,
+      { redirectOnNotFound: false },
     ),
   );
   requireArray(data.labels);
@@ -291,7 +294,7 @@ export async function getScenarioIframeFramesApi(
   const data = requiredData(
     await http.get<
       ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
-    >(`/annotation-items/${itemId}/frames`),
+    >(`/annotation-items/${itemId}/frames`, { redirectOnNotFound: false }),
   );
   requireArray(data.list);
   return data;
@@ -306,6 +309,7 @@ export async function queryScenarioIframeResourcesApi(
     await http.post<ScenarioIframeResponse<ScenarioIframeResourcesResult>>(
       `/annotation-items/${itemId}/frames/resources/query`,
       input,
+      { redirectOnNotFound: false },
     ),
   );
   requireArray(data.list);
@@ -322,6 +326,7 @@ export async function queryScenarioIframeAnnotationsApi(
     await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
       input,
+      { redirectOnNotFound: false },
     ),
   );
   requireArray(data.list);
@@ -338,6 +343,7 @@ export async function saveScenarioIframeAnnotationsApi(
     await http.post<ScenarioIframeResponse<boolean>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
       input,
+      { redirectOnNotFound: false },
     ),
   );
 }
@@ -352,6 +358,7 @@ export async function getScenarioIframeQualityRecordsApi(
       ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeQualityRecord>>
     >(`/quality-tasks/${qualityTaskId}/quality-records`, {
       params: query,
+      redirectOnNotFound: false,
     }),
   );
   requireArray(data.list);
@@ -367,6 +374,7 @@ export async function saveScenarioIframeQualityIssueApi(
     await http.post<ScenarioIframeResponse<number>>(
       `/quality-tasks/${qualityTaskId}/quality-issues`,
       input,
+      { redirectOnNotFound: false },
     ),
   );
 }
@@ -379,6 +387,8 @@ export async function submitScenarioIframeSampleApi(
   assertSuccess(
     await http.post<ScenarioIframeResponse<never>>(
       `/annotation-tasks/${taskId}/items/${itemId}/submit`,
+      undefined,
+      { redirectOnNotFound: false },
     ),
   );
 }
@@ -391,7 +401,9 @@ export async function reviewScenarioIframeSampleApi(
 ): Promise<ScenarioIframeQualityReviewResult> {
   const response = await http.post<
     ScenarioIframeResponse<ScenarioIframeQualityReviewResult>
-  >(`/quality-tasks/${taskId}/items/${itemId}/review`, input);
+  >(`/quality-tasks/${taskId}/items/${itemId}/review`, input, {
+    redirectOnNotFound: false,
+  });
   assertSuccess(response);
   return response.data.data;
 }

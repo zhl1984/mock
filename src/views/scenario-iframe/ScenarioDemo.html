@@ -1542,7 +1542,7 @@ try {
   const success = await scenarioMessageClient.reviewSample({
     reviewResult: "REJECTED",
     reason: "标注需要修改",
-    feedbackType: "REQUIRED_CHANGE",
+    feedbackType: "MUST_FIX",
   });
   console.log("质检已驳回", success);
 } catch (error) {
