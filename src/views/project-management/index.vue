@@ -175,7 +175,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.type"),
     dataIndex: "dataType",
     key: "dataType",
-    width: 200,
+    width: 120,
     // fixed: "left",
   },
   {
