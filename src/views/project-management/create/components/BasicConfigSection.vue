@@ -193,7 +193,7 @@ onBeforeUnmount(() => {
       <a-textarea
         v-model:value="description"
         size="middle"
-        :rows="3"
+        :rows="1"
         :placeholder="t('projectManagement.create.placeholders.description')"
       />
     </a-form-item>

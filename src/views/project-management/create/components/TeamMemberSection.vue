@@ -167,8 +167,10 @@ async function loadPlanDetail(planId: number): Promise<void> {
     // 编辑模式首次加载成功时用调用方下发的初始选择回填；此后沿用当前选择
     // （重试不丢勾选，切换方案由 watch 先清空），并按方案层级重建完整 key 集合，
     // 页面据此按层级校验必选，无需再读方案详情。
-    const initialSelection =
-      !initialSelectionApplied && props.initialQualityUserIds;
+    // 三元而非 `!flag && value`：类型收窄为 Record | undefined，避免 boolean 分支无法按 key 索引。
+    const initialSelection = initialSelectionApplied
+      ? undefined
+      : props.initialQualityUserIds;
     initialSelectionApplied = true;
     const selectionSource = initialSelection ?? reviewerIdsByLevel.value;
     reviewerIdsByLevel.value = Object.fromEntries(
