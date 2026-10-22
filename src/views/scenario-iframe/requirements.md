@@ -172,6 +172,8 @@ messages/
 
 所有布局调用后端能力统一使用 api.ts 聚合入口，底层请求维护在 src/api/scenario-iframe.ts；全量 API 与四种便捷流程见本文 API 分层章节。不恢复旧请求或直接在布局中使用 http。
 
+医疗标签布局通过 `scenarioIframeApi.getLabelConfig(taskId)` 获取配置，读取返回对象的 `labels` 数组，不再调用已移除的 `getScenarioLabelListApi`。
+
 通用模板只暴露明确的 props 与业务事件，不依赖场景、iframe 或 `postMessage`。Vue 自定义事件不会自动冒泡：嵌套模板必须在其父模板中显式监听后再 `emit` 给上层。例如 `object-form` 发出 `select-object`，嵌套它的 `label-form` 监听并继续发出同名事件，最终由场景布局组件接收。
 
 `platformType` 标识当前 iframe 在场景中的业务身份，例如 `label`、`qc` 或 `qc-history`；它用于创建 `PlatformMessageClient`，不得从模板组件或 URL 临时推断。
