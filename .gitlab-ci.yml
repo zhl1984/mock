@@ -20,9 +20,12 @@ workflow:
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
+    # web/API 手动触发永远放行（候选部署 Run pipeline 依赖它；用户显式操作视为明确意图）。
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/'
+    # feature/release/hotfix 的 push 不建流水线（省资源，MR 合并时校验照跑）。
+    - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
+      when: never
     - if: '$CI_COMMIT_BRANCH'
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - when: never
 
 # cicd-harden-20260911
 stages:
@@ -33,6 +36,8 @@ stages:
 
 # MR 校验：所有目标环境共用同一套检查
 mr-protect-gitlab-ci:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   tags:
     - build
@@ -91,6 +96,8 @@ mr-protect-gitlab-ci:
     - when: never
 
 mr-validate:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   image: node:22-bookworm-slim
   tags:
@@ -106,6 +113,8 @@ mr-validate:
 
 # CI 文件结构自检：不再检查 BRANCH_ROLE，三分支共用同一份配置
 validate-release-ci:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   tags:
     - build
@@ -229,6 +238,8 @@ variables:
       exit "$rc"
 
 test:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   image: node:22-bookworm-slim
   tags:
@@ -246,6 +257,8 @@ test:
 
 # Web 手动发布：推送 RELEASE_TAG，并创建 Git Tag
 validate-release:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: build
   script:
     - test -n "${RELEASE_TAG:-}" || (echo "RELEASE_TAG 是 Web 手动发布必填项。"; exit 1)
@@ -552,6 +565,8 @@ deploy-review-management-ui:
 # =============================================================================
 
 validate-tag-release-management:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   tags:
     - build
