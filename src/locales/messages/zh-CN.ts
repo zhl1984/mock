@@ -2203,6 +2203,7 @@ export default {
         annotation: "继续标注",
         quality: "继续审核",
       },
+      paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },
     claimable: {
       title: "可领取任务",

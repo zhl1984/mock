@@ -2,7 +2,7 @@
 
 ## 功能目标
 
-提供 `/workbench` 页面，展示当前用户的公告、工作概览、待办和可领取任务。页面边距与项目总览一致，数据使用设计分支静态数据。
+提供 `/workbench` 页面，展示当前用户的公告、工作概览、待办和可领取任务。页面边距与项目总览一致。公告继续使用设计静态数据；概览、待办和可领取项目请求真实后端接口。
 
 ## 使用场景
 
@@ -13,7 +13,7 @@
 - 页头：标题「工作台」、主按钮「刷新」。不展示面包屑，避免与页内标题重复。
 - 区块标题「我的工作概览」，说明「只统计你当前可参与或已领取的样本」。
 - 同一张白色卡片内横向排列 6 项指标，项与项之间用浅色分隔线。每项左侧为浅色圆形图标，右侧为名称和数量。图标依次为：可参与项目 `FundFilled`、可领取任务 `CarryOutFilled`、可领取标注样本 `FileTextFilled`、可领取审核样本 `CheckSquareFilled`、今日已标注样本 `FileTextFilled`、今日已审核样本 `CheckSquareFilled`。
-- 指标及静态值：可参与项目 6、可领取任务 22、可领取标注样本 486、可领取审核样本 124、今日已标注样本 48、今日已审核样本 20。数量使用 `font-xl`（0.20rem），字重 400、行高 1，与项目管理页「全部项目」数字一致。
+- 六项指标绑定概览接口字段：`projectCount`、`taskCount`、`annotationCount`、`qualityCount`、`todayAnnotationCount`、`todayQualityCount`。缺字段不能显示成 0。数量使用 `font-xl`（0.20rem），字重 400、行高 1，与项目管理页「全部项目」数字一致。接口未返回前不渲染这 6 项。
 - 页面左右留白、页头与区块间距对齐项目总览：主布局不再额外加 `pd-24`，页头上边距 40px、左右 24px，区块内边距 22px 24px 24px。
 - 文案使用 `workbench` 国际化键。窄屏时指标改为 3 列、再改为 2 列。
 - 页头下方、我的工作概览上方为公告条，左右留白与概览区块一致。收起时从左到右为当前公告标签、正文、发布时间，最右侧为「全部公告」。置顶公告标签为「置顶公告」，其余为「公告」。发布时间使用 `YYYY-MM-DD`，颜色为辅助说明色，字号与正文相同，靠右排在正文和按钮之间。标签、正文和发布时间一起向上滚出，按钮保持不动。
@@ -36,9 +36,11 @@
 
 - 工作概览下方为「我的待办」，只展示标题，不附带说明。白卡片内页签为「全部」「待标注」「待审核」，默认「全部」。不提供「待返修」页签，列表也不展示返修标签、退回信息或「查看并返修」。
 - 「全部」按接口顺序展示。其余页签按 `taskType` 只保留 `ANNOTATION` 或 `QUALITY`。当前类型没有数据时，卡片内显示「暂无待办」。
+- 进入和刷新时仍按 `pageSize=100` 顺序取完接口 `total` 覆盖的各页，再在已取回的全量上切换页签。不把某一页的局部结果当成全部待办，分页也不再请求接口。
+- 当前页签筛选后的条数大于 5 时，在列表底部右侧显示分页器，每页 5 条，文案为「第 {start}-{end} 条，共 {total} 条」。不超过 5 条时不显示分页器。切换页签回到第 1 页。数据变少导致当前页超出范围时，回到最后一页。
 - 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，HALF_UP 取整，总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
 - 这些按钮只展示，点击调用空函数，不跳转、不请求。
-- 静态数据为 `QUALITY` 1 条、`ANNOTATION` 3 条，不含返修。`QUALITY` 为补充的一条静态任务。
+- 待办内容来自 `GET /workbench/tasks`，不再使用设计静态任务。接口按 `created_at`、`id` 倒序返回，页面保持该顺序。
 
 ## 可领取任务
 
@@ -47,33 +49,35 @@
 - 项目以三列卡片展示。卡片使用 `projectName`、`projectTypeCategory`、`projectCode`、`deadline`、`taskCount`、`sampleCount`、`progressPercent` 和「进入项目」。窄屏改为两列、再改为一列。同一项目只有一种 `taskType`。
 - `taskType` 为 `ANNOTATION` 时数量文案为「可领取标注任务」「可领取标注样本」；为 `QUALITY` 时为「可领取审核任务」「可领取审核样本」。
 - 「进入项目」只展示，点击调用空函数，不跳转、不请求。没有匹配项目时显示「暂无可领取项目」。
-- 静态数据为 8 个项目：4 个 `ANNOTATION`，4 个 `QUALITY`。标注项目与设计稿一致：医学影像、客服文本、卫星遥感、语音转写。审核项目为胸部 CT、道路点云、客服对话、产线视频。`projectTypeCategory` 依次为 `IMAGE`、`TEXT`、`IMAGE`、`AUDIO`、`IMAGE`、`POINT_CLOUD`、`TEXT`、`VIDEO`。
+- 项目内容来自 `GET /workbench/projects`，不再使用设计静态项目。页面没有项目分页器，进入和刷新时按 `pageSize=100` 取完各页后再做搜索和页签筛选。页签数量按当前搜索词在已取回数据中计算，同一项目仍只有一种 `taskType`。
 
 ## 交互规则
 
 - 路由地址为 `/workbench`，名称为 `workbench`，使用主布局。
 - 按路由 `permissionKeys: ["workbench"]` 与 `/users/me` 的 `menuTree.permissionKey` 匹配。
-- 进入页面即读取概览、公告、待办和可领取任务。点击刷新重新读取同一份静态数据，读取过程中按钮显示加载，不重复发起。
+- 进入页面即请求概览、待办和可领取项目，并读取公告静态数据。点击刷新重新请求这三个接口并再次读取公告；概览请求未结束时按钮显示加载，不叠一次新的概览请求。
 - 指标只展示，不跳转。公告正文只展示，不跳转。待办按钮和「进入项目」不跳转。
 
 ## 状态处理
 
-- 首次进入直接展示静态指标，不先清空为整页加载。
-- 读取失败时在页头下方提示错误，并保留上一次成功的指标。
+- 首次进入不先清空为整页加载。概览返回前不补 0。
+- 概览读取失败时在页头下方提示错误，并保留上一次成功的指标。待办或项目读取失败时清空对应列表，并在页头提示错误，不影响公告和另外一块已成功的数据。空列表且没有错误提示才表示当前确实没有数据。
 - 未登录访问仍由现有路由守卫处理。
 
 ## 接口依赖
 
 - 页面调用 `src/api/workbench.ts` 的 `getWorkbenchOverviewApi`、`getWorkbenchAnnouncementsApi`、`getWorkbenchTasksApi` 与 `getWorkbenchProjectsApi`。
-- 这些函数当前返回同一文件中的设计 mock，不请求网络。概览、待办和项目使用后端字段。公告 mock 仍用设计稿字段：`id`、`pinned`、`content`、`publishedAt`。待办分页项为 `taskId`、`taskType`、`taskName`、`status`、`assigneeId`、`sampleTotal`、`processedCount`、`startAt`、`endAt`、`projectName`；项目分页项为 `projectCode`、`projectName`、`projectDesc`、`projectTypeCategory`、`projectStatus`、`taskType`、`deadline`、`taskCount`、`sampleCount`、`progressPercent`，并带 `counts`。
-- 页面直接绑定这些字段，不再转换成旧的指标 key、待办 `kind` 或项目 `modality`。展示文案仍由页面按字段翻译。
-- 此 mock 只用于本页体验。后端可调用后，只替换这些函数的数据来源。
+- `getWorkbenchOverviewApi` 请求 `GET /workbench/overview`。`getWorkbenchTasksApi` 请求 `GET /workbench/tasks`。`getWorkbenchProjectsApi` 请求 `GET /workbench/projects`。三个接口处于联调期，请求配置 `redirectOnNotFound: false`。业务包装 `code` 不是 `"0"` 或数值 `0` 时失败，不把 HTTP 200 直接当成成功。概览六项和项目 `counts` 缺字段时失败，不补 0。
+- 分页默认 `pageNo=1`、`pageSize=10`，合法范围 1～100。调用方传入非法分页时在发请求前拒绝。`taskType` 只传 `ANNOTATION` 或 `QUALITY`，省略表示全部。项目 `keyword` 去掉首尾空白后为空则不传。
+- 公告仍返回同一文件中的设计 mock，不请求 `GET /workbench/announcements`。公告字段保持 `id`、`pinned`、`content`、`publishedAt`。
+- 待办分页项为 `taskId`、`taskType`、`taskName`、`status`、`assigneeId`、`sampleTotal`、`processedCount`、`startAt`、`endAt`、`projectName`。项目分页项为 `projectCode`、`projectName`、`projectDesc`、`projectTypeCategory`、`projectStatus`、`taskType`、`deadline`、`taskCount`、`sampleCount`、`progressPercent`，并带 `counts`。
+- 页面直接绑定这些字段。展示文案仍由页面按字段翻译。页面用 `collectWorkbenchPages` 按最大页大小把各页拼成完整列表，搜索和页签仍在这份列表上完成。待办在这份全量上再按每页 5 条做前端分页；可领取项目仍不显示分页器。
 
 ## 验收标准
 
-- 拥有 `workbench` 权限的用户打开 `/workbench` 能看到页头、工作概览标题和 6 项静态指标。
+- 拥有 `workbench` 权限的用户打开 `/workbench` 能看到页头和工作概览标题。概览 6 项数字来自 `GET /workbench/overview`，不是写死的 6、22、486、124、48、20。
 - 页面留白与项目总览一致，卡片样式为白底、圆形图标、名称在上、数量在下。
-- 刷新后数量和公告保持静态值，不请求业务后端。
+- 刷新会再次请求概览、待办和可领取项目。公告仍是原来的 5 条设计数据，刷新不向公告接口发请求。
 - 公告每 8 秒向上滚到下一条；收起时正文右侧展示对应发布日期，展开后 5 条都能看到各自的发布日期，且列表高度不超过 200px；收起后回到刚才那一条并继续轮播。
-- 公告在工作概览上方；概览下方能看到待办。页签只有全部、待标注、待审核；全部列表为 1 条待审核和 3 条待标注，不含待返修。切换页签只改变列表；点击行内按钮页面不跳转。
-- 待办下方能看到可领取任务。有标注任务、有审核任务各 4 个项目；搜索和页签只过滤当前静态数据；点击「进入项目」不跳转。
+- 公告在工作概览上方；概览下方能看到待办。页签只有全部、待标注、待审核。列表顺序和内容与 `GET /workbench/tasks` 一致，不含接口未返回的返修行。当前页签超过 5 条时只显示 5 条，并可翻到后续前端页；不超过 5 条时没有分页器。切换页签只改变列表并回到第 1 页；点击行内按钮页面不跳转，翻页也不再请求接口。
+- 待办下方能看到可领取任务。项目、页签数量来自 `GET /workbench/projects` 取回的全量；搜索和页签只过滤这份数据；点击「进入项目」不跳转。

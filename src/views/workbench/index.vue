@@ -10,6 +10,7 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons-vue";
 import {
+  collectWorkbenchPages,
   getWorkbenchAnnouncementsApi,
   getWorkbenchOverviewApi,
   getWorkbenchProjectsApi,
@@ -131,14 +132,19 @@ async function loadAnnouncements() {
 async function loadTodos() {
   const requestId = ++todoSerial;
   try {
-    const result = await getWorkbenchTasksApi();
+    // 待办没有分页器，按最大页大小把各页拼成完整列表后再做页签筛选。
+    const items = await collectWorkbenchPages((pageNo, pageSize) =>
+      getWorkbenchTasksApi({ pageNo, pageSize }),
+    );
     // 页面已离开或已有更新的请求时，保留当前待办。
     if (!active || requestId !== todoSerial) return;
-    todos.value = result.list;
-  } catch {
+    todos.value = items;
+  } catch (reason) {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的待办清掉。
     if (!active || requestId !== todoSerial) return;
     todos.value = [];
+    // 失败和真正没有待办要能区分，页头沿用同一条错误提示。
+    error.value = resolveErrorMessage(reason);
   }
 }
 
@@ -150,18 +156,23 @@ async function loadTodos() {
 async function loadClaimableProjects() {
   const requestId = ++claimableSerial;
   try {
-    const result = await getWorkbenchProjectsApi();
+    // 项目区没有分页器，先取完各页，搜索和页签再在这份全量上筛选。
+    const items = await collectWorkbenchPages((pageNo, pageSize) =>
+      getWorkbenchProjectsApi({ pageNo, pageSize }),
+    );
     // 页面已离开或已有更新的请求时，保留当前项目。
     if (!active || requestId !== claimableSerial) return;
-    claimableProjects.value = result.list;
-  } catch {
+    claimableProjects.value = items;
+  } catch (reason) {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的项目清掉。
     if (!active || requestId !== claimableSerial) return;
     claimableProjects.value = [];
+    // 失败和真正没有项目要能区分，页头沿用同一条错误提示。
+    error.value = resolveErrorMessage(reason);
   }
 }
 
-/** 重新读取静态概览、公告、待办和可领取项目。上一次概览尚未结束时不再叠一次请求。 */
+/** 重新请求概览、待办和可领取项目，并重读公告静态数据。上一次概览尚未结束时不再叠一次请求。 */
 function handleRefresh() {
   if (refreshing.value) return;
   void loadOverview(true);

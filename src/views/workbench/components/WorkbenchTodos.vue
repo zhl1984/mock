@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkbenchTask, WorkbenchTaskType } from "@/api/workbench";
 import { formatDate } from "@/utils/format";
@@ -12,6 +12,8 @@ const { t } = useI18n();
 
 /** 待办只切换全部、待标注、待审核。 */
 const TODO_TABS = ["all", "annotation", "quality"] as const;
+/** 前端分页大小。接口仍一次取全量，这里只切当前页签的展示。 */
+const TODO_PAGE_SIZE = 5;
 type TodoTab = (typeof TODO_TABS)[number];
 
 interface TodoRowView {
@@ -24,6 +26,7 @@ interface TodoRowView {
 }
 
 const activeTab = ref<TodoTab>("all");
+const pageNo = ref(1);
 
 const tabOptions = computed(() =>
   TODO_TABS.map((key) => ({
@@ -64,6 +67,23 @@ function isTodoTab(key: string | number): key is TodoTab {
 function handleTabChange(key: string | number) {
   if (!isTodoTab(key)) return;
   activeTab.value = key;
+  // 页签各自计数，换页签后从第 1 页看起，避免停在上一页签的页码。
+  pageNo.value = 1;
+}
+
+/** 分页器只接受正整数页码。 */
+function handlePageChange(page: number) {
+  if (!Number.isInteger(page) || page < 1) return;
+  pageNo.value = page;
+}
+
+/** 分页总数沿用列表通用文案，范围由分页器按当前页计算。 */
+function formatPaginationTotal(total: number, range: [number, number]) {
+  return t("workbench.todos.paginationTotal", {
+    start: range[0],
+    end: range[1],
+    total,
+  });
 }
 
 /** 待办按钮暂不跳转。保留 taskId，后续再接具体页面。 */
@@ -93,7 +113,7 @@ function toRowView(item: WorkbenchTask): TodoRowView {
 }
 
 /** 全部沿用接口顺序；其他页签只留对应 taskType。 */
-const visibleTodos = computed(() => {
+const filteredTodos = computed(() => {
   const taskType =
     activeTab.value === "all" ? undefined : TAB_TASK_TYPE[activeTab.value];
   const source = taskType
@@ -101,6 +121,26 @@ const visibleTodos = computed(() => {
     : props.items;
   return source.map(toRowView);
 });
+
+/** 当前页签超过 5 条才分页，5 条及以内整页展示。 */
+const showPagination = computed(
+  () => filteredTodos.value.length > TODO_PAGE_SIZE,
+);
+
+/** 只渲染当前页。页码超出时由 watch 收回，这里仍按页码切片。 */
+const visibleTodos = computed(() => {
+  const start = (pageNo.value - 1) * TODO_PAGE_SIZE;
+  return filteredTodos.value.slice(start, start + TODO_PAGE_SIZE);
+});
+
+// 刷新后条数变少时，停在已不存在的页会看到空白列表。
+watch(
+  () => filteredTodos.value.length,
+  (total) => {
+    const maxPage = Math.max(1, Math.ceil(total / TODO_PAGE_SIZE));
+    if (pageNo.value > maxPage) pageNo.value = maxPage;
+  },
+);
 </script>
 
 <template>
@@ -133,6 +173,16 @@ const visibleTodos = computed(() => {
         </a-button>
       </li>
     </ul>
+    <div v-if="showPagination" class="wt-pagination flex justify-end">
+      <a-pagination
+        :current="pageNo"
+        :page-size="TODO_PAGE_SIZE"
+        :total="filteredTodos.length"
+        :show-size-changer="false"
+        :show-total="formatPaginationTotal"
+        @change="handlePageChange"
+      />
+    </div>
   </div>
 </template>
 
@@ -161,6 +211,11 @@ const visibleTodos = computed(() => {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.wt-pagination {
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--dm-border-2);
 }
 
 .wt-row {
