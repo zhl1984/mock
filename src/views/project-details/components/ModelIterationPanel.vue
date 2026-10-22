@@ -10,12 +10,19 @@ import type { IterationStatus, ProjectIteration } from "@/api/project";
 
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
-// v0.8 设计稿固定跳转向量可视化子应用（独立 hash 路由应用）；项目编码暂为设计稿固定演示值，未取当前项目。
-const VECTOR_ATLAS_URL = "/vectoratlas/#/sampling?projectCode=PJ202610160001";
+// 向量可视化子应用基础地址：按环境经 VITE_VECTOR_VISUALIZATION_URL 配置（见 .env / .env.development），不含查询参数。
+const vectorAtlasBaseUrl = import.meta.env.VITE_VECTOR_VISUALIZATION_URL;
+// 设计稿固定演示项目编码：跳转时由组件拼接，各环境无需重复配置。
+const VECTOR_ATLAS_PROJECT_CODE = "PJ202610160001";
 
-/** 跳转向量可视化子应用；新标签页打开，避免离开管理平台丢失当前页面状态。 */
+/** 跳转向量可视化子应用；新标签页打开，避免离开管理平台丢失当前页面状态。地址未配置时忽略点击。 */
 function handleOpenVectorAtlas(): void {
-  window.open(VECTOR_ATLAS_URL, "_blank", "noopener");
+  if (typeof vectorAtlasBaseUrl !== "string" || !vectorAtlasBaseUrl) return;
+  window.open(
+    `${vectorAtlasBaseUrl}?projectCode=${VECTOR_ATLAS_PROJECT_CODE}`,
+    "_blank",
+    "noopener",
+  );
 }
 /** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
 const statusLabels: Record<IterationStatus, string> = {
