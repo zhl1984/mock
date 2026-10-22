@@ -41,6 +41,14 @@ function appendDevMenu(menuTree: MenuTreeNode[]): MenuTreeNode[] {
           children: [],
         },
         {
+          id: DEV_MENU_ROOT_ID - 4,
+          parentId: DEV_MENU_ROOT_ID,
+          menuName: "task-management",
+          menuType: 2,
+          permissionKey: "task-management",
+          children: [],
+        },
+        {
           id: DEV_MENU_ROOT_ID - 1,
           parentId: DEV_MENU_ROOT_ID,
           menuName: "annotation-task",
