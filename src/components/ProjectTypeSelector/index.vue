@@ -301,18 +301,20 @@ function handleSelect(optionId: number): void {
     box-shadow 0.18s ease;
 }
 
-/* 悬浮与选中态一致：主题蓝底、标题与描述转白（明暗主题各自取色）；禁用态不触发悬浮配色。 */
-.pts-card:not(.pts-card--disabled):hover,
+/* 悬浮态：浅灰底提示可点击，与选中蓝底区分；选中卡片悬浮保持蓝底，禁用态不触发悬浮配色。 */
+.pts-card:not(.pts-card--disabled):not(.pts-card--selected):hover {
+  background: var(--dm-fill-3);
+}
+
+/* 选中态：主题蓝底、标题与描述转白（明暗主题各自取色）。 */
 .pts-card--selected {
   background: var(--dm-primary);
 }
 
-.pts-card:not(.pts-card--disabled):hover .pts-card-title,
 .pts-card--selected .pts-card-title {
   color: #fff;
 }
 
-.pts-card:not(.pts-card--disabled):hover .pts-card-desc,
 .pts-card--selected .pts-card-desc {
   color: rgba(255, 255, 255, 0.82);
 }

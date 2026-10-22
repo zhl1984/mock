@@ -10,13 +10,15 @@ import type { LabelTemplateDetail } from "@/types/label-template";
 import { i18n } from "@/locales";
 import TemplateEdit from "./index.vue";
 
+const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }));
+
 vi.mock("@/router", () => ({ toLogin: vi.fn() }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     params: { id: "1" },
     fullPath: "/label-template/1/edit",
   }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: routerPush }),
 }));
 vi.mock("@/api/label-template", () => ({
   getLabelTemplateDetailApi: vi.fn(),
@@ -124,6 +126,25 @@ describe("JSON 模式页面交互", () => {
       vi.mocked(saveLabelTemplateApi).mock.calls[0]![1].globalLabels[0]!;
     expect(savedGlobal).not.toHaveProperty("toolId");
     expect(savedGlobal).not.toHaveProperty("toolName");
+    await vi.waitFor(() =>
+      expect(routerPush).toHaveBeenCalledWith({ name: "label-template" }),
+    );
+  });
+
+  it("保存请求失败保留详情页，不返回列表", async () => {
+    vi.mocked(saveLabelTemplateApi).mockRejectedValueOnce(
+      new Error("保存失败"),
+    );
+    const host = await mountPage();
+    saveButton(host).click();
+    await vi.waitFor(() =>
+      expect(message.error).toHaveBeenCalledWith("保存失败"),
+    );
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(
+      host.querySelector<HTMLInputElement>('input[aria-label="模板名称"]')!
+        .value,
+    ).toBe(detail.name);
   });
 
   it("表单配置无法转换时留在编辑模式并展示字段错误", async () => {
@@ -198,11 +219,15 @@ describe("JSON 模式页面交互", () => {
     expect(host.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe(
       "{",
     );
+    expect(routerPush).not.toHaveBeenCalled();
     await fillJson(host, original.replace("JSON交互模板", "JSON保存成功"));
     saveButton(host).click();
     await vi.waitFor(() => expect(saveLabelTemplateApi).toHaveBeenCalledOnce());
     expect(vi.mocked(saveLabelTemplateApi).mock.calls[0]![1].name).toBe(
       "JSON保存成功",
+    );
+    await vi.waitFor(() =>
+      expect(routerPush).toHaveBeenCalledWith({ name: "label-template" }),
     );
     expect(
       host.querySelector<HTMLInputElement>('input[value="json"]')!.checked,

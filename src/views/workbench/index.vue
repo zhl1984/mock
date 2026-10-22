@@ -11,14 +11,13 @@ import {
 } from "@ant-design/icons-vue";
 import {
   getWorkbenchAnnouncementsApi,
-  getWorkbenchClaimableProjectsApi,
   getWorkbenchOverviewApi,
-  getWorkbenchTodosApi,
+  getWorkbenchProjectsApi,
+  getWorkbenchTasksApi,
   type WorkbenchAnnouncement,
-  type WorkbenchClaimProject,
   type WorkbenchOverview,
-  type WorkbenchOverviewMetricKey,
-  type WorkbenchTodo,
+  type WorkbenchProject,
+  type WorkbenchTask,
 } from "@/api/workbench";
 import WorkbenchAnnouncements from "@/views/workbench/components/WorkbenchAnnouncements.vue";
 import WorkbenchClaimableProjects from "@/views/workbench/components/WorkbenchClaimableProjects.vue";
@@ -26,20 +25,30 @@ import WorkbenchTodos from "@/views/workbench/components/WorkbenchTodos.vue";
 
 const { t } = useI18n();
 
-/** 指标图标与设计稿一一对应，未知编码不渲染图标。 */
-const METRIC_ICONS: Record<WorkbenchOverviewMetricKey, Component> = {
-  joinableProjects: FundFilled,
-  claimableTasks: CarryOutFilled,
-  claimableAnnotationSamples: FileTextFilled,
-  claimableQualitySamples: CheckSquareFilled,
-  annotatedToday: FileTextFilled,
-  qualityCheckedToday: CheckSquareFilled,
+/** 概览字段从左到右的展示顺序，文案按字段名翻译。 */
+const OVERVIEW_FIELDS = [
+  "projectCount",
+  "taskCount",
+  "annotationCount",
+  "qualityCount",
+  "todayAnnotationCount",
+  "todayQualityCount",
+] as const satisfies readonly (keyof WorkbenchOverview)[];
+
+/** 指标图标与设计稿一一对应。 */
+const METRIC_ICONS: Record<(typeof OVERVIEW_FIELDS)[number], Component> = {
+  projectCount: FundFilled,
+  taskCount: CarryOutFilled,
+  annotationCount: FileTextFilled,
+  qualityCount: CheckSquareFilled,
+  todayAnnotationCount: FileTextFilled,
+  todayQualityCount: CheckSquareFilled,
 };
 
 const overview = shallowRef<WorkbenchOverview | null>(null);
 const announcements = shallowRef<WorkbenchAnnouncement[]>([]);
-const todos = shallowRef<WorkbenchTodo[]>([]);
-const claimableProjects = shallowRef<WorkbenchClaimProject[]>([]);
+const todos = shallowRef<WorkbenchTask[]>([]);
+const claimableProjects = shallowRef<WorkbenchProject[]>([]);
 const refreshing = ref(false);
 const error = ref("");
 let requestSerial = 0;
@@ -48,19 +57,21 @@ let todoSerial = 0;
 let claimableSerial = 0;
 let active = true;
 
-/** 补上翻译和图标，模板只做绑定。未配置文案时回退为指标编码。 */
-const metricItems = computed(() =>
-  (overview.value?.metrics ?? []).map((item) => {
-    const labelKey = `workbench.overview.metrics.${item.key}`;
+/** 补上翻译和图标，模板只做绑定。概览未返回前不补 0。 */
+const metricItems = computed(() => {
+  const current = overview.value;
+  if (!current) return [];
+  return OVERVIEW_FIELDS.map((key) => {
+    const labelKey = `workbench.overview.metrics.${key}`;
     const translated = t(labelKey);
     return {
-      key: item.key,
-      value: item.value,
-      icon: METRIC_ICONS[item.key],
-      label: translated === labelKey ? item.key : translated,
+      key,
+      value: current[key],
+      icon: METRIC_ICONS[key],
+      label: translated === labelKey ? key : translated,
     };
-  }),
-);
+  });
+});
 
 /** 业务错误优先用异常消息，其余情况使用本页通用失败文案。 */
 function resolveErrorMessage(reason: unknown): string {
@@ -104,7 +115,7 @@ async function loadAnnouncements() {
     const result = await getWorkbenchAnnouncementsApi();
     // 页面已离开或已有更新的请求时，保留当前公告。
     if (!active || requestId !== announcementSerial) return;
-    announcements.value = result;
+    announcements.value = result.list;
   } catch {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的公告清掉。
     if (!active || requestId !== announcementSerial) return;
@@ -120,10 +131,10 @@ async function loadAnnouncements() {
 async function loadTodos() {
   const requestId = ++todoSerial;
   try {
-    const result = await getWorkbenchTodosApi();
+    const result = await getWorkbenchTasksApi();
     // 页面已离开或已有更新的请求时，保留当前待办。
     if (!active || requestId !== todoSerial) return;
-    todos.value = result;
+    todos.value = result.list;
   } catch {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的待办清掉。
     if (!active || requestId !== todoSerial) return;
@@ -139,10 +150,10 @@ async function loadTodos() {
 async function loadClaimableProjects() {
   const requestId = ++claimableSerial;
   try {
-    const result = await getWorkbenchClaimableProjectsApi();
+    const result = await getWorkbenchProjectsApi();
     // 页面已离开或已有更新的请求时，保留当前项目。
     if (!active || requestId !== claimableSerial) return;
-    claimableProjects.value = result;
+    claimableProjects.value = result.list;
   } catch {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的项目清掉。
     if (!active || requestId !== claimableSerial) return;
