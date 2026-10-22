@@ -18,7 +18,7 @@
 
 1. 第一行两列（窄屏单列）：项目名称（必填输入框，占位「请输入项目名称」）、场景类型（必填单选下拉，占位「请选择场景类型」；必填校验由提交流程统一执行）。
 2. 场景类型候选来自真实接口（`GET /projects/scene-types`，无参数）：`code` 为选项值、`description` 为选项文案，按后端顺序排列；表单默认为空，选择后保存编码（code），候选加载完成后按编码回显名称。候选经全局缓存 store（`src/stores/scene-type.ts`）一次加载，后续不再调用接口；加载中在下拉控件展示 loading，加载失败在模块顶部展示错误提示与「重试」，不阻断其他字段。
-3. 项目类型（必填单选）：业务公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，本页使用默认单选模式——创建接口 `annotationTypeId` 为单值；组件的 `multiple` 多选能力保留供其他页面使用，详见 `docs/requirements/components/project-type-selector.md`）。本页不传 `data`，组件自动经全局缓存 store（`src/stores/project-type.ts`）加载 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，`status=ENABLED`）：`category` 为一级分类页签、`dataType` 为卡片标题、`designerDesc` 为卡片描述，页签与卡片文案均来自接口数据、按后端顺序排列；点击卡片即选中并输出该卡片 id（单选模式重复点击输出相同值、不提供取消），可跨页签改选。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮与选中均为主题蓝底（`--dm-primary`）白字、指针手型。卡片图标按设计器编码取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。加载中与失败提示由组件内置，不阻断表单其他字段。
+3. 项目类型（必填单选）：业务公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，本页使用默认单选模式——创建接口 `annotationTypeId` 为单值；组件的 `multiple` 多选能力保留供其他页面使用，详见 `docs/requirements/components/project-type-selector.md`）。本页不传 `data`，组件自动经全局缓存 store（`src/stores/project-type.ts`）加载 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，`status=ENABLED`）：`category` 为一级分类页签、`dataType` 为卡片标题、`designerDesc` 为卡片描述，页签与卡片文案均来自接口数据、按后端顺序排列；点击卡片即选中并输出该卡片 id（单选模式重复点击输出相同值、不提供取消），可跨页签改选。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮为浅灰底（`--dm-fill-3`）、选中为主题蓝底（`--dm-primary`）白字，两者颜色区分，指针手型。卡片图标按设计器编码取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。加载中与失败提示由组件内置，不阻断表单其他字段。
 4. 起止时间：日期范围选择器（`YYYY-MM-DD`），占满整行。
 5. 描述：多行文本框（3 行），占位「请输入描述」。
 

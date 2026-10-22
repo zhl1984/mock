@@ -133,6 +133,7 @@ async function handleSave() {
   if (await editor.save()) {
     if (mode.value === "json") jsonEditor.refreshText();
     message.success(t("labelTemplate.editor.saveSuccess"));
+    await router.push({ name: "label-template" });
     return;
   }
   if (!issue.value || mode.value === "json") return;
