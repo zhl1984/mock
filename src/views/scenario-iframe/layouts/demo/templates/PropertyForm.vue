@@ -79,11 +79,11 @@
 import { reactive, watch } from "vue";
 import { validateDemoAttribute as validate } from "../propertyValidation";
 
-import type { ScenarioTaskLabelAttribute } from "@/views/scenario-iframe/api";
+import type { DemoLabelAttribute } from "@/views/scenario-iframe/layouts/demo/types";
 
 const props = withDefaults(
   defineProps<{
-    attributes?: ScenarioTaskLabelAttribute[];
+    attributes?: DemoLabelAttribute[];
     values?: Record<string, unknown> | null;
   }>(),
   { attributes: () => [], values: null },
@@ -109,12 +109,12 @@ watch(
 );
 
 /** 判断文本属性是否使用单行输入框。JSON 属性使用多行文本框。 */
-function isText(attribute: ScenarioTaskLabelAttribute): boolean {
+function isText(attribute: DemoLabelAttribute): boolean {
   return attribute.config.valueType === "TEXT";
 }
 
 /** 读取属性值，优先使用对象当前值，其次使用配置默认值。 */
-function getValue(attribute: ScenarioTaskLabelAttribute): unknown {
+function getValue(attribute: DemoLabelAttribute): unknown {
   const key = String(attribute.attributeId);
   return formValues[key] ?? attribute.config.defaultValue;
 }
@@ -123,7 +123,7 @@ function getValue(attribute: ScenarioTaskLabelAttribute): unknown {
 type AttributeOption = { value: string | number; label: string };
 
 /** 将属性枚举选项转换为 Ant Design Select options。 */
-function getOptions(attribute: ScenarioTaskLabelAttribute) {
+function getOptions(attribute: DemoLabelAttribute) {
   const options = attribute.config.constraint?.options as
     | AttributeOption[]
     | undefined;
@@ -134,7 +134,7 @@ function getOptions(attribute: ScenarioTaskLabelAttribute) {
 }
 
 /** 读取枚举属性当前值，并收窄为 Select 控件接受的类型。 */
-function getSelectValue(attribute: ScenarioTaskLabelAttribute) {
+function getSelectValue(attribute: DemoLabelAttribute) {
   return getValue(attribute) as string | number | undefined;
 }
 
@@ -158,7 +158,7 @@ function toText(value: unknown): string {
 }
 
 /** 校验字段并立即将单字段变化同步给 label-panel。 */
-function handleChange(attribute: ScenarioTaskLabelAttribute, value: unknown) {
+function handleChange(attribute: DemoLabelAttribute, value: unknown) {
   const key = String(attribute.attributeId);
   formValues[key] = value;
   errors[attribute.attributeId] = validate(attribute, value);
@@ -172,7 +172,7 @@ function getError(attributeId: number): string | undefined {
 
 /** 提交时复用字段规则校验完整对象；是否展示错误由当前对象决定。 */
 function validateValues(
-  attributes: ScenarioTaskLabelAttribute[],
+  attributes: DemoLabelAttribute[],
   values: Record<string, unknown>,
   showErrors = false,
 ) {

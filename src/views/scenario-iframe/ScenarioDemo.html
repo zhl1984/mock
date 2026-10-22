@@ -429,17 +429,28 @@
    嵌套模板事件由父级显式转发；不要自行创建消息客户端或访问其他 iframe。
    场景下发的激活状态不重复回发；用户主动选择/取消才通知场景。
 
-2.2 按需收集：注册处理器，包含校验
+2.2 入站通信：接收 panel 注册自定义消息处理器
+   如果在其他 frame 中注册并发送了自定义事件，对应接收的 panel
+   也需要通过 props.registerMessageHandler 注册处理 message 的事件。
+   const unregister = props.registerMessageHandler?.((message) => {
+     // 处理 message：按 message.source 和 message.type 筛选，再处理 payload。
+   });
+   onBeforeUnmount(() => unregister?.());
+   在 Vue 的 script setup 中从 vue 导入 onBeforeUnmount；卸载时注销，避免重复处理。
+
+2.3 按需收集：注册处理器，包含校验
    const unregister = props.registerCollector?.("quality-submit", () => {
      // 使用模板的表单规则校验 layout 持有的 form。
      const error = validateQcForm(form.value);
      if (error) return {
-       valid: false, errors: [{ field: "opinion", message: error }],
+       status: false, message: error,
      };
-     return { valid: true, data: { ...form.value } };
+     return { status: true, message: "", data: { ...form.value } };
    });
    onBeforeUnmount(() => unregister?.());
    purpose 可自定义，未注册即不参与；切换注册时也需清理旧处理器。
+   暂存/提交标注的 data 使用 { frames }；场景合并各 data.frames 后保存一次。
+   quality-submit 的每项 data 是一条问题，场景校验全部回执后逐条保存。
    返回内容需支持结构化克隆，不包含函数、DOM 等不可传输内容。</code></pre>
           <pre
             id="message-types-content"
@@ -459,16 +470,20 @@
    ANNOTATION_ACTIVATE
      激活或取消标注：{ annotationId }，null 表示取消。
    ANNOTATION_REMOVE
-     删除标注：{ annotationId } 或 { annotationIds }。
+     平台 removeAnnotation(id) 发送 { annotationId }；场景 onAnnotationsRemove
+     回调当前读取 annotationIds，单条消息需由 onMessage 按业务处理。
 
    【base 内部握手与回执：接收方 → 请求方】
    RECEIPT_HANDSHAKE
      确认是否参与：{ accepted }，携带 handshakeId、receiptId。
    RECEIPT_RESULT
-     返回收集结果，payload 由业务决定，如 { valid, data, errors }。
-     握手/回执由 SDK 管理，业务无需手动发送；base 不判断业务 valid。
+     收集结果：{ status: boolean, message: string, data?: 业务数据 }。
+     握手/回执由 SDK 管理，业务无需手动发送；base 提取上述字段，不判断业务成功。
+     collectData 仅汇总握手接受者，过滤 undefined，附加 iframeId、platformType。
 
    【Demo 已注册业务消息：非 SDK 内置】
+   LABEL_PANEL_READY：label → scenario
+     标签面板初始化完成，场景同步当前最新标注快照。
    PROPERTY_PANEL_READY：property → label
      属性面板就绪，请求当前对象快照。
    PROPERTY_OBJECT_SYNC：label → property
@@ -478,12 +493,14 @@
    OPEN_QUALITY_VIEW：qc-history → scenario
      { qcId, annotationId }，打开历史意见查看；无标注 ID 时不跳帧。
 
-   【保留的业务约定：通过 onMessage 自行处理】
+   【自定义业务消息示例：无 SDK 内置状态处理】
    PLATFORM_STATE_SYNC：platform → scenario 或其他 platform
      payload 由业务定义，SDK 不缓存或解释该状态。
 
    平台间消息均经 scenario 中继；post / postToPlatform 可使用自定义 type。
-   submitAnnotations、submitQuality 等是 API 方法，不是 postMessage type。</code></pre>
+   接收 panel 按开发约定 2.2 注册处理器；发送端配置映射不会自动注册接收逻辑。
+   saveAnnotations、submitAnnotations、saveQualityIssue、reviewSample 是业务方法，
+   client.api 是纯请求入口；它们都不是 postMessage type。</code></pre>
         </section>
       </section>
     </main>
@@ -897,8 +914,7 @@
         document.getElementById(addressId).textContent = frame.src;
         frame.addEventListener("load", () => {
           document.getElementById(addressId).textContent = frame.src;
-          report(`${type} 面板已就绪`);
-          client.syncAnnotations({ action: "sync", annotations });
+          report(`${type} 页面已加载`);
         });
       }
 
@@ -958,6 +974,15 @@
 
       /** 接收可信平台自定义业务消息；内置删除/激活已由专属回调处理。 */
       function handlePlatformMessage(message) {
+        // 异步布局完成初始化后才可接收快照，始终读取场景当前标注。
+        if (
+          message.source === "label" &&
+          message.type === "LABEL_PANEL_READY"
+        ) {
+          client.syncAnnotations({ action: "sync", annotations });
+          report("标签面板已就绪，已同步最新标注");
+          return;
+        }
         if (message.type === "OPEN_QUALITY_VIEW" && message.payload?.qcId) {
           // 样本级历史无标注目标，只清空激活，不触发帧定位。
           if (!message.payload.annotationId)
@@ -1224,7 +1249,9 @@
         once: true,
       });
     </script>
-    <script>
+    <script type="module">
+      // 与场景使用同一 SDK 实现，源码展示随方法变更自动更新。
+      import { ScenarioMessageClient } from "./messages/scenario.js";
       // 代码教学展示独立于场景业务；以下字符串可直接按接入文档修改。
       (() => {
         const code = document.getElementById("scenario-code");
@@ -1263,6 +1290,11 @@ const scenarioMessageClient = new ScenarioMessageClient({
     renderer.focusAnnotation(annotationId);
   },
   onMessage(message) {
+    // 业务就绪事件：LabelPanel 初始化完成后再同步当下最新快照。
+    if (message.source === "label" && message.type === "LABEL_PANEL_READY") {
+      scenarioMessageClient.syncAnnotations({ action: "sync", annotations });
+      return;
+    }
     // 完整可信业务消息；内置删除/激活先处理，避免重复执行相同动作
     // 握手/收集回执被 SDK 消费；平台间中继不进入此回调
     if (message.type === "OPEN_QUALITY_VIEW") {
@@ -1311,55 +1343,29 @@ scenarioMessageClient.setContext({
           },
           draft: {
             title: "暂存标注",
-            code: `// 正常业务接入示例，仅展示不执行；两种方式二选一，避免重复提交。
-// 方式一：自动收集并调用对应 API，默认补充 taskId、itemId、mode。
-await scenarioMessageClient.saveAnnotationDraft();
-// 可选单次覆盖：saveAnnotationDraft({ itemId: "other", customOption: true })
+            code: `// 方式一：调用 SDK 方法，由调用方处理异常。
+try {
+  await scenarioMessageClient.saveAnnotations();
+} catch (error) {
+  console.error(error);
+}
 
-// 方式二：自行收集，再调用纯 API 或业务自定义请求。
-const data = await scenarioMessageClient.collectData("annotation-draft");
-const params = {
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-  data,
-};
-await scenarioMessageClient.api.saveAnnotationDraft(params);
-// 或用 await customRequest(params) 替代上一行；调用方捕获校验／超时／请求异常。
-// Demo 按钮实际只 collectData + console，不执行本示例中的 API。`,
+// 方式二：查看 SDK 实际实现，this 指 scenarioMessageClient。
+${ScenarioMessageClient.prototype.saveAnnotations.toString()}
+// Demo 按钮仅收集和打印，不执行此处写入代码。`,
           },
           save: {
             title: "提交标注",
-            code: `// 正常业务接入示例，仅展示不执行；两种方式二选一，避免重复提交。
-// 方式一：自动收集并调用对应 API，默认补充 taskId、itemId、mode。
+            code: `// 方式一：调用 SDK 方法，由调用方处理异常。
 try {
   await scenarioMessageClient.submitAnnotations();
 } catch (error) {
-  window.alert(error instanceof Error ? error.message : "提交标注失败");
+  console.error(error);
 }
-// 可选单次覆盖：submitAnnotations({ itemId: "other", customOption: true })
 
-// 方式二：自行收集，再调用纯 API 或业务自定义请求。
-try {
-  const data = await scenarioMessageClient.collectData("annotation-submit");
-  // collectData 只收集；自定义流程自行决定如何处理业务校验。
-  const invalid = data.find((result) => result.valid === false);
-  if (invalid) {
-    throw new Error(invalid.errors?.[0]?.message || "标注校验失败");
-  }
-  const params = {
-    taskId: scenarioMessageClient.params.taskId,
-    itemId: scenarioMessageClient.params.itemId,
-    mode: scenarioMessageClient.params.mode,
-    data,
-  };
-  await scenarioMessageClient.api.submitAnnotations(params);
-} catch (error) {
-  // 可替换为业务 UI 的 message.error；失败后不会继续保存。
-  window.alert(error instanceof Error ? error.message : "提交标注失败");
-}
-// 或用 await customRequest(params) 替代上一行；调用方捕获校验／超时／请求异常。
-// Demo 按钮实际只 collectData + console，不执行本示例中的 API。`,
+// 方式二：查看 SDK 实际实现，this 指 scenarioMessageClient。
+${ScenarioMessageClient.prototype.submitAnnotations.toString()}
+// Demo 按钮仅收集和打印，不执行此处写入代码。`,
           },
           qc: {
             title: "打开质检弹窗",
@@ -1378,29 +1384,35 @@ qualityDialog.showModal();`,
             title: "通过质检",
             code: `// 通过／驳回只确认审核结果，不负责提交质检意见。
 // 两种方式二选一：方式一直接使用默认任务上下文确认审核。
-await scenarioMessageClient.approveQuality();
+try {
+  const success = await scenarioMessageClient.reviewSample({ reviewResult: "APPROVED" });
+  console.log("质检通过", success);
+} catch (error) {
+  console.error(error);
+}
 
-// 方式二：如审核请求需要额外业务数据，可自行收集后透传给审核 API。
-await scenarioMessageClient.api.approveQuality({
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-});
-// 调用方捕获收集／审核异常；Demo 按钮只打印，不执行上述 API。`,
+// 方式二：查看 SDK 实际实现，this 指 scenarioMessageClient。
+${ScenarioMessageClient.prototype.reviewSample.toString()}
+// 调用方捕获审核异常；Demo 按钮只打印，不执行上述 API。`,
           },
           "qc-reject": {
             title: "驳回质检",
             code: `// 通过／驳回只确认审核结果，不负责提交质检意见。
 // 两种方式二选一：方式一直接使用默认任务上下文确认审核。
-await scenarioMessageClient.rejectQuality();
+try {
+  const success = await scenarioMessageClient.reviewSample({
+    reviewResult: "REJECTED",
+    reason: "标注需要修改",
+    feedbackType: "REQUIRED_CHANGE",
+  });
+  console.log("质检已驳回", success);
+} catch (error) {
+  console.error(error);
+}
 
-// 方式二：如审核请求需要额外业务数据，可自行收集后透传给审核 API。
-await scenarioMessageClient.api.rejectQuality({
-  taskId: scenarioMessageClient.params.taskId,
-  itemId: scenarioMessageClient.params.itemId,
-  mode: scenarioMessageClient.params.mode,
-});
-// 调用方捕获收集／审核异常；Demo 按钮只打印，不执行上述 API。`,
+// 方式二：查看 SDK 实际实现，this 指 scenarioMessageClient。
+${ScenarioMessageClient.prototype.reviewSample.toString()}
+// 调用方捕获审核异常；Demo 按钮只打印，不执行上述 API。`,
           },
           "qc-history": {
             title: "质检历史",
@@ -1546,29 +1558,16 @@ const propertyIframe = scenarioMessageClient.createIframe(propertyUrl.href, {
         snippets["qc-collect"] = {
           title: "收集质检意见",
           code: `// 意见编辑后正常提交的两种方式（二选一），此代码区仅展示：
-// 方式一：默认收集 quality-submit 数据并调用 API。
+// 方式一：校验全部回执，再依次保存每项 data，全部成功返回 true。
 try {
-  await scenarioMessageClient.submitQuality();
+  const success = await scenarioMessageClient.saveQualityIssue();
+  // 默认 params.taskId 为质检任务 ID，可传 { taskId: "other-quality-task" } 覆盖。
+  console.log("质检意见保存成功", success);
 } catch (error) {
   window.alert(error instanceof Error ? error.message : "提交质检意见失败");
 }
-// 方式二：自定义收集，再调用纯 API；也可换成自己的请求封装。
-try {
-  const data = await scenarioMessageClient.collectData("quality-submit");
-  const invalid = data.find((result) => result.valid === false);
-  if (invalid) {
-    throw new Error(invalid.errors?.[0]?.message || "质检意见校验失败");
-  }
-  await scenarioMessageClient.api.submitQuality({
-    taskId: scenarioMessageClient.params.taskId,
-    itemId: scenarioMessageClient.params.itemId,
-    mode: scenarioMessageClient.params.mode,
-    data,
-  });
-} catch (error) {
-  // 校验、通信超时和请求失败统一显示给用户。
-  window.alert(error instanceof Error ? error.message : "提交质检意见失败");
-}
+// 方式二：查看 SDK 实际实现，this 指 scenarioMessageClient。
+${ScenarioMessageClient.prototype.saveQualityIssue.toString()}
 // 提交意见不等于审核通过／驳回。Demo 按钮不执行上述写入调用。
 
 `,

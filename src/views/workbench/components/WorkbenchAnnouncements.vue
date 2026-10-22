@@ -2,6 +2,7 @@
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkbenchAnnouncement } from "@/api/workbench";
+import { formatDate } from "@/utils/format";
 
 const props = defineProps<{
   items: WorkbenchAnnouncement[];
@@ -14,9 +15,13 @@ const SWITCH_INTERVAL_MS = 8000;
 /** 与样式过渡时长对齐，过渡事件丢失时仍切到下一条。 */
 const SLIDE_FALLBACK_MS = 500;
 
-interface AnnouncementSlide extends WorkbenchAnnouncement {
-  slideKey: string;
+interface AnnouncementView extends WorkbenchAnnouncement {
   tag: string;
+  publishedAtDisplay: string;
+}
+
+interface AnnouncementSlide extends AnnouncementView {
+  slideKey: string;
 }
 
 const expanded = ref(false);
@@ -32,6 +37,20 @@ function resolveTag(pinned: boolean): string {
     : t("workbench.announcements.normal");
 }
 
+/** 发布时间只展示年月日；空值或非法日期回退为占位符，不把原始字符串直接铺到界面。 */
+function resolvePublishedAtDisplay(publishedAt: string): string {
+  return formatDate(publishedAt);
+}
+
+/** 补齐标签和发布日期，收起轮播与展开列表共用，避免两处文案不一致。 */
+function toAnnouncementView(item: WorkbenchAnnouncement): AnnouncementView {
+  return {
+    ...item,
+    tag: resolveTag(item.pinned),
+    publishedAtDisplay: resolvePublishedAtDisplay(item.publishedAt),
+  };
+}
+
 /** 当前条和下一条例在视口里上下排列，滚动时只露出下一条。 */
 const slideItems = computed<AnnouncementSlide[]>(() => {
   const list = props.items;
@@ -40,18 +59,14 @@ const slideItems = computed<AnnouncementSlide[]>(() => {
   const upcoming = list[(currentIndex.value + 1) % list.length] ?? current;
   // 槽位 key 固定，切条时只换文案并复位位移，避免节点重建造成闪动。
   return [current, upcoming].map((item, index) => ({
-    ...item,
+    ...toAnnouncementView(item),
     slideKey: index === 0 ? "current" : "next",
-    tag: resolveTag(item.pinned),
   }));
 });
 
-/** 展开列表沿用同一套标签，避免收起前后文案不一致。 */
+/** 展开列表沿用同一套标签和发布日期，避免收起前后文案不一致。 */
 const listItems = computed(() =>
-  props.items.map((item) => ({
-    ...item,
-    tag: resolveTag(item.pinned),
-  })),
+  props.items.map((item) => toAnnouncementView(item)),
 );
 
 function prefersReducedMotion(): boolean {
@@ -158,6 +173,9 @@ onScopeDispose(() => {
           <p v-for="item in slideItems" :key="item.slideKey" class="wa-line">
             <span class="wa-tag font-xs">{{ item.tag }}</span>
             <span class="wa-text font-base">{{ item.content }}</span>
+            <time class="wa-time font-base" :datetime="item.publishedAt">{{
+              item.publishedAtDisplay
+            }}</time>
           </p>
         </div>
       </div>
@@ -177,6 +195,9 @@ onScopeDispose(() => {
           <span class="wa-text wa-text--wrap font-base">{{
             item.content
           }}</span>
+          <time class="wa-time font-base" :datetime="item.publishedAt">{{
+            item.publishedAtDisplay
+          }}</time>
         </li>
       </ul>
       <button
@@ -243,9 +264,18 @@ onScopeDispose(() => {
 }
 
 .wa-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--dm-text);
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-time {
+  flex: 0 0 auto;
+  color: var(--dm-text-3);
+  line-height: 22px;
   white-space: nowrap;
 }
 

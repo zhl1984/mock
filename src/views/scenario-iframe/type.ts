@@ -60,10 +60,8 @@ export interface ScenarioLayoutMessageEvent {
   request?: boolean;
 }
 
-/** 场景消息管理器向布局组件提供的入站状态。 */
+/** 场景消息管理器向布局组件提供的通用通信注册能力。 */
 export interface ScenarioLayoutMessageProps {
-  annotationInfo: ScenarioAnnotationsSyncPayload | null;
-  taskId?: string;
   registerCollector?: ScenarioRegisterCollector;
   registerMessageHandler?: ScenarioRegisterMessageHandler;
 }

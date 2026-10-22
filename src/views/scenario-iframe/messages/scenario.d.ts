@@ -7,13 +7,16 @@ import type {
 } from "../type";
 import type { PlatformMessagePostOptions } from "./platform";
 import type { ScenarioTaskParams } from "../utils";
+import type { scenarioIframeApi } from "../api";
 export type { ScenarioTaskParams } from "../utils";
 
 /** 每个参与收集的 iframe 独立返回一项，避免同类型平台互相覆盖。 */
 export interface ScenarioCollectedData {
   iframeId: number;
   platformType: ScenarioPlatformType;
-  data: unknown;
+  status: boolean;
+  message: string;
+  data?: unknown;
 }
 
 /** 未接入 API 时 success 仅代表参数输出完成，快照同时返回供调用方检查。 */
@@ -23,19 +26,10 @@ export interface ScenarioPersistenceResult {
   snapshot?: unknown;
 }
 
-/** 纯请求层，不触发收集或修改模板已格式化的数据。 */
-export interface ScenarioApi {
-  /** 暂存指定数据。 */
-  saveAnnotationDraft(data: unknown): Promise<ScenarioPersistenceResult>;
-  /** 提交指定标注数据。 */
-  submitAnnotations(data: unknown): Promise<ScenarioPersistenceResult>;
-  /** 提交指定质检数据。 */
-  submitQuality(data: unknown): Promise<ScenarioPersistenceResult>;
-  /** 确认质检通过，不收集或提交意见。 */
-  approveQuality(data: unknown): Promise<ScenarioPersistenceResult>;
-  /** 确认质检驳回，不收集或提交意见。 */
-  rejectQuality(data: unknown): Promise<ScenarioPersistenceResult>;
-}
+/** 全量纯请求入口，参数和返回值沿用 API 组合；各实例的方法允许独立覆写。 */
+export type ScenarioApi = {
+  -readonly [Key in keyof typeof scenarioIframeApi]: (typeof scenarioIframeApi)[Key];
+};
 
 /** 构造时显式配置覆盖 URL query，路由切换后由调用方更新 params。 */
 export interface ScenarioMessageClientOptions {
@@ -79,22 +73,21 @@ export class ScenarioMessageClient {
       receiptTimeout?: number;
     },
   ): Promise<ScenarioCollectedData[]>;
-  /** 收集暂存数据后调用 api.saveAnnotationDraft。 */
-  saveAnnotationDraft(
+  /** 收集暂存数据后调用 api.saveAnnotations。 */
+  saveAnnotations(
     overrides?: ScenarioTaskParams,
-  ): Promise<ScenarioPersistenceResult>;
-  /** 收集并校验标注数据后调用 api.submitAnnotations。 */
+  ): ReturnType<ScenarioApi["saveAnnotations"]>;
+  /** 单次收集校验后先保存，再提交样本；任一步失败均拒绝。 */
   submitAnnotations(
     overrides?: ScenarioTaskParams,
-  ): Promise<ScenarioPersistenceResult>;
-  /** 收集并校验质检数据后调用 api.submitQuality。 */
-  submitQuality(
+  ): ReturnType<ScenarioApi["submitSample"]>;
+  /** 校验后依次保存各回执 data，成功返回 true；失败抛出，不回滚已保存项。 */
+  saveQualityIssue(overrides?: ScenarioTaskParams): Promise<boolean>;
+  /** 通过或驳回质检，默认使用实例任务上下文；成功返回 true，失败抛出。 */
+  reviewSample(
+    data: Parameters<ScenarioApi["reviewSample"]>[2],
     overrides?: ScenarioTaskParams,
-  ): Promise<ScenarioPersistenceResult>;
-  /** 直接调用审核通过 API；调用方先完成质检意见提交。 */
-  approveQuality(data?: ScenarioTaskParams): Promise<ScenarioPersistenceResult>;
-  /** 直接调用审核驳回 API；调用方先完成质检意见提交。 */
-  rejectQuality(data?: ScenarioTaskParams): Promise<ScenarioPersistenceResult>;
+  ): Promise<boolean>;
   /** 更新场景上下文并广播。 */
   setContext(context: Partial<ScenarioContext>): void;
   /** 更新主题并广播。 */

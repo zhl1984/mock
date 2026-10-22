@@ -39,11 +39,10 @@ import { SCENARIO_TEMPLATE_COMPONENTS } from "./templates";
 import { createDemoLabels, createDemoObjects } from "./mock";
 import { createObjectName, createObjectUuid } from "../../utils";
 import type {
-  ScenarioLabel,
-  ScenarioTaskLabelAttribute,
-} from "@/views/scenario-iframe/api";
+  DemoLabel,
+  DemoLabelAttribute,
+} from "@/views/scenario-iframe/layouts/demo/types";
 import type {
-  ScenarioAnnotation,
   ScenarioCollectError,
   ScenarioRegisterCollector,
   ScenarioRegisterMessageHandler,
@@ -55,23 +54,22 @@ import type {
 
 const props = withDefaults(
   defineProps<{
-    annotationInfo?: ScenarioAnnotationsSyncPayload | null;
     registerCollector?: ScenarioRegisterCollector;
     registerMessageHandler?: ScenarioRegisterMessageHandler;
   }>(),
   {
-    annotationInfo: null,
     registerCollector: undefined,
     registerMessageHandler: undefined,
   },
 );
 
 const emit = defineEmits<{
+  (event: "label-ready"): void;
   (
     event: "property-sync",
     payload: {
       objectId: string | number | null;
-      attributes: ScenarioTaskLabelAttribute[];
+      attributes: DemoLabelAttribute[];
       values: Record<string, unknown> | null;
       showErrors: boolean;
     },
@@ -94,11 +92,7 @@ const route = useRoute();
 const taskId = computed(() => getRouteParam(route.params.taskId));
 const itemId = computed(() => getRouteParam(route.params.itemId));
 const labels = ref<ScenarioLabelPanelLabel[]>([]);
-const labelConfigs = ref<ScenarioLabel[]>([]);
-/** 未收到标注信息时使用空列表；业务处理仍可读取完整 annotationInfo。 */
-const annotations = computed<ScenarioAnnotation[]>(
-  () => props.annotationInfo?.annotations ?? [],
-);
+const labelConfigs = ref<DemoLabel[]>([]);
 
 const state = ref<ScenarioLabelPanelState>({
   labelId: null,
@@ -106,7 +100,7 @@ const state = ref<ScenarioLabelPanelState>({
   objectId: null,
   objects: [],
   annotationId: null,
-  annotations: annotations.value,
+  annotations: [],
 });
 
 /** 暂存直接返回快照；提交逐对象校验并定位首个错误，规则留在业务面板。 */
@@ -131,7 +125,11 @@ async function collectAnnotations(request: { purpose: string }) {
       }
     }
   }
-  return { valid: errors.length === 0, data: { ...state.value }, errors };
+  return {
+    status: errors.length === 0,
+    message: errors[0]?.message ?? "",
+    data: { ...state.value },
+  };
 }
 
 // 只登记本面板负责的用途，质检用途由质检业务自行登记。
@@ -144,7 +142,7 @@ onBeforeUnmount(() =>
 );
 
 /** 获取当前标签的属性配置，供属性模板转换为动态表单 schema。 */
-const activeLabelAttributes = computed<ScenarioTaskLabelAttribute[]>(() => {
+const activeLabelAttributes = computed<DemoLabelAttribute[]>(() => {
   const active = state.value.labelId;
   return (
     labelConfigs.value.find((item) => item.labelId === active)?.attributes ?? []
@@ -167,8 +165,18 @@ function sendPropertySnapshot(showErrors = false) {
   });
 }
 
-/** 属性变化按消息中的对象 ID 更新，快速切换时不会写入当前另一个对象。 */
+/** 布局自行处理标注同步；属性变化按对象 ID 更新，避免快速切换时串写。 */
 const unregisterMessages = props.registerMessageHandler?.((message) => {
+  // 标注消息在布局消费，避免通用管理器持有业务状态。
+  if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
+    applyingScenarioState = true;
+    try {
+      syncAnnotationState(message.payload as ScenarioAnnotationsSyncPayload);
+    } finally {
+      applyingScenarioState = false;
+    }
+    return;
+  }
   if (message.source !== "property") return;
   if (message.type === "PROPERTY_PANEL_READY") sendPropertySnapshot();
   if (message.type === "PROPERTY_VALUES_CHANGE") {
@@ -192,15 +200,11 @@ const unregisterMessages = props.registerMessageHandler?.((message) => {
   }
 });
 onBeforeUnmount(() => unregisterMessages?.());
-// 初始发送和就绪补发覆盖两个 iframe 的任意加载顺序。
+// 仅对象切换同步快照，避免属性输入回传后再反向覆盖表单；就绪补发单独处理。
 watch(
-  () => [
-    state.value.objectId,
-    activeLabelAttributes.value,
-    activeObjectForm.value,
-  ],
+  () => state.value.objectId,
   () => sendPropertySnapshot(),
-  { deep: true, flush: "post" },
+  { flush: "post" },
 );
 /** 从路由参数中提取单值字符串，兼容 Vue Router 的数组参数。 */
 function getRouteParam(value: unknown): string {
@@ -221,10 +225,12 @@ async function loadLabels() {
   if (labels.value.length > 0) handleLabelActiveChange(labels.value[0].id);
 }
 
-onMounted(() => {
+onMounted(async () => {
   // itemId 作为当前样本上下文保留，供后续对象和标注接口使用。
   void itemId.value;
-  void loadLabels();
+  await loadLabels();
+  // 配置与订阅完成后才通知场景，iframe load 可能早于异步布局挂载。
+  if (taskId.value) emit("label-ready");
 });
 
 let applyingScenarioState = false;
@@ -496,21 +502,6 @@ function handleObjectDelete(item: ScenarioLabelPanelObject) {
     state.value = { ...state.value, objectId: null, annotationId: null };
   }
 }
-
-watch(
-  () => props.annotationInfo,
-  (info) => {
-    // 未收到消息不执行业务动作；保留完整载荷供当前场景分发处理。
-    if (!info) return;
-    applyingScenarioState = true;
-    try {
-      syncAnnotationState(info);
-    } finally {
-      applyingScenarioState = false;
-    }
-  },
-  { immediate: true },
-);
 </script>
 
 <style scoped lang="less">

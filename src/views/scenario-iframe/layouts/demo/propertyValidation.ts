@@ -1,4 +1,4 @@
-import type { ScenarioTaskLabelAttribute } from "../../api";
+import type { DemoLabelAttribute } from "@/views/scenario-iframe/layouts/demo/types";
 
 /** 将合法数值转为 number，空值不参与范围校验。 */
 function toNumber(value: unknown): number | undefined {
@@ -9,7 +9,7 @@ function toNumber(value: unknown): number | undefined {
 
 /** 属性编辑与批量提交共用字段规则，避免 iframe 拆分后校验不一致。 */
 export function validateDemoAttribute(
-  attribute: ScenarioTaskLabelAttribute,
+  attribute: DemoLabelAttribute,
   value: unknown,
 ): string {
   const constraint = attribute.config.constraint;
@@ -37,7 +37,7 @@ export function validateDemoAttribute(
 
 /** 返回完整对象的字段错误，调用方负责定位对象与展示提示。 */
 export function validateDemoValues(
-  attributes: ScenarioTaskLabelAttribute[],
+  attributes: DemoLabelAttribute[],
   values: Record<string, unknown>,
 ) {
   return attributes.flatMap((attribute) => {

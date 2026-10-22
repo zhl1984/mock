@@ -10,6 +10,7 @@ export const demoLayouts: ScenarioLayoutCollection = {
     platformType: "label",
     component: defineAsyncComponent(() => import("./LabelPanel.vue")),
     messageEvents: {
+      "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
       "annotation-activate": {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",

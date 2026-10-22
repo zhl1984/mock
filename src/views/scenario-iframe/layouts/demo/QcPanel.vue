@@ -54,12 +54,14 @@ watch(
       // 校验规则由模板模块提供，布局只负责阻止无效数据进入通信回执。
       if (error) {
         return {
-          valid: false,
-          errors: [{ field: "opinion", message: error }],
+          status: false,
+          message: error,
+          data: undefined,
         };
       }
       return {
-        valid: true,
+        status: true,
+        message: "",
         data: {
           annotationId: form.value.annotationId.trim(),
           opinion: form.value.opinion.trim(),

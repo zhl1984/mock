@@ -1,5 +1,4 @@
 import type {
-  ScenarioAnnotationsSyncPayload,
   ScenarioContext,
   ScenarioMessage,
   ScenarioMessageEndpoint,
@@ -26,7 +25,6 @@ export interface PlatformMessageClientOptions {
   targetWindow?: Window;
   targetOrigin?: string;
   log?: boolean;
-  onAnnotationsSync?: (payload: ScenarioAnnotationsSyncPayload) => void;
   onContextChange?: (context: ScenarioContext) => void;
   onMessage?: (message: ScenarioMessage<string>) => void;
   collectHandlers?: Partial<

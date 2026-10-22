@@ -3,7 +3,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount } from "vue";
 import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
 import { setLocale } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
@@ -11,7 +11,6 @@ import utils from "@/utils";
 
 import { PlatformMessageClient } from "./platform";
 import type {
-  ScenarioAnnotationsSyncPayload,
   ScenarioContext,
   ScenarioLayoutMessageEvent,
   ScenarioLayoutMessageProps,
@@ -23,18 +22,15 @@ import type {
 
 interface ScenarioMessageManagerProps {
   platformType: ScenarioPlatformType;
-  taskId?: string;
   messageEvents?: Record<string, ScenarioLayoutMessageEvent>;
 }
 
 const props = withDefaults(defineProps<ScenarioMessageManagerProps>(), {
-  taskId: undefined,
   messageEvents: () => ({}),
 });
 
 const themeStore = useThemeStore();
 
-const annotationInfo = ref<ScenarioAnnotationsSyncPayload | null>(null);
 const messageHandlers = new Set<
   Parameters<ScenarioRegisterMessageHandler>[0]
 >();
@@ -65,27 +61,19 @@ function registerCollector(
   };
 }
 
-/** 向布局提供由场景下发消息转换得到的受控状态。 */
+/** 仅提供通用通信注册能力，业务状态与路由上下文由布局维护。 */
 const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
-  annotationInfo: annotationInfo.value,
-  taskId: props.taskId,
   registerCollector,
   registerMessageHandler,
 }));
 
 const client = new PlatformMessageClient({
   type: props.platformType,
-  onAnnotationsSync: handleAnnotationsSync,
   onContextChange: handleContextChange,
   collectHandlers,
   onMessage: (message) =>
     messageHandlers.forEach((handler) => handler(message)),
 });
-
-/** 完整保留动作、当前标注和全量列表，由各场景布局决定如何处理。 */
-function handleAnnotationsSync(payload: ScenarioAnnotationsSyncPayload) {
-  annotationInfo.value = payload;
-}
 
 /** 处理场景统一下发的主题与国际化上下文。 */
 function handleContextChange(value: ScenarioContext) {

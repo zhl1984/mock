@@ -1,53 +1,84 @@
 # 场景标注 iframe 需求
 
-## 按需收集协议（取代实时场景状态缓存）
+### API 分层与全量入口
 
-- 场景只负责调度，不解析、缓存 `PLATFORM_STATE_SYNC`；该消息保留供业务 `onMessage` 或平台间中继使用。
-- 统一发送 `COLLECT_DATA`，payload 为 `{ purpose }`，purpose 支持 `annotation-draft`、`annotation-submit`、`quality-submit`。
-- 平台通过 `collectHandlers[purpose]` 注册处理函数；存在函数则立即握手 `accepted: true`，随后执行并回复 `{ valid, data, errors? }`。未注册则不参与，回复 `accepted: false`。
-- 每个 iframe 独立握手和回执，握手默认 200ms，业务回执默认 5 分钟。未响应/拒绝的 iframe 跳过，全部不参与返回空数组；已接受者超时、异常、无效回执或校验失败则本次操作失败。
-- 返回结果按 iframe 实例保留平台类型和数据，不以类型作为唯一键。重复回执不重复汇总；iframe 被移除或客户端销毁时，结束相关等待。
-- `collectData(purpose, options)` 只收集；模板负责格式化响应数据；`client.api.saveAnnotationDraft(data)`、`client.api.submitAnnotations(data)`、`client.api.submitQuality(data)` 是纯请求入口；`client.saveAnnotationDraft()`、`client.submitAnnotations()`、`client.submitQuality()` 是先收集、再调用对应 API 的便捷流程。接口尚未提供时通过 console.log 输出用途和汇总参数，并提示未调用 API，不代表持久化成功；平台不各自上传。
-- 布局通过管理器的 `registerCollector(purpose, handler)` 注册业务收集/校验，卸载时注销。暂存不执行提交校验；提交由面板按自身规则校验并返回错误，通用管理器不猜测业务规则。
-- 验收覆盖：只汇总接受者、无参与者、部分握手超时、接受后业务超时、校验失败、同类型多个 iframe、及时业务回复、重复/迟到回执、销毁与移除，以及平台状态消息不再缓存。
+所有请求定义在 `src/api/scenario-iframe.ts`，包含明确的参数、响应类型和业务码处理；页面 `api.ts` 只聚合并导出 `scenarioIframeApi` 及协议类型，不恢复旧接口。HTTP 请求由 API 层统一处理鉴权、Cookie 和异常；业务码成功后才读取业务数据，必需数据和列表结构按接口契约校验。
+
+每个 `ScenarioMessageClient` 实例复制完整 API 集合到 `client.api`，查询、写入、审核和医疗方法全部可访问，覆写某一实例不影响其他实例。纯 API 不收集、不读取实例上下文、不组合业务流程，参数与返回值沿用底层接口。
+
+| 纯 API 方法       | 参数                       | 成功返回                          |
+| ----------------- | -------------------------- | --------------------------------- |
+| getTaskInfo       | taskId                     | 任务详情及样本数组                |
+| getLabelConfig    | taskId                     | 标签、全局标签及属性/工具数组     |
+| getFrames         | itemId                     | 分页帧列表                        |
+| queryResources    | itemId, { frameIds }       | 指定帧资源                        |
+| queryAnnotations  | taskId, itemId, query?     | 标注结果                          |
+| saveAnnotations   | taskId, itemId, { frames } | boolean                           |
+| getQualityRecords | qualityTaskId, query?      | 分页质检历史                      |
+| saveQualityIssue  | qualityTaskId, issue       | 新问题 ID（number）               |
+| submitSample      | taskId, itemId             | void                              |
+| reviewSample      | taskId, itemId, input      | 当前未定义的业务数据（unknown）   |
+| getOhifMetadata   | itemId                     | 当前未定义的医疗元数据（unknown） |
+| getOhifStudy      | itemId                     | { studyInstanceUID }              |
+
+列表、属性、工具等集合以接口设计中的数组结构为准，不转换为按 ID 索引的对象。医疗接口纳入维护；计时心跳由其他模块负责，不加入此 API 集合。纯样本提交保留 `api.submitSample`，SDK 的业务流程名称为 `submitAnnotations`，两者不等价。
+
+### SDK 持久化流程
+
+| 便捷方法                        | 收集与处理                                                                             | 请求顺序                                                | 成功返回                     |
+| ------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------- |
+| saveAnnotations(overrides?)     | 收集一次 annotation-draft，不拦截 status=false；按顺序合并各项 data.frames             | api.saveAnnotations(taskId, itemId, { frames })，仅一次 | 原始 boolean（含 false）     |
+| submitAnnotations(overrides?)   | 收集一次 annotation-submit；任一 status===false 抛出其 message；通过后合并 data.frames | 先 api.saveAnnotations；仅返回 true 才 api.submitSample | void；两步均成功才 resolve   |
+| saveQualityIssue(overrides?)    | 收集一次 quality-submit，先检查全部 status；每项 data 为一条问题                       | 依次 await api.saveQualityIssue(qualityTaskId, data)    | true，不汇总问题 ID          |
+| reviewSample(input, overrides?) | 不收集、不自动保存质检问题                                                             | api.reviewSample(taskId, itemId, input)                 | true，不依赖未定义的业务响应 |
+
+标注接口接收 `{ frames }`，不能直接传回执数组或 `{ taskId, itemId, mode, data }`。合并只展开各项 `data.frames`，不去重、不改写帧和对象内容；布局负责提供符合请求契约的业务数据。质检保存接口每次只接收一条问题，不将整份收集数组作为单条问题提交。
+
+四个便捷方法均使用 `try/catch` 包裹完整流程，包含收集结果结构异常、校验和请求失败；按 log 开关记录错误后原样抛出，不吞错或伪造成功。提交标注时保存返回 false 也会抛错，不执行样本提交。质检逐条保存失败即停止，之前已保存的问题不会回滚，调用方应考虑部分成功后重试的业务策略。
+
+无参与者时 collectData 返回空数组：暂存/提交按当前实现保存 `{ frames: [] }`，提交仍须保存成功；质检无须发请求并返回 true。SDK 不额外推断空数据是否允许，调用方与布局按业务控制。
+
+### 审核参数与任务上下文
+
+审核通过传 `{ reviewResult: "APPROVED" }`；驳回传 `{ reviewResult: "REJECTED", reason, feedbackType }`，其中 feedbackType 为 REQUIRED_CHANGE 或 SUGGESTED_CHANGE。参数采用接口联合类型，不自动收集意见，不将意见保存等同于最终审核。
+
+便捷方法默认读取 `client.params.taskId`、`itemId`，单次 overrides 只覆盖对应任务/样本 ID，不修改默认上下文，不透传 mode、data 或自定义字段。质检场景的 params.taskId 表示质检任务 ID，`saveQualityIssue` 将其作为 qualityTaskId。审核 input 与 overrides 分开传入。
+
+`parseScenarioParams(url, overrides)` 只解析 taskId、itemId、mode：平台固定路由可读路径参数，query 优先，构造 options.params 最后覆盖；不猜测任意外部路径，忽略其他 query。场景与平台客户端共用此逻辑。切换任务时由调用方更新 params，不自动监听路由或加载数据。
+
+## 按需收集协议
+
+收集使用 COLLECT_DATA，payload 为 `{ purpose }`。purpose 是开放字符串，annotation-draft、annotation-submit、quality-submit 为现有便捷流程约定，不是消息 type 或白名单。平台用 collectHandlers 或布局的 registerCollector 登记对应处理器，未登记即不参与。
+
+每个目标独立握手：存在处理器先回复 accepted=true，再异步返回结果；拒绝或握手超时（默认 200ms）正常跳过，未参与者 resolve undefined，collectData 将其过滤。已接受者业务回执默认等待 5 分钟，超时、移除、销毁会拒绝；失败时取消本批剩余等待，不影响其他并发批次。迟到/重复回执忽略。此跳过行为属于 collectData/requestPeer，不能套用到通用 request 的拒绝规则。
+
+参与者回复结构：
+
+```ts
+{ status: boolean; message: string; data?: unknown }
+```
+
+BaseMessageClient.consumePeerResponse 在握手成功且来源与标识匹配后，仅提取 status、message、data，不保留任意扩展字段、不判断业务成功。处理器异常转换成 status=false 的失败回执。数据必须支持结构化克隆，不能包含函数、DOM 或 Vue 响应式代理。
+
+collectData 返回数组，每项为 `{ iframeId, platformType, status, message, data? }`；iframeId 为本批目标原序号，过滤后可能不连续，同类型 iframe 不互相覆盖，日志也使用过滤后的结果。status=false 不导致 collectData 自身抛错：提交标注、保存质检问题负责拦截，暂存不拦截，自定义用途由调用方决定。缺少 status 不被当前便捷方法自动判定失败，但接入方必须遵循明确的回执契约。
 
 ## 本地 ScenarioDemo
 
-- 暂存、提交默认直接调用 `saveAnnotationDraft()`、`submitAnnotations()`；自定义流程先调用 collectData，再调用自定义请求或 client.api 中的纯请求方法，异步返回 `{ success, message }`。当前接口未统一，两方法通过 console.log 输出用途和汇总参数，返回参数输出完成提示，不代表持久化成功、不缓存业务快照；未来接口在统一入口维护。操作期间禁用提交按钮，异常同样显示失败。
-- 质检和质检历史通过 `createIframe` 在独立模态弹窗中打开，保留右侧主面板；关闭或切换任务时移除 iframe 登记及窗口，Esc 同样清理。URL 沿用当前任务和样本，使用对应质检布局。
-
-- 左侧标注区下方增加 300px 高的实现代码展示区，代码内部滚动且支持复制。独立 script 负责展示，默认展示客户端初始化及回调；操作时切换到对应真实函数源码，不改变业务通信。复制不可用时提供明确提示及手动复制方式。
-
-- 初始化 `ScenarioMessageClient` 时注册 `onAnnotationsRemove` 和 `onAnnotationActive`。平台删除通知复用本地删除入口，清理列表、选中项及编辑状态，并以 delete 动作同步各面板；平台激活通知只选中并展示对应行，不回发 active，避免消息循环。
-
-- 主题按钮同时更新 Demo 根页面背景、文字及原生控件的明暗主题。session 除连接参数外保存 `theme`，主题独立于连接字段恢复（任务、样本为空也可恢复），非法或缺失主题回退浅色；恢复主题早于自动创建 iframe。标注数据仍不缓存。
-
-- Demo 占满当前视口，页面整体不滚动；左右模块使用剩余高度，标注表格和平台 iframe 填满各自控制区下方的空间。表格、平台内容及展开的配置/编辑区域内部允许滚动，较小视口下不将页面撑高。
-
-- “切换主题”按钮位于左侧场景操作区，由场景在 light/dark 之间切换，通过 `client.setTheme()` 广播给平台 iframe；嵌入面板只接收主题，不提供主题切换入口。按钮显示当前主题，后续加载面板沿用当前上下文，不重置为浅色。此按钮用于测试平台主题通信，Demo 原生控件随宿主主题切换。
-
-- 场景接入流程在同目录的 `场景接入通讯.md` 中由用户逐步规划，面向其他场景开发者说明初始化和事件处理；不在 Demo 增加占位 script，不预设流程实现。
-
-- 右侧连接表单与使用说明收纳在默认折叠的“平台配置”区域，按需展开；最终生成的 URL 与“加载平台”按钮放在折叠区域外，始终可见。外部按钮通过 form 属性提交连接表单，保留必填校验；校验失败时展开配置以便填写。折叠不销毁字段、不影响 session 缓存或已加载 iframe。
-
-- 不提供“返回标注面板”快捷按钮；需要重新打开标注面板时，通过右侧布局选择和“加载平台”操作完成。
-
-- 首次进入时 taskId、itemId 为空。使用当前标签页的 sessionStorage（`scenario-demo:v1`）只缓存主题、连接表单字段及生成的 URL；标注列表、选中标注和平台最近状态不写入 session。刷新后恢复有效 URL 参数并自动加载 iframe，标注列表从当前页面初始状态开始。未确认的编辑表单不缓存；缓存损坏时回退初始状态并在页面提示，存储不可用时继续支持内存调试。
-
-- Demo 同时作为其他开发者的接入示例，脚本仅分为两个职责区域：“Scenario 场景流程”包含场景状态、标注增删改选、保存/质检入口、iframe 创建及消息收发、数据快照；“Demo 辅助功能”包含 session 缓存、连接表单联动、DOM 渲染、编辑表单与事件绑定初始化。辅助功能不是平台接入协议的一部分，开发者可独立阅读场景流程了解通信方法和数据结构。
-- 内存快照仅包含场景 annotations 和 activeId；暂存和提交按需收集平台数据，业务状态不缓存到 session。
-
-- `ScenarioDemo.html` 是本地交互与消息联调入口，通过 Vite 的 `/src/views/scenario-iframe/ScenarioDemo.html` 访问，不增加业务路由或生产构建入口。
-- 左侧显示“标注列表”，字段为 `annotationId`、`annotationType`、`annotationName`；支持单选、新建、编辑和删除。初始为空，ID 必填且唯一，编辑时 ID 不变。
-- 标题右侧提供暂存、保存、质检、质检历史、创建一个新的标注。Demo 暂存和提交通过 SDK 输出汇总参数到控制台，并提示未调用 API；调试通信时查看 messages 模块已有日志。
-- 右侧通过 scenarioType、layoutId、mode 下拉框和 taskId、itemId 输入框配置同源平台地址，默认提供 health/label-panel 路由示例。布局选项随场景联动（health：label-panel、qc、qc-history；road：road-2d），完整 URL 只读预览；任务和样本必填且不能只有空白，路径参数编码后再拼接。字段变更只更新预览，点击加载后生效，iframe 业务身份与所选布局匹配。质检和质检历史使用相同任务、样本的 health/qc 与 health/qc-history 布局；切换保留已打开 iframe，重新加载地址时清理旧 iframe 和状态。
-- 复用 ScenarioMessageClient 新增、全量同步和中继能力；iframe load 后补发上下文和当前标注。接收消息校验窗口、origin、channel、version 和业务身份，处理删除、激活并缓存标签面板状态。选中行仅改变场景选中项，不虚构平台尚未支持的入站激活协议。
-- 用户明确要求本地测试，使用原生 HTML 控件和最少分栏样式，不接入应用样式、国际化或后端。平台 iframe 仍运行现有页面，其鉴权和接口行为保持现状。
-- 验收：列表增删改选更新缓存和页面提示；重复/空 ID 无法提交；编辑取消不改变数据；质检切换正常；可信消息可处理和中继，不可信消息忽略；保存无后端请求；Demo 提示参数已输出，控制台包含用途和汇总参数。
+- 通过 Vite 的 `/src/views/scenario-iframe/ScenarioDemo.html` 访问，不增加生产业务路由；原生 HTML 控件作为调试入口，平台 iframe 保留应用鉴权，不绕过登录。
+- 页面占满视口，主体分栏；左侧场景操作、标注表格及代码区，右侧属性 iframe、标签 iframe 和开发说明区。各区域内容独立滚动，窄屏不遮挡操作。
+- 顶部提供全局 scenarioType、taskId、itemId、mode，任务/样本默认 1；输入防抖 300ms 自动刷新、下拉立即刷新。无效参数清理旧面板和弹框，不继续使用过期任务上下文。标签主面板固定 label-panel，属性使用 property-panel。
+- sessionStorage 仅缓存主题和连接参数，不缓存标注、对象属性或业务快照。刷新后恢复有效连接参数，初始化四条稳定 mock 标注；缓存损坏时回退默认值，存储不可用时仍支持内存调试。
+- 标注列表显示 ID、类型、名称，支持创建、编辑、删除和单选；ID 必填且唯一，编辑时 ID 不变。点击当前项可取消选择；活动变化广播 active，删除同步 delete，避免回发平台造成循环。
+- 标签配置为两个标签、每标签两个独立对象，属性默认值在时间/尺寸和备注间区分。标签持有属性状态，属性 iframe 编辑即时回传；提交校验定位首个错误对象。
+- 暂存、提交及收集意见按钮仅 collectData 后打印任务/样本、用途和回执；通过/驳回按钮只打印审核参数。按钮不调用真实写入 API，不把输出完成提示作为保存或审核成功。异步期间禁用相关按钮，异常提示后恢复。
+- 质检与历史通过独立 qc/qc-history 弹框创建，关闭时调用 qualityDialog.close()、removeIframe 并清空引用；切换全局参数会清理旧弹框。查看详情使用 qc、mode=view、qcId，未知记录展示空状态，查看模式不参与收集。
+- 代码区展示正常业务调用与 SDK 的实时 toString() 源码；右下角开发约定按 2.1 出站、2.2 入站、2.3 收集排列，并提供独立通讯类型清单。代码仅显示、不执行；动态示例不能因 SDK 改动保留旧手写流程。
+- 主题按钮同步宿主浅/深色背景并调用 setTheme 广播；创建 iframe 通过 URL 初始化主题/语言。Demo LabelPanel 完成配置初始化和消息订阅后发送 LABEL_PANEL_READY，场景 onMessage 收到后同步最新标注；iframe load 不代表异步布局就绪，不在 load 时补发快照。上下文后续变更由 setContext 广播。
+- 验收：增删改选、标签切换、属性编辑、收集校验、历史查看与销毁均正常；可信消息可处理及中继，不可信消息丢弃；本地 Demo 无真实业务写入请求。
 
 ## 功能目标
 
-场景通信 SDK 使用固定文件名 IIFE 文件，外部通过普通 `<script src="/sdk/scenario-client.js">` 引入，并从 `window.ScenarioSDK.ScenarioMessageClient` 获取客户端。SDK 不依赖应用 hash chunk；Demo 和接入文档均使用该全局方式。
+场景通信 SDK 提供固定文件名的 IIFE 和 ES 模块产物，不依赖应用 hash chunk。外部通过普通 `<script src="/sdk/scenario-client.js">` 与 `window.ScenarioSDK.ScenarioMessageClient`，或 ES 命名导出接入；本仓库 Demo 通过 Vite 加载源码 ES 模块，三种方式择一。
 
 场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
 
@@ -65,7 +96,7 @@
 
 对象允许不选中：再次点击当前对象发送 `active-change(null)` 取消激活。删除当前对象时清空激活 ID，不自动选择其他对象；删除非激活对象保持原选择，删除最后一个对象后同样保持空选择。对象或对象下的标注被删除时，标签面板通过 `annotation-remove` 通知场景删除对应标注；删除对象一次性发送其全部关联标注 ID。
 
-`ScenarioMessageManager` 将 `ANNOTATIONS_SYNC` 的完整载荷保存为 `annotationInfo`，整体替换并作为同名 prop 透传到布局，未收到消息时为 `null`。保留 `action`、`annotation`、`annotations`，不在管理器按动作处理业务；`LabelPanel` 监听完整信息，使用其中的全量列表同步状态，各场景可根据动作和当前标注细化业务。
+`ScenarioMessageManager` 不维护或透传 `annotationInfo`、`taskId`。业务消息通过客户端的通用 `onMessage` 分发；需要标注同步的布局通过 `registerMessageHandler` 订阅 `ANNOTATIONS_SYNC`，自行维护状态。`registerCollector` 只负责响应 `COLLECT_DATA`，不用于接收标注同步。布局通过 `useRoute()` 获取任务、样本等业务上下文。
 
 对象模板默认在每个对象的名称和操作按钮下方展开其 `annotations` 列表，逐条展示关联标注 ID；无关联标注时不渲染列表，但保留对象。长 ID 自动换行，列表随对象数据更新，不新增接口或标注操作事件。
 
@@ -114,7 +145,7 @@ layouts/
     index.ts           # road 下 layoutId 到布局组件的注册
   index.ts             # 导出 { [scenarioType]: scenarioLayoutCollection }
 messages/
-  ScenarioMessageManager.vue # 平台消息生命周期、事件监听与入站状态透传
+  ScenarioMessageManager.vue # 平台消息生命周期、事件映射与按需注册能力
   base.js              # 场景端和平台端共享的监听生命周期与异步回执基类
 ```
 
@@ -139,17 +170,19 @@ messages/
 
 当前布局的模板组合为：`health/label-panel` 使用标签模板包裹对象模板，并与属性模板并列；`health/qc` 使用质检模板；`health/qc-history` 使用质检历史模板；`road/road-2d` 使用标签、对象和属性模板。布局只能通过 `templates/index.ts` 的受控注册表引入模板。
 
-所有布局调用后端能力时统一使用 `api.ts`。该文件只组合现有 `src/api` 的公开函数：标签和任务标签配置来自 `annotation-task`，标签定义属性来自 `label`，任务详情作为当前标注数据入口，质检列表和提交分别来自 `annotation-task` 的质检记录与提交接口。当前项目尚无保存标注、提交标注底层 API，不能在 facade 中猜测接口路径；待底层 API 补齐后再加入统一封装。
+所有布局调用后端能力统一使用 api.ts 聚合入口，底层请求维护在 src/api/scenario-iframe.ts；全量 API 与四种便捷流程见本文 API 分层章节。不恢复旧请求或直接在布局中使用 http。
+
+医疗标签布局通过 `scenarioIframeApi.getLabelConfig(taskId)` 获取配置，读取返回对象的 `labels` 数组，不再调用已移除的 `getScenarioLabelListApi`。
 
 通用模板只暴露明确的 props 与业务事件，不依赖场景、iframe 或 `postMessage`。Vue 自定义事件不会自动冒泡：嵌套模板必须在其父模板中显式监听后再 `emit` 给上层。例如 `object-form` 发出 `select-object`，嵌套它的 `label-form` 监听并继续发出同名事件，最终由场景布局组件接收。
 
 `platformType` 标识当前 iframe 在场景中的业务身份，例如 `label`、`qc` 或 `qc-history`；它用于创建 `PlatformMessageClient`，不得从模板组件或 URL 临时推断。
 
-`index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，并通过 scoped slot 向 `index.vue` 提供两类受控数据：事件监听器和入站状态；`index.vue` 再将它们作为 `v-on`、`v-bind` 绑定到具体布局组件。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
+`index.vue` 使用 `ScenarioMessageManager` 包裹动态布局组件。管理器封装 `PlatformMessageClient`，通过 scoped slot 提供出站事件监听器和通用通信注册能力，入口用 `v-on`、`v-bind` 绑定到具体布局。`messageProps` 仅提供 `registerMessageHandler`、`registerCollector`，不包含业务状态或路由参数。具体布局和模板按自身业务 `emit` 事件，嵌套模板仍由父组件显式转发。`ScenarioMessageClient` 只属于顶级场景工作台侧；布局和模板不得直接调用任一消息客户端或访问其他 iframe。
 
 插槽参数不自动绑定到布局，必须由上述 `v-bind` 和 `v-on` 显式消费。`messageListeners` 使用原始事件名（如 `state-change`）作为键，不能预先转换为 `onStateChange`，避免 `v-on` 重复添加监听器前缀。
 
-布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站标注、主题国际化上下文和收集请求以明确的布局 props 形式提供，布局可选择接收；不存在的 prop 不得被注入。
+布局注册项维护该布局允许的 `messageEvents` 映射，将布局事件名映射到场景消息 `type`、`target` 与可选回执策略。管理器只为该映射生成监听器，避免把任意事件透传为跨 iframe 通信。入站业务消息由布局按需订阅，收集用途由布局按需注册，主题与语言仍由管理器统一应用。
 
 ## iframe 注册与通信身份
 
@@ -243,20 +276,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 数据收集与保存提交
 
-场景对所有平台 iframe 广播收集消息。参与收集的 iframe 返回：
-
-```ts
-{
-  valid: boolean,
-  data?: object,
-  errors?: Array<{ field?: string; message: string }>
-}
-```
-
-纯查看或不参与收集的 iframe 在握手阶段拒绝或不响应，场景跳过；已接受者必须回复业务结果。
-
-- 保存：收集当前数据，不要求业务校验通过。
-- 提交：各参与 iframe 自行校验并展示错误；任一 `valid: false` 时场景不得提交；全部通过后组合场景标注、标签、对象属性和质检数据。
+回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 { frames }，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。
 
 ## 状态、接口与验收
 
@@ -279,82 +299,75 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 模板组件发出业务事件，label-panel 在本地处理；布局通过 registerCollector 注册按需收集及校验，不自动发送 PLATFORM_STATE_SYNC。
 
-属性模板复用全局 `DynamicFormPanel`。`label-panel` 保存 `getScenarioLabelListApi` 返回的完整标签配置，并将当前标签的 `attributes` 及当前对象的 `form` 透传给属性模板；属性模板只负责把属性配置转换为动态表单 schema，并上报字段变化。
+属性展示与布局状态通过明确 props 传递。Demo 使用本地标签配置及属性模板；其他业务布局的新 API 加载与适配由对应负责人完成，不继续依赖旧 getScenarioLabelListApi。
 
 页面必须处理加载中、空数据、参数无效、布局不存在、配置加载失败、通信来源不可信、协议不兼容、收集超时、校验失败、保存失败、提交失败和权限失效。无有效上下文时不得保存或提交。
 
 所有后端请求托管在 `src/api/`，页面、模板和消息客户端不得直接使用 Axios 或 `http`。至少验收：参数/布局空状态正确、布局可按需懒加载并渲染、消息可广播和定向中继、未登记窗口消息被丢弃、多 iframe 回执不会提前完成、保存不强制校验、提交会阻止校验失败数据。
 
-API 统一维护于页面根目录 api.ts，集中封装现有 src/api 公共请求，沿用通用平台的统一鉴权、Cookie 和错误处理。布局与 SDK 共用同一合集；client.api 仅显式映射 saveAnnotationDraft、submitAnnotations、submitQuality、approveQuality、rejectQuality 五个写入和审核方法，不暴露其他查询接口。未接入的写入接口继续输出参数，真实接口接入后复用 src/api。现有 submitScenarioQualityApi(taskId) 保持任务质检提交语义。
+暂存不拦截未完成标注；提交先校验再保存并提交。保存质检问题与最终审核为独立业务操作，执行顺序和返回值以上文 SDK 持久化流程为准。
 
 ### 质检最终审核
 
-质检模式下，平台审核标注任务并通过 `submitQuality()` 收集、提交质检意见；最终审核决定使用两个独立方法：`approveQuality(data)`（通过质检）、`rejectQuality(data)`（驳回质检）。这两个方法不再收集或自动提交意见，意见提交是独立业务操作，不属于通过或驳回的调用流程，后端接入后负责状态校验与流转。SDK 不伪造任务状态，也不把意见提交等同于审核通过。
-
-纯 API 在统一 `api.ts` 中维护：`approveScenarioQualityApi`、`rejectScenarioQualityApi`；客户端映射为 `client.api.approveQuality`、`client.api.rejectQuality`，同名客户端方法直接转交参数。当前仅打印用途和入参，返回“未调用 API”，不发送真实审核请求、不推断 qualityTaskId。参数由调用方提供，Demo 仅携带当前任务、样本和模式上下文，不将标注任务 ID 冒充质检任务 ID。
-
-Demo 在已加载地址的 mode 为 quality 时允许点击“通过质检”“驳回质检”，其他模式提示先加载质检模式；两操作共享忙状态以避免重复或冲突点击，异常显示失败并恢复按钮。打开质检面板用于编辑意见，与最终审核分开。验收：两个方法均不调用 collectData，显式补充任务字段后将单次参数合并传给对应 API；纯 API 打印不同用途 quality-approve / quality-reject；占位调用不显示审核已通过或已驳回，不修改本地任务状态。
-
-```js
-// 仅确认最终审核决定，不调用 submitQuality。
-// 当前占位返回不代表持久化成功，真实接入后应确认意见已保存。
-await client.approveQuality();
-// 或由业务选择驳回，两种最终决定不要连续调用：
-// await client.rejectQuality();
-```
+reviewSample 用 reviewResult 明确通过或驳回，成功返回 true，失败抛出。Demo 审核按钮仅在已加载的 quality 模式可用，共享忙状态防止重复点击，只打印参数，不改变真实任务状态。
 
 ### 接入示例完整性
 
-Demo 和接入通讯文档必须完整展示 ScenarioMessageClient 的全部构造选项：log、context.theme、context.locale、onAnnotationsRemove、onAnnotationActive、onMessage。说明各字段默认值、回调参数、触发时机及业务适配职责，不把业务处理函数当作 SDK 内置方法。Demo 注释必须列出 Vite 源码导入、发布版 ES 模块导入和 IIFE script 引入方式，明确三者择一；普通浏览器示例不得直接执行 process.env 表达式，构建项目建议 log: process.env.NODE_ENV === "development"。示例应说明监听生命周期、同源部署、数据收集与纯 API 的区别、错误处理及占位 API 不代表持久化成功。静态说明修改通过格式化与 HTML 内脚本语法检查验收，不额外添加源码字符串单元测试。
+Demo 和接入通讯文档必须完整展示 ScenarioMessageClient 的全部构造选项：log、context.theme、context.locale、onAnnotationsRemove、onAnnotationActive、onMessage。说明各字段默认值、回调参数、触发时机及业务适配职责，不把业务处理函数当作 SDK 内置方法。Demo 注释必须列出 Vite 源码导入、发布版 ES 模块导入和 IIFE script 引入方式，明确三者择一；普通浏览器示例不得直接执行 process.env 表达式，构建项目建议 log: process.env.NODE_ENV === "development"。示例应说明监听生命周期、同源部署、数据收集与纯 API 的区别、错误处理及 Demo 参数输出不代表持久化成功。静态说明修改通过格式化与 HTML 内脚本语法检查验收，不额外添加源码字符串单元测试。
 
-### 场景任务上下文与审核默认参数
+### 场景任务上下文与参数覆盖
 
-ScenarioMessageClient 构造时从当前场景页面 URL query 读取 taskId、itemId、mode，存于 client.params；未提供的字段不注入，SDK 只识别平台固定路径，不猜测外部场景路径结构。options.params 可显式提供或覆盖初始化值，例如 new ScenarioMessageClient({ params: { taskId, itemId, mode: "quality" } })。单页切换任务时调用方整体替换 client.params，不依赖 SDK 自动监听路由。
-
-通过 approveQuality()、驳回 rejectQuality() 默认发送 client.params 中明确列出的 taskId、itemId、mode；可传对象覆盖指定字段，例如 rejectQuality({ itemId: "another-item" })。合并顺序为任务上下文、调用参数，调用不会修改默认上下文。纯 client.api 审核方法仍只处理明确传入的数据，不隐式读取上下文。submitQuality(overrides?) 继续收集、提交质检意见，不表示最终审核通过或驳回。
-
-Demo 通过连接表单模拟平台跳转，因此成功加载平台 URL 后将该 URL 的任务、样本和模式写入 client.params；审核按钮随后无参调用，避免使用尚未加载的表单值。初始化完整示例也应展示 params 可选覆盖配置；正常平台跳转已带 query 参数时无需再传。
-
-### 公共参数解析与业务参数透传
-
-URL 解析统一由 utils.ts 的 parseScenarioParams(url, overrides) 完成，返回明确的 taskId、itemId、mode 字段，忽略其他 URL 参数；显式配置优先。ScenarioMessageClient 与 PlatformMessageClient 构造时均使用此方法初始化 params。外部场景读取 query；通用平台的 /scenario-iframe/:scenarioType/:taskId/:itemId 路由由同一方法解析路径中的任务和样本，query 中同名值优先；不猜测其他外部路径。
-
-业务接口不自动展开整个 this.params：暂存、标注提交、意见提交先收集，向纯 API 发送 { taskId, itemId, mode, data }，data 为按 iframe 汇总的模板响应；通过与驳回发送 { taskId, itemId, mode }。五个便捷方法均支持可选 overrides，显式透传参数放在最后，可覆盖指定字段（包括 data），且不修改实例上下文。params 中额外字段不会自动提交；如需发送，必须在单次 overrides 中明确提供。client.api 保持纯请求语义，不自动补参或收集。
+默认上下文、单次覆盖和纯 API 参数见上文审核参数与任务上下文。Demo 自动加载有效全局参数后同步 client.params，不使用尚未加载或无效的表单值；审核必须显式传 input。
 
 ```js
-await client.saveAnnotationDraft({
-  itemId: "another-item",
-  customOption: true,
-});
-await client.submitAnnotations();
-await client.submitQuality({ taskId: "another-task" });
-await client.approveQuality();
-await client.rejectQuality({ reason: "需要修改" });
+// 以下为不同业务操作示例，按需选择，不应连续执行相互冲突的审核决定。
+try {
+  await client.saveAnnotations({ itemId: "another-item" });
+  // 提交时 SDK 会重新按 annotation-submit 收集一次，保存后再提交。
+  await client.submitAnnotations();
+} catch (error) {
+  console.error(error);
+}
+
+// 质检上下文中的 taskId 必须是质检任务 ID。
+try {
+  const success = await client.saveQualityIssue({ taskId: "quality-task" });
+  console.log(success);
+  await client.reviewSample({ reviewResult: "APPROVED" });
+  // 驳回示例（与通过二选一，不自动保存意见）：
+  // await client.reviewSample({
+  //   reviewResult: "REJECTED", reason: "需要修改", feedbackType: "REQUIRED_CHANGE",
+  // }, { itemId: "another-item" });
+} catch (error) {
+  console.error(error);
+}
 ```
 
-此参数包装约定替代前述“将收集数组原样作为整个 API 入参”的描述；模板格式化后的数据仍保持原样，放在 data 字段中。
+### Demo 与真实业务接入的边界
 
-### Demo 写入隔离
+SDK 已接入真实请求；ScenarioDemo.html 的按钮仍只 collectData 和 console.log（审核只打印参数），不调用写入便捷方法或 client.api，不把参数输出提示当作持久化成功。
 
-Demo 所有写入演示均走自己的编排，不调用 client.api 或客户端暂存、提交、审核便捷方法。暂存／提交标注由 Demo 显式调用 collectData，补充 taskId、itemId、mode 后 console.log 参数；最终通过／驳回只打印任务参数，不隐式收集意见。即便 SDK 后续接入真实 API，Demo 写入行为仍不发送请求。iframe 内原有查询、鉴权及业务接口不属于此次隔离范围。代码示例区展示正常业务接入的两种调用方式（便捷流程、collectData 后调用纯 API 或自定义请求），与按钮实际执行的 collectData + console 演示区分；代码提示不执行。
+代码区方式一展示正常调用与异常处理；方式二分别使用 `ScenarioMessageClient.prototype.saveAnnotations.toString()`、`submitAnnotations.toString()`、`saveQualityIssue.toString()`、`reviewSample.toString()` 展示当前实现，不维护第二份流程。源码中的 this 指客户端实例；保留完整方法，不用 slice(1, -1) 截断。发布压缩构建展示的也是压缩后的源码。
 
-### 审核与质检历史代码示例补充
+Demo 的标签、属性与质检模板位于 layouts/demo/templates，mock 来自 layouts/demo/mock.ts；DemoLabel、DemoLabelAttribute 维护在 layouts/demo/types.ts，不依赖已删除的旧 API 类型。两个标签各有两个独立对象及属性，宿主提供四条稳定标注。标签暂存/提交和质检收集已改用 status/message/data；提交仍定位首个错误对象，质检意见必填，查看模式不参与收集。
 
-通过／驳回示例不调用 submitQuality 或 api.submitQuality。便捷路线直接确认审核；自定义路线可 collectData("quality-submit") 获取业务所需数据后透传给审核纯 API，收集本身不提交意见。两条路线二选一，收集失败时不继续审核。Demo 按钮仍不执行任何写入 API。
+Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模型，不是可直接提交到新后端的对象结构；按钮不执行真实写入，也不伪造字段映射。实际业务布局需提供 { frames } 或单条质检 issue。其他业务布局、公共模板的接口迁移由对应负责人处理。
 
-质检历史统一发送 ANNOTATION_ACTIVATE，payload 为 { annotationId?, qcId? }。场景 onAnnotationActive(annotationId, payload) 保留首参兼容现有定位逻辑，第二参提供 qcId。有 annotationId 时复用定位激活；无 annotationId 时清空激活且不跳帧，使用 qc 布局打开弹框，URL 带 qcId 和 mode=view。不增加其他样本级消息类型。
+验收覆盖标签与对象展示、属性即时同步、意见校验与历史回显、回执过滤、标注保存/提交顺序、质检失败中断、审核参数及失败透传、API 实例覆写隔离。静态说明与代码提示通过 Prettier 和 HTML 脚本语法检查，不新增源码字符串测试；类型检查应显式使用 `yarn vue-tsc --noEmit -p tsconfig.app.json`，不能仅以根引用配置的空检查作为应用通过依据。
 
-质检历史弹窗示例以此为准：选中非样本级质检消息时，平台通过 post 发送 OPEN_QUALITY_VIEW，payload 携带 qcId 与可选 annotationId。场景初始化的 onMessage 处理该事件，复用提交质检弹框并设置 layoutId=qc、mode=view、qcId。该事件不属于内置标注激活协议，onAnnotationActive 仅负责已有定位／激活职责，不负责打开查看弹框。样本级消息不发送本次新增的打开事件，其处理沿用独立业务逻辑。
+### 质检历史接入
+
+标注级历史先发送 ANNOTATION_ACTIVATE 定位，再发 OPEN_QUALITY_VIEW { qcId, annotationId? }；样本级仅发 OPEN_QUALITY_VIEW，宿主清空激活、不跳帧。onMessage 打开 layoutId=qc、mode=view、qcId 的弹框。onAnnotationActive 首参用于定位，第二参保留完整 payload；不将其兼作打开弹框的事件。
 
 ## Demo 独立模板与稳定模拟数据
 
-回执与业务校验分层：base 对匹配的最终回执原样 resolve payload，不判断 valid、data 或返回值真假。collectData 汇总时保留对象回执的所有业务字段（含 valid、errors、data），非对象返回值放在 data 中；不参与者仍跳过。submitAnnotations、submitQuality 仅在结果 valid === false 时拒绝并阻止 API 调用，缺少 valid 不视为失败。暂存及自定义收集不自动执行该业务校验。
+回执按 status/message/data 契约消费，未握手者不进入汇总；collectData 不自行拒绝 status=false，业务便捷流程依各自规则处理，详见上文按需收集协议。
 
 收集用途 purpose 为调用方与平台自行约定的字符串，不设业务用途白名单。annotation-draft、annotation-submit、quality-submit 仅是 SDK 便捷业务方法使用的预定义约定；collectData 与 registerCollector 均支持自定义用途，未注册的平台仍按不参与处理。
 
 ### templates 与 layouts 的职责边界
 
-Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，避免管理器下发的 annotationInfo、taskId、registerMessageHandler 被当作普通 DOM 属性继承。即使当前业务不使用部分属性，多根节点布局也必须正确接收该契约；模板不接收这些通信能力。
+Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，接收 registerCollector、registerMessageHandler，避免通信能力被当作普通 DOM 属性继承。管理器不下发 annotationInfo、taskId；模板不接收这些通信能力。
 
 templates 是可复用展示层，只负责功能展示、表单校验和数据收集，通过表单模型与业务事件交互；不得读取路由、加载业务初始数据、调用业务接口或注册 iframe 通信收集器。layouts 是具体业务层，负责解析上下文、加载初始数据（Demo 使用稳定 mock）、调用业务 API，以及通过通信管理器提供的能力注册和注销 iframe 消息与收集请求。
 
@@ -384,6 +397,8 @@ Demo 自动刷新：删除平台 URL 预览和加载按钮。顶部全局参数�
 
 ## Demo 独立属性面板
 
+普通 PROPERTY_OBJECT_SYNC 仅在激活 objectId 变化时发送；属性值、字段配置或同对象标注激活变化不触发反向快照，避免用户输入回传后被重新回填。PROPERTY_PANEL_READY 的显式就绪补发及提交校验失败时的 showErrors 通知仍保留。
+
 Demo label-panel 拆为标签对象面板与 property-panel，后者作为 property 身份的独立 iframe 显示在标签面板左侧，使用同一全局任务参数。仅 Demo 布局拆分，其他业务布局不变。标签持有对象属性数据，切换对象或收到 PROPERTY_PANEL_READY 后发送 PROPERTY_OBJECT_SYNC（objectId、attributes、values）；属性面板根据配置绘制并回显，编辑发送 PROPERTY_VALUES_CHANGE（objectId、values），标签按对象 ID 合并，不能按当前选中对象盲写。无对象时发送空选择并清空表单。消息经场景中继，场景不缓存业务 state。
 
 管理器提供 registerMessageHandler 注册业务监听、卸载注销，保持已有 layout 事件映射发送机制。属性面板就绪请求当前对象，标签挂载和选中变化均发送当前快照，覆盖双方加载顺序。标签提交校验保留全部对象，和属性表单共用字段校验函数；遇到错误切换到错误对象并通知属性面板显示错误。属性面板不独立收集，避免重复数据；label 收集结果包含所有已回传属性。Demo 同时创建两个主 iframe，刷新参数、销毁时统一清理。
@@ -406,9 +421,9 @@ Demo 初始化代码示例的 onMessage 必须包含 OPEN_QUALITY_VIEW：读取 
 
 场景激活广播按已登记 iframe 分别投递，属性和标签两个目标产生两条发送日志属于正常广播。标签布局必须消费挂载时已存在的标注快照，激活动作可使用载荷中的完整标注列表定位；场景下发导致的选中变化不得回发 ANNOTATION_ACTIVATE，用户在标签面板主动选择或取消时仍通知场景。
 
-提交标注（保存）及收集质检意见的代码示例必须展示错误弹出：便捷方法用 try/catch 捕获 SDK 校验与请求错误；自定义 collectData 路线显式查找 valid === false，优先使用首个 errors.message，失败时抛出并弹出错误，禁止继续调用 API。两条调用路线保持二选一。
+暂存、提交、保存质检问题和审核的代码区均展示 try/catch 调用方式，方法二直接展示对应 SDK 方法的完整 toString()；自定义流程使用 status/message 处理校验，不复制旧参数包装或回执数组作为请求入参。
 
-打开质检、质检历史弹窗时展示创建 iframe 和显示弹窗的代码；弹窗内收集意见展示 collectData 加 console 的实际 Demo 流程，同时保留正常 API 两种调用示例。关闭操作展示关闭弹窗和销毁 iframe；选择历史消息展示发送 OPEN_QUALITY_VIEW 及初始化 onMessage 处理代码。程序触发的业务操作也须更新示例，不仅依赖按钮点击。
+打开质检、质检历史弹窗时展示创建 iframe 和显示弹窗的代码；弹窗内收集意见展示 saveQualityIssue 调用及对应 toString() 源码，按钮本身仍仅 collectData 加 console。关闭操作展示关闭弹窗和销毁 iframe；选择历史消息展示发送 OPEN_QUALITY_VIEW 及初始化 onMessage 处理代码。程序触发的业务操作也须更新示例，不仅依赖按钮点击。
 
 ### Demo 面板内部代码占位
 
@@ -424,8 +439,30 @@ Demo 初始化代码示例的 onMessage 必须包含 OPEN_QUALITY_VIEW：读取 
 
 ### 质检弹窗代码展示位置调整
 
-场景代码区打开质检时只展示创建 iframe 和打开弹窗代码；每次打开质检弹窗，其内部代码区默认重置为关闭弹窗示例。收集质检意见及关闭操作的示例仅更新弹窗内部代码区，不覆盖场景代码区；内部代码区启用复制。收集示例保留 collectData 加 console 和正常 API 两种调用方式。
+场景代码区打开质检时只展示创建 iframe 和打开弹窗代码；每次打开质检弹窗，其内部代码区默认重置为关闭弹窗示例。收集质检意见及关闭操作的示例仅更新弹窗内部代码区，不覆盖场景代码区；内部代码区启用复制。收集示例展示正常业务调用及方法源码，明确按钮实际仅收集和打印。
 
 关闭质检弹窗时直接调用 `qualityDialog.close()`，随后移除对应 iframe 并清空引用；示例与 Demo 实现均不依赖 `close` 事件监听。Escape 关闭沿用同一清理流程。
 
 打开质检及质检历史的代码示例使用完整 URL 模板字符串，以 `${scenarioType}`、`${taskId}`、`${itemId}` 标明业务参数替换位置，直接写出 layoutId、mode、theme、locale 查询参数，不使用 map、join 拆分路径。任务和样本来自 scenarioMessageClient.params，theme、locale 来自 scenarioMessageClient.context。示例不包含 Demo 表单 DOM 读取、mock 场景替换等演示专用逻辑。
+
+## 开发说明与消息清单
+
+右下角约定依次为 2.1 出站通信（messageEvents + emit）、2.2 入站注册、2.3 收集注册；与 SDK 业务流程保持一致。
+
+### 2.2 入站通信：接收 panel 注册自定义消息
+
+其他 frame 注册并发送自定义事件后，目标 panel 也必须通过 props.registerMessageHandler 注册处理 message 的事件；发送端的 messageEvents 配置不会自动建立接收逻辑。
+
+```ts
+import { onBeforeUnmount } from "vue";
+
+/** 标签面板决定当前对象与字段；无对象时清空，避免沿用上个对象的输入。 */
+const unregister = props.registerMessageHandler?.((message) => {
+  // 按 message.source 和 message.type 筛选，再处理 message.payload。
+});
+onBeforeUnmount(() => unregister?.());
+```
+
+卸载时注销，切换订阅时先清理旧处理器。接收场景状态引起的选中变化不能重复回发激活消息。
+
+通讯类型清单区分 SDK 内置 ANNOTATIONS_SYNC、SCENARIO_CONTEXT、COLLECT_DATA、ANNOTATION_ACTIVATE、ANNOTATION_REMOVE、RECEIPT_HANDSHAKE、RECEIPT_RESULT，与 Demo 注册的 PROPERTY_PANEL_READY、PROPERTY_OBJECT_SYNC、PROPERTY_VALUES_CHANGE、OPEN_QUALITY_VIEW。PLATFORM_STATE_SYNC 为可选自定义消息，SDK 不缓存；API 方法名和 purpose 不属于消息 type。

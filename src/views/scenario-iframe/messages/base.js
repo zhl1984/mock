@@ -113,8 +113,9 @@ export class BaseMessageClient {
     if (message.type !== "RECEIPT_RESULT" || !pending.accepted) return true;
     clearTimeout(pending.timer);
     this.peerRequests.delete(message.receiptId);
-    // 收到匹配回执即完成通信，业务有效性和数据结构交由调用方判断。
-    pending.resolve(message.payload);
+    // 只有握手成功的参与者进入此分支；只返回约定的校验状态和业务数据。
+    const { status, message: responseMessage, data } = message.payload;
+    pending.resolve({ status, message: responseMessage, data });
     return true;
   }
 
@@ -152,13 +153,8 @@ export class BaseMessageClient {
       .then(() => handler(message.payload))
       .then(reply, (error) =>
         reply({
-          valid: false,
-          errors: [
-            {
-              message:
-                error instanceof Error ? error.message : "Collection failed",
-            },
-          ],
+          status: false,
+          message: error instanceof Error ? error.message : "Collection failed",
         }),
       )
       .catch((error) => {
