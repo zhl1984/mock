@@ -16,12 +16,16 @@
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
+    # web/API 手动触发永远放行（候选部署 Run pipeline 依赖它；用户显式操作视为明确意图）。
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/'
+    # feature/release/hotfix 的 push 不建流水线（省资源，MR 合并时校验照跑）。
+    - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
+      when: never
     - if: '$CI_COMMIT_BRANCH'
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - when: never
 
 # cicd-harden-20260911
 stages:
@@ -32,6 +36,8 @@ stages:
 
 # MR 校验：所有目标环境共用同一套检查
 mr-protect-gitlab-ci:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   tags:
     - build
@@ -90,6 +96,8 @@ mr-protect-gitlab-ci:
     - when: never
 
 mr-validate:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   image: node:22-bookworm-slim
   tags:
@@ -101,10 +109,12 @@ mr-validate:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
 
 # CI 文件结构自检：不再检查 BRANCH_ROLE，三分支共用同一份配置
 validate-release-ci:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   tags:
     - build
@@ -115,7 +125,7 @@ validate-release-ci:
       BRANCH="${CI_COMMIT_BRANCH:-${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-unknown}}"
       fail() { echo "ERROR: $*"; exit 1; }
       test -s "$FILE" || fail "$FILE 不存在或为空"
-      for job in mr-protect-gitlab-ci mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release; do
+      for job in mr-protect-gitlab-ci mr-validate validate-release-ci test build-dev-management build-test-management build-prod-management deploy-dev-management deploy-test-management deploy-prod-management validate-release push tag-release validate-tag-release-management build-prod-tag-management deploy-prod-tag-management build-candidate-management deploy-candidate-dev-management deploy-candidate-test-management; do
         grep -Eq "^${job}:" "$FILE" || fail "缺少统一 Job：${job}"
       done
       grep -F 'dev-$IMAGE_TAG' "$FILE" >/dev/null || fail "缺少 dev 镜像标签"
@@ -126,16 +136,19 @@ validate-release-ci:
       grep -F 'docker login' "$FILE" >/dev/null || fail "缺少 Registry 登录预检"
       grep -F 'PROD_DEPLOY_HOST' "$FILE" >/dev/null || fail "缺少 PROD_DEPLOY_HOST（避免项目变量 DEPLOY_HOST 覆盖生产地址）"
       grep -E '^deploy-prod-' "$FILE" >/dev/null || fail "缺少 deploy-prod-* Job"
+      grep -F 'prod-$CI_COMMIT_TAG' "$FILE" >/dev/null || fail "缺少 prod tag 镜像标签"
+      grep -F '$CI_COMMIT_TAG =~ /^v[0-9]' "$FILE" >/dev/null || fail "缺少 tag 发版 workflow 规则"
       if grep -Eq 'BRANCH_ROLE:[[:space:]]*(dev|test|master|main)' "$FILE"; then
         fail "检测到旧 BRANCH_ROLE 分支专用标记"
       fi
       case "$BRANCH" in
         dev|test|master|main|unknown) ;;
+        */*) ;;  # candidate/review 等含斜杠分支放行
         *) fail "未知分支：$BRANCH" ;;
       esac
       echo "validate-release-ci OK: unified three-environment configuration"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
       when: on_success
@@ -225,6 +238,8 @@ variables:
       exit "$rc"
 
 test:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: test
   image: node:22-bookworm-slim
   tags:
@@ -242,6 +257,8 @@ test:
 
 # Web 手动发布：推送 RELEASE_TAG，并创建 Git Tag
 validate-release:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
   stage: build
   script:
     - test -n "${RELEASE_TAG:-}" || (echo "RELEASE_TAG 是 Web 手动发布必填项。"; exit 1)
@@ -468,3 +485,226 @@ deploy-prod-management:
     - when: never
   environment:
     name: production
+
+# =============================================================================
+# 个人预览环境（Review Apps）[review-apps-20260920]
+# 分支约定：<拼音>/<描述>（如 yangkang/api-fix）自动部署到
+# http://<拼音>.sc.dev.whdei.com:8190/（34 上 deploy-review.sh 承接，7 天不活跃自动回收）
+# 特例 ui/preview：UI 平行环境部署到 35（http://172.16.42.35:8390/，共用 test 主栈），由 35 专属 runner（tag deploy-35）执行
+# 本段必须在 dev / test / master|main 三分支保持一致。
+# =============================================================================
+
+build-review-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
+      when: never
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "UI" && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+
+deploy-review-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      # 取分支第一段作为个人环境名；Registry 登录/拉取/重建/健康检查由 deploy-review.sh 完成
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review.sh "${CI_COMMIT_BRANCH%%/*}" management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
+      when: never
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_COMMIT_BRANCH != "ui/preview"'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+
+# UI 平行环境（UI 分支为主，ui/preview 兼容保留）：35 本机部署（deploy-review-ui.sh 更新镜像→重建→8390 健康检查）
+deploy-review-management-ui:
+  stage: deploy
+  tags:
+    - deploy-35
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review-ui.sh ui management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "UI" || $CI_COMMIT_BRANCH == "ui/preview"'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+
+
+# =============================================================================
+# 生产版本号 tag 发版 [tag-release-20261009]
+# 操作：默认分支合并后 → 仓库 Tags → New tag → v1.0.0（严格三段式）→ 流水线自动
+#       校验并构建 prod-v1.0.0 镜像 → 人工点 deploy-prod-tag ▶ 部署 39。
+#       tag 必须在默认分支历史上（防绕过 MR 直发生产）。prod-v* 镜像是回滚锚点禁清理。
+# 本段必须在 dev / test / master|main 分支保持完全一致。
+# =============================================================================
+
+validate-tag-release-management:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
+  stage: test
+  tags:
+    - build
+  script:
+    - |
+      set -eu
+      fail() { echo "ERROR: $*"; exit 1; }
+      echo "TAG=$CI_COMMIT_TAG SHA=$CI_COMMIT_SHA"
+      git fetch --depth=200 origin "$CI_DEFAULT_BRANCH"
+      git merge-base --is-ancestor "$CI_COMMIT_SHA" "origin/$CI_DEFAULT_BRANCH" \
+        || fail "tag 不在 $CI_DEFAULT_BRANCH 历史上，禁止绕过合并直发生产"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      when: on_success
+    - when: never
+
+build-prod-tag-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$CI_COMMIT_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  needs:
+    - validate-tag-release-management
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      when: on_success
+    - when: never
+
+deploy-prod-tag-management:
+  stage: deploy
+  tags:
+    - deploy-prod
+  variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
+    DEPLOY_SERVICE: management
+    PROD_DEPLOY_HOST: "8.134.177.39"
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$CI_COMMIT_TAG"
+    GIT_STRATEGY: none
+  needs:
+    - build-prod-tag-management
+  resource_group: management-production
+  script:
+    - |
+      set -eu
+      HOST="${PROD_DEPLOY_HOST:-8.134.177.39}"
+      echo "prod SSH target=${HOST} (ignores project DEPLOY_HOST to avoid override)"
+      ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 "root@${HOST}" "true" \
+        || { echo "ERROR: cannot reach prod host ${HOST}:22"; exit 1; }
+      ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 "root@${HOST}" "/data/xtreme1/ops/ci-deploy/deploy-service.sh ${DEPLOY_SERVICE} '${IMAGE_REF}'"
+  after_script:
+    - *deploy-evidence
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
+  rules:
+    - if: '($CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) && $AUTO_DEPLOY_PROD == "true"'
+      when: on_success
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      when: manual
+    - when: never
+  environment:
+    name: production
+
+# =============================================================================
+# 指定分支部署到 dev/test（候选验证）[candidate-deploy-20261009]
+# 操作：Run pipeline → 选 feature 等任意分支 → 变量 DEPLOY_ENV=dev|test → 自动构建
+#       cand-<SHA> 并部署 34/35（不经合并）。共享环境会被临时顶掉，用完必须恢复：
+#       Run pipeline 选 dev 分支（自动恢复 34）/ 选 test 分支点 deploy ▶（恢复 35）。
+# 看台镜像 tag 显示 cand- 前缀 = 环境正被临时占用；验收模式期间禁用候选部署占 35。
+# 本段必须在 dev / test / master|main 分支保持完全一致。
+# =============================================================================
+
+build-candidate-management:
+  extends: .build-push-template
+  variables:
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$IMAGE_TAG"
+    DOCKERFILE: "Dockerfile"
+    BUILD_CONTEXT: "."
+  rules:
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+      when: on_success
+    - when: never
+
+deploy-candidate-dev-management:
+  stage: deploy
+  tags:
+    - deploy-830
+  variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
+    DEPLOY_SERVICE: management
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$IMAGE_TAG"
+    GIT_STRATEGY: none
+  needs:
+    - build-candidate-management
+  resource_group: management-dev
+  script:
+    - sudo -n /data/xtreme1/ops/ci-deploy/deploy-service.sh "$DEPLOY_SERVICE" "$IMAGE_REF"
+  after_script:
+    - *deploy-evidence
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
+  rules:
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+      when: on_success
+    - when: never
+  environment:
+    name: dev
+
+deploy-candidate-test-management:
+  stage: deploy
+  tags:
+    - deploy-test
+  variables:
+    DEPLOY_CONTAINER: xtreme1-management-1
+    DEPLOY_SERVICE: management
+    IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$IMAGE_TAG"
+    GIT_STRATEGY: none
+  needs:
+    - build-candidate-management
+  resource_group: management-test
+  script:
+    - sudo -n /data/xtreme1/ops/ci-deploy/deploy-service.sh "$DEPLOY_SERVICE" "$IMAGE_REF"
+  after_script:
+    - *deploy-evidence
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - deploy-evidence/
+  rules:
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+      when: on_success
+    - when: never
+  environment:
+    name: test
