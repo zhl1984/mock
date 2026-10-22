@@ -35,19 +35,19 @@
 ## 我的待办
 
 - 工作概览下方为「我的待办」，只展示标题，不附带说明。白卡片内页签为「全部」「待标注」「待审核」，默认「全部」。不提供「待返修」页签，列表也不展示返修标签、退回信息或「查看并返修」。
-- 「全部」按接口顺序展示。其余页签只保留对应类型。当前类型没有数据时，卡片内显示「暂无待办」。
-- 待标注、待审核每一行：标题、项目和截止日期、完成进度（已完成数 / 总数 · 百分比和进度条）、线框按钮。待标注按钮为「继续标注」，待审核按钮为「继续审核」。
+- 「全部」按接口顺序展示。其余页签按 `taskType` 只保留 `ANNOTATION` 或 `QUALITY`。当前类型没有数据时，卡片内显示「暂无待办」。
+- 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，HALF_UP 取整，总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
 - 这些按钮只展示，点击调用空函数，不跳转、不请求。
-- 静态数据为待审核 1 条、待标注 3 条，不含待返修。待审核为补充的一条静态任务。
+- 静态数据为 `QUALITY` 1 条、`ANNOTATION` 3 条，不含返修。`QUALITY` 为补充的一条静态任务。
 
 ## 可领取任务
 
 - 待办下方为「可领取任务」，说明「选择可参与的项目，继续开展工作」。
 - 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框按项目名称或项目 ID 过滤，清空后恢复。
-- 项目以三列卡片展示。卡片含名称、数据类型标签、项目 ID、截止日期、两类数量、整体进度和「进入项目」。窄屏改为两列、再改为一列。
-- 有标注任务时数量为「可领取标注任务」「可领取标注样本」；有审核任务时为「可领取审核任务」「可领取审核样本」。全部页签按项目自身类型展示对应数量。
+- 项目以三列卡片展示。卡片使用 `projectName`、`projectTypeCategory`、`projectCode`、`deadline`、`taskCount`、`sampleCount`、`progressPercent` 和「进入项目」。窄屏改为两列、再改为一列。同一项目只有一种 `taskType`。
+- `taskType` 为 `ANNOTATION` 时数量文案为「可领取标注任务」「可领取标注样本」；为 `QUALITY` 时为「可领取审核任务」「可领取审核样本」。
 - 「进入项目」只展示，点击调用空函数，不跳转、不请求。没有匹配项目时显示「暂无可领取项目」。
-- 静态数据为 8 个项目：4 个只有标注任务，4 个只有审核任务。标注项目与设计稿一致：医学影像、客服文本、卫星遥感、语音转写。审核项目为胸部 CT、道路点云、客服对话、产线视频。
+- 静态数据为 8 个项目：4 个 `ANNOTATION`，4 个 `QUALITY`。标注项目与设计稿一致：医学影像、客服文本、卫星遥感、语音转写。审核项目为胸部 CT、道路点云、客服对话、产线视频。`projectTypeCategory` 依次为 `IMAGE`、`TEXT`、`IMAGE`、`AUDIO`、`IMAGE`、`POINT_CLOUD`、`TEXT`、`VIDEO`。
 
 ## 交互规则
 
@@ -64,9 +64,10 @@
 
 ## 接口依赖
 
-- `getWorkbenchOverviewApi`、`getWorkbenchAnnouncementsApi`、`getWorkbenchTodosApi` 与 `getWorkbenchClaimableProjectsApi` 位于 `src/api/workbench.ts`，当前返回设计静态数据，不请求后端。
-- 概览返回指标 key 与数量，不含展示文案；页面按 key 翻译。公告返回 id、是否置顶、正文和发布时间（`YYYY-MM-DD`）。待办返回类型、标题、项目和完成进度，按钮文案由页面按类型翻译。可领取项目返回 id、名称、数据类型、截止日期、进度，以及标注或审核的任务数和样本数。
-- 接口就绪后只替换这些函数的数据来源，不改页面结构。此模拟仅用于本页体验，不替代已有真实接口。
+- 页面调用 `src/api/workbench.ts` 的 `getWorkbenchOverviewApi`、`getWorkbenchAnnouncementsApi`、`getWorkbenchTasksApi` 与 `getWorkbenchProjectsApi`。
+- 这些函数当前返回同一文件中的设计 mock，不请求网络。概览、待办和项目使用后端字段。公告 mock 仍用设计稿字段：`id`、`pinned`、`content`、`publishedAt`。待办分页项为 `taskId`、`taskType`、`taskName`、`status`、`assigneeId`、`sampleTotal`、`processedCount`、`startAt`、`endAt`、`projectName`；项目分页项为 `projectCode`、`projectName`、`projectDesc`、`projectTypeCategory`、`projectStatus`、`taskType`、`deadline`、`taskCount`、`sampleCount`、`progressPercent`，并带 `counts`。
+- 页面直接绑定这些字段，不再转换成旧的指标 key、待办 `kind` 或项目 `modality`。展示文案仍由页面按字段翻译。
+- 此 mock 只用于本页体验。后端可调用后，只替换这些函数的数据来源。
 
 ## 验收标准
 

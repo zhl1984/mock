@@ -2128,12 +2128,12 @@ export default {
       title: "我的工作概览",
       subtitle: "只统计你当前可参与或已领取的样本",
       metrics: {
-        joinableProjects: "可参与项目",
-        claimableTasks: "可领取任务",
-        claimableAnnotationSamples: "可领取标注样本",
-        claimableQualitySamples: "可领取审核样本",
-        annotatedToday: "今日已标注样本",
-        qualityCheckedToday: "今日已审核样本",
+        projectCount: "可参与项目",
+        taskCount: "可领取任务",
+        annotationCount: "可领取标注样本",
+        qualityCount: "可领取审核样本",
+        todayAnnotationCount: "今日已标注样本",
+        todayQualityCount: "今日已审核样本",
       },
     },
     todos: {
@@ -2171,12 +2171,12 @@ export default {
         qualityTasks: "可领取审核任务",
         qualitySamples: "可领取审核样本",
       },
-      modalities: {
-        image: "图像",
-        text: "文本",
-        audio: "音频",
-        pointCloud: "点云",
-        video: "视频",
+      categories: {
+        IMAGE: "图像",
+        TEXT: "文本",
+        AUDIO: "音频",
+        POINT_CLOUD: "点云",
+        VIDEO: "视频",
       },
     },
     announcements: {
