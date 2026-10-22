@@ -71,7 +71,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <a-form class="data-source-section" layout="vertical">
+  <!-- 容器不再嵌套 a-form：表单项由页面级 a-form 提供校验上下文（layout 与行内错误提示）。 -->
+  <div class="data-source-section">
     <!-- 数据集候选加载失败时不阻断表单其他字段，提供重试入口。 -->
     <a-alert
       v-if="datasetError"
@@ -89,6 +90,7 @@ onBeforeUnmount(() => {
     <div class="dss-row">
       <a-form-item
         :label="t('projectManagement.create.fields.dataset')"
+        name="datasetId"
         required
       >
         <a-select
@@ -105,6 +107,7 @@ onBeforeUnmount(() => {
       </a-form-item>
       <a-form-item
         :label="t('projectManagement.create.fields.batchSize')"
+        name="batchSize"
         required
       >
         <a-input-number
@@ -119,7 +122,7 @@ onBeforeUnmount(() => {
         />
       </a-form-item>
     </div>
-  </a-form>
+  </div>
 </template>
 
 <style scoped>

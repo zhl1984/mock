@@ -114,10 +114,11 @@ const switchItems = computed(() => [
       </div>
     </div>
     <!-- SALT 开启后展示两个必填配置项：标签在上、控件在下，与开关文案左对齐；
-         必填与范围校验在页面提交流程统一执行。 -->
-    <a-form v-if="saltSelfLearningEnabled" class="mss-config" layout="vertical">
+         容器不再嵌套 a-form，校验由页面级规则按字段 name 行内提示。 -->
+    <div v-if="saltSelfLearningEnabled" class="mss-config">
       <a-form-item
         :label="t('projectManagement.create.fields.targetAccuracy')"
+        name="targetAccuracy"
         required
       >
         <a-input-number
@@ -131,6 +132,7 @@ const switchItems = computed(() => [
       </a-form-item>
       <a-form-item
         :label="t('projectManagement.create.fields.maxRounds')"
+        name="maxRounds"
         required
       >
         <a-input-number
@@ -141,7 +143,7 @@ const switchItems = computed(() => [
           @update:value="handleRoundsChange"
         />
       </a-form-item>
-    </a-form>
+    </div>
   </div>
 </template>
 

@@ -262,27 +262,37 @@ onBeforeUnmount(() => {
         <div class="tms-title">
           {{ t("projectManagement.create.memberArea.annotator") }}
         </div>
-        <div class="tms-block">
-          <div class="tms-block-title">
-            {{ t("projectManagement.create.memberArea.memberList") }}
+        <!-- 标注员树外包校验项：行内错误提示显示在成员块下方。 -->
+        <a-form-item name="annotatorUserIds" class="tms-field-item">
+          <div class="tms-block">
+            <div class="tms-block-title">
+              {{ t("projectManagement.create.memberArea.memberList") }}
+            </div>
+            <a-spin v-if="memberLoading" class="tms-tree-state" />
+            <a-empty
+              v-else-if="!memberTreeData.length"
+              class="tms-tree-state"
+              :description="
+                t('projectManagement.create.memberArea.memberEmpty')
+              "
+            />
+            <a-tree
+              v-else
+              checkable
+              default-expand-all
+              :checked-keys="annotatorIds"
+              :tree-data="memberTreeData"
+              @update:checked-keys="handleAnnotatorCheck"
+            />
           </div>
-          <a-spin v-if="memberLoading" class="tms-tree-state" />
-          <a-empty
-            v-else-if="!memberTreeData.length"
-            class="tms-tree-state"
-            :description="t('projectManagement.create.memberArea.memberEmpty')"
-          />
-          <a-tree
-            v-else
-            checkable
-            default-expand-all
-            :checked-keys="annotatorIds"
-            :tree-data="memberTreeData"
-            @update:checked-keys="handleAnnotatorCheck"
-          />
-        </div>
+        </a-form-item>
       </div>
       <div class="tms-column">
+        <!-- 审核员整体校验占位：无控件，仅承载「每层至少一人」的行内错误提示。 -->
+        <a-form-item
+          name="qualityUserIds"
+          class="tms-field-item tms-field-item--ghost"
+        />
         <div v-for="level in reviewerLevels" :key="level.draftKey">
           <div class="tms-title">{{ level.title }}</div>
           <div class="tms-block">
@@ -360,6 +370,16 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: var(--dm-bg-layout);
   color: var(--dm-text-3);
+}
+
+/* 行内校验项：树块外包的校验容器去掉默认下边距，错误提示紧贴成员块下方。 */
+.tms-field-item {
+  margin-bottom: 0;
+}
+
+/* 审核员整体校验占位：无控件，压缩默认最小高度避免未出错时留白。 */
+.tms-field-item--ghost :deep(.ant-form-item-control-input) {
+  min-height: 0;
 }
 
 /* 成员树的加载与空态在容器内居中占位。 */
