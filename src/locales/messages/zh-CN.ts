@@ -24,6 +24,19 @@ export default {
     confirmDelete: "确认删除",
     cancel: "取消",
   },
+  scenarioIframeLayout: {
+    objectProperty: "对象属性",
+    annotationObjects: "标注对象",
+    qualityComment: "质检批注",
+    qualityHistory: "质检历史",
+    globalLabels: "全局标签",
+    searchObject: "请输入对象名称",
+    searchComment: "搜索批注",
+    searchHistory: "搜索质检历史",
+    filter: "筛选",
+    close: "关闭",
+    fullscreen: "全屏",
+  },
   scenarioPropertyForm: {
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
     validation: {

@@ -40,7 +40,7 @@
 
 ### 审核参数与任务上下文
 
-审核通过传 `{ reviewResult: "APPROVED" }`；驳回传 `{ reviewResult: "REJECTED", reason, feedbackType }`，其中 feedbackType 为 REQUIRED_CHANGE 或 SUGGESTED_CHANGE。参数采用接口联合类型，不自动收集意见，不将意见保存等同于最终审核。
+审核通过传 `{ reviewResult: "APPROVED" }`；驳回传 `{ reviewResult: "REJECTED", reason, feedbackType }`，其中 feedbackType 为 MUST_FIX 或 SUGGESTION。参数采用接口联合类型，不自动收集意见，不将意见保存等同于最终审核。
 
 便捷方法默认读取 `client.params.taskId`、`itemId`，单次 overrides 只覆盖对应任务/样本 ID，不修改默认上下文，不透传 mode、data 或自定义字段。质检场景的 params.taskId 表示质检任务 ID，`saveQualityIssue` 将其作为 qualityTaskId。审核 input 与 overrides 分开传入。
 
@@ -336,7 +336,7 @@ try {
   await client.reviewSample({ reviewResult: "APPROVED" });
   // 驳回示例（与通过二选一，不自动保存意见）：
   // await client.reviewSample({
-  //   reviewResult: "REJECTED", reason: "需要修改", feedbackType: "REQUIRED_CHANGE",
+  //   reviewResult: "REJECTED", reason: "需要修改", feedbackType: "MUST_FIX",
   // }, { itemId: "another-item" });
 } catch (error) {
   console.error(error);
@@ -370,6 +370,16 @@ Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模�
 Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，接收 registerCollector、registerMessageHandler，避免通信能力被当作普通 DOM 属性继承。管理器不下发 annotationInfo、taskId；模板不接收这些通信能力。
 
 templates 是可复用展示层，只负责功能展示、表单校验和数据收集，通过表单模型与业务事件交互；不得读取路由、加载业务初始数据、调用业务接口或注册 iframe 通信收集器。layouts 是具体业务层，负责解析上下文、加载初始数据（Demo 使用稳定 mock）、调用业务 API，以及通过通信管理器提供的能力注册和注销 iframe 消息与收集请求。
+
+### 2D iframe 布局外壳
+
+- 2D 工作台布局组件统一放在 `layouts/2d/components`，作为独立 `2d` 场景注册，不改动 `road`、`health`、`demo` 等既有工作台文件。参照 `ScenarioDemo.html`，对象属性与标注对象是两个独立 iframe，由宿主并排放置，不在单个 layout 内合并。
+- `2d/property-panel` 组合 `PropertyForm`，`2d/label-panel` 组合 `LabelForm` 与 `ObjectForm`；布局只负责各自的标题栏、搜索/筛选工具区、底部操作区和模板编排，不修改公共 templates 的内容与接口。
+- `qc`、`qc-history` 放在 `layouts/common`，分别组合 `QcForm`、`QcHistory`；仅 `scenarioType=2d` 时启用标题栏、搜索/筛选工具区和右侧工具栏，既有工作台继续使用原公共模板展示。质检业务表单与列表仍由对应 template 提供。
+- 标题栏关闭按钮发出 `close` 布局事件；搜索输入只维护布局本地关键词，筛选按钮发出 `filter`，全屏按钮发出 `fullscreen`。未被场景注册表映射的事件不得自动跨 iframe 发送。
+- 2D 布局使用现有 `scenarioIframeApi` 加载标签、标注结果、质检记录并保存质检问题，不新增重复 HTTP 封装。帧、资源、画布几何、标注保存、样本提交、心跳及最终审核仍由宿主工作台负责。
+- 2D 宿主使用场景编码 `2d` 创建 iframe；SDK 在构造时已注册消息监听，宿主不得再调用旧版 `init()`。
+- 验收：`2d/property-panel`、`2d/label-panel`、`2d/qc`、`2d/qc-history` 均能从受控注册表解析，既有工作台注册保持不变；浅色/深色主题下容器、边框和文字可读；各区域独立滚动且布局占满各自 iframe 视口。
 
 Demo QcPanel 根据 mode、qcId 查找历史、处理记录不存在状态，并持有完整 form，负责初始化及覆写已有审核意见。QcForm 使用 `v-model:form` 接收和更新 `{ annotationId: string, opinion: string }`，组件内部同样以 form 模型绑定字段，不再通过 initialData 复制一份独立状态，也不使用 defineExpose 暴露 collectData。只读状态单独传入。
 
