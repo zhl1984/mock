@@ -5,10 +5,18 @@ import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
+import { ArrowsAltOutlined } from "@ant-design/icons-vue";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
 
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
+// v0.8 设计稿固定跳转向量可视化子应用（独立 hash 路由应用）；项目编码暂为设计稿固定演示值，未取当前项目。
+const VECTOR_ATLAS_URL = "/vectoratlas/#/sampling?projectCode=PJ202610160001";
+
+/** 跳转向量可视化子应用；新标签页打开，避免离开管理平台丢失当前页面状态。 */
+function handleOpenVectorAtlas(): void {
+  window.open(VECTOR_ATLAS_URL, "_blank", "noopener");
+}
 /** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
 const statusLabels: Record<IterationStatus, string> = {
   NOT_STARTED: t("projectManagement.detail.modelIteration.status.notStarted"),
@@ -129,6 +137,11 @@ const option = computed<EChartsOption>(() => ({
           t("projectManagement.detail.modelIteration.title")
         }}</strong>
       </div>
+      <!-- 跳转向量可视化子应用：固定演示地址见脚本顶部 VECTOR_ATLAS_URL。 -->
+      <a-button type="primary" @click="handleOpenVectorAtlas">
+        <ArrowsAltOutlined />
+        {{ t("projectManagement.detail.modelIteration.vectorAtlas") }}
+      </a-button>
     </header>
     <div class="mip-content">
       <div class="mip-top-row">
