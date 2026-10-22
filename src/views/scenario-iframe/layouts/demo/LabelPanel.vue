@@ -1,24 +1,31 @@
 <template>
   <div class="health-label-panel">
     <div class="hlp-label">
-      <ScenarioLabelForm
-        :items="labels"
+      <component
+        :is="labelFormComponent"
+        :items="labelItems"
         :active="state.labelId"
+        v-bind="labelTemplateProps"
         @active-change="handleLabelActiveChange"
+        @visibility-change="handleLabelVisibilityChange"
+        @objects-delete="handleLabelObjectsDelete"
       >
         <template #default="{ label }">
-          <ScenarioObjectForm
-            :items="state.objects.filter((item) => item.labelKey === label.id)"
+          <component
+            :is="objectFormComponent"
+            :items="objectsByLabel.get(label.id) ?? []"
             :active="state.objectId"
             :annotation-id="state.annotationId"
-            @list-change="handleObjectListChange"
+            v-bind="objectTemplateProps"
+            @list-change="handleObjectListChange(label.id, $event)"
             @active-change="handleObjectActiveChange"
             @annotation-active="handleAnnotationActiveChange"
             @annotation-delete="handleAnnotationDelete"
+            @visibility-change="handleObjectVisibilityChange"
             @delete="handleObjectDelete"
           />
         </template>
-      </ScenarioLabelForm>
+      </component>
     </div>
   </div>
 </template>
@@ -34,8 +41,11 @@ import {
 } from "vue";
 import { useRoute } from "vue-router";
 import { validateDemoValues } from "./propertyValidation";
+import { validateSchemaValues } from "@/views/scenario-iframe/templates/propertyForm";
+import type { DynamicFormField } from "@/dynamic-form/types";
 
-import { SCENARIO_TEMPLATE_COMPONENTS } from "./templates";
+import { SCENARIO_TEMPLATE_COMPONENTS as DEMO_TEMPLATE_COMPONENTS } from "./templates";
+import { SCENARIO_TEMPLATE_COMPONENTS as PUBLIC_TEMPLATE_COMPONENTS } from "../../templates";
 import { createDemoLabels, createDemoObjects } from "./mock";
 import { createObjectName, createObjectUuid } from "../../utils";
 import type {
@@ -70,6 +80,7 @@ const emit = defineEmits<{
     payload: {
       objectId: string | number | null;
       attributes: DemoLabelAttribute[];
+      schema?: DynamicFormField[];
       values: Record<string, unknown> | null;
       showErrors: boolean;
     },
@@ -83,14 +94,28 @@ const emit = defineEmits<{
     event: "annotation-remove",
     value: { annotationIds: Array<string | number> },
   ): void;
+  (
+    event: "annotation-visibility",
+    value: { annotationIds: string[]; visible: boolean },
+  ): void;
 }>();
-
-const ScenarioLabelForm = SCENARIO_TEMPLATE_COMPONENTS.label;
-const ScenarioObjectForm = SCENARIO_TEMPLATE_COMPONENTS.object;
 
 const route = useRoute();
 const taskId = computed(() => getRouteParam(route.params.taskId));
 const itemId = computed(() => getRouteParam(route.params.itemId));
+const labelFormMode = ref(getTemplateMode(route.query?.labelForm));
+const objectFormMode = ref(getTemplateMode(route.query?.objectForm));
+// 组件选择只改变展示层；这些计算属性不重新初始化业务 state。
+const labelFormComponent = computed(() =>
+  labelFormMode.value === "templates"
+    ? PUBLIC_TEMPLATE_COMPONENTS.label
+    : DEMO_TEMPLATE_COMPONENTS.label,
+);
+const objectFormComponent = computed(() =>
+  objectFormMode.value === "templates"
+    ? PUBLIC_TEMPLATE_COMPONENTS.object
+    : DEMO_TEMPLATE_COMPONENTS.object,
+);
 const labels = ref<ScenarioLabelPanelLabel[]>([]);
 const labelConfigs = ref<DemoLabel[]>([]);
 
@@ -103,16 +128,53 @@ const state = ref<ScenarioLabelPanelState>({
   annotations: [],
 });
 
+// layout 负责标签归属和数量聚合，公共标签组件无需知道对象的数据结构。
+const objectsByLabel = computed(() => {
+  const groups = new Map<number, ScenarioLabelPanelObject[]>();
+  for (const object of state.value.objects) {
+    const group = groups.get(object.labelKey) ?? [];
+    group.push(object);
+    groups.set(object.labelKey, group);
+  }
+  return groups;
+});
+const labelItems = computed(() =>
+  labels.value.map((label) => {
+    const objects = objectsByLabel.value.get(label.id) ?? [];
+    return {
+      ...label,
+      objectCount: objects.length,
+      visible: objects.some((object) => object.visible !== false),
+    };
+  }),
+);
+// 扩展能力只向新模板传入，原 Demo 组件保持原有 props 和行为。
+const readOnly = computed(() =>
+  ["quality", "view"].includes(String(route.query?.mode)),
+);
+const labelTemplateProps = computed(() =>
+  labelFormMode.value === "templates"
+    ? { objectActions: true, disabled: readOnly.value }
+    : {},
+);
+const objectTemplateProps = computed(() =>
+  objectFormMode.value === "templates"
+    ? { visibilityEnabled: true, disabled: readOnly.value }
+    : {},
+);
+
 /** 暂存直接返回快照；提交逐对象校验并定位首个错误，规则留在业务面板。 */
 async function collectAnnotations(request: { purpose: string }) {
   const errors: ScenarioCollectError[] = [];
   if (request.purpose === "annotation-submit") {
     for (const object of state.value.objects) {
-      const attributes =
-        labelConfigs.value.find((label) => label.labelId === object.labelKey)
-          ?.attributes ?? [];
-
-      const issues = validateDemoValues(attributes, object.form);
+      const config = labelConfigs.value.find(
+        (label) => label.labelId === object.labelKey,
+      );
+      // 新调试标签与公共模板共用旧引擎校验，其他 Demo 标签保留原规则。
+      const issues = config?.schema
+        ? validateSchemaValues(config.schema, object.form)
+        : validateDemoValues(config?.attributes ?? [], object.form);
       if (issues.length) {
         state.value.labelId = object.labelKey;
         state.value.objectId = object.id;
@@ -149,6 +211,13 @@ const activeLabelAttributes = computed<DemoLabelAttribute[]>(() => {
   );
 });
 
+/** 配置由标签状态提供，属性 iframe 重建后仍能恢复完整七类字段。 */
+const activeLabelSchema = computed(
+  () =>
+    labelConfigs.value.find((item) => item.labelId === state.value.labelId)
+      ?.schema,
+);
+
 /** 获取当前对象已保存的属性值，切换对象时动态表单据此回显。 */
 const activeObjectForm = computed<Record<string, unknown> | null>(() => {
   const active = state.value.objectId;
@@ -160,6 +229,7 @@ function sendPropertySnapshot(showErrors = false) {
   emit("property-sync", {
     objectId: state.value.objectId,
     attributes: activeLabelAttributes.value,
+    schema: activeLabelSchema.value,
     values: activeObjectForm.value,
     showErrors,
   });
@@ -167,11 +237,24 @@ function sendPropertySnapshot(showErrors = false) {
 
 /** 布局自行处理标注同步；属性变化按对象 ID 更新，避免快速切换时串写。 */
 const unregisterMessages = props.registerMessageHandler?.((message) => {
+  if (message.source === "scenario") {
+    if (message.type === "LABEL_FORM_SWITCH") {
+      const form = (message.payload as { form?: unknown } | undefined)?.form;
+      if (form === "demo" || form === "templates") labelFormMode.value = form;
+      return;
+    }
+    if (message.type === "OBJECT_FORM_SWITCH") {
+      const form = (message.payload as { form?: unknown } | undefined)?.form;
+      if (form === "demo" || form === "templates") objectFormMode.value = form;
+      return;
+    }
+  }
   // 标注消息在布局消费，避免通用管理器持有业务状态。
   if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
     applyingScenarioState = true;
     try {
       syncAnnotationState(message.payload as ScenarioAnnotationsSyncPayload);
+      syncObjectVisibility();
     } finally {
       applyingScenarioState = false;
     }
@@ -210,6 +293,11 @@ watch(
 function getRouteParam(value: unknown): string {
   if (Array.isArray(value)) return String(value[0] ?? "");
   return typeof value === "string" ? value : "";
+}
+
+/** URL 或场景切换消息只接受已知组件模式，其他值沿用原 Demo。 */
+function getTemplateMode(value: unknown): "demo" | "templates" {
+  return value === "templates" ? "templates" : "demo";
 }
 
 /** 加载固定 Demo 标签配置，不调用业务接口。 */
@@ -260,12 +348,14 @@ function handleLabelListChange(list: ScenarioLabelPanelLabel[]) {
 /** 切换标签保留对象列表，失去当前标签归属的激活对象不接收新标注。 */
 function handleLabelActiveChange(active: number) {
   // 每个标签默认展示第一个对象的表单，切换不修改已有属性值。
-  const object = state.value.objects.find((item) => item.labelKey === active);
+  const object = state.value.objects.find(
+    (item) => item.labelKey === active && item.visible !== false,
+  );
   state.value = {
     ...state.value,
     labelId: active,
     objectId: object?.id ?? null,
-    annotationId: object?.annotations[0] ?? null,
+    annotationId: firstVisibleAnnotation(object),
   };
 }
 
@@ -324,7 +414,9 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
       const id = info.annotation?.annotationId;
       // 动作携带全量快照时优先采用，避免异步挂载或快速连续消息留下旧列表。
       const annotations = info.annotations ?? state.value.annotations;
-      const annotationId = annotations.some((item) => item.annotationId === id)
+      const annotationId = annotations.some(
+        (item) => item.annotationId === id && item.visible !== false,
+      )
         ? (id ?? null)
         : null;
       const object =
@@ -425,22 +517,26 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
 }
 
 /** 更新对象列表，清理删除对象后残留的对象和标注激活状态。 */
-function handleObjectListChange(list: ScenarioLabelPanelObject[]) {
-  const object = list.find((item) => item.id === state.value.objectId);
+function handleObjectListChange(
+  labelId: number,
+  list: ScenarioLabelPanelObject[],
+) {
+  if (readOnly.value) return;
+  // 折叠面板中的编辑回调也按其标签更新，不依赖当前激活标签。
+  const replacements = new Map(list.map((item) => [item.id, item]));
+  const objects = state.value.objects.flatMap((item) =>
+    item.labelKey === labelId ? (replacements.get(item.id) ?? []) : item,
+  );
+  const object = objects.find((item) => item.id === state.value.objectId);
   state.value = {
     ...state.value,
     // 子组件只回传当前标签的列表，保留其他标签对象和属性。
-    objects: [
-      ...state.value.objects.filter(
-        (item) => item.labelKey !== state.value.labelId,
-      ),
-      ...list,
-    ],
+    objects,
     objectId: object?.id ?? null,
     annotationId: object
       ? object.annotations.includes(state.value.annotationId ?? "")
         ? state.value.annotationId
-        : (object.annotations[0] ?? null)
+        : firstVisibleAnnotation(object)
       : null,
   };
 }
@@ -448,11 +544,26 @@ function handleObjectListChange(list: ScenarioLabelPanelObject[]) {
 /** 对象切换默认选中其首个标注，取消激活或空对象时清空标注选择。 */
 function handleObjectActiveChange(active: string | number | null) {
   const object = state.value.objects.find((item) => item.id === active);
+  if (object?.visible === false) return;
   state.value = {
     ...state.value,
+    labelId: object?.labelKey ?? state.value.labelId,
     objectId: object?.id ?? null,
-    annotationId: object?.annotations[0] ?? null,
+    annotationId: firstVisibleAnnotation(object),
   };
+}
+
+/** 对象可能包含多条标注，选择时跳过已隐藏项；初始快照到达前兼容已有关系。 */
+function firstVisibleAnnotation(object?: ScenarioLabelPanelObject) {
+  return object?.annotations.find(isAnnotationVisible) ?? null;
+}
+
+/** 可见性以场景回填为准，缺省 visible 延续旧版可见语义。 */
+function isAnnotationVisible(id: string | number) {
+  return (
+    state.value.annotations.find((item) => item.annotationId === String(id))
+      ?.visible !== false
+  );
 }
 
 /** 激活对象下的标注，并同步当前对象，供场景定位绘制结果。 */
@@ -460,19 +571,31 @@ function handleAnnotationActiveChange(value: {
   objectId: string | number;
   annotationId: string | number;
 }) {
+  const object = state.value.objects.find((item) => item.id === value.objectId);
+  if (
+    !object ||
+    object.visible === false ||
+    !object.annotations.includes(value.annotationId) ||
+    !isAnnotationVisible(value.annotationId)
+  )
+    return;
   state.value = {
     ...state.value,
+    labelId: object.labelKey,
     objectId: value.objectId,
     annotationId: value.annotationId,
   };
 }
 
-/** 删除对象与标注的关联，保留场景标注本身以便重新同步。 */
+/** 删除标注及其对象关联；最后一个标注删除后保留空对象及属性。 */
 function handleAnnotationDelete(value: {
   objectId: string | number;
   annotationId: string | number;
 }) {
-  emit("annotation-remove", { annotationIds: [value.annotationId] });
+  if (readOnly.value) return;
+  const object = state.value.objects.find((item) => item.id === value.objectId);
+  // 确认期间标注可能已由场景删除，过期操作不再发出重复删除消息。
+  if (!object?.annotations.includes(value.annotationId)) return;
   const objects = state.value.objects.map((item) =>
     item.id === value.objectId
       ? {
@@ -486,21 +609,130 @@ function handleAnnotationDelete(value: {
   state.value = {
     ...state.value,
     objects,
+    annotations: state.value.annotations.filter(
+      (item) => item.annotationId !== String(value.annotationId),
+    ),
     annotationId:
       state.value.annotationId === value.annotationId
         ? null
         : state.value.annotationId,
   };
+  emit("annotation-remove", { annotationIds: [value.annotationId] });
 }
 
 /** 删除对象时通知场景移除该对象关联的全部标注。 */
 function handleObjectDelete(item: ScenarioLabelPanelObject) {
-  if (item.annotations.length > 0) {
-    emit("annotation-remove", { annotationIds: [...item.annotations] });
-  }
-  if (state.value.objectId === item.id) {
-    state.value = { ...state.value, objectId: null, annotationId: null };
-  }
+  if (readOnly.value) return;
+  removeObjects([item]);
+}
+
+/** 显隐只更新当前对象及其关联标注，不改动对象属性和标签归属。 */
+function handleObjectVisibilityChange(value: {
+  objectId: string | number;
+  visible: boolean;
+}) {
+  const object = state.value.objects.find((item) => item.id === value.objectId);
+  if (!object) return;
+
+  setObjectsVisibility([object], value.visible);
+}
+
+/** 标签级操作只作用于该标签下已有对象，不修改标签中心配置。 */
+function handleLabelVisibilityChange(value: {
+  labelId: number;
+  visible: boolean;
+}) {
+  setObjectsVisibility(
+    objectsByLabel.value.get(value.labelId) ?? [],
+    value.visible,
+  );
+}
+
+/** 确认后批量删除标签下对象，保留标签本身作为后续新建入口。 */
+function handleLabelObjectsDelete(label: ScenarioLabelPanelLabel) {
+  if (readOnly.value) return;
+  removeObjects(objectsByLabel.value.get(label.id) ?? []);
+}
+
+/** 同步对象及全部关联标注可见性，隐藏选中对象时清空属性和场景选择。 */
+function setObjectsVisibility(
+  objects: ScenarioLabelPanelObject[],
+  visible: boolean,
+) {
+  const ids = new Set(objects.map((item) => item.id));
+  const annotationIds = [
+    ...new Set(objects.flatMap((item) => item.annotations.map(String))),
+  ];
+  const activeObjectWasHidden = !visible && ids.has(state.value.objectId ?? "");
+  const activeWasHidden =
+    !visible &&
+    state.value.annotationId !== null &&
+    annotationIds.includes(String(state.value.annotationId));
+  state.value = {
+    ...state.value,
+    objects: state.value.objects.map((item) =>
+      ids.has(item.id) ? { ...item, visible } : item,
+    ),
+    annotations: state.value.annotations.map((item) =>
+      annotationIds.includes(item.annotationId) ? { ...item, visible } : item,
+    ),
+    objectId: activeObjectWasHidden ? null : state.value.objectId,
+    annotationId: activeWasHidden ? null : state.value.annotationId,
+  };
+  if (annotationIds.length > 0)
+    emit("annotation-visibility", { annotationIds, visible });
+}
+
+/** 本地先清理完整关联再通知宿主，收集不依赖宿主消息回来的时间。 */
+function removeObjects(objects: ScenarioLabelPanelObject[]) {
+  const ids = new Set(objects.map((item) => item.id));
+  const annotationIds = [
+    ...new Set(objects.flatMap((item) => item.annotations.map(String))),
+  ];
+  const activeDeleted = ids.has(state.value.objectId ?? "");
+  state.value = {
+    ...state.value,
+    objects: state.value.objects.filter((item) => !ids.has(item.id)),
+    annotations: state.value.annotations.filter(
+      (item) => !annotationIds.includes(item.annotationId),
+    ),
+    objectId: activeDeleted ? null : state.value.objectId,
+    annotationId:
+      activeDeleted || annotationIds.includes(String(state.value.annotationId))
+        ? null
+        : state.value.annotationId,
+  };
+  if (annotationIds.length) emit("annotation-remove", { annotationIds });
+}
+
+/** 场景更新或重载后的真实可见性回填到对象，避免按钮状态与绘制器不一致。 */
+function syncObjectVisibility() {
+  const annotations = new Map(
+    state.value.annotations.map((item) => [item.annotationId, item]),
+  );
+  state.value.objects = state.value.objects.map((object) => {
+    const linked = object.annotations.flatMap(
+      (id) => annotations.get(String(id)) ?? [],
+    );
+    if (!linked.length) return object;
+    const visible = linked.some((item) => item.visible !== false);
+    return visible === (object.visible !== false)
+      ? object
+      : { ...object, visible };
+  });
+  const active = state.value.objects.find(
+    (item) => item.id === state.value.objectId,
+  );
+  // 一组对象仍可能有其他可见标注，单条隐藏只清掉该标注的激活。
+  const annotationHidden =
+    state.value.annotationId !== null &&
+    !isAnnotationVisible(state.value.annotationId);
+  if (active?.visible === false || annotationHidden)
+    state.value = {
+      ...state.value,
+      objectId: active?.visible === false ? null : state.value.objectId,
+      annotationId: null,
+    };
 }
 </script>
 

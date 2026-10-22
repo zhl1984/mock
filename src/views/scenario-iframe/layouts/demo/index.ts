@@ -16,6 +16,10 @@ export const demoLayouts: ScenarioLayoutCollection = {
         target: "scenario",
       },
       "annotation-remove": { type: "ANNOTATION_REMOVE", target: "scenario" },
+      "annotation-visibility": {
+        type: "ANNOTATION_VISIBILITY",
+        target: "scenario",
+      },
       "property-sync": { type: "PROPERTY_OBJECT_SYNC", target: "property" },
     },
   },

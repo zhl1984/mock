@@ -1,5 +1,6 @@
 import type { DemoLabel } from "@/views/scenario-iframe/layouts/demo/types";
 import type { ScenarioLabelPanelObject } from "../../type";
+import { createFormDebugLabel, createFormDebugObject } from "./formDebugMock";
 
 /** 固定历史，一条标注级、一条样本级；不依赖后端数据。 */
 export const DEMO_QUALITY_HISTORY = [
@@ -77,10 +78,11 @@ export function createDemoLabels(): DemoLabel[] {
         },
       ],
     },
+    createFormDebugLabel(),
   ];
 }
 
-/** 四个稳定对象与宿主的四条初始标注一一对应，每次加载均返回新属性对象。 */
+/** 保留四个原示例并追加全类型对象，每次加载均返回独立属性和标注关联。 */
 export function createDemoObjects(): ScenarioLabelPanelObject[] {
   return [
     {
@@ -111,5 +113,6 @@ export function createDemoObjects(): ScenarioLabelPanelObject[] {
       annotations: ["demo-annotation-4"],
       form: { "3": 20, "4": "第二条尺寸记录" },
     },
+    createFormDebugObject(),
   ];
 }

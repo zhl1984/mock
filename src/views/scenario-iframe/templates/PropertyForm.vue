@@ -4,7 +4,16 @@
       v-if="values == null"
       :description="$t('scenarioPropertyForm.noActiveObject')"
     />
-    <a-form v-else layout="vertical">
+    <DynamicFormPanel
+      v-else-if="schema !== undefined"
+      ref="dynamicForm"
+      :schema="schema"
+      :values="values"
+      :disabled="disabled"
+      :theme="theme"
+      @change="handleSchemaChange"
+    />
+    <a-form v-else layout="vertical" :disabled="disabled">
       <a-form-item
         v-for="attribute in attributes"
         :key="attribute.attributeId"
@@ -16,14 +25,14 @@
         <a-input
           v-if="isText(attribute)"
           :value="getValue(attribute) as string"
-          :disabled="attribute.config.readOnly"
+          :disabled="disabled || attribute.config.readOnly"
           @update:value="(value: string) => handleChange(attribute, value)"
         />
         <a-input-number
           v-else-if="attribute.config.valueType === 'NUMBER'"
           class="scenario-property-form__control"
           :value="toNumber(getValue(attribute))"
-          :disabled="attribute.config.readOnly"
+          :disabled="disabled || attribute.config.readOnly"
           :min="toNumber(attribute.config.constraint?.min)"
           :max="toNumber(attribute.config.constraint?.max)"
           @change="
@@ -33,7 +42,7 @@
         <a-switch
           v-else-if="attribute.config.valueType === 'BOOLEAN'"
           :checked="Boolean(getValue(attribute))"
-          :disabled="attribute.config.readOnly"
+          :disabled="disabled || attribute.config.readOnly"
           @change="
             (checked: boolean | string | number) =>
               handleChange(attribute, checked)
@@ -44,7 +53,7 @@
           class="scenario-property-form__control"
           :value="getSelectValue(attribute)"
           :options="getOptions(attribute)"
-          :disabled="attribute.config.readOnly"
+          :disabled="disabled || attribute.config.readOnly"
           allow-clear
           @change="(value: unknown) => handleChange(attribute, value)"
         />
@@ -52,14 +61,14 @@
           v-else-if="attribute.config.valueType === 'DATE'"
           class="scenario-property-form__control"
           :value="getValue(attribute) as string"
-          :disabled="attribute.config.readOnly"
+          :disabled="disabled || attribute.config.readOnly"
           value-format="YYYY-MM-DD"
           @change="(value: unknown) => handleChange(attribute, value)"
         />
         <a-textarea
           v-else
           :value="toText(getValue(attribute))"
-          :disabled="attribute.config.readOnly"
+          :disabled="disabled || attribute.config.readOnly"
           :auto-size="{ minRows: 2, maxRows: 6 }"
           @update:value="(value: string) => handleChange(attribute, value)"
         />
@@ -69,16 +78,30 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, watch } from "vue";
+import { reactive, ref, watch } from "vue";
 
-import type { ScenarioTaskLabelAttribute } from "@/views/scenario-iframe/api";
+import DynamicFormPanel from "@/components/dynamic-form/DynamicFormPanel.vue";
+import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
+import {
+  validateSchemaValues,
+  type PropertyFormAttribute,
+} from "./propertyForm";
 
 const props = withDefaults(
   defineProps<{
-    attributes?: ScenarioTaskLabelAttribute[];
+    attributes?: PropertyFormAttribute[];
+    schema?: DynamicFormField[];
     values?: Record<string, unknown> | null;
+    disabled?: boolean;
+    theme?: DynamicFormTheme;
   }>(),
-  { attributes: () => [], values: null },
+  {
+    attributes: () => [],
+    schema: undefined,
+    values: null,
+    disabled: false,
+    theme: "light",
+  },
 );
 
 const emit = defineEmits<{
@@ -87,6 +110,13 @@ const emit = defineEmits<{
 
 const formValues = reactive<Record<string, unknown>>({});
 const errors = reactive<Record<number, string>>({});
+const dynamicForm = ref<InstanceType<typeof DynamicFormPanel> | null>(null);
+
+/** 桥接旧渲染器字段事件，清空及非法值同样交给父级维护。 */
+function handleSchemaChange(field: string, value: unknown) {
+  if (props.disabled) return;
+  emit("change", { [field]: value });
+}
 
 /** 根据父级对象属性值同步表单回显，切换对象时不会沿用旧值。 */
 watch(
@@ -101,12 +131,12 @@ watch(
 );
 
 /** 判断文本属性是否使用单行输入框。JSON 属性使用多行文本框。 */
-function isText(attribute: ScenarioTaskLabelAttribute): boolean {
+function isText(attribute: PropertyFormAttribute): boolean {
   return attribute.config.valueType === "TEXT";
 }
 
 /** 读取属性值，优先使用对象当前值，其次使用配置默认值。 */
-function getValue(attribute: ScenarioTaskLabelAttribute): unknown {
+function getValue(attribute: PropertyFormAttribute): unknown {
   const key = String(attribute.attributeId);
   return formValues[key] ?? attribute.config.defaultValue;
 }
@@ -115,7 +145,7 @@ function getValue(attribute: ScenarioTaskLabelAttribute): unknown {
 type AttributeOption = { value: string | number; label: string };
 
 /** 将属性枚举选项转换为 Ant Design Select options。 */
-function getOptions(attribute: ScenarioTaskLabelAttribute) {
+function getOptions(attribute: PropertyFormAttribute) {
   const options = attribute.config.constraint?.options as
     | AttributeOption[]
     | undefined;
@@ -126,7 +156,7 @@ function getOptions(attribute: ScenarioTaskLabelAttribute) {
 }
 
 /** 读取枚举属性当前值，并收窄为 Select 控件接受的类型。 */
-function getSelectValue(attribute: ScenarioTaskLabelAttribute) {
+function getSelectValue(attribute: PropertyFormAttribute) {
   return getValue(attribute) as string | number | undefined;
 }
 
@@ -150,7 +180,8 @@ function toText(value: unknown): string {
 }
 
 /** 校验字段并立即将单字段变化同步给 label-panel。 */
-function handleChange(attribute: ScenarioTaskLabelAttribute, value: unknown) {
+function handleChange(attribute: PropertyFormAttribute, value: unknown) {
+  if (props.disabled || attribute.config.readOnly) return;
   const key = String(attribute.attributeId);
   formValues[key] = value;
   errors[attribute.attributeId] = validate(attribute, value);
@@ -158,10 +189,7 @@ function handleChange(attribute: ScenarioTaskLabelAttribute, value: unknown) {
 }
 
 /** 执行属性自身的必填、长度和数值范围校验。 */
-function validate(
-  attribute: ScenarioTaskLabelAttribute,
-  value: unknown,
-): string {
+function validate(attribute: PropertyFormAttribute, value: unknown): string {
   const constraint = attribute.config.constraint;
   if (
     attribute.config.required &&
@@ -196,10 +224,15 @@ function getError(attributeId: number): string | undefined {
 
 /** 提交时复用字段规则校验完整对象；是否展示错误由当前对象决定。 */
 function validateValues(
-  attributes: ScenarioTaskLabelAttribute[],
+  attributes: PropertyFormAttribute[],
   values: Record<string, unknown>,
   showErrors = false,
 ) {
+  // 旧引擎 validate 仅负责当前表单的错误展示，返回结果使用共享纯函数。
+  if (props.schema !== undefined) {
+    if (showErrors) dynamicForm.value?.validate();
+    return validateSchemaValues(props.schema, values);
+  }
   return attributes.flatMap((attribute) => {
     const message = validate(attribute, values[String(attribute.attributeId)]);
     if (showErrors) errors[attribute.attributeId] = message;
@@ -220,5 +253,10 @@ defineExpose({ validateValues });
 
 .scenario-property-form__control {
   width: 100%;
+}
+
+/* 旧渲染器的默认深色背景不适用于场景浅色主题，背景沿用宿主容器。 */
+.scenario-property-form :deep(.dynamic-form-panel) {
+  background: transparent;
 }
 </style>
