@@ -115,6 +115,7 @@ const effectiveCategories = computed<ProjectTypeSelectorCategory[]>(
 
 // 自取数据模式挂载时初始化全局候选（store 内含缓存与并发请求合并）；失败仅提示，不阻断表单。
 onMounted(() => {
+  console.log("11111111111");
   if (!isStoreMode.value) return;
   void projectTypeStore.initialize().catch(() => {
     storeLoadFailed.value = true;

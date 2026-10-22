@@ -55,7 +55,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <a-form class="label-template-section" layout="vertical">
+  <!-- 容器不再嵌套 a-form：表单项由页面级 a-form 提供校验上下文（layout 与行内错误提示）。 -->
+  <div class="label-template-section">
     <!-- 模板候选加载失败时不阻断表单其他字段，提供重试入口。 -->
     <a-alert
       v-if="loadFailed"
@@ -73,6 +74,7 @@ onBeforeUnmount(() => {
     <div class="lts-row">
       <a-form-item
         :label="t('projectManagement.create.fields.labelTemplate')"
+        name="labelTemplateId"
         required
       >
         <a-select
@@ -90,7 +92,7 @@ onBeforeUnmount(() => {
         />
       </a-form-item>
     </div>
-  </a-form>
+  </div>
 </template>
 
 <style scoped>

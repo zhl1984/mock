@@ -53,6 +53,22 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/task-management",
+    name: "task-management",
+    component: () => import("@/views/task-management/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      developing: true,
+      requiresAuth: true,
+      titleKey: "navigation.menus.taskManagement",
+      groupKey: "navigation.groups.production",
+      groupOrder: 20,
+      order: 5,
+      icon: AppstoreAddOutlined,
+    },
+  },
+  {
     path: "/project-management",
     name: "project-management",
     component: () => import("@/views/project-management/index.vue"),

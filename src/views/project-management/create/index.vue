@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, reactive, ref, watch } from "vue";
+import { computed, inject, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
+import type { FormInstance } from "ant-design-vue";
+import type { Rule } from "ant-design-vue/es/form";
 import {
   createProjectApi,
   getProjectEditDraftApi,
@@ -29,7 +31,7 @@ const editingProjectCode = computed(() => {
 });
 const isEdit = computed(() => editingProjectCode.value !== undefined);
 
-// 页面草稿：六个模块经 v-model 聚合的表单状态，确认时统一校验并组装创建参数；
+// 页面草稿：六个模块经 v-model 聚合的表单状态，确认时经 a-form 行内规则校验并组装参数；
 // 编辑模式在详情加载成功后整体回填。
 const form = reactive({
   projectName: "",
@@ -49,6 +51,11 @@ const form = reactive({
   maxRounds: undefined as number | undefined,
 });
 
+// 行内校验表单实例：确认时整体校验并滚动到首个出错字段。
+const formRef = ref<FormInstance>();
+// 滚动容器引用：行内校验失败时手动计算首个出错字段的位置并平滑滚动定位。
+const scrollArea = ref<HTMLElement>();
+
 // 编辑详情加载状态：进入编辑模式即视为加载中（初始值按模式确定），避免空表单闪现；
 // 失败时整页展示错误与重试，不渲染表单防止残缺数据被误提交。
 const detailLoading = ref(isEdit.value);
@@ -56,117 +63,206 @@ const detailFailed = ref(false);
 // 编辑初始审核员选择：先于草稿回填下发模块 5，供其方案详情首次加载成功后回填勾选。
 const editInitialQualityUserIds = ref<Record<string, number[]>>({});
 
-// 提交校验错误文案清单：仅在点击确认后展示，任何字段变化即清空避免过期提示。
-const validationErrors = ref<string[]>([]);
 const submitting = ref(false);
-// 滚动容器引用：校验失败时把错误提示滚动到可视区顶部。
-const scrollArea = ref<HTMLElement>();
 
-/** 校验页面草稿；通过时同时产出创建接口输入，调用方无需再做非空断言。 */
-function validateForm(): { errors: string[]; input?: CreateProjectInput } {
-  const errors: string[] = [];
-  const {
-    projectName,
-    sceneType,
-    annotationTypeId,
-    dateRange,
-    description,
-    datasetId,
-    batchSize,
-    labelTemplateId,
-    qualitySchemeId,
-    annotatorUserIds,
-    qualityUserIds,
-    prelabelEnabled,
-    iterationEnabled,
-    targetAccuracy,
-    maxRounds,
-  } = form;
-  // 标签模版候选 id 为字符串（模板模块契约），创建接口需要数字；先转换再校验。
-  const labelTemplateIdNum = Number(labelTemplateId);
-
-  // 按模块顺序收集必填与规则错误，提示顺序与页面模块一致便于自上而下补全。
-  if (!projectName.trim())
-    errors.push(t("projectManagement.create.validation.projectName"));
-  if (!sceneType)
-    errors.push(t("projectManagement.create.validation.sceneType"));
-  if (annotationTypeId === undefined)
-    errors.push(t("projectManagement.create.validation.projectType"));
-  // 日期格式为 YYYY-MM-DD，字符串比较即日期先后比较。
-  if (!dateRange)
-    errors.push(t("projectManagement.create.validation.dateRange"));
-  else if (dateRange[0] > dateRange[1])
-    errors.push(t("projectManagement.create.validation.dateRangeOrder"));
-  if (datasetId === undefined)
-    errors.push(t("projectManagement.create.validation.dataset"));
-  if (batchSize === undefined || !Number.isInteger(batchSize) || batchSize < 1)
-    errors.push(t("projectManagement.create.validation.batchSize"));
-  if (!labelTemplateId || !Number.isSafeInteger(labelTemplateIdNum))
-    errors.push(t("projectManagement.create.validation.labelTemplate"));
-  if (qualitySchemeId === undefined)
-    errors.push(t("projectManagement.create.validation.qualityPlan"));
-  // 成员模块：标注员至少一人；层级 key 集合由模块在方案详情加载后初始化，逐层至少一人。
-  if (!annotatorUserIds.length)
-    errors.push(t("projectManagement.create.validation.annotators"));
-  if (
-    !Object.keys(qualityUserIds).length ||
-    Object.values(qualityUserIds).some((ids) => !ids.length)
-  )
-    errors.push(t("projectManagement.create.validation.reviewers"));
-  // 自迭代配置仅在开关开启时必填，范围与控件限定一致。
-  if (
-    iterationEnabled &&
-    (targetAccuracy === undefined ||
-      !Number.isInteger(targetAccuracy) ||
-      targetAccuracy < 1 ||
-      targetAccuracy > 100)
-  )
-    errors.push(t("projectManagement.create.validation.targetAccuracy"));
-  if (
-    iterationEnabled &&
-    (maxRounds === undefined || !Number.isInteger(maxRounds) || maxRounds < 1)
-  )
-    errors.push(t("projectManagement.create.validation.maxRounds"));
-
-  // 逐项提示已收集；此处集中收窄必填字段，供下方安全组装接口输入。
-  if (
-    !sceneType ||
-    annotationTypeId === undefined ||
-    !dateRange ||
-    datasetId === undefined ||
-    batchSize === undefined ||
-    !Number.isInteger(batchSize) ||
-    !labelTemplateId ||
-    !Number.isSafeInteger(labelTemplateIdNum) ||
-    qualitySchemeId === undefined
-  ) {
-    return { errors };
-  }
-  return {
-    errors,
-    input: {
-      projectName,
-      sceneCode: sceneType,
-      annotationTypeId,
-      dateRange,
-      projectDesc: description,
-      datasetId,
-      batchSize,
-      labelTemplateId: labelTemplateIdNum,
-      qualitySchemeId,
-      annotatorUserIds: [...annotatorUserIds],
-      qualityUserIds: Object.fromEntries(
-        Object.entries(qualityUserIds).map(([levelKey, ids]) => [
-          levelKey,
-          [...ids],
-        ]),
-      ),
-      prelabelEnabled,
-      iterationEnabled,
-      targetAccuracy,
-      maxRounds,
-    },
+/**
+ * 页面行内校验规则：错误文案显示在对应字段下方（ant-design-vue 行内提示）。
+ * 编辑模式仅校验可编辑字段（起止时间、标注员、各审核层级），其余字段禁用回显不参与校验。
+ */
+const rules = computed<Record<string, Rule[]>>(() => {
+  // 起止时间：YYYY-MM-DD 字符串比较即日期先后比较，开始不得晚于截止。
+  const editableRules: Record<string, Rule[]> = {
+    dateRange: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.dateRange"),
+      },
+      {
+        validator: (_rule: Rule, value: [string, string] | undefined) =>
+          !value || value[0] <= value[1]
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.dateRangeOrder"),
+              ),
+      },
+    ],
+    // 用单 validator 而非 required+min 组合：空数组会同时触发两个约束，导致同一文案显示两行。
+    annotatorUserIds: [
+      {
+        validator: (_rule: Rule, value: number[]) =>
+          value.length >= 1
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.annotators"),
+              ),
+      },
+    ],
+    qualityUserIds: [
+      {
+        validator: (_rule: Rule, value: Record<string, number[]>) =>
+          Object.keys(value).length &&
+          Object.values(value).every((ids) => ids.length)
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.reviewers"),
+              ),
+      },
+    ],
   };
+  if (isEdit.value) return editableRules;
+  // 注意：字段 form-item 均带 required 标记，antd 会在规则缺少 required 时自动追加一条，
+  // 与 validator 空值时的错误叠加成两行。因此必填统一由 required 规则承担（管非空），
+  // validator 仅校验格式并在值为空时放行，保证任何情况只显示一行错误。
+  return {
+    ...editableRules,
+    projectName: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.projectName"),
+      },
+      {
+        validator: (_rule: Rule, value: string) =>
+          !value || value.trim()
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.projectName"),
+              ),
+      },
+    ],
+    sceneType: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.sceneType"),
+      },
+    ],
+    annotationTypeId: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.projectType"),
+      },
+    ],
+    datasetId: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.dataset"),
+      },
+    ],
+    batchSize: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.batchSize"),
+      },
+      {
+        validator: (_rule: Rule, value: number | undefined) =>
+          value === undefined || (Number.isInteger(value) && value >= 1)
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.batchSize"),
+              ),
+      },
+    ],
+    // 标签模版候选 id 为字符串（模板模块契约），创建接口需要数字，此处校验可安全转换。
+    labelTemplateId: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.labelTemplate"),
+      },
+      {
+        validator: (_rule: Rule, value: string | undefined) =>
+          !value || Number.isSafeInteger(Number(value))
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.labelTemplate"),
+              ),
+      },
+    ],
+    qualitySchemeId: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.qualityPlan"),
+      },
+    ],
+    // SALT 配置仅在开关开启时渲染（关闭时表单项不存在、不参与校验），
+    // required 承担非空，validator 仅校验范围且空值放行，避免双行错误。
+    targetAccuracy: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.targetAccuracy"),
+      },
+      {
+        validator: (_rule: Rule, value: number | undefined) =>
+          value === undefined ||
+          (Number.isInteger(value) && value >= 1 && value <= 100)
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.targetAccuracy"),
+              ),
+      },
+    ],
+    maxRounds: [
+      {
+        required: true,
+        message: t("projectManagement.create.validation.maxRounds"),
+      },
+      {
+        validator: (_rule: Rule, value: number | undefined) =>
+          value === undefined || (Number.isInteger(value) && value >= 1)
+            ? Promise.resolve()
+            : Promise.reject(
+                t("projectManagement.create.validation.maxRounds"),
+              ),
+      },
+    ],
+  };
+});
+
+/**
+ * 自定义控件字段的滚动定位选择器：antd 自带表单控件（输入框、下拉、数字输入、日期等）
+ * 会自动把 form_item_<字段名> 的 id 注入控件根节点，可直接按 id 查找；自定义控件
+ * （项目类型卡片选择器、成员树、审核员校验占位）不消费表单项 context、DOM 上没有该 id，
+ * 改为按稳定的 DOM 特征定位（label 的 for 属性即 antd 的 fieldId；成员树两项用专属类名）。
+ */
+const FIELD_SCROLL_SELECTORS: Record<string, string> = {
+  annotationTypeId: 'label[for="form_item_annotationTypeId"]',
+  annotatorUserIds: ".ant-form-item.tms-field-item:not(.tms-field-item--ghost)",
+  qualityUserIds: ".ant-form-item.tms-field-item--ghost",
+};
+
+/** 行内校验页面草稿；失败时平滑滚动到首个出错字段并返回 false，不发起请求。 */
+async function validateDraft(): Promise<boolean> {
+  try {
+    await formRef.value?.validate();
+    return true;
+  } catch (error) {
+    // antd 校验失败抛出 { values, errorFields, outOfDate }；字段按挂载顺序注册，
+    // errorFields[0] 即页面最上方的出错字段。
+    const errorFields = (
+      error as { errorFields?: Array<{ name?: PropertyKey[] }> }
+    )?.errorFields;
+    const firstField = errorFields?.[0]?.name?.[0];
+    if (typeof firstField === "string" || typeof firstField === "number") {
+      // 不使用 antd scrollToField / 原生 scrollIntoView：两者在本页「overflow:hidden 外壳 +
+      // overflow:auto 滚动区」的嵌套布局下对部分字段不产生滚动。按 antd 表单项 id 规则或
+      // FIELD_SCROLL_SELECTORS 取到出错字段节点后，用节点与滚动容器的 getBoundingClientRect
+      // 差值直接算出容器目标 scrollTop 并手动平滑滚动，对所有字段行为一致。
+      const customSelector = FIELD_SCROLL_SELECTORS[firstField];
+      const fieldNode = customSelector
+        ? document.querySelector(customSelector)?.closest(".ant-form-item")
+        : document.getElementById(`form_item_${firstField}`);
+      const container = scrollArea.value;
+      if (fieldNode && container) {
+        // 节点相对容器可视区顶部的偏移 + 容器已滚动距离 = 节点在内容流中的位置；
+        // 再上移约 1/3 容器高度，让出错字段偏上展示、行内错误提示完整可见。
+        const targetTop =
+          fieldNode.getBoundingClientRect().top -
+          container.getBoundingClientRect().top +
+          container.scrollTop -
+          container.clientHeight / 3;
+        container.scrollTo({ top: Math.max(targetTop, 0), behavior: "smooth" });
+      }
+    }
+    return false;
+  }
 }
 
 /** 取消返回项目列表；提交中禁用避免误触中断创建。 */
@@ -210,59 +306,97 @@ async function loadProjectForEdit(): Promise<void> {
   }
 }
 
-/** 编辑模式校验：仅校验可编辑字段（起止时间顺序、标注员、每层审核员），产出编辑接口输入。 */
-function validateEditForm(): { errors: string[]; input?: UpdateProjectInput } {
-  const errors: string[] = [];
-  const { dateRange, description, annotatorUserIds, qualityUserIds } = form;
-  // 日期格式为 YYYY-MM-DD，字符串比较即日期先后比较。
-  if (!dateRange) {
-    errors.push(t("projectManagement.create.validation.dateRange"));
-  } else if (dateRange[0] > dateRange[1]) {
-    errors.push(t("projectManagement.create.validation.dateRangeOrder"));
-  }
-  // 团队成员规则与创建流程一致：标注员至少一人，每个审核层级至少一人。
-  if (!annotatorUserIds.length)
-    errors.push(t("projectManagement.create.validation.annotators"));
+/**
+ * 组装创建接口输入：行内校验通过后调用；此处保留字段收窄，防御性兜底异常数据。
+ * 标签模版候选 id 为字符串（模板模块契约），创建接口需要数字，提交前转换。
+ */
+function buildCreateInput(): CreateProjectInput | undefined {
+  const {
+    projectName,
+    sceneType,
+    annotationTypeId,
+    dateRange,
+    description,
+    datasetId,
+    batchSize,
+    labelTemplateId,
+    qualitySchemeId,
+    annotatorUserIds,
+    qualityUserIds,
+    prelabelEnabled,
+    iterationEnabled,
+    targetAccuracy,
+    maxRounds,
+  } = form;
+  const labelTemplateIdNum = Number(labelTemplateId);
+  // 校验通过后字段必然合法；此处收窄仅作 TS 类型保障，失败视为异常直接中止提交。
   if (
-    !Object.keys(qualityUserIds).length ||
-    Object.values(qualityUserIds).some((ids) => !ids.length)
+    !sceneType ||
+    annotationTypeId === undefined ||
+    !dateRange ||
+    datasetId === undefined ||
+    batchSize === undefined ||
+    !Number.isInteger(batchSize) ||
+    !labelTemplateId ||
+    !Number.isSafeInteger(labelTemplateIdNum) ||
+    qualitySchemeId === undefined
   ) {
-    errors.push(t("projectManagement.create.validation.reviewers"));
+    return undefined;
   }
-  if (!dateRange) return { errors };
-  // 五个参数全部必填：未改动字段沿用草稿中的详情原值。
   return {
-    errors,
-    input: {
-      dateRange,
-      projectDesc: description,
-      annotatorUserIds: [...annotatorUserIds],
-      qualityUserIds: Object.fromEntries(
-        Object.entries(qualityUserIds).map(([levelKey, ids]) => [
-          levelKey,
-          [...ids],
-        ]),
-      ),
-    },
+    projectName,
+    sceneCode: sceneType,
+    annotationTypeId,
+    dateRange,
+    projectDesc: description,
+    datasetId,
+    batchSize,
+    labelTemplateId: labelTemplateIdNum,
+    qualitySchemeId,
+    annotatorUserIds: [...annotatorUserIds],
+    qualityUserIds: Object.fromEntries(
+      Object.entries(qualityUserIds).map(([levelKey, ids]) => [
+        levelKey,
+        [...ids],
+      ]),
+    ),
+    prelabelEnabled,
+    iterationEnabled,
+    targetAccuracy,
+    maxRounds,
   };
 }
 
-/** 确认：按模式分派创建或编辑提交流程；校验失败统一滚动到顶部错误清单。 */
+/** 组装编辑接口输入：五个参数全部必填，未改动字段沿用草稿中的详情原值。 */
+function buildEditInput(): UpdateProjectInput | undefined {
+  const { dateRange, description, annotatorUserIds, qualityUserIds } = form;
+  if (!dateRange) return undefined;
+  return {
+    dateRange,
+    projectDesc: description,
+    annotatorUserIds: [...annotatorUserIds],
+    qualityUserIds: Object.fromEntries(
+      Object.entries(qualityUserIds).map(([levelKey, ids]) => [
+        levelKey,
+        [...ids],
+      ]),
+    ),
+  };
+}
+
+/** 确认：按模式分派创建或编辑提交流程。 */
 async function handleConfirm(): Promise<void> {
   // 重复点击直接忽略，按钮 loading 仅作视觉反馈。
   if (submitting.value) return;
   await (isEdit.value ? submitEdit() : submitCreate());
 }
 
-/** 创建模式提交流程：全量校验后创建项目，成功提示并返回列表。 */
+/** 创建模式提交流程：行内校验通过后创建项目，成功提示并返回列表。 */
 async function submitCreate(): Promise<void> {
-  const { errors, input } = validateForm();
-  validationErrors.value = errors;
-  if (!input) {
-    // 校验失败不发起请求，滚动让顶部错误清单进入可视区。
-    scrollArea.value?.scrollTo({ top: 0 });
-    return;
-  }
+  if (!(await validateDraft())) return;
+  const input = buildCreateInput();
+  // 行内校验已保证字段合法；组装失败属异常防御，直接中止避免提交残缺数据。
+  if (!input) return;
   submitting.value = true;
   try {
     await createProjectApi(input);
@@ -279,16 +413,13 @@ async function submitCreate(): Promise<void> {
   }
 }
 
-/** 编辑模式提交流程：仅提交可编辑字段，成功提示并返回列表。 */
+/** 编辑模式提交流程：仅校验并提交可编辑字段，成功提示并返回列表。 */
 async function submitEdit(): Promise<void> {
   const projectCode = editingProjectCode.value;
   if (!projectCode) return;
-  const { errors, input } = validateEditForm();
-  validationErrors.value = errors;
-  if (!input) {
-    scrollArea.value?.scrollTo({ top: 0 });
-    return;
-  }
+  if (!(await validateDraft())) return;
+  const input = buildEditInput();
+  if (!input) return;
   submitting.value = true;
   try {
     await updateProjectApi(projectCode, input);
@@ -304,15 +435,6 @@ async function submitEdit(): Promise<void> {
     submitting.value = false;
   }
 }
-
-// 任何字段变化都让上一轮校验提示过期，下次确认时重新校验。
-watch(
-  form,
-  () => {
-    validationErrors.value = [];
-  },
-  { deep: true },
-);
 
 /** 直达路由和从列表进入都生成一致面包屑，不依赖历史缓存；编辑模式面包屑为「编辑项目」。 */
 onMounted(() => {
@@ -336,20 +458,6 @@ onMounted(() => {
 <template>
   <div class="project-create-page secondary-form-page">
     <div ref="scrollArea" class="pcp-scroll">
-      <!-- 提交校验失败时在模块区顶部汇总缺失项，随字段修改自动消失。 -->
-      <a-alert
-        v-if="validationErrors.length"
-        class="pcp-validation"
-        type="error"
-        show-icon
-        :message="t('projectManagement.create.invalidForm')"
-      >
-        <template #description>
-          <ul class="pcp-validation-list">
-            <li v-for="item in validationErrors" :key="item">{{ item }}</li>
-          </ul>
-        </template>
-      </a-alert>
       <!-- 编辑详情加载中：整页占位，避免空表单闪现（创建模式 detailLoading 恒为 false）。 -->
       <div v-if="detailLoading" class="pcp-detail-state">
         <a-spin />
@@ -368,7 +476,15 @@ onMounted(() => {
           }}</a-button>
         </template>
       </a-alert>
-      <template v-else>
+      <!-- 六模块统一包裹在页面级 a-form 内：行内校验规则按字段 name 关联，错误显示在字段下方。 -->
+      <a-form
+        v-else
+        ref="formRef"
+        class="pcp-form"
+        layout="vertical"
+        :model="form"
+        :rules="rules"
+      >
         <!-- 模块 1：基础配置（v0.8）；项目类型为接口单值，使用组件单选模式；
              编辑模式仅起止时间与描述可编辑。 -->
         <section class="pcp-section secondary-form-body">
@@ -446,7 +562,7 @@ onMounted(() => {
             :disabled="isEdit"
           />
         </section>
-      </template>
+      </a-form>
     </div>
     <!-- 底部操作栏：确认触发统一校验与创建提交，失败提示保留在页内。 -->
     <footer class="pcp-actions secondary-form-footer">
@@ -484,6 +600,13 @@ onMounted(() => {
   background: var(--dm-bg-container);
 }
 
+/* 页面级校验表单：纵向布局与各模块原 a-form 一致，消除 form 元素默认边距。 */
+.pcp-form {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
 /* 模块卡片样式与新版项目详情页的总览卡片保持一致。 */
 .pcp-section {
   box-sizing: border-box;
@@ -506,16 +629,6 @@ onMounted(() => {
 
 .pcp-index {
   margin-right: 4px;
-}
-
-/* 校验错误清单：置于滚动区顶部，与模块卡片同宽。 */
-.pcp-validation {
-  margin: 20px 20px 0;
-}
-
-.pcp-validation-list {
-  margin: 0;
-  padding-left: 18px;
 }
 
 /* 编辑详情加载占位：模块区高度内居中。 */
