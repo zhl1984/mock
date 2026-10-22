@@ -3,12 +3,13 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CalendarOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type {
-  WorkbenchClaimCounts,
-  WorkbenchClaimProject,
+  WorkbenchProject,
+  WorkbenchTaskType,
 } from "@/api/workbench";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 
 const props = defineProps<{
-  items: WorkbenchClaimProject[];
+  items: WorkbenchProject[];
 }>();
 
 const { t } = useI18n();
@@ -17,17 +18,23 @@ const CLAIM_TABS = ["all", "annotation", "quality"] as const;
 type ClaimTab = (typeof CLAIM_TABS)[number];
 
 interface ClaimCardView {
-  id: string;
-  name: string;
-  modalityLabel: string;
+  projectCode: string;
+  projectName: string;
+  categoryLabel: string;
   deadlineLabel: string;
   taskLabel: string;
   taskCount: number;
   sampleLabel: string;
   sampleCount: number;
   progressLabel: string;
-  progress: number;
+  progressPercent: number;
 }
+
+/** 页签与后端任务类型的对应关系。全部页签不筛选。 */
+const TAB_TASK_TYPE: Record<Exclude<ClaimTab, "all">, WorkbenchTaskType> = {
+  annotation: "ANNOTATION",
+  quality: "QUALITY",
+};
 
 const activeTab = ref<ClaimTab>("all");
 const keyword = ref("");
@@ -42,37 +49,39 @@ function handleTabChange(key: string | number) {
   activeTab.value = key;
 }
 
-/** 进入项目尚未接入。保留项目 ID，后续再接项目页。 */
-function handleEnter(_projectId: string) {
+/** 进入项目尚未接入。保留 projectCode，后续再接项目页。 */
+function handleEnter(_projectCode: string) {
   return;
 }
 
-/** 名称和项目 ID 都参与匹配，忽略首尾空格和大小写。 */
-function matchesKeyword(item: WorkbenchClaimProject, rawKeyword: string) {
+/** 项目名称和 projectCode 都参与匹配，忽略首尾空格和大小写。 */
+function matchesKeyword(item: WorkbenchProject, rawKeyword: string) {
   const normalized = rawKeyword.trim().toLowerCase();
   if (!normalized) return true;
   return (
-    item.name.toLowerCase().includes(normalized) ||
-    item.id.toLowerCase().includes(normalized)
+    item.projectName.toLowerCase().includes(normalized) ||
+    item.projectCode.toLowerCase().includes(normalized)
   );
 }
 
-/** 全部页优先展示标注数量；指定页签只看对应类型。 */
-function countsFor(
-  item: WorkbenchClaimProject,
-  tab: ClaimTab,
-): { kind: "annotation" | "quality"; counts: WorkbenchClaimCounts } | null {
-  if (tab === "annotation") {
-    return item.annotation
-      ? { kind: "annotation", counts: item.annotation }
-      : null;
-  }
-  if (tab === "quality") {
-    return item.quality ? { kind: "quality", counts: item.quality } : null;
-  }
-  if (item.annotation) return { kind: "annotation", counts: item.annotation };
-  if (item.quality) return { kind: "quality", counts: item.quality };
-  return null;
+/** 数据类型大类按编码翻译。缺失或未配置文案时不把空值渲染成空白标签。 */
+function resolveCategoryLabel(category: string | null): string {
+  if (!category) return DEFAULT_EMPTY_TEXT;
+  const key = `workbench.claimable.categories.${category}`;
+  const translated = t(key);
+  return translated === key ? category : translated;
+}
+
+/** 数量文案随唯一职责切换，计数仍用 taskCount 和 sampleCount。 */
+function resolveCountLabels(taskType: WorkbenchTaskType): {
+  taskLabel: string;
+  sampleLabel: string;
+} {
+  const kind = taskType === "ANNOTATION" ? "annotation" : "quality";
+  return {
+    taskLabel: t(`workbench.claimable.metrics.${kind}Tasks`),
+    sampleLabel: t(`workbench.claimable.metrics.${kind}Samples`),
+  };
 }
 
 const searchedItems = computed(() =>
@@ -80,16 +89,13 @@ const searchedItems = computed(() =>
 );
 
 const tabOptions = computed(() => {
-  const annotationCount = searchedItems.value.filter(
-    (item) => item.annotation,
-  ).length;
-  const qualityCount = searchedItems.value.filter(
-    (item) => item.quality,
-  ).length;
   const counts = {
     all: searchedItems.value.length,
-    annotation: annotationCount,
-    quality: qualityCount,
+    annotation: searchedItems.value.filter(
+      (item) => item.taskType === "ANNOTATION",
+    ).length,
+    quality: searchedItems.value.filter((item) => item.taskType === "QUALITY")
+      .length,
   };
   return CLAIM_TABS.map((key) => ({
     key,
@@ -97,34 +103,33 @@ const tabOptions = computed(() => {
   }));
 });
 
-/** 当前页签下的卡片。没有对应数量的项目不出现在该页签。 */
-const visibleCards = computed(() =>
-  searchedItems.value.flatMap((item) => {
-    const selected = countsFor(item, activeTab.value);
-    if (!selected) return [];
-    const modalityKey = `workbench.claimable.modalities.${item.modality}`;
-    const modalityLabel = t(modalityKey);
+/** 当前页签下的卡片。职责不匹配的项目不出现在该页签。 */
+const visibleCards = computed(() => {
+  const taskType =
+    activeTab.value === "all" ? undefined : TAB_TASK_TYPE[activeTab.value];
+  return searchedItems.value.flatMap((item) => {
+    if (taskType && item.taskType !== taskType) return [];
+    const labels = resolveCountLabels(item.taskType);
     return [
       {
-        id: item.id,
-        name: item.name,
-        modalityLabel:
-          modalityLabel === modalityKey ? item.modality : modalityLabel,
+        projectCode: item.projectCode,
+        projectName: item.projectName,
+        categoryLabel: resolveCategoryLabel(item.projectTypeCategory),
         deadlineLabel: t("workbench.claimable.deadline", {
-          date: item.deadline,
+          date: item.deadline ?? DEFAULT_EMPTY_TEXT,
         }),
-        taskLabel: t(`workbench.claimable.metrics.${selected.kind}Tasks`),
-        taskCount: selected.counts.taskCount,
-        sampleLabel: t(`workbench.claimable.metrics.${selected.kind}Samples`),
-        sampleCount: selected.counts.sampleCount,
+        taskLabel: labels.taskLabel,
+        taskCount: item.taskCount,
+        sampleLabel: labels.sampleLabel,
+        sampleCount: item.sampleCount,
         progressLabel: t("workbench.claimable.progress", {
-          percent: item.progress,
+          percent: item.progressPercent,
         }),
-        progress: item.progress,
+        progressPercent: item.progressPercent,
       } satisfies ClaimCardView,
     ];
-  }),
-);
+  });
+});
 </script>
 
 <template>
@@ -146,12 +151,12 @@ const visibleCards = computed(() =>
       {{ $t("workbench.claimable.empty") }}
     </p>
     <ul v-else class="wc-grid">
-      <li v-for="item in visibleCards" :key="item.id" class="wc-card">
+      <li v-for="item in visibleCards" :key="item.projectCode" class="wc-card">
         <div class="wc-head">
-          <span class="wc-name font-md">{{ item.name }}</span>
-          <span class="wc-modality font-xs">{{ item.modalityLabel }}</span>
+          <span class="wc-name font-md">{{ item.projectName }}</span>
+          <span class="wc-modality font-xs">{{ item.categoryLabel }}</span>
         </div>
-        <p class="wc-id font-xs">{{ item.id }}</p>
+        <p class="wc-id font-xs">{{ item.projectCode }}</p>
         <p class="wc-deadline font-base">
           <CalendarOutlined />
           <span>{{ item.deadlineLabel }}</span>
@@ -172,12 +177,12 @@ const visibleCards = computed(() =>
               item.progressLabel
             }}</span>
             <a-progress
-              :percent="item.progress"
+              :percent="item.progressPercent"
               :show-info="false"
               size="small"
             />
           </div>
-          <a-button type="primary" @click="handleEnter(item.id)">
+          <a-button type="primary" @click="handleEnter(item.projectCode)">
             {{ $t("workbench.claimable.enter") }}
           </a-button>
         </div>

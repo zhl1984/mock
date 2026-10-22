@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { WorkbenchTodo } from "@/api/workbench";
+import type { WorkbenchTask, WorkbenchTaskType } from "@/api/workbench";
+import { formatDate } from "@/utils/format";
 
 const props = defineProps<{
-  items: WorkbenchTodo[];
+  items: WorkbenchTask[];
 }>();
 
 const { t } = useI18n();
@@ -14,7 +15,7 @@ const TODO_TABS = ["all", "annotation", "quality"] as const;
 type TodoTab = (typeof TODO_TABS)[number];
 
 interface TodoRowView {
-  id: string;
+  taskId: number;
   title: string;
   meta: string;
   actionLabel: string;
@@ -31,10 +32,17 @@ const tabOptions = computed(() =>
   })),
 );
 
-/** 非法日期保持原值，避免静态数据写错时整行副标题空白。 */
-function formatDeadline(deadline: string): string {
-  const matched = /^(\d{4})-(\d{2})-(\d{2})$/.exec(deadline);
-  if (!matched) return deadline;
+/** 页签与后端任务类型的对应关系。全部页签不筛选。 */
+const TAB_TASK_TYPE: Record<Exclude<TodoTab, "all">, WorkbenchTaskType> = {
+  annotation: "ANNOTATION",
+  quality: "QUALITY",
+};
+
+/** 把 endAt 格式化成截止日期。空值或非法时间用占位符，不直接铺原始字符串。 */
+function formatDeadline(endAt: string | null): string {
+  const dateText = formatDate(endAt);
+  const matched = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText);
+  if (!matched) return dateText;
   return t("workbench.todos.deadline", {
     year: matched[1],
     month: matched[2],
@@ -42,10 +50,10 @@ function formatDeadline(deadline: string): string {
   });
 }
 
-/** 总数为 0 时进度记为 0，避免除零得到 NaN。 */
-function toPercent(completed: number, total: number): number {
-  if (total <= 0) return 0;
-  return Math.round((completed / total) * 100);
+/** 已处理样本占比。总数为 0 时记为 0，正数按 HALF_UP 取整。 */
+function toPercent(processedCount: number, sampleTotal: number): number {
+  if (sampleTotal <= 0) return 0;
+  return Math.round((processedCount / sampleTotal) * 100);
 }
 
 /** 页签组件可能回传数字或其他文案，只接受本模块的三个页签。 */
@@ -58,37 +66,39 @@ function handleTabChange(key: string | number) {
   activeTab.value = key;
 }
 
-/** 待办按钮暂不跳转。保留任务 id，后续再接具体页面。 */
-function handleTodoAction(_todoId: string) {
+/** 待办按钮暂不跳转。保留 taskId，后续再接具体页面。 */
+function handleTodoAction(_taskId: number) {
   return;
 }
 
-/** 生成标注或审核行。两类待办都展示进度和线框按钮。 */
-function toRowView(item: WorkbenchTodo): TodoRowView {
-  const percent = toPercent(item.completed, item.total);
+/** 生成标注或质检行。进度用已处理数和样本总数。 */
+function toRowView(item: WorkbenchTask): TodoRowView {
+  const percent = toPercent(item.processedCount, item.sampleTotal);
+  const actionKey = item.taskType === "ANNOTATION" ? "annotation" : "quality";
   return {
-    id: item.id,
-    title: item.title,
+    taskId: item.taskId,
+    title: item.taskName,
     meta: t("workbench.todos.projectMeta", {
       project: item.projectName,
-      deadline: formatDeadline(item.deadline),
+      deadline: formatDeadline(item.endAt),
     }),
-    actionLabel: t(`workbench.todos.actions.${item.kind}`),
+    actionLabel: t(`workbench.todos.actions.${actionKey}`),
     progressLabel: t("workbench.todos.progress", {
-      completed: item.completed,
-      total: item.total,
+      completed: item.processedCount,
+      total: item.sampleTotal,
       percent,
     }),
     percent,
   };
 }
 
-/** 全部沿用接口顺序；其他页签只留当前类型。 */
+/** 全部沿用接口顺序；其他页签只留对应 taskType。 */
 const visibleTodos = computed(() => {
-  const source =
-    activeTab.value === "all"
-      ? props.items
-      : props.items.filter((item) => item.kind === activeTab.value);
+  const taskType =
+    activeTab.value === "all" ? undefined : TAB_TASK_TYPE[activeTab.value];
+  const source = taskType
+    ? props.items.filter((item) => item.taskType === taskType)
+    : props.items;
   return source.map(toRowView);
 });
 </script>
@@ -102,24 +112,22 @@ const visibleTodos = computed(() => {
       {{ $t("workbench.todos.empty") }}
     </p>
     <ul v-else class="wt-list">
-      <li v-for="item in visibleTodos" :key="item.id" class="wt-row">
+      <li v-for="item in visibleTodos" :key="item.taskId" class="wt-row">
         <div class="wt-main">
           <span class="wt-title font-md">{{ item.title }}</span>
           <p class="wt-meta font-base">{{ item.meta }}</p>
         </div>
         <div class="wt-side">
-          <span class="wt-progress-text font-base">{{ item.progressLabel }}</span>
-          <a-progress
-            :percent="item.percent"
-            :show-info="false"
-            size="small"
-          />
+          <span class="wt-progress-text font-base">{{
+            item.progressLabel
+          }}</span>
+          <a-progress :percent="item.percent" :show-info="false" size="small" />
         </div>
         <a-button
           class="option-btn"
           type="primary"
           ghost
-          @click="handleTodoAction(item.id)"
+          @click="handleTodoAction(item.taskId)"
         >
           {{ item.actionLabel }}
         </a-button>

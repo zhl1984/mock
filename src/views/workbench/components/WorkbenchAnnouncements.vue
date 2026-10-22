@@ -37,12 +37,12 @@ function resolveTag(pinned: boolean): string {
     : t("workbench.announcements.normal");
 }
 
-/** 发布时间只展示年月日；空值或非法日期回退为占位符，不把原始字符串直接铺到界面。 */
+/** 发布时间只展示年月日；空值或非法日期回退为占位符。 */
 function resolvePublishedAtDisplay(publishedAt: string): string {
   return formatDate(publishedAt);
 }
 
-/** 补齐标签和发布日期，收起轮播与展开列表共用，避免两处文案不一致。 */
+/** 补齐标签和发布日期，收起轮播与展开列表共用。 */
 function toAnnouncementView(item: WorkbenchAnnouncement): AnnouncementView {
   return {
     ...item,
@@ -57,6 +57,8 @@ const slideItems = computed<AnnouncementSlide[]>(() => {
   if (!list.length) return [];
   const current = list[currentIndex.value] ?? list[0];
   const upcoming = list[(currentIndex.value + 1) % list.length] ?? current;
+  // 下标落空时不排两条，避免把空公告送进视图。
+  if (!current || !upcoming) return [];
   // 槽位 key 固定，切条时只换文案并复位位移，避免节点重建造成闪动。
   return [current, upcoming].map((item, index) => ({
     ...toAnnouncementView(item),
@@ -64,7 +66,7 @@ const slideItems = computed<AnnouncementSlide[]>(() => {
   }));
 });
 
-/** 展开列表沿用同一套标签和发布日期，避免收起前后文案不一致。 */
+/** 展开列表沿用同一套标签和发布日期。 */
 const listItems = computed(() =>
   props.items.map((item) => toAnnouncementView(item)),
 );
