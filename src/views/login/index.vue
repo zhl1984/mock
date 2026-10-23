@@ -9,7 +9,8 @@
 
     <section class="form-panel">
       <div class="card-brand">
-        <img class="card-logo" :src="logoSrc" alt="" />
+        <!-- <img class="card-logo" :src="logoSrc" alt="" /> -->
+        <div class="card-logo" />
         <h1 class="card-title">{{ t("login.platformName") }}</h1>
         <p class="card-subtitle">
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
@@ -80,9 +81,9 @@
 </template>
 
 <script setup lang="ts">
-import { getPublicImageUrl } from "@/utils/common";
+// import { getPublicImageUrl } from "@/utils/common";
 
-const logoSrc = getPublicImageUrl("logo/Logo512.png");
+// const logoSrc = getPublicImageUrl("logo/Logo512.png");
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";

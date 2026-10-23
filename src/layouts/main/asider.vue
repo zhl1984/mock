@@ -6,7 +6,7 @@ import { storeToRefs } from "pinia";
 import { i18n } from "@/locales";
 import { useUserStore } from "@/stores/user";
 import { useThemeStore } from "@/stores/theme";
-import { getPublicImageUrl } from "@/utils/common";
+// import { getPublicImageUrl } from "@/utils/common";
 import { MENU_ROUTE, getGroupedMenus, getActiveMenuPath } from "./menu.ts";
 import { deepEach } from "@/utils/tree.ts";
 
@@ -24,7 +24,7 @@ const { isDark } = storeToRefs(themeStore);
 const { menus } = storeToRefs(userStore);
 const collapsed = ref(localStorage.getItem(COLLAPSED_STORAGE_KEY) === "true");
 const openGroupKeys = ref<string[]>([]);
-const logoSrc = getPublicImageUrl("logo/Logo128.png");
+// const logoSrc = getPublicImageUrl("logo/Logo128.png");
 
 const menuGroups = computed(() => {
   // 路由变化时重新读取路由表，确保动态注册完成后菜单立即更新。
@@ -142,7 +142,8 @@ onMounted(() => {
       </div>
     </template>
     <div class="main-asider__logo">
-      <img class="main-asider__logo-mark" :src="logoSrc" />
+      <!-- <img class="main-asider__logo-mark" :src="logoSrc" /> -->
+      <div class="main-asider__logo-mark" />
       <span class="main-asider__logo-title" :class="{ 'is-hidden': collapsed }">
         <p class="font-bold font-base">{{ $t("app.title") }}</p>
       </span>
