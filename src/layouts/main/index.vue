@@ -93,7 +93,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
 
 <template>
   <a-layout class="main-layout" has-sider>
-    <DmWatermark :text="watermarkText"></DmWatermark>
+    <!-- <DmWatermark :text="watermarkText"></DmWatermark> -->
     <Asider />
     <a-layout class="main-layout__right">
       <Header
