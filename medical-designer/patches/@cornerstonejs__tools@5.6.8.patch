@@ -1,0 +1,13 @@
+diff --git a/dist/esm/workers/computeWorker.js b/dist/esm/workers/computeWorker.js
+index 1016e54416ea519ead4a1ee38679c9e49f45351b..a4cd24f6160cbd4e8ab6779b16cc98e4b3043aa8 100644
+--- a/dist/esm/workers/computeWorker.js
++++ b/dist/esm/workers/computeWorker.js
+@@ -1,7 +1,7 @@
+ import { expose } from 'comlink';
+ import { utilities } from '@cornerstonejs/core';
+ import SegmentStatsCalculator from '../utilities/segmentation/SegmentStatsCalculator.js';
+-import { getSegmentLargestBidirectional } from '../utilities/segmentation/index.js';
++// Keep the unused segmentation barrel out of this worker: it imports worker registration.
+ import vtkImageMarchingSquares from '@kitware/vtk.js/Filters/General/ImageMarchingSquares.js';
+ import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray.js';
+ import vtkImageData from '@kitware/vtk.js/Common/DataModel/ImageData.js';

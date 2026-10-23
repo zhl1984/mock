@@ -30,6 +30,7 @@
 - 医疗源码位于 `medical-designer/`，无嵌套 Git 仓库、绝对本机路径或其他目录的依赖链接。
 - Node.js 24+；管理端使用 Yarn，医疗子工程保留原 pnpm 11 与独立锁文件。开发启动按源码指纹复用医疗构建；`yarn medical:build` 强制重建。
 - 构建产物由源码生成至 `public/ct-designer/`，不提交生成目录；`yarn build` 和 Docker 构建包含医疗工作台。
+- Cornerstone 5.6.8 Worker 使用随源码管理的 pnpm 补丁隔离工具函数导入，避免 `compute`、`polySeg`、`app` 运行时文件哈希循环依赖；生产构建不得通过屏蔽警告、移除哈希或禁用计算功能规避该问题，补丁规则见 `medical-designer/INTEGRATION.md`。
 
 ## 接口依赖
 
