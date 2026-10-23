@@ -105,6 +105,8 @@ export interface ScenarioAnnotation {
   annotationId: string;
   annotationName: string;
   annotation: Record<string, unknown>;
+  /** 场景绘制对象的可见状态；缺省值按可见处理。 */
+  visible?: boolean;
 }
 
 /** 场景标注全量同步的业务动作。 */
@@ -132,6 +134,9 @@ export type ScenarioAnnotationsSyncPayload =
 export interface ScenarioLabelPanelLabel {
   id: number;
   label: string;
+  /** layout 按所属对象聚合，模板不读取对象集合。 */
+  objectCount?: number;
+  visible?: boolean;
 }
 
 /** 标签面板中用于同步的对象展示项。 */
@@ -141,6 +146,8 @@ export interface ScenarioLabelPanelObject {
   annotations: Array<string | number>;
   form: Record<string, unknown>;
   labelKey: number;
+  /** 公共对象模板的显隐状态；未提供时兼容旧数据并按可见处理。 */
+  visible?: boolean;
 }
 
 /** 平台单向同步的状态包装；data 的业务类型由发送面板明确指定。 */

@@ -32,24 +32,34 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("Demo mock quality workflow", () => {
-  it("两个标签各有两个独立对象，标注不重复且表单字段正确", () => {
+  it("新增调试样本后原两标签四对象保持不变，标注不重复且对象独立", () => {
     const labels = createDemoLabels();
     const objects = createDemoObjects();
     expect(
-      labels.map((label) =>
-        label.attributes.map((attribute) => attribute.attributeName),
-      ),
+      labels
+        .slice(0, 2)
+        .map((label) =>
+          label.attributes.map((attribute) => attribute.attributeName),
+        ),
     ).toEqual([
       ["时间", "备注"],
       ["尺寸", "备注"],
     ]);
-    for (const label of labels)
+    for (const label of labels.slice(0, 2))
       expect(
         objects.filter((object) => object.labelKey === label.labelId),
       ).toHaveLength(2);
     expect(new Set(objects.flatMap((object) => object.annotations)).size).toBe(
-      4,
+      5,
     );
+    expect(objects.slice(0, 4).map((object) => object.form)).toEqual([
+      { "1": "09:00:00", "2": "第一条时间记录" },
+      { "1": "10:30:00", "2": "第二条时间记录" },
+      { "3": 10, "4": "第一条尺寸记录" },
+      { "3": 20, "4": "第二条尺寸记录" },
+    ]);
+    expect(labels).toHaveLength(3);
+    expect(objects.filter((object) => object.labelKey === 3)).toHaveLength(1);
     objects[0]!.form["2"] = "edited";
     expect(createDemoObjects()[0]!.form["2"]).toBe("第一条时间记录");
   });

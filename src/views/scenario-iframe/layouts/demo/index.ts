@@ -11,11 +11,16 @@ export const demoLayouts: ScenarioLayoutCollection = {
     component: defineAsyncComponent(() => import("./LabelPanel.vue")),
     messageEvents: {
       "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
+      "quality-create": { type: "OPEN_QUALITY_CREATE", target: "scenario" },
       "annotation-activate": {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",
       },
       "annotation-remove": { type: "ANNOTATION_REMOVE", target: "scenario" },
+      "annotation-visibility": {
+        type: "ANNOTATION_VISIBILITY",
+        target: "scenario",
+      },
       "property-sync": { type: "PROPERTY_OBJECT_SYNC", target: "property" },
     },
   },
@@ -34,12 +39,16 @@ export const demoLayouts: ScenarioLayoutCollection = {
     layoutId: "qc",
     platformType: "qc",
     component: defineAsyncComponent(() => import("./QcPanel.vue")),
+    messageEvents: {
+      "quality-ready": { type: "QUALITY_PANEL_READY", target: "scenario" },
+    },
   },
   "qc-history": {
     scenarioType: "demo",
     layoutId: "qc-history",
     platformType: "qc-history",
     messageEvents: {
+      "quality-ready": { type: "QUALITY_PANEL_READY", target: "scenario" },
       "annotation-activate": {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",

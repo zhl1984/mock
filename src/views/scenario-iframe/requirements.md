@@ -1,5 +1,15 @@
 # 场景标注 iframe 需求
 
+## 第二阶段公共质检（2026-10-22）
+
+详细设计与验收见[第二阶段开发计划](../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)及[公共模板需求](./templates/requirements.md)。旧 quality-comment 仅参考正文、意见性质和历史卡片内容；公共 QcForm/QcHistory 接入当前 Demo 质检弹窗与历史。公共 ObjectForm 对象行新增质检按钮，布局读取被点击对象的信息，通过现有通信方式通知宿主打开弹窗，并在 quality-submit 回执中携带目标。
+
+保留 `layouts/demo/templates` 原组件与旧 quality-comment；ScenarioDemo.html、Demo 面板编排及 mock 接入公共模板。数据托管、收集回执、弹窗销毁和历史查看沿用现有逻辑，Demo 仍只收集输出，不接真实保存接口。对象质检入口独立于改名/删除的 disabled 控制；单标注/多标注策略继续暂缓。
+
+弹窗标题旁选择原 Demo / 公共 templates；`QC_FORM_SWITCH` 只切换展示，不重建 iframe。对象入口经 `quality-create → OPEN_QUALITY_CREATE` 打开公共表单，目标快照通过 `qualityTarget` 初始化参数传入；校验无效目标时拒绝收集，不能降级为样本意见。公共分支 `quality-submit` 返回 `{ content, severity, target }`；对象目标包含 objectId、objectName、labelId、labelName、annotationIds，任务/样本仍由宿主上下文提供。`qcForm` 控制模板版本，历史查看继续使用 mode=view 和 qcId。
+
+质检布局完成注册后发出 `QUALITY_PANEL_READY`，宿主补发最新模板选择，覆盖 iframe 冷加载期间发生的切换。该事件仅同步展示选择，目标仍由 URL 初始化；不改 SDK 握手协议。根容器使用父级可用宽度，避免纵向滚动产生额外横向溢出。
+
 ### API 分层与全量入口
 
 `http.ts`、`sdk.ts` 均通过 `export * from "./config"` 自动导出共用定义与类型，默认导出绑定对应传输层的完整请求对象；不逐项具名导出请求方法。新增接口只维护共用工厂，入口自动获得新方法。`index.ts` 转导出应用版本的默认对象和公共定义。
@@ -357,7 +367,7 @@ SDK 已接入真实请求；ScenarioDemo.html 的按钮仍只 collectData 和 co
 
 代码区方式一展示正常调用与异常处理；方式二分别使用 `ScenarioMessageClient.prototype.saveAnnotations.toString()`、`submitAnnotations.toString()`、`saveQualityIssue.toString()`、`reviewSample.toString()` 展示当前实现，不维护第二份流程。源码中的 this 指客户端实例；保留完整方法，不用 slice(1, -1) 截断。发布压缩构建展示的也是压缩后的源码。
 
-Demo 的标签、属性与质检模板位于 layouts/demo/templates，mock 来自 layouts/demo/mock.ts；DemoLabel、DemoLabelAttribute 维护在 layouts/demo/types.ts，不依赖已删除的旧 API 类型。两个标签各有两个独立对象及属性，宿主提供四条稳定标注。标签暂存/提交和质检收集已改用 status/message/data；提交仍定位首个错误对象，质检意见必填，查看模式不参与收集。
+Demo 默认标签、属性与质检模板位于 layouts/demo/templates，属性可显式切换到公共 templates；mock 来自 layouts/demo/mock.ts 与 formDebugMock.ts。DemoLabel、DemoLabelAttribute 维护在 layouts/demo/types.ts，不依赖已删除的旧 API 类型。原两个标签各有两个独立对象及属性，另增加一个全类型调试标签及对象，宿主共提供五条稳定标注。标签暂存/提交和质检收集已改用 status/message/data；提交仍定位首个错误对象，质检意见必填，查看模式不参与收集。
 
 Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模型，不是可直接提交到新后端的对象结构；按钮不执行真实写入，也不伪造字段映射。实际业务布局需提供 { frames } 或单条质检 issue。其他业务布局、公共模板的接口迁移由对应负责人处理。
 
@@ -387,15 +397,15 @@ QcForm 仍负责必填意见等表单校验；layout 负责协调提交校验、
 
 验收：模板不依赖路由、mock 或通信类型；父级覆写正确回显；每次编辑的完整 form 与变化对象一致，父级数据不会被原地修改；只读及缺失记录状态正常，校验失败阻止提交。该模型契约替代此前 initialData 与公开 collectData 方法的设计。模板导出纯表单校验函数供布局收集时复用，布局通过 validationRequested 控制提交校验提示，不通过组件 ref 获取数据。质检历史模板通过 items 接收记录，仅发出 select，mock 数据由 QcHistoryPanel 提供。
 
-Demo 的标签、对象、属性、质检、质检历史全部从 layouts/demo/templates 显式注册加载，复制当前模板作为隔离起点，后续不依赖公共 templates 或 common 业务布局。保留统一鉴权和通信管理器；Demo 业务不调用真实标签、标注或质检 API。标签配置由 demo/mock.ts 提供，每次加载可重现，非持久化 mock 不冒充后端保存。
+Demo 的标签、对象、属性、质检、质检历史默认从 layouts/demo/templates 显式注册加载，作为稳定对照。属性面板可按下述调试开关显式切换至公共 PropertyForm，其他 Demo 模板保持独立。保留统一鉴权和通信管理器；Demo 业务不调用真实标签、标注或质检 API。标签配置由 demo/mock.ts 提供，每次加载可重现，非持久化 mock 不冒充后端保存。
 
 宿主 Demo 初始化标注 demo-annotation-1，名称“示例标注”，支持原有增删改选与全量同步。质检表单包含可选标注 ID、必填审核意见；无标注 ID 代表样本级意见，注册 quality-submit 收集与校验，只输出数据不请求接口。mode=view 时只读，qcId 从两条固定历史数据中查找并回显；未知 qcId 展示空状态。
 
 质检历史展示两条可选记录：一条关联 demo-annotation-1，一条无 annotationId 的样本记录。标注记录发送 ANNOTATION_ACTIVATE 定位，同时发送 OPEN_QUALITY_VIEW 打开带 qcId 的查看弹框；样本记录仅发送 OPEN_QUALITY_VIEW，由宿主清空激活、不跳帧并打开同一查看弹框。事件经管理器转发，不在模板直接构造客户端。关闭、切换时清理 iframe；样本记录也必须可打开查看。
 
-验收：demo 独立模板无公共模板导入、无业务 API 请求；一条初始标注可见且自动同步；质检表单可输入与收集，查看模式只读；两条历史均可选中查看，样本记录不会触发跳帧；静态 mock 在刷新后稳定恢复。
+验收：demo 独立模板自身无公共模板导入、无业务 API 请求；初始标注可见且自动同步；质检表单可输入与收集，查看模式只读；两条历史均可选中查看，样本记录不会触发跳帧；静态 mock 在刷新后稳定恢复。
 
-Demo 初始数据扩展为两个示例标签，每个标签两个稳定对象，每个对象绑定独立标注 ID，因此宿主共初始化 demo-annotation-1 至 demo-annotation-4。标签一表单为时间（HH:mm:ss）、备注，标签二为尺寸（非负数字）、备注。对象默认属性可编辑，标签切换保持对象和属性数据；初次自动选中第一个对象。所有 mock 每次加载独立生成，不调用真实接口。
+Demo 原两个示例标签各有两个稳定对象，每个对象绑定独立标注 ID（demo-annotation-1 至 demo-annotation-4）。标签一表单为时间（HH:mm:ss）、备注，标签二为尺寸（非负数字）、备注。第一阶段调试入口另外增加第三标签与 demo-annotation-5，详见下节。对象默认属性可编辑，标签切换保持对象和属性数据；初次自动选中第一个对象。所有 mock 每次加载独立生成，不调用真实接口。
 
 Demo 参数布局：scenarioType、taskId、itemId、mode 为整个场景的全局参数，常驻页面顶部；平台 iframe 区只保留 layoutId、生成 URL 和加载按钮。保持原字段 ID、缓存和点击加载才生效的规则；跨区 layoutId 仍通过 form=connection 关联全局表单，变更时更新预览与缓存。全局区允许窄屏换行且不遮挡主体。
 
@@ -406,6 +416,30 @@ Demo 自动刷新：删除平台 URL 预览和加载按钮。顶部全局参数�
 ## Demo 独立属性面板
 
 普通 PROPERTY_OBJECT_SYNC 仅在激活 objectId 变化时发送；属性值、字段配置或同对象标注激活变化不触发反向快照，避免用户输入回传后被重新回填。PROPERTY_PANEL_READY 的显式就绪补发及提交校验失败时的 showErrors 通知仍保留。
+
+### 第一阶段属性调试入口
+
+详细方案见 [第一阶段开发计划](../../../docs/requirements/scenario-iframe/phase-one-development-plan.md)，公共模板独立需求见 [templates/requirements.md](./templates/requirements.md)。本次只建设七类表单调试基座，其他第一阶段功能后续开发。
+
+### 第一阶段标签与对象调试入口（2026-10-22）
+
+平台 iframe 标题旁分别提供标签组件与对象组件选择器，默认原 demo，支持四种 demo/templates 组合。初始 URL 使用 labelForm/objectForm，运行中通过 LABEL_FORM_SWITCH/OBJECT_FORM_SWITCH（scenario → label，载荷 `{ form: "demo" | "templates" }`）切换；不重建 iframe、不重载对象集合，属性值和选择保留。布局就绪时补发两个选择器的最新值，处理加载期间切换。原 `layouts/demo/templates` 文件保持不变。
+
+`LabelForm` 通过默认作用域插槽传递 label，由 layout 筛选对象并组合 `ObjectForm`。公共样式放在 templates；道路等工作台定制组件及编排放在 `layouts/road` 等对应目录。公共组件不依赖 Demo、路由、请求或工作台 store。
+
+公共对象模板保留选择/取消、重命名，增加可选显隐与确认删除；标注删除文案明确同时删除场景标注。标签层支持本标签对象数量、批量显隐和确认删除所有对象。删除先更新本地集合、关联和激活状态，再沿现有 ANNOTATION_REMOVE 通知宿主，保留其他标签对象及其属性。隐藏当前对象清空对象和标注选择，显示不强制选中；隐藏对象不可激活标注。
+
+新增 Demo 业务消息 ANNOTATION_VISIBILITY（label → scenario，`{ annotationIds, visible }`）；通过既有 messageEvents/onMessage 扩展处理，不改变 SDK 的内置消息。宿主更新对应标注的 visible 并回传 update，原始几何与属性保持。Demo 用标注表格的“可见性”展示显隐结果，隐藏项仍可管理但不可选中；未来 pc-tool 在 road 适配相应绘制器命令。此 visible 为演示运行态，不作为已确认的后端保存字段。
+
+验收：四种组件组合可用，已保存重命名和属性、对象选择不因切换丢失；对象及标签批量显隐覆盖所有关联标注；确认前不删除、取消无变化、删除后收集无残留；quality/view 的公共模板禁止重命名/删除。关联标签、合并对象在 Demo 中未接通，不复制无效按钮；跨帧分组、trackId 编辑/复制、标签批量属性编辑记录为后续 road/属性表单需求，本轮不宣称旧工作台全部能力已经迁移。
+
+属性 iframe 标题旁增加原生选择器，默认“原 demo”，可切换“templates”。现有 demo PropertyForm 文件和默认渲染不改；初始 URL 追加 propertyForm 查询参数，后续通过 PROPERTY_FORM_SWITCH 消息在同一属性 iframe 内切换，保留在途字段消息和两个面板的业务状态。地址区展示可复现当前选择的入口 URL。属性窗口加载完成后补发当前选择，覆盖加载期间切换；无有效任务上下文时不创建 iframe。切换监听在页面离开时清理。
+
+mock 新增第三个全类型调试标签、demo-object-5 与 demo-annotation-5，原两标签四对象保持原值。独立工厂同时提供 schema、初始 values 和宿主标注；涵盖旧 dynamic-form 的 RADIO、MULTI_SELECTION、DROPDOWN、TEXT、NUMBER、DATE、BOOLEAN，并含只读、可空及父值条件字段。所有主类型初始可见，必填初始值合法。数值 0、布尔 false、数组与日期时间不转成字符串。原 demo 的兼容展示将多选 JSON、日期时间设为只读，完整七控件编辑在 templates 模式完成。
+
+PROPERTY_OBJECT_SYNC 可选增加 schema；模板只消费 schema 与值，不读取 mock。提交时标签面板对带 schema 的对象复用旧纯校验器，否则继续原 demo 校验；不增加属性收集器。新模板在 annotation 模式可编辑，quality/view 只读，主题由 layout 从场景主题显式传入。默认值直接写入 mock 对象 form，避免仅显示默认值但收集缺失。
+
+验收：旧/新组件均能加载；新标签七类型可调试；切换组件不丢输入/选择；修改、清空、0/false 和数组按 objectId 回写；提交定位非法对象并显示错误；仅 label 参与标注收集；原 demo 文件无改动。mock 只用于 demo，不发送真实 API。session 仅保留连接与主题，刷新即可获得完整五条初始标注；整页刷新仍重置属性，组件切换保留当前属性。
 
 Demo label-panel 拆为标签对象面板与 property-panel，后者作为 property 身份的独立 iframe 显示在标签面板左侧，使用同一全局任务参数。仅 Demo 布局拆分，其他业务布局不变。标签持有对象属性数据，切换对象或收到 PROPERTY_PANEL_READY 后发送 PROPERTY_OBJECT_SYNC（objectId、attributes、values）；属性面板根据配置绘制并回显，编辑发送 PROPERTY_VALUES_CHANGE（objectId、values），标签按对象 ID 合并，不能按当前选中对象盲写。无对象时发送空选择并清空表单。消息经场景中继，场景不缓存业务 state。
 

@@ -344,6 +344,7 @@
                 <th>Id</th>
                 <th>Type</th>
                 <th>Name</th>
+                <th>可见性</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -365,7 +366,16 @@
       <section class="sd-platform-workspace" aria-label="平台面板与开发约定">
         <div class="sd-platform-panels">
           <section id="property-section" class="sd-platform">
-            <div class="sd-controls"><h2>属性 iframe</h2></div>
+            <div class="sd-controls sd-toolbar">
+              <h2>属性 iframe</h2>
+              <label
+                >表单组件
+                <select id="property-form">
+                  <option value="demo">原 demo</option>
+                  <option value="templates">templates</option>
+                </select>
+              </label>
+            </div>
             <output
               id="property-url"
               class="sd-frame-url"
@@ -374,8 +384,22 @@
             <div id="property-platform"></div>
           </section>
           <section class="sd-platform">
-            <div class="sd-controls">
+            <div class="sd-controls sd-toolbar">
               <h2>平台 iframe</h2>
+              <label
+                >标签组件
+                <select id="label-form">
+                  <option value="demo">原 demo</option>
+                  <option value="templates">templates</option>
+                </select>
+              </label>
+              <label
+                >对象组件
+                <select id="object-form">
+                  <option value="demo">原 demo</option>
+                  <option value="templates">templates</option>
+                </select>
+              </label>
             </div>
             <output
               id="label-url"
@@ -487,11 +511,24 @@
    PROPERTY_PANEL_READY：property → label
      属性面板就绪，请求当前对象快照。
    PROPERTY_OBJECT_SYNC：label → property
-     { objectId, attributes, values, showErrors }。
+     { objectId, attributes, schema?, values, showErrors }。
    PROPERTY_VALUES_CHANGE：property → label
      { objectId, values }，按对象 ID 合并属性变化。
+   PROPERTY_FORM_SWITCH：scenario → property
+     { propertyForm: "demo" | "templates" }，在当前窗口内切换表单。
+   LABEL_FORM_SWITCH / OBJECT_FORM_SWITCH：scenario → label
+     { form: "demo" | "templates" }，标签与对象组件分别切换，业务状态保留。
+   ANNOTATION_VISIBILITY：label → scenario
+     { annotationIds, visible }，宿主更新关联标注显隐并回传 update。
    OPEN_QUALITY_VIEW：qc-history → scenario
-     { qcId, annotationId }，打开历史意见查看；无标注 ID 时不跳帧。
+     { qcId, annotationId, qcForm? }，打开历史意见查看；无标注 ID 时不跳帧。
+   OPEN_QUALITY_CREATE：label → scenario
+     { scope: "OBJECT", objectId, objectName, labelId, labelName, annotationIds }。
+     打开公共质检表单，评论目标固定为被点击对象，不改变当前选择。
+   QC_FORM_SWITCH：scenario → qc / qc-history
+     { form: "demo" | "templates" }，只切换组件，布局保留草稿和目标。
+   QUALITY_PANEL_READY：qc / qc-history → scenario
+     布局注册消息后通知宿主补发当前组件选择，避免冷加载期间切换丢失。
 
    【自定义业务消息示例：无 SDK 内置状态处理】
    PLATFORM_STATE_SYNC：platform → scenario 或其他 platform
@@ -505,6 +542,14 @@
       </section>
     </main>
     <dialog id="quality-dialog" class="sd-quality-dialog">
+      <header class="sd-code-toolbar">
+        <strong id="quality-title">质检意见</strong>
+        <label for="quality-form">组件</label>
+        <select id="quality-form">
+          <option value="demo">原 Demo</option>
+          <option value="templates">公共 templates</option>
+        </select>
+      </header>
       <output
         id="quality-url"
         class="sd-frame-url"
@@ -545,6 +590,8 @@
       // 源码引入：Vite 负责解析依赖中的 TypeScript 和 @ 别名。
       import { ScenarioMessageClient } from "./messages/scenario.js";
       import { parseScenarioParams } from "./utils.ts";
+      import { createFormDebugAnnotation } from "./layouts/demo/formDebugMock.ts";
+      import { parseQualityObjectTarget } from "./layouts/demo/qualityContext.ts";
       // 发布版 ES 替代写法（不要与源码 import 同时使用）：
       // import { ScenarioMessageClient } from "/sdk/scenario-client.es.js";
       // 发布版 IIFE 替代写法（先用普通 script 加载 SDK）：
@@ -579,6 +626,7 @@
           annotationName: "示例标注4",
           annotation: { frameId: 4 },
         },
+        createFormDebugAnnotation(),
       ];
       let activeId = null;
       let baseUrl = null;
@@ -707,9 +755,10 @@
       }
 
       let qualityFrame = null;
+      let qualityPanelType = "qc";
       const qualityDialog = document.getElementById("quality-dialog");
-      /** 通过 createIframe 创建独立质检弹窗面板。 */
-      function openQualityPanel(type, qcId) {
+      /** 沿用现有弹窗；每次打开重新设置目标，避免对象信息残留到样本意见。 */
+      function openQualityPanel(type, qcId, target, formMode) {
         if (!baseUrl) {
           report("请先填写全局任务和样本参数");
           return;
@@ -727,6 +776,21 @@
         );
         url.searchParams.set("layoutId", type);
         url.searchParams.set("mode", type === "qc" ? "quality" : "view");
+        qualityPanelType = type;
+        const selector = document.getElementById("quality-form");
+        if (formMode === "demo" || formMode === "templates")
+          selector.value = formMode;
+        url.searchParams.set("qcForm", selector.value);
+        // 对象快照仅存在本次弹窗 URL，不写入场景的全局参数或缓存。
+        url.searchParams.delete("qualityTarget");
+        if (target)
+          url.searchParams.set("qualityTarget", JSON.stringify(target));
+        document.getElementById("quality-title").textContent =
+          type === "qc-history"
+            ? "质检历史"
+            : qcId
+              ? "查看质检意见"
+              : "质检意见";
         document.getElementById("qc-collect").hidden =
           type !== "qc" || Boolean(qcId);
         // 仅质检表单保留内部代码示例，质检历史只展示业务面板。
@@ -745,6 +809,16 @@
         });
         bindFrameReady(qualityFrame, type);
         if (!qualityDialog.open) qualityDialog.showModal();
+      }
+
+      /** 切换组件而非重建 iframe，让布局继续持有正文、性质及对象目标。 */
+      function handleQualityFormChange() {
+        if (!qualityFrame) return;
+        const form = document.getElementById("quality-form").value;
+        client.post("QC_FORM_SWITCH", { form }, { target: qualityPanelType });
+        const url = new URL(qualityFrame.src);
+        url.searchParams.set("qcForm", form);
+        document.getElementById("quality-url").textContent = url.href;
       }
       /** 关闭质检弹窗并立即销毁对应 iframe。 */
       function handleQualityClose() {
@@ -859,6 +933,7 @@
           (item) => item.annotationId === editingId,
         );
         const annotation = {
+          ...existing,
           ...values,
           annotation: existing?.annotation ?? {},
         };
@@ -881,7 +956,7 @@
       /** 单选更新场景状态，并通知平台定位标注所属对象。 */
       function handleAnnotationSelect(id) {
         const annotation = annotations.find((item) => item.annotationId === id);
-        if (!annotation) return;
+        if (!annotation || annotation.visible === false) return;
         activeId = id;
         client.syncAnnotations({ action: "active", annotation, annotations });
         render();
@@ -905,7 +980,7 @@
         report("删除标注");
       }
 
-      /** iframe 完成初始化后再补发上下文和完整标注，避免消息早于平台监听器发送。 */
+      /** iframe load 只更新地址与加载提示；业务快照等待标签布局显式就绪。 */
       function bindFrameReady(frame, type) {
         // 读取创建后的 src，包含 SDK 自动补齐的主题和语言等参数。
         const addressId =
@@ -916,6 +991,10 @@
         frame.addEventListener("load", () => {
           document.getElementById(addressId).textContent = frame.src;
           report(`${type} 页面已加载`);
+          // 覆盖属性窗口尚未加载完成时发生的选择变化。
+          if (type === "property") handlePropertyFormChange();
+          // 质检地址展示也使用最新选择；实际组件仍由布局就绪后补发保证同步。
+          if (type === "qc" || type === "qc-history") handleQualityFormChange();
         });
       }
 
@@ -933,6 +1012,21 @@
             "layoutId",
             type === "property" ? "property-panel" : "label-panel",
           );
+          if (type === "property") {
+            url.searchParams.set(
+              "propertyForm",
+              document.getElementById("property-form").value,
+            );
+          } else {
+            url.searchParams.set(
+              "labelForm",
+              document.getElementById("label-form").value,
+            );
+            url.searchParams.set(
+              "objectForm",
+              document.getElementById("object-form").value,
+            );
+          }
           frame = client.createIframe(url.href, {
             type,
             container: document.getElementById(
@@ -948,6 +1042,61 @@
         report(`打开 ${type} 面板`);
       }
 
+      /** 在同一属性窗口内换组件，保留消息接收者及当前对象的编辑状态。 */
+      function handlePropertyFormChange() {
+        const frame = frames.get("property");
+        if (!frame) return;
+        const propertyForm = document.getElementById("property-form").value;
+        client.post(
+          "PROPERTY_FORM_SWITCH",
+          { propertyForm },
+          { target: "property" },
+        );
+        // 展示可独立打开的当前组件入口；不赋值 frame.src，避免触发整页导航。
+        const url = new URL(frame.src);
+        url.searchParams.set("propertyForm", propertyForm);
+        document.getElementById("property-url").textContent = url.href;
+      }
+
+      /** 只切换展示组件，始终复用已登记的标签 iframe 和业务状态。 */
+      function handleLabelFormsChange() {
+        const frame = frames.get("label");
+        if (!frame) return;
+        const url = new URL(frame.src);
+        for (const [id, param, type] of [
+          ["label-form", "labelForm", "LABEL_FORM_SWITCH"],
+          ["object-form", "objectForm", "OBJECT_FORM_SWITCH"],
+        ]) {
+          const form = document.getElementById(id).value;
+          client.post(type, { form }, { target: "label" });
+          url.searchParams.set(param, form);
+        }
+        document.getElementById("label-url").textContent = url.href;
+      }
+
+      /** Demo 用可见状态模拟绘制器显隐，不从标注数据集合删除隐藏项。 */
+      function handlePlatformAnnotationsVisibility(payload) {
+        if (
+          !Array.isArray(payload?.annotationIds) ||
+          typeof payload.visible !== "boolean"
+        )
+          return;
+        const ids = new Set(payload.annotationIds.map(String));
+        annotations = annotations.map((item) =>
+          ids.has(item.annotationId)
+            ? { ...item, visible: payload.visible }
+            : item,
+        );
+        if (!payload.visible && ids.has(activeId)) activeId = null;
+        for (const annotation of annotations.filter((item) =>
+          ids.has(item.annotationId),
+        )) {
+          client.syncAnnotations({ action: "update", annotation });
+        }
+        render();
+        report(payload.visible ? "显示关联标注" : "隐藏关联标注");
+      }
+
       /** 响应平台激活通知；Demo 以列表定位代替场景跳帧，不重复回发 active。 */
       function handlePlatformAnnotationActive(annotationId) {
         // 平台取消对象或标注激活时，场景也必须清空旧选择，且不回发消息。
@@ -958,7 +1107,12 @@
           return;
         }
         const id = String(annotationId);
-        if (!annotations.some((item) => item.annotationId === id)) return;
+        if (
+          !annotations.some(
+            (item) => item.annotationId === id && item.visible !== false,
+          )
+        )
+          return;
         activeId = id;
         render();
         document
@@ -975,20 +1129,54 @@
 
       /** 接收可信平台自定义业务消息；内置删除/激活已由专属回调处理。 */
       function handlePlatformMessage(message) {
+        if (
+          message.type === "QUALITY_PANEL_READY" &&
+          message.source === qualityPanelType
+        ) {
+          handleQualityFormChange();
+          return;
+        }
         // 异步布局完成初始化后才可接收快照，始终读取场景当前标注。
         if (
           message.source === "label" &&
           message.type === "LABEL_PANEL_READY"
         ) {
           client.syncAnnotations({ action: "sync", annotations });
+          handleLabelFormsChange();
           report("标签面板已就绪，已同步最新标注");
+          return;
+        }
+        if (
+          message.source === "label" &&
+          message.type === "ANNOTATION_VISIBILITY"
+        ) {
+          handlePlatformAnnotationsVisibility(message.payload);
+          return;
+        }
+        if (
+          message.source === "label" &&
+          message.type === "OPEN_QUALITY_CREATE"
+        ) {
+          // 仅质检模式接受对象入口；解析失败不打开样本级表单兜底。
+          if (client.params.mode !== "quality") return;
+          const target = parseQualityObjectTarget(message.payload);
+          if (!target) {
+            report("对象质检目标无效，请重新选择对象");
+            return;
+          }
+          openQualityPanel("qc", undefined, target, "templates");
           return;
         }
         if (message.type === "OPEN_QUALITY_VIEW" && message.payload?.qcId) {
           // 样本级历史无标注目标，只清空激活，不触发帧定位。
           if (!message.payload.annotationId)
             handlePlatformAnnotationActive(null);
-          openQualityPanel("qc", message.payload.qcId);
+          openQualityPanel(
+            "qc",
+            message.payload.qcId,
+            undefined,
+            message.payload.qcForm,
+          );
           return;
         }
         if (message.type === "PLATFORM_STATE_SYNC") {
@@ -1169,6 +1357,7 @@
           radio.type = "radio";
           radio.name = "annotation-selection";
           radio.checked = item.annotationId === activeId;
+          radio.disabled = item.visible === false;
           radio.setAttribute("aria-label", `选中 ${item.annotationName}`);
           radio.addEventListener("change", () =>
             handleAnnotationSelect(item.annotationId),
@@ -1176,6 +1365,8 @@
           row.insertCell().append(radio);
           for (const field of fields)
             row.insertCell().textContent = item[field];
+          row.insertCell().textContent =
+            item.visible === false ? "已隐藏" : "可见";
           row.insertCell().append(
             actionButton("编辑", () => handleAnnotationEdit(item)),
             actionButton("删除", () =>
@@ -1236,6 +1427,20 @@
         .addEventListener("input", handleConnectionChange);
       restoreSession();
       refreshPlatform();
+      // 宿主存活期间响应质检组件切换，pagehide 使用同一函数解除监听。
+      document
+        .getElementById("quality-form")
+        .addEventListener("change", handleQualityFormChange);
+      // 页面存活期间响应组件选择，pagehide 时移除同一个回调。
+      document
+        .getElementById("property-form")
+        .addEventListener("change", handlePropertyFormChange);
+      // 选择器只在宿主存活期间监听，卸载时使用同一函数解除。
+      for (const id of ["label-form", "object-form"]) {
+        document
+          .getElementById(id)
+          .addEventListener("change", handleLabelFormsChange);
+      }
       // invalid 不冒泡，使用捕获监听确保折叠表单中的必填项可以显示。
       document
         .getElementById("connection")
@@ -1243,6 +1448,17 @@
       /** 离开页面前保存客户端最新状态，无需为缓存额外订阅平台事件。 */
       function handlePageHide() {
         clearTimeout(refreshTimer);
+        document
+          .getElementById("quality-form")
+          .removeEventListener("change", handleQualityFormChange);
+        for (const id of ["label-form", "object-form"]) {
+          document
+            .getElementById(id)
+            .removeEventListener("change", handleLabelFormsChange);
+        }
+        document
+          .getElementById("property-form")
+          .removeEventListener("change", handlePropertyFormChange);
         persistSession();
         client.destroy();
       }

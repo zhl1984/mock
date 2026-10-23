@@ -122,7 +122,8 @@ function getPanelPlatformType(state: ScenarioPanelState): ScenarioPlatformType {
 
 <style scoped lang="less">
 .scenario-iframe-page {
-  width: 100vw;
+  /* 使用可用宽度，避免内容纵向滚动后 100vw 额外包含滚动条宽度。 */
+  width: 100%;
   height: 100vh;
   display: flex;
   flex-direction: column;

@@ -1,3 +1,5 @@
+import type { DynamicFormField } from "@/dynamic-form/types";
+
 /** Demo 动态属性展示模型，独立于新版工作台 API 的传输结构。 */
 export interface DemoLabelAttribute {
   attributeId: number;
@@ -31,4 +33,6 @@ export interface DemoLabel {
   labelId: number;
   labelName: string;
   attributes: DemoLabelAttribute[];
+  /** 全类型调试沿用旧动态表单契约；未提供时仍使用原 demo 属性控件。 */
+  schema?: DynamicFormField[];
 }
