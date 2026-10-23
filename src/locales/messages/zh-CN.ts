@@ -1282,6 +1282,7 @@ export default {
       notFound: "页面未找到",
       projectDetail: "项目详情",
       projectTask: "项目任务",
+      taskManagementProjectTask: "项目任务",
       projectSaltRecord: "SALT 自主学习记录",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
@@ -2224,6 +2225,47 @@ export default {
     },
     feedback: {
       enterUnavailable: "{name} 暂未配置项目入口",
+    },
+    projectTask: {
+      searchPlaceholder: "搜索任务名称",
+      emptyProject: "未找到项目任务数据",
+      statistics: {
+        task: "任务统计",
+        taskTotal: "任务总数",
+        data: "数据总量",
+        items: "条",
+        completed: "已完成",
+        unfinished: "未完成",
+        annotating: "标注中",
+        reviewing: "审核中",
+        daily: "日产量",
+      },
+      type: {
+        annotation: "标注任务",
+        review: "审核任务",
+      },
+      status: {
+        pending: "待开始",
+        inProgress: "进行中",
+        completed: "已完成",
+      },
+      table: {
+        title: "任务列表",
+        name: "任务名称",
+        type: "类型",
+        status: "状态",
+        sampleCount: "样本总数",
+        submittedCount: "已提交",
+        actions: "操作",
+      },
+      actions: {
+        annotation: "标注",
+        review: "审核",
+        claim: "待领取",
+      },
+      feedback: {
+        actionUnavailable: "{name} 暂未接入任务处理页面",
+      },
     },
   },
   workbench: {
