@@ -521,7 +521,14 @@
    ANNOTATION_VISIBILITY：label → scenario
      { annotationIds, visible }，宿主更新关联标注显隐并回传 update。
    OPEN_QUALITY_VIEW：qc-history → scenario
-     { qcId, annotationId }，打开历史意见查看；无标注 ID 时不跳帧。
+     { qcId, annotationId, qcForm? }，打开历史意见查看；无标注 ID 时不跳帧。
+   OPEN_QUALITY_CREATE：label → scenario
+     { scope: "OBJECT", objectId, objectName, labelId, labelName, annotationIds }。
+     打开公共质检表单，评论目标固定为被点击对象，不改变当前选择。
+   QC_FORM_SWITCH：scenario → qc / qc-history
+     { form: "demo" | "templates" }，只切换组件，布局保留草稿和目标。
+   QUALITY_PANEL_READY：qc / qc-history → scenario
+     布局注册消息后通知宿主补发当前组件选择，避免冷加载期间切换丢失。
 
    【自定义业务消息示例：无 SDK 内置状态处理】
    PLATFORM_STATE_SYNC：platform → scenario 或其他 platform
@@ -535,6 +542,14 @@
       </section>
     </main>
     <dialog id="quality-dialog" class="sd-quality-dialog">
+      <header class="sd-code-toolbar">
+        <strong id="quality-title">质检意见</strong>
+        <label for="quality-form">组件</label>
+        <select id="quality-form">
+          <option value="demo">原 Demo</option>
+          <option value="templates">公共 templates</option>
+        </select>
+      </header>
       <output
         id="quality-url"
         class="sd-frame-url"
@@ -575,6 +590,7 @@
       import { ScenarioMessageClient } from "./messages/scenario.js";
       import { parseScenarioParams } from "./utils.ts";
       import { createFormDebugAnnotation } from "./layouts/demo/formDebugMock.ts";
+      import { parseQualityObjectTarget } from "./layouts/demo/qualityContext.ts";
       // 发布版 ES 替代写法（不要与源码 import 同时使用）：
       // import { ScenarioMessageClient } from "/sdk/scenario-client.es.js";
       // 发布版 IIFE 替代写法（先用普通 script 加载 SDK）：
@@ -738,9 +754,10 @@
       }
 
       let qualityFrame = null;
+      let qualityPanelType = "qc";
       const qualityDialog = document.getElementById("quality-dialog");
-      /** 通过 createIframe 创建独立质检弹窗面板。 */
-      function openQualityPanel(type, qcId) {
+      /** 沿用现有弹窗；每次打开重新设置目标，避免对象信息残留到样本意见。 */
+      function openQualityPanel(type, qcId, target, formMode) {
         if (!baseUrl) {
           report("请先填写全局任务和样本参数");
           return;
@@ -758,6 +775,21 @@
         );
         url.searchParams.set("layoutId", type);
         url.searchParams.set("mode", type === "qc" ? "quality" : "view");
+        qualityPanelType = type;
+        const selector = document.getElementById("quality-form");
+        if (formMode === "demo" || formMode === "templates")
+          selector.value = formMode;
+        url.searchParams.set("qcForm", selector.value);
+        // 对象快照仅存在本次弹窗 URL，不写入场景的全局参数或缓存。
+        url.searchParams.delete("qualityTarget");
+        if (target)
+          url.searchParams.set("qualityTarget", JSON.stringify(target));
+        document.getElementById("quality-title").textContent =
+          type === "qc-history"
+            ? "质检历史"
+            : qcId
+              ? "查看质检意见"
+              : "质检意见";
         document.getElementById("qc-collect").hidden =
           type !== "qc" || Boolean(qcId);
         // 仅质检表单保留内部代码示例，质检历史只展示业务面板。
@@ -776,6 +808,16 @@
         });
         bindFrameReady(qualityFrame, type);
         if (!qualityDialog.open) qualityDialog.showModal();
+      }
+
+      /** 切换组件而非重建 iframe，让布局继续持有正文、性质及对象目标。 */
+      function handleQualityFormChange() {
+        if (!qualityFrame) return;
+        const form = document.getElementById("quality-form").value;
+        client.post("QC_FORM_SWITCH", { form }, { target: qualityPanelType });
+        const url = new URL(qualityFrame.src);
+        url.searchParams.set("qcForm", form);
+        document.getElementById("quality-url").textContent = url.href;
       }
       /** 关闭质检弹窗并立即销毁对应 iframe。 */
       function handleQualityClose() {
@@ -950,6 +992,8 @@
           report(`${type} 页面已加载`);
           // 覆盖属性窗口尚未加载完成时发生的选择变化。
           if (type === "property") handlePropertyFormChange();
+          // 质检地址展示也使用最新选择；实际组件仍由布局就绪后补发保证同步。
+          if (type === "qc" || type === "qc-history") handleQualityFormChange();
         });
       }
 
@@ -1084,6 +1128,13 @@
 
       /** 接收可信平台自定义业务消息；内置删除/激活已由专属回调处理。 */
       function handlePlatformMessage(message) {
+        if (
+          message.type === "QUALITY_PANEL_READY" &&
+          message.source === qualityPanelType
+        ) {
+          handleQualityFormChange();
+          return;
+        }
         // 异步布局完成初始化后才可接收快照，始终读取场景当前标注。
         if (
           message.source === "label" &&
@@ -1101,11 +1152,30 @@
           handlePlatformAnnotationsVisibility(message.payload);
           return;
         }
+        if (
+          message.source === "label" &&
+          message.type === "OPEN_QUALITY_CREATE"
+        ) {
+          // 仅质检模式接受对象入口；解析失败不打开样本级表单兜底。
+          if (client.params.mode !== "quality") return;
+          const target = parseQualityObjectTarget(message.payload);
+          if (!target) {
+            report("对象质检目标无效，请重新选择对象");
+            return;
+          }
+          openQualityPanel("qc", undefined, target, "templates");
+          return;
+        }
         if (message.type === "OPEN_QUALITY_VIEW" && message.payload?.qcId) {
           // 样本级历史无标注目标，只清空激活，不触发帧定位。
           if (!message.payload.annotationId)
             handlePlatformAnnotationActive(null);
-          openQualityPanel("qc", message.payload.qcId);
+          openQualityPanel(
+            "qc",
+            message.payload.qcId,
+            undefined,
+            message.payload.qcForm,
+          );
           return;
         }
         if (message.type === "PLATFORM_STATE_SYNC") {
@@ -1356,6 +1426,10 @@
         .addEventListener("input", handleConnectionChange);
       restoreSession();
       refreshPlatform();
+      // 宿主存活期间响应质检组件切换，pagehide 使用同一函数解除监听。
+      document
+        .getElementById("quality-form")
+        .addEventListener("change", handleQualityFormChange);
       // 页面存活期间响应组件选择，pagehide 时移除同一个回调。
       document
         .getElementById("property-form")
@@ -1373,6 +1447,9 @@
       /** 离开页面前保存客户端最新状态，无需为缓存额外订阅平台事件。 */
       function handlePageHide() {
         clearTimeout(refreshTimer);
+        document
+          .getElementById("quality-form")
+          .removeEventListener("change", handleQualityFormChange);
         for (const id of ["label-form", "object-form"]) {
           document
             .getElementById(id)

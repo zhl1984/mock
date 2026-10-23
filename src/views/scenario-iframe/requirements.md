@@ -1,5 +1,15 @@
 # 场景标注 iframe 需求
 
+## 第二阶段公共质检（2026-10-22）
+
+详细设计与验收见[第二阶段开发计划](../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)及[公共模板需求](./templates/requirements.md)。旧 quality-comment 仅参考正文、意见性质和历史卡片内容；公共 QcForm/QcHistory 接入当前 Demo 质检弹窗与历史。公共 ObjectForm 对象行新增质检按钮，布局读取被点击对象的信息，通过现有通信方式通知宿主打开弹窗，并在 quality-submit 回执中携带目标。
+
+保留 `layouts/demo/templates` 原组件与旧 quality-comment；ScenarioDemo.html、Demo 面板编排及 mock 接入公共模板。数据托管、收集回执、弹窗销毁和历史查看沿用现有逻辑，Demo 仍只收集输出，不接真实保存接口。对象质检入口独立于改名/删除的 disabled 控制；单标注/多标注策略继续暂缓。
+
+弹窗标题旁选择原 Demo / 公共 templates；`QC_FORM_SWITCH` 只切换展示，不重建 iframe。对象入口经 `quality-create → OPEN_QUALITY_CREATE` 打开公共表单，目标快照通过 `qualityTarget` 初始化参数传入；校验无效目标时拒绝收集，不能降级为样本意见。公共分支 `quality-submit` 返回 `{ content, severity, target }`；对象目标包含 objectId、objectName、labelId、labelName、annotationIds，任务/样本仍由宿主上下文提供。`qcForm` 控制模板版本，历史查看继续使用 mode=view 和 qcId。
+
+质检布局完成注册后发出 `QUALITY_PANEL_READY`，宿主补发最新模板选择，覆盖 iframe 冷加载期间发生的切换。该事件仅同步展示选择，目标仍由 URL 初始化；不改 SDK 握手协议。根容器使用父级可用宽度，避免纵向滚动产生额外横向溢出。
+
 ### API 分层与全量入口
 
 所有请求定义在 `src/api/scenario-iframe.ts`，包含明确的参数、响应类型和业务码处理；页面 `api.ts` 只聚合并导出 `scenarioIframeApi` 及协议类型，不恢复旧接口。HTTP 请求由 API 层统一处理鉴权、Cookie 和异常；业务码成功后才读取业务数据，必需数据和列表结构按接口契约校验。

@@ -1,6 +1,28 @@
 import labelTemplate from "./label-template";
 export default {
   labelTemplate,
+  scenarioQuality: {
+    qualityAction: "质检",
+    targetUnavailable: "质检目标未就绪，请重新打开质检弹窗。",
+    title: "质检意见",
+    hint: "内容去除首尾空格后不能为空，最长 {max} 字符。",
+    severity: "意见性质",
+    mustFix: "必须修改",
+    suggestion: "建议修改",
+    sampleTarget: "样本",
+    objectTarget: "对象",
+    samplePlaceholder: "请输入当前样本的质检意见",
+    objectPlaceholder: "请输入当前对象的质检意见",
+    noHistory: "当前没有质检历史记录",
+    viewHistory: "查看质检记录",
+    reviewer: "质检员",
+    objectDeleted: "关联对象已不存在",
+    validation: {
+      required: "请输入质检意见",
+      maxLength: "质检意见不能超过 {max} 字符",
+      severity: "请选择有效的意见性质",
+    },
+  },
   scenarioTemplates: {
     objectCount: "{count} 个对象",
     noObjects: "当前暂无对象，可以通过标注来创建对象",

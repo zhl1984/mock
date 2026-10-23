@@ -34,6 +34,17 @@
           {{ item.label }}
         </button>
         <span class="sof-actions" @click.stop>
+          <!-- 质检入口独立于编辑禁用态，目标始终取被点击对象。 -->
+          <a-button
+            v-if="qualityCommentEnabled"
+            type="text"
+            size="small"
+            :title="$t('scenarioQuality.qualityAction')"
+            :aria-label="$t('scenarioQuality.qualityAction')"
+            @click="handleQualityComment(item.id)"
+          >
+            <CommentOutlined />
+          </a-button>
           <!-- 编辑草稿只存在当前模板，不修改父级对象或属性 values。 -->
           <template v-if="editingId === item.id">
             <a-button
@@ -166,6 +177,7 @@ import { ref, watch } from "vue";
 import {
   CheckOutlined,
   CloseOutlined,
+  CommentOutlined,
   DeleteOutlined,
   EditOutlined,
   EyeInvisibleOutlined,
@@ -184,6 +196,8 @@ const props = withDefaults(
     annotationId?: string | number | null;
     /** 工作台接通显隐消息后启用，默认避免出现无响应的操作按钮。 */
     visibilityEnabled?: boolean;
+    /** 布局接通对象质检后显式启用，与标注编辑权限分开。 */
+    qualityCommentEnabled?: boolean;
     /** 只读禁止修改业务数据，选择与临时显隐仍然可用。 */
     disabled?: boolean;
   }>(),
@@ -192,11 +206,14 @@ const props = withDefaults(
     active: null,
     annotationId: null,
     visibilityEnabled: false,
+    qualityCommentEnabled: false,
     disabled: false,
   },
 );
 
 const emit = defineEmits<{
+  /** 仅通知对象身份，目标快照和弹窗由布局负责。 */
+  (event: "quality-comment", value: { objectId: string | number }): void;
   /** 兼容旧布局：重命名与对象删除均回传当前标签下完整对象列表。 */
   (event: "list-change", value: ScenarioLabelPanelObject[]): void;
   /** 模板不隐式选择其他对象，空值让父级同步清空属性上下文。 */
@@ -227,6 +244,16 @@ const emit = defineEmits<{
 const editingId = ref<string | number | null>(null);
 const editingName = ref("");
 const renameInvalid = ref(false);
+
+/** 不切换当前选择，只发送仍存在的被点击对象。 */
+function handleQualityComment(objectId: string | number) {
+  if (
+    !props.qualityCommentEnabled ||
+    !props.items.some((item) => item.id === objectId)
+  )
+    return;
+  emit("quality-comment", { objectId });
+}
 
 /** 当前对象展示状态只从父级模型派生，不另存显隐或激活状态。 */
 function getObjectClasses(item: ScenarioLabelPanelObject) {

@@ -27,7 +27,20 @@
 - `disabled` 表示整体只读，优先于字段 readOnly；`theme` 显式传入 light/dark。模板自身不读路由或主题 store。
 - 旧渲染器仍按直接父值判断显示、校验全部 schema，且空日期的控件显示不代表已填业务值。本次保持这些旧行为，最终联动和校验规则在后续子阶段确认。
 
-## 状态、接口与验收
+## 第二阶段公共质检
+
+详细方案见[第二阶段开发计划](../../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)。公共模板接入当前 Demo 质检弹窗，正式后端保存仍不在本次范围内。
+
+- 公共 QcForm 参考旧 quality-comment 的内容：质检意见标题及说明、正文、必须修改/建议修改、字数和错误反馈。正文 trim 后必填，最长 1000 字符，默认必须修改。样本级与对象级共用表单，目标由父级提供并只读展示，不手工输入 annotationId。操作使用现有宿主收集按钮，不重复增加保存流程。
+- 对象级入口位于公共 ObjectForm 的操作区，发出被点击对象的身份；Demo layout 读取对象信息，通过现有消息链通知宿主打开公共质检弹窗。按钮不影响对象选择，开关独立于编辑 disabled，quality 模式允许评论，view 模式不允许新增。
+- QcHistory 展示时间、质检员、目标、性质和正文，支持空列表及明确的对象已删除提示；由布局沿用现有标注激活/历史查看事件，不虚构人员或时间，不用对象 ID 代替标注 ID。
+- 草稿和目标由 QcPanel 持有，沿用 quality-submit 与 status/message/data 回执；公共分支补充正文、性质、目标级别和对象信息，校验失败保留输入。查看模式不参与收集，切换选中对象不改变已打开的评论目标。模板不调 API、不读路由、不发送 iframe 消息。
+- 保留 `layouts/demo/templates` 原组件和旧 quality-comment；允许修改 Demo 宿主、面板编排及 mock，在当前弹窗与历史中切换公共/原 Demo 效果。Demo 仍只收集打印，不接真实保存、不另建验收宿主。
+- 验收覆盖正文边界、性质、对象入口到收集目标一致、多标注对象只形成一条对象意见、样本入口无对象残留、只读不收集、历史展示与现有定位/查看、主题和原对象操作回归。
+
+组件契约：QcForm 接收 `form: { content, severity }`、只读 `target`、`viewOnly`、`validationRequested`，发出 `update:form`；缺少目标显示未就绪空态。QcHistory 接收 `items`，发出 `select` 完整记录。ObjectForm 使用默认关闭的 `qualityCommentEnabled` 和 `quality-comment: { objectId }`；父级传入 disabled 不会屏蔽独立启用的质检按钮。
+
+## 属性表单状态、接口与验收
 
 父级持有唯一业务 values；模板本地快照只用于连续输入。切换对象/取消选择后清理旧校验状态。无网络请求、无后端持久化，不将 demo schema 当作后端 config 的正式解析规则。
 

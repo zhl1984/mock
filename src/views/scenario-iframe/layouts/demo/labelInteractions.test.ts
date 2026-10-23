@@ -96,6 +96,7 @@ async function mountPanel() {
   const activated = vi.fn();
   const removed = vi.fn();
   const visibility = vi.fn();
+  const qualityCreate = vi.fn();
   const host = document.createElement("div");
   document.body.append(host);
   const app = createApp(LabelPanel, {
@@ -114,6 +115,7 @@ async function mountPanel() {
     onAnnotationActivate: activated,
     onAnnotationRemove: removed,
     onAnnotationVisibility: visibility,
+    onQualityCreate: qualityCreate,
   });
   app.use(Antd);
   app.use(i18n);
@@ -156,7 +158,16 @@ async function mountPanel() {
   sync({ action: "sync", annotations: createAnnotations() });
   await settle();
   activated.mockClear();
-  return { host, send, sync, collect, activated, removed, visibility };
+  return {
+    host,
+    send,
+    sync,
+    collect,
+    activated,
+    removed,
+    visibility,
+    qualityCreate,
+  };
 }
 
 beforeEach(() => {
@@ -182,6 +193,35 @@ afterEach(() => {
 });
 
 describe("Demo 标签与对象模板交互", () => {
+  it("质检模式点击非激活对象只打开该对象意见，编辑仍禁用且选择不变", async () => {
+    route.query.mode = "quality";
+    const panel = await mountPanel();
+    const before = await panel.collect();
+    expect(before.objectId).toBe("demo-object-1");
+    const row = objectRow(panel.host, "demo-annotation-2");
+    expect(action(row, "重命名").disabled).toBe(true);
+    expect(action(row, "删除对象").disabled).toBe(true);
+    action(row, "质检").click();
+    await settle();
+    expect(panel.qualityCreate).toHaveBeenCalledExactlyOnceWith({
+      scope: "OBJECT",
+      objectId: "demo-object-2",
+      objectName: "对象2",
+      labelId: 1,
+      labelName: "示例标签一",
+      annotationIds: ["demo-annotation-2"],
+    });
+    expect(await panel.collect()).toEqual(before);
+    expect(panel.activated).not.toHaveBeenCalled();
+  });
+
+  it.each(["annotation", "view"])("%s 模式不提供对象质检入口", async (mode) => {
+    route.query.mode = mode;
+    const panel = await mountPanel();
+    expect(panel.host.querySelector('[title="质检"]')).toBeNull();
+    expect(panel.qualityCreate).not.toHaveBeenCalled();
+  });
+
   it("标签和对象四种组件组合独立切换，保留属性、重命名、选择与对象顺序", async () => {
     const panel = await mountPanel();
     const row = objectRow(panel.host);

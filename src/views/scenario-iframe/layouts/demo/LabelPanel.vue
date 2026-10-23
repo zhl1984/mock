@@ -23,6 +23,7 @@
             @annotation-delete="handleAnnotationDelete"
             @visibility-change="handleObjectVisibilityChange"
             @delete="handleObjectDelete"
+            @quality-comment="handleQualityComment"
           />
         </template>
       </component>
@@ -40,6 +41,9 @@ import {
   watch,
 } from "vue";
 import { useRoute } from "vue-router";
+import { message } from "ant-design-vue";
+import { i18n } from "@/locales";
+import type { QualityTarget } from "../../templates/qualityComment";
 import { validateDemoValues } from "./propertyValidation";
 import { validateSchemaValues } from "@/views/scenario-iframe/templates/propertyForm";
 import type { DynamicFormField } from "@/dynamic-form/types";
@@ -74,6 +78,10 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+  (
+    event: "quality-create",
+    target: Extract<QualityTarget, { scope: "OBJECT" }>,
+  ): void;
   (event: "label-ready"): void;
   (
     event: "property-sync",
@@ -159,9 +167,33 @@ const labelTemplateProps = computed(() =>
 );
 const objectTemplateProps = computed(() =>
   objectFormMode.value === "templates"
-    ? { visibilityEnabled: true, disabled: readOnly.value }
+    ? {
+        visibilityEnabled: true,
+        disabled: readOnly.value,
+        qualityCommentEnabled: route.query?.mode === "quality",
+      }
     : {},
 );
+
+/** 对象质检固定点击目标，不修改当前对象和标注的激活状态。 */
+function handleQualityComment({ objectId }: { objectId: string | number }) {
+  if (route.query?.mode !== "quality") return;
+  const object = state.value.objects.find((item) => item.id === objectId);
+  const label = labels.value.find((item) => item.id === object?.labelKey);
+  // 外部更新可能已移除目标，不能把无效对象降级为样本意见。
+  if (!object || !label) {
+    message.warning(i18n.global.t("scenarioQuality.targetUnavailable"));
+    return;
+  }
+  emit("quality-create", {
+    scope: "OBJECT",
+    objectId: object.id,
+    objectName: object.label,
+    labelId: label.id,
+    labelName: label.label,
+    annotationIds: [...object.annotations],
+  });
+}
 
 /** 暂存直接返回快照；提交逐对象校验并定位首个错误，规则留在业务面板。 */
 async function collectAnnotations(request: { purpose: string }) {
