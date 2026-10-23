@@ -521,7 +521,7 @@ export interface ProjectTypeCategory {
 }
 
 /** 标注设计器（项目类型候选）的启用状态；仅启用设计器进入选择候选。 */
-export type AnnotationDesignerStatus = "ENABLED" | "DISABLED";
+export type AnnotationDesignerStatus = "ENABLED" | "DISABLED" | "";
 
 /** /annotation-designers 列表项的后端协议结构；仅声明前端候选使用的字段。 */
 interface AnnotationDesignerDto {
@@ -544,7 +544,7 @@ interface AnnotationDesignerDto {
  *   接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
  */
 export async function getProjectTypeOptionsApi(
-  status: AnnotationDesignerStatus = "ENABLED",
+  status: AnnotationDesignerStatus = "",
 ): Promise<ProjectTypeCategory[]> {
   const response = await http.get<ApiResponse<AnnotationDesignerDto[]>>(
     "/annotation-designers",

@@ -271,7 +271,6 @@ async function loadProjectList() {
       pageNo: pagination.current,
       pageSize: pagination.pageSize,
     });
-    console.log("list", list);
     tableData.value = list.list;
     pagination.total = list.total;
   } catch (error) {

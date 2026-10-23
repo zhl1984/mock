@@ -167,8 +167,10 @@ async function loadPlanDetail(planId: number): Promise<void> {
     // 编辑模式首次加载成功时用调用方下发的初始选择回填；此后沿用当前选择
     // （重试不丢勾选，切换方案由 watch 先清空），并按方案层级重建完整 key 集合，
     // 页面据此按层级校验必选，无需再读方案详情。
-    const initialSelection =
-      !initialSelectionApplied && props.initialQualityUserIds;
+    // 三元而非 `!flag && value`：类型收窄为 Record | undefined，避免 boolean 分支无法按 key 索引。
+    const initialSelection = initialSelectionApplied
+      ? undefined
+      : props.initialQualityUserIds;
     initialSelectionApplied = true;
     const selectionSource = initialSelection ?? reviewerIdsByLevel.value;
     reviewerIdsByLevel.value = Object.fromEntries(
@@ -255,33 +257,48 @@ onBeforeUnmount(() => {
     <div v-else-if="detailLoading" class="tms-placeholder">
       <a-spin />
     </div>
-    <div v-else class="tms-grid">
-      <div class="tms-column">
-        <div class="tms-title">
-          {{ t("projectManagement.create.memberArea.annotator") }}
-        </div>
-        <div class="tms-block">
-          <div class="tms-block-title">
-            {{ t("projectManagement.create.memberArea.memberList") }}
+    <template v-else>
+      <!-- 审核员整体校验占位：无控件，仅承载「每层至少一人」的行内错误提示，整行展示在模块卡片上方。 -->
+      <a-form-item
+        name="qualityUserIds"
+        class="tms-field-item tms-field-item--ghost"
+      />
+      <!-- 模块卡片流式布局：标注员在前，各审核层级随后，一行最多 3 个、超出换行。 -->
+      <div class="tms-grid">
+        <div class="tms-module">
+          <div class="tms-title">
+            {{ t("projectManagement.create.memberArea.annotator") }}
           </div>
-          <a-spin v-if="memberLoading" class="tms-tree-state" />
-          <a-empty
-            v-else-if="!memberTreeData.length"
-            class="tms-tree-state"
-            :description="t('projectManagement.create.memberArea.memberEmpty')"
-          />
-          <a-tree
-            v-else
-            checkable
-            default-expand-all
-            :checked-keys="annotatorIds"
-            :tree-data="memberTreeData"
-            @update:checked-keys="handleAnnotatorCheck"
-          />
+          <!-- 标注员树外包校验项：行内错误提示显示在成员卡片下方。 -->
+          <a-form-item name="annotatorUserIds" class="tms-field-item">
+            <div class="tms-block">
+              <div class="tms-block-title">
+                {{ t("projectManagement.create.memberArea.memberList") }}
+              </div>
+              <a-spin v-if="memberLoading" class="tms-tree-state" />
+              <a-empty
+                v-else-if="!memberTreeData.length"
+                class="tms-tree-state"
+                :description="
+                  t('projectManagement.create.memberArea.memberEmpty')
+                "
+              />
+              <a-tree
+                v-else
+                checkable
+                default-expand-all
+                :checked-keys="annotatorIds"
+                :tree-data="memberTreeData"
+                @update:checked-keys="handleAnnotatorCheck"
+              />
+            </div>
+          </a-form-item>
         </div>
-      </div>
-      <div class="tms-column">
-        <div v-for="level in reviewerLevels" :key="level.draftKey">
+        <div
+          v-for="level in reviewerLevels"
+          :key="level.draftKey"
+          class="tms-module"
+        >
           <div class="tms-title">{{ level.title }}</div>
           <div class="tms-block">
             <div class="tms-block-title">
@@ -306,40 +323,40 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-/* 团队成员模块：左侧标注员固定，右侧审核员模块随方案层级自上而下堆叠。 */
+/* 团队成员模块：标注员与各审核层级卡片从左到右流式排列，一行最多 3 个、超出换行。 */
 .tms-grid {
   display: grid;
-  width: min(816px, 100%);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
 }
 
-/* 右列多个审核模块按 24px 间距纵向堆叠，与左右列间距一致。 */
-.tms-column {
+/* 单个成员模块：标题固定在卡片上方，卡片随内容自然伸展。 */
+.tms-module {
   display: flex;
   flex-direction: column;
-  gap: 24px;
   min-width: 0;
 }
 
-/* 模块标题：位于浅灰容器上方，加粗展示角色或层级名称。 */
+/* 模块标题：位于成员卡片上方，加粗展示角色或层级名称。 */
 .tms-title {
   margin-bottom: 8px;
   color: var(--dm-text);
   font-weight: 600;
 }
 
-/* 成员选择容器：浅灰圆角底与旧版成员区一致，深浅主题随变量适配。 */
+/* 成员选择卡片：白底浅色圆角边框，深浅主题随变量适配。 */
 .tms-block {
   box-sizing: border-box;
-  padding: 12px 16px;
+  padding: 16px;
+  border: 1px solid var(--dm-border);
   border-radius: 8px;
-  background: var(--dm-bg-layout);
+  background: var(--dm-bg-container);
 }
 
 .tms-block-title {
@@ -348,16 +365,26 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-/* 未选方案提示与详情加载占位：保持与成员容器一致的浅灰视觉。 */
+/* 未选方案提示与详情加载占位：与成员卡片一致的浅色边框视觉。 */
 .tms-placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(816px, 100%);
+  width: 100%;
   min-height: 120px;
+  border: 1px solid var(--dm-border);
   border-radius: 8px;
-  background: var(--dm-bg-layout);
   color: var(--dm-text-3);
+}
+
+/* 行内校验项：树块外包的校验容器去掉默认下边距，错误提示紧贴成员块下方。 */
+.tms-field-item {
+  margin-bottom: 0;
+}
+
+/* 审核员整体校验占位：无控件，压缩默认最小高度避免未出错时留白。 */
+.tms-field-item--ghost :deep(.ant-form-item-control-input) {
+  min-height: 0;
 }
 
 /* 成员树的加载与空态在容器内居中占位。 */
@@ -366,7 +393,14 @@ onBeforeUnmount(() => {
   padding: 24px 0;
 }
 
-/* 窄屏时标注员与审核员模块退化为单列堆叠。 */
+/* 中窄屏时模块卡片退化为 2 列。 */
+@media (width <= 1024px) {
+  .tms-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 窄屏时模块卡片退化为单列。 */
 @media (width <= 640px) {
   .tms-grid {
     grid-template-columns: minmax(0, 1fr);

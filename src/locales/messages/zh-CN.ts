@@ -1254,6 +1254,7 @@ export default {
     },
     menus: {
       workbench: "工作台",
+      taskManagement: "任务管理",
       projectManagement: "项目管理",
       annotationTask: "标注任务",
       qualityTask: "质检任务",
@@ -2185,6 +2186,44 @@ export default {
       capabilityEntered: "已进入{title}能力介绍",
       sceneComingSoon: "{title}场景暂未开通",
       sceneEntered: "已进入{title}场景",
+    },
+  },
+  taskManagement: {
+    title: "任务管理",
+    searchPlaceholder: "搜索任务名称或批次号",
+    statistics: {
+      title: "任务统计",
+      all: "全部",
+    },
+    type: {
+      image: "图像",
+      pointCloud: "点云",
+      text: "文本",
+      llm: "大模型",
+      audioVideo: "音视频",
+      dataCollection: "数据采集",
+    },
+    status: {
+      inProgress: "进行中",
+      completed: "已完成",
+      exception: "异常",
+      pending: "待开始",
+    },
+    table: {
+      title: "项目列表",
+      projectName: "项目名称",
+      type: "类型",
+      status: "状态",
+      sampleCount: "样本总数",
+      description: "描述",
+      deadline: "截止时间",
+      actions: "操作",
+    },
+    actions: {
+      enter: "进入项目",
+    },
+    feedback: {
+      enterUnavailable: "{name} 暂未配置项目入口",
     },
   },
   workbench: {

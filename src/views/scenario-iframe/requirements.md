@@ -12,7 +12,15 @@
 
 ### API 分层与全量入口
 
-所有请求定义在 `src/api/scenario-iframe.ts`，包含明确的参数、响应类型和业务码处理；页面 `api.ts` 只聚合并导出 `scenarioIframeApi` 及协议类型，不恢复旧接口。HTTP 请求由 API 层统一处理鉴权、Cookie 和异常；业务码成功后才读取业务数据，必需数据和列表结构按接口契约校验。
+`http.ts`、`sdk.ts` 均通过 `export * from "./config"` 自动导出共用定义与类型，默认导出绑定对应传输层的完整请求对象；不逐项具名导出请求方法。新增接口只维护共用工厂，入口自动获得新方法。`index.ts` 转导出应用版本的默认对象和公共定义。
+
+场景 API 组织在 `src/api/scenario-iframe/`：`config.ts` 维护共用类型、接口工厂和业务响应校验，`http.ts` 绑定应用 Axios 请求层，`sdk.ts` 绑定 Fetch 请求层。`index.ts` 默认导出应用版本以保持原导入路径；场景 SDK 的页面 API 聚合入口显式导入 `/sdk`，避免将应用依赖打入 SDK。两版本具有相同的参数、返回值和业务处理规则。
+
+`http-sdk.ts` 独立使用原生 Fetch，复现应用请求拦截规则而不依赖 Axios 或共用 core：携带 Cookie、序列化查询参数与 JSON、转换响应、按 URL/字符串/函数 key 取消重复请求并清理监听。HTTP 400 返回响应交由业务 API 校验；其他非 2xx 和网络错误抛出 SdkHttpError，取消错误 code 为 ERR_CANCELED。不提供 Axios 动态拦截器注册 API，不弹窗或导航；应用 http.ts 保持不变。
+
+场景 API 直接导入 `src/api/http-sdk.ts`，不通过构建别名替换请求层；SDK 与应用内调用该场景 API 时均使用独立 Axios 实例、构建环境 API baseURL 与 Cookie。HTTP 400 交由业务层检查，其他 HTTP/网络异常抛出并保留状态、后端数据及原始错误。不弹窗、不跳转登录或 404，不加载应用 Router、Store、Ant Design Vue 或全量国际化；错误展示由调用方负责。其他业务模块的 HTTP 封装保持不变。SDK 构建只清理 dist/sdk 子目录，防止旧产物残留。
+
+所有请求定义在 `src/api/scenario-iframe/config.ts`，包含明确的参数、响应类型和业务码处理；页面 `api.ts` 只聚合并导出 `scenarioIframeApi` 及协议类型，不恢复旧接口。HTTP 请求由 API 层统一处理鉴权、Cookie 和异常；业务码成功后才读取业务数据，必需数据和列表结构按接口契约校验。
 
 每个 `ScenarioMessageClient` 实例复制完整 API 集合到 `client.api`，查询、写入、审核和医疗方法全部可访问，覆写某一实例不影响其他实例。纯 API 不收集、不读取实例上下文、不组合业务流程，参数与返回值沿用底层接口。
 
@@ -180,7 +188,7 @@ messages/
 
 当前布局的模板组合为：`health/label-panel` 使用标签模板包裹对象模板，并与属性模板并列；`health/qc` 使用质检模板；`health/qc-history` 使用质检历史模板；`road/road-2d` 使用标签、对象和属性模板。布局只能通过 `templates/index.ts` 的受控注册表引入模板。
 
-所有布局调用后端能力统一使用 api.ts 聚合入口，底层请求维护在 src/api/scenario-iframe.ts；全量 API 与四种便捷流程见本文 API 分层章节。不恢复旧请求或直接在布局中使用 http。
+所有布局调用后端能力统一使用 api.ts 聚合入口，底层请求维护在 src/api/scenario-iframe/config.ts；全量 API 与四种便捷流程见本文 API 分层章节。不恢复旧请求或直接在布局中使用 http。
 
 医疗标签布局通过 `scenarioIframeApi.getLabelConfig(taskId)` 获取配置，读取返回对象的 `labels` 数组，不再调用已移除的 `getScenarioLabelListApi`。
 
