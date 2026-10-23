@@ -6,7 +6,8 @@
   "packageManager": "yarn@4.16.0",
   "scripts": {
     "dev": "vite",
-    "build": "yarn type-check && vite build && vite build --config vite.sdk.config.ts",
+    "build": "yarn type-check && vite build && yarn build:sdk",
+    "build:sdk": "vite build --config vite.scenario.config.ts && vite build --config vite.tracking.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "type-check": "vue-tsc --noEmit",
