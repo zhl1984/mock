@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { message } from "ant-design-vue";
+import { useRouter } from "vue-router";
 import {
   CheckCircleFilled,
   ExclamationCircleFilled,
@@ -20,6 +20,7 @@ import {
 } from "./mock";
 
 const { t } = useI18n();
+const router = useRouter();
 const keyword = ref("");
 
 /** 统计卡片文案、图标与色调按设计稿固定配置。 */
@@ -157,13 +158,19 @@ function getTypeLabel(type: TaskProjectType): string {
   return t(`taskManagement.type.${type}`);
 }
 
-/** 详情路由尚未定义，暂以轻提示承接截图中的入口操作。 */
+/** 已完成项目无需继续处理，待开始项目尚不可进入。 */
+function isProjectEntryDisabled(project: TaskManagementProject): boolean {
+  return project.status === "completed" || project.status === "pending";
+}
+
+/** 可进入项目进入对应任务页；禁用状态同时在处理入口保护。 */
 function handleEnterProject(project: TaskManagementProject) {
-  message.info(
-    t("taskManagement.feedback.enterUnavailable", {
-      name: project.projectName,
-    }),
-  );
+  // 防止非按钮调用绕过禁用状态触发提示或未来的导航逻辑。
+  if (isProjectEntryDisabled(project)) return;
+  void router.push({
+    name: "task-management-project-task",
+    params: { id: project.id },
+  });
 }
 </script>
 
@@ -223,6 +230,7 @@ function handleEnterProject(project: TaskManagementProject) {
               <a-button
                 type="link"
                 size="small"
+                :disabled="isProjectEntryDisabled(record)"
                 @click="handleEnterProject(record)"
               >
                 {{ t("taskManagement.actions.enter") }}

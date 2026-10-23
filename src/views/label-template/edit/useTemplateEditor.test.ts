@@ -10,6 +10,7 @@ import type { LabelTemplateDetail } from "@/types/label-template";
 import utils from "@/utils";
 import { useTemplateEditor } from "./useTemplateEditor";
 import { useTemplateJsonEditor } from "./useTemplateJsonEditor";
+import { LABEL_COLOR_PRESETS } from "./label-colors";
 import { message, Modal } from "ant-design-vue";
 
 vi.mock("@/api/label-template", () => ({
@@ -252,9 +253,45 @@ describe("模板 JSON 与编辑草稿协作", () => {
 });
 afterEach(() => {
   cleanup.splice(0).forEach((unmount) => unmount());
+  vi.restoreAllMocks();
 });
 
 describe("模板统一草稿与手动保存", () => {
+  it("新增避开本组确认及暂存颜色，确认和复制保留颜色，删除后可再次分配", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const [first, second, third] = LABEL_COLOR_PRESETS;
+    const detail = fixture();
+    detail.labels[0]!.color = first.color;
+    detail.globalLabels[0]!.color = second.color;
+    detailApi.mockResolvedValueOnce(detail);
+    const state = mountEditor();
+    await state.load("1");
+    state.addLabel();
+    const pending = state.visiblePendingLabels.value[0]!;
+    expect(pending.color).toBe(second.color);
+    state.addLabel();
+    expect(state.visiblePendingLabels.value[1]!.color).toBe(third.color);
+
+    pending.name = "随机色标签";
+    state.confirmLabel(pending.id);
+    expect(state.selectedLabel.value!.color).toBe(second.color);
+    state.duplicateLabel(pending.id);
+    expect(state.selectedLabel.value!.color).toBe(second.color);
+
+    state.removePendingLabel(state.visiblePendingLabels.value[0]!.id);
+    state.addLabel();
+    const manual = state.visiblePendingLabels.value[0]!;
+    expect(manual.color).toBe(third.color);
+    manual.name = "手选颜色标签";
+    manual.color = "#123456";
+    state.confirmLabel(manual.id);
+    expect(state.selectedLabel.value!.color).toBe("#123456");
+
+    state.removeLabel("101");
+    state.addLabel();
+    expect(state.visiblePendingLabels.value[0]!.color).toBe(first.color);
+  });
+
   it.each(["labels", "globalLabels"] as const)(
     "%s 新增输入与详情、计数及保存隔离，确认后才显示详情",
     async (group) => {
