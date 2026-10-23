@@ -8,6 +8,7 @@ import type {
   TemplateTool,
 } from "@/types/label-template";
 import utils from "@/utils";
+import { LABEL_COLOR_PRESETS } from "./label-colors";
 
 export interface EditorIssue {
   labelId?: string;
@@ -34,6 +35,7 @@ export function createProperty(): TemplateProperty {
 
 /**
  * 更换类型时只保留通用字段，防止数值范围或枚举项残留到其他类型。
+ * 切换为枚举时提供首条空白项，用户无需手动新增即可填写。
  * 返回新对象以便父级整体更新；不原地修改子组件传入的数据。
  */
 export function changePropertyType(
@@ -48,17 +50,38 @@ export function changePropertyType(
     type,
     defaultValue: null,
     ...(type === "number" ? { min: null, max: null, unit: "" } : {}),
-    ...(type === "enum" ? { options: [], multiple: false } : {}),
+    ...(type === "enum"
+      ? {
+          options: [{ id: uuidv4(), name: "", value: "", description: "" }],
+          multiple: false,
+        }
+      : {}),
   };
 }
 
-/** 自定义标签需要工具和颜色入口；全局标签不设置工具或默认颜色。 */
-export function createLabel(global: boolean): TemplateLabel {
-  return {
+/** 自定义标签优先随机选本组未使用的预设色；全局标签不设置工具或默认颜色。 */
+export function createLabel(
+  global: boolean,
+  groupLabels: readonly TemplateLabel[] = [],
+): TemplateLabel {
+  const label: TemplateLabel = {
     id: uuidv4(),
     name: "",
-    ...(global ? {} : { toolId: "", color: "#0070c0" }),
     properties: [],
+  };
+  if (global) return label;
+  const usedColors = new Set(
+    groupLabels.map((item) => item.color?.toLowerCase()),
+  );
+  const unused = LABEL_COLOR_PRESETS.filter(
+    (item) => !usedColors.has(item.color),
+  );
+  // 预设色已用尽时允许重复；颜色只用于区分标签，不作为唯一标识。
+  const candidates = unused.length ? unused : LABEL_COLOR_PRESETS;
+  return {
+    ...label,
+    toolId: "",
+    color: candidates[Math.floor(Math.random() * candidates.length)]!.color,
   };
 }
 
