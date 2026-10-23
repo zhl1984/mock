@@ -24,19 +24,7 @@ export function demo(): IPageHandler {
             (editor.bsState as any).qcMode = qcMode;
             await finishClipLoad(editor, bm);
 
-            const dataset =
-                bm.datasetKey || (editor.bsState as any).demoDataset || 'trial';
-            const profile = bm.taskType;
-            const navTip =
-                profile === 'SINGLE_FRAME_3D'
-                    ? '顶部可切换任务类型；样本导航：上一样本 / 下一样本'
-                    : '顶部可切换任务类型；Clip 导航：上一段 / 下一段';
-            const clipTip =
-                bm.clipCount > 1 ? `当前任务含 ${bm.clipCount} 个${profile === 'SINGLE_FRAME_3D' ? '样本' : 'Clip'}。` : '';
-            const modeTip = qcMode
-                ? `质检工作台（只读标注）。可对 Clip / 对象发表质检评论。切回标注：去掉 mode=qc 或 ?mode=annotate`
-                : `${bm.taskName}。${navTip} ${clipTip}`.trim();
-            editor.showMsg('success', modeTip.trim());
+            const dataset = bm.datasetKey || (editor.bsState as any).demoDataset || 'trial';
         } catch (error: any) {
             console.error(error);
             editor.handleErr(error, 'Demo 数据加载失败');

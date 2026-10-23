@@ -14,6 +14,7 @@ const {
   getProjectStatisticsApi,
   infoMessage,
   routerPush,
+  routerResolve,
   successMessage,
 } = vi.hoisted(() => ({
   clipboardWriteText: vi.fn().mockResolvedValue(undefined),
@@ -24,11 +25,15 @@ const {
   getProjectStatisticsApi: vi.fn(),
   infoMessage: vi.fn(),
   routerPush: vi.fn(),
+  routerResolve: vi.fn(() => ({ href: "/uitool/ct-designer?reference-study" })),
   successMessage: vi.fn(),
 }));
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
-  return { ...actual, useRouter: () => ({ push: routerPush }) };
+  return {
+    ...actual,
+    useRouter: () => ({ push: routerPush, resolve: routerResolve }),
+  };
 });
 vi.mock("@/api/project", () => ({
   deleteProjectApi,
@@ -131,6 +136,7 @@ describe("ProjectManagement", () => {
     });
     infoMessage.mockReset();
     routerPush.mockReset();
+    routerResolve.mockClear();
     successMessage.mockReset();
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -139,7 +145,69 @@ describe("ProjectManagement", () => {
   });
   afterEach(() => {
     mountedApps.splice(0).forEach((unmount) => unmount());
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
+  });
+
+  it("医疗项目详情直接打开最新工作台，其他项目详情保留原路由", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const container = document.createElement("div");
+    const app = createApp(ProjectManagement).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJ202610210001",
+      ),
+    );
+    const codes = container
+      .querySelector(".project-codes")!
+      .textContent!.split(",");
+    const actions = container.querySelectorAll(".cell-actions");
+    const medicalActions = actions[codes.indexOf("PJ202610210001")]!;
+    const medicalDetail = [...medicalActions.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("详情"),
+    );
+    expect(medicalDetail).toBeDefined();
+    medicalDetail!.click();
+    expect(routerResolve).toHaveBeenCalledWith({
+      name: "ct-designer",
+      query: {
+        projectId: "PJ202610210001",
+        sourceTaskId: undefined,
+        sourceItemId: undefined,
+        taskId: "53",
+        itemId: "134",
+        StudyInstanceUIDs:
+          "1.3.6.1.4.1.14519.5.2.1.6279.6001.178055839088630125000227320316",
+      },
+    });
+    expect(open).toHaveBeenCalledWith(
+      "/uitool/ct-designer?reference-study",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(routerPush).not.toHaveBeenCalled();
+
+    // 道路项目“详情”仍打开任务列表，不受医疗入口变更影响。
+    const roadActions = actions[codes.indexOf("PJ202609230001")]!;
+    [...roadActions.querySelectorAll("button")]
+      .find((button) => button.textContent?.includes("详情"))!
+      .click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "project-management-tasks",
+      params: { id: "PJ202609230001" },
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+
+    // 医疗项目“编辑”仍可访问原有项目配置。
+    [...medicalActions.querySelectorAll("button")]
+      .find((button) => button.textContent?.includes("编辑"))!
+      .click();
+    expect(routerPush).toHaveBeenLastCalledWith({
+      name: "project-detail",
+      params: { id: "PJ202610210001" },
+    });
   });
 
   it("loads statistics once while pagination only refreshes the project list", async () => {
@@ -186,10 +254,11 @@ describe("ProjectManagement", () => {
     expect(container.querySelector(".project-codes")?.textContent).toContain(
       "PJ202609230001",
     );
-    expect(container.textContent).toContain("医学影像项目");
+    expect(container.textContent).toContain("道路2D项目");
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
+    expect(container.textContent).toContain("医学影像项目");
     expect(container.textContent).toContain("城市点云项目");
     expect(container.textContent).toContain("客服文本项目");
     expect(container.textContent).toContain("大模型评测项目");
@@ -225,10 +294,10 @@ describe("ProjectManagement", () => {
 
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(8);
-    expect(container.textContent).toContain("全部项目8");
+    ).toHaveLength(9);
+    expect(container.textContent).toContain("全部项目9");
     expect(container.textContent).toContain("系统处理中2");
-    expect(container.textContent).toContain("进行中3");
+    expect(container.textContent).toContain("进行中4");
     expect(container.textContent).toContain("已完成2");
     expect(container.textContent).toContain("异常1");
   });
@@ -289,7 +358,7 @@ describe("ProjectManagement", () => {
     expect(deleteProjectApi).not.toHaveBeenCalled();
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(7);
+    ).toHaveLength(8);
   });
 
   it("copies the project name and project ID from their list cells", async () => {
@@ -328,13 +397,13 @@ describe("ProjectManagement", () => {
     const copyButtons = container.querySelectorAll<HTMLButtonElement>(
       ".project-copy-button",
     );
-    expect(copyButtons).toHaveLength(16);
-    copyButtons[2]?.click();
+    expect(copyButtons).toHaveLength(18);
+    copyButtons[4]?.click();
     await Promise.resolve();
-    expect(clipboardWriteText).toHaveBeenCalledWith("医学影像项目");
+    expect(clipboardWriteText).toHaveBeenCalledWith("道路2D项目");
     expect(successMessage).toHaveBeenCalledTimes(1);
 
-    copyButtons[3]?.click();
+    copyButtons[5]?.click();
     await Promise.resolve();
     expect(clipboardWriteText).toHaveBeenLastCalledWith("PJ202609230001");
     expect(successMessage).toHaveBeenCalledTimes(2);
@@ -359,16 +428,16 @@ describe("ProjectManagement", () => {
       ...container.querySelectorAll<HTMLButtonElement>(".table-actions button"),
     ];
     expect(
-      actionButtons.slice(3, 6).map((button) => button.textContent?.trim()),
+      actionButtons.slice(6, 9).map((button) => button.textContent?.trim()),
     ).toEqual(["编辑", "详情", "记录"]);
 
-    actionButtons[3]?.click();
+    actionButtons[6]?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-detail",
       params: { id: "PJ202609230001" },
     });
 
-    actionButtons[4]?.click();
+    actionButtons[7]?.click();
     expect(routerPush).toHaveBeenLastCalledWith({
       name: "project-management-tasks",
       params: { id: "PJ202609230001" },

@@ -1,6 +1,37 @@
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
 
+export const MEDICAL_PROJECT_CODE = "PJ202610210001";
+
+/** 独立医疗样例与道路项目隔离，完整配置用于编辑页及任务入口回显。 */
+export const medicalProjectDesignSeed: ProjectDetailDisplay = {
+  projectId: 9009,
+  projectCode: MEDICAL_PROJECT_CODE,
+  projectName: "医学影像项目",
+  projectDesc: "胸部CT医学影像标注",
+  projectType: "ct-medical-image",
+  annotationTypeId: 1,
+  projectStatus: "RUNNING",
+  startDate: "2026-10-01",
+  deadline: "2026-11-30",
+  dataCount: 380,
+  batchSize: 20,
+  sceneId: 1,
+  sceneName: "医学影像",
+  ownerUserId: 1001,
+  datasetId: 1,
+  datasetName: "医学影像样本集",
+  dataType: "IMAGE",
+  labelTemplate: { name: "医学影像标签模版", modelMatch: "no" },
+  qualityPlan: { name: "默认质检方案", levelCount: 1 },
+  annotatorUserIds: [1001],
+  qualityUserIds: { first: [1002] },
+  memberNames: { "1001": "林玥", "1002": "韩真" },
+  preAnnotationEnabled: false,
+  iterationEnabled: false,
+  iterationConfig: null,
+};
+
 /** 随项目分发具身智能样例，沿用已验证的项目、任务及样本编号。 */
 export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
   projectName: "测试具身智能",
@@ -48,12 +79,13 @@ export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
  */
 export const projectDesignSeeds: ProjectListItem[] = [
   embodiedProjectDesignSeed,
+  medicalProjectDesignSeed,
   {
-    // 医学影像覆盖启用 SALT 的进行中项目。
+    // 道路2D项目覆盖启用 SALT 的进行中项目，沿用原项目标识。
     projectId: 9001,
     projectCode: "PJ202609230001",
-    projectName: "医学影像项目",
-    projectDesc: "医学影像目标检测任务",
+    projectName: "道路2D项目",
+    projectDesc: "城市道路2D图片标注",
     annotationTypeId: 1,
     deadline: "2026-10-08",
     dataCount: 1200,

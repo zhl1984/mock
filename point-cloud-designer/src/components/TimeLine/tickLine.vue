@@ -7,17 +7,11 @@
             <template v-for="(item, index) in configArray" :key="item.key">
                 <div
                     class="ruler-container"
-                    :class="{ keyframe: isKeyframeFrame(index) }"
                     :style="_style(index)"
                 >
                     <div v-if="_mark(index)" class="ruler-text">{{ index + 1 }}</div>
                     <span :class="{ 'ruler-scale': true, bold: _mark(index) }"></span>
                     <span :style="_style1(index)" class="loaded"></span>
-                    <span
-                        v-if="isKeyframeFrame(index)"
-                        class="keyframe-dot"
-                        title="关键帧"
-                    ></span>
                 </div>
             </template>
         </div>
@@ -29,10 +23,7 @@
 <script lang="ts" setup>
     import { onMounted, reactive, watch, ref, computed, onUnmounted, Ref } from 'vue';
     import { useInjectEditor } from '../../state';
-    import { isTrackKeyframeOnFrame } from '../../common/objectKeyframes';
-    import { useSelectedTrackId } from '../../hook/useSelectedTrackId';
     const editor = useInjectEditor();
-    const selectedTrackId = useSelectedTrackId();
     // interface & type & constant -------------------------------------
     const defaultConfig = {
         spanWidth: 20,
@@ -132,12 +123,6 @@
         return (index + 1) % _config.value.interval === 0 || index === 0;
     };
 
-    function isKeyframeFrame(index: number) {
-        const trackId = selectedTrackId.value;
-        if (!trackId) return !!(props.frames[index] as any)?.isKeyframe;
-        return isTrackKeyframeOnFrame(editor, trackId, index);
-    }
-
     function addResizeListener() {
         if (indicatorRef.value) {
             parentElement = (indicatorRef.value as HTMLElement).parentElement as any;
@@ -206,9 +191,6 @@
                 default:
                     break;
             }
-            if (item.isKeyframe) {
-                style.boxShadow = 'inset 0 -3px 0 #f5c542';
-            }
         }
         return style;
     };
@@ -219,9 +201,6 @@
         const style: Partial<Record<keyof CSSStyleDeclaration, any>> = {
             width: _config.value.spanWidth + 'px',
         };
-        if (item.isKeyframe) {
-            style.backgroundColor = 'rgba(245, 197, 66, 0.18)';
-        }
         if (item.isSample) {
             const itemPre: any = props.frames[index - 1];
             const itemNext: any = props.frames[index + 1];
@@ -428,23 +407,6 @@
                 height: 10px;
             }
 
-            &.keyframe {
-                background-color: rgba(245, 197, 66, 0.16);
-            }
-
-            .keyframe-dot {
-                position: absolute;
-                top: 4px;
-                left: 50%;
-                z-index: 5;
-                width: 6px;
-                height: 6px;
-                margin-left: -3px;
-                border-radius: 50%;
-                background: #f5c542;
-                box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-                pointer-events: none;
-            }
         }
     }
     // }

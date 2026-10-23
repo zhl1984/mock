@@ -109,13 +109,28 @@ function isSnapshot(value: unknown): value is ProjectDesignSnapshot {
 
 /** 首次无项目文件记录才提供源码样例，每次读取返回独立快照供调用方使用。 */
 async function readSnapshot(): Promise<ProjectDesignSnapshot> {
-  return structuredClone(
+  const snapshot = structuredClone(
     (await readMockStorage(STORAGE_KEY, isSnapshot)) ?? {
       rows: projectDesignSeeds,
       createdDetails: [embodiedProjectDesignSeed],
-      nextId: 9009,
+      nextId: 9010,
     },
   );
+  // Upgrade the original demo identity only; preserve deletions and user edits.
+  let renamed = false;
+  for (const row of [...snapshot.rows, ...snapshot.createdDetails]) {
+    if (row.projectCode !== "PJ202609230001") continue;
+    if (row.projectName === "医学影像项目") {
+      row.projectName = "道路2D项目";
+      renamed = true;
+    }
+    if (row.projectDesc === "医学影像目标检测任务") {
+      row.projectDesc = "城市道路2D图片标注";
+      renamed = true;
+    }
+  }
+  if (renamed) await writeMockStorage(STORAGE_KEY, snapshot);
+  return snapshot;
 }
 
 /**

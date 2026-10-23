@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { prepareMedicalDesigner } from "./medical-designer.mjs";
 
 const previewUrl = "http://127.0.0.1:3000/";
 const localDesignConstraintsUrl = new URL(
@@ -19,6 +21,7 @@ async function printLocalDesignConstraints() {
 }
 
 await printLocalDesignConstraints();
+await prepareMedicalDesigner();
 
 try {
   const response = await fetch(previewUrl, { method: "HEAD" });
@@ -33,8 +36,12 @@ try {
 
 console.log(`Starting local preview: ${previewUrl}`);
 const viteProcess = spawn(
-  "npm",
-  ["run", "dev:vite", "--", "--host", "127.0.0.1"],
+  process.execPath,
+  [
+    fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url)),
+    "--host",
+    "127.0.0.1",
+  ],
   { stdio: "inherit" },
 );
 

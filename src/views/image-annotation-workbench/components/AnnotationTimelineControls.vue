@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { theme } from "ant-design-vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import {
   FastBackwardFilled,
@@ -15,6 +16,7 @@ import {
 const props = withDefaults(
   defineProps<{
     currentFrame: number;
+    light?: boolean;
     totalFrames: number;
     loading?: boolean;
     loadFailed?: boolean;
@@ -26,6 +28,7 @@ const props = withDefaults(
   }>(),
   {
     loading: false,
+    light: false,
     loadFailed: false,
     canInterpolate: false,
     readonly: false,
@@ -41,6 +44,20 @@ const emit = defineEmits<{
   keyframeChange: [enabled: boolean];
 }>();
 const { t } = useI18n();
+// 工作台主题独立于管理端，Ant 控件需显式切换算法及禁用色，避免继承浅色文字。
+const controlTheme = computed(() => ({
+  algorithm: props.light ? theme.defaultAlgorithm : theme.darkAlgorithm,
+  token: props.light
+    ? {}
+    : {
+        colorBgContainer: "#0d1829",
+        colorBgContainerDisabled: "#142238",
+        colorText: "#dbe7f6",
+        colorTextDisabled: "#8297b0",
+        colorBorder: "#304763",
+        colorPrimary: "#1677ff",
+      },
+}));
 const playing = ref(false);
 const playbackSpeeds = [0.5, 1, 2, 4] as const;
 const speedIndex = ref(1);
@@ -211,7 +228,7 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <a-config-provider :auto-insert-space-in-button="false">
+  <a-config-provider :auto-insert-space-in-button="false" :theme="controlTheme">
     <div
       class="annotation-timeline-controls font-xs"
       :aria-label="t('imageAnnotationTimeline.controls')"
@@ -229,7 +246,7 @@ onBeforeUnmount(stop);
         </span>
       </a-tooltip>
       <a-button
-        class="atc-icon font-md"
+        class="atc-icon atc-replay font-md"
         :title="t('imageAnnotationTimeline.replay')"
         :aria-label="t('imageAnnotationTimeline.replay')"
         :disabled="empty"
@@ -248,14 +265,14 @@ onBeforeUnmount(stop);
       </a-button>
       <a-input
         v-model:value="inputFrame"
-        class="atc-frame font-md"
+        class="atc-frame font-base"
         inputmode="numeric"
         :aria-label="t('imageAnnotationTimeline.current')"
         :disabled="jumpDisabled"
         @press-enter="handleInputCommit"
         @blur="handleInputCommit"
       />
-      <span class="atc-total font-md">/ {{ totalFrames }}</span>
+      <span class="atc-total font-base">/ {{ totalFrames }}</span>
       <a-button
         class="atc-icon font-md"
         :title="t('imageAnnotationTimeline.next')"
@@ -344,7 +361,7 @@ onBeforeUnmount(stop);
   box-sizing: border-box;
   height: 25px;
   flex-shrink: 0;
-  border: 1px solid var(--dm-border, #d9d9d9);
+  border: 1px solid var(--atl-control-border, #304763);
   border-radius: 5px;
   background: var(--atl-panel, #fff);
   color: var(--atl-text, #434343);
@@ -362,8 +379,13 @@ onBeforeUnmount(stop);
 .atc-icon :deep(.anticon) {
   font-size: inherit;
 }
-.atc-icon:disabled {
-  color: var(--dm-text-disabled, #a5acad);
+.atc-replay :deep(.anticon) {
+  font-size: 14px;
+}
+.atc-icon:disabled,
+.atc-command:disabled,
+.atc-frame:disabled {
+  color: var(--atl-disabled, #8297b0);
 }
 .atc-play:not(:disabled) {
   color: var(--dm-primary-hover, #69a9ff);
@@ -371,12 +393,17 @@ onBeforeUnmount(stop);
 .atc-frame {
   width: 60px;
   padding: 0 8px;
+  line-height: 23px;
   text-align: center;
 }
 .atc-total {
+  display: inline-flex;
+  height: 25px;
   min-width: 30px;
+  align-items: center;
   flex-shrink: 0;
-  color: var(--dm-text-3, #8c8c8c);
+  color: var(--atl-muted, #aebed0);
+  line-height: 1;
   white-space: nowrap;
 }
 .atc-command {
@@ -409,6 +436,6 @@ onBeforeUnmount(stop);
   height: 7px;
 }
 .atc-toggle.ant-checkbox-wrapper-disabled {
-  color: var(--dm-text-disabled, #a5acad);
+  color: var(--atl-disabled, #8297b0);
 }
 </style>

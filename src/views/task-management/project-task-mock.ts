@@ -1,6 +1,13 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import { getMedicalProjectTaskRows } from "@/api/medical-project-task";
 import { i18n } from "@/locales";
+import {
+  getPointCloudProjectTaskRows,
+  migratePointCloudProjectTaskRows,
+  POINT_CLOUD_PROJECT_CODE,
+} from "@/api/point-cloud-project-task";
 
 export type ProjectTaskType = "annotation" | "review";
 export type ProjectTaskStatus = "pending" | "running" | "completed";
@@ -20,6 +27,22 @@ export type ProjectTaskRow = {
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
+const ROAD_2D_PROJECT_CODE = "PJ202609230001";
+// Only known legacy names are migrated; user-renamed and custom tasks remain intact.
+const road2DTaskNames: Record<string, { legacy: string; key: string }> = {
+  "project-task-1": { legacy: "医学影像标注任务", key: "road2DAnnotation" },
+  "project-task-2": { legacy: "医学影像审核任务", key: "road2DReview" },
+  "project-task-3": {
+    legacy: "医学影像标注任务二",
+    key: "intersection2DAnnotation",
+  },
+  "project-task-4": { legacy: "历史影像审核任务", key: "intersection2DReview" },
+  "project-task-5": {
+    legacy: "待领取影像标注任务",
+    key: "pedestrian2DAnnotation",
+  },
+  "project-task-6": { legacy: "已完成影像审核任务", key: "pedestrian2DReview" },
+};
 // 固定任务 ID 与业务名称对应，兼容旧快照的顺序及已保存任务状态。
 const embodiedTaskNameKeys: Record<string, string> = {
   "project-task-1": "graspAnnotation",
@@ -144,7 +167,7 @@ function isTaskRows(value: unknown): value is ProjectTaskRow[] {
   );
 }
 
-/** 恢复项目任务；具身演示项目仅迁移名称，保留进度、分配、顺序及空集合。 */
+/** 恢复项目独立任务；医疗使用专属样例，旧项目保留既有迁移、进度及空集合。 */
 export async function getProjectTaskMockRows(
   projectCode: string,
 ): Promise<ProjectTaskRow[]> {
@@ -152,7 +175,39 @@ export async function getProjectTaskMockRows(
     `${STORAGE_PREFIX}${projectCode}`,
     isTaskRows,
   );
+  // 新医疗项目使用独立文件键；已保存空集合和自定义任务不回填默认样例。
+  if (projectCode === MEDICAL_PROJECT_CODE) {
+    return cloneRows(saved ?? getMedicalProjectTaskRows());
+  }
+  // 点云样例和迁移均按明确项目编号分发，其他项目继续沿用现有任务。
+  if (projectCode === POINT_CLOUD_PROJECT_CODE) {
+    const rows = saved
+      ? migratePointCloudProjectTaskRows(saved)
+      : getPointCloudProjectTaskRows();
+    if (saved?.some((row, index) => row.id !== rows[index]?.id)) {
+      await saveProjectTaskMockRows(projectCode, rows);
+    }
+    return rows;
+  }
   const rows = cloneRows(saved ?? defaultRows);
+  // Rename by stable project/task IDs without touching progress or the workbench binding.
+  if (projectCode === ROAD_2D_PROJECT_CODE) {
+    const renamed = rows.map((row) => {
+      const definition = road2DTaskNames[row.id];
+      return definition && row.taskName === definition.legacy
+        ? {
+            ...row,
+            taskName: i18n.global.t(
+              `taskManagement.projectTasks.designNames.${definition.key}`,
+            ),
+          }
+        : row;
+    });
+    if (renamed.some((row, index) => row.taskName !== rows[index]?.taskName)) {
+      await saveProjectTaskMockRows(projectCode, renamed);
+    }
+    return renamed;
+  }
   if (!(await isEmbodiedDesignProject(projectCode))) return rows;
   const renamed = rows.map((row) => {
     const nameKey = embodiedTaskNameKeys[row.id];
@@ -174,13 +229,18 @@ export async function getProjectTaskMockRows(
   return renamed;
 }
 
-/** 具身项目详情读取对应任务名称，其余项目保留既有详情演示文案。 */
+/** 独立医疗、道路、点云和具身详情使用任务原名，其他项目保留既有演示文案。 */
 export async function getProjectTaskMockDetailName(
   projectCode: string,
   taskId: string,
   type: ProjectTaskType,
 ): Promise<string> {
-  if (!(await isEmbodiedDesignProject(projectCode))) {
+  if (
+    projectCode !== POINT_CLOUD_PROJECT_CODE &&
+    projectCode !== ROAD_2D_PROJECT_CODE &&
+    projectCode !== MEDICAL_PROJECT_CODE &&
+    !(await isEmbodiedDesignProject(projectCode))
+  ) {
     return i18n.global.t(
       `taskManagement.projectTasks.designNames.legacy${type === "review" ? "Review" : "Annotation"}`,
     );
@@ -189,7 +249,8 @@ export async function getProjectTaskMockDetailName(
     (row) => row.id === taskId,
   );
   // 已删除或未知任务进入现有加载错误状态，避免显示其他任务的名称。
-  if (!task) throw new Error(i18n.global.t("annotationTask.detail.loadFailed"));
+  if (!task || task.type !== type)
+    throw new Error(i18n.global.t("annotationTask.detail.loadFailed"));
   return task.taskName;
 }
 

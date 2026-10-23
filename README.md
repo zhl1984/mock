@@ -35,10 +35,23 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 
 ## 本地开发
 
+集成医疗设计器后使用 Node.js **24+** 与 Corepack。管理端继续使用 Yarn 4，
+`medical-designer/` 保留医疗工程的 pnpm 11 独立工具链与锁文件。
+
 ```bash
 yarn install
 yarn dev
 ```
+
+`yarn dev` 首次启动会自动安装并构建工程内的医疗设计器，后续按源码指纹复用构建。
+从医学影像项目的任务中点击“进入工作台”访问；入口地址为 `/uitool/ct-designer`，侧栏不展示设计器菜单。
+医疗源码、依赖和资源均在本工程内，不需要启动另一份医疗工程或 3001 服务。
+CT 影像仍需原 DICOMweb 数据服务可访问。独立配置与来源说明见
+[医疗集成说明](medical-designer/INTEGRATION.md)。
+
+修改医疗源码后重启 `yarn dev`，或执行 `yarn medical:build` 强制重建。
+`yarn build` 自动包含医疗构建，输出 `dist/ct-designer/`，
+部署时沿用 `deploy/nginx/default.conf` 中医疗子路由的回退规则。
 
 UI 设计 mock 样例维护在项目 `mock/data/`。本地开发通过文件保存；构建预览和远端静态页面直接使用随构建内置的样例，无需 mock 接口。远端操作仅当前页面生效，刷新恢复样例。运行方式见 [Mock 文件说明](mock/README.md)。
 

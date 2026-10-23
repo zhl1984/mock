@@ -4,10 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/locales";
 import AnnotationResultPanel from "./AnnotationResultPanel.vue";
+import { createInitialImageAnnotationComments } from "../mock-data";
+import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
 import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 
 type ResultPanelExpose = {
-  focusResult: (result: ImageAnnotationResult) => Promise<void>;
+  focusResult: (
+    result: ImageAnnotationResult,
+    options?: { preserveTab?: boolean },
+  ) => Promise<void>;
 };
 
 const mountedApps: Array<() => void> = [];
@@ -25,6 +30,291 @@ afterEach(() => {
 });
 
 describe("AnnotationResultPanel", () => {
+  it("仅审核批注页签在审核模式提供样本批注入口，保存期间禁用", async () => {
+    const isQualityMode = ref(false);
+    const storageBusy = ref(false);
+    const onSampleComment = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: [],
+        isQualityMode: isQualityMode.value,
+        storageBusy: storageBusy.value,
+        onSampleComment,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    const findButton = () =>
+      Array.from(container.querySelectorAll("button")).find(
+        (button) => button.textContent?.trim() === "样本批注",
+      );
+    isQualityMode.value = true;
+    await nextTick();
+    expect(findButton()).toBeUndefined();
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')!
+      .click();
+    await nextTick();
+    findButton()!.click();
+    expect(onSampleComment).toHaveBeenCalledOnce();
+    storageBusy.value = true;
+    await nextTick();
+    expect(findButton()!.disabled).toBe(true);
+    isQualityMode.value = false;
+    await nextTick();
+    expect(findButton()).toBeUndefined();
+  });
+
+  it("对象删除按钮独立触发删除，不触发行选择或可见性切换，审核时隐藏", async () => {
+    const isQualityMode = ref(false);
+    const storageBusy = ref(false);
+    const onSelect = vi.fn();
+    const onVisibilityChange = vi.fn();
+    const onDeleteResult = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: createImageAnnotationTestResults(),
+        isQualityMode: isQualityMode.value,
+        storageBusy: storageBusy.value,
+        onSelect,
+        onVisibilityChange,
+        onDeleteResult,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    expect(container.querySelectorAll(".arp-result-delete")).toHaveLength(3);
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="删除对象 车辆1"]')!
+      .click();
+    expect(onDeleteResult).toHaveBeenCalledWith("result-1");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onVisibilityChange).not.toHaveBeenCalled();
+    storageBusy.value = true;
+    await nextTick();
+    expect(
+      container.querySelector<HTMLButtonElement>(
+        '[aria-label="删除对象 车辆1"]',
+      )!.disabled,
+    ).toBe(true);
+    isQualityMode.value = true;
+    await nextTick();
+    expect(container.querySelectorAll(".arp-result-delete")).toHaveLength(0);
+  });
+
+  it("审核模式下标签分组和对象的可见性按钮仍可用", async () => {
+    const onVisibilityChange = vi.fn();
+    const onGroupVisibilityChange = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: createImageAnnotationTestResults(),
+        isQualityMode: true,
+        onVisibilityChange,
+        onGroupVisibilityChange,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+
+    container.querySelector<HTMLElement>(".arp-group-eye")!.click();
+    container.querySelector<HTMLElement>(".arp-visible")!.click();
+
+    expect(onGroupVisibilityChange).toHaveBeenCalledWith("车辆");
+    expect(onVisibilityChange).toHaveBeenCalledWith("result-1");
+  });
+
+  it("历史卡片始终显示日期，仅当前审核批次可删除，搜索和删空不改变历史状态", async () => {
+    const isQualityMode = ref(false);
+    const activeReviewId = ref<string>();
+    const storageBusy = ref(false);
+    const comments = ref(createInitialImageAnnotationComments());
+    const onDeleteComment = vi.fn((id: string) => {
+      comments.value = comments.value.filter((comment) => comment.id !== id);
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: [],
+        comments: comments.value,
+        isQualityMode: isQualityMode.value,
+        activeReviewId: activeReviewId.value,
+        currentReviewer: "当前审核人",
+        storageBusy: storageBusy.value,
+        onDeleteComment,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    container.querySelector<HTMLElement>('[aria-label="审核批注"]')!.click();
+    await nextTick();
+    expect(container.querySelectorAll("time")).toHaveLength(2);
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(0);
+    isQualityMode.value = true;
+    await nextTick();
+    expect(container.querySelectorAll("time")).toHaveLength(2);
+    expect(container.textContent).toContain("2026-10-22 10:30:00");
+    expect(container.textContent).toContain("2026-10-21 16:20:00");
+    expect(container.querySelectorAll(".arp-review-card")).toHaveLength(3);
+    expect(container.querySelector(".arp-review-date")?.textContent).toBe(
+      "审核中",
+    );
+    expect(container.querySelector(".arp-review-name")?.textContent).toBe(
+      "当前审核人",
+    );
+    expect(
+      container.querySelector(".arp-review-empty")?.textContent?.trim(),
+    ).toBe("暂无");
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(0);
+    // 新增的本轮批次独立成卡，历史日期和权限不随首卡顺序变化。
+    const review = {
+      id: "review-current",
+      createdAt: "2026-10-23T10:30:00+08:00",
+      reviewer: "当前审核人",
+    };
+    comments.value.push(
+      {
+        ...comments.value[0],
+        id: "current-1",
+        labelName: "当前对象1",
+        review,
+      },
+      {
+        ...comments.value[1],
+        id: "current-2",
+        labelName: "当前对象2",
+        review,
+      },
+    );
+    activeReviewId.value = review.id;
+    await nextTick();
+    expect(container.querySelectorAll(".arp-review-card")).toHaveLength(3);
+    expect(container.querySelector(".arp-review-empty")).toBeNull();
+    expect(container.querySelector(".arp-review-date")?.textContent).toBe(
+      "审核中",
+    );
+    expect(container.querySelectorAll("time")).toHaveLength(2);
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(2);
+    expect(
+      container
+        .querySelectorAll(".arp-review-card")[1]!
+        .querySelectorAll(".arp-comment-delete"),
+    ).toHaveLength(0);
+    storageBusy.value = true;
+    await nextTick();
+    const deleteButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="删除批注 当前对象1"]',
+    )!;
+    expect(deleteButton.disabled).toBe(true);
+    deleteButton.click();
+    expect(onDeleteComment).not.toHaveBeenCalled();
+    storageBusy.value = false;
+    await nextTick();
+    deleteButton.click();
+    await nextTick();
+    expect(onDeleteComment).toHaveBeenCalledWith("current-1");
+    expect(container.textContent).not.toContain("当前对象1");
+    expect(container.textContent).toContain("所有标签未贴边。");
+    const search = container.querySelector<HTMLInputElement>(
+      '[aria-label="搜索批注"]',
+    )!;
+    search.value = "李四";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(container.querySelectorAll(".arp-review-card")).toHaveLength(1);
+    expect(container.textContent).not.toContain("审核中");
+    expect(container.textContent).toContain("2026-10-21 16:20:00");
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(0);
+    search.value = "";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    activeReviewId.value = undefined;
+    await nextTick();
+    expect(container.querySelectorAll("time")).toHaveLength(3);
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(0);
+    expect(
+      container.querySelector(".arp-review-empty")?.textContent?.trim(),
+    ).toBe("暂无");
+    // 批次结束恢复真实日期；删空当前批次同样不会把历史卡片变为审核中。
+    activeReviewId.value = review.id;
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="删除批注 当前对象2"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("time")).toHaveLength(2);
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(0);
+    expect(container.querySelectorAll(".arp-review-card")).toHaveLength(3);
+    expect(
+      container.querySelector(".arp-review-empty")?.textContent?.trim(),
+    ).toBe("暂无");
+    comments.value = [];
+    await nextTick();
+    expect(container.querySelectorAll(".arp-review-card")).toHaveLength(1);
+    expect(container.querySelectorAll(".arp-comment-delete")).toHaveLength(0);
+    isQualityMode.value = false;
+    await nextTick();
+    expect(container.querySelectorAll(".arp-review-card")).toHaveLength(0);
+  });
+
+  it("同次审核显示一个日期和审核人，卡片中包含多个对象批注并支持搜索", async () => {
+    const review = {
+      id: "review-1",
+      createdAt: "2026-10-22T09:30:00+08:00",
+      reviewer: "王审核",
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: [],
+        comments: [
+          {
+            id: "c1",
+            order: 1,
+            labelName: "车辆1",
+            type: "must-fix",
+            reason: "修正边框",
+            review,
+          },
+          {
+            id: "c2",
+            order: 2,
+            labelName: "行人1",
+            type: "suggestion",
+            reason: "补充遮挡信息",
+            review,
+          },
+        ],
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')
+      ?.click();
+    await nextTick();
+    expect(container.querySelectorAll("article")).toHaveLength(1);
+    expect(container.querySelectorAll("time")).toHaveLength(1);
+    expect(container.textContent?.match(/王审核/g)).toHaveLength(1);
+    expect(container.textContent).toContain("车辆1必须修改修正边框");
+    expect(container.textContent).toContain("行人1建议修改补充遮挡信息");
+    const search = container.querySelector<HTMLInputElement>(
+      '[aria-label="搜索批注"]',
+    )!;
+    search.value = "遮挡";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(container.textContent).toContain("行人1");
+    expect(container.textContent).not.toContain("车辆1");
+    expect(container.textContent).toContain("王审核");
+  });
+
   it("父页面恢复空批注或保存新批注时，面板同步当前样本记录", async () => {
     const comments = ref<ImageAnnotationComment[]>([]);
     const container = document.createElement("div");
@@ -35,7 +325,7 @@ describe("AnnotationResultPanel", () => {
     app.use(i18n).use(Antd).mount(container);
     mountedApps.push(() => app.unmount());
     container
-      .querySelector<HTMLElement>('[role="tab"][aria-label="质检批注"]')
+      .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')
       ?.click();
     await nextTick();
     expect(container.textContent).not.toContain("框选范围");
@@ -53,6 +343,34 @@ describe("AnnotationResultPanel", () => {
     comments.value = [];
     await nextTick();
     expect(container.textContent).not.toContain("已保存的当前样本批注");
+  });
+  it("点击审核评论时发出对象定位事件", async () => {
+    const onCommentSelect = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: [],
+        comments: [
+          {
+            id: "comment-1",
+            order: 1,
+            labelName: "车辆1",
+            reason: "车牌号未填写",
+            type: "must-fix",
+          },
+        ],
+        onCommentSelect,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')
+      ?.click();
+    await nextTick();
+    container.querySelector<HTMLElement>(".arp-comment")?.click();
+    expect(onCommentSelect).toHaveBeenCalledWith("车辆1");
   });
   it("聚焦对象时切回标注对象并打开对象属性", async () => {
     const result: ImageAnnotationResult = {
@@ -83,12 +401,12 @@ describe("AnnotationResultPanel", () => {
     mountedApps.push(() => app.unmount());
 
     const commentsTab = container.querySelector<HTMLElement>(
-      '[role="tab"][aria-label="质检批注"]',
+      '[role="tab"][aria-label="审核批注"]',
     );
     commentsTab?.click();
     await nextTick();
     expect(container.querySelector(".arp-header strong")?.textContent).toBe(
-      "质检批注",
+      "审核批注",
     );
 
     selectedResultId.value = result.id;
@@ -107,5 +425,15 @@ describe("AnnotationResultPanel", () => {
       true,
     );
     expect(document.activeElement).toBe(focusedResult);
+
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')
+      ?.click();
+    await nextTick();
+    await panel.value?.focusResult(result, { preserveTab: true });
+    await nextTick();
+    expect(container.querySelector(".arp-header strong")?.textContent).toBe(
+      "审核批注",
+    );
   });
 });

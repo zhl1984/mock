@@ -103,10 +103,8 @@ export default function useHeader() {
     });
 
     let taskProfile = computed(() => getTaskProfile(taskType.value));
-
     let navPrevLabel = computed(() => taskProfile.value.prevNavLabel);
     let navNextLabel = computed(() => taskProfile.value.nextNavLabel);
-    let navCurrentLabel = computed(() => taskProfile.value.currentNavLabel);
 
     let clipIndex = computed(() => {
         updateStamp.value;
@@ -196,20 +194,19 @@ export default function useHeader() {
         await loadFrameWithSave(editor.getFrameSortNo());
     }
 
-    async function onPrevClip() {
+    /** Commit a validated sample number and restore the current value if switching fails. */
+    async function onClipIndexChange(value: number | string | null) {
         const bm = editor.businessManager as MockBusinessManager;
-        if (!bm?.canGoPrevClip?.()) return;
-        await switchDemoClip(editor, bm.clipIndex - 1);
-        dataIndex.value = editor.getFrameSortNo();
-        refreshHeaderState();
-    }
+        const targetIndex = Number(value) - 1;
+        if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= bm.clipCount) {
+            refreshHeaderState();
+            return;
+        }
+        if (targetIndex === bm.clipIndex) return;
 
-    async function onNextClip() {
-        const bm = editor.businessManager as MockBusinessManager;
-        if (!bm?.canGoNextClip?.()) return;
-        await switchDemoClip(editor, bm.clipIndex + 1);
+        const switched = await switchDemoClip(editor, targetIndex);
         dataIndex.value = editor.getFrameSortNo();
-        refreshHeaderState();
+        if (switched) refreshHeaderState();
     }
 
     async function onClose() {
@@ -240,12 +237,7 @@ export default function useHeader() {
         iState.stackMode = !iState.stackMode;
         persistStackMode(iState.stackMode);
         await setStackMode(editor, iState.stackMode);
-        editor.showMsg(
-            'success',
-            iState.stackMode
-                ? $$('stack-tip')
-                : '已切换为单帧',
-        );
+        editor.showMsg('success', iState.stackMode ? $$('stack-tip') : '已切换为单帧');
     }
 
     async function saveCurrentFrameIfNeeded(failedMessage?: string, force?: boolean) {
@@ -700,8 +692,7 @@ export default function useHeader() {
         onRedo,
         onPre,
         onNext,
-        onPrevClip,
-        onNextClip,
+        onClipIndexChange,
         onClose,
         onToggleValid,
         onToggleSkip,
@@ -719,11 +710,10 @@ export default function useHeader() {
         demoClipVisible,
         clipIndex,
         clipTotal,
-        taskName,
-        taskType,
         navPrevLabel,
         navNextLabel,
-        navCurrentLabel,
+        taskName,
+        taskType,
         onSwitchTaskType,
         onValidate,
         onCommitSample,

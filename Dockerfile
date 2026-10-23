@@ -1,4 +1,4 @@
-FROM git.whdei.com:5050/autolabeling/fe-management/base-node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
 ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com

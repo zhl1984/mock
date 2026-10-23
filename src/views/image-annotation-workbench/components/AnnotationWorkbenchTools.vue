@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Tooltip } from "ant-design-vue";
 import {
@@ -10,8 +10,11 @@ import {
 import AnnotationHelpPanel from "./AnnotationHelpPanel.vue";
 
 defineProps<{ light: boolean }>();
+const emit = defineEmits<{ helpOpenChange: [open: boolean] }>();
 const { t } = useI18n();
 const helpOpen = ref(false);
+// 帮助打开期间暂停工作台工具快捷键，避免阅读或搜索时切换工具。
+watch(helpOpen, (open) => emit("helpOpenChange", open));
 const fullscreen = ref(false);
 const switching = ref(false);
 const fullscreenLabel = computed(() =>

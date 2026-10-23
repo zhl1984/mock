@@ -40,15 +40,36 @@ function clearRoiGroup(editor: Editor) {
     if (editor.pc.trimBox) editor.pc.trimBox.visible = false;
 }
 
-/**
- * Draw annotation ROI as a ground-plane fence in ego/vehicle frame.
- * Convention: +X forward, +Y left, Z up.
- */
+/** Resolve vehicle heading from the front camera's optical axis, projected onto XY. */
+function getVehicleHeading(editor: Editor): number {
+    // The fusion sample's cam_0 is the forward-facing camera; other views may face sideways.
+    const front = editor.state.imgViews.find((view) =>
+        /^(cam_0|front|camera_front)$/i.test(view.name),
+    );
+    if (!front || front.cameraExternal.length !== 16) return 0;
+    const external = new THREE.Matrix4().fromArray(front.cameraExternal).transpose();
+    // Invalid calibration must not turn a previously valid fence into NaN geometry.
+    if (!external.elements.every(Number.isFinite) || Math.abs(external.determinant()) < 1e-8)
+        return 0;
+    const forward = new THREE.Vector3(0, 0, 1).transformDirection(external.invert());
+    if (Math.hypot(forward.x, forward.y) < 1e-6) return 0;
+    return Math.atan2(forward.y, forward.x);
+}
+
+/** Draw a vehicle-aligned fence using the configured horizontal distances and height limits. */
 export function applyRoiVisualization(editor: Editor) {
     clearRoiGroup(editor);
     const roi = getEditorRoi(editor);
-    const groundZ = Number(editor.state.config.pointGround) || 0;
-    const height = 1.6;
+    const [bottomZ, topZ] = editor.state.config.heightRange;
+    // Point bounds are not initialized until the first cloud has loaded.
+    if (
+        !editor.pc.groupPoints.children.length ||
+        !Number.isFinite(bottomZ) ||
+        !Number.isFinite(topZ) ||
+        bottomZ > topZ
+    )
+        return;
+    const heading = getVehicleHeading(editor);
 
     const xMin = -Math.max(0, roi.backward);
     const xMax = Math.max(0, roi.forward);
@@ -56,10 +77,10 @@ export function applyRoiVisualization(editor: Editor) {
     const yMax = Math.max(0, roi.left);
 
     const corners = [
-        new THREE.Vector3(xMin, yMin, groundZ),
-        new THREE.Vector3(xMax, yMin, groundZ),
-        new THREE.Vector3(xMax, yMax, groundZ),
-        new THREE.Vector3(xMin, yMax, groundZ),
+        new THREE.Vector3(xMin, yMin, bottomZ),
+        new THREE.Vector3(xMax, yMin, bottomZ),
+        new THREE.Vector3(xMax, yMax, bottomZ),
+        new THREE.Vector3(xMin, yMax, bottomZ),
     ];
 
     const positions: number[] = [];
@@ -71,12 +92,12 @@ export function applyRoiVisualization(editor: Editor) {
     }
     // Vertical posts + top ring (fence)
     corners.forEach((c) => {
-        positions.push(c.x, c.y, c.z, c.x, c.y, c.z + height);
+        positions.push(c.x, c.y, bottomZ, c.x, c.y, topZ);
     });
     for (let i = 0; i < 4; i++) {
         const a = corners[i];
         const b = corners[(i + 1) % 4];
-        positions.push(a.x, a.y, a.z + height, b.x, b.y, b.z + height);
+        positions.push(a.x, a.y, topZ, b.x, b.y, topZ);
     }
 
     const geometry = new THREE.BufferGeometry();
@@ -93,7 +114,7 @@ export function applyRoiVisualization(editor: Editor) {
 
     // Semi-transparent ground fill
     const fillGeom = new THREE.PlaneGeometry(xMax - xMin, yMax - yMin);
-    fillGeom.rotateX(-Math.PI / 2);
+    // PlaneGeometry already lies in XY; Z is the point cloud's vertical axis.
     const fillMat = new THREE.MeshBasicMaterial({
         color: 0x3dd68c,
         transparent: true,
@@ -102,20 +123,24 @@ export function applyRoiVisualization(editor: Editor) {
         side: THREE.DoubleSide,
     });
     const fill = new THREE.Mesh(fillGeom, fillMat);
-    fill.position.set((xMin + xMax) / 2, (yMin + yMax) / 2, groundZ + 0.02);
+    fill.position.set((xMin + xMax) / 2, (yMin + yMax) / 2, bottomZ + 0.02);
     fill.userData.demoRoi = true;
 
     const group = new THREE.Group();
     group.name = ROI_GROUP_NAME;
     group.userData.demoRoi = true;
     group.add(lines, fill);
+    group.rotation.z = heading;
     editor.pc.scene.add(group);
 
     // Also drive built-in trimBox for tools that look at it
     const box = new THREE.Box3(
-        new THREE.Vector3(xMin, yMin, groundZ),
-        new THREE.Vector3(xMax, yMax, groundZ + height),
+        new THREE.Vector3(xMin, yMin, bottomZ),
+        new THREE.Vector3(xMax, yMax, topZ),
     );
+    // trimBox is an invisible axis-aligned helper, so keep its world bounds consistent.
+    group.updateMatrixWorld(true);
+    box.applyMatrix4(group.matrixWorld);
     editor.pc.trimBox.box.copy(box);
     editor.pc.trimBox.visible = false;
 

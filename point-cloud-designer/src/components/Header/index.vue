@@ -2,14 +2,7 @@
     <div class="pc-flow">
         <div v-if="nonKeyframeTip" class="pc-flow__tip">{{ nonKeyframeTip }}</div>
         <div class="pc-flow__left">
-            <HeaderActionIcon
-                :title="$$('btn-close')"
-                :label="$$('btn-close')"
-                :disabled="blocking"
-                @click="onClose"
-            >
-                <template #icon><CloseOutlined /></template>
-            </HeaderActionIcon>
+            <HeaderStatusPill v-if="!isQcMode" :label="saveStatus" :tone="saveStatusTone" dot />
             <template v-if="!isQcMode">
                 <HeaderActionIcon
                     :title="$$('btn-undo')"
@@ -25,18 +18,29 @@
                 >
                     <template #icon><RedoOutlined /></template>
                 </HeaderActionIcon>
+                <HeaderActionIcon
+                    :title="$$('btn-save')"
+                    :label="$$('btn-save')"
+                    :disabled="blocking || !currentFrame"
+                    :loading="bsState.saving"
+                    @click="onSave"
+                >
+                    <template #icon><SaveOutlined /></template>
+                </HeaderActionIcon>
+                <HeaderActionIcon
+                    :title="$$('btn-commit')"
+                    :label="$$('btn-commit')"
+                    :disabled="blocking || !currentFrame"
+                    :loading="bsState.submitting"
+                    @click="onCommitSample"
+                >
+                    <template #icon><SendOutlined /></template>
+                </HeaderActionIcon>
             </template>
             <div v-if="isQcMode" class="qc-mode-badge">{{ $$('qc-mode-badge') }}</div>
-            <TaskTypeSelector
-                v-if="demoMode"
-                :model-value="taskType"
-                :disabled="blocking"
-                @change="onSwitchTaskType"
-            />
-            <div v-else-if="taskName" class="task-header-info" :title="taskName">
+            <div v-if="!demoMode && taskName" class="task-header-info" :title="taskName">
                 <span class="task-header-name">{{ taskName }}</span>
             </div>
-            <HeaderPerformance />
         </div>
         <div class="pc-flow__center">
             <ClipNavigator
@@ -44,13 +48,9 @@
                 :clip-index="clipIndex"
                 :total="clipTotal"
                 :disabled="blocking"
-                :prev-title="navPrevLabel"
-                :next-title="navNextLabel"
                 :prev-label="navPrevLabel"
                 :next-label="navNextLabel"
-                :current-nav-label="navCurrentLabel"
-                @pre="onPrevClip"
-                @next="onNextClip"
+                @change="onClipIndexChange"
             />
             <QcCommentButton
                 v-if="isQcMode"
@@ -90,21 +90,6 @@
             />
         </div>
         <div class="pc-flow__right">
-            <HeaderStatusPill
-                :label="qualitySummary"
-                :title="$$('quality-title')"
-                tone="info"
-            />
-            <HeaderStatusPill v-if="!isQcMode" :label="saveStatus" :tone="saveStatusTone" dot />
-            <HeaderActionIcon
-                v-if="!isQcMode"
-                :title="$$('btn-submit')"
-                :label="$$('btn-submit')"
-                :disabled="blocking"
-                @click="onValidate"
-            >
-                <template #icon><CheckCircleOutlined /></template>
-            </HeaderActionIcon>
             <HeaderActionIcon :title="$$('btn-shortcut')" :disabled="blocking" @click="onHelp">
                 <template #icon><QuestionCircleOutlined /></template>
             </HeaderActionIcon>
@@ -137,12 +122,12 @@
 
 <script setup lang="ts">
     import {
-        CheckCircleOutlined,
-        CloseOutlined,
         FullscreenExitOutlined,
         FullscreenOutlined,
         QuestionCircleOutlined,
         RedoOutlined,
+        SaveOutlined,
+        SendOutlined,
         UndoOutlined,
     } from '@ant-design/icons-vue';
     import { useInjectEditor } from '../../state';
@@ -152,13 +137,11 @@
     import FrameNavigator from './components/FrameNavigator.vue';
     import ClipNavigator from './components/ClipNavigator.vue';
     import HeaderActionIcon from './components/HeaderActionIcon.vue';
-    import HeaderPerformance from './components/HeaderPerformance.vue';
     import HeaderStatusPill from './components/HeaderStatusPill.vue';
     import QcCommentButton from '../Qc/QcCommentButton.vue';
     import QcCommentModal from '../Qc/QcCommentModal.vue';
     import QcCommentHistory from '../Qc/QcCommentHistory.vue';
     import useQcComments from '../Qc/useQcComments';
-    import TaskTypeSelector from './components/TaskTypeSelector.vue';
     import type { QcCommentNature } from '../../common/qcComments';
 
     let {
@@ -170,33 +153,27 @@
         onIndexChange,
         onHelp,
         onIndexBlur,
+        onSave,
         onUndo,
         onRedo,
         onPre,
         onNext,
-        onPrevClip,
-        onNextClip,
-        onClose,
-        onValidate,
+        onClipIndexChange,
         onCommitSample,
-        onSubmit,
-        onSwitchTaskType,
+        currentFrame,
         canUndo,
         canRedo,
         saveStatus,
         saveStatusTone,
-        qualitySummary,
         frameSortNo,
         frameTotal,
         nonKeyframeTip,
         demoClipVisible,
         clipIndex,
         clipTotal,
-        taskName,
-        taskType,
         navPrevLabel,
         navNextLabel,
-        navCurrentLabel,
+        taskName,
     } = useHeader();
     let { init } = useFlow();
     let editor = useInjectEditor();

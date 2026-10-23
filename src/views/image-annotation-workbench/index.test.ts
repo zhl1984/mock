@@ -1,38 +1,116 @@
-import {
-  useMockFileStorage,
-  failMockFileWrites,
-} from "@/test/mock-file-storage";
+import { useMockFileStorage } from "@/test/mock-file-storage";
+import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
 import { createApp, defineComponent, h, nextTick } from "vue";
+import { createPinia } from "pinia";
 import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
-import { readImageAnnotationMock } from "@/api/image-annotation-mock";
-import Workbench from "./index.vue";
+let annotationMock: typeof import("@/api/image-annotation-mock");
+let Workbench: (typeof import("./index.vue"))["default"];
+/** 读取当前模块会话，页面重载后跟随新的 API 实例。 */
+const readImageAnnotationMock = (sampleId: string) =>
+  annotationMock.readImageAnnotationMock(sampleId);
+/** 模拟 API 保存拒绝，验证页面仍保留原批注和输入。 */
+function failMockFileWrites(): void {
+  vi.spyOn(annotationMock, "saveImageAnnotationMock").mockRejectedValue(
+    new Error("Mock session save failed"),
+  );
+}
+import { createSequence } from "./sequence";
+import { useUserStore } from "@/stores/user";
 
+const testRoute = vi.hoisted(() => ({ name: "image-annotation-workbench" }));
+const routerPush = vi.hoisted(() => vi.fn());
+const routerReplace = vi.hoisted(() => vi.fn());
+// 用户 store 仅提供审核人；认证请求及其路由依赖不在本测试范围。
+vi.mock("@/api/auth", () => ({ getMemberInfoApi: vi.fn() }));
+// 页面测试只验证标注和配置协作，图片加载成功状态由帧 API 专项测试覆盖。
+vi.mock("@/api/image-annotation-workbench", () => ({
+  loadAnnotationFrame: vi.fn(async (sampleId: string, frame: number) => ({
+    sampleId,
+    frame,
+    sceneOffset: 0,
+  })),
+}));
 // 隔离绘制与动画；保留页面保存按钮、状态和真实存储 API。
 vi.mock("vue-router", () => ({
-  useRoute: () => ({ name: "image-annotation-workbench" }),
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useRoute: () => testRoute,
+  useRouter: () => ({
+    push: routerPush,
+    replace: routerReplace,
+    back: vi.fn(),
+  }),
 }));
 vi.mock("./components/AnnotationCanvas.vue", () => ({
-  default: { template: "<div />" },
+  default: {
+    props: ["loading"],
+    emits: ["create", "toolDrop"],
+    template: `<div><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
+  },
 }));
 vi.mock("./components/AnnotationTimeline.vue", () => ({
-  default: { template: "<div />" },
+  default: { template: '<div aria-label="测试时间轴" />' },
 }));
 vi.mock("./components/AnnotationResultPanel.vue", () => ({
-  default: { template: "<div />" },
+  default: {
+    props: ["selectedResultId"],
+    emits: [
+      "qualityComment",
+      "sampleComment",
+      "commentSelect",
+      "deleteComment",
+      "deleteResult",
+      "select",
+      "visibilityChange",
+      "groupVisibilityChange",
+    ],
+    setup: () => ({ openComments: vi.fn(), focusResult: vi.fn() }),
+    template: `<div><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
+      <button @click="$emit('sampleComment')">样本批注</button>
+      <button @click="$emit('commentSelect', '样本')">定位样本批注</button>
+      <button @click="$emit('qualityComment', 'result-1')">批注车辆1</button>
+      <button @click="$emit('qualityComment', 'result-2')">批注车辆2</button>
+      <button @click="$emit('commentSelect', '已删除对象1')">定位已删除对象</button>
+      <button @click="$emit('deleteComment', 'comment-1')">删除样本批注</button>
+      <button @click="$emit('deleteComment', 'comment-2')">删除车辆批注</button>
+      <button @click="$emit('deleteComment', 'comment-4')">删除历史批注</button>
+      <button @click="$emit('deleteComment', 'current-comment-1')">删除当前批注1</button>
+      <button @click="$emit('deleteComment', 'current-comment-2')">删除当前批注2</button>
+      <button @click="$emit('deleteResult', 'result-1')">删除车辆对象</button>
+      <button @click="$emit('select', 'result-1')">选中车辆对象</button>
+      <button @click="$emit('select', 'global-weather')">选中环境标签</button>
+      <button @click="$emit('visibilityChange', 'result-1')">切换车辆对象可见性</button>
+      <button @click="$emit('groupVisibilityChange', '车辆')">切换车辆类别可见性</button>
+    </div>`,
+  },
 }));
 
 let dispose = () => {};
 useMockFileStorage();
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  annotationMock = await import("@/api/image-annotation-mock");
+  Workbench = (await import("./index.vue")).default;
+  // Ant Design 表单栅格依赖浏览器媒体查询，JSDOM 需要提供兼容实现。
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn(() => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+  testRoute.name = "image-annotation-workbench";
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
+  routerPush.mockReset();
+  routerReplace.mockReset();
   vi.spyOn(message, "success");
   vi.spyOn(message, "error");
+  vi.spyOn(message, "info");
+  vi.spyOn(message, "warning");
 });
 afterEach(() => {
   dispose();
@@ -44,7 +122,13 @@ function mountPage(): HTMLElement {
   const root = document.createElement("div");
   document.body.append(root);
   const app = createApp(defineComponent({ render: () => h(Workbench) }));
-  app.use(i18n).use(Antd).mount(root);
+  const pinia = createPinia();
+  app.use(pinia).use(i18n).use(Antd);
+  useUserStore(pinia).user = {
+    userName: "测试审核人",
+    loginName: "reviewer",
+  } as NonNullable<ReturnType<typeof useUserStore>["user"]>;
+  app.mount(root);
   dispose = () => {
     app.unmount();
     root.remove();
@@ -55,13 +139,892 @@ function mountPage(): HTMLElement {
 /** 按可见名称操作，避免测试依赖模板层级和样式类。 */
 function click(page: HTMLElement, label: string): void {
   const button = Array.from(page.querySelectorAll("button")).find(
-    (item) => item.textContent?.trim() === label,
+    // Ant Design 会在两个汉字按钮文字之间插入空格，按可见文案匹配。
+    (item) => item.textContent?.replace(/\s/g, "") === label.replace(/\s/g, ""),
   );
   if (!button) throw new Error(`Missing button: ${label}`);
   button.click();
 }
 
 describe("图像标注保存操作", () => {
+  it.each(["image-annotation-workbench", "image-annotation-quality"])(
+    "%s 中可整类显隐，混合状态先全部隐藏，单对象可独立切换",
+    async (mode) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults();
+      snapshot.results[0]!.visible = false;
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      testRoute.name = mode;
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      /** 读取真实暂存结果，覆盖父级事件接线及两种模式的权限判断。 */
+      const getResults = async () =>
+        (await readImageAnnotationMock("sample-1")).results;
+      click(page, "切换车辆类别可见性");
+      await nextTick();
+      expect(
+        (await getResults())
+          .filter((item) => item.label === "车辆")
+          .every((item) => !item.visible),
+      ).toBe(true);
+      expect(
+        (await getResults()).filter((item) => item.label !== "车辆"),
+      ).toEqual(
+        expect.arrayContaining(
+          snapshot.results.filter((item) => item.label !== "车辆"),
+        ),
+      );
+      click(page, "切换车辆类别可见性");
+      await nextTick();
+      expect(
+        (await getResults())
+          .filter((item) => item.label === "车辆")
+          .every((item) => item.visible),
+      ).toBe(true);
+      click(page, "切换车辆对象可见性");
+      await nextTick();
+      const results = await getResults();
+      expect(results.find((item) => item.id === "result-1")?.visible).toBe(
+        false,
+      );
+      expect(results.find((item) => item.id === "result-2")?.visible).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each(["button", "q", "drop"])(
+    "通过 %s 切到移动工具清空选择，数据和撤回历史不变",
+    async (entry) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults();
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      page
+        .querySelector<HTMLButtonElement>('[aria-label="多边形工具"]')!
+        .click();
+      click(page, "选中车辆对象");
+      await nextTick();
+      expect(
+        page.querySelector('[aria-label="测试选中对象"]')?.textContent,
+      ).toBe("result-1");
+      if (entry === "button")
+        page
+          .querySelector<HTMLButtonElement>('[aria-label="移动工具"]')!
+          .click();
+      else if (entry === "q")
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+      else click(page, "拖入移动工具");
+      await nextTick();
+      expect(
+        page.querySelector('[aria-label="测试选中对象"]')?.textContent,
+      ).toBe("未选中");
+      expect(
+        page
+          .querySelector('[aria-label="移动工具"]')
+          ?.classList.contains("iaw-tool--active"),
+      ).toBe(true);
+      expect(
+        page.querySelector<HTMLButtonElement>('[title="撤回"]')?.disabled,
+      ).toBe(true);
+      expect(await readImageAnnotationMock("sample-1")).toEqual(snapshot);
+    },
+  );
+
+  it.each(["image-annotation-workbench", "image-annotation-quality"])(
+    "%s 中 Esc 取消对象焦点，不删除对象或更换工具",
+    async (mode) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults();
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      testRoute.name = mode;
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      click(page, "选中车辆对象");
+      await nextTick();
+      const target = [
+        ...page.querySelectorAll<HTMLButtonElement>("button"),
+      ].find((button) => button.textContent === "选中车辆对象")!;
+      target.focus();
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      await nextTick();
+      expect(event.defaultPrevented).toBe(true);
+      expect(
+        page.querySelector('[aria-label="测试选中对象"]')?.textContent,
+      ).toBe("未选中");
+      expect(document.activeElement).not.toBe(target);
+      expect(
+        page
+          .querySelector('[aria-label="移动工具"]')
+          ?.classList.contains("iaw-tool--active"),
+      ).toBe(true);
+      expect(
+        page.querySelector<HTMLButtonElement>('[title="撤回"]')?.disabled,
+      ).toBe(true);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+      expect(await readImageAnnotationMock("sample-1")).toEqual(snapshot);
+    },
+  );
+
+  it("Esc 可取消输入框中的对象焦点，打开下拉框时优先关闭浮层", async () => {
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(page, "选中环境标签");
+    const input = document.createElement("input");
+    page.append(input);
+    input.setAttribute("aria-expanded", "true");
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(page.querySelector('[aria-label="测试选中对象"]')?.textContent).toBe(
+      "global-weather",
+    );
+    input.removeAttribute("aria-expanded");
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(page.querySelector('[aria-label="测试选中对象"]')?.textContent).toBe(
+      "未选中",
+    );
+  });
+
+  it.each(["Backspace", "Delete"])(
+    "选中对象后按 %s 删除并暂存，撤回恢复完整对象",
+    async (key) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults();
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(
+          [...page.querySelectorAll("button")].find(
+            (button) => button.textContent === "绘制测试矩形",
+          )?.disabled,
+        ).toBe(false),
+      );
+      click(page, "选中车辆对象");
+      const before = await readImageAnnotationMock("sample-1");
+      expect(before.sequence?.tracks).toHaveLength(3);
+      const event = new KeyboardEvent("keydown", {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(event);
+      await nextTick();
+      expect(event.defaultPrevented).toBe(true);
+      expect(
+        (await readImageAnnotationMock("sample-1")).sequence?.tracks,
+      ).toHaveLength(2);
+      click(page, "撤回");
+      await nextTick();
+      expect((await readImageAnnotationMock("sample-1")).sequence).toEqual(
+        before.sequence,
+      );
+      // 删除后已清空选择，撤回不自动重新选择，重复按键不能误删其他对象。
+      const repeated = new KeyboardEvent("keydown", { key, cancelable: true });
+      document.dispatchEvent(repeated);
+      expect(repeated.defaultPrevented).toBe(false);
+    },
+  );
+
+  it("输入、弹窗、组合键、输入法和长按重复不会删除选中对象", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(
+        [...page.querySelectorAll("button")].find(
+          (button) => button.textContent === "绘制测试矩形",
+        )?.disabled,
+      ).toBe(false),
+    );
+    click(page, "选中车辆对象");
+    const before = await readImageAnnotationMock("sample-1");
+    for (const selector of [
+      "input",
+      "textarea",
+      "select",
+      "contenteditable",
+      "dialog",
+    ]) {
+      const target = document.createElement(
+        ["contenteditable", "dialog"].includes(selector) ? "div" : selector,
+      );
+      if (selector === "contenteditable")
+        target.setAttribute("contenteditable", "true");
+      if (selector === "dialog") target.setAttribute("role", "dialog");
+      page.append(target);
+      for (const key of ["Backspace", "Delete"]) {
+        const event = new KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+        });
+        target.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+      target.remove();
+    }
+    for (const flags of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+      { shiftKey: true },
+      { isComposing: true },
+      { repeat: true },
+    ]) {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Delete", ...flags }),
+      );
+    }
+    page.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
+    await nextTick();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+    expect(await readImageAnnotationMock("sample-1")).toEqual(before);
+  });
+
+  it("未选中对象和选中全局标签时删除快捷键不执行", async () => {
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const before = await readImageAnnotationMock("sample-1");
+    for (const selected of [false, true]) {
+      if (selected) click(page, "选中环境标签");
+      for (const key of ["Backspace", "Delete"]) {
+        const event = new KeyboardEvent("keydown", { key, cancelable: true });
+        document.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
+    expect(await readImageAnnotationMock("sample-1")).toEqual(before);
+  });
+
+  it("审核模式下选中的对象不能通过删除快捷键移除", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(page, "选中车辆对象");
+    for (const key of ["Backspace", "Delete"])
+      document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    expect(await readImageAnnotationMock("sample-1")).toEqual(snapshot);
+  });
+
+  it("无标注对象也能保存样本批注，复用当前批次并保留历史，失败保留输入", async () => {
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const initial = await readImageAnnotationMock("sample-1");
+    click(page, "样本批注");
+    await nextTick();
+    const dialog = await vi.waitFor(() => {
+      const item = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+      ).find((element) => element.textContent?.includes("样本批注"));
+      expect(item).toBeDefined();
+      return item!;
+    });
+    expect(
+      dialog.querySelector<HTMLInputElement>('input[value="must-fix"]')!
+        .checked,
+    ).toBe(true);
+    const input = dialog.querySelector("textarea")!;
+    input.value = "所有标签需要贴边";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog
+      .querySelector<HTMLInputElement>('input[value="suggestion"]')!
+      .click();
+    await nextTick();
+    click(dialog, "保存");
+    await vi.waitFor(() =>
+      expect(message.success).toHaveBeenCalledWith("保存成功"),
+    );
+    const saved = await readImageAnnotationMock("sample-1");
+    expect(saved.comments.slice(0, initial.comments.length)).toEqual(
+      initial.comments,
+    );
+    expect(saved.comments.at(-1)).toMatchObject({
+      labelName: "样本",
+      reason: "所有标签需要贴边",
+      type: "suggestion",
+      review: { id: saved.activeReview!.id, reviewer: "测试审核人" },
+    });
+    click(page, "定位样本批注");
+    expect(message.warning).not.toHaveBeenCalled();
+    click(page, "样本批注");
+    await nextTick();
+    expect(input.value).toBe("所有标签需要贴边");
+    input.value = "修改后的样本意见";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    failMockFileWrites();
+    click(dialog, "保存");
+    await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
+    expect(input.value).toBe("修改后的样本意见");
+    expect(dialog.style.display).not.toBe("none");
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      saved.comments,
+    );
+    vi.mocked(annotationMock.saveImageAnnotationMock).mockRestore();
+    click(dialog, "保存");
+    await vi.waitFor(() => expect(message.success).toHaveBeenCalledTimes(2));
+    const updated = await readImageAnnotationMock("sample-1");
+    expect(updated.activeReview).toEqual(saved.activeReview);
+    expect(updated.comments).toHaveLength(saved.comments.length);
+    expect(updated.comments.at(-1)).toMatchObject({
+      id: saved.comments.at(-1)!.id,
+      labelName: "样本",
+      reason: "修改后的样本意见",
+    });
+  });
+
+  it.each(["image-annotation-workbench", "image-annotation-quality"])(
+    "%s 进入默认选中移动工具并关闭时间轴，审核地址切回标注模式",
+    async (routeName) => {
+      testRoute.name = routeName;
+      const page = mountPage();
+      await nextTick();
+      expect(page.querySelector('[aria-label="测试时间轴"]')).toBeNull();
+      expect(
+        page
+          .querySelector('[aria-label="移动工具"]')
+          ?.classList.contains("iaw-tool--active"),
+      ).toBe(true);
+      // 审核直达入口会归一到标注路由，常规入口无需重新导航。
+      if (routeName === "image-annotation-quality")
+        expect(routerReplace).toHaveBeenCalledWith({
+          name: "image-annotation-workbench",
+        });
+      else expect(routerReplace).not.toHaveBeenCalled();
+    },
+  );
+  it("绘制后无需点保存即暂存，切换样本及重新挂载恢复完整标注", async () => {
+    let page = mountPage();
+    const waitIdle = async () => {
+      await nextTick();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+    };
+    await waitIdle();
+    click(page, "绘制测试矩形");
+    const draft = await readImageAnnotationMock("sample-1");
+    expect(draft.sequence?.tracks).toHaveLength(1);
+    expect(draft.sequence?.tracks[0].keyframes[1].label).toBe("小轿车");
+    expect(draft.status).toBe("draft");
+    click(page, "下一样本");
+    await waitIdle();
+    expect(
+      (await readImageAnnotationMock("sample-2")).results.every(
+        (item) => item.isGlobalTag,
+      ),
+    ).toBe(true);
+    click(page, "上一样本");
+    await waitIdle();
+    expect((await readImageAnnotationMock("sample-1")).sequence).toEqual(
+      draft.sequence,
+    );
+    dispose();
+    page = mountPage();
+    await waitIdle();
+    expect((await readImageAnnotationMock("sample-1")).sequence).toEqual(
+      draft.sequence,
+    );
+  });
+
+  it("配置面板清除全帧标注并还原审核批注，标注可撤回且不影响其他样本", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    const initialComments = structuredClone(snapshot.comments);
+    // 模拟删除初始批注、添加新内容并留有上一轮审核结论的样本。
+    snapshot.activeReview = snapshot.comments[0].review;
+    snapshot.review = {
+      decision: "reject",
+      reason: "需要返工",
+      type: "must-fix",
+    };
+    snapshot.comments = [
+      { ...snapshot.comments[0], id: "comment-custom", reason: "新增审核意见" },
+    ];
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    const track = snapshot.sequence.tracks[0];
+    const first = track.keyframes[1];
+    track.keyframes[9] = { ...first, x: 70 };
+    track.interpolated[5] = { ...first, x: 46 };
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    const otherSample = await readImageAnnotationMock("sample-2");
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    page.querySelector<HTMLButtonElement>('[aria-label="工作台配置"]')!.click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('[aria-label="工作台配置"][role="dialog"]'),
+      ).not.toBeNull(),
+    );
+    document.querySelector<HTMLButtonElement>("#aws-timeline")!.click();
+    await nextTick();
+    expect(page.querySelector('[aria-label="测试时间轴"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>("#aws-timeline")!.click();
+    await nextTick();
+    expect(page.querySelector('[aria-label="测试时间轴"]')).toBeNull();
+    document.querySelector<HTMLButtonElement>("#aws-quality-mode")!.click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "image-annotation-quality",
+    });
+    click(document.body, "清除数据");
+    await vi.waitFor(() =>
+      expect(message.success).toHaveBeenCalledWith("当前样本标注数据已清除"),
+    );
+    const cleared = await readImageAnnotationMock("sample-1");
+    expect(cleared.sequence?.tracks).toEqual([]);
+    expect(cleared.results.every((result) => result.isGlobalTag)).toBe(true);
+    expect(cleared.comments).toEqual(initialComments);
+    expect(cleared.activeReview).toBeUndefined();
+    expect(cleared.review).toBeUndefined();
+    expect(await readImageAnnotationMock("sample-2")).toEqual(otherSample);
+    click(page, "撤回");
+    click(page, "保存");
+    await vi.waitFor(() =>
+      expect(message.success).toHaveBeenCalledWith("标注结果已保存"),
+    );
+    expect((await readImageAnnotationMock("sample-1")).sequence).toEqual(
+      snapshot.sequence,
+    );
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      initialComments,
+    );
+    // 重建页面继续读取重置结果，不恢复清除前的批注或审核批次。
+    dispose();
+    const reopened = mountPage();
+    await vi.waitFor(() =>
+      expect(reopened.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const restored = await readImageAnnotationMock("sample-1");
+    expect(restored.comments).toEqual(initialComments);
+    expect(restored.activeReview).toBeUndefined();
+    expect(restored.review).toBeUndefined();
+  });
+
+  it("清除保存失败时保留原标注、审核批注及历史", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    snapshot.activeReview = snapshot.comments[0].review;
+    snapshot.review = {
+      decision: "reject",
+      reason: "需要返工",
+      type: "must-fix",
+    };
+    snapshot.comments = snapshot.comments.slice(1);
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    page.querySelector<HTMLButtonElement>('[aria-label="工作台配置"]')!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector(".aws-clear")).not.toBeNull(),
+    );
+    failMockFileWrites();
+    click(document.body, "清除数据");
+    await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
+    expect(await readImageAnnotationMock("sample-1")).toEqual(snapshot);
+    expect(
+      page.querySelector<HTMLButtonElement>('[title="撤回"]')!.disabled,
+    ).toBe(true);
+    expect(message.success).not.toHaveBeenCalled();
+  });
+
+  it("对象删除接入工作台，保存后移除指定对象并支持撤回", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    const page = mountPage();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(page, "删除车辆对象");
+    click(page, "保存");
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    expect(
+      (await readImageAnnotationMock("sample-1")).sequence?.tracks.some(
+        (track) => track.id === "result-1",
+      ),
+    ).toBe(false);
+    click(page, "撤回");
+    click(page, "保存");
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    expect(
+      (await readImageAnnotationMock("sample-1")).sequence?.tracks.some(
+        (track) => track.id === "result-1",
+      ),
+    ).toBe(true);
+  });
+
+  it("移动、矩形和多边形工具可用，其余四个工具不能点击或通过快捷键启用", async () => {
+    const page = mountPage();
+    await nextTick();
+    expect(page.querySelector('[aria-label="矩形工具（AI辅助）"]')).toBeNull();
+    const tools = [
+      ["q", "移动工具"],
+      ["1", "矩形工具"],
+      ["2", "多边形工具"],
+    ];
+    for (const [key, label] of tools) {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+      await nextTick();
+      expect(
+        page
+          .querySelector(`.iaw-tools [aria-label="${label}"]`)
+          ?.classList.contains("iaw-tool--active"),
+      ).toBe(true);
+    }
+    const disabledTools = [
+      ["3", "线段工具"],
+      ["4", "立体框工具"],
+      ["5", "骨骼点工具"],
+      ["6", "点工具"],
+    ];
+    for (const [key, label] of disabledTools) {
+      const button = page.querySelector<HTMLButtonElement>(
+        `.iaw-tools [aria-label="${label}"]`,
+      )!;
+      expect(button.disabled).toBe(true);
+      button.click();
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+      await nextTick();
+      expect(button.classList.contains("iaw-tool--active")).toBe(false);
+    }
+    const input = document.createElement("input");
+    page.append(input);
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "q", bubbles: true }),
+    );
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "q", ctrlKey: true }),
+    );
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "q", isComposing: true }),
+    );
+    await nextTick();
+    expect(
+      page
+        .querySelector('[aria-label="多边形工具"]')
+        ?.classList.contains("iaw-tool--active"),
+    ).toBe(true);
+    page.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
+    await nextTick();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+    await nextTick();
+    expect(
+      page
+        .querySelector('[aria-label="多边形工具"]')
+        ?.classList.contains("iaw-tool--active"),
+    ).toBe(true);
+  });
+
+  it("审核模式快捷键不会启用绘制工具", async () => {
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await nextTick();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "6" }));
+    await nextTick();
+    expect(page.querySelectorAll(".iaw-tools button")).toHaveLength(2);
+    expect(
+      page
+        .querySelector('[aria-label="移动工具"]')
+        ?.classList.contains("iaw-tool--active"),
+    ).toBe(true);
+  });
+
+  it("没有当前审核批次时拒绝删除初始历史卡片的批注", async () => {
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const before = await readImageAnnotationMock("sample-1");
+    click(page, "删除样本批注");
+    click(page, "删除历史批注");
+    await nextTick();
+    expect(await readImageAnnotationMock("sample-1")).toEqual(before);
+    expect(message.error).not.toHaveBeenCalled();
+  });
+
+  it("审核评论对应对象已删除时保持当前选择并提示", async () => {
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(page, "定位已删除对象");
+    expect(message.warning).toHaveBeenCalledWith("标签对象已被删除");
+  });
+
+  it("审核删除支持暂存，保存失败保留批注，标注模式拒绝删除", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    const review = {
+      id: "current-review",
+      createdAt: "2026-10-23T10:30:00+08:00",
+      reviewer: "测试审核人",
+    };
+    snapshot.activeReview = review;
+    snapshot.comments.push(
+      { ...snapshot.comments[0], id: "current-comment-1", review },
+      { ...snapshot.comments[1], id: "current-comment-2", review },
+    );
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    testRoute.name = "image-annotation-quality";
+    let page = mountPage();
+    /** 等待页面异步读写结束，确保断言覆盖保存结果。 */
+    const waitIdle = async () => {
+      await nextTick();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+    };
+    await waitIdle();
+    const before = await readImageAnnotationMock("sample-1");
+    click(page, "删除历史批注");
+    await waitIdle();
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      before.comments,
+    );
+    click(page, "删除样本批注");
+    await waitIdle();
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      before.comments,
+    );
+    click(page, "删除当前批注1");
+    await waitIdle();
+    const after = await readImageAnnotationMock("sample-1");
+    expect(after.comments).toEqual(
+      before.comments.filter((comment) => comment.id !== "current-comment-1"),
+    );
+    expect(after.sequence).toEqual(
+      before.sequence ?? createSequence(before.results),
+    );
+    expect(after.activeReview).toEqual(before.activeReview);
+    dispose();
+    page = mountPage();
+    await waitIdle();
+    failMockFileWrites();
+    click(page, "删除当前批注2");
+    await waitIdle();
+    expect(message.error).toHaveBeenCalled();
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      after.comments,
+    );
+    dispose();
+    testRoute.name = "image-annotation-workbench";
+    page = mountPage();
+    await waitIdle();
+    vi.mocked(message.error).mockClear();
+    click(page, "删除当前批注2");
+    await waitIdle();
+    expect(message.error).not.toHaveBeenCalled();
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      after.comments,
+    );
+  });
+
+  it("多个对象共用审核卡片，重建组件延续会话批次，通过和驳回后开启新批次", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    testRoute.name = "image-annotation-quality";
+    let page = mountPage();
+    /** 等待异步样本读写完成后再执行后续操作。 */
+    const waitIdle = async () => {
+      await nextTick();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+    };
+    /** 沿用用户逐对象打开弹窗、填写并保存的入口。 */
+    const addComment = async (objectName: string) => {
+      click(page, `批注${objectName}`);
+      await nextTick();
+      const dialog = await vi.waitFor(() => {
+        const visible = [
+          ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+        ].find(
+          (item) =>
+            item.style.display !== "none" && item.querySelector("textarea"),
+        );
+        expect(visible).toBeDefined();
+        return visible!;
+      });
+      const input = dialog.querySelector("textarea")!;
+      input.value = `${objectName}边框需调整`;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+      click(dialog, "保存");
+      await waitIdle();
+    };
+    await waitIdle();
+    await addComment("车辆1");
+    const first = (await readImageAnnotationMock("sample-1")).activeReview!;
+    expect(first.reviewer).toBe("测试审核人");
+    await addComment("车辆2");
+    expect(
+      (await readImageAnnotationMock("sample-1")).comments
+        .slice(-2)
+        .map((comment) => comment.review?.id),
+    ).toEqual([first.id, first.id]);
+    dispose();
+    page = mountPage();
+    await waitIdle();
+    await addComment("车辆1");
+    expect((await readImageAnnotationMock("sample-1")).activeReview).toEqual(
+      first,
+    );
+    click(page, "通过");
+    await waitIdle();
+    expect(
+      (await readImageAnnotationMock("sample-1")).activeReview,
+    ).toBeUndefined();
+    await addComment("车辆2");
+    const second = (await readImageAnnotationMock("sample-1")).activeReview!;
+    expect(second.id).not.toBe(first.id);
+    click(page, "驳回");
+    await nextTick();
+    const rejectDialog = await vi.waitFor(() => {
+      const visible = [
+        ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+      ].find(
+        (item) =>
+          item.style.display !== "none" && item.textContent?.includes("确认"),
+      );
+      expect(visible).toBeDefined();
+      return visible!;
+    });
+    click(rejectDialog, "确认");
+    await waitIdle();
+    expect(
+      (await readImageAnnotationMock("sample-1")).activeReview,
+    ).toBeUndefined();
+    await addComment("车辆1");
+    expect(
+      (await readImageAnnotationMock("sample-1")).activeReview?.id,
+    ).not.toBe(second.id);
+    const beforeFailure = await readImageAnnotationMock("sample-1");
+    failMockFileWrites();
+    click(page, "通过");
+    await waitIdle();
+    expect((await readImageAnnotationMock("sample-1")).activeReview).toEqual(
+      beforeFailure.activeReview,
+    );
+    await addComment("车辆2");
+    expect(document.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe(
+      "车辆2边框需调整",
+    );
+    expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
+      beforeFailure.comments,
+    );
+  });
+
+  it("进入设计器显示专属标签页标题，离开后恢复原标题", () => {
+    const originalTitle = document.title;
+    mountPage();
+    expect(document.title).toBe("顺昌2D图像标注设计器");
+    dispose();
+    dispose = () => {};
+    expect(document.title).toBe(originalTitle);
+  });
+
   it("显式保存后重建页面恢复已保存状态，样本独立", async () => {
     const page = mountPage();
     await nextTick();
@@ -80,7 +1043,68 @@ describe("图像标注保存操作", () => {
     dispose();
     const reopened = mountPage();
     await nextTick();
+    await vi.waitFor(() => expect(reopened.textContent).toContain("未保存"));
+    await vi.waitFor(() =>
+      expect(reopened.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(reopened, "上一样本");
     await vi.waitFor(() => expect(reopened.textContent).toContain("已保存"));
+  });
+
+  it("提交暂存当前标注后进入下一样本，最后一题提交保留当前位置并提示结束", async () => {
+    const page = mountPage();
+    // 等待暂存与样本加载结束，避免在禁用按钮期间触发下一次操作。
+    const waitIdle = async () => {
+      await nextTick();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+    };
+    await waitIdle();
+    click(page, "绘制测试矩形");
+    for (let sampleNumber = 1; sampleNumber <= 20; sampleNumber++) {
+      click(page, "提交");
+      await waitIdle();
+      expect(
+        (await readImageAnnotationMock(`sample-${sampleNumber}`)).status,
+      ).toBe("submitted");
+      expect(page.textContent).toContain(
+        `${Math.min(sampleNumber + 1, 20)} / 20`,
+      );
+    }
+    expect(
+      (await readImageAnnotationMock("sample-1")).sequence?.tracks,
+    ).toHaveLength(1);
+    expect(message.success).toHaveBeenCalledTimes(19);
+    expect(message.success).toHaveBeenCalledWith("提交成功");
+    expect(message.info).toHaveBeenCalledWith("没有更多的题目了");
+    // 最后一题重复提交也不能越界或返回第一题。
+    click(page, "提交");
+    await waitIdle();
+    expect(page.textContent).toContain("20 / 20");
+    expect(message.info).toHaveBeenCalledTimes(2);
+  });
+
+  it("提交暂存失败保留当前样本及标注，不提示成功或题目结束", async () => {
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(page, "绘制测试矩形");
+    const draft = await readImageAnnotationMock("sample-1");
+    failMockFileWrites();
+    click(page, "提交");
+    await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
+    expect(page.textContent).toContain("1 / 20");
+    expect(await readImageAnnotationMock("sample-1")).toEqual(draft);
+    expect(message.success).not.toHaveBeenCalled();
+    expect(message.info).not.toHaveBeenCalled();
   });
 
   it("写入失败保持未保存且不提示成功", async () => {

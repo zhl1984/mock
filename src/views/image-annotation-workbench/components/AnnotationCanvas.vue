@@ -3,6 +3,10 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnnotationTransform } from "../useAnnotationTransform";
 import { annotationCenter } from "../sequence";
+import {
+  IMAGE_ANNOTATION_LABELS,
+  getImageAnnotationLabelColor,
+} from "../labelColors";
 import type {
   AnnotationMotionPath,
   ImageAnnotationGeometry,
@@ -19,6 +23,10 @@ const props = defineProps<{
   resultPanelOpen?: boolean;
   frame?: number;
   sceneOffset?: number;
+  imageUrl?: string;
+  imageName?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   loading?: boolean;
   loadFailed?: boolean;
   ghostResults?: ImageAnnotationResult[];
@@ -37,10 +45,17 @@ const { t } = useI18n();
 const frameSceneStyle = computed(() => ({
   "--ac-frame-offset": `${props.sceneOffset ?? 0}%`,
 }));
+// 图片与图形共享同一比例区域，避免宽屏或面板切换导致图片拉伸及框位偏移。
+const imageViewportStyle = computed(() => ({
+  transform: imageTransform.value,
+  "--ac-image-aspect-ratio":
+    (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
+}));
 const imageViewport = ref<HTMLElement>();
 const {
   results: transformedResults,
   selectedRectangle,
+  selectedPolygon,
   handles: resizeHandles,
   edges: resizeEdges,
   active: transforming,
@@ -56,8 +71,11 @@ const skeletonPoints = ref<ImageAnnotationPoint[]>([]);
 const cursorPoint = ref<ImageAnnotationPoint>();
 const cuboidFront = ref<Rect>();
 const cuboidDepth = ref<ImageAnnotationPoint>();
-const activeLabel = ref("车辆");
-const labelOptions = ["车辆", "行人"];
+const labelOptions = IMAGE_ANNOTATION_LABELS;
+const activeLabel = ref(labelOptions[0]);
+const activeLabelStyle = computed(() => ({
+  "--ac-label-color": getImageAnnotationLabelColor(activeLabel.value),
+}));
 const panOffset = ref({ x: 0, y: 0 });
 const zoom = ref(1);
 const panStart = ref<{
@@ -138,14 +156,20 @@ function handleTransformCommit(
   emit("transform", id, geometry);
 }
 
-/** 将屏幕坐标映射为当前变换后底图的百分比坐标。 */
+/** 将屏幕坐标映射为底图百分比，捕获指针移出后仍将绘制停在图像边界。 */
 function position(event: PointerEvent): ImageAnnotationPoint {
   const bounds = imageViewport.value?.getBoundingClientRect();
-  return !bounds
+  return !bounds?.width || !bounds.height
     ? { x: 0, y: 0 }
     : {
-        x: ((event.clientX - bounds.left) / bounds.width) * 100,
-        y: ((event.clientY - bounds.top) / bounds.height) * 100,
+        x: Math.min(
+          100,
+          Math.max(0, ((event.clientX - bounds.left) / bounds.width) * 100),
+        ),
+        y: Math.min(
+          100,
+          Math.max(0, ((event.clientY - bounds.top) / bounds.height) * 100),
+        ),
       };
 }
 /** 防止底图范围外产生新的几何标注。 */
@@ -162,6 +186,15 @@ function isOnImage(event: PointerEvent): boolean {
 /** 生成 SVG 可用的多点坐标字符串。 */
 function svgPoints(points: ImageAnnotationPoint[]): string {
   return points.map((point) => `${point.x},${point.y}`).join(" ");
+}
+/** 顶点使用图像坐标定位，并抵消画布缩放以维持固定屏幕尺寸。 */
+function polygonVertexStyle(point: ImageAnnotationPoint, label: string) {
+  return {
+    left: `${point.x}%`,
+    top: `${point.y}%`,
+    "--ac-label-color": getImageAnnotationLabelColor(label),
+    transform: `translate(-50%, -50%) scale(${1 / zoom.value})`,
+  };
 }
 /** 仅在正在绘制时追加鼠标位置用于折线预览。 */
 function addCursor(points: ImageAnnotationPoint[]): ImageAnnotationPoint[] {
@@ -198,8 +231,23 @@ function bounds(
   return {
     x,
     y,
-    width: Math.max(3, Math.max(...xs) - x),
-    height: Math.max(3, Math.max(...ys) - y),
+    width: Math.min(100 - x, Math.max(3, Math.max(...xs) - x)),
+    height: Math.min(100 - y, Math.max(3, Math.max(...ys) - y)),
+  };
+}
+/** 标签底边贴住多边形上沿最靠左的顶点，避开包围框角落与轮廓之间的空白。 */
+function polygonLabelStyle(result: ImageAnnotationResult) {
+  if (result.shape !== "polygon" || !result.points?.length) return undefined;
+  const anchor = result.points.reduce((first, point) =>
+    point.y < first.y || (point.y === first.y && point.x < first.x)
+      ? point
+      : first,
+  );
+  const box = bounds(result);
+  return {
+    left: `${box.width ? ((anchor.x - box.x) / box.width) * 100 : 0}%`,
+    top: "0px",
+    transform: "translateY(-100%)",
   };
 }
 /** 创建非矩形图元，并补齐结果列表需要的基础位置字段。 */
@@ -231,24 +279,10 @@ function changeZoom(step: number): void {
   if (transforming.value) return;
   zoom.value = Math.min(3, Math.max(0.5, zoom.value + step));
 }
-/** 判断当前点击是否靠近首顶点，以提供单击闭合多边形。 */
-function nearFirst(
-  point: ImageAnnotationPoint,
-  points: ImageAnnotationPoint[],
-): boolean {
-  const first = points[0];
-  return Boolean(first && Math.hypot(point.x - first.x, point.y - first.y) < 2);
-}
-/** 单击添加多边形顶点；双击或点回首点保存闭合图形。 */
-function polygon(point: ImageAnnotationPoint, count: number): void {
-  const points = polygonPoints.value;
-  if (points.length >= 3 && (count === 2 || nearFirst(point, points))) {
-    createGeometry("多边形", "polygon", points);
-    polygonPoints.value = [];
-    cursorPoint.value = undefined;
-    return;
-  }
-  polygonPoints.value = [...points, point];
+/** 单击仅追加顶点，闭合由回车或空格明确确认。 */
+function polygon(point: ImageAnnotationPoint): void {
+  polygonPoints.value = [...polygonPoints.value, point];
+  cursorPoint.value = undefined;
 }
 /** 单击添加骨骼节点，双击后保存当前节点链。 */
 function skeleton(point: ImageAnnotationPoint, count: number): void {
@@ -273,10 +307,26 @@ function createCuboid(point: ImageAnnotationPoint): void {
       { x: front.x + front.width, y: front.y + front.height },
       { x: front.x, y: front.y + front.height },
     ],
-    { x: point.x - front.x, y: point.y - front.y },
+    cuboidOffset(point, front),
   );
   cuboidFront.value = undefined;
   cuboidDepth.value = undefined;
+}
+/** 将立体框背面整体限制在图像内，正面和背面共同决定最终外沿。 */
+function cuboidOffset(
+  point: ImageAnnotationPoint,
+  front: Rect,
+): ImageAnnotationPoint {
+  return {
+    x: Math.max(
+      -front.x,
+      Math.min(100 - front.x - front.width, point.x - front.x),
+    ),
+    y: Math.max(
+      -front.y,
+      Math.min(100 - front.y - front.height, point.y - front.y),
+    ),
+  };
 }
 /** 分派当前工具的单击、拖拽起点或立体框确认操作。 */
 function handlePointerDown(event: PointerEvent): void {
@@ -296,13 +346,18 @@ function handlePointerDown(event: PointerEvent): void {
   }
   if (props.readonly) return;
   if (!isOnImage(event)) return;
+  // 主动聚焦画布，使从工具栏进入绘制后可以直接按键闭合。
+  (event.currentTarget as HTMLElement)
+    .closest<HTMLElement>(".annotation-canvas")
+    ?.focus({ preventScroll: true });
+  event.preventDefault();
   const point = position(event);
   if (props.tool === "point") {
     createGeometry("点", "point", [point]);
     return;
   }
   if (props.tool === "polygon") {
-    polygon(point, event.detail);
+    polygon(point);
     return;
   }
   if (props.tool === "skeleton-point") {
@@ -316,8 +371,8 @@ function handlePointerDown(event: PointerEvent): void {
   if (props.tool === "ai-rectangle") {
     emit("create", {
       label: activeLabel.value || "AI 建议",
-      x: Math.max(0, point.x - 8),
-      y: Math.max(0, point.y - 6),
+      x: Math.min(84, Math.max(0, point.x - 8)),
+      y: Math.min(88, Math.max(0, point.y - 6)),
       width: 16,
       height: 12,
       visible: true,
@@ -348,10 +403,7 @@ function handlePointerMove(event: PointerEvent): void {
   if (props.tool === "polygon" || props.tool === "skeleton-point")
     cursorPoint.value = point;
   if (props.tool === "cuboid" && cuboidFront.value) {
-    cuboidDepth.value = {
-      x: point.x - cuboidFront.value.x,
-      y: point.y - cuboidFront.value.y,
-    };
+    cuboidDepth.value = cuboidOffset(point, cuboidFront.value);
     return;
   }
   if (drawingStart.value) draft.value = rect(drawingStart.value, point);
@@ -364,6 +416,9 @@ function handlePointerUp(event: PointerEvent): void {
   }
   panStart.value = undefined;
   isPanning.value = false;
+  // 指针捕获期间可能在图像外释放，最后一次 move 缺失时也要约束最终坐标。
+  if (drawingStart.value)
+    draft.value = rect(drawingStart.value, position(event));
   const next = draft.value;
   const tool = props.tool;
   drawingStart.value = undefined;
@@ -382,7 +437,7 @@ function handlePointerUp(event: PointerEvent): void {
   }
   if (tool === "rectangle")
     emit("create", {
-      label: activeLabel.value || "车辆",
+      label: activeLabel.value || labelOptions[0],
       ...next,
       visible: true,
       isAiSuggestion: false,
@@ -430,17 +485,65 @@ function resetFrameDraft(): void {
   cuboidFront.value = undefined;
   cuboidDepth.value = undefined;
 }
-watch(() => props.frame, resetFrameDraft);
+watch(
+  () => [props.frame, props.tool, props.readonly, props.imageUrl],
+  resetFrameDraft,
+);
 
-/** Esc 取消当前草稿，不影响已创建对象或视口变换。 */
+/** Enter/Space 在至少三点后闭合，Esc 取消；表单输入保留原按键行为。 */
 function handleKeyDown(event: KeyboardEvent): void {
-  if (event.key === "Escape") resetFrameDraft();
+  const target = event.target;
+  if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.repeat ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return;
+  // 列表按钮或属性输入仍可能持有焦点；Esc 先取消画布草稿，再交页面取消对象。
+  if (event.key === "Escape") {
+    if (
+      target instanceof HTMLElement &&
+      target.closest(
+        '[role="dialog"], [aria-expanded="true"], .ant-select-open',
+      )
+    )
+      return;
+    resetFrameDraft();
+    return;
+  }
+  if (
+    target instanceof HTMLElement &&
+    target.closest(
+      'input, textarea, select, button, [contenteditable], [role="combobox"], [role="dialog"]',
+    )
+  )
+    return;
+  if (
+    props.tool !== "polygon" ||
+    props.readonly ||
+    props.loading ||
+    props.loadFailed ||
+    !["Enter", " "].includes(event.key)
+  )
+    return;
+  event.preventDefault();
+  // 不足三个顶点不能构成面，保留草稿等待继续绘制。
+  if (polygonPoints.value.length < 3) return;
+  createGeometry("多边形", "polygon", polygonPoints.value);
+  polygonPoints.value = [];
+  cursorPoint.value = undefined;
 }
 /** 点击对象先选择；移动工具从内部开始对象拖拽，空白处才平移底图。 */
 function handleResultPointerDown(
   event: PointerEvent,
   result: ImageAnnotationResult,
 ): void {
+  // 绘制多边形时点击已有图形仍由画布添加顶点，不切走当前绘制流程。
+  if (props.tool === "polygon" && !props.readonly) return;
   event.stopPropagation();
   if (
     event.button !== 0 ||
@@ -471,12 +574,34 @@ function handleResultPointerDown(
           aria-label="选择标注标签"
           @change="handleLabelChange"
         >
+          <template #optionLabel="{ value }">
+            <span class="ac-label-option">
+              <span
+                class="ac-label-dot"
+                :style="{
+                  backgroundColor: getImageAnnotationLabelColor(value),
+                }"
+                aria-hidden="true"
+              />
+              {{ value }}
+            </span>
+          </template>
           <a-select-option
             v-for="label in labelOptions"
             :key="label"
             :value="label"
-            >{{ label }}</a-select-option
           >
+            <span class="ac-label-option">
+              <span
+                class="ac-label-dot"
+                :style="{
+                  backgroundColor: getImageAnnotationLabelColor(label),
+                }"
+                aria-hidden="true"
+              />
+              {{ label }}
+            </span>
+          </a-select-option>
         </a-select>
       </div>
       <div
@@ -524,9 +649,22 @@ function handleResultPointerDown(
         v-if="!loading && !loadFailed"
         ref="imageViewport"
         class="ac-image-viewport"
-        :style="{ transform: imageTransform }"
+        :class="{ 'ac-image-viewport--image': imageUrl }"
+        :style="imageViewportStyle"
       >
-        <div class="ac-scene" :style="frameSceneStyle" aria-hidden="true">
+        <img
+          v-if="imageUrl"
+          class="ac-sample-image"
+          :src="imageUrl"
+          :alt="imageName"
+          draggable="false"
+        />
+        <div
+          v-else
+          class="ac-scene"
+          :style="frameSceneStyle"
+          aria-hidden="true"
+        >
           <span class="ac-scene-road" /><span
             class="ac-scene-lane ac-scene-lane--one"
           /><span class="ac-scene-lane ac-scene-lane--two" /><span
@@ -551,6 +689,9 @@ function handleResultPointerDown(
             v-for="{ result, ghost, key } in geometryResults"
             :key="key"
             :class="{ 'ac-geometry-ghost': ghost }"
+            :style="{
+              '--ac-label-color': getImageAnnotationLabelColor(result.label),
+            }"
           >
             <rect
               v-if="ghost && (!result.shape || result.shape === 'rectangle')"
@@ -608,15 +749,18 @@ function handleResultPointerDown(
             v-if="skeletonPoints.length"
             :points="previewSkeleton"
             class="ac-geometry ac-geometry--draft"
+            :style="activeLabelStyle"
           />
-          <polygon
-            v-if="polygonPoints.length >= 2"
+          <polyline
+            v-if="polygonPoints.length"
             :points="previewPolygon"
-            class="ac-geometry ac-geometry--draft"
+            class="ac-geometry ac-polygon-draft"
+            :style="activeLabelStyle"
           />
           <g
             v-if="cuboidFront"
             class="ac-geometry ac-geometry--draft ac-geometry--cuboid"
+            :style="activeLabelStyle"
           >
             <rect
               :x="cuboidFront.x"
@@ -649,6 +793,22 @@ function handleResultPointerDown(
           </g>
         </svg>
         <span
+          v-for="(point, index) in polygonPoints"
+          :key="`draft-vertex-${index}`"
+          class="ac-polygon-vertex ac-polygon-vertex--draft"
+          :style="polygonVertexStyle(point, activeLabel)"
+          aria-hidden="true"
+        />
+        <template v-if="selectedPolygon">
+          <span
+            v-for="(point, index) in selectedPolygon.points"
+            :key="`vertex-${selectedPolygon.id}-${index}`"
+            class="ac-polygon-vertex"
+            :style="polygonVertexStyle(point, selectedPolygon.label)"
+            @pointerdown.stop="startTransform($event, selectedPolygon, index)"
+          />
+        </template>
+        <span
           v-for="marker in motionMarkers"
           :key="marker.key"
           class="ac-motion-marker"
@@ -662,7 +822,8 @@ function handleResultPointerDown(
           type="button"
           class="ac-result"
           :class="{
-            'ac-result--selected': result.id === selectedResultId,
+            'ac-result--selected':
+              result.id === selectedResultId && result.shape !== 'polygon',
             'ac-result--ai': result.isAiSuggestion,
             'ac-result--movable': tool === 'move' && !readonly,
             'ac-result--rectangle':
@@ -673,12 +834,19 @@ function handleResultPointerDown(
             top: `${bounds(result).y}%`,
             width: `${bounds(result).width}%`,
             height: `${bounds(result).height}%`,
+            '--ac-label-color': getImageAnnotationLabelColor(result.label),
           }"
           @pointerdown="handleResultPointerDown($event, result)"
         >
-          <span v-if="!result.shape || result.shape === 'rectangle'">{{
-            result.label
-          }}</span>
+          <span
+            v-if="
+              !result.shape ||
+              result.shape === 'rectangle' ||
+              result.shape === 'polygon'
+            "
+            :style="polygonLabelStyle(result)"
+            >{{ result.label }}</span
+          >
         </button>
         <div
           v-if="selectedRectangle"
@@ -720,6 +888,7 @@ function handleResultPointerDown(
             top: `${draft.y}%`,
             width: `${draft.width}%`,
             height: `${draft.height}%`,
+            ...activeLabelStyle,
           }"
         />
       </div>
@@ -768,7 +937,7 @@ function handleResultPointerDown(
 /* 拖影只展示半透明轮廓，内部保持空心，避免遮挡底图。 */
 .ac-geometry-ghost .ac-geometry {
   fill: none;
-  stroke: var(--dm-primary);
+  stroke: var(--ac-label-color, var(--dm-primary));
   stroke-opacity: 0.6;
   stroke-width: 2px;
 }
@@ -823,6 +992,18 @@ function handleResultPointerDown(
   background: #121f32 !important;
   color: #dbe8f5 !important;
 }
+.ac-label-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ac-label-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+}
 .ac-zoom-controls {
   position: absolute;
   right: 8px;
@@ -852,14 +1033,15 @@ function handleResultPointerDown(
   line-height: 1;
 }
 .ac-zoom-controls button:hover {
-  border-color: #00c7a8;
-  color: #45e7ca;
+  border-color: var(--dm-primary);
+  color: var(--dm-primary-hover);
 }
 .ac-zoom-controls span {
   min-width: 42px;
   text-align: center;
 }
 .ac-stage {
+  container-type: size;
   position: relative;
   flex: 1;
   overflow: hidden;
@@ -880,6 +1062,24 @@ function handleResultPointerDown(
   position: absolute;
   inset: 8% 10%;
   transform-origin: center;
+}
+.ac-image-viewport--image {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: min(80cqw, calc(84cqh * var(--ac-image-aspect-ratio)));
+  aspect-ratio: var(--ac-image-aspect-ratio);
+  translate: -50% -50%;
+}
+.ac-sample-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
 }
 .ac-scene {
   position: absolute;
@@ -972,9 +1172,9 @@ function handleResultPointerDown(
   pointer-events: none;
 }
 .ac-geometry {
-  fill: #00d2aa;
+  fill: var(--ac-label-color, #00d2aa);
   fill-opacity: 0.15;
-  stroke: #00d2aa;
+  stroke: var(--ac-label-color, #00d2aa);
   stroke-width: 0.45;
   vector-effect: non-scaling-stroke;
 }
@@ -982,9 +1182,32 @@ function handleResultPointerDown(
   fill: none;
   stroke-width: 0.55;
 }
+.ac-geometry--polygon {
+  stroke-width: 2;
+  fill-opacity: 0.06;
+}
+.ac-polygon-draft {
+  fill: none;
+  stroke-width: 2;
+}
+.ac-polygon-vertex {
+  position: absolute;
+  z-index: 9;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--ac-label-color);
+  background: #fff;
+  cursor: move;
+  touch-action: none;
+}
+.ac-polygon-vertex--draft {
+  pointer-events: none;
+}
 .ac-geometry--cuboid {
-  fill: rgba(0, 210, 170, 0.05);
-  stroke: #00d2aa;
+  fill: var(--ac-label-color, #00d2aa);
+  fill-opacity: 0.05;
+  stroke: var(--ac-label-color, #00d2aa);
   stroke-width: 0.45;
 }
 .ac-geometry--cuboid polygon,
@@ -995,8 +1218,9 @@ function handleResultPointerDown(
   vector-effect: non-scaling-stroke;
 }
 .ac-geometry--draft {
-  fill: rgba(100, 168, 255, 0.08);
-  stroke: #64a8ff;
+  fill: var(--ac-label-color, #00d2aa);
+  fill-opacity: 0.08;
+  stroke: var(--ac-label-color, #00d2aa);
   stroke-dasharray: 1 1;
 }
 .ac-result {
@@ -1009,8 +1233,12 @@ function handleResultPointerDown(
   cursor: pointer;
 }
 .ac-result--rectangle {
-  border: 2px solid #00d2aa;
-  background: rgba(0, 210, 170, 0.06);
+  border: 2px solid var(--ac-label-color, #00d2aa);
+  background: color-mix(
+    in srgb,
+    var(--ac-label-color, #00d2aa) 6%,
+    transparent
+  );
 }
 .ac-result--movable {
   cursor: move;
@@ -1093,7 +1321,7 @@ function handleResultPointerDown(
   left: -2px;
   padding: 3px 7px;
   white-space: nowrap;
-  background: #00a98b;
+  background: var(--ac-label-color, #00a98b);
   color: #e6fffb;
   font-size: 12px;
   line-height: 16px;
@@ -1102,21 +1330,21 @@ function handleResultPointerDown(
   box-shadow: 0 0 0 2px rgba(245, 191, 61, 0.45);
 }
 .ac-result--selected.ac-result--rectangle {
-  border-color: #f5bf3d;
+  border-color: var(--ac-label-color, #00d2aa);
 }
 .ac-result--selected span {
-  background: #d4940d;
+  background: var(--ac-label-color, #00a98b);
 }
 .ac-result--ai {
   border-style: dashed;
-  border-color: #64a8ff;
+  border-color: var(--ac-label-color, #64a8ff);
 }
 .ac-result--ai span {
-  background: #3677cf;
+  background: var(--ac-label-color, #00a98b);
 }
 .ac-result--draft {
   z-index: 7;
   pointer-events: none;
-  border: 2px dashed #64a8ff;
+  border: 2px dashed var(--ac-label-color, #00d2aa);
 }
 </style>

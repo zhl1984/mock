@@ -1,0 +1,7 @@
+.git
+.temp
+.yarn
+**/node_modules
+**/dist
+public/ct-designer
+**/*.log

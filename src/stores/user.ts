@@ -148,6 +148,7 @@ export const useUserStore = defineStore("user", () => {
   function setUser(member: MemberInfo) {
     window.sessionStorage.removeItem(LOCAL_DESIGN_ADMIN_SESSION);
     user.value = normalizeMemberInfo(member);
+    // Merge the CT designer entry from MENU_TREE while retaining server-only menus.
     menus.value = getEffectiveMenuTree(member);
   }
 

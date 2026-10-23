@@ -1,0 +1,14 @@
+.dm-workbench-title {
+  display: inline;
+  color: #ffffff;
+}
+
+.dm-workbench-mark {
+  border-color: #2ec5c9;
+}
+
+@media (max-width: 639px) {
+  .dm-workbench-title {
+    display: none;
+  }
+}

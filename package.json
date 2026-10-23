@@ -6,9 +6,11 @@
   "packageManager": "yarn@4.16.0",
   "scripts": {
     "dev": "node scripts/start-preview.mjs",
-    "dev:vite": "vite",
+    "dev:vite": "node scripts/medical-designer.mjs && vite",
     "start-preview": "node scripts/start-preview.mjs",
-    "build": "yarn type-check && vite build",
+    "build": "yarn medical:prepare && yarn type-check && vite build",
+    "medical:prepare": "node scripts/medical-designer.mjs",
+    "medical:build": "node scripts/medical-designer.mjs --force",
     "preview": "vite preview",
     "test": "vitest run",
     "type-check": "vue-tsc --noEmit",

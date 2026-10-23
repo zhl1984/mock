@@ -10,6 +10,65 @@ export default {
   embodiedWorkbench,
   imageAnnotationTimeline,
   imageAnnotationHelp,
+  pointCloudDesigner: {
+    tabTitle: "顺昌4D点云标注设计器",
+  },
+  imageAnnotationWorkbench: {
+    road: {
+      roadType: {
+        title: "道路类型",
+        options: ["高速", "城区", "乡村", "隧道", "桥梁", "停车场"],
+      },
+      trafficFlow: {
+        title: "交通流量",
+        options: ["稀疏", "正常", "密集", "拥堵"],
+      },
+      sceneComplexity: {
+        title: "场景复杂度",
+        options: ["简单", "中等", "复杂"],
+      },
+      intersectionType: {
+        title: "路口类型",
+        options: ["十字", "丁字", "环岛"],
+      },
+      laneCount: "车道数",
+    },
+    environment: {
+      weather: {
+        title: "天气",
+        options: ["晴天", "雨天", "雪天", "雾天"],
+      },
+      timeOfDay: {
+        title: "时段",
+        options: ["白天", "黑夜", "黄昏", "黎明"],
+      },
+      lighting: {
+        title: "光照",
+        options: ["强光", "弱光", "逆光"],
+      },
+      roadCondition: {
+        title: "路况",
+        options: ["干燥", "湿滑", "积雪"],
+      },
+    },
+    tabTitle: "顺昌2D图像标注设计器",
+    reviewDate: "审核日期",
+    reviewInProgress: "审核中",
+    deleteComment: "删除批注",
+    deleteResult: "删除对象",
+    reviewer: "审核人",
+    unknownReviewDate: "日期未记录",
+    unknownReviewer: "审核人未记录",
+    mustFix: "必须修改",
+    suggestion: "建议修改",
+    sampleComment: "样本批注",
+    sampleName: "样本",
+    commentContent: "批注内容",
+    commentPlaceholder: "请输入批注内容",
+    commentType: "批注类型",
+    saveComment: "保存",
+    sampleCommentSaved: "保存成功",
+  },
   operatorWorkbench: {
     title: "工作台",
     refresh: "刷新",
@@ -1298,6 +1357,7 @@ export default {
       merchantManagement: "商户列表",
       imageAnnotationWorkbench: "2D图像标注",
       pointCloudDesigner: "点云设计器",
+      ctDesigner: "CT设计器",
     },
     pages: {
       home: "首页",
@@ -2151,7 +2211,31 @@ export default {
       abnormal: "异常",
     },
     projectTasks: {
+      medical: {
+        chestAnnotation: "胸部CT影像标注任务",
+        chestReview: "胸部CT影像审核任务",
+        lungAnnotation: "肺部CT影像标注任务",
+        lungReview: "肺部CT影像审核任务",
+        noduleAnnotation: "肺结节影像标注任务",
+        noduleReview: "肺结节影像审核任务",
+        sample: "胸部CT检查 {index}",
+      },
+      pointCloud: {
+        roadAnnotation: "城市道路点云标注任务",
+        roadReview: "城市道路点云审核任务",
+        intersectionAnnotation: "路口点云标注任务",
+        intersectionReview: "路口点云审核任务",
+        pedestrianAnnotation: "行人点云标注任务",
+        pedestrianReview: "行人点云审核任务",
+        sample: "道路点云 {index}.pcd",
+      },
       designNames: {
+        road2DAnnotation: "城市道路2D标注任务",
+        road2DReview: "城市道路2D审核任务",
+        intersection2DAnnotation: "道路路口2D标注任务",
+        intersection2DReview: "道路路口2D审核任务",
+        pedestrian2DAnnotation: "道路行人2D标注任务",
+        pedestrian2DReview: "道路行人2D审核任务",
         graspAnnotation: "机器人抓取动作标注任务",
         graspReview: "机器人抓取动作审核任务",
         trajectoryAnnotation: "机器人运动轨迹标注任务",

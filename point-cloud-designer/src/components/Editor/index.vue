@@ -78,7 +78,11 @@
                 top: 0px;
                 left: 0px;
                 width: 54px;
+                min-width: 54px;
+                max-width: 54px;
                 bottom: 0px;
+                flex: 0 0 54px;
+                transform: none;
                 background: #0b1220;
                 border-right: 1px solid #1d2b42;
             }

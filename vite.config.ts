@@ -6,6 +6,7 @@ import Components from "unplugin-vue-components/vite";
 import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig, loadEnv } from "vite";
 import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
+import { medicalDesignerPlugin } from "./scripts/medical-designer-server.js";
 
 export default defineConfig(({ mode }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
@@ -18,6 +19,7 @@ export default defineConfig(({ mode }) => {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
     },
     plugins: [
+      medicalDesignerPlugin(),
       mockFileStoragePlugin(),
       vue(),
       Components({
@@ -55,23 +57,29 @@ export default defineConfig(({ mode }) => {
       open: true,
       host: true,
       port: 3000,
-      proxy: {
-        // "/rock/mock/": {
-        //   target: "http://192.168.16.38:40001",
-        //   changeOrigin: true,
-        //   rewrite: (path) => path.replace(/^\/rock\/mock/, "/mock/594"),
-        //   ws: true,
-        // },
-        [env.VITE_API_BASE_URL]: {
-          target: env.VITE_PROXY_URL,
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\//, ""),
-          ws: true,
-        },
-      },
+      // Static preview has no backend target; avoid installing an invalid proxy.
+      proxy:
+        env.VITE_API_BASE_URL && env.VITE_PROXY_URL
+          ? {
+              // "/rock/mock/": {
+              //   target: "http://192.168.16.38:40001",
+              //   changeOrigin: true,
+              //   rewrite: (path) => path.replace(/^\/rock\/mock/, "/mock/594"),
+              //   ws: true,
+              // },
+              [env.VITE_API_BASE_URL]: {
+                target: env.VITE_PROXY_URL,
+                changeOrigin: true,
+                rewrite: (path) => path.replace(/^\/api\//, ""),
+                ws: true,
+              },
+            }
+          : undefined,
     },
     test: {
       environment: "jsdom",
+      // The vendored React/OHIF workspace owns a separate Jest/Playwright toolchain.
+      include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     },
   };
 });

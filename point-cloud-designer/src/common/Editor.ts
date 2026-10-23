@@ -11,11 +11,7 @@ import { applyStackFrames } from './stackFrames';
 import { applyRoiVisualization } from './roi';
 import { Event } from 'pc-editor';
 import { Box } from 'pc-render';
-import {
-    markObjectKeyframe,
-    promoteInterpolatedIfEdited,
-    scheduleReinterpolateTrack,
-} from './objectKeyframes';
+import { promoteInterpolatedIfEdited } from './objectKeyframes';
 import { switchDemoClip } from './switchDemoClip';
 
 export default class Editor extends BaseEditor {
@@ -32,9 +28,9 @@ export default class Editor extends BaseEditor {
     }
 
     private onAnnotateChangeForKeyframe = () => {
-        if ((this as any)._interpolating || !this.state.isSeriesFrame) return;
+        if (!this.state.isSeriesFrame) return;
         const selected = this.pc.selection.filter((o) => o instanceof Box) as Box[];
-        selected.forEach((box) => promoteInterpolatedIfEdited(this, box));
+        selected.forEach((box) => promoteInterpolatedIfEdited(box));
     };
 
     needSave(frames?: IFrame[]) {

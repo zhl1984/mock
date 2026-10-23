@@ -1,17 +1,22 @@
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import {
+  MEDICAL_PROJECT_CODE,
+  medicalProjectDesignSeed,
+} from "@/api/project-design-seed";
 import type { ProjectDetailDisplay } from "./types";
 import { getProjectDetailDesignChanges } from "@/api/project-detail-design";
 
 const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetailDisplay> = {
+  [MEDICAL_PROJECT_CODE]: medicalProjectDesignSeed,
   PJ202609230001: {
     projectId: 9001,
     projectCode: "PJ202609230001",
-    projectName: "医学影像项目",
+    projectName: "道路2D项目",
     projectType: "ct-medical-image",
     datasetName: "医学影像样本集",
     labelTemplate: { name: "医学影像标签模版", modelMatch: "yes" },
     preAnnotationEnabled: true,
-    projectDesc: "医学影像目标检测任务",
+    projectDesc: "城市道路2D图片标注",
     annotationTypeId: 1,
     deadline: "2026-10-08",
     dataCount: 1200,

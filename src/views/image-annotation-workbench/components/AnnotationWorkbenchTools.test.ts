@@ -27,13 +27,46 @@ afterEach(() => {
 });
 
 describe("AnnotationWorkbenchTools", () => {
-  it("帮助展示六组中文条目，支持名称/按键搜索、空结果和重新打开重置", async () => {
+  it("帮助展示五组中文条目并移除指定快捷键，支持搜索、空结果和重新打开重置", async () => {
     const container = mountTools();
     container.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
     await vi.waitFor(() =>
-      expect(container.querySelectorAll(".ahp-group")).toHaveLength(6),
+      expect(container.querySelectorAll(".ahp-group")).toHaveLength(5),
     );
-    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(23);
+    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(20);
+    const deleteShortcut = [
+      ...container.querySelectorAll(".ahp-shortcut"),
+    ].find(
+      (row) => row.querySelector(".ahp-label")?.textContent === "删除对象",
+    );
+    expect(
+      [...deleteShortcut!.querySelectorAll("kbd")].map(
+        (key) => key.textContent,
+      ),
+    ).toEqual(["Backspace", "Delete"]);
+    const labels = [...container.querySelectorAll(".ahp-label")].map(
+      (item) => item.textContent,
+    );
+    for (const removed of [
+      "全局标签",
+      "裁剪",
+      "水平对齐",
+      "垂直对齐",
+      "修改类别",
+      "调整尺寸",
+    ]) {
+      expect(labels).not.toContain(removed);
+    }
+    for (const [label, key] of [
+      ["立体框工具", "4"],
+      ["骨骼点工具", "5"],
+      ["点工具", "6"],
+    ]) {
+      const shortcut = [...container.querySelectorAll(".ahp-shortcut")].find(
+        (row) => row.querySelector(".ahp-label")?.textContent === label,
+      );
+      expect(shortcut?.querySelector("kbd")?.textContent).toBe(key);
+    }
     const input = container.querySelector<HTMLInputElement>(
       '[aria-label="输入关键词"]',
     )!;
@@ -63,7 +96,7 @@ describe("AnnotationWorkbenchTools", () => {
     ).toBe("false");
     container.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
     await nextTick();
-    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(23);
+    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(20);
   });
 
   it("全屏请求、退出及浏览器外部退出同步按钮，卸载移除监听", async () => {

@@ -126,29 +126,6 @@ function upsertInterpolatedBox(
     editor.cmdManager.execute('add-object', [{ objects: [object], frame }]);
 }
 
-let reinterpolateScheduled = false;
-const pendingTrackIds = new Set<string>();
-
-export function scheduleReinterpolateTrack(editor: Editor, trackId?: string) {
-    if (!editor.state.isSeriesFrame || !trackId) return;
-    pendingTrackIds.add(trackId);
-    if (reinterpolateScheduled) return;
-    reinterpolateScheduled = true;
-    queueMicrotask(() => {
-        reinterpolateScheduled = false;
-        const ids = [...pendingTrackIds];
-        pendingTrackIds.clear();
-        (editor as any)._interpolating = true;
-        try {
-            ids.forEach((id) => reinterpolateTrack(editor, id));
-        } finally {
-            (editor as any)._interpolating = false;
-            editor.dataManager.loadDataFromManager();
-            editor.pc.render();
-        }
-    });
-}
-
 /** Remove old interpolated frames and rebuild segments between object keyframes. */
 export function reinterpolateTrack(editor: Editor, trackId: string): number {
     const keyframes = collectTrackKeyframes(editor, trackId);
@@ -169,14 +146,15 @@ export function reinterpolateTrack(editor: Editor, trackId: string): number {
             created++;
         }
     }
+    editor.dataManager.loadDataFromManager();
+    editor.pc.render();
     return created;
 }
 
-export function promoteInterpolatedIfEdited(editor: Editor, box: Box) {
+export function promoteInterpolatedIfEdited(box: Box) {
     if (!(box instanceof Box) || !box.userData.trackId) return;
     if (box.userData.annotateSource !== 'interpolated') return;
     markObjectKeyframe(box);
-    scheduleReinterpolateTrack(editor, box.userData.trackId);
 }
 
 export function removeObjectKeyframeOnFrame(editor: Editor, trackId: string, frameIndex: number) {
@@ -185,7 +163,6 @@ export function removeObjectKeyframeOnFrame(editor: Editor, trackId: string, fra
     const box = getTrackBoxOnFrame(editor, trackId, frame.id);
     if (!box) return;
     editor.cmdManager.execute('delete-object', [box]);
-    scheduleReinterpolateTrack(editor, trackId);
 }
 
 export function setObjectKeyframeOnFrame(
@@ -205,6 +182,5 @@ export function setObjectKeyframeOnFrame(
     }
     if (box) {
         markObjectKeyframe(box);
-        scheduleReinterpolateTrack(editor, trackId);
     }
 }

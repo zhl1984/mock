@@ -186,6 +186,31 @@ describe("project tasks page", () => {
     ).toContain("日生产量");
   });
 
+  it("点云项目查看使用独立任务编号和当前项目上下文", async () => {
+    routeState.name = "project-management-tasks";
+    routeState.params.id = "PJ202609230002";
+    const container = document.createElement("div");
+    const app = createApp(ProjectTasksPage).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(
+          '[data-rendered-cell="point-cloud-task-3-actions"]',
+        ),
+      ).not.toBeNull(),
+    );
+    container
+      .querySelector<HTMLButtonElement>(
+        '[data-rendered-cell="point-cloud-task-3-actions"] button',
+      )
+      ?.click();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "project-management-task-annotation-detail",
+      params: { projectId: "PJ202609230002", taskId: "point-cloud-task-3" },
+    });
+  });
+
   it("日生产量提供近30天单系列并默认显示末七天，切换项目后刷新", async () => {
     const container = document.createElement("div");
     const props = reactive({
