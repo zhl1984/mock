@@ -15,3 +15,10 @@
 
 - 地址参数按工作台协议生成并进行 URL 编码。
 - 跳转使用新窗口及 `noopener,noreferrer`。
+
+## 浏览器 UUID 兼容（2026-10-23）
+
+- 为 2D 工作台对象、审核批次及批注提供 `createUUID()`，从已有 `utils` 入口调用；无接口或依赖变更。
+- HTTPS、localhost 及普通 HTTP 均可使用。支持原生 `crypto.randomUUID()` 时优先使用；方法缺失时使用普通 HTTP 下可用的 `crypto.getRandomValues()` 生成 UUID v4，保留版本位、变体位及标准字符串格式。
+- 不覆盖浏览器全局 API，不修改已有 ID、业务数据和存储键，其他公共工具的行为保持不变。
+- 验收原生路径、缺少 randomUUID 的路径、UUID v4 格式和连续生成的独立性；浏览器验证普通 HTTP 下完成新建对象及保存对象/样本批注，并确认刷新保留。

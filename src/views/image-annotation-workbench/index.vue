@@ -648,7 +648,7 @@ async function persistReviewComment(
     previousReview && previousReview.reviewer === reviewer
       ? previousReview
       : {
-          id: `review-${crypto.randomUUID()}`,
+          id: `review-${utils.createUUID()}`,
           createdAt: new Date().toISOString(),
           reviewer,
         };
@@ -673,7 +673,7 @@ async function persistReviewComment(
         ),
     ),
     {
-      id: existingComment?.id ?? `comment-${crypto.randomUUID()}`,
+      id: existingComment?.id ?? `comment-${utils.createUUID()}`,
       order:
         existingComment?.order ??
         comments.value.reduce(
