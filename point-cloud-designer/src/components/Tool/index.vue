@@ -73,6 +73,13 @@
         gap: 10px;
         padding-top: 8px;
 
+        > .item {
+            box-sizing: border-box;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+        }
+
         .item {
             width: 36px;
             height: 36px;

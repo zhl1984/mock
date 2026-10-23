@@ -1,4 +1,6 @@
 import dayjs from "dayjs";
+import { MEDICAL_PROJECT_CODE } from "./project-design-seed";
+import { POINT_CLOUD_PROJECT_CODE } from "./point-cloud-project-task";
 
 export type ProjectTaskDataStatistics = {
   pending: number;
@@ -38,7 +40,29 @@ export function getProjectDailyProductionMock(
 }
 
 /** 提供五个状态均在 100–1000 范围内的演示数量，不代表当前项目真实数据量。 */
-export function getProjectTaskDataStatisticsMock(): ProjectTaskDataStatistics {
+export function getProjectTaskDataStatisticsMock(
+  projectCode?: string,
+): ProjectTaskDataStatistics {
+  // 医疗项目三批共380份独立检查，标注与审核任务不会重复累计总量。
+  if (projectCode === MEDICAL_PROJECT_CODE) {
+    return {
+      pending: 100,
+      annotation: 80,
+      review: 60,
+      rework: 0,
+      completed: 140,
+    };
+  }
+  // 点云项目以自己的 860 条样例构成统计，不沿用影像项目的数据分布。
+  if (projectCode === POINT_CLOUD_PROJECT_CODE) {
+    return {
+      pending: 160,
+      annotation: 300,
+      review: 140,
+      rework: 0,
+      completed: 260,
+    };
+  }
   // TODO: Load deduplicated data-state counts for the current project from the backend.
   return {
     pending: 240,

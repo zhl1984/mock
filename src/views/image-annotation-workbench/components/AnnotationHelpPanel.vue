@@ -23,16 +23,12 @@ const groups: Group[] = [
     id: "actions",
     shortcuts: [
       { id: "save", keys: [["Ctrl/⌘", "S"]] },
-      { id: "delete", keys: [["Delete"]] },
+      { id: "delete", keys: [["Backspace"], ["Delete"]] },
       { id: "finish", keys: [["Space"], ["Enter"]] },
-      { id: "tags", keys: [["T"]] },
       { id: "move", keys: [["Ctrl/⌘", "Shift", "↑↓←→"]] },
       { id: "undo", keys: [["Ctrl/⌘", "Z"]] },
       { id: "redo", keys: [["Ctrl/⌘", "Shift", "Z"]] },
       { id: "hollow", keys: [["H"]] },
-      { id: "crop", keys: [["C"]] },
-      { id: "horizontal", keys: [["A"]] },
-      { id: "vertical", keys: [["Ctrl/⌘", "A"]] },
     ],
   },
   {
@@ -42,13 +38,9 @@ const groups: Group[] = [
       { id: "rectangle", keys: [["1"]] },
       { id: "polygon", keys: [["2"]] },
       { id: "polyline", keys: [["3"]] },
-    ],
-  },
-  {
-    id: "result",
-    shortcuts: [
-      { id: "class", keys: [["M"]] },
-      { id: "size", keys: [["B"]] },
+      { id: "cuboid", keys: [["4"]] },
+      { id: "skeleton", keys: [["5"]] },
+      { id: "point", keys: [["6"]] },
     ],
   },
   {

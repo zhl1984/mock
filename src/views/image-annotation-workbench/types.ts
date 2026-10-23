@@ -1,3 +1,12 @@
+import type {
+  ImageAnnotationEnvironmentAttributes,
+  ImageAnnotationRoadAttributes,
+  ImageAnnotationHelmet,
+  ImageAnnotationMask,
+  ImageAnnotationOcclusion,
+  ImageAnnotationOpenDoor,
+} from "./annotationAttributes";
+
 /** 工具栏可选择的工作模式；几何绘制能力按标注类型逐步接入。 */
 export type ImageAnnotationTool =
   | "move"
@@ -25,7 +34,9 @@ export type ImageAnnotationShape =
   | "cuboid";
 
 /** 画布中一个标注对象的相对位置、图元和展示状态。 */
-export interface ImageAnnotationResult {
+export interface ImageAnnotationResult
+  extends Partial<ImageAnnotationEnvironmentAttributes>,
+    Partial<ImageAnnotationRoadAttributes> {
   id: string;
   label: string;
   order: number;
@@ -44,6 +55,11 @@ export interface ImageAnnotationResult {
   customText2?: string;
   customRadio?: string;
   customCheckboxes?: string[];
+  occlusion?: ImageAnnotationOcclusion;
+  licensePlate?: string;
+  openDoors?: ImageAnnotationOpenDoor[];
+  wearsMask?: ImageAnnotationMask;
+  wearsHelmet?: ImageAnnotationHelmet;
 }
 
 /** 当前帧几何编辑与对象级属性更新分开，避免坐标同步到其他帧。 */
@@ -52,19 +68,31 @@ export type ImageAnnotationGeometry = Pick<
   "x" | "y" | "width" | "height" | "points" | "depthOffset"
 >;
 
-/** 质检批注在右侧批注页签中的展示字段。 */
+/** 同一次审核共享元数据，以独立 ID 区分同日、同审核人的多次审核。 */
+export interface ImageAnnotationReview {
+  id: string;
+  createdAt: string;
+  reviewer: string;
+}
+
+/** 保留扁平批注兼容旧文件，新增审核元数据用于卡片分组。 */
 export interface ImageAnnotationComment {
   id: string;
   order: number;
   labelName: string;
   reason: string;
   type: "must-fix" | "suggestion";
+  review?: ImageAnnotationReview;
 }
 
 /** 用于顶部样本切换的静态样本摘要。 */
 export interface AnnotationSample {
   id: string;
   name: string;
+  imageUrl: string;
+  imageName: string;
+  imageWidth: number;
+  imageHeight: number;
 }
 
 /** 每个对象的手工帧与插值帧分开保存，避免插帧覆盖人工关键帧。 */
@@ -86,9 +114,13 @@ export interface AnnotationSequence {
   globals: ImageAnnotationResult[];
 }
 
-/** 原型帧资源的场景偏移；正式接口接入时替换为图像资源。 */
+/** 已加载的样本图片资源；可选字段兼容旧场景原型和测试资源。 */
 export interface AnnotationFrameResource {
   sampleId: string;
   frame: number;
   sceneOffset: number;
+  imageUrl?: string;
+  imageName?: string;
+  imageWidth?: number;
+  imageHeight?: number;
 }

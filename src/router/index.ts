@@ -912,6 +912,23 @@ const businessRoutes: RouteRecordRaw[] = [
       icon: BarChartOutlined,
     },
   },
+  {
+    path: "/uitool/ct-designer",
+    name: "ct-designer",
+    component: () => import("@/views/ct-designer/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["ct-designer"],
+      requiresAuth: true,
+      titleKey: "navigation.menus.ctDesigner",
+      groupKey: "navigation.groups.designers",
+      groupOrder: 15,
+      order: 3,
+      icon: CodeOutlined,
+      openInNewTab: true,
+    },
+  },
 ];
 
 export const router: Router = createRouter({

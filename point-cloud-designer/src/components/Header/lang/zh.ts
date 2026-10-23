@@ -15,7 +15,7 @@ const zh: ILocale = {
     'btn-stack': '叠帧',
     'btn-single': '单帧',
     'btn-keyframe': '关键帧',
-    'keyframe-title': '当前选中对象在本帧是否为关键帧；标注或编辑对象会自动成为关键帧并触发插值',
+    'keyframe-title': '当前选中对象在本帧是否为关键帧；点击“插值”后生成关键帧之间的中间帧',
     'keyframe-tip': '',
     'stack-tip': '叠帧用于查看标注对象相对地面的多帧运动轨迹',
     'btn-update': '更新',

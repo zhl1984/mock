@@ -35,6 +35,15 @@ import type {
   AnnotationTaskValidationRecord,
 } from "../types";
 import SampleCard from "../components/SampleCard.vue";
+import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import {
+  createMedicalTaskDetail,
+  getMedicalWorkbenchQuery,
+} from "@/api/medical-project-task";
+import {
+  createPointCloudTaskDetail,
+  POINT_CLOUD_PROJECT_CODE,
+} from "@/api/point-cloud-project-task";
 import { getTaskStatusTagStyle } from "../utils";
 import { formatDate, formatDateTime } from "@/utils/format";
 import {
@@ -50,7 +59,9 @@ import {
 import {
   applyProjectTaskReviewDecision,
   getProjectTaskMockDetailName,
+  getProjectTaskMockRows,
   submitProjectAnnotationTask,
+  type ProjectTaskRow,
 } from "@/views/task-management/project-task-mock";
 
 const { t } = useI18n();
@@ -71,6 +82,11 @@ const isReviewTaskDetail = computed(
     route.name === "project-task-review-detail" ||
     route.name === "project-management-task-review-detail",
 );
+const isManagerProjectTask = computed(
+  () =>
+    route.name === "project-management-task-annotation-detail" ||
+    route.name === "project-management-task-review-detail",
+);
 const taskId = computed(() =>
   isProjectTaskDetail.value
     ? String(route.params.taskId ?? "")
@@ -79,6 +95,8 @@ const taskId = computed(() =>
 // 本地具身绑定独立于真实接口的 SCENARIO_TYPE 枚举，避免扩展后端协议。
 const embodiedTool = ref<EmbodiedTask | null>(null);
 const detail = ref<AnnotationTaskDetail | null>(null);
+// 独立医疗及点云详情保留列表状态，待开始无需扩展真实接口状态枚举。
+const designTask = ref<ProjectTaskRow | null>(null);
 const samples = ref<AnnotationTaskSample[]>([]);
 const samplePage = ref(1);
 const sampleTotal = ref(0);
@@ -91,9 +109,11 @@ const loading = ref(true);
 const loadFailed = ref(false);
 const actionLoading = ref(false);
 const detailStatusText = computed(() =>
-  isReviewTaskDetail.value
-    ? t("annotationTask.detail.reviewingStatus")
-    : t(`annotationTask.status.${detail.value?.status ?? "annotating"}`),
+  designTask.value
+    ? t(`taskManagement.projectTasks.status.${designTask.value.status}`)
+    : isReviewTaskDetail.value
+      ? t("annotationTask.detail.reviewingStatus")
+      : t(`annotationTask.status.${detail.value?.status ?? "annotating"}`),
 );
 
 type ValidationRecordTableRow = AnnotationTaskValidationRecord & {
@@ -146,6 +166,24 @@ const qualityTableRows = computed(() =>
 /** 为项目任务三级页面提供设计数据，具身项目名称与对应列表记录保持一致。 */
 async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
   const projectCode = String(route.params.projectId ?? "PJ202609230001");
+  designTask.value = null;
+  // 医疗及点云必须匹配当前任务和类型，错误链接不回填其他项目样例。
+  if (
+    projectCode === POINT_CLOUD_PROJECT_CODE ||
+    projectCode === MEDICAL_PROJECT_CODE
+  ) {
+    const row = (await getProjectTaskMockRows(projectCode)).find(
+      (item) => item.id === taskId.value,
+    );
+    const expectedType = isReviewTaskDetail.value ? "review" : "annotation";
+    if (!row || row.type !== expectedType) {
+      throw new Error(t("annotationTask.detail.loadFailed"));
+    }
+    designTask.value = row;
+    return projectCode === MEDICAL_PROJECT_CODE
+      ? createMedicalTaskDetail(row)
+      : createPointCloudTaskDetail(row);
+  }
   return {
     id: taskId.value,
     projectCode,
@@ -232,9 +270,12 @@ const sampleFilters = computed(() => [
       ]),
 ]);
 
-const displayedSamples = computed(() => {
+const filteredSamples = computed(() => {
   const keyword = sampleSearch.value.trim().toLowerCase();
-  return samples.value.filter((sample) => {
+  const source = designTask.value
+    ? (detail.value?.samples ?? [])
+    : samples.value;
+  return source.filter((sample) => {
     const matchesKeyword =
       !keyword || sample.name.toLowerCase().includes(keyword);
     const matchesFilter =
@@ -249,8 +290,33 @@ const displayedSamples = computed(() => {
           : sample.issueLevel === "none")) ||
       (sampleFilter.value === "rework" && sample.issueLevel === "mustFix") ||
       (sampleFilter.value === "ai" && sample.issueLevel === "suggestion");
+    // 独立项目样例按实际进度区分已提交与未提交，不借用问题标签表示完成。
+    if (designTask.value) {
+      const matchesDesignFilter =
+        sampleFilter.value === "all" ||
+        (sampleFilter.value === "labeled" && sample.status === "completed") ||
+        (sampleFilter.value === "unlabeled" && sample.status !== "completed");
+      return matchesKeyword && matchesDesignFilter;
+    }
     return matchesKeyword && matchesFilter;
   });
+});
+
+// 独立项目样本先做全量筛选再分页，避免搜索只能命中当前页。
+const displayedSamples = computed(() => {
+  if (!designTask.value) return filteredSamples.value;
+  const start =
+    (samplePage.value - 1) * ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE;
+  return filteredSamples.value.slice(
+    start,
+    start + ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
+  );
+});
+const samplePaginationTotal = computed(() =>
+  designTask.value ? filteredSamples.value.length : sampleTotal.value,
+);
+watch([sampleSearch, sampleFilter], () => {
+  if (designTask.value) samplePage.value = 1;
 });
 
 /** 加载详情顶部及记录信息。 */
@@ -270,7 +336,7 @@ async function loadDetail() {
       const mockDetail = await createProjectTaskMockDetail();
       detail.value = mockDetail;
       const mockQualityRecords =
-        taskId.value === "project-task-no-record"
+        designTask.value || taskId.value === "project-task-no-record"
           ? []
           : [
               {
@@ -295,19 +361,18 @@ async function loadDetail() {
       route.meta.title = detail.value.displayName;
       setLayoutPath?.(() => [
         {
-          path:
-            route.name === "project-management-task-annotation-detail"
-              ? "/project-management"
-              : "/task-management",
+          path: isManagerProjectTask.value
+            ? "/project-management"
+            : "/task-management",
           title: t(
-            route.name === "project-management-task-annotation-detail"
+            isManagerProjectTask.value
               ? "navigation.menus.projectManagement"
               : "navigation.menus.taskManagement",
           ),
         },
         {
           path: `${
-            route.name === "project-management-task-annotation-detail"
+            isManagerProjectTask.value
               ? "/project-management"
               : "/task-management"
           }/${String(route.params.projectId ?? "")}/tasks`,
@@ -373,6 +438,11 @@ function updateSamplePage() {
 
 /** 调用公共工作台入口，定位到当前任务的指定样本。 */
 function openWorkbench(sample?: AnnotationTaskSample) {
+  // 医疗及点云设计任务跳转本工程工具，不经过真实后端 URL 分发。
+  if (designTask.value) {
+    openDesignWorkbench(sample);
+    return;
+  }
   const designerCode = detail.value?.designerCode;
   if (!taskId.value || !sample?.id || !designerCode) {
     message.warning(t("annotationTask.feedback.workbenchFailed"));
@@ -404,8 +474,30 @@ function openWorkbench(sample?: AnnotationTaskSample) {
   });
 }
 
-/** 指定医学影像项目的顶部入口同步打开 2D 设计器，保留任务上下文及原详情。 */
+/** 医疗原型直接预览已知参考检查，点云继续使用各自任务及样本编号。 */
+function openDesignWorkbench(sample?: AnnotationTaskSample) {
+  const projectId = String(route.params.projectId ?? "");
+  const isMedicalProject = projectId === MEDICAL_PROJECT_CODE;
+  const { href } = router.resolve({
+    name: isMedicalProject ? "ct-designer" : "point-cloud-designer",
+    // 缺少检查 UID 会落到检查列表；医疗参考检查使用其真实任务和样本 ID。
+    query: isMedicalProject
+      ? getMedicalWorkbenchQuery(taskId.value, sample?.id)
+      : {
+          projectId,
+          taskId: taskId.value,
+          itemId: sample?.id,
+        },
+  });
+  window.open(href, "_blank", "noopener,noreferrer");
+}
+
+/** 医疗和点云按项目绑定工具；道路2D保留原工作台入口和任务上下文。 */
 function handleOpenWorkbench() {
+  if (designTask.value && !isReviewTaskDetail.value) {
+    openDesignWorkbench(detail.value?.samples[0]);
+    return;
+  }
   const projectId = String(route.params.projectId ?? "");
   if (
     isProjectTaskDetail.value &&
@@ -433,6 +525,24 @@ function handleOpenWorkbench() {
 /** 使用样本对应的 itemId（页面模型中的 id）定位进入工作台。 */
 function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
   openWorkbench(sample);
+}
+
+/** 医疗和点云样本定位到各自工具，其他项目保持原有交互。 */
+function handleOpenProjectSample(sample: AnnotationTaskSample) {
+  if (designTask.value) openDesignWorkbench(sample);
+}
+
+/** 独立项目样本标签按任务类型与实际提交进度显示。 */
+function getDesignSampleStatusText(sample: AnnotationTaskSample): string {
+  const submitted = sample.status === "completed";
+  const key = isReviewTaskDetail.value
+    ? submitted
+      ? "reviewed"
+      : "unreviewed"
+    : submitted
+      ? "labeled"
+      : "unlabeled";
+  return t(`annotationTask.detail.sampleFilters.${key}`);
 }
 
 /** 根据当前任务状态打开提交质检确认，任务状态由后端接口决定。 */
@@ -651,10 +761,11 @@ onBeforeUnmount(() => {
   route.meta.title = undefined;
 });
 
-watch(taskId, (nextTaskId, previousTaskId) => {
+watch([taskId, () => route.params.projectId], () => {
   // 同一详情组件切换任务时清理旧样本，避免短暂展示上一个任务的数据。
-  if (nextTaskId && nextTaskId !== previousTaskId) {
+  if (taskId.value) {
     detail.value = null;
+    designTask.value = null;
     samples.value = [];
     qualityRecords.value = [];
     qualityRecordTotal.value = 0;
@@ -667,7 +778,10 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 <template>
   <main
     class="annotation-task-detail-page"
-    :class="{ 'project-task-detail-page': isProjectTaskDetail }"
+    :class="{
+      'project-task-detail-page': isProjectTaskDetail,
+      'point-cloud-task-detail-page': designTask,
+    }"
   >
     <a-result
       v-if="loadFailed"
@@ -840,71 +954,91 @@ watch(taskId, (nextTaskId, previousTaskId) => {
             </div>
           </div>
         </template>
-        <a-spin :spinning="false">
-          <div v-if="isProjectTaskDetail" class="project-task-sample-grid">
-            <article
-              v-for="(sample, index) in displayedSamples"
-              :key="sample.id"
-              class="project-task-sample-card"
-            >
-              <div class="project-task-sample-preview" />
-              <div class="project-task-sample-content">
-                <strong>样本 {{ String(index + 1).padStart(3, "0") }}</strong>
-                <div class="project-task-sample-tags">
-                  <template v-if="isReviewTaskDetail">
-                    <a-tag
-                      :color="
-                        sample.issueLevel === 'none' ? 'success' : 'default'
-                      "
-                    >
-                      {{
-                        sample.issueLevel === "none"
-                          ? t("annotationTask.detail.sampleReviewed")
-                          : t("annotationTask.detail.sampleUnreviewed")
-                      }}
-                    </a-tag>
-                    <a-tag v-if="sample.issueCount" color="error">
-                      {{
-                        t("annotationTask.detail.sampleIssues", {
-                          count: sample.issueCount,
-                        })
-                      }}
-                    </a-tag>
-                  </template>
-                  <template v-else>
-                    <a-tag color="success">人工 1</a-tag>
-                    <a-tag v-if="sample.issueLevel !== 'none'" color="blue">
-                      AI 1
-                    </a-tag>
-                    <a-tag v-if="sample.issueCount" color="error">
-                      问题 {{ sample.issueCount }}
-                    </a-tag>
-                  </template>
+        <div class="annotation-task-samples-scroll">
+          <a-spin :spinning="false">
+            <div v-if="isProjectTaskDetail" class="project-task-sample-grid">
+              <article
+                v-for="(sample, index) in displayedSamples"
+                :key="sample.id"
+                class="project-task-sample-card"
+                :role="designTask ? 'button' : undefined"
+                :tabindex="designTask ? 0 : undefined"
+                :aria-label="designTask ? sample.name : undefined"
+                @click="handleOpenProjectSample(sample)"
+                @keydown.enter="handleOpenProjectSample(sample)"
+                @keydown.space.prevent="handleOpenProjectSample(sample)"
+              >
+                <div class="project-task-sample-preview" />
+                <div class="project-task-sample-content">
+                  <strong v-if="designTask">{{ sample.name }}</strong>
+                  <strong v-else
+                    >样本 {{ String(index + 1).padStart(3, "0") }}</strong
+                  >
+                  <div class="project-task-sample-tags">
+                    <template v-if="designTask">
+                      <a-tag
+                        :color="
+                          sample.status === 'completed' ? 'success' : 'default'
+                        "
+                      >
+                        {{ getDesignSampleStatusText(sample) }}
+                      </a-tag>
+                    </template>
+                    <template v-else-if="isReviewTaskDetail">
+                      <a-tag
+                        :color="
+                          sample.issueLevel === 'none' ? 'success' : 'default'
+                        "
+                      >
+                        {{
+                          sample.issueLevel === "none"
+                            ? t("annotationTask.detail.sampleReviewed")
+                            : t("annotationTask.detail.sampleUnreviewed")
+                        }}
+                      </a-tag>
+                      <a-tag v-if="sample.issueCount" color="error">
+                        {{
+                          t("annotationTask.detail.sampleIssues", {
+                            count: sample.issueCount,
+                          })
+                        }}
+                      </a-tag>
+                    </template>
+                    <template v-else>
+                      <a-tag color="success">人工 1</a-tag>
+                      <a-tag v-if="sample.issueLevel !== 'none'" color="blue">
+                        AI 1
+                      </a-tag>
+                      <a-tag v-if="sample.issueCount" color="error">
+                        问题 {{ sample.issueCount }}
+                      </a-tag>
+                    </template>
+                  </div>
                 </div>
-              </div>
-            </article>
-          </div>
-          <div v-else class="annotation-task-sample-grid">
-            <SampleCard
-              v-for="sample in displayedSamples"
-              :key="sample.id"
-              :sample="sample"
-              @open="handleOpenSampleWorkbench"
-            />
-          </div>
-        </a-spin>
+              </article>
+            </div>
+            <div v-else class="annotation-task-sample-grid">
+              <SampleCard
+                v-for="sample in displayedSamples"
+                :key="sample.id"
+                :sample="sample"
+                @open="handleOpenSampleWorkbench"
+              />
+            </div>
+          </a-spin>
+        </div>
         <a-empty
           v-if="displayedSamples.length === 0"
           :description="t('annotationTask.detail.samplesEmpty')"
         />
         <div
-          v-if="sampleTotal > 0"
+          v-if="samplePaginationTotal > 0"
           class="annotation-task-sample-pagination flex justify-end m-t-16"
         >
           <a-pagination
             :current="samplePage"
             :page-size="ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE"
-            :total="sampleTotal"
+            :total="samplePaginationTotal"
             :show-size-changer="false"
             :show-total="formatSamplePaginationTotal"
             @change="handleSamplePageChange"
@@ -1126,6 +1260,27 @@ watch(taskId, (nextTaskId, previousTaskId) => {
 .project-task-samples-card .annotation-task-sample-pagination {
   margin-top: auto !important;
   padding-top: 16px;
+}
+.point-cloud-task-detail-page .annotation-task-detail-card,
+.point-cloud-task-detail-page :deep(.ant-card-head),
+.point-cloud-task-detail-page .annotation-task-sample-pagination {
+  flex-shrink: 0;
+}
+.point-cloud-task-detail-page .project-task-samples-card {
+  overflow: hidden;
+}
+.point-cloud-task-detail-page
+  .project-task-samples-card
+  > :deep(.ant-card-body) {
+  min-height: 0;
+}
+.point-cloud-task-detail-page .annotation-task-samples-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.point-cloud-task-detail-page .project-task-sample-card {
+  cursor: pointer;
 }
 .annotation-task-record-card
   :deep(.annotation-sample-card--compact > .ant-card-body) {

@@ -1,0 +1,117 @@
+{
+  "results": [
+    {
+      "id": "global-weather",
+      "label": "天气",
+      "order": 1,
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "visible": true,
+      "isAiSuggestion": false,
+      "isGlobalTag": true,
+      "labelName": "天气"
+    },
+    {
+      "id": "global-event",
+      "label": "事件",
+      "order": 2,
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "visible": true,
+      "isAiSuggestion": false,
+      "isGlobalTag": true,
+      "labelName": "事件"
+    }
+  ],
+  "comments": [
+    {
+      "id": "comment-2",
+      "order": 2,
+      "labelName": "车辆1",
+      "reason": "车牌号未填写",
+      "type": "must-fix",
+      "review": {
+        "id": "review-example-1",
+        "createdAt": "2026-10-22T10:30:00+08:00",
+        "reviewer": "张三"
+      }
+    },
+    {
+      "id": "comment-3",
+      "order": 3,
+      "labelName": "行人1",
+      "reason": "是否戴口罩信息有误",
+      "type": "must-fix",
+      "review": {
+        "id": "review-example-1",
+        "createdAt": "2026-10-22T10:30:00+08:00",
+        "reviewer": "张三"
+      }
+    },
+    {
+      "id": "comment-4",
+      "order": 4,
+      "labelName": "车辆2",
+      "reason": "标注框范围偏大，请贴合车辆边缘。",
+      "type": "suggestion",
+      "review": {
+        "id": "review-example-2",
+        "createdAt": "2026-10-21T16:20:00+08:00",
+        "reviewer": "李四"
+      }
+    },
+    {
+      "id": "comment-5",
+      "order": 5,
+      "labelName": "行人1",
+      "reason": "遮挡属性与图像不一致。",
+      "type": "must-fix",
+      "review": {
+        "id": "review-example-2",
+        "createdAt": "2026-10-21T16:20:00+08:00",
+        "reviewer": "李四"
+      }
+    }
+  ],
+  "status": "saved",
+  "sequence": {
+    "globals": [
+      {
+        "id": "global-weather",
+        "label": "天气",
+        "order": 1,
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "isAiSuggestion": false,
+        "isGlobalTag": true,
+        "labelName": "天气"
+      },
+      {
+        "id": "global-event",
+        "label": "事件",
+        "order": 2,
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "isAiSuggestion": false,
+        "isGlobalTag": true,
+        "labelName": "事件"
+      }
+    ],
+    "tracks": []
+  },
+  "review": {
+    "decision": "pass",
+    "reason": "",
+    "type": "must-fix"
+  }
+}

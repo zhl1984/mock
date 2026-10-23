@@ -13,6 +13,8 @@ export default tseslint.config(
       "**/node_modules/**",
       "backup/**",
       "point-cloud-designer/**",
+      // Vendored OHIF uses its own React lint configuration.
+      "medical-designer/**",
       ".vscode/**",
       "public/**",
       "src/assets/iconfont/iconfont.js",

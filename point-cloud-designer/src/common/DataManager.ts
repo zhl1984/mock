@@ -5,7 +5,7 @@ import { DataManager as BaseDataManager, Const } from 'pc-editor';
 import * as bsUtils from '../utils';
 import { AnnotateObject } from 'pc-render';
 import { Box } from 'pc-render';
-import { markObjectKeyframe, scheduleReinterpolateTrack } from './objectKeyframes';
+import { markObjectKeyframe } from './objectKeyframes';
 
 export default class DataManager extends BaseDataManager {
     editor: Editor;
@@ -123,12 +123,5 @@ export default class DataManager extends BaseDataManager {
             }
         });
         super.onAnnotatesAdd(objects, frame);
-        if (this.editor.state.isSeriesFrame) {
-            objects.forEach((object) => {
-                if (object instanceof Box && object.userData.trackId) {
-                    scheduleReinterpolateTrack(this.editor, object.userData.trackId);
-                }
-            });
-        }
     }
 }

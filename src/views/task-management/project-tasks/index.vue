@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { message, Modal } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
@@ -52,7 +52,9 @@ const projectCode = computed(() => String(route.params.id ?? ""));
 
 const taskRows = ref<ProjectTaskRow[]>([]);
 // 两个入口复用原型的数据分布演示值，独立于任务状态统计。
-const projectStatistics = getProjectTaskDataStatisticsMock();
+const projectStatistics = computed(() =>
+  getProjectTaskDataStatisticsMock(projectCode.value),
+);
 
 const typeOptions = computed(() => [
   {
@@ -236,34 +238,39 @@ const pagination = computed(() => ({
     }),
 }));
 
-onMounted(async () => {
-  const projectCode = String(route.params.id ?? "");
-  try {
-    taskRows.value = await getProjectTaskMockRows(projectCode);
-  } catch (error: unknown) {
-    // 损坏记录不回填默认任务，避免掩盖已保存状态。
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("projectManagement.feedback.loadFailed"),
-    );
-  }
-  const fromProjectManagement = route.name === "project-management-tasks";
-  const parentPath = fromProjectManagement
-    ? "/project-management"
-    : "/task-management";
-  const parentTitleKey = fromProjectManagement
-    ? "navigation.menus.projectManagement"
-    : "navigation.menus.taskManagement";
-  const path = `${parentPath}/${projectCode}/tasks`;
-  setLayoutPath?.(() => [
-    {
-      path: parentPath,
-      title: t(parentTitleKey),
-    },
-    { path, title: t("navigation.pages.projectTasks") },
-  ]);
-});
+// 复用同一路由组件切换项目时重新加载，避免残留上个项目的任务。
+watch(
+  projectCode,
+  async (projectCode) => {
+    taskRows.value = [];
+    try {
+      taskRows.value = await getProjectTaskMockRows(projectCode);
+    } catch (error: unknown) {
+      // 损坏记录不回填默认任务，避免掩盖已保存状态。
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("projectManagement.feedback.loadFailed"),
+      );
+    }
+    const fromProjectManagement = route.name === "project-management-tasks";
+    const parentPath = fromProjectManagement
+      ? "/project-management"
+      : "/task-management";
+    const parentTitleKey = fromProjectManagement
+      ? "navigation.menus.projectManagement"
+      : "navigation.menus.taskManagement";
+    const path = `${parentPath}/${projectCode}/tasks`;
+    setLayoutPath?.(() => [
+      {
+        path: parentPath,
+        title: t(parentTitleKey),
+      },
+      { path, title: t("navigation.pages.projectTasks") },
+    ]);
+  },
+  { immediate: true },
+);
 </script>
 
 <template>

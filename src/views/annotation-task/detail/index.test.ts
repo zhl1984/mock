@@ -256,6 +256,207 @@ describe("project annotation task detail", () => {
     expect(routerPush).not.toHaveBeenCalled();
     expect(infoMessage).not.toHaveBeenCalled();
   });
+  it.each([
+    "project-task-annotation-detail",
+    "project-management-task-annotation-detail",
+  ])("%s 显示点云任务详情并以当前样本打开 3D 工作台", async (routeName) => {
+    routeState.name = routeName;
+    routeState.params = {
+      projectId: "PJ202609230002",
+      taskId: "point-cloud-task-3",
+    };
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("路口点云标注任务"),
+    );
+    expect(container.textContent).not.toContain("医学影像");
+    expect(container.textContent).toContain("样本数量160 个");
+    expect(container.textContent).toContain("2026-10-12");
+    expect(container.textContent).toContain("道路点云 001.pcd");
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("进入工作台"))
+      ?.click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: "point-cloud-designer",
+      query: {
+        projectId: "PJ202609230002",
+        taskId: "point-cloud-task-3",
+        itemId: "point-cloud-task-3-sample-1",
+      },
+    });
+    container
+      .querySelector<HTMLElement>('[aria-label="道路点云 002.pcd"]')
+      ?.click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: "point-cloud-designer",
+      query: {
+        projectId: "PJ202609230002",
+        taskId: "point-cloud-task-3",
+        itemId: "point-cloud-task-3-sample-2",
+      },
+    });
+    expect(open).toHaveBeenCalledWith(
+      "/resolved-2d-workbench",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(infoMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "project-task-annotation-detail",
+    "project-management-task-annotation-detail",
+  ])("%s 的医疗任务及样本入口打开医疗设计器", async (routeName) => {
+    routeState.name = routeName;
+    routeState.params = {
+      projectId: "PJ202610210001",
+      taskId: "medical-task-3",
+    };
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("肺部CT影像标注任务"),
+    );
+    expect(container.textContent).toContain("样本数量160 个");
+    expect(container.textContent).toContain("胸部CT检查 001");
+    expect(
+      container.querySelectorAll(".project-task-sample-card"),
+    ).toHaveLength(30);
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("进入工作台"))
+      ?.click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: "ct-designer",
+      query: {
+        projectId: "PJ202610210001",
+        sourceTaskId: "medical-task-3",
+        sourceItemId: "medical-task-3-sample-1",
+        taskId: "53",
+        itemId: "134",
+        StudyInstanceUIDs:
+          "1.3.6.1.4.1.14519.5.2.1.6279.6001.178055839088630125000227320316",
+      },
+    });
+    container
+      .querySelector<HTMLElement>('[aria-label="胸部CT检查 002"]')
+      ?.click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: "ct-designer",
+      query: {
+        projectId: "PJ202610210001",
+        sourceTaskId: "medical-task-3",
+        sourceItemId: "medical-task-3-sample-2",
+        taskId: "53",
+        itemId: "134",
+        StudyInstanceUIDs:
+          "1.3.6.1.4.1.14519.5.2.1.6279.6001.178055839088630125000227320316",
+      },
+    });
+    expect(open).toHaveBeenCalledWith(
+      "/resolved-2d-workbench",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(infoMessage).not.toHaveBeenCalled();
+  });
+
+  it("医疗项目无效任务显示错误而不回填道路任务", async () => {
+    routeState.params = {
+      projectId: "PJ202610210001",
+      taskId: "project-task-1",
+    };
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("任务详情不存在或加载失败"),
+    );
+    expect(container.textContent).not.toContain("进入工作台");
+  });
+
+  it("点云样本先对全部样本筛选和搜索，再以30条分页", async () => {
+    routeState.params = {
+      projectId: "PJ202609230002",
+      taskId: "point-cloud-task-3",
+    };
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("路口点云标注任务"),
+    );
+    expect(
+      container.querySelectorAll(".project-task-sample-card"),
+    ).toHaveLength(30);
+    [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        ".annotation-task-sample-filters button",
+      ),
+    ]
+      .find((button) => button.textContent === "未提交")
+      ?.click();
+    await nextTick();
+    expect(container.textContent).toContain("道路点云 081.pcd");
+    expect(container.textContent).not.toContain("道路点云 001.pcd");
+    const search = container.querySelector<HTMLInputElement>(
+      ".annotation-task-sample-search input",
+    )!;
+    search.value = "160";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(
+      container.querySelectorAll(".project-task-sample-card"),
+    ).toHaveLength(1);
+    expect(container.textContent).toContain("道路点云 160.pcd");
+  });
+
+  it("点云审核详情保持独立状态及项目管理面包屑", async () => {
+    routeState.name = "project-management-task-review-detail";
+    routeState.params = {
+      projectId: "PJ202609230002",
+      taskId: "point-cloud-task-4",
+    };
+    const breadcrumbs = vi.fn();
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.provide(MAIN_LAYOUT_BREADCRUMB, (callback: () => unknown) =>
+      breadcrumbs(callback()),
+    );
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("路口点云审核任务"),
+    );
+    expect(container.textContent).toContain("待开始");
+    expect(container.textContent).not.toContain("医学影像");
+    expect(container.textContent).not.toContain("进入工作台");
+    expect(breadcrumbs.mock.lastCall?.[0][1].path).toBe(
+      "/project-management/PJ202609230002/tasks",
+    );
+  });
+
+  it("点云任务错误编号显示加载失败，不借用医学影像详情", async () => {
+    routeState.params = { projectId: "PJ202609230002", taskId: "missing" };
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("任务详情不存在或加载失败"),
+    );
+    expect(container.textContent).not.toContain("医学影像");
+    expect(container.textContent).not.toContain("进入工作台");
+  });
+
   it("没有审核记录时审核记录按钮置灰", async () => {
     routeState.params.taskId = "project-task-no-record";
     const container = document.createElement("div");

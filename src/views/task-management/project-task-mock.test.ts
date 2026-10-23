@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyProjectTaskReviewDecision,
   getProjectTaskMockRows,
+  getProjectTaskMockDetailName,
 } from "./project-task-mock";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
@@ -19,6 +20,40 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 describe("project task mock state", () => {
+  it("道路2D列表和详情名称一致，迁移保留顺序、进度、自定义任务及空集合", async () => {
+    const code = "PJ202609230001";
+    const key = `project-task-mocks:${code}`;
+    const expected = [
+      "城市道路2D标注任务",
+      "城市道路2D审核任务",
+      "道路路口2D标注任务",
+      "道路路口2D审核任务",
+      "道路行人2D标注任务",
+      "道路行人2D审核任务",
+    ];
+    const legacy = (await getProjectTaskMockRows(projectCode)).map((row) => ({
+      ...row,
+      assigneeName: "林玥",
+      processedSamples: 10,
+    }));
+    legacy.push({ ...legacy[0]!, id: "custom", taskName: "自定义任务" });
+    await writeTestMockRecord(key, legacy);
+    const rows = await getProjectTaskMockRows(code);
+    expect(rows.map((row) => row.taskName)).toEqual([
+      ...expected,
+      "自定义任务",
+    ]);
+    expect(rows.map(({ taskName: _name, ...row }) => row)).toEqual(
+      legacy.map(({ taskName: _name, ...row }) => row),
+    );
+    for (const row of rows)
+      expect(await getProjectTaskMockDetailName(code, row.id, row.type)).toBe(
+        row.taskName,
+      );
+    expect(await readTestMockRecord(key)).toEqual(rows);
+    await writeTestMockRecord(key, []);
+    expect(await getProjectTaskMockRows(code)).toEqual([]);
+  });
   it("默认数据覆盖标注和审核的全部任务状态", async () => {
     const rows = await getProjectTaskMockRows(projectCode);
     expect(rows.map((row) => `${row.type}:${row.status}`)).toEqual([

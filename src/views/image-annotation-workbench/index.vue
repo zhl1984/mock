@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { i18n } from "@/locales";
 import utils from "@/utils";
+import { useUserStore } from "@/stores/user";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -21,10 +22,12 @@ import AnnotationCanvas from "./components/AnnotationCanvas.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import AnnotationWorkbenchTools from "./components/AnnotationWorkbenchTools.vue";
+import AnnotationWorkbenchSettings from "./components/AnnotationWorkbenchSettings.vue";
 import {
   IMAGE_ANNOTATION_SAMPLES,
   IMAGE_ANNOTATION_TIMELINE,
   createInitialImageAnnotationComments,
+  createInitialImageAnnotationResults,
 } from "./mock-data";
 import { useAnnotationFrames } from "./useAnnotationFrames";
 import { useAnnotationSequence } from "./useAnnotationSequence";
@@ -32,23 +35,38 @@ import { createSequence } from "./sequence";
 import type {
   ImageAnnotationGeometry,
   ImageAnnotationResult,
+  ImageAnnotationReview,
   ImageAnnotationTool,
 } from "./types";
 import { formatWorkbenchElapsedTime } from "./time";
 import {
   readImageAnnotationMock,
   saveImageAnnotationMock,
+  saveImageAnnotationDraft,
+  readImageAnnotationPosition,
+  saveImageAnnotationPosition,
   type ImageAnnotationSnapshot,
 } from "@/api/image-annotation-mock";
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
-const isQualityMode = computed(() => route.name === "image-annotation-quality");
-const activeTool = ref<ImageAnnotationTool | null>(
-  isQualityMode.value ? "move" : "rectangle",
+const userStore = useUserStore();
+const currentReviewer = computed(
+  () => userStore.user?.userName || userStore.user?.loginName || "",
 );
-const currentSampleIndex = ref(0);
+const isQualityMode = computed(() => route.name === "image-annotation-quality");
+const activeTool = ref<ImageAnnotationTool | null>("move");
+const initialPosition = readImageAnnotationPosition();
+let initialFrame = initialPosition?.frame;
+const currentSampleIndex = ref(
+  Math.max(
+    0,
+    IMAGE_ANNOTATION_SAMPLES.findIndex(
+      (sample) => sample.id === initialPosition?.sampleId,
+    ),
+  ),
+);
 const currentSample = computed(
   () => IMAGE_ANNOTATION_SAMPLES[currentSampleIndex.value]!,
 );
@@ -81,9 +99,18 @@ const {
 } = sequence;
 const comments = ref(createInitialImageAnnotationComments());
 const savedSnapshot = ref<ImageAnnotationSnapshot>();
+let loadedSampleId: string | undefined;
+let applyingSnapshot = false;
+let draftSaveFailed = false;
 const storageLoadFailed = ref(false);
 const storageBusy = ref(false);
 const qualityCommentOpen = ref(false);
+const sampleCommentOpen = ref(false);
+const sampleCommentOpinion = ref("");
+const sampleCommentType = ref<"must-fix" | "suggestion">("must-fix");
+const helpOpen = ref(false);
+const settingsOpen = ref(false);
+const timelineVisible = ref(false);
 const overlayEnabled = ref(false);
 const qualityCommentTargetId = ref<string>();
 const qualityOpinion = ref("");
@@ -95,15 +122,64 @@ const isSaved = ref(false);
 const isResultPanelOpen = ref(true);
 const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const isLightTheme = ref(true);
+const workbenchRoot = ref<HTMLElement>();
 const elapsedSeconds = ref(0);
 let elapsedStartedAt = 0;
 let elapsedTimer: number | undefined;
+let previousDocumentTitle = "";
 const modeLabel = computed(() =>
-  isQualityMode.value ? "质检模式" : "标注模式",
+  isQualityMode.value ? "审核模式" : "标注模式",
 );
 const elapsedTimeText = computed(() =>
   formatWorkbenchElapsedTime(elapsedSeconds.value),
 );
+
+// 轨迹采用不可变快照；同步暂存每次已提交编辑，刷新前无需等待防抖定时器。
+watch(sequence.sequence, cacheCurrentDraft, { flush: "sync" });
+watch([sampleId, currentFrame, storageBusy], cacheCurrentPosition);
+
+/** 就绪后保存查看位置，不将加载过渡期的首帧覆盖上次定位。 */
+function cacheCurrentPosition(): void {
+  if (storageBusy.value || loadedSampleId !== sampleId.value) return;
+  try {
+    saveImageAnnotationPosition({
+      sampleId: sampleId.value,
+      frame: currentFrame.value,
+    });
+  } catch {
+    if (!draftSaveFailed)
+      message.error("工作台位置暂存失败，请检查浏览器存储空间");
+    draftSaveFailed = true;
+  }
+}
+
+/** 自动暂存编辑，样本加载或显式应用清除快照期间不写入过渡状态。 */
+function cacheCurrentDraft(): void {
+  if (
+    storageBusy.value ||
+    storageLoadFailed.value ||
+    applyingSnapshot ||
+    loadedSampleId !== sampleId.value
+  )
+    return;
+  const snapshot: ImageAnnotationSnapshot = utils.cloneDeep({
+    ...savedSnapshot.value,
+    status: "draft",
+    results: results.value,
+    sequence: sequence.sequence.value,
+    comments: comments.value,
+  });
+  try {
+    saveImageAnnotationDraft(sampleId.value, snapshot);
+    savedSnapshot.value = snapshot;
+    draftSaveFailed = false;
+  } catch {
+    // 保留画布编辑供重试，只提示一次，避免连续拖拽产生重复错误消息。
+    if (!draftSaveFailed)
+      message.error("标注数据暂存失败，请检查浏览器存储空间");
+    draftSaveFailed = true;
+  }
+}
 
 /** 按页面进入时间刷新累计秒数，避免后台标签页降频造成计时丢失。 */
 function updateElapsedTime(): void {
@@ -111,19 +187,46 @@ function updateElapsedTime(): void {
 }
 
 onMounted(() => {
+  // 模式是本次界面状态；从审核地址重新进入也先回到默认标注模式。
+  if (isQualityMode.value)
+    void router.replace({ name: "image-annotation-workbench" });
+  // 独立打开的设计器使用专属标签名，离开时恢复平台标题。
+  previousDocumentTitle = document.title;
+  document.title = t("imageAnnotationWorkbench.tabTitle");
   void loadCurrentSample();
   elapsedStartedAt = Date.now();
   updateElapsedTime();
   elapsedTimer = window.setInterval(updateElapsedTime, 1000);
+  document.addEventListener("keydown", handleToolShortcut);
 });
 
 onBeforeUnmount(() => {
+  document.title = previousDocumentTitle;
   if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
+  document.removeEventListener("keydown", handleToolShortcut);
 });
 
-watch(isQualityMode, (quality) => {
-  activeTool.value = quality ? "move" : "rectangle";
+watch(isQualityMode, () => {
+  // 切换模式后回到移动工具，进入标注模式时由用户主动选择绘制工具。
+  activeTool.value = "move";
+  clearObjectSelection();
+  handleSampleCommentClose();
 });
+
+// 工具按钮、Q 和拖放共用工具状态；切到移动模式不沿用绘制后的选中对象。
+watch(
+  activeTool,
+  (tool) => {
+    if (tool === "move") clearObjectSelection();
+  },
+  { flush: "sync" },
+);
+
+/** 清空界面对象焦点及批注草稿，不修改标注、历史或右侧当前页签。 */
+function clearObjectSelection(): void {
+  selectedResultId.value = undefined;
+  syncQualityCommentDraft(undefined);
+}
 
 const canGoPrevious = computed(() => currentSampleIndex.value > 0);
 const canGoNext = computed(
@@ -150,27 +253,74 @@ function handleCreateResult(
 /** 同步画布、结果列表和详情面板的当前对象，并恢复标注结果内容区。 */
 function handleResultSelect(resultId: string): void {
   selectedResultId.value = resultId || undefined;
+  syncQualityCommentDraft(resultId || undefined);
   const result = panelResults.value.find((item) => item.id === resultId);
   if (result) void resultPanel.value?.focusResult(result);
 }
 
-/** 翻转指定结果可见状态，并保留其余属性和值不变。 */
+/** 画布选中对象时只更新对象属性，不切换右侧当前功能页签。 */
+function handleCanvasResultSelect(resultId: string): void {
+  selectedResultId.value = resultId || undefined;
+  syncQualityCommentDraft(resultId || undefined);
+  const result = panelResults.value.find((item) => item.id === resultId);
+  if (result)
+    void resultPanel.value?.focusResult(result, { preserveTab: true });
+}
+
+/** 从审核评论定位标注对象；对象不存在时保持当前焦点并给出提示。 */
+function handleCommentSelect(labelName: string): void {
+  // 样本批注针对整张图片，不关联画布对象。
+  if (labelName === t("imageAnnotationWorkbench.sampleName")) return;
+  const result = panelResults.value.find(
+    (item) => (item.labelName ?? `${item.label}${item.order}`) === labelName,
+  );
+  if (!result) {
+    message.warning("标签对象已被删除");
+    return;
+  }
+  handleCanvasResultSelect(result.id);
+}
+
+/** 根据当前审核批次装载对象已有批注，切换对象时清空无关草稿。 */
+function syncQualityCommentDraft(resultId: string | undefined): void {
+  qualityCommentTargetId.value = resultId;
+  const activeReviewId = savedSnapshot.value?.activeReview?.id;
+  const target = results.value.find((result) => result.id === resultId);
+  const comment = comments.value
+    .filter(
+      (item) =>
+        item.review?.id === activeReviewId &&
+        item.labelName ===
+          (target?.labelName ??
+            (target ? `${target.label}${target.order}` : "")),
+    )
+    .at(-1);
+  qualityOpinion.value = comment?.reason ?? "";
+  qualityCommentType.value = comment?.type ?? "must-fix";
+}
+
+/** 两种模式均可翻转对象可见性，保留其余属性和值不变。 */
 function handleVisibilityChange(resultId: string): void {
   const result = panelResults.value.find((item) => item.id === resultId);
-  if (!result || isQualityMode.value) return;
+  if (!result) return;
   sequence.updateResult(resultId, { visible: !result.visible });
   isSaved.value = false;
 }
 
-/** 批量切换同一标签分组的对象可见状态，并保留一次撤销记录。 */
+/** 两种模式均可整类显隐；存在可见对象时统一隐藏，保留一次撤销记录。 */
 function handleGroupVisibilityChange(label: string): void {
-  if (isQualityMode.value) return;
   const groupResults = panelResults.value.filter(
     (result) => result.label === label,
   );
-  const shouldShow = groupResults.some((result) => !result.visible);
+  const shouldShow = !groupResults.some((result) => result.visible);
   sequence.updateGroupVisibility(label, shouldShow);
   isSaved.value = false;
+}
+
+/** 删除对象及全部帧轨迹，审核和样本存储期间不允许修改。 */
+function handleResultDelete(resultId: string): void {
+  if (isQualityMode.value || storageBusy.value) return;
+  if (sequence.deleteResult(resultId)) isSaved.value = false;
 }
 
 /** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
@@ -180,7 +330,7 @@ function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
   isSaved.value = false;
 }
 
-/** 画布释放拖拽后只提交当前帧的几何，质检及未就绪资源不允许编辑。 */
+/** 画布释放拖拽后只提交当前帧的几何，审核及未就绪资源不允许编辑。 */
 function handleGeometryUpdate(
   id: string,
   geometry: ImageAnnotationGeometry,
@@ -211,6 +361,7 @@ function handleRedo(): void {
 
 /** 恢复当前样本的已保存数据；撤回历史不跨样本串用。 */
 async function loadCurrentSample(): Promise<void> {
+  loadedSampleId = undefined;
   storageBusy.value = true;
   history.value = [];
   redoHistory.value = [];
@@ -222,6 +373,12 @@ async function loadCurrentSample(): Promise<void> {
     savedSnapshot.value = snapshot;
     storageLoadFailed.value = false;
     isSaved.value = snapshot.status !== "draft";
+    if (initialFrame !== undefined) {
+      const frame = initialFrame;
+      initialFrame = undefined;
+      await moveToFrame(frame);
+    }
+    loadedSampleId = sampleId.value;
   } catch {
     // 不展示其他样本或种子数据，禁止后续保存覆盖损坏缓存。
     sequence.restore(createSequence([]));
@@ -276,13 +433,19 @@ async function handleSave(): Promise<void> {
   message.success("标注结果已保存");
 }
 
-/** 提交结果和提交状态均留存在本地，不改变真实后端任务。 */
+/** 暂存提交结果后进入下一样本；末尾保留当前样本并提示题目已结束。 */
 async function handleSubmit(): Promise<void> {
   if (!(await persistCurrentSample({ status: "submitted" }))) return;
-  message.success("样本标注已提交");
+  // 最后一个样本仍需保存提交状态，但不能循环回到首个样本。
+  if (!canGoNext.value) {
+    message.info("没有更多的题目了");
+    return;
+  }
+  message.success("提交成功");
+  await handleSampleMove(1);
 }
 
-/** 质检模式下标记当前样本为驳回结果。 */
+/** 审核模式下标记当前样本为驳回结果。 */
 function handleReject(): void {
   rejectModalOpen.value = true;
 }
@@ -298,6 +461,7 @@ function handleRejectClose(): void {
 async function handleRejectConfirm(): Promise<void> {
   if (
     !(await persistCurrentSample({
+      activeReview: undefined,
       review: {
         decision: "reject",
         reason: rejectReason.value,
@@ -314,6 +478,7 @@ async function handleRejectConfirm(): Promise<void> {
 async function handlePass(): Promise<void> {
   if (
     !(await persistCurrentSample({
+      activeReview: undefined,
       review: { decision: "pass", reason: "", type: "must-fix" },
     }))
   )
@@ -344,12 +509,99 @@ async function handleSampleMove(step: number): Promise<void> {
   await loadCurrentSample();
 }
 
-/** 仅切换当前工具，画布根据工具类型决定拖拽或单击的创建策略。 */
+/** 仅开放移动、矩形和多边形，画布根据工具类型选择创建策略。 */
 function handleToolChange(tool: ImageAnnotationTool): void {
+  if (tool !== "move" && tool !== "rectangle" && tool !== "polygon") return;
   activeTool.value = activeTool.value === tool ? null : tool;
 }
 
-/** 质检模式将移动工具设为默认操作，标注模式仍允许再次点击取消。 */
+/** 拖放仅启用当前开放的移动、矩形和多边形工具。 */
+function handleToolDrop(tool: ImageAnnotationTool): void {
+  if (tool === "move") clearObjectSelection();
+  if (tool === "move" || tool === "rectangle" || tool === "polygon")
+    activeTool.value = tool;
+}
+
+/** 工具及对象删除按键与帮助面板一致；输入、弹窗和审核期间保留原有键盘行为。 */
+function handleToolShortcut(event: KeyboardEvent): void {
+  if (
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey ||
+    qualityCommentOpen.value ||
+    sampleCommentOpen.value ||
+    rejectModalOpen.value ||
+    helpOpen.value ||
+    settingsOpen.value
+  )
+    return;
+  const target = event.target;
+  if (event.key === "Escape") {
+    // 弹窗及下拉浮层优先处理自己的 Esc，不把关闭浮层误当作取消对象。
+    if (
+      target instanceof HTMLElement &&
+      target.closest(
+        "[role='dialog'], [aria-expanded='true'], .ant-select-open",
+      )
+    )
+      return;
+    if (!selectedResultId.value) return;
+    event.preventDefault();
+    clearObjectSelection();
+    // 列表 focus 与对象选中分开维护，取消后将键盘操作归还画布。
+    if (
+      document.activeElement instanceof HTMLElement &&
+      workbenchRoot.value?.contains(document.activeElement)
+    )
+      document.activeElement.blur();
+    workbenchRoot.value
+      ?.querySelector<HTMLElement>(".annotation-canvas")
+      ?.focus({ preventScroll: true });
+    return;
+  }
+  if (isQualityMode.value) return;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest(
+        "input, textarea, select, [contenteditable], [role='textbox'], [role='combobox'], [role='dialog']",
+      ))
+  )
+    return;
+  // 共用行内删除入口，包含整条轨迹、撤回历史及自动暂存，不删除全局标签。
+  if (event.key === "Backspace" || event.key === "Delete") {
+    const result = selectedResult.value;
+    if (
+      !result ||
+      result.isGlobalTag ||
+      storageBusy.value ||
+      storageLoadFailed.value ||
+      loading.value ||
+      failed.value
+    )
+      return;
+    event.preventDefault();
+    handleResultDelete(result.id);
+    return;
+  }
+  const shortcuts: Record<string, ImageAnnotationTool> = {
+    q: "move",
+    "1": "rectangle",
+    "2": "polygon",
+  };
+  const tool = shortcuts[event.key.toLowerCase()];
+  if (!tool) return;
+  event.preventDefault();
+  // 快捷键只选中工具，重复按同一个键不会取消当前工具。
+  if (tool === "move") clearObjectSelection();
+  activeTool.value = tool;
+}
+
+/** 审核模式将移动工具设为默认操作，标注模式仍允许再次点击取消。 */
 function handleMoveToolClick(): void {
   if (isQualityMode.value) {
     activeTool.value = "move";
@@ -358,13 +610,23 @@ function handleMoveToolClick(): void {
   handleToolChange("move");
 }
 
-/** 点击质检画布中的标注对象后打开质检批注表单。 */
+/** 点击审核画布中的标注对象后打开审核批注表单。 */
 function handleQualityComment(resultId: string): void {
   qualityCommentTargetId.value = resultId;
+  syncQualityCommentDraft(resultId);
   qualityCommentOpen.value = true;
 }
 
-/** 关闭质检批注弹窗并清理当前临时表单状态。 */
+/** 将属性面板中的批注字段写入当前审核对象草稿。 */
+function handleQualityCommentUpdate(patch: {
+  reason?: string;
+  type?: "must-fix" | "suggestion";
+}): void {
+  if (patch.reason !== undefined) qualityOpinion.value = patch.reason;
+  if (patch.type !== undefined) qualityCommentType.value = patch.type;
+}
+
+/** 关闭审核批注弹窗并清理当前临时表单状态。 */
 function handleQualityCommentClose(): void {
   qualityCommentOpen.value = false;
   qualityCommentTargetId.value = undefined;
@@ -372,38 +634,177 @@ function handleQualityCommentClose(): void {
   qualityCommentType.value = "must-fix";
 }
 
-/** 将当前对象的质检批注加入样本快照，保存失败时保留输入。 */
+/** 对象和样本共用审核批次；同批次同名称更新，历史记录保持原样。 */
+async function persistReviewComment(
+  targetLabelName: string,
+  reason: string,
+  type: "must-fix" | "suggestion",
+): Promise<boolean> {
+  if (storageBusy.value) return false;
+  const reviewer = currentReviewer.value;
+  const previousReview = savedSnapshot.value?.activeReview;
+  // 同一审核人继续当前批次；通过、驳回或审核人切换后使用新的独立 ID。
+  const review: ImageAnnotationReview =
+    previousReview && previousReview.reviewer === reviewer
+      ? previousReview
+      : {
+          id: `review-${crypto.randomUUID()}`,
+          createdAt: new Date().toISOString(),
+          reviewer,
+        };
+  const canUpdateExisting = Boolean(
+    previousReview && previousReview.reviewer === reviewer,
+  );
+  const existingComment =
+    canUpdateExisting && previousReview
+      ? comments.value.find(
+          (comment) =>
+            comment.review?.id === previousReview.id &&
+            comment.labelName === targetLabelName,
+        )
+      : undefined;
+  const nextComments = [
+    ...comments.value.filter(
+      (comment) =>
+        !canUpdateExisting ||
+        !(
+          comment.review?.id === previousReview.id &&
+          comment.labelName === targetLabelName
+        ),
+    ),
+    {
+      id: existingComment?.id ?? `comment-${crypto.randomUUID()}`,
+      order:
+        existingComment?.order ??
+        comments.value.reduce(
+          (maximum, comment) => Math.max(maximum, comment.order),
+          0,
+        ) + 1,
+      labelName: targetLabelName,
+      reason,
+      type,
+      review,
+    },
+  ];
+  return persistCurrentSample({ comments: nextComments, activeReview: review });
+}
+
+/** 保存对象批注成功后同步属性草稿并打开审核卡片。 */
 async function handleQualityCommentSave(): Promise<void> {
   const target = results.value.find(
     (result) => result.id === qualityCommentTargetId.value,
   );
   if (!target) return;
-  const nextComments = [
-    ...comments.value,
-    {
-      id: `comment-${crypto.randomUUID()}`,
-      order:
-        comments.value.reduce(
-          (maximum, comment) => Math.max(maximum, comment.order),
-          0,
-        ) + 1,
-      labelName: target.labelName ?? `${target.label}${target.order}`,
-      reason: qualityOpinion.value,
-      type: qualityCommentType.value,
-    },
-  ];
-  if (!(await persistCurrentSample({ comments: nextComments }))) return;
-  message.success("质检批注已保存");
-  handleQualityCommentClose();
+  if (
+    !(await persistReviewComment(
+      target.labelName ?? `${target.label}${target.order}`,
+      qualityOpinion.value,
+      qualityCommentType.value,
+    ))
+  )
+    return;
+  message.success("审核批注已保存");
+  syncQualityCommentDraft(target.id);
+  qualityCommentOpen.value = false;
+  resultPanel.value?.openComments();
 }
 
-/** 在标注模式与质检模式两条独立工作台路由之间切换。 */
+/** 无需选择标注对象，打开样本批注并回填本轮已有内容。 */
+function handleSampleCommentOpen(): void {
+  if (!isQualityMode.value || storageBusy.value) return;
+  const review = savedSnapshot.value?.activeReview;
+  const comment =
+    review?.reviewer === currentReviewer.value
+      ? comments.value.find(
+          (item) =>
+            item.review?.id === review.id &&
+            item.labelName === t("imageAnnotationWorkbench.sampleName"),
+        )
+      : undefined;
+  sampleCommentOpinion.value = comment?.reason ?? "";
+  sampleCommentType.value = comment?.type ?? "must-fix";
+  sampleCommentOpen.value = true;
+}
+
+/** 取消样本批注仅清空弹窗草稿，不改变已保存的审核记录。 */
+function handleSampleCommentClose(): void {
+  if (storageBusy.value) return;
+  sampleCommentOpen.value = false;
+  sampleCommentOpinion.value = "";
+  sampleCommentType.value = "must-fix";
+}
+
+/** 保存整张样本的审核意见；失败时保留输入以便重试。 */
+async function handleSampleCommentSave(): Promise<void> {
+  if (!isQualityMode.value || storageBusy.value) return;
+  if (
+    !(await persistReviewComment(
+      t("imageAnnotationWorkbench.sampleName"),
+      sampleCommentOpinion.value,
+      sampleCommentType.value,
+    ))
+  )
+    return;
+  message.success(t("imageAnnotationWorkbench.sampleCommentSaved"));
+  handleSampleCommentClose();
+  resultPanel.value?.openComments();
+}
+
+/** 仅允许审核删除审核中卡片的批注，保存失败时保留原列表。 */
+async function handleCommentDelete(commentId: string): Promise<void> {
+  if (!isQualityMode.value || storageBusy.value) return;
+  const activeReviewId = savedSnapshot.value?.activeReview?.id;
+  // 历史卡片始终只读；过期事件和当前卡片删除完毕后均不能删除历史批注。
+  if (
+    !activeReviewId ||
+    !comments.value.some(
+      (comment) =>
+        comment.id === commentId && comment.review?.id === activeReviewId,
+    )
+  )
+    return;
+  const nextComments = comments.value.filter(
+    (comment) => comment.id !== commentId,
+  );
+  // 过期按钮或无效 ID 不触发保存，防止多余写入。
+  if (nextComments.length === comments.value.length) return;
+  await persistCurrentSample({ comments: nextComments });
+}
+
+/** 在标注模式与审核模式两条独立工作台路由之间切换。 */
 function handleModeChange(): void {
+  handleQualityModeChange(!isQualityMode.value);
+}
+
+/** 配置开关与顶部入口共用模式切换，保留当前样本及画布状态。 */
+function handleQualityModeChange(enabled: boolean): void {
+  if (storageBusy.value || enabled === isQualityMode.value) return;
   void router.push({
-    name: isQualityMode.value
-      ? "image-annotation-workbench"
-      : "image-annotation-quality",
+    name: enabled ? "image-annotation-quality" : "image-annotation-workbench",
   });
+}
+
+/** 一并暂存空标注和初始审核批注，成功后应用，失败保留当前样本原数据。 */
+async function handleClearData(): Promise<void> {
+  if (storageBusy.value || storageLoadFailed.value) return;
+  const emptyResults = createInitialImageAnnotationResults();
+  const saved = await persistCurrentSample({
+    sequence: createSequence(emptyResults),
+    results: emptyResults,
+    comments: createInitialImageAnnotationComments(),
+    // 清除后从初始审核卡片重新开始，避免沿用之前的审核批次及结论。
+    activeReview: undefined,
+    review: undefined,
+    status: "saved",
+  });
+  if (!saved) return;
+  applyingSnapshot = true;
+  sequence.clearResults();
+  applyingSnapshot = false;
+  overlayEnabled.value = false;
+  isSaved.value = true;
+  handleQualityCommentClose();
+  message.success("当前样本标注数据已清除");
 }
 
 /** 将工具拖拽数据写入浏览器原生拖放上下文，供画布接收。 */
@@ -411,6 +812,10 @@ function handleToolDragStart(
   event: DragEvent,
   tool: ImageAnnotationTool,
 ): void {
+  if (tool !== "move" && tool !== "rectangle" && tool !== "polygon") {
+    event.preventDefault();
+    return;
+  }
   event.dataTransfer?.setData("application/x-image-tool", tool);
   if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
 }
@@ -418,6 +823,7 @@ function handleToolDragStart(
 
 <template>
   <main
+    ref="workbenchRoot"
     class="image-annotation-workbench"
     :class="{ 'image-annotation-workbench--light': isLightTheme }"
     :aria-busy="storageBusy"
@@ -511,11 +917,14 @@ function handleToolDragStart(
         >
           <BulbOutlined />
         </button>
-        <AnnotationWorkbenchTools :light="isLightTheme" />
+        <AnnotationWorkbenchTools
+          :light="isLightTheme"
+          @help-open-change="helpOpen = $event"
+        />
         <button
           type="button"
           class="iaw-mode-switch"
-          :aria-label="`切换到${isQualityMode ? '标注模式' : '质检模式'}`"
+          :aria-label="`切换到${isQualityMode ? '标注模式' : '审核模式'}`"
           @click="handleModeChange"
         >
           <span class="iaw-mode-switch__dot" />{{ modeLabel }}
@@ -552,21 +961,8 @@ function handleToolDragStart(
           </button>
           <button
             type="button"
-            draggable="true"
-            title="矩形工具（AI辅助）"
-            aria-label="矩形工具（AI辅助）"
-            :class="{ 'iaw-tool--active': activeTool === 'ai-rectangle' }"
-            @click="handleToolChange('ai-rectangle')"
-            @dragstart="handleToolDragStart($event, 'ai-rectangle')"
-          >
-            <span
-              class="iaw-tool-icon iaw-tool-icon--ai-rectangle"
-              aria-hidden="true"
-            />
-          </button>
-          <button
-            type="button"
-            draggable="true"
+            draggable="false"
+            disabled
             title="立体框工具"
             aria-label="立体框工具"
             :class="{ 'iaw-tool--active': activeTool === 'cuboid' }"
@@ -581,7 +977,7 @@ function handleToolDragStart(
           <button
             type="button"
             draggable="true"
-            title="多边形工具"
+            title="多边形工具（2）"
             aria-label="多边形工具"
             :class="{ 'iaw-tool--active': activeTool === 'polygon' }"
             @click="handleToolChange('polygon')"
@@ -594,7 +990,8 @@ function handleToolDragStart(
           </button>
           <button
             type="button"
-            draggable="true"
+            draggable="false"
+            disabled
             title="线段工具"
             aria-label="线段工具"
             :class="{ 'iaw-tool--active': activeTool === 'line' }"
@@ -608,7 +1005,8 @@ function handleToolDragStart(
           </button>
           <button
             type="button"
-            draggable="true"
+            draggable="false"
+            disabled
             title="骨骼点工具"
             aria-label="骨骼点工具"
             :class="{ 'iaw-tool--active': activeTool === 'skeleton-point' }"
@@ -622,7 +1020,8 @@ function handleToolDragStart(
           </button>
           <button
             type="button"
-            draggable="true"
+            draggable="false"
+            disabled
             title="点工具"
             aria-label="点工具"
             :class="{ 'iaw-tool--active': activeTool === 'point' }"
@@ -635,6 +1034,16 @@ function handleToolDragStart(
             />
           </button>
         </template>
+        <AnnotationWorkbenchSettings
+          :light="isLightTheme"
+          :quality-mode="isQualityMode"
+          :timeline-visible="timelineVisible"
+          :busy="storageBusy || storageLoadFailed || loading"
+          @quality-mode-change="handleQualityModeChange"
+          @timeline-change="timelineVisible = $event"
+          @clear-data="handleClearData"
+          @open-change="settingsOpen = $event"
+        />
       </aside>
       <div class="iaw-stage-column">
         <AnnotationCanvas
@@ -646,6 +1055,10 @@ function handleToolDragStart(
           :motion-paths="overlayEnabled ? motionPaths : []"
           :frame="currentFrame"
           :scene-offset="resource?.sceneOffset ?? 0"
+          :image-url="resource?.imageUrl"
+          :image-name="resource?.imageName"
+          :image-width="resource?.imageWidth"
+          :image-height="resource?.imageHeight"
           :loading="loading"
           :load-failed="failed"
           :selected-result-id="selectedResultId"
@@ -653,14 +1066,14 @@ function handleToolDragStart(
           :result-panel-open="isResultPanelOpen"
           @retry="moveToFrame(currentFrame)"
           @create="handleCreateResult"
-          @select="handleResultSelect"
+          @select="handleCanvasResultSelect"
           @transform="handleGeometryUpdate"
-          @tool-drop="activeTool = $event"
-          @group-visibility-change="handleGroupVisibilityChange"
-          @update-result="handleResultUpdate"
+          @tool-drop="handleToolDrop"
         />
         <AnnotationTimeline
+          v-if="timelineVisible"
           :key="currentSample.id"
+          :light="isLightTheme"
           :total-frames="IMAGE_ANNOTATION_TIMELINE.totalFrames"
           :loaded-frames="loadedFrames"
           :current-frame="currentFrame"
@@ -688,16 +1101,70 @@ function handleToolDragStart(
         :results="panelResults"
         :comments="comments"
         :is-quality-mode="isQualityMode"
+        :active-review-id="savedSnapshot?.activeReview?.id"
+        :current-reviewer="currentReviewer"
+        :storage-busy="storageBusy"
         :selected-result-id="selectedResultId"
+        :quality-comment="{
+          reason: qualityOpinion,
+          type: qualityCommentType,
+        }"
         @select="handleResultSelect"
         @panel-open-change="isResultPanelOpen = $event"
         @quality-comment="handleQualityComment"
+        @quality-comment-update="handleQualityCommentUpdate"
+        @quality-comment-save="handleQualityCommentSave"
+        @sample-comment="handleSampleCommentOpen"
+        @comment-select="handleCommentSelect"
+        @delete-comment="handleCommentDelete"
+        @delete-result="handleResultDelete"
         @visibility-change="handleVisibilityChange"
+        @group-visibility-change="handleGroupVisibilityChange"
+        @update-result="handleResultUpdate"
       />
     </section>
     <a-modal
+      :open="sampleCommentOpen"
+      :title="t('imageAnnotationWorkbench.sampleComment')"
+      :ok-text="t('imageAnnotationWorkbench.saveComment')"
+      :cancel-text="t('common.cancel')"
+      :confirm-loading="storageBusy"
+      :cancel-button-props="{ disabled: storageBusy }"
+      :closable="!storageBusy"
+      :mask-closable="!storageBusy"
+      :keyboard="!storageBusy"
+      :wrap-class-name="`iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' iaw-quality-comment-modal--light' : ''}`"
+      centered
+      @ok="handleSampleCommentSave"
+      @cancel="handleSampleCommentClose"
+    >
+      <a-form layout="vertical" class="iaw-quality-comment-form">
+        <a-form-item :label="t('imageAnnotationWorkbench.commentContent')">
+          <a-textarea
+            v-model:value="sampleCommentOpinion"
+            :rows="1"
+            :disabled="storageBusy"
+            :placeholder="t('imageAnnotationWorkbench.commentPlaceholder')"
+          />
+        </a-form-item>
+        <a-form-item :label="t('imageAnnotationWorkbench.commentType')">
+          <a-radio-group
+            v-model:value="sampleCommentType"
+            :disabled="storageBusy"
+          >
+            <a-radio value="must-fix">{{
+              t("imageAnnotationWorkbench.mustFix")
+            }}</a-radio>
+            <a-radio value="suggestion">{{
+              t("imageAnnotationWorkbench.suggestion")
+            }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+      </a-form>
+    </a-modal>
+    <a-modal
       :open="qualityCommentOpen"
-      title="质检批注"
+      title="审核批注"
       :footer="null"
       :wrap-class-name="`iaw-quality-comment-modal${isLightTheme ? ' iaw-quality-comment-modal--light' : ''}`"
       centered
@@ -837,9 +1304,9 @@ function handleToolDragStart(
   cursor: not-allowed;
 }
 .iaw-submit {
-  border-color: #00a98d !important;
-  background: #007f6e !important;
-  color: #e8fffb !important;
+  border-color: var(--dm-primary) !important;
+  background: var(--dm-primary) !important;
+  color: #fff !important;
 }
 .iaw-reject {
   border-color: var(--dm-error) !important;
@@ -847,9 +1314,14 @@ function handleToolDragStart(
   color: #fff !important;
 }
 .iaw-pass {
-  border-color: #00a98d !important;
-  background: #007f6e !important;
-  color: #e8fffb !important;
+  border-color: var(--dm-primary) !important;
+  background: var(--dm-primary) !important;
+  color: #fff !important;
+}
+.iaw-submit:hover:not(:disabled),
+.iaw-pass:hover:not(:disabled) {
+  border-color: var(--dm-primary-hover) !important;
+  background: var(--dm-primary-hover) !important;
 }
 .iaw-mode-switch {
   display: inline-flex;
@@ -865,14 +1337,14 @@ function handleToolDragStart(
   font-size: 12px;
 }
 .iaw-mode-switch:hover {
-  border-color: #00c7a8;
-  color: #45e7ca;
+  border-color: var(--dm-primary);
+  color: var(--dm-primary-hover);
 }
 .iaw-mode-switch__dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #00c9aa;
+  background: var(--dm-primary);
 }
 .iaw-header-tools {
   display: inline-flex;
@@ -893,8 +1365,8 @@ function handleToolDragStart(
   font-size: 16px;
 }
 .iaw-theme-switch:hover {
-  border-color: #00c7a8;
-  color: #45e7ca;
+  border-color: var(--dm-primary);
+  color: var(--dm-primary-hover);
 }
 .iaw-quality-comment-form {
   padding-top: 8px;
@@ -920,14 +1392,15 @@ function handleToolDragStart(
   min-width: 72px;
   height: 32px;
   padding: 0 16px;
-  border: 1px solid #00a98d;
+  border: 1px solid var(--dm-primary);
   border-radius: 4px;
-  background: #007f6e;
-  color: #e8fffb;
+  background: var(--dm-primary);
+  color: #fff;
   cursor: pointer;
 }
 .iaw-quality-comment-footer button:hover {
-  background: #009b84;
+  border-color: var(--dm-primary-hover);
+  background: var(--dm-primary-hover);
 }
 :global(.iaw-quality-comment-modal .ant-modal-content) {
   overflow: hidden;
@@ -954,6 +1427,22 @@ function handleToolDragStart(
   background: #111c2c;
   color: #dbe7f6;
 }
+:global(.iaw-sample-comment-modal .ant-modal-body) {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+:global(.iaw-sample-comment-modal .ant-modal-content) {
+  max-height: 90vh;
+}
+:global(.iaw-sample-comment-modal .ant-modal-footer) {
+  padding-top: 16px;
+  border-top: 1px solid #263c58;
+}
+:global(
+  .iaw-sample-comment-modal.iaw-quality-comment-modal--light .ant-modal-footer
+) {
+  border-color: var(--dm-border);
+}
 :global(.iaw-quality-comment-modal .ant-input) {
   border-color: #344861;
   background: #0d1726;
@@ -966,11 +1455,11 @@ function handleToolDragStart(
   color: #b9c9da;
 }
 :global(.iaw-quality-comment-modal .ant-radio-checked .ant-radio-inner) {
-  border-color: #00c9aa;
-  background: #00c9aa;
+  border-color: var(--dm-primary);
+  background: var(--dm-primary);
 }
 :global(.iaw-quality-comment-modal .ant-radio-inner::after) {
-  background: #08202a;
+  background: #fff;
 }
 :global(.iaw-quality-comment-modal--light .ant-modal-content),
 :global(.iaw-quality-comment-modal--light .ant-modal-header),
@@ -1080,8 +1569,8 @@ function handleToolDragStart(
   box-shadow: 0 0 7px rgba(230, 163, 37, 0.7);
 }
 .iaw-status-dot--saved {
-  background: #00c9a8;
-  box-shadow: 0 0 7px rgba(0, 201, 168, 0.7);
+  background: var(--dm-primary);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--dm-primary) 70%, transparent);
 }
 .iaw-workspace {
   position: relative;
@@ -1100,13 +1589,13 @@ function handleToolDragStart(
 .iaw-tools {
   box-sizing: border-box;
   display: flex;
-  width: 52px;
-  flex: 0 0 52px;
+  width: 42px;
+  flex: 0 0 42px;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   overflow-y: auto;
-  padding: 5px 0;
+  padding: 4px 0;
   border: 1px solid #20314a;
   border-radius: 8px;
   background: #101c2d;
@@ -1115,9 +1604,9 @@ function handleToolDragStart(
 .iaw-tools button {
   box-sizing: border-box;
   display: flex;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1128,10 +1617,15 @@ function handleToolDragStart(
   color: #91a5bd;
   cursor: pointer;
 }
+.iaw-tools button:disabled {
+  color: #697386;
+  cursor: not-allowed;
+  opacity: 0.45;
+}
 .iaw-tool-icon {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 16px;
+  height: 16px;
   background: currentColor;
   mask-position: center;
   mask-repeat: no-repeat;
@@ -1147,10 +1641,6 @@ function handleToolDragStart(
 .iaw-tool-icon--rectangle {
   mask-image: url("../../assets/image-annotation-tools/rectangle.png");
   -webkit-mask-image: url("../../assets/image-annotation-tools/rectangle.png");
-}
-.iaw-tool-icon--ai-rectangle {
-  mask-image: url("../../assets/image-annotation-tools/ai-rectangle.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/ai-rectangle.png");
 }
 .iaw-tool-icon--cuboid {
   mask-image: url("../../assets/image-annotation-tools/cuboid.png");
@@ -1173,24 +1663,28 @@ function handleToolDragStart(
   -webkit-mask-image: url("../../assets/image-annotation-tools/point.png");
 }
 .iaw-tools .iaw-tool--active {
-  border-color: #00c7a8;
-  background: #073d3a;
-  color: #1de2c0;
-  box-shadow: inset 0 0 18px rgba(0, 207, 173, 0.08);
+  border-color: var(--dm-primary);
+  background: color-mix(in srgb, var(--dm-primary) 20%, #0d1829);
+  color: var(--dm-primary-hover);
+  box-shadow: inset 0 0 18px
+    color-mix(in srgb, var(--dm-primary) 8%, transparent);
 }
 .image-annotation-workbench--light {
+  --iaw-light-card: #fff;
+  --iaw-light-border: #f0f0f0;
+  --iaw-light-background: #f5f7fb;
   --iaw-light-text-primary: #1f1f1f;
   --iaw-light-text-secondary: #434343;
   --iaw-light-text-muted: #595959;
   --iaw-light-text-disabled: #8c8c8c;
 
-  background: var(--dm-bg-layout);
+  background: var(--iaw-light-background);
   color: var(--iaw-light-text-primary);
 }
 .image-annotation-workbench--light .iaw-header {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-card);
+  box-shadow: none;
 }
 .image-annotation-workbench--light .iaw-actions button,
 .image-annotation-workbench--light .iaw-samples button {
@@ -1221,14 +1715,14 @@ function handleToolDragStart(
   background: var(--dm-primary-hover) !important;
 }
 .image-annotation-workbench--light .iaw-divider {
-  background: var(--dm-border-2);
+  background: var(--iaw-light-border);
 }
 .image-annotation-workbench--light .iaw-sample-name,
 .image-annotation-workbench--light .iaw-sample-progress,
 .image-annotation-workbench--light .iaw-mode-switch,
 .image-annotation-workbench--light .iaw-theme-switch {
   border-color: var(--dm-border) !important;
-  background: var(--dm-bg-container) !important;
+  background: var(--iaw-light-card) !important;
   color: var(--iaw-light-text-secondary) !important;
 }
 .image-annotation-workbench--light .iaw-mode-switch:hover,
@@ -1246,12 +1740,22 @@ function handleToolDragStart(
   color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light .iaw-tools {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-card);
+  box-shadow: none;
 }
 .image-annotation-workbench--light .iaw-tools button {
   color: var(--iaw-light-text-muted);
+}
+.image-annotation-workbench--light
+  .iaw-tools
+  button:not(:disabled)
+  .iaw-tool-icon {
+  background: #000;
+}
+.image-annotation-workbench--light .iaw-tools button:disabled {
+  color: var(--iaw-light-text-disabled);
+  opacity: 0.55;
 }
 .image-annotation-workbench--light .iaw-tools .iaw-tool--active {
   border-color: var(--dm-primary);
@@ -1263,25 +1767,29 @@ function handleToolDragStart(
   color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.ac-toolbar) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-card);
+  box-shadow: none;
 }
 .image-annotation-workbench--light :deep(.ac-zoom-controls) {
   color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light :deep(.ac-stage) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-layout);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-background);
+  box-shadow: none;
 }
 .image-annotation-workbench--light :deep(.annotation-timeline) {
-  --atl-panel: var(--dm-bg-container);
-  --atl-border: var(--dm-border-2);
+  border: 1px solid var(--iaw-light-border);
+  box-shadow: none;
+  --atl-panel: var(--iaw-light-card);
+  --atl-border: var(--iaw-light-border);
   --atl-text: var(--iaw-light-text-primary);
   --atl-muted: var(--iaw-light-text-secondary);
+  --atl-disabled: var(--dm-text-disabled, #a5acad);
+  --atl-control-border: var(--dm-border, #d9d9d9);
   --atl-gray: var(--dm-border);
-  --atl-grid-border: var(--dm-bg-container);
+  --atl-grid-border: var(--iaw-light-card);
   --atl-ruler: #fafafa;
   --atl-loaded: #e2e2e2;
   --atl-pointer: #000;
@@ -1289,7 +1797,7 @@ function handleToolDragStart(
 .image-annotation-workbench--light :deep(.ac-label-select .ant-select-selector),
 .image-annotation-workbench--light :deep(.ac-zoom-controls button) {
   border-color: var(--dm-border) !important;
-  background: var(--dm-bg-container) !important;
+  background: var(--iaw-light-card) !important;
   color: var(--iaw-light-text-secondary) !important;
 }
 .image-annotation-workbench--light
@@ -1297,11 +1805,15 @@ function handleToolDragStart(
   color: var(--iaw-light-text-primary);
 }
 .image-annotation-workbench--light :deep(.ac-result--rectangle) {
-  border-color: var(--dm-primary);
-  background: rgb(22 119 255 / 8%);
+  border-color: var(--ac-label-color, var(--dm-primary));
+  background: color-mix(
+    in srgb,
+    var(--ac-label-color, var(--dm-primary)) 8%,
+    transparent
+  );
 }
 .image-annotation-workbench--light :deep(.ac-result span) {
-  background: var(--dm-primary);
+  background: var(--ac-label-color, var(--dm-primary));
   color: var(--dm-text-bg);
 }
 .image-annotation-workbench--light :deep(.ac-result--selected) {
@@ -1309,42 +1821,51 @@ function handleToolDragStart(
 }
 .image-annotation-workbench--light
   :deep(.ac-result--selected.ac-result--rectangle) {
-  border-color: var(--dm-primary-active);
+  border-color: var(--ac-label-color, var(--dm-primary-active));
 }
 .image-annotation-workbench--light :deep(.annotation-result-panel) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-card);
   color: var(--dm-text);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  box-shadow: none;
 }
 .image-annotation-workbench--light :deep(.annotation-result-panel::before) {
-  background: var(--dm-bg-layout);
+  background: var(--iaw-light-background);
 }
 .image-annotation-workbench--light :deep(.arp-content),
 .image-annotation-workbench--light :deep(.arp-global-group) {
-  background: var(--dm-bg-container);
+  background: var(--iaw-light-card);
 }
 .image-annotation-workbench--light :deep(.arp-tabs) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-layout);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-background);
 }
 .image-annotation-workbench--light :deep(.arp-tabs button),
 .image-annotation-workbench--light :deep(.arp-close-button),
 .image-annotation-workbench--light :deep(.arp-group-eye),
 .image-annotation-workbench--light :deep(.arp-group-toggle),
 .image-annotation-workbench--light :deep(.arp-filter-button),
+.image-annotation-workbench--light :deep(.arp-result-delete),
+.image-annotation-workbench--light :deep(.arp-comment-delete),
 .image-annotation-workbench--light :deep(.arp-visible) {
   color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light :deep(.arp-tabs .arp-tab--active) {
-  background: var(--dm-bg-container);
+  background: var(--iaw-light-card);
   color: var(--dm-primary);
 }
 .image-annotation-workbench--light :deep(.arp-header),
 .image-annotation-workbench--light :deep(.arp-list),
 .image-annotation-workbench--light :deep(.arp-comments-list),
 .image-annotation-workbench--light :deep(.arp-global-group) {
-  border-color: var(--dm-border-2);
+  border-color: var(--iaw-light-border);
+}
+.image-annotation-workbench--light :deep(.arp-comments-list) {
+  --arp-review-border: var(--iaw-light-border);
+  --arp-review-background: var(--iaw-light-card);
+  --arp-review-header-background: var(--iaw-light-background);
+  --arp-review-text: var(--iaw-light-text-primary);
+  --arp-review-muted: var(--iaw-light-text-secondary);
 }
 .image-annotation-workbench--light :deep(.arp-header strong),
 .image-annotation-workbench--light :deep(.arp-group h3),
@@ -1355,7 +1876,7 @@ function handleToolDragStart(
 .image-annotation-workbench--light :deep(.arp-filter-button),
 .image-annotation-workbench--light :deep(.arp-result) {
   border-color: var(--dm-border);
-  background: var(--dm-bg-container);
+  background: var(--iaw-light-card);
   color: var(--iaw-light-text-secondary);
 }
 .image-annotation-workbench--light :deep(.arp-search input) {
@@ -1396,17 +1917,23 @@ function handleToolDragStart(
   color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.annotation-detail-panel) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-card);
   color: var(--dm-text);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 8%);
+  box-shadow: none;
 }
 .image-annotation-workbench--light :deep(.adp-header) {
-  border-color: var(--dm-border-2);
+  border-color: var(--iaw-light-border);
+}
+.image-annotation-workbench--light :deep(.adp-quality-comment-divider) {
+  background: var(--iaw-light-border);
+}
+.image-annotation-workbench--light :deep(.adp-quality-comment-header) {
+  color: var(--dm-text);
 }
 .image-annotation-workbench--light :deep(.adp-footer) {
-  border-color: var(--dm-border-2);
-  background: var(--dm-bg-container);
+  border-color: var(--iaw-light-border);
+  background: var(--iaw-light-card);
 }
 .image-annotation-workbench--light :deep(.adp-field),
 .image-annotation-workbench--light :deep(.adp-fieldset),
@@ -1417,9 +1944,11 @@ function handleToolDragStart(
   color: var(--iaw-light-text-muted);
 }
 .image-annotation-workbench--light :deep(.adp-field .ant-input),
+.image-annotation-workbench--light :deep(.adp-field .ant-input-number),
+.image-annotation-workbench--light :deep(.adp-field .ant-input-number-input),
 .image-annotation-workbench--light :deep(.adp-field .ant-select-selector) {
   border-color: var(--dm-border) !important;
-  background: var(--dm-bg-container) !important;
+  background: var(--iaw-light-card) !important;
   color: var(--iaw-light-text-primary) !important;
 }
 .image-annotation-workbench--light :deep(.adp-quality-comment-button) {

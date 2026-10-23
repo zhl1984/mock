@@ -10,10 +10,12 @@ import {
 import { useI18n } from "vue-i18n";
 import AnnotationTimelineControls from "./AnnotationTimelineControls.vue";
 import type { ImageAnnotationResult } from "../types";
+import { getImageAnnotationLabelColor } from "../labelColors";
 
 const props = withDefaults(
   defineProps<{
     resultPanelOpen?: boolean;
+    light?: boolean;
     totalFrames?: number;
     loadedFrames?: number[];
     currentFrame?: number;
@@ -31,6 +33,7 @@ const props = withDefaults(
   }>(),
   {
     resultPanelOpen: true,
+    light: false,
     totalFrames: 16,
     loadedFrames: () => [],
     currentFrame: 1,
@@ -84,6 +87,11 @@ const objectName = computed(() =>
       props.selectedResult.label + props.selectedResult.order)
     : t("imageAnnotationTimeline.noObject"),
 );
+const timelineStyle = computed(() => ({
+  "--atl-label-color": props.selectedResult
+    ? getImageAnnotationLabelColor(props.selectedResult.label)
+    : "var(--dm-primary)",
+}));
 
 /** 预先计算两行共用的帧状态，选帧不会替换资源加载颜色。 */
 const rulerFrames = computed(() =>
@@ -201,6 +209,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 <template>
   <section
     class="annotation-timeline"
+    :style="timelineStyle"
     :class="{ 'annotation-timeline--panel-open': resultPanelOpen }"
     :aria-label="t('imageAnnotationTimeline.ariaLabel')"
   >
@@ -209,6 +218,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
         t("imageAnnotationTimeline.title")
       }}</strong>
       <AnnotationTimelineControls
+        :light="light"
         :current-frame="current"
         :total-frames="frameCount"
         :loading="loading"
@@ -299,6 +309,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 
 <style scoped lang="less">
 .annotation-timeline {
+  --atl-label-color: var(--dm-primary);
   --atl-panel: #0d1829;
   --atl-text: #dbe7f6;
   --atl-gray: #434a55;
@@ -423,7 +434,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   background: var(--atl-gray);
 }
 .atl-frame-cell--keyframe {
-  background: var(--dm-primary);
+  background: var(--atl-label-color);
 }
 .atl-frame-cell--interpolated {
   background: var(--atl-gray);
@@ -433,7 +444,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: 1px dashed var(--dm-primary);
+  border: 1px dashed var(--atl-label-color);
   content: "";
   pointer-events: none;
 }

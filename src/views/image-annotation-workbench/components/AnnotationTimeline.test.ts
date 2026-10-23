@@ -133,6 +133,34 @@ describe("AnnotationTimeline", () => {
     expect(container.querySelector('[aria-label="插帧"]')).toBeNull();
   });
 
+  it("关键帧和插帧颜色随当前对象标签变化", async () => {
+    const { container, state } = mountTimeline();
+    state.selectedResult = {
+      id: "pedestrian-1",
+      label: "行人",
+      order: 1,
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      visible: true,
+      isAiSuggestion: false,
+    };
+    await nextTick();
+    expect(
+      container
+        .querySelector<HTMLElement>(".annotation-timeline")
+        ?.style.getPropertyValue("--atl-label-color"),
+    ).toBe("#f2994a");
+    state.selectedResult = { ...state.selectedResult, label: "车辆" };
+    await nextTick();
+    expect(
+      container
+        .querySelector<HTMLElement>(".annotation-timeline")
+        ?.style.getPropertyValue("--atl-label-color"),
+    ).toBe("#2f80ed");
+  });
+
   it("两行拖动按完整帧定位，越界夹紧，取消后停止", async () => {
     const { container } = mountTimeline();
     const track = container.querySelector<HTMLElement>(".atl-track-area")!;

@@ -18,6 +18,65 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 describe("项目 mock 保存", () => {
+  it("医学影像项目在道路2D项目正上方，类型为图像且详情配置独立", async () => {
+    const rows = await getProjectDesignRows();
+    const index = rows.findIndex((row) => row.projectCode === "PJ202610210001");
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(rows[index]).toMatchObject({
+      projectName: "医学影像项目",
+      annotationTypeId: 1,
+      dataCount: 380,
+    });
+    expect(rows[index + 1]?.projectCode).toBe("PJ202609230001");
+    const { getLocalProjectDetail } = await import(
+      "@/views/project-management/project-detail-mock"
+    );
+    expect(await getLocalProjectDetail("PJ202610210001")).toMatchObject({
+      projectName: "医学影像项目",
+      projectType: "ct-medical-image",
+      dataType: "IMAGE",
+    });
+    const created = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202610210001"))!,
+      projectName: "新项目",
+    });
+    expect(created.projectId).toBeGreaterThan(9009);
+  });
+  it("道路2D项目迁移旧展示文案且不改其他配置或用户自定义内容", async () => {
+    const rows = await getProjectDesignRows();
+    const index = rows.findIndex((row) => row.projectCode === "PJ202609230001");
+    const legacy = {
+      ...rows[index]!,
+      projectName: "医学影像项目",
+      projectDesc: "医学影像目标检测任务",
+    };
+    rows[index] = legacy;
+    await writeTestMockRecord("project-design-v1", {
+      rows,
+      createdDetails: [],
+      nextId: 9009,
+    });
+    const renamed = await getProjectDesignRows();
+    expect(renamed[index]).toEqual({
+      ...legacy,
+      projectName: "道路2D项目",
+      projectDesc: "城市道路2D图片标注",
+    });
+    expect(
+      renamed.filter((row) => row.projectCode !== legacy.projectCode),
+    ).toEqual(rows.filter((row) => row.projectCode !== legacy.projectCode));
+    rows[index] = {
+      ...legacy,
+      projectName: "自定义名称",
+      projectDesc: "自定义描述",
+    };
+    await writeTestMockRecord("project-design-v1", {
+      rows,
+      createdDetails: [],
+      nextId: 9009,
+    });
+    expect((await getProjectDesignRows())[index]).toEqual(rows[index]);
+  });
   it("首次无文件记录包含可进入工作台的具身智能源码样例", async () => {
     const project = (await getProjectDesignRows()).find(
       (row) => row.projectName === "测试具身智能",

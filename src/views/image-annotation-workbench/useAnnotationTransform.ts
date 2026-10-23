@@ -8,7 +8,8 @@ import type {
 } from "./types";
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-type TransformMode = ResizeHandle | "move";
+// 数字模式表示独立编辑的多边形顶点索引。
+type TransformMode = ResizeHandle | "move" | number;
 interface TransformProps {
   tool: ImageAnnotationTool | null;
   readonly?: boolean;
@@ -63,6 +64,16 @@ export function useAnnotationTransform(
         (!result.shape || result.shape === "rectangle"),
     ),
   );
+  const selectedPolygon = computed(() =>
+    results.value.find(
+      (result) =>
+        editable.value &&
+        result.id === props.selectedResultId &&
+        result.visible &&
+        !result.isGlobalTag &&
+        result.shape === "polygon",
+    ),
+  );
   // 角点双轴缩放，边缘单轴缩放；只为矩形提供这组控制，不改变多点拓扑。
   const modes: ResizeHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   const handles = modes.map((mode) => ({
@@ -105,6 +116,12 @@ export function useAnnotationTransform(
       result.isGlobalTag
     )
       return;
+    // 顶点模式仅允许有效多边形节点，避免过期控制点改变其他图元。
+    if (
+      typeof mode === "number" &&
+      (result.shape !== "polygon" || !result.points?.[mode])
+    )
+      return;
     const bounds = viewport.value?.getBoundingClientRect();
     if (!bounds?.width || !bounds.height) return;
     const target = event.currentTarget as Element;
@@ -140,6 +157,27 @@ export function useAnnotationTransform(
     const { result, mode, bounds, start } = state;
     let dx = ((event.clientX - start.x) * 100) / bounds.width;
     let dy = ((event.clientY - start.y) * 100) / bounds.height;
+    // 只替换一个顶点，并用全体顶点重算包围框；相邻边随 points 实时重绘。
+    if (typeof mode === "number") {
+      const points = result.points!.map((point, index) =>
+        index === mode
+          ? { x: clamp(point.x + dx, 0, 100), y: clamp(point.y + dy, 0, 100) }
+          : { ...point },
+      );
+      const xs = points.map((point) => point.x);
+      const ys = points.map((point) => point.y);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      preview.value = {
+        ...result,
+        points,
+        x,
+        y,
+        width: Math.max(...xs) - x,
+        height: Math.max(...ys) - y,
+      };
+      return;
+    }
     if (mode === "move") {
       const points = result.points?.length
         ? result.points
@@ -249,6 +287,7 @@ export function useAnnotationTransform(
   return {
     results,
     selectedRectangle,
+    selectedPolygon,
     handles,
     edges,
     active,

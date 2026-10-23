@@ -8,7 +8,7 @@ describe("项目详情表单快照", () => {
     const detail = (await getLocalProjectDetail("PJ202609230001"))!;
     const draft = fromProjectDetail(detail);
     expect(draft.basic).toMatchObject({
-      projectName: "医学影像项目",
+      projectName: "道路2D项目",
       sceneType: "医学影像",
       dateRange: ["2026-09-01", "2026-10-08"],
       projectTypeCategory: "image",

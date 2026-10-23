@@ -23,6 +23,8 @@ import {
   getProjectDesignRows,
   deleteProjectDesign,
 } from "@/api/project-design";
+import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import { getMedicalWorkbenchQuery } from "@/api/medical-project-task";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -445,7 +447,7 @@ function handleTableFilter(payload: DmTableQuery) {
 function handleCreateProject() {
   void router.push({ name: "project-create" });
 }
-/** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
+/** 跳转到项目配置详情页，并将详情路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
   void router.push({
     name: "project-detail",
@@ -453,8 +455,17 @@ function handleViewProject(record: ProjectListItem) {
   });
 }
 
-/** 从项目经理入口进入当前项目的任务列表。 */
+/** 医疗项目的“详情”直接打开工作台，其他项目继续进入项目任务列表。 */
 function handleProjectTasks(record: ProjectListItem) {
+  // 医疗原型以用户给出的检查作为预览入口，不向接口传原型任务编号。
+  if (record.projectCode === MEDICAL_PROJECT_CODE) {
+    const { href } = router.resolve({
+      name: "ct-designer",
+      query: getMedicalWorkbenchQuery(),
+    });
+    window.open(href, "_blank", "noopener,noreferrer");
+    return;
+  }
   void router.push({
     name: "project-management-tasks",
     params: { id: record.projectCode },

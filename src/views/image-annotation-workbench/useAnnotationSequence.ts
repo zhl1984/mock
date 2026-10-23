@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from "vue";
 import utils from "@/utils";
+import { createDefaultAnnotationAttributes } from "./annotationAttributes";
 import {
   canInterpolateTrack,
   compatibleGeometry,
@@ -118,7 +119,7 @@ export function useAnnotationSequence(
   /**
    * 新帧绘制关联选中轨迹；同帧已有关键帧则创建新对象。
    * 插值帧允许手工重绘，重绘后提升为关键帧并使旧插值失效。
-   * 自动关联只继承对象身份，几何必须使用本帧新绘制的坐标。
+   * 自动关联继承对象属性，几何必须使用本帧新绘制的坐标。
    * 不兼容绘制返回undefined，调用方负责提示且不写入历史。
    */
   function createResult(
@@ -137,6 +138,7 @@ export function useAnnotationSequence(
             .map((item) => item!.order),
         ) + 1;
     const created = {
+      ...createDefaultAnnotationAttributes(input.label),
       ...input,
       id: associate ? track.id : crypto.randomUUID(),
       order,
@@ -144,11 +146,18 @@ export function useAnnotationSequence(
     if (associate) {
       // 不同类型或拓扑不能成为同一轨迹，保持旧数据不变并交给页面反馈。
       if (!compatibleGeometry(target, created)) return;
+      const attributeDefaults = createDefaultAnnotationAttributes(target.label);
       Object.assign(created, {
         id: target.id,
         label: target.label,
         order: target.order,
         labelName: target.labelName,
+        ...attributeDefaults,
+        occlusion: target.occlusion ?? attributeDefaults.occlusion,
+        licensePlate: target.licensePlate ?? attributeDefaults.licensePlate,
+        openDoors: target.openDoors ?? attributeDefaults.openDoors,
+        wearsMask: target.wearsMask ?? attributeDefaults.wearsMask,
+        wearsHelmet: target.wearsHelmet ?? attributeDefaults.wearsHelmet,
       });
       commit({
         ...sequence.value,
@@ -248,6 +257,24 @@ export function useAnnotationSequence(
           : track,
       ),
     });
+  }
+
+  /** 删除指定对象的完整轨迹，保留一次撤回快照并清理失效选择。 */
+  function deleteResult(id: string): boolean {
+    if (!sequence.value.tracks.some((track) => track.id === id)) return false;
+    commit({
+      ...sequence.value,
+      tracks: sequence.value.tracks.filter((track) => track.id !== id),
+    });
+    if (selectedResultId.value === id) selectedResultId.value = undefined;
+    return true;
+  }
+
+  /** 清空当前样本全部帧并重置全局属性，整次清除只形成一条撤回记录。 */
+  function clearResults(): void {
+    const empty = createSequence(createInitialImageAnnotationResults());
+    if (!utils.isEqual(sequence.value, empty)) commit(empty);
+    selectedResultId.value = undefined;
   }
 
   /**
@@ -356,6 +383,8 @@ export function useAnnotationSequence(
     setKeyframe,
     createResult,
     updateResult,
+    deleteResult,
+    clearResults,
     updateGeometry,
     updateGroupVisibility,
     interpolate,

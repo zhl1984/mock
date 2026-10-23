@@ -9,3 +9,4 @@ dist
 !.vscode/settings.json
 .temp
 .yarn
+/public/ct-designer/

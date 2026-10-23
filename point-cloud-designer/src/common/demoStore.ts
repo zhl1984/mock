@@ -13,13 +13,13 @@ let activeClipId = '';
 export type AnnotateSource = 'keyframe' | 'interpolated' | 'copied';
 
 export interface IRoiConfig {
-    /** Forward distance in meters (+X) */
+    /** Distance ahead of the vehicle in meters. */
     forward: number;
-    /** Backward distance in meters (-X) */
+    /** Distance behind the vehicle in meters. */
     backward: number;
-    /** Left distance in meters (+Y) */
+    /** Distance to the vehicle's left in meters. */
     left: number;
-    /** Right distance in meters (-Y) */
+    /** Distance to the vehicle's right in meters. */
     right: number;
 }
 

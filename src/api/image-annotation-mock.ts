@@ -6,14 +6,71 @@ import type {
   AnnotationSequence,
   ImageAnnotationComment,
   ImageAnnotationResult,
+  ImageAnnotationReview,
 } from "@/views/image-annotation-workbench/types";
-import { readMockStorage, writeMockStorage } from "./mock-storage";
+import {
+  createDefaultEnvironmentAttributes,
+  createDefaultRoadAttributes,
+  environmentAttributeKeys,
+  environmentAttributeOptions,
+  helmetOptions,
+  maskOptions,
+  occlusionOptions,
+  openDoorOptions,
+  roadAttributeKeys,
+  roadAttributeOptions,
+} from "@/views/image-annotation-workbench/annotationAttributes";
+import utils from "@/utils";
+import { readMockStorage } from "./mock-storage";
+
+// 本工作台按用户要求自动暂存到浏览器；版本前缀避免迁移旧 mock 记录。
+const draftStoragePrefix = "image-annotation-draft:v1:";
+const positionStorageKey = "image-annotation-position:v1";
+const sessionSnapshots = new Map<string, ImageAnnotationSnapshot>();
+
+/** 刷新后返回上次查看的样本和帧，避免已保留的标注因定位变化而不可见。 */
+export interface ImageAnnotationPosition {
+  sampleId: string;
+  frame: number;
+}
+
+/** 定位偏好损坏时回到默认位置，不阻断有效标注快照的读取。 */
+export function readImageAnnotationPosition():
+  | ImageAnnotationPosition
+  | undefined {
+  try {
+    const position: unknown = JSON.parse(
+      localStorage.getItem(positionStorageKey) ?? "null",
+    );
+    if (
+      isRecord(position) &&
+      typeof position.sampleId === "string" &&
+      typeof position.frame === "number" &&
+      Number.isInteger(position.frame) &&
+      position.frame >= 1 &&
+      position.frame <= 16
+    )
+      return { sampleId: position.sampleId, frame: position.frame };
+  } catch {
+    // 仅丢弃无法读取的定位偏好，标注内容仍通过严格校验独立恢复。
+    return undefined;
+  }
+  return undefined;
+}
+
+/** 仅更新查看位置，切帧不改变标注提交状态。 */
+export function saveImageAnnotationPosition(
+  position: ImageAnnotationPosition,
+): void {
+  localStorage.setItem(positionStorageKey, JSON.stringify(position));
+}
 
 /** 每个样本独立保存结果、批注、标注提交状态和最近质检结论。 */
 export interface ImageAnnotationSnapshot {
   sequence?: AnnotationSequence;
   results: ImageAnnotationResult[];
   comments: ImageAnnotationComment[];
+  activeReview?: ImageAnnotationReview;
   status: "draft" | "saved" | "submitted";
   review?: {
     decision: "pass" | "reject";
@@ -40,6 +97,43 @@ function isResult(value: unknown): value is ImageAnnotationResult {
     ) &&
     typeof value.visible === "boolean" &&
     typeof value.isAiSuggestion === "boolean" &&
+    roadAttributeKeys.every(
+      (key) =>
+        value[key] === undefined ||
+        roadAttributeOptions[key].some((option) => option === value[key]),
+    ) &&
+    (value.laneCount === undefined ||
+      (typeof value.laneCount === "number" &&
+        Number.isSafeInteger(value.laneCount) &&
+        value.laneCount >= 1)) &&
+    environmentAttributeKeys.every(
+      (key) =>
+        value[key] === undefined ||
+        environmentAttributeOptions[key].some(
+          (option) => option === value[key],
+        ),
+    ) &&
+    (value.occlusion === undefined ||
+      occlusionOptions.includes(
+        String(value.occlusion) as (typeof occlusionOptions)[number],
+      )) &&
+    (value.licensePlate === undefined ||
+      typeof value.licensePlate === "string") &&
+    (value.openDoors === undefined ||
+      (Array.isArray(value.openDoors) &&
+        value.openDoors.every(
+          (item) =>
+            typeof item === "string" &&
+            openDoorOptions.includes(item as (typeof openDoorOptions)[number]),
+        ))) &&
+    (value.wearsMask === undefined ||
+      maskOptions.includes(
+        String(value.wearsMask) as (typeof maskOptions)[number],
+      )) &&
+    (value.wearsHelmet === undefined ||
+      helmetOptions.includes(
+        String(value.wearsHelmet) as (typeof helmetOptions)[number],
+      )) &&
     ["labelName", "customText1", "customText2", "customRadio"].every(
       (key) => value[key] === undefined || typeof value[key] === "string",
     ) &&
@@ -58,7 +152,18 @@ function isResult(value: unknown): value is ImageAnnotationResult {
   );
 }
 
-/** 校验右侧批注必需字段，空列表属于有效保存结果。 */
+/** 审核批次必须有完整元数据，旧版无批次的批注仍由调用处兼容。 */
+function isReview(value: unknown): value is ImageAnnotationReview {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.createdAt === "string" &&
+    Number.isFinite(Date.parse(value.createdAt)) &&
+    typeof value.reviewer === "string"
+  );
+}
+
+/** 校验右侧批注及可选审核元数据，空列表属于有效保存结果。 */
 function isComment(value: unknown): value is ImageAnnotationComment {
   return (
     isRecord(value) &&
@@ -66,7 +171,8 @@ function isComment(value: unknown): value is ImageAnnotationComment {
     typeof value.order === "number" &&
     typeof value.labelName === "string" &&
     typeof value.reason === "string" &&
-    (value.type === "must-fix" || value.type === "suggestion")
+    (value.type === "must-fix" || value.type === "suggestion") &&
+    (value.review === undefined || isReview(value.review))
   );
 }
 
@@ -106,6 +212,7 @@ function isSnapshot(value: unknown): value is ImageAnnotationSnapshot {
     value.results.every(isResult) &&
     Array.isArray(value.comments) &&
     value.comments.every(isComment) &&
+    (value.activeReview === undefined || isReview(value.activeReview)) &&
     (value.status === "draft" ||
       value.status === "saved" ||
       value.status === "submitted") &&
@@ -117,26 +224,101 @@ function isSnapshot(value: unknown): value is ImageAnnotationSnapshot {
   );
 }
 
-/** 按样本读取已保存设计数据；仅首次无记录时返回独立种子。 */
+/** 兼容旧天气和事件标签，保留稳定 ID、已有属性与所有标注几何。 */
+function normalizeGlobalResult(
+  result: ImageAnnotationResult,
+): ImageAnnotationResult {
+  if (!result.isGlobalTag) return result;
+  if (result.id === "global-event")
+    return {
+      ...result,
+      label: "道路",
+      labelName: "道路",
+      ...createDefaultRoadAttributes(result),
+    };
+  if (result.id === "global-weather")
+    return {
+      ...result,
+      label: "环境",
+      labelName: "环境",
+      ...createDefaultEnvironmentAttributes(result),
+    };
+  return result;
+}
+
+/** 同时迁移当前结果及跨帧全局数据，避免 sequence 恢复时覆盖更名。 */
+function normalizeGlobalSnapshot(
+  snapshot: ImageAnnotationSnapshot,
+): ImageAnnotationSnapshot {
+  const copy = utils.cloneDeep(snapshot);
+  const globals = [...copy.results, ...(copy.sequence?.globals ?? [])].filter(
+    (result) => result.isGlobalTag,
+  );
+  const hasEnvironment = globals.some(
+    (result) => result.id === "global-weather",
+  );
+  const hasRoad = globals.some((result) => result.id === "global-event");
+  copy.results = copy.results.map(normalizeGlobalResult);
+  if (copy.sequence)
+    copy.sequence.globals = copy.sequence.globals.map(normalizeGlobalResult);
+  // 旧全局批注以名称关联对象，更名时只更新关联名称，保留审核信息和正文。
+  copy.comments = copy.comments.map((comment) => {
+    if (hasEnvironment && comment.labelName === "天气")
+      return { ...comment, labelName: "环境" };
+    if (hasRoad && comment.labelName === "事件")
+      return { ...comment, labelName: "道路" };
+    return comment;
+  });
+  return copy;
+}
+
+/** 优先恢复浏览器暂存；所有来源均兼容旧全局标签及缺失属性。 */
 export async function readImageAnnotationMock(
   sampleId: string,
 ): Promise<ImageAnnotationSnapshot> {
-  return (
-    (await readMockStorage(
-      `image-annotation-mock:${sampleId}`,
-      isSnapshot,
-    )) ?? {
-      results: createInitialImageAnnotationResults(),
-      comments: createInitialImageAnnotationComments(),
-      status: "draft",
-    }
-  );
+  const sessionSnapshot = sessionSnapshots.get(sampleId);
+  if (sessionSnapshot) return normalizeGlobalSnapshot(sessionSnapshot);
+  const storedDraft = localStorage.getItem(draftStoragePrefix + sampleId);
+  if (storedDraft !== null) {
+    const snapshot: unknown = JSON.parse(storedDraft);
+    if (!isSnapshot(snapshot))
+      throw new Error("Invalid image annotation draft");
+    const restored = normalizeGlobalSnapshot(snapshot);
+    sessionSnapshots.set(sampleId, utils.cloneDeep(restored));
+    return restored;
+  }
+  const initialSnapshot = (await readMockStorage(
+    `image-annotation-mock:${sampleId}`,
+    isSnapshot,
+  )) ?? {
+    results: createInitialImageAnnotationResults(),
+    comments: createInitialImageAnnotationComments(),
+    status: "draft",
+  };
+  // 旧文件可能存有已删除的批注，演示初始状态始终恢复固定的两张审核卡片。
+  const snapshot = normalizeGlobalSnapshot({
+    ...initialSnapshot,
+    comments: createInitialImageAnnotationComments(),
+    activeReview: undefined,
+  });
+  sessionSnapshots.set(sampleId, utils.cloneDeep(snapshot));
+  return snapshot;
 }
 
-/** 显式保存当前样本快照；写入失败向调用方抛出，避免误报保存成功。 */
+/** 同步暂存完整快照，刷新前即完成写入；失败不覆盖内存中的上次成功数据。 */
+export function saveImageAnnotationDraft(
+  sampleId: string,
+  snapshot: ImageAnnotationSnapshot,
+): void {
+  const copy = utils.cloneDeep(snapshot);
+  localStorage.setItem(draftStoragePrefix + sampleId, JSON.stringify(copy));
+  sessionSnapshots.set(sampleId, copy);
+}
+
+/** 显式保存与自动暂存共用存储，保留现有异步 API 接口。 */
 export async function saveImageAnnotationMock(
   sampleId: string,
   snapshot: ImageAnnotationSnapshot,
 ): Promise<void> {
-  await writeMockStorage(`image-annotation-mock:${sampleId}`, snapshot);
+  saveImageAnnotationDraft(sampleId, snapshot);
 }

@@ -9,9 +9,9 @@
                 size="small"
                 @change="update"
                 @blur="onBlur"
-                :formatter="formatter"
+                :precision="1"
                 :min="config.pointInfo.min.z"
-                :max="config.heightRange[1] || config.pointInfo.max.z"
+                :max="config.heightRange[1] ?? config.pointInfo.max.z"
                 :step="0.1"
                 style="width: 60px"
             ></a-input-number>
@@ -21,8 +21,8 @@
                 size="small"
                 @change="update"
                 @blur="onBlur"
-                :formatter="formatter"
-                :min="config.heightRange[0] || config.pointInfo.min.z"
+                :precision="1"
+                :min="config.heightRange[0] ?? config.pointInfo.min.z"
                 :max="config.pointInfo.max.z"
                 :step="0.1"
                 style="width: 60px"
@@ -51,6 +51,7 @@
                 :step="1"
                 style="width: 64px"
                 @change="onRoiChange"
+                @blur="onRoiBlur"
             />
             <label>{{ $$('roi-backward') }}</label>
             <a-input-number
@@ -61,6 +62,7 @@
                 :step="1"
                 style="width: 64px"
                 @change="onRoiChange"
+                @blur="onRoiBlur"
             />
             <label>{{ $$('roi-left') }}</label>
             <a-input-number
@@ -71,6 +73,7 @@
                 :step="1"
                 style="width: 64px"
                 @change="onRoiChange"
+                @blur="onRoiBlur"
             />
             <label>{{ $$('roi-right') }}</label>
             <a-input-number
@@ -81,6 +84,7 @@
                 :step="1"
                 style="width: 64px"
                 @change="onRoiChange"
+                @blur="onRoiBlur"
             />
         </div>
     </div>
@@ -91,9 +95,8 @@
     import { PointsMaterial } from 'pc-render';
     import { useInjectEditor } from '../../state';
     import * as THREE from 'three';
-    import * as _ from 'lodash';
     import * as locale from './lang';
-    import { getEditorRoi, setEditorRoi } from '../../common/roi';
+    import { applyRoiVisualization, getEditorRoi, setEditorRoi } from '../../common/roi';
 
     const editor = useInjectEditor();
     const $$ = editor.bindLocale(locale);
@@ -106,57 +109,64 @@
         right: loaded.right,
     });
 
-    function formatter(value: any) {
-        let n = ('' + value).split('.');
-        if (n[1] && n[1].length > 1) {
-            return Number(value).toFixed(1);
-        } else {
-            return value;
-        }
-    }
+    /** Restore empty height bounds without treating a valid zero as an empty value. */
     function verify() {
         const heightRange = config.heightRange;
-        if (!heightRange[0]) {
-            heightRange[0] = 0.0;
+        if (!Number.isFinite(heightRange[0])) {
+            heightRange[0] = config.pointInfo.min.z;
         }
-        if (!heightRange[1]) {
+        if (!Number.isFinite(heightRange[1])) {
             heightRange[1] = config.pointInfo.max.z;
         }
     }
+    /** Commit valid height limits when focus leaves either input. */
     function onBlur() {
         verify();
         update();
     }
+    /** Restore both height bounds to the loaded cloud's vertical extent. */
     function onReset() {
         config.heightRange[0] = config.pointInfo.min.z;
         config.heightRange[1] = config.pointInfo.max.z;
         update();
     }
-    const onRoiChange = _.debounce(() => {
-        setEditorRoi(editor, {
-            forward: Number(roi.forward) || 1,
-            backward: Number(roi.backward) || 1,
-            left: Number(roi.left) || 1,
-            right: Number(roi.right) || 1,
-        });
-    }, 200);
+    /** Resize in vehicle coordinates once all four distance inputs are valid. */
+    function onRoiChange() {
+        // An input can be temporarily empty while the user replaces its value.
+        if (
+            !Object.values(roi).every(
+                (value) => Number.isFinite(value) && value >= 1 && value <= 200,
+            )
+        )
+            return;
+        setEditorRoi(editor, { ...roi });
+    }
 
-    const update = _.debounce(() => {
+    /** Discard incomplete edits on blur, retaining the last valid distances. */
+    function onRoiBlur() {
+        onRoiChange();
+        Object.assign(roi, getEditorRoi(editor));
+    }
+
+    /** Apply height filtering and fence geometry together, including a zero upper bound. */
+    function update() {
         const heightRange = config.heightRange;
-        if (isNaN(heightRange[0]) || isNaN(heightRange[1])) return;
-        let points = editor.pc.groupPoints.children[0] as THREE.Points;
-        let material = points.material as PointsMaterial;
-        let option = {} as any;
-        option.heightRange = new THREE.Vector2().fromArray(heightRange);
-        material.setUniforms(option);
-        editor.pc.render();
-    }, 300);
+        if (!heightRange.every(Number.isFinite) || heightRange[0] > heightRange[1]) return;
+        const points = editor.pc.groupPoints.children[0] as THREE.Points | undefined;
+        // Inputs can render before the first cloud is ready.
+        if (!points) return;
+        const material = points.material as PointsMaterial;
+        material.setUniforms({ heightRange: new THREE.Vector2().fromArray(heightRange) });
+        applyRoiVisualization(editor);
+    }
 
     // Initial ROI fence
     setEditorRoi(editor, { ...roi });
 </script>
 <style lang="less">
     .main-view-setting {
+        // The parent info overlay ignores pointer events; settings must remain interactive.
+        pointer-events: auto;
         .roi-grid {
             display: grid;
             grid-template-columns: auto 1fr;

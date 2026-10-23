@@ -6,9 +6,21 @@ import {
   projectSequence,
   projectMotionPaths,
   annotationCenter,
+  createSequence,
 } from "./sequence";
 import { useAnnotationSequence } from "./useAnnotationSequence";
+import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
+import { createInitialImageAnnotationResults } from "./mock-data";
 import type { AnnotationTrack, ImageAnnotationResult } from "./types";
+
+/** 轨迹交互使用显式测试对象，新样本仍沿用工作台的空标注初始状态。 */
+function useSeededAnnotationSequence(
+  ...args: Parameters<typeof useAnnotationSequence>
+) {
+  const state = useAnnotationSequence(...args);
+  state.restore(createSequence(createImageAnnotationTestResults()));
+  return state;
+}
 
 /** 使用简单矩形端点便于验证插值是否按帧号比例计算。 */
 function rectangle(x = 10): ImageAnnotationResult {
@@ -26,6 +38,31 @@ function rectangle(x = 10): ImageAnnotationResult {
 }
 
 describe("annotation overlay motion paths", () => {
+  it("删除对象的完整轨迹并清空选择，撤回恢复全部帧，恢复再次删除", () => {
+    const scope = effectScope();
+    scope.run(() => {
+      const model = useSeededAnnotationSequence(ref("sample-1"), ref(1));
+      const track = {
+        id: "track-1",
+        keyframes: { 1: rectangle(10), 5: rectangle(60) },
+        interpolated: { 3: rectangle(35) },
+      };
+      model.restore({ globals: [], tracks: [track] });
+      model.selectedResultId.value = "track-1";
+      expect(model.deleteResult("missing")).toBe(false);
+      expect(model.history.value).toHaveLength(0);
+      expect(model.deleteResult("track-1")).toBe(true);
+      expect(model.selectedResultId.value).toBeUndefined();
+      expect(model.results.value).toEqual([]);
+      expect(model.motionPaths.value).toEqual([]);
+      model.undo();
+      expect(model.sequence.value.tracks).toEqual([track]);
+      model.redo();
+      expect(model.sequence.value.tracks).toEqual([]);
+    });
+    scope.stop();
+  });
+
   it("按对象连接全部帧中心并排序，同帧关键帧优先，不修改输入", () => {
     const track: AnnotationTrack = {
       id: "track-1",
@@ -203,11 +240,44 @@ describe("annotation track interpolation", () => {
 });
 
 describe("annotation sequence session", () => {
+  it("清除全部帧并重置全局标签，撤回恢复原轨迹及属性，重复清除不增加历史", () => {
+    const scope = effectScope();
+    scope.run(() => {
+      const frame = ref(9);
+      const state = useAnnotationSequence(ref("sample-1"), frame);
+      const initial = createSequence(createImageAnnotationTestResults());
+      initial.tracks[0].keyframes[9] = {
+        ...initial.tracks[0].keyframes[1],
+        x: 60,
+      };
+      initial.tracks[0].interpolated[5] = {
+        ...initial.tracks[0].keyframes[1],
+        x: 40,
+      };
+      initial.globals[0].customText1 = "晴天";
+      state.restore(initial);
+      state.selectedResultId.value = initial.tracks[0].id;
+      state.clearResults();
+      expect(state.sequence.value).toEqual(
+        createSequence(createInitialImageAnnotationResults()),
+      );
+      expect(state.selectedResultId.value).toBeUndefined();
+      expect(state.history.value).toHaveLength(1);
+      state.clearResults();
+      expect(state.history.value).toHaveLength(1);
+      state.undo();
+      expect(state.sequence.value).toEqual(initial);
+      state.redo();
+      expect(state.sequence.value.tracks).toEqual([]);
+    });
+    scope.stop();
+  });
+
   it("几何拖拽只写当前帧，编辑插值帧成为关键帧，一次撤回恢复全部状态", () => {
     const scope = effectScope();
     const frame = ref(1);
     const state = scope.run(() =>
-      useAnnotationSequence(ref("sample-1"), frame),
+      useSeededAnnotationSequence(ref("sample-1"), frame),
     )!;
     try {
       state.selectedResultId.value = "result-1";
@@ -286,7 +356,7 @@ describe("annotation sequence session", () => {
     const scope = effectScope();
     const frame = ref(1);
     const state = scope.run(() =>
-      useAnnotationSequence(ref("sample-1"), frame),
+      useSeededAnnotationSequence(ref("sample-1"), frame),
     )!;
     try {
       state.selectedResultId.value = "result-1";
@@ -320,17 +390,29 @@ describe("annotation sequence session", () => {
     const scope = effectScope();
     const frame = ref(1);
     const state = scope.run(() =>
-      useAnnotationSequence(ref("sample-1"), frame),
+      useSeededAnnotationSequence(ref("sample-1"), frame),
     )!;
     try {
       state.selectedResultId.value = "result-1";
+      state.updateResult("result-1", {
+        label: "小轿车",
+        occlusion: "大部分遮挡",
+        licensePlate: "浙A12345",
+        openDoors: ["右后门"],
+      });
       frame.value = 3;
       expect(state.selectedResult.value?.id).toBe("result-1");
       expect(
         state.results.value.some((result) => result.id === "result-1"),
       ).toBe(false);
       const next = state.createResult(rectangle(42));
-      expect(next).toMatchObject({ id: "result-1", order: 1 });
+      expect(next).toMatchObject({
+        id: "result-1",
+        order: 1,
+        occlusion: "大部分遮挡",
+        licensePlate: "浙A12345",
+        openDoors: ["右后门"],
+      });
       expect(state.keyframes.value).toEqual([1, 3]);
       expect(state.canInterpolate.value).toBe(true);
       state.interpolate();
@@ -356,15 +438,20 @@ describe("annotation sequence session", () => {
     const scope = effectScope();
     const sampleId = ref("sample-1");
     const frame = ref(1);
-    const state = scope.run(() => useAnnotationSequence(sampleId, frame))!;
+    const state = scope.run(() =>
+      useSeededAnnotationSequence(sampleId, frame),
+    )!;
     try {
       state.selectedResultId.value = "result-1";
       const newObject = state.createResult(rectangle())!;
       expect(newObject.id).not.toBe("result-1");
+      expect(newObject.occlusion).toBe("无遮挡");
       const count = state.results.value.length;
       sampleId.value = "sample-2";
       expect(state.selectedResultId.value).toBeUndefined();
-      expect(state.results.value.length).toBe(count - 1);
+      expect(state.results.value.length).toBe(
+        createInitialImageAnnotationResults().length,
+      );
       sampleId.value = "sample-1";
       expect(state.results.value.length).toBe(count);
       state.undo();
@@ -380,7 +467,7 @@ describe("annotation sequence session", () => {
     const scope = effectScope();
     const frame = ref(2);
     const state = scope.run(() =>
-      useAnnotationSequence(ref("sample-1"), frame),
+      useSeededAnnotationSequence(ref("sample-1"), frame),
     )!;
     try {
       state.selectedResultId.value = "result-1";

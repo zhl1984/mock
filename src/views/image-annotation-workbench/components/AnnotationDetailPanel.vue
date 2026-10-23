@@ -1,52 +1,166 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { CloseOutlined } from "@ant-design/icons-vue";
+import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
+import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
 
 import type { ImageAnnotationResult } from "../types";
+import {
+  createDefaultAnnotationAttributes,
+  createDefaultEnvironmentAttributes,
+  createDefaultRoadAttributes,
+  environmentAttributeKeys,
+  environmentAttributeOptions,
+  helmetOptions,
+  maskOptions,
+  occlusionOptions,
+  openDoorOptions,
+  roadAttributeKeys,
+  roadAttributeOptions,
+} from "../annotationAttributes";
+import type {
+  ImageAnnotationEnvironmentKey,
+  ImageAnnotationRoadKey,
+  ImageAnnotationHelmet,
+  ImageAnnotationMask,
+  ImageAnnotationOcclusion,
+  ImageAnnotationOpenDoor,
+} from "../annotationAttributes";
 
 const props = defineProps<{
   result: ImageAnnotationResult;
   labelOptions: string[];
   isGlobalTag?: boolean;
+  isQualityMode?: boolean;
   showQualityCommentAction?: boolean;
+  qualityComment?: {
+    reason: string;
+    type: "must-fix" | "suggestion";
+  };
+  storageBusy?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
   qualityComment: [];
+  qualityCommentUpdate: [patch: Partial<QualityCommentDraft>];
+  qualityCommentSave: [];
   update: [patch: Partial<ImageAnnotationResult>];
 }>();
+const { t } = useI18n();
 
-const customRadioOptions = ["选项1", "选项2", "选项3"];
-const customCheckboxOptions = ["选项1", "选项2", "选项3"];
+type QualityCommentDraft = {
+  reason: string;
+  type: "must-fix" | "suggestion";
+};
+
+// 属性选择项独立使用黑色主题，其他按钮和标签颜色不受影响。
+const optionTheme = {
+  token: {
+    colorPrimary: "#000000",
+    colorPrimaryHover: "#000000",
+    colorPrimaryActive: "#000000",
+  },
+};
 const label = ref(props.result.label);
-const customText1 = ref(props.result.customText1 ?? "");
-const customText2 = ref(props.result.customText2 ?? "");
-const customRadio = ref(props.result.customRadio ?? "选项1");
-const customCheckboxes = ref<string[]>(props.result.customCheckboxes ?? []);
+const occlusion = ref<ImageAnnotationOcclusion>(
+  props.result.occlusion ?? occlusionOptions[0],
+);
+const licensePlate = ref(props.result.licensePlate ?? "");
+const openDoors = ref<ImageAnnotationOpenDoor[]>([
+  ...(props.result.openDoors ?? []),
+]);
+const wearsMask = ref<ImageAnnotationMask>(
+  props.result.wearsMask ?? maskOptions[0],
+);
+const wearsHelmet = ref<ImageAnnotationHelmet>(
+  props.result.wearsHelmet ?? helmetOptions[0],
+);
 const labelName = ref(
   props.result.labelName ?? `${props.result.label}${props.result.order}`,
 );
+const isCar = computed(() => label.value === "小轿车");
+const isPedestrian = computed(() => label.value === "行人");
+const isMotorcycle = computed(() => label.value === "摩托车");
+// 保留旧全局 ID，使已有快照和当前选中对象在更名后继续关联。
+const isEnvironment = computed(
+  () => props.isGlobalTag && props.result.id === "global-weather",
+);
+const isRoad = computed(
+  () => props.isGlobalTag && props.result.id === "global-event",
+);
+const roadFields = computed(() => {
+  const values = createDefaultRoadAttributes(props.result);
+  return roadAttributeKeys.map((key) => ({
+    key,
+    title: t(`imageAnnotationWorkbench.road.${key}.title`),
+    value: values[key],
+    options: roadAttributeOptions[key].map((value, index) => ({
+      value,
+      label: t(`imageAnnotationWorkbench.road.${key}.options.${index}`),
+    })),
+  }));
+});
+const environmentFields = computed(() => {
+  const values = createDefaultEnvironmentAttributes(props.result);
+  return environmentAttributeKeys.map((key) => ({
+    key,
+    title: t(`imageAnnotationWorkbench.environment.${key}.title`),
+    value: values[key],
+    options: environmentAttributeOptions[key].map((value, index) => ({
+      value,
+      label: t(`imageAnnotationWorkbench.environment.${key}.options.${index}`),
+    })),
+  }));
+});
+const qualityOpinion = ref("");
+const qualityCommentType = ref<QualityCommentDraft["type"]>("must-fix");
 
-/** 选中列表切换对象时，用新的对象属性重置详情表单。 */
+/** 对象属性经切换、撤回或恢复后，同步详情表单的受控字段。 */
 watch(
-  () => props.result.id,
+  () => props.result,
   () => {
     label.value = props.result.label;
-    customText1.value = props.result.customText1 ?? "";
-    customText2.value = props.result.customText2 ?? "";
-    customRadio.value = props.result.customRadio ?? "选项1";
-    customCheckboxes.value = [...(props.result.customCheckboxes ?? [])];
+    occlusion.value = props.result.occlusion ?? occlusionOptions[0];
+    licensePlate.value = props.result.licensePlate ?? "";
+    openDoors.value = [...(props.result.openDoors ?? [])];
+    wearsMask.value = props.result.wearsMask ?? maskOptions[0];
+    wearsHelmet.value = props.result.wearsHelmet ?? helmetOptions[0];
     labelName.value =
       props.result.labelName ?? `${props.result.label}${props.result.order}`;
   },
+  { deep: true },
+);
+
+/** 审核对象切换时同步批注草稿，避免不同对象沿用相同输入。 */
+watch(
+  () => props.qualityComment,
+  (comment) => {
+    qualityOpinion.value = comment?.reason ?? "";
+    qualityCommentType.value = comment?.type ?? "must-fix";
+  },
+  { immediate: true, deep: true },
 );
 
 /** 标签类型切换会同步更新当前标注对象的标签分组。 */
 function handleLabelChange(value: string): void {
-  if (props.isGlobalTag) return;
+  if (props.isGlobalTag || value === label.value) return;
+  const defaults = createDefaultAnnotationAttributes(value);
   label.value = value;
-  emit("update", { label: value });
+  occlusion.value = defaults.occlusion;
+  licensePlate.value = defaults.licensePlate ?? "";
+  openDoors.value = [...(defaults.openDoors ?? [])];
+  wearsMask.value = defaults.wearsMask ?? maskOptions[0];
+  wearsHelmet.value = defaults.wearsHelmet ?? helmetOptions[0];
+  emit("update", {
+    label: value,
+    ...defaults,
+    licensePlate: defaults.licensePlate,
+    openDoors: defaults.openDoors,
+    wearsMask: defaults.wearsMask,
+    wearsHelmet: defaults.wearsHelmet,
+  });
 }
 /** 修改当前对象的展示名称，不改变标签类型分组。 */
 function handleLabelNameChange(value: string): void {
@@ -59,28 +173,94 @@ function getInputValue(event: Event): string {
   return (event.target as HTMLInputElement).value;
 }
 /** 统一读取复选框状态，供模板事件调用。 */
-function getCheckedValue(event: Event): boolean {
-  return (event.target as HTMLInputElement).checked;
+function getCheckedValue(event: CheckboxChangeEvent): boolean {
+  return Boolean(event.target.checked);
 }
-/** 更新文本属性，保留空值以支持用户主动清空字段。 */
-function handleTextChange(
-  field: "customText1" | "customText2",
-  value: string,
+/** 更新车牌号，并保留用户主动清空的输入。 */
+function handleLicensePlateChange(value: string): void {
+  licensePlate.value = value;
+  emit("update", { licensePlate: value });
+}
+/** 更新遮挡程度单选属性。 */
+function handleOcclusionChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (!occlusionOptions.includes(value as ImageAnnotationOcclusion)) return;
+  occlusion.value = value as ImageAnnotationOcclusion;
+  emit("update", { occlusion: occlusion.value });
+}
+/** 环境字段独立更新；审核模式与其他全局标签均不接受属性写入。 */
+function handleEnvironmentChange(
+  key: ImageAnnotationEnvironmentKey,
+  event: RadioChangeEvent,
 ): void {
-  emit("update", { [field]: value });
+  if (!isEnvironment.value || props.isQualityMode) return;
+  const value = String(event.target.value);
+  if (!environmentAttributeOptions[key].some((option) => option === value))
+    return;
+  emit("update", { [key]: value });
 }
-/** 更新单选属性。 */
-function handleRadioChange(value: string): void {
-  customRadio.value = value;
-  emit("update", { customRadio: value });
+/** 道路单选只更新对应字段，不影响同一样本的环境数据。 */
+function handleRoadChange(
+  key: ImageAnnotationRoadKey,
+  event: RadioChangeEvent,
+): void {
+  if (!isRoad.value || props.isQualityMode) return;
+  const value = String(event.target.value);
+  if (!roadAttributeOptions[key].some((option) => option === value)) return;
+  emit("update", { [key]: value });
 }
-/** 更新多选属性并回传新数组，避免直接暴露组件内部引用。 */
-function handleCheckboxChange(option: string, checked: boolean): void {
+/** 车道数允许留空，仅接受正整数；审核模式禁止写入。 */
+function handleLaneCountChange(value: number | string | null): void {
+  if (!isRoad.value || props.isQualityMode) return;
+  if (value === null || value === "") {
+    emit("update", { laneCount: undefined });
+    return;
+  }
+  const laneCount = Number(value);
+  if (!Number.isSafeInteger(laneCount) || laneCount < 1) return;
+  emit("update", { laneCount });
+}
+/** 更新口罩佩戴状态。 */
+function handleMaskChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (!maskOptions.includes(value as ImageAnnotationMask)) return;
+  wearsMask.value = value as ImageAnnotationMask;
+  emit("update", { wearsMask: wearsMask.value });
+}
+/** 更新头盔佩戴状态。 */
+function handleHelmetChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (!helmetOptions.includes(value as ImageAnnotationHelmet)) return;
+  wearsHelmet.value = value as ImageAnnotationHelmet;
+  emit("update", { wearsHelmet: wearsHelmet.value });
+}
+/** 更新车门多选状态并回传新数组，避免直接暴露内部引用。 */
+function handleDoorChange(
+  option: ImageAnnotationOpenDoor,
+  checked: boolean,
+): void {
   const nextValues = checked
-    ? [...customCheckboxes.value, option]
-    : customCheckboxes.value.filter((item) => item !== option);
-  customCheckboxes.value = nextValues;
-  emit("update", { customCheckboxes: nextValues });
+    ? [...openDoors.value, option]
+    : openDoors.value.filter((item) => item !== option);
+  openDoors.value = nextValues;
+  emit("update", { openDoors: nextValues });
+}
+/** 更新审核批注内容并同步到工作台草稿。 */
+function handleQualityOpinionChange(value: string): void {
+  qualityOpinion.value = value;
+  emit("qualityCommentUpdate", { reason: value });
+}
+/** 更新审核意见类型并同步到工作台草稿。 */
+function handleQualityCommentTypeChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (value !== "must-fix" && value !== "suggestion") return;
+  qualityCommentType.value = value;
+  emit("qualityCommentUpdate", { type: value });
+}
+/** 根据当前工作模式触发审核批注保存或保留旧版入口事件。 */
+function handleFooterAction(): void {
+  if (props.isQualityMode) emit("qualityCommentSave");
+  else emit("qualityComment");
 }
 </script>
 
@@ -103,7 +283,7 @@ function handleCheckboxChange(option: string, checked: boolean): void {
         ><span>标签</span
         ><a-select
           :value="props.isGlobalTag ? '全局标签' : label"
-          :disabled="props.isGlobalTag"
+          :disabled="props.isGlobalTag || props.isQualityMode"
           @change="handleLabelChange"
           ><a-select-option
             v-for="option in labelOptions"
@@ -117,59 +297,175 @@ function handleCheckboxChange(option: string, checked: boolean): void {
         ><span>对象名称</span
         ><a-input
           :value="labelName"
-          :disabled="props.isGlobalTag"
+          :disabled="props.isGlobalTag || props.isQualityMode"
           @change="handleLabelNameChange(getInputValue($event))"
       /></label>
-      <label class="adp-field"
-        ><span>自定义属性1</span
-        ><a-input
-          :value="customText1"
-          @change="handleTextChange('customText1', getInputValue($event))"
-      /></label>
-      <label class="adp-field"
-        ><span>自定义属性2</span
-        ><a-input
-          :value="customText2"
-          @change="handleTextChange('customText2', getInputValue($event))"
-      /></label>
-      <fieldset class="adp-fieldset">
-        <legend>自定义属性3</legend>
-        <label
-          v-for="option in customRadioOptions"
-          :key="option"
-          class="adp-option"
-          ><input
-            type="radio"
-            name="custom-radio"
-            :checked="customRadio === option"
-            @change="handleRadioChange(option)"
-          />{{ option }}</label
-        >
-      </fieldset>
-      <fieldset class="adp-fieldset">
-        <legend>自定义属性4</legend>
-        <label
-          v-for="option in customCheckboxOptions"
-          :key="option"
-          class="adp-option"
-          ><input
-            type="checkbox"
-            :checked="customCheckboxes.includes(option)"
-            @change="handleCheckboxChange(option, getCheckedValue($event))"
-          />{{ option }}</label
-        >
-      </fieldset>
+      <a-config-provider :theme="optionTheme">
+        <template v-if="isEnvironment">
+          <fieldset
+            v-for="field in environmentFields"
+            :key="field.key"
+            class="adp-fieldset"
+          >
+            <legend>{{ field.title }}</legend>
+            <a-radio-group
+              :value="field.value"
+              :disabled="props.isQualityMode"
+              @change="handleEnvironmentChange(field.key, $event)"
+            >
+              <a-radio
+                v-for="option in field.options"
+                :key="option.value"
+                class="adp-option font-xs"
+                :value="option.value"
+                >{{ option.label }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+        </template>
+        <template v-if="isRoad">
+          <template v-for="field in roadFields" :key="field.key">
+            <label v-if="field.key === 'intersectionType'" class="adp-field">
+              <span>{{ t("imageAnnotationWorkbench.road.laneCount") }}</span>
+              <a-input-number
+                :value="props.result.laneCount"
+                :min="1"
+                :precision="0"
+                :disabled="props.isQualityMode"
+                @change="handleLaneCountChange"
+              />
+            </label>
+            <fieldset class="adp-fieldset">
+              <legend>{{ field.title }}</legend>
+              <a-radio-group
+                :value="field.value"
+                :disabled="props.isQualityMode"
+                @change="handleRoadChange(field.key, $event)"
+              >
+                <a-radio
+                  v-for="option in field.options"
+                  :key="option.value"
+                  class="adp-option font-xs"
+                  :value="option.value"
+                  >{{ option.label }}</a-radio
+                >
+              </a-radio-group>
+            </fieldset>
+          </template>
+        </template>
+        <template v-if="!props.isGlobalTag">
+          <fieldset class="adp-fieldset">
+            <legend>遮挡程度</legend>
+            <a-radio-group
+              :value="occlusion"
+              :disabled="props.isQualityMode"
+              @change="handleOcclusionChange"
+            >
+              <a-radio
+                v-for="option in occlusionOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :value="option"
+                >{{ option }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+          <template v-if="isCar">
+            <label class="adp-field">
+              <span>车牌号</span>
+              <a-input
+                :value="licensePlate"
+                :disabled="props.isQualityMode"
+                @change="handleLicensePlateChange(getInputValue($event))"
+              />
+            </label>
+            <fieldset class="adp-fieldset">
+              <legend>车门打开状态</legend>
+              <a-checkbox
+                v-for="option in openDoorOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :checked="openDoors.includes(option)"
+                :disabled="props.isQualityMode"
+                @change="handleDoorChange(option, getCheckedValue($event))"
+                >{{ option }}</a-checkbox
+              >
+            </fieldset>
+          </template>
+          <fieldset v-if="isPedestrian" class="adp-fieldset">
+            <legend>是否佩戴口罩</legend>
+            <a-radio-group
+              :value="wearsMask"
+              :disabled="props.isQualityMode"
+              @change="handleMaskChange"
+            >
+              <a-radio
+                v-for="option in maskOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :value="option"
+                >{{ option }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+          <fieldset v-if="isMotorcycle" class="adp-fieldset">
+            <legend>是否佩戴头盔</legend>
+            <a-radio-group
+              :value="wearsHelmet"
+              :disabled="props.isQualityMode"
+              @change="handleHelmetChange"
+            >
+              <a-radio
+                v-for="option in helmetOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :value="option"
+                >{{ option }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+        </template>
+      </a-config-provider>
     </div>
-    <footer
-      v-if="showQualityCommentAction && !props.isGlobalTag"
-      class="adp-footer"
-    >
+    <div v-if="props.isQualityMode" class="adp-quality-comment-section">
+      <div class="adp-quality-comment-divider" aria-hidden="true" />
+      <header class="adp-quality-comment-header">
+        <strong>对象批注</strong>
+      </header>
+      <div class="adp-form">
+        <label class="adp-field">
+          <span>批注内容</span>
+          <a-textarea
+            :value="qualityOpinion"
+            :rows="1"
+            placeholder="请输入批注内容"
+            @update:value="handleQualityOpinionChange"
+          />
+        </label>
+        <fieldset class="adp-fieldset">
+          <legend>批注类型</legend>
+          <a-radio-group
+            :value="qualityCommentType"
+            @change="handleQualityCommentTypeChange"
+          >
+            <a-radio value="must-fix" class="adp-option font-xs"
+              >必须修改</a-radio
+            >
+            <a-radio value="suggestion" class="adp-option font-xs"
+              >建议修改</a-radio
+            >
+          </a-radio-group>
+        </fieldset>
+      </div>
+    </div>
+    <footer v-if="showQualityCommentAction" class="adp-footer">
       <button
         type="button"
         class="adp-quality-comment-button"
-        @click="emit('qualityComment')"
+        :disabled="props.storageBusy"
+        @click="handleFooterAction"
       >
-        质检批注
+        {{ props.isQualityMode ? "保存" : "审核批注" }}
       </button>
     </footer>
   </section>
@@ -180,10 +476,12 @@ function handleCheckboxChange(option: string, checked: boolean): void {
   box-sizing: border-box;
   display: flex;
   width: 330px;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   flex: 0 0 330px;
   flex-direction: column;
   overflow: hidden;
+  pointer-events: auto;
   border: 1px solid #20314a;
   border-radius: 8px;
   background: #111c2c;
@@ -193,6 +491,7 @@ function handleCheckboxChange(option: string, checked: boolean): void {
 .adp-header {
   display: flex;
   height: 55px;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: 0 14px;
@@ -216,9 +515,29 @@ function handleCheckboxChange(option: string, checked: boolean): void {
   color: #dbe9f8;
 }
 .adp-form {
-  flex: 1;
+  min-height: 0;
+  flex: 0 1 auto;
   overflow-y: auto;
   padding: 16px;
+}
+.adp-quality-comment-divider {
+  height: 1px;
+  margin: 0 0 14px;
+  background: #344861;
+}
+.adp-quality-comment-header {
+  padding: 0 16px;
+  color: inherit;
+}
+.adp-quality-comment-header strong {
+  font-size: 16px;
+}
+.adp-quality-comment-section .adp-form {
+  padding-top: 16px;
+  padding-bottom: 0;
+}
+.annotation-detail-panel > .adp-form:first-of-type {
+  padding-bottom: 0;
 }
 .adp-field {
   display: flex;
@@ -228,17 +547,32 @@ function handleCheckboxChange(option: string, checked: boolean): void {
   color: #a8b9ce;
   font-size: 12px;
 }
+.adp-field > span,
+.adp-fieldset legend {
+  font-size: 14px;
+}
 .adp-field :deep(.ant-input),
+.adp-field :deep(.ant-input-number),
+.adp-field :deep(.ant-input-number-input),
 .adp-field :deep(.ant-select-selector) {
   border-color: #344861 !important;
   background: #0d1726 !important;
   color: #e2edf8 !important;
+  font-size: 13px;
+}
+.adp-field :deep(.ant-input-number) {
+  width: 100%;
 }
 .adp-field :deep(.ant-input) {
   height: 34px;
 }
+.adp-field :deep(textarea.ant-input) {
+  height: auto;
+  min-height: 34px;
+  resize: vertical;
+}
 .adp-fieldset {
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   padding: 0;
   border: 0;
   color: #a8b9ce;
@@ -248,16 +582,16 @@ function handleCheckboxChange(option: string, checked: boolean): void {
   margin-bottom: 8px;
 }
 .adp-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
   margin: 0 14px 8px 0;
   color: #d1deed;
+  font-size: 13px;
 }
-.adp-option input {
-  accent-color: #00c9aa;
+.adp-option :deep(.ant-radio-wrapper),
+.adp-option :deep(.ant-checkbox-wrapper) {
+  font-size: 13px;
 }
 .adp-footer {
+  flex-shrink: 0;
   padding: 14px 16px;
   border-top: 1px solid #20314a;
   background: #111c2c;
@@ -265,15 +599,16 @@ function handleCheckboxChange(option: string, checked: boolean): void {
 .adp-quality-comment-button {
   width: 100%;
   height: 34px;
-  border: 1px solid #00a98d;
+  border: 1px solid var(--dm-primary);
   border-radius: 4px;
-  background: #007f6e;
-  color: #e8fffb;
+  background: var(--dm-primary);
+  color: #fff;
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
 }
 .adp-quality-comment-button:hover {
-  background: #009b84;
+  border-color: var(--dm-primary-hover);
+  background: var(--dm-primary-hover);
 }
 </style>

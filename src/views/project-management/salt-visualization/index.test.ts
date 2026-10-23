@@ -78,7 +78,7 @@ describe("SALT 向量可视化页面", () => {
     });
     const { container } = await mountPage();
     expect(mocks.load).toHaveBeenCalledWith("PJ202609230001");
-    expect(container.textContent).toContain("医学影像项目");
+    expect(container.textContent).toContain("道路2D项目");
     expect(container.textContent).toContain("项目向量画布");
     expect(container.textContent).not.toContain("多轮样本选择与覆盖演进");
   });
