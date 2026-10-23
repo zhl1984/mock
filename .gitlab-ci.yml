@@ -99,7 +99,7 @@ mr-validate:
   # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
   interruptible: true
   stage: test
-  image: node:22-bookworm-slim
+  image: node:24-bookworm-slim
   tags:
     - build
   before_script:
@@ -110,6 +110,13 @@ mr-validate:
     - yarn type-check
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+
+# 打包与类型检查独立执行，类型失败时仍能暴露生产构建问题。
+mr-build:
+  extends: mr-validate
+  script:
+    - yarn install --immutable
+    - yarn build
 
 # CI 文件结构自检：不再检查 BRANCH_ROLE，三分支共用同一份配置
 validate-release-ci:
@@ -241,7 +248,7 @@ test:
   # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
   interruptible: true
   stage: test
-  image: node:22-bookworm-slim
+  image: node:24-bookworm-slim
   tags:
     - build
   before_script:

@@ -22,14 +22,14 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 | HTTP 客户端  | Axios          | `1.8.x`      | 请求后端接口                                           |
 | UI 组件库    | Ant Design Vue | `4.2.x`      | 表单、表格、卡片等管理端组件                           |
 | CSS 预处理器 | Less           | `4.2.x`      | 样式组织和通用工具类生成                               |
-| 包管理器     | Yarn           | `1.22.x`     | 依赖安装与脚本管理                                     |
+| 包管理器     | Yarn           | `4.16.0`     | 依赖安装与脚本管理                                     |
 
 版本选择以成熟、兼容和便于维护为原则。正式初始化时应锁定依赖版本并提交 `yarn.lock`，后续升级需经过兼容性验证。
 
 ## 运行环境建议
 
-- Node.js：`22.x LTS`
-- Yarn：`1.22.x`
+- Node.js：`24.x LTS`（医疗子工程要求 24+）
+- Yarn：`4.16.0`（由 Corepack 按 packageManager 选择）
 - 浏览器：Chrome、Edge、Firefox、Safari 的现代版本
 - 编辑器：Visual Studio Code
 
@@ -63,6 +63,33 @@ yarn lint
 yarn type-check
 yarn build
 ```
+
+## 生产构建与部署
+
+```bash
+corepack enable
+yarn install --immutable
+yarn build
+```
+
+`yarn build` 按顺序准备医疗设计器、执行 Vite 生产打包、校验部署产物。
+医疗源码未变化时复用本地构建；`yarn build:medical` 可强制重新构建医疗设计器。
+`yarn build:app` 仅构建管理端，适用于已准备好医疗资源的场景，不代表完整构建。
+原有 `medical:prepare` 和 `medical:build` 命令继续兼容。
+
+完整产物为 `dist/`，包含主应用 `index.html`、`assets/` 与医疗子应用
+`ct-designer/`。`yarn build:verify` 检查两个应用入口、医疗运行时配置和主应用脚本，
+缺少文件时返回非零状态。Docker 使用 Node 24 构建后将该目录复制至 Nginx。
+
+`yarn preview` 仅用于本地检查产物，不能作为生产服务器；生产使用
+`deploy/nginx/default.conf`，分别处理主应用和医疗子应用的 history 回退，
+并将 `/api/` 转发至后端。`VITE_PROXY_URL` 只用于开发代理，生产不依赖 Vite 代理。
+
+按本轮约定，打包与质量检查独立：`yarn check` 执行格式、ESLint 和完整类型检查，
+`yarn type-check` 使用项目引用检查应用与工程配置，失败会如实返回非零状态。
+当前存量类型问题见 [构建检查记录](docs/requirements/build-pipeline.md)，
+构建成功不代表类型检查通过。GitLab MR 独立执行 `mr-build` 与 `mr-validate`，
+类型检查失败仍会阻止流水线整体通过，不以打包成功覆盖类型失败。
 
 ## 项目目标
 
