@@ -5,7 +5,7 @@
 
     <section class="form-panel">
       <div class="card-brand">
-        <img class="card-logo" :src="logoSrc" alt="" />
+        <div class="card-logo" :src="logoSrc" alt="" />
         <h1 class="card-title">{{ t("login.platformName") }}</h1>
         <p class="card-subtitle">
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
