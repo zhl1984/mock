@@ -97,3 +97,6 @@ overrides:
   # not import it in its runtime code. 0.6.0 patches GHSA-xcpc-8h2w-3j85
   # (crafted ZIP triggers a 4GB memory allocation).
   'adm-zip@<0.6.0': 0.6.0
+patchedDependencies:
+  '@cornerstonejs/polymorphic-segmentation@5.6.8': patches/@cornerstonejs__polymorphic-segmentation@5.6.8.patch
+  '@cornerstonejs/tools@5.6.8': patches/@cornerstonejs__tools@5.6.8.patch
