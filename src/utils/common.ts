@@ -2,6 +2,20 @@ import { SCENARIO_URL_MAPPING, type SCENARIO_TYPE } from "@/constants/scenario";
 import { i18n } from "@/locales";
 import { message } from "ant-design-vue";
 
+/** 生成 UUID v4；普通 HTTP 缺少 randomUUID 时仍使用浏览器随机源。 */
+export function createUUID(): string {
+  // 原生实现仅在 HTTPS 或可信本地地址提供，不能直接假定它存在。
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  // 固定 UUID 的版本和变体位，确保回退结果与原生格式兼容。
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (value) =>
+    value.toString(16).padStart(2, "0"),
+  ).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /** 将数组转换为 Map；未指定字段时分别使用索引和整行数据。 */
 export function toMap<T>(list: readonly T[]): Map<number, T>;
 export function toMap<T, K extends keyof T>(
@@ -27,6 +41,7 @@ export function toMap<T, K extends keyof T, V extends keyof T>(
 }
 
 export type CommonUtils = {
+  createUUID: typeof createUUID;
   toMap: typeof toMap;
   getPublicImageUrl: typeof getPublicImageUrl;
   goToScenarioWorkbench: typeof goToScenarioWorkbench;
@@ -109,6 +124,7 @@ export function goToScenarioWorkbench(
 }
 
 export const commonUtils: CommonUtils = {
+  createUUID,
   getPublicImageUrl,
   toMap,
   goToScenarioWorkbench,

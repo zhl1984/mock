@@ -115,6 +115,7 @@ beforeEach(async () => {
 afterEach(() => {
   dispose();
   message.destroy();
+  vi.unstubAllGlobals();
 });
 
 /** 挂载真实工作台，保留页面按钮和 mock API 的保存协作。 */
@@ -461,7 +462,11 @@ describe("图像标注保存操作", () => {
     expect(await readImageAnnotationMock("sample-1")).toEqual(snapshot);
   });
 
-  it("无标注对象也能保存样本批注，复用当前批次并保留历史，失败保留输入", async () => {
+  it("HTTP 无原生 UUID 仍能保存样本批注，复用当前批次并保留历史，失败保留输入", async () => {
+    // 普通 HTTP 只提供 getRandomValues，首条批注和审核批次都需走兼容路径。
+    vi.stubGlobal("crypto", {
+      getRandomValues: crypto.getRandomValues.bind(crypto),
+    });
     testRoute.name = "image-annotation-quality";
     const page = mountPage();
     await vi.waitFor(() =>
@@ -553,7 +558,10 @@ describe("图像标注保存操作", () => {
       else expect(routerReplace).not.toHaveBeenCalled();
     },
   );
-  it("绘制后无需点保存即暂存，切换样本及重新挂载恢复完整标注", async () => {
+  it("HTTP 无原生 UUID 绘制后自动暂存，切换样本及重新挂载恢复完整标注", async () => {
+    vi.stubGlobal("crypto", {
+      getRandomValues: crypto.getRandomValues.bind(crypto),
+    });
     let page = mountPage();
     const waitIdle = async () => {
       await nextTick();

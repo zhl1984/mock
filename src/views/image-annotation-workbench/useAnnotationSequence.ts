@@ -140,7 +140,7 @@ export function useAnnotationSequence(
     const created = {
       ...createDefaultAnnotationAttributes(input.label),
       ...input,
-      id: associate ? track.id : crypto.randomUUID(),
+      id: associate ? track.id : utils.createUUID(),
       order,
     };
     if (associate) {
