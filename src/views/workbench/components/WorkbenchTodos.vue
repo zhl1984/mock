@@ -56,10 +56,10 @@ function formatDeadline(endAt: string | null): string {
   });
 }
 
-/** 已处理样本占比。总数为 0 时记为 0，正数按 HALF_UP 取整。 */
+/** 已处理样本占比向下取整，避免未完成时提前显示 100%；总数为 0 时记为 0。 */
 function toPercent(processedCount: number, sampleTotal: number): number {
   if (sampleTotal <= 0) return 0;
-  return Math.round((processedCount / sampleTotal) * 100);
+  return Math.floor((processedCount / sampleTotal) * 100);
 }
 
 /** 页签组件可能回传数字或其他文案，只接受本模块的三个页签。 */

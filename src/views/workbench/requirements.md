@@ -35,7 +35,7 @@
 - 「全部」按接口顺序展示。其余页签按 `taskType` 只保留 `ANNOTATION` 或 `QUALITY`。当前类型没有数据时，卡片内显示「暂无待办」。
 - 进入和刷新时仍按 `pageSize=100` 顺序取完接口 `total` 覆盖的各页，再在已取回的全量上切换页签。不把某一页的局部结果当成全部待办，分页也不再请求接口。
 - 当前页签筛选后的条数大于 5 时，在列表底部右侧显示分页器，每页 5 条，文案为「第 {start}-{end} 条，共 {total} 条」。不超过 5 条时不显示分页器。切换页签回到第 1 页。数据变少导致当前页超出范围时，回到最后一页。
-- 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，HALF_UP 取整，总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
+- 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，向下取整，避免未全部完成时提前显示 100%；总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
 - 「继续标注」跳转标注任务详情 `/annotation-task/{taskId}`，路由名 `annotation-task-detail`。「继续审核」跳转质检任务详情 `/quality-task/{taskId}`，路由名 `quality-task-detail`。路径参数都使用当前行的 `taskId`，不额外请求。
 - 待办内容来自 `GET /workbench/tasks`，不再使用设计静态任务。接口按 `created_at`、`id` 倒序返回，页面保持该顺序。
 

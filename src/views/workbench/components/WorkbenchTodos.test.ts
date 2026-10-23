@@ -45,15 +45,20 @@ function installMatchMedia() {
   });
 }
 
-/** 挂载待办列表。分页用例走标注任务，跳转用例可指定任务类型。 */
+/** 挂载待办列表，可指定任务类型与样本计数以验证跳转和进度边界。 */
 function mountTodos(
   count: number,
   taskType: WorkbenchTaskType = "ANNOTATION",
+  progress: Pick<WorkbenchTask, "processedCount" | "sampleTotal"> = {
+    processedCount: 1,
+    sampleTotal: 10,
+  },
 ): { container: HTMLElement; router: Router } {
   installMatchMedia();
-  const items = Array.from({ length: count }, (_, index) =>
-    createTask(index + 1, taskType),
-  );
+  const items = Array.from({ length: count }, (_, index) => ({
+    ...createTask(index + 1, taskType),
+    ...progress,
+  }));
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -85,6 +90,38 @@ function mountTodos(
 }
 
 afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
+
+// 防止未完成任务因四舍五入提前显示 100%，并覆盖空任务与完成边界。
+describe("WorkbenchTodos progress", () => {
+  it.each(["ANNOTATION", "QUALITY"] as const)(
+    "floors progress for %s todos and handles zero and completion",
+    (taskType) => {
+      const cases = [
+        { processedCount: 97, sampleTotal: 98, percent: 98 },
+        { processedCount: 199, sampleTotal: 200, percent: 99 },
+        { processedCount: 200, sampleTotal: 200, percent: 100 },
+        { processedCount: 0, sampleTotal: 200, percent: 0 },
+        { processedCount: 0, sampleTotal: 0, percent: 0 },
+      ];
+
+      for (const { processedCount, sampleTotal, percent } of cases) {
+        const { container } = mountTodos(1, taskType, {
+          processedCount,
+          sampleTotal,
+        });
+
+        expect(container.textContent).toContain(
+          `已完成 ${processedCount} / ${sampleTotal} · ${percent}%`,
+        );
+        expect(
+          container
+            .querySelector('[role="progressbar"] .ant-progress-bg')
+            ?.getAttribute("style"),
+        ).toContain(`width: ${percent}%`);
+      }
+    },
+  );
+});
 
 describe("WorkbenchTodos pagination", () => {
   it("shows every row and hides the pager when there are 5 todos", () => {
