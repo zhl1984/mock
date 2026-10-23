@@ -5,8 +5,12 @@ import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
 
+// SALT 开启时为空的配置项填入的默认值；已填内容不覆盖。
+const DEFAULT_TARGET_ACCURACY = 90;
+const DEFAULT_MAX_ROUNDS = 5;
+
 // 编辑模式：模型服务开关与配置创建后不可修改，模块整体禁用回显。
-defineProps<{ disabled?: boolean }>();
+const props = defineProps<{ disabled?: boolean }>();
 
 // 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 // 两个开关均为可选能力开关，默认关闭，不设必填校验。
@@ -37,13 +41,44 @@ function handleRoundsChange(value: unknown): void {
   maxRounds.value = typeof value === "number" ? value : undefined;
 }
 
-// 开关行配置：标签、悬浮提示与绑定的开关状态集中维护，模板只做简单渲染。
+/**
+ * SALT 开关联动（仅用户点击触发，编辑回填不走此函数）：
+ * 开启时强制开启模型预标注并锁定；准确度与轮数为空时填入默认值，不覆盖已填内容。
+ * 关闭时不回退预标注（保持开启解锁可编辑），配置项隐藏但保留已填值。
+ */
+function handleSaltSwitchChange(value: boolean | string | number): void {
+  // 临时诊断日志：定位联动失效层级，验证完成后整段删除。
+  console.log("[SALT] 1.进入处理函数, 目标值 =", value);
+  const enabled = toSwitchBoolean(value);
+  saltSelfLearningEnabled.value = enabled;
+  if (!enabled) {
+    console.log("[SALT] 2.关闭动作, 跳过联动");
+    return;
+  }
+  preAnnotationEnabled.value = true;
+  console.log("[SALT] 3.预标注已置 true, 当前值 =", preAnnotationEnabled.value);
+  if (targetAccuracy.value === undefined) {
+    targetAccuracy.value = DEFAULT_TARGET_ACCURACY;
+  }
+  if (maxRounds.value === undefined) {
+    maxRounds.value = DEFAULT_MAX_ROUNDS;
+  }
+  console.log("[SALT] 4.联动完成:", {
+    prelabel: preAnnotationEnabled.value,
+    accuracy: targetAccuracy.value,
+    rounds: maxRounds.value,
+  });
+}
+
+// 开关行配置：标签、悬浮提示、绑定状态与各自的可交互条件集中维护，模板只做简单渲染。
+// 模型预标注在 SALT 开启期间锁定为开启态，其余开关仅受编辑模式禁用控制。
 const switchItems = computed(() => [
   {
     key: "preAnnotation",
     label: t("projectManagement.create.fields.modelPreAnnotation"),
     hint: t("projectManagement.create.modelServiceHints.preAnnotation"),
     value: preAnnotationEnabled.value,
+    disabled: props.disabled || saltSelfLearningEnabled.value,
     update: (value: boolean | string | number) => {
       preAnnotationEnabled.value = toSwitchBoolean(value);
     },
@@ -53,9 +88,8 @@ const switchItems = computed(() => [
     label: t("projectManagement.create.fields.saltSelfLearning"),
     hint: t("projectManagement.create.modelServiceHints.saltSelfLearning"),
     value: saltSelfLearningEnabled.value,
-    update: (value: boolean | string | number) => {
-      saltSelfLearningEnabled.value = toSwitchBoolean(value);
-    },
+    disabled: props.disabled,
+    update: handleSaltSwitchChange,
   },
 ]);
 </script>
@@ -74,16 +108,17 @@ const switchItems = computed(() => [
         </span>
         <a-switch
           :checked="item.value"
-          :disabled="disabled"
+          :disabled="item.disabled"
           @update:checked="item.update"
         />
       </div>
     </div>
     <!-- SALT 开启后展示两个必填配置项：标签在上、控件在下，与开关文案左对齐；
-         必填与范围校验在页面提交流程统一执行。 -->
-    <a-form v-if="saltSelfLearningEnabled" class="mss-config" layout="vertical">
+         容器不再嵌套 a-form，校验由页面级规则按字段 name 行内提示。 -->
+    <div v-if="saltSelfLearningEnabled" class="mss-config">
       <a-form-item
         :label="t('projectManagement.create.fields.targetAccuracy')"
+        name="targetAccuracy"
         required
       >
         <a-input-number
@@ -97,6 +132,7 @@ const switchItems = computed(() => [
       </a-form-item>
       <a-form-item
         :label="t('projectManagement.create.fields.maxRounds')"
+        name="maxRounds"
         required
       >
         <a-input-number
@@ -107,7 +143,7 @@ const switchItems = computed(() => [
           @update:value="handleRoundsChange"
         />
       </a-form-item>
-    </a-form>
+    </div>
   </div>
 </template>
 

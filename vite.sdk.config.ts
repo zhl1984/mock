@@ -6,15 +6,18 @@ import vue from "@vitejs/plugin-vue";
 export default defineConfig({
   plugins: [vue()],
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
+    alias: [
+      {
+        find: "@",
+        replacement: fileURLToPath(new URL("./src", import.meta.url)),
+      },
+    ],
   },
   publicDir: false,
   build: {
     outDir: "dist/sdk",
-    // 保留前一步应用构建产物，SDK 固定文件名仅覆盖自己的输出。
-    emptyOutDir: false,
+    // 仅清理 SDK 子目录，避免旧 hash 文件残留；不影响 dist 中的应用产物。
+    emptyOutDir: true,
     target: "es2020",
     // SDK 用于外部场景调试，保留导出文件中的 console 日志。
     minify: "terser",
@@ -24,16 +27,6 @@ export default defineConfig({
       },
     },
     sourcemap: true,
-    rollupOptions: {
-      treeshake: {
-        // SDK 当前仅使用写入占位函数；未使用的 API 定义模块无需初始化其应用依赖。
-        // 后续显式引用真实请求函数时，其鉴权与 HTTP 依赖仍会正常参与构建。
-        moduleSideEffects: (id) =>
-          !/\/src\/api\/(annotation-task|label)\.ts$/.test(
-            id.replace(/\\/g, "/"),
-          ),
-      },
-    },
     lib: {
       entry: fileURLToPath(
         new URL(

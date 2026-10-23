@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { CaretDownOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance } from "ant-design-vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
@@ -115,6 +116,31 @@ function handlePermissionChange(
     event.target.checked,
   );
 }
+
+// 折叠的一级菜单 id 集合：仅控制子菜单显隐，不影响勾选与提交值；默认全部展开。
+const collapsedGroupIds = ref<number[]>([]);
+
+/** 切换一级菜单子菜单的折叠态（点击行首三角图标触发）。 */
+function handleToggleGroup(groupId: number): void {
+  collapsedGroupIds.value = collapsedGroupIds.value.includes(groupId)
+    ? collapsedGroupIds.value.filter((id) => id !== groupId)
+    : [...collapsedGroupIds.value, groupId];
+}
+
+/** 权限分组展示模型：附加折叠状态、图标修饰类与切换回调，模板仅保留简单绑定。 */
+const permissionGroupViews = computed(() =>
+  permissionGroups.value.map((group) => {
+    const collapsed = collapsedGroupIds.value.includes(group.id);
+    return {
+      id: group.id,
+      menuName: group.menuName,
+      children: group.children,
+      collapsed,
+      caretClass: collapsed ? "re-group-caret--collapsed" : "",
+      toggle: () => handleToggleGroup(group.id),
+    };
+  }),
+);
 
 /** 名称变化后清除服务端或本地重名错误。 */
 function handleNameInput(): void {
@@ -243,18 +269,37 @@ onMounted(() => void loadEditor());
             </p>
             <a-checkbox-group class="re-groups" :value="form.menuIds">
               <div
-                v-for="group in permissionGroups"
+                v-for="group in permissionGroupViews"
                 :key="group.id"
                 class="re-group"
               >
-                <a-checkbox
-                  class="re-group-parent font-base"
-                  :value="group.id"
-                  @change="handlePermissionChange(group.id, $event)"
+                <div class="re-group-header">
+                  <!-- 行首三角折叠开关：展开向下、折叠向右，仅控制子菜单显隐。 -->
+                  <button
+                    v-if="group.children.length"
+                    class="re-group-toggle"
+                    type="button"
+                    :aria-expanded="!group.collapsed"
+                    :aria-label="group.menuName"
+                    @click="group.toggle"
+                  >
+                    <CaretDownOutlined
+                      class="re-group-caret"
+                      :class="group.caretClass"
+                    />
+                  </button>
+                  <a-checkbox
+                    class="re-group-parent font-base"
+                    :value="group.id"
+                    @change="handlePermissionChange(group.id, $event)"
+                  >
+                    {{ group.menuName }}
+                  </a-checkbox>
+                </div>
+                <div
+                  v-if="group.children.length && !group.collapsed"
+                  class="re-group-children"
                 >
-                  {{ group.menuName }}
-                </a-checkbox>
-                <div v-if="group.children.length" class="re-group-children">
                   <a-checkbox
                     v-for="permission in group.children"
                     :key="permission.id"
@@ -383,6 +428,35 @@ onMounted(() => void loadEditor());
 
 .re-group {
   margin-bottom: 12px;
+}
+
+/* 分组行：行首三角折叠开关与分组勾选框同行排列。 */
+.re-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 三角折叠开关：透明无边框按钮，承载点击与无障碍状态。 */
+.re-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dm-text);
+  cursor: pointer;
+}
+
+/* 三角图标：折叠时逆时针旋转 90° 指向右侧，过渡保持平滑。 */
+.re-group-caret {
+  font-size: 12px;
+  transition: transform 0.18s ease;
+}
+
+.re-group-caret--collapsed {
+  transform: rotate(-90deg);
 }
 
 .re-group-children {

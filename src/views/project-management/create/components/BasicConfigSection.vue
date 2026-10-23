@@ -108,7 +108,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <a-form class="basic-config-section" layout="vertical">
+  <!-- 容器不再嵌套 a-form：表单项由页面级 a-form 提供校验上下文（layout 与行内错误提示）。 -->
+  <div class="basic-config-section">
     <!-- 场景类型候选加载失败时不阻断表单其他字段，提供重试入口。 -->
     <a-alert
       v-if="sceneTypeError"
@@ -124,7 +125,11 @@ onBeforeUnmount(() => {
       </template>
     </a-alert>
     <div class="bcs-row">
-      <a-form-item :label="t('projectManagement.create.fields.name')" required>
+      <a-form-item
+        :label="t('projectManagement.create.fields.name')"
+        name="projectName"
+        required
+      >
         <!-- 编辑模式：名称创建后不可修改，禁用回显。 -->
         <a-input
           v-model:value="projectName"
@@ -136,6 +141,7 @@ onBeforeUnmount(() => {
       <!-- 场景类型为必填项；必填校验在页面提交流程统一执行。编辑模式禁用回显。 -->
       <a-form-item
         :label="t('projectManagement.create.fields.sceneType')"
+        name="sceneType"
         required
       >
         <a-select
@@ -154,11 +160,17 @@ onBeforeUnmount(() => {
     <a-form-item
       class="secondary-form-field--double"
       :label="t('projectManagement.create.fields.projectType')"
+      name="annotationTypeId"
       required
     >
       <DmProjectTypeSelector v-model="annotationTypeId" :disabled="isEdit" />
     </a-form-item>
-    <a-form-item :label="t('projectManagement.create.fields.dateRange')">
+    <!-- 起止时间为必填项（标签必填标记）；必填与顺序校验由页面行内规则执行。 -->
+    <a-form-item
+      :label="t('projectManagement.create.fields.dateRange')"
+      name="dateRange"
+      required
+    >
       <!-- 创建模式：范围选择器整行占满。 -->
       <a-range-picker
         v-if="!isEdit"
@@ -193,11 +205,11 @@ onBeforeUnmount(() => {
       <a-textarea
         v-model:value="description"
         size="middle"
-        :rows="3"
+        :rows="1"
         :placeholder="t('projectManagement.create.placeholders.description')"
       />
     </a-form-item>
-  </a-form>
+  </div>
 </template>
 
 <style scoped>
