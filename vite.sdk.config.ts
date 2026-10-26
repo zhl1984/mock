@@ -1,6 +1,5 @@
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
-import vue from "@vitejs/plugin-vue";
 
 type SdkMode = "scenario" | "tracking";
 
@@ -9,7 +8,6 @@ interface SdkBuildDefinition {
   globalName: string;
   filePrefix: string;
   useVue: boolean;
-  trackingHttpAlias: boolean;
 }
 
 /** 各 SDK 仅维护入口和发布差异，通用构建逻辑由下方统一处理。 */
@@ -18,15 +16,11 @@ const sdkDefinitions: Record<SdkMode, SdkBuildDefinition> = {
     entry: "./src/sdk/scenario.ts",
     globalName: "ScenarioSDK",
     filePrefix: "scenario-client",
-    useVue: true,
-    trackingHttpAlias: false,
   },
   tracking: {
     entry: "./src/sdk/tracking.ts",
     globalName: "TrackingSDK",
     filePrefix: "tracking",
-    useVue: false,
-    trackingHttpAlias: true,
   },
 };
 
@@ -36,23 +30,20 @@ export default defineConfig(({ mode }) => {
   const definition = sdkDefinitions[sdkMode];
 
   return {
-    plugins: definition.useVue ? [vue()] : undefined,
     resolve: {
-      alias: definition.trackingHttpAlias
-        ? [
-            {
-              // 精确别名必须先于通用 @ 别名，避免解析到平台 HTTP 模块。
-              find: /^@\/api\/tracking\/http$/,
-              replacement: fileURLToPath(
-                new URL("./src/api/tracking/sdk.ts", import.meta.url),
-              ),
-            },
-            {
-              find: "@",
-              replacement: fileURLToPath(new URL("./src", import.meta.url)),
-            },
-          ]
-        : { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+      alias: [
+        {
+          // 精确别名必须先于通用 @ 别名，避免解析到平台 HTTP 模块。
+          find: /^@\/api\/http$/,
+          replacement: fileURLToPath(
+            new URL("./src/api/http-sdk.ts", import.meta.url),
+          ),
+        },
+        {
+          find: "@",
+          replacement: fileURLToPath(new URL("./src", import.meta.url)),
+        },
+      ],
     },
     publicDir: false,
     build: {

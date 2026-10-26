@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Heartbeat } from "./heartbeat";
-import service from "@/api/tracking/http";
-vi.mock("@/api/tracking/http", () => ({
-  default: { recordEvent: vi.fn(), recordHeartbeat: vi.fn() },
+import * as service from "@/api/tracking";
+vi.mock("@/api/tracking", () => ({
+  recordEvent: vi.fn(),
+  recordHeartbeat: vi.fn(),
 }));
 import type { TrackingEvent } from "./types";
 
