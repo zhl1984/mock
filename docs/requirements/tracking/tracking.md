@@ -36,7 +36,7 @@ config.ts 只定义 recordEvent、recordHeartbeat 两个独立接口及各自协
 - 支持 Beacon 时不调用 HTTP，拒收时也不降级；不支持时仅调用对应 HTTP。
 - 同步异常与 Promise rejection 不逃逸到业务；异常仅输出控制台，不保存或暴露错误状态。
 - 测试覆盖隐藏暂停、恢复、配置组合、初始隐藏、并行活动、重复结束、销毁及实际时间差计时。
-- Tracking 是独立通用功能，不属于跨场景通讯；不得由 ScenarioSDK 导出。独立 SDK 入口 src/sdk/tracking.ts，构建配置 vite.tracking.config.ts，执行 yarn build:sdk，输出 dist/tracking/tracking.js（全局 TrackingSDK）及 tracking.es.js（ES 模块）。统一 yarn build 同时构建该独立产物。
+- Tracking 是独立通用功能，不属于跨场景通讯；不得由 ScenarioSDK 导出。独立 SDK 入口 src/sdk/tracking.ts，统一构建配置 vite.sdk.config.ts，通过 `vite build --config vite.sdk.config.ts --mode tracking` 选择 Tracking，通过 `--mode scenario` 选择 ScenarioSDK。执行 yarn build:sdk 会依次构建两者，输出到 dist/sdk，分别生成 tracking.js/tracking.es.js 与 scenario-client.js/scenario-client.es.js。
 - 无新增依赖；运行格式化、ESLint、类型检查、相关测试和构建。
 
 ## 使用示例
@@ -79,7 +79,7 @@ ActivitySession({ activities, pauseWhenHidden = true }) 是通用生命周期协
 
 ## 手动验证示例
 
-src/utils/tracking/TrackingDemo.html 是独立开发示例，不是业务页面，不加入菜单或路由。先执行 yarn vite build --config vite.tracking.config.ts，再 yarn dev，访问 /src/utils/tracking/TrackingDemo.html；页面打开时自动加载 /dist/tracking/tracking.js，展示 script 接入代码，不提供 SDK 地址输入或加载按钮。示例代码使用 TrackingSDK 全局导出。
+src/utils/tracking/TrackingDemo.html 是独立开发示例，不是业务页面，不加入菜单或路由。先执行 yarn build:sdk，再 yarn dev，访问 /src/utils/tracking/TrackingDemo.html；页面可加载 /sdk/tracking 下部署的 ES 模块或 IIFE 产物，展示两种接入方式。示例代码使用 TrackingSDK 全局导出或 ES 模块导出。
 
 示例包含普通事件类型、key、附带 JSON 和页面地址输入；心跳任务/样本 ID、间隔、开始、暂停、恢复和结束；计时刷新间隔、格式选择、暂停恢复及销毁。操作区展示可复制的对应代码，保留必要错误提示和最终计时读数，不展示操作日志。普通事件在控制台验证，心跳请求通过 Network 验证 action，不模拟后端成功。SDK 加载失败、非法 JSON 和 ID、重复心跳开始均提供提示；页面退出时清理任务。真实接口请求仅在手动开始心跳或明确记录相应事件类型时触发。
 
