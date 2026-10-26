@@ -9,7 +9,6 @@ import { defineConfig, loadEnv } from "vite";
 import { pagePrdBuildPlugin } from "./scripts/page-prd-build";
 import { pagePrdIntegrationPlugin } from "./scripts/page-prd-integration";
 import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
-import { medicalDesignerPlugin } from "./scripts/medical-designer-server.js";
 
 export default defineConfig(({ mode, command, isPreview }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
@@ -36,7 +35,6 @@ export default defineConfig(({ mode, command, isPreview }) => {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
     },
     plugins: [
-      medicalDesignerPlugin(),
       mockFileStoragePlugin(),
       pagePrdBuildPlugin(),
       pagePrdIntegrationPlugin(),
@@ -101,7 +99,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     },
     test: {
       environment: "jsdom",
-      // The vendored React/OHIF workspace owns a separate Jest/Playwright toolchain.
+      // 仅扫描管理端及其构建脚本的测试。
       include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     },
   };

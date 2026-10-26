@@ -314,7 +314,7 @@ describe("project annotation task detail", () => {
   it.each([
     "project-task-annotation-detail",
     "project-management-task-annotation-detail",
-  ])("%s 的医疗任务及样本入口打开医疗设计器", async (routeName) => {
+  ])("%s 的医疗任务及样本入口提示建设中", async (routeName) => {
     routeState.name = routeName;
     routeState.params = {
       projectId: "PJ202610210001",
@@ -336,39 +336,15 @@ describe("project annotation task detail", () => {
     [...container.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.includes("进入工作台"))
       ?.click();
-    expect(routerResolve).toHaveBeenLastCalledWith({
-      name: "ct-designer",
-      query: {
-        projectId: "PJ202610210001",
-        sourceTaskId: "medical-task-3",
-        sourceItemId: "medical-task-3-sample-1",
-        taskId: "53",
-        itemId: "134",
-        StudyInstanceUIDs:
-          "1.3.6.1.4.1.14519.5.2.1.6279.6001.178055839088630125000227320316",
-      },
-    });
+    expect(infoMessage).toHaveBeenLastCalledWith("建设中");
+    expect(infoMessage).toHaveBeenCalledTimes(1);
     container
       .querySelector<HTMLElement>('[aria-label="胸部CT检查 002"]')
       ?.click();
-    expect(routerResolve).toHaveBeenLastCalledWith({
-      name: "ct-designer",
-      query: {
-        projectId: "PJ202610210001",
-        sourceTaskId: "medical-task-3",
-        sourceItemId: "medical-task-3-sample-2",
-        taskId: "53",
-        itemId: "134",
-        StudyInstanceUIDs:
-          "1.3.6.1.4.1.14519.5.2.1.6279.6001.178055839088630125000227320316",
-      },
-    });
-    expect(open).toHaveBeenCalledWith(
-      "/resolved-2d-workbench",
-      "_blank",
-      "noopener,noreferrer",
-    );
-    expect(infoMessage).not.toHaveBeenCalled();
+    expect(infoMessage).toHaveBeenLastCalledWith("建设中");
+    expect(infoMessage).toHaveBeenCalledTimes(2);
+    expect(routerResolve).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("医疗项目无效任务显示错误而不回填道路任务", async () => {

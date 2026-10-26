@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { prepareMedicalDesigner } from "./medical-designer.mjs";
 
 const previewUrl = "http://127.0.0.1:3000/";
 const localDesignConstraintsUrl = new URL(
@@ -21,8 +20,6 @@ async function printLocalDesignConstraints() {
 }
 
 await printLocalDesignConstraints();
-await prepareMedicalDesigner();
-
 try {
   const response = await fetch(previewUrl, { method: "HEAD" });
 

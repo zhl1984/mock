@@ -4,7 +4,6 @@
     "vite.config.ts",
     "eslint.config.js",
     "scripts/mock-file-storage.ts",
-    "scripts/medical-designer-server.ts",
     "src/api/mock-storage-keys.ts"
   ],
   "compilerOptions": {

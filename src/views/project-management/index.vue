@@ -24,7 +24,6 @@ import {
   deleteProjectDesign,
 } from "@/api/project-design";
 import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
-import { getMedicalWorkbenchQuery } from "@/api/medical-project-task";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -455,15 +454,10 @@ function handleViewProject(record: ProjectListItem) {
   });
 }
 
-/** 医疗项目的“详情”直接打开工作台，其他项目继续进入项目任务列表。 */
+/** 医疗项目入口提示建设中，其他项目继续进入项目任务列表。 */
 function handleProjectTasks(record: ProjectListItem) {
-  // 医疗原型以用户给出的检查作为预览入口，不向接口传原型任务编号。
   if (record.projectCode === MEDICAL_PROJECT_CODE) {
-    const { href } = router.resolve({
-      name: "ct-designer",
-      query: getMedicalWorkbenchQuery(),
-    });
-    window.open(href, "_blank", "noopener,noreferrer");
+    message.info(t("taskManagement.feedback.projectBuilding"));
     return;
   }
   void router.push({

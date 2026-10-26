@@ -168,12 +168,6 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     permissionKey: "designers",
     children: [
       {
-        menuName: "CT设计器",
-        menuType: 2,
-        permissionKey: "ct-designer",
-        children: [],
-      },
-      {
         menuName: "2D图像标注",
         menuType: 2,
         permissionKey: "image-annotation-workbench",

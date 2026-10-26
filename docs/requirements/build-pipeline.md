@@ -7,16 +7,15 @@
 
 ## 命令与产物
 
-- 运行环境为 Node.js 24+、Corepack、根项目 Yarn 4.16.0；医疗子工程沿用锁定的 pnpm 11.5.2。
-- `yarn build`：医疗资源准备 → `build:app` → `build:verify`，任何步骤失败立即停止。
-- `yarn build:medical`：强制安装锁定依赖并重建医疗源码；保留旧 `medical:*` 命令。
-- `yarn build:app`：仅运行 Vite 生产打包，不代表已准备或验证医疗资源。
-- `yarn build:verify`：验证 `dist/index.html`、`dist/ct-designer/index.html`、医疗 `app-config.js` 非空，且 `dist/assets/` 包含 JS。
+- 运行环境为 Node.js 24+、Corepack 和根项目 Yarn 4.16.0。
+- `yarn build`：执行 `build:app` → `build:verify`，任何步骤失败立即停止。
+- `yarn build:app`：运行 Vite 生产打包。
+- `yarn build:verify`：验证 `dist/index.html` 非空且 `dist/assets/` 包含 JS。
 - `yarn check`：格式、ESLint、类型检查；`yarn type-check` 使用 `vue-tsc -b --noEmit` 检查项目引用。
 
 ## 执行与状态规则
 
-- 构建复用原有医疗源码指纹缓存，首次构建依赖网络安装医疗依赖；强制医疗构建可验证真实编译链。
+- 构建只处理管理端资源，不再安装或编译独立医疗工程。
 - 打包和质量检查分别返回真实退出码。按用户本轮选择，存量类型错误不纳入 `build`，但保留为独立质量门禁。
 - GitLab MR 的 `mr-build` 与 `mr-validate` 同阶段独立执行；既有类型检查 Job 不删除、不忽略失败。
 - CI 声明的 Node 镜像统一为 24；若 Runner 使用 Shell executor，则仍需运维将宿主 Node 更新至 24+，`image` 对 Shell executor 不生效。
@@ -25,9 +24,9 @@
 
 ## 部署依赖与验收标准
 
-- Nginx 提供整个 `dist/`，主应用与 `/ct-designer/` 分别使用自己的 HTML 回退。
+- Nginx 提供整个 `dist/`，管理端使用根路径 history 回退。
 - 生产 `/api/` 由 Nginx 反向代理；本地 `VITE_PROXY_URL` 不作为生产配置使用。
-- 在 Node 24 下 `yarn build:medical` 强制构建成功，`yarn build` 返回 0 且产物验证成功。
+- 在 Node 24 下 `yarn build` 返回 0 且产物验证成功。
 - 不以存在旧 `dist/` 或只通过类型检查代替实际生产打包。
 - 本地打包验证不代表已执行远端 GitLab 流水线或 Docker 镜像发布。
 

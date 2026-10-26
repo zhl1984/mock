@@ -36,10 +36,7 @@ import type {
 } from "../types";
 import SampleCard from "../components/SampleCard.vue";
 import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
-import {
-  createMedicalTaskDetail,
-  getMedicalWorkbenchQuery,
-} from "@/api/medical-project-task";
+import { createMedicalTaskDetail } from "@/api/medical-project-task";
 import {
   createPointCloudTaskDetail,
   POINT_CLOUD_PROJECT_CODE,
@@ -441,7 +438,7 @@ function updateSamplePage() {
 
 /** 调用公共工作台入口，定位到当前任务的指定样本。 */
 function openWorkbench(sample?: AnnotationTaskSample) {
-  // 医疗及点云设计任务跳转本工程工具，不经过真实后端 URL 分发。
+  // 医疗入口提示建设中，点云任务跳转本工程工具。
   if (designTask.value) {
     openDesignWorkbench(sample);
     return;
@@ -477,20 +474,20 @@ function openWorkbench(sample?: AnnotationTaskSample) {
   });
 }
 
-/** 医疗原型直接预览已知参考检查，点云继续使用各自任务及样本编号。 */
+/** 医疗入口提示建设中，点云使用当前任务及样本编号。 */
 function openDesignWorkbench(sample?: AnnotationTaskSample) {
   const projectId = String(route.params.projectId ?? "");
-  const isMedicalProject = projectId === MEDICAL_PROJECT_CODE;
+  if (projectId === MEDICAL_PROJECT_CODE) {
+    message.info(t("taskManagement.feedback.projectBuilding"));
+    return;
+  }
   const { href } = router.resolve({
-    name: isMedicalProject ? "ct-designer" : "point-cloud-designer",
-    // 缺少检查 UID 会落到检查列表；医疗参考检查使用其真实任务和样本 ID。
-    query: isMedicalProject
-      ? getMedicalWorkbenchQuery(taskId.value, sample?.id)
-      : {
-          projectId,
-          taskId: taskId.value,
-          itemId: sample?.id,
-        },
+    name: "point-cloud-designer",
+    query: {
+      projectId,
+      taskId: taskId.value,
+      itemId: sample?.id,
+    },
   });
   window.open(href, "_blank", "noopener,noreferrer");
 }
