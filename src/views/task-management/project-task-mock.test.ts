@@ -8,6 +8,7 @@ useMockFileStorage();
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyProjectTaskReviewDecision,
+  getProjectTaskMockDetailName,
   getProjectTaskMockRows,
   getProjectTaskMockDetailName,
 } from "./project-task-mock";
@@ -174,7 +175,7 @@ describe("测试具身智能任务命名", () => {
       })
     ).projectCode;
   }
-  it("按项目名称选择具身任务，其他项目仍使用原任务名称", async () => {
+  it("具身保留业务名称，新建普通项目按项目名命名，历史项目保持不变", async () => {
     const embodiedCode = await createEmbodiedProject();
     expect(
       (await getProjectTaskMockRows(embodiedCode)).map((row) => row.taskName),
@@ -184,7 +185,7 @@ describe("测试具身智能任务命名", () => {
       projectName: "另一个项目",
     });
     expect((await getProjectTaskMockRows(other.projectCode))[0]?.taskName).toBe(
-      "医学影像标注任务",
+      "另一个项目·第1批标注任务",
     );
     expect((await getProjectTaskMockRows(projectCode))[0]?.taskName).toBe(
       "医学影像标注任务",
@@ -232,5 +233,94 @@ describe("测试具身智能任务命名", () => {
     failMockFileWrites();
     await expect(getProjectTaskMockRows(embodiedCode)).rejects.toThrow();
     expect(localStorage.getItem(key)).toBe(original);
+  });
+});
+
+describe("新建项目任务名称关联", () => {
+  it("任务名称来自项目名，六条任务状态和数量保持，详情使用对应行名称", async () => {
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
+      projectName: "测试VLA",
+    });
+    const original = await getProjectTaskMockRows(projectCode);
+    const rows = await getProjectTaskMockRows(project.projectCode);
+    expect(rows.map((row) => row.taskName)).toEqual([
+      "测试VLA·第1批标注任务",
+      "测试VLA·第1批审核任务",
+      "测试VLA·第2批标注任务",
+      "测试VLA·第2批审核任务",
+      "测试VLA·第3批标注任务",
+      "测试VLA·第3批审核任务",
+    ]);
+    expect(rows.map(({ taskName: _taskName, ...row }) => row)).toEqual(
+      original.map(({ taskName: _taskName, ...row }) => row),
+    );
+    for (const row of rows) {
+      expect(
+        await getProjectTaskMockDetailName(
+          project.projectCode,
+          row.id,
+          row.type,
+        ),
+      ).toBe(row.taskName);
+    }
+    expect(
+      await readTestMockRecord(`project-task-mocks:${project.projectCode}`),
+    ).toEqual(rows);
+  });
+
+  it("旧默认名称仅按原任务ID迁移，保留自定义名称、顺序及进度", async () => {
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
+      projectName: "新零售",
+    });
+    const rows = (await getProjectTaskMockRows(projectCode)).reverse();
+    rows[0]!.taskName = "人工指定审核任务";
+    rows[1]!.processedSamples = 7;
+    const key = `project-task-mocks:${project.projectCode}`;
+    await writeTestMockRecord(key, rows);
+    const renamed = await getProjectTaskMockRows(project.projectCode);
+    expect(renamed[0]?.taskName).toBe("人工指定审核任务");
+    expect(renamed[1]?.taskName).toBe("新零售·第3批标注任务");
+    expect(renamed.map(({ taskName: _taskName, ...row }) => row)).toEqual(
+      rows.map(({ taskName: _taskName, ...row }) => row),
+    );
+    expect(
+      await getProjectTaskMockDetailName(
+        project.projectCode,
+        rows[0]!.id,
+        "review",
+      ),
+    ).toBe("人工指定审核任务");
+    expect(await readTestMockRecord(key)).toEqual(renamed);
+  });
+
+  it("非新建项目的详情也与列表同名，未知任务或类型不匹配报错", async () => {
+    const rows = await getProjectTaskMockRows(projectCode);
+    for (const row of rows)
+      expect(
+        await getProjectTaskMockDetailName(projectCode, row.id, row.type),
+      ).toBe(row.taskName);
+    await expect(
+      getProjectTaskMockDetailName(projectCode, "missing", "annotation"),
+    ).rejects.toThrow();
+    await expect(
+      getProjectTaskMockDetailName(projectCode, "project-task-1", "review"),
+    ).rejects.toThrow();
+  });
+
+  it("普通项目空集合不重建，迁移保存失败时保留原记录", async () => {
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
+      projectName: "隔离项目",
+    });
+    const key = `project-task-mocks:${project.projectCode}`;
+    await writeTestMockRecord(key, []);
+    expect(await getProjectTaskMockRows(project.projectCode)).toEqual([]);
+    const original = await getProjectTaskMockRows(projectCode);
+    await writeTestMockRecord(key, original);
+    failMockFileWrites();
+    await expect(getProjectTaskMockRows(project.projectCode)).rejects.toThrow();
+    expect(await readTestMockRecord(key)).toEqual(original);
   });
 });

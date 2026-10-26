@@ -167,7 +167,7 @@ const qualityTableRows = computed(() =>
   })),
 );
 
-/** 为项目任务三级页面提供设计数据，具身项目名称与对应列表记录保持一致。 */
+/** 项目任务详情标题读取对应列表记录，避免通用样例名称覆盖实际任务。 */
 async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
   const projectCode = String(route.params.projectId ?? "PJ202609230001");
   designTask.value = null;

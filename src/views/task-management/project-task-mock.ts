@@ -53,15 +53,6 @@ const embodiedTaskNameKeys: Record<string, string> = {
   "project-task-6": "intentReview",
 };
 
-/** 仅匹配指定的新建演示项目，不把递增项目编号当作业务类型。 */
-async function isEmbodiedDesignProject(projectCode: string): Promise<boolean> {
-  return (
-    projectCode.startsWith("PJLOCAL") &&
-    (await getCreatedProjectDesignDetail(projectCode))?.projectName ===
-      "测试具身智能"
-  );
-}
-
 const defaultRows: ProjectTaskRow[] = [
   {
     id: "project-task-1",
@@ -167,7 +158,7 @@ function isTaskRows(value: unknown): value is ProjectTaskRow[] {
   );
 }
 
-/** 恢复项目独立任务；医疗使用专属样例，旧项目保留既有迁移、进度及空集合。 */
+/** 恢复任务时仅替换新建项目的默认样例名，保留自定义名称与全部业务状态。 */
 export async function getProjectTaskMockRows(
   projectCode: string,
 ): Promise<ProjectTaskRow[]> {
@@ -190,33 +181,33 @@ export async function getProjectTaskMockRows(
     return rows;
   }
   const rows = cloneRows(saved ?? defaultRows);
-  // Rename by stable project/task IDs without touching progress or the workbench binding.
-  if (projectCode === ROAD_2D_PROJECT_CODE) {
-    const renamed = rows.map((row) => {
-      const definition = road2DTaskNames[row.id];
-      return definition && row.taskName === definition.legacy
-        ? {
-            ...row,
-            taskName: i18n.global.t(
-              `taskManagement.projectTasks.designNames.${definition.key}`,
-            ),
-          }
-        : row;
-    });
-    if (renamed.some((row, index) => row.taskName !== rows[index]?.taskName)) {
-      await saveProjectTaskMockRows(projectCode, renamed);
-    }
-    return renamed;
-  }
-  if (!(await isEmbodiedDesignProject(projectCode))) return rows;
+  const project = await getCreatedProjectDesignDetail(projectCode);
+  // 未经新建流程保存的历史项目沿用原样例，不能凭编号猜测项目名称。
+  if (!project) return rows;
+  const embodied = project.projectName === "测试具身智能";
   const renamed = rows.map((row) => {
+    const index = defaultRows.findIndex((item) => item.id === row.id);
+    const original = defaultRows[index];
+    // 普通项目只迁移已知默认名称，未知任务、自定义名称及类型不符的记录保留。
+    if (
+      !original ||
+      original.type !== row.type ||
+      (!embodied && row.taskName !== original.taskName)
+    )
+      return row;
     const nameKey = embodiedTaskNameKeys[row.id];
-    // 未知任务可能是后续业务添加的记录，不替换其名称或补造默认任务。
     return {
       ...row,
-      taskName: nameKey
-        ? i18n.global.t(`taskManagement.projectTasks.designNames.${nameKey}`)
-        : row.taskName,
+      taskName:
+        embodied && nameKey
+          ? i18n.global.t(`taskManagement.projectTasks.designNames.${nameKey}`)
+          : i18n.global.t(
+              `taskManagement.projectTasks.designNames.project${row.type === "review" ? "Review" : "Annotation"}`,
+              {
+                projectName: project.projectName,
+                batch: Math.floor(index / 2) + 1,
+              },
+            ),
     };
   });
   // 旧记录和首次样例写入成功才返回；失败由页面反馈且原快照保持不变。
@@ -229,24 +220,14 @@ export async function getProjectTaskMockRows(
   return renamed;
 }
 
-/** 独立医疗、道路、点云和具身详情使用任务原名，其他项目保留既有演示文案。 */
+/** 列表与两种详情共用任务记录；未知任务或错误详情类型不显示其他任务名称。 */
 export async function getProjectTaskMockDetailName(
   projectCode: string,
   taskId: string,
   type: ProjectTaskType,
 ): Promise<string> {
-  if (
-    projectCode !== POINT_CLOUD_PROJECT_CODE &&
-    projectCode !== ROAD_2D_PROJECT_CODE &&
-    projectCode !== MEDICAL_PROJECT_CODE &&
-    !(await isEmbodiedDesignProject(projectCode))
-  ) {
-    return i18n.global.t(
-      `taskManagement.projectTasks.designNames.legacy${type === "review" ? "Review" : "Annotation"}`,
-    );
-  }
   const task = (await getProjectTaskMockRows(projectCode)).find(
-    (row) => row.id === taskId,
+    (row) => row.id === taskId && row.type === type,
   );
   // 已删除或未知任务进入现有加载错误状态，避免显示其他任务的名称。
   if (!task || task.type !== type)

@@ -21,6 +21,8 @@ export default tseslint.config(
       "**/vite-env.d.ts",
       "auto-imports.d.ts",
       "auto-imports-components.d.ts",
+      // 技能附带的迁入参考源不作为本项目的第二份应用进行检查。
+      "skills/page-prd/assets/integration-source/**",
     ],
   },
   js.configs.recommended,
@@ -38,6 +40,8 @@ export default tseslint.config(
     files: [
       "**/*.config.{js,mjs,cjs,ts}",
       "scripts/**/*.{js,mjs,cjs}",
+      "skills/page-prd/scripts/**/*.mjs",
+      "skills/page-prd/tests/**/*.mjs",
       "eslint.config.js",
       ".prettierrc.cjs",
     ],

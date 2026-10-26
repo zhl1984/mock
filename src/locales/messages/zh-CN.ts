@@ -2240,6 +2240,8 @@ export default {
         sample: "道路点云 {index}.pcd",
       },
       designNames: {
+        projectAnnotation: "{projectName}·第{batch}批标注任务",
+        projectReview: "{projectName}·第{batch}批审核任务",
         road2DAnnotation: "城市道路2D标注任务",
         road2DReview: "城市道路2D审核任务",
         intersection2DAnnotation: "道路路口2D标注任务",
