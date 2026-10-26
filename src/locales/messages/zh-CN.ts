@@ -2298,11 +2298,12 @@ export default {
         annotation: "继续标注",
         quality: "继续审核",
       },
+      paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },
     claimable: {
       title: "可领取任务",
       subtitle: "选择可参与的项目，继续开展工作",
-      empty: "暂无可领取项目",
+      empty: "暂无可领取任务",
       search: "搜索项目名称或项目 ID",
       deadline: "截止日期：{date}",
       progress: "项目整体进度：{percent}%",
@@ -2328,9 +2329,9 @@ export default {
     },
     announcements: {
       pinned: "置顶公告",
-      normal: "公告",
+      system: "系统通知",
+      task: "任务公告",
       viewAll: "全部公告",
-      collapse: "收起",
       label: "公告",
     },
     feedback: {

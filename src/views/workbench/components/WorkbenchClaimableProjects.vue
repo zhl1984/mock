@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { CalendarOutlined, SearchOutlined } from "@ant-design/icons-vue";
-import type {
-  WorkbenchProject,
-  WorkbenchTaskType,
-} from "@/api/workbench";
+import type { WorkbenchProject, WorkbenchTaskType } from "@/api/workbench";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 
 const props = defineProps<{
@@ -13,6 +11,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const router = useRouter();
 
 const CLAIM_TABS = ["all", "annotation", "quality"] as const;
 type ClaimTab = (typeof CLAIM_TABS)[number];
@@ -49,9 +48,15 @@ function handleTabChange(key: string | number) {
   activeTab.value = key;
 }
 
-/** 进入项目尚未接入。保留 projectCode，后续再接项目页。 */
-function handleEnter(_projectCode: string) {
-  return;
+/**
+ * 进入该项目的任务页。
+ * 路径参数使用项目编码 projectCode，与项目列表「任务」入口一致。
+ */
+function handleEnter(projectCode: string) {
+  void router.push({
+    name: "project-task-v2",
+    params: { id: projectCode },
+  });
 }
 
 /** 项目名称和 projectCode 都参与匹配，忽略首尾空格和大小写。 */
@@ -147,9 +152,9 @@ const visibleCards = computed(() => {
         <template #prefix><SearchOutlined /></template>
       </a-input>
     </div>
-    <p v-if="!visibleCards.length" class="wc-empty font-sm">
-      {{ $t("workbench.claimable.empty") }}
-    </p>
+    <div v-if="!visibleCards.length" class="wc-empty">
+      <a-empty :description="$t('workbench.claimable.empty')" />
+    </div>
     <ul v-else class="wc-grid">
       <li v-for="item in visibleCards" :key="item.projectCode" class="wc-card">
         <div class="wc-head">
@@ -223,9 +228,17 @@ const visibleCards = computed(() => {
   margin-bottom: 8px;
 }
 
+/* 无匹配项目时在工具栏下方水平、垂直居中。 */
 .wc-empty {
-  margin: 16px 0 0;
-  color: var(--dm-text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  margin-top: 16px;
+}
+
+.wc-empty :deep(.ant-empty) {
+  margin-inline: 0;
 }
 
 .wc-grid {

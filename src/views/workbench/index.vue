@@ -10,6 +10,7 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons-vue";
 import {
+  collectWorkbenchPages,
   getWorkbenchAnnouncementsApi,
   getWorkbenchOverviewApi,
   getWorkbenchProjectsApi,
@@ -19,6 +20,7 @@ import {
   type WorkbenchProject,
   type WorkbenchTask,
 } from "@/api/workbench";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import WorkbenchAnnouncements from "@/views/workbench/components/WorkbenchAnnouncements.vue";
 import WorkbenchClaimableProjects from "@/views/workbench/components/WorkbenchClaimableProjects.vue";
 import WorkbenchTodos from "@/views/workbench/components/WorkbenchTodos.vue";
@@ -57,16 +59,15 @@ let todoSerial = 0;
 let claimableSerial = 0;
 let active = true;
 
-/** 补上翻译和图标，模板只做绑定。概览未返回前不补 0。 */
+/** 补上翻译和图标。概览还没成功返回时数字用占位符，不把缺数据显示成 0。 */
 const metricItems = computed(() => {
   const current = overview.value;
-  if (!current) return [];
   return OVERVIEW_FIELDS.map((key) => {
     const labelKey = `workbench.overview.metrics.${key}`;
     const translated = t(labelKey);
     return {
       key,
-      value: current[key],
+      value: current ? current[key] : DEFAULT_EMPTY_TEXT,
       icon: METRIC_ICONS[key],
       label: translated === labelKey ? key : translated,
     };
@@ -131,14 +132,19 @@ async function loadAnnouncements() {
 async function loadTodos() {
   const requestId = ++todoSerial;
   try {
-    const result = await getWorkbenchTasksApi();
+    // 待办没有分页器，按最大页大小把各页拼成完整列表后再做页签筛选。
+    const items = await collectWorkbenchPages((pageNo, pageSize) =>
+      getWorkbenchTasksApi({ pageNo, pageSize }),
+    );
     // 页面已离开或已有更新的请求时，保留当前待办。
     if (!active || requestId !== todoSerial) return;
-    todos.value = result.list;
-  } catch {
+    todos.value = items;
+  } catch (reason) {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的待办清掉。
     if (!active || requestId !== todoSerial) return;
     todos.value = [];
+    // 失败和真正没有待办要能区分，页头沿用同一条错误提示。
+    error.value = resolveErrorMessage(reason);
   }
 }
 
@@ -150,18 +156,23 @@ async function loadTodos() {
 async function loadClaimableProjects() {
   const requestId = ++claimableSerial;
   try {
-    const result = await getWorkbenchProjectsApi();
+    // 项目区没有分页器，先取完各页，搜索和页签再在这份全量上筛选。
+    const items = await collectWorkbenchPages((pageNo, pageSize) =>
+      getWorkbenchProjectsApi({ pageNo, pageSize }),
+    );
     // 页面已离开或已有更新的请求时，保留当前项目。
     if (!active || requestId !== claimableSerial) return;
-    claimableProjects.value = result.list;
-  } catch {
+    claimableProjects.value = items;
+  } catch (reason) {
     // 只清空最新一次失败的结果，旧请求不能把刚加载成功的项目清掉。
     if (!active || requestId !== claimableSerial) return;
     claimableProjects.value = [];
+    // 失败和真正没有项目要能区分，页头沿用同一条错误提示。
+    error.value = resolveErrorMessage(reason);
   }
 }
 
-/** 重新读取静态概览、公告、待办和可领取项目。上一次概览尚未结束时不再叠一次请求。 */
+/** 重新请求概览、待办和可领取项目，并重读公告静态数据。上一次概览尚未结束时不再叠一次请求。 */
 function handleRefresh() {
   if (refreshing.value) return;
   void loadOverview(true);
@@ -209,6 +220,7 @@ onScopeDispose(() => {
         <h2 class="font-xl">{{ $t("workbench.overview.title") }}</h2>
         <span class="font-xs">{{ $t("workbench.overview.subtitle") }}</span>
       </div>
+      <!-- 无概览数据时仍展示六项，数字位置已换成占位符。 -->
       <ul class="wb-metrics">
         <li v-for="item in metricItems" :key="item.key" class="wb-metric">
           <span class="wb-metric-icon font-xl" aria-hidden="true">

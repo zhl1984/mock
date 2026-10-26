@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { WorkbenchAnnouncement } from "@/api/workbench";
+import { message } from "ant-design-vue";
+import type {
+  WorkbenchAnnouncement,
+  WorkbenchAnnouncementTag,
+} from "@/api/workbench";
 import { formatDate } from "@/utils/format";
 
 const props = defineProps<{
@@ -24,17 +28,23 @@ interface AnnouncementSlide extends AnnouncementView {
   slideKey: string;
 }
 
-const expanded = ref(false);
 const currentIndex = ref(0);
 const sliding = ref(false);
 let timerId = 0;
 let slideFallbackId = 0;
 
-/** 置顶与普通公告使用不同标签，正文仍取接口原文。 */
-function resolveTag(pinned: boolean): string {
-  return pinned
-    ? t("workbench.announcements.pinned")
-    : t("workbench.announcements.normal");
+/** 公告标签与国际化键一一对应，未配置文案时回退为类型编码。 */
+const ANNOUNCEMENT_TAG_KEYS: Record<WorkbenchAnnouncementTag, string> = {
+  pinned: "workbench.announcements.pinned",
+  system: "workbench.announcements.system",
+  task: "workbench.announcements.task",
+};
+
+/** 按公告类型取标签。正文仍用静态原文，不把标签写进正文。 */
+function resolveTag(tag: WorkbenchAnnouncementTag): string {
+  const key = ANNOUNCEMENT_TAG_KEYS[tag];
+  const translated = t(key);
+  return translated === key ? tag : translated;
 }
 
 /** 发布时间只展示年月日；空值或非法日期回退为占位符。 */
@@ -42,11 +52,11 @@ function resolvePublishedAtDisplay(publishedAt: string): string {
   return formatDate(publishedAt);
 }
 
-/** 补齐标签和发布日期，收起轮播与展开列表共用。 */
+/** 补齐标签和发布日期，轮播只使用这一份展示数据。 */
 function toAnnouncementView(item: WorkbenchAnnouncement): AnnouncementView {
   return {
     ...item,
-    tag: resolveTag(item.pinned),
+    tag: resolveTag(item.tag),
     publishedAtDisplay: resolvePublishedAtDisplay(item.publishedAt),
   };
 }
@@ -65,11 +75,6 @@ const slideItems = computed<AnnouncementSlide[]>(() => {
     slideKey: index === 0 ? "current" : "next",
   }));
 });
-
-/** 展开列表沿用同一套标签和发布日期。 */
-const listItems = computed(() =>
-  props.items.map((item) => toAnnouncementView(item)),
-);
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -104,7 +109,7 @@ function commitSlide() {
 
 /** 切到下一条。减少动态效果时直接换文案；正在滚动时本轮跳过。 */
 function playNext() {
-  if (expanded.value || document.hidden || props.items.length < 2) return;
+  if (document.hidden || props.items.length < 2) return;
   if (prefersReducedMotion()) {
     currentIndex.value = (currentIndex.value + 1) % props.items.length;
     return;
@@ -122,30 +127,21 @@ function handleSlideEnd(event: TransitionEvent) {
   commitSlide();
 }
 
-/** 展开后停住轮播，当前下标留给收起时继续使用。 */
-function handleExpand() {
-  expanded.value = true;
-  sliding.value = false;
-  clearSlideFallback();
-  stopTimer();
+/** 全部公告暂未开放。提示与顶栏消息中心相同，不展开列表，也不打断轮播。 */
+function handleViewAll() {
+  message.info(t("header.user.comingSoon"));
 }
 
-/** 回到单条展示，从离开时的那一条重新计 8 秒。 */
-function handleCollapse() {
-  expanded.value = false;
-  startTimer();
-}
-
-/** 展开或不足两条时不轮播。重复调用会先清掉旧计时器。 */
+/** 不足两条时不轮播。重复调用会先清掉旧计时器。 */
 function startTimer() {
   stopTimer();
-  if (expanded.value || props.items.length < 2) return;
+  if (props.items.length < 2) return;
   timerId = window.setInterval(playNext, SWITCH_INTERVAL_MS);
 }
 
 // 条数变化时把下标收回范围内，并按最新状态决定是否继续轮播。
 watch(
-  [() => props.items.length, expanded],
+  () => props.items.length,
   () => {
     if (currentIndex.value >= props.items.length) currentIndex.value = 0;
     startTimer();
@@ -165,7 +161,7 @@ onScopeDispose(() => {
     class="workbench-announcements"
     :aria-label="$t('workbench.announcements.label')"
   >
-    <div v-if="!expanded" class="wa-row">
+    <div class="wa-row">
       <div class="wa-viewport">
         <div
           class="wa-track"
@@ -181,34 +177,8 @@ onScopeDispose(() => {
           </p>
         </div>
       </div>
-      <button
-        type="button"
-        class="wa-action font-base"
-        :aria-expanded="false"
-        @click="handleExpand"
-      >
+      <button type="button" class="wa-action font-base" @click="handleViewAll">
         {{ $t("workbench.announcements.viewAll") }}
-      </button>
-    </div>
-    <div v-else class="wa-expanded">
-      <ul class="wa-list">
-        <li v-for="item in listItems" :key="item.id" class="wa-item">
-          <span class="wa-tag font-xs">{{ item.tag }}</span>
-          <span class="wa-text wa-text--wrap font-base">{{
-            item.content
-          }}</span>
-          <time class="wa-time font-base" :datetime="item.publishedAt">{{
-            item.publishedAtDisplay
-          }}</time>
-        </li>
-      </ul>
-      <button
-        type="button"
-        class="wa-action wa-action--overlay font-base"
-        :aria-expanded="true"
-        @click="handleCollapse"
-      >
-        {{ $t("workbench.announcements.collapse") }}
       </button>
     </div>
   </section>
@@ -244,8 +214,7 @@ onScopeDispose(() => {
   transition: transform 0.4s ease;
 }
 
-.wa-line,
-.wa-item {
+.wa-line {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -281,11 +250,6 @@ onScopeDispose(() => {
   white-space: nowrap;
 }
 
-.wa-text--wrap {
-  white-space: normal;
-  line-height: 22px;
-}
-
 .wa-action {
   flex: 0 0 auto;
   padding: 0;
@@ -298,27 +262,6 @@ onScopeDispose(() => {
 
 .wa-action:hover {
   color: var(--dm-primary-hover);
-}
-
-.wa-list {
-  max-height: 200px;
-  margin: 0;
-  padding: 8px 96px 8px 16px;
-  overflow: auto;
-  list-style: none;
-}
-
-.wa-item {
-  align-items: flex-start;
-  height: auto;
-  min-height: 36px;
-  padding: 6px 0;
-}
-
-.wa-action--overlay {
-  position: absolute;
-  top: 14px;
-  right: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
