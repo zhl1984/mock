@@ -17,6 +17,8 @@ workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
+    # web(UI Run pipeline)/API 手动触发永远放行（候选部署依赖它；用户显式操作视为明确意图）。
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
