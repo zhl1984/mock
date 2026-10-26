@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiMocks = vi.hoisted(() => ({
   getDatasetListApi: vi.fn(),
@@ -28,11 +28,53 @@ beforeEach(() => {
   sessionStorage.setItem("local-design-admin-session", "1");
   vi.stubEnv("DEV", true);
   Object.values(apiMocks).forEach((mock) => mock.mockReset());
+  apiMocks.getDatasetListApi.mockResolvedValue({
+    code: "0",
+    data: {
+      list: [{ id: 17, name: "平台数据集", status: "SUCCESS" }],
+      hasRunningImport: false,
+    },
+  });
+  apiMocks.getQualityPlanListApi.mockResolvedValue({
+    list: [{ id: 23, name: "平台二审方案", levelCount: 2 }],
+  });
   setActivePinia(createPinia());
 });
 
+afterEach(() => {
+  sessionStorage.clear();
+  vi.unstubAllEnvs();
+});
+
 describe("project create local design data", () => {
-  it("本地设计会话初始化新建项目依赖数据时不请求后端", async () => {
+  it("平台列表为空时不补造本地数据集和默认质检方案", async () => {
+    apiMocks.getDatasetListApi.mockResolvedValue({
+      code: "0",
+      data: { list: [], hasRunningImport: false },
+    });
+    apiMocks.getQualityPlanListApi.mockResolvedValue({ list: [] });
+    const dataset = useDatasetStore();
+    const plans = useQualityPlanStore();
+    await Promise.all([dataset.initialize(), plans.initialize()]);
+    expect(dataset.datasets).toEqual([]);
+    expect(plans.qualityPlans).toEqual([]);
+  });
+
+  it("平台请求失败保留错误供调用方反馈，不回退独立兜底", async () => {
+    apiMocks.getDatasetListApi.mockRejectedValue(new Error("数据集查询失败"));
+    apiMocks.getQualityPlanListApi.mockRejectedValue(
+      new Error("质检方案查询失败"),
+    );
+    const dataset = useDatasetStore();
+    const plans = useQualityPlanStore();
+    await expect(dataset.initialize()).rejects.toThrow("数据集查询失败");
+    await expect(plans.initialize()).rejects.toThrow("质检方案查询失败");
+    expect(dataset.datasets).toEqual([]);
+    expect(plans.qualityPlans).toEqual([]);
+    expect(dataset.status).toBe("uninitialized");
+    expect(plans.status).toBe("uninitialized");
+  });
+  it("本地设计会话的数据集与质检方案也使用平台列表数据", async () => {
     const memberStore = useMemberStore();
     const datasetStore = useDatasetStore();
     const qualityPlanStore = useQualityPlanStore();
@@ -45,10 +87,17 @@ describe("project create local design data", () => {
 
     expect(apiMocks.getMemberListApi).not.toHaveBeenCalled();
     expect(apiMocks.getWorkGroupListApi).not.toHaveBeenCalled();
-    expect(apiMocks.getDatasetListApi).not.toHaveBeenCalled();
-    expect(apiMocks.getQualityPlanListApi).not.toHaveBeenCalled();
+    expect(apiMocks.getDatasetListApi).toHaveBeenCalledTimes(1);
+    expect(apiMocks.getQualityPlanListApi).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 10000,
+    });
     expect(memberStore.tree.length).toBeGreaterThan(0);
-    expect(datasetStore.datasets.length).toBeGreaterThan(0);
-    expect(qualityPlanStore.qualityPlans.length).toBeGreaterThan(0);
+    expect(datasetStore.datasets).toEqual([
+      { id: 17, name: "平台数据集", status: "SUCCESS" },
+    ]);
+    expect(qualityPlanStore.qualityPlans).toEqual([
+      { id: 23, name: "平台二审方案", levelCount: 2 },
+    ]);
   });
 });

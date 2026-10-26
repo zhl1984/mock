@@ -33,6 +33,15 @@ watch(
   { deep: true },
 );
 
+// SALT 的学习循环必须依赖预标注；回填或切换开关时保持同一依赖关系。
+watch(
+  () => [form.iterationEnabled, form.preAnnotationEnabled],
+  ([enabled]) => {
+    if (enabled) form.preAnnotationEnabled = true;
+  },
+  { immediate: true, flush: "sync" },
+);
+
 const rules: Record<string, Rule[]> = {
   targetAccuracy: [
     {
@@ -53,10 +62,12 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
+/** 自主学习开启时校验目标与轮数，预标注依赖由开关联动保证。 */
 async function validate(): Promise<void> {
   if (form.iterationEnabled) await formRef.value?.validate();
 }
 
+/** 返回已经规范化的模型服务配置，嵌套参数使用副本。 */
 function getForm(): ProjectIterationForm {
   return { ...form, iterationConfig: { ...form.iterationConfig } };
 }
@@ -93,6 +104,8 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
                 mode !== 'view' || snapshot?.preAnnotationEnabled !== undefined
               "
               v-model:checked="form.preAnnotationEnabled"
+              :aria-label="t('projectManagement.createPage.preAnnotation')"
+              :disabled="mode === 'view' || form.iterationEnabled"
             />
             <span v-else>{{
               t("projectManagement.modal.scene.detailEmpty")

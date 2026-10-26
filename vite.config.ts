@@ -1,26 +1,45 @@
 import { fileURLToPath, URL } from "node:url";
+import { randomUUID } from "node:crypto";
 
 import legacy from "@vitejs/plugin-legacy";
 import vue from "@vitejs/plugin-vue";
 import Components from "unplugin-vue-components/vite";
 import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig, loadEnv } from "vite";
+import { pagePrdBuildPlugin } from "./scripts/page-prd-build";
+import { pagePrdIntegrationPlugin } from "./scripts/page-prd-integration";
 import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
 import { medicalDesignerPlugin } from "./scripts/medical-designer-server.js";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command, isPreview }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
   // 设置第三个参数为 '' 来加载所有环境变量，而不管是否有
   // `VITE_` 前缀。
   const env = loadEnv(mode, process.cwd(), "");
   const assetVersion = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const developmentServer = command === "serve" && !isPreview;
   return {
+    // 每次开发启动更换优化配置哈希，旧浏览器入口不再复用同一依赖 URL。
+    ...(developmentServer
+      ? {
+          optimizeDeps: {
+            esbuildOptions: {
+              define: {
+                __DEV_DEPENDENCY_CACHE_GENERATION__:
+                  JSON.stringify(randomUUID()),
+              },
+            },
+          },
+        }
+      : {}),
     define: {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
     },
     plugins: [
       medicalDesignerPlugin(),
       mockFileStoragePlugin(),
+      pagePrdBuildPlugin(),
+      pagePrdIntegrationPlugin(),
       vue(),
       Components({
         dts: "src/types/components.d.ts",
@@ -54,6 +73,10 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 2000,
     },
     server: {
+      // Vite 默认长期缓存预构建依赖；开发资源需重新请求，避免引用已替换的 chunk。
+      ...(developmentServer
+        ? { headers: { "Cache-Control": "no-store" } }
+        : {}),
       open: true,
       host: true,
       port: 3000,

@@ -258,3 +258,13 @@ src/
 - [x] 初始化项目
 - [x] 建立基础工程配置
 - [ ] 开发业务模块
+
+## 页面旁 PRD
+
+PRD现在直接挂载在原业务页面，继续访问 `/login`、`/admin/login`、`/project-management`、`/project-management/create`、`/executive-dashboard`。无需更换测试环境地址或使用4311端口；Vue路由、登录鉴权和跳转保持原实现。默认收起只显示透明入口，打开文档不会重建业务页面。
+
+独立Markdown维护在 `designs/prd-review-v1/documents/`，页面绑定及旧修订在同目录的 `manifest.json`。本地开发由现有Vite服务保存文件，带版本校验；构建将只读正文、图表引擎和图片输出到 `dist/__page-prd/`，测试环境不调用本地保存或mock接口，文档资源使用部署BASE_URL。
+
+当前共绑定45页：登录、数据总览、项目管理完整10页（包含具身智能标注工作台）、任务管理5页、标签模版/质检方案/模型管理各4页，以及数据集、成员、分组、角色、商户的列表和既有表单/详情页；动态参数地址只在文档绑定层匹配，不注册或更改Vue业务路由。旧PRD第五章第2–6节与现页的业务差异见 `docs/requirements/page-prd-legacy-alignment.md`；v0.8任务管理来源与差异见 `docs/requirements/task-management-page-prd.md`；标签模版、质检方案及模型管理见 `docs/requirements/configuration-model-page-prd.md`。
+
+旧 `prototypes/数清标注平台/index.html` 保留为历史说明入口；4311独立预览只用于调试。当前按正式功能PRD维护，本次更新不新增修订，已有历史保留。评论共享后端尚未接入，界面中的评论明确为演示。

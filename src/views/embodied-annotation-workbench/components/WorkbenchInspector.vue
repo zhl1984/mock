@@ -6,7 +6,6 @@ import {
   DeleteOutlined,
   LeftOutlined,
   PlusOutlined,
-  ReloadOutlined,
 } from "@ant-design/icons-vue";
 import type {
   ActionSegment,
@@ -213,13 +212,6 @@ const timeMax = computed(() =>
   frameMode.value
     ? lastFrameIndex(props.episode.durationMs, props.episode.fps)
     : props.episode.durationMs / 1000,
-);
-const durationCaption = computed(() =>
-  t(`${prefix}.duration`, {
-    seconds: (
-      (props.action ? props.action.endMs - props.action.startMs : 0) / 1000
-    ).toFixed(3),
-  }),
 );
 const mainFields = computed(() => [
   { key: "label" as const, options: options(actionLabelOptions) },
@@ -475,13 +467,6 @@ function handleConfirm(): void {
 function handleRemove(): void {
   if (!props.locked && props.action) emit("remove");
 }
-/**
- * Preview looping does not mutate annotations.
- * Preview remains available after submission because it does not write draft data.
- */
-function handleLoop(): void {
-  if (props.action) emit("loop");
-}
 </script>
 
 <template>
@@ -523,10 +508,7 @@ function handleLoop(): void {
         />
         <a-form layout="vertical" class="wi-form">
           <template v-if="view === 'segment' && action">
-            <p class="wi-muted m-0 m-b-20">
-              {{ t(`${prefix}.segmentCaption`) }}
-            </p>
-            <section class="wi-section m-b-20 pd-b-20">
+            <section class="m-b-8">
               <div class="flex-between gap-8 m-b-16">
                 <h3 class="font-md m-0">{{ t(`${prefix}.range`) }}</h3>
                 <a-tooltip :title="t(`${prefix}.boundaryHelp`)"
@@ -567,20 +549,10 @@ function handleLoop(): void {
                   </div>
                 </a-form-item>
               </div>
-              <div class="flex-between flex-wrap gap-6 wi-muted font-xs">
-                <span>{{ durationCaption }}</span
-                ><a-button type="link" size="small" @click="handleLoop"
-                  ><template #icon><ReloadOutlined /></template
-                  >{{ t(`${prefix}.loop`) }}</a-button
-                >
-              </div>
             </section>
             <section class="wi-section m-b-20 pd-b-20">
               <div class="flex-between gap-8 m-b-16">
                 <h3 class="font-md m-0">{{ t(`${prefix}.content`) }}</h3>
-                <span class="wi-muted font-xs">{{
-                  t(`${prefix}.segmentProperties`)
-                }}</span>
               </div>
               <a-form-item
                 v-for="field in mainFields"

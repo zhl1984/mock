@@ -198,3 +198,35 @@ it("片段内对象入口读取任务模板，保存后保留对象模板标识"
   };
   expect(saved.episode.targets[0]?.labelId).toBe("retail-product");
 });
+
+it("侧栏快捷移除只影响当前片段，共享对象仍可在其他片段查看并能撤销恢复", async () => {
+  const { container } = await mountPage();
+  const sidebar = container.querySelector<HTMLElement>(".workbench-sidebar")!;
+  const removeButtons = () =>
+    [...sidebar.querySelectorAll<HTMLButtonElement>("button")].filter(
+      (button) =>
+        button.getAttribute("aria-label")?.startsWith("从当前片段移除 "),
+    );
+  const first = sidebar.querySelector<HTMLButtonElement>(
+    'button[aria-label^="A01 "]',
+  )!;
+  const second = sidebar.querySelector<HTMLButtonElement>(
+    'button[aria-label^="A02 "]',
+  )!;
+  expect(removeButtons()).toHaveLength(1);
+  removeButtons()[0]!.click();
+  await nextTick();
+  expect(removeButtons()).toHaveLength(0);
+  expect(sidebar.textContent).toContain("暂无关联对象");
+  expect(
+    container.querySelector('textarea[aria-label="动作描述"]'),
+  ).not.toBeNull();
+  second.click();
+  await nextTick();
+  expect(removeButtons()).toHaveLength(1);
+  click(container, "撤销");
+  await nextTick();
+  first.click();
+  await nextTick();
+  expect(removeButtons()).toHaveLength(1);
+});

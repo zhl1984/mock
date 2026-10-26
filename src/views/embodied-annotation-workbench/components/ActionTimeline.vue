@@ -9,6 +9,10 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import {
+  ClockCircleOutlined,
+  TableOutlined,
+  VerticalRightOutlined,
+  VerticalLeftOutlined,
   LeftOutlined,
   MinusOutlined,
   PlusOutlined,
@@ -296,7 +300,7 @@ function handleBoundary(field: "startMs" | "endMs") {
 }
 /**
  * 只请求创建下一片段；ID、结束后 1ms 和冲突检查由草稿模型负责。
- * 锁定后保留浏览与缩放，但不能从底部入口创建标注。
+ * 锁定后保留浏览与缩放，但不能从工具栏入口创建标注。
  */
 function handleAdd() {
   if (!props.locked) emit("add");
@@ -470,62 +474,125 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="action-timeline pd-x-12">
-    <div class="at-heading flex-between flex-wrap gap-8 pd-y-8">
-      <div>
+    <div class="at-heading items-center flex-wrap gap-8 pd-y-8">
+      <div class="at-title items-center gap-12">
         <strong class="font-md">{{ t(`${key}title`) }}</strong>
-        <div class="at-hint font-xs">{{ positionCaption }}</div>
+        <span class="at-hint font-xs">{{ positionCaption }}</span>
+        <a-button
+          type="text"
+          :disabled="locked"
+          :aria-label="t(`${key}add`)"
+          @click="handleAdd"
+        >
+          <template #icon><PlusOutlined /></template>{{ t(`${key}add`) }}
+        </a-button>
       </div>
-      <div class="items-center flex-wrap gap-6">
+      <span class="at-legend items-center gap-8 font-xs">
+        <i class="at-action-dot" />{{ t(`${key}actions`)
+        }}<i class="at-object-dot" />{{ t(`${key}legend`) }}
+      </span>
+      <div class="at-tools items-center gap-8">
         <div
-          class="items-center gap-4"
+          class="at-tool-group items-center gap-4"
           role="group"
           :aria-label="t(`${key}unit`)"
         >
-          <a-button
-            :type="secondsType"
-            :ghost="!frameMode"
-            :aria-pressed="!frameMode"
-            :aria-label="t(`${key}seconds`)"
-            @click="handleUnit('seconds')"
-            >{{ t(`${key}seconds`) }}</a-button
-          >
-          <a-button
-            :type="framesType"
-            :ghost="frameMode"
-            :aria-pressed="frameMode"
-            :aria-label="t(`${key}frames`)"
-            @click="handleUnit('frames')"
-            >{{ t(`${key}frames`) }}</a-button
-          >
+          <a-tooltip :title="t(`${key}seconds`)">
+            <a-button
+              :type="secondsType"
+              :ghost="!frameMode"
+              :aria-pressed="!frameMode"
+              :aria-label="t(`${key}seconds`)"
+              @click="handleUnit('seconds')"
+            >
+              <template #icon><ClockCircleOutlined /></template>
+            </a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}frames`)">
+            <a-button
+              :type="framesType"
+              :ghost="frameMode"
+              :aria-pressed="frameMode"
+              :aria-label="t(`${key}frames`)"
+              @click="handleUnit('frames')"
+            >
+              <template #icon><TableOutlined /></template>
+            </a-button>
+          </a-tooltip>
         </div>
-        <a-button
-          :aria-label="t(`${key}previousFrame`)"
-          @click="handleFrame(-1)"
-          ><template #icon><StepBackwardOutlined /></template
-          >{{ t(`${key}previousFrame`) }}</a-button
+        <div class="at-tool-group items-center gap-4">
+          <a-tooltip :title="t(`${key}previousFrame`)">
+            <a-button
+              :aria-label="t(`${key}previousFrame`)"
+              @click="handleFrame(-1)"
+              ><template #icon><StepBackwardOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}nextFrame`)">
+            <a-button :aria-label="t(`${key}nextFrame`)" @click="handleFrame(1)"
+              ><template #icon><StepForwardOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}setStart`)">
+            <a-button
+              :disabled="editDisabled"
+              :aria-label="t(`${key}setStart`)"
+              @click="handleBoundary('startMs')"
+              ><template #icon><VerticalRightOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}setEnd`)">
+            <a-button
+              :disabled="editDisabled"
+              :aria-label="t(`${key}setEnd`)"
+              @click="handleBoundary('endMs')"
+              ><template #icon><VerticalLeftOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}split`)">
+            <a-button
+              :disabled="editDisabled"
+              :aria-label="t(`${key}split`)"
+              @click="handleSplit"
+              ><template #icon><ScissorOutlined /></template
+            ></a-button>
+          </a-tooltip>
+        </div>
+        <div
+          class="at-tool-group items-center gap-4"
+          role="group"
+          :aria-label="t(`${key}zoomGroup`)"
         >
-        <a-button :aria-label="t(`${key}nextFrame`)" @click="handleFrame(1)"
-          ><template #icon><StepForwardOutlined /></template
-          >{{ t(`${key}nextFrame`) }}</a-button
-        >
-        <a-button
-          :disabled="editDisabled"
-          :aria-label="t(`${key}setStart`)"
-          @click="handleBoundary('startMs')"
-          >{{ t(`${key}setStart`) }}</a-button
-        >
-        <a-button
-          :disabled="editDisabled"
-          :aria-label="t(`${key}setEnd`)"
-          @click="handleBoundary('endMs')"
-          >{{ t(`${key}setEnd`) }}</a-button
-        >
-        <a-button
-          :disabled="editDisabled"
-          :aria-label="t(`${key}split`)"
-          @click="handleSplit"
-          ><template #icon><ScissorOutlined /></template
-        ></a-button>
+          <a-tooltip :title="t(`${key}panLeft`)">
+            <a-button :aria-label="t(`${key}panLeft`)" @click="handlePan(-1)"
+              ><template #icon><LeftOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}panRight`)">
+            <a-button :aria-label="t(`${key}panRight`)" @click="handlePan(1)"
+              ><template #icon><RightOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}zoomOut`)">
+            <a-button
+              :disabled="zoom <= minimumZoom"
+              :aria-label="t(`${key}zoomOut`)"
+              @click="handleZoom(-1)"
+              ><template #icon><MinusOutlined /></template
+            ></a-button>
+          </a-tooltip>
+          <output class="at-zoom font-xs" aria-live="polite">{{
+            t(`${key}zoomValue`, { value: zoom })
+          }}</output>
+          <a-tooltip :title="t(`${key}zoomIn`)">
+            <a-button
+              :disabled="zoom >= 400"
+              :aria-label="t(`${key}zoomIn`)"
+              @click="handleZoom(1)"
+              ><template #icon><PlusOutlined /></template
+            ></a-button>
+          </a-tooltip>
+        </div>
       </div>
     </div>
     <div
@@ -617,49 +684,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <div class="at-pan-hint font-xs pd-y-4">{{ t(`${key}panHint`) }}</div>
-    <div class="at-footer flex-between flex-wrap gap-8 pd-y-8">
-      <a-button
-        type="text"
-        :disabled="locked"
-        :aria-label="t(`${key}add`)"
-        @click="handleAdd"
-        ><template #icon><PlusOutlined /></template
-        >{{ t(`${key}add`) }}</a-button
-      >
-      <span class="at-legend items-center gap-8 font-xs"
-        ><i class="at-action-dot" />{{ t(`${key}actions`)
-        }}<i class="at-object-dot" />{{ t(`${key}legend`) }}</span
-      >
-      <div
-        class="items-center gap-8"
-        role="group"
-        :aria-label="t(`${key}zoomGroup`)"
-      >
-        <a-button :aria-label="t(`${key}panLeft`)" @click="handlePan(-1)"
-          ><template #icon><LeftOutlined /></template
-        ></a-button>
-        <a-button :aria-label="t(`${key}panRight`)" @click="handlePan(1)"
-          ><template #icon><RightOutlined /></template
-        ></a-button>
-        <span class="font-xs">{{ t(`${key}zoom`) }}</span>
-        <a-button
-          :disabled="zoom <= minimumZoom"
-          :aria-label="t(`${key}zoomOut`)"
-          @click="handleZoom(-1)"
-          ><template #icon><MinusOutlined /></template
-        ></a-button>
-        <output class="at-zoom font-xs" aria-live="polite">{{
-          t(`${key}zoomValue`, { value: zoom })
-        }}</output>
-        <a-button
-          :disabled="zoom >= 400"
-          :aria-label="t(`${key}zoomIn`)"
-          @click="handleZoom(1)"
-          ><template #icon><PlusOutlined /></template
-        ></a-button>
-      </div>
-    </div>
   </section>
 </template>
 
@@ -676,13 +700,36 @@ onBeforeUnmount(() => {
 .at-heading {
   border-bottom: 1px solid var(--dm-border-2);
 }
+/* 标题、当前位置与新建同排；所有视图工具集中在右侧，省去独立底栏。 */
 .at-heading strong {
   font-weight: 600;
 }
+.at-title,
+.at-tools {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.at-tools {
+  margin-left: auto;
+}
+.at-legend {
+  white-space: nowrap;
+}
+.at-tool-group + .at-tool-group {
+  padding-left: 8px;
+  border-left: 1px solid var(--dm-border-2);
+}
+.at-tools :deep(.ant-btn) {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .at-hint,
 .at-ruler,
-.at-footer,
-.at-pan-hint {
+.at-legend {
   color: var(--dm-text-3);
 }
 .at-scroll {
@@ -847,9 +894,6 @@ onBeforeUnmount(() => {
 .at-scroll--panning .at-track {
   cursor: grabbing;
   user-select: none;
-}
-.at-pan-hint {
-  text-align: right;
 }
 .at-action-dot,
 .at-object-dot {
