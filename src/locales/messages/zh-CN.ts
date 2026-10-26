@@ -11,7 +11,7 @@ export default {
   imageAnnotationTimeline,
   imageAnnotationHelp,
   pointCloudDesigner: {
-    tabTitle: "智能数据标注平台",
+    tabTitle: "顺昌4D点云标注设计器",
   },
   imageAnnotationWorkbench: {
     road: {
@@ -51,7 +51,7 @@ export default {
         options: ["干燥", "湿滑", "积雪"],
       },
     },
-    tabTitle: "智能数据标注平台",
+    tabTitle: "顺昌2D图像标注设计器",
     reviewDate: "审核日期",
     reviewInProgress: "审核中",
     deleteComment: "删除批注",
@@ -109,7 +109,7 @@ export default {
     noProjects: "没有找到匹配的项目，换个关键词试试。",
   },
   app: {
-    title: "智能数据标注平台",
+    title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
   },
   pagePrd: {
@@ -124,7 +124,7 @@ export default {
   },
   login: {
     copyright: "© 2026 武汉数本智能科技有限公司",
-    platformName: "高质量数据生产平台",
+    platformName: "顺昌高质量数据生产平台",
     title: "欢迎登录",
     subtitle: "高质量数据驱动模型持续进化",
     adminSubtitle: "管理中台",

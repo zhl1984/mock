@@ -23,14 +23,14 @@ window.config = {
   showHeaderLogo: true,
   showHeaderMenu: true,
   showStudyListSettings: false,
-  productName: '智能数据标注平台',
+  productName: '顺昌医疗标注工作台',
   showPatientInfo: 'disabled',
   whiteLabeling: {
     createLogoComponentFn: React => React.createElement(
       'div',
       { className: 'flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-primary' },
-      // React.createElement('span', { className: 'dm-workbench-mark inline-flex h-7 w-7 items-center justify-center rounded-full border-2' }),
-      React.createElement('span', { className: 'dm-workbench-title' }, '智能数据标注平台')
+      React.createElement('span', { className: 'dm-workbench-mark inline-flex h-7 w-7 items-center justify-center rounded-full border-2' }),
+      React.createElement('span', { className: 'dm-workbench-title' }, '顺昌医疗标注工作台')
     ),
   },
   extensions: [],

@@ -150,7 +150,7 @@ onMounted(() => {
       </div>
     </template>
     <div class="main-asider__logo">
-      <div class="main-asider__logo-mark" :src="logoSrc" />
+      <img class="main-asider__logo-mark" :src="logoSrc" />
       <span class="main-asider__logo-title" :class="{ 'is-hidden': collapsed }">
         <p class="font-bold font-base">{{ $t("app.title") }}</p>
       </span>
