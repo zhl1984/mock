@@ -8,6 +8,7 @@ import {
   rm,
   realpath,
   symlink,
+  readdir,
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -92,10 +93,30 @@ describe("PRD附加资源不替换业务入口", () => {
       expect(manifest.revisions["数据总览"]).toEqual([]);
       expect(
         await readFile(
-          join(root, "dist/__page-prd/vendor/mermaid.esm.min.mjs"),
+          join(root, "dist/__page-prd/vendor/mermaid.esm.min.js"),
           "utf8",
         ),
       ).toContain("export");
+      // 发布产物应在未配置 mjs MIME 的服务器上加载，含图表引擎的传递依赖。
+      const output = join(root, "dist/__page-prd");
+      const files = await readdir(output, { recursive: true });
+      expect(files.filter((file) => file.endsWith(".mjs"))).toEqual([]);
+      const html = await readFile(join(output, "index.html"), "utf8");
+      expect(html).toContain('src="./app.js"');
+      for (const file of files.filter((name) => name.endsWith(".js"))) {
+        const script = await readFile(join(output, file), "utf8");
+        expect(script, file).not.toMatch(/\.mjs["']/);
+        // 检查所有相对模块引用均有对应文件，避免仅改扩展名而断开依赖链。
+        const imports = script.matchAll(
+          /(?:from\s*|import\s*(?:\(\s*)?)["'](\.[^"']+)["']/g,
+        );
+        for (const match of imports) {
+          await expect(
+            readFile(join(output, file, "..", match[1]!)),
+            `${file}: ${match[1]}`,
+          ).resolves.toBeDefined();
+        }
+      }
       await expect(
         readFile(join(root, "dist/__page-prd/server.mjs")),
       ).rejects.toThrow();
