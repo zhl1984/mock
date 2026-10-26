@@ -76,6 +76,6 @@
 
 ### 测试 VLA 工作台入口
 
-- 项目PJLOCAL9009的标注任务点击“进入工作台”，新标签打开同源 `designs/vla-workbench-v2/workbench.html`，携带当前projectId、taskId及首个样本itemId，原任务详情保留。
+- 项目PJLOCAL9009的标注任务点击“进入工作台”，新标签打开同源 `/uitool/vla-annotation?projectId=…&taskId=…&itemId=…`，携带当前projectId、taskId及首个样本itemId，沿用部署base与平台登录及项目/任务管理权限。地址不含designs、中文文件名或.html后缀，原任务详情保留；工作台全屏展示，直接访问或刷新保留该地址和任务参数。
 - 该页为自包含设计示例，图像、点云、场景和交互脚本随HTML进入正式构建，发布后不依赖开发源码目录或独立预览服务；不变更业务路由、登录及其他工作台分发。
 - 工作台顶部检查与提交审核均为32px图标按钮，悬停提示及无障碍名称保留对应功能文案；提交仍使用蓝色主按钮样式。英文文件名、原上下文参数和交互行为保持一致。

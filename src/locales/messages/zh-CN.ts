@@ -6,6 +6,9 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  vlaWorkbench: {
+    title: "驾驶 VLA · 数据标注工作台",
+  },
   scenarioWorkbench,
   embodiedWorkbench,
   imageAnnotationTimeline,

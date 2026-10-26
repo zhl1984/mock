@@ -65,7 +65,7 @@ import {
 } from "@/views/task-management/project-task-mock";
 
 const VLA_DESIGN_PROJECT_CODE = "PJLOCAL9009";
-const VLA_WORKBENCH_PATH = "designs/vla-workbench-v2/workbench.html";
+const VLA_WORKBENCH_PATH = "uitool/vla-annotation";
 
 const { t } = useI18n();
 const route = useRoute();
