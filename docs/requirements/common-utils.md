@@ -15,3 +15,7 @@
 
 - 地址参数按工作台协议生成并进行 URL 编码。
 - 跳转使用新窗口及 `noopener,noreferrer`。
+
+# 活动 ID 生成补充
+
+提供 generateId():string，经 common.ts 与 commonUtils 暴露；纯实现放在 id.ts，供独立 SDK 直接引用，避免带入本文件已有业务依赖。优先 crypto.randomUUID；API 缺失或调用异常时仅回退 Math.random().toString(16).slice(2)，不添加时间戳或序号。降级结果不保证 UUID 格式，不用于安全凭据。降级不保证跨标签页或平台唯一性；测试验证优先级与随机字符串降级。

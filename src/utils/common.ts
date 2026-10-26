@@ -2,6 +2,10 @@ import { getAnnotationTaskOhifStudyInstanceUidApi } from "@/api/annotation-task"
 import { SCENARIO_URL_MAPPING, type SCENARIO_TYPE } from "@/constants/scenario";
 import { i18n } from "@/locales";
 import { message } from "ant-design-vue";
+import { generateId } from "@/utils/id";
+
+// 对应用暴露统一入口；独立 SDK 可直接引用无业务依赖的纯实现。
+export { generateId } from "@/utils/id";
 
 /** 将数组转换为 Map；未指定字段时分别使用索引和整行数据。 */
 export function toMap<T>(list: readonly T[]): Map<number, T>;
@@ -28,6 +32,7 @@ export function toMap<T, K extends keyof T, V extends keyof T>(
 }
 
 export type CommonUtils = {
+  generateId: typeof generateId;
   toMap: typeof toMap;
   getPublicImageUrl: typeof getPublicImageUrl;
   goToScenarioWorkbench: typeof goToScenarioWorkbench;
@@ -131,6 +136,7 @@ export async function goToScenarioWorkbench(
 }
 
 export const commonUtils: CommonUtils = {
+  generateId,
   getPublicImageUrl,
   toMap,
   goToScenarioWorkbench,
