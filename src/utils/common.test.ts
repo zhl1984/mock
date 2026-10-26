@@ -25,17 +25,38 @@ describe("goToScenarioWorkbench", () => {
       "1.2.840.113820.106.2616.120260611113313667",
     );
     await goToScenarioWorkbench("CT_DESIGNER", {
-      taskId: "9001",
-      itemId: "5003",
+      taskId: 9001,
+      itemId: 5003,
+      taskType: "annotation",
+      status: "inProgress",
     });
     expect(getOhifUidMock).toHaveBeenCalledWith("5003");
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).toContain("taskId=9001");
+    expect(openedUrl).not.toContain("qualityTaskId=");
+    expect(openedUrl).not.toContain("mode=");
+    expect(openedUrl).toContain(
+      "StudyInstanceUIDs=1.2.840.113820.106.2616.120260611113313667",
+    );
+    expect(openedUrl).toContain("taskType=ANNOTATION");
     expect(openMock).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "StudyInstanceUIDs=1.2.840.113820.106.2616.120260611113313667",
-      ),
+      openedUrl,
       "_blank",
       "noopener,noreferrer",
     );
+  });
+
+  it("opens completed annotation workbench as readonly", async () => {
+    getOhifUidMock.mockResolvedValueOnce("1.2.3");
+    await goToScenarioWorkbench("CT_DESIGNER", {
+      taskId: 9001,
+      itemId: 5003,
+      taskType: "annotation",
+      status: "completed",
+    });
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).toContain("taskId=9001");
+    expect(openedUrl).toContain("mode=readonly");
   });
 
   it("does not open CT workbench when OHIF query fails", async () => {
@@ -43,6 +64,7 @@ describe("goToScenarioWorkbench", () => {
     await goToScenarioWorkbench("CT_DESIGNER", {
       taskId: "9001",
       itemId: "5003",
+      taskType: "annotation",
     });
     expect(openMock).not.toHaveBeenCalled();
     expect(messageMock.warning).toHaveBeenCalledWith("OHIF 影像标识为空");
@@ -52,13 +74,61 @@ describe("goToScenarioWorkbench", () => {
     await goToScenarioWorkbench("3D_DY", {
       taskId: "9001",
       itemId: "5003",
-      status: "annotating",
+      taskType: "review",
+      status: "inProgress",
     });
     expect(getOhifUidMock).not.toHaveBeenCalled();
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).not.toContain("taskId=");
+    expect(openedUrl).toContain("qualityTaskId=9001");
+    expect(openedUrl).toContain("clipId=5003");
+    expect(openedUrl).toContain("taskType=QUALITY");
+    expect(openedUrl).toContain("mode=qc");
     expect(openMock).toHaveBeenCalledWith(
-      expect.stringContaining("taskId=9001"),
+      openedUrl,
       "_blank",
       "noopener,noreferrer",
     );
+  });
+
+  it("opens completed quality workbench as readonly", async () => {
+    await goToScenarioWorkbench("3D_DY", {
+      taskId: "9001",
+      itemId: "5003",
+      taskType: "review",
+      status: "completed",
+    });
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).toContain("qualityTaskId=9001");
+    expect(openedUrl).toContain("mode=readonly");
+    expect(openedUrl).not.toContain("mode=qc");
+  });
+
+  it("opens pending annotation workbench as readonly", async () => {
+    await goToScenarioWorkbench("3D_DY", {
+      taskId: 9001,
+      itemId: 5003,
+      taskType: "annotation",
+      status: "pending",
+    });
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).toContain("taskId=9001");
+    expect(openedUrl).not.toContain("qualityTaskId=");
+    expect(openedUrl).toContain("mode=readonly");
+    expect(openedUrl).not.toContain("mode=qc");
+  });
+
+  it("opens pending review workbench as readonly", async () => {
+    await goToScenarioWorkbench("3D_DY", {
+      taskId: "9001",
+      itemId: "5003",
+      taskType: "review",
+      status: "pending",
+    });
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).toContain("qualityTaskId=9001");
+    expect(openedUrl).not.toContain("taskId=");
+    expect(openedUrl).toContain("mode=readonly");
+    expect(openedUrl).not.toContain("mode=qc");
   });
 });

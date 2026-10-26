@@ -6,7 +6,17 @@ import type { TaskDetailSample } from "@/api/task";
 
 const props = defineProps<{ sample: TaskDetailSample }>();
 
+const emit = defineEmits<{
+  /** 点击卡片进入该样本对应的工作台。 */
+  open: [sample: TaskDetailSample];
+}>();
+
 const { t } = useI18n();
+
+/** 将点击事件连同样本交给父页面处理工作台跳转。 */
+function handleOpen() {
+  emit("open", props.sample);
+}
 
 // 数量为 0 的标签不展示，避免满屏 0 值标签干扰阅读。
 const showManualTag = computed(() => props.sample.manualCount > 0);
@@ -29,7 +39,7 @@ function handleImageError() {
 </script>
 
 <template>
-  <article class="task-sample-card">
+  <article class="task-sample-card" @click="handleOpen">
     <!-- 后端缩略图未就绪（地址为空）或加载失败时回退占位图标。 -->
     <div class="tsc-preview">
       <img
@@ -67,6 +77,7 @@ function handleImageError() {
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   background: var(--dm-bg-container);
+  cursor: pointer;
 }
 .tsc-preview {
   display: flex;

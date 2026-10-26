@@ -2314,6 +2314,7 @@ export default {
       },
       feedback: {
         actionPending: "该功能待接口接入后开放",
+        workbenchFailed: "工作台地址获取失败，请稍后重试。",
       },
     },
   },

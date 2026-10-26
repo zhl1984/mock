@@ -1,4 +1,5 @@
 import http, { getHttpResponseMessage } from "./http";
+import type { SCENARIO_TYPE } from "@/constants/scenario";
 import { i18n } from "@/locales";
 
 /** 统一响应包装；仅本模块使用的协议结构。 */
@@ -52,6 +53,20 @@ export interface TaskStatistics {
 /** 校验统计数值字段：缺失或非有限数字视为协议异常。 */
 function isInvalidCount(value: unknown): boolean {
   return typeof value !== "number" || !Number.isFinite(value);
+}
+
+/** 工作台跳转只认已约定的设计器编码，避免按任务名称推导场景。 */
+const SCENARIO_DESIGNER_CODES: readonly SCENARIO_TYPE[] = [
+  "3D_DY",
+  "CT_DESIGNER",
+];
+
+/** 判断设计器编码是否为已约定的场景类型。 */
+function isScenarioDesignerCode(value: unknown): value is SCENARIO_TYPE {
+  return (
+    typeof value === "string" &&
+    SCENARIO_DESIGNER_CODES.some((code) => code === value)
+  );
 }
 
 /**
@@ -476,6 +491,8 @@ interface TaskDetailDto {
   taskId: number;
   taskName: string;
   taskType: TaskTypeCode;
+  /** 设计器编码，工作台跳转用；缺失时页面不打开工作台。 */
+  designerCode?: SCENARIO_TYPE | null;
   status: TaskStatusCode;
   projectCode: string;
   assigneeName: string | null;
@@ -534,6 +551,8 @@ export interface TaskDetailInfo {
   name: string;
   /** 作业类型。 */
   type: TaskWorkType;
+  /** 设计器编码；接口未返回时为 null，未约定编码在转换时按协议异常拒绝。 */
+  designerCode: SCENARIO_TYPE | null;
   /** 任务状态。 */
   status: TaskWorkStatus;
   /** 所属项目业务编码。 */
@@ -626,6 +645,8 @@ export async function getTaskDetailApi(
     typeof data.taskName !== "string" ||
     !data.taskName ||
     !(data.taskType in TASK_TYPE_BY_CODE) ||
+    // 缺失时不打开工作台；返回了未约定的编码才按协议异常处理。
+    (data.designerCode != null && !isScenarioDesignerCode(data.designerCode)) ||
     !(data.status in TASK_STATUS_BY_CODE) ||
     typeof data.projectCode !== "string" ||
     (data.assigneeName !== null && typeof data.assigneeName !== "string") ||
@@ -643,6 +664,9 @@ export async function getTaskDetailApi(
     id: String(data.taskId),
     name: data.taskName,
     type: TASK_TYPE_BY_CODE[data.taskType],
+    designerCode: isScenarioDesignerCode(data.designerCode)
+      ? data.designerCode
+      : null,
     status: TASK_STATUS_BY_CODE[data.status],
     projectCode: data.projectCode,
     batchNo: data.batchNo,
