@@ -100,3 +100,8 @@ overrides:
 patchedDependencies:
   '@cornerstonejs/polymorphic-segmentation@5.6.8': patches/@cornerstonejs__polymorphic-segmentation@5.6.8.patch
   '@cornerstonejs/tools@5.6.8': patches/@cornerstonejs__tools@5.6.8.patch
+
+# CI BuildKit 缓存通道：pnpm v11 只认这里的 storeDir（.npmrc 与 env 的 store-dir 均不认），
+# 指向根 Dockerfile --mount=type=cache 挂载的 /pnpm/store，二次构建起 pnpm install 降到秒级。
+storeDir: /pnpm/store
+preferOffline: true
