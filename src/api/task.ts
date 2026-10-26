@@ -411,3 +411,134 @@ export async function claimTaskApi(taskId: number): Promise<TaskClaimResult> {
     qualityTaskId: data.qualityTaskId,
   };
 }
+
+/** 任务详情中单个样本的提交状态。 */
+export type TaskDetailSampleStatus = "submitted" | "unsubmitted";
+
+/** 样本列表标签页筛选口径（待返修/AI标注 为派生口径，非样本字段）。 */
+export type TaskDetailSampleFilter =
+  | "all"
+  | "submitted"
+  | "unsubmitted"
+  | "rework"
+  | "ai";
+
+/** 任务详情样本（前端业务模型）。 */
+export interface TaskDetailSample {
+  /** 样本 ID。 */
+  id: string;
+  /** 样本名称。 */
+  name: string;
+  /** 提交状态。 */
+  status: TaskDetailSampleStatus;
+  /** 人工标注数量。 */
+  manualCount: number;
+  /** AI 标注数量。 */
+  aiCount: number;
+  /** 问题（返修）数量。 */
+  issueCount: number;
+}
+
+/** 任务详情（标注/审核任务通用，前端业务模型）。 */
+export interface TaskDetailInfo {
+  /** 任务 ID。 */
+  id: string;
+  /** 任务名称。 */
+  name: string;
+  /** 作业类型。 */
+  type: TaskWorkType;
+  /** 任务状态。 */
+  status: TaskWorkStatus;
+  /** 所属项目业务编码。 */
+  projectCode: string;
+  /** 批次号；无批次概念的任务为 null。 */
+  batchNo: number | null;
+  /** 负责人姓名；待领取时为 null。 */
+  assigneeName: string | null;
+  /** 样本总数。 */
+  sampleCount: number;
+  /** 开始时间（YYYY-MM-DD）。 */
+  startedAt: string | null;
+  /** 截止时间（YYYY-MM-DD）。 */
+  deadlineAt: string | null;
+  /** 样本列表（当前随详情一次性返回，分页由前端执行）。 */
+  samples: TaskDetailSample[];
+}
+
+/**
+ * 查询任务详情（含样本列表）。
+ * 用途：任务管理/项目管理任务详情页（共享组件 TaskDetailView）。
+ * 参数：taskId 任务 ID。
+ * 返回：TaskDetailInfo 业务模型。
+ * 说明：当前为 v0.8 设计稿 mock（UI 设计分支体验数据，静态模拟设计稿示例任务），
+ * 异步返回以保持与真实接口一致的加载流程；接入真实接口时保持函数签名与返回
+ * 结构不变、仅替换实现，并同步更新 src/components/TaskDetailView/requirements.md。
+ */
+export async function getTaskDetailApi(
+  taskId: string,
+): Promise<TaskDetailInfo> {
+  // 静态数据来自 v0.8 设计稿示例；样本覆盖全部标签页口径（已提交/未提交/待返修/AI标注）。
+  const samples: TaskDetailSample[] = [
+    {
+      id: "10001",
+      name: "样本 001",
+      status: "submitted",
+      manualCount: 1,
+      aiCount: 1,
+      issueCount: 1,
+    },
+    {
+      id: "10002",
+      name: "样本 002",
+      status: "submitted",
+      manualCount: 2,
+      aiCount: 1,
+      issueCount: 0,
+    },
+    {
+      id: "10003",
+      name: "样本 003",
+      status: "submitted",
+      manualCount: 1,
+      aiCount: 0,
+      issueCount: 2,
+    },
+    {
+      id: "10004",
+      name: "样本 004",
+      status: "unsubmitted",
+      manualCount: 0,
+      aiCount: 0,
+      issueCount: 0,
+    },
+    {
+      id: "10005",
+      name: "样本 005",
+      status: "unsubmitted",
+      manualCount: 0,
+      aiCount: 1,
+      issueCount: 0,
+    },
+    {
+      id: "10006",
+      name: "样本 006",
+      status: "submitted",
+      manualCount: 1,
+      aiCount: 0,
+      issueCount: 0,
+    },
+  ];
+  return {
+    id: taskId,
+    name: "测试VLA·第1批标注任务",
+    type: "annotation",
+    status: "inProgress",
+    projectCode: "PJLOCAL9009",
+    batchNo: 1,
+    assigneeName: "标注员A",
+    sampleCount: samples.length,
+    startedAt: "2026-09-23",
+    deadlineAt: "2026-09-30",
+    samples,
+  };
+}
