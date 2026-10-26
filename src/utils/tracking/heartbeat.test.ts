@@ -89,51 +89,55 @@ describe("Heartbeat lifecycle", () => {
     expect(events).toHaveLength(2);
     activity.end();
   });
-  it("pauses while hidden and resumes without counting hidden time", () => {
+  it("ends a segment on pause and starts a new one on resume", () => {
     const { heartbeat, events } = create();
-    const activity = heartbeat.start("working", { id: 1 });
-    advance(400);
-    setHidden(true);
+    const activity = heartbeat.start();
+    heartbeat.pause();
+    heartbeat.pause();
     advance(5000);
-    expect(events).toHaveLength(1);
-    setHidden(false);
+    expect(events.map((event) => event.properties.action)).toEqual([
+      "ENTER",
+      "LEAVE",
+    ]);
+    heartbeat.resume();
+    heartbeat.resume();
     advance(1000);
     activity.end();
-    activity.end();
-    expect(events.map((value) => info(value))).toEqual([
-      { id: 1, action: "ENTER" },
-      { id: 1, action: "TICK" },
-      { id: 1, action: "LEAVE" },
+    expect(events.map((event) => event.properties.action)).toEqual([
+      "ENTER",
+      "LEAVE",
+      "ENTER",
+      "TICK",
+      "LEAVE",
     ]);
-    expect(
-      events.every(
-        (event) =>
-          event.eventType === "heartbeat" && event.eventKey === "working",
-      ),
-    ).toBe(true);
+  });
+  it("does not repeat LEAVE when ending or destroying a paused activity", () => {
+    const { heartbeat, events } = create();
+    const activity = heartbeat.start();
+    heartbeat.pause();
+    activity.end();
+    heartbeat.destroy();
+    heartbeat.resume();
+    advance(5000);
+    expect(events.map((event) => event.properties.action)).toEqual([
+      "ENTER",
+      "LEAVE",
+    ]);
     expect(vi.getTimerCount()).toBe(0);
   });
-
-  it.each([
-    [true, false, 2],
-    [false, true, 1],
-    [false, false, 2],
-  ])(
-    "separates hidden timing %s from sending %s",
-    (pauseWhenHidden, suspendHeartbeatWhenHidden, count) => {
-      const { heartbeat, events } = create({
-        pauseWhenHidden,
-        suspendHeartbeatWhenHidden,
-      });
-      setHidden(true);
-      const activity = heartbeat.start("working");
-      advance(1000);
-      expect(events).toHaveLength(count);
-      activity.end();
-      expect(info(events.at(-1))?.action).toBe("LEAVE");
-    },
-  );
-
+  it("defers a new activity while paused until resume and closes it on destroy", () => {
+    const { heartbeat, events } = create();
+    heartbeat.pause();
+    heartbeat.start();
+    advance(5000);
+    expect(events).toHaveLength(0);
+    heartbeat.resume();
+    heartbeat.destroy();
+    expect(events.map((event) => event.properties.action)).toEqual([
+      "ENTER",
+      "LEAVE",
+    ]);
+  });
   it("handles initially hidden pages and concurrent activities independently", () => {
     setHidden(true);
     const { heartbeat, events } = create();
@@ -157,6 +161,7 @@ describe("Heartbeat lifecycle", () => {
     const { heartbeat, events } = create({
       reportOnStart: false,
       reportOnEnd: false,
+      reportOnDestroy: false,
     });
     const first = heartbeat.start("working");
     advance(1000);

@@ -6,15 +6,15 @@
 
 ## 字段与展示内容
 
-通用事件包含 eventType、eventKey、properties、pagePath。record(eventType, eventKey, properties = {}, pagePath = location.href)，pagePath 默认在每次记录时读取当前窗口完整地址（含 query、hash），可显式覆盖。前端不生成 occurredAt，由后端记录时间。Heartbeat 固定使用 heartbeat 分类，将 activityId、type（start/heartbeat/end）、elapsedMs 直接写入 properties，并覆盖调用方同名参数。Tracking 不解释分类或心跳字段，Tracking 只按 eventType 的接口映射分发。活动 ID 关联同一次计时，累计时长不按心跳次数计算。没有用户界面。
+通用事件包含 eventType、eventKey、properties、pagePath。record(eventType, eventKey, properties = {}, pagePath = location.href)，pagePath 默认在每次记录时读取当前窗口完整地址（含 query、hash），可显式覆盖。前端不生成 occurredAt，由后端记录时间。Heartbeat 固定使用 heartbeat 分类，将 ENTER/TICK/LEAVE 写入 properties.action，并覆盖调用方同名参数；活动 ID 仅内部使用，不上报计时数据。Tracking 不解释分类或心跳字段，Tracking 只按 eventType 的接口映射分发。活动 ID 关联同一次计时，累计时长不按心跳次数计算。没有用户界面。
 
 ## 交互规则
 
 - Tracking.record(eventType, eventKey, properties, pagePath) 返回 void；发送失败输出 console.error，不保存错误状态，不阻塞业务、不重试、不等待业务码。
 - Heartbeat.start(eventKey, properties, pagePath = location.href) 返回具有 id、end() 的活动句柄；end(id) 支持按 ID 结束，同名活动独立计时。周期心跳为内部行为，不对外提供 update。
-- 默认 intervalMs=60000、pauseWhenHidden=true、suspendHeartbeatWhenHidden=true、reportOnStart=true、reportOnEnd=true、reportOnDestroy=false。
+- Heartbeat 默认 intervalMs=60000、reportOnStart=true、reportOnEnd=true、reportOnDestroy=true；pause 发送 LEAVE，resume 发送 ENTER，重复调用幂等；可见性配置仅属于 ActivitySession。
 - 配置在构造时确定；间隔必须是有限正数，且不超过浏览器定时器上限 2147483647。
-- 隐藏时按配置分别暂停计时和周期发送，初始隐藏同样适用；恢复后重新等待一个周期，不补发历史心跳。
+- 隐藏时按配置分别暂停计时和周期发送，初始隐藏同样适用；Heartbeat 暂停会结束当前有效段，恢复会开启新段，不补发历史心跳。
 - 使用 performance.now() 累计时长，事件参数在活动创建时做 JSON 快照。
 - end 幂等；destroy 幂等且移除监听、清理所有活动和计时器。销毁后 start 抛出明确错误。
 
@@ -67,4 +67,20 @@ ActivityTimer 可独立用于界面时间展示，不依赖 Tracking、Vue 或 A
 
 验收覆盖回调耗时校正、长时间阻塞、暂停恢复、无订阅不创建定时器、销毁清理、自定义间隔和格式、超过 24 小时的时长。
 
-Heartbeat 的活动保存开始时的 eventKey、properties 和 pagePath 快照，所有阶段均使用同一归属页面。共享周期调度复用 ActivityTimer 的漂移校正 timeout，各活动独立统计有效时长；无活动或按配置隐藏时暂停调度，结束和销毁时释放计时器。接口路径及 action 转换继续由 API 层独立处理。
+Heartbeat 的活动保存开始时的 eventKey、properties 和 pagePath 快照，所有阶段均使用同一归属页面。Heartbeat 以递归 timeout 独立校正发送漂移，不引用 ActivityTimer 或 document；pause 发送 LEAVE，resume 发送 ENTER 并重新开始周期。ActivitySession 组合 ActivityTimer 和 Heartbeat，并负责页面可见性。接口路径及 action 转换继续由 API 层独立处理。
+
+## 活动会话协调器
+
+ActivitySession({ activities, pauseWhenHidden = true }) 是通用生命周期协调器，不创建 Timer 或 Heartbeat，不代理秒数和展示文本。activities 中的每个对象必须提供同步 start、pause、resume、destroy 方法；初始化完整校验，缺少时抛出包含 activities 索引和方法名的 TypeError，未通过前不调用业务方法。业务参数及结束动作由外部适配器闭包保存。
+
+会话提供 start()、pause()、resume()、destroy()；只能启动一次，销毁幂等。每个对象可设置 pauseWhenHidden 覆盖默认策略。初始隐藏时先 start 再应用暂停策略，页面恢复可见不解除手动暂停。只在暂停状态变化时调用 pause/resume。启动失败清理全部对象；销毁某个对象失败仍继续清理其他对象，并以普通 Error 报告，并在 errors 属性保留全部原始异常。无 document 时不监听可见性。
+
+计时适配器把 start 映射为 timer.resume，展示数据直接读取 timer；心跳适配器在 start 闭包中保存参数和活动句柄，在 destroy 中自行决定是否 activity.end()，再 heartbeat.destroy()。完整组合代码见 TrackingDemo.html 的 Session 区域。
+
+## 手动验证示例
+
+src/utils/tracking/TrackingDemo.html 是独立开发示例，不是业务页面，不加入菜单或路由。先执行 yarn vite build --config vite.tracking.config.ts，再 yarn dev，访问 /src/utils/tracking/TrackingDemo.html；页面打开时自动加载 /dist/tracking/tracking.js，展示 script 接入代码，不提供 SDK 地址输入或加载按钮。示例代码使用 TrackingSDK 全局导出。
+
+示例包含普通事件类型、key、附带 JSON 和页面地址输入；心跳任务/样本 ID、间隔、开始、暂停、恢复和结束；计时刷新间隔、格式选择、暂停恢复及销毁。操作区展示可复制的对应代码，保留必要错误提示和最终计时读数，不展示操作日志。普通事件在控制台验证，心跳请求通过 Network 验证 action，不模拟后端成功。SDK 加载失败、非法 JSON 和 ID、重复心跳开始均提供提示；页面退出时清理任务。真实接口请求仅在手动开始心跳或明确记录相应事件类型时触发。
+
+示例页另提供独立 ActivitySession 区域：配置任务/样本、心跳和展示间隔、自定义格式、两项隐藏策略，支持开始、手动暂停恢复、结束与销毁，展示累计秒数、格式化时间和当前操作状态，以及完整可复制代码。切换浏览器标签页验证隐藏策略，禁止重复开始；结束/销毁后新建会话，页面退出清理资源，不增加操作日志。

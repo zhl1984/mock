@@ -17,7 +17,7 @@ export default defineConfig({
   publicDir: false,
   build: {
     // 独立输出目录，避免清理场景通讯 SDK 的产物。
-    outDir: "dist/tracking",
+    outDir: "dist/sdk",
     // 仅清理本 SDK 输出目录，避免旧版本文件残留。
     emptyOutDir: true,
     // 面向支持现代图形能力的浏览器输出，不额外引入旧浏览器垫片。
