@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "vite";
+import { build, createServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { pagePrdBuildPlugin } from "./page-prd-build";
 
@@ -55,6 +55,28 @@ describe("PRD 与已接入工作台静态交付", () => {
       expect(await readFile(join(root, "dist", workbenchPath), "utf8")).toBe(
         workbench,
       );
+      const server = await createServer({
+        root,
+        base: "/review/",
+        configFile: false,
+        logLevel: "silent",
+        plugins: [pagePrdBuildPlugin()],
+        server: { host: "127.0.0.1", port: 0 },
+      });
+      try {
+        await server.listen();
+        const address = server.httpServer?.address();
+        if (!address || typeof address === "string") {
+          throw new Error("Vite test server has no TCP address");
+        }
+        const response = await fetch(
+          `http://127.0.0.1:${address.port}/review/${workbenchPath}?projectId=PJLOCAL9009`,
+        );
+        expect(response.headers.get("content-type")).toContain("text/html");
+        expect(await response.text()).toBe(workbench);
+      } finally {
+        await server.close();
+      }
       await expect(
         readFile(join(root, "dist/designs/vla-workbench-v2/requirements.md")),
       ).rejects.toThrow();

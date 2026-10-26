@@ -40,6 +40,18 @@ const pointCloudDesignerComponent = () =>
 
 const businessRoutes: RouteRecordRaw[] = [
   {
+    path: "/uitool/vla-annotation",
+    name: "vla-annotation-workbench",
+    component: () => import("@/views/vla-annotation-workbench/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["project-management", "task-management"],
+      requiresAuth: true,
+      titleKey: "vlaWorkbench.title",
+    },
+  },
+  {
     path: "/uitool/embodied-annotation",
     name: "embodied-annotation-workbench",
     component: () => import("@/views/embodied-annotation-workbench/index.vue"),
