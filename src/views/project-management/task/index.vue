@@ -3,10 +3,7 @@ import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ProjectTaskView from "@/components/ProjectTaskView/index.vue";
-import type {
-  TaskWorkItem,
-  TaskWorkStatus,
-} from "@/components/ProjectTaskView/types";
+import type { TaskWorkItem, TaskWorkStatus } from "@/api/task";
 import type {
   AnnotationTask,
   AnnotationTaskStatus,
@@ -25,23 +22,23 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 
-/** 路由中的项目业务编码，作为任务统计接口的查询参数。 */
+/** 路由中的项目业务编码，作为任务统计与任务列表接口的查询参数。 */
 const projectCode = computed(() => String(route.params.id ?? ""));
 
-/** mock 行状态与标注任务状态枚举不一致，按最近似值映射仅满足弹窗入参类型；弹窗内部不读取该字段。 */
+/** 任务行状态与标注任务状态枚举不一致，按最近似值映射仅满足弹窗入参类型；弹窗内部不读取该字段。 */
 const REASSIGN_STATUS_MAP: Record<TaskWorkStatus, AnnotationTaskStatus> = {
   pending: "annotating",
   inProgress: "annotating",
   completed: "completed",
 };
 
-/** 将共享列表的 mock 行转换为重新指派弹窗所需的最小任务模型；列表暂缺处理人信息，annotatorId 占位 0 不会误禁用任何候选。 */
+/** 将任务行转换为重新指派弹窗所需的最小任务模型；待领取行无负责人，兜底 0 不会误禁用任何候选。 */
 function toReassignTask(record: TaskWorkItem): AnnotationTask {
   return {
-    id: record.id,
+    id: String(record.id),
     displayName: record.name,
     status: REASSIGN_STATUS_MAP[record.status],
-    annotatorId: 0,
+    annotatorId: record.assigneeId ?? 0,
     sampleCount: record.sampleCount,
   };
 }
@@ -50,9 +47,12 @@ function toReassignTask(record: TaskWorkItem): AnnotationTask {
 function handleViewTask(record: TaskWorkItem): void {
   void router.push({
     name: "annotation-task-detail",
-    params: { id: record.id },
+    params: { id: String(record.id) },
   });
 }
+
+/** 共享组件实例引用：重新指派成功后调用其 refresh 刷新任务列表。 */
+const taskViewRef = ref<InstanceType<typeof ProjectTaskView>>();
 
 /** 重新指派弹窗开关与当前操作任务；弹窗内部自行加载成员并提交指派。 */
 const reassignOpen = ref(false);
@@ -62,6 +62,11 @@ const reassignTask = ref<AnnotationTask>();
 function handleReassign(record: TaskWorkItem): void {
   reassignTask.value = toReassignTask(record);
   reassignOpen.value = true;
+}
+
+/** 指派成功后刷新任务列表，处理人随最新指派结果回显。 */
+function handleReassigned(): void {
+  taskViewRef.value?.refresh();
 }
 
 /** 页面挂载时设置稳定的二级面包屑，刷新直达也保持一致。 */
@@ -78,7 +83,7 @@ onMounted(() => {
 
 <template>
   <main class="project-task-page">
-    <ProjectTaskView :project-code="projectCode">
+    <ProjectTaskView ref="taskViewRef" :project-code="projectCode">
       <template #actions="{ record }">
         <a-button type="link" size="small" @click="handleViewTask(record)">{{
           t("projectManagement.actions.detail")
@@ -88,11 +93,11 @@ onMounted(() => {
         }}</a-button>
       </template>
     </ProjectTaskView>
-    <!-- 任务列表暂为设计 mock：指派成功仅关闭弹窗，列表接口就绪后在此刷新。 -->
     <ReassignModal
       v-model:open="reassignOpen"
       :project-code="projectCode"
       :task="reassignTask"
+      @assigned="handleReassigned"
     />
   </main>
 </template>

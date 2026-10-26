@@ -1,47 +1,53 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
 import type { EChartsOption } from "echarts";
 import DmCharts from "@/components/Charts/index.vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import type {
+  DmTableColumn,
+  DmFilterOption,
+  DmTableQuery,
+} from "@/components/Table/types";
 import { formatThousands } from "@/utils/format";
-import { getTaskStatisticsApi, type TaskStatistics } from "@/api/task";
-import type { TaskWorkItem, TaskWorkStatus, TaskWorkType } from "./types";
-import { DEFAULT_PROJECT_TASKS } from "./mock";
+import {
+  getTaskListApi,
+  getTaskStatisticsApi,
+  type TaskStatistics,
+  type TaskWorkItem,
+  type TaskWorkStatus,
+  type TaskWorkType,
+} from "@/api/task";
 
 const props = defineProps<{
   /**
-   * 项目业务编码：未传入 overview 时作为统计接口的查询参数；
-   * 与 overview 均未传入时组件展示空态（设计入口数据缺失场景）。
+   * 项目业务编码：任务统计与任务列表均按该编码查询真实接口；
+   * 未传入时组件展示空态（使用方数据缺失场景）。
    */
   projectCode?: string;
   /**
-   * 直传的统计数据（设计 mock 入口使用）：传入后组件跳过统计接口，
-   * 不发请求；真实入口不传，由组件按 projectCode 自行加载。
+   * 是否请求后端计算任务操作权限（checkPermissions=true）：任务管理入口
+   * 传 true，行内 permissions 按当前用户返回；项目管理入口不传，后端
+   * 不返回权限字段（前端按状态兜底）。
    */
-  overview?: TaskStatistics;
-  /**
-   * 任务列表数据（设计用 mock 列表）：不传时使用组件内置默认列表；
-   * 任务列表接口就绪前两个入口共用同一份设计数据，仅操作栏存在差异。
-   */
-  tasks?: TaskWorkItem[];
+  checkPermissions?: boolean;
 }>();
 
 const { t } = useI18n();
 
-// 统计加载与失败状态仅作用于真实接口模式；overview 直传时保持恒定值。
+// 统计加载与失败状态；列表加载独立进行，互不阻断。
 const statisticsLoading = ref(false);
 const statisticsFailed = ref(false);
 const fetchedStatistics = shallowRef<TaskStatistics>();
 let statisticsRequestSeq = 0;
 
-/** 实际渲染的统计数据：直传优先，否则使用接口加载结果。 */
-const statistics = computed(() => props.overview ?? fetchedStatistics.value);
+/** 实际渲染的统计数据。 */
+const statistics = computed(() => fetchedStatistics.value);
 
-// 组件既无直传数据也无查询编码时进入空态（任务管理设计入口数据缺失场景）。
-const showEmpty = computed(() => !props.overview && !props.projectCode);
+// 组件未获得项目编码时进入空态，避免对空编码发起无效请求。
+const showEmpty = computed(() => !props.projectCode);
 
 /** 按项目编码加载统计数据；过期响应（期间切换项目）直接丢弃。 */
 async function loadStatistics(): Promise<void> {
@@ -68,17 +74,51 @@ function handleStatisticsRetry(): void {
   void loadStatistics();
 }
 
-// 切换项目编码时重新加载统计，避免残留上一项目的数据。
-watch(
-  () => props.projectCode,
-  () => {
-    if (!props.overview) void loadStatistics();
-  },
-);
+// 任务列表（真实接口 /task）的服务端分页、搜索与筛选状态。
+const taskLoading = ref(false);
+const taskList = ref<TaskWorkItem[]>([]);
+let taskRequestSeq = 0;
+const taskPagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const keyword = ref("");
+const selectedStatus = ref<TaskWorkStatus>();
+const selectedType = ref<TaskWorkType>();
 
-onMounted(() => {
-  if (!props.overview) void loadStatistics();
-});
+/** 按当前搜索与筛选条件分页加载任务列表；过期响应（期间切换项目）直接丢弃。 */
+async function loadTaskList(): Promise<void> {
+  if (!props.projectCode) return;
+  const requestSeq = ++taskRequestSeq;
+  taskLoading.value = true;
+  try {
+    const result = await getTaskListApi({
+      projectCode: props.projectCode,
+      pageNo: taskPagination.current,
+      pageSize: taskPagination.pageSize,
+      // 权限计算由使用方按入口决定（任务管理开启、项目管理不携带）。
+      ...(props.checkPermissions ? { checkPermissions: true } : {}),
+      // 服务端搜索与筛选；业务枚举由 API 层转换为后端编码。
+      ...(keyword.value.trim() ? { keyword: keyword.value.trim() } : {}),
+      ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
+      ...(selectedType.value ? { taskType: selectedType.value } : {}),
+    });
+    if (requestSeq === taskRequestSeq) {
+      taskList.value = result.list;
+      taskPagination.total = result.total;
+    }
+  } catch (error) {
+    // 失败时清空当前页数据并提示；错误消息优先使用业务层返回。
+    if (requestSeq === taskRequestSeq) {
+      taskList.value = [];
+      taskPagination.total = 0;
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("taskManagement.projectTask.feedback.listFailed"),
+      );
+    }
+  } finally {
+    if (requestSeq === taskRequestSeq) taskLoading.value = false;
+  }
+}
 
 // 任务状态环形图的固定顺序与配色；标签、筛选与图例共用同一组状态定义。
 const statusOrder: TaskWorkStatus[] = ["pending", "inProgress", "completed"];
@@ -218,27 +258,19 @@ const productionChartOption = computed<EChartsOption>(() => ({
   ],
 }));
 
-// 任务列表（设计用 mock 数据）的搜索、筛选与分页状态。
-const keyword = ref("");
-const pagination = reactive({ current: 1, pageSize: 10 });
-const selectedFilters = ref<Record<string, unknown>>({});
-
-/** 实际渲染的任务列表：未传入 tasks 时使用组件内置默认列表。 */
-const taskList = computed(() => props.tasks ?? DEFAULT_PROJECT_TASKS);
-
-/** 类型筛选与表格标签共用统一国际化选项。 */
-const typeFilterOptions = computed(() =>
+/** 类型筛选项（服务端单选）与表格标签共用统一国际化文案。 */
+const typeFilterOptions = computed<DmFilterOption[]>(() =>
   (["annotation", "review"] as TaskWorkType[]).map((value) => ({
     value,
-    text: t(`taskManagement.projectTask.type.${value}`),
+    label: t(`taskManagement.projectTask.type.${value}`),
   })),
 );
 
-/** 状态筛选、标签与图例共用同一组状态定义。 */
-const statusFilterOptions = computed(() =>
+/** 状态筛选项（服务端单选）与标签共用同一组状态定义。 */
+const statusFilterOptions = computed<DmFilterOption[]>(() =>
   statusOrder.map((value) => ({
     value,
-    text: t(`taskManagement.projectTask.status.${value}`),
+    label: t(`taskManagement.projectTask.status.${value}`),
   })),
 );
 
@@ -255,16 +287,22 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "type",
     key: "type",
     width: 140,
-    filters: typeFilterOptions.value,
-    filterMultiple: true,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: typeFilterOptions.value,
+    },
   },
   {
     title: t("taskManagement.projectTask.table.status"),
     dataIndex: "status",
     key: "status",
     width: 140,
-    filters: statusFilterOptions.value,
-    filterMultiple: true,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: statusFilterOptions.value,
+    },
   },
   {
     title: t("taskManagement.projectTask.table.sampleCount"),
@@ -275,12 +313,13 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     customRender: ({ record }) => formatThousands(record.sampleCount, 0),
   },
   {
+    // 列绑定真实字段 processedCount（当前已处理样本数），表头沿用「已提交」文案。
     title: t("taskManagement.projectTask.table.submittedCount"),
-    dataIndex: "submittedCount",
-    key: "submittedCount",
+    dataIndex: "processedCount",
+    key: "processedCount",
     width: 140,
     align: "right",
-    customRender: ({ record }) => formatThousands(record.submittedCount, 0),
+    customRender: ({ record }) => formatThousands(record.processedCount, 0),
   },
   {
     title: t("taskManagement.projectTask.table.actions"),
@@ -291,65 +330,90 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
   },
 ]);
 
-/** 原生菜单按列提供选中值，先过滤完整列表再分页。 */
-const displayedTasks = computed(() => {
-  const normalizedKeyword = keyword.value.trim().toLocaleLowerCase();
-  return taskList.value.filter((task) => {
-    const matchesName = task.name
-      .toLocaleLowerCase()
-      .includes(normalizedKeyword);
-    return (
-      matchesName &&
-      (["type", "status"] as const).every((field) => {
-        const selected = selectedFilters.value[field];
-        // 清空选项表示该列不限制，列内多选取并集、列间取交集。
-        return (
-          !Array.isArray(selected) ||
-          !selected.length ||
-          selected.includes(task[field])
-        );
-      })
-    );
-  });
-});
+/** 读取 dmFilter 单选值：筛选值可能以数组或单值形式回传，统一取首个。 */
+function readFilterValue(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value;
+}
 
-/** 页面承接本地分页，避免原生筛选值进入自定义 dmFilter 协议。 */
-const pagedTasks = computed(() =>
-  displayedTasks.value.slice(
-    (pagination.current - 1) * pagination.pageSize,
-    pagination.current * pagination.pageSize,
-  ),
-);
-const tablePagination = computed(() => ({
-  ...pagination,
-  total: displayedTasks.value.length,
-}));
+/** 将表格筛选值收窄为指定业务枚举；未知值视为未筛选（全部）。 */
+function parseEnumFilter<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): T | undefined {
+  return typeof value === "string" &&
+    (allowed as readonly string[]).includes(value)
+    ? (value as T)
+    : undefined;
+}
 
-/** 搜索条件变化后回到第一页，防止当前页在结果范围之外。 */
+/** 服务端搜索任务名称：回到第一页重新查询（回车或清除时触发）。 */
 function handleSearch(): void {
-  pagination.current = 1;
+  taskPagination.current = 1;
+  void loadTaskList();
 }
 
-/** 原生筛选变化时回到第一页，翻页时保留已选的类型和状态。 */
+const tablePagination = computed(() => ({ ...taskPagination }));
+
+/** 响应表格筛选与分页：类型/状态为服务端单选筛选，条件变化回到第一页重新查询。 */
 function handleFilter(query: DmTableQuery): void {
-  const changed =
-    JSON.stringify(selectedFilters.value) !== JSON.stringify(query.filters);
-  selectedFilters.value = query.filters;
-  pagination.current = changed ? 1 : query.pagination.current;
-  pagination.pageSize = query.pagination.pageSize;
+  const nextType = parseEnumFilter(readFilterValue(query.filters.type), [
+    "annotation",
+    "review",
+  ] as const);
+  const nextStatus = parseEnumFilter(
+    readFilterValue(query.filters.status),
+    statusOrder,
+  );
+  const nextCurrent = query.pagination.current ?? taskPagination.current;
+  const nextPageSize = query.pagination.pageSize ?? taskPagination.pageSize;
+  const filterChanged =
+    nextType !== selectedType.value || nextStatus !== selectedStatus.value;
+  const pageChanged =
+    nextCurrent !== taskPagination.current ||
+    nextPageSize !== taskPagination.pageSize;
+  selectedType.value = nextType;
+  selectedStatus.value = nextStatus;
+  // 筛选条件变化时回到第一页，保证查询结果与条件一致。
+  taskPagination.current = filterChanged ? 1 : nextCurrent;
+  taskPagination.pageSize = nextPageSize;
+  if (filterChanged || pageChanged) void loadTaskList();
 }
+
+/** 供使用方在行操作成功后刷新任务列表（如重新指派完成）。 */
+function refresh(): void {
+  void loadTaskList();
+}
+defineExpose({ refresh });
+
+// 切换项目编码时复位查询状态并重新加载统计与列表，避免残留上一项目数据。
+watch(
+  () => props.projectCode,
+  () => {
+    taskPagination.current = 1;
+    keyword.value = "";
+    selectedStatus.value = undefined;
+    selectedType.value = undefined;
+    void loadStatistics();
+    void loadTaskList();
+  },
+);
+
+onMounted(() => {
+  void loadStatistics();
+  void loadTaskList();
+});
 </script>
 
 <template>
   <main class="project-task-view">
-    <!-- 无数据来源（既无直传统计也无项目编码）时展示空态。 -->
+    <!-- 无项目编码（使用方数据缺失）时展示空态。 -->
     <a-empty
       v-if="showEmpty"
       class="ptv-empty"
       :description="t('taskManagement.projectTask.emptyProject')"
     />
     <template v-else>
-      <!-- 统计区：仅真实接口模式存在加载与失败态；失败提供重试。 -->
+      <!-- 统计区：加载与失败态仅覆盖统计面板；失败提供重试。 -->
       <div v-if="statisticsLoading" class="ptv-state">
         <a-spin />
       </div>
@@ -435,14 +499,15 @@ function handleFilter(query: DmTableQuery): void {
         </article>
       </section>
 
-      <!-- 任务列表：设计用 mock 数据，操作栏内容由使用方通过插槽定制。 -->
+      <!-- 任务列表：真实接口服务端分页，操作栏内容由使用方通过插槽定制。 -->
       <section class="ptv-task-list">
         <DmAppTable
           row-key="id"
           :table-title="t('taskManagement.projectTask.table.title')"
           :columns="columns"
-          :data-source="pagedTasks"
+          :data-source="taskList"
           mode="service"
+          :loading="taskLoading"
           :pagination="tablePagination"
           :scroll="{ x: 960 }"
           @filter="handleFilter"

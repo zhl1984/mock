@@ -2260,6 +2260,7 @@ export default {
       feedback: {
         actionUnavailable: "{name} 暂未接入任务处理页面",
         statisticsFailed: "任务统计加载失败",
+        listFailed: "任务列表加载失败",
       },
     },
   },
