@@ -73,12 +73,17 @@ export function pagePrdIntegrationPlugin(): Plugin {
     },
     async generateBundle() {
       const manifest = await loadManifest();
-      /** 资源白名单中不包含本地server、测试、备份或写入配置。 */
+      /** 仅发布白名单；浏览器模块统一为 js，兼容默认静态服务器 MIME 映射。 */
       const emit = async (name: string, path: string): Promise<void> => {
+        const source = await readFile(path);
+        // 入口和完整依赖链一起改写，包括 Mermaid 延迟加载的内部模块。
+        const browserCode = /\.(html|m?js)$/.test(name);
         this.emitFile({
           type: "asset",
-          fileName: "__page-prd/" + name,
-          source: await readFile(path),
+          fileName: "__page-prd/" + name.replace(/\.mjs$/, ".js"),
+          source: browserCode
+            ? source.toString("utf8").replace(/\.mjs(?=["'])/g, ".js")
+            : source,
         });
       };
       for (const name of assets) await emit(name, join(directory, name));
