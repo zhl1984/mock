@@ -793,9 +793,7 @@ describe("具身智能工作台新标签页入口", () => {
       "noopener,noreferrer",
     );
     const url = new URL(String(open.mock.calls[0]?.[0]), "http://localhost");
-    expect(decodeURIComponent(url.pathname)).toContain(
-      "驾驶 VLA 数据标注工作台.html",
-    );
+    expect(url.pathname).toBe("/designs/vla-workbench-v2/workbench.html");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       projectId: "PJLOCAL9009",
       taskId: "project-task-1",

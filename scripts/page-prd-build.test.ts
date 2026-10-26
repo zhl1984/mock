@@ -21,8 +21,7 @@ describe("PRD 与已接入工作台静态交付", () => {
     try {
       await mkdir(join(root, "prototypes/platform"), { recursive: true });
       await writeFile(join(root, "index.html"), "<h1>Platform</h1>");
-      const workbenchPath =
-        "designs/vla-workbench-v2/驾驶 VLA 数据标注工作台.html";
+      const workbenchPath = "designs/vla-workbench-v2/workbench.html";
       await mkdir(join(root, "designs/vla-workbench-v2"), { recursive: true });
       const workbench =
         '<!doctype html><title>驾驶 VLA · 数据标注工作台</title><script>window.VLA_IMAGE_ASSETS={sample:"data:image/jpeg;base64,example"}</script>';

@@ -31,7 +31,7 @@ export function pagePrdBuildPlugin(): Plugin {
       };
       await collect(directory);
       // VLA交付页已内嵌全部图像、点云与脚本，单独发布可避免落入SPA首页兜底。
-      const workbench = "designs/vla-workbench-v2/驾驶 VLA 数据标注工作台.html";
+      const workbench = "designs/vla-workbench-v2/workbench.html";
       this.emitFile({
         type: "asset",
         fileName: workbench,
