@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import type { AnnotationTask } from "@/views/annotation-task/types";
 import ReassignModal from "./ReassignModal.vue";
-import FormHeader from "@/components/Form/FormHeader.vue";
 
 const { assign, getMembers, warning, error, success } = vi.hoisted(() => ({
   assign: vi.fn(),
@@ -12,9 +11,13 @@ const { assign, getMembers, warning, error, success } = vi.hoisted(() => ({
   error: vi.fn(),
   success: vi.fn(),
 }));
+// 仅替换 message 弹出能力，其余组件保持真实实现以渲染下拉交互。
+vi.mock("ant-design-vue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ant-design-vue")>();
+  return { ...actual, message: { warning, error, success } };
+});
 vi.mock("@/api/annotation-task", () => ({ assignAnnotationTaskApi: assign }));
 vi.mock("@/api/project", () => ({ getProjectMembersApi: getMembers }));
-vi.mock("ant-design-vue", () => ({ message: { warning, error, success } }));
 
 const cleanups: Array<() => void> = [];
 const task: AnnotationTask = {
@@ -35,7 +38,7 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
-/** 模拟原有先挂载再打开的流程，验证单人指派和成功、失败状态。 */
+/** 模拟先挂载再打开的流程，验证下拉选择、提交和成功、失败状态。 */
 async function mountModal() {
   const open = ref(false);
   const currentTask = ref({ ...task });
@@ -57,7 +60,6 @@ async function mountModal() {
       }),
   });
   app.use(i18n);
-  app.component("DmAppFormHeader", FormHeader);
   app.mount(host);
   cleanups.push(() => app.unmount());
   await nextTick();
@@ -73,6 +75,35 @@ function clickText(container: HTMLElement, text: string) {
   );
   expect(button).toBeDefined();
   button?.click();
+}
+
+/** 通过 mousedown 打开处理人下拉，等待下拉门户渲染完成。 */
+async function openDropdown(container: HTMLElement) {
+  container
+    .querySelector<HTMLElement>(".ant-select-selector")
+    ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(
+      document.querySelectorAll(".ant-select-dropdown").length,
+    ).toBeGreaterThan(0),
+  );
+}
+
+/** 读取当前下拉中渲染的选项文案（选项仅在下拉打开后渲染）。 */
+function getOptionTexts(): string[] {
+  return [...document.querySelectorAll(".ant-select-item-option")].map(
+    (option) => option.textContent?.trim() ?? "",
+  );
+}
+
+/** 等待并点击下拉中可见文案对应的选项。 */
+async function selectOption(text: string) {
+  await vi.waitFor(() => expect(getOptionTexts()).toContain(text));
+  const option = [
+    ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+  ].find((element) => element.textContent?.trim() === text);
+  expect(option).toBeDefined();
+  option?.click();
 }
 
 beforeEach(() => {
@@ -126,78 +157,121 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** 点击原生成员树的真实节点。 */
-async function selectMember(container: HTMLElement, name: string) {
-  await vi.waitFor(() =>
-    expect(
-      [...container.querySelectorAll(".ant-tree-node-content-wrapper")].some(
-        (element) => element.textContent?.trim() === name,
-      ),
-    ).toBe(true),
-  );
-  const node = [
-    ...container.querySelectorAll<HTMLElement>(
-      ".ant-tree-node-content-wrapper",
-    ),
-  ].find((element) => element.textContent?.trim() === name);
-  expect(node).toBeDefined();
-  node?.click();
-}
-
 describe("任务指派", () => {
-  it("仅平铺当前项目标注员并显示任务名称，提交用户 ID", async () => {
-    const { container } = await mountModal();
+  it("仅平铺当前项目标注员并按用户去重，提交用户 ID 后关闭并通知刷新", async () => {
+    const { container, open, assigned } = await mountModal();
     expect(getMembers).toHaveBeenCalledExactlyOnceWith("PJ-1");
+    expect(container.textContent).toContain("重新指派");
+    expect(container.textContent).toContain("项目标注员成员");
+    await openDropdown(container);
+    expect(getOptionTexts()).toEqual(["原成员", "新成员"]);
+    await selectOption("新成员");
+    await settle();
     expect(
-      [...container.querySelectorAll(".ant-tree-title")].map(
-        (node) => node.textContent,
-      ),
-    ).toEqual(["原成员", "新成员"]);
-    expect(container.textContent).toContain("为「测试任务」选择处理人");
-    await selectMember(container, "新成员");
-    await nextTick();
-    clickText(container, "确认指派");
+      container.querySelector(".ant-select-selection-item")?.textContent,
+    ).toBe("新成员");
+    clickText(container, "确定");
     await settle();
     expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
+    expect(assigned).toHaveBeenCalledOnce();
+    expect(open.value).toBe(false);
   });
 
-  it("按姓名搜索标注员，不能搜索出质检员", async () => {
+  it("按姓名搜索过滤选项，质检员搜索不到且无结果展示空态", async () => {
     const { container } = await mountModal();
-    const input = container.querySelector<HTMLInputElement>("input.ant-input");
+    await openDropdown(container);
+    const input = container.querySelector<HTMLInputElement>(
+      "input.ant-select-selection-search-input",
+    );
     expect(input).not.toBeNull();
     input!.value = "原成员";
     input!.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
-    expect(
-      [...container.querySelectorAll(".ant-tree-title")].map(
-        (node) => node.textContent,
-      ),
-    ).toEqual(["原成员"]);
+    expect(getOptionTexts()).toEqual(["原成员"]);
     input!.value = "质检成员";
     input!.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
+    expect(getOptionTexts()).toEqual([]);
     expect(container.textContent).toContain("暂无匹配的标注员");
-    expect(container.querySelectorAll(".ant-tree-title")).toHaveLength(0);
   });
 
-  it("重复标注关系按用户去重，只有质检成员时显示空态", async () => {
-    getMembers.mockResolvedValueOnce([
-      { id: 501, userId: 2, userName: "新成员", memberRole: "ANNOTATOR" },
-      { id: 502, userId: 2, userName: "新成员", memberRole: "ANNOTATOR" },
-    ]);
+  it("当前处理人禁选，其他标注员仍可选择", async () => {
+    const { container, currentTask } = await mountModal();
+    currentTask.value = { ...task, annotatorId: 2, assigneeName: "新成员" };
+    await settle();
+    await openDropdown(container);
+    const disabledOption = [
+      ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ].find((element) => element.textContent?.trim() === "新成员");
+    expect(disabledOption?.className).toContain(
+      "ant-select-item-option-disabled",
+    );
+    disabledOption?.click();
+    await settle();
+    expect(container.querySelector(".ant-select-selection-item")).toBeNull();
+    await selectOption("原成员");
+    await nextTick();
+    expect(
+      container.querySelector(".ant-select-selection-item")?.textContent,
+    ).toBe("原成员");
+  });
+
+  it("空选不请求，提示先选择处理人", async () => {
+    const { container } = await mountModal();
+    await settle();
+    clickText(container, "确定");
+    await settle();
+    expect(warning).toHaveBeenCalledOnce();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("加载失败提示后可重新打开重试，姓名缺失显示占位符并可提交", async () => {
+    getMembers.mockRejectedValueOnce(new Error("项目不存在"));
     const { container, open } = await mountModal();
-    expect(container.querySelectorAll(".ant-tree-title")).toHaveLength(1);
+    await settle();
+    expect(error).toHaveBeenCalledWith("项目不存在");
+    await openDropdown(container);
+    expect(container.textContent).toContain("暂无匹配的标注员");
+    open.value = false;
+    await settle();
+    getMembers.mockResolvedValueOnce([]);
+    open.value = true;
+    await settle();
+    await openDropdown(container);
+    expect(container.textContent).toContain("暂无匹配的标注员");
     open.value = false;
     await settle();
     getMembers.mockResolvedValueOnce([
-      { id: 503, userId: 3, userName: "质检成员", memberRole: "QUALITY" },
+      { id: 506, userId: 5, userName: null, memberRole: "ANNOTATOR" },
     ]);
     open.value = true;
     await settle();
-    expect(container.querySelectorAll(".ant-tree-title")).toHaveLength(0);
-    expect(container.textContent).toContain("暂无匹配的标注员");
-    clickText(container, "确认指派");
-    expect(assign).not.toHaveBeenCalled();
+    await selectOption("--");
+    await nextTick();
+    clickText(container, "确定");
+    await settle();
+    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 5);
+  });
+
+  it("后端失败保留选择，重试成功后才关闭刷新", async () => {
+    assign.mockRejectedValueOnce(new Error("任务已完成"));
+    const { container, open, assigned } = await mountModal();
+    await settle();
+    await openDropdown(container);
+    await selectOption("新成员");
+    await settle();
+    clickText(container, "确定");
+    await settle();
+    expect(open.value).toBe(true);
+    expect(
+      container.querySelector(".ant-select-selection-item")?.textContent,
+    ).toBe("新成员");
+    expect(error).toHaveBeenCalledWith("任务已完成");
+    expect(assigned).not.toHaveBeenCalled();
+    clickText(container, "确定");
+    await settle();
+    expect(open.value).toBe(false);
+    expect(assigned).toHaveBeenCalledOnce();
   });
 
   it("重新打开刷新成员，项目切换后忽略旧请求结果", async () => {
@@ -215,102 +289,13 @@ describe("任务指派", () => {
       { id: 999, userId: 9, userName: "旧项目成员", memberRole: "ANNOTATOR" },
     ]);
     await settle();
-    expect(container.textContent).not.toContain("旧项目成员");
-    await selectMember(container, "新成员");
+    await openDropdown(container);
+    expect(getOptionTexts()).toEqual(["原成员", "新成员"]);
     open.value = false;
     await settle();
     open.value = true;
     await settle();
     expect(getMembers).toHaveBeenCalledTimes(3);
-    expect(container.querySelector(".ant-tree-node-selected")).toBeNull();
-  });
-
-  it("空列表和可空姓名可以正常展示，加载失败可重新打开重试", async () => {
-    getMembers.mockRejectedValueOnce(new Error("项目不存在"));
-    const { container, open } = await mountModal();
-    expect(error).toHaveBeenCalledWith("项目不存在");
-    expect(container.textContent).toContain("暂无匹配的标注员");
-    open.value = false;
-    await settle();
-    getMembers.mockResolvedValueOnce([]);
-    open.value = true;
-    await settle();
-    expect(container.textContent).toContain("暂无匹配的标注员");
-    open.value = false;
-    await settle();
-    getMembers.mockResolvedValueOnce([
-      { id: 501, userId: 2, userName: null, memberRole: "ANNOTATOR" },
-    ]);
-    open.value = true;
-    await settle();
-    await selectMember(container, "--");
-    await nextTick();
-    clickText(container, "确认指派");
-    await settle();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
-  });
-
-  it("当前处理人禁选，其他标注员仍可选择", async () => {
-    const { container, currentTask } = await mountModal();
-    currentTask.value = { ...task, annotatorId: 2, assigneeName: "新成员" };
-    await settle();
-    const nodes = [
-      ...container.querySelectorAll<HTMLElement>(
-        ".ant-tree-node-content-wrapper",
-      ),
-    ].filter((node) => node.textContent === "新成员");
-    expect(nodes).toHaveLength(1);
-    for (const node of nodes) {
-      expect(node.closest(".ant-tree-treenode-disabled")).not.toBeNull();
-      node.click();
-      await nextTick();
-      expect(container.querySelector(".ant-tree-node-selected")).toBeNull();
-    }
-    await selectMember(container, "原成员");
-    await nextTick();
-    expect(
-      container.querySelector(".ant-tree-node-selected")?.textContent,
-    ).toBe("原成员");
-  });
-
-  it("空选和当前处理人不请求", async () => {
-    const { container } = await mountModal();
-    await settle();
-    clickText(container, "确认指派");
-    await selectMember(container, "原成员");
-    await nextTick();
-    expect(container.querySelector(".ant-tree-node-selected")).toBeNull();
-    clickText(container, "确认指派");
-    expect(assign).not.toHaveBeenCalled();
-  });
-
-  it("单人指派接受 null 成功结果并通知刷新、关闭", async () => {
-    const { container, open, assigned } = await mountModal();
-    await selectMember(container, "新成员");
-    await nextTick();
-    clickText(container, "确认指派");
-    await settle();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
-    expect(assigned).toHaveBeenCalledOnce();
-    expect(open.value).toBe(false);
-  });
-
-  it("后端失败保留选择，重试成功后才关闭刷新", async () => {
-    assign.mockRejectedValueOnce(new Error("任务已完成"));
-    const { container, open, assigned } = await mountModal();
-    await settle();
-    await selectMember(container, "新成员");
-    await nextTick();
-    clickText(container, "确认指派");
-    await settle();
-    expect(open.value).toBe(true);
-    expect(
-      container.querySelector(".ant-tree-node-selected")?.textContent,
-    ).toBe("新成员");
-    expect(error).toHaveBeenCalledWith("任务已完成");
-    expect(assigned).not.toHaveBeenCalled();
-    clickText(container, "确认指派");
-    await settle();
-    expect(open.value).toBe(false);
+    expect(container.querySelector(".ant-select-selection-item")).toBeNull();
   });
 });

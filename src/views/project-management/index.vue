@@ -504,9 +504,11 @@ watch(isCreating, (creating, wasCreating) => {
                   type="link"
                   size="small"
                   @click="handleViewProjectTasks(record)"
-                  >{{ t("projectManagement.actions.task") }}
+                  >{{ t("projectManagement.actions.detail") }}
                 </a-button>
+                <!-- SALT 记录仅对开启自主迭代的项目存在，未开启项目隐藏入口。 -->
                 <a-button
+                  v-if="record.iterationEnabled"
                   type="link"
                   size="small"
                   @click="handleViewProject(record)"
