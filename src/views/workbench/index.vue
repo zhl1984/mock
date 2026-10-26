@@ -220,7 +220,11 @@ onScopeDispose(() => {
         <h2 class="font-xl">{{ $t("workbench.overview.title") }}</h2>
         <span class="font-xs">{{ $t("workbench.overview.subtitle") }}</span>
       </div>
-      <ul class="wb-metrics">
+      <!-- 概览从未成功返回时居中空状态；已有数据则继续展示指标。 -->
+      <div v-if="!metricItems.length" class="wb-empty">
+        <a-empty :description="$t('workbench.overview.empty')" />
+      </div>
+      <ul v-else class="wb-metrics">
         <li v-for="item in metricItems" :key="item.key" class="wb-metric">
           <span class="wb-metric-icon font-xl" aria-hidden="true">
             <component :is="item.icon" />
@@ -305,6 +309,20 @@ onScopeDispose(() => {
   list-style: none;
   border-radius: 8px;
   background: var(--dm-bg-container);
+}
+
+/* 与指标卡片同高，空状态在卡片内水平、垂直居中。 */
+.wb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 156px;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.wb-empty :deep(.ant-empty) {
+  margin-inline: 0;
 }
 
 .wb-metric {

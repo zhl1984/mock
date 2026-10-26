@@ -13,7 +13,7 @@
 - 页头：标题「工作台」、主按钮「刷新」。不展示面包屑，避免与页内标题重复。
 - 区块标题「我的工作概览」，说明「只统计你当前可参与或已领取的样本」。
 - 同一张白色卡片内横向排列 6 项指标，项与项之间用浅色分隔线。每项左侧为浅色圆形图标，右侧为名称和数量。图标依次为：可参与项目 `FundFilled`、可领取任务 `CarryOutFilled`、可领取标注样本 `FileTextFilled`、可领取审核样本 `CheckSquareFilled`、今日已标注样本 `FileTextFilled`、今日已审核样本 `CheckSquareFilled`。
-- 六项指标绑定概览接口字段：`projectCount`、`taskCount`、`annotationCount`、`qualityCount`、`todayAnnotationCount`、`todayQualityCount`。缺字段不能显示成 0。数量使用 `font-xl`（0.20rem），字重 400、行高 1，与项目管理页「全部项目」数字一致。接口未返回前不渲染这 6 项。
+- 六项指标绑定概览接口字段：`projectCount`、`taskCount`、`annotationCount`、`qualityCount`、`todayAnnotationCount`、`todayQualityCount`。缺字段不能显示成 0。数量使用 `font-xl`（0.20rem），字重 400、行高 1，与项目管理页「全部项目」数字一致。接口未返回前不渲染这 6 项。概览从未成功返回时，白卡片内水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无任务」。已有上一次成功数据时仍展示指标，不改显空状态。
 - 页面左右留白、页头与区块间距对齐项目总览：主布局不再额外加 `pd-24`，页头上边距 40px、左右 24px，区块内边距 22px 24px 24px。
 - 文案使用 `workbench` 国际化键。窄屏时指标改为 3 列、再改为 2 列。
 - 页头下方、我的工作概览上方为公告条，左右留白与概览区块一致。从左到右为当前公告标签、正文、发布时间，最右侧为「全部公告」。标签按类型显示「置顶公告」「系统通知」或「任务公告」。发布时间使用 `YYYY-MM-DD`，颜色为辅助说明色，字号与正文相同，靠右排在正文和按钮之间。标签、正文和发布时间一起向上滚出，按钮保持不动。
@@ -32,7 +32,7 @@
 ## 我的待办
 
 - 工作概览下方为「我的待办」，只展示标题，不附带说明。白卡片内页签为「全部」「待标注」「待审核」，默认「全部」。不提供「待返修」页签，列表也不展示返修标签、退回信息或「查看并返修」。
-- 「全部」按接口顺序展示。其余页签按 `taskType` 只保留 `ANNOTATION` 或 `QUALITY`。当前类型没有数据时，卡片内显示「暂无待办」。
+- 「全部」按接口顺序展示。其余页签按 `taskType` 只保留 `ANNOTATION` 或 `QUALITY`。当前类型没有数据时，卡片内水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无待办」。
 - 进入和刷新时仍按 `pageSize=100` 顺序取完接口 `total` 覆盖的各页，再在已取回的全量上切换页签。不把某一页的局部结果当成全部待办，分页也不再请求接口。
 - 当前页签筛选后的条数大于 5 时，在列表底部右侧显示分页器，每页 5 条，文案为「第 {start}-{end} 条，共 {total} 条」。不超过 5 条时不显示分页器。切换页签回到第 1 页。数据变少导致当前页超出范围时，回到最后一页。
 - 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，向下取整，避免未全部完成时提前显示 100%；总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
@@ -45,7 +45,7 @@
 - 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框按项目名称或项目 ID 过滤，清空后恢复。
 - 项目以三列卡片展示。卡片使用 `projectName`、`projectTypeCategory`、`projectCode`、`deadline`、`taskCount`、`sampleCount`、`progressPercent` 和「进入项目」。窄屏改为两列、再改为一列。同一项目只有一种 `taskType`。
 - `taskType` 为 `ANNOTATION` 时数量文案为「可领取标注任务」「可领取标注样本」；为 `QUALITY` 时为「可领取审核任务」「可领取审核样本」。
-- 「进入项目」跳转到项目任务页 `/project-management/task/{projectCode}`，路由名 `project-task-v2`，路径参数使用当前卡片的 `projectCode`。不额外请求。没有匹配项目时显示「暂无可领取项目」。
+- 「进入项目」跳转到项目任务页 `/project-management/task/{projectCode}`，路由名 `project-task-v2`，路径参数使用当前卡片的 `projectCode`。不额外请求。没有匹配项目时，水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无可领取任务」。
 - 项目内容来自 `GET /workbench/projects`，不再使用设计静态项目。页面没有项目分页器，进入和刷新时按 `pageSize=100` 取完各页后再做搜索和页签筛选。页签数量按当前搜索词在已取回数据中计算，同一项目仍只有一种 `taskType`。
 
 ## 交互规则

@@ -2274,6 +2274,7 @@ export default {
     overview: {
       title: "我的工作概览",
       subtitle: "只统计你当前可参与或已领取的样本",
+      empty: "暂无任务",
       metrics: {
         projectCount: "可参与项目",
         taskCount: "可领取任务",
@@ -2303,7 +2304,7 @@ export default {
     claimable: {
       title: "可领取任务",
       subtitle: "选择可参与的项目，继续开展工作",
-      empty: "暂无可领取项目",
+      empty: "暂无可领取任务",
       search: "搜索项目名称或项目 ID",
       deadline: "截止日期：{date}",
       progress: "项目整体进度：{percent}%",

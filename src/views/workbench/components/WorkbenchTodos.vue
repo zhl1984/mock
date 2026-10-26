@@ -161,9 +161,9 @@ watch(
     <a-tabs class="wt-tabs" :active-key="activeTab" @change="handleTabChange">
       <a-tab-pane v-for="tab in tabOptions" :key="tab.key" :tab="tab.label" />
     </a-tabs>
-    <p v-if="!visibleTodos.length" class="wt-empty font-sm">
-      {{ $t("workbench.todos.empty") }}
-    </p>
+    <div v-if="!visibleTodos.length" class="wt-empty">
+      <a-empty :description="$t('workbench.todos.empty')" />
+    </div>
     <ul v-else class="wt-list">
       <li v-for="item in visibleTodos" :key="item.taskId" class="wt-row">
         <div class="wt-main">
@@ -214,10 +214,17 @@ watch(
   display: none;
 }
 
+/* 空列表在页签下方的卡片区域内水平、垂直居中。 */
 .wt-empty {
-  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
   padding: 32px 24px;
-  color: var(--dm-text-3);
+}
+
+.wt-empty :deep(.ant-empty) {
+  margin-inline: 0;
 }
 
 .wt-list {
