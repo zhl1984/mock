@@ -1,6 +1,6 @@
 # 任务管理-任务详情页
 
-> UI 设计分支说明：本页为任务管理模块的 v0.8 任务详情页入口，由项目任务列表行「标注/审核」操作进入，页面内容由公共组件 `TaskDetailView`（`src/components/TaskDetailView/`）承载，详情数据当前为设计稿 mock（组件文档中说明）。
+> UI 设计分支说明：本页为任务管理模块的 v0.8 任务详情页入口，由项目任务列表行「标注/审核」操作进入，页面内容由公共组件 `TaskDetailView`（`src/components/TaskDetailView/`）承载，详情与样本列表已接入真实接口（组件文档中说明）。
 
 ## 功能目标
 
@@ -18,7 +18,7 @@
 
 ## 接口依赖
 
-- 详情数据由公共组件调用 `getTaskDetailApi(taskId)` 获取，当前为设计稿 mock，详见 `src/components/TaskDetailView/requirements.md`。
+- 详情数据由公共组件调用 `getTaskDetailApi(taskId, query)` 获取（真实接口），详见 `src/components/TaskDetailView/requirements.md`。
 
 ## 验收标准
 

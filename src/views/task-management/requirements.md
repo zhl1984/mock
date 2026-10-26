@@ -49,7 +49,7 @@
 - `getProjectStatisticsApi()`（`src/api/project.ts`）：`GET /projects/statistics`，与项目管理共用，驱动四张统计卡片。
 - `getProjectListApi(query)`（`src/api/project.ts`）：`GET /projects`，与项目管理共用，服务端分页查询项目列表；`ProjectListItem` 含后端随行返回的 `projectTypeCategory` 类型分类名称。
 - 项目任务页：`getTaskStatisticsApi(projectCode)`（`GET /task/statistics`）与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions: true })`（`GET /task`，服务端分页与搜索筛选；本入口携带 `checkPermissions` 获取按用户计算的行级权限），均在 `src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`；后端协议字段由 API 层转换为 `TaskWorkItem` 业务模型。领取接口 `claimTaskApi(taskId)`（`POST /task/{taskId}/claim`，路径参数任务 ID）同在 `src/api/task.ts`，联调期同样配置 `redirectOnNotFound: false`。
-- 任务详情页 `getTaskDetailApi(taskId)`（`src/api/task.ts`）：**当前为 v0.8 设计稿 mock**（静态模拟设计稿示例任务，仅用于 UI 体验），接入真实接口时保持函数签名与返回结构不变、仅替换实现；详见 `src/components/TaskDetailView/requirements.md`。
+- 任务详情页 `getTaskDetailApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}` 真实接口，任务基础信息与样本分页由服务端返回，样本状态/AI来源/关键词筛选均在服务端执行；详见 `src/components/TaskDetailView/requirements.md`。
 
 ## 验收标准
 

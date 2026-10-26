@@ -25,7 +25,7 @@
 - 路由 `/project-management/task/:id`，路由名 `project-task-v2`；主布局、无菜单项、沿用 `project-management` 权限键；面包屑「项目管理 / 项目任务」，直达地址生成一致面包屑。
 - 项目列表仅「任务」按钮进入本页；「详情」进入新版详情总览页，「记录」仍进入旧版详情页。
 - 统计与列表均按路由中的项目业务编码请求真实接口；列表翻页、页大小变化触发服务端请求，搜索与类型/状态筛选为服务端单选查询，条件变化回到第一页（组件统一行为）。
-- 任务行「详情」进入 v0.8 任务详情页 `/project-management/task/{projectCode}/detail/{taskId}`（路由名 `project-task-detail-v2`），页面由公共组件 `TaskDetailView` 承载，面包屑「项目管理 / 项目任务 / 标注任务详情（或审核任务详情）」；当前详情数据为设计稿 mock（详见 `src/components/TaskDetailView/requirements.md`）。旧版标注任务详情页 `/annotation-task/:id` 路由保留，供工作台等既有入口继续使用。
+- 任务行「详情」进入 v0.8 任务详情页 `/project-management/task/{projectCode}/detail/{taskId}`（路由名 `project-task-detail-v2`），页面由公共组件 `TaskDetailView` 承载，面包屑「项目管理 / 项目任务 / 标注任务详情（或审核任务详情）」；详情与样本列表为真实接口（详见 `src/components/TaskDetailView/requirements.md`）。旧版标注任务详情页 `/annotation-task/:id` 路由保留，供工作台等既有入口继续使用。
 - 任务行「重新指派」复用 `src/views/project-details/components/` 下的 `ReassignModal` 组件（直接跨页引用）：弹窗按项目加载标注员候选并禁选当前负责人（`assigneeId`，待领取行无负责人不禁选），提交调用真实指派接口；操作列使用链接按钮，与项目列表页操作列保持一致（操作列空间受限的既有例外）。
 - 重新指派成功后调用共享组件的 `refresh()` 刷新任务列表，处理人随最新指派结果回显。
 - 浅色、深色主题均通过主题令牌取色；长文本换行不撑破卡片。

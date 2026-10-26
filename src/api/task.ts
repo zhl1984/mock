@@ -412,30 +412,117 @@ export async function claimTaskApi(taskId: number): Promise<TaskClaimResult> {
   };
 }
 
-/** 任务详情中单个样本的提交状态。 */
-export type TaskDetailSampleStatus = "submitted" | "unsubmitted";
+/** 任务样本状态编码（后端协议；标注与审核任务使用不同子集）。 */
+export type TaskSampleStatusCode =
+  | "UNSUBMITTED"
+  | "SUBMITTED"
+  | "REWORKING"
+  | "UNREVIEWED"
+  | "REWORK_REVIEW"
+  | "REVIEWED";
 
-/** 样本列表标签页筛选口径（待返修/AI标注 为派生口径，非样本字段）。 */
-export type TaskDetailSampleFilter =
-  | "all"
-  | "submitted"
+/** 任务样本状态业务枚举（标注与审核任务各取子集）。 */
+export type TaskDetailSampleStatus =
   | "unsubmitted"
-  | "rework"
-  | "ai";
+  | "submitted"
+  | "reworking"
+  | "unreviewed"
+  | "reworkReview"
+  | "reviewed";
+
+/** 样本标注来源过滤枚举（AI 标注标签页专用）。 */
+export type TaskDetailSampleSource = "ai";
+
+/** 样本状态编码到业务枚举的映射。 */
+const SAMPLE_STATUS_BY_CODE: Record<
+  TaskSampleStatusCode,
+  TaskDetailSampleStatus
+> = {
+  UNSUBMITTED: "unsubmitted",
+  SUBMITTED: "submitted",
+  REWORKING: "reworking",
+  UNREVIEWED: "unreviewed",
+  REWORK_REVIEW: "reworkReview",
+  REVIEWED: "reviewed",
+};
+
+/** 业务枚举到样本状态编码的映射（服务端筛选入参）。 */
+const SAMPLE_CODE_BY_STATUS: Record<
+  TaskDetailSampleStatus,
+  TaskSampleStatusCode
+> = {
+  unsubmitted: "UNSUBMITTED",
+  submitted: "SUBMITTED",
+  reworking: "REWORKING",
+  unreviewed: "UNREVIEWED",
+  reworkReview: "REWORK_REVIEW",
+  reviewed: "REVIEWED",
+};
+
+/** 任务详情样本分页查询参数（业务枚举入参，API 层转换为后端编码）。 */
+export interface TaskDetailQuery {
+  pageNo: number;
+  pageSize: number;
+  /** 样本名称模糊查询关键字。 */
+  keyword?: string;
+  /** 样本状态过滤；AI 标注来源过滤时按约定必须为空。 */
+  status?: TaskDetailSampleStatus;
+  /** 标注来源过滤；AI 标注标签页传 ai。 */
+  source?: TaskDetailSampleSource;
+}
+
+/** /task/{taskId} 响应的后端协议结构。 */
+interface TaskDetailDto {
+  taskId: number;
+  taskName: string;
+  taskType: TaskTypeCode;
+  status: TaskStatusCode;
+  projectCode: string;
+  assigneeName: string | null;
+  batchNo: number | null;
+  sampleTotal: number;
+  startAt: string | null;
+  endAt: string | null;
+  sample: TaskDetailSamplePageDto | null;
+}
+
+/** 任务样本分页的后端协议结构。 */
+interface TaskDetailSamplePageDto {
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: TaskDetailSampleDto[];
+}
+
+/** 任务样本行的后端协议结构。 */
+interface TaskDetailSampleDto {
+  taskItemId: number;
+  itemId: number;
+  itemName: string;
+  itemStatus: TaskSampleStatusCode;
+  thumbnailUrl: string | null;
+  manualAnnotationCount: number;
+  aiAnnotationCount: number;
+  issueCount: number;
+}
 
 /** 任务详情样本（前端业务模型）。 */
 export interface TaskDetailSample {
-  /** 样本 ID。 */
-  id: string;
+  /** 任务样本项 ID（任务内唯一）。 */
+  id: number;
+  /** 数据集样本 ID（后续工作台样本定位使用）。 */
+  itemId: number;
   /** 样本名称。 */
   name: string;
-  /** 提交状态。 */
+  /** 样本状态（随任务类型取不同枚举子集）。 */
   status: TaskDetailSampleStatus;
-  /** 人工标注数量。 */
+  /** 缩略图地址；后端未就绪时为 null，页面回退占位图。 */
+  thumbnailUrl: string | null;
+  /** 人工标注对象数量。 */
   manualCount: number;
-  /** AI 标注数量。 */
+  /** AI 标注对象数量。 */
   aiCount: number;
-  /** 问题（返修）数量。 */
+  /** 可关联问题数量（后端当前固定返回 0）。 */
   issueCount: number;
 }
 
@@ -451,94 +538,119 @@ export interface TaskDetailInfo {
   status: TaskWorkStatus;
   /** 所属项目业务编码。 */
   projectCode: string;
-  /** 批次号；无批次概念的任务为 null。 */
+  /** 批次号；审核任务可能为 null。 */
   batchNo: number | null;
   /** 负责人姓名；待领取时为 null。 */
   assigneeName: string | null;
-  /** 样本总数。 */
+  /** 任务样本总数。 */
   sampleCount: number;
-  /** 开始时间（YYYY-MM-DD）。 */
+  /** 开始时间。 */
   startedAt: string | null;
-  /** 截止时间（YYYY-MM-DD）。 */
+  /** 截止时间。 */
   deadlineAt: string | null;
-  /** 样本列表（当前随详情一次性返回，分页由前端执行）。 */
+  /** 当前页样本（服务端分页）。 */
   samples: TaskDetailSample[];
+  /** 当前筛选条件下的样本分页总数。 */
+  sampleTotal: number;
+}
+
+/** 校验并转换单个任务样本行；协议异常按详情加载失败处理。 */
+function convertTaskDetailSample(dto: TaskDetailSampleDto): TaskDetailSample {
+  if (
+    !Number.isSafeInteger(dto.taskItemId) ||
+    !Number.isSafeInteger(dto.itemId) ||
+    typeof dto.itemName !== "string" ||
+    !(dto.itemStatus in SAMPLE_STATUS_BY_CODE) ||
+    (dto.thumbnailUrl !== null && typeof dto.thumbnailUrl !== "string") ||
+    isInvalidCount(dto.manualAnnotationCount) ||
+    isInvalidCount(dto.aiAnnotationCount) ||
+    isInvalidCount(dto.issueCount)
+  ) {
+    throw new Error(i18n.global.t("taskManagement.taskDetail.loadFailed"));
+  }
+  return {
+    id: dto.taskItemId,
+    itemId: dto.itemId,
+    name: dto.itemName,
+    status: SAMPLE_STATUS_BY_CODE[dto.itemStatus],
+    thumbnailUrl: dto.thumbnailUrl,
+    manualCount: dto.manualAnnotationCount,
+    aiCount: dto.aiAnnotationCount,
+    issueCount: dto.issueCount,
+  };
 }
 
 /**
- * 查询任务详情（含样本列表）。
+ * 查询任务详情（含固定任务样本分页）。
  * 用途：任务管理/项目管理任务详情页（共享组件 TaskDetailView）。
- * 参数：taskId 任务 ID。
- * 返回：TaskDetailInfo 业务模型。
- * 说明：当前为 v0.8 设计稿 mock（UI 设计分支体验数据，静态模拟设计稿示例任务），
- * 异步返回以保持与真实接口一致的加载流程；接入真实接口时保持函数签名与返回
- * 结构不变、仅替换实现，并同步更新 src/components/TaskDetailView/requirements.md。
+ * 参数：taskId 任务 ID（路径参数）；query 为样本分页与筛选，分页由后端执行：
+ * keyword 为样本名称模糊查询；status 按样本状态过滤（标注与审核任务状态集
+ * 不同，业务枚举在此转为后端编码）；source=ai 为 AI 标注来源过滤，按后端
+ * 约定查询时须清空 status。
+ * 返回：TaskDetailInfo，任务基础信息与当前页样本。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
  */
 export async function getTaskDetailApi(
   taskId: string,
+  query: TaskDetailQuery,
 ): Promise<TaskDetailInfo> {
-  // 静态数据来自 v0.8 设计稿示例；样本覆盖全部标签页口径（已提交/未提交/待返修/AI标注）。
-  const samples: TaskDetailSample[] = [
+  const response = await http.get<ApiResponse<TaskDetailDto>>(
+    `/task/${taskId}`,
     {
-      id: "10001",
-      name: "样本 001",
-      status: "submitted",
-      manualCount: 1,
-      aiCount: 1,
-      issueCount: 1,
+      params: {
+        pageNo: query.pageNo,
+        pageSize: query.pageSize,
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+        // 状态与来源过滤互斥：AI 标注来源查询不携带状态参数。
+        ...(query.status
+          ? { status: SAMPLE_CODE_BY_STATUS[query.status] }
+          : {}),
+        ...(query.source ? { source: "AI" } : {}),
+      },
+      // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+      redirectOnNotFound: false,
     },
-    {
-      id: "10002",
-      name: "样本 002",
-      status: "submitted",
-      manualCount: 2,
-      aiCount: 1,
-      issueCount: 0,
-    },
-    {
-      id: "10003",
-      name: "样本 003",
-      status: "submitted",
-      manualCount: 1,
-      aiCount: 0,
-      issueCount: 2,
-    },
-    {
-      id: "10004",
-      name: "样本 004",
-      status: "unsubmitted",
-      manualCount: 0,
-      aiCount: 0,
-      issueCount: 0,
-    },
-    {
-      id: "10005",
-      name: "样本 005",
-      status: "unsubmitted",
-      manualCount: 0,
-      aiCount: 1,
-      issueCount: 0,
-    },
-    {
-      id: "10006",
-      name: "样本 006",
-      status: "submitted",
-      manualCount: 1,
-      aiCount: 0,
-      issueCount: 0,
-    },
-  ];
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.taskDetail.loadFailed"),
+    );
+  }
+  const data = response.data.data;
+  // 基础字段或样本分页结构异常属于协议错误，统一按加载失败提示。
+  if (
+    !data ||
+    !Number.isSafeInteger(data.taskId) ||
+    typeof data.taskName !== "string" ||
+    !data.taskName ||
+    !(data.taskType in TASK_TYPE_BY_CODE) ||
+    !(data.status in TASK_STATUS_BY_CODE) ||
+    typeof data.projectCode !== "string" ||
+    (data.assigneeName !== null && typeof data.assigneeName !== "string") ||
+    (data.batchNo !== null && !Number.isSafeInteger(data.batchNo)) ||
+    isInvalidCount(data.sampleTotal) ||
+    (data.startAt !== null && typeof data.startAt !== "string") ||
+    (data.endAt !== null && typeof data.endAt !== "string") ||
+    !data.sample ||
+    !Array.isArray(data.sample.list) ||
+    isInvalidCount(data.sample.total)
+  ) {
+    throw new Error(i18n.global.t("taskManagement.taskDetail.loadFailed"));
+  }
   return {
-    id: taskId,
-    name: "测试VLA·第1批标注任务",
-    type: "annotation",
-    status: "inProgress",
-    projectCode: "PJLOCAL9009",
-    batchNo: 1,
-    assigneeName: "标注员A",
-    sampleCount: samples.length,
-    startedAt: "2026-09-23",
-    deadlineAt: "2026-09-30",
-    samples,
+    id: String(data.taskId),
+    name: data.taskName,
+    type: TASK_TYPE_BY_CODE[data.taskType],
+    status: TASK_STATUS_BY_CODE[data.status],
+    projectCode: data.projectCode,
+    batchNo: data.batchNo,
+    assigneeName: data.assigneeName,
+    sampleCount: data.sampleTotal,
+    startedAt: data.startAt,
+    deadlineAt: data.endAt,
+    samples: data.sample.list.map(convertTaskDetailSample),
+    sampleTotal: data.sample.total,
   };
 }
