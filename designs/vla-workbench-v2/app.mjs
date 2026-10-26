@@ -471,9 +471,11 @@ function renderAll() {
   updateHistory();
   fillIcons();
   $("#submit").disabled = model.submitted;
-  $("#submit").innerHTML = model.submitted
-    ? "已提交审核"
-    : `提交审核${icon("arrow-up-right")}`;
+  // 状态更新保留紧凑图标，仅通过提示及可访问名称反馈提交结果。
+  const submitLabel = model.submitted ? "已提交审核" : "提交审核";
+  $("#submit").title = submitLabel;
+  $("#submit").setAttribute("aria-label", submitLabel);
+  $("#submit").innerHTML = icon(model.submitted ? "check" : "arrow-up-right");
 }
 const { showTemplate, showHelp, showAlignment, showCheck, showObject } =
   createSupportSurfaces({

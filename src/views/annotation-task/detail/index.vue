@@ -54,8 +54,7 @@ import {
 } from "@/views/task-management/project-task-mock";
 
 const VLA_DESIGN_PROJECT_CODE = "PJLOCAL9009";
-const VLA_WORKBENCH_PATH =
-  "designs/vla-workbench-v2/%E9%A9%BE%E9%A9%B6%20VLA%20%E6%95%B0%E6%8D%AE%E6%A0%87%E6%B3%A8%E5%B7%A5%E4%BD%9C%E5%8F%B0.html";
+const VLA_WORKBENCH_PATH = "designs/vla-workbench-v2/workbench.html";
 
 const { t } = useI18n();
 const route = useRoute();

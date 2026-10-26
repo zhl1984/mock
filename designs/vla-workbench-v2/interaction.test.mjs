@@ -12,6 +12,14 @@ test("模板选类后画框产生独立对象，完善属性后移除并撤销�
   globalThis.document = dom.window.document;
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   await import("./app.mjs");
+  const checkButton = document.querySelector(
+    '.header-right [data-action="check"]',
+  );
+  const submitButton = document.querySelector("#submit");
+  assert.equal(checkButton.textContent.trim(), "");
+  assert.equal(checkButton.getAttribute("aria-label"), "检查");
+  assert.equal(submitButton.textContent.trim(), "");
+  assert.equal(submitButton.getAttribute("aria-label"), "提交审核");
   const click = (selector) => {
     const element = document.querySelector(selector);
     assert.ok(element, selector);
@@ -97,6 +105,16 @@ test("模板选类后画框产生独立对象，完善属性后移除并撤销�
   assert.equal(
     document.querySelector('[data-object-attribute="vehicle-type"]').value,
     "货车",
+  );
+  assert.equal(
+    submitButton.textContent.trim(),
+    "",
+    "业务重绘后仍只显示提交图标",
+  );
+  click('[data-action="close-drawer"]');
+  checkButton.click();
+  assert.ok(
+    document.querySelector("#drawer").textContent.includes("提交前检查"),
   );
   t.mock.timers.tick(3000);
   dom.window.close();
