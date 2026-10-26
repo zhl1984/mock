@@ -17,6 +17,8 @@ export interface ProjectListItem {
   deadline: string;
   dataCount: number;
   batchSize: number;
+  /** 项目类型分类名称（如「图像」）；列表接口随行返回，供类型列直接展示。 */
+  projectTypeCategory: string;
   projectStatus: ProjectStatus;
   iterationEnabled: boolean;
 }
@@ -36,7 +38,8 @@ export interface ProjectListResult {
   list: ProjectListItem[];
 }
 export interface ProjectStatistics {
-  total: number;
+  /** 项目总数；后端返回大写 TOTAL，与各状态桶命名保持一致。 */
+  TOTAL: number;
   PROCESSING: number;
   RUNNING: number;
   COMPLETED: number;

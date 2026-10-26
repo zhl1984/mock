@@ -9,7 +9,6 @@ import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
-import { taskProjectOverviewMocks } from "@/views/task-management/mock";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -17,10 +16,8 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 
-/** 路由项目 ID 驱动任务统计 mock，未知 ID 交由共享组件展示空态。 */
-const overview = computed(
-  () => taskProjectOverviewMocks[String(route.params.id ?? "")],
-);
+/** 路由中的项目业务编码，作为任务统计接口的查询参数。 */
+const projectCode = computed(() => String(route.params.id ?? ""));
 
 /** mock 阶段只承接可操作任务，已完成任务保持禁用。 */
 function handleTaskAction(task: TaskWorkItem): void {
@@ -57,7 +54,7 @@ onMounted(() => {
 
 <template>
   <main class="task-project-page">
-    <ProjectTaskView :overview="overview">
+    <ProjectTaskView :project-code="projectCode">
       <template #actions="{ record }">
         <a-button
           type="link"

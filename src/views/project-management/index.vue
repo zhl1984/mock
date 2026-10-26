@@ -47,7 +47,7 @@ const tableData = ref<ProjectListItem[]>([]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ProjectStatistics>({
-  total: 0,
+  TOTAL: 0,
   PROCESSING: 0,
   RUNNING: 0,
   COMPLETED: 0,
@@ -97,7 +97,7 @@ const iterationFilterOptions = computed<DmFilterOption[]>(() => [
 const cards = computed(() => [
   {
     label: t("projectManagement.summary.total"),
-    value: stats.value.total,
+    value: stats.value.TOTAL,
     icon: FileTextFilled,
     tone: "all",
     className: "dm-card-1",

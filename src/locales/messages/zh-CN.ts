@@ -2196,19 +2196,10 @@ export default {
       title: "任务统计",
       all: "全部",
     },
-    type: {
-      image: "图像",
-      pointCloud: "点云",
-      text: "文本",
-      llm: "大模型",
-      audioVideo: "音视频",
-      dataCollection: "数据采集",
-    },
     status: {
       inProgress: "进行中",
       completed: "已完成",
       exception: "异常",
-      pending: "待开始",
     },
     table: {
       title: "项目列表",
@@ -2224,7 +2215,8 @@ export default {
       enter: "进入项目",
     },
     feedback: {
-      enterUnavailable: "{name} 暂未配置项目入口",
+      listFailed: "项目列表加载失败",
+      statisticsFailed: "项目统计加载失败",
     },
     projectTask: {
       searchPlaceholder: "搜索任务名称",
