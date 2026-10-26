@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { PictureOutlined } from "@ant-design/icons-vue";
 import type { TaskDetailSample } from "@/api/task";
@@ -12,13 +12,34 @@ const { t } = useI18n();
 const showManualTag = computed(() => props.sample.manualCount > 0);
 const showAiTag = computed(() => props.sample.aiCount > 0);
 const showIssueTag = computed(() => props.sample.issueCount > 0);
+
+// 缩略图加载失败后回退占位图；样本切换或地址变化时允许重新加载。
+const imageFailed = ref(false);
+watch(
+  () => props.sample.thumbnailUrl,
+  () => {
+    imageFailed.value = false;
+  },
+);
+
+/** 缩略图加载失败时回退占位图标。 */
+function handleImageError() {
+  imageFailed.value = true;
+}
 </script>
 
 <template>
   <article class="task-sample-card">
-    <!-- 样本缩略图暂无真实图片数据，先以占位图展示，接口接入后替换。 -->
-    <div class="tsc-preview" aria-hidden="true">
-      <PictureOutlined />
+    <!-- 后端缩略图未就绪（地址为空）或加载失败时回退占位图标。 -->
+    <div class="tsc-preview">
+      <img
+        v-if="sample.thumbnailUrl && !imageFailed"
+        class="tsc-image"
+        :src="sample.thumbnailUrl"
+        :alt="sample.name"
+        @error="handleImageError"
+      />
+      <PictureOutlined v-else aria-hidden="true" />
     </div>
     <div class="tsc-body">
       <h3 class="tsc-name">{{ sample.name }}</h3>
@@ -52,9 +73,15 @@ const showIssueTag = computed(() => props.sample.issueCount > 0);
   height: 120px;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   background: var(--dm-fill-4);
   color: var(--dm-text-3);
   font-size: 28px;
+}
+.tsc-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .tsc-body {
   padding: 12px;
