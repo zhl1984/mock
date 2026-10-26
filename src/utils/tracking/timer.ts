@@ -10,7 +10,7 @@ export interface ActivityTimerOptions {
   intervalMs?: number;
   /** 自定义累计秒数的展示方式，默认 HH:mm:ss，小时不按 24 小时归零。 */
   format?: (seconds: number) => string;
-  /** 周期刷新回调；未配置时不创建定时器，暂停和销毁时停止刷新。 */
+  /** 周期刷新回调；销毁时立即输出一次最终快照，未配置时不创建定时器。 */
   onTick?: (snapshot: TimerSnapshot) => void;
 }
 
@@ -57,7 +57,9 @@ export class ActivityTimer {
   resume(): void {
     if (this.destroyed || this.startedAt !== undefined) return;
     this.startedAt = performance.now();
-    this.deadline = this.startedAt + this.intervalMs;
+    // 使用有效时长对齐刷新节点，暂停经过的墙钟时间不消耗剩余间隔。
+    this.deadline =
+      this.startedAt + this.intervalMs - (this.accumulated % this.intervalMs);
     this.schedule();
   }
 
@@ -79,10 +81,13 @@ export class ActivityTimer {
     return this.format(this.seconds);
   }
 
-  /** 结算并释放调度资源；销毁后不再允许恢复计时。 */
+  /** 结算并释放调度资源，只回调一次最终快照；回调中也不能恢复或重复销毁。 */
   destroy(): void {
+    if (this.destroyed) return;
     this.pause();
     this.destroyed = true;
+    const seconds = this.seconds;
+    this.onTick?.({ seconds, formatted: this.format(seconds) });
   }
 
   /** 用预期时间线校正回调耗时，阻塞后跳过错过的节点，不密集补发。 */
