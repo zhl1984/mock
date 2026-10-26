@@ -1,20 +1,20 @@
-import sdkScenarioIframeApi from "@/api/scenario-iframe/sdk";
+﻿import * as scenarioIframeHttpApi from "@/api/scenario-iframe";
 
 /** SDK transport API is explicitly used by the scenario iframe experience. */
-export type * from "@/api/scenario-iframe/sdk";
+export type * from "@/api/scenario-iframe";
 
 /** Semantic API names shared with ScenarioMessageClient consumers. */
 export const scenarioIframeApi = {
-  getTaskInfo: sdkScenarioIframeApi.getScenarioIframeTaskApi,
-  getLabelConfig: sdkScenarioIframeApi.getScenarioIframeLabelConfigApi,
-  getFrames: sdkScenarioIframeApi.getScenarioIframeFramesApi,
-  queryResources: sdkScenarioIframeApi.queryScenarioIframeResourcesApi,
-  queryAnnotations: sdkScenarioIframeApi.queryScenarioIframeAnnotationsApi,
-  getQualityRecords: sdkScenarioIframeApi.getScenarioIframeQualityRecordsApi,
-  saveAnnotations: sdkScenarioIframeApi.saveScenarioIframeAnnotationsApi,
-  saveQualityIssue: sdkScenarioIframeApi.saveScenarioIframeQualityIssueApi,
-  submitSample: sdkScenarioIframeApi.submitScenarioIframeSampleApi,
-  reviewSample: sdkScenarioIframeApi.reviewScenarioIframeSampleApi,
-  getOhifMetadata: sdkScenarioIframeApi.getScenarioIframeOhifMetadataApi,
-  getOhifStudy: sdkScenarioIframeApi.getScenarioIframeOhifStudyApi,
+  getTaskInfo: scenarioIframeHttpApi.getScenarioIframeTaskApi,
+  getLabelConfig: scenarioIframeHttpApi.getScenarioIframeLabelConfigApi,
+  getFrames: scenarioIframeHttpApi.getScenarioIframeFramesApi,
+  queryResources: scenarioIframeHttpApi.queryScenarioIframeResourcesApi,
+  queryAnnotations: scenarioIframeHttpApi.queryScenarioIframeAnnotationsApi,
+  getQualityRecords: scenarioIframeHttpApi.getScenarioIframeQualityRecordsApi,
+  saveAnnotations: scenarioIframeHttpApi.saveScenarioIframeAnnotationsApi,
+  saveQualityIssue: scenarioIframeHttpApi.saveScenarioIframeQualityIssueApi,
+  submitSample: scenarioIframeHttpApi.submitScenarioIframeSampleApi,
+  reviewSample: scenarioIframeHttpApi.reviewScenarioIframeSampleApi,
+  getOhifMetadata: scenarioIframeHttpApi.getScenarioIframeOhifMetadataApi,
+  getOhifStudy: scenarioIframeHttpApi.getScenarioIframeOhifStudyApi,
 } as const;

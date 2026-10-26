@@ -1,12 +1,10 @@
-import http from "@/api/tracking/http";
-import beacon from "@/api/tracking/beacon";
-import { preferBeacon } from "./service";
+import * as service from "@/api/tracking";
 import type { EventProperties, TrackingService } from "./types";
 
 /** 手动记录入口；传输错误只用于诊断，不影响业务流程。 */
 export class Tracking {
   // 固定使用平台 HTTP 作为降级服务，构造时不接受外部配置。
-  private readonly service = preferBeacon(beacon, http);
+  private readonly service = service;
   // 事件类型仅决定接口，未知类型统一使用通用接口。
   private readonly routes = new Map<string, keyof TrackingService>([
     ["heartbeat", "recordHeartbeat"],
