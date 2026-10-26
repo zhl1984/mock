@@ -2257,10 +2257,18 @@ export default {
         review: "审核",
         claim: "待领取",
       },
+      claimModal: {
+        title: "领取任务",
+        content: "是否确认领取该任务，领取任务后，该任务无法被他人领取？",
+        ok: "确认领取",
+        cancel: "取消",
+      },
       feedback: {
         actionUnavailable: "{name} 暂未接入任务处理页面",
         statisticsFailed: "任务统计加载失败",
         listFailed: "任务列表加载失败",
+        claimSuccess: "任务领取成功",
+        claimFailed: "任务领取失败",
       },
     },
   },

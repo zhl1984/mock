@@ -34,7 +34,8 @@
 - 项目任务页由公共组件 `ProjectTaskView`（`src/components/ProjectTaskView/`）承载：页面按路由中的项目业务编码调用真实接口（统计 `GET /task/statistics`、列表 `GET /task` 服务端分页，支持 `keyword`/`status`/`taskType` 服务端搜索与单选筛选），并开启 `checkPermissions`（组件 `check-permissions`），任务列表按当前用户返回操作权限；统计面板与任务列表的展示和交互详见 `src/components/ProjectTaskView/requirements.md`。
 - 项目任务页统计区域固定纵向布局：任务统计环形图、数据总量（含整体生产进度与已完成/未完成比例）、日产量三块面板，任务列表卡片自动铺满页面剩余空白；列表内容超过可用高度时仅表体滚动，分页保持在卡片底部。
 - 任务列表操作栏规则：先按任务状态决定按钮，再由权限决定可用性——未开始（`PENDING`）展示「待领取」，`canClaim` 为 `false` 时置灰不可点击；进行中（`IN_PROGRESS`）按任务类型展示「标注」（`ANNOTATION`）或「审核」（`QUALITY`），`canOperate` 为 `false` 时置灰不可点击；已完成（`COMPLETED`）按任务类型展示「标注/审核」且一律置灰不可点击。本入口列表请求携带 `checkPermissions=true`，权限为后端按当前用户计算的真实结果；后端未返回 `permissions` 时前端按状态兜底（待领取视为可领取、进行中视为可操作）。
-- 操作按钮点击后暂提示「尚未接入」，领取/标注/审核的真实跳转与提交行为待后续联调定义（后续将使用 `permissions.canOperate` 与原因文案）。
+- 「待领取」点击后弹出二次确认弹窗：标题「领取任务」，默认黄色警示图标，正文「是否确认领取该任务，领取任务后，该任务无法被他人领取？」，按钮「取消 / 确认领取」（确认领取为主按钮）；确认后调用领取接口，成功提示「任务领取成功」并刷新任务列表（该行转进行中、按最新状态与权限回显操作按钮），失败提示后端业务错误消息（无业务消息时提示「任务领取失败」）。
+- 「标注/审核」点击行为待后续联调定义，当前暂提示「尚未接入」（后续将使用 `permissions.canOperate` 与原因文案）。
 - 项目任务页面包屑为「任务管理 / 项目任务」，刷新直达保持一致。
 
 ## 状态处理
@@ -47,7 +48,7 @@
 
 - `getProjectStatisticsApi()`（`src/api/project.ts`）：`GET /projects/statistics`，与项目管理共用，驱动四张统计卡片。
 - `getProjectListApi(query)`（`src/api/project.ts`）：`GET /projects`，与项目管理共用，服务端分页查询项目列表；`ProjectListItem` 含后端随行返回的 `projectTypeCategory` 类型分类名称。
-- 项目任务页：`getTaskStatisticsApi(projectCode)`（`GET /task/statistics`）与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions: true })`（`GET /task`，服务端分页与搜索筛选；本入口携带 `checkPermissions` 获取按用户计算的行级权限），均在 `src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`；后端协议字段由 API 层转换为 `TaskWorkItem` 业务模型。
+- 项目任务页：`getTaskStatisticsApi(projectCode)`（`GET /task/statistics`）与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions: true })`（`GET /task`，服务端分页与搜索筛选；本入口携带 `checkPermissions` 获取按用户计算的行级权限），均在 `src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`；后端协议字段由 API 层转换为 `TaskWorkItem` 业务模型。领取接口 `claimTaskApi(taskId)`（`POST /task/{taskId}/claim`，路径参数任务 ID）同在 `src/api/task.ts`，联调期同样配置 `redirectOnNotFound: false`。
 
 ## 验收标准
 
@@ -56,5 +57,6 @@
 - 项目列表为真实数据：搜索、状态筛选、截止时间排序、分页均可触发服务端请求并正确回显；样本总数千分位右对齐，类型列展示 `projectTypeCategory`。
 - `COMPLETED`、`PENDING` 项目「进入项目」置灰；其余状态点击后进入 `/task-management/{projectCode}`，统计面板与任务列表展示该项目真实数据，面包屑为「任务管理 / 项目任务」。
 - 任务列表为真实数据：翻页与页大小变化触发服务端请求并正确回显总数；操作栏按 `canClaim` 展示「待领取」或「标注/审核」，已完成任务操作置灰。
+- 「待领取」点击弹出二次确认弹窗；确认领取成功提示「任务领取成功」且列表刷新（该行转进行中）；失败提示明确错误消息。
 - 列表加载失败与统计加载失败有明确错误提示，列表失败后可重新搜索触发恢复。
 - 空结果、开发/生产环境路由边界和未登录访问鉴权正常；深色主题与内容溢出展示正常。

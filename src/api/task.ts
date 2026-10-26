@@ -344,3 +344,70 @@ export async function getTaskListApi(
     list: data.list.map(convertTaskItem),
   };
 }
+
+/** 任务领取结果（前端业务模型）。 */
+export interface TaskClaimResult {
+  /** 领取的任务 ID。 */
+  taskId: number;
+  /** 领取后的作业类型。 */
+  taskType: TaskWorkType;
+  /** 领取后的任务状态（领取成功即为进行中）。 */
+  status: TaskWorkStatus;
+  /** 领取后的负责人用户 ID（当前用户）。 */
+  assigneeId: number | null;
+  /** 关联的质检任务 ID；无关联时为 null。 */
+  qualityTaskId: number | null;
+}
+
+/** /task/{taskId}/claim 响应的后端协议结构。 */
+interface TaskClaimResultDto {
+  taskId: number;
+  taskType: TaskTypeCode;
+  status: TaskStatusCode;
+  assigneeId: number | null;
+  qualityTaskId: number | null;
+}
+
+/**
+ * 领取任务：当前用户成为任务负责人，任务由待领取转为进行中。
+ * 用途：任务管理入口任务列表「待领取」二次确认后的提交。
+ * 参数：taskId 任务 ID（路径参数，整数）。
+ * 返回：TaskClaimResult，领取后的任务类型、状态与负责人信息。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function claimTaskApi(taskId: number): Promise<TaskClaimResult> {
+  const response = await http.post<ApiResponse<TaskClaimResultDto | null>>(
+    `/task/${taskId}/claim`,
+    {},
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.projectTask.feedback.claimFailed"),
+    );
+  }
+  const data = response.data.data;
+  // 领取结果缺失或编码异常属于协议错误，不得按成功提示处理。
+  if (
+    !data ||
+    !Number.isSafeInteger(data.taskId) ||
+    !(data.taskType in TASK_TYPE_BY_CODE) ||
+    !(data.status in TASK_STATUS_BY_CODE) ||
+    (data.assigneeId !== null && !Number.isSafeInteger(data.assigneeId)) ||
+    (data.qualityTaskId !== null && !Number.isSafeInteger(data.qualityTaskId))
+  ) {
+    throw new Error(
+      i18n.global.t("taskManagement.projectTask.feedback.claimFailed"),
+    );
+  }
+  return {
+    taskId: data.taskId,
+    taskType: TASK_TYPE_BY_CODE[data.taskType],
+    status: TASK_STATUS_BY_CODE[data.status],
+    assigneeId: data.assigneeId,
+    qualityTaskId: data.qualityTaskId,
+  };
+}
