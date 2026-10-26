@@ -130,7 +130,7 @@ validate-release-ci:
         fail "检测到旧 BRANCH_ROLE 分支专用标记"
       fi
       case "$BRANCH" in
-        dev|test|master|main|unknown) ;;
+        dev|test|master|main|UI|unknown) ;;
         *) fail "未知分支：$BRANCH" ;;
       esac
       echo "validate-release-ci OK: unified three-environment configuration"
