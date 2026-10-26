@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
 import ProjectTaskView from "@/components/ProjectTaskView/index.vue";
 import type { TaskWorkItem } from "@/api/task";
@@ -13,6 +13,7 @@ import {
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -67,18 +68,18 @@ function handleClaimTask(task: TaskWorkItem): void {
   });
 }
 
-/** 任务列表操作入口：待领取走领取确认流程，标注/审核行为待后续联调定义。 */
+/** 任务列表操作入口：待领取走领取确认流程，标注/审核进入任务详情页。 */
 function handleTaskAction(task: TaskWorkItem): void {
   if (isActionDisabled(task)) return;
   if (task.status === "pending") {
     handleClaimTask(task);
     return;
   }
-  message.info(
-    t("taskManagement.projectTask.feedback.actionUnavailable", {
-      name: task.name,
-    }),
-  );
+  // 标注/审核进入 v0.8 任务详情页；项目编码随路径携带，保证面包屑与返回可用。
+  void router.push({
+    name: "task-management-task-detail",
+    params: { id: projectCode.value, taskId: String(task.id) },
+  });
 }
 
 /** 页面挂载时设置稳定的二级面包屑，刷新直达也保持一致。 */

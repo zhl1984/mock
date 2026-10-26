@@ -43,11 +43,11 @@ function toReassignTask(record: TaskWorkItem): AnnotationTask {
   };
 }
 
-/** 进入既有标注任务详情页（按任务 id）。 */
+/** 进入 v0.8 任务详情页（共享组件，按任务 id）。 */
 function handleViewTask(record: TaskWorkItem): void {
   void router.push({
-    name: "annotation-task-detail",
-    params: { id: String(record.id) },
+    name: "project-task-detail-v2",
+    params: { id: projectCode.value, taskId: String(record.id) },
   });
 }
 
