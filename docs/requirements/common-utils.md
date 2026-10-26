@@ -8,13 +8,14 @@
 
 - 入参为 `designerCode` 与 `{ taskId, itemId, qualityTaskId?, status? }`。
 - `3D_DY` 使用 `taskId`、`clipId`（由 `itemId` 映射）和状态模式参数；质检任务场景额外传 `qualityTaskId`，普通标注任务不传。
-- 其他工作台使用通用 `taskId`、`itemId`，并透传可选 `status`。
+- 医疗设计器已移除；`CT_DESIGNER` 保留为接口类型，入口统一提示“建设中”并终止跳转，不再读取医疗工作台地址或拼接参考检查参数。
 - 未配置地址时提示并终止跳转。
 
 ## 验收标准
 
 - 地址参数按工作台协议生成并进行 URL 编码。
 - 跳转使用新窗口及 `noopener,noreferrer`。
+- 医疗项目及真实医疗任务入口均不打开新窗口，点云的任务参数、状态模式和质检上下文保持原规则。
 
 ## 浏览器 UUID 兼容（2026-10-23）
 

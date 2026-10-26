@@ -25,7 +25,7 @@ const {
   getProjectStatisticsApi: vi.fn(),
   infoMessage: vi.fn(),
   routerPush: vi.fn(),
-  routerResolve: vi.fn(() => ({ href: "/uitool/ct-designer?reference-study" })),
+  routerResolve: vi.fn(() => ({ href: "/resolved-workbench" })),
   successMessage: vi.fn(),
 }));
 vi.mock("vue-router", async (importOriginal) => {
@@ -149,7 +149,7 @@ describe("ProjectManagement", () => {
     vi.unstubAllEnvs();
   });
 
-  it("医疗项目详情直接打开最新工作台，其他项目详情保留原路由", async () => {
+  it("医疗项目入口提示建设中，其他项目详情保留原路由", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const container = document.createElement("div");
     const app = createApp(ProjectManagement).use(i18n);
@@ -170,23 +170,9 @@ describe("ProjectManagement", () => {
     );
     expect(medicalDetail).toBeDefined();
     medicalDetail!.click();
-    expect(routerResolve).toHaveBeenCalledWith({
-      name: "ct-designer",
-      query: {
-        projectId: "PJ202610210001",
-        sourceTaskId: undefined,
-        sourceItemId: undefined,
-        taskId: "53",
-        itemId: "134",
-        StudyInstanceUIDs:
-          "1.3.6.1.4.1.14519.5.2.1.6279.6001.178055839088630125000227320316",
-      },
-    });
-    expect(open).toHaveBeenCalledWith(
-      "/uitool/ct-designer?reference-study",
-      "_blank",
-      "noopener,noreferrer",
-    );
+    expect(infoMessage).toHaveBeenCalledWith("建设中");
+    expect(routerResolve).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
     expect(routerPush).not.toHaveBeenCalled();
 
     // 道路项目“详情”仍打开任务列表，不受医疗入口变更影响。
@@ -198,7 +184,7 @@ describe("ProjectManagement", () => {
       name: "project-management-tasks",
       params: { id: "PJ202609230001" },
     });
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
 
     // 医疗项目“编辑”仍可访问原有项目配置。
     [...medicalActions.querySelectorAll("button")]

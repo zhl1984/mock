@@ -1367,7 +1367,6 @@ export default {
       merchantManagement: "商户列表",
       imageAnnotationWorkbench: "2D图像标注",
       pointCloudDesigner: "点云设计器",
-      ctDesigner: "CT设计器",
     },
     pages: {
       home: "首页",

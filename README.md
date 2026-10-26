@@ -28,30 +28,21 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 
 ## 运行环境建议
 
-- Node.js：`24.x LTS`（医疗子工程要求 24+）
+- Node.js：`24.x LTS`
 - Yarn：`4.16.0`（由 Corepack 按 packageManager 选择）
 - 浏览器：Chrome、Edge、Firefox、Safari 的现代版本
 - 编辑器：Visual Studio Code
 
 ## 本地开发
 
-集成医疗设计器后使用 Node.js **24+** 与 Corepack。管理端继续使用 Yarn 4，
-`medical-designer/` 保留医疗工程的 pnpm 11 独立工具链与锁文件。
+使用 Node.js **24+** 与 Corepack，管理端使用 Yarn 4。
 
 ```bash
 yarn install
 yarn dev
 ```
 
-`yarn dev` 首次启动会自动安装并构建工程内的医疗设计器，后续按源码指纹复用构建。
-从医学影像项目的任务中点击“进入工作台”访问；入口地址为 `/uitool/ct-designer`，侧栏不展示设计器菜单。
-医疗源码、依赖和资源均在本工程内，不需要启动另一份医疗工程或 3001 服务。
-CT 影像仍需原 DICOMweb 数据服务可访问。独立配置与来源说明见
-[医疗集成说明](medical-designer/INTEGRATION.md)。
-
-修改医疗源码后重启 `yarn dev`，或执行 `yarn medical:build` 强制重建。
-`yarn build` 自动包含医疗构建，输出 `dist/ct-designer/`，
-部署时沿用 `deploy/nginx/default.conf` 中医疗子路由的回退规则。
+`yarn dev` 启动管理端主应用。医学影像项目的工作台入口暂显示“建设中”，不打开独立医疗设计器。
 
 UI 设计 mock 样例维护在项目 `mock/data/`。本地开发通过文件保存；构建预览和远端静态页面直接使用随构建内置的样例，无需 mock 接口。远端操作仅当前页面生效，刷新恢复样例。运行方式见 [Mock 文件说明](mock/README.md)。
 
@@ -72,18 +63,8 @@ yarn install --immutable
 yarn build
 ```
 
-`yarn build` 按顺序准备医疗设计器、执行 Vite 生产打包、校验部署产物。
-医疗源码未变化时复用本地构建；`yarn build:medical` 可强制重新构建医疗设计器。
-`yarn build:app` 仅构建管理端，适用于已准备好医疗资源的场景，不代表完整构建。
-原有 `medical:prepare` 和 `medical:build` 命令继续兼容。
-
-完整产物为 `dist/`，包含主应用 `index.html`、`assets/` 与医疗子应用
-`ct-designer/`。`yarn build:verify` 检查两个应用入口、医疗运行时配置和主应用脚本，
-缺少文件时返回非零状态。Docker 使用 Node 24 构建后将该目录复制至 Nginx。
-
-`yarn preview` 仅用于本地检查产物，不能作为生产服务器；生产使用
-`deploy/nginx/default.conf`，分别处理主应用和医疗子应用的 history 回退，
-并将 `/api/` 转发至后端。`VITE_PROXY_URL` 只用于开发代理，生产不依赖 Vite 代理。
+`yarn build` 执行管理端生产打包和产物校验，完整产物为 `dist/`，包含主应用 `index.html` 与 `assets/`。
+`yarn preview` 仅用于本地检查产物，不能作为生产服务器；生产使用 `deploy/nginx/default.conf`，并将 `/api/` 转发至后端。
 
 按本轮约定，打包与质量检查独立：`yarn check` 执行格式、ESLint 和完整类型检查，
 `yarn type-check` 使用项目引用检查应用与工程配置，失败会如实返回非零状态。

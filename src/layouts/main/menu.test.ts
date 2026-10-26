@@ -92,16 +92,15 @@ const translations: Record<string, string> = {
   "navigation.groups.designers": "设计器",
   "navigation.menus.imageAnnotationWorkbench": "2D图像标注",
   "navigation.menus.pointCloudDesigner": "点云设计器",
-  "navigation.menus.ctDesigner": "CT设计器",
 };
 
 describe("getGroupedMenus", () => {
   it("侧栏隐藏设计器分组，既有独立工作区路由仍可访问", () => {
     const permitted = getRoutes(MENU_TREE);
-    // Adding a standalone tool must not change the management login landing page.
-    expect(permitted.find((route) => route.meta?.menu === true)?.name).not.toBe(
-      "ct-designer",
-    );
+    // 独立工作台不得成为管理平台登录后的默认菜单。
+    expect(
+      permitted.find((route) => route.meta?.menu === true)?.meta?.layout,
+    ).toBe("main");
     const designers = getGroupedMenus(
       MENU_TREE,
       permitted,
@@ -110,11 +109,7 @@ describe("getGroupedMenus", () => {
 
     expect(designers).toBeUndefined();
     // Sidebar visibility must not remove task workbench routes or authentication.
-    for (const name of [
-      "ct-designer",
-      "image-annotation-workbench",
-      "point-cloud-designer",
-    ]) {
+    for (const name of ["image-annotation-workbench", "point-cloud-designer"]) {
       expect(permitted.find((route) => route.name === name)).toMatchObject({
         meta: { menu: false, requiresAuth: true, layout: "fullscreen" },
       });
