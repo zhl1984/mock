@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const httpMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/api/http", () => ({ default: httpMock }));
-import scenarioIframeApi from "@/api/scenario-iframe/http";
+import * as scenarioIframeApi from "@/api/scenario-iframe";
 
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());

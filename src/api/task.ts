@@ -151,8 +151,8 @@ interface TaskItemDto {
   assigneeId: number | null;
   startAt: string | null;
   endAt: string | null;
-  /** 任务行操作权限；联调期后端可能暂未返回，缺省时按状态兜底。 */
-  permissions: TaskPermissionsDto | null;
+  /** 任务行操作权限；仅携带 checkPermissions 的入口返回，项目管理等入口后端整体不返回该字段，缺省时按状态兜底。 */
+  permissions?: TaskPermissionsDto | null;
 }
 
 /** /task 分页响应的后端协议结构。 */
@@ -277,8 +277,11 @@ function convertTaskItem(dto: TaskItemDto): TaskWorkItem {
     (dto.assigneeId !== null && !Number.isSafeInteger(dto.assigneeId)) ||
     (dto.startAt !== null && typeof dto.startAt !== "string") ||
     (dto.endAt !== null && typeof dto.endAt !== "string") ||
-    // permissions 联调期可能整体缺省：存在但结构异常才视为协议错误。
-    (dto.permissions !== null && isInvalidPermissions(dto.permissions))
+    // permissions 仅携带 checkPermissions 的入口返回，其他入口响应整体不含该
+    // 字段（undefined）；字段存在但结构异常才视为协议错误。
+    (dto.permissions !== undefined &&
+      dto.permissions !== null &&
+      isInvalidPermissions(dto.permissions))
   ) {
     throw new Error(
       i18n.global.t("taskManagement.projectTask.feedback.listFailed"),

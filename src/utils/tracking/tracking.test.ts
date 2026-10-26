@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Tracking } from "./tracking";
-import service from "@/api/tracking/http";
-vi.mock("@/api/tracking/http", () => ({
-  default: { recordEvent: vi.fn(), recordHeartbeat: vi.fn() },
+import * as service from "@/api/tracking";
+vi.mock("@/api/tracking", () => ({
+  recordEvent: vi.fn(),
+  recordHeartbeat: vi.fn(),
 }));
 
 describe("Tracking error isolation", () => {

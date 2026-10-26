@@ -51,6 +51,11 @@ function handleViewTask(record: TaskWorkItem): void {
   });
 }
 
+/** 已完成任务生产已结束，不允许再变更负责人，重新指派按钮置灰。 */
+function isReassignDisabled(record: TaskWorkItem): boolean {
+  return record.status === "completed";
+}
+
 /** 共享组件实例引用：重新指派成功后调用其 refresh 刷新任务列表。 */
 const taskViewRef = ref<InstanceType<typeof ProjectTaskView>>();
 
@@ -86,11 +91,16 @@ onMounted(() => {
     <ProjectTaskView ref="taskViewRef" :project-code="projectCode">
       <template #actions="{ record }">
         <a-button type="link" size="small" @click="handleViewTask(record)">{{
-          t("projectManagement.actions.detail")
+          t("projectManagement.actions.view")
         }}</a-button>
-        <a-button type="link" size="small" @click="handleReassign(record)">{{
-          t("projectManagement.detail.actions.reassign")
-        }}</a-button>
+        <!-- 已完成任务重新指派置灰，仅未开始与进行中任务允许变更负责人。 -->
+        <a-button
+          type="link"
+          size="small"
+          :disabled="isReassignDisabled(record)"
+          @click="handleReassign(record)"
+          >{{ t("projectManagement.detail.actions.reassign") }}</a-button
+        >
       </template>
     </ProjectTaskView>
     <ReassignModal

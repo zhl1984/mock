@@ -1,4 +1,6 @@
 /** 场景工作台 v0.8-1010 协议；不包含由其他模块维护的计时心跳。 */
+import http from "@/api/http";
+
 export type ScenarioIframeId = number | string;
 /** 动态标签配置与几何数据只约束为 JSON，不推测具体场景的字段。 */
 export type ScenarioIframeJson =
@@ -14,6 +16,7 @@ export interface ScenarioIframeResponse<T> {
   message?: string | null;
   data?: T | null;
 }
+
 /** Long 时间戳在文档示例中以字符串返回，保留精度而不强制转换。 */
 export type ScenarioIframeTimestamp = number | string;
 export interface ScenarioIframePageQuery {
@@ -238,210 +241,193 @@ export interface ScenarioHttpClient {
 }
 
 /** Build business requests with an explicitly selected transport. */
-export function createScenarioIframeRequests(http: ScenarioHttpClient) {
-  /** 校验业务码，优先返回内层业务消息，其次采用外层消息。 */
-  function assertSuccess<T>(
-    response: ScenarioHttpResponse<ScenarioIframeResponse<T>>,
-  ): void {
-    // HTTP 200/400 都可能 fulfilled，不能以 HTTP 状态替代业务成功判定。
-    if (String(response.data?.code) !== "0") {
-      throw new Error(
-        response.data?.message ||
-          (response as { message?: string }).message ||
-          "Scenario workbench request failed",
-      );
-    }
-  }
-
-  /** 提取必需数据，缺失时拒绝，避免向调用方返回伪造的空业务对象。 */
-  function requiredData<T>(
-    response: ScenarioHttpResponse<ScenarioIframeResponse<T>>,
-  ): T {
-    assertSuccess(response);
-    // false 与 0 是合法响应，只有 null/undefined 表示缺失。
-    if (response.data.data == null)
-      throw new Error("Scenario workbench response data is missing");
-    return response.data.data;
-  }
-
-  /** 校验列表结构，避免成功码下的错误结构引发页面遍历异常。 */
-  function requireArray(value: unknown): void {
-    if (!Array.isArray(value))
-      throw new Error("Scenario workbench list is invalid");
-  }
-
-  /** 查询 taskId 对应任务及样本列表；返回原始任务模型。 */
-  async function getScenarioIframeTaskApi(
-    taskId: ScenarioIframeId,
-  ): Promise<ScenarioIframeTask> {
-    const data = requiredData(
-      await http.get<ScenarioIframeResponse<ScenarioIframeTask>>(
-        `/task-items/${taskId}`,
-      ),
-    );
-    requireArray(data.samples);
-    return data;
-  }
-
-  /** 查询标注任务标签配置；返回自定义与全局标签及其属性、工具数组。 */
-  async function getScenarioIframeLabelConfigApi(
-    taskId: ScenarioIframeId,
-  ): Promise<ScenarioIframeLabelConfig> {
-    const data = requiredData(
-      await http.get<ScenarioIframeResponse<ScenarioIframeLabelConfig>>(
-        `/annotation-tasks/${taskId}/label-config`,
-      ),
-    );
-    requireArray(data.labels);
-    requireArray(data.globalLabels);
-    return data;
-  }
-
-  /** 按 itemId 查询分页帧列表；文档未定义分页请求字段，暂不发送额外参数。 */
-  async function getScenarioIframeFramesApi(
-    itemId: ScenarioIframeId,
-  ): Promise<ScenarioIframePage<ScenarioIframeFrame>> {
-    const data = requiredData(
-      await http.get<
-        ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
-      >(`/annotation-items/${itemId}/frames`),
-    );
-    requireArray(data.list);
-    return data;
-  }
-
-  /** 根据样本和必填 frameIds 查询帧资源及资源的多种表示。 */
-  async function queryScenarioIframeResourcesApi(
-    itemId: ScenarioIframeId,
-    input: ScenarioIframeResourcesQuery,
-  ): Promise<ScenarioIframeResourcesResult> {
-    const data = requiredData(
-      await http.post<ScenarioIframeResponse<ScenarioIframeResourcesResult>>(
-        `/annotation-items/${itemId}/frames/resources/query`,
-        input,
-      ),
-    );
-    requireArray(data.list);
-    return data;
-  }
-
-  /** 查询 taskId、itemId 下指定帧的人工和模型结果；省略 frameIds 查询全部。 */
-  async function queryScenarioIframeAnnotationsApi(
-    taskId: ScenarioIframeId,
-    itemId: ScenarioIframeId,
-    input: ScenarioIframeAnnotationsQuery = {},
-  ): Promise<ScenarioIframeAnnotationsResult> {
-    const data = requiredData(
-      await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
-        `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
-        input,
-      ),
-    );
-    requireArray(data.list);
-    return data;
-  }
-
-  /** 保存样本帧的完整人工快照；未提交的帧不变，返回后端布尔结果。 */
-  async function saveScenarioIframeAnnotationsApi(
-    taskId: ScenarioIframeId,
-    itemId: ScenarioIframeId,
-    input: ScenarioIframeSaveAnnotationsInput,
-  ): Promise<boolean> {
-    return requiredData(
-      await http.post<ScenarioIframeResponse<boolean>>(
-        `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
-        input,
-      ),
+/** 校验业务码，优先返回内层业务消息，其次采用外层消息。 */
+function assertSuccess<T>(
+  response: ScenarioHttpResponse<ScenarioIframeResponse<T>>,
+): void {
+  // HTTP 200/400 都可能 fulfilled，不能以 HTTP 状态替代业务成功判定。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      response.data?.message ||
+        (response as { message?: string }).message ||
+        "Scenario workbench request failed",
     );
   }
+}
 
-  /** 分页查询质检任务提交历史；默认页码 1、每页 10 由后端处理，total 为提交数。 */
-  async function getScenarioIframeQualityRecordsApi(
-    qualityTaskId: ScenarioIframeId,
-    query: ScenarioIframePageQuery = {},
-  ): Promise<ScenarioIframePage<ScenarioIframeQualityRecord>> {
-    const data = requiredData(
-      await http.get<
-        ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeQualityRecord>>
-      >(`/quality-tasks/${qualityTaskId}/quality-records`, {
-        params: query,
-      }),
-    );
-    requireArray(data.list);
-    return data;
-  }
+/** 提取必需数据，缺失时拒绝，避免向调用方返回伪造的空业务对象。 */
+function requiredData<T>(
+  response: ScenarioHttpResponse<ScenarioIframeResponse<T>>,
+): T {
+  assertSuccess(response);
+  // false 与 0 是合法响应，只有 null/undefined 表示缺失。
+  if (response.data.data == null)
+    throw new Error("Scenario workbench response data is missing");
+  return response.data.data;
+}
 
-  /** 保存质检任务下单个问题；输入样本或对象关联与描述，返回问题 ID。 */
-  async function saveScenarioIframeQualityIssueApi(
-    qualityTaskId: ScenarioIframeId,
-    input: ScenarioIframeQualityIssueInput,
-  ): Promise<number> {
-    return requiredData(
-      await http.post<ScenarioIframeResponse<number>>(
-        `/quality-tasks/${qualityTaskId}/quality-issues`,
-        input,
-      ),
-    );
-  }
+/** 校验列表结构，避免成功码下的错误结构引发页面遍历异常。 */
+function requireArray(value: unknown): void {
+  if (!Array.isArray(value))
+    throw new Error("Scenario workbench list is invalid");
+}
 
-  /** 提交 taskId 下当前样本；成功响应不包含业务 data。 */
-  async function submitScenarioIframeSampleApi(
-    taskId: ScenarioIframeId,
-    itemId: ScenarioIframeId,
-  ): Promise<void> {
-    assertSuccess(
-      await http.post<ScenarioIframeResponse<never>>(
-        `/annotation-tasks/${taskId}/items/${itemId}/submit`,
-      ),
-    );
-  }
+/** 查询 taskId 对应任务及样本列表；返回原始任务模型。 */
+export async function getScenarioIframeTaskApi(
+  taskId: ScenarioIframeId,
+): Promise<ScenarioIframeTask> {
+  const data = requiredData(
+    await http.get<ScenarioIframeResponse<ScenarioIframeTask>>(
+      `/task-items/${taskId}`,
+    ),
+  );
+  requireArray(data.samples);
+  return data;
+}
 
-  /** 审核指定质检样本；驳回须携带原因和意见类型，响应结构待后端补充。 */
-  async function reviewScenarioIframeSampleApi(
-    taskId: ScenarioIframeId,
-    itemId: ScenarioIframeId,
-    input: ScenarioIframeQualityReviewInput,
-  ): Promise<ScenarioIframeQualityReviewResult> {
-    const response = await http.post<
-      ScenarioIframeResponse<ScenarioIframeQualityReviewResult>
-    >(`/quality-tasks/${taskId}/items/${itemId}/review`, input);
-    assertSuccess(response);
-    return response.data.data;
-  }
+/** 查询标注任务标签配置；返回自定义与全局标签及其属性、工具数组。 */
+export async function getScenarioIframeLabelConfigApi(
+  taskId: ScenarioIframeId,
+): Promise<ScenarioIframeLabelConfig> {
+  const data = requiredData(
+    await http.get<ScenarioIframeResponse<ScenarioIframeLabelConfig>>(
+      `/annotation-tasks/${taskId}/label-config`,
+    ),
+  );
+  requireArray(data.labels);
+  requireArray(data.globalLabels);
+  return data;
+}
 
-  /** GET 查询 itemId 下全部 DCM 元数据；文档未定义响应，返回原始数据供后续收窄。 */
-  async function getScenarioIframeOhifMetadataApi(
-    itemId: ScenarioIframeId,
-  ): Promise<ScenarioIframeOhifMetadata> {
-    const response = await http.get<ScenarioIframeOhifMetadata>(
-      `/annotation-tasks/ohif/metadata/${itemId}`,
-    );
-    return response.data;
-  }
+/** 按 itemId 查询分页帧列表；文档未定义分页请求字段，暂不发送额外参数。 */
+export async function getScenarioIframeFramesApi(
+  itemId: ScenarioIframeId,
+): Promise<ScenarioIframePage<ScenarioIframeFrame>> {
+  const data = requiredData(
+    await http.get<
+      ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
+    >(`/annotation-items/${itemId}/frames`),
+  );
+  requireArray(data.list);
+  return data;
+}
 
-  /** GET 查询样本影像 study；沿用已有接口包装，返回含 studyInstanceUID 的对象。 */
-  async function getScenarioIframeOhifStudyApi(
-    itemId: ScenarioIframeId,
-  ): Promise<ScenarioIframeOhifStudy> {
-    return requiredData(
-      await http.get<ScenarioIframeResponse<ScenarioIframeOhifStudy>>(
-        `/annotation-tasks/ohif/${itemId}`,
-      ),
-    );
-  }
+/** 根据样本和必填 frameIds 查询帧资源及资源的多种表示。 */
+export async function queryScenarioIframeResourcesApi(
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeResourcesQuery,
+): Promise<ScenarioIframeResourcesResult> {
+  const data = requiredData(
+    await http.post<ScenarioIframeResponse<ScenarioIframeResourcesResult>>(
+      `/annotation-items/${itemId}/frames/resources/query`,
+      input,
+    ),
+  );
+  requireArray(data.list);
+  return data;
+}
 
-  return {
-    getScenarioIframeTaskApi,
-    getScenarioIframeLabelConfigApi,
-    getScenarioIframeFramesApi,
-    queryScenarioIframeResourcesApi,
-    queryScenarioIframeAnnotationsApi,
-    saveScenarioIframeAnnotationsApi,
-    getScenarioIframeQualityRecordsApi,
-    saveScenarioIframeQualityIssueApi,
-    submitScenarioIframeSampleApi,
-    reviewScenarioIframeSampleApi,
-    getScenarioIframeOhifMetadataApi,
-    getScenarioIframeOhifStudyApi,
-  };
+/** 查询 taskId、itemId 下指定帧的人工和模型结果；省略 frameIds 查询全部。 */
+export async function queryScenarioIframeAnnotationsApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeAnnotationsQuery = {},
+): Promise<ScenarioIframeAnnotationsResult> {
+  const data = requiredData(
+    await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
+      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
+      input,
+    ),
+  );
+  requireArray(data.list);
+  return data;
+}
+
+/** 保存样本帧的完整人工快照；未提交的帧不变，返回后端布尔结果。 */
+export async function saveScenarioIframeAnnotationsApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeSaveAnnotationsInput,
+): Promise<boolean> {
+  return requiredData(
+    await http.post<ScenarioIframeResponse<boolean>>(
+      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
+      input,
+    ),
+  );
+}
+
+/** 分页查询质检任务提交历史；默认页码 1、每页 10 由后端处理，total 为提交数。 */
+export async function getScenarioIframeQualityRecordsApi(
+  qualityTaskId: ScenarioIframeId,
+  query: ScenarioIframePageQuery = {},
+): Promise<ScenarioIframePage<ScenarioIframeQualityRecord>> {
+  const data = requiredData(
+    await http.get<
+      ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeQualityRecord>>
+    >(`/quality-tasks/${qualityTaskId}/quality-records`, {
+      params: query,
+    }),
+  );
+  requireArray(data.list);
+  return data;
+}
+
+/** 保存质检任务下单个问题；输入样本或对象关联与描述，返回问题 ID。 */
+export async function saveScenarioIframeQualityIssueApi(
+  qualityTaskId: ScenarioIframeId,
+  input: ScenarioIframeQualityIssueInput,
+): Promise<number> {
+  return requiredData(
+    await http.post<ScenarioIframeResponse<number>>(
+      `/quality-tasks/${qualityTaskId}/quality-issues`,
+      input,
+    ),
+  );
+}
+
+/** 提交 taskId 下当前样本；成功响应不包含业务 data。 */
+export async function submitScenarioIframeSampleApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+): Promise<void> {
+  assertSuccess(
+    await http.post<ScenarioIframeResponse<never>>(
+      `/annotation-tasks/${taskId}/items/${itemId}/submit`,
+    ),
+  );
+}
+
+/** 审核指定质检样本；驳回须携带原因和意见类型，响应结构待后端补充。 */
+export async function reviewScenarioIframeSampleApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeQualityReviewInput,
+): Promise<ScenarioIframeQualityReviewResult> {
+  const response = await http.post<
+    ScenarioIframeResponse<ScenarioIframeQualityReviewResult>
+  >(`/quality-tasks/${taskId}/items/${itemId}/review`, input);
+  assertSuccess(response);
+  return response.data.data;
+}
+
+/** GET 查询 itemId 下全部 DCM 元数据；文档未定义响应，返回原始数据供后续收窄。 */
+export async function getScenarioIframeOhifMetadataApi(
+  itemId: ScenarioIframeId,
+): Promise<ScenarioIframeOhifMetadata> {
+  const response = await http.get<ScenarioIframeOhifMetadata>(
+    `/annotation-tasks/ohif/metadata/${itemId}`,
+  );
+  return response.data;
+}
+
+/** GET 查询样本影像 study；沿用已有接口包装，返回含 studyInstanceUID 的对象。 */
+export async function getScenarioIframeOhifStudyApi(
+  itemId: ScenarioIframeId,
+): Promise<ScenarioIframeOhifStudy> {
+  return requiredData(
+    await http.get<ScenarioIframeResponse<ScenarioIframeOhifStudy>>(
+      `/annotation-tasks/ohif/${itemId}`,
+    ),
+  );
 }

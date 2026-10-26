@@ -1,6 +1,6 @@
 # 项目任务页（v0.8 新版二级页）
 
-> UI 设计分支说明：本页面为 v0.8 设计稿的项目任务页，由项目列表「任务」操作进入。页面内容由公共组件 `ProjectTaskView` 承载，任务统计（`GET /task/statistics`）与任务列表（`GET /task`，服务端分页）均已接入真实接口；两个入口仅任务列表操作栏不同，本页操作栏为「详情 / 重新指派」。原 `/project-management/:id` 路由已改造为 SALT 自主学习记录页（仅保留模型自迭代面板），「重新指派」弹窗组件 `ReassignModal` 仍保留在 `src/views/project-details/components/` 供本页跨页复用。
+> UI 设计分支说明：本页面为 v0.8 设计稿的项目任务页，由项目列表「详情」操作进入。页面内容由公共组件 `ProjectTaskView` 承载，任务统计（`GET /task/statistics`）与任务列表（`GET /task`，服务端分页）均已接入真实接口；两个入口仅任务列表操作栏不同，本页操作栏为「查看 / 重新指派」。原 `/project-management/:id` 路由已改造为 SALT 自主学习记录页（仅保留模型自迭代面板），「重新指派」弹窗组件 `ReassignModal` 仍保留在 `src/views/project-details/components/` 供本页跨页复用。
 
 ## 功能目标
 
@@ -8,8 +8,8 @@
 
 ## 使用场景
 
-- 用户在项目列表点击「任务」按钮，查看所选项目的生产统计并浏览、操作任务。
-- 用户对任务行「详情」进入 v0.8 任务详情页，或「重新指派」变更任务负责人。
+- 用户在项目列表点击「详情」按钮（原「任务」入口更名）进入本页，查看所选项目的生产统计并浏览、操作任务。
+- 用户对任务行「查看」进入 v0.8 任务详情页，或「重新指派」变更任务负责人（已完成任务置灰不可点击）。
 
 ## 字段与展示内容
 
@@ -18,15 +18,15 @@
 - 任务统计环形图：待开始、进行中、已完成三种任务数量，中心显示任务总数。
 - 数据总量：数据总量（条）、已完成、待开始、标注中、质检中、未完成五项指标，以及整体生产进度（已完成/数据总量）进度条和已完成、未完成两个比例百分数（保留 1 位小数）。
 - 日产量：按日完成数据量折线图。
-- 任务列表列：任务名称（加粗）、类型（标注任务/审核任务）、状态（待开始/进行中/已完成）、样本总数（创建时固化的 `sampleTotal`）、已提交（`processedCount` 当前已处理样本数）、操作（固定右侧，本页插槽渲染「详情」「重新指派」）。
+- 任务列表列：任务名称（加粗）、类型（标注任务/审核任务）、状态（待开始/进行中/已完成）、样本总数（创建时固化的 `sampleTotal`）、已提交（`processedCount` 当前已处理样本数）、操作（固定右侧，本页插槽渲染「查看」「重新指派」）。
 
 ## 交互规则
 
 - 路由 `/project-management/task/:id`，路由名 `project-task-v2`；主布局、无菜单项、沿用 `project-management` 权限键；面包屑「项目管理 / 项目任务」，直达地址生成一致面包屑。
-- 项目列表仅「任务」按钮进入本页；「详情」进入新版详情总览页，「记录」仍进入旧版详情页。
+- 项目列表「详情」按钮进入本页（原「任务」入口按 v0.8 设计更名，路由与页面内容不变）；「记录」仅对开启自迭代的项目展示，仍进入旧版 SALT 记录页；「编辑」进入新建页编辑模式。
 - 统计与列表均按路由中的项目业务编码请求真实接口；列表翻页、页大小变化触发服务端请求，搜索与类型/状态筛选为服务端单选查询，条件变化回到第一页（组件统一行为）。
-- 任务行「详情」进入 v0.8 任务详情页 `/project-management/task/{projectCode}/detail/{taskId}`（路由名 `project-task-detail-v2`），页面由公共组件 `TaskDetailView` 承载，面包屑「项目管理 / 项目任务 / 标注任务详情（或审核任务详情）」；详情与样本列表为真实接口（详见 `src/components/TaskDetailView/requirements.md`）。旧版标注任务详情页 `/annotation-task/:id` 路由保留，供工作台等既有入口继续使用。
-- 任务行「重新指派」复用 `src/views/project-details/components/` 下的 `ReassignModal` 组件（直接跨页引用）：弹窗按项目加载标注员候选并禁选当前负责人（`assigneeId`，待领取行无负责人不禁选），提交调用真实指派接口；操作列使用链接按钮，与项目列表页操作列保持一致（操作列空间受限的既有例外）。
+- 任务行「查看」进入 v0.8 任务详情页 `/project-management/task/{projectCode}/detail/{taskId}`（路由名 `project-task-detail-v2`），页面由公共组件 `TaskDetailView` 承载，面包屑「项目管理 / 项目任务 / 标注任务详情（或审核任务详情）」；详情与样本列表为真实接口（详见 `src/components/TaskDetailView/requirements.md`）。旧版标注任务详情页 `/annotation-task/:id` 路由保留，供工作台等既有入口继续使用。
+- 任务行「重新指派」复用 `src/views/project-details/components/` 下的 `ReassignModal` 组件（直接跨页引用）：弹窗为「重新指派」标题、「项目标注员成员」处理人下拉（占位「指派处理人：」，支持按姓名搜索）与「取消/确定」底部按钮；弹窗按项目加载标注员候选并禁选当前负责人（`assigneeId`，待领取行无负责人不禁选），提交调用真实指派接口，完整交互规范见 `src/views/project-details/requirements.md` 的「重新指派成员」一节；已完成（`COMPLETED`）任务的「重新指派」置灰禁用，仅未开始与进行中任务允许变更负责人；操作列使用链接按钮，与项目列表页操作列保持一致（操作列空间受限的既有例外）。
 - 重新指派成功后调用共享组件的 `refresh()` 刷新任务列表，处理人随最新指派结果回显。
 - 浅色、深色主题均通过主题令牌取色；长文本换行不撑破卡片。
 
@@ -37,7 +37,7 @@
 
 ## 接口依赖
 
-- `getTaskStatisticsApi(projectCode)` 与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType? })`（`src/api/task.ts`）：`GET /task/statistics` 与 `GET /task`，后端协议字段由 API 层转换为业务模型。本入口**不携带 `checkPermissions`**（与任务管理入口的差异点）：响应不含行内 `permissions`，前端按状态兜底；本页操作栏为「详情/重新指派」，不依赖权限字段。两接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
+- `getTaskStatisticsApi(projectCode)` 与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType? })`（`src/api/task.ts`）：`GET /task/statistics` 与 `GET /task`，后端协议字段由 API 层转换为业务模型。本入口**不携带 `checkPermissions`**（与任务管理入口的差异点）：响应不含行内 `permissions`，前端按状态兜底；本页操作栏为「查看/重新指派」，不依赖权限字段。两接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
 - 重新指派由复用的 `ReassignModal` 内部调用真实接口：`getProjectMembersApi`（项目标注员候选）与 `assignAnnotationTaskApi`（提交指派），本页面不重复实现。
 
 ## 验收标准
@@ -45,6 +45,6 @@
 - 项目列表「任务」按钮进入 `/project-management/task/:id`，三块统计面板与任务列表按设计稿展示且为真实数据。
 - 统计数值来自 `/task/statistics`：环形图中心为三种状态任务数之和；数据总量包含五项指标、整体生产进度及两个比例百分数（1 位小数，总量为 0 时展示 0%）。
 - 任务列表翻页与页大小变化触发服务端请求并正确回显总数；样本数、已提交千分位右对齐，任务名称加粗。
-- 任务行「详情」进入 v0.8 任务详情页，任务信息卡与样本列表正常展示，面包屑三级正确；「重新指派」打开弹窗、当前负责人被禁选、提交成功后列表刷新且处理人更新。
+- 任务行「查看」进入 v0.8 任务详情页，任务信息卡与样本列表正常展示，面包屑三级正确；「重新指派」打开弹窗、当前负责人被禁选、提交成功后列表刷新且处理人更新；已完成任务的「重新指派」置灰不可点击。
 - 刷新直达本页地址可正常展示，面包屑为「项目管理 / 项目任务」。
 - 深色主题与内容溢出（长任务名）展示正常。
