@@ -1,0 +1,109 @@
+// @vitest-environment node
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  writeFile,
+  cp,
+  rm,
+  realpath,
+  symlink,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { build } from "vite";
+import { describe, expect, it } from "vitest";
+import { pagePrdIntegrationPlugin } from "./page-prd-integration";
+
+describe("PRD附加资源不替换业务入口", () => {
+  it("原index保持且子路径构建含只读文档、图片和按需引擎，不发布保存服务", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "prd-route-")));
+    try {
+      await mkdir(join(root, "designs"), { recursive: true });
+      await cp("designs/prd-review-v1", join(root, "designs/prd-review-v1"), {
+        recursive: true,
+      });
+      await symlink(
+        join(process.cwd(), "node_modules"),
+        join(root, "node_modules"),
+        "dir",
+      );
+      await writeFile(
+        join(root, "index.html"),
+        "<html><body><h1>业务入口保持</h1></body></html>",
+      );
+      await build({
+        root,
+        base: "/review/",
+        configFile: false,
+        logLevel: "silent",
+        plugins: [pagePrdIntegrationPlugin()],
+        build: { outDir: "dist" },
+      });
+      expect(await readFile(join(root, "dist/index.html"), "utf8")).toContain(
+        "业务入口保持",
+      );
+      const manifest = JSON.parse(
+        await readFile(join(root, "dist/__page-prd/manifest.json"), "utf8"),
+      );
+      expect(manifest.runtime.editable).toBe(false);
+      expect(manifest.pages).toHaveLength(45);
+      expect(manifest.pages.map((page: { path: string }) => page.path)).toEqual(
+        expect.arrayContaining([
+          "/login",
+          "/project-management",
+          "/project-management/create",
+          "/executive-dashboard",
+          "/project-management/:projectId/tasks/:taskId/review-records",
+          "/dataset-management/:id",
+          "/merchant-management/:id/edit",
+          "/uitool/embodied-annotation",
+          "/task-management",
+          "/task-management/:projectId/tasks/:taskId/review-records",
+        ]),
+      );
+      for (const page of manifest.pages) {
+        const file = JSON.parse(
+          await readFile(
+            join(root, `dist/__page-prd/documents/${page.id}.json`),
+            "utf8",
+          ),
+        );
+        expect(file.content, page.id).toContain("## 功能说明");
+        expect(file.content, page.id).toContain("## 交互逻辑");
+        expect(file.content, page.id).toContain("## 规则与限制");
+      }
+      const doc = JSON.parse(
+        await readFile(
+          join(root, "dist/__page-prd/documents/login.json"),
+          "utf8",
+        ),
+      );
+      expect(doc.content).toContain("999999");
+      expect(doc.version).toMatch(/^[a-f0-9]{64}$/);
+      const overview = JSON.parse(
+        await readFile(
+          join(root, "dist/__page-prd/documents/executive-dashboard.json"),
+          "utf8",
+        ),
+      );
+      expect(overview.content).toContain("数据总览 PRD");
+      expect(overview.content).toContain("暂无数据");
+      expect(manifest.revisions["数据总览"]).toEqual([]);
+      expect(
+        await readFile(
+          join(root, "dist/__page-prd/vendor/mermaid.esm.min.mjs"),
+          "utf8",
+        ),
+      ).toContain("export");
+      await expect(
+        readFile(join(root, "dist/__page-prd/server.mjs")),
+      ).rejects.toThrow();
+      await expect(
+        readFile(join(root, "dist/__page-prd/requirements.md")),
+      ).rejects.toThrow();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

@@ -634,8 +634,10 @@ onBeforeUnmount(() => {
 /* 三个图像层共用同一绝对坐标系，避免容器比例变化带来框偏移。 */
 .ep-visual {
   position: relative;
-  flex: 1;
-  min-height: 160px;
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
   overflow: hidden;
   background: var(--dm-video-bg, #080b10);
 }

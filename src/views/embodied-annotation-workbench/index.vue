@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   CheckCircleFilled,
   CheckOutlined,
@@ -7,6 +7,7 @@ import {
   SyncOutlined,
   UndoOutlined,
   RedoOutlined,
+  HistoryOutlined,
   LeftOutlined,
   RightOutlined,
   QuestionCircleOutlined,
@@ -95,11 +96,76 @@ const {
   handleAttribute,
   handleInvalidDraft,
 } = useWorkbench();
-const player = ref<InstanceType<typeof EpisodePlayer> | null>(null);
-/** 右侧循环入口通过播放器公开方法复用真实视频播放能力。 */
-function handleLoop(): void {
-  player.value?.loop();
+const workspace = ref<HTMLElement | null>(null);
+const center = ref<HTMLElement | null>(null);
+const centerWidth = ref<number>();
+const centerHeight = ref<number>();
+const workspaceStyle = computed(() => ({
+  "--ew-center-width": centerWidth.value ? `${centerWidth.value}px` : undefined,
+  "--ew-upper-height": centerHeight.value
+    ? `${centerHeight.value}px`
+    : undefined,
+}));
+let layoutObserver: ResizeObserver | undefined;
+
+/** 以画面完整显示为前提匹配顶部可用高度，标题和播放控件不计入16:9画面。 */
+function handleLayoutResize(): void {
+  const element = workspace.value;
+  const media = center.value;
+  if (!element || !media) return;
+  const heading = media.querySelector<HTMLElement>(".ep-heading");
+  const controls = media.querySelector<HTMLElement>(".ep-controls");
+  // 外围留白位于网格之外，仅预留左右面板和内部细分隔线。
+  const availableWidth = Math.max(470, element.clientWidth - 240 - 340 - 2);
+  const chromeHeight =
+    (heading?.offsetHeight ?? 40) + (controls?.offsetHeight ?? 50);
+  // 时间轴先保留基本高度，视频受两侧最小宽度限制时，剩余高度归还轨道。
+  const availableHeight =
+    element.clientHeight -
+    Math.max(180, Math.min(240, window.innerHeight * 0.21));
+  const fittedWidth = Math.max(
+    470,
+    Math.min(
+      availableWidth,
+      (Math.max(0, availableHeight - chromeHeight) * 16) / 9 + 1,
+    ),
+  );
+  // 小于一像素的差异不触发二次布局，避免观察器反馈循环。
+  if (
+    centerWidth.value === undefined ||
+    Math.abs(centerWidth.value - fittedWidth) > 1
+  )
+    centerWidth.value = fittedWidth;
+  const fittedHeight = ((fittedWidth - 1) * 9) / 16 + chromeHeight;
+  if (
+    centerHeight.value === undefined ||
+    Math.abs(centerHeight.value - fittedHeight) > 1
+  )
+    centerHeight.value = fittedHeight;
 }
+onMounted(() => {
+  window.addEventListener("resize", handleLayoutResize);
+  // 旧浏览器使用窗口尺寸事件，测试环境同样不依赖不存在的观察器。
+  if (typeof ResizeObserver === "undefined") return;
+  layoutObserver = new ResizeObserver(handleLayoutResize);
+  if (workspace.value) layoutObserver.observe(workspace.value);
+  if (center.value) layoutObserver.observe(center.value);
+});
+watch(
+  [workspace, center],
+  ([element, media], [previousElement, previousMedia]) => {
+    if (previousElement) layoutObserver?.unobserve(previousElement);
+    if (previousMedia) layoutObserver?.unobserve(previousMedia);
+    if (element) layoutObserver?.observe(element);
+    if (media) layoutObserver?.observe(media);
+    handleLayoutResize();
+  },
+  { flush: "post" },
+);
+onBeforeUnmount(() => {
+  layoutObserver?.disconnect();
+  window.removeEventListener("resize", handleLayoutResize);
+});
 /** 模态关闭仅改变显示状态，不提交或删除任何标注。 */
 function handleObjectClose(): void {
   objectDialog.value = false;
@@ -139,11 +205,13 @@ function handleObjectClose(): void {
             @click="handleSample(1)"
             ><template #icon><RightOutlined /></template></a-button
         ></a-tooltip>
-        <a-button
-          :disabled="locked || !snapshot?.savedAt"
-          @click="handleRestore"
-          >{{ t(prefix + "restoreSaved") }}</a-button
-        >
+        <a-tooltip :title="t(prefix + 'restoreSaved')">
+          <a-button
+            :disabled="locked || !snapshot?.savedAt"
+            :aria-label="t(prefix + 'restoreSaved')"
+            @click="handleRestore"
+            ><template #icon><HistoryOutlined /></template></a-button
+        ></a-tooltip>
         <a-tooltip :title="t('embodiedWorkbench.undo')"
           ><a-button
             :disabled="!canUndo"
@@ -199,7 +267,7 @@ function handleObjectClose(): void {
           ></a-tooltip>
         </div>
       </header>
-      <div class="ew-workspace pd-12">
+      <div ref="workspace" class="ew-workspace m-12" :style="workspaceStyle">
         <WorkbenchSidebar
           :episode="episode"
           :action-id="actionId"
@@ -212,6 +280,7 @@ function handleObjectClose(): void {
           @tab="handleTab"
           @select="handleSelect"
           @target="handleTargetSelect"
+          @unlink-target="handleUnlink"
           @add="handleAdd()"
           @add-after="handleAdd"
           @add-object="handleObjectAdd"
@@ -220,9 +289,8 @@ function handleObjectClose(): void {
           @recheck="handleCheck"
           @preview="handleCheck"
         />
-        <section class="ew-center flex-column gap-12">
+        <section ref="center" class="ew-center flex-column">
           <EpisodePlayer
-            ref="player"
             :episode-id="episode.id"
             :duration-ms="episode.durationMs"
             :fps="episode.fps"
@@ -239,25 +307,6 @@ function handleObjectClose(): void {
             @draw="handleDraw"
             @cancel-draw="handleCancelDraw"
             @boundary="handleUpdate"
-          />
-          <ActionTimeline
-            :actions="episode.actions"
-            :targets="currentTargets"
-            :action-id="actionId"
-            :current-ms="currentMs"
-            :duration-ms="episode.durationMs"
-            :fps="episode.fps"
-            :locked="locked"
-            :unit="unit"
-            @select="handleSelect"
-            @seek="handleSeek"
-            @unit="handleUnit"
-            @add="handleAdd()"
-            @split="handleSplit"
-            @boundary="handleBoundary"
-            @target="handleTargetSelect"
-            @update="handleTimelineUpdate"
-            @remove="handleDelete"
           />
         </section>
         <aside v-if="templateError" class="ew-template-error pd-20">
@@ -297,8 +346,27 @@ function handleObjectClose(): void {
           @remove="handleDelete"
           @boundary="handleBoundary"
           @seek="handleSeek"
-          @loop="handleLoop"
           @focusout="draft.endGroup"
+        />
+        <ActionTimeline
+          class="ew-timeline"
+          :actions="episode.actions"
+          :targets="currentTargets"
+          :action-id="actionId"
+          :current-ms="currentMs"
+          :duration-ms="episode.durationMs"
+          :fps="episode.fps"
+          :locked="locked"
+          :unit="unit"
+          @select="handleSelect"
+          @seek="handleSeek"
+          @unit="handleUnit"
+          @add="handleAdd()"
+          @split="handleSplit"
+          @boundary="handleBoundary"
+          @target="handleTargetSelect"
+          @update="handleTimelineUpdate"
+          @remove="handleDelete"
         />
       </div>
     </template>
@@ -477,22 +545,59 @@ function handleObjectClose(): void {
 }
 .ew-workspace {
   display: grid;
-  grid-template-columns: clamp(240px, 16vw, 284px) minmax(470px, 1fr) clamp(
-      340px,
-      23vw,
-      400px
-    );
-  gap: 12px;
+  grid-template-columns:
+    minmax(240px, 0.7fr) minmax(470px, var(--ew-center-width, 1fr))
+    minmax(340px, 1fr);
+  grid-template-rows:
+    minmax(280px, var(--ew-upper-height, 1fr))
+    minmax(clamp(180px, 21vh, 240px), 1fr);
+  gap: 0;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+/* 卡片外框由工作区统一承担，内部仅保留分栏线，避免重复边框和间隙。 */
+.ew-workspace :deep(.workbench-sidebar),
+.ew-workspace :deep(.episode-player),
+.ew-workspace :deep(.workbench-inspector),
+.ew-workspace :deep(.action-timeline) {
+  border: 0;
+  border-radius: 0;
+}
+.ew-workspace :deep(.workbench-sidebar),
+.ew-center {
+  border-right: 1px solid var(--dm-border-2);
+}
+.ew-workspace :deep(.action-timeline) {
+  border-top: 1px solid var(--dm-border-2);
 }
 .ew-center {
   min-height: 0;
   min-width: 0;
 }
 .ew-center > :first-child {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 0;
+}
+.ew-timeline {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ew-timeline :deep(.at-scroll) {
   flex: 1;
-  min-height: 220px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ew-timeline :deep(.at-heading) {
+  flex-shrink: 0;
 }
 .ew-template-error {
   background: var(--dm-bg-container);
@@ -581,7 +686,9 @@ function handleObjectClose(): void {
     min-width: 1100px;
   }
   .ew-workspace {
-    grid-template-columns: 230px minmax(470px, 1fr) 350px;
+    grid-template-columns:
+      minmax(240px, 0.7fr) minmax(470px, var(--ew-center-width, 1fr))
+      minmax(340px, 1fr);
   }
 }
 </style>

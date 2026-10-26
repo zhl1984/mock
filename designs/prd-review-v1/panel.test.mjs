@@ -1,0 +1,248 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import { build } from "esbuild";
+
+/** 运行实际面板及文件保存代码；jsdom没有SVG布局，图表渲染由真实浏览器验收。 */
+async function render(options = {}) {
+  const root = new URL("./", import.meta.url);
+  const manifest = JSON.parse(await readFile(new URL("manifest.json", root)));
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL("app.mjs", root))],
+    bundle: true,
+    format: "esm",
+    write: false,
+    plugins: [
+      {
+        name: "jsdom-figures",
+        setup(builder) {
+          builder.onResolve({ filter: /\/figures\.mjs$/ }, () => ({
+            path: "figures",
+            namespace: "test",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+            contents:
+              "export function mountFigures(){return {clear(){}}} export async function paintFigures(){}",
+          }));
+        },
+      },
+    ],
+  });
+  const saves = [];
+  if (options.published) manifest.runtime = { editable: false };
+  const dom = new JSDOM(await readFile(new URL("index.html", root), "utf8"), {
+    url: "http://127.0.0.1:4311/__prd-review/index.html",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      window.fetch = async (url, options) => {
+        if (url === "./manifest.json") return { json: async () => manifest };
+        const id = String(url).split("/").at(-1);
+        if (options?.method === "PUT") {
+          saves.push(JSON.parse(options.body));
+          return { ok: true, json: async () => ({ version: "v1" }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            content: "# " + id + " PRD\n\n## 功能说明\n\n示例正文\n",
+            version: "v0",
+          }),
+        };
+      };
+    },
+  });
+  dom.window.eval(
+    "(async()=>{" +
+      bundle.outputFiles[0].text +
+      ";window.ready=true})().catch(error=>window.bootError=error)",
+  );
+  for (let i = 0; i < 30 && !dom.window.ready && !dom.window.bootError; i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(dom.window.bootError, undefined);
+  assert.equal(dom.window.ready, true);
+  return { dom, saves };
+}
+
+test("默认仅业务页和PRD入口；展开只显示当前功能，收起隐藏评论及选文工具", async () => {
+  const { dom } = await render();
+  const d = dom.window.document;
+  try {
+    assert.equal(d.querySelector("#prd-panel").hidden, true);
+    assert.equal(d.querySelector("#open-panel").hidden, false);
+    assert.equal(d.querySelector("#review-panel").hidden, true);
+    d.querySelector("#open-panel").click();
+    assert.equal(d.querySelector("#prd-panel").hidden, false);
+    assert.deepEqual(
+      [...d.querySelectorAll("[data-page]")].map((el) => el.dataset.page),
+      ["login"],
+    );
+    d.querySelector("#comments-toggle").click();
+    assert.equal(d.querySelector("#review-panel").hidden, false);
+    d.querySelector("#collapse").click();
+    assert.equal(d.querySelector("#prd-panel").hidden, true);
+    assert.equal(d.querySelector("#review-panel").hidden, true);
+    assert.equal(d.querySelector("#selection-tools").hidden, true);
+    d.querySelector("#open-panel").click();
+    assert.equal(d.querySelector("#review-panel").hidden, true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("原位编辑保持同一正文节点，完成编辑等待保存并不改iframe路由", async () => {
+  const { dom, saves } = await render();
+  const d = dom.window.document;
+  try {
+    d.querySelector("#open-panel").click();
+    const article = d.querySelector("#document");
+    const source = d.querySelector("#page-frame").src;
+    d.querySelector("#edit").click();
+    assert.equal(article.contentEditable, "true");
+    const paragraph = d.createElement("p");
+    paragraph.textContent = "新增段落";
+    article.append(paragraph);
+    article.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    d.querySelector("#edit").click();
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(article.contentEditable, "false");
+    assert.equal(d.querySelector("#document"), article);
+    assert.match(saves[0].content, /示例正文\n\n新增段落/);
+    assert.equal(d.querySelector("#page-frame").src, source);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("真实页面变化限定模块，目录切换不导航，未知页面不借用正文", async () => {
+  const { dom } = await render();
+  const d = dom.window.document;
+  try {
+    const frame = d.querySelector("#page-frame");
+    frame.contentWindow.history.replaceState(null, "", "/project-management");
+    frame.dispatchEvent(new dom.window.Event("load"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const entries = [...d.querySelectorAll("[data-page]")].map(
+      (el) => el.dataset.page,
+    );
+    assert.equal(entries.length, 10);
+    assert.ok(entries.includes("project-list"));
+    assert.ok(entries.includes("project-create"));
+    assert.ok(entries.includes("project-embodied-workbench"));
+    assert.ok(!entries.includes("dataset-list"));
+    d.querySelector('[data-page="project-create"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(frame.contentWindow.location.pathname, "/project-management");
+    assert.match(d.querySelector("#file-path").textContent, /project-create/);
+    frame.contentWindow.history.replaceState(null, "", "/unknown");
+    frame.dispatchEvent(new dom.window.Event("load"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(d.querySelector("#unmatched").hidden, false);
+    assert.equal(d.querySelector("#document").hidden, true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("发布文档强制只读，不能通过评审选项恢复本地写入", async () => {
+  const { dom, saves } = await render({ published: true });
+  const d = dom.window.document;
+  try {
+    d.querySelector("#open-panel").click();
+    assert.equal(d.querySelector("#edit").disabled, true);
+    assert.equal(d.querySelector("#source-open").disabled, true);
+    assert.equal(d.querySelector("#review-mode").checked, true);
+    assert.equal(d.querySelector("#review-mode").disabled, true);
+    assert.equal(d.querySelector("#document").contentEditable, "false");
+    assert.equal(saves.length, 0);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("同种详情切换业务对象后恢复文档跟随，不保留之前手选的其他说明", async () => {
+  const { dom } = await render();
+  const d = dom.window.document;
+  try {
+    const frame = d.querySelector("#page-frame");
+    frame.contentWindow.history.replaceState(
+      null,
+      "",
+      "/project-management/P1",
+    );
+    frame.dispatchEvent(new dom.window.Event("load"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    d.querySelector('[data-page="project-tasks"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(
+      d.querySelector('[aria-current="page"]').dataset.page,
+      "project-tasks",
+    );
+    frame.contentWindow.history.replaceState(
+      null,
+      "",
+      "/project-management/P2",
+    );
+    frame.dispatchEvent(new dom.window.Event("load"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(
+      d.querySelector('[aria-current="page"]').dataset.page,
+      "project-edit",
+    );
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("目录分隔线可调宽，收起恢复和切换章节保持宽度，不改变业务路由", async () => {
+  const { dom } = await render();
+  const d = dom.window.document;
+  try {
+    d.querySelector("#open-panel").click();
+    const panel = d.querySelector("#prd-panel");
+    Object.defineProperty(panel, "clientWidth", { value: 720 });
+    const separator = d.querySelector("#directory-resizer");
+    assert.ok(separator);
+    const before = d
+      .querySelector("#directory-panel")
+      .getBoundingClientRect().width;
+    separator.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+      }),
+    );
+    const width = Number(
+      d.querySelector("#directory-panel").style.width.replace("px", ""),
+    );
+    assert.equal(width, 200);
+    assert.ok(width > before);
+    d.querySelector("#directory-toggle").click();
+    d.querySelector("#directory-toggle").click();
+    assert.equal(d.querySelector("#directory-panel").style.width, "200px");
+    d.querySelector('[data-page="login"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(d.querySelector("#directory-panel").style.width, "200px");
+    assert.equal(d.querySelector('[data-page="login"]').title, "1 登录");
+    assert.equal(
+      d.querySelector("#page-frame").contentWindow.location.pathname,
+      "/login",
+    );
+    for (let i = 0; i < 30; i++)
+      separator.dispatchEvent(
+        new dom.window.KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          bubbles: true,
+        }),
+      );
+    assert.ok(
+      Number(
+        d.querySelector("#directory-panel").style.width.replace("px", ""),
+      ) <= 324,
+    );
+  } finally {
+    dom.window.close();
+  }
+});

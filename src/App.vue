@@ -7,6 +7,7 @@ import zhCN from "ant-design-vue/es/locale/zh_CN";
 import { storeToRefs } from "pinia";
 
 import { useThemeStore } from "@/stores/theme";
+import PagePrdHost from "@/components/PagePrd/index.vue";
 
 const themeStore = useThemeStore();
 const { isDark } = storeToRefs(themeStore);
@@ -33,6 +34,6 @@ themeStore.initializeTheme();
 
 <template>
   <AConfigProvider :locale="antLocale" :theme="themeConfig">
-    <RouterView />
+    <PagePrdHost><RouterView /></PagePrdHost>
   </AConfigProvider>
 </template>

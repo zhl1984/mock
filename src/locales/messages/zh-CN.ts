@@ -53,6 +53,16 @@ export default {
     title: "顺昌高质量数据生产平台",
     subtitle: "SHUNCHANG",
   },
+  pagePrd: {
+    document: "页面需求文档",
+    open: "显示PRD",
+    close: "收起PRD",
+    resize: "调整PRD宽度",
+    entryHint: "显示PRD；可上下拖动",
+    loading: "正在加载文档…",
+    failed: "文档加载失败，业务页面可继续使用",
+    retry: "重试",
+  },
   login: {
     copyright: "© 2026 武汉数本智能科技有限公司",
     platformName: "顺昌高质量数据生产平台",

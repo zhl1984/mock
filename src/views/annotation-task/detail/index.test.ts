@@ -513,6 +513,48 @@ describe("具身智能任务详情名称", () => {
   });
 });
 describe("具身智能工作台新标签页入口", () => {
+  it("测试VLA项目顶部工作台入口在新标签页打开驾驶VLA设计稿并携带任务上下文", async () => {
+    routeState.params = {
+      projectId: "PJLOCAL9009",
+      taskId: "project-task-1",
+    };
+    routeState.name = "project-management-task-annotation-detail";
+    routeState.fullPath =
+      "/project-management/PJLOCAL9009/tasks/project-task-1/annotation";
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
+    await nextTick();
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("进入工作台"))
+      ?.click();
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining("/designs/vla-workbench-v2/"),
+      "_blank",
+      "noopener,noreferrer",
+    );
+    const url = new URL(String(open.mock.calls[0]?.[0]), "http://localhost");
+    expect(decodeURIComponent(url.pathname)).toContain(
+      "驾驶 VLA 数据标注工作台.html",
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      projectId: "PJLOCAL9009",
+      taskId: "project-task-1",
+      itemId: "project-sample-1",
+    });
+    expect(routerPush).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
   it("具身标注任务点击工作台打开首个样本并保留当前详情", async () => {
     const project = await createProjectDesign({
       ...(await getLocalProjectDetail("PJ202609230001"))!,

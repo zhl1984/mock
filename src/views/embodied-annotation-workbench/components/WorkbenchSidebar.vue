@@ -7,6 +7,7 @@ import {
   ExclamationOutlined,
   RightOutlined,
   BorderOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons-vue";
 import type {
   EmbodiedEpisode,
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   tab: [value: "annotations" | "sample" | "issues"];
   select: [id: string];
   target: [id: string];
+  unlinkTarget: [id: string];
   add: [];
   addAfter: [id: string];
   addObject: [];
@@ -83,6 +85,10 @@ function handleTab(value: "annotations" | "sample" | "issues") {
 /** 对象按钮始终嵌套当前动作，沿用其父片段上下文。 */
 function handleTarget(id: string) {
   emit("target", id);
+}
+/** 只移除当前片段的引用，锁定时禁止触发，其他片段与对象记录交由父级保留。 */
+function handleUnlink(id: string) {
+  if (!props.locked) emit("unlinkTarget", id);
 }
 </script>
 
@@ -222,26 +228,47 @@ function handleTarget(id: string) {
                 >+ {{ t(prefix + "addObject") }}</a-button
               >
             </div>
-            <button
+            <div
               v-for="object in row.objects"
               :key="object.id"
               :class="[
-                'ws-object items-center gap-8 pd-8 m-t-6',
+                'ws-object items-center gap-4 pd-r-4 m-t-6',
                 { 'ws-object--selected': object.selected },
               ]"
-              @click="handleTarget(object.id)"
             >
-              <BorderOutlined :style="{ color: object.color }" /><span
-                class="flex-1"
-                ><strong>{{ object.name }}</strong
-                ><small class="ws-muted">{{
-                  t(prefix + "keyframes", {
-                    track: object.trackId,
-                    count: object.keyframeCount,
-                  })
-                }}</small></span
-              ><RightOutlined class="font-xxs ws-muted" />
-            </button>
+              <button
+                type="button"
+                class="ws-object-main items-center gap-8 flex-1 pd-8"
+                @click="handleTarget(object.id)"
+              >
+                <BorderOutlined :style="{ color: object.color }" /><span
+                  class="ws-object-copy flex-1"
+                  ><strong>{{ object.name }}</strong
+                  ><small class="ws-muted">{{
+                    t(prefix + "keyframes", {
+                      track: object.trackId,
+                      count: object.keyframeCount,
+                    })
+                  }}</small></span
+                ><RightOutlined class="font-xxs ws-muted" />
+              </button>
+              <a-tooltip
+                :title="t(prefix + 'removeObject', { name: object.name })"
+              >
+                <a-button
+                  class="ws-object-delete"
+                  type="text"
+                  danger
+                  size="small"
+                  :disabled="locked"
+                  :aria-label="
+                    t(prefix + 'removeObject', { name: object.name })
+                  "
+                  @click.stop="handleUnlink(object.id)"
+                  ><template #icon><DeleteOutlined /></template
+                ></a-button>
+              </a-tooltip>
+            </div>
             <p v-if="!row.objects.length" class="font-xs ws-muted">
               {{ t(prefix + "noObjects") }}
             </p>
@@ -394,6 +421,23 @@ function handleTarget(id: string) {
 .ws-object--selected,
 .ws-object:hover {
   border-color: var(--dm-primary-border);
+}
+/* 编辑和移除为并列按钮，避免嵌套按钮造成误选；长名称不能挤掉删除入口。 */
+.ws-object-main {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-object-copy {
+  min-width: 0;
+}
+.ws-object-delete {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
 }
 .ws-object strong,
 .ws-object small {

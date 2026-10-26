@@ -203,3 +203,7 @@
 ## 2026-10-21 补货标签内容配置
 
 按用户要求，在现有“机动车标签模版”（ID 0001）中配置商品、货篮、挂钩及对应属性。沿用既有 labels、globalLabels、标注工具、颜色、六种属性类型、必填与枚举规则，不修改编辑器或存储协议。模板名称和项目引用不变。完整配置落在现有 label-template-editor:0001 业务键的编辑快照；列表、复制、JSON 与项目引用继续通过原读取逻辑获取。全局属性描述整段环境，不写入每个操作片段。
+
+## 正式页面 PRD
+
+本模块列表、新增、查看、编辑四页已分别绑定独立 Markdown，正文维护在 `designs/prd-review-v1/documents/`，绑定见同目录上级的 `manifest.json`。v0.8业务来源与当前差异见 `docs/requirements/configuration-model-page-prd.md`；本次不新增修订记录，不改变业务路由、接口或Mock数据。

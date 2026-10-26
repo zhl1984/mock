@@ -1,6 +1,53 @@
 {
   "rows": [
     {
+      "projectName": "测试VLA",
+      "projectDesc": "",
+      "projectType": "video-annotation",
+      "startDate": "2026-10-24",
+      "deadline": "2026-10-24",
+      "annotationTypeId": 5,
+      "sceneId": 0,
+      "sceneName": "自动驾驶",
+      "ownerUserId": -1,
+      "datasetId": 14,
+      "dataType": "nuScenes",
+      "batchSize": 100,
+      "dataCount": 2,
+      "annotatorUserIds": [
+        205
+      ],
+      "qualityUserIds": {
+        "first": [
+          205
+        ]
+      },
+      "memberNames": {
+        "205": "zhl",
+        "206": "张三",
+        "207": "李四",
+        "208": "王五",
+        "209": "赵六",
+        "210": "孙七",
+        "236": "张三"
+      },
+      "preAnnotationEnabled": false,
+      "iterationEnabled": false,
+      "iterationConfig": null,
+      "datasetName": "自动驾驶测试",
+      "labelTemplate": {
+        "name": "机动车标签模版",
+        "modelMatch": "yes"
+      },
+      "qualityPlan": {
+        "name": "1审方案",
+        "levelCount": 1
+      },
+      "projectId": 9009,
+      "projectCode": "PJLOCAL9009",
+      "projectStatus": "PROCESSING"
+    },
+    {
       "projectName": "测试具身智能",
       "projectDesc": "",
       "projectType": "video-object-tracking",
@@ -14,9 +61,13 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 1200,
-      "annotatorUserIds": [1001],
+      "annotatorUserIds": [
+        1001
+      ],
       "qualityUserIds": {
-        "first": [1001]
+        "first": [
+          1001
+        ]
       },
       "memberNames": {
         "1001": "林玥"
@@ -137,9 +188,13 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 1200,
-      "annotatorUserIds": [1001],
+      "annotatorUserIds": [
+        1001
+      ],
       "qualityUserIds": {
-        "first": [1001]
+        "first": [
+          1001
+        ]
       },
       "memberNames": {
         "1001": "林玥"
@@ -159,7 +214,54 @@
       "projectId": 9008,
       "projectCode": "PJLOCAL9008",
       "projectStatus": "PROCESSING"
+    },
+    {
+      "projectName": "测试VLA",
+      "projectDesc": "",
+      "projectType": "video-annotation",
+      "startDate": "2026-10-24",
+      "deadline": "2026-10-24",
+      "annotationTypeId": 5,
+      "sceneId": 0,
+      "sceneName": "自动驾驶",
+      "ownerUserId": -1,
+      "datasetId": 14,
+      "dataType": "nuScenes",
+      "batchSize": 100,
+      "dataCount": 2,
+      "annotatorUserIds": [
+        205
+      ],
+      "qualityUserIds": {
+        "first": [
+          205
+        ]
+      },
+      "memberNames": {
+        "205": "zhl",
+        "206": "张三",
+        "207": "李四",
+        "208": "王五",
+        "209": "赵六",
+        "210": "孙七",
+        "236": "张三"
+      },
+      "preAnnotationEnabled": false,
+      "iterationEnabled": false,
+      "iterationConfig": null,
+      "datasetName": "自动驾驶测试",
+      "labelTemplate": {
+        "name": "机动车标签模版",
+        "modelMatch": "yes"
+      },
+      "qualityPlan": {
+        "name": "1审方案",
+        "levelCount": 1
+      },
+      "projectId": 9009,
+      "projectCode": "PJLOCAL9009",
+      "projectStatus": "PROCESSING"
     }
   ],
-  "nextId": 9009
+  "nextId": 9010
 }

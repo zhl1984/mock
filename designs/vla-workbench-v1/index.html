@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>驾驶 VLA · 数据标注工作台</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="workbench.css" />
+  </head>
+  <body>
+    <!-- Design system: existing workbench #1677ff / #f5f7fb / white; platform font stack; 12/14/16/20px type; 4/8/12/16/24px spacing. Single joined work surface. -->
+    <header class="topbar">
+      <div class="identity">
+        <span class="wordmark">VLA</span>
+        <div>
+          <strong>驾驶数据标注</strong
+          ><span class="project-name">城市路口 · 语言与行为监督</span>
+        </div>
+      </div>
+      <button class="task-select" data-action="task">
+        <span>EP-001</span><strong>路口通行观察</strong
+        ><i data-icon="chevron-down"></i>
+      </button>
+      <span class="sample-label">示例任务</span>
+      <div class="header-right">
+        <span id="save-status" class="save-status">已载入示例</span>
+        <div class="button-cluster">
+          <button
+            class="icon-button"
+            id="undo"
+            data-action="undo"
+            title="撤销 ⌘Z"
+            aria-label="撤销"
+          >
+            <i data-icon="undo"></i>
+          </button>
+          <button
+            class="icon-button"
+            id="redo"
+            data-action="redo"
+            title="重做 ⌘⇧Z"
+            aria-label="重做"
+          >
+            <i data-icon="redo"></i>
+          </button>
+          <button
+            class="icon-button"
+            data-action="save"
+            title="暂存 ⌘S"
+            aria-label="暂存"
+          >
+            <i data-icon="save"></i>
+          </button>
+        </div>
+        <button class="button" data-action="check">
+          <i data-icon="check-list"></i>检查</button
+        ><button class="button primary" id="submit" data-action="submit">
+          提交审核<i data-icon="arrow-up-right"></i>
+        </button>
+        <span class="toolbar-divider"></span
+        ><button
+          class="icon-button"
+          data-action="help"
+          title="操作帮助"
+          aria-label="操作帮助"
+        >
+          <i data-icon="help"></i></button
+        ><button
+          class="icon-button"
+          data-action="theme"
+          title="切换深浅主题"
+          aria-label="切换深浅主题"
+        >
+          <i data-icon="sun"></i>
+        </button>
+      </div>
+    </header>
+    <main class="workbench" id="workbench">
+      <aside class="sidebar">
+        <div class="sidebar-context">
+          <div class="eyebrow">当前任务</div>
+          <h1>路口驾驶语义标注</h1>
+          <p>将观察、语言与驾驶片段关联。</p>
+          <button class="template-link" data-action="template">
+            <i data-icon="layers"></i><span>驾驶场景标签模板</span
+            ><i data-icon="arrow-up-right"></i>
+          </button>
+        </div>
+        <div class="sidebar-tabs">
+          <button class="selected" data-action="segments-tab">
+            驾驶片段 <span id="segment-count">3</span></button
+          ><button data-action="episode-tab">整段信息</button>
+        </div>
+        <div class="segment-list" id="segment-list"></div>
+        <div class="sidebar-footer">
+          <div>
+            <span>人工确认</span><strong id="progress-text">1 / 3</strong>
+          </div>
+          <div class="progress"><i id="progress-bar"></i></div>
+          <button class="text-button" data-action="help">
+            <i data-icon="help"></i>片段应该怎样划分？
+          </button>
+        </div>
+      </aside>
+      <section class="observation-column">
+        <header class="observation-header">
+          <div class="section-heading">
+            <i class="live-dot"></i><strong>观察画面</strong
+            ><span id="camera-caption">CAM 01</span>
+          </div>
+          <div class="observation-tools">
+            <button
+              class="mini-button selected"
+              data-action="camera-layout"
+              data-layout="main"
+              title="主视角"
+              aria-label="主视角"
+            >
+              <i data-icon="monitor"></i></button
+            ><button
+              class="mini-button"
+              data-action="camera-layout"
+              data-layout="grid"
+              title="多视角对照"
+              aria-label="多视角对照"
+            >
+              <i data-icon="grid"></i></button
+            ><span class="toolbar-divider"></span
+            ><label class="check-label"
+              ><input id="show-boxes" type="checkbox" checked />对象框</label
+            >
+          </div>
+        </header>
+        <div class="observation-body" id="observation-body">
+          <div class="image-stage" id="image-stage">
+            <img
+              id="main-image"
+              src="assets/cam-1-06.jpg"
+              alt="CAM 01 当前观察帧"
+            />
+            <div id="box-layer" class="box-layer"></div>
+            <div class="canvas-tools">
+              <button
+                class="canvas-button active"
+                data-action="select-tool"
+                title="选择对象"
+                aria-label="选择对象"
+              >
+                <i data-icon="pointer"></i></button
+              ><button
+                class="canvas-button"
+                data-action="draw"
+                title="新建对象框"
+                aria-label="新建对象框"
+              >
+                <i data-icon="rectangle"></i>
+              </button>
+            </div>
+            <div id="frame-stamp" class="frame-stamp">CAM 01 · 第 6 帧</div>
+            <div id="drawing-hint" class="drawing-hint" hidden>
+              拖动画面绘制对象框 · Esc 退出
+            </div>
+            <div class="sample-frame">图像序列示例</div>
+          </div>
+          <div class="camera-strip" id="camera-strip"></div>
+        </div>
+        <div class="player-controls">
+          <div class="button-cluster">
+            <button
+              class="mini-button"
+              data-action="previous-frame"
+              aria-label="上一帧"
+              title="上一帧 ←"
+            >
+              <i data-icon="previous"></i></button
+            ><button
+              class="play-button"
+              id="play-button"
+              data-action="play"
+              aria-label="播放图像序列"
+              title="播放 / 暂停 空格"
+            >
+              <i data-icon="play"></i></button
+            ><button
+              class="mini-button"
+              data-action="next-frame"
+              aria-label="下一帧"
+              title="下一帧 →"
+            >
+              <i data-icon="next"></i>
+            </button>
+          </div>
+          <span class="time-readout" id="player-time"
+            >00:03.000 <span>/ 00:08.000</span></span
+          ><input
+            id="playhead"
+            type="range"
+            min="0"
+            max="7500"
+            step="500"
+            value="3000"
+            aria-label="播放位置"
+          /><button
+            class="mini-button"
+            data-action="loop"
+            aria-label="循环当前片段"
+            title="循环当前片段"
+          >
+            <i data-icon="repeat"></i></button
+          ><select id="playback-speed" aria-label="播放速度">
+            <option value="1">1×</option>
+            <option value="0.5">0.5×</option>
+            <option value="2">2×</option></select
+          ><span id="frame-readout" class="muted">帧 6 / 15</span>
+        </div>
+        <section class="alignment-panel">
+          <div class="alignment-title">
+            <strong>这一条标注，关联了什么？</strong
+            ><button class="text-button" data-action="alignment">
+              查看数据关联<i data-icon="arrow-up-right"></i>
+            </button>
+          </div>
+          <div id="alignment-chain" class="alignment-chain"></div>
+        </section>
+      </section>
+      <aside class="inspector">
+        <header class="inspector-header">
+          <div>
+            <span class="eyebrow" id="scope-caption">片段标注 / A02</span>
+            <h2 id="inspector-title">路口减速观察</h2>
+          </div>
+          <span id="segment-status" class="badge orange">待确认</span
+          ><button
+            class="mini-button danger"
+            data-action="remove-segment"
+            title="删除当前片段"
+            aria-label="删除当前片段"
+          >
+            <i data-icon="trash"></i>
+          </button>
+        </header>
+        <div class="workflow-header" id="workflow-header"></div>
+        <div class="inspector-scroll" id="inspector-scroll"></div>
+        <footer class="inspector-footer">
+          <div id="next-task" class="next-task"></div>
+          <button
+            class="button primary"
+            id="confirm-button"
+            data-action="confirm"
+          >
+            确认此片段<i data-icon="check"></i>
+          </button>
+        </footer>
+      </aside>
+      <section class="timeline-section">
+        <header class="timeline-header">
+          <div class="timeline-title">
+            <strong>同步时间轴</strong
+            ><span id="timeline-time">当前 00:03.000</span
+            ><button class="text-button" data-action="add-segment">
+              <i data-icon="plus"></i>新建片段
+            </button>
+          </div>
+          <div class="timeline-legend">
+            <span><i class="legend-dot blue"></i>驾驶片段</span
+            ><span><i class="legend-dot teal"></i>观察证据</span
+            ><span><i class="legend-dot purple"></i>语言记录</span>
+          </div>
+          <div class="timeline-tools">
+            <div class="button-cluster">
+              <button
+                class="mini-button selected"
+                data-action="unit"
+                data-unit="seconds"
+                aria-label="秒级"
+                title="秒级"
+              >
+                <i data-icon="clock"></i></button
+              ><button
+                class="mini-button"
+                data-action="unit"
+                data-unit="frames"
+                aria-label="帧级"
+                title="帧级"
+              >
+                <i data-icon="grid"></i>
+              </button>
+            </div>
+            <span class="toolbar-divider"></span
+            ><button
+              class="mini-button"
+              data-action="capture-start"
+              aria-label="设为起点"
+              title="用当前帧设为起点"
+            >
+              <i data-icon="bracket-left"></i></button
+            ><button
+              class="mini-button"
+              data-action="capture-end"
+              aria-label="设为终点"
+              title="用当前帧设为终点"
+            >
+              <i data-icon="bracket-right"></i></button
+            ><span class="toolbar-divider"></span
+            ><button
+              class="mini-button"
+              data-action="pan-left"
+              aria-label="向左平移"
+              title="向左平移"
+            >
+              <i data-icon="chevron-left"></i></button
+            ><button
+              class="mini-button"
+              data-action="pan-right"
+              aria-label="向右平移"
+              title="向右平移"
+            >
+              <i data-icon="chevron-right"></i></button
+            ><button
+              class="mini-button"
+              data-action="zoom-out"
+              aria-label="缩小时间轴"
+              title="缩小"
+            >
+              <i data-icon="minus"></i></button
+            ><output id="zoom-label">100%</output
+            ><button
+              class="mini-button"
+              data-action="zoom-in"
+              aria-label="放大时间轴"
+              title="放大"
+            >
+              <i data-icon="plus"></i>
+            </button>
+          </div>
+        </header>
+        <div
+          class="timeline-scroll"
+          id="timeline-scroll"
+          tabindex="0"
+          aria-label="时间轴滚动区域"
+        >
+          <div id="timeline-sheet" class="timeline-sheet"></div>
+        </div>
+      </section>
+    </main>
+    <footer class="statusbar">
+      <span><i class="status-dot"></i>驾驶 VLA 示例任务</span
+      ><span>语言监督 · 片段关联</span><span>动作流：未提供</span>
+      <div class="view-selector">
+        <label for="work-view">工作视图</label
+        ><select id="work-view">
+          <option value="guided">引导视图</option>
+          <option value="efficient">高效视图</option>
+          <option value="evidence">证据对照</option>
+        </select>
+      </div>
+    </footer>
+    <div id="overlay" class="overlay" hidden>
+      <div
+        id="drawer"
+        class="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drawer-title"
+      ></div>
+    </div>
+    <div id="modal-overlay" class="overlay modal-overlay" hidden>
+      <div
+        id="modal"
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      ></div>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script>
+      const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/ {
+        view: "guided",
+        theme: "light",
+      }; /*EDITMODE-END*/
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "__activate_edit_mode")
+          document.querySelector(".view-selector").classList.add("tweaking");
+        if (event.data?.type === "__deactivate_edit_mode")
+          document.querySelector(".view-selector").classList.remove("tweaking");
+      });
+      if (window.parent !== window)
+        window.parent.postMessage({ type: "__edit_mode_available" }, "*");
+    </script>
+    <script type="module" src="app.mjs"></script>
+  </body>
+</html>

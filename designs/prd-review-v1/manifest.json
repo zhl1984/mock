@@ -1,0 +1,487 @@
+{
+  "pages": [
+    {
+      "id": "login",
+      "name": "登录",
+      "path": "/login",
+      "aliases": ["/admin/login"],
+      "parent": null,
+      "file": "documents/login.md",
+      "module": "登录"
+    },
+    {
+      "id": "project-list",
+      "name": "项目管理",
+      "path": "/project-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/project-list.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/project-management/requirements.md"
+    },
+    {
+      "id": "project-create",
+      "name": "新建项目",
+      "path": "/project-management/create",
+      "aliases": [],
+      "parent": "project-list",
+      "file": "documents/project-create.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/project-management/requirements.md"
+    },
+    {
+      "id": "executive-dashboard",
+      "name": "数据总览",
+      "path": "/executive-dashboard",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/executive-dashboard.md",
+      "module": "数据总览"
+    },
+    {
+      "id": "project-edit",
+      "name": "项目详情",
+      "path": "/project-management/:id",
+      "aliases": [],
+      "parent": "project-list",
+      "file": "documents/project-edit.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/project-details/requirements.md"
+    },
+    {
+      "id": "project-tasks",
+      "name": "项目任务",
+      "path": "/project-management/:id/tasks",
+      "aliases": [],
+      "parent": "project-list",
+      "file": "documents/project-tasks.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/task-management/requirements.md"
+    },
+    {
+      "id": "project-records",
+      "name": "记录",
+      "path": "/project-management/:id/salt-records",
+      "aliases": [],
+      "parent": "project-list",
+      "file": "documents/project-records.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/project-management/requirements.md"
+    },
+    {
+      "id": "project-annotation",
+      "name": "标注任务详情",
+      "path": "/project-management/:projectId/tasks/:taskId/annotation",
+      "aliases": [],
+      "parent": "project-tasks",
+      "file": "documents/project-annotation.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/annotation-task/requirements.md"
+    },
+    {
+      "id": "project-review",
+      "name": "审核任务详情",
+      "path": "/project-management/:projectId/tasks/:taskId/review",
+      "aliases": [],
+      "parent": "project-tasks",
+      "file": "documents/project-review.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/annotation-task/requirements.md"
+    },
+    {
+      "id": "project-review-records",
+      "name": "审核记录",
+      "path": "/project-management/:projectId/tasks/:taskId/review-records",
+      "aliases": [],
+      "parent": "project-annotation",
+      "file": "documents/project-review-records.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/annotation-task/review-records/requirements.md"
+    },
+    {
+      "id": "project-visualization",
+      "name": "向量可视化",
+      "path": "/project-management/:id/salt-visualization",
+      "aliases": [],
+      "parent": "project-records",
+      "file": "documents/project-visualization.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/project-management/salt-visualization/requirements.md"
+    },
+    {
+      "id": "dataset-list",
+      "name": "数据集列表",
+      "path": "/dataset-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/dataset-list.md",
+      "module": "数据集管理",
+      "requirementsPath": "src/views/dataset-management/requirements.md"
+    },
+    {
+      "id": "dataset-create",
+      "name": "新建数据集",
+      "path": "/dataset-management/create",
+      "aliases": [],
+      "parent": "dataset-list",
+      "file": "documents/dataset-create.md",
+      "module": "数据集管理",
+      "requirementsPath": "src/views/dataset-management/requirements.md"
+    },
+    {
+      "id": "dataset-detail",
+      "name": "数据集详情",
+      "path": "/dataset-management/:id",
+      "aliases": [],
+      "parent": "dataset-list",
+      "file": "documents/dataset-detail.md",
+      "module": "数据集管理",
+      "requirementsPath": "src/views/dataset-management/detail/requirements.md"
+    },
+    {
+      "id": "member-list",
+      "name": "成员列表",
+      "path": "/member-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/member-list.md",
+      "module": "成员管理",
+      "requirementsPath": "docs/requirements/member-management/member-management.md"
+    },
+    {
+      "id": "member-create",
+      "name": "新增成员",
+      "path": "/member-management/create",
+      "aliases": [],
+      "parent": "member-list",
+      "file": "documents/member-create.md",
+      "module": "成员管理",
+      "requirementsPath": "docs/requirements/member-management/member-management.md"
+    },
+    {
+      "id": "member-edit",
+      "name": "编辑成员",
+      "path": "/member-management/:id/edit",
+      "aliases": [],
+      "parent": "member-list",
+      "file": "documents/member-edit.md",
+      "module": "成员管理",
+      "requirementsPath": "docs/requirements/member-management/member-management.md"
+    },
+    {
+      "id": "group-list",
+      "name": "分组列表",
+      "path": "/group-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/group-list.md",
+      "module": "分组管理",
+      "requirementsPath": "docs/requirements/group-management/group-management.md"
+    },
+    {
+      "id": "group-create",
+      "name": "新增分组",
+      "path": "/group-management/create",
+      "aliases": [],
+      "parent": "group-list",
+      "file": "documents/group-create.md",
+      "module": "分组管理",
+      "requirementsPath": "docs/requirements/group-management/group-management.md"
+    },
+    {
+      "id": "group-edit",
+      "name": "编辑分组",
+      "path": "/group-management/:id/edit",
+      "aliases": [],
+      "parent": "group-list",
+      "file": "documents/group-edit.md",
+      "module": "分组管理",
+      "requirementsPath": "docs/requirements/group-management/group-management.md"
+    },
+    {
+      "id": "role-list",
+      "name": "角色列表",
+      "path": "/role-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/role-list.md",
+      "module": "角色权限",
+      "requirementsPath": "docs/requirements/role-management/role-management.md"
+    },
+    {
+      "id": "role-create",
+      "name": "新增角色",
+      "path": "/role-management/create",
+      "aliases": [],
+      "parent": "role-list",
+      "file": "documents/role-create.md",
+      "module": "角色权限",
+      "requirementsPath": "docs/requirements/role-management/role-management.md"
+    },
+    {
+      "id": "role-edit",
+      "name": "编辑角色",
+      "path": "/role-management/:id/edit",
+      "aliases": [],
+      "parent": "role-list",
+      "file": "documents/role-edit.md",
+      "module": "角色权限",
+      "requirementsPath": "docs/requirements/role-management/role-management.md"
+    },
+    {
+      "id": "merchant-list",
+      "name": "商户列表",
+      "path": "/merchant-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/merchant-list.md",
+      "module": "商户管理",
+      "requirementsPath": "src/views/merchant-management/requirements.md"
+    },
+    {
+      "id": "merchant-create",
+      "name": "新增商户",
+      "path": "/merchant-management/create",
+      "aliases": [],
+      "parent": "merchant-list",
+      "file": "documents/merchant-create.md",
+      "module": "商户管理",
+      "requirementsPath": "src/views/merchant-management/requirements.md"
+    },
+    {
+      "id": "merchant-edit",
+      "name": "编辑商户",
+      "path": "/merchant-management/:id/edit",
+      "aliases": [],
+      "parent": "merchant-list",
+      "file": "documents/merchant-edit.md",
+      "module": "商户管理",
+      "requirementsPath": "src/views/merchant-management/requirements.md"
+    },
+    {
+      "id": "merchant-detail",
+      "name": "查看商户",
+      "path": "/merchant-management/:id",
+      "aliases": [],
+      "parent": "merchant-list",
+      "file": "documents/merchant-detail.md",
+      "module": "商户管理",
+      "requirementsPath": "src/views/merchant-management/requirements.md"
+    },
+    {
+      "id": "task-list",
+      "name": "任务管理",
+      "path": "/task-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/task-list.md",
+      "module": "任务管理",
+      "requirementsPath": "src/views/task-management/requirements.md"
+    },
+    {
+      "id": "task-project",
+      "name": "项目任务",
+      "path": "/task-management/:id/tasks",
+      "aliases": [],
+      "parent": "task-list",
+      "file": "documents/task-project.md",
+      "module": "任务管理",
+      "requirementsPath": "src/views/task-management/requirements.md"
+    },
+    {
+      "id": "task-annotation",
+      "name": "标注任务详情",
+      "path": "/task-management/:projectId/tasks/:taskId/annotation",
+      "aliases": [],
+      "parent": "task-project",
+      "file": "documents/task-annotation.md",
+      "module": "任务管理",
+      "requirementsPath": "src/views/annotation-task/requirements.md"
+    },
+    {
+      "id": "task-review",
+      "name": "审核任务详情",
+      "path": "/task-management/:projectId/tasks/:taskId/review",
+      "aliases": [],
+      "parent": "task-project",
+      "file": "documents/task-review.md",
+      "module": "任务管理",
+      "requirementsPath": "src/views/annotation-task/requirements.md"
+    },
+    {
+      "id": "task-review-records",
+      "name": "审核记录",
+      "path": "/task-management/:projectId/tasks/:taskId/review-records",
+      "aliases": [],
+      "parent": "task-annotation",
+      "file": "documents/task-review-records.md",
+      "module": "任务管理",
+      "requirementsPath": "src/views/annotation-task/review-records/requirements.md"
+    },
+    {
+      "id": "label-list",
+      "name": "模版列表",
+      "path": "/label-management",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/label-list.md",
+      "module": "标签模版",
+      "requirementsPath": "src/views/label-management/requirements.md"
+    },
+    {
+      "id": "label-create",
+      "name": "新增标签模版",
+      "path": "/label-management/create",
+      "aliases": [],
+      "parent": "label-list",
+      "file": "documents/label-create.md",
+      "module": "标签模版",
+      "requirementsPath": "src/views/label-management/requirements.md"
+    },
+    {
+      "id": "label-detail",
+      "name": "查看模版",
+      "path": "/label-management/:id",
+      "aliases": [],
+      "parent": "label-list",
+      "file": "documents/label-detail.md",
+      "module": "标签模版",
+      "requirementsPath": "src/views/label-management/requirements.md"
+    },
+    {
+      "id": "label-edit",
+      "name": "编辑模版",
+      "path": "/label-management/:id/edit",
+      "aliases": [],
+      "parent": "label-list",
+      "file": "documents/label-edit.md",
+      "module": "标签模版",
+      "requirementsPath": "src/views/label-management/requirements.md"
+    },
+    {
+      "id": "quality-plan-list",
+      "name": "方案列表",
+      "path": "/quality-plan",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/quality-plan-list.md",
+      "module": "质检方案",
+      "requirementsPath": "src/views/quality-plan/requirements.md"
+    },
+    {
+      "id": "quality-plan-create",
+      "name": "新建方案",
+      "path": "/quality-plan/create",
+      "aliases": [],
+      "parent": "quality-plan-list",
+      "file": "documents/quality-plan-create.md",
+      "module": "质检方案",
+      "requirementsPath": "src/views/quality-plan/requirements.md"
+    },
+    {
+      "id": "quality-plan-detail",
+      "name": "质检方案详情",
+      "path": "/quality-plan/:id",
+      "aliases": [],
+      "parent": "quality-plan-list",
+      "file": "documents/quality-plan-detail.md",
+      "module": "质检方案",
+      "requirementsPath": "src/views/quality-plan/requirements.md"
+    },
+    {
+      "id": "quality-plan-edit",
+      "name": "编辑质检方案",
+      "path": "/quality-plan/:id/edit",
+      "aliases": [],
+      "parent": "quality-plan-list",
+      "file": "documents/quality-plan-edit.md",
+      "module": "质检方案",
+      "requirementsPath": "src/views/quality-plan/requirements.md"
+    },
+    {
+      "id": "model-list",
+      "name": "模型列表",
+      "path": "/model-config",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/model-list.md",
+      "module": "模型管理",
+      "requirementsPath": "src/views/model-config/requirements.md"
+    },
+    {
+      "id": "model-create",
+      "name": "新增模型",
+      "path": "/model-config/create",
+      "aliases": [],
+      "parent": "model-list",
+      "file": "documents/model-create.md",
+      "module": "模型管理",
+      "requirementsPath": "src/views/model-config/requirements.md"
+    },
+    {
+      "id": "model-detail",
+      "name": "查看模型",
+      "path": "/model-config/:id",
+      "aliases": [],
+      "parent": "model-list",
+      "file": "documents/model-detail.md",
+      "module": "模型管理",
+      "requirementsPath": "src/views/model-config/requirements.md"
+    },
+    {
+      "id": "model-edit",
+      "name": "编辑模型",
+      "path": "/model-config/:id/edit",
+      "aliases": [],
+      "parent": "model-list",
+      "file": "documents/model-edit.md",
+      "module": "模型管理",
+      "requirementsPath": "src/views/model-config/requirements.md"
+    },
+    {
+      "id": "project-embodied-workbench",
+      "name": "具身智能标注工作台",
+      "path": "/uitool/embodied-annotation",
+      "aliases": [],
+      "parent": "project-annotation",
+      "file": "documents/project-embodied-workbench.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/embodied-annotation-workbench/requirements.md"
+    }
+  ],
+  "revisions": {
+    "项目管理": [
+      {
+        "date": "2026-10-22",
+        "content": "初稿：新建项目配置说明（从原综合文档归入项目管理）"
+      },
+      {
+        "date": "2026-10-23",
+        "content": "按项目管理归集列表、新建、配置、详情及下属页面说明；区分功能 / 页面 PRD，移除迭代章节，版本记录改为自动追加的修订记录。"
+      },
+      {
+        "date": "2026-10-23",
+        "content": "调整「新建项目」功能说明"
+      },
+      {
+        "date": "2026-10-23",
+        "content": "调整「项目详情」名称、路由或展示配置；调整「项目任务」名称、路由或展示配置"
+      },
+      {
+        "date": "2026-10-23",
+        "content": "PRD 统一功能标题；增加按页面入口关系编号的分级目录，支持自动跟随真实页面与独立查看其他页面说明；工具栏改为顶部图标操作。"
+      }
+    ],
+    "登录": [],
+    "数据总览": [],
+    "数据集管理": [],
+    "成员管理": [],
+    "分组管理": [],
+    "角色权限": [],
+    "商户管理": [],
+    "任务管理": [],
+    "标签模版": [],
+    "质检方案": [],
+    "模型管理": []
+  }
+}

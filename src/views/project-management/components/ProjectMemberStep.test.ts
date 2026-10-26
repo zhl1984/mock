@@ -96,9 +96,6 @@ describe("项目成员列表", () => {
     expect(container.querySelectorAll(".pmc-role-select")).toHaveLength(0);
     expect(container.querySelectorAll(".ant-select")).toHaveLength(0);
     expect(container.querySelectorAll(".pmc-role-tree")).toHaveLength(2);
-    expect(
-      container.querySelectorAll(".pmc-role-selectors--horizontal"),
-    ).toHaveLength(1);
     expect(container.querySelectorAll(".pmc-tree")).toHaveLength(0);
     expect(container.querySelectorAll(".pmc-role-label")).toHaveLength(2);
     expect(
@@ -125,9 +122,6 @@ describe("项目成员列表", () => {
     expect(container.querySelectorAll(".pmc-role-select")).toHaveLength(0);
     expect(container.querySelectorAll(".ant-select")).toHaveLength(0);
     expect(container.querySelectorAll(".pmc-role-tree")).toHaveLength(4);
-    expect(
-      container.querySelectorAll(".pmc-role-selectors--horizontal"),
-    ).toHaveLength(1);
     expect(container.querySelectorAll(".pmc-tree")).toHaveLength(0);
     expect(container.querySelectorAll(".pmc-role-label")).toHaveLength(4);
     expect(

@@ -11,6 +11,7 @@ export default {
   keyframes: "{track} · {count} 个段内关键帧",
   noObjects: "暂无关联对象",
   addObject: "添加对象",
+  removeObject: "从当前片段移除 {name}",
   addAfter: "在此之后新建片段",
   newSegment: "新建下一片段",
   unselected: "未选择动作标签",

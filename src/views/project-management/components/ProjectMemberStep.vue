@@ -289,7 +289,7 @@ if (props.mode !== "view" || props.editable) void loadMembers();
 <template>
   <div class="project-member-config">
     <section class="pmc-role-config">
-      <div class="pmc-role-selectors pmc-role-selectors--horizontal">
+      <div class="pmc-role-selectors">
         <section class="pmc-role-tree">
           <label class="pmc-role-label">{{
             t("projectManagement.createPage.membersRoleAnnotator")
@@ -354,19 +354,13 @@ if (props.mode !== "view" || props.editable) void loadMembers();
   margin-bottom: 16px;
 }
 .pmc-role-selectors {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 1232px;
   gap: 16px;
 }
-.pmc-role-selectors--horizontal {
-  flex-wrap: nowrap;
-  max-width: 100%;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
 .pmc-role-tree {
-  width: 400px;
-  flex: 0 0 400px;
+  min-width: 0;
 }
 .pmc-role-label {
   display: flex;
@@ -378,8 +372,7 @@ if (props.mode !== "view" || props.editable) void loadMembers();
 .pmc-member-picker {
   box-sizing: border-box;
   width: 100%;
-  min-height: 152px;
-  max-height: 220px;
+  height: 220px;
   overflow-y: auto;
   padding: 12px 16px;
   border: 1px solid var(--dm-border-2);
@@ -395,10 +388,7 @@ if (props.mode !== "view" || props.editable) void loadMembers();
 }
 @media (width <= 640px) {
   .pmc-role-selectors {
-    flex-wrap: wrap;
-  }
-  .pmc-role-selectors--horizontal {
-    flex-wrap: nowrap;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
