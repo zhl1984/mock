@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS build
+FROM git.whdei.com:5050/autolabeling/xtreme1/node:24-bookworm AS build
 
 WORKDIR /app
 ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
