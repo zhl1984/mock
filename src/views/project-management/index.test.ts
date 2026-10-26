@@ -65,7 +65,7 @@ describe("ProjectManagement", () => {
       list: [],
     });
     getProjectStatisticsApi.mockResolvedValue({
-      total: 0,
+      TOTAL: 0,
       PROCESSING: 0,
       RUNNING: 0,
       COMPLETED: 0,

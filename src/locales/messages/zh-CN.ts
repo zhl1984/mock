@@ -2196,19 +2196,10 @@ export default {
       title: "任务统计",
       all: "全部",
     },
-    type: {
-      image: "图像",
-      pointCloud: "点云",
-      text: "文本",
-      llm: "大模型",
-      audioVideo: "音视频",
-      dataCollection: "数据采集",
-    },
     status: {
       inProgress: "进行中",
       completed: "已完成",
       exception: "异常",
-      pending: "待开始",
     },
     table: {
       title: "项目列表",
@@ -2224,7 +2215,8 @@ export default {
       enter: "进入项目",
     },
     feedback: {
-      enterUnavailable: "{name} 暂未配置项目入口",
+      listFailed: "项目列表加载失败",
+      statisticsFailed: "项目统计加载失败",
     },
     projectTask: {
       searchPlaceholder: "搜索任务名称",
@@ -2235,9 +2227,11 @@ export default {
         data: "数据总量",
         items: "条",
         completed: "已完成",
-        unfinished: "未完成",
+        pending: "待开始",
         annotating: "标注中",
-        reviewing: "审核中",
+        reviewing: "质检中",
+        unfinished: "未完成",
+        progress: "整体生产进度",
         daily: "日产量",
       },
       type: {
@@ -2263,8 +2257,18 @@ export default {
         review: "审核",
         claim: "待领取",
       },
+      claimModal: {
+        title: "领取任务",
+        content: "是否确认领取该任务，领取任务后，该任务无法被他人领取？",
+        ok: "确认领取",
+        cancel: "取消",
+      },
       feedback: {
         actionUnavailable: "{name} 暂未接入任务处理页面",
+        statisticsFailed: "任务统计加载失败",
+        listFailed: "任务列表加载失败",
+        claimSuccess: "任务领取成功",
+        claimFailed: "任务领取失败",
       },
     },
   },
@@ -2298,11 +2302,12 @@ export default {
         annotation: "继续标注",
         quality: "继续审核",
       },
+      paginationTotal: "第 {start}-{end} 条，共 {total} 条",
     },
     claimable: {
       title: "可领取任务",
       subtitle: "选择可参与的项目，继续开展工作",
-      empty: "暂无可领取项目",
+      empty: "暂无可领取任务",
       search: "搜索项目名称或项目 ID",
       deadline: "截止日期：{date}",
       progress: "项目整体进度：{percent}%",
@@ -2328,9 +2333,9 @@ export default {
     },
     announcements: {
       pinned: "置顶公告",
-      normal: "公告",
+      system: "系统通知",
+      task: "任务公告",
       viewAll: "全部公告",
-      collapse: "收起",
       label: "公告",
     },
     feedback: {

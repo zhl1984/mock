@@ -17,6 +17,8 @@ export interface ProjectListItem {
   deadline: string;
   dataCount: number;
   batchSize: number;
+  /** 项目类型分类名称（如「图像」）；列表接口随行返回，供类型列直接展示。 */
+  projectTypeCategory: string;
   projectStatus: ProjectStatus;
   iterationEnabled: boolean;
 }
@@ -36,7 +38,8 @@ export interface ProjectListResult {
   list: ProjectListItem[];
 }
 export interface ProjectStatistics {
-  total: number;
+  /** 项目总数；后端返回大写 TOTAL，与各状态桶命名保持一致。 */
+  TOTAL: number;
   PROCESSING: number;
   RUNNING: number;
   COMPLETED: number;
@@ -452,45 +455,6 @@ export async function getProjectDetailOverviewApi(
       targetAccuracy: 90,
       maxRounds: 5,
     },
-  };
-}
-
-/**
- * v0.8 UI 设计稿的项目任务页顶部基本信息展示模型。
- * 仅覆盖项目任务页基本信息卡的字段，属于前端展示结构而非后端协议；
- * 接入真实接口后由 API 层转换为本结构。
- */
-export interface ProjectTaskOverview {
-  projectName: string;
-  /** 项目状态，复用项目列表状态枚举（PROCESSING/RUNNING/COMPLETED/FAILED）。 */
-  status: ProjectStatus;
-  /** 标注类型名称，如「图像」。 */
-  annotationTypeName: string;
-  /** 项目负责人姓名；为空表示尚未指派，页面统一展示「未分配」。 */
-  ownerName: string | null;
-  /** 截止日期，格式 YYYY-MM-DD。 */
-  deadlineAt: string;
-  description: string;
-}
-
-/**
- * 查询项目任务页基本信息（UI 设计分支 mock，仅服务于 v0.8 项目任务二级页）。
- * 用途：后端任务总览接口尚未就绪，先返回设计稿写死的静态数据保证设计体验完整；
- * 页面下方任务列表走真实标注任务列表接口，不依赖本 mock。
- * 参数：projectCode 项目业务编码；mock 阶段不参与取数，接入真实接口后按编码查询。
- * 返回：ProjectTaskOverview；接入真实接口时保持函数签名与返回结构不变，仅替换实现。
- */
-export async function getProjectTaskOverviewApi(
-  _projectCode: string,
-): Promise<ProjectTaskOverview> {
-  // 静态数据来自 v0.8 设计稿（医学影像项目示例）；负责人未指派展示「未分配」。
-  return {
-    projectName: "医学影像项目",
-    status: "RUNNING",
-    annotationTypeName: "图像",
-    ownerName: null,
-    deadlineAt: "2026-10-08",
-    description: "医学影像目标检测任务",
   };
 }
 
