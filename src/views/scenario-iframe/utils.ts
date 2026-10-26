@@ -137,5 +137,5 @@ export function logPostMessage(sender: string, message: unknown): void {
     `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 0 4px 4px 0; color: ${color};`,
     sender,
   );
-  console.info(message);
+  logger.info(message);
 }
