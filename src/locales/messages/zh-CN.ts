@@ -2235,9 +2235,11 @@ export default {
         data: "数据总量",
         items: "条",
         completed: "已完成",
-        unfinished: "未完成",
+        pending: "待开始",
         annotating: "标注中",
-        reviewing: "审核中",
+        reviewing: "质检中",
+        unfinished: "未完成",
+        progress: "整体生产进度",
         daily: "日产量",
       },
       type: {
@@ -2265,6 +2267,7 @@ export default {
       },
       feedback: {
         actionUnavailable: "{name} 暂未接入任务处理页面",
+        statisticsFailed: "任务统计加载失败",
       },
     },
   },

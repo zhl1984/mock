@@ -1,3 +1,5 @@
+import type { TaskStatistics } from "@/api/task";
+
 /** 项目分类，仅用于任务管理设计阶段的项目列表展示。 */
 export type TaskProjectType =
   | "image"
@@ -108,246 +110,85 @@ export const taskManagementStatistics = [
   { key: "exception", value: 1 },
 ] as const;
 
-/** 项目任务行使用的展示状态和作业类型。 */
-export type TaskWorkStatus = "completed" | "inProgress" | "pending";
-export type TaskWorkType = "annotation" | "review";
+/** 项目任务页三块统计面板的数据形状，与 /task/statistics 响应模型一致。 */
+export type TaskProjectOverviewMock = TaskStatistics;
 
-/** 项目任务页表格行，不含后端协议字段。 */
-export interface TaskWorkItem {
-  id: string;
-  name: string;
-  type: TaskWorkType;
-  status: TaskWorkStatus;
-  sampleCount: number;
-  submittedCount: number;
-}
-
-/** 项目任务页三块统计和日趋势图表数据。 */
-export interface TaskProjectOverviewMock {
-  statusCounts: Record<TaskWorkStatus, number>;
-  dataCounts: {
-    completed: number;
-    pending: number;
-    annotating: number;
-    reviewing: number;
-    unfinished: number;
-    total: number;
-  };
-  dailyProduction: Array<{ date: string; value: number }>;
-  tasks: TaskWorkItem[];
-}
-
-/** 截图示例的六条项目任务与统计，分别按项目 ID 提供。 */
+/**
+ * 按项目 ID 提供任务统计 mock（任务管理设计入口直传共享组件）。
+ * 任务列表不再按项目维护：列表接口就绪前，两个入口共用共享组件内置的设计 mock 列表。
+ */
 export const taskProjectOverviewMocks: Record<string, TaskProjectOverviewMock> =
   {
     "task-project-001": {
-      statusCounts: { pending: 2, inProgress: 2, completed: 2 },
-      dataCounts: {
-        completed: 640,
-        pending: 240,
-        annotating: 940,
-        reviewing: 320,
-        unfinished: 1500,
-        total: 2140,
+      sampleStatistics: {
+        pendingCount: 2,
+        inProgressCount: 2,
+        completedCount: 2,
+      },
+      dataStatistics: {
+        totalCount: 2140,
+        completedCount: 640,
+        pendingCount: 240,
+        annotatingCount: 940,
+        reviewingCount: 320,
+        unfinishedCount: 1500,
       },
       dailyProduction: [
-        { date: "10-16", value: 520 },
-        { date: "10-17", value: 700 },
-        { date: "10-18", value: 770 },
-        { date: "10-19", value: 650 },
-        { date: "10-20", value: 730 },
-        { date: "10-21", value: 450 },
-        { date: "10-22", value: 570 },
-      ],
-      tasks: [
-        {
-          id: "work-001",
-          name: "医学影像标注任务",
-          type: "annotation",
-          status: "completed",
-          sampleCount: 1200,
-          submittedCount: 1200,
-        },
-        {
-          id: "work-002",
-          name: "医学影像审核任务",
-          type: "review",
-          status: "inProgress",
-          sampleCount: 1200,
-          submittedCount: 640,
-        },
-        {
-          id: "work-003",
-          name: "医学影像标注任务二",
-          type: "annotation",
-          status: "inProgress",
-          sampleCount: 800,
-          submittedCount: 360,
-        },
-        {
-          id: "work-004",
-          name: "历史影像审核任务",
-          type: "review",
-          status: "pending",
-          sampleCount: 800,
-          submittedCount: 0,
-        },
-        {
-          id: "work-005",
-          name: "待领取影像标注任务",
-          type: "annotation",
-          status: "pending",
-          sampleCount: 500,
-          submittedCount: 0,
-        },
-        {
-          id: "work-006",
-          name: "已完成影像审核任务",
-          type: "review",
-          status: "completed",
-          sampleCount: 500,
-          submittedCount: 500,
-        },
+        { date: "10-16", completedCount: 520 },
+        { date: "10-17", completedCount: 700 },
+        { date: "10-18", completedCount: 770 },
+        { date: "10-19", completedCount: 650 },
+        { date: "10-20", completedCount: 730 },
+        { date: "10-21", completedCount: 450 },
+        { date: "10-22", completedCount: 570 },
       ],
     },
     "task-project-002": {
-      statusCounts: { pending: 1, inProgress: 3, completed: 2 },
-      dataCounts: {
-        completed: 330,
-        pending: 180,
-        annotating: 530,
-        reviewing: 170,
-        unfinished: 740,
-        total: 1070,
+      sampleStatistics: {
+        pendingCount: 1,
+        inProgressCount: 3,
+        completedCount: 2,
+      },
+      dataStatistics: {
+        totalCount: 1070,
+        completedCount: 330,
+        pendingCount: 180,
+        annotatingCount: 530,
+        reviewingCount: 170,
+        unfinishedCount: 740,
       },
       dailyProduction: [
-        { date: "10-16", value: 310 },
-        { date: "10-17", value: 440 },
-        { date: "10-18", value: 490 },
-        { date: "10-19", value: 390 },
-        { date: "10-20", value: 460 },
-        { date: "10-21", value: 280 },
-        { date: "10-22", value: 350 },
-      ],
-      tasks: [
-        {
-          id: "point-work-001",
-          name: "城市道路点云标注任务",
-          type: "annotation",
-          status: "inProgress",
-          sampleCount: 460,
-          submittedCount: 280,
-        },
-        {
-          id: "point-work-002",
-          name: "城市道路点云审核任务",
-          type: "review",
-          status: "inProgress",
-          sampleCount: 400,
-          submittedCount: 170,
-        },
-        {
-          id: "point-work-003",
-          name: "路口点云补充标注",
-          type: "annotation",
-          status: "completed",
-          sampleCount: 300,
-          submittedCount: 300,
-        },
-        {
-          id: "point-work-004",
-          name: "道路设施复核任务",
-          type: "review",
-          status: "pending",
-          sampleCount: 180,
-          submittedCount: 0,
-        },
-        {
-          id: "point-work-005",
-          name: "路面点云标注任务二",
-          type: "annotation",
-          status: "inProgress",
-          sampleCount: 400,
-          submittedCount: 250,
-        },
-        {
-          id: "point-work-006",
-          name: "历史点云质量审核",
-          type: "review",
-          status: "completed",
-          sampleCount: 170,
-          submittedCount: 160,
-        },
+        { date: "10-16", completedCount: 310 },
+        { date: "10-17", completedCount: 440 },
+        { date: "10-18", completedCount: 490 },
+        { date: "10-19", completedCount: 390 },
+        { date: "10-20", completedCount: 460 },
+        { date: "10-21", completedCount: 280 },
+        { date: "10-22", completedCount: 350 },
       ],
     },
     "task-project-003": {
-      statusCounts: { pending: 3, inProgress: 1, completed: 2 },
-      dataCounts: {
-        completed: 210,
-        pending: 540,
-        annotating: 420,
-        reviewing: 180,
-        unfinished: 1140,
-        total: 1350,
+      sampleStatistics: {
+        pendingCount: 3,
+        inProgressCount: 1,
+        completedCount: 2,
+      },
+      dataStatistics: {
+        totalCount: 1350,
+        completedCount: 210,
+        pendingCount: 540,
+        annotatingCount: 420,
+        reviewingCount: 180,
+        unfinishedCount: 1140,
       },
       dailyProduction: [
-        { date: "10-16", value: 190 },
-        { date: "10-17", value: 280 },
-        { date: "10-18", value: 320 },
-        { date: "10-19", value: 250 },
-        { date: "10-20", value: 300 },
-        { date: "10-21", value: 170 },
-        { date: "10-22", value: 230 },
-      ],
-      tasks: [
-        {
-          id: "text-work-001",
-          name: "客服文本分类标注",
-          type: "annotation",
-          status: "inProgress",
-          sampleCount: 700,
-          submittedCount: 210,
-        },
-        {
-          id: "text-work-002",
-          name: "客服对话审核任务",
-          type: "review",
-          status: "pending",
-          sampleCount: 500,
-          submittedCount: 0,
-        },
-        {
-          id: "text-work-003",
-          name: "历史对话质检复核",
-          type: "review",
-          status: "completed",
-          sampleCount: 300,
-          submittedCount: 300,
-        },
-        {
-          id: "text-work-004",
-          name: "客服意图识别标注",
-          type: "annotation",
-          status: "pending",
-          sampleCount: 400,
-          submittedCount: 0,
-        },
-        {
-          id: "text-work-005",
-          name: "服务质量文本抽检",
-          type: "review",
-          status: "pending",
-          sampleCount: 280,
-          submittedCount: 0,
-        },
-        {
-          id: "text-work-006",
-          name: "客服文本清洗标注",
-          type: "annotation",
-          status: "completed",
-          sampleCount: 220,
-          submittedCount: 210,
-        },
+        { date: "10-16", completedCount: 190 },
+        { date: "10-17", completedCount: 280 },
+        { date: "10-18", completedCount: 320 },
+        { date: "10-19", completedCount: 250 },
+        { date: "10-20", completedCount: 300 },
+        { date: "10-21", completedCount: 170 },
+        { date: "10-22", completedCount: 230 },
       ],
     },
   };
