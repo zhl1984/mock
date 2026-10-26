@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache \
 COPY . .
 # medical 子工程 pnpm 依赖：store 挂 BuildKit 缓存跨次构建持久化，配合 medical-designer/.npmrc，二次构建起 pnpm install 降到秒级（35 出口每请求 10s+，install 慢的大头是 metadata 请求而非下载）。
 # 的 npmmirror 源；prefer-offline 跳过 metadata 在线校验——35 构建机出口到任何 registry
-RUN --mount=type=cache,target=/pnpm/store npm_config_store_dir=/pnpm/store npm_config_prefer_offline=true yarn build
+RUN --mount=type=cache,target=/pnpm/store yarn build
 
 FROM git.whdei.com:5050/autolabeling/fe-management/base-nginx:1.22
 

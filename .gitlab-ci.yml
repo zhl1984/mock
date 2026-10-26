@@ -18,10 +18,10 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
-    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
-      when: never
     # web/API 手动触发永远放行（候选部署 Run pipeline 依赖它；用户显式操作视为明确意图）。
     - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
     # feature/release/hotfix 的 push 不建流水线（省资源，MR 合并时校验照跑）。
     - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
       when: never
@@ -149,7 +149,7 @@ validate-release-ci:
         fail "检测到旧 BRANCH_ROLE 分支专用标记"
       fi
       case "$BRANCH" in
-        dev|test|master|main|unknown) ;;
+        dev|test|master|main|UI|unknown) ;;
         */*) ;;  # candidate/review 等含斜杠分支放行
         *) fail "未知分支：$BRANCH" ;;
       esac
