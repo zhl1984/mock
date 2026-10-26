@@ -2274,7 +2274,6 @@ export default {
     overview: {
       title: "我的工作概览",
       subtitle: "只统计你当前可参与或已领取的样本",
-      empty: "暂无任务",
       metrics: {
         projectCount: "可参与项目",
         taskCount: "可领取任务",

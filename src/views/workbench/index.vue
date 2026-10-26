@@ -20,6 +20,7 @@ import {
   type WorkbenchProject,
   type WorkbenchTask,
 } from "@/api/workbench";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import WorkbenchAnnouncements from "@/views/workbench/components/WorkbenchAnnouncements.vue";
 import WorkbenchClaimableProjects from "@/views/workbench/components/WorkbenchClaimableProjects.vue";
 import WorkbenchTodos from "@/views/workbench/components/WorkbenchTodos.vue";
@@ -58,16 +59,15 @@ let todoSerial = 0;
 let claimableSerial = 0;
 let active = true;
 
-/** 补上翻译和图标，模板只做绑定。概览未返回前不补 0。 */
+/** 补上翻译和图标。概览还没成功返回时数字用占位符，不把缺数据显示成 0。 */
 const metricItems = computed(() => {
   const current = overview.value;
-  if (!current) return [];
   return OVERVIEW_FIELDS.map((key) => {
     const labelKey = `workbench.overview.metrics.${key}`;
     const translated = t(labelKey);
     return {
       key,
-      value: current[key],
+      value: current ? current[key] : DEFAULT_EMPTY_TEXT,
       icon: METRIC_ICONS[key],
       label: translated === labelKey ? key : translated,
     };
@@ -220,11 +220,8 @@ onScopeDispose(() => {
         <h2 class="font-xl">{{ $t("workbench.overview.title") }}</h2>
         <span class="font-xs">{{ $t("workbench.overview.subtitle") }}</span>
       </div>
-      <!-- 概览从未成功返回时居中空状态；已有数据则继续展示指标。 -->
-      <div v-if="!metricItems.length" class="wb-empty">
-        <a-empty :description="$t('workbench.overview.empty')" />
-      </div>
-      <ul v-else class="wb-metrics">
+      <!-- 无概览数据时仍展示六项，数字位置已换成占位符。 -->
+      <ul class="wb-metrics">
         <li v-for="item in metricItems" :key="item.key" class="wb-metric">
           <span class="wb-metric-icon font-xl" aria-hidden="true">
             <component :is="item.icon" />
@@ -309,20 +306,6 @@ onScopeDispose(() => {
   list-style: none;
   border-radius: 8px;
   background: var(--dm-bg-container);
-}
-
-/* 与指标卡片同高，空状态在卡片内水平、垂直居中。 */
-.wb-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 156px;
-  border-radius: 8px;
-  background: var(--dm-bg-container);
-}
-
-.wb-empty :deep(.ant-empty) {
-  margin-inline: 0;
 }
 
 .wb-metric {
