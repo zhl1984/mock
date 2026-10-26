@@ -129,7 +129,8 @@ export function logPostMessage(sender: string, message: unknown): void {
       ? message.receiptId
       : null;
   // 动态文本通过 %s 传入，避免消息类型或地址中的 % 被解释成格式占位符。
-  console.info(
+  const logger = window.console;
+  logger.info(
     `%c%s%c%s postMessage ${receiptId ? "[Promise]" : ""}`,
     `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 4px 0 0 4px; background-color: ${color}; color: #fff;`,
     type,
