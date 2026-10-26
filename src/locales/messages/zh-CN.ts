@@ -2162,6 +2162,8 @@ export default {
     },
     projectTasks: {
       designNames: {
+        projectAnnotation: "{projectName}·第{batch}批标注任务",
+        projectReview: "{projectName}·第{batch}批审核任务",
         graspAnnotation: "机器人抓取动作标注任务",
         graspReview: "机器人抓取动作审核任务",
         trajectoryAnnotation: "机器人运动轨迹标注任务",

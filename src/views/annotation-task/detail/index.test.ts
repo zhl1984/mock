@@ -1,6 +1,7 @@
 import {
   useMockFileStorage,
   readTestMockRecord,
+  writeTestMockRecord,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
 /* eslint-disable vue/one-component-per-file */
@@ -86,6 +87,7 @@ vi.mock("../components/SampleCard.vue", () => ({
 import AnnotationTaskDetail from "./index.vue";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
+import { getProjectTaskMockRows } from "@/views/task-management/project-task-mock";
 const mountedApps: Array<() => void> = [];
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -154,7 +156,7 @@ describe("project annotation task detail", () => {
       ).not.toBeNull(),
     );
     await nextTick();
-    expect(container.textContent).toContain("医学影像人工标注5·第1批常规任务");
+    expect(container.textContent).toContain("医学影像标注任务");
     expect(container.textContent).toContain("标注中");
     expect(container.textContent).toContain("PJ202609220001");
     expect(container.textContent).toContain("第 1 批");
@@ -169,7 +171,9 @@ describe("project annotation task detail", () => {
     expect(
       container.querySelectorAll(".project-task-sample-card"),
     ).toHaveLength(6);
-    expect(container.textContent).toContain("人工标注");
+    expect(
+      container.querySelector(".project-task-sample-card")?.textContent,
+    ).toContain("人工 1");
     expect(container.textContent).toContain("AI标注");
     expect(container.textContent).toContain("待返修");
     expect(container.textContent).toContain("未提交");
@@ -258,6 +262,18 @@ describe("project annotation task detail", () => {
   });
   it("没有审核记录时审核记录按钮置灰", async () => {
     routeState.params.taskId = "project-task-no-record";
+    const rows = await getProjectTaskMockRows(routeState.params.projectId);
+    await writeTestMockRecord(
+      `project-task-mocks:${routeState.params.projectId}`,
+      [
+        ...rows,
+        {
+          ...rows[0]!,
+          id: "project-task-no-record",
+          taskName: "无记录标注任务",
+        },
+      ],
+    );
     const container = document.createElement("div");
     const app = createApp(AnnotationTaskDetail);
     app.use(i18n);
@@ -341,7 +357,7 @@ describe("project annotation task detail", () => {
       ).not.toBeNull(),
     );
     await nextTick();
-    expect(container.textContent).toContain("医学影像人工标注5·第1批审核任务");
+    expect(container.textContent).toContain("医学影像审核任务");
     expect(container.textContent).toContain("审核中");
     expect(container.textContent).toContain("样本列表");
     expect(container.textContent).toContain("审核驳回");
@@ -512,6 +528,39 @@ describe("具身智能任务详情名称", () => {
     expect(routeState.meta.title).toBe(name);
   });
 });
+describe("新建普通项目任务详情名称", () => {
+  it.each([
+    ["project-task-1", "annotation"],
+    ["project-task-2", "review"],
+    ["project-task-3", "annotation"],
+    ["project-task-4", "review"],
+    ["project-task-5", "annotation"],
+    ["project-task-6", "review"],
+  ])("%s 顶部与项目任务列表对应记录同名", async (taskId, type) => {
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
+      projectName: "测试VLA",
+    });
+    const row = (await getProjectTaskMockRows(project.projectCode)).find(
+      (item) => item.id === taskId,
+    )!;
+    routeState.name = `project-management-task-${type}-detail`;
+    routeState.params = { projectId: project.projectCode, taskId };
+    routeState.fullPath = `/project-management/${project.projectCode}/tasks/${taskId}/${type}`;
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title")?.textContent,
+      ).toBe(row.taskName),
+    );
+    expect(routeState.meta.title).toBe(row.taskName);
+  });
+});
+
 describe("具身智能工作台新标签页入口", () => {
   it("测试VLA项目顶部工作台入口在新标签页打开驾驶VLA设计稿并携带任务上下文", async () => {
     routeState.params = {

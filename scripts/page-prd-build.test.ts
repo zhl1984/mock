@@ -13,14 +13,24 @@ import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { pagePrdBuildPlugin } from "./page-prd-build";
 
-describe("PRD 静态交付", () => {
-  it("构建包含真实 PRD HTML，排除说明和临时备份，保留子路径部署", async () => {
+describe("PRD 与已接入工作台静态交付", () => {
+  it("构建包含完整 PRD 和 VLA HTML，排除说明和备份并保留子路径部署", async () => {
     const root = await realpath(
       await mkdtemp(join(tmpdir(), "page-prd-build-")),
     );
     try {
       await mkdir(join(root, "prototypes/platform"), { recursive: true });
       await writeFile(join(root, "index.html"), "<h1>Platform</h1>");
+      const workbenchPath =
+        "designs/vla-workbench-v2/驾驶 VLA 数据标注工作台.html";
+      await mkdir(join(root, "designs/vla-workbench-v2"), { recursive: true });
+      const workbench =
+        '<!doctype html><title>驾驶 VLA · 数据标注工作台</title><script>window.VLA_IMAGE_ASSETS={sample:"data:image/jpeg;base64,example"}</script>';
+      await writeFile(join(root, workbenchPath), workbench);
+      await writeFile(
+        join(root, "designs/vla-workbench-v2/requirements.md"),
+        "private notes",
+      );
       const html =
         "<!doctype html><title>功能 PRD</title><main>本地与远端使用同一文档</main>";
       await writeFile(join(root, "prototypes/platform/index.html"), html);
@@ -43,6 +53,12 @@ describe("PRD 静态交付", () => {
           "utf8",
         ),
       ).toBe(html);
+      expect(await readFile(join(root, "dist", workbenchPath), "utf8")).toBe(
+        workbench,
+      );
+      await expect(
+        readFile(join(root, "dist/designs/vla-workbench-v2/requirements.md")),
+      ).rejects.toThrow();
       await expect(
         readFile(join(root, "dist/prototypes/platform/index.html.bak")),
       ).rejects.toThrow();
