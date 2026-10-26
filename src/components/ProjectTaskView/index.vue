@@ -93,6 +93,13 @@ const statusTagClasses: Record<TaskWorkStatus, string> = {
   completed: "dm-tag-3",
 };
 
+/** 返回任务状态对应标签类名；插槽记录类型宽泛，先收窄再索引避免隐式 any。 */
+function getStatusTagClass(status: unknown): string {
+  return typeof status === "string" && status in statusTagClasses
+    ? statusTagClasses[status as TaskWorkStatus]
+    : "";
+}
+
 /** 环形图中心任务总数：三种状态数量求和。 */
 const taskTotal = computed(
   () =>
@@ -461,7 +468,7 @@ function handleFilter(query: DmTableQuery): void {
               {{ t(`taskManagement.projectTask.type.${record.type}`) }}
             </template>
             <template v-else-if="column.key === 'status'">
-              <a-tag :class="statusTagClasses[record.status]">
+              <a-tag :class="getStatusTagClass(record.status)">
                 {{ t(`taskManagement.projectTask.status.${record.status}`) }}
               </a-tag>
             </template>
