@@ -93,6 +93,7 @@
           :items="labels"
           :active="state.labelId"
           object-actions
+          delete-enabled
           :disabled="disabled"
           v-on="labelEvents"
         >
