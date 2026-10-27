@@ -561,6 +561,104 @@ describe("新建普通项目任务详情名称", () => {
   });
 });
 
+describe("内置项目的标注与审核详情任务名", () => {
+  it.each([
+    [
+      "PJ202609230002",
+      "annotation",
+      "project-task-1",
+      "城市点云项目·第1批标注任务",
+    ],
+    [
+      "PJ202609230002",
+      "review",
+      "project-task-2",
+      "城市点云项目·第1批审核任务",
+    ],
+    [
+      "PJ202609230003",
+      "annotation",
+      "project-task-3",
+      "客服文本项目·第2批标注任务",
+    ],
+    [
+      "PJ202609230003",
+      "review",
+      "project-task-4",
+      "客服文本项目·第2批审核任务",
+    ],
+    [
+      "PJ202609230004",
+      "annotation",
+      "project-task-5",
+      "大模型评测项目·第3批标注任务",
+    ],
+    [
+      "PJ202609230004",
+      "review",
+      "project-task-6",
+      "大模型评测项目·第3批审核任务",
+    ],
+    [
+      "PJ202609230005",
+      "annotation",
+      "project-task-1",
+      "视频分析项目·第1批标注任务",
+    ],
+    [
+      "PJ202609230005",
+      "review",
+      "project-task-2",
+      "视频分析项目·第1批审核任务",
+    ],
+    [
+      "PJ202609230006",
+      "annotation",
+      "project-task-3",
+      "图片采集项目·第2批标注任务",
+    ],
+    [
+      "PJ202609230006",
+      "review",
+      "project-task-4",
+      "图片采集项目·第2批审核任务",
+    ],
+    [
+      "PJ202609230007",
+      "annotation",
+      "project-task-5",
+      "智能问答项目·第3批标注任务",
+    ],
+    [
+      "PJ202609230007",
+      "review",
+      "project-task-6",
+      "智能问答项目·第3批审核任务",
+    ],
+  ])(
+    "%s %s 详情标题与面包屑使用所属任务名",
+    async (projectId, type, taskId, expected) => {
+      routeState.name = `project-management-task-${type}-detail`;
+      routeState.params = { projectId, taskId };
+      routeState.fullPath = `/project-management/${projectId}/tasks/${taskId}/${type}`;
+      const container = document.createElement("div");
+      const app = createApp(AnnotationTaskDetail);
+      app.use(i18n);
+      app.mount(container);
+      mountedApps.push(() => app.unmount());
+      await vi.waitFor(() =>
+        expect(
+          container.querySelector(".annotation-task-detail-title"),
+        ).not.toBeNull(),
+      );
+      expect(
+        container.querySelector(".annotation-task-detail-title")?.textContent,
+      ).toBe(expected);
+      expect(routeState.meta.title).toBe(expected);
+    },
+  );
+});
+
 describe("具身智能工作台新标签页入口", () => {
   it("测试VLA项目顶部工作台入口在新标签页打开驾驶VLA设计稿并携带任务上下文", async () => {
     routeState.params = {

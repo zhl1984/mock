@@ -289,3 +289,77 @@ describe("新建项目任务名称关联", () => {
     expect(await readTestMockRecord(key)).toEqual(original);
   });
 });
+
+describe("内置非医疗项目任务名称关联", () => {
+  it.each([
+    ["PJ202609230002", "城市点云项目"],
+    ["PJ202609230003", "客服文本项目"],
+    ["PJ202609230004", "大模型评测项目"],
+    ["PJ202609230005", "视频分析项目"],
+    ["PJ202609230006", "图片采集项目"],
+    ["PJ202609230007", "智能问答项目"],
+  ])("%s 无新建详情时仍按列表项目名命名并关联全部详情", async (code, name) => {
+    const original = await getProjectTaskMockRows(projectCode);
+    const rows = await getProjectTaskMockRows(code);
+    expect(rows.map((row) => row.taskName)).toEqual([
+      `${name}·第1批标注任务`,
+      `${name}·第1批审核任务`,
+      `${name}·第2批标注任务`,
+      `${name}·第2批审核任务`,
+      `${name}·第3批标注任务`,
+      `${name}·第3批审核任务`,
+    ]);
+    expect(rows.map(({ taskName: _taskName, ...row }) => row)).toEqual(
+      original.map(({ taskName: _taskName, ...row }) => row),
+    );
+    for (const row of rows) {
+      expect(await getProjectTaskMockDetailName(code, row.id, row.type)).toBe(
+        row.taskName,
+      );
+    }
+    expect(await readTestMockRecord(`project-task-mocks:${code}`)).toEqual(
+      rows,
+    );
+  });
+
+  it("迁移已保存医疗默认名，保留自定义名、未知任务、顺序和进度", async () => {
+    const code = "PJ202609230002";
+    const key = `project-task-mocks:${code}`;
+    const original = (await getProjectTaskMockRows(projectCode)).reverse();
+    original[0]!.taskName = "人工指定点云审核任务";
+    original[1]!.processedSamples = 7;
+    original[1]!.assigneeName = "林玥";
+    original.push({ ...original[0]!, id: "custom-task", taskName: "补充任务" });
+    await writeTestMockRecord(key, original);
+    const renamed = await getProjectTaskMockRows(code);
+    expect(renamed.map((row) => row.taskName)).toEqual([
+      "人工指定点云审核任务",
+      "城市点云项目·第3批标注任务",
+      "城市点云项目·第2批审核任务",
+      "城市点云项目·第2批标注任务",
+      "城市点云项目·第1批审核任务",
+      "城市点云项目·第1批标注任务",
+      "补充任务",
+    ]);
+    expect(renamed.map(({ taskName: _taskName, ...row }) => row)).toEqual(
+      original.map(({ taskName: _taskName, ...row }) => row),
+    );
+    expect(await readTestMockRecord(key)).toEqual(renamed);
+    expect(await getProjectTaskMockRows(code)).toEqual(renamed);
+  });
+
+  it("医疗样例仍保留原名，内置项目空列表不重建且保存失败不覆盖旧值", async () => {
+    expect((await getProjectTaskMockRows("PJ202609230001"))[0]?.taskName).toBe(
+      "医学影像标注任务",
+    );
+    const code = "PJ202609230003";
+    const key = `project-task-mocks:${code}`;
+    await writeTestMockRecord(key, []);
+    expect(await getProjectTaskMockRows(code)).toEqual([]);
+    const original = await getProjectTaskMockRows(projectCode);
+    await writeTestMockRecord(key, original);
+    failMockFileWrites();
+    await expect(getProjectTaskMockRows(code)).rejects.toThrow();
+    expect(await readTestMockRecord(key)).toEqual(original);
+  });
+});
