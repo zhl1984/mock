@@ -4,6 +4,17 @@ import type { ScenarioLayoutCollection } from "../../type";
 
 /** 道路场景布局集合。 */
 export const roadLayouts: ScenarioLayoutCollection = {
+  "pc-property": {
+    scenarioType: "road",
+    layoutId: "pc-property",
+    platformType: "property",
+    component: defineAsyncComponent(() => import("./PropertyEntry.vue")),
+    messageEvents: {
+      "property-ready": { type: "PROPERTY_PANEL_READY", target: "scenario" },
+      "property-change": { type: "PROPERTY_VALUES_CHANGE", target: "scenario" },
+      "road-intent": { type: "ROAD_PANEL_INTENT", target: "scenario" },
+    },
+  },
   pc: {
     scenarioType: "road",
     layoutId: "pc",

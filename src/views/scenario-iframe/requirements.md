@@ -2,11 +2,31 @@
 
 pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
 
+## common 增量接入 pc-tool（2026-10-27，当前批次）
+
+第二版修正：road 必须直接消费原 `common/LabelPanel.vue` 与 `common/PropertyPanel.vue`，公共组件负责 templates 编排，road 只保留专属布局、工具区和通信适配。新增受控接口显式启用；未传新参数的 2D 保持旧协议、事件、质检和保存时机。受控与旧状态监听不得同时生效。组件通过插槽开放专属内容，禁止把完整公共模板编排重新放回 road。验收包括两种接入模式的真实组件交互及状态隔离。
+
+功能目标与范围以 [pc-tool common 接入计划](../../../docs/requirements/scenario-iframe/pc-tool-public-road-integration-plan.md#当前执行批次common-增量接入2026-10-27已确认计划)为准。common 新增标准快照、受控操作和对象关系能力，由 road 显式接入；不删除公共现有功能或判断，不修改 2D 当前入口、旧消息处理、默认行为及保存请求规则。2D 后续由其负责人适配新结构，再清理重复逻辑。
+
+统一配置 `allowMultipleAnnotationsPerObject` 同时控制新增归属与标注子层级：允许多标注时显示子层级并可向当前同标签可见选中对象追加；不允许时隐藏子层级，每条新标注新建独立对象。pc-tool 显式关闭，不再设计独立的层级开关。无有效对象时新建，无有效标签不分配，重复新增去重；切换配置不重建历史关系。update、active、全量同步和撤销恢复不得按当前选择重新归属。下文 Demo 早期“只影响新增”记录按此补充展示要求，不表示 2D 自动迁移。
+
+road 继续承载布局、道路字段与薄通信适配；公共操作由宿主执行原命令并以快照确认，保留上下文/revision、权限、只读及忙碌判断。属性 iframe 使用 property 身份接收属性快照、发出字段补丁，不维护虚构标签对象树，保留快速输入回声处理和跨帧/对象防串写。数据仍来自原 pc-tool 查询及命令链路，本批不接管正式保存、SDK 全流程或公共质检。
+
+验收包括旧 2D 同步、选择、显隐、删除、保存请求、属性和质检的兼容行为，以及新入口的单/多标注、去重、层级显隐、改名批删、命令确认、旧上下文拒绝、快速输入、撤销与筛选恢复。未接入新入口的工作台不得因新增配置改变原有表现；测试和浏览器证据单独记录。
+
 ## 第二阶段公共质检（2026-10-22）
 
 详细设计与验收见[第二阶段开发计划](../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)及[公共模板需求](./templates/requirements.md)。旧 quality-comment 仅参考正文、意见性质和历史卡片内容；公共 QcForm/QcHistory 接入当前 Demo 质检弹窗与历史。公共 ObjectForm 对象行新增质检按钮，布局读取被点击对象的信息，通过现有通信方式通知宿主打开弹窗，并在 quality-submit 回执中携带目标。
 
-保留 `layouts/demo/templates` 原组件与旧 quality-comment；ScenarioDemo.html、Demo 面板编排及 mock 接入公共模板。数据托管、收集回执、弹窗销毁和历史查看沿用现有逻辑，Demo 仍只收集输出，不接真实保存接口。对象质检入口独立于改名/删除的 disabled 控制；单标注/多标注策略继续暂缓。
+保留 `layouts/demo/templates` 原组件与旧 quality-comment；ScenarioDemo.html、Demo 面板编排及 mock 接入公共模板。数据托管、收集回执、弹窗销毁和历史查看沿用现有逻辑，Demo 仍只收集输出，不接真实保存接口。对象质检入口独立于改名/删除的 disabled 控制；Demo 单标注/多标注策略见下节，生产工作台仍独立适配。
+
+### Demo 对象标注数量策略（2026-10-27）
+
+`layouts/demo/LabelPanel.vue` 提供 `allowMultipleAnnotationsPerObject`，默认 true。开启时新增标注追加至当前标签下可见的选中对象，无有效对象则新建；关闭时每条新增标注都在当前标签下新建独立对象，属性为 `{}`。两种方式均选中新标注，入站同步不反向发送激活事件。无有效标签不分配对象，重复 add 不重复创建；update、active、sync 不重新分配。
+
+ScenarioDemo 平台工具栏提供“对象支持多标注”选择，初始值通过同名 URL 参数传入；`OBJECT_ANNOTATION_POLICY_CHANGE` 消息携带布尔字段 `allowMultipleAnnotationsPerObject` 原地切换，面板就绪后补发。有效 URL/消息配置优先于 prop，其他值不覆盖配置。按本轮澄清，切换影响后续新增和标注子层级展示，不重建 iframe、不拆分历史对象、不影响 demo/templates 模板选择。此前该策略仅在 Demo 布局实现；本批将关系策略提供为 common 可选能力，pc-tool 显式使用单标注策略，医疗与旧 2D 当前接入不自动迁移。此配置不新增真实 API，也不改变 pc-tool 本批沿用原宿主命令确认快照的边界。
+
+验收覆盖追加保留属性、新建对象 ID 独立及空属性、数量随对象新增更新、选中与入站无回环、重复 add 去重、无选中或隐藏对象处理、组件/策略切换保持历史关系，以及编辑/激活/全量同步不改变归属。删除最后标注仍保留空对象，跨帧生命周期不在本次范围内。
 
 弹窗标题旁选择原 Demo / 公共 templates；`QC_FORM_SWITCH` 只切换展示，不重建 iframe。对象入口经 `quality-create → OPEN_QUALITY_CREATE` 打开公共表单，目标快照通过 `qualityTarget` 初始化参数传入；校验无效目标时拒绝收集，不能降级为样本意见。公共分支 `quality-submit` 返回 `{ content, severity, target }`；对象目标包含 objectId、objectName、labelId、labelName、annotationIds，任务/样本仍由宿主上下文提供。`qcForm` 控制模板版本，历史查看继续使用 mode=view 和 qcId。
 

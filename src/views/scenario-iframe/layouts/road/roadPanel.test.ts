@@ -43,11 +43,14 @@ vi.mock("@/utils", async () => {
 vi.mock("ant-design-vue", () => ({
   message: { error: shared.error, success: shared.success },
 }));
+// 本批受控属性入口不调用旧质检 API，隔离网络层及其路由初始化。
+vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("@/stores/theme", () => ({
   useThemeStore: () => ({ isDark: false }),
 }));
 // 模板仅提供事件出口，验证布局行为，不绑定公共模板内部 DOM。
 vi.mock("../../templates/LabelForm.vue", () => ({
+  __esModule: true,
   default: {
     inheritAttrs: false,
     setup(_props: unknown, { slots }: SetupContext) {
@@ -56,6 +59,7 @@ vi.mock("../../templates/LabelForm.vue", () => ({
   },
 }));
 vi.mock("../../templates/ObjectForm.vue", () => ({
+  __esModule: true,
   default: {
     inheritAttrs: false,
     setup(_props: unknown, { attrs }: SetupContext) {
@@ -67,6 +71,7 @@ vi.mock("../../templates/ObjectForm.vue", () => ({
   },
 }));
 vi.mock("../../templates/PropertyForm.vue", () => ({
+  __esModule: true,
   default: {
     inheritAttrs: false,
     setup(_props: unknown, { attrs }: SetupContext) {
@@ -175,6 +180,31 @@ afterEach(() => {
 });
 
 describe("road 面板会话与事件隔离", () => {
+  it("统一多标注配置决定子层级，关闭时不拆分历史关系", () => {
+    const { panel, send, intent } = mountPanel();
+    const initial = snapshot();
+    initial.objects[0]!.annotations.push("historical");
+    send(initial);
+    expect(panel.showAnnotationHierarchy.value).toBe(false);
+    send({
+      ...initial,
+      context: { ...initial.context, revision: 2 },
+      allowMultipleAnnotationsPerObject: true,
+    });
+    expect(panel.showAnnotationHierarchy.value).toBe(true);
+    send({
+      ...initial,
+      context: { ...initial.context, revision: 3 },
+      allowMultipleAnnotationsPerObject: false,
+    });
+    expect(panel.showAnnotationHierarchy.value).toBe(false);
+    expect(panel.state.value?.objects[0]?.annotations).toEqual([
+      "car-1-annotation",
+      "historical",
+    ]);
+    expect(intent).not.toHaveBeenCalled();
+  });
+
   it("右栏全局属性使用帧字段值，旧帧回调不串写且禁用时拒绝编辑", async () => {
     shared.route.query.panel = "labels";
     const registration = registrations();
@@ -192,6 +222,8 @@ describe("road 面板会话与事件隔离", () => {
       },
     ];
     registration.send(value);
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(shared.propertyAttrs.values).toEqual({ rain: 0 });
     const staleChange = shared.propertyAttrs.onChange as (
@@ -215,6 +247,8 @@ describe("road 面板会话与事件隔离", () => {
     };
     registration.send(next);
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     staleChange({ rain: 3 });
     const change = shared.propertyAttrs.onChange as typeof staleChange;
     change({ rain: 4 });
@@ -229,6 +263,8 @@ describe("road 面板会话与事件隔离", () => {
       const registration = registrations();
       mountHarness({ render: () => h(Pc, registration.props) });
       registration.send(snapshot());
+      await nextTick();
+      await vi.dynamicImportSettled();
       await nextTick();
       expect(Object.keys(shared.objectAttrs).length > 0).toBe(
         panel === "labels",
@@ -275,6 +311,8 @@ describe("road 面板会话与事件隔离", () => {
     expect(panel.state.value).toEqual(snapshot(3));
     shared.route.params.itemId = "item-2";
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     expect(panel.state.value).toBeNull();
     expect(ready).toHaveBeenCalledTimes(2);
     send(snapshot(10));
@@ -314,12 +352,16 @@ describe("road 面板会话与事件隔离", () => {
     });
     registration.send(snapshot());
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     const staleChange = shared.propertyAttrs.onChange as (
       values: Record<string, unknown>,
     ) => void;
     const next = snapshot(2);
     next.objectId = "car-2";
     registration.send(next);
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     staleChange({ note: "过期编辑" });
     expect(intent).not.toHaveBeenCalled();
@@ -360,6 +402,8 @@ describe("road 面板会话与事件隔离", () => {
     };
     send(value);
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     expect(intent).not.toHaveBeenCalled();
     panel.changeResultFilters({ sourceCategory: "ai" });
     expect(intent).toHaveBeenCalledTimes(1);
@@ -370,6 +414,8 @@ describe("road 面板会话与事件隔离", () => {
       resultFilterData: { ...value.resultFilterData, sourceFilters: [] },
     };
     send(confirmed);
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(panel.resultFilters.value?.sourceCategory).toBe("ai");
     expect(intent).toHaveBeenCalledTimes(1);

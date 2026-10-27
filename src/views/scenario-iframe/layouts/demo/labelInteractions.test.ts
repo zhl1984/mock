@@ -61,7 +61,7 @@ function activeLabelGroup(host: HTMLElement): HTMLElement {
   return group;
 }
 
-/** 公共对象模板不再展示标注 ID，按对象名称定位当前分组内的行。 */
+/** 按对象名称定位当前分组内的行，不依赖是否展示关联标注明细。 */
 function objectRow(host: HTMLElement, name: string): HTMLElement {
   const row = [
     ...activeLabelGroup(host).querySelectorAll<HTMLElement>(".sof-item"),
@@ -84,7 +84,7 @@ function createAnnotations(): ScenarioAnnotation[] {
 }
 
 /** 挂载真实 layout，通过已注册消息入口与收集器验证状态。 */
-async function mountPanel() {
+async function mountPanel(allowMultipleAnnotationsPerObject?: boolean) {
   const collectors = new Map<string, ScenarioCollectHandler>();
   let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
   const activated = vi.fn();
@@ -94,6 +94,7 @@ async function mountPanel() {
   const host = document.createElement("div");
   document.body.append(host);
   const app = createApp(LabelPanel, {
+    allowMultipleAnnotationsPerObject,
     registerCollector: (purpose: string, handler: ScenarioCollectHandler) => {
       collectors.set(purpose, handler);
       return () => collectors.delete(purpose);
@@ -187,16 +188,305 @@ afterEach(() => {
 });
 
 describe("Demo 标签与对象模板交互", () => {
+  it.each([true, false])(
+    "多标注配置 %s：连续新增、去重及后续切换保持对象属性和归属",
+    async (allowMultiple) => {
+      const panel = await mountPanel(allowMultiple);
+      const before = await panel.collect();
+      const original = before.objects[0]!;
+      expect(panel.host.querySelectorAll(".hlp-annotations").length > 0).toBe(
+        allowMultiple,
+      );
+      for (const index of [1, 2]) {
+        const annotation: ScenarioAnnotation = {
+          annotationId: `policy-${index}`,
+          annotationName: `策略标注${index}`,
+          annotation: {},
+        };
+        panel.sync({ action: "add", annotation });
+        panel.sync({ action: "add", annotation });
+        await settle();
+        const current = await panel.collect();
+        const object = current.objects.find(
+          (item) => item.id === current.objectId,
+        )!;
+        expect(current.annotationId).toBe(annotation.annotationId);
+        expect(current.objects).toHaveLength(
+          before.objects.length + (allowMultiple ? 0 : index),
+        );
+        expect(object.labelKey).toBe(before.labelId);
+        expect(object.form).toEqual(allowMultiple ? original.form : {});
+        if (allowMultiple) {
+          expect(object.id).toBe(original.id);
+          expect(object.annotations).toEqual([
+            ...original.annotations,
+            ...Array.from({ length: index }, (_, i) => `policy-${i + 1}`),
+          ]);
+        } else {
+          expect(object.id).not.toBe(original.id);
+          expect(object.annotations).toEqual([annotation.annotationId]);
+          expect(current.objects[0]).toEqual(original);
+        }
+        expect(
+          activeLabelGroup(panel.host)
+            .querySelector(".slf-count")
+            ?.textContent?.trim(),
+        ).toBe(`(${allowMultiple ? 2 : 2 + index})`);
+      }
+      expect(panel.activated).not.toHaveBeenCalled();
+      const created = await panel.collect();
+      expect(new Set(created.objects.map((item) => item.id)).size).toBe(
+        created.objects.length,
+      );
+      const latest = created.annotations.find(
+        (item) => item.annotationId === "policy-2",
+      )!;
+      panel.sync({
+        action: "update",
+        annotation: { ...latest, annotationName: "编辑名称" },
+      });
+      panel.sync({ action: "active", annotation: latest });
+      panel.sync({ action: "sync", annotations: created.annotations });
+      panel.send("scenario", "OBJECT_ANNOTATION_POLICY_CHANGE", {
+        allowMultipleAnnotationsPerObject: !allowMultiple,
+      });
+      for (const form of ["demo", "templates"]) {
+        panel.send("scenario", "OBJECT_FORM_SWITCH", { form });
+        await settle();
+        expect((await panel.collect()).objects).toEqual(created.objects);
+        expect(
+          panel.host.querySelectorAll(".hlp-annotations, .sof-annotations")
+            .length > 0,
+        ).toBe(!allowMultiple);
+      }
+      panel.sync({
+        action: "add",
+        annotation: {
+          annotationId: "after-switch",
+          annotationName: "切换后新增",
+          annotation: {},
+        },
+      });
+      const switched = await panel.collect();
+      expect(switched.objects).toHaveLength(
+        created.objects.length + (allowMultiple ? 1 : 0),
+      );
+      expect(switched.objectId === created.objectId).toBe(!allowMultiple);
+      expect(switched.annotationId).toBe("after-switch");
+      expect(panel.activated).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["取消选择", "隐藏对象"])(
+    "多标注模式在%s后新建对象，不写入旧对象",
+    async (reason) => {
+      const panel = await mountPanel();
+      const before = await panel.collect();
+      if (reason === "取消选择") {
+        objectRow(panel.host, "对象1")
+          .querySelector<HTMLButtonElement>(".sof-name")!
+          .click();
+        await settle();
+      } else {
+        panel.sync({
+          action: "update",
+          annotation: { ...createAnnotations()[0]!, visible: false },
+        });
+      }
+      panel.sync({
+        action: "add",
+        annotation: {
+          annotationId: "no-active",
+          annotationName: "无选中对象新增",
+          annotation: {},
+        },
+      });
+      const after = await panel.collect();
+      expect(after.objects).toHaveLength(before.objects.length + 1);
+      expect(after.objectId).not.toBe(before.objectId);
+      expect(after.objects[0]?.annotations).toEqual(
+        before.objects[0]?.annotations,
+      );
+      expect(after.objects[after.objects.length - 1]).toMatchObject({
+        labelKey: before.labelId,
+        form: {},
+        annotations: ["no-active"],
+      });
+    },
+  );
+
+  it("URL 配置优先于默认 prop，非法策略消息不覆盖配置", async () => {
+    route.query.allowMultipleAnnotationsPerObject = "false";
+    const panel = await mountPanel(true);
+    const before = await panel.collect();
+    panel.send("scenario", "OBJECT_ANNOTATION_POLICY_CHANGE", {
+      allowMultipleAnnotationsPerObject: "true",
+    });
+    panel.sync({
+      action: "add",
+      annotation: {
+        annotationId: "url-policy",
+        annotationName: "URL 策略",
+        annotation: {},
+      },
+    });
+    expect((await panel.collect()).objects).toHaveLength(
+      before.objects.length + 1,
+    );
+  });
+
+  it("标签尚未加载时不臆造新增标注的对象归属", async () => {
+    route.params.taskId = "";
+    try {
+      const panel = await mountPanel(false);
+      panel.sync({
+        action: "add",
+        annotation: {
+          annotationId: "no-label",
+          annotationName: "未加载标签",
+          annotation: {},
+        },
+      });
+      expect(await panel.collect()).toMatchObject({
+        labelId: null,
+        objectId: null,
+        annotationId: null,
+        objects: [],
+      });
+    } finally {
+      route.params.taskId = "demo-task";
+    }
+  });
+
+  it.each(["demo", "templates"])(
+    "%s 标签下新增标注立即显示在当前对象，切换组件和双向删除保持一致",
+    async (labelForm) => {
+      route.query.labelForm = labelForm;
+      const panel = await mountPanel();
+      const annotation: ScenarioAnnotation = {
+        annotationId: "created-annotation",
+        annotationName: "新建标注",
+        annotation: {},
+      };
+      panel.sync({ action: "add", annotation });
+      panel.sync({ action: "add", annotation });
+      await settle();
+      const created = await panel.collect();
+      expect(created.objects[0]?.annotations).toEqual([
+        "demo-annotation-1",
+        annotation.annotationId,
+      ]);
+      expect(created.objects).toHaveLength(createDemoObjects().length);
+      const row = objectRow(panel.host, "对象1");
+      expect(
+        [...row.querySelectorAll("button")].filter(
+          (button) => button.textContent?.trim() === annotation.annotationName,
+        ),
+      ).toHaveLength(1);
+      expect(objectRow(panel.host, "对象2").textContent).not.toContain(
+        annotation.annotationName,
+      );
+      expect(created.annotationId).toBe(annotation.annotationId);
+      expect(panel.activated).not.toHaveBeenCalled();
+      action(row, "demo-annotation-1").click();
+      await settle();
+      panel.activated.mockClear();
+      action(row, annotation.annotationId).click();
+      await settle();
+      expect(await panel.collect()).toMatchObject({
+        objectId: "demo-object-1",
+        annotationId: annotation.annotationId,
+      });
+      expect(panel.activated).toHaveBeenCalledExactlyOnceWith({
+        annotationId: annotation.annotationId,
+      });
+      expect(
+        action(row, annotation.annotationId).getAttribute("aria-pressed"),
+      ).toBe("true");
+
+      const selected = await panel.collect();
+      for (const form of ["demo", "templates"]) {
+        panel.send("scenario", "OBJECT_FORM_SWITCH", { form });
+        await settle();
+        expect(objectRow(panel.host, "对象1").textContent).toContain(
+          form === "demo" ? annotation.annotationId : annotation.annotationName,
+        );
+        expect(await panel.collect()).toEqual(selected);
+      }
+
+      // 场景侧删除会立即移除明细；对象侧删除沿用既有消息出口。
+      panel.sync({ action: "delete", annotation });
+      await settle();
+      expect(objectRow(panel.host, "对象1").textContent).not.toContain(
+        annotation.annotationName,
+      );
+      panel.sync({ action: "add", annotation });
+      await settle();
+      const entry = action(
+        objectRow(panel.host, "对象1"),
+        annotation.annotationId,
+      ).closest("li")!;
+      action(entry, "删除标注").click();
+      await settle();
+      expect(panel.removed).toHaveBeenCalledExactlyOnceWith({
+        annotationIds: [annotation.annotationId],
+      });
+      expect(objectRow(panel.host, "对象1").textContent).not.toContain(
+        annotation.annotationName,
+      );
+      expect((await panel.collect()).objects[0]?.annotations).toEqual([
+        "demo-annotation-1",
+      ]);
+    },
+  );
+
+  it("场景修改标注名称立即刷新明细，空名称保留真实 ID 且不改变关联", async () => {
+    const panel = await mountPanel();
+    const before = await panel.collect();
+    const annotation = createAnnotations()[0]!;
+    for (const name of ["修改后的标注名称", " "]) {
+      panel.sync({
+        action: "update",
+        annotation: { ...annotation, annotationName: name },
+      });
+      await settle();
+      expect(
+        action(
+          objectRow(panel.host, "对象1"),
+          annotation.annotationId,
+        ).textContent?.trim(),
+      ).toBe(name.trim() || annotation.annotationId);
+      expect((await panel.collect()).objects).toEqual(before.objects);
+    }
+  });
+
+  it.each(["quality", "view"])(
+    "%s 模式可选标注明细但不能删除",
+    async (mode) => {
+      route.query.mode = mode;
+      const panel = await mountPanel();
+      const row = objectRow(panel.host, "对象2");
+      expect(row.querySelector('[title="删除标注"]')).toBeNull();
+      action(row, "demo-annotation-2").click();
+      await settle();
+      expect(await panel.collect()).toMatchObject({
+        objectId: "demo-object-2",
+        annotationId: "demo-annotation-2",
+      });
+      expect(panel.removed).not.toHaveBeenCalled();
+    },
+  );
+
   it("质检模式点击非激活对象只打开该对象意见，状态不变", async () => {
     route.query.mode = "quality";
     const panel = await mountPanel();
     const before = await panel.collect();
     expect(before.objectId).toBe("demo-object-1");
     const row = objectRow(panel.host, "对象2");
-    // 对象模板按 UI 稿移除编辑、删除与下级标注明细。
+    // 只读隐藏业务编辑入口，布局提供的标注明细仍然可查看和选择。
     expect(row.querySelector('[title="重命名"]')).toBeNull();
     expect(row.querySelector('[title="删除对象"]')).toBeNull();
-    expect(row.querySelector(".sof-annotations")).toBeNull();
+    expect(action(row, "demo-annotation-2").disabled).toBe(false);
     action(row, "质检").click();
     await settle();
     expect(panel.qualityCreate).toHaveBeenCalledExactlyOnceWith({
@@ -359,7 +649,7 @@ describe("Demo 标签与对象模板交互", () => {
       for (const title of ["重命名", "删除对象", "删除标注", "删除标注关联"]) {
         expect(row.querySelector(`[title="${title}"]`)).toBeNull();
       }
-      expect(row.querySelector(".sof-annotations")).toBeNull();
+      expect(action(row, "demo-annotation-1").disabled).toBe(false);
       expect(
         panel.host.querySelector('[title="删除标签下全部对象"]'),
       ).toBeNull();
@@ -382,6 +672,8 @@ describe("Demo 标签与对象模板交互", () => {
       annotation: { points: [4, 5, 6] },
     };
     panel.sync({ action: "add", annotation: extra });
+    // 新增已选中第二条；先重新激活第一条，再验证隐藏当前标注会清空选择。
+    panel.sync({ action: "active", annotation: createAnnotations()[0]! });
     panel.sync({
       action: "update",
       annotation: { ...createAnnotations()[0]!, visible: false },

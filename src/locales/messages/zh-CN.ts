@@ -33,7 +33,7 @@ export default {
     },
   },
   scenarioTemplates: {
-    objectCount: "{count} 个对象",
+    objectCount: "({count})",
     noObjects: "当前暂无对象，可以通过标注来创建对象",
     objectName: "对象名称",
     nameRequired: "请输入对象名称",

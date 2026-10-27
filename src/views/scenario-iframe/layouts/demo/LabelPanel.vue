@@ -23,7 +23,55 @@
             @visibility-change="handleObjectVisibilityChange"
             @delete="handleObjectDelete"
             @quality-comment="handleQualityComment"
-          />
+          >
+            <!-- 公共对象模板通过插槽展示 Demo 的标注关系；原 Demo 自带明细。 -->
+            <template #suffix="{ item }">
+              <ul
+                v-if="
+                  allowMultipleAnnotationsPerObject && item.annotations.length
+                "
+                class="hlp-annotations"
+              >
+                <li
+                  v-for="annotationId in item.annotations"
+                  :key="annotationId"
+                  class="hlp-annotation"
+                  @click.stop
+                >
+                  <button
+                    type="button"
+                    class="hlp-annotation-select"
+                    :title="String(annotationId)"
+                    :aria-pressed="annotationId === state.annotationId"
+                    :disabled="!isAnnotationVisible(annotationId)"
+                    @click="
+                      handleAnnotationActiveChange({
+                        objectId: item.id,
+                        annotationId,
+                      })
+                    "
+                  >
+                    {{ getAnnotationName(annotationId) }}
+                  </button>
+                  <a-button
+                    v-if="!readOnly"
+                    type="text"
+                    size="small"
+                    :title="$t('scenarioTemplates.deleteAnnotation')"
+                    :aria-label="$t('scenarioTemplates.deleteAnnotation')"
+                    @click="
+                      handleAnnotationDelete({
+                        objectId: item.id,
+                        annotationId,
+                      })
+                    "
+                  >
+                    <DeleteOutlined />
+                  </a-button>
+                </li>
+              </ul>
+            </template>
+          </component>
         </template>
       </component>
     </div>
@@ -41,6 +89,7 @@ import {
 } from "vue";
 import { useRoute } from "vue-router";
 import { message } from "ant-design-vue";
+import { DeleteOutlined } from "@ant-design/icons-vue";
 import { i18n } from "@/locales";
 import type { QualityTarget } from "../../templates/qualityComment";
 import { validateDemoValues } from "./propertyValidation";
@@ -51,6 +100,7 @@ import { SCENARIO_TEMPLATE_COMPONENTS as DEMO_TEMPLATE_COMPONENTS } from "./temp
 import { SCENARIO_TEMPLATE_COMPONENTS as PUBLIC_TEMPLATE_COMPONENTS } from "../../templates";
 import { createDemoLabels, createDemoObjects } from "./mock";
 import { createObjectName, createObjectUuid } from "../../utils";
+import { assignAnnotationsToObjects } from "../common/composables/objectRelations";
 import type {
   DemoLabel,
   DemoLabelAttribute,
@@ -69,10 +119,13 @@ const props = withDefaults(
   defineProps<{
     registerCollector?: ScenarioRegisterCollector;
     registerMessageHandler?: ScenarioRegisterMessageHandler;
+    /** 同时控制新增标注归属和子层级显示，不拆分已有多标注对象。 */
+    allowMultipleAnnotationsPerObject?: boolean;
   }>(),
   {
     registerCollector: undefined,
     registerMessageHandler: undefined,
+    allowMultipleAnnotationsPerObject: true,
   },
 );
 
@@ -112,6 +165,18 @@ const taskId = computed(() => getRouteParam(route.params.taskId));
 const itemId = computed(() => getRouteParam(route.params.itemId));
 const labelFormMode = ref(getTemplateMode(route.query?.labelForm));
 const objectFormMode = ref(getTemplateMode(route.query?.objectForm));
+const annotationPolicyOverride = ref<boolean | undefined>(
+  route.query?.allowMultipleAnnotationsPerObject === "false"
+    ? false
+    : route.query?.allowMultipleAnnotationsPerObject === "true"
+      ? true
+      : undefined,
+);
+// URL/消息选择优先于默认值，同时控制新增归属与子层级，不迁移已有关系。
+const allowMultipleAnnotationsPerObject = computed(
+  () =>
+    annotationPolicyOverride.value ?? props.allowMultipleAnnotationsPerObject,
+);
 // 组件选择只改变展示层；这些计算属性不重新初始化业务 state。
 const labelFormComponent = computed(() =>
   labelFormMode.value === "templates"
@@ -175,7 +240,11 @@ const objectTemplateProps = computed(() =>
         disabled: readOnly.value,
         qualityCommentEnabled: route.query?.mode === "quality",
       }
-    : { annotationId: state.value.annotationId },
+    : {
+        annotationId: state.value.annotationId,
+        allowMultipleAnnotationsPerObject:
+          allowMultipleAnnotationsPerObject.value,
+      },
 );
 
 /** 对象质检固定点击目标，不修改当前对象和标注的激活状态。 */
@@ -273,6 +342,17 @@ function sendPropertySnapshot(showErrors = false) {
 /** 布局自行处理标注同步；属性变化按对象 ID 更新，避免快速切换时串写。 */
 const unregisterMessages = props.registerMessageHandler?.((message) => {
   if (message.source === "scenario") {
+    if (message.type === "OBJECT_ANNOTATION_POLICY_CHANGE") {
+      const enabled = (
+        message.payload as
+          | { allowMultipleAnnotationsPerObject?: unknown }
+          | undefined
+      )?.allowMultipleAnnotationsPerObject;
+      // 只接受布尔配置，防止字符串 "false" 被当成开启。
+      if (typeof enabled === "boolean")
+        annotationPolicyOverride.value = enabled;
+      return;
+    }
     if (message.type === "LABEL_FORM_SWITCH") {
       const form = (message.payload as { form?: unknown } | undefined)?.form;
       if (form === "demo" || form === "templates") labelFormMode.value = form;
@@ -519,35 +599,29 @@ function syncAnnotationState(info: ScenarioAnnotationsSyncPayload) {
     return true;
   });
   // 没有新建对象时保留原激活对象，只提交失效关联的清理结果。
-  if (newAnnotations.length === 0 || labelId === null) {
+  const label = labels.value.find((item) => item.id === labelId);
+  if (newAnnotations.length === 0 || labelId === null || !label) {
     state.value = { ...state.value, objects: list };
     return;
   }
-  const activeObject = list.find((item) => item.id === state.value.objectId);
-  if (activeObject) {
-    activeObject.annotations = [
-      ...activeObject.annotations,
-      ...newAnnotations.map((item) => item.annotationId),
-    ];
-    state.value = { ...state.value, objects: list };
-    return;
-  }
-  // 删除对象后序号可能有空洞，递增查找空闲 ID，避免覆盖已有对象。
-  const labelName =
-    labels.value.find((item) => item.id === labelId)?.label ?? "对象";
-  const newObjectId = createObjectUuid();
-  list.push({
-    id: newObjectId,
-    label: createObjectName(labelName, list, labelId),
-    annotations: newAnnotations.map((item) => item.annotationId),
-    form: {},
-    labelKey: labelId,
+  // 归属与去重共用 common 策略，Demo 只提供自身对象身份和命名规则。
+  const assignment = assignAnnotationsToObjects({
+    objects: list,
+    annotationIds: newAnnotations.map((item) => item.annotationId),
+    labelId,
+    objectId: state.value.objectId,
+    allowMultipleAnnotationsPerObject: allowMultipleAnnotationsPerObject.value,
+    createObject: () => ({
+      id: createObjectUuid(),
+      label: createObjectName(label.label, list, labelId),
+      annotations: [],
+      form: {},
+      labelKey: labelId,
+    }),
   });
   state.value = {
     ...state.value,
-    objects: list,
-    objectId: newObjectId,
-    annotationId: newAnnotations[0]?.annotationId ?? null,
+    ...assignment,
   };
 }
 
@@ -598,6 +672,15 @@ function isAnnotationVisible(id: string | number) {
   return (
     state.value.annotations.find((item) => item.annotationId === String(id))
       ?.visible !== false
+  );
+}
+
+/** 明细显示场景最新名称；快照未到达或名称为空时保留真实 ID，避免空白入口。 */
+function getAnnotationName(id: string | number): string {
+  return (
+    state.value.annotations
+      .find((item) => item.annotationId === String(id))
+      ?.annotationName?.trim() || String(id)
   );
 }
 
@@ -777,5 +860,42 @@ function syncObjectVisibility() {
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+/* suffix 位于对象操作区之前，独占末行以免挤走名称和公共操作按钮。 */
+.hlp-annotations {
+  order: 1;
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding-left: 16px;
+  list-style: none;
+}
+
+.hlp-annotation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hlp-annotation-select {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.hlp-annotation-select[aria-pressed="true"] {
+  color: var(--dm-primary);
+}
+
+.hlp-annotation-select:disabled {
+  color: var(--dm-text-disabled);
+  cursor: not-allowed;
 }
 </style>

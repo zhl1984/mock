@@ -20,11 +20,14 @@ vi.mock("@/utils", async () => {
   const { lodashUtils } = await import("@/utils/lodash");
   return { default: lodashUtils };
 });
+// 本批受控属性入口不调用旧质检 API，隔离网络层及其路由初始化。
+vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("@/stores/theme", () => ({
   useThemeStore: () => ({ isDark: false }),
 }));
 // 仅隔离标签展开；保留真实 ObjectForm 和 Ant 控件，检查开关及事件契约。
 vi.mock("../../templates/LabelForm.vue", () => ({
+  __esModule: true,
   default: {
     setup(_props: unknown, { slots }: SetupContext) {
       return () => h("div", slots.default?.({ label: { id: 1 } }));
@@ -44,7 +47,10 @@ afterEach(() => {
 });
 
 /** 从消息入口载入两个对象；始终选中 A，用 B 的按钮验证目标不会串写。 */
-async function mountPanel(readOnly = false) {
+async function mountPanel(
+  readOnly = false,
+  allowMultipleAnnotationsPerObject = false,
+) {
   let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
   const intent = vi.fn();
   const snapshot: RoadSnapshot = {
@@ -59,7 +65,7 @@ async function mountPanel(readOnly = false) {
       id,
       label: id,
       labelKey: 1,
-      annotations: [],
+      annotations: [`${id}-annotation`],
       form: {},
     })),
     labelId: 1,
@@ -67,6 +73,8 @@ async function mountPanel(readOnly = false) {
     annotationId: null,
     dirty: false,
     readOnly,
+    allowMultipleAnnotationsPerObject,
+    annotationNames: { "car-2-annotation": "标注 B" },
   };
   host = document.createElement("div");
   document.body.append(host);
@@ -93,6 +101,8 @@ async function mountPanel(readOnly = false) {
     payload: snapshot,
   });
   await nextTick();
+  await vi.dynamicImportSettled();
+  await nextTick();
   return { host, intent, snapshot };
 }
 
@@ -107,20 +117,52 @@ function objectAction(host: HTMLElement, title: string) {
 }
 
 describe("road 公共对象操作契约", () => {
+  it("多标注模式显示真实名称，子标注点击只发送其归属对象的定位意图", async () => {
+    const { host, intent, snapshot } = await mountPanel(false, true);
+    const annotation = host.querySelector<HTMLButtonElement>(
+      'button[title="car-2-annotation"]',
+    );
+    expect(annotation?.textContent).toBe("标注 B");
+    annotation?.click();
+    await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
+    expect(intent).toHaveBeenCalledExactlyOnceWith({
+      context: snapshot.context,
+      action: {
+        type: "select-annotation",
+        objectId: "car-2",
+        annotationId: "car-2-annotation",
+      },
+    });
+  });
+
+  it("单标注模式保留关系但不渲染子层级入口", async () => {
+    const { host, snapshot } = await mountPanel();
+    expect(snapshot.objects[1]?.annotations).toEqual(["car-2-annotation"]);
+    expect(host.querySelector('button[title="car-2-annotation"]')).toBeNull();
+  });
+
   it("真实改名入口提交单对象补丁，不改变当前选中对象", async () => {
     const { host, intent, snapshot } = await mountPanel();
     objectAction(host, i18n.global.t("scenarioTemplates.rename")).click();
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     const input = host.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("未显示对象名称输入框");
     input.value = "  车辆2  ";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     const save = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.title === i18n.global.t("scenarioTemplates.saveName"),
     );
     if (!save) throw new Error("未显示名称保存按钮");
     save.click();
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(intent).toHaveBeenCalledExactlyOnceWith({
       context: snapshot.context,
@@ -133,6 +175,8 @@ describe("road 公共对象操作契约", () => {
   it("真实删除入口只发送被点击对象的一次删除意图", async () => {
     const { host, intent, snapshot } = await mountPanel();
     objectAction(host, i18n.global.t("scenarioTemplates.deleteObject")).click();
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(intent).toHaveBeenCalledExactlyOnceWith({
       context: snapshot.context,
@@ -152,6 +196,8 @@ describe("road 公共对象操作契约", () => {
       expect(button.disabled).toBe(true);
       button.click();
     }
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(host.querySelector("input")).toBeNull();
     expect(intent).not.toHaveBeenCalled();
