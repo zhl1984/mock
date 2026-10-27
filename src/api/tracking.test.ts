@@ -40,13 +40,15 @@ it.each([
     properties: {
       ...{ taskId: 12, itemId: 34 },
       activityId: "a",
+      clientId: "segment-a",
+      requestSeq: 0,
       action,
       elapsedMs: 100,
     },
   });
   expect(post).toHaveBeenCalledWith(
-    expect.stringContaining("/api/task-items/12/items/34/heartbeat"),
-    { action },
+    expect.stringContaining("/dashboard/work-session/heartbeat"),
+    { taskId: 12, itemId: 34, clientId: "segment-a", requestSeq: 0, action },
   );
 });
 

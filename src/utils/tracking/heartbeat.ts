@@ -9,6 +9,10 @@ import type {
 import type { HeartbeatBody } from "@/api/tracking";
 
 interface ActiveEntry {
+  /** 每个 ENTER 到 LEAVE 段独立标识，恢复时重新生成。 */
+  clientId: string;
+  /** 当前段下次发送的序号；ENTER 为 0，后续请求递增。 */
+  requestSeq: number;
   eventKey: string;
   pagePath: string;
   properties: EventProperties;
@@ -55,6 +59,8 @@ export class Heartbeat {
     if (this.destroyed) throw new Error("Heartbeat has been destroyed");
     const id = generateId();
     const entry: ActiveEntry = {
+      clientId: generateId(),
+      requestSeq: 0,
       eventKey,
       pagePath,
       properties: JSON.parse(JSON.stringify(properties)) as EventProperties,
@@ -91,7 +97,7 @@ export class Heartbeat {
     if (report && !entry.paused) this.report(entry, "end");
   }
 
-  /** 将生命周期转换为 action；内部活动 ID 与计时状态不加入接口参数。 */
+  /** 同步分配段内序号，不根据发送结果回退，避免失败请求与后续请求重号。 */
   private report(entry: ActiveEntry, type: HeartbeatType): void {
     const action = actions[type];
     this.tracking.record(
@@ -99,6 +105,8 @@ export class Heartbeat {
       entry.eventKey,
       {
         ...entry.properties,
+        clientId: entry.clientId,
+        requestSeq: type === "start" ? 0 : ++entry.requestSeq,
         action,
       },
       entry.pagePath,
@@ -122,6 +130,8 @@ export class Heartbeat {
     this.paused = false;
     for (const entry of this.activities.values()) {
       entry.paused = false;
+      entry.clientId = generateId();
+      entry.requestSeq = 0;
       if (this.options.reportOnStart) this.report(entry, "start");
     }
     this.ensureScheduler();
