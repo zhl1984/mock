@@ -38,6 +38,7 @@ const task = {
   processedCount: 36,
   startAt: "2026-09-23T00:00:00.000",
   endAt: "2026-10-20T00:00:00.000",
+  projectCode: "PJ202609230002",
   projectName: "医学影像项目",
 };
 
@@ -120,9 +121,26 @@ describe("workbench HTTP API", () => {
     expect(page.list[0]).toMatchObject({
       taskId: 1002,
       taskType: "QUALITY",
+      projectCode: "PJ202609230002",
       startAt: null,
       endAt: null,
     });
+  });
+
+  it("rejects a task without a project code instead of building a broken detail path", async () => {
+    const { projectCode: _projectCode, ...taskWithoutProject } = task;
+    httpMock.get.mockResolvedValueOnce(
+      success({
+        pageNo: 1,
+        pageSize: 10,
+        total: 1,
+        list: [taskWithoutProject],
+      }),
+    );
+
+    await expect(getWorkbenchTasksApi()).rejects.toThrow(
+      i18n.global.t("workbench.feedback.loadFailed"),
+    );
   });
 
   it("omits a blank project keyword and returns backend counts", async () => {

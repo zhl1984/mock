@@ -20,6 +20,8 @@ type TodoTab = (typeof TODO_TABS)[number];
 
 interface TodoRowView {
   taskId: number;
+  /** 任务所属项目业务编码，任务详情路径的第一段。 */
+  projectCode: string;
   taskType: WorkbenchTaskType;
   title: string;
   meta: string;
@@ -90,16 +92,13 @@ function formatPaginationTotal(total: number, range: [number, number]) {
 }
 
 /**
- * 标注待办进入标注任务详情，审核待办进入质检任务详情。
- * 两条详情页都按任务 id 取数，不额外请求。
+ * 继续标注、继续审核都进入任务管理的任务详情。
+ * 详情页按任务 id 取数，项目编码只用于路径与面包屑，不额外请求。
  */
-function handleTodoAction(taskId: number, taskType: WorkbenchTaskType) {
+function handleTodoAction(projectCode: string, taskId: number) {
   void router.push({
-    name:
-      taskType === "ANNOTATION"
-        ? "annotation-task-detail"
-        : "quality-task-detail",
-    params: { id: String(taskId) },
+    name: "task-management-task-detail",
+    params: { id: projectCode, taskId: String(taskId) },
   });
 }
 
@@ -109,6 +108,7 @@ function toRowView(item: WorkbenchTask): TodoRowView {
   const actionKey = item.taskType === "ANNOTATION" ? "annotation" : "quality";
   return {
     taskId: item.taskId,
+    projectCode: item.projectCode,
     taskType: item.taskType,
     title: item.taskName,
     meta: t("workbench.todos.projectMeta", {
@@ -180,7 +180,7 @@ watch(
           class="option-btn"
           type="primary"
           ghost
-          @click="handleTodoAction(item.taskId, item.taskType)"
+          @click="handleTodoAction(item.projectCode, item.taskId)"
         >
           {{ item.actionLabel }}
         </a-button>

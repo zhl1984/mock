@@ -24,6 +24,7 @@ function createTask(
     processedCount: 1,
     startAt: null,
     endAt: "2026-10-18T00:00:00.000",
+    projectCode: "PJ202610180001",
     projectName: "客服文本项目",
   };
 }
@@ -64,13 +65,8 @@ function mountTodos(
     routes: [
       { path: "/", component: { template: "<div />" } },
       {
-        path: "/annotation-task/:id",
-        name: "annotation-task-detail",
-        component: { template: "<div />" },
-      },
-      {
-        path: "/quality-task/:id",
-        name: "quality-task-detail",
+        path: "/task-management/:id/task/:taskId",
+        name: "task-management-task-detail",
         component: { template: "<div />" },
       },
     ],
@@ -131,33 +127,28 @@ describe("WorkbenchTodos pagination", () => {
     expect(text).not.toContain("共 5 条");
   });
 
-  it("opens the annotation detail for a labeling todo", async () => {
-    const { container, router } = mountTodos(1);
-    const action = [...container.querySelectorAll("button")].find((item) =>
-      item.textContent?.includes("继续标注"),
-    );
+  it.each(["ANNOTATION", "QUALITY"] as const)(
+    "opens the task detail for a %s todo",
+    async (taskType) => {
+      const { container, router } = mountTodos(1, taskType);
+      const actionLabel = taskType === "ANNOTATION" ? "继续标注" : "继续审核";
+      const action = [...container.querySelectorAll("button")].find((item) =>
+        item.textContent?.includes(actionLabel),
+      );
 
-    action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    await nextTick();
-    await router.isReady();
+      action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await nextTick();
+      await router.isReady();
 
-    expect(router.currentRoute.value.name).toBe("annotation-task-detail");
-    expect(router.currentRoute.value.params.id).toBe("1");
-  });
-
-  it("opens the quality detail for a review todo", async () => {
-    const { container, router } = mountTodos(1, "QUALITY");
-    const action = [...container.querySelectorAll("button")].find((item) =>
-      item.textContent?.includes("继续审核"),
-    );
-
-    action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    await nextTick();
-    await router.isReady();
-
-    expect(router.currentRoute.value.name).toBe("quality-task-detail");
-    expect(router.currentRoute.value.params.id).toBe("1");
-  });
+      expect(router.currentRoute.value.name).toBe(
+        "task-management-task-detail",
+      );
+      expect(router.currentRoute.value.params).toMatchObject({
+        id: "PJ202610180001",
+        taskId: "1",
+      });
+    },
+  );
 
   it("pages 6 todos by 5 and keeps the sixth row on the next page", async () => {
     const { container } = mountTodos(6);

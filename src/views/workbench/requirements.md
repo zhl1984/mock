@@ -36,7 +36,7 @@
 - 进入和刷新时仍按 `pageSize=100` 顺序取完接口 `total` 覆盖的各页，再在已取回的全量上切换页签。不把某一页的局部结果当成全部待办，分页也不再请求接口。
 - 当前页签筛选后的条数大于 5 时，在列表底部右侧显示分页器，每页 5 条，文案为「第 {start}-{end} 条，共 {total} 条」。不超过 5 条时不显示分页器。切换页签回到第 1 页。数据变少导致当前页超出范围时，回到最后一页。
 - 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，向下取整，避免未全部完成时提前显示 100%；总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
-- 「继续标注」跳转标注任务详情 `/annotation-task/{taskId}`，路由名 `annotation-task-detail`。「继续审核」跳转质检任务详情 `/quality-task/{taskId}`，路由名 `quality-task-detail`。路径参数都使用当前行的 `taskId`，不额外请求。
+- 「继续标注」和「继续审核」都跳转任务管理任务详情 `/task-management/{projectCode}/task/{taskId}`，路由名 `task-management-task-detail`。路径第一段使用当前行的 `projectCode`，任务参数使用当前行的 `taskId`，不额外请求。
 - 待办内容来自 `GET /workbench/tasks`，不再使用设计静态任务。接口按 `created_at`、`id` 倒序返回，页面保持该顺序。
 
 ## 可领取任务
@@ -53,7 +53,7 @@
 - 路由地址为 `/workbench`，名称为 `workbench`，使用主布局。
 - 按路由 `permissionKeys: ["workbench"]` 与 `/users/me` 的 `menuTree.permissionKey` 匹配。
 - 进入页面即请求概览、待办和可领取项目，并读取公告静态数据。点击刷新重新请求这三个接口并再次读取公告；概览请求未结束时按钮显示加载，不叠一次新的概览请求。
-- 指标只展示，不跳转。公告正文只展示，不跳转。「继续标注」进入标注任务详情，「继续审核」进入质检任务详情，「进入项目」进入项目任务页。
+- 指标只展示，不跳转。公告正文只展示，不跳转。「继续标注」和「继续审核」进入任务管理任务详情，「进入项目」进入项目任务页。
 
 ## 状态处理
 
@@ -67,7 +67,7 @@
 - `getWorkbenchOverviewApi` 请求 `GET /workbench/overview`。`getWorkbenchTasksApi` 请求 `GET /workbench/tasks`。`getWorkbenchProjectsApi` 请求 `GET /workbench/projects`。三个接口处于联调期，请求配置 `redirectOnNotFound: false`。业务包装 `code` 不是 `"0"` 或数值 `0` 时失败，不把 HTTP 200 直接当成成功。概览六项和项目 `counts` 缺字段时失败，不补 0。
 - 分页默认 `pageNo=1`、`pageSize=10`，合法范围 1～100。调用方传入非法分页时在发请求前拒绝。`taskType` 只传 `ANNOTATION` 或 `QUALITY`，省略表示全部。项目 `keyword` 去掉首尾空白后为空则不传。
 - 公告仍返回同一文件中的设计 mock，不请求 `GET /workbench/announcements`。公告字段为 `id`、`tag`、`content`、`publishedAt`。`tag` 只取 `pinned`、`system`、`task`，分别对应置顶公告、系统通知、任务公告。
-- 待办分页项为 `taskId`、`taskType`、`taskName`、`status`、`assigneeId`、`sampleTotal`、`processedCount`、`startAt`、`endAt`、`projectName`。项目分页项为 `projectCode`、`projectName`、`projectDesc`、`projectTypeCategory`、`projectStatus`、`taskType`、`deadline`、`taskCount`、`sampleCount`、`progressPercent`，并带 `counts`。
+- 待办分页项为 `taskId`、`taskType`、`taskName`、`status`、`assigneeId`、`sampleTotal`、`processedCount`、`startAt`、`endAt`、`projectCode`、`projectName`。`projectCode` 为非空项目业务编码，缺失或为空时整行失败。项目分页项为 `projectCode`、`projectName`、`projectDesc`、`projectTypeCategory`、`projectStatus`、`taskType`、`deadline`、`taskCount`、`sampleCount`、`progressPercent`，并带 `counts`。
 - 页面直接绑定这些字段。展示文案仍由页面按字段翻译。页面用 `collectWorkbenchPages` 按最大页大小把各页拼成完整列表，搜索和页签仍在这份列表上完成。待办在这份全量上再按每页 5 条做前端分页；可领取项目仍不显示分页器。
 
 ## 验收标准
@@ -76,5 +76,5 @@
 - 页面留白与项目总览一致，卡片样式为白底、圆形图标、名称在上、数量在下。
 - 刷新会再次请求概览、待办和可领取项目。公告仍是上述 3 条设计数据，刷新不向公告接口发请求。
 - 公告每 8 秒向上滚到下一条，正文右侧展示对应发布日期。点击「全部公告」不展开，只提示功能正在建设中，轮播不停止。
-- 公告在工作概览上方；概览下方能看到待办。页签只有全部、待标注、待审核。列表顺序和内容与 `GET /workbench/tasks` 一致，不含接口未返回的返修行。当前页签超过 5 条时只显示 5 条，并可翻到后续前端页；不超过 5 条时没有分页器。切换页签只改变列表并回到第 1 页。点击「继续标注」进入 `/annotation-task/{taskId}`，点击「继续审核」进入 `/quality-task/{taskId}`，翻页不再请求接口。
+- 公告在工作概览上方；概览下方能看到待办。页签只有全部、待标注、待审核。列表顺序和内容与 `GET /workbench/tasks` 一致，不含接口未返回的返修行。当前页签超过 5 条时只显示 5 条，并可翻到后续前端页；不超过 5 条时没有分页器。切换页签只改变列表并回到第 1 页。点击「继续标注」或「继续审核」进入 `/task-management/{projectCode}/task/{taskId}`，翻页不再请求接口。
 - 待办下方能看到可领取任务。项目、页签数量来自 `GET /workbench/projects` 取回的全量；搜索和页签只过滤这份数据。点击「进入项目」进入 `/project-management/task/{projectCode}`。

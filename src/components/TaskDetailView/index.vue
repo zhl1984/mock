@@ -10,9 +10,11 @@ import { message } from "ant-design-vue";
 import { getTaskDetailApi } from "@/api/task";
 import type {
   TaskDetailInfo,
+  TaskDetailSample,
   TaskDetailSampleStatus,
   TaskWorkStatus,
 } from "@/api/task";
+import { goToScenarioWorkbench } from "@/utils/common";
 import { formatDate, formatThousands } from "@/utils/format";
 import TaskSampleCard from "./TaskSampleCard.vue";
 
@@ -153,9 +155,33 @@ function handleReviewRecords() {
   message.info(t("taskManagement.taskDetail.feedback.actionPending"));
 }
 
-/** 进入工作台待接口接入（需设计器编码与样本定位参数），先占位提示。 */
+/**
+ * 打开场景工作台并定位到指定样本。
+ * 缺少设计器编码或样本时不打开窗口；任务状态原样传给工作台决定模式。
+ */
+function openWorkbench(sample?: TaskDetailSample) {
+  const current = detail.value;
+  // itemId 为数字，不能用真值判断，避免合法的 0 被当成缺失。
+  if (!current?.id || !current.designerCode || sample?.itemId == null) {
+    message.warning(t("taskManagement.taskDetail.feedback.workbenchFailed"));
+    return;
+  }
+  void goToScenarioWorkbench(current.designerCode, {
+    taskId: current.id,
+    itemId: sample.itemId,
+    taskType: current.type,
+    status: current.status,
+  });
+}
+
+/** 使用当前页首个样本进入工作台。 */
 function handleEnterWorkbench() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+  openWorkbench(detail.value?.samples[0]);
+}
+
+/** 点击样本卡片时定位到该样本。 */
+function handleOpenSample(sample: TaskDetailSample) {
+  openWorkbench(sample);
 }
 
 /** 提交任务待接口接入，先占位提示。 */
@@ -351,6 +377,7 @@ defineExpose({ refresh: loadDetail });
                 v-for="sample in samples"
                 :key="sample.id"
                 :sample="sample"
+                @open="handleOpenSample"
               />
             </div>
             <a-empty

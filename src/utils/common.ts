@@ -38,13 +38,20 @@ export type CommonUtils = {
   goToScenarioWorkbench: typeof goToScenarioWorkbench;
 };
 
+/** 工作台任务类型：与任务详情业务模型一致，审核任务为 review。 */
+export type ScenarioWorkbenchTaskType = "annotation" | "review";
+
+/** 工作台模式覆盖待开始、进行中与已完成，与任务详情状态取值一致。 */
+export type ScenarioWorkbenchStatus = "pending" | "inProgress" | "completed";
+
 /** 工作台跳转所需的业务上下文参数。 */
 export interface ScenarioWorkbenchParams {
-  taskId: string;
-  itemId: string;
-  /** 质检任务上下文；普通标注任务不传。 */
-  qualityTaskId?: string;
-  status?: string;
+  taskId: string | number;
+  itemId: string | number;
+  /** 任务类型；审核任务传 review，标注任务传 annotation。 */
+  taskType: ScenarioWorkbenchTaskType;
+  /** 未传或无对应模式时不写入 mode。 */
+  status?: ScenarioWorkbenchStatus;
 }
 
 /** 生成兼容 Vite base 配置的 public/images 静态资源地址。 */
@@ -60,9 +67,22 @@ function isHandledHttpError(error: unknown): boolean {
   );
 }
 
+/** 审核进行中为 qc；标注进行中不传 mode。待开始与已完成均为只读。 */
+function resolveWorkbenchMode(
+  taskType: ScenarioWorkbenchTaskType,
+  status?: ScenarioWorkbenchStatus,
+): string | undefined {
+  const modeByStatus: Record<ScenarioWorkbenchStatus, string> =
+    taskType === "review"
+      ? { pending: "readonly", inProgress: "qc", completed: "readonly" }
+      : { pending: "readonly", inProgress: "", completed: "readonly" };
+  const mode = status ? modeByStatus[status] : undefined;
+  return mode || undefined;
+}
+
 /**
  * 按场景生成工作台地址并打开新窗口。
- * 非点云场景需先按 itemId 查询 studyInstanceUID，查询失败时不打开窗口。
+ * 仅 CT 场景需先按 itemId 查询 studyInstanceUID，查询失败时不打开窗口。
  */
 export async function goToScenarioWorkbench(
   designerCode: SCENARIO_TYPE,
@@ -76,63 +96,47 @@ export async function goToScenarioWorkbench(
 
   /** 不同工作台沿用各自协议的查询参数，避免页面层重复拼接地址。 */
   const url = new URL(workbenchUrl, window.location.origin);
+  const taskId = String(params.taskId);
+  const itemId = String(params.itemId);
+  /** 审核任务用 qualityTaskId，标注任务用 taskId，两者不同时出现。 */
+  if (params.taskType === "review") {
+    url.searchParams.set("qualityTaskId", taskId);
+  } else {
+    url.searchParams.set("taskId", taskId);
+  }
+  /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
+  url.searchParams.set("taskType", params.taskType);
+  const mode = resolveWorkbenchMode(params.taskType, params.status);
+  if (mode) url.searchParams.set("mode", mode);
+
   if (designerCode === "3D_DY") {
-    url.searchParams.set("taskId", String(params.taskId));
-    url.searchParams.set("clipId", String(params.itemId));
-    if (params.qualityTaskId) {
-      url.searchParams.set("qualityTaskId", String(params.qualityTaskId));
-    }
-    const modeByStatus: Record<string, string> = params.qualityTaskId
-      ? {
-          qualityChecking: "qc",
-          reworking: "readonly",
-          completed: "readonly",
-        }
-      : {
-          qualityChecking: "readonly",
-          reworking: "re",
-          completed: "readonly",
-        };
-    const mode = params.status ? modeByStatus[params.status] : undefined;
-    if (mode) url.searchParams.set("mode", mode);
+    url.searchParams.set("clipId", itemId);
     window.open(url.toString(), "_blank", "noopener,noreferrer");
     return;
   }
 
-  try {
-    const studyInstanceUID = await getAnnotationTaskOhifStudyInstanceUidApi(
-      params.itemId,
-    );
-    url.searchParams.set("taskId", String(params.taskId));
-    url.searchParams.set("itemId", String(params.itemId));
-    if (params.qualityTaskId) {
-      url.searchParams.set("qualityTaskId", String(params.qualityTaskId));
+  url.searchParams.set("itemId", itemId);
+  if (designerCode === "CT_DESIGNER") {
+    try {
+      const studyInstanceUID =
+        await getAnnotationTaskOhifStudyInstanceUidApi(itemId);
+      url.searchParams.set("StudyInstanceUIDs", studyInstanceUID);
+      window.open(url.toString(), "_blank", "noopener,noreferrer");
+    } catch (error: unknown) {
+      if (isHandledHttpError(error)) {
+        return;
+      }
+      const errorMessage =
+        error instanceof Error && error.message
+          ? error.message
+          : i18n.global.t("annotationTask.feedback.workbenchFailed");
+      message.warning(errorMessage);
     }
-    const modeByStatus: Record<string, string> = params.qualityTaskId
-      ? {
-          qualityChecking: "qc",
-          reworking: "readonly",
-          completed: "readonly",
-        }
-      : {
-          qualityChecking: "readonly",
-          reworking: "re",
-          completed: "readonly",
-        };
-    const mode = params.status ? modeByStatus[params.status] : undefined;
-    if (mode) url.searchParams.set("mode", mode);
-    url.searchParams.set("StudyInstanceUIDs", studyInstanceUID);
-    window.open(url.toString(), "_blank", "noopener,noreferrer");
-  } catch (error: unknown) {
-    if (isHandledHttpError(error)) {
-      return;
-    }
-    const errorMessage =
-      error instanceof Error && error.message
-        ? error.message
-        : i18n.global.t("annotationTask.feedback.workbenchFailed");
-    message.warning(errorMessage);
+    return;
   }
+
+  /** 未单独约定协议的场景沿用 itemId 直接打开。 */
+  window.open(url.toString(), "_blank", "noopener,noreferrer");
 }
 
 export const commonUtils: CommonUtils = {
