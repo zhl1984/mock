@@ -55,7 +55,7 @@ activity.end();
 heartbeat.destroy();
 ```
 
-SDK 从独立 TrackingSDK 获取 Tracking、Heartbeat、service 等导出，或从 /tracking/tracking.es.js 导入。不得依赖或加载场景通讯 SDK。切换样本时结束旧活动，以新目标参数开始新活动；无需重新创建 Service。页面尚未自动接入，宿主按实际业务调用 start/end/destroy。Tracking 不接受 Service 或路由配置；计时和可见性配置归 Heartbeat。
+SDK 从独立 TrackingSDK 获取 Tracking、Heartbeat、service 等导出，或从 /sdk/tracking.es.js 导入。不得依赖或加载场景通讯 SDK。切换样本时结束旧活动，以新目标参数开始新活动；无需重新创建 Service。页面尚未自动接入，宿主按实际业务调用 start/end/destroy。Tracking 不接受 Service 或路由配置；计时和可见性配置归 Heartbeat。
 
 ## 独立展示计时工具
 
@@ -79,7 +79,7 @@ ActivitySession({ activities, pauseWhenHidden = true }) 是通用生命周期协
 
 ## 手动验证示例
 
-src/utils/tracking/TrackingDemo.html 是独立开发示例，不是业务页面，不加入菜单或路由。先执行 yarn build:sdk，再 yarn dev，访问 /src/utils/tracking/TrackingDemo.html；页面可加载 /sdk/tracking 下部署的 ES 模块或 IIFE 产物，展示两种接入方式。示例代码使用 TrackingSDK 全局导出或 ES 模块导出。
+src/utils/tracking/TrackingDemo.html 是独立开发示例，不是业务页面，不加入菜单或路由。先执行 yarn build:sdk，再 yarn dev，访问 /src/utils/tracking/TrackingDemo.html；页面可加载 /sdk/ 下部署的 ES 模块（/sdk/tracking.es.js）或 IIFE 产物（/sdk/tracking.js），展示两种接入方式。示例代码使用 TrackingSDK 全局导出或 ES 模块导出。
 
 示例包含普通事件类型、key、附带 JSON 和页面地址输入；心跳任务/样本 ID、间隔、开始、暂停、恢复和结束；计时刷新间隔、格式选择、暂停恢复及销毁。操作区展示可复制的对应代码，保留必要错误提示和最终计时读数，不展示操作日志。普通事件在控制台验证，心跳请求通过 Network 验证 action，不模拟后端成功。SDK 加载失败、非法 JSON 和 ID、重复心跳开始均提供提示；页面退出时清理任务。真实接口请求仅在手动开始心跳或明确记录相应事件类型时触发。
 

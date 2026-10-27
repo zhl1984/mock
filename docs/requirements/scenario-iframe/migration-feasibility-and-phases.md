@@ -4,6 +4,8 @@
 
 第二阶段细化：[公共质检表单与历史开发计划](./phase-two-development-plan.md)（2026-10-22，公共模板与 Demo 接入已实现）。旧 quality-comment 仅作为表单内容和功能点参考；公共 QcForm/QcHistory 已在当前 Demo 质检弹窗与历史中展示，沿用现有通信和 quality-submit 收集逻辑。公共 ObjectForm 增加质检按钮，打开现有弹窗并携带被点击对象的信息。保留 `layouts/demo/templates` 原组件，调整限于公共 UI、Demo 编排、宿主及 mock；真实保存和生产工作台接入仍未完成，验证记录见第二阶段计划末尾。
 
+第三阶段细化：[pc-tool 接入与业务数据层迁移完整开发计划](./phase-three-development-plan.md)及[当前状态与后续修改计划](./phase-three-status-and-follow-up.md)（2026-10-26）。完整目标包含公共查询、对象关系、属性、保存提交和质检职责迁移，同时尽量保持旧版 pc-tool 样式与交互，工作台定制放在 `layouts/road`。当前实现仅为公共模板 UI 试接与旧命令桥接；原试用文档已改为历史记录，不再定义最终架构。本文下方带历史日期的核查结果保留为基线，阶段三实时状态以新状态文档为准。
+
 ## 当前工作安排与保留设计（2026-10-22，2796e02）
 
 已认可通过布局层配置区分“交通每次新增标注创建独立对象”和“医疗向当前对象追加标注”的设计方向，详见[第一阶段计划 3.5 节](./phase-one-development-plan.md#35-对象与标注数量策略2026-10-22设计保留暂缓实施)。该项暂缓实施，待场景需求明确后再改代码；选中同步、去重、历史关系保留及删除生命周期边界一并登记，不提前改变当前 Demo 或生产布局行为。
@@ -162,15 +164,15 @@ SDK 已引用新版 API，依赖链进入 `http.ts → router`，不再满足旧
 
 下表为代码中的相对请求路径，部署前缀由 HTTP baseURL 决定；它描述前端契约，不代表服务已经部署或响应已验证。[E7][E22]
 
-| 能力           | 新入口及请求范围                                                                                                             | 当前边界                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 任务与标签     | getTaskInfo：`GET /task-items/{taskId}`；getLabelConfig：`GET /annotation-tasks/{taskId}/label-config`                       | 标签包含 labels/globalLabels；布局仍需适配新版结构，config 仅约束为 JSON      |
-| 帧与资源       | getFrames：`GET /annotation-items/{itemId}/frames`；queryResources：`POST /annotation-items/{itemId}/frames/resources/query` | 帧返回分页但方法暂无分页入参；资源必须提供 frameIds                           |
-| 标注查询       | queryAnnotations：`POST /annotation-tasks/{taskId}/items/{itemId}/annotation-results/query`                                  | 可按 frameIds 查询，省略查询全部；返回 HUMAN/MODEL、覆盖关系和几何数据        |
-| 标注保存与提交 | saveAnnotations：同前缀 `/annotation-results/save`；submitSample：同前缀 `/submit`，均为 POST                                | 保存提交帧的完整人工快照，返回布尔值；提交样本成功允许没有 data               |
-| 质检历史与意见 | `GET /quality-tasks/{qualityTaskId}/quality-records`；`POST /quality-tasks/{qualityTaskId}/quality-issues`                   | 历史按提交记录分页；意见逐条保存并返回问题 ID                                 |
-| 样本审核       | reviewSample：`POST /quality-tasks/{taskId}/items/{itemId}/review`                                                           | APPROVED/REJECTED；驳回带 reason/feedbackType；路径任务 ID 的文档说明仍有歧义 |
-| 医疗查询       | getOhifMetadata / getOhifStudy                                                                                               | 已有请求入口；元数据结构仍为 unknown，本次不扩展医疗业务分析                  |
+| 能力           | 新入口及请求范围                                                                                                             | 当前边界                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 任务与标签     | getTaskInfo：`GET /task-items/{taskId}`；getLabelConfig：`GET /annotation-tasks/{taskId}/label-config`                       | 标签包含 labels/globalLabels；布局仍需适配新版结构，config 仅约束为 JSON |
+| 帧与资源       | getFrames：`GET /annotation-items/{itemId}/frames`；queryResources：`POST /annotation-items/{itemId}/frames/resources/query` | 帧返回分页但方法暂无分页入参；资源必须提供 frameIds                      |
+| 标注查询       | queryAnnotations：`POST /annotation-tasks/{taskId}/items/{itemId}/annotation-results/query`                                  | 可按 frameIds 查询，省略查询全部；返回 HUMAN/MODEL、覆盖关系和几何数据   |
+| 标注保存与提交 | saveAnnotations：同前缀 `/annotation-results/save`；submitSample：同前缀 `/submit`，均为 POST                                | 保存提交帧的完整人工快照，返回布尔值；提交样本成功允许没有 data          |
+| 质检历史与意见 | `GET /quality-tasks/{qualityTaskId}/quality-records`；`POST /quality-tasks/{qualityTaskId}/quality-issues`                   | 历史按提交记录分页；意见逐条保存并返回问题 ID                            |
+| 样本审核       | reviewSample：`POST /quality-tasks/{taskId}/items/{itemId}/review`                                                           | APPROVED/REJECTED；仅提交 reviewResult；路径任务 ID 的文档说明仍有歧义   |
+| 医疗查询       | getOhifMetadata / getOhifStudy                                                                                               | 已有请求入口；元数据结构仍为 unknown，本次不扩展医疗业务分析             |
 
 普通包装接口检查业务 `code` 为字符串或数值 0；需要数据的接口拒绝 null/undefined，列表入口检查外层数组。保存保留 false，提交样本仅检查业务码；医疗原始元数据采用单独的原样响应路径。这些是基础校验，不能证明深层对象、权限和全部响应契约已验证。
 
@@ -251,7 +253,7 @@ SDK 已引用新版 API，依赖链进入 `http.ts → router`，不再满足旧
 
 已有评语和历史业务是可复用基础，新场景现在也有对应请求封装。SDK 的 saveQualityIssue 已明确为逐条顺序请求，后续失败不回滚此前成功项，便捷方法只返回 true、不汇总问题 ID；无参与者同样返回 true。因此保存时机、部分成功的展示与重试去重仍需业务确认，不能把多条请求认定为一次原子保存。
 
-旧模块已有请求分别为：创建意见 `POST /quality-tasks/{qualityTaskId}/quality-issues`；历史按上下文查询质检任务或标注任务记录；任务送检 `POST /annotation-tasks/{taskId}/submit-quality`；任务级最终结论 `PATCH /quality-tasks/{qualityTaskId}/status`，使用 PASS/FAIL。新版场景新增样本级 `POST /quality-tasks/{taskId}/items/{itemId}/review`，使用 APPROVED/REJECTED，驳回须带 reason 和 REQUIRED_CHANGE/SUGGESTED_CHANGE 类型。两种审核粒度及枚举不能混用，样本审核如何推动任务状态仍待确认。[E20][E22]
+旧模块已有请求分别为：创建意见 `POST /quality-tasks/{qualityTaskId}/quality-issues`；历史按上下文查询质检任务或标注任务记录；任务送检 `POST /annotation-tasks/{taskId}/submit-quality`；任务级最终结论 `PATCH /quality-tasks/{qualityTaskId}/status`，使用 PASS/FAIL。新版场景新增样本级 `POST /quality-tasks/{taskId}/items/{itemId}/review`，使用 APPROVED/REJECTED 且仅提交 reviewResult。两种审核粒度及枚举不能混用，样本审核如何推动任务状态仍待确认。[E20][E22]
 
 新历史以 `list[].samples[].issues[]` 返回分页提交记录，并补充 trackId，但没有明确的单条问题 ID、frameId/frameNo 或 objectExists；仍需场景适配、稳定定位与空态规则。旧历史展示能力可以复用，不能把旧数据适配器直接当作新接口适配器。
 

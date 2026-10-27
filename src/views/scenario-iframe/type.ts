@@ -1,5 +1,8 @@
 import type { Component } from "vue";
 
+import type { DynamicFormField } from "@/dynamic-form/types";
+import type { QualityTarget } from "./templates/qualityComment";
+
 import type {
   SCENARIO_MODES,
   SCENARIO_MESSAGE_ENDPOINTS,
@@ -137,6 +140,8 @@ export interface ScenarioLabelPanelLabel {
   /** layout 按所属对象聚合，模板不读取对象集合。 */
   objectCount?: number;
   visible?: boolean;
+  /** 固定在面板底部、与普通标签分组分开渲染；例如样本级全局标签。 */
+  pinned?: boolean;
 }
 
 /** 标签面板中用于同步的对象展示项。 */
@@ -146,8 +151,40 @@ export interface ScenarioLabelPanelObject {
   annotations: Array<string | number>;
   form: Record<string, unknown>;
   labelKey: number;
+  /** 宿主对象来源；公共面板据此区分模型预标注和人工标注。 */
+  sourceType?: "HUMAN" | "MODEL";
+  /** 对象属性表单字段；由具体工作台的适配层提供，公共面板只负责转发。 */
+  schema?: DynamicFormField[];
   /** 公共对象模板的显隐状态；未提供时兼容旧数据并按可见处理。 */
   visible?: boolean;
+}
+
+/**
+ * 属性面板展示单个对象属性所需的快照。
+ * 标签面板通过 PROPERTY_OBJECT_SYNC 发送；标签面板未就绪时属性面板展示空状态。
+ */
+export interface ScenarioPropertySnapshot {
+  objectId: string | number | null;
+  schema: DynamicFormField[];
+  values: Record<string, unknown> | null;
+  /** quality 模式内联批注使用的对象快照；无激活对象时为空。 */
+  qualityTarget: Extract<QualityTarget, { scope: "OBJECT" }> | null;
+}
+
+/** 标签面板通知宿主更新保存快照中的完整对象属性。 */
+export interface ScenarioAnnotationAttributesChangePayload {
+  objectId: string | number;
+  annotationIds: Array<string | number>;
+  labelAttributes: Record<string, unknown>;
+}
+
+/** 公共质检批注模板使用的稳定展示模型。 */
+export interface ScenarioQcCommentItem {
+  id: string | number;
+  annotationId: string | number | null;
+  objectName: string;
+  description: string;
+  level: "MUST_FIX" | "SUGGESTION";
 }
 
 /** 平台单向同步的状态包装；data 的业务类型由发送面板明确指定。 */

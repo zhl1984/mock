@@ -1,5 +1,5 @@
 /** 场景 iframe 支持的业务场景类型。 */
-export const SCENARIO_TYPES = ["demo", "road", "health"] as const;
+export const SCENARIO_TYPES = ["demo", "road", "health", "2d"] as const;
 
 /** 场景 iframe 的页面模式，决定当前面板的主要交互职责。 */
 export const SCENARIO_MODES = ["annotation", "quality", "view"] as const;
