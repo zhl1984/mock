@@ -22,6 +22,7 @@
     </div>
     <div class="hlp-form flex-1">
       <ScenarioPropertyForm
+        ref="propertyForm"
         :attributes="activeLabelAttributes"
         :values="activeObjectForm"
         @change="handlePropertyChange"
@@ -31,16 +32,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute } from "vue-router";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import { getScenarioLabelListApi } from "../api";
+import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 import { createObjectName, createObjectUuid } from "../../utils";
-import type { ScenarioLabel, ScenarioTaskLabelAttribute } from "../api";
 import type {
-  ScenarioAnnotation,
-  ScenarioAnnotationState,
+  ScenarioIframeLabel as ScenarioLabel,
+  ScenarioIframeLabelAttribute as ScenarioTaskLabelAttribute,
+} from "@/views/scenario-iframe/api";
+import type {
+  ScenarioCollectError,
+  ScenarioRegisterCollector,
+  ScenarioRegisterMessageHandler,
   ScenarioAnnotationsSyncPayload,
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
@@ -49,9 +61,10 @@ import type {
 
 const props = withDefaults(
   defineProps<{
-    annotationInfo?: ScenarioAnnotationsSyncPayload | null;
+    registerCollector?: ScenarioRegisterCollector;
+    registerMessageHandler?: ScenarioRegisterMessageHandler;
   }>(),
-  { annotationInfo: null },
+  { registerCollector: undefined, registerMessageHandler: undefined },
 );
 
 const emit = defineEmits<{
@@ -59,10 +72,7 @@ const emit = defineEmits<{
     event: "annotation-activate",
     value: { annotationId: string | number | null },
   ): void;
-  (
-    event: "state-change",
-    value: ScenarioAnnotationState<ScenarioLabelPanelState>,
-  ): void;
+
   (
     event: "annotation-remove",
     value: { annotationIds: Array<string | number> },
@@ -78,10 +88,6 @@ const taskId = computed(() => getRouteParam(route.params.taskId));
 const itemId = computed(() => getRouteParam(route.params.itemId));
 const labels = ref<ScenarioLabelPanelLabel[]>([]);
 const labelConfigs = ref<ScenarioLabel[]>([]);
-/** 未收到标注信息时使用空列表；业务处理仍可读取完整 annotationInfo。 */
-const annotations = computed<ScenarioAnnotation[]>(
-  () => props.annotationInfo?.annotations ?? [],
-);
 
 const state = ref<ScenarioLabelPanelState>({
   labelId: null,
@@ -89,8 +95,49 @@ const state = ref<ScenarioLabelPanelState>({
   objectId: null,
   objects: [],
   annotationId: null,
-  annotations: annotations.value,
+  annotations: [],
 });
+
+/** 属性模板提供同一套字段校验，避免提交与编辑时的规则分叉。 */
+const propertyForm = ref<{
+  validateValues: (
+    attributes: ScenarioTaskLabelAttribute[],
+    values: Record<string, unknown>,
+    showErrors?: boolean,
+  ) => ScenarioCollectError[];
+} | null>(null);
+
+/** 暂存直接返回快照；提交逐对象校验并定位首个错误，规则留在业务面板。 */
+async function collectAnnotations(request: { purpose: string }) {
+  const errors: ScenarioCollectError[] = [];
+  if (request.purpose === "annotation-submit") {
+    for (const object of state.value.objects) {
+      const attributes =
+        labelConfigs.value.find((label) => label.labelId === object.labelKey)
+          ?.attributes ?? [];
+      if (!propertyForm.value) throw new Error("Property panel is not ready");
+      const issues = propertyForm.value.validateValues(attributes, object.form);
+      if (issues.length) {
+        state.value.labelId = object.labelKey;
+        state.value.objectId = object.id;
+        await nextTick();
+        propertyForm.value.validateValues(attributes, object.form, true);
+        errors.push(...issues);
+        break;
+      }
+    }
+  }
+  return { valid: errors.length === 0, data: { ...state.value }, errors };
+}
+
+// 只登记本面板负责的用途，质检用途由质检业务自行登记。
+const unregisterCollectors = [
+  props.registerCollector?.("annotation-draft", collectAnnotations),
+  props.registerCollector?.("annotation-submit", collectAnnotations),
+];
+onBeforeUnmount(() =>
+  unregisterCollectors.forEach((unregister) => unregister?.()),
+);
 
 /** 获取当前标签的属性配置，供属性模板转换为动态表单 schema。 */
 const activeLabelAttributes = computed<ScenarioTaskLabelAttribute[]>(() => {
@@ -112,10 +159,11 @@ function getRouteParam(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** 从任务接口加载标签配置，面板负责数据请求，模板只负责渲染。 */
+/** 从新版配置接口读取 labels 数组，面板负责请求，模板只负责渲染。 */
 async function loadLabels() {
   if (!taskId.value) return;
-  labelConfigs.value = await getScenarioLabelListApi(taskId.value);
+  const config = await scenarioIframeApi.getLabelConfig(taskId.value);
+  labelConfigs.value = config.labels;
   labels.value = labelConfigs.value.map((item) => ({
     id: item.labelId,
     label: item.labelName,
@@ -129,25 +177,6 @@ onMounted(() => {
   void itemId.value;
   void loadLabels();
 });
-
-/** 单向同步统一状态包装；当前正常变更不代表已通过提交业务校验。 */
-function emitState() {
-  emit("state-change", {
-    status: true,
-    errorMessage: "",
-    data: {
-      labelId: state.value.labelId,
-      labels: [...state.value.labels],
-      objectId: state.value.objectId,
-      objects: [...state.value.objects],
-      annotationId: state.value.annotationId,
-      annotations: [...state.value.annotations],
-    },
-  });
-}
-
-// 深度监听覆盖嵌套属性变化，默认批量调度只发送本轮业务处理完成后的状态。
-watch(state, emitState, { deep: true });
 
 // 对象切换、标注点击及删除引起的选中变化统一通知场景，null 同步取消激活。
 watch(
@@ -418,14 +447,13 @@ function handlePropertyChange(properties: Record<string, unknown>) {
   state.value = { ...state.value, objects: list };
 }
 
-watch(
-  () => props.annotationInfo,
-  (info) => {
-    // 未收到消息不执行业务动作；保留完整载荷供当前场景分发处理。
-    if (info) syncAnnotationState(info);
-  },
-  { deep: true },
-);
+/** 标注业务由布局按需订阅，卸载时清理，通用管理器不保留快照。 */
+const unregisterMessages = props.registerMessageHandler?.((message) => {
+  if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
+    syncAnnotationState(message.payload as ScenarioAnnotationsSyncPayload);
+  }
+});
+onBeforeUnmount(() => unregisterMessages?.());
 </script>
 
 <style scoped lang="less">

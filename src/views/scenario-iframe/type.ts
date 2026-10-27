@@ -60,11 +60,27 @@ export interface ScenarioLayoutMessageEvent {
   request?: boolean;
 }
 
-/** 场景消息管理器向布局组件提供的入站状态。 */
+/** 场景消息管理器向布局组件提供的通用通信注册能力。 */
 export interface ScenarioLayoutMessageProps {
-  annotationInfo: ScenarioAnnotationsSyncPayload | null;
-  taskId?: string;
+  registerCollector?: ScenarioRegisterCollector;
+  registerMessageHandler?: ScenarioRegisterMessageHandler;
 }
+
+/** 布局按需订阅可信业务消息，返回卸载时使用的注销函数。 */
+export type ScenarioRegisterMessageHandler = (
+  handler: (message: ScenarioMessage<string>) => void,
+) => () => void;
+
+/** 收集用途由场景与平台自行约定，预定义业务用途不限制自定义字符串。 */
+export type ScenarioCollectPurpose = string;
+export type ScenarioCollectHandler = (request: {
+  purpose: ScenarioCollectPurpose;
+}) => ScenarioCollectResponse | Promise<ScenarioCollectResponse>;
+/** 注册返回注销函数，布局卸载后不再接受新请求。 */
+export type ScenarioRegisterCollector = (
+  purpose: ScenarioCollectPurpose,
+  handler: ScenarioCollectHandler,
+) => () => void;
 
 /** 场景布局配置，component 负责组合模板与布局级业务编排。 */
 export interface ScenarioLayoutConfig {
@@ -89,6 +105,8 @@ export interface ScenarioAnnotation {
   annotationId: string;
   annotationName: string;
   annotation: Record<string, unknown>;
+  /** 场景绘制对象的可见状态；缺省值按可见处理。 */
+  visible?: boolean;
 }
 
 /** 场景标注全量同步的业务动作。 */
@@ -112,13 +130,13 @@ export type ScenarioAnnotationsSyncPayload =
       annotations?: ScenarioAnnotation[];
     };
 
-/** 场景收集请求的模式。 */
-export type ScenarioCollectMode = "save" | "submit";
-
 /** 标签面板中用于同步的标签展示项。 */
 export interface ScenarioLabelPanelLabel {
   id: number;
   label: string;
+  /** layout 按所属对象聚合，模板不读取对象集合。 */
+  objectCount?: number;
+  visible?: boolean;
 }
 
 /** 标签面板中用于同步的对象展示项。 */
@@ -128,6 +146,8 @@ export interface ScenarioLabelPanelObject {
   annotations: Array<string | number>;
   form: Record<string, unknown>;
   labelKey: number;
+  /** 公共对象模板的显隐状态；未提供时兼容旧数据并按可见处理。 */
+  visible?: boolean;
 }
 
 /** 平台单向同步的状态包装；data 的业务类型由发送面板明确指定。 */
@@ -136,11 +156,6 @@ export interface ScenarioAnnotationState<TData = unknown> {
   errorMessage: string;
   data: TData;
 }
-
-/** 按已登记平台类型缓存状态；尚未上报的平台没有对应键。 */
-export type ScenarioPlatformStates = Partial<
-  Record<ScenarioPlatformType, ScenarioAnnotationState>
->;
 
 /** 标签面板状态包装中 data 的完整业务模型。 */
 export interface ScenarioLabelPanelState {
@@ -160,15 +175,9 @@ export interface ScenarioCollectError {
 
 /** 参与收集的 iframe 返回的业务数据。 */
 export interface ScenarioCollectResponse {
-  collect: true;
-  valid: boolean;
-  data?: Record<string, unknown>;
+  valid?: boolean;
+  data?: unknown;
   errors?: ScenarioCollectError[];
-}
-
-/** 不参与收集的 iframe 返回的明确标识。 */
-export interface ScenarioNonCollectResponse {
-  collect: false;
 }
 
 /** 场景协议中使用的消息类型基础结构。 */
@@ -179,10 +188,12 @@ export interface ScenarioMessage<TType extends string, TPayload = unknown> {
   target: ScenarioMessageEndpoint;
   type: TType;
   payload?: TPayload;
+  receiptId?: string;
+  handshakeId?: string;
 }
 
 /** 收集请求发送给所有嵌入的 iframe。 */
 export type ScenarioCollectRequest = ScenarioMessage<
-  "COLLECT_REQUEST",
-  { mode: ScenarioCollectMode }
+  "COLLECT_DATA",
+  { purpose: ScenarioCollectPurpose }
 >;

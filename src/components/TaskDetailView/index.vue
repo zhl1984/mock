@@ -1,0 +1,549 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import {
+  LinkOutlined,
+  SearchOutlined,
+  SendOutlined,
+} from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
+import { getTaskDetailApi } from "@/api/task";
+import type {
+  TaskDetailInfo,
+  TaskDetailSample,
+  TaskDetailSampleStatus,
+  TaskWorkStatus,
+} from "@/api/task";
+import { goToScenarioWorkbench } from "@/utils/common";
+import { formatDate, formatThousands } from "@/utils/format";
+import TaskSampleCard from "./TaskSampleCard.vue";
+
+const props = defineProps<{ taskId?: string }>();
+
+// 详情加载成功后抛出，供入口页按任务类型刷新面包屑末级标题。
+const emit = defineEmits<{ loaded: [detail: TaskDetailInfo] }>();
+
+const { t } = useI18n();
+
+const detail = ref<TaskDetailInfo | null>(null);
+const loading = ref(false);
+const listLoading = ref(false);
+const loadFailed = ref(false);
+
+// 样本列表为服务端分页：标签页、关键词与页码变化均触发重新查询。
+const activeTab = ref<SampleTabKey>("all");
+const keyword = ref("");
+const samplePage = ref(1);
+const sampleTotal = ref(0);
+const SAMPLE_PAGE_SIZE = 10;
+// 过期响应序号：任务切换或连续翻页时丢弃旧请求结果。
+let detailRequestSeq = 0;
+
+/** taskId 缺失（使用方数据异常）时展示空态，不发起请求。 */
+const showEmpty = computed(() => !props.taskId);
+
+/** 状态标签样式与 ProjectTaskView 的任务列表保持一致。 */
+const statusTagClasses: Record<TaskWorkStatus, string> = {
+  pending: "dm-tag-4",
+  inProgress: "dm-tag-2",
+  completed: "dm-tag-3",
+};
+
+/** 样本标签页键：全部、AI 标注来源与各样本状态。 */
+type SampleTabKey = TaskDetailSampleStatus | "all" | "ai";
+
+/** 标签页集合随任务类型变化：审核任务按审核状态，标注任务含 AI 标注来源。 */
+const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
+  const tabs: { key: SampleTabKey; labelKey: string }[] = [
+    { key: "all", labelKey: "taskManagement.taskDetail.samples.tabs.all" },
+  ];
+  if (detail.value?.type === "review") {
+    tabs.push(
+      {
+        key: "unreviewed",
+        labelKey: "taskManagement.taskDetail.samples.tabs.unreviewed",
+      },
+      {
+        key: "reworkReview",
+        labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
+      },
+      {
+        key: "reviewed",
+        labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
+      },
+    );
+    return tabs;
+  }
+  // 标注任务按设计稿顺序：全部、已提交、未提交、待返修、AI标注。
+  tabs.push(
+    {
+      key: "submitted",
+      labelKey: "taskManagement.taskDetail.samples.tabs.submitted",
+    },
+    {
+      key: "unsubmitted",
+      labelKey: "taskManagement.taskDetail.samples.tabs.unsubmitted",
+    },
+    {
+      key: "reworking",
+      labelKey: "taskManagement.taskDetail.samples.tabs.rework",
+    },
+    { key: "ai", labelKey: "taskManagement.taskDetail.samples.tabs.ai" },
+  );
+  return tabs;
+});
+
+/** 当前页样本（服务端分页返回）。 */
+const samples = computed(() => detail.value?.samples ?? []);
+
+/** 按当前标签页、关键词与页码加载详情与样本分页；过期响应直接丢弃。 */
+async function loadDetail() {
+  if (showEmpty.value) return;
+  const requestSeq = ++detailRequestSeq;
+  // 首次加载整页 spin；翻页与筛选仅对样本列表展示 loading。
+  const isFirstLoad = detail.value === null;
+  if (isFirstLoad) {
+    loading.value = true;
+  } else {
+    listLoading.value = true;
+  }
+  loadFailed.value = false;
+  try {
+    const result = await getTaskDetailApi(props.taskId ?? "", {
+      pageNo: samplePage.value,
+      pageSize: SAMPLE_PAGE_SIZE,
+      ...(keyword.value.trim() ? { keyword: keyword.value.trim() } : {}),
+      // AI 标注来源查询按约定清空状态参数，其余标签页按样本状态查询。
+      ...(activeTab.value === "ai"
+        ? { source: "ai" as const }
+        : activeTab.value === "all"
+          ? {}
+          : { status: activeTab.value }),
+    });
+    if (requestSeq === detailRequestSeq) {
+      detail.value = result;
+      sampleTotal.value = result.sampleTotal;
+      emit("loaded", result);
+    }
+  } catch (error: unknown) {
+    if (requestSeq !== detailRequestSeq) return;
+    // 首次加载失败进入可重试状态；翻页与筛选失败保留当前数据并提示。
+    if (isFirstLoad) {
+      loadFailed.value = true;
+      return;
+    }
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("taskManagement.taskDetail.samples.loadFailed"),
+    );
+  } finally {
+    if (requestSeq === detailRequestSeq) {
+      loading.value = false;
+      listLoading.value = false;
+    }
+  }
+}
+
+/** 失败重试。 */
+function handleRetry() {
+  void loadDetail();
+}
+
+/** 审核记录跳转待接口接入，先占位提示。 */
+function handleReviewRecords() {
+  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+}
+
+/**
+ * 打开场景工作台并定位到指定样本。
+ * 缺少设计器编码或样本时不打开窗口；任务状态原样传给工作台决定模式。
+ */
+function openWorkbench(sample?: TaskDetailSample) {
+  const current = detail.value;
+  // itemId 为数字，不能用真值判断，避免合法的 0 被当成缺失。
+  if (!current?.id || !current.designerCode || sample?.itemId == null) {
+    message.warning(t("taskManagement.taskDetail.feedback.workbenchFailed"));
+    return;
+  }
+  void goToScenarioWorkbench(current.designerCode, {
+    taskId: current.id,
+    itemId: sample.itemId,
+    taskType: current.type,
+    status: current.status,
+  });
+}
+
+/** 使用当前页首个样本进入工作台。 */
+function handleEnterWorkbench() {
+  openWorkbench(detail.value?.samples[0]);
+}
+
+/** 点击样本卡片时定位到该样本。 */
+function handleOpenSample(sample: TaskDetailSample) {
+  openWorkbench(sample);
+}
+
+/** 提交任务待接口接入，先占位提示。 */
+function handleSubmitTask() {
+  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+}
+
+/** 标签页切换后回到第一页重新查询。 */
+function handleTabChange() {
+  samplePage.value = 1;
+  void loadDetail();
+}
+
+/** 回车或清除关键词后回到第一页重新查询。 */
+function handleSearch() {
+  samplePage.value = 1;
+  void loadDetail();
+}
+
+/** 翻页后按服务端分页重新查询。 */
+function handleSamplePageChange(page: number) {
+  samplePage.value = page;
+  void loadDetail();
+}
+
+/** 使用统一文案展示当前样本范围和总数。 */
+function formatSamplePaginationTotal(total: number, range: [number, number]) {
+  return t("taskManagement.taskDetail.samples.paginationTotal", {
+    start: range[0],
+    end: range[1],
+    total,
+  });
+}
+
+// 同一组件切换任务时复位筛选与分页并重新加载详情。
+watch(
+  () => props.taskId,
+  (nextTaskId, previousTaskId) => {
+    if (nextTaskId && nextTaskId !== previousTaskId) {
+      activeTab.value = "all";
+      keyword.value = "";
+      samplePage.value = 1;
+      void loadDetail();
+    }
+  },
+);
+
+onMounted(() => {
+  void loadDetail();
+});
+
+defineExpose({ refresh: loadDetail });
+</script>
+
+<template>
+  <main class="task-detail-view">
+    <a-empty
+      v-if="showEmpty"
+      class="tdv-state"
+      :description="t('taskManagement.taskDetail.emptyTask')"
+    />
+    <template v-else>
+      <a-spin v-if="loading" class="tdv-state" />
+      <a-result
+        v-else-if="loadFailed"
+        class="tdv-state"
+        status="warning"
+        :title="t('taskManagement.taskDetail.loadFailed')"
+      >
+        <template #extra>
+          <a-button @click="handleRetry">{{
+            t("projectManagement.modal.retry")
+          }}</a-button>
+        </template>
+      </a-result>
+      <template v-else-if="detail">
+        <!-- 任务信息卡：名称 + 状态标签在头部，右侧放置操作按钮 -->
+        <a-card :bordered="false" class="tdv-card">
+          <template #title>
+            <div class="tdv-head">
+              <h1 class="tdv-name font-xxl">{{ detail.name }}</h1>
+              <a-tag :class="statusTagClasses[detail.status]">{{
+                t(`taskManagement.projectTask.status.${detail.status}`)
+              }}</a-tag>
+            </div>
+          </template>
+          <template #extra>
+            <div class="tdv-actions">
+              <a-button type="link" @click="handleReviewRecords">{{
+                t("taskManagement.taskDetail.actions.reviewRecords")
+              }}</a-button>
+              <a-button @click="handleEnterWorkbench">
+                <LinkOutlined />
+                {{ t("taskManagement.taskDetail.actions.workbench") }}
+              </a-button>
+              <a-button class="tdv-submit-button" @click="handleSubmitTask">
+                <SendOutlined />
+                {{ t("taskManagement.taskDetail.actions.submit") }}
+              </a-button>
+            </div>
+          </template>
+          <div class="tdv-fields">
+            <div class="tdv-field">
+              <span class="tdv-field-label">{{
+                t("taskManagement.taskDetail.fields.projectCode")
+              }}</span>
+              <span class="tdv-field-value">{{
+                detail.projectCode || "--"
+              }}</span>
+            </div>
+            <div v-if="detail.batchNo !== null" class="tdv-field">
+              <span class="tdv-field-label">{{
+                t("taskManagement.taskDetail.fields.batch")
+              }}</span>
+              <span class="tdv-field-value">{{
+                t("taskManagement.taskDetail.fields.batchValue", {
+                  count: detail.batchNo,
+                })
+              }}</span>
+            </div>
+            <div class="tdv-field">
+              <span class="tdv-field-label">{{
+                t("taskManagement.taskDetail.fields.assignee")
+              }}</span>
+              <span class="tdv-field-value">{{
+                detail.assigneeName ??
+                t("taskManagement.taskDetail.fields.unassigned")
+              }}</span>
+            </div>
+            <div class="tdv-field">
+              <span class="tdv-field-label">{{
+                t("taskManagement.taskDetail.fields.sampleCount")
+              }}</span>
+              <span class="tdv-field-value"
+                >{{ formatThousands(detail.sampleCount, 0) }}
+                {{ t("taskManagement.taskDetail.fields.sampleUnit") }}</span
+              >
+            </div>
+            <div class="tdv-field">
+              <span class="tdv-field-label">{{
+                t("taskManagement.taskDetail.fields.startedAt")
+              }}</span>
+              <span class="tdv-field-value">{{
+                formatDate(detail.startedAt)
+              }}</span>
+            </div>
+            <div class="tdv-field">
+              <span class="tdv-field-label">{{
+                t("taskManagement.taskDetail.fields.deadlineAt")
+              }}</span>
+              <span class="tdv-field-value">{{
+                formatDate(detail.deadlineAt)
+              }}</span>
+            </div>
+          </div>
+        </a-card>
+
+        <!-- 样本列表卡：标题、标签页、搜索同行，下方为样本卡片网格与分页 -->
+        <a-card :bordered="false" class="tdv-card m-t-16">
+          <div class="tdv-samples-toolbar">
+            <h2 class="tdv-section-title font-md">
+              {{ t("taskManagement.taskDetail.samples.title") }}
+            </h2>
+            <div class="tdv-toolbar-right">
+              <a-tabs
+                v-model:active-key="activeTab"
+                class="tdv-tabs"
+                @change="handleTabChange"
+              >
+                <a-tab-pane
+                  v-for="tab in sampleTabs"
+                  :key="tab.key"
+                  :tab="t(tab.labelKey)"
+                />
+              </a-tabs>
+              <DmInput
+                v-model:value="keyword"
+                class="tdv-search"
+                :placeholder="
+                  t('taskManagement.taskDetail.samples.searchPlaceholder')
+                "
+                allow-clear
+                @clear="handleSearch"
+                @press-enter="handleSearch"
+              >
+                <template #prefix><SearchOutlined /></template>
+              </DmInput>
+            </div>
+          </div>
+          <a-spin :spinning="listLoading">
+            <div class="tdv-sample-grid">
+              <TaskSampleCard
+                v-for="sample in samples"
+                :key="sample.id"
+                :sample="sample"
+                @open="handleOpenSample"
+              />
+            </div>
+            <a-empty
+              v-if="sampleTotal === 0"
+              :description="t('taskManagement.taskDetail.samples.empty')"
+            />
+          </a-spin>
+          <div
+            v-if="sampleTotal > 0"
+            class="tdv-pagination flex justify-end m-t-16"
+          >
+            <a-pagination
+              :current="samplePage"
+              :page-size="SAMPLE_PAGE_SIZE"
+              :total="sampleTotal"
+              :show-size-changer="false"
+              :show-total="formatSamplePaginationTotal"
+              @change="handleSamplePageChange"
+            />
+          </div>
+        </a-card>
+      </template>
+    </template>
+  </main>
+</template>
+
+<style scoped lang="less">
+.task-detail-view {
+  min-width: 0;
+}
+.tdv-state {
+  display: flex;
+  padding: 48px 0;
+  align-items: center;
+  justify-content: center;
+}
+.tdv-card {
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+.tdv-card :deep(.ant-card-head) {
+  min-height: 0;
+  padding: 20px 20px 0;
+  border-bottom: 0;
+}
+.tdv-card :deep(.ant-card-head-title) {
+  padding: 0;
+}
+.tdv-card > :deep(.ant-card-body) {
+  padding: 18px 20px 20px;
+}
+.tdv-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.tdv-name {
+  margin: 0;
+  color: var(--dm-text);
+}
+.tdv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+// 提交按钮沿用设计稿绿色实心样式，与旧版任务详情页保持一致。
+.tdv-submit-button {
+  background: #3fd98e;
+  border-color: #3fd98e;
+  color: #fff;
+}
+.tdv-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 32px;
+  padding: 8px 0 4px;
+}
+.tdv-field {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  min-width: 0;
+}
+.tdv-field-label {
+  flex: 0 0 auto;
+  min-width: 72px;
+  color: var(--dm-text-3);
+}
+.tdv-field-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--dm-text);
+}
+.tdv-section-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--dm-text);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tdv-samples-toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+// 标签页与搜索框作为一组靠右排布。
+.tdv-toolbar-right {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.tdv-tabs {
+  min-width: 0;
+  // 标签页仅作筛选入口，隐藏空内容区避免多余留白；未选中文字用主题令牌保证深浅主题一致。
+  :deep(.ant-tabs-content-holder) {
+    display: none;
+  }
+  :deep(.ant-tabs-nav) {
+    margin-bottom: 0;
+  }
+  :deep(.ant-tabs-tab) {
+    padding: 8px 0;
+    color: var(--dm-text-2);
+    font-size: 0.14rem;
+  }
+  // 选中项由主题主色着色，字重略提升以强化当前筛选。
+  :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+    font-weight: 500;
+  }
+}
+.tdv-search {
+  flex: 0 0 240px;
+  width: 240px;
+}
+.tdv-sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.tdv-pagination {
+  min-height: 32px;
+}
+@media (width <= 768px) {
+  .tdv-fields {
+    grid-template-columns: 1fr;
+  }
+  .tdv-samples-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tdv-toolbar-right {
+    flex-wrap: wrap;
+  }
+  .tdv-search {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+</style>

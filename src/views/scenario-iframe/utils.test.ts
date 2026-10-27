@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { createObjectName, createObjectUuid } from "./utils";
+import {
+  createObjectName,
+  createObjectUuid,
+  parseScenarioParams,
+} from "./utils";
+
+describe("scenario URL task context", () => {
+  it("解析平台路径、query 和显式配置，按优先级覆盖并忽略无关 query", () => {
+    expect(
+      parseScenarioParams(
+        "/scenario-iframe/health/task%201/item%202?taskId=query&mode=quality&token=hidden",
+        { itemId: "configured" },
+      ),
+    ).toEqual({ taskId: "query", itemId: "configured", mode: "quality" });
+  });
+  it("不猜测外部场景路径，缺失字段保持缺失", () => {
+    expect(parseScenarioParams("/external/task/item?mode=view")).toEqual({
+      mode: "view",
+    });
+  });
+});
 
 describe("scenario object helpers", () => {
   it("generates an object UUID", () => {

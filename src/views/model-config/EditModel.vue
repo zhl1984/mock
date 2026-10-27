@@ -9,7 +9,7 @@ import {
 } from "@/api/model-config";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import EditModel from "./components/EditModelForm.vue";
-import type { EditModelForm } from "./components/EditModelForm.vue";
+import type { EditModelSubmission } from "./components/EditModelForm.vue";
 import { mapModelRecord } from "./record";
 import type { ModelRecord } from "./types";
 
@@ -20,7 +20,7 @@ const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 const model = ref<ModelRecord | null>(null);
 const loading = ref(false);
 const submitting = ref(false);
-const formRef = ref<{ submit: () => EditModelForm }>();
+const formRef = ref<{ submit: () => Promise<EditModelSubmission> }>();
 let loadVersion = 0;
 
 /** 同一表单按路由区分查看和编辑。 */
@@ -71,25 +71,17 @@ async function loadModel(): Promise<void> {
 async function handleConfirm(): Promise<void> {
   const current = model.value;
   if (submitting.value || readonly.value || !current) return;
-  const form = formRef.value?.submit();
-  if (!form) return;
   submitting.value = true;
   try {
+    const form = await formRef.value?.submit();
+    if (!form) return;
     await updateModelConfigApi(current.key, {
+      apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
-      labels: form.labels.flatMap((label) =>
-        label.code.trim() && label.platformLabelId
-          ? [
-              {
-                outputLabelName: label.code.trim(),
-                platformLabelId: label.platformLabelId,
-              },
-            ]
-          : [],
-      ),
+      designerIds: [...form.designerIds],
       modelDesc: form.purpose,
+      modelName: form.name,
       selfIterationEnabled: form.supportsIteration,
-      selfIterationSupported: current.selfIterationSupported,
     });
     message.success(t("modelConfig.feedback.updated"));
     returnToList();
@@ -125,10 +117,10 @@ watch(
 </script>
 
 <template>
-  <div class="model-form-page">
+  <div class="model-form-page secondary-form-page">
     <div class="model-form-scroll">
       <a-spin :spinning="loading">
-        <section class="model-form-section">
+        <section class="model-form-section secondary-form-body">
           <EditModel
             v-if="model"
             ref="formRef"
@@ -138,7 +130,7 @@ watch(
         </section>
       </a-spin>
     </div>
-    <footer class="flex model-form-actions">
+    <footer class="flex model-form-actions secondary-form-footer">
       <a-button
         v-if="!readonly"
         type="primary"
@@ -159,10 +151,9 @@ watch(
 <style scoped>
 .model-form-page {
   box-sizing: border-box;
-  width: calc(100% - 48px);
-  height: calc(100% - 48px);
+  width: 100%;
+  height: 100%;
   min-height: 0;
-  margin: 24px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -172,14 +163,14 @@ watch(
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 24px;
 }
 .model-form-section {
   box-sizing: border-box;
   width: 100%;
-  max-width: calc(100% * 2 / 3);
+  max-width: none;
   margin: 0;
-  padding: 24px;
+  padding-top: 24px;
+  padding-bottom: 24px;
   background: transparent;
 }
 .model-form-actions {
@@ -188,10 +179,5 @@ watch(
   padding: 16px 24px;
   border-top: 1px solid var(--dm-border);
   background: var(--dm-bg-container);
-}
-@media (width <= 640px) {
-  .model-form-section {
-    padding: 16px;
-  }
 }
 </style>

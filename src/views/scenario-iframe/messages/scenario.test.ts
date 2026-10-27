@@ -3,40 +3,71 @@ import { ScenarioMessageClient } from "./scenario";
 
 const clients: ScenarioMessageClient[] = [];
 
-/** 登记真实 iframe 并通过浏览器事件入口模拟平台状态通知。 */
-function setup() {
-  const client = new ScenarioMessageClient();
-  clients.push(client);
-  const iframe = client.createIframe(location.href, { type: "label" });
-  client.init();
-  const post = vi.spyOn(iframe.contentWindow!, "postMessage");
-  /** 允许覆盖来源信息，验证不可信消息不会改变场景状态。 */
-  function dispatch(payload: unknown, overrides: MessageEventInit = {}) {
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        origin: location.origin,
-        data: {
-          channel: "scenario-annotation",
-          protocolVersion: "1.0",
-          source: "label",
-          target: "scenario",
-          type: "PLATFORM_STATE_SYNC",
-          payload,
-        },
-        ...overrides,
-      }),
-    );
-  }
-  return { client, dispatch, post };
-}
-
 afterEach(() => {
   clients.splice(0).forEach((client) => client.destroy());
   vi.restoreAllMocks();
 });
 
 describe("ScenarioMessageClient annotation state", () => {
+  it("将样本级历史消息的 qcId 交给现有激活回调", () => {
+    const active = vi.fn();
+    const client = new ScenarioMessageClient({
+      log: false,
+      onAnnotationActive: active,
+    });
+    clients.push(client);
+    const frame = client.createIframe(location.href, { type: "qc-history" });
+    const payload = { qcId: "qc-1" };
+    client.handleMessage(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        origin: location.origin,
+        data: {
+          channel: "scenario-annotation",
+          protocolVersion: "1.0",
+          source: "qc-history",
+          target: "scenario",
+          type: "ANNOTATION_ACTIVATE",
+          payload,
+        },
+      }),
+    );
+    expect(active).toHaveBeenCalledWith(undefined, payload);
+  });
+  it("passes trusted scenario business messages to the custom callback", () => {
+    const receive = vi.fn();
+    const client = new ScenarioMessageClient({
+      onMessage: receive,
+      log: false,
+    });
+    clients.push(client);
+    const frame = client.createIframe(location.href, { type: "label" });
+    const message = {
+      channel: "scenario-annotation",
+      protocolVersion: "1.0",
+      source: "label",
+      target: "scenario",
+      type: "CUSTOM_NOTICE",
+      payload: { value: 1 },
+    };
+    // 外部消息必须通过已有来源校验，不能借自定义回调绕过窗口约束。
+    client.handleMessage(
+      new MessageEvent("message", {
+        source: window,
+        origin: location.origin,
+        data: message,
+      }),
+    );
+    expect(receive).not.toHaveBeenCalled();
+    client.handleMessage(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        origin: location.origin,
+        data: message,
+      }),
+    );
+    expect(receive).toHaveBeenCalledExactlyOnceWith(message);
+  });
   it("initializes context through URL and uses messages only for later changes", () => {
     const client = new ScenarioMessageClient();
     clients.push(client);
@@ -76,76 +107,30 @@ describe("ScenarioMessageClient annotation state", () => {
     expect(new URL(explicit.src).searchParams.get("locale")).toBe("zh-CN");
   });
 
-  it("starts empty and stores state without broadcasting it", () => {
-    const { client, dispatch, post } = setup();
-    expect(client.state).toEqual({});
-    const state = { status: true, errorMessage: "", data: { annotations: [] } };
-    dispatch(state);
-    expect(client.state).toEqual({ label: state });
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("replaces a successful state with a business error including null data", () => {
-    const { client, dispatch } = setup();
-    dispatch({ status: true, errorMessage: "", data: {} });
-    const state = { status: false, errorMessage: "属性未填写", data: null };
-    dispatch(state);
-    expect(client.state).toEqual({ label: state });
-  });
-
-  it("ignores malformed payloads and untrusted origins without losing the previous state", () => {
-    const { client, dispatch } = setup();
-    const state = { status: true, errorMessage: "", data: {} };
-    dispatch(state);
-    for (const payload of [
-      null,
-      [],
-      {},
-      { status: "true", errorMessage: "", data: {} },
-      { status: true, data: {} },
-      { status: true, errorMessage: "" },
-    ])
-      dispatch(payload);
-    dispatch(
-      { status: false, errorMessage: "invalid origin", data: null },
-      { origin: "https://untrusted.example" },
-    );
-    dispatch(state, { source: window });
-    expect(client.state).toEqual({ label: state });
-  });
-
-  it("keeps platform states separate and rejects a forged platform identity", () => {
-    const { client, dispatch } = setup();
-    const labelState = {
-      status: true,
-      errorMessage: "",
-      data: { objects: [] },
-    };
-    dispatch(labelState);
-    const qc = client.createIframe(location.href, { type: "qc" });
-    const qcState = {
-      status: false,
-      errorMessage: "待复核",
-      data: { count: 2 },
-    };
+  it("forwards platform state as a business message without caching it", () => {
+    const receive = vi.fn();
+    const client = new ScenarioMessageClient({
+      onMessage: receive,
+      log: false,
+    });
+    clients.push(client);
+    const frame = client.createIframe(location.href, { type: "label" });
     const message = {
       channel: "scenario-annotation",
       protocolVersion: "1.0",
-      source: "qc",
+      source: "label",
       target: "scenario",
       type: "PLATFORM_STATE_SYNC",
-      payload: qcState,
+      payload: { customBusinessData: true },
     };
-    dispatch(qcState, { source: qc.contentWindow, data: message });
-    expect(client.state).toEqual({ label: labelState, qc: qcState });
-    // label 窗口不能冒充 qc，缓存键只取已校验的登记类型。
-    dispatch(qcState, { data: message });
-    const nextLabelState = {
-      ...labelState,
-      status: false,
-      errorMessage: "必填属性缺失",
-    };
-    dispatch(nextLabelState);
-    expect(client.state).toEqual({ label: nextLabelState, qc: qcState });
+    client.handleMessage(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        origin: location.origin,
+        data: message,
+      }),
+    );
+    expect(receive).toHaveBeenCalledWith(message);
+    expect("state" in client).toBe(false);
   });
 });

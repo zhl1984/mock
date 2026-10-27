@@ -13,7 +13,9 @@
 
 ## 方案结论
 
-首期按原型已经明确的交互完成质量方案维护闭环：表格列表、关键词搜索、表格字段筛选、新建、查看、编辑、删除，以及质检层级的增加、删除和检查范围配置。
+首期按原型已经明确的交互完成质检方案维护闭环：表格列表、关键词搜索、表格字段筛选、新建、查看、编辑、删除，以及质检层级的增加、删除和检查范围配置。
+
+页面大标题统一显示“质检方案”，列表标题显示“方案列表”。列表表头按“方案名称、节点层级、数据流转、描述、操作”排列；v0.8 接口通过 `reviewModes` 返回数据流转，当前仅支持“原人复审”。
 
 接口文档现已确定，页面继续只调用稳定的业务 API 函数，`src/api/quality-plan.ts` 负责页面业务模型与后端 DTO 的双向转换，并通过 `src/api/http.ts` 调用真实接口；页面不直接依赖后端字段。
 
@@ -26,7 +28,7 @@
 - `.temp/quality-view-20260806/README.md:29` 至 `:41` 已验证列表、新建、查看、编辑、层级增删、范围切换、删除确认和只读字段。
 - `.temp/quality-view-20260806/README.md:43` 至 `:49` 已确认至少保留一级、全量固定 100%、按比例抽检为 1～100 整数等规则。
 - `.temp/quality-view-20260806/README.md:63` 至 `:79` 记录了搜索空壳、内存保存、版本占位、人员配置缺失和跨模块引用不一致等风险。
-- 原型默认层级为“初检 + 全量检查 + 100% + 单人质检 + 自动分配”。原型新增层级也复用该默认值，本期保持一致。
+- 旧原型默认层级为“初检 + 全量检查 + 100% + 单人质检 + 自动分配”；v0.8 接口将新建页工作流节点的数据流转收敛为“原人复审”。
 
 ### 正式接口文档
 
@@ -48,7 +50,7 @@
 ## 功能目标
 
 1. 提供可查询的质量方案列表，展示方案名称、描述、质检层级摘要和操作入口。
-2. 支持在弹窗内新建、查看和编辑质量方案。
+2. 新建、编辑、查看质量方案均使用独立二级页面，共享表单主体；查看模式全部只读。
 3. 支持维护有顺序的质检层级，并保证至少存在一个层级。
 4. 实现检查范围与抽样比例联动，阻止无效数据提交。
 5. 通过真实 API 形成完整 CRUD，页面不依赖硬编码数据。
@@ -61,7 +63,7 @@
 - 质量方案列表和记录数。
 - 按方案名称、方案描述、层级名称搜索。
 - 新建、查看、编辑、删除方案。
-- 新建默认包含一个“初检”层级。
+- 新建默认包含一个“一审”工作流节点。
 - 增加层级、删除层级，至少保留一级；新增层级的默认名称与当前顺序一致，例如第2级默认名称为“第2级”。
 - 删除方案和删除层级前二次确认。
 - 全量检查与按比例抽检切换。
@@ -76,10 +78,11 @@
 - 当前字典只展示“自动分配”，控件禁用；不代表接口模型永久固定该值。
 - 层级按数组顺序执行，页面通过“第 N 级”明确顺序，不提供拖拽排序。
 - 层级配置第二排的执行方式、分配方式与第一排字段保持相同固定栅格宽度，不自动横向撑开；“增加一级”使用实线边框按钮。
-- 弹窗说明固定为“逐级约定检查范围、人员分配、返修和放行责任。”；层级说明采用原型中交叉质检抽样与逐级放行的表述。
+- 表单说明固定为“逐级约定检查范围、人员分配、返修和放行责任。”；层级说明采用原型中交叉质检抽样与逐级放行的表述。
 - 方案名称和描述按两行展示，描述使用两行文本域；查看模式下所有字段（含抽样比例）均禁用。
 - 编辑模式的“删除本级”使用带提示的垃圾桶图标，至少保留一级时禁用该操作。
-- 弹窗正文最大高度以 `90vh` 为基准计算，为视口底部保留间距；层级较多时仅正文区域纵向滚动，标题、关闭入口和底部操作按钮保持可见。
+- 新建和编辑二级页面的正文独立纵向滚动，底部操作栏固定展示并使用顶部分隔线；表单及控件统一使用 `middle` 尺寸。
+- 查看页面正文独立滚动，底部固定展示“关闭”按钮并带顶部分隔线，点击后返回方案列表。
 
 ### 本期不实现
 
@@ -108,17 +111,21 @@
 ├─ 质量方案表格卡片（DmAppTable）
 │  ├─ 标题“质量方案”
 │  ├─ 关键词搜索框，支持清除
-│  ├─ “新建质量方案”主按钮
+│  ├─ “新建方案”主按钮
 │  └─ 方案表格
 │     ├─ 方案名称
 │     ├─ 方案描述
 │     ├─ 质检层级（启用内置数字筛选）
 │     └─ 查看 / 修改 / 删除
-└─ 方案弹窗
+├─ 方案查看二级页面
+│  ├─ 只读方案名称、方案描述
+│  ├─ 只读质检层级配置
+│  └─ 关闭
+└─ 新建 / 编辑二级页面
    ├─ 方案名称、方案描述
    ├─ 质检层级与顺序说明
    ├─ 一个或多个层级配置区
-   └─ 关闭 / 取消 / 新建方案 / 保存
+   └─ 固定底部操作栏：新建方案 / 保存、取消
 ```
 
 ## 字段与展示内容
@@ -134,7 +141,7 @@
 | `description` | `string`             | 多行输入框、列表次要文本 | 对应后端 `schemeDescription`，页面空字符串由 API 层转换为 `null` |
 | `levels`      | `QualityPlanLevel[]` | 有序层级配置             | 至少一项，提交时由数组顺序生成连续 `levelOrder`                  |
 
-列表页单独使用 `QualityPlanListItem`，通过 `levelCount` 展示层级数量，不假设列表接口返回完整 `levels`。
+列表页单独使用 `QualityPlanListItem`，通过 `levelCount` 展示层级数量，不假设列表接口返回完整 `levels`。列表模型额外包含 `dataFlow` 原始枚举字段，当前取值为 `selfReview`；API 层从后端 `reviewModes` 转换，页面生成 `dataFlowDisplay` 展示字段。
 
 ### 质检层级
 
@@ -157,6 +164,7 @@
 export type QualityPlanScope = "full" | "sample";
 export type QualityExecutionMode = string;
 export type QualityAssignmentMode = string;
+export type QualityPlanDataFlow = "selfReview";
 
 export type QualityPlanDictionaryOption = {
   value: string;
@@ -178,6 +186,7 @@ export type QualityPlanLevel = {
 };
 
 export type QualityPlanListItem = {
+  dataFlow: QualityPlanDataFlow;
   id: number;
   name: string;
   description: string;
@@ -186,15 +195,17 @@ export type QualityPlanListItem = {
 
 export type QualityPlan = {
   id: number;
+  versionId: number;
   name: string;
   description: string;
   levels: QualityPlanLevel[];
 };
 
-export type QualityPlanInput = Omit<QualityPlan, "id">;
+export type QualityPlanInput = Omit<QualityPlan, "id" | "versionId">;
 
 export type QualityPlanListParams = {
   keyword?: string;
+  levelCount?: number;
   page?: number;
   pageSize?: number;
 };
@@ -206,11 +217,11 @@ export type QualityPlanListResult = {
   pageSize: number;
 };
 
-// 后端 DTO：schemeName/schemeDescription、levelName/levelOrder、
-// checkScope/samplingRatio、executionType/assignmentType。
+// 后端写入 DTO：schemeName/schemeDescription、versionId（仅更新）以及
+// levelName/samplingRatio/reviewMode；顺序和其他字段由后端派生。
 ```
 
-检查范围、执行方式和分配方式选项仍放在 TypeScript 模型文件内，组件不内联选项数组。当前字典值可以继续服务页面交互，但 API 层必须负责与 `FULL`、`SAMPLED`、`SINGLE`、`AUTO` 双向转换；未来接入外部字典时只替换字典来源和转换表，不改变组件交互。
+检查范围、执行方式和分配方式选项仍放在 TypeScript 模型文件内，组件不内联选项数组。响应中的 `FULL`、`SAMPLED`、`SINGLE`、`AUTO` 由 API 层转换为页面模型；写入时这些派生字段不提交，由后端根据抽样比例和固定规则生成。
 
 暂不加入 `version`、`status`、`type`、创建时间和更新时间。它们虽然出现在原型演示数据中，但页面没有对应业务操作或验收规则。
 
@@ -220,20 +231,21 @@ export type QualityPlanListResult = {
 
 - `src/api/quality-plan.ts` 在同一文件内维护页面模型、后端 DTO、转换函数和业务 API 函数；页面只能调用这些业务函数。
 - 请求统一通过 `src/api/http.ts` 发送，基础地址由 `.env` 的 `VITE_API_BASE_URL=/api` 提供，开发环境由 Vite 代理转发到 `VITE_PROXY_URL`。
-- API 返回页面业务模型的深拷贝，复用 `@/utils` 已有 `cloneDeep`，避免弹窗编辑直接污染详情响应对象。
-- 列表请求固定传递 `pageNo/pageSize`，页面默认 `pageSize=20`；接口返回的 `pageSize` 作为最终展示数据回传页面。
+- API 返回页面业务模型的深拷贝，复用 `@/utils` 已有 `cloneDeep`，避免表单编辑直接污染详情响应对象。
+- 列表请求固定传递 `pageNo/pageSize`，并按需传递 `levelCount` 精确筛选；页面默认 `pageSize=20`。
+- 详情必须保留正整数 `versionId`；编辑请求原样提交，用于服务端乐观锁校验，过期版本由后端拒绝。
 - 统一响应 `{ code, message, data }` 在本模块解包；`code !== "0"` 直接抛出保留 code/message 的业务错误，成功但 data 缺失时按无效响应处理。
 - 公共 HTTP 层对 400 保留原始响应，质量方案 API 模块自行处理业务错误；未定义错误码直接透传后端 `message`。
 
 ### API 列表
 
-| 函数                      | 参数                           | 返回                    | 行为                                                                                                      |
-| ------------------------- | ------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `getQualityPlanListApi`   | `QualityPlanListParams`        | `QualityPlanListResult` | GET `/quality-schemes`，关键词去除首尾空格后传递；API 层转换为 `pageNo/pageSize`，返回列表项 `levelCount` |
-| `getQualityPlanDetailApi` | `id: number`                   | `QualityPlan`           | GET `/quality-schemes/{schemeId}`，解包详情 DTO 并按 `levelOrder` 返回完整层级；不存在时转换业务错误      |
-| `createQualityPlanApi`    | `QualityPlanInput`             | `QualityPlan`           | POST `/quality-schemes`；新增层级不传 `id`，转换并提交请求 DTO                                            |
-| `updateQualityPlanApi`    | `id: number, QualityPlanInput` | `QualityPlan`           | PUT `/quality-schemes/{schemeId}`；保留已有层级 `id`，按 `levelOrder` 整体提交                            |
-| `deleteQualityPlanApi`    | `id: number`                   | `void`                  | DELETE `/quality-schemes/{schemeId}`；成功响应 `data=null`，失败时转换业务错误                            |
+| 函数                      | 参数                                              | 返回                    | 行为                                                                                                      |
+| ------------------------- | ------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `getQualityPlanListApi`   | `QualityPlanListParams`                           | `QualityPlanListResult` | GET `/quality-schemes`，关键词去除首尾空格后传递；API 层转换为 `pageNo/pageSize`，返回列表项 `levelCount` |
+| `getQualityPlanDetailApi` | `id: number`                                      | `QualityPlan`           | GET `/quality-schemes/{schemeId}`，解包详情 DTO 并按 `levelOrder` 返回完整层级；不存在时转换业务错误      |
+| `createQualityPlanApi`    | `QualityPlanInput`                                | `QualityPlan`           | POST `/quality-schemes`；新增层级不传 `id`，转换并提交请求 DTO                                            |
+| `updateQualityPlanApi`    | `id: number, versionId: number, QualityPlanInput` | `QualityPlan`           | PUT `/quality-schemes/{schemeId}`；携带当前 `versionId`，节点数组顺序决定层级顺序                         |
+| `deleteQualityPlanApi`    | `id: number`                                      | `void`                  | DELETE `/quality-schemes/{schemeId}`；成功响应 `data=null`，失败时转换业务错误                            |
 
 ### API 层校验
 
@@ -241,12 +253,12 @@ export type QualityPlanListResult = {
 - `description` 最长 200；页面空字符串转换为后端允许的 `null`。
 - `levels.length` 不得小于 1。
 - 每个层级的 `name.trim()` 不能为空且长度为 1～50，同一方案内不可重复。
-- 提交前按数组顺序生成连续的 `levelOrder=1..N`；已有层级保留正整数 `id`，新增层级不传 `id`。
+- 节点请求只提交 `levelName`、`samplingRatio` 和 `reviewMode`；`levelOrder`、检查范围、执行方式和分配方式由后端派生，不提交节点 ID。
 - `scope === "full"` 时统一将 `sampleRate` 规范为 `100`。
 - `scope === "sample"` 时，`sampleRate` 必须是 1～100 的整数；这是需求确认后的前端和 Mock 规则。
 - `executionMode` 和 `assignmentMode` 不在页面层做未来值限制，但 API 层将当前值转换为 `SINGLE` / `AUTO`，并保留未知字典值的透传能力。
 - `page` 最小为 `1`，`pageSize` 默认 `20`；请求 DTO 使用 `pageNo/pageSize`，服务端负责过滤和分页并返回完整 `total`。
-- `keyword` 最长 100 个字符，搜索范围为方案名称、描述和层级名称。
+- `keyword` 最长 100 个字符，搜索范围为方案名称、描述和当前节点数量；节点数量筛选使用独立 `levelCount` 精确匹配。
 - 统一响应 `{ code, message, data }` 在本模块解包；已知错误码使用模块文案，未定义错误码直接展示 `message`。
 
 ## 交互规则
@@ -256,37 +268,46 @@ export type QualityPlanListResult = {
 1. 页面挂载后调用 `getQualityPlanListApi({ keyword: "", page: QUALITY_PLAN_DEFAULT_PAGE, pageSize: QUALITY_PLAN_DEFAULT_PAGE_SIZE })`；API 层将 `page` 转换为后端 `pageNo`。
 2. 搜索框使用普通 `a-input`，搜索图标只作为前置视觉提示，不承担点击搜索语义。
 3. 用户按 Enter 或输入框失去焦点时提交搜索；Enter 后紧接着 blur 不重复请求相同关键词。
-4. 搜索范围为方案名称、方案描述和所有层级名称。
+4. 搜索范围按 v0.8 接口为方案名称、方案描述和当前节点数量文本，不匹配节点名称。
 5. 提交新关键词或清除关键词时将页码重置为 `QUALITY_PLAN_DEFAULT_PAGE`，保留 `QUALITY_PLAN_DEFAULT_PAGE_SIZE`。
 6. 搜索结果记录数使用 API 返回的 `total`，不使用当前页数组长度兜底。
-7. 表格使用公共 `DmAppTable`，服务端分页默认每页 20 条，分页器显示每页条数选择器并提供 `10/20/50` 选项。列表层级数量使用接口返回的 `levelCount`；“质检层级”列启用 `DmAppTable` 内置数字筛选项。
+7. 表格使用公共 `DmAppTable`，服务端分页默认每页 20 条。列表层级数量使用接口返回的 `levelCount`；“节点层级”和“数据流转”均使用表头原生复选下拉过滤。节点层级固定提供“1 级”“2 级”“3 级”，数据流转提供“团队复审”和“原人复审”，两列均支持多选及清空。筛选变化时回到第一页并重新请求分页接口，页面状态使用数组维护，API 边界分别将 `levelCount` 和 `reviewMode` 序列化为逗号分隔字符串；未选择时不传对应参数。
 8. 删除当前页最后一条记录后，如果当前页码大于 `1`，先回退到上一页再重新查询，避免停留在空白页。
 
 ### 新建方案
 
-1. 点击“新建质量方案”打开 `create` 模式弹窗。
+1. 点击“新建方案”进入新建方案二级页面。
 2. 初始方案名称和描述为空。
-3. 默认包含一个层级：名称“初检”、全量检查、100%、单人质检、自动分配。
-4. 点击“新建方案”先校验表单；通过后调用创建 API。
-5. 提交期间按钮显示加载并禁止重复提交。
-6. 成功后关闭弹窗、提示成功并重新查询列表；失败时保留当前输入。
+3. 新建页使用工作流节点表格，表头依次为“节点名称、抽样比例、数据流转、操作”；默认包含一个“一审”节点，抽样比例为 `100%`，数据流转为“原人复审”。表单同时展示“团队复审”，但该选项置灰禁用，不得选中或提交。
+4. 工作流节点区使用圆角边框，底部虚线分隔的“添加工作流节点”入口横跨整行；只剩一个节点时删除按钮禁用。
+5. 方案名称和描述区域宽度为 `460px`，节点区最大宽度为 `940px`；窄屏下均自适应为可用宽度。
+6. 新建页底部固定操作栏使用顶部分隔线，按钮按“确认、取消”从左到右排列并左对齐；表单和控件统一使用 `middle` 尺寸。
+7. 抽样比例允许输入 1～100 的整数；`100` 按全量检查提交，小于 `100` 按比例抽检提交。
+8. 数据流转字段按 v0.8 接口仅支持“原人复审”，提交为 `reviewMode=ORIGINAL_REVIEWER`，详情和列表均使用接口返回值回显；“团队复审”仅作为禁用选项展示，不进入业务模型和请求 DTO。
+9. 点击“确认”先校验表单；通过后调用创建 API。
+10. 提交期间按钮显示加载并禁止重复提交。
+11. 成功后提示成功并返回方案列表；失败时停留在当前页面并保留输入。
 
 ### 查看方案
 
-1. 点击“查看”后调用详情 API，再打开或填充 `view` 模式弹窗。
+1. 点击“查看”进入 `/quality-plan/:id/view` 二级页面，按路由 ID 调用详情 API 并回填只读表单。
 2. 所有输入、选择、增加和删除层级操作禁用。
-3. 底部只保留“关闭”，不显示提交按钮。
+3. 使用与新建页一致的基础字段宽度和工作流节点表格；数据流转按详情 `reviewMode` 展示“原人复审”。
+4. 隐藏添加节点和删除操作，底部只保留左对齐的“关闭”按钮，不显示提交按钮。
+5. 无效 ID 或详情加载失败时提示错误并返回方案列表；查看模式不得发起创建或更新请求。
 
 ### 编辑方案
 
-1. 点击“修改”后调用详情 API，使用深拷贝回填表单。
-2. 点击“保存”执行与新建相同的校验和防重复提交逻辑。
-3. 成功后关闭弹窗并刷新列表；失败时保留当前输入。
+1. 点击“修改”进入编辑方案二级页面，并按路由 ID 调用详情 API，使用深拷贝回填表单。
+2. 使用与新建页一致的基础字段宽度、工作流节点表格及添加、删除交互；数据流转固定回填接口当前支持的“原人复审”。
+3. 底部按钮按“保存、取消”从左到右排列并左对齐；点击“保存”执行与新建相同的校验和防重复提交逻辑。
+4. 成功后刷新质量方案 Store、提示成功并返回列表；失败时停留在当前页面并保留输入。
+5. 编辑路由 ID 无效或详情加载失败时提示错误并返回方案列表。
 
 ### 增加和删除层级
 
 1. 点击“增加一级”向数组末尾追加原型默认层级。
-2. 层级标题根据数组位置展示“第 N 级”；提交时将数组位置转换为后端要求的 `levelOrder`。
+2. 层级标题根据数组位置展示“第 N 级”；提交数组顺序即节点顺序，`levelOrder` 由后端生成。
 3. 只剩一级时删除按钮禁用。
 4. 删除前显示标题“删除质检层级”和正文“确认删除第 N 级吗？”。
 5. 确认后从表单数组移除该项，后续层级自动重新编号。
@@ -317,7 +338,7 @@ export type QualityPlanListResult = {
 | 加载成功但无数据 | 表格空状态使用 `a-empty`；按是否存在关键词提供对应提示 |
 | 有多页数据       | `DmAppTable` 内置分页显示当前页、总数和每页条数选择器  |
 | 加载失败         | 使用 `a-result` 或 `a-alert` 展示失败和“重试”按钮      |
-| 详情加载中       | 弹窗内容显示加载态，避免先展示旧数据                   |
+| 详情加载中       | 查看或编辑二级页面显示加载态，避免先展示旧数据         |
 | 提交中           | 确认按钮 loading，取消、关闭和重复提交受控             |
 | 删除中           | 只禁用当前记录的删除操作，不阻塞查看其他记录           |
 | 表单失败         | Ant Design 表单显示字段错误并滚动至首个错误项          |
@@ -335,8 +356,9 @@ src/
 ├─ views/
 │  └─ quality-plan/
 │     ├─ index.vue
+│     ├─ form/index.vue
 │     └─ components/
-│        └─ QualityPlanModal.vue
+│        ├─ QualityPlanEditor.vue
 ├─ locales/messages/zh-CN.ts
 └─ router/index.ts
 ```
@@ -354,14 +376,20 @@ src/
 
 - 负责页面头部、搜索、列表和空/错/加载状态。
 - 维护当前关键词、页码、固定 `pageSize=20`、列表和当前操作记录。
-- 调用 API，协调弹窗模式和 CRUD 后刷新。
+- 调用 API，协调新建、查看、编辑二级页面入口和删除后刷新。
 - 维护删除方案确认状态。
 
-#### `QualityPlanModal.vue`
+#### `form/index.vue`
 
-- 负责 `create | view | edit` 三种模式。
+- 根据路由区分新建、查看与编辑模式，并为查看和编辑模式加载方案详情。
+- 负责调用创建、更新 API，成功后刷新 Store 并返回列表。
+- 设置二级页面面包屑，处理非法路由 ID 和详情加载失败状态。
+
+#### `QualityPlanEditor.vue`
+
+- 负责 `create | view | edit` 三种模式的共享表单主体。
 - 维护表单副本、校验、层级增删和范围联动。
-- 只通过 `props` 接收模式和详情，通过事件通知关闭和保存成功。
+- 只通过 `props` 接收模式和详情，通过事件通知取消和提交。
 - 不直接维护列表，不直接修改父组件记录。
 
 质量方案列表由 `useQualityPlanStore` 全局缓存，首次使用时懒加载完整集合；质量方案新增、修改或删除成功后主动刷新 Store，供场景配置等其他模块复用。
@@ -376,7 +404,7 @@ src/
 | 列表分页           | `DmAppTable` 服务端分页，默认 `pageSize=20`，支持 10/20/50 |
 | 字段筛选           | `DmAppTable` 内置数字筛选（质检层级）                      |
 | 操作按钮           | `a-button type="link"`，删除保留 danger 状态               |
-| 新建/查看/编辑     | 受控 `a-modal`，使用 `open` / `v-model:open`               |
+| 新建/查看/编辑     | 主布局下的独立二级路由页面，共享 `QualityPlanEditor`       |
 | 表单               | `a-form`、`a-form-item`                                    |
 | 名称/描述          | `a-input`、`a-textarea`                                    |
 | 层级布局           | `a-card size="small"`、`a-row`、`a-col`                    |
@@ -481,11 +509,12 @@ src/
 - 不为单页列表增加 Pinia。
 - 不用手写 CSS 模拟 Ant Design 的按钮、列表或输入框。
 
-### 阶段 3：方案弹窗和 CRUD 交互
+### 阶段 3：方案二级页面和 CRUD 交互
 
 涉及文件：
 
-- `src/views/quality-plan/components/QualityPlanModal.vue`
+- `src/views/quality-plan/components/QualityPlanEditor.vue`
+- `src/views/quality-plan/form/index.vue`
 - `src/views/quality-plan/index.vue`
 - `src/locales/messages/zh-CN.ts`
 
@@ -493,7 +522,7 @@ src/
 
 1. 实现 `create | view | edit` 三种模式和表单重置。
 2. 使用响应式 `levels` 数组实现动态层级。
-3. 实现层级增加、删除确认、至少一级和自动重编号；提交时由数组顺序生成连续 `levelOrder`。
+3. 实现层级增加、删除确认、至少一级和自动重编号；请求按当前数组顺序提交节点。
 4. 实现检查范围与抽样比例联动。
 5. 从 TypeScript 模型文件导入检查范围、执行方式和分配方式选项；组件不内联选项数组。
 6. 接入详情、创建、更新和删除 API；页面只传业务模型，字段映射、统一响应解包和错误信息处理均在质量方案 API 模块内完成。
@@ -521,7 +550,7 @@ src/
 验证内容：
 
 1. 运行 `yarn format:check`、`yarn lint`、`yarn type-check`、`yarn test` 和 `yarn build`。
-2. 在浅色和深色主题下验证列表、弹窗、确认框、禁用态和错误态。
+2. 在浅色和深色主题下验证列表、二级页面、确认框、禁用态和错误态。
 3. 在常用桌面宽度和窄屏下验证表单换行、长文本和多层级滚动。
 4. 按 `.temp/quality-view-20260806/README.md` 的交互矩阵逐项复测。
 5. 确认 `.env` 中 `VITE_API_BASE_URL=/api` 与开发代理配置可将 `/api/quality-schemes` 转发到后端。
@@ -537,14 +566,16 @@ src/
 
 ### 功能验收
 
-- 质量方案菜单进入真实页面，不再显示 404 占位。
-- 列表使用 `schemeName/schemeDescription/levelCount` 的 DTO 映射结果，通过 `DmAppTable` 展示方案名称、方案描述、质检层级数量和查看、修改、删除。
-- 搜索可匹配方案名称、描述和层级名称，Enter 或失焦触发，清除后回到第 1 页并恢复全部数据。
+- 质检方案菜单进入真实页面，不再显示 404 占位，页面大标题为“质检方案”，列表标题为“方案列表”。
+- 表头按方案名称、节点层级、数据流转、描述、操作排列；节点层级通过表头复选下拉按 1～3 级多选过滤，数据流转通过同样方式按团队复审、原人复审多选过滤；操作栏依次显示“查看”“编辑”“删除”。
+- 列表使用 `schemeName/schemeDescription/levelCount/reviewModes` 的 DTO 映射结果，不生成模拟流转值。
+- 搜索按接口匹配方案名称、描述和当前节点数量文本，Enter 或失焦触发，清除后回到第 1 页并恢复全部数据。
 - 列表默认每页 20 条，分页器与规则中心一致支持切换 10/20/50 条，并在翻页或切换条数时保留当前关键词。
-- 新建弹窗默认一个“初检”层级。
-- 新建、查看和编辑弹窗的表单及表单控件统一使用 `middle` 尺寸。
-- 查看弹窗全部只读，编辑弹窗正确回填。
-- 多层级内容超过视口时弹窗正文出现纵向滚动条，底部操作按钮无需滚动页面即可访问。
+- 新建二级页面默认一个“一审”工作流节点，并以表格行展示节点名称、抽样比例和数据流转。
+- 新建、编辑、查看二级页面的表单和表单控件统一使用 `middle` 尺寸。
+- 查看二级页面全部只读，编辑二级页面正确加载并回填详情。
+- 新建和编辑页面正文独立滚动，底部操作栏固定并带顶部分隔线；多层级内容超过视口时操作按钮仍可访问。
+- 新建或编辑成功后返回方案列表；非法编辑 ID 或详情加载失败时提示并返回列表。
 - 增加一级后出现在末尾，层级序号连续。
 - 只剩一级时不能删除；删除层级和方案均有二次确认。
 - 全量检查固定 100% 且禁用输入；按比例抽检必须输入 1～100 整数。

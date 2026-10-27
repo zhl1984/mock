@@ -1,5 +1,6 @@
-import { logPostMessage } from "../utils";
+import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
+import { scenarioIframeApi } from "../api";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
@@ -18,9 +19,17 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.iframes = new Map();
     this.onRemove = options.onAnnotationsRemove;
     this.onActivate = options.onAnnotationActive;
-    /** @type {import("../type").ScenarioPlatformStates} 未收到消息的平台不创建状态项。 */
-    this.state = {};
-    this.context = { theme: "light", locale: "zh-CN", ...options.context };
+    // 保留外部业务扩展回调，避免覆盖基类的 onMessage 分发钩子。
+    this.onMessageCallback = options.onMessage;
+    this.params = parseScenarioParams(window.location.href, options.params);
+    this.context = {
+      theme: "light",
+      locale: "zh-CN",
+      ...options.context,
+    };
+    this.log = options.log ?? true;
+    // 暴露完整语义化 API；复制集合以隔离各实例对请求方法的覆写。
+    this.api = { ...scenarioIframeApi };
   }
 
   /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
@@ -54,38 +63,122 @@ export class ScenarioMessageClient extends BaseMessageClient {
 
   /** 移除已登记的平台 iframe。 */
   removeIframe(element) {
+    this.cancelPeerRequests(element.contentWindow);
     this.iframes.delete(element);
     element.remove();
   }
 
-  /** 暂存格式化快照；接口统一后在此接入，当前不持久化或伪造成功。
-   * @param {Record<string, unknown>} snapshot 场景组织的完整提交数据。
-   * @returns {Promise<{success: boolean, message: string}>} 暂存结果。
-   */
-  async saveDraft(snapshot) {
-    return this.persistSnapshot("draft", snapshot);
-  }
-
-  /** 保存格式化快照，返回统一结果供场景提示。
-   * @param {Record<string, unknown>} snapshot 场景组织的完整提交数据。
-   * @returns {Promise<{success: boolean, message: string}>} 保存结果。
-   */
-  async save(snapshot) {
-    return this.persistSnapshot("save", snapshot);
-  }
-
-  /** 预留统一接口接入点；未接入时只返回失败，不发送未知接口请求。
-   * @param {"draft" | "save"} mode 持久化动作。
-   * @param {Record<string, unknown>} snapshot 格式化业务快照。
-   */
-  async persistSnapshot(mode, snapshot) {
-    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
-      return { success: false, message: "快照数据格式无效" };
+  /** 合并各平台业务 data.frames 后暂存；不校验标注完成状态，异常向外抛出。 */
+  async saveAnnotations(overrides = {}) {
+    try {
+      const data = await this.collectData("annotation-draft");
+      return await this.api.saveAnnotations(
+        overrides.taskId ?? this.params.taskId,
+        overrides.itemId ?? this.params.itemId,
+        { frames: data.flatMap((result) => result.data.frames) },
+      );
+    } catch (error) {
+      // 收集和保存失败均原样抛出，不将失败包装成成功结果。
+      if (this.log) console.error("[Scenario] saveAnnotations failed", error);
+      throw error;
     }
-    return {
-      success: false,
-      message: mode === "draft" ? "暂存接口尚未接入" : "保存接口尚未接入",
-    };
+  }
+
+  /** 单次收集并校验标注，保存成功后提交样本；任一步失败均向外抛出。 */
+  async submitAnnotations(overrides = {}) {
+    try {
+      const data = await this.collectData("annotation-submit");
+      // 校验失败时不写入，暂存流程仍允许保存未完成的标注。
+      const invalid = data.find((result) => result.status === false);
+      if (invalid)
+        throw new Error(invalid.message || "Collection validation failed");
+      const taskId = overrides.taskId ?? this.params.taskId;
+      const itemId = overrides.itemId ?? this.params.itemId;
+      // 回执元数据仅供校验和定位，接口只接收合并后的业务帧。
+      const input = { frames: data.flatMap((result) => result.data.frames) };
+      const saved = await this.api.saveAnnotations(taskId, itemId, input);
+      // 布尔 false 同样表示保存失败，不能继续推进样本状态。
+      if (saved !== true) throw new Error("Save annotations failed");
+      return await this.api.submitSample(taskId, itemId);
+    } catch (error) {
+      // 包含数据格式异常；await 提交请求以确保异步失败也进入此处。
+      if (this.log) console.error("[Scenario] submitAnnotations failed", error);
+      throw error;
+    }
+  }
+
+  /** 全部回执校验通过后依次保存问题，成功返回 true；失败停止且不回滚已保存项。 */
+  async saveQualityIssue(overrides = {}) {
+    try {
+      const data = await this.collectData("quality-submit");
+      // 先检查全部回执，避免已知校验失败时仍写入部分问题。
+      const invalid = data.find((result) => result.status === false);
+      if (invalid)
+        throw new Error(invalid.message || "Collection validation failed");
+      const taskId = overrides.taskId ?? this.params.taskId;
+      // 每项 data 是一条接口可用的问题；顺序等待确保失败后不再写入。
+      for (const result of data) {
+        await this.api.saveQualityIssue(taskId, result.data);
+      }
+      return true;
+    } catch (error) {
+      // 包含收集格式异常和请求失败，交由调用方显示失败状态。
+      if (this.log) console.error("[Scenario] saveQualityIssue failed", error);
+      throw error;
+    }
+  }
+
+  /** 通过或驳回质检，成功返回 true；不隐式收集或保存意见，失败原样抛出。 */
+  async reviewSample(data, overrides = {}) {
+    try {
+      // 通过或驳回参数沿用接口契约，任务与样本支持单次覆盖。
+      await this.api.reviewSample(
+        overrides.taskId ?? this.params.taskId,
+        overrides.itemId ?? this.params.itemId,
+        data,
+      );
+      return true;
+    } catch (error) {
+      // 不把审核失败包装为成功，交由调用方显示并决定是否重试。
+      if (this.log) console.error("[Scenario] reviewSample failed", error);
+      throw error;
+    }
+  }
+
+  /** 按调用方自定义用途收集，仅汇总握手接受者，每项代表一个独立 iframe。 */
+  async collectData(purpose, options = {}) {
+    const peers = this.getRecipients("platform");
+    const batch = Symbol("collection");
+    try {
+      const results = await Promise.all(
+        peers.map(async ({ element, type }, index) => {
+          const response = await this.requestPeer(
+            purpose,
+            {
+              type,
+              targetWindow: element.contentWindow,
+              targetOrigin: window.location.origin,
+            },
+            { ...options, batch },
+          );
+          if (response === undefined) return undefined;
+          // 保留原参与者序号，过滤未参与者后同类型窗口仍可分别识别。
+          return { ...response, iframeId: index, platformType: type };
+        }),
+      );
+      // 日志和调用方使用同一份有效结果，不包含未握手成功的空项。
+      const collectedResults = results.filter((item) => item !== undefined);
+      if (this.log)
+        console.log("[Scenario] collectData", {
+          purpose,
+          results: collectedResults,
+        });
+      return collectedResults;
+    } catch (error) {
+      // 一处失败后结束本批等待，其他并发收集批次不受影响。
+      this.cancelPeerRequests(undefined, batch);
+      throw error;
+    }
   }
 
   /** 广播标注变更动作及完整场景标注快照。 */
@@ -127,23 +220,27 @@ export class ScenarioMessageClient extends BaseMessageClient {
       type,
       payload,
       receiptId: options.receiptId,
+      handshakeId: options.handshakeId,
     };
     this.sendToRecipients(message, recipients);
     return pending;
   }
 
-  /** 处理中继平台消息，或处理平台发往场景的删除、激活及状态通知。 */
-  handleMessage(event) {
+  /** 提供场景端握手回复的目标窗口和业务身份。 */
+  getHandshakeOptions(message, event) {
     const sender = this.findPlatformSource(event);
-    const message = event.data;
-    if (
-      !sender ||
-      message?.channel !== CHANNEL ||
-      message?.protocolVersion !== VERSION ||
-      message.source !== sender.type
-    ) {
-      return;
-    }
+    return {
+      source: "scenario",
+      target: message.source,
+      targetWindow: sender?.element.contentWindow,
+      targetOrigin: window.location.origin,
+    };
+  }
+
+  /** 校验并处理场景业务消息，内置处理后通知外部回调；中继消息只转发。 */
+  onMessage(message, event) {
+    const sender = this.findPlatformSource(event);
+    if (!sender || message.source !== sender.type) return;
     if (message.target !== "scenario") {
       this.sendToRecipients(
         message,
@@ -151,33 +248,14 @@ export class ScenarioMessageClient extends BaseMessageClient {
       );
       return;
     }
-    if (
-      message.receiptId &&
-      this.resolveReceipt(message.receiptId, message.payload)
-    ) {
-      return;
-    }
     if (message.type === "ANNOTATION_REMOVE") {
       this.onRemove?.(message.payload?.annotationIds);
     }
     if (message.type === "ANNOTATION_ACTIVATE") {
-      this.onActivate?.(message.payload?.annotationId);
+      // 保留首参供既有定位逻辑使用，附加 payload 支持质检历史的 qcId。
+      this.onActivate?.(message.payload?.annotationId, message.payload);
     }
-    if (message.type === "PLATFORM_STATE_SYNC") {
-      const state = message.payload;
-      // 只接受统一包装；错误状态同样需要交给场景用于保存/提交提示。
-      if (
-        !state ||
-        Array.isArray(state) ||
-        typeof state.status !== "boolean" ||
-        typeof state.errorMessage !== "string" ||
-        !Object.prototype.hasOwnProperty.call(state, "data")
-      )
-        return;
-      // 使用已登记并校验过的业务类型，同类型更新不覆盖其他面板状态。
-      this.state[sender.type] = state;
-      // 仅缓存状态，供保存和提交读取；不回发平台，避免状态同步形成循环。
-    }
+    this.onMessageCallback?.(message);
   }
 
   /** 按消息目标筛选平台 iframe，并排除中继发送者。 */
@@ -192,7 +270,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
   /** 向筛选后的平台 iframe 发送同一条协议消息。 */
   sendToRecipients(message, recipients) {
     recipients.forEach(({ element }) => {
-      logPostMessage("scenario", window.location.origin, message);
+      if (this.log) logPostMessage("scenario", message);
       element.contentWindow?.postMessage(message, window.location.origin);
     });
   }

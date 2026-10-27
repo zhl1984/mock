@@ -166,13 +166,17 @@ async function loadPage(): Promise<void> {
   }
 }
 
-watch(() => route.fullPath, () => void loadPage(), { immediate: true });
+watch(
+  () => route.fullPath,
+  () => void loadPage(),
+  { immediate: true },
+);
 </script>
 
 <template>
   <main class="scenario-create-page">
-    <section class="scp-panel">
-      <div class="scp-scroll">
+    <section class="scp-panel secondary-form-page">
+      <div class="scp-scroll secondary-form-body">
         <a-spin :spinning="loadingDetail">
           <a-form
             ref="formRef"
@@ -273,7 +277,7 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
         </a-spin>
       </div>
 
-      <footer class="scp-footer">
+      <footer class="scp-footer secondary-form-footer">
         <a-button
           v-if="!isReadonly"
           :loading="submitting"
@@ -319,7 +323,7 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 24px;
 }
 
 .scp-form {
@@ -342,7 +346,8 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
 }
 
 .scp-section :deep(.ant-form-item-label > label) {
-  font-weight: 500;
+  color: #1f1f1f;
+  font-weight: 600;
 }
 
 .scp-footer {
@@ -350,7 +355,7 @@ watch(() => route.fullPath, () => void loadPage(), { immediate: true });
   flex: 0 0 auto;
   justify-content: flex-start;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 18px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }

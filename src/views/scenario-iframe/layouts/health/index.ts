@@ -14,7 +14,6 @@ export const healthLayouts: ScenarioLayoutCollection = {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",
       },
-      "state-change": { type: "PLATFORM_STATE_SYNC", target: "scenario" },
       "annotation-remove": { type: "ANNOTATION_REMOVE", target: "scenario" },
     },
   },

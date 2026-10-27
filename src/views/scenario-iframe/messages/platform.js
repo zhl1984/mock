@@ -1,4 +1,4 @@
-import { logPostMessage } from "../utils";
+import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
 
 const CHANNEL = "scenario-annotation";
@@ -9,11 +9,13 @@ export class PlatformMessageClient extends BaseMessageClient {
   constructor(options = {}) {
     super();
     this.type = options.type;
+    this.params = parseScenarioParams(window.location.href, options.params);
     this.targetWindow = options.targetWindow || window.parent;
     this.targetOrigin = options.targetOrigin || window.location.origin;
-    this.onAnnotationsSync = options.onAnnotationsSync;
     this.onContextChange = options.onContextChange;
-    this.onMessage = options.onMessage;
+    this.onMessageCallback = options.onMessage;
+    this.collectHandlers = options.collectHandlers ?? {};
+    this.log = options.log ?? true;
   }
 
   /** 通知场景删除指定标注。 */
@@ -43,48 +45,45 @@ export class PlatformMessageClient extends BaseMessageClient {
       type,
       payload,
       receiptId: options.receiptId,
+      handshakeId: options.handshakeId,
     };
-    logPostMessage(this.type, this.targetOrigin, message);
+    if (this.log) logPostMessage(this.type, message);
     this.targetWindow.postMessage(message, this.targetOrigin);
     return pending;
   }
 
-  /** 将场景收集协议标准化为布局可直接处理的保存或提交模式。 */
-  getCollectRequest(message) {
-    if (message.type === "COLLECT_SAVE_DATA") return { mode: "save" };
-    if (message.type === "COLLECT_SUBMIT_DATA") return { mode: "submit" };
-    // 保留旧协议入口，避免场景和平台灰度升级时丢失收集请求。
-    if (
-      message.type === "COLLECT_REQUEST" &&
-      (message.payload?.mode === "save" || message.payload?.mode === "submit")
-    ) {
-      return { mode: message.payload.mode };
-    }
-    return undefined;
+  /** 提供平台端握手回复的目标窗口和业务身份。 */
+  getHandshakeOptions(message) {
+    return {
+      source: this.type,
+      target: message.source,
+      targetWindow:
+        message.target === "platform" || message.target === this.type
+          ? this.targetWindow
+          : undefined,
+      targetOrigin: this.targetOrigin,
+    };
   }
 
-  /** 只处理来自顶级场景窗口且业务目标匹配当前平台类型的消息。 */
-  handleMessage(event) {
-    const message = event.data;
+  /** 业务平台按用途声明是否参与收集，不提供默认数据或通用校验。 */
+  getCollectHandler(purpose) {
+    return Object.hasOwn(this.collectHandlers, purpose)
+      ? this.collectHandlers[purpose]
+      : undefined;
+  }
+
+  /** 校验并分发平台业务消息。 */
+  onMessage(message, event) {
     if (
       event.source !== this.targetWindow ||
       event.origin !== this.targetOrigin ||
-      message?.channel !== CHANNEL ||
-      message?.protocolVersion !== VERSION ||
+      !message ||
       (message.target !== "platform" && message.target !== this.type)
     ) {
       return;
     }
-    if (
-      message.receiptId &&
-      this.resolveReceipt(message.receiptId, message.payload)
-    ) {
-      return;
-    }
-    if (message.type === "ANNOTATIONS_SYNC")
-      this.onAnnotationsSync?.(message.payload);
     if (message.type === "SCENARIO_CONTEXT")
       this.onContextChange?.(message.payload);
-    this.onMessage?.(message);
+    this.onMessageCallback?.(message);
   }
 }

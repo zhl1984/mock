@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, Modal, Tag } from "ant-design-vue";
+import { message, Modal, Tag, TypographyText } from "ant-design-vue";
 import {
   CheckCircleFilled,
   ExclamationCircleFilled,
@@ -47,7 +47,7 @@ const tableData = ref<ProjectListItem[]>([]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ProjectStatistics>({
-  total: 0,
+  TOTAL: 0,
   PROCESSING: 0,
   RUNNING: 0,
   COMPLETED: 0,
@@ -56,6 +56,11 @@ const stats = ref<ProjectStatistics>({
 const statusMap = computed<
   Record<ProjectStatus, { label: string; className: string }>
 >(() => ({
+  // PENDING 为 v0.8 创建流程新增的初始状态，用灰色中性标签表达「未开始」。
+  PENDING: {
+    label: t("projectManagement.status.pending"),
+    className: "dm-tag-6",
+  },
   PROCESSING: {
     label: t("projectManagement.status.processing"),
     className: "dm-tag-1",
@@ -92,7 +97,7 @@ const iterationFilterOptions = computed<DmFilterOption[]>(() => [
 const cards = computed(() => [
   {
     label: t("projectManagement.summary.total"),
-    value: stats.value.total,
+    value: stats.value.TOTAL,
     icon: FileTextFilled,
     tone: "all",
     className: "dm-card-1",
@@ -132,7 +137,14 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectName",
     key: "projectName",
     className: "font-bold",
-    width: 240,
+    width: 200,
+    fixed: "left",
+  },
+  {
+    title: t("projectManagement.table.projectId"),
+    dataIndex: "projectCode",
+    key: "projectCode",
+    width: 200,
     fixed: "left",
   },
   {
@@ -140,6 +152,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 140,
+    // fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -151,6 +164,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
     width: 120,
+    // fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -158,23 +172,39 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     },
   },
   {
-    title: t("projectManagement.table.memberCount"),
-    dataIndex: "memberCount",
-    key: "memberCount",
-    width: 96,
-    align: "right",
-    customCell: () => ({ class: "project-table-number-cell" }),
-    customHeaderCell: () => ({ class: "project-table-number-header" }),
+    title: t("projectManagement.table.type"),
+    dataIndex: "dataType",
+    key: "dataType",
+    width: 120,
+    // fixed: "left",
   },
   {
-    title: t("projectManagement.table.sampleCount"),
-    dataIndex: "dataCount",
-    key: "dataCount",
-    width: 96,
-    align: "right",
-    customCell: () => ({ class: "project-table-number-cell" }),
-    customHeaderCell: () => ({ class: "project-table-number-header" }),
+    title: t("projectManagement.table.description"),
+    // 描述列绑定列表接口原始字段 projectDesc，后端无 description 字段。
+    dataIndex: "projectDesc",
+    key: "projectDesc",
+    // className: "font-bold",
+    width: 200,
+    // fixed: "left",
   },
+  // {
+  //   title: t("projectManagement.table.memberCount"),
+  //   dataIndex: "memberCount",
+  //   key: "memberCount",
+  //   width: 96,
+  //   align: "right",
+  //   customCell: () => ({ class: "project-table-number-cell" }),
+  //   customHeaderCell: () => ({ class: "project-table-number-header" }),
+  // },
+  // {
+  //   title: t("projectManagement.table.sampleCount"),
+  //   dataIndex: "dataCount",
+  //   key: "dataCount",
+  //   width: 96,
+  //   align: "right",
+  //   customCell: () => ({ class: "project-table-number-cell" }),
+  //   customHeaderCell: () => ({ class: "project-table-number-header" }),
+  // },
   {
     title: t("projectManagement.table.deadline"),
     dataIndex: "deadline",
@@ -186,7 +216,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 80,
+    width: 140,
     fixed: "right",
   },
 ]);
@@ -209,6 +239,17 @@ function getIterationStatus(enabled: boolean) {
 /** 将人数和样本数量格式化为无小数位的千分位文本。 */
 function formatCount(value: number) {
   return formatThousands(value, 0);
+}
+
+/** 生成名称/ID 列的复制配置：复制原始文本，悬浮与成功提示文案走项目语言包。 */
+function getCopyable(text: string) {
+  return {
+    text,
+    tooltips: [
+      t("projectManagement.actions.copy"),
+      t("projectManagement.actions.copySuccess"),
+    ] as [string, string],
+  };
 }
 
 /** 按当前搜索与分页条件刷新项目列表。 */
@@ -313,15 +354,31 @@ function handleTableFilter(payload: DmTableQuery) {
 function handleCreateProject() {
   void router.push({ name: "project-create" });
 }
-/** 跳转到项目详情页，并将详情路径追加到主布局面包屑。 */
+/** 跳转到 SALT 自主学习记录页，并将记录页路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
   const path = `/project-management/${record.projectCode}`;
   setLayoutPath?.((pathList) => [
     ...pathList,
-    { path, title: t("navigation.pages.projectDetail") },
+    { path, title: t("navigation.pages.projectSaltRecord") },
   ]);
   void router.push({
     name: "project-detail",
+    params: { id: record.projectCode },
+  });
+}
+
+/** 进入新建页编辑模式（query 携带项目编码，复用六模块表单）；面包屑由该页自行设置。 */
+function handleEditProject(record: ProjectListItem) {
+  void router.push({
+    name: "project-create",
+    query: { projectCode: record.projectCode },
+  });
+}
+
+/** 进入 v0.8 新版项目任务二级页；面包屑由任务页自行设置。 */
+function handleViewProjectTasks(record: ProjectListItem) {
+  void router.push({
+    name: "project-task-v2",
     params: { id: record.projectCode },
   });
 }
@@ -405,7 +462,12 @@ watch(isCreating, (creating, wasCreating) => {
             <a-empty :description="t('components.table.empty')" />
           </template>
           <template #bodyCell="{ column, record }"
-            ><template v-if="column.key === 'projectStatus'">
+            ><template v-if="column.key === 'projectName'">
+              <!-- 名称列：文本后置复制图标，复制原始项目名称。 -->
+              <TypographyText :copyable="getCopyable(record.projectName)">{{
+                record.projectName
+              }}</TypographyText> </template
+            ><template v-else-if="column.key === 'projectStatus'">
               <Tag :class="getProjectStatus(record).className">{{
                 getProjectStatus(record).label
               }}</Tag> </template
@@ -414,26 +476,52 @@ watch(isCreating, (creating, wasCreating) => {
                 :class="getIterationStatus(record.iterationEnabled).className"
                 >{{ getIterationStatus(record.iterationEnabled).label }}</Tag
               > </template
-            ><template v-else-if="column.key === 'projectId'">{{
-              formatCount(record.projectId)
-            }}</template
-            ><template v-else-if="column.key === 'dataCount'">{{
-              formatCount(record.dataCount)
-            }}</template
-            ><template v-else-if="column.key === 'actions'">
+            ><template v-else-if="column.key === 'projectCode'">
+              <!-- ID 列展示千分位数字，复制不含千分位的原始 ID 文本便于直接粘贴。 -->
+              <TypographyText
+                :copyable="getCopyable(String(record.projectCode))"
+                >{{ record.projectCode }}</TypographyText
+              >
+            </template>
+            <template v-else-if="column.key === 'dataCount'">
+              {{ formatCount(record.dataCount) }}
+            </template>
+            <template v-else-if="column.key === 'actions'">
               <div class="table-actions">
-                <a-button
+                <!-- <a-button
                   type="link"
                   size="small"
                   @click="handleViewProject(record)"
-                  >{{ t("projectManagement.actions.view") }}</a-button
-                ><a-button
+                  >{{ t("projectManagement.actions.view") }}
+                </a-button> -->
+                <a-button
+                  type="link"
+                  size="small"
+                  @click="handleEditProject(record)"
+                  >{{ t("projectManagement.actions.edit") }}
+                </a-button>
+                <a-button
+                  type="link"
+                  size="small"
+                  @click="handleViewProjectTasks(record)"
+                  >{{ t("projectManagement.actions.detail") }}
+                </a-button>
+                <!-- SALT 记录仅对开启自主迭代的项目存在，未开启项目隐藏入口。 -->
+                <a-button
+                  v-if="record.iterationEnabled"
+                  type="link"
+                  size="small"
+                  @click="handleViewProject(record)"
+                  >{{ t("projectManagement.actions.record") }}
+                </a-button>
+                <a-button
                   type="link"
                   danger
                   size="small"
                   @click="handleDeleteProject(record)"
-                  >{{ t("projectManagement.actions.delete") }}</a-button
                 >
+                  {{ t("projectManagement.actions.delete") }}
+                </a-button>
               </div>
             </template></template
           >

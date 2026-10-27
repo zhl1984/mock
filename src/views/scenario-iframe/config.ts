@@ -1,5 +1,5 @@
 /** 场景 iframe 支持的业务场景类型。 */
-export const SCENARIO_TYPES = ["road", "health"] as const;
+export const SCENARIO_TYPES = ["demo", "road", "health"] as const;
 
 /** 场景 iframe 的页面模式，决定当前面板的主要交互职责。 */
 export const SCENARIO_MODES = ["annotation", "quality", "view"] as const;
@@ -11,6 +11,7 @@ export const SCENARIO_PANEL_IDS = [
   "property",
   "qc",
   "qc-history",
+  "custom",
 ] as const;
 
 /** 场景工作台与通用平台之间的消息通道标识。 */

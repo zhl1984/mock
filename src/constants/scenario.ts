@@ -1,9 +1,20 @@
 import createCloneProxy from "./clone-proxy";
 
-export type SCENARIO_TYPE = "3D_DY" | "CT_DESIGNER";
+/** 工作台设计器编码，与后端 `designerCode` 协议保持一致。 */
+export enum ScenarioDesignerCode {
+  /** 3D 点云标注工作台。 */
+  PointCloud3D = "3D_DY",
+  /** 2D 图像标注工作台。 */
+  Image2D = "IMAGE_2D_DESIGNER",
+  /** 医疗影像标注工作台。 */
+  Medical = "CT_DESIGNER",
+}
+
+export type SCENARIO_TYPE = `${ScenarioDesignerCode}`;
 
 export const SCENARIO_URL_MAPPING: Record<SCENARIO_TYPE, string | undefined> =
   createCloneProxy({
-    "3D_DY": import.meta.env.VITE_PC_TOOL_URL,
-    CT_DESIGNER: import.meta.env.VITE_HEALTH_TOOL_URL,
+    [ScenarioDesignerCode.PointCloud3D]: import.meta.env.VITE_PC_TOOL_URL,
+    [ScenarioDesignerCode.Image2D]: import.meta.env.VITE_IMAGE_TOOL_URL,
+    [ScenarioDesignerCode.Medical]: import.meta.env.VITE_HEALTH_TOOL_URL,
   });

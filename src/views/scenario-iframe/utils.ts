@@ -1,3 +1,33 @@
+/** 场景与平台共享的任务上下文，不自动透传无关 URL 字段。 */
+export interface ScenarioTaskParams {
+  taskId?: string;
+  itemId?: string;
+  mode?: string;
+  [key: string]: unknown;
+}
+
+/** 解析 query 与平台约定路径；query 优先，显式配置最后覆盖。 */
+export function parseScenarioParams(
+  url = window.location.href,
+  overrides: ScenarioTaskParams = {},
+): ScenarioTaskParams {
+  const parsed = new URL(url, window.location.href);
+  const params: ScenarioTaskParams = {};
+  const path = parsed.pathname.match(
+    /^\/scenario-iframe\/[^/]+\/([^/]+)\/([^/]+)\/?$/,
+  );
+  // 只识别平台固定路由，不推断外部场景的任意路径结构。
+  if (path) {
+    params.taskId = decodeURIComponent(path[1]!);
+    params.itemId = decodeURIComponent(path[2]!);
+  }
+  for (const key of ["taskId", "itemId", "mode"] as const) {
+    if (parsed.searchParams.has(key))
+      params[key] = parsed.searchParams.get(key)!;
+  }
+  return { ...params, ...overrides };
+}
+
 /** 通用 postMessage 回执管理器，仅在显式传入 receiptId 时创建等待任务。 */
 export class MessageReceiptManager {
   private readonly pending = new Map<
@@ -87,25 +117,25 @@ export function createObjectName(
 }
 
 /** 开发环境分两行打印消息：首行以 Ant Design 默认品牌色区分来源，次行保留原始对象。 */
-export function logPostMessage(
-  sender: string,
-  targetOrigin: string,
-  message: unknown,
-): void {
-  if (!import.meta.env.DEV) return;
+export function logPostMessage(sender: string, message: unknown): void {
   // 通信客户端也用于独立场景，不依赖平台 DOM 主题变量或引入 UI 组件库。
   const color = sender === "scenario" ? "#1677ff" : "#52c41a";
   const type =
     message !== null && typeof message === "object" && "type" in message
       ? String(message.type ?? "")
       : "";
+  const receiptId =
+    message !== null && typeof message === "object" && "receiptId" in message
+      ? message.receiptId
+      : null;
   // 动态文本通过 %s 传入，避免消息类型或地址中的 % 被解释成格式占位符。
-  console.info(
-    "%c%s%c[scenario-iframe] %s postMessage ",
+  const logger = window.console;
+  logger.info(
+    `%c%s%c%s postMessage ${receiptId ? "[Promise]" : ""}`,
     `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 4px 0 0 4px; background-color: ${color}; color: #fff;`,
     type,
     `border: 1px solid ${color}; font-size: 13px; padding: 4px 10px; border-radius: 0 4px 4px 0; color: ${color};`,
     sender,
   );
-  console.info(message);
+  logger.info(message);
 }

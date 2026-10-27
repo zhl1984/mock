@@ -37,7 +37,7 @@ export const useUserStore = defineStore("user", () => {
     initializationPromise = getMemberInfoApi()
       .then((member) => {
         user.value = normalizeMemberInfo(member);
-        menus.value = member.menuTree;
+        menus.value = member.menuTree ?? [];
         window.sessionStorage.setItem(
           LOGIN_PLATFORM,
           member.roleCode === MemberRoleCode.MerchantAdministrator ? "2" : "1",
@@ -56,7 +56,7 @@ export const useUserStore = defineStore("user", () => {
   /** 登录成功后仅更新内存用户资料，凭证由服务端 Cookie 管理。 */
   function setUser(member: MemberInfo) {
     user.value = normalizeMemberInfo(member);
-    menus.value = member.menuTree;
+    menus.value = member.menuTree ?? [];
   }
 
   /** 清理内存中的用户资料，不尝试读取或删除 HttpOnly Cookie。 */

@@ -6,6 +6,7 @@ import {
   ClusterOutlined,
   TeamOutlined,
   MenuOutlined,
+  CodeOutlined,
 } from "@ant-design/icons-vue";
 import { getPermissionKeys, type MenuRoute } from "@/router/index";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
@@ -32,9 +33,10 @@ export type MenuGroup = {
 };
 
 export const menuGroupIcons: Record<string, Component> = {
-  dashboard: BarChartOutlined,
+  "data-overview": BarChartOutlined,
   config: AppstoreOutlined,
   project: DeploymentUnitOutlined,
+  "configuration-management": AppstoreOutlined,
   member: TeamOutlined,
   "system-management": ClusterOutlined,
 };
@@ -49,7 +51,7 @@ export const menuTypeMap: Map<number, string> = new Map([
   [3, MENU_BTN],
 ]);
 
-/** 将可见路由转换为按顺序排列的国际化菜单分组。 */
+/** 保留后端权限菜单，并仅在开发环境追加独立的在建功能目录。 */
 export function getGroupedMenus(
   menuTree: readonly MemberInfo["menuTree"][number][],
   routes: readonly MenuRoute[],
@@ -84,9 +86,44 @@ export function getGroupedMenus(
         : item.menuName,
     };
   });
-  return deepFilter(groupTree, (item) =>
+  const filteredTree = deepFilter(groupTree, (item) =>
     Boolean(item.path || item.children?.length),
   ) as MenuGroup[];
+
+  // 开发目录是原权限菜单之外的第二份入口，不移动或删除后端配置。
+  if (import.meta.env.DEV) {
+    // 路由表包含详情与表单等隐藏页面，开发目录继续遵守 menu 标记。
+    const developingRoutes = routes
+      .filter(
+        (route) => route.meta?.developing === true && route.meta?.menu === true,
+      )
+      .sort(
+        (left, right) => (left.meta?.order ?? 0) - (right.meta?.order ?? 0),
+      );
+    // 即使暂无在建页面也保留目录，明确开发环境的固定入口位置。
+    filteredTree.push({
+      type: MENU_GROUP,
+      key: "developing:group",
+      permissionKey: "developing:group",
+      icon: CodeOutlined,
+      order: filteredTree.length,
+      title: translate("navigation.groups.developing"),
+      // 名称用于隔离重复入口的 key；地址保持原样，不注册第二份路由。
+      children: developingRoutes.map((route, index) => ({
+        type: MENU_ROUTE,
+        key: `developing:route:${String(route.name)}`,
+        permissionKey: String(route.name),
+        path: route.path,
+        icon: route.meta?.icon,
+        order: index,
+        title: route.meta?.titleKey
+          ? translate(route.meta.titleKey)
+          : String(route.name),
+        children: [],
+      })),
+    });
+  }
+  return filteredTree;
 }
 
 /* 根据当前路由获取激活的菜单 */

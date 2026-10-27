@@ -1,0 +1,443 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
+import { message } from "ant-design-vue";
+import {
+  CheckCircleFilled,
+  ExclamationCircleFilled,
+  FileTextFilled,
+  SearchOutlined,
+  SyncOutlined,
+} from "@ant-design/icons-vue";
+import { useI18n } from "vue-i18n";
+import DmAppTable from "@/components/Table/index.vue";
+import type {
+  DmFilterOption,
+  DmTableColumn,
+  DmTableQuery,
+} from "@/components/Table/types";
+import { formatThousands } from "@/utils/format";
+import {
+  getProjectListApi,
+  getProjectStatisticsApi,
+  type ProjectListItem,
+  type ProjectStatus,
+  type ProjectStatistics,
+} from "@/api/project";
+
+const { t } = useI18n();
+const router = useRouter();
+
+const loading = ref(false);
+const keyword = ref("");
+const tableData = ref<ProjectListItem[]>([]);
+const selectedStatus = ref<ProjectStatus>();
+const deadlineSortOrder = ref<"ascend" | "descend">();
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const stats = ref<ProjectStatistics>({
+  TOTAL: 0,
+  PROCESSING: 0,
+  RUNNING: 0,
+  COMPLETED: 0,
+  FAILED: 0,
+});
+
+/**
+ * 统计卡片文案、图标与数值；口径与产品确认一致：
+ * 全部=项目总数，进行中仅统计 RUNNING（待启动/处理中不设卡）。
+ */
+const statisticItems = computed(() => [
+  {
+    key: "all",
+    label: t("taskManagement.statistics.all"),
+    value: stats.value.TOTAL,
+    icon: FileTextFilled,
+  },
+  {
+    key: "inProgress",
+    label: t("taskManagement.status.inProgress"),
+    value: stats.value.RUNNING,
+    icon: SyncOutlined,
+  },
+  {
+    key: "completed",
+    label: t("taskManagement.status.completed"),
+    value: stats.value.COMPLETED,
+    icon: CheckCircleFilled,
+  },
+  {
+    key: "exception",
+    label: t("taskManagement.status.exception"),
+    value: stats.value.FAILED,
+    icon: ExclamationCircleFilled,
+  },
+]);
+
+/** 状态标签文案与样式与项目管理列表保持一致，便于跨页面理解同一状态。 */
+const statusMap = computed<
+  Record<ProjectStatus, { label: string; className: string }>
+>(() => ({
+  PENDING: {
+    label: t("projectManagement.status.pending"),
+    className: "dm-tag-6",
+  },
+  PROCESSING: {
+    label: t("projectManagement.status.processing"),
+    className: "dm-tag-1",
+  },
+  RUNNING: {
+    label: t("projectManagement.status.running"),
+    className: "dm-tag-2",
+  },
+  COMPLETED: {
+    label: t("projectManagement.status.completed"),
+    className: "dm-tag-3",
+  },
+  FAILED: {
+    label: t("projectManagement.status.failed"),
+    className: "dm-tag-4",
+  },
+}));
+
+/** 状态筛选项与状态标签共用同一套文案。 */
+const statusFilterOptions = computed<DmFilterOption[]>(() =>
+  (Object.keys(statusMap.value) as ProjectStatus[]).map((value) => ({
+    value,
+    label: statusMap.value[value].label,
+  })),
+);
+
+/** 列配置使用服务端筛选、排序与分页，查询参数结构与项目管理列表一致。 */
+const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
+  {
+    title: t("taskManagement.table.projectName"),
+    dataIndex: "projectName",
+    key: "projectName",
+    className: "font-bold",
+    width: 190,
+    fixed: "left",
+  },
+  {
+    title: t("taskManagement.table.type"),
+    dataIndex: "projectTypeCategory",
+    key: "projectTypeCategory",
+    width: 130,
+  },
+  {
+    title: t("taskManagement.table.status"),
+    dataIndex: "projectStatus",
+    key: "projectStatus",
+    width: 130,
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: statusFilterOptions.value,
+    },
+  },
+  {
+    title: t("taskManagement.table.sampleCount"),
+    dataIndex: "dataCount",
+    key: "dataCount",
+    width: 130,
+    align: "right",
+    customRender: ({ record }) => formatThousands(record.dataCount, 0),
+  },
+  {
+    title: t("taskManagement.table.description"),
+    dataIndex: "projectDesc",
+    key: "projectDesc",
+    width: 260,
+    ellipsis: true,
+  },
+  {
+    title: t("taskManagement.table.deadline"),
+    dataIndex: "deadline",
+    key: "deadline",
+    sorter: true,
+    width: 150,
+  },
+  {
+    title: t("taskManagement.table.actions"),
+    key: "actions",
+    width: 130,
+    fixed: "right",
+    className: "table-actions-cell",
+  },
+]);
+
+/** 返回项目状态对应的国际化文案和主题类名。 */
+function getStatusPresentation(status: ProjectStatus) {
+  return statusMap.value[status];
+}
+
+/** 已完成项目无需继续处理，待启动项目尚不可进入。 */
+function isProjectEntryDisabled(project: ProjectListItem): boolean {
+  return (
+    project.projectStatus === "COMPLETED" || project.projectStatus === "PENDING"
+  );
+}
+
+/** 可进入项目按项目编码打开对应任务页；禁用状态同时在处理入口保护。 */
+function handleEnterProject(project: ProjectListItem) {
+  // 防止非按钮调用绕过禁用状态触发提示或导航。
+  if (isProjectEntryDisabled(project)) return;
+  void router.push({
+    name: "task-management-project-task",
+    params: { id: project.projectCode },
+  });
+}
+
+/** 按当前搜索、状态筛选与分页条件加载项目列表（服务端查询）。 */
+async function loadProjectList() {
+  loading.value = true;
+  try {
+    const list = await getProjectListApi({
+      keyword: keyword.value || undefined,
+      ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
+      ...(deadlineSortOrder.value
+        ? {
+            sortField: "deadline" as const,
+            ascSort: deadlineSortOrder.value === "ascend",
+          }
+        : {}),
+      pageNo: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    tableData.value = list.list;
+    pagination.total = list.total;
+  } catch (error) {
+    // 失败时清空旧数据，由统一空态承接，错误信息走业务消息优先。
+    tableData.value = [];
+    pagination.total = 0;
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("taskManagement.feedback.listFailed"),
+    );
+  } finally {
+    loading.value = false;
+  }
+}
+
+/** 页面初始化时加载一次项目统计信息；失败仅提示，不阻断列表。 */
+async function loadProjectStatistics() {
+  try {
+    stats.value = await getProjectStatisticsApi();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("taskManagement.feedback.statisticsFailed"),
+    );
+  }
+}
+
+/** 首次进入页面时并行加载统计信息与首屏项目列表。 */
+function initializePage() {
+  void Promise.all([loadProjectStatistics(), loadProjectList()]);
+}
+
+/** 搜索项目名称并回到第一页。 */
+function handleSearch() {
+  pagination.current = 1;
+  void loadProjectList();
+}
+
+/** 响应服务端表格查询变化；状态筛选、排序条件变化时回到第一页。 */
+function handleTableFilter(payload: DmTableQuery) {
+  const statusValue = Array.isArray(payload.filters.projectStatus)
+    ? payload.filters.projectStatus[0]
+    : payload.filters.projectStatus;
+  const nextStatus =
+    typeof statusValue === "string" && statusValue in statusMap.value
+      ? (statusValue as ProjectStatus)
+      : undefined;
+  const nextSortOrder =
+    payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
+  const filterChanged = nextStatus !== selectedStatus.value;
+  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
+  selectedStatus.value = nextStatus;
+  deadlineSortOrder.value = nextSortOrder;
+  if (!payload.pagination) return;
+  const nextPage = payload.pagination.current ?? 1;
+  const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;
+  const pageChanged =
+    nextPage !== pagination.current || nextPageSize !== pagination.pageSize;
+  pagination.current = filterChanged || sortChanged ? 1 : nextPage;
+  pagination.pageSize = nextPageSize;
+  // 筛选和排序均由服务端作用于完整结果集，条件变化时重新请求。
+  if (filterChanged || sortChanged || pageChanged) {
+    void loadProjectList();
+  }
+}
+
+onMounted(() => {
+  initializePage();
+});
+</script>
+
+<template>
+  <div class="task-management-page">
+    <section
+      class="tm-statistics"
+      :aria-label="t('taskManagement.statistics.title')"
+    >
+      <article
+        v-for="item in statisticItems"
+        :key="item.key"
+        class="tm-statistic"
+      >
+        <span class="tm-statistic-icon" aria-hidden="true"
+          ><component :is="item.icon"
+        /></span>
+        <span class="tm-statistic-copy">
+          <span class="font-sm">{{ item.label }}</span>
+          <strong class="font-xl">{{ formatThousands(item.value, 0) }}</strong>
+        </span>
+      </article>
+    </section>
+    <section class="tm-project-list">
+      <DmAppTable
+        row-key="projectId"
+        :table-title="t('taskManagement.table.title')"
+        :columns="columns"
+        :data-source="tableData"
+        mode="service"
+        :loading="loading"
+        :scroll="{ x: 1120 }"
+        :pagination="pagination"
+        @filter="handleTableFilter"
+      >
+        <template #titleTool>
+          <DmInput
+            v-model:value="keyword"
+            class="tm-search"
+            :placeholder="t('taskManagement.searchPlaceholder')"
+            size="large"
+            allow-clear
+            @clear="handleSearch"
+            @press-enter="handleSearch"
+          >
+            <template #prefix><SearchOutlined /></template>
+          </DmInput>
+        </template>
+        <template #emptyText>
+          <a-empty :description="t('components.table.empty')" />
+        </template>
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'projectStatus'">
+            <a-tag
+              :class="getStatusPresentation(record.projectStatus).className"
+            >
+              {{ getStatusPresentation(record.projectStatus).label }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <div class="table-actions">
+              <a-button
+                type="link"
+                size="small"
+                :disabled="isProjectEntryDisabled(record)"
+                @click="handleEnterProject(record)"
+              >
+                {{ t("taskManagement.actions.enter") }}
+              </a-button>
+            </div>
+          </template>
+        </template>
+      </DmAppTable>
+    </section>
+  </div>
+</template>
+
+<style scoped lang="less">
+.task-management-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.tm-statistics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tm-statistic {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 108px;
+  gap: 16px;
+  padding: 16px 32px;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.tm-statistic-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1677ff;
+  background: #edf5ff;
+  font-size: 20px;
+}
+
+.tm-statistic-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-statistic-copy strong {
+  color: var(--dm-text);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.tm-project-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.tm-search {
+  width: min(360px, 100%);
+}
+
+.table-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .tm-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .tm-project-list {
+    padding: 12px;
+  }
+
+  .tm-statistic {
+    gap: 10px;
+    padding: 12px;
+  }
+}
+</style>

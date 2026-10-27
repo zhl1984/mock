@@ -5,10 +5,25 @@ import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
+import { ArrowsAltOutlined } from "@ant-design/icons-vue";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
 
 const props = defineProps<{ iterations: ProjectIteration[] }>();
 const { t } = useI18n();
+// 向量可视化子应用基础地址：按环境经 VITE_VECTOR_VISUALIZATION_URL 配置（见 .env / .env.development），不含查询参数。
+const vectorAtlasBaseUrl = import.meta.env.VITE_VECTOR_VISUALIZATION_URL;
+// 设计稿固定演示项目编码：跳转时由组件拼接，各环境无需重复配置。
+const VECTOR_ATLAS_PROJECT_CODE = "PJ202610160001";
+
+/** 跳转向量可视化子应用；新标签页打开，避免离开管理平台丢失当前页面状态。地址未配置时忽略点击。 */
+function handleOpenVectorAtlas(): void {
+  if (typeof vectorAtlasBaseUrl !== "string" || !vectorAtlasBaseUrl) return;
+  window.open(
+    `${vectorAtlasBaseUrl}?projectCode=${VECTOR_ATLAS_PROJECT_CODE}`,
+    "_blank",
+    "noopener",
+  );
+}
 /** 迭代表格状态列文案，与后端 IterationStatus 枚举一一对应。 */
 const statusLabels: Record<IterationStatus, string> = {
   NOT_STARTED: t("projectManagement.detail.modelIteration.status.notStarted"),
@@ -129,6 +144,11 @@ const option = computed<EChartsOption>(() => ({
           t("projectManagement.detail.modelIteration.title")
         }}</strong>
       </div>
+      <!-- 跳转向量可视化子应用：固定演示地址见脚本顶部 VECTOR_ATLAS_URL。 -->
+      <a-button type="primary" @click="handleOpenVectorAtlas">
+        <ArrowsAltOutlined />
+        {{ t("projectManagement.detail.modelIteration.vectorAtlas") }}
+      </a-button>
     </header>
     <div class="mip-content">
       <div class="mip-top-row">
@@ -217,7 +237,7 @@ const option = computed<EChartsOption>(() => ({
 </template>
 <style scoped>
 .model-iteration-panel {
-  margin-top: 20px;
+  /* v0.8 改造后面板为页面唯一内容，不再保留与上方统计卡的间距。 */
   border: 1px solid var(--dm-border-2);
   border-radius: 12px;
   background: var(--dm-bg-container);
