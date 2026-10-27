@@ -30,6 +30,30 @@
             <EyeInvisibleOutlined v-if="item.visible === false" />
             <EyeOutlined v-else />
           </a-button>
+          <a-popconfirm
+            v-if="deleteEnabled && !disabled"
+            :title="$t('scenarioTemplates.deleteLabelObjectsTitle')"
+            :description="
+              $t('scenarioTemplates.deleteLabelObjectsConfirm', {
+                name: item.label,
+              })
+            "
+            :ok-text="$t('scenarioTemplates.confirmDelete')"
+            :cancel-text="$t('scenarioTemplates.cancel')"
+            :ok-button-props="{ danger: true }"
+            :disabled="disabled || !item.objectCount"
+            @confirm="handleObjectsDelete(item)"
+          >
+            <a-button
+              type="text"
+              size="small"
+              danger
+              :disabled="disabled || !item.objectCount"
+              :title="$t('scenarioTemplates.deleteLabelObjectsTitle')"
+              :aria-label="$t('scenarioTemplates.deleteLabelObjectsTitle')"
+              ><DeleteOutlined
+            /></a-button>
+          </a-popconfirm>
         </span>
       </template>
       <slot :label="item" />
@@ -39,7 +63,11 @@
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons-vue";
+import {
+  DeleteOutlined,
+  EyeInvisibleOutlined,
+  EyeOutlined,
+} from "@ant-design/icons-vue";
 
 import type { ScenarioLabelFormItem, ScenarioTemplateItemId } from "./types";
 
@@ -51,6 +79,8 @@ const props = withDefaults(
     active?: ScenarioTemplateItemId | null;
     /** 工作台已接通对象批量操作时显式开启，默认保持简单标签列表。 */
     objectActions?: boolean;
+    /** 工作台已接通标签批量删除时显式开启，默认不展示危险操作。 */
+    deleteEnabled?: boolean;
     /** 多开模式允许各标签独立展开，首次只展开当前标签。 */
     multiple?: boolean;
     /** 保留只读调用契约；当前模板仅提供查看、选择与临时显隐。 */
@@ -60,6 +90,7 @@ const props = withDefaults(
     items: () => [],
     active: null,
     objectActions: false,
+    deleteEnabled: false,
     multiple: false,
     disabled: false,
   },
@@ -73,6 +104,8 @@ const emit = defineEmits<{
     event: "visibility-change",
     value: { labelId: ScenarioTemplateItemId; visible: boolean },
   ): void;
+  /** 此事件删除所属对象，调用方不得将它解释为删除标签配置。 */
+  (event: "objects-delete", value: ScenarioLabelFormItem): void;
 }>();
 
 const activeKeys = ref<string | string[]>("");
@@ -132,6 +165,19 @@ function handleVisibilityChange(item: ScenarioLabelFormItem) {
     labelId: item.id,
     visible: item.visible === false,
   });
+}
+
+/** 确认后重新检查当前权限与标签，防止浮层打开期间数据失效。 */
+function handleObjectsDelete(item: ScenarioLabelFormItem) {
+  const current = props.items.find((label) => label.id === item.id);
+  if (
+    props.disabled ||
+    !props.objectActions ||
+    !props.deleteEnabled ||
+    !current?.objectCount
+  )
+    return;
+  emit("objects-delete", current);
 }
 
 // 父级切换标签时同步展开项；多开模式首次渲染只展开当前分组。

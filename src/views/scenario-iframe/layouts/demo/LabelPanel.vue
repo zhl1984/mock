@@ -161,7 +161,11 @@ const readOnly = computed(() =>
 );
 const labelTemplateProps = computed(() =>
   labelFormMode.value === "templates"
-    ? { objectActions: true, disabled: readOnly.value }
+    ? {
+        objectActions: true,
+        deleteEnabled: !readOnly.value,
+        disabled: readOnly.value,
+      }
     : {},
 );
 const objectTemplateProps = computed(() =>
