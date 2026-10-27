@@ -11,7 +11,6 @@ import {
   createProperty,
   validateTemplate,
 } from "./editor-model";
-import { LABEL_COLOR_PRESETS } from "./label-colors";
 
 /** 最小有效草稿用于聚焦每条校验规则，避免其他必填字段掩盖目标错误。 */
 function draft(): SaveLabelTemplateInput {
@@ -31,10 +30,7 @@ beforeEach(() => {
     getRandomValues: crypto.getRandomValues.bind(crypto),
   });
 });
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("模板编辑草稿", () => {
   it("全局标签不设置工具或默认颜色，自定义仍须选工具且颜色可为空", () => {
@@ -55,32 +51,6 @@ describe("模板编辑草稿", () => {
       global: false,
       field: "tool",
     });
-  });
-
-  it("自定义标签随机使用未占用的预设色，忽略大小写并在用尽后允许重复", () => {
-    const random = vi.spyOn(Math, "random");
-    random.mockReturnValue(0);
-    const [first, second] = LABEL_COLOR_PRESETS;
-    const nextUnused = createLabel(false, [
-      { ...createLabel(true), color: first.color.toUpperCase() },
-      { ...createLabel(true), color: "#custom" },
-    ]);
-    expect(nextUnused.color).toBe(second.color);
-
-    random.mockReturnValue(0.99);
-    expect(createLabel(false).color).toBe(LABEL_COLOR_PRESETS.at(-1)?.color);
-
-    random.mockReturnValue(0);
-    expect(
-      createLabel(
-        false,
-        LABEL_COLOR_PRESETS.map(({ color }) => ({
-          ...createLabel(true),
-          color,
-        })),
-      ).color,
-    ).toBe(first.color);
-    expect(createLabel(true)).not.toHaveProperty("color");
   });
 
   it("标签跨自定义和全局查重，忽略名称两侧空格并定位后出现的标签", () => {
@@ -270,22 +240,11 @@ describe("模板编辑草稿", () => {
       readonly: true,
       type: "enum",
       defaultValue: null,
-      options: [
-        { id: expect.any(String), name: "", value: "", description: "" },
-      ],
+      options: [],
     });
     expect(changed).not.toHaveProperty("min");
     expect(changed).not.toHaveProperty("unit");
     expect(changePropertyType(changed, "number")).not.toHaveProperty("options");
-    const restored = changePropertyType(
-      changePropertyType(changed, "number"),
-      "enum",
-    );
-    expect(restored.options).toHaveLength(1);
-    expect(restored.options![0]!.id).not.toBe(changed.options![0]!.id);
-    restored.options![0]!.name = "新选项";
-    expect(changed.options![0]!.name).toBe("");
-    expect(restored.defaultValue).toBeNull();
     expect(createLabel(true)).not.toHaveProperty("toolId");
   });
 

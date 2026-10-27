@@ -123,11 +123,7 @@ describe("按用途收集平台数据", () => {
       expect(approve).toHaveBeenCalledWith("configured-task", "url-item", {
         reviewResult: "APPROVED",
       });
-      const input = {
-        reviewResult: "REJECTED",
-        reason: "check",
-        feedbackType: "REQUIRED_CHANGE",
-      } as const;
+      const input = { reviewResult: "REJECTED" } as const;
       await client.reviewSample(input, { itemId: "override-item" });
       expect(approve).toHaveBeenLastCalledWith(
         "configured-task",

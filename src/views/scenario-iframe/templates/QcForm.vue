@@ -1,9 +1,54 @@
 <template>
-  <section class="scenario-qc-form flex-column gap-16 pd-24">
+  <section class="scenario-qc-form" :class="rootClasses">
     <a-empty
       v-if="!target"
       :description="t('scenarioQuality.targetUnavailable')"
     />
+    <!-- 属性面板内联区按 UI 稿只保留批注录入，目标与说明由面板上下文承担。 -->
+    <template v-else-if="compact">
+      <h2 class="sqf-title font-md font-bold">
+        {{ t("scenarioQuality.objectAnnotation") }}
+      </h2>
+      <div class="sqf-field flex-column gap-8">
+        <label class="sqf-label font-base" for="scenario-qc-content">
+          {{ t("scenarioQuality.contentLabel") }}
+        </label>
+        <a-textarea
+          id="scenario-qc-content"
+          :value="form.content"
+          :auto-size="compactContentAutoSize"
+          :maxlength="maxLength"
+          :disabled="viewOnly"
+          :status="inputStatus"
+          :aria-label="t('scenarioQuality.contentLabel')"
+          :placeholder="t('scenarioQuality.contentPlaceholder')"
+          @update:value="handleContentChange"
+        />
+      </div>
+      <div class="sqf-field flex-column gap-8">
+        <span class="sqf-label font-base">
+          {{ t("scenarioQuality.typeLabel") }}
+        </span>
+        <a-radio-group
+          :value="form.severity"
+          :disabled="viewOnly"
+          class="sqf-severity"
+          :aria-label="t('scenarioQuality.typeLabel')"
+          @update:value="handleSeverityChange"
+        >
+          <a-radio value="MUST_FIX">{{ t("scenarioQuality.mustFix") }}</a-radio>
+          <a-radio value="SUGGESTION">{{
+            t("scenarioQuality.suggestion")
+          }}</a-radio>
+        </a-radio-group>
+      </div>
+      <a-alert
+        v-if="errorMessage"
+        type="error"
+        show-icon
+        :message="errorMessage"
+      />
+    </template>
     <template v-else>
       <header class="flex-between flex-wrap gap-8">
         <div class="sqf-heading font-md font-bold">
@@ -77,12 +122,15 @@ const props = withDefaults(
     target?: QualityTarget | null;
     viewOnly?: boolean;
     validationRequested?: boolean;
+    /** 属性面板内联区使用紧凑样式，独立质检弹窗保持完整表单。 */
+    compact?: boolean;
   }>(),
   {
     form: () => ({ content: "", severity: "MUST_FIX" }),
     target: null,
     viewOnly: false,
     validationRequested: false,
+    compact: false,
   },
 );
 const emit = defineEmits<{
@@ -90,6 +138,14 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const maxLength = QUALITY_COMMENT_MAX_LENGTH;
+/** 紧凑模式按 UI 稿使用三行输入框，避免挤压属性表单的可视区域。 */
+const compactContentAutoSize = { minRows: 3, maxRows: 6 };
+/** 两种模式共用表单模型与校验，仅外层间距和展示内容由模式决定。 */
+const rootClasses = computed(() =>
+  props.compact
+    ? "scenario-qc-form--compact flex-column gap-16 pd-t-24 pd-x-24 pd-b-16"
+    : "scenario-qc-form--full flex-column gap-16 pd-24",
+);
 
 /** 同一正文规范用于计数、校验和布局提交，空白不计入有效字符。 */
 const trimmedLength = computed(
@@ -155,10 +211,14 @@ function handleSeverityChange(severity: string) {
 <style scoped>
 .scenario-qc-form {
   width: 100%;
-  min-height: 100%;
   box-sizing: border-box;
   color: var(--dm-text);
   background: var(--dm-bg-container);
+}
+
+/* 独立表单仍填满容器；属性面板的紧凑变体则按真实内容收缩。 */
+.scenario-qc-form--full {
+  min-height: 100%;
 }
 
 .sqf-hint,
@@ -168,5 +228,25 @@ function handleSeverityChange(severity: string) {
 
 .sqf-target {
   overflow-wrap: anywhere;
+}
+
+/* 紧凑内联区：标题、字段标签和选项对齐 UI 稿，正文与类型保持两行信息层级。 */
+.sqf-title {
+  margin: 0;
+  color: var(--dm-text);
+}
+
+.sqf-label {
+  color: var(--dm-text);
+  line-height: 22px;
+}
+
+.sqf-severity {
+  display: flex;
+  gap: 40px;
+}
+
+.sqf-severity :deep(.ant-radio-wrapper) {
+  margin-inline-end: 0;
 }
 </style>

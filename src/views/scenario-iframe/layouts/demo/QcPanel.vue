@@ -30,8 +30,8 @@ import {
   validateQualityForm,
   type QualityFormData,
 } from "../../templates/qualityComment";
+import { readQualityTarget } from "../common/qualityContext";
 import { DEMO_QUALITY_HISTORY, createQualityHistory } from "./mock";
-import { readQualityTarget } from "./qualityContext";
 import { validateQcForm, type QcFormData } from "./templates/qcForm";
 import type { ScenarioLayoutMessageProps } from "../../type";
 

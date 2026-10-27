@@ -18,7 +18,7 @@ export const roadLayouts: ScenarioLayoutCollection = {
     scenarioType: "road",
     layoutId: "qc",
     platformType: "qc",
-    component: defineAsyncComponent(() => import("../common/qc.vue")),
+    component: defineAsyncComponent(() => import("../common/QualityPanel.vue")),
   },
   "qc-history": {
     scenarioType: "road",

@@ -4,7 +4,10 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import QcPanel from "./QcPanel.vue";
 import QcHistoryPanel from "./QcHistoryPanel.vue";
-import { parseQualityObjectTarget, readQualityTarget } from "./qualityContext";
+import {
+  parseQualityObjectTarget,
+  readQualityTarget,
+} from "../common/qualityContext";
 import type {
   ScenarioCollectHandler,
   ScenarioRegisterMessageHandler,

@@ -21,7 +21,7 @@ export const healthLayouts: ScenarioLayoutCollection = {
     scenarioType: "health",
     layoutId: "qc",
     platformType: "qc",
-    component: defineAsyncComponent(() => import("../common/qc.vue")),
+    component: defineAsyncComponent(() => import("../common/QualityPanel.vue")),
   },
   "qc-history": {
     scenarioType: "health",
