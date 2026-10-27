@@ -379,8 +379,9 @@ function handleFilter(query: DmTableQuery): void {
   if (filterChanged || pageChanged) void loadTaskList();
 }
 
-/** 供使用方在行操作成功后刷新任务列表（如重新指派完成）。 */
+/** 供使用方在行操作成功后刷新统计数据与任务列表（如领取、重新指派完成）。 */
 function refresh(): void {
+  void loadStatistics();
   void loadTaskList();
 }
 defineExpose({ refresh });
