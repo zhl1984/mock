@@ -28,7 +28,7 @@ export interface ModelConfigRecord {
   createdAt: string;
   createdBy: number;
   latestVersionId: number;
-  labels: ModelOutputLabel[];
+  labels?: ModelOutputLabel[] | null;
   modelDesc: string | null;
   modelId: number;
   modelName: string;
