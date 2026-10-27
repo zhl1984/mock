@@ -51,7 +51,7 @@
 - 当前处理人按任务 `annotatorId` 与成员 `userId` 匹配，在下拉中置灰禁选；不按姓名判断，提交时继续保留同人校验。
 - 请求先校验业务码，失败优先显示后端消息；空列表按空态处理，异常数据结构按加载失败处理。
 - 成员加载期间禁用确定按钮；关闭或项目变化后忽略过期响应，避免旧数据覆盖当前列表。
-- 仅标注员可单选；调用现有 `POST /annotation-tasks/{taskId}/assign`，请求体为 `{ annotatorId: userId }`。保留空选、同人拦截及成功后刷新行为，提交期间确定按钮展示 Loading 并阻止重复提交和关闭。
+- 仅标注员可单选；调用 `POST /task/{taskId}/assign`（`assignTaskApi`，`src/api/task.ts`），请求体为 `{ assigneeId: 目标用户 ID }`。保留空选、同人拦截及成功后刷新行为，提交期间确定按钮展示 Loading 并阻止重复提交和关闭；接口处于联调期已配置 `redirectOnNotFound: false`，联调稳定后移除。
 
 ## 验收标准
 

@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import type { SelectProps } from "ant-design-vue";
-import { assignAnnotationTaskApi } from "@/api/annotation-task";
+import { assignTaskApi } from "@/api/task";
 import type { AnnotationTask } from "@/views/annotation-task/types";
 import { getProjectMembersApi, type ProjectMember } from "@/api/project";
 
@@ -65,9 +65,15 @@ async function handleSubmit() {
     message.warning(t("projectManagement.detail.feedback.sameAssignee"));
     return;
   }
+  const taskId = Number(props.task.id);
+  // 任务 ID 异常属于数据异常，按重新指派失败提示处理，不发起请求。
+  if (!Number.isSafeInteger(taskId)) {
+    message.error(t("projectManagement.detail.feedback.reassignFailed"));
+    return;
+  }
   submitting.value = true;
   try {
-    await assignAnnotationTaskApi(props.task.id, selectedId.value);
+    await assignTaskApi(taskId, selectedId.value);
     message.success(
       t("projectManagement.detail.feedback.reassignSuccess", {
         name: getMemberName(selectedId.value),

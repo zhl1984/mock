@@ -677,6 +677,32 @@ export async function approveTaskApi(taskId: number): Promise<TaskActionState> {
   );
 }
 
+/**
+ * 重新指派：将任务负责人变更为指定用户。
+ * 用途：项目任务页「重新指派」弹窗提交。
+ * 参数：taskId 任务 ID（路径参数，整数）；assigneeId 目标用户 ID（请求体）。
+ * 返回：成功响应无业务数据（data 按接口约定为空，不读取）。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function assignTaskApi(
+  taskId: number,
+  assigneeId: number,
+): Promise<void> {
+  const response = await http.post<ApiResponse<unknown>>(
+    `/task/${taskId}/assign`,
+    { assigneeId },
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.detail.feedback.reassignFailed"),
+    );
+  }
+}
+
 /** 审核结果业务枚举：passed 通过 / rejected 未通过。 */
 export type TaskReviewRecordResult = "passed" | "rejected";
 

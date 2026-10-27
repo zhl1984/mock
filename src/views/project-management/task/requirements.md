@@ -38,7 +38,7 @@
 ## 接口依赖
 
 - `getTaskStatisticsApi(projectCode)` 与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType? })`（`src/api/task.ts`）：`GET /task/statistics` 与 `GET /task`，后端协议字段由 API 层转换为业务模型。本入口**不携带 `checkPermissions`**（与任务管理入口的差异点）：响应不含行内 `permissions`，前端按状态兜底；本页操作栏为「查看/重新指派」，不依赖权限字段。两接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
-- 重新指派由复用的 `ReassignModal` 内部调用真实接口：`getProjectMembersApi`（项目标注员候选）与 `assignAnnotationTaskApi`（提交指派），本页面不重复实现。
+- 重新指派由复用的 `ReassignModal` 内部调用真实接口：`getProjectMembersApi`（项目标注员候选）与 `assignTaskApi`（`POST /task/{taskId}/assign`，请求体 `assigneeId` 目标用户 ID，`src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`，联调稳定后移除），本页面不重复实现。
 
 ## 验收标准
 
