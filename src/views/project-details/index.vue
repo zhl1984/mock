@@ -68,7 +68,11 @@ onMounted(() => void loadPage());
       <a-spin />
     </div>
     <!-- v0.8 改造：仅保留 SALT 自主学习记录面板，未开启自迭代的项目按空数据展示。 -->
-    <ModelIterationPanel v-else :iterations="iterations" />
+    <ModelIterationPanel
+      v-else
+      :iterations="iterations"
+      :project-code="projectCode"
+    />
   </main>
 </template>
 
