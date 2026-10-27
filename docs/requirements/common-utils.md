@@ -7,7 +7,7 @@
 ## 参数与规则
 
 - 入参为 `designerCode` 与 `{ taskId, itemId, taskType, status? }`。`taskId`、`itemId` 为数字或字符串；`taskType` 为 `annotation`（标注）或 `review`（审核/质检）；`status` 为 `pending`、`inProgress` 或 `completed`。
-- 查询串仍写工作台协议编码：`review` 写 `taskType=QUALITY` 并把 `taskId` 写入 `qualityTaskId`，`annotation` 写 `taskType=ANNOTATION` 并写入 `taskId`，两者不同时出现。
+- 查询串的 `taskType` 直接写入入参取值（`annotation` 或 `review`）。`review` 把 `taskId` 写入 `qualityTaskId`，`annotation` 写入 `taskId`，两者不同时出现。
 - `review` 的 `inProgress` 写入 `mode=qc`，`pending` 与 `completed` 写入 `mode=readonly`。`annotation` 的 `inProgress` 不写 `mode`，`pending` 与 `completed` 写入 `mode=readonly`。未传 `status` 时不写 `mode`。
 - `3D_DY` 额外使用 `clipId`（由 `itemId` 映射）。其他工作台使用 `itemId`。
 - 仅 `CT_DESIGNER` 通过 `GET /annotation-tasks/ohif/{itemId}` 查询 `studyInstanceUID` 后写入 `StudyInstanceUIDs`；查询失败时提示并终止跳转。

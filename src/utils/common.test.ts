@@ -38,7 +38,7 @@ describe("goToScenarioWorkbench", () => {
     expect(openedUrl).toContain(
       "StudyInstanceUIDs=1.2.840.113820.106.2616.120260611113313667",
     );
-    expect(openedUrl).toContain("taskType=ANNOTATION");
+    expect(openedUrl).toContain("taskType=annotation");
     expect(openMock).toHaveBeenCalledWith(
       openedUrl,
       "_blank",
@@ -82,7 +82,7 @@ describe("goToScenarioWorkbench", () => {
     expect(openedUrl).not.toContain("taskId=");
     expect(openedUrl).toContain("qualityTaskId=9001");
     expect(openedUrl).toContain("clipId=5003");
-    expect(openedUrl).toContain("taskType=QUALITY");
+    expect(openedUrl).toContain("taskType=review");
     expect(openedUrl).toContain("mode=qc");
     expect(openMock).toHaveBeenCalledWith(
       openedUrl,

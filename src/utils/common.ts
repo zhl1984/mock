@@ -104,11 +104,8 @@ export async function goToScenarioWorkbench(
   } else {
     url.searchParams.set("taskId", taskId);
   }
-  /** 查询串仍写工作台协议编码，不把页面业务取值直接透出。 */
-  url.searchParams.set(
-    "taskType",
-    params.taskType === "review" ? "QUALITY" : "ANNOTATION",
-  );
+  /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
+  url.searchParams.set("taskType", params.taskType);
   const mode = resolveWorkbenchMode(params.taskType, params.status);
   if (mode) url.searchParams.set("mode", mode);
 

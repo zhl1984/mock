@@ -44,6 +44,8 @@ export interface WorkbenchTask {
   processedCount: number;
   startAt: string | null;
   endAt: string | null;
+  /** 任务所属项目业务编码，用于跳转任务详情。 */
+  projectCode: string;
   projectName: string;
 }
 
@@ -275,6 +277,8 @@ function toTask(value: unknown): WorkbenchTask {
     endAt === undefined ||
     source.status !== "IN_PROGRESS" ||
     typeof source.taskName !== "string" ||
+    typeof source.projectCode !== "string" ||
+    !source.projectCode.trim() ||
     typeof source.projectName !== "string"
   ) {
     throw loadFailed();
@@ -289,6 +293,7 @@ function toTask(value: unknown): WorkbenchTask {
     processedCount,
     startAt,
     endAt,
+    projectCode: source.projectCode,
     projectName: source.projectName,
   };
 }
