@@ -1,5 +1,7 @@
 # 场景标注 iframe 需求
 
+pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
+
 ## 第二阶段公共质检（2026-10-22）
 
 详细设计与验收见[第二阶段开发计划](../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)及[公共模板需求](./templates/requirements.md)。旧 quality-comment 仅参考正文、意见性质和历史卡片内容；公共 QcForm/QcHistory 接入当前 Demo 质检弹窗与历史。公共 ObjectForm 对象行新增质检按钮，布局读取被点击对象的信息，通过现有通信方式通知宿主打开弹窗，并在 quality-submit 回执中携带目标。

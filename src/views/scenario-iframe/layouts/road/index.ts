@@ -9,6 +9,10 @@ export const roadLayouts: ScenarioLayoutCollection = {
     layoutId: "pc",
     platformType: "label",
     component: defineAsyncComponent(() => import("./Pc.vue")),
+    messageEvents: {
+      "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
+      "road-intent": { type: "ROAD_PANEL_INTENT", target: "scenario" },
+    },
   },
   qc: {
     scenarioType: "road",
