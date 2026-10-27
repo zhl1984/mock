@@ -400,6 +400,13 @@
                   <option value="templates">templates</option>
                 </select>
               </label>
+              <label
+                >对象支持多标注
+                <select id="object-annotation-policy">
+                  <option value="true">支持，追加到选中对象</option>
+                  <option value="false">不支持，新建对象</option>
+                </select>
+              </label>
             </div>
             <output
               id="label-url"
@@ -518,6 +525,8 @@
      { propertyForm: "demo" | "templates" }，在当前窗口内切换表单。
    LABEL_FORM_SWITCH / OBJECT_FORM_SWITCH：scenario → label
      { form: "demo" | "templates" }，标签与对象组件分别切换，业务状态保留。
+   OBJECT_ANNOTATION_POLICY_CHANGE：scenario → label
+     { allowMultipleAnnotationsPerObject: boolean }，仅影响后续新增，不迁移已有对象。
    ANNOTATION_VISIBILITY：label → scenario
      { annotationIds, visible }，宿主更新关联标注显隐并回传 update。
    OPEN_QUALITY_VIEW：qc-history → scenario
@@ -1026,6 +1035,10 @@
               "objectForm",
               document.getElementById("object-form").value,
             );
+            url.searchParams.set(
+              "allowMultipleAnnotationsPerObject",
+              document.getElementById("object-annotation-policy").value,
+            );
           }
           frame = client.createIframe(url.href, {
             type,
@@ -1058,7 +1071,7 @@
         document.getElementById("property-url").textContent = url.href;
       }
 
-      /** 只切换展示组件，始终复用已登记的标签 iframe 和业务状态。 */
+      /** 同步展示与新增策略选择，复用 iframe，已有对象关系保持不变。 */
       function handleLabelFormsChange() {
         const frame = frames.get("label");
         if (!frame) return;
@@ -1071,6 +1084,15 @@
           client.post(type, { form }, { target: "label" });
           url.searchParams.set(param, form);
         }
+        const policy = document.getElementById(
+          "object-annotation-policy",
+        ).value;
+        client.post(
+          "OBJECT_ANNOTATION_POLICY_CHANGE",
+          { allowMultipleAnnotationsPerObject: policy === "true" },
+          { target: "label" },
+        );
+        url.searchParams.set("allowMultipleAnnotationsPerObject", policy);
         document.getElementById("label-url").textContent = url.href;
       }
 
@@ -1436,7 +1458,11 @@
         .getElementById("property-form")
         .addEventListener("change", handlePropertyFormChange);
       // 选择器只在宿主存活期间监听，卸载时使用同一函数解除。
-      for (const id of ["label-form", "object-form"]) {
+      for (const id of [
+        "label-form",
+        "object-form",
+        "object-annotation-policy",
+      ]) {
         document
           .getElementById(id)
           .addEventListener("change", handleLabelFormsChange);
@@ -1451,7 +1477,11 @@
         document
           .getElementById("quality-form")
           .removeEventListener("change", handleQualityFormChange);
-        for (const id of ["label-form", "object-form"]) {
+        for (const id of [
+          "label-form",
+          "object-form",
+          "object-annotation-policy",
+        ]) {
           document
             .getElementById(id)
             .removeEventListener("change", handleLabelFormsChange);

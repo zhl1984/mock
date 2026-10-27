@@ -74,7 +74,10 @@
           </template>
         </span>
         <!-- 对象只保存标注 ID，直接展示已有关系，不推断标注名称或绘制数据。 -->
-        <ul v-if="item.annotations.length" class="sof-annotations">
+        <ul
+          v-if="allowMultipleAnnotationsPerObject && item.annotations.length"
+          class="sof-annotations"
+        >
           <li
             v-for="annotationKey in item.annotations"
             :key="annotationKey"
@@ -129,8 +132,15 @@ const props = withDefaults(
     items?: ScenarioLabelPanelObject[];
     active?: string | number | null;
     annotationId?: string | number | null;
+    /** 与新增策略共用配置；关闭时仅隐藏子层级，不改变历史关系。 */
+    allowMultipleAnnotationsPerObject?: boolean;
   }>(),
-  { items: () => [], active: null, annotationId: null },
+  {
+    items: () => [],
+    active: null,
+    annotationId: null,
+    allowMultipleAnnotationsPerObject: true,
+  },
 );
 
 const emit = defineEmits<{

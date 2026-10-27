@@ -1,16 +1,14 @@
 import type { DynamicFormField } from "@/dynamic-form/types";
-import type {
-  ScenarioLabelPanelLabel,
-  ScenarioLabelPanelObject,
-} from "../../type";
+import type { ScenarioLabelPanelLabel } from "../../type";
 
-/** 面板会话上下文；revision 由宿主在整个样本会话内单调递增。 */
-export interface RoadContext {
-  taskId: string;
-  itemId: string;
-  frameId: string;
-  revision: number;
-}
+import type {
+  ControlledPanelAction,
+  ControlledPanelContext,
+  ControlledPanelSnapshot,
+} from "../common/types";
+
+/** 道路适配沿用公共上下文，宿主负责单调递增版本。 */
+export type RoadContext = ControlledPanelContext;
 
 /** 道路标签的表单配置，几何及工具配置不进入公共模板。 */
 export interface RoadLabel extends ScenarioLabelPanelLabel {
@@ -63,14 +61,8 @@ export interface RoadClassification {
 }
 
 /** 可选完整属性面板信息兼容原有单独表单调试快照。 */
-export interface RoadSnapshot {
-  context: RoadContext;
+export interface RoadSnapshot extends ControlledPanelSnapshot {
   labels: RoadLabel[];
-  objects: ScenarioLabelPanelObject[];
-  labelId: number | null;
-  objectId: string | number | null;
-  annotationId: string | number | null;
-  readOnly: boolean;
   dirty: boolean;
   propertyPanel?: RoadPropertyPanel;
   resultFilterData?: RoadResultFilterData;
@@ -91,28 +83,7 @@ export type RoadAction =
   | { type: "copy-track-id"; objectId: string | number }
   | { type: "open-quality-comment"; objectId: string | number }
   | { type: "update-track-id"; objectId: string | number; trackId: string }
-  | { type: "select-label"; labelId: number }
-  | { type: "select-object"; objectId: string | number | null }
-  | { type: "label-visibility"; labelId: number; visible: boolean }
-  | { type: "object-visibility"; objectId: string | number; visible: boolean }
-  | { type: "rename-object"; objectId: string | number; name: string }
-  | { type: "delete-object"; objectId: string | number }
-  | { type: "delete-label-objects"; labelId: number }
-  | {
-      type: "select-annotation";
-      objectId: string | number;
-      annotationId: string | number;
-    }
-  | {
-      type: "delete-annotation";
-      objectId: string | number;
-      annotationId: string | number;
-    }
-  | {
-      type: "update-values";
-      objectId: string | number;
-      values: Record<string, unknown>;
-    }
+  | ControlledPanelAction
   | {
       type: "update-result-filters";
       filters: RoadResolvedFilters;
