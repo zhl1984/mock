@@ -1,0 +1,566 @@
+<template>
+  <section
+    class="scenario-label-panel"
+    :class="{ 'scenario-label-panel--collapsed': collapsed }"
+  >
+    <main class="slp-panel">
+      <header class="slp-header">
+        <h1 class="slp-title font-md font-bold">
+          {{ $t("scenarioIframeLayout.annotationObjects") }}
+        </h1>
+        <a-button
+          type="text"
+          class="slp-icon-button"
+          :title="$t('scenarioIframeLayout.close')"
+          :aria-label="$t('scenarioIframeLayout.close')"
+          @click="handleClose"
+        >
+          <CloseOutlined />
+        </a-button>
+      </header>
+
+      <div class="slp-toolbar gap-8">
+        <a-input
+          v-model:value="keyword"
+          class="slp-search"
+          allow-clear
+          :placeholder="$t('scenarioIframeLayout.searchObject')"
+        >
+          <template #prefix><SearchOutlined /></template>
+        </a-input>
+        <a-button
+          class="slp-filter-button"
+          :title="$t('scenarioIframeLayout.filter')"
+          :aria-label="$t('scenarioIframeLayout.filter')"
+          @click="handleFilter"
+        >
+          <FilterOutlined />
+        </a-button>
+      </div>
+
+      <div class="slp-content">
+        <!-- 多开分组各自展开：每个标签分组只渲染自己名下的对象。 -->
+        <ScenarioLabelForm
+          :items="regularLabels"
+          :active="labelId"
+          object-actions
+          multiple
+          @visibility-change="handleLabelVisibilityChange"
+        >
+          <template #header="{ item }">
+            <span class="slp-label-dot" />
+            <span class="slp-label-name font-base">{{ item.label }}</span>
+            <span class="slp-label-count font-base">
+              ({{ item.objectCount ?? 0 }})
+            </span>
+          </template>
+          <template #default="{ label }">
+            <ScenarioObjectForm
+              class="font-base"
+              :items="objectsByLabelId(label.id)"
+              :active="objectId"
+              visibility-enabled
+              :delete-enabled="deleteEnabled"
+              @active-change="handleObjectActiveChange"
+              @visibility-change="handleObjectVisibilityChange"
+              @delete="handleObjectDelete"
+            >
+              <template #prefix="{ index }">
+                <span class="slp-object-index">{{ index + 1 }}</span>
+              </template>
+              <template #suffix="{ item }">
+                <span
+                  v-if="item.sourceType === 'MODEL'"
+                  class="slp-object-source"
+                >
+                  {{ $t("scenarioIframeLayout.objectSourceAi") }}
+                </span>
+                <span
+                  v-else-if="item.sourceType === 'HUMAN'"
+                  class="slp-object-source slp-object-source--human"
+                >
+                  {{ $t("scenarioIframeLayout.objectSourceHuman") }}
+                </span>
+              </template>
+            </ScenarioObjectForm>
+          </template>
+        </ScenarioLabelForm>
+      </div>
+
+      <!-- 固定标签默认收起并放在面板底部，由标签模型上的 pinned 标记决定。 -->
+      <footer v-if="pinnedLabels.length" class="slp-global-labels">
+        <section
+          v-for="group in pinnedLabels"
+          :key="group.id"
+          class="slp-global-group"
+        >
+          <button
+            type="button"
+            class="slp-global-header font-base font-bold"
+            :aria-expanded="isPinnedExpanded(group.id)"
+            @click="handlePinnedToggle(group.id)"
+          >
+            <span class="slp-label-name">{{ group.label }}</span>
+            <DownOutlined
+              class="slp-global-arrow"
+              :class="{
+                'slp-global-arrow--collapsed': !isPinnedExpanded(group.id),
+              }"
+            />
+          </button>
+          <div v-if="isPinnedExpanded(group.id)" class="slp-global-list">
+            <ScenarioObjectForm
+              class="font-base"
+              :items="objectsByLabelId(group.id)"
+              :active="objectId"
+              @active-change="handleObjectActiveChange"
+            >
+              <template #prefix="{ index }">
+                <span class="slp-object-index">{{ index + 1 }}</span>
+              </template>
+            </ScenarioObjectForm>
+          </div>
+        </section>
+      </footer>
+    </main>
+
+    <aside class="slp-rail">
+      <a-button
+        type="text"
+        class="slp-rail-button slp-rail-button--active"
+        :title="
+          collapsed
+            ? $t('scenarioIframeLayout.expandPanel')
+            : $t('scenarioIframeLayout.annotationObjects')
+        "
+        :aria-label="
+          collapsed
+            ? $t('scenarioIframeLayout.expandPanel')
+            : $t('scenarioIframeLayout.annotationObjects')
+        "
+        @click="handleAnnotationObjectsOpen"
+      >
+        <ScenarioRailIcon type="objects" />
+      </a-button>
+      <a-button
+        v-if="qualityEnabled"
+        type="text"
+        class="slp-rail-button"
+        :title="$t('scenarioIframeLayout.qualityComment')"
+        :aria-label="$t('scenarioIframeLayout.qualityComment')"
+        @click="handleQualityOpen"
+      >
+        <ScenarioRailIcon type="quality" />
+      </a-button>
+    </aside>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
+import {
+  CloseOutlined,
+  DownOutlined,
+  FilterOutlined,
+  SearchOutlined,
+} from "@ant-design/icons-vue";
+
+import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
+import ScenarioRailIcon from "./ScenarioRailIcon.vue";
+import {
+  useLabelPanelState,
+  type LabelPanelEmit,
+  type LabelPanelProps,
+} from "./composables/useLabelPanelState";
+
+/** 宿主把 iframe 收到工具栏宽度时，布局只保留右侧工具栏。 */
+const COLLAPSED_MAX_WIDTH = 64;
+
+const props = withDefaults(defineProps<LabelPanelProps>(), {
+  labels: () => [],
+  objects: () => [],
+  qualityEnabled: true,
+});
+
+const emit = defineEmits<LabelPanelEmit>();
+
+const {
+  labelId,
+  objectId,
+  regularLabels,
+  pinnedLabels,
+  objectsByLabelId,
+  handleLabelVisibilityChange,
+  handleObjectVisibilityChange,
+  handleObjectDelete,
+  isPinnedExpanded,
+  handlePinnedToggle,
+  handleObjectActiveChange,
+} = useLabelPanelState(props, emit);
+
+const ScenarioLabelForm = SCENARIO_TEMPLATE_COMPONENTS.label;
+const ScenarioObjectForm = SCENARIO_TEMPLATE_COMPONENTS.object;
+const route = useRoute();
+/** 删除属于标注编辑能力，质检和查看模式均不显示危险操作。 */
+const deleteEnabled = computed(() => route.query.mode === "annotation");
+
+/** 收起态由宿主分配的 iframe 宽度决定，布局不维护第二份开关状态。 */
+const collapsed = ref(false);
+let resizeObserver: ResizeObserver | undefined;
+
+const keyword = ref("");
+
+onMounted(() => {
+  // 观察 iframe 视口而不是布局根节点：根节点保持 310px 下限时宽度不会随宿主收缩。
+  const viewport = document.documentElement;
+  const apply = (width: number) => {
+    if (width === 0) return;
+    collapsed.value = width <= COLLAPSED_MAX_WIDTH;
+  };
+  apply(viewport.clientWidth);
+  resizeObserver = new ResizeObserver((entries) => {
+    apply(entries[0]?.contentRect.width ?? 0);
+  });
+  resizeObserver.observe(viewport);
+  // 入站处理器已在 setup 内注册，此时再请求快照；iframe load 早于 Vue 挂载，不能作为就绪信号。
+  emit("label-ready");
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+});
+
+/** 请求宿主关闭标注对象 iframe，layout 不直接操作父窗口。 */
+function handleClose() {
+  emit("close");
+}
+
+/** 收起态请求宿主重新展开 iframe，展开后的宽度由宿主决定。 */
+function handleExpand() {
+  emit("expand");
+}
+
+/** 将对象搜索词交给具体业务，不在外壳中复制对象状态。 */
+function handleFilter() {
+  emit("filter", keyword.value.trim());
+}
+
+/** 标注对象入口在当前面板展开时保持原位，收起时请求宿主恢复右栏。 */
+function handleAnnotationObjectsOpen() {
+  if (collapsed.value) handleExpand();
+}
+
+/** 请求宿主打开质检批注 iframe。 */
+function handleQualityOpen() {
+  emit("quality-open");
+}
+</script>
+
+<style scoped lang="less">
+/* 宿主按 310px 卡片 + 48px 工具栏分配宽度，不设更宽的固定下限。 */
+.scenario-label-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  width: 100%;
+  height: 100%;
+  min-width: 310px;
+  overflow: hidden;
+  color: var(--dm-text);
+  background: var(--dm-bg-layout);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+}
+
+/* 宿主把整栏收到 48px 时只保留工具栏，作为再次展开的入口。 */
+.scenario-label-panel--collapsed {
+  grid-template-columns: 48px;
+  min-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.scenario-label-panel--collapsed .slp-panel {
+  display: none;
+}
+
+.slp-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--dm-bg-container);
+  border-right: 1px solid var(--dm-border-2);
+}
+
+.slp-header {
+  display: flex;
+  flex: 0 0 72px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+
+.slp-title {
+  margin: 0;
+  color: var(--dm-text);
+}
+
+.slp-icon-button,
+.slp-rail-button {
+  color: var(--dm-text-2);
+}
+
+.slp-icon-button {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 0.2rem;
+  line-height: 1;
+}
+
+.slp-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 12px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+
+.slp-search {
+  width: 242px;
+  height: 36px;
+  flex: 0 0 242px;
+}
+
+.slp-filter-button {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+  font-size: 0.16rem;
+}
+
+.slp-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+}
+
+.slp-content :deep(.scenario-label-form) {
+  border: 0;
+  border-radius: 0;
+}
+
+.slp-content :deep(.ant-collapse-item) {
+  border-bottom: 0;
+}
+
+.slp-content :deep(.ant-collapse-content) {
+  border-top: 0 !important;
+}
+
+.slp-content :deep(.ant-collapse-header) {
+  min-height: 48px;
+  align-items: center !important;
+  padding: 8px 4px !important;
+}
+
+.slp-content :deep(.ant-collapse-expand-icon) {
+  order: 3;
+  padding-inline-end: 0 !important;
+  font-size: 0.15rem;
+}
+
+.slp-content :deep(.ant-collapse-expand-icon svg) {
+  width: 15px;
+  height: 15px;
+}
+
+.slp-content :deep(.ant-collapse-header-text) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+
+.slp-content :deep(.ant-collapse-extra) {
+  order: 2;
+  margin-inline-end: 4px;
+}
+
+.slp-content :deep(.slf-actions .ant-btn) {
+  width: 32px;
+  height: 32px;
+  font-size: 0.15rem;
+}
+
+.slp-content :deep(.slf-actions .ant-btn svg) {
+  width: 15px;
+  height: 15px;
+}
+
+.slp-label-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--dm-primary);
+}
+
+.slp-label-name {
+  overflow: hidden;
+  color: var(--dm-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slp-label-count {
+  flex: 0 0 auto;
+  color: var(--dm-text-2);
+}
+
+/* 对象卡片样式挂在面板根节点上，标签分组与底部固定标签共用同一套外观。 */
+.slp-panel :deep(.sof-list) {
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.slp-panel :deep(.sof-item) {
+  min-height: 48px;
+  gap: 8px;
+  padding: 4px 8px;
+  border-color: var(--dm-border);
+  border-radius: 6px;
+  line-height: 32px;
+}
+
+.slp-panel :deep(.sof-item--active) {
+  border-color: var(--dm-primary);
+  color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+}
+
+.slp-panel :deep(.sof-name) {
+  font-weight: 500;
+}
+
+.slp-panel :deep(.sof-actions) {
+  align-items: center;
+  gap: 2px;
+}
+
+.slp-panel :deep(.sof-actions .ant-btn) {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 0.15rem;
+}
+
+.slp-panel :deep(.sof-actions .ant-btn svg) {
+  width: 15px;
+  height: 15px;
+}
+
+.slp-object-index {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+}
+
+.slp-object-source {
+  color: var(--dm-primary);
+  font-size: 0.1rem;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.slp-object-source--human {
+  color: var(--dm-success);
+}
+
+/* 固定标签固定在内容区下方，收起时只占一行标题高度。 */
+.slp-global-labels {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--dm-border-2);
+}
+
+.slp-global-group + .slp-global-group {
+  border-top: 1px solid var(--dm-border-2);
+}
+
+.slp-global-header {
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--dm-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.slp-global-list {
+  max-height: 40vh;
+  overflow: auto;
+  /* 与标签分组内容的 16px 左边界对齐。 */
+  padding: 0 16px 12px;
+}
+
+.slp-global-arrow {
+  margin-left: auto;
+  width: 15px;
+  height: 15px;
+  color: var(--dm-text-2);
+  font-size: 0.15rem;
+  transition: transform 0.2s;
+}
+
+.slp-global-arrow--collapsed {
+  transform: rotate(-90deg);
+}
+
+.slp-rail {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding-top: 20px;
+  background: var(--dm-bg-layout);
+}
+
+.slp-rail-button {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  padding: 0;
+  font-size: 0.22rem;
+}
+
+.slp-rail-button svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.slp-rail-button--active {
+  color: var(--dm-primary);
+}
+</style>

@@ -9,10 +9,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
+
+import { formatDateTime } from "@/utils/format";
 import DemoQcHistory from "./templates/QcHistory.vue";
 import PublicQcHistory from "../../templates/QcHistory.vue";
 import { DEMO_QUALITY_HISTORY, createQualityHistory } from "./mock";
-import type { QualityHistoryRecord } from "../../templates/qualityComment";
+import {
+  getQualityTargetDisplay,
+  type QualityHistoryItem,
+  type QualityHistoryRecord,
+} from "../../templates/qualityComment";
 import type { ScenarioLayoutMessageProps } from "../../type";
 const props = defineProps<Partial<ScenarioLayoutMessageProps>>();
 const emit = defineEmits<{
@@ -31,12 +38,25 @@ const emit = defineEmits<{
   ): void;
 }>();
 const route = useRoute();
+const { t } = useI18n();
 const useTemplates = ref(route.query.qcForm === "templates");
-// 样例由布局生成，公共模板不感知路由和 mock。
-const items = computed(() =>
+// 样例由布局生成，公共模板不感知路由和 mock；展示字段也在这里生成。
+const items = computed<QualityHistoryItem[]>(() =>
   createQualityHistory(
     typeof route.params?.itemId === "string" ? route.params.itemId : "",
-  ),
+  ).map((record) => ({
+    record,
+    createdAtDisplay: formatDateTime(record.createdAt),
+    targetDisplay: getQualityTargetDisplay(record.target),
+    severityDisplay: t(
+      record.severity === "MUST_FIX"
+        ? "scenarioQuality.mustFix"
+        : "scenarioQuality.suggestion",
+    ),
+    severityColor: record.severity === "MUST_FIX" ? "red" : "gold",
+    objectDeleted:
+      record.target.scope === "OBJECT" && record.objectExists === false,
+  })),
 );
 // 与编辑面板相同的选择消息，卸载时解除订阅。
 const unregister = props.registerMessageHandler?.((message) => {

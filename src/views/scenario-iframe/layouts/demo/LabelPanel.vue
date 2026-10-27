@@ -15,7 +15,6 @@
             :is="objectFormComponent"
             :items="objectsByLabel.get(label.id) ?? []"
             :active="state.objectId"
-            :annotation-id="state.annotationId"
             v-bind="objectTemplateProps"
             @list-change="handleObjectListChange(label.id, $event)"
             @active-change="handleObjectActiveChange"
@@ -162,7 +161,11 @@ const readOnly = computed(() =>
 );
 const labelTemplateProps = computed(() =>
   labelFormMode.value === "templates"
-    ? { objectActions: true, disabled: readOnly.value }
+    ? {
+        objectActions: true,
+        deleteEnabled: !readOnly.value,
+        disabled: readOnly.value,
+      }
     : {},
 );
 const objectTemplateProps = computed(() =>
@@ -172,7 +175,7 @@ const objectTemplateProps = computed(() =>
         disabled: readOnly.value,
         qualityCommentEnabled: route.query?.mode === "quality",
       }
-    : {},
+    : { annotationId: state.value.annotationId },
 );
 
 /** 对象质检固定点击目标，不修改当前对象和标注的激活状态。 */

@@ -20,7 +20,7 @@ describe("getScenarioLayout", () => {
   it.each([
     ["health", "qc", "qc"],
     ["health", "qc-history", "qc-history"],
-    ["road", "road-2d", "label"],
+    ["2d", "label-panel", "label"],
   ] as const)(
     "registers %s/%s for platform %s",
     (scenarioType, layoutId, platformType) => {

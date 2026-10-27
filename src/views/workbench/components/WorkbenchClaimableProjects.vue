@@ -49,12 +49,12 @@ function handleTabChange(key: string | number) {
 }
 
 /**
- * 进入该项目的任务页。
- * 路径参数使用项目编码 projectCode，与项目列表「任务」入口一致。
+ * 进入任务管理的项目任务页。
+ * 路径参数使用项目编码 projectCode，不额外请求。
  */
 function handleEnter(projectCode: string) {
   void router.push({
-    name: "project-task-v2",
+    name: "task-management-project-task",
     params: { id: projectCode },
   });
 }
