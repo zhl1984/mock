@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import {
   LinkOutlined,
   SearchOutlined,
   SendOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
-import { getTaskDetailApi } from "@/api/task";
+import { getTaskDetailApi, submitTaskApi } from "@/api/task";
 import type {
   TaskDetailInfo,
   TaskDetailSample,
@@ -24,6 +25,8 @@ const props = defineProps<{ taskId?: string }>();
 const emit = defineEmits<{ loaded: [detail: TaskDetailInfo] }>();
 
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 
 const detail = ref<TaskDetailInfo | null>(null);
 const loading = ref(false);
@@ -184,9 +187,55 @@ function handleOpenSample(sample: TaskDetailSample) {
   openWorkbench(sample);
 }
 
-/** 提交任务待接口接入，先占位提示。 */
-function handleSubmitTask() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+/** 提交中标记：防止重复提交，按钮同步 loading。 */
+const submitting = ref(false);
+
+/** 已完成任务生产已结束，不允许再次提交。 */
+const isSubmitDisabled = computed(() => detail.value?.status === "completed");
+
+/** 提交成功后返回来源项目任务列表；按当前入口路由推导，直达地址也能正确返回。 */
+function backToTaskList() {
+  if (route.name === "project-task-detail-v2") {
+    void router.push({
+      name: "project-task-v2",
+      params: { id: route.params.id },
+    });
+    return;
+  }
+  void router.push({
+    name: "task-management-project-task",
+    params: { id: route.params.id },
+  });
+}
+
+/**
+ * 提交任务：调用真实提交接口。
+ * 业务规则：成功提示「任务提交成功」并返回来源项目任务列表；
+ * 失败提示后端业务消息并停留当前详情页，保留浏览状态便于重试。
+ */
+async function handleSubmitTask() {
+  const current = detail.value;
+  // 提交中或已完成任务不重复提交；任务 ID 异常按提交失败提示处理。
+  if (!current || submitting.value || isSubmitDisabled.value) return;
+  const taskId = Number(current.id);
+  if (!Number.isSafeInteger(taskId)) {
+    message.error(t("taskManagement.taskDetail.feedback.submitFailed"));
+    return;
+  }
+  submitting.value = true;
+  try {
+    await submitTaskApi(taskId);
+    message.success(t("taskManagement.taskDetail.feedback.submitSuccess"));
+    backToTaskList();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("taskManagement.taskDetail.feedback.submitFailed"),
+    );
+  } finally {
+    submitting.value = false;
+  }
 }
 
 /** 标签页切换后回到第一页重新查询。 */
@@ -273,11 +322,17 @@ defineExpose({ refresh: loadDetail });
               <a-button type="link" @click="handleReviewRecords">{{
                 t("taskManagement.taskDetail.actions.reviewRecords")
               }}</a-button>
-              <a-button @click="handleEnterWorkbench">
+              <!-- 进入工作台为该区主操作，按设计稿使用主色按钮。 -->
+              <a-button type="primary" @click="handleEnterWorkbench">
                 <LinkOutlined />
                 {{ t("taskManagement.taskDetail.actions.workbench") }}
               </a-button>
-              <a-button class="tdv-submit-button" @click="handleSubmitTask">
+              <a-button
+                class="tdv-submit-button"
+                :loading="submitting"
+                :disabled="isSubmitDisabled"
+                @click="handleSubmitTask"
+              >
                 <SendOutlined />
                 {{ t("taskManagement.taskDetail.actions.submit") }}
               </a-button>

@@ -1312,6 +1312,7 @@ export default {
       notFound: "页面未找到",
       projectDetail: "项目详情",
       projectTask: "项目任务",
+      taskManagementProjectTask: "项目任务",
       projectSaltRecord: "SALT 自主学习记录",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
@@ -2341,6 +2342,8 @@ export default {
       feedback: {
         actionPending: "该功能待接口接入后开放",
         workbenchFailed: "工作台地址获取失败，请稍后重试。",
+        submitSuccess: "任务提交成功",
+        submitFailed: "任务提交失败",
       },
     },
   },
