@@ -22,10 +22,8 @@ const workbenchSrc = computed(
 </template>
 
 <style scoped>
-/* 独立工作台覆盖视口，不继承主布局间距或额外滚动区域。 */
+/* 随宿主可用区域展示，PRD展开时保留工作台完整宽度及同一标注会话。 */
 .vla-annotation-workbench {
-  position: fixed;
-  inset: 0;
   display: block;
   width: 100%;
   height: 100%;

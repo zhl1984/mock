@@ -158,55 +158,12 @@ button .icon {
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.wordmark {
-  font-size: 0.12rem;
-  font-weight: 750;
-  letter-spacing: 0.01em;
-  border: 1px solid var(--primary-border);
-  background: var(--primary-bg);
-  color: var(--primary);
-  padding: 7px 5px;
-  border-radius: 5px;
-}
-.identity strong {
-  font-size: 0.16rem;
-  display: block;
-  font-weight: 600;
-}
-.project-name {
-  display: block;
-  font-size: 0.11rem;
-  color: var(--muted);
-  margin-top: 3px;
-}
-.task-select {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: transparent;
-  border: 0;
-  border-left: 1px solid var(--border);
-  padding-left: 20px;
-}
-.task-select span {
-  color: var(--muted);
-  font-size: 0.12rem;
-}
-.task-select strong {
+.sample-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.14rem;
   font-weight: 500;
-}
-.sample-label {
-  font-size: 0.11rem;
-  color: var(--muted);
-  padding: 3px 6px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
 }
 .header-right {
   margin-left: auto;
@@ -1898,9 +1855,6 @@ button .icon {
     gap: 12px;
   }
   .timeline-legend {
-    display: none;
-  }
-  .sample-label {
     display: none;
   }
   .topbar .save-status {

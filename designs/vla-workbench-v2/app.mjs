@@ -679,12 +679,6 @@ document.addEventListener("click", (event) => {
     case "alignment":
       showAlignment();
       break;
-    case "task":
-      openDrawer(
-        "当前任务与样本",
-        `<div class="drawer-note">当前项目：城市路口驾驶语义标注<br>模板：驾驶场景标签模板<br>任务范围：语言监督与片段关联</div><h3>当前示例</h3><button class="task-card active" data-action="close-drawer"><div><strong>EP-001 · 路口通行观察</strong><small>6 路环视布局 · 4 路可用图像 · 16 组观察帧 · 示例时间 8 秒</small></div>${badge("标注中", "blue")}</button><p>此轮围绕一条完整样本设计操作，避免在没有对应素材时展示无法工作的样本入口。</p>`,
-      );
-      break;
     case "close-drawer":
       closeDrawer();
       break;

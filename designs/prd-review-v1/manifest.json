@@ -447,6 +447,16 @@
       "file": "documents/project-embodied-workbench.md",
       "module": "项目管理",
       "requirementsPath": "src/views/embodied-annotation-workbench/requirements.md"
+    },
+    {
+      "id": "project-vla-workbench",
+      "name": "驾驶 VLA · 数据标注工作台",
+      "path": "/uitool/vla-annotation",
+      "aliases": [],
+      "parent": "project-annotation",
+      "file": "documents/project-vla-workbench.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/vla-annotation-workbench/requirements.md"
     }
   ],
   "revisions": {
