@@ -28,7 +28,7 @@
 
 config.ts 只定义 recordEvent、recordHeartbeat 两个独立接口及各自协议，不读取 eventType 或判断调用方；Tracking 维护类型到 Service 方法的路由。默认 heartbeat 对应 recordHeartbeat，其余类型使用 recordEvent，映射在 Tracking 内固定维护，不允许动态传入。Tracking 无构造参数，直接导入 HTTP Service，并在内部组合 Beacon 优先策略。SDK 构建将该 HTTP 模块精确替换为 SDK 实现，避免带入平台依赖。beacon.ts、http.ts、sdk.ts 分别只导出对应传输的接口实现，不做通道选择。src/utils/tracking/service.ts 提供 preferBeacon(beacon, fallback)，两个服务由调用方注入，工具层不依赖具体 API。平台 API index.ts 只转导出 HTTP；独立 SDK 发布入口使用工具层装配 Beacon 优先服务。支持 sendBeacon 就只使用 Beacon，拒收或异常不切换；仅 API 不存在时使用 fallback。认证沿用 Cookie，跨域接收端需支持 CORS 和 Cookie 策略。
 
-默认映射将 heartbeat 交给计时接口，其他类型交给通用接口；通用接口仅 console.log，通用接口尚未设计。心跳从活动 properties 读取 taskId、itemId（正安全整数），请求 /api/task-items/{taskID}/items/{itemId}/heartbeat，JSON body 为 { action }。start 映射 ENTER、heartbeat 映射 TICK、end 映射 LEAVE，不向 body 附加其他字段。目标参数在活动开始时快照，同一个 Service 可以处理不同目标，不自动接入业务页面。
+默认映射将 heartbeat 交给计时接口，其他类型交给通用接口；通用接口仅 console.log，通用接口尚未设计。心跳从活动 properties 读取 taskId、itemId（正安全整数），请求 /dashboard/work-session/heartbeat，JSON body 为 { taskId, itemId, clientId, requestSeq, action }。start 映射 ENTER、heartbeat 映射 TICK、end 映射 LEAVE，clientId 直接使用 generateId() 生成，每个 ENTER 到 LEAVE 段保持一致，暂停恢复后生成新值；requestSeq 在 ENTER 时为 0，TICK、LEAVE 依次递增。目标参数在活动开始时快照，同一个 Service 可以处理不同目标，不自动接入业务页面。
 平台降级请求使用 skipError、redirectOnNotFound:false、autoCancel:false 和本请求 validateStatus，以避免埋点 HTTP 状态触发全局登录/错误/404 行为。忽略响应体，不将其当成已确认写入。网络错误输出到控制台。SDK 不引入平台 UI、Router、Store。
 
 ## 验收标准
