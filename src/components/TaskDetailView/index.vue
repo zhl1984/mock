@@ -10,7 +10,12 @@ import {
   SendOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
-import { getTaskDetailApi, submitTaskApi } from "@/api/task";
+import {
+  approveTaskApi,
+  getTaskDetailApi,
+  rejectTaskApi,
+  submitTaskApi,
+} from "@/api/task";
 import type {
   TaskDetailInfo,
   TaskDetailSample,
@@ -202,6 +207,23 @@ function handleOpenSample(sample: TaskDetailSample) {
 /** 提交中标记：防止重复提交，按钮同步 loading。 */
 const submitting = ref(false);
 
+/** 审核操作进行中标记：驳回/通过互斥，防止重复提交。 */
+const reviewing = ref(false);
+/** 当前进行中的审核操作：控制对应按钮独立 loading。 */
+const reviewingAction = ref<"reject" | "approve" | null>(null);
+
+/** 审核成功/失败的提示文案键：按操作类型区分。 */
+const REVIEW_FEEDBACK_KEYS = {
+  reject: {
+    success: "taskManagement.taskDetail.feedback.reviewRejectSuccess",
+    failed: "taskManagement.taskDetail.feedback.reviewRejectFailed",
+  },
+  approve: {
+    success: "taskManagement.taskDetail.feedback.reviewApproveSuccess",
+    failed: "taskManagement.taskDetail.feedback.reviewApproveFailed",
+  },
+} as const;
+
 /** 已完成任务生产已结束，不允许再次提交。 */
 const isSubmitDisabled = computed(() => detail.value?.status === "completed");
 
@@ -251,16 +273,49 @@ async function handleSubmitTask() {
 }
 
 /**
- * 审核驳回与审核通过：功能待接口接入，先占位提示。
- * 接口就绪后在此接入真实审核逻辑（驳回/通过均需二次确认与结果刷新）。
+ * 审核驳回与审核通过：调用真实审核接口。
+ * 业务规则：成功提示并返回来源项目任务列表（与提交一致）；
+ * 失败提示后端业务消息并停留当前详情页，保留浏览状态便于重试。
  */
-function handleReviewReject() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+async function handleReviewTask(action: "reject" | "approve") {
+  const current = detail.value;
+  // 审核中不重复提交；任务 ID 异常按审核失败提示处理。
+  if (!current || reviewing.value) return;
+  const taskId = Number(current.id);
+  if (!Number.isSafeInteger(taskId)) {
+    message.error(t(REVIEW_FEEDBACK_KEYS[action].failed));
+    return;
+  }
+  reviewing.value = true;
+  reviewingAction.value = action;
+  try {
+    if (action === "reject") {
+      await rejectTaskApi(taskId);
+    } else {
+      await approveTaskApi(taskId);
+    }
+    message.success(t(REVIEW_FEEDBACK_KEYS[action].success));
+    backToTaskList();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t(REVIEW_FEEDBACK_KEYS[action].failed),
+    );
+  } finally {
+    reviewing.value = false;
+    reviewingAction.value = null;
+  }
 }
 
-/** 审核通过与审核驳回同为占位，接口就绪后替换为真实审核逻辑。 */
+/** 审核驳回：点击后走统一审核处理，对应按钮独立 loading。 */
+function handleReviewReject() {
+  void handleReviewTask("reject");
+}
+
+/** 审核通过：点击后走统一审核处理，对应按钮独立 loading。 */
 function handleReviewApprove() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+  void handleReviewTask("approve");
 }
 
 /** 标签页切换后回到第一页重新查询。 */
@@ -352,6 +407,8 @@ defineExpose({ refresh: loadDetail });
                 v-if="detail.type === 'review'"
                 danger
                 type="primary"
+                :loading="reviewingAction === 'reject'"
+                :disabled="reviewing"
                 @click="handleReviewReject"
               >
                 <CloseCircleOutlined />
@@ -360,6 +417,8 @@ defineExpose({ refresh: loadDetail });
               <a-button
                 v-if="detail.type === 'review'"
                 class="tdv-approve-button"
+                :loading="reviewingAction === 'approve'"
+                :disabled="reviewing"
                 @click="handleReviewApprove"
               >
                 <CheckCircleOutlined />
