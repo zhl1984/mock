@@ -12,7 +12,6 @@ export const twoDLayouts: ScenarioLayoutCollection = {
     component: TwoDPropertyPanel,
     messageEvents: {
       "property-ready": { type: "PROPERTY_PANEL_READY", target: "label" },
-      "property-resize": { type: "PROPERTY_PANEL_RESIZE", target: "scenario" },
       "property-change": { type: "PROPERTY_VALUES_CHANGE", target: "label" },
       "property-clear": { type: "PROPERTY_PANEL_CLEAR", target: "label" },
       close: { type: "PROPERTY_PANEL_CLOSE", target: "scenario" },

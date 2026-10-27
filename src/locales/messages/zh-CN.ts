@@ -78,6 +78,7 @@ export default {
   },
   scenarioPropertyForm: {
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
+    noConfiguredAttributes: "当前标签未配置对象属性",
     validation: {
       required: "该字段不能为空",
       type: "字段值格式不正确",
