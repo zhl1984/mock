@@ -2269,6 +2269,8 @@ export default {
       status: {
         pending: "待开始",
         inProgress: "进行中",
+        // 审核任务详情头部进行中展示「审核中」。
+        reviewing: "审核中",
         completed: "已完成",
       },
       table: {
@@ -2318,6 +2320,8 @@ export default {
         reviewRecords: "审核记录",
         workbench: "进入工作台",
         submit: "提交",
+        reviewReject: "审核驳回",
+        reviewApprove: "审核通过",
       },
       samples: {
         title: "样本列表",

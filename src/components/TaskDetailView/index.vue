@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   LinkOutlined,
   SearchOutlined,
   SendOutlined,
@@ -52,6 +54,15 @@ const statusTagClasses: Record<TaskWorkStatus, string> = {
   completed: "dm-tag-3",
 };
 
+/** 详情头部状态文案：审核任务进行中展示「审核中」，其余与任务列表一致。 */
+const statusLabel = computed(() => {
+  const current = detail.value;
+  if (current?.type === "review" && current.status === "inProgress") {
+    return t("taskManagement.projectTask.status.reviewing");
+  }
+  return t(`taskManagement.projectTask.status.${current?.status ?? "pending"}`);
+});
+
 /** 样本标签页键：全部、AI 标注来源与各样本状态。 */
 type SampleTabKey = TaskDetailSampleStatus | "all" | "ai";
 
@@ -61,7 +72,12 @@ const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
     { key: "all", labelKey: "taskManagement.taskDetail.samples.tabs.all" },
   ];
   if (detail.value?.type === "review") {
+    // 审核任务按设计稿顺序：全部、已审核、未审核、返修审核。
     tabs.push(
+      {
+        key: "reviewed",
+        labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
+      },
       {
         key: "unreviewed",
         labelKey: "taskManagement.taskDetail.samples.tabs.unreviewed",
@@ -69,10 +85,6 @@ const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
       {
         key: "reworkReview",
         labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
-      },
-      {
-        key: "reviewed",
-        labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
       },
     );
     return tabs;
@@ -238,6 +250,19 @@ async function handleSubmitTask() {
   }
 }
 
+/**
+ * 审核驳回与审核通过：功能待接口接入，先占位提示。
+ * 接口就绪后在此接入真实审核逻辑（驳回/通过均需二次确认与结果刷新）。
+ */
+function handleReviewReject() {
+  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+}
+
+/** 审核通过与审核驳回同为占位，接口就绪后替换为真实审核逻辑。 */
+function handleReviewApprove() {
+  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+}
+
 /** 标签页切换后回到第一页重新查询。 */
 function handleTabChange() {
   samplePage.value = 1;
@@ -313,7 +338,7 @@ defineExpose({ refresh: loadDetail });
             <div class="tdv-head">
               <h1 class="tdv-name font-xxl">{{ detail.name }}</h1>
               <a-tag :class="statusTagClasses[detail.status]">{{
-                t(`taskManagement.projectTask.status.${detail.status}`)
+                statusLabel
               }}</a-tag>
             </div>
           </template>
@@ -322,12 +347,35 @@ defineExpose({ refresh: loadDetail });
               <a-button type="link" @click="handleReviewRecords">{{
                 t("taskManagement.taskDetail.actions.reviewRecords")
               }}</a-button>
+              <!-- 审核任务操作区：审核驳回/审核通过（功能待接口接入）。 -->
+              <a-button
+                v-if="detail.type === 'review'"
+                danger
+                type="primary"
+                @click="handleReviewReject"
+              >
+                <CloseCircleOutlined />
+                {{ t("taskManagement.taskDetail.actions.reviewReject") }}
+              </a-button>
+              <a-button
+                v-if="detail.type === 'review'"
+                class="tdv-approve-button"
+                @click="handleReviewApprove"
+              >
+                <CheckCircleOutlined />
+                {{ t("taskManagement.taskDetail.actions.reviewApprove") }}
+              </a-button>
               <!-- 进入工作台为该区主操作，按设计稿使用主色按钮。 -->
-              <a-button type="primary" @click="handleEnterWorkbench">
+              <a-button
+                v-if="detail.type !== 'review'"
+                type="primary"
+                @click="handleEnterWorkbench"
+              >
                 <LinkOutlined />
                 {{ t("taskManagement.taskDetail.actions.workbench") }}
               </a-button>
               <a-button
+                v-if="detail.type !== 'review'"
                 class="tdv-submit-button"
                 :loading="submitting"
                 :disabled="isSubmitDisabled"
@@ -432,6 +480,7 @@ defineExpose({ refresh: loadDetail });
                 v-for="sample in samples"
                 :key="sample.id"
                 :sample="sample"
+                :task-type="detail.type"
                 @open="handleOpenSample"
               />
             </div>
@@ -502,8 +551,9 @@ defineExpose({ refresh: loadDetail });
   gap: 12px;
   align-items: center;
 }
-// 提交按钮沿用设计稿绿色实心样式，与旧版任务详情页保持一致。
-.tdv-submit-button {
+// 提交与审核通过与设计稿一致使用绿色实心样式；审核驳回用 danger 主色按钮。
+.tdv-submit-button,
+.tdv-approve-button {
   background: #3fd98e;
   border-color: #3fd98e;
   color: #fff;

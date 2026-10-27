@@ -2,9 +2,17 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { PictureOutlined } from "@ant-design/icons-vue";
-import type { TaskDetailSample } from "@/api/task";
+import type {
+  TaskDetailInfo,
+  TaskDetailSample,
+  TaskDetailSampleStatus,
+} from "@/api/task";
 
-const props = defineProps<{ sample: TaskDetailSample }>();
+const props = defineProps<{
+  sample: TaskDetailSample;
+  /** 任务类型：标注任务展示人工/AI 数量标签，审核任务展示审核状态与问题数标签。 */
+  taskType: TaskDetailInfo["type"];
+}>();
 
 const emit = defineEmits<{
   /** 点击卡片进入该样本对应的工作台。 */
@@ -22,6 +30,29 @@ function handleOpen() {
 const showManualTag = computed(() => props.sample.manualCount > 0);
 const showAiTag = computed(() => props.sample.aiCount > 0);
 const showIssueTag = computed(() => props.sample.issueCount > 0);
+
+/** 审核样本状态标签映射：文案复用标签页键，颜色按已审核绿/未审核灰/返修审核蓝区分。 */
+const REVIEW_SAMPLE_TAGS: Partial<
+  Record<TaskDetailSampleStatus, { color: string; labelKey: string }>
+> = {
+  reviewed: {
+    color: "success",
+    labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
+  },
+  unreviewed: {
+    color: "default",
+    labelKey: "taskManagement.taskDetail.samples.tabs.unreviewed",
+  },
+  reworkReview: {
+    color: "processing",
+    labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
+  },
+};
+
+/** 审核样本当前状态标签；未匹配状态不展示（依赖 API 层枚举校验兜底）。 */
+const reviewStatusTag = computed(
+  () => REVIEW_SAMPLE_TAGS[props.sample.status] ?? null,
+);
 
 // 缩略图加载失败后回退占位图；样本切换或地址变化时允许重新加载。
 const imageFailed = ref(false);
@@ -54,18 +85,31 @@ function handleImageError() {
     <div class="tsc-body">
       <h3 class="tsc-name">{{ sample.name }}</h3>
       <div class="tsc-tags">
-        <a-tag v-if="showManualTag" color="success">
-          {{ t("taskManagement.taskDetail.samples.tagManual") }}
-          {{ sample.manualCount }}
-        </a-tag>
-        <a-tag v-if="showAiTag" color="processing">
-          {{ t("taskManagement.taskDetail.samples.tagAi") }}
-          {{ sample.aiCount }}
-        </a-tag>
-        <a-tag v-if="showIssueTag" color="error">
-          {{ t("taskManagement.taskDetail.samples.tagIssue") }}
-          {{ sample.issueCount }}
-        </a-tag>
+        <!-- 审核任务：审核状态标签 + 问题数标签（数量为 0 不展示）。 -->
+        <template v-if="taskType === 'review'">
+          <a-tag v-if="reviewStatusTag" :color="reviewStatusTag.color">{{
+            t(reviewStatusTag.labelKey)
+          }}</a-tag>
+          <a-tag v-if="showIssueTag" color="error">
+            {{ t("taskManagement.taskDetail.samples.tagIssue") }}
+            {{ sample.issueCount }}
+          </a-tag>
+        </template>
+        <!-- 标注任务：人工/AI/问题数量标签，数量为 0 不展示。 -->
+        <template v-else>
+          <a-tag v-if="showManualTag" color="success">
+            {{ t("taskManagement.taskDetail.samples.tagManual") }}
+            {{ sample.manualCount }}
+          </a-tag>
+          <a-tag v-if="showAiTag" color="processing">
+            {{ t("taskManagement.taskDetail.samples.tagAi") }}
+            {{ sample.aiCount }}
+          </a-tag>
+          <a-tag v-if="showIssueTag" color="error">
+            {{ t("taskManagement.taskDetail.samples.tagIssue") }}
+            {{ sample.issueCount }}
+          </a-tag>
+        </template>
       </div>
     </div>
   </article>
