@@ -4,7 +4,7 @@
     aria-labelledby="road-result-source-title"
     open
   >
-    <summary id="road-result-source-title" class="rrs-title font-sm">
+    <summary id="road-result-source-title" class="rrs-title font-base">
       {{ $t("scenarioRoad.resultSource") }}
     </summary>
     <a-select

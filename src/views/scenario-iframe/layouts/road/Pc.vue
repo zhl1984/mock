@@ -93,6 +93,7 @@
           :items="labels"
           :active="state.labelId"
           object-actions
+          delete-enabled
           :disabled="disabled"
           v-on="labelEvents"
         >
@@ -100,6 +101,8 @@
             <ScenarioObjectForm
               v-bind="getObjectProps(label.id)"
               visibility-enabled
+              rename-enabled
+              delete-enabled
               :disabled="disabled"
               v-on="objectEvents"
             />
@@ -146,9 +149,12 @@ import RoadPropertyPanel from "./PropertyPanel.vue";
 import ResultSourcePanel from "./ResultSourcePanel.vue";
 import type {
   ScenarioLabelPanelLabel,
-  ScenarioLabelPanelObject,
   ScenarioLayoutMessageProps,
 } from "../../type";
+import type {
+  ScenarioObjectFormItem,
+  ScenarioTemplateItemId,
+} from "../../templates/types";
 import type { RoadAction, RoadIntent } from "./types";
 import { useRoadPanel } from "./useRoadPanel";
 
@@ -247,7 +253,7 @@ const labels = computed(
 );
 
 /** 获取标签下的对象展示数据，不把 schema 或几何传给对象模板。 */
-function getObjectProps(labelId: number) {
+function getObjectProps(labelId: ScenarioTemplateItemId) {
   return {
     items:
       state.value?.objects.filter((object) => object.labelKey === labelId) ??
@@ -303,7 +309,6 @@ const labelEvents = computed(() => {
 });
 const objectEvents = computed(() => {
   const send = sendAction.value;
-  const objects = state.value?.objects ?? [];
   return {
     "active-change": (objectId: string | number | null) =>
       send({ type: "select-object", objectId }),
@@ -319,20 +324,15 @@ const objectEvents = computed(() => {
       objectId: string | number;
       annotationId: string | number;
     }) => send({ type: "delete-annotation", ...value }),
-    delete: (object: ScenarioLabelPanelObject) =>
+    delete: (object: ScenarioObjectFormItem) =>
       send({ type: "delete-object", objectId: object.id }),
-    // 公共模板删除也发 list-change；这里只处理改名，避免重复执行删除。
-    "list-change": (items: ScenarioLabelPanelObject[]) => {
-      const renamed = items.find((item) =>
-        objects.some((old) => old.id === item.id && old.label !== item.label),
-      );
-      if (renamed)
-        send({
-          type: "rename-object",
-          objectId: renamed.id,
-          name: renamed.label,
-        });
-    },
+    // 公共模板只回传单对象名称补丁，业务状态仍由宿主命令确认。
+    rename: (value: { objectId: string | number; label: string }) =>
+      send({
+        type: "rename-object",
+        objectId: value.objectId,
+        name: value.label,
+      }),
   };
 });
 const propertyChange = computed(() => {

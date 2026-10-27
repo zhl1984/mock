@@ -6,6 +6,7 @@ import {
   getModelLabelListApi,
   updateModelConfigApi,
 } from "@/api/model-config";
+import { mapModelRecord } from "@/views/model-config/record";
 
 const { httpMock } = vi.hoisted(() => ({
   httpMock: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
@@ -41,6 +42,27 @@ describe("model config API adapter", () => {
         sortField: "createdAt",
       },
     });
+  });
+
+  it("maps a page record without the legacy labels field", () => {
+    const record = mapModelRecord({
+      accuracy: null,
+      apiEndpoint: "https://model.example.com/vehicle",
+      apiProtocol: "HTTP_JSON",
+      createdAt: "2026-10-27T08:00:00Z",
+      createdBy: 1,
+      latestVersionId: 1,
+      modelDesc: null,
+      modelId: 12,
+      modelName: "车辆模型",
+      selfIterationEnabled: false,
+      status: "ENABLED",
+      updatedAt: "2026-10-27T08:00:00Z",
+      updatedBy: 1,
+      versionNo: "V1",
+    });
+
+    expect(record.labels).toEqual([]);
   });
 
   it("forwards the self-iteration enabled filter", async () => {

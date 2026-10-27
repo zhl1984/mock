@@ -18,57 +18,53 @@ import type {
 } from "@/components/Table/types";
 import { formatThousands } from "@/utils/format";
 import {
-  getProjectListApi,
-  getProjectStatisticsApi,
-  type ProjectListItem,
-  type ProjectStatus,
-  type ProjectStatistics,
-} from "@/api/project";
+  getParticipatingProjectStatisticsApi,
+  getParticipatingProjectsApi,
+  type ParticipatingProjectItem,
+  type ParticipatingProjectStatistics,
+} from "@/api/task";
+import type { ProjectStatus } from "@/api/project";
 
 const { t } = useI18n();
 const router = useRouter();
 
 const loading = ref(false);
 const keyword = ref("");
-const tableData = ref<ProjectListItem[]>([]);
+const tableData = ref<ParticipatingProjectItem[]>([]);
 const selectedStatus = ref<ProjectStatus>();
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const stats = ref<ProjectStatistics>({
-  TOTAL: 0,
-  PROCESSING: 0,
-  RUNNING: 0,
-  COMPLETED: 0,
-  FAILED: 0,
+const stats = ref<ParticipatingProjectStatistics>({
+  totalCount: 0,
+  runningCount: 0,
+  completedCount: 0,
+  abnormalCount: 0,
 });
 
-/**
- * 统计卡片文案、图标与数值；口径与产品确认一致：
- * 全部=项目总数，进行中仅统计 RUNNING（待启动/处理中不设卡）。
- */
+/** 统计卡片文案、图标与数值；四个口径由任务管理专用统计接口直接给出。 */
 const statisticItems = computed(() => [
   {
     key: "all",
     label: t("taskManagement.statistics.all"),
-    value: stats.value.TOTAL,
+    value: stats.value.totalCount,
     icon: FileTextFilled,
   },
   {
     key: "inProgress",
     label: t("taskManagement.status.inProgress"),
-    value: stats.value.RUNNING,
+    value: stats.value.runningCount,
     icon: SyncOutlined,
   },
   {
     key: "completed",
     label: t("taskManagement.status.completed"),
-    value: stats.value.COMPLETED,
+    value: stats.value.completedCount,
     icon: CheckCircleFilled,
   },
   {
     key: "exception",
     label: t("taskManagement.status.exception"),
-    value: stats.value.FAILED,
+    value: stats.value.abnormalCount,
     icon: ExclamationCircleFilled,
   },
 ]);
@@ -108,7 +104,7 @@ const statusFilterOptions = computed<DmFilterOption[]>(() =>
 );
 
 /** 列配置使用服务端筛选、排序与分页，查询参数结构与项目管理列表一致。 */
-const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
+const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
   {
     title: t("taskManagement.table.projectName"),
     dataIndex: "projectName",
@@ -119,15 +115,17 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
   },
   {
     title: t("taskManagement.table.type"),
+    // 类型统一取分类名称 projectTypeCategory（与项目管理一致）；缺失展示占位符。
     dataIndex: "projectTypeCategory",
     key: "projectTypeCategory",
     width: 130,
+    customRender: ({ record }) => record.projectTypeCategory ?? "--",
   },
   {
     title: t("taskManagement.table.status"),
     dataIndex: "projectStatus",
     key: "projectStatus",
-    width: 130,
+    width: 100,
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -138,9 +136,11 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("taskManagement.table.sampleCount"),
     dataIndex: "dataCount",
     key: "dataCount",
-    width: 130,
-    align: "right",
-    customRender: ({ record }) => formatThousands(record.dataCount, 0),
+    width: 100,
+    align: "center",
+    // 项目未统计时后端返回 null，展示占位符避免渲染成 0。
+    customRender: ({ record }) =>
+      record.dataCount == null ? "--" : formatThousands(record.dataCount, 0),
   },
   {
     title: t("taskManagement.table.description"),
@@ -155,6 +155,8 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     key: "deadline",
     sorter: true,
     width: 150,
+    // 截止时间未配置时后端返回 null，展示占位符保持列对齐。
+    customRender: ({ record }) => record.deadline ?? "--",
   },
   {
     title: t("taskManagement.table.actions"),
@@ -171,14 +173,14 @@ function getStatusPresentation(status: ProjectStatus) {
 }
 
 /** 已完成项目无需继续处理，待启动项目尚不可进入。 */
-function isProjectEntryDisabled(project: ProjectListItem): boolean {
+function isProjectEntryDisabled(project: ParticipatingProjectItem): boolean {
   return (
     project.projectStatus === "COMPLETED" || project.projectStatus === "PENDING"
   );
 }
 
 /** 可进入项目按项目编码打开对应任务页；禁用状态同时在处理入口保护。 */
-function handleEnterProject(project: ProjectListItem) {
+function handleEnterProject(project: ParticipatingProjectItem) {
   // 防止非按钮调用绕过禁用状态触发提示或导航。
   if (isProjectEntryDisabled(project)) return;
   void router.push({
@@ -187,11 +189,12 @@ function handleEnterProject(project: ProjectListItem) {
   });
 }
 
-/** 按当前搜索、状态筛选与分页条件加载项目列表（服务端查询）。 */
+/** 按当前搜索、状态筛选与分页条件加载参与项目列表（服务端查询）。 */
 async function loadProjectList() {
   loading.value = true;
   try {
-    const list = await getProjectListApi({
+    // 任务管理专用参与项目列表接口，参数结构与项目管理列表保持一致。
+    const list = await getParticipatingProjectsApi({
       keyword: keyword.value || undefined,
       ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
       ...(deadlineSortOrder.value
@@ -219,10 +222,11 @@ async function loadProjectList() {
   }
 }
 
-/** 页面初始化时加载一次项目统计信息；失败仅提示，不阻断列表。 */
+/** 页面初始化时加载一次参与项目统计信息；失败仅提示，不阻断列表。 */
 async function loadProjectStatistics() {
   try {
-    stats.value = await getProjectStatisticsApi();
+    // 任务管理专用统计接口，口径与四张卡片一一对应。
+    stats.value = await getParticipatingProjectStatisticsApi();
   } catch (error) {
     message.error(
       error instanceof Error

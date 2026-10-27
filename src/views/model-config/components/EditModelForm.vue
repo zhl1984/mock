@@ -135,11 +135,12 @@ defineExpose({ submit });
         "
         class="secondary-form-field--double"
       >
-        <div
-          class="emf-designer"
-          :class="{ 'emf-designer--readonly': props.readonly }"
-        >
-          <DmProjectTypeSelector v-model="form.designerIds" multiple />
+        <div class="emf-designer">
+          <DmProjectTypeSelector
+            v-model="form.designerIds"
+            multiple
+            :disabled="props.readonly"
+          />
         </div>
       </a-form-item>
       <a-form-item
@@ -166,9 +167,5 @@ defineExpose({ submit });
 .edit-model-form,
 .emf-form {
   width: 100%;
-}
-
-.emf-designer--readonly {
-  pointer-events: none;
 }
 </style>
