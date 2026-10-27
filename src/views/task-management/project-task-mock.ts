@@ -1,5 +1,6 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getProjectDesignRows } from "@/api/project-design";
+import { taskManagementProjectSeeds } from "@/api/task-management-projects";
 import { i18n } from "@/locales";
 
 export type ProjectTaskType = "annotation" | "review";
@@ -144,11 +145,19 @@ export async function getProjectTaskMockRows(
     isTaskRows,
   );
   const rows = cloneRows(saved ?? defaultRows);
-  const project = (await getProjectDesignRows()).find(
-    (item) => item.projectCode === projectCode,
-  );
+  // 两个入口使用独立项目编号，均从对应列表的同一份项目数据匹配名称。
+  const project =
+    (await getProjectDesignRows()).find(
+      (item) => item.projectCode === projectCode,
+    ) ??
+    taskManagementProjectSeeds.find((item) => item.projectCode === projectCode);
   // 医学影像沿用医疗样例；未知项目不猜名称，其余内置项目与新建项目共用命名。
-  if (!project || projectCode === "PJ202609230001") return rows;
+  if (
+    !project ||
+    projectCode === "PJ202609230001" ||
+    projectCode === "PJ202609220001"
+  )
+    return rows;
   const embodied = project.projectName === "测试具身智能";
   const renamed = rows.map((row) => {
     const index = defaultRows.findIndex((item) => item.id === row.id);
