@@ -173,9 +173,11 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
   },
   {
     title: t("projectManagement.table.type"),
-    dataIndex: "dataType",
-    key: "dataType",
+    // 类型统一取分类名称 projectTypeCategory（与任务管理一致）；缺失展示占位符。
+    dataIndex: "projectTypeCategory",
+    key: "projectTypeCategory",
     width: 120,
+    customRender: ({ record }) => record.projectTypeCategory ?? "--",
     // fixed: "left",
   },
   {

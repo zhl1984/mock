@@ -17,8 +17,8 @@ export interface ProjectListItem {
   deadline: string;
   dataCount: number;
   batchSize: number;
-  /** 项目类型分类名称（如「图像」）；列表接口随行返回，供类型列直接展示。 */
-  projectTypeCategory: string;
+  /** 项目类型分类名称；两个列表口径统一，后端可空，为空时页面展示占位符。 */
+  projectTypeCategory: string | null;
   projectStatus: ProjectStatus;
   iterationEnabled: boolean;
 }
