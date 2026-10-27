@@ -1,5 +1,9 @@
 import { getAnnotationTaskOhifStudyInstanceUidApi } from "@/api/annotation-task";
-import { SCENARIO_URL_MAPPING, type SCENARIO_TYPE } from "@/constants/scenario";
+import {
+  SCENARIO_URL_MAPPING,
+  ScenarioDesignerCode,
+  type SCENARIO_TYPE,
+} from "@/constants/scenario";
 import { i18n } from "@/locales";
 import { message } from "ant-design-vue";
 import { generateId } from "@/utils/id";
@@ -82,7 +86,7 @@ function resolveWorkbenchMode(
 
 /**
  * 按场景生成工作台地址并打开新窗口。
- * 仅 CT 场景需先按 itemId 查询 studyInstanceUID，查询失败时不打开窗口。
+ * 2D 场景使用配置入口；CT 场景需先查询 studyInstanceUID。
  */
 export async function goToScenarioWorkbench(
   designerCode: SCENARIO_TYPE,
@@ -109,14 +113,20 @@ export async function goToScenarioWorkbench(
   const mode = resolveWorkbenchMode(params.taskType, params.status);
   if (mode) url.searchParams.set("mode", mode);
 
-  if (designerCode === "3D_DY") {
+  if (designerCode === ScenarioDesignerCode.PointCloud3D) {
     url.searchParams.set("clipId", itemId);
     window.open(url.toString(), "_blank", "noopener,noreferrer");
     return;
   }
 
   url.searchParams.set("itemId", itemId);
-  if (designerCode === "CT_DESIGNER") {
+  // 2D 工作台沿用上方任务类型和模式判断，再携带样本 ID 打开配置入口。
+  if (designerCode === ScenarioDesignerCode.Image2D) {
+    window.open(url.toString(), "_blank", "noopener,noreferrer");
+    return;
+  }
+
+  if (designerCode === ScenarioDesignerCode.Medical) {
     try {
       const studyInstanceUID =
         await getAnnotationTaskOhifStudyInstanceUidApi(itemId);

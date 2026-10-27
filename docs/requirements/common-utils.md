@@ -10,12 +10,14 @@
 - 查询串的 `taskType` 直接写入入参取值（`annotation` 或 `review`）。`review` 把 `taskId` 写入 `qualityTaskId`，`annotation` 写入 `taskId`，两者不同时出现。
 - `review` 的 `inProgress` 写入 `mode=qc`，`pending` 与 `completed` 写入 `mode=readonly`。`annotation` 的 `inProgress` 不写 `mode`，`pending` 与 `completed` 写入 `mode=readonly`。未传 `status` 时不写 `mode`。
 - `3D_DY` 额外使用 `clipId`（由 `itemId` 映射）。其他工作台使用 `itemId`。
+- `IMAGE_2D_DESIGNER` 使用 `VITE_IMAGE_TOOL_URL` 配置的入口，并在通用任务类型与模式处理后写入 `itemId`；不得请求医学影像元数据。
 - 仅 `CT_DESIGNER` 通过 `GET /annotation-tasks/ohif/{itemId}` 查询 `studyInstanceUID` 后写入 `StudyInstanceUIDs`；查询失败时提示并终止跳转。
 - 未配置地址时提示并终止跳转。
 
 ## 验收标准
 
 - 地址参数按工作台协议生成并进行 URL 编码。
+- 2D 工作台携带正确编码的 `taskId`、`itemId`、`taskType` 及适用的 `mode`。
 - 跳转使用新窗口及 `noopener,noreferrer`。
 
 # 活动 ID 生成补充
