@@ -2,15 +2,19 @@
   <a-collapse
     v-model:active-key="activeKeys"
     class="scenario-label-form"
-    accordion
+    :accordion="!multiple"
     @change="handleCollapseChange"
   >
     <a-collapse-panel v-for="item in items" :key="item.id">
       <template #header>
-        <span class="slf-name" :title="item.label">{{ item.label }}</span>
-        <span v-if="item.objectCount !== undefined" class="slf-count">
-          {{ $t("scenarioTemplates.objectCount", { count: item.objectCount }) }}
-        </span>
+        <slot name="header" :item="item">
+          <span class="slf-name" :title="item.label">{{ item.label }}</span>
+          <span v-if="item.objectCount !== undefined" class="slf-count">
+            {{
+              $t("scenarioTemplates.objectCount", { count: item.objectCount })
+            }}
+          </span>
+        </slot>
       </template>
       <template v-if="objectActions" #extra>
         <!-- 标签动作不展开/折叠面板，业务集合由外层 layout 统一维护。 -->
@@ -26,29 +30,6 @@
             <EyeInvisibleOutlined v-if="item.visible === false" />
             <EyeOutlined v-else />
           </a-button>
-          <a-popconfirm
-            :title="$t('scenarioTemplates.deleteLabelObjectsTitle')"
-            :description="
-              $t('scenarioTemplates.deleteLabelObjectsConfirm', {
-                name: item.label,
-              })
-            "
-            :ok-text="$t('scenarioTemplates.confirmDelete')"
-            :cancel-text="$t('scenarioTemplates.cancel')"
-            :ok-button-props="{ danger: true }"
-            :disabled="disabled || !item.objectCount"
-            @confirm="handleObjectsDelete(item)"
-          >
-            <a-button
-              type="text"
-              size="small"
-              danger
-              :disabled="disabled || !item.objectCount"
-              :title="$t('scenarioTemplates.deleteLabelObjectsTitle')"
-              :aria-label="$t('scenarioTemplates.deleteLabelObjectsTitle')"
-              ><DeleteOutlined
-            /></a-button>
-          </a-popconfirm>
         </span>
       </template>
       <slot :label="item" />
@@ -58,65 +39,94 @@
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import {
-  DeleteOutlined,
-  EyeInvisibleOutlined,
-  EyeOutlined,
-} from "@ant-design/icons-vue";
+import { EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons-vue";
 
-import type { ScenarioLabelPanelLabel } from "../type";
+import type { ScenarioLabelFormItem, ScenarioTemplateItemId } from "./types";
 
 const props = withDefaults(
   defineProps<{
     /** 仅接收标签展示模型；数量与可见性由 layout 聚合。 */
-    items?: ScenarioLabelPanelLabel[];
+    items?: ScenarioLabelFormItem[];
     /** 父级选择与本地展开分离，折叠不会取消业务选择。 */
-    active?: number | null;
+    active?: ScenarioTemplateItemId | null;
     /** 工作台已接通对象批量操作时显式开启，默认保持简单标签列表。 */
     objectActions?: boolean;
-    /** 禁止删除业务对象，允许只读查看时临时改变显隐。 */
+    /** 多开模式允许各标签独立展开，首次只展开当前标签。 */
+    multiple?: boolean;
+    /** 保留只读调用契约；当前模板仅提供查看、选择与临时显隐。 */
     disabled?: boolean;
   }>(),
-  { items: () => [], active: null, objectActions: false, disabled: false },
+  {
+    items: () => [],
+    active: null,
+    objectActions: false,
+    multiple: false,
+    disabled: false,
+  },
 );
 
 const emit = defineEmits<{
   /** 不发送折叠空值，兼容已有标签选择契约。 */
-  (event: "active-change", value: number): void;
+  (event: "active-change", value: ScenarioTemplateItemId): void;
   /** 只指定标签与目标状态，由 layout 找到所属对象及绘制标注。 */
   (
     event: "visibility-change",
-    value: { labelId: number; visible: boolean },
+    value: { labelId: ScenarioTemplateItemId; visible: boolean },
   ): void;
-  /** 此事件删除所属对象，调用方不得将它解释为删除标签配置。 */
-  (event: "objects-delete", value: ScenarioLabelPanelLabel): void;
 }>();
 
 const activeKeys = ref<string | string[]>("");
+const multipleInitialized = ref(false);
 
-/** 根据父级激活标签同步手风琴展开项。 */
-function syncActiveKey(active: number | null | undefined) {
-  activeKeys.value =
+/** 根据父级激活标签同步展开项；多开模式不覆盖用户已打开的分组。 */
+function syncActiveKey(active: ScenarioTemplateItemId | null | undefined) {
+  const activeKey =
     active === null || active === undefined ? "" : String(active);
+  if (!props.multiple) {
+    activeKeys.value = activeKey;
+    return;
+  }
+  const currentKeys = Array.isArray(activeKeys.value)
+    ? activeKeys.value
+    : activeKeys.value
+      ? [activeKeys.value]
+      : [];
+  if (activeKey && !currentKeys.includes(activeKey)) {
+    activeKeys.value = [...currentKeys, activeKey];
+  }
 }
 
-/** 仅将展开项同步给父级，折叠不改变已选择标签及属性上下文。 */
+/** 多开模式首次只展开当前标签，之后允许用户独立展开其他分组。 */
+function syncMultipleItems() {
+  if (!props.multiple || multipleInitialized.value) return;
+  const activeKey =
+    props.active === null || props.active === undefined
+      ? String(props.items[0]?.id ?? "")
+      : String(props.active);
+  activeKeys.value = activeKey ? [activeKey] : [];
+  multipleInitialized.value = true;
+}
+
+/** 单开模式同步业务标签；多开仅改变展示状态，不覆盖业务选择。 */
 function handleCollapseChange(value: string | number | Array<string | number>) {
+  if (props.multiple) return;
   const key = Array.isArray(value) ? value[0] : value;
   if (key === undefined || key === "") return;
-  const activeId = Number(key);
-  if (Number.isInteger(activeId)) emit("active-change", activeId);
+  const activeItem = props.items.find(
+    (item) => String(item.id) === String(key),
+  );
+  if (activeItem) emit("active-change", activeItem.id);
 }
 
 /** 显隐文案表达点击后的动作；标签状态由 layout 聚合。 */
-function getVisibilityTitle(item: ScenarioLabelPanelLabel) {
+function getVisibilityTitle(item: ScenarioLabelFormItem) {
   return item.visible === false
     ? "scenarioTemplates.showLabelObjects"
     : "scenarioTemplates.hideLabelObjects";
 }
 
 /** 只提交目标状态，避免标签模板自行维护第二份对象数据。 */
-function handleVisibilityChange(item: ScenarioLabelPanelLabel) {
+function handleVisibilityChange(item: ScenarioLabelFormItem) {
   if (!props.objectActions || !item.objectCount) return;
   emit("visibility-change", {
     labelId: item.id,
@@ -124,15 +134,21 @@ function handleVisibilityChange(item: ScenarioLabelPanelLabel) {
   });
 }
 
-/** 确认后重新检查当前权限与标签，防止浮层打开期间数据失效。 */
-function handleObjectsDelete(item: ScenarioLabelPanelLabel) {
-  const current = props.items.find((label) => label.id === item.id);
-  if (props.disabled || !props.objectActions || !current?.objectCount) return;
-  emit("objects-delete", current);
-}
-
-// 父级切换标签时同步展开项；组件卸载后 Vue 自动停止监听。
+// 父级切换标签时同步展开项；多开模式首次渲染只展开当前分组。
 watch(() => props.active, syncActiveKey, { immediate: true });
+watch(
+  () => props.items,
+  () => syncMultipleItems(),
+  { immediate: true },
+);
+watch(
+  () => props.multiple,
+  () => {
+    multipleInitialized.value = false;
+    syncMultipleItems();
+    syncActiveKey(props.active);
+  },
+);
 </script>
 
 <style lang="less" scoped>

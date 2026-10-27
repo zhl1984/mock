@@ -54,28 +54,22 @@ function action(host: ParentNode, title: string): HTMLButtonElement {
   return button;
 }
 
-/** 用真实关联标注识别对象行，避免依赖跨标签重复的对象名称。 */
-function objectRow(host: HTMLElement, annotationId = "demo-annotation-1") {
-  const row = [...host.querySelectorAll<HTMLElement>(".sof-item")].find(
-    (item) => item.textContent?.includes(annotationId),
-  );
-  if (!row) throw new Error(`未找到标注对应对象：${annotationId}`);
-  return row;
+/** 只在当前展开的标签分组内查找对象行，避免跨标签重名干扰。 */
+function activeLabelGroup(host: HTMLElement): HTMLElement {
+  const group = host.querySelector<HTMLElement>(".ant-collapse-item-active");
+  if (!group) throw new Error("未找到展开的标签分组");
+  return group;
 }
 
-/** 找到正在展示的确认浮层并执行确认或取消，保留二次确认的真实行为。 */
-async function answerConfirmation(answer: "确认删除" | "取消") {
-  let button: HTMLButtonElement | undefined;
-  await vi.waitFor(() => {
-    button = [
-      ...document.querySelectorAll<HTMLButtonElement>(
-        ".ant-popover:not(.ant-popover-hidden) button",
-      ),
-    ].find((item) => item.textContent?.replace(/\s/g, "") === answer);
-    expect(button).toBeDefined();
-  });
-  button!.click();
-  await settle();
+/** 公共对象模板不再展示标注 ID，按对象名称定位当前分组内的行。 */
+function objectRow(host: HTMLElement, name: string): HTMLElement {
+  const row = [
+    ...activeLabelGroup(host).querySelectorAll<HTMLElement>(".sof-item"),
+  ].find(
+    (item) => item.querySelector(".sof-name")?.textContent?.trim() === name,
+  );
+  if (!row) throw new Error(`未找到对象：${name}`);
+  return row;
 }
 
 /** 为各测试生成独立场景快照，几何字段用于验证显隐不会删除绘制数据。 */
@@ -193,14 +187,16 @@ afterEach(() => {
 });
 
 describe("Demo 标签与对象模板交互", () => {
-  it("质检模式点击非激活对象只打开该对象意见，编辑仍禁用且选择不变", async () => {
+  it("质检模式点击非激活对象只打开该对象意见，状态不变", async () => {
     route.query.mode = "quality";
     const panel = await mountPanel();
     const before = await panel.collect();
     expect(before.objectId).toBe("demo-object-1");
-    const row = objectRow(panel.host, "demo-annotation-2");
-    expect(action(row, "重命名").disabled).toBe(true);
-    expect(action(row, "删除对象").disabled).toBe(true);
+    const row = objectRow(panel.host, "对象2");
+    // 对象模板按 UI 稿移除编辑、删除与下级标注明细。
+    expect(row.querySelector('[title="重命名"]')).toBeNull();
+    expect(row.querySelector('[title="删除对象"]')).toBeNull();
+    expect(row.querySelector(".sof-annotations")).toBeNull();
     action(row, "质检").click();
     await settle();
     expect(panel.qualityCreate).toHaveBeenCalledExactlyOnceWith({
@@ -222,26 +218,25 @@ describe("Demo 标签与对象模板交互", () => {
     expect(panel.qualityCreate).not.toHaveBeenCalled();
   });
 
-  it("标签和对象四种组件组合独立切换，保留属性、重命名、选择与对象顺序", async () => {
+  it("标签和对象四种组件组合独立切换，保留属性、选择和对象顺序", async () => {
     const panel = await mountPanel();
-    const row = objectRow(panel.host);
-    action(row, "重命名").click();
+    objectRow(panel.host, "对象2")
+      .querySelector<HTMLButtonElement>(".sof-name")!
+      .click();
     await settle();
-    const input = row.querySelector<HTMLInputElement>("input")!;
-    input.value = "已确认的对象名称";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await settle();
-    action(row, "保存名称").click();
     panel.send("property", "PROPERTY_VALUES_CHANGE", {
-      objectId: "demo-object-1",
+      objectId: "demo-object-2",
       values: { "2": "切换后保留的属性" },
     });
     await settle();
     const beforeSwitch = await panel.collect();
-    expect(beforeSwitch.objects[0]).toMatchObject({
-      id: "demo-object-1",
-      label: "已确认的对象名称",
-      form: { "2": "切换后保留的属性" },
+    expect(beforeSwitch).toMatchObject({
+      objectId: "demo-object-2",
+      annotationId: "demo-annotation-2",
+    });
+    expect(beforeSwitch.objects[1]?.form).toEqual({
+      "1": "10:30:00",
+      "2": "切换后保留的属性",
     });
 
     // 每次只更换一个模板，确保两个选择器没有互相覆盖或重载业务集合。
@@ -257,13 +252,24 @@ describe("Demo 标签与对象模板交互", () => {
       expect(Boolean(panel.host.querySelector(".slf-actions"))).toBe(
         labelForm === "templates",
       );
-      expect(
-        Boolean(objectRow(panel.host).querySelector('[title="隐藏对象"]')),
-      ).toBe(objectForm === "templates");
-      expect(objectRow(panel.host).textContent).toContain("已确认的对象名称");
+      const row = objectRow(panel.host, "对象2");
+      expect(Boolean(row.querySelector('[title="隐藏对象"]'))).toBe(
+        objectForm === "templates",
+      );
+      // 原 Demo 对象模板仍保留重命名入口，用于验证两个注册表互不影响。
+      expect(Boolean(row.querySelector('[title="重命名"]'))).toBe(
+        objectForm === "demo",
+      );
+      expect(row.classList.contains("sof-item--active")).toBe(true);
       expect(await panel.collect()).toEqual(beforeSwitch);
     }
-    expect(panel.activated).not.toHaveBeenCalled();
+    const names = [
+      ...activeLabelGroup(panel.host).querySelectorAll(".sof-name"),
+    ].map((item) => item.textContent?.trim());
+    expect(names).toEqual(["对象1", "对象2"]);
+    expect(panel.activated).toHaveBeenCalledExactlyOnceWith({
+      annotationId: "demo-annotation-2",
+    });
   });
 
   it("单对象显隐同步全部关联标注，隐藏清除选择并保留属性和几何", async () => {
@@ -273,7 +279,7 @@ describe("Demo 标签与对象模板交互", () => {
       annotation: { ...createAnnotations()[0]!, annotationId: "extra-hidden" },
     });
     const original = await panel.collect();
-    action(objectRow(panel.host), "隐藏对象").click();
+    action(objectRow(panel.host, "对象1"), "隐藏对象").click();
     await settle();
     const hidden = await panel.collect();
     expect(panel.visibility).toHaveBeenLastCalledWith({
@@ -291,23 +297,20 @@ describe("Demo 标签与对象模板交互", () => {
       visible: false,
     });
     expect(hidden.annotations[hidden.annotations.length - 1]).toEqual({
-      ...original.annotations[original.annotations.length - 1],
+      ...original.annotations[hidden.annotations.length - 1],
       visible: false,
     });
     expect(hidden.annotations).toHaveLength(6);
 
-    // 隐藏行仍可管理，但不能通过对象或标注按钮重新激活。
-    objectRow(panel.host)
+    // 隐藏行仍可管理，但不能通过对象名称重新激活。
+    objectRow(panel.host, "对象1")
       .querySelector<HTMLButtonElement>(".sof-name")!
-      .click();
-    objectRow(panel.host)
-      .querySelector<HTMLButtonElement>(".sof-annotation-name")!
       .click();
     expect(await panel.collect()).toMatchObject({
       objectId: null,
       annotationId: null,
     });
-    action(objectRow(panel.host), "显示对象").click();
+    action(objectRow(panel.host, "对象1"), "显示对象").click();
     await settle();
     expect(panel.visibility).toHaveBeenLastCalledWith({
       annotationIds: ["demo-annotation-1", "extra-hidden"],
@@ -346,90 +349,20 @@ describe("Demo 标签与对象模板交互", () => {
     expect(panel.removed).not.toHaveBeenCalled();
   });
 
-  it("删除对象取消不变，确认后立即清除对象、关联标注和选中状态", async () => {
-    const panel = await mountPanel();
-    panel.sync({
-      action: "add",
-      annotation: { ...createAnnotations()[0]!, annotationId: "extra-deleted" },
-    });
-    const original = await panel.collect();
-    action(objectRow(panel.host), "删除对象").click();
-    await settle();
-    expect(await panel.collect()).toEqual(original);
-    await answerConfirmation("取消");
-    expect(await panel.collect()).toEqual(original);
-    expect(panel.removed).not.toHaveBeenCalled();
-
-    action(objectRow(panel.host), "删除对象").click();
-    await answerConfirmation("确认删除");
-    expect(await panel.collect()).toEqual({
-      ...original,
-      objectId: null,
-      annotationId: null,
-      objects: original.objects.slice(1),
-      annotations: original.annotations.slice(1, 5),
-    });
-    expect(panel.removed).toHaveBeenCalledExactlyOnceWith({
-      annotationIds: ["demo-annotation-1", "extra-deleted"],
-    });
-  });
-
-  it("标签确认删除保留标签配置和其他标签对象，取消不会改变数据", async () => {
-    const panel = await mountPanel();
-    const original = await panel.collect();
-    action(panel.host, "删除标签下全部对象").click();
-    await answerConfirmation("取消");
-    expect(await panel.collect()).toEqual(original);
-    action(panel.host, "删除标签下全部对象").click();
-    await answerConfirmation("确认删除");
-    expect(await panel.collect()).toEqual({
-      ...original,
-      objectId: null,
-      annotationId: null,
-      objects: original.objects.slice(2),
-      annotations: original.annotations.slice(2),
-    });
-    expect(panel.removed).toHaveBeenCalledExactlyOnceWith({
-      annotationIds: ["demo-annotation-1", "demo-annotation-2"],
-    });
-    expect(panel.host.textContent).toContain("示例标签一");
-  });
-
-  it("删除最后一条标注保留对象属性，仅清除标注关系与标注选择", async () => {
-    const panel = await mountPanel();
-    const original = await panel.collect();
-    action(objectRow(panel.host), "删除标注").click();
-    await answerConfirmation("确认删除");
-    const collected = await panel.collect();
-    expect(collected).toMatchObject({
-      objectId: "demo-object-1",
-      annotationId: null,
-    });
-    expect(collected.objects).toEqual([
-      { ...original.objects[0], annotations: [] },
-      ...original.objects.slice(1),
-    ]);
-    expect(collected.annotations).toEqual(original.annotations.slice(1));
-    expect(panel.removed).toHaveBeenCalledExactlyOnceWith({
-      annotationIds: ["demo-annotation-1"],
-    });
-  });
-
   it.each(["quality", "view"])(
-    "%s 模式禁止改名及删除，仍允许临时显隐",
+    "%s 模式不展示编辑与删除入口，仍允许临时显隐",
     async (mode) => {
       route.query.mode = mode;
       const panel = await mountPanel();
       const original = await panel.collect();
-      const row = objectRow(panel.host);
-      for (const title of ["重命名", "删除对象", "删除标注"]) {
-        const button = action(row, title);
-        expect(button.disabled).toBe(true);
-        button.click();
+      const row = objectRow(panel.host, "对象1");
+      for (const title of ["重命名", "删除对象", "删除标注", "删除标注关联"]) {
+        expect(row.querySelector(`[title="${title}"]`)).toBeNull();
       }
-      expect(action(panel.host, "删除标签下全部对象").disabled).toBe(true);
-      await settle();
-      expect(row.querySelector("input")).toBeNull();
+      expect(row.querySelector(".sof-annotations")).toBeNull();
+      expect(
+        panel.host.querySelector('[title="删除标签下全部对象"]'),
+      ).toBeNull();
       expect(await panel.collect()).toEqual(original);
       expect(panel.removed).not.toHaveBeenCalled();
       action(row, "隐藏对象").click();
@@ -460,19 +393,20 @@ describe("Demo 标签与对象模板交互", () => {
     });
     expect(panel.activated).not.toHaveBeenCalled();
 
-    const row = objectRow(panel.host);
-    row.querySelector<HTMLButtonElement>(".sof-annotation-name")!.click();
-    expect((await panel.collect()).annotationId).toBeNull();
-    const visibleAnnotation = [
-      ...row.querySelectorAll<HTMLButtonElement>(".sof-annotation-name"),
-    ].find((button) => button.textContent?.trim() === extra.annotationId)!;
-    visibleAnnotation.click();
+    // 切换后重新选择对象，默认定位该对象下仍可见的首条标注。
+    objectRow(panel.host, "对象2")
+      .querySelector<HTMLButtonElement>(".sof-name")!
+      .click();
+    await settle();
+    objectRow(panel.host, "对象1")
+      .querySelector<HTMLButtonElement>(".sof-name")!
+      .click();
     await settle();
     expect(await panel.collect()).toMatchObject({
       objectId: "demo-object-1",
       annotationId: extra.annotationId,
     });
-    expect(panel.activated).toHaveBeenCalledExactlyOnceWith({
+    expect(panel.activated).toHaveBeenLastCalledWith({
       annotationId: extra.annotationId,
     });
   });

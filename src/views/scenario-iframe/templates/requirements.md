@@ -4,17 +4,27 @@
 
 第一阶段在本目录完善 LabelForm、ObjectForm、PropertyForm。模板只接收视图模型、展示和编辑数据、执行表单校验并发出事件；路由、请求、对象状态、iframe 通信与收集由 layout 负责。详细实施顺序见 [第一阶段计划](../../../../docs/requirements/scenario-iframe/phase-one-development-plan.md)。
 
+- LabelForm 与 ObjectForm 使用模板目录内定义的最小展示模型；调用方不需要为了渲染模板提供标注关系、属性表单、标签归属或 schema 等 layout 业务字段。
+- LabelForm 的展示模型只包含标识、名称、对象数量和可见状态；ObjectForm 的展示模型只包含标识、名称和可见状态。layout 负责把完整业务对象映射为这些结构，并依据事件中的标识读取自己的业务状态。
+- 质检目标的数据类型、表单校验和展示格式可留在模板层；URL 参数解析、宿主消息校验和样本目标初始化属于 layout，上述逻辑统一放在 `layouts/common`。
+
 ## LabelForm 与 ObjectForm 首轮交互
 
 - `LabelForm` 只负责标签列表、标签激活和展开状态，通过作用域插槽提供当前标签；不直接导入或嵌入 `ObjectForm`。layout 可按工作台需要组合默认对象模板或工作台自定义组件。
 - Demo 在平台 iframe 标题处分别切换标签和对象组件：`demo` 使用保留的 `layouts/demo/templates` 组件，`templates` 使用本目录公共组件。两个选择相互独立，切换时不重建 iframe，当前标签、对象、属性和标注选择由 layout 保持。
-- `ObjectForm` 负责对象选择/取消、重命名、关联标注选择和动作事件；不持有业务对象集合，也不调用 API。未接通的关联/合并操作不显示为可执行按钮。
+- `ObjectForm` 只负责对象选择/取消和各工作台显式开启的行内能力，不持有业务对象集合，也不调用 API；模板能力取各工作台的并集，不按某一个工作台的 UI 稿裁剪。
+- 对象行公共展示字段只有标识、名称和可见状态；序号、来源标记和标注明细属于平台差异，通过 `prefix`、`suffix` 作用域插槽由各工作台自行渲染，插槽参数使用调用方自己的对象类型，不把平台字段塞进公共模型。
+- 行内能力全部默认关闭，由各工作台按自身 UI 稿开启：`visibilityEnabled` 显隐、`deleteEnabled` 删除、`renameEnabled` 重命名、`qualityCommentEnabled` 质检入口。2D 开启删除与显隐；road 开启删除、重命名与显隐；health 仅开启显隐。
+- 重命名草稿（编辑态、Enter 保存、Esc 取消、trim 后空名报错并保留输入）属于纯界面状态，由模板持有；保存时只发出 `rename: { objectId, label }` 单对象补丁，由 layout 决定是否落库或调接口，模板不回传整张对象列表。
+- 删除入口点击后直接发出 `delete: object`，模板不做二次确认，是否确认由各工作台自行编排；删除对象不删除标签配置。
+- `ObjectForm` 根节点显式使用平台基础字号工具类，保证组件脱离 Ant Design 容器独立渲染时，原生名称按钮不会继承 `html` 的 rem 基准字号。
 - 每个对象有可选 `visible` 展示状态，未提供时按可见处理。模板显隐事件为 `{ objectId, visible }`，由 layout 查找关联标注、更新状态并向场景发送 `{ annotationIds, visible }`；隐藏当前选中标注时同步取消场景激活。单个对象包含多条标注时，只清除已隐藏标注的激活，其他可见标注仍可选择。
-- 删除对象先二次确认，再提交列表变化和删除事件。Demo layout 按对象关联标注 ID 请求场景删除所有关联标注，并清除已删除对象的激活状态。删除单个标注仍沿用 Demo 现有场景删除流程，不宣称为仅解绑关系。
-- 对象模板的显隐、删除操作按单个对象工作；标签模板可用 `objectActions` 启用该标签下全部对象的显隐与确认删除，layout 聚合数量与可见状态并执行。删除对象不删除标签配置。跨帧分组、追踪 ID、批量属性编辑和工作台绘制器命令仍由具体工作台 layout 处理，不能把重命名等同于修改 trackId。
-- `disabled` 禁止名称与删除修改，仍允许查看、选择和临时显隐；Demo 在 quality/view 向公共模板传入只读标志。显隐能力使用 `visibilityEnabled` 显式启用，尚未接通消息的工作台默认不显示按钮。
+- 对象模板的显隐按单个对象工作；标签模板可用 `objectActions` 启用该标签下全部对象的显隐，layout 聚合数量与可见状态并执行。跨帧分组、追踪 ID、批量属性编辑和工作台绘制器命令仍由具体工作台 layout 处理。
+- 公共 layout 必须监听标签级和对象级 `visibility-change`，整体替换本地对象集合，并发送关联标注的显隐消息；隐藏当前对象或标注时同步清空选择与属性快照。
+- 标签模板默认单开（手风琴），展开项与 `active` 严格一致，并把用户展开的标签同步为 `active-change`；开启 `multiple` 后允许多个标签同时展开，展开/收起只改变本地折叠状态，不再发出 `active-change`，`active` 仅用于补充激活标签的展开项。layout 通过作用域插槽的 `label` 参数各取所需，为每个展开分组渲染自己的对象集合。
+- `disabled` 保留给业务只读上下文，仍允许查看、选择和临时显隐；Demo 在 quality/view 向公共模板传入只读标志。显隐能力使用 `visibilityEnabled` 显式启用，尚未接通消息的工作台默认不显示按钮。
 
-验收覆盖两个切换器独立选择与状态保持、对象重命名和显隐事件、确认后删除及关联标注清理、隐藏选中标注后取消激活，以及公共模板不依赖 Demo 或具体工作台。
+验收覆盖两个切换器独立选择与状态保持、对象显隐事件、隐藏选中标注后取消激活、单开与多开两种展开行为，以及公共模板不依赖 Demo 或具体工作台。
 
 ## 本次 PropertyForm 调试基座
 
@@ -33,15 +43,25 @@
 
 - 公共 QcForm 参考旧 quality-comment 的内容：质检意见标题及说明、正文、必须修改/建议修改、字数和错误反馈。正文 trim 后必填，最长 1000 字符，默认必须修改。样本级与对象级共用表单，目标由父级提供并只读展示，不手工输入 annotationId。操作使用现有宿主收集按钮，不重复增加保存流程。
 - 对象级入口位于公共 ObjectForm 的操作区，发出被点击对象的身份；Demo layout 读取对象信息，通过现有消息链通知宿主打开公共质检弹窗。按钮不影响对象选择，开关独立于编辑 disabled，quality 模式允许评论，view 模式不允许新增。
-- QcHistory 展示时间、质检员、目标、性质和正文，支持空列表及明确的对象已删除提示；由布局沿用现有标注激活/历史查看事件，不虚构人员或时间，不用对象 ID 代替标注 ID。
+- 公共 layout 在 quality 模式且启用质检能力时传入 `qualityCommentEnabled`，监听 `quality-comment` 后用完整业务对象和标签生成目标快照，并通过既有 `OPEN_QUALITY_CREATE` 消息交给宿主。
+- QcHistory 只负责历史列表的排版与选择：接收调用方预生成的展示模型 `QualityHistoryItem`（原始记录 `record` 加 `createdAtDisplay`、`targetDisplay`、`severityDisplay`、`severityColor`、`objectDeleted`，可选 `targetScopeDisplay`、`groupKey`）。模板不再推导目标名称、时间格式或等级文案，展示内容由各工作台按自身 UI 稿生成，原始字段继续用于定位、筛选和接口交互。
+- 分组是可选能力：`groupByReview` 默认关闭，每条记录独立成卡；开启后按 `groupKey` 合并，未提供分组键时退回“时间展示值 + 审核人”。2D 审核批注开启分组，health/road 在接入时按自身 UI 稿决定。
+- 卡片头展示时间与“审核人”，记录行展示可选范围文案与目标展示值、等级标签、正文及对象已删除提示；记录之间使用浅色分隔线，hover 或键盘聚焦时使用浅灰底色，支持空列表。`select` 回传完整原始记录，模板不调用接口、不读路由、不自行构造业务数据。
 - 草稿和目标由 QcPanel 持有，沿用 quality-submit 与 status/message/data 回执；公共分支补充正文、性质、目标级别和对象信息，校验失败保留输入。查看模式不参与收集，切换选中对象不改变已打开的评论目标。模板不调 API、不读路由、不发送 iframe 消息。
 - 保留 `layouts/demo/templates` 原组件和旧 quality-comment；允许修改 Demo 宿主、面板编排及 mock，在当前弹窗与历史中切换公共/原 Demo 效果。Demo 仍只收集打印，不接真实保存、不另建验收宿主。
 - 验收覆盖正文边界、性质、对象入口到收集目标一致、多标注对象只形成一条对象意见、样本入口无对象残留、只读不收集、历史展示与现有定位/查看、主题和原对象操作回归。
 
-组件契约：QcForm 接收 `form: { content, severity }`、只读 `target`、`viewOnly`、`validationRequested`，发出 `update:form`；缺少目标显示未就绪空态。QcHistory 接收 `items`，发出 `select` 完整记录。ObjectForm 使用默认关闭的 `qualityCommentEnabled` 和 `quality-comment: { objectId }`；父级传入 disabled 不会屏蔽独立启用的质检按钮。
+组件契约：QcForm 接收 `form: { content, severity }`、只读 `target`、`viewOnly`、`validationRequested`，发出 `update:form`；缺少目标显示未就绪空态。QcHistory 接收 `items`，发出 `select` 完整记录。ObjectForm 使用默认关闭的 `qualityCommentEnabled`、`deleteEnabled`、`renameEnabled`，分别发出 `quality-comment: { objectId }`、`delete: object` 与 `rename: { objectId, label }`；删除入口点击后直接发出事件且受 disabled 控制，父级传入 disabled 不会屏蔽独立启用的质检按钮。
 
 ## 属性表单状态、接口与验收
 
 父级持有唯一业务 values；模板本地快照只用于连续输入。切换对象/取消选择后清理旧校验状态。无网络请求、无后端持久化，不将 demo schema 当作后端 config 的正式解析规则。
 
 验收覆盖七种真实控件、字段与整体只读、主题透传、0/false/数组/日期时间回显与补丁、空对象、提交错误提示、父级回填不触发编辑事件。原属性调用方式继续可用，原 demo 模板不修改。
+
+## QcForm 2D 接入说明
+
+- 2D 质检批注当前直接复用 dynamicform 表单版的 `QcForm`，保持 `form`、`target`、`viewOnly`、`validationRequested` 契约，不再使用 `items`/`active` 批注列表接口。
+- `QcForm` 增加默认关闭的 `compact` 变体，供属性面板内联区使用：只展示“对象批注”标题、批注内容、批注类型和校验错误，类型改为普通单选按钮，正文使用三行起始高度；默认模式保持标题、说明、目标摘要、性质标签和字数统计不变。模板仍只负责展示与校验，保存按钮由属性面板外壳持有。
+- quality 模式下，属性面板将 `QcForm` 内联在属性内容下方；属性内容独立滚动，批注区和保存按钮固定在底部。目标、草稿、校验、`quality-submit` 收集及保存接口编排由 `layouts/common/PropertyPanel.vue` 负责；模板继续不读取路由、mock、接口或 iframe 通信。
+- 批注列表形态暂时冻结，后续如恢复需重新定义列表契约与交互，不在当前表单版中保留兼容分支。

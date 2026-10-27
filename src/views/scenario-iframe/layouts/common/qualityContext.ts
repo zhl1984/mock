@@ -1,7 +1,7 @@
 import type { QualityTarget } from "../../templates/qualityComment";
 
-/** 保留 Demo 字符串及数值身份，不将对象 ID 转成标注 ID。 */
-function isId(value: unknown): value is string | number {
+/** 保留宿主字符串及数值身份，不将对象 ID 转成标注 ID。 */
+function isQualityId(value: unknown): value is string | number {
   return typeof value === "string"
     ? value.trim().length > 0
     : typeof value === "number" && Number.isFinite(value);
@@ -15,12 +15,12 @@ export function parseQualityObjectTarget(
   const target = value as Record<string, unknown>;
   if (
     target.scope !== "OBJECT" ||
-    !isId(target.objectId) ||
-    !isId(target.labelId) ||
+    !isQualityId(target.objectId) ||
+    !isQualityId(target.labelId) ||
     typeof target.objectName !== "string" ||
     typeof target.labelName !== "string" ||
     !Array.isArray(target.annotationIds) ||
-    !target.annotationIds.every(isId)
+    !target.annotationIds.every(isQualityId)
   )
     return null;
   return {
