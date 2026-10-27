@@ -1,5 +1,5 @@
 import http, { getHttpResponseMessage } from "./http";
-import type { SCENARIO_TYPE } from "@/constants/scenario";
+import { ScenarioDesignerCode, type SCENARIO_TYPE } from "@/constants/scenario";
 import { i18n } from "@/locales";
 
 /** 统一响应包装；仅本模块使用的协议结构。 */
@@ -57,8 +57,9 @@ function isInvalidCount(value: unknown): boolean {
 
 /** 工作台跳转只认已约定的设计器编码，避免按任务名称推导场景。 */
 const SCENARIO_DESIGNER_CODES: readonly SCENARIO_TYPE[] = [
-  "3D_DY",
-  "CT_DESIGNER",
+  ScenarioDesignerCode.PointCloud3D,
+  ScenarioDesignerCode.Medical,
+  ScenarioDesignerCode.Image2D,
 ];
 
 /** 判断设计器编码是否为已约定的场景类型。 */
