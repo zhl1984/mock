@@ -677,6 +677,162 @@ export async function approveTaskApi(taskId: number): Promise<TaskActionState> {
   );
 }
 
+/** 审核结果业务枚举：passed 通过 / rejected 未通过。 */
+export type TaskReviewRecordResult = "passed" | "rejected";
+
+/** 审核记录行（审核记录页业务模型）。 */
+export interface TaskReviewRecord {
+  /** 记录序号（后端生成）。 */
+  recordNo: number;
+  /** 操作日志 ID（行唯一标识，当前页面未展示）。 */
+  operationLogId: number;
+  /** 数据集样本 ID。 */
+  itemId: number;
+  /** 样本名称。 */
+  itemName: string;
+  /** 提交人用户 ID。 */
+  submitterId: number;
+  /** 提交人姓名；后端未返回时为 null，页面用「-」占位。 */
+  submitterName: string | null;
+  /** 审核人用户 ID。 */
+  operatorId: number;
+  /** 审核人姓名；后端未返回时为 null，页面用「-」占位。 */
+  operatorName: string | null;
+  /** 审核时间（ISO 字符串，页面用 formatDateTime 展示）。 */
+  createdAt: string;
+  /** 问题数量。 */
+  issueCount: number;
+  /** 审核结果。 */
+  result: TaskReviewRecordResult;
+}
+
+/** 审核记录分页结果（前端业务模型；分页信息仅消费 total）。 */
+export interface TaskReviewRecordPage {
+  /** 当前筛选下记录总数。 */
+  total: number;
+  /** 当前页记录。 */
+  list: TaskReviewRecord[];
+}
+
+/** 审核记录查询参数。 */
+export interface TaskReviewRecordQuery {
+  pageNo: number;
+  pageSize: number;
+  /** 样本名称模糊查询；为空时不传。 */
+  sampleName?: string;
+}
+
+/** 审核结果编码（后端协议）。 */
+type TaskReviewRecordCode = "PASS" | "FAIL";
+
+/** /task/{taskId}/review-records 响应的后端协议结构。 */
+interface TaskReviewRecordDto {
+  recordNo: number;
+  operationLogId: number;
+  itemId: number;
+  itemName: string;
+  submitterId: number;
+  submitterName?: string | null;
+  operatorId: number;
+  operatorName?: string | null;
+  createdAt: string;
+  issueCount: number;
+  reviewResult: TaskReviewRecordCode;
+}
+
+/** /task/{taskId}/review-records 分页响应结构。 */
+interface TaskReviewRecordPageDto {
+  total: number;
+  list: TaskReviewRecordDto[];
+}
+
+const REVIEW_RESULT_BY_CODE: Record<
+  TaskReviewRecordCode,
+  TaskReviewRecordResult
+> = {
+  PASS: "passed",
+  FAIL: "rejected",
+};
+
+/** 单条审核记录校验与转换；字段缺失或审核结果编码异常属于协议错误，按加载失败处理。 */
+function convertTaskReviewRecord(dto: TaskReviewRecordDto): TaskReviewRecord {
+  if (
+    !dto ||
+    !Number.isSafeInteger(dto.recordNo) ||
+    !Number.isSafeInteger(dto.operationLogId) ||
+    !Number.isSafeInteger(dto.itemId) ||
+    typeof dto.itemName !== "string" ||
+    dto.itemName === "" ||
+    !Number.isSafeInteger(dto.submitterId) ||
+    !Number.isSafeInteger(dto.operatorId) ||
+    typeof dto.createdAt !== "string" ||
+    dto.createdAt === "" ||
+    !Number.isSafeInteger(dto.issueCount) ||
+    !(dto.reviewResult in REVIEW_RESULT_BY_CODE)
+  ) {
+    throw new Error(
+      i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
+    );
+  }
+  return {
+    recordNo: dto.recordNo,
+    operationLogId: dto.operationLogId,
+    itemId: dto.itemId,
+    itemName: dto.itemName,
+    submitterId: dto.submitterId,
+    // 姓名为可选字段：缺失或空串统一归一为 null，展示层用「-」占位。
+    submitterName: dto.submitterName || null,
+    operatorId: dto.operatorId,
+    operatorName: dto.operatorName || null,
+    createdAt: dto.createdAt,
+    issueCount: dto.issueCount,
+    result: REVIEW_RESULT_BY_CODE[dto.reviewResult],
+  };
+}
+
+/**
+ * 审核记录：按任务分页查询样本审核记录。
+ * 用途：审核记录页列表。
+ * 参数：taskId 任务 ID（路径参数）；query 含分页参数与样本名称模糊查询 sampleName。
+ * 返回：TaskReviewRecordPage，当前页记录与总数。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function getTaskReviewRecordsApi(
+  taskId: string,
+  query: TaskReviewRecordQuery,
+): Promise<TaskReviewRecordPage> {
+  const response = await http.get<ApiResponse<TaskReviewRecordPageDto | null>>(
+    `/task/${taskId}/review-records`,
+    {
+      params: {
+        pageNo: query.pageNo,
+        pageSize: query.pageSize,
+        ...(query.sampleName ? { sampleName: query.sampleName } : {}),
+      },
+      // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+      redirectOnNotFound: false,
+    },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
+    );
+  }
+  const data = response.data.data;
+  // 分页结构缺失或 list 非数组属于协议错误，不得按空数据静默处理。
+  if (!data || !Number.isSafeInteger(data.total) || !Array.isArray(data.list)) {
+    throw new Error(
+      i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
+    );
+  }
+  return {
+    total: data.total,
+    list: data.list.map(convertTaskReviewRecord),
+  };
+}
+
 /** 任务样本状态编码（后端协议；标注与审核任务使用不同子集）。 */
 export type TaskSampleStatusCode =
   | "UNSUBMITTED"

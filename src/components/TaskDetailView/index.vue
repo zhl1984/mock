@@ -170,9 +170,22 @@ function handleRetry() {
   void loadDetail();
 }
 
-/** 审核记录跳转待接口接入，先占位提示。 */
+/** 跳转审核记录页：按当前入口推导目标路由，携带任务类型供记录页面包屑展示。 */
 function handleReviewRecords() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+  const query = detail.value?.type ? { type: detail.value.type } : undefined;
+  if (route.name === "project-task-detail-v2") {
+    void router.push({
+      name: "project-task-review-records",
+      params: { id: route.params.id, taskId: route.params.taskId },
+      query,
+    });
+    return;
+  }
+  void router.push({
+    name: "task-management-review-records",
+    params: { id: route.params.id, taskId: route.params.taskId },
+    query,
+  });
 }
 
 /**

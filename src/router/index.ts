@@ -97,6 +97,20 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    // 审核记录页；任务详情页「审核记录」操作进入，当前为静态设计阶段（mock 数据）。
+    path: "/task-management/:id/task/:taskId/review-records",
+    name: "task-management-review-records",
+    component: () => import("@/views/task-management/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      developing: true,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
+    },
+  },
+  {
     path: "/project-management",
     name: "project-management",
     component: () => import("@/views/project-management/index.vue"),
@@ -177,6 +191,20 @@ const businessRoutes: RouteRecordRaw[] = [
       permissionKeys: ["project-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.taskDetail",
+    },
+  },
+  {
+    // 审核记录页；任务详情页「审核记录」操作进入，当前为静态设计阶段（mock 数据）。
+    path: "/project-management/task/:id/detail/:taskId/review-records",
+    name: "project-task-review-records",
+    component: () =>
+      import("@/views/project-management/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
     },
   },
   {
