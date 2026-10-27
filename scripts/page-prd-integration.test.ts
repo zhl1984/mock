@@ -48,7 +48,7 @@ describe("PRD附加资源不替换业务入口", () => {
         await readFile(join(root, "dist/__page-prd/manifest.json"), "utf8"),
       );
       expect(manifest.runtime.editable).toBe(false);
-      expect(manifest.pages).toHaveLength(45);
+      expect(manifest.pages).toHaveLength(46);
       expect(manifest.pages.map((page: { path: string }) => page.path)).toEqual(
         expect.arrayContaining([
           "/login",
@@ -59,6 +59,7 @@ describe("PRD附加资源不替换业务入口", () => {
           "/dataset-management/:id",
           "/merchant-management/:id/edit",
           "/uitool/embodied-annotation",
+          "/uitool/vla-annotation",
           "/task-management",
           "/task-management/:projectId/tasks/:taskId/review-records",
         ]),
