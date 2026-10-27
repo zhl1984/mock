@@ -1,5 +1,6 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
-import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import { getProjectDesignRows } from "@/api/project-design";
+import { taskManagementProjectSeeds } from "@/api/task-management-projects";
 import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
 import { getMedicalProjectTaskRows } from "@/api/medical-project-task";
 import { i18n } from "@/locales";
@@ -158,7 +159,7 @@ function isTaskRows(value: unknown): value is ProjectTaskRow[] {
   );
 }
 
-/** 恢复任务时仅替换新建项目的默认样例名，保留自定义名称与全部业务状态。 */
+/** 按项目列表名称迁移任务默认名，保留自定义名称与全部业务状态。 */
 export async function getProjectTaskMockRows(
   projectCode: string,
 ): Promise<ProjectTaskRow[]> {
@@ -181,9 +182,19 @@ export async function getProjectTaskMockRows(
     return rows;
   }
   const rows = cloneRows(saved ?? defaultRows);
-  const project = await getCreatedProjectDesignDetail(projectCode);
-  // 未经新建流程保存的历史项目沿用原样例，不能凭编号猜测项目名称。
-  if (!project) return rows;
+  // 两个入口使用独立项目编号，均从对应列表的同一份项目数据匹配名称。
+  const project =
+    (await getProjectDesignRows()).find(
+      (item) => item.projectCode === projectCode,
+    ) ??
+    taskManagementProjectSeeds.find((item) => item.projectCode === projectCode);
+  // 医学影像沿用医疗样例；未知项目不猜名称，其余内置项目与新建项目共用命名。
+  if (
+    !project ||
+    projectCode === "PJ202609230001" ||
+    projectCode === "PJ202609220001"
+  )
+    return rows;
   const embodied = project.projectName === "测试具身智能";
   const renamed = rows.map((row) => {
     const index = defaultRows.findIndex((item) => item.id === row.id);
