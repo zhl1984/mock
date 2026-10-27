@@ -25,15 +25,15 @@ function createProject(): WorkbenchProject {
   };
 }
 
-/** 挂载可领取项目，并提供与项目列表一致的任务页路由。 */
+/** 挂载可领取项目，并提供任务管理的项目任务页路由。 */
 function mountProjects() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: { template: "<div />" } },
       {
-        path: "/project-management/task/:id",
-        name: "project-task-v2",
+        path: "/task-management/:id",
+        name: "task-management-project-task",
         component: { template: "<div />" },
       },
     ],
@@ -65,7 +65,7 @@ describe("WorkbenchClaimableProjects navigation", () => {
     await nextTick();
     await router.isReady();
 
-    expect(router.currentRoute.value.name).toBe("project-task-v2");
+    expect(router.currentRoute.value.name).toBe("task-management-project-task");
     expect(router.currentRoute.value.params.id).toBe("PRJ-1001");
   });
 });
