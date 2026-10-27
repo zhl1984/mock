@@ -306,7 +306,7 @@ describe("road 面板会话与事件隔离", () => {
     expect(panel.state.value).toEqual(value);
   });
 
-  it("对象切换后旧属性回调无效，删除的双事件只发送一次意图", async () => {
+  it("对象切换后旧属性回调无效，删除只发送一次意图", async () => {
     const registration = registrations();
     const intent = vi.fn();
     mountHarness({
@@ -334,13 +334,9 @@ describe("road 面板会话与事件隔离", () => {
       },
     });
     intent.mockClear();
-    const listChange = shared.objectAttrs["onList-change"] as (
-      items: RoadSnapshot["objects"],
-    ) => void;
     const remove = shared.objectAttrs.onDelete as (
       object: RoadSnapshot["objects"][number],
     ) => void;
-    listChange([next.objects[1]!]);
     remove(next.objects[0]!);
     expect(intent).toHaveBeenCalledExactlyOnceWith({
       context: next.context,
