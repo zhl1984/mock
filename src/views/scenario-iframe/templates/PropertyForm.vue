@@ -5,13 +5,17 @@
       :description="$t('scenarioPropertyForm.noActiveObject')"
     />
     <DynamicFormPanel
-      v-else-if="schema !== undefined"
+      v-else-if="schema?.length"
       ref="dynamicForm"
       :schema="schema"
       :values="values"
       :disabled="disabled"
       :theme="theme"
       @change="handleSchemaChange"
+    />
+    <a-empty
+      v-else-if="schema !== undefined"
+      :description="$t('scenarioPropertyForm.noConfiguredAttributes')"
     />
     <a-form v-else layout="vertical" :disabled="disabled">
       <a-form-item
