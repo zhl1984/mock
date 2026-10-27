@@ -1,5 +1,7 @@
 # 场景标注 iframe 需求
 
+pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
+
 ## 第二阶段公共质检（2026-10-22）
 
 详细设计与验收见[第二阶段开发计划](../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)及[公共模板需求](./templates/requirements.md)。旧 quality-comment 仅参考正文、意见性质和历史卡片内容；公共 QcForm/QcHistory 接入当前 Demo 质检弹窗与历史。公共 ObjectForm 对象行新增质检按钮，布局读取被点击对象的信息，通过现有通信方式通知宿主打开弹窗，并在 quality-submit 回执中携带目标。
@@ -58,7 +60,7 @@
 
 ### 审核参数与任务上下文
 
-审核通过传 `{ reviewResult: "APPROVED" }`；驳回传 `{ reviewResult: "REJECTED", reason, feedbackType }`，其中 feedbackType 为 REQUIRED_CHANGE 或 SUGGESTED_CHANGE。参数采用接口联合类型，不自动收集意见，不将意见保存等同于最终审核。
+审核通过传 `{ reviewResult: "APPROVED" }`；驳回传 `{ reviewResult: "REJECTED" }`。审核参数不再携带驳回原因或意见类型，不自动收集意见，不将意见保存等同于最终审核。
 
 便捷方法默认读取 `client.params.taskId`、`itemId`，单次 overrides 只覆盖对应任务/样本 ID，不修改默认上下文，不透传 mode、data 或自定义字段。质检场景的 params.taskId 表示质检任务 ID，`saveQualityIssue` 将其作为 qualityTaskId。审核 input 与 overrides 分开传入。
 
@@ -96,11 +98,13 @@ collectData 返回数组，每项为 `{ iframeId, platformType, status, message,
 
 ## 功能目标
 
-场景通信 SDK 提供固定文件名的 IIFE 和 ES 模块产物，不依赖应用 hash chunk。外部通过普通 `<script src="/sdk/scenario-client.js">` 与 `window.ScenarioSDK.ScenarioMessageClient`，或 ES 命名导出接入；本仓库 Demo 通过 Vite 加载源码 ES 模块，三种方式择一。
+场景通信 SDK 提供固定文件名的 IIFE 和 ES 模块产物，不依赖应用 hash chunk。外部通过普通 `<script src="/sdk/scenario-client.js">` 与 `window.ScenarioSDK.ScenarioMessageClient`，或 ES 命名导出接入；本仓库 Demo 通过 Vite 加载源码 ES 模块，三种方式择一。当前 SDK 入口及其依赖不引用 `process.env.NODE_ENV`、`__ASSET_VERSION__` 等 Node.js 或构建期全局，IIFE 可直接在普通浏览器执行并完成全局入口注册；若后续引入依赖这些全局的模块，需在 SDK 构建配置中补齐对应替换，避免产物在浏览器中报未定义变量。
 
 场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
 
 ## 数据职责
+
+2D 属性面板在 quality 模式将 `QcForm` 的紧凑变体作为对象属性面板的内联区域，当前对象完整质检目标随 `PROPERTY_OBJECT_SYNC` 一并同步；属性面板保持宿主可用高度的 100%，属性内容独立滚动，批注表单只占自身内容高度，保存按钮位于同一区块并紧随批注类型，剩余空白保留在按钮之后。紧凑变体只用于属性面板内联区，独立质检弹窗继续使用默认完整表单。保存按钮先触发表单校验，再由布局直接调用 `scenarioIframeApi.saveQualityIssue`；质检任务 ID 取路由 `taskId`，样本 ID 取路由 `itemId`，样本名称通过 `getTaskInfo(taskId)` 返回的 `samples` 按样本 ID 查找并写入后端实际必填的 `itemName`，对象 UUID 写入 `trackId`，可解析为正整数的首个标注 ID 写入 `annotationObjectId`。找不到有效样本名称时不得发送缺少 `itemName` 的保存请求。提交期间按钮显示 loading 并阻止重复提交，成功后清空草稿并提示，失败保留草稿和接口错误。不再通过无宿主处理的 `QUALITY_ISSUE_SAVE` 消息，也不打开独立质检批注弹窗。对象模板的批注入口仍可通过 `OPEN_QUALITY_CREATE` 打开既有独立表单，不受属性面板入口调整影响。标签面板工具栏的 `QUALITY_PANEL_OPEN` 只切换右侧质检历史列表，右侧历史列表不得被质检表单替换。
 
 属性模板使用 null/undefined 表示没有激活对象，隐藏表单并显示“请创建或者选择一个对象，这里会展示当前对象的属性信息。”。已选对象的空属性对象 `{}` 仍展示表单，允许首次填写；切换对象时清理旧校验错误。
 
@@ -354,7 +358,7 @@ try {
   await client.reviewSample({ reviewResult: "APPROVED" });
   // 驳回示例（与通过二选一，不自动保存意见）：
   // await client.reviewSample({
-  //   reviewResult: "REJECTED", reason: "需要修改", feedbackType: "REQUIRED_CHANGE",
+  //   reviewResult: "REJECTED",
   // }, { itemId: "another-item" });
 } catch (error) {
   console.error(error);
@@ -388,6 +392,51 @@ Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模�
 Demo QcPanel 显式声明 ScenarioLayoutMessageProps 通信属性契约，接收 registerCollector、registerMessageHandler，避免通信能力被当作普通 DOM 属性继承。管理器不下发 annotationInfo、taskId；模板不接收这些通信能力。
 
 templates 是可复用展示层，只负责功能展示、表单校验和数据收集，通过表单模型与业务事件交互；不得读取路由、加载业务初始数据、调用业务接口或注册 iframe 通信收集器。layouts 是具体业务层，负责解析上下文、加载初始数据（Demo 使用稳定 mock）、调用业务 API，以及通过通信管理器提供的能力注册和注销 iframe 消息与收集请求。
+
+### 2D iframe 布局外壳
+
+- 新工作台默认复用 `layouts/common` 的卡片式面板外壳（标题栏、内容区、右侧 48px 工具栏）；2D 专属的数据适配、宽度和交互差异留在 `layouts/2d`。既有 `road`、`health`、`demo` 工作台保持原展示，不强制迁移。
+- `2d/property-panel` 直接组合 `layouts/common/PropertyPanel.vue`、`PropertyForm` 与 quality 模式下的 `QcForm`；`2d/label-panel` 直接渲染 `layouts/common/LabelPanel.vue`，适配组件分别放在 `layouts/2d/LabelPanel.ts` 与 `layouts/2d/PropertyPanel.ts`。标签面板通过真实标签配置和标注查询接口注入标签、对象、属性 schema、质检目标和固定标签标记；属性面板等待标签面板通过消息同步当前对象，不再提供静态初始值。`layouts/2d/index.ts` 只保留布局注册。公共面板负责标题栏、搜索/筛选工具区、底部固定分组、选择状态和模板编排，不修改公共 templates 的内容与接口。
+- `layouts/common/LabelPanel.vue` 使用 `ScenarioLabelPanelLabel` 与 `ScenarioLabelPanelObject` 作为 layout 数据契约：对象通过 `schema` 携带属性字段，标签通过 `pinned` 标记底部固定分组；传入公共模板前依靠 TypeScript 结构兼容收窄为模板目录定义的最小展示模型。公共面板自行聚合对象数量、维护选择、处理标签/对象显隐与对象质检目标，并负责 iframe 通信，不感知 2D 接口协议。新工作台直接传入业务数据和 `registerMessageHandler`，外部对象更新按新数组传入，公共面板维护本地副本，避免直接修改调用方数据。选择状态、属性快照、显隐和质检消息编排集中在 `layouts/common/composables/useLabelPanelState.ts`，外壳只保留宽度收起、搜索、路由模式判断和工具栏事件。
+- `qc`、`qc-history` 放在 `layouts/common`，分别组合 `QcForm`、`QcHistory`。质检面板默认使用卡片外壳；既有 `health`、`road` 场景继续使用无外壳模板展示，避免改变存量工作台。
+- 标题栏关闭按钮发出 `close` 布局事件；搜索输入只维护布局本地关键词，筛选按钮发出 `filter`；右侧标注对象按钮在收起态发出 `expand`，展开态不重复发送事件。未被场景注册表映射的事件不得自动跨 iframe 发送。
+- 2D 布局使用现有 `scenarioIframeApi` 加载标签、标注结果、质检记录并保存质检问题，不新增重复 HTTP 封装。帧、资源、画布几何、标注保存、样本提交、心跳及最终审核仍由宿主工作台负责。
+- 2D 宿主使用场景编码 `2d` 创建 iframe；SDK 在构造时已注册消息监听，宿主不得再调用旧版 `init()`。
+- 验收：`2d/property-panel`、`2d/label-panel`、`2d/qc`、`2d/qc-history` 均能从受控注册表解析，既有工作台注册保持不变；浅色/深色主题下容器、边框和文字可读；各区域独立滚动且布局占满各自 iframe 视口。
+
+2D 标签面板只使用 `scenarioIframeApi.getLabelConfig(taskId)` 加载真实标签配置，不重复调用标注查询接口。标注结果由宿主工作台已有的查询链路加载为画布对象，并通过 `ANNOTATIONS_SYNC` 下发；公共标签面板读取其中的 `labelId`、`labelName` 和后端契约字段 `labelAttributes` 生成对象及属性值，并兼容迁移期旧载荷中的 `attributes`。标签属性配置在适配层转换为动态表单 schema，模板和消息契约保持不变。标签配置失败时清空本轮数据并展示请求错误，不回退静态数据。
+
+全局标签分组来自标签配置接口的 `globalLabels`，在公共面板底部固定展示；每个全局标签生成一个样本级条目，并使用其属性配置生成属性表单。画布对象的 `ANNOTATIONS_SYNC` 只替换普通标签对象，不得删除已加载的全局标签条目。当前宿主未下发样本级 `globalLabelAttributes`，面板不重复查询或伪造历史值；后续由宿主扩展同步协议后再回显真实样本级值。
+
+`scenario-iframe` 与其他业务路由一样需要平台登录态：无论直接访问还是由宿主通过 SDK 以 iframe 内嵌，未登录或会话失效时都跳转平台登录页，不提供同源内嵌等免登录放行；面板业务接口仍按凭证鉴权。
+
+属性面板不再注入静态初始快照。宿主未创建标签 iframe 或尚未收到 `PROPERTY_OBJECT_SYNC` 时展示空状态；收到标签面板同步消息后展示真实对象属性与当前对象质检目标，`objectId = null` 的空快照清空属性表单、质检目标和草稿。属性卡片高度保持 100%，布局仍通过 `PROPERTY_PANEL_RESIZE` 向宿主上报标题、表单、批注区和底部操作的完整内容高度，宿主以工作台可用高度为上限。属性内容超出可用高度时仅属性内容区滚动；批注与保存同属一个内容区块，不利用剩余高度将按钮推到面板底部。
+
+标签面板总宽 358px，由“310px 标注对象卡片 + 48px 右侧工具栏”组成：宿主为标签 iframe 分配 358px，布局内部使用 `grid-template-columns: minmax(0, 1fr) 48px` 且 `min-width: 310px`，不额外设置更宽的下限。属性面板不设置最小宽度，不得反向撑开或挤占宿主页面；宿主仅在激活对象时以固定 328px 宽的浮层展开，切换标签或取消激活后收起。
+
+收起态不新增开关消息：布局用 `ResizeObserver` 监听自身宽度，iframe 被宿主收到 48px（不超过 `COLLAPSED_MAX_WIDTH = 64`）时进入 `scenario-label-panel--collapsed`，隐藏卡片区域（`min-width` 同时降为 0），只保留 48px 工具栏；标注对象入口在展开和收起状态均使用同一个四角细线图标，收起态点击后发出 `expand` → `LABEL_PANEL_EXPAND`（场景）。宿主收到后把右栏恢复为 358px，宽度变化推动布局自行退出收起态。展开态点击该按钮保持当前状态，不发送额外事件。
+
+2D 标签面板按 UI 稿使用紧凑对象列表：两个面板标题字号为 16px，标签分组标题字号为 14px；标签标题展示色点、名称和括号数量，右侧使用 Ant Design Vue 的显隐与折叠图标，眼睛与折叠箭头统一为 15px；右侧工具栏使用同一套 22px 细线 SVG，标注对象入口为四角图标，质检批注入口为带省略点的对话气泡，当前打开的面板入口使用主色，另一个入口保持中性灰。对象行展示圆形序号、对象名、10px 字号和 16px 行高的来源标记及显隐图标，不展示质检批注、重命名及下级标注 ID；标注模式在显隐图标后展示删除图标，质检和查看模式不显示删除入口。全局标签条目不展示对象级质检批注及删除图标。来源标记依据宿主对象 `sourceType` 展示，`MODEL` 为蓝色“AI”，`HUMAN` 为绿色“人工”，字段缺失或值无效时不猜测来源。宿主同步的普通对象按各自标签独立生成“标签名+递增数字”的展示名称，同一标签从 1 开始且不直接展示标注 ID。对象行仍以其首个标注 ID 驱动画布定位，隐藏展示层级不改变对象与标注的既有关系。点击删除图标后不弹出二次确认，先通过 `ANNOTATION_REMOVE` 通知宿主移除对象关联的全部标注，再发送 `ANNOTATIONS_SAVE_REQUEST`；宿主必须使用删除后的完整画布快照调用 1.6 标注保存接口，不能只改运行时状态。删除当前对象同时清空属性面板，删除其他对象保留当前选择。标注对象搜索输入与质检批注保持一致，宽 242px、高 36px；筛选按钮为 36px 正方形，两者间距 8px。
+
+标签分组允许多个同时展开（`LabelForm` 的 `multiple`），首次只展开当前标签，用户后续可同时展开多个分组；每个分组只渲染自己名下的对象，展开或收起只改变本地折叠状态，不改变业务选中的标签与对象。标签标题与对象列表之间不显示 Collapse 默认分隔线。普通标签的组显隐状态由其子对象实时汇总：存在可见对象时点击组眼睛隐藏全部对象，全部对象隐藏后图标切换为隐藏态，再次点击恢复全部对象。底部固定标签（2D 为“全局标签”）默认收起并固定在面板底部，公共面板支持多个 `pinned` 分组各自展开；标题只展示名称和折叠箭头，不展示普通标签使用的色点，字号必须显式使用字体工具类，不能继承 `html` 的 100px rem 基准。固定标签以相同行样式列出（序号 + 名称，不展示来源与显隐图标）；收起时若当前选中项属于该分组，同步清空对象选择、标注选择并向场景发送空 `annotation-activate`，避免属性面板残留不可见的选择。
+
+2D 面板标题栏关闭按钮使用 32px 正方形点击区和 Ant Design Vue 关闭图标，图标在按钮内水平、垂直居中。属性区域保留滚动能力但隐藏原生滚动条。属性面板底部内联批注区、保存按钮及分隔线仅在 `mode=quality` 时显示并固定，普通标注模式不预留底部高度。内联批注区按 UI 稿使用紧凑样式：标题为“对象批注”，依次展示“批注内容”多行输入和“批注类型”单选，类型使用普通单选按钮且默认“必须修改”；不展示目标摘要、填写说明、性质标签和字数统计。批注区与保存按钮共用 24px 左右内边距，保存按钮文案为“保存”，按钮上方不再单独绘制分隔线。
+
+点击标签对象或固定标签条目都会激活该条目的属性上下文，并向属性面板发送 `PROPERTY_OBJECT_SYNC`（`objectId` 为条目 ID，`schema` 直接取对象模型携带的属性字段）。普通对象同时向宿主发送 `ANNOTATION_ACTIVATE` 定位其首个标注；全局标签没有画布标注 ID，通过 `PROPERTY_PANEL_OPEN` 请求宿主展开属性面板，不伪造标注关联。再次点击当前条目取消激活。
+
+公共标签面板在 `onMounted` 时发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失。
+
+场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并回发同一标注的 `ANNOTATION_ACTIVATE` 让宿主展开属性浮层；宿主对已选标注不再次回传，避免循环。找不到关联对象时不猜测归属。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
+
+两个 2D iframe 通过消息管理器协作：标签面板在对象激活、标签切换和收到 `PROPERTY_PANEL_READY` 时发送 `PROPERTY_OBJECT_SYNC`（含 `objectId`、`schema`、`values`、`qualityTarget`），属性面板据此渲染属性和内联质检表单；属性编辑后发送 `PROPERTY_VALUES_CHANGE`（含 `objectId` 与本次变化字段），标签面板按对象 ID 合并到本地可写副本。合并完成后标签面板必须向宿主发送 `ANNOTATION_ATTRIBUTES_CHANGE`，载荷包含 `objectId`、关联的 `annotationIds` 与完整 `labelAttributes`；宿主据此更新其几何对象保存快照，确保后续保存请求携带最新属性。对象激活同时向宿主发送 `ANNOTATION_ACTIVATE` 定位标注；对象删除后发送 `ANNOTATIONS_SAVE_REQUEST` 请求宿主持久化删除后的完整标注快照；属性面板的内联批注由布局直接调用质检问题保存接口，不经过宿主消息。
+
+两个 iframe 的标题栏关闭按钮通过 `messageEvents` 定向发送：属性面板 `close` → `PROPERTY_PANEL_CLOSE`（场景），标签面板 `close` → `LABEL_PANEL_CLOSE`（场景）。宿主收到后只调整自身布局（收起属性面板，或把标签整栏收到 48px 工具栏），不销毁 iframe；面板的显隐由宿主决定，布局不自行卸载。属性面板关闭前还发送 `property-clear` → `PROPERTY_PANEL_CLEAR`（标签），标签面板据此清空对象选择，避免列表残留高亮，再次点击同一对象即可重新展开属性。
+
+2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100 })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按相同 `createdAt + 创建人` 合并为审核卡片，卡片头使用统一日期工具将审核时间格式化为 `YYYY-MM-DD HH:mm:ss` 并展示审核人；卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。质检历史右侧栏的批注图标使用主题蓝，标注对象图标保持中性灰；切回标注对象面板后两者颜色互换。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
+
+2D 质检历史与标注对象共用右侧 358px 区域，由宿主同时创建 `label`、`qc` 两个 iframe 并按平台消息切换显示，不销毁隐藏 iframe。标注对象工具栏点击批注图标发送 `QUALITY_PANEL_OPEN` 并切换到历史列表；历史列表工具栏点击首个四角图标发送 `LABEL_PANEL_OPEN`。首个图标的提示与语义统一为“标注对象”，不再使用“全屏”；批注入口使用统一的细线对话气泡图标。历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
+
+2D 质检批注暂时改用 dynamicform 表单版 `templates/QcForm.vue`，外壳仍在 `layouts/common/QualityPanel.vue`，负责标题、工具栏切换、目标解析、草稿状态和 `quality-submit` 收集；URL 与宿主目标解析统一维护在 `layouts/common/qualityContext.ts`，模板目录只保留表单模型、校验和展示格式，不读取路由、mock 或通信。目标优先读取 `qualityTarget` 初始化参数，未传对象目标时使用样本目标；无有效目标时展示未就绪并拒绝收集。原批注列表、搜索筛选和 mock 数据暂不启用，列表形态后续单独评估。
 
 Demo QcPanel 根据 mode、qcId 查找历史、处理记录不存在状态，并持有完整 form，负责初始化及覆写已有审核意见。QcForm 使用 `v-model:form` 接收和更新 `{ annotationId: string, opinion: string }`，组件内部同样以 form 模型绑定字段，不再通过 initialData 复制一份独立状态，也不使用 defineExpose 暴露 collectData。只读状态单独传入。
 
@@ -427,11 +476,11 @@ Demo 自动刷新：删除平台 URL 预览和加载按钮。顶部全局参数�
 
 `LabelForm` 通过默认作用域插槽传递 label，由 layout 筛选对象并组合 `ObjectForm`。公共样式放在 templates；道路等工作台定制组件及编排放在 `layouts/road` 等对应目录。公共组件不依赖 Demo、路由、请求或工作台 store。
 
-公共对象模板保留选择/取消、重命名，增加可选显隐与确认删除；标注删除文案明确同时删除场景标注。标签层支持本标签对象数量、批量显隐和确认删除所有对象。删除先更新本地集合、关联和激活状态，再沿现有 ANNOTATION_REMOVE 通知宿主，保留其他标签对象及其属性。隐藏当前对象清空对象和标注选择，显示不强制选中；隐藏对象不可激活标注。
+公共对象模板保留选择/取消、可选显隐与可选直接删除，按 UI 稿移除编辑及下级标注明细。标签层展示本标签对象数量并支持批量显隐，不提供标签级删除入口。隐藏当前对象清空对象和标注选择，显示不强制选中；隐藏对象不可激活标注。
 
 新增 Demo 业务消息 ANNOTATION_VISIBILITY（label → scenario，`{ annotationIds, visible }`）；通过既有 messageEvents/onMessage 扩展处理，不改变 SDK 的内置消息。宿主更新对应标注的 visible 并回传 update，原始几何与属性保持。Demo 用标注表格的“可见性”展示显隐结果，隐藏项仍可管理但不可选中；未来 pc-tool 在 road 适配相应绘制器命令。此 visible 为演示运行态，不作为已确认的后端保存字段。
 
-验收：四种组件组合可用，已保存重命名和属性、对象选择不因切换丢失；对象及标签批量显隐覆盖所有关联标注；确认前不删除、取消无变化、删除后收集无残留；quality/view 的公共模板禁止重命名/删除。关联标签、合并对象在 Demo 中未接通，不复制无效按钮；跨帧分组、trackId 编辑/复制、标签批量属性编辑记录为后续 road/属性表单需求，本轮不宣称旧工作台全部能力已经迁移。
+验收：四种组件组合可用，属性和对象选择不因切换丢失；对象及标签批量显隐覆盖所有关联标注；对象行无编辑、删除及标注明细入口。关联标签、合并对象在 Demo 中未接通，不复制无效按钮；跨帧分组、trackId 编辑/复制、标签批量属性编辑记录为后续 road/属性表单需求，本轮不宣称旧工作台全部能力已经迁移。
 
 属性 iframe 标题旁增加原生选择器，默认“原 demo”，可切换“templates”。现有 demo PropertyForm 文件和默认渲染不改；初始 URL 追加 propertyForm 查询参数，后续通过 PROPERTY_FORM_SWITCH 消息在同一属性 iframe 内切换，保留在途字段消息和两个面板的业务状态。地址区展示可复现当前选择的入口 URL。属性窗口加载完成后补发当前选择，覆盖加载期间切换；无有效任务上下文时不创建 iframe。切换监听在页面离开时清理。
 

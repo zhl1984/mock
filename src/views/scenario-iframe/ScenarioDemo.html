@@ -591,7 +591,7 @@
       import { ScenarioMessageClient } from "./messages/scenario.js";
       import { parseScenarioParams } from "./utils.ts";
       import { createFormDebugAnnotation } from "./layouts/demo/formDebugMock.ts";
-      import { parseQualityObjectTarget } from "./layouts/demo/qualityContext.ts";
+      import { parseQualityObjectTarget } from "./layouts/common/qualityContext.ts";
       // 发布版 ES 替代写法（不要与源码 import 同时使用）：
       // import { ScenarioMessageClient } from "/sdk/scenario-client.es.js";
       // 发布版 IIFE 替代写法（先用普通 script 加载 SDK）：
@@ -1617,7 +1617,11 @@ ${ScenarioMessageClient.prototype.reviewSample.toString()}
             code: `// 通过／驳回只确认审核结果，不负责提交质检意见。
 // 两种方式二选一：方式一直接使用默认任务上下文确认审核。
 try {
-  const success = await scenarioMessageClient.reviewSample({ reviewResult: "REJECTED" });
+  const success = await scenarioMessageClient.reviewSample({
+    reviewResult: "REJECTED",
+    reason: "标注需要修改",
+    feedbackType: "MUST_FIX",
+  });
   console.log("质检已驳回", success);
 } catch (error) {
   console.error(error);

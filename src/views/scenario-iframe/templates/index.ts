@@ -2,6 +2,12 @@ import { defineAsyncComponent, type Component } from "vue";
 
 import type { ScenarioPanelId } from "../type";
 
+export type {
+  ScenarioLabelFormItem,
+  ScenarioObjectFormItem,
+  ScenarioTemplateItemId,
+} from "./types";
+
 /** 面板 ID 到懒加载 Vue 组件的受控注册表。 */
 export const SCENARIO_TEMPLATE_COMPONENTS = {
   label: defineAsyncComponent(() => import("./LabelForm.vue")),
