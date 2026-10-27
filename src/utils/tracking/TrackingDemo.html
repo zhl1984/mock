@@ -212,7 +212,7 @@
             </p>
             <pre>
 // 普通 script
-&lt;script src="/sdk/tracking/tracking.js"&gt;&lt;/script&gt;
+&lt;script src="/sdk/tracking.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   // Tracking 是手动埋点入口，不会自动采集事件
   // const tracking = new TrackingSDK.Tracking();
@@ -220,7 +220,7 @@
 
 // ES Module
 &lt;script type="module"&gt;
-  import { Tracking } from "/sdk/tracking/tracking.es.js";
+  import { Tracking } from "/sdk/tracking.es.js";
   // Tracking 是手动埋点入口，不会自动采集事件
   // const tracking = new Tracking();
 &lt;/script&gt;</pre
@@ -274,7 +274,7 @@ tracking.record(eventType, eventKey, properties, pagePath);</pre
             </p>
             <h3>示例</h3>
             <pre>
-import { Tracking } from "/sdk/tracking/tracking.es.js";
+import { Tracking } from "/sdk/tracking.es.js";
 const tracking = new Tracking();
 tracking.record("function", "button.click", { source: "toolbar" });
 tracking.record("page", "scenario.open", { scenarioId: "demo" }, location.href);</pre
@@ -330,7 +330,7 @@ tracking.record("page", "scenario.open", { scenarioId: "demo" }, location.href);
             </p>
             <h3>使用方式</h3>
             <pre>
-import { ActivityTimer } from "/sdk/tracking/tracking.es.js";
+import { ActivityTimer } from "/sdk/tracking.es.js";
 
 const timer = new ActivityTimer({
   intervalMs: 1000,
@@ -412,7 +412,7 @@ const timer = new ActivityTimer({ format: formatDate });</pre
             </p>
             <h3>使用方式</h3>
             <pre>
-import { Heartbeat } from "/sdk/tracking/tracking.es.js";
+import { Heartbeat } from "/sdk/tracking.es.js";
 
 const heartbeat = new Heartbeat({ intervalMs: 3000 });
 const activity = heartbeat.start(
@@ -491,7 +491,7 @@ heartbeat.destroy();</pre
             </p>
             <h3>引入和启动</h3>
             <pre>
-import { startActivityTracking } from "/sdk/tracking/tracking.es.js";
+import { startActivityTracking } from "/sdk/tracking.es.js";
 
 const output = document.getElementById("duration");
 const destroy = startActivityTracking({
@@ -643,7 +643,7 @@ destroy();</pre
     </div>
     <template id="tracking-import-example">
       <pre>
-import { Tracking } from "/sdk/tracking/tracking.es.js";
+import { Tracking } from "/sdk/tracking.es.js";
 const tracking = new Tracking();</pre
       >
     </template>
@@ -870,7 +870,7 @@ const tracking = new Tracking();</pre
           pauseWhenHidden,
         });
         $("activity-code").textContent =
-          `import { startActivityTracking } from "/sdk/tracking/tracking.es.js";\n\nconst destroy = startActivityTracking({\n  eventKey: ${JSON.stringify(key)},\n  properties: ${JSON.stringify(eventProperties)},\n  pagePath: ${JSON.stringify(pagePath)},\n  heartbeat: ${JSON.stringify(heartbeatOptions, null, 2)},\n  timer: { intervalMs: ${timerInterval}, onTick: ({ formatted }) => { output.textContent = formatted; } },\n  pauseWhenHidden: ${pauseWhenHidden},\n});\n\n// 业务结束时调用\ndestroy();`;
+          `import { startActivityTracking } from "/sdk/tracking.es.js";\n\nconst destroy = startActivityTracking({\n  eventKey: ${JSON.stringify(key)},\n  properties: ${JSON.stringify(eventProperties)},\n  pagePath: ${JSON.stringify(pagePath)},\n  heartbeat: ${JSON.stringify(heartbeatOptions, null, 2)},\n  timer: { intervalMs: ${timerInterval}, onTick: ({ formatted }) => { output.textContent = formatted; } },\n  pauseWhenHidden: ${pauseWhenHidden},\n});\n\n// 业务结束时调用\ndestroy();`;
         $("activity-result").textContent =
           `活动统计已启动；pauseWhenHidden=${pauseWhenHidden}。${pauseWhenHidden ? "切换标签页将暂停计时并关闭心跳段，返回后恢复。" : "隐藏页面仍会统计时间和安排心跳。"} 修改配置后需销毁并重新启动。`;
       });
