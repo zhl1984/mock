@@ -478,10 +478,7 @@ deploy-prod-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '($CI_COMMIT_BRANCH == "main") && $AUTO_DEPLOY_PROD == "true"'
-      when: on_success
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: manual
+    # 2026-10-28 退役：此分支不部署生产，发版统一走 tag 流水线 deploy-prod-tag-*
     - when: never
   environment:
     name: production
