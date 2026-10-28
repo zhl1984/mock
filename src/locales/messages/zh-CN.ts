@@ -1648,7 +1648,9 @@ export default {
       reassign: {
         title: "重新指派",
         empty: "暂无匹配的标注员",
+        reviewerEmpty: "暂无匹配的审核员",
         memberLabel: "项目标注员成员",
+        reviewerMemberLabel: "项目审核员成员",
         assigneePlaceholder: "指派处理人：",
       },
       feedback: {
@@ -1656,6 +1658,7 @@ export default {
         reassignSoon: "重新指派功能即将上线",
         memberLoadFailed: "成员加载失败",
         selectMember: "请选择一名标注员",
+        selectReviewer: "请选择一名审核员",
         sameAssignee: "指派处理人与当前处理人相同，请重新选择",
         reassignSuccess: "已将任务指派给 {name}",
         reassignFailed: "重新指派失败",

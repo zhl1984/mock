@@ -3,7 +3,7 @@ import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ProjectTaskView from "@/components/ProjectTaskView/index.vue";
-import type { TaskWorkItem, TaskWorkStatus } from "@/api/task";
+import type { TaskWorkItem, TaskWorkStatus, TaskWorkType } from "@/api/task";
 import type {
   AnnotationTask,
   AnnotationTaskStatus,
@@ -62,10 +62,13 @@ const taskViewRef = ref<InstanceType<typeof ProjectTaskView>>();
 /** 重新指派弹窗开关与当前操作任务；弹窗内部自行加载成员并提交指派。 */
 const reassignOpen = ref(false);
 const reassignTask = ref<AnnotationTask>();
+/** 当前操作任务的类型；弹窗据此展示标注员或审核员候选。 */
+const reassignTaskType = ref<TaskWorkType>("annotation");
 
-/** 打开重新指派弹窗并记录当前任务。 */
+/** 打开重新指派弹窗并记录当前任务及其类型。 */
 function handleReassign(record: TaskWorkItem): void {
   reassignTask.value = toReassignTask(record);
+  reassignTaskType.value = record.type;
   reassignOpen.value = true;
 }
 
@@ -107,6 +110,7 @@ onMounted(() => {
       v-model:open="reassignOpen"
       :project-code="projectCode"
       :task="reassignTask"
+      :task-type="reassignTaskType"
       @assigned="handleReassigned"
     />
   </main>
