@@ -33,12 +33,25 @@ export interface FilterForm {
   strict?: boolean;
 }
 
-/** 在 Ant Design Vue 原生列配置上增加平台级显隐和筛选能力。 */
+/** 导出元数据不依赖 ExcelJS；日期等业务对象由 formatter 提前转换。 */
+export interface DmTableExcelColumnConfig<RecordType extends object> {
+  title?: string;
+  visible?: boolean;
+  formatter?: (context: {
+    cellValue: unknown;
+    record: RecordType;
+    column: DmTableColumn<RecordType>;
+  }) => string | number | boolean | null | undefined;
+}
+
+/** 在 Ant Design Vue 原生列配置上增加平台级显隐、筛选及导出元数据。 */
 export interface DmTableColumn<
   RecordType extends object = Record<string, unknown>,
 > extends ColumnType<RecordType> {
   visible?: boolean;
   dmFilter?: DmFilterConfig;
+  excel?: DmTableExcelColumnConfig<RecordType> | false;
+  children?: DmTableColumn<RecordType>[];
 }
 
 /** 组件内部使用的轻量列结构，避免 Vue 反复展开原生递归泛型。 */

@@ -28,6 +28,7 @@
 - 空数据且非加载状态使用 a-table 原生 `emptyText` 行展示空态，表头和空态保持在同一个表格内部；调用方可通过 `emptyText` Slot 自定义内容，原生 `locale` 不被改写，列头和分页继续展示且保持可交互。
 - 调用方传入的 `scroll.x` 和显式 `scroll.y` 保持优先，组件仅补充缺省的容器高度滚动。
 - `columns` 兼容 Ant Design Vue 原生列配置。
+- 列支持可选导出元数据 `excel: false | { title?, visible?, formatter? }`，分组 children 递归支持相同类型；仅供导出转换读取，不改变 Table 展示行为。导出显隐优先使用 excel.visible，再回退列 visible，缺省为 true。
 - 列可使用 `visible` 控制默认显隐，使用 `configurable` 控制字段管理器是否允许修改。
 - 过滤类型支持 `text`、`enum`、`number`、`date` 和 `dateRange`。
 - 枚举选项由调用方通过 `options` 提供，组件不负责异步加载。
