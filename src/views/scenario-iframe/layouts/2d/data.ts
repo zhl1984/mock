@@ -202,8 +202,9 @@ export function toQualityHistoryItems(
       severityColor: record.issueLevel === "MUST_FIX" ? "red" : "gold",
       // 扁平质检记录未返回对象存续状态，2D 暂不标记对象已删除。
       objectDeleted: false,
-      // 2D 按“审核时间 + 审核人”合并同批审核，分组键由调用方决定。
-      groupKey: `${record.createdAt}|${record.createdByName ?? ""}`,
+      // 2D 按审核人合并：同一审核人的全部记录放在一张卡片中。
+      // 审核人缺失时以记录 ID 兜底，避免把无法识别的记录并入同一张卡片。
+      groupKey: record.createdByName?.trim() || `unknown-${record.id}`,
     };
   });
 }

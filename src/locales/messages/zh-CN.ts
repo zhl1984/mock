@@ -60,6 +60,7 @@ export default {
     annotationObjects: "标注对象",
     qualityComment: "质检批注",
     reviewComments: "审核批注",
+    sampleComment: "样本批注",
     saveQualityComment: "保存",
     qualityHistory: "质检历史",
     globalLabels: "全局标签",

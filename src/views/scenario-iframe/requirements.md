@@ -432,9 +432,13 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 两个 iframe 的标题栏关闭按钮通过 `messageEvents` 定向发送：属性面板 `close` → `PROPERTY_PANEL_CLOSE`（场景），标签面板 `close` → `LABEL_PANEL_CLOSE`（场景）。宿主收到后只调整自身布局（收起属性面板，或把标签整栏收到 48px 工具栏），不销毁 iframe；面板的显隐由宿主决定，布局不自行卸载。属性面板关闭前还发送 `property-clear` → `PROPERTY_PANEL_CLEAR`（标签），标签面板据此清空对象选择，避免列表残留高亮，再次点击同一对象即可重新展开属性。
 
-2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100 })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按相同 `createdAt + 创建人` 合并为审核卡片，卡片头使用统一日期工具将审核时间格式化为 `YYYY-MM-DD HH:mm:ss` 并展示审核人；卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。质检历史右侧栏的批注图标使用主题蓝，标注对象图标保持中性灰；切回标注对象面板后两者颜色互换。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
+2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100 })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。质检历史右侧栏的批注图标使用主题蓝，标注对象图标保持中性灰；切回标注对象面板后两者颜色互换。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
 
 2D 质检历史与标注对象共用右侧 358px 区域，由宿主同时创建 `label`、`qc` 两个 iframe 并按平台消息切换显示，不销毁隐藏 iframe。标注对象工具栏点击批注图标发送 `QUALITY_PANEL_OPEN` 并切换到历史列表；历史列表工具栏点击首个四角图标发送 `LABEL_PANEL_OPEN`。首个图标的提示与语义统一为“标注对象”，不再使用“全屏”；批注入口使用统一的细线对话气泡图标。历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
+
+质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主在 `QUALITY_PANEL_OPEN` 命中已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`），布局通过 `registerMessageHandler` 订阅后调用同一加载方法；历史面板内再次点击已激活的批注入口图标时，公共外壳发出本地 `refresh` 事件，由 2D 布局同样调用加载方法。刷新失败时与首次加载一致：清空列表并提示接口错误，不回退旧数据或静态数据。
+
+2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板只发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主；弹窗、表单校验、样本级问题保存和结果提示全部由接入场景 SDK 的宿主（图像工作台）实现，iframe 不渲染弹窗、不读取批注表单，也不直接调用质检问题保存接口，避免弹窗被 358px 面板视口挤压。宿主保存成功后同样发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不产生 iframe 内交互，也不影响已有质检历史展示。
 
 2D 质检批注暂时改用 dynamicform 表单版 `templates/QcForm.vue`，外壳仍在 `layouts/common/QualityPanel.vue`，负责标题、工具栏切换、目标解析、草稿状态和 `quality-submit` 收集；URL 与宿主目标解析统一维护在 `layouts/common/qualityContext.ts`，模板目录只保留表单模型、校验和展示格式，不读取路由、mock 或通信。目标优先读取 `qualityTarget` 初始化参数，未传对象目标时使用样本目标；无有效目标时展示未就绪并拒绝收集。原批注列表、搜索筛选和 mock 数据暂不启用，列表形态后续单独评估。
 
