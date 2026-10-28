@@ -2,8 +2,8 @@
   <slot v-if="controlledView" name="layout" :form="PropertyFields">
     <PropertyFields />
   </slot>
-  <section v-else ref="panelRoot" class="scenario-property-panel">
-    <header ref="headerRoot" class="spp-header">
+  <section v-else class="scenario-property-panel">
+    <header class="spp-header">
       <h1 class="spp-title font-md font-bold">
         {{ $t("scenarioIframeLayout.objectProperty") }}
       </h1>
@@ -18,7 +18,7 @@
       </a-button>
     </header>
 
-    <div ref="contentRoot" class="spp-content">
+    <div class="spp-content">
       <ScenarioPropertyForm
         :schema="schema"
         :values="values"
@@ -27,14 +27,14 @@
       />
     </div>
 
-    <section v-if="isQualityMode" ref="qualityRoot" class="spp-quality">
+    <section v-if="isQualityMode" class="spp-quality">
       <ScenarioQcForm
         v-model:form="qualityForm"
         :target="qualityTarget"
         :validation-requested="validationRequested"
         compact
       />
-      <footer ref="footerRoot" class="spp-footer pd-t-16 pd-x-24 pd-b-24">
+      <footer class="spp-footer pd-t-16 pd-x-24 pd-b-24">
         <a-button
           type="primary"
           size="large"
@@ -51,15 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  h,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { CloseOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
@@ -109,8 +101,6 @@ const emit = defineEmits<{
   (event: "property-clear"): void;
   /** 表单挂载后请求标签面板补发当前对象快照。 */
   (event: "property-ready", payload: object): void;
-  /** 把属性卡片的真实内容高度同步给宿主，由宿主调整 iframe 容器。 */
-  (event: "property-resize", payload: { height: number }): void;
   /** 把单次字段修改按对象 ID 回传给标签面板。 */
   (
     event: "property-change",
@@ -138,14 +128,6 @@ function PropertyFields() {
 const themeStore = useThemeStore();
 const route = useRoute();
 const { t } = useI18n();
-const panelRoot = ref<HTMLElement | null>(null);
-const headerRoot = ref<HTMLElement | null>(null);
-const contentRoot = ref<HTMLElement | null>(null);
-const qualityRoot = ref<HTMLElement | null>(null);
-const footerRoot = ref<HTMLElement | null>(null);
-let lastReportedHeight = 0;
-let resizeObserver: ResizeObserver | undefined;
-
 // 初始快照只在挂载时读取一次，避免消息与 props 同时更新时互相覆盖。
 const schema = ref<DynamicFormField[] | undefined>(
   props.initialSnapshot?.schema,
@@ -310,48 +292,12 @@ function handlePropertyChange(changes: Record<string, unknown>) {
   emit("property-change", { objectId: objectId.value, values: changes });
 }
 
-/** 计算标题、完整表单内容和底部操作的真实高度，避免 iframe 空白区域覆盖画布。 */
-function reportPropertyHeight() {
-  const panel = panelRoot.value;
-  const header = headerRoot.value;
-  const content = contentRoot.value;
-  if (!panel || !header || !content) return;
-  const form = content.firstElementChild as HTMLElement | null;
-  // 表单自身可能在已缩短的 iframe 内滚动，必须读取其完整 scrollHeight 才能再次扩高。
-  const contentHeight = Math.max(content.scrollHeight, form?.scrollHeight ?? 0);
-  const height = Math.ceil(
-    header.offsetHeight +
-      contentHeight +
-      (qualityRoot.value?.offsetHeight ?? 0),
-  );
-  if (height <= 0 || height === lastReportedHeight) return;
-  lastReportedHeight = height;
-  emit("property-resize", { height });
-}
-
-/** Vue 完成表单或模式更新后再读取布局尺寸，保证上报的是最新内容。 */
-function schedulePropertyResize() {
-  void nextTick(reportPropertyHeight);
-}
-
-watch([schema, values, isQualityMode], schedulePropertyResize, { deep: true });
-
 onMounted(() => {
   // 受控布局的生命周期由宿主入口管理，不能重复发就绪、测量或注册旧消息。
   if (props.controlledView) return;
   emit("property-ready", {});
-  schedulePropertyResize();
-  // 宽度、字体或表单控件自身尺寸变化时重新计算内容高度。
-  if (typeof ResizeObserver !== "undefined") {
-    resizeObserver = new ResizeObserver(reportPropertyHeight);
-    if (panelRoot.value) resizeObserver.observe(panelRoot.value);
-    if (contentRoot.value) resizeObserver.observe(contentRoot.value);
-    if (qualityRoot.value) resizeObserver.observe(qualityRoot.value);
-    if (footerRoot.value) resizeObserver.observe(footerRoot.value);
-  }
 });
 onBeforeUnmount(() => {
-  resizeObserver?.disconnect();
   unregister?.();
   unregisterCollector?.();
 });
@@ -439,14 +385,14 @@ async function handleQualitySave() {
 }
 
 .spp-content {
-  /* 属性较少时不拉伸占满剩余高度，让批注和保存紧跟表单。 */
+  /* 面板保持与标签栏等高，属性内容超出可用区域时仅在此处滚动。 */
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
   scrollbar-width: none;
 }
 
-/* 滚动由属性容器统一承担，表单本身按真实内容高度参与面板上报。 */
+/* 滚动由属性容器统一承担，表单本身按真实内容高度布局。 */
 .spp-content :deep(.scenario-property-form) {
   height: auto;
   overflow: visible;
