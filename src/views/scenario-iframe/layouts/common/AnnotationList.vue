@@ -4,7 +4,12 @@
     class="scenario-annotation-list"
     @click.stop
   >
-    <li v-for="id in object.annotations" :key="id" class="sal-item">
+    <li
+      v-for="id in object.annotations"
+      :key="id"
+      class="sal-item"
+      :class="{ 'sal-item--active': id === active }"
+    >
       <button
         type="button"
         class="sal-select"
@@ -86,8 +91,18 @@ function handleDelete(annotationId: ScenarioTemplateItemId) {
   display: flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.sal-item--active {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
 }
 .sal-select {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   color: inherit;

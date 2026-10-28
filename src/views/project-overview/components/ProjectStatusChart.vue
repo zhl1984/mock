@@ -6,6 +6,7 @@ import type { EChartsOption } from "echarts";
 import DmCharts from "@/components/Charts/index.vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { formatThousands } from "@/utils/format";
+import { ProjectOverviewStatusKey } from "@/api/project-overview";
 import type { ProjectOverviewChartItem } from "@/views/project-overview/types";
 
 const props = defineProps<{ items: ProjectOverviewChartItem[] }>();
@@ -13,11 +14,11 @@ const { t } = useI18n();
 
 /** 项目总览状态色。未列出的 key 用中性色，避免误用数据总览的状态编码。 */
 const statusColors: Record<string, string> = {
-  NOT_STARTED: "#6ea1ff",
-  IN_PROGRESS: "#1677ff",
-  PAUSED: "#faad14",
-  COMPLETED: "#22b983",
-  CLOSED: "#ef6b62",
+  [ProjectOverviewStatusKey.Pending]: "#6ea1ff",
+  [ProjectOverviewStatusKey.Processing]: "#faad14",
+  [ProjectOverviewStatusKey.Running]: "#1677ff",
+  [ProjectOverviewStatusKey.Completed]: "#22b983",
+  [ProjectOverviewStatusKey.Failed]: "#ef6b62",
 };
 
 /** 环形中心使用各状态项目数合计。 */

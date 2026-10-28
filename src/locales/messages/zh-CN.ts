@@ -2476,11 +2476,11 @@ export default {
       },
     },
     status: {
-      NOT_STARTED: "待启动",
-      IN_PROGRESS: "进行中",
-      PAUSED: "已暂停",
+      PENDING: "待启动",
+      PROCESSING: "系统处理中",
+      RUNNING: "进行中",
       COMPLETED: "已完成",
-      CLOSED: "已关闭",
+      FAILED: "失败",
     },
     progress: {
       RISK: "风险项目",
