@@ -123,22 +123,10 @@ async function loadTaskList(): Promise<void> {
 // 任务状态环形图的固定顺序与配色；标签、筛选与图例共用同一组状态定义。
 const statusOrder: TaskWorkStatus[] = ["pending", "inProgress", "completed"];
 const statusColors: Record<TaskWorkStatus, string> = {
-  pending: "#f5a623",
+  pending: "#d9d9d9",
   inProgress: "#1677ff",
   completed: "#52c41a",
 };
-const statusTagClasses: Record<TaskWorkStatus, string> = {
-  pending: "dm-tag-4",
-  inProgress: "dm-tag-2",
-  completed: "dm-tag-3",
-};
-
-/** 返回任务状态对应标签类名；插槽记录类型宽泛，先收窄再索引避免隐式 any。 */
-function getStatusTagClass(status: unknown): string {
-  return typeof status === "string" && status in statusTagClasses
-    ? statusTagClasses[status as TaskWorkStatus]
-    : "";
-}
 
 /** 环形图中心任务总数：三种状态数量求和。 */
 const taskTotal = computed(
@@ -214,6 +202,14 @@ function toRatioPercent(part: number, total: number): number {
   return Math.round((part / total) * 1000) / 10;
 }
 
+/** 图例中各状态占任务总数的百分比（保留 1 位小数；总数为 0 时 0%）。 */
+function getStatusPercent(status: TaskWorkStatus): string {
+  return `${toRatioPercent(
+    statistics.value?.sampleStatistics[`${status}Count`] ?? 0,
+    taskTotal.value,
+  )}%`;
+}
+
 /** 整体生产进度（已完成/数据总量）的进度条百分数。 */
 const progressPercent = computed(() =>
   toRatioPercent(
@@ -234,15 +230,32 @@ const unfinishedRatioPercent = computed(() =>
 /** 日产量采用平滑折线和浅色面积，坐标轴范围随统计数据自适应。 */
 const productionChartOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: "axis" },
-  grid: { left: 8, right: 12, top: 16, bottom: 4, containLabel: true },
+  // 图例固定右上角（设计稿样式），网格顶部预留图例空间。
+  legend: {
+    show: true,
+    right: 0,
+    top: 0,
+    icon: "rect",
+    itemWidth: 12,
+    itemHeight: 12,
+  },
+  grid: { left: 8, right: 12, top: 32, bottom: 4, containLabel: true },
   xAxis: {
     type: "category",
     boundaryGap: false,
     data: statistics.value?.dailyProduction.map((point) => point.date) ?? [],
   },
-  yAxis: { type: "value", min: 0, splitNumber: 4 },
+  // 横向网格线使用虚线，与设计稿一致。
+  yAxis: {
+    type: "value",
+    min: 0,
+    splitNumber: 4,
+    splitLine: { lineStyle: { type: "dashed" } },
+  },
   series: [
     {
+      // 图例与卡片标题共用同一文案；系列有名称时右上角图例才会渲染。
+      name: t("taskManagement.projectTask.statistics.daily"),
       type: "line",
       smooth: true,
       symbol: "circle",
@@ -280,13 +293,14 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "name",
     key: "name",
     className: "font-bold",
-    width: 280,
+    width: 220,
   },
   {
     title: t("taskManagement.projectTask.table.type"),
     dataIndex: "type",
     key: "type",
     width: 140,
+    align: "center",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -298,6 +312,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 140,
+    align: "center",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -309,7 +324,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
-    align: "right",
+    align: "center",
     customRender: ({ record }) => formatThousands(record.sampleCount, 0),
   },
   {
@@ -318,7 +333,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "processedCount",
     key: "processedCount",
     width: 140,
-    align: "right",
+    align: "center",
     customRender: ({ record }) => formatThousands(record.processedCount, 0),
   },
   {
@@ -450,6 +465,7 @@ onMounted(() => {
                 <strong>{{
                   statistics?.sampleStatistics[`${status}Count`] ?? 0
                 }}</strong>
+                <span>{{ getStatusPercent(status) }}</span>
               </div>
             </div>
           </div>
@@ -460,16 +476,17 @@ onMounted(() => {
             {{ t("taskManagement.projectTask.statistics.data") }}
           </h2>
           <div class="ptv-data-total">
-            <strong class="font-xxl">{{
+            <strong class="font-xxxl">{{
               formatThousands(statistics?.dataStatistics.totalCount ?? 0, 0)
             }}</strong>
-            <span>{{ t("taskManagement.projectTask.statistics.items") }}</span>
           </div>
           <!-- 五项数据指标按设计稿一行五列排布。 -->
           <div class="ptv-data-metrics">
             <div v-for="metric in dataMetrics" :key="metric.key">
               <span>{{ metric.label }}</span>
-              <strong>{{ formatThousands(metric.value, 0) }}</strong>
+              <strong class="font-xxl">{{
+                formatThousands(metric.value, 0)
+              }}</strong>
             </div>
           </div>
           <!-- 整体生产进度：标题行右侧展示已完成/总量。 -->
@@ -534,9 +551,7 @@ onMounted(() => {
               {{ t(`taskManagement.projectTask.type.${record.type}`) }}
             </template>
             <template v-else-if="column.key === 'status'">
-              <a-tag :class="getStatusTagClass(record.status)">
-                {{ t(`taskManagement.projectTask.status.${record.status}`) }}
-              </a-tag>
+              {{ t(`taskManagement.projectTask.status.${record.status}`) }}
             </template>
             <template v-else-if="column.key === 'actions'">
               <div class="table-actions">
@@ -565,9 +580,9 @@ onMounted(() => {
 .ptv-overview {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(300px, 1fr) minmax(
-      360px,
-      1.2fr
+  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.25fr) minmax(
+      320px,
+      1fr
     );
   gap: 16px;
 }
@@ -595,15 +610,15 @@ onMounted(() => {
 
 .ptv-status-body {
   display: flex;
-  height: 190px;
+  height: 220px;
   align-items: center;
   justify-content: space-around;
 }
 
 .ptv-status-chart {
-  width: 150px;
-  height: 150px;
-  flex: 0 0 150px;
+  width: 170px;
+  height: 170px;
+  flex: 0 0 170px;
 }
 
 .ptv-status-legend {
@@ -612,7 +627,7 @@ onMounted(() => {
 
 .ptv-legend-row {
   display: grid;
-  grid-template-columns: 8px minmax(56px, 1fr) 24px;
+  grid-template-columns: 8px minmax(56px, 1fr) 24px 44px;
   align-items: center;
   gap: 8px;
   margin: 14px 0;
@@ -634,7 +649,7 @@ onMounted(() => {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin: 14px 0 12px;
+  margin: 8px 0 18px;
   color: var(--dm-text-2);
 }
 
@@ -655,6 +670,7 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  margin-bottom: 10px;
 }
 
 .ptv-data-metrics strong {
