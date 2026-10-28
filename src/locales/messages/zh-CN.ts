@@ -26,6 +26,16 @@ export default {
     viewHistory: "查看质检记录",
     reviewer: "审核人",
     objectDeleted: "关联对象已不存在",
+    backToHistory: "返回历史",
+    locateObject: "定位对象",
+    refreshHistory: "刷新",
+    retry: "重试",
+    searchLoadedHistory: "搜索当前页批注",
+    locate: {
+      success: "已定位对象",
+      unavailable: "当前无法定位该对象",
+      failed: "定位失败，请重试",
+    },
     validation: {
       required: "请输入质检意见",
       maxLength: "质检意见不能超过 {max} 字符",

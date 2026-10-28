@@ -2,6 +2,16 @@
 
 pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
 
+## pc-tool 质检批次（2026-10-27，Mock 已实现）
+
+详见 [质检与历史接入计划](../../../docs/requirements/scenario-iframe/pc-tool-quality-integration-plan.md)。按 2026-10-28 修订，PC 对象质检按钮由 `road/PropertyPanel.vue` 绘制，`road/PropertyEntry.vue` 校验上下文后发送 `open-quality-comment`；common PropertyPanel 复用字段能力，PropertyForm 仅处理动态字段。公共 QualityPanel 管理目标、权限、草稿和唯一保存，通过 `actions` 作用域插槽向业务 layout 提供 `saving/canSave/save`，不内置 footer 按钮或其样式；road 自行绘制操作区。公共 QcHistory 保留历史查询与分页，road 负责道路定位适配，宿主执行专业运行时动作。已有 2D 默认接口、内联质检及 collector 保留，新 PC 模式显式启用且不双写。下方第二阶段 ObjectForm 入口描述仍适用于 Demo/已有调用方，不作为 PC 的入口要求。
+
+本次恢复暂存以最新上游功能优先：保留 `9160be85` 带入的样本批注入口、历史刷新事件及按审核人分组能力，不以 PC 接入覆盖其他工作台功能。10-27 将 PC 按钮放入 common 的方案由上述要求替代；本轮验收需覆盖上游旧模式入口/刷新/分组、PC 新模式保存与历史，以及业务 layout 控制 footer 和属性按钮时的权限、过期上下文保护。既有测试记录仅证明对应历史版本，不自动作为本轮通过结论。
+
+当前版本 API 定义尚未提供，本批优先复用场景约定/Mock，缺口暂借旧质检接口结构，明确标注“仅用于现阶段 Mock 调试，非已确认的当前版本接口”。通过可替换数据源验证 PC 与公共场景的新增、历史回读、详情和定位交互；不得将 Mock 字段固化到公共 Panel 或冒充后端能力，正式接口联调另行验收。
+
+实现使用可选 `session/dataSource` 公共 Panel 模式，未传时沿用已有 collector/items 行为；一个 road QualityEntry 提供 `pc-qc` / `pc-qc-history` 通信与排版。PC 显式开发开关为 `roadPanel=1&roadQualityMock=1`。新增和历史共享同标签页 sessionStorage（key `scenario-quality-mock-v1`），刷新保留、关页清理；数据源有故障/延迟注入，保存前向宿主复核权限与目标。同样本按明确帧/对象映射定位，跨样本不可定位；已通过浏览器新增/回读/详情/同帧定位验证，完整证据和未覆盖范围见专项计划。2D 调用与 templates 源码本批未修改。
+
 ## common 增量接入 pc-tool（2026-10-27，当前批次）
 
 第二版修正：road 必须直接消费原 `common/LabelPanel.vue` 与 `common/PropertyPanel.vue`，公共组件负责 templates 编排，road 只保留专属布局、工具区和通信适配。新增受控接口显式启用；未传新参数的 2D 保持旧协议、事件、质检和保存时机。受控与旧状态监听不得同时生效。组件通过插槽开放专属内容，禁止把完整公共模板编排重新放回 road。验收包括两种接入模式的真实组件交互及状态隔离。

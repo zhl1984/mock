@@ -4,6 +4,18 @@
 
 下列条目保留各阶段范围与验收约定；历史范围与后续条目不一致时，以较新的要求为准。第三阶段完整计划和状态记录由下方链接访问。
 
+## 质检与历史接入（2026-10-27，Mock 已实现）
+
+按 [质检专项接入计划](../../../../../docs/requirements/scenario-iframe/pc-tool-quality-integration-plan.md)继续。2026-10-28 修订：对象质检按钮由 `road/PropertyPanel.vue` 绘制，`road/PropertyEntry.vue` 校验对象、权限和当前上下文后发送 `open-quality-comment`；撤回 10-27 为 PC 新增的 common PropertyPanel `qualityEntry/quality-open/QualityAction`，不触碰其原 2D 内联质检。入口不能进入 PropertyForm 或另起对象行入口。无属性对象仍可质检，属性只读与评论权限分开；Mock 下允许未保存单对象使用显式运行时映射，不能伪造后端 backId，批量临时 ID 不可用于单对象质检。真实对象主键要求待当前版本接口定义确认。
+
+common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负责公共查询、分页、详情和定位请求状态；road 提供专属排版、道路身份与定位适配，pc-tool 执行运行时切帧/选择。PC 保留居中意见窗口和右侧历史栏；新保存链路不同时运行旧 iframe 保存或 SDK 全局收集写入。2D 默认路径不切换，旧 ObjectForm 可选能力保留。具体验收、接口缺口与回退条件见专项计划。
+
+质检 footer 的 DOM、按钮及样式由 `road/QualityEntry.vue` 单独处理。common QualityPanel 只通过 `actions` 作用域插槽提供 `saving/canSave/save`，road 调用公共 `save`，不复制正文校验、草稿或保存逻辑。未提供插槽时不自动生成 PC 操作栏。恢复暂存冲突时保留上游样本批注入口、历史刷新事件和审核人分组能力；验收同时覆盖上游旧模式与 PC 数据源模式，避免同名刷新处理导致旧事件失效或重复查询。
+
+本批先以显式开发 Mock 验证新增 → 历史回读 → 详情/定位，优先采用场景已有约定/Mock，缺口暂借旧质检结构。所有临时接口与数据注明“仅用于现阶段 Mock 调试，非已确认的当前版本接口”，新增与历史共享同一调试数据源；未命中 Mock 不静默请求真实后端，不改变 2D 或全局鉴权。正式接口、落库和真实跨样本接口另行验收。
+
+已落地 `QualityEntry.vue`，注册 `pc-qc` / `pc-qc-history` 并直接消费 common 两个 Panel，旧 `qc` / `qc-history` 保留。PC 开发开关为 `roadPanel=1&roadQualityMock=1`，iframe 需 `qualityMock=1`；SDK 需预先构建。前端会话冻结目标，保存前请求宿主校验；同样本精确定位由 PC 执行，跨样本明确不可定位。历史数据使用同源同标签页 sessionStorage key `scenario-quality-mock-v1`，刷新保留、关闭标签页清理。新增权限同步只取消待保存校验，不取消只读历史定位。故障注入、数据寿命、测试及浏览器证据见专项计划；正式接口待确认。
+
 ## common 增量接入（2026-10-27，当前执行要求）
 
 - 第二版以原公共组件为入口：`Pc.vue -> common/LabelPanel.vue`，属性入口 `-> common/PropertyPanel.vue`。road 不再直接编排标签/对象模板；工作台专属筛选、全局属性、元信息和追踪区通过插槽、配置与局部样式提供。原公共 Panel 的 2D 默认行为和协议不变，显式受控路径不能同时注册旧状态监听。原文“common 两个既有面板外壳不强制更换”仅指 2D 调用方，不得解释为 pc-tool 绕过公共 Panel。

@@ -40,15 +40,17 @@ vi.mock("./PropertyPanel.vue", () => ({
     setup(_props: unknown, { attrs, slots }: SetupContext) {
       return () => {
         shared.attrs = { ...attrs };
-        return slots.default?.();
+        return h("div", [slots.default?.(), slots.quality?.()]);
       };
     },
   },
 }));
 
 let app: App | undefined;
+let root: HTMLDivElement;
 afterEach(() => {
   app?.unmount();
+  root?.remove();
 });
 
 describe("道路独立属性入口", () => {
@@ -72,7 +74,9 @@ describe("道路独立属性入口", () => {
         }),
     });
     app.use(i18n);
-    app.mount(document.createElement("div"));
+    root = document.createElement("div");
+    document.body.append(root);
+    app.mount(root);
     expect(ready).toHaveBeenCalledTimes(1);
     const payload = {
       context: {
@@ -108,8 +112,8 @@ describe("道路独立属性入口", () => {
     expect(shared.attrs.disabled).toBe(true);
     const events = shared.attrs as {
       onClose: () => void;
-      "onQuality-comment": () => void;
       "onTrack-id-change": (value: string) => void;
+      "onQuality-comment": () => void;
     };
     (shared.formAttrs.onChange as (values: Record<string, unknown>) => void)({
       value: "blocked",
@@ -136,6 +140,7 @@ describe("道路独立属性入口", () => {
     });
     await nextTick();
     events.onClose();
+    events["onQuality-comment"]();
     expect(intent).toHaveBeenCalledTimes(2);
     app.unmount();
     app = undefined;

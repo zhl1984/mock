@@ -1,213 +1,234 @@
-# pc-tool 接入公共质检与质检历史计划
+# pc-tool 质检与质检历史接入计划
 
-> 状态：实施计划，尚未开始业务代码修改。核对日期：2026-10-27。
-> 源码基线：fe-management `a82c08c4`、xtreme-frontend `f0f7661`，并包含当前工作区已有的 road 表单接入改动。实施前重新核对工作区，不覆盖现有未提交修改。
+日期：2026-10-27。状态：Mock 接入已实现并完成首轮浏览器验证，正式 API 待确认。承接 [common 面板接入批次](./pc-tool-public-road-integration-plan.md) 与 [阶段三完整计划](./phase-three-development-plan.md)，不将 Mock 可用等同于正式接入完成。下文保留设计依据与阶段要求，当前落地范围以本节记录为准。
 
-## 1. 本轮目标与边界
+## 2026-10-28 恢复暂存与布局职责修订
 
-保留 pc-tool 现有的样本评论、对象评论、质检历史入口和弹窗位置，将内部内容接到 scenario-iframe 的 road 布局，复用公共 `QcForm`、`QcHistory`，完成真实保存、历史查询和可验证的定位。
+当前管理端基线为 `feature/v0.8`、HEAD `a2dc2c91`，包含上游 `9160be85` 的质检增量。冲突功能以对方为先，保留样本批注入口、历史刷新事件、按审核人分组及相关 API/2D 适配，不以 PC Mock 接入覆盖已有工作台能力。
 
-- 评论保留居中弹窗，独立历史保留右侧抽屉；复用 `QualityCommentLayer.vue` 的关闭、尺寸适配等行为。
-- 公共 `templates` 不修改。表单与历史的加载、错误、操作按钮、分页、业务转换放在 road 布局或 API 适配层。
-- 现有标签、对象属性表单接入保持当前结构；本轮不以整个 Editor 数据层迁移为前置条件。
-- 不增加通过/退回、评论编辑/删除、批量评论，不因保存评论改变任务状态，不修改标注脏状态。
-- 样本评论可先闭环；对象评论先覆盖具有真实持久化身份的对象。未保存对象策略见第 4 节，不能用临时 ID 冒充后端 ID。
-- 本计划细化第三阶段计划的质检子任务，不表示第三阶段 P4/P5 或审核能力全部完成。
+- PC 属性质检按钮和排版回归 `road/PropertyPanel.vue`，`road/PropertyEntry.vue` 校验对象、权限和当前上下文后发 `open-quality-comment`。撤回上一批为 PC 新增的 common PropertyPanel `qualityEntry/quality-open/QualityAction`；原 2D 内联质检、保存和 collector 保留。
+- 质检 footer 由 `road/QualityEntry.vue` 通过 common QualityPanel 的 `actions` 作用域插槽（`saving/canSave/save`）单独绘制。common 不内置按钮、footer DOM 或样式；仍持有草稿、校验、失败反馈、防重与唯一保存，road 不另建保存流程。
+- common QcHistory 合并两种刷新职责：旧 items 模式保持上游 `refresh` 事件，新数据源模式执行公共查询；保留 `showSampleComment/sample-comment` 和现有分组契约。
+- 本轮验收要求：旧模式样本批注显隐/事件、刷新与审核人分组不退化；PC 业务 footer 调用公共保存，失败保留草稿、防重与权限变化仍有效；属性只读不误禁质检，无属性对象可进入，过期对象/帧消息不转发。已有 10-27 测试/浏览器记录是历史证据，本轮结果需另行记录。
 
-## 2. Phase 0：已完成的资料发现与当前差异
+以下当前职责已按此修订同步；10-27 将 PC 按钮和 footer 固定放入 common 的方案不再适用。
 
-### 2.1 应作为实施依据的资料
+本轮验证：10 文件 41 项定向测试通过，包含上游入口、刷新、审核人分组和 PC 保存/权限/会话回归；`corepack yarn build`（含 SDK）通过，定向 Prettier 与 `git diff --check` 通过。定向 ESLint 无错误，测试替身有 3 条多组件警告。显式 app 类型检查有 147 项全仓诊断，本轮修改文件无诊断，未声称全仓类型通过。Git 未合并项已清空，保留原 stash，未提交。浏览器仅打开独立测试页和样本弹窗，本轮未完成保存/回读的端到端复验，不能沿用 10-27 的浏览器结果作为本轮证据。
 
-以下路径除注明 pc-tool 外均相对 fe-management；位置以本次源码基线为准。
+## 2026-10-27 Mock 实现与验证记录
 
-| 依据                                                                                                              | 已核实内容与用途                                                         |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `docs/requirements/scenario-iframe/phase-three-development-plan.md` §5.5、P5                                      | 固定评论目标、正式身份、权限、历史定位及保存职责边界                     |
-| `src/views/scenario-iframe/layouts/road/requirements.md`                                                          | 当前 road 对象和属性接入边界；实施时补充本轮正式需求                     |
-| `src/views/scenario-iframe/templates/requirements.md`、`templates/qualityComment.ts`                              | 模板输入、事件、正文与意见性质校验                                       |
-| `src/views/scenario-iframe/场景接入通讯.md` 第一步、第二步及收集章节                                              | SDK 发布方式、同源要求、窗口登记、收集与生命周期                         |
-| `src/views/scenario-iframe/场景工作台交互接口设计v0.8-1010.md` §1.7、§1.8                                         | 分页嵌套历史、质检任务 ID、保存字段和响应                                |
-| `src/views/scenario-iframe/layouts/demo/QcPanel.vue`、`QcHistoryPanel.vue`、`index.ts:36`                         | 复制目标固定、collector 注销、ready 事件和模板组合方式；不复制 mock 数据 |
-| `src/views/scenario-iframe/ScenarioDemo.html:710`、`:804`                                                         | 参考收集和窗口创建；仅打印数据不代表正式保存成功                         |
-| `docs/requirements/quality-comment/quality-comment-iframe.md` 开头现行架构说明、§3.2                              | 旧入口与不增加审核按钮的边界；与源码冲突处见下表                         |
-| pc-tool `src/App.vue:51`、`src/components/QualityCommentLayer.vue`                                                | 三入口统一打开、弹窗位置、关闭与尺寸行为                                 |
-| pc-tool `src/common/Editor.ts:137`、`tests/unit/common/Editor.spec.ts:461`                                        | `qc` 可新增，`qc/re/readonly` 可查看历史；还需保留现有功能开关           |
-| pc-tool `src/api/common.ts:213`、`src/packages/pc-editor/utils/result.ts:127`、`src/common/Editor.ts:529`、`:818` | 后端 ID、运行时 ID、轨迹 ID、保存后回填的真实关系                        |
+- 开发 PC 地址追加 `roadPanel=1&roadQualityMock=1`；`mode=qc` 可新增，`re/readonly` 只查看历史，继续受原任务能力与锁定条件约束。生产构建不启用这条 Mock 路径，关闭开关恢复旧质检入口。
+- 当时对象入口由 `common/PropertyPanel.vue` 的可选 `qualityEntry` 和 `quality-open` 提供，road 仅摆放插槽；这一入口归属已由 10-28 修订替代。`common/QualityPanel.vue` 唯一执行保存；`common/QcHistory.vue` 管理查询、分页、重试、只读详情及定位状态，保留旧 collector/items 模式。当批未修改 2D 调用和 templates 源码。
+- 新增 `road/QualityEntry.vue`，注册 `pc-qc`、`pc-qc-history`；消费公共 Panel，通过 `QUALITY_SESSION_SYNC`、`QUALITY_PANEL_READY`、`QUALITY_VALIDATE/RESULT`、`QUALITY_SAVED`、`QUALITY_CLOSE`、`QUALITY_LOCATE/RESULT` 交换前端会话。会话和请求 ID 隔离旧响应；保存前再次向真实宿主复核权限和冻结目标。
+- PC 新增 `RoadQuality` 宿主，经 SDK 创建/移除 iframe，关闭时销毁监听。先在管理端执行 `corepack yarn build:sdk`；PC 开发代理提供 `/dist/sdk/scenario-client.js`，代理变更后重启 PC 服务。SDK 加载失败可重试，不回退真实保存。
+- `src/api/scenario-iframe/qualityMock.ts` 使用公共模型，数据存于同源、同顶层标签页共享的 `sessionStorage["scenario-quality-mock-v1"]`。同标签页刷新保留，关闭标签页清理；在对应同源 DevTools 存储面板删除该 key 可重置。历史按 taskId + qualityTaskId 隔离，不按当前样本过滤；分页单位暂为意见条数。记录和扩展定位字段均标记为 Mock，不写入 Editor 的 backId 或标注脏状态。
+- 故障/延迟注入位于场景 iframe 查询参数 `qualityMockFailure=save|list`、`qualityMockDelay=<毫秒>`，上限 10000 毫秒。PC URL 当前不自动透传这两个参数；自动化测试通过数据源选项覆盖失败、重试和过期响应。
+- 定位仅支持同一样本，按明确 frameId 与 UUID/backId 调用 Editor 切帧和选择；跨样本、对象删除及缺失映射返回不可定位，保留详情。已实现跨帧路径与原切帧保护，本轮浏览器只验证同帧定位，不声称完整跨帧验收。
+- 自动化：管理端 8 文件 34 项定向测试通过，涵盖公共/旧默认模式、Mock 回读分页、权限恢复与撤销、会话隔离、只读定位；PC 15 项定向测试通过。浏览器使用已有 PC Mock 场景与真实 Editor，验证样本/对象意见新增、空正文拦截、保存成功关闭、历史回读、刷新保留、只读详情，以及对象定位后重新显示属性浮窗。
+- 构建：管理端 `corepack yarn build`（含两个 SDK 产物）与 PC `npm run build` 通过。定向 Prettier 和 `git diff --check` 通过；定向 ESLint 无错误，管理端 `qualityEntry.test.ts` 的两个测试替身有 `vue/one-component-per-file` 警告。管理端显式 `vue-tsc --noEmit -p tsconfig.app.json` 有 157 项既有错误，本批修改文件无诊断；PC 旧版 vue-tsc 全仓检查仍失败，不能称类型检查通过。
+- 浏览器证据：`xtreme-frontend/.doc/scenario-quality/pc-quality-mock-20261027.png`，展示只读历史详情“已定位对象”及对应车辆属性浮窗。定位运行于真实 Editor，意见数据来自本批 Mock。
+- 正式接口、最终审核迁移、跨样本定位、2D 完整浏览器流程及完整视觉矩阵仍待后续验收。类型检查存在仓库既有错误，不能据定向检查或构建通过宣称全仓类型通过。
 
-### 2.2 文档和实现差异
+**本接口及数据结构仅用于现阶段 Mock 调试，依据场景模块现有约定/Mock；缺失部分暂参考旧版质检接口，非已确认的当前版本接口。**
 
-| 项目                 | 当前证据                                                                                                                | 本轮处理                                                                    |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| road 质检布局        | `layouts/road/index.ts` 中 qc 指向 common `QualityPanel.vue`，qc-history 指向 common `QcHistory.vue`；均未注册业务事件  | 增加 road 专用布局组合公共模板，接通消息、保存与历史查询                    |
-| 现有公共壳           | common collector 返回 `{content,severity,target}`；历史默认空数组                                                       | 不能只替换 iframe 地址，也不能把模板数据直接提交给保存 API                  |
-| API 文件结构         | 当前请求实现在 `src/api/scenario-iframe.ts`，`views/scenario-iframe/api.ts` 为语义门面                                  | 不按旧文档寻找已不存在的 config/http/sdk 分文件结构                         |
-| 2D 历史转换          | `layouts/2d/data.ts` 仍按扁平字段转换；当前 API 已是 `list[].samples[].issues[]`                                        | 不能照搬；本轮不顺手修改 2D                                                 |
-| 质检任务来源         | pc-tool `QualityCommentIframe.vue:22` 使用入口 URL 或 `editor.bsState.query.qualityTaskId`，不是旧文档所说 label-config | 以当前入口链路为基线，核实后同步文档；禁止从 annotationTaskId 推算质检任务  |
-| 无质检任务的只读历史 | `src/api/quality-comment.ts:75` 已支持 annotation-task 历史查询；旧文档写缺少 qualityTaskId 一律阻断                    | 保留现有只读能力，在公共 API 适配层补齐已有端点；写入仍必须有 qualityTaskId |
-| 独立历史范围         | `src/views/quality-comment/index.vue:123` 对 HISTORY 不传 itemId                                                        | 保留任务级、跨样本历史，不缩成当前样本历史                                  |
-| 对象评论身份         | pc-tool `EditClass/useEditClass.ts:297` 中 state.objectId 实际为 uuid；旧入口可能直接传它                               | 新链路明确使用 backId 提交 annotationObjectId                               |
-| 历史定位             | 旧 `QualityCommentIframe.vue:56` 仅查当前 samples/frames 上下文内的帧；历史适配还丢失部分定位信息                       | 不能把旧逻辑当作完整跨样本定位能力                                          |
-| 样本名称             | 接口 §1.8 要求 itemName，当前 TypeScript 类型仍为可选                                                                   | 本轮请求适配明确校验真实样本名称；不拿 ID 或占位文案顶替                    |
+## 1. 当前基线与范围
 
-### 2.3 允许直接使用的现有 API
+本次最终核查基线为 fe-management `feature/v0.8`、HEAD `4ad7b117`，pc-tool 所在 xtreme-frontend `dev`、HEAD `1ae9f6d`，包括 pc-tool 当前未提交接入代码。此前误读 `dev` 时缺少 common 受控入口的结论已作废；实施时再次核对两端工作区，保留其他人的改动。
 
-| API / 模板                                                              | 契约与限制                                                                                 |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `new ScenarioMessageClient(options)`                                    | 构造即初始化，无额外 `init()`；声明见 `messages/scenario.d.ts:49`                          |
-| `createIframe(src, {type, container, title, className})`                | qc、qc-history 分别登记正确的平台身份；销毁用 `removeIframe` / `destroy`                   |
-| `collectData("quality-submit")`                                         | 返回参与窗口的回执数组，可能为空；见 `messages/scenario.js:149`                            |
-| `client.api.saveQualityIssue(qualityTaskId, input)`                     | 调用公共单条问题 API，返回问题 ID；见 `src/api/scenario-iframe.ts:377`                     |
-| `scenarioIframeApi.getQualityRecords(qualityTaskId, {pageNo,pageSize})` | 返回分页提交记录，见 `src/api/scenario-iframe.ts:361`；没有声明 itemId 筛选                |
-| `registerCollector`、`registerMessageHandler`、`post` / `request`       | 沿用现有 SDK 协议，不另写一套 postMessage 通道                                             |
-| `QcForm`                                                                | 受控 form、target、viewOnly、validationRequested；`update:form`；已有正文和性质校验        |
-| `QcHistory`                                                             | 接收 items，select 返回原始 record；加载、错误、分页由 road 外壳承担                       |
-| `ObjectForm`                                                            | 已有 `qualityCommentEnabled` 与 `quality-comment:{objectId}`；可在 road 启用，无需修改模板 |
+实施前已存在 `road/PropertyEntry.vue → common/PropertyPanel.vue`，通过 `#layout` 放置 road 元信息与公共字段；`pc-property` 已使用 property 平台身份。实施前受控 PropertyPanel 只提供属性字段，质检按钮在 road 外壳中，经 `open-quality-comment` 转到宿主旧质检窗口。本次沿已有公共 Panel 扩展入口并保留旧路径回退，没有重做属性接入。
 
-`client.saveQualityIssue()` 是已有组合方法，但无参与者时也可能返回 true，且不返回问题 ID。本轮采用显式收集、检查、调用单条 API 的编排，不直接用该 boolean 判定保存成功。不存在可直接调用的单条质检详情 API；只读详情从已加载历史快照打开。
+本批目标：样本意见、对象意见、任务级质检历史、只读详情、可可靠解析目标的定位接入公共场景模块。意见保存不改变标注脏状态，也不代替最终审核。审核通过/驳回保留旧入口与现有流程，仅验证与意见保存互不重复；审核 API 协议统一单独处理。
 
-## 3. 推荐职责与通信方案
+### 本批接口与数据策略
 
-| 所属层                              | 本轮职责                                                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| pc-tool 宿主                        | 保留入口/权限/窗口；解析被点击对象的真实快照；维护一个质检 SDK 实例；统一执行保存编排；调用现有 Editor 能力定位 |
-| road `QcPanel.vue`（拟新增）        | 组合 QcForm，维护当前目标的草稿、校验与只读详情，注册单条 collector，发出保存意图                               |
-| road `QcHistoryPanel.vue`（拟新增） | 组合 QcHistory，查询与翻页，生成展示字段，发出定位/查看意图                                                     |
-| 公共 API 及适配文件                 | 保留统一请求/业务码处理；转换正式 DTO 和嵌套历史，校验数据结构；不引入 pc-tool/Three.js 依赖                    |
-| 公共 templates                      | 继续只负责展示与用户输入，本轮不修改                                                                            |
+当前版本后端接口定义尚未提供，本批以 **pc-tool 与公共场景模块的 Mock 数据交互和功能可行性验证** 为验收目标，不等待正式接口齐备。接口与数据结构按以下顺序取用：
 
-### 3.1 SDK 和上下文
+1. 优先遵循场景模块现有约定、公共模型及 Mock 用例。
+2. 场景模块未覆盖的部分，暂参考旧版质检接口结构补充开发 Mock；端点、字段、ID 类型、分页和排序均不视为当前版本已确认协议。
+3. 在 API/Mock 源码、类型及对应文档中注明来源、临时字段和替换点，统一备注：**“本接口及数据结构仅用于现阶段 Mock 调试，依据场景模块现有约定/Mock；缺失部分暂参考旧版质检接口，非已确认的当前版本接口。”**
 
-1. 首轮仅登记 qc / qc-history 窗口；当前 label/property 手写宿主桥接不在本轮整体迁移。最多一个可写 qc collector，历史和只读详情不参与 quality-submit。
-2. 复用 `QualityCommentLayer.vue` 容器，通过 SDK 创建 iframe；业务 ready 后才允许保存，iframe load 不等于 ready。
-3. 使用已发布 `ScenarioSDK` IIFE 或 ES 产物中的一种。`yarn dev` 不自动提供 `/sdk/`，开发代理和发布静态映射都要验证；保持同源和真实鉴权。
-4. 使用现有 `/scenario-iframe/:scenarioType/:taskId/:itemId` 路由，scenarioType=road，layoutId=qc/qc-history。写质检时按通信文档传质检任务上下文；只读 annotation-task 历史显式区分查询来源。布局不得仅凭含混的 route.taskId 猜请求端点。
-5. 宿主上下文分别保留 annotationTaskId、qualityTaskId、itemId、itemName、当前模式和窗口会话标识；API 写入永远显式传 qualityTaskId。模式由现有权限计算：可新增为 quality，只读为 view，不沿用表单试接中固定的 annotation。
-6. ready 后同步结构化目标/详情，目标锁定后才可编辑；完整评论正文不拼入 URL。新业务 payload 在 road 与宿主的类型中明确约定，不能声称已经由 SDK 提供。
-7. 复用 `QUALITY_PANEL_READY`、`OPEN_QUALITY_CREATE`、`OPEN_QUALITY_VIEW` 的已有模式。保存意图、提交状态、历史刷新及定位结果若需新增事件，先在 road 协议表登记方向和 payload，再用现有 SDK 承载。
-8. 关闭/切换时注销 collector、handler 并移除窗口；宿主销毁时 destroy。校验当前窗口会话和任务/样本，迟到回执不能更新新窗口。关闭后不新增“自动恢复原帧/选择”的行为。
+前端交互模型与请求适配分离；本批通过就近的质检数据源适配接入可变状态 Mock，后续确认接口后替换请求与字段映射，不将旧端点、数值 ID 或嵌套结构写入 Panel/宿主公共逻辑，也不预建多套保存框架。
 
-### 3.2 唯一保存执行者
+Mock 仅在显式开发调试配置 `roadPanel=1&roadQualityMock=1` 下启用，会话标明数据源；未命中 Mock 不自动请求未经确认的后端。范围限定于新 PC 质检链，不替换全局请求、鉴权或 2D 数据源。验证报告须区分模拟数据与真实运行时行为，不将 Mock 通过表述为服务端落库或正式接口已可用。
 
-保存流程：road 发出保存意图 → 宿主检查权限、上下文和 pending → `collectData("quality-submit")` → 确认当前唯一 qc 回执成功、DTO 与固定目标匹配 → `client.api.saveQualityIssue(qualityTaskId, dto)` 一次 → 成功通知/关闭并使历史刷新。
+不包含评论编辑、删除、回复、撤回，没有当前正式 API 证据支撑这些能力；不顺带迁移全部标注查询保存，也不启用 PC 多标注对象持久化。2D 原接入、默认参数、默认消息和保存时机保持不变，后续由其负责人适配。
 
-- road collector 调用 API 层适配函数，将模板数据转换成正式 DTO；road 不再次发 POST，pc-tool 也不启用旧 `api/quality-comment.ts` 作为第二出口。
-- 空回执、多个 qc 回执、无效目标、只读模式、缺少真实名称、窗口已关闭等均不得写入。
-- pending 期间禁用重复提交；校验和明确保存失败保留草稿。保存成功而历史刷新失败，只提示刷新问题，不将意见重置为“待保存”。
-- POST 超时可能已经落库，禁止自动重发。当前未见幂等键/单条问题查询契约，需先核对服务端结果；无法确定时明确提示结果待核实，不能保证透明重试不重复。
+## 2. Phase 0：资料发现与现状核对
 
-## 4. 身份、目标与权限契约
+以下路径未注明仓库时均相对于 fe-management；`pc-tool/` 相对于 xtreme-frontend。代码位置以函数和组件名为稳定查找锚点。
 
-| 数据              | 可信来源与使用规则                                                                       |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| annotationTaskId  | 现有入口上下文中的标注任务；用于标注任务只读历史等明确端点                               |
-| qualityTaskId     | 现有 URL / bsState.query；质检保存、质检任务历史使用它；缺少时禁止新增，不以标注任务替代 |
-| itemId / itemName | Editor 当前真实样本；名称来自 bsState.clipName 或经确认的任务样本信息；不能构造业务名称  |
-| runtime uuid      | 查找被点击运行时对象；不提交为 annotationObjectId                                        |
-| userData.backId   | 经加载/保存回填的后端标注框 ID，校验后提交 annotationObjectId                            |
-| userData.id       | 可能来自 frontId 或自动 UUID，不能作为 backId 的兜底                                     |
-| userData.trackId  | 独立轨迹标识，原值提交 trackId；不能代替后端标注框 ID，也不因缺失而临时生成质检专用轨迹  |
-| frameId / frameNo | 供宿主定位的上下文；当前质检保存接口未定义这些字段，不擅自加入 DTO                       |
-| 对象名称 / 标签   | 打开时固定的真实对象快照；标签名不是对象名的随意替代值                                   |
+| 来源                                                                                                                                                | 已确认事实及可复用模式                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docs/requirements/quality-comment/quality-comment-iframe.md`；`src/views/quality-comment/index.vue` 的 `loadHistory`、`handleSubmit`、`notifyHost` | 旧正式入口是 `/tool/quality-comment`；参考校验、失败保留草稿、成功反馈与历史刷新。`src/quality-comment/bridge.ts`、`protocol.ts` 是旧过渡实现，不新增依赖          |
+| `src/api/quality-comment.ts` 的 `getQualityCommentHistoryApi`、`createQualityCommentApi`                                                            | 历史按有无 qualityTaskId 选质检任务/标注任务端点；独立 history 入口不传 itemId，为任务级历史；新增意见要求 qualityTaskId                                           |
+| `pc-tool/src/App.vue`、`components/Header/index.vue`、`EditClass/index.vue`、`QualityCommentLayer.vue`、`QualityCommentIframe.vue`                  | 样本/对象/历史入口、App 二次权限校验、居中意见窗口和右侧历史栏、关闭与高度、成功关闭、对象定位；复用体验与运行时能力，不复制旧通信协议                             |
+| `pc-tool/src/common/BusinessManager.ts`、`pc-tool/src/packages/pc-editor/utils/result.ts`                                                           | 后端 ID 与运行时 UUID/frontId 的转换、保存后身份回填；不能把属性面板 objectId 直接当后端主键                                                                       |
+| `layouts/common/PropertyPanel.vue`、`road/PropertyEntry.vue`、`road/PropertyPanel.vue`                                                              | 已有公共字段入口和稳定布局插槽；默认属性路径已有内联质检，受控路径隔离旧 collector。新 PC 能力应显式启用                                                           |
+| `layouts/common/QualityPanel.vue`、`QcHistory.vue`、`qualityContext.ts`                                                                             | QualityPanel 有目标解析和表单收集，但回执是 `content/severity/target`；QcHistory 目前只消费 items、发 filter/select，没有查询分页；非法对象目标不得降级样本        |
+| `templates/QcForm.vue`、`QcHistory.vue`、`qualityComment.ts`                                                                                        | 正文、性质、校验、历史卡片与可选分组；模板不负责 API、任务、路由或宿主通信                                                                                         |
+| `layouts/demo/QcPanel.vue`、`QcHistoryPanel.vue`、`mock.ts`、`ScenarioDemo.html`                                                                    | 优先复用公共质检模型、Mock 用例及目标冻结/生命周期模式；Demo 保存目前仅收集打印，不构成保存后回读服务。历史有 annotationId 时仅定位，无则打开详情                  |
+| `layouts/2d/QcHistory.ts`、`data.ts`                                                                                                                | 当前外层自己查首批 100 条、生成 items。其默认行为保留；不能复制为 PC 完整历史分页方案                                                                              |
+| `src/api/scenario-iframe.ts`、`src/views/scenario-iframe/api.ts`；`messages/scenario.js`、`scenario.d.ts`、`quality.test.ts`；`场景接入通讯.md`     | 当前代码中的 API 签名、SDK 收集与窗口生命周期，仅作调试参考，不代表当前版本后端已确认。部分旧文档提到的 `src/api/scenario-iframe/config.ts/http.ts` 在本分支不存在 |
 
-本轮按“一个评论对应一个明确目标”实施。公共模板的 `target.objectId` 是展示/目标关联模型，不能直接据此推断 annotationObjectId 或 trackId；API 转换使用单独保存的明确身份。一个 ObjectForm 行若聚合多个标注，必须先解析用户所指的具体标注，不能取 annotationIds 第一项蒙混提交。
+### 2.1 现有代码中的 API 参考（非当前版本已确认接口）
 
-建议未保存对象可以展示目标，但禁止提交并说明需要先完成标注保存；不偷偷触发整帧保存。此策略在阶段 0 联调确认，尤其核实质检模式下模型对象/无 backId 对象是否本应可评论。没有正式身份时只完成 UI，不宣称对象质检已验收。
+下表记录当前代码的调用形状，供补足 Mock 和后续适配核对；路径、参数、返回类型与必填要求不作为本批不可变契约，不据此直接启用未经确认的真实请求。
 
-权限沿用现有 `canCreateQualityComment()`、`canViewQualityHistory()` 和功能开关。对象行按钮与属性浮窗按钮都按该权限显示并二次检查，不因公共模板的 `disabled` 与 `qualityCommentEnabled` 独立而误放行。选中 A 后点击 B 的评论始终绑定 B；切为样本评论时彻底清除旧对象身份。
+| 能力         | 现有调用与边界                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 保存一条意见 | `scenarioIframeApi.saveQualityIssue(qualityTaskId, input): Promise<number>`；POST `/quality-tasks/{id}/quality-issues`。正文映射 description，性质映射 issueLevel；业务码和返回 ID 必须有效 |
+| 质检任务历史 | `scenarioIframeApi.getQualityRecords(qualityTaskId, { pageNo?, pageSize? })`；GET `/quality-tasks/{id}/quality-records`，分页单位是提交记录，非展开后的意见数                               |
+| 标注任务历史 | 旧 `getQualityCommentHistoryApi` 已使用 GET `/annotation-tasks/{id}/quality-records`；公共 API 尚无等价入口，计划在 API 层增加兼容适配，分页参数需确认后使用                                |
+| 最终审核     | `scenarioIframeApi.reviewSample(qualityTaskId, itemId, input)`；与保存意见分离。本批不迁移其协议                                                                                            |
+| 窗口生命周期 | SDK `createIframe`、`removeIframe`、`destroy`、`post`、`request`；消息类型须在注册与类型中明确，不因传输层支持 request 就假定业务消息已存在                                                 |
+| SDK 组合保存 | `client.saveQualityIssue(overrides?)` 收集 `quality-submit`，每份 data 必须为 API issue DTO，顺序保存后返回 true；没有参与者也返回 true，失败不回滚已保存项，不返回 issue ID 集合           |
 
-## 5. 分阶段实施与验收
+`common/QualityPanel` 当前回执不能直接交给 SDK 组合保存；默认 `common/PropertyPanel` 虽返回 DTO，但把 objectId 当 trackId、从 annotationIds 取正整数的规则也不能直接套 PC。新增能力必须避免误用这两条链路。
 
-### 阶段 0：补齐接口实证和实施需求
+旧计划引用的 `场景工作台交互接口设计v0.8-1010.md` 在当前仓库未找到，不作为本次已核实来源。字段先按上述来源优先级形成可替换的调试约定，正式必填约束待后续接口定义确认。
 
-**实施与文件**：以第 2 节文档/源码为依据，将目标、状态、权限、字段与验收写入 `layouts/road/requirements.md`，同步第三阶段进度文档；在 pc-tool 当前 `docs/public-road-panel.md` 中追加质检接入说明。记录真实 API 样例，不保存账号/令牌。
+### 2.2 本批 Mock 数据链路
 
-需要核实：① backId 与 annotationObjectId、轨迹与样本关系；② itemName 来源和必填；③ annotation-task 历史端点的分页/权限；④历史是否在单条保存后立即可见，还是仅在质检提交后归档；⑤能否由现有标注查询找到历史框所属样本/帧。当前计划按已声明的嵌套质检历史处理。
+优先采用 `templates/qualityComment.ts` 公共模型与 `layouts/demo/mock.ts` 的 `createQualityHistory` 用例，不把旧 Demo 的 opinion 形状或固定 `demo-object-1` 身份直接套进 PC。现有 `src/api/scenario-iframe/roadMock.ts` 是面板/标注数据样例，不具备质检 CRUD；实施时在 API 目录就近补充专用质检 Mock，避免混入标注持久化。
 
-**验收**：每项契约有源码或实际请求证据；每项未知标明阻塞哪个阶段。此阶段不阻塞窗口 UI 开发，但阻塞对应正式写入、历史即时回读、完整定位验收。
+Mock 从 pc-tool 当前选择与任务/样本/帧上下文生成数据，并在缺失处显式提供测试上下文；新增意见返回调试 ID，历史查询从同一份可变状态读取，详情与定位沿用保存时的目标快照。保存与历史 iframe 必须共享同一调试存储范围，不能各自持有互不可见的数据副本；同时声明数据寿命与重置方式，不承诺刷新后的持久化。
 
-**防误用**：不把旧完成记录、Demo mock、SDK true 返回或同名字符串当后端证明；不为绕过未知问题新增假字段。
+覆盖样本/对象意见、两页历史、长正文、空数据、延迟/失败与重试、已删除对象和定位映射缺失；临时增加的 frameId、runtimeObjectId、存续标记等只能标为 Mock 扩展，不能声称是后端返回字段。Mock 不能仅打印保存参数或每次查询重建固定数组，否则无法验收新增后的历史回读。
 
-### 阶段 1：接通公共窗口和表单交互
+### 2.3 必须记录的文档/实现差异
 
-**实施与文件**：参考 demo 的 QcPanel / QcHistoryPanel 及布局 messageEvents，新建 road 对应布局，更新 `layouts/road/index.ts`。pc-tool 在现有 `QualityCommentLayer.vue` 内增加公共质检宿主（具体文件按当前组件组织命名），接通 `App.vue`、Header、EditClass 的现有三个入口。
+1. 旧质检需求仍有“qualityTaskId 来自 label-config”的描述；当前 PC `QualityCommentIframe.vue` 实际读取 URL 或 `editor.bsState.query.qualityTaskId`。实施按当前入口来源核实，不从 annotationTaskId 猜测或降级。
+2. `场景接入通讯.md` 规定驳回仅传 `reviewResult`，当前 `ScenarioIframeQualityReviewInput` 仍要求 `reason/feedbackType`。审核迁移前对齐真实后端和类型，本批不自行选择一种协议。
+3. 当前公共历史 API 类型为 `records → samples → issues`，2D 适配仍读取扁平字段。本批增加独立的新适配并覆盖契约测试，不顺带改变 2D 数据形状或修复其旧路径。
+4. 历史 issue 类型没有稳定 issue ID、frameId 和明确存续状态；旧合成行 ID 仅供列表展示，不能用于编辑、删除或假定存在的详情 API。
 
-通过 road `Pc.vue` 启用已有 ObjectForm 的质检事件，扩展当前 road 宿主意图映射，将事件 objectId 解析为固定目标。已接入属性浮窗的评论入口汇入同一打开流程。不要另建不同的对象评论弹窗。
+## 3. 对象入口与 footer：业务 layout 排版，公共 Panel 管理保存
 
-**验收**：样本/对象两种表单、只读详情和历史空壳可打开；位置、宽高、关闭、主题/语言正确；A选中B评论不串目标；非法目标不回退成样本评论；重复开关无重复监听；只读窗口不注册 collector。
+PC 对象级质检按钮由 **`layouts/road/PropertyPanel.vue`** 提供，`road/PropertyEntry.vue` 校验对象、权限和当前上下文并发送宿主意图，宿主按打开时的目标建立会话。common PropertyPanel 继续提供公共字段；`templates/PropertyForm.vue` 仍只负责 schema、values、disabled 与字段 change。无动态属性的对象也必须能进入质检，不能把入口挂在字段是否存在的条件下。
 
-**防误用**：本阶段可以用测试夹具验证 UI，但不将 Demo mock 接入生产查询，不宣称正式保存/历史完成。公共 templates 不动，不复制模板形成 road 私有副本。
+沿用当前属性浮窗按钮位置和点击后打开意见窗口的习惯，不把 2D 内联批注强行切换成 PC 弹窗，也不把 PC 强行改成内联表单。
 
-### 阶段 2：样本与已保存对象的正式评论闭环
+common PropertyPanel 不再为 PC 增加 `qualityEntry` 配置、`quality-open` 事件或 `QualityAction` 按钮。元信息、追踪 ID、按钮、样式、专属运行态条件属于 road；原 2D 内联质检保留，不借本次职责调整删除对方功能。
 
-**实施与文件**：复用 `templates/qualityComment.ts` 校验；参考 common `PropertyPanel.vue:189–260` 的真实样本名解析、DTO 和 collector 结构，但按本计划明确的 backId/trackId 分离规则编写 API 适配，不能直接照搬其“取第一个 annotationId”逻辑。变更限定公共 API 适配、road QcPanel、宿主保存编排及必要 i18n。
+common QualityPanel 的 `actions` 作用域插槽只提供 `saving/canSave/save`。PC 在 road QualityEntry 内定义 footer 容器、保存按钮与样式，调用公共 `save`；不传插槽时不生成 PC footer。公共草稿、校验、防重、异常处理与会话隔离不搬到 road，其他工作台可独立选择操作区排版。
 
-DTO 使用 `description=content.trim()`、`issueLevel=severity`、真实 itemId/itemName；对象再附准确的 annotationObjectId、trackId、annotationObjectName。样本评论不带上一轮对象字段。保存按钮、busy、错误提示由 road 壳承接，宿主执行唯一 POST。
+权限分离：属性 disabled 不等于禁止质检；quality 模式可评论但不能编辑属性；view 只读；最终能力取模式、真实任务权限、锁定状态、对象有效性及宿主运行态的交集。多选/批量首期不提供单对象评论，不能用批量临时 ID 代替目标。宿主收到事件后再次校验上下文和权限。
 
-**验收**：真实样本评论和真实已保存对象评论均能得到后端问题 ID；缺质检任务/名称/正式对象身份不发请求；空正文、超长、重复点击、业务失败、网络失败、迟到回执有行为测试；网络面板确认一次操作只发一条质检 POST，标注保存/提交无额外请求。
+PC 模式按当前 Editor 规则映射：`qc` 可新增并查看历史，`re/readonly` 只查看历史，普通标注模式不开放质检；继续叠加 `modeConfig.ui.qualityComment`。公共 iframe 的 quality/view 由该能力映射得到，不沿用属性试接的固定 annotation 模式。
 
-**防误用**：不把 UUID 转成数字硬塞、不将 trackId 填入 annotationObjectId、不新增另一套 http 请求、不在只读模式允许写入。尚未解决的未保存对象只标记能力限制。
+公共 ObjectForm 已有的可选质检入口和 Demo 用例继续保留，PC 不开启该入口；本次不全局删除模板功能。
 
-### 阶段 3：真实任务级历史、分页和只读详情
+## 4. 分层与文件落点
 
-**实施与文件**：road QcHistoryPanel 查询公共 API，API 适配规范化嵌套结构，布局生成 `QualityHistoryItem`。必要时在公共 API 中增加已存在的 annotation-task 只读查询能力，保持 quality-task 现有签名兼容，扩展前检查所有调用方。
+| 层                   | 本批职责与拟修改文件                                                                                                                                                | 不应承担                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| templates            | 默认复用 `QcForm.vue`、`QcHistory.vue`；仅确有展示契约缺口时增加可选字段                                                                                            | 任务解析、HTTP、宿主通信、PC 对象转换                           |
+| common PropertyPanel | 公共属性字段与受控字段插槽；保留原属性与 2D 内联质检分支                                                                                                            | PC 质检按钮、trackId 语义、PC 原始 userData、专属外壳           |
+| common QualityPanel  | 表单/详情模式、草稿、校验、提交中/成功/失败、唯一保存流程；actions 插槽提供保存状态与动作                                                                           | 固定 footer 排版/按钮样式、画布定位、三维对象引用               |
+| common QcHistory     | 查询状态、分页、重试、刷新、并发响应隔离、选中详情和定位请求；保留原 items 受控模式                                                                                 | 直接切帧、修改 Editor、推测对象删除                             |
+| common 方法          | 在现有 `common/composables` 中按实际复用增加质检会话/历史逻辑，统一目标与权限检查、通用展示格式；Panel 必须实际使用这些能力                                         | 仅把函数搬入 common，却让 road 再组合整套模板和公共状态         |
+| API/Mock             | 在 `src/api/scenario-iframe/` 就近增加质检调试数据源与适配；优先公共模型，缺口暂借旧 DTO，注明来源与替换点；`views/.../api.ts` 继续聚合，不改变旧调用默认行为       | 把临时端点/字段固化到 Panel、页面专用 Display 文案、三维运行时  |
+| road                 | `PropertyEntry.vue`、`PropertyPanel.vue`、`QualityEntry.vue`、`index.ts`；直接调用 common Panel，绘制对象质检按钮和 footer，提供独立排版、道路身份适配及定位意图    | 重复正文校验、分页状态机、请求/保存逻辑、直接使用模板绕过 Panel |
+| pc-tool              | `EditClass/index.vue`、`RoadPropertyIframe.vue`、`Header/index.vue`、`QualityCommentLayer.vue` 及专用场景质检宿主；提供真实身份和权限、承载窗口、执行切帧/选择/定位 | 第二份质检草稿、重复请求保存、复制旧 quality-comment 协议       |
 
-转换规则：
+没有专属结构差异时直接注册 common Panel，不为目录对称强行新建 road 组件。本批以一个 `road/QualityEntry.vue` 复用两个公共 Panel，提供通信、紧凑布局和定位适配；公共会话类型集中在 `common/qualitySession.ts`，没有额外拆出仅一处使用的状态框架。
 
-1. 按 `list[].samples[].issues[]` 展开；保留提交记录 id、itemId、itemName、trackId、annotationObjectId、原始时间和正文，供定位与详情使用。
-2. `inspectorName` 才是质检员；缺失显示统一缺省状态，不改用 submitterName。日期使用现有 `formatDateTime`；无效时间不生成当前时间。
-3. `total` 是提交记录数量，分页仍按后端 pageNo/pageSize/total；不能用展开问题数替代。零问题提交也不能伪造成意见卡，当前页无问题但还有其他页时仍保留分页与准确空状态。
-4. `qcId` 可用提交记录 ID、样本 ID 和问题序号组成页内 UI key；它不是后端问题 ID，不能拿来请求不存在的详情接口或跨刷新长期缓存定位。
-5. 维护 road 自有记录与定位上下文的映射，不扩展公共模板职责；只读详情使用本次已加载的记录快照。任务级历史的目标展示包含真实样本名称及对象名称，避免跨样本同名对象混淆；若启用审核分组，显式以提交记录 ID 生成 groupKey，不以同一时间/同名审核人猜测分组。定位失败仍允许查看完整正文。
-6. 默认保留任务级范围；不擅自向 §1.7 增加 itemId 筛选，也不把当前页过滤结果称为完整样本历史。
-7. API 层处理业务码、空/异常结构；布局区分加载、失败重试、空结果，切页/切任务后旧响应不能覆盖新页。
-8. 保存成功触发重新查询。若服务端只返回已提交的历史，按阶段 0 确认的语义说明可见时机，不向历史列表插入伪造的服务器记录。
+## 5. 身份、目标与保存链路
 
-**参考**：接口 §1.7；`templates/QcHistory.vue`；demo QcHistoryPanel 的展示字段模式；旧 `src/api/quality-comment.ts:75` 的双端点选择事实。
+### 5.1 明确身份，不沿用含混的 objectId
 
-**验收**：多提交、多样本、多问题、分页、空 issues、缺质检员、加载失败均可验证；qc/re/readonly 的现有历史入口不退化；保存成功后的刷新失败不能再次触发 POST。
+| 字段               | 来源与用途                                                                       |
+| ------------------ | -------------------------------------------------------------------------------- |
+| annotationTaskId   | 标注任务上下文；标注查询、历史回退端点使用                                       |
+| qualityTaskId      | 质检任务身份；旧新增接口要求必填，Mock 可显式提供测试值，不用标注 taskId 冒充    |
+| itemId / itemName  | 当前样本真实 ID/名称；历史任务范围不能被当前样本静默过滤                         |
+| frameId / frameNo  | 真实帧身份与展示序号；不是 itemId，不能互换                                      |
+| runtimeObjectId    | 当前实例 UUID，只用于当前运行时选择及消息关联                                    |
+| annotationObjectId | 后端对象主键，旧恢复链写入 `userData.backId`；保存回填与新对象身份映射需实证核查 |
+| trackId            | 跨帧轨迹身份，作为独立可选字段；不能用 UUID 或公共 objectId 伪造                 |
+| annotationIds      | 对象关联标注身份；不能只因某值可转成整数就当作 annotationObjectId                |
+| recordId / issueId | 提交记录与问题主键分开。无 issueId 的历史可用组合 rowKey，但该值不可冒充后端主键 |
 
-**防误用**：不照搬 2D 扁平转换，不只拉第一页100条伪装全量，不把未加载对象标记为已删除，不把 UI key 当真实问题主键。
+上表描述真实身份语义，非当前版本 DTO 定义；Mock 来源需另行标记。公共前端会话模型持有任务、样本、对象身份及可选定位提示；road 将 PC 字段转换为该模型，API 层适配当前数据源。字符串大整数不做有损 Number 转换；公共 DTO 当前 number 限制留作正式联调项，不将该限制带入通用会话模型。
 
-### 阶段 4：历史定位与对象状态
+itemName 优先使用 `editor.bsState.clipName` 或真实样本查询结果；Mock 中缺失的 qualityTaskId、itemName 等由显式测试上下文补充，记录模拟来源，不冒充真实任务/名称；真实模式按届时确认的必填契约校验。对象 ID、名称、标签必须来自同一个确定的对象快照：旧属性状态可能选轨迹中的优先 3D 对象，而 `pc.selection[0]` 是另一标注，不能拼接两者。旧 `Editor.getAnnotationTaskId()` 当前返回 clipId，不能仅凭函数名用于任务参数。
 
-**实施与文件**：road 历史选择事件携带已保留的目标上下文，pc-tool 宿主通过当前样本切换、loadFrame、查找 backId/轨迹与选择能力执行定位；必要映射从已存在的任务/标注查询获得，不以扫描任意巨量帧作为默认实现。
+点击入口时复制目标、任务、样本、权限及会话标识，后续选择 B 不将 A 的草稿转移给 B。同对象属性回声不清空意见；切样本、关闭、重新打开生成新会话，迟到 ready/save/locate 响应不能影响新窗口。跨任务切换使会话失效；删除对象或权限撤销后禁止继续提交。
 
-- 同样本先按真实后端标注 ID 找到所属帧及对象；轨迹可用于后续选择，但不能因同名/相同显示编号选中别的对象。
-- 跨样本先走现有样本切换守卫，保留未保存标注的处理；加载完成后定位。用户取消切换或权限不足时，停止定位并保留意见查看。
-- 若后端未提供帧、也无法经现有查询建立准确映射，显示“暂无法定位”的真实原因；不得跳当前帧或猜测第一个匹配轨迹。
-- 区分加载中、当前未加载、定位失败与已证实删除；当前历史接口没有 objectExists，不能因本地集合查不到就传 objectExists=false。
-- 对象已删除仍能查看历史；有可信样本信息时可定位到样本，不假装选中了对象。关闭沿用旧行为，不主动恢复原帧。
-- 定位只由一处消费；SDK 内置 onAnnotationActive 与 onMessage 都收到同一消息时不能重复执行。
+Mock 模式允许使用 runtimeObjectId 或显式 Mock 身份映射关联未保存对象，验证新增对象评论与定位；不得写入假的 `userData.backId`、污染 Editor 标注保存或把 UUID 当真实后端主键。真实模式若契约要求后端主键而尚无可靠身份，再禁用对象提交；不自动提交标注、不降级为样本意见。两种数据源都拒绝无效/多选目标；后端身份缺口不阻塞本批 Mock 验证。
 
-**参考**：旧 `QualityCommentIframe.vue:56` 的 loadFrame/选择调用仅作为局部参考；pc-tool 后端身份加载与回填链；demo 的 annotation-activate/quality-view 出口。
+### 5.2 公共 Panel 唯一保存，首期写入 Mock 数据源
 
-**验收**：同帧、跨帧、跨样本、重复轨迹、对象不存在、未加载、取消切换、迟到定位结果均有明确结果；真实跨样本定位需实际操作证据，不能只用 mock 标记通过。
+沿用旧独立意见窗口：**common QualityPanel 是当前窗口唯一保存所有者**，公共方法校验后调用质检数据源适配写入一条意见。本批 Mock 返回调试 ID 和数据来源，再发出保存成功事件，后续真实返回值由适配层归一；不把临时 ID 命名为已确认的后端主键。road PropertyPanel 只提供入口，road QualityEntry 的 footer 只调用公共 `save`，不同时注册 PC 质检提交；宿主只负责容器与反馈，不再次写接口。
 
-**防误用**：不按名称关联、不拿帧序号冒充帧 ID、不因为缺字段新增假后端 API。契约不足时保留可用历史/详情，完整定位仍列未完成。
+该模式显式启用，新 PC 会话不注册会被全局 `quality-submit` 再收集的写入参与者。既有 2D/Demo collector 行为保留；不修改 SDK 全局默认，也不在保存后再次调用 `client.saveQualityIssue()`。宿主容器不得同时出现第二个可独立提交的保存按钮。
 
-### 阶段 5：回归、发布与旧链路退出
+若以后要求宿主统一收集保存，另行切换为互斥策略，先保证 ready、预期唯一参与者、合法 DTO、上下文与结果检查；不能直接将 QualityPanel 当前表单回执送入组合保存，也不能把空回执 true 当作保存成功。本批不增加双模式抽象来承载尚未使用的流程。
 
-**实施与文件**：更新 road requirements、第三阶段进度和 pc-tool 接入说明，明确哪些旧质检文档已由本方案替代。保留可回退的接入开关，单会话固定新/旧实现；用户草稿未处理前不热切换。
+提交成功后按旧习惯关闭意见窗口并使相关历史失效；请求失败保留正文和性质。保存成功但历史刷新失败只重试查询，不重复新增。Mock 覆盖重复点击、延迟与写入结果未知的状态处理；模拟成功不代表服务端具备幂等能力，真实超时重试策略留待后续接口确认，不编造后端幂等参数。
 
-**验证顺序**：
+## 6. 历史、详情与定位
 
-1. 在 pc-tool 按仓库要求先写有回归价值的行为测试再实现；主要保护真实对象身份、目标固定、权限、单次写入、空收集和生命周期。管理端覆盖 DTO/历史转换与关键组件协作；不用 `.vue` 源码字符串断言冒充用户行为。
-2. 管理端使用项目 Yarn 4.16.0 运行相关 Vitest、变更文件 ESLint/Prettier、`yarn type-check`、应用和 `yarn build:sdk` 构建。全仓已有失败与新增失败分别报告，不把绕过类型检查的 Vite 构建称为全量通过。
-3. pc-tool 使用现有 `test:unit`、`typecheck`、`build` 脚本及项目配置的 ESLint/Prettier。无 lint 脚本时对变更文件运行已安装 ESLint，不臆造项目命令、不改包管理器。
-4. 浏览器实测三个入口、只读权限、样本/对象保存、历史翻页与详情、跨帧/样本定位、深浅色和窄窗口；用真实请求证明 API 路径、qualityTaskId、itemName、backId 与一次写入。
-5. 验证 SDK 实际发布路径、同源 iframe、鉴权、重复打开/销毁、开发与预发布一致性；扫描新增生产代码没有 Demo mock、旧质量通道双重处理、虚构 ID/时间/人名。
-6. 确认 pc-tool 新分支不再请求旧 `/tool/quality-comment`。灰度期间保留旧实现供开关回退；稳定后只删除已无调用方的 pc-tool 旧桥接，管理端旧页面需核对其他工作台再决定退役。
+- 历史保留任务范围；Mock 显式模拟质检任务/标注任务两种查询上下文，后者仅查看。旧端点选择仅作适配参考，不成为 common 的固定分支；保持原 `getQualityRecords` 调用兼容。
+- 分页、排序和分组依据数据源的明确调试约定；若暂借旧 records/samples/issues 结构，分页单位仍为提交记录，不能把展开后的意见数当 total。API 层转换为公共业务记录，common 生成 `*Display` 字段；不固化旧结构为未来协议。
+- 首期搜索明确作用于已加载记录；Mock 扩展筛选必须注明仅调试支持，不伪称真实接口全量搜索。列表分页、范围变化和重试由 common 管理；过期响应丢弃，加载失败不显示成正常空数据。
+- 按数据源记录身份分组，不仅按时间/审核人合并；分开提交人与审核人。Mock 示例人员、时间均标注模拟来源；真实数据缺值时不补虚构人名/当前时间。页内排序不等于全局顺序。
+- 样本/对象名称优先来自当前 PC 上下文，缺口可显式 Mock；任务历史须区分跨样本同名目标。零问题提交不伪造意见卡，当前页无意见时保留正确分页。
+- 点击意见先可查看完整详情，对象可定位时再提供定位操作；保留旧可定位能力，但不照抄 Demo 的“有 annotationId 就不打开详情”。无详情 API 时使用查询到的原始记录，不发明 `getQualityIssue(qcId)`。
+- 定位请求携带目标样本、可靠业务对象身份与已知帧/轨迹提示。common 负责意图和状态，road 适配道路目标，pc-tool 执行既有切样本/切帧、加载、选择流程，并回报成功/不可定位/失败。跨样本必须经过原未保存数据保护；缺少可靠样本切换能力时保留详情并明确不可定位，不猜路由。
+- 当前旧定位要求 frameId/frameNo，但历史适配没有提供这些字段。本批可在 Mock 中显式补充帧/运行时对象映射验证交互，并注明 Mock 扩展；真实字段或标注查询映射留作正式联调项。轨迹跨多帧不能任取第一条假装精确命中；未加载、映射缺失和确认已删除分别处理，不能把未找到等同删除。
+- 连续定位时只接受最新请求；请求期间切任务/样本、关闭窗口后迟到结果不再改选中对象。镜头聚焦是否需要增强以旧真实行为为准，不凭“定位”一词额外承诺已实现相机移动。
 
-**最终验收**：表单功能不回归；质检保存、任务历史和定位各有独立证据；没有新旧双写；公共 templates 无改动。只完成前几阶段时按阶段报告，不把 UI 可见等同于全部接入完成。
+## 7. 分阶段实施与验收
 
-## 6. 尚待核实的事项与推进边界
+### P0：整理调试约定、Mock 来源与回归基线
 
-| 事项                              | 推荐处理                                                               | 阻塞范围                                |
-| --------------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| 无 backId 的对象/模型对象可否评论 | 暂不发送正式对象评论，不自动保存标注；核实后端身份要求                 | 对应对象的正式保存，不阻塞样本评论与 UI |
-| 新增问题何时进入 quality-records  | 用真实保存后查询核实是否只收录已提交轮次；按真实语义刷新提示           | 即时历史回读验收，不阻塞已有历史展示    |
-| annotation-task 历史分页与权限    | 沿用现有只读入口，核实端点结构再纳入公共 API                           | 无 qualityTaskId 的新历史替换           |
-| 跨样本/跨帧精确映射               | 优先利用真实 annotationObjectId 与已有标注查询；不足时补充确认接口契约 | 完整定位，不阻塞历史与详情              |
-| POST 超时后的重复风险             | 不自动重发；确认后端幂等或结果核实能力                                 | 无感安全重试，不阻塞明确成功/失败路径   |
+- **内容/文件**：读取第 2 节来源与现有测试，记录任务入口、权限、单选/多选、对象身份和旧窗口行为；先整理公共已有模型/Mock，再标记借用的旧字段与新增调试字段，为适配准备 Mock 行为测试，不等待后端定义。
+- **参考**：旧 `index.vue/handleSubmit`、`api/quality-comment.ts`、PC `BusinessManager` 的 backId 恢复、`EditClass/index.vue/onQualityComment`；不以旧入口能传 UUID 作为后端认可证据。
+- **验证**：样本/对象意见、两页历史、上下文缺失/模拟补充、未保存对象映射、大整数保真；明确新增后回读、存储共享范围和重置方式。
+- **边界**：未经确认的真实写入不开放，缺口由明确标注的 Mock 补齐；不改 2D，不恢复误切分支时缺少的文件，不先重构全部标注数据层。
 
-建议按“窗口与目标 → 样本/已保存对象的真实保存 → 历史与详情 → 精确定位 → 回归切换”逐段推进，每段独立留下测试和操作证据。
+### P1：业务 Property 入口与公共质检会话
+
+- **内容/文件**：先补默认/受控属性关键行为回归；road PropertyPanel 绘制对象入口，road PropertyEntry 校验目标与上下文，common PropertyPanel 复用字段且保留 2D 内联质检。common QualityPanel 提供显式会话、只读详情与 actions 作用域插槽，公共方法管理草稿、权限、目标和单次提交；road QualityEntry 自行绘制操作区。
+- **参考**：现有稳定 `PropertyFields` 与 `#layout` 模式、`qualityContext.ts` 拒绝无效目标、Demo QcPanel 固定目标和清理生命周期。
+- **验证**：无属性对象仍有入口；quality 可评论但字段只读；view/多选不能新建，Mock 下未保存单对象可凭显式映射评论；连续属性回填不重挂载字段；打开 A 后选 B 不串目标；旧 2D 内联保存/collector/尺寸上报不变。
+- **边界**：PropertyForm 不增加业务入口；不把 route mode 当完整权限；不让 road 重写公共表单和提交判断。
+
+### P2：pc-tool 窗口与 Mock 保存回读
+
+- **内容/文件**：扩展 road 注册的消息出口，样本入口和对象入口接公共 QualityPanel；PC 场景质检宿主沿现有容器布局使用 SDK 登记/注销窗口，提供运行时上下文与能力，缺失测试上下文显式标来源。API 适配执行第 5 节唯一保存链，写入共享质检 Mock 并支持历史回读；保留旧入口供显式回退使用。
+- **参考**：`场景接入通讯.md` 的 `createIframe/removeIframe`；旧 QualityCommentLayer 的居中窗口/历史侧栏、QualityCommentIframe 的 source/origin 校验与成功关闭；已有 PROPERTY 消息上下文校验。
+- **拟新增契约**：明确质检会话初始化、ready、保存成功（调试记录 ID 与数据来源）、关闭、resize、定位请求/结果等载荷和注册；属于前端通信约定，不等同于后端 DTO。复用现有 OPEN_QUALITY_CREATE/VIEW 等名字前核对消费方；road qc/qc-history 当前没有完整消息出口，不能只更换 URL。
+- **验证**：同一意见仅新增一次；未 ready 不可提交；样本/对象目标正确；失败保留内容；成功关闭后历史能查到新增意见；重载、快速关闭重开、模式变化、重复消息和会话销毁无串写；主题/语言/焦点与快捷键行为保持。
+- **边界**：不把 qualityTaskId 写入共享标注 client 的默认 taskId；上下文显式分离。不接新旧两套监听、不绕过真实登录、不使用通配 origin，不要求本批顺带迁移全部标签 SDK。
+
+窗口继续使用场景路由，明确 qc/qc-history 平台身份；只读标注任务历史显式标注查询来源，不靠含混 taskId 推断端点。正文/详情通过结构化消息同步，不拼入 URL。SDK 构造即初始化，不发明 `init()`；验证已发布产物和开发代理路径，不能假定 `yarn dev` 自动生成 SDK 文件。定位消息只由一处消费，避免 SDK 专用回调与通用 onMessage 重复执行。
+
+### P3：公共历史查询、详情与道路定位
+
+- **内容/文件**：API 层新增不影响 2D 的历史适配；common QcHistory 增加显式数据源模式，复用公共分页/刷新方法；road 仅提供布局与定位适配，PC 执行原运行时动作。保存事件与重新打开触发历史刷新。
+- **参考**：旧任务级 `loadHistory` 与嵌套 records/samples/issues 结构；公共 QcHistory items/select 契约；PC `QualityCommentIframe.vue/locate` 只作运行时操作参考，修正其依赖缺失帧字段的局限。
+- **验证**：Mock 任务范围覆盖多样本；分页、空数据、失败/重试、旧响应覆盖、新增后刷新；审核人与分组映射；样本/对象详情，当前帧/跨帧/跨样本、目标删除/未加载/映射缺失。用实际宿主动作验证定位；运行时不支持的分支明确不可定位，不能用模拟成功代替。原 2D items 模式与分组行为不变。
+- **边界**：无明确帧不能盲选轨迹首条；不将行 key 或 Mock ID 当真实主键；允许复用 Demo 模型和用例，不用其固定目标或一页 100 条声称真实全量历史。
+
+### P4：集成验收与回退
+
+- **内容/文件**：补齐 common、road、pc-tool 的风险行为测试与接口适配测试，更新本计划、road 需求及宿主 `pc-tool/docs/public-road-panel.md`；通过后只停用新分支已替代的旧质检调用，不删除其他工作台依赖。
+- **验证**：运行两仓库已有定向测试、格式、ESLint、类型检查及构建（包括 SDK 产物）；仓库既有失败单独记录，不能称全量通过。浏览器在 PC 宿主与公共场景间验收 Mock 新增 → 历史 → 详情/定位，以及最终审核不重复保存；分别记录模拟数据源和实际执行的运行时动作。对照旧窗口位置、滚动、关闭、焦点、长正文、深浅主题。正式接口另行联调，不作为本批前置。
+- **静态核查**：road 不直接编排 QcForm/QcHistory；PropertyForm 无质检 API/消息；PC 新路径不调旧 createQualityComment；新会话无全局 quality-submit 双写；不把 UUID/时间戳当后端对象 ID。
+- **回退**：会话创建时固定新旧质检路径，使用 `roadPanel=1&roadQualityMock=1` 显式启用。切换只影响新建窗口，先关闭并注销旧会话，不中断正在写入的请求；出现身份错配、重复保存或定位越界即关闭新入口。关闭 Mock 后不自动触发真实保存；回退不删除已保存意见，Mock 数据寿命见本批实现记录。
+- **完成条件**：2D 现有路径未变，PC 三入口通过公共 Panel 跑通，新增能回读历史，详情及可执行定位链可验证，权限/只读/失败状态可靠；来源、临时字段和未支持分支明确。该结论仅证明前端 Mock 交互可行性，不证明当前版本后端、落库或真实跨样本接口可用。
+
+## 8. 后续正式接口联调待确认项
+
+| 待确认项                           | 当前调试依据                                     | Mock 验证方式与正式联调边界                          |
+| ---------------------------------- | ------------------------------------------------ | ---------------------------------------------------- |
+| 对象主键、保存回填与大整数协议     | PC backId 与 UUID 不同；公共 DTO 当前使用 number | Mock 显式运行时映射验证；真实主键与类型待接口确认    |
+| 历史稳定问题 ID、帧映射与存续字段  | 现有类型无 issueId/frameId，存在 trackId         | Mock 标注扩展字段验证关联/定位；正式响应能力后续核实 |
+| 标注任务历史分页、排序和筛选契约   | 旧端点存在，公共 SDK 尚未封装                    | Mock 明确分页/范围约定；不据此宣称真实服务端支持     |
+| 保存后是否立即进入 quality-records | 旧页面会刷新，但不能证明未审核意见可查           | 本批同一可变 Mock 新增后回读；正式查询可见性另行验收 |
+| 超时后的重复保存处理               | 未发现幂等键或撤销接口                           | Mock 验证前端防重与未知结果状态；不承诺服务端幂等    |
+| 审核驳回参数                       | 通信文档与类型冲突                               | 后续最终审核协议迁移，本批保留旧流程                 |
+
+以上事项不阻塞本批 Mock 数据交互验证；正式接口落地时需重新核对来源、字段与能力，并替换临时适配/数据。不得把调试约定或 Mock 扩展当作当前版本后端已经提供的能力。
