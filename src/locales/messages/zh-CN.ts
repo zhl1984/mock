@@ -2276,6 +2276,7 @@ export default {
         unfinished: "未完成",
         progress: "整体生产进度",
         daily: "日生产量",
+        dailyTip: "按日期统计当日完成的样本数量。",
       },
       type: {
         annotation: "标注",

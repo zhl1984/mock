@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type { EChartsOption } from "echarts";
 import DmCharts from "@/components/Charts/index.vue";
 import DmAppTable from "@/components/Table/index.vue";
@@ -227,19 +227,38 @@ const unfinishedRatioPercent = computed(() =>
   ),
 );
 
-/** 日产量采用平滑折线和浅色面积，坐标轴范围随统计数据自适应。 */
+/** 日生产量采用平滑折线和浅色面积，坐标轴范围随统计数据自适应。 */
 const productionChartOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: "axis" },
-  // 图例固定右上角（设计稿样式），网格顶部预留图例空间。
-  legend: {
-    show: true,
-    right: 0,
-    top: 0,
-    icon: "rect",
-    itemWidth: 12,
-    itemHeight: 12,
+  tooltip: {
+    trigger: "axis",
+    // 浅色悬浮卡片（设计稿样式）：白色圆角卡片、深色文字；全局默认为深色，这里按卡片覆盖。
+    backgroundColor: "#fff",
+    borderWidth: 0,
+    padding: [10, 14],
+    textStyle: { color: "rgba(0, 0, 0, 0.88)", fontSize: 12 },
+    extraCssText: "box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);",
+    formatter: (params) => {
+      const items = Array.isArray(params) ? params : [params];
+      const title = String(items[0]?.name ?? "");
+      // 行内结构：色点 + 系列名（灰）+ 数值（加粗右对齐），与设计稿一致。
+      const rows = items
+        .map((item) => {
+          const value = Array.isArray(item.value) ? item.value[1] : item.value;
+          const display =
+            typeof value === "number" ? formatThousands(value, 0) : "-";
+          return [
+            '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;min-width:150px;">',
+            item.marker ?? "",
+            `<span style="color:rgba(0,0,0,0.45)">${item.seriesName ?? ""}</span>`,
+            `<span style="margin-left:auto;font-weight:600">${display}</span>`,
+            "</div>",
+          ].join("");
+        })
+        .join("");
+      return title ? `${title}${rows}` : "";
+    },
   },
-  grid: { left: 8, right: 12, top: 32, bottom: 4, containLabel: true },
+  grid: { left: 8, right: 12, top: 16, bottom: 4, containLabel: true },
   xAxis: {
     type: "category",
     boundaryGap: false,
@@ -254,7 +273,7 @@ const productionChartOption = computed<EChartsOption>(() => ({
   },
   series: [
     {
-      // 图例与卡片标题共用同一文案；系列有名称时右上角图例才会渲染。
+      // 系列名称用于坐标轴悬浮提示；卡片内 HTML 图例共用同一文案。
       name: t("taskManagement.projectTask.statistics.daily"),
       type: "line",
       smooth: true,
@@ -510,6 +529,19 @@ onMounted(() => {
           <h2 class="font-md">
             {{ t("taskManagement.projectTask.statistics.daily") }}
           </h2>
+          <!-- 图例用 HTML 实现以便在图例后追加悬浮帮助图标；色块与折线配色一致。 -->
+          <div class="ptv-production-legend font-xs">
+            <i />
+            <span>{{ t("taskManagement.projectTask.statistics.daily") }}</span>
+            <!-- 设计稿为浅色气泡：白底深色文字，仅此帮助图标局部覆盖全局深色 Tooltip 样式。 -->
+            <a-tooltip
+              :title="t('taskManagement.projectTask.statistics.dailyTip')"
+              color="#fff"
+              :overlay-inner-style="{ color: 'rgba(0, 0, 0, 0.88)' }"
+            >
+              <InfoCircleOutlined class="ptv-legend-help" />
+            </a-tooltip>
+          </div>
           <DmCharts
             class="ptv-production-chart"
             :option="productionChartOption"
@@ -695,6 +727,28 @@ onMounted(() => {
   color: var(--dm-text-2);
 }
 
+/* 日生产量图例：HTML 实现并右对齐，末尾为带悬浮说明的帮助图标。 */
+.ptv-production-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--dm-text-2);
+}
+
+.ptv-production-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #1677ff;
+}
+
+.ptv-legend-help {
+  color: var(--dm-text-2);
+  cursor: help;
+}
+
 .ptv-production-chart {
   height: 200px;
   margin-top: 8px;
@@ -709,7 +763,7 @@ onMounted(() => {
 }
 
 .ptv-search {
-  width: min(360px, 100%);
+  width: min(240px, 100%);
 }
 
 .ptv-empty {
