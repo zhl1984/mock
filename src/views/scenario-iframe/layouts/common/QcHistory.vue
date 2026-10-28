@@ -491,17 +491,29 @@ function handleSampleComment() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding-top: 20px;
+  gap: 0;
+  padding-top: 0;
   background: var(--dm-bg-layout);
 }
 
 .qch-rail-button {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  display: inline-flex;
+  width: 48px;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   font-size: 0.22rem;
+}
+
+/* 两个入口分别对齐左侧标题栏与搜索工具栏，图标由按钮自身保持垂直居中。 */
+.qch-rail-button:first-child {
+  height: 72px;
+  flex: 0 0 72px;
+}
+
+.qch-rail-button:nth-child(2) {
+  height: 60px;
+  flex: 0 0 60px;
 }
 
 .qch-rail-button svg {
@@ -512,6 +524,13 @@ function handleSampleComment() {
 
 .qch-rail-button--active {
   color: var(--dm-primary);
+  background: var(--dm-bg-container);
+}
+
+.qch-rail-button--active:hover,
+.qch-rail-button--active:focus {
+  color: var(--dm-primary);
+  background: var(--dm-bg-container);
 }
 
 .qch-compact {
