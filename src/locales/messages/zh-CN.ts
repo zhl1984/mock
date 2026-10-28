@@ -89,6 +89,7 @@ export default {
   },
   scenarioPropertyForm: {
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
+    noConfiguredAttributes: "当前标签未配置对象属性",
     validation: {
       required: "该字段不能为空",
       type: "字段值格式不正确",
@@ -2268,18 +2269,18 @@ export default {
         task: "任务统计",
         taskTotal: "任务总数",
         data: "数据总量",
-        items: "条",
         completed: "已完成",
         pending: "待开始",
         annotating: "标注中",
         reviewing: "质检中",
         unfinished: "未完成",
         progress: "整体生产进度",
-        daily: "日产量",
+        daily: "日生产量",
+        dailyTip: "按日期统计当日完成的样本数量。",
       },
       type: {
-        annotation: "标注任务",
-        review: "审核任务",
+        annotation: "标注",
+        review: "审核",
       },
       status: {
         pending: "待开始",
