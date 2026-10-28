@@ -438,7 +438,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主在 `QUALITY_PANEL_OPEN` 命中已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`），布局通过 `registerMessageHandler` 订阅后调用同一加载方法；历史面板内再次点击已激活的批注入口图标时，公共外壳发出本地 `refresh` 事件，由 2D 布局同样调用加载方法。刷新失败时与首次加载一致：清空列表并提示接口错误，不回退旧数据或静态数据。
 
-2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板只发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主；弹窗、表单校验、样本级问题保存和结果提示全部由接入场景 SDK 的宿主（图像工作台）实现，iframe 不渲染弹窗、不读取批注表单，也不直接调用质检问题保存接口，避免弹窗被 358px 面板视口挤压。宿主保存成功后同样发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不产生 iframe 内交互，也不影响已有质检历史展示。
+2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口，入口按 UI 稿紧邻标题右侧，使用主题蓝实心主按钮和白色文字；关闭按钮保持在标题栏最右侧。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板只发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主；弹窗、表单校验、样本级问题保存和结果提示全部由接入场景 SDK 的宿主（图像工作台）实现，iframe 不渲染弹窗、不读取批注表单，也不直接调用质检问题保存接口，避免弹窗被 358px 面板视口挤压。宿主保存成功后同样发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不产生 iframe 内交互，也不影响已有质检历史展示。
 
 2D 质检批注暂时改用 dynamicform 表单版 `templates/QcForm.vue`，外壳仍在 `layouts/common/QualityPanel.vue`，负责标题、工具栏切换、目标解析、草稿状态和 `quality-submit` 收集；URL 与宿主目标解析统一维护在 `layouts/common/qualityContext.ts`，模板目录只保留表单模型、校验和展示格式，不读取路由、mock 或通信。目标优先读取 `qualityTarget` 初始化参数，未传对象目标时使用样本目标；无有效目标时展示未就绪并拒绝收集。原批注列表、搜索筛选和 mock 数据暂不启用，列表形态后续单独评估。
 
