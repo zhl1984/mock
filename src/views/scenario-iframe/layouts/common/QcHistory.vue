@@ -8,6 +8,7 @@
         <div class="qch-header-actions">
           <a-button
             v-if="sampleCommentVisible"
+            type="primary"
             class="qch-sample-button"
             :title="$t('scenarioIframeLayout.sampleComment')"
             @click="handleSampleComment"
@@ -419,7 +420,6 @@ function handleSampleComment() {
   display: flex;
   flex: 0 0 72px;
   align-items: center;
-  justify-content: space-between;
   padding: 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
 }
@@ -431,14 +431,16 @@ function handleSampleComment() {
 
 .qch-header-actions {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
+  margin-left: 8px;
 }
 
-/* UI 稿使用浅边框 + 主题蓝文字的次要按钮，不抢标题与关闭入口的层级。 */
+/* UI 稿使用主题蓝实心按钮，突出样本级批注入口并保持深浅主题一致。 */
 .qch-sample-button {
-  color: var(--dm-primary);
-  border-color: var(--dm-border-2);
+  height: 36px;
+  padding: 0 12px;
 }
 
 .qch-icon-button,
@@ -452,6 +454,7 @@ function handleSampleComment() {
   height: 32px;
   align-items: center;
   justify-content: center;
+  margin-left: auto;
   padding: 0;
   font-size: 0.2rem;
   line-height: 1;
@@ -488,17 +491,29 @@ function handleSampleComment() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding-top: 20px;
+  gap: 0;
+  padding-top: 0;
   background: var(--dm-bg-layout);
 }
 
 .qch-rail-button {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  display: inline-flex;
+  width: 48px;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   font-size: 0.22rem;
+}
+
+/* 两个入口分别对齐左侧标题栏与搜索工具栏，图标由按钮自身保持垂直居中。 */
+.qch-rail-button:first-child {
+  height: 72px;
+  flex: 0 0 72px;
+}
+
+.qch-rail-button:nth-child(2) {
+  height: 60px;
+  flex: 0 0 60px;
 }
 
 .qch-rail-button svg {
@@ -509,6 +524,13 @@ function handleSampleComment() {
 
 .qch-rail-button--active {
   color: var(--dm-primary);
+  background: var(--dm-bg-container);
+}
+
+.qch-rail-button--active:hover,
+.qch-rail-button--active:focus {
+  color: var(--dm-primary);
+  background: var(--dm-bg-container);
 }
 
 .qch-compact {

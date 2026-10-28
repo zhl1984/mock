@@ -670,19 +670,33 @@ function handleQualityOpen() {
   height: 100%;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 0;
   overflow: hidden;
-  padding-top: 20px;
+  padding-top: 0;
   background: var(--dm-bg-layout);
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-rail-button {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  display: inline-flex;
+  width: 48px;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   font-size: 0.22rem;
+}
+
+/* 标注对象行对齐标题栏，质检批注行对齐搜索栏，两枚图标始终垂直居中。 */
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-rail-button:first-child {
+  height: 72px;
+  flex: 0 0 72px;
+}
+
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-rail-button:nth-child(2) {
+  height: 60px;
+  flex: 0 0 60px;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -696,6 +710,14 @@ function handleQualityOpen() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-rail-button--active {
   color: var(--dm-primary);
+  background: var(--dm-bg-container);
+}
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-rail-button--active:hover,
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-rail-button--active:focus {
+  color: var(--dm-primary);
+  background: var(--dm-bg-container);
 }
 /* 精简展示仅去掉公共装饰，标签/对象业务与模板仍由本组件统一提供。 */
 .scenario-label-panel--compact {
