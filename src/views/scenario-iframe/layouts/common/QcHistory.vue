@@ -8,6 +8,7 @@
         <div class="qch-header-actions">
           <a-button
             v-if="sampleCommentVisible"
+            type="primary"
             class="qch-sample-button"
             :title="$t('scenarioIframeLayout.sampleComment')"
             @click="handleSampleComment"
@@ -419,7 +420,6 @@ function handleSampleComment() {
   display: flex;
   flex: 0 0 72px;
   align-items: center;
-  justify-content: space-between;
   padding: 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
 }
@@ -431,14 +431,16 @@ function handleSampleComment() {
 
 .qch-header-actions {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
+  margin-left: 8px;
 }
 
-/* UI 稿使用浅边框 + 主题蓝文字的次要按钮，不抢标题与关闭入口的层级。 */
+/* UI 稿使用主题蓝实心按钮，突出样本级批注入口并保持深浅主题一致。 */
 .qch-sample-button {
-  color: var(--dm-primary);
-  border-color: var(--dm-border-2);
+  height: 36px;
+  padding: 0 12px;
 }
 
 .qch-icon-button,
@@ -452,6 +454,7 @@ function handleSampleComment() {
   height: 32px;
   align-items: center;
   justify-content: center;
+  margin-left: auto;
   padding: 0;
   font-size: 0.2rem;
   line-height: 1;
