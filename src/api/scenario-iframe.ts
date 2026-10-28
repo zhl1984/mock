@@ -309,14 +309,24 @@ export async function getScenarioIframeLabelConfigApi(
   return data;
 }
 
-/** 按 itemId 查询分页帧列表；文档未定义分页请求字段，暂不发送额外参数。 */
+/** 按 itemId 查询分页帧列表；不传 query 时保留旧调用的服务端默认分页。 */
 export async function getScenarioIframeFramesApi(
   itemId: ScenarioIframeId,
+  query?: ScenarioIframePageQuery,
 ): Promise<ScenarioIframePage<ScenarioIframeFrame>> {
+  const params =
+    query?.pageNo !== undefined || query?.pageSize !== undefined
+      ? {
+          ...(query?.pageNo !== undefined ? { pageNo: query.pageNo } : {}),
+          ...(query?.pageSize !== undefined
+            ? { pageSize: query.pageSize }
+            : {}),
+        }
+      : undefined;
   const data = requiredData(
     await http.get<
       ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
-    >(`/annotation-items/${itemId}/frames`),
+    >(`/annotation-items/${itemId}/frames`, params ? { params } : undefined),
   );
   requireArray(data.list);
   return data;

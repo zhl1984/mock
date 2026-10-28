@@ -17,7 +17,7 @@ export function parseQualitySession(value: unknown): QualitySession | null {
       (key) => typeof row[key] === "string" && row[key].trim(),
     ) ||
     typeof row.itemName !== "string" ||
-    row.dataSource !== "mock" ||
+    !["mock", "real"].includes(String(row.dataSource)) ||
     typeof row.canCreate !== "boolean"
   )
     return null;
@@ -67,7 +67,7 @@ export function parseQualitySession(value: unknown): QualitySession | null {
     itemId: row.itemId as string,
     itemName: row.itemName,
     qualityTaskId: row.qualityTaskId as string,
-    dataSource: "mock",
+    dataSource: row.dataSource as "mock" | "real",
     canCreate: row.canCreate,
     target,
     location,

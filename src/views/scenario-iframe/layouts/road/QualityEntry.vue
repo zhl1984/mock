@@ -40,6 +40,7 @@ import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { createQualityMockDataSource } from "@/api/scenario-iframe/qualityMock";
+import { createQualityRealDataSource } from "@/api/scenario-iframe/qualityReal";
 import CommonQualityPanel from "../common/QualityPanel.vue";
 import CommonQcHistory from "../common/QcHistory.vue";
 import type {
@@ -75,7 +76,7 @@ const route = useRoute();
 const { t } = useI18n();
 const session = shallowRef<QualitySession>();
 // 只有新增专属布局启用 Mock，既有 qc/2D 不读取此开关。
-const enabled = import.meta.env.DEV && route.query.qualityMock === "1";
+const mockEnabled = import.meta.env.DEV && route.query.qualityMock === "1";
 const history = computed(() => route.query.layoutId === "pc-qc-history");
 const REQUEST_TIMEOUT_MS = 10000;
 const pending = new Map<
@@ -87,29 +88,32 @@ const pending = new Map<
     timer: ReturnType<typeof setTimeout>;
   }
 >();
-const dataSource = createQualityMockDataSource({
-  failure:
-    route.query.qualityMockFailure === "save" ||
-    route.query.qualityMockFailure === "list"
-      ? route.query.qualityMockFailure
-      : undefined,
-  delayMs: Number(route.query.qualityMockDelay) || 0,
-  beforeSave: async (snapshot) => {
-    // UI 校验后再由真实宿主确认权限、对象存续与当前任务，失败不写入 Mock。
-    if (
-      !session.value?.canCreate ||
-      snapshot.sessionId !== session.value.sessionId
-    )
-      throw new Error(t("scenarioQuality.targetUnavailable"));
-    const result = await requestHost("validate");
-    if (
-      result.status !== "success" ||
-      !session.value?.canCreate ||
-      snapshot.sessionId !== session.value.sessionId
-    )
-      throw new Error(t("scenarioQuality.targetUnavailable"));
-  },
-});
+/** 写入前向宿主重新检查冻结目标和权限，不能只信任打开时的会话。 */
+async function beforeSave(snapshot: QualitySession) {
+  if (
+    !session.value?.canCreate ||
+    snapshot.sessionId !== session.value.sessionId
+  )
+    throw new Error(t("scenarioQuality.targetUnavailable"));
+  const result = await requestHost("validate");
+  if (
+    result.status !== "success" ||
+    !session.value?.canCreate ||
+    snapshot.sessionId !== session.value.sessionId
+  )
+    throw new Error(t("scenarioQuality.targetUnavailable"));
+}
+const dataSource = mockEnabled
+  ? createQualityMockDataSource({
+      failure:
+        route.query.qualityMockFailure === "save" ||
+        route.query.qualityMockFailure === "list"
+          ? route.query.qualityMockFailure
+          : undefined,
+      delayMs: Number(route.query.qualityMockDelay) || 0,
+      beforeSave,
+    })
+  : createQualityRealDataSource({ beforeSave });
 
 /** 布局只做道路通信适配，公共 Panel 管理请求期间的展示状态。 */
 function requestHost(
@@ -152,11 +156,12 @@ function cancelPending(kind?: "validate") {
 
 // 管理器已校验窗口及 origin；这里再校验任务、样本、会话与消息用途，卸载时注销。
 const unregister = props.registerMessageHandler?.((message) => {
-  if (!enabled || message.source !== "scenario") return;
+  if (message.source !== "scenario") return;
   if (message.type === "QUALITY_SESSION_SYNC") {
     const incoming = parseQualitySession(message.payload);
     if (
       !incoming ||
+      incoming.dataSource !== (mockEnabled ? "mock" : "real") ||
       incoming.taskId !== String(route.params.taskId) ||
       incoming.itemId !== String(route.params.itemId)
     )
@@ -194,7 +199,7 @@ const unregister = props.registerMessageHandler?.((message) => {
   waiter.resolve(result);
 });
 onMounted(() => {
-  if (enabled) emit("quality-ready");
+  emit("quality-ready");
 });
 onBeforeUnmount(() => {
   unregister?.();

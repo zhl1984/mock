@@ -88,6 +88,8 @@ export default {
     loadFailed: "场景数据加载失败，请稍后重试",
   },
   scenarioPropertyForm: {
+    yes: "是",
+    no: "否",
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
     noConfiguredAttributes: "当前标签未配置对象属性",
     validation: {
