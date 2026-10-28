@@ -1,6 +1,7 @@
 import { createApp, h, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
+import type { TaskWorkType } from "@/api/task";
 import type { AnnotationTask } from "@/views/annotation-task/types";
 import ReassignModal from "./ReassignModal.vue";
 
@@ -39,8 +40,8 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
-/** 模拟先挂载再打开的流程，验证下拉选择、提交和成功、失败状态。 */
-async function mountModal() {
+/** 模拟先挂载再打开的流程，验证下拉选择、提交和成功、失败状态；任务类型缺省按标注任务。 */
+async function mountModal(taskType?: TaskWorkType) {
   const open = ref(false);
   const currentTask = ref({ ...task });
   const projectCode = ref("PJ-1");
@@ -54,6 +55,7 @@ async function mountModal() {
         open: open.value,
         task: currentTask.value,
         projectCode: projectCode.value,
+        taskType,
         "onUpdate:open": (value: boolean) => {
           open.value = value;
         },
@@ -176,6 +178,15 @@ describe("任务指派", () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith(9001, 2);
     expect(assigned).toHaveBeenCalledOnce();
     expect(open.value).toBe(false);
+  });
+
+  it("审核任务展示审核员文案并仅提供质检角色候选", async () => {
+    const { container } = await mountModal("review");
+    expect(container.textContent).toContain("项目审核员成员");
+    expect(container.textContent).not.toContain("项目标注员成员");
+    await openDropdown(container);
+    // 质检成员按用户 ID 去重（接口存在同用户多条质检层级记录），标注员不出现。
+    expect(getOptionTexts()).toEqual(["质检成员", "新成员"]);
   });
 
   it("按姓名搜索过滤选项，质检员搜索不到且无结果展示空态", async () => {

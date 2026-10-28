@@ -26,7 +26,7 @@
 - 项目列表「详情」按钮进入本页（原「任务」入口按 v0.8 设计更名，路由与页面内容不变）；「记录」仅对开启自迭代的项目展示，仍进入旧版 SALT 记录页；「编辑」进入新建页编辑模式。
 - 统计与列表均按路由中的项目业务编码请求真实接口；列表翻页、页大小变化触发服务端请求，搜索与类型/状态筛选为服务端单选查询，条件变化回到第一页（组件统一行为）。
 - 任务行「查看」进入 v0.8 任务详情页 `/project-management/task/{projectCode}/detail/{taskId}`（路由名 `project-task-detail-v2`），页面由公共组件 `TaskDetailView` 承载，面包屑「项目管理 / 项目任务 / 标注任务详情（或审核任务详情）」；详情与样本列表为真实接口（详见 `src/components/TaskDetailView/requirements.md`）。旧版标注任务详情页 `/annotation-task/:id` 路由保留，供工作台等既有入口继续使用。
-- 任务行「重新指派」复用 `src/views/project-details/components/` 下的 `ReassignModal` 组件（直接跨页引用）：弹窗为「重新指派」标题、「项目标注员成员」处理人下拉（占位「指派处理人：」，支持按姓名搜索）与「取消/确定」底部按钮；弹窗按项目加载标注员候选并禁选当前负责人（`assigneeId`，待领取行无负责人不禁选），提交调用真实指派接口，完整交互规范见 `src/views/project-details/requirements.md` 的「重新指派成员」一节；已完成（`COMPLETED`）任务的「重新指派」置灰禁用，仅未开始与进行中任务允许变更负责人；操作列使用链接按钮，与项目列表页操作列保持一致（操作列空间受限的既有例外）。
+- 任务行「重新指派」复用 `src/views/project-details/components/` 下的 `ReassignModal` 组件（直接跨页引用）：弹窗为「重新指派」标题、处理人下拉（占位「指派处理人：」，支持按姓名搜索；字段标签按任务类型展示「项目标注员成员/项目审核员成员」）与「取消/确定」底部按钮；弹窗按项目加载成员并按任务类型过滤候选角色（标注任务 `ANNOTATOR`、审核任务 `QUALITY`），同时禁选当前负责人（`assigneeId`，待领取行无负责人不禁选），提交调用真实指派接口，完整交互规范见 `src/views/project-details/requirements.md` 的「重新指派成员」一节；已完成（`COMPLETED`）任务的「重新指派」置灰禁用，仅未开始与进行中任务允许变更负责人；操作列使用链接按钮，与项目列表页操作列保持一致（操作列空间受限的既有例外）。
 - 重新指派成功后调用共享组件的 `refresh()` 刷新统计数据与任务列表，处理人随最新指派结果回显。
 - 浅色、深色主题均通过主题令牌取色；长文本换行不撑破卡片。
 
@@ -38,7 +38,7 @@
 ## 接口依赖
 
 - `getTaskStatisticsApi(projectCode)` 与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType? })`（`src/api/task.ts`）：`GET /task/statistics` 与 `GET /task`，后端协议字段由 API 层转换为业务模型。本入口**不携带 `checkPermissions`**（与任务管理入口的差异点）：响应不含行内 `permissions`，前端按状态兜底；本页操作栏为「查看/重新指派」，不依赖权限字段。两接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
-- 重新指派由复用的 `ReassignModal` 内部调用真实接口：`getProjectMembersApi`（项目标注员候选）与 `assignTaskApi`（`POST /task/{taskId}/assign`，请求体 `assigneeId` 目标用户 ID，`src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`，联调稳定后移除），本页面不重复实现。
+- 重新指派由复用的 `ReassignModal` 内部调用真实接口：`getProjectMembersApi`（按任务类型过滤标注员/审核员候选）与 `assignTaskApi`（`POST /task/{taskId}/assign`，请求体 `assigneeId` 目标用户 ID，`src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`，联调稳定后移除），本页面不重复实现。
 
 ## 验收标准
 

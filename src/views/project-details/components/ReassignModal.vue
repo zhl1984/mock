@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import type { SelectProps } from "ant-design-vue";
-import { assignTaskApi } from "@/api/task";
+import { assignTaskApi, type TaskWorkType } from "@/api/task";
 import type { AnnotationTask } from "@/views/annotation-task/types";
 import { getProjectMembersApi, type ProjectMember } from "@/api/project";
 
@@ -11,6 +11,8 @@ const props = defineProps<{
   open: boolean;
   projectCode: string;
   task?: AnnotationTask;
+  /** 当前任务类型：决定候选成员角色与文案；缺省按标注任务处理。 */
+  taskType?: TaskWorkType;
 }>();
 const emit = defineEmits<{ "update:open": [value: boolean]; assigned: [] }>();
 const { t } = useI18n();
@@ -20,13 +22,45 @@ const selectedId = ref<number>();
 const loading = ref(false);
 const submitting = ref(false);
 
+/** 任务类型对应的候选成员角色：标注任务指派标注员，审核任务指派审核员。 */
+const MEMBER_ROLE_BY_TASK_TYPE: Record<
+  TaskWorkType,
+  ProjectMember["memberRole"]
+> = {
+  annotation: "ANNOTATOR",
+  review: "QUALITY",
+};
+/** 当前任务类型对应的候选成员角色；未传任务类型时按标注任务处理。 */
+const assigneeRole = computed(
+  () => MEMBER_ROLE_BY_TASK_TYPE[props.taskType ?? "annotation"],
+);
+
+/** 按任务类型读取角色相关的国际化文案（标注/审核两套）。 */
+function roleText(annotationKey: string, reviewKey: string): string {
+  return t(props.taskType === "review" ? reviewKey : annotationKey);
+}
+/** 字段标签随任务类型切换：标注任务展示标注员，审核任务展示审核员。 */
+const memberLabelText = computed(() =>
+  roleText(
+    "projectManagement.detail.reassign.memberLabel",
+    "projectManagement.detail.reassign.reviewerMemberLabel",
+  ),
+);
+/** 下拉空态文案随任务类型切换。 */
+const emptyText = computed(() =>
+  roleText(
+    "projectManagement.detail.reassign.empty",
+    "projectManagement.detail.reassign.reviewerEmpty",
+  ),
+);
+
 type MemberOption = NonNullable<SelectProps["options"]>[number];
-/** 仅保留标注员，按用户 ID 去重并保持接口顺序；当前处理人置灰禁选。 */
+/** 仅保留任务类型对应角色（标注员/审核员）的成员，按用户 ID 去重并保持接口顺序；当前处理人置灰禁选。 */
 const memberOptions = computed<MemberOption[]>(() => {
   const seen = new Set<number>();
   return members.value
     .filter((member) => {
-      if (member.memberRole !== "ANNOTATOR" || seen.has(member.userId))
+      if (member.memberRole !== assigneeRole.value || seen.has(member.userId))
         return false;
       seen.add(member.userId);
       return true;
@@ -58,7 +92,12 @@ async function handleSubmit() {
   // 加载期间禁止旧选择提交，同时阻止快速连续点击重复请求。
   if (loading.value || submitting.value) return;
   if (!props.task?.id || !selectedId.value) {
-    message.warning(t("projectManagement.detail.feedback.selectMember"));
+    message.warning(
+      roleText(
+        "projectManagement.detail.feedback.selectMember",
+        "projectManagement.detail.feedback.selectReviewer",
+      ),
+    );
     return;
   }
   if (props.task.annotatorId === selectedId.value) {
@@ -138,9 +177,7 @@ watch(
       t("projectManagement.detail.reassign.title")
     }}</template>
     <div class="reassign-form">
-      <div class="reassign-label">
-        {{ t("projectManagement.detail.reassign.memberLabel") }}
-      </div>
+      <div class="reassign-label">{{ memberLabelText }}</div>
       <a-select
         v-model:value="selectedId"
         class="reassign-select"
@@ -149,7 +186,7 @@ watch(
           t('projectManagement.detail.reassign.assigneePlaceholder')
         "
         :loading="loading"
-        :not-found-content="t('projectManagement.detail.reassign.empty')"
+        :not-found-content="emptyText"
         show-search
         :filter-option="handleFilterMember"
       />
