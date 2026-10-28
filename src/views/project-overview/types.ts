@@ -18,7 +18,11 @@ export interface PerformanceDisplayUnits {
 }
 
 /** 需要拼单位的绩效数值。原始字段仍保存不带单位的数字。 */
-export type PerformanceValueFormat = "hours" | "minutes" | "efficiency" | "percent";
+export type PerformanceValueFormat =
+  | "hours"
+  | "minutes"
+  | "efficiency"
+  | "percent";
 
 /** 标注绩效原始数值。时长、效率和比率不带单位。 */
 export interface AnnotationPerformanceRaw {
@@ -39,7 +43,8 @@ export interface AnnotationPerformanceRaw {
   inspectedSampleCount: number;
   passedSampleCount: number;
   samplePassRate: number;
-  resultAccuracy: number;
+  /** 当前绩效接口没有结果准确率，缺失时为 null。 */
+  resultAccuracy: number | null;
 }
 
 /** 标注绩效行。带单位的字段另有 Display 文案，只用于单元格。 */

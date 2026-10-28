@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import {
   ANNOTATION_PERFORMANCE_ROWS,
   QUALITY_PERFORMANCE_ROWS,
@@ -59,6 +60,17 @@ describe("绩效概览静态行", () => {
     expect(row?.sampleCount).not.toBe(
       ANNOTATION_PERFORMANCE_ROWS[0]?.sampleCount,
     );
+  });
+
+  it("结果准确率缺失时不显示成 0%", () => {
+    const source = ANNOTATION_PERFORMANCE_ROWS[0];
+    if (!source) throw new Error("缺少标注样例");
+    const [row] = toAnnotationPerformanceRows(
+      [{ ...source, resultAccuracy: null }],
+      units,
+    );
+    expect(row?.resultAccuracy).toBeNull();
+    expect(row?.resultAccuracyDisplay).toBe(DEFAULT_EMPTY_TEXT);
   });
 
   it("默认日期是截止昨天的 30 天", () => {

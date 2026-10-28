@@ -1,14 +1,39 @@
-/** 项目总览周期。接口接入后再映射后端枚举。 */
+import http, { getHttpResponseMessage } from "@/api/http";
+import { i18n } from "@/locales";
+import type {
+  AnnotationPerformanceRaw,
+  PerformanceTab,
+  QualityPerformanceRaw,
+} from "@/views/project-overview/types";
+
+/** 页头统计周期。只在页面使用，请求前转换成图表窗口。 */
 export type ProjectOverviewPeriod = "today" | "7d" | "30d";
 
-/** 页面查询参数。当前静态数据不按周期变化，签名留给后续接口。 */
+/** 图表窗口。当天、近 7 天、近 30 天分别对应 DAY、WEEK、MONTH。 */
+type ProjectDashboardWindow = "DAY" | "WEEK" | "MONTH";
+
+/** 绩效页签的接口枚举。页面仍使用 annotation、quality。 */
+type ProjectPerformanceTabCode = "ANNOTATION" | "QUALITY";
+
+/** 项目总览查询。projectCodes 为空时不传，表示全部授权项目。 */
 export interface ProjectOverviewQuery {
   period: ProjectOverviewPeriod;
+  projectCodes?: string[];
+}
+
+/** 绩效查询。日期含首尾，页码从 1 开始。 */
+export interface ProjectPerformanceQuery {
+  tab: PerformanceTab;
+  startDate: string;
+  endDate: string;
+  projectCodes?: string[];
+  pageNo?: number;
+  pageSize?: number;
 }
 
 /**
- * 图表分桶。不含展示文案，页面按 key 翻译，避免静态数据写死语言。
- * percentage 使用后端百分比字符串；进度项暂无比例时为 null。
+ * 图表分桶。不含展示文案，页面按 key 翻译。
+ * percentage 已格式化为带百分号的字符串；进度项没有比例时为 null。
  */
 export interface ProjectOverviewBucket {
   key: string;
@@ -34,11 +59,14 @@ export interface QualitySamplePoint {
   autoPassed: number;
 }
 
-/** 效率或时长的按日趋势。annotation、quality 分别对应标注和质检。 */
+/**
+ * 效率或时长的按日趋势。annotation、quality 分别对应标注和质检。
+ * null 表示该日无法计算，图表断开该点，不画成 0。
+ */
 export interface EfficiencyTrendPoint {
   date: string;
-  annotation: number;
-  quality: number;
+  annotation: number | null;
+  quality: number | null;
 }
 
 /** 按日活跃人数。annotation、quality 分别对应标注和质检。 */
@@ -61,11 +89,11 @@ export interface ProjectOverviewSnapshot {
 
 /** 状态 key，与环形图颜色和国际化文案一一对应。 */
 export const ProjectOverviewStatusKey = {
-  NotStarted: "NOT_STARTED",
-  InProgress: "IN_PROGRESS",
-  Paused: "PAUSED",
+  Pending: "PENDING",
+  Processing: "PROCESSING",
+  Running: "RUNNING",
   Completed: "COMPLETED",
-  Closed: "CLOSED",
+  Failed: "FAILED",
 } as const;
 
 /** 进度 key，与柱状图类目和国际化文案一一对应。 */
@@ -76,148 +104,437 @@ export const ProjectOverviewProgressKey = {
   Stale: "STALE",
 } as const;
 
+/** 统一响应包装。data 缺失时由请求函数拒绝，不当成空快照。 */
+interface ApiResponse<T> {
+  code?: string | number | null;
+  message?: string | null;
+  data?: T | null;
+}
+
+/** 项目状态与进度。百分比由后端计算，前端只补百分号。 */
+interface ProjectsDto {
+  statusDistribution?: Array<{
+    code?: string | null;
+    count?: number | null;
+    percentage?: number | null;
+  }> | null;
+  progressDistribution?: {
+    risk?: number | null;
+    overdue?: number | null;
+    dueSoon?: number | null;
+    longUnfinished?: number | null;
+  } | null;
+}
+
 /**
- * 设计稿静态快照。
- * 接口就绪后删除本常量，改为请求结果转换；数量和百分比不要散落到页面。
+ * 按日图表点。同时存在汇总字段和明细字段，页面只读取文档约定的汇总口径。
+ * annotationAverageSeconds、qualityAverageSeconds 的说明单位是分钟/样本。
  */
-const STATIC_PROJECT_OVERVIEW: ProjectOverviewSnapshot = {
-  statuses: [
-    { key: ProjectOverviewStatusKey.NotStarted, count: 0, percentage: "0.0%" },
-    { key: ProjectOverviewStatusKey.InProgress, count: 1, percentage: "33.3%" },
-    { key: ProjectOverviewStatusKey.Paused, count: 0, percentage: "0.0%" },
-    { key: ProjectOverviewStatusKey.Completed, count: 2, percentage: "66.7%" },
-    { key: ProjectOverviewStatusKey.Closed, count: 0, percentage: "0.0%" },
-  ],
-  progress: [
-    { key: ProjectOverviewProgressKey.Risk, count: 0, percentage: null },
-    { key: ProjectOverviewProgressKey.Overdue, count: 0, percentage: null },
-    { key: ProjectOverviewProgressKey.DueSoon, count: 1, percentage: null },
-    { key: ProjectOverviewProgressKey.Stale, count: 1, percentage: null },
-  ],
-  annotationSamples: [
-    { date: "09-14", submitted: 32, rework: 3, annotating: 8 },
-    { date: "09-15", submitted: 48, rework: 4, annotating: 11 },
-    { date: "09-16", submitted: 42, rework: 5, annotating: 9 },
-    { date: "09-17", submitted: 55, rework: 8, annotating: 7 },
-    { date: "09-18", submitted: 62, rework: 3, annotating: 10 },
-    { date: "09-19", submitted: 38, rework: 4, annotating: 6 },
-    { date: "09-20", submitted: 52, rework: 8, annotating: 12 },
-  ],
-  qualitySamples: [
-    {
-      date: "09-14",
-      submitted: 22,
-      passed: 18,
-      rechecked: 2,
-      rejected: 3,
-      autoPassed: 0,
-    },
-    {
-      date: "09-15",
-      submitted: 34,
-      passed: 31,
-      rechecked: 3,
-      rejected: 4,
-      autoPassed: 0,
-    },
-    {
-      date: "09-16",
-      submitted: 27,
-      passed: 25,
-      rechecked: 2,
-      rejected: 3,
-      autoPassed: 0,
-    },
-    {
-      date: "09-17",
-      submitted: 40,
-      passed: 36,
-      rechecked: 4,
-      rejected: 5,
-      autoPassed: 0,
-    },
-    {
-      date: "09-18",
-      submitted: 44,
-      passed: 40,
-      rechecked: 3,
-      rejected: 4,
-      autoPassed: 0,
-    },
-    {
-      date: "09-19",
-      submitted: 26,
-      passed: 22,
-      rechecked: 2,
-      rejected: 2,
-      autoPassed: 0,
-    },
-    {
-      date: "09-20",
-      submitted: 30,
-      passed: 26,
-      rechecked: 3,
-      rejected: 4,
-      autoPassed: 0,
-    },
-  ],
-  productionEfficiency: [
-    { date: "09-14", annotation: 83, quality: 75 },
-    { date: "09-15", annotation: 86, quality: 78 },
-    { date: "09-16", annotation: 89, quality: 80 },
-    { date: "09-17", annotation: 91, quality: 78 },
-    { date: "09-18", annotation: 93, quality: 87 },
-    { date: "09-19", annotation: 85, quality: 85 },
-    { date: "09-20", annotation: 88, quality: 86 },
-    { date: "09-21", annotation: 90, quality: 88 },
-  ],
-  productionDuration: [
-    { date: "09-14", annotation: 12.5, quality: 7 },
-    { date: "09-15", annotation: 12, quality: 8 },
-    { date: "09-16", annotation: 14, quality: 7.5 },
-    { date: "09-17", annotation: 11, quality: 6 },
-    { date: "09-18", annotation: 10, quality: 7 },
-    { date: "09-19", annotation: 12, quality: 6 },
-    { date: "09-20", annotation: 11.5, quality: 6 },
-    { date: "09-21", annotation: 11, quality: 6 },
-  ],
-  staffActivity: [
-    { date: "09-14", annotation: 12, quality: 8 },
-    { date: "09-15", annotation: 14, quality: 9 },
-    { date: "09-16", annotation: 13, quality: 10 },
-    { date: "09-17", annotation: 16, quality: 9 },
-    { date: "09-18", annotation: 15, quality: 11 },
-    { date: "09-19", annotation: 17, quality: 10 },
-    { date: "09-20", annotation: 16, quality: 12 },
-  ],
+interface ChartPointDto {
+  date?: string | null;
+  annotationSubmitCount?: number | null;
+  rework_submit_count?: number | null;
+  annotation_in_progress_count?: number | null;
+  qualitySubmitCount?: number | null;
+  quality_pass_count?: number | null;
+  recheck_pass_count?: number | null;
+  qualityRejectCount?: number | null;
+  auto_pass_count?: number | null;
+  annotationEfficiency?: number | null;
+  qualityEfficiency?: number | null;
+  annotationAverageSeconds?: number | null;
+  qualityAverageSeconds?: number | null;
+  annotation_active?: number | null;
+  quality_active?: number | null;
+}
+
+/** 工作、效率和人员图表。points 缺失时按没有日期处理。 */
+interface ChartsDto {
+  points?: ChartPointDto[] | null;
+}
+
+/** 绩效行。标注和质检字段共用一行，缺省字段在转换时归零。 */
+interface PerformanceRowDto {
+  userId?: number | string | null;
+  member?: string | null;
+  annotation_sample?: number | null;
+  annotationSubmitCount?: number | null;
+  created_object_count?: number | null;
+  globalLabelCount?: number | null;
+  annotationDurationHours?: number | null;
+  annotationAverageMinutes?: number | null;
+  annotationEfficiency?: number | null;
+  rework_sample?: number | null;
+  rework_submit_count?: number | null;
+  reworkDurationHours?: number | null;
+  reworkEfficiency?: number | null;
+  reworkAverageMinutes?: number | null;
+  reviewed_count?: number | null;
+  reviewed_pass_count?: number | null;
+  samplePassRate?: number | null;
+  quality_sample?: number | null;
+  qualitySubmitCount?: number | null;
+  pass_sample?: number | null;
+  qualityPassCount?: number | null;
+  reject_sample?: number | null;
+  qualityRejectCount?: number | null;
+  qualityObjectCount?: number | null;
+  qualityDurationHours?: number | null;
+  qualityAverageMinutes?: number | null;
+  qualityEfficiency?: number | null;
+  recheck_sample?: number | null;
+  recheckCount?: number | null;
+  recheckDurationHours?: number | null;
+  recheckAverageMinutes?: number | null;
+  recheckEfficiency?: number | null;
+}
+
+/** 绩效分页。rows 不是数组时视为没有成员。 */
+interface PerformanceDto {
+  rows?: PerformanceRowDto[] | null;
+}
+
+interface DashboardParams {
+  window: ProjectDashboardWindow;
+  projectCodes?: string[];
+}
+
+interface PerformanceParams {
+  tab: ProjectPerformanceTabCode;
+  startDate: string;
+  endDate: string;
+  pageNo: number;
+  pageSize: number;
+  projectCodes?: string[];
+}
+
+const WINDOWS: Record<ProjectOverviewPeriod, ProjectDashboardWindow> = {
+  today: "DAY",
+  "7d": "WEEK",
+  "30d": "MONTH",
 };
 
-/** 返回快照副本，避免页面改到模块内的静态常量。 */
-function cloneSnapshot(
-  snapshot: ProjectOverviewSnapshot,
-): ProjectOverviewSnapshot {
+const PERFORMANCE_TABS: Record<PerformanceTab, ProjectPerformanceTabCode> = {
+  annotation: "ANNOTATION",
+  quality: "QUALITY",
+};
+
+/** 进度柱固定四类，缺少的计为 0，避免类目随字段缺省消失。 */
+const PROGRESS_FIELDS = [
+  [ProjectOverviewProgressKey.Risk, "risk"],
+  [ProjectOverviewProgressKey.Overdue, "overdue"],
+  [ProjectOverviewProgressKey.DueSoon, "dueSoon"],
+  [ProjectOverviewProgressKey.Stale, "longUnfinished"],
+] as const;
+
+/** 兼容业务码失败和 HTTP 失败，优先使用响应体中的业务消息。 */
+function resolveErrorMessage(error: unknown): string {
+  const detail = error as {
+    response?: unknown;
+    originalError?: { response?: unknown };
+    message?: unknown;
+  } | null;
+  return (
+    getHttpResponseMessage(
+      detail?.response ?? detail?.originalError?.response,
+    ) ||
+    (typeof detail?.message === "string" && detail.message) ||
+    i18n.global.t("projectOverview.feedback.loadFailed")
+  );
+}
+
+/** 有限非负数量。百分比、效率允许为 0，负数和 NaN 不当成有效值。 */
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** 图表计数缺省为 0。未采集的标注中快照没有单独空态，按 0 画柱。 */
+function countOrZero(value: unknown): number {
+  const count = finiteNumber(value);
+  return count === null || count < 0 ? 0 : count;
+}
+
+/** 效率、时长和比率无法计算时保留 null，避免折线掉到 0。 */
+function metricOrNull(value: unknown): number | null {
+  const metric = finiteNumber(value);
+  return metric === null ? null : metric;
+}
+
+/** 绩效数量缺字段时显示 0，与“没有发生”一致，不把空响应当成计算失败。 */
+function metricOrZero(value: unknown): number {
+  return metricOrNull(value) ?? 0;
+}
+
+/** 后端百分比是数值。保留两位小数并追加百分号，非法值留给页面显示空占位。 */
+function toPercentageLabel(value: unknown): string | null {
+  const percentage = finiteNumber(value);
+  return percentage === null ? null : `${percentage.toFixed(2)}%`;
+}
+
+/** 横轴只用月-日。无法识别的日期原样保留，避免丢掉该点。 */
+function toMonthDay(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const matched = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  return matched ? `${matched[2]}-${matched[3]}` : value.trim();
+}
+
+/** 用户 ID 作为表格行键。缺失时丢弃该行，避免空键互相覆盖。 */
+function toMemberId(value: unknown): string | null {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string" && value.trim()) return value.trim();
+  return null;
+}
+
+/** 页码和页大小限制在接口允许范围内，非法值回退默认页。 */
+function toPage(query: ProjectPerformanceQuery): {
+  pageNo: number;
+  pageSize: number;
+} {
+  const pageNo = finiteNumber(query.pageNo);
+  const pageSize = finiteNumber(query.pageSize);
   return {
-    statuses: snapshot.statuses.map((item) => ({ ...item })),
-    progress: snapshot.progress.map((item) => ({ ...item })),
-    annotationSamples: snapshot.annotationSamples.map((item) => ({ ...item })),
-    qualitySamples: snapshot.qualitySamples.map((item) => ({ ...item })),
-    productionEfficiency: snapshot.productionEfficiency.map((item) => ({
-      ...item,
-    })),
-    productionDuration: snapshot.productionDuration.map((item) => ({
-      ...item,
-    })),
-    staffActivity: snapshot.staffActivity.map((item) => ({ ...item })),
+    pageNo: Math.min(Math.max(Math.trunc(pageNo ?? 1), 1), 10000),
+    pageSize: Math.min(Math.max(Math.trunc(pageSize ?? 20), 1), 200),
+  };
+}
+
+/** 读取业务包装。HTTP 200 或 400 都不能代替 code === 0。 */
+async function request<T extends object>(
+  path: string,
+  params: DashboardParams | PerformanceParams,
+): Promise<T> {
+  try {
+    const response = await http.get<ApiResponse<T>>(path, {
+      params,
+      // 项目编码数组按重复 query key 发送，不使用 projectCodes[]。
+      paramsSerializer: { indexes: null },
+      skipError: true,
+      // 联调期接口未部署时不跳前端 404，稳定后移除。
+      redirectOnNotFound: false,
+    });
+    const body = response?.data;
+    if (String(body?.code) !== "0") {
+      throw new Error(
+        getHttpResponseMessage(response) ||
+          i18n.global.t("projectOverview.feedback.loadFailed"),
+      );
+    }
+    if (
+      !body?.data ||
+      typeof body.data !== "object" ||
+      Array.isArray(body.data)
+    ) {
+      throw new Error(i18n.global.t("projectOverview.feedback.loadFailed"));
+    }
+    return body.data;
+  } catch (error) {
+    throw new Error(resolveErrorMessage(error));
+  }
+}
+
+/** 周期转换为窗口，并省略空的项目筛选。 */
+function toDashboardParams(query: ProjectOverviewQuery): DashboardParams {
+  return {
+    window: WINDOWS[query.period],
+    ...(query.projectCodes?.length ? { projectCodes: query.projectCodes } : {}),
+  };
+}
+
+/** 状态按接口顺序保留。没有编码或数量的项不进入图例。 */
+function toStatuses(data: ProjectsDto): ProjectOverviewBucket[] {
+  if (!Array.isArray(data.statusDistribution)) return [];
+  return data.statusDistribution.flatMap((item) => {
+    const count = finiteNumber(item?.count);
+    if (
+      !item ||
+      typeof item.code !== "string" ||
+      !item.code ||
+      count === null
+    ) {
+      return [];
+    }
+    return [
+      { key: item.code, count, percentage: toPercentageLabel(item.percentage) },
+    ];
+  });
+}
+
+/** 进度对象缺失时返回空列表，让柱状图走空状态，而不是四根零柱。 */
+function toProgress(data: ProjectsDto): ProjectOverviewBucket[] {
+  const progress = data.progressDistribution;
+  if (!progress || typeof progress !== "object") return [];
+  return PROGRESS_FIELDS.map(([key, field]) => ({
+    key,
+    count: countOrZero(progress[field]),
+    percentage: null,
+  }));
+}
+
+/** 同一日期同时供给六张图，缺日期的点无法定位横轴。 */
+function toChartPoints(points: ChartPointDto[] | null | undefined): {
+  annotationSamples: AnnotationSamplePoint[];
+  qualitySamples: QualitySamplePoint[];
+  productionEfficiency: EfficiencyTrendPoint[];
+  productionDuration: EfficiencyTrendPoint[];
+  staffActivity: StaffActivityPoint[];
+} {
+  const rows = Array.isArray(points) ? points : [];
+  const annotationSamples: AnnotationSamplePoint[] = [];
+  const qualitySamples: QualitySamplePoint[] = [];
+  const productionEfficiency: EfficiencyTrendPoint[] = [];
+  const productionDuration: EfficiencyTrendPoint[] = [];
+  const staffActivity: StaffActivityPoint[] = [];
+
+  rows.forEach((point) => {
+    const date = toMonthDay(point?.date);
+    if (!date) return;
+    annotationSamples.push({
+      date,
+      // 标注提交含首次和返修，不使用不含返修的 annotation_submit_count。
+      submitted: countOrZero(point.annotationSubmitCount),
+      rework: countOrZero(point.rework_submit_count),
+      annotating: countOrZero(point.annotation_in_progress_count),
+    });
+    qualitySamples.push({
+      date,
+      submitted: countOrZero(point.qualitySubmitCount),
+      passed: countOrZero(point.quality_pass_count),
+      rechecked: countOrZero(point.recheck_pass_count),
+      rejected: countOrZero(point.qualityRejectCount),
+      autoPassed: countOrZero(point.auto_pass_count),
+    });
+    productionEfficiency.push({
+      date,
+      annotation: metricOrNull(point.annotationEfficiency),
+      quality: metricOrNull(point.qualityEfficiency),
+    });
+    productionDuration.push({
+      date,
+      // 字段名带 seconds，接口说明的单位已是分钟/样本，不再换算。
+      annotation: metricOrNull(point.annotationAverageSeconds),
+      quality: metricOrNull(point.qualityAverageSeconds),
+    });
+    staffActivity.push({
+      date,
+      annotation: countOrZero(point.annotation_active),
+      quality: countOrZero(point.quality_active),
+    });
+  });
+
+  return {
+    annotationSamples,
+    qualitySamples,
+    productionEfficiency,
+    productionDuration,
+    staffActivity,
+  };
+}
+
+/** 标注绩效。结果准确率没有接口字段，固定为 null，页面显示空占位。 */
+function toAnnotationRow(
+  row: PerformanceRowDto,
+  memberId: string,
+): AnnotationPerformanceRaw {
+  return {
+    memberId,
+    memberName: typeof row.member === "string" ? row.member : "",
+    sampleCount: metricOrZero(row.annotation_sample),
+    sampleTimes: metricOrZero(row.annotationSubmitCount),
+    resultCount: metricOrZero(row.created_object_count),
+    labelCount: metricOrZero(row.globalLabelCount),
+    durationHours: metricOrZero(row.annotationDurationHours),
+    averageMinutes: metricOrZero(row.annotationAverageMinutes),
+    efficiency: metricOrZero(row.annotationEfficiency),
+    repairSampleCount: metricOrZero(row.rework_sample),
+    repairSampleTimes: metricOrZero(row.rework_submit_count),
+    repairDurationHours: metricOrZero(row.reworkDurationHours),
+    repairEfficiency: metricOrZero(row.reworkEfficiency),
+    repairAverageMinutes: metricOrZero(row.reworkAverageMinutes),
+    inspectedSampleCount: metricOrZero(row.reviewed_count),
+    passedSampleCount: metricOrZero(row.reviewed_pass_count),
+    samplePassRate: metricOrZero(row.samplePassRate),
+    resultAccuracy: null,
+  };
+}
+
+/** 质检绩效。全局标签与标注页签共用 globalLabelCount。 */
+function toQualityRow(
+  row: PerformanceRowDto,
+  memberId: string,
+): QualityPerformanceRaw {
+  return {
+    memberId,
+    memberName: typeof row.member === "string" ? row.member : "",
+    sampleCount: metricOrZero(row.quality_sample),
+    sampleTimes: metricOrZero(row.qualitySubmitCount),
+    passedSampleCount: metricOrZero(row.pass_sample),
+    passedSampleTimes: metricOrZero(row.qualityPassCount),
+    rejectedSampleCount: metricOrZero(row.reject_sample),
+    rejectedSampleTimes: metricOrZero(row.qualityRejectCount),
+    resultCount: metricOrZero(row.qualityObjectCount),
+    labelCount: metricOrZero(row.globalLabelCount),
+    durationHours: metricOrZero(row.qualityDurationHours),
+    averageMinutes: metricOrZero(row.qualityAverageMinutes),
+    efficiency: metricOrZero(row.qualityEfficiency),
+    reviewSampleCount: metricOrZero(row.recheck_sample),
+    reviewSampleTimes: metricOrZero(row.recheckCount),
+    reviewDurationHours: metricOrZero(row.recheckDurationHours),
+    reviewAverageMinutes: metricOrZero(row.recheckAverageMinutes),
+    reviewEfficiency: metricOrZero(row.recheckEfficiency),
   };
 }
 
 /**
- * 查询项目总览。
- * 参数 period 当前不参与计算，各周期返回同一份设计静态数据。
- * 返回状态、进度、样本量、效率时长和活跃人数，不含展示文案。
+ * 查询项目状态、进度以及工作、效率、人员图表。
+ * 参数 period 转换为 window；两个接口使用同一组筛选。
+ * 返回页面快照。任一接口失败时整次查询失败，由页面保留上一次成功结果。
  */
-export function getProjectOverviewApi(
-  _query: ProjectOverviewQuery,
+export async function getProjectOverviewApi(
+  query: ProjectOverviewQuery,
 ): Promise<ProjectOverviewSnapshot> {
-  return Promise.resolve(cloneSnapshot(STATIC_PROJECT_OVERVIEW));
+  const params = toDashboardParams(query);
+  const [projects, charts] = await Promise.all([
+    request<ProjectsDto>("/project-dashboard/projects", params),
+    request<ChartsDto>("/project-dashboard/charts", params),
+  ]);
+  return {
+    statuses: toStatuses(projects),
+    progress: toProgress(projects),
+    ...toChartPoints(charts.points),
+  };
+}
+
+/**
+ * 查询一页绩效。
+ * 参数 tab、startDate、endDate 必填；pageNo 默认 1，pageSize 默认 20，最大 200。
+ * 返回当前页签的原始行，不含展示文案。没有用户 ID 的行会被跳过。
+ */
+export async function getProjectPerformanceApi(
+  query: ProjectPerformanceQuery & { tab: "annotation" },
+): Promise<AnnotationPerformanceRaw[]>;
+export async function getProjectPerformanceApi(
+  query: ProjectPerformanceQuery & { tab: "quality" },
+): Promise<QualityPerformanceRaw[]>;
+export async function getProjectPerformanceApi(
+  query: ProjectPerformanceQuery,
+): Promise<AnnotationPerformanceRaw[] | QualityPerformanceRaw[]> {
+  const page = toPage(query);
+  const data = await request<PerformanceDto>("/project-dashboard/performance", {
+    tab: PERFORMANCE_TABS[query.tab],
+    startDate: query.startDate,
+    endDate: query.endDate,
+    pageNo: page.pageNo,
+    pageSize: page.pageSize,
+    ...(query.projectCodes?.length ? { projectCodes: query.projectCodes } : {}),
+  });
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  return rows.flatMap((row) => {
+    const memberId = toMemberId(row?.userId);
+    if (!memberId) return [];
+    return [
+      query.tab === "annotation"
+        ? toAnnotationRow(row, memberId)
+        : toQualityRow(row, memberId),
+    ];
+  });
 }
