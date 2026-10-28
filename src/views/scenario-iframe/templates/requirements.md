@@ -39,6 +39,16 @@
 - `disabled` 表示整体只读，优先于字段 readOnly；`theme` 显式传入 light/dark。模板自身不读路由或主题 store。
 - 旧渲染器仍按直接父值判断显示、校验全部 schema，且空日期的控件显示不代表已填业务值。本次保持这些旧行为，最终联动和校验规则在后续子阶段确认。
 
+## PC 质检入口补充（2026-10-27，Mock 已实现）
+
+PC 按 [质检接入计划](../../../../docs/requirements/scenario-iframe/pc-tool-quality-integration-plan.md)及 2026-10-28 修订，将对象质检按钮放在 road PropertyPanel，由 road PropertyEntry 校验上下文并发送宿主意图；10-27 将该按钮放入 common PropertyPanel 的方案已替代，原 2D 内联质检不变。PropertyForm 保持纯字段职责，不添加任务、权限、API 或消息。下节 ObjectForm 可选质检入口继续供 Demo/其他调用方使用，不删除或改变默认开关。QcForm/QcHistory 仍为纯模板，公共 Panel 负责业务方法与编排，road 负责独立布局。
+
+本批先以场景已有模型/Mock 验证数据交互，缺口暂借旧质检结构并标注“仅用于现阶段 Mock 调试，非已确认的当前版本接口”；数据源选择和临时字段适配留在 API/Mock 层，不进入模板，不改变 2D 当前调用契约。
+
+本批仅调整公共 Panel、road 入口和 PC 宿主，templates 源码无需修改。common QualityPanel 使用现有 QcForm 校验与只读能力，common QcHistory 使用现有历史卡片模板；保存、分页、详情及定位状态均在 Panel 中管理。开发开关、共享 Mock 存储寿命和实际验证记录见上述专项计划。
+
+2026-10-28 补充：质检 footer 不作为公共模板或 common 固定排版；业务 layout 使用 common QualityPanel 的 `actions` 作用域插槽（`saving/canSave/save`）绘制操作栏，保存仍执行公共方法。此次恢复暂存应保留上游新增的样本批注、刷新与历史按审核人分组，不回退其模板功能。相应兼容和 PC 交互需重新回归，不能沿用上一批通过记录代替本轮验收。
+
 ## 第二阶段公共质检
 
 详细方案见[第二阶段开发计划](../../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)。公共模板接入当前 Demo 质检弹窗，正式后端保存仍不在本次范围内。
