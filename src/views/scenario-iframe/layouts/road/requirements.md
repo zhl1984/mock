@@ -1,8 +1,20 @@
 # pc-tool 道路工作台接入需求
 
+## 当前 P2 批次
+
+新增纯 TypeScript 几何解码，将结果 `classAttributes.frontObject/modelObject` 映射成 PC 渲染投影；不依赖 Three.js，不生成缺失尺寸或未知类型的替代框。对象身份、属性和 MODEL/HUMAN 覆盖由可选 common 业务会话维护。SDK 仅增量导出，2D 不自动启用。P2 只做查询与展示，旧保存/提交在 PC 新路径中隔离；readonly 权限保持原行为。
+
 本文单独维护 pc-tool 接入场景模块的专属需求，包括 road 布局、右栏筛选、属性浮窗、宿主通信和 Mock 试用。相关功能与样式在 `layouts/road` 中编排；公共模板、公共质检和通用通信约定仍以[场景公共需求](../../requirements.md)与[公共模板需求](../../templates/requirements.md)为准。
 
 下列条目保留各阶段范围与验收约定；历史范围与后续条目不一致时，以较新的要求为准。第三阶段完整计划和状态记录由下方链接访问。
+
+## P2 道路几何恢复（2026-10-28）
+
+- `pc/objectCodec.ts` 仅将公共查询对象转换为 PC 可消费的 JSON 几何投影，供 SDK 可选导出。业务归属、来源覆盖和删除墓碑处理仍由 common 会话负责；本转换不调用接口或保存。
+- 已有 `frontObject` 优先，接受 PC 的扁平几何或 `contour` 包装；仅模型表示时读取 `modelObject.geometry`。支持 PC 现有 `3D_BOX/3d`、`2D_RECT/rect`、`2D_BOX/box2d`，分别恢复三维向量、二维点及明确的相机索引，不改变坐标系或单位。
+- 业务对象 ID、标签 ID、来源、名称、属性、轨迹和作者时间以公共 DTO 为准；几何中的旧 `meta` 不得覆盖这些字段。运行时 ID 优先保留 `frontObject.id`，缺失时使用真实对象 ID；不伪造轨迹、模型运行、作者或时间。
+- 不支持的形状、缺少几何、无效坐标/尺寸、二维缺相机和删除墓碑传入渲染转换均明确报错，不以空结果或单位框掩盖异常。保留原始 `classAttributes` 的独立副本，避免渲染修改污染公共会话。
+- 回归覆盖非单位三维框、MODEL-only、相机矩形/八点框、身份字段、零值/false/嵌套属性和异常协议。测试载荷依据现有 PC 结构构造，不代表已核实当前后端 PC 几何契约；真实响应与坐标单位仍需联调验证。2D 未调用新转换时行为不变。
 
 ## 质检与历史接入（2026-10-27，Mock 已实现）
 
@@ -93,3 +105,7 @@ common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负�
 - 本地 Vite 将管理端页面及其开发资源代理到 pc-tool 同源；不得放宽 postMessage origin 校验或绕过登录。生产目标为同域部署且不依赖开发代理，实际 SDK 产物和部署路径仍须在 P1/P6 验收。
 - 管理端的 `/api/users/me`、`/api/auth/*` 和登录页走管理端代理，pc-tool 其他业务接口保留原代理；会话失效时继续使用真实登录。
 - 验收：真实工作台右栏固定、点对象展开属性、字段回写与撤销、切帧/切对象隔离、只读保护、iframe 重载和卸载、关闭开关旧面板可用。若后端无可用样本，使用现有 pc-tool Mock 数据经过真实 Editor/命令链路验证，并明确标记非正式接口联调。
+
+# PC 真实质检增量接入（P5）
+
+`pc-qc` / `pc-qc-history` 默认采用公共真实质检 API；开发环境显式 `qualityMock=1` 时保留原 Mock。真实会话必须提供独立的 qualityTaskId，不能使用 annotationTaskId 代替。对象评论必须具备后端 annotationObjectId，未保存对象先由宿主统一保存并完成身份回填。保存仅返回问题 ID 时分页回读真实历史；回读失败重试不得重复新增。历史保留分页、真实审核人和时间，通过精确对象 ID 定位；无法映射的记录明确不可定位。公共 Panel 只复用现有受控契约，2D 的原 items/collector 模式不变，footer 和对象质检按钮仍在 road 布局。

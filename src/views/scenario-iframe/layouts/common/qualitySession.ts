@@ -4,20 +4,20 @@ import type {
   QualityTarget,
 } from "../../templates/qualityComment";
 
-/** 前端通信会话，不是后端 DTO；mock 身份不写入标注持久化字段。 */
+/** 前端通信会话，不是后端 DTO；真实与 Mock 数据源显式区分。 */
 export interface QualitySession {
   sessionId: string;
   taskId: string;
   itemId: string;
   itemName: string;
   qualityTaskId: string;
-  dataSource: "mock";
+  dataSource: "mock" | "real";
   canCreate: boolean;
   target: QualityTarget | null;
   location?: QualityLocation;
 }
 
-/** 仅用于现阶段 Mock 调试的定位扩展，非已确认的当前版本接口字段。 */
+/** 宿主定位提示，不作为后端 DTO；真实对象定位只使用服务端主键。 */
 export interface QualityLocation {
   itemId: string;
   frameId?: string;
@@ -26,9 +26,9 @@ export interface QualityLocation {
   trackId?: string;
 }
 
-/** 复用公共历史模型；附加字段仅用于 Mock 上下文和定位调试。 */
+/** 复用公共历史模型；附加字段用于宿主上下文校验和定位。 */
 export interface QualitySessionRecord extends QualityHistoryRecord {
-  dataSource: "mock";
+  dataSource: "mock" | "real";
   taskId: string;
   qualityTaskId: string;
   itemId: string;

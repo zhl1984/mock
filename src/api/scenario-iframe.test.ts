@@ -47,4 +47,28 @@ describe("场景工作台 API 业务响应", () => {
       input,
     );
   });
+
+  it("帧查询可选发送分页参数，默认调用不改变旧请求", async () => {
+    httpMock.get.mockResolvedValue({
+      data: { code: "0", data: { pageNo: 2, pageSize: 2, total: 3, list: [] } },
+    });
+    await scenarioIframeApi.getScenarioIframeFramesApi(112, {
+      pageNo: 2,
+      pageSize: 2,
+    });
+    expect(httpMock.get).toHaveBeenCalledWith("/annotation-items/112/frames", {
+      params: { pageNo: 2, pageSize: 2 },
+    });
+    httpMock.get.mockResolvedValue({
+      data: {
+        code: "0",
+        data: { pageNo: 1, pageSize: 10, total: 0, list: [] },
+      },
+    });
+    await scenarioIframeApi.getScenarioIframeFramesApi(112);
+    expect(httpMock.get).toHaveBeenLastCalledWith(
+      "/annotation-items/112/frames",
+      undefined,
+    );
+  });
 });

@@ -12,6 +12,7 @@ const shared = vi.hoisted(() => ({
   layoutId: "pc-qc",
   save: vi.fn(),
 }));
+vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     params: { taskId: "task", itemId: "item", layoutId: "pc-qc" },

@@ -18,6 +18,7 @@
 - iframe 启动后发送 `READY`。
 - 接收 `INIT`、`SET_CONTEXT` 更新表单上下文；接收 `REQUEST_VALIDATE` 执行校验。
 - 将变化、校验、尺寸和错误通过 `postMessage` 返回宿主。
+- 发送前深拷贝消息负载，移除嵌套响应式代理；含多选数组时编辑任意字段仍能回传，保留 `false`、`0`、空字符串及清空值。
 - 仅允许 `window.parent` 发送的 dynamic-form 协议消息。
 
 ## 状态处理

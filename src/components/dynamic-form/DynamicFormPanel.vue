@@ -7,7 +7,12 @@
       <div v-if="errorMessage" class="error-banner">{{ errorMessage }}</div>
 
       <section v-if="props.schema.length > 0" class="form-panel">
-        <div v-for="field in visibleFields" :key="field.id" class="form-field">
+        <div
+          v-for="field in visibleFields"
+          :key="field.id"
+          class="form-field"
+          :class="{ 'dfp-field--boolean': field.type === 'BOOLEAN' }"
+        >
           <div class="field-label">
             <span>{{ field.label || field.name }}</span>
             <span v-if="field.unit" class="field-unit"
@@ -62,13 +67,12 @@
             @change="handleValueChange(field.id, $event)"
             @open-change="handleDatePickerOpenChange"
           />
-          <Select
+          <RadioGroup
             v-else-if="field.type === 'BOOLEAN'"
-            :value="asBooleanSelectValue(getValue(field.id))"
+            :value="asBooleanOptionValue(getValue(field.id))"
             :disabled="isDisabled(field)"
-            allow-clear
             :options="booleanOptions"
-            @change="handleBooleanChange(field.id, $event)"
+            @change="handleBooleanChange(field.id, $event.target.value)"
           />
           <div v-if="validationErrors[field.id]" class="field-error">
             {{ formatError(validationErrors[field.id]) }}
@@ -182,7 +186,7 @@ function handleValueChange(name: string, value: unknown) {
   notifyResize();
 }
 
-/** Ant Select 使用字符串承载布尔选项，向宿主回传时恢复原生布尔类型。 */
+/** 单选项沿用字符串标识，向宿主回传时恢复原生布尔类型。 */
 function handleBooleanChange(name: string, value: unknown) {
   handleValueChange(
     name,
@@ -252,7 +256,8 @@ function toNumber(value: unknown) {
   return Number.isFinite(result) ? result : undefined;
 }
 
-function asBooleanSelectValue(value: unknown) {
+/** 空值保持未选择，避免误显示为“否”。 */
+function asBooleanOptionValue(value: unknown) {
   return typeof value === "boolean" ? String(value) : undefined;
 }
 
@@ -319,6 +324,24 @@ defineExpose({ validate });
   margin-bottom: 5px;
   color: var(--dm-text-2);
   font-size: 13px;
+}
+
+/* 布尔选项与标题同排，错误信息仍占完整一行。 */
+.dfp-field--boolean {
+  display: grid;
+  grid-template-columns: minmax(0, auto) max-content;
+  align-items: center;
+  justify-content: start;
+  column-gap: 12px;
+}
+
+.dfp-field--boolean > .field-label {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.dfp-field--boolean > .field-error {
+  grid-column: 1 / -1;
 }
 
 .field-unit {
