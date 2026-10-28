@@ -33,7 +33,7 @@ export default {
     },
   },
   scenarioTemplates: {
-    objectCount: "{count} 个对象",
+    objectCount: "({count})",
     noObjects: "当前暂无对象，可以通过标注来创建对象",
     objectName: "对象名称",
     nameRequired: "请输入对象名称",
@@ -60,6 +60,7 @@ export default {
     annotationObjects: "标注对象",
     qualityComment: "质检批注",
     reviewComments: "审核批注",
+    sampleComment: "样本批注",
     saveQualityComment: "保存",
     qualityHistory: "质检历史",
     globalLabels: "全局标签",
@@ -1313,6 +1314,7 @@ export default {
       projectDetail: "项目详情",
       projectTask: "项目任务",
       taskManagementProjectTask: "项目任务",
+      reviewRecords: "审核记录",
       projectSaltRecord: "SALT 自主学习记录",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
@@ -2269,6 +2271,8 @@ export default {
       status: {
         pending: "待开始",
         inProgress: "进行中",
+        // 审核任务详情头部进行中展示「审核中」。
+        reviewing: "审核中",
         completed: "已完成",
       },
       table: {
@@ -2318,6 +2322,8 @@ export default {
         reviewRecords: "审核记录",
         workbench: "进入工作台",
         submit: "提交",
+        reviewReject: "审核驳回",
+        reviewApprove: "审核通过",
       },
       samples: {
         title: "样本列表",
@@ -2344,7 +2350,27 @@ export default {
         workbenchFailed: "工作台地址获取失败，请稍后重试。",
         submitSuccess: "任务提交成功",
         submitFailed: "任务提交失败",
+        reviewRejectSuccess: "任务审核驳回成功",
+        reviewRejectFailed: "任务审核驳回失败",
+        reviewApproveSuccess: "任务审核通过成功",
+        reviewApproveFailed: "任务审核通过失败",
       },
+    },
+    taskReviewRecords: {
+      title: "审核记录",
+      searchPlaceholder: "请输入样本名称",
+      loadFailed: "审核记录加载失败",
+      columns: {
+        recordNo: "记录序号",
+        sampleName: "样本名称",
+        submitter: "提交人",
+        reviewer: "审核人",
+        reviewedAt: "审核时间",
+        issueCount: "问题数量",
+        result: "审核结果",
+      },
+      resultPassed: "通过",
+      resultRejected: "未通过",
     },
   },
   workbench: {

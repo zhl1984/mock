@@ -192,14 +192,24 @@ export interface ScenarioIframeQualityIssue {
   annotationObjectName: string | null;
   description: string;
 }
+/**
+ * 质检问题历史记录。
+ * 接口按问题逐条返回扁平列表，不按审核批次嵌套 samples/issues。
+ */
 export interface ScenarioIframeQualityRecord {
   id: number;
-  result: "PASS" | "FAIL";
+  qualityTaskId: number;
+  itemId: number;
+  itemName: string;
+  /** 对象轨道标识；样本级问题为空。 */
+  trackId: string | null;
+  annotationObjectId: number | null;
+  annotationObjectName: string | null;
+  issueLevel: ScenarioIframeIssueLevel;
+  description: string;
   createdAt: string;
-  /** 对应标注任务的标注员，并非此次质检操作人。 */
-  submitterName: string | null;
-  inspectorName: string | null;
-  samples: (ScenarioIframeSample & { issues: ScenarioIframeQualityIssue[] })[];
+  /** 问题创建人（审核人）姓名，用于按审核人分组展示。 */
+  createdByName: string | null;
 }
 export interface ScenarioIframeQualityIssueInput {
   itemId?: number;
@@ -357,7 +367,7 @@ export async function saveScenarioIframeAnnotationsApi(
   );
 }
 
-/** 分页查询质检任务提交历史；默认页码 1、每页 10 由后端处理，total 为提交数。 */
+/** 分页查询质检任务的问题历史；按问题逐条返回扁平记录，total 为问题数。 */
 export async function getScenarioIframeQualityRecordsApi(
   qualityTaskId: ScenarioIframeId,
   query: ScenarioIframePageQuery = {},

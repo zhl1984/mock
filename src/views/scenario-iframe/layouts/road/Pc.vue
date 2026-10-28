@@ -57,82 +57,69 @@
       :description="$t('scenarioRoad.waiting')"
     />
     <div v-else class="rpc-body">
-      <section v-if="showLabels" class="rpc-labels">
-        <ResultSourcePanel
-          v-if="resultFilters"
-          :filters="resultFilters"
-          :disabled="resultFiltersDisabled"
-          @change="changeResultFilters"
-        />
-        <details
-          v-if="state.classifications?.length"
-          class="rpc-classifications"
-          open
-        >
-          <summary class="rpc-heading pd-12 font-base">
-            {{ $t("scenarioRoad.classifications") }}
-          </summary>
-          <template v-if="state.hasClassifications">
-            <ScenarioPropertyForm
-              v-for="group in classificationForms"
-              :key="group.key"
-              :schema="group.schema"
-              :values="group.values"
-              :disabled="classificationDisabled"
-              :theme="theme"
-              @change="group.change"
-            />
-          </template>
-          <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
-        </details>
-        <h3 class="rpc-heading pd-12 font-base">
-          {{ $t("scenarioRoad.labels") }}
-        </h3>
-        <ScenarioLabelForm
-          :key="frameKey"
-          :items="labels"
-          :active="state.labelId"
-          object-actions
-          delete-enabled
-          :disabled="disabled"
-          v-on="labelEvents"
-        >
-          <template #default="{ label }">
-            <ScenarioObjectForm
-              v-bind="getObjectProps(label.id)"
-              visibility-enabled
-              rename-enabled
-              delete-enabled
-              :disabled="disabled"
-              v-on="objectEvents"
-            />
-          </template>
-        </ScenarioLabelForm>
-      </section>
+      <CommonLabelPanel
+        v-if="showLabels"
+        class="rpc-labels"
+        :controlled-view="labelPanelView"
+        :disabled="disabled"
+        compact
+      >
+        <template #before>
+          <ResultSourcePanel
+            v-if="resultFilters"
+            :filters="resultFilters"
+            :disabled="resultFiltersDisabled"
+            @change="changeResultFilters"
+          />
+          <details
+            v-if="state.classifications?.length"
+            class="rpc-classifications"
+            open
+          >
+            <summary class="rpc-heading pd-12 font-base">
+              {{ $t("scenarioRoad.classifications") }}
+            </summary>
+            <template v-if="state.hasClassifications">
+              <ScenarioPropertyForm
+                v-for="group in classificationForms"
+                :key="group.key"
+                :schema="group.schema"
+                :values="group.values"
+                :disabled="classificationDisabled"
+                :theme="theme"
+                @change="group.change"
+              />
+            </template>
+            <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
+          </details>
+          <h3 class="rpc-heading pd-12 font-base">
+            {{ $t("scenarioRoad.labels") }}
+          </h3>
+        </template>
+      </CommonLabelPanel>
       <section v-if="showProperties" class="rpc-properties">
-        <RoadPropertyPanel
-          v-if="fullPropertyPanel && state.propertyPanel"
-          :key="propertyKey"
-          :panel="state.propertyPanel"
-          :schema="activeSchema"
-          :values="activeObject?.form ?? null"
-          :disabled="disabled"
-          :theme="theme"
-          @change="propertyChange"
-          v-on="propertyPanelEvents"
-        />
         <h3 v-if="!embedded" class="rpc-heading pd-12 font-base">
           {{ $t("scenarioRoad.properties") }}
         </h3>
-        <ScenarioPropertyForm
-          v-if="!fullPropertyPanel"
+        <CommonPropertyPanel
           :key="propertyKey"
-          :schema="activeSchema"
-          :values="activeObject?.form ?? null"
-          :disabled="disabled"
-          :theme="theme"
+          :controlled-view="propertyView"
           @change="propertyChange"
-        />
+        >
+          <template
+            v-if="fullPropertyPanel && state.propertyPanel"
+            #layout="{ form }"
+          >
+            <RoadPropertyPanel
+              :panel="state.propertyPanel"
+              :has-properties="activeSchema.length > 0"
+              :disabled="disabled"
+              v-on="propertyPanelEvents"
+            >
+              <component :is="form" />
+            </RoadPropertyPanel>
+          </template>
+        </CommonPropertyPanel>
       </section>
     </div>
   </section>
@@ -142,19 +129,12 @@
 import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useThemeStore } from "@/stores/theme";
-import ScenarioLabelForm from "../../templates/LabelForm.vue";
-import ScenarioObjectForm from "../../templates/ObjectForm.vue";
+import CommonLabelPanel from "../common/LabelPanel.vue";
+import CommonPropertyPanel from "../common/PropertyPanel.vue";
 import ScenarioPropertyForm from "../../templates/PropertyForm.vue";
 import RoadPropertyPanel from "./PropertyPanel.vue";
 import ResultSourcePanel from "./ResultSourcePanel.vue";
-import type {
-  ScenarioLabelPanelLabel,
-  ScenarioLayoutMessageProps,
-} from "../../type";
-import type {
-  ScenarioObjectFormItem,
-  ScenarioTemplateItemId,
-} from "../../templates/types";
+import type { ScenarioLayoutMessageProps } from "../../type";
 import type { RoadAction, RoadIntent } from "./types";
 import { useRoadPanel } from "./useRoadPanel";
 
@@ -165,6 +145,10 @@ const emit = defineEmits<{
 }>();
 const {
   state,
+  activeObject,
+  activeSchema,
+  view: labelPanelView,
+  propertyChange,
   resultFilters,
   resultFiltersDisabled,
   changeResultFilters,
@@ -211,7 +195,16 @@ const panelClasses = computed(() => ({
   "rpc-panel--property": fullPropertyPanel.value,
 }));
 // 展示数据由宿主确认的快照推导，组件内不建立第二份对象集合。
-const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
+const theme = computed<"dark" | "light">(() =>
+  themeStore.isDark ? "dark" : "light",
+);
+// 属性模板统一由公共 Panel 提供；专属元信息通过布局插槽包裹。
+const propertyView = computed(() => ({
+  schema: activeSchema.value,
+  values: activeObject.value?.form ?? null,
+  disabled: disabled.value,
+  theme: theme.value,
+}));
 const frameOptions = computed(
   () =>
     mock.value?.frames.map((frame) => ({
@@ -229,40 +222,6 @@ const frameKey = computed(() =>
 const propertyKey = computed(() =>
   JSON.stringify([frameKey.value, state.value?.objectId]),
 );
-const activeObject = computed(() =>
-  state.value?.objects.find((object) => object.id === state.value?.objectId),
-);
-const activeSchema = computed(
-  () =>
-    state.value?.labels.find(
-      (label) => label.id === activeObject.value?.labelKey,
-    )?.schema ?? [],
-);
-const labels = computed(
-  () =>
-    state.value?.labels.map((label) => {
-      const objects = state.value!.objects.filter(
-        (object) => object.labelKey === label.id,
-      );
-      return {
-        ...label,
-        objectCount: objects.length,
-        visible: objects.some((object) => object.visible !== false),
-      };
-    }) ?? [],
-);
-
-/** 获取标签下的对象展示数据，不把 schema 或几何传给对象模板。 */
-function getObjectProps(labelId: ScenarioTemplateItemId) {
-  return {
-    items:
-      state.value?.objects.filter((object) => object.labelKey === labelId) ??
-      [],
-    active: state.value?.objectId ?? null,
-    annotationId: state.value?.annotationId ?? null,
-  };
-}
-
 // 每次渲染捕获上下文；已卸载的旧表单即使晚发事件也不会更新新对象。
 const sendAction = computed(() => {
   const context = state.value?.context;
@@ -295,53 +254,6 @@ const classificationForms = computed(() => {
       }
     },
   }));
-});
-const labelEvents = computed(() => {
-  const send = sendAction.value;
-  return {
-    "active-change": (labelId: number) =>
-      send({ type: "select-label", labelId }),
-    "visibility-change": (value: { labelId: number; visible: boolean }) =>
-      send({ type: "label-visibility", ...value }),
-    "objects-delete": (label: ScenarioLabelPanelLabel) =>
-      send({ type: "delete-label-objects", labelId: label.id }),
-  };
-});
-const objectEvents = computed(() => {
-  const send = sendAction.value;
-  return {
-    "active-change": (objectId: string | number | null) =>
-      send({ type: "select-object", objectId }),
-    "visibility-change": (value: {
-      objectId: string | number;
-      visible: boolean;
-    }) => send({ type: "object-visibility", ...value }),
-    "annotation-active": (value: {
-      objectId: string | number;
-      annotationId: string | number;
-    }) => send({ type: "select-annotation", ...value }),
-    "annotation-delete": (value: {
-      objectId: string | number;
-      annotationId: string | number;
-    }) => send({ type: "delete-annotation", ...value }),
-    delete: (object: ScenarioObjectFormItem) =>
-      send({ type: "delete-object", objectId: object.id }),
-    // 公共模板只回传单对象名称补丁，业务状态仍由宿主命令确认。
-    rename: (value: { objectId: string | number; label: string }) =>
-      send({
-        type: "rename-object",
-        objectId: value.objectId,
-        name: value.label,
-      }),
-  };
-});
-const propertyChange = computed(() => {
-  const objectId = activeObject.value?.id;
-  const send = sendAction.value;
-  return (values: Record<string, unknown>) => {
-    if (objectId !== undefined)
-      send({ type: "update-values", objectId, values });
-  };
 });
 // 捕获当前对象及版本，旧组件迟到的关闭、追踪和质检事件不能作用于新对象。
 const propertyPanelEvents = computed(() => {

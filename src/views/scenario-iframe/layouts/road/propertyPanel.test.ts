@@ -44,10 +44,8 @@ function mountPanel(disabled = false) {
       h(PropertyPanel, {
         key: state.objectId,
         panel: state.panel,
-        schema: [],
-        values: {},
+        hasProperties: false,
         disabled: state.disabled,
-        theme: "dark",
         onClose: () => events.push("close"),
         "onTrack-id-change": (value: string) => {
           events.push(`track:${value}`);

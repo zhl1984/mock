@@ -4,6 +4,29 @@
 
 核查基线：fe-management HEAD `c65cc3ed`（已包含上游 fast-forward 后的组件声明变更）；xtreme-frontend HEAD `88ffc94`，包含两仓库当前未提交及未跟踪文件。本文同时记录本轮属性浮窗的局部浏览器验收；正式接口、完整业务链路和生产部署仍未验收。
 
+## 当前执行批次：common 增量兼容迁移（2026-10-27）
+
+### 第二版：公共 Panel 入口收敛
+
+- `road/Pc.vue` 直接调用 `common/LabelPanel.vue`，标签/对象模板编排、改名删除、显隐及标注子层级不再由 road 重复实现。`controlledView` 为可选受控视图，`compact` 和插槽负责道路展示差异。
+- `road/PropertyEntry.vue` 和 Pc 兼容属性分区直接调用 `common/PropertyPanel.vue`；road 属性壳通过插槽承载公共字段，只维护元信息、追踪 ID 和工作台专属按钮。公共字段组件身份稳定，快照回填不重建输入控件。
+- 本轮修改了原 common 两个 Panel；`layouts/2d` 和 `useLabelPanelState` 没有修改。未传受控参数时保持原默认消息、固定分组、删除保存、属性质检和尺寸上报；受控入口不注册旧消息/collector，不重复发送旧 ready。
+- 公共状态与宿主适配仍分层：road 使用 common composable 验证确认快照并提供视图，common Panel 统一消费该视图。旧 2D 协议适配和新的受控协议适配暂时并存，不等于正式公共业务会话已经接管。
+- 实际创建归属尚未迁移：`assignAnnotationsToObjects` 仍由 Demo 调用，PC 创建仍由 Editor 完成。PC 的 `ANNOTATE_ADD` 包含 redo，不能在同步监听或快照投影阶段按当前选择重新归属。后续应在 create.ts/create2D.ts 的首次绘制完成、命令入栈前请求公共归属决策，并让 redo 使用原决策。当前 PC 只支持 false，不能仅改配置宣称支持多标注持久化。
+- 本轮 Chrome 实际操作：车辆 1/2 切换属性成功；车辆 1 的速度 36→37、撤销→36、重做→37，最后撤销恢复 36。页面使用现有本地样例，过程中旧自动保存显示成功提示；未点击保存或提交，不据此声称正式接口验收。截图保存于 `xtreme-frontend/.doc/scenario-common-panel/pc-common-panel-20261027.png`。
+- 显式 `vue-tsc --noEmit -p tsconfig.app.json` 有 152 项全仓诊断，本轮修改的源文件与测试无诊断；旧 useLabelPanelState 仍有两项既有诊断。不能宣称完整类型检查通过。
+- 标准 build 因 Windows 无法写 `src/types/components.d.ts` 中断。另以同一配置的临时副本将自动声明输出到系统临时目录验证打包，应用打包通过，SDK 构建单独通过；临时配置已移除，自动生成声明已恢复本轮前版本，没有修改项目构建配置。
+
+本轮最终验证：管理端 13 文件 67 项通过（含 common 两个原 Panel 的实际组件兼容测试、road 集成和 Demo）；pc-tool 宿主 2 文件 12 项通过。修改源码定向 ESLint、Prettier 与 git diff --check 通过。2D 页面未做完整浏览器验收，以旧协议组件回归和调用方零修改作为本轮兼容证据。
+
+### 第一版历史验证
+
+第一版管理端定向集成 10 文件 57 项、后续 2 文件 2 项，pc-tool 两宿主文件 12 项通过，两仓库构建及定向 lint/格式检查曾通过。第一版仅 common composable 被 road 使用，原 Panel 未使用；该架构已由第二版替代，不能据其测试数量宣称第二版已验收。
+
+当前范围与验收以 [common 增量接入计划](./pc-tool-public-road-integration-plan.md#当前执行批次common-增量接入2026-10-27已确认计划)为准：新增 common 受控状态、通用操作和对象关系能力，road 保留展示与薄适配，属性 iframe 改 property 身份和展示快照，pc-tool 保留几何、原命令及原保存。未包含正式查询保存、SDK 全链路或质检迁移。
+
+2D 当前入口、默认行为、已有功能点和判断逻辑全部保留，不自动接入新策略；后续由其负责人适配新结构及删除重复逻辑。多标注和标注层级使用同一个 `allowMultipleAnnotationsPerObject` 配置，pc-tool 为 false；配置切换不改变历史对象关系。验收必须分别记录 2D 兼容回归和 pc-tool 新能力回归，尤其是旧上下文拒绝、宿主确认、连续输入、撤销及筛选恢复。
+
 ## 1. 当前结论
 
 ### 当前执行顺序调整：完整右栏与属性单滚动

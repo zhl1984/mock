@@ -111,6 +111,14 @@ describe("Heartbeat lifecycle", () => {
       "TICK",
       "LEAVE",
     ]);
+    expect(events.map((event) => event.properties.requestSeq)).toEqual([
+      0, 1, 0, 1, 2,
+    ]);
+    expect(events[0]?.properties.clientId).toBe(events[1]?.properties.clientId);
+    expect(events[2]?.properties.clientId).toBe(events[4]?.properties.clientId);
+    expect(events[0]?.properties.clientId).not.toBe(
+      events[2]?.properties.clientId,
+    );
   });
   it("does not repeat LEAVE when ending or destroying a paused activity", () => {
     const { heartbeat, events } = create();

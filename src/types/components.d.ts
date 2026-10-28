@@ -84,6 +84,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     Table: typeof import('./../components/Table/index.vue')['default']
     TaskDetailView: typeof import('./../components/TaskDetailView/index.vue')['default']
+    TaskReviewRecords: typeof import('./../components/TaskReviewRecords/index.vue')['default']
     TaskSampleCard: typeof import('./../components/TaskDetailView/TaskSampleCard.vue')['default']
     Watermark: typeof import('./../components/Watermark.vue')['default']
   }

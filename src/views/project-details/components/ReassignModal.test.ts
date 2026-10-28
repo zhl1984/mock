@@ -16,12 +16,13 @@ vi.mock("ant-design-vue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ant-design-vue")>();
   return { ...actual, message: { warning, error, success } };
 });
-vi.mock("@/api/annotation-task", () => ({ assignAnnotationTaskApi: assign }));
+vi.mock("@/api/task", () => ({ assignTaskApi: assign }));
 vi.mock("@/api/project", () => ({ getProjectMembersApi: getMembers }));
 
 const cleanups: Array<() => void> = [];
+// 任务 ID 为数字编码；指派接口按数值路径参数提交，夹具使用数值字符串。
 const task: AnnotationTask = {
-  id: "T-1",
+  id: "9001",
   displayName: "测试任务",
   annotatorId: 1,
   assigneeName: "原成员",
@@ -172,7 +173,7 @@ describe("任务指派", () => {
     ).toBe("新成员");
     clickText(container, "确定");
     await settle();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
+    expect(assign).toHaveBeenCalledExactlyOnceWith(9001, 2);
     expect(assigned).toHaveBeenCalledOnce();
     expect(open.value).toBe(false);
   });
@@ -250,7 +251,7 @@ describe("任务指派", () => {
     await nextTick();
     clickText(container, "确定");
     await settle();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 5);
+    expect(assign).toHaveBeenCalledExactlyOnceWith(9001, 5);
   });
 
   it("后端失败保留选择，重试成功后才关闭刷新", async () => {
