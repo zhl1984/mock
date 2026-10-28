@@ -5,15 +5,25 @@
         <h1 class="qch-title font-md font-bold">
           {{ $t(props.titleKey) }}
         </h1>
-        <a-button
-          type="text"
-          class="qch-icon-button"
-          :title="$t('scenarioIframeLayout.close')"
-          :aria-label="$t('scenarioIframeLayout.close')"
-          @click="handleClose"
-        >
-          <CloseOutlined />
-        </a-button>
+        <div class="qch-header-actions">
+          <a-button
+            v-if="sampleCommentVisible"
+            class="qch-sample-button"
+            :title="$t('scenarioIframeLayout.sampleComment')"
+            @click="handleSampleComment"
+          >
+            {{ $t("scenarioIframeLayout.sampleComment") }}
+          </a-button>
+          <a-button
+            type="text"
+            class="qch-icon-button"
+            :title="$t('scenarioIframeLayout.close')"
+            :aria-label="$t('scenarioIframeLayout.close')"
+            @click="handleClose"
+          >
+            <CloseOutlined />
+          </a-button>
+        </div>
       </header>
 
       <div class="qch-toolbar gap-8">
@@ -59,6 +69,7 @@
         class="qch-rail-button qch-rail-button--active"
         :title="$t(props.titleKey)"
         :aria-label="$t(props.titleKey)"
+        @click="handleRefresh"
       >
         <ScenarioRailIcon type="quality" />
       </a-button>
@@ -67,7 +78,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import {
   CloseOutlined,
   FilterOutlined,
@@ -88,23 +100,34 @@ const props = withDefaults(
     /** 是否合并同一批审核记录；默认逐条展示，由各工作台接入时决定。 */
     groupByReview?: boolean;
     titleKey?: string;
+    /** 是否提供样本批注入口；弹窗与保存由接入 SDK 的宿主实现。 */
+    showSampleComment?: boolean;
   }>(),
   {
     items: () => [],
     groupByReview: false,
     titleKey: "scenarioIframeLayout.qualityHistory",
+    showSampleComment: false,
   },
 );
 
 const emit = defineEmits<{
   (event: "close"): void;
   (event: "label-open"): void;
+  (event: "refresh"): void;
   (event: "filter", keyword: string): void;
   (event: "select", record: QualityHistoryRecord): void;
+  (event: "sample-comment"): void;
 }>();
 
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
+const route = useRoute();
 const keyword = ref("");
+
+/** 样本批注入口只在质检模式展示；iframe 内不渲染弹窗，点击仅通知宿主。 */
+const sampleCommentVisible = computed(
+  () => props.showSampleComment && route.query.mode === "quality",
+);
 
 /** 请求宿主关闭当前质检历史 iframe。 */
 function handleClose() {
@@ -116,6 +139,11 @@ function handleLabelOpen() {
   emit("label-open");
 }
 
+/** 质检历史已显示时再次点击入口，请求业务布局重新读取最新记录。 */
+function handleRefresh() {
+  emit("refresh");
+}
+
 /** 将历史搜索词交给业务布局，公共外壳不直接过滤模板数据。 */
 function handleFilter() {
   emit("filter", keyword.value.trim());
@@ -124,6 +152,11 @@ function handleFilter() {
 /** 历史点击行为交给工作台决定，公共布局不直接定位场景标注。 */
 function handleSelect(record: QualityHistoryRecord) {
   emit("select", record);
+}
+
+/** 请求宿主打开样本批注弹窗，当前 iframe 不持有弹窗表单状态。 */
+function handleSampleComment() {
+  emit("sample-comment");
 }
 </script>
 
@@ -161,6 +194,18 @@ function handleSelect(record: QualityHistoryRecord) {
 .qch-title {
   margin: 0;
   color: var(--dm-text);
+}
+
+.qch-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* UI 稿使用浅边框 + 主题蓝文字的次要按钮，不抢标题与关闭入口的层级。 */
+.qch-sample-button {
+  color: var(--dm-primary);
+  border-color: var(--dm-border-2);
 }
 
 .qch-icon-button,
