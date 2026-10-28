@@ -6,7 +6,9 @@
     />
     <article v-for="group in groups" :key="group.key" class="sqh-card">
       <header class="sqh-card-header flex-column">
-        <time class="font-base">{{ group.createdAtDisplay }}</time>
+        <time v-if="!groupByReview" class="font-base">
+          {{ group.createdAtDisplay }}
+        </time>
         <span class="font-base">
           {{ t("scenarioQuality.reviewer") }}：{{ group.reviewerName }}
         </span>
@@ -31,6 +33,10 @@
           </a-tag>
         </span>
         <span class="sqh-content font-base">{{ row.record.content }}</span>
+        <!-- 卡片按审核人合并后不再代表单个审核时刻，时间改由每条记录自行展示。 -->
+        <time v-if="groupByReview" class="sqh-time font-xs">
+          {{ row.createdAtDisplay }}
+        </time>
         <span v-if="row.objectDeleted" class="sqh-deleted font-xs">{{
           t("scenarioQuality.objectDeleted")
         }}</span>
@@ -48,7 +54,7 @@ import type {
   QualityHistoryRecord,
 } from "./qualityComment";
 
-/** 卡片分组：开启分组时代表一次审核，否则代表一条记录。 */
+/** 卡片分组：开启分组时代表一位审核人，否则代表一条记录。 */
 interface HistoryGroup {
   key: string;
   createdAtDisplay: string;
@@ -60,7 +66,7 @@ const props = withDefaults(
   defineProps<{
     /** 调用方预生成的展示字段与原始记录；模板不推导业务语义。 */
     items?: QualityHistoryItem[];
-    /** 合并同一批审核记录；默认逐条成卡，由各工作台接入时自行开启。 */
+    /** 合并同一审核人的记录；默认逐条成卡，由各工作台接入时自行开启。 */
     groupByReview?: boolean;
   }>(),
   { items: () => [], groupByReview: false },
@@ -184,5 +190,9 @@ function handleSelect(record: QualityHistoryRecord) {
 
 .sqh-content {
   white-space: pre-wrap;
+}
+
+.sqh-time {
+  color: var(--dm-text-3);
 }
 </style>

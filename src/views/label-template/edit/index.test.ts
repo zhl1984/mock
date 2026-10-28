@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { message } from "ant-design-vue";
 import {
   getLabelTemplateDetailApi,
+  getLabelTemplateModelLabelsApi,
   getLabelTemplateToolsApi,
   saveLabelTemplateApi,
 } from "@/api/label-template";
@@ -129,6 +130,28 @@ describe("JSON 模式页面交互", () => {
     await vi.waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith({ name: "label-template" }),
     );
+  });
+
+  it("模型匹配页只展示自定义标签，不展示全局标签", async () => {
+    const matchingDetail = structuredClone(detail);
+    matchingDetail.modelMatched = true;
+    matchingDetail.globalLabels = [
+      { id: "102", name: "全局信息", properties: [] },
+    ];
+    vi.mocked(getLabelTemplateDetailApi).mockResolvedValueOnce(matchingDetail);
+    vi.mocked(getLabelTemplateModelLabelsApi).mockResolvedValueOnce([
+      { id: "501", name: "车辆" },
+    ]);
+    const host = await mountPage();
+    const modelTab = Array.from(
+      host.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes("模型标签"))!;
+    modelTab.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector(".mme-name")?.textContent).toContain("目标"),
+    );
+    expect(host.querySelectorAll(".mme-name")).toHaveLength(1);
+    expect(host.textContent).not.toContain("全局信息");
   });
 
   it("保存请求失败保留详情页，不返回列表", async () => {

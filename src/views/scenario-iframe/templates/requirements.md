@@ -39,6 +39,16 @@
 - `disabled` 表示整体只读，优先于字段 readOnly；`theme` 显式传入 light/dark。模板自身不读路由或主题 store。
 - 旧渲染器仍按直接父值判断显示、校验全部 schema，且空日期的控件显示不代表已填业务值。本次保持这些旧行为，最终联动和校验规则在后续子阶段确认。
 
+## PC 质检入口补充（2026-10-27，Mock 已实现）
+
+PC 按 [质检接入计划](../../../../docs/requirements/scenario-iframe/pc-tool-quality-integration-plan.md)及 2026-10-28 修订，将对象质检按钮放在 road PropertyPanel，由 road PropertyEntry 校验上下文并发送宿主意图；10-27 将该按钮放入 common PropertyPanel 的方案已替代，原 2D 内联质检不变。PropertyForm 保持纯字段职责，不添加任务、权限、API 或消息。下节 ObjectForm 可选质检入口继续供 Demo/其他调用方使用，不删除或改变默认开关。QcForm/QcHistory 仍为纯模板，公共 Panel 负责业务方法与编排，road 负责独立布局。
+
+本批先以场景已有模型/Mock 验证数据交互，缺口暂借旧质检结构并标注“仅用于现阶段 Mock 调试，非已确认的当前版本接口”；数据源选择和临时字段适配留在 API/Mock 层，不进入模板，不改变 2D 当前调用契约。
+
+本批仅调整公共 Panel、road 入口和 PC 宿主，templates 源码无需修改。common QualityPanel 使用现有 QcForm 校验与只读能力，common QcHistory 使用现有历史卡片模板；保存、分页、详情及定位状态均在 Panel 中管理。开发开关、共享 Mock 存储寿命和实际验证记录见上述专项计划。
+
+2026-10-28 补充：质检 footer 不作为公共模板或 common 固定排版；业务 layout 使用 common QualityPanel 的 `actions` 作用域插槽（`saving/canSave/save`）绘制操作栏，保存仍执行公共方法。此次恢复暂存应保留上游新增的样本批注、刷新与历史按审核人分组，不回退其模板功能。相应兼容和 PC 交互需重新回归，不能沿用上一批通过记录代替本轮验收。
+
 ## 第二阶段公共质检
 
 详细方案见[第二阶段开发计划](../../../../docs/requirements/scenario-iframe/phase-two-development-plan.md)。公共模板接入当前 Demo 质检弹窗，正式后端保存仍不在本次范围内。
@@ -47,8 +57,8 @@
 - 对象级入口位于公共 ObjectForm 的操作区，发出被点击对象的身份；Demo layout 读取对象信息，通过现有消息链通知宿主打开公共质检弹窗。按钮不影响对象选择，开关独立于编辑 disabled，quality 模式允许评论，view 模式不允许新增。
 - 公共 layout 在 quality 模式且启用质检能力时传入 `qualityCommentEnabled`，监听 `quality-comment` 后用完整业务对象和标签生成目标快照，并通过既有 `OPEN_QUALITY_CREATE` 消息交给宿主。
 - QcHistory 只负责历史列表的排版与选择：接收调用方预生成的展示模型 `QualityHistoryItem`（原始记录 `record` 加 `createdAtDisplay`、`targetDisplay`、`severityDisplay`、`severityColor`、`objectDeleted`，可选 `targetScopeDisplay`、`groupKey`）。模板不再推导目标名称、时间格式或等级文案，展示内容由各工作台按自身 UI 稿生成，原始字段继续用于定位、筛选和接口交互。
-- 分组是可选能力：`groupByReview` 默认关闭，每条记录独立成卡；开启后按 `groupKey` 合并，未提供分组键时退回“时间展示值 + 审核人”。2D 审核批注开启分组，health/road 在接入时按自身 UI 稿决定。
-- 卡片头展示时间与“审核人”，记录行展示可选范围文案与目标展示值、等级标签、正文及对象已删除提示；记录之间使用浅色分隔线，hover 或键盘聚焦时使用浅灰底色，支持空列表。`select` 回传完整原始记录，模板不调用接口、不读路由、不自行构造业务数据。
+- 分组是可选能力：`groupByReview` 默认关闭，每条记录独立成卡；开启后按 `groupKey` 合并，未提供分组键时退回“时间展示值 + 审核人”。2D 审核批注以审核人为 `groupKey` 开启分组，同一审核人的全部记录合并到一张卡片；health/road 在接入时按自身 UI 稿决定。
+- 卡片头未分组时展示时间与“审核人”；开启分组后卡片头只展示“审核人”，时间改由每条记录行单独展示，避免同一卡片内多条记录共用首次审核时间。记录行展示可选范围文案与目标展示值、等级标签、正文、审核时间（分组时）及对象已删除提示；记录之间使用浅色分隔线，hover 或键盘聚焦时使用浅灰底色，支持空列表。`select` 回传完整原始记录，模板不调用接口、不读路由、不自行构造业务数据。
 - 草稿和目标由 QcPanel 持有，沿用 quality-submit 与 status/message/data 回执；公共分支补充正文、性质、目标级别和对象信息，校验失败保留输入。查看模式不参与收集，切换选中对象不改变已打开的评论目标。模板不调 API、不读路由、不发送 iframe 消息。
 - 保留 `layouts/demo/templates` 原组件和旧 quality-comment；允许修改 Demo 宿主、面板编排及 mock，在当前弹窗与历史中切换公共/原 Demo 效果。Demo 仍只收集打印，不接真实保存、不另建验收宿主。
 - 验收覆盖正文边界、性质、对象入口到收集目标一致、多标注对象只形成一条对象意见、样本入口无对象残留、只读不收集、历史展示与现有定位/查看、主题和原对象操作回归。

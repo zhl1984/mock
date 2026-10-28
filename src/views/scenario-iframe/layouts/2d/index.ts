@@ -62,6 +62,8 @@ export const twoDLayouts: ScenarioLayoutCollection = {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",
       },
+      // 样本批注弹窗由宿主实现，面板只请求宿主打开。
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
     },
   },
@@ -72,6 +74,7 @@ export const twoDLayouts: ScenarioLayoutCollection = {
     component: TwoDQcHistory,
     messageEvents: {
       "label-open": { type: "LABEL_PANEL_OPEN", target: "scenario" },
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
     },
   },
