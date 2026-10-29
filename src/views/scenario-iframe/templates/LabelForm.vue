@@ -8,6 +8,7 @@
     <a-collapse-panel v-for="item in items" :key="item.id">
       <template #header>
         <slot name="header" :item="item">
+          <slot name="prefix" :item="item" />
           <span class="slf-name" :title="item.label">{{ item.label }}</span>
           <span v-if="item.objectCount !== undefined" class="slf-count">
             {{

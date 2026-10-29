@@ -21,6 +21,7 @@ const demoValueTypes: Record<
   NUMBER: "NUMBER",
   DATE: "TEXT",
   BOOLEAN: "BOOLEAN",
+  JSON: "JSON",
 };
 
 /** 每次新建 schema 和嵌套选项，七类主字段均不依赖其他字段的显示条件。 */

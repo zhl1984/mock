@@ -180,6 +180,22 @@ afterEach(() => {
 });
 
 describe("road 面板会话与事件隔离", () => {
+  it("保留宿主标签颜色并拒绝非字符串颜色的快照", () => {
+    const { panel, send } = mountPanel();
+    const initial = snapshot();
+    initial.labels = [{ ...initial.labels[0]!, color: "#f5222d" }];
+    send(initial);
+    expect(panel.state.value?.labels[0]?.color).toBe("#f5222d");
+    const invalid = snapshot(2);
+    Object.assign(invalid.labels[0]!, { color: 123 });
+    send(invalid);
+    expect(panel.state.value?.context.revision).toBe(1);
+    const empty = snapshot(3);
+    empty.labels = [{ ...empty.labels[0]!, color: null }];
+    send(empty);
+    expect(panel.state.value?.labels[0]?.color).toBeNull();
+  });
+
   it("统一多标注配置决定子层级，关闭时不拆分历史关系", () => {
     const { panel, send, intent } = mountPanel();
     const initial = snapshot();

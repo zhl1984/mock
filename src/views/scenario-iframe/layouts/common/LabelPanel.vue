@@ -57,8 +57,13 @@
           :disabled="disabled"
           v-on="labelEvents"
         >
+          <template #prefix="{ item }">
+            <slot name="label-prefix" :item="item" />
+          </template>
           <template v-if="!controlledView" #header="{ item }">
-            <span class="slp-label-dot" />
+            <slot name="label-prefix" :item="item">
+              <span class="slp-label-dot" />
+            </slot>
             <span class="slp-label-name font-base">{{ item.label }}</span>
             <span class="slp-label-count font-base">
               ({{ item.objectCount ?? 0 }})

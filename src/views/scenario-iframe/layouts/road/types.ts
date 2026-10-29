@@ -12,6 +12,8 @@ export type RoadContext = ControlledPanelContext;
 
 /** 道路标签的表单配置，几何及工具配置不进入公共模板。 */
 export interface RoadLabel extends ScenarioLabelPanelLabel {
+  /** 标签配置中的原始颜色；道路布局决定如何展示。 */
+  color?: string | null;
   schema: DynamicFormField[];
 }
 

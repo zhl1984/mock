@@ -64,6 +64,14 @@
         :disabled="disabled"
         compact
       >
+        <template #label-prefix="{ item }">
+          <span
+            v-if="getLabelColor(item.id)"
+            class="rpc-label-color"
+            :style="{ backgroundColor: getLabelColor(item.id) }"
+            aria-hidden="true"
+          />
+        </template>
         <template #before>
           <ResultSourcePanel
             v-if="resultFilters"
@@ -281,6 +289,12 @@ const propertyPanelEvents = computed(() => {
 function handleFrameChange(value: unknown) {
   if (typeof value === "string") switchFrame(value);
 }
+/** 色块读取当前确认快照；空颜色不生成替代色或占位。 */
+function getLabelColor(id: string | number) {
+  return (
+    state.value?.labels.find((label) => label.id === id)?.color ?? undefined
+  );
+}
 /** 保存草稿允许暂存未通过提交校验的字段。 */
 function handleSave() {
   void save();
@@ -328,6 +342,14 @@ function handleSubmit() {
 }
 .rpc-labels {
   border-right: 1px solid var(--dm-border);
+}
+.rpc-label-color {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: middle;
 }
 .rpc-heading {
   margin: 0;

@@ -652,6 +652,35 @@ describe("公共业务会话编辑保存", () => {
     expect(session.getFrameDraft(100)?.[0]?.id).toBeUndefined();
   });
 
+  it("检验不通过仍提交已保存样本，不把必填问题作为提交门槛", async () => {
+    const { api, session } = fixture();
+    const config = await api.getLabelConfig(1);
+    config.labels[0]!.attributes = [
+      {
+        attributeId: 1,
+        attributeName: "必填文本",
+        attributeDescription: null,
+        sortOrder: 1,
+        config: { valueType: "TEXT", required: true },
+      },
+    ];
+    await session.loadItem(1, 10);
+    api.queryAnnotations.mockResolvedValueOnce({
+      ...result(),
+      list: [
+        { frameId: 100, objects: [saved()] },
+        { frameId: 101, objects: [] },
+      ],
+    });
+    expect(await session.validate()).toMatchObject({
+      valid: false,
+      errors: [{ attributeId: "1", message: "该字段不能为空" }],
+    });
+    await expect(session.submit()).resolves.toBeDefined();
+    expect(api.submitSample).toHaveBeenCalledExactlyOnceWith(1, 10);
+    expect(api.saveAnnotations).not.toHaveBeenCalled();
+  });
+
   it("提交前查询尚未加载帧，提交失败不丢失保存身份", async () => {
     const { api, session } = fixture();
     await session.loadItem(1, 10);
@@ -666,6 +695,34 @@ describe("公共业务会话编辑保存", () => {
     });
     expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
     expect(session.getFrame(100)?.humanObjects[0]?.id).toBe(8);
+  });
+
+  it("属性检验不阻断提交后，保存失败仍保留草稿且不请求提交", async () => {
+    const { api, session } = fixture();
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    session.replaceFrame(100, [draft()]);
+    api.queryAnnotations.mockResolvedValueOnce(result(101));
+    api.saveAnnotations.mockRejectedValueOnce(new Error("保存失败"));
+    await expect(session.submit()).rejects.toThrow("保存失败");
+    expect(api.submitSample).not.toHaveBeenCalled();
+    expect(session.getSnapshot().dirtyFrameIds).toEqual([100]);
+  });
+
+  it("提交保存期间产生新编辑时，保留新草稿且不请求提交", async () => {
+    const { api, session } = fixture();
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    session.replaceFrame(100, [draft()]);
+    api.queryAnnotations.mockResolvedValueOnce(result(101));
+    api.queryAnnotations.mockResolvedValueOnce(result(100, [saved()]));
+    api.saveAnnotations.mockImplementationOnce(async () => {
+      session.replaceFrame(100, [{ ...draft(), name: "保存期间的新名称" }]);
+      return true;
+    });
+    await expect(session.submit()).rejects.toThrow("仍有未保存编辑");
+    expect(api.submitSample).not.toHaveBeenCalled();
+    expect(session.getFrameDraft(100)?.[0]?.name).toBe("保存期间的新名称");
   });
 
   it("首次创建冻结当前标签名称与真实配置默认值", async () => {
@@ -749,7 +806,7 @@ describe("公共业务会话编辑保存", () => {
     expect(session.prepareCreation(100, 1, "second").name).toBe("测试2");
   });
 
-  it("公共校验拦截必填和未知标签，false、0和多选可正常通过", async () => {
+  it("公共检验提示必填和未知标签，false、0和多选可正常通过", async () => {
     const { api, session } = fixture();
     const config = await api.getLabelConfig(1);
     config.labels[0]!.attributes = [
@@ -793,7 +850,6 @@ describe("公共业务会话编辑保存", () => {
       valid: false,
       errors: [{ attributeId: "1" }, { attributeId: "2" }],
     });
-    await expect(session.submit()).rejects.toThrow("不能为空");
     expect(api.saveAnnotations).not.toHaveBeenCalled();
     session.replaceFrame(100, [
       { ...draft(), labelAttributes: { "1": false, "2": 0, "3": ["a"] } },
@@ -803,6 +859,41 @@ describe("公共业务会话编辑保存", () => {
     expect(await session.validate()).toMatchObject({
       valid: false,
       errors: [{ labelId: 999, message: "对象标签不存在" }],
+    });
+  });
+
+  it("公共校验保留对象名称、追踪 ID 和后端 ID，展示与定位身份分离", async () => {
+    const { api, session } = fixture();
+    const config = await api.getLabelConfig(1);
+    config.labels[0]!.attributes = [
+      {
+        attributeId: 1,
+        attributeName: "必填",
+        attributeDescription: null,
+        sortOrder: 1,
+        config: { valueType: "TEXT", required: true },
+      },
+    ];
+    await session.loadItem(1, 10);
+    api.queryAnnotations.mockImplementation(async (_taskId, _itemId, query) =>
+      query?.frameIds?.[0] === 101
+        ? { ...result(101), list: [{ frameId: 101, objects: [] }] }
+        : result(100, [
+            {
+              ...object(8, "HUMAN"),
+              name: "前车",
+              trackId: "track-8",
+              labelAttributes: { required: "" },
+            },
+          ]),
+    );
+    await session.queryFrames(1, 10, [100]);
+    const validation = await session.validate();
+    expect(validation.errors[0]).toMatchObject({
+      frontId: "8",
+      objectId: 8,
+      objectName: "前车",
+      trackId: "track-8",
     });
   });
 

@@ -60,6 +60,7 @@ function isSnapshot(value: unknown): value is RoadSnapshot {
         label &&
         typeof label.id === "number" &&
         typeof label.label === "string" &&
+        (label.color == null || typeof label.color === "string") &&
         Array.isArray(label.schema),
     ) &&
     Array.isArray(data.objects) &&

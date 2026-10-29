@@ -11,13 +11,14 @@
 ## LabelForm 与 ObjectForm 首轮交互
 
 - `LabelForm` 只负责标签列表、标签激活和展开状态，通过作用域插槽提供当前标签；不直接导入或嵌入 `ObjectForm`。layout 可按工作台需要组合默认对象模板或工作台自定义组件。
+- `LabelForm` 的 `prefix` 插槽位于默认标签名称前，参数为当前 `item`；公共 LabelPanel 通过 `label-prefix` 透传。标签色块等工作台专属展示由各 layout 插入，公共模板不决定颜色、形状或缺省色。
 - Demo 在平台 iframe 标题处分别切换标签和对象组件：`demo` 使用保留的 `layouts/demo/templates` 组件，`templates` 使用本目录公共组件。两个选择相互独立，切换时不重建 iframe，当前标签、对象、属性和标注选择由 layout 保持。
 - `ObjectForm` 只负责对象选择/取消和各工作台显式开启的行内能力，不持有业务对象集合，也不调用 API；模板能力取各工作台的并集，不按某一个工作台的 UI 稿裁剪。
 - 对象行公共展示字段只有标识、名称和可见状态；序号、来源标记和标注明细属于平台差异，通过 `prefix`、`suffix` 作用域插槽由各工作台自行渲染，插槽参数使用调用方自己的对象类型，不把平台字段塞进公共模型。
 - 标签层对象数量统一显示为 `(x)`，不附加“个对象”等文字；数量仍由 layout 聚合传入。
 - Demo 使用公共 ObjectForm 时，由 `layouts/demo/LabelPanel.vue` 的 `suffix` 插槽渲染对象关联的标注名称，关联键直接读取同一份 `state.objects[].annotations`，名称从 `state.annotations` 读取并随场景编辑同步更新；名称缺失时显示真实 ID，悬停提示始终保留 ID。场景 `ANNOTATIONS_SYNC` 新增后按布局的 `allowMultipleAnnotationsPerObject` 策略立即出现在当前对象或当前标签的新对象下；场景删除后移除明细；切换原 Demo / templates 不重建对象关系。明细选择和删除复用布局已有处理函数及通信出口，点击明细不触发对象行的取消选择；quality/view 允许选择但不提供删除，隐藏标注不能激活。此展示属于 Demo 布局，不强制其他工作台显示标注明细，也不为此新增模板监听或通信。
 - 行内能力全部默认关闭，由各工作台按自身 UI 稿开启：`visibilityEnabled` 显隐、`deleteEnabled` 删除、`renameEnabled` 重命名、`qualityCommentEnabled` 质检入口。2D 开启删除与显隐；road 开启删除、重命名与显隐；health 仅开启显隐。
-- 重命名草稿（编辑态、Enter 保存、Esc 取消、trim 后空名报错并保留输入）属于纯界面状态，由模板持有；保存时只发出 `rename: { objectId, label }` 单对象补丁，由 layout 决定是否落库或调接口，模板不回传整张对象列表。
+- 重命名草稿（编辑态、Enter 保存、Esc 取消、trim 后空名报错并保留输入）属于纯界面状态，由模板持有；切换选中对象或取消选择时丢弃尚未确认的草稿，不发送 rename，包括对象列表选择和画布回传选择；保存时只发出 `rename: { objectId, label }` 单对象补丁，由 layout 决定是否落库或调接口，模板不回传整张对象列表。
 - 删除入口点击后直接发出 `delete: object`，模板不做二次确认，是否确认由各工作台自行编排；删除对象不删除标签配置。
 - `ObjectForm` 根节点显式使用平台基础字号工具类，保证组件脱离 Ant Design 容器独立渲染时，原生名称按钮不会继承 `html` 的 rem 基准字号。
 - 每个对象有可选 `visible` 展示状态，未提供时按可见处理。模板显隐事件为 `{ objectId, visible }`，由 layout 查找关联标注、更新状态并向场景发送 `{ annotationIds, visible }`；隐藏当前选中标注时同步取消场景激活。单个对象包含多条标注时，只清除已隐藏标注的激活，其他可见标注仍可选择。
@@ -30,9 +31,10 @@
 
 ## 本次 PropertyForm 调试基座
 
-- BOOLEAN 在 schema 与 attributes 两种模式下统一使用“是 / 否”单选，标题与选项同排；未填值不默认选择“否”，回传值保持布尔类型，遵循整体 disabled 与字段 readOnly。
-- 增加可选 `schema: DynamicFormField[]`，类型直接复用 `src/dynamic-form/types.ts`，不修改七种类型定义。
-- schema 存在时复用 `DynamicFormPanel`，支持 RADIO、MULTI_SELECTION、DROPDOWN、TEXT、NUMBER、DATE、BOOLEAN；空 schema 展示空表单，不回退到 attributes。
+- BOOLEAN 在 schema 与 attributes 两种模式下统一使用“是 / 否”单选，标题在上、控件换行显示；未填值不默认选择“否”，回传值保持布尔类型，遵循整体 disabled 与字段 readOnly。
+- 增加可选 `schema: DynamicFormField[]`，类型直接复用 `src/dynamic-form/types.ts`。
+- schema 存在时复用 `DynamicFormPanel`，支持 RADIO、MULTI_SELECTION、DROPDOWN、TEXT、NUMBER、DATE、BOOLEAN、JSON；空 schema 展示空表单，不回退到 attributes。
+- schema 和 attributes 的 JSON 字段暂时只读多行展示，不发送编辑补丁；对象和数组格式化展示，字符串原样展示，原始业务值保持不变。
 - 未传 schema 时保留现有 attributes 简化渲染和 `validateValues(attributes, values, showErrors?)` 契约。attributes 定义为公共展示模型，不依赖已移除的 API 类型或 demo 类型。
 - `values=null` 表示未选择对象；`{}` 表示已选择但尚未填值，仍需显示字段。组件不加载 mock、不应用 schema.value 默认值、不注册通信。
 - `change` 仍返回单字段补丁 `{ [fieldId]: value }`，清空值、0、false、数组均保留原类型，不等待失焦或校验通过。
