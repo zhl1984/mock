@@ -61,6 +61,7 @@ function applySeriesItemDefaults(option: EChartsOption): EChartsOption {
 /**
  * 按 baseOption → 图表特定 option → 业务 option 深度合并。
  * 写入空对象作为 merge 目标，避免改到模块级默认配置；业务字段覆盖同名默认值。
+ * 图例垂直居中写在 baseOption.legend 里；业务未传 legend 时整段删除，避免空配置被补上图例。
  */
 export function mergeChartOption(option: EChartsOption): EChartsOption {
   const seriesType = resolveSeriesType(option);

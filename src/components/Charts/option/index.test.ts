@@ -40,6 +40,36 @@ describe("mergeChartOption", () => {
     });
   });
 
+  it("uses six horizontal ticks when every bar value is zero", () => {
+    // 进度分布全 0 时不能把纵轴收成一条横线，同时不能限制已有正数的刻度。
+    const merged = mergeChartOption({
+      yAxis: { min: 0, minInterval: 1 },
+      series: [{ type: "bar", data: [0, 0, 0, 0] }],
+    });
+    const yAxis = merged.yAxis;
+    const axis = Array.isArray(yAxis) ? yAxis[0] : yAxis;
+    const resolveMax = axis?.max;
+
+    expect(typeof resolveMax).toBe("function");
+    const readMax = resolveMax as (extent: {
+      min: number;
+      max: number;
+    }) => number | null;
+    expect(readMax({ min: 0, max: 0 })).toBe(5);
+    expect(readMax({ min: 0, max: 8 })).toBeNull();
+  });
+
+  it("lets a business y-axis max replace the empty-axis fallback", () => {
+    const merged = mergeChartOption({
+      yAxis: { min: 0, max: 18, interval: 3 },
+      series: [{ type: "bar", data: [0] }],
+    });
+    const yAxis = merged.yAxis;
+    const axis = Array.isArray(yAxis) ? yAxis[0] : yAxis;
+
+    expect(axis?.max).toBe(18);
+  });
+
   it("overrides axis tooltip for pie charts", () => {
     const merged = mergeChartOption({
       series: [{ type: "pie", data: [{ value: 1, name: "a" }] }],
@@ -120,7 +150,20 @@ describe("mergeChartOption", () => {
       legend: { left: 0 },
     });
 
-    expect(merged.legend).toMatchObject({ left: 0, icon: "circle" });
+    expect(merged.legend).toMatchObject({
+      left: 0,
+      icon: "circle",
+      textStyle: {
+        rich: { name: { padding: [3, 0, 0, 0], color: "inherit" } },
+      },
+    });
+    const legend = merged.legend;
+    const formatter =
+      legend && !Array.isArray(legend) ? legend.formatter : undefined;
+    expect(typeof formatter).toBe("function");
+    expect((formatter as (name: string) => string)("标注样本")).toBe(
+      "{name|标注样本}",
+    );
     expect(merged.xAxis).toBeUndefined();
     expect(merged.tooltip).toMatchObject({
       backgroundColor: "rgb(0 0 0 / 65%)",
@@ -135,6 +178,31 @@ describe("mergeChartOption", () => {
     expect(merged.xAxis).toBeUndefined();
     expect(merged.animation).toBe(false);
     expect(merged.series).toEqual([{ type: "scatter", data: [[0, 1]] }]);
+  });
+
+  it("keeps legend color overrides and the shared vertical alignment on bar charts", () => {
+    // 工作概览是柱状图，只改颜色时不能丢掉公共图例的垂直居中。
+    const merged = mergeChartOption({
+      legend: { textStyle: { color: "#111111", fontSize: 12 } },
+      series: [{ type: "bar", data: [1] }],
+    });
+
+    expect(merged.legend).toMatchObject({
+      textStyle: {
+        color: "#111111",
+        fontSize: 12,
+        rich: { name: { padding: [3, 0, 0, 0], color: "inherit" } },
+      },
+    });
+  });
+
+  it("does not add a legend when the business option omits it", () => {
+    // 未传 legend 时仍不渲染默认图例，避免饼图和空配置突然出现图例。
+    const merged = mergeChartOption({
+      series: [{ type: "bar", data: [1] }],
+    });
+
+    expect(merged.legend).toBeUndefined();
   });
 
   it("applies barWidth to every bar series so stacked columns share the default", () => {
