@@ -303,13 +303,14 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
     >
       <a-button
         v-if="!readonly"
+        size="large"
         :disabled="loading"
         :loading="submitting"
         type="primary"
         @click="handleSubmit"
         >{{ t("ruleCenter.modal.actions.save") }}</a-button
       >
-      <a-button :disabled="submitting" @click="handleCancel">{{
+      <a-button size="large" :disabled="submitting" @click="handleCancel">{{
         t(
           readonly
             ? "ruleCenter.modal.actions.back"

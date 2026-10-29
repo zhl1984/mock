@@ -209,14 +209,14 @@ onMounted(() => void loadEditor());
 
     <footer class="ge-footer secondary-form-footer">
       <a-button
-        size="middle"
+        size="large"
         :loading="submitting"
         type="primary"
         @click="handleSubmit"
       >
         {{ t(submitKey) }}
       </a-button>
-      <a-button size="middle" :disabled="submitting" @click="handleCancel">
+      <a-button size="large" :disabled="submitting" @click="handleCancel">
         {{ t("groupManagement.editor.actions.cancel") }}
       </a-button>
     </footer>

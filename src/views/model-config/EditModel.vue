@@ -134,12 +134,13 @@ watch(
       <a-button
         v-if="!readonly"
         type="primary"
+        size="large"
         :loading="submitting"
         :disabled="loading || !model"
         @click="handleConfirm"
         >{{ t("modelConfig.editModal.save") }}</a-button
       >
-      <a-button :disabled="submitting" @click="handleCancel">{{
+      <a-button size="large" :disabled="submitting" @click="handleCancel">{{
         readonly
           ? t("modelConfig.pages.back")
           : t("modelConfig.connectModal.cancel")
