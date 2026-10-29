@@ -38,7 +38,6 @@ const router = useRouter();
 const detail = ref<TaskDetailInfo | null>(null);
 const loading = ref(false);
 const listLoading = ref(false);
-const loadFailed = ref(false);
 
 // 样本列表为服务端分页：标签页、关键词与页码变化均触发重新查询。
 const activeTab = ref<SampleTabKey>("all");
@@ -127,7 +126,6 @@ async function loadDetail() {
   } else {
     listLoading.value = true;
   }
-  loadFailed.value = false;
   try {
     const result = await getTaskDetailApi(props.taskId ?? "", {
       pageNo: samplePage.value,
@@ -146,16 +144,12 @@ async function loadDetail() {
       emit("loaded", result);
     }
   } catch (error: unknown) {
+    // 失败仅弹出错误提示，不用占位组件填充页面：首次加载详情区保持空白，翻页与筛选失败保留当前数据。
     if (requestSeq !== detailRequestSeq) return;
-    // 首次加载失败进入可重试状态；翻页与筛选失败保留当前数据并提示。
-    if (isFirstLoad) {
-      loadFailed.value = true;
-      return;
-    }
     message.error(
       error instanceof Error
         ? error.message
-        : t("taskManagement.taskDetail.samples.loadFailed"),
+        : t("taskManagement.taskDetail.loadFailed"),
     );
   } finally {
     if (requestSeq === detailRequestSeq) {
@@ -163,11 +157,6 @@ async function loadDetail() {
       listLoading.value = false;
     }
   }
-}
-
-/** 失败重试。 */
-function handleRetry() {
-  void loadDetail();
 }
 
 /** 跳转审核记录页：按当前入口推导目标路由，携带任务类型供记录页面包屑展示。 */
@@ -388,19 +377,8 @@ defineExpose({ refresh: loadDetail });
       :description="t('taskManagement.taskDetail.emptyTask')"
     />
     <template v-else>
+      <!-- 加载中展示整页 spin；失败仅弹出错误提示，详情区保持空白、不渲染占位组件。 -->
       <a-spin v-if="loading" class="tdv-state" />
-      <a-result
-        v-else-if="loadFailed"
-        class="tdv-state"
-        status="warning"
-        :title="t('taskManagement.taskDetail.loadFailed')"
-      >
-        <template #extra>
-          <a-button @click="handleRetry">{{
-            t("projectManagement.modal.retry")
-          }}</a-button>
-        </template>
-      </a-result>
       <template v-else-if="detail">
         <!-- 任务信息卡：名称 + 状态标签在头部，右侧放置操作按钮 -->
         <a-card :bordered="false" class="tdv-card">

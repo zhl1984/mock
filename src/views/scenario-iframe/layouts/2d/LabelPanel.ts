@@ -1,11 +1,4 @@
-import {
-  defineAsyncComponent,
-  defineComponent,
-  h,
-  ref,
-  shallowRef,
-  watch,
-} from "vue";
+import { defineComponent, h, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { message } from "ant-design-vue";
@@ -17,16 +10,12 @@ import type {
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
 } from "../../type";
+import CommonLabelPanel from "../common/LabelPanel.vue";
 import {
   toGlobalLabelPanelObjects,
   toLabelPanelLabels,
   toLabelSchemas,
 } from "./data";
-
-/** 公共标签面板按需加载，2D 适配层只负责加载和转换真实业务数据。 */
-const CommonLabelPanel = defineAsyncComponent(
-  () => import("../common/LabelPanel.vue"),
-);
 
 /** 从路由参数中提取单值 ID，数组参数只采用第一项。 */
 function getRouteId(value: unknown): string {
@@ -91,15 +80,14 @@ export const TwoDLabelPanel = defineComponent({
       () => void loadData(),
       { immediate: true },
     );
-    return () => {
-      if (!loaded.value) return h("div");
-      return h(CommonLabelPanel, {
+    return () =>
+      h(CommonLabelPanel, {
         ...attrs,
+        loading: !loaded.value,
         labels: labels.value,
         objects: globalObjects.value,
         schemasByLabel: schemasByLabel.value,
         collectGlobalLabelAttributes: true,
       });
-    };
   },
 });

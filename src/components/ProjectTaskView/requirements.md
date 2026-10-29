@@ -35,19 +35,19 @@
 
 ## 交互规则
 
-- 统计与列表独立加载互不阻断：统计加载中展示 spin，失败展示警告占位与重试按钮并清空旧数据；列表加载中展示表格 loading，失败清空当前页并提示错误。
+- 统计与列表独立加载互不阻断：统计加载中展示 spin，失败仅弹出错误提示并保留上次成功数据（首次为 0 值兜底），不使用占位组件填充统计区；列表加载中展示表格 loading，失败清空当前页并提示错误。
 - 项目编码变化时复位搜索、筛选与分页并重新加载统计与列表，过期响应直接丢弃。
 - 组件纵向布局：统计区固定内容高度，任务列表卡片铺满剩余高度，表体内部滚动、分页固定底部；窄屏（≤1100px）统计面板降为两列、日生产量跨两列，≤700px 降为单列且页面整体滚动。
 - 浅色、深色主题均通过主题令牌取色；文案全部走 `taskManagement.projectTask.*` 国际化键。
 
 ## 状态处理
 
-- 统计数据：加载、失败（可重试）、成功三态。
+- 统计数据：加载、成功两态；失败仅提示错误，不改变页面结构，保留上次成功数据或 0 值兜底。
 - 任务列表：表格 loading；失败清空当前页并提示；空数据显示统一空态。
 
 ## 接口依赖
 
-- `getTaskStatisticsApi(projectCode)`（`src/api/task.ts`）：`GET /task/statistics`，业务码非 `0` 或统计数值缺失/非数字时抛错进入失败态。
+- `getTaskStatisticsApi(projectCode)`（`src/api/task.ts`）：`GET /task/statistics`，业务码非 `0` 或统计数值缺失/非数字时抛错，由组件弹出错误提示。
 - `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions? })`（`src/api/task.ts`）：`GET /task`，服务端分页；可选搜索与筛选（业务枚举入参，API 层转换为后端编码 `PENDING`/`IN_PROGRESS`/`COMPLETED`/`ANNOTATION`/`QUALITY`）；`checkPermissions: true` 时后端计算并返回行级操作权限，不传则不返回；后端协议字段（`taskId`/`taskType`/`taskName`/`sampleTotal` 等）在 API 层转换为 `TaskWorkItem` 业务模型并逐字段校验。
 - 两个接口均处于前后端联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
 
@@ -57,4 +57,4 @@
 - 数据总量面板展示五项指标、整体生产进度（已完成/总量）与两个比例百分数，1 位小数、总量为 0 时为 0%。
 - 任务列表翻页、修改页大小、搜索与类型/状态筛选均触发服务端请求并正确回显；携带 `checkPermissions` 时行内包含真实 `permissions`，未携带时不包含。
 - 操作栏内容由使用方插槽渲染；调用 `refresh()` 可重新加载统计数据与列表。
-- 接口失败时统计可重试、列表有错误提示且清空当前页；深色主题与内容溢出展示正常。
+- 接口失败时统计与列表均弹出明确错误提示（统计保留原数据、列表清空当前页），页面不出现占位错误组件；深色主题与内容溢出展示正常。
