@@ -157,12 +157,6 @@ validate-release-ci:
     - when: never
 
 variables:
-  # 候选部署下拉 [candidate-deploy-20261029]：手动 Run pipeline 时下拉选择，防手输拼错静默不跑
-  # dev=34 开发 / test=35 测试；39 生产不走候选，统一 v* tag 流水线发版
-  DEPLOY_ENV:
-    value: "none"
-    options: ["none", "dev", "test"]
-    description: "候选部署目标：none=仅校验不部署；dev=34 开发；test=35 测试。配合 feature 等非主干分支使用，选后自动构建部署 cand-<SHA>"
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   RELEASE_TAG: ""
   npm_config_registry: "https://registry.npmmirror.com"
