@@ -5,11 +5,12 @@
 >
 import { computed, h, ref, useAttrs, useSlots, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import ATable from "ant-design-vue/es/table";
-import AEmpty from "ant-design-vue/es/empty";
+import { FileExcelOutlined } from "@ant-design/icons-vue";
+import message from "ant-design-vue/es/message";
 import ColumnManager from "./ColumnManager.vue";
 import utils from "@/utils";
 import { deepMap } from "@/utils/tree";
+import { exportTableExcel, filterExcelColumns } from "@/utils/exportExcel";
 import type { TableProps, TablePaginationConfig } from "ant-design-vue";
 import type {
   DmAppTableProps,
@@ -34,6 +35,7 @@ const props = withDefaults(defineProps<DmTableProps<RecordType>>(), {
   tableTitle: false,
   pagination: true,
   columnManager: true,
+  exportExcel: false,
   // Vue 会把缺省 Boolean Prop 解析为 false，这里恢复 a-table 的原生默认值。
   showHeader: true,
   mode: "client",
@@ -52,6 +54,7 @@ const appTablePropsKeys = [
   "pagination",
   "tableTitle",
   "columnManager",
+  "exportExcel",
 ] as const satisfies ReadonlyArray<keyof DmAppTableProps>;
 const deprecatedATableProps = [
   "onChange",
@@ -61,6 +64,7 @@ const deprecatedATableProps = [
   "onPaginationChange",
 ] as const;
 const currentColumns = ref<DmTableRuntimeColumn[]>([]);
+const exportLoading = ref(false);
 const currentDataSource = ref<RecordType[]>([]);
 const displaySourceData = ref<RecordType[]>([]);
 const query = ref<DmTableQuery>({
@@ -437,6 +441,48 @@ function handleColumnChange(columns: DmTableRuntimeColumn[]) {
   emit("column-change", columns as unknown as DmTableColumn<RecordType>[]);
 }
 
+/** 复用表格当前数据，自定义导出与默认转换共用 excel 显隐过滤规则。 */
+async function handleExportExcel(): Promise<void> {
+  // 异步导出完成前锁定入口，自定义回调同样遵守防重复规则。
+  if (!props.exportExcel || exportLoading.value) return;
+  exportLoading.value = true;
+  try {
+    const { columns, dataSource } = mergedTableProps.value;
+    const exportColumns = (columns ?? []) as DmTableColumn<RecordType>[];
+    const currentTableData = (dataSource ?? []) as RecordType[];
+    if (typeof props.exportExcel === "function") {
+      // 默认转换内部已过滤；仅自定义入口在回调前应用相同规则。
+      await props.exportExcel(
+        filterExcelColumns(exportColumns),
+        currentTableData,
+        query.value,
+      );
+    } else {
+      const fallbackName = t("components.table.exportFileName");
+      const fileName = (props.tableTitle || "").trim() || fallbackName;
+      await exportTableExcel({
+        fileName,
+        sheets: [
+          {
+            sheetName: "Sheet1",
+            columns: exportColumns,
+            tableData: currentTableData,
+          },
+        ],
+      });
+    }
+  } catch (error) {
+    // 点击事件统一处理 rejected Promise，恢复后允许用户重试。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("components.table.exportFailed"),
+    );
+  } finally {
+    exportLoading.value = false;
+  }
+}
+
 const emit = defineEmits<{
   (event: "column-change", columns: DmTableColumn<RecordType>[]): void;
   (event: "filter", payload: DmTableQuery): void;
@@ -481,6 +527,7 @@ watch(
     <header
       v-if="
         props.tableTitle !== false ||
+        props.exportExcel ||
         $slots.titleTool ||
         props.columnManager !== false
       "
@@ -491,6 +538,19 @@ watch(
       </h3>
       <div class="dm-table__tools">
         <slot name="titleTool" />
+        <a-tooltip
+          v-if="props.exportExcel"
+          :title="t('components.table.exportExcel')"
+        >
+          <AButton
+            size="large"
+            :loading="exportLoading"
+            :aria-label="t('components.table.exportExcel')"
+            @click="handleExportExcel"
+          >
+            <template #icon><FileExcelOutlined /></template>
+          </AButton>
+        </a-tooltip>
         <ColumnManager
           v-if="props.columnManager !== false"
           :columns="resolvedColumns"
