@@ -1,5 +1,9 @@
 # 场景标注 iframe 需求
 
+## PC 接口契约修订（2026-10-29）
+
+以[本次接口核对记录](../../../docs/requirements/scenario-iframe/pc-tool-api-contract-audit.md)为准：质检历史保留后端扁平分页；驳回类型为 `MUST_FIX/SUGGESTION`，任务设计器字段为 `designerId`。heartbeat、OHIF 不属于当前 PC 接入范围；非场景旧入口已确定后续删除。全局属性已按用户确认支持 `frames: []` 独立保存，并纳入公共会话的失败重试、回读和切样本保护。标签工具字段保留 `toolBindings` 数组待确认；其他工作台无帧查询另行核实。
+
 pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
 
 ## pc-tool 质检批次（2026-10-27，Mock 已实现）
@@ -128,9 +132,17 @@ collectData 返回数组，每项为 `{ iframeId, platformType, status, message,
 
 ## 功能目标
 
+标注对象面板收起至工具栏宽度后，对象入口清除 active 状态。收起态点击质检入口先发送展开事件再发送质检打开事件，保证宿主恢复面板宽度。
+
+公共 modal iframe 的 html、body 与应用根节点背景必须透明，只由弹窗组件绘制半透明遮罩，以保持宿主画布和面板可见。此规则仅对 platformType 为 modal 的布局生效，切换布局或卸载时清理。
+
+SDK 在 iframe 插入 DOM 前将 modal 设为透明且不接收指针，加载过程中宿主保持可见。公共弹窗禁用首屏动画，等待 Teleport 与表单挂载并跨过绘制帧后发送可信 `MODAL_READY` 消息，SDK 才显示 iframe；iframe 的 load 事件不触发显示，防止加载文档或应用初始化阶段白屏。
+
 场景通信 SDK 提供固定文件名的 IIFE 和 ES 模块产物，不依赖应用 hash chunk。外部通过普通 `<script src="/sdk/scenario-client.js">` 与 `window.ScenarioSDK.ScenarioMessageClient`，或 ES 命名导出接入；本仓库 Demo 通过 Vite 加载源码 ES 模块，三种方式择一。当前 SDK 入口及其依赖不引用 `process.env.NODE_ENV`、`__ASSET_VERSION__` 等 Node.js 或构建期全局，IIFE 可直接在普通浏览器执行并完成全局入口注册；若后续引入依赖这些全局的模块，需在 SDK 构建配置中补齐对应替换，避免产物在浏览器中报未定义变量。
 
 场景标注 iframe 为外部标注场景提供标签、对象、属性和质检等通用业务面板。通用平台负责业务数据和持久化；场景工作台负责查看器、绘制器、平台 iframe 容器以及跨 iframe 消息中继。
+
+样本批注使用通用平台提供的 `sample-comment` 公共布局。场景工作台通过 SDK 的 `createModalIframe` 创建全屏 `modal` iframe，不再在宿主项目复制弹窗、校验和保存逻辑。公共布局根据路由任务与样本上下文查询样本名称，提交样本级质检意见；取消发送 `SAMPLE_COMMENT_CLOSE`，保存成功发送 `SAMPLE_COMMENT_SAVED`，宿主收到后移除 iframe 并刷新质检历史。提交期间禁止重复保存和关闭，失败时保留草稿并在弹窗内提示。
 
 ## 数据职责
 
@@ -238,10 +250,10 @@ messages/
 
 ## iframe 注册与通信身份
 
-场景通过 `ScenarioMessageClient.createIframe(src, options)` 创建平台 iframe。每个 iframe 必须登记业务 `type`，目前支持：
+场景通过 `ScenarioMessageClient.createIframe(src, options)` 创建平台 iframe。`createModalIframe(src, options)` 复用相同登记与通信流程，并添加覆盖宿主视口的通用弹窗样式。每个 iframe 必须登记业务 `type`，目前支持：
 
 ```text
-label | object | property | qc | qc-history
+label | object | property | qc | qc-history | modal
 ```
 
 创建后写入：
@@ -454,7 +466,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 点击标签对象或固定标签条目都会激活该条目的属性上下文，并向属性面板发送 `PROPERTY_OBJECT_SYNC`（`objectId` 为条目 ID，`schema` 直接取对象模型携带的属性字段）。普通对象同时向宿主发送 `ANNOTATION_ACTIVATE` 定位其首个标注；全局标签没有画布标注 ID，通过 `PROPERTY_PANEL_OPEN` 请求宿主展开属性面板，不伪造标注关联。再次点击当前条目取消激活。
 
-公共标签面板在 `onMounted` 时发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失。
+公共标签面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只提供业务加载状态，不重复实现加载布局。公共标签面板在业务加载结束后发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失；不得为提前结束加载态而改变原通信时序。
 
 场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并回发同一标注的 `ANNOTATION_ACTIVATE` 让宿主展开属性浮层；宿主对已选标注不再次回传，避免循环。找不到关联对象时不猜测归属。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
 
@@ -466,9 +478,9 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 质检历史与标注对象共用右侧 358px 区域，由宿主同时创建 `label`、`qc` 两个 iframe 并按平台消息切换显示，不销毁隐藏 iframe。标注对象工具栏点击批注图标发送 `QUALITY_PANEL_OPEN` 并切换到历史列表；历史列表工具栏点击首个四角图标发送 `LABEL_PANEL_OPEN`。首个图标的提示与语义统一为“标注对象”，不再使用“全屏”；批注入口使用统一的细线对话气泡图标。历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
 
-质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主在 `QUALITY_PANEL_OPEN` 命中已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`），布局通过 `registerMessageHandler` 订阅后调用同一加载方法；历史面板内再次点击已激活的批注入口图标时，公共外壳发出本地 `refresh` 事件，由 2D 布局同样调用加载方法。刷新失败时与首次加载一致：清空列表并提示接口错误，不回退旧数据或静态数据。
+质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主在 `QUALITY_PANEL_OPEN` 命中已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`）要求重读记录；历史面板内再次点击已激活的批注入口图标时，公共外壳同样刷新。`/scenario-iframe/` 在 Vue 启动前先由入口 HTML 展示居中静态 Spinner，Vue 挂载后公共质检历史面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只维护自身业务 loading，不重复实现加载布局、文案或 `Suspense` fallback。首次请求结束后再展示历史内容或空状态。刷新失败时清空列表并提示接口错误，不回退旧数据或静态数据。
 
-2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口，入口按 UI 稿紧邻标题右侧，使用主题蓝实心主按钮和白色文字；关闭按钮保持在标题栏最右侧。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板只发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主；弹窗、表单校验、样本级问题保存和结果提示全部由接入场景 SDK 的宿主（图像工作台）实现，iframe 不渲染弹窗、不读取批注表单，也不直接调用质检问题保存接口，避免弹窗被 358px 面板视口挤压。宿主保存成功后同样发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不产生 iframe 内交互，也不影响已有质检历史展示。
+2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口，入口按 UI 稿紧邻标题右侧，使用主题蓝实心主按钮和白色文字；关闭按钮保持在标题栏最右侧。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主。宿主通过 SDK 创建全屏 modal iframe 并加载 `sample-comment` 公共布局；公共布局完成表单校验和样本级问题保存，取消与保存结果通过场景消息回传。保存成功后宿主发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不影响已有质检历史展示。
 
 2D 质检批注暂时改用 dynamicform 表单版 `templates/QcForm.vue`，外壳仍在 `layouts/common/QualityPanel.vue`，负责标题、工具栏切换、目标解析、草稿状态和 `quality-submit` 收集；URL 与宿主目标解析统一维护在 `layouts/common/qualityContext.ts`，模板目录只保留表单模型、校验和展示格式，不读取路由、mock 或通信。目标优先读取 `qualityTarget` 初始化参数，未传对象目标时使用样本目标；无有效目标时展示未就绪并拒绝收集。原批注列表、搜索筛选和 mock 数据暂不启用，列表形态后续单独评估。
 

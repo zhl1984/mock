@@ -6,7 +6,8 @@
       'scenario-label-panel--compact': compact,
     }"
   >
-    <main class="slp-panel">
+    <ScenarioPanelLoading v-if="loading" class="slp-loading" loading />
+    <main v-show="!loading" class="slp-panel">
       <slot name="header">
         <header v-if="!compact" class="slp-header">
           <h1 class="slp-title font-md font-bold">
@@ -153,10 +154,12 @@
       </footer>
     </main>
 
-    <aside v-if="!compact" class="slp-rail">
+    <aside v-if="!compact" v-show="!loading" class="slp-rail">
       <a-button
         type="text"
-        class="slp-rail-button slp-rail-button--active"
+        class="slp-rail-button"
+        :class="{ 'slp-rail-button--active': !collapsed }"
+        :aria-pressed="!collapsed"
         :title="
           collapsed
             ? $t('scenarioIframeLayout.expandPanel')
@@ -186,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {
   CloseOutlined,
@@ -197,6 +200,7 @@ import {
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
 import ScenarioRailIcon from "./ScenarioRailIcon.vue";
+import ScenarioPanelLoading from "./ScenarioPanelLoading.vue";
 import AnnotationList from "./AnnotationList.vue";
 import type { ControlledLabelPanelView } from "./composables/useControlledLabelPanel";
 import {
@@ -216,6 +220,8 @@ const props = withDefaults(
       /** 精简公共装饰，由工作台插槽提供标题和工具区；不改变业务行为。 */
       compact?: boolean;
       disabled?: boolean;
+      /** 业务数据加载状态；公共面板统一展示加载反馈并延后就绪通知。 */
+      loading?: boolean;
     }
   >(),
   {
@@ -223,6 +229,7 @@ const props = withDefaults(
     objects: () => [],
     qualityEnabled: true,
     controlledView: undefined,
+    loading: false,
   },
 );
 
@@ -236,9 +243,7 @@ const legacy = props.controlledView
 const labelId = computed(
   () => props.controlledView?.labelId ?? legacy?.labelId.value ?? null,
 );
-const labelExpandToken = computed(
-  () => legacy?.labelExpandToken.value ?? 0,
-);
+const labelExpandToken = computed(() => legacy?.labelExpandToken.value ?? 0);
 const objectId = computed(
   () => props.controlledView?.objectId ?? legacy?.objectId.value ?? null,
 );
@@ -324,12 +329,14 @@ const deleteEnabled = computed(
 /** 收起态由宿主分配的 iframe 宽度决定，布局不维护第二份开关状态。 */
 const collapsed = ref(false);
 let resizeObserver: ResizeObserver | undefined;
+let panelMounted = false;
 
 const keyword = ref("");
 
 onMounted(() => {
   // 受控宿主自行分配尺寸并发送就绪消息，不能触发旧 2D 生命周期。
   if (!legacy) return;
+  panelMounted = true;
   // 观察 iframe 视口而不是布局根节点：根节点保持 310px 下限时宽度不会随宿主收缩。
   const viewport = document.documentElement;
   const apply = (width: number) => {
@@ -342,10 +349,19 @@ onMounted(() => {
   });
   resizeObserver.observe(viewport);
   // 入站处理器已在 setup 内注册，此时再请求快照；iframe load 早于 Vue 挂载，不能作为就绪信号。
-  emit("label-ready");
+  if (!props.loading) emit("label-ready");
 });
 
+watch(
+  () => props.loading,
+  (loading, previousLoading) => {
+    // 数据加载结束后再请求宿主补发快照，避免空配置先进入可交互状态。
+    if (panelMounted && previousLoading && !loading) emit("label-ready");
+  },
+);
+
 onBeforeUnmount(() => {
+  panelMounted = false;
   resizeObserver?.disconnect();
 });
 
@@ -371,6 +387,8 @@ function handleAnnotationObjectsOpen() {
 
 /** 请求宿主打开质检批注 iframe。 */
 function handleQualityOpen() {
+  // 收起工具栏仍保留入口，必须先恢复宿主宽度才能显示质检面板。
+  if (collapsed.value) handleExpand();
   emit("quality-open");
 }
 </script>
@@ -388,6 +406,10 @@ function handleQualityOpen() {
   background: var(--dm-bg-layout);
   border-radius: 12px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+}
+
+.slp-loading {
+  grid-column: 1 / -1;
 }
 
 /* 宿主把整栏收到 48px 时只保留工具栏，作为再次展开的入口。 */

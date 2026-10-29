@@ -1,5 +1,4 @@
 import {
-  defineAsyncComponent,
   defineComponent,
   h,
   onBeforeUnmount,
@@ -14,12 +13,8 @@ import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 
 import type { QualityHistoryItem } from "../../templates/qualityComment";
 import type { ScenarioRegisterMessageHandler } from "../../type";
+import CommonQcHistory from "../common/QcHistory.vue";
 import { toQualityHistoryItems } from "./data";
-
-/** 公共历史布局按需加载，2D 适配层注入真实质检记录。 */
-const CommonQcHistory = defineAsyncComponent(
-  () => import("../common/QcHistory.vue"),
-);
 
 /** 宿主要求历史列表重读记录：样本批注保存成功或重新显示已创建的 iframe 时发送。 */
 const QUALITY_HISTORY_REFRESH = "QUALITY_HISTORY_REFRESH";
@@ -38,6 +33,7 @@ export const TwoDQcHistory = defineComponent({
     const route = useRoute();
     const { t } = useI18n();
     const items = shallowRef<QualityHistoryItem[]>([]);
+    const initialLoading = shallowRef(true);
     const registerMessageHandler = attrs.registerMessageHandler as
       | ScenarioRegisterMessageHandler
       | undefined;
@@ -45,7 +41,10 @@ export const TwoDQcHistory = defineComponent({
     /** 读取首批质检记录；页面当前无分页控件，因此一次请求最多 100 条。 */
     async function loadData() {
       const taskId = getRouteId(route.params.taskId);
-      if (!taskId) return;
+      if (!taskId) {
+        initialLoading.value = false;
+        return;
+      }
       try {
         const result = await scenarioIframeApi.getQualityRecords(taskId, {
           pageNo: 1,
@@ -59,6 +58,8 @@ export const TwoDQcHistory = defineComponent({
             ? error.message
             : t("scenarioIframeLayout.loadFailed"),
         );
+      } finally {
+        initialLoading.value = false;
       }
     }
 
@@ -82,6 +83,7 @@ export const TwoDQcHistory = defineComponent({
     return () =>
       h(CommonQcHistory, {
         ...attrs,
+        loading: initialLoading.value,
         items: items.value,
         // 2D 审核批注按同一批审核合并成卡片，其他工作台接入时可自行决定。
         groupByReview: true,
