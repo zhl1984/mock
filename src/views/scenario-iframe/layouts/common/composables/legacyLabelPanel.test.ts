@@ -172,4 +172,87 @@ describe("2D 旧公共入口兼容性", () => {
     });
     app.unmount();
   });
+
+  it("画布激活框时选中对象下的标注，并在标签未切换时仍请求展开分组", () => {
+    let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
+    let panel!: ReturnType<typeof useLabelPanelState>;
+    const emit = vi.fn();
+    const app = createApp({
+      setup() {
+        panel = useLabelPanelState(
+          {
+            labels: [
+              { id: 1, label: "结节" },
+              { id: 2, label: "钙化" },
+            ],
+            allowMultipleAnnotationsPerObject: true,
+            registerMessageHandler(handler) {
+              receive = handler;
+              return () => undefined;
+            },
+          },
+          emit,
+        );
+        return () => h("div");
+      },
+    });
+    app.mount(document.createElement("div"));
+    function send(payload: unknown) {
+      receive?.({
+        channel: SCENARIO_MESSAGE_CHANNEL,
+        protocolVersion: SCENARIO_PROTOCOL_VERSION,
+        source: "scenario",
+        target: "label",
+        type: "ANNOTATIONS_SYNC",
+        payload,
+      });
+    }
+    send({
+      action: "sync",
+      annotations: [
+        {
+          annotationId: "box-1",
+          annotationName: "矩形",
+          annotation: { labelId: 1, trackId: "object-1", name: "结节 1" },
+        },
+        {
+          annotationId: "box-2",
+          annotationName: "圆",
+          annotation: { labelId: 1, trackId: "object-1", name: "结节 1" },
+        },
+      ],
+    });
+    emit.mockClear();
+    send({
+      action: "active",
+      annotation: {
+        annotationId: "box-2",
+        annotationName: "圆",
+        annotation: { labelId: 1, trackId: "object-1" },
+      },
+    });
+    expect(panel.labelId.value).toBe(1);
+    expect(panel.objectId.value).toBe("object-1");
+    expect(panel.annotationId.value).toBe("box-2");
+    expect(panel.labelExpandToken.value).toBe(1);
+    expect(emit).not.toHaveBeenCalledWith(
+      "annotation-activate",
+      expect.anything(),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      "property-sync",
+      expect.objectContaining({ objectId: "object-1" }),
+    );
+    send({
+      action: "active",
+      annotation: {
+        annotationId: "box-1",
+        annotationName: "矩形",
+        annotation: { labelId: 1, trackId: "object-1" },
+      },
+    });
+    expect(panel.annotationId.value).toBe("box-1");
+    expect(panel.labelExpandToken.value).toBe(2);
+    app.unmount();
+  });
 });

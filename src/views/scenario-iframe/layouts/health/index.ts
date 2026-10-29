@@ -12,6 +12,7 @@ export const healthLayouts: ScenarioLayoutCollection = {
     messageEvents: {
       "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
       "label-catalog": { type: "LABEL_CATALOG", target: "scenario" },
+      "annotation-results": { type: "ANNOTATION_RESULTS", target: "scenario" },
       "annotation-activate": {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",
