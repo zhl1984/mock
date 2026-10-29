@@ -162,8 +162,10 @@ variables:
   DEPLOY_ENV:
     value: "none"
     options: ["none", "dev", "test"]
-    description: "候选部署目标：none=仅校验不部署；dev=34 开发；test=35 测试。配合 feature 等非主干分支使用，选后自动构建部署 cand-<SHA>"
+    description: "候选部署目标：none=仅校验不部署；dev=34 开发；test=35 测试。配合 feature 等非主干分支使用，选后自动构建部署 cand-<分支>-<SHA>"
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  # 候选镜像引用单点定义 [review3-20261029]：candidate build/deploy 共用，改 tag 格式只改这一行
+  CAND_IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
   RELEASE_TAG: ""
   npm_config_registry: "https://registry.npmmirror.com"
   npm_config_audit: "false"
@@ -642,8 +644,8 @@ deploy-prod-tag-management:
 # =============================================================================
 # 指定分支部署到 dev/test（候选验证）[candidate-deploy-20261009]
 # 操作：Run pipeline → 选 feature 等任意分支 → 变量 DEPLOY_ENV=dev|test → 自动构建
-#       cand-<分支>-<SHA> 并部署 34/35（不经合并）。共享环境会被临时顶掉，用完必须恢复：
-#       Run pipeline 选 dev 分支（自动恢复 34）/ 选 test 分支点 deploy ▶（恢复 35）。
+#       cand-<分支>-<SHA> 并部署 34/35（不经合并）。共享环境会被临时顶掉，用完必须人工恢复：
+#       在 dev 分支 Run pipeline 跑一轮 dev 部署（覆盖回正式镜像）/ 在 test 分支点 deploy ▶。
 # 看台镜像 tag 显示 cand- 前缀 = 环境正被临时占用；验收模式期间禁用候选部署占 35。
 # 本段必须在 dev / test / master|main 分支保持完全一致。
 # =============================================================================
@@ -651,7 +653,7 @@ deploy-prod-tag-management:
 build-candidate-management:
   extends: .build-push-template
   variables:
-    IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
+    IMAGE_REF: "$CAND_IMAGE_REF"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
   rules:
@@ -666,7 +668,7 @@ deploy-candidate-dev-management:
   variables:
     DEPLOY_CONTAINER: xtreme1-management-1
     DEPLOY_SERVICE: management
-    IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
+    IMAGE_REF: "$CAND_IMAGE_REF"
     GIT_STRATEGY: none
   needs:
     - build-candidate-management
@@ -694,7 +696,7 @@ deploy-candidate-test-management:
   variables:
     DEPLOY_CONTAINER: xtreme1-management-1
     DEPLOY_SERVICE: management
-    IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
+    IMAGE_REF: "$CAND_IMAGE_REF"
     GIT_STRATEGY: none
   needs:
     - build-candidate-management
@@ -718,13 +720,24 @@ deploy-candidate-test-management:
 # DEPLOY_ENV 非法值守卫 [candidate-deploy-20261029] [review2-20261029]：
 # options 下拉仅约束 Run pipeline UI；API/Schedule 传参可注入任意值，candidate 的
 # rules 虽默认拒绝（不会误部署），但失败模式是静默不触发。本 job 让非法值显式失败。
+# DEPLOY_ENV 守卫 [candidate-deploy-20261029] [review2-20261029] [review3-20261029]：
+# options 下拉仅约束 Run pipeline UI；API/Schedule 传参可注入任意值。两类误用在此显式失败：
+# ① 值非法；② 值合法但选在主干/环境分支——candidate rules 会静默拒绝（无部署无报错），
+#    易被误判为部署成功，守卫补齐闭环反馈。
 validate-deploy-env:
-  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑；放 .pre 保证非法值最先报错（fail-fast）
   interruptible: true
-  stage: test
+  stage: .pre
   tags: [build]
   rules:
-    - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $DEPLOY_ENV !~ /^(dev|test)$/'
+    # ① 值非法（合法：none/dev/test）
+    - if: '$DEPLOY_ENV && $DEPLOY_ENV !~ /^(none|dev|test)$/'
+    # ② 值合法但分支受限（排除清单与 candidate rules 保持一致）
+    - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH =~ /^(dev|test|master|main|UI)$/'
   script:
-    - 'echo "ERROR: DEPLOY_ENV=$DEPLOY_ENV 非法（合法：dev/test），请走 Run pipeline 页面下拉选择" && exit 1'
+    - |
+      if [ -n "$CI_COMMIT_BRANCH" ] && printf '%s' "$CI_COMMIT_BRANCH" | grep -qE '^(dev|test|master|main|UI)$'; then
+        echo "ERROR: 分支 $CI_COMMIT_BRANCH 不支持候选部署（仅限 feature 等非主干分支），请在业务分支上 Run pipeline"; exit 1
+      fi
+      echo "ERROR: DEPLOY_ENV=$DEPLOY_ENV 非法（合法：none/dev/test），请走 Run pipeline 页面下拉选择" && exit 1
 
