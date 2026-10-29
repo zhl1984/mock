@@ -466,7 +466,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 点击标签对象或固定标签条目都会激活该条目的属性上下文，并向属性面板发送 `PROPERTY_OBJECT_SYNC`（`objectId` 为条目 ID，`schema` 直接取对象模型携带的属性字段）。普通对象同时向宿主发送 `ANNOTATION_ACTIVATE` 定位其首个标注；全局标签没有画布标注 ID，通过 `PROPERTY_PANEL_OPEN` 请求宿主展开属性面板，不伪造标注关联。再次点击当前条目取消激活。
 
-公共标签面板在 `onMounted` 时发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失。
+公共标签面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只提供业务加载状态，不重复实现加载布局。公共标签面板在业务加载结束后发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失；不得为提前结束加载态而改变原通信时序。
 
 场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并回发同一标注的 `ANNOTATION_ACTIVATE` 让宿主展开属性浮层；宿主对已选标注不再次回传，避免循环。找不到关联对象时不猜测归属。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
 
@@ -478,7 +478,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 质检历史与标注对象共用右侧 358px 区域，由宿主同时创建 `label`、`qc` 两个 iframe 并按平台消息切换显示，不销毁隐藏 iframe。标注对象工具栏点击批注图标发送 `QUALITY_PANEL_OPEN` 并切换到历史列表；历史列表工具栏点击首个四角图标发送 `LABEL_PANEL_OPEN`。首个图标的提示与语义统一为“标注对象”，不再使用“全屏”；批注入口使用统一的细线对话气泡图标。历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
 
-质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主在 `QUALITY_PANEL_OPEN` 命中已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`），布局通过 `registerMessageHandler` 订阅后调用同一加载方法；历史面板内再次点击已激活的批注入口图标时，公共外壳发出本地 `refresh` 事件，由 2D 布局同样调用加载方法。`/scenario-iframe/` 在 Vue 启动前先由入口 HTML 展示居中静态 Spinner，Vue 挂载后由质检适配层继续覆盖动态分包和首批记录请求期间的“加载中”状态，避免任一启动阶段出现白屏；首次请求结束后再展示历史内容或空状态。刷新失败时与首次加载一致：清空列表并提示接口错误，不回退旧数据或静态数据。
+质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主在 `QUALITY_PANEL_OPEN` 命中已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`）要求重读记录；历史面板内再次点击已激活的批注入口图标时，公共外壳同样刷新。`/scenario-iframe/` 在 Vue 启动前先由入口 HTML 展示居中静态 Spinner，Vue 挂载后公共质检历史面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只维护自身业务 loading，不重复实现加载布局、文案或 `Suspense` fallback。首次请求结束后再展示历史内容或空状态。刷新失败时清空列表并提示接口错误，不回退旧数据或静态数据。
 
 2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口，入口按 UI 稿紧邻标题右侧，使用主题蓝实心主按钮和白色文字；关闭按钮保持在标题栏最右侧。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主。宿主通过 SDK 创建全屏 modal iframe 并加载 `sample-comment` 公共布局；公共布局完成表单校验和样本级问题保存，取消与保存结果通过场景消息回传。保存成功后宿主发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不影响已有质检历史展示。
 
