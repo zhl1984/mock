@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { DownloadOutlined, InfoCircleOutlined } from "@ant-design/icons-vue";
+import { InfoCircleOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
+import type {
+  DmTableColumn,
+  DmTableExportExcel,
+} from "@/components/Table/types";
+import { exportTableExcel } from "@/utils/exportExcel";
 import { DATE_FORMAT } from "@/constants/date";
 import { createDefaultPerformanceRange } from "@/views/project-overview/performance";
 import type {
   AnnotationPerformanceRow,
   PerformanceTab,
+  PerformanceValueFormat,
   QualityPerformanceRow,
 } from "@/views/project-overview/types";
 
@@ -19,11 +24,14 @@ interface PerformanceMetricColumn {
   key: string;
   width: number;
   display?: string;
+  /** 有单位的列导出表头需要补括号单位，页面上仍用纯列名。 */
+  unit?: PerformanceValueFormat;
 }
 
 /** 表头说明只存在指标列，字段管理器仍读取字符串标题。 */
 interface PerformanceColumn extends DmTableColumn<PerformanceTableRow> {
   hint?: string;
+  unit?: PerformanceValueFormat;
 }
 
 /** 成员列固定在左侧，宽度计入横向滚动。 */
@@ -34,26 +42,58 @@ const ANNOTATION_METRICS: PerformanceMetricColumn[] = [
   { key: "sampleTimes", width: 156 },
   { key: "resultCount", width: 140 },
   { key: "labelCount", width: 140 },
-  { key: "durationHours", width: 140, display: "durationHoursDisplay" },
-  { key: "averageMinutes", width: 160, display: "averageMinutesDisplay" },
-  { key: "efficiency", width: 180, display: "efficiencyDisplay" },
+  {
+    key: "durationHours",
+    width: 140,
+    display: "durationHoursDisplay",
+    unit: "hours",
+  },
+  {
+    key: "averageMinutes",
+    width: 160,
+    display: "averageMinutesDisplay",
+    unit: "minutes",
+  },
+  {
+    key: "efficiency",
+    width: 180,
+    display: "efficiencyDisplay",
+    unit: "efficiency",
+  },
   { key: "repairSampleCount", width: 140 },
   { key: "repairSampleTimes", width: 156 },
   {
     key: "repairDurationHours",
     width: 140,
     display: "repairDurationHoursDisplay",
+    unit: "hours",
   },
-  { key: "repairEfficiency", width: 180, display: "repairEfficiencyDisplay" },
+  {
+    key: "repairEfficiency",
+    width: 180,
+    display: "repairEfficiencyDisplay",
+    unit: "efficiency",
+  },
   {
     key: "repairAverageMinutes",
     width: 160,
     display: "repairAverageMinutesDisplay",
+    unit: "minutes",
   },
   { key: "inspectedSampleCount", width: 156 },
   { key: "passedSampleCount", width: 168 },
-  { key: "samplePassRate", width: 140, display: "samplePassRateDisplay" },
-  { key: "resultAccuracy", width: 140, display: "resultAccuracyDisplay" },
+  {
+    key: "samplePassRate",
+    width: 140,
+    display: "samplePassRateDisplay",
+    unit: "percent",
+  },
+  {
+    key: "resultAccuracy",
+    width: 140,
+    display: "resultAccuracyDisplay",
+    unit: "percent",
+  },
 ];
 /** 质检列与标注列分开定义，避免两张表共用同一套字段。 */
 const QUALITY_METRICS: PerformanceMetricColumn[] = [
@@ -65,22 +105,44 @@ const QUALITY_METRICS: PerformanceMetricColumn[] = [
   { key: "rejectedSampleTimes", width: 156 },
   { key: "resultCount", width: 168 },
   { key: "labelCount", width: 168 },
-  { key: "durationHours", width: 140, display: "durationHoursDisplay" },
-  { key: "averageMinutes", width: 160, display: "averageMinutesDisplay" },
-  { key: "efficiency", width: 180, display: "efficiencyDisplay" },
+  {
+    key: "durationHours",
+    width: 140,
+    display: "durationHoursDisplay",
+    unit: "hours",
+  },
+  {
+    key: "averageMinutes",
+    width: 160,
+    display: "averageMinutesDisplay",
+    unit: "minutes",
+  },
+  {
+    key: "efficiency",
+    width: 180,
+    display: "efficiencyDisplay",
+    unit: "efficiency",
+  },
   { key: "reviewSampleCount", width: 140 },
   { key: "reviewSampleTimes", width: 156 },
   {
     key: "reviewDurationHours",
     width: 140,
     display: "reviewDurationHoursDisplay",
+    unit: "hours",
   },
   {
     key: "reviewAverageMinutes",
     width: 160,
     display: "reviewAverageMinutesDisplay",
+    unit: "minutes",
   },
-  { key: "reviewEfficiency", width: 180, display: "reviewEfficiencyDisplay" },
+  {
+    key: "reviewEfficiency",
+    width: 180,
+    display: "reviewEfficiencyDisplay",
+    unit: "efficiency",
+  },
 ];
 
 const props = defineProps<{
@@ -94,6 +156,13 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+/** 导出表头单位跟随语言包，和单元格展示文案使用同一份配置。 */
+const units = computed(() => ({
+  hours: t("projectOverview.performance.units.hours"),
+  minutes: t("projectOverview.performance.units.minutes"),
+  efficiency: t("projectOverview.performance.units.efficiency"),
+  percent: t("projectOverview.performance.units.percent"),
+}));
 /** 每个页签实例各持有一份日期，隐藏时不销毁，避免互相覆盖。 */
 const dateRange = ref(createDefaultPerformanceRange());
 
@@ -109,6 +178,11 @@ watch(dateRange, (range, previous) => {
   if (sameRange) return;
   emit("rangeChange", props.kind, [nextStart, nextEnd]);
 });
+
+/** 成员列的表头和单元格共用左对齐类名。 */
+function memberCellProps(): { class: string } {
+  return { class: "pt-member" };
+}
 
 /** 当前页签只用自己的列，切换时不把另一张表的字段带过来。 */
 const activeMetrics = computed(() =>
@@ -128,7 +202,9 @@ const columns = computed<PerformanceColumn[]>(() => [
     key: "memberName",
     width: MEMBER_COLUMN_WIDTH,
     fixed: "left",
-    align: "center",
+    align: "left",
+    customHeaderCell: memberCellProps,
+    customCell: memberCellProps,
     hint: t("projectOverview.performance.hints.member"),
   },
   ...activeMetrics.value.map((metric) => createMetricColumn(metric)),
@@ -143,9 +219,11 @@ function createMetricColumn(
     dataIndex: metric.key,
     key: metric.key,
     width: metric.width,
-    align: "center",
+    align: "right",
     hint: t(`projectOverview.performance.hints.${props.kind}.${metric.key}`),
   };
+  // 带单位的指标在导出表头补单位，页面表头保持纯列名。
+  if (metric.unit) column.unit = metric.unit;
   // 原始字段继续作为 dataIndex，展示字段不能拿去排序或导出参数。
   if (metric.display) {
     const displayKey = metric.display;
@@ -162,6 +240,13 @@ function readCellDisplay(record: PerformanceTableRow, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/** 成员列表头靠左，指标列表头继续靠右。 */
+function readHeaderClass(column: unknown): string {
+  // 插槽入参不是列对象时按指标列处理，避免成员样式套到空白表头。
+  if (!column || typeof column !== "object" || !("key" in column)) return "";
+  return column.key === "memberName" ? "pt-head--member" : "";
+}
+
 /** 表头文案只取字符串标题，避免字段管理器显示渲染函数。 */
 function readColumnTitle(column: unknown): string {
   // 插槽入参由表格转发，不是列对象时不显示标题。
@@ -175,10 +260,57 @@ function readColumnHint(column: unknown): string {
   return typeof column.hint === "string" ? column.hint : "";
 }
 
-/** 导出当前页签。导出接口未接入，点击后不发请求也不下载。 */
-function handleExport(): void {
-  return undefined;
+/** 只保留已有导出配置，列上可能显式关闭导出。 */
+function readExcelConfig(column: PerformanceColumn) {
+  return column.excel && column.excel !== false ? column.excel : {};
 }
+
+/** 导出表头在列名后补单位，页面表头保持不带单位。 */
+function createExportColumns(): PerformanceColumn[] {
+  return columns.value.map((column) => {
+    const unit = column.unit;
+    // 无单位列沿用原表头，避免给数量列凭空加括号。
+    if (!unit) return column;
+    const title = t(
+      `projectOverview.performance.columns.${props.kind}.${String(column.key)}`,
+    );
+    return {
+      ...column,
+      // 导出转换优先读取 excel.title，用独立对象避免改写页面列。
+      excel: {
+        ...readExcelConfig(column),
+        title: `${title}(${units.value[unit]})`,
+      },
+    };
+  });
+}
+
+/** 导出文件名带当前页签的日期区间，用短横连接，同时满足 Sheet 名 31 字符限制。 */
+function createExportName(): string {
+  const [start, end] = dateRange.value;
+  const base = `${t("projectOverview.performance.title")}-${t(`projectOverview.performance.tabs.${props.kind}`)}`;
+  // 日期控件未选完整时只保留页签名，避免文件名出现空区间。
+  if (!start || !end) return base;
+  return `${base}-${start.format(DATE_FORMAT)}~${end.format(DATE_FORMAT)}`;
+}
+
+/**
+ * 导出当前页签已加载的全部列和全部行。
+ * 下载使用完整列定义和 rows，包含字段管理里隐藏的列，以及分页后的每一页。
+ */
+const handleExportExcel: DmTableExportExcel<PerformanceTableRow> = async () => {
+  const fileName = createExportName();
+  await exportTableExcel({
+    fileName,
+    sheets: [
+      {
+        sheetName: fileName,
+        columns: createExportColumns(),
+        tableData: props.rows,
+      },
+    ],
+  });
+};
 </script>
 
 <template>
@@ -190,6 +322,7 @@ function handleExport(): void {
         :data-source="rows"
         :pagination="false"
         :scroll="{ x: tableScrollX }"
+        :export-excel="handleExportExcel"
       >
         <template #titleTool>
           <a-range-picker
@@ -200,13 +333,9 @@ function handleExport(): void {
             :format="DATE_FORMAT"
             :aria-label="t('projectOverview.performance.dateRange')"
           />
-          <a-button size="large" @click="handleExport">
-            <template #icon><DownloadOutlined /></template>
-            {{ t("projectOverview.performance.export") }}
-          </a-button>
         </template>
         <template #headerCell="{ column }">
-          <span class="pt-head">
+          <span class="pt-head" :class="readHeaderClass(column)">
             <span>{{ readColumnTitle(column) }}</span>
             <a-tooltip
               v-if="readColumnHint(column)"
@@ -229,9 +358,13 @@ function handleExport(): void {
 .pt-head {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 4px;
   width: 100%;
+}
+
+.pt-head--member {
+  justify-content: flex-start;
 }
 
 .pt-hint {
@@ -257,7 +390,13 @@ function handleExport(): void {
 
 .performance-table :deep(.ant-table-thead > tr > th),
 .performance-table :deep(.ant-table-tbody > tr > td) {
-  text-align: center !important;
+  text-align: right !important;
+}
+
+/* 全局右对齐选择器更具体，成员列必须写到同一层单元格上。 */
+.performance-table :deep(.ant-table-thead > tr > th.pt-member),
+.performance-table :deep(.ant-table-tbody > tr > td.pt-member) {
+  text-align: left !important;
 }
 
 .performance-table :deep(.ant-table-thead > tr > th) {

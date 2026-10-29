@@ -1,6 +1,6 @@
 import dayjs, { type Dayjs } from "dayjs";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
-import { formatDecimal } from "@/utils/format";
+import { formatNumber } from "@/utils/format";
 import type {
   AnnotationPerformanceRaw,
   AnnotationPerformanceRow,
@@ -138,13 +138,23 @@ export const QUALITY_PERFORMANCE_ROWS: QualityPerformanceRaw[] = [
   },
 ];
 
-/** 按格式拼接单位。原始数值不在这里改写。 */
+/** Intl 支持的最大小数位，用来完整输出后端返回的小数而不做四舍五入。 */
+const MAX_FRACTION_DIGITS = 20;
+
+/**
+ * 按格式拼接单位。原始数值不在这里改写。
+ * 后端返回几位小数就展示几位，不再统一截成一位。
+ */
 export function formatPerformanceValue(
   value: number,
   format: PerformanceValueFormat,
   units: PerformanceDisplayUnits,
 ): string {
-  return `${formatDecimal(value, 1)}${units[format]}`;
+  const text = formatNumber(value, {
+    useGrouping: false,
+    maximumFractionDigits: MAX_FRACTION_DIGITS,
+  });
+  return `${text}${units[format]}`;
 }
 
 /** 给标注原始行补上展示文案，数量字段保持原值。 */

@@ -7,7 +7,7 @@
 ## 参数与规则
 
 - 入参为 `designerCode` 与 `{ taskId, itemId, taskType, status? }`。`taskId`、`itemId` 为数字或字符串；`taskType` 为 `annotation`（标注）或 `review`（审核/质检）；`status` 为 `pending`、`inProgress` 或 `completed`。
-- 查询串的 `taskType` 直接写入入参取值（`annotation` 或 `review`）。`review` 把 `taskId` 写入 `qualityTaskId`，`annotation` 写入 `taskId`，两者不同时出现。
+- 查询串的 `taskType` 直接写入入参取值（`annotation` 或 `review`）。标注与审核都把入参 `taskId` 写入查询参数 `taskId`，不写入 `qualityTaskId`。
 - `review` 的 `inProgress` 写入 `mode=qc`，`pending` 与 `completed` 写入 `mode=readonly`。`annotation` 的 `inProgress` 不写 `mode`，`pending` 与 `completed` 写入 `mode=readonly`。未传 `status` 时不写 `mode`。
 - `3D_DY` 额外使用 `clipId`（由 `itemId` 映射）。其他工作台使用 `itemId`。
 - `IMAGE_2D_DESIGNER` 使用 `VITE_IMAGE_TOOL_URL` 配置的入口，并在通用任务类型与模式处理后写入 `itemId`；不得请求医学影像元数据。
