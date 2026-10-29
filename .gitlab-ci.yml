@@ -166,6 +166,8 @@ variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   # 候选镜像引用单点定义 [review3-20261029]：candidate build/deploy 共用，改 tag 格式只改这一行
   CAND_IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
+  # 候选部署分支排除清单 [review4-20261029]：candidate rules 与守卫共用，新增受限分支改这一行
+  CAND_EXCLUDE_RE: "dev|test|master|main|UI"
   RELEASE_TAG: ""
   npm_config_registry: "https://registry.npmmirror.com"
   npm_config_audit: "false"
@@ -657,7 +659,7 @@ build-candidate-management:
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^($CAND_EXCLUDE_RE)$/'
       when: on_success
     - when: never
 
@@ -683,7 +685,7 @@ deploy-candidate-dev-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^($CAND_EXCLUDE_RE)$/'
       when: on_success
     - when: never
   environment:
@@ -711,33 +713,39 @@ deploy-candidate-test-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^($CAND_EXCLUDE_RE)$/'
       when: on_success
     - when: never
   environment:
     name: test
 
-# DEPLOY_ENV 非法值守卫 [candidate-deploy-20261029] [review2-20261029]：
-# options 下拉仅约束 Run pipeline UI；API/Schedule 传参可注入任意值，candidate 的
-# rules 虽默认拒绝（不会误部署），但失败模式是静默不触发。本 job 让非法值显式失败。
-# DEPLOY_ENV 守卫 [candidate-deploy-20261029] [review2-20261029] [review3-20261029]：
-# options 下拉仅约束 Run pipeline UI；API/Schedule 传参可注入任意值。两类误用在此显式失败：
-# ① 值非法；② 值合法但选在主干/环境分支——candidate rules 会静默拒绝（无部署无报错），
-#    易被误判为部署成功，守卫补齐闭环反馈。
+# DEPLOY_ENV 守卫 [candidate-deploy-20261029] [review3-20261029] [review4-20261029]：
+# options 下拉仅约束 Run pipeline UI。三类误用 candidate rules 都会静默拒绝（无部署无报错，
+# 易被误判为部署成功），本 job 让它们显式失败，并一次性报出全部命中的错误：
+# ① 值非法；② 值合法但选在主干/环境分支；③ 值合法但触发源非 web（API/Schedule 传参）。
 validate-deploy-env:
-  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑；放 .pre 保证非法值最先报错（fail-fast）
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑；放 .pre 保证误用最先报错（fail-fast）
   interruptible: true
   stage: .pre
   tags: [build]
   rules:
     # ① 值非法（合法：none/dev/test）
     - if: '$DEPLOY_ENV && $DEPLOY_ENV !~ /^(none|dev|test)$/'
-    # ② 值合法但分支受限（排除清单与 candidate rules 保持一致）
-    - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH =~ /^(dev|test|master|main|UI)$/'
+    # ② 值合法但分支受限（排除清单与 candidate rules 共用 CAND_EXCLUDE_RE）
+    - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH =~ /^($CAND_EXCLUDE_RE)$/'
+    # ③ 值合法、分支合法，但触发源非 web（API/Schedule 传参静默 no-op 的闭环）
+    - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $CI_PIPELINE_SOURCE != "web"'
   script:
     - |
-      if [ -n "$CI_COMMIT_BRANCH" ] && printf '%s' "$CI_COMMIT_BRANCH" | grep -qE '^(dev|test|master|main|UI)$'; then
-        echo "ERROR: 分支 $CI_COMMIT_BRANCH 不支持候选部署（仅限 feature 等非主干分支），请在业务分支上 Run pipeline"; exit 1
+      err=""
+      if [ -n "$CI_COMMIT_BRANCH" ] && printf '%s' "$CI_COMMIT_BRANCH" | grep -qE "^($CAND_EXCLUDE_RE)$"; then
+        echo "ERROR: 分支 $CI_COMMIT_BRANCH 不支持候选部署（仅限 feature 等非主干分支）"; err=1
       fi
-      echo "ERROR: DEPLOY_ENV=$DEPLOY_ENV 非法（合法：none/dev/test），请走 Run pipeline 页面下拉选择" && exit 1
+      if ! printf '%s' "$DEPLOY_ENV" | grep -qE '^(none|dev|test)$'; then
+        echo "ERROR: DEPLOY_ENV=$DEPLOY_ENV 非法（合法：none/dev/test），请走 Run pipeline 页面下拉选择"; err=1
+      fi
+      if [ -z "$err" ] && [ "$CI_PIPELINE_SOURCE" != "web" ]; then
+        echo "ERROR: 候选部署仅支持 Run pipeline（web）触发，当前触发源 $CI_PIPELINE_SOURCE"; err=1
+      fi
+      exit 1
 
