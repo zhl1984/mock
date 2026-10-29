@@ -277,7 +277,8 @@ function isDeletingDataset(datasetId: number): boolean {
 }
 
 .dataset-management__search {
-  width: min(384px, 100%);
+  width: min(240px, 100%);
+  max-width: 400px;
 }
 
 .dataset-management__dataset-name {

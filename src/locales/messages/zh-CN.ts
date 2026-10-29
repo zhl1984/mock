@@ -2240,7 +2240,7 @@ export default {
   },
   taskManagement: {
     title: "任务管理",
-    searchPlaceholder: "搜索任务名称或批次号",
+    searchPlaceholder: "搜索任务名称",
     statistics: {
       title: "任务统计",
       all: "全部",

@@ -306,7 +306,7 @@ watch(isChildPage, (editing, previous) => {
   border-radius: 8px;
 }
 .lt-keyword {
-  width: 400px;
-  max-width: 100%;
+  width: min(240px, 100%);
+  max-width: 400px;
 }
 </style>
