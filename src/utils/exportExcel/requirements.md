@@ -1,5 +1,9 @@
 # Excel 通用导出设计
 
+Table 列的 excel.formatter 支持返回 ExcelCellInput：基础值或 `{ value, style? }` 单元格配置；样式透传 core，value 仍不接受 Date 或业务对象。普通取值仍要求基础值，业务对象必须由 formatter 转换。
+
+`filterExcelColumns(columns)` 复用 deepFilter 返回新的导出列树：排除 excel=false，显隐优先 excel.visible 再回退 visible，移除空分组及隐藏父组。仅过滤，不执行 formatter 或覆盖 title，不修改输入。prepareColumns 和 DmTable 自定义导出共用此规则。
+
 设计日期：2026-10-28。ExcelJS 4.4.0 已安装；core 与通用二进制下载已实现，当前实现 Table 配置转换，组合下载入口尚未实现。
 
 ## 功能目标

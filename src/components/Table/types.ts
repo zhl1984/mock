@@ -1,6 +1,7 @@
 import type { TablePaginationConfig, TableProps } from "ant-design-vue";
 import type { SelectValue } from "ant-design-vue/es/select";
 import type { ColumnType } from "ant-design-vue/es/table/interface";
+import type { ExcelCellInput } from "@/utils/exportExcel/types";
 
 export type DmTableFilterType =
   | "text"
@@ -33,7 +34,7 @@ export interface FilterForm {
   strict?: boolean;
 }
 
-/** 导出元数据不依赖 ExcelJS；日期等业务对象由 formatter 提前转换。 */
+/** formatter 支持基础值和带样式单元格；类型导入不增加运行时依赖，日期仍提前转换。 */
 export interface DmTableExcelColumnConfig<RecordType extends object> {
   title?: string;
   visible?: boolean;
@@ -41,7 +42,7 @@ export interface DmTableExcelColumnConfig<RecordType extends object> {
     cellValue: unknown;
     record: RecordType;
     column: DmTableColumn<RecordType>;
-  }) => string | number | boolean | null | undefined;
+  }) => ExcelCellInput;
 }
 
 /** 在 Ant Design Vue 原生列配置上增加平台级显隐、筛选及导出元数据。 */
@@ -83,6 +84,15 @@ export interface DmTableQuery {
   pagination: { current: number; pageSize: number };
 }
 
+/** true 导出当前表格；自定义函数接收当前显隐列、当前页数据和统一查询状态。 */
+export type DmTableExportExcel<RecordType extends object> =
+  | boolean
+  | ((
+      currentColumns: DmTableColumn<RecordType>[],
+      currentTableData: RecordType[],
+      query: DmTableQuery,
+    ) => void | Promise<void>);
+
 export interface DmAppTableProps<
   RecordType extends object = Record<string, unknown>,
 > {
@@ -91,6 +101,7 @@ export interface DmAppTableProps<
   pagination?: boolean | TablePaginationConfig;
   tableTitle?: string | false;
   columnManager?: boolean | DmTableColumnManagerConfig;
+  exportExcel?: DmTableExportExcel<RecordType>;
 }
 
 /** 原生 Table Props 加上平台标题、列显隐和字段管理器配置。 */

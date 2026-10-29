@@ -2,6 +2,7 @@ import type { DmTableColumn } from "@/components/Table/types";
 import { get } from "@/utils/lodash";
 import { deepEach, deepEach2, deepFilter } from "@/utils/tree";
 import type {
+  ExcelCellInput,
   ExcelCellValue,
   ExcelMergeRange,
   ExcelSheetOptions,
@@ -52,12 +53,24 @@ function isVisible<T extends object>(column: DmTableColumn<T>): boolean {
   );
 }
 
+/** 按 excel 优先的显隐规则过滤列树和空分组，保留顺序及业务配置，不修改输入。 */
+export function filterExcelColumns<T extends object>(
+  columns: readonly DmTableColumn<T>[],
+): DmTableColumn<T>[] {
+  return deepFilter(
+    columns,
+    (column) =>
+      isVisible(column) &&
+      (column.children === undefined || column.children.length > 0),
+  );
+}
+
 /** 先过滤列树，再复用树工具构建叶子映射及表头节点。 */
 function prepareColumns<T extends object>(
   columns: readonly DmTableColumn<T>[],
 ) {
   // 先移除隐藏列和空分组，后续所有坐标都基于实际导出列。
-  const visibleColumns = deepFilter(columns, (column) => isVisible(column));
+  const visibleColumns = filterExcelColumns(columns);
   const leaves: LeafColumn<T>[] = [];
   const nodes: ExportNode<T>[] = [];
   const nodeByColumn = new WeakMap<DmTableColumn<T>, ExportNode<T>>();
@@ -146,14 +159,14 @@ function readSpan(value: unknown, sheet: string, y: number, x: number): number {
   return value;
 }
 
-/** 在纯转换阶段拒绝业务对象，不允许后续 core 将其写成错误的文本。 */
+/** 读取基础值或 formatter 生成的单元格配置；配置的 value 保持基础值约束。 */
 function readValue<T extends object>(
   column: DmTableColumn<T>,
   record: T,
   index: number,
   x: number,
   sheet: string,
-): ExcelCellValue {
+): ExcelCellInput {
   const path = column.dataIndex;
   // 单字符串为字面字段名，只有数组 dataIndex 表示嵌套路径。
   const value: unknown =
@@ -168,13 +181,23 @@ function readValue<T extends object>(
   } catch (cause: unknown) {
     fail(sheet, index, x, "formatter failed", cause);
   }
+  // 仅 formatter 可显式构造单元格，避免把原始业务对象误识别成导出配置。
+  const cell =
+    column.excel &&
+    column.excel.formatter &&
+    typeof result === "object" &&
+    result !== null &&
+    "value" in result
+      ? (result as Extract<ExcelCellInput, object>)
+      : undefined;
+  const cellValue = cell ? cell.value : result;
   if (
-    result == null ||
-    typeof result === "string" ||
-    typeof result === "boolean" ||
-    (typeof result === "number" && Number.isFinite(result))
+    cellValue == null ||
+    typeof cellValue === "string" ||
+    typeof cellValue === "boolean" ||
+    (typeof cellValue === "number" && Number.isFinite(cellValue))
   )
-    return result;
+    return cell ?? cellValue;
   return fail(sheet, index, x, "unsupported value; provide excel.formatter");
 }
 
@@ -206,7 +229,7 @@ function createRows<T extends object>(
   count: number,
   headerCount: number,
   merges: ExcelMergeRange[],
-): ExcelCellValue[][] {
+): ExcelCellInput[][] {
   const intervals = new Map<number, BodyInterval[]>();
   // 常见的无合并表格直接取值，不为每格执行 span 校验或覆盖查询。
   if (leaves.every((leaf) => !leaf.column.customCell)) {
@@ -224,7 +247,7 @@ function createRows<T extends object>(
   for (const leaf of leaves)
     prefix.push(prefix[prefix.length - 1]! + (leaf.exportIndex >= 0 ? 1 : 0));
   return options.tableData.map((record, y) => {
-    const row = Array<ExcelCellValue>(count).fill(null);
+    const row = Array<ExcelCellInput>(count).fill(null);
     for (let x = 0; x < leaves.length; x++) {
       const leaf = leaves[x]!;
       // 普通列没有 customCell，缺省返回值必须显式允许 undefined。

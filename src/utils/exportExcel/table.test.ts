@@ -2,7 +2,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import type { DmTableColumn } from "@/components/Table/types";
-import { tableToSheet } from "@/utils/exportExcel/table";
+import { filterExcelColumns, tableToSheet } from "@/utils/exportExcel/table";
 import { generateExcelBuffer } from "@/utils/exportExcel/core";
 
 interface RecordItem {
@@ -13,7 +13,74 @@ interface RecordItem {
   "details.label"?: string;
 }
 
+describe("filterExcelColumns", () => {
+  it("应用导出显隐优先级并移除空组，不修改原列配置", () => {
+    const formatter = vi.fn();
+    const columns: DmTableColumn<RecordItem>[] = [
+      {
+        title: "保留",
+        visible: false,
+        excel: { visible: true, title: "导出标题", formatter },
+      },
+      { title: "排除", excel: false },
+      { title: "排除2", visible: true, excel: { visible: false } },
+      { title: "隐藏", visible: false },
+      { title: "空组", children: [{ title: "隐藏子", excel: false }] },
+      {
+        title: "隐藏组",
+        excel: false,
+        children: [{ title: "子", excel: { visible: true } }],
+      },
+      {
+        title: "分组",
+        children: [{ title: "保留子" }, { title: "移除子", excel: false }],
+      },
+    ];
+    const result = filterExcelColumns(columns);
+    expect(result.map((column) => column.title)).toEqual(["保留", "分组"]);
+    expect(result[1]?.children?.map((column) => column.title)).toEqual([
+      "保留子",
+    ]);
+    expect(result[0]?.excel).toBe(columns[0]?.excel);
+    expect(columns[6]?.children).toHaveLength(2);
+    expect(formatter).not.toHaveBeenCalled();
+  });
+});
+
 describe("tableToSheet", () => {
+  it("将 formatter 的单元格值和样式透传 core，包含合并处理路径", async () => {
+    const cell = {
+      value: 0,
+      style: {
+        font: { bold: true, color: { argb: "FFFF0000" } },
+        fill: {
+          type: "pattern" as const,
+          pattern: "solid" as const,
+          fgColor: { argb: "FF000047" },
+        },
+      },
+    };
+    for (const customCell of [undefined, () => ({ rowSpan: 1 })]) {
+      const result = tableToSheet<RecordItem>({
+        sheetName: "样式",
+        columns: [
+          { dataIndex: "count", customCell, excel: { formatter: () => cell } },
+        ],
+        tableData: [{ name: "A", count: 2 }],
+      });
+      expect(result.rows[0]?.[0]).toBe(cell);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await generateExcelBuffer([result]));
+      expect(workbook.worksheets[0]?.getCell("A2").value).toBe(0);
+      expect(workbook.worksheets[0]?.getCell("A2").font).toMatchObject(
+        cell.style.font,
+      );
+      expect(workbook.worksheets[0]?.getCell("A2").fill).toEqual(
+        cell.style.fill,
+      );
+    }
+  });
+
   // excel 配置优先于页面显隐，隐藏组不能通过子列单独恢复。
   it("filters columns by export visibility while preserving order and titles", () => {
     // 同时覆盖 false 简写、对象显隐和页面隐藏但导出保留的差异。

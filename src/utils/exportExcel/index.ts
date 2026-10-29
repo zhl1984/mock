@@ -35,4 +35,4 @@ export async function exportExcel(options: {
 export type { ExportTableExcelOptions } from "@/utils/exportExcel/types";
 export type * from "@/utils/exportExcel/types";
 export { generateExcelBuffer } from "@/utils/exportExcel/core";
-export { tableToSheet } from "@/utils/exportExcel/table";
+export { filterExcelColumns, tableToSheet } from "@/utils/exportExcel/table";
