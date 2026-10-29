@@ -1,0 +1,123 @@
+import type {
+  ScenarioIframeAnnotationInput,
+  ScenarioIframeAnnotationObject,
+  ScenarioIframeClassAttributes,
+  ScenarioIframeJson,
+  ScenarioIframeReviewAction,
+} from "@/api/scenario-iframe";
+
+/** 工作台交还完整有效几何投影，不包含视图筛选或临时显隐。 */
+export interface ScenarioBusinessObjectDraft {
+  frontId: string;
+  id?: number | null;
+  source: "MODEL" | "HUMAN";
+  name: string;
+  labelId: number;
+  labelAttributes: ScenarioIframeJson;
+  trackId: string | null;
+  classAttributes: ScenarioIframeClassAttributes;
+  originObjectId?: number | null;
+  reviewAction?: ScenarioIframeReviewAction | null;
+}
+
+/** 不依赖工作台几何结构，仅读取各平台保存时写入的稳定前端身份。 */
+export function objectFrontId(object: ScenarioIframeAnnotationObject): string {
+  const front = object.classAttributes?.frontObject;
+  if (front && typeof front === "object" && !Array.isArray(front)) {
+    const id = front.id;
+    if (typeof id === "string" || typeof id === "number") return String(id);
+  }
+  return String(object.id);
+}
+
+/** 公共层决定来源覆盖；MODEL 原始记录永远不出现在人工保存快照中。 */
+export function buildHumanSnapshot(
+  original: ScenarioIframeAnnotationObject[],
+  effective: ScenarioBusinessObjectDraft[],
+  previous: ScenarioIframeAnnotationInput[] = [],
+): ScenarioIframeAnnotationInput[] {
+  const frontIds = new Set<string>();
+  const modelIds = new Set(
+    original.filter((item) => item.source === "MODEL").map((item) => item.id),
+  );
+  const originalHuman = original.filter((item) => item.source === "HUMAN");
+  // 某些结果查询只返回人工覆盖，仍需保留其指向模型的删除语义。
+  for (const item of originalHuman) {
+    if (item.originObjectId) modelIds.add(item.originObjectId);
+  }
+  const humans: ScenarioIframeAnnotationInput[] = [];
+  const visibleModels = new Set<number>();
+  for (const item of effective) {
+    if (!item.frontId || frontIds.has(item.frontId))
+      throw new Error("对象前端身份为空或重复");
+    frontIds.add(item.frontId);
+    if (item.source === "MODEL") {
+      if (!item.id || !modelIds.has(item.id))
+        throw new Error("模型对象不属于已查询帧");
+      visibleModels.add(item.id);
+      continue;
+    }
+    if (
+      !Number.isSafeInteger(item.labelId) ||
+      item.labelId <= 0 ||
+      !item.classAttributes
+    )
+      throw new Error("对象标签或几何缺失");
+    // 撤销/重做可能仍携带旧快照，以已恢复的稳定前端身份补回后端主键。
+    const known = originalHuman.find(
+      (entry) => entry.id === item.id || objectFrontId(entry) === item.frontId,
+    );
+    const prior = previous.find((entry) => entry.frontId === item.frontId);
+    const origin =
+      item.originObjectId ??
+      known?.originObjectId ??
+      (item.id && modelIds.has(item.id) ? item.id : null);
+    // 仅信任当前帧或已确认草稿的身份，撤销已保存删除后按新增恢复。
+    const id = known?.id ?? prior?.id;
+    if (
+      humans.some(
+        (entry) =>
+          (id && entry.id === id) ||
+          (origin && entry.originObjectId === origin),
+      )
+    )
+      throw new Error("人工对象身份或模型覆盖重复");
+    if (origin && !modelIds.has(origin) && known?.originObjectId !== origin)
+      throw new Error("人工覆盖引用了当前帧之外的模型");
+    const content = {
+      ...(id ? { id } : {}),
+      frontId: item.frontId,
+      name: item.name,
+      labelId: item.labelId,
+      labelAttributes: item.labelAttributes,
+      trackId: item.trackId,
+      classAttributes: item.classAttributes,
+    };
+    humans.push(
+      origin
+        ? { ...content, reviewAction: "MODIFY", originObjectId: origin }
+        : { ...content, reviewAction: "ADD", originObjectId: null },
+    );
+  }
+  for (const modelId of modelIds) {
+    if (
+      visibleModels.has(modelId) ||
+      humans.some((entry) => entry.originObjectId === modelId)
+    )
+      continue;
+    const known = originalHuman.find(
+      (entry) => entry.originObjectId === modelId,
+    );
+    const prior = previous.find((entry) => entry.originObjectId === modelId);
+    humans.push({
+      ...(known?.id || prior?.id ? { id: known?.id ?? prior?.id } : {}),
+      frontId:
+        prior?.frontId ??
+        (known ? objectFrontId(known) : `delete-model-${modelId}`),
+      reviewAction: "DELETE",
+      originObjectId: modelId,
+      classAttributes: null,
+    });
+  }
+  return structuredClone(humans);
+}

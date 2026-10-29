@@ -76,18 +76,18 @@ function resolveErrorMessage(reason: unknown): string {
 
 /**
  * 按当前周期读取项目总览。
- * 首次进入清空旧结果并显示整页 loading；刷新保留当前图表，只让按钮转圈。
+ * 首次进入没有结果时显示整页 loading；已有结果时保留图表，手动刷新同时让内容区和按钮进入 loading。
  * 序号更小的响应直接丢弃，避免快速切换周期时旧数据覆盖新筛选。
  */
 async function loadOverview(manual = false) {
   const requestId = ++requestSerial;
   error.value = "";
-  // 手动刷新不清空，避免卡片被 loading 空白替换。
-  if (manual && snapshot.value) {
-    refreshing.value = true;
+  // 已有结果时保留图表，失败也能回到上一次成功数据；只有首次进入才留空。
+  if (snapshot.value) {
+    if (manual) refreshing.value = true;
+    else loading.value = true;
   } else {
     loading.value = true;
-    snapshot.value = null;
   }
   try {
     const result = await getProjectOverviewApi({
@@ -155,7 +155,7 @@ onScopeDispose(() => {
       show-icon
       :message="error"
     />
-    <a-spin :spinning="loading">
+    <a-spin :spinning="loading || refreshing">
       <!-- 首次加载尚无快照时留出高度，避免转圈被压成 0。 -->
       <div v-if="!snapshot" class="po-placeholder" />
       <template v-else>

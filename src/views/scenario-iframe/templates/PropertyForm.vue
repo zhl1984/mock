@@ -21,6 +21,9 @@
       <a-form-item
         v-for="attribute in attributes"
         :key="attribute.attributeId"
+        :class="{
+          'spf-item--boolean': attribute.config.valueType === 'BOOLEAN',
+        }"
         :label="attribute.attributeName"
         :required="attribute.config.required"
         :validate-status="getError(attribute.attributeId) ? 'error' : undefined"
@@ -43,15 +46,15 @@
             (value: number | string | null) => handleChange(attribute, value)
           "
         />
-        <a-switch
+        <a-radio-group
           v-else-if="attribute.config.valueType === 'BOOLEAN'"
-          :checked="Boolean(getValue(attribute))"
+          :value="getValue(attribute)"
           :disabled="disabled || attribute.config.readOnly"
-          @change="
-            (checked: boolean | string | number) =>
-              handleChange(attribute, checked)
-          "
-        />
+          @update:value="(value: boolean) => handleChange(attribute, value)"
+        >
+          <a-radio :value="true">{{ $t("scenarioPropertyForm.yes") }}</a-radio>
+          <a-radio :value="false">{{ $t("scenarioPropertyForm.no") }}</a-radio>
+        </a-radio-group>
         <a-select
           v-else-if="attribute.config.valueType === 'ENUM'"
           class="scenario-property-form__control"
@@ -257,6 +260,25 @@ defineExpose({ validateValues });
 
 .scenario-property-form__control {
   width: 100%;
+}
+
+/* 覆盖垂直表单的布尔字段布局，其余属性继续使用原排版。 */
+.spf-item--boolean :deep(.ant-form-item-row) {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.spf-item--boolean :deep(.ant-form-item-label) {
+  flex: 0 1 auto;
+  padding-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.spf-item--boolean :deep(.ant-form-item-control) {
+  flex: 1 0 auto;
+  width: auto;
 }
 
 /* 旧渲染器的默认深色背景不适用于场景浅色主题，背景沿用宿主容器。 */

@@ -79,13 +79,16 @@
               </template>
               <template #suffix="{ item }">
                 <AnnotationList
-                  v-if="controlledView?.allowMultipleAnnotationsPerObject"
+                  v-if="
+                    controlledView?.allowMultipleAnnotationsPerObject ||
+                    allowMultipleAnnotationsPerObject
+                  "
                   :object="item"
-                  :active="controlledView.annotationId"
-                  :names="controlledView.annotationNames"
+                  :active="annotationId"
+                  :names="annotationNames"
                   :disabled="disabled"
-                  @active="controlledView.objectEvents['annotation-active']"
-                  @delete="controlledView.objectEvents['annotation-delete']"
+                  @active="handleAnnotationActive"
+                  @delete="handleAnnotationDelete"
                 />
                 <template v-else-if="!controlledView">
                   <span
@@ -230,6 +233,19 @@ const labelId = computed(
 const objectId = computed(
   () => props.controlledView?.objectId ?? legacy?.objectId.value ?? null,
 );
+const annotationId = computed(
+  () =>
+    props.controlledView?.annotationId ?? legacy?.annotationId.value ?? null,
+);
+const annotationNames = computed(
+  () =>
+    props.controlledView?.annotationNames ??
+    legacy?.annotationNames.value ??
+    {},
+);
+const allowMultipleAnnotationsPerObject = computed(
+  () => props.allowMultipleAnnotationsPerObject === true,
+);
 const regularLabels = computed(
   () => props.controlledView?.labels ?? legacy?.regularLabels.value ?? [],
 );
@@ -272,6 +288,20 @@ function handlePinnedToggle(id: number) {
 /** 固定对象可无标注，继续走旧属性打开逻辑。 */
 function handleObjectActiveChange(id: string | number | null) {
   legacy?.handleObjectActiveChange(id);
+}
+function handleAnnotationActive(value: {
+  objectId: string | number;
+  annotationId: string | number;
+}) {
+  props.controlledView?.objectEvents["annotation-active"](value);
+  legacy?.handleAnnotationActive(value);
+}
+function handleAnnotationDelete(value: {
+  objectId: string | number;
+  annotationId: string | number;
+}) {
+  props.controlledView?.objectEvents["annotation-delete"](value);
+  legacy?.handleAnnotationDelete(value);
 }
 
 const ScenarioLabelForm = SCENARIO_TEMPLATE_COMPONENTS.label;

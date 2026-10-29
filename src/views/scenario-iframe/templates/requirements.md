@@ -30,6 +30,7 @@
 
 ## 本次 PropertyForm 调试基座
 
+- BOOLEAN 在 schema 与 attributes 两种模式下统一使用“是 / 否”单选，标题与选项同排；未填值不默认选择“否”，回传值保持布尔类型，遵循整体 disabled 与字段 readOnly。
 - 增加可选 `schema: DynamicFormField[]`，类型直接复用 `src/dynamic-form/types.ts`，不修改七种类型定义。
 - schema 存在时复用 `DynamicFormPanel`，支持 RADIO、MULTI_SELECTION、DROPDOWN、TEXT、NUMBER、DATE、BOOLEAN；空 schema 展示空表单，不回退到 attributes。
 - 未传 schema 时保留现有 attributes 简化渲染和 `validateValues(attributes, values, showErrors?)` 契约。attributes 定义为公共展示模型，不依赖已移除的 API 类型或 demo 类型。

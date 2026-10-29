@@ -12,7 +12,7 @@ export interface EfficiencySeries {
   label: string;
   hint: string;
   color: string;
-  values: number[];
+  values: Array<number | null>;
 }
 
 const props = defineProps<{

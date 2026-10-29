@@ -17,6 +17,7 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 
 import DynamicFormPanel from "@/components/dynamic-form/DynamicFormPanel.vue";
+import utils from "@/utils";
 import {
   createDynamicFormMessage,
   isDynamicFormMessage,
@@ -100,11 +101,12 @@ function handleResize(height: number) {
   sendMessage<DynamicFormResizePayload>("RESIZE", { height });
 }
 
+/** 在通信边界深拷贝嵌套值，避免 Vue Proxy 使 postMessage 失败并丢失编辑。 */
 function sendMessage<T>(event: DynamicFormMessage["event"], payload?: T) {
   if (window.parent === window) return;
   const parentOrigin = getParentOrigin();
   window.parent.postMessage(
-    createDynamicFormMessage(event, payload, {
+    createDynamicFormMessage(event, utils.cloneDeep(payload), {
       objectId: context.objectId,
       revision: context.revision,
     }),

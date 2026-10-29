@@ -31,7 +31,12 @@ describe("road 质检会话边界", () => {
   });
   it("拒绝伪权限、错误来源、跨样本目标和非法定位数据", () => {
     expect(parseQualitySession({ ...sample, canCreate: "false" })).toBeNull();
-    expect(parseQualitySession({ ...sample, dataSource: "real" })).toBeNull();
+    expect(
+      parseQualitySession({ ...sample, dataSource: "unknown" }),
+    ).toBeNull();
+    expect(
+      parseQualitySession({ ...sample, dataSource: "real" })?.dataSource,
+    ).toBe("real");
     expect(
       parseQualitySession({
         ...sample,

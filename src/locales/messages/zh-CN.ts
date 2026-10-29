@@ -88,6 +88,8 @@ export default {
     loadFailed: "场景数据加载失败，请稍后重试",
   },
   scenarioPropertyForm: {
+    yes: "是",
+    no: "否",
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
     noConfiguredAttributes: "当前标签未配置对象属性",
     validation: {
@@ -263,6 +265,9 @@ export default {
     },
     table: {
       empty: "暂无数据",
+      exportExcel: "导出 Excel",
+      exportFileName: "列表导出",
+      exportFailed: "Excel 导出失败，请重试",
       columnManager: {
         title: "字段管理",
         reset: "恢复默认",
@@ -2474,11 +2479,11 @@ export default {
       },
     },
     status: {
-      NOT_STARTED: "待启动",
-      IN_PROGRESS: "进行中",
-      PAUSED: "已暂停",
+      PENDING: "待启动",
+      PROCESSING: "系统处理中",
+      RUNNING: "进行中",
       COMPLETED: "已完成",
-      CLOSED: "已关闭",
+      FAILED: "失败",
     },
     progress: {
       RISK: "风险项目",
