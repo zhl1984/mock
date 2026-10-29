@@ -23,6 +23,8 @@ export interface LabelPanelProps extends ScenarioLayoutMessageProps {
   qualityEnabled?: boolean;
   /** 同一对象可挂多条标注，并在对象下展示每条标注的名称。 */
   allowMultipleAnnotationsPerObject?: boolean;
+  /** 是否由公共面板参与收集样本级全局标签；默认由具体工作台自行保存。 */
+  collectGlobalLabelAttributes?: boolean;
 }
 
 /** 公共标签面板向外抛出的布局事件。 */
@@ -364,8 +366,7 @@ export function useLabelPanelState(
         annotation.annotationName ||
         String(annotation.annotationId);
       const annotationKey = String(annotation.annotationId);
-      names[annotationKey] =
-        annotation.annotationName || annotationKey;
+      names[annotationKey] = annotation.annotationName || annotationKey;
       const trackId =
         multiple && typeof business?.trackId === "string" && business.trackId
           ? business.trackId
@@ -374,7 +375,10 @@ export function useLabelPanelState(
         ? regularObjects.find((item) => item.id === trackId)
         : undefined;
       if (existing) {
-        existing.annotations = [...existing.annotations, annotation.annotationId];
+        existing.annotations = [
+          ...existing.annotations,
+          annotation.annotationId,
+        ];
         return;
       }
       const objectName =
@@ -402,7 +406,9 @@ export function useLabelPanelState(
     objectId: ScenarioTemplateItemId;
     annotationId: ScenarioTemplateItemId;
   }) {
-    const target = localObjects.value.find((item) => item.id === payload.objectId);
+    const target = localObjects.value.find(
+      (item) => item.id === payload.objectId,
+    );
     if (!target) return;
     const remaining = target.annotations.filter(
       (id) => String(id) !== String(payload.annotationId),
@@ -496,6 +502,35 @@ export function useLabelPanelState(
     });
   }
 
+  /** 收集固定分组的样本级属性；普通对象仍由宿主画布生成帧快照。 */
+  function collectGlobalLabelAttributes() {
+    const globalLabelAttributes = localObjects.value.flatMap((item) => {
+      if (item.businessLabelId === undefined) return [];
+      return [
+        {
+          ...(item.backendId !== undefined ? { id: item.backendId } : {}),
+          name: item.label,
+          labelId: item.businessLabelId,
+          labelAttributes: { ...item.form },
+        },
+      ];
+    });
+    return { data: { frames: [], globalLabelAttributes } };
+  }
+
+  const unregisterDraftCollector = props.collectGlobalLabelAttributes
+    ? props.registerCollector?.(
+        "annotation-draft",
+        collectGlobalLabelAttributes,
+      )
+    : undefined;
+  const unregisterSubmitCollector = props.collectGlobalLabelAttributes
+    ? props.registerCollector?.(
+        "annotation-submit",
+        collectGlobalLabelAttributes,
+      )
+    : undefined;
+
   /** 属性面板就绪时补发快照，覆盖两个 iframe 的加载顺序差异。 */
   const unregister = props.registerMessageHandler?.((message) => {
     if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
@@ -512,6 +547,8 @@ export function useLabelPanelState(
   });
 
   onBeforeUnmount(() => {
+    unregisterDraftCollector?.();
+    unregisterSubmitCollector?.();
     unregister?.();
   });
 
