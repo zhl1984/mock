@@ -1,4 +1,5 @@
 import dayjs, { type Dayjs } from "dayjs";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { formatDecimal } from "@/utils/format";
 import type {
   AnnotationPerformanceRaw,
@@ -153,13 +154,21 @@ export function toAnnotationPerformanceRows(
 ): AnnotationPerformanceRow[] {
   return rows.map((row) => ({
     ...row,
-    durationHoursDisplay: formatPerformanceValue(row.durationHours, "hours", units),
+    durationHoursDisplay: formatPerformanceValue(
+      row.durationHours,
+      "hours",
+      units,
+    ),
     averageMinutesDisplay: formatPerformanceValue(
       row.averageMinutes,
       "minutes",
       units,
     ),
-    efficiencyDisplay: formatPerformanceValue(row.efficiency, "efficiency", units),
+    efficiencyDisplay: formatPerformanceValue(
+      row.efficiency,
+      "efficiency",
+      units,
+    ),
     repairDurationHoursDisplay: formatPerformanceValue(
       row.repairDurationHours,
       "hours",
@@ -180,11 +189,11 @@ export function toAnnotationPerformanceRows(
       "percent",
       units,
     ),
-    resultAccuracyDisplay: formatPerformanceValue(
-      row.resultAccuracy,
-      "percent",
-      units,
-    ),
+    // 接口未返回准确率时不显示 0%，避免把缺失误认为全部不准。
+    resultAccuracyDisplay:
+      row.resultAccuracy === null
+        ? DEFAULT_EMPTY_TEXT
+        : formatPerformanceValue(row.resultAccuracy, "percent", units),
   }));
 }
 
@@ -195,13 +204,21 @@ export function toQualityPerformanceRows(
 ): QualityPerformanceRow[] {
   return rows.map((row) => ({
     ...row,
-    durationHoursDisplay: formatPerformanceValue(row.durationHours, "hours", units),
+    durationHoursDisplay: formatPerformanceValue(
+      row.durationHours,
+      "hours",
+      units,
+    ),
     averageMinutesDisplay: formatPerformanceValue(
       row.averageMinutes,
       "minutes",
       units,
     ),
-    efficiencyDisplay: formatPerformanceValue(row.efficiency, "efficiency", units),
+    efficiencyDisplay: formatPerformanceValue(
+      row.efficiency,
+      "efficiency",
+      units,
+    ),
     reviewDurationHoursDisplay: formatPerformanceValue(
       row.reviewDurationHours,
       "hours",

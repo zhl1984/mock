@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { DownloadOutlined, InfoCircleOutlined } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
@@ -86,11 +86,29 @@ const QUALITY_METRICS: PerformanceMetricColumn[] = [
 const props = defineProps<{
   kind: PerformanceTab;
   rows: PerformanceTableRow[];
+  loading?: boolean;
+}>();
+
+const emit = defineEmits<{
+  rangeChange: [tab: PerformanceTab, range: [string, string]];
 }>();
 
 const { t } = useI18n();
 /** 每个页签实例各持有一份日期，隐藏时不销毁，避免互相覆盖。 */
 const dateRange = ref(createDefaultPerformanceRange());
+
+/** 用户改区间后通知父级重查。同一天的对象替换不重复请求。 */
+watch(dateRange, (range, previous) => {
+  if (!range?.[0] || !range[1]) return;
+  const nextStart = range[0].format(DATE_FORMAT);
+  const nextEnd = range[1].format(DATE_FORMAT);
+  const sameRange =
+    previous?.[0]?.format(DATE_FORMAT) === nextStart &&
+    previous[1]?.format(DATE_FORMAT) === nextEnd;
+  // 日期选择器回写相同区间时不请求，避免和进入页面的默认查询各打一次。
+  if (sameRange) return;
+  emit("rangeChange", props.kind, [nextStart, nextEnd]);
+});
 
 /** 当前页签只用自己的列，切换时不把另一张表的字段带过来。 */
 const activeMetrics = computed(() =>
@@ -165,39 +183,41 @@ function handleExport(): void {
 
 <template>
   <div class="performance-table">
-    <DmAppTable
-      row-key="memberId"
-      :columns="columns"
-      :data-source="rows"
-      :pagination="false"
-      :scroll="{ x: tableScrollX }"
-    >
-      <template #titleTool>
-        <a-range-picker
-          v-model:value="dateRange"
-          class="pt-range"
-          size="large"
-          :allow-clear="false"
-          :format="DATE_FORMAT"
-          :aria-label="t('projectOverview.performance.dateRange')"
-        />
-        <a-button size="large" @click="handleExport">
-          <template #icon><DownloadOutlined /></template>
-          {{ t("projectOverview.performance.export") }}
-        </a-button>
-      </template>
-      <template #headerCell="{ column }">
-        <span class="pt-head">
-          <span>{{ readColumnTitle(column) }}</span>
-          <a-tooltip
-            v-if="readColumnHint(column)"
-            :title="readColumnHint(column)"
-          >
-            <InfoCircleOutlined class="pt-hint font-xs" />
-          </a-tooltip>
-        </span>
-      </template>
-    </DmAppTable>
+    <a-spin :spinning="loading">
+      <DmAppTable
+        row-key="memberId"
+        :columns="columns"
+        :data-source="rows"
+        :pagination="false"
+        :scroll="{ x: tableScrollX }"
+      >
+        <template #titleTool>
+          <a-range-picker
+            v-model:value="dateRange"
+            class="pt-range"
+            size="large"
+            :allow-clear="false"
+            :format="DATE_FORMAT"
+            :aria-label="t('projectOverview.performance.dateRange')"
+          />
+          <a-button size="large" @click="handleExport">
+            <template #icon><DownloadOutlined /></template>
+            {{ t("projectOverview.performance.export") }}
+          </a-button>
+        </template>
+        <template #headerCell="{ column }">
+          <span class="pt-head">
+            <span>{{ readColumnTitle(column) }}</span>
+            <a-tooltip
+              v-if="readColumnHint(column)"
+              :title="readColumnHint(column)"
+            >
+              <InfoCircleOutlined class="pt-hint font-xs" />
+            </a-tooltip>
+          </span>
+        </template>
+      </DmAppTable>
+    </a-spin>
   </div>
 </template>
 

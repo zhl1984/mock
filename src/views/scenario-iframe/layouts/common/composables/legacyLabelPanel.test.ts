@@ -116,4 +116,60 @@ describe("2D 旧公共入口兼容性", () => {
     }
     expect(unregister).toHaveBeenCalledOnce();
   });
+
+  it("允许多标注时按 trackId 归入同一对象，并保留标注类型名称", () => {
+    let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
+    let panel!: ReturnType<typeof useLabelPanelState>;
+    const app = createApp({
+      setup() {
+        panel = useLabelPanelState(
+          {
+            labels: [{ id: 1, label: "病灶" }],
+            allowMultipleAnnotationsPerObject: true,
+            registerMessageHandler(handler) {
+              receive = handler;
+              return () => undefined;
+            },
+          },
+          () => undefined,
+        );
+        return () => h("div");
+      },
+    });
+    app.mount(document.createElement("div"));
+    receive?.({
+      channel: SCENARIO_MESSAGE_CHANNEL,
+      protocolVersion: SCENARIO_PROTOCOL_VERSION,
+      source: "scenario",
+      target: "label",
+      type: "ANNOTATIONS_SYNC",
+      payload: {
+        action: "sync",
+        annotations: [
+          {
+            annotationId: "box-1",
+            annotationName: "矩形",
+            annotation: { labelId: 1, trackId: "object-1", name: "病灶 1" },
+          },
+          {
+            annotationId: "box-2",
+            annotationName: "圆",
+            annotation: { labelId: 1, trackId: "object-1", name: "病灶 1" },
+          },
+        ],
+      },
+    });
+    expect(panel.objectsByLabelId(1)).toEqual([
+      expect.objectContaining({
+        id: "object-1",
+        label: "病灶 1",
+        annotations: ["box-1", "box-2"],
+      }),
+    ]);
+    expect(panel.annotationNames.value).toEqual({
+      "box-1": "矩形",
+      "box-2": "圆",
+    });
+    app.unmount();
+  });
 });

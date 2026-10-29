@@ -21,6 +21,8 @@ export interface LabelPanelProps extends ScenarioLayoutMessageProps {
   schemasByLabel?: Record<number, DynamicFormField[]>;
   /** 是否显示右侧质检入口；新工作台可按业务关闭。 */
   qualityEnabled?: boolean;
+  /** 同一对象可挂多条标注，并在对象下展示每条标注的名称。 */
+  allowMultipleAnnotationsPerObject?: boolean;
 }
 
 /** 公共标签面板向外抛出的布局事件。 */
@@ -87,6 +89,7 @@ export function useLabelPanelState(
   const labelId = ref<number | null>(null);
   const objectId = ref<string | number | null>(null);
   const annotationId = ref<string | number | null>(null);
+  const annotationNames = ref<Record<string, string>>({});
   /** 固定标签默认收起，允许多个固定分组各自展开。 */
   const expandedPinnedIds = ref<number[]>([]);
   const localObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
@@ -337,6 +340,8 @@ export function useLabelPanelState(
       pinnedLabelIds.has(item.labelKey),
     );
     const regularObjects: ScenarioLabelPanelObject[] = [];
+    const names: Record<string, string> = {};
+    const multiple = props.allowMultipleAnnotationsPerObject === true;
     annotations.forEach((annotation) => {
       const business = toRecord(annotation.annotation);
       const rawLabelId = business?.labelId;
@@ -358,9 +363,27 @@ export function useLabelPanelState(
         labelNames.get(nextLabelId) ||
         annotation.annotationName ||
         String(annotation.annotationId);
+      const annotationKey = String(annotation.annotationId);
+      names[annotationKey] =
+        annotation.annotationName || annotationKey;
+      const trackId =
+        multiple && typeof business?.trackId === "string" && business.trackId
+          ? business.trackId
+          : annotationKey;
+      const existing = multiple
+        ? regularObjects.find((item) => item.id === trackId)
+        : undefined;
+      if (existing) {
+        existing.annotations = [...existing.annotations, annotation.annotationId];
+        return;
+      }
+      const objectName =
+        multiple && typeof business?.name === "string" && business.name
+          ? business.name
+          : createObjectName(labelName, regularObjects, nextLabelId);
       regularObjects.push({
-        id: annotation.annotationId,
-        label: createObjectName(labelName, regularObjects, nextLabelId),
+        id: multiple ? trackId : annotation.annotationId,
+        label: objectName,
         annotations: [annotation.annotationId],
         form: { ...form },
         labelKey: nextLabelId,
@@ -369,8 +392,35 @@ export function useLabelPanelState(
         visible: annotation.visible !== false,
       });
     });
+    annotationNames.value = names;
     localObjects.value = [...regularObjects, ...pinnedObjects];
     syncSelection();
+  }
+
+  /** 只移除一条标注；对象下没有剩余框时按删除对象处理。 */
+  function handleAnnotationDelete(payload: {
+    objectId: ScenarioTemplateItemId;
+    annotationId: ScenarioTemplateItemId;
+  }) {
+    const target = localObjects.value.find((item) => item.id === payload.objectId);
+    if (!target) return;
+    const remaining = target.annotations.filter(
+      (id) => String(id) !== String(payload.annotationId),
+    );
+    if (!remaining.length) {
+      handleObjectDelete({ id: target.id });
+      return;
+    }
+    localObjects.value = localObjects.value.map((item) =>
+      item.id === target.id ? { ...item, annotations: remaining } : item,
+    );
+    if (String(annotationId.value) === String(payload.annotationId)) {
+      annotationId.value = remaining[0] ?? null;
+      emit("annotation-activate", { annotationId: annotationId.value });
+      sendPropertySnapshot();
+    }
+    emit("annotation-remove", { annotationIds: [payload.annotationId] });
+    emit("annotations-save-request", { annotationIds: [payload.annotationId] });
   }
 
   /** 消费宿主标注同步：全量快照重建对象，激活动作只更新选择。 */
@@ -382,6 +432,15 @@ export function useLabelPanelState(
     }
     if (sync?.action !== "active") return;
     const nextAnnotationId = sync.annotation?.annotationId;
+    if (nextAnnotationId == null || nextAnnotationId === "") {
+      if (objectId.value !== null || annotationId.value !== null) {
+        objectId.value = null;
+        annotationId.value = null;
+        emit("annotation-activate", { annotationId: null });
+        sendPropertySnapshot();
+      }
+      return;
+    }
     if (
       typeof nextAnnotationId !== "string" &&
       typeof nextAnnotationId !== "number"
@@ -460,12 +519,14 @@ export function useLabelPanelState(
     labelId,
     objectId,
     annotationId,
+    annotationNames,
     regularLabels,
     pinnedLabels,
     objectsByLabelId,
     handleLabelVisibilityChange,
     handleObjectVisibilityChange,
     handleObjectDelete,
+    handleAnnotationDelete,
     handleQualityComment,
     isPinnedExpanded,
     handlePinnedToggle,
