@@ -2,6 +2,7 @@ import { computed, readonly, ref } from "vue";
 
 import Uppy, { type Meta, type UppyFile } from "@uppy/core";
 import AwsS3, { type AwsBody } from "@uppy/aws-s3";
+import { message } from "ant-design-vue";
 
 import {
   abandonDatasetUploadApi,
@@ -42,6 +43,7 @@ import type {
   UploadTask,
 } from "@/composables/upload/types";
 import { i18n } from "@/locales";
+import { useDatasetStore } from "@/stores/dataset";
 
 type UploadMeta = Meta & {
   datasetId: number;
@@ -230,6 +232,15 @@ async function waitForUploadCompletion(importId: number): Promise<void> {
   }
 }
 
+/** 上传完成后刷新共享数据集集合；失败只提示列表同步异常，不回滚已完成的上传。 */
+async function refreshDatasetList(): Promise<void> {
+  try {
+    await useDatasetStore().refresh();
+  } catch {
+    message.error(i18n.global.t("datasetManagement.error.description"));
+  }
+}
+
 /** 合并完成后启动解析；启动失败保留完整对象，只允许单独重试 start。 */
 async function startImport(importId: number): Promise<void> {
   updateRuntime(importId, {
@@ -265,6 +276,8 @@ async function startImport(importId: number): Promise<void> {
     failureStage: undefined,
     statusOverride: "ready",
   });
+  // 上传完成并成功启动导入后立即同步数据集列表，避免继续展示上传中的旧状态。
+  void refreshDatasetList();
   // 启动成功后重新读取服务端记录，用 COMPLETED 对应的 updatedAt 补全完成时间。
   void refreshRecords().catch(() => undefined);
 }
