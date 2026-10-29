@@ -4,6 +4,7 @@
     :class="{
       'scenario-label-panel--collapsed': collapsed,
       'scenario-label-panel--compact': compact,
+      'scenario-label-panel--without-rail': !railEnabled,
     }"
   >
     <ScenarioPanelLoading v-if="loading" class="slp-loading" loading />
@@ -154,7 +155,7 @@
       </footer>
     </main>
 
-    <aside v-if="!compact" v-show="!loading" class="slp-rail">
+    <aside v-if="!compact && railEnabled" v-show="!loading" class="slp-rail">
       <a-button
         type="text"
         class="slp-rail-button"
@@ -222,6 +223,8 @@ const props = withDefaults(
       disabled?: boolean;
       /** 业务数据加载状态；公共面板统一展示加载反馈并延后就绪通知。 */
       loading?: boolean;
+      /** 是否由公共面板渲染右侧工具栏；默认开启以兼容现有宿主。 */
+      railEnabled?: boolean;
     }
   >(),
   {
@@ -230,6 +233,7 @@ const props = withDefaults(
     qualityEnabled: true,
     controlledView: undefined,
     loading: false,
+    railEnabled: true,
   },
 );
 
@@ -410,6 +414,12 @@ function handleQualityOpen() {
 
 .slp-loading {
   grid-column: 1 / -1;
+}
+
+/* 新宿主可显式接管 rail；旧调用方不传参数时仍使用原双列布局。 */
+.scenario-label-panel--without-rail {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 /* 宿主把整栏收到 48px 时只保留工具栏，作为再次展开的入口。 */

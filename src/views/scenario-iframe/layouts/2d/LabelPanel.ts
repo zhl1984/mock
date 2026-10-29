@@ -1,4 +1,4 @@
-import { defineComponent, h, ref, shallowRef, watch } from "vue";
+import { computed, defineComponent, h, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { message } from "ant-design-vue";
@@ -35,6 +35,8 @@ export const TwoDLabelPanel = defineComponent({
     const globalObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
     const schemasByLabel = shallowRef<Record<number, DynamicFormField[]>>({});
     const loaded = ref(false);
+    /** 新宿主显式接管工具栏；未传参数时保留既有 iframe rail。 */
+    const railEnabled = computed(() => route.query.panelRail !== "host");
     let loadSerial = 0;
 
     /** 读取标签配置和样本级全局属性；普通标注对象仍由宿主快照下发。 */
@@ -84,6 +86,7 @@ export const TwoDLabelPanel = defineComponent({
       h(CommonLabelPanel, {
         ...attrs,
         loading: !loaded.value,
+        railEnabled: railEnabled.value,
         labels: labels.value,
         objects: globalObjects.value,
         schemasByLabel: schemasByLabel.value,

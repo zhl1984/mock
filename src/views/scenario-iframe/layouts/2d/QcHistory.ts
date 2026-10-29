@@ -1,4 +1,5 @@
 import {
+  computed,
   defineComponent,
   h,
   onBeforeUnmount,
@@ -34,6 +35,8 @@ export const TwoDQcHistory = defineComponent({
     const { t } = useI18n();
     const items = shallowRef<QualityHistoryItem[]>([]);
     const initialLoading = shallowRef(true);
+    /** 新宿主显式接管工具栏；未传参数时保留既有 iframe rail。 */
+    const railEnabled = computed(() => route.query.panelRail !== "host");
     const registerMessageHandler = attrs.registerMessageHandler as
       | ScenarioRegisterMessageHandler
       | undefined;
@@ -84,6 +87,7 @@ export const TwoDQcHistory = defineComponent({
       h(CommonQcHistory, {
         ...attrs,
         loading: initialLoading.value,
+        railEnabled: railEnabled.value,
         items: items.value,
         // 2D 审核批注按同一批审核合并成卡片，其他工作台接入时可自行决定。
         groupByReview: true,

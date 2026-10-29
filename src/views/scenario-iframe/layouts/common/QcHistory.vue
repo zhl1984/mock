@@ -1,5 +1,11 @@
 <template>
-  <section class="qc-history-layout" :class="{ 'qch-compact': compact }">
+  <section
+    class="qc-history-layout"
+    :class="{
+      'qch-compact': compact,
+      'qch-without-rail': !railEnabled,
+    }"
+  >
     <ScenarioPanelLoading
       v-if="props.loading"
       class="qch-panel-loading"
@@ -98,7 +104,11 @@
       </template>
     </main>
 
-    <aside v-if="!compact" v-show="!props.loading" class="qch-rail">
+    <aside
+      v-if="!compact && railEnabled"
+      v-show="!props.loading"
+      class="qch-rail"
+    >
       <a-button
         type="text"
         class="qch-rail-button"
@@ -165,6 +175,8 @@ const props = withDefaults(
     compact?: boolean;
     /** 外部适配层的首次业务加载状态，布局和文案由公共面板统一处理。 */
     loading?: boolean;
+    /** 是否由公共面板渲染右侧工具栏；默认开启以兼容现有宿主。 */
+    railEnabled?: boolean;
     locate?: (record: QualitySessionRecord) => Promise<QualityActionResult>;
   }>(),
   {
@@ -176,6 +188,7 @@ const props = withDefaults(
     dataSource: undefined,
     refreshKey: 0,
     loading: false,
+    railEnabled: true,
     locate: undefined,
   },
 );
@@ -408,6 +421,12 @@ function handleSampleComment() {
 
 .qch-panel-loading {
   grid-column: 1 / -1;
+}
+
+/* 新宿主可显式接管 rail；默认值保留原有 iframe 内工具栏。 */
+.qch-without-rail {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 .qch-panel {
