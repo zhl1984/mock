@@ -265,6 +265,9 @@ export default {
     },
     table: {
       empty: "暂无数据",
+      exportExcel: "导出 Excel",
+      exportFileName: "列表导出",
+      exportFailed: "Excel 导出失败，请重试",
       columnManager: {
         title: "字段管理",
         reset: "恢复默认",
