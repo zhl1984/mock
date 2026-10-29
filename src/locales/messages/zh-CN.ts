@@ -2552,7 +2552,6 @@ export default {
     performance: {
       title: "绩效概览",
       subtitle: "个人标注绩效与产出明细统计",
-      export: "导出",
       dateRange: "绩效统计日期",
       tabs: {
         annotation: "标注",
