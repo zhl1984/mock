@@ -649,7 +649,7 @@ build-candidate-management:
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
   rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - when: never
 
@@ -675,7 +675,7 @@ deploy-candidate-dev-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - when: never
   environment:
@@ -703,8 +703,22 @@ deploy-candidate-test-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
       when: on_success
     - when: never
   environment:
     name: test
+
+# DEPLOY_ENV 非法值守卫 [candidate-deploy-20261029] [review2-20261029]：
+# options 下拉仅约束 Run pipeline UI；API/Schedule 传参可注入任意值，candidate 的
+# rules 虽默认拒绝（不会误部署），但失败模式是静默不触发。本 job 让非法值显式失败。
+validate-deploy-env:
+  # 新 push 自动取消仍在跑的旧流水线，避免排队叠跑
+  interruptible: true
+  stage: test
+  tags: [build]
+  rules:
+    - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $DEPLOY_ENV !~ /^(dev|test)$/'
+  script:
+    - 'echo "ERROR: DEPLOY_ENV=$DEPLOY_ENV 非法（合法：dev/test），请走 Run pipeline 页面下拉选择" && exit 1'
+
