@@ -32,6 +32,7 @@ export const SCENARIO_MESSAGE_ENDPOINTS = [
   "property",
   "qc",
   "qc-history",
+  "modal",
 ] as const;
 
 /** 入口缺少必要参数时展示的统一提示文案。 */
