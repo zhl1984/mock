@@ -190,7 +190,7 @@ function handleReviewRecords() {
 
 /**
  * 打开场景工作台并定位到指定样本。
- * 缺少设计器编码或样本时不打开窗口；任务状态原样传给工作台决定模式。
+ * 缺少设计器编码或样本时不打开窗口；任务状态与样本状态共同决定模式。
  */
 function openWorkbench(sample?: TaskDetailSample) {
   const current = detail.value;
@@ -204,6 +204,8 @@ function openWorkbench(sample?: TaskDetailSample) {
     itemId: sample.itemId,
     taskType: current.type,
     status: current.status,
+    // 直接传样本业务状态，待返修由 reworking 决定 mode=re。
+    sampleStatus: sample.status,
   });
 }
 

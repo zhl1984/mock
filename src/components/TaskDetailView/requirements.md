@@ -34,7 +34,7 @@
 - 样本分页与筛选均由服务端执行（`pageNo`/`pageSize`/`keyword`/`status`/`source`）：标签页切换、关键词搜索、翻页都触发重新查询；标签页与搜索变化后回到第一页，翻页保留标签页与关键词条件。
 - 搜索框按回车或清除后触发服务端查询（与 `ProjectTaskView` 搜索一致）。
 - 首次加载整页 spin；翻页与筛选仅对样本列表区域展示 loading，失败保留当前数据并提示错误（优先后端业务消息）。
-- 「进入工作台」使用当前页第一个样本调用 `goToScenarioWorkbench`：`taskId`、`designerCode` 与 `taskType` 取自详情，`itemId` 取该样本的 `itemId`。点击样本卡片时改为使用卡片对应样本的 `itemId`。任务类型与状态直接传详情上的 `annotation`/`review` 和 `pending`/`inProgress`/`completed`。缺少 `designerCode`、样本或 `itemId` 时提示失败且不打开窗口。当前页样本为服务端分页结果，「进入工作台」定位的是当前页首个样本。
+- 「进入工作台」使用当前页第一个样本调用 `goToScenarioWorkbench`：`taskId`、`designerCode` 与 `taskType` 取自详情，`itemId` 取该样本的 `itemId`，`sampleStatus` 直接传该样本业务状态（`unsubmitted`/`submitted`/`reworking`/`unreviewed`/`reworkReview`/`reviewed`）。点击样本卡片时改为使用卡片对应样本的 `itemId` 与 `sampleStatus`。任务类型与状态直接传详情上的 `annotation`/`review` 和 `pending`/`inProgress`/`completed`。样本状态为 `reworking` 时工作台 `mode` 为 `re`。缺少 `designerCode`、样本或 `itemId` 时提示失败且不打开窗口。当前页样本为服务端分页结果，「进入工作台」定位的是当前页首个样本。
 - 「审核记录」点击跳转审核记录页（列表已接真实接口 `GET /task/{taskId}/review-records`）：按当前入口推导目标路由（任务管理入口 `task-management-review-records`，项目管理入口 `project-task-review-records`），并以 `type` query 携带任务类型供记录页面包屑展示；详见 `src/components/TaskReviewRecords/requirements.md`。
 - 「审核驳回」「审核通过」已接真实接口（`POST /task/{taskId}/reject`、`POST /task/{taskId}/approve`）：点击后对应按钮 loading，另一按钮同步禁用防止重复提交；成功提示「任务审核驳回成功/任务审核通过成功」并返回来源项目任务列表（返回逻辑与「提交」一致）；失败提示后端业务消息（无业务消息时提示「任务审核驳回失败/任务审核通过失败」）并停留当前详情页，保留浏览状态便于重试。标注任务不展示这两个按钮，「进入工作台」「提交」同理不在审核任务展示。
 - 「提交」已接真实接口：点击后按钮 loading 并阻止重复提交；已完成（`completed`）任务置灰不可提交。成功提示「任务提交成功」并返回来源项目任务列表（按当前入口推导：任务管理详情返回 `task-management-project-task`，项目管理详情返回 `project-task-v2`，直达地址同样正确返回）；失败提示后端业务消息（无业务消息时提示「任务提交失败」）并停留当前详情页，保留浏览状态便于重试。
