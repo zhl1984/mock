@@ -140,10 +140,17 @@ export interface ScenarioIframeAnnotationObject {
   createdAt: string;
   updatedAt: string;
 }
+export interface ScenarioIframeGlobalLabelAttribute {
+  /** 已保存结果的主键；首次保存时可省略。 */
+  id?: number | null;
+  name: string;
+  labelId: number;
+  labelAttributes: ScenarioIframeJson;
+}
 export interface ScenarioIframeAnnotationsResult {
   itemId: number;
   annotationResultId: number;
-  globalLabelAttributes: ScenarioIframeJson;
+  globalLabelAttributes: ScenarioIframeGlobalLabelAttribute[] | null;
   list: { frameId: number; objects: ScenarioIframeAnnotationObject[] }[];
 }
 /** 新增必须提供请求内唯一 frontId，更新必须提供已有人工对象 id。 */
@@ -182,6 +189,8 @@ export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
 export interface ScenarioIframeSaveAnnotationsInput {
   /** 仅覆盖提交的帧；objects 为空会清空该帧人工结果，模型原对象不变。 */
   frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
+  /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
+  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
 }
 export type ScenarioIframeIssueLevel = "MUST_FIX" | "SUGGESTION";
 export interface ScenarioIframeQualityIssue {

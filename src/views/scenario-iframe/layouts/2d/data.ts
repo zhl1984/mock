@@ -4,6 +4,7 @@ import type {
 } from "@/dynamic-form/types";
 import type {
   ScenarioIframeJson,
+  ScenarioIframeGlobalLabelAttribute,
   ScenarioIframeLabelAttribute,
   ScenarioIframeLabelConfig,
   ScenarioIframeQualityRecord,
@@ -134,19 +135,28 @@ export function toLabelSchemas(
 /** 将全局标签配置转换为底部固定条目，不伪造画布标注关联或历史属性值。 */
 export function toGlobalLabelPanelObjects(
   config: ScenarioIframeLabelConfig,
+  savedAttributes: ScenarioIframeGlobalLabelAttribute[] = [],
 ): ScenarioLabelPanelObject[] {
   const globalLabels = Array.isArray(config.globalLabels)
     ? config.globalLabels
     : [];
-  return globalLabels.map((label) => ({
-    id: `global-${label.labelId}`,
-    label: label.labelName,
-    annotations: [],
-    form: {},
-    labelKey: TWO_D_GLOBAL_LABEL_GROUP_ID,
-    schema: toDynamicFormSchema(label.attributes),
-    visible: true,
-  }));
+  const attributesByLabelId = new Map(
+    savedAttributes.map((item) => [item.labelId, item]),
+  );
+  return globalLabels.map((label) => {
+    const saved = attributesByLabelId.get(label.labelId);
+    return {
+      id: `global-${label.labelId}`,
+      ...(saved?.id != null ? { backendId: saved.id } : {}),
+      businessLabelId: label.labelId,
+      label: label.labelName,
+      annotations: [],
+      form: toJsonObject(saved?.labelAttributes) ?? {},
+      labelKey: TWO_D_GLOBAL_LABEL_GROUP_ID,
+      schema: toDynamicFormSchema(label.attributes),
+      visible: true,
+    };
+  });
 }
 
 /**
