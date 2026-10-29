@@ -63,6 +63,14 @@ export class ScenarioMessageClient {
       container?: HTMLElement;
     },
   ): HTMLIFrameElement;
+  /** 创建覆盖宿主视口并登记为 modal 平台的 iframe。 */
+  createModalIframe(
+    src: string,
+    options?: {
+      title?: string;
+      className?: string;
+    },
+  ): HTMLIFrameElement;
   /** 移除平台窗口并取消对应等待任务。 */
   removeIframe(element: HTMLIFrameElement): void;
   /** 仅汇总接受握手的平台数据，无响应者正常跳过。 */

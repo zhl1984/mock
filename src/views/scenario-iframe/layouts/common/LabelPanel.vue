@@ -156,7 +156,9 @@
     <aside v-if="!compact" class="slp-rail">
       <a-button
         type="text"
-        class="slp-rail-button slp-rail-button--active"
+        class="slp-rail-button"
+        :class="{ 'slp-rail-button--active': !collapsed }"
+        :aria-pressed="!collapsed"
         :title="
           collapsed
             ? $t('scenarioIframeLayout.expandPanel')
@@ -236,9 +238,7 @@ const legacy = props.controlledView
 const labelId = computed(
   () => props.controlledView?.labelId ?? legacy?.labelId.value ?? null,
 );
-const labelExpandToken = computed(
-  () => legacy?.labelExpandToken.value ?? 0,
-);
+const labelExpandToken = computed(() => legacy?.labelExpandToken.value ?? 0);
 const objectId = computed(
   () => props.controlledView?.objectId ?? legacy?.objectId.value ?? null,
 );
@@ -371,6 +371,8 @@ function handleAnnotationObjectsOpen() {
 
 /** 请求宿主打开质检批注 iframe。 */
 function handleQualityOpen() {
+  // 收起工具栏仍保留入口，必须先恢复宿主宽度才能显示质检面板。
+  if (collapsed.value) handleExpand();
   emit("quality-open");
 }
 </script>

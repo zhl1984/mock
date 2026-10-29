@@ -7,6 +7,23 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it.each(["MUST_FIX", "SUGGESTION"] as const)(
+    "审核驳回透传后端意见类型 %s 和质检任务身份",
+    async (feedbackType) => {
+      httpMock.post.mockResolvedValue({ data: { code: "0" } });
+      const input = {
+        reviewResult: "REJECTED" as const,
+        reason: "请调整位置",
+        feedbackType,
+      };
+      await scenarioIframeApi.reviewScenarioIframeSampleApi(535, 8375, input);
+      expect(httpMock.post).toHaveBeenCalledWith(
+        "/quality-tasks/535/items/8375/review",
+        input,
+      );
+    },
+  );
+
   it("HTTP fulfilled 仍按业务码拒绝错误，并优先采用内层消息", async () => {
     httpMock.get.mockResolvedValue({
       message: "外层",

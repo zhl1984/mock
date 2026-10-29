@@ -5,10 +5,11 @@ import {
   onBeforeUnmount,
   onMounted,
   shallowRef,
+  Suspense,
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
-import { message } from "ant-design-vue";
+import { message, Spin } from "ant-design-vue";
 
 import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 
@@ -38,14 +39,28 @@ export const TwoDQcHistory = defineComponent({
     const route = useRoute();
     const { t } = useI18n();
     const items = shallowRef<QualityHistoryItem[]>([]);
+    const initialLoading = shallowRef(true);
     const registerMessageHandler = attrs.registerMessageHandler as
       | ScenarioRegisterMessageHandler
       | undefined;
 
+    /** 首次请求及动态分包加载期间使用稳定占位，避免 iframe 出现空白内容。 */
+    function renderLoading() {
+      return h("div", { class: "h-full flex-center" }, [
+        h("div", { class: "flex-column items-center gap-12" }, [
+          h(Spin, { size: "large" }),
+          h("span", { class: "font-sm" }, t("components.loading.tip")),
+        ]),
+      ]);
+    }
+
     /** 读取首批质检记录；页面当前无分页控件，因此一次请求最多 100 条。 */
     async function loadData() {
       const taskId = getRouteId(route.params.taskId);
-      if (!taskId) return;
+      if (!taskId) {
+        initialLoading.value = false;
+        return;
+      }
       try {
         const result = await scenarioIframeApi.getQualityRecords(taskId, {
           pageNo: 1,
@@ -59,6 +74,8 @@ export const TwoDQcHistory = defineComponent({
             ? error.message
             : t("scenarioIframeLayout.loadFailed"),
         );
+      } finally {
+        initialLoading.value = false;
       }
     }
 
@@ -79,16 +96,23 @@ export const TwoDQcHistory = defineComponent({
 
     onMounted(() => void loadData());
     onBeforeUnmount(() => unregisterRefresh?.());
-    return () =>
-      h(CommonQcHistory, {
-        ...attrs,
-        items: items.value,
-        // 2D 审核批注按同一批审核合并成卡片，其他工作台接入时可自行决定。
-        groupByReview: true,
-        titleKey: "scenarioIframeLayout.reviewComments",
-        // 2D 质检历史标题栏提供样本批注入口，点击后通知宿主打开弹窗。
-        showSampleComment: true,
-        onRefresh: handleRefresh,
+    return () => {
+      // 首屏数据尚未结束时保持明确反馈；后续刷新保留已有内容避免闪烁。
+      if (initialLoading.value) return renderLoading();
+      return h(Suspense, null, {
+        default: () =>
+          h(CommonQcHistory, {
+            ...attrs,
+            items: items.value,
+            // 2D 审核批注按同一批审核合并成卡片，其他工作台接入时可自行决定。
+            groupByReview: true,
+            titleKey: "scenarioIframeLayout.reviewComments",
+            // 2D 质检历史标题栏提供样本批注入口，点击后通知宿主打开弹窗。
+            showSampleComment: true,
+            onRefresh: handleRefresh,
+          }),
+        fallback: renderLoading,
       });
+    };
   },
 });
