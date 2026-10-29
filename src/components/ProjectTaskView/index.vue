@@ -37,9 +37,8 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-// 统计加载与失败状态；列表加载独立进行，互不阻断。
+// 统计加载状态；列表加载独立进行，互不阻断。
 const statisticsLoading = ref(false);
-const statisticsFailed = ref(false);
 const fetchedStatistics = shallowRef<TaskStatistics>();
 let statisticsRequestSeq = 0;
 
@@ -54,24 +53,21 @@ async function loadStatistics(): Promise<void> {
   if (!props.projectCode) return;
   const requestSeq = ++statisticsRequestSeq;
   statisticsLoading.value = true;
-  statisticsFailed.value = false;
   try {
     const result = await getTaskStatisticsApi(props.projectCode);
     if (requestSeq === statisticsRequestSeq) fetchedStatistics.value = result;
-  } catch {
-    // 失败时清空旧数据进入失败态，由展示区提供重试入口。
+  } catch (error) {
+    // 失败仅弹出错误提示，保留上次成功数据（首次展示 0 值兜底），不用占位组件填充统计区。
     if (requestSeq === statisticsRequestSeq) {
-      fetchedStatistics.value = undefined;
-      statisticsFailed.value = true;
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("taskManagement.projectTask.feedback.statisticsFailed"),
+      );
     }
   } finally {
     if (requestSeq === statisticsRequestSeq) statisticsLoading.value = false;
   }
-}
-
-/** 统计加载失败后的重试入口。 */
-function handleStatisticsRetry(): void {
-  void loadStatistics();
 }
 
 // 任务列表（真实接口 /task）的服务端分页、搜索与筛选状态。
@@ -448,22 +444,10 @@ onMounted(() => {
       :description="t('taskManagement.projectTask.emptyProject')"
     />
     <template v-else>
-      <!-- 统计区：加载与失败态仅覆盖统计面板；失败提供重试。 -->
+      <!-- 统计区：加载中仅覆盖统计面板；失败时弹出错误提示并保留现有数据。 -->
       <div v-if="statisticsLoading" class="ptv-state">
         <a-spin />
       </div>
-      <a-result
-        v-else-if="statisticsFailed"
-        class="ptv-state"
-        status="warning"
-        :title="t('taskManagement.projectTask.feedback.statisticsFailed')"
-      >
-        <template #extra>
-          <a-button @click="handleStatisticsRetry">{{
-            t("projectManagement.modal.retry")
-          }}</a-button>
-        </template>
-      </a-result>
       <section v-else class="ptv-overview">
         <article class="ptv-panel">
           <h2 class="font-md">
