@@ -744,7 +744,7 @@ validate-deploy-env:
       if ! printf '%s' "$DEPLOY_ENV" | grep -qE '^(none|dev|test)$'; then
         echo "ERROR: DEPLOY_ENV=$DEPLOY_ENV 非法（合法：none/dev/test），请走 Run pipeline 页面下拉选择"; err=1
       fi
-      if [ -z "$err" ] && [ "$CI_PIPELINE_SOURCE" != "web" ]; then
+      if [ "$CI_PIPELINE_SOURCE" != "web" ]; then
         echo "ERROR: 候选部署仅支持 Run pipeline（web）触发，当前触发源 $CI_PIPELINE_SOURCE"; err=1
       fi
       exit 1
