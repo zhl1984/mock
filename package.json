@@ -12,7 +12,7 @@
     "dev:vite": "vite",
     "start-preview": "node scripts/start-preview.mjs",
     "build": "yarn build:app && yarn build:verify",
-    "build:app": "vite build",
+    "build:app": "node scripts/build-vla-workbench.mjs && vite build",
     "build:verify": "node scripts/verify-build.mjs",
     "check": "yarn format:check && yarn lint && yarn type-check",
     "preview": "vite preview",

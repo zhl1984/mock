@@ -85,14 +85,14 @@ function createDefaultLevel(
   };
 }
 
-/** 创建新建页工作流节点，复用既有层级模型承载纯前端交互状态。 */
+/** 创建二级页工作流节点，首个及追加节点统一默认原人复审。 */
 function createWorkflowNode(name: string): QualityPlanLevel {
   const node = createDefaultLevel(name);
 
   return {
     ...node,
     scope: "sample",
-    assignmentMode: "automatic",
+    assignmentMode: "original",
   };
 }
 
@@ -369,12 +369,19 @@ async function handleSubmit() {
                   no-style
                   :name="['levels', index, 'assignmentMode']"
                 >
-                  <a-radio-group v-model:value="level.assignmentMode">
-                    <a-radio value="automatic">
-                      {{ $t("qualityPlan.workflow.randomReview") }}
-                    </a-radio>
+                  <a-radio-group
+                    v-model:value="level.assignmentMode"
+                    :disabled="isReadonly"
+                  >
                     <a-radio value="original">
                       {{ $t("qualityPlan.workflow.originalReview") }}
+                    </a-radio>
+                    <!-- TODO（后端确认）：专家复审的分配字典及执行语义，当前为前端设计选项。 -->
+                    <a-radio value="expert">
+                      {{ $t("qualityPlan.workflow.expertReview") }}
+                    </a-radio>
+                    <a-radio value="automatic">
+                      {{ $t("qualityPlan.workflow.randomReview") }}
                     </a-radio>
                   </a-radio-group>
                 </a-form-item>
@@ -625,7 +632,7 @@ async function handleSubmit() {
 }
 
 .quality-plan-form.app-form-page-form {
-  width: min(816px, 100%);
+  width: min(800px, 100%);
 }
 
 .quality-plan-form
@@ -639,11 +646,12 @@ async function handleSubmit() {
 }
 
 .quality-plan-workflow {
-  width: min(816px, 100%);
-  max-width: 816px;
+  box-sizing: border-box;
+  width: min(800px, 100%);
+  max-width: 800px;
   border: 1px solid var(--dm-border);
   border-radius: 6px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .quality-plan-workflow-header,
@@ -651,9 +659,11 @@ async function handleSubmit() {
   box-sizing: border-box;
   display: grid;
   grid-template-columns:
-    minmax(180px, 1.5fr) minmax(140px, 0.9fr) 192px
+    minmax(180px, 1.5fr) minmax(140px, 0.9fr) 296px
     32px;
   column-gap: 32px;
+  /* 三项流转保持一行；空间不足由列表内部滚动承载。 */
+  min-width: 798px;
   padding: 0 16px;
 }
 
@@ -724,15 +734,6 @@ async function handleSubmit() {
 }
 
 @media (width <= 48rem) {
-  .quality-plan-workflow {
-    overflow-x: auto;
-  }
-
-  .quality-plan-workflow-header,
-  .quality-plan-workflow-row {
-    min-width: 760px;
-  }
-
   .quality-plan-level-heading {
     align-items: stretch;
     flex-direction: column;

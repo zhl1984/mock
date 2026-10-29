@@ -71,7 +71,8 @@ export interface ProjectDetailDisplay extends ProjectDetail {
   projectType?: string;
   startDate?: string;
   datasetName?: string;
-  labelTemplate?: { name: string; modelMatch: "yes" | "no" };
+  /** ID用于稳定绑定；历史名称快照仅作显示及一次性迁移。 */
+  labelTemplate?: { id?: string; name: string; modelMatch: "yes" | "no" };
   qualityPlan?: { name: string; levelCount: number };
   memberNames?: Record<number, string>;
   preAnnotationEnabled?: boolean;

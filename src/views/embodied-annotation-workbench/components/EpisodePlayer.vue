@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
 import {
-  BorderOutlined,
+  ControlOutlined,
+  ClockCircleOutlined,
+  EditOutlined,
+  EyeOutlined,
+  EyeInvisibleOutlined,
+  FullscreenOutlined,
+  FullscreenExitOutlined,
   PauseOutlined,
   PlayCircleFilled,
   StepBackwardOutlined,
   StepForwardOutlined,
-  SyncOutlined,
 } from "@ant-design/icons-vue";
 import type {
   ActionSegment,
@@ -23,6 +29,7 @@ import {
 
 const props = defineProps<{
   episodeId: string;
+  videoUrl?: string;
   durationMs: number;
   fps: number;
   currentMs: number;
@@ -43,13 +50,21 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const key = "embodiedWorkbench.nextUi.player.";
-const source = `${import.meta.env.BASE_URL}media/embodied-annotation/ego-retail-item-grasping.mp4`;
+const source = computed(() => {
+  const url =
+    props.videoUrl ?? "media/embodied-annotation/ego-retail-item-grasping.mp4";
+  return url.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(url)
+    ? url
+    : `${import.meta.env.BASE_URL}${url}`;
+});
 const visual = ref<HTMLElement | null>(null);
 const video = ref<HTMLVideoElement | null>(null);
 const playing = ref(false);
 const speed = ref(1);
 const loop = ref(false);
 const showObjects = ref(true);
+const showProgress = ref(false);
+const fullscreen = ref(false);
 const mediaFailed = ref(false);
 const resolution = ref({ width: 0, height: 0 });
 const imageRect = ref({ left: 0, top: 0, width: 0, height: 0 });
@@ -69,7 +84,6 @@ const speeds = computed(() =>
 const playLabel = computed(() =>
   t(`${key}${playing.value ? "pause" : "play"}`),
 );
-const selectType = computed(() => (props.drawing ? "text" : "primary"));
 const drawType = computed(() => (props.drawing ? "primary" : "text"));
 const layerClass = computed(() => [
   "ep-layer",
@@ -82,15 +96,57 @@ const imageStyle = computed(() => ({
   height: `${imageRect.value.height}px`,
 }));
 const draftStyle = computed(() => (draft.value ? boxStyle(draft.value) : {}));
+// 相机信息与播放读数共用末帧索引，避免总数和从0编号的末帧混用。
+const lastFrame = computed(() => lastFrameIndex(props.durationMs, props.fps));
 const frameCaption = computed(() =>
   t(`${key}frames`, {
     current: frameIndex(props.currentMs, props.durationMs, props.fps),
-    last: lastFrameIndex(props.durationMs, props.fps),
+    last: lastFrame.value,
   }),
 );
 const resolutionCaption = computed(() =>
-  resolution.value.width ? t(`${key}resolution`, resolution.value) : "",
+  resolution.value.width
+    ? t(`${key}resolution`, {
+        ...resolution.value,
+        last: lastFrame.value,
+      })
+    : "",
 );
+const fullscreenLabel = computed(() =>
+  t(`${key}${fullscreen.value ? "exitFullscreen" : "fullscreen"}`),
+);
+const annotationIcon = computed(() =>
+  showObjects.value ? EyeOutlined : EyeInvisibleOutlined,
+);
+const fullscreenIcon = computed(() =>
+  fullscreen.value ? FullscreenExitOutlined : FullscreenOutlined,
+);
+
+/** 播放进度条显隐仅改变播放器界面，当前播放位置保持。 */
+function handleToggleProgress(): void {
+  showProgress.value = !showProgress.value;
+}
+/** 对象显隐只控制叠加层，不修改身份、关键帧或已存答案。 */
+function handleToggleObjects(): void {
+  showObjects.value = !showObjects.value;
+}
+/** 与浏览器原生退出全屏同步按钮状态，并重新测量绘框坐标。 */
+function handleFullscreenChange(): void {
+  fullscreen.value = document.fullscreenElement === visual.value;
+  measureImage();
+}
+/** 全屏限定当前视频窗口，失败给出提示且不改变标注草稿。 */
+async function handleFullscreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement === visual.value)
+      await document.exitFullscreen();
+    else if (visual.value?.requestFullscreen)
+      await visual.value.requestFullscreen();
+    else message.error(t(`${key}fullscreenFailed`));
+  } catch {
+    message.error(t(`${key}fullscreenFailed`));
+  }
+}
 // 每个对象仅取当前帧的最后一个显式记录，兼容旧数据的重复帧而不伪造跟踪。
 const boxes = computed(() => {
   const current = frameIndex(props.currentMs, props.durationMs, props.fps);
@@ -337,7 +393,14 @@ function imagePoint(event: PointerEvent, clamp: boolean) {
  * 起笔后捕获指针，用户移出画面再松手也能结束完整手势。
  */
 function handleDrawStart(event: PointerEvent) {
-  if (!props.drawing || props.locked || event.button !== 0) return;
+  if (
+    !props.drawing ||
+    props.locked ||
+    event.button !== 0 ||
+    !video.value ||
+    video.value.readyState < 1
+  )
+    return;
   measureImage();
   origin = imagePoint(event, false);
   if (!origin) return;
@@ -370,7 +433,8 @@ function handleDrawMove(event: PointerEvent) {
 function handleDrawEnd(event: PointerEvent) {
   if (!origin) return;
   handleDrawMove(event);
-  const box = draft.value;
+  // 预览ref内是响应式对象，对外仅发送普通坐标，避免草稿克隆/文件保存失败。
+  const box = draft.value ? { ...draft.value } : null;
   if (
     !props.locked &&
     props.drawing &&
@@ -435,9 +499,15 @@ watch(
     if (props.drawing) pausePlayback();
   },
 );
+// 换源后不能使用上一份视频的尺寸画框，等待新素材元数据到达。
+watch(source, () => {
+  resolution.value = { width: 0, height: 0 };
+  imageRect.value = { left: 0, top: 0, width: 0, height: 0 };
+  mediaFailed.value = false;
+});
 // 相同素材可用于不同样本，但播放会话与未完成手势不可跨样本复用。
 watch(
-  () => props.episodeId,
+  () => [props.episodeId, source.value],
   () => {
     pausePlayback();
     lastPlaybackMs = undefined;
@@ -447,6 +517,7 @@ watch(
 onMounted(() => {
   window.addEventListener("keydown", handleKeyboard);
   window.addEventListener("resize", measureImage);
+  document.addEventListener("fullscreenchange", handleFullscreenChange);
   if (typeof ResizeObserver !== "undefined" && visual.value) {
     observer = new ResizeObserver(measureImage);
     observer.observe(visual.value);
@@ -457,21 +528,42 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   window.removeEventListener("keydown", handleKeyboard);
   window.removeEventListener("resize", measureImage);
+  document.removeEventListener("fullscreenchange", handleFullscreenChange);
 });
 </script>
 
 <template>
   <section class="episode-player flex-column">
-    <div class="ep-heading flex-between gap-8 pd-x-12 font-xs">
-      <div class="items-center gap-8">
-        <i class="ep-live" /><strong>{{ t(`${key}heading`) }}</strong
-        ><span class="ep-muted">{{ resolutionCaption }}</span>
-      </div>
-      <a-checkbox v-model:checked="showObjects">{{
-        t(`${key}annotations`)
-      }}</a-checkbox>
-    </div>
     <div ref="visual" class="ep-visual">
+      <div class="ep-heading items-center gap-12 font-xs">
+        <strong>{{ t(`${key}heading`) }}</strong
+        ><span>{{ resolutionCaption }}</span>
+      </div>
+      <div class="ep-quick-actions items-center gap-8 font-lg">
+        <a-tooltip :title="t(`${key}annotations`)">
+          <a-button
+            type="text"
+            :aria-label="t(`${key}annotations`)"
+            :aria-pressed="showObjects"
+            @click="handleToggleObjects"
+          >
+            <template #icon><component :is="annotationIcon" /></template>
+          </a-button>
+        </a-tooltip>
+        <a-tooltip
+          :title="t(`${key}${action ? 'draw' : 'drawRequiresAction'}`)"
+        >
+          <a-button
+            :type="drawType"
+            :disabled="locked || !action || mediaFailed"
+            :aria-label="t(`${key}draw`)"
+            :aria-pressed="drawing"
+            @click="handleAddObject"
+          >
+            <template #icon><EditOutlined /></template>
+          </a-button>
+        </a-tooltip>
+      </div>
       <video
         ref="video"
         :src="source"
@@ -513,30 +605,6 @@ onBeforeUnmount(() => {
         <div v-if="draft" class="ep-draft" :style="draftStyle" />
       </div>
       <div
-        class="ep-tools flex-column gap-4 pd-4"
-        :aria-label="t(`${key}tools`)"
-      >
-        <a-button
-          :type="selectType"
-          :aria-label="t(`${key}select`)"
-          :aria-pressed="!drawing"
-          @click="handleCancelDraw"
-          ><template #icon
-            ><svg class="ep-cursor-icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M4 2.5 15 10l-5.1 1.1-1.8 5.4L4 2.5Z" />
-              <path d="m10 11 3.3 5" /></svg></template
-        ></a-button>
-        <a-button
-          :type="drawType"
-          :disabled="locked"
-          :aria-label="t(`${key}draw`)"
-          :aria-pressed="drawing"
-          @click="handleAddObject"
-          ><template #icon><BorderOutlined /></template
-        ></a-button>
-      </div>
-      <span class="ep-source font-xs">{{ t(`${key}source`) }}</span>
-      <div
         v-if="drawing && !locked"
         class="ep-instruction items-center gap-8 pd-8 font-xs"
       >
@@ -551,58 +619,86 @@ onBeforeUnmount(() => {
       <div v-if="mediaFailed" class="ep-error pd-16" role="alert">
         {{ t(`${key}mediaFailed`) }}
       </div>
-    </div>
-    <div class="ep-controls items-center gap-8 pd-x-12 pd-y-8">
-      <a-button
-        type="text"
-        :aria-label="t(`${key}previousFrame`)"
-        @click="handleFrame(-1)"
-        ><template #icon><StepBackwardOutlined /></template
-      ></a-button>
-      <a-button
-        type="primary"
-        shape="circle"
-        :disabled="drawing || mediaFailed"
-        :aria-label="playLabel"
-        @click="handlePlay"
-        ><template #icon
-          ><PauseOutlined v-if="playing" /><PlayCircleFilled v-else /></template
-      ></a-button>
-      <a-button
-        type="text"
-        :aria-label="t(`${key}nextFrame`)"
-        @click="handleFrame(1)"
-        ><template #icon><StepForwardOutlined /></template
-      ></a-button>
-      <span class="ep-time font-xs"
-        >{{ formatTime(currentMs)
-        }}<span class="ep-muted"> / {{ formatTime(durationMs) }}</span></span
-      >
-      <a-slider
-        class="ep-progress flex-1"
-        :min="0"
-        :max="durationMs"
-        :step="0.001"
-        :value="currentMs"
-        :tooltip-open="false"
-        :aria-label="t(`${key}position`)"
-        @change="handleScrub"
-      />
-      <a-button
-        :type="loop ? 'primary' : 'text'"
-        :aria-label="t(`${key}loop`)"
-        :aria-pressed="loop"
-        @click="handleLoop"
-        ><template #icon><SyncOutlined /></template
-      ></a-button>
-      <a-select
-        :value="speed"
-        :options="speeds"
-        class="ep-speed"
-        :aria-label="t(`${key}speed`)"
-        @change="handleSpeed"
-      />
-      <span class="ep-frames font-xs">{{ frameCaption }}</span>
+      <div class="ep-controls pd-x-12 pd-y-8 font-lg">
+        <a-slider
+          v-if="showProgress"
+          class="ep-progress"
+          :min="0"
+          :max="durationMs"
+          :step="0.001"
+          :value="currentMs"
+          :tooltip-open="false"
+          :aria-label="t(`${key}position`)"
+          @change="handleScrub"
+        />
+        <div class="ep-control-row">
+          <span class="ep-time font-xs"
+            >{{ formatTime(currentMs) }} · {{ frameCaption }}</span
+          >
+          <div class="ep-transport items-center gap-4">
+            <a-button
+              type="text"
+              :aria-label="t(`${key}previousFrame`)"
+              @click="handleFrame(-1)"
+              ><template #icon><StepBackwardOutlined /></template
+            ></a-button>
+            <a-button
+              type="text"
+              shape="circle"
+              :disabled="drawing || mediaFailed"
+              :aria-label="playLabel"
+              @click="handlePlay"
+              ><template #icon
+                ><PauseOutlined v-if="playing" /><PlayCircleFilled
+                  v-else /></template
+            ></a-button>
+            <a-button
+              type="text"
+              :aria-label="t(`${key}nextFrame`)"
+              @click="handleFrame(1)"
+              ><template #icon><StepForwardOutlined /></template
+            ></a-button>
+          </div>
+          <div class="ep-options items-center gap-8">
+            <a-tooltip :title="t(`${key}progress`)">
+              <a-button
+                type="text"
+                :aria-label="t(`${key}progress`)"
+                :aria-pressed="showProgress"
+                @click="handleToggleProgress"
+              >
+                <template #icon><ControlOutlined /></template>
+              </a-button>
+            </a-tooltip>
+            <a-tooltip :title="t(`${key}loop`)">
+              <a-button
+                type="text"
+                :aria-label="t(`${key}loop`)"
+                :aria-pressed="loop"
+                @click="handleLoop"
+              >
+                <template #icon><ClockCircleOutlined /></template>
+              </a-button>
+            </a-tooltip>
+            <a-select
+              :value="speed"
+              :options="speeds"
+              class="ep-speed"
+              :aria-label="t(`${key}speed`)"
+              @change="handleSpeed"
+            />
+            <a-tooltip :title="fullscreenLabel">
+              <a-button
+                type="text"
+                :aria-label="fullscreenLabel"
+                @click="handleFullscreen"
+              >
+                <template #icon><component :is="fullscreenIcon" /></template>
+              </a-button>
+            </a-tooltip>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -619,17 +715,24 @@ onBeforeUnmount(() => {
   background: var(--dm-bg-container);
 }
 .ep-heading {
-  flex: 0 0 40px;
-  color: var(--dm-text);
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 100px;
+  z-index: 5;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 65%);
+  pointer-events: none;
 }
-.ep-live {
-  width: 7px;
-  height: 7px;
-  background: var(--dm-success);
-  border-radius: 50%;
+.ep-heading strong {
+  font-weight: 500;
 }
-.ep-muted {
-  color: var(--dm-text-3);
+.ep-quick-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
 }
 /* 三个图像层共用同一绝对坐标系，避免容器比例变化带来框偏移。 */
 .ep-visual {
@@ -637,6 +740,7 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   width: 100%;
   aspect-ratio: 16 / 9;
+  container-type: inline-size;
   min-height: 0;
   overflow: hidden;
   background: var(--dm-video-bg, #080b10);
@@ -687,61 +791,13 @@ onBeforeUnmount(() => {
 .ep-draft {
   position: absolute;
   border: 2px dashed var(--dm-primary);
-  background: var(--dm-primary-bg);
+  background: transparent;
   pointer-events: none;
 }
 /* 画面工具保持固定位置，不参与图像归一化或标注命中计算。 */
-.ep-tools {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 7px;
-  background: #111c27;
-}
-.ep-tools :deep(.ant-btn) {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #bac7d8;
-  box-shadow: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.ep-tools :deep(.ant-btn:hover:not(:disabled)) {
-  background: rgb(255 255 255 / 10%);
-  color: #fff;
-}
-.ep-tools :deep(.ant-btn[aria-pressed="true"]) {
-  background: #1677ff;
-  color: #fff;
-}
-.ep-tools :deep(.ant-btn:disabled) {
-  color: rgb(186 199 216 / 35%);
-}
-.ep-cursor-icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.ep-source {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  color: var(--dm-text-bg);
-  text-shadow: 0 1px 3px var(--dm-video-bg, #080b10);
-  pointer-events: none;
-}
 .ep-instruction {
   position: absolute;
-  bottom: 12px;
+  bottom: 92px;
   left: 50%;
   transform: translateX(-50%);
   border-radius: 6px;
@@ -758,31 +814,111 @@ onBeforeUnmount(() => {
   color: var(--dm-error);
   text-align: center;
 }
-/* 时间读数不换行，进度条承担剩余空间，窄窗允许工具条换行。 */
+/* 悬浮层只接收自身操作，视频与绘框仍共享完整16:9区域。 */
 .ep-controls {
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  color: var(--dm-text);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 65%);
 }
-.ep-time,
-.ep-frames {
+.ep-control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.ep-time {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.ep-options {
+  justify-content: flex-end;
+  min-width: max-content;
+}
+.ep-controls :deep(.ant-btn),
+.ep-quick-actions :deep(.ant-btn) {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ep-controls :deep(.anticon),
+.ep-quick-actions :deep(.anticon) {
+  font-size: inherit;
+}
+.ep-controls :deep(.ant-btn:hover:not(:disabled)),
+.ep-controls :deep(.ant-btn:focus-visible:not(:disabled)),
+.ep-quick-actions :deep(.ant-btn:hover:not(:disabled)),
+.ep-quick-actions :deep(.ant-btn:focus-visible:not(:disabled)) {
+  background: rgb(255 255 255 / 18%);
+}
+.ep-controls :deep(.ant-btn:disabled),
+.ep-quick-actions :deep(.ant-btn:disabled) {
+  color: rgb(255 255 255 / 40%);
+}
 .ep-progress {
-  min-width: 70px;
-  margin-inline: 4px;
+  margin: 0 3px 4px;
+}
+.ep-progress :deep(.ant-slider-rail) {
+  background: rgb(255 255 255 / 30%);
+}
+.ep-progress :deep(.ant-slider-track) {
+  background: #fff;
+}
+.ep-progress :deep(.ant-slider-handle::after) {
+  box-shadow: 0 0 0 2px #fff;
 }
 .ep-speed {
-  width: 76px;
+  min-width: 84px;
+  width: 84px;
+  flex: 0 0 84px;
+}
+.ep-speed :deep(.ant-select-selector) {
+  background: transparent;
+  color: #fff;
+  border-color: transparent;
+  box-shadow: none;
+}
+.ep-speed :deep(.ant-select-arrow) {
+  color: #fff;
+}
+/* 窄视频把居中播放键单独成行，时间、倍速和辅助按钮不互相遮挡。 */
+@container (max-width: 620px) {
+  .ep-control-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ep-transport {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .ep-options {
+    gap: 4px;
+  }
+}
+.ep-visual:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
 }
 @media (max-width: 1100px) {
   .ep-controls {
-    gap: 4px;
     padding-inline: 8px;
   }
-  .ep-frames {
-    margin-left: auto;
+  .ep-control-row {
+    gap: 4px;
   }
 }
 </style>

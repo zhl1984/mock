@@ -10,7 +10,11 @@ import {
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { QualityPlan, QualityPlanListItem } from "@/api/quality-plan";
+import type {
+  QualityPlan,
+  QualityPlanInput,
+  QualityPlanListItem,
+} from "@/api/quality-plan";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import zhCN from "@/locales/messages/zh-CN";
 
@@ -47,6 +51,7 @@ vi.mock("ant-design-vue", () => ({
 vi.mock("ant-design-vue/es", async () => {
   const { computed, defineComponent, h, inject, provide } = await import("vue");
   const radioGroupKey = Symbol("radio-group");
+  const radioDisabledKey = Symbol("radio-disabled");
   const passthrough = (name: string) =>
     defineComponent({
       name,
@@ -109,12 +114,16 @@ vi.mock("ant-design-vue/es", async () => {
   });
   const radioGroup = defineComponent({
     name: "ARadioGroup",
-    props: { value: { type: String, default: "" } },
+    props: { value: { type: String, default: "" }, disabled: Boolean },
     emits: ["update:value", "change"],
     setup(props, { emit, slots }) {
       provide(
         radioGroupKey,
         computed(() => props.value),
+      );
+      provide(
+        radioDisabledKey,
+        computed(() => props.disabled),
       );
       return () =>
         h(
@@ -140,9 +149,14 @@ vi.mock("ant-design-vue/es", async () => {
         radioGroupKey,
         computed(() => ""),
       );
+      const disabled = inject(
+        radioDisabledKey,
+        computed(() => false),
+      );
       return () =>
         h("label", [
           h("input", {
+            disabled: disabled.value,
             checked: groupValue.value === props.value,
             type: "radio",
             value: props.value,
@@ -259,10 +273,12 @@ import QualityPlanList from "./index.vue";
 
 const mountedApps: App[] = [];
 
+/** 挂载真实方案表单，按需接收提交副本验证页面数据流转。 */
 function mountModal(
   mode: "create" | "view" | "edit",
   plan: QualityPlan | null = null,
   page = false,
+  onSubmit?: (input: QualityPlanInput) => void,
 ): HTMLDivElement {
   const container = document.createElement("div");
   document.body.append(container);
@@ -273,6 +289,7 @@ function mountModal(
     plan,
     detailLoading: false,
     submitting: false,
+    onSubmit,
   });
   app.use(
     createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zhCN } }),
@@ -454,15 +471,103 @@ describe("quality plan modal", () => {
     ).toHaveLength(1);
   });
 
-  it("支持切换数据流转", async () => {
-    const container = mountModal("create", null, true);
-    const originalReviewer = container.querySelector<HTMLInputElement>(
-      'input[type="radio"][value="original"]',
+  it("默认原人复审，可选择专家复审提交，追加节点仍默认原人复审", async () => {
+    const submit = vi.fn();
+    const container = mountModal("create", null, true, submit);
+    const rows = () => [
+      ...container.querySelectorAll(".quality-plan-workflow-row"),
+    ];
+    const radios = (row: Element) => [
+      ...row.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    expect(radios(rows()[0]).map((input) => input.value)).toEqual([
+      "original",
+      "expert",
+      "automatic",
+    ]);
+    expect(
+      radios(rows()[0]).map((input) =>
+        input.parentElement?.textContent?.trim(),
+      ),
+    ).toEqual(["原人复审", "专家复审", "团队复审"]);
+    expect(radios(rows()[0]).find((input) => input.checked)?.value).toBe(
+      "original",
     );
-    originalReviewer?.click();
+    const name = container.querySelector<HTMLInputElement>(
+      'input:not([type="radio"]):not([type="number"])',
+    )!;
+    name.value = "专家复审方案";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    radios(rows()[0])
+      .find((input) => input.value === "expert")!
+      .click();
     await flushView();
-    expect(originalReviewer?.checked).toBe(true);
+    expect(radios(rows()[0]).find((input) => input.checked)?.value).toBe(
+      "expert",
+    );
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("添加工作流节点"))!
+      .click();
+    await flushView();
+    expect(rows()).toHaveLength(2);
+    expect(radios(rows()[1]).find((input) => input.checked)?.value).toBe(
+      "original",
+    );
+    [...container.querySelectorAll<HTMLButtonElement>(".afp-actions button")]
+      .find((button) => button.textContent?.trim() === "确认")!
+      .click();
+    await flushView();
+    expect(submit).toHaveBeenCalledOnce();
+    const data = submit.mock.calls[0][0] as QualityPlanInput;
+    expect(data.levels.map((level) => level.assignmentMode)).toEqual([
+      "expert",
+      "original",
+    ]);
   });
+
+  it.each(["view", "edit"] as const)(
+    "%s 页按原有数据回显三种复审方式",
+    (mode) => {
+      const container = mountModal(
+        mode,
+        {
+          id: 1,
+          name: "方案",
+          description: "",
+          levels: ["original", "expert", "automatic"].map(
+            (assignmentMode, index) => ({
+              id: index + 1,
+              draftKey: `level-${index}`,
+              name: `节点${index + 1}`,
+              levelOrder: index + 1,
+              scope: "sample",
+              sampleRate: 100,
+              executionMode: "single",
+              assignmentMode,
+            }),
+          ),
+        },
+        true,
+      );
+      const rows = [
+        ...container.querySelectorAll(".quality-plan-workflow-row"),
+      ];
+      expect(
+        rows.map(
+          (row) =>
+            row.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+              ?.value,
+        ),
+      ).toEqual(["original", "expert", "automatic"]);
+      expect(
+        [
+          ...container.querySelectorAll<HTMLInputElement>(
+            'input[type="radio"]',
+          ),
+        ].every((input) => input.disabled === (mode === "view")),
+      ).toBe(true);
+    },
+  );
 
   it.each(["view", "edit"] as const)(
     "%s 二级页使用与新建页一致的工作流节点布局",

@@ -62,6 +62,9 @@ function isCreatedDetail(value: unknown): value is ProjectDetailDisplay {
     (detail.labelTemplate === undefined ||
       (isRecord(detail.labelTemplate) &&
         typeof detail.labelTemplate.name === "string" &&
+        (detail.labelTemplate.id === undefined ||
+          (typeof detail.labelTemplate.id === "string" &&
+            detail.labelTemplate.id.trim().length > 0)) &&
         ["yes", "no"].includes(String(detail.labelTemplate.modelMatch)))) &&
     (detail.qualityPlan === undefined ||
       (isRecord(detail.qualityPlan) &&
@@ -181,13 +184,67 @@ export async function deleteProjectDesign(projectCode: string): Promise<void> {
   await writeMockStorage(STORAGE_KEY, snapshot);
 }
 
-/** 恢复新建项目完整详情，未知项目继续交给已有详情来源处理。 */
+/** 旧项目唯一解析模版引用时仅需稳定编号及历史列表名称。 */
+function isTemplateReferences(
+  value: unknown,
+): value is Array<{ id: string; name: string }> {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.id === "string" &&
+        typeof item.name === "string",
+    )
+  );
+}
+
+/** 兼容旧项目按重命名后的显示名称创建、但尚未记录ID的配置。 */
+function isTemplateName(value: unknown): value is { name: string } {
+  return isRecord(value) && typeof value.name === "string";
+}
+
+/**
+ * 恢复新建项目详情；仅为缺失ID的历史引用迁移一次稳定绑定。
+ * 历史名称或当前名称必须唯一匹配，已绑定ID绝不按名称重新选择。
+ */
 export async function getCreatedProjectDesignDetail(
   projectCode: string,
 ): Promise<ProjectDetailDisplay | null> {
-  return (
-    (await readSnapshot()).createdDetails.find(
-      (item) => item.projectCode === projectCode,
-    ) ?? null
+  const snapshot = await readSnapshot();
+  const project =
+    snapshot.createdDetails.find((item) => item.projectCode === projectCode) ??
+    null;
+  const binding = project?.labelTemplate;
+  if (!binding || binding.id) return project;
+  const templates = await readMockStorage(
+    "label-template-mocks",
+    isTemplateReferences,
   );
+  let candidates = (templates ?? []).filter(
+    (item) => item.name === binding.name,
+  );
+  // 原始列表名称优先用于历史绑定；只有未匹配时才读取当前显示名称。
+  if (!candidates.length) {
+    const current = await Promise.all(
+      (templates ?? []).map(async (item) => {
+        const editor = await readMockStorage(
+          `label-template-editor:${item.id}`,
+          isTemplateName,
+        );
+        return { ...item, name: editor?.name ?? item.name };
+      }),
+    );
+    candidates = current.filter((item) => item.name === binding.name);
+  }
+  // 重名或不存在时保留原数据，由工作台给出明确的未绑定提示。
+  if (candidates.length !== 1) return project;
+  binding.id = candidates[0]!.id;
+  snapshot.rows = snapshot.rows.map((row) =>
+    row.projectCode === projectCode
+      ? { ...row, labelTemplate: { ...binding } }
+      : row,
+  );
+  await writeMockStorage(STORAGE_KEY, snapshot);
+  return project;
 }

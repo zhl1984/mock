@@ -1,18 +1,27 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
 import { i18n } from "@/locales";
+import { DEFAULT_EMBODIED_MEDIA_ID, getEmbodiedTaskMedia } from "./task-media";
 import { embodiedEpisodeMock } from "./seed";
 import { validateEpisode } from "./validation";
-import { isEpisodeSnapshot } from "./storage-validation";
+import {
+  isEpisodeSnapshot,
+  removeUnboundSupplement,
+} from "./storage-validation";
 import { loadEmbodiedTemplate, normalizeEpisodeTemplate } from "./template";
 import { validateEpisodeTemplate } from "./template-values";
-import type { EpisodeSnapshot, WorkbenchContext } from "./types";
+import type {
+  EmbodiedVideoSample,
+  EpisodeSnapshot,
+  WorkbenchContext,
+} from "./types";
 
 /** 明确的具身任务绑定，供页面异步加载后展示入口和样本导航。 */
 export interface EmbodiedTask {
   toolCode: typeof EMBODIED_DESIGNER_CODE;
   taskName: string;
   sampleIds: string[];
+  samples: EmbodiedVideoSample[];
 }
 
 export const EMBODIED_DESIGNER_CODE = "EMBODIED_DESIGNER";
@@ -35,15 +44,14 @@ export async function getEmbodiedTask(
       "测试具身智能"
   )
     return null;
+  const samples = await getEmbodiedTaskMedia(projectId, taskId);
   return {
     toolCode: EMBODIED_DESIGNER_CODE,
     taskName: i18n.global.t(
       `taskManagement.projectTasks.designNames.${nameKey}`,
     ),
-    sampleIds: Array.from(
-      { length: 6 },
-      (_, index) => `project-sample-${index + 1}`,
-    ),
+    sampleIds: samples.map((item) => item.itemId),
+    samples,
   };
 }
 
@@ -56,8 +64,26 @@ async function getContextTask(context: WorkbenchContext) {
 }
 
 /** 使用编码后的独立 ID 组成键，避免不同项目或样本相互覆盖。 */
-function storageKey(context: WorkbenchContext): string {
-  return `embodied-annotation:${[context.projectId, context.taskId, context.itemId].map(encodeURIComponent).join(":")}`;
+function storageKey(
+  context: WorkbenchContext,
+  mediaId = DEFAULT_EMBODIED_MEDIA_ID,
+): string {
+  const parts = [context.projectId, context.taskId, context.itemId];
+  if (mediaId !== DEFAULT_EMBODIED_MEDIA_ID) parts.push(mediaId);
+  return `embodied-annotation:${parts.map(encodeURIComponent).join(":")}`;
+}
+
+/** 任务详情按当前素材读取提交状态，不依赖工作台模版是否已配置完成。 */
+export async function getEmbodiedSampleSubmitted(
+  context: WorkbenchContext,
+): Promise<boolean> {
+  const task = await getContextTask(context);
+  const sample = task.samples.find((item) => item.itemId === context.itemId)!;
+  const saved = await readMockStorage(
+    storageKey(context, sample.mediaId),
+    isEpisodeSnapshot,
+  );
+  return saved?.episode.qualityState === "质检中";
 }
 
 /**
@@ -69,10 +95,58 @@ export async function loadEmbodiedEpisode(
   context: WorkbenchContext,
 ): Promise<EpisodeSnapshot> {
   const task = await getContextTask(context);
-  const saved = await readMockStorage(storageKey(context), isEpisodeSnapshot);
+  const sample = task.samples.find((item) => item.itemId === context.itemId)!;
+  const key = storageKey(context, sample.mediaId);
+  const saved = await readMockStorage(key, isEpisodeSnapshot);
   const template = await loadEmbodiedTemplate(context);
-  if (saved) return normalizeEpisodeTemplate(saved, template);
+  if (saved) {
+    const cleaned = removeUnboundSupplement(saved);
+    // 历史补充字段按用户要求移除；不重置savedAt或覆盖其他标注。
+    const normalized = normalizeEpisodeTemplate(cleaned, template);
+    // 首次迁移动作绑定ID需落盘，后续模版重命名不会再次依赖旧显示名。
+    const migratedBinding =
+      template.editorKind === "embodied" &&
+      saved.episode.actions.some(
+        (item, index) =>
+          !item.labelId && normalized.episode.actions[index]?.labelId,
+      );
+    if (JSON.stringify(cleaned) !== JSON.stringify(saved) || migratedBinding)
+      await writeMockStorage(key, migratedBinding ? normalized : cleaned);
+    normalized.episode.durationMs = sample.durationMs;
+    normalized.episode.fps = sample.fps;
+    normalized.episode.resolution = `${sample.width}×${sample.height}`;
+    normalized.episode.video = {
+      mediaId: sample.mediaId,
+      url: sample.url,
+      width: sample.width,
+      height: sample.height,
+      thumbnailAtlas: sample.thumbnailAtlas,
+    };
+    return normalized;
+  }
   const episode = structuredClone(embodiedEpisodeMock);
+  episode.video = {
+    mediaId: sample.mediaId,
+    url: sample.url,
+    width: sample.width,
+    height: sample.height,
+    thumbnailAtlas: sample.thumbnailAtlas,
+  };
+  episode.durationMs = sample.durationMs;
+  episode.fps = sample.fps;
+  episode.resolution = `${sample.width}×${sample.height}`;
+  // 仅首个原始演示样本保留预标内容，其余新样本从空白真实流程开始。
+  if (
+    context.itemId !== "project-sample-1" ||
+    sample.mediaId !== DEFAULT_EMBODIED_MEDIA_ID
+  ) {
+    episode.actions = [];
+    episode.targets = [];
+    episode.taskDescription = "";
+    episode.taskOutcome = undefined;
+    episode.taskNote = "";
+    episode.globalAttributes = {};
+  }
   episode.taskName = task.taskName;
   episode.id = `EP-20260908-${String(task.sampleIds.indexOf(context.itemId) + 21).padStart(6, "0")}`;
   return normalizeEpisodeTemplate({ episode, savedAt: null }, template);
@@ -83,18 +157,32 @@ export async function saveEmbodiedEpisode(
   context: WorkbenchContext,
   snapshot: EpisodeSnapshot,
 ): Promise<EpisodeSnapshot> {
-  await getContextTask(context);
-  const existing = await readMockStorage(
-    storageKey(context),
-    isEpisodeSnapshot,
-  );
+  const task = await getContextTask(context);
+  const sample = task.samples.find((item) => item.itemId === context.itemId)!;
+  const key = storageKey(context, sample.mediaId);
+  const existing = await readMockStorage(key, isEpisodeSnapshot);
   if (existing?.episode.qualityState === "质检中")
     throw new Error(i18n.global.t("embodiedWorkbench.locked"));
   if (!isEpisodeSnapshot(snapshot))
     throw new Error(i18n.global.t("embodiedWorkbench.invalidData"));
-  const saved = structuredClone(snapshot);
+  const saved = removeUnboundSupplement(snapshot);
+  if (
+    snapshot.episode.video &&
+    snapshot.episode.video.mediaId !== sample.mediaId
+  )
+    throw new Error(i18n.global.t("embodiedWorkbench.invalidContext"));
+  saved.episode.video = {
+    mediaId: sample.mediaId,
+    url: sample.url,
+    width: sample.width,
+    height: sample.height,
+    thumbnailAtlas: sample.thumbnailAtlas,
+  };
+  saved.episode.durationMs = sample.durationMs;
+  saved.episode.fps = sample.fps;
+  saved.episode.resolution = `${sample.width}×${sample.height}`;
   saved.savedAt = new Date().toISOString();
-  await writeMockStorage(storageKey(context), saved);
+  await writeMockStorage(key, saved);
   return saved;
 }
 
@@ -117,7 +205,7 @@ export async function submitEmbodiedEpisode(
     ].some((issue) => issue.level === "error")
   )
     throw new Error(i18n.global.t("embodiedWorkbench.submitBlocked"));
-  const submitted = structuredClone(snapshot);
+  const submitted = normalizeEpisodeTemplate(snapshot, template);
   submitted.episode.qualityState = "质检中";
   return saveEmbodiedEpisode(context, submitted);
 }

@@ -11,6 +11,18 @@
     <!-- Design system: existing workbench #1677ff / #f5f7fb / white; platform font stack; 12/14/16/20px type; 4/8/12/16/24px spacing. Single joined work surface. -->
     <header class="topbar">
       <strong class="sample-name" title="EP-001">EP-001</strong>
+      <div id="sample-navigation" class="vla-sample-navigation" hidden>
+        <select id="sample-selector" aria-label="标注样本"></select>
+        <span id="sample-progress" class="badge"></span>
+        <button
+          class="icon-button"
+          data-action="export-result"
+          title="导出当前标注 JSON"
+          aria-label="导出当前标注 JSON"
+        >
+          <i data-icon="download"></i>
+        </button>
+      </div>
       <div class="header-right">
         <span id="save-status" class="save-status">已载入示例</span>
         <div class="button-cluster">
@@ -75,6 +87,10 @@
         </button>
       </div>
     </header>
+    <div id="demo-load-state" class="vla-load-state" hidden role="status">
+      <p id="demo-load-message"></p>
+      <button class="button" data-action="retry-demo">重试加载</button>
+    </div>
     <main class="workbench" id="workbench">
       <aside class="sidebar">
         <div class="sidebar-context">
@@ -437,23 +453,6 @@
         </div>
       </section>
     </main>
-    <footer class="statusbar">
-      <span><i class="status-dot"></i>驾驶 VLA 示例任务</span
-      ><span>语言监督 · 片段关联</span
-      ><button class="sensor-status" data-action="sensor-info">
-        相机 4 / 6 · LiDAR 16 帧</button
-      ><button class="sensor-status" data-action="signals">
-        车辆信号 / 轨迹 <span>未提供</span>
-      </button>
-      <div class="view-selector">
-        <label for="work-view">工作视图</label
-        ><select id="work-view">
-          <option value="guided">分栏编辑</option>
-          <option value="efficient">集中编辑</option>
-          <option value="evidence">环视优先</option>
-        </select>
-      </div>
-    </footer>
     <div id="overlay" class="overlay" hidden>
       <div
         id="drawer"
@@ -473,20 +472,6 @@
       ></div>
     </div>
     <div id="toast" class="toast" role="status" hidden></div>
-    <script>
-      const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/ {
-        view: "guided",
-        theme: "light",
-      }; /*EDITMODE-END*/
-      window.addEventListener("message", (event) => {
-        if (event.data?.type === "__activate_edit_mode")
-          document.querySelector(".view-selector").classList.add("tweaking");
-        if (event.data?.type === "__deactivate_edit_mode")
-          document.querySelector(".view-selector").classList.remove("tweaking");
-      });
-      if (window.parent !== window)
-        window.parent.postMessage({ type: "__edit_mode_available" }, "*");
-    </script>
     <script type="module" src="app.mjs"></script>
   </body>
 </html>

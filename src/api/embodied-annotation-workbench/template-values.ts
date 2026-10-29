@@ -159,6 +159,40 @@ export function validateEpisodeTemplate(
   const issues: QualityIssue[] = [];
   const targetIds = new Set<string>();
   const actions = episode.actions.filter((item) => item.status !== "已跳过");
+  if (template.editorKind === "embodied") {
+    for (const action of actions) {
+      const label = template.labels.find(
+        (item) => item.scope === "segment" && item.id === action.labelId,
+      );
+      if (!label) {
+        issues.push({
+          id: `${action.id}-template-label`,
+          actionId: action.id,
+          type: "动作语义",
+          level: "error",
+          field: "labelId",
+          resolved: false,
+          message: i18n.global.t(
+            "embodiedWorkbench.nextUi.template.unknownAction",
+            { code: action.code },
+          ),
+        });
+        continue;
+      }
+      for (const issue of validateTemplateAttributes(
+        label,
+        action.attributes ?? {},
+      ))
+        issues.push({
+          ...issue,
+          id: `${action.id}-${issue.field}`,
+          actionId: action.id,
+          type: "动作语义",
+          level: "error",
+          resolved: false,
+        });
+    }
+  }
   const linkedTargetIds = new Set(
     actions.flatMap((action) => action.targetIds),
   );

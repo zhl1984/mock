@@ -15,9 +15,12 @@ export default {
   addAfter: "在此之后新建片段",
   newSegment: "新建下一片段",
   unselected: "未选择动作标签",
-  progress: "操作片段确认进度",
+  progress: "操作片段完成进度",
   progressHint: "确认表示人工核对；完整性由提交检查验证。",
   noSegments: "暂无操作片段，请新建片段开始标注。",
+  actionCategoryTitle: "更换动作类别",
+  actionCategoryContent:
+    "更换后将清空当前动作的原属性答案，时间范围和对象关联保持不变。",
   restoreSaved: "恢复暂存",
   restored: "已恢复最近一次暂存",
   theme: "切换深浅主题",

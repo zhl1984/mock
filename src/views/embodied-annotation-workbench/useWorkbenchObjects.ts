@@ -44,8 +44,12 @@ export function useWorkbenchObjects(context: ObjectContext) {
   const drawingParent = ref<string>();
   const labels = computed(
     () =>
-      template.value?.labels.filter((label) => label.tool === "rectangle") ??
-      [],
+      template.value?.labels.filter(
+        (label) =>
+          label.tool === "rectangle" &&
+          (template.value?.editorKind !== "embodied" ||
+            label.scope === "object"),
+      ) ?? [],
   );
   const currentTarget = computed(() =>
     episode.value?.targets.find((target) => target.id === targetId.value),
@@ -221,7 +225,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
       );
       target.keyframes = [
         ...target.keyframes.filter((row) => row.frame !== frame),
-        { frame, timeMs: time, box, visible: true },
+        { frame, timeMs: time, box: { ...box }, visible: true },
       ].sort((a, b) => a.timeMs - b.timeMs);
       const parent = item.actions.find((row) => row.id === action.id)!;
       parent.targetIds = [...new Set([...parent.targetIds, id])];
@@ -269,7 +273,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
   }
   /** 模板属性按稳定标签/属性 ID 保存，只读配置不能通过 DOM 事件绕过。 */
   function handleAttribute(
-    scope: "target" | "global",
+    scope: "target" | "global" | "segment",
     labelId: string,
     attributeId: string,
     value: AttributeValue,
@@ -282,17 +286,41 @@ export function useWorkbenchObjects(context: ObjectContext) {
     if (
       !attribute ||
       attribute.readonly ||
-      (scope === "target" && target?.labelId !== labelId)
+      (scope === "target" && target?.labelId !== labelId) ||
+      (scope === "segment" &&
+        episode.value?.actions.find((row) => row.id === actionId.value)
+          ?.labelId !== labelId)
+    )
+      return;
+    // 明确清空用null落盘，避免undefined被JSON省略后重新套用模版默认值。
+    const answer = value === undefined ? null : value;
+    const currentValues =
+      scope === "global"
+        ? episode.value?.globalAttributes?.[labelId]
+        : scope === "segment"
+          ? episode.value?.actions.find((item) => item.id === actionId.value)
+              ?.attributes
+          : target?.attributes;
+    if (
+      currentValues &&
+      Object.hasOwn(currentValues, attributeId) &&
+      JSON.stringify(currentValues[attributeId]) === JSON.stringify(answer)
     )
       return;
     draft.change((item) => {
       if (scope === "global") {
         item.globalAttributes ??= {};
         item.globalAttributes[labelId] ??= {};
-        item.globalAttributes[labelId]![attributeId] = value;
+        item.globalAttributes[labelId]![attributeId] = answer;
+      } else if (scope === "segment") {
+        const row = item.actions.find((action) => action.id === actionId.value);
+        if (row) {
+          row.attributes = { ...row.attributes, [attributeId]: answer };
+          row.status = "编辑中";
+        }
       } else if (target) {
         const row = item.targets.find((object) => object.id === target.id)!;
-        row.attributes = { ...row.attributes, [attributeId]: value };
+        row.attributes = { ...row.attributes, [attributeId]: answer };
         invalidate(item, row.id);
       }
     }, `attribute:${scope}:${labelId}:${attributeId}`);

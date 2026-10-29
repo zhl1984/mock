@@ -84,8 +84,10 @@ describe("label template secondary page", () => {
       container.querySelector<HTMLInputElement>("[data-template-name]")?.value,
     ).toBe("机动车标签模版");
     expect(container.textContent).not.toContain("设置标签");
-    expect(container.textContent).toContain("编辑模式");
-    expect(container.textContent).toContain("JSON模式");
+    expect(container.textContent).toContain("模版名称");
+    expect(
+      container.querySelector('[aria-label="导出模版 JSON"]'),
+    ).not.toBeNull();
     expect(container.textContent).not.toContain("重命名");
     expect(container.textContent).not.toContain("创建副本");
     expect(container.textContent).toContain("小轿车");

@@ -17,7 +17,6 @@ export type ActionPhase =
   | "释放"
   | "放置";
 export type ActionResult = "进行中" | "成功" | "失败" | "中断" | "无法判断";
-export type Visibility = "清晰" | "部分遮挡" | "严重遮挡" | "不可见";
 export type TargetState = "货架上" | "被抓取" | "搬运中" | "已放置" | "未知";
 export type QualityIssueLevel = "error" | "warning";
 
@@ -62,6 +61,8 @@ export type WorkbenchAttribute = {
 
 /** 对象标签与整段标签共享现有编辑器标签结构。 */
 export type WorkbenchLabel = {
+  /** 具身动作与画面对象按模版稳定作用域区分。 */
+  scope?: "segment" | "object";
   id: string;
   displayName: string;
   exportName: string;
@@ -84,6 +85,7 @@ export type WorkbenchLabel = {
 
 /** 完整保存模板，不从样本类别反向推测标签候选。 */
 export type WorkbenchTemplate = {
+  editorKind?: "embodied";
   name: string;
   labels: WorkbenchLabel[];
   /** 全局标签答案属于整段素材，不复制到动作或每个目标中。 */
@@ -154,6 +156,9 @@ export type QualityIssue = {
 };
 
 export type ActionSegment = {
+  /** 动作类别和答案由当前绑定模版驱动，旧样本载入时迁移。 */
+  labelId?: string;
+  attributes?: AttributeValues;
   id: string;
   code: string;
   label: string;
@@ -162,11 +167,8 @@ export type ActionSegment = {
   startMs: number;
   endMs: number;
   result: ActionResult;
-  visibility: Visibility;
-  confidence: number;
   description: string;
   observableFact: string;
-  inference: string;
   targetIds: string[];
   /** 历史事件继续保存以兼容旧结果，但不产生新的事件编辑要求。 */
   events: InteractionEvent[];
@@ -189,7 +191,28 @@ export type QualityState =
   | "已通过"
   | "已退回";
 
+/** 任务素材元数据，FPS由数据源提供；图集必须与该素材匹配。 */
+export interface EmbodiedVideo {
+  mediaId: string;
+  url: string;
+  width: number;
+  height: number;
+  thumbnailAtlas?: {
+    url: string;
+    columns: number;
+    rows: number;
+    frameCount: number;
+  };
+}
+/** 项目/任务内明确绑定的样本，替换视频使用独立mediaId保留旧结果。 */
+export interface EmbodiedVideoSample extends EmbodiedVideo {
+  itemId: string;
+  durationMs: number;
+  fps: number;
+}
+
 export type EmbodiedEpisode = {
+  video?: EmbodiedVideo;
   id: string;
   taskName: string;
   taskDescription: string;

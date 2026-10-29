@@ -127,3 +127,32 @@ export async function writeMockStorage<T>(
     data: value,
   });
 }
+
+/** 比较读取快照后原子写入；冲突返回false，调用方决定合并或提示重载。 */
+export async function compareAndSwapMockStorage<T>(
+  key: string,
+  expectedData: T,
+  data: T,
+): Promise<boolean> {
+  if (!isMockStorageKey(key)) throw new Error(`Unknown mock data: ${key}`);
+  if (!import.meta.env.DEV) {
+    const { readBundledMockRecord, writeBundledMockRecord } = await import(
+      "./bundled-mock-storage"
+    );
+    // 比较与写入之间没有await，同一页面的并发保存不能插入旧快照。
+    if (
+      JSON.stringify(readBundledMockRecord(key)) !==
+      JSON.stringify(expectedData)
+    )
+      return false;
+    writeBundledMockRecord(key, data);
+    return true;
+  }
+  await migrateLegacyMockStorage();
+  return (
+    (await requestMockFile(`records/${encodeURIComponent(key)}`, "PUT", {
+      data,
+      expectedData,
+    })) === true
+  );
+}

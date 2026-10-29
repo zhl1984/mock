@@ -2,6 +2,8 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfigFromFile, optimizeDeps, resolveConfig } from "vite";
 
@@ -54,6 +56,13 @@ async function optimizeProjectDependencies() {
 }
 
 describe("开发依赖缓存版本", () => {
+  it("开发配置带当前目录身份且禁止端口冲突后自动换端口", async () => {
+    const project = await loadProjectConfig("serve");
+    expect(project.server?.strictPort).toBe(true);
+    expect(project.server?.headers?.["X-Dev-Project"]).toBe(
+      createHash("sha256").update(realpathSync(process.cwd())).digest("hex"),
+    );
+  });
   it("连续启动生成不同优化哈希，阻止旧浏览器入口复用相同版本", async () => {
     const first = await optimizeProjectDependencies();
     const second = await optimizeProjectDependencies();
@@ -70,6 +79,7 @@ describe("开发依赖缓存版本", () => {
         ?.__DEV_DEPENDENCY_CACHE_GENERATION__,
     ).toBeUndefined();
     expect(project.server?.headers?.["Cache-Control"]).toBeUndefined();
+    expect(project.server?.headers?.["X-Dev-Project"]).toBeUndefined();
   });
 
   it("构建预览沿用部署缓存策略，不创建开发优化版本", async () => {

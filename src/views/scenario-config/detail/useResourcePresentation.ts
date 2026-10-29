@@ -30,6 +30,21 @@ export function useResourcePresentation(
     evaluations: "evaluationName",
   };
   const meta = computed(() => moduleTitles[props.module]);
+  /** 场景任务将三类处理中状态统一展示，原始状态仍用于过滤和持久化。 */
+  function isTaskInProgress(value: string): boolean {
+    return (
+      props.module === "tasks" &&
+      ["annotating", "reviewing", "rejected"].includes(value)
+    );
+  }
+  /** 仅合并任务状态文案，其他资源继续使用各自状态含义。 */
+  function statusText(value: string): string {
+    return tr(isTaskInProgress(value) ? "running" : value);
+  }
+  /** 筛选保留原始分类，统一前缀后以子阶段区分同一展示状态。 */
+  function statusFilterText(value: string): string {
+    return tr(isTaskInProgress(value) ? `taskStatusFilters.${value}` : value);
+  }
   const isCards = computed(() =>
     ["assets", "models", "workflows"].includes(props.module),
   );
@@ -71,7 +86,8 @@ export function useResourcePresentation(
               )
             ? 220
             : 130,
-      ellipsis: true,
+      // 进度为组合控件，文本省略会在条形和百分比外多生成省略号。
+      ellipsis: key !== "progress",
       dmFilter:
         key === "status" || key === "type"
           ? {
@@ -84,26 +100,32 @@ export function useResourcePresentation(
                 ),
               ).map((value) => ({
                 value,
-                label: key === "status" ? tr(value) : value,
+                label: key === "status" ? statusFilterText(value) : value,
               })),
             }
           : undefined,
       fixed: key === "name" ? ("left" as const) : undefined,
       sorter: key === "progress" || key === "quantity" || key === "quality",
     })),
-    {
-      title: tr("action"),
-      key: "action",
-      width: props.module === "tasks" ? 160 : 100,
-      fixed: "right" as const,
-      className: "table-actions-cell",
-    },
+    // 项目与任务通过名称查看详情，不再显示重复的操作列。
+    ...(props.module === "projects" || props.module === "tasks"
+      ? []
+      : [
+          {
+            title: tr("action"),
+            key: "action",
+            width: 100,
+            fixed: "right" as const,
+            className: "table-actions-cell",
+          },
+        ]),
   ]);
   const tableData = computed(() =>
     rows.value.map((row) => ({
       ...row,
-      statusDisplay: tr(row.status),
-      statusColor: statusColors[row.status],
+      statusDisplay: statusText(row.status),
+      statusColor:
+        statusColors[isTaskInProgress(row.status) ? "running" : row.status],
     })),
   );
   const cards = computed<CardItem[]>(() => {
@@ -118,7 +140,6 @@ export function useResourcePresentation(
           stats: [
             { label: "storage", value: row.storage },
             { label: "sampleCount", value: row.sampleCount.toLocaleString() },
-            { label: "completeness", value: `${row.completeness}%` },
           ],
         }));
     if (props.module === "models")
@@ -172,5 +193,6 @@ export function useResourcePresentation(
     status,
     category,
     reset,
+    statusText,
   };
 }

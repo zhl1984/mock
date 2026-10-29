@@ -2,7 +2,10 @@ import { createApp, h, nextTick, ref, type VNode } from "vue";
 import { createI18n } from "vue-i18n";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TargetObject } from "@/api/embodied-annotation-workbench/types";
+import type {
+  EmbodiedVideo,
+  TargetObject,
+} from "@/api/embodied-annotation-workbench/types";
 import { embodiedEpisodeMock } from "@/api/embodied-annotation-workbench/seed";
 import player from "@/locales/messages/embodied-player-v2";
 import timeline from "@/locales/messages/embodied-timeline-v2";
@@ -67,7 +70,13 @@ function mountHarness(render: () => VNode) {
 
 /** 挂载真实播放器，父级仅接收时间和数据事件，不参与画面计算。 */
 async function mountPlayer(
-  options: { locked?: boolean; drawing?: boolean } = {},
+  options: {
+    locked?: boolean;
+    drawing?: boolean;
+    videoUrl?: string;
+    durationMs?: number;
+    fps?: number;
+  } = {},
 ) {
   const currentMs = ref(1860);
   const drawing = ref(options.drawing ?? false);
@@ -80,8 +89,9 @@ async function mountPlayer(
   const container = mountHarness(() =>
     h(EpisodePlayer, {
       episodeId: episodeId.value,
-      durationMs: 8986,
-      fps: 30,
+      videoUrl: options.videoUrl,
+      durationMs: options.durationMs ?? 8986,
+      fps: options.fps ?? 30,
       currentMs: currentMs.value,
       action: embodiedEpisodeMock.actions[1],
       targets: targets(),
@@ -151,6 +161,90 @@ function pointer(element: Element, type: string, x: number, y: number) {
 }
 
 describe("具身工作台真实视频", () => {
+  it("任务换视频后按其URL、时长与FPS播放逐帧，不使用固定样例边界", async () => {
+    const { container, video, currentMs } = await mountPlayer({
+      videoUrl: "/media/other-robot.mp4",
+      durationMs: 12000,
+      fps: 24,
+    });
+    expect(video.getAttribute("src")).toBe("/media/other-robot.mp4");
+    expect(container.querySelector(".ep-heading")?.textContent).toContain(
+      "末帧 287",
+    );
+    await click(container, "下一帧");
+    expect(currentMs.value).toBe(1875);
+    expect(video.currentTime).toBe(1.875);
+    currentMs.value = 12000;
+    await nextTick();
+    expect(container.querySelector(".ep-time")?.textContent).toContain(
+      "帧 287 / 287",
+    );
+  });
+  it("上下帧信息共用从0开始的末帧号", async () => {
+    const { container } = await mountPlayer();
+    expect(container.querySelector(".ep-heading")?.textContent).toContain(
+      "1920 × 1080 · 末帧 269",
+    );
+    expect(container.querySelector(".ep-time")?.textContent).toContain(
+      "帧 56 / 269",
+    );
+  });
+  it("悬浮进度控件可隐藏恢复，倍速仍驱动媒体实际速率", async () => {
+    const { container, video, currentMs } = await mountPlayer();
+    expect(container.querySelector('[role="slider"]')).toBeNull();
+    await click(container, "显示播放进度");
+    expect(container.querySelector('[role="slider"]')).not.toBeNull();
+    expect(currentMs.value).toBe(1860);
+    await click(container, "显示播放进度");
+    expect(container.querySelector('[role="slider"]')).toBeNull();
+    container
+      .querySelector<HTMLElement>(".ep-speed .ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    document.body
+      .querySelector<HTMLElement>('.ant-select-item-option[title="1.5×"]')!
+      .click();
+    await nextTick();
+    expect(video.playbackRate).toBe(1.5);
+  });
+  it("对象显隐只切换人工框，视频全屏可进入和退出", async () => {
+    const { container } = await mountPlayer();
+    await click(container, "对象标注");
+    expect(
+      container.querySelectorAll('button[aria-label$="人工关键帧"]'),
+    ).toHaveLength(0);
+    await click(container, "对象标注");
+    expect(
+      container.querySelectorAll('button[aria-label$="人工关键帧"]'),
+    ).toHaveLength(2);
+    const stage = container.querySelector<HTMLElement>(".ep-visual")!;
+    const request = vi.fn().mockResolvedValue(undefined);
+    const exit = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(stage, "requestFullscreen", {
+      configurable: true,
+      value: request,
+    });
+    Object.defineProperty(document, "exitFullscreen", {
+      configurable: true,
+      value: exit,
+    });
+    await click(container, "全屏播放");
+    expect(request).toHaveBeenCalledOnce();
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      value: stage,
+    });
+    document.dispatchEvent(new Event("fullscreenchange"));
+    await nextTick();
+    await click(container, "退出全屏");
+    expect(exit).toHaveBeenCalledOnce();
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      value: null,
+    });
+    document.dispatchEvent(new Event("fullscreenchange"));
+  });
+
   it("方向键与编辑快捷键交给父级；Space 和 L 只处理播放器状态", async () => {
     const { container, currentMs, onAddObject } = await mountPlayer();
     for (const key of ["ArrowLeft", "ArrowRight", "i", "o", "b", "v", "s"])
@@ -255,6 +349,7 @@ describe("具身工作台真实视频", () => {
     pointer(canvas, "pointermove", 300, 237.5);
     pointer(canvas, "pointerup", 300, 237.5);
     expect(onDraw).toHaveBeenCalledOnce();
+    expect(() => structuredClone(onDraw.mock.calls[0]![0])).not.toThrow();
     expect(onDraw).toHaveBeenCalledWith({
       x: 25,
       y: 25,
@@ -325,7 +420,10 @@ describe("具身工作台真实视频", () => {
 });
 
 /** 时间轴挂载同样运行真实 Ant 控件，验证对外事件而非模板源码。 */
-async function mountTimeline() {
+async function mountTimeline(
+  withVideo = false,
+  thumbnailAtlas?: EmbodiedVideo["thumbnailAtlas"] | null,
+) {
   const currentMs = ref(1860);
   const unit = ref<"seconds" | "frames">("frames");
   const locked = ref(false);
@@ -333,33 +431,202 @@ async function mountTimeline() {
   const onBoundary = vi.fn();
   const onTarget = vi.fn();
   const container = mountHarness(() =>
-    h(ActionTimeline, {
-      actions: embodiedEpisodeMock.actions.map((action, index) =>
-        index === 1 ? { ...action, targetIds: ["first", "second"] } : action,
-      ),
-      targets: targets(),
-      actionId: embodiedEpisodeMock.actions[1]!.id,
-      currentMs: currentMs.value,
-      durationMs: 8986,
-      fps: 30,
-      locked: locked.value,
-      unit: unit.value,
-      onSelect,
-      onBoundary,
-      onTarget,
-      onSeek: (ms: number) => {
-        currentMs.value = ms;
-      },
-      onUnit: (value: "seconds" | "frames") => {
-        unit.value = value;
-      },
-    }),
+    h("div", [
+      h(ActionTimeline, {
+        thumbnailAtlas,
+        actions: embodiedEpisodeMock.actions.map((action, index) =>
+          index === 1 ? { ...action, targetIds: ["first", "second"] } : action,
+        ),
+        targets: targets(),
+        actionId: embodiedEpisodeMock.actions[1]!.id,
+        currentMs: currentMs.value,
+        durationMs: 8986,
+        fps: 30,
+        locked: locked.value,
+        unit: unit.value,
+        onSelect,
+        onBoundary,
+        onTarget,
+        onSeek: (ms: number) => {
+          currentMs.value = ms;
+        },
+        onUnit: (value: "seconds" | "frames") => {
+          unit.value = value;
+        },
+      }),
+      withVideo
+        ? h(EpisodePlayer, {
+            episodeId: "scrub-video",
+            durationMs: 8986,
+            fps: 30,
+            currentMs: currentMs.value,
+            targets: [],
+            drawing: false,
+            locked: locked.value,
+            onSeek: (ms: number) => {
+              currentMs.value = ms;
+            },
+          })
+        : null,
+    ]),
   );
   await nextTick();
   return { container, currentMs, unit, locked, onSelect, onBoundary, onTarget };
 }
 
 describe("同步时间轴公开交互", () => {
+  it("任务未提供图集时不复用旧视频缩略图，源帧仍可定位", async () => {
+    const { container, currentMs } = await mountTimeline(false, null);
+    expect(container.querySelector('[aria-label="视频帧缩略图"]')).toBeNull();
+    expect(container.textContent).toContain("当前素材未提供帧缩略图");
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label^="第 81 帧"]')!
+      .click();
+    await nextTick();
+    expect(currentMs.value).toBe(2700);
+  });
+
+  it("任务提供新图集时缩略帧使用当前素材地址与图集容量", async () => {
+    const { container } = await mountTimeline(false, {
+      url: "/media/robot-frames.jpg",
+      columns: 6,
+      rows: 2,
+      frameCount: 12,
+    });
+    const strip = container.querySelector('[aria-label="视频帧缩略图"]')!;
+    expect(strip.querySelector("img")?.getAttribute("src")).toBe(
+      "/media/robot-frames.jpg",
+    );
+    const frames = [
+      ...strip.querySelectorAll<HTMLElement>("[data-source-frame]"),
+    ];
+    expect(frames.length).toBeGreaterThan(1);
+    expect(
+      frames.every((frame) => Number(frame.dataset.sourceFrame) < 12),
+    ).toBe(true);
+  });
+
+  it("拖动帧级播放头连续定位，视频跟随且不修改片段，取消后停止", async () => {
+    const { container, currentMs, onSelect, locked } =
+      await mountTimeline(true);
+    const video = container.querySelector("video")!;
+    Object.defineProperties(video, {
+      readyState: { configurable: true, value: 1 },
+      videoWidth: { configurable: true, value: 1920 },
+      videoHeight: { configurable: true, value: 1080 },
+    });
+    video.dispatchEvent(new Event("loadedmetadata"));
+    const track = container.querySelector<HTMLElement>("[data-seek-track]")!;
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(100, 0, 4320, 72),
+    );
+    const head = track.querySelector<HTMLElement>(".at-playhead")!;
+    const region = container.querySelector<HTMLElement>(
+      "[data-timeline-scroll]",
+    )!;
+    pointer(head, "pointerdown", 992.8, 20);
+    pointer(region, "pointermove", 2500, 20);
+    await nextTick();
+    expect(currentMs.value).toBe(5000);
+    expect(video.currentTime).toBe(5);
+    expect(onSelect).not.toHaveBeenCalled();
+    pointer(region, "pointercancel", 2500, 20);
+    pointer(region, "pointermove", 3000, 20);
+    expect(currentMs.value).toBe(5000);
+    locked.value = true;
+    await nextTick();
+    pointer(head, "pointerdown", 2500, 20);
+    pointer(region, "pointermove", 9000, 20);
+    await nextTick();
+    expect(currentMs.value).toBeCloseTo(8966.6666667);
+    expect(video.currentTime).toBeCloseTo(8.9666667);
+    pointer(region, "pointerup", 9000, 20);
+  });
+
+  it("秒级播放头在缩放和平移后使用真实轨道坐标，首尾裁剪且不误选", async () => {
+    const { container, currentMs, onSelect } = await mountTimeline();
+    await click(container, "秒级");
+    await click(container, "放大时间轴");
+    const track = container.querySelector<HTMLElement>("[data-seek-track]")!;
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(-300, 0, 1000, 48),
+    );
+    const region = container.querySelector<HTMLElement>(
+      "[data-timeline-scroll]",
+    )!;
+    const head = track.querySelector<HTMLElement>(".at-playhead")!;
+    pointer(head, "pointerdown", -93, 20);
+    pointer(region, "pointermove", 200, 20);
+    await nextTick();
+    expect(currentMs.value).toBe(4493);
+    pointer(region, "pointermove", -900, 20);
+    expect(currentMs.value).toBe(0);
+    pointer(region, "pointerup", 900, 20);
+    expect(currentMs.value).toBe(8986);
+    pointer(region, "pointermove", 200, 20);
+    expect(currentMs.value).toBe(8986);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("播放头键盘逐帧和首尾定位不触发全局编辑快捷键", async () => {
+    const { container, currentMs } = await mountTimeline();
+    const head = container.querySelector<HTMLElement>(
+      '[aria-label="拖动播放头"]',
+    )!;
+    const global = vi.fn();
+    window.addEventListener("keydown", global);
+    for (const key of ["Home", "ArrowRight"]) {
+      head.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await nextTick();
+    }
+    expect(currentMs.value).toBeCloseTo(33.3333333);
+    head.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "End", bubbles: true }),
+    );
+    expect(currentMs.value).toBe(8986);
+    expect(global).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", global);
+  });
+  it("帧级标尺使用全局帧号，缩放与单位切换不改变编号和定位", async () => {
+    const { container, currentMs } = await mountTimeline();
+    const ruler = () => container.querySelector(".at-ruler")?.textContent;
+    expect(ruler()).toContain("138f");
+    expect(ruler()).toContain("144f");
+    expect(ruler()).toContain("150f");
+    expect(ruler()).toContain("269f");
+    expect(ruler()).not.toContain("00:05");
+    await click(container, "放大时间轴");
+    expect(ruler()).toContain("150f");
+    await click(container, "第 150 帧 · 00:05.000 · A04 移向货架");
+    expect(currentMs.value).toBe(5000);
+    await click(container, "秒级");
+    expect(ruler()).toContain("2 s");
+    await click(container, "帧级");
+    expect(ruler()).toContain("150f");
+    expect(currentMs.value).toBe(5000);
+  });
+
+  it("帧级使用真实视频缩略图，点击缩略帧仍定位源帧与所属片段", async () => {
+    const { container, currentMs, onSelect } = await mountTimeline();
+    const strip = container.querySelector(
+      '[role="img"][aria-label="视频帧缩略图"]',
+    );
+    expect(strip).not.toBeNull();
+    expect(
+      strip?.querySelectorAll("[data-source-frame]").length,
+    ).toBeGreaterThan(1);
+    const cell = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="第 81 帧"]',
+    )!;
+    cell.click();
+    await nextTick();
+    expect(currentMs.value).toBe(2700);
+    expect(onSelect).toHaveBeenCalledWith(embodiedEpisodeMock.actions[2]!.id);
+    await click(container, "秒级");
+    expect(container.querySelector('[aria-label="视频帧缩略图"]')).toBeNull();
+    expect(currentMs.value).toBe(2700);
+  });
+
   it("关联对象的显式关键帧可选择身份并吸附定位", async () => {
     const { container, currentMs, onTarget } = await mountTimeline();
     await click(container, "first · 关键帧 00:01.860");

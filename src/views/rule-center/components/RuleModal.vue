@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import {
@@ -13,15 +13,24 @@ import {
   type RuleType,
   type RuleValue,
 } from "@/api/rule";
-import { getLabelDetailApi, type LabelAttribute } from "@/api/label";
-import { useLabelStore } from "@/stores/label";
-import { deepMap } from "@/utils/tree";
+import type { LabelAttribute } from "@/api/label";
+import {
+  validGenericProperties,
+  validGenericGroup,
+} from "@/api/generic-rule-validation";
+import AttributeEditor from "@/components/AttributeEditor/AttributeEditor.vue";
+import type { LabelEditorAttribute } from "@/components/AttributeEditor/types";
+import {
+  loadRuleProperties,
+  toAttributeEditor,
+  fromAttributeEditor,
+  reconcileRuleProperties,
+} from "./generic-rule-form";
 import RuleConditionPanel from "./RuleConditionPanel.vue";
 import {
   createConditionGroup,
   createConditionGroupFromRule,
   isConditionGroupValid,
-  retainAvailableConditions,
   type ConditionFormGroup,
   type ConditionValueModel,
 } from "./rule-condition-panel";
@@ -39,106 +48,115 @@ const emit = defineEmits<{
   saved: [];
 }>();
 const { t } = useI18n();
-const labelStore = useLabelStore();
+const propertiesInvalid = ref(false);
+const propertiesFailed = ref(false);
+const propertiesLoading = ref(false);
+let loadRequest = 0;
 const properties = ref<LabelAttribute[]>([]);
+const expandedPropertyId = ref<string | null>(null);
+const editorProperties = computed(() => toAttributeEditor(properties.value));
+/** 业务转换在共享控件之外，IF/THEN仍只处理规则模型。 */
+function handleEditorProperties(value: LabelEditorAttribute[]): void {
+  handleProperties(fromAttributeEditor(value, properties.value));
+}
+/** 属性删除保留原有规则引用确认，不让共享组件承担业务删除。 */
+function handleEditorRemove(id: string): void {
+  handleRemoveProperty(Number(id));
+}
 const whileGroup = ref<ConditionFormGroup>(createConditionGroup());
 const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
 const whileInvalid = ref(false);
 const thenInvalid = ref(false);
 const submitting = ref(false);
 const formRef = ref();
-const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
 const form = reactive({
   ruleName: "",
   ruleType: "WHILE_THEN" as RuleType,
   ruleDescription: "",
-  labelId: undefined as string | number | undefined,
 });
 const readonly = computed(() => props.mode === "view");
 const submitDisabled = computed(
-  () => Boolean(props.loading) || submitting.value,
+  () =>
+    Boolean(props.loading) ||
+    submitting.value ||
+    propertiesLoading.value ||
+    propertiesFailed.value,
 );
 const title = computed(() => t(`ruleCenter.modal.${props.mode}.title`));
 // 页面标题图标与只读底部操作保持一致，弹窗仍使用既有模式。
 const pageMode = computed(() =>
   props.mode === "view" ? "read" : props.mode === "edit" ? "update" : "create",
 );
-const selectedLabelValue = computed<string | number | undefined>({
-  get: () => form.labelId,
-  set: (value) => {
-    void handleLabelChange(value);
-  },
-});
-
-const treeData = computed(() =>
-  deepMap(labelStore.tree, (node) => ({
-    ...node,
-    key: node.id,
-    value: node.id,
-    title: node.nodeName,
-    selectable: node.nodeType === "LABEL",
-    // 查看模式下用样式来实现选中
-    class:
-      readonly.value && node.id === form.labelId
-        ? "rcm-label-tree-node--selected"
-        : "",
-  })),
-);
-
+/** 读取通用属性及兼容旧规则，异步失败保留原条件并禁用保存。 */
 async function resetForm(): Promise<void> {
+  const request = ++loadRequest;
   form.ruleName = props.rule?.ruleName ?? "";
   form.ruleType = props.rule?.ruleType ?? "WHILE_THEN";
   form.ruleDescription = props.rule?.ruleDescription ?? "";
-  form.labelId = props.rule?.labelId;
   whileInvalid.value = false;
   thenInvalid.value = false;
-
-  if (!props.rule) {
-    defaultExpandedLabelKeys.value = [];
-    properties.value = [];
-    whileGroup.value = createConditionGroup();
-    thenGroup.value = createConditionGroup();
-    return;
-  }
-
-  const labelPath = labelStore.mapping.get(props.rule.labelId)?.path ?? [];
-  defaultExpandedLabelKeys.value = labelPath.slice(0, -1);
-  properties.value = (await getLabelDetailApi(props.rule.labelId)).attributes;
-  thenGroup.value = createConditionGroupFromRule(
-    props.rule.ruleContent.then,
-    properties.value,
-  );
-  whileGroup.value =
-    props.rule.ruleType === "WHILE_THEN" && props.rule.ruleContent.while
-      ? createConditionGroupFromRule(
-          props.rule.ruleContent.while,
-          properties.value,
-        )
+  propertiesInvalid.value = false;
+  expandedPropertyId.value = null;
+  propertiesFailed.value = false;
+  propertiesLoading.value = true;
+  try {
+    const next = props.rule ? await loadRuleProperties(props.rule) : [];
+    if (request !== loadRequest) return;
+    properties.value = next;
+    thenGroup.value = props.rule
+      ? createConditionGroupFromRule(props.rule.ruleContent.then, next)
       : createConditionGroup();
+    whileGroup.value =
+      props.rule?.ruleType === "WHILE_THEN" && props.rule.ruleContent.while
+        ? createConditionGroupFromRule(props.rule.ruleContent.while, next)
+        : createConditionGroup();
+  } catch {
+    if (request === loadRequest) propertiesFailed.value = true;
+  } finally {
+    if (request === loadRequest) propertiesLoading.value = false;
+  }
+}
+
+/** 属性变化只重置失效条件值，名称变化不改变稳定ID引用。 */
+function handleProperties(next: LabelAttribute[]): void {
+  if (readonly.value) return;
+  whileGroup.value = reconcileRuleProperties(
+    whileGroup.value,
+    properties.value,
+    next,
+  );
+  thenGroup.value = reconcileRuleProperties(
+    thenGroup.value,
+    properties.value,
+    next,
+  );
+  properties.value = next;
+}
+
+/** 使用中的属性先确认，再清空对应条件引用，取消保持所有输入。 */
+function handleRemoveProperty(id: number): void {
+  if (readonly.value) return;
+  const remove = () =>
+    handleProperties(properties.value.filter((property) => property.id !== id));
+  if (
+    [...whileGroup.value.conditions, ...thenGroup.value.conditions].some(
+      (condition) => condition.labelAttributeId === id,
+    )
+  ) {
+    Modal.confirm({
+      title: t("genericRules.deleteTitle"),
+      content: t("genericRules.deleteContent"),
+      okText: t("genericRules.confirm"),
+      cancelText: t("genericRules.cancel"),
+      onOk: remove,
+    });
+  } else remove();
 }
 
 /** 关闭表单；提交中保留输入。 */
 function handleCancel(): void {
   if (submitting.value) return;
   emit("update:open", false);
-}
-
-/** 切换标签后重新加载属性，并清除新标签不支持的条件。 */
-async function handleLabelChange(labelId?: string | number): Promise<void> {
-  form.labelId = labelId;
-  if (labelId === undefined) {
-    properties.value = [];
-    whileGroup.value = createConditionGroup();
-    thenGroup.value = createConditionGroup();
-    return;
-  }
-  const nextProperties = (await getLabelDetailApi(Number(labelId))).attributes;
-  properties.value = nextProperties;
-  whileGroup.value = retainAvailableConditions(
-    whileGroup.value,
-    nextProperties,
-  );
-  thenGroup.value = retainAvailableConditions(thenGroup.value, nextProperties);
 }
 
 /** 保存前校验可见面板至少存在一条完整条件。 */
@@ -148,13 +166,16 @@ function toApiConditionGroup(group: ConditionFormGroup): RuleConditionGroup {
     conditions: group.conditions.map((item) => ({
       labelAttributeId: Number(item.labelAttributeId),
       operator: item.operator,
-      value: normalizeSubmitValue(item.valueModel?.value),
+      value: normalizeSubmitValue(item.valueModel),
     })),
   };
 }
 
 /** 将表单控件值还原为后端条件值，布尔字符串必须转换为布尔类型。 */
-function normalizeSubmitValue(value: ConditionValueModel["value"]): RuleValue {
+function normalizeSubmitValue(model?: ConditionValueModel): RuleValue {
+  const value = model?.value;
+  // 文本及枚举中的true仍是字符串，仅布尔控件转换类型。
+  if (model?.kind !== "boolean") return value as RuleValue;
   if (Array.isArray(value)) {
     return value.map((item) =>
       item === "true" ? true : item === "false" ? false : item,
@@ -167,22 +188,36 @@ function normalizeSubmitValue(value: ConditionValueModel["value"]): RuleValue {
 
 /** 校验并提交新增或编辑规则，成功后通知页面刷新列表。 */
 async function handleSubmit(): Promise<void> {
-  if (submitDisabled.value) return;
+  if (submitDisabled.value || readonly.value) return;
   try {
     await formRef.value?.validate();
   } catch {
     return;
   }
+  propertiesInvalid.value = !validGenericProperties(properties.value);
   whileInvalid.value =
     form.ruleType === "WHILE_THEN" && !isConditionGroupValid(whileGroup.value);
   thenInvalid.value = !isConditionGroupValid(thenGroup.value);
-  if (whileInvalid.value || thenInvalid.value || form.labelId === undefined)
+  if (whileInvalid.value || thenInvalid.value || propertiesInvalid.value)
     return;
 
   const input: RuleInput = {
     ruleName: form.ruleName.trim(),
     ruleType: form.ruleType,
-    labelId: Number(form.labelId),
+    genericProperties: properties.value.map((property) => ({
+      ...property,
+      attributeName: property.attributeName.trim(),
+      config: {
+        ...property.config,
+        constraint: {
+          ...property.config.constraint,
+          options: property.config.constraint.options?.map((option) => ({
+            ...option,
+          })),
+        },
+      },
+      toolBindings: property.toolBindings.map((binding) => ({ ...binding })),
+    })),
     ruleDescription: form.ruleDescription.trim() || null,
     ruleContent: {
       then: toApiConditionGroup(thenGroup.value),
@@ -191,6 +226,14 @@ async function handleSubmit(): Promise<void> {
         : {}),
     },
   };
+  if (
+    !validGenericGroup(input.ruleContent.then, properties.value) ||
+    (form.ruleType === "WHILE_THEN" &&
+      !validGenericGroup(input.ruleContent.while, properties.value))
+  ) {
+    message.error(t("genericRules.invalid"));
+    return;
+  }
   submitting.value = true;
   try {
     if (props.mode === "edit" && props.rule) {
@@ -247,7 +290,7 @@ watch(
     <template #title>
       <div class="rcm-title">{{ title }}</div>
     </template>
-    <a-spin :spinning="loading">
+    <a-spin :spinning="loading || propertiesLoading">
       <p v-if="!page" class="rcm-description">
         {{ t("ruleCenter.modal.description") }}
       </p>
@@ -292,19 +335,6 @@ watch(
           </a-select>
         </a-form-item>
 
-        <a-form-item :label="t('ruleCenter.modal.label.title')" required>
-          <a-tree-select
-            v-model:value="selectedLabelValue"
-            :disabled="readonly"
-            :tree-data="treeData"
-            :tree-default-expanded-keys="defaultExpandedLabelKeys"
-            :placeholder="t('ruleCenter.modal.placeholders.label')"
-            tree-node-filter-prop="title"
-            allow-clear
-            show-search
-          />
-        </a-form-item>
-
         <a-form-item
           class="rcm-description-field"
           :label="
@@ -330,6 +360,32 @@ watch(
           />
         </a-form-item>
 
+        <a-alert
+          v-if="propertiesFailed"
+          type="error"
+          :message="t('genericRules.loadFailed')"
+          class="m-b-16"
+          ><template #action
+            ><a-button @click="resetForm">{{
+              t("genericRules.retry")
+            }}</a-button></template
+          ></a-alert
+        >
+        <section v-if="!propertiesFailed" class="m-b-24">
+          <strong class="font-base">{{ t("genericRules.title") }}</strong>
+          <AttributeEditor
+            v-model:expanded-id="expandedPropertyId"
+            class="m-t-8"
+            :model-value="editorProperties"
+            :readonly="readonly || propertiesLoading"
+            extra-constraints
+            @update:model-value="handleEditorProperties"
+            @remove="handleEditorRemove"
+          />
+          <p v-if="propertiesInvalid" role="alert" class="rcm-properties-error">
+            {{ t("genericRules.invalid") }}
+          </p>
+        </section>
         <div class="rcm-condition-config">
           <div class="rcm-condition-label">
             {{ t("ruleCenter.modal.fields.conditionConfig") }}
@@ -372,6 +428,9 @@ watch(
 .rcm-form > :deep(.ant-form-item) {
   width: min(400px, 100%);
 }
+.rcm-properties-error {
+  color: var(--dm-error);
+}
 .rcm-description-field {
   width: min(400px, 100%);
 }
@@ -384,14 +443,6 @@ watch(
   font-size: 0.14rem;
   font-weight: 600;
   line-height: 22px;
-}
-:global(
-  .rule-center-modal
-    .rcm-label-tree-node--selected
-    .ant-tree-node-content-wrapper
-) {
-  // color: var(--dm-primary);
-  background: var(--dm-primary-bg) !important;
 }
 .rcm-rule-placeholder {
   display: grid;

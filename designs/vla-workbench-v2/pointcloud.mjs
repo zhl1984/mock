@@ -121,7 +121,9 @@ export function createPointCloudViewer(canvas) {
     try {
       if (cache.has(next)) points = cache.get(next);
       else {
-        const key = `assets/points-${String(next).padStart(2, "0")}.bin`;
+        const key =
+          window.VLA_DEMO_FRAME_PATHS?.[next] ??
+          `assets/points-${String(next).padStart(2, "0")}.bin`;
         let bytes;
         if (window.VLA_POINT_CLOUDS?.[key]) {
           const raw = atob(window.VLA_POINT_CLOUDS[key]);
@@ -148,6 +150,15 @@ export function createPointCloudViewer(canvas) {
     }
   }
   function command(name, value) {
+    // Different samples reuse frame indices; cancel previous reads and clear their cache.
+    if (name === "invalidate") {
+      cache.clear();
+      points = null;
+      frame = -1;
+      request++;
+      return;
+    }
+
     if (name === "active") {
       active = value;
       if (active) draw();

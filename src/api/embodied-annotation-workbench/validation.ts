@@ -42,7 +42,7 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
     issues.push({
       id,
       level,
-      type: ["label", "result", "confidence"].includes(rule)
+      type: ["label", "result"].includes(rule)
         ? "动作语义"
         : ["target", "keyframe"].includes(rule)
           ? "目标框"
@@ -80,10 +80,10 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
       addAction("range", "startMs");
     if (action.startMs < 0 || action.endMs > episode.durationMs)
       addAction("bounds", action.startMs < 0 ? "startMs" : "endMs");
-    if (action.result === "无法判断") addAction("result", "result");
-    if (!action.description.trim()) addAction("description", "description");
-    if (action.confidence < 70)
-      addAction("confidence", "confidence", "warning");
+    if (!action.labelId && action.result === "无法判断")
+      addAction("result", "result");
+    if (!action.labelId && !action.description.trim())
+      addAction("description", "description");
     // 不要求目标数量，但任何已关联目标都必须存在且有明确关键帧。
     action.targetIds.forEach((id) => {
       if (!episode.targets.find((target) => target.id === id)?.keyframes.length)

@@ -59,8 +59,9 @@ export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
   iterationConfig: null,
   datasetName: "本地设计样本集",
   labelTemplate: {
-    name: "机动车标签模版",
-    modelMatch: "yes",
+    id: "0008",
+    name: "具身智能标签模版（测试）",
+    modelMatch: "no",
   },
   qualityPlan: {
     name: "默认质检方案",

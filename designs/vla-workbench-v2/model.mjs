@@ -268,7 +268,7 @@ export function issuesForSegment(
     issues.push({ segment: segment.id, field, message, step, level: "error" });
   if (
     segment.start < 0 ||
-    segment.end > duration ||
+    segment.end > (model.durationMs ?? duration) ||
     segment.start >= segment.end
   )
     add("range", "时间范围无效，请核对起止点。", "range");
@@ -309,6 +309,51 @@ export function issuesForSegment(
     if (!qa.question.trim() || !qa.answer.trim())
       add("qa", "补充问答需同时填写问题和答案。");
     if (qa.time > segment.cutoff) add("qa", "问答观察时刻晚于观察截止时间。");
+  }
+  // DriveLM 演示要求三类问答和明确的对象依据，旧独立原型保留可选问答契约。
+  if (model.source?.annotationSource === "platform_demo_not_official_drivelm") {
+    for (const kind of ["感知问答", "预测问答", "规划问答"]) {
+      if (!segment.qa.some((q) => q.kind === kind))
+        add("qa", `请补充${kind}。`);
+    }
+    if (!segment.objects.length)
+      add("objects", "请关联至少一个关键对象。", "evidence");
+    const nodes = new Map(segment.qa.map((q) => [q.id, q]));
+    if (nodes.size !== segment.qa.length) add("qa", "问答ID重复，请重新添加。");
+    // DFS只沿当前片段的依赖，既防止自引用也防止间接循环。
+    const visiting = new Set(),
+      visited = new Set();
+    const cyclic = (id) => {
+      if (visiting.has(id)) return true;
+      if (visited.has(id) || !nodes.has(id)) return false;
+      visiting.add(id);
+      if ((nodes.get(id).dependsOn ?? []).some(cyclic)) return true;
+      visiting.delete(id);
+      visited.add(id);
+      return false;
+    };
+    for (const q of segment.qa) {
+      if (!["感知问答", "预测问答", "规划问答"].includes(q.kind))
+        add("qa", "请选择有效问答类型。");
+      if ((q.dependsOn ?? []).some((id) => !nodes.has(id)))
+        add("qa", "前置问答不存在于当前片段。");
+      if (
+        q.kind === "规划问答" &&
+        !(q.dependsOn ?? []).some((id) =>
+          ["感知问答", "预测问答"].includes(nodes.get(id)?.kind),
+        )
+      )
+        add("qa", "规划问答需关联感知或预测依据。");
+      if (q.time < segment.start) add("qa", "问答观察时刻早于当前片段。");
+    }
+    if (segment.qa.some((q) => cyclic(q.id)))
+      add("qa", "问答依赖存在循环或自引用。");
+    for (const e of segment.evidence) {
+      if (e.time < segment.start || e.time > segment.end)
+        add("evidence", "证据不在当前片段内。", "evidence");
+      if (e.object && !segment.objects.includes(e.object))
+        add("evidence", "证据关联的对象不在当前片段。", "evidence");
+    }
   }
   if (!segment.checks.grounded)
     add("grounded", "请确认语言与当前观察证据一致。", "review");

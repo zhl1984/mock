@@ -75,11 +75,8 @@ export const embodiedEpisodeMock: EmbodiedEpisode = {
       startMs: 0,
       endMs: 1150,
       result: "成功",
-      visibility: "清晰",
-      confidence: 96,
       description: "双手靠近目标商品并完成视觉定位。",
       observableFact: "目标商品位于货篮中央，双手从画面下方向目标靠近。",
-      inference: "操作员已确认抓取对象和接近路径。",
       targetIds: ["target-package-01"],
       events: [
         {
@@ -102,12 +99,9 @@ export const embodiedEpisodeMock: EmbodiedEpisode = {
       startMs: 1150,
       endMs: 2700,
       result: "成功",
-      visibility: "清晰",
-      confidence: 92,
       description:
         "目标商品已定位且抓取区域无遮挡，双手从包装两侧合拢并抓住商品。",
       observableFact: "双手分别接触包装两侧，商品仍与货篮保持接触。",
-      inference: "双手夹持形成稳定受力，具备提起条件。",
       targetIds: ["target-package-01"],
       events: [
         {
@@ -138,11 +132,8 @@ export const embodiedEpisodeMock: EmbodiedEpisode = {
       startMs: 2700,
       endMs: 3980,
       result: "成功",
-      visibility: "部分遮挡",
-      confidence: 88,
       description: "双手向上提起商品，使其脱离货篮并保持包装朝向稳定。",
       observableFact: "商品底部离开货篮，手部与商品保持接触。",
-      inference: "目标已完成抓取，可进入搬运阶段。",
       targetIds: ["target-package-01"],
       events: [
         {
@@ -183,11 +174,8 @@ export const embodiedEpisodeMock: EmbodiedEpisode = {
       startMs: 3980,
       endMs: 5460,
       result: "进行中",
-      visibility: "部分遮挡",
-      confidence: 74,
       description: "保持双手夹持，将商品从货篮方向移动至指定货架区域。",
       observableFact: "商品沿右上方轨迹移动，货架区域逐渐进入画面中心。",
-      inference: "操作员正在将商品运输至目标挂钩附近。",
       targetIds: ["target-package-01"],
       events: [
         {
@@ -220,11 +208,8 @@ export const embodiedEpisodeMock: EmbodiedEpisode = {
       startMs: 5460,
       endMs: 6800,
       result: "无法判断",
-      visibility: "严重遮挡",
-      confidence: 61,
       description: "",
       observableFact: "",
-      inference: "",
       targetIds: ["target-package-01"],
       events: [
         {
@@ -265,11 +250,8 @@ export const embodiedEpisodeMock: EmbodiedEpisode = {
       startMs: 6800,
       endMs: 8986,
       result: "成功",
-      visibility: "清晰",
-      confidence: 90,
       description: "商品对准挂钩后向下放置，完成释放并稳定悬挂。",
       observableFact: "商品底部进入挂钩，右手在结束阶段松开。",
-      inference: "商品已完成放置，动作目标达成。",
       targetIds: ["target-package-01"],
       events: [
         {

@@ -22,7 +22,10 @@ function getRuleDescription(rule: RuleListItem): string {
 }
 const applicableRules = computed<RuleListItem[]>(() =>
   ruleStore.rules.filter(
-    (rule) => rule.id !== null && props.selectedLabelIds.includes(rule.labelId),
+    (rule) =>
+      rule.id !== null &&
+      rule.labelId !== undefined &&
+      props.selectedLabelIds.includes(rule.labelId),
   ),
 );
 const selectedRules = computed<Array<RuleListItem & { enabled: boolean }>>(

@@ -23,6 +23,7 @@ import {
 } from "@ant-design/icons-vue";
 import type {
   ActionSegment,
+  EmbodiedVideo,
   TargetObject,
 } from "@/api/embodied-annotation-workbench/types";
 import { formatTime } from "@/api/embodied-annotation-workbench/validation";
@@ -35,6 +36,7 @@ import {
 
 const props = defineProps<{
   actions: ActionSegment[];
+  thumbnailAtlas?: EmbodiedVideo["thumbnailAtlas"] | null;
   targets?: TargetObject[];
   actionId?: string;
   currentMs: number;
@@ -61,9 +63,29 @@ const scroll = ref<HTMLElement | null>(null);
 const viewportWidth = ref(650);
 const zoom = ref(100);
 const panning = ref(false);
+const scrubbing = ref(false);
+const thumbnailsFailed = ref(false);
+// 默认图集仅用于旧调用；任务未提供匹配图集时显式传null，不能借用其他视频画面。
+const atlas = computed(() =>
+  props.thumbnailAtlas === undefined
+    ? {
+        url: "media/embodied-annotation/ego-retail-frames.jpg",
+        columns: 10,
+        rows: 27,
+        frameCount: 269,
+      }
+    : props.thumbnailAtlas,
+);
+const thumbnailsSource = computed(() => {
+  const url = atlas.value?.url ?? "";
+  return url.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(url)
+    ? url
+    : `${import.meta.env.BASE_URL}${url}`;
+});
 let observer: ResizeObserver | undefined;
 let pan: { x: number; left: number } | null = null;
 let suppressClick = false;
+let scrub: { track: HTMLElement; pointerId: number } | null = null;
 const labelWidth = 126;
 const frameMode = computed(() => props.unit === "frames");
 const minimumZoom = computed(() => (frameMode.value ? 50 : 100));
@@ -94,6 +116,37 @@ const sheetStyle = computed(() => ({
   width: `${axisWidth.value + labelWidth}px`,
   "--at-frame-width": `${(16 * zoom.value) / 100}px`,
 }));
+// 显示密度随缩放调整，透明的单帧命中层仍保留逐帧定位能力。
+const thumbnails = computed(() => {
+  const imageAtlas = atlas.value;
+  if (!imageAtlas) return [];
+  const frameWidth = (16 * zoom.value) / 100;
+  const step = Math.max(1, Math.ceil(128 / frameWidth));
+  return Array.from(
+    { length: Math.ceil((lastFrame.value + 1) / step) },
+    (_, index) => {
+      // 视频末尾不足一帧时使用图集最后一个可解码源帧，不采样空格。
+      const frame = Math.min(index * step, imageAtlas.frameCount - 1);
+      const width = step * frameWidth;
+      const height = (width * 9) / 16;
+      return {
+        frame,
+        style: {
+          left: `${index * step * frameWidth}px`,
+          width: `${width}px`,
+          height: `${height}px`,
+          backgroundImage: `url("${thumbnailsSource.value}")`,
+          backgroundSize: `${width * imageAtlas.columns}px ${height * imageAtlas.rows}px`,
+          backgroundPosition: `-${(frame % imageAtlas.columns) * width}px -${Math.floor(frame / imageAtlas.columns) * height}px`,
+        },
+      };
+    },
+  );
+});
+const actionRowClass = computed(() => [
+  "at-row",
+  { "at-row--filmstrip": frameMode.value },
+]);
 const scrollClass = computed(() => [
   "at-scroll",
   { "at-scroll--panning": panning.value },
@@ -112,7 +165,8 @@ const emptyCaption = computed(() =>
 const playheadStyle = computed(() => positionStyle(props.currentMs));
 const ticks = computed(() => {
   const end = frameMode.value ? lastFrame.value : props.durationMs;
-  const step = frameMode.value ? Math.max(1, Math.round(props.fps)) : 2000;
+  const fps = Math.max(1, Math.round(props.fps));
+  const step = frameMode.value ? Math.max(1, Math.round(fps / 5)) : 2000;
   const values = Array.from(
     { length: Math.ceil(end / step) },
     (_, index) => index * step,
@@ -120,6 +174,7 @@ const ticks = computed(() => {
   values.push(end);
   return values.map((value, index) => ({
     value,
+    // 帧级使用全局源帧号，避免秒内偏移与当前帧读数含义不一致。
     label: t(`${key}${frameMode.value ? "frameTick" : "secondTick"}`, {
       value: frameMode.value ? value : value / 1000,
     }),
@@ -242,6 +297,10 @@ function positionStyle(ms: number) {
     left: `${(Math.max(0, Math.min(axisDuration.value, ms)) / axisDuration.value) * 100}%`,
   };
 }
+/** 缩略图失败时保留逐帧定位，并明确区分未加载图像与已解码帧。 */
+function handleThumbnailsError(): void {
+  thumbnailsFailed.value = true;
+}
 /**
  * 单位由父级拥有，点击当前单位无需重复发送事件。
  * 单位切换只改变刻度和输入方式，动作起止值保持原始毫秒。
@@ -348,7 +407,8 @@ function handlePan(direction: number) {
  */
 function revealCurrent(force = false) {
   const element = scroll.value;
-  if (!element || !element.clientWidth || panning.value) return;
+  if (!element || !element.clientWidth || panning.value || scrubbing.value)
+    return;
   const x = (props.currentMs / axisDuration.value) * axisWidth.value;
   const visibleWidth = element.clientWidth - labelWidth;
   if (
@@ -385,6 +445,44 @@ function seekPointer(event: PointerEvent) {
     ),
   );
 }
+/** 用当前轨道实际矩形定位，缩放与横向偏移已包含在坐标中；帧级吸附源帧。 */
+function seekPlayhead(event: PointerEvent): void {
+  if (!scrub || event.pointerId !== scrub.pointerId) return;
+  const rect = scrub.track.getBoundingClientRect();
+  if (!rect.width) return;
+  const value = Math.max(
+    0,
+    Math.min(
+      props.durationMs,
+      ((event.clientX - rect.left) / rect.width) * axisDuration.value,
+    ),
+  );
+  emit(
+    "seek",
+    frameMode.value
+      ? frameTime(frameIndex(value, props.durationMs, props.fps), props.fps)
+      : Math.round(value),
+  );
+}
+/** 键盘只定位视频，不触发父级编辑快捷键或调整片段范围。 */
+function handlePlayheadKeyboard(event: KeyboardEvent): void {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  emit(
+    "seek",
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? props.durationMs
+        : stepFrameTime(
+            props.currentMs,
+            event.key === "ArrowLeft" ? -1 : 1,
+            props.durationMs,
+            props.fps,
+          ),
+  );
+}
 /**
  * 捕获阶段识别 Shift + 主指针，使子按钮不会先执行选择或绘制。
  * 保存手势初始 scrollLeft，以整个手势位移计算，不累加每次事件误差。
@@ -402,6 +500,19 @@ function handlePointerDown(event: PointerEvent) {
     scroll.value.setPointerCapture?.(event.pointerId);
     return;
   }
+  const target = event.target;
+  if (target instanceof Element && target.closest(".at-playhead")) {
+    const track = target.closest<HTMLElement>("[data-seek-track]");
+    if (!track || !scroll.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    scrub = { track, pointerId: event.pointerId };
+    scrubbing.value = true;
+    suppressClick = true;
+    scroll.value.setPointerCapture?.(event.pointerId);
+    seekPlayhead(event);
+    return;
+  }
   seekPointer(event);
 }
 /**
@@ -409,6 +520,10 @@ function handlePointerDown(event: PointerEvent) {
  * 将目标位置裁剪到原生滚动范围，避免窄内容产生负位置。
  */
 function handlePointerMove(event: PointerEvent) {
+  if (scrub) {
+    seekPlayhead(event);
+    return;
+  }
   if (!pan || !scroll.value) return;
   scroll.value.scrollLeft = Math.max(
     0,
@@ -422,7 +537,13 @@ function handlePointerMove(event: PointerEvent) {
  * pointerup 和 pointercancel 都结束手势，避免保持抓取样式。
  * 不立即清除 suppressClick，浏览器可能在 pointerup 后再生成 click。
  */
-function handlePointerEnd() {
+function handlePointerEnd(event: PointerEvent) {
+  if (scrub && event.pointerId !== scrub.pointerId) return;
+  if (scrub && event.type === "pointerup") seekPlayhead(event);
+  scrub = null;
+  scrubbing.value = false;
+  if (scroll.value?.hasPointerCapture?.(event.pointerId))
+    scroll.value.releasePointerCapture(event.pointerId);
   pan = null;
   panning.value = false;
 }
@@ -441,6 +562,10 @@ function handleKeyboard(event: KeyboardEvent) {
 function measureViewport() {
   if (scroll.value?.clientWidth) viewportWidth.value = scroll.value.clientWidth;
 }
+// 样本切换不沿用上一份图集错误状态，缺少图集时仍保留逐帧定位。
+watch(thumbnailsSource, () => {
+  thumbnailsFailed.value = false;
+});
 // 单位切换只修正缩放下限和可见位置，不触发 seek 或业务修改。
 watch(
   () => props.unit,
@@ -621,11 +746,38 @@ onBeforeUnmount(() => {
             >
           </div>
         </div>
-        <div class="at-row">
+        <div :class="actionRowClass">
           <div class="at-label font-xs">
             {{ t(`${key}actions`) }}<span>{{ actions.length }}</span>
           </div>
           <div class="at-track" data-seek-track>
+            <div
+              v-if="frameMode && atlas && !thumbnailsFailed"
+              class="at-filmstrip"
+              role="img"
+              :aria-label="t(`${key}thumbnails`)"
+            >
+              <span
+                v-for="(thumbnail, index) in thumbnails"
+                :key="index"
+                :data-source-frame="thumbnail.frame"
+                :style="thumbnail.style"
+              />
+              <img
+                class="at-image-probe"
+                :src="thumbnailsSource"
+                alt=""
+                @error="handleThumbnailsError"
+              />
+            </div>
+            <span
+              v-if="frameMode && (!atlas || thumbnailsFailed)"
+              class="at-thumbnail-error font-xs"
+              role="alert"
+              >{{
+                t(`${key}${atlas ? "thumbnailsFailed" : "noThumbnails"}`)
+              }}</span
+            >
             <div v-if="frameMode" class="at-grid">
               <button
                 v-for="cell in cells"
@@ -653,7 +805,18 @@ onBeforeUnmount(() => {
                 {{ segment.label }}
               </button></template
             >
-            <i class="at-playhead" :style="playheadStyle" />
+            <div
+              class="at-playhead"
+              :style="playheadStyle"
+              role="slider"
+              tabindex="0"
+              :aria-label="t(`${key}playhead`)"
+              :aria-valuemin="0"
+              :aria-valuemax="durationMs"
+              :aria-valuenow="currentMs"
+              :aria-valuetext="formatTime(currentMs)"
+              @keydown="handlePlayheadKeyboard"
+            />
           </div>
         </div>
         <div v-for="row in targetRows" :key="row.id" class="at-row">
@@ -750,6 +913,9 @@ onBeforeUnmount(() => {
 .at-row--ruler {
   min-height: 34px;
 }
+.at-row--filmstrip {
+  min-height: 72px;
+}
 /* 标签始终固定，原图帧格和全部关键帧轨道一起横移。 */
 .at-label {
   position: sticky;
@@ -783,6 +949,14 @@ onBeforeUnmount(() => {
 .at-tick--last {
   transform: translateX(-100%);
 }
+.at-tick::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  height: 7px;
+  border-left: 1px solid var(--dm-border-2);
+}
 /* 网格采用固定帧宽，缩放 50% 仍有可点击的 8px 源帧。 */
 .at-track {
   position: relative;
@@ -794,6 +968,32 @@ onBeforeUnmount(() => {
   inset: 0;
   display: flex;
   align-items: center;
+}
+/* 图集只解码一次；完整缩略画面在连续命中层下按时间顺序铺开。 */
+.at-filmstrip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--dm-video-bg, #080b10);
+}
+.at-filmstrip span {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background-repeat: no-repeat;
+}
+.at-image-probe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.at-thumbnail-error {
+  position: absolute;
+  left: 12px;
+  top: 20px;
+  color: var(--dm-error);
 }
 .at-cell {
   flex: 0 0 var(--at-frame-width);
@@ -830,6 +1030,25 @@ onBeforeUnmount(() => {
   z-index: 2;
   outline: 2px solid var(--dm-primary);
   outline-offset: 1px;
+}
+/* 帧格只保留状态线，避免纯色覆盖真实缩略图。 */
+.at-row--filmstrip .at-cell {
+  height: 100%;
+  border-right: 0;
+  background: transparent;
+}
+.at-row--filmstrip .at-cell--selected {
+  box-shadow: inset 0 3px 0 var(--dm-primary);
+}
+.at-row--filmstrip .at-cell--conflict {
+  box-shadow: inset 0 -3px 0 var(--dm-warning);
+}
+.at-row--filmstrip .at-cell--boundary {
+  border-left-color: #fff;
+}
+.at-row--filmstrip .at-cell--current,
+.at-row--filmstrip .at-cell:hover {
+  box-shadow: inset 0 0 0 2px var(--dm-primary);
 }
 /* 秒级显示原始时间范围，标签溢出只省略文本而不改条长。 */
 .at-segment {
@@ -876,10 +1095,25 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 2px;
-  background: var(--dm-primary);
+  width: 14px;
+  transform: translateX(-50%);
+  background: transparent;
   z-index: 3;
-  pointer-events: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+/* 增大拖动命中宽度，视觉仍保留2px播放线。 */
+.at-playhead::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--dm-primary);
+}
+.at-playhead:focus-visible {
+  outline: 1px solid var(--dm-primary);
 }
 .at-empty {
   position: absolute;

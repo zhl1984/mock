@@ -508,7 +508,7 @@ describe("model dialog modes", () => {
       pageText.indexOf("描述"),
     );
     expect(document.body.querySelector(".designer-select")).toBeNull();
-    expect(document.body.querySelectorAll(".designer-card")).toHaveLength(2);
+    expect(document.body.querySelectorAll(".designer-card")).toHaveLength(3);
     expect(
       [
         ...document.body.querySelectorAll<HTMLButtonElement>(
@@ -537,6 +537,16 @@ describe("model dialog modes", () => {
     expect(
       document.body.querySelectorAll(".designer-card.is-selected"),
     ).toHaveLength(2);
+    const embodiedDesigner = document.body.querySelector<HTMLButtonElement>(
+      '[data-designer="embodied-ai"]',
+    );
+    expect(embodiedDesigner?.textContent).toContain("具身智能设计器");
+    embodiedDesigner!.click();
+    await flushUi();
+    expect(embodiedDesigner?.getAttribute("aria-pressed")).toBe("true");
+    embodiedDesigner!.click();
+    await flushUi();
+
     expect(
       CONNECT_MODEL_DESIGNER_OPTIONS.filter(
         (option) => option.category === "text",
@@ -621,7 +631,7 @@ describe("model dialog modes", () => {
           ".edit-form .designer-card",
         ),
       ];
-      expect(designerCards).toHaveLength(2);
+      expect(designerCards).toHaveLength(3);
       expect(designerCards.every((card) => card.disabled)).toBe(readonly);
       designerCards[0]?.click();
       await flushUi();

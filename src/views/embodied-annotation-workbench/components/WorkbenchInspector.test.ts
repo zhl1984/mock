@@ -169,7 +169,12 @@ async function click(container: HTMLElement, caption: string): Promise<void> {
 }
 /** The parent accepts emitted values, allowing the form's controlled round trip to run. */
 async function mountAttributes(values: AttributeValues = {}) {
-  const state = shallowRef({ values, locked: false, label: objectLabel });
+  const state = shallowRef({
+    values,
+    locked: false,
+    label: objectLabel,
+    showValidation: true,
+  });
   const updates: [string, AttributeValue][] = [];
   const invalidDrafts: [string, boolean][] = [];
   const container = document.createElement("div");
@@ -268,6 +273,21 @@ async function mountInspector(
 }
 
 describe("TemplateAttributes controlled schema", () => {
+  it("确认前保留输入但不展示必填或JSON错误，确认后显示并随修正消除", async () => {
+    const { container, state, invalidDrafts } = await mountAttributes();
+    state.value = { ...state.value, showValidation: false };
+    await flush();
+    await input(container, '[data-attribute-id="json"] textarea', "{");
+    expect(invalidDrafts).toContainEqual(["json", true]);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    expect(container.textContent).not.toContain("JSON 格式无效");
+    state.value = { ...state.value, showValidation: true };
+    await flush();
+    expect(container.textContent).toContain("JSON 格式无效");
+    await input(container, '[data-attribute-id="json"] textarea', "{}");
+    expect(container.textContent).not.toContain("JSON 格式无效");
+  });
+
   it("renders configured defaults without emitting and retains saved false/zero", async () => {
     const { container, updates } = await mountAttributes({
       number: 0,
@@ -360,6 +380,17 @@ describe("TemplateAttributes controlled schema", () => {
 });
 
 describe("WorkbenchInspector parent contract", () => {
+  it("移除无模版绑定的补充字段，片段确认入口仍可用", async () => {
+    const { container } = await mountInspector();
+    expect(container.querySelector('[aria-label="可见性"]')).toBeNull();
+    expect(container.querySelector('[aria-label="人工置信度"]')).toBeNull();
+    expect(
+      container.querySelector('[aria-label="推断说明（选填）"]'),
+    ).toBeNull();
+    expect(container.textContent).not.toContain("补充标注与不确定性");
+    expect(container.querySelector(".wi-footer button")).not.toBeNull();
+  });
+
   it("renders formal fields and optional multi-object controls with exact event identities", async () => {
     const { container, state, events } = await mountInspector();
     for (const title of ["动作标签", "操作主体", "操作结果", "动作描述"])

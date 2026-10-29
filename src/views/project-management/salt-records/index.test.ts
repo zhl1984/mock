@@ -28,20 +28,16 @@ const route = {
   fullPath: "/project-management/PJ202609230001/salt-records",
 };
 const breadcrumb = vi.fn();
-const resolve = vi.fn(() => ({
-  href: "/project-management/PJ202609230001/salt-visualization?from=records",
-}));
 
 vi.mock("vue-router", () => ({
   useRoute: () => route,
-  useRouter: () => ({ resolve }),
 }));
 
 let dispose = () => {};
 afterEach(() => dispose());
 
 describe("SALT 学习记录页", () => {
-  it("展示学习记录，并在新标签页打开向量可视化", async () => {
+  it("展示学习记录，并通过自主学习云图在新标签页打开指定外部地址", async () => {
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -87,16 +83,11 @@ describe("SALT 学习记录页", () => {
     expect(container.querySelector(".salt-record-statistics")).toBeNull();
     const visualizationButton = Array.from(
       container.querySelectorAll("button"),
-    ).find((button) => button.textContent?.includes("向量可视化"));
+    ).find((button) => button.textContent?.includes("自主学习云图"));
     expect(visualizationButton).toBeTruthy();
     visualizationButton?.click();
-    expect(resolve).toHaveBeenCalledWith({
-      name: "project-salt-visualization",
-      params: { id: "PJ202609230001" },
-      query: { from: "records" },
-    });
     expect(open).toHaveBeenCalledWith(
-      "/project-management/PJ202609230001/salt-visualization?from=records",
+      "http://sc.dev.whdei.com:8190/vectoratlas/#/sampling",
       "_blank",
       "noopener,noreferrer",
     );

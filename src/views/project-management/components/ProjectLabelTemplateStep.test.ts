@@ -1,4 +1,7 @@
-import { useMockFileStorage } from "@/test/mock-file-storage";
+import {
+  useMockFileStorage,
+  writeTestMockRecord,
+} from "@/test/mock-file-storage";
 /* eslint-disable vue/one-component-per-file */
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
@@ -84,7 +87,9 @@ describe("项目标签模版", () => {
       draft,
     });
     app.use(i18n).use(Antd);
-    app.mount(container);
+    const exposed = app.mount(
+      container,
+    ) as unknown as ProjectStepExpose<ProjectLabelTemplateForm>;
     dispose = () => {
       app.unmount();
       container.remove();
@@ -114,9 +119,69 @@ describe("项目标签模版", () => {
     expect(
       container.querySelector(".ant-select-selection-item")?.textContent,
     ).toBe("机动车标签模版-已匹配模型标签");
+    expect(exposed.getSnapshot?.().labelTemplate).toEqual({
+      id: "0001",
+      name: "机动车标签模版",
+      modelMatch: "yes",
+    });
     expect(
       container.querySelector(".project-label-template-model-hint"),
     ).toBeNull();
+  });
+
+  it("图像分类的具身智能项目可选择测试模版并保持ID绑定", async () => {
+    await writeTestMockRecord("label-template-mocks", [
+      {
+        id: "0008",
+        name: "具身智能标签模版（测试）",
+        category: "image",
+        dataType: "embodied-ai",
+        modelMatch: "no",
+        createdBy: "系统管理员",
+        description: "",
+      },
+    ]);
+    const embodiedDraft = {
+      ...draft,
+      basic: { ...draft.basic, projectType: "embodied-ai" },
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(ProjectLabelTemplateStep, {
+      mode: "create",
+      modelValue: draft.labelTemplate,
+      draft: embodiedDraft,
+    });
+    app.use(i18n).use(Antd);
+    const exposed = app.mount(
+      container,
+    ) as unknown as ProjectStepExpose<ProjectLabelTemplateForm>;
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-select-disabled")).toBeNull(),
+    );
+    container
+      .querySelector<HTMLElement>(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector(".ant-select-item-option"),
+      ).not.toBeNull(),
+    );
+    document.body
+      .querySelector<HTMLElement>(".ant-select-item-option")!
+      .click();
+    await nextTick();
+    expect(exposed.getForm().labelTemplateId).toBe("0008");
+    expect(exposed.getSnapshot?.().labelTemplate).toMatchObject({
+      id: "0008",
+      name: "具身智能标签模版（测试）",
+    });
   });
 
   it("选择未匹配模型标签的模版时不显示提示", async () => {

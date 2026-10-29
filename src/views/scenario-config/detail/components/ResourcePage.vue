@@ -15,11 +15,8 @@ import ResourceDrawer from "./ResourceDrawer.vue";
 import {
   getWorkbenchApi,
   createResourceApi,
-  assignTaskApi,
-  setAssignmentStrategyApi,
   executeResourceApi,
   useTemplateApi,
-  textValue,
   type FormValues,
   type CreatableModule,
   type WorkbenchData,
@@ -44,8 +41,7 @@ const route = useRoute(),
 const formOpen = ref(false),
   formKind = ref(""),
   drawer = ref("");
-const selectedKey = ref(""),
-  selectedDetails = ref<{ label: string; value: string }[]>([]);
+const selectedDetails = ref<{ label: string; value: string }[]>([]);
 const demo = shallowRef<WorkbenchData>({
   assets: [],
   models: [],
@@ -73,26 +69,18 @@ const {
   status,
   category,
   reset,
+  statusText,
 } = useResourcePresentation(props, demo);
-const assignmentStrategy = computed(() => ({
-  team: demo.value.assignmentTeam,
-}));
-// 分配时回显当前团队，避免打开确认框后丢失已有安排。
-const initialFormValues = computed(() =>
-  formKind.value === "strategy"
-    ? assignmentStrategy.value
-    : formKind.value === "assign"
-      ? {
-          assignee:
-            demo.value.tasks.find((task) => task.key === selectedKey.value)
-              ?.assignee ?? "",
-        }
-      : undefined,
-);
 const moduleMetrics = computed(() =>
-  metrics[props.module].map((item) =>
-    props.seeded ? item : { ...item, value: 0, detail: "empty" },
-  ),
+  metrics[props.module].map((item) => ({
+    ...item,
+    // 数据资产只缩短展示名称，待处理数量沿用原指标口径。
+    label:
+      props.module === "assets" && item.label === "warning"
+        ? "pendingCount"
+        : item.label,
+    ...(props.seeded ? {} : { value: 0, detail: "empty" }),
+  })),
 );
 /** 加载隔离场景的资源；失败保留重试，禁止把请求失败显示为成功。 */
 async function load(): Promise<void> {
@@ -113,18 +101,12 @@ const evaluationDatasets = computed(
     fields.value.evaluations?.find((field) => field.key === "dataset")?.options,
 );
 
-const formTitle = computed(() =>
-  tr(
-    formKind.value === "assign"
-      ? "assign"
-      : formKind.value === "strategy"
-        ? "strategy"
-        : meta.value.create || "confirm",
-  ),
-);
+const formTitle = computed(() => tr(meta.value.create || "confirm"));
 const activeFields = computed(() => fields.value[formKind.value] ?? []);
 /** 总览快捷入口用 query 打开表单，关闭时移除标记以免刷新重开。 */
 function openForm(): void {
+  // 资产导入、项目新建和任务分配已移除，旧查询参数不能重新打开这些表单。
+  if (["assets", "projects", "tasks"].includes(props.module)) return;
   if (props.module === "workflows") {
     drawer.value = "templates";
     return;
@@ -143,23 +125,11 @@ async function submit(values: FormValues): Promise<void> {
   if (submitting.value) return;
   submitting.value = true;
   try {
-    if (formKind.value === "assign")
-      demo.value = await assignTaskApi(
-        props.sceneId,
-        selectedKey.value,
-        textValue(values, "assignee"),
-      );
-    else if (formKind.value === "strategy")
-      demo.value = await setAssignmentStrategyApi(
-        props.sceneId,
-        textValue(values, "team"),
-      );
-    else
-      demo.value = await createResourceApi(
-        props.sceneId,
-        formKind.value as CreatableModule,
-        values,
-      );
+    demo.value = await createResourceApi(
+      props.sceneId,
+      formKind.value as CreatableModule,
+      values,
+    );
     closeForm();
     message.success(tr("saved"));
   } catch {
@@ -182,14 +152,23 @@ function open(key: string): void {
   }
   const row = allRows.value.find((row) => row.key === key);
   if (!row) return;
-  selectedKey.value = key;
   selectedDetails.value = Object.entries(row)
     .filter(([key]) => !["key", "productionVersion"].includes(key))
+    // 仅精简资产详情，保留源数据及其他模块同名字段。
+    .filter(
+      ([key]) =>
+        props.module !== "assets" ||
+        !["modality", "sensorCount", "completeness", "status"].includes(key),
+    )
     .map(([key, value]) => ({
       label: key === "name" ? meta.value.list : key,
-      value: key === "status" ? tr(String(value)) : String(value),
+      value: key === "status" ? statusText(String(value)) : String(value),
     }));
   drawer.value = "details";
+}
+/** 完成时也保留数值百分比，避免进度控件默认把100%替换为完成图标。 */
+function formatProgress(percent?: number): string {
+  return `${percent ?? 0}%`;
 }
 /** 运行/部署均有确认，并在反馈中明确演示边界。 */
 function action(key: string): void {
@@ -214,21 +193,10 @@ function action(key: string): void {
     },
   });
 }
-/** 分配目标保留记录 ID，提交后只更新该行。 */
-function assign(key: string): void {
-  selectedKey.value = key;
-  formKind.value = "assign";
-  formOpen.value = true;
-}
 /** 工具栏附加操作使用抽屉或表单，不以无反馈图标占位。 */
 function secondary(): void {
   if (props.module === "assets") {
     openForm();
-    return;
-  }
-  if (props.module === "tasks") {
-    formKind.value = "strategy";
-    formOpen.value = true;
     return;
   }
   drawer.value =
@@ -264,7 +232,7 @@ watch(
   <section class="workbench-resource-page flex-column gap-24">
     <h2 class="font-xl m-0">{{ tr(meta.overview) }}</h2>
     <a-card :bordered="false" :body-style="{ padding: '0 20px' }"
-      ><MetricGrid :items="moduleMetrics"
+      ><MetricGrid :items="moduleMetrics" :show-details="module !== 'assets'"
     /></a-card>
     <a-card :bordered="false" class="wrp-module-list management-list-card">
       <a-result v-if="failed" status="error" :title="tr('operationFailed')"
@@ -291,44 +259,46 @@ watch(
               allow-clear
               ><template #prefix><SearchOutlined /></template
             ></a-input>
-            <a-select
-              v-if="meta.category"
-              v-model:value="category"
-              class="wrp-filter"
-              size="large"
-              :aria-label="tr('allTypes')"
-              :options="categories"
-            />
-            <a-select
-              v-model:value="status"
-              class="wrp-filter"
-              size="large"
-              :aria-label="tr('all')"
-              :options="statuses"
-            />
-            <a-button
-              v-if="query || status !== 'all' || category !== 'all'"
-              @click="reset"
-              >{{ tr("reset") }}</a-button
-            >
-            <a-tooltip :title="tr(meta.secondary)"
-              ><a-button
+            <template v-if="module !== 'assets'">
+              <a-select
+                v-if="meta.category"
+                v-model:value="category"
+                class="wrp-filter"
                 size="large"
-                :aria-label="tr(meta.secondary)"
-                @click="secondary"
-                ><SettingOutlined
-                  v-if="module !== 'workflows'" /><AppstoreOutlined
-                  v-else /></a-button
-            ></a-tooltip>
-            <a-button
-              v-if="meta.create"
-              type="primary"
-              size="large"
-              @click="openForm"
-              ><CloudUploadOutlined
-                v-if="module === 'assets' || module === 'models'"
-              /><PlusOutlined v-else />{{ tr(meta.create) }}</a-button
-            >
+                :aria-label="tr('allTypes')"
+                :options="categories"
+              />
+              <a-select
+                v-model:value="status"
+                class="wrp-filter"
+                size="large"
+                :aria-label="tr('all')"
+                :options="statuses"
+              />
+              <a-button
+                v-if="query || status !== 'all' || category !== 'all'"
+                @click="reset"
+                >{{ tr("reset") }}</a-button
+              >
+              <a-tooltip :title="tr(meta.secondary)"
+                ><a-button
+                  size="large"
+                  :aria-label="tr(meta.secondary)"
+                  @click="secondary"
+                  ><SettingOutlined
+                    v-if="module !== 'workflows'" /><AppstoreOutlined
+                    v-else /></a-button
+              ></a-tooltip>
+              <a-button
+                v-if="meta.create"
+                type="primary"
+                size="large"
+                @click="openForm"
+                ><CloudUploadOutlined
+                  v-if="module === 'assets' || module === 'models'"
+                /><PlusOutlined v-else />{{ tr(meta.create) }}</a-button
+              >
+            </template>
           </a-space>
         </header>
         <ResourceCards
@@ -346,7 +316,7 @@ watch(
             :table-title="tr(meta.list)"
             :data-source="tableData"
             :loading="loading"
-            :scroll="{ x: 1250 }"
+            :scroll="{ x: module === 'projects' ? 820 : 1250 }"
             size="middle"
           >
             <template #titleTool>
@@ -359,7 +329,7 @@ watch(
                 ><template #prefix><SearchOutlined /></template
               ></a-input>
               <a-button
-                v-if="module !== 'projects'"
+                v-if="meta.secondary && module !== 'projects'"
                 size="large"
                 @click="secondary"
                 >{{ tr(meta.secondary) }}</a-button
@@ -388,15 +358,11 @@ watch(
               <a-progress
                 v-else-if="column.key === 'progress'"
                 :percent="record.progress"
+                :format="formatProgress"
                 size="small"
               />
               <div v-else-if="column.key === 'action'" class="table-actions">
-                <a-button @click="open(record.key)">{{ tr("view") }}</a-button
-                ><a-button
-                  v-if="module === 'tasks'"
-                  @click="assign(record.key)"
-                  >{{ tr("assign") }}</a-button
-                >
+                <a-button @click="open(record.key)">{{ tr("view") }}</a-button>
               </div>
             </template>
           </AppTable>
@@ -408,7 +374,6 @@ watch(
       :title="formTitle"
       :fields="activeFields"
       :busy="submitting"
-      :initial-values="initialFormValues"
       @close="closeForm"
       @submit="submit"
     />

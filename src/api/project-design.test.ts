@@ -91,6 +91,65 @@ describe("项目 mock 保存", () => {
       dataType: "IMAGE",
     });
   });
+  it("旧项目从历史名称唯一迁移ID，重命名后仍保持绑定", async () => {
+    const { embodiedProjectDesignSeed } = await import("./project-design-seed");
+    const { getCreatedProjectDesignDetail } = await import("./project-design");
+    const project = await createProjectDesign({
+      ...embodiedProjectDesignSeed,
+      labelTemplate: { name: "机动车标签模版", modelMatch: "yes" },
+    });
+    await writeTestMockRecord("label-template-mocks", [
+      { id: "0001", name: "机动车标签模版" },
+    ]);
+    await writeTestMockRecord("label-template-editor:0001", {
+      name: "具身智能标签模版",
+    });
+    expect(
+      (await getCreatedProjectDesignDetail(project.projectCode))?.labelTemplate,
+    ).toMatchObject({ id: "0001" });
+    const saved = (await readTestMockRecord("project-design-v1")) as {
+      createdDetails: ProjectDetailDisplay[];
+    };
+    expect(
+      saved.createdDetails.find(
+        (item) => item.projectCode === project.projectCode,
+      )?.labelTemplate,
+    ).toMatchObject({ id: "0001" });
+    await writeTestMockRecord("label-template-mocks", [
+      { id: "0001", name: "再次重命名" },
+    ]);
+    expect(
+      (await getCreatedProjectDesignDetail(project.projectCode))?.labelTemplate,
+    ).toMatchObject({ id: "0001" });
+  });
+
+  it("旧名称重名时不猜测ID；当前名称唯一匹配时迁移一次", async () => {
+    const { embodiedProjectDesignSeed } = await import("./project-design-seed");
+    const { getCreatedProjectDesignDetail } = await import("./project-design");
+    const project = await createProjectDesign({
+      ...embodiedProjectDesignSeed,
+      labelTemplate: { name: "相同名称", modelMatch: "yes" },
+    });
+    await writeTestMockRecord("label-template-mocks", [
+      { id: "0001", name: "相同名称" },
+      { id: "0002", name: "相同名称" },
+    ]);
+    expect(
+      (await getCreatedProjectDesignDetail(project.projectCode))?.labelTemplate
+        ?.id,
+    ).toBeUndefined();
+    await writeTestMockRecord("label-template-mocks", [
+      { id: "0001", name: "旧名称" },
+    ]);
+    await writeTestMockRecord("label-template-editor:0001", {
+      name: "相同名称",
+    });
+    expect(
+      (await getCreatedProjectDesignDetail(project.projectCode))?.labelTemplate
+        ?.id,
+    ).toBe("0001");
+  });
+
   it("新增后关闭会话重建模块仍恢复列表及详情", async () => {
     const original = await getProjectDesignRows();
     const snapshot: Omit<

@@ -65,7 +65,9 @@ export function fromProjectDetail(
       ),
     },
     qualityPlan: { qualityPlanId: undefined },
-    labelTemplate: { labelTemplateId: detail.labelTemplate?.name },
+    labelTemplate: {
+      labelTemplateId: detail.labelTemplate?.id ?? detail.labelTemplate?.name,
+    },
     dataSource: {
       datasetId: detail.datasetId ?? undefined,
       dataType: detail.dataType ?? "",

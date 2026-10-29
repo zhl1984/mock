@@ -37,7 +37,8 @@
       "datasetName": "自动驾驶测试",
       "labelTemplate": {
         "name": "机动车标签模版",
-        "modelMatch": "yes"
+        "modelMatch": "yes",
+        "id": "0001"
       },
       "qualityPlan": {
         "name": "1审方案",
@@ -77,8 +78,9 @@
       "iterationConfig": null,
       "datasetName": "本地设计样本集",
       "labelTemplate": {
-        "name": "机动车标签模版",
-        "modelMatch": "yes"
+        "id": "0008",
+        "name": "具身智能标签模版（测试）",
+        "modelMatch": "no"
       },
       "qualityPlan": {
         "name": "默认质检方案",
@@ -216,8 +218,9 @@
       "iterationConfig": null,
       "datasetName": "本地设计样本集",
       "labelTemplate": {
-        "name": "机动车标签模版",
-        "modelMatch": "yes"
+        "id": "0008",
+        "name": "具身智能标签模版（测试）",
+        "modelMatch": "no"
       },
       "qualityPlan": {
         "name": "默认质检方案",
@@ -264,7 +267,8 @@
       "datasetName": "自动驾驶测试",
       "labelTemplate": {
         "name": "机动车标签模版",
-        "modelMatch": "yes"
+        "modelMatch": "yes",
+        "id": "0001"
       },
       "qualityPlan": {
         "name": "1审方案",

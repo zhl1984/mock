@@ -6,7 +6,6 @@ import {
   actorOptions,
   phaseOptions,
   resultOptions,
-  visibilityOptions,
 } from "@/api/embodied-annotation-workbench/options";
 import type { ActionSegment } from "@/api/embodied-annotation-workbench/types";
 import {
@@ -33,24 +32,19 @@ watch(
   },
   { immediate: true },
 );
-type SelectField = "label" | "phase" | "actor" | "result" | "visibility";
+type SelectField = "label" | "phase" | "actor" | "result";
 const fields = computed(() =>
   [
     { key: "label" as const, title: "name", values: actionLabelOptions },
     { key: "phase" as const, title: "phase", values: phaseOptions },
     { key: "actor" as const, title: "actor", values: actorOptions },
     { key: "result" as const, title: "result", values: resultOptions },
-    {
-      key: "visibility" as const,
-      title: "visibility",
-      values: visibilityOptions,
-    },
   ].map((field) => ({
     ...field,
     options: field.values.map((value) => ({ label: value, value })),
   })),
 );
-const textFields = ["description", "observableFact", "inference"] as const;
+const textFields = ["description", "observableFact"] as const;
 
 /** 仅接收选项中存在的业务枚举，模板不承担事件类型适配。 */
 function handleSelect(key: SelectField, value: unknown) {
@@ -81,13 +75,6 @@ function handleTime() {
     endMs > props.durationMs;
   if (!timeError.value && startMs !== null && endMs !== null)
     emit("update", { startMs, endMs });
-}
-/** 置信度通过有限整数范围约束后进入草稿。 */
-function handleConfidence(value: unknown) {
-  if (typeof value === "number")
-    emit("update", {
-      confidence: Math.min(100, Math.max(0, Math.round(value))),
-    });
 }
 </script>
 
@@ -153,15 +140,6 @@ function handleConfidence(value: unknown) {
           @change="handleSelect(field.key, $event)"
         />
       </label>
-      <label class="flex flex-column gap-6"
-        ><span class="flex-between"
-          >{{ t("embodiedWorkbench.confidence")
-          }}<b class="ap-confidence">{{ action.confidence }}%</b></span
-        ><a-slider
-          :value="action.confidence"
-          :disabled="locked"
-          @change="handleConfidence"
-      /></label>
     </div>
     <a-alert
       v-if="timeError"
@@ -200,10 +178,6 @@ function handleConfidence(value: unknown) {
 }
 .ap-required {
   color: var(--dm-error);
-}
-.ap-confidence {
-  color: var(--dm-primary);
-  font-weight: 500;
 }
 .ap-fields :deep(.ant-select) {
   width: 100%;

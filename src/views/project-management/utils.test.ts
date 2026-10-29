@@ -28,6 +28,17 @@ describe("项目详情表单快照", () => {
     draft.iteration.iterationConfig.targetAccuracy = 1;
     expect(detail.iterationConfig?.targetAccuracy).toBe(90);
   });
+  it("模版重命名后详情表单仍使用绑定ID回显", async () => {
+    const detail = (await getLocalProjectDetail("PJ202609230001"))!;
+    detail.labelTemplate = {
+      id: "0001",
+      name: "具身智能标签模版",
+      modelMatch: "yes",
+    };
+    expect(fromProjectDetail(detail).labelTemplate.labelTemplateId).toBe(
+      "0001",
+    );
+  });
   it("按业务审核层级而非对象顺序映射，保留空节点及全部角色成员", async () => {
     const detail = (await getLocalProjectDetail("PJ202609230002"))!;
     detail.qualityUserIds = { third: [1004], first: [1002, 1005] };

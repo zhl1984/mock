@@ -9,7 +9,14 @@ import {
 } from "@ant-design/icons-vue";
 import type { Metric, ModuleKey } from "@/api/scenario-workbench/types";
 import { useText } from "../useText";
-defineProps<{ items: Metric[]; clickable?: boolean }>();
+withDefaults(
+  defineProps<{
+    items: Metric[];
+    clickable?: boolean;
+    showDetails?: boolean;
+  }>(),
+  { clickable: false, showDetails: true },
+);
 const emit = defineEmits<{ navigate: [key: ModuleKey] }>();
 const { tr } = useText();
 const icons = [
@@ -60,7 +67,7 @@ function open(item: Metric): void {
             }}</span></template
           ></a-statistic
         >
-        <small class="font-xs">{{ tr(item.detail) }}</small>
+        <small v-if="showDetails" class="font-xs">{{ tr(item.detail) }}</small>
       </div>
     </component>
   </section>

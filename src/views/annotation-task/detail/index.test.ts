@@ -860,6 +860,58 @@ describe("任务管理列表项目名在标注和审核详情中回显", () => {
 });
 
 describe("具身智能工作台新标签页入口", () => {
+  it("按任务素材清单展示具身样本并点击对应样本打开工作台", async () => {
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
+      projectName: "测试具身智能",
+      sceneName: "具身智能",
+    });
+    await writeTestMockRecord(
+      `embodied-task-media:${project.projectCode}:project-task-3`,
+      [
+        {
+          itemId: "robot-sample-7",
+          mediaId: "robot-demo",
+          url: "/media/robot.mp4",
+          durationMs: 12000,
+          fps: 24,
+          width: 1280,
+          height: 720,
+        },
+      ],
+    );
+    routeState.params = {
+      projectId: project.projectCode,
+      taskId: "project-task-3",
+    };
+    routeState.name = "project-management-task-annotation-detail";
+    routeState.fullPath = `/project-management/${project.projectCode}/tasks/project-task-3/annotation`;
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
+    const cards = container.querySelectorAll<HTMLElement>(
+      ".project-task-sample-card",
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.textContent).toContain("未提交");
+    cards[0]?.click();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(
+      new URL(
+        String(open.mock.calls[0]?.[0]),
+        "http://localhost",
+      ).searchParams.get("itemId"),
+    ).toBe("robot-sample-7");
+  });
+
   it("测试VLA项目顶部工作台入口在新标签页打开驾驶VLA设计稿并携带任务上下文", async () => {
     routeState.params = {
       projectId: "PJLOCAL9009",
@@ -869,6 +921,15 @@ describe("具身智能工作台新标签页入口", () => {
     routeState.fullPath =
       "/project-management/PJLOCAL9009/tasks/project-task-1/annotation";
     const open = vi.spyOn(window, "open").mockReturnValue(null);
+    if (routeState.params.projectId === "PJLOCAL9009") {
+      const { default: seed } = await import(
+        "../../../../mock/data/vla-annotation%3APJLOCAL9009%3Aproject-task-1.json"
+      );
+      await writeTestMockRecord(
+        "vla-annotation:PJLOCAL9009:project-task-1",
+        seed,
+      );
+    }
     const container = document.createElement("div");
     const app = createApp(AnnotationTaskDetail);
     app.use(i18n);
@@ -889,6 +950,11 @@ describe("具身智能工作台新标签页入口", () => {
       "_blank",
       "noopener,noreferrer",
     );
+    expect(
+      container.querySelectorAll(".project-task-sample-card"),
+    ).toHaveLength(2);
+    expect(container.textContent).toContain("标注中 · 80%");
+    expect(container.textContent).toContain("标注完成 · 100%");
     const url = new URL(String(open.mock.calls[0]?.[0]), "http://localhost");
     expect(url.pathname).toBe("/uitool/vla-annotation");
     expect(Object.fromEntries(url.searchParams)).toEqual({

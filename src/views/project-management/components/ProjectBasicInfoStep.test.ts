@@ -87,6 +87,21 @@ beforeEach(() => {
 afterEach(() => dispose());
 
 describe("项目基础信息", () => {
+  it("在图像分类选择具身智能，分类值仍为image", async () => {
+    const { container, exposed } = await mountBasicInfo();
+    expect(
+      [...container.querySelectorAll('[role="tab"]')].map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(["图像", "点云", "文本", "大模型", "音视频", "数据采集"]);
+    button(container, "具身智能").click();
+    await nextTick();
+    expect(exposed.getForm()).toMatchObject({
+      projectTypeCategory: "image",
+      projectType: "embodied-ai",
+    });
+  });
+
   it("详情只校验日期且拒绝倒序日期，不要求补齐锁定字段", async () => {
     const originalRange = draft.basic.dateRange;
     const originalType = draft.basic.projectType;
@@ -124,7 +139,7 @@ describe("项目基础信息", () => {
     expect(container.textContent).toContain(
       "支持医学DICOM影像的多层级数据连续标注",
     );
-    expect(container.querySelectorAll(".project-type-card")).toHaveLength(6);
+    expect(container.querySelectorAll(".project-type-card")).toHaveLength(7);
     expect(container.textContent).not.toContain("2D图像v2");
     expect(container.textContent).not.toContain("2D图像连续帧V2");
     expect(

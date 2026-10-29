@@ -21,9 +21,13 @@ import {
 } from "@/api/embodied-annotation-workbench";
 import {
   loadEmbodiedTemplate,
+  getSegmentLabels,
   type WorkbenchTemplate,
 } from "@/api/embodied-annotation-workbench/template";
-import { validateEpisodeTemplate } from "@/api/embodied-annotation-workbench/template-values";
+import {
+  getAttributeDefaults,
+  validateEpisodeTemplate,
+} from "@/api/embodied-annotation-workbench/template-values";
 import type {
   ActionSegment,
   EmbodiedEpisode,
@@ -55,6 +59,8 @@ export function useWorkbench() {
   const view = ref<"segment" | "target" | "sample">("segment");
   const unit = ref<"seconds" | "frames">("seconds");
   const checked = ref(false);
+  // 仅保存本次会话尝试校验过的片段ID；新建片段不继承其他片段的错误状态。
+  const validationActionIds = ref<string[]>([]);
   const loadError = ref("");
   const templateError = ref("");
   const loading = ref(false);
@@ -62,6 +68,7 @@ export function useWorkbench() {
   const showShortcuts = ref(false);
   const preview = ref(false);
   let requestId = 0;
+  let templateRequestId = 0;
   const invalidDrafts = new Set<string>();
   const currentAction = computed(() =>
     episode.value?.actions.find((action) => action.id === actionId.value),
@@ -107,6 +114,25 @@ export function useWorkbench() {
   const warningCount = computed(
     () => issues.value.filter((issue) => issue.level === "warning").length,
   );
+  // 校验始终完整计算供确认/提交使用，展示仅放行用户明确触发过的范围。
+  const visibleIssues = computed(() =>
+    issues.value.filter((issue) => {
+      if (issue.field === "confirmed" && !checked.value) return false;
+      if (issue.actionId)
+        return validationActionIds.value.includes(issue.actionId);
+      if (issue.targetId)
+        return episode.value?.actions.some(
+          (action) =>
+            validationActionIds.value.includes(action.id) &&
+            action.targetIds.includes(issue.targetId!),
+        );
+      return checked.value;
+    }),
+  );
+  const showValidation = computed(
+    () =>
+      !!actionId.value && validationActionIds.value.includes(actionId.value),
+  );
   const sampleIndex = computed(
     () => task.value?.sampleIds.indexOf(context.value.itemId) ?? -1,
   );
@@ -129,11 +155,6 @@ export function useWorkbench() {
                 ),
               })
             : t("embodiedWorkbench.unsaved"),
-  );
-  const sourceCaption = computed(() =>
-    episode.value
-      ? `${episode.value.source} · ${(episode.value.durationMs / 1000).toFixed(3)}s`
-      : "",
   );
   const objects = useWorkbenchObjects({
     draft,
@@ -167,6 +188,33 @@ export function useWorkbench() {
   }
   /** 原始文本尚未通过属性控件校验时保留输入并提示修正。 */
   function blockInvalidDraft(): boolean {
+    // 只有仍存在于当前模版和样本中的字段才可阻断保存；切页本身不忽略非法JSON。
+    for (const key of invalidDrafts) {
+      const [scope, ownerId, labelId, attributeId] = key.split(":");
+      const schemaId = scope === "global" ? ownerId : labelId;
+      const fieldId = scope === "global" ? labelId : attributeId;
+      const label = (
+        scope === "global"
+          ? template.value?.globalLabels
+          : template.value?.labels
+      )?.find((item) => item.id === schemaId);
+      const ownerExists =
+        scope === "global" ||
+        (scope === "segment"
+          ? episode.value?.actions.some(
+              (item) => item.id === ownerId && item.labelId === labelId,
+            )
+          : episode.value?.targets.some(
+              (item) => item.id === ownerId && item.labelId === labelId,
+            ));
+      if (
+        !ownerExists ||
+        !label?.attributes.some(
+          (item) => item.id === fieldId && item.type === "json",
+        )
+      )
+        invalidDrafts.delete(key);
+    }
     if (!invalidDrafts.size) return false;
     message.warning(t("embodiedWorkbench.nextUi.attributes.invalidJson"));
     return true;
@@ -177,10 +225,23 @@ export function useWorkbench() {
   }
   /** 首次与手工重试读取模板；失败保留可恢复的业务草稿。 */
   async function handleTemplateLoad(): Promise<void> {
+    const request = ++templateRequestId;
+    const requestedContext = { ...context.value };
     templateError.value = "";
     try {
-      template.value = await loadEmbodiedTemplate(context.value);
+      const next = await loadEmbodiedTemplate(requestedContext);
+      if (
+        request !== templateRequestId ||
+        requestedContext.projectId !== context.value.projectId ||
+        requestedContext.itemId !== context.value.itemId
+      )
+        return;
+      if (JSON.stringify(next) !== JSON.stringify(template.value)) {
+        template.value = next;
+        draft.syncTemplate(next);
+      }
     } catch (error) {
+      if (request !== templateRequestId) return;
       templateError.value =
         error instanceof Error ? error.message : t(prefix + "templateFailed");
     }
@@ -214,6 +275,7 @@ export function useWorkbench() {
       view.value = "segment";
       invalidDrafts.clear();
       checked.value = false;
+      validationActionIds.value = [];
       preview.value = false;
       objects.handleCancelDraw();
     } catch (error) {
@@ -261,16 +323,63 @@ export function useWorkbench() {
     draft.endGroup();
     objects.handleCancelDraw();
     tab.value = value;
-    view.value = value === "sample" ? "sample" : "segment";
+    // 整段表单在左侧原位填写，右侧保留当前片段或对象；返回片段列表时恢复片段视图。
+    if (value === "annotations") view.value = "segment";
   }
   /** 右侧动作字段变化失效当前人工确认，连续输入按字段合并。 */
   function handleUpdate(patch: Partial<ActionSegment>): void {
     if (!currentAction.value) return;
+    // 控件重复发送相同值不应撤销人工确认或产生无效历史。
+    if (
+      Object.entries(patch).every(
+        ([field, value]) =>
+          JSON.stringify(
+            currentAction.value?.[field as keyof ActionSegment],
+          ) === JSON.stringify(value),
+      )
+    )
+      return;
     draft.updateAction(
       currentAction.value.id,
       { ...patch, status: "编辑中" },
       `action:${currentAction.value.id}:${Object.keys(patch).join(",")}`,
     );
+  }
+  /** 动作类别由稳定模版ID切换，保留时间/对象并明确确认清理旧动作答案。 */
+  function handleActionCategory(labelId: string): void {
+    const action = currentAction.value;
+    const label =
+      template.value &&
+      getSegmentLabels(template.value).find((item) => item.id === labelId);
+    if (!action || !label || locked.value || action.labelId === labelId) return;
+    const apply = () => {
+      draft.updateAction(action.id, {
+        labelId: label.id,
+        label: label.displayName,
+        attributes: getAttributeDefaults(label),
+        status: "编辑中",
+      });
+    };
+    if (action.labelId)
+      Modal.confirm({
+        title: t(prefix + "actionCategoryTitle"),
+        content: t(prefix + "actionCategoryContent"),
+        okText: t("embodiedWorkbench.confirm"),
+        cancelText: t("embodiedWorkbench.cancel"),
+        onOk: apply,
+      });
+    else apply();
+  }
+  /** 仅处理人工录入的问题；自动校验仍以真实标注数据重新计算。 */
+  function handleResolveIssue(id: string): void {
+    const action = currentAction.value;
+    if (!action || locked.value) return;
+    draft.updateAction(action.id, {
+      issues: action.issues.map((issue) =>
+        issue.id === id ? { ...issue, resolved: true } : issue,
+      ),
+      status: "编辑中",
+    });
   }
   /** 整段语义与模板全局值分别保存，不复制进动作模型。 */
   function handleEpisodeUpdate(patch: Partial<EmbodiedEpisode>): void {
@@ -364,28 +473,42 @@ export function useWorkbench() {
       issue.id.startsWith("episode") ||
       issue.field?.startsWith("global:")
     )
-      view.value = "sample";
+      tab.value = "sample";
     if (issue.frame !== undefined && episode.value)
       handleSeek(frameTime(issue.frame, episode.value.fps));
     await nextTick();
     const controls = [
       ...document.querySelectorAll<HTMLElement>(
-        ".workbench-inspector input, .workbench-inspector textarea, .workbench-inspector select",
+        tab.value === "sample"
+          ? ".workbench-sidebar input, .workbench-sidebar textarea, .workbench-sidebar select"
+          : ".workbench-inspector input, .workbench-inspector textarea, .workbench-inspector select",
       ),
     ];
     const control = controls.find(
       (item) =>
-        item.dataset.field === issue.field ||
-        item.dataset.attributeId === issue.field?.replace("attribute:", ""),
+        item.closest<HTMLElement>("[data-field]")?.dataset.field ===
+          issue.field ||
+        item.closest<HTMLElement>("[data-attribute-id]")?.dataset
+          .attributeId === issue.field?.split("attribute:").pop(),
     );
+    control?.scrollIntoView?.({ block: "center" });
     control?.focus();
   }
   /** 确认片段仅校验当前内容，其他片段的问题留到整体检查定位。 */
   function handleConfirm(): void {
-    if (blockInvalidDraft()) return;
     const action = currentAction.value;
     if (!action || locked.value) return;
-    const issue = issues.value.find(
+    if (!validationActionIds.value.includes(action.id))
+      validationActionIds.value = [...validationActionIds.value, action.id];
+    if (blockInvalidDraft()) return;
+    // 当前确认只检查内容，不把“尚未人工确认”本身作为确认的前置阻断。
+    const contentIssues = [
+      ...draft.issues.value,
+      ...(template.value && episode.value
+        ? validateEpisodeTemplate(episode.value, template.value)
+        : []),
+    ];
+    const issue = contentIssues.find(
       (item) =>
         item.level === "error" &&
         item.field !== "confirmed" &&
@@ -408,6 +531,11 @@ export function useWorkbench() {
   /** 原 API 实际写入成功才反馈成功，并保留并发输入的脏状态。 */
   async function handleSave(): Promise<boolean> {
     if (blockInvalidDraft()) return false;
+    await handleTemplateLoad();
+    if (templateError.value) {
+      message.error(templateError.value);
+      return false;
+    }
     const saved = await draft.save();
     if (saved) message.success(t("embodiedWorkbench.saveSuccess"));
     else message.error(draft.error.value || t("embodiedWorkbench.saveFailed"));
@@ -420,9 +548,11 @@ export function useWorkbench() {
   }
   /** 全局检查保留错误定位，全部必要条件通过才进入预览。 */
   function handleCheck(): void {
-    if (blockInvalidDraft()) return;
     if (!template.value || locked.value) return;
     checked.value = true;
+    validationActionIds.value =
+      episode.value?.actions.map((action) => action.id) ?? [];
+    if (blockInvalidDraft()) return;
     const first = issues.value.find((issue) => issue.level === "error");
     if (first) {
       tab.value = "issues";
@@ -434,6 +564,11 @@ export function useWorkbench() {
   /** 预览确认后仍重新执行 API 校验，保存质检状态才锁定。 */
   async function handleSubmit(): Promise<void> {
     if (blockInvalidDraft()) return;
+    await handleTemplateLoad();
+    if (templateError.value) {
+      message.error(templateError.value);
+      return;
+    }
     if (issues.value.some((issue) => issue.level === "error")) {
       preview.value = false;
       handleCheck();
@@ -525,6 +660,7 @@ export function useWorkbench() {
   function handleBack(): void {
     draft.endGroup();
     view.value = "segment";
+    tab.value = "annotations";
     targetId.value = undefined;
   }
   /** 时间单位切换只影响显示，不产生草稿修改。 */
@@ -540,6 +676,7 @@ export function useWorkbench() {
   });
   onBeforeUnmount(() => {
     requestId++;
+    templateRequestId++;
     window.removeEventListener("beforeunload", handleBeforeUnload);
     window.removeEventListener("keydown", handleKeyboard);
   });
@@ -565,12 +702,13 @@ export function useWorkbench() {
     unit,
     checked,
     issues,
+    visibleIssues,
+    showValidation,
     errorCount,
     warningCount,
     linkedObjects,
     frameCount,
     saveCaption,
-    sourceCaption,
     atStart,
     atEnd,
     loading,
@@ -586,6 +724,8 @@ export function useWorkbench() {
     handleSelect,
     handleTab,
     handleUpdate,
+    handleActionCategory,
+    handleResolveIssue,
     handleEpisodeUpdate,
     handleAdd,
     handleTimelineUpdate,

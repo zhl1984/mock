@@ -56,6 +56,7 @@ describe("label template create modal", () => {
       expect(modalText).toContain(category);
     }
     expect(modalText).toContain("2D图像");
+    expect(modalText).toContain("具身智能");
     expect(modalText).not.toContain("2D图像v2");
     expect(modalText).not.toContain("2D图像连续帧V2");
     expect(modalText).toContain("视频识别追踪");
@@ -91,7 +92,7 @@ describe("label template create modal", () => {
     ).toBeNull();
     expect(
       document.body.querySelectorAll(".label-template-type-card"),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
     expect(
       document.body
         .querySelector(".label-template-type-grid")
@@ -137,6 +138,43 @@ describe("label template create modal", () => {
     expect(
       document.body.querySelectorAll(".label-template-type-card"),
     ).toHaveLength(2);
+  });
+
+  it("在图像分类选择具身智能并提交稳定类型值", async () => {
+    const created = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(LabelTemplateCreateModal, {
+      open: true,
+      onCreated: created,
+    });
+    app.use(i18n).use(Antd);
+    app.mount(container);
+    dispose = () => app.unmount();
+    await nextTick();
+    const modal = document.body.querySelector(".ant-modal")!;
+    expect(
+      [...modal.querySelectorAll('[role="tab"]')].map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(["图像", "点云", "文本", "大模型", "音视频", "数据采集"]);
+    const input = modal.querySelector<HTMLInputElement>("input")!;
+    input.value = "具身测试";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    modal
+      .querySelector<HTMLButtonElement>('[data-template-type="embodied-ai"]')!
+      .click();
+    await nextTick();
+    [...modal.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.replace(/\s/g, "") === "确认")!
+      .click();
+    await nextTick();
+    expect(created).toHaveBeenCalledWith({
+      name: "具身测试",
+      category: "image",
+      dataType: "embodied-ai",
+      description: "",
+    });
   });
 
   it("提交名称、具体数据类型和描述", async () => {

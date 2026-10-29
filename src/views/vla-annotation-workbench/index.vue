@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
+import { useVlaBridge } from "./useVlaBridge";
 const route = useRoute();
+const workbenchFrame = ref<HTMLIFrameElement | null>(null);
+useVlaBridge(workbenchFrame, () => ({
+  projectId: String(route.query.projectId ?? ""),
+  taskId: String(route.query.taskId ?? ""),
+}));
 
 // 内部复用自包含交付页，公开地址及鉴权统一交给平台路由。
 // 保留已编码的查询串与锚点，避免任务上下文二次编码或遗漏。
@@ -14,6 +20,7 @@ const workbenchSrc = computed(
 
 <template>
   <iframe
+    ref="workbenchFrame"
     class="vla-annotation-workbench"
     :src="workbenchSrc"
     :title="$t('vlaWorkbench.title')"

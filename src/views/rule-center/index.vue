@@ -8,7 +8,7 @@ import {
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
-import { deleteRuleApi, type RuleListItem } from "@/api/rule";
+import { copyRuleApi, deleteRuleApi, type RuleListItem } from "@/api/rule";
 import { useRuleStore } from "@/stores/rule";
 import utils from "@/utils";
 import type { DmTableColumn } from "@/components/Table/types";
@@ -20,6 +20,7 @@ const router = useRouter();
 const ruleStore = useRuleStore();
 const searchText = ref("");
 const filteredRules = ref<RuleRecord[]>([]);
+const copyingRuleId = ref<number>();
 
 /** 进入新建规则二级页面。 */
 function handleCreate(): void {
@@ -34,11 +35,12 @@ function handleOpenRule(rule: RuleRecord, mode: "view" | "edit"): void {
   });
 }
 
+/** 规则不再绑定标签，搜索只匹配当前可见名称和描述。 */
 function filterRules(keyword: string): RuleRecord[] {
   const records = ruleStore.rules;
   if (!keyword) return [...records];
   return records.filter((rule) =>
-    [rule.ruleName, rule.ruleDescription, rule.labelName].some((value) =>
+    [rule.ruleName, rule.ruleDescription].some((value) =>
       value?.toLocaleLowerCase().includes(keyword),
     ),
   );
@@ -59,6 +61,25 @@ watch(
   },
   { immediate: true },
 );
+
+/** 复制成功后刷新同一列表；读取或保存失败不插入临时行。 */
+async function handleCopyRule(rule: RuleRecord): Promise<void> {
+  if (copyingRuleId.value !== undefined) return;
+  copyingRuleId.value = rule.id;
+  try {
+    const result = await copyRuleApi(rule.id);
+    if (String(result.code) !== "0" || !result.data)
+      throw new Error(result.message || t("genericRules.copyFailed"));
+    await ruleStore.refresh();
+    message.success(t("genericRules.copySuccess"));
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error ? error.message : t("genericRules.copyFailed"),
+    );
+  } finally {
+    copyingRuleId.value = undefined;
+  }
+}
 
 /** 打开规则删除确认框，接口成功后刷新规则 Store。 */
 function handleDeleteRule(rule: RuleRecord): void {
@@ -103,17 +124,11 @@ const columns = computed<DmTableColumn<RuleRecord>[]>(() => [
     minWidth: 300,
   },
   {
-    title: t("ruleCenter.table.label"),
-    key: "label",
-    dataIndex: "labelName",
-    width: 180,
-  },
-  {
     title: t("ruleCenter.table.actions"),
     key: "actions",
     className: "table-actions-cell",
     fixed: "right",
-    width: 140,
+    width: 190,
   },
 ]);
 
@@ -131,7 +146,7 @@ onUnmounted(() => {
         :columns="columns"
         :data-source="filteredRules"
         :loading="ruleStore.status === 'loading'"
-        :scroll="{ x: 1040 }"
+        :scroll="{ x: 860 }"
       >
         <template #titleTool>
           <a-input
@@ -163,6 +178,14 @@ onUnmounted(() => {
                 @click="handleOpenRule(record as RuleRecord, 'edit')"
               >
                 {{ t("ruleCenter.actions.edit") }}
+              </a-button>
+              <a-button
+                type="link"
+                :loading="copyingRuleId === record.id"
+                :disabled="copyingRuleId !== undefined"
+                @click="handleCopyRule(record as RuleRecord)"
+              >
+                {{ t("genericRules.copy") }}
               </a-button>
               <a-button
                 type="link"

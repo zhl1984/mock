@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 import {
   useMockFileStorage,
   readTestMockRecord,
@@ -7,6 +8,7 @@ import {
 
 useMockFileStorage();
 
+import { createLabelTemplateMock } from "./mock-data";
 import {
   getLabelTemplateEditorData,
   parseLabelTemplateEditorJson,
@@ -19,6 +21,68 @@ beforeEach(() => {
 });
 
 describe("label template editor model", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("发布模式可保存响应式模版规则草稿且不请求Mock文件接口", async () => {
+    const original = await getLabelTemplateEditorData("0001");
+    const data = ref({
+      ...original,
+      labelRuleBindings: [{ labelId: "car", enabled: false, ruleIds: [7] }],
+    });
+    vi.stubEnv("DEV", false);
+    const fetch = vi.spyOn(window, "fetch");
+    await saveLabelTemplateEditorData("remote-binding-test", data.value);
+    expect(
+      (await getLabelTemplateEditorData("remote-binding-test"))
+        .labelRuleBindings,
+    ).toEqual(data.value.labelRuleBindings);
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockRestore();
+  });
+  it("旧快照默认无启用项，JSON导出解析和重读保留规则ID及关闭状态", async () => {
+    const original = await getLabelTemplateEditorData("0001");
+    expect(original.labelRuleBindings ?? []).toEqual([]);
+    const data = {
+      ...original,
+      labelRuleBindings: [{ labelId: "car", enabled: false, ruleIds: [-2, 7] }],
+    };
+    await saveLabelTemplateEditorData("0001", data);
+    expect(
+      (await getLabelTemplateEditorData("0001")).labelRuleBindings,
+    ).toEqual(data.labelRuleBindings);
+    expect(
+      parseLabelTemplateEditorJson(JSON.stringify(data))?.labelRuleBindings,
+    ).toEqual(data.labelRuleBindings);
+    expect(
+      parseLabelTemplateEditorJson(
+        JSON.stringify({
+          ...data,
+          labelRuleBindings: [
+            { labelId: "car", enabled: true, ruleIds: [7, 7] },
+          ],
+        }),
+      ),
+    ).toBeNull();
+  });
+  it("图像分类的具身智能模版首次编辑使用具身布局并保存回显", async () => {
+    const item = await createLabelTemplateMock({
+      name: "动作配置",
+      category: "image",
+      dataType: "embodied-ai",
+      description: "",
+    });
+    const data = await getLabelTemplateEditorData(item.id);
+    expect(data).toMatchObject({
+      editorKind: "embodied",
+      name: "动作配置",
+      labels: [],
+      globalLabels: [],
+    });
+    await saveLabelTemplateEditorData(item.id, data);
+    expect((await getLabelTemplateEditorData(item.id)).editorKind).toBe(
+      "embodied",
+    );
+  });
+
   it("初始样例提供默认属性，旧草稿和 JSON 导入保留空属性列表", async () => {
     const data = await getLabelTemplateEditorData("0001");
     expect(data.labels.every((item) => item.attributes.length === 1)).toBe(

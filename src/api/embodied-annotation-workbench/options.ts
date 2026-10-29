@@ -2,7 +2,6 @@ import type {
   ActionPhase,
   ActionActor,
   ActionResult,
-  Visibility,
   TargetState,
   InteractionEvent,
 } from "./types";
@@ -40,12 +39,6 @@ export const resultOptions: ActionResult[] = [
   "失败",
   "中断",
   "无法判断",
-];
-export const visibilityOptions: Visibility[] = [
-  "清晰",
-  "部分遮挡",
-  "严重遮挡",
-  "不可见",
 ];
 export const targetStateOptions: TargetState[] = [
   "货架上",

@@ -46,6 +46,7 @@ import { formatDate, formatDateTime } from "@/utils/format";
 import {
   EMBODIED_DESIGNER_CODE,
   getEmbodiedTask,
+  getEmbodiedSampleSubmitted,
   type EmbodiedTask,
 } from "@/api/embodied-annotation-workbench";
 import { goToScenarioWorkbench } from "@/utils/common";
@@ -61,8 +62,16 @@ import {
   type ProjectTaskRow,
 } from "@/views/task-management/project-task-mock";
 
+import { loadVlaTask } from "@/api/vla-annotation-workbench";
+
 const VLA_DESIGN_PROJECT_CODE = "PJLOCAL9009";
 const VLA_WORKBENCH_PATH = "uitool/vla-annotation";
+const isVlaDemoTask = computed(
+  () =>
+    isProjectTaskDetail.value &&
+    !isReviewTaskDetail.value &&
+    String(route.params.projectId) === VLA_DESIGN_PROJECT_CODE,
+);
 
 const { t } = useI18n();
 const route = useRoute();
@@ -184,6 +193,57 @@ async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
       ? createMedicalTaskDetail(row)
       : createPointCloudTaskDetail(row);
   }
+  // VLA 演示从同一业务样例读取五条状态，不复用其他任务的六条通用卡片。
+  const vlaSamples = isVlaDemoTask.value
+    ? (await loadVlaTask(projectCode, taskId.value)).samples.map(
+        (sample, index) => {
+          const confirmed = sample.segments.filter(
+            (segment) => segment.confirmed,
+          ).length;
+          const percent = Math.round(
+            (confirmed / Math.max(1, sample.segments.length)) * 100,
+          );
+          return {
+            id: sample.itemId,
+            code: `#${index + 1}`,
+            name: `${sample.episodeId} · ${sample.name}`,
+            status:
+              percent === 100
+                ? ("completed" as const)
+                : ("annotating" as const),
+            issueLevel: "none" as const,
+            issueCount: 0,
+            location: {
+              confirmedPercent: percent,
+              submitted: Number(sample.submitted),
+            },
+          };
+        },
+      )
+    : null;
+  // 具身样本入口与工作台共用任务素材ID，状态以已保存的提交结果为准。
+  const embodiedSamples = embodiedTool.value
+    ? await Promise.all(
+        embodiedTool.value.samples.map(async (sample, index) => {
+          const submitted = await getEmbodiedSampleSubmitted({
+            projectId: projectCode,
+            taskId: taskId.value,
+            itemId: sample.itemId,
+          });
+          return {
+            id: sample.itemId,
+            code: `#${index + 1}`,
+            name:
+              sample.url.split(/[?#]/)[0]?.split("/").pop() || sample.itemId,
+            status: submitted
+              ? ("completed" as const)
+              : ("annotating" as const),
+            issueLevel: "none" as const,
+            issueCount: 0,
+          };
+        }),
+      )
+    : null;
   return {
     id: taskId.value,
     projectCode,
@@ -200,36 +260,39 @@ async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
     status: "annotating",
     annotatorId: 1,
     assigneeName: "标注员A",
-    sampleCount: 6,
+    sampleCount: embodiedSamples?.length ?? vlaSamples?.length ?? 6,
     startedAt: "2026-09-23",
     deadlineAt: "2026-09-30",
-    samples: Array.from({ length: 6 }, (_, index) => ({
-      id: `project-sample-${index + 1}`,
-      code: `#${index + 1}`,
-      name: `样本${index + 1}`,
-      status: "completed" as const,
-      issueLevel:
-        index === 2 || index === 3
-          ? ("suggestion" as const)
-          : index === 4
-            ? ("mustFix" as const)
-            : ("none" as const),
-      issueCount: isReviewTaskDetail.value
-        ? index === 2 || index === 3 || index === 4
-          ? 3
-          : 0
-        : index === 2 || index === 3 || index === 4
-          ? 1
-          : 0,
-      issueSummary:
-        index === 2
-          ? "车牌区域未完整框选"
-          : index === 3
-            ? "车辆框选范围存在偏移"
+    samples:
+      embodiedSamples ??
+      vlaSamples ??
+      Array.from({ length: 6 }, (_, index) => ({
+        id: `project-sample-${index + 1}`,
+        code: `#${index + 1}`,
+        name: `样本${index + 1}`,
+        status: "completed" as const,
+        issueLevel:
+          index === 2 || index === 3
+            ? ("suggestion" as const)
             : index === 4
-              ? "车身属性未完成审核"
-              : undefined,
-    })),
+              ? ("mustFix" as const)
+              : ("none" as const),
+        issueCount: isReviewTaskDetail.value
+          ? index === 2 || index === 3 || index === 4
+            ? 3
+            : 0
+          : index === 2 || index === 3 || index === 4
+            ? 1
+            : 0,
+        issueSummary:
+          index === 2
+            ? "车牌区域未完整框选"
+            : index === 3
+              ? "车辆框选范围存在偏移"
+              : index === 4
+                ? "车身属性未完成审核"
+                : undefined,
+      })),
     validationRecords: [],
   };
 }
@@ -291,7 +354,7 @@ const filteredSamples = computed(() => {
       (sampleFilter.value === "rework" && sample.issueLevel === "mustFix") ||
       (sampleFilter.value === "ai" && sample.issueLevel === "suggestion");
     // 独立项目样例按实际进度区分已提交与未提交，不借用问题标签表示完成。
-    if (designTask.value) {
+    if (designTask.value || isVlaDemoTask.value) {
       const matchesDesignFilter =
         sampleFilter.value === "all" ||
         (sampleFilter.value === "labeled" && sample.status === "completed") ||
@@ -336,7 +399,10 @@ async function loadDetail() {
       const mockDetail = await createProjectTaskMockDetail();
       detail.value = mockDetail;
       const mockQualityRecords =
-        designTask.value || taskId.value === "project-task-no-record"
+        designTask.value ||
+        embodiedTool.value ||
+        isVlaDemoTask.value ||
+        taskId.value === "project-task-no-record"
           ? []
           : [
               {
@@ -492,6 +558,36 @@ function openDesignWorkbench(sample?: AnnotationTaskSample) {
   window.open(href, "_blank", "noopener,noreferrer");
 }
 
+/** VLA顶部与卡片共用入口，保证指定样本ID传入工作台。 */
+function openVlaWorkbench(sample?: AnnotationTaskSample) {
+  if (!sample?.id || !taskId.value) {
+    message.warning(t("annotationTask.feedback.workbenchFailed"));
+    return;
+  }
+  const query = new URLSearchParams({
+    projectId: String(route.params.projectId),
+    taskId: taskId.value,
+    itemId: sample.id,
+  });
+  window.open(
+    `${import.meta.env.BASE_URL}${VLA_WORKBENCH_PATH}?${query}`,
+    "_blank",
+    "noopener,noreferrer",
+  );
+}
+/** VLA卡片状态区分完成、进行中与待标注，避免借用质检问题标记。 */
+function getVlaSampleStatusText(sample: AnnotationTaskSample): string {
+  const percent = Number(sample.location?.confirmedPercent ?? 0);
+  return t(
+    percent === 100
+      ? "vlaWorkbench.completed"
+      : percent > 0
+        ? "vlaWorkbench.inProgress"
+        : "vlaWorkbench.pending",
+    { percent },
+  );
+}
+
 /** 医疗和点云按项目绑定工具；道路2D保留原工作台入口和任务上下文。 */
 function handleOpenWorkbench() {
   if (designTask.value && !isReviewTaskDetail.value) {
@@ -505,22 +601,7 @@ function handleOpenWorkbench() {
     !embodiedTool.value &&
     projectId === VLA_DESIGN_PROJECT_CODE
   ) {
-    const sample = detail.value?.samples[0];
-    if (!taskId.value || !sample?.id) {
-      message.warning(t("annotationTask.feedback.workbenchFailed"));
-      return;
-    }
-    // 设计稿由项目自身提供，避免入口依赖单独运行的 4179 预览服务。
-    const query = new URLSearchParams({
-      projectId,
-      taskId: taskId.value,
-      itemId: sample.id,
-    });
-    window.open(
-      `${import.meta.env.BASE_URL}${VLA_WORKBENCH_PATH}?${query}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    openVlaWorkbench(detail.value?.samples[0]);
     return;
   }
   if (
@@ -551,9 +632,11 @@ function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
   openWorkbench(sample);
 }
 
-/** 医疗和点云样本定位到各自工具，其他项目保持原有交互。 */
+/** 设计样本定位到各自工具，具身入口保留任务绑定的实际素材ID。 */
 function handleOpenProjectSample(sample: AnnotationTaskSample) {
   if (designTask.value) openDesignWorkbench(sample);
+  else if (embodiedTool.value) openWorkbench(sample);
+  else if (isVlaDemoTask.value) openVlaWorkbench(sample);
 }
 
 /** 独立项目样本标签按任务类型与实际提交进度显示。 */
@@ -985,21 +1068,33 @@ watch([taskId, () => route.params.projectId], () => {
                 v-for="(sample, index) in displayedSamples"
                 :key="sample.id"
                 class="project-task-sample-card"
-                :role="designTask ? 'button' : undefined"
-                :tabindex="designTask ? 0 : undefined"
-                :aria-label="designTask ? sample.name : undefined"
+                :role="
+                  designTask || embodiedTool || isVlaDemoTask
+                    ? 'button'
+                    : undefined
+                "
+                :tabindex="
+                  designTask || embodiedTool || isVlaDemoTask ? 0 : undefined
+                "
+                :aria-label="
+                  designTask || embodiedTool || isVlaDemoTask
+                    ? sample.name
+                    : undefined
+                "
                 @click="handleOpenProjectSample(sample)"
                 @keydown.enter="handleOpenProjectSample(sample)"
                 @keydown.space.prevent="handleOpenProjectSample(sample)"
               >
                 <div class="project-task-sample-preview" />
                 <div class="project-task-sample-content">
-                  <strong v-if="designTask">{{ sample.name }}</strong>
+                  <strong v-if="designTask || embodiedTool || isVlaDemoTask">{{
+                    sample.name
+                  }}</strong>
                   <strong v-else
                     >样本 {{ String(index + 1).padStart(3, "0") }}</strong
                   >
                   <div class="project-task-sample-tags">
-                    <template v-if="designTask">
+                    <template v-if="designTask || embodiedTool">
                       <a-tag
                         :color="
                           sample.status === 'completed' ? 'success' : 'default'
@@ -1007,6 +1102,14 @@ watch([taskId, () => route.params.projectId], () => {
                       >
                         {{ getDesignSampleStatusText(sample) }}
                       </a-tag>
+                    </template>
+                    <template v-else-if="isVlaDemoTask">
+                      <a-tag
+                        :color="
+                          sample.status === 'completed' ? 'success' : 'default'
+                        "
+                        >{{ getVlaSampleStatusText(sample) }}</a-tag
+                      >
                     </template>
                     <template v-else-if="isReviewTaskDetail">
                       <a-tag

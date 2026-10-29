@@ -38,6 +38,8 @@ export type LabelAttributeValueType =
 export type LabelAttributeDefaultValue = unknown;
 
 export type LabelAttributeOption = {
+  /** 通用规则编辑草稿保留选项控件身份，不参与真实标签API。 */
+  editorId?: string;
   value: string;
   label: string;
   description?: string;
@@ -75,6 +77,8 @@ export type LabelPropertyToolBinding = {
 
 /** 标签详情中的属性对象，字段与接口文档完全一致。 */
 export type LabelAttribute = {
+  /** 仅通用规则Mock属性使用，真实标签接口保持原协议。 */
+  optionsMultiple?: boolean;
   id: number;
   attributeName: string;
   config: LabelAttributeConfig;

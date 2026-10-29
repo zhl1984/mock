@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   AimOutlined,
@@ -21,7 +21,6 @@ import {
   actionLabelOptions,
   actorOptions,
   resultOptions,
-  visibilityOptions,
 } from "@/api/embodied-annotation-workbench/options";
 import {
   frameIndex,
@@ -29,30 +28,37 @@ import {
   lastFrameIndex,
 } from "@/views/embodied-annotation-workbench/time-utils";
 import TemplateAttributes from "./TemplateAttributes.vue";
+import EpisodeSemantics from "./EpisodeSemantics.vue";
 
-const props = defineProps<{
-  episode: EmbodiedEpisode;
-  action?: ActionSegment;
-  target?: TargetObject;
-  template: WorkbenchTemplate | null;
-  view: "segment" | "target" | "sample";
-  unit: "seconds" | "frames";
-  currentMs: number;
-  locked: boolean;
-  issues: QualityIssue[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    episode: EmbodiedEpisode;
+    action?: ActionSegment;
+    target?: TargetObject;
+    template: WorkbenchTemplate | null;
+    view: "segment" | "target" | "sample";
+    unit: "seconds" | "frames";
+    currentMs: number;
+    locked: boolean;
+    issues: QualityIssue[];
+    showValidation?: boolean;
+  }>(),
+  { action: undefined, target: undefined, showValidation: true },
+);
 const emit = defineEmits<{
   action: [patch: Partial<ActionSegment>];
   episode: [patch: Partial<EmbodiedEpisode>];
   target: [patch: Partial<TargetObject>];
   attribute: [
-    scope: "target" | "global",
+    scope: "target" | "global" | "segment",
     labelId: string,
     attributeId: string,
     value: AttributeValue,
   ];
   invalidDraft: [id: string, invalid: boolean];
   category: [labelId: string];
+  actionCategory: [labelId: string];
+  resolveIssue: [id: string];
   addObject: [];
   selectTarget: [id: string];
   unlinkTarget: [id: string];
@@ -66,6 +72,55 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const prefix = "embodiedWorkbench.nextUi.inspector";
+const showBoundaryHelp = ref(false);
+const isEmbodied = computed(() => props.template?.editorKind === "embodied");
+const actionLabel = computed(() =>
+  props.template?.labels.find(
+    (label) => label.scope === "segment" && label.id === props.action?.labelId,
+  ),
+);
+const actionOptions = computed(
+  () =>
+    props.template?.labels
+      .filter((label) => label.scope === "segment")
+      .map((label) => ({ value: label.id, label: label.displayName })) ?? [],
+);
+/** 动作选择只传稳定ID，父层负责确认切换及答案初始化。 */
+function handleActionCategory(value: unknown): void {
+  if (
+    !props.locked &&
+    typeof value === "string" &&
+    actionOptions.value.some((item) => item.value === value)
+  )
+    emit("actionCategory", value);
+}
+/** 当前动作属性仅更新当前片段，不写固定枚举字段。 */
+function handleSegmentAttribute(
+  attributeId: string,
+  value: AttributeValue,
+): void {
+  if (!props.locked && actionLabel.value)
+    emit("attribute", "segment", actionLabel.value.id, attributeId, value);
+}
+/** JSON临时输入按片段和属性独立登记。 */
+function handleSegmentInvalidDraft(
+  attributeId: string,
+  invalid: boolean,
+): void {
+  emit(
+    "invalidDraft",
+    `segment:${props.action?.id}:${actionLabel.value?.id}:${attributeId}`,
+    invalid,
+  );
+}
+/** 历史人工问题可确认已处理，自动校验项不允许直接忽略。 */
+function canResolveIssue(id: string): boolean {
+  return !props.locked && !!props.action?.issues.some((item) => item.id === id);
+}
+/** 通知父层处理原始人工问题，保留其他问题和标注。 */
+function handleResolveIssue(id: string): void {
+  if (canResolveIssue(id)) emit("resolveIssue", id);
+}
 const frameMode = computed(() => props.unit === "frames");
 const empty = computed(() =>
   props.view === "segment"
@@ -112,7 +167,11 @@ const targetLabel = computed(() =>
 const categoryOptions = computed(
   () =>
     props.template?.labels
-      .filter((label) => label.tool === "rectangle")
+      .filter(
+        (label) =>
+          label.tool === "rectangle" &&
+          (!isEmbodied.value || label.scope === "object"),
+      )
       .map((label) => ({ value: label.id, label: label.displayName })) ?? [],
 );
 const references = computed(
@@ -145,13 +204,7 @@ const currentFrameExists = computed(() =>
       frameIndex(props.currentMs, props.episode.durationMs, props.episode.fps),
   ),
 );
-const canDraw = computed(
-  () =>
-    !!props.action &&
-    props.currentMs >= props.action.startMs &&
-    props.currentMs <= props.action.endMs &&
-    !props.locked,
-);
+const canDraw = computed(() => !!props.action && !props.locked);
 const scopedIssues = computed(() =>
   props.issues.filter((issue) => {
     if (issue.resolved) return false;
@@ -159,37 +212,14 @@ const scopedIssues = computed(() =>
       return issue.targetId === props.target?.id && !!props.target;
     if (props.view === "segment")
       return (
+        // 人工确认待办仅在全局检查列表展示，不作为当前片段内容错误重复提示。
+        issue.field !== "confirmed" &&
         issue.actionId === props.action?.id &&
         (!issue.targetId || issue.field === "targetIds") &&
         !!props.action
       );
     return !issue.actionId && !issue.targetId;
   }),
-);
-const globalLabels = computed(
-  () =>
-    props.template?.globalLabels.map((label) => ({
-      label,
-      fieldPrefix: `globalAttributes.${label.id}.`,
-      values: props.episode.globalAttributes?.[label.id],
-      update: (attributeId: string, value: AttributeValue) =>
-        handleGlobalAttribute(label.id, attributeId, value),
-      invalidDraft: (attributeId: string, invalid: boolean) =>
-        handleInvalidDraft("global", label.id, attributeId, invalid),
-      // Global issues carry the label ID because attribute IDs can repeat across labels.
-      issues: scopedIssues.value
-        .filter(
-          (issue) =>
-            issue.field?.startsWith(`globalAttributes.${label.id}.`) ||
-            issue.field?.startsWith(`global:${label.id}:`),
-        )
-        .map((issue) => ({
-          ...issue,
-          field: issue.field?.startsWith(`global:${label.id}:`)
-            ? issue.field.slice(`global:${label.id}:`.length)
-            : issue.field?.slice(`globalAttributes.${label.id}.`.length),
-        })),
-    })) ?? [],
 );
 const timeFields = computed(() =>
   (["startMs", "endMs"] as const).map((field) => ({
@@ -218,8 +248,6 @@ const mainFields = computed(() => [
   { key: "actor" as const, options: options(actorOptions) },
 ]);
 const results = computed(() => options(resultOptions));
-const visibility = computed(() => options(visibilityOptions));
-const outcomes = computed(() => options(["已完成", "未完成", "无法判断"]));
 
 /**
  * Translate presentation labels while keeping persisted business enum values unchanged.
@@ -286,7 +314,7 @@ function handleBoundary(field: "startMs" | "endMs"): void {
  * Translated option labels never enter patches; the API retains its existing enums.
  */
 function handleSelect(
-  field: "label" | "actor" | "result" | "visibility",
+  field: "label" | "actor" | "result",
   value: unknown,
 ): void {
   if (props.locked || !props.action || typeof value !== "string") return;
@@ -294,56 +322,16 @@ function handleSelect(
     label: actionLabelOptions,
     actor: actorOptions,
     result: resultOptions,
-    visibility: visibilityOptions,
   };
   if (allowed[field].some((option) => option === value))
     emit("action", { [field]: value });
 }
 /**
  * Text changes remain controlled and leave historical fields untouched.
- * A description edit must not replace legacy observable facts, inference or events.
+ * A description edit must not replace observable facts or events.
  */
-function handleActionText(
-  field: "description" | "inference",
-  value: string,
-): void {
+function handleActionText(field: "description", value: string): void {
   if (!props.locked && props.action) emit("action", { [field]: value });
-}
-/**
- * Human confidence accepts finite percentages only.
- * Missing or out-of-range percentages are not silently converted into valid answers.
- */
-function handleConfidence(value: unknown): void {
-  if (
-    !props.locked &&
-    props.action &&
-    typeof value === "number" &&
-    Number.isFinite(value) &&
-    value >= 0 &&
-    value <= 100
-  )
-    emit("action", { confidence: value });
-}
-/**
- * Sample text is shared once by all action segments.
- * The same task context is inherited by every segment; no per-action copy is created.
- */
-function handleEpisodeText(
-  field: "taskDescription" | "taskNote",
-  value: string,
-): void {
-  if (!props.locked) emit("episode", { [field]: value });
-}
-/**
- * The optional legacy outcome remains unset until the user explicitly selects it.
- * Legacy episodes can omit taskOutcome, so rendering must not choose the first option.
- */
-function handleOutcome(value: unknown): void {
-  if (
-    !props.locked &&
-    (value === "已完成" || value === "未完成" || value === "无法判断")
-  )
-    emit("episode", { taskOutcome: value });
 }
 /**
  * Object names belong to the stable object, not a copy in the current segment.
@@ -396,20 +384,22 @@ function handleTargetInvalidDraft(attributeId: string, invalid: boolean): void {
   if (targetLabel.value)
     handleInvalidDraft("target", targetLabel.value.id, attributeId, invalid);
 }
-/**
- * Forward global values independently of whichever object is selected.
- * Global label IDs identify sample-wide answers and must not be replaced by target IDs.
- */
+/** 共享整段表单沿用属性事件契约，父层负责修改样本。 */
 function handleGlobalAttribute(
+  scope: "global",
   labelId: string,
   attributeId: string,
   value: AttributeValue,
 ): void {
-  if (
-    !props.locked &&
-    props.template?.globalLabels.some((label) => label.id === labelId)
-  )
-    emit("attribute", "global", labelId, attributeId, value);
+  if (!props.locked) emit("attribute", scope, labelId, attributeId, value);
+}
+/** 转发独立整段表单的JSON有效性，不丢失字段归属。 */
+function handleGlobalInvalidDraft(id: string, invalid: boolean): void {
+  emit("invalidDraft", id, invalid);
+}
+/** 转发旧模版整段字段的样本级修改。 */
+function handleGlobalEpisode(patch: Partial<EmbodiedEpisode>): void {
+  if (!props.locked) emit("episode", patch);
 }
 /**
  * Creation is owned by the parent picker and drawing workflow.
@@ -472,13 +462,15 @@ function handleRemove(): void {
 <template>
   <aside class="workbench-inspector flex-column font-base">
     <header class="wi-header flex-between gap-12 pd-20">
-      <div class="flex-1">
-        <div class="wi-muted font-xs">{{ scope }}</div>
-        <h2 class="wi-title font-md m-0 m-t-6">{{ title }}</h2>
+      <div class="wi-heading flex-1 items-center flex-wrap gap-8">
+        <h2 class="wi-title font-md m-0">{{ title }}</h2>
+        <span class="wi-muted font-base">{{ scope }}</span>
+        <a-tag
+          :color="locked || confirmed ? 'success' : 'warning'"
+          class="m-0 font-base"
+          >{{ status }}</a-tag
+        >
       </div>
-      <a-tag :color="locked || confirmed ? 'success' : 'warning'" class="m-0">{{
-        status
-      }}</a-tag>
       <a-tooltip
         v-if="view === 'segment' && action"
         :title="t(`${prefix}.removeAction`)"
@@ -505,16 +497,35 @@ function handleRemove(): void {
           :type="issue.level"
           :message="issue.message"
           show-icon
+          ><template v-if="canResolveIssue(issue.id)" #action
+            ><a-button size="small" @click="handleResolveIssue(issue.id)">{{
+              t(`${prefix}.resolveIssue`)
+            }}</a-button></template
+          ></a-alert
+        >
+        <EpisodeSemantics
+          v-if="view === 'sample'"
+          :episode="episode"
+          :template="template"
+          :locked="locked"
+          :issues="scopedIssues"
+          :show-validation="showValidation"
+          @attribute="handleGlobalAttribute"
+          @episode="handleGlobalEpisode"
+          @invalid-draft="handleGlobalInvalidDraft"
         />
-        <a-form layout="vertical" class="wi-form">
+        <a-form v-else layout="vertical" class="wi-form">
           <template v-if="view === 'segment' && action">
             <section class="m-b-8">
               <div class="flex-between gap-8 m-b-16">
-                <h3 class="font-md m-0">{{ t(`${prefix}.range`) }}</h3>
+                <h3 class="font-base m-0">{{ t(`${prefix}.range`) }}</h3>
                 <a-tooltip :title="t(`${prefix}.boundaryHelp`)"
-                  ><a-button type="link" size="small">{{
-                    t(`${prefix}.howToSplit`)
-                  }}</a-button></a-tooltip
+                  ><a-button
+                    type="link"
+                    size="small"
+                    @click="showBoundaryHelp = true"
+                    >{{ t(`${prefix}.howToSplit`) }}</a-button
+                  ></a-tooltip
                 >
               </div>
               <div class="wi-time-grid gap-12">
@@ -550,31 +561,62 @@ function handleRemove(): void {
                 </a-form-item>
               </div>
             </section>
-            <section class="wi-section m-b-20 pd-b-20">
+            <section>
               <div class="flex-between gap-8 m-b-16">
-                <h3 class="font-md m-0">{{ t(`${prefix}.content`) }}</h3>
+                <h3 class="font-base m-0">{{ t(`${prefix}.content`) }}</h3>
               </div>
-              <a-form-item
-                v-for="field in mainFields"
-                :key="field.key"
-                :label="t(`${prefix}.${field.key}`)"
-                :data-field="field.key"
-                required
-                :help="fieldError(field.key)"
-                :validate-status="fieldError(field.key) ? 'error' : undefined"
-                ><a-select
-                  :disabled="locked"
-                  :value="action[field.key]"
-                  :options="field.options"
-                  :placeholder="t(`${prefix}.selectAction`)"
-                  :aria-label="t(`${prefix}.${field.key}`)"
-                  @change="handleSelect(field.key, $event)"
-              /></a-form-item>
+              <template v-if="isEmbodied">
+                <a-form-item
+                  :label="t(`${prefix}.label`)"
+                  required
+                  data-field="labelId"
+                  :help="fieldError('labelId')"
+                >
+                  <a-select
+                    :value="action.labelId"
+                    :options="actionOptions"
+                    :disabled="locked"
+                    :aria-label="t(`${prefix}.label`)"
+                    :placeholder="t(`${prefix}.selectAction`)"
+                    @change="handleActionCategory"
+                  />
+                </a-form-item>
+                <TemplateAttributes
+                  v-if="actionLabel"
+                  :key="action.id + ':' + actionLabel.id"
+                  class="m-b-16"
+                  :label="actionLabel"
+                  :values="action.attributes"
+                  :locked="locked"
+                  :issues="scopedIssues"
+                  :show-validation="showValidation"
+                  @update="handleSegmentAttribute"
+                  @invalid-draft="handleSegmentInvalidDraft"
+                />
+              </template>
+              <template v-else>
+                <a-form-item
+                  v-for="field in mainFields"
+                  :key="field.key"
+                  :label="t(`${prefix}.${field.key}`)"
+                  :data-field="field.key"
+                  required
+                  :help="fieldError(field.key)"
+                  :validate-status="fieldError(field.key) ? 'error' : undefined"
+                  ><a-select
+                    :disabled="locked"
+                    :value="action[field.key]"
+                    :options="field.options"
+                    :placeholder="t(`${prefix}.selectAction`)"
+                    :aria-label="t(`${prefix}.${field.key}`)"
+                    @change="handleSelect(field.key, $event)"
+                /></a-form-item>
+              </template>
               <div class="m-b-16" data-field="targetIds">
                 <div class="flex-between gap-8 m-b-6">
                   <strong
                     >{{ t(`${prefix}.objects`) }}
-                    <span class="wi-muted font-xs">{{
+                    <span class="wi-muted font-base">{{
                       t(`${prefix}.objectCount`, {
                         count: linkedTargets.length,
                       })
@@ -600,7 +642,7 @@ function handleRemove(): void {
                     @click="handleSelectTarget(object.id)"
                     ><span class="wi-object-identity flex-1"
                       ><strong>{{ object.name }}</strong
-                      ><small class="wi-muted font-xs"
+                      ><small class="wi-muted font-base"
                         >{{ object.trackId }} ·
                         {{ object.category || t(`${prefix}.noLabel`) }}</small
                       ></span
@@ -631,86 +673,38 @@ function handleRemove(): void {
                 >
                   {{ t(`${prefix}.noObjects`) }}
                 </p>
-                <small class="wi-muted font-xs">{{
-                  t(`${prefix}.identityHint`)
-                }}</small>
               </div>
-              <a-form-item
-                :label="t(`${prefix}.result`)"
-                data-field="result"
-                required
-                :help="fieldError('result')"
-                ><a-select
-                  :disabled="locked"
-                  :value="action.result"
-                  :options="results"
-                  :aria-label="t(`${prefix}.result`)"
-                  @change="handleSelect('result', $event)"
-              /></a-form-item>
-              <div class="wi-rule pd-12 m-b-16 font-xs">
-                <strong>{{ t(`${prefix}.currentRule`) }}</strong>
-                {{ t(`${prefix}.rule`) }}
-              </div>
-              <a-form-item
-                :label="t(`${prefix}.description`)"
-                data-field="description"
-                required
-                :help="fieldError('description')"
-                :validate-status="
-                  fieldError('description') ? 'error' : undefined
-                "
-                ><a-textarea
-                  :disabled="locked"
-                  :value="action.description"
-                  :auto-size="true"
-                  class="app-description-textarea"
-                  :aria-label="t(`${prefix}.description`)"
-                  @update:value="handleActionText('description', $event)"
-                /><small class="wi-muted font-xs">{{
-                  t(`${prefix}.descriptionHint`)
-                }}</small></a-form-item
-              >
-            </section>
-            <details class="wi-disclosure">
-              <summary>{{ t(`${prefix}.supplement`) }}</summary>
-              <div class="m-t-16">
-                <a-form-item :label="t(`${prefix}.visibility`)"
+              <template v-if="!isEmbodied">
+                <a-form-item
+                  :label="t(`${prefix}.result`)"
+                  data-field="result"
+                  required
+                  :help="fieldError('result')"
                   ><a-select
                     :disabled="locked"
-                    :value="action.visibility"
-                    :options="visibility"
-                    :aria-label="t(`${prefix}.visibility`)"
-                    @change="handleSelect('visibility', $event)"
+                    :value="action.result"
+                    :options="results"
+                    :aria-label="t(`${prefix}.result`)"
+                    @change="handleSelect('result', $event)"
                 /></a-form-item>
                 <a-form-item
-                  :label="t(`${prefix}.confidence`)"
-                  data-field="confidence"
-                  ><a-input-number
-                    :disabled="locked"
-                    :value="action.confidence"
-                    :min="0"
-                    :max="100"
-                    class="w-full"
-                    :aria-label="t(`${prefix}.confidence`)"
-                    @update:value="handleConfidence"
-                  /><small class="wi-muted font-xs">{{
-                    t(`${prefix}.confidenceHint`)
-                  }}</small></a-form-item
-                >
-                <a-form-item :label="t(`${prefix}.inference`)"
+                  :label="t(`${prefix}.description`)"
+                  data-field="description"
+                  required
+                  :help="fieldError('description')"
+                  :validate-status="
+                    fieldError('description') ? 'error' : undefined
+                  "
                   ><a-textarea
                     :disabled="locked"
-                    :value="action.inference"
+                    :value="action.description"
                     :auto-size="true"
                     class="app-description-textarea"
-                    :aria-label="t(`${prefix}.inference`)"
-                    @update:value="handleActionText('inference', $event)"
-                  /><small class="wi-muted font-xs">{{
-                    t(`${prefix}.inferenceHint`)
-                  }}</small></a-form-item
-                >
-              </div>
-            </details>
+                    :aria-label="t(`${prefix}.description`)"
+                    @update:value="handleActionText('description', $event)"
+                /></a-form-item>
+              </template>
+            </section>
           </template>
           <template v-else-if="view === 'target' && target">
             <a-button type="link" class="pd-0 m-b-12" @click="handleBack"
@@ -728,7 +722,7 @@ function handleRemove(): void {
                 })
               }}
             </p>
-            <div class="wi-reference pd-12 m-b-16 font-xs">
+            <div class="wi-reference pd-12 m-b-16 font-base">
               {{ t(`${prefix}.references`, { ids: references }) }}<br />{{
                 t(`${prefix}.sharedHint`)
               }}
@@ -759,10 +753,10 @@ function handleRemove(): void {
             /></a-form-item>
             <section class="wi-section m-b-20 pd-b-20">
               <div class="flex-between gap-8 m-b-16">
-                <h3 class="font-md m-0">
+                <h3 class="font-base m-0">
                   {{ t(`${prefix}.targetAttributes`) }}
                 </h3>
-                <span class="wi-muted font-xs">{{ template?.name }}</span>
+                <span class="wi-muted font-base">{{ template?.name }}</span>
               </div>
               <TemplateAttributes
                 v-if="targetLabel"
@@ -771,6 +765,7 @@ function handleRemove(): void {
                 :values="target.attributes"
                 :locked="locked"
                 :issues="scopedIssues"
+                :show-validation="showValidation"
                 @update="handleTargetAttribute"
                 @invalid-draft="handleTargetInvalidDraft"
               />
@@ -778,13 +773,13 @@ function handleRemove(): void {
                 {{ t(`${prefix}.selectCategoryHint`) }}
               </p>
             </section>
-            <p v-if="currentFrameExists" class="wi-muted font-xs">
+            <p v-if="currentFrameExists" class="wi-muted font-base">
               {{ t(`${prefix}.redrawHint`) }}
             </p>
             <section>
               <div class="flex-between gap-8 m-b-16">
-                <h3 class="font-md m-0">{{ t(`${prefix}.keyframes`) }}</h3>
-                <span class="wi-muted font-xs">{{
+                <h3 class="font-base m-0">{{ t(`${prefix}.keyframes`) }}</h3>
+                <span class="wi-muted font-base">{{
                   t(`${prefix}.frameCount`, { count: keyframes.length })
                 }}</span>
               </div>
@@ -795,7 +790,7 @@ function handleRemove(): void {
                   size="small"
                   @click="handleSeek(frame.timeMs)"
                   >{{ frame.caption }}</a-button
-                ><span v-if="!keyframes.length" class="wi-muted font-xs">{{
+                ><span v-if="!keyframes.length" class="wi-muted font-base">{{
                   t(`${prefix}.noFrames`)
                 }}</span>
               </div>
@@ -806,73 +801,10 @@ function handleRemove(): void {
                 ><template #icon><PlusOutlined /></template
                 >{{ t(`${prefix}.drawFrame`) }}</a-button
               >
-              <p class="wi-muted font-xs m-t-8">
+              <p class="wi-muted font-base m-t-8">
                 {{ t(`${prefix}.drawHint`) }}
               </p>
             </section>
-          </template>
-          <template v-else-if="view === 'sample'">
-            <p class="wi-muted m-0 m-b-20">
-              {{ t(`${prefix}.sampleCaption`) }}
-            </p>
-            <a-form-item
-              :label="t(`${prefix}.taskDescription`)"
-              data-field="taskDescription"
-              required
-              :help="fieldError('taskDescription')"
-              ><a-textarea
-                :disabled="locked"
-                :value="episode.taskDescription"
-                :auto-size="true"
-                class="app-description-textarea"
-                :aria-label="t(`${prefix}.taskDescription`)"
-                @update:value="handleEpisodeText('taskDescription', $event)"
-              /><small class="wi-muted font-xs">{{
-                t(`${prefix}.taskHint`)
-              }}</small></a-form-item
-            >
-            <a-form-item
-              :label="t(`${prefix}.outcome`)"
-              data-field="taskOutcome"
-              required
-              :help="fieldError('taskOutcome')"
-              ><a-select
-                :disabled="locked"
-                :value="episode.taskOutcome"
-                :options="outcomes"
-                :placeholder="t(`${prefix}.selectOutcome`)"
-                :aria-label="t(`${prefix}.outcome`)"
-                @change="handleOutcome"
-            /></a-form-item>
-            <a-form-item :label="t(`${prefix}.taskNote`)"
-              ><a-textarea
-                :disabled="locked"
-                :value="episode.taskNote || ''"
-                :auto-size="true"
-                class="app-description-textarea"
-                :aria-label="t(`${prefix}.taskNote`)"
-                @update:value="handleEpisodeText('taskNote', $event)"
-            /></a-form-item>
-            <section
-              v-for="global in globalLabels"
-              :key="global.label.id"
-              class="wi-section m-b-20 pd-b-20"
-            >
-              <h3 class="font-md m-0 m-b-16">{{ global.label.displayName }}</h3>
-              <TemplateAttributes
-                :label="global.label"
-                :field-prefix="global.fieldPrefix"
-                :values="global.values"
-                :locked="locked"
-                :issues="global.issues"
-                @update="global.update"
-                @invalid-draft="global.invalidDraft"
-              />
-            </section>
-            <p v-if="!template" class="wi-muted">
-              {{ t(`${prefix}.templateUnavailable`) }}
-            </p>
-            <p class="wi-muted font-xs">{{ t(`${prefix}.sampleHint`) }}</p>
           </template>
         </a-form>
       </template>
@@ -890,12 +822,7 @@ function handleRemove(): void {
             )
           }}</a-button
         >
-        <div class="flex-between flex-wrap gap-4">
-          <small class="wi-muted font-xs">{{
-            t(`${prefix}.confirmHint`)
-          }}</small>
-        </div></template
-      >
+      </template>
       <template v-else-if="view === 'target' && target"
         ><a-button type="primary" block @click="handleBack">{{
           t(`${prefix}.finishTarget`)
@@ -908,7 +835,7 @@ function handleRemove(): void {
             :disabled="locked || !action"
             @click="handleUnlink(target.id)"
             >{{ t(`${prefix}.removeTarget`) }}</a-button
-          ><small class="wi-muted font-xs">{{
+          ><small class="wi-muted font-base">{{
             t(`${prefix}.unlinkHint`)
           }}</small>
         </div></template
@@ -917,6 +844,13 @@ function handleRemove(): void {
         t(`${prefix}.continue`)
       }}</a-button>
     </footer>
+    <a-modal
+      v-model:open="showBoundaryHelp"
+      :title="t(`${prefix}.howToSplit`)"
+      :footer="null"
+      centered
+      ><p>{{ t(`${prefix}.boundaryHelp`) }}</p></a-modal
+    >
   </aside>
 </template>
 
@@ -937,6 +871,9 @@ function handleRemove(): void {
 .wi-muted {
   overflow-wrap: anywhere;
 }
+.wi-heading {
+  min-width: 0;
+}
 .wi-title {
   font-weight: 600;
 }
@@ -953,7 +890,7 @@ function handleRemove(): void {
 .wi-object,
 .wi-empty {
   border: 1px solid var(--dm-border);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .wi-object-main {
   height: auto;
@@ -969,15 +906,10 @@ function handleRemove(): void {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.wi-rule,
 .wi-reference {
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--dm-primary-bg);
   color: var(--dm-text-3);
-}
-.wi-disclosure > summary {
-  cursor: pointer;
-  font-weight: 600;
 }
 .wi-delete {
   width: 32px;

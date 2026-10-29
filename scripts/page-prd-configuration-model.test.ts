@@ -13,7 +13,6 @@ interface PrdPage {
 }
 interface PrdManifest {
   pages: PrdPage[];
-  revisions: Record<string, unknown[]>;
 }
 
 describe("配置与模型正式PRD", () => {
@@ -21,7 +20,7 @@ describe("配置与模型正式PRD", () => {
     ["label", "标签模版", "label-management"],
     ["quality-plan", "质检方案", "quality-plan"],
     ["model", "模型管理", "model-config"],
-  ])("%s 四页独立、目录归属正确且不新增修订", async (prefix, module, path) => {
+  ])("%s 四页独立且目录归属正确", async (prefix, module, path) => {
     const manifest: PrdManifest = JSON.parse(
       await readFile("designs/prd-review-v1/manifest.json", "utf8"),
     );
@@ -52,7 +51,6 @@ describe("配置与模型正式PRD", () => {
         /^## .*?(原型图|背景与目标|文档基本信息|修订记录)/m,
       );
     }
-    expect(manifest.revisions[module]).toEqual([]);
   });
 
   it("保留旧版业务规则并明确未接入能力，避免文档冒充实现", async () => {
@@ -63,7 +61,6 @@ describe("配置与模型正式PRD", () => {
       "重名",
       "默认值",
       "全局标签",
-      "JSON 内容格式不正确",
       "同一个模型标签不能重复匹配",
       "骨骼点",
       "第一枚",

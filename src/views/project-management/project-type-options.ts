@@ -78,6 +78,11 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
         label: "CT医学影像",
         description: "支持医学DICOM影像的多层级数据连续标注",
       },
+      {
+        value: "embodied-ai",
+        label: "具身智能",
+        description: "支持操作片段、画面对象、整段语义及视频关键帧标注",
+      },
     ],
   },
   {

@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from "node:url";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
 
 import legacy from "@vitejs/plugin-legacy";
 import vue from "@vitejs/plugin-vue";
@@ -73,11 +74,20 @@ export default defineConfig(({ mode, command, isPreview }) => {
     server: {
       // Vite 默认长期缓存预构建依赖；开发资源需重新请求，避免引用已替换的 chunk。
       ...(developmentServer
-        ? { headers: { "Cache-Control": "no-store" } }
+        ? {
+            headers: {
+              "Cache-Control": "no-store",
+              // 启动器仅复用相同项目目录；摘要不暴露本机目录原文。
+              "X-Dev-Project": createHash("sha256")
+                .update(realpathSync(process.cwd()))
+                .digest("hex"),
+            },
+          }
         : {}),
       open: true,
       host: true,
       port: 3000,
+      strictPort: true,
       // Static preview has no backend target; avoid installing an invalid proxy.
       proxy:
         env.VITE_API_BASE_URL && env.VITE_PROXY_URL

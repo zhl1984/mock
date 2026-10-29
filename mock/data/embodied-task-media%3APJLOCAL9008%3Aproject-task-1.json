@@ -1,0 +1,92 @@
+[
+  {
+    "itemId": "project-sample-1",
+    "mediaId": "ego-retail-item-grasping",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  },
+  {
+    "itemId": "project-sample-2",
+    "mediaId": "ego-retail-item-grasping",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  },
+  {
+    "itemId": "project-sample-3",
+    "mediaId": "ego-retail-item-grasping",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  },
+  {
+    "itemId": "project-sample-4",
+    "mediaId": "ego-retail-item-grasping",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  },
+  {
+    "itemId": "project-sample-5",
+    "mediaId": "ego-retail-item-grasping",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  },
+  {
+    "itemId": "project-sample-6",
+    "mediaId": "ego-retail-item-grasping",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  }
+]

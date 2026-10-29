@@ -1,0 +1,1306 @@
+{
+  "name": "具身智能标签模版（测试）",
+  "labels": [
+    {
+      "id": "action-locate",
+      "displayName": "定位商品",
+      "exportName": "action_locate",
+      "color": "#1677ff",
+      "attributes": [
+        {
+          "id": "action-locate-actor",
+          "displayName": "操作主体",
+          "exportName": "action_locate_actor",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-locate-actor-1",
+              "displayName": "左手",
+              "exportName": "left",
+              "value": "left",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-locate-actor-2",
+              "displayName": "右手",
+              "exportName": "right",
+              "value": "right",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-locate-actor-3",
+              "displayName": "双手",
+              "exportName": "both",
+              "value": "both",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-locate-actor-4",
+              "displayName": "未知",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-locate-result",
+          "displayName": "操作结果",
+          "exportName": "action_locate_result",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-locate-result-1",
+              "displayName": "已定位",
+              "exportName": "located",
+              "value": "located",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-locate-result-2",
+              "displayName": "未定位",
+              "exportName": "not-located",
+              "value": "not-located",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-locate-result-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "locate-method",
+          "displayName": "定位方式",
+          "exportName": "locate_method",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "locate-method-1",
+              "displayName": "视觉定位",
+              "exportName": "visual",
+              "value": "visual",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "locate-method-2",
+              "displayName": "触碰确认",
+              "exportName": "touch",
+              "value": "touch",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "locate-method-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-locate-description",
+          "displayName": "动作描述",
+          "exportName": "action_locate_description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "segment"
+    },
+    {
+      "id": "action-grasp",
+      "displayName": "抓取商品",
+      "exportName": "action_grasp",
+      "color": "#13a987",
+      "attributes": [
+        {
+          "id": "action-grasp-actor",
+          "displayName": "操作主体",
+          "exportName": "action_grasp_actor",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-grasp-actor-1",
+              "displayName": "左手",
+              "exportName": "left",
+              "value": "left",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-grasp-actor-2",
+              "displayName": "右手",
+              "exportName": "right",
+              "value": "right",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-grasp-actor-3",
+              "displayName": "双手",
+              "exportName": "both",
+              "value": "both",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-grasp-actor-4",
+              "displayName": "机械臂",
+              "exportName": "arm",
+              "value": "arm",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-grasp-result",
+          "displayName": "操作结果",
+          "exportName": "action_grasp_result",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-grasp-result-1",
+              "displayName": "成功",
+              "exportName": "success",
+              "value": "success",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-grasp-result-2",
+              "displayName": "失败",
+              "exportName": "failure",
+              "value": "failure",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-grasp-result-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "grasp-method",
+          "displayName": "抓取方式",
+          "exportName": "grasp_method",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "grasp-method-1",
+              "displayName": "捏取",
+              "exportName": "pinch",
+              "value": "pinch",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "grasp-method-2",
+              "displayName": "握持",
+              "exportName": "hold",
+              "value": "hold",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "grasp-method-3",
+              "displayName": "吸取",
+              "exportName": "suction",
+              "value": "suction",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "grasp-method-4",
+              "displayName": "其他",
+              "exportName": "other",
+              "value": "other",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-grasp-description",
+          "displayName": "动作描述",
+          "exportName": "action_grasp_description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "segment"
+    },
+    {
+      "id": "action-lift",
+      "displayName": "提起商品",
+      "exportName": "action_lift",
+      "color": "#722ed1",
+      "attributes": [
+        {
+          "id": "action-lift-actor",
+          "displayName": "操作主体",
+          "exportName": "action_lift_actor",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-lift-actor-1",
+              "displayName": "左手",
+              "exportName": "left",
+              "value": "left",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-lift-actor-2",
+              "displayName": "右手",
+              "exportName": "right",
+              "value": "right",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-lift-actor-3",
+              "displayName": "双手",
+              "exportName": "both",
+              "value": "both",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-lift-actor-4",
+              "displayName": "机械臂",
+              "exportName": "arm",
+              "value": "arm",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-lift-result",
+          "displayName": "操作结果",
+          "exportName": "action_lift_result",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-lift-result-1",
+              "displayName": "已提起",
+              "exportName": "lifted",
+              "value": "lifted",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-lift-result-2",
+              "displayName": "中途掉落",
+              "exportName": "dropped",
+              "value": "dropped",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-lift-result-3",
+              "displayName": "未提起",
+              "exportName": "not-lifted",
+              "value": "not-lifted",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-lift-result-4",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lift-height",
+          "displayName": "提起高度",
+          "exportName": "lift_height",
+          "type": "number",
+          "unit": "cm",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [],
+          "min": 0,
+          "max": 200
+        },
+        {
+          "id": "action-lift-description",
+          "displayName": "动作描述",
+          "exportName": "action_lift_description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "segment"
+    },
+    {
+      "id": "action-move",
+      "displayName": "移向货架",
+      "exportName": "action_move",
+      "color": "#fa8c16",
+      "attributes": [
+        {
+          "id": "action-move-actor",
+          "displayName": "操作主体",
+          "exportName": "action_move_actor",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-move-actor-1",
+              "displayName": "双手",
+              "exportName": "both",
+              "value": "both",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-move-actor-2",
+              "displayName": "机械臂",
+              "exportName": "arm",
+              "value": "arm",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-move-result",
+          "displayName": "操作结果",
+          "exportName": "action_move_result",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-move-result-1",
+              "displayName": "已到达",
+              "exportName": "arrived",
+              "value": "arrived",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-move-result-2",
+              "displayName": "移动中",
+              "exportName": "moving",
+              "value": "moving",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-move-result-3",
+              "displayName": "中断",
+              "exportName": "interrupted",
+              "value": "interrupted",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-move-result-4",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "move-method",
+          "displayName": "移动方式",
+          "exportName": "move_method",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "move-method-1",
+              "displayName": "水平移动",
+              "exportName": "horizontal",
+              "value": "horizontal",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "move-method-2",
+              "displayName": "提升移动",
+              "exportName": "lift",
+              "value": "lift",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "move-method-3",
+              "displayName": "旋转移动",
+              "exportName": "rotation",
+              "value": "rotation",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "move-visibility",
+          "displayName": "可见性",
+          "exportName": "move_visibility",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "move-visibility-1",
+              "displayName": "清晰",
+              "exportName": "visible",
+              "value": "visible",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "move-visibility-2",
+              "displayName": "部分遮挡",
+              "exportName": "partial",
+              "value": "partial",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "move-visibility-3",
+              "displayName": "严重遮挡",
+              "exportName": "occluded",
+              "value": "occluded",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "move-visibility-4",
+              "displayName": "不可见",
+              "exportName": "hidden",
+              "value": "hidden",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-move-description",
+          "displayName": "动作描述",
+          "exportName": "action_move_description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "segment"
+    },
+    {
+      "id": "action-align",
+      "displayName": "对准挂钩",
+      "exportName": "action_align",
+      "color": "#eb2f96",
+      "attributes": [
+        {
+          "id": "action-align-actor",
+          "displayName": "操作主体",
+          "exportName": "action_align_actor",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-align-actor-1",
+              "displayName": "左手",
+              "exportName": "left",
+              "value": "left",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-align-actor-2",
+              "displayName": "右手",
+              "exportName": "right",
+              "value": "right",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-align-actor-3",
+              "displayName": "双手",
+              "exportName": "both",
+              "value": "both",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-align-result",
+          "displayName": "操作结果",
+          "exportName": "action_align_result",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-align-result-1",
+              "displayName": "已对准",
+              "exportName": "aligned",
+              "value": "aligned",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-align-result-2",
+              "displayName": "未对准",
+              "exportName": "not-aligned",
+              "value": "not-aligned",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-align-result-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "align-position",
+          "displayName": "对准位置",
+          "exportName": "align_position",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "align-position-1",
+              "displayName": "挂钩中心",
+              "exportName": "hook-center",
+              "value": "hook-center",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "align-position-2",
+              "displayName": "货架指定区",
+              "exportName": "shelf-area",
+              "value": "shelf-area",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "align-adjustment",
+          "displayName": "是否需要调整",
+          "exportName": "align_adjustment",
+          "type": "boolean",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        },
+        {
+          "id": "action-align-description",
+          "displayName": "动作描述",
+          "exportName": "action_align_description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "segment"
+    },
+    {
+      "id": "action-hang",
+      "displayName": "挂放商品",
+      "exportName": "action_hang",
+      "color": "#08979c",
+      "attributes": [
+        {
+          "id": "action-hang-actor",
+          "displayName": "操作主体",
+          "exportName": "action_hang_actor",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-hang-actor-1",
+              "displayName": "左手",
+              "exportName": "left",
+              "value": "left",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-hang-actor-2",
+              "displayName": "右手",
+              "exportName": "right",
+              "value": "right",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-hang-actor-3",
+              "displayName": "机械臂",
+              "exportName": "arm",
+              "value": "arm",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "action-hang-result",
+          "displayName": "操作结果",
+          "exportName": "action_hang_result",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "action-hang-result-1",
+              "displayName": "已挂放",
+              "exportName": "hung",
+              "value": "hung",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-hang-result-2",
+              "displayName": "掉落",
+              "exportName": "dropped",
+              "value": "dropped",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-hang-result-3",
+              "displayName": "未完成",
+              "exportName": "incomplete",
+              "value": "incomplete",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "action-hang-result-4",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "hang-position",
+          "displayName": "挂放位置",
+          "exportName": "hang_position",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        },
+        {
+          "id": "hang-confidence",
+          "displayName": "人工置信度",
+          "exportName": "hang_confidence",
+          "type": "number",
+          "unit": "%",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [],
+          "min": 0,
+          "max": 100
+        },
+        {
+          "id": "hang-inference",
+          "displayName": "推断说明",
+          "exportName": "hang_inference",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        },
+        {
+          "id": "action-hang-description",
+          "displayName": "动作描述",
+          "exportName": "action_hang_description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "segment"
+    },
+    {
+      "id": "retail-product",
+      "displayName": "商品",
+      "exportName": "retail-product",
+      "color": "#1677ff",
+      "tool": "rectangle",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "object"
+    },
+    {
+      "id": "retail-basket",
+      "displayName": "货篮",
+      "exportName": "retail-basket",
+      "color": "#13a987",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "basket-material",
+          "displayName": "货篮材质",
+          "exportName": "basket-material",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "basket-material-0",
+              "displayName": "塑料",
+              "exportName": "plastic",
+              "value": "plastic",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "basket-material-1",
+              "displayName": "金属",
+              "exportName": "metal",
+              "value": "metal",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "basket-material-2",
+              "displayName": "其他",
+              "exportName": "other",
+              "value": "other",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "basket-material-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "basket-note",
+          "displayName": "对象备注",
+          "exportName": "basket-note",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "object"
+    },
+    {
+      "id": "retail-hook",
+      "displayName": "挂钩",
+      "exportName": "retail-hook",
+      "color": "#fa8c16",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "hook-type",
+          "displayName": "挂钩类型",
+          "exportName": "hook-type",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "hook-type-0",
+              "displayName": "固定挂钩",
+              "exportName": "fixed",
+              "value": "fixed",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "hook-type-1",
+              "displayName": "活动挂钩",
+              "exportName": "movable",
+              "value": "movable",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "hook-type-2",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "hook-note",
+          "displayName": "对象备注",
+          "exportName": "hook-note",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "scope": "object"
+    }
+  ],
+  "globalLabels": [
+    {
+      "id": "retail-scene",
+      "displayName": "作业环境",
+      "exportName": "retail-scene",
+      "color": "#595959",
+      "attributes": [
+        {
+          "id": "scene-type",
+          "displayName": "作业场景",
+          "exportName": "scene-type",
+          "type": "enum",
+          "unit": "",
+          "readonly": true,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "scene-type-0",
+              "displayName": "零售补货",
+              "exportName": "retail",
+              "value": "retail",
+              "description": "",
+              "isDefault": true
+            }
+          ]
+        },
+        {
+          "id": "scene-description",
+          "displayName": "环境描述",
+          "exportName": "scene-description",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "id": "whole-task",
+      "displayName": "整段任务",
+      "exportName": "whole_task",
+      "color": "#1677ff",
+      "attributes": [
+        {
+          "id": "task-goal",
+          "displayName": "任务目标",
+          "exportName": "task_goal",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [],
+          "defaultValue": "将商品从货篮转移到货架挂钩"
+        },
+        {
+          "id": "task-outcome",
+          "displayName": "整段任务结果",
+          "exportName": "task_outcome",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "task-outcome-1",
+              "displayName": "已完成",
+              "exportName": "complete",
+              "value": "complete",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "task-outcome-2",
+              "displayName": "未完成",
+              "exportName": "incomplete",
+              "value": "incomplete",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "task-outcome-3",
+              "displayName": "无法判断",
+              "exportName": "unknown",
+              "value": "unknown",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "task-note",
+          "displayName": "补充说明",
+          "exportName": "task_note",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      }
+    }
+  ],
+  "modelMatchingEnabled": false,
+  "modelLabelMatches": [],
+  "editorKind": "embodied"
+}

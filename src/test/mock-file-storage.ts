@@ -42,6 +42,7 @@ export function useMockFileStorage() {
           method,
           key,
           data: body.data,
+          expectedData: body.expectedData,
           records: body.records,
         });
         return new Response(JSON.stringify(result.body), {

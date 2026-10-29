@@ -34,6 +34,19 @@ const operators: RuleOperator[] = [
   "LESS_THAN",
 ];
 const logics: RuleLogic[] = ["AND", "OR"];
+/** 运算符必须能由当前类型的控件表达，避免填完单值却因数组协议无法保存。 */
+function propertyOperators(id?: string | number): RuleOperator[] {
+  const type = props.properties.find((property) => property.id === id)?.config
+    .valueType;
+  if (type === "NUMBER" || type === "DATE")
+    return operators.filter(
+      (operator) => operator !== "IN" && operator !== "NOT_IN",
+    );
+  if (type === "JSON") return ["EQUALS", "NOT_EQUALS"];
+  return operators.filter(
+    (operator) => operator !== "GREATER_THAN" && operator !== "LESS_THAN",
+  );
+}
 const conditionKeyword = computed(() =>
   props.variant === "while" ? "IF" : "THEN",
 );
@@ -101,6 +114,15 @@ function handleTextValueChange(index: number, event: Event): void {
 /** 将接口枚举原始值转换为 Select 可使用的选项。 */
 function getEnumOptions(id?: string | number) {
   return getProperty(id)?.config.constraint.options ?? [];
+}
+/** 集合比较维持原语义，枚举自身允许多选时等值比较也使用多选控件。 */
+function enumMode(
+  item: ConditionFormGroup["conditions"][number],
+): "multiple" | undefined {
+  return isMultiple(item.operator) ||
+    getProperty(item.labelAttributeId)?.optionsMultiple === true
+    ? "multiple"
+    : undefined;
 }
 </script>
 
@@ -176,7 +198,7 @@ function getEnumOptions(id?: string | number) {
                 "
               >
                 <a-select-option
-                  v-for="operator in operators"
+                  v-for="operator in propertyOperators(item.labelAttributeId)"
                   :key="operator"
                   :value="operator"
                   >{{
@@ -250,8 +272,9 @@ function getEnumOptions(id?: string | number) {
                 </a-select>
                 <a-select
                   v-else-if="item.valueModel.kind === 'enum'"
+                  :key="enumMode(item) ?? 'single'"
                   class="w-full"
-                  :mode="isMultiple(item.operator) ? 'multiple' : undefined"
+                  :mode="enumMode(item)"
                   :value="item.valueModel.value"
                   :disabled="disabled"
                   :placeholder="

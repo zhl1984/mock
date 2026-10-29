@@ -6,6 +6,9 @@ import {
 useMockFileStorage();
 import { beforeEach, describe, expect, it } from "vitest";
 import { createProjectDesign } from "@/api/project-design";
+import embodiedTemplateFixture from "../../../mock/data/label-template-editor%3A0008.json";
+import { normalizeEpisodeTemplate } from "./template";
+import { validateEpisodeTemplate } from "./template-values";
 import { embodiedProjectDesignSeed } from "@/api/project-design-seed";
 import { loadEmbodiedTemplate, type WorkbenchTemplate } from "./template";
 import {
@@ -23,7 +26,7 @@ let template: WorkbenchTemplate;
 beforeEach(async () => {
   const project = await createProjectDesign({
     ...embodiedProjectDesignSeed,
-    labelTemplate: { name: "绑定模板", modelMatch: "no" },
+    labelTemplate: { id: "0099", name: "绑定模板", modelMatch: "no" },
   });
   context = {
     projectId: project.projectCode,
@@ -85,36 +88,146 @@ beforeEach(async () => {
 });
 
 describe("项目模板加载与兼容", () => {
+  it("0008按动作ID同步名称及属性，改名不丢答案并按最新配置校验", () => {
+    const schema = structuredClone(
+      embodiedTemplateFixture,
+    ) as WorkbenchTemplate;
+    const snapshot = {
+      episode: structuredClone(embodiedEpisodeMock),
+      savedAt: null,
+    };
+    const loaded = normalizeEpisodeTemplate(snapshot, schema);
+    expect(loaded.episode.actions[0]).toMatchObject({
+      labelId: "action-locate",
+      attributes: {
+        "action-locate-actor": "both",
+        "action-locate-result": "located",
+      },
+    });
+    const first = schema.labels.find((label) => label.id === "action-locate")!;
+    first.displayName = "视觉定位";
+    first.attributes.push({
+      ...first.attributes[0]!,
+      id: "new-required",
+      displayName: "新增必填",
+      type: "text",
+      children: [],
+      required: true,
+    });
+    const renamed = normalizeEpisodeTemplate(loaded, schema);
+    expect(renamed.episode.actions[0]?.label).toBe("视觉定位");
+    expect(renamed.episode.actions[0]?.attributes).toEqual(
+      loaded.episode.actions[0]?.attributes,
+    );
+    expect(validateEpisodeTemplate(renamed.episode, schema)).toContainEqual(
+      expect.objectContaining({
+        actionId: renamed.episode.actions[0]!.id,
+        field: "attribute:new-required",
+      }),
+    );
+  });
+
+  it("0008重开读取最新模版，旧动作绑定迁移后改名仍能回显", async () => {
+    const schema = structuredClone(
+      embodiedTemplateFixture,
+    ) as WorkbenchTemplate;
+    await writeTestMockRecord("label-template-editor:0099", schema);
+    const raw = {
+      episode: structuredClone(embodiedEpisodeMock),
+      savedAt: "2026-10-28T01:00:00.000Z",
+    };
+    const key = `embodied-annotation:${context.projectId}:${context.taskId}:${context.itemId}`;
+    await writeTestMockRecord(key, raw);
+    const first = await loadEmbodiedEpisode(context);
+    expect(first.savedAt).toBe(raw.savedAt);
+    const stored = (await readTestMockRecord(key)) as typeof first;
+    expect(stored.episode.actions[0]?.labelId).toBe("action-locate");
+    schema.labels.find((label) => label.id === "action-locate")!.displayName =
+      "新定位动作";
+    await writeTestMockRecord("label-template-editor:0099", schema);
+    const reopened = await loadEmbodiedEpisode(context);
+    expect(reopened.episode.actions[0]).toMatchObject({
+      label: "新定位动作",
+      labelId: "action-locate",
+    });
+    expect(reopened.savedAt).toBe(raw.savedAt);
+    expect(reopened.episode.targets[0]?.keyframes).toEqual(
+      raw.episode.targets[0]?.keyframes,
+    );
+  });
+
+  it("0008必填答案补齐后可提交锁定，非法枚举不能绕过校验", async () => {
+    const schema = structuredClone(
+      embodiedTemplateFixture,
+    ) as WorkbenchTemplate;
+    await writeTestMockRecord("label-template-editor:0099", schema);
+    const snapshot = await loadEmbodiedEpisode(context);
+    for (const action of snapshot.episode.actions) {
+      const label = schema.labels.find((item) => item.id === action.labelId)!;
+      for (const attribute of label.attributes) {
+        if (!attribute.required) continue;
+        action.attributes ??= {};
+        if (attribute.type === "enum")
+          action.attributes[attribute.id] = attribute.children[0]!.value;
+        else if (attribute.type === "text")
+          action.attributes[attribute.id] = "人工确认标注";
+      }
+      action.status = "已完成";
+      action.issues = action.issues.map((issue) => ({
+        ...issue,
+        resolved: true,
+      }));
+    }
+    for (const label of schema.globalLabels) {
+      snapshot.episode.globalAttributes ??= {};
+      const values = (snapshot.episode.globalAttributes[label.id] ??= {});
+      for (const attribute of label.attributes)
+        if (attribute.required)
+          values[attribute.id] =
+            attribute.type === "enum"
+              ? attribute.children[0]!.value
+              : "整段任务确认";
+    }
+    snapshot.episode.actions[0]!.attributes!["action-locate-actor"] = "invalid";
+    await expect(submitEmbodiedEpisode(context, snapshot)).rejects.toThrow();
+    snapshot.episode.actions[0]!.attributes!["action-locate-actor"] = "left";
+    const saved = await submitEmbodiedEpisode(context, snapshot);
+    expect(saved.episode.qualityState).toBe("质检中");
+    await expect(saveEmbodiedEpisode(context, saved)).rejects.toThrow();
+  });
   it("按实际项目绑定读取保存模板，空标签有效且返回独立副本", async () => {
     expect(await loadEmbodiedTemplate(context)).toEqual(template);
     template.labels = [];
     await writeTestMockRecord("label-template-editor:0099", template);
     expect((await loadEmbodiedTemplate(context)).labels).toEqual([]);
   });
-  it("模板重命名以编辑快照为准，项目绑定不会受列表旧名称影响", async () => {
+  it("按绑定ID读取最新名称，同名模版及其他损坏记录不干扰加载", async () => {
+    template.name = "具身智能标签模版";
+    await writeTestMockRecord("label-template-editor:0099", template);
     await writeTestMockRecord("label-template-mocks", [
-      { id: "0099", name: "重命名前" },
-    ]);
-    expect(await loadEmbodiedTemplate(context)).toEqual(template);
-    await writeTestMockRecord("label-template-mocks", [
-      { id: "0099", name: "重命名前" },
+      { id: "0099", name: "绑定模板" },
       { id: "duplicate", name: "绑定模板" },
     ]);
-    await expect(loadEmbodiedTemplate(context)).rejects.toThrow();
+    await writeTestMockRecord("label-template-editor:duplicate", {
+      invalid: true,
+    });
+    expect(await loadEmbodiedTemplate(context)).toEqual(template);
+    expect(
+      (await loadEmbodiedEpisode(context)).episode.targets[0]?.labelId,
+    ).toBe("configured-product");
   });
   it("缺失绑定、缺失模板或损坏嵌套数据明确失败", async () => {
     await expect(
       loadEmbodiedTemplate({ ...context, projectId: "missing" }),
     ).rejects.toThrow();
-    await writeTestMockRecord("label-template-mocks", []);
-    await expect(loadEmbodiedTemplate(context)).rejects.toThrow();
-    await writeTestMockRecord("label-template-mocks", [
-      { id: "absent", name: "绑定模板" },
-    ]);
-    await expect(loadEmbodiedTemplate(context)).rejects.toThrow();
-    await writeTestMockRecord("label-template-mocks", [
-      { id: "0099", name: "绑定模板" },
-    ]);
+    // 同名其他模板不能替代已绑定但缺失的ID。
+    const project = await createProjectDesign({
+      ...embodiedProjectDesignSeed,
+      labelTemplate: { id: "absent", name: "绑定模板", modelMatch: "no" },
+    });
+    await expect(
+      loadEmbodiedTemplate({ ...context, projectId: project.projectCode }),
+    ).rejects.toThrow();
     await writeTestMockRecord("label-template-editor:0099", {
       ...template,
       labels: [{ ...template.labels[0], attributes: null }],

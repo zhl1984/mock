@@ -61,5 +61,14 @@
     "modelMatch": "yes",
     "createdBy": "系统管理员",
     "description": "适用于机动车目标检测与全局属性标注"
+  },
+  {
+    "id": "0008",
+    "name": "具身智能标签模版（测试）",
+    "category": "image",
+    "dataType": "embodied-ai",
+    "modelMatch": "no",
+    "createdBy": "系统管理员",
+    "description": "具身配置评审样例：操作片段、画面对象、整段语义分别配置；每个动作独立维护属性与选项。尚未绑定项目或接入工作台片段字段。"
   }
 ]

@@ -20,8 +20,15 @@ const props = withDefaults(
     locked?: boolean;
     fieldPrefix?: string;
     issues?: { field?: string; message: string }[];
+    showValidation?: boolean;
   }>(),
-  { values: () => ({}), locked: false, fieldPrefix: "", issues: () => [] },
+  {
+    values: () => ({}),
+    locked: false,
+    fieldPrefix: "",
+    issues: () => [],
+    showValidation: true,
+  },
 );
 const emit = defineEmits<{
   update: [attributeId: string, value: AttributeValue];
@@ -40,10 +47,14 @@ const effectiveValues = computed(() => ({
   ...props.values,
 }));
 // The shared validator retains false/0 and owns all schema validation rules.
-const errors = computed(() => [
-  ...validateTemplateAttributes(props.label, effectiveValues.value),
-  ...props.issues,
-]);
+const errors = computed(() =>
+  props.showValidation
+    ? [
+        ...validateTemplateAttributes(props.label, effectiveValues.value),
+        ...props.issues,
+      ]
+    : [],
+);
 const fields = computed(() =>
   props.label.attributes
     .filter((attribute) => attribute.displayName.trim())
@@ -61,7 +72,8 @@ const fields = computed(() =>
             issue.field === `attribute:${attribute.id}`,
         )
         .map((issue) => issue.message);
-      if (currentDraft?.invalid) messages.push(t(`${prefix}.invalidJson`));
+      if (props.showValidation && currentDraft?.invalid)
+        messages.push(t(`${prefix}.invalidJson`));
       return {
         ...attribute,
         fieldId: `${props.fieldPrefix}${attribute.id}`,
@@ -186,7 +198,7 @@ function handleUpdate(attribute: WorkbenchAttribute, input: unknown): void {
             *</span
           ></span
         >
-        <span class="ta-hint font-xs">{{
+        <span class="ta-hint font-base">{{
           field.readonly ? t(`${prefix}.readonly`) : field.unit
         }}</span>
       </label>
@@ -262,7 +274,7 @@ function handleUpdate(attribute: WorkbenchAttribute, input: unknown): void {
       <span
         v-for="message in field.errors"
         :key="message"
-        class="ta-error font-xs"
+        class="ta-error font-base"
         role="alert"
         >{{ message }}</span
       >

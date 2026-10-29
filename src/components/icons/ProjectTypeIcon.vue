@@ -58,6 +58,9 @@ const iconPaths: Record<string, string> = {
     "M3 5h18v14H3V5ZM3 9h3M3 15h3M18 9h3M18 15h3M8 8h8v8H8V8ZM11 10l3 2-3 2v-4Z",
   "video-segmentation":
     "M3 5h7v14H3V5ZM14 5h7v14h-7V5ZM3 9h3M3 15h3M18 9h3M18 15h3M12 2v4M12 8v8M12 18v4",
+  // 具身智能：视频动作、对象和任务语义。
+  "embodied-ai":
+    "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0M3 7h3M18 7h3M5 13h4M15 13h4M8 17h8",
   // 采集：Agent 行为轨迹、拍摄采集与录音采集。
   "agent-tracker":
     "M5 6h8v7H5V6ZM9 3v3M7 9v.1M11 9v.1M3 8v3M15 8v3M5 17h6l4 4h6M17 14l4 3-4 3M11 17h10",

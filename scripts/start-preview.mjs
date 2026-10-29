@@ -1,8 +1,12 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const previewUrl = "http://127.0.0.1:3000/";
+const projectRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
+const projectId = createHash("sha256").update(projectRoot).digest("hex");
 const localDesignConstraintsUrl = new URL(
   "../.codex/local-design-constraints.md",
   import.meta.url,
@@ -20,15 +24,33 @@ async function printLocalDesignConstraints() {
 }
 
 await printLocalDesignConstraints();
+let activeResponse;
 try {
-  const response = await fetch(previewUrl, { method: "HEAD" });
+  activeResponse = await fetch(previewUrl, {
+    method: "HEAD",
+    signal: AbortSignal.timeout(3000),
+  });
+} catch (error) {
+  // 只有连接被拒绝才能判定端口空闲；超时等未知状态不能当作当前项目已启动。
+  if (error?.cause?.code !== "ECONNREFUSED") {
+    console.error(`Cannot verify local preview on port 3000: ${error.message}`);
+    process.exit(1);
+  }
+}
 
-  if (response.ok) {
+// 其他项目也可能返回200；必须验证目录身份，不能静默复用错误页面。
+if (activeResponse) {
+  if (
+    activeResponse.ok &&
+    activeResponse.headers.get("X-Dev-Project") === projectId
+  ) {
     console.log(`Local preview is already running: ${previewUrl}`);
     process.exit(0);
   }
-} catch {
-  // 端口不可访问时启动新的 Vite 开发服务器。
+  console.error(
+    "Port 3000 is occupied by another or unverified project. Stop that server before starting this project.",
+  );
+  process.exit(1);
 }
 
 console.log(`Starting local preview: ${previewUrl}`);
@@ -38,8 +60,11 @@ const viteProcess = spawn(
     fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url)),
     "--host",
     "127.0.0.1",
+    "--port",
+    "3000",
+    "--strictPort",
   ],
-  { stdio: "inherit" },
+  { stdio: "inherit", cwd: projectRoot },
 );
 
 viteProcess.on("exit", (code, signal) => {

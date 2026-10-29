@@ -42,7 +42,7 @@ watch(
     try {
       const id = Number(route.params.id);
       // 地址栏参数无效时直接展示失败态，避免请求不存在的记录。
-      if (!Number.isInteger(id) || id <= 0)
+      if (!Number.isSafeInteger(id) || id === 0)
         throw new Error(t("ruleCenter.feedback.detailFailed"));
       const detail = await getRuleDetailApi(id);
       if (detail.code !== "0") throw new Error(detail.message);

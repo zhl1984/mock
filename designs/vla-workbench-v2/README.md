@@ -23,3 +23,11 @@ python3 -m http.server 4179 --bind 127.0.0.1 --directory designs/vla-workbench-v
 ```
 
 在浏览器打开 `http://127.0.0.1:4179/`。上一版保留在 `designs/vla-workbench-v1`。
+
+## 两场景40帧演示（2026-10-27）
+
+平台入口通过同源消息桥加载用户提供的 `official_nuscenes_mini_val_2scenes` 两个完整场景，分别40帧、六相机与LiDAR；首末帧跨度19.401秒和19.600秒。每条划分为5段，每段8帧，初始100%与80%。第2条A05为空白，供补完最后20%的实际操作。
+
+对象使用真实3D框逐帧投影，instance token复用身份；语言是DriveLM风格的平台演示标注，非官方DriveLM答案。按实际帧间时间播放，保持原界面及操作。本地保存到工程文件；静态部署刷新恢复内置样例。
+
+[操作与演示手册](../../docs/requirements/vla-demo-operation-guide.md) 包含连续播放、补完第2条A05、导出、保存与部署说明。独立不带项目参数打开HTML仍保留旧原型。运行 `node scripts/build-vla-workbench.mjs` 从源码重建内嵌交付页，`corepack yarn build` 自动包含此步骤。

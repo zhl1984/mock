@@ -1,4 +1,5 @@
 import scenarioWorkbench from "./scenario-workbench";
+import genericRules from "./generic-rules";
 import embodiedWorkbench from "./embodied-workbench";
 import {
   imageAnnotationTimeline,
@@ -8,8 +9,12 @@ import {
 export default {
   vlaWorkbench: {
     title: "驾驶 VLA · 数据标注工作台",
+    completed: "标注完成 · 100%",
+    inProgress: "标注中 · {percent}%",
+    pending: "待标注 · 0%",
   },
   scenarioWorkbench,
+  genericRules,
   embodiedWorkbench,
   imageAnnotationTimeline,
   imageAnnotationHelp,
@@ -458,6 +463,48 @@ export default {
       building: "建设中",
     },
     editor: {
+      templateName: "模版名称",
+      exportJson: "导出模版 JSON",
+      embodied: {
+        segment: {
+          tab: "操作片段",
+          group: "动作类别",
+          description: "定义操作片段可选的动作，每类动作独立维护属性与选项。",
+          add: "新增动作类别",
+          basic: "动作信息",
+          name: "动作名称",
+          attributes: "动作属性",
+          attributeHint: "标注该动作的操作主体、结果、描述及专属信息",
+          color: "时间轴颜色",
+          empty: "请选择动作类别",
+        },
+        object: {
+          tab: "画面对象",
+          group: "对象类别",
+          description: "定义画面中的对象类别，以及关键帧绘框时填写的属性。",
+          add: "新增对象类别",
+          basic: "对象信息",
+          name: "对象类别名称",
+          attributes: "对象属性",
+          attributeHint: "同一对象在不同片段复用身份与属性，位置按关键帧记录",
+          color: "对象框颜色",
+          empty: "请选择对象类别",
+          drawing: "关键帧绘框",
+        },
+        global: {
+          tab: "整段语义",
+          group: "语义标签",
+          description: "定义整条视频共用的语义信息，仅填写一份。",
+          add: "新增语义标签",
+          basic: "语义信息",
+          name: "语义标签名称",
+          attributes: "整段属性",
+          attributeHint:
+            "整条视频的任务目标、结果及作业环境，不复制到片段或对象",
+          color: "标签颜色",
+          empty: "请选择语义标签",
+        },
+      },
       colors: {
         label: "标签颜色",
         more: "更多",
@@ -784,10 +831,10 @@ export default {
       edit: "场景已被项目引用，无法编辑",
       delete: "场景已被项目引用，无法删除",
     },
-    searchPlaceholder: "搜索规则名称、规则描述或标签名称",
+    searchPlaceholder: "搜索规则名称或描述",
     table: {
-      rule: "规则",
-      description: "规则描述",
+      rule: "规则名称",
+      description: "描述",
       label: "标签名称",
       actions: "操作",
     },
@@ -802,7 +849,7 @@ export default {
     },
     modal: {
       description:
-        "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
+        "规则独立维护通用属性，条件从本规则属性中选择；标签绑定在标签模版中配置。",
       actions: { cancel: "取消", save: "保存规则" },
       fields: {
         name: "规则名称",
@@ -826,7 +873,7 @@ export default {
         titles: { while: "当以下条件成立时", then: "则必须满足" },
         satisfaction: "满足：",
         columns: {
-          property: "标签属性",
+          property: "规则属性",
           operator: "运算符",
           value: "属性值",
           actions: "操作",
@@ -837,8 +884,8 @@ export default {
           delete: "删除条件",
         },
         placeholders: {
-          property: "选择标签属性",
-          propertyRequired: "请先选择标签属性",
+          property: "选择规则属性",
+          propertyRequired: "请先选择规则属性",
           number: "请输入数值",
           date: "请选择日期",
           select: "请选择值",
@@ -1485,6 +1532,7 @@ export default {
       actions: "操作",
       randomReview: "团队复审",
       originalReview: "原人复审",
+      expertReview: "专家复审",
       firstReview: "一审",
       appendedNode: "节点{index}",
       copiedNode: "{name}副本",
@@ -1713,7 +1761,7 @@ export default {
       pageTitle: "向量可视化",
       title: "多轮样本选择与覆盖演进",
       eyebrow: "SALT / 样本优选",
-      open: "向量可视化",
+      open: "自主学习云图",
       colorBy: "着色",
       imageType: "影像类型",
       mockData: "Mock 数据",

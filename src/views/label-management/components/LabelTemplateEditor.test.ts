@@ -2,14 +2,19 @@
 import {
   useMockFileStorage,
   readTestMockRecord,
+  writeTestMockRecord,
 } from "@/test/mock-file-storage";
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/locales";
-import type { LabelTemplateEditorData } from "../editor-model";
+import {
+  getLabelTemplateEditorData,
+  type LabelTemplateEditorData,
+} from "../editor-model";
 import LabelTemplateEditor from "./LabelTemplateEditor.vue";
+import temporalExample from "../../../../mock/data/label-template-editor%3A0008.json";
 
 useMockFileStorage();
 
@@ -19,6 +24,52 @@ function button(container: ParentNode, name: string): HTMLButtonElement {
   return [...container.querySelectorAll<HTMLButtonElement>("button")].find(
     (item) => item.textContent?.replace(/\s/g, "") === name.replace(/\s/g, ""),
   )!;
+}
+
+/** 截获浏览器下载边界并读取实际文件内容，不替换编辑器导出逻辑。 */
+async function exportDraft(container: HTMLElement): Promise<{
+  data: LabelTemplateEditorData;
+  filename: string;
+}> {
+  const createObjectURL = vi.fn<(blob: Blob) => string>(
+    () => "blob:template-export",
+  );
+  const revokeObjectURL = vi.fn();
+  const OriginalURL = URL;
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = revokeObjectURL;
+    },
+  );
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  container
+    .querySelector<HTMLButtonElement>('[aria-label="导出模版 JSON"]')!
+    .click();
+  expect(click).toHaveBeenCalledOnce();
+  const link = click.mock.instances[0];
+  expect(link.href).toBe("blob:template-export");
+  const blob = createObjectURL.mock.calls[0][0];
+  expect(blob.type).toBe("application/json");
+  const text = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+  await vi.waitFor(
+    () => expect(revokeObjectURL).toHaveBeenCalledWith("blob:template-export"),
+    { timeout: 2000 },
+  );
+  click.mockRestore();
+  vi.stubGlobal("URL", OriginalURL);
+  return {
+    data: JSON.parse(text) as LabelTemplateEditorData,
+    filename: link.download,
+  };
 }
 
 async function mountEditor(templateId = "0001"): Promise<HTMLElement> {
@@ -92,9 +143,66 @@ afterEach(() => {
   dispose();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("label template editor", () => {
+  it("导出完整未保存草稿，保留当前类别且不提交或关闭", async () => {
+    const initial = await getLabelTemplateEditorData("0001");
+    initial.modelMatchingEnabled = true;
+    initial.modelLabelMatches = [{ labelId: "car", modelLabel: "truck" }];
+    await writeTestMockRecord("label-template-editor:0001", initial);
+    const close = vi.fn();
+    const container = await mountEditorWithEvents({ onClose: close });
+    const name = container.querySelector<HTMLInputElement>(
+      "[data-template-name]",
+    )!;
+    name.value = "导出测试";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+      .click();
+    await nextTick();
+    const globalName = container.querySelector<HTMLInputElement>(
+      ".label-editor-basic-name-input",
+    )!;
+    globalName.value = "全局标签草稿";
+    globalName.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const { data, filename } = await exportDraft(container);
+    expect(filename).toBe("导出测试.json");
+    expect(data.name).toBe("导出测试");
+    expect(data.labels).toEqual(initial.labels);
+    expect(data.globalLabels[0].displayName).toBe("全局标签草稿");
+    expect(data.modelMatchingEnabled).toBe(true);
+    expect(data.modelLabelMatches).toEqual([
+      { labelId: "car", modelLabel: "truck" },
+    ]);
+    expect(
+      container
+        .querySelector('[data-label-group-tab="global"]')
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(close).not.toHaveBeenCalled();
+    expect(await readTestMockRecord("label-template-editor:0001")).toEqual(
+      initial,
+    );
+  });
+
+  it.each([
+    ["", "label-template-0001.json"],
+    ["试验/模版:*?", "试验_模版___.json"],
+  ])("导出名称 %s 使用可下载文件名 %s", async (name, filename) => {
+    const container = await mountEditor();
+    const input = container.querySelector<HTMLInputElement>(
+      "[data-template-name]",
+    )!;
+    input.value = name;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect((await exportDraft(container)).filename).toBe(filename);
+  });
+
   it("损坏的本地草稿显示加载错误并禁止保存覆盖", async () => {
     localStorage.setItem("label-template-editor:0001", "{");
     const container = await mountEditor();
@@ -145,7 +253,7 @@ describe("label template editor", () => {
     );
   });
 
-  it("颜色修改仅作用于当前标签，切换及 JSON 编辑后保存仍保留", async () => {
+  it("颜色修改仅作用于当前标签，切换、导出和保存均保留", async () => {
     const container = await mountEditor();
     container
       .querySelector<HTMLButtonElement>('[aria-label="选择颜色 #c00000"]')!
@@ -169,21 +277,13 @@ describe("label template editor", () => {
         .querySelector('[aria-label="选择颜色 #c00000"]')
         ?.getAttribute("aria-pressed"),
     ).toBe("true");
-    button(container, "JSON模式").click();
-    await nextTick();
-    const editor =
-      container.querySelector<HTMLTextAreaElement>(".label-editor-json")!;
-    const data = JSON.parse(editor.value) as {
-      labels: Array<{ id: string; color: string }>;
-    };
+    const { data } = await exportDraft(container);
     expect(data.labels.find((label) => label.id === "truck")?.color).toBe(
       "#c00000",
     );
     expect(data.labels.find((label) => label.id === "car")?.color).not.toBe(
       "#c00000",
     );
-    button(container, "编辑模式").click();
-    await nextTick();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await vi.waitFor(async () =>
       expect(
@@ -212,9 +312,7 @@ describe("label template editor", () => {
     const container = await mountEditor();
 
     const header = container.querySelector(".label-editor-header")!;
-    expect(
-      header.querySelector(".label-editor-mode.label-editor-segmented"),
-    ).not.toBeNull();
+    expect(header.querySelector('[role="tablist"]')).not.toBeNull();
     expect(
       header.querySelector<HTMLInputElement>("[data-template-name]")?.value,
     ).toBe("机动车标签模版");
@@ -318,13 +416,13 @@ describe("label template editor", () => {
       sidebar.querySelector('[data-editor-section="label-groups"]'),
     ).not.toBeNull();
     expect(container.querySelectorAll("[data-label-group-tab]")).toHaveLength(
-      3,
+      4,
     );
     expect(
       [...container.querySelectorAll("[data-label-group-tab]")].map((tab) =>
         tab.textContent?.trim(),
       ),
-    ).toEqual(["自定义标签", "全局标签", "模型标签"]);
+    ).toEqual(["自定义标签", "全局标签", "模型标签", "标签规则"]);
     expect(
       container
         .querySelector('[data-label-group-tab="label"]')
@@ -639,6 +737,171 @@ describe("label template editor", () => {
     );
   });
 
+  it("测试模版的动作、对象及全局配置可切换，各动作属性保持独立", async () => {
+    await writeTestMockRecord("label-template-editor:example", temporalExample);
+    const container = await mountEditor("example");
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(6);
+    container
+      .querySelector<HTMLButtonElement>('[data-label-row="action-grasp"]')!
+      .click();
+    await nextTick();
+    expect(
+      [...container.querySelectorAll('[role="tab"]')].map((item) =>
+        item.textContent?.trim(),
+      ),
+    ).toEqual(["操作片段", "画面对象", "整段语义"]);
+    expect(
+      container.querySelector(".label-editor-basic-grid .ant-select"),
+    ).toBeNull();
+    expect(container.textContent).toContain("动作属性");
+    expect(container.querySelector(".label-editor-color-field")).toBeNull();
+    const actorOption = container.querySelector<HTMLInputElement>(
+      "[data-attribute-option] input.ant-input",
+    )!;
+    actorOption.value = "测试抓取主体";
+    actorOption.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>('[data-label-row="action-lift"]')!
+      .click();
+    await nextTick();
+    const names = [
+      ...container.querySelectorAll<HTMLInputElement>(
+        ".label-editor-attribute-display-name",
+      ),
+    ].map((input) => input.value);
+    expect(names).toContain("提起高度");
+    expect(names).not.toContain("抓取方式");
+    expect(
+      container.querySelector<HTMLInputElement>(
+        "[data-attribute-option] input.ant-input",
+      )?.value,
+    ).toBe("左手");
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="object"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelector(".label-editor-color-field")).not.toBeNull();
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelector(".label-editor-color-field")).toBeNull();
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-global-label-row]")).toHaveLength(
+      2,
+    );
+    button(container.querySelector("[data-editor-footer]")!, "确认").click();
+    await vi.waitFor(async () => {
+      const saved = (await readTestMockRecord(
+        "label-template-editor:example",
+      )) as LabelTemplateEditorData;
+      expect(
+        saved?.labels.find((item) => item.id === "action-grasp")?.attributes[0]
+          .children[0].displayName,
+      ).toBe("测试抓取主体");
+      expect(
+        saved?.labels.find((item) => item.id === "action-lift")?.attributes[0]
+          .children[0].displayName,
+      ).toBe("左手");
+    });
+  });
+
+  it("具身模版按作用域新增、复制和删除，保存导出后重新进入仍保持分组", async () => {
+    await writeTestMockRecord("label-template-editor:example", temporalExample);
+    let container = await mountEditor("example");
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="object"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(3);
+    expect(
+      container.querySelector(
+        ".label-editor-basic-grid .ant-select-selection-item",
+      )?.textContent,
+    ).toBe("矩形框");
+    expect(container.textContent).toContain("对象属性");
+    button(container, "新增对象类别").click();
+    await nextTick();
+    const newName = container.querySelector<HTMLInputElement>(
+      '[data-new-label="label"] input.ant-input',
+    )!;
+    newName.value = "货架";
+    newName.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="新增对象类别"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(4);
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="label"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(6);
+    button(container, "新增动作类别").click();
+    await nextTick();
+    const actionName = container.querySelector<HTMLInputElement>(
+      '[data-new-label="label"] input.ant-input',
+    )!;
+    actionName.value = "检查挂放";
+    actionName.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="新增动作类别"]')!
+      .click();
+    await nextTick();
+    expect(
+      container.querySelector(".label-editor-basic-grid .ant-select"),
+    ).toBeNull();
+    container
+      .querySelector<HTMLButtonElement>('[data-copy-label="action-grasp"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(8);
+    const { data } = await exportDraft(container);
+    expect(data.editorKind).toBe("embodied");
+    expect(
+      data.labels.find((item) => item.displayName === "检查挂放"),
+    ).toMatchObject({ scope: "segment" });
+    expect(
+      data.labels.find((item) => item.id === "action-grasp-copy"),
+    ).toMatchObject({ scope: "segment" });
+    expect(
+      data.labels.find((item) => item.displayName === "货架"),
+    ).toMatchObject({ scope: "object", tool: "rectangle" });
+    expect(
+      data.labels
+        .filter((item) => item.scope === "segment")
+        .every((item) => item.tool === undefined),
+    ).toBe(true);
+    button(container.querySelector("[data-editor-footer]")!, "确认").click();
+    await vi.waitFor(async () =>
+      expect(
+        await readTestMockRecord("label-template-editor:example"),
+      ).toMatchObject({ editorKind: "embodied" }),
+    );
+    dispose();
+    container = await mountEditor("example");
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(8);
+    for (const row of [
+      ...container.querySelectorAll<HTMLElement>("[data-label-row]"),
+    ]) {
+      row.querySelector<HTMLButtonElement>("[data-delete-label]")!.click();
+      await nextTick();
+    }
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(0);
+    expect(container.textContent).toContain("请选择动作类别");
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="object"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-label-row]")).toHaveLength(4);
+  });
+
   it("保留标注工具选择并移除 Mask 和高级选项", async () => {
     const container = await mountEditor();
     const openToolOptions = async () => {
@@ -702,7 +965,7 @@ describe("label template editor", () => {
   });
 
   it.each(["label", "global"] as const)(
-    "%s 标签可删除最后一条属性，JSON 和保存回显保留空列表",
+    "%s 标签可删除最后一条属性，导出和保存回显保留空列表",
     async (kind) => {
       let container = await mountEditor();
       if (kind === "global") {
@@ -722,19 +985,12 @@ describe("label template editor", () => {
       expect(
         container.querySelector("[data-attribute-value-config]"),
       ).toBeNull();
-      button(container, "JSON模式").click();
-      await nextTick();
-      const json = JSON.parse(
-        container.querySelector<HTMLTextAreaElement>(".label-editor-json")!
-          .value,
-      ) as LabelTemplateEditorData;
+      const { data: json } = await exportDraft(container);
       const collection = kind === "label" ? json.labels : json.globalLabels;
       const labelId = kind === "label" ? "truck" : "headstock";
       expect(
         collection.find((item) => item.id === labelId)?.attributes,
       ).toEqual([]);
-      button(container, "编辑模式").click();
-      await nextTick();
       expect(rows()).toHaveLength(0);
       button(container, "新增属性").click();
       await nextTick();
@@ -1214,18 +1470,9 @@ describe("label template editor", () => {
     ).toBe(true);
   });
 
-  it("切换 JSON 模式和全局标签", async () => {
+  it("全局标签独立配置，不展示普通标签的标注工具", async () => {
     const container = await mountEditor();
 
-    button(container, "JSON模式").click();
-    await nextTick();
-    expect(container.querySelector(".label-editor-json")).not.toBeNull();
-    expect(
-      container.querySelector<HTMLTextAreaElement>(".label-editor-json")?.value,
-    ).toContain('"机动车标签模版"');
-
-    button(container, "编辑模式").click();
-    await nextTick();
     container
       .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')
       ?.click();
@@ -1314,29 +1561,16 @@ describe("label template editor", () => {
     ).toContain("存储失败后重试");
   });
 
-  it("JSON 模式不允许保存重复的模型标签映射", async () => {
-    const close = vi.fn();
-    const container = await mountEditorWithEvents({ onClose: close });
-    button(container, "JSON模式").click();
-    await nextTick();
-
-    const editor =
-      container.querySelector<HTMLTextAreaElement>(".label-editor-json")!;
-    const data = JSON.parse(editor.value) as {
-      modelMatchingEnabled: boolean;
-      modelLabelMatches: Array<{
-        labelId: string;
-        modelLabel?: string;
-      }>;
-    };
+  it("历史草稿存在重复的模型标签映射时禁止保存", async () => {
+    const data = await getLabelTemplateEditorData("0001");
     data.modelMatchingEnabled = true;
     data.modelLabelMatches = [
       { labelId: "car", modelLabel: "truck" },
       { labelId: "suv", modelLabel: "truck" },
     ];
-    editor.value = JSON.stringify(data);
-    editor.dispatchEvent(new Event("input", { bubbles: true }));
-    await nextTick();
+    await writeTestMockRecord("label-template-editor:0001", data);
+    const close = vi.fn();
+    const container = await mountEditorWithEvents({ onClose: close });
 
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();

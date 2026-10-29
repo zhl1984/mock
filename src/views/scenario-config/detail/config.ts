@@ -45,7 +45,7 @@ export const moduleTitles: Record<
   projects: {
     overview: "projectOverview",
     list: "projectList",
-    create: "createProject",
+    create: "",
     secondary: "columns",
   },
   evaluations: {
@@ -58,22 +58,12 @@ export const moduleTitles: Record<
     overview: "taskOverview",
     list: "taskList",
     create: "",
-    secondary: "strategy",
+    secondary: "",
     category: "type",
   },
 };
 export const tableFields: Record<string, string[]> = {
-  projects: [
-    "name",
-    "solution",
-    "dataScale",
-    "workflow",
-    "quality",
-    "owner",
-    "progress",
-    "status",
-    "updatedAt",
-  ],
+  projects: ["name", "owner", "progress", "status", "updatedAt"],
   tasks: [
     "name",
     "type",

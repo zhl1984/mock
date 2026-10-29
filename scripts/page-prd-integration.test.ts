@@ -48,7 +48,7 @@ describe("PRD附加资源不替换业务入口", () => {
         await readFile(join(root, "dist/__page-prd/manifest.json"), "utf8"),
       );
       expect(manifest.runtime.editable).toBe(false);
-      expect(manifest.pages).toHaveLength(46);
+      expect(manifest.pages).toHaveLength(60);
       expect(manifest.pages.map((page: { path: string }) => page.path)).toEqual(
         expect.arrayContaining([
           "/login",
@@ -62,6 +62,28 @@ describe("PRD附加资源不替换业务入口", () => {
           "/uitool/vla-annotation",
           "/task-management",
           "/task-management/:projectId/tasks/:taskId/review-records",
+          "/scenario-config",
+          "/scenario-config/create",
+          "/scenario-config/:id",
+          "/scenario-config/:id/assets",
+          "/scenario-config/:id/workflows",
+          "/scenario-config/:id/models",
+          "/scenario-config/:id/evaluations",
+          "/scenario-config/:id/projects",
+          "/scenario-config/:id/tasks",
+          "/scenario-config/:id/workflows/3d-detection-production",
+        ]),
+      );
+      // 迭代归档随正文发布，后续筛选可追溯到本轮十页，不要求新增运行时界面。
+      const scenarioPages = manifest.pages.filter(
+        (page: { module: string }) => page.module === "场景列表",
+      );
+      expect(manifest.revisions["场景列表"]).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            version: "v0.9",
+            pageIds: scenarioPages.map((page: { id: string }) => page.id),
+          }),
         ]),
       );
       for (const page of manifest.pages) {
@@ -74,6 +96,13 @@ describe("PRD附加资源不替换业务入口", () => {
         expect(file.content, page.id).toContain("## 功能说明");
         expect(file.content, page.id).toContain("## 交互逻辑");
         expect(file.content, page.id).toContain("## 规则与限制");
+        // 版本标识必须进入随业务页面发布的正文，混合页继续保留 v0.8 基线。
+        const entirelyNew =
+          page.module === "场景列表" ||
+          page.id === "project-embodied-workbench";
+        expect(file.content, page.id).toContain(
+          entirelyNew ? "迭代归属：**v0.9**" : "**v0.8**",
+        );
       }
       const doc = JSON.parse(
         await readFile(
@@ -91,7 +120,12 @@ describe("PRD附加资源不替换业务入口", () => {
       );
       expect(overview.content).toContain("数据总览 PRD");
       expect(overview.content).toContain("暂无数据");
-      expect(manifest.revisions["数据总览"]).toEqual([]);
+      expect(manifest.revisions["数据总览"]).toEqual([
+        expect.objectContaining({
+          version: "v0.8",
+          pageIds: ["executive-dashboard"],
+        }),
+      ]);
       expect(
         await readFile(
           join(root, "dist/__page-prd/vendor/mermaid.esm.min.js"),

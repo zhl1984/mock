@@ -2,11 +2,11 @@ import {
   actorOptions,
   phaseOptions,
   resultOptions,
-  visibilityOptions,
   targetStateOptions,
   eventTypeOptions,
 } from "./options";
 import type { EpisodeSnapshot } from "./types";
+import { isEmbodiedVideo } from "./task-media";
 import { isAttributeValue } from "./template-values";
 
 /** 缓存属于不可信输入，先收窄对象再访问嵌套字段。 */
@@ -76,19 +76,13 @@ function event(value: unknown): boolean {
 function action(value: unknown): boolean {
   return (
     record(value) &&
-    strings(value, [
-      "id",
-      "code",
-      "label",
-      "description",
-      "observableFact",
-      "inference",
-    ]) &&
-    numbers(value, ["startMs", "endMs", "confidence"]) &&
+    strings(value, ["id", "code", "label", "description", "observableFact"]) &&
+    optionalStrings(value, ["labelId"]) &&
+    (value.attributes === undefined || attributes(value.attributes)) &&
+    numbers(value, ["startMs", "endMs"]) &&
     option(value.actor, actorOptions) &&
     option(value.phase, phaseOptions) &&
     option(value.result, resultOptions) &&
-    option(value.visibility, visibilityOptions) &&
     option(value.status, [
       "待标注",
       "待完善",
@@ -156,6 +150,7 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
       "annotator",
       "version",
     ]) &&
+    (episode.video === undefined || isEmbodiedVideo(episode.video)) &&
     numbers(episode, ["durationMs", "fps"]) &&
     Number(episode.durationMs) > 0 &&
     Number(episode.fps) > 0 &&
@@ -192,4 +187,26 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
         option(media.type, ["video", "heatmap", "plot", "status"]),
     )
   );
+}
+
+/** 剔除未绑定模版的旧补充字段及其问题定位，其他标注和原保存时间保持。 */
+export function removeUnboundSupplement(
+  snapshot: EpisodeSnapshot,
+): EpisodeSnapshot {
+  const cleaned = structuredClone(snapshot);
+  for (const item of cleaned.episode.actions) {
+    // 旧客户端或已有文件可能仍携带已移除字段，不能继续传回存储。
+    if (record(item)) {
+      delete item.visibility;
+      delete item.confidence;
+      delete item.inference;
+    }
+    item.issues = item.issues.filter(
+      (problem) =>
+        !["visibility", "confidence", "inference"].includes(
+          problem.field ?? "",
+        ),
+    );
+  }
+  return cleaned;
 }

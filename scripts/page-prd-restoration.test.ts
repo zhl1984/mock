@@ -27,7 +27,7 @@ describe("项目管理完整确认内容恢复", () => {
       manifest.pages.filter(
         (page: { module: string }) => page.module === "项目管理",
       ),
-    ).toHaveLength(10);
+    ).toHaveLength(11);
     for (const page of sourcePages) {
       const binding = manifest.pages.find(
         (item: { id: string }) => item.id === page.id,
@@ -79,7 +79,10 @@ describe("项目管理完整确认内容恢复", () => {
     const module = original.modules.find(
       (item: { id: string }) => item.id === "project-management",
     );
-    expect(manifest.revisions["项目管理"]).toEqual(module.revisions);
+    // 新增迭代归属修订后，原有确认历史仍完整保留在记录开头。
+    expect(
+      manifest.revisions["项目管理"].slice(0, module.revisions.length),
+    ).toEqual(module.revisions);
     const rootText = text(
       await readFile("designs/prd-review-v1/documents/project-list.md", "utf8"),
     );

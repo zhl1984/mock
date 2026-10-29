@@ -1,20 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import {
+  BorderOutlined,
   CheckOutlined,
+  ClockCircleOutlined,
   CopyOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   GlobalOutlined,
-  PlusOutlined,
-  RightOutlined,
   RobotOutlined,
   TagOutlined,
+  SafetyCertificateOutlined,
 } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 
 import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
 import LabelColorPicker from "./LabelColorPicker.vue";
+import AttributeEditor from "@/components/AttributeEditor/AttributeEditor.vue";
+import LabelRuleBindings from "./LabelRuleBindings.vue";
+import {
+  copyLabelRuleBinding,
+  loadBindingRules,
+  validEnabledBindings,
+} from "../rule-bindings";
 
 import { checkModelLabelMatchingAuthorizationMock } from "@/api/label-template-editor";
 import {
@@ -22,11 +31,8 @@ import {
   createDefaultLabelAttribute,
   getLabelTemplateEditorData,
   MODEL_OUTPUT_LABEL_OPTIONS,
-  parseLabelTemplateEditorJson,
   saveLabelTemplateEditorData,
-  type LabelAttributeType,
   type LabelEditorAttribute,
-  type LabelEditorAttributeOption,
   type LabelEditorItem,
   type LabelTemplateEditorData,
 } from "../editor-model";
@@ -52,12 +58,14 @@ async function loadDraft(): Promise<void> {
   try {
     draft.value = await getLabelTemplateEditorData(props.templateId);
     const selectedLabel =
-      draft.value.labels.find((item) => item.id === "truck") ??
-      draft.value.labels[0];
+      visibleLabels.value.find((item) => item.id === "truck") ??
+      visibleLabels.value[0];
     selectedId.value =
       selectedLabel?.id ?? draft.value.globalLabels[0]?.id ?? "";
     lastSelectedIds.label = selectedLabel?.id ?? "";
     lastSelectedIds.global = draft.value.globalLabels[0]?.id ?? "";
+    lastSelectedIds.object =
+      draft.value.labels.find((item) => item.scope === "object")?.id ?? "";
     expandedAttributeId.value = selectedLabel?.attributes[0]?.id ?? null;
     loadFailed.value = false;
   } catch {
@@ -70,9 +78,8 @@ async function loadDraft(): Promise<void> {
 function handleReload(): void {
   window.location.reload();
 }
-const editorMode = ref<"visual" | "json">("visual");
-const jsonText = ref("");
-const activeLabelTab = ref<"label" | "global" | "model">("label");
+type EditorTab = "label" | "object" | "global" | "model" | "rules";
+const activeLabelTab = ref<EditorTab>("label");
 const selectedKind = ref<"label" | "global">("label");
 const selectedId = ref(
   draft.value.labels.find((item) => item.id === "truck")?.id ??
@@ -80,13 +87,16 @@ const selectedId = ref(
     draft.value.globalLabels[0]?.id ??
     "",
 );
-const lastSelectedIds = reactive<Record<"label" | "global", string>>({
-  label:
-    draft.value.labels.find((item) => item.id === "truck")?.id ??
-    draft.value.labels[0]?.id ??
-    "",
-  global: draft.value.globalLabels[0]?.id ?? "",
-});
+const lastSelectedIds = reactive<Record<"label" | "object" | "global", string>>(
+  {
+    object: "",
+    label:
+      draft.value.labels.find((item) => item.id === "truck")?.id ??
+      draft.value.labels[0]?.id ??
+      "",
+    global: draft.value.globalLabels[0]?.id ?? "",
+  },
+);
 const newLabelKind = ref<"label" | "global" | null>(null);
 const modelMatchingChecking = ref(false);
 const expandedAttributeId = ref<string | null>(
@@ -109,21 +119,115 @@ const toolOptions = [
   { value: "skeleton", label: "骨骼点" },
   { value: "point", label: "点" },
 ];
-const attributeTypeOptions: Array<{
-  value: LabelAttributeType;
-  label: string;
-}> = [
-  { value: "number", label: "数值" },
-  { value: "text", label: "文本" },
-  { value: "date", label: "日期" },
-  { value: "boolean", label: "布尔" },
-  { value: "enum", label: "枚举" },
-  { value: "json", label: "JSON" },
-];
-const booleanDefaultOptions = [
-  { value: "true", label: "是" },
-  { value: "false", label: "否" },
-];
+const isEmbodied = computed(() => draft.value.editorKind === "embodied");
+const isSegment = computed(
+  () => isEmbodied.value && activeLabelTab.value === "label",
+);
+const visibleLabels = computed(() => {
+  if (!isEmbodied.value) return draft.value.labels;
+  const scope = activeLabelTab.value === "object" ? "object" : "segment";
+  return draft.value.labels.filter((item) => item.scope === scope);
+});
+const sidebarItems = computed(() =>
+  selectedKind.value === "global"
+    ? draft.value.globalLabels
+    : visibleLabels.value,
+);
+const editorTabs = computed(() =>
+  isEmbodied.value
+    ? [
+        {
+          value: "label" as const,
+          label: t("labelManagement.editor.embodied.segment.tab"),
+          icon: ClockCircleOutlined,
+        },
+        {
+          value: "object" as const,
+          label: t("labelManagement.editor.embodied.object.tab"),
+          icon: BorderOutlined,
+        },
+        {
+          value: "global" as const,
+          label: t("labelManagement.editor.embodied.global.tab"),
+          icon: GlobalOutlined,
+        },
+      ]
+    : [
+        {
+          value: "label" as const,
+          label: t("labelManagement.editor.tabs.custom"),
+          icon: TagOutlined,
+        },
+        {
+          value: "global" as const,
+          label: t("labelManagement.editor.tabs.global"),
+          icon: GlobalOutlined,
+        },
+        {
+          value: "model" as const,
+          label: t("labelManagement.editor.tabs.model"),
+          icon: RobotOutlined,
+        },
+        {
+          value: "rules" as const,
+          label: t("genericRules.bindings.tab"),
+          icon: SafetyCertificateOutlined,
+        },
+      ],
+);
+// 作用域决定业务文案和表单，不通过可编辑的标签名称判断用途。
+const editorCopy = computed(() => {
+  if (isEmbodied.value) {
+    const scope =
+      activeLabelTab.value === "global"
+        ? "global"
+        : activeLabelTab.value === "object"
+          ? "object"
+          : "segment";
+    const prefix = `labelManagement.editor.embodied.${scope}`;
+    return {
+      group: t(`${prefix}.group`),
+      description: t(`${prefix}.description`),
+      add: t(`${prefix}.add`),
+      basic: t(`${prefix}.basic`),
+      name: t(`${prefix}.name`),
+      attributes: t(`${prefix}.attributes`),
+      attributeHint: t(`${prefix}.attributeHint`),
+      color: t(`${prefix}.color`),
+      empty: t(`${prefix}.empty`),
+    };
+  }
+  return {
+    group: t("labelManagement.editor.labelGroup"),
+    description:
+      selectedKind.value === "label"
+        ? "对标注结果进行分类与描述"
+        : "对整个资源进行分类与描述",
+    add: t("labelManagement.createLabel.actions.submit"),
+    basic: "基本信息",
+    name: "标签名称",
+    attributes: "属性信息",
+    attributeHint:
+      selectedKind.value === "global"
+        ? "对整个资源进行分类与更详细的属性描述"
+        : "对标注结果进行分类与更详细的属性描述",
+    color: t("labelManagement.editor.colors.label"),
+    empty: "请选择标签",
+  };
+});
+const canConfigureTool = computed(
+  () => selectedKind.value === "label" && !isSegment.value,
+);
+const showColorField = computed(
+  () =>
+    selectedKind.value === "label" &&
+    (!isEmbodied.value || activeLabelTab.value === "object"),
+);
+const availableToolOptions = computed(() =>
+  isEmbodied.value
+    ? toolOptions.filter((item) => item.value === "rectangle")
+    : toolOptions,
+);
 
 const selectedItem = computed<LabelEditorItem | undefined>(() => {
   const source =
@@ -132,17 +236,6 @@ const selectedItem = computed<LabelEditorItem | undefined>(() => {
       : draft.value.globalLabels;
   return source.find((item) => item.id === selectedId.value);
 });
-
-// 枚举属性共用独立多选列，其他类型保留空单元格以对齐表头。
-const hasEnumAttributes = computed(
-  () =>
-    selectedItem.value?.attributes.some(
-      (attribute) => attribute.type === "enum",
-    ) ?? false,
-);
-const attributeListClass = computed(() => ({
-  "label-editor-attribute-list--enum": hasEnumAttributes.value,
-}));
 
 /** 为全部自定义标签生成独立映射行，其他标签占用的模型输出保持置灰。 */
 const modelLabelRows = computed(() =>
@@ -233,24 +326,31 @@ function deleteModelLabelMatch(labelId: string): void {
   );
 }
 
+/** 选择当前分组标签，片段、对象及整段分别保留最近选择。 */
 function selectItem(kind: "label" | "global", id: string): void {
   selectedKind.value = kind;
   selectedId.value = id;
-  lastSelectedIds[kind] = id;
+  lastSelectedIds[
+    isEmbodied.value && activeLabelTab.value === "object" ? "object" : kind
+  ] = id;
   const source =
     kind === "label" ? draft.value.labels : draft.value.globalLabels;
   expandedAttributeId.value =
     source.find((item) => item.id === id)?.attributes[0]?.id ?? null;
 }
 
-/** 顶部页签切换展示职责，模型页签沿用自定义标签选择但不启用匹配。 */
-function switchLabelGroup(tab: "label" | "global" | "model"): void {
+/** 按业务作用域切换且保留各组选项；2D模型页签不自动启用匹配。 */
+function switchLabelGroup(tab: EditorTab): void {
   activeLabelTab.value = tab;
+  if (tab === "rules" || tab === "model") {
+    newLabelKind.value = null;
+    return;
+  }
   const kind = tab === "global" ? "global" : "label";
   const source =
-    kind === "label" ? draft.value.labels : draft.value.globalLabels;
-  const target =
-    source.find((item) => item.id === lastSelectedIds[kind]) ?? source[0];
+    kind === "label" ? visibleLabels.value : draft.value.globalLabels;
+  const previous = lastSelectedIds[tab === "object" ? "object" : kind];
+  const target = source.find((item) => item.id === previous) ?? source[0];
   if (target) selectItem(kind, target.id);
   else {
     selectedKind.value = kind;
@@ -260,6 +360,7 @@ function switchLabelGroup(tab: "label" | "global" | "model"): void {
   newLabelKind.value = null;
 }
 
+/** 在当前作用域创建草稿，新增动作不配置画面绘图工具。 */
 function openNewLabel(kind: "label" | "global"): void {
   newLabelKind.value = kind;
   newLabel.displayName = "";
@@ -283,7 +384,15 @@ function confirmNewLabel(kind: "label" | "global"): void {
     displayName,
     exportName: displayName,
     color: newLabel.color,
-    tool: kind === "label" ? newLabel.tool : undefined,
+    ...(isEmbodied.value && kind === "label"
+      ? {
+          scope:
+            activeLabelTab.value === "object"
+              ? ("object" as const)
+              : ("segment" as const),
+        }
+      : {}),
+    tool: kind === "label" && !isSegment.value ? newLabel.tool : undefined,
     attributes: [createEmptyAttribute("attributes")],
     keypointAttributes: [],
     constraintMode: "range",
@@ -312,12 +421,24 @@ function copyItem(kind: "label" | "global", item: LabelEditorItem): void {
     suffix += 1;
   }
   source.push({
-    ...cloneEditorData({ name: "", labels: [item], globalLabels: [] })
-      .labels[0],
+    ...cloneEditorData({
+      name: "",
+      labels: [item],
+      globalLabels: [],
+      modelMatchingEnabled: false,
+      modelLabelMatches: [],
+    }).labels[0],
     id,
   });
   if (kind === "label" && draft.value.modelMatchingEnabled) {
     draft.value.modelLabelMatches.push({ labelId: id, modelLabel: undefined });
+  }
+  if (kind === "label" && draft.value.labelRuleBindings) {
+    draft.value.labelRuleBindings = copyLabelRuleBinding(
+      draft.value.labelRuleBindings,
+      item.id,
+      id,
+    );
   }
   message.success("复制成功");
 }
@@ -329,8 +450,24 @@ function removeItem(kind: "label" | "global", id: string): void {
   const index = source.findIndex((item) => item.id === id);
   if (index < 0) return;
   source.splice(index, 1);
-  if (kind === "label") deleteModelLabelMatch(id);
+  if (kind === "label") {
+    deleteModelLabelMatch(id);
+    if (draft.value.labelRuleBindings)
+      draft.value.labelRuleBindings = draft.value.labelRuleBindings.filter(
+        (binding) => binding.labelId !== id,
+      );
+  }
   if (selectedKind.value === kind && selectedId.value === id) {
+    // 具身分组清空后保留本组空态，不能选中别组的动作或对象。
+    if (isEmbodied.value) {
+      const fallback = sidebarItems.value[0];
+      if (fallback) selectItem(kind, fallback.id);
+      else {
+        selectedId.value = "";
+        expandedAttributeId.value = null;
+      }
+      return;
+    }
     const fallback = source[index] ?? source[index - 1];
     if (fallback) {
       selectItem(kind, fallback.id);
@@ -375,117 +512,6 @@ function createEmptyAttribute(target: AttributeTarget): LabelEditorAttribute {
   );
 }
 
-/** 创建空的属性子级选项，默认不选中。 */
-function createEmptyAttributeOption(
-  target: AttributeTarget,
-): LabelEditorAttributeOption {
-  attributeSequence += 1;
-  return {
-    id: `${target}-option-${Date.now()}-${attributeSequence}`,
-    displayName: "",
-    exportName: "",
-    value: "",
-    description: "",
-    isDefault: false,
-  };
-}
-
-/** 在当前属性列表末尾新增一条根属性。 */
-function addAttribute(target: AttributeTarget): void {
-  if (!selectedItem.value) return;
-  const attribute = createEmptyAttribute(target);
-  selectedItem.value[target].push(attribute);
-  expandedAttributeId.value = attribute.id;
-}
-
-/** 为指定属性追加子级选项并自动展开该属性。 */
-function addChildAttribute(target: AttributeTarget, id: string): void {
-  if (!selectedItem.value) return;
-  const attribute = selectedItem.value[target].find((item) => item.id === id);
-  if (!attribute) return;
-  if (attribute.type !== "enum") return;
-  attribute.children ??= [];
-  attribute.children.push(createEmptyAttributeOption(target));
-  expandedAttributeId.value = id;
-}
-
-function isLabelAttributeType(value: unknown): value is LabelAttributeType {
-  return ["number", "text", "date", "boolean", "enum", "json"].includes(
-    String(value),
-  );
-}
-
-function handleAttributeTypeChange(
-  attribute: LabelEditorAttribute,
-  value: unknown,
-): void {
-  if (!isLabelAttributeType(value) || attribute.type === value) return;
-  attribute.type = value;
-  attribute.defaultValue = undefined;
-  attribute.min = undefined;
-  attribute.max = undefined;
-  attribute.unit = "";
-  attribute.optionsMultiple = false;
-  attribute.children =
-    value === "enum" ? [createEmptyAttributeOption("attributes")] : [];
-  if (value === "json") attribute.readonly = false;
-  expandedAttributeId.value = attribute.id;
-}
-
-function getBooleanDefaultValue(
-  attribute: LabelEditorAttribute,
-): "true" | "false" | undefined {
-  return typeof attribute.defaultValue === "boolean"
-    ? (String(attribute.defaultValue) as "true" | "false")
-    : undefined;
-}
-
-function handleBooleanDefaultChange(
-  attribute: LabelEditorAttribute,
-  value: unknown,
-): void {
-  attribute.defaultValue =
-    value === "true" ? true : value === "false" ? false : undefined;
-}
-
-/** 是否多选列切换枚举模式；回到单选时仅保留顺序最前的默认项。 */
-function handleEnumMultipleChange(
-  attribute: LabelEditorAttribute,
-  enabled: boolean,
-): void {
-  attribute.optionsMultiple = enabled;
-  // 多选可以保留多个默认项，单选必须恢复唯一默认值。
-  if (!enabled) {
-    const firstDefault = attribute.children.find((option) => option.isDefault);
-    attribute.children.forEach((option) => {
-      option.isDefault = option.id === firstDefault?.id;
-    });
-  }
-}
-
-/** 展开当前属性并收起其他项，再次点击则收起当前项。 */
-function toggleAttribute(id: string): void {
-  expandedAttributeId.value = expandedAttributeId.value === id ? null : id;
-}
-
-/** 为右侧折叠按钮提供与当前展开状态一致的操作提示。 */
-function getAttributeToggleLabel(id: string): string {
-  return t(
-    expandedAttributeId.value === id
-      ? "labelManagement.editor.attributeActions.collapse"
-      : "labelManagement.editor.attributeActions.expand",
-  );
-}
-
-/** 删除属性及子级选项，允许清空列表并关闭已删除属性的展开配置。 */
-function deleteAttribute(target: AttributeTarget, id: string): void {
-  if (!selectedItem.value) return;
-  selectedItem.value[target] = selectedItem.value[target].filter(
-    (attribute) => attribute.id !== id,
-  );
-  if (expandedAttributeId.value === id) expandedAttributeId.value = null;
-}
-
 /** 按标签 ID 更新对应映射，新增标签在首次配置时补齐映射记录。 */
 function handleModelLabelChange(labelId: string, value: unknown): void {
   ensureModelLabelMatches();
@@ -503,72 +529,37 @@ function hasModelLabelMatch(labelId: string): boolean {
     (match) => match.labelId === labelId && Boolean(match.modelLabel),
   );
 }
-
-/** 删除指定属性下的一条子级选项。 */
-function deleteAttributeOption(
-  target: AttributeTarget,
-  attributeId: string,
-  optionId: string,
-): void {
-  if (!selectedItem.value) return;
-  const attribute = selectedItem.value[target].find(
-    (item) => item.id === attributeId,
-  );
-  if (!attribute) return;
-  attribute.children = attribute.children.filter(
-    (option) => option.id !== optionId,
-  );
-}
-
-/** 设置属性的唯一默认选项，并取消同级其他默认值。 */
-function setDefaultAttributeOption(
-  target: AttributeTarget,
-  attributeId: string,
-  optionId: string,
-): void {
-  if (!selectedItem.value) return;
-  const attribute = selectedItem.value[target].find(
-    (item) => item.id === attributeId,
-  );
-  if (!attribute) return;
-  if (attribute.optionsMultiple) {
-    const option = attribute.children.find((item) => item.id === optionId);
-    if (option) option.isDefault = !option.isDefault;
-    return;
-  }
-  attribute.children.forEach((option) => {
-    option.isDefault = option.id === optionId;
-  });
-}
-
+/** 标签改名仍同步导出字段，与属性编辑的提取无关。 */
 function syncItemExportName(item: LabelEditorItem): void {
   item.exportName = item.displayName.trim();
 }
 
-function syncAttributeExportName(attribute: LabelEditorAttribute): void {
-  attribute.exportName = attribute.displayName.trim();
+/** 共享组件请求删除，父层只替换当前标签的属性集合。 */
+function handleRemoveAttribute(id: string): void {
+  if (selectedItem.value)
+    selectedItem.value.attributes = selectedItem.value.attributes.filter(
+      (item) => item.id !== id,
+    );
 }
 
-function syncOptionExportName(option: LabelEditorAttributeOption): void {
-  option.exportName = option.value.trim();
+/** 下载当前完整草稿，导出不会提交或改变当前标签类别。 */
+function handleExportJson(): void {
+  const blob = new Blob([JSON.stringify(draft.value, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const name = draft.value.name.trim().replace(/[<>:"/\\|?*]/g, "_");
+  link.href = url;
+  link.download = `${name || `label-template-${props.templateId}`}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // 等待浏览器接收下载后释放临时 URL，避免截断文件读取。
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function switchMode(mode: "visual" | "json"): void {
-  if (mode === "json") {
-    jsonText.value = JSON.stringify(draft.value, null, 2);
-    editorMode.value = "json";
-    return;
-  }
-  const parsed = parseLabelTemplateEditorJson(jsonText.value);
-  if (!parsed) {
-    message.error("JSON 内容格式不正确");
-    return;
-  }
-  draft.value = parsed;
-  editorMode.value = "visual";
-}
-
-/** 拦截 JSON 模式可能绕过下拉禁用状态产生的重复模型标签。 */
+/** 历史草稿也需校验模型标签唯一性，防止保存重复映射。 */
 function hasDuplicateModelLabelMatches(): boolean {
   const selectedModelLabels = draft.value.modelLabelMatches
     .map((match) => match.modelLabel)
@@ -579,25 +570,29 @@ function hasDuplicateModelLabelMatches(): boolean {
 /** 验证后保存完整编辑数据；失败保留草稿，不发出关闭或成功通知。 */
 async function save(): Promise<void> {
   if (loading.value || loadFailed.value || saving.value) return;
-  if (editorMode.value === "json") {
-    const parsed = parseLabelTemplateEditorJson(jsonText.value);
-    if (!parsed) {
-      message.error("JSON 内容格式不正确");
-      return;
-    }
-    draft.value = parsed;
-  }
   if (hasDuplicateModelLabelMatches()) {
     message.error(t("labelManagement.editor.modelMatching.duplicate"));
     return;
   }
   saving.value = true;
   try {
+    // 规则可能在编辑期间被删除，保存前复查当前列表；不清除用户原ID。
+    const bindings = draft.value.labelRuleBindings ?? [];
+    if (
+      bindings.some((binding) => binding.enabled) &&
+      !validEnabledBindings(bindings, await loadBindingRules())
+    ) {
+      message.error(t("genericRules.bindings.invalid"));
+      activeLabelTab.value = "rules";
+      return;
+    }
     await saveLabelTemplateEditorData(props.templateId, draft.value);
   } catch {
     saving.value = false;
     message.error(t("common.mockSaveFailed"));
     return;
+  } finally {
+    saving.value = false;
   }
   saving.value = false;
   message.success("保存成功");
@@ -613,146 +608,100 @@ async function save(): Promise<void> {
   </main>
   <DmAppFormPageShell v-else class="label-editor-shell">
     <header class="label-editor-header">
-      <a-input
-        v-model:value="draft.name"
-        data-template-name
-        class="label-editor-template-name"
-        aria-label="标签模版名称"
-      />
-      <div class="label-editor-mode label-editor-segmented" role="tablist">
-        <button
-          type="button"
-          :class="{ 'is-active': editorMode === 'visual' }"
-          @click="switchMode('visual')"
-        >
-          编辑模式
-        </button>
-        <button
-          type="button"
-          :class="{ 'is-active': editorMode === 'json' }"
-          @click="switchMode('json')"
-        >
-          JSON模式
-        </button>
+      <div class="label-editor-name-field">
+        <label for="label-editor-template-name">{{
+          t("labelManagement.editor.templateName")
+        }}</label>
+        <a-input
+          id="label-editor-template-name"
+          v-model:value="draft.name"
+          data-template-name
+          class="label-editor-template-name"
+          :aria-label="t('labelManagement.editor.templateName')"
+        />
       </div>
-      <div class="label-editor-header-spacer" aria-hidden="true" />
+      <nav
+        class="label-editor-group-tabs label-editor-segmented"
+        role="tablist"
+        :aria-label="t('labelManagement.editor.labelCategory')"
+      >
+        <button
+          v-for="tab in editorTabs"
+          :key="tab.value"
+          type="button"
+          role="tab"
+          :data-label-group-tab="tab.value"
+          :aria-selected="activeLabelTab === tab.value"
+          :class="{ 'is-active': activeLabelTab === tab.value }"
+          @click="switchLabelGroup(tab.value)"
+        >
+          <component :is="tab.icon" aria-hidden="true" />
+          <span class="label-editor-group-text">{{ tab.label }}</span>
+        </button>
+      </nav>
+      <div class="label-editor-header-actions">
+        <a-tooltip :title="t('labelManagement.editor.exportJson')">
+          <a-button
+            type="text"
+            :aria-label="t('labelManagement.editor.exportJson')"
+            @click="handleExportJson"
+          >
+            <template #icon><DownloadOutlined /></template>
+          </a-button>
+        </a-tooltip>
+      </div>
     </header>
 
-    <nav
-      v-if="editorMode === 'visual'"
-      class="label-editor-group-tabs"
-      role="tablist"
-      aria-labelledby="label-editor-category-title"
-      aria-orientation="vertical"
-    >
-      <h2
-        id="label-editor-category-title"
-        class="label-editor-category-title font-md"
-      >
-        {{ $t("labelManagement.editor.labelCategory") }}
-      </h2>
-      <button
-        type="button"
-        role="tab"
-        data-label-group-tab="label"
-        :aria-selected="activeLabelTab === 'label'"
-        :class="{ 'is-active': activeLabelTab === 'label' }"
-        @click="switchLabelGroup('label')"
-      >
-        <TagOutlined aria-hidden="true" />
-        <span class="label-editor-group-text">{{
-          $t("labelManagement.editor.tabs.custom")
-        }}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        data-label-group-tab="global"
-        :aria-selected="activeLabelTab === 'global'"
-        :class="{ 'is-active': activeLabelTab === 'global' }"
-        @click="switchLabelGroup('global')"
-      >
-        <GlobalOutlined aria-hidden="true" />
-        <span class="label-editor-group-text">{{
-          $t("labelManagement.editor.tabs.global")
-        }}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        data-label-group-tab="model"
-        :aria-selected="activeLabelTab === 'model'"
-        :class="{ 'is-active': activeLabelTab === 'model' }"
-        @click="switchLabelGroup('model')"
-      >
-        <RobotOutlined aria-hidden="true" />
-        <span class="label-editor-group-text">{{
-          $t("labelManagement.editor.tabs.model")
-        }}</span>
-      </button>
-    </nav>
-
-    <textarea
-      v-if="editorMode === 'json'"
-      v-model="jsonText"
-      class="label-editor-json"
-      spellcheck="false"
-    />
-
     <div
-      v-else
       class="label-editor-workspace"
-      :class="{ 'label-editor-workspace--model': activeLabelTab === 'model' }"
+      :class="{
+        'label-editor-workspace--model': ['model', 'rules'].includes(
+          activeLabelTab,
+        ),
+      }"
     >
-      <aside v-if="activeLabelTab !== 'model'" class="label-editor-sidebar">
+      <aside
+        v-if="activeLabelTab !== 'model' && activeLabelTab !== 'rules'"
+        class="label-editor-sidebar"
+      >
         <section
           data-editor-section="label-groups"
           class="label-editor-tree-section label-editor-sidebar-section"
         >
           <div class="label-editor-section-heading label-editor-tree-heading">
             <h2 class="label-editor-tree-title font-md">
-              {{ $t("labelManagement.editor.labelGroup") }}
-              <span>{{
-                selectedKind === "label"
-                  ? draft.labels.length
-                  : draft.globalLabels.length
-              }}</span>
+              {{ editorCopy.group }}
+              <span>{{ sidebarItems.length }}</span>
             </h2>
             <a-button
-              v-if="activeLabelTab !== 'model' && !newLabelKind"
+              v-if="!newLabelKind"
               type="link"
               class="label-editor-add-button"
               @click="openNewLabel(selectedKind)"
             >
-              {{ $t("labelManagement.createLabel.actions.submit") }}
+              {{ editorCopy.add }}
             </a-button>
           </div>
-          <p
-            v-if="activeLabelTab === 'model'"
-            class="label-editor-group-description"
-          >
-            {{ $t("labelManagement.editor.modelMatching.selectHint") }}
-          </p>
-          <p v-else class="label-editor-group-description">
-            {{
-              selectedKind === "label"
-                ? "对标注结果进行分类与描述"
-                : "对整个资源进行分类与描述"
-            }}
+          <p class="label-editor-group-description">
+            {{ editorCopy.description }}
           </p>
 
           <template v-if="selectedKind === 'label'">
             <div class="label-editor-tree-list">
               <button
-                v-for="item in draft.labels"
+                v-for="item in visibleLabels"
                 :key="item.id"
                 type="button"
                 class="label-editor-tree-row"
-                :class="{ 'is-selected': selectedId === item.id }"
+                :class="{
+                  'is-selected': selectedId === item.id,
+                  'label-editor-tree-row--segment': isSegment,
+                }"
                 :data-label-row="item.id"
                 @click="selectItem('label', item.id)"
               >
                 <span
+                  v-if="!isSegment"
                   class="label-editor-color-mark"
                   :style="{ color: item.color }"
                   >□</span
@@ -767,10 +716,7 @@ async function save(): Promise<void> {
                     $t("labelManagement.editor.modelMatching.matched")
                   }}</span
                 >
-                <span
-                  v-if="activeLabelTab !== 'model'"
-                  class="label-editor-row-actions"
-                >
+                <span class="label-editor-row-actions">
                   <a-button
                     type="text"
                     size="small"
@@ -791,22 +737,20 @@ async function save(): Promise<void> {
               </button>
             </div>
             <div
-              v-if="activeLabelTab !== 'model' && newLabelKind === 'label'"
+              v-if="newLabelKind === 'label'"
               class="label-editor-new-row"
               data-new-label="label"
             >
               <input v-model="newLabel.color" type="color" title="标签颜色" />
               <a-input
                 v-model:value="newLabel.displayName"
-                placeholder="标签名称"
+                :placeholder="editorCopy.name"
               />
-              <a-tooltip
-                :title="$t('labelManagement.createLabel.actions.submit')"
-              >
+              <a-tooltip :title="editorCopy.add">
                 <a-button
                   type="text"
                   class="label-editor-confirm-add"
-                  :aria-label="$t('labelManagement.createLabel.actions.submit')"
+                  :aria-label="editorCopy.add"
                   :disabled="!newLabel.displayName.trim()"
                   @click="confirmNewLabel('label')"
                 >
@@ -864,15 +808,13 @@ async function save(): Promise<void> {
             >
               <a-input
                 v-model:value="newLabel.displayName"
-                placeholder="标签名称"
+                :placeholder="editorCopy.name"
               />
-              <a-tooltip
-                :title="$t('labelManagement.createLabel.actions.submit')"
-              >
+              <a-tooltip :title="editorCopy.add">
                 <a-button
                   type="text"
                   class="label-editor-confirm-add"
-                  :aria-label="$t('labelManagement.createLabel.actions.submit')"
+                  :aria-label="editorCopy.add"
                   :disabled="!newLabel.displayName.trim()"
                   @click="confirmNewLabel('global')"
                 >
@@ -888,8 +830,14 @@ async function save(): Promise<void> {
       </aside>
 
       <main class="label-editor-detail">
+        <LabelRuleBindings
+          v-if="activeLabelTab === 'rules'"
+          v-model="draft.labelRuleBindings"
+          :labels="draft.labels"
+          class="pd-20"
+        />
         <section
-          v-if="activeLabelTab === 'model'"
+          v-else-if="activeLabelTab === 'model'"
           class="label-editor-panel label-editor-model-matching"
         >
           <div class="label-editor-model-matching-heading">
@@ -961,30 +909,34 @@ async function save(): Promise<void> {
         </section>
         <template v-else-if="selectedItem">
           <section class="label-editor-panel">
-            <h2 class="font-md">基本信息</h2>
+            <h2 class="font-md">{{ editorCopy.basic }}</h2>
             <div
               class="label-editor-basic-grid label-editor-basic-grid--aligned"
             >
               <label>
-                <span><b>*</b> 标签名称</span>
+                <span><b>*</b> {{ editorCopy.name }}</span>
                 <a-input
                   v-model:value="selectedItem.displayName"
                   class="label-editor-basic-name-input"
                   @input="syncItemExportName(selectedItem)"
                 />
               </label>
-              <label v-if="selectedKind === 'label'">
-                <span><b>*</b> 标注工具</span>
+              <label v-if="canConfigureTool">
+                <span
+                  ><b>*</b>
+                  {{
+                    isEmbodied
+                      ? $t("labelManagement.editor.embodied.object.drawing")
+                      : "标注工具"
+                  }}</span
+                >
                 <a-select
                   v-model:value="selectedItem.tool"
-                  :options="toolOptions"
+                  :options="availableToolOptions"
                 />
               </label>
-              <div
-                v-if="selectedKind === 'label'"
-                class="label-editor-color-field"
-              >
-                <span>{{ $t("labelManagement.editor.colors.label") }}</span>
+              <div v-if="showColorField" class="label-editor-color-field">
+                <span>{{ editorCopy.color }}</span>
                 <LabelColorPicker
                   :key="selectedItem.id"
                   v-model:value="selectedItem.color"
@@ -996,405 +948,20 @@ async function save(): Promise<void> {
           <section class="label-editor-panel">
             <div class="label-editor-section-heading">
               <h2 class="font-md">
-                属性信息
-                <small>{{
-                  selectedKind === "global"
-                    ? "对整个资源进行分类与更详细的属性描述"
-                    : "对标注结果进行分类与更详细的属性描述"
-                }}</small>
+                {{ editorCopy.attributes }}
+                <small>{{ editorCopy.attributeHint }}</small>
               </h2>
             </div>
-            <div
-              class="label-editor-attribute-list"
-              :class="attributeListClass"
-            >
-              <div
-                class="label-editor-attribute-columns font-base font-bold"
-                aria-hidden="true"
-              >
-                <span>属性名称</span>
-                <span>属性类型</span>
-                <span>{{
-                  $t("labelManagement.property.fields.required")
-                }}</span>
-                <span v-if="hasEnumAttributes">{{
-                  $t("labelManagement.property.fields.multiple")
-                }}</span>
-                <span>操作</span>
-              </div>
-              <div
-                v-for="attribute in selectedItem.attributes"
-                :key="attribute.id"
-                class="label-editor-attribute-item"
-              >
-                <div
-                  class="label-editor-attribute-row"
-                  data-attribute-target="attributes"
-                  data-attribute-row
-                >
-                  <a-input
-                    v-model:value="attribute.displayName"
-                    class="label-editor-attribute-display-name"
-                    placeholder="属性名称"
-                    @input="syncAttributeExportName(attribute)"
-                  />
-                  <a-select
-                    :value="attribute.type"
-                    class="label-editor-attribute-type"
-                    :options="attributeTypeOptions"
-                    @change="handleAttributeTypeChange(attribute, $event)"
-                  />
-                  <div class="label-editor-attribute-flags">
-                    <div
-                      class="label-editor-attribute-required items-center gap-6"
-                    >
-                      <a-switch
-                        v-model:checked="attribute.required"
-                        :aria-label="
-                          $t('labelManagement.property.fields.required')
-                        "
-                      />
-                      <span>{{
-                        $t(
-                          attribute.required
-                            ? "labelManagement.property.boolean.yes"
-                            : "labelManagement.property.boolean.no",
-                        )
-                      }}</span>
-                    </div>
-                  </div>
-                  <div
-                    v-if="hasEnumAttributes"
-                    class="label-editor-attribute-multiple"
-                    :class="{
-                      'label-editor-attribute-multiple--empty':
-                        attribute.type !== 'enum',
-                    }"
-                  >
-                    <div
-                      v-if="attribute.type === 'enum'"
-                      class="items-center gap-6"
-                    >
-                      <a-switch
-                        data-enum-multiple
-                        :aria-label="
-                          $t('labelManagement.property.fields.multiple')
-                        "
-                        :checked="attribute.optionsMultiple"
-                        @update:checked="
-                          handleEnumMultipleChange(attribute, $event)
-                        "
-                      />
-                      <span>{{
-                        $t(
-                          attribute.optionsMultiple
-                            ? "labelManagement.property.boolean.yes"
-                            : "labelManagement.property.boolean.no",
-                        )
-                      }}</span>
-                    </div>
-                  </div>
-                  <div class="label-editor-attribute-actions">
-                    <a-tooltip
-                      :title="
-                        $t('labelManagement.editor.attributeActions.delete')
-                      "
-                    >
-                      <a-button
-                        type="text"
-                        danger
-                        :aria-label="
-                          $t('labelManagement.editor.attributeActions.delete')
-                        "
-                        @click="deleteAttribute('attributes', attribute.id)"
-                        ><DeleteOutlined
-                      /></a-button>
-                    </a-tooltip>
-                    <a-tooltip :title="getAttributeToggleLabel(attribute.id)">
-                      <a-button
-                        type="text"
-                        class="label-editor-attribute-toggle"
-                        data-toggle-attribute
-                        :aria-label="getAttributeToggleLabel(attribute.id)"
-                        :aria-expanded="expandedAttributeId === attribute.id"
-                        @click="toggleAttribute(attribute.id)"
-                      >
-                        <RightOutlined
-                          :class="{
-                            'is-expanded': expandedAttributeId === attribute.id,
-                          }"
-                        />
-                      </a-button>
-                    </a-tooltip>
-                  </div>
-                </div>
-                <div
-                  v-if="expandedAttributeId === attribute.id"
-                  class="label-editor-attribute-config"
-                  :data-attribute-value-config="attribute.type"
-                >
-                  <div
-                    v-if="attribute.type === 'number'"
-                    class="label-editor-value-grid items-center gap-12"
-                  >
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.defaultValue")
-                      }}</span>
-                      <a-input-number
-                        v-model:value="attribute.defaultValue"
-                        class="label-editor-default-value"
-                        :aria-label="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                        :placeholder="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                      />
-                    </label>
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.min")
-                      }}</span>
-                      <a-input-number
-                        v-model:value="attribute.min"
-                        :aria-label="$t('labelManagement.property.fields.min')"
-                        :placeholder="$t('labelManagement.property.fields.min')"
-                      />
-                    </label>
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.max")
-                      }}</span>
-                      <a-input-number
-                        v-model:value="attribute.max"
-                        :aria-label="$t('labelManagement.property.fields.max')"
-                        :placeholder="$t('labelManagement.property.fields.max')"
-                      />
-                    </label>
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.unit")
-                      }}</span>
-                      <a-input
-                        v-model:value="attribute.unit"
-                        :aria-label="$t('labelManagement.property.fields.unit')"
-                        :placeholder="
-                          $t('labelManagement.editor.unitPlaceholder')
-                        "
-                      />
-                    </label>
-                  </div>
-
-                  <div
-                    v-else-if="attribute.type === 'text'"
-                    class="label-editor-value-grid items-center gap-12"
-                  >
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.defaultValue")
-                      }}</span>
-                      <a-input
-                        v-model:value="attribute.defaultValue"
-                        class="label-editor-default-value"
-                        :aria-label="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                        :placeholder="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                      />
-                    </label>
-                  </div>
-
-                  <div
-                    v-else-if="attribute.type === 'date'"
-                    class="label-editor-value-grid items-center gap-12"
-                  >
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.defaultValue")
-                      }}</span>
-                      <a-date-picker
-                        v-model:value="attribute.defaultValue"
-                        class="label-editor-default-value"
-                        value-format="YYYY-MM-DD"
-                        :aria-label="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                        :placeholder="
-                          $t('labelManagement.editor.defaultDatePlaceholder')
-                        "
-                      />
-                    </label>
-                  </div>
-
-                  <div
-                    v-else-if="attribute.type === 'boolean'"
-                    class="label-editor-value-grid items-center gap-12"
-                  >
-                    <label class="label-editor-value-field items-center gap-8">
-                      <span class="font-sm">{{
-                        $t("labelManagement.property.fields.defaultValue")
-                      }}</span>
-                      <a-select
-                        :value="getBooleanDefaultValue(attribute)"
-                        class="label-editor-default-value"
-                        :options="booleanDefaultOptions"
-                        allow-clear
-                        :aria-label="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                        :placeholder="
-                          $t('labelManagement.property.fields.defaultValue')
-                        "
-                        @change="handleBooleanDefaultChange(attribute, $event)"
-                      />
-                    </label>
-                  </div>
-
-                  <template v-else-if="attribute.type === 'enum'">
-                    <div
-                      v-if="!attribute.children.length"
-                      class="label-editor-enum-empty"
-                    >
-                      <a-tooltip
-                        :title="
-                          $t(
-                            'labelManagement.editor.attributeActions.addOption',
-                          )
-                        "
-                      >
-                        <a-button
-                          type="text"
-                          :aria-label="
-                            $t(
-                              'labelManagement.editor.attributeActions.addOption',
-                            )
-                          "
-                          @click="addChildAttribute('attributes', attribute.id)"
-                          ><PlusOutlined
-                        /></a-button>
-                      </a-tooltip>
-                    </div>
-                    <div
-                      v-for="option in attribute.children"
-                      :key="option.id"
-                      class="label-editor-attribute-option"
-                      data-attribute-target="attributes"
-                      data-attribute-option
-                    >
-                      <a-input
-                        v-model:value="option.displayName"
-                        placeholder="枚举名称"
-                      />
-                      <a-input
-                        v-model:value="option.value"
-                        placeholder="枚举值"
-                        @input="syncOptionExportName(option)"
-                      />
-                      <a-input
-                        v-model:value="option.description"
-                        placeholder="说明"
-                      />
-                      <a-checkbox
-                        v-if="attribute.optionsMultiple"
-                        data-enum-default
-                        :checked="option.isDefault"
-                        @change="
-                          setDefaultAttributeOption(
-                            'attributes',
-                            attribute.id,
-                            option.id,
-                          )
-                        "
-                        >默认</a-checkbox
-                      >
-                      <a-radio
-                        v-else
-                        data-enum-default
-                        :checked="option.isDefault"
-                        @change="
-                          setDefaultAttributeOption(
-                            'attributes',
-                            attribute.id,
-                            option.id,
-                          )
-                        "
-                        >默认</a-radio
-                      >
-                      <div class="label-editor-attribute-actions">
-                        <a-tooltip
-                          :title="
-                            $t(
-                              'labelManagement.editor.attributeActions.addOption',
-                            )
-                          "
-                        >
-                          <a-button
-                            type="text"
-                            :aria-label="
-                              $t(
-                                'labelManagement.editor.attributeActions.addOption',
-                              )
-                            "
-                            @click="
-                              addChildAttribute('attributes', attribute.id)
-                            "
-                            ><PlusOutlined
-                          /></a-button>
-                        </a-tooltip>
-                        <a-tooltip
-                          :title="
-                            $t(
-                              'labelManagement.editor.attributeActions.deleteOption',
-                            )
-                          "
-                        >
-                          <a-button
-                            type="text"
-                            danger
-                            :aria-label="
-                              $t(
-                                'labelManagement.editor.attributeActions.deleteOption',
-                              )
-                            "
-                            @click="
-                              deleteAttributeOption(
-                                'attributes',
-                                attribute.id,
-                                option.id,
-                              )
-                            "
-                            ><DeleteOutlined
-                          /></a-button>
-                        </a-tooltip>
-                      </div>
-                    </div>
-                  </template>
-
-                  <p
-                    v-else-if="attribute.type === 'json'"
-                    class="label-editor-json-hint"
-                  >
-                    JSON 类型由标注端按结构录入，不设置默认值。
-                  </p>
-                </div>
-              </div>
-              <a-button
-                type="text"
-                block
-                class="label-editor-attribute-add"
-                @click="addAttribute('attributes')"
-              >
-                <template #icon><PlusOutlined /></template>
-                {{ $t("labelManagement.editor.addAttribute") }}
-              </a-button>
-            </div>
+            <AttributeEditor
+              :key="selectedItem.id"
+              v-model="selectedItem.attributes"
+              v-model:expanded-id="expandedAttributeId"
+              @remove="handleRemoveAttribute"
+            />
           </section>
         </template>
         <div v-else class="label-editor-empty">
-          <a-empty description="请选择标签" />
+          <a-empty :description="editorCopy.empty" />
         </div>
       </main>
     </div>
@@ -1426,9 +993,9 @@ async function save(): Promise<void> {
 }
 .label-editor-shell :deep(.afp-card > .ant-card-body) {
   padding: 0;
-  /* 顶部跨列，分组导航与标签、属性编辑区并排且分别保留滚动空间。 */
+  /* 类别切换并入工具栏，标签列表与属性区占用完整工作区宽度。 */
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 64px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
@@ -1451,21 +1018,31 @@ async function save(): Promise<void> {
   grid-column: 1 / -1;
   grid-row: 1;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(32px, 1fr);
   align-items: center;
   gap: 16px;
   padding: 0 20px;
   border-bottom: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
-.label-editor-mode {
+.label-editor-name-field {
   display: flex;
+  min-width: 0;
   align-items: center;
-  justify-content: center;
+  gap: 12px;
+}
+.label-editor-name-field label {
+  flex-shrink: 0;
+  color: var(--dm-text);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .label-editor-template-name {
   width: var(--editor-field-width);
-  max-width: 100%;
+  min-width: 0;
+}
+.label-editor-header-actions {
+  justify-self: end;
 }
 .label-editor-segmented {
   display: inline-flex;
@@ -1482,8 +1059,10 @@ async function save(): Promise<void> {
 .label-editor-segmented button:first-child {
   border-radius: 4px 0 0 4px;
 }
-.label-editor-segmented button:last-child {
+.label-editor-segmented button + button {
   margin-left: -1px;
+}
+.label-editor-segmented button:last-child {
   border-radius: 0 4px 4px 0;
 }
 .label-editor-segmented button.is-active {
@@ -1492,7 +1071,7 @@ async function save(): Promise<void> {
   color: var(--dm-primary);
 }
 .label-editor-workspace {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 2;
   display: grid;
   grid-template-columns: 420px minmax(0, 1fr);
@@ -1523,46 +1102,23 @@ async function save(): Promise<void> {
   flex-direction: column;
   padding: 20px;
 }
+/* 复用原模式切换的连接式分段按钮，仅改变类别入口位置。 */
 .label-editor-group-tabs {
-  grid-column: 1;
-  grid-row: 2;
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 4px;
-  padding: 20px;
-  border-right: 1px solid var(--dm-border-2);
-  overflow-y: auto;
-  background: var(--dm-bg-container);
-}
-.label-editor-category-title {
-  flex: 0 0 auto;
-  margin: 0 0 12px;
-  color: var(--dm-text);
-  font-weight: 600;
-  line-height: 24px;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .label-editor-group-tabs button {
-  display: flex;
-  flex: 0 0 44px;
-  min-width: 0;
-  min-height: 44px;
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  margin: 0;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 4px;
-  color: var(--dm-text);
-  background: transparent;
+  justify-content: center;
+  gap: 8px;
   font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-.label-editor-group-tabs button.is-active {
-  color: var(--dm-primary);
-  background: var(--dm-fill-3);
+  white-space: nowrap;
 }
 .label-editor-tree-title {
   display: flex;
@@ -1584,12 +1140,6 @@ async function save(): Promise<void> {
   color: var(--dm-text-3);
   font-size: 12px;
   line-height: 20px;
-}
-.label-editor-attribute-toggle :deep(.anticon) {
-  transition: transform 0.18s ease;
-}
-.label-editor-attribute-toggle :deep(.anticon.is-expanded) {
-  transform: rotate(90deg);
 }
 .label-editor-tree-list {
   display: flex;
@@ -1619,6 +1169,9 @@ async function save(): Promise<void> {
 }
 .label-editor-tree-row:hover {
   background: var(--dm-fill-2);
+}
+.label-editor-tree-row--segment {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 .label-editor-tree-row.is-selected {
   border-color: var(--dm-primary-border);
@@ -1858,147 +1411,6 @@ async function save(): Promise<void> {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.label-editor-attribute-list {
-  --attribute-grid-columns: minmax(120px, 400px) minmax(130px, 200px) 100px
-    112px;
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 12px;
-  /* 表头与属性行共用外边框，行间使用分隔线组成连续列表。 */
-  overflow: hidden;
-  border: 1px solid var(--dm-border);
-  border-radius: 6px;
-  background: var(--dm-bg-container);
-}
-.label-editor-attribute-list--enum {
-  --attribute-grid-columns: minmax(120px, 400px) minmax(130px, 200px) 100px
-    100px 112px;
-}
-.label-editor-attribute-item {
-  overflow-x: auto;
-}
-.label-editor-attribute-add.ant-btn {
-  height: 40px;
-  border-top: 1px dashed var(--dm-border);
-  border-radius: 0;
-}
-.label-editor-attribute-item + .label-editor-attribute-item {
-  border-top: 1px solid var(--dm-border-2);
-}
-.label-editor-attribute-columns,
-.label-editor-attribute-row {
-  display: grid;
-  grid-template-columns: var(--attribute-grid-columns);
-  align-items: center;
-  /* 主行控件适度加宽，剩余空间均分给可见列间距。 */
-  justify-content: space-between;
-  gap: 10px;
-}
-.label-editor-attribute-columns {
-  min-height: 48px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--dm-border-2);
-  background: var(--dm-fill-4);
-  color: var(--dm-text);
-}
-.label-editor-attribute-row {
-  min-height: 78px;
-  padding: 20px 16px;
-}
-.label-editor-attribute-flags {
-  display: flex;
-  flex-wrap: wrap;
-  min-height: 22px;
-  align-items: center;
-  gap: 4px;
-  row-gap: 2px;
-  white-space: nowrap;
-}
-.label-editor-attribute-multiple {
-  min-width: 0;
-  white-space: nowrap;
-}
-.label-editor-attribute-config {
-  margin: 0;
-  padding: 14px 16px;
-  overflow-x: auto;
-  border-top: 1px solid var(--dm-border-2);
-  background: var(--dm-fill-4);
-}
-/* 标题与控件不压缩换行，空间不足时由展开区承接横向滚动。 */
-.label-editor-value-field {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  color: var(--dm-text-2);
-}
-.label-editor-value-grid :deep(.ant-input-number),
-.label-editor-value-grid :deep(.ant-picker),
-.label-editor-value-grid :deep(.ant-select),
-.label-editor-value-grid :deep(.ant-input) {
-  width: 130px;
-  flex-shrink: 0;
-}
-/* 默认值控件与属性类型选择框保持同宽。 */
-.label-editor-value-grid .label-editor-default-value {
-  width: 130px;
-  max-width: 100%;
-}
-.label-editor-attribute-option {
-  display: grid;
-  /* 空间不足时收窄输入列，保留默认选择及行内操作的可见空间。 */
-  grid-template-columns:
-    repeat(3, minmax(100px, var(--editor-field-width)))
-    90px 72px;
-  align-items: center;
-  gap: 10px;
-}
-.label-editor-attribute-option + .label-editor-attribute-option {
-  margin-top: 8px;
-}
-/* 行内加号和删除按钮保持相同点击区域，图标在悬停背景内居中。 */
-.label-editor-enum-empty :deep(.ant-btn),
-.label-editor-attribute-actions :deep(.ant-btn) {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-.label-editor-option-indent {
-  height: 1px;
-}
-.label-editor-json-hint {
-  margin: 0;
-  color: var(--dm-text-3);
-  font-size: 13px;
-}
-.label-editor-attribute-toggle {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-}
-.label-editor-attribute-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.label-editor-json {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  min-width: 0;
-  min-height: 0;
-  padding: 24px;
-  border: 0;
-  resize: none;
-  outline: none;
-  background: #111827;
-  color: #d1fae5;
-  font:
-    13px/1.6 SFMono-Regular,
-    Consolas,
-    monospace;
-}
 .label-editor-footer {
   display: flex;
   align-items: center;
@@ -2011,41 +1423,23 @@ async function save(): Promise<void> {
 }
 @media (width <= 900px) {
   .label-editor-shell :deep(.afp-card > .ant-card-body) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .label-editor-header {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
     padding: 10px 16px;
   }
-  .label-editor-header-spacer {
-    display: none;
-  }
-  .label-editor-mode {
+  .label-editor-group-tabs {
     grid-column: 1 / -1;
     grid-row: 2;
+    justify-self: center;
   }
-  /* 窄屏分组导航移到工具栏下方，保证列表和颜色控件仍有可操作宽度。 */
-  .label-editor-group-tabs {
-    grid-row: 2;
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 8px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--dm-border-2);
-  }
-  .label-editor-group-tabs button {
-    flex: 1 0 auto;
-    padding: 0 8px;
-  }
-  .label-editor-category-title {
-    flex-basis: 100%;
-    margin-bottom: 8px;
+  .label-editor-header-actions {
+    grid-column: 2;
+    grid-row: 1;
   }
   .label-editor-workspace {
-    grid-column: 1;
-    grid-row: 3;
     display: block;
     overflow: auto;
   }
@@ -2054,33 +1448,11 @@ async function save(): Promise<void> {
     border-right: 0;
     border-bottom: 1px solid var(--dm-border-2);
   }
-  .label-editor-json {
-    grid-row: 2 / -1;
-  }
   .label-editor-detail {
     overflow: visible;
   }
   .label-editor-basic-grid {
     grid-template-columns: minmax(0, var(--editor-field-width));
-  }
-  .label-editor-attribute-option,
-  .label-editor-attribute-columns {
-    grid-template-columns: minmax(0, var(--editor-field-width));
-  }
-  .label-editor-attribute-row {
-    grid-template-columns: minmax(0, 400px);
-  }
-  .label-editor-attribute-multiple--empty {
-    display: none;
-  }
-  .label-editor-attribute-columns {
-    display: none;
-  }
-  .label-editor-attribute-actions {
-    justify-self: end;
-  }
-  .label-editor-option-indent {
-    display: none;
   }
   .label-editor-model-matching-detail {
     grid-template-columns: minmax(0, var(--editor-field-width));
@@ -2093,10 +1465,6 @@ async function save(): Promise<void> {
   }
   .label-editor-model-matching-arrow {
     display: none;
-  }
-  .label-editor-attribute-type {
-    width: 200px;
-    max-width: 100%;
   }
 }
 </style>

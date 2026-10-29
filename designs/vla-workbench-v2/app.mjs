@@ -1,3 +1,9 @@
+import {
+  requestHost,
+  listenForHost,
+  sampleStatus,
+  exportSample,
+} from "./demo-session.mjs";
 import { createSceneViewer } from "./scene.mjs";
 import { createSupportSurfaces } from "./support.mjs";
 import { icon, fillIcons } from "./icons.mjs";
@@ -6,15 +12,159 @@ import {
   seed,
   duration,
   cameras,
-  sampleFrameMs,
   deepCopy,
   time,
   issuesForSegment,
   allIssues,
 } from "./model.mjs";
 const $ = (selector) => document.querySelector(selector);
+const demoEnabled = new URLSearchParams(window.location.search).has(
+  "projectId",
+);
+let demoTask = null,
+  saving = false;
+const sessions = new Map();
+const mediaPath = (path) =>
+  new URL(`../../media/vla-drivelm/${path}`, window.location.href).href;
+const totalDuration = () => model.durationMs ?? duration;
+const frameTimes = () =>
+  model.media?.frames.map((f) => f.offsetMs) ??
+  Array.from({ length: 16 }, (_, i) => i * 500);
+const frameAt = (ms) =>
+  frameTimes().reduce((best, value, i) => (value <= ms ? i : best), 0);
+const frameTime = (index) =>
+  frameTimes()[Math.max(0, Math.min(frameTimes().length - 1, index))];
+const lastFrameTime = () => frameTimes().at(-1);
+/** Store draft and undo baselines independently so sample switching never discards edits. */
+function retainSession() {
+  if (demoTask && model.itemId)
+    sessions.set(model.itemId, {
+      model,
+      history,
+      future,
+      saved,
+      selected,
+      step,
+      currentMs,
+    });
+}
+/** Switching is a view operation; saving another sample must not overwrite this draft. */
+function switchSample(id) {
+  pause();
+  retainSession();
+  const initial = demoTask.samples.find((sample) => sample.itemId === id);
+  if (!initial) throw new Error("样本不存在");
+  const session = sessions.get(id);
+  model = session?.model ?? deepCopy(initial);
+  history = session?.history ?? [];
+  future = session?.future ?? [];
+  saved = session?.saved ?? JSON.stringify(model);
+  selected =
+    session?.selected ??
+    model.segments.find((seg) => !seg.confirmed)?.id ??
+    model.segments[0]?.id;
+  step =
+    session?.step ??
+    (model.segments.every((seg) => seg.confirmed) ? "language" : "range");
+  currentMs = session?.currentMs ?? current()?.start ?? 0;
+  group = null;
+  drawing = false;
+  closeDrawer();
+  $("#modal-overlay").hidden = true;
+  $("#toast").hidden = true;
+  // Use the corresponding raw LiDAR, never the old illustrative semantic scene.
+  window.VLA_DEMO_FRAME_PATHS = model.media.frames.map((f) =>
+    mediaPath(f.lidar.path),
+  );
+  pointCloud.command("invalidate");
+  pointCloud.command("mode", "raw");
+  $("#scene-mode").value = "raw";
+  $("#scene-mode").disabled = true;
+  renderAll();
+  $("#inspector-scroll").scrollTop = 0;
+}
+/** Acknowledge save/submission only after host persistence completes; preserve input on failure. */
+async function persistSample(submit = false) {
+  if (saving || model.submitted) return;
+  saving = true;
+  const snapshot = deepCopy(model);
+  snapshot.submitted = submit;
+  const serialized = JSON.stringify(model);
+  renderAll();
+  try {
+    const result = await requestHost("save", { sample: snapshot });
+    if (submit) model = result;
+    saved = submit ? JSON.stringify(result) : serialized;
+    const index = demoTask.samples.findIndex((v) => v.itemId === result.itemId);
+    demoTask.samples[index] = result;
+    if (submit) {
+      $("#modal-overlay").hidden = true;
+      closeDrawer();
+    }
+    notify(submit ? "已提交审核，当前样本已锁定。" : "当前样本已暂存。");
+  } catch (error) {
+    notify(`保存失败：${error.message}；输入已保留，可重试。`);
+  } finally {
+    saving = false;
+    renderAll();
+  }
+}
+/** Loading failure blocks the sample surface rather than falling back to unrelated media. */
+async function initializeDemo() {
+  document.body.classList.add("vla-loading");
+  $("#demo-load-state").hidden = false;
+  $("#demo-load-message").textContent = "正在加载两个完整 nuScenes 场景…";
+  try {
+    demoTask = await requestHost("load");
+    const requested =
+      new URLSearchParams(window.location.search).get("itemId") ||
+      "project-sample-1";
+    switchSample(requested);
+    document.body.classList.remove("vla-loading");
+    $("#demo-load-state").hidden = true;
+  } catch (error) {
+    $("#demo-load-message").textContent = `加载失败：${error.message}`;
+  }
+}
+/** Compact navigation leaves the existing annotation workspace intact. */
+function renderSampleNav() {
+  if (!demoTask) return;
+  $("#sample-navigation").hidden = false;
+  $("#sample-selector").innerHTML = demoTask.samples
+    .map((initial, i) => {
+      const sample =
+        initial.itemId === model.itemId
+          ? model
+          : (sessions.get(initial.itemId)?.model ?? initial);
+      const status = sampleStatus(sample);
+      return `<option value="${sample.itemId}" ${sample.itemId === model.itemId ? "selected" : ""}>${i + 1}. ${esc(sample.name)} · ${status.label} ${status.percent}%</option>`;
+    })
+    .join("");
+  $("#sample-selector").disabled = saving;
+  $("#sample-progress").textContent =
+    `${sampleStatus(model).label} · ${sampleStatus(model).percent}%`;
+  $(".sample-name").textContent = model.episodeId;
+  $(".sample-name").title = model.name;
+  $(".sidebar-context h1").textContent = "DriveLM 结构标注演示";
+  $(".sidebar-context p").textContent = "真实 nuScenes 图像 · 问答为演示标注";
+  $(".sample-frame").textContent = `${model.source.sceneName} · nuScenes关键帧`;
+  $("#playhead").max = lastFrameTime();
+  $("#playhead").step = 1;
+  $("#lidar-canvas").setAttribute(
+    "aria-label",
+    "真实nuScenes LiDAR点云，拖动旋转，滚轮缩放",
+  );
+  $("#scene-promote").setAttribute("aria-label", "放大真实点云");
+  document
+    .querySelectorAll('[data-action="save"], #submit, #confirm-button')
+    .forEach((el) => {
+      if (saving) el.disabled = true;
+    });
+}
+
 /** Offline export uses embedded assets; the editable prototype keeps ordinary adjacent files. */
 const frameSource = (cam, index) => {
+  if (demoTask) return mediaPath(model.media.frames[index].cameras[cam].path);
   const path = `assets/cam-${cam}-${String(index).padStart(2, "0")}.jpg`;
   return window.VLA_IMAGE_ASSETS?.[path] || path;
 };
@@ -33,7 +183,6 @@ let model = deepCopy(seed),
   camera = 1,
   unit = "seconds",
   zoom = 100,
-  mode = "guided",
   layout = "main",
   mainSensor = "camera",
   playing = false,
@@ -59,8 +208,8 @@ const current = () =>
   model.segments.find((s) => s.id === selected) || model.segments[0];
 const obj = (id) => model.objects.find((o) => o.id === id);
 const objectLabel = (o) => template.labels.find((l) => l.id === o?.labelId);
-const disabled = () => (model.submitted ? " disabled" : "");
-const frame = () => Math.min(15, Math.floor(currentMs / sampleFrameMs));
+const disabled = () => (model.submitted || saving ? " disabled" : "");
+const frame = () => frameAt(currentMs);
 const button = (action, label, iconName, extra = "") =>
   `<button class="mini-button" data-action="${action}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${icon(iconName)}</button>`;
 const badge = (text, kind = "neutral") =>
@@ -70,7 +219,7 @@ const fieldLabel = (name, required = false, note = "") =>
   `<span class="field-label">${required ? '<span class="required">*</span>' : ""}<label>${esc(name)}</label>${note ? `<span class="field-note">${note}</span>` : ""}</span>`;
 /** Only business edits enter history; view selection, playback and theme never do. */
 function change(fn, { groupId = null, render = true } = {}) {
-  if (model.submitted) return;
+  if (model.submitted || saving) return;
   const before = JSON.stringify(model);
   fn(model);
   if (JSON.stringify(model) !== before) {
@@ -84,6 +233,7 @@ function change(fn, { groupId = null, render = true } = {}) {
   }
   if (render) renderAll();
   else {
+    renderSampleNav();
     updateSave();
     renderSidebar();
     const s = current();
@@ -117,8 +267,8 @@ function updateSave() {
   $("#save-status").classList.toggle("saved", !dirty);
 }
 function updateHistory() {
-  $("#undo").disabled = !history.length || model.submitted;
-  $("#redo").disabled = !future.length || model.submitted;
+  $("#undo").disabled = !history.length || model.submitted || saving;
+  $("#redo").disabled = !future.length || model.submitted || saving;
   updateSave();
 }
 function notify(text) {
@@ -129,7 +279,7 @@ function notify(text) {
 }
 function stepComplete(s, key) {
   if (key === "range")
-    return s.start < s.end && s.start >= 0 && s.end <= duration;
+    return s.start < s.end && s.start >= 0 && s.end <= totalDuration();
   if (key === "evidence")
     return s.evidence.length > 0 && s.evidence.every((e) => e.time <= s.cutoff);
   if (key === "language")
@@ -142,7 +292,8 @@ function selectSegment(id) {
   selected = id;
   group = null;
   const s = current();
-  if (s) currentMs = Math.min(s.start, duration - sampleFrameMs);
+  if (s) currentMs = frameTime(frameAt(s.start));
+  schedulePlayback();
   renderAll();
 }
 function renderSidebar() {
@@ -195,7 +346,9 @@ function renderInspector() {
   $("#inspector-title").textContent =
     step === "episode" ? "整段信息" : s?.title || "未选择片段";
   $("#scope-caption").textContent =
-    step === "episode" ? "Episode / EP-001" : `片段标注 / ${s?.id || "—"}`;
+    step === "episode"
+      ? `Episode / ${model.episodeId}`
+      : `片段标注 / ${s?.id || "—"}`;
   $("#segment-status").className = `badge ${s?.confirmed ? "green" : "orange"}`;
   $("#segment-status").textContent = model.submitted
     ? "已提交"
@@ -209,7 +362,7 @@ function renderInspector() {
     )
     .join("");
   $("#workflow-header").hidden = step === "episode";
-  $("#confirm-button").disabled = model.submitted || !s;
+  $("#confirm-button").disabled = model.submitted || saving || !s;
   $("#confirm-button").innerHTML =
     (s?.confirmed ? "已确认 · 下一个片段" : "确认此片段") +
     icon(s?.confirmed ? "arrow-right" : "check");
@@ -231,10 +384,7 @@ function renderInspector() {
           : step === "review"
             ? reviewForm(s)
             : languageForm(s);
-  $("#inspector-scroll").innerHTML =
-    mode === "efficient" && step !== "episode"
-      ? `<div class="mode-section-label">片段属性</div>${rangeForm(s, false)}<hr class="section-divider">${languageForm(s, false)}<hr class="section-divider">${reviewForm(s, false)}`
-      : body;
+  $("#inspector-scroll").innerHTML = body;
   document
     .querySelectorAll(".sidebar-tabs button")
     .forEach((b, i) =>
@@ -242,7 +392,7 @@ function renderInspector() {
     );
 }
 function rangeForm(s, withGuide = true) {
-  return `${withGuide ? guide("先圈定一段完整驾驶过程", "在行为发生变化的位置划分片段。片段可以短，也可以长；不需要按固定秒数切分。") : ""}<h3 class="section-title">时段范围<button class="text-button" data-action="help">如何划分？</button></h3><div class="time-fields">${["start", "end"].map((k) => `<div class="field">${fieldLabel(`${k === "start" ? "开始" : "结束"}${unit === "frames" ? "帧" : "时间 / 秒"}`, true)}<div class="number-input"><input type="number" aria-label="${k === "start" ? "开始" : "结束"}${unit === "frames" ? "帧" : "时间 / 秒"}" data-boundary="${k}" min="0" max="${unit === "frames" ? 15 : 8}" step="${unit === "frames" ? 1 : 0.001}" value="${unit === "frames" ? Math.min(15, Math.floor(s[k] / 500)) : (s[k] / 1000).toFixed(3)}"${disabled()}>${button(k === "start" ? "capture-start" : "capture-end", "用当前帧设置" + (k === "start" ? "起点" : "终点"), "target", disabled())}</div></div>`).join("")}</div>${attributeField(template.globalLabels[0].attributes[0], s.values.behavior, 'data-semantic="behavior"')}<div class="readonly-line"><strong>动作数据来源</strong>当前任务未提供轨迹、车速或控制量。此处标记的是人工驾驶语义，不是实际控制信号。</div>${withGuide ? `<button class="button primary field-extra" data-action="step" data-step="evidence">继续：关联证据 ${icon("arrow-right")}</button>` : ""}`;
+  return `${withGuide ? guide("先圈定一段完整驾驶过程", "在行为发生变化的位置划分片段。片段可以短，也可以长；不需要按固定秒数切分。") : ""}<h3 class="section-title">时段范围<button class="text-button" data-action="help">如何划分？</button></h3><div class="time-fields">${["start", "end"].map((k) => `<div class="field">${fieldLabel(`${k === "start" ? "开始" : "结束"}${unit === "frames" ? "帧" : "时间 / 秒"}`, true)}<div class="number-input"><input type="number" aria-label="${k === "start" ? "开始" : "结束"}${unit === "frames" ? "帧" : "时间 / 秒"}" data-boundary="${k}" min="0" max="${unit === "frames" ? frameTimes().length - 1 : totalDuration() / 1000}" step="${unit === "frames" ? 1 : 0.001}" value="${unit === "frames" ? frameAt(s[k]) : (s[k] / 1000).toFixed(3)}"${disabled()}>${button(k === "start" ? "capture-start" : "capture-end", "用当前帧设置" + (k === "start" ? "起点" : "终点"), "target", disabled())}</div></div>`).join("")}</div>${attributeField(template.globalLabels[0].attributes[0], s.values.behavior, 'data-semantic="behavior"')}<div class="readonly-line"><strong>动作数据来源</strong>当前任务未提供轨迹、车速或控制量。此处标记的是人工驾驶语义，不是实际控制信号。</div>${withGuide ? `<button class="button primary field-extra" data-action="step" data-step="evidence">继续：关联证据 ${icon("arrow-right")}</button>` : ""}`;
 }
 function evidenceForm(s) {
   return `${guide("用“哪一帧、哪个对象”支持标注", "先定位画面，再添加观察证据。用于决策的证据必须早于或等于观察截止时刻；后续画面只能用于回看结果。")}<h3 class="section-title">观察截止时刻<span class="badge purple">防止未来信息泄漏</span></h3><div class="field">${fieldLabel("作为判断依据的最后时刻", true)}<div class="number-input"><input type="number" data-cutoff min="${s.start / 1000}" max="${s.end / 1000}" step=".001" aria-label="观察截止时间" value="${(s.cutoff / 1000).toFixed(3)}"${disabled()}>${button("capture-cutoff", "将当前帧设为观察截止时刻", "target", disabled())}</div><p class="field-hint">播放到更晚时刻不会自动改变观察截止时间。</p></div><h3 class="section-title">观察证据 <button class="text-button" data-action="capture-evidence"${disabled()}>${icon("plus")}引用当前帧</button></h3>${s.evidence.map((e) => `<div class="object-card"><button class="object-card-main" data-action="seek-evidence" data-id="${e.id}">${icon("camera")}<span><strong>${cameras[e.camera]} · ${time(e.time)}</strong><small>${esc(obj(e.object)?.name || "场景证据")} · ${e.time > s.cutoff ? "晚于截止时刻" : "可用于当前判断"}</small></span></button>${button("remove-evidence", "移除此证据", "trash", `data-id="${e.id}"${disabled()}`)}</div>`).join("") || '<div class="empty-state">当前片段还没有观察证据。</div>'}<hr class="section-divider"><h3 class="section-title">关键对象 ${s.objects.length}<button class="text-button" data-action="add-object"${disabled()}>${icon("plus")}添加对象</button></h3>${s.objects
@@ -262,11 +412,11 @@ function languageForm(s, withGuide = true) {
     .map((a) => attributeField(a, s.values[a.id], `data-semantic="${a.id}"`))
     .join(
       "",
-    )}<div class="evidence-list">${s.evidence.map((e) => `<button class="evidence-chip" data-action="seek-evidence" data-id="${e.id}">${icon("link")}${e.id} · ${cameras[e.camera]} · ${(e.time / 1000).toFixed(1)}s</button>`).join("")}</div><div class="field-hint">证据截止 ${time(s.cutoff)} · 建议动作来源：人工标注 · 实际动作流：未提供</div><details class="qa-optional" ${s.qa.length ? "open" : ""}><summary>补充预测 / 问答 <span class="muted">可选</span></summary>${attributeField(
+    )}<div class="evidence-list">${s.evidence.map((e) => `<button class="evidence-chip" data-action="seek-evidence" data-id="${e.id}">${icon("link")}${e.id} · ${cameras[e.camera]} · ${(e.time / 1000).toFixed(1)}s</button>`).join("")}</div><div class="field-hint">证据截止 ${time(s.cutoff)} · 建议动作来源：人工标注 · 实际动作流：未提供</div><details class="qa-optional" ${s.qa.length ? "open" : ""}><summary>补充预测 / 问答 <span class="muted">${demoTask ? "感知 / 预测 / 规划必填" : "可选"}</span></summary>${attributeField(
     template.globalLabels[0].attributes.find((a) => a.id === "prediction"),
     s.values.prediction,
     'data-semantic="prediction"',
-  )}<p class="field-hint">预测表达可能发生的变化；结果回看不能当作当时已知事实。问答是该片段的补充记录。</p>${s.qa.map((q, i) => `<div class="question-card"><div class="question-head"><span class="question-kind">Q${i + 1} · ${esc(q.kind)}</span>${button("remove-qa", "删除此问答", "trash", `data-id="${q.id}"${disabled()}`)}</div><label class="field">${fieldLabel("问题", true)}<textarea data-qa="question" data-id="${q.id}"${disabled()}>${esc(q.question)}</textarea></label><label class="field">${fieldLabel("答案", true)}<textarea data-qa="answer" data-id="${q.id}"${disabled()}>${esc(q.answer)}</textarea></label><span class="field-source">观察时刻 ${time(q.time)} · 引用当前片段证据</span></div>`).join("")}<button class="text-button" data-action="add-qa"${disabled()}>${icon("plus")}添加一组问答</button></details>${withGuide ? `<button class="button primary" data-action="step" data-step="review">继续：核对来源 ${icon("arrow-right")}</button>` : ""}`;
+  )}<p class="field-hint">预测表达可能发生的变化；结果回看不能当作当时已知事实。问答是该片段的补充记录。</p>${s.qa.map((q, i) => `<div class="question-card"><div class="question-head"><span class="question-kind">${esc(q.id || `Q${i + 1}`)}</span>${button("remove-qa", "删除此问答", "trash", `data-id="${q.id}"${disabled()}`)}</div>${demoTask ? `<label class="field">${fieldLabel("问答类型", true)}<select data-qa="kind" data-id="${q.id}" aria-label="问答类型"${disabled()}>${["感知问答", "预测问答", "规划问答"].map((kind) => `<option ${kind === q.kind ? "selected" : ""}>${kind}</option>`).join("")}</select></label><label class="field">${fieldLabel("前置问答 ID")}<input data-qa="dependsOn" data-id="${q.id}" aria-label="前置问答 ID" value="${esc((q.dependsOn ?? []).join(", "))}" placeholder="例如 Q11, Q12；感知可留空"${disabled()}></label>` : ""}<label class="field">${fieldLabel("问题", true)}<textarea data-qa="question" data-id="${q.id}"${disabled()}>${esc(q.question)}</textarea></label><label class="field">${fieldLabel("答案", true)}<textarea data-qa="answer" data-id="${q.id}"${disabled()}>${esc(q.answer)}</textarea></label><span class="field-source">观察时刻 ${time(q.time)} · 引用当前片段证据</span></div>`).join("")}<button class="text-button" data-action="add-qa"${disabled()}>${icon("plus")}添加一组问答</button></details>${withGuide ? `<button class="button primary" data-action="step" data-step="review">继续：核对来源 ${icon("arrow-right")}</button>` : ""}`;
 }
 function reviewForm(s, withGuide = true) {
   const found = issuesForSegment(s, model, { includeConfirmation: false });
@@ -307,6 +457,8 @@ function reviewForm(s, withGuide = true) {
   }<label class="field">${fieldLabel("需要复核的问题", false, "可选")}<textarea data-review placeholder="例如：交通信号受遮挡，无法确认当前状态。"${disabled()}>${esc(s.review)}</textarea></label>`;
 }
 function episodeForm() {
+  if (demoTask)
+    return `<h3 class="section-title">道路环境</h3>${template.globalLabels[1].attributes.map((a) => attributeField(a, model.context[a.id], `data-context="${a.id}"`, "episode")).join("")}<div class="readonly-line">${esc(model.source.notice)}<br>六相机、40组真实关键帧；真实时间戳、标定与位姿随结果导出。<br>控制信号未提供。</div>`;
   return `${guide("整段信息只填写一次", "维护此 Episode 共有的环境与任务上下文；片段内只补充局部变化。")}<h3 class="section-title">道路环境 <button class="text-button" data-action="template">标签模板</button></h3>${template.globalLabels[1].attributes.map((a) => attributeField(a, model.context[a.id], `data-context="${a.id}"`, "episode")).join("")}<div class="readonly-line"><strong>可用数据</strong>6 路环视布局 · 4 路可用图像 · 16 组观察帧<br>实际动作流、轨迹、车速：未提供<br>LiDAR：16 组原始 PCD · 支持 3D 与顶视<br><br>示例时间轴用于体验交互，不代表素材的真实采样率。方向为示例通道映射，实际接入需核对标定。</div>`;
 }
 function issueHtml(issue) {
@@ -319,6 +471,14 @@ function renderMedia() {
       b.classList.toggle("selected", b.dataset.layout === layout),
     );
   const index = frame();
+  // Follow the segment under the playhead, preserving per-segment unlink semantics.
+  const observedSegment = demoTask
+    ? model.segments.find(
+        (segment) => currentMs >= segment.start && currentMs <= segment.end,
+      )
+    : current();
+  const observedObjects =
+    observedSegment?.objects.map(obj).filter(Boolean) ?? [];
   $("#main-image").src = frameSource(camera, index);
   $("#main-image").alt = `${cameras[camera]} 第 ${index} 帧观察画面`;
   $("#camera-caption").textContent = cameras[camera];
@@ -330,21 +490,17 @@ function renderMedia() {
   $("#camera-strip").innerHTML = sideCameras
     .map((i, slot) => {
       const name = cameras[i],
-        available = i < 4;
-      const frames =
-        current()
-          ?.objects.flatMap((id) => {
-            const o = obj(id);
-            return o.frames
-              .filter(
-                (f) => f.camera === i && Math.abs(f.time - currentMs) < 10,
-              )
-              .map(
-                (f) =>
-                  `<span class="thumbnail-object" style="--object-color:${objectLabel(o)?.color};left:${f.x}%;top:${f.y}%;width:${f.w}%;height:${f.h}%"></span>`,
-              );
-          })
-          .join("") || "";
+        available = demoTask || i < 4;
+      const frames = observedObjects
+        .flatMap((o) =>
+          o.frames
+            .filter((f) => f.camera === i && Math.abs(f.time - currentMs) < 10)
+            .map(
+              (f) =>
+                `<span class="thumbnail-object" style="--object-color:${objectLabel(o)?.color};left:${f.x}%;top:${f.y}%;width:${f.w}%;height:${f.h}%"></span>`,
+            ),
+        )
+        .join("");
       return `<button class="camera-thumb ${available ? "" : "missing"}" data-action="camera" data-camera="${i}" aria-label="切换 ${name}" title="${available ? "源 CAM " + String(i).padStart(2, "0") + " · 点击在主窗口播放" : "尚无此方向图像"}" ${available ? "" : "disabled"} style="grid-column:${slot < 3 ? 1 : 3};grid-row:${(slot % 3) + 1}">${available ? `<img src="${frameSource(i, index)}" alt="${name}视角预览">${$("#show-boxes").checked ? frames : ""}` : `<div class="missing-camera">${icon("camera")}<strong>${name}</strong><small>暂无对应图像</small></div>`}<span class="camera-caption">${name}${available ? " · CAM " + String(i).padStart(2, "0") : ""}</span></button>`;
     })
     .join("");
@@ -369,9 +525,9 @@ function renderMedia() {
   const show = $("#show-boxes").checked;
   $("#box-layer").innerHTML =
     show && s
-      ? s.objects
-          .map((id) => {
-            const o = obj(id);
+      ? observedObjects
+          .map((o) => {
+            const id = o.id;
             const f = o?.frames.find(
               (f) => f.camera === camera && Math.abs(f.time - currentMs) < 10,
             );
@@ -382,9 +538,9 @@ function renderMedia() {
           .join("")
       : "";
   $("#player-time").innerHTML =
-    `${time(currentMs)} <span>/ ${time(duration)}</span>`;
+    `${time(currentMs)} <span>/ ${time(totalDuration())}</span>`;
   $("#playhead").value = currentMs;
-  $("#frame-readout").textContent = `帧 ${index} / 15`;
+  $("#frame-readout").textContent = `帧 ${index} / ${frameTimes().length - 1}`;
   $("#play-button").innerHTML = icon(playing ? "pause" : "play");
   $("#play-button").setAttribute(
     "aria-label",
@@ -398,16 +554,22 @@ function renderTimeline() {
   const scroll = $("#timeline-scroll");
   const width = (Math.max(500, scroll.clientWidth - 125) * zoom) / 100;
   $("#timeline-sheet").style.width = `${width + 125}px`;
-  const pos = (ms) => `${(ms / duration) * 100}%`;
+  const pos = (ms) => `${(ms / totalDuration()) * 100}%`;
   const head = `<i class="playhead-line" style="left:${pos(currentMs)}"></i>`;
   const track = (name, body, cls = "") =>
     `<div class="timeline-row ${cls}"><div class="timeline-label">${name}</div><div class="timeline-track" data-seek>${body}${head}</div></div>`;
   let html = track(
     "标注图层",
-    [0, 2000, 4000, 6000, 8000]
+    [
+      0,
+      totalDuration() / 4,
+      totalDuration() / 2,
+      (totalDuration() * 3) / 4,
+      totalDuration(),
+    ]
       .map(
         (t) =>
-          `<span class="ruler-tick" style="left:${pos(t)}">${unit === "frames" ? `${Math.min(15, t / 500)} 帧` : `${t / 1000} s`}</span>`,
+          `<span class="ruler-tick" style="left:${pos(t)}">${unit === "frames" ? `${frameAt(t)} 帧` : `${(t / 1000).toFixed(demoTask ? 3 : 0)} s`}</span>`,
       )
       .join(""),
     "ruler",
@@ -415,22 +577,29 @@ function renderTimeline() {
   html += track(
     "驾驶片段 " + model.segments.length,
     unit === "frames"
-      ? `<div class="frame-grid">${Array.from({ length: 16 }, (_, i) => {
-          const owner = model.segments.find(
-            (s) => i * 500 >= s.start && i * 500 < s.end,
-          );
-          return `<button class="frame-cell ${owner?.id === selected ? "owned" : ""} ${i === frame() ? "current" : ""}" data-action="frame" data-frame="${i}" aria-label="第 ${i} 帧${owner ? " · " + esc(owner.title) : ""}" style="width:${width / 16}px"></button>`;
-        }).join("")}</div>`
+      ? `<div class="frame-grid">${frameTimes()
+          .map((ms, i) => {
+            const owner = model.segments.find(
+              (s) => ms >= s.start && ms <= s.end,
+            );
+            return `<button class="frame-cell ${owner?.id === selected ? "owned" : ""} ${i === frame() ? "current" : ""}" data-action="frame" data-frame="${i}" aria-label="第 ${i} 帧${owner ? " · " + esc(owner.title) : ""}" style="width:${width / frameTimes().length}px"></button>`;
+          })
+          .join("")}</div>`
       : model.segments
           .map(
             (s) =>
-              `<button class="segment-bar ${s.id === selected ? "active" : ""} ${s.confirmed ? "done" : ""}" style="left:${pos(s.start)};width:${((s.end - s.start) / duration) * 100}%" data-action="select-segment" data-id="${s.id}" aria-label="${s.id} ${esc(s.title)} · ${time(s.start)}–${time(s.end)}">${esc(s.title)}</button>`,
+              `<button class="segment-bar ${s.id === selected ? "active" : ""} ${s.confirmed ? "done" : ""}" style="left:${pos(s.start)};width:${((s.end - s.start) / totalDuration()) * 100}%" data-action="select-segment" data-id="${s.id}" aria-label="${s.id} ${esc(s.title)} · ${time(s.start)}–${time(s.end)}">${esc(s.title)}</button>`,
           )
           .join(""),
   );
   html += track(
     "相机 / LiDAR",
-    `<div class="sensor-frame-track">${Array.from({ length: 16 }, (_, i) => `<button data-action="frame" data-frame="${i}" aria-label="定位传感器第 ${i} 帧" class="sensor-frame ${i === frame() ? "current" : ""}" title="图像组 / LiDAR 帧 ${i}"></button>`).join("")}</div>`,
+    `<div class="sensor-frame-track">${frameTimes()
+      .map(
+        (_, i) =>
+          `<button data-action="frame" data-frame="${i}" aria-label="定位传感器第 ${i} 帧" class="sensor-frame ${i === frame() ? "current" : ""}" title="图像组 / LiDAR 帧 ${i}"></button>`,
+      )
+      .join("")}</div>`,
   );
   const s = current();
   html += track(
@@ -447,7 +616,7 @@ function renderTimeline() {
   html += track(
     "语言记录",
     s && s.values.observation
-      ? `<button class="language-bar" style="left:${pos(s.start)};width:${((s.end - s.start) / duration) * 100}%" data-action="step" data-step="language">${s.id} · 观察 / 建议 / 依据</button>`
+      ? `<button class="language-bar" style="left:${pos(s.start)};width:${((s.end - s.start) / totalDuration()) * 100}%" data-action="step" data-step="language">${s.id} · 观察 / 建议 / 依据</button>`
       : '<span class="track-empty">尚未填写语言记录</span>',
   );
   html += track(
@@ -464,13 +633,16 @@ function renderTimeline() {
   });
 }
 function renderAll() {
+  renderSampleNav();
   renderSidebar();
   renderInspector();
   renderMedia();
   renderTimeline();
   updateHistory();
   fillIcons();
-  $("#submit").disabled = model.submitted;
+  $("#submit").disabled = model.submitted || saving;
+  document.querySelector('[data-action="save"]').disabled =
+    saving || model.submitted;
   // 状态更新保留紧凑图标，仅通过提示及可访问名称反馈提交结果。
   const submitLabel = model.submitted ? "已提交审核" : "提交审核";
   $("#submit").title = submitLabel;
@@ -527,10 +699,7 @@ function startDraw(labelId, existing = null) {
   drawExisting = existing;
   drawing = true;
   if (currentMs < current().start || currentMs > current().end)
-    currentMs = Math.min(
-      duration - 500,
-      Math.ceil(current().start / 500) * 500,
-    );
+    currentMs = Math.min(lastFrameTime(), frameTime(frameAt(current().start)));
   renderMedia();
   notify(
     `在 ${cameras[camera]} 当前画面拖动，绘制${template.labels.find((l) => l.id === labelId)?.displayName}范围。`,
@@ -538,32 +707,49 @@ function startDraw(labelId, existing = null) {
 }
 function pause() {
   playing = false;
-  clearInterval(playTimer);
+  clearTimeout(playTimer);
   playTimer = null;
   if ($("#play-button")) $("#play-button").innerHTML = icon("play");
 }
 function seek(ms) {
-  currentMs = Math.max(0, Math.min(duration - 500, Math.round(ms / 500) * 500));
+  currentMs = frameTime(frameAt(Math.max(0, Math.min(lastFrameTime(), ms))));
   renderMedia();
   renderTimeline();
 }
+/** Reschedule from the current playhead; view operations must not retain a stale next frame. */
+function schedulePlayback() {
+  clearTimeout(playTimer);
+  if (!playing) return;
+  const index = frame(),
+    s = current();
+  const next = frameTime(index + 1);
+  const repeat =
+    loop && s && (next > s.end || index === frameTimes().length - 1);
+  if (index === frameTimes().length - 1 && !repeat) {
+    pause();
+    renderMedia();
+    return;
+  }
+  // Loop boundaries use the last actual interval instead of fabricating a new sample.
+  const delay = repeat
+    ? frameTime(index) - frameTime(Math.max(0, index - 1)) || 500
+    : next - currentMs;
+  playTimer = setTimeout(
+    () => {
+      seek(repeat ? frameTime(frameAt(s.start)) : next);
+      schedulePlayback();
+    },
+    delay / Number($("#playback-speed").value),
+  );
+}
+/** Toggle continuous keyframe playback without changing annotation state. */
 function play() {
   if (playing) {
     pause();
     return;
   }
   playing = true;
-  const speed = Number($("#playback-speed").value);
-  playTimer = setInterval(() => {
-    let next = currentMs + 500;
-    const s = current();
-    if (loop && s && next > s.end) next = Math.ceil(s.start / 500) * 500;
-    else if (next >= duration) {
-      pause();
-      next = 7500;
-    }
-    seek(next);
-  }, 500 / speed);
+  schedulePlayback();
   renderMedia();
 }
 function download(name, data) {
@@ -673,9 +859,6 @@ document.addEventListener("click", (event) => {
     case "sensor-info":
       showSensorInfo();
       break;
-    case "signals":
-      showSignals();
-      break;
     case "alignment":
       showAlignment();
       break;
@@ -689,6 +872,10 @@ document.addEventListener("click", (event) => {
       showCheck();
       break;
     case "save":
+      if (demoTask) {
+        void persistSample();
+        break;
+      }
       saved = JSON.stringify(model);
       updateSave();
       notify("草稿已暂存于当前设计会话。");
@@ -713,6 +900,10 @@ document.addEventListener("click", (event) => {
       submit();
       break;
     case "commit-submit":
+      if (demoTask) {
+        void persistSample(true);
+        break;
+      }
       model.submitted = true;
       saved = JSON.stringify(model);
       $("#modal-overlay").hidden = true;
@@ -753,15 +944,16 @@ document.addEventListener("click", (event) => {
       break;
     case "previous-frame":
       pause();
-      seek(currentMs - 500);
+      seek(frameTime(frame() - 1));
       break;
     case "next-frame":
       pause();
-      seek(currentMs + 500);
+      seek(frameTime(frame() + 1));
       break;
     case "loop":
       loop = !loop;
       b.classList.toggle("selected", loop);
+      schedulePlayback();
       break;
     case "unit":
       unit = b.dataset.unit;
@@ -780,7 +972,7 @@ document.addEventListener("click", (event) => {
       break;
     case "frame":
       pause();
-      seek(Number(b.dataset.frame) * 500);
+      seek(frameTime(Number(b.dataset.frame)));
       break;
     case "capture-start":
     case "capture-end":
@@ -794,7 +986,7 @@ document.addEventListener("click", (event) => {
       break;
     case "add-segment":
       if (model.submitted) break;
-      if (s && s.end >= duration) {
+      if (s && s.end >= totalDuration()) {
         notify("已到序列结尾，请先调整当前片段结束时间。");
         break;
       }
@@ -804,7 +996,7 @@ document.addEventListener("click", (event) => {
         m.segments.push({
           id,
           start,
-          end: Math.min(duration, start + 1500),
+          end: Math.min(totalDuration(), start + 1500),
           title: "未选择驾驶行为",
           confirmed: false,
           cutoff: start,
@@ -816,7 +1008,7 @@ document.addEventListener("click", (event) => {
           review: "",
         });
         selected = id;
-        currentMs = Math.min(7500, Math.ceil(start / 500) * 500);
+        currentMs = frameTime(frameAt(start));
         step = "range";
       });
       notify("新片段从上一片段结束后 0.001 秒开始，请核对终点。");
@@ -894,7 +1086,6 @@ document.addEventListener("click", (event) => {
           id: `E${Date.now().toString().slice(-5)}`,
           camera,
           time: currentMs,
-          object: null,
         }),
       );
       notify("已引用当前观察帧。");
@@ -929,8 +1120,9 @@ document.addEventListener("click", (event) => {
     case "add-qa":
       editSegment((seg) =>
         seg.qa.push({
-          id: `Q${Date.now()}`,
+          id: `Q${Math.max(0, ...seg.qa.map((q) => Number(q.id.slice(1)) || 0)) + 1}`,
           kind: "感知问答",
+          dependsOn: [],
           time: seg.cutoff,
           question: "",
           answer: "",
@@ -955,6 +1147,13 @@ document.addEventListener("click", (event) => {
           $("#inspector-scroll").scrollTop =
             target.offsetTop - $("#inspector-scroll").offsetTop - 10;
       }, 0);
+      break;
+    case "retry-demo":
+      void initializeDemo();
+      break;
+    case "export-result":
+      if (demoTask)
+        download(`${model.episodeId}-annotation.json`, exportSample(model));
       break;
     case "export-template":
       download("driving-vla-template.json", template);
@@ -990,9 +1189,11 @@ function processField(target, eventType) {
         (seg[target.dataset.boundary] =
           unit === "frames" &&
           target.dataset.boundary === "end" &&
-          Number(target.value) === 15
-            ? duration
-            : Number(target.value) * (unit === "frames" ? 500 : 1000)),
+          Number(target.value) === frameTimes().length - 1
+            ? totalDuration()
+            : unit === "frames"
+              ? frameTime(Number(target.value))
+              : Number(target.value) * 1000),
       { groupId: grouping, render: false },
     );
   } else if (target.hasAttribute("data-cutoff")) {
@@ -1021,7 +1222,9 @@ function processField(target, eventType) {
     editSegment(
       (seg) => {
         seg.qa.find((q) => q.id === target.dataset.id)[target.dataset.qa] =
-          target.value;
+          target.dataset.qa === "dependsOn"
+            ? target.value.split(/[,，\s]+/).filter(Boolean)
+            : target.value;
       },
       { groupId: grouping, render: false },
     );
@@ -1079,17 +1282,6 @@ $("#playback-speed").addEventListener("change", () => {
     play();
   }
 });
-$("#work-view").addEventListener("change", (e) => {
-  mode = e.target.value;
-  document.body.classList.toggle("efficient", mode === "efficient");
-  document.body.classList.toggle("evidence-view", mode === "evidence");
-  layout = "main";
-  renderAll();
-  window.parent.postMessage(
-    { type: "__edit_mode_set_keys", edits: { view: mode } },
-    "*",
-  );
-});
 $("#overlay").addEventListener("click", (e) => {
   if (e.target === $("#overlay")) closeDrawer();
 });
@@ -1106,6 +1298,8 @@ $("#image-stage").addEventListener("pointerdown", (e) => {
     e.target.closest("button")
   )
     return;
+  // Prevent native image drag from cancelling the annotation pointer sequence.
+  e.preventDefault();
   const rect = e.currentTarget.getBoundingClientRect();
   drawStart = {
     x: Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)),
@@ -1206,7 +1400,7 @@ $("#timeline-scroll").addEventListener("pointerdown", (e) => {
   if (track) {
     const r = track.getBoundingClientRect();
     pause();
-    seek(((e.clientX - r.left) / r.width) * duration);
+    seek(((e.clientX - r.left) / r.width) * totalDuration());
   }
 });
 $("#timeline-scroll").addEventListener("pointermove", (e) => {
@@ -1246,12 +1440,12 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") {
     e.preventDefault();
     pause();
-    seek(currentMs - 500);
+    seek(frameTime(frame() - 1));
   }
   if (e.key === "ArrowRight") {
     e.preventDefault();
     pause();
-    seek(currentMs + 500);
+    seek(frameTime(frame() + 1));
   }
   if (e.key.toLowerCase() === "b") addObject();
 });
@@ -1295,6 +1489,13 @@ if (typeof ResizeObserver !== "undefined") {
 window.addEventListener("resize", renderTimeline);
 renderAll();
 fitViewLayout();
+if (demoEnabled) {
+  listenForHost();
+  void initializeDemo();
+}
+$("#sample-selector").addEventListener("change", (event) =>
+  switchSample(event.target.value),
+);
 
 $("#lidar-color").addEventListener("change", (e) =>
   pointCloud.command("color", e.target.value),
@@ -1306,15 +1507,17 @@ $("#lidar-ground").addEventListener("change", (e) =>
   pointCloud.command("ground", e.target.checked),
 );
 function showSensorInfo() {
+  if (demoTask) {
+    const f = model.media.frames[frame()];
+    openDrawer(
+      "真实采集来源与标定",
+      `<p>${esc(model.source.notice)}</p><h3>${esc(model.source.sceneName)}</h3><p>scene token: ${esc(model.source.sceneToken)}<br>sample token: ${f.sampleToken}<br>关键帧时间戳: ${f.timestampUs} μs</p><table class="template-table"><tr><th>通道</th><th>实际时间戳 / μs</th></tr>${f.cameras.map((c) => `<tr><td>${c.channel}</td><td>${c.timestampUs}</td></tr>`).join("")}</table><p>同一sample下各传感器使用各自真实时间戳，并非完全同一曝光时刻。相机内外参、各自ego pose、原文件路径和token包含在结果导出中。LiDAR为对应LIDAR_TOP原始点确定性稀疏采样，坐标系为传感器局部坐标；不宣称已完成相机与点云融合。</p>`,
+    );
+    return;
+  }
   openDrawer(
     "传感器与标定信息",
     `<h3>六路环视</h3><table class="template-table"><tr><th>视角位置</th><th>当前来源</th><th>状态</th></tr>${cameras.map((name, i) => `<tr><td>${name}</td><td>${i < 4 ? "camera_image_" + i : "—"}</td><td>${i < 4 ? "方向为示例映射" : "暂无图像"}</td></tr>`).join("")}</table><h3>LiDAR 数据</h3><p>16 组原始 PCD，每组约 16 万点；当前显示经过稀疏采样的 24,000 点。三维显示使用源文件 x/y/z 与反射强度，不生成虚构场景。</p><h3>标定与时间同步</h3><p>素材含相机内外参文件，尚未完成方向与车体坐标系核验。画面与点云按相同源编号联动；显示时间为交互示例，不代表真实采样时刻。</p><div class="drawer-note">六视图 + LiDAR 是本次工作区组织方式。完整的数据交付仍需任务约定相机 / LiDAR 标定、时间戳、车辆位姿、轨迹和动作表示，界面布局本身不等于已完成标定融合。</div>`,
-  );
-}
-function showSignals() {
-  openDrawer(
-    "车辆信号与轨迹",
-    `<table class="template-table"><tr><th>数据</th><th>位置 / 状态</th></tr><tr><td>自车位姿 / 定位</td><td>未提供</td></tr><tr><td>实际行驶轨迹</td><td>未提供</td></tr><tr><td>规划轨迹</td><td>未提供</td></tr><tr><td>车速 / 加速度</td><td>未提供</td></tr><tr><td>转向 / 油门 / 制动</td><td>未提供</td></tr></table><p>接入后，此处查看与当前播放头对应的信号与轨迹；时间轴保留采集动作流位置。当前不以人工语言或绘制曲线替代真实控制数据。</p>`,
   );
 }
 

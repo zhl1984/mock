@@ -14,6 +14,7 @@ interface FileRequest {
   method: string;
   key?: string;
   data?: unknown;
+  expectedData?: unknown;
   records?: unknown;
   origin?: string;
   host?: string;
@@ -136,10 +137,17 @@ export function createMockFileApi(root: string) {
           : { status: 200, body: { data: value } };
       }
       if (method === "PUT" && key && request.data !== undefined) {
-        await serialize(key, () =>
-          writeJson(dataDirectory, filename(key), request.data),
-        );
-        return { status: 200, body: { data: true } };
+        const saved = await serialize(key, async () => {
+          // 仅显式提供读取快照的调用方启用冲突保护；原有PUT保持无条件保存。
+          if (request.expectedData !== undefined) {
+            const latest = await readJson(join(dataDirectory, filename(key)));
+            if (JSON.stringify(latest) !== JSON.stringify(request.expectedData))
+              return false;
+          }
+          await writeJson(dataDirectory, filename(key), request.data);
+          return true;
+        });
+        return { status: 200, body: { data: saved } };
       }
       return { status: 400, body: { message: "Invalid mock file request" } };
     } catch {
@@ -196,6 +204,7 @@ export function mockFileStoragePlugin(): Plugin {
         method,
         key,
         data: body.data,
+        expectedData: body.expectedData,
         records: body.records,
         origin: request.headers.origin,
         host: request.headers.host,

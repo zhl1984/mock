@@ -1,5 +1,6 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import type { LabelTemplateEditorData } from "./editor-model";
+import { isLabelRuleBindings } from "./rule-bindings";
 
 const STORAGE_PREFIX = "label-template-editor:";
 
@@ -8,9 +9,12 @@ export function isEditorData(value: unknown): value is LabelTemplateEditorData {
   if (!value || typeof value !== "object") return false;
   const data = value as Partial<LabelTemplateEditorData>;
   return (
+    (data.editorKind === undefined || data.editorKind === "embodied") &&
     typeof data.name === "string" &&
     Array.isArray(data.labels) &&
-    Array.isArray(data.globalLabels)
+    Array.isArray(data.globalLabels) &&
+    (data.labelRuleBindings === undefined ||
+      isLabelRuleBindings(data.labelRuleBindings))
   );
 }
 

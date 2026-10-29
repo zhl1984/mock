@@ -12,6 +12,12 @@ export const CONNECT_MODEL_DESIGNER_OPTIONS = [
     value: "ct",
   },
   {
+    category: "image",
+    description: "适用于具身智能视频标注，支持操作片段、画面对象与整段语义配置",
+    label: "具身智能设计器",
+    value: "embodied-ai",
+  },
+  {
     category: "point-cloud",
     description: "适用于点云数据标注，主要工具有立体框，支持三维空间标注",
     label: "3D点云设计器",

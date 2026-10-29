@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { FullscreenOutlined } from "@ant-design/icons-vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -12,7 +12,6 @@ import ModelIterationPanel from "@/views/project-details/components/ModelIterati
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -44,14 +43,13 @@ const iterations: ProjectIteration[] = accuracyByRound.map(
   },
 );
 
-/** 在新标签页打开向量工作台，保留当前学习记录。 */
-function handleOpenVisualization() {
-  const target = router.resolve({
-    name: "project-salt-visualization",
-    params: { id: projectCode.value },
-    query: { from: "records" },
-  });
-  window.open(target.href, "_blank", "noopener,noreferrer");
+/** 在新标签页打开指定自主学习云图服务，保留当前学习记录。 */
+function handleOpenVisualization(): void {
+  window.open(
+    "http://sc.dev.whdei.com:8190/vectoratlas/#/sampling",
+    "_blank",
+    "noopener,noreferrer",
+  );
 }
 
 setLayoutPath?.(() => [

@@ -457,6 +457,146 @@
       "file": "documents/project-vla-workbench.md",
       "module": "项目管理",
       "requirementsPath": "src/views/vla-annotation-workbench/requirements.md"
+    },
+    {
+      "id": "rule-list",
+      "name": "规则管理",
+      "path": "/rule-center",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/rule-list.md",
+      "module": "规则管理",
+      "requirementsPath": "src/views/rule-center/requirements.md"
+    },
+    {
+      "id": "rule-create",
+      "name": "新建规则",
+      "path": "/rule-center/create",
+      "aliases": [],
+      "parent": "rule-list",
+      "file": "documents/rule-create.md",
+      "module": "规则管理",
+      "requirementsPath": "src/views/rule-center/requirements.md"
+    },
+    {
+      "id": "rule-detail",
+      "name": "查看可信规则",
+      "path": "/rule-center/:id",
+      "aliases": [],
+      "parent": "rule-list",
+      "file": "documents/rule-detail.md",
+      "module": "规则管理",
+      "requirementsPath": "src/views/rule-center/requirements.md"
+    },
+    {
+      "id": "rule-edit",
+      "name": "编辑可信规则",
+      "path": "/rule-center/:id/edit",
+      "aliases": [],
+      "parent": "rule-list",
+      "file": "documents/rule-edit.md",
+      "module": "规则管理",
+      "requirementsPath": "src/views/rule-center/requirements.md"
+    },
+    {
+      "id": "scenario-list",
+      "name": "场景列表",
+      "path": "/scenario-config",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/scenario-list.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/requirements.md"
+    },
+    {
+      "id": "scenario-create",
+      "name": "新增场景",
+      "path": "/scenario-config/create",
+      "aliases": [],
+      "parent": "scenario-list",
+      "file": "documents/scenario-create.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/requirements.md"
+    },
+    {
+      "id": "scenario-overview",
+      "name": "场景总览",
+      "path": "/scenario-config/:id",
+      "aliases": [],
+      "parent": "scenario-list",
+      "file": "documents/scenario-overview.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-assets",
+      "name": "数据资产",
+      "path": "/scenario-config/:id/assets",
+      "aliases": [],
+      "parent": "scenario-overview",
+      "file": "documents/scenario-assets.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-workflows",
+      "name": "工作流",
+      "path": "/scenario-config/:id/workflows",
+      "aliases": [],
+      "parent": "scenario-overview",
+      "file": "documents/scenario-workflows.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-models",
+      "name": "模型仓库",
+      "path": "/scenario-config/:id/models",
+      "aliases": [],
+      "parent": "scenario-overview",
+      "file": "documents/scenario-models.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-evaluations",
+      "name": "模型评测",
+      "path": "/scenario-config/:id/evaluations",
+      "aliases": [],
+      "parent": "scenario-overview",
+      "file": "documents/scenario-evaluations.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-projects",
+      "name": "项目管理",
+      "path": "/scenario-config/:id/projects",
+      "aliases": [],
+      "parent": "scenario-overview",
+      "file": "documents/scenario-projects.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-tasks",
+      "name": "任务管理",
+      "path": "/scenario-config/:id/tasks",
+      "aliases": [],
+      "parent": "scenario-overview",
+      "file": "documents/scenario-tasks.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
+    },
+    {
+      "id": "scenario-workflow-builder",
+      "name": "3D Detection Production",
+      "path": "/scenario-config/:id/workflows/3d-detection-production",
+      "aliases": [],
+      "parent": "scenario-workflows",
+      "file": "documents/scenario-workflow-builder.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/detail/requirements.md"
     }
   ],
   "revisions": {
@@ -480,18 +620,249 @@
       {
         "date": "2026-10-23",
         "content": "PRD 统一功能标题；增加按页面入口关系编号的分级目录，支持自动跟随真实页面与独立查看其他页面说明；工具栏改为顶部图标操作。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": [
+          "project-list",
+          "project-create",
+          "project-edit",
+          "project-tasks",
+          "project-records",
+          "project-annotation",
+          "project-review",
+          "project-review-records",
+          "project-visualization",
+          "project-vla-workbench"
+        ],
+        "content": "v0.8｜按本次确认统一标识项目管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": [
+          "project-list",
+          "project-create",
+          "project-edit",
+          "project-tasks",
+          "project-annotation",
+          "project-review",
+          "project-embodied-workbench"
+        ],
+        "content": "v0.9｜具身智能工作台全部需求及相关项目类型、视频数据集/模版ID绑定、任务名称和新标签工作台入口归属 v0.9；PJLOCAL9008绑定0008，打开或刷新读取最新已保存标签。其他项目页面原有需求及 VLA 工作台归属 v0.8。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       }
     ],
-    "登录": [],
-    "数据总览": [],
-    "数据集管理": [],
-    "成员管理": [],
-    "分组管理": [],
-    "角色权限": [],
-    "商户管理": [],
-    "任务管理": [],
-    "标签模版": [],
-    "质检方案": [],
-    "模型管理": []
+    "登录": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["login"],
+        "content": "v0.8｜按本次确认统一标识登录既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      }
+    ],
+    "数据总览": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["executive-dashboard"],
+        "content": "v0.8｜按本次确认统一标识数据总览既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      }
+    ],
+    "数据集管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "content": "v0.8｜按本次确认统一标识数据集管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "content": "v0.9｜MP4 视频导入及服务具身项目、工作台的视频样本关系归属 v0.9；压缩包导入和既有列表、图片详情归属 v0.8。保留格式接口、视频解析和预览尚待接入的差异。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      }
+    ],
+    "成员管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["member-list", "member-create", "member-edit"],
+        "content": "v0.8｜按本次确认统一标识成员管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      }
+    ],
+    "分组管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["group-list", "group-create", "group-edit"],
+        "content": "v0.8｜按本次确认统一标识分组管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      }
+    ],
+    "角色权限": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["role-list", "role-create", "role-edit"],
+        "content": "v0.8｜按本次确认统一标识角色权限既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      }
+    ],
+    "商户管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": [
+          "merchant-list",
+          "merchant-create",
+          "merchant-edit",
+          "merchant-detail"
+        ],
+        "content": "v0.8｜按本次确认统一标识商户管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      }
+    ],
+    "任务管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": [
+          "task-list",
+          "task-project",
+          "task-annotation",
+          "task-review",
+          "task-review-records"
+        ],
+        "content": "v0.8｜按本次确认统一标识任务管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": ["task-annotation", "task-review"],
+        "content": "v0.9｜只将共享具身标注入口及具身任务名回显标为 v0.9，既有任务领取、样本筛选、审核和其他任务管理需求仍为 v0.8。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      }
+    ],
+    "标签模版": [
+      {
+        "date": "2026-10-27",
+        "version": "v0.9",
+        "pageId": "label-edit",
+        "content": "v0.9｜编辑模版：新增名称输入框左侧“模版名称”提示、顶部右侧 JSON 导出图标，支持一键导出含未保存修改的完整模版草稿；删除“编辑模式 / JSON模式”切换、JSON 编辑区及原左侧标签类别栏；将“自定义标签 / 全局标签 / 模型标签”移到顶部中央，沿用连接式分段切换，三个按钮等宽，切换保留草稿与各组选择，工作区占用释放后的宽度。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "content": "v0.8｜按本次确认统一标识标签模版既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "content": "v0.9｜图像分类新增具身智能类型，以及操作片段、画面对象、整段语义配置和按模版ID对接工作台归属 v0.9。原2D模版、规则关联、工具栏与JSON导出等既有内容归属 v0.8；此前2026-10-27的修订原文保留，需求归属以本次确认为准。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": ["label-edit", "label-detail"],
+        "content": "v0.9｜补充迭代归属：普通模版的标签规则页签、自定义标签启用开关、多规则关联、按 ID 保存、失效提示及查看页只读回显均为 v0.9 新增。其他普通标签、属性编辑及既有工具栏继续归属 v0.8；具身智能模版保持已确认的 v0.9。此前将规则关联归入 v0.8 的历史记录保留，正文以本次确认为准；只调整 PRD 标识，不新增规则执行器或迭代筛选交互。"
+      }
+    ],
+    "质检方案": [
+      {
+        "date": "2026-10-27",
+        "version": "v0.9",
+        "pageIds": [
+          "quality-plan-create",
+          "quality-plan-edit",
+          "quality-plan-detail"
+        ],
+        "content": "v0.9｜新建方案、编辑质检方案、质检方案详情：新增“专家复审”设计选项，数据流转顺序调整为“原人复审、专家复审、团队复审”；新建方案及新增节点默认原人复审，已有节点按保存值回显、查看页保持只读；三页质检配置列表宽度统一为800px，三种流转选项单行展示，窄屏内部横向滚动。专家复审的服务端字典及派单语义待联调确认。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": [
+          "quality-plan-list",
+          "quality-plan-create",
+          "quality-plan-detail",
+          "quality-plan-edit"
+        ],
+        "content": "v0.8｜按本次确认统一标识质检方案既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": [
+          "quality-plan-list",
+          "quality-plan-create",
+          "quality-plan-detail",
+          "quality-plan-edit"
+        ],
+        "content": "v0.9｜数据流转新增专家复审及新建、编辑、查看同步归属 v0.9；原人复审、团队复审及其他节点配置、布局和默认值等既有内容归属 v0.8，保留专家派单字典和执行语义待联调说明。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      }
+    ],
+    "模型管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "content": "v0.8｜按本次确认统一标识模型管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "content": "v0.9｜关联设计器在图像分类新增具身智能设计器，新增、编辑、查看和相应列表入口说明归属 v0.9；其他设计器、模型字段及SALT等既有内容归属 v0.8，保留设计器请求提交与详情回填未接入的限制。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      }
+    ],
+    "场景列表": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": [
+          "scenario-list",
+          "scenario-create",
+          "scenario-overview",
+          "scenario-assets",
+          "scenario-workflows",
+          "scenario-models",
+          "scenario-evaluations",
+          "scenario-projects",
+          "scenario-tasks",
+          "scenario-workflow-builder"
+        ],
+        "content": "v0.9｜新增场景列表功能 PRD：归档场景列表、新增场景、场景总览、数据资产、工作流、模型仓库、模型评测、项目管理、任务管理及 3D Detection Production 编辑器共10页说明；记录字段、统计口径、交互、提示原文、状态与 Mock 边界，按真实页面入口建立目录并绑定原业务地址。本轮为现有功能需求文档的新增归档，不代表新增上述业务功能；每页标注 v0.9 归属。按迭代筛选需求、增删改追溯交互和 skill 优化留待后续单独实施。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": [
+          "scenario-list",
+          "scenario-create",
+          "scenario-overview",
+          "scenario-assets",
+          "scenario-workflows",
+          "scenario-models",
+          "scenario-evaluations",
+          "scenario-projects",
+          "scenario-tasks",
+          "scenario-workflow-builder"
+        ],
+        "content": "v0.9｜明确场景列表、新增场景、七个工作台标签和标准工作流编辑器的全部业务需求均为 v0.9 新增；此为需求迭代归属确认，不仅是文档归档版本，不改变未接入功能的实际状态。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      }
+    ],
+    "规则管理": [
+      {
+        "date": "2026-10-29",
+        "version": "v0.8",
+        "pageIds": ["rule-list", "rule-create", "rule-detail", "rule-edit"],
+        "content": "v0.8｜按本次确认统一标识规则管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-10-29",
+        "version": "v0.9",
+        "pageIds": ["rule-list", "rule-create", "rule-edit", "rule-detail"],
+        "content": "v0.9｜补充迭代归属：规则内通用属性定义与编辑（类型、默认值、单位、范围、枚举单多选、条件引用及校验）和规则列表复制均为 v0.9 新增，编辑、查看同步。规则基础信息、原有 IF/THEN 结构、搜索、分页及原删除能力仍为 v0.8。此前将规则管理全部归入 v0.8 的历史记录保留，正文以本次确认范围为准；只调整 PRD 标识，不修改业务实现。"
+      }
+    ]
   }
 }

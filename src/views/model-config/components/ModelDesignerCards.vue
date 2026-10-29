@@ -23,6 +23,7 @@ const designerIconTypes: Record<string, string> = {
   "image-2d": "image-2d",
   ct: "ct-medical-image",
   "point-cloud-3d": "point-cloud-3d",
+  "embodied-ai": "embodied-ai",
 };
 const activeDesignerOptions = computed(() =>
   CONNECT_MODEL_DESIGNER_OPTIONS.filter(

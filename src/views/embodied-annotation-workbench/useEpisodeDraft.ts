@@ -11,6 +11,8 @@ import type {
   EpisodeSnapshot,
   WorkbenchContext,
 } from "@/api/embodied-annotation-workbench/types";
+import { normalizeEpisodeTemplate } from "@/api/embodied-annotation-workbench/template";
+import type { WorkbenchTemplate } from "@/api/embodied-annotation-workbench/types";
 import { validateEpisode } from "@/api/embodied-annotation-workbench/validation";
 
 /** 管理一个样本的不可变草稿、历史记录及保存边界，面板只通过操作方法修改。 */
@@ -82,6 +84,20 @@ export function useEpisodeDraft() {
     if (!saving.value) saveState.value = "idle";
   }
 
+  /** 模版刷新按ID同步名称及默认值，保留未保存答案、播放上下文及撤销历史。 */
+  function syncTemplate(template: WorkbenchTemplate): void {
+    if (!snapshot.value) return;
+    const normalize = (episode: EmbodiedEpisode) =>
+      normalizeEpisodeTemplate({ episode, savedAt: null }, template).episode;
+    snapshot.value = normalizeEpisodeTemplate(snapshot.value, template);
+    if (savedEpisode.value) {
+      savedEpisode.value = normalize(savedEpisode.value);
+      baseline.value = JSON.stringify(savedEpisode.value);
+    }
+    past.value = past.value.map(normalize);
+    future.value = future.value.map(normalize);
+  }
+
   /** 起止时间限定素材范围，冲突草稿保留并交由校验反馈。 */
   function updateAction(
     id: string,
@@ -129,11 +145,8 @@ export function useEpisodeDraft() {
         startMs,
         endMs: Math.min(episode.durationMs, startMs + 800),
         result: "无法判断",
-        visibility: "清晰",
-        confidence: 50,
         description: "",
         observableFact: "",
-        inference: "",
         targetIds: [],
         events: [],
         status: "编辑中",
@@ -312,6 +325,7 @@ export function useEpisodeDraft() {
     load,
     change,
     updateAction,
+    syncTemplate,
     endGroup,
     addAfterAction,
     splitAction,

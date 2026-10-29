@@ -16,40 +16,9 @@ export type {
   WorkbenchTemplate,
 } from "./types";
 
-/** 模板绑定沿用项目创建时保存的名称，再解析列表中的稳定 ID。 */
-interface TemplateReference {
-  id: string;
-  name: string;
-}
-
-/** 名称由编辑快照维护；先读取现有列表同样使用的顶层结构，再校验绑定模板。 */
-function savedTemplate(
-  value: unknown,
-): value is { name: string; labels: unknown[]; globalLabels: unknown[] } {
-  return (
-    record(value) &&
-    typeof value.name === "string" &&
-    Array.isArray(value.labels) &&
-    Array.isArray(value.globalLabels)
-  );
-}
-
 /** 嵌套结构必须可安全读取，损坏模板不能回退到内嵌候选。 */
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** 只要求引用解析所需字段，不将列表展示模型带入 API。 */
-function references(value: unknown): value is TemplateReference[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (item) =>
-        record(item) &&
-        typeof item.id === "string" &&
-        typeof item.name === "string",
-    )
-  );
 }
 
 /**
@@ -100,6 +69,9 @@ function label(value: unknown): boolean {
     ["id", "displayName", "exportName", "color"].every(
       (key) => typeof value[key] === "string",
     ) &&
+    (value.scope === undefined ||
+      value.scope === "segment" ||
+      value.scope === "object") &&
     (value.tool === undefined || typeof value.tool === "string") &&
     (value.exampleImageName === undefined ||
       typeof value.exampleImageName === "string") &&
@@ -124,6 +96,7 @@ function label(value: unknown): boolean {
 function isTemplate(value: unknown): value is WorkbenchTemplate {
   return (
     record(value) &&
+    (value.editorKind === undefined || value.editorKind === "embodied") &&
     typeof value.name === "string" &&
     Array.isArray(value.labels) &&
     value.labels.every(label) &&
@@ -149,35 +122,78 @@ export async function loadEmbodiedTemplate(
   context: WorkbenchContext,
 ): Promise<WorkbenchTemplate> {
   const project = await getCreatedProjectDesignDetail(context.projectId);
-  if (!project?.labelTemplate?.name)
+  const templateId = project?.labelTemplate?.id;
+  if (!templateId)
     throw new Error(
       i18n.global.t("embodiedWorkbench.nextUi.template.notBound"),
     );
-  const list = await readMockStorage("label-template-mocks", references);
-  // 与模板列表保持一致：重命名只写编辑快照，因此不能只匹配列表中的旧名称。
-  const resolved = await Promise.all(
-    (list ?? []).map(async (item) => {
-      const saved = await readMockStorage(
-        `label-template-editor:${item.id}`,
-        savedTemplate,
-      );
-      return { name: saved?.name ?? item.name, saved };
-    }),
+  // 名称可随时修改；按已绑定ID读取完整配置，不扫描或猜测同名模板。
+  const template = await readMockStorage(
+    `label-template-editor:${templateId}`,
+    record,
   );
-  const candidates = resolved.filter(
-    (item) => item.name === project.labelTemplate?.name,
-  );
-  // 名称是现有绑定协议，重名时无法可靠确定 ID，必须明确反馈而非猜测。
-  if (candidates.length !== 1)
-    throw new Error(
-      i18n.global.t("embodiedWorkbench.nextUi.template.notBound"),
-    );
-  const template = candidates[0]!.saved;
   if (!template)
     throw new Error(i18n.global.t("embodiedWorkbench.nextUi.template.missing"));
   if (!isTemplate(template))
     throw new Error(i18n.global.t("embodiedWorkbench.nextUi.template.invalid"));
   return structuredClone(template);
+}
+
+/** 模版动作由稳定作用域筛选，不能把画面对象作为动作候选。 */
+export function getSegmentLabels(template: WorkbenchTemplate) {
+  return template.labels.filter((item) => item.scope === "segment");
+}
+/** 明确的0008旧样例字段迁移，仅迁移确切属性ID及合法选项，不用于常规字段映射。 */
+function migrateActionAnswers(
+  action: EpisodeSnapshot["episode"]["actions"][number],
+  label: WorkbenchTemplate["labels"][number],
+) {
+  const values = getAttributeDefaults(label);
+  const actors: Record<string, string> = {
+    左手: "left",
+    右手: "right",
+    双手: "both",
+    机械臂: "arm",
+    未知: "unknown",
+  };
+  const results: Record<string, Record<string, string>> = {
+    "action-locate": {
+      成功: "located",
+      失败: "not-located",
+      无法判断: "unknown",
+    },
+    "action-grasp": { 成功: "success", 失败: "failure", 无法判断: "unknown" },
+    "action-lift": { 成功: "lifted", 失败: "not-lifted", 无法判断: "unknown" },
+    "action-move": {
+      成功: "arrived",
+      进行中: "moving",
+      中断: "interrupted",
+      无法判断: "unknown",
+    },
+    "action-align": {
+      成功: "aligned",
+      失败: "not-aligned",
+      无法判断: "unknown",
+    },
+    "action-hang": { 成功: "hung", 失败: "incomplete", 无法判断: "unknown" },
+  };
+  for (const attribute of label.attributes) {
+    const candidate =
+      attribute.id === `${label.id}-actor`
+        ? actors[action.actor]
+        : attribute.id === `${label.id}-result`
+          ? results[label.id]?.[action.result]
+          : attribute.id === `${label.id}-description`
+            ? action.description
+            : undefined;
+    if (
+      candidate !== undefined &&
+      (attribute.type === "text" ||
+        attribute.children.some((item) => item.value === candidate))
+    )
+      values[attribute.id] = candidate;
+  }
+  return values;
 }
 
 /** 唯一明确的历史类别别名，只有当前模板确实配置对应显示名时才生效。 */
@@ -193,6 +209,28 @@ export function normalizeEpisodeTemplate(
   template: WorkbenchTemplate,
 ): EpisodeSnapshot {
   const normalized = structuredClone(snapshot);
+  if (template.editorKind === "embodied") {
+    const labels = getSegmentLabels(template);
+    normalized.episode.actions = normalized.episode.actions.map((action) => {
+      const matches =
+        action.labelId === undefined
+          ? labels.filter((item) => item.displayName === action.label)
+          : labels.filter((item) => item.id === action.labelId);
+      if (matches.length !== 1) return action;
+      const label = matches[0]!;
+      const initial =
+        action.labelId === undefined
+          ? migrateActionAnswers(action, label)
+          : getAttributeDefaults(label);
+      return {
+        ...action,
+        labelId: label.id,
+        label: label.displayName,
+        attributes: { ...initial, ...action.attributes },
+      };
+    });
+  }
+
   normalized.episode.targets = normalized.episode.targets.map((target) => {
     const category = legacyCategoryNames[target.category] ?? target.category;
     const label =

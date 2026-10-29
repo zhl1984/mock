@@ -10,6 +10,11 @@ import {
 import { PROJECT_TYPE_CATEGORIES } from "@/views/project-management/project-type-options";
 import { getLabelTemplateMock, type LabelTemplateMock } from "../mock-data";
 import LabelTemplateEditor from "../components/LabelTemplateEditor.vue";
+import LabelRuleBindings from "../components/LabelRuleBindings.vue";
+import {
+  getLabelTemplateEditorData,
+  type LabelTemplateEditorData,
+} from "../editor-model";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -26,6 +31,7 @@ const pageTitleKey = computed(
   () => `labelManagement.templateForm.title.${mode.value}`,
 );
 const template = shallowRef<LabelTemplateMock | null>(null);
+const savedEditor = shallowRef<LabelTemplateEditorData>();
 const loadFailed = ref(false);
 const loading = ref(false);
 /** 查看信息从项目文件加载，编辑模式由编辑器独立处理快照和错误。 */
@@ -34,6 +40,9 @@ async function loadTemplate(): Promise<void> {
   loading.value = true;
   try {
     template.value = await getLabelTemplateMock(String(route.params.id ?? ""));
+    savedEditor.value = await getLabelTemplateEditorData(
+      String(route.params.id ?? ""),
+    );
     loadFailed.value = false;
   } catch {
     loadFailed.value = true;
@@ -131,6 +140,16 @@ watch(
           </dl>
         </section>
 
+        <section
+          v-if="savedEditor && savedEditor.editorKind !== 'embodied'"
+          class="label-template-form-section"
+        >
+          <LabelRuleBindings
+            :labels="savedEditor.labels"
+            :model-value="savedEditor.labelRuleBindings"
+            readonly
+          />
+        </section>
         <section class="label-template-building">
           <h2>{{ t("labelManagement.templateForm.building") }}</h2>
         </section>

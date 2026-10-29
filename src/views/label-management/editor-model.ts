@@ -5,40 +5,20 @@ import {
 } from "./editor-storage";
 import { getLabelTemplateMock } from "./mock-data";
 
-export type LabelAttributeType =
-  | "number"
-  | "text"
-  | "date"
-  | "boolean"
-  | "enum"
-  | "json";
+import type {
+  LabelEditorAttribute,
+  LabelAttributeType,
+} from "@/components/AttributeEditor/types";
+export type {
+  LabelAttributeType,
+  LabelEditorAttributeOption,
+  LabelEditorAttribute,
+} from "@/components/AttributeEditor/types";
 export type ConstraintMode = "standard" | "range";
 
-export type LabelEditorAttributeOption = {
-  id: string;
-  displayName: string;
-  exportName: string;
-  value: string;
-  description: string;
-  isDefault: boolean;
-};
-
-export type LabelEditorAttribute = {
-  id: string;
-  displayName: string;
-  exportName: string;
-  type: LabelAttributeType;
-  defaultValue?: number | string | boolean;
-  min?: number;
-  max?: number;
-  unit: string;
-  readonly: boolean;
-  required: boolean;
-  optionsMultiple: boolean;
-  children: LabelEditorAttributeOption[];
-};
-
 export type LabelEditorItem = {
+  /** 具身模版显式区分片段动作与画面对象，不借用绘图工具表达作用域。 */
+  scope?: "segment" | "object";
   id: string;
   displayName: string;
   exportName: string;
@@ -72,6 +52,10 @@ export const MODEL_OUTPUT_LABEL_OPTIONS = [
 ];
 
 export type LabelTemplateEditorData = {
+  /** 自定义标签的规则绑定，旧快照缺失时全部关闭。 */
+  labelRuleBindings?: import("./rule-bindings").LabelRuleBinding[];
+  /** 仅具身配置使用专属内容，旧版2D快照保持兼容。 */
+  editorKind?: "embodied";
   name: string;
   labels: LabelEditorItem[];
   globalLabels: LabelEditorItem[];
@@ -158,11 +142,16 @@ function vehicleEditor(): LabelTemplateEditorData {
   };
 }
 
+/** 首次编辑按选中类型初始化布局，具身模版保持三个独立标注作用域。 */
 async function blankEditor(
   templateId: string,
 ): Promise<LabelTemplateEditorData> {
+  const template = await getLabelTemplateMock(templateId);
   return {
-    name: (await getLabelTemplateMock(templateId))?.name ?? "标签模版",
+    ...(template?.dataType === "embodied-ai"
+      ? { editorKind: "embodied" as const }
+      : {}),
+    name: template?.name ?? "标签模版",
     labels: [],
     globalLabels: [],
     modelMatchingEnabled: false,
@@ -253,7 +242,8 @@ export async function saveLabelTemplateEditorData(
   templateId: string,
   data: LabelTemplateEditorData,
 ): Promise<void> {
-  await writeSavedLabelEditor(templateId, data);
+  // 保存边界转为JSON快照，发布态同样可被structuredClone读取。
+  await writeSavedLabelEditor(templateId, cloneEditorData(data));
 }
 
 export function parseLabelTemplateEditorJson(

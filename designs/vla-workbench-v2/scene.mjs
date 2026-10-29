@@ -399,6 +399,11 @@ export function createSceneViewer(canvas, onSelect) {
       else draw();
     },
     command(name, value) {
+      if (name === "invalidate") {
+        raw.command(name, value);
+        return;
+      }
+
       if (name === "mode") {
         active = value;
         document.querySelector("#lidar-panel").dataset.mode = value;

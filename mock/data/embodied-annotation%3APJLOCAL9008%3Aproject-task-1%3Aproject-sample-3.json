@@ -16,7 +16,7 @@
       {
         "id": "target-package-01",
         "trackId": "T01",
-        "category": "包装商品",
+        "category": "商品",
         "name": "待补货包装商品",
         "state": "被抓取",
         "occlusion": 18,
@@ -77,7 +77,8 @@
             },
             "visible": true
           }
-        ]
+        ],
+        "labelId": "retail-product"
       }
     ],
     "media": [
@@ -113,12 +114,11 @@
         "startMs": 0,
         "endMs": 1150,
         "result": "成功",
-        "visibility": "清晰",
-        "confidence": 96,
         "description": "双手靠近目标商品并完成视觉定位。",
         "observableFact": "目标商品位于货篮中央，双手从画面下方向目标靠近。",
-        "inference": "操作员已确认抓取对象和接近路径。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-01",
@@ -129,7 +129,13 @@
             "actor": "双手"
           }
         ],
-        "status": "已完成"
+        "status": "已完成",
+        "labelId": "action-locate",
+        "attributes": {
+          "action-locate-actor": "both",
+          "action-locate-result": "located",
+          "action-locate-description": "双手靠近目标商品并完成视觉定位。"
+        }
       },
       {
         "issues": [],
@@ -141,12 +147,11 @@
         "startMs": 1150,
         "endMs": 2700,
         "result": "成功",
-        "visibility": "清晰",
-        "confidence": 88,
         "description": "目标商品已定位且抓取区域无遮挡，双手从包装两侧合拢并抓住商品。",
         "observableFact": "双手分别接触包装两侧，商品仍与货篮保持接触。",
-        "inference": "双手夹持形成稳定受力，具备提起条件。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-02",
@@ -194,12 +199,11 @@
         "startMs": 2700,
         "endMs": 3591,
         "result": "成功",
-        "visibility": "部分遮挡",
-        "confidence": 88,
         "description": "双手向上提起商品，使其脱离货篮并保持包装朝向稳定。",
         "observableFact": "商品底部离开货篮，手部与商品保持接触。",
-        "inference": "目标已完成抓取，可进入搬运阶段。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-04",
@@ -218,7 +222,13 @@
             "actor": "双手"
           }
         ],
-        "status": "已完成"
+        "status": "已完成",
+        "labelId": "action-lift",
+        "attributes": {
+          "action-lift-actor": "both",
+          "action-lift-result": "lifted",
+          "action-lift-description": "双手向上提起商品，使其脱离货篮并保持包装朝向稳定。"
+        }
       },
       {
         "issues": [
@@ -239,12 +249,11 @@
         "startMs": 3586,
         "endMs": 5460,
         "result": "进行中",
-        "visibility": "清晰",
-        "confidence": 90,
         "description": "保持双手夹持，将商品从货篮方向移动至指定货架区域。",
         "observableFact": "商品沿右上方轨迹移动，货架区域逐渐进入画面中心。",
-        "inference": "操作员正在将商品运输至目标挂钩附近。",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-06",
@@ -255,7 +264,13 @@
             "actor": "双手"
           }
         ],
-        "status": "待完善"
+        "status": "待完善",
+        "labelId": "action-move",
+        "attributes": {
+          "action-move-actor": "both",
+          "action-move-result": "moving",
+          "action-move-description": "保持双手夹持，将商品从货篮方向移动至指定货架区域。"
+        }
       },
       {
         "issues": [
@@ -284,12 +299,11 @@
         "startMs": 5460,
         "endMs": 6800,
         "result": "成功",
-        "visibility": "严重遮挡",
-        "confidence": 77,
         "description": "保持双手夹持，将商品对准挂钩。",
         "observableFact": "",
-        "inference": "",
-        "targetIds": ["target-package-01"],
+        "targetIds": [
+          "target-package-01"
+        ],
         "events": [
           {
             "id": "event-07",
@@ -300,9 +314,23 @@
             "actor": "右手"
           }
         ],
-        "status": "待复核"
+        "status": "待复核",
+        "labelId": "action-align",
+        "attributes": {
+          "action-align-actor": "right",
+          "action-align-result": "aligned",
+          "action-align-description": "保持双手夹持，将商品对准挂钩。"
+        }
       }
-    ]
+    ],
+    "globalAttributes": {
+      "retail-scene": {
+        "scene-type": "retail"
+      },
+      "whole-task": {
+        "task-goal": "将商品从货篮转移到货架挂钩"
+      }
+    }
   },
   "savedAt": "2026-10-20T01:11:41.739Z"
 }

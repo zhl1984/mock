@@ -18,6 +18,7 @@ import zhCN from "@/locales/messages/zh-CN";
 const apiMocks = vi.hoisted(() => ({
   createRuleApi: vi.fn(),
   deleteRuleApi: vi.fn(),
+  copyRuleApi: vi.fn(),
   getLabelDetailApi: vi.fn(),
   getRuleDetailApi: vi.fn(),
   updateRuleApi: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock("@/api/rule", async (importOriginal) => {
     ...actual,
     createRuleApi: apiMocks.createRuleApi,
     deleteRuleApi: apiMocks.deleteRuleApi,
+    copyRuleApi: apiMocks.copyRuleApi,
     getRuleDetailApi: apiMocks.getRuleDetailApi,
     updateRuleApi: apiMocks.updateRuleApi,
   };
@@ -81,7 +83,7 @@ vi.mock("@/stores/label", () => ({
 }));
 
 vi.mock("ant-design-vue", () => ({
-  message: { error: vi.fn() },
+  message: { error: vi.fn(), success: vi.fn() },
   Modal: { confirm: vi.fn() },
 }));
 
@@ -132,6 +134,24 @@ vi.mock("ant-design-vue/es", async () => {
     });
 
   return {
+    Alert: passthrough("AAlert"),
+    Tooltip: passthrough("ATooltip"),
+    Checkbox: passthrough("ACheckbox"),
+    Radio: passthrough("ARadio"),
+    InputNumber: input("AInputNumberStub", "input"),
+    DatePicker: input("ADatePickerStub", "input"),
+    Switch: defineComponent({
+      name: "ASwitchStub",
+      props: { disabled: Boolean, checked: Boolean },
+      setup(props) {
+        return () =>
+          h("button", {
+            disabled: props.disabled,
+            role: "switch",
+            "aria-checked": props.checked,
+          });
+      },
+    }),
     Button: defineComponent({
       name: "AButtonStub",
       props: { disabled: Boolean },
@@ -203,7 +223,11 @@ vi.mock("ant-design-vue/es", async () => {
     }),
     Select: defineComponent({
       name: "ASelectStub",
-      props: { disabled: Boolean, value: { type: null, default: undefined } },
+      props: {
+        disabled: Boolean,
+        value: { type: null, default: undefined },
+        options: { type: Array, default: () => [] },
+      },
       setup(props, { slots }) {
         return () =>
           h(
@@ -468,13 +492,51 @@ afterEach(() => {
 });
 
 describe("rule management list", () => {
-  it("renders rule, description, label, and action columns only", async () => {
+  it("点击复制读取当前规则且成功刷新列表，不打开编辑页", async () => {
+    const container = mount(RuleManagement);
+    await flushView();
+    let complete!: (result: { code: string; data: Rule }) => void;
+    apiMocks.copyRuleApi.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const copy = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.trim() === "复制")!;
+    expect(copy).toBeDefined();
+    copy.click();
+    copy.click();
+    await flushView();
+    expect(apiMocks.copyRuleApi).toHaveBeenCalledTimes(1);
+    expect(apiMocks.copyRuleApi).toHaveBeenCalledWith(listFixture.id);
+    complete({
+      code: "0",
+      data: { ...thenRule, id: -3, ruleName: `${thenRule.ruleName}-副本` },
+    });
+    await flushView();
+    expect(storeMocks.refreshRules).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-rule-id="7"]')).not.toBeNull();
+  });
+  it("复制失败保留原行，不刷新或插入虚假副本", async () => {
+    const container = mount(RuleManagement);
+    await flushView();
+    apiMocks.copyRuleApi.mockRejectedValueOnce(new Error("复制保存失败"));
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "复制")!
+      .click();
+    await flushView();
+    expect(storeMocks.refreshRules).not.toHaveBeenCalled();
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(container.textContent).not.toContain("-副本");
+  });
+  it("renders rule name, description, and actions without label column", async () => {
     const container = mount(RuleManagement);
     await flushView();
 
     expect(
       [...container.querySelectorAll("th")].map((item) => item.textContent),
-    ).toEqual(["规则", "规则描述", "标签名称", "操作"]);
+    ).toEqual(["规则名称", "描述", "操作"]);
     expect(container.textContent).toContain(listFixture.ruleDescription);
     expect(container.textContent).not.toContain("条件约束");
   });
@@ -496,37 +558,28 @@ describe("rule management list", () => {
 });
 
 describe("rule modal behavior", () => {
-  it("orders label selection before description and locks submit while loading", async () => {
+  it("orders generic properties before conditions without label selection and locks submit while loading", async () => {
     const container = mountModal("create", { loading: true });
     await flushView();
     const text = container.textContent ?? "";
 
     expect(text.indexOf("规则名称")).toBeLessThan(text.indexOf("规则类型"));
-    expect(text.indexOf("规则类型")).toBeLessThan(text.indexOf("选择标签"));
-    expect(text.indexOf("选择标签")).toBeLessThan(text.indexOf("规则描述"));
+    expect(text).not.toContain("选择标签");
+    expect(text.indexOf("规则类型")).toBeLessThan(text.indexOf("规则描述"));
+    expect(text.indexOf("规则描述")).toBeLessThan(text.lastIndexOf("通用属性"));
     expect(container.querySelector(".ACard-stub")).toBeNull();
     expect(
       container.querySelector<HTMLButtonElement>(".modal-ok")?.disabled,
     ).toBe(true);
   });
 
-  it("keeps available conditions and clears unavailable ones after label switch", async () => {
-    const container = mountModal("create");
+  it("generic property rename preserves conditions and deletion requests confirmation", async () => {
+    const container = mountModal("edit", { rule: thenRule });
     await flushView();
-    container
-      .querySelector<HTMLButtonElement>('[data-seed-condition="then"]')
-      ?.click();
-    await nextTick();
-    container
-      .querySelector<HTMLButtonElement>('[data-select-label="2"]')
-      ?.click();
-    await flushView();
-
-    const model = JSON.parse(
-      container.querySelector<HTMLElement>('[data-condition-group="then"]')
-        ?.dataset.model ?? "{}",
-    ) as { conditions: Array<{ labelAttributeId?: number }> };
-    expect(model.conditions.map((item) => item.labelAttributeId)).toEqual([1]);
+    expect(container.textContent).not.toContain("选择标签");
+    expect(
+      container.querySelectorAll("[data-attribute-row]").length,
+    ).toBeGreaterThan(0);
   });
 
   it("submits a THEN-only rule without a while group", async () => {
@@ -553,7 +606,7 @@ describe("rule modal behavior", () => {
 
       const controls = [
         ...container.querySelectorAll(
-          "form input, form textarea, form select, form button",
+          "form input, form textarea, form select, form button:not([aria-expanded])",
         ),
       ];
       expect(controls.length).toBeGreaterThan(0);

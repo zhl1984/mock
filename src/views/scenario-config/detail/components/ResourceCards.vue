@@ -51,7 +51,7 @@ const actionLabel = computed(() =>
       <span class="wrc-icon font-xl"><component :is="icon" /></span>
       <h3 class="font-md" :title="item.name">{{ item.name }}</h3>
       <p class="font-xs">{{ item.description }}</p>
-      <div class="wrc-stats">
+      <div :class="['wrc-stats', { 'wrc-stats--asset': kind === 'assets' }]">
         <div v-for="stat in item.stats" :key="stat.label">
           <strong class="font-md" :title="String(stat.value)">{{
             stat.value
@@ -117,6 +117,9 @@ const actionLabel = computed(() =>
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 28px;
   padding-top: 12px;
+}
+.wrc-stats--asset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .wrc-stats strong,
 .wrc-stats span {

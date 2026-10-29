@@ -62,7 +62,7 @@ const options = computed(() => {
                     name: template.name,
                   })
                 : template.name,
-            value: template.name,
+            value: template.id ?? template.name,
           },
         ]
       : [];
@@ -104,14 +104,18 @@ function getForm(): ProjectLabelTemplateForm {
   return { ...form };
 }
 
-/** 保存所选模版与模型匹配状态，后续详情保持创建时的快照。 */
+/** 保留所选模版的稳定ID，名称与模型匹配状态仅作详情显示。 */
 function getSnapshot(): Partial<ProjectDetailDisplay> {
   const template = templates.value.find(
     (item) => item.id === form.labelTemplateId,
   );
   return {
     labelTemplate: template
-      ? { name: template.name, modelMatch: template.modelMatch }
+      ? {
+          id: template.id,
+          name: template.name,
+          modelMatch: template.modelMatch,
+        }
       : undefined,
   };
 }
