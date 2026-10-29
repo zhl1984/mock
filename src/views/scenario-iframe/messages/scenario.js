@@ -12,6 +12,20 @@ const PLATFORM_TYPES = new Set([
   "qc-history",
 ]);
 
+/** 合并平台回执中的帧快照和样本级全局标签属性。 */
+function mergeAnnotationData(results) {
+  const frames = results.flatMap((result) => result.data.frames);
+  const globalLabelAttributes = results.flatMap((result) =>
+    Array.isArray(result.data.globalLabelAttributes)
+      ? result.data.globalLabelAttributes
+      : [],
+  );
+  return {
+    frames,
+    ...(globalLabelAttributes.length ? { globalLabelAttributes } : {}),
+  };
+}
+
 /** 场景工作台消息客户端，负责平台 iframe 注册、广播和平台间中继。 */
 export class ScenarioMessageClient extends BaseMessageClient {
   constructor(options = {}) {
@@ -75,7 +89,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
       return await this.api.saveAnnotations(
         overrides.taskId ?? this.params.taskId,
         overrides.itemId ?? this.params.itemId,
-        { frames: data.flatMap((result) => result.data.frames) },
+        mergeAnnotationData(data),
       );
     } catch (error) {
       // 收集和保存失败均原样抛出，不将失败包装成成功结果。
@@ -95,7 +109,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
       const taskId = overrides.taskId ?? this.params.taskId;
       const itemId = overrides.itemId ?? this.params.itemId;
       // 回执元数据仅供校验和定位，接口只接收合并后的业务帧。
-      const input = { frames: data.flatMap((result) => result.data.frames) };
+      const input = mergeAnnotationData(data);
       const saved = await this.api.saveAnnotations(taskId, itemId, input);
       // 布尔 false 同样表示保存失败，不能继续推进样本状态。
       if (saved !== true) throw new Error("Save annotations failed");

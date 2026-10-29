@@ -7,12 +7,7 @@
       <div v-if="errorMessage" class="error-banner">{{ errorMessage }}</div>
 
       <section v-if="props.schema.length > 0" class="form-panel">
-        <div
-          v-for="field in visibleFields"
-          :key="field.id"
-          class="form-field"
-          :class="{ 'dfp-field--boolean': field.type === 'BOOLEAN' }"
-        >
+        <div v-for="field in visibleFields" :key="field.id" class="form-field">
           <div class="field-label">
             <span>{{ field.label || field.name }}</span>
             <span v-if="field.unit" class="field-unit"
@@ -51,6 +46,13 @@
             :value="asString(getValue(field.id))"
             :disabled="isDisabled(field)"
             @update:value="handleValueChange(field.id, $event)"
+          />
+          <Textarea
+            v-else-if="field.type === 'JSON'"
+            :value="asJsonText(getValue(field.id))"
+            :disabled="isDisabled(field)"
+            :auto-size="{ minRows: 2, maxRows: 6 }"
+            readonly
           />
           <InputNumber
             v-else-if="field.type === 'NUMBER'"
@@ -97,6 +99,7 @@ import {
   InputNumber,
   RadioGroup,
   Select,
+  Textarea,
 } from "ant-design-vue";
 import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 
@@ -238,6 +241,13 @@ function asString(value: unknown) {
   return typeof value === "string" ? value : value == null ? "" : String(value);
 }
 
+/** JSON 暂时仅展示；格式化不写回原始对象、数组或字符串。 */
+function asJsonText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value == null) return "";
+  return JSON.stringify(value, null, 2);
+}
+
 function asNumber(value: unknown) {
   return typeof value === "number"
     ? value
@@ -324,24 +334,6 @@ defineExpose({ validate });
   margin-bottom: 5px;
   color: var(--dm-text-2);
   font-size: 13px;
-}
-
-/* 布尔选项与标题同排，错误信息仍占完整一行。 */
-.dfp-field--boolean {
-  display: grid;
-  grid-template-columns: minmax(0, auto) max-content;
-  align-items: center;
-  justify-content: start;
-  column-gap: 12px;
-}
-
-.dfp-field--boolean > .field-label {
-  margin-bottom: 0;
-  overflow-wrap: anywhere;
-}
-
-.dfp-field--boolean > .field-error {
-  grid-column: 1 / -1;
 }
 
 .field-unit {

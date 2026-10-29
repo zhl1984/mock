@@ -33,6 +33,7 @@ function schema(
         : valueType === "BOOLEAN" ||
             valueType === "NUMBER" ||
             valueType === "DATE" ||
+            valueType === "JSON" ||
             valueType === "RADIO" ||
             valueType === "MULTI_SELECTION" ||
             valueType === "DROPDOWN"
@@ -93,6 +94,10 @@ export interface ScenarioBusinessValidationResult {
   errors: {
     frameId: number;
     frontId: string;
+    /** 后端对象主键仅用于定位，展示必须使用 objectName。 */
+    objectId?: number | null;
+    objectName: string | null;
+    trackId: string | null;
     labelId: number;
     attributeId?: string;
     message: string;

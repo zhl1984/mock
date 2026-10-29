@@ -419,7 +419,7 @@ onMounted(() => {
 }
 
 .tm-search {
-  width: min(360px, 100%);
+  width: min(240px, 100%);
 }
 
 .table-actions {

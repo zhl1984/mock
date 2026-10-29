@@ -56,20 +56,20 @@ ScenarioDemo 平台工具栏提供“对象支持多标注”选择，初始值�
 
 每个 `ScenarioMessageClient` 实例复制完整 API 集合到 `client.api`，查询、写入、审核和医疗方法全部可访问，覆写某一实例不影响其他实例。纯 API 不收集、不读取实例上下文、不组合业务流程，参数与返回值沿用底层接口。
 
-| 纯 API 方法       | 参数                       | 成功返回                          |
-| ----------------- | -------------------------- | --------------------------------- |
-| getTaskInfo       | taskId                     | 任务详情及样本数组                |
-| getLabelConfig    | taskId                     | 标签、全局标签及属性/工具数组     |
-| getFrames         | itemId                     | 分页帧列表                        |
-| queryResources    | itemId, { frameIds }       | 指定帧资源                        |
-| queryAnnotations  | taskId, itemId, query?     | 标注结果                          |
-| saveAnnotations   | taskId, itemId, { frames } | boolean                           |
-| getQualityRecords | qualityTaskId, query?      | 分页质检历史                      |
-| saveQualityIssue  | qualityTaskId, issue       | 新问题 ID（number）               |
-| submitSample      | taskId, itemId             | void                              |
-| reviewSample      | taskId, itemId, input      | 当前未定义的业务数据（unknown）   |
-| getOhifMetadata   | itemId                     | 当前未定义的医疗元数据（unknown） |
-| getOhifStudy      | itemId                     | { studyInstanceUID }              |
+| 纯 API 方法       | 参数                                               | 成功返回                          |
+| ----------------- | -------------------------------------------------- | --------------------------------- |
+| getTaskInfo       | taskId                                             | 任务详情及样本数组                |
+| getLabelConfig    | taskId                                             | 标签、全局标签及属性/工具数组     |
+| getFrames         | itemId                                             | 分页帧列表                        |
+| queryResources    | itemId, { frameIds }                               | 指定帧资源                        |
+| queryAnnotations  | taskId, itemId, query?                             | 标注结果                          |
+| saveAnnotations   | taskId, itemId, { frames, globalLabelAttributes? } | boolean                           |
+| getQualityRecords | qualityTaskId, query?                              | 分页质检历史                      |
+| saveQualityIssue  | qualityTaskId, issue                               | 新问题 ID（number）               |
+| submitSample      | taskId, itemId                                     | void                              |
+| reviewSample      | taskId, itemId, input                              | 当前未定义的业务数据（unknown）   |
+| getOhifMetadata   | itemId                                             | 当前未定义的医疗元数据（unknown） |
+| getOhifStudy      | itemId                                             | { studyInstanceUID }              |
 
 列表、属性、工具等集合以接口设计中的数组结构为准，不转换为按 ID 索引的对象。医疗接口纳入维护；计时心跳由其他模块负责，不加入此 API 集合。纯样本提交保留 `api.submitSample`，SDK 的业务流程名称为 `submitAnnotations`，两者不等价。
 
@@ -434,9 +434,9 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 - 2D 宿主使用场景编码 `2d` 创建 iframe；SDK 在构造时已注册消息监听，宿主不得再调用旧版 `init()`。
 - 验收：`2d/property-panel`、`2d/label-panel`、`2d/qc`、`2d/qc-history` 均能从受控注册表解析，既有工作台注册保持不变；浅色/深色主题下容器、边框和文字可读；各区域独立滚动且布局占满各自 iframe 视口。
 
-2D 标签面板只使用 `scenarioIframeApi.getLabelConfig(taskId)` 加载真实标签配置，不重复调用标注查询接口。标注结果由宿主工作台已有的查询链路加载为画布对象，并通过 `ANNOTATIONS_SYNC` 下发；公共标签面板读取其中的 `labelId`、`labelName` 和后端契约字段 `labelAttributes` 生成对象及属性值，并兼容迁移期旧载荷中的 `attributes`。标签属性配置在适配层转换为动态表单 schema，模板和消息契约保持不变。标签配置失败时清空本轮数据并展示请求错误，不回退静态数据。
+2D 标签面板使用 `scenarioIframeApi.getLabelConfig(taskId)` 加载真实标签配置，并使用 `queryAnnotations(taskId, itemId)` 恢复样本级全局标签属性。普通标注结果仍由宿主工作台已有的查询链路加载为画布对象，并通过 `ANNOTATIONS_SYNC` 下发；公共标签面板读取其中的 `labelId`、`labelName` 和后端契约字段 `labelAttributes` 生成对象及属性值，并兼容迁移期旧载荷中的 `attributes`。标签属性配置在适配层转换为动态表单 schema，模板和消息契约保持不变。任一初始化请求失败时清空本轮数据并展示请求错误，不回退静态数据。
 
-全局标签分组来自标签配置接口的 `globalLabels`，在公共面板底部固定展示；每个全局标签生成一个样本级条目，并使用其属性配置生成属性表单。画布对象的 `ANNOTATIONS_SYNC` 只替换普通标签对象，不得删除已加载的全局标签条目。当前宿主未下发样本级 `globalLabelAttributes`，面板不重复查询或伪造历史值；后续由宿主扩展同步协议后再回显真实样本级值。
+全局标签分组来自标签配置接口的 `globalLabels`，在公共面板底部固定展示；每个全局标签生成一个样本级条目，并使用查询结果的 `globalLabelAttributes` 按 `labelId` 回显属性及结果 ID。画布对象的 `ANNOTATIONS_SYNC` 只替换普通标签对象，不得删除已加载的全局标签条目。暂存与提交时标签面板收集当前全局条目的完整属性数组，SDK 将其与画布 `frames` 合并到同一次保存请求；首次保存省略结果 ID，已有结果保留 ID。
 
 `scenario-iframe` 与其他业务路由一样需要平台登录态：无论直接访问还是由宿主通过 SDK 以 iframe 内嵌，未登录或会话失效时都跳转平台登录页，不提供同源内嵌等免登录放行；面板业务接口仍按凭证鉴权。
 

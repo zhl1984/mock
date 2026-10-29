@@ -180,6 +180,80 @@ afterEach(() => {
 });
 
 describe("road 面板会话与事件隔离", () => {
+  it("全局标签直接打开属性，浏览权限和过期消息隔离均生效", async () => {
+    shared.route.query.panel = "labels";
+    shared.route.query.mode = "readonly";
+    const registration = registrations();
+    const intent = vi.fn();
+    mountHarness({
+      render: () => h(Pc, { ...registration.props, onRoadIntent: intent }),
+    });
+    const value = {
+      ...snapshot(),
+      globalLabels: [{ id: 8, label: "天气", color: "#1677ff" }],
+      globalLabelId: 8,
+    };
+    registration.send(value);
+    await nextTick();
+    const root = app!._container as HTMLElement;
+    const group = Array.from(root.querySelectorAll("section")).find(
+      (element) => element.getAttribute("aria-label") === "全局标签",
+    );
+    expect(group).toBeDefined();
+    const toggle = group!.querySelector("button")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(group!.textContent).not.toContain("天气");
+    toggle.click();
+    await nextTick();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const buttons = group!.querySelectorAll("button");
+    // 全局标签仅有一层可点击条目，不出现显隐、删除或质检按钮。
+    expect(buttons).toHaveLength(2);
+    expect(buttons[1]!.textContent).toBe("天气");
+    expect(buttons[1]!.getAttribute("aria-pressed")).toBe("true");
+    buttons[1]!.click();
+    expect(intent).toHaveBeenCalledExactlyOnceWith({
+      context: value.context,
+      action: { type: "open-global-properties", labelId: 8 },
+    });
+    registration.send({ ...snapshot(2), globalLabels: [] });
+    await nextTick();
+    buttons[1]!.click();
+    expect(intent).toHaveBeenCalledTimes(1);
+  });
+
+  it("拒绝结构错误的全局标签快照及不存在的标签打开意图", () => {
+    const { panel, send, intent } = mountPanel();
+    send({ ...snapshot(), globalLabels: [{ id: 8, label: "天气" }] });
+    const invalid = {
+      ...snapshot(2),
+      globalLabels: [{ id: 8, label: "天气", color: 1 }],
+    };
+    send(invalid as unknown as RoadSnapshot);
+    expect(panel.state.value?.context.revision).toBe(1);
+    panel.dispatch(
+      { type: "open-global-properties", labelId: 99 },
+      snapshot().context,
+    );
+    expect(intent).not.toHaveBeenCalled();
+  });
+
+  it("保留宿主标签颜色并拒绝非字符串颜色的快照", () => {
+    const { panel, send } = mountPanel();
+    const initial = snapshot();
+    initial.labels = [{ ...initial.labels[0]!, color: "#f5222d" }];
+    send(initial);
+    expect(panel.state.value?.labels[0]?.color).toBe("#f5222d");
+    const invalid = snapshot(2);
+    Object.assign(invalid.labels[0]!, { color: 123 });
+    send(invalid);
+    expect(panel.state.value?.context.revision).toBe(1);
+    const empty = snapshot(3);
+    empty.labels = [{ ...empty.labels[0]!, color: null }];
+    send(empty);
+    expect(panel.state.value?.labels[0]?.color).toBeNull();
+  });
+
   it("统一多标注配置决定子层级，关闭时不拆分历史关系", () => {
     const { panel, send, intent } = mountPanel();
     const initial = snapshot();

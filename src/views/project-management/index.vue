@@ -626,7 +626,7 @@ watch(isCreating, (creating, wasCreating) => {
 }
 
 .project-list-keyword {
-  width: max(20vw, 200px);
+  width: min(240px, 100%);
 }
 
 .table-actions {

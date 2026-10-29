@@ -60,6 +60,7 @@ function isSnapshot(value: unknown): value is RoadSnapshot {
         label &&
         typeof label.id === "number" &&
         typeof label.label === "string" &&
+        (label.color == null || typeof label.color === "string") &&
         Array.isArray(label.schema),
     ) &&
     Array.isArray(data.objects) &&
@@ -74,6 +75,18 @@ function isSnapshot(value: unknown): value is RoadSnapshot {
         typeof object.form === "object",
     ) &&
     typeof data.readOnly === "boolean" &&
+    (data.globalLabels === undefined ||
+      (Array.isArray(data.globalLabels) &&
+        data.globalLabels.every(
+          (label) =>
+            label &&
+            Number.isSafeInteger(label.id) &&
+            label.id > 0 &&
+            typeof label.label === "string" &&
+            (label.color == null || typeof label.color === "string"),
+        ))) &&
+    (data.globalLabelId == null ||
+      (Number.isSafeInteger(data.globalLabelId) && data.globalLabelId > 0)) &&
     (data.allowMultipleAnnotationsPerObject === undefined ||
       typeof data.allowMultipleAnnotationsPerObject === "boolean") &&
     isPropertyPanel(data.propertyPanel) &&
@@ -177,6 +190,7 @@ export function useRoadPanel(
     if (busy.value || !state.value || !panel.isCurrentContext(context)) return;
     const browsing = [
       "close-properties",
+      "open-global-properties",
       "copy-track-id",
       "select-label",
       "select-object",
@@ -190,6 +204,12 @@ export function useRoadPanel(
       action.type === "open-quality-comment" &&
       state.value.propertyPanel?.canQualityComment === true;
     if (!browsing && !quality && readOnly.value) return;
+    // 只允许打开当前任务下的真实全局标签；查看不受对象编辑权限限制。
+    if (
+      action.type === "open-global-properties" &&
+      !state.value.globalLabels?.some((label) => label.id === action.labelId)
+    )
+      return;
     if (action.type === "open-quality-comment" && !quality) return;
     if (action.type === "update-result-filters" && resultFiltersDisabled.value)
       return;

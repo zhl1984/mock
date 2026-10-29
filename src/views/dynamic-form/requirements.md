@@ -13,6 +13,8 @@
 
 页面渲染 `DynamicFormPanel`，字段和值全部来自宿主发送的 `INIT` / `SET_CONTEXT` 消息。
 
+BOOLEAN 标题与“是 / 否”控件分行显示。JSON 字段暂时只读多行展示，保留原始值，不发送字段编辑消息；其它字段继续沿用原有编辑权限。
+
 ## 交互规则
 
 - iframe 启动后发送 `READY`。

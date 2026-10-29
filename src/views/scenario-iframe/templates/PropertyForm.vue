@@ -21,9 +21,6 @@
       <a-form-item
         v-for="attribute in attributes"
         :key="attribute.attributeId"
-        :class="{
-          'spf-item--boolean': attribute.config.valueType === 'BOOLEAN',
-        }"
         :label="attribute.attributeName"
         :required="attribute.config.required"
         :validate-status="getError(attribute.attributeId) ? 'error' : undefined"
@@ -75,6 +72,7 @@
         <a-textarea
           v-else
           :value="toText(getValue(attribute))"
+          :readonly="attribute.config.valueType === 'JSON'"
           :disabled="disabled || attribute.config.readOnly"
           :auto-size="{ minRows: 2, maxRows: 6 }"
           @update:value="(value: string) => handleChange(attribute, value)"
@@ -188,7 +186,13 @@ function toText(value: unknown): string {
 
 /** 校验字段并立即将单字段变化同步给 label-panel。 */
 function handleChange(attribute: PropertyFormAttribute, value: unknown) {
-  if (props.disabled || attribute.config.readOnly) return;
+  // JSON 仅用于查看，不能把格式化文本作为业务属性回写。
+  if (
+    props.disabled ||
+    attribute.config.readOnly ||
+    attribute.config.valueType === "JSON"
+  )
+    return;
   const key = String(attribute.attributeId);
   formValues[key] = value;
   errors[attribute.attributeId] = validate(attribute, value);
@@ -260,25 +264,6 @@ defineExpose({ validateValues });
 
 .scenario-property-form__control {
   width: 100%;
-}
-
-/* 覆盖垂直表单的布尔字段布局，其余属性继续使用原排版。 */
-.spf-item--boolean :deep(.ant-form-item-row) {
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: baseline;
-  column-gap: 12px;
-}
-
-.spf-item--boolean :deep(.ant-form-item-label) {
-  flex: 0 1 auto;
-  padding-bottom: 0;
-  overflow-wrap: anywhere;
-}
-
-.spf-item--boolean :deep(.ant-form-item-control) {
-  flex: 1 0 auto;
-  width: auto;
 }
 
 /* 旧渲染器的默认深色背景不适用于场景浅色主题，背景沿用宿主容器。 */
