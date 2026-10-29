@@ -684,14 +684,15 @@ defineExpose({ refresh: loadDetail });
   :deep(.ant-tabs-nav) {
     margin-bottom: 0;
   }
+  // 工具栏中标签页宽度余量充足（窄屏时整组换行铺满），antd 会因选中字重变化或
+  // 亚像素累计把末个标签误判为溢出而显示「...」扩展；这里隐藏扩展按钮，标签展示不受影响。
+  :deep(.ant-tabs-nav-operations) {
+    display: none;
+  }
   :deep(.ant-tabs-tab) {
     padding: 8px 0;
     color: var(--dm-text-2);
     font-size: 0.14rem;
-  }
-  // 选中项由主题主色着色，字重略提升以强化当前筛选。
-  :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-    font-weight: 500;
   }
 }
 .tdv-search {
