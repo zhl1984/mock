@@ -1,5 +1,9 @@
 # 场景标注 iframe 需求
 
+## PC 接口契约修订（2026-10-29）
+
+以[本次接口核对记录](../../../docs/requirements/scenario-iframe/pc-tool-api-contract-audit.md)为准：质检历史保留后端扁平分页；驳回类型为 `MUST_FIX/SUGGESTION`，任务设计器字段为 `designerId`。heartbeat、OHIF 不属于当前 PC 接入范围；非场景旧入口已确定后续删除。全局属性已按用户确认支持 `frames: []` 独立保存，并纳入公共会话的失败重试、回读和切样本保护。标签工具字段保留 `toolBindings` 数组待确认；其他工作台无帧查询另行核实。
+
 pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
 
 ## pc-tool 质检批次（2026-10-27，Mock 已实现）

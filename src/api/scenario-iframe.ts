@@ -38,8 +38,9 @@ export interface ScenarioIframeTask {
   id: number;
   /** 文档未穷举任务类型编码，保留后端原始值。 */
   taskType: string;
+  productionTaskType: string;
   projectCode: string;
-  designerCode: string;
+  designerId: number;
   annotatorId: number;
   taskName?: string;
   annotatorName?: string;
@@ -114,7 +115,7 @@ export interface ScenarioIframeResourcesResult {
 export interface ScenarioIframeResourcesQuery {
   frameIds: number[];
 }
-/** 不传 frameIds 时查询样本全部标注结果。 */
+/** PC 必须传 frameIds；可选签名暂供既有 2D/医疗调用，省略语义待后端确认。 */
 export interface ScenarioIframeAnnotationsQuery {
   frameIds?: number[];
 }
@@ -235,7 +236,7 @@ export type ScenarioIframeQualityReviewInput =
   | {
       reviewResult: "REJECTED";
       reason: string;
-      feedbackType: "REQUIRED_CHANGE" | "SUGGESTED_CHANGE";
+      feedbackType: "MUST_FIX" | "SUGGESTION";
     };
 /** 复用仓库已有 OHIF 接口契约，不将 studyId 猜测为新字段。 */
 export interface ScenarioIframeOhifStudy {
@@ -356,7 +357,7 @@ export async function queryScenarioIframeResourcesApi(
   return data;
 }
 
-/** 查询 taskId、itemId 下指定帧的人工和模型结果；省略 frameIds 查询全部。 */
+/** 查询 taskId、itemId 下指定帧的人工和模型结果；调用方按文档提供 frameIds。 */
 export async function queryScenarioIframeAnnotationsApi(
   taskId: ScenarioIframeId,
   itemId: ScenarioIframeId,
