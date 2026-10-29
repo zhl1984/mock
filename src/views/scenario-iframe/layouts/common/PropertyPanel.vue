@@ -311,12 +311,16 @@ function handleClose() {
 /** 校验通过后直接保存质检问题；失败保留草稿供用户重试。 */
 async function handleQualitySave() {
   validationRequested.value = true;
-  if (
-    qualitySaving.value ||
-    !qualityTarget.value ||
-    validateQualityForm(qualityForm.value)
-  )
+  if (qualitySaving.value) return;
+  if (!qualityTarget.value) {
+    antMessage.error(t("scenarioQuality.targetUnavailable"));
     return;
+  }
+  const errorKey = validateQualityForm(qualityForm.value);
+  if (errorKey) {
+    antMessage.error(t(errorKey, { max: QUALITY_COMMENT_MAX_LENGTH }));
+    return;
+  }
   const taskId = getRouteId(route.params.taskId);
   const itemId = toPositiveInteger(route.params.itemId);
   if (!taskId || itemId === undefined) {

@@ -39,12 +39,6 @@
             >{{ t("scenarioQuality.locateObject") }}</a-button
           >
         </div>
-        <a-alert
-          v-if="locateMessage"
-          :message="locateMessage"
-          :type="locateAlertType"
-          show-icon
-        />
         <CommonQualityPanel class="qch-detail" :record="selected" compact />
       </template>
       <template v-else>
@@ -74,14 +68,12 @@
         </div>
 
         <div class="qch-content">
-          <a-alert v-if="loadError" type="error" show-icon :message="loadError">
-            <template #action
-              ><a-button @click="loadHistory">{{
-                t("scenarioQuality.retry")
-              }}</a-button></template
-            >
-          </a-alert>
-          <a-spin v-else-if="loading" class="qch-loading" />
+          <a-spin v-if="loading" class="qch-loading" />
+          <div
+            v-else-if="loadError"
+            class="qch-load-failed"
+            aria-hidden="true"
+          />
           <ScenarioQcHistory
             v-else
             :items="displayItems"
@@ -133,6 +125,7 @@ import {
   FilterOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
 import {
@@ -196,10 +189,9 @@ const page = ref(1);
 const pageSize = 10;
 const total = ref(0);
 const loading = ref(false);
-const loadError = ref("");
+const loadError = ref(false);
 const selected = ref<QualitySessionRecord>();
 const locating = ref(false);
-const locateStatus = ref<QualityActionResult["status"] | "">("");
 let queryOperation = 0;
 let locateOperation = 0;
 /** 数据源存在即隔离旧 items 路径，初始化期间不展示其他会话数据。 */
@@ -249,17 +241,6 @@ const canLocate = computed(() =>
       selected.value.objectExists !== false,
   ),
 );
-const locateMessage = computed(() =>
-  locateStatus.value ? t(`scenarioQuality.locate.${locateStatus.value}`) : "",
-);
-const locateAlertType = computed(() =>
-  locateStatus.value === "success"
-    ? "success"
-    : locateStatus.value === "failed"
-      ? "error"
-      : "warning",
-);
-
 // 新会话、数据源或保存刷新信号到达时重新查询；卸载时由 Vue 注销监听。
 watch(
   [
@@ -281,7 +262,7 @@ async function loadHistory() {
   const current = ++queryOperation;
   const session = props.session;
   records.value = [];
-  loadError.value = "";
+  loadError.value = false;
   if (!session || !props.dataSource) {
     loading.value = false;
     total.value = 0;
@@ -294,11 +275,15 @@ async function loadHistory() {
     records.value = result.records;
     total.value = result.total;
   } catch (error) {
-    if (current === queryOperation)
-      loadError.value =
+    if (current === queryOperation) {
+      total.value = 0;
+      loadError.value = true;
+      message.error(
         error instanceof Error
           ? error.message
-          : t("scenarioIframeLayout.loadFailed");
+          : t("scenarioIframeLayout.loadFailed"),
+      );
+    }
   } finally {
     if (current === queryOperation) loading.value = false;
   }
@@ -324,8 +309,15 @@ function handlePageChange(value: number) {
 function handleBack() {
   selected.value = undefined;
   locating.value = false;
-  locateStatus.value = "";
   locateOperation += 1;
+}
+
+/** 将宿主定位结果转换为一次性消息，避免在详情区追加状态条。 */
+function notifyLocate(status: QualityActionResult["status"]) {
+  const content = t(`scenarioQuality.locate.${status}`);
+  if (status === "success") message.success(content);
+  else if (status === "failed") message.error(content);
+  else message.warning(content);
 }
 
 /** 公共层只管理定位请求状态，真正切帧/选择由宿主回调完成。 */
@@ -334,17 +326,16 @@ async function handleLocate() {
     return;
   const current = ++locateOperation;
   locating.value = true;
-  locateStatus.value = "";
   try {
     const result = await props.locate(selected.value);
     if (
       current === locateOperation &&
       result.sessionId === props.session?.sessionId
     )
-      locateStatus.value = result.status;
+      notifyLocate(result.status);
   } catch {
     // 通信失败必须显示失败状态，不把目标缺失与通信异常混为成功。
-    if (current === locateOperation) locateStatus.value = "failed";
+    if (current === locateOperation) notifyLocate("failed");
   } finally {
     if (current === locateOperation) locating.value = false;
   }
