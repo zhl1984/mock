@@ -2,6 +2,7 @@ import type { ScenarioLayoutCollection } from "../../type";
 import { TwoDLabelPanel } from "./LabelPanel";
 import { TwoDPropertyPanel } from "./PropertyPanel";
 import { TwoDQcHistory } from "./QcHistory";
+import SampleCommentDialog from "../common/SampleCommentDialog.vue";
 
 /** 独立 2D iframe 布局集合，不改变既有场景工作台注册。 */
 export const twoDLayouts: ScenarioLayoutCollection = {
@@ -75,6 +76,17 @@ export const twoDLayouts: ScenarioLayoutCollection = {
       "label-open": { type: "LABEL_PANEL_OPEN", target: "scenario" },
       "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+    },
+  },
+  "sample-comment": {
+    scenarioType: "2d",
+    layoutId: "sample-comment",
+    platformType: "modal",
+    component: SampleCommentDialog,
+    messageEvents: {
+      ready: { type: "MODAL_READY", target: "scenario" },
+      close: { type: "SAMPLE_COMMENT_CLOSE", target: "scenario" },
+      saved: { type: "SAMPLE_COMMENT_SAVED", target: "scenario" },
     },
   },
 };
