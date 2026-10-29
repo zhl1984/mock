@@ -102,12 +102,8 @@ export async function goToScenarioWorkbench(
   const url = new URL(workbenchUrl, window.location.origin);
   const taskId = String(params.taskId);
   const itemId = String(params.itemId);
-  /** 审核任务用 qualityTaskId，标注任务用 taskId，两者不同时出现。 */
-  if (params.taskType === "review") {
-    url.searchParams.set("qualityTaskId", taskId);
-  } else {
-    url.searchParams.set("taskId", taskId);
-  }
+  /** 标注与审核统一写入 taskId，由 taskType 区分任务类型。 */
+  url.searchParams.set("taskId", taskId);
   /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
   url.searchParams.set("taskType", params.taskType);
   const mode = resolveWorkbenchMode(params.taskType, params.status);

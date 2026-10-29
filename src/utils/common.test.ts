@@ -33,7 +33,6 @@ describe("goToScenarioWorkbench", () => {
     expect(getOhifUidMock).toHaveBeenCalledWith("5003");
     const openedUrl = String(openMock.mock.calls[0]?.[0]);
     expect(openedUrl).toContain("taskId=9001");
-    expect(openedUrl).not.toContain("qualityTaskId=");
     expect(openedUrl).not.toContain("mode=");
     expect(openedUrl).toContain(
       "StudyInstanceUIDs=1.2.840.113820.106.2616.120260611113313667",
@@ -79,8 +78,8 @@ describe("goToScenarioWorkbench", () => {
     });
     expect(getOhifUidMock).not.toHaveBeenCalled();
     const openedUrl = String(openMock.mock.calls[0]?.[0]);
-    expect(openedUrl).not.toContain("taskId=");
-    expect(openedUrl).toContain("qualityTaskId=9001");
+    expect(openedUrl).toContain("taskId=9001");
+    expect(openedUrl).not.toContain("qualityTaskId=");
     expect(openedUrl).toContain("clipId=5003");
     expect(openedUrl).toContain("taskType=review");
     expect(openedUrl).toContain("mode=qc");
@@ -99,7 +98,8 @@ describe("goToScenarioWorkbench", () => {
       status: "completed",
     });
     const openedUrl = String(openMock.mock.calls[0]?.[0]);
-    expect(openedUrl).toContain("qualityTaskId=9001");
+    expect(openedUrl).toContain("taskId=9001");
+    expect(openedUrl).not.toContain("qualityTaskId=");
     expect(openedUrl).toContain("mode=readonly");
     expect(openedUrl).not.toContain("mode=qc");
   });
@@ -126,8 +126,8 @@ describe("goToScenarioWorkbench", () => {
       status: "pending",
     });
     const openedUrl = String(openMock.mock.calls[0]?.[0]);
-    expect(openedUrl).toContain("qualityTaskId=9001");
-    expect(openedUrl).not.toContain("taskId=");
+    expect(openedUrl).toContain("taskId=9001");
+    expect(openedUrl).not.toContain("qualityTaskId=");
     expect(openedUrl).toContain("mode=readonly");
     expect(openedUrl).not.toContain("mode=qc");
   });
