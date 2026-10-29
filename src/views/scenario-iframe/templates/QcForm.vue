@@ -42,12 +42,6 @@
           }}</a-radio>
         </a-radio-group>
       </div>
-      <a-alert
-        v-if="errorMessage"
-        type="error"
-        show-icon
-        :message="errorMessage"
-      />
     </template>
     <template v-else>
       <header class="flex-between flex-wrap gap-8">
@@ -92,12 +86,6 @@
           >{{ trimmedLength }}/{{ maxLength }}</span
         >
       </div>
-      <a-alert
-        v-if="errorMessage"
-        type="error"
-        show-icon
-        :message="errorMessage"
-      />
     </template>
   </section>
 </template>

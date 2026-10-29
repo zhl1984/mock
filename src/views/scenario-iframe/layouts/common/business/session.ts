@@ -702,38 +702,63 @@ export function createScenarioBusinessSession(
           "source" in object
             ? objectFrontId(object)
             : (object.frontId ?? String(object.id ?? ""));
+        const objectId = typeof object.id === "number" ? object.id : null;
+        const objectName = typeof object.name === "string" ? object.name : null;
+        const trackId =
+          typeof object.trackId === "string" ? object.trackId : null;
         const label = snapshot.labelConfig?.labels.find(
           (entry) => entry.labelId === labelId,
         );
         if (!label) {
-          errors.push({ frameId, frontId, labelId, message: "对象标签不存在" });
+          errors.push({
+            frameId,
+            frontId,
+            objectId,
+            objectName,
+            trackId,
+            labelId,
+            message: "对象标签不存在",
+          });
           continue;
         }
         errors.push(
           ...validateAttributes(
             label.attributes,
             object.labelAttributes ?? null,
-          ).map((error) => ({ frameId, frontId, labelId, ...error })),
+          ).map((error) => ({
+            frameId,
+            frontId,
+            objectId,
+            objectName,
+            trackId,
+            labelId,
+            ...error,
+          })),
         );
       }
     }
     return { valid: errors.length === 0, errors };
   }
 
-  /** 提交前统一执行公共校验；保存失败或版本变化不得推进样本状态。 */
+  /** 属性检验仅供提示；提交只检查会话完整性、保存结果和版本一致性。 */
   async function submit() {
+    ensureAlive();
     requireContract(api.submitSample, "当前 API 未提供提交能力");
-    const epoch = itemEpoch;
-    const validatedRevision = revision;
-    const validation = await validate();
     requireContract(
-      validation.valid,
-      validation.errors[0]?.message ?? "样本校验失败",
+      snapshot.taskId !== undefined &&
+        snapshot.itemId !== undefined &&
+        snapshot.frames,
+      "当前样本尚未加载",
     );
+    const epoch = itemEpoch;
+    const submittedRevision = revision;
+    const ids = snapshot.frames.list.map((frame) => frame.frameId);
+    if (ids.length) await queryFrames(snapshot.taskId, snapshot.itemId, ids);
+    requireContract(epoch === itemEpoch, "提交上下文已过期");
     const result = await save();
     requireContract(
       epoch === itemEpoch &&
-        revision === validatedRevision &&
+        revision === submittedRevision &&
         !drafts.size &&
         !pendingIdentity.size,
       "仍有未保存编辑，不能提交",

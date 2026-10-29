@@ -23,7 +23,6 @@
           :view-only="viewOnly || saving"
           :validation-requested="validationRequested"
         />
-        <a-alert v-if="saveError" type="error" show-icon :message="saveError" />
       </div>
       <!-- 业务布局决定操作区结构；校验、防重和保存仍由公共 Panel 执行。 -->
       <slot
@@ -62,6 +61,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { CloseOutlined } from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
 
 import { QUALITY_COMMENT_MAX_LENGTH } from "@/quality-comment/validation";
 
@@ -129,7 +129,6 @@ const form = ref<QualityFormData>({ content: "", severity: "MUST_FIX" });
 const validationRequested = ref(false);
 const saving = ref(false);
 const savedSuccessfully = ref(false);
-const saveError = ref("");
 let operation = 0;
 /** 缺少当前目标或权限撤销时禁止保存，草稿仍留在原会话。 */
 const canSave = computed(() =>
@@ -164,7 +163,6 @@ watch(
     validationRequested.value = false;
     saving.value = false;
     savedSuccessfully.value = false;
-    saveError.value = "";
   },
   { immediate: true },
 );
@@ -212,10 +210,12 @@ async function handleSave() {
   if (!canSave.value || !props.dataSource || !frozenSession.value) return;
   validationRequested.value = true;
   const errorKey = validateQualityForm(form.value);
-  if (errorKey) return;
+  if (errorKey) {
+    message.error(t(errorKey, { max: QUALITY_COMMENT_MAX_LENGTH }));
+    return;
+  }
   const current = ++operation;
   saving.value = true;
-  saveError.value = "";
   try {
     // 目标身份固定在打开时，权限却必须读取当前值，支持同会话撤销后恢复权限。
     const result = await props.dataSource.save(
@@ -233,10 +233,11 @@ async function handleSave() {
     }
   } catch (error) {
     if (current === operation)
-      saveError.value =
+      message.error(
         error instanceof Error
           ? error.message
-          : t("scenarioQuality.saveFailed");
+          : t("scenarioQuality.saveFailed"),
+      );
   } finally {
     if (current === operation) saving.value = false;
   }
