@@ -83,6 +83,11 @@ const props = withDefaults(
     deleteEnabled?: boolean;
     /** 多开模式允许各标签独立展开，首次只展开当前标签。 */
     multiple?: boolean;
+    /**
+     * 每次递增都展开当前 active 分组。
+     * 用户可以折叠当前标签，此时 active 不变，需要单独的展开信号。
+     */
+    expandToken?: number;
     /** 保留只读调用契约；当前模板仅提供查看、选择与临时显隐。 */
     disabled?: boolean;
   }>(),
@@ -92,6 +97,7 @@ const props = withDefaults(
     objectActions: false,
     deleteEnabled: false,
     multiple: false,
+    expandToken: undefined,
     disabled: false,
   },
 );
@@ -182,6 +188,14 @@ function handleObjectsDelete(item: ScenarioLabelFormItem) {
 
 // 父级切换标签时同步展开项；多开模式首次渲染只展开当前分组。
 watch(() => props.active, syncActiveKey, { immediate: true });
+// 画布选中或新建时，即使当前标签没有变化，也重新展开被折叠的分组。
+watch(
+  () => props.expandToken,
+  (token) => {
+    if (token == null) return;
+    syncActiveKey(props.active);
+  },
+);
 watch(
   () => props.items,
   () => syncMultipleItems(),

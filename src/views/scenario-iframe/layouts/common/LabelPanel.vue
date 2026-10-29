@@ -51,6 +51,7 @@
           :key="controlledView?.key"
           :items="regularLabels"
           :active="labelId"
+          :expand-token="labelExpandToken"
           object-actions
           :multiple="!controlledView"
           :delete-enabled="!!controlledView"
@@ -229,6 +230,9 @@ const legacy = props.controlledView
 // 两种协议共享下方模板编排，旧默认分组、固定对象和操作保持原样。
 const labelId = computed(
   () => props.controlledView?.labelId ?? legacy?.labelId.value ?? null,
+);
+const labelExpandToken = computed(
+  () => legacy?.labelExpandToken.value ?? 0,
 );
 const objectId = computed(
   () => props.controlledView?.objectId ?? legacy?.objectId.value ?? null,

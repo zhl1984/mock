@@ -87,6 +87,11 @@ export function useLabelPanelState(
 ) {
   /** 默认展开首个普通标签，其余分组由用户在列表内自行展开。 */
   const labelId = ref<number | null>(null);
+  /**
+   * 画布选中或新建时递增，强制展开对应标签分组。
+   * 分组可以在 labelId 不变时被用户折叠，只改 labelId 不会再次打开。
+   */
+  const labelExpandToken = ref(0);
   const objectId = ref<string | number | null>(null);
   const annotationId = ref<string | number | null>(null);
   const annotationNames = ref<Record<string, string>>({});
@@ -466,12 +471,17 @@ export function useLabelPanelState(
       }
     } else {
       labelId.value = current.labelKey;
+      // 同一标签已是当前分组时，仍要打开用户刚刚折叠的面板。
+      labelExpandToken.value += 1;
     }
     objectId.value = current.id;
-    annotationId.value = nextAnnotationId;
+    const matchedAnnotationId = current.annotations.find(
+      (itemAnnotationId) =>
+        String(itemAnnotationId) === String(nextAnnotationId),
+    );
+    annotationId.value = matchedAnnotationId ?? nextAnnotationId;
     sendPropertySnapshot();
-    // 宿主收到平台激活回执后展开属性浮层；已选标注不会再次回传。
-    emit("annotation-activate", { annotationId: nextAnnotationId });
+    // 激活来自画布，不再回传 annotation-activate，避免宿主重复跳转并改写续写对象。
   }
 
   /** 属性面板编辑回传按对象 ID 合并，不盲写当前选中对象。 */
@@ -517,6 +527,7 @@ export function useLabelPanelState(
 
   return {
     labelId,
+    labelExpandToken,
     objectId,
     annotationId,
     annotationNames,
