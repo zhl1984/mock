@@ -1,6 +1,11 @@
 <template>
   <section class="qc-history-layout" :class="{ 'qch-compact': compact }">
-    <main class="qch-panel">
+    <ScenarioPanelLoading
+      v-if="props.loading"
+      class="qch-panel-loading"
+      loading
+    />
+    <main v-show="!props.loading" class="qch-panel">
       <header v-if="!compact" class="qch-header">
         <h1 class="qch-title font-md font-bold">
           {{ $t(props.titleKey) }}
@@ -61,14 +66,14 @@
           </a-button>
           <a-button
             v-if="controlled"
-            :loading="loading"
+            :loading="queryLoading"
             @click="handleRefresh"
             >{{ t("scenarioQuality.refreshHistory") }}</a-button
           >
         </div>
 
         <div class="qch-content">
-          <a-spin v-if="loading" class="qch-loading" />
+          <a-spin v-if="queryLoading" class="qch-loading" />
           <div
             v-else-if="loadError"
             class="qch-load-failed"
@@ -93,7 +98,7 @@
       </template>
     </main>
 
-    <aside v-if="!compact" class="qch-rail">
+    <aside v-if="!compact" v-show="!props.loading" class="qch-rail">
       <a-button
         type="text"
         class="qch-rail-button"
@@ -142,6 +147,7 @@ import type {
 } from "./qualitySession";
 import ScenarioRailIcon from "./ScenarioRailIcon.vue";
 import CommonQualityPanel from "./QualityPanel.vue";
+import ScenarioPanelLoading from "./ScenarioPanelLoading.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -157,6 +163,8 @@ const props = withDefaults(
     dataSource?: QualityDataSource;
     refreshKey?: number;
     compact?: boolean;
+    /** 外部适配层的首次业务加载状态，布局和文案由公共面板统一处理。 */
+    loading?: boolean;
     locate?: (record: QualitySessionRecord) => Promise<QualityActionResult>;
   }>(),
   {
@@ -167,6 +175,7 @@ const props = withDefaults(
     session: undefined,
     dataSource: undefined,
     refreshKey: 0,
+    loading: false,
     locate: undefined,
   },
 );
@@ -188,7 +197,7 @@ const records = ref<QualitySessionRecord[]>([]);
 const page = ref(1);
 const pageSize = 10;
 const total = ref(0);
-const loading = ref(false);
+const queryLoading = ref(false);
 const loadError = ref(false);
 const selected = ref<QualitySessionRecord>();
 const locating = ref(false);
@@ -264,11 +273,11 @@ async function loadHistory() {
   records.value = [];
   loadError.value = false;
   if (!session || !props.dataSource) {
-    loading.value = false;
+    queryLoading.value = false;
     total.value = 0;
     return;
   }
-  loading.value = true;
+  queryLoading.value = true;
   try {
     const result = await props.dataSource.list(session, page.value, pageSize);
     if (current !== queryOperation) return;
@@ -285,7 +294,7 @@ async function loadHistory() {
       );
     }
   } finally {
-    if (current === queryOperation) loading.value = false;
+    if (current === queryOperation) queryLoading.value = false;
   }
 }
 
@@ -395,6 +404,10 @@ function handleSampleComment() {
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
+}
+
+.qch-panel-loading {
+  grid-column: 1 / -1;
 }
 
 .qch-panel {
