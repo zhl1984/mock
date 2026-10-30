@@ -12,6 +12,12 @@ export interface IAttrItem extends IAttr {
     value: any;
 }
 
+export interface ObjectCustomProperties {
+    customProperty1: string;
+    customProperty2: string;
+    customProperty3: string[];
+}
+
 export type MsgType =
     | 'type'
     | 'class'
@@ -45,6 +51,7 @@ export interface IState {
     objectId: string;
     trackId: string;
     trackName: string;
+    customProperties: ObjectCustomProperties;
     sourceLabel: string;
     annotator: string;
     createdAt: string;

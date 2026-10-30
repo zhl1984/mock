@@ -8,7 +8,7 @@ export function isMockStorageKey(key: string): boolean {
       "label-template-mocks:sequence",
       "upload-task-mock",
     ].includes(key) ||
-    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|embodied-annotation|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
+    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|point-cloud-qc|embodied-annotation|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
       key,
     )
   );

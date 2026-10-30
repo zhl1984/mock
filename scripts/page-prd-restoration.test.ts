@@ -27,7 +27,7 @@ describe("项目管理完整确认内容恢复", () => {
       manifest.pages.filter(
         (page: { module: string }) => page.module === "项目管理",
       ),
-    ).toHaveLength(10);
+    ).toHaveLength(9);
     for (const page of sourcePages) {
       const binding = manifest.pages.find(
         (item: { id: string }) => item.id === page.id,

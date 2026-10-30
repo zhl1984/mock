@@ -1,6 +1,7 @@
 import { ILocale } from './type';
 
 const zh: ILocale = {
+    close: '关闭',
     side_overhead: '俯视图',
     side_side: '侧视图',
     side_near: '后视图',

@@ -1,4 +1,5 @@
 const en = {
+    close: 'close',
     side_overhead: 'Overhead',
     side_side: 'Side',
     side_near: 'Rear',

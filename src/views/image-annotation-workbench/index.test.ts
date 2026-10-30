@@ -43,9 +43,9 @@ vi.mock("vue-router", () => ({
 }));
 vi.mock("./components/AnnotationCanvas.vue", () => ({
   default: {
-    props: ["loading"],
+    props: ["loading", "showLabels", "showMeasurement"],
     emits: ["create", "toolDrop"],
-    template: `<div><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
+    template: `<div :data-show-labels="showLabels" :data-show-measurement="showMeasurement"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
   },
 }));
 vi.mock("./components/AnnotationTimeline.vue", () => ({
@@ -105,6 +105,15 @@ beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
+  // JSDOM 不提供浏览器尺寸观察器；配置面板挂载时会注册画布尺寸监听。
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
   routerPush.mockReset();
   routerReplace.mockReset();
   vi.spyOn(message, "success");
@@ -137,17 +146,205 @@ function mountPage(): HTMLElement {
   return root;
 }
 
-/** 按可见名称操作，避免测试依赖模板层级和样式类。 */
+/** 按无障碍名称或可见名称操作，同时支持纯图标按钮和文字按钮。 */
 function click(page: HTMLElement, label: string): void {
   const button = Array.from(page.querySelectorAll("button")).find(
     // Ant Design 会在两个汉字按钮文字之间插入空格，按可见文案匹配。
-    (item) => item.textContent?.replace(/\s/g, "") === label.replace(/\s/g, ""),
+    (item) =>
+      (item.getAttribute("aria-label") ?? item.textContent)?.replace(
+        /\s/g,
+        "",
+      ) === label.replace(/\s/g, ""),
   );
   if (!button) throw new Error(`Missing button: ${label}`);
   button.click();
 }
 
 describe("图像标注保存操作", () => {
+  it.each(
+    ["image-annotation-workbench", "image-annotation-quality"].flatMap(
+      (mode) => [
+        {
+          mode,
+          key: "m",
+          attribute: "data-show-labels",
+          initial: "true",
+          changed: "false",
+          action: "展示/隐藏标签",
+        },
+        {
+          mode,
+          key: "y",
+          attribute: "data-show-measurement",
+          initial: "false",
+          changed: "true",
+          action: "展示/隐藏测量工具",
+        },
+      ],
+    ),
+  )(
+    "$mode 中 $key 只切换视图，输入与弹窗保留原键盘行为",
+    async ({ mode, key, attribute, initial, changed, action }) => {
+      testRoute.name = mode;
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      const visible = () =>
+        page.querySelector(`[${attribute}]`)?.getAttribute(attribute);
+      const save = vi.spyOn(annotationMock, "saveImageAnnotationMock");
+      expect(visible()).toBe(initial);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      await nextTick();
+      expect(visible()).toBe(changed);
+      for (const options of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { shiftKey: true },
+        { altKey: true },
+        { repeat: true },
+        { isComposing: true },
+      ]) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key, ...options }),
+        );
+      }
+      const input = document.createElement("input");
+      page.append(input);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await nextTick();
+      expect(visible()).toBe(changed);
+      click(page, "帮助");
+      await nextTick();
+      expect(page.querySelector(".ahp-content")?.textContent).toContain(action);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      await nextTick();
+      expect(visible()).toBe(changed);
+      page
+        .querySelector<HTMLButtonElement>(
+          ".annotation-help-panel .ant-modal-close",
+        )!
+        .click();
+      await nextTick();
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: key.toUpperCase() }),
+      );
+      await nextTick();
+      expect(visible()).toBe(initial);
+      expect(save).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["image-annotation-workbench", "image-annotation-quality"])(
+    "%s 可输入样本序号跳转，规范无效输入且重复确认不重复读取",
+    async (mode) => {
+      testRoute.name = mode;
+      const page = mountPage();
+      const waitIdle = async () => {
+        await nextTick();
+        await vi.waitFor(() =>
+          expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+            "false",
+          ),
+        );
+      };
+      await waitIdle();
+      const input = page.querySelector<HTMLInputElement>(
+        '[aria-label="当前样本序号"]',
+      )!;
+      const read = vi.spyOn(annotationMock, "readImageAnnotationMock");
+      // 使用真实输入及键盘事件验证序号规范和任意跳转，不依赖内部方法。
+      const enter = async (value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await nextTick();
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            keyCode: 13,
+            bubbles: true,
+          }),
+        );
+        await waitIdle();
+      };
+      expect(input.value).toBe("1");
+      await enter("5");
+      expect(input.value).toBe("5");
+      expect(read).toHaveBeenLastCalledWith("sample-5");
+      input.dispatchEvent(new FocusEvent("blur"));
+      await waitIdle();
+      expect(read).toHaveBeenCalledTimes(1);
+      await enter("99");
+      expect(input.value).toBe("20");
+      expect(
+        page.querySelector<HTMLButtonElement>('[aria-label="下一样本"]')!
+          .disabled,
+      ).toBe(true);
+      await enter("-3");
+      expect(input.value).toBe("1");
+      expect(
+        page.querySelector<HTMLButtonElement>('[aria-label="上一样本"]')!
+          .disabled,
+      ).toBe(true);
+      await enter("4.9");
+      expect(input.value).toBe("4");
+      const calls = read.mock.calls.length;
+      for (const value of ["", "abc", "Infinity", "4"]) {
+        await enter(value);
+        expect(input.value).toBe("4");
+      }
+      expect(read).toHaveBeenCalledTimes(calls);
+      input.value = "6";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+      input.dispatchEvent(new FocusEvent("blur"));
+      await waitIdle();
+      expect(input.value).toBe("6");
+      expect(read).toHaveBeenLastCalledWith("sample-6");
+      click(page, "下一样本");
+      await waitIdle();
+      expect(input.value).toBe("7");
+      click(page, "上一样本");
+      await waitIdle();
+      expect(input.value).toBe("6");
+    },
+  );
+
+  it("读取样本期间禁用序号和前后导航，重复确认不发起并行切换", async () => {
+    const page = mountPage();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const snapshot = await readImageAnnotationMock("sample-2");
+    let resolveRead!: (value: typeof snapshot) => void;
+    const read = vi
+      .spyOn(annotationMock, "readImageAnnotationMock")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveRead = resolve)),
+      );
+    click(page, "下一样本");
+    await nextTick();
+    const input = page.querySelector<HTMLInputElement>(
+      '[aria-label="当前样本序号"]',
+    )!;
+    expect(input.disabled).toBe(true);
+    for (const label of ["上一样本", "下一样本"])
+      expect(
+        page.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+          .disabled,
+      ).toBe(true);
+    input.dispatchEvent(new FocusEvent("blur"));
+    expect(read).toHaveBeenCalledTimes(1);
+    resolveRead(snapshot);
+    await vi.waitFor(() => expect(input.disabled).toBe(false));
+    expect(input.value).toBe("2");
+  });
+
   it.each(["image-annotation-workbench", "image-annotation-quality"])(
     "%s 中可整类显隐，混合状态先全部隐藏，单对象可独立切换",
     async (mode) => {
@@ -199,7 +396,7 @@ describe("图像标注保存操作", () => {
     },
   );
 
-  it.each(["button", "q", "drop"])(
+  it.each(["button", "1", "drop"])(
     "通过 %s 切到移动工具清空选择，数据和撤回历史不变",
     async (entry) => {
       const snapshot = await readImageAnnotationMock("sample-1");
@@ -224,8 +421,8 @@ describe("图像标注保存操作", () => {
         page
           .querySelector<HTMLButtonElement>('[aria-label="移动工具"]')!
           .click();
-      else if (entry === "q")
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+      else if (entry === "1")
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
       else click(page, "拖入移动工具");
       await nextTick();
       expect(
@@ -280,9 +477,14 @@ describe("图像标注保存操作", () => {
           .querySelector('[aria-label="移动工具"]')
           ?.classList.contains("iaw-tool--active"),
       ).toBe(true);
-      expect(
-        page.querySelector<HTMLButtonElement>('[title="撤回"]')?.disabled,
-      ).toBe(true);
+      const undoButton =
+        page.querySelector<HTMLButtonElement>('[title="撤回"]');
+      if (mode === "image-annotation-quality") {
+        // 审核模式已移除撤回按钮，取消焦点后仍不显示。
+        expect(undoButton).toBeNull();
+      } else {
+        expect(undoButton?.disabled).toBe(true);
+      }
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
       expect(await readImageAnnotationMock("sample-1")).toEqual(snapshot);
     },
@@ -753,9 +955,9 @@ describe("图像标注保存操作", () => {
     await nextTick();
     expect(page.querySelector('[aria-label="矩形工具（AI辅助）"]')).toBeNull();
     const tools = [
-      ["q", "移动工具"],
-      ["1", "矩形工具"],
-      ["2", "多边形工具"],
+      ["1", "移动工具"],
+      ["2", "矩形工具"],
+      ["3", "多边形工具"],
     ];
     for (const [key, label] of tools) {
       document.dispatchEvent(
@@ -769,10 +971,10 @@ describe("图像标注保存操作", () => {
       ).toBe(true);
     }
     const disabledTools = [
-      ["3", "线段工具"],
-      ["4", "立体框工具"],
-      ["5", "骨骼点工具"],
-      ["6", "点工具"],
+      ["4", "线段工具"],
+      ["5", "立体框工具"],
+      ["6", "骨骼点工具"],
+      ["7", "点工具"],
     ];
     for (const [key, label] of disabledTools) {
       const button = page.querySelector<HTMLButtonElement>(
@@ -789,14 +991,22 @@ describe("图像标注保存操作", () => {
     const input = document.createElement("input");
     page.append(input);
     input.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "q", bubbles: true }),
+      new KeyboardEvent("keydown", { key: "1", bubbles: true }),
     );
     document.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "q", ctrlKey: true }),
+      new KeyboardEvent("keydown", { key: "1", ctrlKey: true }),
     );
     document.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "q", isComposing: true }),
+      new KeyboardEvent("keydown", { key: "1", isComposing: true }),
     );
+    await nextTick();
+    expect(
+      page
+        .querySelector('[aria-label="多边形工具"]')
+        ?.classList.contains("iaw-tool--active"),
+    ).toBe(true);
+    // 旧的 Q 键不再切换工具。
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
     await nextTick();
     expect(
       page
@@ -805,7 +1015,7 @@ describe("图像标注保存操作", () => {
     ).toBe(true);
     page.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
     await nextTick();
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
     await nextTick();
     expect(
       page
@@ -1080,9 +1290,10 @@ describe("图像标注保存操作", () => {
       expect(
         (await readImageAnnotationMock(`sample-${sampleNumber}`)).status,
       ).toBe("submitted");
-      expect(page.textContent).toContain(
-        `${Math.min(sampleNumber + 1, 20)} / 20`,
-      );
+      expect(
+        page.querySelector<HTMLInputElement>('[aria-label="当前样本序号"]')!
+          .value,
+      ).toBe(String(Math.min(sampleNumber + 1, 20)));
     }
     expect(
       (await readImageAnnotationMock("sample-1")).sequence?.tracks,
@@ -1093,7 +1304,10 @@ describe("图像标注保存操作", () => {
     // 最后一题重复提交也不能越界或返回第一题。
     click(page, "提交");
     await waitIdle();
-    expect(page.textContent).toContain("20 / 20");
+    expect(
+      page.querySelector<HTMLInputElement>('[aria-label="当前样本序号"]')!
+        .value,
+    ).toBe("20");
     expect(message.info).toHaveBeenCalledTimes(2);
   });
 
@@ -1105,11 +1319,20 @@ describe("图像标注保存操作", () => {
       ),
     );
     click(page, "绘制测试矩形");
+    // 等待新对象自动暂存结束，再模拟本次提交失败；暂存期间提交按钮不可点。
+    await vi.waitFor(() =>
+      expect(
+        page.querySelector<HTMLButtonElement>('[aria-label="提交"]')!.disabled,
+      ).toBe(false),
+    );
     const draft = await readImageAnnotationMock("sample-1");
     failMockFileWrites();
     click(page, "提交");
     await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
-    expect(page.textContent).toContain("1 / 20");
+    expect(
+      page.querySelector<HTMLInputElement>('[aria-label="当前样本序号"]')!
+        .value,
+    ).toBe("1");
     expect(await readImageAnnotationMock("sample-1")).toEqual(draft);
     expect(message.success).not.toHaveBeenCalled();
     expect(message.info).not.toHaveBeenCalled();

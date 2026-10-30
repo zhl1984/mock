@@ -227,6 +227,8 @@ export interface IConfig {
     showSingleImgView: boolean;
     showSideView: boolean;
     showOperationView: boolean;
+    /** Timeline visibility is a session setting and defaults to hidden. */
+    showTimeline: boolean;
     showLabel: boolean;
     // showCheckView: boolean;
     // showAnnotation: boolean;

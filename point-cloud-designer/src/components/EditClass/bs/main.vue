@@ -1,6 +1,6 @@
 <template>
-    <div class="main-class-edit" v-show="config.showClassView">
-        <EditClass :show-close="true" />
+    <div class="main-class-edit" ref="panel" :style="style" v-show="config.showClassView">
+        <EditClass :show-close="true" @drag-start="start" />
     </div>
 </template>
 
@@ -9,9 +9,13 @@
     import { useInjectEditor } from '../../../state';
     import { IControl } from '../type';
     import { useProvideControl } from '../useControl';
+    import { ref } from 'vue';
+    import { useDraggablePanel } from '../useDraggablePanel';
 
     let editor = useInjectEditor();
     let { config } = editor.state;
+    const panel = ref<HTMLElement>();
+    const { style, start } = useDraggablePanel(panel, () => config.showClassView);
 
     let control: IControl = {
         needUpdate() {
@@ -29,14 +33,18 @@
 
 <style lang="less">
     .main-class-edit {
+        box-sizing: border-box;
         position: absolute;
-        right: 18px;
-        bottom: 20px;
-        width: 400px;
-        background: #111827;
-        border: 1px solid #223653;
-        border-radius: 8px;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+        display: flex;
+        flex-direction: column;
+        right: 10px;
+        top: 10px;
+        width: 330px;
+        max-height: calc(100% - 20px);
+        background: var(--pc-property-background, #0b1220);
+        border: 1px solid var(--pc-property-border, #20314a);
+        border-radius: var(--pc-card-radius, 8px);
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
         padding: 0;
         text-align: left;
         z-index: 4;

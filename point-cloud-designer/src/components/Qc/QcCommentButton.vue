@@ -33,16 +33,21 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 30px;
-        padding: 0 12px;
-        border-radius: 7px;
-        font-size: 12px;
+        box-sizing: border-box;
+        height: 26px;
+        padding: 0 6px;
+        border-radius: 4px;
+        font-family: inherit;
+        font-size: 13px;
         font-weight: 600;
         cursor: pointer;
         user-select: none;
         white-space: nowrap;
         border: 1px solid transparent;
-        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        transition:
+            background 0.15s ease,
+            border-color 0.15s ease,
+            color 0.15s ease;
 
         &:disabled {
             opacity: 0.45;
@@ -50,12 +55,12 @@
         }
 
         &.is-primary {
-            background: #c45c26;
-            border-color: #e07a3d;
-            color: #fff7f0;
+            background: #1668dc;
+            border-color: #1668dc;
+            color: #fff;
 
             &:hover:not(:disabled) {
-                background: #d4682e;
+                background: #3c89e8;
             }
         }
 

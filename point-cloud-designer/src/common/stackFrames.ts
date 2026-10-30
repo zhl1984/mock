@@ -4,6 +4,8 @@ import Editor from './Editor';
 
 const STACK_GROUP_NAME = '__demo_stack_points__';
 const TRAJ_GROUP_NAME = '__demo_stack_traj__';
+// Invalidate pending neighbor loads when another frame or toggle refreshes the overlay.
+const stackRevisions = new WeakMap<Editor, number>();
 
 function clearNamedGroup(parent: THREE.Object3D, name: string, flag = 'demoStack') {
     const remove: THREE.Object3D[] = [];
@@ -72,38 +74,35 @@ function toPositionArray(position: any): number[] | null {
     return null;
 }
 
-function colorForTrack(trackId: string) {
-    let hash = 0;
-    for (let i = 0; i < trackId.length; i++) hash = (hash * 31 + trackId.charCodeAt(i)) >>> 0;
-    const hue = hash % 360;
-    return new THREE.Color(`hsl(${hue}, 72%, 58%)`);
-}
-
 /**
- * Primary stack visualization: label/track trajectories projected onto ground.
- * Ghost boxes show the same track pose on neighbor frames.
+ * Connect actual 3D box centers without projecting trajectories onto the ground.
+ * Neighbor wireframes retain label colors and vary only in opacity.
  */
 function applyTrackTrajectories(editor: Editor) {
     clearTrajectories(editor);
 
-    const groundZ = Number(editor.state.config.pointGround) || 0;
     const frames = editor.state.frames;
     const frameIndex = editor.state.frameIndex;
     const neighbor = Math.max(1, Number((editor.state.config as any).stackNeighbor) || 3);
 
-    type Sample = { index: number; pos: THREE.Vector3; box?: Box };
+    type Sample = { index: number; pos: THREE.Vector3; box: Box; color: THREE.Color };
     const byTrack: Record<string, Sample[]> = {};
 
     frames.forEach((frame, index) => {
         const objs = editor.dataManager.getFrameObject(frame.id) || [];
-        objs.forEach((obj: any) => {
+        objs.forEach((obj) => {
+            // Only 3D boxes have a spatial center and a neighbor wireframe.
+            if (!(obj instanceof Box)) return;
             const trackId = obj.userData?.trackId;
             if (!trackId || !obj.position) return;
             if (!byTrack[trackId]) byTrack[trackId] = [];
+            // Resolve the same label palette as the main box, without selection highlights.
+            const classConfig = editor.getClassType(obj.userData);
             byTrack[trackId].push({
                 index,
                 pos: obj.position.clone(),
-                box: obj instanceof Box ? obj : undefined,
+                box: obj,
+                color: classConfig ? new THREE.Color(classConfig.color) : obj.color.clone(),
             });
         });
     });
@@ -115,12 +114,13 @@ function applyTrackTrajectories(editor: Editor) {
     Object.keys(byTrack).forEach((trackId) => {
         const samples = byTrack[trackId].sort((a, b) => a.index - b.index);
         if (samples.length < 1) return;
-        const color = colorForTrack(trackId);
+        const color =
+            samples.find((sample) => sample.index === frameIndex)?.color || samples[0].color;
 
         if (samples.length >= 2) {
             const pts: number[] = [];
             samples.forEach((s) => {
-                pts.push(s.pos.x, s.pos.y, groundZ + 0.05);
+                pts.push(s.pos.x, s.pos.y, s.pos.z);
             });
             const geom = new THREE.BufferGeometry();
             geom.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -131,24 +131,26 @@ function applyTrackTrajectories(editor: Editor) {
                     transparent: true,
                     opacity: 0.95,
                     depthWrite: false,
+                    toneMapped: false,
                 }),
             );
             line.userData.demoStackTraj = true;
             group.add(line);
 
-            // Ground dots at each keyframe sample
+            // Box positions are their geometric centers; preserve all three coordinates.
             samples.forEach((s) => {
                 const dotGeom = new THREE.SphereGeometry(0.18, 8, 8);
                 const dot = new THREE.Mesh(
                     dotGeom,
                     new THREE.MeshBasicMaterial({
-                        color,
+                        color: s.color,
                         transparent: true,
                         opacity: s.index === frameIndex ? 1 : 0.55,
                         depthWrite: false,
+                        toneMapped: false,
                     }),
                 );
-                dot.position.set(s.pos.x, s.pos.y, groundZ + 0.05);
+                dot.position.copy(s.pos);
                 dot.userData.demoStackTraj = true;
                 group.add(dot);
             });
@@ -156,22 +158,25 @@ function applyTrackTrajectories(editor: Editor) {
 
         // Ghost wireframes for neighbor frames of this track
         samples.forEach((s) => {
-            if (!s.box) return;
             const dist = Math.abs(s.index - frameIndex);
             if (dist === 0 || dist > neighbor) return;
-            const kind = (s.box as any).geometryKind || 'cuboid';
-            const ghost = new Box(kind);
+            const ghost = new Box(s.box.geometryKind);
             ghost.position.copy(s.box.position);
             ghost.rotation.copy(s.box.rotation);
             ghost.scale.copy(s.box.scale);
             ghost.material = new THREE.LineBasicMaterial({
-                color,
+                color: s.color,
                 transparent: true,
                 opacity: Math.max(0.15, 0.45 - dist * 0.08),
                 depthWrite: false,
+                toneMapped: false,
             });
+            // Keep the box color consistent if another renderer uses its color property.
+            ghost.color.copy(s.color);
             ghost.userData.demoStackTraj = true;
             ghost.userData.isGhost = true;
+            ghost.userData.trackId = s.box.userData.trackId;
+            ghost.userData.frameIndex = s.index;
             group.add(ghost);
         });
     });
@@ -183,7 +188,7 @@ function applyTrackTrajectories(editor: Editor) {
 /**
  * Optional light point-cloud stacking (secondary to trajectories).
  */
-async function applyNeighborPointClouds(editor: Editor) {
+async function applyNeighborPointClouds(editor: Editor, revision: number) {
     clearStackPoints(editor);
 
     const neighbor = Math.max(1, Number((editor.state.config as any).stackNeighbor) || 3);
@@ -215,6 +220,8 @@ async function applyNeighborPointClouds(editor: Editor) {
             continue;
         }
 
+        // A stale asynchronous load must not restore points after a newer refresh or close.
+        if (stackRevisions.get(editor) !== revision) return added;
         const position = toPositionArray(resource.pointsData?.position);
         if (!position || !position.length) continue;
 
@@ -239,6 +246,8 @@ async function applyNeighborPointClouds(editor: Editor) {
  * Stack mode: show track trajectories (primary) + light neighbor point clouds.
  */
 export async function applyStackFrames(editor: Editor) {
+    const revision = (stackRevisions.get(editor) || 0) + 1;
+    stackRevisions.set(editor, revision);
     clearStackPoints(editor);
     clearTrajectories(editor);
 
@@ -249,7 +258,7 @@ export async function applyStackFrames(editor: Editor) {
     }
 
     const trajectories = applyTrackTrajectories(editor);
-    const pointStacks = await applyNeighborPointClouds(editor);
+    const pointStacks = await applyNeighborPointClouds(editor, revision);
     editor.pc.render();
     return { trajectories, pointStacks, added: pointStacks };
 }

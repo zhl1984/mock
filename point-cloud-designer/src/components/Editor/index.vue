@@ -1,5 +1,5 @@
 <template>
-    <div class="pc-editor">
+    <div class="pc-editor" :style="operationStyle">
         <div class="pc-editor-layout">
             <div class="business-container"><Header /></div>
             <div class="content-container-wrap">
@@ -9,7 +9,7 @@
                     </div>
                     <Main />
                     <div class="operation-container">
-                        <Operation />
+                        <Operation @panel-toggle="setPanelOpen" />
                     </div>
                 </div>
                 <Loading />
@@ -19,7 +19,7 @@
 </template>
 
 <script setup lang="ts">
-    import { reactive, onMounted } from 'vue';
+    import { computed, ref, onMounted } from 'vue';
 
     import { useProvideEditor } from '../../state';
 
@@ -34,6 +34,15 @@
     import ModalConfirm from '../Modal/sub/ModalConfirm.vue';
 
     let editor = useProvideEditor();
+    const panelOpen = ref(true);
+    const operationStyle = computed(() => ({
+        '--pc-operation-width': panelOpen.value ? '358px' : '48px',
+    }));
+
+    /** 关闭内容时保留页签，并让中央画布响应右侧宽度变化。 */
+    function setPanelOpen(open: boolean) {
+        panelOpen.value = open;
+    }
 
     onMounted(() => {
         editor.registerModal('ModelHelp', ModelHelp);
@@ -43,29 +52,45 @@
 
 <style lang="less">
     .pc-editor {
+        --pc-workspace-gap: 10px;
+        --pc-card-radius: 8px;
+        --pc-card-border: #20314a;
+        --pc-card-background: #0b1220;
         width: 100%;
         height: 100%;
         position: relative;
         background: #070b12;
 
         .pc-editor-layout {
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            gap: var(--pc-workspace-gap);
+            padding: var(--pc-workspace-gap);
+
             .business-container {
-                position: absolute;
-                top: 0px;
-                left: 0px;
-                right: 0px;
+                flex: 0 0 48px;
                 height: 48px;
-                background: #0b1220;
+                min-width: 0;
+                border: 1px solid var(--pc-card-border);
+                border-radius: var(--pc-card-radius);
+                background: var(--pc-card-background);
+
+                > .pc-flow {
+                    border-bottom: none;
+                    border-radius: inherit;
+                    background: transparent;
+                }
             }
 
             .content-container-wrap {
-                position: absolute;
-                top: 48px;
-                left: 0px;
-                right: 0px;
-                bottom: 0px;
-                padding: 0;
-                background: #070b12;
+                position: relative;
+                flex: 1;
+                min-height: 0;
+                min-width: 0;
             }
 
             .content-container {
@@ -83,15 +108,16 @@
                 bottom: 0px;
                 flex: 0 0 54px;
                 transform: none;
-                background: #0b1220;
-                border-right: 1px solid #1d2b42;
+                background: var(--pc-card-background);
+                border: 1px solid var(--pc-card-border);
+                border-radius: var(--pc-card-radius);
             }
 
             .main-container {
                 position: absolute;
                 top: 0px;
-                left: 54px;
-                right: 286px;
+                left: calc(54px + var(--pc-workspace-gap));
+                right: calc(var(--pc-operation-width) + var(--pc-workspace-gap));
                 bottom: 0px;
             }
 
@@ -99,11 +125,13 @@
                 position: absolute;
                 top: 0px;
                 right: 0px;
-                width: 286px;
+                width: var(--pc-operation-width);
                 bottom: 0px;
                 padding: 0;
-                background: #0b1220;
-                border-left: 1px solid #1d2b42;
+                overflow: hidden;
+                background: var(--pc-card-background);
+                border: 1px solid var(--pc-card-border);
+                border-radius: var(--pc-card-radius);
             }
         }
     }

@@ -59,7 +59,6 @@ export const imageAnnotationHelp = {
     move: "微调对象",
     undo: "撤回",
     redo: "恢复",
-    hollow: "空心显示",
     crop: "裁剪",
     horizontal: "水平对齐",
     vertical: "垂直对齐",
@@ -75,7 +74,8 @@ export const imageAnnotationHelp = {
     zoom: "缩放图像",
     drag: "拖动图像",
     cancel: "取消操作",
-    measure: "测量工具",
+    measure: "展示/隐藏测量工具",
+    toggleLabels: "展示/隐藏标签",
   },
   keys: {
     wheel: "鼠标滚轮",

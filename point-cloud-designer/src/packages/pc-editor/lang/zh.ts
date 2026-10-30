@@ -43,7 +43,7 @@ const zh: ILocale = {
     btnCancelText: '取消',
     successDelete: '删除成功',
     errorDelete: '删除失败, 请重试',
-    selectObject: '选择一个对象',
+    selectObject: '请选择一个对象',
     noPlayData: '无播放数据',
     autoLoad: '自动加载',
     speedDown: '{{n}} 倍速',

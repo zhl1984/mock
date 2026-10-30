@@ -12,6 +12,7 @@ const en = {
     reset: 'Reset',
     'height-range': 'Height Range',
     'roi-title': 'ROI',
+    'range-section': 'Annotation Range',
     'roi-forward': 'Front',
     'roi-backward': 'Back',
     'roi-left': 'Left',

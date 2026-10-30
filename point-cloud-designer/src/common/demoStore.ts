@@ -4,6 +4,9 @@ const STORAGE_PREFIX = 'car-demo-annotations-v1';
 const STACK_KEY = 'car-demo-stack-mode';
 const ROI_KEY = 'car-demo-roi-v1';
 
+/** Only point-cloud display preferences are reset; application login keys are unrelated. */
+export const DEMO_DISPLAY_STORAGE_KEYS = [STACK_KEY, ROI_KEY] as const;
+
 /** Default tiny first clip — keeps legacy localStorage key for smoke / existing drafts. */
 export const DEFAULT_TINY_CLIP_ID = 'demo-clip-001';
 
@@ -50,10 +53,7 @@ export function getActiveClipId(): string {
  * Per-clip annotation keys so drafts never mix across clips.
  * Tiny clip-001 keeps the legacy key `car-demo-annotations-v1` for backward compatibility.
  */
-export function annotationStorageKey(
-    dataset = activeDatasetKey,
-    clipId = activeClipId,
-): string {
+export function annotationStorageKey(dataset = activeDatasetKey, clipId = activeClipId): string {
     if (dataset === 'tiny' && (!clipId || clipId === DEFAULT_TINY_CLIP_ID)) {
         return STORAGE_PREFIX;
     }

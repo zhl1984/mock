@@ -1,35 +1,5 @@
 <template>
-    <div class="main-view-info">
-        <div v-show="state.visible">
-            <div class="item" style="border-bottom: 1px solid #626262"
-                ><span class="title">{{ $$('info-name') }}：</span>{{ state.name }}</div
-            >
-            <div class="item"
-                ><span class="title">{{ $$('info-l') }}：</span>{{ state.lMin }}~{{ state.lMax }} -
-                {{ formatNumber(state.size.x) }}</div
-            >
-            <div class="item"
-                ><span class="title">{{ $$('info-w') }}：</span>{{ state.wMin }}~{{ state.wMax }} -
-                {{ formatNumber(state.size.y) }}</div
-            >
-            <div class="item"
-                ><span class="title">{{ $$('info-h') }}：</span>{{ state.hMin }}~{{ state.hMax }} -
-                {{ formatNumber(state.size.z) }}</div
-            >
-            <div class="item"
-                ><span class="title">{{ $$('info-point') }}：</span>{{ state.pointN }}</div
-            >
-            <div class="item"
-                ><span class="title">{{ $$('info-position') }}：</span
-                >{{
-                    `${formatNumber(state.position.x)},${formatNumber(
-                        state.position.y,
-                    )},${formatNumber(state.position.z)}`
-                }}</div
-            >
-        </div>
-        <Setting />
-    </div>
+    <div class="main-view-info"></div>
 </template>
 
 <script setup lang="ts">
@@ -38,12 +8,10 @@
     import { useInjectEditor } from '../../state';
     import * as _ from 'lodash';
     import * as THREE from 'three';
-    import { formatNumber } from '../../utils';
     import { utils } from 'pc-editor';
     // import { CloseCircleOutlined } from '@ant-design/icons-vue';
     import { IUserData, StatusType, Event as EditorEvent } from 'pc-editor';
     import * as locale from './lang';
-    import Setting from './setting.vue';
 
     // ***************Props and Emits***************
 

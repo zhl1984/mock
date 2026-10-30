@@ -59,6 +59,8 @@ export default class SideRenderView extends Render {
     boxInvertMatrix: THREE.Matrix4 = new THREE.Matrix4();
     zoom: number = 1;
     cameraOffset: THREE.Vector3 = new THREE.Vector3();
+    private objectBounds: THREE.Box3 = new THREE.Box3();
+    private objectToCamera: THREE.Matrix4 = new THREE.Matrix4();
 
     constructor(container: HTMLDivElement, pointCloud: PointCloud, config = {} as any) {
         super(config.name || '');
@@ -168,40 +170,32 @@ export default class SideRenderView extends Render {
         return pos;
     }
 
+    /** 获取框体本身的局部边界，避免方向箭头移动编辑框中心或扩大点云裁剪范围。 */
+    private getObjectBounds(object: Box): THREE.Box3 {
+        if (object.geometryKind === 'cuboid') {
+            // 立体框使用单位尺寸；geometry 的包围盒还包含伸出前面的方向箭头。
+            this.objectBounds.min.set(-0.5, -0.5, -0.5);
+            this.objectBounds.max.set(0.5, 0.5, 0.5);
+        } else {
+            // 其他几何形状不带立体框方向箭头，沿用其几何边界。
+            if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+            this.objectBounds.copy(object.geometry.boundingBox as THREE.Box3);
+        }
+        return this.objectBounds;
+    }
+
+    /** 将框体八个顶点转换到相机空间，供相机适配和编辑矩形使用同一边界。 */
     updateProjectRect() {
         if (!this.object) return;
 
-        let { axis, object, camera } = this;
+        const { object, camera } = this;
 
         camera.updateMatrixWorld();
         object.updateMatrixWorld();
 
-        if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
-        let bbox = object.geometry.boundingBox as any as THREE.Box3;
-
-        let minProject = new THREE.Vector3().copy(bbox.min);
-        let maxProject = new THREE.Vector3().copy(bbox.max);
-
-        minProject.applyMatrix4(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
-        maxProject.applyMatrix4(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
-
-        let min = new THREE.Vector3();
-        let max = new THREE.Vector3();
-
-        let xMin = Math.min(minProject.x, maxProject.x);
-        let xMax = Math.max(minProject.x, maxProject.x);
-        let yMin = Math.min(minProject.y, maxProject.y);
-        let yMax = Math.max(minProject.y, maxProject.y);
-        let zMin = Math.min(minProject.z, maxProject.z);
-        let zMax = Math.max(minProject.z, maxProject.z);
-
-        min.set(xMin, yMin, zMin);
-        max.set(xMax, yMax, zMax);
-
-        this.projectRect.min.copy(min);
-        this.projectRect.max.copy(max);
-        //  = { min, max };
-        // return ;
+        // 一次组合变换后求边界，避免先取世界坐标轴包围盒造成旋转后的额外扩张。
+        this.objectToCamera.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
+        this.projectRect.copy(this.getObjectBounds(object)).applyMatrix4(this.objectToCamera);
     }
 
     fitObject(object?: Box) {
@@ -294,7 +288,8 @@ export default class SideRenderView extends Render {
             box.updateMatrixWorld();
             // if (!box.geometry.boundingBox) box.geometry.computeBoundingBox();
 
-            let bbox = box.geometry.boundingBox as THREE.Box3;
+            // 点云高亮与编辑框采用相同的实际框体范围。
+            let bbox = this.getObjectBounds(box);
             let material = groupPoint.material as PointsMaterial;
 
             let oldDepthTest = material.depthTest;

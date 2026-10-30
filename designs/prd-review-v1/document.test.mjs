@@ -28,6 +28,48 @@ test("原生Enter生成的div与br保存为文档换行，图表源码无损", (
   dom.window.close();
 });
 
+test("表格行首尾有空格或制表符时正常渲染，保存重读仍保留两列六行", () => {
+  const labels = [
+    "可参与项目",
+    "可领取任务",
+    "可领取标注样本",
+    "可领取审核样本",
+    "今日已标注样本",
+    "今日已审核样本",
+  ];
+  const markdown = [
+    "### 概览统计口径",
+    "",
+    " | 展示项 | 内容与统计口径 | \t",
+    "\t| --- | --- | \t",
+    ...labels.map((label) => ` | ${label} | 对应统计说明 | \t`),
+    "",
+    "表格后的正文。",
+  ].join("\n");
+  const dom = new JSDOM(`<article>${markdownToHtml(markdown)}</article>`);
+  try {
+    const root = dom.window.document.querySelector("article");
+    assert.equal(root.querySelectorAll("table").length, 1);
+    assert.deepEqual(
+      [...root.querySelectorAll("th")].map((cell) => cell.textContent),
+      ["展示项", "内容与统计口径"],
+    );
+    assert.deepEqual(
+      [...root.querySelectorAll("tbody tr")].map((row) =>
+        [...row.querySelectorAll("td")].map((cell) => cell.textContent),
+      ),
+      labels.map((label) => [label, "对应统计说明"]),
+    );
+    assert.equal(root.querySelector("p").textContent, "表格后的正文。");
+    const saved = htmlToMarkdown(root);
+    root.innerHTML = markdownToHtml(saved);
+    assert.equal(root.querySelectorAll("table tbody tr").length, 6);
+    assert.equal(root.querySelectorAll("td").length, 12);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("文档HTML和链接不可注入执行，未知代码块原样保留", () => {
   const html = markdownToHtml(
     "<script>alert(1)</script>\n\n[链接](javascript:alert)\n\n```other\na < b\n```",

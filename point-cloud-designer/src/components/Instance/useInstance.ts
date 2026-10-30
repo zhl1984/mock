@@ -62,14 +62,23 @@ export default function useInstance() {
     // @ts-ignore
     window.testState = state;
 
+    // 只展示存在对象的标签；对象名称和标签名均参与查询。
     const filteredList = computed(() => {
         const q = (state.labelFilter || '').trim().toLowerCase();
-        if (!q) return state.list;
-        return state.list.filter((item) => {
-            const name = (item.className || '').toLowerCase();
-            const code = (item.classType || '').toLowerCase();
-            const id = (item.classId || '').toLowerCase();
-            return name.includes(q) || code.includes(q) || id.includes(q);
+        return state.list.flatMap((item) => {
+            if (!item.data.length) return [];
+            if (!q) return [item];
+            const groupMatches = [item.className, item.classType, item.classId].some((value) =>
+                (value || '').toLowerCase().includes(q),
+            );
+            const data = groupMatches
+                ? item.data
+                : item.data.filter((track) =>
+                      [track.name, item.className + track.name].some((name) =>
+                          (name || '').toLowerCase().includes(q),
+                      ),
+                  );
+            return data.length ? [{ ...item, data }] : [];
         });
     });
 
@@ -99,9 +108,7 @@ export default function useInstance() {
 
     let scrollSelectToView = _.debounce(() => {
         if (!domRef.value) return;
-        let items = domRef.value.querySelectorAll(
-            '.operation-instance .ant-collapse-item.ant-collapse-item-active .ant-collapse-content .list > .instance-track-item.active',
-        );
+        let items = domRef.value.querySelectorAll('.pc-result-row--selected');
 
         if (items.length > 0) {
             let dom = items[0];
@@ -184,7 +191,8 @@ export default function useInstance() {
         let curFrame = editor.getCurrentFrame();
         const _data = Array.isArray(datas) ? datas[0] : datas;
         if (type === 'userData') {
-            if ('trackId' in _data || 'classType' in _data) {
+            // 名称编辑也要重建展示数据和搜索结果，不能只更新旧属性摘要。
+            if ('trackId' in _data || 'classType' in _data || 'trackName' in _data) {
                 updateListFlag = true;
             }
         }

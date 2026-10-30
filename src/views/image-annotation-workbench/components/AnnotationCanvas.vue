@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AnnotationToolPanel from "./AnnotationToolPanel.vue";
 import { useAnnotationTransform } from "../useAnnotationTransform";
 import { annotationCenter } from "../sequence";
 import {
@@ -20,6 +21,8 @@ const props = defineProps<{
   tool: ImageAnnotationTool | null;
   results: ImageAnnotationResult[];
   selectedResultId?: string;
+  showLabels?: boolean;
+  showMeasurement?: boolean;
   resultPanelOpen?: boolean;
   frame?: number;
   sceneOffset?: number;
@@ -33,6 +36,8 @@ const props = defineProps<{
   nextGhostResults?: ImageAnnotationResult[];
   motionPaths?: AnnotationMotionPath[];
   readonly?: boolean;
+  light?: boolean;
+  toolsElement?: HTMLElement;
 }>();
 const emit = defineEmits<{
   create: [result: Omit<ImageAnnotationResult, "id" | "order">];
@@ -52,6 +57,68 @@ const imageViewportStyle = computed(() => ({
     (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
 }));
 const imageViewport = ref<HTMLElement>();
+const canvasRoot = ref<HTMLElement>();
+const measurementPosition = ref<ImageAnnotationPoint>();
+const measurementVisible = computed(
+  () =>
+    props.showMeasurement &&
+    measurementPosition.value &&
+    !props.loading &&
+    !props.loadFailed,
+);
+const measurementStyle = computed(() => ({
+  "--ac-measurement-x": `${measurementPosition.value?.x ?? 0}px`,
+  "--ac-measurement-y": `${measurementPosition.value?.y ?? 0}px`,
+}));
+/** 辅助线采用画布屏幕坐标，不受底图缩放影响，也不拦截图形交互。 */
+function handleMeasurementPointerMove(event: PointerEvent): void {
+  const stage = event.currentTarget;
+  if (!(stage instanceof HTMLElement)) return;
+  if (props.loading || props.loadFailed || event.pointerType === "touch") {
+    clearMeasurementPosition();
+    return;
+  }
+  const rect = stage.getBoundingClientRect();
+  const x = event.clientX - rect.left - stage.clientLeft;
+  const y = event.clientY - rect.top - stage.clientTop;
+  measurementPosition.value =
+    x >= 0 && y >= 0 && x <= stage.clientWidth && y <= stage.clientHeight
+      ? { x, y }
+      : undefined;
+}
+/** 离开画布或加载新帧后丢弃旧鼠标位置，重新进入再显示。 */
+function clearMeasurementPosition(): void {
+  measurementPosition.value = undefined;
+}
+watch(
+  () => [props.loading, props.loadFailed, props.imageUrl, props.frame],
+  clearMeasurementPosition,
+);
+const toolPanelOpen = ref(false);
+const panelTool = computed(() =>
+  props.tool === "rectangle" || props.tool === "polygon" ? props.tool : null,
+);
+/** 重新点击已选绘制工具时仅打开配置，不取消当前工具。 */
+function openToolPanel(): void {
+  toolPanelOpen.value = Boolean(panelTool.value && !props.readonly);
+}
+/** 开始绘制、外部操作及 Esc 只收起临时配置，保留已选标签。 */
+function closeToolPanel(): void {
+  toolPanelOpen.value = false;
+}
+/** 浮层优先响应 Esc；收起后同一按键继续保留原画布草稿取消行为。 */
+function handlePanelEscape(event: KeyboardEvent): void {
+  if (!toolPanelOpen.value || event.key !== "Escape" || event.isComposing)
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeToolPanel();
+}
+onMounted(() => document.addEventListener("keydown", handlePanelEscape, true));
+onBeforeUnmount(() =>
+  document.removeEventListener("keydown", handlePanelEscape, true),
+);
+watch(() => [props.tool, props.readonly], openToolPanel, { immediate: true });
 const {
   results: transformedResults,
   selectedRectangle,
@@ -79,6 +146,8 @@ const activeLabelStyle = computed(() => ({
 const panOffset = ref({ x: 0, y: 0 });
 const zoom = ref(1);
 const panStart = ref<{
+  pointerId: number;
+  target: HTMLElement;
   clientX: number;
   clientY: number;
   offsetX: number;
@@ -136,7 +205,6 @@ const motionPathPoints = computed(() =>
 const motionMarkers = computed(() =>
   motionPathPoints.value.flatMap((path) => path.markers),
 );
-const zoomLabel = computed(() => `${Math.round(zoom.value * 100)}%`);
 const imageTransform = computed(
   () =>
     `translate(${panOffset.value.x}px, ${panOffset.value.y}px) scale(${zoom.value})`,
@@ -235,20 +303,9 @@ function bounds(
     height: Math.min(100 - y, Math.max(3, Math.max(...ys) - y)),
   };
 }
-/** 标签底边贴住多边形上沿最靠左的顶点，避开包围框角落与轮廓之间的空白。 */
-function polygonLabelStyle(result: ImageAnnotationResult) {
-  if (result.shape !== "polygon" || !result.points?.length) return undefined;
-  const anchor = result.points.reduce((first, point) =>
-    point.y < first.y || (point.y === first.y && point.x < first.x)
-      ? point
-      : first,
-  );
-  const box = bounds(result);
-  return {
-    left: `${box.width ? ((anchor.x - box.x) / box.width) * 100 : 0}%`,
-    top: "0px",
-    transform: "translateY(-100%)",
-  };
+/** 标签内容与对象属性共用名称回退规则，重命名后随结果实时更新。 */
+function resultLabel(result: ImageAnnotationResult): string {
+  return `${result.label}-${result.labelName ?? `${result.label}${result.order}`}`;
 }
 /** 创建非矩形图元，并补齐结果列表需要的基础位置字段。 */
 function createGeometry(
@@ -274,11 +331,6 @@ function handleLabelChange(value: string): void {
   activeLabel.value = value;
 }
 
-/** 通过顶部按钮调整缩放比例，并保持与滚轮相同的边界。 */
-function changeZoom(step: number): void {
-  if (transforming.value) return;
-  zoom.value = Math.min(3, Math.max(0.5, zoom.value + step));
-}
 /** 单击仅追加顶点，闭合由回车或空格明确确认。 */
 function polygon(point: ImageAnnotationPoint): void {
   polygonPoints.value = [...polygonPoints.value, point];
@@ -328,20 +380,69 @@ function cuboidOffset(
     ),
   };
 }
-/** 分派当前工具的单击、拖拽起点或立体框确认操作。 */
+/** 记录屏幕位移并捕获指针，让图片拖出画布后释放仍能结束。 */
+function startPan(event: PointerEvent): void {
+  const target = event.currentTarget as HTMLElement;
+  panStart.value = {
+    pointerId: event.pointerId,
+    target,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    offsetX: panOffset.value.x,
+    offsetY: panOffset.value.y,
+  };
+  isPanning.value = true;
+  target.setPointerCapture(event.pointerId);
+  event.preventDefault();
+}
+/** 先清理平移状态再释放捕获，避免丢失捕获事件重入。 */
+function finishPan(): void {
+  const previous = panStart.value;
+  panStart.value = undefined;
+  isPanning.value = false;
+  if (previous?.target.hasPointerCapture?.(previous.pointerId))
+    previous.target.releasePointerCapture(previous.pointerId);
+}
+/** 右键在捕获阶段优先平移，避免对象或控制点拦截为编辑。 */
+function handlePanPointerDown(event: PointerEvent): void {
+  if (event.button !== 2) return;
+  event.preventDefault();
+  event.stopPropagation();
+  // 已有拖拽或资源尚未就绪时不能开启另一种交互。
+  if (
+    event.isPrimary === false ||
+    props.loading ||
+    props.loadFailed ||
+    panStart.value ||
+    transforming.value ||
+    drawingStart.value
+  )
+    return;
+  closeToolPanel();
+  canvasRoot.value?.focus({ preventScroll: true });
+  startPan(event);
+}
+/** 丢失捕获只结束拖拽，不清除已经点击的多边形顶点。 */
+function handleLostPointerCapture(): void {
+  finishPan();
+  cancelTransform();
+}
+/** 取消右键平移保留多边形草稿，其他指针取消沿用完整重置。 */
+function handlePointerCancel(): void {
+  clearMeasurementPosition();
+  if (panStart.value) finishPan();
+  else resetFrameDraft();
+}
+onBeforeUnmount(finishPan);
+
+/** 分派左键的单击、平移起点或立体框确认操作；右键由捕获处理。 */
 function handlePointerDown(event: PointerEvent): void {
+  closeToolPanel();
   // 帧资源未准备好时禁止在前一帧场景或空场景上创建几何。
   if (props.loading || props.loadFailed) return;
-  if (event.button !== 0) return;
+  if (event.button !== 0 || panStart.value) return;
   if (!props.tool || props.tool === "move") {
-    panStart.value = {
-      clientX: event.clientX,
-      clientY: event.clientY,
-      offsetX: panOffset.value.x,
-      offsetY: panOffset.value.y,
-    };
-    isPanning.value = true;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    startPan(event);
     return;
   }
   if (props.readonly) return;
@@ -394,6 +495,8 @@ function handlePointerMove(event: PointerEvent): void {
   }
   const point = position(event);
   if (panStart.value) {
+    // 只接收启动平移的同一指针，避免其他触点改变底图位置。
+    if (event.pointerId !== panStart.value.pointerId) return;
     panOffset.value = {
       x: panStart.value.offsetX + event.clientX - panStart.value.clientX,
       y: panStart.value.offsetY + event.clientY - panStart.value.clientY,
@@ -408,14 +511,16 @@ function handlePointerMove(event: PointerEvent): void {
   }
   if (drawingStart.value) draft.value = rect(drawingStart.value, point);
 }
-/** 在线段、矩形或立体框工具释放时确认当前拖拽阶段。 */
+/** 平移释放只结束视图拖拽；绘图和对象编辑仍走各自提交入口。 */
 function handlePointerUp(event: PointerEvent): void {
+  if (panStart.value) {
+    if (event.pointerId === panStart.value.pointerId) finishPan();
+    return;
+  }
   if (transforming.value) {
     finishTransform(event);
     return;
   }
-  panStart.value = undefined;
-  isPanning.value = false;
   // 指针捕获期间可能在图像外释放，最后一次 move 缺失时也要约束最终坐标。
   if (drawingStart.value)
     draft.value = rect(drawingStart.value, position(event));
@@ -477,8 +582,7 @@ function resetFrameDraft(): void {
   cancelTransform();
   drawingStart.value = undefined;
   draft.value = undefined;
-  panStart.value = undefined;
-  isPanning.value = false;
+  finishPan();
   polygonPoints.value = [];
   skeletonPoints.value = [];
   cursorPoint.value = undefined;
@@ -555,79 +659,30 @@ function handleResultPointerDown(
   emit("select", result.id);
   startTransform(event, result);
 }
+// 公开画布边界及工具配置入口，绘图状态仍由画布自身管理。
+defineExpose({ element: canvasRoot, openToolPanel });
 </script>
 
 <template>
   <section
+    ref="canvasRoot"
     class="annotation-canvas"
     :class="{ 'annotation-canvas--panel-open': resultPanelOpen }"
     aria-label="2D 图像标注画布"
     tabindex="0"
     @keydown="handleKeyDown"
   >
-    <div class="ac-toolbar" aria-label="绘图区工具设置">
-      <div class="ac-toolbar-label">
-        <a-select
-          v-if="tool && tool !== 'move'"
-          class="ac-label-select"
-          :value="activeLabel"
-          aria-label="选择标注标签"
-          @change="handleLabelChange"
-        >
-          <template #optionLabel="{ value }">
-            <span class="ac-label-option">
-              <span
-                class="ac-label-dot"
-                :style="{
-                  backgroundColor: getImageAnnotationLabelColor(value),
-                }"
-                aria-hidden="true"
-              />
-              {{ value }}
-            </span>
-          </template>
-          <a-select-option
-            v-for="label in labelOptions"
-            :key="label"
-            :value="label"
-          >
-            <span class="ac-label-option">
-              <span
-                class="ac-label-dot"
-                :style="{
-                  backgroundColor: getImageAnnotationLabelColor(label),
-                }"
-                aria-hidden="true"
-              />
-              {{ label }}
-            </span>
-          </a-select-option>
-        </a-select>
-      </div>
-      <div
-        class="ac-zoom-controls"
-        :class="{ 'ac-zoom-controls--panel-open': resultPanelOpen }"
-        aria-label="画布缩放"
-      >
-        <button
-          type="button"
-          aria-label="缩小"
-          title="缩小"
-          @click="changeZoom(-0.1)"
-        >
-          −
-        </button>
-        <span>{{ zoomLabel }}</span>
-        <button
-          type="button"
-          aria-label="放大"
-          title="放大"
-          @click="changeZoom(0.1)"
-        >
-          +
-        </button>
-      </div>
-    </div>
+    <AnnotationToolPanel
+      v-if="toolPanelOpen && panelTool"
+      :key="panelTool"
+      :tool="panelTool"
+      :label="activeLabel"
+      :light="light"
+      :tools-element="toolsElement"
+      :canvas-element="canvasRoot"
+      @label-change="handleLabelChange"
+      @close="closeToolPanel"
+    />
     <div
       class="ac-stage"
       :aria-busy="loading"
@@ -637,10 +692,15 @@ function handleResultPointerDown(
         'ac-stage--panning': isPanning,
       }"
       @pointerdown="handlePointerDown"
+      @pointerdown.capture="handlePanPointerDown"
       @pointermove="handlePointerMove"
+      @pointermove.capture="handleMeasurementPointerMove"
+      @pointerenter="handleMeasurementPointerMove"
+      @pointerleave="clearMeasurementPosition"
       @pointerup="handlePointerUp"
-      @pointercancel="resetFrameDraft"
-      @lostpointercapture="cancelTransform"
+      @pointercancel="handlePointerCancel"
+      @lostpointercapture="handleLostPointerCapture"
+      @contextmenu.prevent
       @wheel.prevent="handleWheel"
       @dragover="handleToolDragOver"
       @drop="handleToolDrop"
@@ -840,12 +900,13 @@ function handleResultPointerDown(
         >
           <span
             v-if="
-              !result.shape ||
-              result.shape === 'rectangle' ||
-              result.shape === 'polygon'
+              showLabels !== false &&
+              (!result.shape ||
+                result.shape === 'rectangle' ||
+                result.shape === 'polygon')
             "
-            :style="polygonLabelStyle(result)"
-            >{{ result.label }}</span
+            class="ac-result-label"
+            >{{ resultLabel(result) }}</span
           >
         </button>
         <div
@@ -892,6 +953,15 @@ function handleResultPointerDown(
           }"
         />
       </div>
+      <div
+        v-if="measurementVisible"
+        class="ac-measurement"
+        :style="measurementStyle"
+        aria-hidden="true"
+      >
+        <div class="ac-measurement-horizontal" />
+        <div class="ac-measurement-vertical" />
+      </div>
       <div v-if="loading || loadFailed" class="ac-frame-state" role="status">
         <span>{{
           t(
@@ -910,9 +980,11 @@ function handleResultPointerDown(
 
 <style scoped lang="less">
 .annotation-canvas {
+  position: relative;
   display: flex;
   flex: 1;
-  min-width: 420px;
+  min-width: 0;
+  min-height: 0;
   flex-direction: column;
   gap: 10px;
   margin-right: 58px;
@@ -964,81 +1036,7 @@ function handleResultPointerDown(
   opacity: 1;
 }
 .annotation-canvas--panel-open {
-  margin-right: 368px;
-}
-.ac-toolbar {
-  position: relative;
-  display: flex;
-  height: 42px;
-  min-height: 42px;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 0 12px;
-  border: 1px solid #20314a;
-  border-radius: 8px;
-  background: #0d1829;
-  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
-}
-.ac-toolbar-label {
-  display: flex;
-  min-width: 220px;
-  align-items: center;
-}
-.ac-label-select {
-  width: 196px;
-}
-.ac-label-select :deep(.ant-select-selector) {
-  border-color: #344861 !important;
-  background: #121f32 !important;
-  color: #dbe8f5 !important;
-}
-.ac-label-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.ac-label-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  border-radius: 50%;
-}
-.ac-zoom-controls {
-  position: absolute;
-  right: 8px;
-  top: 7px;
-  z-index: 2;
-  display: flex;
-  height: 28px;
-  align-items: center;
-  gap: 7px;
-  color: #a9bad0;
-  font-size: 12px;
-}
-.ac-zoom-controls--panel-open {
-  right: 8px;
-}
-.ac-zoom-controls button {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 1px solid #344861;
-  border-radius: 3px;
-  background: #121f32;
-  color: #c8d8e9;
-  cursor: pointer;
-  font-size: 18px;
-  line-height: 1;
-}
-.ac-zoom-controls button:hover {
-  border-color: var(--dm-primary);
-  color: var(--dm-primary-hover);
-}
-.ac-zoom-controls span {
-  min-width: 42px;
-  text-align: center;
+  margin-right: calc(var(--iaw-result-panel-width, 358px) + 10px);
 }
 .ac-stage {
   container-type: size;
@@ -1046,14 +1044,37 @@ function handleResultPointerDown(
   flex: 1;
   overflow: hidden;
   touch-action: none;
-  border: 1px solid #20314a;
-  border-radius: 8px;
-  background: #0b1420;
+  border: 1px solid var(--iaw-card-border, #20314a);
+  border-radius: var(--iaw-card-radius, 8px);
+  background: var(--iaw-card-bg, #0b1220);
   box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
   cursor: crosshair;
 }
 .ac-stage--pan-ready {
   cursor: grab;
+}
+.ac-measurement {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+.ac-measurement-horizontal,
+.ac-measurement-vertical {
+  position: absolute;
+  background: #fff;
+}
+.ac-measurement-horizontal {
+  top: var(--ac-measurement-y);
+  left: 0;
+  width: 100%;
+  height: 1px;
+}
+.ac-measurement-vertical {
+  top: 0;
+  left: var(--ac-measurement-x);
+  width: 1px;
+  height: 100%;
 }
 .ac-stage--panning {
   cursor: grabbing;
@@ -1067,7 +1088,8 @@ function handleResultPointerDown(
   inset: auto;
   top: 50%;
   left: 50%;
-  width: min(80cqw, calc(84cqh * var(--ac-image-aspect-ratio)));
+  // 100% 以完整适配绘图区为基准，仅因图片比例保留单个方向的空白。
+  width: min(100cqw, calc(100cqh * var(--ac-image-aspect-ratio)));
   aspect-ratio: var(--ac-image-aspect-ratio);
   translate: -50% -50%;
 }
@@ -1317,17 +1339,18 @@ function handleResultPointerDown(
 }
 .ac-result span {
   position: absolute;
-  top: -25px;
-  left: -2px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   padding: 3px 7px;
   white-space: nowrap;
   background: var(--ac-label-color, #00a98b);
-  color: #e6fffb;
+  color: #fff;
   font-size: 12px;
   line-height: 16px;
 }
 .ac-result--selected {
-  box-shadow: 0 0 0 2px rgba(245, 191, 61, 0.45);
+  box-shadow: 0 0 0 1px var(--ac-label-color, #00d2aa);
 }
 .ac-result--selected.ac-result--rectangle {
   border-color: var(--ac-label-color, #00d2aa);
