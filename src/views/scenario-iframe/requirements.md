@@ -1,5 +1,11 @@
 # 场景标注 iframe 需求
 
+## 通信日志开关
+
+ScenarioDemo.html 使用 import.meta.env.DEV 判断开发模式，同步用于宿主 SDK 日志及所有由 buildPlatformUrl 创建的平台 iframe 的 log 参数。开发启动开启，生产构建关闭；平台仍只读取 route.query.log。页面内接入示例推荐宿主使用对应构建工具的开发环境判断，同时配置 SDK 开关和 iframe query。
+
+ScenarioMessageManager 初始化时从当前 route.query.log 读取日志开关，仅字符串 `true` 开启；缺省、false、其他字符串和重复参数数组均关闭。不再以 import.meta.env.DEV 自动开启，不监听运行期间的 query 变化；宿主通过 iframe 路由 query 显式传入。此开关只控制客户端日志，不改变消息处理和构建时 console 裁剪规则。
+
 pc-tool 专属接入需求见 [road 需求文档](./layouts/road/requirements.md)。
 
 ## pc-tool 质检批次（2026-10-27，Mock 已实现）
