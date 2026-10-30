@@ -18,4 +18,6 @@ export interface ProjectTypeSelectorOption {
   typeName: string;
   /** 类型描述，卡片说明文案。 */
   description: string;
+  /** 可用状态：DISABLED 的卡片置灰展示且不可点击、不可选中（API 层保证为两值之一）。 */
+  status: "ENABLED" | "DISABLED";
 }

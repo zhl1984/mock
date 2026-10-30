@@ -162,24 +162,26 @@ const categoryPanes = computed(() =>
         DESIGNER_ICON_KEYS[option.typeCode] !== undefined &&
         PROJECT_TYPE_ICON_CODES.has(DESIGNER_ICON_KEYS[option.typeCode]),
       selected: selectedIds.value.includes(option.id),
+      // 停用类型（status=DISABLED）：卡片置灰且不可选中，仅提示该类型存在。
+      unavailable: option.status === "DISABLED",
     })),
   })),
 );
 
 /** 点击卡片输出选中值：多选切换该卡片选中态并输出新集合，单选直接输出该卡片 id。 */
-function handleSelect(optionId: number): void {
-  // 禁用态不输出选中值（编辑模式仅回显，不允许改选）。
-  if (props.disabled) return;
+function handleSelect(option: { id: number; unavailable: boolean }): void {
+  // 组件禁用（编辑回显）或卡片为停用类型（status=DISABLED）时不输出选中值，保持原选中不变。
+  if (props.disabled || option.unavailable) return;
   if (!props.multiple) {
-    emit("update:modelValue", optionId);
+    emit("update:modelValue", option.id);
     return;
   }
   const current = selectedIds.value;
   emit(
     "update:modelValue",
-    current.includes(optionId)
-      ? current.filter((id) => id !== optionId)
-      : [...current, optionId],
+    current.includes(option.id)
+      ? current.filter((id) => id !== option.id)
+      : [...current, option.id],
   );
 }
 </script>
@@ -202,8 +204,9 @@ function handleSelect(optionId: number): void {
               :class="{
                 'pts-card--selected': option.selected,
                 'pts-card--disabled': disabled,
+                'pts-card--unavailable': option.unavailable,
               }"
-              @click="handleSelect(option.id)"
+              @click="handleSelect(option)"
             >
               <div class="pts-card-head">
                 <span class="pts-card-icon">
@@ -279,8 +282,10 @@ function handleSelect(optionId: number): void {
     box-shadow 0.18s ease;
 }
 
-/* 悬浮态：浅灰底提示可点击，与选中蓝底区分；选中卡片悬浮保持蓝底，禁用态不触发悬浮配色。 */
-.pts-card:not(.pts-card--disabled):not(.pts-card--selected):hover {
+/* 悬浮态：浅灰底提示可点击，与选中蓝底区分；组件禁用、停用与已选中卡片不触发悬浮配色。 */
+.pts-card:not(.pts-card--disabled):not(.pts-card--unavailable):not(
+    .pts-card--selected
+  ):hover {
   background: var(--dm-fill-3);
 }
 
@@ -300,6 +305,12 @@ function handleSelect(optionId: number): void {
 /* 禁用态（编辑模式回显）：指针不可用，选中卡片保持高亮、未选中卡片保持常态。 */
 .pts-card--disabled {
   cursor: not-allowed;
+}
+
+/* 停用类型卡片（status=DISABLED）：整体置灰、指针不可用；若正被编辑回显选中，蓝底一并变淡。 */
+.pts-card--unavailable {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .pts-card-head {

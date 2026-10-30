@@ -57,6 +57,11 @@ body {
   min-width: 320px;
 }
 
+/* 标签 iframe 仅 310px 宽；避免文档横向溢出后常驻滚动条继续挤占可用高度。 */
+html.scenario-embedded-page body {
+  min-width: 0;
+}
+
 /* 全屏弹窗 iframe 透出工作台内容，遮罩由弹窗组件单独绘制。
    深色主题的 color-scheme 会把透明文档画成黑底，必须改回 normal。 */
 html.scenario-modal-embedded-page,
