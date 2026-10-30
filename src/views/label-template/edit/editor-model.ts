@@ -2,6 +2,7 @@
 import { v4 as uuidv4 } from "uuid";
 import type {
   SaveLabelTemplateInput,
+  TemplateEnumOption,
   TemplateLabel,
   TemplateProperty,
   TemplatePropertyType,
@@ -33,8 +34,16 @@ export function createProperty(): TemplateProperty {
 }
 
 /**
+ * 构造一条空枚举选项；临时 ID 仅用于草稿页面关联，不提交后端。
+ */
+export function createEnumOption(): TemplateEnumOption {
+  return { id: uuidv4(), name: "", value: "", description: "" };
+}
+
+/**
  * 更换类型时只保留通用字段，防止数值范围或枚举项残留到其他类型。
  * 返回新对象以便父级整体更新；不原地修改子组件传入的数据。
+ * 切到枚举时默认提供一条空选项，便于用户直接填写；不填写可删除该行。
  */
 export function changePropertyType(
   property: TemplateProperty,
@@ -48,7 +57,10 @@ export function changePropertyType(
     type,
     defaultValue: null,
     ...(type === "number" ? { min: null, max: null, unit: "" } : {}),
-    ...(type === "enum" ? { options: [], multiple: false } : {}),
+    // 枚举默认给一条空选项行，避免切换后还要先点新增才能填写。
+    ...(type === "enum"
+      ? { options: [createEnumOption()], multiple: false }
+      : {}),
   };
 }
 
