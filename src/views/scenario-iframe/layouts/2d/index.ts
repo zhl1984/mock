@@ -47,8 +47,6 @@ export const twoDLayouts: ScenarioLayoutCollection = {
       },
       "quality-create": { type: "OPEN_QUALITY_CREATE", target: "scenario" },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
-      expand: { type: "LABEL_PANEL_EXPAND", target: "scenario" },
-      "quality-open": { type: "QUALITY_PANEL_OPEN", target: "scenario" },
     },
   },
   qc: {
@@ -57,7 +55,6 @@ export const twoDLayouts: ScenarioLayoutCollection = {
     platformType: "qc",
     component: TwoDQcHistory,
     messageEvents: {
-      "label-open": { type: "LABEL_PANEL_OPEN", target: "scenario" },
       "annotation-activate": {
         type: "ANNOTATION_ACTIVATE",
         target: "scenario",
@@ -73,7 +70,6 @@ export const twoDLayouts: ScenarioLayoutCollection = {
     platformType: "qc-history",
     component: TwoDQcHistory,
     messageEvents: {
-      "label-open": { type: "LABEL_PANEL_OPEN", target: "scenario" },
       "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
     },

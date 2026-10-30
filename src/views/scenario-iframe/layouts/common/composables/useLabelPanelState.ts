@@ -19,8 +19,6 @@ export interface LabelPanelProps extends ScenarioLayoutMessageProps {
   objects?: ScenarioLabelPanelObject[];
   /** 宿主同步画布对象时，按标签 ID 补充对应的真实属性 schema。 */
   schemasByLabel?: Record<number, DynamicFormField[]>;
-  /** 是否显示右侧质检入口；新工作台可按业务关闭。 */
-  qualityEnabled?: boolean;
   /** 同一对象可挂多条标注，并在对象下展示每条标注的名称。 */
   allowMultipleAnnotationsPerObject?: boolean;
   /** 是否由公共面板参与收集样本级全局标签；默认由具体工作台自行保存。 */
@@ -30,9 +28,7 @@ export interface LabelPanelProps extends ScenarioLayoutMessageProps {
 /** 公共标签面板向外抛出的布局事件。 */
 export type LabelPanelEmit = {
   (event: "close"): void;
-  (event: "expand"): void;
   (event: "filter", keyword: string): void;
-  (event: "quality-open"): void;
   /** 删除对象时一次性通知场景移除全部关联标注。 */
   (
     event: "annotation-remove",

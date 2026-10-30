@@ -33,26 +33,6 @@
         :can-save="canSave"
       />
     </main>
-
-    <aside v-if="!compact" class="sqp-rail">
-      <a-button
-        type="text"
-        class="sqp-rail-button"
-        :title="$t('scenarioIframeLayout.annotationObjects')"
-        :aria-label="$t('scenarioIframeLayout.annotationObjects')"
-        @click="handleLabelOpen"
-      >
-        <ScenarioRailIcon type="objects" />
-      </a-button>
-      <a-button
-        type="text"
-        class="sqp-rail-button sqp-rail-button--active"
-        :title="$t('scenarioIframeLayout.qualityComment')"
-        :aria-label="$t('scenarioIframeLayout.qualityComment')"
-      >
-        <ScenarioRailIcon type="quality" />
-      </a-button>
-    </aside>
   </section>
 </template>
 
@@ -66,7 +46,6 @@ import { message } from "ant-design-vue";
 import { QUALITY_COMMENT_MAX_LENGTH } from "@/quality-comment/validation";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import ScenarioRailIcon from "./ScenarioRailIcon.vue";
 import {
   validateQualityForm,
   type QualityFormData,
@@ -92,8 +71,6 @@ const props = defineProps<
 
 const emit = defineEmits<{
   (event: "close"): void;
-  /** 切回标注对象面板，不销毁当前质检表单草稿。 */
-  (event: "label-open"): void;
   (event: "saved", record: QualitySessionRecord): void;
 }>();
 
@@ -252,20 +229,14 @@ onBeforeUnmount(() => {
 function handleClose() {
   emit("close");
 }
-
-/** 切回标注对象面板；该入口不是全屏操作。 */
-function handleLabelOpen() {
-  emit("label-open");
-}
 </script>
 
 <style scoped lang="less">
 .scenario-quality-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  display: block;
   width: 100%;
   height: 100%;
-  min-width: 358px;
+  min-width: 310px;
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
@@ -297,8 +268,7 @@ function handleLabelOpen() {
   color: var(--dm-text);
 }
 
-.sqp-icon-button,
-.sqp-rail-button {
+.sqp-icon-button {
   color: var(--dm-text-2);
 }
 
@@ -317,33 +287,6 @@ function handleLabelOpen() {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.sqp-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 20px;
-  background: var(--dm-bg-layout);
-}
-
-.sqp-rail-button {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  padding: 0;
-  font-size: 0.22rem;
-}
-
-.sqp-rail-button svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-
-.sqp-rail-button--active {
-  color: var(--dm-primary);
 }
 
 .sqp-compact {
