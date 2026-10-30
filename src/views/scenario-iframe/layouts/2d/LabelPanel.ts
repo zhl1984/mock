@@ -1,11 +1,4 @@
-import {
-  defineAsyncComponent,
-  defineComponent,
-  h,
-  onMounted,
-  ref,
-  shallowRef,
-} from "vue";
+import { defineComponent, h, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { message } from "ant-design-vue";
@@ -17,16 +10,12 @@ import type {
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
 } from "../../type";
+import CommonLabelPanel from "../common/LabelPanel.vue";
 import {
   toGlobalLabelPanelObjects,
   toLabelPanelLabels,
   toLabelSchemas,
 } from "./data";
-
-/** 公共标签面板按需加载，2D 适配层只负责加载和转换真实业务数据。 */
-const CommonLabelPanel = defineAsyncComponent(
-  () => import("../common/LabelPanel.vue"),
-);
 
 /** 从路由参数中提取单值 ID，数组参数只采用第一项。 */
 function getRouteId(value: unknown): string {
@@ -46,20 +35,32 @@ export const TwoDLabelPanel = defineComponent({
     const globalObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
     const schemasByLabel = shallowRef<Record<number, DynamicFormField[]>>({});
     const loaded = ref(false);
+    let loadSerial = 0;
 
-    /** 只读取标签配置；标注对象由宿主已有查询通过 ANNOTATIONS_SYNC 下发。 */
+    /** 读取标签配置和样本级全局属性；普通标注对象仍由宿主快照下发。 */
     async function loadData() {
       const taskId = getRouteId(route.params.taskId);
-      if (!taskId) return;
+      const itemId = getRouteId(route.params.itemId);
+      if (!taskId || !itemId) return;
+      const serial = ++loadSerial;
+      loaded.value = false;
       try {
-        const config = await scenarioIframeApi.getLabelConfig(taskId);
+        const [config, annotations] = await Promise.all([
+          scenarioIframeApi.getLabelConfig(taskId),
+          scenarioIframeApi.queryAnnotations(taskId, itemId),
+        ]);
+        if (serial !== loadSerial) return;
         labels.value = toLabelPanelLabels(
           config,
           t("scenarioIframeLayout.globalLabels"),
         );
-        globalObjects.value = toGlobalLabelPanelObjects(config);
+        globalObjects.value = toGlobalLabelPanelObjects(
+          config,
+          annotations.globalLabelAttributes ?? [],
+        );
         schemasByLabel.value = toLabelSchemas(config);
       } catch (error) {
+        if (serial !== loadSerial) return;
         labels.value = [];
         globalObjects.value = [];
         schemasByLabel.value = {};
@@ -70,19 +71,23 @@ export const TwoDLabelPanel = defineComponent({
         );
       } finally {
         // 子面板挂载后会发送 LABEL_PANEL_READY，此时标签配置已结束加载。
-        loaded.value = true;
+        if (serial === loadSerial) loaded.value = true;
       }
     }
 
-    onMounted(() => void loadData());
-    return () => {
-      if (!loaded.value) return h("div");
-      return h(CommonLabelPanel, {
+    watch(
+      () => [route.params.taskId, route.params.itemId],
+      () => void loadData(),
+      { immediate: true },
+    );
+    return () =>
+      h(CommonLabelPanel, {
         ...attrs,
+        loading: !loaded.value,
         labels: labels.value,
         objects: globalObjects.value,
         schemasByLabel: schemasByLabel.value,
+        collectGlobalLabelAttributes: true,
       });
-    };
   },
 });

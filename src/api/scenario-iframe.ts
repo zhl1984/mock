@@ -38,8 +38,9 @@ export interface ScenarioIframeTask {
   id: number;
   /** 文档未穷举任务类型编码，保留后端原始值。 */
   taskType: string;
+  productionTaskType: string;
   projectCode: string;
-  designerCode: string;
+  designerId: number;
   annotatorId: number;
   taskName?: string;
   annotatorName?: string;
@@ -114,7 +115,7 @@ export interface ScenarioIframeResourcesResult {
 export interface ScenarioIframeResourcesQuery {
   frameIds: number[];
 }
-/** 不传 frameIds 时查询样本全部标注结果。 */
+/** PC 必须传 frameIds；可选签名暂供既有 2D/医疗调用，省略语义待后端确认。 */
 export interface ScenarioIframeAnnotationsQuery {
   frameIds?: number[];
 }
@@ -140,10 +141,17 @@ export interface ScenarioIframeAnnotationObject {
   createdAt: string;
   updatedAt: string;
 }
+export interface ScenarioIframeGlobalLabelAttribute {
+  /** 已保存结果的主键；首次保存时可省略。 */
+  id?: number | null;
+  name: string;
+  labelId: number;
+  labelAttributes: ScenarioIframeJson;
+}
 export interface ScenarioIframeAnnotationsResult {
   itemId: number;
   annotationResultId: number;
-  globalLabelAttributes: ScenarioIframeJson;
+  globalLabelAttributes: ScenarioIframeGlobalLabelAttribute[] | null;
   list: { frameId: number; objects: ScenarioIframeAnnotationObject[] }[];
 }
 /** 新增必须提供请求内唯一 frontId，更新必须提供已有人工对象 id。 */
@@ -182,6 +190,8 @@ export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
 export interface ScenarioIframeSaveAnnotationsInput {
   /** 仅覆盖提交的帧；objects 为空会清空该帧人工结果，模型原对象不变。 */
   frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
+  /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
+  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
 }
 export type ScenarioIframeIssueLevel = "MUST_FIX" | "SUGGESTION";
 export interface ScenarioIframeQualityIssue {
@@ -226,7 +236,7 @@ export type ScenarioIframeQualityReviewInput =
   | {
       reviewResult: "REJECTED";
       reason: string;
-      feedbackType: "REQUIRED_CHANGE" | "SUGGESTED_CHANGE";
+      feedbackType: "MUST_FIX" | "SUGGESTION";
     };
 /** 复用仓库已有 OHIF 接口契约，不将 studyId 猜测为新字段。 */
 export interface ScenarioIframeOhifStudy {
@@ -347,7 +357,7 @@ export async function queryScenarioIframeResourcesApi(
   return data;
 }
 
-/** 查询 taskId、itemId 下指定帧的人工和模型结果；省略 frameIds 查询全部。 */
+/** 查询 taskId、itemId 下指定帧的人工和模型结果；调用方按文档提供 frameIds。 */
 export async function queryScenarioIframeAnnotationsApi(
   taskId: ScenarioIframeId,
   itemId: ScenarioIframeId,

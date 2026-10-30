@@ -62,6 +62,13 @@ export interface RoadClassification {
   attrs: DynamicFormField[];
 }
 
+/** 全局标签仅提供直接打开属性的条目，不映射为画布对象。 */
+export interface RoadGlobalLabel {
+  id: number;
+  label: string;
+  color?: string | null;
+}
+
 /** 可选完整属性面板信息兼容原有单独表单调试快照。 */
 export interface RoadSnapshot extends ControlledPanelSnapshot {
   labels: RoadLabel[];
@@ -71,10 +78,13 @@ export interface RoadSnapshot extends ControlledPanelSnapshot {
   classifications?: RoadClassification[];
   classificationDisabled?: boolean;
   hasClassifications?: boolean;
+  globalLabels?: RoadGlobalLabel[];
+  globalLabelId?: number | null;
 }
 
 /** UI 仅发出意图，宿主执行后用全量快照确认结果。 */
 export type RoadAction =
+  | { type: "open-global-properties"; labelId: number }
   | {
       type: "update-classification";
       classificationId: string;

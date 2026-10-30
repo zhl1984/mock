@@ -436,12 +436,13 @@ async function handleSave() {
       >
         <a-button
           type="primary"
+          size="large"
           :loading="saving"
           :disabled="busy"
           @click="handleSave"
           >{{ t("labelTemplate.editor.save") }}</a-button
         >
-        <a-button :disabled="busy" @click="handleCancel">{{
+        <a-button size="large" :disabled="busy" @click="handleCancel">{{
           t("labelTemplate.actions.cancel")
         }}</a-button>
       </footer>

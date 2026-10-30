@@ -1,5 +1,5 @@
 import { createApp, h, nextTick, reactive } from "vue";
-import Antd from "ant-design-vue";
+import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import QualityPanel from "./QualityPanel.vue";
@@ -115,6 +115,9 @@ function click(root: HTMLElement, label: string) {
 }
 
 beforeEach(() => {
+  vi.spyOn(message, "error").mockImplementation(() => undefined as never);
+  vi.spyOn(message, "success").mockImplementation(() => undefined as never);
+  vi.spyOn(message, "warning").mockImplementation(() => undefined as never);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener() {},
@@ -125,6 +128,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanups.splice(0).forEach((dispose) => dispose());
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -171,7 +175,8 @@ it("受控表单不注册全局收集，失败保留草稿，重复点击只写�
   rejectSave(new Error("模拟失败"));
   await settle();
   expect(panel.root.querySelector("textarea")!.value).toBe("  保留我的草稿  ");
-  expect(panel.root.textContent).toContain("模拟失败");
+  expect(panel.root.textContent).not.toContain("模拟失败");
+  expect(message.error).toHaveBeenCalledWith("模拟失败");
   expect(saved).not.toHaveBeenCalled();
 });
 
@@ -264,7 +269,8 @@ it("历史分页使用数据源总数，详情始终可读，定位由回调返�
   expect(locate).toHaveBeenCalledWith(
     expect.objectContaining({ qcId: record.qcId }),
   );
-  expect(panel.root.textContent).toContain("当前无法定位该对象");
+  expect(message.warning).toHaveBeenCalledWith("当前无法定位该对象");
+  expect(panel.root.textContent).not.toContain("当前无法定位该对象");
   click(panel.root, "返回历史");
   await settle();
   const next = panel.root.querySelector<HTMLElement>('[title="2"]');
@@ -276,6 +282,31 @@ it("历史分页使用数据源总数，详情始终可读，定位由回调返�
     2,
     10,
   );
+});
+
+it("定位成功使用一次性成功消息，不在详情内容区追加状态条", async () => {
+  const list = vi
+    .fn<QualityDataSource["list"]>()
+    .mockResolvedValue({ records: [record], total: 1 });
+  const locate = vi.fn().mockResolvedValue({
+    sessionId: "s1",
+    requestId: "r-success",
+    status: "success",
+  });
+  const panel = mount(true, {
+    session,
+    dataSource: { save: vi.fn(), list },
+    locate,
+  });
+  await settle();
+  panel.root
+    .querySelector<HTMLButtonElement>('[aria-label="查看质检记录"]')!
+    .click();
+  await settle();
+  click(panel.root, "定位对象");
+  await settle();
+  expect(message.success).toHaveBeenCalledWith("已定位对象");
+  expect(panel.root.textContent).not.toContain("已定位对象");
 });
 
 it("历史刷新失败可重试，切换会话不接受迟到列表", async () => {
@@ -299,8 +330,10 @@ it("历史刷新失败可重试，切换会话不接受迟到列表", async () =
   finish({ records: [record], total: 1 });
   await settle();
   expect(panel.root.textContent).not.toContain(record.content);
-  expect(panel.root.textContent).toContain("模拟查询失败");
-  click(panel.root, "重试");
+  expect(panel.root.textContent).not.toContain("模拟查询失败");
+  expect(panel.root.textContent).not.toContain("当前没有质检历史记录");
+  expect(message.error).toHaveBeenCalledWith("模拟查询失败");
+  click(panel.root, "刷新");
   await settle();
   expect(panel.root.textContent).toContain("当前没有质检历史记录");
 });
@@ -316,7 +349,7 @@ it("正文校验阻止空写入，合法意见成功回传原记录且不重复�
   click(panel.root, "保存");
   await settle();
   expect(save).not.toHaveBeenCalled();
-  expect(panel.root.textContent).toContain("请输入质检意见");
+  expect(message.error).toHaveBeenCalledWith("请输入质检意见");
   await input(panel.root, "有效意见");
   click(panel.root, "保存");
   await settle();

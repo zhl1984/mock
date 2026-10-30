@@ -19,18 +19,16 @@ export interface LabelPanelProps extends ScenarioLayoutMessageProps {
   objects?: ScenarioLabelPanelObject[];
   /** 宿主同步画布对象时，按标签 ID 补充对应的真实属性 schema。 */
   schemasByLabel?: Record<number, DynamicFormField[]>;
-  /** 是否显示右侧质检入口；新工作台可按业务关闭。 */
-  qualityEnabled?: boolean;
   /** 同一对象可挂多条标注，并在对象下展示每条标注的名称。 */
   allowMultipleAnnotationsPerObject?: boolean;
+  /** 是否由公共面板参与收集样本级全局标签；默认由具体工作台自行保存。 */
+  collectGlobalLabelAttributes?: boolean;
 }
 
 /** 公共标签面板向外抛出的布局事件。 */
 export type LabelPanelEmit = {
   (event: "close"): void;
-  (event: "expand"): void;
   (event: "filter", keyword: string): void;
-  (event: "quality-open"): void;
   /** 删除对象时一次性通知场景移除全部关联标注。 */
   (
     event: "annotation-remove",
@@ -87,6 +85,11 @@ export function useLabelPanelState(
 ) {
   /** 默认展开首个普通标签，其余分组由用户在列表内自行展开。 */
   const labelId = ref<number | null>(null);
+  /**
+   * 画布选中或新建时递增，强制展开对应标签分组。
+   * 分组可以在 labelId 不变时被用户折叠，只改 labelId 不会再次打开。
+   */
+  const labelExpandToken = ref(0);
   const objectId = ref<string | number | null>(null);
   const annotationId = ref<string | number | null>(null);
   const annotationNames = ref<Record<string, string>>({});
@@ -364,8 +367,7 @@ export function useLabelPanelState(
         annotation.annotationName ||
         String(annotation.annotationId);
       const annotationKey = String(annotation.annotationId);
-      names[annotationKey] =
-        annotation.annotationName || annotationKey;
+      names[annotationKey] = annotation.annotationName || annotationKey;
       const trackId =
         multiple && typeof business?.trackId === "string" && business.trackId
           ? business.trackId
@@ -374,7 +376,10 @@ export function useLabelPanelState(
         ? regularObjects.find((item) => item.id === trackId)
         : undefined;
       if (existing) {
-        existing.annotations = [...existing.annotations, annotation.annotationId];
+        existing.annotations = [
+          ...existing.annotations,
+          annotation.annotationId,
+        ];
         return;
       }
       const objectName =
@@ -402,7 +407,9 @@ export function useLabelPanelState(
     objectId: ScenarioTemplateItemId;
     annotationId: ScenarioTemplateItemId;
   }) {
-    const target = localObjects.value.find((item) => item.id === payload.objectId);
+    const target = localObjects.value.find(
+      (item) => item.id === payload.objectId,
+    );
     if (!target) return;
     const remaining = target.annotations.filter(
       (id) => String(id) !== String(payload.annotationId),
@@ -466,12 +473,17 @@ export function useLabelPanelState(
       }
     } else {
       labelId.value = current.labelKey;
+      // 同一标签已是当前分组时，仍要打开用户刚刚折叠的面板。
+      labelExpandToken.value += 1;
     }
     objectId.value = current.id;
-    annotationId.value = nextAnnotationId;
+    const matchedAnnotationId = current.annotations.find(
+      (itemAnnotationId) =>
+        String(itemAnnotationId) === String(nextAnnotationId),
+    );
+    annotationId.value = matchedAnnotationId ?? nextAnnotationId;
     sendPropertySnapshot();
-    // 宿主收到平台激活回执后展开属性浮层；已选标注不会再次回传。
-    emit("annotation-activate", { annotationId: nextAnnotationId });
+    // 激活来自画布，不再回传 annotation-activate，避免宿主重复跳转并改写续写对象。
   }
 
   /** 属性面板编辑回传按对象 ID 合并，不盲写当前选中对象。 */
@@ -496,6 +508,35 @@ export function useLabelPanelState(
     });
   }
 
+  /** 收集固定分组的样本级属性；普通对象仍由宿主画布生成帧快照。 */
+  function collectGlobalLabelAttributes() {
+    const globalLabelAttributes = localObjects.value.flatMap((item) => {
+      if (item.businessLabelId === undefined) return [];
+      return [
+        {
+          ...(item.backendId !== undefined ? { id: item.backendId } : {}),
+          name: item.label,
+          labelId: item.businessLabelId,
+          labelAttributes: { ...item.form },
+        },
+      ];
+    });
+    return { data: { frames: [], globalLabelAttributes } };
+  }
+
+  const unregisterDraftCollector = props.collectGlobalLabelAttributes
+    ? props.registerCollector?.(
+        "annotation-draft",
+        collectGlobalLabelAttributes,
+      )
+    : undefined;
+  const unregisterSubmitCollector = props.collectGlobalLabelAttributes
+    ? props.registerCollector?.(
+        "annotation-submit",
+        collectGlobalLabelAttributes,
+      )
+    : undefined;
+
   /** 属性面板就绪时补发快照，覆盖两个 iframe 的加载顺序差异。 */
   const unregister = props.registerMessageHandler?.((message) => {
     if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
@@ -512,11 +553,14 @@ export function useLabelPanelState(
   });
 
   onBeforeUnmount(() => {
+    unregisterDraftCollector?.();
+    unregisterSubmitCollector?.();
     unregister?.();
   });
 
   return {
     labelId,
+    labelExpandToken,
     objectId,
     annotationId,
     annotationNames,

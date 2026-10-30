@@ -25,7 +25,8 @@ function handleClear() {
 </script>
 
 <template>
-  <a-input v-bind="inputProps">
+  <!-- dm-input 为全局样式锚点：styles/ant-design/input.less 借此统一约束搜索输入框宽度范围。 -->
+  <a-input v-bind="inputProps" class="dm-input">
     <template v-for="(_, name) in $slots" #[name]="slotData">
       <slot v-if="name !== 'suffix'" :name="name" v-bind="slotData" />
     </template>

@@ -48,6 +48,15 @@ export type ScenarioWorkbenchTaskType = "annotation" | "review";
 /** 工作台模式覆盖待开始、进行中与已完成，与任务详情状态取值一致。 */
 export type ScenarioWorkbenchStatus = "pending" | "inProgress" | "completed";
 
+/** 工作台样本状态，与任务详情样本业务枚举一致。 */
+export type ScenarioWorkbenchSampleStatus =
+  | "unsubmitted"
+  | "submitted"
+  | "reworking"
+  | "unreviewed"
+  | "reworkReview"
+  | "reviewed";
+
 /** 工作台跳转所需的业务上下文参数。 */
 export interface ScenarioWorkbenchParams {
   taskId: string | number;
@@ -56,6 +65,8 @@ export interface ScenarioWorkbenchParams {
   taskType: ScenarioWorkbenchTaskType;
   /** 未传或无对应模式时不写入 mode。 */
   status?: ScenarioWorkbenchStatus;
+  /** 当前样本状态；待返修时 mode 固定为 re。 */
+  sampleStatus?: ScenarioWorkbenchSampleStatus;
 }
 
 /** 生成兼容 Vite base 配置的 public/images 静态资源地址。 */
@@ -71,11 +82,18 @@ function isHandledHttpError(error: unknown): boolean {
   );
 }
 
-/** 审核进行中为 qc；标注进行中不传 mode。待开始与已完成均为只读。 */
+/**
+ * 解析工作台 mode。
+ * 待返修样本固定为 re，覆盖任务级只读或质检模式。
+ * 其余：审核进行中为 qc；标注进行中不传 mode；待开始与已完成均为只读。
+ */
 function resolveWorkbenchMode(
   taskType: ScenarioWorkbenchTaskType,
   status?: ScenarioWorkbenchStatus,
+  sampleStatus?: ScenarioWorkbenchSampleStatus,
 ): string | undefined {
+  // 样本待返修时进入返修模式，直接用业务状态判断，不再沿用任务状态对应的 qc 或 readonly。
+  if (sampleStatus === "reworking") return "re";
   const modeByStatus: Record<ScenarioWorkbenchStatus, string> =
     taskType === "review"
       ? { pending: "readonly", inProgress: "qc", completed: "readonly" }
@@ -102,15 +120,16 @@ export async function goToScenarioWorkbench(
   const url = new URL(workbenchUrl, window.location.origin);
   const taskId = String(params.taskId);
   const itemId = String(params.itemId);
-  /** 审核任务用 qualityTaskId，标注任务用 taskId，两者不同时出现。 */
-  if (params.taskType === "review") {
-    url.searchParams.set("qualityTaskId", taskId);
-  } else {
-    url.searchParams.set("taskId", taskId);
-  }
+  /** 标注与审核统一写入 taskId，由 taskType 区分任务类型。 */
+  url.searchParams.set("taskId", taskId);
   /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
   url.searchParams.set("taskType", params.taskType);
-  const mode = resolveWorkbenchMode(params.taskType, params.status);
+  // sampleStatus 只参与 mode 判断，不写入查询串。
+  const mode = resolveWorkbenchMode(
+    params.taskType,
+    params.status,
+    params.sampleStatus,
+  );
   if (mode) url.searchParams.set("mode", mode);
 
   if (designerCode === ScenarioDesignerCode.PointCloud3D) {

@@ -71,6 +71,13 @@ export default {
     qualityComment: "质检批注",
     reviewComments: "审核批注",
     sampleComment: "样本批注",
+    sampleCommentContent: "批注内容",
+    sampleCommentPlaceholder: "请输入批注内容",
+    sampleCommentType: "批注类型",
+    sampleCommentRequired: "请输入批注内容",
+    sampleCommentUnavailable: "当前样本信息不可用，请刷新后重试",
+    sampleCommentSaved: "样本批注已保存",
+    sampleCommentFailed: "样本批注保存失败，请重试",
     saveQualityComment: "保存",
     qualityHistory: "质检历史",
     globalLabels: "全局标签",
@@ -2240,7 +2247,7 @@ export default {
   },
   taskManagement: {
     title: "任务管理",
-    searchPlaceholder: "搜索任务名称或批次号",
+    searchPlaceholder: "搜索任务名称",
     statistics: {
       title: "任务统计",
       all: "全部",
@@ -2552,7 +2559,6 @@ export default {
     performance: {
       title: "绩效概览",
       subtitle: "个人标注绩效与产出明细统计",
-      export: "导出",
       dateRange: "绩效统计日期",
       tabs: {
         annotation: "标注",
@@ -2610,7 +2616,7 @@ export default {
           sampleTimes: "在标注任务提交样本的次数",
           durationHours: "首次标注样本的总时长",
           averageMinutes:
-            "首次标注样本的平均时长，计算公式 = 首次标注样本数 /首次标注累计时长",
+            "首次标注样本的平均时长，计算公式 = 首次标注累计时长 / 首次标注样本数",
           efficiency: "标注样本的效率，返修时间也统计在内，n样本/小时",
           resultCount:
             "新绘制的结果数，包括标注新增、质检修改新增、管理员编辑新增的结果",
@@ -2620,7 +2626,7 @@ export default {
           repairDurationHours: "驳回后修改样本的累计时长",
           repairEfficiency: "返修样本的效率，n样本/小时",
           repairAverageMinutes:
-            "驳回后修改样本的平均时长，计算公式 = 返修样本数 / 返修累计时长",
+            "驳回后修改样本的平均时长，计算公式 = 返修累计时长 / 返修样本数",
           inspectedSampleCount: "标注提交后，被审核的样本数量",
           passedSampleCount: "审核通过的样本数量",
           samplePassRate:
@@ -2639,13 +2645,13 @@ export default {
           labelCount: "审核样本中包含的全局标签数量",
           durationHours: "审核样本数消耗的有效时长",
           averageMinutes:
-            "首次审核样本的平均时长，计算公式 = 首次审核样本数 / 首次审核时长",
+            "首次审核样本的平均时长，计算公式 = 首次审核时长 / 首次审核样本数",
           efficiency: "审核样本的效率，复审时间也统计在内，n样本/小时",
           reviewSampleCount: "驳回修改后复审的样本数量",
           reviewSampleTimes: "审核样本的复审次数，仅包括复审",
           reviewDurationHours: "驳回修改后复审的累计时长",
           reviewAverageMinutes:
-            "驳回后复审样本的平均时长，计算公式 = 复审样本数 / 复审累计时长",
+            "驳回后复审样本的平均时长，计算公式 = 复审累计时长 / 复审样本数",
           reviewEfficiency: "复审样本的效率，n样本/小时",
         },
       },

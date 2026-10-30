@@ -34,7 +34,7 @@
 - 样本分页与筛选均由服务端执行（`pageNo`/`pageSize`/`keyword`/`status`/`source`）：标签页切换、关键词搜索、翻页都触发重新查询；标签页与搜索变化后回到第一页，翻页保留标签页与关键词条件。
 - 搜索框按回车或清除后触发服务端查询（与 `ProjectTaskView` 搜索一致）。
 - 首次加载整页 spin；翻页与筛选仅对样本列表区域展示 loading，失败保留当前数据并提示错误（优先后端业务消息）。
-- 「进入工作台」使用当前页第一个样本调用 `goToScenarioWorkbench`：`taskId`、`designerCode` 与 `taskType` 取自详情，`itemId` 取该样本的 `itemId`。点击样本卡片时改为使用卡片对应样本的 `itemId`。任务类型与状态直接传详情上的 `annotation`/`review` 和 `pending`/`inProgress`/`completed`。缺少 `designerCode`、样本或 `itemId` 时提示失败且不打开窗口。当前页样本为服务端分页结果，「进入工作台」定位的是当前页首个样本。
+- 「进入工作台」使用当前页第一个样本调用 `goToScenarioWorkbench`：`taskId`、`designerCode` 与 `taskType` 取自详情，`itemId` 取该样本的 `itemId`，`sampleStatus` 直接传该样本业务状态（`unsubmitted`/`submitted`/`reworking`/`unreviewed`/`reworkReview`/`reviewed`）。点击样本卡片时改为使用卡片对应样本的 `itemId` 与 `sampleStatus`。任务类型与状态直接传详情上的 `annotation`/`review` 和 `pending`/`inProgress`/`completed`。样本状态为 `reworking` 时工作台 `mode` 为 `re`。缺少 `designerCode`、样本或 `itemId` 时提示失败且不打开窗口。当前页样本为服务端分页结果，「进入工作台」定位的是当前页首个样本。
 - 「审核记录」点击跳转审核记录页（列表已接真实接口 `GET /task/{taskId}/review-records`）：按当前入口推导目标路由（任务管理入口 `task-management-review-records`，项目管理入口 `project-task-review-records`），并以 `type` query 携带任务类型供记录页面包屑展示；详见 `src/components/TaskReviewRecords/requirements.md`。
 - 「审核驳回」「审核通过」已接真实接口（`POST /task/{taskId}/reject`、`POST /task/{taskId}/approve`）：点击后对应按钮 loading，另一按钮同步禁用防止重复提交；成功提示「任务审核驳回成功/任务审核通过成功」并返回来源项目任务列表（返回逻辑与「提交」一致）；失败提示后端业务消息（无业务消息时提示「任务审核驳回失败/任务审核通过失败」）并停留当前详情页，保留浏览状态便于重试。标注任务不展示这两个按钮，「进入工作台」「提交」同理不在审核任务展示。
 - 「提交」已接真实接口：点击后按钮 loading 并阻止重复提交；已完成（`completed`）任务置灰不可提交。成功提示「任务提交成功」并返回来源项目任务列表（按当前入口推导：任务管理详情返回 `task-management-project-task`，项目管理详情返回 `project-task-v2`，直达地址同样正确返回）；失败提示后端业务消息（无业务消息时提示「任务提交失败」）并停留当前详情页，保留浏览状态便于重试。
@@ -42,7 +42,7 @@
 
 ## 状态处理
 
-- 详情首次加载中展示整页 spin；失败展示警告占位与重试按钮；`taskId` 缺失展示空态。
+- 详情首次加载中展示整页 spin；失败仅弹出错误提示、详情区保持空白；`taskId` 缺失展示空态。
 - 样本翻页/筛选加载中仅样本区域 spin；失败保留当前页数据并 message 提示；筛选结果为空时展示统一空态。
 
 ## 接口依赖
@@ -50,11 +50,11 @@
 - `getTaskDetailApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}`，返回任务基础信息及固定任务样本分页；`query` 含 `pageNo`/`pageSize`（服务端分页）、`keyword`（样本名称模糊查询）、`status`（样本状态过滤，标注与审核任务状态集不同）、`source`（AI 标注来源过滤，须清空 `status`）。后端协议字段（`taskId`/`taskName`/`taskType`/`designerCode`/`itemStatus`/`thumbnailUrl`/`manualAnnotationCount` 等）在 API 层逐字段校验并转换为 `TaskDetailInfo` 业务模型。`designerCode` 缺失时转为 `null`；返回了非 `3D_DY`/`CT_DESIGNER` 的编码时按详情加载失败处理。接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
 - `submitTaskApi(taskId)`（`src/api/task.ts`）：`POST /task/{taskId}/submit`（方法按领取接口惯例取 POST），提交后任务转为已完成并返回任务状态快照（与领取接口共用的 `TaskActionState` 结构）；联调期已配置 `redirectOnNotFound: false`，联调稳定后移除。
 - `rejectTaskApi(taskId)` / `approveTaskApi(taskId)`（`src/api/task.ts`）：`POST /task/{taskId}/reject` 与 `POST /task/{taskId}/approve`，审核动作完成后返回任务状态快照（与领取/提交共用的 `TaskActionState` 结构）；两接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
-- 工作台跳转复用 `goToScenarioWorkbench`（`src/utils/common.ts`）：按 `designerCode` 生成地址，审核任务写 `qualityTaskId`，标注任务写 `taskId`；点云场景用 `clipId`，CT 场景先查询 `studyInstanceUID`。
+- 工作台跳转复用 `goToScenarioWorkbench`（`src/utils/common.ts`）：按 `designerCode` 生成地址，标注与审核都写 `taskId`；点云场景用 `clipId`，CT 场景先查询 `studyInstanceUID`。
 
 ## 验收标准
 
-- 挂载即按 `taskId` 加载详情；缺失时展示空态；失败可重试。
+- 挂载即按 `taskId` 加载详情；缺失时展示空态；失败仅弹出错误提示。
 - 任务信息卡展示名称、状态标签与六个字段；操作按钮按任务类型正确切换（审核任务：审核记录/审核驳回/审核通过，标注任务：审核记录/进入工作台/提交）；样本列表卡的标签页、搜索、样本卡片网格与分页可用。
 - 标签页集合随任务类型正确切换；各状态标签页与 AI标注 标签页触发对应 `status`/`source` 参数的服务端查询并正确回显；搜索与翻页参数正确。
 - 「进入工作台」定位当前页首个样本；点击样本卡片定位该卡片样本。缺少设计器编码或样本时提示失败且不打开窗口。「审核记录」跳转审核记录页。「审核驳回」「审核通过」为真实接口：进行中任务点击后对应按钮 loading、另一按钮禁用；成功提示并返回来源项目任务列表；失败提示错误并停留详情页。

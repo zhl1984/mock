@@ -3,6 +3,7 @@ import type {
   ScenarioIframeAnnotationInput,
   ScenarioIframeAnnotationsResult,
   ScenarioIframeFrame,
+  ScenarioIframeGlobalLabelAttribute,
   ScenarioIframeId,
   ScenarioIframeJson,
   ScenarioIframeLabelConfig,
@@ -47,8 +48,10 @@ export interface ScenarioBusinessSnapshot {
   labelConfig?: ScenarioIframeLabelConfig;
   frames?: ScenarioIframePage<ScenarioIframeFrame>;
   annotationResultId?: number;
-  /** 全局属性不归入任何对象；P2 仅保留读取值，不承诺保存契约。 */
-  globalLabelAttributes?: ScenarioIframeJson;
+  /** 全局属性按样本保存；对外读取当前草稿覆盖后的有效值。 */
+  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[] | null;
+  globalAttributesDirty?: boolean;
+  pendingGlobalIdentity?: boolean;
   cachedFrameIds: number[];
 }
 
@@ -153,6 +156,14 @@ export function createScenarioBusinessSession(
     number,
     { revision: number; objects: ScenarioIframeAnnotationInput[] }
   >();
+  type GlobalDraft = {
+    revision: number;
+    attributes: ScenarioIframeGlobalLabelAttribute[];
+  };
+  let globalDraft: GlobalDraft | undefined;
+  let pendingGlobal: GlobalDraft | undefined;
+  // 全局编辑和回读都提高版本，使此前发起的普通帧查询不能回滚全局数据。
+  let globalVersion = 0;
   let revision = 0;
   let saving: Promise<ScenarioBusinessSaveResult> | undefined;
   let taskRequest:
@@ -184,6 +195,9 @@ export function createScenarioBusinessSession(
     drafts.clear();
     committedDrafts.clear();
     pendingIdentity.clear();
+    globalDraft = undefined;
+    pendingGlobal = undefined;
+    globalVersion += 1;
     snapshot = {
       taskId: snapshot.taskId,
       task: snapshot.task,
@@ -197,7 +211,11 @@ export function createScenarioBusinessSession(
     ensureAlive();
     if (!sameId(snapshot.taskId, taskId)) {
       requireContract(
-        !drafts.size && !pendingIdentity.size && !saving,
+        !drafts.size &&
+          !pendingIdentity.size &&
+          !globalDraft &&
+          !pendingGlobal &&
+          !saving,
         "当前样本尚有未保存或待同步结果",
       );
       // 跨任务切换同时清理标签和样本；同任务切样本可继续复用标签配置。
@@ -250,7 +268,11 @@ export function createScenarioBusinessSession(
     ensureAlive();
     if (!sameId(snapshot.taskId, taskId) || !sameId(snapshot.itemId, itemId))
       requireContract(
-        !drafts.size && !pendingIdentity.size && !saving,
+        !drafts.size &&
+          !pendingIdentity.size &&
+          !globalDraft &&
+          !pendingGlobal &&
+          !saving,
         "当前样本尚有未保存或待同步结果",
       );
     const taskPromise = loadTask(taskId);
@@ -321,7 +343,11 @@ export function createScenarioBusinessSession(
           if (!sameId(snapshot.itemId, itemId)) {
             // 加载期间旧画布可能继续编辑，提交切换前再次拒绝丢弃新草稿或在途保存。
             requireContract(
-              !drafts.size && !pendingIdentity.size && !saving,
+              !drafts.size &&
+                !pendingIdentity.size &&
+                !globalDraft &&
+                !pendingGlobal &&
+                !saving,
               "当前样本尚有未保存或待同步结果",
             );
             itemEpoch += 1;
@@ -329,6 +355,9 @@ export function createScenarioBusinessSession(
             drafts.clear();
             committedDrafts.clear();
             pendingIdentity.clear();
+            globalDraft = undefined;
+            pendingGlobal = undefined;
+            globalVersion += 1;
             snapshot = {
               taskId,
               task: snapshot.task,
@@ -378,6 +407,7 @@ export function createScenarioBusinessSession(
       "请求帧不属于当前样本或重复",
     );
     const epoch = itemEpoch;
+    const queriedGlobalVersion = globalVersion;
     // 帧级缓存避免重复恢复；重叠并发请求允许重复读，不互相取消。
     const missing = frameIds.filter((id) => !frameCache.has(id));
     if (missing.length) {
@@ -420,7 +450,12 @@ export function createScenarioBusinessSession(
       for (const frame of copied.list)
         frameCache.set(frame.frameId, projectFrame(frame.objects));
       snapshot.annotationResultId = copied.annotationResultId;
-      snapshot.globalLabelAttributes = copied.globalLabelAttributes;
+      if (
+        queriedGlobalVersion === globalVersion &&
+        !globalDraft &&
+        !pendingGlobal
+      )
+        snapshot.globalLabelAttributes = copied.globalLabelAttributes;
       snapshot.cachedFrameIds = [...frameCache.keys()];
     }
     // 维持请求顺序；读取混合命中与未命中的帧时返回同一响应形状。
@@ -444,6 +479,13 @@ export function createScenarioBusinessSession(
   function getSnapshot(): ScenarioBusinessSnapshot {
     return structuredClone({
       ...snapshot,
+      ...(globalDraft ? { globalLabelAttributes: globalDraft.attributes } : {}),
+      ...(revision
+        ? {
+            globalAttributesDirty: Boolean(globalDraft),
+            pendingGlobalIdentity: Boolean(pendingGlobal),
+          }
+        : {}),
       ...(revision
         ? {
             revision,
@@ -452,6 +494,79 @@ export function createScenarioBusinessSession(
           }
         : {}),
     });
+  }
+
+  /** 校验全局集合的标签归属，避免重复记录在保存时相互覆盖。 */
+  function globalAttributes(
+    value: ScenarioIframeGlobalLabelAttribute[] | null | undefined,
+  ) {
+    requireContract(
+      value === null || Array.isArray(value),
+      "全局属性尚未加载或结构无效",
+    );
+    const entries = value ?? [];
+    const labels = new Set<number>();
+    for (const entry of entries) {
+      requireContract(
+        entry &&
+          validId(entry.labelId) &&
+          !labels.has(entry.labelId) &&
+          typeof entry.name === "string",
+        "全局属性标签无效或重复",
+      );
+      labels.add(entry.labelId);
+    }
+    return entries;
+  }
+
+  /** 修改已加载样本的单个全局属性；保留其他标签、属性及已有后端身份。 */
+  function setGlobalLabelAttribute(
+    labelId: number,
+    attributeId: string,
+    value: ScenarioIframeJson,
+  ) {
+    ensureAlive();
+    requireContract(
+      snapshot.itemId !== undefined && frameCache.size > 0,
+      "全局属性需要先加载样本及帧结果",
+    );
+    const label = snapshot.labelConfig?.globalLabels.find(
+      (entry) => entry.labelId === labelId,
+    );
+    requireContract(
+      label &&
+        label.attributes.some(
+          (entry) => String(entry.attributeId) === attributeId,
+        ),
+      "全局标签或属性不存在",
+    );
+    const entries = structuredClone(
+      globalAttributes(
+        globalDraft?.attributes ?? snapshot.globalLabelAttributes,
+      ),
+    );
+    let record = entries.find((entry) => entry.labelId === labelId);
+    if (!record) {
+      record = { labelId, name: label.labelName, labelAttributes: {} };
+      entries.push(record);
+    }
+    const attributes = record.labelAttributes ?? {};
+    requireContract(
+      typeof attributes === "object" && !Array.isArray(attributes),
+      "全局标签属性不是字段集合",
+    );
+    if (
+      Object.prototype.hasOwnProperty.call(attributes, attributeId) &&
+      isEqual(attributes[attributeId], value)
+    )
+      return;
+    record.labelAttributes = {
+      ...attributes,
+      [attributeId]: structuredClone(value),
+    };
+    revision += 1;
+    globalVersion += 1;
+    globalDraft = { revision, attributes: entries };
   }
 
   /** 获取当前有效对象，人工草稿替换已保存人工层，删除标记不参与计数或校验。 */
@@ -544,10 +659,15 @@ export function createScenarioBusinessSession(
     frameIds: number[],
     epoch: number,
   ): Promise<ScenarioBusinessSaveResult["frames"]> {
+    // 仅全局写入仍按一帧查询回读，不构造人工帧快照或重写未改帧。
+    const queryFrameIds = frameIds.length
+      ? frameIds
+      : [...frameCache.keys()].slice(0, 1);
+    requireContract(queryFrameIds.length > 0, "全局保存回读缺少已加载帧");
     const result = await api.queryAnnotations(
       snapshot.taskId!,
       snapshot.itemId!,
-      { frameIds },
+      { frameIds: queryFrameIds },
     );
     ensureAlive();
     requireContract(epoch === itemEpoch, "保存回读上下文已过期");
@@ -589,6 +709,22 @@ export function createScenarioBusinessSession(
       });
       return { frameId, objects, pending, idMappings };
     });
+    // 全局身份与帧身份一并验证；任何部分失败都保留整次待回读状态。
+    const globalPending = pendingGlobal;
+    const receivedGlobals = globalPending
+      ? globalAttributes(result.globalLabelAttributes)
+      : undefined;
+    if (globalPending) {
+      for (const entry of globalPending.attributes) {
+        const found = receivedGlobals!.find(
+          (row) => row.labelId === entry.labelId,
+        );
+        requireContract(
+          found && validId(found.id) && (!entry.id || entry.id === found.id),
+          "全局属性保存后身份未同步",
+        );
+      }
+    }
     // 整批映射通过再替换基线；新编辑只补身份，不能被旧回读覆盖。
     for (const { frameId, objects, pending, idMappings } of refreshed) {
       frameCache.set(frameId, projectFrame(structuredClone(objects)));
@@ -616,6 +752,20 @@ export function createScenarioBusinessSession(
     snapshot.globalLabelAttributes = structuredClone(
       result.globalLabelAttributes,
     );
+    globalVersion += 1;
+    if (globalPending) {
+      if (globalDraft?.revision === globalPending.revision)
+        globalDraft = undefined;
+      else if (globalDraft) {
+        globalDraft.attributes = globalDraft.attributes.map((entry) => {
+          const saved = receivedGlobals!.find(
+            (row) => row.labelId === entry.labelId,
+          );
+          return saved ? { ...entry, id: saved.id } : entry;
+        });
+      }
+      pendingGlobal = undefined;
+    }
     return refreshed.map(({ frameId, idMappings }) => ({
       frameId,
       idMappings,
@@ -647,24 +797,31 @@ export function createScenarioBusinessSession(
     );
     const mappings: ScenarioBusinessSaveResult["frames"] = [];
     const recovering = requested.filter((id) => pendingIdentity.has(id));
-    if (recovering.length)
+    if (recovering.length || pendingGlobal)
       mappings.push(...(await refreshIdentities(recovering, epoch)));
     const writes = requested.flatMap((frameId) => {
       const draft = drafts.get(frameId);
       return draft ? [{ frameId, ...structuredClone(draft) }] : [];
     });
-    if (writes.length) {
+    const globalWrite = globalDraft ? structuredClone(globalDraft) : undefined;
+    if (writes.length || globalWrite) {
       requireContract(api.saveAnnotations, "当前 API 未提供保存能力");
+      if (globalWrite)
+        requireContract(frameCache.size > 0, "全局保存缺少已加载帧");
       const success = await api.saveAnnotations(
         snapshot.taskId!,
         snapshot.itemId!,
         {
           frames: writes.map(({ frameId, objects }) => ({ frameId, objects })),
+          ...(globalWrite
+            ? { globalLabelAttributes: globalWrite.attributes }
+            : {}),
         },
       );
       ensureAlive();
       requireContract(epoch === itemEpoch, "保存上下文已过期");
       requireContract(success === true, "保存结果未确认成功");
+      if (globalWrite) pendingGlobal = globalWrite;
       for (const write of writes)
         pendingIdentity.set(write.frameId, {
           revision: write.revision,
@@ -677,7 +834,13 @@ export function createScenarioBusinessSession(
         )),
       );
     }
-    return { frames: mappings, dirtyFrameIds: [...drafts.keys()] };
+    return {
+      frames: mappings,
+      dirtyFrameIds: [...drafts.keys()],
+      ...(snapshot.labelConfig?.globalLabels.length
+        ? { globalAttributesDirty: Boolean(globalDraft) }
+        : {}),
+    };
   }
 
   /** 公共校验读取全样本及未保存草稿，避免只校验当前可见对象。 */
@@ -760,7 +923,9 @@ export function createScenarioBusinessSession(
       epoch === itemEpoch &&
         revision === submittedRevision &&
         !drafts.size &&
-        !pendingIdentity.size,
+        !pendingIdentity.size &&
+        !globalDraft &&
+        !pendingGlobal,
       "仍有未保存编辑，不能提交",
     );
     await api.submitSample(snapshot.taskId!, snapshot.itemId!);
@@ -784,6 +949,7 @@ export function createScenarioBusinessSession(
     getSnapshot,
     prepareCreation,
     replaceFrame,
+    setGlobalLabelAttribute,
     getFrameDraft,
     validate,
     save,
@@ -793,6 +959,7 @@ export function createScenarioBusinessSession(
 }
 
 export interface ScenarioBusinessSaveResult {
+  globalAttributesDirty?: boolean;
   frames: {
     frameId: number;
     idMappings: { frontId: string; objectId: number }[];

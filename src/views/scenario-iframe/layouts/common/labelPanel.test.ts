@@ -44,17 +44,8 @@ vi.mock("../../templates", async () => {
 
 let app: App | undefined;
 let host: HTMLDivElement;
-const disconnect = vi.fn();
 
 beforeEach(() => {
-  disconnect.mockClear();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect = disconnect;
-    },
-  );
   host = document.createElement("div");
   document.body.append(host);
 });
@@ -182,7 +173,6 @@ describe("公共 LabelPanel 双接入兼容", () => {
     app?.unmount();
     app = undefined;
     expect(unregister).toHaveBeenCalledOnce();
-    expect(disconnect).toHaveBeenCalledOnce();
   });
 
   it("受控模式不注册旧监听，名称和单多标注层级随配置更新且保留关系", async () => {

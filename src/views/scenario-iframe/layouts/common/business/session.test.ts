@@ -3,6 +3,7 @@ import type {
   ScenarioIframeAnnotationObject,
   ScenarioIframeAnnotationsResult,
   ScenarioIframeLabelConfig,
+  ScenarioIframeGlobalLabelAttribute,
   ScenarioIframeTask,
 } from "@/api/scenario-iframe";
 import { createScenarioBusinessSession } from "./session";
@@ -16,8 +17,9 @@ function fixture() {
   const task: ScenarioIframeTask = {
     id: 1,
     taskType: "ANNOTATION",
+    productionTaskType: "NORMAL_ANNOTATION",
     projectCode: "P",
-    designerCode: "D",
+    designerId: 1,
     annotatorId: 1,
     status: "ANNOTATING",
     samples: [
@@ -99,7 +101,7 @@ function result(
   return {
     itemId: 10,
     annotationResultId: 30,
-    globalLabelAttributes: { weather: "rain" },
+    globalLabelAttributes: [],
     list: [{ frameId, objects }],
   };
 }
@@ -221,7 +223,7 @@ describe("公共业务会话只读恢复", () => {
     );
     await session.loadItem(1, 10);
     const queried = await session.queryFrames(1, 10, [100]);
-    expect(queried.globalLabelAttributes).toEqual({ weather: "rain" });
+    expect(queried.globalLabelAttributes).toEqual([]);
     const frame = session.getFrame(100)!;
     expect(frame.modelObjects.map(({ id }) => id)).toEqual([1, 2, 3]);
     expect(frame.humanObjects.map(({ id }) => id)).toEqual([4, 5, 6]);
@@ -908,5 +910,216 @@ describe("公共业务会话编辑保存", () => {
         { ...draft("another"), id: 8 },
       ]),
     ).toThrow("重复");
+  });
+});
+
+/** 全局属性与帧结果共用查询，但保存可以不修改任何帧。 */
+async function globalFixture(
+  initial: ScenarioIframeGlobalLabelAttribute[] | null = null,
+) {
+  const context = fixture();
+  const config = await context.api.getLabelConfig(1);
+  config.globalLabels = [
+    {
+      labelId: 9,
+      labelName: "天气",
+      labelColor: null,
+      toolBindings: null,
+      attributes: ["1", "2"].map((id) => ({
+        attributeId: Number(id),
+        attributeName: id,
+        config: {},
+        attributeDescription: null,
+        sortOrder: Number(id),
+      })),
+    },
+  ];
+  context.api.queryAnnotations.mockResolvedValue({
+    ...result(),
+    globalLabelAttributes: initial,
+  });
+  await context.session.loadItem(1, 10);
+  await context.session.queryFrames(1, 10, [100]);
+  return context;
+}
+
+/** 服务端全局结果保留真实主键与名称。 */
+function globalRecord(
+  value: boolean | number | null = false,
+): ScenarioIframeGlobalLabelAttribute {
+  return {
+    id: 90,
+    labelId: 9,
+    name: "已保存天气",
+    labelAttributes: { "1": value, "2": [] },
+  };
+}
+
+describe("公共业务会话全局属性保存", () => {
+  it("仅全局编辑发送空帧，回读身份后再编辑不重复新增，保留未改记录", async () => {
+    const untouched = {
+      id: 80,
+      labelId: 8,
+      name: "保留",
+      labelAttributes: { value: null },
+    };
+    const { api, session } = await globalFixture([untouched]);
+    session.setGlobalLabelAttribute(9, "1", false);
+    session.setGlobalLabelAttribute(9, "2", []);
+    api.queryAnnotations.mockResolvedValue({
+      ...result(),
+      globalLabelAttributes: [untouched, globalRecord()],
+    });
+    const first = await session.save([]);
+    expect(api.saveAnnotations.mock.calls[0]?.[2]).toEqual({
+      frames: [],
+      globalLabelAttributes: [
+        untouched,
+        { name: "天气", labelId: 9, labelAttributes: { "1": false, "2": [] } },
+      ],
+    });
+    expect(first.globalAttributesDirty).toBe(false);
+    expect(session.getSnapshot().pendingGlobalIdentity).toBe(false);
+    session.setGlobalLabelAttribute(9, "1", 0);
+    await session.save();
+    expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
+      globalLabelAttributes: [
+        untouched,
+        { id: 90, name: "已保存天气", labelAttributes: { "1": 0, "2": [] } },
+      ],
+    });
+  });
+
+  it("未加载全局结果或帧时拒绝编辑，未知标签和字段不能加入保存", async () => {
+    const { session } = fixture();
+    await session.loadItem(1, 10);
+    expect(() => session.setGlobalLabelAttribute(9, "1", false)).toThrow();
+    const loaded = await globalFixture();
+    expect(() =>
+      loaded.session.setGlobalLabelAttribute(99, "1", false),
+    ).toThrow();
+    expect(() =>
+      loaded.session.setGlobalLabelAttribute(9, "99", false),
+    ).toThrow();
+  });
+
+  it("保存失败保留全局草稿，回读失败重试只查询且阻止切换", async () => {
+    const { api, session } = await globalFixture();
+    session.setGlobalLabelAttribute(9, "1", false);
+    api.saveAnnotations.mockResolvedValueOnce(false);
+    await expect(session.save()).rejects.toThrow();
+    api.queryAnnotations.mockRejectedValueOnce(new Error("全局回读失败"));
+    await expect(session.save()).rejects.toThrow("全局回读失败");
+    expect(session.getSnapshot()).toMatchObject({
+      globalAttributesDirty: true,
+      pendingGlobalIdentity: true,
+    });
+    await expect(session.loadItem(1, 20)).rejects.toThrow();
+    await expect(session.loadTask(2)).rejects.toThrow();
+    api.queryAnnotations.mockResolvedValue({
+      ...result(),
+      globalLabelAttributes: [globalRecord()],
+    });
+    await session.save([]);
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(2);
+    expect(session.getSnapshot()).toMatchObject({
+      globalAttributesDirty: false,
+      pendingGlobalIdentity: false,
+    });
+  });
+
+  it("回读缺失全局真实身份时保留待同步状态", async () => {
+    const { api, session } = await globalFixture();
+    session.setGlobalLabelAttribute(9, "1", false);
+    await expect(session.save()).rejects.toThrow();
+    expect(session.getSnapshot().pendingGlobalIdentity).toBe(true);
+    api.queryAnnotations.mockResolvedValue({
+      ...result(),
+      globalLabelAttributes: [globalRecord()],
+    });
+    await session.save();
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+  });
+
+  it("保存期间新增输入保留草稿并补全真实 ID，普通帧迟到响应不覆盖已保存值", async () => {
+    const { api, session } = await globalFixture();
+    const late = deferred<ScenarioIframeAnnotationsResult>();
+    api.queryAnnotations.mockReturnValueOnce(late.promise);
+    const reading = session.queryFrames(1, 10, [101]);
+    session.setGlobalLabelAttribute(9, "1", false);
+    const pending = deferred<ScenarioIframeAnnotationsResult>();
+    api.queryAnnotations.mockReturnValueOnce(pending.promise);
+    const saving = session.save();
+    await Promise.resolve();
+    session.setGlobalLabelAttribute(9, "1", 0);
+    pending.resolve({ ...result(), globalLabelAttributes: [globalRecord()] });
+    expect((await saving).globalAttributesDirty).toBe(true);
+    expect(session.getSnapshot().globalLabelAttributes).toEqual([
+      { ...globalRecord(0), name: "天气", labelAttributes: { "1": 0 } },
+    ]);
+    api.queryAnnotations.mockResolvedValue({
+      ...result(),
+      globalLabelAttributes: [globalRecord(0)],
+    });
+    await session.save();
+    late.resolve({ ...result(101), globalLabelAttributes: null });
+    await reading;
+    expect(session.getSnapshot().globalLabelAttributes).toEqual([
+      globalRecord(0),
+    ]);
+  });
+
+  it("全局与人工帧在同一次请求保存，联合回读不重复写入", async () => {
+    const { api, session } = await globalFixture([globalRecord()]);
+    session.setGlobalLabelAttribute(9, "1", null);
+    session.replaceFrame(100, [draft()]);
+    api.queryAnnotations.mockRejectedValueOnce(new Error("联合回读失败"));
+    await expect(session.save()).rejects.toThrow();
+    api.queryAnnotations.mockResolvedValue({
+      ...result(100, [saved()]),
+      globalLabelAttributes: [globalRecord(null)],
+    });
+    await session.save();
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+    expect(api.saveAnnotations.mock.calls[0]?.[2]).toMatchObject({
+      frames: [{ frameId: 100 }],
+      globalLabelAttributes: [globalRecord(null)],
+    });
+    expect(session.getSnapshot()).toMatchObject({
+      dirtyFrameIds: [],
+      globalAttributesDirty: false,
+    });
+  });
+
+  it("提交期间新全局修改阻止提交，切样本加载期间新增全局草稿阻止切换", async () => {
+    const { api, session } = await globalFixture([globalRecord()]);
+    const frames =
+      deferred<Awaited<ReturnType<ScenarioBusinessApi["getFrames"]>>>();
+    api.getFrames.mockReturnValueOnce(frames.promise);
+    const switching = session.loadItem(1, 20);
+    const rejected = expect(switching).rejects.toThrow();
+    session.setGlobalLabelAttribute(9, "1", true);
+    frames.resolve({
+      pageNo: 1,
+      pageSize: 1,
+      total: 1,
+      list: [{ frameId: 200, frameKey: "c", sequenceNo: 1, timestamp: 0 }],
+    });
+    await rejected;
+    expect(session.getSnapshot().itemId).toBe(10);
+    api.queryAnnotations.mockResolvedValueOnce({
+      ...result(101),
+      globalLabelAttributes: [globalRecord()],
+    });
+    api.saveAnnotations.mockImplementationOnce(async () => {
+      session.setGlobalLabelAttribute(9, "1", 0);
+      return true;
+    });
+    api.queryAnnotations.mockResolvedValueOnce({
+      ...result(),
+      globalLabelAttributes: [globalRecord(true)],
+    });
+    await expect(session.submit()).rejects.toThrow("仍有未保存编辑");
+    expect(api.submitSample).not.toHaveBeenCalled();
   });
 });

@@ -57,54 +57,100 @@
       :description="$t('scenarioRoad.waiting')"
     />
     <div v-else class="rpc-body">
-      <CommonLabelPanel
-        v-if="showLabels"
-        class="rpc-labels"
-        :controlled-view="labelPanelView"
-        :disabled="disabled"
-        compact
-      >
-        <template #label-prefix="{ item }">
-          <span
-            v-if="getLabelColor(item.id)"
-            class="rpc-label-color"
-            :style="{ backgroundColor: getLabelColor(item.id) }"
-            aria-hidden="true"
-          />
-        </template>
-        <template #before>
-          <ResultSourcePanel
-            v-if="resultFilters"
-            :filters="resultFilters"
-            :disabled="resultFiltersDisabled"
-            @change="changeResultFilters"
-          />
-          <details
-            v-if="state.classifications?.length"
-            class="rpc-classifications"
-            open
+      <div v-if="showLabels" class="rpc-label-column">
+        <CommonLabelPanel
+          class="rpc-labels"
+          :controlled-view="labelPanelView"
+          :disabled="disabled"
+          compact
+        >
+          <template #label-prefix="{ item }">
+            <span
+              v-if="getLabelColor(item.id)"
+              class="rpc-label-color"
+              :style="{ backgroundColor: getLabelColor(item.id) }"
+              aria-hidden="true"
+            />
+          </template>
+          <template #before>
+            <ResultSourcePanel
+              v-if="resultFilters"
+              :filters="resultFilters"
+              :disabled="resultFiltersDisabled"
+              @change="changeResultFilters"
+            />
+            <details
+              v-if="state.classifications?.length"
+              class="rpc-classifications"
+              open
+            >
+              <summary class="rpc-heading pd-12 font-base">
+                {{ $t("scenarioRoad.classifications") }}
+              </summary>
+              <template v-if="state.hasClassifications">
+                <ScenarioPropertyForm
+                  v-for="group in classificationForms"
+                  :key="group.key"
+                  :schema="group.schema"
+                  :values="group.values"
+                  :disabled="classificationDisabled"
+                  :theme="theme"
+                  @change="group.change"
+                />
+              </template>
+              <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
+            </details>
+            <h3 class="rpc-heading pd-12 font-base">
+              {{ $t("scenarioRoad.labels") }}
+            </h3>
+          </template>
+        </CommonLabelPanel>
+        <section
+          class="rpc-global-labels"
+          :aria-label="$t('scenarioIframeLayout.globalLabels')"
+        >
+          <button
+            type="button"
+            class="rpc-global-toggle rpc-heading pd-12 font-base font-bold flex-between"
+            :aria-expanded="globalExpanded"
+            aria-controls="road-global-label-list"
+            @click="toggleGlobalLabels"
           >
-            <summary class="rpc-heading pd-12 font-base">
-              {{ $t("scenarioRoad.classifications") }}
-            </summary>
-            <template v-if="state.hasClassifications">
-              <ScenarioPropertyForm
-                v-for="group in classificationForms"
-                :key="group.key"
-                :schema="group.schema"
-                :values="group.values"
-                :disabled="classificationDisabled"
-                :theme="theme"
-                @change="group.change"
-              />
-            </template>
-            <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
-          </details>
-          <h3 class="rpc-heading pd-12 font-base">
-            {{ $t("scenarioRoad.labels") }}
-          </h3>
-        </template>
-      </CommonLabelPanel>
+            <span>{{ $t("scenarioIframeLayout.globalLabels") }}</span>
+            <UpOutlined v-if="globalExpanded" />
+            <DownOutlined v-else />
+          </button>
+          <div
+            v-if="globalExpanded"
+            id="road-global-label-list"
+            class="rpc-global-content"
+          >
+            <div v-if="globalLabelRows.length" class="rpc-global-list">
+              <button
+                v-for="label in globalLabelRows"
+                :key="label.id"
+                type="button"
+                class="rpc-global-label flex items-center font-base"
+                :class="{ 'rpc-global-label--active': label.active }"
+                :aria-pressed="label.active"
+                :disabled="busy"
+                @click="label.open"
+              >
+                <span
+                  v-if="label.color"
+                  class="rpc-label-color"
+                  :style="{ backgroundColor: label.color }"
+                  aria-hidden="true"
+                />
+                <span class="rpc-global-name" :title="label.label">{{
+                  label.label
+                }}</span>
+              </button>
+            </div>
+            <a-empty v-else />
+          </div>
+        </section>
+      </div>
       <section v-if="showProperties" class="rpc-properties">
         <h3 v-if="!embedded" class="rpc-heading pd-12 font-base">
           {{ $t("scenarioRoad.properties") }}
@@ -134,7 +180,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { DownOutlined, UpOutlined } from "@ant-design/icons-vue";
 import { useRoute } from "vue-router";
 import { useThemeStore } from "@/stores/theme";
 import CommonLabelPanel from "../common/LabelPanel.vue";
@@ -177,6 +224,11 @@ const {
 );
 const themeStore = useThemeStore();
 const route = useRoute();
+const globalExpanded = ref(false);
+/** 切换底部分区的展开状态，内容在标题下方显示，不改变全局标签选择。 */
+function toggleGlobalLabels() {
+  globalExpanded.value = !globalExpanded.value;
+}
 // 宿主将右栏和属性浮窗独立放置；无分区参数时仍保留开发预览。
 const embedded = computed(() =>
   ["labels", "properties"].includes(String(route.query.panel)),
@@ -236,6 +288,15 @@ const sendAction = computed(() => {
   return (action: RoadAction) => {
     if (context) dispatch(action, context);
   };
+});
+// 条目回调绑定本次快照，切样本后残留的点击不能打开另一任务的全局属性。
+const globalLabelRows = computed(() => {
+  const send = sendAction.value;
+  return (state.value?.globalLabels ?? []).map((label) => ({
+    ...label,
+    active: label.id === state.value?.globalLabelId,
+    open: () => send({ type: "open-global-properties", labelId: label.id }),
+  }));
 });
 // 全局属性沿用帧字段值；绑定本次渲染的上下文，切帧后的迟到回调由 dispatch 拒绝。
 const classificationDisabled = computed(
@@ -335,13 +396,21 @@ function handleSubmit() {
   min-height: 0;
   flex: 1;
 }
-.rpc-labels,
+.rpc-label-column,
 .rpc-properties {
   min-width: 0;
   overflow: auto;
 }
-.rpc-labels {
+.rpc-label-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-right: 1px solid var(--dm-border);
+}
+.rpc-label-column .rpc-labels {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 .rpc-label-color {
   display: inline-block;
@@ -350,6 +419,59 @@ function handleSubmit() {
   margin-right: 8px;
   border-radius: 2px;
   vertical-align: middle;
+}
+.rpc-global-labels {
+  flex: none;
+  margin-top: auto;
+  border-top: 1px solid var(--dm-border);
+}
+.rpc-global-toggle {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-bg-container);
+  text-align: left;
+  cursor: pointer;
+}
+.rpc-global-toggle:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -2px;
+}
+.rpc-global-content {
+  max-height: 40vh;
+  overflow: auto;
+}
+.rpc-global-list {
+  padding: 4px;
+}
+.rpc-global-label {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  text-align: left;
+  color: var(--dm-text);
+  background: transparent;
+  cursor: pointer;
+}
+.rpc-global-label:hover,
+.rpc-global-label--active {
+  background: var(--dm-primary-bg);
+}
+.rpc-global-label:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -2px;
+}
+.rpc-global-label .rpc-label-color {
+  flex: none;
+}
+.rpc-global-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .rpc-heading {
   margin: 0;
@@ -363,10 +485,11 @@ function handleSubmit() {
 .rpc-panel--embedded .rpc-body {
   display: block;
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
 }
-.rpc-panel--embedded .rpc-labels {
+.rpc-panel--embedded .rpc-label-column {
   border: 0;
+  height: 100%;
 }
 .rpc-classifications {
   border-bottom: 1px solid var(--dm-border);
@@ -381,9 +504,6 @@ function handleSubmit() {
 }
 .rpc-panel--embedded {
   overflow: hidden;
-}
-.rpc-panel--embedded .rpc-labels {
-  overflow: visible;
 }
 .rpc-panel--embedded .road-result-source {
   border: 0;
@@ -437,7 +557,7 @@ function handleSubmit() {
     flex-direction: column;
     flex: none;
   }
-  .rpc-labels {
+  .rpc-label-column {
     border-right: 0;
     border-bottom: 1px solid var(--dm-border);
   }

@@ -57,6 +57,13 @@ body {
   min-width: 320px;
 }
 
+/* 全屏弹窗 iframe 透出工作台内容，遮罩由弹窗组件单独绘制。 */
+html.scenario-modal-embedded-page,
+html.scenario-modal-embedded-page body,
+html.scenario-modal-embedded-page #app {
+  background: transparent;
+}
+
 .pointer {
   cursor: pointer;
 }

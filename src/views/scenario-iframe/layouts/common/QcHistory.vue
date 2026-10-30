@@ -1,6 +1,11 @@
 <template>
   <section class="qc-history-layout" :class="{ 'qch-compact': compact }">
-    <main class="qch-panel">
+    <ScenarioPanelLoading
+      v-if="props.loading"
+      class="qch-panel-loading"
+      loading
+    />
+    <main v-show="!props.loading" class="qch-panel">
       <header v-if="!compact" class="qch-header">
         <h1 class="qch-title font-md font-bold">
           {{ $t(props.titleKey) }}
@@ -39,12 +44,6 @@
             >{{ t("scenarioQuality.locateObject") }}</a-button
           >
         </div>
-        <a-alert
-          v-if="locateMessage"
-          :message="locateMessage"
-          :type="locateAlertType"
-          show-icon
-        />
         <CommonQualityPanel class="qch-detail" :record="selected" compact />
       </template>
       <template v-else>
@@ -67,21 +66,19 @@
           </a-button>
           <a-button
             v-if="controlled"
-            :loading="loading"
+            :loading="queryLoading"
             @click="handleRefresh"
             >{{ t("scenarioQuality.refreshHistory") }}</a-button
           >
         </div>
 
         <div class="qch-content">
-          <a-alert v-if="loadError" type="error" show-icon :message="loadError">
-            <template #action
-              ><a-button @click="loadHistory">{{
-                t("scenarioQuality.retry")
-              }}</a-button></template
-            >
-          </a-alert>
-          <a-spin v-else-if="loading" class="qch-loading" />
+          <a-spin v-if="queryLoading" class="qch-loading" />
+          <div
+            v-else-if="loadError"
+            class="qch-load-failed"
+            aria-hidden="true"
+          />
           <ScenarioQcHistory
             v-else
             :items="displayItems"
@@ -100,27 +97,6 @@
         />
       </template>
     </main>
-
-    <aside v-if="!compact" class="qch-rail">
-      <a-button
-        type="text"
-        class="qch-rail-button"
-        :title="$t('scenarioIframeLayout.annotationObjects')"
-        :aria-label="$t('scenarioIframeLayout.annotationObjects')"
-        @click="handleLabelOpen"
-      >
-        <ScenarioRailIcon type="objects" />
-      </a-button>
-      <a-button
-        type="text"
-        class="qch-rail-button qch-rail-button--active"
-        :title="$t(props.titleKey)"
-        :aria-label="$t(props.titleKey)"
-        @click="handleRefresh"
-      >
-        <ScenarioRailIcon type="quality" />
-      </a-button>
-    </aside>
   </section>
 </template>
 
@@ -133,6 +109,7 @@ import {
   FilterOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
 import {
@@ -147,8 +124,8 @@ import type {
   QualitySession,
   QualitySessionRecord,
 } from "./qualitySession";
-import ScenarioRailIcon from "./ScenarioRailIcon.vue";
 import CommonQualityPanel from "./QualityPanel.vue";
+import ScenarioPanelLoading from "./ScenarioPanelLoading.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -164,6 +141,8 @@ const props = withDefaults(
     dataSource?: QualityDataSource;
     refreshKey?: number;
     compact?: boolean;
+    /** 外部适配层的首次业务加载状态，布局和文案由公共面板统一处理。 */
+    loading?: boolean;
     locate?: (record: QualitySessionRecord) => Promise<QualityActionResult>;
   }>(),
   {
@@ -174,13 +153,13 @@ const props = withDefaults(
     session: undefined,
     dataSource: undefined,
     refreshKey: 0,
+    loading: false,
     locate: undefined,
   },
 );
 
 const emit = defineEmits<{
   (event: "close"): void;
-  (event: "label-open"): void;
   (event: "refresh"): void;
   (event: "filter", keyword: string): void;
   (event: "select", record: QualityHistoryRecord): void;
@@ -195,11 +174,10 @@ const records = ref<QualitySessionRecord[]>([]);
 const page = ref(1);
 const pageSize = 10;
 const total = ref(0);
-const loading = ref(false);
-const loadError = ref("");
+const queryLoading = ref(false);
+const loadError = ref(false);
 const selected = ref<QualitySessionRecord>();
 const locating = ref(false);
-const locateStatus = ref<QualityActionResult["status"] | "">("");
 let queryOperation = 0;
 let locateOperation = 0;
 /** 数据源存在即隔离旧 items 路径，初始化期间不展示其他会话数据。 */
@@ -249,17 +227,6 @@ const canLocate = computed(() =>
       selected.value.objectExists !== false,
   ),
 );
-const locateMessage = computed(() =>
-  locateStatus.value ? t(`scenarioQuality.locate.${locateStatus.value}`) : "",
-);
-const locateAlertType = computed(() =>
-  locateStatus.value === "success"
-    ? "success"
-    : locateStatus.value === "failed"
-      ? "error"
-      : "warning",
-);
-
 // 新会话、数据源或保存刷新信号到达时重新查询；卸载时由 Vue 注销监听。
 watch(
   [
@@ -281,26 +248,30 @@ async function loadHistory() {
   const current = ++queryOperation;
   const session = props.session;
   records.value = [];
-  loadError.value = "";
+  loadError.value = false;
   if (!session || !props.dataSource) {
-    loading.value = false;
+    queryLoading.value = false;
     total.value = 0;
     return;
   }
-  loading.value = true;
+  queryLoading.value = true;
   try {
     const result = await props.dataSource.list(session, page.value, pageSize);
     if (current !== queryOperation) return;
     records.value = result.records;
     total.value = result.total;
   } catch (error) {
-    if (current === queryOperation)
-      loadError.value =
+    if (current === queryOperation) {
+      total.value = 0;
+      loadError.value = true;
+      message.error(
         error instanceof Error
           ? error.message
-          : t("scenarioIframeLayout.loadFailed");
+          : t("scenarioIframeLayout.loadFailed"),
+      );
+    }
   } finally {
-    if (current === queryOperation) loading.value = false;
+    if (current === queryOperation) queryLoading.value = false;
   }
 }
 
@@ -324,8 +295,15 @@ function handlePageChange(value: number) {
 function handleBack() {
   selected.value = undefined;
   locating.value = false;
-  locateStatus.value = "";
   locateOperation += 1;
+}
+
+/** 将宿主定位结果转换为一次性消息，避免在详情区追加状态条。 */
+function notifyLocate(status: QualityActionResult["status"]) {
+  const content = t(`scenarioQuality.locate.${status}`);
+  if (status === "success") message.success(content);
+  else if (status === "failed") message.error(content);
+  else message.warning(content);
 }
 
 /** 公共层只管理定位请求状态，真正切帧/选择由宿主回调完成。 */
@@ -334,17 +312,16 @@ async function handleLocate() {
     return;
   const current = ++locateOperation;
   locating.value = true;
-  locateStatus.value = "";
   try {
     const result = await props.locate(selected.value);
     if (
       current === locateOperation &&
       result.sessionId === props.session?.sessionId
     )
-      locateStatus.value = result.status;
+      notifyLocate(result.status);
   } catch {
     // 通信失败必须显示失败状态，不把目标缺失与通信异常混为成功。
-    if (current === locateOperation) locateStatus.value = "failed";
+    if (current === locateOperation) notifyLocate("failed");
   } finally {
     if (current === locateOperation) locating.value = false;
   }
@@ -364,11 +341,6 @@ const sampleCommentVisible = computed(
 /** 请求宿主关闭当前质检历史 iframe。 */
 function handleClose() {
   emit("close");
-}
-
-/** 请求宿主切回标注对象面板，历史列表状态由当前 iframe 保持。 */
-function handleLabelOpen() {
-  emit("label-open");
 }
 
 /** 将历史搜索词交给业务布局，公共外壳不直接过滤模板数据。 */
@@ -396,14 +368,18 @@ function handleSampleComment() {
 
 <style scoped lang="less">
 .qc-history-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  display: block;
   width: 100%;
   height: 100%;
-  min-width: 358px;
+  min-width: 310px;
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
+}
+
+.qch-panel-loading {
+  width: 100%;
+  height: 100%;
 }
 
 .qch-panel {
@@ -443,8 +419,7 @@ function handleSampleComment() {
   padding: 0 12px;
 }
 
-.qch-icon-button,
-.qch-rail-button {
+.qch-icon-button {
   color: var(--dm-text-2);
 }
 
@@ -485,52 +460,6 @@ function handleSampleComment() {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.qch-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  padding-top: 0;
-  background: var(--dm-bg-layout);
-}
-
-.qch-rail-button {
-  display: inline-flex;
-  width: 48px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-size: 0.22rem;
-}
-
-/* 两个入口分别对齐左侧标题栏与搜索工具栏，图标由按钮自身保持垂直居中。 */
-.qch-rail-button:first-child {
-  height: 72px;
-  flex: 0 0 72px;
-}
-
-.qch-rail-button:nth-child(2) {
-  height: 60px;
-  flex: 0 0 60px;
-}
-
-.qch-rail-button svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-
-.qch-rail-button--active {
-  color: var(--dm-primary);
-  background: var(--dm-bg-container);
-}
-
-.qch-rail-button--active:hover,
-.qch-rail-button--active:focus {
-  color: var(--dm-primary);
-  background: var(--dm-bg-container);
 }
 
 .qch-compact {

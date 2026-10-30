@@ -238,13 +238,14 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
     >
       <a-button
         type="primary"
+        size="large"
         :loading="submitting"
         :disabled="created"
         @click="handleSubmit"
       >
         {{ t("labelTemplate.create.confirm") }}
       </a-button>
-      <a-button :disabled="submitting" @click="handleCancel">
+      <a-button size="large" :disabled="submitting" @click="handleCancel">
         {{ t("labelTemplate.actions.cancel") }}
       </a-button>
     </footer>

@@ -2,11 +2,11 @@
   <section
     class="scenario-label-panel"
     :class="{
-      'scenario-label-panel--collapsed': collapsed,
       'scenario-label-panel--compact': compact,
     }"
   >
-    <main class="slp-panel">
+    <ScenarioPanelLoading v-if="loading" class="slp-loading" loading />
+    <main v-show="!loading" class="slp-panel">
       <slot name="header">
         <header v-if="!compact" class="slp-header">
           <h1 class="slp-title font-md font-bold">
@@ -51,6 +51,7 @@
           :key="controlledView?.key"
           :items="regularLabels"
           :active="labelId"
+          :expand-token="labelExpandToken"
           object-actions
           :multiple="!controlledView"
           :delete-enabled="!!controlledView"
@@ -151,41 +152,11 @@
         </section>
       </footer>
     </main>
-
-    <aside v-if="!compact" class="slp-rail">
-      <a-button
-        type="text"
-        class="slp-rail-button slp-rail-button--active"
-        :title="
-          collapsed
-            ? $t('scenarioIframeLayout.expandPanel')
-            : $t('scenarioIframeLayout.annotationObjects')
-        "
-        :aria-label="
-          collapsed
-            ? $t('scenarioIframeLayout.expandPanel')
-            : $t('scenarioIframeLayout.annotationObjects')
-        "
-        @click="handleAnnotationObjectsOpen"
-      >
-        <ScenarioRailIcon type="objects" />
-      </a-button>
-      <a-button
-        v-if="qualityEnabled"
-        type="text"
-        class="slp-rail-button"
-        :title="$t('scenarioIframeLayout.qualityComment')"
-        :aria-label="$t('scenarioIframeLayout.qualityComment')"
-        @click="handleQualityOpen"
-      >
-        <ScenarioRailIcon type="quality" />
-      </a-button>
-    </aside>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {
   CloseOutlined,
@@ -195,7 +166,7 @@ import {
 } from "@ant-design/icons-vue";
 
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
-import ScenarioRailIcon from "./ScenarioRailIcon.vue";
+import ScenarioPanelLoading from "./ScenarioPanelLoading.vue";
 import AnnotationList from "./AnnotationList.vue";
 import type { ControlledLabelPanelView } from "./composables/useControlledLabelPanel";
 import {
@@ -203,9 +174,6 @@ import {
   type LabelPanelEmit,
   type LabelPanelProps,
 } from "./composables/useLabelPanelState";
-
-/** 宿主把 iframe 收到工具栏宽度时，布局只保留右侧工具栏。 */
-const COLLAPSED_MAX_WIDTH = 64;
 
 const props = withDefaults(
   defineProps<
@@ -215,13 +183,15 @@ const props = withDefaults(
       /** 精简公共装饰，由工作台插槽提供标题和工具区；不改变业务行为。 */
       compact?: boolean;
       disabled?: boolean;
+      /** 业务数据加载状态；公共面板统一展示加载反馈并延后就绪通知。 */
+      loading?: boolean;
     }
   >(),
   {
     labels: () => [],
     objects: () => [],
-    qualityEnabled: true,
     controlledView: undefined,
+    loading: false,
   },
 );
 
@@ -235,6 +205,7 @@ const legacy = props.controlledView
 const labelId = computed(
   () => props.controlledView?.labelId ?? legacy?.labelId.value ?? null,
 );
+const labelExpandToken = computed(() => legacy?.labelExpandToken.value ?? 0);
 const objectId = computed(
   () => props.controlledView?.objectId ?? legacy?.objectId.value ?? null,
 );
@@ -317,65 +288,41 @@ const deleteEnabled = computed(
   () => !!props.controlledView || route.query.mode === "annotation",
 );
 
-/** 收起态由宿主分配的 iframe 宽度决定，布局不维护第二份开关状态。 */
-const collapsed = ref(false);
-let resizeObserver: ResizeObserver | undefined;
+let panelMounted = false;
 
 const keyword = ref("");
 
 onMounted(() => {
   // 受控宿主自行分配尺寸并发送就绪消息，不能触发旧 2D 生命周期。
   if (!legacy) return;
-  // 观察 iframe 视口而不是布局根节点：根节点保持 310px 下限时宽度不会随宿主收缩。
-  const viewport = document.documentElement;
-  const apply = (width: number) => {
-    if (width === 0) return;
-    collapsed.value = width <= COLLAPSED_MAX_WIDTH;
-  };
-  apply(viewport.clientWidth);
-  resizeObserver = new ResizeObserver((entries) => {
-    apply(entries[0]?.contentRect.width ?? 0);
-  });
-  resizeObserver.observe(viewport);
+  panelMounted = true;
   // 入站处理器已在 setup 内注册，此时再请求快照；iframe load 早于 Vue 挂载，不能作为就绪信号。
-  emit("label-ready");
+  if (!props.loading) emit("label-ready");
 });
 
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect();
-});
+watch(
+  () => props.loading,
+  (loading, previousLoading) => {
+    // 数据加载结束后再请求宿主补发快照，避免空配置先进入可交互状态。
+    if (panelMounted && previousLoading && !loading) emit("label-ready");
+  },
+);
 
 /** 请求宿主关闭标注对象 iframe，layout 不直接操作父窗口。 */
 function handleClose() {
   emit("close");
 }
 
-/** 收起态请求宿主重新展开 iframe，展开后的宽度由宿主决定。 */
-function handleExpand() {
-  emit("expand");
-}
-
 /** 将对象搜索词交给具体业务，不在外壳中复制对象状态。 */
 function handleFilter() {
   emit("filter", keyword.value.trim());
 }
-
-/** 标注对象入口在当前面板展开时保持原位，收起时请求宿主恢复右栏。 */
-function handleAnnotationObjectsOpen() {
-  if (collapsed.value) handleExpand();
-}
-
-/** 请求宿主打开质检批注 iframe。 */
-function handleQualityOpen() {
-  emit("quality-open");
-}
 </script>
 
 <style scoped lang="less">
-/* 宿主按 310px 卡片 + 48px 工具栏分配宽度，不设更宽的固定下限。 */
+/* 场景工具栏由宿主渲染，iframe 只占业务面板区域。 */
 .scenario-label-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  display: block;
   width: 100%;
   height: 100%;
   min-width: 310px;
@@ -386,20 +333,15 @@ function handleQualityOpen() {
   box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
-/* 宿主把整栏收到 48px 时只保留工具栏，作为再次展开的入口。 */
-.scenario-label-panel--collapsed {
-  grid-template-columns: 48px;
-  min-width: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.scenario-label-panel--collapsed .slp-panel {
-  display: none;
+.slp-loading {
+  width: 100%;
+  height: 100%;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-panel {
   display: flex;
+  /* 外层改为 block 后需显式满高，保证列表滚动和固定标签的底部位置。 */
+  height: 100%;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
@@ -423,9 +365,7 @@ function handleQualityOpen() {
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-icon-button,
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button {
+  .slp-icon-button {
   color: var(--dm-text-2);
 }
 
@@ -700,60 +640,6 @@ function handleQualityOpen() {
   transform: rotate(-90deg);
 }
 
-:where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-rail {
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  overflow: hidden;
-  padding-top: 0;
-  background: var(--dm-bg-layout);
-}
-
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button {
-  display: inline-flex;
-  width: 48px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-size: 0.22rem;
-}
-
-/* 标注对象行对齐标题栏，质检批注行对齐搜索栏，两枚图标始终垂直居中。 */
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button:first-child {
-  height: 72px;
-  flex: 0 0 72px;
-}
-
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button:nth-child(2) {
-  height: 60px;
-  flex: 0 0 60px;
-}
-
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button
-  svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button--active {
-  color: var(--dm-primary);
-  background: var(--dm-bg-container);
-}
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button--active:hover,
-:where(.scenario-label-panel:not(.scenario-label-panel--compact))
-  .slp-rail-button--active:focus {
-  color: var(--dm-primary);
-  background: var(--dm-bg-container);
-}
 /* 精简展示仅去掉公共装饰，标签/对象业务与模板仍由本组件统一提供。 */
 .scenario-label-panel--compact {
   display: block;
