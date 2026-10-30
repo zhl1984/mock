@@ -57,11 +57,16 @@ body {
   min-width: 320px;
 }
 
-/* 全屏弹窗 iframe 透出工作台内容，遮罩由弹窗组件单独绘制。 */
+/* 全屏弹窗 iframe 透出工作台内容，遮罩由弹窗组件单独绘制。
+   深色主题的 color-scheme 会把透明文档画成黑底，必须改回 normal。 */
 html.scenario-modal-embedded-page,
 html.scenario-modal-embedded-page body,
-html.scenario-modal-embedded-page #app {
-  background: transparent;
+html.scenario-modal-embedded-page #app,
+html.scenario-modal-embedded-page .scenario-iframe-page,
+html.scenario-modal-embedded-page .sip__panel {
+  color-scheme: normal;
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 .pointer {

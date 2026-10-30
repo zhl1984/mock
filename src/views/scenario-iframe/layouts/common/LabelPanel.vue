@@ -92,7 +92,7 @@
                   :object="item"
                   :active="annotationId"
                   :names="annotationNames"
-                  :disabled="disabled"
+                  :disabled="annotationDeleteDisabled"
                   @active="handleAnnotationActive"
                   @delete="handleAnnotationDelete"
                 />
@@ -286,6 +286,10 @@ const route = useRoute();
 /** 删除属于标注编辑能力，质检和查看模式均不显示危险操作。 */
 const deleteEnabled = computed(
   () => !!props.controlledView || route.query.mode === "annotation",
+);
+/** 对象下框的删除与对象删除同一规则，质检模式只保留选中。 */
+const annotationDeleteDisabled = computed(
+  () => props.disabled || !deleteEnabled.value,
 );
 
 let panelMounted = false;

@@ -386,6 +386,7 @@ function handleSampleComment() {
   display: flex;
   min-width: 0;
   min-height: 0;
+  height: 100%;
   flex-direction: column;
   overflow: hidden;
   background: var(--dm-bg-container);
