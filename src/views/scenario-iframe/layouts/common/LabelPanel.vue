@@ -46,14 +46,19 @@
       </slot>
       <slot name="before" />
       <div class="slp-content">
+        <a-empty
+          v-if="searchEmpty"
+          :description="$t('scenarioIframeLayout.noSearchResults')"
+        />
         <!-- 多开分组各自展开：每个标签分组只渲染自己名下的对象。 -->
         <ScenarioLabelForm
           :key="controlledView?.key"
           :items="regularLabels"
           :active="labelId"
           :expand-token="labelExpandToken"
+          :expanded-keys="searchExpandedKeys"
           object-actions
-          :multiple="!controlledView"
+          :multiple="searching || !controlledView"
           :delete-enabled="!!controlledView"
           :disabled="disabled"
           v-on="labelEvents"
@@ -80,8 +85,10 @@
               :disabled="disabled"
               v-on="objectEvents"
             >
-              <template v-if="!controlledView" #prefix="{ index }">
-                <span class="slp-object-index">{{ index + 1 }}</span>
+              <template v-if="!controlledView" #prefix="{ item }">
+                <span class="slp-object-index">{{
+                  getObjectIndex(item.id)
+                }}</span>
               </template>
               <template #suffix="{ item }">
                 <AnnotationList
@@ -144,8 +151,10 @@
               :active="objectId"
               @active-change="handleObjectActiveChange"
             >
-              <template #prefix="{ index }">
-                <span class="slp-object-index">{{ index + 1 }}</span>
+              <template #prefix="{ item }">
+                <span class="slp-object-index">{{
+                  getObjectIndex(item.id)
+                }}</span>
               </template>
             </ScenarioObjectForm>
           </div>
@@ -168,6 +177,7 @@ import {
 import { SCENARIO_TEMPLATE_COMPONENTS } from "../../templates";
 import ScenarioPanelLoading from "./ScenarioPanelLoading.vue";
 import AnnotationList from "./AnnotationList.vue";
+import type { ScenarioObjectFormItem } from "../../templates/types";
 import type { ControlledLabelPanelView } from "./composables/useControlledLabelPanel";
 import {
   useLabelPanelState,
@@ -222,10 +232,46 @@ const annotationNames = computed(
 const allowMultipleAnnotationsPerObject = computed(
   () => props.allowMultipleAnnotationsPerObject === true,
 );
-const regularLabels = computed(
+const keyword = ref("");
+const search = computed(() => keyword.value.trim().toLocaleLowerCase());
+const searching = computed(() => Boolean(search.value));
+const allRegularLabels = computed(
   () => props.controlledView?.labels ?? legacy?.regularLabels.value ?? [],
 );
-const pinnedLabels = computed(() => legacy?.pinnedLabels.value ?? []);
+const regularLabels = computed(() =>
+  allRegularLabels.value.filter(
+    (label) => !searching.value || getObjectProps(label.id).items.length > 0,
+  ),
+);
+const pinnedLabels = computed(() =>
+  (legacy?.pinnedLabels.value ?? []).filter(
+    (label) => !searching.value || objectsByLabelId(label.id).length > 0,
+  ),
+);
+// 仅临时展开命中分组，清空搜索后由模板恢复用户原有折叠状态。
+const searchExpandedKeys = computed(() =>
+  searching.value ? regularLabels.value.map((label) => label.id) : undefined,
+);
+const searchEmpty = computed(
+  () =>
+    searching.value &&
+    !regularLabels.value.length &&
+    !pinnedLabels.value.length,
+);
+// 序号来自完整业务集合，搜索不能让“车2”的序号变成 1。
+const objectIndexes = computed(() => {
+  const indexes = new Map<string | number, number>();
+  const labels = [
+    ...allRegularLabels.value,
+    ...(legacy?.pinnedLabels.value ?? []),
+  ];
+  for (const label of labels) {
+    getAllObjectProps(label.id).items.forEach((item, index) => {
+      indexes.set(item.id, index + 1);
+    });
+  }
+  return indexes;
+});
 const labelEvents = computed(
   () =>
     props.controlledView?.labelEvents ?? {
@@ -242,23 +288,42 @@ const objectEvents = computed(
 );
 /** 固定分组只属于旧默认入口，保持原有展开及选择行为。 */
 function objectsByLabelId(id: number) {
-  return legacy?.objectsByLabelId(id) ?? [];
+  return filterObjects(legacy?.objectsByLabelId(id) ?? []);
 }
-/** 公共模板只读取业务展示对象，受控时不建立第二份本地集合。 */
-function getObjectProps(id: string | number) {
+/** 保留完整对象集合供编号和业务动作使用，不将搜索结果写回宿主。 */
+function getAllObjectProps(id: string | number) {
   return (
     props.controlledView?.getObjectProps(id) ?? {
-      items: typeof id === "number" ? objectsByLabelId(id) : [],
+      items: typeof id === "number" ? (legacy?.objectsByLabelId(id) ?? []) : [],
       active: objectId.value,
     }
   );
 }
+/** 只匹配对象名称，保留原对象及其标注、属性和显隐信息。 */
+function filterObjects<T extends ScenarioObjectFormItem>(items: T[]): T[] {
+  return search.value
+    ? items.filter((item) =>
+        item.label.toLocaleLowerCase().includes(search.value),
+      )
+    : items;
+}
+/** 公共模板只读取过滤后的展示集合，受控模式仍使用宿主确认的事件和选择。 */
+function getObjectProps(id: string | number) {
+  const objectProps = getAllObjectProps(id);
+  return { ...objectProps, items: filterObjects(objectProps.items) };
+}
+/** 查询原始标签内序号，避免搜索结果重排编号。 */
+function getObjectIndex(id: string | number) {
+  return objectIndexes.value.get(id);
+}
 /** 固定标签展开状态继续由原状态模块维护。 */
 function isPinnedExpanded(id: number) {
-  return legacy?.isPinnedExpanded(id) ?? false;
+  return searching.value || (legacy?.isPinnedExpanded(id) ?? false);
 }
 /** 仅旧入口使用固定分组，不改变原展开规则。 */
 function handlePinnedToggle(id: number) {
+  // 搜索期间保持命中项可见，不能改写搜索前的固定分组折叠状态。
+  if (searching.value) return;
   legacy?.handlePinnedToggle(id);
 }
 /** 固定对象可无标注，继续走旧属性打开逻辑。 */
@@ -294,8 +359,6 @@ const annotationDeleteDisabled = computed(
 
 let panelMounted = false;
 
-const keyword = ref("");
-
 onMounted(() => {
   // 受控宿主自行分配尺寸并发送就绪消息，不能触发旧 2D 生命周期。
   if (!legacy) return;
@@ -317,7 +380,7 @@ function handleClose() {
   emit("close");
 }
 
-/** 将对象搜索词交给具体业务，不在外壳中复制对象状态。 */
+/** 保留筛选通知契约；关键词匹配已由本地展示集合即时完成。 */
 function handleFilter() {
   emit("filter", keyword.value.trim());
 }
