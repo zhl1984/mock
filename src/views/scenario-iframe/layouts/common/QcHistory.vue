@@ -97,27 +97,6 @@
         />
       </template>
     </main>
-
-    <aside v-if="!compact" v-show="!props.loading" class="qch-rail">
-      <a-button
-        type="text"
-        class="qch-rail-button"
-        :title="$t('scenarioIframeLayout.annotationObjects')"
-        :aria-label="$t('scenarioIframeLayout.annotationObjects')"
-        @click="handleLabelOpen"
-      >
-        <ScenarioRailIcon type="objects" />
-      </a-button>
-      <a-button
-        type="text"
-        class="qch-rail-button qch-rail-button--active"
-        :title="$t(props.titleKey)"
-        :aria-label="$t(props.titleKey)"
-        @click="handleRefresh"
-      >
-        <ScenarioRailIcon type="quality" />
-      </a-button>
-    </aside>
   </section>
 </template>
 
@@ -145,7 +124,6 @@ import type {
   QualitySession,
   QualitySessionRecord,
 } from "./qualitySession";
-import ScenarioRailIcon from "./ScenarioRailIcon.vue";
 import CommonQualityPanel from "./QualityPanel.vue";
 import ScenarioPanelLoading from "./ScenarioPanelLoading.vue";
 
@@ -182,7 +160,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (event: "close"): void;
-  (event: "label-open"): void;
   (event: "refresh"): void;
   (event: "filter", keyword: string): void;
   (event: "select", record: QualityHistoryRecord): void;
@@ -366,11 +343,6 @@ function handleClose() {
   emit("close");
 }
 
-/** 请求宿主切回标注对象面板，历史列表状态由当前 iframe 保持。 */
-function handleLabelOpen() {
-  emit("label-open");
-}
-
 /** 将历史搜索词交给业务布局，公共外壳不直接过滤模板数据。 */
 function handleFilter() {
   emit("filter", keyword.value.trim());
@@ -396,18 +368,18 @@ function handleSampleComment() {
 
 <style scoped lang="less">
 .qc-history-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  display: block;
   width: 100%;
   height: 100%;
-  min-width: 358px;
+  min-width: 310px;
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
 }
 
 .qch-panel-loading {
-  grid-column: 1 / -1;
+  width: 100%;
+  height: 100%;
 }
 
 .qch-panel {
@@ -447,8 +419,7 @@ function handleSampleComment() {
   padding: 0 12px;
 }
 
-.qch-icon-button,
-.qch-rail-button {
+.qch-icon-button {
   color: var(--dm-text-2);
 }
 
@@ -489,52 +460,6 @@ function handleSampleComment() {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.qch-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  padding-top: 0;
-  background: var(--dm-bg-layout);
-}
-
-.qch-rail-button {
-  display: inline-flex;
-  width: 48px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-size: 0.22rem;
-}
-
-/* 两个入口分别对齐左侧标题栏与搜索工具栏，图标由按钮自身保持垂直居中。 */
-.qch-rail-button:first-child {
-  height: 72px;
-  flex: 0 0 72px;
-}
-
-.qch-rail-button:nth-child(2) {
-  height: 60px;
-  flex: 0 0 60px;
-}
-
-.qch-rail-button svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-
-.qch-rail-button--active {
-  color: var(--dm-primary);
-  background: var(--dm-bg-container);
-}
-
-.qch-rail-button--active:hover,
-.qch-rail-button--active:focus {
-  color: var(--dm-primary);
-  background: var(--dm-bg-container);
 }
 
 .qch-compact {

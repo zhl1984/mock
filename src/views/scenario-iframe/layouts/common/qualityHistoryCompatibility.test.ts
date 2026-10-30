@@ -75,19 +75,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("旧 items 模式保留上游样本批注入口与历史刷新事件", async () => {
+it("旧 items 模式保留上游样本批注入口", async () => {
   const sampleComment = vi.fn();
-  const refresh = vi.fn();
   const root = mount({
     showSampleComment: true,
     onSampleComment: sampleComment,
-    onRefresh: refresh,
   });
   await settle();
   namedButton(root, "样本批注")!.click();
-  namedButton(root, "质检历史")!.click();
   expect(sampleComment).toHaveBeenCalledOnce();
-  expect(refresh).toHaveBeenCalledOnce();
 });
 
 it("样本批注默认关闭且查看模式不开放新增入口", async () => {
@@ -147,7 +143,8 @@ it("受控历史刷新回到第一页且不再通知外部重复查询", async (
   root.querySelector<HTMLElement>('[title="2"]')!.click();
   await settle();
   expect(list).toHaveBeenLastCalledWith(session, 2, 10);
-  namedButton(root, "质检历史")!.click();
+  // 宿主工具栏不再由面板渲染，改用面板自带的刷新按钮触发同一刷新逻辑。
+  namedButton(root, "刷新")!.click();
   await settle();
   expect(list).toHaveBeenCalledTimes(3);
   expect(list).toHaveBeenLastCalledWith(session, 1, 10);
