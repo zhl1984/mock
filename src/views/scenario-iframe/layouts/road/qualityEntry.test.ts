@@ -11,6 +11,8 @@ const shared = vi.hoisted(() => ({
   history: {} as Record<string, unknown>,
   layoutId: "pc-qc",
   save: vi.fn(),
+  openDetail: vi.fn(),
+  refresh: vi.fn(),
 }));
 vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("vue-router", () => ({
@@ -38,7 +40,12 @@ vi.mock("../common/QcHistory.vue", () => ({
     setup(_props: unknown, { attrs }: SetupContext) {
       return () => {
         shared.history = { ...attrs };
-        return h("div");
+        return h("div", [
+          h("button", { class: "sqh-record", onClick: shared.openDetail }, [
+            h("span", "历史意见"),
+          ]),
+          h("button", { onClick: shared.refresh }, "刷新"),
+        ]);
       };
     },
   },
@@ -115,6 +122,19 @@ afterEach(() => {
 });
 
 describe("road 质检会话与宿主确认", () => {
+  it("PC 历史卡片不进入详情，刷新按钮仍可操作", async () => {
+    app.unmount();
+    shared.layoutId = "pc-qc-history";
+    mountEntry();
+    send("QUALITY_SESSION_SYNC", { ...session, canCreate: false });
+    await nextTick();
+    root.querySelector("span")!.click();
+    root.querySelector<HTMLButtonElement>(".sqh-record")!.click();
+    expect(shared.openDetail).not.toHaveBeenCalled();
+    root.querySelectorAll("button")[1]!.click();
+    expect(shared.refresh).toHaveBeenCalledOnce();
+  });
+
   it("road 绘制保存操作并调用公共插槽能力，不另建保存流程", async () => {
     send("QUALITY_SESSION_SYNC", session);
     await nextTick();
