@@ -1,5 +1,11 @@
 # pc-tool 道路工作台接入需求
 
+## HTTP 环境质检标识兼容（2026-10-30）
+
+- 样本评论、对象评论和质检历史窗口必须在普通 HTTP 环境及缺少 `crypto.randomUUID` 的浏览器中正常初始化。PC 宿主沿用已安装 Three.js 的 UUID 工具创建会话标识；场景端保存前确认、定位请求和开发 Mock 记录复用现有 `generateId()`，不直接调用原生 UUID。
+- 标识仅用于窗口会话和异步消息关联，不作为安全凭据或真实业务主键；权限、目标校验及过期回执隔离保持原有规则。
+- 验收覆盖 `crypto` 整体缺失、仅 `randomUUID` 缺失时的三个窗口入口、独立会话标识、保存前请求回执及 Mock 保存回读，不提交真实质检意见或审核。
+
 ## 预标注几何恢复（2026-10-30）
 
 - 任务 574、样本 7818 的真实模型对象将 `type/center3D/size3D/rotation3D` 直接放在 `classAttributes.modelObject` 下，没有 `frontObject` 和 `geometry` 包装。PC 专属解码器必须恢复这种结构，同时保留已有 `modelObject.geometry` 结构的读取能力。

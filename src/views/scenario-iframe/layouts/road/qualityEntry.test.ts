@@ -119,9 +119,40 @@ afterEach(() => {
   app.unmount();
   root.remove();
   shared.layoutId = "pc-qc";
+  vi.unstubAllGlobals();
 });
 
 describe("road 质检会话与宿主确认", () => {
+  // 验证 HTTP 环境的请求编号生成、宿主回执关联及 Mock 写入都不依赖原生 UUID。
+  it.each([undefined, {}])(
+    "缺少原生 UUID 时仍完成保存前确认与评论保存：%s",
+    async (crypto) => {
+      vi.stubGlobal("crypto", crypto);
+      send("QUALITY_SESSION_SYNC", session);
+      await nextTick();
+      const api = shared.panel.dataSource as QualityDataSource;
+      const ids = new Set<string>();
+      for (let index = 0; index < 2; index += 1) {
+        const saving = api.save(session, {
+          content: "意见",
+          severity: "MUST_FIX",
+        });
+        await Promise.resolve();
+        const request = validate.mock.calls[index]?.[0];
+        expect(request).toMatchObject({
+          sessionId: session.sessionId,
+          requestId: expect.any(String),
+        });
+        ids.add(request.requestId);
+        send("QUALITY_VALIDATE_RESULT", { ...request, status: "success" });
+        await expect(saving).resolves.toMatchObject({
+          content: "意见",
+          qcId: expect.any(String),
+        });
+      }
+      expect(ids.size).toBe(2);
+    },
+  );
   it("PC 历史卡片不进入详情，刷新按钮仍可操作", async () => {
     app.unmount();
     shared.layoutId = "pc-qc-history";

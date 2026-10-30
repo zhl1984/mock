@@ -43,6 +43,7 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { generateId } from "@/utils/id";
 import { createQualityMockDataSource } from "@/api/scenario-iframe/qualityMock";
 import { createQualityRealDataSource } from "@/api/scenario-iframe/qualityReal";
 import CommonQualityPanel from "../common/QualityPanel.vue";
@@ -138,7 +139,7 @@ function requestHost(
   record?: QualitySessionRecord,
 ): Promise<QualityActionResult> {
   const sessionId = session.value?.sessionId ?? "";
-  const requestId = crypto.randomUUID();
+  const requestId = generateId();
   if (!sessionId)
     return Promise.resolve({ sessionId, requestId, status: "unavailable" });
   return new Promise((resolve) => {
