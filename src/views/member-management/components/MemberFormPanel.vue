@@ -69,9 +69,9 @@ const groupOptions = computed(() =>
     value: group.id,
   })),
 );
-const submitTextKey = computed(() =>
-  isEdit.value ? "memberManagement.form.save" : "memberManagement.form.create",
-);
+// const submitTextKey = computed(() =>
+//   isEdit.value ? "memberManagement.form.save" : "memberManagement.form.create",
+// );
 
 /** 将当前成员快照回显到表单，新增模式则恢复初始值。 */
 function resetForm(): void {
@@ -245,7 +245,7 @@ watch(
         type="primary"
         @click="handleSubmit"
       >
-        {{ t(submitTextKey) }}
+        {{ t("memberManagement.form.create") }}
       </a-button>
       <a-button size="large" :disabled="submitting" @click="handleCancel">
         {{ t("memberManagement.form.cancel") }}

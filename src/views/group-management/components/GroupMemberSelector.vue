@@ -108,7 +108,7 @@ function handleClearMembers(): void {
           v-model:value="keyword"
           allow-clear
           :placeholder="t('groupManagement.editor.placeholders.member')"
-          size="middle"
+          size="large"
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
@@ -222,7 +222,7 @@ function handleClearMembers(): void {
 }
 
 .gms-selected-title {
-  margin: 16px 16px 0;
+  margin: 10px 16px 8px 16px;
   border: 0;
   background: var(--dm-fill-4);
 }
@@ -232,14 +232,16 @@ function handleClearMembers(): void {
   padding-top: 0;
 }
 
+/* 与已选成员行同高、同分隔线，两列成员数据逐行横向对齐。 */
 .gms-option {
   display: flex;
   width: 100%;
-  min-height: 42px;
+  min-height: 48px;
   align-items: center;
   gap: 10px;
   padding: 0;
   border: 0;
+  border-bottom: 1px solid var(--dm-border-secondary);
   background: transparent;
   color: var(--dm-text-2);
   text-align: left;
@@ -250,6 +252,7 @@ function handleClearMembers(): void {
   color: var(--dm-link);
 }
 
+/* 行高与分隔线和左侧候选行保持一致，保证逐行横向对齐。 */
 .gms-selected-member {
   display: flex;
   min-height: 48px;

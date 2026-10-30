@@ -514,6 +514,7 @@ defineExpose({ refresh: loadDetail });
               </a-tabs>
               <DmInput
                 v-model:value="keyword"
+                size="large"
                 class="tdv-search"
                 :placeholder="
                   t('taskManagement.taskDetail.samples.searchPlaceholder')
@@ -607,6 +608,16 @@ defineExpose({ refresh: loadDetail });
 .tdv-submit-button,
 .tdv-approve-button {
   background: #3fd98e;
+  border-color: #3fd98e;
+  color: #fff;
+}
+
+/* 悬浮/按下仅提亮背景，文字与边框保持绿色，不跟随 antd 默认按钮变蓝。 */
+.tdv-submit-button:not(:disabled):hover,
+.tdv-submit-button:not(:disabled):active,
+.tdv-approve-button:not(:disabled):hover,
+.tdv-approve-button:not(:disabled):active {
+  background: #5ee2a2;
   border-color: #3fd98e;
   color: #fff;
 }

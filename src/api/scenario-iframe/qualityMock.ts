@@ -1,4 +1,5 @@
 import { validateQualityForm } from "@/views/scenario-iframe/templates/qualityComment";
+import { generateId } from "@/utils/id";
 import type {
   QualityDataSource,
   QualitySession,
@@ -96,7 +97,7 @@ export function createQualityMockDataSource(
       const record: QualitySessionRecord = {
         ...draft,
         content: draft.content.trim(),
-        qcId: `mock-qc-${crypto.randomUUID()}`,
+        qcId: `mock-qc-${generateId()}`,
         dataSource: "mock",
         taskId: snapshot.taskId,
         qualityTaskId: snapshot.qualityTaskId,

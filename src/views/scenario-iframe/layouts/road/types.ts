@@ -20,6 +20,8 @@ export interface RoadLabel extends ScenarioLabelPanelLabel {
 /** 宿主提供的当前帧 UI 快照，不是标注保存 DTO。 */
 export interface RoadPropertyPanel {
   title: string;
+  /** 全局标签隐藏对象元信息；省略时保持普通对象展示。 */
+  showMetadata?: boolean;
   source: string;
   annotator: string;
   createdAt: string;

@@ -194,7 +194,7 @@ onMounted(() => void loadEditor());
               v-model:value="form.name"
               :maxlength="100"
               :placeholder="t('groupManagement.editor.placeholders.name')"
-              size="middle"
+              size="large"
               @input="handleNameInput"
             />
           </a-form-item>

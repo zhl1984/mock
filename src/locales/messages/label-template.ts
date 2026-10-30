@@ -135,7 +135,7 @@ export default {
   type: { empty: "暂无可用类型" },
   create: {
     title: "新增标签模板",
-    confirm: "创建",
+    confirm: "确认",
     fields: { name: "模板名称", type: "模板类型", description: "描述" },
     placeholders: { name: "请输入模板名称", description: "请输入模板描述" },
     validation: { name: "请输入模板名称", type: "请选择模板类型" },

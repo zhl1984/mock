@@ -419,7 +419,7 @@ export default {
       },
       actions: {
         cancel: "取消",
-        submit: "上传并创建",
+        submit: "确认",
       },
       feedback: {
         success: "上传任务已创建，可在导航栏查看进度",
@@ -872,7 +872,7 @@ export default {
       },
       duplicateAccount: "账号名称存在重复，请修改",
       cancel: "取消",
-      create: "新增成员",
+      create: "确认",
       save: "保存",
     },
     status: { active: "启用", busy: "有进行中工作" },
@@ -982,8 +982,8 @@ export default {
       },
       actions: {
         cancel: "取消",
-        create: "新增分组",
-        save: "保存",
+        create: "确认",
+        save: "确认",
       },
       validation: {
         requiredName: "请输入分组名称",
@@ -1036,8 +1036,8 @@ export default {
       },
       actions: {
         cancel: "取消",
-        create: "新增角色",
-        save: "保存",
+        create: "确认",
+        save: "确认",
       },
       validation: {
         requiredName: "请输入角色名称",
@@ -1416,7 +1416,7 @@ export default {
     actions: {
       create: "新建方案",
       createSubmit: "新建方案",
-      save: "保存",
+      save: "确认",
       close: "关闭",
       cancel: "取消",
       confirmDelete: "确认删除",
@@ -2210,7 +2210,7 @@ export default {
         cancel: "取消",
         close: "关闭",
         save: "保存修改",
-        create: "创建并检查配置",
+        create: "确认",
       },
     },
   },

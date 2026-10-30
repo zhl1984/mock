@@ -709,7 +709,7 @@ export function createScenarioBusinessSession(
       });
       return { frameId, objects, pending, idMappings };
     });
-    // 全局身份与帧身份一并验证；任何部分失败都保留整次待回读状态。
+    // 全局是样本级 JSON，按标签核对保存值；不套用帧对象的固定主键约束。
     const globalPending = pendingGlobal;
     const receivedGlobals = globalPending
       ? globalAttributes(result.globalLabelAttributes)
@@ -720,8 +720,8 @@ export function createScenarioBusinessSession(
           (row) => row.labelId === entry.labelId,
         );
         requireContract(
-          found && validId(found.id) && (!entry.id || entry.id === found.id),
-          "全局属性保存后身份未同步",
+          found && isEqual(found.labelAttributes, entry.labelAttributes),
+          "全局属性保存后内容未同步",
         );
       }
     }
@@ -812,6 +812,7 @@ export function createScenarioBusinessSession(
         snapshot.taskId!,
         snapshot.itemId!,
         {
+          // 仅发送真实脏帧；无帧修改时自然生成空数组。
           frames: writes.map(({ frameId, objects }) => ({ frameId, objects })),
           ...(globalWrite
             ? { globalLabelAttributes: globalWrite.attributes }

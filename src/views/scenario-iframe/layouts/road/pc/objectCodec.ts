@@ -83,7 +83,7 @@ function point3(value: unknown, id: string | number, field: string): Point3 {
 
 /**
  * 将公共结果转换为 PC 渲染投影，不处理对象归属、来源覆盖或保存 DTO。
- * 接受历史 PC 平铺几何及新版 frontObject flat/contour；MODEL-only 使用 geometry 包装。
+ * 接受历史 PC 平铺几何及新版 frontObject flat/contour；MODEL-only 支持平铺和 geometry 包装。
  * 仅支持 PC 现有的三维框、相机矩形和八点框；其他协议明确报错，禁止造默认框。
  */
 export function decodeRoadPcObject(
@@ -108,7 +108,10 @@ export function decodeRoadPcObject(
   const geometry =
     hasFront || !wrapped
       ? (representation.contour ?? representation)
-      : representation.geometry;
+      : "geometry" in representation
+        ? representation.geometry
+        : representation;
+  // 预标注模型可直接存坐标；显式损坏的 geometry 不能回退到平铺字段。
   if (!isRecord(geometry))
     invalid(object.id, hasFront ? "contour" : "geometry");
   const restoredGeometry = readGeometry(geometry, representation, object.id);

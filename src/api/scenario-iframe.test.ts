@@ -7,6 +7,34 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("仅全局保存透传空帧数组", async () => {
+    httpMock.post.mockResolvedValue({ data: { code: "0", data: true } });
+    const input = {
+      frames: [],
+      globalLabelAttributes: [
+        { labelId: 9, name: "天气", labelAttributes: { "1": false } },
+      ],
+    };
+    await expect(
+      scenarioIframeApi.saveScenarioIframeAnnotationsApi(543, 8377, input),
+    ).resolves.toBe(true);
+    expect(httpMock.post).toHaveBeenCalledExactlyOnceWith(
+      "/annotation-tasks/543/items/8377/annotation-results/save",
+      input,
+    );
+  });
+
+  it("驳回允许只提交审核结果，不额外保存评论", async () => {
+    httpMock.post.mockResolvedValue({ data: { code: "0" } });
+    await scenarioIframeApi.reviewScenarioIframeSampleApi(535, 8375, {
+      reviewResult: "REJECTED",
+    });
+    expect(httpMock.post).toHaveBeenCalledExactlyOnceWith(
+      "/quality-tasks/535/items/8375/review",
+      { reviewResult: "REJECTED" },
+    );
+  });
+
   it.each(["MUST_FIX", "SUGGESTION"] as const)(
     "审核驳回透传后端意见类型 %s 和质检任务身份",
     async (feedbackType) => {

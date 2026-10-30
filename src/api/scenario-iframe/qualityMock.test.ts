@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { QualitySession } from "@/views/scenario-iframe/layouts/common/qualitySession";
 import { createQualityMockDataSource } from "./qualityMock";
 
@@ -25,6 +25,22 @@ const session: QualitySession = {
 
 describe("质检 Mock 的新增与历史共享", () => {
   beforeEach(() => sessionStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  // 独立 Mock 保存也须覆盖 HTTP 环境，避免只修宿主通信后在写记录时再次报错。
+  it.each([undefined, {}])(
+    "缺少原生 UUID 时仍能生成记录并回读：%s",
+    async (crypto) => {
+      vi.stubGlobal("crypto", crypto);
+      const api = createQualityMockDataSource();
+      const saved = await api.save(session, {
+        content: "意见",
+        severity: "MUST_FIX",
+      });
+      expect(saved.qcId).toMatch(/^mock-qc-.+/);
+      expect((await api.list(session, 1, 10)).records).toEqual([saved]);
+    },
+  );
 
   it("独立数据源实例回读同一目标快照，不要求伪造 backId", async () => {
     const writer = createQualityMockDataSource();

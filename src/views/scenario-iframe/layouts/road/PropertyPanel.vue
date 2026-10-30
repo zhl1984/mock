@@ -15,7 +15,7 @@
       </button>
     </header>
     <div class="rpp-body pd-x-16 pd-b-16">
-      <div class="rpp-meta rpp-card m-t-16">
+      <div v-if="panel.showMetadata !== false" class="rpp-meta rpp-card m-t-16">
         <div
           v-for="row in metadata"
           :key="row.key"

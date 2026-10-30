@@ -507,6 +507,55 @@ function saved(id = 8, frontId = "new-1") {
 }
 
 describe("公共业务会话编辑保存", () => {
+  it("预标注展示名称不写入 MODEL，首次人工修改才保存同一名称", async () => {
+    const { api, session } = fixture();
+    const model = { ...object(2, "MODEL"), name: null };
+    api.queryAnnotations.mockResolvedValue(result(100, [model]));
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    const displayModel = {
+      ...draft("2"),
+      id: 2,
+      source: "MODEL" as const,
+      name: "测试1",
+    };
+    session.replaceFrame(100, [displayModel]);
+    expect(session.getFrameDraft(100)).toEqual([]);
+    expect(session.getFrame(100)?.modelObjects[0].name).toBeNull();
+
+    session.replaceFrame(100, [
+      {
+        ...displayModel,
+        id: null,
+        source: "HUMAN",
+        originObjectId: 2,
+      },
+    ]);
+    api.queryAnnotations.mockResolvedValue(
+      result(100, [
+        model,
+        {
+          ...saved(8, "2"),
+          name: "测试1",
+          originObjectId: 2,
+          reviewAction: "MODIFY",
+        },
+      ]),
+    );
+    await session.save();
+    const input = api.saveAnnotations.mock.calls[0]?.[2];
+    expect(input?.frames?.[0].objects).toEqual([
+      expect.objectContaining({
+        name: "测试1",
+        frontId: "2",
+        originObjectId: 2,
+        reviewAction: "MODIFY",
+      }),
+    ]);
+    expect(session.getFrame(100)?.modelObjects[0].name).toBeNull();
+    expect(session.getFrame(100)?.effectiveObjects[0].name).toBe("测试1");
+  });
+
   it("未知帧不允许提交空快照", async () => {
     const { session } = fixture();
     await session.loadItem(1, 10);
@@ -956,7 +1005,77 @@ function globalRecord(
 }
 
 describe("公共业务会话全局属性保存", () => {
-  it("仅全局编辑发送空帧，回读身份后再编辑不重复新增，保留未改记录", async () => {
+  it.each([undefined, null, 91])(
+    "全局回读 ID 为 %s 时按属性确认保存，后续编辑沿用回读记录且可切样本",
+    async (id) => {
+      const { api, session } = await globalFixture([globalRecord()]);
+      session.setGlobalLabelAttribute(9, "1", 0);
+      const received = { ...globalRecord(0), id };
+      api.queryAnnotations.mockResolvedValue({
+        ...result(),
+        globalLabelAttributes: [received],
+      });
+      await session.save([]);
+      expect(session.getSnapshot()).toMatchObject({
+        globalAttributesDirty: false,
+        pendingGlobalIdentity: false,
+        globalLabelAttributes: [received],
+      });
+      session.setGlobalLabelAttribute(9, "1", null);
+      api.queryAnnotations.mockResolvedValue({
+        ...result(),
+        globalLabelAttributes: [
+          { ...received, labelAttributes: { "1": null, "2": [] } },
+        ],
+      });
+      await session.save([]);
+      expect(api.saveAnnotations.mock.calls[1]?.[2]).toEqual({
+        frames: [],
+        globalLabelAttributes: [
+          { ...received, labelAttributes: { "1": null, "2": [] } },
+        ],
+      });
+      await session.loadItem(1, 20);
+      expect(session.getSnapshot().itemId).toBe(20);
+    },
+  );
+
+  it("回读旧值不能伪装保存成功，恢复时只查询并保留后续新输入", async () => {
+    const { api, session } = await globalFixture([globalRecord()]);
+    session.setGlobalLabelAttribute(9, "1", 0);
+    await expect(session.save([])).rejects.toThrow();
+    expect(session.getSnapshot()).toMatchObject({
+      globalAttributesDirty: true,
+      pendingGlobalIdentity: true,
+    });
+    session.setGlobalLabelAttribute(9, "1", null);
+    const nextWrite = deferred<boolean>();
+    api.saveAnnotations.mockReturnValueOnce(nextWrite.promise);
+    api.queryAnnotations.mockResolvedValueOnce({
+      ...result(),
+      globalLabelAttributes: [{ ...globalRecord(0), id: null }],
+    });
+    const retry = session.save([]);
+    await vi.waitFor(() =>
+      expect(api.saveAnnotations).toHaveBeenCalledTimes(2),
+    );
+    expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
+      frames: [],
+      globalLabelAttributes: [{ id: null, labelAttributes: { "1": null } }],
+    });
+    api.queryAnnotations.mockResolvedValueOnce({
+      ...result(),
+      globalLabelAttributes: [{ ...globalRecord(null), id: null }],
+    });
+    nextWrite.resolve(true);
+    await retry;
+    expect(session.getSnapshot()).toMatchObject({
+      globalAttributesDirty: false,
+      pendingGlobalIdentity: false,
+    });
+  });
+
+  it("仅全局编辑发送空帧数组，回读身份后再编辑不重复新增，保留未改记录", async () => {
     const untouched = {
       id: 80,
       labelId: 8,
@@ -981,6 +1100,10 @@ describe("公共业务会话全局属性保存", () => {
     expect(first.globalAttributesDirty).toBe(false);
     expect(session.getSnapshot().pendingGlobalIdentity).toBe(false);
     session.setGlobalLabelAttribute(9, "1", 0);
+    api.queryAnnotations.mockResolvedValue({
+      ...result(),
+      globalLabelAttributes: [untouched, globalRecord(0)],
+    });
     await session.save();
     expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
       globalLabelAttributes: [
@@ -1006,6 +1129,7 @@ describe("公共业务会话全局属性保存", () => {
   it("保存失败保留全局草稿，回读失败重试只查询且阻止切换", async () => {
     const { api, session } = await globalFixture();
     session.setGlobalLabelAttribute(9, "1", false);
+    session.setGlobalLabelAttribute(9, "2", []);
     api.saveAnnotations.mockResolvedValueOnce(false);
     await expect(session.save()).rejects.toThrow();
     api.queryAnnotations.mockRejectedValueOnce(new Error("全局回读失败"));
@@ -1028,9 +1152,10 @@ describe("公共业务会话全局属性保存", () => {
     });
   });
 
-  it("回读缺失全局真实身份时保留待同步状态", async () => {
+  it("回读缺失全局记录时保留待同步状态", async () => {
     const { api, session } = await globalFixture();
     session.setGlobalLabelAttribute(9, "1", false);
+    session.setGlobalLabelAttribute(9, "2", []);
     await expect(session.save()).rejects.toThrow();
     expect(session.getSnapshot().pendingGlobalIdentity).toBe(true);
     api.queryAnnotations.mockResolvedValue({
@@ -1047,6 +1172,7 @@ describe("公共业务会话全局属性保存", () => {
     api.queryAnnotations.mockReturnValueOnce(late.promise);
     const reading = session.queryFrames(1, 10, [101]);
     session.setGlobalLabelAttribute(9, "1", false);
+    session.setGlobalLabelAttribute(9, "2", []);
     const pending = deferred<ScenarioIframeAnnotationsResult>();
     api.queryAnnotations.mockReturnValueOnce(pending.promise);
     const saving = session.save();
@@ -1055,7 +1181,7 @@ describe("公共业务会话全局属性保存", () => {
     pending.resolve({ ...result(), globalLabelAttributes: [globalRecord()] });
     expect((await saving).globalAttributesDirty).toBe(true);
     expect(session.getSnapshot().globalLabelAttributes).toEqual([
-      { ...globalRecord(0), name: "天气", labelAttributes: { "1": 0 } },
+      { ...globalRecord(0), name: "天气" },
     ]);
     api.queryAnnotations.mockResolvedValue({
       ...result(),

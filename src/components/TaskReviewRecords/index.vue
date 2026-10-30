@@ -180,6 +180,7 @@ onMounted(() => {
           <DmInput
             v-model:value="keyword"
             class="trr-search"
+            size="large"
             :placeholder="
               t('taskManagement.taskReviewRecords.searchPlaceholder')
             "
@@ -213,13 +214,16 @@ onMounted(() => {
 <style scoped lang="less">
 .task-review-records {
   min-width: 0;
+  height: 100%;
 }
 .trr-card {
+  height: 100%;
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
 .trr-card > :deep(.ant-card-body) {
+  height: 100%;
   padding: 20px;
 }
 .trr-search {

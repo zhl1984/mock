@@ -1,5 +1,9 @@
 <template>
-  <section class="road-quality-entry">
+  <section
+    class="road-quality-entry"
+    :class="{ 'rqe-history': history }"
+    @click.capture="handleHistoryClick"
+  >
     <a-empty
       v-if="!session"
       :description="t('scenarioQuality.targetUnavailable')"
@@ -39,6 +43,7 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { generateId } from "@/utils/id";
 import { createQualityMockDataSource } from "@/api/scenario-iframe/qualityMock";
 import { createQualityRealDataSource } from "@/api/scenario-iframe/qualityReal";
 import CommonQualityPanel from "../common/QualityPanel.vue";
@@ -78,6 +83,19 @@ const session = shallowRef<QualitySession>();
 // 只有新增专属布局启用 Mock，既有 qc/2D 不读取此开关。
 const mockEnabled = import.meta.env.DEV && route.query.qualityMock === "1";
 const history = computed(() => route.query.layoutId === "pc-qc-history");
+
+/** PC 暂停详情入口；捕获卡片鼠标及键盘合成点击，保留搜索、刷新和分页操作。 */
+function handleHistoryClick(event: MouseEvent) {
+  if (
+    history.value &&
+    event.target instanceof Element &&
+    event.target.closest(".sqh-record")
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
 const REQUEST_TIMEOUT_MS = 10000;
 const pending = new Map<
   string,
@@ -121,7 +139,7 @@ function requestHost(
   record?: QualitySessionRecord,
 ): Promise<QualityActionResult> {
   const sessionId = session.value?.sessionId ?? "";
-  const requestId = crypto.randomUUID();
+  const requestId = generateId();
   if (!sessionId)
     return Promise.resolve({ sessionId, requestId, status: "unavailable" });
   return new Promise((resolve) => {
@@ -225,6 +243,25 @@ function close() {
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+
+/* 临时限制只作用于 PC 历史外壳，公共历史组件及其他工作台保持原行为。 */
+.rqe-history :deep(.qch-filter-button) {
+  display: none;
+}
+
+/* 搜索框使用 36px；刷新按钮同步高度，避免沿用 Ant 按钮默认的 32px。 */
+.rqe-history :deep(.qch-toolbar > .ant-btn) {
+  height: 36px;
+}
+
+.rqe-history :deep(.sqh-record) {
+  cursor: default;
+}
+
+.rqe-history :deep(.sqh-record:hover),
+.rqe-history :deep(.sqh-record:focus-visible) {
+  background: var(--dm-bg-container);
 }
 
 /* PC 意见弹窗独立决定按钮排列，公共 Panel 不提供 footer 样式。 */

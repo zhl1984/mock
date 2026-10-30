@@ -1,15 +1,10 @@
 <script setup lang="ts">
-// 使用已有 UUID 实现兼容 HTTP 域名，临时标识不要求安全上下文。
-import { v4 as uuidv4 } from "uuid";
 import { computed } from "vue";
 import { Button, Checkbox, Empty, Input, Radio } from "ant-design-vue";
-import { enumDefaultIds } from "../editor-model";
+import { createEnumOption, enumDefaultIds } from "../editor-model";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
-import type {
-  TemplateProperty,
-  TemplateEnumOption,
-} from "@/types/label-template";
+import type { TemplateProperty } from "@/types/label-template";
 
 const props = defineProps<{ property: TemplateProperty; disabled?: boolean }>();
 const emit = defineEmits<{ change: [property: TemplateProperty] }>();
@@ -35,23 +30,17 @@ function handleField(
 }
 
 /**
- * 在当前行后插入稳定的本地选项 ID，空列表从第一行开始；默认项关联不变。
- * 新行留空等待用户填写，不添加尚未确认的唯一性或格式约束。
+ * 在当前行后插入一条空选项，空列表从第一行开始；默认项关联不变。
+ * 新行由统一的 createEnumOption 构造，留空等待用户填写，不添加尚未确认的唯一性或格式约束。
  * 只发出组件变更事件，模板始终由父编辑器统一手动保存。
  */
 function handleAdd(afterId?: string) {
   if (props.disabled) return;
-  const option: TemplateEnumOption = {
-    id: uuidv4(),
-    name: "",
-    value: "",
-    description: "",
-  };
   const options = [...(props.property.options ?? [])];
   const index = afterId
     ? options.findIndex((item) => item.id === afterId) + 1
     : options.length;
-  options.splice(index, 0, option);
+  options.splice(index, 0, createEnumOption());
   emit("change", { ...props.property, options });
 }
 
@@ -96,9 +85,16 @@ function handleDefault(id: string) {
 <template>
   <div class="enum-options-editor">
     <div v-if="!property.options?.length" class="items-center m-b-12">
-      <Button size="small" :disabled="disabled" @click="handleAdd()">
+      <!-- 与行内加号按钮一致：无边框纯图标，悬浮经 title 提示展示「添加」文案。 -->
+      <Button
+        type="text"
+        size="small"
+        :disabled="disabled"
+        :aria-label="t('labelTemplate.editor.property.enum.add')"
+        :title="t('labelTemplate.editor.property.enum.add')"
+        @click="handleAdd()"
+      >
         <template #icon><PlusOutlined /></template>
-        {{ t("labelTemplate.editor.property.enum.add") }}
       </Button>
     </div>
     <!-- 窄窗口允许横向滚动，避免枚举名称/值/说明被压缩到无法编辑。 -->

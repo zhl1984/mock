@@ -116,7 +116,11 @@
             aria-controls="road-global-label-list"
             @click="toggleGlobalLabels"
           >
-            <span>{{ $t("scenarioIframeLayout.globalLabels") }}</span>
+            <span
+              >{{ $t("scenarioIframeLayout.globalLabels") }}({{
+                globalLabelRows.length
+              }})</span
+            >
             <UpOutlined v-if="globalExpanded" />
             <DownOutlined v-else />
           </button>

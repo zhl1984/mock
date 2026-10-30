@@ -240,8 +240,11 @@ describe("模板编辑草稿", () => {
       readonly: true,
       type: "enum",
       defaultValue: null,
-      options: [],
     });
+    // 切到枚举默认提供一条空选项，用户可直接填写；临时 ID 仅用于页面关联。
+    expect(changed.options).toEqual([
+      { id: expect.any(String), name: "", value: "", description: "" },
+    ]);
     expect(changed).not.toHaveProperty("min");
     expect(changed).not.toHaveProperty("unit");
     expect(changePropertyType(changed, "number")).not.toHaveProperty("options");
