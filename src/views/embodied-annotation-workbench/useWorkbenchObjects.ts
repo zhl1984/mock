@@ -1,6 +1,7 @@
 import { computed, ref, type ComputedRef, type Ref } from "vue";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import utils from "@/utils";
 import type {
   BoundingBox,
   EmbodiedEpisode,
@@ -180,7 +181,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
     drawingLabel.value = undefined;
     drawingParent.value = undefined;
   }
-  /** 完成框选后一次记录对象与引用，同源帧重画只替换这一帧。 */
+  /** 完成框选后记录对象与引用，兼容普通 HTTP 标识，同源帧重画仅替换该帧。 */
   function handleDraw(box: BoundingBox): void {
     const episodeValue = episode.value;
     const action = episodeValue?.actions.find(
@@ -195,7 +196,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
     }
     const label = labels.value.find((item) => item.id === drawingLabel.value);
     if (!drawingTarget.value && !label) return;
-    const id = drawingTarget.value ?? `target-${crypto.randomUUID()}`;
+    const id = drawingTarget.value ?? `target-${utils.createUUID()}`;
     draft.change((item) => {
       let target = item.targets.find((row) => row.id === id);
       if (!target && label) {

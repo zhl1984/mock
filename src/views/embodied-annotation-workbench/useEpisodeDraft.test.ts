@@ -5,7 +5,7 @@ import {
 } from "@/test/mock-file-storage";
 useMockFileStorage();
 import templateFixture from "../../../mock/data/label-template-editor%3A0001.json";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import { useEpisodeDraft } from "./useEpisodeDraft";
@@ -13,6 +13,9 @@ beforeEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   sessionStorage.clear();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 /** 创建真实项目与样本上下文，测试使用实际存储 API。 */
 async function setup() {
@@ -134,6 +137,43 @@ describe("具身智能草稿编辑", () => {
 });
 
 describe("新版工作台草稿边界", () => {
+  it.each(["新增", "拆分", "复制"])(
+    "普通 HTTP 缺少原生 UUID 时仍可%s片段并撤销重做",
+    async (operation) => {
+      const { draft } = await setup();
+      const getRandomValues = crypto.getRandomValues.bind(crypto);
+      vi.stubGlobal("crypto", { getRandomValues });
+      const initial = structuredClone(draft.snapshot.value!.episode.actions);
+      const id =
+        operation === "新增"
+          ? draft.addAfterAction("action-04")
+          : operation === "拆分"
+            ? draft.splitAction("action-02", 2000)
+            : draft.duplicateAction("action-02");
+      const actions = draft.snapshot.value!.episode.actions;
+      expect(actions).toHaveLength(initial.length + 1);
+      expect(new Set(actions.map((action) => action.id)).size).toBe(
+        actions.length,
+      );
+      const created = actions.find((action) => action.id === id)!;
+      expect(created.status).toBe("编辑中");
+      if (operation === "新增") expect(created.startMs).toBe(5461);
+      if (operation === "拆分") expect(created.startMs).toBe(2000);
+      if (operation === "复制") {
+        const original = initial.find((action) => action.id === "action-02")!;
+        expect(created.events).toHaveLength(original.events.length);
+        for (const event of created.events)
+          expect(original.events.some((item) => item.id === event.id)).toBe(
+            false,
+          );
+      }
+      draft.undo();
+      expect(draft.snapshot.value!.episode.actions).toEqual(initial);
+      draft.redo();
+      expect(draft.snapshot.value!.episode.actions).toEqual(actions);
+    },
+  );
+
   it("同一字段连续输入合并撤销，恢复暂存也可撤销", async () => {
     const { draft } = await setup();
     const original = draft.snapshot.value!.episode.actions[1]!.description;
