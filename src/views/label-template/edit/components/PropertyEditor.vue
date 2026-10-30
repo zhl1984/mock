@@ -225,8 +225,8 @@ watch(
     </div>
     <div class="pe-table">
       <div class="pe-table-content">
+        <!-- 空列表同样展示表头，初始化时即可见各列含义。 -->
         <div
-          v-if="properties.length"
           class="pe-header pe-row font-base font-bold gap-16 pd-y-12 pd-x-20"
         >
           <span>{{ t("labelTemplate.editor.property.name") }}</span>
