@@ -248,6 +248,9 @@ validate-release:
   script:
     - test -n "${RELEASE_TAG:-}" || (echo "RELEASE_TAG 是 Web 手动发布必填项。"; exit 1)
   rules:
+    # 候选部署（web + DEPLOY_ENV）不发正式版，无需 RELEASE_TAG，跳过本校验 [cand-release-tag-20261030]
+    - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: on_success
     - when: never
