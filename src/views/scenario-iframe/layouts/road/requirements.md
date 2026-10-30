@@ -58,6 +58,8 @@
 
 ## 质检与历史接入（2026-10-27，Mock 已实现）
 
+2026-10-30 临时收起：仅 `pc-qc-history` 布局隐藏搜索旁的筛选按钮，并阻止历史卡片点击进入详情；卡片保留原历史内容，取消可点击的鼠标提示。搜索、刷新和分页继续可用；工具栏刷新按钮与搜索框统一为 36px 高。本限制只在 road 外壳的事件捕获与局部样式中处理，不修改 common 或 templates，不影响其他工作台；详情及定位底层实现暂保留。
+
 按 [质检专项接入计划](../../../../../docs/requirements/scenario-iframe/pc-tool-quality-integration-plan.md)继续。2026-10-28 修订：对象质检按钮由 `road/PropertyPanel.vue` 绘制，`road/PropertyEntry.vue` 校验对象、权限和当前上下文后发送 `open-quality-comment`；撤回 10-27 为 PC 新增的 common PropertyPanel `qualityEntry/quality-open/QualityAction`，不触碰其原 2D 内联质检。入口不能进入 PropertyForm 或另起对象行入口。无属性对象仍可质检，属性只读与评论权限分开；Mock 下允许未保存单对象使用显式运行时映射，不能伪造后端 backId，批量临时 ID 不可用于单对象质检。真实对象主键要求待当前版本接口定义确认。
 
 common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负责公共查询、分页、详情和定位请求状态；road 提供专属排版、道路身份与定位适配，pc-tool 执行运行时切帧/选择。PC 保留居中意见窗口和右侧历史栏；新保存链路不同时运行旧 iframe 保存或 SDK 全局收集写入。2D 默认路径不切换，旧 ObjectForm 可选能力保留。具体验收、接口缺口与回退条件见专项计划。
