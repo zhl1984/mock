@@ -514,6 +514,7 @@ defineExpose({ refresh: loadDetail });
               </a-tabs>
               <DmInput
                 v-model:value="keyword"
+                size="large"
                 class="tdv-search"
                 :placeholder="
                   t('taskManagement.taskDetail.samples.searchPlaceholder')

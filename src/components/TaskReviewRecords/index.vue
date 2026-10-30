@@ -180,6 +180,7 @@ onMounted(() => {
           <DmInput
             v-model:value="keyword"
             class="trr-search"
+            size="large"
             :placeholder="
               t('taskManagement.taskReviewRecords.searchPlaceholder')
             "
