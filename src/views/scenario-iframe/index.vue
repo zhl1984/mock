@@ -111,7 +111,11 @@ const panelState = computed<ScenarioPanelState>(() => {
     message: "",
   };
 });
+const SCENARIO_DOCUMENT_CLASS = "scenario-embedded-page";
 const MODAL_DOCUMENT_CLASS = "scenario-modal-embedded-page";
+
+// 场景面板由宿主分配窄视口，不能继承管理页面的最小宽度。
+document.documentElement.classList.add(SCENARIO_DOCUMENT_CLASS);
 
 // modal iframe 必须透出宿主；只清除文档底色，保留弹窗自身的半透明遮罩。
 watch(
@@ -121,6 +125,7 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => {
+  document.documentElement.classList.remove(SCENARIO_DOCUMENT_CLASS);
   document.documentElement.classList.remove(MODAL_DOCUMENT_CLASS);
 });
 
