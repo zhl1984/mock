@@ -1,12 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  useAttrs,
-} from "vue";
+import { onBeforeUnmount, onMounted, ref, shallowRef, useAttrs } from "vue";
 import { message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -52,8 +45,6 @@ const baseGlobalObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
 const schemasByLabel = shallowRef<Record<number, DynamicFormField[]>>({});
 const loaded = ref(false);
 const frames = shallowRef<unknown[]>([]);
-/** 公共属性面板和样本批注入口只认 iframe 上的 quality，与工作台 query 的 qc 区分。 */
-const qualityEnabled = computed(() => route.query.mode === "quality");
 let annotationQuery: Promise<void> | null = null;
 
 function getRouteId(value: unknown): string {
@@ -178,7 +169,6 @@ onMounted(() => void loadData());
     :labels="labels"
     :objects="globalObjects"
     :schemas-by-label="schemasByLabel"
-    :quality-enabled="qualityEnabled"
     allow-multiple-annotations-per-object
   />
 </template>

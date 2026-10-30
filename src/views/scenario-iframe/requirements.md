@@ -443,7 +443,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 ### 2D iframe 布局外壳
 
-- 新工作台默认复用 `layouts/common` 的卡片式面板外壳（标题栏、内容区、右侧 48px 工具栏）；2D 专属的数据适配、宽度和交互差异留在 `layouts/2d`。既有 `road`、`health`、`demo` 工作台保持原展示，不强制迁移。
+- 新工作台默认复用 `layouts/common` 的卡片式面板外壳（标题栏、内容区）。右侧 48px 工具栏由宿主渲染。2D 与医疗工作台已按此接入；`road`、`demo` 保持原展示，不强制迁移。
 - `2d/property-panel` 直接组合 `layouts/common/PropertyPanel.vue`、`PropertyForm` 与 quality 模式下的 `QcForm`；`2d/label-panel` 直接渲染 `layouts/common/LabelPanel.vue`，适配组件分别放在 `layouts/2d/LabelPanel.ts` 与 `layouts/2d/PropertyPanel.ts`。标签面板通过真实标签配置和标注查询接口注入标签、对象、属性 schema、质检目标和固定标签标记；属性面板等待标签面板通过消息同步当前对象，不再提供静态初始值。`layouts/2d/index.ts` 只保留布局注册。公共面板负责标题栏、搜索/筛选工具区、底部固定分组、选择状态和模板编排，不修改公共 templates 的内容与接口。
 - `layouts/common/LabelPanel.vue` 使用 `ScenarioLabelPanelLabel` 与 `ScenarioLabelPanelObject` 作为 layout 数据契约：对象通过 `schema` 携带属性字段，标签通过 `pinned` 标记底部固定分组；传入公共模板前依靠 TypeScript 结构兼容收窄为模板目录定义的最小展示模型。公共面板自行聚合对象数量、维护选择、处理标签/对象显隐与对象质检目标，并负责 iframe 通信，不感知 2D 接口协议。新工作台直接传入业务数据和 `registerMessageHandler`，外部对象更新按新数组传入，公共面板维护本地副本，避免直接修改调用方数据。选择状态、属性快照、显隐和质检消息编排集中在 `layouts/common/composables/useLabelPanelState.ts`，外壳只保留宽度收起、搜索、路由模式判断和工具栏事件。
 - `qc`、`qc-history` 放在 `layouts/common`，分别组合 `QcForm`、`QcHistory`。质检面板默认使用卡片外壳；既有 `health`、`road` 场景继续使用无外壳模板展示，避免改变存量工作台。

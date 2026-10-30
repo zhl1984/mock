@@ -11,6 +11,7 @@
     centered
     transition-name=""
     mask-transition-name=""
+    :mask-style="maskStyle"
     @cancel="handleCancel"
     @ok="handleSubmit"
   >
@@ -53,6 +54,9 @@ import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 type SampleCommentSeverity = "MUST_FIX" | "SUGGESTION";
 
 const SAMPLE_COMMENT_MAX_LENGTH = 1000;
+
+/** 页面本身透明，遮罩比默认 45% 略深，仍能看到下层工作台。 */
+const maskStyle = { backgroundColor: "rgb(0 0 0 / 58%)" };
 
 const emit = defineEmits<{
   (event: "ready"): void;

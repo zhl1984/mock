@@ -1,15 +1,13 @@
 import {
-  defineAsyncComponent,
   defineComponent,
   h,
   onBeforeUnmount,
   onMounted,
   shallowRef,
-  Suspense,
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
-import { message, Spin } from "ant-design-vue";
+import { message } from "ant-design-vue";
 
 import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 
@@ -18,12 +16,8 @@ import type {
   QualityHistoryRecord,
 } from "../../templates/qualityComment";
 import type { ScenarioRegisterMessageHandler } from "../../type";
+import CommonQcHistory from "../common/QcHistory.vue";
 import { toQualityHistoryItems } from "../2d/data";
-
-/** 公共历史布局按需加载，医疗适配层注入真实质检记录。 */
-const CommonQcHistory = defineAsyncComponent(
-  () => import("../common/QcHistory.vue"),
-);
 
 /** 宿主要求历史列表重读记录：样本批注保存成功或重新显示已创建的 iframe 时发送。 */
 const QUALITY_HISTORY_REFRESH = "QUALITY_HISTORY_REFRESH";
@@ -60,16 +54,6 @@ export const HealthQcHistory = defineComponent({
     const registerMessageHandler = attrs.registerMessageHandler as
       | ScenarioRegisterMessageHandler
       | undefined;
-
-    /** 首次请求及动态分包加载期间使用稳定占位，避免 iframe 出现空白内容。 */
-    function renderLoading() {
-      return h("div", { class: "h-full flex-center" }, [
-        h("div", { class: "flex-column items-center gap-12" }, [
-          h(Spin, { size: "large" }),
-          h("span", { class: "font-sm" }, t("components.loading.tip")),
-        ]),
-      ]);
-    }
 
     /** 读取首批质检记录；页面当前无分页控件，因此一次请求最多 100 条。 */
     async function loadData() {
@@ -120,22 +104,17 @@ export const HealthQcHistory = defineComponent({
 
     onMounted(() => void loadData());
     onBeforeUnmount(() => unregisterRefresh?.());
-    return () => {
-      // 首屏数据尚未结束时保持明确反馈；后续刷新保留已有内容避免闪烁。
-      if (initialLoading.value) return renderLoading();
-      return h(Suspense, null, {
-        default: () =>
-          h(CommonQcHistory, {
-            ...attrs,
-            items: items.value,
-            groupByReview: true,
-            titleKey: "scenarioIframeLayout.reviewComments",
-            showSampleComment: true,
-            onRefresh: handleRefresh,
-            onSelect: handleSelect,
-          }),
-        fallback: renderLoading,
+    return () =>
+      h(CommonQcHistory, {
+        ...attrs,
+        // 公共面板统一展示加载态，适配层只维护本次查询是否结束。
+        loading: initialLoading.value,
+        items: items.value,
+        groupByReview: true,
+        titleKey: "scenarioIframeLayout.reviewComments",
+        showSampleComment: true,
+        onRefresh: handleRefresh,
+        onSelect: handleSelect,
       });
-    };
   },
 });

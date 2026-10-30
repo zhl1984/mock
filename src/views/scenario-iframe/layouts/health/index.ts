@@ -4,9 +4,8 @@ import type { ScenarioLayoutCollection } from "../../type";
 import SampleCommentDialog from "../common/SampleCommentDialog.vue";
 import { HealthQcHistory } from "./QcHistory";
 
-/** 质检历史与宿主切换、定位、样本批注共用的消息。 */
+/** 质检历史只通知宿主定位、打开样本批注或关闭右栏。面板切换由宿主工具栏完成。 */
 const qualityHistoryEvents = {
-  "label-open": { type: "LABEL_PANEL_OPEN", target: "scenario" },
   "annotation-activate": {
     type: "ANNOTATION_ACTIVATE",
     target: "scenario",
@@ -46,8 +45,6 @@ export const healthLayouts: ScenarioLayoutCollection = {
         target: "scenario",
       },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
-      expand: { type: "LABEL_PANEL_EXPAND", target: "scenario" },
-      "quality-open": { type: "QUALITY_PANEL_OPEN", target: "scenario" },
     },
   },
   "property-panel": {
@@ -75,7 +72,10 @@ export const healthLayouts: ScenarioLayoutCollection = {
     layoutId: "qc-history",
     platformType: "qc-history",
     component: HealthQcHistory,
-    messageEvents: qualityHistoryEvents,
+    messageEvents: {
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+      close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+    },
   },
   "sample-comment": {
     scenarioType: "health",
