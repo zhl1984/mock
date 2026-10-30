@@ -188,10 +188,8 @@ type ScenarioIframeObjectContent = {
 export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
   ScenarioIframeObjectContent;
 export interface ScenarioIframeSaveAnnotationsInput {
-  /** 仅全局修改传 null；有帧时覆盖提交帧，objects 为空会清空该帧人工结果。 */
-  frames:
-    | { frameId: number; objects: ScenarioIframeAnnotationInput[] }[]
-    | null;
+  /** 无帧修改传空数组；有帧时覆盖提交帧，objects 为空会清空该帧人工结果。 */
+  frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
   /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
   globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
 }

@@ -1030,7 +1030,7 @@ describe("公共业务会话全局属性保存", () => {
       });
       await session.save([]);
       expect(api.saveAnnotations.mock.calls[1]?.[2]).toEqual({
-        frames: null,
+        frames: [],
         globalLabelAttributes: [
           { ...received, labelAttributes: { "1": null, "2": [] } },
         ],
@@ -1060,7 +1060,7 @@ describe("公共业务会话全局属性保存", () => {
       expect(api.saveAnnotations).toHaveBeenCalledTimes(2),
     );
     expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
-      frames: null,
+      frames: [],
       globalLabelAttributes: [{ id: null, labelAttributes: { "1": null } }],
     });
     api.queryAnnotations.mockResolvedValueOnce({
@@ -1075,7 +1075,7 @@ describe("公共业务会话全局属性保存", () => {
     });
   });
 
-  it("仅全局编辑发送 null 帧，回读身份后再编辑不重复新增，保留未改记录", async () => {
+  it("仅全局编辑发送空帧数组，回读身份后再编辑不重复新增，保留未改记录", async () => {
     const untouched = {
       id: 80,
       labelId: 8,
@@ -1091,7 +1091,7 @@ describe("公共业务会话全局属性保存", () => {
     });
     const first = await session.save([]);
     expect(api.saveAnnotations.mock.calls[0]?.[2]).toEqual({
-      frames: null,
+      frames: [],
       globalLabelAttributes: [
         untouched,
         { name: "天气", labelId: 9, labelAttributes: { "1": false, "2": [] } },

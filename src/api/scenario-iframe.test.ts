@@ -7,10 +7,10 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("仅全局保存透传 null 帧，不改写为空数组", async () => {
+  it("仅全局保存透传空帧数组", async () => {
     httpMock.post.mockResolvedValue({ data: { code: "0", data: true } });
     const input = {
-      frames: null,
+      frames: [],
       globalLabelAttributes: [
         { labelId: 9, name: "天气", labelAttributes: { "1": false } },
       ],

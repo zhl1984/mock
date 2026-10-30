@@ -812,10 +812,8 @@ export function createScenarioBusinessSession(
         snapshot.taskId!,
         snapshot.itemId!,
         {
-          // 后端以 null 表示本次不修改帧；空数组会触发非空校验。
-          frames: writes.length
-            ? writes.map(({ frameId, objects }) => ({ frameId, objects }))
-            : null,
+          // 仅发送真实脏帧；无帧修改时自然生成空数组。
+          frames: writes.map(({ frameId, objects }) => ({ frameId, objects })),
           ...(globalWrite
             ? { globalLabelAttributes: globalWrite.attributes }
             : {}),
