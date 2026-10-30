@@ -25,7 +25,16 @@ export default class Editor extends BaseEditor {
         this.businessManager = new MockBusinessManager(this);
         this.dataManager = new DataManager(this);
         this.addEventListener(Event.ANNOTATE_CHANGE, this.onAnnotateChangeForKeyframe);
+        this.addEventListener(Event.FRAME_CHANGE, this.refreshStackOverlay);
+        this.addEventListener(Event.ANNOTATE_CHANGE, this.refreshStackOverlay);
+        this.addEventListener(Event.ANNOTATE_TRANSFORM_CHANGE, this.refreshStackOverlay);
     }
+
+    /** Refresh after frame objects finish loading, or their centers/labels change. */
+    private refreshStackOverlay = () => {
+        if (!(this.state.config as { stackMode?: boolean }).stackMode) return;
+        applyStackFrames(this).catch((e) => console.warn('stack overlay failed', e));
+    };
 
     private onAnnotateChangeForKeyframe = () => {
         if (!this.state.isSeriesFrame) return;
@@ -286,8 +295,7 @@ export default class Editor extends BaseEditor {
     setPointCloudData(data: any, ground: number, intensityRange?: [number, number]) {
         super.setPointCloudData(data, ground, intensityRange);
         applyRoiVisualization(this);
-        // Fire-and-forget stack overlay for demo
-        applyStackFrames(this).catch((e) => console.warn('stack overlay failed', e));
+        // FRAME_CHANGE refreshes overlays after both resources and annotations are ready.
     }
 
     async unlockCurrentRecord() {

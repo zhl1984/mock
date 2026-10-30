@@ -1,11 +1,18 @@
 import { ILocale } from './type';
 
 const zh: ILocale = {
+    'timeline-slower': '降低播放倍速',
+    'timeline-faster': '提高播放倍速',
+    'timeline-current': '当前帧',
+    'timeline-frame': '第{{n}}帧',
+    'timeline-interpolate-tip': '关键帧之间线性插值',
+    'btn-interpolate': '插帧',
     'btn-close': '关闭',
     'btn-undo': '撤回',
     'btn-redo': '恢复',
     'btn-save': '保存',
     'btn-shortcut': '快捷键',
+    'help-title': '帮助',
     'btn-valid': '标记为有效帧',
     'btn-invalid': '标记为无效帧',
     'btn-skip': '跳过',
@@ -23,6 +30,9 @@ const zh: ILocale = {
     'btn-full': '全屏',
     'btn-full-exit': '退出全屏',
     'frame-prev': '上一帧',
+    'sample-prev': '上一样本',
+    'sample-next': '下一样本',
+    'sample-current': '当前样本',
     'frame-next': '下一帧',
     'clip-prev': '上一段',
     'clip-next': '下一段',
@@ -38,6 +48,8 @@ const zh: ILocale = {
     'qc-comment-placeholder': '请输入质检意见…',
     'qc-comment-ok': '质检评论已保存',
     'qc-mode-badge': '质检模式',
+    'annotate-mode': '标注模式',
+    'elapsed-time': '本次作业时长',
 
     'status-saved': '已保存',
     'status-unsaved': '未保存',

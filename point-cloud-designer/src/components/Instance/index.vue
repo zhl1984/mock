@@ -1,275 +1,280 @@
 <template>
     <div ref="domRef" class="instance-wrap">
-        <Header
-            :object-n="state.objectN"
-            @toggle-attr="onToggleAttr"
-            @delete-all="onDeleteAll"
-        />
-        <div class="instance-filter">
-            <a-input
-                v-model:value="state.labelFilter"
-                allow-clear
-                size="small"
-                :placeholder="$$('label-filter-placeholder')"
-            />
+        <header class="arp-header">
+            <strong>{{ $$('objects-title') }}</strong>
+            <button
+                type="button"
+                class="arp-close-button"
+                :aria-label="$$('close-panel')"
+                title="关闭"
+                @click="emit('close')"
+            >
+                <CloseCircleOutlined />
+            </button>
+        </header>
+        <div class="arp-search-row">
+            <label class="arp-search">
+                <SearchOutlined />
+                <input
+                    v-model="state.labelFilter"
+                    :placeholder="$$('object-search')"
+                    :aria-label="$$('object-search')"
+                />
+            </label>
+            <ResultsFilter />
         </div>
-        <div class="operation-instance">
-            <div class="instance-class-list">
-                <a-collapse
-                    :openAnimation="animation"
-                    v-model:activeKey="state.activeClass"
-                    :bordered="false"
-                >
-                    <template #expandIcon="{ isActive }">
-                        <CaretRightOutlined :rotate="isActive ? 90 : 0" />
-                    </template>
-                    <a-collapse-panel v-for="item in filteredList" :key="item.key">
-                        <div class="list">
-                            <TrackItem
-                                v-for="subItem in item.data"
-                                @item-tool="onItemTool"
-                                @track-tool="onTrackTool"
-                                :data="subItem"
-                                :state="state"
-                                :select-map="state.selectMap"
-                                :track="state.trackId"
-                                :title-edit="$$('title-edit')"
-                                :title-delete="$$('title-delete')"
-                                :title-hide="$$('title-hide')"
-                                :title-show="$$('title-show')"
-                                :title-annotation="$$('title-annotation')"
-                                :title-invisible="$$('title-invisible')"
-                            />
-                        </div>
-                        <template #header>
-                            <span
-                                @click="onClassTool('clickHeader', item)"
-                                :class="
-                                    !item.isModel && item.classId == editor.state.currentClass
-                                        ? 'class-header active'
-                                        : 'class-header'
-                                "
-                            >
-                                <WarningOutlined
-                                    style="color: #ffa900"
-                                    v-if="!item.classType"
-                                />
-                                <i
-                                    class="iconfont icon-lifangti"
-                                    v-else
-                                    :style="{ color: item.color }"
-                                ></i>
-                                <span class="class-title limit" :title="item.className">{{
-                                    item.className
-                                }}</span
-                                >{{ `(${item.data.length})` }}
-                            </span>
-                        </template>
-                        <template #extra>
-                            <div class="extra-tool" v-show="item.data.length > 0">
-                                <EditOutlined
-                                    :title="$$('title-edit')"
-                                    v-show="item.isModel"
-                                    @click.stop="onClassTool('edit', item)"
-                                />
-                                <EyeOutlined
-                                    :title="$$('title-hide')"
-                                    @click.stop="onClassTool('toggleVisible', item)"
-                                    v-if="item.visible"
-                                />
-                                <EyeInvisibleOutlined
-                                    :title="$$('title-show')"
-                                    @click.stop="onClassTool('toggleVisible', item)"
-                                    v-else
-                                />
-                                <DeleteOutlined
-                                    :title="$$('title-delete')"
-                                    @click.stop="onClassTool('delete', item)"
-                                    v-if="canEdit()"
-                                />
-                            </div>
-                        </template>
-                    </a-collapse-panel>
-                </a-collapse>
+        <div class="arp-list">
+            <div class="arp-groups-scroll">
+                <section v-for="group in filteredList" :key="group.key" class="arp-group">
+                    <h3>
+                        <span class="arp-group-dot" :style="{ backgroundColor: group.color }" />
+                        {{ group.className }}<em>({{ group.data.length }})</em>
+                        <button
+                            type="button"
+                            class="arp-group-eye"
+                            :title="$$('title-hide')"
+                            :aria-label="group.className + $$('group-visibility')"
+                            :disabled="blocked"
+                            @click="onClassTool('toggleVisible', group)"
+                        >
+                            <EyeOutlined v-if="group.visible" /><EyeInvisibleOutlined v-else />
+                        </button>
+                        <button
+                            type="button"
+                            class="arp-group-toggle"
+                            :aria-label="group.className + $$('group-toggle')"
+                            :aria-expanded="state.activeClass.includes(group.key)"
+                            @click="toggleGroup(group.key)"
+                        >
+                            <CaretDownOutlined
+                                v-if="state.activeClass.includes(group.key)"
+                            /><CaretRightOutlined v-else />
+                        </button>
+                    </h3>
+                    <div v-if="state.activeClass.includes(group.key)">
+                        <ResultRow
+                            v-for="item in group.data"
+                            :key="item.id"
+                            :data="item"
+                            :label="group.className"
+                            :order="orderMap[item.id]"
+                            :selected="state.trackId === item.id"
+                            :disabled="blocked"
+                            :editable="canEdit()"
+                            @action="onTrackTool"
+                        />
+                    </div>
+                </section>
+                <a-empty
+                    v-if="!filteredList.length"
+                    class="arp-empty"
+                    :description="$$('objects-empty')"
+                    :image="Empty.PRESENTED_IMAGE_SIMPLE"
+                />
             </div>
-            <div v-show="!canOperate() || isPlay()" class="over-not-allowed"></div>
+            <GlobalLabels />
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
+    import { computed } from 'vue';
+    import { Empty } from 'ant-design-vue';
     import {
+        CloseCircleOutlined,
+        SearchOutlined,
         EyeOutlined,
-        DeleteOutlined,
-        CaretRightOutlined,
-        WarningOutlined,
         EyeInvisibleOutlined,
-        EditOutlined,
+        CaretDownOutlined,
+        CaretRightOutlined,
     } from '@ant-design/icons-vue';
+    import useInstance from './useInstance';
     import useUI from '../../hook/useUI';
-    import useInstance, { animation } from './useInstance';
-    import Header from './Header.vue';
-    import TrackItem from './TrackItem.vue';
+    import ResultRow from './ResultRow.vue';
+    import ResultsFilter from '../Operation/Results/index.vue';
+    import GlobalLabels from '../Operation/GlobalLabels.vue';
 
-    let { canEdit, canOperate, isPlay } = useUI();
-    let {
-        editor,
-        state,
-        filteredList,
-        domRef,
-        onTrackTool,
-        onItemTool,
-        onClassTool,
-        onToggleAttr,
-        onDeleteAll,
-        $$,
-    } = useInstance();
+    const emit = defineEmits<{ (event: 'close'): void }>();
+    const { state, filteredList, domRef, onClassTool, onTrackTool, $$ } = useInstance();
+    const { canEdit, canOperate, isPlay } = useUI();
+    const blocked = computed(() => !canOperate() || isPlay());
+    // 序号基于完整列表，搜索后不重新编号，避免对象身份跳动。
+    const orderMap = computed(() => {
+        const orders: Record<string, number> = {};
+        let order = 0;
+        state.list.forEach((group) =>
+            group.data.forEach((item) => {
+                orders[item.id] = ++order;
+            }),
+        );
+        return orders;
+    });
+
+    /** 仅展开或收起当前标签，不修改绘制标签和对象选择。 */
+    function toggleGroup(key: string) {
+        state.activeClass = state.activeClass.includes(key)
+            ? state.activeClass.filter((value) => value !== key)
+            : [...state.activeClass, key];
+    }
 </script>
 
-<style lang="less">
+<style scoped lang="less">
     .instance-wrap {
-        flex: 1;
-        min-height: 0;
-        position: relative;
-        overflow: hidden;
+        box-sizing: border-box;
         display: flex;
-        flex-direction: column;
-        gap: 0;
-
-        .instance-filter {
-            flex-shrink: 0;
-            padding: 6px 8px;
-            background: #0f1726;
-            border-bottom: 1px solid #1e304a;
-
-            .ant-input,
-            .ant-input-affix-wrapper {
-                background: #111c2d;
-                border-color: #1e304a;
-                color: #dce6f5;
-            }
-        }
-
-        .operation-instance {
-            flex: 1;
-            min-height: 0;
-            overflow-y: auto;
-        }
-    }
-    .operation-instance {
-        background: #0f1726;
-        text-align: left;
-        position: relative;
+        min-width: 0;
         min-height: 0;
-
-        .ant-collapse-extra {
-            pointer-events: none;
-        }
-        .class-header {
-            position: absolute;
-            inset: 0;
-            padding-left: 36px;
-            line-height: 30px;
-            &.active {
-                background: #16385f;
-                color: #ffffff;
-            }
-        }
-        .instance-class-list {
-            max-height: none;
-        }
-
-        .class-title {
-            display: inline-block;
-            max-width: 140px;
-            line-height: 1;
-            vertical-align: middle;
-            margin-left: 8px;
-        }
-
-        .iconfont {
-            font-size: 14px;
-        }
-
-        .list {
-            padding: 4px 4px 6px;
-
-            .invisible {
-                font-size: 12px;
-                color: #d19114;
-                margin-left: 4px;
-            }
-            .item {
-                padding-left: 36px;
-                padding-right: 4px;
-                cursor: pointer;
-                height: 30px;
-                line-height: 30px;
-                color: #b7c4d7;
-                font-size: 12px;
-
-                .tool-icon {
-                    font-size: 14px;
-                    float: right;
-                    margin-left: 6px;
-                    margin-top: 10px;
-                    color: rgba(177, 177, 177, 0.85);
-                    line-height: 1;
-                }
-                &:hover .tool-icon {
-                    display: block;
-                    color: white;
-                    &:hover {
-                        color: #ed4014;
-                    }
-                }
-            }
-
-            .item:hover {
-                background: #14243a;
-            }
-            .item.active {
-                background: #0f62b7;
-                color: #ffffff;
-            }
-        }
-        .extra-tool {
-            pointer-events: auto;
-            height: 100%;
-            float: right;
-            padding-right: 8px;
-            .anticon,
-            .iconfont {
-                margin-left: 6px;
-                &:hover {
-                    color: #ed4014;
-                }
-            }
-        }
-
-        .ant-collapse > .ant-collapse-item {
-            margin-bottom: 0px;
-        }
-
-        .ant-collapse > .ant-collapse-item > .ant-collapse-header {
-            background: #111c2d;
-            height: 30px;
-            .ant-collapse-arrow {
-                z-index: 2;
-            }
-        }
-        .ant-collapse > .ant-collapse-item {
-            background: #0f1726;
-            border-color: #1e304a !important;
-        }
-
-        .ant-collapse .ant-collapse-extra {
-            position: absolute !important;
-            top: 0px !important;
-            left: 40px !important;
-            right: 0px !important;
-            bottom: 0px !important;
-            line-height: 30px !important;
-        }
+        flex: 1;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 8px 0 0 8px;
+        background: var(--pc-card-background, #0b1220);
+        color: #dce6f5;
+        font-family: Avenir, Helvetica, Arial, sans-serif;
+        font-size: 14px;
+        // 与 2D 的文本基线一致，隔离旧版 Ant Design 的全局 1.5715 行高。
+        line-height: normal;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+    .instance-wrap :where(button, input) {
+        font-family: inherit;
+    }
+    .arp-header {
+        display: flex;
+        height: 55px;
+        min-height: 55px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--pc-card-border, #20314a);
+    }
+    .arp-header strong {
+        font-size: 16px;
+    }
+    .instance-wrap .arp-close-button {
+        display: grid;
+        width: 24px;
+        height: 24px;
+        flex: 0 0 24px;
+        place-items: center;
+        border: 0;
+        background: transparent;
+        color: #9aacbf;
+        cursor: pointer;
+        font-size: 18px;
+    }
+    .arp-header .arp-close-button {
+        margin-left: auto;
+    }
+    .instance-wrap .arp-result-delete {
+        font-size: 13px;
+    }
+    .instance-wrap .pc-result-filter-button {
+        font-size: 17px;
+    }
+    .arp-close-button:hover {
+        color: #fff;
+    }
+    .arp-search-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 14px 12px 8px;
+    }
+    .arp-search {
+        display: flex;
+        min-width: 0;
+        height: 36px;
+        flex: 1;
+        align-items: center;
+        gap: 8px;
+        padding: 0 10px;
+        border: 1px solid #2a405d;
+        border-radius: 4px;
+        background: #0f1726;
+        color: #8798b1;
+    }
+    .arp-search input {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #dce6f5;
+        font-size: 13px;
+    }
+    .arp-search input::placeholder {
+        color: #8798b1;
+    }
+    .arp-list {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+        flex-direction: column;
+        overflow: hidden;
+        border-top: 1px solid var(--pc-card-border, #20314a);
+    }
+    .arp-groups-scroll {
+        min-height: 0;
+        flex: 1;
+        overflow-y: auto;
+    }
+    .arp-group {
+        padding: 10px 12px 0;
+    }
+    .arp-group h3 {
+        display: flex;
+        align-items: center;
+        margin: 0 0 8px;
+        color: #dce6f5;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .arp-group-eye,
+    .arp-group-toggle {
+        display: grid;
+        width: 24px;
+        height: 24px;
+        place-items: center;
+        margin-left: 4px;
+        border: 0;
+        background: transparent;
+        color: #8798b1;
+        cursor: pointer;
+        font-size: 15px;
+    }
+    .arp-group-eye {
+        margin-left: auto;
+        border-radius: 4px;
+    }
+    .arp-group-eye:hover:not(:disabled),
+    .arp-group-toggle:hover {
+        color: #eef4ff;
+    }
+    .arp-group-eye:disabled {
+        cursor: not-allowed;
+        opacity: 0.4;
+    }
+    .arp-group em {
+        color: #8798b1;
+        font-style: normal;
+        font-weight: normal;
+    }
+    .arp-group-dot {
+        width: 7px;
+        height: 7px;
+        flex: 0 0 7px;
+        margin-right: 7px;
+        border-radius: 50%;
+    }
+    .arp-empty {
+        margin: auto 0;
+    }
+    .arp-empty :deep(.ant-empty-description) {
+        color: #8798b1;
     }
 </style>

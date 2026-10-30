@@ -88,6 +88,7 @@ onBeforeUnmount(() => {
       </button>
     </Tooltip>
     <AnnotationHelpPanel
+      class="awt-help-panel"
       :open="helpOpen"
       :light="light"
       @close="helpOpen = false"
@@ -103,15 +104,23 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 .awt-button {
+  box-sizing: border-box;
   display: grid;
   width: 30px;
   height: 30px;
+  flex-shrink: 0;
+  padding: 0;
   place-items: center;
-  border: 1px solid #4b5059;
+  border: 1px solid #2a405d;
   border-radius: 4px;
-  background: #30343a;
-  color: #f0f0f0;
+  background: #111c2d;
+  color: var(--iaw-text-secondary, #b7c4d7);
   cursor: pointer;
+  line-height: 1;
+}
+/* 弹窗宿主脱离按钮流，避免零宽宿主仍触发额外的 flex gap。 */
+.awt-help-panel {
+  position: absolute;
 }
 .awt--light .awt-button {
   border-color: var(--dm-border);

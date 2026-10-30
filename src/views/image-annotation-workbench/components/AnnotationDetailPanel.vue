@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { CloseOutlined } from "@ant-design/icons-vue";
+import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
 
@@ -31,6 +31,7 @@ import type {
 const props = defineProps<{
   result: ImageAnnotationResult;
   labelOptions: string[];
+  light?: boolean;
   isGlobalTag?: boolean;
   isQualityMode?: boolean;
   showQualityCommentAction?: boolean;
@@ -42,6 +43,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  dragStart: [event: PointerEvent];
   close: [];
   qualityComment: [];
   qualityCommentUpdate: [patch: Partial<QualityCommentDraft>];
@@ -49,6 +51,12 @@ const emit = defineEmits<{
   update: [patch: Partial<ImageAnnotationResult>];
 }>();
 const { t } = useI18n();
+// 下拉挂在 body，显式传递主题，避免依赖属性卡片的祖先选择器。
+const labelDropdownClass = computed(() =>
+  props.light
+    ? "iaw-property-select-dropdown iaw-property-select-dropdown--light font-base"
+    : "iaw-property-select-dropdown font-base",
+);
 
 type QualityCommentDraft = {
   reason: string;
@@ -262,11 +270,16 @@ function handleFooterAction(): void {
   if (props.isQualityMode) emit("qualityCommentSave");
   else emit("qualityComment");
 }
+/** 标题文字及空白可拖动，关闭按钮继续独立点击，不启动面板移动。 */
+function handleHeaderPointerDown(event: PointerEvent): void {
+  if (event.target instanceof Element && event.target.closest("button")) return;
+  emit("dragStart", event);
+}
 </script>
 
 <template>
   <section class="annotation-detail-panel" aria-label="对象属性">
-    <header class="adp-header">
+    <header class="adp-header" @pointerdown="handleHeaderPointerDown">
       <strong>对象属性</strong>
       <button
         type="button"
@@ -275,13 +288,14 @@ function handleFooterAction(): void {
         title="关闭"
         @click="emit('close')"
       >
-        <CloseOutlined />
+        <CloseCircleOutlined />
       </button>
     </header>
     <div class="adp-form">
       <label class="adp-field"
         ><span>标签</span
         ><a-select
+          :popup-class-name="labelDropdownClass"
           :value="props.isGlobalTag ? '全局标签' : label"
           :disabled="props.isGlobalTag || props.isQualityMode"
           @change="handleLabelChange"
@@ -471,6 +485,49 @@ function handleFooterAction(): void {
   </section>
 </template>
 
+<style lang="less">
+// body 浮层仅以专属类限定，避免改变工具栏或管理端的其他下拉菜单。
+.iaw-property-select-dropdown.ant-select-dropdown {
+  --adp-menu-bg: #111c2d;
+  --adp-menu-border: #2a405d;
+  --adp-menu-text: #dce6f5;
+  --adp-menu-hover: #14243a;
+  --adp-menu-selected: #12345a;
+  --adp-menu-selected-text: #69b1ff;
+  padding: 4px;
+  border: 1px solid var(--adp-menu-border);
+  border-radius: 8px;
+  background: var(--adp-menu-bg);
+  font-family: Avenir, Helvetica, Arial, sans-serif;
+
+  &.iaw-property-select-dropdown--light {
+    --adp-menu-bg: #fff;
+    --adp-menu-border: #d9d9d9;
+    --adp-menu-text: #1f1f1f;
+    --adp-menu-hover: #f5f5f5;
+    --adp-menu-selected: #e6f4ff;
+    --adp-menu-selected-text: #1677ff;
+  }
+
+  .ant-select-item {
+    min-height: 32px;
+    padding: 5px 12px;
+    border-radius: 4px;
+    color: var(--adp-menu-text);
+    font-size: inherit;
+    line-height: 22px;
+  }
+  .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+    background: var(--adp-menu-hover);
+  }
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+    background: var(--adp-menu-selected);
+    color: var(--adp-menu-selected-text);
+    font-weight: 600;
+  }
+}
+</style>
+
 <style scoped lang="less">
 .annotation-detail-panel {
   box-sizing: border-box;
@@ -482,10 +539,10 @@ function handleFooterAction(): void {
   flex-direction: column;
   overflow: hidden;
   pointer-events: auto;
-  border: 1px solid #20314a;
-  border-radius: 8px;
-  background: #111c2c;
-  color: #dbe8f6;
+  border: 1px solid var(--iaw-card-border, #20314a);
+  border-radius: var(--iaw-card-radius, 8px);
+  background: var(--iaw-card-bg, #0b1220);
+  color: var(--iaw-text, #dce6f5);
   box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 .adp-header {
@@ -495,7 +552,10 @@ function handleFooterAction(): void {
   align-items: center;
   justify-content: space-between;
   padding: 0 14px;
-  border-bottom: 1px solid #20314a;
+  border-bottom: 1px solid var(--iaw-card-border, #20314a);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 .adp-header strong {
   font-size: 16px;
@@ -507,23 +567,28 @@ function handleFooterAction(): void {
   place-items: center;
   border: 0;
   background: transparent;
-  color: #8297b0;
+  color: var(--iaw-text-muted, #8798b1);
   cursor: pointer;
   font-size: 18px;
 }
 .adp-close-button:hover {
-  color: #dbe9f8;
+  color: var(--iaw-text-hover, #eef4ff);
 }
 .adp-form {
   min-height: 0;
   flex: 0 1 auto;
   overflow-y: auto;
   padding: 16px;
+  // 隐藏滚动条但保留原生滚动和控件聚焦时的自动滚入。
+  scrollbar-width: none;
+}
+.adp-form::-webkit-scrollbar {
+  display: none;
 }
 .adp-quality-comment-divider {
   height: 1px;
   margin: 0 0 14px;
-  background: #344861;
+  background: var(--iaw-control-border, #2a405d);
 }
 .adp-quality-comment-header {
   padding: 0 16px;
@@ -544,7 +609,7 @@ function handleFooterAction(): void {
   flex-direction: column;
   gap: 7px;
   margin-bottom: 16px;
-  color: #a8b9ce;
+  color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 12px;
 }
 .adp-field > span,
@@ -555,9 +620,9 @@ function handleFooterAction(): void {
 .adp-field :deep(.ant-input-number),
 .adp-field :deep(.ant-input-number-input),
 .adp-field :deep(.ant-select-selector) {
-  border-color: #344861 !important;
-  background: #0d1726 !important;
-  color: #e2edf8 !important;
+  border-color: var(--iaw-control-border, #2a405d) !important;
+  background: var(--iaw-input-bg, #111c2d) !important;
+  color: var(--iaw-text, #dce6f5) !important;
   font-size: 13px;
 }
 .adp-field :deep(.ant-input-number) {
@@ -575,7 +640,7 @@ function handleFooterAction(): void {
   margin: 0 0 12px;
   padding: 0;
   border: 0;
-  color: #a8b9ce;
+  color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 12px;
 }
 .adp-fieldset legend {
@@ -583,7 +648,7 @@ function handleFooterAction(): void {
 }
 .adp-option {
   margin: 0 14px 8px 0;
-  color: #d1deed;
+  color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 13px;
 }
 .adp-option :deep(.ant-radio-wrapper),
@@ -593,8 +658,8 @@ function handleFooterAction(): void {
 .adp-footer {
   flex-shrink: 0;
   padding: 14px 16px;
-  border-top: 1px solid #20314a;
-  background: #111c2c;
+  border-top: 1px solid var(--iaw-card-border, #20314a);
+  background: var(--iaw-card-bg, #0b1220);
 }
 .adp-quality-comment-button {
   width: 100%;

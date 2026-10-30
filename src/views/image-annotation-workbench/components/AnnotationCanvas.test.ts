@@ -40,6 +40,8 @@ function mountEditable() {
     ghostResults: [] as ImageAnnotationResult[],
     nextGhostResults: [] as ImageAnnotationResult[],
     motionPaths: [] as AnnotationMotionPath[],
+    showLabels: true,
+    showMeasurement: false,
   });
   const transform = vi.fn();
   const create = vi.fn();
@@ -84,6 +86,8 @@ function mountEditable() {
     Object.defineProperties(event, {
       pointerId: { value: 1 },
       isPrimary: { value: true },
+      // 同步模拟挂载后即刻触发；避免 Vue 将同毫秒捕获/冒泡事件误判为旧事件。
+      _vts: { value: Date.now() + 1 },
     });
     target.dispatchEvent(event);
   }
@@ -100,6 +104,288 @@ function mountEditable() {
 }
 
 describe("AnnotationCanvas", () => {
+  it.each([false, true])(
+    "审核只读=%s 时辅助线跟随鼠标，开关和移出不修改对象",
+    async (readonly) => {
+      const { container, stage, state, pointer, create, transform, select } =
+        mountEditable();
+      state.readonly = readonly;
+      vi.spyOn(stage, "getBoundingClientRect").mockReturnValue({
+        left: 50,
+        top: 30,
+      } as DOMRect);
+      Object.defineProperties(stage, {
+        clientWidth: { value: 200 },
+        clientHeight: { value: 100 },
+      });
+      const initial = state.results.map((result) => ({ ...result }));
+      pointer(stage, "pointermove", 90, 50);
+      await nextTick();
+      expect(container.querySelector(".ac-measurement")).toBeNull();
+      state.showMeasurement = true;
+      await nextTick();
+      const crosshair = () =>
+        container.querySelector<HTMLElement>(".ac-measurement");
+      expect(crosshair()?.style.getPropertyValue("--ac-measurement-x")).toBe(
+        "40px",
+      );
+      expect(crosshair()?.style.getPropertyValue("--ac-measurement-y")).toBe(
+        "20px",
+      );
+      pointer(stage, "pointermove", 160, 100);
+      await nextTick();
+      expect(crosshair()?.style.getPropertyValue("--ac-measurement-x")).toBe(
+        "110px",
+      );
+      expect(crosshair()?.style.getPropertyValue("--ac-measurement-y")).toBe(
+        "70px",
+      );
+      pointer(stage, "pointerleave", 280, 140);
+      await nextTick();
+      expect(crosshair()).toBeNull();
+      pointer(stage, "pointerenter", 90, 50);
+      await nextTick();
+      expect(crosshair()).not.toBeNull();
+      state.showMeasurement = false;
+      await nextTick();
+      expect(crosshair()).toBeNull();
+      state.showMeasurement = true;
+      for (const flag of ["loading", "loadFailed"] as const) {
+        state[flag] = true;
+        await nextTick();
+        pointer(stage, "pointermove", 90, 50);
+        await nextTick();
+        expect(crosshair()).toBeNull();
+        state[flag] = false;
+        await nextTick();
+      }
+      pointer(stage, "pointermove", 280, 140);
+      await nextTick();
+      expect(crosshair()).toBeNull();
+      expect(state.results).toEqual(initial);
+      expect(create).not.toHaveBeenCalled();
+      expect(transform).not.toHaveBeenCalled();
+      expect(select).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["rectangle", "polygon"] as const)(
+    "%s 标签展示对象名称，重命名后同步更新，隐藏文字保留图形与选择",
+    async (shape) => {
+      const { container, state, pointer, select } = mountEditable();
+      state.results[0] = {
+        ...state.results[0]!,
+        shape,
+        points:
+          shape === "polygon"
+            ? [
+                { x: 10, y: 10 },
+                { x: 30, y: 10 },
+                { x: 20, y: 30 },
+              ]
+            : undefined,
+      };
+      await nextTick();
+      expect(container.querySelector(".ac-result-label")?.textContent).toBe(
+        "车辆-车辆1",
+      );
+      state.results[0]!.labelName = "自定义对象";
+      await nextTick();
+      expect(container.querySelector(".ac-result-label")?.textContent).toBe(
+        "车辆-自定义对象",
+      );
+      const geometry = container
+        .querySelector(".ac-result")!
+        .getAttribute("style");
+      state.showLabels = false;
+      await nextTick();
+      expect(container.querySelector(".ac-result-label")).toBeNull();
+      expect(container.querySelector(".ac-result")!.getAttribute("style")).toBe(
+        geometry,
+      );
+      pointer(container.querySelector(".ac-result")!, "pointerdown");
+      expect(select).toHaveBeenCalledWith("result-1");
+      state.showLabels = true;
+      await nextTick();
+      expect(container.querySelector(".ac-result-label")?.textContent).toBe(
+        "车辆-自定义对象",
+      );
+    },
+  );
+
+  it.each(["move", "rectangle", "polygon", null] as const)(
+    "%s 工具下右键平移图片，释放后停止且不创建或编辑对象",
+    async (tool) => {
+      const { viewport, stage, state, pointer, create, transform, select } =
+        mountEditable();
+      state.tool = tool;
+      await nextTick();
+      pointer(stage, "pointerdown", 90, 50, 2);
+      pointer(stage, "pointermove", 120, 70, 2);
+      await nextTick();
+      expect(viewport.style.transform).toBe("translate(30px, 20px) scale(1)");
+      expect(stage.classList.contains("ac-stage--panning")).toBe(true);
+      pointer(stage, "pointerup", 120, 70, 2);
+      pointer(stage, "pointermove", 200, 100);
+      await nextTick();
+      expect(viewport.style.transform).toBe("translate(30px, 20px) scale(1)");
+      expect(stage.classList.contains("ac-stage--panning")).toBe(false);
+      expect(create).not.toHaveBeenCalled();
+      expect(transform).not.toHaveBeenCalled();
+      expect(select).not.toHaveBeenCalled();
+    },
+  );
+
+  it("右键从对象、矩形控制点或多边形顶点开始也只平移，审核模式仍可用", async () => {
+    const { container, viewport, stage, state, pointer, transform, select } =
+      mountEditable();
+    const targets = [
+      ".ac-result",
+      ".ac-transform-handle",
+      ".ac-polygon-vertex",
+    ];
+    for (const [index, selector] of targets.entries()) {
+      if (selector === ".ac-polygon-vertex") {
+        state.results[0] = {
+          ...state.results[0]!,
+          shape: "polygon",
+          points: [
+            { x: 10, y: 10 },
+            { x: 30, y: 10 },
+            { x: 20, y: 30 },
+          ],
+        };
+      }
+      await nextTick();
+      pointer(container.querySelector(selector)!, "pointerdown", 90, 50, 2);
+      pointer(stage, "pointermove", 100, 60, 2);
+      pointer(stage, "pointerup", 100, 60, 2);
+      await nextTick();
+      expect(viewport.style.transform).toBe(
+        `translate(${(index + 1) * 10}px, ${(index + 1) * 10}px) scale(1)`,
+      );
+    }
+    state.readonly = true;
+    await nextTick();
+    pointer(container.querySelector(".ac-result")!, "pointerdown", 90, 50, 2);
+    pointer(stage, "pointermove", 100, 60, 2);
+    pointer(stage, "pointerup", 100, 60, 2);
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(40px, 40px) scale(1)");
+    expect(select).not.toHaveBeenCalled();
+    expect(transform).not.toHaveBeenCalled();
+  });
+
+  it("右键平移和取消保留多边形顶点，捕获丢失或取消后不再跟随鼠标", async () => {
+    const { container, viewport, stage, state, pointer, create } =
+      mountEditable();
+    state.tool = "polygon";
+    await nextTick();
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointerup", 70, 40);
+    for (const cancel of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      pointer(stage, "pointerdown", 90, 50, 2);
+      pointer(stage, "pointermove", 100, 60, 2);
+      pointer(stage, cancel, 100, 60, 2);
+      await nextTick();
+      const offset = viewport.style.transform;
+      pointer(stage, "pointermove", 200, 100);
+      await nextTick();
+      expect(viewport.style.transform).toBe(offset);
+      expect(stage.classList.contains("ac-stage--panning")).toBe(false);
+      expect(
+        container.querySelectorAll(".ac-polygon-vertex--draft"),
+      ).toHaveLength(1);
+    }
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("画布阻止浏览器右键菜单，外部菜单及加载期间保持边界", async () => {
+    const { container, stage, state, pointer, viewport } = mountEditable();
+    const menu = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+    });
+    container.querySelector(".ac-result")!.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    const outside = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+    });
+    container.dispatchEvent(outside);
+    expect(outside.defaultPrevented).toBe(false);
+    for (const mode of ["loading", "loadFailed"] as const) {
+      state.loading = mode === "loading";
+      state.loadFailed = mode === "loadFailed";
+      await nextTick();
+      pointer(stage, "pointerdown", 90, 50, 2);
+      pointer(stage, "pointermove", 120, 70, 2);
+      pointer(stage, "pointerup", 120, 70, 2);
+      await nextTick();
+      expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
+    }
+  });
+
+  it("绘制工具显示中文配置，未开放方式禁用，开始绘制和切到移动后收起", async () => {
+    const { container, stage, state, pointer, create } = mountEditable();
+    state.tool = "rectangle";
+    await nextTick();
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel.getAttribute("aria-label")).toBe("创建矩形");
+    expect(panel.textContent).toContain("选择标签");
+    expect(
+      panel.querySelector<HTMLInputElement>('input[value="two-points"]')
+        ?.checked,
+    ).toBe(true);
+    expect(
+      panel.querySelector<HTMLInputElement>('input[value="four-points"]')
+        ?.disabled,
+    ).toBe(true);
+    expect(
+      panel.querySelector<HTMLInputElement>('input[value="auto-edge"]')
+        ?.disabled,
+    ).toBe(true);
+    pointer(stage, "pointerdown", 90, 50);
+    pointer(stage, "pointerup", 130, 80);
+    await nextTick();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(create).toHaveBeenCalledOnce();
+    state.tool = "polygon";
+    await nextTick();
+    expect(
+      container.querySelector('[role="dialog"]')?.getAttribute("aria-label"),
+    ).toBe("创建多边形");
+    state.tool = "move";
+    await nextTick();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("Esc 关闭工具配置且不传播到对象快捷键，审核时不显示配置", async () => {
+    const { container, state } = mountEditable();
+    state.tool = "rectangle";
+    await nextTick();
+    const listener = vi.fn();
+    document.addEventListener("keydown", listener);
+    try {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await nextTick();
+      expect(container.querySelector('[role="dialog"]')).toBeNull();
+      expect(listener).not.toHaveBeenCalled();
+      state.tool = "polygon";
+      state.readonly = true;
+      await nextTick();
+      expect(container.querySelector('[role="dialog"]')).toBeNull();
+    } finally {
+      document.removeEventListener("keydown", listener);
+    }
+  });
+
   it.each([
     [20, 10, { x: 0, y: 0, width: 20, height: 20 }],
     [290, 170, { x: 20, y: 20, width: 80, height: 80 }],

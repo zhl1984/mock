@@ -2,7 +2,43 @@
     <div class="pc-flow">
         <div v-if="nonKeyframeTip" class="pc-flow__tip">{{ nonKeyframeTip }}</div>
         <div class="pc-flow__left">
-            <HeaderStatusPill v-if="!isQcMode" :label="saveStatus" :tone="saveStatusTone" dot />
+            <HeaderStatusPill :label="saveStatus" :tone="saveStatusTone" dot />
+            <span class="pc-flow__divider" aria-hidden="true"></span>
+            <span class="pc-flow__mode" :class="modeClass">
+                <span class="pc-flow__mode-dot" aria-hidden="true"></span>
+                {{ modeLabel }}
+            </span>
+            <span class="pc-flow__divider" aria-hidden="true"></span>
+            <time class="pc-flow__elapsed" :aria-label="$$('elapsed-time')">
+                {{ elapsedTimeText }}
+            </time>
+        </div>
+        <div class="pc-flow__center">
+            <ClipNavigator
+                v-if="demoClipVisible"
+                :clip-index="clipIndex"
+                :total="clipTotal"
+                :disabled="blocking || qcBusy"
+                :prev-label="$$('sample-prev')"
+                :next-label="$$('sample-next')"
+                :current-label="$$('sample-current')"
+                @change="onClipIndexChange"
+            />
+            <FrameNavigator
+                v-if="!demoClipVisible && !state.isSeriesFrame && state.frames.length > 0"
+                :frame-index="frameSortNo - 1"
+                :total="frameTotal"
+                :value="dataIndex"
+                :disabled="blocking"
+                :prev-title="$$('frame-prev')"
+                :next-title="$$('frame-next')"
+                @pre="onPre"
+                @next="onNext"
+                @change="onIndexChange"
+                @blur="onIndexBlur"
+            />
+        </div>
+        <div class="pc-flow__right">
             <template v-if="!isQcMode">
                 <HeaderActionIcon
                     :title="$$('btn-undo')"
@@ -20,7 +56,6 @@
                 </HeaderActionIcon>
                 <HeaderActionIcon
                     :title="$$('btn-save')"
-                    :label="$$('btn-save')"
                     :disabled="blocking || !currentFrame"
                     :loading="bsState.saving"
                     @click="onSave"
@@ -29,7 +64,6 @@
                 </HeaderActionIcon>
                 <HeaderActionIcon
                     :title="$$('btn-commit')"
-                    :label="$$('btn-commit')"
                     :disabled="blocking || !currentFrame"
                     :loading="bsState.submitting"
                     @click="onCommitSample"
@@ -37,59 +71,24 @@
                     <template #icon><SendOutlined /></template>
                 </HeaderActionIcon>
             </template>
-            <div v-if="isQcMode" class="qc-mode-badge">{{ $$('qc-mode-badge') }}</div>
-            <div v-if="!demoMode && taskName" class="task-header-info" :title="taskName">
-                <span class="task-header-name">{{ taskName }}</span>
-            </div>
-        </div>
-        <div class="pc-flow__center">
-            <ClipNavigator
-                v-if="demoClipVisible"
-                :clip-index="clipIndex"
-                :total="clipTotal"
-                :disabled="blocking"
-                :prev-label="navPrevLabel"
-                :next-label="navNextLabel"
-                @change="onClipIndexChange"
-            />
-            <QcCommentButton
-                v-if="isQcMode"
-                class="qc-header-btn"
-                :label="$$('btn-qc-comment')"
-                :disabled="blocking || !clipId"
-                @click="openClipComment"
-            />
-            <QcCommentButton
-                v-if="isQcMode"
-                class="qc-header-btn"
-                :label="$$('btn-qc-history')"
-                :primary="false"
-                :disabled="blocking"
-                @click="historyVisible = true"
-            />
-            <QcCommentButton
-                v-if="!isQcMode && hasComments"
-                class="qc-header-btn"
-                :label="$$('btn-view-qc')"
-                :primary="false"
-                :disabled="blocking"
-                @click="historyVisible = true"
-            />
-            <FrameNavigator
-                v-if="!state.isSeriesFrame && state.frames.length > 0"
-                :frame-index="frameSortNo - 1"
-                :total="frameTotal"
-                :value="dataIndex"
-                :disabled="blocking"
-                :prev-title="$$('frame-prev')"
-                :next-title="$$('frame-next')"
-                @pre="onPre"
-                @next="onNext"
-                @change="onIndexChange"
-                @blur="onIndexBlur"
-            />
-        </div>
-        <div class="pc-flow__right">
+            <template v-else>
+                <HeaderActionIcon
+                    :title="qc$('reject')"
+                    :aria-label="qc$('reject')"
+                    :disabled="blocking || qcBusy || !currentFrame"
+                    @click="handleReject"
+                >
+                    <template #icon><RollbackOutlined /></template>
+                </HeaderActionIcon>
+                <HeaderActionIcon
+                    :title="qc$('submit')"
+                    :aria-label="qc$('submit')"
+                    :disabled="blocking || qcBusy || !currentFrame"
+                    @click="handleReviewSubmit"
+                >
+                    <template #icon><CheckCircleOutlined /></template>
+                </HeaderActionIcon>
+            </template>
             <HeaderActionIcon :title="$$('btn-shortcut')" :disabled="blocking" @click="onHelp">
                 <template #icon><QuestionCircleOutlined /></template>
             </HeaderActionIcon>
@@ -104,18 +103,12 @@
                 </template>
             </HeaderActionIcon>
         </div>
-
         <QcCommentModal
-            v-model:visible="clipModalVisible"
-            :title="$$('qc-clip-modal-title')"
-            :subtitle="$$('qc-clip-modal-sub')"
-            :placeholder="$$('qc-comment-placeholder')"
-            @submit="onClipCommentSubmit"
-        />
-        <QcCommentHistory
-            v-model:visible="historyVisible"
-            :title="$$('qc-history-title')"
-            :list="comments"
+            v-model:visible="rejectVisible"
+            :title="qc$('rejectTitle')"
+            :placeholder="qc$('rejectPlaceholder')"
+            :busy="qcBusy"
+            @submit="handleRejectConfirm"
         />
     </div>
 </template>
@@ -129,19 +122,20 @@
         SaveOutlined,
         SendOutlined,
         UndoOutlined,
+        RollbackOutlined,
+        CheckCircleOutlined,
     } from '@ant-design/icons-vue';
     import { useInjectEditor } from '../../state';
     import useHeader from './useHeader';
     import useFlow from '../../hook/useFlow';
-    import { onMounted, ref, watch, computed } from 'vue';
+    import { onMounted, onUnmounted, ref, computed, watch } from 'vue';
     import FrameNavigator from './components/FrameNavigator.vue';
     import ClipNavigator from './components/ClipNavigator.vue';
     import HeaderActionIcon from './components/HeaderActionIcon.vue';
     import HeaderStatusPill from './components/HeaderStatusPill.vue';
-    import QcCommentButton from '../Qc/QcCommentButton.vue';
-    import QcCommentModal from '../Qc/QcCommentModal.vue';
-    import QcCommentHistory from '../Qc/QcCommentHistory.vue';
     import useQcComments from '../Qc/useQcComments';
+    import QcCommentModal from '../Qc/QcCommentModal.vue';
+    import * as qcLocale from '../Qc/lang';
     import type { QcCommentNature } from '../../common/qcComments';
 
     let {
@@ -171,40 +165,63 @@
         demoClipVisible,
         clipIndex,
         clipTotal,
-        navPrevLabel,
-        navNextLabel,
-        taskName,
     } = useHeader();
     let { init } = useFlow();
     let editor = useInjectEditor();
     let { state, bsState } = editor;
-    const demoMode = computed(
-        () => !!(bsState as any).demoMode || bsState.recordId === 'demo-record',
-    );
+    const { isQcMode, busy: qcBusy, clipId, finishReview } = useQcComments();
+    const qc$ = editor.bindLocale(qcLocale);
+    const rejectVisible = ref(false);
 
-    const { isQcMode, clipId, comments, hasComments, submitComment, refresh } = useQcComments();
-    const clipModalVisible = ref(false);
-    const historyVisible = ref(false);
-
-    // Multi-source watch: compare each value. Do NOT watch `() => [a, b]` — a new array
-    // every run always looks "changed" and can recurse with stamp-based refresh.
-    watch([clipId, () => (editor.bsState as any).demoClipIndex], () => refresh());
-
-    function openClipComment() {
-        clipModalVisible.value = true;
+    /** 驳回当前样本前要求填写原因，忙碌期间不重复打开。 */
+    function handleReject() {
+        if (!blocking.value && !qcBusy.value) rejectVisible.value = true;
     }
 
-    function onClipCommentSubmit(payload: { content: string; nature: QcCommentNature }) {
-        const ok = submitComment(
-            { scope: 'clip', clipId: clipId.value },
-            payload.content,
-            payload.nature,
-        );
-        if (ok) editor.showMsg('success', $$('qc-comment-ok'));
+    /** 保存驳回原因和结论后关闭；失败保留输入以便重试。 */
+    async function handleRejectConfirm(payload: { content: string; nature: QcCommentNature }) {
+        if (await finishReview('reject', payload.content, payload.nature)) {
+            rejectVisible.value = false;
+            editor.showMsg('warning', qc$('rejected'));
+        }
+    }
+
+    /** 提交当前审核结论，保留当前样本并将本轮批注归入历史。 */
+    async function handleReviewSubmit() {
+        if (await finishReview('pass')) editor.showMsg('success', qc$('passed'));
+    }
+
+    // 切换样本或退出质检模式时丢弃未确认的弹窗草稿。
+    watch([clipId, isQcMode], () => {
+        rejectVisible.value = false;
+    });
+    const modeLabel = computed(() => $$(isQcMode.value ? 'qc-mode-badge' : 'annotate-mode'));
+    // 模式圆点独立于保存状态配色，质检使用紫色区分。
+    const modeClass = computed(() => (isQcMode.value ? 'pc-flow__mode--qc' : ''));
+    const elapsedSeconds = ref(0);
+    let elapsedStartedAt = 0;
+    let elapsedTimer: number | undefined;
+    // 与 2D 一致：分钟允许超过 59，不在切换样本时重新计时。
+    const elapsedTimeText = computed(() => {
+        const minutes = Math.floor(elapsedSeconds.value / 60);
+        const seconds = elapsedSeconds.value % 60;
+        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    });
+    /** 按真实经过时间累计本次作业时长，避免后台页面定时器降频丢失秒数。 */
+    function updateElapsedTime() {
+        elapsedSeconds.value = Math.max(0, Math.floor((Date.now() - elapsedStartedAt) / 1000));
     }
 
     onMounted(() => {
+        elapsedStartedAt = Date.now();
+        updateElapsedTime();
+        elapsedTimer = window.setInterval(updateElapsedTime, 1000);
         init();
+    });
+
+    onUnmounted(() => {
+        // 顶部卸载后不再继续更新本次作业计时。
+        if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
     });
 </script>
 
@@ -275,45 +292,45 @@
             pointer-events: none;
         }
 
-        .task-header-info {
-            min-width: 0;
-            max-width: 220px;
-            border-radius: 7px;
-            height: 30px;
-            padding: 0 10px;
-            background: #101827;
-            border: 1px solid #1f3552;
-            display: flex;
-            align-items: center;
-
-            .task-header-name {
-                font-size: 14px;
-                line-height: 18px;
-                color: #c7d3e4;
-                max-width: 170px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-
-            .task-header-icon {
-                margin-left: 8px;
-                color: #6f7d91;
-                cursor: pointer;
-            }
+        .pc-flow__divider {
+            width: 1px;
+            height: 20px;
+            flex-shrink: 0;
+            margin: 0 2px;
+            background: var(--pc-header-divider, #20314a);
         }
 
-        .qc-mode-badge {
-            height: 30px;
-            padding: 0 10px;
-            border-radius: 7px;
-            background: rgba(196, 92, 38, 0.2);
-            border: 1px solid #c45c26;
-            color: #ffb48a;
-            font-size: 12px;
-            font-weight: 700;
+        .pc-flow__mode {
             display: inline-flex;
             align-items: center;
+            gap: 7px;
+            color: var(--pc-header-text, #b7c4d7);
+            font-size: 12px;
+            line-height: 30px;
+            white-space: nowrap;
+        }
+
+        .pc-flow__mode-dot {
+            width: 7px;
+            height: 7px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: var(--pc-header-mode-dot, #1668dc);
+            box-shadow: 0 0 7px var(--pc-header-mode-glow, rgba(22, 104, 220, 0.7));
+        }
+
+        .pc-flow__mode--qc {
+            --pc-header-mode-dot: #9254de;
+            --pc-header-mode-glow: rgba(146, 84, 222, 0.7);
+        }
+
+        .pc-flow__elapsed {
+            min-width: 52px;
+            color: var(--pc-header-text, #b7c4d7);
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+            line-height: 30px;
+            text-align: center;
             white-space: nowrap;
         }
 

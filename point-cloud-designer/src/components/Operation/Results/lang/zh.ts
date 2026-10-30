@@ -2,6 +2,7 @@ import { ILocale } from './type';
 
 const zh: ILocale = {
     resultsSource: '结果来源',
+    labelFilter: '筛选结果',
     labelWithoutTask: '无任务的结果',
     labelGroundTruth: '人工',
     labelAI: 'AI',

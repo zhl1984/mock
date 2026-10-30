@@ -127,10 +127,11 @@ test("真实页面变化限定模块，目录切换不导航，未知页面不�
     const entries = [...d.querySelectorAll("[data-page]")].map(
       (el) => el.dataset.page,
     );
-    assert.equal(entries.length, 10);
+    assert.equal(entries.length, 9);
     assert.ok(entries.includes("project-list"));
     assert.ok(entries.includes("project-create"));
-    assert.ok(entries.includes("project-embodied-workbench"));
+    assert.ok(!entries.includes("project-embodied-workbench"));
+    assert.ok(!entries.includes("project-image-workbench"));
     assert.ok(!entries.includes("dataset-list"));
     d.querySelector('[data-page="project-create"]').click();
     await new Promise((resolve) => setTimeout(resolve, 20));

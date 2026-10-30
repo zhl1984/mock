@@ -25,15 +25,12 @@
     .header-status-pill {
         max-width: 210px;
         height: 30px;
-        padding: 0 12px;
-        border: 1px solid #1f3552;
-        border-radius: 7px;
-        background: #101827;
-        color: #aeb9ca;
+        padding: 0;
+        color: var(--pc-header-text, #b7c4d7);
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        font-size: 13px;
+        font-size: 12px;
         line-height: 1;
         white-space: nowrap;
     }
@@ -48,31 +45,28 @@
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: currentColor;
+        background: var(--pc-header-status-dot, #e6a325);
+        box-shadow: 0 0 7px var(--pc-header-status-glow, rgba(230, 163, 37, 0.7));
         flex: 0 0 auto;
     }
 
     .header-status-pill--success {
-        border-color: #1c5f3b;
-        background: #102418;
-        color: #50c878;
+        --pc-header-status-dot: #1668dc;
+        --pc-header-status-glow: rgba(22, 104, 220, 0.7);
     }
 
     .header-status-pill--warning {
-        border-color: #61451a;
-        background: #271c0d;
-        color: #f5a623;
+        --pc-header-status-dot: #e6a325;
+        --pc-header-status-glow: rgba(230, 163, 37, 0.7);
     }
 
     .header-status-pill--danger {
-        border-color: #643033;
-        background: #2a1215;
-        color: #e65a5a;
+        --pc-header-status-dot: #e65a5a;
+        --pc-header-status-glow: rgba(230, 90, 90, 0.7);
     }
 
     .header-status-pill--info {
-        border-color: #1d4a78;
-        background: #102235;
-        color: #7eb6ff;
+        --pc-header-status-dot: #1668dc;
+        --pc-header-status-glow: rgba(22, 104, 220, 0.7);
     }
 </style>

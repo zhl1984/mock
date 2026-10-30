@@ -1,276 +1,232 @@
-<template>
-    <div ref="topContainerRef" class="bottom-operation-container">
-        <div class="i-head" v-show="visible">
-            <ToolBar
-                @updateTrackLine="updateTrackLine"
-                :state="iState"
-                @onTrackAction="onHandleTrackAction"
-            />
-        </div>
-        <div ref="zoomContainer" v-show="visible" class="i-body">
-            <div class="i-body-left">
-                <div class="i-line-height i-label tick-line-title">{{
-                    editor.lang('timeLine')
-                }}</div>
-                <div class="i-line-height i-label"
-                    ><span class="iconfont icon-a-122" style="font-size: 12px"></span>
-                    <span class="i-title">
-                        {{ getTitle(iState.trackTargetLine) || editor.lang('selectObject') }}</span
-                    >
-                </div>
-                <div v-show="iState.trackAction">
-                    <div v-if="iState.trackList.length > 0" class="i-line-height i-label"></div>
-                    <div>
-                        <div
-                            class="i-line-height i-label"
-                            v-for="item in iState.trackList"
-                            :key="item.trackId"
-                            ><span class="icon iconfont icon-a-122" style="font-size: 12px"></span>
-                            <span class="i-title"> {{ getTitle(item) }}</span>
-                            <span class="new-badge" v-if="newBadge(item.trackId)">{{
-                                editor.lang('newBadge')
-                            }}</span>
-                        </div>
-                    </div>
+﻿<template>
+    <section class="bottom-operation-container" :aria-label="editor.lang('timeLine')">
+        <ToolBar :state="iState" @updateTrackLine="updateTrackLine" />
+        <div ref="zoomContainer" class="pc-timeline-body">
+            <div class="pc-timeline-labels">
+                <label class="pc-timeline-auto-load">
+                    <span>{{ editor.lang('autoLoad') }}</span>
+                    <a-switch
+                        size="small"
+                        :checked="editor.state.config.autoLoad"
+                        :aria-label="editor.lang('autoLoad')"
+                        :disabled="disabled"
+                        @change="handleAutoLoad"
+                    />
+                </label>
+                <span class="pc-timeline-object" :title="objectName">{{ objectName }}</span>
+            </div>
+            <div ref="trackScroll" class="pc-timeline-scroll">
+                <div
+                    ref="trackArea"
+                    class="pc-timeline-track-area"
+                    :style="trackStyle"
+                    @pointerdown="handlePointerDown"
+                    @pointermove="handlePointerMove"
+                    @pointerup="handlePointerEnd"
+                    @pointercancel="handlePointerEnd"
+                    @lostpointercapture="handlePointerEnd"
+                >
+                    <TickLine
+                        :frames="editor.state.frames"
+                        :status="iState.annotationStatus"
+                        :config="frameConfig"
+                    />
+                    <TrackLine
+                        :trackList="iState.trackTargetLine.list"
+                        :colorMap="iState.colorMap"
+                        :msg-event="false"
+                        :msg-tip="iState.tip"
+                        :click="true"
+                        :showStatus="true"
+                        :annotates="iState.annotationStatus"
+                        :spanWidth="iState.frameConfig.spanWidth"
+                        :activeType="iState.activeType"
+                    />
                 </div>
             </div>
-            <div class="i-body-right">
-                <TickLine
-                    :frames="editor.state.frames"
-                    :status="iState.annotationStatus"
-                    :config="iState.frameConfig"
-                />
-                <!-- 当前追终对象 -->
-                <TrackLine
-                    style="height: 32px"
-                    :trackList="iState.trackTargetLine.list"
-                    :colorMap="iState.colorMap"
-                    :msg-event="false"
-                    :msg-tip="iState.tip"
-                    :click="true"
-                    :showStatus="true"
-                    :annotates="iState.annotationStatus"
-                    :spanWidth="iState.frameConfig.spanWidth"
-                    :activeType="iState.activeType"
-                />
-                <!-- 操作提示 -->
-                <div v-if="iState.trackAction && iState.trackList.length > 0">
-                    <div class="i-line-height">
-                        <div
-                            class="i-line-height i-label"
-                            style="position: fixed; padding-left: 60px"
-                        >
-                            {{
-                                ['PreMergeFrom', 'MergeFrom'].indexOf(iState.trackAction) >= 0
-                                    ? '↑↑↑'
-                                    : '↓↓↓'
-                            }}
-                        </div>
-                    </div>
-                    <!-- 追踪对象列表 -->
-                    <div class="container-tracklist">
-                        <TrackLine
-                            v-for="item in iState.trackList"
-                            :key="item.trackId"
-                            :trackList="item.list"
-                            :primary="true"
-                            :colorMap="iState.colorMap"
-                            :spanWidth="iState.frameConfig.spanWidth"
-                            :activeType="iState.activeType"
-                        />
-                    </div>
-                </div>
-            </div>
-            <div v-show="!canOperate() || iState.play" class="over-not-allowed"></div>
         </div>
-        <!-- <contentMsg :state="iState" /> -->
-    </div>
+    </section>
 </template>
 <script lang="ts" setup>
-    // import ToolBody from './toolBody.vue';
+    import { computed, nextTick, ref, watch } from 'vue';
     import ToolBar from './toolbar.vue';
-    import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
-    import useUI from '../../hook/useUI';
     import TickLine from './tickLine.vue';
     import TrackLine from './trackLine.vue';
-    // import PinList from './pinList.vue';
-    import useBottom, { ITrackObject, IConfig } from './useTimeLine';
-    import * as _ from 'lodash';
-    // import contentMsg from './tip/msg.vue';
+    import useUI from '../../hook/useUI';
+    import useBottom, { IConfig } from './useTimeLine';
 
     const { canOperate } = useUI();
-    const { editor, updateTrackLine, iState, zoomContainer, setConfig, onHandleTrackAction } =
-        useBottom();
-    const visible = ref(true);
-    const props = defineProps<{
-        config?: IConfig;
-    }>();
-    const topContainerRef = ref<HTMLElement>();
-    const upDateHeight = _.debounce(() => {
-        editor.pc.render();
-    }, 100);
-    onMounted(() => {
-        window.addEventListener('resize', upDateHeight);
+    const { editor, updateTrackLine, iState, zoomContainer, setConfig } = useBottom();
+    const props = defineProps<{ config?: IConfig }>();
+    const trackScroll = ref<HTMLElement>();
+    const trackArea = ref<HTMLElement>();
+    const dragging = ref(false);
+    const disabled = computed(() => !canOperate() || iState.play);
+    const frameConfig = computed(() => ({ ...iState.frameConfig, disabled: disabled.value }));
+    const trackStyle = computed(() => ({
+        width: editor.state.frames.length * iState.frameConfig.spanWidth + 'px',
+    }));
+    // 与结果列表一样，纯数字轨迹名补上类别，自定义对象名保持原样。
+    const objectName = computed(() => {
+        const track = iState.trackTargetLine;
+        if (!track.trackId) return editor.lang('selectObject');
+        const data = track.list.find(Boolean);
+        const label = data
+            ? editor.getClassType(data)?.label || editor.getClassType(data)?.name || ''
+            : '';
+        return /^\d+$/.test(track.trackName) ? label + track.trackName : track.trackName || label;
     });
-    onBeforeUnmount(() => {
-        window.removeEventListener('resize', upDateHeight);
-    });
+
+    /** 只切换资源加载策略，已加载帧颜色仍由真实资源状态决定。 */
+    function handleAutoLoad(value: boolean | string | number): void {
+        editor.dataResource.setLoadMode(value ? 'all' : 'near_2');
+        editor.dataResource.load();
+    }
+
+    /** 用轨道整体坐标计算帧号，避免子元素和横向滚动造成偏移。 */
+    function selectAtPointer(event: PointerEvent): void {
+        if (!trackArea.value || disabled.value) return;
+        const offset = event.clientX - trackArea.value.getBoundingClientRect().left;
+        const index = Math.max(
+            0,
+            Math.min(
+                editor.state.frames.length - 1,
+                Math.floor(offset / iState.frameConfig.spanWidth),
+            ),
+        );
+        if (index >= 0 && index !== editor.state.frameIndex) editor.loadFrame(index);
+    }
+
+    /** 刻度和状态格均可拖动，但不允许从补齐视口的虚拟刻度开始选帧。 */
+    function handlePointerDown(event: PointerEvent): void {
+        if (event.button !== 0 || disabled.value || !trackArea.value) return;
+        const offset = event.clientX - trackArea.value.getBoundingClientRect().left;
+        if (offset < 0 || offset >= editor.state.frames.length * iState.frameConfig.spanWidth)
+            return;
+        dragging.value = true;
+        trackArea.value.setPointerCapture(event.pointerId);
+        selectAtPointer(event);
+    }
+
+    /** 拖动按完整帧定位，不生成半帧位置。 */
+    function handlePointerMove(event: PointerEvent): void {
+        if (dragging.value) selectAtPointer(event);
+    }
+
+    /** 释放或丢失捕获后立即停止拖动。 */
+    function handlePointerEnd(): void {
+        dragging.value = false;
+    }
+
+    /** 当前帧改变及缩放后保持其可见，不干预其他有效滚动位置。 */
+    async function keepCurrentVisible(): Promise<void> {
+        await nextTick();
+        const viewport = trackScroll.value;
+        if (!viewport) return;
+        const left = editor.state.frameIndex * iState.frameConfig.spanWidth;
+        const right = left + iState.frameConfig.spanWidth;
+        if (left < viewport.scrollLeft) viewport.scrollLeft = left;
+        else if (right > viewport.scrollLeft + viewport.clientWidth)
+            viewport.scrollLeft = Math.max(0, right - viewport.clientWidth);
+    }
+
     watch(
         () => props.config,
-        () => {
-            setConfig(props.config);
-        },
-        {
-            deep: true,
-            immediate: true,
-        },
+        () => setConfig(props.config),
+        { deep: true, immediate: true },
     );
     watch(
-        () => [iState.trackAction, iState.trackList, iState.frameConfig.spanWidth],
-        () => {
-            upDateHeight();
-        },
-        {
-            immediate: true,
-        },
+        () => [editor.state.frameIndex, editor.state.frames.length, iState.frameConfig.spanWidth],
+        keepCurrentVisible,
     );
-    function canSplit() {
-        return ['PreSplit', 'Split'].indexOf(iState.trackAction) >= 0;
-    }
-    function trackId2View(trackId: string) {
-        const splitStr = String(trackId).split('-');
-        return splitStr.length > 1
-            ? `${splitStr[0]}***${splitStr[splitStr.length - 1]}`
-            : splitStr[0];
-    }
-    function getTitle(trackObject: ITrackObject) {
-        const { trackId, trackName } = trackObject;
-        if (trackId) return `${trackName}(${trackId2View(trackId)})`;
-        else return '';
-    }
-    function newBadge(trackId: string) {
-        const selectTrackId = iState.trackTargetLine.trackId;
-        return canSplit() && selectTrackId !== trackId;
-    }
 </script>
 <style lang="less">
     .bottom-operation-container {
+        --pc-timeline-panel: var(--pc-card-background, #0b1220);
+        --pc-timeline-border: var(--pc-card-border, #20314a);
+        --pc-timeline-control-border: #2a405d;
+        --pc-timeline-text: #dce6f5;
+        --pc-timeline-muted: #b7c4d7;
+        --pc-timeline-disabled: #4f5d72;
+        --pc-timeline-ruler: #0f1726;
+        --pc-timeline-loaded: #455366;
+        --pc-timeline-gray: #434a55;
+        box-sizing: border-box;
         display: flex;
         position: relative;
-        margin-top: 4px;
-        padding-left: 2px;
         width: 100%;
-        height: 100%;
-        background-color: #1e1f22;
-        text-align: left;
+        height: 104px;
+        min-height: 104px;
+        overflow: hidden;
         flex-direction: column;
-
-        .toggle-handle {
-            position: absolute;
-            top: -18px;
-            left: 50%;
-            padding: 0 15px;
-            text-align: center;
-            color: #aaaaaa;
-            transform: translateX(-50%);
-            line-height: 18px;
-            border-top-left-radius: 10px;
-            border-top-right-radius: 10px;
-
-            &:hover {
-                background: #2b2a2e;
-            }
-        }
-
-        .i-line-height {
-            height: 32px;
-            line-height: 32px;
-            white-space: nowrap;
-
-            .comment {
-                display: block;
-                margin-top: 2px;
-                font-size: 12px;
-                text-align: center;
-                color: #2e8cf0;
-                line-height: 1;
-            }
-
-            .miss-icon {
-                display: block;
-                padding-left: 1px;
-                font-size: 12px;
-            }
-
-            .invalid-icon {
-                display: block;
-                margin-top: 2px;
-                font-size: 12px;
-                text-align: center;
-                color: #ff5656;
-                line-height: 1;
-            }
-
-            .i-title {
-                padding-left: 4px;
-                font-size: 12px;
-            }
-
-            .new-badge {
-                display: block;
-                padding-right: 4px;
-                float: right;
-                font-size: 12px;
-                color: red;
-            }
-        }
-
-        .i-label {
-            padding-left: 8px;
-            overflow: hidden;
-        }
-
-        .i-head {
-            // padding-left: 200px;
-        }
-
-        .i-body {
-            flex: 1;
-            display: flex;
-            position: relative;
-            flex-direction: row;
-
-            .i-body-left {
-                width: 200px;
-
-                .tick-line-title {
-                    height: 36px;
-                    line-height: 36px;
-                    background-color: #23262e;
-                    box-shadow: inset 0 -1px 0 #43454b;
-                }
-            }
-
-            .i-body-right {
-                &::-webkit-scrollbar-thumb {
-                    border-radius: 10px;
-                    background: #818181;
-                }
-
-                &::-webkit-scrollbar {
-                    // display: none;
-                    position: absolute;
-                    height: 6px;
-                }
-
-                position: relative;
-                overflow-x: auto;
-                overflow-y: hidden;
-                width: 0;
-                text-align: left;
-                flex: 1;
-                // }
-            }
-        }
+        background: var(--pc-timeline-panel);
+        color: var(--pc-timeline-text);
+        text-align: left;
+        font-family: Avenir, Helvetica, Arial, sans-serif;
+        line-height: normal;
+    }
+    .pc-timeline-body {
+        display: grid;
+        grid-template-columns: 108px minmax(0, 1fr);
+        min-height: 0;
+        flex: 1;
+    }
+    .pc-timeline-labels {
+        display: grid;
+        grid-template-rows: 34px 34px;
+        row-gap: 2px;
+        min-width: 0;
+        font-size: 12px;
+        line-height: normal;
+    }
+    .pc-timeline-auto-load {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 10px 0 12px;
+        background: var(--pc-timeline-ruler);
+    }
+    .pc-timeline-auto-load .ant-switch {
+        min-width: 28px;
+        height: 16px;
+        border: 0;
+        line-height: 16px;
+        background: #293d58;
+        box-shadow: none;
+    }
+    /* 旧版开关用伪元素绘制滑块；移除边框后显式保持与2D相同的2px留白。 */
+    .pc-timeline-auto-load .ant-switch::after {
+        top: 2px;
+        left: 2px;
+    }
+    .pc-timeline-auto-load .ant-switch-checked::after {
+        left: calc(100% - 2px);
+        margin-left: 0;
+    }
+    .pc-timeline-auto-load .ant-switch-checked {
+        background: #1668dc;
+        box-shadow: none;
+    }
+    .pc-timeline-object {
+        overflow: hidden;
+        padding: 0 12px;
+        line-height: 34px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .pc-timeline-scroll {
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+    .pc-timeline-track-area {
+        position: relative;
+        min-width: 100%;
+        overflow: hidden;
+        background: var(--pc-timeline-panel);
+        user-select: none;
+        touch-action: pan-y;
     }
 </style>

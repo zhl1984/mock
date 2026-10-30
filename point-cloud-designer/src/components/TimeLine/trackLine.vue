@@ -1,66 +1,30 @@
-<template>
-    <div class="i-line-height">
-        <div
-            @click.stop="onCurTrackClick"
-            @contextmenu.prevent.stop="onContextMenu"
-            style="display: inline-block; height: 100%"
-        >
-            <div
-                v-for="(item, index) in trackList"
-                :key="index"
-                :class="{
-                    'i-tool-frame': true,
-                }"
-                :style="{ width: spanWidth + 'px' }"
-            >
-                <span
-                    :class="['i-tool-span', _status_color(item)]"
-                    :style="_style_track(item, index)"
-                >
-                    <template v-if="showStatus">
-                        <!-- <div class="status-context miss" v-if="isMiss(item)"></div> -->
-                        <!-- <div class="status-context invalid" v-if="invalid(item, index)"></div> -->
-                        <div
-                            class="status-context frame-invalid"
-                            v-if="frameDataInvalid(index)"
-                        ></div>
-                        <div class="icon-context">
-                            <i
-                                v-if="marked(index)"
-                                style="display: inline-block"
-                                class="comment iconfont icon-pizhu"
-                            ></i>
-                        </div>
-                    </template>
-                </span>
-            </div>
-        </div>
+﻿<template>
+    <div class="pc-timeline-frame-grid">
+        <button
+            v-for="item in cells"
+            :key="item.index"
+            type="button"
+            class="pc-timeline-frame-cell"
+            :class="item.className"
+            :style="item.style"
+            :aria-label="frameLabel(item.index)"
+            :disabled="disabled || !click"
+            @click="selectFrame(item.index)"
+        />
     </div>
 </template>
 <script lang="ts" setup>
-    import { IUserData, utils } from 'pc-editor';
-    import { CSSProperties, reactive } from 'vue';
+    import { computed } from 'vue';
+    import type { IUserData } from 'pc-editor';
     import { useInjectEditor } from '../../state';
-    // import { IValidity } from 'pc-editor';
-
-    import { IMsgOption } from './useTimeLine';
-    const { empty } = utils;
-    const editor = useInjectEditor();
-
-    const colorConfig = {
-        activeColor: '#fcecc4',
-        trustColor: '#2ecc71',
-        modelColor: '#ffffff', // '#90d96c',
-        emptyColor: '#303036', //'#c5c8cd',
-        errorColor: '#ff3653',
-        defaultColor: '#4f556c',
-        noclassColor: 'grey',
-    };
+    import useUI from '../../hook/useUI';
+    import type { IMsgOption } from './useTimeLine';
+    import * as locale from '../Header/lang';
 
     const props = defineProps<{
         trackList: IUserData[];
         annotates?: boolean[];
-        colorMap: {};
+        colorMap: Record<string, string>;
         spanWidth: number;
         msgEvent?: boolean;
         click?: boolean;
@@ -68,327 +32,86 @@
         primary?: boolean;
         msgTip?: (option: IMsgOption) => void;
         errIndex?: number[];
-        activeType?: {
-            classType: any;
-            modelClass: any;
-        };
+        activeType?: { classType?: string; modelClass?: string };
     }>();
-    enum IMsgStatus {
-        MSG,
-        Menu,
-    }
-    const iState = reactive({
-        msgStatus: IMsgStatus.MSG,
-        msgVisible: false,
-        menuIndex: -1,
-    });
-    const isError = (index: number) => {
-        return (props.errIndex || []).indexOf(index) !== -1;
-    };
-    // const isTrueValue = (item?: IUserData) => {
-    //     return item?.trueValue;
-    // };
-    // const isNoTrueValue = (item?: IUserData) => {
-    //     return item?.resultStatus && !isTrueValue(item);
-    // };
-    //   const getColor = (userData?: IUserData) => {
-    //     const colorMap = props.colorMap;
+    const editor = useInjectEditor();
+    const $$ = editor.bindLocale(locale);
+    const { canOperate, isPlay } = useUI();
+    const disabled = computed(() => !canOperate() || isPlay());
+    // 状态格只对应真实帧。实心和虚线格共享1px外边框，虚线另外描绘内部轮廓。
+    const cells = computed(() =>
+        Array.from({ length: editor.state.frames.length }, (_, index) => {
+            const data = props.trackList[index] as
+                | (IUserData & { annotateSource?: string })
+                | undefined;
+            const color = data
+                ? props.colorMap[data.classId ?? ''] ||
+                  editor.getClassType(data)?.color ||
+                  '#1677ff'
+                : '#1677ff';
+            const interpolated = data?.annotateSource === 'interpolated';
+            const error = props.errIndex?.includes(index);
+            return {
+                index,
+                className: {
+                    'pc-timeline-frame-cell--interpolated': interpolated,
+                    'pc-timeline-frame-cell--invalid':
+                        editor.state.frames[index].dataStatus === 'INVALID',
+                },
+                style: {
+                    width: props.spanWidth + 'px',
+                    '--pc-frame-label-color': color,
+                    backgroundColor: error
+                        ? '#ff3653'
+                        : data && !interpolated
+                          ? color
+                          : 'var(--pc-timeline-gray)',
+                },
+            };
+        }),
+    );
 
-    //     if (userData?.classType) {
-    //       return colorConfig.defaultColor;
-    //       // switch (userData.resultStatus) {
-    //       //     case Const.True_Value:
-    //       //         return colorMap[userData.classType] || colorConfig.emptyColor;
-    //       //     default:
-    //       //     case Const.Predicted:
-    //       //     case Const.Copied:
-    //       //         return colorMap['false_' + userData.classType] || colorConfig.emptyColor;
-    //       // }
-    //     } else if (userData?.modelClass) {
-    //       return colorConfig.modelColor;
-    //     } else if (userData) {
-    //       return colorConfig.noclassColor; //colorConfig.emptyColor;
-    //     } else {
-    //       return colorConfig.emptyColor;
-    //     }
-    //   };
-
-    const _status_color = (userData: IUserData) => {
-        if ((userData as any)?.annotateSource === 'interpolated') {
-            return 'interpolated-color';
-        }
-        if (userData?.classType) {
-            return props.primary ? 'primary-color' : 'default-color';
-        } else if (userData) {
-            return 'no-class-color';
-        } else {
-            return 'empty-color';
-        }
-    };
-    const _style_track = (userData: IUserData, index: number) => {
-        const style: CSSProperties = {};
-        const classColor = props.colorMap[userData?.classId ?? ''];
-        const isInterpolated = (userData as any)?.annotateSource === 'interpolated';
-        if (isError(index)) {
-            style.backgroundColor = colorConfig.errorColor;
-        } else if (isInterpolated) {
-            style.backgroundColor = 'transparent';
-            style.border = `1px dashed ${classColor || '#faad14'}`;
-            style.opacity = 0.9;
-        } else if (classColor) {
-            style.backgroundColor = classColor;
-        }
-        // if (index === iState.menuIndex || (iState.menuIndex < 0 && isActive(userData))) {
-        //     style.top = '4px';
-        //     style.bottom = '1px';
-        // }
-        return style;
-    };
-
-    function isActive(userData: IUserData) {
-        if (empty(userData) || empty(props.activeType)) return;
-        if (!empty(props.activeType?.classType)) {
-            return userData.classType === props.activeType?.classType;
-        } else {
-            return (
-                empty(userData.classType) && userData.modelClass === props.activeType?.modelClass
-            );
-        }
+    /** 帧格与刻度使用相同文案，便于键盘及读屏定位。 */
+    function frameLabel(index: number): string {
+        return $$('timeline-frame', { n: index + 1 });
     }
-    function getFrameIndexByEvent(event: MouseEvent): number {
-        const frameIndex = Math.ceil((event.offsetX + 0.001) / props.spanWidth);
-        return frameIndex;
-    }
-    // function onHandleEvent(event: MouseEvent, visible: boolean) {
-    //     if (!props.msgTip) {
-    //         return;
-    //     }
-    //     if (iState.msgStatus === IMsgStatus.Menu) return;
-    //     const frameIndex = getFrameIndexByEvent(event);
-    //     const userData: IUserData = props.trackList[frameIndex - 1];
-    //     let msgVisible = false;
-    //     const msg: any[] = [];
-    //     if (visible) {
-    //         if (invalid(userData, frameIndex - 1)) {
-    //             msg.push({ msg: editor.lang('invalid'), class: 'invalid' });
-    //             msgVisible = true;
-    //         }
-    //         if (userData && userData.invisibleFlag) {
-    //             msg.push({
-    //                 msg: editor.lang('invisible'),
-    //                 class: 'invisible',
-    //             });
-    //             msgVisible = true;
-    //         }
-    //         if (marked(frameIndex - 1)) {
-    //             msg.push({ msg: editor.lang('mark'), class: 'primary-font' });
-    //             msgVisible = true;
-    //         }
-    //         iState.menuIndex = frameIndex - 1;
-    //     } else {
-    //         iState.menuIndex = -1;
-    //     }
-    //     showMsg(event, msgVisible, msg);
-    // }
-    // function showMsg(event: MouseEvent, visible: boolean, msg: { msg: string; class: string }[]) {
-    //     if (!props.msgTip) return;
-    //     const { offsetY, clientX, clientY } = event;
-    //     const { innerHeight } = window;
 
-    //     props.msgTip({
-    //         target: {
-    //             x: clientX,
-    //             y: innerHeight - clientY + offsetY,
-    //         },
-    //         data: {
-    //             msg: msg,
-    //         },
-    //         visible: visible,
-    //     });
-    // }
-    // function isMiss(item: IUserData) {
-    //     return item?.invisibleFlag === true;
-    // }
-    // function invalid(item: IUserData, index: number) {
-    //     if (editor.currentTrack) {
-    //         return !!item?.invalid;
-    //     } else {
-    //         const isAnn = editor.state.toolType === ToolType.ANNOTATE;
-    //         return isAnn ? editor.state.frames[index]?.invalid : false;
-    //     }
-    // }
-    const frameDataInvalid = (index: number) => {
-        const frame = editor.state.frames[index] || {};
-        return frame.dataStatus === 'INVALID';
-    };
-    function marked(index: number) {
-        return props.annotates && props.annotates[index];
-    }
-    function onCurTrackClick(event: MouseEvent) {
-        if (props.click !== true) return;
-        const beforeIndex = editor.state.frameIndex;
-        let index = getFrameIndexByEvent(event);
-        // emit('frameIndexChange', frameIndex);
-        const total = editor.state.frames.length;
-        if (index > total) {
-            index = total;
-        }
-        editor.loadFrame(index - 1);
-    }
-    //   async function showMenu(event: MouseEvent, visible: boolean, data: any) {
-    //     const { offsetX, offsetY, clientX, clientY, pageY } = event;
-    //     const { innerHeight, innerWidth } = window;
-    //     // return editor
-    //     //     .showMenu('Menu', {
-    //     //         target: {
-    //     //             x: clientX,
-    //     //             y: innerHeight - clientY + offsetY,
-    //     //         },
-    //     //         data,
-    //     //         visible,
-    //     //     })
-    //     //     .catch(() => {
-    //     //         reset();
-    //     //     });
-    //   }
-    //   function reset() {
-    //     iState.msgStatus = IMsgStatus.MSG;
-    //     iState.menuIndex = -1;
-    //     iState.msgVisible = false;
-    //     if (props.activeType) {
-    //       Object.assign(props.activeType, {
-    //         classType: '',
-    //         modelClass: '',
-    //       });
-    //     }
-    //   }
-
-    function onContextMenu(event: MouseEvent) {
-        const frameIndex = getFrameIndexByEvent(event);
-        const userData: IUserData = props.trackList[frameIndex - 1];
-        if (props.msgEvent === false || !userData) {
-            return;
-        }
-        iState.msgStatus = IMsgStatus.Menu;
-        iState.menuIndex = frameIndex - 1;
-        // showMenu(event, visible, {
-        //     invisible: !!userData.invisibleFlag,
-        // }).then((data) => {
-        //     emit('setInvisibleFlag', frameIndex - 1, data.checked);
-        //     reset();
-        // });
+    /** 沿用编辑器切帧，保留保存保护；播放或绘制期间不允许跳帧。 */
+    function selectFrame(index: number): void {
+        if (!props.click || disabled.value || index === editor.state.frameIndex) return;
+        editor.loadFrame(index);
     }
 </script>
 <style lang="less">
-    .i-line-height {
-        .i-tool-frame {
-            display: inline-block;
-            position: relative;
-            height: 100%;
-            pointer-events: none;
-            border-right: 1px solid #1e1f22;
-            transform: translateZ(0);
-
-            &.truth-value::after {
-                position: absolute;
-                right: 0;
-                bottom: 1px;
-                left: 0;
-                border: 2px solid #72c240;
-                z-index: 7;
-                height: 1px;
-                content: '';
-                // bottom: -3px;
-            }
-
-            &.no-truth-value::after {
-                position: absolute;
-                inset: 6px 1px 2px;
-                z-index: 5;
-                background: linear-gradient(to right, transparent 50%, #727272 50%);
-                background-size: 4px 100%;
-                content: '';
-                // background: repeating-linear-gradient(90deg, transparent, transparent, gray, gray, transparent, transparent 4px);
-            }
-
-            .i-tool-span {
-                position: absolute;
-                inset: 5px 0 1px;
-                // top: 14px;
-                overflow: hidden;
-                font-size: 14px;
-                text-align: center;
-                color: rgb(255 169 0);
-
-                &.default-color {
-                    background-color: #4f556c;
-                }
-
-                &.model-color {
-                    background-color: #ffffff;
-                }
-
-                &.no-class-color {
-                    background-color: grey;
-                }
-
-                &.empty-color {
-                    background-color: #303036;
-                }
-
-                &.primary-color {
-                    background-color: #2e8cf0;
-                }
-
-                &.interpolated-color {
-                    background-color: transparent;
-                    border: 1px dashed #faad14;
-                }
-
-                &.invalid {
-                    border: 1px solid #f8827b;
-                }
-
-                // padding-top: 40%;
-                &.active {
-                    // box-shadow: 0 0 1px 1px #666666;
-                    // z-index: 5;
-                }
-
-                .status-context {
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-
-                    &.frame-invalid {
-                        border: 1px solid red;
-                        z-index: 6;
-                        background-size: 100% 100%;
-                        background-image: url('/x.png');
-                    }
-
-                    &.miss {
-                        border: 2px dashed white;
-                    }
-
-                    &.invalid {
-                        border: 1px solid #f8827b;
-                    }
-                }
-
-                .icon-context {
-                    display: inline-block;
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    z-index: 7;
-                    width: 100%;
-                    height: 100%;
-                    line-height: 26px;
-                }
-            }
-        }
+    .pc-timeline-frame-grid {
+        display: flex;
+        height: 34px;
+        margin-top: 2px;
+    }
+    .pc-timeline-frame-cell {
+        box-sizing: border-box;
+        position: relative;
+        height: 34px;
+        flex: 0 0 auto;
+        padding: 0;
+        border: 1px solid var(--pc-timeline-panel);
+        cursor: pointer;
+    }
+    .pc-timeline-frame-cell--interpolated::before {
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+        border: 1px dashed var(--pc-frame-label-color);
+        content: '';
+        pointer-events: none;
+    }
+    .pc-timeline-frame-cell--invalid {
+        outline: 1px solid #ff3653;
+        outline-offset: -2px;
+    }
+    .pc-timeline-frame-cell:focus-visible {
+        z-index: 2;
+        outline: 1px solid #1677ff;
+        outline-offset: -1px;
     }
 </style>

@@ -36,18 +36,20 @@
 
 <style lang="less">
     .header-action-icon {
-        min-width: 30px;
+        width: 30px;
         height: 30px;
-        padding: 0 7px;
-        border: 1px solid transparent;
-        border-radius: 6px;
-        background: transparent;
-        color: #9aa6b8;
-        display: inline-flex;
+        padding: 0;
+        box-sizing: border-box;
+        border: 1px solid #2a405d;
+        border-radius: 4px;
+        background: #111c2d;
+        color: #b7c4d7;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
         align-items: center;
         justify-content: center;
-        gap: 5px;
-        font-size: 14px;
+        font-size: 16px;
         line-height: 1;
         cursor: pointer;
         transition:
@@ -57,26 +59,20 @@
 
         .anticon,
         .iconfont {
-            font-size: 15px;
+            font-size: 16px;
         }
 
-        &:hover,
+        &:hover:not(:disabled),
+        &:focus-visible,
         &.active {
-            color: #dee5eb;
-            border-color: #213f68;
-            background: #14243a;
+            color: #3c89e8;
+            border-color: #1668dc;
+            background: #111c2d;
         }
 
         &:disabled {
-            color: #4d5666;
-            border-color: transparent;
-            background: transparent;
+            opacity: 0.5;
             cursor: not-allowed;
         }
-    }
-
-    .header-action-icon__label {
-        font-size: 13px;
-        white-space: nowrap;
     }
 </style>

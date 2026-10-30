@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
-  CloseOutlined,
+  CloseCircleOutlined,
+  CommentOutlined,
   DeleteOutlined,
+  EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   CaretDownOutlined,
@@ -16,6 +18,7 @@ import {
 import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
+import { useDraggableDetailPanel } from "../useDraggableDetailPanel";
 import {
   IMAGE_ANNOTATION_LABELS,
   getImageAnnotationLabelColor,
@@ -28,6 +31,8 @@ import {
 
 const { t } = useI18n();
 const props = defineProps<{
+  canvasElement?: HTMLElement;
+  light?: boolean;
   results: ImageAnnotationResult[];
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
@@ -59,7 +64,7 @@ const emit = defineEmits<{
 const activeTab = ref<"results" | "comments">("results");
 const panelOpen = ref(true);
 // 属性面板的显隐独立于对象选择，关闭后仍可继续操作当前对象。
-const detailOpen = ref(true);
+const detailOpen = ref(false);
 const keyword = ref("");
 // 样本恢复和新增批注会整体替换父级数组；显式空数组不能回落到预置批注。
 const commentItems = computed(
@@ -68,6 +73,12 @@ const commentItems = computed(
 const expandedLabels = ref<Record<string, boolean>>({});
 const globalTagsExpanded = ref(false);
 const panelRoot = ref<HTMLElement>();
+const detailSlot = ref<HTMLElement>();
+const {
+  style: detailStyle,
+  dragging: detailDragging,
+  start: startDetailDrag,
+} = useDraggableDetailPanel(() => props.canvasElement, detailSlot);
 const activeContentTitle = computed(() =>
   activeTab.value === "results" ? "标注对象" : "审核批注",
 );
@@ -100,13 +111,6 @@ const groupedResults = computed(() =>
 );
 const selectedResult = computed(() =>
   props.results.find((result) => result.id === props.selectedResultId),
-);
-// 选择不同对象时打开属性；同一对象切帧更新数据时保留关闭状态。
-watch(
-  () => props.selectedResultId,
-  (resultId) => {
-    if (resultId) detailOpen.value = true;
-  },
 );
 const labelOptions = IMAGE_ANNOTATION_LABELS;
 // 先按审核归组再搜索，避免同次审核的多个对象生成重复卡片头部。
@@ -167,12 +171,12 @@ function handleTabChange(tab: "results" | "comments"): void {
 function openComments(): void {
   handleTabChange("comments");
 }
-/** 打开并聚焦指定对象，保证画布选择与新建结果在列表和详情中同步。 */
+/** 聚焦对象；仅新建、编辑和全局标签等显式入口打开属性面板。 */
 async function focusResult(
   result: ImageAnnotationResult,
-  options?: { preserveTab?: boolean },
+  options?: { preserveTab?: boolean; openDetail?: boolean },
 ): Promise<void> {
-  detailOpen.value = true;
+  if (options?.openDetail || result.isGlobalTag) detailOpen.value = true;
   keyword.value = "";
   if (result.isGlobalTag) {
     globalTagsExpanded.value = true;
@@ -226,9 +230,16 @@ function handleGroupToggle(label: string): void {
 function handleGlobalTagsToggle(): void {
   globalTagsExpanded.value = !globalTagsExpanded.value;
 }
-/** 重选同一对象也重新打开属性，选中状态仍由父级同步。 */
+/** 普通选择保留面板显隐；全局标签作为独立属性入口继续直接打开。 */
 function handleSelect(resultId: string): void {
-  detailOpen.value = true;
+  if (props.results.find((result) => result.id === resultId)?.isGlobalTag)
+    detailOpen.value = true;
+  emit("select", resultId);
+}
+/** 同一对象重复编辑切换面板显隐；切换对象时展示新对象属性并保留选择。 */
+function handleResultEdit(resultId: string): void {
+  if (props.storageBusy) return;
+  detailOpen.value = !(detailOpen.value && props.selectedResultId === resultId);
   emit("select", resultId);
 }
 /** 点击可见图标只切换当前对象，避免改变其余标注的展示状态。 */
@@ -281,9 +292,13 @@ defineExpose({ focusResult, openComments });
   >
     <div
       v-if="selectedResult && panelOpen && detailOpen"
+      ref="detailSlot"
       class="arp-detail-slot"
+      :class="{ 'arp-detail-slot--dragging': detailDragging }"
+      :style="detailStyle"
     >
       <AnnotationDetailPanel
+        :light="props.light"
         :result="selectedResult"
         :label-options="labelOptions"
         :is-global-tag="selectedResult.isGlobalTag"
@@ -291,6 +306,7 @@ defineExpose({ focusResult, openComments });
         :show-quality-comment-action="props.isQualityMode"
         :quality-comment="props.qualityComment"
         :storage-busy="props.storageBusy"
+        @drag-start="startDetailDrag"
         @close="handlePanelCloseDetail"
         @quality-comment="handleQualityCommentOpen"
         @quality-comment-update="handleQualityCommentUpdate"
@@ -301,15 +317,17 @@ defineExpose({ focusResult, openComments });
     <div v-if="panelOpen" class="arp-content">
       <header class="arp-header">
         <strong>{{ activeContentTitle }}</strong>
-        <a-button
+        <button
           v-if="isQualityMode && activeTab === 'comments'"
           class="arp-sample-comment"
-          type="primary"
+          type="button"
+          :title="t('imageAnnotationWorkbench.sampleComment')"
+          :aria-label="t('imageAnnotationWorkbench.sampleComment')"
           :disabled="storageBusy"
           @click="emit('sampleComment')"
         >
-          {{ t("imageAnnotationWorkbench.sampleComment") }}
-        </a-button>
+          <CommentOutlined />
+        </button>
         <button
           type="button"
           class="arp-close-button"
@@ -317,7 +335,7 @@ defineExpose({ focusResult, openComments });
           title="关闭"
           @click="handlePanelClose"
         >
-          <CloseOutlined />
+          <CloseCircleOutlined />
         </button>
       </header>
       <div class="arp-search-row">
@@ -411,6 +429,16 @@ defineExpose({ focusResult, openComments });
                       class="arp-visible"
                       @click="handleVisibilityChange($event, result.id)"
                     />
+                  </button>
+                  <button
+                    type="button"
+                    class="arp-result-edit font-sm"
+                    :disabled="props.storageBusy"
+                    :title="t('imageAnnotationWorkbench.editResult')"
+                    :aria-label="`${t('imageAnnotationWorkbench.editResult')} ${result.label}${result.order}`"
+                    @click="handleResultEdit(result.id)"
+                  >
+                    <EditOutlined />
                   </button>
                   <button
                     v-if="!props.isQualityMode"
@@ -572,30 +600,30 @@ defineExpose({ focusResult, openComments });
 </template>
 
 <style scoped lang="less">
+// 列表仍各自滚动，隐藏轨道以免深色卡片出现系统白色滚动条。
+.arp-groups-scroll,
+.arp-comments-list,
+.arp-global-items {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 .annotation-result-panel {
+  box-sizing: border-box;
   position: absolute;
   z-index: 10;
   top: 0;
   right: 0;
   bottom: 0;
   display: flex;
-  width: 358px;
+  width: var(--iaw-result-panel-width, 358px);
   overflow: visible;
-  border: 1px solid #20314a;
-  border-radius: 8px;
-  background: #111c2c;
-  color: #e7effb;
+  border: 1px solid var(--iaw-card-border, #20314a);
+  border-radius: var(--iaw-card-radius, 8px);
+  background: var(--iaw-card-bg, #0b1220);
+  color: var(--iaw-text, #dce6f5);
   box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
-}
-.annotation-result-panel::before {
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  left: -11px;
-  width: 10px;
-  background: #08111f;
-  content: "";
-  pointer-events: none;
 }
 .annotation-result-panel--closed {
   width: 48px;
@@ -612,6 +640,21 @@ defineExpose({ focusResult, openComments });
   /* 卡片高度随内容收起后，剩余透明区域仍允许操作画布。 */
   pointer-events: none;
 }
+.arp-detail-slot :deep(.annotation-detail-panel) {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+.arp-detail-slot--dragging :deep(.adp-header) {
+  cursor: grabbing;
+}
+// 空间不足以并排显示属性与列表时，将属性放在列表上方，保留右侧页签。
+@container image-workbench (max-width: 850px) {
+  .arp-detail-slot {
+    right: 58px;
+    width: min(330px, calc(100cqw - 92px));
+  }
+}
 .arp-tabs {
   display: flex;
   width: 48px;
@@ -620,13 +663,13 @@ defineExpose({ focusResult, openComments });
   align-items: center;
   gap: 0;
   padding-top: 0;
-  border-left: 1px solid #20314a;
+  border-left: 1px solid var(--iaw-card-border, #20314a);
   border-radius: 0 8px 8px 0;
-  background: #0d1726;
+  background: var(--iaw-card-bg, #0b1220);
 }
 .annotation-result-panel--closed .arp-tabs {
   border-left: 0;
-  border-radius: 8px;
+  border-radius: var(--iaw-card-radius, 8px);
 }
 .arp-tabs button {
   display: grid;
@@ -636,32 +679,24 @@ defineExpose({ focusResult, openComments });
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
-  color: #8297b0;
+  color: var(--iaw-text-muted, #8798b1);
   cursor: pointer;
   font-size: 19px;
 }
 .arp-tabs button:hover {
-  color: #dbe9f8;
+  color: var(--iaw-text-hover, #eef4ff);
 }
-.arp-tabs .arp-tab--active {
-  position: relative;
-  z-index: 1;
-  width: 49px;
-  margin-left: -1px;
-  border-color: transparent;
-  border-radius: 4px 0 0 4px;
-  background: #111c2c;
+.arp-tabs button.arp-tab--active {
   color: var(--dm-primary-hover);
 }
 .arp-content {
   display: flex;
-  width: 310px;
-  min-width: 310px;
-  flex: 0 0 310px;
+  min-width: 0;
+  flex: 1;
   flex-direction: column;
   overflow: hidden;
   border-radius: 8px 0 0 8px;
-  background: #111c2c;
+  background: var(--iaw-card-bg, #0b1220);
 }
 .arp-header {
   display: flex;
@@ -671,7 +706,7 @@ defineExpose({ focusResult, openComments });
   justify-content: space-between;
   gap: 8px;
   padding: 0 16px;
-  border-bottom: 1px solid #20314a;
+  border-bottom: 1px solid var(--iaw-card-border, #20314a);
 }
 .arp-header strong {
   font-size: 16px;
@@ -680,15 +715,7 @@ defineExpose({ focusResult, openComments });
   margin-left: auto;
 }
 .arp-sample-comment {
-  box-sizing: border-box;
-  display: inline-flex;
-  width: 65px;
-  height: 26px;
-  flex: 0 0 65px;
-  align-items: center;
-  justify-content: center;
   align-self: center;
-  padding: 0;
   line-height: 1;
 }
 .arp-close-button {
@@ -699,12 +726,12 @@ defineExpose({ focusResult, openComments });
   place-items: center;
   border: 0;
   background: transparent;
-  color: #8297b0;
+  color: var(--iaw-text-muted, #8798b1);
   cursor: pointer;
-  font-size: 16px;
+  font-size: 18px;
 }
 .arp-close-button:hover {
-  color: #dbe9f8;
+  color: var(--iaw-text-hover, #eef4ff);
 }
 .arp-search-row {
   display: flex;
@@ -720,21 +747,21 @@ defineExpose({ focusResult, openComments });
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  border: 1px solid #344861;
+  border: 1px solid var(--iaw-control-border, #2a405d);
   border-radius: 4px;
-  background: #0d1726;
-  color: #8397b0;
+  background: var(--iaw-section-bg, #0f1726);
+  color: var(--iaw-text-muted, #8798b1);
 }
 .arp-search input {
   width: 100%;
   border: 0;
   outline: 0;
   background: transparent;
-  color: #dbe7f6;
+  color: var(--iaw-text, #dce6f5);
   font-size: 13px;
 }
 .arp-search input::placeholder {
-  color: #60748e;
+  color: var(--iaw-text-muted, #8798b1);
 }
 .arp-filter-button {
   display: grid;
@@ -742,10 +769,10 @@ defineExpose({ focusResult, openComments });
   height: 36px;
   flex: 0 0 36px;
   place-items: center;
-  border: 1px solid #344861;
+  border: 1px solid var(--iaw-control-border, #2a405d);
   border-radius: 4px;
-  background: #0d1726;
-  color: #8397b0;
+  background: var(--iaw-section-bg, #0f1726);
+  color: var(--iaw-text-muted, #8798b1);
   cursor: default;
   font-size: 17px;
 }
@@ -755,7 +782,7 @@ defineExpose({ focusResult, openComments });
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border-top: 1px solid #20314a;
+  border-top: 1px solid var(--iaw-card-border, #20314a);
 }
 .arp-groups-scroll {
   flex: 1;
@@ -769,7 +796,7 @@ defineExpose({ focusResult, openComments });
   display: flex;
   align-items: center;
   margin: 0 0 8px;
-  color: #d9e7f4;
+  color: var(--iaw-text, #dce6f5);
   font-size: 13px;
   font-weight: 600;
 }
@@ -782,7 +809,7 @@ defineExpose({ focusResult, openComments });
   margin-left: 4px;
   border: 0;
   background: transparent;
-  color: #8297b0;
+  color: var(--iaw-text-muted, #8798b1);
   cursor: pointer;
   font-size: 15px;
 }
@@ -791,10 +818,10 @@ defineExpose({ focusResult, openComments });
   border-radius: 4px;
 }
 .arp-group-toggle:hover {
-  color: #dbe9f8;
+  color: var(--iaw-text-hover, #eef4ff);
 }
 .arp-group em {
-  color: #8397b0;
+  color: var(--iaw-text-muted, #8798b1);
   font-style: normal;
   font-weight: normal;
 }
@@ -808,8 +835,20 @@ defineExpose({ focusResult, openComments });
 .arp-result-row {
   position: relative;
 }
+.arp-result-row .arp-result {
+  // 操作统一相对对象行定位，文字为两个24px按钮及间隔预留空间。
+  padding-right: 66px;
+}
 .arp-result-row:has(.arp-result-delete) .arp-result {
-  padding-right: 36px;
+  padding-right: 94px;
+}
+.arp-result-edit {
+  position: absolute;
+  top: 6px;
+  right: 34px;
+}
+.arp-result-row:has(.arp-result-delete) .arp-result-edit {
+  right: 62px;
 }
 .arp-result {
   display: flex;
@@ -819,16 +858,20 @@ defineExpose({ focusResult, openComments });
   gap: 8px;
   margin-bottom: 5px;
   padding: 0 9px;
-  border: 1px solid #263b57;
+  border: 1px solid var(--iaw-item-border, #1d2f49);
   border-radius: 3px;
-  background: #142238;
-  color: #b9c8d9;
+  background: var(--iaw-input-bg, #111c2d);
+  color: var(--iaw-text-secondary, #b7c4d7);
   cursor: pointer;
   text-align: left;
 }
 .arp-result--selected {
   border-color: var(--dm-primary);
-  background: color-mix(in srgb, var(--dm-primary) 20%, #111c2c);
+  background: color-mix(
+    in srgb,
+    var(--dm-primary) 20%,
+    var(--iaw-card-bg, #0b1220)
+  );
   color: #e6f4ff;
 }
 .arp-result-index {
@@ -858,6 +901,9 @@ defineExpose({ focusResult, openComments });
   color: var(--dm-primary-hover);
 }
 .arp-visible {
+  position: absolute;
+  top: 6px;
+  right: 6px;
   display: inline-flex;
   width: 24px;
   height: 24px;
@@ -865,13 +911,17 @@ defineExpose({ focusResult, openComments });
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  color: var(--arp-action-color, #7f96af);
+  color: var(--arp-action-color, var(--iaw-text-muted, #8798b1));
+}
+.arp-result-row:has(.arp-result-delete) .arp-visible {
+  right: 34px;
 }
 .arp-result-delete {
   position: absolute;
   top: 6px;
   right: 6px;
 }
+.arp-result-edit,
 .arp-result-delete,
 .arp-comment-delete {
   display: grid;
@@ -882,50 +932,51 @@ defineExpose({ focusResult, openComments });
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--arp-action-color, #7f96af);
+  color: var(--arp-action-color, var(--iaw-text-muted, #8798b1));
   cursor: pointer;
 }
 .arp-empty {
   margin: auto 0;
 }
 .arp-empty :deep(.ant-empty-description) {
-  color: #8195ad;
+  color: var(--iaw-text-muted, #8798b1);
 }
 .arp-comments-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 12px;
-  border-top: 1px solid #20314a;
+  border-top: 1px solid var(--iaw-card-border, #20314a);
 }
 .arp-review-empty {
   padding: 14px 12px;
-  color: var(--arp-review-muted, #8195ad);
+  color: var(--arp-review-muted, var(--iaw-text-muted, #8798b1));
   text-align: left;
 }
 .arp-review-card {
   overflow: hidden;
-  border: 1px solid var(--arp-review-border, #344861);
+  border: 1px solid var(--arp-review-border, var(--iaw-control-border, #2a405d));
   border-radius: 6px;
-  background: var(--arp-review-background, #111c2c);
+  background: var(--arp-review-background, var(--iaw-card-bg, #0b1220));
 }
 .arp-review-card + .arp-review-card {
   margin-top: 12px;
 }
 .arp-review-header {
   padding: 12px;
-  border-bottom: 1px solid var(--arp-review-border, #344861);
-  background: var(--arp-review-header-background, #142238);
+  border-bottom: 1px solid
+    var(--arp-review-border, var(--iaw-control-border, #2a405d));
+  background: var(--arp-review-header-background, var(--iaw-input-bg, #111c2d));
 }
 .arp-review-date {
   display: block;
-  color: var(--arp-review-text, #e7effb);
+  color: var(--arp-review-text, var(--iaw-text, #dce6f5));
   font-variant-numeric: tabular-nums;
   line-height: 1.6;
 }
 .arp-review-reviewer {
   margin-top: 4px;
-  color: var(--arp-review-muted, #aebed0);
+  color: var(--arp-review-muted, var(--iaw-text-secondary, #b7c4d7));
   line-height: 1.6;
 }
 .arp-review-name {
@@ -933,14 +984,15 @@ defineExpose({ focusResult, openComments });
 }
 .arp-comment {
   padding: 14px 12px;
-  color: #d9e7f4;
+  color: var(--iaw-text, #dce6f5);
   cursor: pointer;
 }
 .arp-comment:hover {
   background: rgb(127 150 175 / 8%);
 }
 .arp-comment + .arp-comment {
-  border-top: 1px solid var(--arp-review-border, #344861);
+  border-top: 1px solid
+    var(--arp-review-border, var(--iaw-control-border, #2a405d));
 }
 .arp-comment-header {
   gap: 8px;
@@ -948,7 +1000,7 @@ defineExpose({ focusResult, openComments });
 }
 .arp-comment-label {
   min-width: 0;
-  color: #e7effb;
+  color: var(--iaw-text, #dce6f5);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -960,7 +1012,7 @@ defineExpose({ focusResult, openComments });
 }
 .arp-comment-reason {
   min-width: 0;
-  color: #aebed0;
+  color: var(--iaw-text-secondary, #b7c4d7);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -972,15 +1024,18 @@ defineExpose({ focusResult, openComments });
 }
 .arp-visible:hover,
 .arp-group-eye:hover:not(:disabled),
+.arp-result-edit:hover:not(:disabled),
 .arp-result-delete:hover:not(:disabled),
 .arp-comment-delete:hover:not(:disabled) {
   background: rgb(127 150 175 / 12%);
 }
+.arp-result-edit:focus-visible,
 .arp-result-delete:focus-visible,
 .arp-comment-delete:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+.arp-result-edit:disabled,
 .arp-result-delete:disabled,
 .arp-comment-delete:disabled {
   cursor: not-allowed;
@@ -1004,25 +1059,29 @@ defineExpose({ focusResult, openComments });
 .arp-global-group {
   flex: 0 0 auto;
   padding: 10px 12px 12px;
-  border-top: 1px solid #20314a;
-  background: #111c2c;
+  border-top: 1px solid var(--iaw-card-border, #20314a);
+  background: var(--iaw-card-bg, #0b1220);
 }
 .arp-global-group--expanded {
+  // 按内容向上展开，含标题和内边距的整体高度最多占列表可用空间的一半。
+  box-sizing: border-box;
   display: flex;
   min-height: 0;
-  flex: 0 0 50%;
+  max-height: 50%;
+  flex: 0 1 auto;
   flex-direction: column;
 }
 .arp-global-header {
   display: flex;
   width: 100%;
   height: 30px;
+  flex: 0 0 30px;
   align-items: center;
   gap: 7px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: #d9e7f4;
+  color: var(--iaw-text, #dce6f5);
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
@@ -1039,7 +1098,7 @@ defineExpose({ focusResult, openComments });
   margin-bottom: 0;
 }
 .arp-global-items {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   padding: 6px 0 0;
   overflow-y: auto;

@@ -1,61 +1,92 @@
-<template>
-    <div class="pc-editor-tool">
-        <slot v-if="$slots.tool" name="tool"></slot>
-    </div>
+﻿<template>
+    <div class="pc-editor-tool"><slot name="tool" /></div>
     <div class="pc-editor-tool tool-bottom">
-        <a-tooltip placement="rightBottom" trigger="click" overlayClassName="tool-info-tooltip">
-            <template #title>
-                <Setting :config="config" />
-            </template>
-            <slot v-if="$slots.titleInfo" name="titleSetting"></slot>
-            <span v-else class="item" title=""
-                ><i class="iconfont icon-xianshi"></i
-                ><span class="title">{{ $$('btn_setting') }}</span>
-            </span>
-        </a-tooltip>
-
-        <a-tooltip
-            v-model:visible="iState.infoVisible"
-            :onVisibleChange="onVisibleChange"
-            placement="rightBottom"
+        <a-popover
+            v-model:visible="settingsOpen"
             trigger="click"
-            overlayClassName="tool-info-tooltip"
+            placement="rightBottom"
+            overlayClassName="pc-workbench-settings-popover"
+            :overlayStyle="settingsStyle"
         >
-            <template #title>
-                <Info />
-            </template>
-            <slot v-if="$slots.titleInfo" name="titleInfo"></slot>
-            <span v-else class="item" title="">
-                <i class="iconfont icon-xinxi"></i><span class="title">{{ $$('btn_msg') }}</span>
-            </span>
-        </a-tooltip>
+            <template #content
+                ><div @wheel.stop><Setting :config="config" /></div
+            ></template>
+            <button
+                ref="trigger"
+                type="button"
+                class="pc-settings-trigger"
+                :class="{ 'pc-settings-trigger--active': settingsOpen }"
+                :title="$$('setting_workspace')"
+                :aria-label="$$('setting_workspace')"
+                :aria-expanded="settingsOpen"
+                aria-haspopup="dialog"
+            >
+                <svg
+                    width="21"
+                    height="21"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                >
+                    <path d="M2 5h5m4 0h11M2 12h12m4 0h4M2 19h3m4 0h13" />
+                    <circle cx="9" cy="5" r="2" />
+                    <circle cx="16" cy="12" r="2" />
+                    <circle cx="7" cy="19" r="2" />
+                </svg>
+            </button>
+        </a-popover>
     </div>
 </template>
-
 <script setup lang="ts">
-    import { useInjectEditor, useInjectState } from '../../state';
-    import Info from './Info.vue';
+    import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
+    import { useInjectEditor } from '../../state';
     import Setting from './Setting.vue';
-    import useTool, { IConfig } from './useTool';
+    import type { IConfig } from './useTool';
     import * as locale from './lang';
-    import { reactive } from 'vue';
-    const props = defineProps<{
-        config?: IConfig;
-    }>();
-    const editor = useInjectEditor();
-    const state = useInjectState();
-    const iState = reactive({
-        infoVisible: false,
-    });
-
-    let $$ = editor.bindLocale(locale);
-    async function onVisibleChange(value: any) {
-        if (value) {
-            await editor.configManager.countVisiblePointN();
+    defineProps<{ config?: IConfig }>();
+    const $$ = useInjectEditor().bindLocale(locale);
+    const settingsOpen = ref(false);
+    const trigger = ref<HTMLButtonElement>();
+    const settingsHeight = ref<number>();
+    const workspaceBottomInset = ref(0);
+    const settingsStyle = computed(() => ({
+        '--pc-settings-height': settingsHeight.value ? `${settingsHeight.value}px` : undefined,
+        '--pc-workspace-bottom': `${workspaceBottomInset.value}px`,
+    }));
+    let canvasObserver: ResizeObserver | undefined;
+    /** 以整个中央工作区为基准，同步半高尺寸和底边定位。 */
+    function updateSettingsHeight(): void {
+        const canvas = trigger.value?.closest('.content-container')?.querySelector('.main-container');
+        if (canvas && trigger.value) {
+            const bounds = canvas.getBoundingClientRect();
+            settingsHeight.value = bounds.height / 2;
+            workspaceBottomInset.value = window.innerHeight - bounds.bottom;
         }
     }
+    /** 与2D一致，Esc关闭浮层并将键盘焦点返回触发按钮。 */
+    function handleEscape(event: KeyboardEvent): void {
+        if (event.key !== 'Escape' || !settingsOpen.value) return;
+        event.preventDefault();
+        settingsOpen.value = false;
+        trigger.value?.focus();
+    }
+    onMounted(() => {
+        updateSettingsHeight();
+        const canvas = trigger.value?.closest('.content-container')?.querySelector('.main-container');
+        canvasObserver = new ResizeObserver(updateSettingsHeight);
+        if (canvas) canvasObserver.observe(canvas);
+        const workspace = trigger.value?.closest('.content-container');
+        if (workspace) canvasObserver.observe(workspace);
+        document.addEventListener('keydown', handleEscape);
+    });
+    onBeforeUnmount(() => {
+        canvasObserver?.disconnect();
+        document.removeEventListener('keydown', handleEscape);
+    });
 </script>
-
 <style lang="less">
     .pc-editor-tool {
         display: flex;
@@ -111,91 +142,82 @@
         flex-direction: column-reverse;
     }
 
-    .tool-info-tooltip {
-        max-width: 250px;
-        width: 250px;
-        min-height: 100px;
-        background: #333333;
-        border-radius: 4px;
-        padding: 4px;
-        color: #bec1ca;
-        font-size: 12px;
-
-        .ant-slider-handle {
-            background-color: #ffffff;
-            border: solid 2px #2e8cf0;
-        }
-
-        .ant-slider-track {
-            background-color: #2e8cf0;
-        }
-
-        .ant-tooltip-inner {
-            color: #bec1ca;
-        }
-
-        .ant-checkbox-wrapper {
-            margin-left: 0px !important;
-            margin-right: 10px !important;
-            margin-bottom: 10px !important;
-        }
-
-        .divider {
-            border-top: 1px solid #6c6c6c;
-            display: inline-block;
-            width: 240px;
-            vertical-align: middle;
-        }
-
-        .ant-tooltip-arrow {
-            display: none;
-        }
-        .ant-tooltip-content {
-            position: relative;
-            .close {
-                position: absolute;
-                right: 6px;
-                top: 6px;
-                font-size: 20px;
-                cursor: pointer;
-            }
-        }
-
-        .ant-tooltip-inner {
-            box-shadow: none;
-        }
-
-        .wrap {
-            padding-left: 14px;
-            // .ant-row {
-            //     font-size: 12px;
-            //     line-height: 21px;
-            // }
-        }
-
-        .title1 {
-            // font-weight: bold;
-            font-size: 16px;
-            line-height: 36px;
-            color: white;
-            text-align: center;
-        }
-
-        .title2 {
-            // font-weight: 600;
-            font-size: 12px;
-            line-height: 30px;
-            color: white;
-        }
-
-        .title3 {
-            font-size: 12px;
-            line-height: 26px;
-        }
-
-        .ant-checkbox-wrapper {
-            font-size: 12px;
-            color: #bec1ca;
-        }
+    .pc-settings-trigger {
+        box-sizing: border-box;
+        display: grid;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: #a7b5c9;
+        cursor: pointer;
+    }
+    .pc-settings-trigger:hover,
+    .pc-settings-trigger:focus-visible,
+    .pc-settings-trigger.pc-settings-trigger--active {
+        background: rgb(22 119 255 / 12%);
+        color: #1677ff;
+    }
+    .pc-workbench-settings-popover {
+        --pc-settings-bg: #0f1726;
+        --pc-settings-border: #2a405d;
+        // 覆盖浮层默认 top；缩放时跟随工作区底边，时间轴开关不改变面板位置。
+        position: fixed !important;
+        top: auto !important;
+        bottom: var(--pc-workspace-bottom);
+        color: #dce6f5;
+        font-family: Avenir, Helvetica, Arial, sans-serif;
+        font-size: 14px;
+        line-height: 22px;
+    }
+    .pc-workbench-settings-popover .ant-popover-inner {
+        position: relative;
+        box-sizing: border-box;
+        height: var(--pc-settings-height);
+        border: 1px solid var(--pc-settings-border);
+        border-radius: 8px;
+        background: var(--pc-settings-bg);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    }
+    .pc-workbench-settings-popover.ant-popover-placement-rightBottom {
+        padding-left: 15px;
+    }
+    .pc-workbench-settings-popover .ant-popover-inner-content {
+        box-sizing: border-box;
+        // Popover内部另有包装层，直接以面板高度限位，不依赖百分比高度传递。
+        height: calc(var(--pc-settings-height) - 2px);
+        padding: 16px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        border-radius: inherit;
+        color: inherit;
+    }
+    .pc-workbench-settings-popover .ant-popover-arrow {
+        display: none;
+    }
+    // 箭头留在滚动区外，沿用立体框面板的双三角尺寸和边框。
+    .pc-workbench-settings-popover .ant-popover-inner::before,
+    .pc-workbench-settings-popover .ant-popover-inner::after {
+        position: absolute;
+        top: calc(100% - 18px);
+        left: -10px;
+        width: 0;
+        height: 0;
+        content: '';
+        transform: translateY(-50%);
+        border-top: 10px solid transparent;
+        border-bottom: 10px solid transparent;
+        border-right: 10px solid var(--pc-settings-border);
+        pointer-events: none;
+    }
+    .pc-workbench-settings-popover .ant-popover-inner::after {
+        left: -9px;
+        border-top-width: 9px;
+        border-bottom-width: 9px;
+        border-right-color: var(--pc-settings-bg);
     }
 </style>

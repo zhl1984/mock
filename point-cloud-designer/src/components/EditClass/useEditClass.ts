@@ -3,7 +3,7 @@ import { useClipboard } from '@vueuse/core';
 import { AttrType, IClassType, Event, utils, IUserData, Const } from 'pc-editor';
 import { AnnotateObject, Box, Rect } from 'pc-render';
 import { useInjectState } from '../../state';
-import { IState, IInstanceItem, MsgType, IControl } from './type';
+import { IState, IInstanceItem, MsgType, IControl, ObjectCustomProperties } from './type';
 import { useInjectEditor } from '../../state';
 import * as _ from 'lodash';
 import * as THREE from 'three';
@@ -41,6 +41,7 @@ export default function useEditClass() {
         objectId: '',
         trackId: '',
         trackName: '',
+        customProperties: { customProperty1: '', customProperty2: '', customProperty3: [] },
         sourceLabel: '',
         annotator: '',
         createdAt: '',
@@ -119,6 +120,7 @@ export default function useEditClass() {
         }
     }
 
+    /** 选择仅同步属性内容；新建和显式编辑入口独立控制面板打开。 */
     function onSelect(data: any) {
         let selection = data.data.curSelection as AnnotateObject[];
         if (data.data.suppressClassPanel) {
@@ -128,7 +130,6 @@ export default function useEditClass() {
 
         if (selection.length > 0) {
             state.showType = 'select';
-            control.open();
             handleObject(selection[0].userData.trackId);
         } else {
             if (state.showType === 'select') close();
@@ -164,6 +165,7 @@ export default function useEditClass() {
         state.resultInstances = [];
         state.objectId = '';
         state.trackName = '';
+        state.customProperties = { customProperty1: '', customProperty2: '', customProperty3: [] };
         state.sourceLabel = '';
         state.annotator = '';
         state.createdAt = '';
@@ -250,6 +252,19 @@ export default function useEditClass() {
         // state.isInvisible = !!userData.invisibleFlag;
         state.trackId = userData.trackId || '';
         state.trackName = userData.trackName || '';
+        // 原型自定义字段独立存于 attrs，不依赖标签已有的属性配置。
+        const values = userData.attrs || {};
+        state.customProperties = {
+            customProperty1:
+                typeof values.customProperty1 === 'string' ? values.customProperty1 : '',
+            customProperty2:
+                typeof values.customProperty2 === 'string' ? values.customProperty2 : '',
+            customProperty3: Array.isArray(values.customProperty3)
+                ? values.customProperty3.filter(
+                      (value: unknown): value is string => typeof value === 'string',
+                  )
+                : [],
+        };
         state.sourceLabel =
             userData.sourceType === 'MODEL' || userData.modelRun ? 'AI' : $$('manual-source');
         state.annotator = formatUser(
@@ -369,7 +384,8 @@ export default function useEditClass() {
         state.isClassStandard = classConfig.type === 'standard';
     }
 
-    function onClassChange() {
+    /** 更新轨迹类别；新对象属性表单保留独立自定义字段，旧入口沿用重置属性行为。 */
+    function onClassChange(keepAttributes = false) {
         if (state.isBatch) {
             updateClassMulti();
             return;
@@ -388,7 +404,7 @@ export default function useEditClass() {
         let userData = {
             classType: classConfig?.name,
             classId: classConfig?.id,
-            attrs: {},
+            ...(keepAttributes ? {} : { attrs: {} }),
             resultStatus: Const.True_Value,
         } as IUserData;
 
@@ -457,6 +473,35 @@ export default function useEditClass() {
         state.resultStatus = Const.True_Value;
     }
 
+    /** 立即写回当前对象的原型属性，避免快速切换对象时防抖任务写入错误目标。 */
+    function onCustomPropertyChange<K extends keyof ObjectCustomProperties>(
+        name: K,
+        value: ObjectCustomProperties[K],
+    ) {
+        if (!state.objectId || state.isBatch || tempObjects.length === 0) return;
+        state.customProperties[name] = value;
+        // 保留其他历史属性，并为每个对象生成独立快照用于撤回和保存。
+        const data = tempObjects.map((object) => ({
+            attrs: { ...object.userData.attrs, [name]: Array.isArray(value) ? [...value] : value },
+        }));
+        editor.cmdManager.withGroup(() => {
+            editor.cmdManager.execute('update-object-user-data', {
+                objects: [...tempObjects],
+                data,
+            });
+        });
+    }
+
+    /** 名称属于轨迹身份；跨帧更新同一对象，命令组支持整体撤回和恢复。 */
+    function onObjectNameChange(value: string) {
+        if (!state.objectId || state.isBatch || value === state.trackName) return;
+        state.trackName = value;
+        editor.cmdManager.withGroup(() => {
+            editor.trackManager.setTrackData(state.trackId, { userData: { trackName: value } });
+            editor.trackManager.setDataByTrackId(state.trackId, { userData: { trackName: value } });
+        });
+    }
+
     function onFixedAttrChange(name: 'occlusion' | 'confidence', value: string) {
         if (name === 'occlusion') state.occlusion = value;
         if (name === 'confidence') state.confidenceLevel = value;
@@ -517,6 +562,8 @@ export default function useEditClass() {
         update,
         control,
         onAttChange,
+        onCustomPropertyChange,
+        onObjectNameChange,
         onFixedAttrChange,
         onClassChange,
         onInstanceRemove,

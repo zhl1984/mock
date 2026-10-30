@@ -39,6 +39,26 @@
       "module": "数据总览"
     },
     {
+      "id": "project-overview",
+      "name": "项目总览",
+      "path": "/project-overview",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/project-overview.md",
+      "module": "项目总览",
+      "requirementsPath": "src/views/project-overview/requirements.md"
+    },
+    {
+      "id": "operator-workbench",
+      "name": "工作台",
+      "path": "/workbench",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/operator-workbench.md",
+      "module": "工作台",
+      "requirementsPath": "src/views/operator-workbench/requirements.md"
+    },
+    {
       "id": "project-edit",
       "name": "项目详情",
       "path": "/project-management/:id",
@@ -443,9 +463,9 @@
       "name": "具身智能标注工作台",
       "path": "/uitool/embodied-annotation",
       "aliases": [],
-      "parent": "project-annotation",
+      "parent": null,
       "file": "documents/project-embodied-workbench.md",
-      "module": "项目管理",
+      "module": "具身智能标注工作台",
       "requirementsPath": "src/views/embodied-annotation-workbench/requirements.md"
     },
     {

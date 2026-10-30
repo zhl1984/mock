@@ -5,7 +5,9 @@ import fs from 'fs';
 
 const trialRoot = path.resolve(__dirname, './xtreme1-lidar-fusion-trial');
 const skipTrialCopy = ['0', 'false', 'no', 'off'].includes(
-    String(process.env.COPY_TRIAL || '').toLowerCase().trim(),
+    String(process.env.COPY_TRIAL || '')
+        .toLowerCase()
+        .trim(),
 );
 
 function contentTypeFor(filePath: string) {
@@ -41,7 +43,9 @@ function trialDatasetPlugin() {
                 return;
             }
             if (!fs.existsSync(trialRoot)) {
-                console.warn('[trial] xtreme1-lidar-fusion-trial missing — dist will not include /trial/*');
+                console.warn(
+                    '[trial] xtreme1-lidar-fusion-trial missing — dist will not include /trial/*',
+                );
                 return;
             }
             const outDir = path.resolve(__dirname, 'dist');
@@ -54,7 +58,11 @@ function trialDatasetPlugin() {
                 if (!req.url || !req.url.startsWith('/trial/')) return next();
                 const urlPath = decodeURIComponent(req.url.split('?')[0].replace(/^\/trial\//, ''));
                 const filePath = path.resolve(trialRoot, urlPath);
-                if (!filePath.startsWith(trialRoot) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+                if (
+                    !filePath.startsWith(trialRoot) ||
+                    !fs.existsSync(filePath) ||
+                    !fs.statSync(filePath).isFile()
+                ) {
                     res.statusCode = 404;
                     res.end('trial asset not found');
                     return;
@@ -68,9 +76,25 @@ function trialDatasetPlugin() {
 
 export default defineConfig({
     base: '/',
-    plugins: [vue(), trialDatasetPlugin()],
+    plugins: [
+        // 父工程 Vite6 不导出 Vite2 的虚拟预加载模块；交还本次构建的加载器处理。
+        {
+            name: 'point-cloud-shared-mock-compat',
+            enforce: 'pre',
+            resolveId(id) {
+                if (id === 'vite/preload-helper') return id;
+            },
+        },
+        vue(),
+        trialDatasetPlugin(),
+    ],
     resolve: {
         alias: {
+            // 子工程只需点云批注样例，不打入整个管理端的业务 mock。
+            './bundled-mock-storage': path.resolve(
+                __dirname,
+                './src/common/bundledQcMockStorage.ts',
+            ),
             'pc-render': path.resolve(__dirname, './src/packages/pc-render'),
             'pc-editor': path.resolve(__dirname, './src/packages/pc-editor'),
         },

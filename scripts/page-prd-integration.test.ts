@@ -27,7 +27,8 @@ describe("PRD附加资源不替换业务入口", () => {
       await symlink(
         join(process.cwd(), "node_modules"),
         join(root, "node_modules"),
-        "dir",
+        // Windows 目录联接不依赖创建符号链接的管理员权限。
+        process.platform === "win32" ? "junction" : "dir",
       );
       await writeFile(
         join(root, "index.html"),
@@ -55,6 +56,8 @@ describe("PRD附加资源不替换业务入口", () => {
           "/project-management",
           "/project-management/create",
           "/executive-dashboard",
+          "/project-overview",
+          "/workbench",
           "/project-management/:projectId/tasks/:taskId/review-records",
           "/dataset-management/:id",
           "/merchant-management/:id/edit",
@@ -86,6 +89,24 @@ describe("PRD附加资源不替换业务入口", () => {
           }),
         ]),
       );
+      expect(
+        manifest.pages.find(
+          (page: { id: string }) => page.id === "project-image-workbench",
+        ),
+      ).toMatchObject({
+        name: "2D图像标注",
+        path: "/uitool/image-annotation",
+        aliases: ["/uitool/image-annotation-quality"],
+        parent: null,
+        module: "2D图像标注",
+      });
+      expect(
+        manifest.pages.find(
+          (page: { id: string }) => page.id === "project-embodied-workbench",
+        ),
+      ).toMatchObject({ parent: null, module: "具身智能标注工作台" });
+      expect(manifest.revisions["2D图像标注"]).toEqual([]);
+      expect(manifest.revisions["具身智能标注工作台"]).toEqual([]);
       for (const page of manifest.pages) {
         const file = JSON.parse(
           await readFile(

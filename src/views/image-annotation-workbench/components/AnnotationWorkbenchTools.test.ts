@@ -54,13 +54,18 @@ describe("AnnotationWorkbenchTools", () => {
       "垂直对齐",
       "修改类别",
       "调整尺寸",
+      "空心显示",
     ]) {
       expect(labels).not.toContain(removed);
     }
     for (const [label, key] of [
-      ["立体框工具", "4"],
-      ["骨骼点工具", "5"],
-      ["点工具", "6"],
+      ["选择工具", "1"],
+      ["矩形工具", "2"],
+      ["多边形工具", "3"],
+      ["线段工具", "4"],
+      ["立体框工具", "5"],
+      ["骨骼点工具", "6"],
+      ["点工具", "7"],
     ]) {
       const shortcut = [...container.querySelectorAll(".ahp-shortcut")].find(
         (row) => row.querySelector(".ahp-label")?.textContent === label,

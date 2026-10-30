@@ -28,19 +28,18 @@ const groups: Group[] = [
       { id: "move", keys: [["Ctrl/⌘", "Shift", "↑↓←→"]] },
       { id: "undo", keys: [["Ctrl/⌘", "Z"]] },
       { id: "redo", keys: [["Ctrl/⌘", "Shift", "Z"]] },
-      { id: "hollow", keys: [["H"]] },
     ],
   },
   {
     id: "tools",
     shortcuts: [
-      { id: "selection", keys: [["Q"]] },
-      { id: "rectangle", keys: [["1"]] },
-      { id: "polygon", keys: [["2"]] },
-      { id: "polyline", keys: [["3"]] },
-      { id: "cuboid", keys: [["4"]] },
-      { id: "skeleton", keys: [["5"]] },
-      { id: "point", keys: [["6"]] },
+      { id: "selection", keys: [["1"]] },
+      { id: "rectangle", keys: [["2"]] },
+      { id: "polygon", keys: [["3"]] },
+      { id: "polyline", keys: [["4"]] },
+      { id: "cuboid", keys: [["5"]] },
+      { id: "skeleton", keys: [["6"]] },
+      { id: "point", keys: [["7"]] },
     ],
   },
   {
@@ -53,6 +52,7 @@ const groups: Group[] = [
   {
     id: "other",
     shortcuts: [
+      { id: "toggleLabels", keys: [["M"]] },
       { id: "cancel", keys: [["Esc"]] },
       { id: "measure", keys: [["Y"]] },
     ],
@@ -174,12 +174,12 @@ function handleClose(): void {
 .annotation-help-panel {
   color-scheme: dark;
   font-weight: 400;
-  --ahp-bg: #24272c;
-  --ahp-row: #30343a;
-  --ahp-key: #40454d;
-  --ahp-border: #4b5059;
-  --ahp-text: #f0f0f0;
-  --ahp-muted: #a6abb3;
+  --ahp-bg: #0f1726;
+  --ahp-row: #111c2d;
+  --ahp-key: #14243a;
+  --ahp-border: #2a405d;
+  --ahp-text: #dce6f5;
+  --ahp-muted: #8798b1;
 }
 .ahp--light {
   color-scheme: light;
@@ -244,8 +244,11 @@ function handleClose(): void {
 .ahp-content {
   max-height: calc(90vh - 170px);
   overflow-y: auto;
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
   padding-right: 16px;
+}
+.ahp-content::-webkit-scrollbar {
+  display: none;
 }
 .ahp-group + .ahp-group {
   margin-top: 24px;
