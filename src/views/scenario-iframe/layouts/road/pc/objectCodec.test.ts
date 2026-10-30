@@ -96,6 +96,74 @@ describe("encodeRoadPcObject", () => {
 });
 
 describe("decodeRoadPcObject", () => {
+  it("恢复任务 574 的平铺 modelObject 预标注，不丢失几何与模型身份", () => {
+    // 复现对象 12685 的真实模型结构；没有 frontObject 或 geometry 包装。
+    const modelObject = {
+      type: "3D_BOX",
+      size3D: {
+        x: 4.467918395996094,
+        y: 1.938133955001831,
+        z: 1.6405491828918457,
+      },
+      center3D: {
+        // 按响应的十进制文本读取，保持与 JSON 解析相同的浮点舍入。
+        x: Number("0.15584182739257812"),
+        y: -19.75176239013672,
+        z: -1.7841328382492063,
+      },
+      modelClass: "car",
+      rotation3D: { x: 0, y: 0, z: 1.5897635221481323 },
+    };
+    const source = {
+      ...objectFixture(),
+      id: 12685,
+      labelId: 194,
+      name: null,
+      labelAttributes: null,
+      source: "MODEL" as const,
+      originObjectId: null,
+      reviewAction: null,
+      trackId: "track_0001",
+      confidence: 0.723628,
+      classAttributes: { modelObject },
+    };
+    const decoded = decodeRoadPcObject(source);
+    expect(decoded).toMatchObject({
+      backId: "12685",
+      frontId: "12685",
+      classId: "194",
+      sourceType: "MODEL",
+      trackId: "track_0001",
+      confidence: 0.723628,
+      attrs: {},
+      objType: "3D_BOX",
+      center3D: modelObject.center3D,
+      size3D: modelObject.size3D,
+      rotation3D: modelObject.rotation3D,
+      classAttributes: { modelObject },
+    });
+    expect(decoded.classAttributes?.modelObject).not.toBe(modelObject);
+  });
+
+  it.each([null, "broken", []])(
+    "模型显式提供损坏 geometry（%j）时不回退平铺字段",
+    (geometry) => {
+      const source = {
+        ...objectFixture(),
+        classAttributes: {
+          modelObject: {
+            type: "3D_BOX",
+            center3D: { x: 1, y: 2, z: 3 },
+            size3D: { x: 4, y: 5, z: 6 },
+            rotation3D: { x: 0, y: 0, z: 0 },
+            geometry,
+          },
+        },
+      };
+      expect(() => decodeRoadPcObject(source)).toThrow(/104.*geometry/);
+    },
+  );
+
   it("恢复真实接口沿用的平铺 PC 几何，并保留原始几何供后续保存", () => {
     const flat = {
       type: "3D_BOX",

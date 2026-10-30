@@ -72,6 +72,28 @@ function click(name: string) {
 }
 
 describe("road 完整属性面板", () => {
+  it("全局标签隐藏整块元信息，切回普通对象后恢复缺失占位", async () => {
+    const { state } = mountPanel();
+    Object.assign(state.panel, {
+      title: "天气",
+      showMetadata: false,
+      showTrackId: false,
+      canQualityComment: false,
+    });
+    await nextTick();
+    expect(root.textContent).toContain("天气");
+    expect(root.textContent).toContain("暂无属性");
+    for (const label of ["标注来源", "标注人", "创建时间", "人工"]) {
+      expect(root.textContent).not.toContain(label);
+    }
+    click("关闭属性面板");
+    Object.assign(state.panel, { title: "车辆1", showMetadata: undefined });
+    await nextTick();
+    for (const label of ["标注来源", "标注人", "创建时间", "人工", "-"]) {
+      expect(root.textContent).toContain(label);
+    }
+  });
+
   it("没有动态属性时仍显示元信息、追踪 ID 和关闭，复制前提交当前输入", async () => {
     const { events } = mountPanel();
     expect(root.textContent).toContain("车辆1");
