@@ -130,6 +130,7 @@ const chartOption = computed<EChartsOption>(() => ({
 .etc-legend {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 16px;
 }
@@ -138,20 +139,30 @@ const chartOption = computed<EChartsOption>(() => ({
   display: flex;
   align-items: center;
   gap: 4px;
+  height: 16px;
   color: var(--dm-text-2);
   font-size: 12px;
+  line-height: 16px;
   white-space: nowrap;
 }
 
 .etc-swatch {
+  display: block;
+  flex-shrink: 0;
   width: 10px;
   height: 10px;
   border-radius: 2px;
 }
 
 .etc-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--dm-text-3);
   font-size: 12px;
+  /* 去掉图标默认的基线偏移，让说明图标和色块、文字处在同一中线。 */
+  line-height: 0;
+  vertical-align: 0;
   cursor: help;
 }
 
