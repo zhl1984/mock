@@ -1,6 +1,6 @@
 <template>
   <a-collapse
-    v-model:active-key="activeKeys"
+    v-model:active-key="displayActiveKeys"
     class="scenario-label-form"
     :accordion="!multiple"
     @change="handleCollapseChange"
@@ -63,7 +63,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   DeleteOutlined,
   EyeInvisibleOutlined,
@@ -89,6 +89,8 @@ const props = withDefaults(
      * 用户可以折叠当前标签，此时 active 不变，需要单独的展开信号。
      */
     expandToken?: number;
+    /** 搜索时临时覆盖展示分组，移除后恢复用户原有折叠状态。 */
+    expandedKeys?: ScenarioTemplateItemId[];
     /** 保留只读调用契约；当前模板仅提供查看、选择与临时显隐。 */
     disabled?: boolean;
   }>(),
@@ -99,6 +101,7 @@ const props = withDefaults(
     deleteEnabled: false,
     multiple: false,
     expandToken: undefined,
+    expandedKeys: undefined,
     disabled: false,
   },
 );
@@ -117,6 +120,14 @@ const emit = defineEmits<{
 
 const activeKeys = ref<string | string[]>("");
 const multipleInitialized = ref(false);
+
+// 搜索只覆盖展示，折叠操作及父级选择均不能覆盖搜索前的展开状态。
+const displayActiveKeys = computed({
+  get: () => props.expandedKeys?.map(String) ?? activeKeys.value,
+  set: (value: string | string[]) => {
+    if (props.expandedKeys === undefined) activeKeys.value = value;
+  },
+});
 
 /** 根据父级激活标签同步展开项；多开模式不覆盖用户已打开的分组。 */
 function syncActiveKey(active: ScenarioTemplateItemId | null | undefined) {
@@ -149,6 +160,8 @@ function syncMultipleItems() {
 
 /** 单开模式同步业务标签；多开仅改变展示状态，不覆盖业务选择。 */
 function handleCollapseChange(value: string | number | Array<string | number>) {
+  // 临时展开不代表业务标签选择，避免搜索意外改变当前对象上下文。
+  if (props.expandedKeys !== undefined) return;
   if (props.multiple) return;
   const key = Array.isArray(value) ? value[0] : value;
   if (key === undefined || key === "") return;

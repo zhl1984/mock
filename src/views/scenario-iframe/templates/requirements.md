@@ -1,5 +1,9 @@
 # 场景公共表单模板需求
 
+## 搜索分组展开（2026-10-30）
+
+LabelForm 增加可选 `expandedKeys` 展示覆盖参数，供调用方在搜索时展开命中分组。传入时只改变展示，不改写原折叠状态或发送标签激活事件；移除后恢复用户原有展开状态。未传入的调用方维持现有单开、多开及画布激活展开行为。搜索匹配仍属于业务 layout，公共模板不读取关键词或过滤对象。
+
 ## 目标与职责
 
 第一阶段在本目录完善 LabelForm、ObjectForm、PropertyForm。模板只接收视图模型、展示和编辑数据、执行表单校验并发出事件；路由、请求、对象状态、iframe 通信与收集由 layout 负责。详细实施顺序见 [第一阶段计划](../../../../docs/requirements/scenario-iframe/phase-one-development-plan.md)。

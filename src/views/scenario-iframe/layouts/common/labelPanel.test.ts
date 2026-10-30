@@ -67,6 +67,14 @@ function button(title: string) {
   return found;
 }
 
+/** 模拟用户输入，驱动真实 v-model 而不直接改写组件内部状态。 */
+function typeKeyword(target: Element | null, value: string) {
+  const input = target as HTMLInputElement | null;
+  if (!input) throw new Error("缺少搜索输入框");
+  input.value = value;
+  input.dispatchEvent(new Event("input"));
+}
+
 /** 同一个挂载入口注册真实 Ant 控件，统一交给 afterEach 释放。 */
 function mount(component: Component, props?: Record<string, unknown>) {
   app = createApp(component, props);
@@ -173,6 +181,46 @@ describe("公共 LabelPanel 双接入兼容", () => {
     app?.unmount();
     app = undefined;
     expect(unregister).toHaveBeenCalledOnce();
+  });
+
+  it("对象搜索只按名称过滤并保留原始序号，无命中显示空状态", async () => {
+    let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
+    mount(LabelPanel, {
+      labels: [{ id: 1, label: "车辆" }],
+      registerMessageHandler(
+        handler: Parameters<ScenarioRegisterMessageHandler>[0],
+      ) {
+        receive = handler;
+        return () => {};
+      },
+    });
+    receive?.({
+      channel: SCENARIO_MESSAGE_CHANNEL,
+      protocolVersion: SCENARIO_PROTOCOL_VERSION,
+      source: "scenario",
+      target: "label",
+      type: "ANNOTATIONS_SYNC",
+      payload: {
+        action: "sync",
+        annotations: [
+          { annotationId: "a", annotation: { labelId: 1 } },
+          { annotationId: "b", annotation: { labelId: 1 } },
+        ],
+      },
+    });
+    await nextTick();
+    // 关键词命中第二条对象，序号必须保留完整集合中的位置。
+    typeKeyword(host.querySelector(".slp-search input"), "车辆2");
+    await nextTick();
+    expect(host.textContent).toContain("车辆2");
+    expect(host.textContent).not.toContain("车辆1");
+    expect(host.querySelector(".slp-object-index")?.textContent).toBe("2");
+    // 无命中时展示统一空状态，而不是清空面板后没有任何反馈。
+    typeKeyword(host.querySelector(".slp-search input"), "不存在");
+    await nextTick();
+    expect(host.textContent).toContain(
+      i18n.global.t("scenarioIframeLayout.noSearchResults"),
+    );
   });
 
   it("受控模式不注册旧监听，名称和单多标注层级随配置更新且保留关系", async () => {

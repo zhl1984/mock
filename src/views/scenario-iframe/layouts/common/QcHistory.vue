@@ -79,6 +79,10 @@
             class="qch-load-failed"
             aria-hidden="true"
           />
+          <a-empty
+            v-else-if="searchEmpty"
+            :description="t('scenarioIframeLayout.noSearchResults')"
+          />
           <ScenarioQcHistory
             v-else
             :items="displayItems"
@@ -169,6 +173,7 @@ const emit = defineEmits<{
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
 const route = useRoute();
 const keyword = ref("");
+const search = computed(() => keyword.value.trim().toLocaleLowerCase());
 const { t } = useI18n();
 const records = ref<QualitySessionRecord[]>([]);
 const page = ref(1);
@@ -191,9 +196,10 @@ const searchPlaceholder = computed(() =>
 );
 /** 搜索只过滤当前已加载页，不将本地匹配伪称服务端全量搜索。 */
 const displayItems = computed<QualityHistoryItem[]>(() => {
-  if (!controlled.value) return props.items;
-  const search = keyword.value.trim().toLocaleLowerCase();
+  if (!controlled.value)
+    return props.items.filter((item) => matchesHistory(item.record));
   return records.value
+    .filter((record) => matchesHistory(record, record.itemName))
     .map((record) => ({
       record,
       createdAtDisplay: formatDateTime(record.createdAt),
@@ -211,15 +217,28 @@ const displayItems = computed<QualityHistoryItem[]>(() => {
         record.target.scope === "OBJECT" && record.objectExists === false,
       // 无审核分组身份的调试意见逐条展示，不按同名审核人误合并。
       groupKey: record.qcId,
-    }))
-    .filter(
-      (item) =>
-        !search ||
-        `${item.targetDisplay} ${item.record.content} ${item.record.reviewerName}`
-          .toLocaleLowerCase()
-          .includes(search),
-    );
+    }));
 });
+const searchEmpty = computed(
+  () => Boolean(search.value) && !displayItems.value.length,
+);
+
+/** 根据原始记录匹配正文、目标名称和审核人，不改写展示字段或定位记录。 */
+function matchesHistory(record: QualityHistoryRecord, itemName = "") {
+  if (!search.value) return true;
+  const targetNames =
+    record.target.scope === "SAMPLE"
+      ? [t("scenarioQuality.sampleTarget"), record.target.itemId]
+      : [
+          record.target.objectName,
+          record.target.labelName ?? "",
+          String(record.target.objectId),
+        ];
+  // 原受控路径可匹配目标标签与标识，统一搜索时保留该能力。
+  return [record.content, record.reviewerName, ...targetNames, itemName].some(
+    (value) => value.toLocaleLowerCase().includes(search.value),
+  );
+}
 const canLocate = computed(() =>
   Boolean(
     props.locate &&
@@ -343,7 +362,7 @@ function handleClose() {
   emit("close");
 }
 
-/** 将历史搜索词交给业务布局，公共外壳不直接过滤模板数据。 */
+/** 保留筛选通知契约；列表已按本地关键词即时过滤。 */
 function handleFilter() {
   emit("filter", keyword.value.trim());
 }
