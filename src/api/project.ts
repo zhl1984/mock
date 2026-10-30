@@ -17,6 +17,8 @@ export interface ProjectListItem {
   deadline: string;
   dataCount: number;
   batchSize: number;
+  /** 项目类型分类名称；两个列表口径统一，后端可空，为空时页面展示占位符。 */
+  projectTypeCategory: string | null;
   projectStatus: ProjectStatus;
   iterationEnabled: boolean;
 }
@@ -36,7 +38,8 @@ export interface ProjectListResult {
   list: ProjectListItem[];
 }
 export interface ProjectStatistics {
-  total: number;
+  /** 项目总数；后端返回大写 TOTAL，与各状态桶命名保持一致。 */
+  TOTAL: number;
   PROCESSING: number;
   RUNNING: number;
   COMPLETED: number;
@@ -456,45 +459,6 @@ export async function getProjectDetailOverviewApi(
 }
 
 /**
- * v0.8 UI 设计稿的项目任务页顶部基本信息展示模型。
- * 仅覆盖项目任务页基本信息卡的字段，属于前端展示结构而非后端协议；
- * 接入真实接口后由 API 层转换为本结构。
- */
-export interface ProjectTaskOverview {
-  projectName: string;
-  /** 项目状态，复用项目列表状态枚举（PROCESSING/RUNNING/COMPLETED/FAILED）。 */
-  status: ProjectStatus;
-  /** 标注类型名称，如「图像」。 */
-  annotationTypeName: string;
-  /** 项目负责人姓名；为空表示尚未指派，页面统一展示「未分配」。 */
-  ownerName: string | null;
-  /** 截止日期，格式 YYYY-MM-DD。 */
-  deadlineAt: string;
-  description: string;
-}
-
-/**
- * 查询项目任务页基本信息（UI 设计分支 mock，仅服务于 v0.8 项目任务二级页）。
- * 用途：后端任务总览接口尚未就绪，先返回设计稿写死的静态数据保证设计体验完整；
- * 页面下方任务列表走真实标注任务列表接口，不依赖本 mock。
- * 参数：projectCode 项目业务编码；mock 阶段不参与取数，接入真实接口后按编码查询。
- * 返回：ProjectTaskOverview；接入真实接口时保持函数签名与返回结构不变，仅替换实现。
- */
-export async function getProjectTaskOverviewApi(
-  _projectCode: string,
-): Promise<ProjectTaskOverview> {
-  // 静态数据来自 v0.8 设计稿（医学影像项目示例）；负责人未指派展示「未分配」。
-  return {
-    projectName: "医学影像项目",
-    status: "RUNNING",
-    annotationTypeName: "图像",
-    ownerName: null,
-    deadlineAt: "2026-10-08",
-    description: "医学影像目标检测任务",
-  };
-}
-
-/**
  * v0.8 UI 设计稿的项目类型选项业务模型（「项目类型」公共选择组件的候选数据）。
  * 与公共组件 DmProjectTypeSelector 的数据契约保持一致；API 层负责把
  * /annotation-designers 响应转换为本结构，页面与公共组件不感知协议字段。
@@ -508,6 +472,8 @@ export interface ProjectTypeOption {
   typeName: string;
   /** 类型描述文案（设计器 designerDesc）。 */
   description: string;
+  /** 设计器状态：DISABLED 的卡片由组件置灰且不可选中（仍展示以提示类型存在但已停用）。 */
+  status: "ENABLED" | "DISABLED";
 }
 
 /** 项目类型分类（组件内对应一个页签）及其选项卡片。 */
@@ -532,13 +498,15 @@ interface AnnotationDesignerDto {
   /** 卡片标题，如「2D图像」。 */
   dataType: string;
   designerDesc: string | null;
+  /** 设计器启用状态：DISABLED 的候选在前端置灰展示且不可选中。 */
+  status: "ENABLED" | "DISABLED";
 }
 
 /**
  * 查询标注设计器列表并转换为项目类型候选（「项目类型」公共选择组件的数据源）。
  * 用途：v0.8 新建项目页基础配置等项目类型选择场景；分类按 category（一级分类）分组，
  *   dataType 作为卡片标题、designerDesc 作为描述、designerCode 供组件匹配图标。
- * 参数：status 过滤设计器状态，默认只取启用（ENABLED）；DISABLED 供后续管理场景使用。
+ * 参数：status 过滤设计器状态，默认不过滤（返回全部候选，停用项由组件置灰禁选）。
  * 返回：ProjectTypeCategory[]，分类与卡片均按后端返回顺序排列；空列表为合法空态。
  * 说明：响应中的 designerName/tools 等字段当前交互不使用，不进入返回模型；
  *   接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
@@ -573,7 +541,9 @@ export async function getProjectTypeOptionsApi(
       !item.category ||
       typeof item.dataType !== "string" ||
       !item.dataType ||
-      !(item.designerDesc === null || typeof item.designerDesc === "string")
+      !(item.designerDesc === null || typeof item.designerDesc === "string") ||
+      // 状态必须是明确的启用/停用两值，缺失或未知值不能默认按可用处理。
+      (item.status !== "ENABLED" && item.status !== "DISABLED")
     ) {
       throw new Error(
         i18n.global.t("components.projectTypeSelector.loadFailed"),
@@ -605,6 +575,7 @@ export async function getProjectTypeOptionsApi(
       typeCode: item.designerCode,
       typeName: item.dataType,
       description: item.designerDesc ?? "",
+      status: item.status,
     });
   }
   return categories;

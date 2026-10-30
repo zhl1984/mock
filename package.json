@@ -6,7 +6,8 @@
   "packageManager": "yarn@4.16.0",
   "scripts": {
     "dev": "vite",
-    "build": "yarn type-check && vite build && vite build --config vite.sdk.config.ts",
+    "build": "yarn type-check && vite build && yarn build:sdk",
+    "build:sdk": "vite build --config vite.sdk.config.ts --mode scenario && vite build --config vite.sdk.config.ts --mode tracking",
     "preview": "vite preview",
     "test": "vitest run",
     "type-check": "vue-tsc --noEmit",
@@ -23,6 +24,7 @@
     "axios": "1.8.4",
     "dayjs": "1.11.23",
     "echarts": "5.6.0",
+    "exceljs": "4.4.0",
     "hash-wasm": "4.12.0",
     "lodash-es": "4.17.21",
     "pinia": "2.3.1",

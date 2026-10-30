@@ -427,13 +427,13 @@ watch(
     <footer class="cdp-footer secondary-form-footer">
       <a-button
         type="primary"
-        size="middle"
+        size="large"
         :loading="submitting"
         @click="handleSubmit"
       >
         {{ t("datasetManagement.create.actions.submit") }}
       </a-button>
-      <a-button size="middle" :disabled="submitting" @click="handleCancel">
+      <a-button size="large" :disabled="submitting" @click="handleCancel">
         {{ t("datasetManagement.create.actions.cancel") }}
       </a-button>
     </footer>

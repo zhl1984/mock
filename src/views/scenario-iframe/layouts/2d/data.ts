@@ -1,0 +1,220 @@
+import type {
+  DynamicFormField,
+  DynamicFormFieldType,
+} from "@/dynamic-form/types";
+import type {
+  ScenarioIframeJson,
+  ScenarioIframeGlobalLabelAttribute,
+  ScenarioIframeLabelAttribute,
+  ScenarioIframeLabelConfig,
+  ScenarioIframeQualityRecord,
+} from "@/views/scenario-iframe/api";
+
+import { formatDateTime } from "@/utils/format";
+import type {
+  QualityHistoryItem,
+  QualityHistoryRecord,
+} from "../../templates/qualityComment";
+import type {
+  ScenarioLabelPanelLabel,
+  ScenarioLabelPanelObject,
+} from "../../type";
+
+/** 全局标签在公共面板中共用一个固定分组，负数避免与后端标签 ID 冲突。 */
+export const TWO_D_GLOBAL_LABEL_GROUP_ID = -1;
+
+/** 将 JSON 对象收窄为可安全读取的键值结构。 */
+function toJsonObject(
+  value: ScenarioIframeJson | undefined,
+): Record<string, ScenarioIframeJson> | undefined {
+  if (!value || Array.isArray(value) || typeof value !== "object") return;
+  return value;
+}
+
+/** 将后端属性值类型映射为动态表单控件类型。 */
+function toFieldType(
+  value: ScenarioIframeJson | undefined,
+): DynamicFormFieldType {
+  switch (value) {
+    case "NUMBER":
+      return "NUMBER";
+    case "BOOLEAN":
+      return "BOOLEAN";
+    case "ENUM":
+      return "DROPDOWN";
+    case "DATE":
+      return "DATE";
+    default:
+      return "TEXT";
+  }
+}
+
+/** 将后端枚举约束转换为动态表单选项，过滤缺少 value 的异常条目。 */
+function toFieldOptions(
+  value: ScenarioIframeJson | undefined,
+): DynamicFormField["options"] {
+  if (!Array.isArray(value)) return;
+  return value.flatMap((item) => {
+    const option = toJsonObject(item);
+    if (!option || option.value === undefined) return [];
+    const label = option.label;
+    return [
+      {
+        value: option.value,
+        label:
+          typeof label === "string" || typeof label === "number"
+            ? String(label)
+            : String(option.value),
+      },
+    ];
+  });
+}
+
+/** 将真实标签属性配置转换为公共属性面板使用的 schema。 */
+export function toDynamicFormSchema(
+  attributes: ScenarioIframeLabelAttribute[],
+): DynamicFormField[] {
+  const safeAttributes = Array.isArray(attributes) ? attributes : [];
+  return [...safeAttributes]
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((attribute) => {
+      const config = toJsonObject(attribute.config);
+      const constraint = toJsonObject(config?.constraint);
+      return {
+        id: String(attribute.attributeId),
+        type: toFieldType(config?.valueType),
+        name: attribute.attributeName,
+        label: attribute.attributeName,
+        required: config?.required === true,
+        readOnly: config?.readOnly === true,
+        options: toFieldOptions(constraint?.options),
+        minValue:
+          typeof constraint?.min === "number" ? constraint.min : undefined,
+        maxValue:
+          typeof constraint?.max === "number" ? constraint.max : undefined,
+        description: attribute.attributeDescription ?? undefined,
+        value: config?.defaultValue,
+      };
+    });
+}
+
+/** 将标签配置转换为普通分组与底部固定的全局标签分组。 */
+export function toLabelPanelLabels(
+  config: ScenarioIframeLabelConfig,
+  globalGroupName: string,
+): ScenarioLabelPanelLabel[] {
+  const regularLabels = Array.isArray(config.labels) ? config.labels : [];
+  const globalLabels = Array.isArray(config.globalLabels)
+    ? config.globalLabels
+    : [];
+  const labels = regularLabels.map((label) => ({
+    id: label.labelId,
+    label: label.labelName,
+  }));
+  // 没有全局标签时不创建空固定分组。
+  if (!globalLabels.length) return labels;
+  return [
+    ...labels,
+    { id: TWO_D_GLOBAL_LABEL_GROUP_ID, label: globalGroupName, pinned: true },
+  ];
+}
+
+/** 将标签属性配置按标签 ID 建立索引，供宿主同步的画布对象补充表单 schema。 */
+export function toLabelSchemas(
+  config: ScenarioIframeLabelConfig,
+): Record<number, DynamicFormField[]> {
+  const regularLabels = Array.isArray(config.labels) ? config.labels : [];
+  return Object.fromEntries(
+    regularLabels.map((label) => [
+      label.labelId,
+      toDynamicFormSchema(label.attributes),
+    ]),
+  );
+}
+
+/** 将全局标签配置转换为底部固定条目，不伪造画布标注关联或历史属性值。 */
+export function toGlobalLabelPanelObjects(
+  config: ScenarioIframeLabelConfig,
+  savedAttributes: ScenarioIframeGlobalLabelAttribute[] = [],
+): ScenarioLabelPanelObject[] {
+  const globalLabels = Array.isArray(config.globalLabels)
+    ? config.globalLabels
+    : [];
+  const attributesByLabelId = new Map(
+    savedAttributes.map((item) => [item.labelId, item]),
+  );
+  return globalLabels.map((label) => {
+    const saved = attributesByLabelId.get(label.labelId);
+    return {
+      id: `global-${label.labelId}`,
+      ...(saved?.id != null ? { backendId: saved.id } : {}),
+      businessLabelId: label.labelId,
+      label: label.labelName,
+      annotations: [],
+      form: toJsonObject(saved?.labelAttributes) ?? {},
+      labelKey: TWO_D_GLOBAL_LABEL_GROUP_ID,
+      schema: toDynamicFormSchema(label.attributes),
+      visible: true,
+    };
+  });
+}
+
+/**
+ * 将后端扁平质检问题转换为公共历史模板使用的展示数据。
+ * 展示字段按 2D 审核批注 UI 稿生成为对象名称或“样本”，模板不再推导这些文案。
+ */
+export function toQualityHistoryItems(
+  records: ScenarioIframeQualityRecord[],
+  translate: (key: string) => string,
+): QualityHistoryItem[] {
+  return records.map((record) => {
+    const objectId = record.trackId ?? record.annotationObjectId;
+    const hasObjectTarget =
+      objectId !== null || Boolean(record.annotationObjectName);
+    const target: QualityHistoryRecord["target"] = hasObjectTarget
+      ? {
+          scope: "OBJECT",
+          objectId: objectId ?? record.id,
+          objectName:
+            record.annotationObjectName || String(objectId ?? record.id),
+          annotationIds:
+            record.annotationObjectId === null
+              ? []
+              : [record.annotationObjectId],
+        }
+      : {
+          scope: "SAMPLE",
+          itemId: record.itemName || String(record.itemId),
+        };
+    const historyRecord: QualityHistoryRecord = {
+      qcId: String(record.id),
+      createdAt: record.createdAt,
+      reviewerName: record.createdByName ?? "",
+      target,
+      annotationId: String(record.annotationObjectId ?? record.trackId ?? ""),
+      content: record.description,
+      severity: record.issueLevel,
+    };
+    return {
+      record: historyRecord,
+      createdAtDisplay: formatDateTime(record.createdAt),
+      targetDisplay:
+        target.scope === "OBJECT"
+          ? target.objectName
+          : translate("scenarioQuality.sampleTarget"),
+      severityDisplay: translate(
+        record.issueLevel === "MUST_FIX"
+          ? "scenarioQuality.mustFix"
+          : record.issueLevel === "SUGGESTION"
+            ? "scenarioQuality.suggestion"
+            : "scenarioQuality.validation.severity",
+      ),
+      severityColor: record.issueLevel === "MUST_FIX" ? "red" : "gold",
+      // 扁平质检记录未返回对象存续状态，2D 暂不标记对象已删除。
+      objectDeleted: false,
+      // 2D 按审核人合并：同一审核人的全部记录放在一张卡片中。
+      // 审核人缺失时以记录 ID 兜底，避免把无法识别的记录并入同一张卡片。
+      groupKey: record.createdByName?.trim() || `unknown-${record.id}`,
+    };
+  });
+}

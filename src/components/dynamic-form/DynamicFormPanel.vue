@@ -47,6 +47,13 @@
             :disabled="isDisabled(field)"
             @update:value="handleValueChange(field.id, $event)"
           />
+          <Textarea
+            v-else-if="field.type === 'JSON'"
+            :value="asJsonText(getValue(field.id))"
+            :disabled="isDisabled(field)"
+            :auto-size="{ minRows: 2, maxRows: 6 }"
+            readonly
+          />
           <InputNumber
             v-else-if="field.type === 'NUMBER'"
             :value="asNumber(getValue(field.id))"
@@ -62,13 +69,12 @@
             @change="handleValueChange(field.id, $event)"
             @open-change="handleDatePickerOpenChange"
           />
-          <Select
+          <RadioGroup
             v-else-if="field.type === 'BOOLEAN'"
-            :value="asBooleanSelectValue(getValue(field.id))"
+            :value="asBooleanOptionValue(getValue(field.id))"
             :disabled="isDisabled(field)"
-            allow-clear
             :options="booleanOptions"
-            @change="handleBooleanChange(field.id, $event)"
+            @change="handleBooleanChange(field.id, $event.target.value)"
           />
           <div v-if="validationErrors[field.id]" class="field-error">
             {{ formatError(validationErrors[field.id]) }}
@@ -93,6 +99,7 @@ import {
   InputNumber,
   RadioGroup,
   Select,
+  Textarea,
 } from "ant-design-vue";
 import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 
@@ -182,7 +189,7 @@ function handleValueChange(name: string, value: unknown) {
   notifyResize();
 }
 
-/** Ant Select 使用字符串承载布尔选项，向宿主回传时恢复原生布尔类型。 */
+/** 单选项沿用字符串标识，向宿主回传时恢复原生布尔类型。 */
 function handleBooleanChange(name: string, value: unknown) {
   handleValueChange(
     name,
@@ -234,6 +241,13 @@ function asString(value: unknown) {
   return typeof value === "string" ? value : value == null ? "" : String(value);
 }
 
+/** JSON 暂时仅展示；格式化不写回原始对象、数组或字符串。 */
+function asJsonText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value == null) return "";
+  return JSON.stringify(value, null, 2);
+}
+
 function asNumber(value: unknown) {
   return typeof value === "number"
     ? value
@@ -252,7 +266,8 @@ function toNumber(value: unknown) {
   return Number.isFinite(result) ? result : undefined;
 }
 
-function asBooleanSelectValue(value: unknown) {
+/** 空值保持未选择，避免误显示为“否”。 */
+function asBooleanOptionValue(value: unknown) {
   return typeof value === "boolean" ? String(value) : undefined;
 }
 

@@ -79,11 +79,8 @@ const mappedLabelIds = computed(
 );
 /** 全局标签没有工具配置，也不提供颜色编辑。 */
 const isGlobal = computed(() => activeTab.value === "globalLabels");
-/** 接口要求两组标签均参与模型匹配，合并展示但仍使用同一草稿关系。 */
-const matchingLabels = computed(() => [
-  ...(draft.value?.labels ?? []),
-  ...(draft.value?.globalLabels ?? []),
-]);
+/** 模型匹配只展示自定义标签；全局标签仍保留在草稿中，不在此处建立映射行。 */
+const matchingLabels = computed(() => draft.value?.labels ?? []);
 
 /** 路由内切换模板时重新加载，Vue 在卸载时自动清理监听。 */
 watch(
@@ -439,12 +436,13 @@ async function handleSave() {
       >
         <a-button
           type="primary"
+          size="large"
           :loading="saving"
           :disabled="busy"
           @click="handleSave"
           >{{ t("labelTemplate.editor.save") }}</a-button
         >
-        <a-button :disabled="busy" @click="handleCancel">{{
+        <a-button size="large" :disabled="busy" @click="handleCancel">{{
           t("labelTemplate.actions.cancel")
         }}</a-button>
       </footer>

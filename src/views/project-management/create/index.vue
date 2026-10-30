@@ -566,10 +566,14 @@ onMounted(() => {
     </div>
     <!-- 底部操作栏：确认触发统一校验与创建提交，失败提示保留在页内。 -->
     <footer class="pcp-actions secondary-form-footer">
-      <a-button type="primary" :loading="submitting" @click="handleConfirm">{{
-        t("projectManagement.create.confirm")
-      }}</a-button>
-      <a-button :disabled="submitting" @click="handleCancel">{{
+      <a-button
+        type="primary"
+        size="large"
+        :loading="submitting"
+        @click="handleConfirm"
+        >{{ t("projectManagement.create.confirm") }}</a-button
+      >
+      <a-button size="large" :disabled="submitting" @click="handleCancel">{{
         t("projectManagement.create.cancel")
       }}</a-button>
     </footer>

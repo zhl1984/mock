@@ -34,7 +34,8 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     ),
     endpoint: model.apiEndpoint,
     key: model.modelId,
-    labels: model.labels.map((label) => ({
+    // v0.8 分页接口不保证携带旧标签字段，标签缺失时保持列表可用。
+    labels: (model.labels ?? []).map((label) => ({
       outputLabelName: label.outputLabelName,
       platformLabelId: label.platformLabelId,
       platformLabelName: label.platformLabelName ?? "-",

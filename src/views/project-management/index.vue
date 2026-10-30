@@ -47,7 +47,7 @@ const tableData = ref<ProjectListItem[]>([]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ProjectStatistics>({
-  total: 0,
+  TOTAL: 0,
   PROCESSING: 0,
   RUNNING: 0,
   COMPLETED: 0,
@@ -97,7 +97,7 @@ const iterationFilterOptions = computed<DmFilterOption[]>(() => [
 const cards = computed(() => [
   {
     label: t("projectManagement.summary.total"),
-    value: stats.value.total,
+    value: stats.value.TOTAL,
     icon: FileTextFilled,
     tone: "all",
     className: "dm-card-1",
@@ -173,9 +173,11 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
   },
   {
     title: t("projectManagement.table.type"),
-    dataIndex: "dataType",
-    key: "dataType",
+    // 类型统一取分类名称 projectTypeCategory（与任务管理一致）；缺失展示占位符。
+    dataIndex: "projectTypeCategory",
+    key: "projectTypeCategory",
     width: 120,
+    customRender: ({ record }) => record.projectTypeCategory ?? "--",
     // fixed: "left",
   },
   {
@@ -504,9 +506,11 @@ watch(isCreating, (creating, wasCreating) => {
                   type="link"
                   size="small"
                   @click="handleViewProjectTasks(record)"
-                  >{{ t("projectManagement.actions.task") }}
+                  >{{ t("projectManagement.actions.detail") }}
                 </a-button>
+                <!-- SALT 记录仅对开启自主迭代的项目存在，未开启项目隐藏入口。 -->
                 <a-button
+                  v-if="record.iterationEnabled"
                   type="link"
                   size="small"
                   @click="handleViewProject(record)"
@@ -622,7 +626,7 @@ watch(isCreating, (creating, wasCreating) => {
 }
 
 .project-list-keyword {
-  width: max(20vw, 200px);
+  width: min(240px, 100%);
 }
 
 .table-actions {

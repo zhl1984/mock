@@ -10,9 +10,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1677ff" />
     <title>顺昌高质量数据生产平台</title>
+    <style>
+      .scenario-bootstrap-loading {
+        display: flex;
+        min-height: 100vh;
+        align-items: center;
+        justify-content: center;
+        background: #f5f7fa;
+      }
+
+      .scenario-bootstrap-spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgb(22 119 255 / 20%);
+        border-top-color: #1677ff;
+        border-radius: 50%;
+        animation: scenario-bootstrap-spin 0.8s linear infinite;
+      }
+
+      @keyframes scenario-bootstrap-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .scenario-bootstrap-loading {
+          background: #141414;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <script>
+      if (window.location.pathname.startsWith("/scenario-iframe/")) {
+        document.getElementById("app").innerHTML =
+          '<div class="scenario-bootstrap-loading"><span class="scenario-bootstrap-spinner"></span></div>';
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,52 +1,83 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
-import {
-  getProjectTaskOverviewApi,
-  type ProjectTaskOverview,
-} from "@/api/project";
+import { useRoute, useRouter } from "vue-router";
+import ProjectTaskView from "@/components/ProjectTaskView/index.vue";
+import type { TaskWorkItem, TaskWorkStatus, TaskWorkType } from "@/api/task";
+import type {
+  AnnotationTask,
+  AnnotationTaskStatus,
+} from "@/views/annotation-task/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
-import TaskOverviewCard from "./components/TaskOverviewCard.vue";
-import ProjectTaskTable from "./components/ProjectTaskTable.vue";
+// 重新指派弹窗直接复用旧版项目详情页的既有组件；旧页面约定保持不动，不搬迁不复制。
+import ReassignModal from "@/views/project-details/components/ReassignModal.vue";
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
 
-/** 路由中的项目业务编码；基本信息 mock 暂不使用，任务列表按编码查询真实数据。 */
+/** 路由中的项目业务编码，作为任务统计与任务列表接口的查询参数。 */
 const projectCode = computed(() => String(route.params.id ?? ""));
 
-const overview = ref<ProjectTaskOverview | null>(null);
-const loading = ref(false);
-const failed = ref(false);
+/** 任务行状态与标注任务状态枚举不一致，按最近似值映射仅满足弹窗入参类型；弹窗内部不读取该字段。 */
+const REASSIGN_STATUS_MAP: Record<TaskWorkStatus, AnnotationTaskStatus> = {
+  pending: "annotating",
+  inProgress: "annotating",
+  completed: "completed",
+};
 
-/** 加载项目任务页基本信息；当前为设计 mock，接入真实接口后沿用该流程。 */
-async function loadOverview(): Promise<void> {
-  loading.value = true;
-  failed.value = false;
-  try {
-    overview.value = await getProjectTaskOverviewApi(projectCode.value);
-  } catch {
-    // 失败时清空数据进入失败态；任务列表独立加载，不受基本信息影响。
-    overview.value = null;
-    failed.value = true;
-  } finally {
-    loading.value = false;
-  }
+/** 将任务行转换为重新指派弹窗所需的最小任务模型；待领取行无负责人，兜底 0 不会误禁用任何候选。 */
+function toReassignTask(record: TaskWorkItem): AnnotationTask {
+  return {
+    id: String(record.id),
+    displayName: record.name,
+    status: REASSIGN_STATUS_MAP[record.status],
+    annotatorId: record.assigneeId ?? 0,
+    sampleCount: record.sampleCount,
+  };
 }
 
-/** 基本信息加载失败后的重试入口。 */
-function handleRetry(): void {
-  void loadOverview();
+/** 进入 v0.8 任务详情页（共享组件，按任务 id）。 */
+function handleViewTask(record: TaskWorkItem): void {
+  void router.push({
+    name: "project-task-detail-v2",
+    params: { id: projectCode.value, taskId: String(record.id) },
+  });
 }
 
-/** 直达路由和从列表进入都生成一致面包屑，不依赖历史缓存。 */
+/** 已完成任务生产已结束，不允许再变更负责人，重新指派按钮置灰。 */
+function isReassignDisabled(record: TaskWorkItem): boolean {
+  return record.status === "completed";
+}
+
+/** 共享组件实例引用：重新指派成功后调用其 refresh 刷新任务列表。 */
+const taskViewRef = ref<InstanceType<typeof ProjectTaskView>>();
+
+/** 重新指派弹窗开关与当前操作任务；弹窗内部自行加载成员并提交指派。 */
+const reassignOpen = ref(false);
+const reassignTask = ref<AnnotationTask>();
+/** 当前操作任务的类型；弹窗据此展示标注员或审核员候选。 */
+const reassignTaskType = ref<TaskWorkType>("annotation");
+
+/** 打开重新指派弹窗并记录当前任务及其类型。 */
+function handleReassign(record: TaskWorkItem): void {
+  reassignTask.value = toReassignTask(record);
+  reassignTaskType.value = record.type;
+  reassignOpen.value = true;
+}
+
+/** 指派成功后刷新任务列表，处理人随最新指派结果回显。 */
+function handleReassigned(): void {
+  taskViewRef.value?.refresh();
+}
+
+/** 页面挂载时设置稳定的二级面包屑，刷新直达也保持一致。 */
 onMounted(() => {
   setLayoutPath?.(() => [
     {
@@ -55,53 +86,43 @@ onMounted(() => {
     },
     { path: route.fullPath, title: t("navigation.pages.projectTask") },
   ]);
-  void loadOverview();
 });
 </script>
 
 <template>
   <main class="project-task-page">
-    <a-result
-      v-if="failed"
-      status="warning"
-      :title="t('projectManagement.taskOverview.overviewFailed')"
-      ><template #extra>
-        <a-button @click="handleRetry">{{
-          t("projectManagement.modal.retry")
+    <ProjectTaskView ref="taskViewRef" :project-code="projectCode">
+      <template #actions="{ record }">
+        <a-button type="link" size="small" @click="handleViewTask(record)">{{
+          t("projectManagement.actions.view")
         }}</a-button>
-      </template></a-result
-    >
-    <div v-else-if="loading" class="ptp-loading">
-      <a-spin />
-    </div>
-    <template v-else>
-      <!-- 上：项目任务基本信息（设计稿 mock 数据）。 -->
-      <TaskOverviewCard v-if="overview" :overview="overview" />
-      <!-- 下：项目任务列表（真实接口，服务端分页）。 -->
-      <ProjectTaskTable :project-code="projectCode" />
-    </template>
+        <!-- 已完成任务重新指派置灰，仅未开始与进行中任务允许变更负责人。 -->
+        <a-button
+          type="link"
+          size="small"
+          :disabled="isReassignDisabled(record)"
+          @click="handleReassign(record)"
+          >{{ t("projectManagement.detail.actions.reassign") }}</a-button
+        >
+      </template>
+    </ProjectTaskView>
+    <ReassignModal
+      v-model:open="reassignOpen"
+      :project-code="projectCode"
+      :task="reassignTask"
+      :task-type="reassignTaskType"
+      @assigned="handleReassigned"
+    />
   </main>
 </template>
 
 <style scoped>
-/* 项目任务页：上下两块卡片纵向排布，页面背景使用布局底色并由自身滚动。 */
+/* 项目任务页：由共享组件承载全部内容，页面壳仅负责撑满布局内容区。 */
 .project-task-page {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
   width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  background: var(--dm-bg-layout);
-}
-
-/* 加载占位保持整页居中，避免数据到达时内容区跳动。 */
-.ptp-loading {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 240px;
 }
 </style>
