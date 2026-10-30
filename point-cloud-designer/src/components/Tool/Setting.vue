@@ -1,7 +1,7 @@
 <template>
-    <div class="setting">
-        <div class="title1 border-bottom">{{ $$('setting_display') }}</div>
+    <div class="setting" role="dialog" :aria-label="$$('setting_workspace')">
         <div class="wrap">
+            <AnnotationRangeSettings />
             <!-- image -->
             <div class="title2">
                 <span style="vertical-align: middle; margin-right: 10px">{{
@@ -230,6 +230,35 @@
                     </a-button>
                 </div>
             </div>
+            <div class="pc-setting-reset">
+                <a-button
+                    :disabled="clearDisabled || qcBusy"
+                    :loading="clearPending"
+                    @click="onClearAllData"
+                >
+                    {{ $$('setting_clear_all') }}
+                </a-button>
+            </div>
+            <div class="pc-setting-bottom-settings">
+                <div class="pc-setting-mode-row">
+                    <span>{{ $$('setting_qc_mode') }}</span>
+                    <a-switch
+                        :checked="isQcMode"
+                        size="small"
+                        :disabled="clearDisabled || qcBusy"
+                        :aria-label="$$('setting_qc_mode')"
+                        @change="handleQcModeChange"
+                    />
+                </div>
+                <div class="pc-setting-mode-row" v-if="state.isSeriesFrame">
+                    {{ $$('setting_timeline') }}
+                    <a-switch
+                        v-model:checked="config.showTimeline"
+                        :aria-label="$$('setting_timeline')"
+                        size="small"
+                    />
+                </div>
+            </div>
         </div>
     </div>
 </template>
@@ -248,12 +277,89 @@
     import * as locale from './lang';
     import { IConfig } from './useTool';
     import ColorSlider from './colorSlider.vue';
-    import { ColorModeEnum } from 'pc-editor';
+    import AnnotationRangeSettings from '../MainView/setting.vue';
+    import { ColorModeEnum, StatusType } from 'pc-editor';
+    import {
+        clearDemoTaskData,
+        getDemoTaskClipIds,
+        getInitialDemoUrl,
+    } from '../../common/clearDemoData';
+    import { clearPointCloudQcMock } from '../../../../src/api/point-cloud-qc-mock';
+    import modes from '../../config/mode';
+    import useQcComments from '../Qc/useQcComments';
     let editor = useInjectEditor();
     let $$ = editor.bindLocale(locale);
     let pc = editor.pc;
     let state = useInjectState();
     let config = state.config;
+    const { isQcMode, busy: qcBusy } = useQcComments();
+    const clearPending = ref(false);
+    const clearDisabled = computed(
+        () =>
+            clearPending.value ||
+            state.status !== StatusType.Default ||
+            state.frameIndex < 0 ||
+            editor.bsState.saving ||
+            editor.bsState.submitting,
+    );
+
+    /** 切换工作模式同步权限、快捷键与旧查询状态，保留当前帧和对象。 */
+    function handleQcModeChange(checked: boolean | string | number): void {
+        if (clearDisabled.value || qcBusy.value) return;
+        const qcMode = Boolean(checked);
+        editor.actionManager.stopCurrentAction();
+        editor.toggleTranslate(false);
+        config.activeTranslate = false;
+        editor.bsState.qcMode = qcMode;
+        editor.bsState.query.mode = qcMode ? 'qc' : 'annotate';
+        editor.bsState.query.workbench = qcMode ? 'qc' : 'annotate';
+        editor.setMode(qcMode ? modes.qc : modes.execute);
+        editor.pc.render();
+    }
+
+    /** Confirm once before discarding all samples; cancellation leaves the workspace untouched. */
+    async function onClearAllData(): Promise<void> {
+        clearPending.value = true;
+        const confirmed = await editor
+            .showConfirm({
+                title: $$('setting_clear_title'),
+                subTitle: $$('setting_clear_description'),
+                okText: $$('setting_clear_confirm'),
+                cancelText: $$('setting_clear_cancel'),
+                okDanger: true,
+                centered: true,
+            })
+            .then(
+                () => true,
+                () => false,
+            );
+        // Cancelling is an expected action, not a storage or application failure.
+        if (!confirmed) {
+            clearPending.value = false;
+            return;
+        }
+        try {
+            const manager = editor.businessManager;
+            const restoreComments = await clearPointCloudQcMock(
+                manager.datasetKey,
+                getDemoTaskClipIds(manager.clips),
+            );
+            try {
+                clearDemoTaskData(window.localStorage, manager.datasetKey, manager.clips);
+            } catch (error) {
+                await restoreComments();
+                throw error;
+            }
+            // Prevent autosave and the unsaved-change unload prompt from restoring discarded work.
+            editor.state.frames.forEach((frame) => {
+                frame.needSave = false;
+            });
+            window.location.replace(getInitialDemoUrl(window.location.href));
+        } catch (error) {
+            clearPending.value = false;
+            editor.handleErr(error, $$('setting_clear_failed'));
+        }
+    }
     const props = defineProps<{
         config?: IConfig;
     }>();
@@ -412,11 +518,114 @@
 
 <style lang="less">
     .setting {
+        box-sizing: border-box;
+        width: 216px;
+        // 外层内容容器统一滚动，避免出现两条滚动条及箭头被裁切。
+        max-width: 100%;
+        color: #dce6f5;
+        font-size: 14px;
+        line-height: 22px;
+        .wrap {
+            padding-left: 0;
+        }
+        .title2 {
+            margin-top: 12px;
+            margin-bottom: 8px;
+            color: #dce6f5;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .title3 {
+            min-height: 32px;
+            color: #b7c4d7;
+            font-size: 13px;
+            line-height: 26px;
+        }
+        .pc-setting-mode-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 40px;
+            gap: 24px;
+            color: #dce6f5;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 1.5714286;
+        }
+        // 模式和时间轴统一置于内容末尾，随面板内部滚动访问。
+        .pc-setting-bottom-settings {
+            margin-top: 12px;
+        }
+        .pc-setting-mode-row .ant-switch {
+            background: #2a405d;
+        }
+        .pc-setting-mode-row .ant-switch-checked {
+            background: #1677ff;
+        }
+
+        .pc-setting-reset {
+            margin-top: 12px;
+        }
+
+        .pc-setting-reset .ant-btn {
+            width: 100%;
+            height: 32px;
+            border: 1px solid #2a405d;
+            border-radius: 6px;
+            background: #0b1220;
+            color: #dce6f5;
+            font-size: 13px;
+        }
         .reset {
             border: 1px solid #6d7278;
             color: #6d7278;
             float: right;
             font-size: 12px;
         }
+    }
+    .setting .ant-switch {
+        background: #536076;
+    }
+    .setting .ant-switch-checked {
+        background: #1677ff;
+    }
+    .setting .ant-checkbox-wrapper {
+        margin: 0 10px 10px 0;
+        color: #dce6f5;
+        font-size: 13px;
+    }
+    .setting .ant-checkbox-inner {
+        background: #0b1220;
+        border-color: #2a405d;
+        border-radius: 4px;
+    }
+    .setting .ant-checkbox-checked .ant-checkbox-inner {
+        background: #1677ff;
+        border-color: #1677ff;
+    }
+    .setting .ant-input-number,
+    .setting .ant-radio-button-wrapper,
+    .setting .ant-btn {
+        background: #0b1220;
+        border-color: #2a405d;
+        color: #dce6f5;
+    }
+    .setting .ant-input-number-input {
+        color: #dce6f5;
+    }
+    .setting .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+        color: #1677ff;
+        border-color: #1677ff;
+    }
+    .setting .ant-slider-track {
+        background: #1677ff;
+    }
+    .setting .ant-slider-handle {
+        background: #fff;
+        border-color: #1677ff;
+    }
+    .setting .pc-setting-reset .ant-btn:hover:not(:disabled) {
+        color: #4096ff;
+        border-color: #4096ff;
     }
 </style>

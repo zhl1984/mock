@@ -9,7 +9,6 @@ import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
 import type { MemberRecordDto } from "@/api/member-management";
-import type { RoleKey } from "./data";
 import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
@@ -19,18 +18,6 @@ const loading = computed(() => store.status === "loading");
 const keyword = ref("");
 const data = computed(() => store.members);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-
-/** 将接口角色 ID 映射为页面角色键，用于角色标签配色和详情回显。 */
-const roleKeyMap: Record<number, RoleKey> = {
-  1: "admin",
-  2: "manager",
-  3: "annotator",
-  4: "reviewer",
-};
-
-function roleKey(roleId: number): RoleKey {
-  return roleKeyMap[roleId] ?? "admin";
-}
 
 /** 「角色」列筛选选项：值为后端 roleId，标签取角色中英文。 */
 const roleFilterOptions = computed<DmFilterOption[]>(() => [
@@ -199,14 +186,12 @@ function handleDelete(record: MemberRecordDto): void {
       </template>
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'role'">
-          <a-tag :class="['member-role-tag', roleKey(record.roleId)]">{{
-            record.roleName
-          }}</a-tag>
+          {{ record.roleName }}
         </template>
         <template v-else-if="column.key === 'group'">
-          <a-tag v-if="record.workGroupName" class="member-group-tag">
+          <template v-if="record.workGroupName">
             {{ record.workGroupName }}
-          </a-tag>
+          </template>
           <span v-else class="member-muted">-</span>
         </template>
         <template v-else-if="column.key === 'remark'">
@@ -269,37 +254,6 @@ function handleDelete(record: MemberRecordDto): void {
 .member-muted {
   color: var(--dm-text-3);
   overflow-wrap: anywhere;
-}
-
-.member-role-tag {
-  margin: 0;
-  border: 0;
-}
-.member-group-tag {
-  margin: 0;
-  border: 0;
-  background: #edf3ff;
-  color: #4f6fe2;
-}
-
-.member-role-tag.admin {
-  background: #edf3ff;
-  color: #4f6fe2;
-}
-
-.member-role-tag.manager {
-  background: #fff5e7;
-  color: #d88a2d;
-}
-
-.member-role-tag.annotator {
-  background: #edf8f1;
-  color: #2f8f67;
-}
-
-.member-role-tag.reviewer {
-  background: #fff0f1;
-  color: #d66574;
 }
 
 @media (width <=768px) {

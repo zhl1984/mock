@@ -17,12 +17,23 @@ test("真实路由只匹配已登记页面，目录限当前模块且按父子�
     [["login", "1"]],
   );
   const rows = directoryFor(pages, "project-list");
-  assert.equal(rows.length, 10);
-  const workbench = rows.find(
-    (row) => row.page.id === "project-embodied-workbench",
-  );
-  assert.equal(workbench.number, "1.3.1.2");
-  assert.equal(workbench.depth, 3);
+  assert.equal(rows.length, 9);
+  for (const id of ["project-embodied-workbench", "project-image-workbench"]) {
+    assert.ok(!rows.some((row) => row.page.id === id));
+    const directory = directoryFor(pages, id);
+    assert.equal(directory.length, 1);
+    assert.equal(directory[0].page.id, id);
+    assert.equal(directory[0].page.parent, null);
+    assert.equal(directory[0].number, "1");
+    assert.equal(directory[0].depth, 0);
+  }
+  for (const path of [
+    "/uitool/image-annotation?projectId=PJ01&taskId=T1&itemId=S1#canvas",
+    "/uitool/image-annotation-quality?projectId=PJ01&taskId=T1",
+  ]) {
+    assert.equal(findPage(pages, path).id, "project-image-workbench");
+  }
+  assert.equal(findPage(pages, "/uitool/image-annotation-unknown"), null);
   assert.equal(
     rows.find((row) => row.page.id === "project-create").number,
     "1.1",

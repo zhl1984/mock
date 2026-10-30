@@ -9,6 +9,8 @@ export interface IUser {
 }
 
 export interface IBSState {
+    /** 与编辑器权限同步的工作模式，供旧演示流程兼容读取。 */
+    qcMode?: boolean;
     query: Record<string, string>;
     // flow
     saving: boolean;

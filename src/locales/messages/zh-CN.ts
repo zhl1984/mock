@@ -22,6 +22,20 @@ export default {
     tabTitle: "顺昌4D点云标注设计器",
   },
   imageAnnotationWorkbench: {
+    sampleNavigation: {
+      previous: "上一样本",
+      next: "下一样本",
+      current: "当前样本序号",
+    },
+    toolPanel: {
+      rectangle: "创建矩形",
+      polygon: "创建多边形",
+      label: "选择标签",
+      method: "绘制方式",
+      twoPoints: "两点绘制",
+      fourPoints: "四点绘制",
+      autoEdge: "自动贴边",
+    },
     road: {
       roadType: {
         title: "道路类型",
@@ -64,6 +78,7 @@ export default {
     reviewInProgress: "审核中",
     deleteComment: "删除批注",
     deleteResult: "删除对象",
+    editResult: "编辑对象",
     reviewer: "审核人",
     unknownReviewDate: "日期未记录",
     unknownReviewer: "审核人未记录",

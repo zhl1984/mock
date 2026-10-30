@@ -109,7 +109,7 @@ export default function useBottom() {
         frameConfig: {
             curFrameIndex: editor.state.frameIndex + 1,
             interval: 5, // default 5
-            spanWidth: 18,
+            spanWidth: 20,
             // showProcess: false,
         },
     });
@@ -224,24 +224,15 @@ export default function useBottom() {
         editor.loadManager.loadFrame(editor.state.frameIndex, false, true);
     }
 
-    // ------
-    // 时间轴 缩放
+    /** 与2D保持相同的20–50px帧宽；横向滚动和Shift滚动交给浏览器。 */
     function onMouseWheel(event: WheelEvent) {
-        // return;
-
+        if (!event.deltaY || event.shiftKey) return;
         event.preventDefault();
-
-        if (event.deltaY < 0) {
-            if (++iState.frameConfig.spanWidth > 36) {
-                iState.frameConfig.spanWidth = 36;
-            }
-        } else {
-            if (--iState.frameConfig.spanWidth < 14) {
-                iState.frameConfig.spanWidth = 14;
-            }
-        }
-
-        iState.frameConfig.interval = iState.frameConfig.spanWidth < 18 ? 10 : 5;
+        iState.frameConfig.spanWidth = Math.min(
+            50,
+            Math.max(20, iState.frameConfig.spanWidth + (event.deltaY < 0 ? 2 : -2)),
+        );
+        iState.frameConfig.interval = 5;
     }
 
     function onPreMergeEvent(data: any) {

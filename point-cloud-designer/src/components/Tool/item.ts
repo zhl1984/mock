@@ -26,6 +26,17 @@ function hasNoSelectedLabel(editor: Editor) {
 
 export const allItems: IItemConfig[] = [
     {
+        action: 'translate',
+        title: ($$) => $$('title_translate'),
+        getIcon: () => 'iconfont icon-yidong',
+        // 移动在绘制入口之前，退出未完成绘制后可以直接调整对象。
+        isDisplay: (editor) =>
+            !!editor.state.modeConfig.ui[UIType.translate] &&
+            !editor.state.config.showSingleImgView,
+        isActive: (editor) =>
+            editor.state.config.activeTranslate && editor.state.status !== StatusType.Create,
+    },
+    {
         action: 'createRect',
         // label: 'Rect',
         title: ($$) => $$('title_rect'),
@@ -81,45 +92,10 @@ export const allItems: IItemConfig[] = [
             return (
                 editor.state.status === StatusType.Create &&
                 editor.actionManager.currentAction?.name === 'createObjectWith3' &&
-                editor.state.config.boxMethod !== 'AI' &&
                 (editor.state.config.geometryMethod || 'cuboid') === 'cuboid'
             );
         },
-        isDisabled: hasNoSelectedLabel,
-    },
-    {
-        action: 'create3DAIBox',
-        title: ($$) => $$('title_3d_ai'),
-        getIcon: function () {
-            return 'iconfont icon-a-aikuang';
-        },
-        isDisplay: function (editor: Editor) {
-            let state = editor.state;
-            return state.modeConfig.ui[UIType.create3dBox] && !state.config.showSingleImgView;
-        },
-        isActive: function (editor: Editor) {
-            return (
-                editor.state.status === StatusType.Create &&
-                editor.actionManager.currentAction?.name === 'createObjectWith3' &&
-                editor.state.config.boxMethod === 'AI'
-            );
-        },
-        isDisabled: hasNoSelectedLabel,
-    },
-    {
-        action: 'translate',
-        title: ($$) => $$('title_translate'),
-        getIcon: function (editor: Editor) {
-            return 'iconfont icon-yidong';
-        },
-        isDisplay: function (editor: Editor) {
-            let state = editor.state;
-            return state.modeConfig.ui[UIType.translate] && !state.config.showSingleImgView;
-        },
-        isActive: function (editor: Editor) {
-            let state = editor.state;
-            return state.config.activeTranslate;
-        },
+        // 即使没有预选标签，也允许打开配置面板选择标签。
     },
     {
         action: 'snapAlign',

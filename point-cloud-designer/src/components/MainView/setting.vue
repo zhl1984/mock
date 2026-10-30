@@ -1,9 +1,8 @@
-<template>
+﻿<template>
     <div class="main-view-setting">
-        <div class="item">
-            <label>{{ $$('height-range') }}:</label>
-        </div>
-        <div class="item">
+        <div class="pc-setting-primary-title">{{ $$('range-section') }}</div>
+        <div class="pc-setting-secondary-title"> {{ $$('height-range') }}(m) </div>
+        <div class="pc-range-row">
             <a-input-number
                 v-model:value="config.heightRange[0]"
                 size="small"
@@ -38,10 +37,8 @@
                 </template>
             </a-button>
         </div>
-        <div class="item" style="margin-top: 8px">
-            <label>{{ $$('roi-title') }} (m):</label>
-        </div>
-        <div class="item roi-grid">
+        <div class="pc-setting-secondary-title"> {{ $$('roi-title') }}(m) </div>
+        <div class="pc-range-row pc-range-grid">
             <label>{{ $$('roi-forward') }}</label>
             <a-input-number
                 v-model:value="roi.forward"
@@ -163,18 +160,43 @@
     // Initial ROI fence
     setEditorRoi(editor, { ...roi });
 </script>
-<style lang="less">
+<style scoped lang="less">
     .main-view-setting {
-        // The parent info overlay ignores pointer events; settings must remain interactive.
-        pointer-events: auto;
-        .roi-grid {
+        // 复用原高度和范围更新逻辑，仅调整为设置面板内的流式表单。
+        margin: 0 0 12px;
+        color: #b7c4d7;
+        font-size: 13px;
+        line-height: 22px;
+        .pc-range-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        // 一级与二级标题分别沿用“点云显示”和“点大小”的文本层级。
+        .pc-setting-primary-title {
+            margin-bottom: 8px;
+            color: #dce6f5;
+            font-size: 0.8125rem;
+            font-weight: 600;
+        }
+        .pc-setting-secondary-title {
+            min-height: 32px;
+            color: #b7c4d7;
+            font-size: 0.8125rem;
+            font-weight: 400;
+            line-height: 26px;
+        }
+        .pc-range-grid {
             display: grid;
-            grid-template-columns: auto 1fr;
-            gap: 4px 8px;
+            // 四个字段顺序保持前、后、左、右，两项一行。
+            grid-template-columns: auto 1fr auto 1fr;
+            gap: 6px 8px;
             align-items: center;
             label {
-                color: #9eb0c7;
+                color: #b7c4d7;
                 font-size: 12px;
+                font-weight: 400;
             }
         }
     }

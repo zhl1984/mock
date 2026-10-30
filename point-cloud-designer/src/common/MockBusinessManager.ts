@@ -10,11 +10,7 @@ import {
     utils,
 } from 'pc-editor';
 import Editor from './Editor';
-import {
-    loadLocalAnnotations,
-    setActiveClipId,
-    setActiveDatasetKey,
-} from './demoStore';
+import { loadLocalAnnotations, setActiveClipId, setActiveDatasetKey } from './demoStore';
 import { resolveDemoDataset, type DemoDatasetKey } from './datasetSelect';
 import type { IDemoClassesFile, IDemoClip, IDemoManifest, IDemoManifestFrame } from './demoTypes';
 import { resolveDemoClips } from './demoTypes';
@@ -24,11 +20,7 @@ import {
     resolveDemoTaskType,
     type DemoTaskType,
 } from './taskProfile';
-import {
-    buildTrialManifest,
-    loadTrialAnnotations,
-    loadTrialViewConfig,
-} from './trialDataset';
+import { buildTrialManifest, loadTrialAnnotations, loadTrialViewConfig } from './trialDataset';
 
 export type { IDemoManifest, IDemoClassesFile, IDemoManifestFrame };
 
@@ -54,9 +46,7 @@ function filterAnnotationsForFrames(
     const classificationMap: Record<string, any> = {};
     const frameFlags: Record<string, { isKeyframe?: boolean }> = {};
     frames.forEach((f) => {
-        objectsMap[f.id] = JSON.parse(
-            JSON.stringify(source.objectsMap[f.id] || []),
-        ) as IObject[];
+        objectsMap[f.id] = JSON.parse(JSON.stringify(source.objectsMap[f.id] || [])) as IObject[];
         classificationMap[f.id] = source.classificationMap[f.id] || {};
         if (source.frameFlags?.[f.id]) {
             frameFlags[f.id] = { ...source.frameFlags[f.id] };
@@ -383,6 +373,17 @@ export default class MockBusinessManager extends BaseBusinessManager {
             map[f.id] = this.annotations.classificationMap[f.id] || {};
         });
         return map;
+    }
+
+    /** 保存样本级全局标签值到当前样本的每一帧，沿用既有标注快照。 */
+    setFrameClassification(frames: IFrame[], values: Record<string, string | number>) {
+        frames.forEach((frame) => {
+            this.annotations.classificationMap[frame.id] = {
+                ...this.annotations.classificationMap[frame.id],
+                ...values,
+            };
+            frame.needSave = true;
+        });
     }
 
     async createAnnotation(_data: {

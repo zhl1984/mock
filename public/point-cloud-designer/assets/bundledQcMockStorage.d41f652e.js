@@ -1,0 +1,1 @@
+const o={},c=new Map(Object.entries(o).map(([e,n])=>[decodeURIComponent(e.slice(e.lastIndexOf("/")+1,-5)),n.default])),t=new Map;function d(e){const n=t.has(e)?t.get(e):c.get(e);return n===void 0?void 0:structuredClone(n)}function s(e,n){t.set(e,structuredClone(n))}export{d as readBundledMockRecord,s as writeBundledMockRecord};

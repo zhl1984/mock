@@ -1,5 +1,5 @@
 /**
- * Generate the current 26-label demo catalog.
+ * Generate the eight-label point-cloud demo catalog in display order.
  * Run: node scripts/generate-classes.mjs
  */
 import fs from 'fs';
@@ -79,42 +79,23 @@ const COMMON_ATTRS = [
 ];
 
 const LABELS = [
-    ['ARTICULATED_BUS', '铰接式公交车'],
-    ['BICYCLE', '自行车'],
-    ['BICYCLIST', '骑自行车的人'],
-    ['BOLLARD', '隔离柱/路桩'],
-    ['BOX_TRUCK', '厢式货车'],
-    ['BUS', '公交车'],
-    ['CONSTRUCTION_BARREL', '施工防撞桶'],
-    ['CONSTRUCTION_CONE', '施工锥桶'],
-    ['DOG', '狗'],
-    ['LARGE_VEHICLE', '大型车辆'],
-    ['MESSAGE_BOARD_TRAILER', '可变信息板拖车'],
-    ['MOBILE_PEDESTRIAN_CROSSING_SIGN', '移动式行人过街标志'],
-    ['MOTORCYCLE', '摩托车'],
-    ['MOTORCYCLIST', '骑摩托车的人'],
-    ['PEDESTRIAN', '行人'],
-    ['REGULAR_VEHICLE', '普通车辆'],
-    ['SCHOOL_BUS', '校车'],
-    ['SIGN', '标志牌'],
-    ['STOP_SIGN', '停止标志牌'],
-    ['STROLLER', '婴儿车'],
+    ['REGULAR_VEHICLE', '小轿车'],
     ['TRUCK', '卡车'],
-    ['TRUCK_CAB', '卡车驾驶室/牵引车头'],
-    ['VEHICULAR_TRAILER', '车辆拖车'],
-    ['WHEELCHAIR', '轮椅'],
-    ['WHEELED_DEVICE', '轮式设备'],
-    ['WHEELED_RIDER', '其他轮式设备骑行者'],
+    ['CONSTRUCTION_VEHICLE', '工程车'],
+    ['BUS', '公交车'],
+    ['MOTORCYCLE', '摩托车'],
+    ['BICYCLE', '自行车'],
+    ['PEDESTRIAN', '行人'],
+    ['CONSTRUCTION_CONE', '锥桶'],
 ];
 
+// Keep class colors consistent with the eight-label reference panel.
 const COLORS = [
-    '#3aa7ff', '#7ed321', '#50e3c2', '#f5a623', '#ff6b6b', '#4a90e2',
-    '#e67e22', '#e74c3c', '#b8e986', '#6c63ff', '#f8e71c', '#1abc9c',
-    '#bd10e0', '#9013fe', '#2ecc71', '#3498db', '#00c2a8', '#95a5a6',
-    '#d0021b', '#e85d75', '#8b572a', '#ff9f1a', '#417505', '#9b59b6',
-    '#4a7c8c', '#c05c7e',
+    '#ff3333', '#ff8800', '#ffcc00', '#aacc00',
+    '#55aa00', '#00cccc', '#3399ff', '#9966cc',
 ];
 
+// Retain the existing box geometry and common attributes for every selectable class.
 const classes = LABELS.map(([code, label], index) => ({
     id: code,
     name: code,
@@ -135,10 +116,9 @@ const legacyAliases = [
     ['cls-bus', 'BUS'],
     ['cls-cone', 'CONSTRUCTION_CONE'],
     ['cls-cyclist', 'BICYCLE'],
-    ['cls-trailer', 'VEHICULAR_TRAILER'],
-    ['cls-barrier', 'BOLLARD'],
 ];
 
+// Legacy identifiers resolve existing sample annotations without adding visible categories.
 legacyAliases.forEach(([aliasId, targetId]) => {
     const target = classes.find((item) => item.id === targetId);
     if (target) {
@@ -152,8 +132,8 @@ legacyAliases.forEach(([aliasId, targetId]) => {
 });
 
 const payload = {
-    version: 'current-26-v1',
-    description: '本期26个点云标注标签',
+    version: 'current-8-v1',
+    description: '点云标注八类标签',
     groupCount: 1,
     classCount: LABELS.length,
     classes,

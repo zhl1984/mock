@@ -10,10 +10,15 @@ export default function useTrackItem() {
     let pc = editor.pc;
     let $$ = editor.bindLocale(locale);
 
+    /** 同一对象重复编辑收起属性且保留选择；其他对象则切换选择并打开属性。 */
     function onEdit(item: IItem) {
+        const isSelected = pc.selection.some((object) => object.userData.trackId === item.id);
+        if (editor.state.config.showClassView && isSelected) {
+            editor.state.config.showClassView = false;
+            return;
+        }
+        onSelect(item);
         editor.viewManager.showClassView(item.id);
-        // editor.state.config.showClassView = true;
-        // editor.dispatchEvent({ type: EditorEvent.SHOW_CLASS_INFO, data: { id: item.id } });
     }
 
     function onSelect(item: IItem) {

@@ -210,7 +210,10 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   <section
     class="annotation-timeline"
     :style="timelineStyle"
-    :class="{ 'annotation-timeline--panel-open': resultPanelOpen }"
+    :class="{
+      'annotation-timeline--panel-open': resultPanelOpen,
+      'annotation-timeline--light': light,
+    }"
     :aria-label="t('imageAnnotationTimeline.ariaLabel')"
   >
     <header class="atl-toolbar">
@@ -310,11 +313,15 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 <style scoped lang="less">
 .annotation-timeline {
   --atl-label-color: var(--dm-primary);
-  --atl-panel: #0d1829;
-  --atl-text: #dbe7f6;
+  --atl-panel: var(--iaw-card-bg, #0b1220);
+  --atl-border: var(--iaw-card-border, #20314a);
+  --atl-text: var(--iaw-text, #dce6f5);
+  --atl-muted: var(--iaw-text-secondary, #b7c4d7);
+  --atl-disabled: var(--iaw-text-disabled, #4f5d72);
+  --atl-control-border: var(--iaw-control-border, #2a405d);
   --atl-gray: #434a55;
-  --atl-grid-border: #0d1829;
-  --atl-ruler: #111e31;
+  --atl-grid-border: var(--iaw-card-bg, #0b1220);
+  --atl-ruler: var(--iaw-section-bg, #0f1726);
   --atl-loaded: #455366;
   --atl-pointer: #fff;
   box-sizing: border-box;
@@ -325,14 +332,15 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   flex-direction: column;
   margin-right: 58px;
   overflow: hidden;
-  border-radius: 8px;
+  border: 1px solid var(--atl-border);
+  border-radius: var(--iaw-card-radius, 8px);
   background: var(--atl-panel);
   color: var(--atl-text);
   box-shadow: 0 3px 12px rgb(31 35 41 / 6%);
   transition: margin-right 0.2s ease;
 }
 .annotation-timeline--panel-open {
-  margin-right: 368px;
+  margin-right: calc(var(--iaw-result-panel-width, 358px) + 10px);
 }
 .atl-toolbar {
   display: grid;
@@ -341,6 +349,8 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   flex: 0 0 36px;
   align-items: center;
   padding: 0 12px;
+  // 保留帧控制的完整尺寸，极窄容器可在工具栏内滚动访问。
+  overflow-x: auto;
 }
 .atl-title {
   color: var(--atl-text);
@@ -362,12 +372,18 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 10px 0 8px;
+  padding: 0 10px 0 12px;
   background: var(--atl-ruler);
+}
+// 深色关闭态以灰蓝轨道与白色滑块区分，不添加第三种描边颜色。
+.annotation-timeline:not(.annotation-timeline--light)
+  :deep(.atl-auto-load .ant-switch:not(.ant-switch-checked)) {
+  background: #293d58;
+  box-shadow: none;
 }
 .atl-object-label {
   overflow: hidden;
-  padding: 0 8px;
+  padding: 0 12px;
   line-height: 34px;
   text-overflow: ellipsis;
   white-space: nowrap;

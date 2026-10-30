@@ -1,5 +1,6 @@
 const en = {
     resultsSource: 'Results Source',
+    labelFilter: 'Filter Results',
     labelWithoutTask: 'Without Task',
     labelGroundTruth: 'Human',
     labelAI: 'AI',

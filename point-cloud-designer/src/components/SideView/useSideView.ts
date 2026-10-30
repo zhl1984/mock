@@ -16,6 +16,7 @@ export default function useSideView(dom: Ref<HTMLDivElement | null>, props: Side
     let pc = editor.pc;
     let actionName = '' as IActionName;
     let actionTimer = -1 as any;
+    let resizeObserver: ResizeObserver | undefined;
 
     let state = reactive({
         axis: props.axis,
@@ -50,15 +51,28 @@ export default function useSideView(dom: Ref<HTMLDivElement | null>, props: Side
             // if (action && (state.axis === '-y' || state.axis === '-x')) action.rotatable = false;
 
             pc.addRenderView(view);
+
+            // 复用画布时仅改变容器尺寸；放大、还原及工作区变化后重新适配相机。
+            resizeObserver = new ResizeObserver(handleViewResize);
+            resizeObserver.observe(dom.value);
         }
 
         view.addEventListener(Event.RENDER_AFTER, onRender);
     });
 
     onBeforeUnmount(() => {
+        resizeObserver?.disconnect();
         view.removeEventListener(Event.RENDER_AFTER, onRender);
     });
     // ************************************
+
+    /** 跳过隐藏视图的零尺寸，避免隐藏期间用无效宽高重新适配相机。 */
+    function handleViewResize() {
+        if (!dom.value?.clientWidth || !dom.value.clientHeight) return;
+        view.updateSize();
+        view.fitObject();
+        view.render();
+    }
 
     function onRender() {
         if (!view.object) {

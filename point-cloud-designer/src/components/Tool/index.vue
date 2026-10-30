@@ -1,9 +1,23 @@
 <template>
     <Setting :config="{ noAnnotate: true }">
         <template #tool>
-            <div class="pc-editor-editor">
+            <div
+                ref="toolbar"
+                class="pc-editor-editor"
+                v-show="!editor.state.config.showSingleImgView"
+            >
                 <template v-for="item in tools" :key="item.action">
-                    <ToolPopover v-if="item.menu && item.isDisplay(editor)">
+                    <ToolIconButton
+                        v-if="item.action === 'create3DStandardBox'"
+                        v-show="item.isDisplay(editor)"
+                        data-tool="create3DStandardBox"
+                        :active="item.isActive(editor) || panelOpen"
+                        :disabled="blocked"
+                        :icon="item.getIcon(editor)"
+                        :title="item.title($$)"
+                        @click="handleCuboidTool"
+                    />
+                    <ToolPopover v-else-if="item.menu && item.isDisplay(editor)">
                         <ToolIconButton
                             :active="item.isActive(editor)"
                             :button-style="item.getStyle ? item.getStyle(editor) : ''"
@@ -19,16 +33,17 @@
                     <ToolIconButton
                         v-else
                         v-show="item.isDisplay(editor)"
+                        :data-tool="item.action"
                         :active="item.isActive(editor)"
                         :button-style="item.getStyle ? item.getStyle(editor) : ''"
                         :disabled="!!(item.isDisabled && item.isDisabled(editor))"
                         :hasMsg="!!(item.hasMsg && item.hasMsg(editor))"
                         :icon="item.getIcon(editor)"
                         :title="item.title($$)"
-                        @click="onTool(item.action)"
+                        @click="handleToolAction(item.action)"
                     />
-                    <div v-show="item.isDisplay(editor)">
-                        <component v-if="item.extra" :is="item.extra()" />
+                    <div v-if="item.extra && item.isDisplay(editor)">
+                        <component :is="item.extra()" />
                     </div>
                 </template>
                 <div
@@ -36,16 +51,16 @@
                     class="over-not-allowed"
                 ></div>
             </div>
-        </template>
-        <template #titleInfo>
-            <span class="item" title="Info">
-                <i class="iconfont icon-xinxi"></i><span class="title"> </span>
-            </span>
-        </template>
-        <template #titleSetting>
-            <span class="item" title="Setting">
-                <i class="iconfont icon-xianshi"></i><span class="title"> </span>
-            </span>
+            <CuboidToolPanel
+                v-if="panelOpen"
+                :anchor="anchor"
+                :label="editor.state.currentClass"
+                :method="method"
+                :blocked="blocked"
+                @close="closePanel"
+                @label-change="handleLabelChange"
+                @method-change="handleMethodChange"
+            />
         </template>
     </Setting>
 </template>
@@ -55,6 +70,8 @@
     import ToolIconButton from './ToolIconButton.vue';
     import ToolPopover from './ToolPopover.vue';
     import useTool from './useTool';
+    import CuboidToolPanel from './CuboidToolPanel.vue';
+    import { useCuboidToolPanel } from './useCuboidToolPanel';
     import { useInjectEditor } from '../../state';
     import { StatusType } from 'pc-editor';
     import * as locale from './lang';
@@ -63,6 +80,18 @@
     let $$ = editor.bindLocale(locale);
 
     let { tools, onTool } = useTool();
+    const {
+        toolbar,
+        anchor,
+        panelOpen,
+        method,
+        blocked,
+        handleCuboidTool,
+        handleLabelChange,
+        handleMethodChange,
+        handleToolAction,
+        closePanel,
+    } = useCuboidToolPanel(onTool);
 </script>
 
 <style lang="less">

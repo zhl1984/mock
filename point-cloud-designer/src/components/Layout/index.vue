@@ -27,16 +27,19 @@
         </div>
         <div
             class="side-view-container"
-            :style="{
-                width: `${sideViewWidth}px`,
-                right: 0,
-            }"
+            :class="{ 'pc-side-view-expanded': expandedAxis }"
+            :style="sideViewStyle"
         >
             <div v-show="state.config.showSideView" style="width: 100%; height: 100%">
-                <slot name="side-view"></slot>
+                <slot
+                    name="side-view"
+                    :expanded-axis="expandedAxis"
+                    :expand="handleExpandSideView"
+                    :close="handleCloseSideView"
+                ></slot>
             </div>
-            <div ref="handleSide" class="handle-line-side"></div>
-            <div @click="toggleSideView" class="visible-handle side">
+            <div v-show="!expandedAxis" ref="handleSide" class="handle-line-side"></div>
+            <div v-show="!expandedAxis" @click="toggleSideView" class="visible-handle side">
                 <RightOutlined v-if="state.config.showSideView" />
                 <LeftOutlined v-else />
             </div>
@@ -54,11 +57,24 @@
     import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue';
     import interact from 'interactjs';
     import { RenderView, SideRenderView, Image2DRenderView, MainRenderView } from 'pc-render';
+    import type { axisType } from 'pc-render';
     import * as _ from 'lodash';
     import Modal from '../Modal/index.vue';
 
     let state = useInjectState();
     let editor = useInjectEditor();
+    // 放大状态仅属于当前布局，不写入标注数据或全局显示偏好。
+    const expandedAxis = ref<axisType | null>(null);
+
+    /** 在原三视图容器内放大，左边界始终跟随照片栏。 */
+    function handleExpandSideView(axis: axisType) {
+        expandedAxis.value = axis;
+    }
+
+    /** 恢复原三视图布局，保留当前对象、帧和分区宽度。 */
+    function handleCloseSideView() {
+        expandedAxis.value = null;
+    }
     // let toolWidth = 50;
     let info = reactive({
         imgViewWidth: 230,
@@ -84,12 +100,24 @@
         initResize();
     });
 
+    // 照片放大与三视图放大互斥；隐藏三视图后再次打开保持普通布局。
+    watch(
+        () => [state.config.showSingleImgView, state.config.showSideView],
+        () => {
+            if (state.config.showSingleImgView || !state.config.showSideView) {
+                handleCloseSideView();
+            }
+        },
+    );
+
     watch(
         () => [
             state.config.showImgView,
             state.config.showOperationView,
             state.config.showSideView,
             state.config.showSingleImgView,
+            state.config.showTimeline,
+            expandedAxis.value,
         ],
         () => {
             nextTick(() => {
@@ -123,6 +151,13 @@
         if (state.config.showImgView) value += info.imgViewWidth;
         return value;
     });
+
+    // 同一个容器扩展到主画布区域，照片栏保持原位且不被覆盖。
+    const sideViewStyle = computed(() => ({
+        width: expandedAxis.value ? 'auto' : `${sideViewWidth.value}px`,
+        left: expandedAxis.value ? `${mainViewLeft.value}px` : 'auto',
+        right: '0px',
+    }));
 
     const render = _.throttle(() => {
         editor.pc.renderViews.forEach((view: RenderView) => {
@@ -210,6 +245,12 @@
             bottom: 0px;
             // padding-left: 3px;
             border-left: 3px solid transparent;
+        }
+
+        .side-view-container.pc-side-view-expanded {
+            z-index: 2;
+            border: 1px solid #3a393e;
+            background: black;
         }
 
         .check-view-container {

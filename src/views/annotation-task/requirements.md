@@ -100,7 +100,7 @@
 
 ## 具身工作台页面 PRD
 
-项目管理标注任务详情的“进入工作台”保持现有新标签跳转，PJLOCAL9008/project-task-1 打开具身智能标注工作台并定位 project-sample-1。该工作台登记为标注任务详情的下级PRD，正文维护在 `designs/prd-review-v1/documents/project-embodied-workbench.md`；入口说明同步在 `project-annotation.md`。保持地址、参数、鉴权和Mock数据，不新增修订记录；浏览器验收目录跟随及文档阅读不改变工作台参数。
+项目管理标注任务详情的“进入工作台”保持现有新标签跳转，PJLOCAL9008/project-task-1 打开具身智能标注工作台并定位 project-sample-1。按 2026-10-27 用户确认，各设计器的 PRD 独立于项目管理维护；具身智能与 2D 图像标注分别拥有独立模块及一级目录，任务详情仅说明入口。具身正文维护在 `designs/prd-review-v1/documents/project-embodied-workbench.md`，入口说明同步在 `project-annotation.md`。保持地址、参数、鉴权和Mock数据，不新增修订记录；浏览器验收模块隔离及文档阅读不改变工作台参数。
 
 ## 测试 VLA 项目工作台入口
 

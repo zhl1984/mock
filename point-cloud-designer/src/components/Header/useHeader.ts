@@ -196,6 +196,8 @@ export default function useHeader() {
 
     /** Commit a validated sample number and restore the current value if switching fails. */
     async function onClipIndexChange(value: number | string | null) {
+        // 防止回车后失焦或连续点击在保存/加载期间再次发起切换。
+        if (blocking.value) return;
         const bm = editor.businessManager as MockBusinessManager;
         const targetIndex = Number(value) - 1;
         if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= bm.clipCount) {
@@ -465,8 +467,9 @@ export default function useHeader() {
         });
     });
 
+    /** 打开中文快捷键说明，关闭沿用现有弹窗状态恢复流程。 */
     function onHelp() {
-        editor.showModal('ModelHelp', { title: 'Help', width: 1000 }).catch(() => {});
+        editor.showModal('ModelHelp', { title: $$('help-title'), width: 1000 }).catch(() => {});
     }
 
     async function onToggleValid() {

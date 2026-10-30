@@ -12,7 +12,6 @@
             <!-- <div class="render-proxy" ref="proxy"></div> -->
             <div class="render" ref="dom"></div>
         </div>
-        <ChangeRefVue v-show="canOperate()" />
         <div class="info" v-show="canOperate()">
             <span
                 :class="state.config.singleImgViewIndex <= 0 ? 'icon disable' : 'icon'"
@@ -59,7 +58,6 @@
     import * as locale from './lang';
     import * as _ from 'lodash';
     import Labels from '../MainView/Labels.vue';
-    import ChangeRefVue from './ChangeRef.vue';
     import {
         ArrowLeftOutlined,
         ArrowRightOutlined,
