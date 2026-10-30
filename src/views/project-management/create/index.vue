@@ -663,6 +663,11 @@ onMounted(() => {
   max-width: 100%;
 }
 
+/* 团队成员模块的标注员校验项承载成员卡片，铺满所在网格列，与审核员卡片对齐。 */
+.project-create-page :deep(.ant-form-item.tms-field-item) {
+  width: 100%;
+}
+
 .project-create-page :deep(.ant-form-item-control-input-content > *) {
   width: 100%;
 }

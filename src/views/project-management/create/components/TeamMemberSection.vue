@@ -328,11 +328,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 团队成员模块：标注员与各审核层级卡片从左到右流式排列，一行最多 3 个、超出换行。 */
+/* 团队成员模块：标注员与各审核层级卡片从左到右流式排列，一行最多 3 个、超出换行；
+   模块卡片最宽 400px，等宽等距左对齐，行内剩余空间留在右侧。 */
 .tms-grid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 400px));
   gap: 24px;
 }
 
@@ -393,17 +394,17 @@ onBeforeUnmount(() => {
   padding: 24px 0;
 }
 
-/* 中窄屏时模块卡片退化为 2 列。 */
+/* 中窄屏时模块卡片退化为 2 列，仍保留 400px 最大宽度。 */
 @media (width <= 1024px) {
   .tms-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 400px));
   }
 }
 
-/* 窄屏时模块卡片退化为单列。 */
+/* 窄屏时模块卡片退化为单列，仍保留 400px 最大宽度。 */
 @media (width <= 640px) {
   .tms-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 400px);
   }
 }
 </style>
