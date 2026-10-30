@@ -18,7 +18,7 @@
 
 1. 第一行两列（窄屏单列）：项目名称（必填输入框，占位「请输入项目名称」）、场景类型（必填单选下拉，占位「请选择场景类型」；必填校验由提交流程统一执行）。
 2. 场景类型候选来自真实接口（`GET /projects/scene-types`，无参数）：`code` 为选项值、`description` 为选项文案，按后端顺序排列；表单默认为空，选择后保存编码（code），候选加载完成后按编码回显名称。候选经全局缓存 store（`src/stores/scene-type.ts`）一次加载，后续不再调用接口；加载中在下拉控件展示 loading，加载失败在模块顶部展示错误提示与「重试」，不阻断其他字段。
-3. 项目类型（必填单选）：业务公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，本页使用默认单选模式——创建接口 `annotationTypeId` 为单值；组件的 `multiple` 多选能力保留供其他页面使用，详见 `docs/requirements/components/project-type-selector.md`）。本页不传 `data`，组件自动经全局缓存 store（`src/stores/project-type.ts`）加载 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，`status=ENABLED`）：`category` 为一级分类页签、`dataType` 为卡片标题、`designerDesc` 为卡片描述，页签与卡片文案均来自接口数据、按后端顺序排列；点击卡片即选中并输出该卡片 id（单选模式重复点击输出相同值、不提供取消），可跨页签改选。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮为浅灰底（`--dm-fill-3`）、选中为主题蓝底（`--dm-primary`）白字，两者颜色区分，指针手型。卡片图标按设计器编码取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。加载中与失败提示由组件内置，不阻断表单其他字段。
+3. 项目类型（必填单选）：业务公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，本页使用默认单选模式——创建接口 `annotationTypeId` 为单值；组件的 `multiple` 多选能力保留供其他页面使用，详见 `docs/requirements/components/project-type-selector.md`）。本页不传 `data`，组件自动经全局缓存 store（`src/stores/project-type.ts`）加载 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，返回全部候选，停用类型置灰禁选）：`category` 为一级分类页签、`dataType` 为卡片标题、`designerDesc` 为卡片描述，页签与卡片文案均来自接口数据、按后端顺序排列；点击卡片即选中并输出该卡片 id（单选模式重复点击输出相同值、不提供取消），可跨页签改选。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮为浅灰底（`--dm-fill-3`）、选中为主题蓝底（`--dm-primary`）白字，两者颜色区分，指针手型。卡片图标按设计器编码取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。加载中与失败提示由组件内置，不阻断表单其他字段。
 4. 起止时间：必填项（标签带必填标记），日期范围选择器（`YYYY-MM-DD`），占满整行；必填与起止顺序校验由提交流程统一执行。
 5. 描述：多行文本框（3 行），占位「请输入描述」。
 
@@ -120,7 +120,7 @@ v0.8 项目编辑复用本页六模块表单，不单独开发编辑页：
 ## 接口依赖
 
 - 场景类型候选：`getSceneTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /projects/scene-types`，无参数；API 层将 `code`/`description` 转换为 `{code, name}` 选项模型并逐项校验编码唯一）。数据经全局缓存 store `useSceneTypeStore`（`src/stores/scene-type.ts`）加载，首次进入页面加载一次，后续调用方直接读缓存。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
-- 项目类型候选：`getProjectTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /annotation-designers`，`status` 默认 `ENABLED`；API 层将 `category`/`dataType`/`designerDesc`/`designerCode` 转换为组件候选结构，`designerName`/`tools` 等字段不进入前端模型）。数据经全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）加载，`DmProjectTypeSelector` 不传 `data` 时自动读取，也可由调用方传入 `data` 覆盖。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
+- 项目类型候选：`getProjectTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /annotation-designers`，`status` 默认不传、全量返回含停用类型；API 层将 `category`/`dataType`/`designerDesc`/`designerCode`/`status` 转换为组件候选结构，`designerName`/`tools` 等字段不进入前端模型）。数据经全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）加载，`DmProjectTypeSelector` 不传 `data` 时自动读取，也可由调用方传入 `data` 覆盖。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
 - 数据集候选：复用既有全局 store `useDatasetStore`（`src/stores/dataset.ts`，真实接口 `getDatasetListApi`），本模块不重复请求；候选按 `SUCCESS` 状态过滤后进入下拉。
 - 标签模版候选：`getLabelTemplateOptionsApi`（`src/api/label-template/index.ts`，基于现有列表接口 `getLabelTemplateListApi` 按分页循环拉全量候选；列表接口为开发预览适配，正式候选接口定义后仅替换该函数实现）。页面只消费 `{id, name}` 精简候选，不承担分页协议。
 - 质检方案候选：复用既有全局 store `useQualityPlanStore`（`src/stores/quality-plan.ts`，真实接口 `getQualityPlanListApi` 大页容量一次加载），本模块不重复请求。
@@ -136,7 +136,7 @@ v0.8 项目编辑复用本页六模块表单，不单独开发编辑页：
 
 - 进入 `/project-management/create`，「1. 基础配置」至「6. 模型服务」卡片按设计稿展示（全部为 v0.8 设计实现）。
 - 项目名称可输入；场景类型下拉展示 `/projects/scene-types` 接口候选（编码为值、名称为文案）且可选择回显，默认为空；候选加载失败时模块顶部出现错误提示，点击「重试」可重新加载。
-- 项目类型页签与卡片来自 `/annotation-designers` 接口（category 分组、dataType 标题、designerDesc 描述），初始定位第一个页签；点击卡片选中并高亮回显（单选），可跨页签改选。
+- 项目类型页签与卡片来自 `/annotation-designers` 接口（category 分组、dataType 标题、designerDesc 描述），初始定位第一个页签；点击卡片选中并高亮回显（单选），可跨页签改选；`status=DISABLED` 的卡片置灰且点击不选中（详见 `docs/requirements/components/project-type-selector.md`）。
 - 起止时间可选择日期区间并回显；描述可多行输入。
 - 选择数据集下拉展示「名称 · N 样本」候选（仅 SUCCESS 数据集）、可搜索过滤并回显；每批样本数初始为空（占位「请输入每批样本数」），仅接受正整数，未填写时确认校验提示必填。
 - 数据集加载失败时模块顶部出现错误提示，点击「重试」可重新加载。

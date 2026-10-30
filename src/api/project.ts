@@ -472,6 +472,8 @@ export interface ProjectTypeOption {
   typeName: string;
   /** 类型描述文案（设计器 designerDesc）。 */
   description: string;
+  /** 设计器状态：DISABLED 的卡片由组件置灰且不可选中（仍展示以提示类型存在但已停用）。 */
+  status: "ENABLED" | "DISABLED";
 }
 
 /** 项目类型分类（组件内对应一个页签）及其选项卡片。 */
@@ -496,13 +498,15 @@ interface AnnotationDesignerDto {
   /** 卡片标题，如「2D图像」。 */
   dataType: string;
   designerDesc: string | null;
+  /** 设计器启用状态：DISABLED 的候选在前端置灰展示且不可选中。 */
+  status: "ENABLED" | "DISABLED";
 }
 
 /**
  * 查询标注设计器列表并转换为项目类型候选（「项目类型」公共选择组件的数据源）。
  * 用途：v0.8 新建项目页基础配置等项目类型选择场景；分类按 category（一级分类）分组，
  *   dataType 作为卡片标题、designerDesc 作为描述、designerCode 供组件匹配图标。
- * 参数：status 过滤设计器状态，默认只取启用（ENABLED）；DISABLED 供后续管理场景使用。
+ * 参数：status 过滤设计器状态，默认不过滤（返回全部候选，停用项由组件置灰禁选）。
  * 返回：ProjectTypeCategory[]，分类与卡片均按后端返回顺序排列；空列表为合法空态。
  * 说明：响应中的 designerName/tools 等字段当前交互不使用，不进入返回模型；
  *   接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
@@ -537,7 +541,9 @@ export async function getProjectTypeOptionsApi(
       !item.category ||
       typeof item.dataType !== "string" ||
       !item.dataType ||
-      !(item.designerDesc === null || typeof item.designerDesc === "string")
+      !(item.designerDesc === null || typeof item.designerDesc === "string") ||
+      // 状态必须是明确的启用/停用两值，缺失或未知值不能默认按可用处理。
+      (item.status !== "ENABLED" && item.status !== "DISABLED")
     ) {
       throw new Error(
         i18n.global.t("components.projectTypeSelector.loadFailed"),
@@ -569,6 +575,7 @@ export async function getProjectTypeOptionsApi(
       typeCode: item.designerCode,
       typeName: item.dataType,
       description: item.designerDesc ?? "",
+      status: item.status,
     });
   }
   return categories;
