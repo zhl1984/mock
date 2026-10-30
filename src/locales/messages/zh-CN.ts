@@ -26,6 +26,16 @@ export default {
     viewHistory: "查看质检记录",
     reviewer: "审核人",
     objectDeleted: "关联对象已不存在",
+    backToHistory: "返回历史",
+    locateObject: "定位对象",
+    refreshHistory: "刷新",
+    retry: "重试",
+    searchLoadedHistory: "搜索当前页批注",
+    locate: {
+      success: "已定位对象",
+      unavailable: "当前无法定位该对象",
+      failed: "定位失败，请重试",
+    },
     validation: {
       required: "请输入质检意见",
       maxLength: "质检意见不能超过 {max} 字符",
@@ -33,7 +43,7 @@ export default {
     },
   },
   scenarioTemplates: {
-    objectCount: "{count} 个对象",
+    objectCount: "({count})",
     noObjects: "当前暂无对象，可以通过标注来创建对象",
     objectName: "对象名称",
     nameRequired: "请输入对象名称",
@@ -60,6 +70,14 @@ export default {
     annotationObjects: "标注对象",
     qualityComment: "质检批注",
     reviewComments: "审核批注",
+    sampleComment: "样本批注",
+    sampleCommentContent: "批注内容",
+    sampleCommentPlaceholder: "请输入批注内容",
+    sampleCommentType: "批注类型",
+    sampleCommentRequired: "请输入批注内容",
+    sampleCommentUnavailable: "当前样本信息不可用，请刷新后重试",
+    sampleCommentSaved: "样本批注已保存",
+    sampleCommentFailed: "样本批注保存失败，请重试",
     saveQualityComment: "保存",
     qualityHistory: "质检历史",
     globalLabels: "全局标签",
@@ -67,6 +85,7 @@ export default {
     objectSourceHuman: "人工",
     searchObject: "请输入对象名称",
     searchComment: "搜索批注",
+    noSearchResults: "未找到匹配结果",
     searchHistory: "搜索质检历史",
     filter: "筛选",
     close: "关闭",
@@ -77,6 +96,8 @@ export default {
     loadFailed: "场景数据加载失败，请稍后重试",
   },
   scenarioPropertyForm: {
+    yes: "是",
+    no: "否",
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
     noConfiguredAttributes: "当前标签未配置对象属性",
     validation: {
@@ -252,6 +273,9 @@ export default {
     },
     table: {
       empty: "暂无数据",
+      exportExcel: "导出 Excel",
+      exportFileName: "列表导出",
+      exportFailed: "Excel 导出失败，请重试",
       columnManager: {
         title: "字段管理",
         reset: "恢复默认",
@@ -1313,6 +1337,8 @@ export default {
       notFound: "页面未找到",
       projectDetail: "项目详情",
       projectTask: "项目任务",
+      taskManagementProjectTask: "项目任务",
+      reviewRecords: "审核记录",
       projectSaltRecord: "SALT 自主学习记录",
       annotationTaskDetail: "标注任务详情",
       qualityTaskDetail: "质检任务详情",
@@ -1647,7 +1673,9 @@ export default {
       reassign: {
         title: "重新指派",
         empty: "暂无匹配的标注员",
+        reviewerEmpty: "暂无匹配的审核员",
         memberLabel: "项目标注员成员",
+        reviewerMemberLabel: "项目审核员成员",
         assigneePlaceholder: "指派处理人：",
       },
       feedback: {
@@ -1655,6 +1683,7 @@ export default {
         reassignSoon: "重新指派功能即将上线",
         memberLoadFailed: "成员加载失败",
         selectMember: "请选择一名标注员",
+        selectReviewer: "请选择一名审核员",
         sameAssignee: "指派处理人与当前处理人相同，请重新选择",
         reassignSuccess: "已将任务指派给 {name}",
         reassignFailed: "重新指派失败",
@@ -2219,7 +2248,7 @@ export default {
   },
   taskManagement: {
     title: "任务管理",
-    searchPlaceholder: "搜索任务名称或批次号",
+    searchPlaceholder: "搜索任务名称",
     statistics: {
       title: "任务统计",
       all: "全部",
@@ -2253,22 +2282,24 @@ export default {
         task: "任务统计",
         taskTotal: "任务总数",
         data: "数据总量",
-        items: "条",
         completed: "已完成",
         pending: "待开始",
         annotating: "标注中",
         reviewing: "质检中",
         unfinished: "未完成",
         progress: "整体生产进度",
-        daily: "日产量",
+        daily: "日生产量",
+        dailyTip: "按日期统计当日完成的样本数量。",
       },
       type: {
-        annotation: "标注任务",
-        review: "审核任务",
+        annotation: "标注",
+        review: "审核",
       },
       status: {
         pending: "待开始",
         inProgress: "进行中",
+        // 审核任务详情头部进行中展示「审核中」。
+        reviewing: "审核中",
         completed: "已完成",
       },
       table: {
@@ -2318,6 +2349,8 @@ export default {
         reviewRecords: "审核记录",
         workbench: "进入工作台",
         submit: "提交",
+        reviewReject: "审核驳回",
+        reviewApprove: "审核通过",
       },
       samples: {
         title: "样本列表",
@@ -2342,7 +2375,29 @@ export default {
       feedback: {
         actionPending: "该功能待接口接入后开放",
         workbenchFailed: "工作台地址获取失败，请稍后重试。",
+        submitSuccess: "任务提交成功",
+        submitFailed: "任务提交失败",
+        reviewRejectSuccess: "任务审核驳回成功",
+        reviewRejectFailed: "任务审核驳回失败",
+        reviewApproveSuccess: "任务审核通过成功",
+        reviewApproveFailed: "任务审核通过失败",
       },
+    },
+    taskReviewRecords: {
+      title: "审核记录",
+      searchPlaceholder: "请输入样本名称",
+      loadFailed: "审核记录加载失败",
+      columns: {
+        recordNo: "记录序号",
+        sampleName: "样本名称",
+        submitter: "提交人",
+        reviewer: "审核人",
+        reviewedAt: "审核时间",
+        issueCount: "问题数量",
+        result: "审核结果",
+      },
+      resultPassed: "通过",
+      resultRejected: "未通过",
     },
   },
   workbench: {
@@ -2432,11 +2487,11 @@ export default {
       },
     },
     status: {
-      NOT_STARTED: "待启动",
-      IN_PROGRESS: "进行中",
-      PAUSED: "已暂停",
+      PENDING: "待启动",
+      PROCESSING: "系统处理中",
+      RUNNING: "进行中",
       COMPLETED: "已完成",
-      CLOSED: "已关闭",
+      FAILED: "失败",
     },
     progress: {
       RISK: "风险项目",
@@ -2505,7 +2560,6 @@ export default {
     performance: {
       title: "绩效概览",
       subtitle: "个人标注绩效与产出明细统计",
-      export: "导出",
       dateRange: "绩效统计日期",
       tabs: {
         annotation: "标注",
@@ -2563,7 +2617,7 @@ export default {
           sampleTimes: "在标注任务提交样本的次数",
           durationHours: "首次标注样本的总时长",
           averageMinutes:
-            "首次标注样本的平均时长，计算公式 = 首次标注样本数 /首次标注累计时长",
+            "首次标注样本的平均时长，计算公式 = 首次标注累计时长 / 首次标注样本数",
           efficiency: "标注样本的效率，返修时间也统计在内，n样本/小时",
           resultCount:
             "新绘制的结果数，包括标注新增、质检修改新增、管理员编辑新增的结果",
@@ -2573,7 +2627,7 @@ export default {
           repairDurationHours: "驳回后修改样本的累计时长",
           repairEfficiency: "返修样本的效率，n样本/小时",
           repairAverageMinutes:
-            "驳回后修改样本的平均时长，计算公式 = 返修样本数 / 返修累计时长",
+            "驳回后修改样本的平均时长，计算公式 = 返修累计时长 / 返修样本数",
           inspectedSampleCount: "标注提交后，被审核的样本数量",
           passedSampleCount: "审核通过的样本数量",
           samplePassRate:
@@ -2592,13 +2646,13 @@ export default {
           labelCount: "审核样本中包含的全局标签数量",
           durationHours: "审核样本数消耗的有效时长",
           averageMinutes:
-            "首次审核样本的平均时长，计算公式 = 首次审核样本数 / 首次审核时长",
+            "首次审核样本的平均时长，计算公式 = 首次审核时长 / 首次审核样本数",
           efficiency: "审核样本的效率，复审时间也统计在内，n样本/小时",
           reviewSampleCount: "驳回修改后复审的样本数量",
           reviewSampleTimes: "审核样本的复审次数，仅包括复审",
           reviewDurationHours: "驳回修改后复审的累计时长",
           reviewAverageMinutes:
-            "驳回后复审样本的平均时长，计算公式 = 复审样本数 / 复审累计时长",
+            "驳回后复审样本的平均时长，计算公式 = 复审累计时长 / 复审样本数",
           reviewEfficiency: "复审样本的效率，n样本/小时",
         },
       },

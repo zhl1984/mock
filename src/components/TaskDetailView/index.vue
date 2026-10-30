@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   LinkOutlined,
   SearchOutlined,
   SendOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
-import { getTaskDetailApi } from "@/api/task";
+import {
+  approveTaskApi,
+  getTaskDetailApi,
+  rejectTaskApi,
+  submitTaskApi,
+} from "@/api/task";
 import type {
   TaskDetailInfo,
   TaskDetailSample,
@@ -24,11 +32,12 @@ const props = defineProps<{ taskId?: string }>();
 const emit = defineEmits<{ loaded: [detail: TaskDetailInfo] }>();
 
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 
 const detail = ref<TaskDetailInfo | null>(null);
 const loading = ref(false);
 const listLoading = ref(false);
-const loadFailed = ref(false);
 
 // 样本列表为服务端分页：标签页、关键词与页码变化均触发重新查询。
 const activeTab = ref<SampleTabKey>("all");
@@ -49,6 +58,15 @@ const statusTagClasses: Record<TaskWorkStatus, string> = {
   completed: "dm-tag-3",
 };
 
+/** 详情头部状态文案：审核任务进行中展示「审核中」，其余与任务列表一致。 */
+const statusLabel = computed(() => {
+  const current = detail.value;
+  if (current?.type === "review" && current.status === "inProgress") {
+    return t("taskManagement.projectTask.status.reviewing");
+  }
+  return t(`taskManagement.projectTask.status.${current?.status ?? "pending"}`);
+});
+
 /** 样本标签页键：全部、AI 标注来源与各样本状态。 */
 type SampleTabKey = TaskDetailSampleStatus | "all" | "ai";
 
@@ -58,7 +76,12 @@ const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
     { key: "all", labelKey: "taskManagement.taskDetail.samples.tabs.all" },
   ];
   if (detail.value?.type === "review") {
+    // 审核任务按设计稿顺序：全部、已审核、未审核、返修审核。
     tabs.push(
+      {
+        key: "reviewed",
+        labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
+      },
       {
         key: "unreviewed",
         labelKey: "taskManagement.taskDetail.samples.tabs.unreviewed",
@@ -66,10 +89,6 @@ const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
       {
         key: "reworkReview",
         labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
-      },
-      {
-        key: "reviewed",
-        labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
       },
     );
     return tabs;
@@ -107,7 +126,6 @@ async function loadDetail() {
   } else {
     listLoading.value = true;
   }
-  loadFailed.value = false;
   try {
     const result = await getTaskDetailApi(props.taskId ?? "", {
       pageNo: samplePage.value,
@@ -126,16 +144,12 @@ async function loadDetail() {
       emit("loaded", result);
     }
   } catch (error: unknown) {
+    // 失败仅弹出错误提示，不用占位组件填充页面：首次加载详情区保持空白，翻页与筛选失败保留当前数据。
     if (requestSeq !== detailRequestSeq) return;
-    // 首次加载失败进入可重试状态；翻页与筛选失败保留当前数据并提示。
-    if (isFirstLoad) {
-      loadFailed.value = true;
-      return;
-    }
     message.error(
       error instanceof Error
         ? error.message
-        : t("taskManagement.taskDetail.samples.loadFailed"),
+        : t("taskManagement.taskDetail.loadFailed"),
     );
   } finally {
     if (requestSeq === detailRequestSeq) {
@@ -145,19 +159,27 @@ async function loadDetail() {
   }
 }
 
-/** 失败重试。 */
-function handleRetry() {
-  void loadDetail();
-}
-
-/** 审核记录跳转待接口接入，先占位提示。 */
+/** 跳转审核记录页：按当前入口推导目标路由，携带任务类型供记录页面包屑展示。 */
 function handleReviewRecords() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+  const query = detail.value?.type ? { type: detail.value.type } : undefined;
+  if (route.name === "project-task-detail-v2") {
+    void router.push({
+      name: "project-task-review-records",
+      params: { id: route.params.id, taskId: route.params.taskId },
+      query,
+    });
+    return;
+  }
+  void router.push({
+    name: "task-management-review-records",
+    params: { id: route.params.id, taskId: route.params.taskId },
+    query,
+  });
 }
 
 /**
  * 打开场景工作台并定位到指定样本。
- * 缺少设计器编码或样本时不打开窗口；任务状态原样传给工作台决定模式。
+ * 缺少设计器编码或样本时不打开窗口；任务状态与样本状态共同决定模式。
  */
 function openWorkbench(sample?: TaskDetailSample) {
   const current = detail.value;
@@ -171,6 +193,8 @@ function openWorkbench(sample?: TaskDetailSample) {
     itemId: sample.itemId,
     taskType: current.type,
     status: current.status,
+    // 直接传样本业务状态，待返修由 reworking 决定 mode=re。
+    sampleStatus: sample.status,
   });
 }
 
@@ -184,9 +208,118 @@ function handleOpenSample(sample: TaskDetailSample) {
   openWorkbench(sample);
 }
 
-/** 提交任务待接口接入，先占位提示。 */
-function handleSubmitTask() {
-  message.info(t("taskManagement.taskDetail.feedback.actionPending"));
+/** 提交中标记：防止重复提交，按钮同步 loading。 */
+const submitting = ref(false);
+
+/** 审核操作进行中标记：驳回/通过互斥，防止重复提交。 */
+const reviewing = ref(false);
+/** 当前进行中的审核操作：控制对应按钮独立 loading。 */
+const reviewingAction = ref<"reject" | "approve" | null>(null);
+
+/** 审核成功/失败的提示文案键：按操作类型区分。 */
+const REVIEW_FEEDBACK_KEYS = {
+  reject: {
+    success: "taskManagement.taskDetail.feedback.reviewRejectSuccess",
+    failed: "taskManagement.taskDetail.feedback.reviewRejectFailed",
+  },
+  approve: {
+    success: "taskManagement.taskDetail.feedback.reviewApproveSuccess",
+    failed: "taskManagement.taskDetail.feedback.reviewApproveFailed",
+  },
+} as const;
+
+/** 已完成任务生产已结束，不允许再次提交。 */
+const isSubmitDisabled = computed(() => detail.value?.status === "completed");
+
+/** 提交成功后返回来源项目任务列表；按当前入口路由推导，直达地址也能正确返回。 */
+function backToTaskList() {
+  if (route.name === "project-task-detail-v2") {
+    void router.push({
+      name: "project-task-v2",
+      params: { id: route.params.id },
+    });
+    return;
+  }
+  void router.push({
+    name: "task-management-project-task",
+    params: { id: route.params.id },
+  });
+}
+
+/**
+ * 提交任务：调用真实提交接口。
+ * 业务规则：成功提示「任务提交成功」并返回来源项目任务列表；
+ * 失败提示后端业务消息并停留当前详情页，保留浏览状态便于重试。
+ */
+async function handleSubmitTask() {
+  const current = detail.value;
+  // 提交中或已完成任务不重复提交；任务 ID 异常按提交失败提示处理。
+  if (!current || submitting.value || isSubmitDisabled.value) return;
+  const taskId = Number(current.id);
+  if (!Number.isSafeInteger(taskId)) {
+    message.error(t("taskManagement.taskDetail.feedback.submitFailed"));
+    return;
+  }
+  submitting.value = true;
+  try {
+    await submitTaskApi(taskId);
+    message.success(t("taskManagement.taskDetail.feedback.submitSuccess"));
+    backToTaskList();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("taskManagement.taskDetail.feedback.submitFailed"),
+    );
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/**
+ * 审核驳回与审核通过：调用真实审核接口。
+ * 业务规则：成功提示并返回来源项目任务列表（与提交一致）；
+ * 失败提示后端业务消息并停留当前详情页，保留浏览状态便于重试。
+ */
+async function handleReviewTask(action: "reject" | "approve") {
+  const current = detail.value;
+  // 审核中不重复提交；任务 ID 异常按审核失败提示处理。
+  if (!current || reviewing.value) return;
+  const taskId = Number(current.id);
+  if (!Number.isSafeInteger(taskId)) {
+    message.error(t(REVIEW_FEEDBACK_KEYS[action].failed));
+    return;
+  }
+  reviewing.value = true;
+  reviewingAction.value = action;
+  try {
+    if (action === "reject") {
+      await rejectTaskApi(taskId);
+    } else {
+      await approveTaskApi(taskId);
+    }
+    message.success(t(REVIEW_FEEDBACK_KEYS[action].success));
+    backToTaskList();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t(REVIEW_FEEDBACK_KEYS[action].failed),
+    );
+  } finally {
+    reviewing.value = false;
+    reviewingAction.value = null;
+  }
+}
+
+/** 审核驳回：点击后走统一审核处理，对应按钮独立 loading。 */
+function handleReviewReject() {
+  void handleReviewTask("reject");
+}
+
+/** 审核通过：点击后走统一审核处理，对应按钮独立 loading。 */
+function handleReviewApprove() {
+  void handleReviewTask("approve");
 }
 
 /** 标签页切换后回到第一页重新查询。 */
@@ -244,19 +377,8 @@ defineExpose({ refresh: loadDetail });
       :description="t('taskManagement.taskDetail.emptyTask')"
     />
     <template v-else>
+      <!-- 加载中展示整页 spin；失败仅弹出错误提示，详情区保持空白、不渲染占位组件。 -->
       <a-spin v-if="loading" class="tdv-state" />
-      <a-result
-        v-else-if="loadFailed"
-        class="tdv-state"
-        status="warning"
-        :title="t('taskManagement.taskDetail.loadFailed')"
-      >
-        <template #extra>
-          <a-button @click="handleRetry">{{
-            t("projectManagement.modal.retry")
-          }}</a-button>
-        </template>
-      </a-result>
       <template v-else-if="detail">
         <!-- 任务信息卡：名称 + 状态标签在头部，右侧放置操作按钮 -->
         <a-card :bordered="false" class="tdv-card">
@@ -264,7 +386,7 @@ defineExpose({ refresh: loadDetail });
             <div class="tdv-head">
               <h1 class="tdv-name font-xxl">{{ detail.name }}</h1>
               <a-tag :class="statusTagClasses[detail.status]">{{
-                t(`taskManagement.projectTask.status.${detail.status}`)
+                statusLabel
               }}</a-tag>
             </div>
           </template>
@@ -273,11 +395,44 @@ defineExpose({ refresh: loadDetail });
               <a-button type="link" @click="handleReviewRecords">{{
                 t("taskManagement.taskDetail.actions.reviewRecords")
               }}</a-button>
-              <a-button @click="handleEnterWorkbench">
+              <!-- 审核任务操作区：审核驳回/审核通过（功能待接口接入）。 -->
+              <a-button
+                v-if="detail.type === 'review'"
+                danger
+                type="primary"
+                :loading="reviewingAction === 'reject'"
+                :disabled="reviewing"
+                @click="handleReviewReject"
+              >
+                <CloseCircleOutlined />
+                {{ t("taskManagement.taskDetail.actions.reviewReject") }}
+              </a-button>
+              <a-button
+                v-if="detail.type === 'review'"
+                class="tdv-approve-button"
+                :loading="reviewingAction === 'approve'"
+                :disabled="reviewing"
+                @click="handleReviewApprove"
+              >
+                <CheckCircleOutlined />
+                {{ t("taskManagement.taskDetail.actions.reviewApprove") }}
+              </a-button>
+              <!-- 进入工作台为该区主操作，按设计稿使用主色按钮。 -->
+              <a-button
+                v-if="detail.type !== 'review'"
+                type="primary"
+                @click="handleEnterWorkbench"
+              >
                 <LinkOutlined />
                 {{ t("taskManagement.taskDetail.actions.workbench") }}
               </a-button>
-              <a-button class="tdv-submit-button" @click="handleSubmitTask">
+              <a-button
+                v-if="detail.type !== 'review'"
+                class="tdv-submit-button"
+                :loading="submitting"
+                :disabled="isSubmitDisabled"
+                @click="handleSubmitTask"
+              >
                 <SendOutlined />
                 {{ t("taskManagement.taskDetail.actions.submit") }}
               </a-button>
@@ -377,6 +532,7 @@ defineExpose({ refresh: loadDetail });
                 v-for="sample in samples"
                 :key="sample.id"
                 :sample="sample"
+                :task-type="detail.type"
                 @open="handleOpenSample"
               />
             </div>
@@ -447,8 +603,9 @@ defineExpose({ refresh: loadDetail });
   gap: 12px;
   align-items: center;
 }
-// 提交按钮沿用设计稿绿色实心样式，与旧版任务详情页保持一致。
-.tdv-submit-button {
+// 提交与审核通过与设计稿一致使用绿色实心样式；审核驳回用 danger 主色按钮。
+.tdv-submit-button,
+.tdv-approve-button {
   background: #3fd98e;
   border-color: #3fd98e;
   color: #fff;
@@ -507,14 +664,15 @@ defineExpose({ refresh: loadDetail });
   :deep(.ant-tabs-nav) {
     margin-bottom: 0;
   }
+  // 工具栏中标签页宽度余量充足（窄屏时整组换行铺满），antd 会因选中字重变化或
+  // 亚像素累计把末个标签误判为溢出而显示「...」扩展；这里隐藏扩展按钮，标签展示不受影响。
+  :deep(.ant-tabs-nav-operations) {
+    display: none;
+  }
   :deep(.ant-tabs-tab) {
     padding: 8px 0;
     color: var(--dm-text-2);
     font-size: 0.14rem;
-  }
-  // 选中项由主题主色着色，字重略提升以强化当前筛选。
-  :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-    font-weight: 500;
   }
 }
 .tdv-search {

@@ -5,6 +5,7 @@ import { message } from "ant-design-vue";
 import { i18n } from "@/locales";
 import utils from "@/utils";
 import type { ScenarioLayoutMessageProps } from "../../type";
+import { useControlledLabelPanel } from "../common/composables/useControlledLabelPanel";
 import type {
   RoadAction,
   RoadContext,
@@ -59,6 +60,7 @@ function isSnapshot(value: unknown): value is RoadSnapshot {
         label &&
         typeof label.id === "number" &&
         typeof label.label === "string" &&
+        (label.color == null || typeof label.color === "string") &&
         Array.isArray(label.schema),
     ) &&
     Array.isArray(data.objects) &&
@@ -73,6 +75,20 @@ function isSnapshot(value: unknown): value is RoadSnapshot {
         typeof object.form === "object",
     ) &&
     typeof data.readOnly === "boolean" &&
+    (data.globalLabels === undefined ||
+      (Array.isArray(data.globalLabels) &&
+        data.globalLabels.every(
+          (label) =>
+            label &&
+            Number.isSafeInteger(label.id) &&
+            label.id > 0 &&
+            typeof label.label === "string" &&
+            (label.color == null || typeof label.color === "string"),
+        ))) &&
+    (data.globalLabelId == null ||
+      (Number.isSafeInteger(data.globalLabelId) && data.globalLabelId > 0)) &&
+    (data.allowMultipleAnnotationsPerObject === undefined ||
+      typeof data.allowMultipleAnnotationsPerObject === "boolean") &&
     isPropertyPanel(data.propertyPanel) &&
     isResultFilterData(data.resultFilterData)
   );
@@ -85,7 +101,17 @@ export function useRoadPanel(
   emitReady: () => void,
 ) {
   const route = useRoute();
-  const state = shallowRef<RoadSnapshot | null>(null);
+  const panel = useControlledLabelPanel<RoadSnapshot>({
+    scope: () => ({
+      taskId: String(route.params.taskId),
+      itemId: String(route.params.itemId),
+    }),
+    dispatch,
+    // 当前 pc 以单标注对象工作；配置同时控制新增策略和标注子层级。
+    allowMultipleAnnotationsPerObject: (): boolean =>
+      panel.state.value?.allowMultipleAnnotationsPerObject ?? false,
+  });
+  const { state } = panel;
   const mock = shallowRef<RoadMockHost | null>(null);
   const busy = ref(false);
   const failNextSave = ref(false);
@@ -156,26 +182,15 @@ export function useRoadPanel(
   /** 仅接收当前路由且比现有状态更新的快照，避免晚到消息倒退帧状态。 */
   function acceptSnapshot(value: unknown) {
     if (!isSnapshot(value)) return;
-    if (
-      value.context.taskId !== String(route.params.taskId) ||
-      value.context.itemId !== String(route.params.itemId)
-    )
-      return;
-    if (state.value && value.context.revision <= state.value.context.revision)
-      return;
-    state.value = utils.cloneDeep(value);
+    panel.acceptSnapshot(value);
   }
 
   /** 每次事件携带渲染时的上下文，旧对象和旧帧的事件直接丢弃。 */
   function dispatch(action: RoadAction, context: RoadContext) {
-    if (
-      busy.value ||
-      !state.value ||
-      !utils.isEqual(context, state.value.context)
-    )
-      return;
+    if (busy.value || !state.value || !panel.isCurrentContext(context)) return;
     const browsing = [
       "close-properties",
+      "open-global-properties",
       "copy-track-id",
       "select-label",
       "select-object",
@@ -189,6 +204,12 @@ export function useRoadPanel(
       action.type === "open-quality-comment" &&
       state.value.propertyPanel?.canQualityComment === true;
     if (!browsing && !quality && readOnly.value) return;
+    // 只允许打开当前任务下的真实全局标签；查看不受对象编辑权限限制。
+    if (
+      action.type === "open-global-properties" &&
+      !state.value.globalLabels?.some((label) => label.id === action.labelId)
+    )
+      return;
     if (action.type === "open-quality-comment" && !quality) return;
     if (action.type === "update-result-filters" && resultFiltersDisabled.value)
       return;
@@ -330,6 +351,7 @@ export function useRoadPanel(
   }
 
   return {
+    ...panel,
     state,
     resultFilters,
     resultFiltersDisabled,

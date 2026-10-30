@@ -280,13 +280,14 @@ watch(
       <footer class="scp-footer secondary-form-footer">
         <a-button
           v-if="!isReadonly"
+          size="large"
           :loading="submitting"
           type="primary"
           @click="handleSubmit"
         >
           {{ t(submitTextKey) }}
         </a-button>
-        <a-button :disabled="submitting" @click="handleCancel">
+        <a-button size="large" :disabled="submitting" @click="handleCancel">
           {{
             t(
               isReadonly

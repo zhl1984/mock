@@ -200,6 +200,25 @@ describe("Demo property messaging", () => {
         field("行驶速度").querySelector<HTMLInputElement>("input")?.value,
       ).toBe("0");
       expect(field("是否运动").textContent).toContain("否");
+      const booleanInputs = field(
+        "是否运动",
+      ).querySelectorAll<HTMLInputElement>('input[type="radio"]');
+      expect(booleanInputs).toHaveLength(2);
+      expect(booleanInputs[1]!.checked).toBe(true);
+      // 布尔字段改用单选后仍回传布尔值，空值不能误选“否”。
+      for (const [index, value] of [true, false].entries()) {
+        booleanInputs[index]!.click();
+        await nextTick();
+        expect(changed).toHaveBeenLastCalledWith({
+          objectId: object.id,
+          values: { "107": value },
+        });
+      }
+      await sync({ ...object.form, "107": null });
+      expect(field("是否运动").querySelectorAll("input:checked")).toHaveLength(
+        0,
+      );
+      await sync(object.form);
       expect(field("采集时间").textContent).toContain("2026-10-21 09:30:15");
       expect(
         field("采集批次").querySelector<HTMLInputElement>("input")?.disabled,

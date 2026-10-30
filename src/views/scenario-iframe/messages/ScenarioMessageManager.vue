@@ -4,6 +4,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from "vue";
+import { useRoute } from "vue-router";
 import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
 import { setLocale } from "@/locales";
 import { useThemeStore } from "@/stores/theme";
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<ScenarioMessageManagerProps>(), {
 });
 
 const themeStore = useThemeStore();
+const route = useRoute();
 
 const messageHandlers = new Set<
   Parameters<ScenarioRegisterMessageHandler>[0]
@@ -69,6 +71,8 @@ const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
 
 const client = new PlatformMessageClient({
   type: props.platformType,
+  // 初始化时由宿主通过路由显式开启，避免字符串 false 或重复参数被误判为真。
+  log: route.query.log === "true",
   onContextChange: handleContextChange,
   collectHandlers,
   onMessage: (message) =>

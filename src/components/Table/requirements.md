@@ -1,5 +1,18 @@
 # Table 通用表格组件需求
 
+## Excel 导出
+
+- 列级 excel.formatter 可返回基础值或 `{ value, style? }`，允许按记录自定义单元格样式，日期仍须提前格式化。
+
+- `exportExcel` 默认为 false；true 使用通用导出，函数使用自定义导出。
+- 按钮位于字段管理左侧，使用 large 尺寸及 FileExcelOutlined 图标，保留“导出 Excel”文字；无标题和字段管理时也可独立显示。
+- 自定义函数接收三个位置参数：`currentColumns`、`currentTableData`、`query`，支持 Promise。
+- 列和数据来源复用 mergedTableProps；自定义回调的 currentColumns 先调用 filterExcelColumns 应用 excel 显隐配置，currentTableData 直接复用 dataSource。默认导出由转换器过滤，避免重复遍历。
+- currentTableData 是当前展示的数据（client 当前页，service 当前 dataSource），query 与 filter 事件一致。
+- 默认文件名使用 tableTitle，空标题回退“列表导出”，下载后缀为 .xlsx；工作表名同样优先使用标题，移除不允许的字符并限制为 31 字符，空名称回退“列表导出”。
+- 导出期间展示 loading 并阻止重复点击；失败提示错误并恢复按钮，不发起业务 API 请求。
+- 验收覆盖默认关闭、默认导出、自定义参数、显隐、分页和重复点击。
+
 ## 功能目标
 
 提供兼容 Ant Design Vue `a-table` 的平台级表格包装组件，统一查询状态、分页和可选字段管理能力。
@@ -28,6 +41,7 @@
 - 空数据且非加载状态使用 a-table 原生 `emptyText` 行展示空态，表头和空态保持在同一个表格内部；调用方可通过 `emptyText` Slot 自定义内容，原生 `locale` 不被改写，列头和分页继续展示且保持可交互。
 - 调用方传入的 `scroll.x` 和显式 `scroll.y` 保持优先，组件仅补充缺省的容器高度滚动。
 - `columns` 兼容 Ant Design Vue 原生列配置。
+- 列支持可选导出元数据 `excel: false | { title?, visible?, formatter? }`，分组 children 递归支持相同类型；仅供导出转换读取，不改变 Table 展示行为。导出显隐优先使用 excel.visible，再回退列 visible，缺省为 true。
 - 列可使用 `visible` 控制默认显隐，使用 `configurable` 控制字段管理器是否允许修改。
 - 过滤类型支持 `text`、`enum`、`number`、`date` 和 `dateRange`。
 - 枚举选项由调用方通过 `options` 提供，组件不负责异步加载。

@@ -6,6 +6,7 @@
 - 关联设计器必须复用 `src/components/ProjectTypeSelector/index.vue` 的多选模式，通过 `v-model` 维护设计器 ID 数组，不复制类型页签或卡片实现。
 - 新增和修改接口按 v0.8 契约使用 `designerIds` 提交完整的设计器 ID 数组，详情响应使用同名字段完整回显。
 - 关联设计器为必选；修改和查看详情未返回有效 `designerIds` 时保持未选中，不使用其他字段猜测。
+- 查看模式允许切换关联设计器的分类页签以浏览不同分类，但设计器卡片保持禁用，不允许新增或取消关联。
 - 新增、修改和查看使用统一二级页结构，路由保留主布局默认 `24px` 外部间距，白色容器铺满间距以内的可用区域并使用 `8px` 圆角；正文与 Footer 左侧均为 `24px`，主操作按钮与表单左边缘对齐。
 - 模型名称和描述使用全局标准单列 `secondary-form-field`（`400px`）；API 地址和 API 密钥使用标准双列 `secondary-form-field--double`（`816px`）；窄屏下均收缩为 `100%`。
 - 关联设计器区域宽度为 `816px`，SALT 自学习紧随设计器显示；Footer 按“确认/保存、取消”顺序左对齐。
@@ -29,5 +30,6 @@
 - 新增模型使用 `POST /models`，提交 `modelName`、`apiEndpoint`、`designerIds`、`modelDesc`、`apiKey`、`apiProtocol` 和 `selfIterationEnabled`；模型标签由后端主动调用算法服务同步，前端不提交旧 `labels` 和已删除的支持能力字段。
 - 详情、修改和删除使用 `/models/{modelId}`；修改允许提交名称、地址、设计器数组、密钥、描述和 SALT 开关，不创建新版本。
 - 模型标签候选使用 `GET /model-labels`，按 `designerId`、`modelId` 至少一个条件查询；版本列表使用 `GET /models/{modelId}/versions`。
+- 分页接口未返回旧 `labels` 字段时按空标签列表展示，不阻断模型列表加载；实际标签继续由模型标签接口独立提供。
 - 选择任一自迭代开启状态后，请求参数与界面选择一致，列表和分页总数使用接口响应更新。
 - 点击接入时间表头可在升序、降序和默认顺序之间切换，排序由接口作用于完整结果集，翻页及修改每页条数仍能正常加载。

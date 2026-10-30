@@ -38,14 +38,8 @@
         <div class="rpp-section-title font-bold m-b-10">
           {{ $t("scenarioRoad.attributes") }}
         </div>
-        <div v-if="schema.length" class="rpp-fields">
-          <ScenarioPropertyForm
-            :schema="schema"
-            :values="values"
-            :disabled="disabled"
-            :theme="theme"
-            @change="handleValuesChange"
-          />
+        <div v-if="hasProperties" class="rpp-fields">
+          <slot />
         </div>
         <div v-else class="rpp-empty">
           {{ $t("scenarioRoad.noAttributes") }}
@@ -80,19 +74,14 @@
 import { computed, ref, watch } from "vue";
 import { Button as AButton, Input as AInput } from "ant-design-vue";
 import { CloseCircleOutlined, CopyOutlined } from "@ant-design/icons-vue";
-import ScenarioPropertyForm from "../../templates/PropertyForm.vue";
-import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
 import type { RoadPropertyPanel } from "./types";
 
 const props = defineProps<{
   panel: RoadPropertyPanel;
-  schema: DynamicFormField[];
-  values: Record<string, unknown> | null;
+  hasProperties: boolean;
   disabled: boolean;
-  theme: DynamicFormTheme;
 }>();
 const emit = defineEmits<{
-  (event: "change", values: Record<string, unknown>): void;
   (event: "close"): void;
   (event: "track-id-change", value: string): void;
   (event: "copy-track-id"): void;
@@ -130,11 +119,6 @@ const metadata = computed(() => [
     value: props.panel.createdAt || "-",
   },
 ]);
-
-/** 字段补丁继续由宿主旧命令执行，面板不持有第二份业务属性。 */
-function handleValuesChange(values: Record<string, unknown>) {
-  if (!props.disabled) emit("change", values);
-}
 
 /** 失焦或回车时提交追踪 ID；空字符串保留原清空语义，不重复创建命令。 */
 function handleTrackChange() {

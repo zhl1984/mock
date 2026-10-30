@@ -43,11 +43,14 @@ vi.mock("@/utils", async () => {
 vi.mock("ant-design-vue", () => ({
   message: { error: shared.error, success: shared.success },
 }));
+// 本批受控属性入口不调用旧质检 API，隔离网络层及其路由初始化。
+vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("@/stores/theme", () => ({
   useThemeStore: () => ({ isDark: false }),
 }));
 // 模板仅提供事件出口，验证布局行为，不绑定公共模板内部 DOM。
 vi.mock("../../templates/LabelForm.vue", () => ({
+  __esModule: true,
   default: {
     inheritAttrs: false,
     setup(_props: unknown, { slots }: SetupContext) {
@@ -56,6 +59,7 @@ vi.mock("../../templates/LabelForm.vue", () => ({
   },
 }));
 vi.mock("../../templates/ObjectForm.vue", () => ({
+  __esModule: true,
   default: {
     inheritAttrs: false,
     setup(_props: unknown, { attrs }: SetupContext) {
@@ -67,6 +71,7 @@ vi.mock("../../templates/ObjectForm.vue", () => ({
   },
 }));
 vi.mock("../../templates/PropertyForm.vue", () => ({
+  __esModule: true,
   default: {
     inheritAttrs: false,
     setup(_props: unknown, { attrs }: SetupContext) {
@@ -175,6 +180,105 @@ afterEach(() => {
 });
 
 describe("road 面板会话与事件隔离", () => {
+  it("全局标签直接打开属性，浏览权限和过期消息隔离均生效", async () => {
+    shared.route.query.panel = "labels";
+    shared.route.query.mode = "readonly";
+    const registration = registrations();
+    const intent = vi.fn();
+    mountHarness({
+      render: () => h(Pc, { ...registration.props, onRoadIntent: intent }),
+    });
+    const value = {
+      ...snapshot(),
+      globalLabels: [{ id: 8, label: "天气", color: "#1677ff" }],
+      globalLabelId: 8,
+    };
+    registration.send(value);
+    await nextTick();
+    const root = app!._container as HTMLElement;
+    const group = Array.from(root.querySelectorAll("section")).find(
+      (element) => element.getAttribute("aria-label") === "全局标签",
+    );
+    expect(group).toBeDefined();
+    const toggle = group!.querySelector("button")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(group!.textContent).not.toContain("天气");
+    toggle.click();
+    await nextTick();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const buttons = group!.querySelectorAll("button");
+    // 全局标签仅有一层可点击条目，不出现显隐、删除或质检按钮。
+    expect(buttons).toHaveLength(2);
+    expect(buttons[1]!.textContent).toBe("天气");
+    expect(buttons[1]!.getAttribute("aria-pressed")).toBe("true");
+    buttons[1]!.click();
+    expect(intent).toHaveBeenCalledExactlyOnceWith({
+      context: value.context,
+      action: { type: "open-global-properties", labelId: 8 },
+    });
+    registration.send({ ...snapshot(2), globalLabels: [] });
+    await nextTick();
+    buttons[1]!.click();
+    expect(intent).toHaveBeenCalledTimes(1);
+  });
+
+  it("拒绝结构错误的全局标签快照及不存在的标签打开意图", () => {
+    const { panel, send, intent } = mountPanel();
+    send({ ...snapshot(), globalLabels: [{ id: 8, label: "天气" }] });
+    const invalid = {
+      ...snapshot(2),
+      globalLabels: [{ id: 8, label: "天气", color: 1 }],
+    };
+    send(invalid as unknown as RoadSnapshot);
+    expect(panel.state.value?.context.revision).toBe(1);
+    panel.dispatch(
+      { type: "open-global-properties", labelId: 99 },
+      snapshot().context,
+    );
+    expect(intent).not.toHaveBeenCalled();
+  });
+
+  it("保留宿主标签颜色并拒绝非字符串颜色的快照", () => {
+    const { panel, send } = mountPanel();
+    const initial = snapshot();
+    initial.labels = [{ ...initial.labels[0]!, color: "#f5222d" }];
+    send(initial);
+    expect(panel.state.value?.labels[0]?.color).toBe("#f5222d");
+    const invalid = snapshot(2);
+    Object.assign(invalid.labels[0]!, { color: 123 });
+    send(invalid);
+    expect(panel.state.value?.context.revision).toBe(1);
+    const empty = snapshot(3);
+    empty.labels = [{ ...empty.labels[0]!, color: null }];
+    send(empty);
+    expect(panel.state.value?.labels[0]?.color).toBeNull();
+  });
+
+  it("统一多标注配置决定子层级，关闭时不拆分历史关系", () => {
+    const { panel, send, intent } = mountPanel();
+    const initial = snapshot();
+    initial.objects[0]!.annotations.push("historical");
+    send(initial);
+    expect(panel.showAnnotationHierarchy.value).toBe(false);
+    send({
+      ...initial,
+      context: { ...initial.context, revision: 2 },
+      allowMultipleAnnotationsPerObject: true,
+    });
+    expect(panel.showAnnotationHierarchy.value).toBe(true);
+    send({
+      ...initial,
+      context: { ...initial.context, revision: 3 },
+      allowMultipleAnnotationsPerObject: false,
+    });
+    expect(panel.showAnnotationHierarchy.value).toBe(false);
+    expect(panel.state.value?.objects[0]?.annotations).toEqual([
+      "car-1-annotation",
+      "historical",
+    ]);
+    expect(intent).not.toHaveBeenCalled();
+  });
+
   it("右栏全局属性使用帧字段值，旧帧回调不串写且禁用时拒绝编辑", async () => {
     shared.route.query.panel = "labels";
     const registration = registrations();
@@ -192,6 +296,8 @@ describe("road 面板会话与事件隔离", () => {
       },
     ];
     registration.send(value);
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(shared.propertyAttrs.values).toEqual({ rain: 0 });
     const staleChange = shared.propertyAttrs.onChange as (
@@ -215,6 +321,8 @@ describe("road 面板会话与事件隔离", () => {
     };
     registration.send(next);
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     staleChange({ rain: 3 });
     const change = shared.propertyAttrs.onChange as typeof staleChange;
     change({ rain: 4 });
@@ -229,6 +337,8 @@ describe("road 面板会话与事件隔离", () => {
       const registration = registrations();
       mountHarness({ render: () => h(Pc, registration.props) });
       registration.send(snapshot());
+      await nextTick();
+      await vi.dynamicImportSettled();
       await nextTick();
       expect(Object.keys(shared.objectAttrs).length > 0).toBe(
         panel === "labels",
@@ -275,6 +385,8 @@ describe("road 面板会话与事件隔离", () => {
     expect(panel.state.value).toEqual(snapshot(3));
     shared.route.params.itemId = "item-2";
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     expect(panel.state.value).toBeNull();
     expect(ready).toHaveBeenCalledTimes(2);
     send(snapshot(10));
@@ -306,7 +418,7 @@ describe("road 面板会话与事件隔离", () => {
     expect(panel.state.value).toEqual(value);
   });
 
-  it("对象切换后旧属性回调无效，删除的双事件只发送一次意图", async () => {
+  it("对象切换后旧属性回调无效，删除只发送一次意图", async () => {
     const registration = registrations();
     const intent = vi.fn();
     mountHarness({
@@ -314,12 +426,16 @@ describe("road 面板会话与事件隔离", () => {
     });
     registration.send(snapshot());
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     const staleChange = shared.propertyAttrs.onChange as (
       values: Record<string, unknown>,
     ) => void;
     const next = snapshot(2);
     next.objectId = "car-2";
     registration.send(next);
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     staleChange({ note: "过期编辑" });
     expect(intent).not.toHaveBeenCalled();
@@ -334,13 +450,9 @@ describe("road 面板会话与事件隔离", () => {
       },
     });
     intent.mockClear();
-    const listChange = shared.objectAttrs["onList-change"] as (
-      items: RoadSnapshot["objects"],
-    ) => void;
     const remove = shared.objectAttrs.onDelete as (
       object: RoadSnapshot["objects"][number],
     ) => void;
-    listChange([next.objects[1]!]);
     remove(next.objects[0]!);
     expect(intent).toHaveBeenCalledExactlyOnceWith({
       context: next.context,
@@ -364,6 +476,8 @@ describe("road 面板会话与事件隔离", () => {
     };
     send(value);
     await nextTick();
+    await vi.dynamicImportSettled();
+    await nextTick();
     expect(intent).not.toHaveBeenCalled();
     panel.changeResultFilters({ sourceCategory: "ai" });
     expect(intent).toHaveBeenCalledTimes(1);
@@ -374,6 +488,8 @@ describe("road 面板会话与事件隔离", () => {
       resultFilterData: { ...value.resultFilterData, sourceFilters: [] },
     };
     send(confirmed);
+    await nextTick();
+    await vi.dynamicImportSettled();
     await nextTick();
     expect(panel.resultFilters.value?.sourceCategory).toBe("ai");
     expect(intent).toHaveBeenCalledTimes(1);

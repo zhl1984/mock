@@ -1,5 +1,6 @@
 import dayjs, { type Dayjs } from "dayjs";
-import { formatDecimal } from "@/utils/format";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { formatNumber } from "@/utils/format";
 import type {
   AnnotationPerformanceRaw,
   AnnotationPerformanceRow,
@@ -137,13 +138,23 @@ export const QUALITY_PERFORMANCE_ROWS: QualityPerformanceRaw[] = [
   },
 ];
 
-/** 按格式拼接单位。原始数值不在这里改写。 */
+/** Intl 支持的最大小数位，用来完整输出后端返回的小数而不做四舍五入。 */
+const MAX_FRACTION_DIGITS = 20;
+
+/**
+ * 按格式拼接单位。原始数值不在这里改写。
+ * 后端返回几位小数就展示几位，不再统一截成一位。
+ */
 export function formatPerformanceValue(
   value: number,
   format: PerformanceValueFormat,
   units: PerformanceDisplayUnits,
 ): string {
-  return `${formatDecimal(value, 1)}${units[format]}`;
+  const text = formatNumber(value, {
+    useGrouping: false,
+    maximumFractionDigits: MAX_FRACTION_DIGITS,
+  });
+  return `${text}${units[format]}`;
 }
 
 /** 给标注原始行补上展示文案，数量字段保持原值。 */
@@ -153,13 +164,21 @@ export function toAnnotationPerformanceRows(
 ): AnnotationPerformanceRow[] {
   return rows.map((row) => ({
     ...row,
-    durationHoursDisplay: formatPerformanceValue(row.durationHours, "hours", units),
+    durationHoursDisplay: formatPerformanceValue(
+      row.durationHours,
+      "hours",
+      units,
+    ),
     averageMinutesDisplay: formatPerformanceValue(
       row.averageMinutes,
       "minutes",
       units,
     ),
-    efficiencyDisplay: formatPerformanceValue(row.efficiency, "efficiency", units),
+    efficiencyDisplay: formatPerformanceValue(
+      row.efficiency,
+      "efficiency",
+      units,
+    ),
     repairDurationHoursDisplay: formatPerformanceValue(
       row.repairDurationHours,
       "hours",
@@ -180,11 +199,11 @@ export function toAnnotationPerformanceRows(
       "percent",
       units,
     ),
-    resultAccuracyDisplay: formatPerformanceValue(
-      row.resultAccuracy,
-      "percent",
-      units,
-    ),
+    // 接口未返回准确率时不显示 0%，避免把缺失误认为全部不准。
+    resultAccuracyDisplay:
+      row.resultAccuracy === null
+        ? DEFAULT_EMPTY_TEXT
+        : formatPerformanceValue(row.resultAccuracy, "percent", units),
   }));
 }
 
@@ -195,13 +214,21 @@ export function toQualityPerformanceRows(
 ): QualityPerformanceRow[] {
   return rows.map((row) => ({
     ...row,
-    durationHoursDisplay: formatPerformanceValue(row.durationHours, "hours", units),
+    durationHoursDisplay: formatPerformanceValue(
+      row.durationHours,
+      "hours",
+      units,
+    ),
     averageMinutesDisplay: formatPerformanceValue(
       row.averageMinutes,
       "minutes",
       units,
     ),
-    efficiencyDisplay: formatPerformanceValue(row.efficiency, "efficiency", units),
+    efficiencyDisplay: formatPerformanceValue(
+      row.efficiency,
+      "efficiency",
+      units,
+    ),
     reviewDurationHoursDisplay: formatPerformanceValue(
       row.reviewDurationHours,
       "hours",

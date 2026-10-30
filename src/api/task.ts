@@ -1,5 +1,6 @@
 import http, { getHttpResponseMessage } from "./http";
 import { ScenarioDesignerCode, type SCENARIO_TYPE } from "@/constants/scenario";
+import type { ProjectStatus } from "./project";
 import { i18n } from "@/locales";
 
 /** 统一响应包装；仅本模块使用的协议结构。 */
@@ -364,22 +365,179 @@ export async function getTaskListApi(
   };
 }
 
-/** 任务领取结果（前端业务模型）。 */
-export interface TaskClaimResult {
-  /** 领取的任务 ID。 */
+/** 任务管理列表行的项目业务模型（当前用户参与的项目）；字段与后端协议一致。 */
+export interface ParticipatingProjectItem {
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  /** 项目类型分类名称；与项目管理列表统一口径，缺失或为空时页面展示占位符。 */
+  projectTypeCategory: string | null;
+  projectStatus: ProjectStatus;
+  /** 项目样本总数；项目未统计时为 null。 */
+  dataCount: number | null;
+  projectDesc: string;
+  /** 项目截止日期（yyyy-MM-dd）；未配置时为 null。 */
+  deadline: string | null;
+}
+/** 任务管理项目列表查询参数；分页与搜索筛选排序均由服务端执行。 */
+export interface ParticipatingProjectQuery {
+  keyword?: string;
+  status?: ProjectStatus;
+  pageNo: number;
+  pageSize: number;
+  sortField?: "deadline";
+  ascSort?: boolean;
+}
+/** 任务管理项目列表分页结果；仅保留页面消费的字段，后端回显的 pageNo/pageSize 不外发。 */
+export interface ParticipatingProjectResult {
+  total: number;
+  list: ParticipatingProjectItem[];
+}
+
+/** 参与项目行的合法项目状态枚举，与项目管理列表共用同一套状态。 */
+const VALID_PROJECT_STATUSES: ProjectStatus[] = [
+  "PENDING",
+  "PROCESSING",
+  "RUNNING",
+  "COMPLETED",
+  "FAILED",
+];
+
+/** 校验参与项目行结构；后端可空字段允许 null，其余字段缺失视为协议错误。 */
+function isValidParticipatingProject(dto: ParticipatingProjectItem): boolean {
+  return (
+    !!dto &&
+    Number.isSafeInteger(dto.projectId) &&
+    typeof dto.projectCode === "string" &&
+    !!dto.projectCode &&
+    typeof dto.projectName === "string" &&
+    !!dto.projectName &&
+    // 分类名称后端稍后才会随行返回：联调期整体缺失（undefined）暂按可空容忍。
+    (dto.projectTypeCategory === undefined ||
+      dto.projectTypeCategory === null ||
+      typeof dto.projectTypeCategory === "string") &&
+    VALID_PROJECT_STATUSES.includes(dto.projectStatus) &&
+    (dto.dataCount === null || Number.isSafeInteger(dto.dataCount)) &&
+    typeof dto.projectDesc === "string" &&
+    (dto.deadline === null || typeof dto.deadline === "string")
+  );
+}
+
+/**
+ * 分页查询当前用户参与的项目列表（任务管理专用）。
+ * 用途：任务管理主页面项目列表，替代原先与项目管理共用的 /projects 列表。
+ * 参数：keyword/status/sortField/ascSort 为服务端搜索筛选排序，参数结构与项目管理列表一致；
+ * pageNo/pageSize 分页由后端执行。
+ * 返回：ParticipatingProjectResult，total 为服务端总数；dataCount/deadline 可能为 null，
+ * 展示兜底由页面负责。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function getParticipatingProjectsApi(
+  query: ParticipatingProjectQuery,
+): Promise<ParticipatingProjectResult> {
+  const response = await http.get<ApiResponse<ParticipatingProjectResult>>(
+    "/task/participating-projects",
+    {
+      params: {
+        pageNo: query.pageNo,
+        pageSize: query.pageSize,
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        // 排序参数成对传递：仅在指定排序字段时携带升/降序标记。
+        ...(query.sortField
+          ? { sortField: query.sortField, ascSort: query.ascSort === true }
+          : {}),
+      },
+      redirectOnNotFound: false,
+    },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.feedback.listFailed"),
+    );
+  }
+  const data = response.data.data;
+  // data 缺失、列表结构异常或行字段缺失均属于协议错误，统一按加载失败提示。
+  if (!data || !Array.isArray(data.list)) {
+    throw new Error(i18n.global.t("taskManagement.feedback.listFailed"));
+  }
+  if (data.list.some((item) => !isValidParticipatingProject(item))) {
+    throw new Error(i18n.global.t("taskManagement.feedback.listFailed"));
+  }
+  return {
+    // total 缺省按 0 处理，当前页数据仍可正常展示。
+    total: isInvalidCount(data.total) ? 0 : data.total,
+    // 分类名称后端稍后才返回：联调期缺失字段统一兜底为 null，页面按空值占位。
+    list: data.list.map((item) => ({
+      ...item,
+      projectTypeCategory: item.projectTypeCategory ?? null,
+    })),
+  };
+}
+
+/** 任务管理统计卡片数据（当前用户参与项目的状态统计，后端直接给出四个口径）。 */
+export interface ParticipatingProjectStatistics {
+  /** 项目总数（全部）。 */
+  totalCount: number;
+  /** 进行中项目数量。 */
+  runningCount: number;
+  /** 已完成项目数量。 */
+  completedCount: number;
+  /** 异常项目数量。 */
+  abnormalCount: number;
+}
+
+/**
+ * 查询当前用户参与项目的状态统计（任务管理专用）。
+ * 用途：任务管理主页面四张统计卡片，替代原先与项目管理共用的 /projects/statistics。
+ * 返回：ParticipatingProjectStatistics，四个口径与卡片一一对应。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function getParticipatingProjectStatisticsApi(): Promise<ParticipatingProjectStatistics> {
+  const response = await http.get<ApiResponse<ParticipatingProjectStatistics>>(
+    "/task/participating-projects/statistics",
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.feedback.statisticsFailed"),
+    );
+  }
+  const data = response.data.data;
+  // data 缺失或任一口径字段缺失属于协议错误，统一按统计加载失败提示。
+  if (
+    !data ||
+    !Number.isSafeInteger(data.totalCount) ||
+    !Number.isSafeInteger(data.runningCount) ||
+    !Number.isSafeInteger(data.completedCount) ||
+    !Number.isSafeInteger(data.abnormalCount)
+  ) {
+    throw new Error(i18n.global.t("taskManagement.feedback.statisticsFailed"));
+  }
+  return data;
+}
+
+/** 任务动作（领取/提交/审核）后的任务状态快照（前端业务模型）。 */
+export interface TaskActionState {
+  /** 任务 ID。 */
   taskId: number;
-  /** 领取后的作业类型。 */
+  /** 动作后的作业类型。 */
   taskType: TaskWorkType;
-  /** 领取后的任务状态（领取成功即为进行中）。 */
+  /** 动作后的任务状态（领取后为进行中，提交/审核通过后为已完成，审核驳回后由后端流转）。 */
   status: TaskWorkStatus;
-  /** 领取后的负责人用户 ID（当前用户）。 */
+  /** 负责人用户 ID（领取后为当前用户）。 */
   assigneeId: number | null;
   /** 关联的质检任务 ID；无关联时为 null。 */
   qualityTaskId: number | null;
 }
 
-/** /task/{taskId}/claim 响应的后端协议结构。 */
-interface TaskClaimResultDto {
+/** /task/{taskId} 下领取/提交/审核动作响应共用的后端协议结构。 */
+interface TaskActionStateDto {
   taskId: number;
   taskType: TaskTypeCode;
   status: TaskStatusCode;
@@ -387,15 +545,39 @@ interface TaskClaimResultDto {
   qualityTaskId: number | null;
 }
 
+/** 校验并转换任务动作结果；结果缺失或编码异常属于协议错误，不得按成功提示处理。 */
+function convertTaskActionState(
+  data: TaskActionStateDto | null,
+  failMessage: string,
+): TaskActionState {
+  if (
+    !data ||
+    !Number.isSafeInteger(data.taskId) ||
+    !(data.taskType in TASK_TYPE_BY_CODE) ||
+    !(data.status in TASK_STATUS_BY_CODE) ||
+    (data.assigneeId !== null && !Number.isSafeInteger(data.assigneeId)) ||
+    (data.qualityTaskId !== null && !Number.isSafeInteger(data.qualityTaskId))
+  ) {
+    throw new Error(failMessage);
+  }
+  return {
+    taskId: data.taskId,
+    taskType: TASK_TYPE_BY_CODE[data.taskType],
+    status: TASK_STATUS_BY_CODE[data.status],
+    assigneeId: data.assigneeId,
+    qualityTaskId: data.qualityTaskId,
+  };
+}
+
 /**
  * 领取任务：当前用户成为任务负责人，任务由待领取转为进行中。
  * 用途：任务管理入口任务列表「待领取」二次确认后的提交。
  * 参数：taskId 任务 ID（路径参数，整数）。
- * 返回：TaskClaimResult，领取后的任务类型、状态与负责人信息。
+ * 返回：TaskActionState，领取后的任务类型、状态与负责人信息。
  * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
  */
-export async function claimTaskApi(taskId: number): Promise<TaskClaimResult> {
-  const response = await http.post<ApiResponse<TaskClaimResultDto | null>>(
+export async function claimTaskApi(taskId: number): Promise<TaskActionState> {
+  const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
     `/task/${taskId}/claim`,
     {},
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
@@ -408,26 +590,272 @@ export async function claimTaskApi(taskId: number): Promise<TaskClaimResult> {
         i18n.global.t("taskManagement.projectTask.feedback.claimFailed"),
     );
   }
-  const data = response.data.data;
-  // 领取结果缺失或编码异常属于协议错误，不得按成功提示处理。
+  return convertTaskActionState(
+    response.data.data,
+    i18n.global.t("taskManagement.projectTask.feedback.claimFailed"),
+  );
+}
+
+/**
+ * 提交任务：负责人完成作业后提交，任务转为已完成（标注任务提交后生成关联质检任务）。
+ * 用途：任务详情页「提交」按钮。
+ * 参数：taskId 任务 ID（路径参数，整数）。
+ * 返回：TaskActionState，提交后的任务类型、状态与负责人信息。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function submitTaskApi(taskId: number): Promise<TaskActionState> {
+  const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
+    `/task/${taskId}/submit`,
+    {},
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.taskDetail.feedback.submitFailed"),
+    );
+  }
+  return convertTaskActionState(
+    response.data.data,
+    i18n.global.t("taskManagement.taskDetail.feedback.submitFailed"),
+  );
+}
+
+/**
+ * 审核驳回：审核任务执行驳回，任务状态由后端按审核结果流转。
+ * 用途：审核任务详情页「审核驳回」按钮。
+ * 参数：taskId 任务 ID（路径参数，整数）。
+ * 返回：TaskActionState，驳回后的任务类型、状态与负责人信息。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function rejectTaskApi(taskId: number): Promise<TaskActionState> {
+  const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
+    `/task/${taskId}/reject`,
+    {},
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.taskDetail.feedback.reviewRejectFailed"),
+    );
+  }
+  return convertTaskActionState(
+    response.data.data,
+    i18n.global.t("taskManagement.taskDetail.feedback.reviewRejectFailed"),
+  );
+}
+
+/**
+ * 审核通过：审核任务执行通过，任务转为已完成。
+ * 用途：审核任务详情页「审核通过」按钮。
+ * 参数：taskId 任务 ID（路径参数，整数）。
+ * 返回：TaskActionState，通过后的任务类型、状态与负责人信息。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function approveTaskApi(taskId: number): Promise<TaskActionState> {
+  const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
+    `/task/${taskId}/approve`,
+    {},
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.taskDetail.feedback.reviewApproveFailed"),
+    );
+  }
+  return convertTaskActionState(
+    response.data.data,
+    i18n.global.t("taskManagement.taskDetail.feedback.reviewApproveFailed"),
+  );
+}
+
+/**
+ * 重新指派：将任务负责人变更为指定用户。
+ * 用途：项目任务页「重新指派」弹窗提交。
+ * 参数：taskId 任务 ID（路径参数，整数）；assigneeId 目标用户 ID（请求体）。
+ * 返回：成功响应无业务数据（data 按接口约定为空，不读取）。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function assignTaskApi(
+  taskId: number,
+  assigneeId: number,
+): Promise<void> {
+  const response = await http.post<ApiResponse<unknown>>(
+    `/task/${taskId}/assign`,
+    { assigneeId },
+    // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+    { redirectOnNotFound: false },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("projectManagement.detail.feedback.reassignFailed"),
+    );
+  }
+}
+
+/** 审核结果业务枚举：passed 通过 / rejected 未通过。 */
+export type TaskReviewRecordResult = "passed" | "rejected";
+
+/** 审核记录行（审核记录页业务模型）。 */
+export interface TaskReviewRecord {
+  /** 记录序号（后端生成）。 */
+  recordNo: number;
+  /** 操作日志 ID（行唯一标识，当前页面未展示）。 */
+  operationLogId: number;
+  /** 数据集样本 ID。 */
+  itemId: number;
+  /** 样本名称。 */
+  itemName: string;
+  /** 提交人用户 ID。 */
+  submitterId: number;
+  /** 提交人姓名；后端未返回时为 null，页面用「-」占位。 */
+  submitterName: string | null;
+  /** 审核人用户 ID。 */
+  operatorId: number;
+  /** 审核人姓名；后端未返回时为 null，页面用「-」占位。 */
+  operatorName: string | null;
+  /** 审核时间（ISO 字符串，页面用 formatDateTime 展示）。 */
+  createdAt: string;
+  /** 问题数量。 */
+  issueCount: number;
+  /** 审核结果。 */
+  result: TaskReviewRecordResult;
+}
+
+/** 审核记录分页结果（前端业务模型；分页信息仅消费 total）。 */
+export interface TaskReviewRecordPage {
+  /** 当前筛选下记录总数。 */
+  total: number;
+  /** 当前页记录。 */
+  list: TaskReviewRecord[];
+}
+
+/** 审核记录查询参数。 */
+export interface TaskReviewRecordQuery {
+  pageNo: number;
+  pageSize: number;
+  /** 样本名称模糊查询；为空时不传。 */
+  sampleName?: string;
+}
+
+/** 审核结果编码（后端协议）。 */
+type TaskReviewRecordCode = "PASS" | "FAIL";
+
+/** /task/{taskId}/review-records 响应的后端协议结构。 */
+interface TaskReviewRecordDto {
+  recordNo: number;
+  operationLogId: number;
+  itemId: number;
+  itemName: string;
+  submitterId: number;
+  submitterName?: string | null;
+  operatorId: number;
+  operatorName?: string | null;
+  createdAt: string;
+  issueCount: number;
+  reviewResult: TaskReviewRecordCode;
+}
+
+/** /task/{taskId}/review-records 分页响应结构。 */
+interface TaskReviewRecordPageDto {
+  total: number;
+  list: TaskReviewRecordDto[];
+}
+
+const REVIEW_RESULT_BY_CODE: Record<
+  TaskReviewRecordCode,
+  TaskReviewRecordResult
+> = {
+  PASS: "passed",
+  FAIL: "rejected",
+};
+
+/** 单条审核记录校验与转换；字段缺失或审核结果编码异常属于协议错误，按加载失败处理。 */
+function convertTaskReviewRecord(dto: TaskReviewRecordDto): TaskReviewRecord {
   if (
-    !data ||
-    !Number.isSafeInteger(data.taskId) ||
-    !(data.taskType in TASK_TYPE_BY_CODE) ||
-    !(data.status in TASK_STATUS_BY_CODE) ||
-    (data.assigneeId !== null && !Number.isSafeInteger(data.assigneeId)) ||
-    (data.qualityTaskId !== null && !Number.isSafeInteger(data.qualityTaskId))
+    !dto ||
+    !Number.isSafeInteger(dto.recordNo) ||
+    !Number.isSafeInteger(dto.operationLogId) ||
+    !Number.isSafeInteger(dto.itemId) ||
+    typeof dto.itemName !== "string" ||
+    dto.itemName === "" ||
+    !Number.isSafeInteger(dto.submitterId) ||
+    !Number.isSafeInteger(dto.operatorId) ||
+    typeof dto.createdAt !== "string" ||
+    dto.createdAt === "" ||
+    !Number.isSafeInteger(dto.issueCount) ||
+    !(dto.reviewResult in REVIEW_RESULT_BY_CODE)
   ) {
     throw new Error(
-      i18n.global.t("taskManagement.projectTask.feedback.claimFailed"),
+      i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
     );
   }
   return {
-    taskId: data.taskId,
-    taskType: TASK_TYPE_BY_CODE[data.taskType],
-    status: TASK_STATUS_BY_CODE[data.status],
-    assigneeId: data.assigneeId,
-    qualityTaskId: data.qualityTaskId,
+    recordNo: dto.recordNo,
+    operationLogId: dto.operationLogId,
+    itemId: dto.itemId,
+    itemName: dto.itemName,
+    submitterId: dto.submitterId,
+    // 姓名为可选字段：缺失或空串统一归一为 null，展示层用「-」占位。
+    submitterName: dto.submitterName || null,
+    operatorId: dto.operatorId,
+    operatorName: dto.operatorName || null,
+    createdAt: dto.createdAt,
+    issueCount: dto.issueCount,
+    result: REVIEW_RESULT_BY_CODE[dto.reviewResult],
+  };
+}
+
+/**
+ * 审核记录：按任务分页查询样本审核记录。
+ * 用途：审核记录页列表。
+ * 参数：taskId 任务 ID（路径参数）；query 含分页参数与样本名称模糊查询 sampleName。
+ * 返回：TaskReviewRecordPage，当前页记录与总数。
+ * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
+ */
+export async function getTaskReviewRecordsApi(
+  taskId: string,
+  query: TaskReviewRecordQuery,
+): Promise<TaskReviewRecordPage> {
+  const response = await http.get<ApiResponse<TaskReviewRecordPageDto | null>>(
+    `/task/${taskId}/review-records`,
+    {
+      params: {
+        pageNo: query.pageNo,
+        pageSize: query.pageSize,
+        ...(query.sampleName ? { sampleName: query.sampleName } : {}),
+      },
+      // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
+      redirectOnNotFound: false,
+    },
+  );
+  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      getHttpResponseMessage(response) ||
+        i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
+    );
+  }
+  const data = response.data.data;
+  // 分页结构缺失或 list 非数组属于协议错误，不得按空数据静默处理。
+  if (!data || !Number.isSafeInteger(data.total) || !Array.isArray(data.list)) {
+    throw new Error(
+      i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
+    );
+  }
+  return {
+    total: data.total,
+    list: data.list.map(convertTaskReviewRecord),
   };
 }
 

@@ -266,12 +266,13 @@ onBeforeUnmount(() => {
     <footer v-if="!readOnly" class="md-footer secondary-form-footer flex gap-8">
       <a-button
         type="primary"
+        size="large"
         :loading="submitting"
         :disabled="!ready || loading"
         @click="handleSave"
         >{{ t("common.save") }}</a-button
       >
-      <a-button :disabled="submitting" @click="handleBack">{{
+      <a-button size="large" :disabled="submitting" @click="handleBack">{{
         t("common.cancel")
       }}</a-button>
     </footer>

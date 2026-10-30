@@ -468,7 +468,7 @@ watch(datasetId, () => {
 }
 
 .dd-sample-cell:hover,
-.dd-sample-cell:focus-within {
+.dd-sample-cell:has(.dsc:focus-visible) {
   background: var(--dm-primary);
 }
 

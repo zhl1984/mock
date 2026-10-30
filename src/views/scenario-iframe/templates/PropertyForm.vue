@@ -43,15 +43,15 @@
             (value: number | string | null) => handleChange(attribute, value)
           "
         />
-        <a-switch
+        <a-radio-group
           v-else-if="attribute.config.valueType === 'BOOLEAN'"
-          :checked="Boolean(getValue(attribute))"
+          :value="getValue(attribute)"
           :disabled="disabled || attribute.config.readOnly"
-          @change="
-            (checked: boolean | string | number) =>
-              handleChange(attribute, checked)
-          "
-        />
+          @update:value="(value: boolean) => handleChange(attribute, value)"
+        >
+          <a-radio :value="true">{{ $t("scenarioPropertyForm.yes") }}</a-radio>
+          <a-radio :value="false">{{ $t("scenarioPropertyForm.no") }}</a-radio>
+        </a-radio-group>
         <a-select
           v-else-if="attribute.config.valueType === 'ENUM'"
           class="scenario-property-form__control"
@@ -72,6 +72,7 @@
         <a-textarea
           v-else
           :value="toText(getValue(attribute))"
+          :readonly="attribute.config.valueType === 'JSON'"
           :disabled="disabled || attribute.config.readOnly"
           :auto-size="{ minRows: 2, maxRows: 6 }"
           @update:value="(value: string) => handleChange(attribute, value)"
@@ -185,7 +186,13 @@ function toText(value: unknown): string {
 
 /** 校验字段并立即将单字段变化同步给 label-panel。 */
 function handleChange(attribute: PropertyFormAttribute, value: unknown) {
-  if (props.disabled || attribute.config.readOnly) return;
+  // JSON 仅用于查看，不能把格式化文本作为业务属性回写。
+  if (
+    props.disabled ||
+    attribute.config.readOnly ||
+    attribute.config.valueType === "JSON"
+  )
+    return;
   const key = String(attribute.attributeId);
   formValues[key] = value;
   errors[attribute.attributeId] = validate(attribute, value);

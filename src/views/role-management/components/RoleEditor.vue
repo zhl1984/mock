@@ -324,7 +324,7 @@ onMounted(() => void loadEditor());
 
     <footer class="re-footer secondary-form-footer">
       <a-button
-        size="middle"
+        size="large"
         :disabled="!permissionsReady"
         :loading="submitting"
         type="primary"
@@ -332,7 +332,7 @@ onMounted(() => void loadEditor());
       >
         {{ t(submitKey) }}
       </a-button>
-      <a-button size="middle" :disabled="submitting" @click="handleCancel">
+      <a-button size="large" :disabled="submitting" @click="handleCancel">
         {{ t("roleManagement.editor.actions.cancel") }}
       </a-button>
     </footer>

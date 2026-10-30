@@ -38,8 +38,9 @@ export interface ScenarioIframeTask {
   id: number;
   /** 文档未穷举任务类型编码，保留后端原始值。 */
   taskType: string;
+  productionTaskType: string;
   projectCode: string;
-  designerCode: string;
+  designerId: number;
   annotatorId: number;
   taskName?: string;
   annotatorName?: string;
@@ -114,7 +115,7 @@ export interface ScenarioIframeResourcesResult {
 export interface ScenarioIframeResourcesQuery {
   frameIds: number[];
 }
-/** 不传 frameIds 时查询样本全部标注结果。 */
+/** PC 必须传 frameIds；可选签名暂供既有 2D/医疗调用，省略语义待后端确认。 */
 export interface ScenarioIframeAnnotationsQuery {
   frameIds?: number[];
 }
@@ -140,10 +141,17 @@ export interface ScenarioIframeAnnotationObject {
   createdAt: string;
   updatedAt: string;
 }
+export interface ScenarioIframeGlobalLabelAttribute {
+  /** 已保存结果的主键；首次保存时可省略。 */
+  id?: number | null;
+  name: string;
+  labelId: number;
+  labelAttributes: ScenarioIframeJson;
+}
 export interface ScenarioIframeAnnotationsResult {
   itemId: number;
   annotationResultId: number;
-  globalLabelAttributes: ScenarioIframeJson;
+  globalLabelAttributes: ScenarioIframeGlobalLabelAttribute[] | null;
   list: { frameId: number; objects: ScenarioIframeAnnotationObject[] }[];
 }
 /** 新增必须提供请求内唯一 frontId，更新必须提供已有人工对象 id。 */
@@ -182,6 +190,8 @@ export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
 export interface ScenarioIframeSaveAnnotationsInput {
   /** 仅覆盖提交的帧；objects 为空会清空该帧人工结果，模型原对象不变。 */
   frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
+  /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
+  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
 }
 export type ScenarioIframeIssueLevel = "MUST_FIX" | "SUGGESTION";
 export interface ScenarioIframeQualityIssue {
@@ -192,14 +202,24 @@ export interface ScenarioIframeQualityIssue {
   annotationObjectName: string | null;
   description: string;
 }
+/**
+ * 质检问题历史记录。
+ * 接口按问题逐条返回扁平列表，不按审核批次嵌套 samples/issues。
+ */
 export interface ScenarioIframeQualityRecord {
   id: number;
-  result: "PASS" | "FAIL";
+  qualityTaskId: number;
+  itemId: number;
+  itemName: string;
+  /** 对象轨道标识；样本级问题为空。 */
+  trackId: string | null;
+  annotationObjectId: number | null;
+  annotationObjectName: string | null;
+  issueLevel: ScenarioIframeIssueLevel;
+  description: string;
   createdAt: string;
-  /** 对应标注任务的标注员，并非此次质检操作人。 */
-  submitterName: string | null;
-  inspectorName: string | null;
-  samples: (ScenarioIframeSample & { issues: ScenarioIframeQualityIssue[] })[];
+  /** 问题创建人（审核人）姓名，用于按审核人分组展示。 */
+  createdByName: string | null;
 }
 export interface ScenarioIframeQualityIssueInput {
   itemId?: number;
@@ -216,7 +236,7 @@ export type ScenarioIframeQualityReviewInput =
   | {
       reviewResult: "REJECTED";
       reason: string;
-      feedbackType: "REQUIRED_CHANGE" | "SUGGESTED_CHANGE";
+      feedbackType: "MUST_FIX" | "SUGGESTION";
     };
 /** 复用仓库已有 OHIF 接口契约，不将 studyId 猜测为新字段。 */
 export interface ScenarioIframeOhifStudy {
@@ -299,14 +319,24 @@ export async function getScenarioIframeLabelConfigApi(
   return data;
 }
 
-/** 按 itemId 查询分页帧列表；文档未定义分页请求字段，暂不发送额外参数。 */
+/** 按 itemId 查询分页帧列表；不传 query 时保留旧调用的服务端默认分页。 */
 export async function getScenarioIframeFramesApi(
   itemId: ScenarioIframeId,
+  query?: ScenarioIframePageQuery,
 ): Promise<ScenarioIframePage<ScenarioIframeFrame>> {
+  const params =
+    query?.pageNo !== undefined || query?.pageSize !== undefined
+      ? {
+          ...(query?.pageNo !== undefined ? { pageNo: query.pageNo } : {}),
+          ...(query?.pageSize !== undefined
+            ? { pageSize: query.pageSize }
+            : {}),
+        }
+      : undefined;
   const data = requiredData(
     await http.get<
       ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
-    >(`/annotation-items/${itemId}/frames`),
+    >(`/annotation-items/${itemId}/frames`, params ? { params } : undefined),
   );
   requireArray(data.list);
   return data;
@@ -327,7 +357,7 @@ export async function queryScenarioIframeResourcesApi(
   return data;
 }
 
-/** 查询 taskId、itemId 下指定帧的人工和模型结果；省略 frameIds 查询全部。 */
+/** 查询 taskId、itemId 下指定帧的人工和模型结果；调用方按文档提供 frameIds。 */
 export async function queryScenarioIframeAnnotationsApi(
   taskId: ScenarioIframeId,
   itemId: ScenarioIframeId,
@@ -357,7 +387,7 @@ export async function saveScenarioIframeAnnotationsApi(
   );
 }
 
-/** 分页查询质检任务提交历史；默认页码 1、每页 10 由后端处理，total 为提交数。 */
+/** 分页查询质检任务的问题历史；按问题逐条返回扁平记录，total 为问题数。 */
 export async function getScenarioIframeQualityRecordsApi(
   qualityTaskId: ScenarioIframeId,
   query: ScenarioIframePageQuery = {},

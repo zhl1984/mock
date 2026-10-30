@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type { EChartsOption } from "echarts";
 import DmCharts from "@/components/Charts/index.vue";
 import DmAppTable from "@/components/Table/index.vue";
@@ -37,9 +37,8 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-// 统计加载与失败状态；列表加载独立进行，互不阻断。
+// 统计加载状态；列表加载独立进行，互不阻断。
 const statisticsLoading = ref(false);
-const statisticsFailed = ref(false);
 const fetchedStatistics = shallowRef<TaskStatistics>();
 let statisticsRequestSeq = 0;
 
@@ -54,24 +53,21 @@ async function loadStatistics(): Promise<void> {
   if (!props.projectCode) return;
   const requestSeq = ++statisticsRequestSeq;
   statisticsLoading.value = true;
-  statisticsFailed.value = false;
   try {
     const result = await getTaskStatisticsApi(props.projectCode);
     if (requestSeq === statisticsRequestSeq) fetchedStatistics.value = result;
-  } catch {
-    // 失败时清空旧数据进入失败态，由展示区提供重试入口。
+  } catch (error) {
+    // 失败仅弹出错误提示，保留上次成功数据（首次展示 0 值兜底），不用占位组件填充统计区。
     if (requestSeq === statisticsRequestSeq) {
-      fetchedStatistics.value = undefined;
-      statisticsFailed.value = true;
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("taskManagement.projectTask.feedback.statisticsFailed"),
+      );
     }
   } finally {
     if (requestSeq === statisticsRequestSeq) statisticsLoading.value = false;
   }
-}
-
-/** 统计加载失败后的重试入口。 */
-function handleStatisticsRetry(): void {
-  void loadStatistics();
 }
 
 // 任务列表（真实接口 /task）的服务端分页、搜索与筛选状态。
@@ -123,22 +119,10 @@ async function loadTaskList(): Promise<void> {
 // 任务状态环形图的固定顺序与配色；标签、筛选与图例共用同一组状态定义。
 const statusOrder: TaskWorkStatus[] = ["pending", "inProgress", "completed"];
 const statusColors: Record<TaskWorkStatus, string> = {
-  pending: "#f5a623",
+  pending: "#d9d9d9",
   inProgress: "#1677ff",
   completed: "#52c41a",
 };
-const statusTagClasses: Record<TaskWorkStatus, string> = {
-  pending: "dm-tag-4",
-  inProgress: "dm-tag-2",
-  completed: "dm-tag-3",
-};
-
-/** 返回任务状态对应标签类名；插槽记录类型宽泛，先收窄再索引避免隐式 any。 */
-function getStatusTagClass(status: unknown): string {
-  return typeof status === "string" && status in statusTagClasses
-    ? statusTagClasses[status as TaskWorkStatus]
-    : "";
-}
 
 /** 环形图中心任务总数：三种状态数量求和。 */
 const taskTotal = computed(
@@ -214,6 +198,14 @@ function toRatioPercent(part: number, total: number): number {
   return Math.round((part / total) * 1000) / 10;
 }
 
+/** 图例中各状态占任务总数的百分比（保留 1 位小数；总数为 0 时 0%）。 */
+function getStatusPercent(status: TaskWorkStatus): string {
+  return `${toRatioPercent(
+    statistics.value?.sampleStatistics[`${status}Count`] ?? 0,
+    taskTotal.value,
+  )}%`;
+}
+
 /** 整体生产进度（已完成/数据总量）的进度条百分数。 */
 const progressPercent = computed(() =>
   toRatioPercent(
@@ -231,18 +223,61 @@ const unfinishedRatioPercent = computed(() =>
   ),
 );
 
-/** 日产量采用平滑折线和浅色面积，坐标轴范围随统计数据自适应。 */
+/** 日生产量采用平滑折线和浅色面积，坐标轴范围随统计数据自适应。 */
 const productionChartOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: "axis" },
+  tooltip: {
+    trigger: "axis",
+    // 浅色悬浮卡片（设计稿样式）：白色圆角卡片、深色文字；全局默认为深色，这里按卡片覆盖。
+    backgroundColor: "#fff",
+    borderWidth: 0,
+    padding: [10, 14],
+    textStyle: { color: "rgba(0, 0, 0, 0.88)", fontSize: 12 },
+    extraCssText: "box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);",
+    formatter: (params) => {
+      const items = Array.isArray(params) ? params : [params];
+      const title = String(items[0]?.name ?? "");
+      // 行内结构：色点 + 系列名（灰）+ 数值（加粗右对齐），与设计稿一致。
+      const rows = items
+        .map((item) => {
+          const value = Array.isArray(item.value) ? item.value[1] : item.value;
+          const display =
+            typeof value === "number" ? formatThousands(value, 0) : "-";
+          return [
+            '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;min-width:150px;">',
+            item.marker ?? "",
+            `<span style="color:rgba(0,0,0,0.45)">${item.seriesName ?? ""}</span>`,
+            `<span style="margin-left:auto;font-weight:600">${display}</span>`,
+            "</div>",
+          ].join("");
+        })
+        .join("");
+      return title ? `${title}${rows}` : "";
+    },
+  },
   grid: { left: 8, right: 12, top: 16, bottom: 4, containLabel: true },
   xAxis: {
     type: "category",
     boundaryGap: false,
     data: statistics.value?.dailyProduction.map((point) => point.date) ?? [],
+    axisLabel: {
+      // 日期全部左对齐，从刻度向右展开。
+      // 末个日期贴在右边缘，左对齐后必然超出画布，轴上不再显示；悬浮仍能看到该日。
+      align: "left",
+      alignMinLabel: "left",
+      showMaxLabel: false,
+    },
   },
-  yAxis: { type: "value", min: 0, splitNumber: 4 },
+  // 横向网格线使用虚线，与设计稿一致。
+  yAxis: {
+    type: "value",
+    min: 0,
+    splitNumber: 4,
+    splitLine: { lineStyle: { type: "dashed" } },
+  },
   series: [
     {
+      // 系列名称用于坐标轴悬浮提示；卡片内 HTML 图例共用同一文案。
+      name: t("taskManagement.projectTask.statistics.daily"),
       type: "line",
       smooth: true,
       symbol: "circle",
@@ -280,13 +315,14 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "name",
     key: "name",
     className: "font-bold",
-    width: 280,
+    width: 220,
   },
   {
     title: t("taskManagement.projectTask.table.type"),
     dataIndex: "type",
     key: "type",
     width: 140,
+    align: "center",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -298,6 +334,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 140,
+    align: "center",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -309,7 +346,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
-    align: "right",
+    align: "center",
     customRender: ({ record }) => formatThousands(record.sampleCount, 0),
   },
   {
@@ -318,7 +355,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "processedCount",
     key: "processedCount",
     width: 140,
-    align: "right",
+    align: "center",
     customRender: ({ record }) => formatThousands(record.processedCount, 0),
   },
   {
@@ -379,8 +416,9 @@ function handleFilter(query: DmTableQuery): void {
   if (filterChanged || pageChanged) void loadTaskList();
 }
 
-/** 供使用方在行操作成功后刷新任务列表（如重新指派完成）。 */
+/** 供使用方在行操作成功后刷新统计数据与任务列表（如领取、重新指派完成）。 */
 function refresh(): void {
+  void loadStatistics();
   void loadTaskList();
 }
 defineExpose({ refresh });
@@ -413,22 +451,10 @@ onMounted(() => {
       :description="t('taskManagement.projectTask.emptyProject')"
     />
     <template v-else>
-      <!-- 统计区：加载与失败态仅覆盖统计面板；失败提供重试。 -->
+      <!-- 统计区：加载中仅覆盖统计面板；失败时弹出错误提示并保留现有数据。 -->
       <div v-if="statisticsLoading" class="ptv-state">
         <a-spin />
       </div>
-      <a-result
-        v-else-if="statisticsFailed"
-        class="ptv-state"
-        status="warning"
-        :title="t('taskManagement.projectTask.feedback.statisticsFailed')"
-      >
-        <template #extra>
-          <a-button @click="handleStatisticsRetry">{{
-            t("projectManagement.modal.retry")
-          }}</a-button>
-        </template>
-      </a-result>
       <section v-else class="ptv-overview">
         <article class="ptv-panel">
           <h2 class="font-md">
@@ -449,6 +475,7 @@ onMounted(() => {
                 <strong>{{
                   statistics?.sampleStatistics[`${status}Count`] ?? 0
                 }}</strong>
+                <span>{{ getStatusPercent(status) }}</span>
               </div>
             </div>
           </div>
@@ -459,16 +486,17 @@ onMounted(() => {
             {{ t("taskManagement.projectTask.statistics.data") }}
           </h2>
           <div class="ptv-data-total">
-            <strong class="font-xxl">{{
+            <strong class="font-xxxl">{{
               formatThousands(statistics?.dataStatistics.totalCount ?? 0, 0)
             }}</strong>
-            <span>{{ t("taskManagement.projectTask.statistics.items") }}</span>
           </div>
           <!-- 五项数据指标按设计稿一行五列排布。 -->
           <div class="ptv-data-metrics">
             <div v-for="metric in dataMetrics" :key="metric.key">
               <span>{{ metric.label }}</span>
-              <strong>{{ formatThousands(metric.value, 0) }}</strong>
+              <strong class="font-xxl">{{
+                formatThousands(metric.value, 0)
+              }}</strong>
             </div>
           </div>
           <!-- 整体生产进度：标题行右侧展示已完成/总量。 -->
@@ -492,6 +520,19 @@ onMounted(() => {
           <h2 class="font-md">
             {{ t("taskManagement.projectTask.statistics.daily") }}
           </h2>
+          <!-- 图例用 HTML 实现以便在图例后追加悬浮帮助图标；色块与折线配色一致。 -->
+          <div class="ptv-production-legend font-xs">
+            <i />
+            <span>{{ t("taskManagement.projectTask.statistics.daily") }}</span>
+            <!-- 设计稿为浅色气泡：白底深色文字，仅此帮助图标局部覆盖全局深色 Tooltip 样式。 -->
+            <a-tooltip
+              :title="t('taskManagement.projectTask.statistics.dailyTip')"
+              color="#fff"
+              :overlay-inner-style="{ color: 'rgba(0, 0, 0, 0.88)' }"
+            >
+              <InfoCircleOutlined class="ptv-legend-help" />
+            </a-tooltip>
+          </div>
           <DmCharts
             class="ptv-production-chart"
             :option="productionChartOption"
@@ -533,9 +574,7 @@ onMounted(() => {
               {{ t(`taskManagement.projectTask.type.${record.type}`) }}
             </template>
             <template v-else-if="column.key === 'status'">
-              <a-tag :class="getStatusTagClass(record.status)">
-                {{ t(`taskManagement.projectTask.status.${record.status}`) }}
-              </a-tag>
+              {{ t(`taskManagement.projectTask.status.${record.status}`) }}
             </template>
             <template v-else-if="column.key === 'actions'">
               <div class="table-actions">
@@ -564,9 +603,9 @@ onMounted(() => {
 .ptv-overview {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(300px, 1fr) minmax(
-      360px,
-      1.2fr
+  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.25fr) minmax(
+      320px,
+      1fr
     );
   gap: 16px;
 }
@@ -594,15 +633,15 @@ onMounted(() => {
 
 .ptv-status-body {
   display: flex;
-  height: 190px;
+  height: 220px;
   align-items: center;
   justify-content: space-around;
 }
 
 .ptv-status-chart {
-  width: 150px;
-  height: 150px;
-  flex: 0 0 150px;
+  width: 170px;
+  height: 170px;
+  flex: 0 0 170px;
 }
 
 .ptv-status-legend {
@@ -611,7 +650,7 @@ onMounted(() => {
 
 .ptv-legend-row {
   display: grid;
-  grid-template-columns: 8px minmax(56px, 1fr) 24px;
+  grid-template-columns: 8px minmax(56px, 1fr) 24px 44px;
   align-items: center;
   gap: 8px;
   margin: 14px 0;
@@ -633,7 +672,7 @@ onMounted(() => {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin: 14px 0 12px;
+  margin: 8px 0 18px;
   color: var(--dm-text-2);
 }
 
@@ -654,6 +693,7 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  margin-bottom: 10px;
 }
 
 .ptv-data-metrics strong {
@@ -678,6 +718,28 @@ onMounted(() => {
   color: var(--dm-text-2);
 }
 
+/* 日生产量图例：HTML 实现并右对齐，末尾为带悬浮说明的帮助图标。 */
+.ptv-production-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--dm-text-2);
+}
+
+.ptv-production-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #1677ff;
+}
+
+.ptv-legend-help {
+  color: var(--dm-text-2);
+  cursor: help;
+}
+
 .ptv-production-chart {
   height: 200px;
   margin-top: 8px;
@@ -692,7 +754,7 @@ onMounted(() => {
 }
 
 .ptv-search {
-  width: min(360px, 100%);
+  width: min(240px, 100%);
 }
 
 .ptv-empty {

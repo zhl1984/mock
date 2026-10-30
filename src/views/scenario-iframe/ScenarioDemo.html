@@ -400,6 +400,13 @@
                   <option value="templates">templates</option>
                 </select>
               </label>
+              <label
+                >对象支持多标注
+                <select id="object-annotation-policy">
+                  <option value="true">支持，追加到选中对象</option>
+                  <option value="false">不支持，新建对象</option>
+                </select>
+              </label>
             </div>
             <output
               id="label-url"
@@ -518,6 +525,8 @@
      { propertyForm: "demo" | "templates" }，在当前窗口内切换表单。
    LABEL_FORM_SWITCH / OBJECT_FORM_SWITCH：scenario → label
      { form: "demo" | "templates" }，标签与对象组件分别切换，业务状态保留。
+   OBJECT_ANNOTATION_POLICY_CHANGE：scenario → label
+     { allowMultipleAnnotationsPerObject: boolean }，仅影响后续新增，不迁移已有对象。
    ANNOTATION_VISIBILITY：label → scenario
      { annotationIds, visible }，宿主更新关联标注显隐并回传 update。
    OPEN_QUALITY_VIEW：qc-history → scenario
@@ -584,6 +593,7 @@
          再将下面 import 改为 const { ScenarioMessageClient } = window.ScenarioSDK。
       /sdk 是部署映射示例，对应 dist/sdk；yarn dev 不自动提供该路径。
       使用 HTTP(S) 打开，不能双击 HTML；平台 iframe 需与场景同源以沿用统一鉴权。
+      通信日志：Vite 开发模式开启，生产构建关闭；宿主将开关通过 iframe URL 的 log 参数传入平台。
     -->
     <!-- <script src="/dist/sdk/scenario-client.js"></script> -->
     <script type="module">
@@ -629,6 +639,8 @@
         createFormDebugAnnotation(),
       ];
       let activeId = null;
+      // 宿主按开发模式决定日志开关，并通过 iframe query 传给平台。
+      const enableMessageLog = import.meta.env.DEV;
       let baseUrl = null;
       const frames = new Map();
       /**
@@ -1026,6 +1038,10 @@
               "objectForm",
               document.getElementById("object-form").value,
             );
+            url.searchParams.set(
+              "allowMultipleAnnotationsPerObject",
+              document.getElementById("object-annotation-policy").value,
+            );
           }
           frame = client.createIframe(url.href, {
             type,
@@ -1058,7 +1074,7 @@
         document.getElementById("property-url").textContent = url.href;
       }
 
-      /** 只切换展示组件，始终复用已登记的标签 iframe 和业务状态。 */
+      /** 同步展示与新增策略选择，复用 iframe，已有对象关系保持不变。 */
       function handleLabelFormsChange() {
         const frame = frames.get("label");
         if (!frame) return;
@@ -1071,6 +1087,15 @@
           client.post(type, { form }, { target: "label" });
           url.searchParams.set(param, form);
         }
+        const policy = document.getElementById(
+          "object-annotation-policy",
+        ).value;
+        client.post(
+          "OBJECT_ANNOTATION_POLICY_CHANGE",
+          { allowMultipleAnnotationsPerObject: policy === "true" },
+          { target: "label" },
+        );
+        url.searchParams.set("allowMultipleAnnotationsPerObject", policy);
         document.getElementById("label-url").textContent = url.href;
       }
 
@@ -1195,10 +1220,8 @@
         onMessage: handlePlatformMessage,
         // 默认 light / zh-CN；创建 iframe 时补齐 URL，后续 setContext 广播变更。
         context: { theme: "light", locale: "zh-CN" },
-        // Demo 默认关闭 SDK 通信日志；需要调试 postMessage 时改为 true。
-        // 构建项目建议 log: process.env.NODE_ENV === "development"；
-        // Vite 可用 import.meta.env.DEV；普通浏览器没有 process 全局，不直接复制执行。
-        log: true,
+        // 开发模式同时开启宿主和平台通信日志。
+        log: enableMessageLog,
       });
 
       // ==================== 2. Demo 辅助功能（非场景接入协议） ====================
@@ -1319,6 +1342,8 @@
         );
         url.searchParams.set("layoutId", "label-panel");
         url.searchParams.set("mode", document.getElementById("mode").value);
+        // 标签、属性、质检及历史面板共用此构造方法，统一透传初始化日志开关。
+        url.searchParams.set("log", String(enableMessageLog));
         return url;
       }
 
@@ -1436,7 +1461,11 @@
         .getElementById("property-form")
         .addEventListener("change", handlePropertyFormChange);
       // 选择器只在宿主存活期间监听，卸载时使用同一函数解除。
-      for (const id of ["label-form", "object-form"]) {
+      for (const id of [
+        "label-form",
+        "object-form",
+        "object-annotation-policy",
+      ]) {
         document
           .getElementById(id)
           .addEventListener("change", handleLabelFormsChange);
@@ -1451,7 +1480,11 @@
         document
           .getElementById("quality-form")
           .removeEventListener("change", handleQualityFormChange);
-        for (const id of ["label-form", "object-form"]) {
+        for (const id of [
+          "label-form",
+          "object-form",
+          "object-annotation-policy",
+        ]) {
           document
             .getElementById(id)
             .removeEventListener("change", handleLabelFormsChange);
@@ -1487,6 +1520,8 @@ const { ScenarioMessageClient } = window.ScenarioSDK;
 // /sdk 为部署映射，构建产物位于 dist/sdk，不能直接双击 HTML。
 
 // 全部构造选项：renderer、selection、handlePlatformBusinessMessage 由场景实现。
+// Vite 项目建议开发时开启；其他构建工具使用对应的开发环境判断。
+const enableMessageLog = import.meta.env.DEV;
 const scenarioMessageClient = new ScenarioMessageClient({
   // 默认从当前 URL 的 ?taskId=...&itemId=...&mode=... 初始化 client.params。
   // 路径参数或业务状态可显式覆盖：params: { taskId, itemId, mode: "quality" },
@@ -1537,8 +1572,8 @@ const scenarioMessageClient = new ScenarioMessageClient({
       handlePlatformBusinessMessage(message.payload);
     }
   },
-  // 默认 true；构建工具替换此表达式，普通浏览器脚本请改成 true / false
-  log: process.env.NODE_ENV === "development",
+  // 与 iframe URL 的 log 参数使用同一个开发环境开关。
+  log: enableMessageLog,
 });
 
 // 构造即监听，无需 init()；创建 iframe 前完成 context 初始化。
@@ -1755,12 +1790,15 @@ scenarioMessageClient.syncAnnotations({
             code: `// url 可带 theme、locale；缺失参数由 createIframe 使用当前 context 补齐
 // type 决定平台 iframe 的业务身份和状态缓存键
 // url、container 由场景提供；container 是放置 iframe 的 DOM 容器
-const iframe = scenarioMessageClient.createIframe(url, {
+// 宿主 SDK 的 log 不会自动设置平台日志，创建 iframe 时需显式传 query。
+const platformUrl = new URL(url, location.href);
+platformUrl.searchParams.set("log", String(enableMessageLog));
+const iframe = scenarioMessageClient.createIframe(platformUrl.href, {
   type: "label",
   container,
 });
 // Demo：属性容器置于标签容器左侧，两个 iframe 同时保留。
-const propertyUrl = new URL(url, location.href);
+const propertyUrl = new URL(platformUrl.href);
 propertyUrl.searchParams.set("layoutId", "property-panel");
 const propertyIframe = scenarioMessageClient.createIframe(propertyUrl.href, {
   type: "property",

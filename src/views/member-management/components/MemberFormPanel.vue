@@ -240,14 +240,14 @@ watch(
 
     <footer class="mfp-footer secondary-form-footer">
       <a-button
-        size="middle"
+        size="large"
         :loading="submitting"
         type="primary"
         @click="handleSubmit"
       >
         {{ t(submitTextKey) }}
       </a-button>
-      <a-button size="middle" :disabled="submitting" @click="handleCancel">
+      <a-button size="large" :disabled="submitting" @click="handleCancel">
         {{ t("memberManagement.form.cancel") }}
       </a-button>
     </footer>

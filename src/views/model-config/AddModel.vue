@@ -82,10 +82,14 @@ onMounted(() => {
       </section>
     </div>
     <footer class="flex model-form-actions secondary-form-footer">
-      <a-button type="primary" :loading="submitting" @click="handleConfirm">{{
-        t("modelConfig.connectModal.submit")
-      }}</a-button>
-      <a-button :disabled="submitting" @click="handleCancel">{{
+      <a-button
+        type="primary"
+        size="large"
+        :loading="submitting"
+        @click="handleConfirm"
+        >{{ t("modelConfig.connectModal.submit") }}</a-button
+      >
+      <a-button size="large" :disabled="submitting" @click="handleCancel">{{
         t("modelConfig.connectModal.cancel")
       }}</a-button>
     </footer>

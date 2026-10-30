@@ -1,19 +1,19 @@
 import type { DynamicFormField } from "@/dynamic-form/types";
-import type {
-  ScenarioLabelPanelLabel,
-  ScenarioLabelPanelObject,
-} from "../../type";
+import type { ScenarioLabelPanelLabel } from "../../type";
 
-/** 面板会话上下文；revision 由宿主在整个样本会话内单调递增。 */
-export interface RoadContext {
-  taskId: string;
-  itemId: string;
-  frameId: string;
-  revision: number;
-}
+import type {
+  ControlledPanelAction,
+  ControlledPanelContext,
+  ControlledPanelSnapshot,
+} from "../common/types";
+
+/** 道路适配沿用公共上下文，宿主负责单调递增版本。 */
+export type RoadContext = ControlledPanelContext;
 
 /** 道路标签的表单配置，几何及工具配置不进入公共模板。 */
 export interface RoadLabel extends ScenarioLabelPanelLabel {
+  /** 标签配置中的原始颜色；道路布局决定如何展示。 */
+  color?: string | null;
   schema: DynamicFormField[];
 }
 
@@ -62,25 +62,29 @@ export interface RoadClassification {
   attrs: DynamicFormField[];
 }
 
+/** 全局标签仅提供直接打开属性的条目，不映射为画布对象。 */
+export interface RoadGlobalLabel {
+  id: number;
+  label: string;
+  color?: string | null;
+}
+
 /** 可选完整属性面板信息兼容原有单独表单调试快照。 */
-export interface RoadSnapshot {
-  context: RoadContext;
+export interface RoadSnapshot extends ControlledPanelSnapshot {
   labels: RoadLabel[];
-  objects: ScenarioLabelPanelObject[];
-  labelId: number | null;
-  objectId: string | number | null;
-  annotationId: string | number | null;
-  readOnly: boolean;
   dirty: boolean;
   propertyPanel?: RoadPropertyPanel;
   resultFilterData?: RoadResultFilterData;
   classifications?: RoadClassification[];
   classificationDisabled?: boolean;
   hasClassifications?: boolean;
+  globalLabels?: RoadGlobalLabel[];
+  globalLabelId?: number | null;
 }
 
 /** UI 仅发出意图，宿主执行后用全量快照确认结果。 */
 export type RoadAction =
+  | { type: "open-global-properties"; labelId: number }
   | {
       type: "update-classification";
       classificationId: string;
@@ -91,28 +95,7 @@ export type RoadAction =
   | { type: "copy-track-id"; objectId: string | number }
   | { type: "open-quality-comment"; objectId: string | number }
   | { type: "update-track-id"; objectId: string | number; trackId: string }
-  | { type: "select-label"; labelId: number }
-  | { type: "select-object"; objectId: string | number | null }
-  | { type: "label-visibility"; labelId: number; visible: boolean }
-  | { type: "object-visibility"; objectId: string | number; visible: boolean }
-  | { type: "rename-object"; objectId: string | number; name: string }
-  | { type: "delete-object"; objectId: string | number }
-  | { type: "delete-label-objects"; labelId: number }
-  | {
-      type: "select-annotation";
-      objectId: string | number;
-      annotationId: string | number;
-    }
-  | {
-      type: "delete-annotation";
-      objectId: string | number;
-      annotationId: string | number;
-    }
-  | {
-      type: "update-values";
-      objectId: string | number;
-      values: Record<string, unknown>;
-    }
+  | ControlledPanelAction
   | {
       type: "update-result-filters";
       filters: RoadResolvedFilters;

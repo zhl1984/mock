@@ -1,6 +1,7 @@
 import { createApp, h, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
+import type { TaskWorkType } from "@/api/task";
 import type { AnnotationTask } from "@/views/annotation-task/types";
 import ReassignModal from "./ReassignModal.vue";
 
@@ -16,12 +17,13 @@ vi.mock("ant-design-vue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ant-design-vue")>();
   return { ...actual, message: { warning, error, success } };
 });
-vi.mock("@/api/annotation-task", () => ({ assignAnnotationTaskApi: assign }));
+vi.mock("@/api/task", () => ({ assignTaskApi: assign }));
 vi.mock("@/api/project", () => ({ getProjectMembersApi: getMembers }));
 
 const cleanups: Array<() => void> = [];
+// 任务 ID 为数字编码；指派接口按数值路径参数提交，夹具使用数值字符串。
 const task: AnnotationTask = {
-  id: "T-1",
+  id: "9001",
   displayName: "测试任务",
   annotatorId: 1,
   assigneeName: "原成员",
@@ -38,8 +40,8 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
-/** 模拟先挂载再打开的流程，验证下拉选择、提交和成功、失败状态。 */
-async function mountModal() {
+/** 模拟先挂载再打开的流程，验证下拉选择、提交和成功、失败状态；任务类型缺省按标注任务。 */
+async function mountModal(taskType?: TaskWorkType) {
   const open = ref(false);
   const currentTask = ref({ ...task });
   const projectCode = ref("PJ-1");
@@ -53,6 +55,7 @@ async function mountModal() {
         open: open.value,
         task: currentTask.value,
         projectCode: projectCode.value,
+        taskType,
         "onUpdate:open": (value: boolean) => {
           open.value = value;
         },
@@ -172,9 +175,18 @@ describe("任务指派", () => {
     ).toBe("新成员");
     clickText(container, "确定");
     await settle();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 2);
+    expect(assign).toHaveBeenCalledExactlyOnceWith(9001, 2);
     expect(assigned).toHaveBeenCalledOnce();
     expect(open.value).toBe(false);
+  });
+
+  it("审核任务展示审核员文案并仅提供质检角色候选", async () => {
+    const { container } = await mountModal("review");
+    expect(container.textContent).toContain("项目审核员成员");
+    expect(container.textContent).not.toContain("项目标注员成员");
+    await openDropdown(container);
+    // 质检成员按用户 ID 去重（接口存在同用户多条质检层级记录），标注员不出现。
+    expect(getOptionTexts()).toEqual(["质检成员", "新成员"]);
   });
 
   it("按姓名搜索过滤选项，质检员搜索不到且无结果展示空态", async () => {
@@ -250,7 +262,7 @@ describe("任务指派", () => {
     await nextTick();
     clickText(container, "确定");
     await settle();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("T-1", 5);
+    expect(assign).toHaveBeenCalledExactlyOnceWith(9001, 5);
   });
 
   it("后端失败保留选择，重试成功后才关闭刷新", async () => {

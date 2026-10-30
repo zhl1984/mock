@@ -147,6 +147,10 @@ export interface ScenarioLabelPanelLabel {
 /** 标签面板中用于同步的对象展示项。 */
 export interface ScenarioLabelPanelObject {
   id: string | number;
+  /** 已持久化的全局标签结果 ID；普通标注对象无需提供。 */
+  backendId?: number;
+  /** 固定分组条目对应的真实业务标签 ID。 */
+  businessLabelId?: number;
   label: string;
   annotations: Array<string | number>;
   form: Record<string, unknown>;

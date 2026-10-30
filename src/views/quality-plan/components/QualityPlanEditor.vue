@@ -440,6 +440,7 @@ watch(
       <a-button
         v-if="!isReadonly"
         type="primary"
+        size="large"
         :loading="submitting"
         :disabled="detailLoading"
         @click="handleSubmit"
@@ -448,6 +449,7 @@ watch(
       </a-button>
       <a-button
         v-if="!isReadonly"
+        size="large"
         :disabled="submitting"
         @click="handleCancel"
         >{{ $t("qualityPlan.actions.cancel") }}</a-button
@@ -455,6 +457,7 @@ watch(
       <a-button
         v-if="isReadonly"
         type="primary"
+        size="large"
         :loading="submitting"
         :disabled="detailLoading"
         @click="isReadonly ? handleCancel() : handleSubmit()"

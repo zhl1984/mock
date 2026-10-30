@@ -7,6 +7,23 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it.each(["MUST_FIX", "SUGGESTION"] as const)(
+    "审核驳回透传后端意见类型 %s 和质检任务身份",
+    async (feedbackType) => {
+      httpMock.post.mockResolvedValue({ data: { code: "0" } });
+      const input = {
+        reviewResult: "REJECTED" as const,
+        reason: "请调整位置",
+        feedbackType,
+      };
+      await scenarioIframeApi.reviewScenarioIframeSampleApi(535, 8375, input);
+      expect(httpMock.post).toHaveBeenCalledWith(
+        "/quality-tasks/535/items/8375/review",
+        input,
+      );
+    },
+  );
+
   it("HTTP fulfilled 仍按业务码拒绝错误，并优先采用内层消息", async () => {
     httpMock.get.mockResolvedValue({
       message: "外层",
@@ -45,6 +62,30 @@ describe("场景工作台 API 业务响应", () => {
     expect(httpMock.post).toHaveBeenCalledWith(
       "/annotation-tasks/150/items/112/annotation-results/save",
       input,
+    );
+  });
+
+  it("帧查询可选发送分页参数，默认调用不改变旧请求", async () => {
+    httpMock.get.mockResolvedValue({
+      data: { code: "0", data: { pageNo: 2, pageSize: 2, total: 3, list: [] } },
+    });
+    await scenarioIframeApi.getScenarioIframeFramesApi(112, {
+      pageNo: 2,
+      pageSize: 2,
+    });
+    expect(httpMock.get).toHaveBeenCalledWith("/annotation-items/112/frames", {
+      params: { pageNo: 2, pageSize: 2 },
+    });
+    httpMock.get.mockResolvedValue({
+      data: {
+        code: "0",
+        data: { pageNo: 1, pageSize: 10, total: 0, list: [] },
+      },
+    });
+    await scenarioIframeApi.getScenarioIframeFramesApi(112);
+    expect(httpMock.get).toHaveBeenLastCalledWith(
+      "/annotation-items/112/frames",
+      undefined,
     );
   });
 });

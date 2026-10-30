@@ -14,10 +14,12 @@ import type {
 } from "../type";
 import { SCENARIO_MESSAGE_CHANNEL, SCENARIO_PROTOCOL_VERSION } from "../config";
 import type { PlatformMessageClientOptions } from "./platform";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 const client = vi.hoisted(() => ({
   post: vi.fn(),
   destroy: vi.fn(),
+  log: undefined as boolean | undefined,
   receiveMessage: undefined as PlatformMessageClientOptions["onMessage"],
 }));
 vi.mock("./platform", () => ({
@@ -25,6 +27,7 @@ vi.mock("./platform", () => ({
     /** 保留入站回调以验证消息载荷被完整传给布局。 */
     constructor(options: PlatformMessageClientOptions) {
       client.receiveMessage = options.onMessage;
+      client.log = options.log;
     }
     post = client.post;
     destroy = client.destroy;
@@ -34,6 +37,33 @@ vi.mock("@/stores/theme", () => ({
   useThemeStore: () => ({ setRuntimeThemeMode: vi.fn() }),
 }));
 vi.mock("@/locales", () => ({ setLocale: vi.fn() }));
+
+/** 使用真实路由 query 验证字符串解析，防止 false 或重复参数被误开启。 */
+describe("ScenarioMessageManager logging", () => {
+  it.each([
+    { query: "", enabled: false },
+    { query: "?log=true", enabled: true },
+    { query: "?log=false", enabled: false },
+    { query: "?log=1", enabled: false },
+    { query: "?log=true&log=false", enabled: false },
+  ])("query $query 对应日志 $enabled", async ({ query, enabled }) => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/scenario", component: ScenarioMessageManager }],
+    });
+    await router.push(`/scenario${query}`);
+    const app = createApp(() =>
+      h(ScenarioMessageManager, { platformType: "label" }),
+    );
+    app.use(router);
+    app.mount(document.createElement("div"));
+    try {
+      expect(client.log).toBe(enabled);
+    } finally {
+      app.unmount();
+    }
+  });
+});
 
 describe("ScenarioMessageManager slot bindings", () => {
   it("passes properties and forwards layout events using the page's v-on binding", async () => {
@@ -88,6 +118,12 @@ describe("ScenarioMessageManager slot bindings", () => {
         },
       ),
     );
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/scenario", component: ScenarioMessageManager }],
+    });
+    await router.push("/scenario");
+    app.use(router);
     app.mount(container);
     try {
       const handler = vi.fn();

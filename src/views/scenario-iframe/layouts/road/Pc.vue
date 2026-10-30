@@ -57,98 +57,139 @@
       :description="$t('scenarioRoad.waiting')"
     />
     <div v-else class="rpc-body">
-      <section v-if="showLabels" class="rpc-labels">
-        <ResultSourcePanel
-          v-if="resultFilters"
-          :filters="resultFilters"
-          :disabled="resultFiltersDisabled"
-          @change="changeResultFilters"
-        />
-        <details
-          v-if="state.classifications?.length"
-          class="rpc-classifications"
-          open
-        >
-          <summary class="rpc-heading pd-12 font-base">
-            {{ $t("scenarioRoad.classifications") }}
-          </summary>
-          <template v-if="state.hasClassifications">
-            <ScenarioPropertyForm
-              v-for="group in classificationForms"
-              :key="group.key"
-              :schema="group.schema"
-              :values="group.values"
-              :disabled="classificationDisabled"
-              :theme="theme"
-              @change="group.change"
-            />
-          </template>
-          <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
-        </details>
-        <h3 class="rpc-heading pd-12 font-base">
-          {{ $t("scenarioRoad.labels") }}
-        </h3>
-        <ScenarioLabelForm
-          :key="frameKey"
-          :items="labels"
-          :active="state.labelId"
-          object-actions
+      <div v-if="showLabels" class="rpc-label-column">
+        <CommonLabelPanel
+          class="rpc-labels"
+          :controlled-view="labelPanelView"
           :disabled="disabled"
-          v-on="labelEvents"
+          compact
         >
-          <template #default="{ label }">
-            <ScenarioObjectForm
-              v-bind="getObjectProps(label.id)"
-              visibility-enabled
-              :disabled="disabled"
-              v-on="objectEvents"
+          <template #label-prefix="{ item }">
+            <span
+              v-if="getLabelColor(item.id)"
+              class="rpc-label-color"
+              :style="{ backgroundColor: getLabelColor(item.id) }"
+              aria-hidden="true"
             />
           </template>
-        </ScenarioLabelForm>
-      </section>
+          <template #before>
+            <ResultSourcePanel
+              v-if="resultFilters"
+              :filters="resultFilters"
+              :disabled="resultFiltersDisabled"
+              @change="changeResultFilters"
+            />
+            <details
+              v-if="state.classifications?.length"
+              class="rpc-classifications"
+              open
+            >
+              <summary class="rpc-heading pd-12 font-base">
+                {{ $t("scenarioRoad.classifications") }}
+              </summary>
+              <template v-if="state.hasClassifications">
+                <ScenarioPropertyForm
+                  v-for="group in classificationForms"
+                  :key="group.key"
+                  :schema="group.schema"
+                  :values="group.values"
+                  :disabled="classificationDisabled"
+                  :theme="theme"
+                  @change="group.change"
+                />
+              </template>
+              <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
+            </details>
+            <h3 class="rpc-heading pd-12 font-base">
+              {{ $t("scenarioRoad.labels") }}
+            </h3>
+          </template>
+        </CommonLabelPanel>
+        <section
+          class="rpc-global-labels"
+          :aria-label="$t('scenarioIframeLayout.globalLabels')"
+        >
+          <button
+            type="button"
+            class="rpc-global-toggle rpc-heading pd-12 font-base font-bold flex-between"
+            :aria-expanded="globalExpanded"
+            aria-controls="road-global-label-list"
+            @click="toggleGlobalLabels"
+          >
+            <span>{{ $t("scenarioIframeLayout.globalLabels") }}</span>
+            <UpOutlined v-if="globalExpanded" />
+            <DownOutlined v-else />
+          </button>
+          <div
+            v-if="globalExpanded"
+            id="road-global-label-list"
+            class="rpc-global-content"
+          >
+            <div v-if="globalLabelRows.length" class="rpc-global-list">
+              <button
+                v-for="label in globalLabelRows"
+                :key="label.id"
+                type="button"
+                class="rpc-global-label flex items-center font-base"
+                :class="{ 'rpc-global-label--active': label.active }"
+                :aria-pressed="label.active"
+                :disabled="busy"
+                @click="label.open"
+              >
+                <span
+                  v-if="label.color"
+                  class="rpc-label-color"
+                  :style="{ backgroundColor: label.color }"
+                  aria-hidden="true"
+                />
+                <span class="rpc-global-name" :title="label.label">{{
+                  label.label
+                }}</span>
+              </button>
+            </div>
+            <a-empty v-else />
+          </div>
+        </section>
+      </div>
       <section v-if="showProperties" class="rpc-properties">
-        <RoadPropertyPanel
-          v-if="fullPropertyPanel && state.propertyPanel"
-          :key="propertyKey"
-          :panel="state.propertyPanel"
-          :schema="activeSchema"
-          :values="activeObject?.form ?? null"
-          :disabled="disabled"
-          :theme="theme"
-          @change="propertyChange"
-          v-on="propertyPanelEvents"
-        />
         <h3 v-if="!embedded" class="rpc-heading pd-12 font-base">
           {{ $t("scenarioRoad.properties") }}
         </h3>
-        <ScenarioPropertyForm
-          v-if="!fullPropertyPanel"
+        <CommonPropertyPanel
           :key="propertyKey"
-          :schema="activeSchema"
-          :values="activeObject?.form ?? null"
-          :disabled="disabled"
-          :theme="theme"
+          :controlled-view="propertyView"
           @change="propertyChange"
-        />
+        >
+          <template
+            v-if="fullPropertyPanel && state.propertyPanel"
+            #layout="{ form }"
+          >
+            <RoadPropertyPanel
+              :panel="state.propertyPanel"
+              :has-properties="activeSchema.length > 0"
+              :disabled="disabled"
+              v-on="propertyPanelEvents"
+            >
+              <component :is="form" />
+            </RoadPropertyPanel>
+          </template>
+        </CommonPropertyPanel>
       </section>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { DownOutlined, UpOutlined } from "@ant-design/icons-vue";
 import { useRoute } from "vue-router";
 import { useThemeStore } from "@/stores/theme";
-import ScenarioLabelForm from "../../templates/LabelForm.vue";
-import ScenarioObjectForm from "../../templates/ObjectForm.vue";
+import CommonLabelPanel from "../common/LabelPanel.vue";
+import CommonPropertyPanel from "../common/PropertyPanel.vue";
 import ScenarioPropertyForm from "../../templates/PropertyForm.vue";
 import RoadPropertyPanel from "./PropertyPanel.vue";
 import ResultSourcePanel from "./ResultSourcePanel.vue";
-import type {
-  ScenarioLabelPanelLabel,
-  ScenarioLabelPanelObject,
-  ScenarioLayoutMessageProps,
-} from "../../type";
+import type { ScenarioLayoutMessageProps } from "../../type";
 import type { RoadAction, RoadIntent } from "./types";
 import { useRoadPanel } from "./useRoadPanel";
 
@@ -159,6 +200,10 @@ const emit = defineEmits<{
 }>();
 const {
   state,
+  activeObject,
+  activeSchema,
+  view: labelPanelView,
+  propertyChange,
   resultFilters,
   resultFiltersDisabled,
   changeResultFilters,
@@ -179,6 +224,11 @@ const {
 );
 const themeStore = useThemeStore();
 const route = useRoute();
+const globalExpanded = ref(false);
+/** 切换底部分区的展开状态，内容在标题下方显示，不改变全局标签选择。 */
+function toggleGlobalLabels() {
+  globalExpanded.value = !globalExpanded.value;
+}
 // 宿主将右栏和属性浮窗独立放置；无分区参数时仍保留开发预览。
 const embedded = computed(() =>
   ["labels", "properties"].includes(String(route.query.panel)),
@@ -205,7 +255,16 @@ const panelClasses = computed(() => ({
   "rpc-panel--property": fullPropertyPanel.value,
 }));
 // 展示数据由宿主确认的快照推导，组件内不建立第二份对象集合。
-const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
+const theme = computed<"dark" | "light">(() =>
+  themeStore.isDark ? "dark" : "light",
+);
+// 属性模板统一由公共 Panel 提供；专属元信息通过布局插槽包裹。
+const propertyView = computed(() => ({
+  schema: activeSchema.value,
+  values: activeObject.value?.form ?? null,
+  disabled: disabled.value,
+  theme: theme.value,
+}));
 const frameOptions = computed(
   () =>
     mock.value?.frames.map((frame) => ({
@@ -223,46 +282,21 @@ const frameKey = computed(() =>
 const propertyKey = computed(() =>
   JSON.stringify([frameKey.value, state.value?.objectId]),
 );
-const activeObject = computed(() =>
-  state.value?.objects.find((object) => object.id === state.value?.objectId),
-);
-const activeSchema = computed(
-  () =>
-    state.value?.labels.find(
-      (label) => label.id === activeObject.value?.labelKey,
-    )?.schema ?? [],
-);
-const labels = computed(
-  () =>
-    state.value?.labels.map((label) => {
-      const objects = state.value!.objects.filter(
-        (object) => object.labelKey === label.id,
-      );
-      return {
-        ...label,
-        objectCount: objects.length,
-        visible: objects.some((object) => object.visible !== false),
-      };
-    }) ?? [],
-);
-
-/** 获取标签下的对象展示数据，不把 schema 或几何传给对象模板。 */
-function getObjectProps(labelId: number) {
-  return {
-    items:
-      state.value?.objects.filter((object) => object.labelKey === labelId) ??
-      [],
-    active: state.value?.objectId ?? null,
-    annotationId: state.value?.annotationId ?? null,
-  };
-}
-
 // 每次渲染捕获上下文；已卸载的旧表单即使晚发事件也不会更新新对象。
 const sendAction = computed(() => {
   const context = state.value?.context;
   return (action: RoadAction) => {
     if (context) dispatch(action, context);
   };
+});
+// 条目回调绑定本次快照，切样本后残留的点击不能打开另一任务的全局属性。
+const globalLabelRows = computed(() => {
+  const send = sendAction.value;
+  return (state.value?.globalLabels ?? []).map((label) => ({
+    ...label,
+    active: label.id === state.value?.globalLabelId,
+    open: () => send({ type: "open-global-properties", labelId: label.id }),
+  }));
 });
 // 全局属性沿用帧字段值；绑定本次渲染的上下文，切帧后的迟到回调由 dispatch 拒绝。
 const classificationDisabled = computed(
@@ -290,59 +324,6 @@ const classificationForms = computed(() => {
     },
   }));
 });
-const labelEvents = computed(() => {
-  const send = sendAction.value;
-  return {
-    "active-change": (labelId: number) =>
-      send({ type: "select-label", labelId }),
-    "visibility-change": (value: { labelId: number; visible: boolean }) =>
-      send({ type: "label-visibility", ...value }),
-    "objects-delete": (label: ScenarioLabelPanelLabel) =>
-      send({ type: "delete-label-objects", labelId: label.id }),
-  };
-});
-const objectEvents = computed(() => {
-  const send = sendAction.value;
-  const objects = state.value?.objects ?? [];
-  return {
-    "active-change": (objectId: string | number | null) =>
-      send({ type: "select-object", objectId }),
-    "visibility-change": (value: {
-      objectId: string | number;
-      visible: boolean;
-    }) => send({ type: "object-visibility", ...value }),
-    "annotation-active": (value: {
-      objectId: string | number;
-      annotationId: string | number;
-    }) => send({ type: "select-annotation", ...value }),
-    "annotation-delete": (value: {
-      objectId: string | number;
-      annotationId: string | number;
-    }) => send({ type: "delete-annotation", ...value }),
-    delete: (object: ScenarioLabelPanelObject) =>
-      send({ type: "delete-object", objectId: object.id }),
-    // 公共模板删除也发 list-change；这里只处理改名，避免重复执行删除。
-    "list-change": (items: ScenarioLabelPanelObject[]) => {
-      const renamed = items.find((item) =>
-        objects.some((old) => old.id === item.id && old.label !== item.label),
-      );
-      if (renamed)
-        send({
-          type: "rename-object",
-          objectId: renamed.id,
-          name: renamed.label,
-        });
-    },
-  };
-});
-const propertyChange = computed(() => {
-  const objectId = activeObject.value?.id;
-  const send = sendAction.value;
-  return (values: Record<string, unknown>) => {
-    if (objectId !== undefined)
-      send({ type: "update-values", objectId, values });
-  };
-});
 // 捕获当前对象及版本，旧组件迟到的关闭、追踪和质检事件不能作用于新对象。
 const propertyPanelEvents = computed(() => {
   const objectId = activeObject.value?.id;
@@ -368,6 +349,12 @@ const propertyPanelEvents = computed(() => {
 /** Ant Select 值收窄后交由模拟宿主切帧。 */
 function handleFrameChange(value: unknown) {
   if (typeof value === "string") switchFrame(value);
+}
+/** 色块读取当前确认快照；空颜色不生成替代色或占位。 */
+function getLabelColor(id: string | number) {
+  return (
+    state.value?.labels.find((label) => label.id === id)?.color ?? undefined
+  );
 }
 /** 保存草稿允许暂存未通过提交校验的字段。 */
 function handleSave() {
@@ -409,13 +396,82 @@ function handleSubmit() {
   min-height: 0;
   flex: 1;
 }
-.rpc-labels,
+.rpc-label-column,
 .rpc-properties {
   min-width: 0;
   overflow: auto;
 }
-.rpc-labels {
+.rpc-label-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-right: 1px solid var(--dm-border);
+}
+.rpc-label-column .rpc-labels {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.rpc-label-color {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.rpc-global-labels {
+  flex: none;
+  margin-top: auto;
+  border-top: 1px solid var(--dm-border);
+}
+.rpc-global-toggle {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-bg-container);
+  text-align: left;
+  cursor: pointer;
+}
+.rpc-global-toggle:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -2px;
+}
+.rpc-global-content {
+  max-height: 40vh;
+  overflow: auto;
+}
+.rpc-global-list {
+  padding: 4px;
+}
+.rpc-global-label {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  text-align: left;
+  color: var(--dm-text);
+  background: transparent;
+  cursor: pointer;
+}
+.rpc-global-label:hover,
+.rpc-global-label--active {
+  background: var(--dm-primary-bg);
+}
+.rpc-global-label:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -2px;
+}
+.rpc-global-label .rpc-label-color {
+  flex: none;
+}
+.rpc-global-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .rpc-heading {
   margin: 0;
@@ -429,10 +485,11 @@ function handleSubmit() {
 .rpc-panel--embedded .rpc-body {
   display: block;
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
 }
-.rpc-panel--embedded .rpc-labels {
+.rpc-panel--embedded .rpc-label-column {
   border: 0;
+  height: 100%;
 }
 .rpc-classifications {
   border-bottom: 1px solid var(--dm-border);
@@ -447,9 +504,6 @@ function handleSubmit() {
 }
 .rpc-panel--embedded {
   overflow: hidden;
-}
-.rpc-panel--embedded .rpc-labels {
-  overflow: visible;
 }
 .rpc-panel--embedded .road-result-source {
   border: 0;
@@ -503,7 +557,7 @@ function handleSubmit() {
     flex-direction: column;
     flex: none;
   }
-  .rpc-labels {
+  .rpc-label-column {
     border-right: 0;
     border-bottom: 1px solid var(--dm-border);
   }

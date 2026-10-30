@@ -275,8 +275,12 @@ function handleVisibilityChange(item: ScenarioObjectFormItem) {
 
 /** 切换对象激活状态；再次点击当前对象允许取消选择。 */
 function handleActiveChange(id: ScenarioTemplateItemId) {
+  handleCancelRename();
   emit("active-change", props.active === id ? null : id);
 }
+
+// 画布或父级改变选择时丢弃未确认名称；监听随组件卸载自动停止。
+watch(() => props.active, handleCancelRename);
 
 // 只读切换、能力关闭或编辑对象被父级移除时撤销草稿，避免失效编辑提交到新上下文。
 // Vue 在组件卸载时停止监听，不留下跨 iframe 生命周期的订阅。

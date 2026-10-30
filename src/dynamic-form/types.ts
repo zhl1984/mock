@@ -5,7 +5,8 @@ export type DynamicFormFieldType =
   | "TEXT"
   | "NUMBER"
   | "DATE"
-  | "BOOLEAN";
+  | "BOOLEAN"
+  | "JSON";
 
 export interface DynamicFormOption {
   value: unknown;

@@ -1,5 +1,8 @@
 <template>
-  <section class="scenario-property-panel">
+  <slot v-if="controlledView" name="layout" :form="PropertyFields">
+    <PropertyFields />
+  </slot>
+  <section v-else class="scenario-property-panel">
     <header class="spp-header">
       <h1 class="spp-title font-md font-bold">
         {{ $t("scenarioIframeLayout.objectProperty") }}
@@ -48,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { CloseOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
@@ -78,10 +81,21 @@ import type {
  * 只要收到 PROPERTY_OBJECT_SYNC，后续展示与编辑都以消息快照为准。
  */
 const props = defineProps<
-  ScenarioLayoutMessageProps & { initialSnapshot?: ScenarioPropertySnapshot }
+  ScenarioLayoutMessageProps & {
+    initialSnapshot?: ScenarioPropertySnapshot;
+    /** 显式受控接入：只渲染公共字段，消息与宿主确认交由调用方适配。 */
+    controlledView?: {
+      schema: DynamicFormField[];
+      values: Record<string, unknown> | null;
+      disabled: boolean;
+      theme: DynamicFormTheme;
+    };
+  }
 >();
 
 const emit = defineEmits<{
+  /** 受控模式仅发字段补丁，绝不修改宿主确认值或触发旧质检收集。 */
+  (event: "change", values: Record<string, unknown>): void;
   (event: "close"): void;
   /** 关闭前清空标签面板的对象选择，避免列表残留高亮。 */
   (event: "property-clear"): void;
@@ -96,6 +110,21 @@ const emit = defineEmits<{
 
 const ScenarioPropertyForm = SCENARIO_TEMPLATE_COMPONENTS.property;
 const ScenarioQcForm = SCENARIO_TEMPLATE_COMPONENTS.qc;
+/**
+ * 稳定的字段组件供布局插槽摆放；回填只更新 props，不重建组件而打断输入。
+ * 每次渲染绑定该次视图，旧表单迟到事件不能写入已经切换的视图。
+ */
+function PropertyFields() {
+  const view = props.controlledView;
+  if (!view) return null;
+  return h(ScenarioPropertyForm, {
+    ...view,
+    onChange: (changes: Record<string, unknown>) => {
+      if (view !== props.controlledView || view.disabled) return;
+      emit("change", changes);
+    },
+  });
+}
 const themeStore = useThemeStore();
 const route = useRoute();
 const { t } = useI18n();
@@ -125,8 +154,13 @@ const theme = computed<DynamicFormTheme>(() =>
 /** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
 const isQualityMode = computed(() => route.query.mode === "quality");
 
+// 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。
+const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView
+  ? {}
+  : props;
+
 /** 标签面板决定当前对象与字段；空对象快照清空表单，避免沿用上一个对象。 */
-const unregister = props.registerMessageHandler?.((message) => {
+const unregister = legacyMessaging.registerMessageHandler?.((message) => {
   if (message.source !== "label" || message.type !== "PROPERTY_OBJECT_SYNC")
     return;
   const payload = message.payload as
@@ -202,7 +236,7 @@ function buildQualityIssueInput(
 }
 
 /** 属性面板继续参与 quality-submit 收集，并返回接口可直接使用的单条问题。 */
-const unregisterCollector = props.registerCollector?.(
+const unregisterCollector = legacyMessaging.registerCollector?.(
   "quality-submit",
   async () => {
     validationRequested.value = true;
@@ -259,6 +293,8 @@ function handlePropertyChange(changes: Record<string, unknown>) {
 }
 
 onMounted(() => {
+  // 受控布局的生命周期由宿主入口管理，不能重复发就绪、测量或注册旧消息。
+  if (props.controlledView) return;
   emit("property-ready", {});
 });
 onBeforeUnmount(() => {
@@ -275,12 +311,16 @@ function handleClose() {
 /** 校验通过后直接保存质检问题；失败保留草稿供用户重试。 */
 async function handleQualitySave() {
   validationRequested.value = true;
-  if (
-    qualitySaving.value ||
-    !qualityTarget.value ||
-    validateQualityForm(qualityForm.value)
-  )
+  if (qualitySaving.value) return;
+  if (!qualityTarget.value) {
+    antMessage.error(t("scenarioQuality.targetUnavailable"));
     return;
+  }
+  const errorKey = validateQualityForm(qualityForm.value);
+  if (errorKey) {
+    antMessage.error(t(errorKey, { max: QUALITY_COMMENT_MAX_LENGTH }));
+    return;
+  }
   const taskId = getRouteId(route.params.taskId);
   const itemId = toPositiveInteger(route.params.itemId);
   if (!taskId || itemId === undefined) {
