@@ -30,6 +30,8 @@ function isPropertyPanel(
   if (!value || typeof value !== "object") return false;
   const panel = value as Partial<RoadPropertyPanel>;
   return (
+    (panel.showMetadata === undefined ||
+      typeof panel.showMetadata === "boolean") &&
     [
       panel.title,
       panel.source,

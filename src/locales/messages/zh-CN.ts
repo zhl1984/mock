@@ -85,6 +85,7 @@ export default {
     objectSourceHuman: "人工",
     searchObject: "请输入对象名称",
     searchComment: "搜索批注",
+    noSearchResults: "未找到匹配结果",
     searchHistory: "搜索质检历史",
     filter: "筛选",
     close: "关闭",

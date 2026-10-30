@@ -142,7 +142,7 @@ export interface ScenarioIframeAnnotationObject {
   updatedAt: string;
 }
 export interface ScenarioIframeGlobalLabelAttribute {
-  /** 已保存结果的主键；首次保存时可省略。 */
+  /** 全局 JSON 中的可选 ID，沿用后端返回值，不作为保存成功的依据。 */
   id?: number | null;
   name: string;
   labelId: number;
@@ -188,8 +188,10 @@ type ScenarioIframeObjectContent = {
 export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
   ScenarioIframeObjectContent;
 export interface ScenarioIframeSaveAnnotationsInput {
-  /** 仅覆盖提交的帧；objects 为空会清空该帧人工结果，模型原对象不变。 */
-  frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
+  /** 仅全局修改传 null；有帧时覆盖提交帧，objects 为空会清空该帧人工结果。 */
+  frames:
+    | { frameId: number; objects: ScenarioIframeAnnotationInput[] }[]
+    | null;
   /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
   globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
 }
@@ -230,13 +232,13 @@ export interface ScenarioIframeQualityIssueInput {
   issueLevel: ScenarioIframeIssueLevel;
   description: string;
 }
-/** 驳回时原因与意见类型必填，通过时只提交审核结果。 */
+/** 按审核请求示例允许仅提交结果；意见独立保存，可选字段保留供其他调用方使用。 */
 export type ScenarioIframeQualityReviewInput =
   | { reviewResult: "APPROVED" }
   | {
       reviewResult: "REJECTED";
-      reason: string;
-      feedbackType: "MUST_FIX" | "SUGGESTION";
+      reason?: string;
+      feedbackType?: "MUST_FIX" | "SUGGESTION";
     };
 /** 复用仓库已有 OHIF 接口契约，不将 studyId 猜测为新字段。 */
 export interface ScenarioIframeOhifStudy {

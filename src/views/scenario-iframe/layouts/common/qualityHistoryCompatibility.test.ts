@@ -86,6 +86,42 @@ it("旧 items 模式保留上游样本批注入口", async () => {
   expect(sampleComment).toHaveBeenCalledOnce();
 });
 
+it("历史搜索按内容过滤并展示无命中空状态", async () => {
+  const items: QualityHistoryItem[] = ["审核意见甲", "审核意见乙"].map(
+    (content, index) => ({
+      record: {
+        qcId: `record-${index}`,
+        content,
+        severity: "MUST_FIX",
+        createdAt: `2026-10-28T0${index}:00:00Z`,
+        reviewerName: `审核员${index}`,
+        target: { scope: "SAMPLE", itemId: "item" },
+        annotationId: "",
+      },
+      createdAtDisplay: content,
+      targetDisplay: "样本",
+      severityDisplay: "必须修改",
+      severityColor: "red",
+      objectDeleted: false,
+      groupKey: `审核员${index}`,
+    }),
+  );
+  const root = mount({ items });
+  await settle();
+  const input = root.querySelector<HTMLInputElement>(".qch-search input")!;
+  input.value = "意见乙";
+  input.dispatchEvent(new Event("input"));
+  await settle();
+  expect(root.textContent).toContain("审核意见乙");
+  expect(root.textContent).not.toContain("审核意见甲");
+  input.value = "不存在";
+  input.dispatchEvent(new Event("input"));
+  await settle();
+  expect(root.textContent).toContain(
+    i18n.global.t("scenarioIframeLayout.noSearchResults"),
+  );
+});
+
 it("样本批注默认关闭且查看模式不开放新增入口", async () => {
   const defaultRoot = mount({});
   await settle();

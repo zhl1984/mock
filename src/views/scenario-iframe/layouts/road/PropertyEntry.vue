@@ -81,13 +81,15 @@ const propertyView = computed(() => ({
 }));
 const entryClasses = computed(() => ({ "rpe-dark": themeStore.isDark }));
 
-/** 道路元信息只验证已有字段，不给公共属性状态引入工作台依赖。 */
+/** 校验道路元信息及可选显示开关，不给公共属性状态引入工作台依赖。 */
 function isRoadSnapshot(value: unknown): value is RoadPropertySnapshot {
   if (!isControlledPropertySnapshot(value)) return false;
   const panel = (value as RoadPropertySnapshot).propertyPanel;
   if (panel === undefined) return true;
   return (
     !!panel &&
+    (panel.showMetadata === undefined ||
+      typeof panel.showMetadata === "boolean") &&
     [
       panel.title,
       panel.source,

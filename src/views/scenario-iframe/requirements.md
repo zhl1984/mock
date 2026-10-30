@@ -448,10 +448,10 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 ### 2D iframe 布局外壳
 
 - 新工作台默认复用 `layouts/common` 的卡片式面板外壳（标题栏、内容区）。右侧 48px 工具栏由宿主渲染。2D 与医疗工作台已按此接入；`road`、`demo` 保持原展示，不强制迁移。
-- `2d/property-panel` 直接组合 `layouts/common/PropertyPanel.vue`、`PropertyForm` 与 quality 模式下的 `QcForm`；`2d/label-panel` 直接渲染 `layouts/common/LabelPanel.vue`，适配组件分别放在 `layouts/2d/LabelPanel.ts` 与 `layouts/2d/PropertyPanel.ts`。标签面板通过真实标签配置和标注查询接口注入标签、对象、属性 schema、质检目标和固定标签标记；属性面板等待标签面板通过消息同步当前对象，不再提供静态初始值。`layouts/2d/index.ts` 只保留布局注册。公共面板负责标题栏、搜索/筛选工具区、底部固定分组、选择状态和模板编排，不修改公共 templates 的内容与接口。
+- `2d/property-panel` 直接组合 `layouts/common/PropertyPanel.vue`、`PropertyForm` 与 quality 模式下的 `QcForm`；`2d/label-panel` 直接渲染 `layouts/common/LabelPanel.vue`，适配组件分别放在 `layouts/2d/LabelPanel.ts` 与 `layouts/2d/PropertyPanel.ts`。标签面板通过真实标签配置和标注查询接口注入标签、对象、属性 schema、质检目标和固定标签标记；属性面板等待标签面板通过消息同步当前对象，不再提供静态初始值。`layouts/2d/index.ts` 只保留布局注册。公共面板负责标题栏、搜索/筛选工具区、底部固定分组、选择状态和模板编排；搜索通过 LabelForm 可选的 `expandedKeys` 覆盖展示分组，未传入时保留公共 templates 的默认行为。
 - `layouts/common/LabelPanel.vue` 使用 `ScenarioLabelPanelLabel` 与 `ScenarioLabelPanelObject` 作为 layout 数据契约：对象通过 `schema` 携带属性字段，标签通过 `pinned` 标记底部固定分组；传入公共模板前依靠 TypeScript 结构兼容收窄为模板目录定义的最小展示模型。公共面板自行聚合对象数量、维护选择、处理标签/对象显隐与对象质检目标，并负责 iframe 通信，不感知 2D 接口协议。新工作台直接传入业务数据和 `registerMessageHandler`，外部对象更新按新数组传入，公共面板维护本地副本，避免直接修改调用方数据。选择状态、属性快照、显隐和质检消息编排集中在 `layouts/common/composables/useLabelPanelState.ts`，外壳只保留宽度收起、搜索、路由模式判断和工具栏事件。
 - `qc`、`qc-history` 放在 `layouts/common`，分别组合 `QcForm`、`QcHistory`。质检面板默认使用卡片外壳；既有 `health`、`road` 场景继续使用无外壳模板展示，避免改变存量工作台。
-- 标题栏关闭按钮发出 `close` 布局事件；搜索输入只维护布局本地关键词，筛选按钮发出 `filter`。右侧场景工具栏由宿主渲染，公共面板不再发出 `expand`、`quality-open`、`label-open` 等面板切换事件。未被场景注册表映射的事件不得自动跨 iframe 发送。
+- 标题栏关闭按钮发出 `close` 布局事件；搜索输入即时过滤当前加载的数据，忽略首尾空格及英文大小写，清空恢复完整列表。标注面板按对象名称匹配普通对象及全局标签条目，只展示命中分组并临时展开，保留原始序号、分组总数、折叠状态、当前选择和属性上下文，不修改画布显隐或保存数据。质检历史按批注内容、对象/样本名称及审核人匹配，先过滤再按原规则分组，点击仍传递原始记录；普通 items 模式搜索当前已加载列表，受控分页模式仅搜索当前页，不新增服务端搜索请求或改变分页总数。无命中显示国际化空状态，数据刷新后按当前关键词重新过滤。筛选按钮继续发出 `filter`，不在本轮新增高级筛选规则。右侧场景工具栏由宿主渲染，公共面板不再发出 `expand`、`quality-open`、`label-open` 等面板切换事件。未被场景注册表映射的事件不得自动跨 iframe 发送。
 - 2D 布局使用现有 `scenarioIframeApi` 加载标签、标注结果、质检记录并保存质检问题，不新增重复 HTTP 封装。帧、资源、画布几何、标注保存、样本提交、心跳及最终审核仍由宿主工作台负责。
 - 2D 宿主使用场景编码 `2d` 创建 iframe；SDK 在构造时已注册消息监听，宿主不得再调用旧版 `init()`。
 - 验收：`2d/property-panel`、`2d/label-panel`、`2d/qc`、`2d/qc-history` 均能从受控注册表解析，既有工作台注册保持不变；浅色/深色主题下容器、边框和文字可读；各区域独立滚动且布局占满各自 iframe 视口。

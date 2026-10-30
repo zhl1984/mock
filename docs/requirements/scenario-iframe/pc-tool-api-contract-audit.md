@@ -15,7 +15,7 @@
 ## 已确认契约
 
 - 质检历史为分页扁平 `data.list[]`，每行是一条问题，`total` 为问题数。使用 `id/qualityTaskId/itemId/itemName/trackId/annotationObjectId/annotationObjectName/issueLevel/description/createdAt/createdByName`；对象及轨迹标识允许 null。截图另含 `createdBy`，当前 UI 不使用。保留现有适配，不转换为 `samples[].issues[]`。
-- 审核驳回 `feedbackType` 使用 `MUST_FIX | SUGGESTION`，通过只发送 `reviewResult: APPROVED`。依据是后端文档 1.10，而非将历史的 `issueLevel` 推测为审核请求字段。
+- 2026-10-30 用户确认驳回仅需 confirm 二次确认，按后端 1.10 请求示例只发送 `reviewResult: REJECTED`，通过只发送 `reviewResult: APPROVED`；不再附带原因、意见类型或新建评论。字段表关于驳回必填 reason/feedbackType 的说明与示例冲突，已记录待后端核对，公共类型保留这些可选字段供其他调用方使用。
 - 任务详情使用 `designerId: number`，补齐 `productionTaskType: string`；不以 `designerCode` 替代后端设计器 ID，不改变其他模块独立的设计器编码。
 - PC 的资源查询、标注查询和保存回读均显式发送合法 `frameIds`。公共 API 的省略参数用法仍有 2D/医疗调用方，不属于 PC；本次不把“省略即查全部”作为已确认后端能力。
 - heartbeat 不在当前 PC 版本范围；OHIF 属于医疗，两者均不是 PC 漏接接口，也不删除公共医疗方法。
@@ -23,10 +23,12 @@
 ## 已接通能力与待确认项
 
 1. 标签层字段表写 `toolBinding: Object/null`，响应示例写 `toolBindings: Array/null`。用户确认暂时保留数组并记录待确认，真实响应确认前不改为单对象，也不添加猜测兼容。属性层 `attributes[].toolBindings` 另有明确数组定义。
-2. 文档 1.6 已定义可选 `globalLabelAttributes` 数组，沿用查询项的 `id/name/labelId/labelAttributes`；不能再说后端没有全局写入字段。用户已确认仅全局变更允许 `frames: []`，本次已接通 PC 属性输入 → 公共会话草稿 → 保存及回读。仅全局保存不重写未修改帧；失败保留草稿，写入成功但回读失败时重试只查询，保存期间的新编辑继续保留。全局编辑需要已加载样本帧和全局结果；无帧样本不开放该编辑。
+2. 文档 1.6 已定义可选 `globalLabelAttributes` 数组，沿用查询项的 `id/name/labelId/labelAttributes`；不能再说后端没有全局写入字段。用户已确认仅全局变更必须发送 `frames: null`，本次已接通 PC 属性输入 → 公共会话草稿 → 保存及回读。仅全局保存不重写未修改帧；失败保留草稿，写入成功但回读失败时重试只查询，保存期间的新编辑继续保留。全局编辑需要已加载样本帧和全局结果；无帧样本不开放该编辑。
 3. 公共 API 的无 `frameIds` 调用需由 2D/医疗工作台核实并迁移；PC 无漏传，本次不跨工作台修改行为。
 
 ## 调用职责
+
+2026-10-30 全局保存校验修正：`globalLabelAttributes` 为样本级 JSON 集合，接口未定义与帧对象相同的主键生成/稳定性约束。保存后按 `labelId` 与属性值确认回读，不因可选 ID 缺失、为空或变化而卡在待同步状态；记录缺失或值不符仍保留草稿，手动重试先回读已写版本，再保存期间产生的新编辑。
 
 以下省略统一 `/api` 前缀。公共 SDK/业务会话可运行在 PC 宿主窗口；浏览器 Initiator 显示 PC，不等于 HTTP 实现归属 PC。
 
@@ -70,3 +72,7 @@
 - 管理端标准 build 在自动声明文件 components.d.ts 写入时遇到 UNKNOWN 文件错误；恢复生成副作用后，仅以临时配置关闭 dts 生成，应用构建通过。临时配置已删除，正式构建配置未改。
 - 管理端项目 type-check 脚本退出成功，但根 tsconfig 只有 references；显式应用类型检查仍有 111 条诊断。PC 全量类型检查仍有 1020 条诊断，与前轮日志比较无新增诊断种类。未将完整类型检查记为通过，本次修改的公共 API/会话及 PC 保存 TS 文件未报错。
 - 实际浏览器验证了驳回弹窗的 MUST_FIX/SUGGESTION 选项与切换，随后取消；未提交真实审核或全局属性写入。前端回归不等于真实后端落库验收。
+
+## 2026-10-30 全局独立保存联调反馈
+
+用户确认空数组触发的 100001/不能为空为后端问题，并明确新规则：没有具体帧修改时传 frames: null；有帧修改时只传真实脏帧数组。公共会话统一生成载荷，覆盖手动、切帧、自动保存；失败保留全局草稿并允许手动重试。本轮不执行真实写入。
