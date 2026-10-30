@@ -1,6 +1,18 @@
 import { defineAsyncComponent } from "vue";
 
 import type { ScenarioLayoutCollection } from "../../type";
+import SampleCommentDialog from "../common/SampleCommentDialog.vue";
+import { HealthQcHistory } from "./QcHistory";
+
+/** 质检历史只通知宿主定位、打开样本批注或关闭右栏。面板切换由宿主工具栏完成。 */
+const qualityHistoryEvents = {
+  "annotation-activate": {
+    type: "ANNOTATION_ACTIVATE",
+    target: "scenario",
+  },
+  "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+  close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+} as const;
 
 /** 医疗场景布局集合。 */
 export const healthLayouts: ScenarioLayoutCollection = {
@@ -33,7 +45,6 @@ export const healthLayouts: ScenarioLayoutCollection = {
         target: "scenario",
       },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
-      expand: { type: "LABEL_PANEL_EXPAND", target: "scenario" },
     },
   },
   "property-panel": {
@@ -53,12 +64,28 @@ export const healthLayouts: ScenarioLayoutCollection = {
     scenarioType: "health",
     layoutId: "qc",
     platformType: "qc",
-    component: defineAsyncComponent(() => import("../common/QualityPanel.vue")),
+    component: HealthQcHistory,
+    messageEvents: qualityHistoryEvents,
   },
   "qc-history": {
     scenarioType: "health",
     layoutId: "qc-history",
     platformType: "qc-history",
-    component: defineAsyncComponent(() => import("../common/QcHistory.vue")),
+    component: HealthQcHistory,
+    messageEvents: {
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+      close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+    },
+  },
+  "sample-comment": {
+    scenarioType: "health",
+    layoutId: "sample-comment",
+    platformType: "modal",
+    component: SampleCommentDialog,
+    messageEvents: {
+      ready: { type: "MODAL_READY", target: "scenario" },
+      close: { type: "SAMPLE_COMMENT_CLOSE", target: "scenario" },
+      saved: { type: "SAMPLE_COMMENT_SAVED", target: "scenario" },
+    },
   },
 };

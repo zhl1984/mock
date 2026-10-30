@@ -54,7 +54,9 @@ function getRouteId(value: unknown): string {
 
 function annotationFailure(taskId: string, itemId: string, error: unknown) {
   const text =
-    error instanceof Error ? error.message : t("scenarioIframeLayout.loadFailed");
+    error instanceof Error
+      ? error.message
+      : t("scenarioIframeLayout.loadFailed");
   message.error(text);
   emit("annotation-results", { status: false, taskId, itemId, message: text });
 }
@@ -167,7 +169,6 @@ onMounted(() => void loadData());
     :labels="labels"
     :objects="globalObjects"
     :schemas-by-label="schemasByLabel"
-    :quality-enabled="false"
     allow-multiple-annotations-per-object
   />
 </template>

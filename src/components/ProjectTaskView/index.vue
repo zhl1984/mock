@@ -259,6 +259,13 @@ const productionChartOption = computed<EChartsOption>(() => ({
     type: "category",
     boundaryGap: false,
     data: statistics.value?.dailyProduction.map((point) => point.date) ?? [],
+    axisLabel: {
+      // 日期全部左对齐，从刻度向右展开。
+      // 末个日期贴在右边缘，左对齐后必然超出画布，轴上不再显示；悬浮仍能看到该日。
+      align: "left",
+      alignMinLabel: "left",
+      showMaxLabel: false,
+    },
   },
   // 横向网格线使用虚线，与设计稿一致。
   yAxis: {

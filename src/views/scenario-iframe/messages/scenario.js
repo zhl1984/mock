@@ -97,6 +97,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
       height: "100%",
       border: "0",
       background: "transparent",
+      colorScheme: "normal",
       zIndex: MODAL_IFRAME_Z_INDEX,
     });
     return element;

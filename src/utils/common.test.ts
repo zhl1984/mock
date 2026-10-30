@@ -118,6 +118,34 @@ describe("goToScenarioWorkbench", () => {
     expect(openedUrl).not.toContain("mode=qc");
   });
 
+  it("opens reworking sample workbench in re mode", async () => {
+    await goToScenarioWorkbench("3D_DY", {
+      taskId: "9001",
+      itemId: "5003",
+      taskType: "review",
+      status: "inProgress",
+      sampleStatus: "reworking",
+    });
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).not.toContain("sampleStatus=");
+    expect(openedUrl).toContain("mode=re");
+    expect(openedUrl).not.toContain("mode=qc");
+    expect(openedUrl).not.toContain("mode=readonly");
+  });
+
+  it("keeps task mode when sample status is not reworking", async () => {
+    await goToScenarioWorkbench("3D_DY", {
+      taskId: "9001",
+      itemId: "5003",
+      taskType: "annotation",
+      status: "inProgress",
+      sampleStatus: "submitted",
+    });
+    const openedUrl = String(openMock.mock.calls[0]?.[0]);
+    expect(openedUrl).not.toContain("sampleStatus=");
+    expect(openedUrl).not.toContain("mode=");
+  });
+
   it("opens pending review workbench as readonly", async () => {
     await goToScenarioWorkbench("3D_DY", {
       taskId: "9001",
