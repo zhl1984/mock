@@ -38,6 +38,7 @@ afterEach(() => {
   cleanup?.();
   cleanup = undefined;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 /** 使用真实页面、控件及内存路由，检查模板和模型协作的可见结果。 */
 async function mountPage(
@@ -231,6 +232,42 @@ describe("具身智能完整工作台", () => {
     expect(
       container.querySelector('.workbench-inspector [data-field="labelId"]'),
     ).not.toBeNull();
+  });
+
+  it("普通 HTTP 下点击新建下一片段更新列表并可撤销重做和暂存", async () => {
+    const { container, router } = await mountPage(
+      true,
+      false,
+      "project-sample-2",
+    );
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    vi.stubGlobal("crypto", { getRandomValues });
+    click(container, "新建下一片段");
+    await nextTick();
+    expect(container.querySelectorAll(".ws-action")).toHaveLength(1);
+    click(container, "新建下一片段");
+    await nextTick();
+    expect(container.querySelectorAll(".ws-action")).toHaveLength(2);
+    expect(
+      container.querySelector<HTMLInputElement>(
+        'input[aria-label="开始时间 / 秒"]',
+      )?.value,
+    ).toBe("0.801");
+    click(container, "撤销");
+    await nextTick();
+    expect(container.querySelectorAll(".ws-action")).toHaveLength(1);
+    click(container, "重做");
+    await nextTick();
+    expect(container.querySelectorAll(".ws-action")).toHaveLength(2);
+    click(container, "暂存");
+    await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
+    const key = `embodied-annotation:${router.currentRoute.value.query.projectId}:project-task-3:project-sample-2`;
+    const saved = (await readTestMockRecord(key)) as EpisodeSnapshot;
+    expect(saved.episode.actions.map((action) => action.code)).toEqual([
+      "A01",
+      "A02",
+    ]);
+    expect(saved.episode.actions[1]?.startMs).toBe(801);
   });
 
   it("新片段确认前不提示错误，确认失败才显示且不同片段隔离", async () => {
@@ -521,8 +558,10 @@ describe("具身智能完整工作台", () => {
         ?.disabled,
     ).toBe(true);
   });
-  it("0008新建对象实际画框可暂存重读，再确认A04不会被自身未确认提示阻断", async () => {
+  it("普通 HTTP 下0008新建对象画框可暂存重读，再确认A04不会被自身未确认提示阻断", async () => {
     const { container, router } = await mountPage(true, true);
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    vi.stubGlobal("crypto", { getRandomValues });
     container
       .querySelector<HTMLButtonElement>(
         '.ws-action[aria-label="A04 移向货架"]',

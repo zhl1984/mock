@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from "vue";
 import { i18n } from "@/locales";
+import utils from "@/utils";
 import {
   loadEmbodiedEpisode,
   saveEmbodiedEpisode,
@@ -128,9 +129,9 @@ export function useEpisodeDraft() {
     return `A${String(max + 1).padStart(2, "0")}`;
   }
 
-  /** 在当前时间新增可编辑片段，视频末尾自动留出一个有效范围。 */
+  /** 使用兼容普通 HTTP 的标识新增片段，视频末尾自动留出有效范围。 */
   function addAction(atMs: number): string {
-    const id = `action-${crypto.randomUUID()}`;
+    const id = `action-${utils.createUUID()}`;
     change((episode) => {
       const startMs = Math.max(
         0,
@@ -191,7 +192,7 @@ export function useEpisodeDraft() {
       atMs >= action.endMs
     )
       return;
-    const copyId = `action-${crypto.randomUUID()}`;
+    const copyId = `action-${utils.createUUID()}`;
     change((episode) => {
       const original = episode.actions.find((item) => item.id === id)!;
       const copy = {
@@ -219,7 +220,7 @@ export function useEpisodeDraft() {
 
   /** 深复制片段及嵌套事件，复制品与原片段独立编辑。 */
   function duplicateAction(id: string): string | undefined {
-    const copyId = `action-${crypto.randomUUID()}`;
+    const copyId = `action-${utils.createUUID()}`;
     let created = false;
     change((episode) => {
       const action = episode.actions.find((item) => item.id === id);
@@ -232,7 +233,7 @@ export function useEpisodeDraft() {
       copy.issues = [];
       copy.events = copy.events.map((event) => ({
         ...event,
-        id: `event-${crypto.randomUUID()}`,
+        id: `event-${utils.createUUID()}`,
       }));
       episode.actions.push(copy);
       created = true;
