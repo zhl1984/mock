@@ -2407,7 +2407,6 @@ export default {
     refresh: "刷新",
     overview: {
       title: "我的工作概览",
-      subtitle: "只统计你当前可参与或已领取的样本",
       metrics: {
         projectCount: "可参与项目",
         taskCount: "可领取任务",
@@ -2436,7 +2435,6 @@ export default {
     },
     claimable: {
       title: "可领取任务",
-      subtitle: "选择可参与的项目，继续开展工作",
       empty: "暂无可领取任务",
       search: "搜索项目名称或项目 ID",
       deadline: "截止日期：{date}",
@@ -2474,7 +2472,6 @@ export default {
   },
   projectOverview: {
     title: "项目总览",
-    subtitle: "整体项目状态和进度统计",
     statusTitle: "项目状态分布",
     progressTitle: "进度分布",
     total: "项目总数",
@@ -2503,7 +2500,6 @@ export default {
     },
     work: {
       title: "工作概览",
-      subtitle: "整体标注与审核样本量统计",
       annotation: {
         title: "标注样本",
         submitted: "标注提交",
@@ -2533,7 +2529,6 @@ export default {
     },
     efficiency: {
       title: "效率概览",
-      subtitle: "整体生产与返修效率及平均耗时统计",
       production: {
         title: "生产效率",
         annotation: "标注效率",
@@ -2555,13 +2550,11 @@ export default {
     },
     staff: {
       title: "人员概览",
-      subtitle: "整体标注与审核活跃人员统计",
       annotation: "标注活跃人数",
       quality: "审核活跃人数",
     },
     performance: {
       title: "绩效概览",
-      subtitle: "个人标注绩效与产出明细统计",
       dateRange: "绩效统计日期",
       tabs: {
         annotation: "标注",
@@ -2665,7 +2658,6 @@ export default {
   },
   executiveDashboard: {
     title: "数据总览",
-    badge: "商户管理洞察",
     filters: {
       ariaLabel: "数据筛选",
       scope: "统计范围",
@@ -2691,7 +2683,6 @@ export default {
     },
     overview: {
       title: "经营概览",
-      subtitle: "核心经营指标与项目生产规模",
       projectTotal: "项目总数",
       runningProjectTotal: "进行中项目",
       dataTotal: "样本总量",
@@ -2701,7 +2692,6 @@ export default {
     },
     dataOverview: {
       title: "数据概览",
-      subtitle: "人工与模型协同生产效率",
       saltTitle: "SALT 智能数据生产",
       metrics: {
         manualSavingRate: "人工节省率",
@@ -2726,7 +2716,6 @@ export default {
     },
     projectOverview: {
       title: "项目运行概览",
-      subtitle: "项目状态、进度与整体健康度",
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
       progressTitle: "项目进度分布",
@@ -2749,7 +2738,6 @@ export default {
     },
     riskOverview: {
       title: "风险与待办",
-      subtitle: "需要管理者关注的异常与任务",
       metrics: {
         risk: "风险项目",
         overdue: "超期项目",
