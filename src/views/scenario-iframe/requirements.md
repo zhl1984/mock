@@ -486,6 +486,8 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 两个 2D iframe 通过消息管理器协作：标签面板在对象激活、标签切换和收到 `PROPERTY_PANEL_READY` 时发送 `PROPERTY_OBJECT_SYNC`（含 `objectId`、`schema`、`values`、`qualityTarget`），属性面板据此渲染属性和内联质检表单；属性编辑后发送 `PROPERTY_VALUES_CHANGE`（含 `objectId` 与本次变化字段），标签面板按对象 ID 合并到本地可写副本。合并完成后标签面板必须向宿主发送 `ANNOTATION_ATTRIBUTES_CHANGE`，载荷包含 `objectId`、关联的 `annotationIds` 与完整 `labelAttributes`；宿主据此更新其几何对象保存快照，确保后续保存请求携带最新属性。对象激活同时向宿主发送 `ANNOTATION_ACTIVATE` 定位标注；对象删除后发送 `ANNOTATIONS_SAVE_REQUEST` 请求宿主持久化删除后的完整标注快照；属性面板的内联批注由布局直接调用质检问题保存接口，不经过宿主消息。
 
+质检模式（`mode=quality`）和查看模式（`mode=view`）下，对象与全局标签的属性值只读：所有属性控件禁用，布局同时拒绝字段变更回调，不更新本地属性值或发送 `PROPERTY_VALUES_CHANGE`。只读限制仅作用于属性区，质检模式仍可填写批注、选择批注类型和保存。标注模式继续按原规则编辑属性；宿主同步快照和切换对象仍正常回显。验收时覆盖文本、数字、单选、多选、下拉等控件不可编辑，质检批注可保存，切换对象可查看对应属性，以及返回标注模式后恢复编辑。此变更复用既有消息和接口，不新增 API 或 mock。
+
 两个 iframe 的标题栏关闭按钮通过 `messageEvents` 定向发送：属性面板 `close` → `PROPERTY_PANEL_CLOSE`（场景），标签面板 `close` → `LABEL_PANEL_CLOSE`（场景）。宿主收到后只调整自身布局（收起属性面板，或把标签整栏收到 48px 工具栏），不销毁 iframe；面板的显隐由宿主决定，布局不自行卸载。属性面板关闭前还发送 `property-clear` → `PROPERTY_PANEL_CLEAR`（标签），标签面板据此清空对象选择，避免列表残留高亮，再次点击同一对象即可重新展开属性。
 
 2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100 })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
