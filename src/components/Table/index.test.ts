@@ -1,9 +1,10 @@
-import { createApp, nextTick, type PropType } from "vue";
+import { nextTick, reactive, type PropType } from "vue";
 import type { TableProps } from "ant-design-vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
-import DmAppTable from "./index.vue";
+import { createTableTestApp } from "./test-utils/createTableTestApp";
 import message from "ant-design-vue/es/message";
+import type { DmTableQuery } from "./types";
 
 // 组件验证数据编排，下载边界由工具函数测试覆盖。
 vi.mock("@/utils/exportExcel", async () => ({
@@ -13,10 +14,14 @@ vi.mock("@/utils/exportExcel", async () => ({
   exportExcel: vi.fn(),
 }));
 
-const { renderColumns, changeFilters } = vi.hoisted(() => ({
-  renderColumns: vi.fn<(columns: TableProps["columns"]) => void>(),
-  changeFilters: vi.fn<(filters: Record<string, unknown>) => void>(),
-}));
+const { renderColumns, changeFilters, changeQuery, renderState } = vi.hoisted(
+  () => ({
+    changeQuery: vi.fn<(query: DmTableQuery) => void>(),
+    renderState: vi.fn<(attrs: Record<string, unknown>) => void>(),
+    renderColumns: vi.fn<(columns: TableProps["columns"]) => void>(),
+    changeFilters: vi.fn<(filters: Record<string, unknown>) => void>(),
+  }),
+);
 
 // 仅替换原生渲染层，验证公共表格收到 change 后实际传给 a-table 的受控状态。
 vi.mock("ant-design-vue/es", async (importOriginal) => {
@@ -32,12 +37,16 @@ vi.mock("ant-design-vue/es", async (importOriginal) => {
         },
       },
       emits: ["change"],
-      setup(props, { emit }) {
+      setup(props, { emit, attrs }) {
+        changeQuery.mockImplementation((query) =>
+          emit("change", query.pagination, query.filters, query.sorter),
+        );
         changeFilters.mockImplementation((filters) =>
           emit("change", { current: 1, pageSize: 10 }, filters, {}),
         );
         return () => {
           renderColumns(props.columns);
+          renderState({ ...attrs });
           return h("div");
         };
       },
@@ -66,7 +75,7 @@ async function mountTable(
   },
 ) {
   const host = document.createElement("div");
-  const app = createApp(DmAppTable, tableProps);
+  const app = createTableTestApp(tableProps);
   app.use(i18n);
   app.mount(host);
   unmount = () => app.unmount();
@@ -115,6 +124,107 @@ describe("表格筛选受控状态", () => {
     await nextTick();
     expect(filteredValues()).toEqual([["image"], ["false"], null]);
   });
+});
+
+describe("表格刷新", () => {
+  // 刷新仅发送查询，随后替换数据仍执行原有的非受控分页重置。
+  it("刷新不改变数据更新时的原有分页规则", async () => {
+    const props = reactive({
+      columnManager: false,
+      columns: [{ key: "name", dataIndex: "name" }],
+      dataSource: [{ name: "甲" }, { name: "乙" }],
+      onRefresh: vi.fn(),
+    });
+    const host = await mountTable(props);
+    changeQuery({
+      filters: {},
+      sorter: {},
+      pagination: { current: 2, pageSize: 1 },
+    });
+    await nextTick();
+    host.querySelector<HTMLButtonElement>('button[aria-label="刷新"]')!.click();
+    expect(props.onRefresh).toHaveBeenCalledWith({
+      filters: {},
+      sorter: {},
+      pagination: { current: 2, pageSize: 1 },
+    });
+    props.dataSource = [{ name: "丙" }, { name: "丁" }];
+    await nextTick();
+    expect(renderState.mock.lastCall?.[0].pagination).toMatchObject({
+      current: 1,
+    });
+  });
+  // 回调由 undefined 切换为函数时也必须更新入口，不依赖属性键增删触发更新。
+  it("仅在存在回调时显示独立刷新入口，支持动态切换", async () => {
+    const props = reactive<Record<string, unknown>>({
+      columnManager: false,
+      columns: [],
+      dataSource: [],
+      onRefresh: undefined,
+    });
+    const host = await mountTable(props);
+    expect(host.querySelector("header")).toBeNull();
+    props.onRefresh = vi.fn();
+    await nextTick();
+    expect(host.querySelector('button[aria-label="刷新"]')).not.toBeNull();
+    props.onRefresh = undefined;
+    await nextTick();
+    expect(host.querySelector("header")).toBeNull();
+  });
+
+  // 同一个加载函数可接收两个事件；修改刷新参数不得修改内部查询。
+  it("发送独立查询快照且不重复触发 filter", async () => {
+    const onFilter = vi.fn();
+    const onRefresh = vi.fn<(query: DmTableQuery) => void>();
+    const host = await mountTable({
+      mode: "service",
+      columnManager: false,
+      onFilter,
+      onRefresh,
+      columns: [{ key: "name", dataIndex: "name" }],
+      dataSource: [],
+    });
+    const query: DmTableQuery = {
+      filters: { name: ["甲"] },
+      sorter: { field: "name", order: "descend" },
+      pagination: { current: 3, pageSize: 10 },
+    };
+    changeQuery(query);
+    await nextTick();
+    onFilter.mockClear();
+    const button = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="刷新"]',
+    )!;
+    expect(button).not.toBeNull();
+    button.click();
+    expect(onRefresh).toHaveBeenCalledExactlyOnceWith(query);
+    expect(onFilter).not.toHaveBeenCalled();
+    onRefresh.mock.calls[0]![0].filters.name = ["篡改"];
+    onRefresh.mock.calls[0]![0].pagination.current = 1;
+    button.click();
+    expect(onRefresh.mock.lastCall?.[0]).toEqual(query);
+    expect(renderState.mock.lastCall?.[0].onRefresh).toBeUndefined();
+  });
+
+  it.each([true, { spinning: true }, {}, { delay: 200 }])(
+    "加载时禁止刷新：%j",
+    async (loading) => {
+      const onRefresh = vi.fn();
+      const host = await mountTable({
+        columnManager: false,
+        columns: [],
+        loading,
+        onRefresh,
+      });
+      const button = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="刷新"]',
+      )!;
+      expect(button).not.toBeNull();
+      expect(button.disabled).toBe(true);
+      button.click();
+      expect(onRefresh).not.toHaveBeenCalled();
+    },
+  );
 });
 
 /** 使用真实按钮和查询计算验证当前页导出。 */

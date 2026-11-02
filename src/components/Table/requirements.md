@@ -1,5 +1,19 @@
 # Table 通用表格组件需求
 
+## 工具栏刷新
+
+- 标题区显隐统一由 showHeaderToolbar 计算属性维护：标题未显式关闭、启用导出、提供刷新回调、提供 titleTool 插槽或开启字段管理时显示，保持模板仅绑定计算结果。
+- 页面通过 `@filter="handleLoad"` 和 `:onRefresh="handleLoad"` 共用加载函数；组件不调用业务 API。
+- 仅传入 onRefresh 回调时显示按钮，回调动态变化同步显隐；按钮位于导出 Excel 与字段管理之间，可独立显示工具栏。
+- 使用 large 图标按钮、国际化 Tooltip 和 aria-label，复用 loading（布尔或 SpinProps.spinning）禁用入口。
+- 刷新图标使用 Ant Design 图标原生 spin 属性，在 loading 期间旋转，加载结束停止；不替换刷新图标或增加自定义动画。
+- 刷新图标外保留独立 span 承接 Ant Design 纯图标按钮的缩放样式，避免 scale 与内层 spin 共用 transform 而产生缩放动画。
+- refresh 参数为当前 DmTableQuery 的深拷贝，保留 filters、sorter、pagination，不额外触发 filter；父级修改参数不得污染内部查询。
+- 刷新行为不区分 client/service，不维护待刷新状态，也不干预数据更新后的分页规则；是否提供刷新入口及重新加载哪些数据均由调用方决定。
+- 父级负责请求、错误处理及 loading；刷新只调用回调，数据更新继续沿用原有处理。
+- onRefresh 为可选回调 Prop，接收 DmTableQuery，返回 void 或 Promise<void>；不声明 refresh 事件，不透传回调到 a-table，不读取组件实例。
+- 验收覆盖动态显隐、独立工具栏、事件恰好一次、参数隔离、加载禁用及刷新不干预数据更新规则。
+
 ## Excel 导出
 
 - 列级 excel.formatter 可返回基础值或 `{ value, style? }`，允许按记录自定义单元格样式，日期仍须提前格式化。
