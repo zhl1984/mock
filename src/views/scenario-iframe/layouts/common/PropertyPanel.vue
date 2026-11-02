@@ -22,6 +22,7 @@
       <ScenarioPropertyForm
         :schema="schema"
         :values="values"
+        :disabled="propertyDisabled"
         :theme="theme"
         @change="handlePropertyChange"
       />
@@ -153,6 +154,10 @@ const theme = computed<DynamicFormTheme>(() =>
 );
 /** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
 const isQualityMode = computed(() => route.query.mode === "quality");
+/** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
+const propertyDisabled = computed(
+  () => isQualityMode.value || route.query.mode === "view",
+);
 
 // 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。
 const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView
@@ -284,9 +289,10 @@ const unregisterCollector = legacyMessaging.registerCollector?.(
   },
 );
 
-/** 只回传发生变化的字段，由标签面板按对象 ID 合并。 */
+/** 仅在属性可编辑时回传变化字段，由标签面板按对象 ID 合并。 */
 function handlePropertyChange(changes: Record<string, unknown>) {
-  if (objectId.value === null) return;
+  // 事件层同步拦截只读输入，防止切换模式前的迟到回调修改对象属性。
+  if (propertyDisabled.value || objectId.value === null) return;
   // 先更新本地展示，避免等待跨 iframe 往返造成输入回跳。
   values.value = { ...values.value, ...changes };
   emit("property-change", { objectId: objectId.value, values: changes });
