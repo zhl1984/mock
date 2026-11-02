@@ -61,7 +61,8 @@ export interface ScenarioIframeLabelAttribute {
   attributeName: string;
   config: ScenarioIframeJson;
   attributeDescription: string | null;
-  sortOrder: number;
+  /** 未配置排序时后端返回 null，展示层按默认顺序处理。 */
+  sortOrder: number | null;
   /** 示例省略此字段，未绑定工具时可不返回。 */
   toolBindings?: ScenarioIframeToolBinding[];
 }

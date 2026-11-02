@@ -452,11 +452,19 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 - `layouts/common/LabelPanel.vue` 使用 `ScenarioLabelPanelLabel` 与 `ScenarioLabelPanelObject` 作为 layout 数据契约：对象通过 `schema` 携带属性字段，标签通过 `pinned` 标记底部固定分组；传入公共模板前依靠 TypeScript 结构兼容收窄为模板目录定义的最小展示模型。公共面板自行聚合对象数量、维护选择、处理标签/对象显隐与对象质检目标，并负责 iframe 通信，不感知 2D 接口协议。新工作台直接传入业务数据和 `registerMessageHandler`，外部对象更新按新数组传入，公共面板维护本地副本，避免直接修改调用方数据。选择状态、属性快照、显隐和质检消息编排集中在 `layouts/common/composables/useLabelPanelState.ts`，外壳只保留宽度收起、搜索、路由模式判断和工具栏事件。
 - `qc`、`qc-history` 放在 `layouts/common`，分别组合 `QcForm`、`QcHistory`。质检面板默认使用卡片外壳；既有 `health`、`road` 场景继续使用无外壳模板展示，避免改变存量工作台。
 - 标题栏关闭按钮发出 `close` 布局事件；搜索输入即时过滤当前加载的数据，忽略首尾空格及英文大小写，清空恢复完整列表。标注面板按对象名称匹配普通对象及全局标签条目，只展示命中分组并临时展开，保留原始序号、分组总数、折叠状态、当前选择和属性上下文，不修改画布显隐或保存数据。质检历史按批注内容、对象/样本名称及审核人匹配，先过滤再按原规则分组，点击仍传递原始记录；普通 items 模式搜索当前已加载列表，受控分页模式仅搜索当前页，不新增服务端搜索请求或改变分页总数。无命中显示国际化空状态，数据刷新后按当前关键词重新过滤。筛选按钮继续发出 `filter`，不在本轮新增高级筛选规则。右侧场景工具栏由宿主渲染，公共面板不再发出 `expand`、`quality-open`、`label-open` 等面板切换事件。未被场景注册表映射的事件不得自动跨 iframe 发送。
-- 2D 布局使用现有 `scenarioIframeApi` 加载标签、标注结果、质检记录并保存质检问题，不新增重复 HTTP 封装。帧、资源、画布几何、标注保存、样本提交、心跳及最终审核仍由宿主工作台负责。
+- 2D 标签面板复用宿主已加载数据；质检布局使用现有 `scenarioIframeApi` 加载质检记录并保存质检问题，不新增重复 HTTP 封装。帧、资源、画布几何、标注保存、样本提交、心跳及最终审核仍由宿主工作台负责。
 - 2D 宿主使用场景编码 `2d` 创建 iframe；SDK 在构造时已注册消息监听，宿主不得再调用旧版 `init()`。
 - 验收：`2d/property-panel`、`2d/label-panel`、`2d/qc`、`2d/qc-history` 均能从受控注册表解析，既有工作台注册保持不变；浅色/深色主题下容器、边框和文字可读；各区域独立滚动且布局占满各自 iframe 视口。
 
-2D 标签面板使用 `scenarioIframeApi.getLabelConfig(taskId)` 加载真实标签配置，并使用 `queryAnnotations(taskId, itemId)` 恢复样本级全局标签属性。普通标注结果仍由宿主工作台已有的查询链路加载为画布对象，并通过 `ANNOTATIONS_SYNC` 下发；公共标签面板读取其中的 `labelId`、`labelName` 和后端契约字段 `labelAttributes` 生成对象及属性值，并兼容迁移期旧载荷中的 `attributes`。标签属性配置在适配层转换为动态表单 schema，模板和消息契约保持不变。任一初始化请求失败时清空本轮数据并展示请求错误，不回退静态数据。
+2D 标签面板统一复用宿主已加载的标签配置与样本级全局属性，不再自行调用 `getLabelConfig`、`queryAnnotations`，不保留旧宿主兼容开关。普通画布对象仍由宿主通过 `ANNOTATIONS_SYNC` 下发；公共面板读取其中的 `labelId`、`labelName`、`labelAttributes`，保留原有 `attributes` 载荷处理。标签属性在 2D 适配层转换为动态表单 schema，公共面板保持原实现。
+
+面板注册监听后发送 `LABEL_PANEL_INITIALIZE`，载荷为 `{ taskId, itemId }`；宿主定向向 `label` 发送 `LABEL_PANEL_DATA`，载荷为 `{ taskId, itemId, labelConfig, globalLabelAttributes }`。配置与全局属性复用宿主本轮真实查询结果，空数组有效；缺失或格式错误时展示初始化失败，不回退查询。等待超过 10 秒时显示失败，迟到的有效数据仍可恢复。只接受与当前任务、样本匹配的消息，同一上下文仅初始化一次，避免覆盖未保存全局属性。切换样本先清空面板再握手；初始化前忽略画布同步，完成后沿用 `LABEL_PANEL_READY` 通知宿主补发最新快照。road、health、demo、公共面板、SDK 和登录鉴权保持不变。
+
+初始化失败必须区分“未收到工作台初始化数据”与“初始化数据格式不正确”，并提示刷新工作台；格式异常时仅在开发日志中记录具体不符的字段路径，不记录完整业务载荷。
+
+标签属性的 `sortOrder` 允许为 `null`，表示未配置顺序；初始化校验不得因此拒绝接口成功数据。展示时空值按 0 排序，同序属性保留接口顺序。
+
+验收：图像工作台首屏只由宿主请求一次标签配置和标注结果；全局标签为空、已有全局属性、快速切换样本、重载 iframe、属性编辑后连续画布同步均正确；独立打开 2D 标签面板无宿主时显示初始化失败，其他场景沿用原链路。
 
 全局标签分组来自标签配置接口的 `globalLabels`，在公共面板底部固定展示；每个全局标签生成一个样本级条目，并使用查询结果的 `globalLabelAttributes` 按 `labelId` 回显属性及结果 ID。画布对象的 `ANNOTATIONS_SYNC` 只替换普通标签对象，不得删除已加载的全局标签条目。暂存与提交时标签面板收集当前全局条目的完整属性数组，SDK 将其与画布 `frames` 合并到同一次保存请求；首次保存省略结果 ID，已有结果保留 ID。
 
