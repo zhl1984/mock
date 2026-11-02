@@ -26,7 +26,8 @@ const taskViewRef = ref<InstanceType<typeof ProjectTaskView>>();
 
 /** 未开始任务展示「待领取」，进行中与已完成按任务类型展示「标注/审核」。 */
 function getActionLabel(task: TaskWorkItem): string {
-  if (task.status === "pending") {
+  console.log("task", task);
+  if (task.status === "pending" && !task.assigneeId) {
     return t("taskManagement.projectTask.actions.claim");
   }
   return t(`taskManagement.projectTask.actions.${task.type}`);
