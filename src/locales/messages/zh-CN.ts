@@ -1236,7 +1236,7 @@ export default {
       viewTitle: "模型详情",
       viewDescription:
         "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
-      save: "保存修改",
+      save: "确认",
       labelTree: {
         root: "甲状腺超声精细标注标签体系",
         anatomy: "解剖结构",
@@ -1950,6 +1950,7 @@ export default {
       delete: "删除",
       resetPassword: "重置密码",
       retry: "重试",
+      confirm: "确认",
     },
     reset: {
       title: "重置商户密码",
