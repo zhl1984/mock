@@ -11,6 +11,6 @@ export const TwoDPropertyPanel = defineComponent({
   // 适配层自行透传 attrs，关闭自动继承避免事件监听被重复绑定。
   inheritAttrs: false,
   setup(_, { attrs }) {
-    return () => h(CommonPropertyPanel, { ...attrs });
+    return () => h(CommonPropertyPanel, { ...attrs, showObjectIdentity: true });
   },
 });

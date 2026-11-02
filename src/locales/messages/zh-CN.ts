@@ -86,6 +86,7 @@ export default {
     searchObject: "请输入对象名称",
     searchComment: "搜索批注",
     noSearchResults: "未找到匹配结果",
+    noData: "暂无数据",
     searchHistory: "搜索质检历史",
     filter: "筛选",
     close: "关闭",
@@ -98,6 +99,8 @@ export default {
     panelDataInvalid: "标签面板初始化数据格式不正确，请刷新工作台后重试",
   },
   scenarioPropertyForm: {
+    label: "标签",
+    objectName: "对象名称",
     yes: "是",
     no: "否",
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",

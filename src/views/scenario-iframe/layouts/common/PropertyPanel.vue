@@ -19,6 +19,27 @@
     </header>
 
     <div class="spp-content">
+      <a-form
+        v-if="visibleIdentity"
+        layout="vertical"
+        class="spp-identity pd-t-24 pd-x-24"
+      >
+        <a-form-item :label="$t('scenarioPropertyForm.label')">
+          <a-select
+            :value="visibleIdentity.labelId"
+            :options="labelOptions"
+            :disabled="identityDisabled"
+            @change="handleIdentityLabelChange"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('scenarioPropertyForm.objectName')">
+          <a-input
+            :value="visibleIdentity.objectName"
+            :disabled="identityDisabled"
+            @change="handleObjectNameChange"
+          />
+        </a-form-item>
+      </a-form>
       <ScenarioPropertyForm
         :schema="schema"
         :values="values"
@@ -84,6 +105,8 @@ import type {
 const props = defineProps<
   ScenarioLayoutMessageProps & {
     initialSnapshot?: ScenarioPropertySnapshot;
+    /** 2D 显式展示固定身份字段，其他工作台继续使用原属性布局。 */
+    showObjectIdentity?: boolean;
     /** 显式受控接入：只渲染公共字段，消息与宿主确认交由调用方适配。 */
     controlledView?: {
       schema: DynamicFormField[];
@@ -100,6 +123,11 @@ const emit = defineEmits<{
   (event: "close"): void;
   /** 关闭前清空标签面板的对象选择，避免列表残留高亮。 */
   (event: "property-clear"): void;
+  /** 身份编辑由宿主确认并进入原有撤销与保存链路。 */
+  (
+    event: "annotation-identity-change",
+    payload: { objectId: string | number; labelId: number; objectName: string },
+  ): void;
   /** 表单挂载后请求标签面板补发当前对象快照。 */
   (event: "property-ready", payload: object): void;
   /** 把单次字段修改按对象 ID 回传给标签面板。 */
@@ -139,6 +167,17 @@ const values = ref<Record<string, unknown> | null>(
 const objectId = ref<string | number | null>(
   props.initialSnapshot?.objectId ?? null,
 );
+const identity = ref<ScenarioPropertySnapshot["identity"]>(
+  props.initialSnapshot?.identity ?? null,
+);
+const labelOptions = ref<NonNullable<ScenarioPropertySnapshot["labelOptions"]>>(
+  props.initialSnapshot?.labelOptions ?? [],
+);
+const identityDisabled = computed(() => route.query.mode !== "annotation");
+// 全局标签及空选择不展示普通对象身份；身份不进入动态表单的字段值。
+const visibleIdentity = computed(() =>
+  props.showObjectIdentity && objectId.value !== null ? identity.value : null,
+);
 const qualityTarget = ref<QualityTarget | null>(
   props.initialSnapshot?.qualityTarget ?? null,
 );
@@ -174,10 +213,16 @@ const unregister = legacyMessaging.registerMessageHandler?.((message) => {
         schema?: DynamicFormField[];
         values?: Record<string, unknown> | null;
         qualityTarget?: QualityTarget | null;
+        identity?: ScenarioPropertySnapshot["identity"];
+        labelOptions?: ScenarioPropertySnapshot["labelOptions"];
       }
     | undefined;
   if (!payload) return;
   objectId.value = payload.objectId;
+  // 每次快照都替换，兼容旧消息缺少 identity 时也不会残留上一个对象信息。
+  identity.value =
+    payload.objectId === null ? null : (payload.identity ?? null);
+  labelOptions.value = payload.labelOptions ?? [];
   schema.value = payload.schema;
   values.value = payload.objectId === null ? null : (payload.values ?? {});
   qualityTarget.value =
@@ -298,6 +343,48 @@ function handlePropertyChange(changes: Record<string, unknown>) {
   emit("property-change", { objectId: objectId.value, values: changes });
 }
 
+/** 标签切换只更新当前对象；全部配置标签均可选择，工具绑定仅限制后续绘制。 */
+function handleIdentityLabelChange(value: unknown) {
+  const option = labelOptions.value.find((item) => item.value === value);
+  if (!option || !identity.value) return;
+  sendIdentityChange(option.value, identity.value.objectName);
+}
+
+/** 名称在输入确认时提交，拒绝空白内容并保留现有名称。 */
+function handleObjectNameChange(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !identity.value) return;
+  const name = input.value.trim();
+  if (!name) {
+    input.value = identity.value.objectName;
+    return;
+  }
+  sendIdentityChange(identity.value.labelId, name);
+}
+
+/** 固定字段与属性值分开提交，宿主随后以完整画布快照确认结果。 */
+function sendIdentityChange(labelId: number, objectName: string) {
+  if (identityDisabled.value || objectId.value === null || !identity.value)
+    return;
+  if (
+    identity.value.labelId === labelId &&
+    identity.value.objectName === objectName
+  )
+    return;
+  // 连续改名、切标签时保留刚提交的本地值，避免等待跨 iframe 确认时互相覆盖。
+  const option = labelOptions.value.find((item) => item.value === labelId);
+  identity.value = {
+    labelId,
+    labelName: option?.label ?? identity.value.labelName,
+    objectName,
+  };
+  emit("annotation-identity-change", {
+    objectId: objectId.value,
+    labelId,
+    objectName,
+  });
+}
+
 onMounted(() => {
   // 受控布局的生命周期由宿主入口管理，不能重复发就绪、测量或注册旧消息。
   if (props.controlledView) return;
@@ -406,6 +493,11 @@ async function handleQualitySave() {
 .spp-content :deep(.scenario-property-form) {
   height: auto;
   overflow: visible;
+}
+
+/* 固定字段末项不留额外间距，动态属性表单的顶部留白统一承接两区间距。 */
+.spp-identity :deep(.ant-form-item:last-child) {
+  margin-bottom: 0;
 }
 
 .spp-quality {
