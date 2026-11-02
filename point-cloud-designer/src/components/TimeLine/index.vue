@@ -55,13 +55,13 @@
     import useUI from '../../hook/useUI';
     import useBottom, { IConfig } from './useTimeLine';
 
-    const { canOperate } = useUI();
+    const { canChangeFrame } = useUI();
     const { editor, updateTrackLine, iState, zoomContainer, setConfig } = useBottom();
     const props = defineProps<{ config?: IConfig }>();
     const trackScroll = ref<HTMLElement>();
     const trackArea = ref<HTMLElement>();
     const dragging = ref(false);
-    const disabled = computed(() => !canOperate() || iState.play);
+    const disabled = computed(() => !canChangeFrame() || iState.play);
     const frameConfig = computed(() => ({ ...iState.frameConfig, disabled: disabled.value }));
     const trackStyle = computed(() => ({
         width: editor.state.frames.length * iState.frameConfig.spanWidth + 'px',

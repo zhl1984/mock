@@ -90,8 +90,7 @@ export const allItems: IItemConfig[] = [
         },
         isActive: function (editor: Editor) {
             return (
-                editor.state.status === StatusType.Create &&
-                editor.actionManager.currentAction?.name === 'createObjectWith3' &&
+                editor.state.config.active3DBox &&
                 (editor.state.config.geometryMethod || 'cuboid') === 'cuboid'
             );
         },

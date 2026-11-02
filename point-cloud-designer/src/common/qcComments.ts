@@ -141,6 +141,18 @@ export function formatQcTargetLabel(comment: IQcComment): string {
     return `${framePart} · ${label} · ${track}`;
 }
 
+/** 按整个样本的稳定轨迹或对象 ID 判断；样本批注不依赖任何标注对象。 */
+export function isQcCommentTargetDeleted(
+    comment: IQcComment,
+    trackIds: ReadonlySet<string>,
+    objectIds: ReadonlySet<string>,
+): boolean {
+    if (comment.scope === 'clip') return false;
+    // 同轨迹的任意帧仍存在就保留正常状态，与 2D 的全帧对象判断一致。
+    if (comment.trackId) return !trackIds.has(comment.trackId);
+    return !!comment.objectId && !objectIds.has(comment.objectId);
+}
+
 /** 卡片正文只显示对象名，与2D一致；完整帧信息仍保留在定位数据中。 */
 export function formatQcObjectName(comment: IQcComment): string {
     if (comment.scope === 'clip') return '样本';

@@ -4,10 +4,39 @@ import {
   sameQcTarget,
   upsertQcComment,
   groupQcComments,
+  isQcCommentTargetDeleted,
 } from "../point-cloud-designer/src/common/qcComments";
 import { createQcCommentSamples } from "../point-cloud-designer/src/common/qcCommentSamples";
 
 describe("点云审核批注", () => {
+  it("删除整条轨迹后置灰，撤销后恢复，样本和其他帧仍存在的对象不置灰", () => {
+    const comment = createQcComment(
+      {
+        scope: "object",
+        clipId: "a",
+        frameId: "f1",
+        trackId: "car",
+        objectId: "o1",
+      },
+      "调整边界",
+    );
+    const tracks = new Set(["car"]);
+    // 对象在另一帧仍存在时，不依赖当前帧或可见性判定。
+    expect(isQcCommentTargetDeleted(comment, tracks, new Set(["o2"]))).toBe(
+      false,
+    );
+    tracks.delete("car");
+    expect(isQcCommentTargetDeleted(comment, tracks, new Set())).toBe(true);
+    tracks.add("car");
+    expect(isQcCommentTargetDeleted(comment, tracks, new Set())).toBe(false);
+    const objectOnly = { ...comment, trackId: undefined };
+    expect(isQcCommentTargetDeleted(objectOnly, tracks, new Set())).toBe(true);
+    expect(isQcCommentTargetDeleted(objectOnly, tracks, new Set(["o1"]))).toBe(
+      false,
+    );
+    const sample = createQcComment({ scope: "clip", clipId: "a" }, "样本意见");
+    expect(isQcCommentTargetDeleted(sample, new Set(), new Set())).toBe(false);
+  });
   it("同审核批次同对象更新，跨帧、跨样本和历史审核保留独立批注", () => {
     const target = {
       scope: "object" as const,

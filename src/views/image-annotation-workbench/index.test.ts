@@ -1,4 +1,4 @@
-import { useMockFileStorage } from "@/test/mock-file-storage";
+﻿import { useMockFileStorage } from "@/test/mock-file-storage";
 import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { createPinia } from "pinia";
@@ -22,6 +22,7 @@ import { useUserStore } from "@/stores/user";
 const testRoute = vi.hoisted(() => ({ name: "image-annotation-workbench" }));
 const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
+const toggleObjectDetail = vi.hoisted(() => vi.fn());
 // 用户 store 仅提供审核人；认证请求及其路由依赖不在本测试范围。
 vi.mock("@/api/auth", () => ({ getMemberInfoApi: vi.fn() }));
 // 页面测试只验证标注和配置协作，图片加载成功状态由帧 API 专项测试覆盖。
@@ -64,7 +65,11 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       "visibilityChange",
       "groupVisibilityChange",
     ],
-    setup: () => ({ openComments: vi.fn(), focusResult: vi.fn() }),
+    setup: () => ({
+      openComments: vi.fn(),
+      focusResult: vi.fn(),
+      toggleObjectDetail,
+    }),
     template: `<div><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
       <button @click="$emit('sampleComment')">样本批注</button>
       <button @click="$emit('commentSelect', '样本')">定位样本批注</button>
@@ -116,6 +121,7 @@ beforeEach(async () => {
   );
   routerPush.mockReset();
   routerReplace.mockReset();
+  toggleObjectDetail.mockClear();
   vi.spyOn(message, "success");
   vi.spyOn(message, "error");
   vi.spyOn(message, "info");
@@ -161,6 +167,57 @@ function click(page: HTMLElement, label: string): void {
 }
 
 describe("图像标注保存操作", () => {
+  it.each(["image-annotation-workbench", "image-annotation-quality"])(
+    "%s 中 B 仅为选中对象切换属性，输入、弹窗与组合输入不触发",
+    async (mode) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults();
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      testRoute.name = mode;
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "b" }));
+      expect(toggleObjectDetail).not.toHaveBeenCalled();
+      click(page, "选中车辆对象");
+      await nextTick();
+      for (const key of ["b", "B"])
+        document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      expect(toggleObjectDetail).toHaveBeenCalledTimes(2);
+      // 属性显隐不会更换目标，也不拦截输入法、文字输入或组合按键。
+      for (const flags of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { altKey: true },
+        { shiftKey: true },
+        { repeat: true },
+        { isComposing: true },
+      ]) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "b", ...flags }),
+        );
+      }
+      const input = document.createElement("input");
+      page.append(input);
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "b", bubbles: true }),
+      );
+      click(page, "快捷键");
+      await nextTick();
+      expect(page.querySelector(".ahp-content")?.textContent).toContain(
+        "展示/隐藏对象属性面板",
+      );
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "b" }));
+      expect(toggleObjectDetail).toHaveBeenCalledTimes(2);
+      expect(
+        page.querySelector('[aria-label="测试选中对象"]')?.textContent,
+      ).toBe("result-1");
+    },
+  );
   it.each(
     ["image-annotation-workbench", "image-annotation-quality"].flatMap(
       (mode) => [
@@ -216,7 +273,7 @@ describe("图像标注保存操作", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
       await nextTick();
       expect(visible()).toBe(changed);
-      click(page, "帮助");
+      click(page, "快捷键");
       await nextTick();
       expect(page.querySelector(".ahp-content")?.textContent).toContain(action);
       document.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -621,7 +678,7 @@ describe("图像标注保存操作", () => {
         new KeyboardEvent("keydown", { key: "Delete", ...flags }),
       );
     }
-    page.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
+    page.querySelector<HTMLButtonElement>('[aria-label="快捷键"]')!.click();
     await nextTick();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
     expect(await readImageAnnotationMock("sample-1")).toEqual(before);
@@ -1013,7 +1070,7 @@ describe("图像标注保存操作", () => {
         .querySelector('[aria-label="多边形工具"]')
         ?.classList.contains("iaw-tool--active"),
     ).toBe(true);
-    page.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
+    page.querySelector<HTMLButtonElement>('[aria-label="快捷键"]')!.click();
     await nextTick();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
     await nextTick();

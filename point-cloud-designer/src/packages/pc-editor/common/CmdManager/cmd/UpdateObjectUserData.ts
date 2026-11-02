@@ -57,6 +57,7 @@ export default class UpdateObjectUserData extends CmdBase<
         if (objects.length > 0) this.editor.updateObjectRenderInfo(objects);
     }
 
+    /** 批量数据包含独立关键帧切换，不能合并进相邻的单对象属性命令。 */
     canMerge(cmd: UpdateObjectUserData): boolean {
         let data = this.data;
         let offsetTime = Math.abs(this.updateTime - cmd.updateTime);
@@ -64,6 +65,7 @@ export default class UpdateObjectUserData extends CmdBase<
             cmd instanceof UpdateObjectUserData &&
             data.objects === data.objects &&
             !Array.isArray(data.data) &&
+            !Array.isArray(cmd.data.data) &&
             offsetTime < 1000;
 
         return valid;

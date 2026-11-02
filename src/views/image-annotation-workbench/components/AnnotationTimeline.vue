@@ -8,6 +8,8 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
+import { Button, Modal } from "ant-design-vue";
+import { DeleteOutlined } from "@ant-design/icons-vue";
 import AnnotationTimelineControls from "./AnnotationTimelineControls.vue";
 import type { ImageAnnotationResult } from "../types";
 import { getImageAnnotationLabelColor } from "../labelColors";
@@ -30,6 +32,7 @@ const props = withDefaults(
     overlay?: boolean;
     isKeyframe?: boolean;
     canToggleKeyframe?: boolean;
+    deleteDisabled?: boolean;
   }>(),
   {
     resultPanelOpen: true,
@@ -56,7 +59,55 @@ const emit = defineEmits<{
   interpolate: [];
   overlayChange: [enabled: boolean];
   keyframeChange: [enabled: boolean];
+  deleteTrack: [id: string];
 }>();
+const deleteTarget = ref<ImageAnnotationResult>();
+const deleteTargetName = computed(
+  () =>
+    deleteTarget.value?.labelName ??
+    (deleteTarget.value
+      ? `${deleteTarget.value.label}${deleteTarget.value.order}`
+      : ""),
+);
+const deleteModalClass = computed(
+  () =>
+    `iaw-quality-comment-modal${props.light ? " iaw-quality-comment-modal--light" : ""}`,
+);
+const deleteConfirmDisabled = computed(
+  () =>
+    props.readonly || props.loading || props.loadFailed || props.deleteDisabled,
+);
+const canDeleteTrack = computed(() =>
+  Boolean(
+    props.selectedResult &&
+      !props.selectedResult.isGlobalTag &&
+      !props.readonly &&
+      !props.loading &&
+      !props.loadFailed &&
+      !props.deleteDisabled,
+  ),
+);
+/** 固定确认时的对象身份，之后更换选择不会误删新的对象。 */
+function handleDeleteOpen(): void {
+  if (canDeleteTrack.value) deleteTarget.value = props.selectedResult;
+}
+/** 取消只收起确认窗口，不写入标注或操作历史。 */
+function handleDeleteCancel(): void {
+  deleteTarget.value = undefined;
+}
+/** 仅把已确认的目标交给工作台，实际删除及保存由页面统一管理。 */
+function handleDeleteConfirm(): void {
+  if (
+    !deleteTarget.value ||
+    props.readonly ||
+    props.loading ||
+    props.loadFailed ||
+    props.deleteDisabled
+  )
+    return;
+  emit("deleteTrack", deleteTarget.value.id);
+  deleteTarget.value = undefined;
+}
 const { t } = useI18n();
 const timelineZoom = ref(1);
 const trackScroll = ref<HTMLElement>();
@@ -236,7 +287,32 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
         @overlay-change="emit('overlayChange', $event)"
         @keyframe-change="emit('keyframeChange', $event)"
       />
+      <Button
+        v-if="!readonly"
+        class="atl-delete"
+        :disabled="!canDeleteTrack"
+        :title="t('imageAnnotationTimeline.deleteTrack')"
+        :aria-label="t('imageAnnotationTimeline.deleteTrack')"
+        @click="handleDeleteOpen"
+        ><DeleteOutlined
+      /></Button>
     </header>
+    <Modal
+      :open="Boolean(deleteTarget)"
+      :title="t('imageAnnotationTimeline.deleteTrack')"
+      :ok-text="t('imageAnnotationTimeline.confirmDelete')"
+      :cancel-text="t('imageAnnotationTimeline.cancelDelete')"
+      :ok-button-props="{ danger: true, disabled: deleteConfirmDisabled }"
+      :wrap-class-name="deleteModalClass"
+      centered
+      @ok="handleDeleteConfirm"
+      @cancel="handleDeleteCancel"
+      >{{
+        t("imageAnnotationTimeline.deleteTrackConfirm", {
+          name: deleteTargetName,
+        })
+      }}</Modal
+    >
     <div class="atl-body">
       <div class="atl-labels font-xs">
         <label class="atl-auto-load">
@@ -354,6 +430,23 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 }
 .atl-title {
   color: var(--atl-text);
+}
+.atl-delete.ant-btn {
+  justify-self: end;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid var(--atl-control-border);
+  border-radius: 5px;
+  background: var(--atl-panel);
+  color: var(--atl-text);
+}
+.atl-delete.ant-btn:disabled {
+  color: var(--atl-disabled);
+}
+.atl-delete.ant-btn:not(:disabled):hover {
+  color: var(--atl-accent, #1677ff);
+  border-color: currentColor;
 }
 .atl-body {
   display: grid;

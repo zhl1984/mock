@@ -76,7 +76,6 @@ const percent = (value: number) =>
       <h2 id="data-overview-title">
         {{ $t("executiveDashboard.dataOverview.title") }}
       </h2>
-      <span>{{ $t("executiveDashboard.dataOverview.subtitle") }}</span>
     </div>
     <div class="edo-salt edo-card">
       <h3>{{ $t("executiveDashboard.dataOverview.saltTitle") }}</h3>
@@ -99,9 +98,6 @@ const percent = (value: number) =>
       <div class="edo-card edo-composition">
         <div class="edo-composition-head">
           <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
-          <span>{{
-            $t("executiveDashboard.dataOverview.composition.subtitle")
-          }}</span>
         </div>
         <div class="edo-composition-values">
           <div>
@@ -168,7 +164,6 @@ const percent = (value: number) =>
   color: var(--dm-text);
   font-size: 20px;
 }
-.edo-heading span,
 .edo-label,
 .edo-composition-values span,
 .edo-progress-label,
@@ -193,10 +188,6 @@ const percent = (value: number) =>
 }
 .edo-composition-head h3 {
   margin-bottom: 0;
-}
-.edo-composition-head span {
-  color: var(--dm-text-2);
-  font-size: 12px;
 }
 .edo-metrics {
   display: grid;

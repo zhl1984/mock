@@ -401,7 +401,7 @@ onMounted(() => {
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'description'">
               <span class="quality-plan-row-description">
-                {{ record.description || $t("qualityPlan.descriptionEmpty") }}
+                {{ record.description }}
               </span>
             </template>
             <template v-else-if="column.key === 'levels'">

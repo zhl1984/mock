@@ -34,6 +34,7 @@ const props = defineProps<{
   canvasElement?: HTMLElement;
   light?: boolean;
   results: ImageAnnotationResult[];
+  existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
   activeReviewId?: string;
@@ -70,6 +71,23 @@ const keyword = ref("");
 const commentItems = computed(
   () => props.comments ?? createInitialImageAnnotationComments(),
 );
+// 页面传入所有帧中的对象名，避免隐藏对象或未标注当前帧时被误判为删除。
+const existingResultNames = computed(
+  () =>
+    new Set(
+      props.existingResultNames ??
+        props.results.map(
+          (result) => result.labelName ?? `${result.label}${result.order}`,
+        ),
+    ),
+);
+/** 样本批注独立于标签对象；其余沿用对象定位时的名称关联规则。 */
+function isCommentTargetDeleted(comment: ImageAnnotationComment): boolean {
+  return (
+    comment.labelName !== t("imageAnnotationWorkbench.sampleName") &&
+    !existingResultNames.value.has(comment.labelName)
+  );
+}
 const expandedLabels = ref<Record<string, boolean>>({});
 const globalTagsExpanded = ref(false);
 const panelRoot = ref<HTMLElement>();
@@ -209,6 +227,11 @@ function handlePanelClose(): void {
 function handlePanelCloseDetail(): void {
   detailOpen.value = false;
 }
+/** 仅为当前选中对象切换属性，保留选择和功能页签。 */
+function toggleObjectDetail(): void {
+  if (!selectedResult.value) return;
+  detailOpen.value = !detailOpen.value;
+}
 /** 标签分组默认展开，用户折叠状态只保留在当前工作台会话。 */
 function isGroupExpanded(label: string): boolean {
   return expandedLabels.value[label] !== false;
@@ -280,7 +303,7 @@ function handleQualityCommentSave(): void {
 function handleCommentSelect(labelName: string): void {
   emit("commentSelect", labelName);
 }
-defineExpose({ focusResult, openComments });
+defineExpose({ focusResult, openComments, toggleObjectDetail });
 </script>
 
 <template>
@@ -344,7 +367,9 @@ defineExpose({ focusResult, openComments });
             v-model="keyword"
             :aria-label="activeTab === 'results' ? '搜索标签名称' : '搜索批注'"
             :placeholder="
-              activeTab === 'results' ? '请输入对象名称' : '搜索批注'
+              activeTab === 'results'
+                ? '请输入对象名称'
+                : t('imageAnnotationWorkbench.commentPlaceholder')
             "
           />
         </div>
@@ -531,6 +556,9 @@ defineExpose({ focusResult, openComments });
               v-for="comment in card.comments"
               :key="comment.id"
               class="arp-comment"
+              :class="{
+                'arp-comment--deleted': isCommentTargetDeleted(comment),
+              }"
               @click="handleCommentSelect(comment.labelName)"
             >
               <div class="arp-comment-header flex-between">
@@ -989,6 +1017,17 @@ defineExpose({ focusResult, openComments });
 }
 .arp-comment:hover {
   background: rgb(127 150 175 / 8%);
+}
+.arp-comment--deleted,
+.arp-comment--deleted:hover {
+  --arp-comment-color: var(--arp-deleted-text, #64748b);
+  background: var(--arp-deleted-background, #111827);
+}
+.arp-comment--deleted .arp-comment-header,
+.arp-comment--deleted .arp-comment-label,
+.arp-comment--deleted .arp-comment-reason,
+.arp-comment--deleted .arp-comment-type {
+  color: var(--arp-comment-color);
 }
 .arp-comment + .arp-comment {
   border-top: 1px solid

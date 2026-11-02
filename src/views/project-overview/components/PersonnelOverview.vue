@@ -41,7 +41,6 @@ const qualityOption = computed<EChartsOption>(() => ({
   <section class="project-personnel-overview">
     <div class="project-personnel-overview__heading">
       <h2>{{ t("projectOverview.personnel.title") }}</h2>
-      <span>{{ t("projectOverview.personnel.subtitle") }}</span>
     </div>
     <div class="project-personnel-overview__grid">
       <a-card class="project-personnel-overview__card" :bordered="false">
@@ -74,10 +73,6 @@ const qualityOption = computed<EChartsOption>(() => ({
   margin: 0;
   color: var(--dm-text);
   font-size: 20px;
-}
-.project-personnel-overview__heading span {
-  color: var(--dm-text-2);
-  font-size: 12px;
 }
 .project-personnel-overview__grid {
   display: grid;

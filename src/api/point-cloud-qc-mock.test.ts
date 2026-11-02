@@ -41,9 +41,21 @@ describe("点云审核批注 mock API", () => {
     await savePointCloudQcMock("trial", "a", [history, draft]);
     const before = await readPointCloudQcHistoryMock("trial", "a");
     expect(new Set(before.map((item) => item.reviewId)).size).toBe(2);
-    expect(
-      before.every((item) => item.clipId === "a" && item.scope === "clip"),
-    ).toBe(true);
+    expect(before.every((item) => item.clipId === "a")).toBe(true);
+    expect(before).toHaveLength(6);
+    for (const round of [1, 2]) {
+      const objects = before.filter(
+        (item) =>
+          item.reviewId === `a-review-demo-${round}` && item.scope === "object",
+      );
+      expect(objects.map((item) => item.trackName)).toEqual([
+        "小轿车1",
+        "小轿车2",
+      ]);
+      expect(
+        objects.every((item) => item.nature === "required" && item.content),
+      ).toBe(true);
+    }
     const rollback = await clearPointCloudQcMock("trial", ["a", "b"]);
     expect(await readPointCloudQcMock("trial", "a", [])).toEqual([]);
     expect(await readPointCloudQcHistoryMock("trial", "a")).toEqual(before);
@@ -60,6 +72,27 @@ describe("点云审核批注 mock API", () => {
       draft,
     ]);
     expect(await readPointCloudQcHistoryMock("trial", "a")).toEqual(before);
+  });
+  it("旧历史按固定 ID 补齐对象批注，不覆盖已有意见或重复添加", async () => {
+    const old = {
+      ...comment("a"),
+      id: "a-qc-history-sample-2",
+      scope: "clip" as const,
+      reviewId: "a-review-demo-2",
+      content: "已有历史保持不变",
+    };
+    const draft = comment("a");
+    await writeTestMockRecord("point-cloud-qc:tiny", {
+      clips: { a: [draft] },
+      histories: { a: [old] },
+    });
+    const list = await readPointCloudQcHistoryMock("tiny", "a");
+    expect(list).toHaveLength(6);
+    expect(list[0]).toEqual(old);
+    expect(await readPointCloudQcHistoryMock("tiny", "a")).toEqual(list);
+    expect(await readPointCloudQcMock("tiny", "a", [])).toEqual([draft]);
+    await clearPointCloudQcMock("tiny", ["a"]);
+    expect(await readPointCloudQcHistoryMock("tiny", "a")).toEqual(list);
   });
   it("并发读改写不会覆盖其他样本，同样本已有记录不重复生成种子", async () => {
     const a = comment("a"),

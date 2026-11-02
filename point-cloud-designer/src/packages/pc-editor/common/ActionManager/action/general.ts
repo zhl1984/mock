@@ -41,8 +41,15 @@ export const deleteObject = define({
         return editor.pc.selection.length > 0;
     },
     execute(editor: Editor) {
-        let object = editor.pc.selection[0];
-        editor.cmdManager.execute('delete-object', object);
+        // 仅在当前帧查找选中对象的同轨迹图元，包含相机投影，不遍历其他帧。
+        const selected = editor.pc.selection[0];
+        const trackId = selected.userData.trackId;
+        const objects = trackId
+            ? [...editor.pc.getAnnotate3D(), ...editor.pc.getAnnotate2D()].filter(
+                  (object) => object.userData.trackId === trackId,
+              )
+            : [selected];
+        editor.cmdManager.execute('delete-object', objects);
     },
 });
 

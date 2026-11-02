@@ -25,6 +25,7 @@ import {
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
+import { normalizeCellText } from "./utils/cell-text";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
 defineOptions({ name: "AppTable", inheritAttrs: false });
@@ -254,6 +255,24 @@ function syncQueryToPagination(
   };
 }
 
+/** 在原生渲染、业务 customRender 和 bodyCell 插槽之后统一文本空值。 */
+const transformCellText: NonNullable<TableProps["transformCellText"]> = (
+  context,
+) => {
+  const content = props.transformCellText
+    ? props.transformCellText(context)
+    : context.text;
+  // 操作列没有业务文本数据，权限隐藏或空操作不应额外显示横线。
+  const { column } = context;
+  if (
+    column.dataIndex === undefined ||
+    column.className?.split(/\s+/).includes("table-actions-cell")
+  ) {
+    return content;
+  }
+  return normalizeCellText(content);
+};
+
 const mergedTableProps = computed<Partial<TableProps>>(() => {
   /** 过滤平台自有 Props，保留所有原生 Table Props 交给 a-table。 */
   const forwarded = { ...props, ...attrs } as Partial<TableProps> &
@@ -274,6 +293,7 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
     scroll: resolvedScroll.value,
     tableLayout: forwarded.tableLayout ?? "fixed",
     onChange: handleTableChange,
+    transformCellText,
   } as Partial<TableProps>;
 });
 

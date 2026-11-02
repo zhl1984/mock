@@ -404,7 +404,6 @@ const activeRows = computed(() =>
   <section class="project-performance-overview">
     <div class="project-performance-overview__heading">
       <h2>{{ t("projectOverview.performance.title") }}</h2>
-      <span>{{ t("projectOverview.performance.subtitle") }}</span>
     </div>
     <a-card class="project-performance-overview__card" :bordered="false">
       <a-tabs v-model:active-key="activeTab">
@@ -465,10 +464,6 @@ const activeRows = computed(() =>
   margin: 0;
   color: var(--dm-text);
   font-size: 20px;
-}
-.project-performance-overview__heading span {
-  color: var(--dm-text-2);
-  font-size: 12px;
 }
 .project-performance-overview__card {
   position: relative;

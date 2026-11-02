@@ -9,9 +9,10 @@ import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtur
 import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 
 type ResultPanelExpose = {
+  toggleObjectDetail: () => void;
   focusResult: (
     result: ImageAnnotationResult,
-    options?: { preserveTab?: boolean },
+    options?: { preserveTab?: boolean; openDetail?: boolean },
   ) => Promise<void>;
 };
 
@@ -30,6 +31,102 @@ afterEach(() => {
 });
 
 describe("AnnotationResultPanel", () => {
+  it("对象删除后所有关联批注置灰，撤回恢复；隐藏对象、样本批注和其他帧对象不误置灰", async () => {
+    const results = ref(createImageAnnotationTestResults());
+    const allNames = ref<string[] | undefined>();
+    const onCommentSelect = vi.fn();
+    const comments: ImageAnnotationComment[] = [
+      {
+        id: "sample",
+        order: 1,
+        labelName: "样本",
+        reason: "样本意见",
+        type: "suggestion",
+      },
+      {
+        id: "car-1",
+        order: 2,
+        labelName: "车辆1",
+        reason: "对象意见",
+        type: "must-fix",
+      },
+      {
+        id: "car-2",
+        order: 3,
+        labelName: "车辆1",
+        reason: "历史意见",
+        type: "suggestion",
+      },
+      {
+        id: "missing",
+        order: 4,
+        labelName: "已删除对象",
+        reason: "保留批注",
+        type: "must-fix",
+      },
+      {
+        id: "other-frame",
+        order: 5,
+        labelName: "其他帧对象",
+        reason: "未在当前帧出现",
+        type: "must-fix",
+      },
+    ];
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results: results.value,
+        existingResultNames: allNames.value,
+        comments,
+        onCommentSelect,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')!
+      .click();
+    await nextTick();
+    const rows = () => [
+      ...container.querySelectorAll<HTMLElement>(".arp-comment"),
+    ];
+    const deleted = (name: string) =>
+      rows()
+        .filter(
+          (row) =>
+            row.querySelector(".arp-comment-label")?.textContent?.trim() ===
+            name,
+        )
+        .every((row) => row.classList.contains("arp-comment--deleted"));
+    expect(deleted("已删除对象")).toBe(true);
+    expect(deleted("车辆1")).toBe(false);
+    expect(deleted("样本")).toBe(false);
+    results.value[0]!.visible = false;
+    await nextTick();
+    expect(deleted("车辆1")).toBe(false);
+    const original = [...results.value];
+    results.value = results.value.filter((result) => result.id !== "result-1");
+    await nextTick();
+    expect(deleted("车辆1")).toBe(true);
+    expect(rows()).toHaveLength(5);
+    rows()
+      .find((row) => row.textContent?.includes("对象意见"))!
+      .click();
+    expect(onCommentSelect).toHaveBeenCalledWith("车辆1");
+    results.value = original;
+    allNames.value = [
+      ...original.map(
+        (result) => result.labelName ?? `${result.label}${result.order}`,
+      ),
+      "其他帧对象",
+    ];
+    await nextTick();
+    expect(deleted("车辆1")).toBe(false);
+    expect(deleted("其他帧对象")).toBe(false);
+    expect(deleted("已删除对象")).toBe(true);
+  });
+
   it("仅审核批注页签在审核模式提供样本批注入口，保存期间禁用", async () => {
     const isQualityMode = ref(false);
     const storageBusy = ref(false);
@@ -48,7 +145,7 @@ describe("AnnotationResultPanel", () => {
     mountedApps.push(() => app.unmount());
     const findButton = () =>
       Array.from(container.querySelectorAll("button")).find(
-        (button) => button.textContent?.trim() === "样本批注",
+        (button) => button.getAttribute("aria-label") === "样本批注",
       );
     isQualityMode.value = true;
     await nextTick();
@@ -408,10 +505,14 @@ describe("AnnotationResultPanel", () => {
     expect(container.querySelector(".arp-header strong")?.textContent).toBe(
       "审核批注",
     );
+    // 未选中对象时快捷入口不改变隐藏状态。
+    panel.value?.toggleObjectDetail();
+    await nextTick();
+    expect(container.querySelector(".arp-detail-slot")).toBeNull();
 
     selectedResultId.value = result.id;
     await nextTick();
-    await panel.value?.focusResult(result);
+    await panel.value?.focusResult(result, { openDetail: true });
     await nextTick();
 
     expect(container.querySelector(".arp-header strong")?.textContent).toBe(
@@ -432,6 +533,17 @@ describe("AnnotationResultPanel", () => {
     await nextTick();
     await panel.value?.focusResult(result, { preserveTab: true });
     await nextTick();
+    expect(container.querySelector(".arp-header strong")?.textContent).toBe(
+      "审核批注",
+    );
+    // 快捷入口只切换详情，不取消选择，也不把审核批注页签切回对象列表。
+    panel.value?.toggleObjectDetail();
+    await nextTick();
+    expect(container.querySelector(".arp-detail-slot")).toBeNull();
+    panel.value?.toggleObjectDetail();
+    await nextTick();
+    expect(container.querySelector(".arp-detail-slot")).not.toBeNull();
+    expect(selectedResultId.value).toBe(result.id);
     expect(container.querySelector(".arp-header strong")?.textContent).toBe(
       "审核批注",
     );

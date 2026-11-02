@@ -17,13 +17,11 @@ const props = withDefaults(
     showHealth?: boolean;
     progressMode?: "range" | "risk";
     titleKey?: string;
-    subtitleKey?: string;
   }>(),
   {
     showHealth: true,
     progressMode: "range",
     titleKey: "executiveDashboard.projectOverview.title",
-    subtitleKey: "executiveDashboard.projectOverview.subtitle",
   },
 );
 type Key = "normal" | "attention" | "risk";
@@ -41,7 +39,6 @@ const displayedHealth = computed(() =>
   <section class="executive-project-overview">
     <div class="epo-heading">
       <h2>{{ $t(props.titleKey) }}</h2>
-      <span>{{ $t(props.subtitleKey) }}</span>
     </div>
     <div v-if="props.showHealth" class="epo-card">
       <h3>{{ $t("executiveDashboard.projectOverview.healthTitle") }}</h3>
@@ -87,7 +84,6 @@ const displayedHealth = computed(() =>
   color: var(--dm-text);
   font-size: 20px;
 }
-.epo-heading span,
 .epo-label {
   color: var(--dm-text-2);
   font-size: 12px;

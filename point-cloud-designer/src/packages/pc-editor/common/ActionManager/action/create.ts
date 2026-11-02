@@ -58,6 +58,7 @@ function showLoading(position: THREE.Vector3, view: MainRenderView) {
 }
 
 export const createObjectWith3 = define({
+    repeatAfterComplete: true,
     valid(editor: Editor) {
         let state = editor.state;
         return (
@@ -69,17 +70,22 @@ export const createObjectWith3 = define({
     end(editor: Editor) {
         let action = this.action as CreateAction;
         action.end();
+        editor.state.config.active3DBox = false;
         editor.state.status = StatusType.Default;
     },
+    /** 每次完成一个独立对象；管理器会继续等待下一次绘制，取消后丢弃过期结果。 */
     execute(editor: Editor) {
         let view = editor.pc.renderViews.find((e) => e instanceof MainRenderView) as MainRenderView;
         if (view) {
             let action = view.getAction('create-obj') as CreateAction;
             this.action = action;
 
-            editor.state.status = StatusType.Create;
+            // 工具选中只表示等待下一次绘制，不能阻塞时间轴和对象列表等独立功能。
+            editor.state.config.active3DBox = true;
+            editor.state.status = StatusType.Default;
             const config = editor.state.config;
             const isAIbox = config.boxMethod === 'AI';
+            const drawingFrame = editor.getCurrentFrame();
             let points = editor.pc.groupPoints.children[0] as Points;
             let positions = points.geometry.attributes['position'] as THREE.BufferAttribute;
             return new Promise<any>((resolve) => {
@@ -89,7 +95,7 @@ export const createObjectWith3 = define({
                         startClick: !isAIbox,
                         startMouseDown: isAIbox,
                     },
-                    async (data: THREE.Vector2[]) => {
+                    async function handleCreated(data: THREE.Vector2[]) {
                         let transform: Required<
                             Pick<ITransform, 'position' | 'rotation' | 'scale'>
                         >;
@@ -148,6 +154,16 @@ export const createObjectWith3 = define({
                             getMiniBox1(transform, positions, editor.state.config.heightRange);
                         }
 
+                        // 自动贴边返回前可能已切帧或切工具，不向新会话写入旧对象。
+                        if (
+                            editor.getCurrentFrame() !== drawingFrame ||
+                            action.callback !== handleCreated ||
+                            editor.actionManager.currentAction?.name !== 'createObjectWith3' ||
+                            editor.state.status !== StatusType.Create
+                        ) {
+                            resolve(undefined);
+                            return;
+                        }
                         transform.scale.x = Math.max(0.2, transform.scale.x);
                         transform.scale.y = Math.max(0.2, transform.scale.y);
                         transform.scale.z = Math.max(0.2, transform.scale.z);
@@ -220,6 +236,10 @@ export const createObjectWith3 = define({
                         });
 
                         resolve(box);
+                    },
+                    () => {
+                        // 实际落点后才进入绘制状态；新对象完成后下一轮自动恢复空闲。
+                        editor.state.status = StatusType.Create;
                     },
                 );
             });

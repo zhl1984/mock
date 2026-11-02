@@ -20,6 +20,7 @@ const en = {
     'help-action-zoom': 'Zoom image',
     'help-action-drag': 'Drag image',
     'help-action-toggleLabels': 'Show/hide labels',
+    'help-action-toggleObjectDetail': 'Show/hide object properties panel',
     'help-action-cancel': 'Cancel operation',
     'title-action': 'Actions',
     'title-edit': 'Edit Cuboid',

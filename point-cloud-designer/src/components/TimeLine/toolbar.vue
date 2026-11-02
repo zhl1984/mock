@@ -34,7 +34,7 @@
                     class="pc-atc-frame"
                     inputmode="numeric"
                     :aria-label="$$('timeline-current')"
-                    :disabled="disable"
+                    :disabled="frameDisabled"
                     @pressEnter="handleFrameCommit"
                     @blur="handleFrameCommit"
                 />
@@ -69,7 +69,7 @@
                 <a-button
                     v-if="canEdit()"
                     class="pc-atc-command"
-                    :disabled="disable"
+                    :disabled="interpolateDisabled"
                     :title="$$('timeline-interpolate-tip')"
                     :aria-label="$$('btn-interpolate')"
                     @click="onInterpolate"
@@ -93,6 +93,15 @@
                     >{{ $$('btn-stack') }}</a-checkbox
                 >
             </div>
+            <a-button
+                v-if="canEdit()"
+                class="pc-timeline-delete"
+                :disabled="deleteTrackDisabled"
+                :title="$$('timeline-delete-track')"
+                :aria-label="$$('timeline-delete-track')"
+                @click="handleDeleteTrack"
+                ><template #icon><DeleteOutlined /></template
+            ></a-button>
         </header>
     </a-config-provider>
 </template>
@@ -111,22 +120,23 @@
         ReloadOutlined,
         CaretRightFilled,
         PauseOutlined,
+        DeleteOutlined,
     } from '@ant-design/icons-vue';
     import { useInjectEditor } from '../../state';
     import {
         reinterpolateTrack,
         setObjectKeyframeOnFrame,
         resolveSelectedTrackId,
+        isTrackKeyframeOnFrame,
     } from '../../common/objectKeyframes';
     import { useSelectedTrackId } from '../../hook/useSelectedTrackId';
-    import { Event } from 'pc-editor';
-    import type { IUserData } from 'pc-editor';
+    import { StatusType, type IUserData } from 'pc-editor';
     import { getStackMode, setStackMode as persistStackMode } from '../../common/demoStore';
     import { setStackMode as applyStackMode } from '../../common/stackFrames';
     const props = defineProps<{
         state: IBottomState;
     }>();
-    const { canEdit, canOperate } = useUI();
+    const { canEdit, canOperate, canChangeFrame } = useUI();
     const editor = useInjectEditor();
     const $$ = editor.bindLocale(headerLocale);
     const iState = reactive({
@@ -138,6 +148,59 @@
     });
     const currentFrame = computed(() => editor.state.frames[editor.state.frameIndex]);
     const selectedTrackId = useSelectedTrackId();
+    const deletingTrack = ref(false);
+    const deleteTrackBusy = computed(
+        () =>
+            editor.bsState.saving ||
+            editor.bsState.validing ||
+            editor.bsState.submitting ||
+            editor.bsState.modifying ||
+            editor.state.status !== StatusType.Default ||
+            props.state.play,
+    );
+    const deleteTrackDisabled = computed(
+        () =>
+            deletingTrack.value ||
+            deleteTrackBusy.value ||
+            !selectedTrackId.value ||
+            currentFrame.value?.loadState !== 'complete',
+    );
+    /** 固定对象与样本上下文；取消确认不执行命令，全帧删除作为一次撤销步骤。 */
+    async function handleDeleteTrack(): Promise<void> {
+        const trackId = selectedTrackId.value;
+        if (!trackId || deleteTrackDisabled.value || !canEdit()) return;
+        const frames = editor.state.frames;
+        const name = props.state.trackTargetLine.trackName || trackId;
+        try {
+            await editor.showConfirm({
+                title: $$('timeline-delete-track'),
+                subTitle: $$('timeline-delete-track-confirm', { name }),
+                okText: editor.lang('btnDelete'),
+                cancelText: editor.lang('btnCancelText'),
+                okDanger: true,
+                centered: true,
+            });
+        } catch {
+            // 确认弹窗通过拒绝 Promise 表达取消，不修改对象及撤销历史。
+            return;
+        }
+        // 弹窗期间若切换样本或进入只读模式，原上下文不可再执行删除。
+        if (editor.state.frames !== frames || !canEdit() || deleteTrackBusy.value) return;
+        deletingTrack.value = true;
+        try {
+            // 对象结果可能尚未缓存；全帧删除必须包含未查看过的帧，且不能覆盖已编辑帧。
+            await editor.loadManager.loadAllObjects();
+            if (editor.state.frames !== frames || !canEdit() || deleteTrackBusy.value) return;
+            if (frames.some((frame) => !editor.dataManager.getFrameObject(frame.id))) {
+                editor.showMsg('error', $$('timeline-delete-load-error'));
+                return;
+            }
+            editor.trackManager.deleteObjectByTrack(trackId, frames);
+            if (resolveSelectedTrackId(editor) === trackId) editor.selectObject();
+        } finally {
+            deletingTrack.value = false;
+        }
+    }
     const isKeyframe = computed(() => {
         if (!selectedTrackId.value) return false;
         // 标注数据并非深度响应式，使用时间轴事件刷新后的对象快照驱动勾选回显。
@@ -146,11 +209,27 @@
             | undefined;
         return Boolean(data && data.annotateSource !== 'interpolated');
     });
+    // 复用事件刷新的轨迹快照，关键帧切换及撤销后立即同步按钮，不计入插值帧。
+    const interpolateDisabled = computed(() => {
+        const track = props.state.trackTargetLine;
+        if (disable.value || !selectedTrackId.value || track.trackId !== selectedTrackId.value)
+            return true;
+        const keyframes = track.list.filter(
+            (data: IUserData & { annotateSource?: string }) =>
+                data && data.annotateSource !== 'interpolated',
+        );
+        return keyframes.length < 2;
+    });
     const inputFrame = ref<string | number>(editor.state.frameIndex + 1);
     const speedDownDisabled = computed(() => !canOperate() || props.state.playSpeed <= 0.5);
     const speedUpDisabled = computed(() => !canOperate() || props.state.playSpeed >= 4);
     const keyframeDisabled = computed(
-        () => disable.value || !currentFrame.value || !selectedTrackId.value,
+        () =>
+            disable.value ||
+            currentFrame.value?.loadState !== 'complete' ||
+            !selectedTrackId.value ||
+            props.state.trackTargetLine.trackId !== selectedTrackId.value ||
+            !props.state.trackTargetLine.list[editor.state.frameIndex],
     );
     const playIcon = computed(() => (props.state.play ? PauseOutlined : CaretRightFilled));
     const playTitle = computed(() =>
@@ -159,7 +238,7 @@
     /** 输入提交统一规范为合法整数，空值或非法值还原当前帧。 */
     function handleFrameCommit(): void {
         const value = Number(inputFrame.value);
-        if (!disable.value && String(inputFrame.value).trim() && Number.isFinite(value)) {
+        if (!frameDisabled.value && String(inputFrame.value).trim() && Number.isFinite(value)) {
             iState.frameIndex = Math.max(1, Math.min(total.value, Math.floor(value)));
             changeFrameIndex('Input');
         }
@@ -183,10 +262,10 @@
     );
 
     const isPreDisabled = computed(() => {
-        return editor.state.frameIndex <= 0 || disable.value;
+        return editor.state.frameIndex <= 0 || frameDisabled.value;
     });
     const isNextDisabled = computed(() => {
-        return editor.state.frameIndex >= editor.state.frames.length - 1 || disable.value;
+        return editor.state.frameIndex >= editor.state.frames.length - 1 || frameDisabled.value;
     });
     const total = computed(() => {
         return editor.state.frames.length;
@@ -226,8 +305,9 @@
         }
     }
 
-    /** 插帧继续由用户主动触发，缺少轨迹或关键帧时保持原提示。 */
+    /** 至少两个关键帧才允许主动插帧，保留播放和绘制期间的操作保护。 */
     function onInterpolate() {
+        if (!canEdit() || interpolateDisabled.value) return;
         const trackId = resolveSelectedTrackId(editor);
         if (!trackId) {
             editor.showMsg('warning', '请先选中需要插值的轨迹对象');
@@ -242,17 +322,17 @@
         }
     }
 
-    /** 复选框仅调用现有关键帧命令，变更后刷新时间轴快照。 */
+    /** 从实际对象读取状态，切换成功后立即刷新时间轴和复选框，不删除对象。 */
     function onToggleKeyframe() {
+        if (!canEdit() || keyframeDisabled.value) return;
         const trackId = resolveSelectedTrackId(editor);
         if (!trackId) {
             editor.showMsg('warning', '请先选中一个对象');
             return;
         }
 
-        const next = !isKeyframe.value;
-        setObjectKeyframeOnFrame(editor, trackId, editor.state.frameIndex, next);
-        editor.dispatchEvent({ type: Event.ANNOTATE_CHANGE });
+        const next = !isTrackKeyframeOnFrame(editor, trackId, editor.state.frameIndex);
+        if (!setObjectKeyframeOnFrame(editor, trackId, editor.state.frameIndex, next)) return;
         emit('updateTrackLine', true);
         editor.showMsg('success', next ? '已标记为关键帧' : '已取消关键帧');
     }
@@ -298,6 +378,7 @@
     const disable = computed(() => {
         return !canOperate() || props.state.play;
     });
+    const frameDisabled = computed(() => !canChangeFrame() || props.state.play);
 </script>
 <style lang="less">
     .pc-timeline-toolbar {
@@ -313,6 +394,23 @@
         font-size: 14px;
         line-height: normal;
         color: var(--pc-timeline-text);
+    }
+    .pc-timeline-delete.ant-btn {
+        justify-self: end;
+        width: 25px;
+        height: 25px;
+        padding: 0;
+        border: 1px solid var(--pc-timeline-control-border, #2a405d);
+        border-radius: 5px;
+        background: var(--pc-timeline-panel, #0b1220);
+        color: var(--pc-timeline-text);
+    }
+    .pc-timeline-delete.ant-btn:disabled {
+        color: var(--pc-timeline-disabled, #4f5d72);
+    }
+    .pc-timeline-delete.ant-btn:not(:disabled):hover {
+        color: #1677ff;
+        border-color: currentColor;
     }
     .pc-timeline-controls {
         display: flex;

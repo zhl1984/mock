@@ -107,6 +107,7 @@
             titleKey: 'help-group-other',
             shortcuts: [
                 { id: 'toggleLabels', keys: [['M']] },
+                { id: 'toggleObjectDetail', keys: [['B']] },
                 { id: 'cancel', keys: [['Esc']] },
             ],
         },

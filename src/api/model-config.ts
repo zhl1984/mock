@@ -58,6 +58,22 @@ export interface ModelConfigPageData {
   total: number;
 }
 
+/** 接口摘要允许省略标签；页面业务模型仍统一使用数组。 */
+type ModelConfigRecordDto = Omit<ModelConfigRecord, "labels"> & {
+  labels?: ModelOutputLabel[] | null;
+};
+type ModelConfigPageDto = Omit<ModelConfigPageData, "list"> & {
+  list: ModelConfigRecordDto[];
+};
+
+/** 在 API 边界补齐未返回的输出标签，避免列表及详情转换因 map 调用失败。 */
+function normalizeModelRecord(model: ModelConfigRecordDto): ModelConfigRecord {
+  return {
+    ...model,
+    labels: Array.isArray(model.labels) ? model.labels : [],
+  };
+}
+
 /** 新增模型时提交的模型基础信息和输出标签。 */
 export interface CreateModelConfigInput {
   apiEndpoint: string;
@@ -130,7 +146,7 @@ async function getModelPage(
   params: Omit<ModelConfigPageParams, "selfIterationEnabled">,
 ): Promise<ModelConfigPageData> {
   const response = await http.get<
-    ModelConfigApiResponse<ModelConfigPageData | null>
+    ModelConfigApiResponse<ModelConfigPageDto | null>
   >(MODEL_CONFIG_API.modelPage, { params });
   const page = unwrap(response);
   if (
@@ -142,7 +158,7 @@ async function getModelPage(
     page.pageSize <= 0
   )
     throw new Error(i18n.global.t("modelConfig.feedback.invalidPage"));
-  return page;
+  return { ...page, list: page.list.map(normalizeModelRecord) };
 }
 
 /** 查询模型分页；开启筛选跨页读取实际开关值，避免仅过滤当前页而遗漏模型。 */
@@ -192,10 +208,10 @@ export async function getModelConfigPageApi(
 export async function getModelConfigDetailApi(
   modelId: string | number,
 ): Promise<ModelConfigRecord> {
-  const response = await http.get<ModelConfigApiResponse<ModelConfigRecord>>(
+  const response = await http.get<ModelConfigApiResponse<ModelConfigRecordDto>>(
     MODEL_CONFIG_API.modelDetail(modelId),
   );
-  return unwrap(response);
+  return normalizeModelRecord(unwrap(response));
 }
 
 /** 创建模型及其首个版本配置。 */
