@@ -54,7 +54,6 @@ const overviewItems = computed(() =>
   <section class="executive-overview" aria-labelledby="overview-title">
     <div class="eo-heading">
       <h2 id="overview-title">{{ $t("executiveDashboard.overview.title") }}</h2>
-      <span>{{ $t("executiveDashboard.overview.subtitle") }}</span>
     </div>
     <div class="eo-card">
       <div
@@ -89,10 +88,6 @@ const overviewItems = computed(() =>
   margin: 0;
   color: var(--dm-text);
   font-size: 20px;
-}
-.eo-heading span {
-  color: var(--dm-text-3);
-  font-size: 12px;
 }
 .eo-card {
   display: grid;

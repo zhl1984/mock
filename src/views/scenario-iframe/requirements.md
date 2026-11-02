@@ -508,7 +508,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 公共标签面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只提供业务加载状态，不重复实现加载布局。公共标签面板在业务加载结束后发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失；不得为提前结束加载态而改变原通信时序。
 
-场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并回发同一标注的 `ANNOTATION_ACTIVATE` 让宿主展开属性浮层；宿主对已选标注不再次回传，避免循环。找不到关联对象时不猜测归属。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
+场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并发送 `PROPERTY_PANEL_OPEN` 让宿主展开属性浮层。不回传 `ANNOTATION_ACTIVATE`，避免宿主重复跳转或改写续写对象。找不到关联对象时不猜测归属，也不展开属性浮层。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
 
 两个 2D iframe 通过消息管理器协作：标签面板在对象激活、标签切换和收到 `PROPERTY_PANEL_READY` 时发送 `PROPERTY_OBJECT_SYNC`（含 `objectId`、`schema`、`values`、`qualityTarget`），属性面板据此渲染属性和内联质检表单；属性编辑后发送 `PROPERTY_VALUES_CHANGE`（含 `objectId` 与本次变化字段），标签面板按对象 ID 合并到本地可写副本。合并完成后标签面板必须向宿主发送 `ANNOTATION_ATTRIBUTES_CHANGE`，载荷包含 `objectId`、关联的 `annotationIds` 与完整 `labelAttributes`；宿主据此更新其几何对象保存快照，确保后续保存请求携带最新属性。对象激活同时向宿主发送 `ANNOTATION_ACTIVATE` 定位标注；对象删除后发送 `ANNOTATIONS_SAVE_REQUEST` 请求宿主持久化删除后的完整标注快照；属性面板的内联批注由布局直接调用质检问题保存接口，不经过宿主消息。
 

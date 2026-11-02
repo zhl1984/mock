@@ -1,5 +1,6 @@
+import { message } from "ant-design-vue";
 import { createApp, defineComponent, h, nextTick } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -25,21 +26,26 @@ function createProject(): WorkbenchProject {
   };
 }
 
-/** 挂载可领取项目，并提供任务管理的项目任务页路由。 */
-function mountProjects() {
+/** 挂载可领取项目。未注册任务管理路由时用于验证权限提示。 */
+function mountProjects(includeTaskRoute = true) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: { template: "<div />" } },
-      {
-        path: "/task-management/:id",
-        name: "task-management-project-task",
-        component: { template: "<div />" },
-      },
+      ...(includeTaskRoute
+        ? [
+            {
+              path: "/task-management/:id",
+              name: "task-management-project-task",
+              component: { template: "<div />" },
+            },
+          ]
+        : []),
     ],
   });
   const root = defineComponent({
-    setup: () => () => h(WorkbenchClaimableProjects, { items: [createProject()] }),
+    setup: () => () =>
+      h(WorkbenchClaimableProjects, { items: [createProject()] }),
   });
   const container = document.createElement("div");
   const app = createApp(root);
@@ -52,7 +58,10 @@ function mountProjects() {
   return { container, router };
 }
 
-afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
+afterEach(() => {
+  mountedApps.splice(0).forEach((unmount) => unmount());
+  vi.restoreAllMocks();
+});
 
 describe("WorkbenchClaimableProjects navigation", () => {
   it("opens the project task page with the card project code", async () => {
@@ -67,5 +76,26 @@ describe("WorkbenchClaimableProjects navigation", () => {
 
     expect(router.currentRoute.value.name).toBe("task-management-project-task");
     expect(router.currentRoute.value.params.id).toBe("PRJ-1001");
+  });
+
+  it("warns when task management is unavailable", async () => {
+    const warning = vi
+      .spyOn(message, "warning")
+      .mockImplementation(() => undefined as never);
+    const { container, router } = mountProjects(false);
+    const action = [...container.querySelectorAll("button")].find((item) =>
+      item.textContent?.includes("进入项目"),
+    );
+
+    action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+
+    expect(warning).toHaveBeenCalledWith({
+      key: "workbench-task-management-denied",
+      content: "当前角色未开启任务管理菜单权限，请联系管理员开启",
+    });
+    expect(router.currentRoute.value.name).not.toBe(
+      "task-management-project-task",
+    );
   });
 });

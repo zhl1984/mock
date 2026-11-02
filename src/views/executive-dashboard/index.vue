@@ -180,10 +180,7 @@ onScopeDispose(() => {
 <template>
   <div class="executive-dashboard">
     <header class="ed-header flex-wrap">
-      <div class="ed-title-group">
-        <h1 class="ed-title">{{ $t("executiveDashboard.title") }}</h1>
-        <span class="ed-badge">{{ $t("executiveDashboard.badge") }}</span>
-      </div>
+      <h1 class="ed-title">{{ $t("executiveDashboard.title") }}</h1>
       <div
         class="ed-filters flex-wrap"
         :aria-label="$t('executiveDashboard.filters.ariaLabel')"
@@ -286,28 +283,17 @@ onScopeDispose(() => {
   flex-wrap: nowrap;
 }
 
-.ed-title-group,
 .ed-filters,
 .ed-filter {
   display: flex;
   align-items: center;
 }
 
-.ed-title-group {
-  gap: 12px;
-}
 .ed-title {
   margin: 0;
   color: var(--dm-text);
   font-size: 24px;
   line-height: 32px;
-}
-.ed-badge {
-  padding: 3px 8px;
-  border: 1px solid var(--dm-primary);
-  border-radius: 3px;
-  color: var(--dm-primary);
-  font-size: 12px;
 }
 .ed-filters {
   gap: 16px;

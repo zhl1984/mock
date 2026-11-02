@@ -40,7 +40,7 @@ export type LabelPanelEmit = {
     event: "annotations-save-request",
     payload: { annotationIds: Array<string | number> },
   ): void;
-  /** 固定条目无画布标注时，单独请求宿主展开属性面板。 */
+  /** 请求宿主展开属性面板。固定条目没有画布标注，画布激活对象时也不回传标注选中。 */
   (event: "property-open"): void;
   /** 属性合并后通知宿主更新后续保存使用的对象快照。 */
   (
@@ -499,7 +499,8 @@ export function useLabelPanelState(
     );
     annotationId.value = matchedAnnotationId ?? nextAnnotationId;
     sendPropertySnapshot();
-    // 激活来自画布，不再回传 annotation-activate，避免宿主重复跳转并改写续写对象。
+    // 不回传 annotation-activate，避免宿主重复跳转并改写续写对象。属性浮层单独展开。
+    emit("property-open");
   }
 
   /** 属性面板编辑回传按对象 ID 合并，不盲写当前选中对象。 */

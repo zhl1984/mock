@@ -1,5 +1,6 @@
+import { message } from "ant-design-vue";
 import { createApp, defineComponent, h, nextTick } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
@@ -54,6 +55,7 @@ function mountTodos(
     processedCount: 1,
     sampleTotal: 10,
   },
+  includeTaskRoute = true,
 ): { container: HTMLElement; router: Router } {
   installMatchMedia();
   const items = Array.from({ length: count }, (_, index) => ({
@@ -64,11 +66,15 @@ function mountTodos(
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: { template: "<div />" } },
-      {
-        path: "/task-management/:id/task/:taskId",
-        name: "task-management-task-detail",
-        component: { template: "<div />" },
-      },
+      ...(includeTaskRoute
+        ? [
+            {
+              path: "/task-management/:id/task/:taskId",
+              name: "task-management-task-detail",
+              component: { template: "<div />" },
+            },
+          ]
+        : []),
     ],
   });
   const root = defineComponent({
@@ -85,7 +91,10 @@ function mountTodos(
   return { container, router };
 }
 
-afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
+afterEach(() => {
+  mountedApps.splice(0).forEach((unmount) => unmount());
+  vi.restoreAllMocks();
+});
 
 // 防止未完成任务因四舍五入提前显示 100%，并覆盖空任务与完成边界。
 describe("WorkbenchTodos progress", () => {
@@ -147,6 +156,36 @@ describe("WorkbenchTodos pagination", () => {
         id: "PJ202610180001",
         taskId: "1",
       });
+    },
+  );
+
+  it.each(["ANNOTATION", "QUALITY"] as const)(
+    "warns when task management is unavailable for a %s todo",
+    async (taskType) => {
+      const warning = vi
+        .spyOn(message, "warning")
+        .mockImplementation(() => undefined as never);
+      const { container, router } = mountTodos(
+        1,
+        taskType,
+        { processedCount: 1, sampleTotal: 10 },
+        false,
+      );
+      const actionLabel = taskType === "ANNOTATION" ? "继续标注" : "继续审核";
+      const action = [...container.querySelectorAll("button")].find((item) =>
+        item.textContent?.includes(actionLabel),
+      );
+
+      action?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await nextTick();
+
+      expect(warning).toHaveBeenCalledWith({
+        key: "workbench-task-management-denied",
+        content: "当前角色未开启任务管理菜单权限，请联系管理员开启",
+      });
+      expect(router.currentRoute.value.name).not.toBe(
+        "task-management-task-detail",
+      );
     },
   );
 

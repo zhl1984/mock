@@ -92,7 +92,6 @@ function handleTrendPeriodChange(value: TrendPeriod) {
       <h2 id="data-overview-title">
         {{ $t("executiveDashboard.dataOverview.title") }}
       </h2>
-      <span>{{ $t("executiveDashboard.dataOverview.subtitle") }}</span>
     </div>
     <div class="edo-salt edo-card">
       <h3>{{ $t("executiveDashboard.dataOverview.saltTitle") }}</h3>
@@ -181,7 +180,6 @@ function handleTrendPeriodChange(value: TrendPeriod) {
   color: var(--dm-text);
   font-size: 20px;
 }
-.edo-heading span,
 .edo-label,
 .edo-composition-values span,
 .edo-progress-label,
