@@ -152,6 +152,8 @@ export interface ScenarioLabelPanelObject {
   /** 固定分组条目对应的真实业务标签 ID。 */
   businessLabelId?: number;
   label: string;
+  /** 接口对象名称，与列表按标签生成的展示名称分离。 */
+  objectName?: string;
   annotations: Array<string | number>;
   form: Record<string, unknown>;
   labelKey: number;
@@ -169,6 +171,10 @@ export interface ScenarioLabelPanelObject {
  */
 export interface ScenarioPropertySnapshot {
   objectId: string | number | null;
+  /** 普通对象身份信息独立于动态属性；全局标签不提供。 */
+  identity?: { labelId: number; labelName: string; objectName: string } | null;
+  /** 完整标签选项独立于对象列表的空组过滤。 */
+  labelOptions?: Array<{ value: number; label: string }>;
   schema: DynamicFormField[];
   values: Record<string, unknown> | null;
   /** quality 模式内联批注使用的对象快照；无激活对象时为空。 */
