@@ -3,6 +3,7 @@ import { TwoDLabelPanel } from "./LabelPanel";
 import { TwoDPropertyPanel } from "./PropertyPanel";
 import { TwoDQcHistory } from "./QcHistory";
 import SampleCommentDialog from "../common/SampleCommentDialog.vue";
+import { TWO_D_PANEL_INITIALIZE } from "./initialization";
 
 /** 独立 2D iframe 布局集合，不改变既有场景工作台注册。 */
 export const twoDLayouts: ScenarioLayoutCollection = {
@@ -24,6 +25,7 @@ export const twoDLayouts: ScenarioLayoutCollection = {
     platformType: "label",
     component: TwoDLabelPanel,
     messageEvents: {
+      "label-initialize": { type: TWO_D_PANEL_INITIALIZE, target: "scenario" },
       // 面板挂载完成后再请求场景补发快照，覆盖宿主在 iframe load 时发送的首次同步。
       "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
       "annotation-activate": {

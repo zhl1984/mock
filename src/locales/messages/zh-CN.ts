@@ -94,6 +94,8 @@ export default {
     suggestion: "建议修改",
     noQualityComments: "暂无质检批注",
     loadFailed: "场景数据加载失败，请稍后重试",
+    panelDataTimeout: "未收到工作台初始化数据，请刷新工作台后重试",
+    panelDataInvalid: "标签面板初始化数据格式不正确，请刷新工作台后重试",
   },
   scenarioPropertyForm: {
     yes: "是",

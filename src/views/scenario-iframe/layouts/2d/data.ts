@@ -75,8 +75,9 @@ export function toDynamicFormSchema(
   attributes: ScenarioIframeLabelAttribute[],
 ): DynamicFormField[] {
   const safeAttributes = Array.isArray(attributes) ? attributes : [];
+  // 未配置顺序的属性按 0 处理，同序保留接口原始顺序。
   return [...safeAttributes]
-    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0))
     .map((attribute) => {
       const config = toJsonObject(attribute.config);
       const constraint = toJsonObject(config?.constraint);
