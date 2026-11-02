@@ -225,13 +225,14 @@ onScopeDispose(() => {
 
 .wa-tag {
   flex: 0 0 auto;
-  align-items: center;
+  /* 边框各 1px，行高取内容区高度，文字才会落在标签垂直中心。 */
+  height: 22px;
   padding: 0 8px;
   border-radius: 11px;
   border: 1px solid #91caff;
   color: var(--dm-primary);
   background: #e6f4ff;
-  height: 22px;
+  line-height: 20px;
 }
 
 .wa-text {
