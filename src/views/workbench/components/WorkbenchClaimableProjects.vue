@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import { CalendarOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import type { WorkbenchProject, WorkbenchTaskType } from "@/api/workbench";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { pushWorkbenchTaskRoute } from "@/views/workbench/pushTaskRoute";
 
 const props = defineProps<{
   items: WorkbenchProject[];
@@ -51,9 +52,10 @@ function handleTabChange(key: string | number) {
 /**
  * 进入任务管理的项目任务页。
  * 路径参数使用项目编码 projectCode，不额外请求。
+ * 任务管理路由未注册时停留在工作台，并提示联系管理员开启菜单。
  */
 function handleEnter(projectCode: string) {
-  void router.push({
+  pushWorkbenchTaskRoute(router, {
     name: "task-management-project-task",
     params: { id: projectCode },
   });

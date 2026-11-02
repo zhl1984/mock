@@ -36,7 +36,7 @@
 - 进入和刷新时仍按 `pageSize=100` 顺序取完接口 `total` 覆盖的各页，再在已取回的全量上切换页签。不把某一页的局部结果当成全部待办，分页也不再请求接口。
 - 当前页签筛选后的条数大于 5 时，在列表底部右侧显示分页器，每页 5 条，文案为「第 {start}-{end} 条，共 {total} 条」。不超过 5 条时不显示分页器。切换页签回到第 1 页。数据变少导致当前页超出范围时，回到最后一页。
 - 每一行使用后端字段：`taskName`、`projectName` 和 `endAt`、`processedCount` / `sampleTotal`（百分比为 `processedCount / sampleTotal × 100`，向下取整，避免未全部完成时提前显示 100%；总数为 0 时显示 0%）和进度条、线框按钮。`ANNOTATION` 按钮为「继续标注」，`QUALITY` 按钮为「继续审核」。`endAt` 为空时截止日期显示占位符。
-- 「继续标注」和「继续审核」都跳转任务管理任务详情 `/task-management/{projectCode}/task/{taskId}`，路由名 `task-management-task-detail`。路径第一段使用当前行的 `projectCode`，任务参数使用当前行的 `taskId`，不额外请求。
+- 「继续标注」和「继续审核」都跳转任务管理任务详情 `/task-management/{projectCode}/task/{taskId}`，路由名 `task-management-task-detail`。路径第一段使用当前行的 `projectCode`，任务参数使用当前行的 `taskId`，不额外请求。当前角色没有任务管理菜单、路由未注册并出现 `No match for {"name":"task-management-task-detail", ...}` 时，不离开工作台，用警告提示「当前角色未开启任务管理菜单权限，请联系管理员开启」。连续点击只保留这一条提示。
 - 待办内容来自 `GET /workbench/tasks`，不再使用设计静态任务。接口按 `created_at`、`id` 倒序返回，页面保持该顺序。
 
 ## 可领取任务
@@ -45,7 +45,7 @@
 - 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框按项目名称或项目 ID 过滤，清空后恢复。
 - 项目以三列卡片展示。卡片使用 `projectName`、`projectTypeCategory`、`projectCode`、`deadline`、`taskCount`、`sampleCount`、`progressPercent` 和「进入项目」。窄屏改为两列、再改为一列。同一项目只有一种 `taskType`。
 - `taskType` 为 `ANNOTATION` 时数量文案为「可领取标注任务」「可领取标注样本」；为 `QUALITY` 时为「可领取审核任务」「可领取审核样本」。
-- 「进入项目」跳转到任务管理项目任务页 `/task-management/{projectCode}`，路由名 `task-management-project-task`，路径参数使用当前卡片的 `projectCode`。不额外请求。没有匹配项目时，水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无可领取任务」。
+- 「进入项目」跳转到任务管理项目任务页 `/task-management/{projectCode}`，路由名 `task-management-project-task`，路径参数使用当前卡片的 `projectCode`。不额外请求。当前角色没有任务管理菜单、路由未注册并出现 `No match for {"name":"task-management-project-task", ...}` 时，不离开工作台，提示与「继续标注」相同。没有匹配项目时，水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无可领取任务」。
 - 项目内容来自 `GET /workbench/projects`，不再使用设计静态项目。页面没有项目分页器，进入和刷新时按 `pageSize=100` 取完各页后再做搜索和页签筛选。页签数量按当前搜索词在已取回数据中计算，同一项目仍只有一种 `taskType`。
 
 ## 交互规则
@@ -80,4 +80,4 @@
 - 首次进入时内容区显示 loading，四路数据结束前不出现「--」或空列表。刷新会再次请求概览、待办和可领取项目，并让内容区和按钮一起进入 loading，同时保留上一次已展示的内容。公告仍是上述 3 条设计数据，刷新不向公告接口发请求。
 - 公告每 8 秒向上滚到下一条，正文右侧展示对应发布日期。点击「全部公告」不展开，只提示功能正在建设中，轮播不停止。
 - 公告在工作概览上方；概览下方能看到待办。页签只有全部、待标注、待审核。列表顺序和内容与 `GET /workbench/tasks` 一致，不含接口未返回的返修行。当前页签超过 5 条时只显示 5 条，并可翻到后续前端页；不超过 5 条时没有分页器。切换页签只改变列表并回到第 1 页。点击「继续标注」或「继续审核」进入 `/task-management/{projectCode}/task/{taskId}`，翻页不再请求接口。
-- 待办下方能看到可领取任务。项目、页签数量来自 `GET /workbench/projects` 取回的全量；搜索和页签只过滤这份数据。点击「进入项目」进入 `/task-management/{projectCode}`。
+- 待办下方能看到可领取任务。项目、页签数量来自 `GET /workbench/projects` 取回的全量；搜索和页签只过滤这份数据。点击「进入项目」进入 `/task-management/{projectCode}`。任务管理路由未注册时，继续标注、继续审核和进入项目都留在工作台，并提示当前角色未开启任务管理菜单权限。

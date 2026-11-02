@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import type { WorkbenchTask, WorkbenchTaskType } from "@/api/workbench";
 import { formatDate } from "@/utils/format";
+import { pushWorkbenchTaskRoute } from "@/views/workbench/pushTaskRoute";
 
 const props = defineProps<{
   items: WorkbenchTask[];
@@ -94,9 +95,10 @@ function formatPaginationTotal(total: number, range: [number, number]) {
 /**
  * 继续标注、继续审核都进入任务管理的任务详情。
  * 详情页按任务 id 取数，项目编码只用于路径与面包屑，不额外请求。
+ * 任务管理路由未注册时停留在工作台，并提示联系管理员开启菜单。
  */
 function handleTodoAction(projectCode: string, taskId: number) {
-  void router.push({
+  pushWorkbenchTaskRoute(router, {
     name: "task-management-task-detail",
     params: { id: projectCode, taskId: String(taskId) },
   });

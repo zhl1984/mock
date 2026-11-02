@@ -2468,6 +2468,7 @@ export default {
     },
     feedback: {
       loadFailed: "工作概览加载失败，请稍后重试",
+      taskManagementDenied: "当前角色未开启任务管理菜单权限，请联系管理员开启",
     },
   },
   projectOverview: {
