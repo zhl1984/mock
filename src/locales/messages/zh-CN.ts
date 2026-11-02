@@ -276,6 +276,7 @@ export default {
     table: {
       empty: "暂无数据",
       exportExcel: "导出 Excel",
+      refresh: "刷新",
       exportFileName: "列表导出",
       exportFailed: "Excel 导出失败，请重试",
       columnManager: {
@@ -1236,7 +1237,7 @@ export default {
       viewTitle: "模型详情",
       viewDescription:
         "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
-      save: "保存修改",
+      save: "确认",
       labelTree: {
         root: "甲状腺超声精细标注标签体系",
         anatomy: "解剖结构",
@@ -1531,7 +1532,6 @@ export default {
         annotator: "标注员",
         reviewerTitle: "{name}审核员",
         memberList: "成员列表",
-        planRequired: "请先选择质检方案",
         memberEmpty: "暂无可选成员",
         memberLoadFailed: "成员列表加载失败",
         planDetailLoadFailed: "质检方案详情加载失败",
@@ -1950,6 +1950,7 @@ export default {
       delete: "删除",
       resetPassword: "重置密码",
       retry: "重试",
+      confirm: "确认",
     },
     reset: {
       title: "重置商户密码",

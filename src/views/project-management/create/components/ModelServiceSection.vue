@@ -96,7 +96,7 @@ const switchItems = computed(() => [
 
 <template>
   <div class="model-service-section">
-    <!-- 两行开关占两列栅格的第一列（半宽），与上方模块列宽对齐。 -->
+    <!-- 两行开关占左侧 400px 一列，文案左缘到开关右缘与下方 SALT 配置项对齐。 -->
     <div class="mss-list">
       <div v-for="item in switchItems" :key="item.key" class="mss-item">
         <span class="mss-label font-base">
@@ -148,19 +148,19 @@ const switchItems = computed(() => [
 </template>
 
 <style scoped>
-/* 模型服务：与上方模块共用两列栅格，保持与字段列对齐。 */
+/* 模型服务：两行开关占左侧 400px 一列（文案左缘到开关右缘），与下方 SALT 配置项宽度对齐。 */
 .mss-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 400px);
 }
 
-/* 两行开关固定在第一列上下堆叠：网格默认按行填充会把两项排成左右一行。 */
+/* 行内文案居左、开关居右；单列栅格按行堆叠，窄屏随容器自然收缩。 */
 .mss-item {
   display: flex;
-  grid-column: 1;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
 }
 
 /* 行距按设计稿 24px。 */
@@ -195,12 +195,5 @@ const switchItems = computed(() => [
 
 .mss-config :deep(.ant-form-item:last-child) {
   margin-bottom: 0;
-}
-
-/* 窄屏时开关行退化为单列全宽。 */
-@media (width <= 640px) {
-  .mss-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

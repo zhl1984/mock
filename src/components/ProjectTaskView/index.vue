@@ -597,13 +597,18 @@ onMounted(() => {
   min-width: 0;
   min-height: 0;
   gap: 16px;
-  overflow: hidden;
+  /* 横向留滚动：容器窄于统计面板最小宽度时滚动查看，文案不被裁切出右边界。 */
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
+/* 统计三面板：首列最小宽度需容纳环形图与图例并排（170px 图 + 156px 图例 + 内边距），
+   其余两列各 320px；min-width 与三列最小宽度之和一致，容器更窄时触发外层横向滚动。 */
 .ptv-overview {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.25fr) minmax(
+  min-width: 1038px;
+  grid-template-columns: minmax(366px, 0.9fr) minmax(320px, 1.25fr) minmax(
       320px,
       1fr
     );
@@ -644,8 +649,10 @@ onMounted(() => {
   flex: 0 0 170px;
 }
 
+/* 图例最小宽度与图例行内容下限一致（8px 色点 + 56px 文案 + 24px 数值 + 44px 占比 + 3×8px 间距），
+   空间不足时不再压缩图例，防止行内文案溢出面板右边界。 */
 .ptv-status-legend {
-  min-width: 116px;
+  min-width: 156px;
 }
 
 .ptv-legend-row {
@@ -777,8 +784,10 @@ onMounted(() => {
     overflow-y: auto;
   }
 
+  /* 两列布局同样按面板内容下限设最小宽度，容器更窄时横向滚动而不是压缩面板。 */
   .ptv-overview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 748px;
+    grid-template-columns: repeat(2, minmax(366px, 1fr));
   }
 
   .ptv-panel--trend {
@@ -788,7 +797,8 @@ onMounted(() => {
 
 @media (max-width: 700px) {
   .ptv-overview {
-    grid-template-columns: 1fr;
+    min-width: 366px;
+    grid-template-columns: minmax(366px, 1fr);
   }
 
   .ptv-panel--trend {

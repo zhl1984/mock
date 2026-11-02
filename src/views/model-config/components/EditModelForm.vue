@@ -91,7 +91,7 @@ defineExpose({ submit });
         "
         class="secondary-form-field"
       >
-        <a-input v-model:value="form.name" />
+        <a-input v-model:value="form.name" size="large" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
@@ -106,18 +106,19 @@ defineExpose({ submit });
                 },
               ]
         "
-        class="secondary-form-field--double"
+        class="secondary-form-field"
       >
-        <a-input v-model:value="form.endpoint" />
+        <a-input v-model:value="form.endpoint" size="large" />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
-        class="secondary-form-field--double"
+        class="secondary-form-field"
       >
         <a-input-password
           v-model:value="form.apiKey"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
+          size="large"
         />
       </a-form-item>
       <a-form-item
