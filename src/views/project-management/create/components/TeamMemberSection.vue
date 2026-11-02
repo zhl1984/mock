@@ -85,6 +85,16 @@ const reviewerLevels = computed(() =>
   }),
 );
 
+// 模块卡片列数：标注员固定占 1 列；审核层级（详情加载中以占位卡计入）按数量追加。
+// 列数随模块数量取 1～3，保证模块数少时卡片保持 400px 完整宽度，不被固定列平分压缩。
+const gridClass = computed(() => {
+  const extra =
+    props.qualityPlanId !== undefined && detailLoading.value
+      ? 1
+      : reviewerLevels.value.length;
+  return `tms-grid--${Math.min(1 + extra, 3)}`;
+});
+
 /** 递归禁选指定成员：分组节点保持级联勾选能力，仅成员叶子按集合禁用。 */
 function disableAnnotatorMembers(
   nodes: readonly MemberSelectTreeNode[],
@@ -249,57 +259,21 @@ onBeforeUnmount(() => {
         }}</a-button>
       </template>
     </a-alert>
-    <!-- 未选择质检方案时仅展示提示，不渲染成员选择区。 -->
-    <div v-if="qualityPlanId === undefined" class="tms-placeholder">
-      {{ t("projectManagement.create.memberArea.planRequired") }}
-    </div>
-    <!-- 方案详情加载中：整块占位，避免层级渲染完成前后布局跳变。 -->
-    <div v-else-if="detailLoading" class="tms-placeholder">
-      <a-spin />
-    </div>
-    <template v-else>
-      <!-- 审核员整体校验占位：无控件，仅承载「每层至少一人」的行内错误提示，整行展示在模块卡片上方。 -->
-      <a-form-item
-        name="qualityUserIds"
-        class="tms-field-item tms-field-item--ghost"
-      />
-      <!-- 模块卡片流式布局：标注员在前，各审核层级随后，一行最多 3 个、超出换行。 -->
-      <div class="tms-grid">
-        <div class="tms-module">
-          <div class="tms-title">
-            {{ t("projectManagement.create.memberArea.annotator") }}
-          </div>
-          <!-- 标注员树外包校验项：行内错误提示显示在成员卡片下方。 -->
-          <a-form-item name="annotatorUserIds" class="tms-field-item">
-            <div class="tms-block">
-              <div class="tms-block-title">
-                {{ t("projectManagement.create.memberArea.memberList") }}
-              </div>
-              <a-spin v-if="memberLoading" class="tms-tree-state" />
-              <a-empty
-                v-else-if="!memberTreeData.length"
-                class="tms-tree-state"
-                :description="
-                  t('projectManagement.create.memberArea.memberEmpty')
-                "
-              />
-              <a-tree
-                v-else
-                checkable
-                default-expand-all
-                :checked-keys="annotatorIds"
-                :tree-data="memberTreeData"
-                @update:checked-keys="handleAnnotatorCheck"
-              />
-            </div>
-          </a-form-item>
+    <!-- 审核员整体校验占位：无控件，仅承载「每层至少一人」的行内错误提示，
+         整行展示在模块卡片上方；仅在选中方案且详情就绪时渲染。 -->
+    <a-form-item
+      v-if="qualityPlanId !== undefined && !detailLoading"
+      name="qualityUserIds"
+      class="tms-field-item tms-field-item--ghost"
+    />
+    <!-- 模块卡片流式布局：标注员始终展示，选中方案后按层级追加审核员模块；列数随模块数量自适应，一行最多 3 个。 -->
+    <div class="tms-grid" :class="gridClass">
+      <div class="tms-module">
+        <div class="tms-title">
+          {{ t("projectManagement.create.memberArea.annotator") }}
         </div>
-        <div
-          v-for="level in reviewerLevels"
-          :key="level.draftKey"
-          class="tms-module"
-        >
-          <div class="tms-title">{{ level.title }}</div>
+        <!-- 标注员树外包校验项：行内错误提示显示在成员卡片下方。 -->
+        <a-form-item name="annotatorUserIds" class="tms-field-item">
           <div class="tms-block">
             <div class="tms-block-title">
               {{ t("projectManagement.create.memberArea.memberList") }}
@@ -316,25 +290,69 @@ onBeforeUnmount(() => {
               v-else
               checkable
               default-expand-all
-              :checked-keys="level.selectedIds"
-              :tree-data="reviewerTreeData"
-              @update:checked-keys="level.onCheck"
+              :checked-keys="annotatorIds"
+              :tree-data="memberTreeData"
+              @update:checked-keys="handleAnnotatorCheck"
             />
           </div>
+        </a-form-item>
+      </div>
+      <!-- 方案详情加载中：审核员区域展示占位，避免层级渲染完成前后布局跳变。 -->
+      <div
+        v-if="qualityPlanId !== undefined && detailLoading"
+        class="tms-module"
+      >
+        <div class="tms-placeholder"><a-spin /></div>
+      </div>
+      <div
+        v-for="level in reviewerLevels"
+        :key="level.draftKey"
+        class="tms-module"
+      >
+        <div class="tms-title">{{ level.title }}</div>
+        <div class="tms-block">
+          <div class="tms-block-title">
+            {{ t("projectManagement.create.memberArea.memberList") }}
+          </div>
+          <a-spin v-if="memberLoading" class="tms-tree-state" />
+          <a-empty
+            v-else-if="!memberTreeData.length"
+            class="tms-tree-state"
+            :description="t('projectManagement.create.memberArea.memberEmpty')"
+          />
+          <a-tree
+            v-else
+            checkable
+            default-expand-all
+            :checked-keys="level.selectedIds"
+            :tree-data="reviewerTreeData"
+            @update:checked-keys="level.onCheck"
+          />
         </div>
       </div>
-    </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
 /* 团队成员模块：标注员与各审核层级卡片从左到右流式排列，一行最多 3 个、超出换行；
-   模块卡片最宽 400px，等宽等距左对齐，行内剩余空间留在右侧。 */
+   列数随模块数量取 1～3（tms-grid--1/2/3），模块数少时卡片保持完整 400px 不被平分，
+   等宽等距左对齐，行内剩余空间留在右侧。 */
 .tms-grid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 400px));
+  grid-template-columns: minmax(0, 400px);
   gap: 24px;
+}
+
+/* 2 个模块时占 2 列。 */
+.tms-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 400px));
+}
+
+/* 3 个及以上模块时占 3 列，宽屏一行最多 3 个。 */
+.tms-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 400px));
 }
 
 /* 单个成员模块：标题固定在卡片上方，卡片随内容自然伸展。 */
@@ -394,16 +412,20 @@ onBeforeUnmount(() => {
   padding: 24px 0;
 }
 
-/* 中窄屏时模块卡片退化为 2 列，仍保留 400px 最大宽度。 */
+/* 中窄屏时模块卡片最多 2 列，仍保留 400px 最大宽度。 */
 @media (width <= 1024px) {
-  .tms-grid {
+  .tms-grid,
+  .tms-grid--2,
+  .tms-grid--3 {
     grid-template-columns: repeat(2, minmax(0, 400px));
   }
 }
 
 /* 窄屏时模块卡片退化为单列，仍保留 400px 最大宽度。 */
 @media (width <= 640px) {
-  .tms-grid {
+  .tms-grid,
+  .tms-grid--2,
+  .tms-grid--3 {
     grid-template-columns: minmax(0, 400px);
   }
 }

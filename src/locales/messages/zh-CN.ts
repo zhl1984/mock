@@ -1531,7 +1531,6 @@ export default {
         annotator: "标注员",
         reviewerTitle: "{name}审核员",
         memberList: "成员列表",
-        planRequired: "请先选择质检方案",
         memberEmpty: "暂无可选成员",
         memberLoadFailed: "成员列表加载失败",
         planDetailLoadFailed: "质检方案详情加载失败",
