@@ -216,7 +216,11 @@ onBeforeUnmount(() => {
             :label="t('merchantManagement.fields.merchantName')"
             class="secondary-form-field"
           >
-            <a-input v-model:value="form.merchantName" :maxlength="50" />
+            <a-input
+              v-model:value="form.merchantName"
+              :maxlength="50"
+              size="large"
+            />
           </a-form-item>
           <a-form-item
             name="loginName"
@@ -228,6 +232,7 @@ onBeforeUnmount(() => {
               :maxlength="50"
               :disabled="mode !== 'create' || submitting"
               autocomplete="off"
+              size="large"
             />
           </a-form-item>
           <a-form-item
@@ -235,7 +240,11 @@ onBeforeUnmount(() => {
             :label="t('merchantManagement.fields.contact')"
             class="secondary-form-field"
           >
-            <a-input v-model:value="form.contact" :maxlength="50" />
+            <a-input
+              v-model:value="form.contact"
+              :maxlength="50"
+              size="large"
+            />
           </a-form-item>
           <a-form-item
             name="contactWay"
@@ -246,6 +255,7 @@ onBeforeUnmount(() => {
               v-model:value="form.contactWay"
               :maxlength="11"
               inputmode="tel"
+              size="large"
             />
           </a-form-item>
           <a-form-item
@@ -258,6 +268,7 @@ onBeforeUnmount(() => {
               value-format="YYYY-MM-DD"
               format="YYYY-MM-DD"
               class="md-date"
+              size="large"
             />
           </a-form-item>
         </a-form>
@@ -270,7 +281,7 @@ onBeforeUnmount(() => {
         :loading="submitting"
         :disabled="!ready || loading"
         @click="handleSave"
-        >{{ t("common.save") }}</a-button
+        >{{ t("merchantManagement.actions.confirm") }}</a-button
       >
       <a-button size="large" :disabled="submitting" @click="handleBack">{{
         t("common.cancel")
