@@ -90,6 +90,45 @@ function filteredValues() {
   );
 }
 
+describe("表格全局空值规则", () => {
+  it("完全使用自定义转换结果，并保留原始数据", async () => {
+    const record = { name: null };
+    const transform = vi.fn(() => " ");
+    await mountTable({
+      columnManager: false,
+      columns: [{ dataIndex: "name" }],
+      dataSource: [record],
+      transformCellText: transform,
+    });
+    const resolve = renderState.mock.lastCall?.[0]
+      .transformCellText as NonNullable<TableProps["transformCellText"]>;
+    const context = {
+      text: "原值",
+      column: { dataIndex: "name" },
+      record,
+      index: 0,
+    };
+    expect(resolve(context)).toBe(" ");
+    expect(transform).toHaveBeenCalledWith(context);
+    expect(record.name).toBeNull();
+  });
+
+  it("默认空值规则不依赖列的字段或操作列标记", async () => {
+    await mountTable();
+    const resolve = renderState.mock.lastCall?.[0]
+      .transformCellText as NonNullable<TableProps["transformCellText"]>;
+    const context = { text: null, record: {}, index: 0 };
+    expect(resolve({ ...context, column: { dataIndex: "name" } })).toBe("--");
+    expect(resolve({ ...context, column: { key: "actions" } })).toBe("--");
+    expect(
+      resolve({
+        ...context,
+        column: { dataIndex: "actions", className: "table-actions-cell" },
+      }),
+    ).toBe("--");
+  });
+});
+
 describe("表格筛选受控状态", () => {
   it.each([
     { label: "null", value: null },

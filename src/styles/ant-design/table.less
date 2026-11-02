@@ -3,11 +3,17 @@
   white-space: nowrap;
 }
 
+// 同时覆盖原生表头与表体默认对齐，保持所有显式标记的操作列一致。
+.ant-table-wrapper .ant-table-thead > tr > th.table-actions-cell,
+.ant-table-wrapper .ant-table-tbody > tr > td.table-actions-cell {
+  text-align: right;
+}
+
 // 行级图标按钮使用普通按钮样式，并保持统一的点击目标间距。
 .table-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: 8px;
   color: var(--dm-text2);
 }

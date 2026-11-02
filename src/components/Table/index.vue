@@ -27,6 +27,7 @@ import {
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
+import { resolveCellText } from "./utils/cell-text";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
 defineOptions({ name: "AppTable", inheritAttrs: false });
@@ -180,7 +181,7 @@ const resolvedColumns = computed(() => {
         columnKeys.add(normalizedKey);
       }
       const normalizedColumn =
-        rawKey === undefined ? column : { ...column, key: rawKey };
+        rawKey === undefined ? { ...column } : { ...column, key: rawKey };
       if (
         normalizedColumn.children?.length ||
         !normalizedColumn.dmFilter ||
@@ -297,9 +298,19 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
     pagination: syncQueryToPagination(resolvedPagination.value),
     scroll: resolvedScroll.value,
     tableLayout: forwarded.tableLayout ?? "fixed",
+    transformCellText: handleTransformCellText,
     onChange: handleTableChange,
   } as Partial<TableProps>;
 });
+
+/** 在 customRender、bodyCell slot 之后处理；调用方转换优先，默认仅兜底基础空值。 */
+const handleTransformCellText: NonNullable<TableProps["transformCellText"]> = (
+  context,
+) => {
+  // 显式提供转换函数即由调用方接管，空返回值也不再补占位文本。
+  if (props.transformCellText) return props.transformCellText(context);
+  return resolveCellText(context.text);
+};
 
 const forwardedSlotNames = computed(() =>
   Object.keys(slots).filter(
