@@ -8,6 +8,7 @@ import type {
   ScenarioLabelPanelLabel,
   ScenarioLabelPanelObject,
   ScenarioLayoutMessageProps,
+  ScenarioPropertySnapshot,
 } from "../../../type";
 import type { QualityTarget } from "../../../templates/qualityComment";
 import type { ScenarioTemplateItemId } from "../../../templates/types";
@@ -64,15 +65,7 @@ export type LabelPanelEmit = {
     payload: { annotationId: string | number | null },
   ): void;
   /** 把当前对象的属性表单快照推给属性面板。 */
-  (
-    event: "property-sync",
-    payload: {
-      objectId: string | number | null;
-      schema: DynamicFormField[];
-      values: Record<string, unknown> | null;
-      qualityTarget: Extract<QualityTarget, { scope: "OBJECT" }> | null;
-    },
-  ): void;
+  (event: "property-sync", payload: ScenarioPropertySnapshot): void;
 };
 
 /**
@@ -270,8 +263,24 @@ export function useLabelPanelState(
     const current = localObjects.value.find(
       (item) => item.id === objectId.value,
     );
+    const label = labelItems.value.find(
+      (item) => item.id === current?.labelKey,
+    );
     emit("property-sync", {
       objectId: objectId.value,
+      // 固定全局条目没有对象身份，不把分组名误当成业务标签名。
+      identity:
+        current && label && !label.pinned
+          ? {
+              labelId: label.id,
+              labelName: label.label,
+              objectName: current.objectName ?? "",
+            }
+          : null,
+      labelOptions: regularLabels.value.map((item) => ({
+        value: item.id,
+        label: item.label,
+      })),
       schema: current?.schema ?? [],
       values: current ? { ...current.form } : null,
       qualityTarget: current ? createQualityTarget(current.id) : null,
@@ -389,6 +398,11 @@ export function useLabelPanelState(
       regularObjects.push({
         id: multiple ? trackId : annotation.annotationId,
         label: objectName,
+        // 2D 宿主已将结果 name 映射为 annotationName；列表名称仍按原规则生成。
+        objectName:
+          typeof business?.name === "string"
+            ? business.name
+            : (annotation.annotationName ?? ""),
         annotations: [annotation.annotationId],
         form: { ...form },
         labelKey: nextLabelId,
@@ -400,6 +414,8 @@ export function useLabelPanelState(
     annotationNames.value = names;
     localObjects.value = [...regularObjects, ...pinnedObjects];
     syncSelection();
+    // 宿主确认的身份变化或撤销恢复后，当前对象的标签、名称及 schema 同步回填。
+    if (objectId.value !== null) sendPropertySnapshot();
   }
 
   /** 只移除一条标注；对象下没有剩余框时按删除对象处理。 */

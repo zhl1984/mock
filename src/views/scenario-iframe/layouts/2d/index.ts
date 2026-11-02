@@ -15,6 +15,10 @@ export const twoDLayouts: ScenarioLayoutCollection = {
     messageEvents: {
       "property-ready": { type: "PROPERTY_PANEL_READY", target: "label" },
       "property-change": { type: "PROPERTY_VALUES_CHANGE", target: "label" },
+      "annotation-identity-change": {
+        type: "ANNOTATION_IDENTITY_CHANGE",
+        target: "scenario",
+      },
       "property-clear": { type: "PROPERTY_PANEL_CLEAR", target: "label" },
       close: { type: "PROPERTY_PANEL_CLOSE", target: "scenario" },
     },
