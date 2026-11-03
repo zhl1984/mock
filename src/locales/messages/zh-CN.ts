@@ -2502,6 +2502,7 @@ export default {
           annotation: "标注环节的平均耗时",
           quality: "审核环节的平均耗时",
         },
+        unit: "分钟",
       },
     },
     staff: {

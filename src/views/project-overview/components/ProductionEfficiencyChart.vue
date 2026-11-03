@@ -6,6 +6,7 @@ import type { EfficiencyTrendPoint } from "@/api/project-overview";
 import EfficiencyTrendChart, {
   type EfficiencySeries,
 } from "@/views/project-overview/components/EfficiencyTrendChart.vue";
+import { resolveProductionEfficiencyAxis } from "@/views/project-overview/efficiency-axis";
 
 type SeriesKey = Exclude<keyof EfficiencyTrendPoint, "date">;
 
@@ -31,6 +32,13 @@ const series = computed<EfficiencySeries[]>(() =>
 
 /** 横轴使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
+
+/** 纵轴随峰值抬高，避免超过 100 的效率被固定刻度裁掉。 */
+const axis = computed(() =>
+  resolveProductionEfficiencyAxis(
+    props.points.flatMap((point) => [point.annotation, point.quality]),
+  ),
+);
 </script>
 
 <template>
@@ -38,7 +46,8 @@ const dates = computed(() => props.points.map((point) => point.date));
     :title="t('projectOverview.efficiency.production.title')"
     :dates="dates"
     :series="series"
-    :y-max="100"
-    :y-interval="20"
+    :y-max="axis.max"
+    :y-interval="axis.interval"
+    :value-unit="t('projectOverview.performance.units.efficiency')"
   />
 </template>

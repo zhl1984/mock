@@ -7,7 +7,10 @@ import DmCharts from "@/components/Charts/index.vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { useThemeStore } from "@/stores/theme";
 import { formatThousands } from "@/utils/format";
-import type { StaffActivityPoint } from "@/api/project-overview";
+import type {
+  ProjectOverviewPeriod,
+  StaffActivityPoint,
+} from "@/api/project-overview";
 
 type StaffKind = "annotation" | "quality";
 
@@ -23,6 +26,7 @@ const CHARTS: Record<
 const props = defineProps<{
   kind: StaffKind;
   points: StaffActivityPoint[];
+  period: ProjectOverviewPeriod;
 }>();
 
 const { t } = useI18n();
@@ -38,6 +42,9 @@ const seriesName = computed(() => t(`projectOverview.staff.${props.kind}`));
 
 /** 没有日期时展示空图，不把全零人数当成未返回。 */
 const isEmpty = computed(() => props.points.length === 0);
+
+/** 近 30 天日期密，柱宽收成 12px；当天和近 7 天保持 28px。 */
+const barWidth = computed(() => (props.period === "30d" ? 12 : 28));
 
 /** 组装单系列柱状图。纵轴上限和间隔按人员类型固定。 */
 const chartOption = computed<EChartsOption>(() => {
@@ -72,7 +79,7 @@ const chartOption = computed<EChartsOption>(() => {
         type: "bar",
         name: seriesName.value,
         data: props.points.map((point) => point[props.kind]),
-        barWidth: 28,
+        barWidth: barWidth.value,
         itemStyle: { color: chart.color, borderRadius: [3, 3, 0, 0] },
       },
     ],
