@@ -1,5 +1,23 @@
 # 场景标注 iframe 需求
 
+## 2D 对象属性身份字段（2026-11-02）
+
+- 功能目标与场景：选中 2D 普通对象时，在对象属性面板的动态属性之前固定展示“标签”“对象名称”，不依赖标签是否配置属性。
+- 预标注名称为空时，由宿主按标签名与递增序号生成无冲突对象名称（如车1、车2），通过正常暂存/提交的 name 字段回传后端；接口已有名称继续保留。
+- 字段来源：标签按对象结果 `labelId` 匹配宿主已加载的 `label-config` 标签名称；对象名称使用结果接口 `name`（宿主映射为 `annotationName`），不得使用对象列表生成的“标签名+序号”替代。
+- 数据与状态：身份字段与属性值分离，通过既有 `PROPERTY_OBJECT_SYNC` 增量携带；不写入 `labelAttributes`，不新增接口、请求或 mock。切换对象整体更新，取消选中清空；底部全局标签及其他工作台保持原布局。
+- 标注模式下标签使用下拉框展示 label-config 的全部普通标签，对象名称使用可编辑输入框；质检和查看模式禁用两项。属性面板编辑只作用于该对象，左上角工具标签仍仅配置后续绘制。
+- 身份编辑通过 ANNOTATION_IDENTITY_CHANGE 通知宿主，携带对象 ID、标签 ID 和对象名称；宿主复用撤销、脏状态、MODEL 转人工与保存链路，更新标签颜色并保留几何及已有属性值。标签变化后按新标签展示属性 schema；全量同步和撤销后刷新当前身份信息。无效标签或旧对象请求不得写入当前对象。
+- 布局验收：标签、对象名称按截图顺序纵向排列，与下方动态字段对齐；长名称不撑宽面板；无属性 schema 时仍能看到身份字段与既有空属性提示。深浅主题均可读，质检/查看模式不得修改对象。
+
+## 2D 空对象分组（2026-11-02）
+
+- 功能目标与场景：2D 工作台只展示已有画布对象的普通标签分组，避免空组占据对象列表。
+- 展示与交互：普通分组没有对象时不渲染标题、数量和组内空提示；新建首个对象后出现，删除最后一个对象后消失。隐藏对象仍计入分组，不因显隐操作移除组。
+- 空状态：加载完成且没有普通对象时，在对象列表区展示 Ant Design Empty 图示与“暂无数据”；全局标签入口继续保留。新增对象后空状态消失，删除最后一个对象后恢复；搜索无命中继续展示“未找到匹配结果”，加载期间不显示空状态。
+- 状态与接口：仅过滤展示集合，保留完整标签配置供画布快照解析；全局标签、其他工作台和既有消息/API 不变，不新增 mock。
+- 验收：覆盖初始零对象、首次新增、最后删除、对象隐藏、搜索清空和全局标签保留。左上角标签选择由宿主绑定后续绘制工具，不改变已选对象的标签、属性或保存状态。
+
 ## iframe 视口适配（2026-10-30）
 
 场景 iframe 的文档宽度跟随宿主分配的实际视口，不继承管理页面 `body` 的 320px 最小宽度。标签面板使用 310px、属性面板使用 328px 时，文档不得因管理页面的最小宽度产生横向滚动条，进而挤占高度触发纵向滚动条。内容超长时仍由面板内部容器滚动，保留满高布局和底部固定区域。本规则不涉及接口、鉴权或业务数据；离开场景页面时恢复普通页面样式。验收覆盖 Windows 常驻滚动条、Mac 自动隐藏滚动条、面板加载态、标签列表及属性表单，普通管理页面继续保持原最小宽度。
@@ -490,7 +508,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 公共标签面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只提供业务加载状态，不重复实现加载布局。公共标签面板在业务加载结束后发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失；不得为提前结束加载态而改变原通信时序。
 
-场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并回发同一标注的 `ANNOTATION_ACTIVATE` 让宿主展开属性浮层；宿主对已选标注不再次回传，避免循环。找不到关联对象时不猜测归属。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
+场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并发送 `PROPERTY_PANEL_OPEN` 让宿主展开属性浮层。不回传 `ANNOTATION_ACTIVATE`，避免宿主重复跳转或改写续写对象。找不到关联对象时不猜测归属，也不展开属性浮层。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
 
 两个 2D iframe 通过消息管理器协作：标签面板在对象激活、标签切换和收到 `PROPERTY_PANEL_READY` 时发送 `PROPERTY_OBJECT_SYNC`（含 `objectId`、`schema`、`values`、`qualityTarget`），属性面板据此渲染属性和内联质检表单；属性编辑后发送 `PROPERTY_VALUES_CHANGE`（含 `objectId` 与本次变化字段），标签面板按对象 ID 合并到本地可写副本。合并完成后标签面板必须向宿主发送 `ANNOTATION_ATTRIBUTES_CHANGE`，载荷包含 `objectId`、关联的 `annotationIds` 与完整 `labelAttributes`；宿主据此更新其几何对象保存快照，确保后续保存请求携带最新属性。对象激活同时向宿主发送 `ANNOTATION_ACTIVATE` 定位标注；对象删除后发送 `ANNOTATIONS_SAVE_REQUEST` 请求宿主持久化删除后的完整标注快照；属性面板的内联批注由布局直接调用质检问题保存接口，不经过宿主消息。
 
@@ -627,3 +645,13 @@ onBeforeUnmount(() => unregister?.());
 卸载时注销，切换订阅时先清理旧处理器。接收场景状态引起的选中变化不能重复回发激活消息。
 
 通讯类型清单区分 SDK 内置 ANNOTATIONS_SYNC、SCENARIO_CONTEXT、COLLECT_DATA、ANNOTATION_ACTIVATE、ANNOTATION_REMOVE、RECEIPT_HANDSHAKE、RECEIPT_RESULT，与 Demo 注册的 PROPERTY_PANEL_READY、PROPERTY_OBJECT_SYNC、PROPERTY_VALUES_CHANGE、OPEN_QUALITY_VIEW。PLATFORM_STATE_SYNC 为可选自定义消息，SDK 不缓存；API 方法名和 purpose 不属于消息 type。
+
+## 标注查询删除覆盖过滤（2026-11-03）
+
+- 保存接口 `saveScenarioIframeAnnotationsApi` 的入参对象同样支持 `clearDeletes?: boolean`，默认 false；请求体始终携带解析后的布尔值，由后端处理。前端不据此修改 frames 或 globalLabelAttributes，显式 false 原样发送。
+
+- 查询接口 `queryScenarioIframeAnnotationsApi` 的第三个参数支持 `clearDeletes?: boolean`，默认 true；请求体始终携带解析后的布尔值，便于浏览器查看，过滤仍由前端执行，后端无需处理。
+- 开启时逐帧移除 source 为 HUMAN 且 reviewAction 为 DELETE 的删除记录，并移除同帧内 id 被其 originObjectId 指向的 MODEL 记录。不存在目标或 originObjectId 为 null 时仍移除删除记录，不影响其他对象。
+- HUMAN MODIFY 记录保留，同时隐藏同帧内 originObjectId 指向的 MODEL 记录；关联为空或找不到目标时不影响其他对象，关闭 clearDeletes 时人工与模型结果均原样保留。
+- 关闭时保留原始结果；过滤不修改原响应对象，保留帧顺序、空帧、其他对象顺序及全局标签属性。不新增接口或 mock，沿用现有加载与异常处理。
+- 验收覆盖默认过滤、显式关闭、跨帧隔离、重复或缺失目标及请求携带 clearDeletes 的实际布尔值。

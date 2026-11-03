@@ -119,6 +119,8 @@ export interface ScenarioIframeResourcesQuery {
 /** PC 必须传 frameIds；可选签名暂供既有 2D/医疗调用，省略语义待后端确认。 */
 export interface ScenarioIframeAnnotationsQuery {
   frameIds?: number[];
+  /** 默认清除人工删除记录及被删除或修改覆盖的预标注；请求携带此值，过滤在前端执行。 */
+  clearDeletes?: boolean;
 }
 /** 模型与前端几何表示并存；人工编辑时调用方须同步更新 modelObject。 */
 export interface ScenarioIframeClassAttributes {
@@ -189,6 +191,8 @@ type ScenarioIframeObjectContent = {
 export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
   ScenarioIframeObjectContent;
 export interface ScenarioIframeSaveAnnotationsInput {
+  /** 默认 false，交由后端处理删除数据；前端仅传递配置。 */
+  clearDeletes?: boolean;
   /** 无帧修改传空数组；有帧时覆盖提交帧，objects 为空会清空该帧人工结果。 */
   frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
   /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
@@ -358,23 +362,50 @@ export async function queryScenarioIframeResourcesApi(
   return data;
 }
 
-/** 查询 taskId、itemId 下指定帧的人工和模型结果；调用方按文档提供 frameIds。 */
+/** 查询指定帧结果；clearDeletes 默认过滤删除记录及删除、修改覆盖的模型对象，保留人工修改。 */
 export async function queryScenarioIframeAnnotationsApi(
   taskId: ScenarioIframeId,
   itemId: ScenarioIframeId,
   input: ScenarioIframeAnnotationsQuery = {},
 ): Promise<ScenarioIframeAnnotationsResult> {
+  const { clearDeletes = true } = input;
   const data = requiredData(
     await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
-      input,
+      { ...input, clearDeletes },
     ),
   );
   requireArray(data.list);
-  return data;
+  if (!clearDeletes) return data;
+  return {
+    ...data,
+    list: data.list.map((frame) => {
+      requireArray(frame.objects);
+      // 人工删除和修改均覆盖原模型对象，关系仅在同帧内生效。
+      const overriddenModelIds = new Set(
+        frame.objects
+          .filter(
+            (object) =>
+              object.source === "HUMAN" &&
+              (object.reviewAction === "DELETE" ||
+                object.reviewAction === "MODIFY"),
+          )
+          .map((object) => object.originObjectId)
+          .filter((id): id is number => id != null),
+      );
+      return {
+        ...frame,
+        objects: frame.objects.filter(
+          (object) =>
+            !(object.source === "HUMAN" && object.reviewAction === "DELETE") &&
+            !(object.source === "MODEL" && overriddenModelIds.has(object.id)),
+        ),
+      };
+    }),
+  };
 }
 
-/** 保存样本帧的完整人工快照；未提交的帧不变，返回后端布尔结果。 */
+/** 保存完整人工快照；clearDeletes 默认 false 交由后端处理，返回后端布尔结果。 */
 export async function saveScenarioIframeAnnotationsApi(
   taskId: ScenarioIframeId,
   itemId: ScenarioIframeId,
@@ -383,7 +414,7 @@ export async function saveScenarioIframeAnnotationsApi(
   return requiredData(
     await http.post<ScenarioIframeResponse<boolean>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
-      input,
+      { ...input, clearDeletes: input.clearDeletes ?? false },
     ),
   );
 }

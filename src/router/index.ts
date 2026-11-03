@@ -59,7 +59,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: true,
-      developing: true,
+      developing: false,
       requiresAuth: true,
       titleKey: "navigation.menus.taskManagement",
       groupKey: "navigation.groups.production",
@@ -76,7 +76,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: false,
-      developing: true,
+      developing: false,
       permissionKeys: ["task-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.taskManagementProjectTask",
@@ -90,7 +90,7 @@ const businessRoutes: RouteRecordRaw[] = [
     meta: {
       layout: "main",
       menu: false,
-      developing: true,
+      developing: false,
       permissionKeys: ["task-management"],
       requiresAuth: true,
       titleKey: "navigation.pages.taskDetail",

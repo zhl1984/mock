@@ -243,6 +243,7 @@ describe("2D 旧公共入口兼容性", () => {
       "property-sync",
       expect.objectContaining({ objectId: "object-1" }),
     );
+    expect(emit).toHaveBeenCalledWith("property-open");
     send({
       action: "active",
       annotation: {

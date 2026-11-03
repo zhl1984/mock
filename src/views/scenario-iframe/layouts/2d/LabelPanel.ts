@@ -198,6 +198,7 @@ export const TwoDLabelPanel = defineComponent({
         objects: globalObjects.value,
         schemasByLabel: schemasByLabel.value,
         collectGlobalLabelAttributes: true,
+        hideEmptyGroups: true,
       });
     };
   },
