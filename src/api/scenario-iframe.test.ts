@@ -1,4 +1,4 @@
-﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const httpMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/api/http", () => ({ default: httpMock }));
@@ -6,6 +6,51 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it.each([true, false])(
+    "人工 MODIFY 覆盖同帧模型结果 clearDeletes=%s",
+    async (clearDeletes) => {
+      const model = { id: 1, source: "MODEL", reviewAction: null };
+      const modified = {
+        id: 2,
+        source: "HUMAN",
+        reviewAction: "MODIFY",
+        originObjectId: 1,
+      };
+      const unlinked = {
+        id: 3,
+        source: "HUMAN",
+        reviewAction: "MODIFY",
+        originObjectId: null,
+      };
+      const missing = {
+        id: 4,
+        source: "HUMAN",
+        reviewAction: "MODIFY",
+        originObjectId: 99,
+      };
+      const data = {
+        itemId: 2,
+        annotationResultId: 3,
+        globalLabelAttributes: null,
+        list: [
+          { frameId: 10, objects: [model, modified, unlinked, missing] },
+          { frameId: 11, objects: [model] },
+        ],
+      };
+      httpMock.post.mockResolvedValue({ data: { code: "0", data } });
+      const result = await scenarioIframeApi.queryScenarioIframeAnnotationsApi(
+        1,
+        2,
+        { clearDeletes },
+      );
+      expect(result.list[0]?.objects.map((object) => object.id)).toEqual(
+        clearDeletes ? [2, 3, 4] : [1, 2, 3, 4],
+      );
+      expect(result.list[1]?.objects.map((object) => object.id)).toEqual([1]);
+      expect(data.list[0]?.objects).toHaveLength(4);
+    },
+  );
 
   it.each([undefined, true, false])(
     "删除覆盖过滤 clearDeletes=%s",
@@ -70,7 +115,7 @@ describe("场景工作台 API 业务响应", () => {
     ).resolves.toBe(true);
     expect(httpMock.post).toHaveBeenCalledExactlyOnceWith(
       "/annotation-tasks/543/items/8377/annotation-results/save",
-      { ...input, clearDeletes: true },
+      { ...input, clearDeletes: false },
     );
   });
 
@@ -82,7 +127,7 @@ describe("场景工作台 API 业务响应", () => {
       await scenarioIframeApi.saveScenarioIframeAnnotationsApi(1, 2, input);
       expect(httpMock.post).toHaveBeenCalledWith(
         "/annotation-tasks/1/items/2/annotation-results/save",
-        { frames: [], clearDeletes: clearDeletes ?? true },
+        { frames: [], clearDeletes: clearDeletes ?? false },
       );
       expect(input.clearDeletes).toBe(clearDeletes);
     },
@@ -153,7 +198,7 @@ describe("场景工作台 API 业务响应", () => {
     ).resolves.toBe(false);
     expect(httpMock.post).toHaveBeenCalledWith(
       "/annotation-tasks/150/items/112/annotation-results/save",
-      { ...input, clearDeletes: true },
+      { ...input, clearDeletes: false },
     );
   });
 
