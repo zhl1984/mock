@@ -412,7 +412,7 @@ export async function saveScenarioIframeAnnotationsApi(
   return requiredData(
     await http.post<ScenarioIframeResponse<boolean>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
-      { ...input, clearDeletes: input.clearDeletes ?? true },
+      { ...input, clearDeletes: input.clearDeletes ?? false },
     ),
   );
 }
