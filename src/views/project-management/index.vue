@@ -218,8 +218,9 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 160,
+    width: 170,
     fixed: "right",
+    align: "center",
   },
 ]);
 
