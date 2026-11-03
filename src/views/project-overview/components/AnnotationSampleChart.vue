@@ -2,7 +2,10 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { AnnotationSamplePoint } from "@/api/project-overview";
+import type {
+  AnnotationSamplePoint,
+  ProjectOverviewPeriod,
+} from "@/api/project-overview";
 import WorkSampleChart, {
   type WorkSampleMetric,
 } from "@/views/project-overview/components/WorkSampleChart.vue";
@@ -16,7 +19,10 @@ const SERIES: { key: MetricKey; color: string }[] = [
   { key: "annotating", color: "#69b1ff" },
 ];
 
-const props = defineProps<{ points: AnnotationSamplePoint[] }>();
+const props = defineProps<{
+  points: AnnotationSamplePoint[];
+  period: ProjectOverviewPeriod;
+}>();
 const { t } = useI18n();
 
 /** 汇总取各日之和，保证卡片数字和柱状图使用同一份数量。 */
@@ -33,6 +39,9 @@ const metrics = computed<WorkSampleMetric[]>(() =>
 
 /** 横轴直接使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
+
+/** 近 30 天日期密，柱宽收成 3px；当天和近 7 天保持 12px。 */
+const barWidth = computed(() => (props.period === "30d" ? 3 : 12));
 </script>
 
 <template>
@@ -40,5 +49,6 @@ const dates = computed(() => props.points.map((point) => point.date));
     :title="t('projectOverview.work.annotation.title')"
     :dates="dates"
     :metrics="metrics"
+    :bar-width="barWidth"
   />
 </template>

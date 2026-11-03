@@ -5,6 +5,7 @@ import { InfoCircleOutlined } from "@ant-design/icons-vue";
 
 import DmCharts from "@/components/Charts/index.vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { formatEfficiencyTooltipLine } from "@/views/project-overview/efficiency-tooltip";
 
 /** 一条效率或时长序列。values 与 dates 按同一顺序对齐。 */
 export interface EfficiencySeries {
@@ -15,15 +16,22 @@ export interface EfficiencySeries {
   values: Array<number | null>;
 }
 
-const props = defineProps<{
-  title: string;
-  dates: string[];
-  series: EfficiencySeries[];
-  /** 纵轴上限。效率和时长的刻度范围不同，由调用方固定。 */
-  yMax: number;
-  /** 纵轴刻度间隔，与设计稿主刻度一致。 */
-  yInterval: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    title: string;
+    dates: string[];
+    series: EfficiencySeries[];
+    /** 纵轴上限。效率和时长的刻度范围不同，由调用方固定。 */
+    yMax: number;
+    /** 纵轴刻度间隔，与设计稿主刻度一致。 */
+    yInterval: number;
+    /** 为 true 时悬停保留原小数位。时长使用，效率仍收成一位。 */
+    rawFraction?: boolean;
+    /** 悬停名称后的单位。效率传样本/小时，时长传分钟。 */
+    valueUnit?: string;
+  }>(),
+  { rawFraction: false, valueUnit: "" },
+);
 
 /** 没有日期时展示空图，不把全零序列当成未返回。 */
 const isEmpty = computed(() => props.dates.length === 0);
@@ -37,14 +45,6 @@ function fade(hex: string, alpha: number): string {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
-/** 按原值展示，整数不补小数，也不附加百分号。 */
-function formatTrendValue(value: unknown): string {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return DEFAULT_EMPTY_TEXT;
-  }
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
 /** 组装平滑面积图。图例由卡片头部绘制，图表内不再重复。 */
 const chartOption = computed<EChartsOption>(() => ({
   tooltip: {
@@ -56,7 +56,15 @@ const chartOption = computed<EChartsOption>(() => ({
       const title = String(items[0]?.name ?? "");
       const lines = items.map((item) => {
         const value = Array.isArray(item.value) ? item.value[1] : item.value;
-        return `${item.marker ?? ""}${item.seriesName ?? ""}: ${formatTrendValue(value)}`;
+        const line = formatEfficiencyTooltipLine(
+          String(item.seriesName ?? ""),
+          value,
+          {
+            rawFraction: props.rawFraction,
+            unit: props.valueUnit,
+          },
+        );
+        return `${item.marker ?? ""}${line}`;
       });
       return title ? [title, ...lines].join("\n") : DEFAULT_EMPTY_TEXT;
     },

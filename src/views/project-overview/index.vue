@@ -176,10 +176,12 @@ onScopeDispose(() => {
             <AnnotationSampleChart
               class="po-card"
               :points="snapshot.annotationSamples"
+              :period="statisticPeriod"
             />
             <QualitySampleChart
               class="po-card"
               :points="snapshot.qualitySamples"
+              :period="statisticPeriod"
             />
           </div>
         </section>
@@ -207,11 +209,13 @@ onScopeDispose(() => {
               class="po-card"
               kind="annotation"
               :points="snapshot.staffActivity"
+              :period="statisticPeriod"
             />
             <StaffActivityChart
               class="po-card"
               kind="quality"
               :points="snapshot.staffActivity"
+              :period="statisticPeriod"
             />
           </div>
         </section>
