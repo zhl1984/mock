@@ -56,10 +56,10 @@
         :validation-requested="validationRequested"
         compact
       />
-      <footer class="spp-footer pd-t-16 pd-x-24 pd-b-24">
+      <footer class="spp-footer flex-column pd-y-12 pd-x-16">
         <a-button
           type="primary"
-          size="large"
+          class="spp-save-button"
           block
           :disabled="!qualityTarget || qualitySaving"
           :loading="qualitySaving"
@@ -483,7 +483,7 @@ async function handleQualitySave() {
 
 .spp-content {
   /* 面板保持与标签栏等高，属性内容超出可用区域时仅在此处滚动。 */
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
   scrollbar-width: none;
@@ -504,8 +504,10 @@ async function handleQualitySave() {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  max-height: 360px;
-  overflow: auto;
+  /* 短视口优先保留面板标题与保存入口，批注正文在剩余高度内滚动。 */
+  max-height: min(360px, calc(100% - 72px));
+  min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--dm-border-2);
   scrollbar-width: none;
 }
@@ -515,8 +517,11 @@ async function handleQualitySave() {
 }
 
 .spp-quality :deep(.scenario-qc-form--compact) {
+  flex: 1 1 auto;
   height: auto !important;
   min-height: 0 !important;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 .spp-content::-webkit-scrollbar {
@@ -537,8 +542,14 @@ async function handleQualitySave() {
   margin-inline: 0 !important;
 }
 
-/* UI 稿中保存按钮与批注区同属底部区块，不再额外绘制分隔线。 */
+/* flex 工具类消除继承 html 基准字号产生的匿名行盒，保存区不留额外空白。 */
 .spp-footer {
   flex: 0 0 auto;
+  border-top: 1px solid var(--dm-border-2);
+}
+
+/* 328px 属性面板两侧各留 16px，对应设计稿 296 × 34px 的保存按钮。 */
+.spp-save-button {
+  height: 34px;
 }
 </style>
