@@ -48,5 +48,6 @@ const axis = computed(() =>
     :series="series"
     :y-max="axis.max"
     :y-interval="axis.interval"
+    :value-unit="t('projectOverview.performance.units.efficiency')"
   />
 </template>

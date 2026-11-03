@@ -18,7 +18,7 @@ const SERIES: { key: SeriesKey; color: string }[] = [
 const props = defineProps<{ points: EfficiencyTrendPoint[] }>();
 const { t } = useI18n();
 
-/** 序列文案随语言变化，耗时保留一位小数的原始值。 */
+/** 序列文案随语言变化，耗时保持接口原值，悬停再加分钟单位。 */
 const series = computed<EfficiencySeries[]>(() =>
   SERIES.map((item) => ({
     key: item.key,
@@ -40,5 +40,7 @@ const dates = computed(() => props.points.map((point) => point.date));
     :series="series"
     :y-max="15"
     :y-interval="3"
+    raw-fraction
+    :value-unit="t('projectOverview.efficiency.duration.unit')"
   />
 </template>
