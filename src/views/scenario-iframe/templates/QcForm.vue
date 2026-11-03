@@ -126,12 +126,12 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const maxLength = QUALITY_COMMENT_MAX_LENGTH;
-/** 紧凑模式按 UI 稿使用三行输入框，避免挤压属性表单的可视区域。 */
-const compactContentAutoSize = { minRows: 3, maxRows: 6 };
+/** 内联批注从一行起按内容扩展，避免固定底部区域挤压上方属性。 */
+const compactContentAutoSize = { minRows: 1, maxRows: 3 };
 /** 两种模式共用表单模型与校验，仅外层间距和展示内容由模式决定。 */
 const rootClasses = computed(() =>
   props.compact
-    ? "scenario-qc-form--compact flex-column gap-16 pd-t-24 pd-x-24 pd-b-16"
+    ? "scenario-qc-form--compact flex-column gap-12 pd-t-16 pd-x-24 pd-b-12"
     : "scenario-qc-form--full flex-column gap-16 pd-24",
 );
 
@@ -231,7 +231,7 @@ function handleSeverityChange(severity: string) {
 
 .sqf-severity {
   display: flex;
-  gap: 40px;
+  gap: 24px;
 }
 
 .sqf-severity :deep(.ant-radio-wrapper) {

@@ -49,17 +49,17 @@
       />
     </div>
 
-    <section v-if="isQualityMode" class="spp-quality">
+    <section v-if="canCreateComment" class="spp-quality">
       <ScenarioQcForm
         v-model:form="qualityForm"
         :target="qualityTarget"
         :validation-requested="validationRequested"
         compact
       />
-      <footer class="spp-footer pd-t-16 pd-x-24 pd-b-24">
+      <footer class="spp-footer flex-column pd-y-12 pd-x-16">
         <a-button
           type="primary"
-          size="large"
+          class="spp-save-button"
           block
           :disabled="!qualityTarget || qualitySaving"
           :loading="qualitySaving"
@@ -78,6 +78,7 @@ import { CloseOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 
 import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
 import { useThemeStore } from "@/stores/theme";
@@ -193,6 +194,13 @@ const theme = computed<DynamicFormTheme>(() =>
 );
 /** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
 const isQualityMode = computed(() => route.query.mode === "quality");
+const { canComment } = useSampleCommentPermission(
+  route,
+  props.registerMessageHandler,
+);
+const canCreateComment = computed(
+  () => isQualityMode.value && canComment.value,
+);
 /** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
 const propertyDisabled = computed(
   () => isQualityMode.value || route.query.mode === "view",
@@ -289,6 +297,8 @@ function buildQualityIssueInput(
 const unregisterCollector = legacyMessaging.registerCollector?.(
   "quality-submit",
   async () => {
+    if (!canCreateComment.value)
+      return { status: true, message: "", data: undefined };
     validationRequested.value = true;
     if (!qualityTarget.value) {
       return {
@@ -403,6 +413,7 @@ function handleClose() {
 
 /** 校验通过后直接保存质检问题；失败保留草稿供用户重试。 */
 async function handleQualitySave() {
+  if (!canCreateComment.value) return;
   validationRequested.value = true;
   if (qualitySaving.value) return;
   if (!qualityTarget.value) {
@@ -483,7 +494,7 @@ async function handleQualitySave() {
 
 .spp-content {
   /* 面板保持与标签栏等高，属性内容超出可用区域时仅在此处滚动。 */
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
   scrollbar-width: none;
@@ -504,8 +515,10 @@ async function handleQualitySave() {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  max-height: 360px;
-  overflow: auto;
+  /* 短视口优先保留面板标题与保存入口，批注正文在剩余高度内滚动。 */
+  max-height: min(360px, calc(100% - 72px));
+  min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--dm-border-2);
   scrollbar-width: none;
 }
@@ -515,8 +528,11 @@ async function handleQualitySave() {
 }
 
 .spp-quality :deep(.scenario-qc-form--compact) {
+  flex: 1 1 auto;
   height: auto !important;
   min-height: 0 !important;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 .spp-content::-webkit-scrollbar {
@@ -537,8 +553,14 @@ async function handleQualitySave() {
   margin-inline: 0 !important;
 }
 
-/* UI 稿中保存按钮与批注区同属底部区块，不再额外绘制分隔线。 */
+/* flex 工具类消除继承 html 基准字号产生的匿名行盒，保存区不留额外空白。 */
 .spp-footer {
   flex: 0 0 auto;
+  border-top: 1px solid var(--dm-border-2);
+}
+
+/* 328px 属性面板两侧各留 16px，对应设计稿 296 × 34px 的保存按钮。 */
+.spp-save-button {
+  height: 34px;
 }
 </style>

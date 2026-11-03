@@ -3,29 +3,23 @@ import {
   defineComponent,
   h,
   nextTick,
-  reactive,
   ref,
   type Component,
 } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
-import type { Scenario, ScenarioRuleStatus } from "@/api/scenario";
 import type {
   ProjectDataSourceForm,
   ProjectFormDraft,
   ProjectModalMode,
-  ProjectSceneForm,
   ProjectStepExpose,
 } from "../types";
 import ProjectBasicInfoStep from "./ProjectBasicInfoStep.vue";
-import ProjectSceneStep from "./ProjectSceneStep.vue";
 import ProjectDataSourceStep from "./ProjectDataSourceStep.vue";
 
 const mocks = vi.hoisted(() => ({
   owner: vi.fn(),
-  detail: vi.fn(),
   initializeTypes: vi.fn(),
-  initializeScenes: vi.fn(),
   initializeDatasets: vi.fn(),
   types: {
     status: "initialized",
@@ -34,35 +28,26 @@ const mocks = vi.hoisted(() => ({
       { annotationTypeId: 2, annotationTypeName: "type two" },
     ],
   },
-  scenes: {
-    status: "initialized",
-    scenarios: [
-      { sceneId: 11, sceneName: "scene one", annotationTypeId: 1 },
-      { sceneId: 22, sceneName: "scene two", annotationTypeId: 2 },
-    ],
-  },
   datasets: {
     status: "initialized",
-    datasets: [{ id: 3, name: "dataset", dataType: "IMAGE", itemCount: 11 }],
+    datasets: [
+      {
+        id: 3,
+        name: "dataset",
+        dataType: "IMAGE",
+        itemCount: 11,
+        status: "SUCCESS",
+      },
+    ],
   },
 }));
 vi.mock("@/api/member-management", () => ({ getMemberListApi: mocks.owner }));
-vi.mock("@/api/scenario", () => ({ getScenarioDetailApi: mocks.detail }));
 vi.mock("@/stores/annotation-type", () => ({
   useAnnotationTypeStore: () => ({
     ...mocks.types,
     initialize: mocks.initializeTypes,
   }),
 }));
-vi.mock("@/stores/scenario", async () => {
-  const { reactive } = await import("vue");
-  return {
-    useScenarioStore: () =>
-      Object.assign(reactive(mocks.scenes), {
-        initialize: mocks.initializeScenes,
-      }),
-  };
-});
 vi.mock("@/stores/dataset", () => ({
   useDatasetStore: () => ({
     ...mocks.datasets,
@@ -132,36 +117,21 @@ function mount<T extends object>(
   });
   return { host, value, mode, exposed };
 }
-/** 为异步响应次序测试创建最小合法场景详情。 */
-function scene(sceneId: number, annotationTypeId: number): Scenario {
-  return {
-    sceneId,
-    annotationTypeId,
-    sceneName: `scene ${sceneId}`,
-    sceneDesc: "",
-    qualityPlanId: 1,
-    qualityPlanName: "quality",
-    annotationTypeName: "type",
-    labelModelMappings: [],
-    ruleMappings: [],
-  };
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.scenes.scenarios = [
-    { sceneId: 11, sceneName: "scene one", annotationTypeId: 1 },
-    { sceneId: 12, sceneName: "scene alternate", annotationTypeId: 1 },
-    { sceneId: 22, sceneName: "scene two", annotationTypeId: 2 },
-  ];
   mocks.owner.mockResolvedValue({ list: [{ id: 9, userName: "manager" }] });
   mocks.initializeTypes.mockResolvedValue(undefined);
-  mocks.initializeScenes.mockResolvedValue(undefined);
   mocks.initializeDatasets.mockResolvedValue(undefined);
-  mocks.detail.mockResolvedValue(scene(11, 1));
   mocks.datasets.status = "initialized";
+  // 当前候选只接受导入成功的数据集，测试样例必须遵循同一业务契约。
   mocks.datasets.datasets = [
-    { id: 3, name: "dataset", dataType: "IMAGE", itemCount: 11 },
+    {
+      id: 3,
+      name: "dataset",
+      dataType: "IMAGE",
+      itemCount: 11,
+      status: "SUCCESS",
+    },
   ];
   vi.stubGlobal(
     "matchMedia",
@@ -178,99 +148,6 @@ afterEach(() => {
 });
 
 describe("项目表单分区", () => {
-  /** 通过真实下拉菜单选择类型，覆盖用户事件及父草稿同步。 */
-  async function selectType(host: HTMLElement, name: string): Promise<void> {
-    host
-      .querySelector(".ant-select-selector")
-      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    await settle();
-    const option = Array.from(
-      document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
-    ).find((item) => item.title === name);
-    expect(option).toBeDefined();
-    option?.click();
-    await settle();
-  }
-
-  it("选择类型默认首个场景，切换后替换旧场景，无候选清空", async () => {
-    mocks.detail.mockImplementation((id: string) =>
-      Promise.resolve(scene(Number(id), id === "22" ? 2 : 1)),
-    );
-    const current = mount<ProjectSceneForm>(ProjectSceneStep, {
-      annotationTypeId: undefined,
-      sceneId: undefined,
-    });
-    await settle();
-    await selectType(current.host, "type one");
-    await vi.waitFor(() => expect(current.value.value.sceneId).toBe(11));
-    await selectType(current.host, "type two");
-    await vi.waitFor(() => expect(current.value.value.sceneId).toBe(22));
-    reactive(mocks.scenes).scenarios = [];
-    await selectType(current.host, "type one");
-    expect(current.value.value.sceneId).toBeUndefined();
-    expect(current.host.textContent).not.toContain("scene 22");
-  });
-
-  it("候选延迟加载时先清空，完成后仅选择当前类型的首项", async () => {
-    const current = mount<ProjectSceneForm>(ProjectSceneStep, draft().scene);
-    await settle();
-    let finish: () => void = () => undefined;
-    mocks.initializeScenes.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    await selectType(current.host, "type two");
-    expect(current.value.value.sceneId).toBeUndefined();
-    await selectType(current.host, "type one");
-    await vi.waitFor(() => expect(current.value.value.sceneId).toBe(11));
-    finish();
-    await settle();
-    expect(current.value.value).toEqual({ annotationTypeId: 1, sceneId: 11 });
-  });
-
-  it("初始化不覆盖手动选择的非首项场景", async () => {
-    mocks.detail.mockResolvedValue(scene(12, 1));
-    const current = mount<ProjectSceneForm>(ProjectSceneStep, {
-      annotationTypeId: 1,
-      sceneId: 12,
-    });
-    await settle();
-    expect(current.value.value.sceneId).toBe(12);
-  });
-
-  it.each<{ statuses: ScenarioRuleStatus[] | null }>([
-    { statuses: ["ENABLED", "DISABLED"] },
-    { statuses: ["DISABLED"] },
-    { statuses: [] },
-    { statuses: null },
-  ])("场景卡片隐藏禁用规则并正确展示空态：$statuses", async ({ statuses }) => {
-    const ruleMappings =
-      statuses?.map((status, id) => ({
-        id,
-        sceneId: 11,
-        ruleId: id,
-        ruleName: `规则 ${status}`,
-        status,
-        ruleDescription: "",
-      })) ?? null;
-    mocks.detail.mockResolvedValue({ ...scene(11, 1), ruleMappings });
-    const current = mount<ProjectSceneForm>(ProjectSceneStep, draft().scene);
-    await settle();
-    const rules = current.host.querySelectorAll(".psc-group")[1];
-    expect(rules?.textContent).not.toContain("规则 DISABLED");
-    if (ruleMappings?.some((item) => item.status === "ENABLED")) {
-      expect(rules?.textContent).toContain("规则 ENABLED");
-      expect(rules?.querySelector("em")).toBeNull();
-    } else {
-      // 全部禁用与原始空集合均显示相同空态，避免留下空白规则行。
-      expect(rules?.querySelector("em")?.textContent).toBe(
-        i18n.global.t("projectManagement.modal.scene.detailEmpty"),
-      );
-    }
-  });
-
   it("确认切为只读后仍拒绝过去截止日期", async () => {
     const current = mount(ProjectBasicInfoStep, {
       ...draft().basic,
@@ -333,26 +210,6 @@ describe("项目表单分区", () => {
     await settle();
     expect(current.value.value.projectName).toBe("新项目名称");
     expect(current.exposed.value?.getForm().ownerUserId).toBe(10);
-  });
-
-  it("场景快速切换时只接受最新详情", async () => {
-    let resolveOld: ((value: Scenario) => void) | undefined;
-    mocks.detail
-      .mockImplementationOnce(
-        () =>
-          new Promise<Scenario>((resolve) => {
-            resolveOld = resolve;
-          }),
-      )
-      .mockResolvedValueOnce(scene(22, 2));
-    const current = mount<ProjectSceneForm>(ProjectSceneStep, draft().scene);
-    current.value.value = { annotationTypeId: 2, sceneId: 22 };
-    await settle();
-    expect(current.host.textContent).toContain("scene 22");
-    resolveOld?.(scene(11, 1));
-    await settle();
-    expect(current.host.textContent).toContain("scene 22");
-    await expect(current.exposed.value?.validate()).resolves.toBeUndefined();
   });
 
   it("迭代配置关闭可空，启用时拒绝100、接受99，开关保留参数", async () => {

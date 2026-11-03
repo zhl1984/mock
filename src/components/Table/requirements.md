@@ -2,12 +2,15 @@
 
 ## 全局单元格展示规则
 
+- 列表首个业务主标识列（如场景名称）内容加粗，优先使用已有 `font-bold` 工具类；序号、选择框和展开列不作为业务首列。
+- 行级文字操作使用 `a-button type="link"`，危险操作保留 `danger`，禁用操作保留 `disabled`。
+
 - 普通字段的最终展示内容为 null、undefined、空字符串或纯空白字符串时，统一展示 `src/constants/format.ts` 的 `DEFAULT_EMPTY_TEXT`；0、false 及已有有效内容保持不变。
 - 原生顺序为 customRender、bodyCell 插槽、transformCellText；传入自定义 transformCellText 时完全使用调用方返回值，不再执行默认兜底，不修改原始数据及查询、排序、筛选、Excel 导出数据。
 - 默认兜底识别 undefined、null、空白字符串，以及 Antdv 插槽回退包装的纯空值数组；数组含有 VNode 或其他值时保持原样，不递归解析。数字、布尔值和对象保持原样。
 - 默认空值处理不判断 dataIndex 或操作列 className；需要空白展示的功能列可返回 VNode 或提供自定义 transformCellText。
 - 字段较多时，页面可将备注、描述等辅助列设置 `visible: false`，用户仍可在字段管理中开启；不根据列数、字段名或翻译标题自动隐藏列。默认显隐通过字段管理生效，关闭字段管理时由调用方提供所需列。
-- 操作列表头和按钮统一右对齐，使用 `table-actions-cell` 与 `table-actions`；固定宽度依据操作内容配置，具体计算遵循 `docs/requirements/styles/table-actions.md`，公共组件保留已有 width。
+- 操作列表头、单元格和按钮组统一左对齐，使用 `table-actions-cell` 与 `table-actions`；固定宽度依据操作内容配置，具体计算遵循 `docs/requirements/styles/table-actions.md`，公共组件保留已有 width。
 - 本规则不依赖业务 API，不增加请求或加载状态；覆盖基础空值、自定义转换优先、VNode 原样保留及列类型不影响空值处理的回归测试。
 
 ## 工具栏刷新

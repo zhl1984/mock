@@ -1,0 +1,108 @@
+import { createApp, defineComponent, h, nextTick } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Scenario } from "@/api/scenario";
+import { i18n } from "@/locales";
+import ScenarioList from "./index.vue";
+import { message } from "ant-design-vue";
+const mocks = vi.hoisted(() => ({
+  initialize: vi.fn(),
+  refresh: vi.fn(),
+  push: vi.fn(),
+}));
+vi.mock("@/stores/scenario", () => ({
+  useScenarioStore: () => ({
+    status: "initialized",
+    initialize: mocks.initialize,
+    refresh: mocks.refresh,
+    scenarios: [
+      { id: 1, name: "Medical", description: "CT imaging", createdAt: "" },
+      { id: 2, name: "驾驶", description: "道路数据", createdAt: "" },
+    ],
+  }),
+}));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("@/api/scenario", () => ({
+  deleteScenarioApi: vi.fn(),
+}));
+let cleanup = () => undefined as void;
+/** 表格替身仅展示传入集合，隔离公共表格分页实现，验证页面的前端搜索边界。 */
+function mount() {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const app = createApp(ScenarioList);
+  app.component(
+    "DmAppTable",
+    defineComponent({
+      props: {
+        dataSource: { type: Array<Scenario>, required: true },
+        onRefresh: { type: Function, default: undefined },
+      },
+      setup:
+        (props, { slots }) =>
+        () =>
+          h("section", [
+            slots.titleTool?.(),
+            h("button", { onClick: () => props.onRefresh?.() }, "刷新"),
+            h(
+              "ul",
+              props.dataSource.map((item) =>
+                h("li", { key: item.id }, item.name),
+              ),
+            ),
+          ]),
+    }),
+  );
+  app.use(i18n);
+  app.mount(host);
+  cleanup = () => {
+    app.unmount();
+    host.remove();
+  };
+  return host;
+}
+/** 输入搜索条件，等待派生集合更新。 */
+async function search(host: HTMLElement, value: string) {
+  const input = host.querySelector("input")!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.initialize.mockResolvedValue(undefined);
+  mocks.refresh.mockResolvedValue(undefined);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+describe("场景列表前端搜索", () => {
+  it("名称忽略大小写、描述可匹配、清空恢复，不重复请求缓存", async () => {
+    const host = mount();
+    await nextTick();
+    await search(host, " medical ");
+    expect(host.querySelector("ul")?.textContent).toBe("Medical");
+    await search(host, "道路");
+    expect(host.querySelector("ul")?.textContent).toBe("驾驶");
+    await search(host, "不存在");
+    expect(host.querySelectorAll("li")).toHaveLength(0);
+    await search(host, "");
+    expect(host.querySelectorAll("li")).toHaveLength(2);
+    expect(mocks.initialize).toHaveBeenCalledTimes(1);
+  });
+});
+
+// 错误只通过既有提示渠道展示，重试通过公共表格刷新回调完成。
+it("加载失败不重复 message，刷新可重试", async () => {
+  const errorMessage = vi.spyOn(message, "error");
+  mocks.initialize.mockRejectedValueOnce(new Error("invalid page size"));
+  const host = mount();
+  await vi.waitFor(() => expect(mocks.initialize).toHaveBeenCalledTimes(1));
+  await nextTick();
+  expect(errorMessage).not.toHaveBeenCalled();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  Array.from(host.querySelectorAll("button"))
+    .find((button) => button.textContent === "刷新")
+    ?.click();
+  await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+});

@@ -107,6 +107,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 import { useI18n } from "vue-i18n";
 import {
   CloseOutlined,
@@ -172,6 +173,10 @@ const emit = defineEmits<{
 
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
 const route = useRoute();
+const { canComment } = useSampleCommentPermission(
+  route,
+  props.registerMessageHandler,
+);
 const keyword = ref("");
 const search = computed(() => keyword.value.trim().toLocaleLowerCase());
 const { t } = useI18n();
@@ -354,7 +359,10 @@ onBeforeUnmount(() => {
 
 /** 样本批注入口只在质检模式展示；iframe 内不渲染弹窗，点击仅通知宿主。 */
 const sampleCommentVisible = computed(
-  () => props.showSampleComment && route.query.mode === "quality",
+  () =>
+    props.showSampleComment &&
+    route.query.mode === "quality" &&
+    canComment.value,
 );
 
 /** 请求宿主关闭当前质检历史 iframe。 */
@@ -381,6 +389,7 @@ function handleSelect(record: QualityHistoryRecord) {
 
 /** 请求宿主打开样本批注弹窗，当前 iframe 不持有弹窗表单状态。 */
 function handleSampleComment() {
+  if (!sampleCommentVisible.value) return;
   emit("sample-comment");
 }
 </script>

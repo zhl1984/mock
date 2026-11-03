@@ -1,10 +1,4 @@
-import {
-  defineComponent,
-  h,
-  onBeforeUnmount,
-  onMounted,
-  shallowRef,
-} from "vue";
+import { defineComponent, h, onBeforeUnmount, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { message } from "ant-design-vue";
@@ -34,24 +28,33 @@ export const TwoDQcHistory = defineComponent({
     const { t } = useI18n();
     const items = shallowRef<QualityHistoryItem[]>([]);
     const initialLoading = shallowRef(true);
+    let loadSerial = 0;
     const registerMessageHandler = attrs.registerMessageHandler as
       | ScenarioRegisterMessageHandler
       | undefined;
 
-    /** 读取首批质检记录；页面当前无分页控件，因此一次请求最多 100 条。 */
+    /** 按当前路由样本读取历史；切样本时丢弃旧请求，防止跨样本记录混入。 */
     async function loadData() {
+      const serial = ++loadSerial;
       const taskId = getRouteId(route.params.taskId);
-      if (!taskId) {
+      const itemId = getRouteId(route.params.itemId);
+      items.value = [];
+      // 缺少样本时不能省略筛选参数查询整个任务。
+      if (!taskId || !itemId) {
         initialLoading.value = false;
         return;
       }
+      initialLoading.value = true;
       try {
         const result = await scenarioIframeApi.getQualityRecords(taskId, {
           pageNo: 1,
           pageSize: 100,
+          itemId,
         });
+        if (serial !== loadSerial) return;
         items.value = toQualityHistoryItems(result.list, t);
       } catch (error) {
+        if (serial !== loadSerial) return;
         items.value = [];
         message.error(
           error instanceof Error
@@ -59,7 +62,7 @@ export const TwoDQcHistory = defineComponent({
             : t("scenarioIframeLayout.loadFailed"),
         );
       } finally {
-        initialLoading.value = false;
+        if (serial === loadSerial) initialLoading.value = false;
       }
     }
 
@@ -78,8 +81,16 @@ export const TwoDQcHistory = defineComponent({
       void loadData();
     });
 
-    onMounted(() => void loadData());
-    onBeforeUnmount(() => unregisterRefresh?.());
+    // 宿主复用 iframe 并更新路由时，自动读取新样本记录。
+    watch(
+      () => [route.params.taskId, route.params.itemId],
+      () => void loadData(),
+      { immediate: true },
+    );
+    onBeforeUnmount(() => {
+      loadSerial += 1;
+      unregisterRefresh?.();
+    });
     return () =>
       h(CommonQcHistory, {
         ...attrs,
