@@ -1,198 +1,152 @@
 <script setup lang="ts">
-import { computed, h, inject, ref } from "vue";
+import { computed, h, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
 import {
   ExclamationCircleOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
-import { useScenarioStore } from "@/stores/scenario";
-import { useUserStore } from "@/stores/user";
-import { useRouter } from "vue-router";
 import { deleteScenarioApi, type Scenario } from "@/api/scenario";
-import { getPermissionKeys } from "@/router/index.ts";
+import { useScenarioStore } from "@/stores/scenario";
 import type { DmTableColumn } from "@/components/Table/types";
-import {
-  MAIN_LAYOUT_BREADCRUMB,
-  type MainLayoutBreadcrumbSetter,
-} from "@/constants/inject";
 
 const { t } = useI18n();
 const store = useScenarioStore();
 const router = useRouter();
-const userStore = useUserStore();
-const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
-  MAIN_LAYOUT_BREADCRUMB,
-);
 const keyword = ref("");
-
-/** 解析场景扩展按钮，并将开发配置入口置于首位。 */
-const scenarioButtons = computed(() => {
-  const scenarioMenu = userStore.menus
-    .flatMap((group) => group.children)
-    .find((menu) => menu.permissionKey === "scenario-config");
-  const buttons = (scenarioMenu?.children || []).filter(
-    (item) => item.menuType === 3,
-  );
-  const routes = router.getRoutes();
-  return buttons
-    .map((button) => {
-      const matchedRoutes = routes.filter((record) =>
-        getPermissionKeys(record).includes(button.permissionKey),
-      );
-      // 二级路由会复用权限键，快捷入口必须优先使用带图标的菜单主路由。
-      const route =
-        matchedRoutes.find(
-          (record) => record.meta.menu === true && record.meta.icon,
-        ) ?? matchedRoutes.find((record) => record.meta.icon);
-      return {
-        ...button,
-        path: route?.path,
-        icon: route?.meta?.icon,
-        title: route?.meta?.titleKey
-          ? t(route?.meta?.titleKey)
-          : button.menuName,
-      };
-    })
-    .filter((button) => button.path)
-    .sort((left, right) => {
-      // 开发配置入口是首要的扩展操作，应优先展示。
-      const leftPriority = left.permissionKey === "development-config" ? 0 : 1;
-      const rightPriority =
-        right.permissionKey === "development-config" ? 0 : 1;
-      return leftPriority - rightPriority;
-    });
-});
-
-/** 跳转到场景配置菜单授权的扩展功能页面。 */
-function handleScenarioButtonClick(scenarioButton: {
-  path?: string;
-  title: string;
-}): void {
-  const path = scenarioButton.path;
-  if (!path) return;
-
-  setLayoutPath?.((pathList) => {
-    return [...pathList, { path, title: scenarioButton.title }];
-  });
-
-  void router.push(path);
-}
-const filteredScenarios = computed<Scenario[]>(() => {
+const loadError = ref("");
+const deletingId = ref<number | null>(null);
+/**
+ * 搜索只读取业务原始字段，不改变共享集合和后端查询。
+ * 名称与描述分别匹配，避免跨字段拼接产生意外匹配。
+ * filter 生成新数组，公共表格的本地排序不会污染缓存。
+ */
+const filteredScenarios = computed(() => {
   const value = keyword.value.trim().toLowerCase();
-  // 无搜索条件时返回列表快照，避免表格内部操作影响 store 中的顺序。
-  if (!value) return [...store.scenarios];
-  return store.scenarios.filter((scenario) =>
-    [scenario.sceneName, scenario.sceneDesc]
-      .join(" ")
-      .toLowerCase()
-      .includes(value),
+  return store.scenarios.filter(
+    (item) =>
+      !value ||
+      [item.name, item.description].some((text) =>
+        text.toLowerCase().includes(value),
+      ),
   );
 });
+const loading = computed(() => store.status === "loading");
+// 保留失败状态，避免首次加载失败被误解成尚未创建场景。
+const emptyDescription = computed(() =>
+  t(
+    loadError.value
+      ? "scenarioConfig.empty.failed"
+      : keyword.value.trim()
+        ? "scenarioConfig.empty.search"
+        : "scenarioConfig.empty.default",
+  ),
+);
+// 列配置依赖当前语言，字段管理直接复用公共表格默认能力。
 const columns = computed<DmTableColumn<Scenario>[]>(() => [
   {
     title: t("scenarioConfig.table.name"),
-    dataIndex: "sceneName",
-    key: "sceneName",
-    width: 280,
+    dataIndex: "name",
+    key: "name",
+    width: 220,
+    ellipsis: true,
   },
+  // 接口没有统计字段，明确展示未知，而不是虚构零值。
+  ...["assets", "projects", "tasks", "models"].map((key) => ({
+    title: t(`scenarioConfig.table.${key}`),
+    key,
+    width: 120,
+  })),
   {
-    title: t("scenarioConfig.table.labelingType"),
-    dataIndex: "annotationTypeName",
-    key: "annotationTypeName",
-  },
-  { title: t("scenarioConfig.table.labels"), key: "labels" },
-  {
-    title: t("scenarioConfig.table.qualityPlan"),
-    dataIndex: "qualityPlanName",
-    key: "qualityPlanName",
+    title: t("scenarioConfig.table.description"),
+    dataIndex: "description",
+    key: "description",
+    ellipsis: true,
   },
   {
     title: t("scenarioConfig.table.actions"),
     key: "actions",
     className: "table-actions-cell",
+    align: "left",
     fixed: "right",
-    width: 188,
+    width: 140,
   },
 ]);
 
-/** 格式化关联名称，以便在表格中紧凑展示。 */
-function formatNames(
-  items: readonly { labelName?: string; name?: string }[],
-): string {
-  return (
-    items
-      .map((item) => item.labelName ?? item.name ?? "")
-      .filter(Boolean)
-      .join(", ") || t("scenarioConfig.empty.related")
-  );
+/**
+ * 加载或重试全量缓存，失败不覆盖上一次有效数据。
+ * 页面只消费 Store action，不直接发请求或维护第二份缓存。
+ * 已初始化时立即复用数据，搜索和翻页不触发这个入口。
+ */
+async function handleLoad(): Promise<void> {
+  loadError.value = "";
+  try {
+    await store.initialize();
+  } catch {
+    // 错误已由请求层提示，页面只维护失败状态。
+    loadError.value = t("scenarioConfig.feedback.loadFailed");
+  }
 }
 
-/** 根据搜索条件过滤场景列表。 */
-/** 进入新增场景二级页面。 */
+/** 进入仅包含名称和描述的新增页。 */
 function handleCreate(): void {
   void router.push({ name: "scenario-create" });
 }
 
-/** 进入编辑场景二级页面。 */
-function handleEdit(scenario: Scenario): void {
-  void router.push({
-    name: "scenario-edit",
-    params: { id: scenario.sceneId },
-  });
-}
-
-/** 进入场景详情二级页面。 */
-function handleView(scenario: Scenario): void {
-  void router.push({
-    name: "scenario-view",
-    params: { id: scenario.sceneId },
-  });
-}
-
-/** 进入复制场景二级页面。 */
-function handleCopy(scenario: Scenario): void {
-  void router.push({
-    name: "scenario-copy",
-    params: { id: scenario.sceneId },
-  });
-}
-
-/** 删除未被项目引用的场景，并在当前页清空时回退上一页。 */
-function handleDeleteScenario(scenario: Scenario): void {
+/**
+ * 二次确认删除，变更成功与缓存刷新失败分别处理。
+ * 后端决定是否允许删除，不根据缺失的项目统计推断权限。
+ * 失败重新抛给确认弹窗，保留用户重试当前删除的机会。
+ * 成功后仅重新加载列表，刷新失败不能重新执行删除。
+ */
+function handleDelete(scenario: Scenario): void {
+  if (deletingId.value !== null) return;
   Modal.confirm({
     title: t("scenarioConfig.delete.title"),
-    content: t("scenarioConfig.delete.confirm", { name: scenario.sceneName }),
+    content: t("scenarioConfig.delete.confirm", { name: scenario.name }),
     icon: h(ExclamationCircleOutlined),
-    okText: t("scenarioConfig.delete.actions.confirm"),
-    cancelText: t("scenarioConfig.delete.actions.cancel"),
+    okText: t("scenarioConfig.actions.delete"),
+    cancelText: t("scenarioConfig.actions.cancel"),
     okType: "danger",
     centered: true,
+    /** 确认失败保留弹窗；成功后刷新失败只展示重试，不重复删除。 */
     async onOk() {
+      // 防止确认按钮的重复事件同时发送删除。
+      if (deletingId.value !== null) return;
+      deletingId.value = scenario.id;
       try {
-        await deleteScenarioApi(String(scenario.sceneId));
+        await deleteScenarioApi(scenario.id);
+      } finally {
+        deletingId.value = null;
+      }
+      message.success(t("scenarioConfig.feedback.deleteSuccess"));
+      try {
         await store.refresh();
-        message.success(t("scenarioConfig.feedback.deleteSuccess"));
+        loadError.value = "";
       } catch {
-        message.error(t("scenarioConfig.feedback.deleteFailed"));
-        throw new Error("Scenario deletion failed");
+        // 删除已成功，只保留列表刷新失败状态，不重复删除或报错。
+        loadError.value = t("scenarioConfig.feedback.loadFailed");
       }
     },
   });
 }
+// 接住 Store 自动初始化的同一个 Promise，集中展示失败与重试。
+onMounted(handleLoad);
 </script>
 
 <template>
-  <main class="scenario-config-page">
-    <a-card class="scp-data" :bordered="false">
+  <main class="scenario-config-page flex-column">
+    <a-card class="scp-data flex-1" :bordered="false">
+      <!-- client 模式由表格完成排序和分页，不连接后端查询事件。 -->
       <DmAppTable
-        row-key="sceneId"
+        row-key="id"
         :table-title="t('scenarioConfig.title')"
         :columns="columns"
         :data-source="filteredScenarios"
-        :loading="store.status === 'loading'"
-        :scroll="{ x: 1120 }"
+        :loading="loading"
+        :scroll="{ x: 1160 }"
       >
         <template #titleTool>
           <a-input
@@ -200,6 +154,7 @@ function handleDeleteScenario(scenario: Scenario): void {
             class="scp-search"
             size="large"
             :placeholder="t('scenarioConfig.searchPlaceholder')"
+            :aria-label="t('scenarioConfig.searchPlaceholder')"
             allow-clear
           >
             <template #prefix><SearchOutlined /></template>
@@ -208,51 +163,30 @@ function handleDeleteScenario(scenario: Scenario): void {
             ><template #icon><PlusOutlined /></template
             >{{ t("scenarioConfig.actions.create") }}</a-button
           >
-          <a-tooltip
-            v-for="button in scenarioButtons"
-            :key="button.permissionKey"
-            :title="button.title"
-          >
-            <a-button
-              size="large"
-              :aria-label="button.title"
-              @click="handleScenarioButtonClick(button)"
-            >
-              <template #icon><component :is="button.icon" /></template>
-            </a-button>
-          </a-tooltip>
         </template>
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'sceneName'">
-            <strong class="scp-name">{{ record.sceneName }}</strong>
+          <template v-if="column.key === 'name'">
+            <span class="font-bold">{{ record.name }}</span>
           </template>
-          <template v-else-if="column.key === 'labels'">{{
-            formatNames(record.labelModelMappings)
-          }}</template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <a-button type="link" @click="handleView(record)">
-                {{ t("scenarioConfig.actions.view") }}
-              </a-button>
-              <a-button type="link" @click="handleEdit(record)">
-                {{ t("scenarioConfig.actions.edit") }}
-              </a-button>
+              <!-- 查看尚未实现，保留置灰入口但不注册路由或请求。 -->
+              <a-button type="link" disabled>{{
+                t("scenarioConfig.actions.view")
+              }}</a-button>
               <a-button
                 type="link"
                 danger
-                @click="handleDeleteScenario(record)"
+                :disabled="deletingId !== null || loading"
+                @click="handleDelete(record)"
+                >{{ t("scenarioConfig.actions.delete") }}</a-button
               >
-                {{ t("scenarioConfig.actions.delete") }}
-              </a-button>
-              <a-button type="link" @click="handleCopy(record)">
-                {{ t("scenarioConfig.actions.copy") }}
-              </a-button>
             </div>
           </template>
         </template>
-        <template #emptyText>
-          <a-empty :description="t('scenarioConfig.empty.default')" />
-        </template>
+        <template #emptyText
+          ><a-empty :description="emptyDescription"
+        /></template>
       </DmAppTable>
     </a-card>
   </main>
@@ -260,22 +194,18 @@ function handleDeleteScenario(scenario: Scenario): void {
 
 <style scoped lang="less">
 .scenario-config-page {
+  height: 100%;
+  min-height: 0;
   color: var(--dm-text);
 }
 .scp-data {
-  height: 100%;
+  min-height: 0;
   background: var(--dm-bg-container);
 }
 .scp-data :deep(.ant-card-body) {
   height: 100%;
 }
 .scp-search {
-  width: max(20vw, 200px);
-}
-.scp-name {
-  display: block;
-}
-.scp-name {
-  color: var(--dm-text);
+  width: clamp(180px, 20vw, 320px);
 }
 </style>
