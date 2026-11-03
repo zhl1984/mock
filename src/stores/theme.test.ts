@@ -1,15 +1,31 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 import { useThemeStore } from "./theme";
 
 describe("theme store", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
       matches: false,
       addEventListener: vi.fn(),
     }));
     setActivePinia(createPinia());
+  });
+
+  it("keeps URL theme during App initialization without persisting it", () => {
+    window.localStorage.setItem("shuqing-theme-mode", "light");
+    window.history.replaceState(null, "", "/?theme=dark");
+    const store = useThemeStore();
+    store.initializeTheme();
+    expect(store.themeMode).toBe("dark");
+    expect(document.documentElement.classList.contains("theme-dark")).toBe(
+      true,
+    );
+    expect(window.localStorage.getItem("shuqing-theme-mode")).toBe("light");
   });
 
   it("keeps the existing persistent behavior for setThemeMode", () => {
