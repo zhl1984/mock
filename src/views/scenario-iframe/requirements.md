@@ -523,7 +523,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 两个 iframe 的标题栏关闭按钮通过 `messageEvents` 定向发送：属性面板 `close` → `PROPERTY_PANEL_CLOSE`（场景），标签面板 `close` → `LABEL_PANEL_CLOSE`（场景）。宿主收到后只调整自身布局（收起属性面板，或把标签整栏收到 48px 工具栏），不销毁 iframe；面板的显隐由宿主决定，布局不自行卸载。属性面板关闭前还发送 `property-clear` → `PROPERTY_PANEL_CLEAR`（标签），标签面板据此清空对象选择，避免列表残留高亮，再次点击同一对象即可重新展开属性。
 
-2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100 })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
+2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100, itemId })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
 
 2D 质检历史与标注对象共用右侧 310px iframe 区域，外侧 48px 工具栏由宿主渲染。宿主按工具栏操作创建并切换 `label`、`qc` iframe，不销毁隐藏 iframe；历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
 
@@ -670,3 +670,10 @@ onBeforeUnmount(() => unregister?.());
 - 交互：宿主驳回接口成功后发送 `SAMPLE_STATUS_CHANGE`，载荷 `{ taskId, itemId, itemStatus: "REWORK_REVIEW" }`；iframe 校验当前任务、样本身份后立即更新权限。已挂载表单不得绕过隐藏状态提交，质检历史仍可查看。
 - 接口依赖：使用现有 task-items 查询及消息通道，不新增 API；状态字段为可选，兼容旧响应。
 - 验收：未审核样本可批注，返修审核样本入口和表单隐藏；切换回未审核样本恢复入口，本次驳回立即隐藏，迟到的旧任务/样本消息不得影响当前界面。
+
+## 2D 质检历史按当前样本查询
+
+- 功能目标与使用场景：2D 标注、返修和质检工作台打开历史时，只读取当前样本的记录，避免混入同任务其他样本。
+- 接口依赖：`getQualityRecords(taskId, { pageNo, pageSize, itemId })` 调用 GET `/quality-tasks/{taskId}/quality-records`，分页和当前样本 `itemId` 放在查询参数中；公共 API 的 `itemId` 可选，省略时保留任务范围查询。
+- 交互与状态：从当前 iframe 路由读取 `taskId`、`itemId`；切换样本或收到历史刷新消息后重新查询，加载时清除旧列表；缺少样本 ID 不查询任务全部历史，旧请求不得覆盖新样本。
+- 验收：首次打开传当前样本 ID，切样本使用新 ID；其他调用方未传样本 ID 时保持原行为，失败沿用现有错误提示。
