@@ -29,10 +29,16 @@ export interface ScenarioIframePage<T> {
   total: number;
   list: T[];
 }
+/** 样本审核状态由 task-items 返回，旧服务允许缺省。 */
+export type ScenarioIframeSampleStatus =
+  | "UNREVIEWED"
+  | "REWORK_REVIEW"
+  | "REVIEWED";
 export interface ScenarioIframeSample {
   itemId: number;
   itemName: string;
   itemOrder: number;
+  itemStatus?: ScenarioIframeSampleStatus;
 }
 export interface ScenarioIframeTask {
   id: number;
