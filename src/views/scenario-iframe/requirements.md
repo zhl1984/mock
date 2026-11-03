@@ -645,3 +645,12 @@ onBeforeUnmount(() => unregister?.());
 卸载时注销，切换订阅时先清理旧处理器。接收场景状态引起的选中变化不能重复回发激活消息。
 
 通讯类型清单区分 SDK 内置 ANNOTATIONS_SYNC、SCENARIO_CONTEXT、COLLECT_DATA、ANNOTATION_ACTIVATE、ANNOTATION_REMOVE、RECEIPT_HANDSHAKE、RECEIPT_RESULT，与 Demo 注册的 PROPERTY_PANEL_READY、PROPERTY_OBJECT_SYNC、PROPERTY_VALUES_CHANGE、OPEN_QUALITY_VIEW。PLATFORM_STATE_SYNC 为可选自定义消息，SDK 不缓存；API 方法名和 purpose 不属于消息 type。
+
+## 标注查询删除覆盖过滤（2026-11-03）
+
+- 保存接口 `saveScenarioIframeAnnotationsApi` 的入参对象同样支持 `clearDeletes?: boolean`，默认 true；请求体始终携带解析后的布尔值，由后端处理。前端不据此修改 frames 或 globalLabelAttributes，显式 false 原样发送。
+
+- 查询接口 `queryScenarioIframeAnnotationsApi` 的第三个参数支持 `clearDeletes?: boolean`，默认 true；请求体始终携带解析后的布尔值，便于浏览器查看，过滤仍由前端执行，后端无需处理。
+- 开启时逐帧移除 source 为 HUMAN 且 reviewAction 为 DELETE 的删除记录，并移除同帧内 id 被其 originObjectId 指向的 MODEL 记录。不存在目标或 originObjectId 为 null 时仍移除删除记录，不影响其他对象。
+- 关闭时保留原始结果；过滤不修改原响应对象，保留帧顺序、空帧、其他对象顺序及全局标签属性。不新增接口或 mock，沿用现有加载与异常处理。
+- 验收覆盖默认过滤、显式关闭、跨帧隔离、重复或缺失目标及请求携带 clearDeletes 的实际布尔值。
