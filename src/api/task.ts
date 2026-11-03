@@ -379,10 +379,31 @@ export interface ParticipatingProjectItem {
   /** 项目截止日期（yyyy-MM-dd）；未配置时为 null。 */
   deadline: string | null;
 }
+/** 任务管理项目列表支持的类型筛选枚举；值为后端约定的中文一级分类名。 */
+export type ProjectTypeCategory =
+  | "图像"
+  | "点云"
+  | "文本"
+  | "大模型"
+  | "音视频"
+  | "数据采集";
+
+/** 类型筛选候选；顺序即筛选项展示顺序。 */
+export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
+  "图像",
+  "点云",
+  "文本",
+  "大模型",
+  "音视频",
+  "数据采集",
+];
+
 /** 任务管理项目列表查询参数；分页与搜索筛选排序均由服务端执行。 */
 export interface ParticipatingProjectQuery {
   keyword?: string;
   status?: ProjectStatus;
+  /** 类型筛选；值为一级分类中文名，与服务端 `projectTypeCategory` 参数对齐。 */
+  projectTypeCategory?: ProjectTypeCategory;
   pageNo: number;
   pageSize: number;
   sortField?: "deadline";
@@ -426,7 +447,7 @@ function isValidParticipatingProject(dto: ParticipatingProjectItem): boolean {
 /**
  * 分页查询当前用户参与的项目列表（任务管理专用）。
  * 用途：任务管理主页面项目列表，替代原先与项目管理共用的 /projects 列表。
- * 参数：keyword/status/sortField/ascSort 为服务端搜索筛选排序，参数结构与项目管理列表一致；
+ * 参数：keyword/status/projectTypeCategory/sortField/ascSort 为服务端搜索筛选排序；
  * pageNo/pageSize 分页由后端执行。
  * 返回：ParticipatingProjectResult，total 为服务端总数；dataCount/deadline 可能为 null，
  * 展示兜底由页面负责。
@@ -443,6 +464,9 @@ export async function getParticipatingProjectsApi(
         pageSize: query.pageSize,
         ...(query.keyword ? { keyword: query.keyword } : {}),
         ...(query.status ? { status: query.status } : {}),
+        ...(query.projectTypeCategory
+          ? { projectTypeCategory: query.projectTypeCategory }
+          : {}),
         // 排序参数成对传递：仅在指定排序字段时携带升/降序标记。
         ...(query.sortField
           ? { sortField: query.sortField, ascSort: query.ascSort === true }

@@ -2210,6 +2210,7 @@ export default {
       all: "全部",
     },
     status: {
+      pending: "待开始",
       inProgress: "进行中",
       completed: "已完成",
       exception: "异常",

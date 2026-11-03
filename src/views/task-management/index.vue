@@ -20,8 +20,10 @@ import { formatThousands } from "@/utils/format";
 import {
   getParticipatingProjectStatisticsApi,
   getParticipatingProjectsApi,
+  PROJECT_TYPE_CATEGORIES,
   type ParticipatingProjectItem,
   type ParticipatingProjectStatistics,
+  type ProjectTypeCategory,
 } from "@/api/task";
 import type { ProjectStatus } from "@/api/project";
 
@@ -32,6 +34,7 @@ const loading = ref(false);
 const keyword = ref("");
 const tableData = ref<ParticipatingProjectItem[]>([]);
 const selectedStatus = ref<ProjectStatus>();
+const selectedCategory = ref<ProjectTypeCategory>();
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ParticipatingProjectStatistics>({
@@ -69,12 +72,13 @@ const statisticItems = computed(() => [
   },
 ]);
 
-/** 状态标签文案与样式与项目管理列表保持一致，便于跨页面理解同一状态。 */
+/** 状态标签文案与样式：本页 PENDING 统一展示「待开始」，与筛选、项目任务列表口径一致。 */
 const statusMap = computed<
   Record<ProjectStatus, { label: string; className: string }>
 >(() => ({
+  // PROCESSING 不在状态筛选项中，但行内标签仍需按此文案与配色渲染。
   PENDING: {
-    label: t("projectManagement.status.pending"),
+    label: t("taskManagement.status.pending"),
     className: "dm-tag-6",
   },
   PROCESSING: {
@@ -95,11 +99,21 @@ const statusMap = computed<
   },
 }));
 
-/** 状态筛选项与状态标签共用同一套文案。 */
+/** 状态筛选项：不开放「系统处理中」（PROCESSING）筛选；文案与状态标签共用同一套。 */
 const statusFilterOptions = computed<DmFilterOption[]>(() =>
-  (Object.keys(statusMap.value) as ProjectStatus[]).map((value) => ({
-    value,
-    label: statusMap.value[value].label,
+  (["PENDING", "RUNNING", "COMPLETED", "FAILED"] as ProjectStatus[]).map(
+    (value) => ({
+      value,
+      label: statusMap.value[value].label,
+    }),
+  ),
+);
+
+/** 类型筛选项：候选为后端约定的六个一级分类，选项值直接作为查询参数值。 */
+const typeFilterOptions = computed<DmFilterOption[]>(() =>
+  PROJECT_TYPE_CATEGORIES.map((category) => ({
+    value: category,
+    label: category,
   })),
 );
 
@@ -120,6 +134,12 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     key: "projectTypeCategory",
     width: 130,
     customRender: ({ record }) => record.projectTypeCategory ?? "--",
+    // 类型服务端单选筛选：候选为六个一级分类，选项值即查询参数值。
+    dmFilter: {
+      type: "enum",
+      multiple: false,
+      options: typeFilterOptions.value,
+    },
   },
   {
     title: t("taskManagement.table.status"),
@@ -189,7 +209,7 @@ function handleEnterProject(project: ParticipatingProjectItem) {
   });
 }
 
-/** 按当前搜索、状态筛选与分页条件加载参与项目列表（服务端查询）。 */
+/** 按当前搜索、类型/状态筛选与分页条件加载参与项目列表（服务端查询）。 */
 async function loadProjectList() {
   loading.value = true;
   try {
@@ -197,6 +217,9 @@ async function loadProjectList() {
     const list = await getParticipatingProjectsApi({
       keyword: keyword.value || undefined,
       ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
+      ...(selectedCategory.value
+        ? { projectTypeCategory: selectedCategory.value }
+        : {}),
       ...(deadlineSortOrder.value
         ? {
             sortField: "deadline" as const,
@@ -247,7 +270,7 @@ function handleSearch() {
   void loadProjectList();
 }
 
-/** 响应服务端表格查询变化；状态筛选、排序条件变化时回到第一页。 */
+/** 响应服务端表格查询变化；类型/状态筛选、排序条件变化时回到第一页。 */
 function handleTableFilter(payload: DmTableQuery) {
   const statusValue = Array.isArray(payload.filters.projectStatus)
     ? payload.filters.projectStatus[0]
@@ -256,11 +279,23 @@ function handleTableFilter(payload: DmTableQuery) {
     typeof statusValue === "string" && statusValue in statusMap.value
       ? (statusValue as ProjectStatus)
       : undefined;
+  // 类型筛选值为后端约定的中文分类名，仅接受候选集合内的值，其余按未筛选处理。
+  const categoryValue = Array.isArray(payload.filters.projectTypeCategory)
+    ? payload.filters.projectTypeCategory[0]
+    : payload.filters.projectTypeCategory;
+  const nextCategory =
+    typeof categoryValue === "string" &&
+    (PROJECT_TYPE_CATEGORIES as string[]).includes(categoryValue)
+      ? (categoryValue as ProjectTypeCategory)
+      : undefined;
   const nextSortOrder =
     payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
-  const filterChanged = nextStatus !== selectedStatus.value;
+  const filterChanged =
+    nextStatus !== selectedStatus.value ||
+    nextCategory !== selectedCategory.value;
   const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   selectedStatus.value = nextStatus;
+  selectedCategory.value = nextCategory;
   deadlineSortOrder.value = nextSortOrder;
   if (!payload.pagination) return;
   const nextPage = payload.pagination.current ?? 1;
