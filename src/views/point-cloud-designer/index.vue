@@ -29,8 +29,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .point-cloud-designer {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  /* 跟随 PRD 宿主让出的区域缩放，保留同一个工作台窗口和编辑状态。 */
+  width: 100%;
+  height: 100%;
   border: 0;
 }
 </style>

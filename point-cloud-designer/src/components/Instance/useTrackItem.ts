@@ -29,39 +29,12 @@ export default function useTrackItem() {
         editor.pc.selectObject(objects);
     }
 
+    /** 对象列表只删除本帧同一对象的绘制结果，全帧删除由时间轴确认执行。 */
     function onDelete(item: IItem) {
-        let { name } = item;
-
-        editor
-            .showConfirm({
-                title: $$('msg-delete-title'),
-                subTitle: $$('msg-track-delete', { n: item.data.length, name }),
-                okText: $$('msg-delete-title'),
-                cancelText: $$('msg-cancel-title'),
-                okDanger: true,
-            })
-            .then(
-                () => {
-                    let idMap = {} as Record<string, boolean>;
-                    item.data.forEach((e) => {
-                        idMap[e.id] = true;
-                    });
-
-                    let objects: AnnotateObject[] = [];
-                    let annotate3D = pc.getAnnotate3D();
-                    let annotate2D = pc.getAnnotate2D();
-
-                    [...annotate3D, ...annotate2D].forEach((object) => {
-                        let id = object.uuid;
-                        if (idMap[id]) objects.push(object);
-                    });
-
-                    if (objects.length > 0) {
-                        editor.cmdManager.execute('delete-object', [{ objects: objects }]);
-                    }
-                },
-                () => {},
-            );
+        const objects = [...pc.getAnnotate3D(), ...pc.getAnnotate2D()].filter(
+            (object) => object.userData.trackId === item.id,
+        );
+        if (objects.length) editor.cmdManager.execute('delete-object', objects);
     }
 
     function onToggleVisible(item: IItem) {

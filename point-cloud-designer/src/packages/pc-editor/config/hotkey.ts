@@ -10,7 +10,7 @@ let isMac = osName.indexOf('mac') >= 0;
 const hotkeyConfig: IHotkeyConfig[] = [
     { key: 'f', action: 'createObjectWith3' },
     // mac or window
-    { key: isMac ? 'backspace' : 'del', action: 'deleteObject' },
+    { key: 'backspace,del', action: 'deleteObject' },
     { key: isMac ? '⌘+z' : 'ctrl+z', action: 'undo' },
     { key: isMac ? '⌘+shift+z' : 'ctrl+shift+z', action: 'redo' },
 
@@ -33,7 +33,7 @@ const hotkeyConfig: IHotkeyConfig[] = [
     { key: 'n', action: 'toggleShowMeasure' },
     { key: 'shift+h', action: 'toggleShowAnnotation' },
     { key: 'h', action: 'resultExpandToggle' },
-    { key: 'b', action: 'filter2DByTrack' },
+    { key: 'b', action: 'toggleClassView' },
 
     { key: '1', action: 'toggleViewPosZ' },
     { key: '2', action: 'toggleViewPosX' },

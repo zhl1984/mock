@@ -93,7 +93,6 @@ const overviewItems = computed(() =>
   <section class="executive-overview" aria-labelledby="overview-title">
     <div class="eo-heading">
       <h2 id="overview-title">经营概览</h2>
-      <span>核心经营指标与项目生产规模</span>
     </div>
     <div class="eo-card">
       <StatisticMetric
@@ -123,10 +122,6 @@ const overviewItems = computed(() =>
   margin: 0;
   color: var(--dm-text);
   font-size: 20px;
-}
-.eo-heading span {
-  color: var(--dm-text-3);
-  font-size: 12px;
 }
 .eo-card {
   display: grid;

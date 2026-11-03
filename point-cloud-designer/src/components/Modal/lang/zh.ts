@@ -21,6 +21,7 @@ const zh: ILocale = {
     'help-action-zoom': '缩放图像',
     'help-action-drag': '拖动图像',
     'help-action-toggleLabels': '展示/隐藏标签',
+    'help-action-toggleObjectDetail': '展示/隐藏对象属性面板',
     'help-action-cancel': '取消操作',
     'title-action': '操作',
     'title-edit': '编辑3D框',

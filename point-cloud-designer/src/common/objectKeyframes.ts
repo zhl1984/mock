@@ -157,30 +157,27 @@ export function promoteInterpolatedIfEdited(box: Box) {
     markObjectKeyframe(box);
 }
 
+/** 取消标记不删除对象，保留当前帧的几何数据与选择状态。 */
 export function removeObjectKeyframeOnFrame(editor: Editor, trackId: string, frameIndex: number) {
-    const frame = editor.state.frames[frameIndex];
-    if (!frame) return;
-    const box = getTrackBoxOnFrame(editor, trackId, frame.id);
-    if (!box) return;
-    editor.cmdManager.execute('delete-object', [box]);
+    return setObjectKeyframeOnFrame(editor, trackId, frameIndex, false);
 }
 
+/** 仅修改当前轨迹在指定帧的来源标记；独立命令保证可逐次撤销，不触发插帧。 */
 export function setObjectKeyframeOnFrame(
     editor: Editor,
     trackId: string,
     frameIndex: number,
     enabled: boolean,
-) {
+): boolean {
     const frame = editor.state.frames[frameIndex];
-    if (!frame) return;
+    if (!frame) return false;
     const box = getTrackBoxOnFrame(editor, trackId, frame.id);
-    if (!enabled) {
-        if (box && isObjectKeyframe(box)) {
-            removeObjectKeyframeOnFrame(editor, trackId, frameIndex);
-        }
-        return;
-    }
-    if (box) {
-        markObjectKeyframe(box);
-    }
+    // 无对应对象或状态未变化时，不产生空命令或误报成功。
+    if (!box || isObjectKeyframe(box) === enabled) return false;
+    const data: IUserData & { annotateSource: string } = {
+        annotateSource: enabled ? 'manual' : 'interpolated',
+    };
+    // 数组参数阻止来源切换与邻近的属性编辑命令合并。
+    editor.cmdManager.execute('update-object-user-data', { objects: [box], data: [data] });
+    return true;
 }

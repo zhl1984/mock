@@ -24,8 +24,10 @@ function mountTimeline(totalFrames = 16, loadedFrames = [1]) {
     interpolatedFrames: [] as number[],
     canInterpolate: false,
     readonly: false,
+    deleteDisabled: false,
   });
   const interpolate = vi.fn();
+  const deleteTrack = vi.fn();
   const frameChange = vi.fn((frame: number) => {
     state.currentFrame = frame;
   });
@@ -40,11 +42,12 @@ function mountTimeline(totalFrames = 16, loadedFrames = [1]) {
           state.autoLoad = enabled;
         },
         onInterpolate: interpolate,
+        onDeleteTrack: deleteTrack,
       }),
   });
   app.use(i18n).use(Antd).mount(container);
   mountedApps.push(() => app.unmount());
-  return { container, state, interpolate, frameChange };
+  return { container, state, interpolate, frameChange, deleteTrack };
 }
 
 /** 通过无障碍状态获取当前帧，不依赖黑色游标的样式坐标。 */
@@ -55,6 +58,52 @@ function currentFrame(container: HTMLElement) {
 }
 
 describe("AnnotationTimeline", () => {
+  it("全帧删除只在二次确认后发出固定对象ID，取消、无选择和审核不删除", async () => {
+    const { container, state, deleteTrack } = mountTimeline();
+    const button = () =>
+      container.querySelector<HTMLButtonElement>(
+        '[aria-label="删除对象全部帧"]',
+      )!;
+    expect(button().disabled).toBe(true);
+    state.selectedResult = {
+      id: "track-1",
+      label: "小轿车",
+      order: 1,
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      visible: true,
+      isAiSuggestion: false,
+    };
+    await nextTick();
+    button().click();
+    await nextTick();
+    const dialog = () =>
+      document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog().textContent).toContain("所有帧");
+    expect(deleteTrack).not.toHaveBeenCalled();
+    dialog()
+      .querySelector<HTMLButtonElement>(".ant-modal-footer button")!
+      .click();
+    await nextTick();
+    expect(deleteTrack).not.toHaveBeenCalled();
+    button().click();
+    await nextTick();
+    state.selectedResult = { ...state.selectedResult, id: "track-2", order: 2 };
+    await nextTick();
+    dialog()
+      .querySelector<HTMLButtonElement>(".ant-modal-footer .ant-btn-primary")!
+      .click();
+    await nextTick();
+    expect(deleteTrack).toHaveBeenCalledExactlyOnceWith("track-1");
+    state.deleteDisabled = true;
+    await nextTick();
+    expect(button().disabled).toBe(true);
+    state.readonly = true;
+    await nextTick();
+    expect(button()).toBeNull();
+  });
   it("刻度延伸但状态格仅包含实际帧，自动加载默认关闭", () => {
     const { container } = mountTimeline();
     expect(

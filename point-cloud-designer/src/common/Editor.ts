@@ -36,8 +36,14 @@ export default class Editor extends BaseEditor {
         applyStackFrames(this).catch((e) => console.warn('stack overlay failed', e));
     };
 
-    private onAnnotateChangeForKeyframe = () => {
+    /** 显式关键帧命令及其撤销恢复不属于对象编辑，避免取消标记后又被自动提升。 */
+    private onAnnotateChangeForKeyframe = (event: {
+        data?: { datas?: IUserData | IUserData[] };
+    }) => {
         if (!this.state.isSeriesFrame) return;
+        const datas = event.data?.datas;
+        const updates = Array.isArray(datas) ? datas : datas ? [datas] : [];
+        if (updates.length && updates.every((data) => 'annotateSource' in data)) return;
         const selected = this.pc.selection.filter((o) => o instanceof Box) as Box[];
         selected.forEach((box) => promoteInterpolatedIfEdited(box));
     };

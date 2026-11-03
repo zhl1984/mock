@@ -10,7 +10,11 @@ const en = {
     'btn-redo': 'Redo',
     'btn-save': 'Save',
     'btn-shortcut': 'Shortcut',
-    'help-title': 'Help',
+    'help-title': 'Keyboard shortcuts',
+    'timeline-delete-track': 'Delete object in all frames',
+    'timeline-delete-track-confirm': 'Delete “{{name}}” in all frames?',
+    'timeline-delete-load-error':
+        'Some frame annotations failed to load. Nothing was deleted; please retry.',
     'btn-valid': 'Mark as Valid',
     'btn-invalid': 'Mark as Invalid',
     'btn-skip': 'Skip',

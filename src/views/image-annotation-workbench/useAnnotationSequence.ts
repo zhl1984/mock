@@ -58,13 +58,8 @@ export function useAnnotationSequence(
         (result) => result.id === selectedResultId.value,
       ),
   );
-  // 当前帧没有目标时只为详情保留对象信息，不把旧帧几何画到新帧。
-  const panelResults = computed(() =>
-    selectedResult.value &&
-    !results.value.some((result) => result.id === selectedResultId.value)
-      ? [...results.value, selectedResult.value]
-      : results.value,
-  );
+  // 列表严格使用当前帧投影；跨帧选中轨迹只供时间轴关联，不补入列表。
+  const panelResults = results;
   const keyframes = computed(() =>
     Object.keys(selectedTrack.value?.keyframes ?? {}).map(Number),
   );
@@ -259,8 +254,37 @@ export function useAnnotationSequence(
     });
   }
 
-  /** 删除指定对象的完整轨迹，保留一次撤回快照并清理失效选择。 */
+  /** 仅删除当前帧几何；其他关键帧及插值帧保持原样，空轨迹才移除。 */
   function deleteResult(id: string): boolean {
+    const track = sequence.value.tracks.find((item) => item.id === id);
+    if (
+      !track ||
+      (!track.keyframes[frame.value] && !track.interpolated[frame.value])
+    )
+      return false;
+    const keyframes = { ...track.keyframes };
+    const interpolated = { ...track.interpolated };
+    delete keyframes[frame.value];
+    delete interpolated[frame.value];
+    const hasFrames =
+      Object.keys(keyframes).length + Object.keys(interpolated).length > 0;
+    commit({
+      ...sequence.value,
+      tracks: sequence.value.tracks.flatMap((item) =>
+        item.id !== id
+          ? [item]
+          : hasFrames
+            ? [{ ...item, keyframes, interpolated }]
+            : [],
+      ),
+    });
+    if (!hasFrames && selectedResultId.value === id)
+      selectedResultId.value = undefined;
+    return true;
+  }
+
+  /** 时间轴确认后删除完整轨迹，全部帧作为一次可撤销操作。 */
+  function deleteTrack(id: string): boolean {
     if (!sequence.value.tracks.some((track) => track.id === id)) return false;
     commit({
       ...sequence.value,
@@ -384,6 +408,7 @@ export function useAnnotationSequence(
     createResult,
     updateResult,
     deleteResult,
+    deleteTrack,
     clearResults,
     updateGeometry,
     updateGroupVisibility,

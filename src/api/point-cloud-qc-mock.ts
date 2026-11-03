@@ -55,10 +55,16 @@ export function readPointCloudQcHistoryMock(
       key,
       isSnapshot,
     )) ?? { clips: {} };
-    if (!Object.hasOwn(snapshot.histories ?? {}, clipId)) {
+    const existing = snapshot.histories?.[clipId] ?? [];
+    const existingIds = new Set(existing.map((comment) => comment.id));
+    // 已保存的旧样例也补齐新增条目；稳定 ID 保证重复读取不叠加历史。
+    const additions = createPointCloudQcHistory(clipId).filter(
+      (comment) => !existingIds.has(comment.id),
+    );
+    if (additions.length) {
       snapshot.histories = {
         ...snapshot.histories,
-        [clipId]: createPointCloudQcHistory(clipId),
+        [clipId]: [...existing, ...additions],
       };
       await writeMockStorage(key, snapshot);
     }

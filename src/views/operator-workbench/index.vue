@@ -307,7 +307,6 @@ onBeforeUnmount(() => {
           <h2 id="work-overview-title" class="font-xl">
             {{ t("operatorWorkbench.workTitle") }}
           </h2>
-          <p class="font-xs">{{ t("operatorWorkbench.workDescription") }}</p>
         </header>
         <div class="ow-metric-grid">
           <StatisticMetric
@@ -328,7 +327,6 @@ onBeforeUnmount(() => {
           <h2 id="current-tasks-title" class="font-xl">
             {{ t("operatorWorkbench.tasksTitle") }}
           </h2>
-          <p class="font-xs">{{ t("operatorWorkbench.tasksDescription") }}</p>
         </header>
         <div class="ow-current-list">
           <a-tabs
@@ -403,9 +401,6 @@ onBeforeUnmount(() => {
           <h2 id="available-projects-title" class="font-xl">
             {{ t("operatorWorkbench.availableTitle") }}
           </h2>
-          <p class="font-xs">
-            {{ t("operatorWorkbench.availableDescription") }}
-          </p>
         </header>
         <div class="ow-project-toolbar flex-between">
           <a-tabs
@@ -522,7 +517,6 @@ onBeforeUnmount(() => {
   margin: 0;
   font-weight: 600;
 }
-.ow-panel-head p,
 .ow-task-meta,
 .ow-project-deadline {
   margin: 0;

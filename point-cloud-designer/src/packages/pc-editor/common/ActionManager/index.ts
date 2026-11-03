@@ -23,6 +23,8 @@ export default class ActionManager {
     editor: Editor;
     actions: Record<string, IAction>;
     currentAction: IAction | null = null;
+    // 取消或切帧后旧异步动作不得结束新启动的同名动作。
+    private executionId = 0;
     constructor(editor: Editor) {
         this.editor = editor;
         this.actions = { ...Actions };
@@ -32,7 +34,17 @@ export default class ActionManager {
         this.actions[name] = action;
     }
 
+    /** 连续绘制保持同一工具会话，切帧快捷键单独通过原加载流程取消草图。 */
     async execute<T extends IActionName>(name: T | T[], args?: IActionArgs[T]): Promise<any> {
+        if (
+            this.currentAction?.name === 'createObjectWith3' &&
+            [StatusType.Default, StatusType.Create].includes(this.editor.state.status) &&
+            (name === 'nextFrame' || name === 'preFrame')
+        ) {
+            return this.editor.loadFrame(
+                this.editor.state.frameIndex + (name === 'nextFrame' ? 1 : -1),
+            );
+        }
         let action = null;
         if (Array.isArray(name)) {
             action = this.getEnableAction(name);
@@ -41,6 +53,14 @@ export default class ActionManager {
         }
 
         if (!action) return;
+
+        // 等待落点不独占动作管理器；临时执行有效操作后再恢复原绘制工具。
+        const resumeDrawing =
+            this.currentAction?.name === 'createObjectWith3' &&
+            this.editor.state.status === StatusType.Default &&
+            action.name !== 'createObjectWith3' &&
+            action.valid(this.editor);
+        if (resumeDrawing) this.stopCurrentAction();
 
         if (this.isBlocked()) {
             console.log(`action ${name} blocked`);
@@ -52,15 +72,34 @@ export default class ActionManager {
             console.log('action start:', action.name);
 
             this.currentAction = action;
+            const executionId = ++this.executionId;
             try {
-                result = await action.execute(this.editor, args);
+                do {
+                    result = await action.execute(this.editor, args);
+                } while (
+                    action.repeatAfterComplete &&
+                    executionId === this.executionId &&
+                    this.currentAction === action &&
+                    action.valid(this.editor)
+                );
             } catch (e) {
                 console.error('action error:', name);
                 console.error(e);
             }
+            // 旧请求完成时不清理后续工具、切帧或绘制会话。
+            if (executionId !== this.executionId) return result;
             this.currentAction = null;
             action.end(this.editor);
             console.log('action end:', name);
+            // 移动工具是明确的工具切换；其他操作完成后继续等待新对象落点。
+            if (
+                resumeDrawing &&
+                action.name !== 'toggleTranslate' &&
+                !this.isBlocked() &&
+                !this.editor.state.config.activeTranslate
+            ) {
+                this.execute('createObjectWith3');
+            }
         }
 
         return result;
@@ -81,9 +120,11 @@ export default class ActionManager {
         return null;
     }
 
+    /** 终止当前草图，并使尚未返回的异步绘制结果失效。 */
     stopCurrentAction() {
         if (!this.currentAction) return;
 
+        this.executionId++;
         this.currentAction.end(this.editor);
         console.log(`stop action: ${this.currentAction.name}`);
 

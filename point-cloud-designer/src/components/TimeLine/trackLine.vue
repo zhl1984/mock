@@ -36,8 +36,8 @@
     }>();
     const editor = useInjectEditor();
     const $$ = editor.bindLocale(locale);
-    const { canOperate, isPlay } = useUI();
-    const disabled = computed(() => !canOperate() || isPlay());
+    const { canChangeFrame, isPlay } = useUI();
+    const disabled = computed(() => !canChangeFrame() || isPlay());
     // 状态格只对应真实帧。实心和虚线格共享1px外边框，虚线另外描绘内部轮廓。
     const cells = computed(() =>
         Array.from({ length: editor.state.frames.length }, (_, index) => {
@@ -76,7 +76,7 @@
         return $$('timeline-frame', { n: index + 1 });
     }
 
-    /** 沿用编辑器切帧，保留保存保护；播放或绘制期间不允许跳帧。 */
+    /** 立体框绘制期间允许切帧，加载器负责取消草图并恢复工具。 */
     function selectFrame(index: number): void {
         if (!props.click || disabled.value || index === editor.state.frameIndex) return;
         editor.loadFrame(index);

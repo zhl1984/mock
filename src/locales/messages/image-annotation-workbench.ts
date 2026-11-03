@@ -1,6 +1,10 @@
 /** 2D 工作台的时间轴及工具提示，统一供画布、播放控件和帮助面板使用。 */
 export const imageAnnotationTimeline = {
   title: "时间轴",
+  deleteTrack: "删除对象全部帧",
+  deleteTrackConfirm: "确定删除“{name}”在所有帧的绘制结果吗？",
+  confirmDelete: "删除",
+  cancelDelete: "取消",
   ariaLabel: "标注时间轴",
   controls: "时间轴播放控制",
   autoLoad: "自动加载",
@@ -32,7 +36,7 @@ export const imageAnnotationTimeline = {
 };
 
 export const imageAnnotationHelp = {
-  title: "帮助",
+  title: "快捷键",
   close: "关闭",
   search: "输入关键词",
   empty: "未找到匹配的快捷键",
@@ -76,6 +80,7 @@ export const imageAnnotationHelp = {
     cancel: "取消操作",
     measure: "展示/隐藏测量工具",
     toggleLabels: "展示/隐藏标签",
+    toggleObjectDetail: "展示/隐藏对象属性面板",
   },
   keys: {
     wheel: "鼠标滚轮",

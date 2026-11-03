@@ -107,6 +107,18 @@ const {
   canToggleKeyframe,
 } = sequence;
 const comments = ref(createInitialImageAnnotationComments());
+// 批注删除态按样本全部帧判断，不受当前帧投影及对象可见性影响。
+const existingCommentTargetNames = computed(() => [
+  ...new Set(
+    [
+      ...sequence.sequence.value.globals,
+      ...sequence.sequence.value.tracks.flatMap((track) => [
+        ...Object.values(track.keyframes),
+        ...Object.values(track.interpolated),
+      ]),
+    ].map((result) => result.labelName ?? `${result.label}${result.order}`),
+  ),
+]);
 const savedSnapshot = ref<ImageAnnotationSnapshot>();
 let loadedSampleId: string | undefined;
 let applyingSnapshot = false;
@@ -332,10 +344,23 @@ function handleGroupVisibilityChange(label: string): void {
   isSaved.value = false;
 }
 
-/** 删除对象及全部帧轨迹，审核和样本存储期间不允许修改。 */
+/** 列表及快捷键仅删除当前帧，沿用自动暂存及撤销历史。 */
 function handleResultDelete(resultId: string): void {
   if (isQualityMode.value || storageBusy.value) return;
   if (sequence.deleteResult(resultId)) isSaved.value = false;
+}
+
+/** 时间轴完成二次确认后删除指定对象全部帧，繁忙及审核期间保持只读。 */
+function handleTrackDelete(resultId: string): void {
+  if (
+    isQualityMode.value ||
+    storageBusy.value ||
+    storageLoadFailed.value ||
+    loading.value ||
+    failed.value
+  )
+    return;
+  if (sequence.deleteTrack(resultId)) isSaved.value = false;
 }
 
 /** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
@@ -563,7 +588,7 @@ function handleToolDrop(tool: ImageAnnotationTool): void {
     activeTool.value = tool;
 }
 
-/** 工具及对象删除按键与帮助面板一致；输入、弹窗和审核期间保留原有键盘行为。 */
+/** 视图切换两种模式共用；工具及删除仅标注可用，输入和弹窗优先处理按键。 */
 function handleToolShortcut(event: KeyboardEvent): void {
   if (
     event.defaultPrevented ||
@@ -612,7 +637,13 @@ function handleToolShortcut(event: KeyboardEvent): void {
       ))
   )
     return;
-  // M 是两种模式共用的视图快捷键，输入及弹窗保护优先于显示切换。
+  // 视图快捷键两种模式均可用，属性显隐不改变对象选择或当前页签。
+  if (event.key.toLowerCase() === "b") {
+    if (!selectedResult.value) return;
+    event.preventDefault();
+    resultPanel.value?.toggleObjectDetail();
+    return;
+  }
   if (event.key.toLowerCase() === "m") {
     event.preventDefault();
     showCanvasLabels.value = !showCanvasLabels.value;
@@ -624,7 +655,7 @@ function handleToolShortcut(event: KeyboardEvent): void {
     return;
   }
   if (isQualityMode.value) return;
-  // 共用行内删除入口，包含整条轨迹、撤回历史及自动暂存，不删除全局标签。
+  // 共用行内删除入口，只删除当前帧，不删除全局标签或其他帧。
   if (event.key === "Backspace" || event.key === "Delete") {
     const result = selectedResult.value;
     if (
@@ -1173,6 +1204,7 @@ function handleToolDragStart(
             :can-interpolate="canInterpolate"
             :is-keyframe="isKeyframe"
             :can-toggle-keyframe="canToggleKeyframe"
+            :delete-disabled="storageBusy || storageLoadFailed"
             :loading="loading"
             :load-failed="failed"
             :overlay="overlayEnabled"
@@ -1183,6 +1215,7 @@ function handleToolDragStart(
             @interpolate="handleInterpolate"
             @overlay-change="overlayEnabled = $event"
             @keyframe-change="handleKeyframeChange"
+            @delete-track="handleTrackDelete"
           />
         </div>
         <AnnotationResultPanel
@@ -1191,6 +1224,7 @@ function handleToolDragStart(
           :canvas-element="annotationCanvas?.element"
           :results="panelResults"
           :comments="comments"
+          :existing-result-names="existingCommentTargetNames"
           :is-quality-mode="isQualityMode"
           :active-review-id="savedSnapshot?.activeReview?.id"
           :current-reviewer="currentReviewer"
@@ -2058,11 +2092,13 @@ function handleToolDragStart(
   --arp-review-header-background: var(--iaw-light-background);
   --arp-review-text: var(--iaw-light-text-primary);
   --arp-review-muted: var(--iaw-light-text-secondary);
+  --arp-deleted-text: #bfbfbf;
+  --arp-deleted-background: #f5f5f5;
 }
 .image-annotation-workbench--light :deep(.arp-header strong),
 .image-annotation-workbench--light :deep(.arp-group h3),
 .image-annotation-workbench--light :deep(.arp-comment-label) {
-  color: var(--dm-text);
+  color: var(--arp-comment-color, var(--dm-text));
 }
 .image-annotation-workbench--light :deep(.arp-search),
 .image-annotation-workbench--light :deep(.arp-filter-button),
@@ -2084,10 +2120,10 @@ function handleToolDragStart(
 .image-annotation-workbench--light :deep(.arp-comment),
 .image-annotation-workbench--light :deep(.arp-comment-header),
 .image-annotation-workbench--light :deep(.arp-comment-label) {
-  color: var(--iaw-light-text-primary);
+  color: var(--arp-comment-color, var(--iaw-light-text-primary));
 }
 .image-annotation-workbench--light :deep(.arp-comment-reason) {
-  color: var(--iaw-light-text-secondary);
+  color: var(--arp-comment-color, var(--iaw-light-text-secondary));
 }
 .image-annotation-workbench--light :deep(.arp-group-dot) {
   background: var(--dm-primary);

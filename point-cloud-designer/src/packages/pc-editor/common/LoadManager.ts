@@ -13,6 +13,7 @@ export default class LoadManager {
         this.editor = editor;
     }
 
+    /** 切帧取消半成品草图，资源就绪后恢复已选的立体框工具和绘制配置。 */
     async loadFrame(index: number, showLoading: boolean = true, force: boolean = false) {
         const { isSeriesFrame, frameIndex, frames } = this.editor.state;
         if (index === frameIndex && !force) return;
@@ -20,6 +21,7 @@ export default class LoadManager {
         if (!isSeriesFrame) this.editor.cmdManager.reset();
         const currentTrack = this.editor.currentTrack;
         const currentTrackName = this.editor.currentTrackName;
+        const resumeDrawing = this.editor.actionManager.currentAction?.name === 'createObjectWith3';
 
         this.editor.state.frameIndex = index;
 
@@ -40,6 +42,13 @@ export default class LoadManager {
 
         showLoading && this.editor.showLoading(false);
         this.editor.setCurrentTrack(currentTrack, currentTrackName);
+        if (
+            resumeDrawing &&
+            this.editor.state.frameIndex === index &&
+            !this.editor.actionManager.isBlocked()
+        ) {
+            this.editor.actionManager.execute('createObjectWith3');
+        }
         this.editor.dispatchEvent({ type: Event.FRAME_CHANGE, data: this.editor.state.frameIndex });
     }
 

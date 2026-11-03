@@ -25,7 +25,7 @@
         <div class="arp-search-row">
             <div class="arp-search">
                 <SearchOutlined />
-                <input v-model="keyword" :aria-label="qc$('search')" :placeholder="qc$('search')" />
+                <input v-model="keyword" :aria-label="qc$('search')" :placeholder="qc$('placeholder')" />
             </div>
             <button
                 type="button"
@@ -58,6 +58,7 @@
                     v-for="item in card.comments"
                     :key="item.id"
                     class="arp-comment"
+                    :class="{ 'arp-comment--deleted': deletedCommentIds.has(item.id) }"
                     :title="formatQcTargetLabel(item)"
                     @click="selectComment(item)"
                 >
@@ -104,7 +105,8 @@
 </template>
 
 <script setup lang="ts">
-    import { computed, ref, watch } from 'vue';
+    import { computed, onBeforeUnmount, ref, watch } from 'vue';
+    import { Event } from 'pc-editor';
     import * as qcLocale from '../Qc/lang';
     import {
         CloseCircleOutlined,
@@ -119,6 +121,7 @@
     import {
         formatQcObjectName,
         groupQcComments,
+        isQcCommentTargetDeleted,
         QC_REVIEWER_NAME,
         type IQcComment,
         type QcCommentNature,
@@ -129,6 +132,7 @@
     const emit = defineEmits<{ (event: 'close'): void }>();
     const keyword = ref('');
     const commentModalVisible = ref(false);
+    const objectRevision = ref(0);
     const {
         isQcMode,
         clipId,
@@ -147,6 +151,50 @@
         selectedCommentId,
         activeReviewId,
     } = useQcComments();
+
+    /** 编辑器缓存不是响应式集合；增删、撤销恢复及加载后重新判断目标是否存在。 */
+    function refreshCommentTargets(): void {
+        objectRevision.value += 1;
+    }
+    const targetEvents = [
+        Event.ANNOTATE_ADD,
+        Event.ANNOTATE_REMOVE,
+        Event.ANNOTATE_CHANGE,
+        Event.ANNOTATE_LOAD,
+        Event.ANNOTATE_CLEAR,
+        Event.FRAME_CHANGE,
+    ];
+    targetEvents.forEach((event) => editor.addEventListener(event, refreshCommentTargets));
+    onBeforeUnmount(() => {
+        targetEvents.forEach((event) => editor.removeEventListener(event, refreshCommentTargets));
+    });
+
+    // 与 2D 一致检查整个样本，隐藏或未出现在当前帧的轨迹不算删除。
+    const deletedCommentIds = computed(() => {
+        void objectRevision.value;
+        const tracks = new Set<string>();
+        const objects = new Set<string>();
+        const frames = editor.state.frames;
+        let complete = frames.length > 0;
+        frames.forEach((frame) => {
+            const annotations = editor.dataManager.getFrameObject(frame.id);
+            if (!annotations) complete = false;
+            annotations?.forEach((object) => {
+                if (object.userData.trackId) tracks.add(object.userData.trackId);
+                objects.add(object.uuid);
+                if (object.userData.id) objects.add(object.userData.id);
+            });
+        });
+        // 未加载完整时保持正常显示，不能把尚未读取的对象当成已删除。
+        if (!complete) return new Set<string>();
+        return new Set(
+            [...comments.value, ...historyComments.value]
+                .filter((comment) =>
+                    isQcCommentTargetDeleted(comment, tracks, objects),
+                )
+                .map((comment) => comment.id),
+        );
+    });
 
     const reviewCards = computed(() => {
         const cards = groupQcComments(
@@ -465,6 +513,17 @@
     }
     .pc-qc-comments .arp-comment-type--suggestion {
         color: #f2ad4b;
+    }
+    /* 保留原批注内容，以与 2D 相同的灰色区分已删除对象。 */
+    .pc-qc-comments .arp-comment--deleted,
+    .pc-qc-comments .arp-comment--deleted:hover {
+        background: #111827;
+    }
+    .pc-qc-comments .arp-comment--deleted .arp-comment-header,
+    .pc-qc-comments .arp-comment--deleted .arp-comment-label,
+    .pc-qc-comments .arp-comment--deleted .arp-comment-reason,
+    .pc-qc-comments .arp-comment--deleted .arp-comment-type {
+        color: #64748b;
     }
     .pc-qc-comments .arp-comment-delete:hover {
         background: rgb(127 150 175 / 12%);

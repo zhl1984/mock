@@ -627,6 +627,16 @@
       "file": "documents/project-image-workbench.md",
       "module": "2D图像标注",
       "requirementsPath": "src/views/image-annotation-workbench/requirements.md"
+    },
+    {
+      "id": "project-point-cloud-workbench",
+      "name": "点云设计器",
+      "path": "/uitool/point-cloud-designer",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/project-point-cloud-workbench.md",
+      "module": "点云设计器",
+      "requirementsPath": "src/views/point-cloud-designer/requirements.md"
     }
   ],
   "revisions": {

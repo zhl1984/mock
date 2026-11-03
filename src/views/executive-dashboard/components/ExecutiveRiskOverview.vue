@@ -35,7 +35,6 @@ const items = computed(() =>
   <section class="executive-risk-overview">
     <div class="ero-heading">
       <h2>{{ $t("executiveDashboard.riskOverview.title") }}</h2>
-      <span>{{ $t("executiveDashboard.riskOverview.subtitle") }}</span>
     </div>
     <div class="ero-card">
       <div
@@ -68,7 +67,6 @@ const items = computed(() =>
   color: var(--dm-text);
   font-size: 20px;
 }
-.ero-heading span,
 .ero-label {
   color: var(--dm-text-2);
   font-size: 12px;

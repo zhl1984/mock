@@ -155,9 +155,6 @@ function handleDeleteScenario(scenario: ScenarioDesign): void {
           <template v-if="column.key === 'name'">
             <strong class="scp-name">{{ record.name }}</strong>
           </template>
-          <template v-else-if="column.key === 'description'">{{
-            record.description || t("scenarioConfig.empty.related")
-          }}</template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
               <a-button type="link" @click="handleOpenScenario(record)">

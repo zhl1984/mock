@@ -619,7 +619,6 @@ function handleRefresh(): void {
         :show-health="false"
         progress-mode="risk"
         title-key="projectOverview.title"
-        subtitle-key="projectOverview.subtitle"
       />
     </template>
     <section class="operator-section">
@@ -633,7 +632,7 @@ function handleRefresh(): void {
             )
           }}
         </h2>
-        <span>
+        <span v-if="!isProjectOverview">
           {{
             t(
               isProjectOverview
@@ -674,7 +673,7 @@ function handleRefresh(): void {
     <section class="operator-section">
       <div class="operator-section__heading">
         <h2>{{ t("operatorDashboard.sections.efficiency") }}</h2>
-        <span>{{
+        <span v-if="!isProjectOverview">{{
           t(
             isProjectOverview
               ? "projectOverview.descriptions.efficiency"

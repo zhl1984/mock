@@ -38,6 +38,62 @@ function rectangle(x = 10): ImageAnnotationResult {
 }
 
 describe("annotation overlay motion paths", () => {
+  it.each([1, 3])(
+    "仅删除当前第 %i 帧并保留其他帧、对象和全局标签，列表不补入跨帧选择",
+    (deletedFrame) => {
+      const scope = effectScope();
+      scope.run(() => {
+        const frame = ref(deletedFrame);
+        const model = useAnnotationSequence(ref("sample-1"), frame);
+        const track = {
+          id: "track-1",
+          keyframes: { 1: rectangle(10), 5: rectangle(60) },
+          interpolated: { 3: rectangle(35) },
+        };
+        const other = {
+          id: "track-2",
+          keyframes: { 1: { ...rectangle(), id: "track-2" } },
+          interpolated: {},
+        };
+        const globals = [{ ...rectangle(), id: "global", isGlobalTag: true }];
+        model.restore({ tracks: [track, other], globals });
+        model.selectedResultId.value = track.id;
+        expect(model.deleteResult(track.id)).toBe(true);
+        expect(model.results.value.some((item) => item.id === track.id)).toBe(
+          false,
+        );
+        expect(
+          model.panelResults.value.some((item) => item.id === track.id),
+        ).toBe(false);
+        expect(model.selectedResultId.value).toBe(track.id);
+        expect(model.sequence.value.tracks[1]).toEqual(other);
+        expect(model.sequence.value.globals).toEqual(globals);
+        expect(model.sequence.value.tracks[0].keyframes[5]).toEqual(
+          track.keyframes[5],
+        );
+        expect(
+          deletedFrame === 1
+            ? model.sequence.value.tracks[0].interpolated[3]
+            : model.sequence.value.tracks[0].keyframes[1],
+        ).toEqual(
+          deletedFrame === 1 ? track.interpolated[3] : track.keyframes[1],
+        );
+        expect(model.deleteResult(track.id)).toBe(false);
+        expect(model.history.value).toHaveLength(1);
+        model.undo();
+        expect(model.sequence.value.tracks[0]).toEqual(track);
+        model.redo();
+        expect(model.results.value.some((item) => item.id === track.id)).toBe(
+          false,
+        );
+        frame.value = 5;
+        expect(
+          model.panelResults.value.some((item) => item.id === track.id),
+        ).toBe(true);
+      });
+      scope.stop();
+    },
+  );
   it("删除对象的完整轨迹并清空选择，撤回恢复全部帧，恢复再次删除", () => {
     const scope = effectScope();
     scope.run(() => {
@@ -49,9 +105,9 @@ describe("annotation overlay motion paths", () => {
       };
       model.restore({ globals: [], tracks: [track] });
       model.selectedResultId.value = "track-1";
-      expect(model.deleteResult("missing")).toBe(false);
+      expect(model.deleteTrack("missing")).toBe(false);
       expect(model.history.value).toHaveLength(0);
-      expect(model.deleteResult("track-1")).toBe(true);
+      expect(model.deleteTrack("track-1")).toBe(true);
       expect(model.selectedResultId.value).toBeUndefined();
       expect(model.results.value).toEqual([]);
       expect(model.motionPaths.value).toEqual([]);
