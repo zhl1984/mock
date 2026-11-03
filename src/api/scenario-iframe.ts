@@ -23,6 +23,11 @@ export interface ScenarioIframePageQuery {
   pageNo?: number;
   pageSize?: number;
 }
+/** 质检历史可按样本筛选；省略 itemId 时保持任务范围查询。 */
+export interface ScenarioIframeQualityRecordsQuery
+  extends ScenarioIframePageQuery {
+  itemId?: ScenarioIframeId;
+}
 export interface ScenarioIframePage<T> {
   pageNo: number;
   pageSize: number;
@@ -425,10 +430,10 @@ export async function saveScenarioIframeAnnotationsApi(
   );
 }
 
-/** 分页查询质检任务的问题历史；按问题逐条返回扁平记录，total 为问题数。 */
+/** 分页查询质检问题历史；query.itemId 可限定样本，返回扁平记录和问题总数。 */
 export async function getScenarioIframeQualityRecordsApi(
   qualityTaskId: ScenarioIframeId,
-  query: ScenarioIframePageQuery = {},
+  query: ScenarioIframeQualityRecordsQuery = {},
 ): Promise<ScenarioIframePage<ScenarioIframeQualityRecord>> {
   const data = requiredData(
     await http.get<
