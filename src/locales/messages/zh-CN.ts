@@ -86,6 +86,7 @@ export default {
     searchObject: "请输入对象名称",
     searchComment: "搜索批注",
     noSearchResults: "未找到匹配结果",
+    noData: "暂无数据",
     searchHistory: "搜索质检历史",
     filter: "筛选",
     close: "关闭",
@@ -94,8 +95,12 @@ export default {
     suggestion: "建议修改",
     noQualityComments: "暂无质检批注",
     loadFailed: "场景数据加载失败，请稍后重试",
+    panelDataTimeout: "未收到工作台初始化数据，请刷新工作台后重试",
+    panelDataInvalid: "标签面板初始化数据格式不正确，请刷新工作台后重试",
   },
   scenarioPropertyForm: {
+    label: "标签",
+    objectName: "对象名称",
     yes: "是",
     no: "否",
     noActiveObject: "请创建或者选择一个对象，这里会展示当前对象的属性信息。",
@@ -274,6 +279,7 @@ export default {
     table: {
       empty: "暂无数据",
       exportExcel: "导出 Excel",
+      refresh: "刷新",
       exportFileName: "列表导出",
       exportFailed: "Excel 导出失败，请重试",
       columnManager: {
@@ -1234,7 +1240,7 @@ export default {
       viewTitle: "模型详情",
       viewDescription:
         "当前仅查看模型基础信息、输出标签和自迭代配置，表单内容已全部禁用。",
-      save: "保存修改",
+      save: "确认",
       labelTree: {
         root: "甲状腺超声精细标注标签体系",
         anatomy: "解剖结构",
@@ -1529,7 +1535,6 @@ export default {
         annotator: "标注员",
         reviewerTitle: "{name}审核员",
         memberList: "成员列表",
-        planRequired: "请先选择质检方案",
         memberEmpty: "暂无可选成员",
         memberLoadFailed: "成员列表加载失败",
         planDetailLoadFailed: "质检方案详情加载失败",
@@ -1948,6 +1953,7 @@ export default {
       delete: "删除",
       resetPassword: "重置密码",
       retry: "重试",
+      confirm: "确认",
     },
     reset: {
       title: "重置商户密码",
@@ -2121,97 +2127,47 @@ export default {
     },
   },
   scenarioConfig: {
-    category: "配置中心",
     title: "场景列表",
-    description: "维护标注类型、标签、规则与质量方案的场景组合。",
     searchPlaceholder: "搜索场景或描述",
-    copySuffix: "副本",
-    pagination: "第 {start}-{end} 条，共 {total} 条",
-    qualityPlan: "质量方案 #{id}",
     table: {
       name: "场景名称",
-      labelingType: "标注类型",
-      labels: "标签",
-      qualityPlan: "质量方案",
-      projects: "项目引用",
+      assets: "数据资产",
+      projects: "场景项目",
+      tasks: "生成任务",
+      models: "生成模型",
+      description: "描述",
       actions: "操作",
     },
     actions: {
       create: "新增场景",
       view: "查看",
-      edit: "编辑",
-      copy: "复制",
       delete: "删除",
+      cancel: "取消",
+      confirm: "确认",
+      retry: "重试",
     },
-    disabled: {
-      edit: "场景已被项目引用，无法编辑",
-      delete: "场景已被项目引用，无法删除",
+    delete: { title: "删除场景", confirm: "确认删除 {name} 吗？" },
+    empty: {
+      default: "暂无场景",
+      search: "没有匹配的场景",
+      failed: "场景加载失败，请重试",
     },
-    delete: {
-      title: "删除场景",
-      confirm: "确认删除 {name} 吗？",
-      actions: {
-        cancel: "取消",
-        confirm: "删除",
-      },
-    },
-    empty: { default: "暂无场景配置", related: "暂无" },
     feedback: {
-      detailFailed: "场景详情加载失败，请稍后重试",
-      saved: "场景保存成功",
-      saveFailed: "场景保存失败，请检查后重试",
+      loadFailed: "场景加载失败，请稍后重试",
+      invalidData: "场景接口返回数据异常",
+      saved: "场景创建成功",
+      saveFailed: "场景创建失败，请检查后重试",
       deleteSuccess: "场景删除成功",
       deleteFailed: "场景删除失败，请稍后重试",
+      refreshFailed: "场景已创建，列表刷新失败，请在列表中重试",
     },
-    modal: {
-      title: {
-        create: "新增场景",
-        view: "场景详情",
-        edit: "编辑场景",
-        copy: "复制场景",
-      },
-      subtitle: "组装标签、规则和质量方案。",
-      basic: {
-        title: "1. 场景基础配置",
-        name: "场景名称",
-        labelingType: "标注类型",
-        description: "场景说明",
-      },
-      labels: {
-        title: "2. 标签选择",
-        treeTitle: "标签树",
-        selectedTitle: "已选标签",
-        selectedCount: "已选择 {count} 个标签",
-        count: "{count} 个",
-        empty: "请选择标签",
-      },
-      labelType: { manual: "手工", "pre-annotation": "预标注" },
-      rules: {
-        title: "3. 规则选择",
-        selectAll: "全选",
-        selectNone: "全不选",
-        empty: "当前标签暂无适用规则",
-        noDescription: "暂无",
-      },
-      quality: { title: "4. 质量方案选择", field: "质量方案" },
-      validation: {
-        name: "请输入场景名称",
-        labelingType: "请选择标注类型",
-        descriptionMax: "场景说明不能超过 200 个字符",
-        quality: "请选择质量方案",
-      },
-      placeholders: {
-        labelingType: "请选择标注类型",
-        description: "请输入场景说明",
-        quality: "请选择质量方案",
-      },
-      actions: {
-        back: "返回",
-        cancel: "取消",
-        close: "关闭",
-        save: "保存修改",
-        create: "确认",
-      },
+    form: {
+      title: "场景配置",
+      name: "场景名称",
+      description: "描述",
+      nameRequired: "请输入场景名称",
+      namePlaceholder: "请输入场景名称",
+      descriptionPlaceholder: "请输入描述",
     },
   },
   sceneDashboard: {
@@ -2318,7 +2274,7 @@ export default {
       },
       claimModal: {
         title: "领取任务",
-        content: "是否确认领取该任务，领取任务后，该任务无法被他人领取？",
+        content: "是否确认领取该任务，领取任务后，该任务无法被其他人领取？",
         ok: "确认领取",
         cancel: "取消",
       },
@@ -2405,7 +2361,6 @@ export default {
     refresh: "刷新",
     overview: {
       title: "我的工作概览",
-      subtitle: "只统计你当前可参与或已领取的样本",
       metrics: {
         projectCount: "可参与项目",
         taskCount: "可领取任务",
@@ -2434,7 +2389,6 @@ export default {
     },
     claimable: {
       title: "可领取任务",
-      subtitle: "选择可参与的项目，继续开展工作",
       empty: "暂无可领取任务",
       search: "搜索项目名称或项目 ID",
       deadline: "截止日期：{date}",
@@ -2468,11 +2422,11 @@ export default {
     },
     feedback: {
       loadFailed: "工作概览加载失败，请稍后重试",
+      taskManagementDenied: "当前角色未开启任务管理菜单权限，请联系管理员开启",
     },
   },
   projectOverview: {
     title: "项目总览",
-    subtitle: "整体项目状态和进度统计",
     statusTitle: "项目状态分布",
     progressTitle: "进度分布",
     total: "项目总数",
@@ -2501,7 +2455,6 @@ export default {
     },
     work: {
       title: "工作概览",
-      subtitle: "整体标注与审核样本量统计",
       annotation: {
         title: "标注样本",
         submitted: "标注提交",
@@ -2531,7 +2484,6 @@ export default {
     },
     efficiency: {
       title: "效率概览",
-      subtitle: "整体生产与返修效率及平均耗时统计",
       production: {
         title: "生产效率",
         annotation: "标注效率",
@@ -2549,17 +2501,16 @@ export default {
           annotation: "标注环节的平均耗时",
           quality: "审核环节的平均耗时",
         },
+        unit: "分钟",
       },
     },
     staff: {
       title: "人员概览",
-      subtitle: "整体标注与审核活跃人员统计",
       annotation: "标注活跃人数",
       quality: "审核活跃人数",
     },
     performance: {
       title: "绩效概览",
-      subtitle: "个人标注绩效与产出明细统计",
       dateRange: "绩效统计日期",
       tabs: {
         annotation: "标注",
@@ -2663,7 +2614,6 @@ export default {
   },
   executiveDashboard: {
     title: "数据总览",
-    badge: "商户管理洞察",
     filters: {
       ariaLabel: "数据筛选",
       scope: "统计范围",
@@ -2689,7 +2639,6 @@ export default {
     },
     overview: {
       title: "经营概览",
-      subtitle: "核心经营指标与项目生产规模",
       projectTotal: "项目总数",
       runningProjectTotal: "进行中项目",
       dataTotal: "样本总量",
@@ -2699,7 +2648,6 @@ export default {
     },
     dataOverview: {
       title: "数据概览",
-      subtitle: "人工与模型协同生产效率",
       saltTitle: "SALT 智能数据生产",
       metrics: {
         manualSavingRate: "人工节省率",
@@ -2724,7 +2672,6 @@ export default {
     },
     projectOverview: {
       title: "项目运行概览",
-      subtitle: "项目状态、进度与整体健康度",
       healthTitle: "项目健康度",
       statusTitle: "项目状态分布",
       progressTitle: "项目进度分布",
@@ -2747,7 +2694,6 @@ export default {
     },
     riskOverview: {
       title: "风险与待办",
-      subtitle: "需要管理者关注的异常与任务",
       metrics: {
         risk: "风险项目",
         overdue: "超期项目",

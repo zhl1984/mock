@@ -2,7 +2,10 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { QualitySamplePoint } from "@/api/project-overview";
+import type {
+  ProjectOverviewPeriod,
+  QualitySamplePoint,
+} from "@/api/project-overview";
 import WorkSampleChart, {
   type WorkSampleMetric,
 } from "@/views/project-overview/components/WorkSampleChart.vue";
@@ -18,7 +21,10 @@ const SERIES: { key: MetricKey; color: string }[] = [
   { key: "autoPassed", color: "#8c8c8c" },
 ];
 
-const props = defineProps<{ points: QualitySamplePoint[] }>();
+const props = defineProps<{
+  points: QualitySamplePoint[];
+  period: ProjectOverviewPeriod;
+}>();
 const { t } = useI18n();
 
 /** 汇总取各日之和，零值序列也计入，避免自动通过从卡片消失。 */
@@ -35,6 +41,9 @@ const metrics = computed<WorkSampleMetric[]>(() =>
 
 /** 横轴直接使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
+
+/** 近 30 天日期密，柱宽收成 3px；当天和近 7 天保持 8px。 */
+const barWidth = computed(() => (props.period === "30d" ? 3 : 8));
 </script>
 
 <template>
@@ -42,6 +51,6 @@ const dates = computed(() => props.points.map((point) => point.date));
     :title="t('projectOverview.work.quality.title')"
     :dates="dates"
     :metrics="metrics"
-    :bar-width="8"
+    :bar-width="barWidth"
   />
 </template>

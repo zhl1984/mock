@@ -19,25 +19,47 @@
     </header>
 
     <div class="spp-content">
+      <a-form
+        v-if="visibleIdentity"
+        layout="vertical"
+        class="spp-identity pd-t-24 pd-x-24"
+      >
+        <a-form-item :label="$t('scenarioPropertyForm.label')">
+          <a-select
+            :value="visibleIdentity.labelId"
+            :options="labelOptions"
+            :disabled="identityDisabled"
+            @change="handleIdentityLabelChange"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('scenarioPropertyForm.objectName')">
+          <a-input
+            :value="visibleIdentity.objectName"
+            :disabled="identityDisabled"
+            @change="handleObjectNameChange"
+          />
+        </a-form-item>
+      </a-form>
       <ScenarioPropertyForm
         :schema="schema"
         :values="values"
+        :disabled="propertyDisabled"
         :theme="theme"
         @change="handlePropertyChange"
       />
     </div>
 
-    <section v-if="isQualityMode" class="spp-quality">
+    <section v-if="canCreateComment" class="spp-quality">
       <ScenarioQcForm
         v-model:form="qualityForm"
         :target="qualityTarget"
         :validation-requested="validationRequested"
         compact
       />
-      <footer class="spp-footer pd-t-16 pd-x-24 pd-b-24">
+      <footer class="spp-footer flex-column pd-y-12 pd-x-16">
         <a-button
           type="primary"
-          size="large"
+          class="spp-save-button"
           block
           :disabled="!qualityTarget || qualitySaving"
           :loading="qualitySaving"
@@ -56,6 +78,7 @@ import { CloseOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 
 import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
 import { useThemeStore } from "@/stores/theme";
@@ -83,6 +106,8 @@ import type {
 const props = defineProps<
   ScenarioLayoutMessageProps & {
     initialSnapshot?: ScenarioPropertySnapshot;
+    /** 2D 显式展示固定身份字段，其他工作台继续使用原属性布局。 */
+    showObjectIdentity?: boolean;
     /** 显式受控接入：只渲染公共字段，消息与宿主确认交由调用方适配。 */
     controlledView?: {
       schema: DynamicFormField[];
@@ -99,6 +124,11 @@ const emit = defineEmits<{
   (event: "close"): void;
   /** 关闭前清空标签面板的对象选择，避免列表残留高亮。 */
   (event: "property-clear"): void;
+  /** 身份编辑由宿主确认并进入原有撤销与保存链路。 */
+  (
+    event: "annotation-identity-change",
+    payload: { objectId: string | number; labelId: number; objectName: string },
+  ): void;
   /** 表单挂载后请求标签面板补发当前对象快照。 */
   (event: "property-ready", payload: object): void;
   /** 把单次字段修改按对象 ID 回传给标签面板。 */
@@ -138,6 +168,17 @@ const values = ref<Record<string, unknown> | null>(
 const objectId = ref<string | number | null>(
   props.initialSnapshot?.objectId ?? null,
 );
+const identity = ref<ScenarioPropertySnapshot["identity"]>(
+  props.initialSnapshot?.identity ?? null,
+);
+const labelOptions = ref<NonNullable<ScenarioPropertySnapshot["labelOptions"]>>(
+  props.initialSnapshot?.labelOptions ?? [],
+);
+const identityDisabled = computed(() => route.query.mode !== "annotation");
+// 全局标签及空选择不展示普通对象身份；身份不进入动态表单的字段值。
+const visibleIdentity = computed(() =>
+  props.showObjectIdentity && objectId.value !== null ? identity.value : null,
+);
 const qualityTarget = ref<QualityTarget | null>(
   props.initialSnapshot?.qualityTarget ?? null,
 );
@@ -153,6 +194,17 @@ const theme = computed<DynamicFormTheme>(() =>
 );
 /** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
 const isQualityMode = computed(() => route.query.mode === "quality");
+const { canComment } = useSampleCommentPermission(
+  route,
+  props.registerMessageHandler,
+);
+const canCreateComment = computed(
+  () => isQualityMode.value && canComment.value,
+);
+/** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
+const propertyDisabled = computed(
+  () => isQualityMode.value || route.query.mode === "view",
+);
 
 // 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。
 const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView
@@ -169,10 +221,16 @@ const unregister = legacyMessaging.registerMessageHandler?.((message) => {
         schema?: DynamicFormField[];
         values?: Record<string, unknown> | null;
         qualityTarget?: QualityTarget | null;
+        identity?: ScenarioPropertySnapshot["identity"];
+        labelOptions?: ScenarioPropertySnapshot["labelOptions"];
       }
     | undefined;
   if (!payload) return;
   objectId.value = payload.objectId;
+  // 每次快照都替换，兼容旧消息缺少 identity 时也不会残留上一个对象信息。
+  identity.value =
+    payload.objectId === null ? null : (payload.identity ?? null);
+  labelOptions.value = payload.labelOptions ?? [];
   schema.value = payload.schema;
   values.value = payload.objectId === null ? null : (payload.values ?? {});
   qualityTarget.value =
@@ -239,6 +297,8 @@ function buildQualityIssueInput(
 const unregisterCollector = legacyMessaging.registerCollector?.(
   "quality-submit",
   async () => {
+    if (!canCreateComment.value)
+      return { status: true, message: "", data: undefined };
     validationRequested.value = true;
     if (!qualityTarget.value) {
       return {
@@ -284,12 +344,55 @@ const unregisterCollector = legacyMessaging.registerCollector?.(
   },
 );
 
-/** 只回传发生变化的字段，由标签面板按对象 ID 合并。 */
+/** 仅在属性可编辑时回传变化字段，由标签面板按对象 ID 合并。 */
 function handlePropertyChange(changes: Record<string, unknown>) {
-  if (objectId.value === null) return;
+  // 事件层同步拦截只读输入，防止切换模式前的迟到回调修改对象属性。
+  if (propertyDisabled.value || objectId.value === null) return;
   // 先更新本地展示，避免等待跨 iframe 往返造成输入回跳。
   values.value = { ...values.value, ...changes };
   emit("property-change", { objectId: objectId.value, values: changes });
+}
+
+/** 标签切换只更新当前对象；全部配置标签均可选择，工具绑定仅限制后续绘制。 */
+function handleIdentityLabelChange(value: unknown) {
+  const option = labelOptions.value.find((item) => item.value === value);
+  if (!option || !identity.value) return;
+  sendIdentityChange(option.value, identity.value.objectName);
+}
+
+/** 名称在输入确认时提交，拒绝空白内容并保留现有名称。 */
+function handleObjectNameChange(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !identity.value) return;
+  const name = input.value.trim();
+  if (!name) {
+    input.value = identity.value.objectName;
+    return;
+  }
+  sendIdentityChange(identity.value.labelId, name);
+}
+
+/** 固定字段与属性值分开提交，宿主随后以完整画布快照确认结果。 */
+function sendIdentityChange(labelId: number, objectName: string) {
+  if (identityDisabled.value || objectId.value === null || !identity.value)
+    return;
+  if (
+    identity.value.labelId === labelId &&
+    identity.value.objectName === objectName
+  )
+    return;
+  // 连续改名、切标签时保留刚提交的本地值，避免等待跨 iframe 确认时互相覆盖。
+  const option = labelOptions.value.find((item) => item.value === labelId);
+  identity.value = {
+    labelId,
+    labelName: option?.label ?? identity.value.labelName,
+    objectName,
+  };
+  emit("annotation-identity-change", {
+    objectId: objectId.value,
+    labelId,
+    objectName,
+  });
 }
 
 onMounted(() => {
@@ -310,6 +413,7 @@ function handleClose() {
 
 /** 校验通过后直接保存质检问题；失败保留草稿供用户重试。 */
 async function handleQualitySave() {
+  if (!canCreateComment.value) return;
   validationRequested.value = true;
   if (qualitySaving.value) return;
   if (!qualityTarget.value) {
@@ -390,7 +494,7 @@ async function handleQualitySave() {
 
 .spp-content {
   /* 面板保持与标签栏等高，属性内容超出可用区域时仅在此处滚动。 */
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
   scrollbar-width: none;
@@ -402,12 +506,19 @@ async function handleQualitySave() {
   overflow: visible;
 }
 
+/* 固定字段末项不留额外间距，动态属性表单的顶部留白统一承接两区间距。 */
+.spp-identity :deep(.ant-form-item:last-child) {
+  margin-bottom: 0;
+}
+
 .spp-quality {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  max-height: 360px;
-  overflow: auto;
+  /* 短视口优先保留面板标题与保存入口，批注正文在剩余高度内滚动。 */
+  max-height: min(360px, calc(100% - 72px));
+  min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--dm-border-2);
   scrollbar-width: none;
 }
@@ -417,8 +528,11 @@ async function handleQualitySave() {
 }
 
 .spp-quality :deep(.scenario-qc-form--compact) {
+  flex: 1 1 auto;
   height: auto !important;
   min-height: 0 !important;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 .spp-content::-webkit-scrollbar {
@@ -439,8 +553,14 @@ async function handleQualitySave() {
   margin-inline: 0 !important;
 }
 
-/* UI 稿中保存按钮与批注区同属底部区块，不再额外绘制分隔线。 */
+/* flex 工具类消除继承 html 基准字号产生的匿名行盒，保存区不留额外空白。 */
 .spp-footer {
   flex: 0 0 auto;
+  border-top: 1px solid var(--dm-border-2);
+}
+
+/* 328px 属性面板两侧各留 16px，对应设计稿 296 × 34px 的保存按钮。 */
+.spp-save-button {
+  height: 34px;
 }
 </style>

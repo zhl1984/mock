@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from "vue";
+import { computed, h, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { ExclamationCircleFilled } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
 import ProjectTaskView from "@/components/ProjectTaskView/index.vue";
 import type { TaskWorkItem } from "@/api/task";
@@ -26,7 +27,7 @@ const taskViewRef = ref<InstanceType<typeof ProjectTaskView>>();
 
 /** 未开始任务展示「待领取」，进行中与已完成按任务类型展示「标注/审核」。 */
 function getActionLabel(task: TaskWorkItem): string {
-  if (task.status === "pending") {
+  if (task.status === "pending" && !task.assigneeId) {
     return t("taskManagement.projectTask.actions.claim");
   }
   return t(`taskManagement.projectTask.actions.${task.type}`);
@@ -48,6 +49,8 @@ function isActionDisabled(task: TaskWorkItem): boolean {
  */
 function handleClaimTask(task: TaskWorkItem): void {
   Modal.confirm({
+    // 按设计稿使用警示图标（感叹号圆底），颜色取主题警告色，随深浅主题适配。
+    icon: h(ExclamationCircleFilled, { style: { color: "var(--dm-warning)" } }),
     title: t("taskManagement.projectTask.claimModal.title"),
     content: t("taskManagement.projectTask.claimModal.content"),
     okText: t("taskManagement.projectTask.claimModal.ok"),

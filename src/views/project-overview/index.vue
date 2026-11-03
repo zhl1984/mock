@@ -162,7 +162,6 @@ onScopeDispose(() => {
         <section class="po-section">
           <div class="po-heading">
             <h2>{{ $t("projectOverview.title") }}</h2>
-            <span>{{ $t("projectOverview.subtitle") }}</span>
           </div>
           <div class="po-grid">
             <ProjectStatusChart class="po-card" :items="statusItems" />
@@ -172,23 +171,23 @@ onScopeDispose(() => {
         <section class="po-section">
           <div class="po-heading">
             <h2>{{ $t("projectOverview.work.title") }}</h2>
-            <span>{{ $t("projectOverview.work.subtitle") }}</span>
           </div>
           <div class="po-grid">
             <AnnotationSampleChart
               class="po-card"
               :points="snapshot.annotationSamples"
+              :period="statisticPeriod"
             />
             <QualitySampleChart
               class="po-card"
               :points="snapshot.qualitySamples"
+              :period="statisticPeriod"
             />
           </div>
         </section>
         <section class="po-section">
           <div class="po-heading">
             <h2>{{ $t("projectOverview.efficiency.title") }}</h2>
-            <span>{{ $t("projectOverview.efficiency.subtitle") }}</span>
           </div>
           <div class="po-grid">
             <ProductionEfficiencyChart
@@ -204,25 +203,25 @@ onScopeDispose(() => {
         <section class="po-section">
           <div class="po-heading">
             <h2>{{ $t("projectOverview.staff.title") }}</h2>
-            <span>{{ $t("projectOverview.staff.subtitle") }}</span>
           </div>
           <div class="po-grid">
             <StaffActivityChart
               class="po-card"
               kind="annotation"
               :points="snapshot.staffActivity"
+              :period="statisticPeriod"
             />
             <StaffActivityChart
               class="po-card"
               kind="quality"
               :points="snapshot.staffActivity"
+              :period="statisticPeriod"
             />
           </div>
         </section>
         <section class="po-section">
           <div class="po-heading">
             <h2>{{ $t("projectOverview.performance.title") }}</h2>
-            <span>{{ $t("projectOverview.performance.subtitle") }}</span>
           </div>
           <PerformanceOverview />
         </section>
@@ -301,11 +300,6 @@ onScopeDispose(() => {
   margin: 0;
   color: var(--dm-text);
   font-size: 20px;
-}
-
-.po-heading span {
-  color: var(--dm-text-3);
-  font-size: 12px;
 }
 
 .po-grid {

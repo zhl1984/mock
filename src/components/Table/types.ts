@@ -102,6 +102,8 @@ export interface DmAppTableProps<
   tableTitle?: string | false;
   columnManager?: boolean | DmTableColumnManagerConfig;
   exportExcel?: DmTableExportExcel<RecordType>;
+  /** 刷新入口回调，接收当前查询快照；未提供时隐藏刷新按钮。 */
+  onRefresh?: (query: DmTableQuery) => void | Promise<void>;
 }
 
 /** 原生 Table Props 加上平台标题、列显隐和字段管理器配置。 */

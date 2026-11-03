@@ -41,7 +41,8 @@
 - 拆分组件时保持 props 和事件接口清晰，子组件不得直接修改 props。
 
 - 表格（包括 `appTable`/Table）开发与修改必须先阅读 [`src/components/Table/requirements.md`](./src/components/Table/requirements.md) 和 [`docs/requirements/styles/table-actions.md`](./docs/requirements/styles/table-actions.md)，以其中规范为准。
-- 表单弹窗开发与修改必须先阅读 [`docs/requirements/form-modal-guidelines.md`](./docs/requirements/form-modal-guidelines.md)，以其中规范为准。
+- 新增、编辑、查看二级表单页不在正文重复展示页面标题；表单控件使用 `size="middle"`，Textarea 初始一行并自动增高至最多三行（超出内部滚动），页脚操作按钮使用 `size="large"`，最小宽度为 `90px`。
+- 表单弹窗及二级表单页开发与修改必须先阅读 [`docs/requirements/form-modal-guidelines.md`](./docs/requirements/form-modal-guidelines.md)，以其中规范为准。
 
 ## 需求文档前置
 
@@ -62,6 +63,7 @@
 - `src/api/http.ts` 仅供 API 层内部使用；页面只能调用 API 模块对外暴露的业务请求函数。
 - 每个业务请求函数必须添加注释，说明接口用途、请求参数和返回数据结构；请求参数、响应数据和分页结构必须定义明确的 TypeScript 类型。
 - Axios 实例、Cookie、鉴权、错误处理和响应转换在 API 层统一处理，不得在页面中重复实现。
+- 请求错误沿用全局 Axios 的统一处理；业务层只检查业务 code 并使用项目现有 message 提示响应消息，不重复封装 HTTP 错误归属判断或错误消息提取函数，避免重复提示。未经明确需求，不得自行增加页面顶部 Alert、错误横幅或其他常驻错误区域。“处理请求失败状态”不代表必须新增页面错误展示区域。表单字段校验继续使用表单内提示。
 - 新增且处于前后端联调期的业务 API 请求必须在 Axios 请求配置中显式添加 `redirectOnNotFound: false`，避免后端接口尚未部署而返回 HTTP 404 时误跳前端 404 页面；已有接口不要求补充该配置，并继续沿用未配置时跳转 404 的历史行为。新接口部署并联调稳定后应移除该临时配置；若接口需要长期在当前页面处理 404，则必须在对应需求文档中说明业务原因后保留 `false`。
 - 业务 API 返回统一响应包装时，HTTP 状态不能单独代表请求成功：当前 Axios 封装会将 `200`、`400` 等响应交给业务层，因此业务层必须读取 Axios 响应体中的业务包装并先判断 `code`。响应通常为 `{ message, data: { code, data, message } }`，应优先读取内层 `response.data.message`（业务响应 message），再读取外层 `response.message`，最后使用当前模块的通用错误提示；当 `code !== "0"`（或后端约定的数值 `0`）时必须按此顺序提示错误，即使 HTTP 状态为 `200` 或 `400` 也不能直接视为成功或直接读取业务 `data`。对于 `500` 等 Axios rejected 场景，响应可能不存在或结构不完整，应安全读取 `response?.data?.message || response?.message` 后再回退通用提示。即使业务码成功，也不得无条件信任后端 `data` 一定存在或符合预期：读取前必须根据接口契约做 `null`/`undefined` 兜底和必要的结构校验（优先使用 `??`、可选链或明确的空状态分支），列表、分页数据和嵌套对象尤其要防止空值导致页面运行时异常。
 - 页面、组件、composable 和 store 只按业务交互需要设计数据结构，不直接适配或依赖后端协议字段；后端请求/响应类型与前端业务类型存在差异时，必须在 API 层完成双向转换，并分别定义明确类型。

@@ -36,7 +36,6 @@ const progress = computed(() => props.data?.progress ?? []);
   <section class="executive-project-overview">
     <div class="epo-heading">
       <h2>{{ $t("executiveDashboard.projectOverview.title") }}</h2>
-      <span>{{ $t("executiveDashboard.projectOverview.subtitle") }}</span>
     </div>
     <div class="epo-card">
       <h3>{{ $t("executiveDashboard.projectOverview.healthTitle") }}</h3>
@@ -78,7 +77,6 @@ const progress = computed(() => props.data?.progress ?? []);
   color: var(--dm-text);
   font-size: 20px;
 }
-.epo-heading span,
 .epo-label {
   color: var(--dm-text-2);
   font-size: 12px;

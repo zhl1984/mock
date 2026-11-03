@@ -1,5 +1,32 @@
 # Table 通用表格组件需求
 
+## 全局单元格展示规则
+
+- 列表首个业务主标识列（如场景名称）内容加粗，优先使用已有 `font-bold` 工具类；序号、选择框和展开列不作为业务首列。
+- 行级文字操作使用 `a-button type="link"`，危险操作保留 `danger`，禁用操作保留 `disabled`。
+
+- 普通字段的最终展示内容为 null、undefined、空字符串或纯空白字符串时，统一展示 `src/constants/format.ts` 的 `DEFAULT_EMPTY_TEXT`；0、false 及已有有效内容保持不变。
+- 原生顺序为 customRender、bodyCell 插槽、transformCellText；传入自定义 transformCellText 时完全使用调用方返回值，不再执行默认兜底，不修改原始数据及查询、排序、筛选、Excel 导出数据。
+- 默认兜底识别 undefined、null、空白字符串，以及 Antdv 插槽回退包装的纯空值数组；数组含有 VNode 或其他值时保持原样，不递归解析。数字、布尔值和对象保持原样。
+- 默认空值处理不判断 dataIndex 或操作列 className；需要空白展示的功能列可返回 VNode 或提供自定义 transformCellText。
+- 字段较多时，页面可将备注、描述等辅助列设置 `visible: false`，用户仍可在字段管理中开启；不根据列数、字段名或翻译标题自动隐藏列。默认显隐通过字段管理生效，关闭字段管理时由调用方提供所需列。
+- 操作列表头、单元格和按钮组统一左对齐，使用 `table-actions-cell` 与 `table-actions`；固定宽度依据操作内容配置，具体计算遵循 `docs/requirements/styles/table-actions.md`，公共组件保留已有 width。
+- 本规则不依赖业务 API，不增加请求或加载状态；覆盖基础空值、自定义转换优先、VNode 原样保留及列类型不影响空值处理的回归测试。
+
+## 工具栏刷新
+
+- 标题区显隐统一由 showHeaderToolbar 计算属性维护：标题未显式关闭、启用导出、提供刷新回调、提供 titleTool 插槽或开启字段管理时显示，保持模板仅绑定计算结果。
+- 页面通过 `@filter="handleLoad"` 和 `:onRefresh="handleLoad"` 共用加载函数；组件不调用业务 API。
+- 仅传入 onRefresh 回调时显示按钮，回调动态变化同步显隐；按钮位于导出 Excel 与字段管理之间，可独立显示工具栏。
+- 使用 large 图标按钮、国际化 Tooltip 和 aria-label，复用 loading（布尔或 SpinProps.spinning）禁用入口。
+- 刷新图标使用 Ant Design 图标原生 spin 属性，在 loading 期间旋转，加载结束停止；不替换刷新图标或增加自定义动画。
+- 刷新图标外保留独立 span 承接 Ant Design 纯图标按钮的缩放样式，避免 scale 与内层 spin 共用 transform 而产生缩放动画。
+- refresh 参数为当前 DmTableQuery 的深拷贝，保留 filters、sorter、pagination，不额外触发 filter；父级修改参数不得污染内部查询。
+- 刷新行为不区分 client/service，不维护待刷新状态，也不干预数据更新后的分页规则；是否提供刷新入口及重新加载哪些数据均由调用方决定。
+- 父级负责请求、错误处理及 loading；刷新只调用回调，数据更新继续沿用原有处理。
+- onRefresh 为可选回调 Prop，接收 DmTableQuery，返回 void 或 Promise<void>；不声明 refresh 事件，不透传回调到 a-table，不读取组件实例。
+- 验收覆盖动态显隐、独立工具栏、事件恰好一次、参数隔离、加载禁用及刷新不干预数据更新规则。
+
 ## Excel 导出
 
 - 列级 excel.formatter 可返回基础值或 `{ value, style? }`，允许按记录自定义单元格样式，日期仍须提前格式化。

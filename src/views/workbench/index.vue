@@ -248,7 +248,6 @@ onScopeDispose(() => {
         >
           <div class="wb-heading">
             <h2 class="font-xl">{{ $t("workbench.overview.title") }}</h2>
-            <span class="font-xs">{{ $t("workbench.overview.subtitle") }}</span>
           </div>
           <!-- 概览失败时仍展示六项，数字位置已换成占位符。 -->
           <ul class="wb-metrics">
@@ -275,9 +274,6 @@ onScopeDispose(() => {
         >
           <div class="wb-heading">
             <h2 class="font-xl">{{ $t("workbench.claimable.title") }}</h2>
-            <span class="font-xs">{{
-              $t("workbench.claimable.subtitle")
-            }}</span>
           </div>
           <WorkbenchClaimableProjects :items="claimableProjects" />
         </section>
@@ -333,10 +329,6 @@ onScopeDispose(() => {
 .wb-heading h2 {
   margin: 0;
   color: var(--dm-text);
-}
-
-.wb-heading span {
-  color: var(--dm-text-3);
 }
 
 .wb-metrics {

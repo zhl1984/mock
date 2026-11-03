@@ -50,6 +50,10 @@
           v-if="searchEmpty"
           :description="$t('scenarioIframeLayout.noSearchResults')"
         />
+        <a-empty
+          v-else-if="objectsEmpty"
+          :description="$t('scenarioIframeLayout.noData')"
+        />
         <!-- 多开分组各自展开：每个标签分组只渲染自己名下的对象。 -->
         <ScenarioLabelForm
           :key="controlledView?.key"
@@ -195,6 +199,8 @@ const props = withDefaults(
       disabled?: boolean;
       /** 业务数据加载状态；公共面板统一展示加载反馈并延后就绪通知。 */
       loading?: boolean;
+      /** 2D 隐藏空普通分组；保留完整标签配置供快照解析及其他工作台使用。 */
+      hideEmptyGroups?: boolean;
     }
   >(),
   {
@@ -240,7 +246,9 @@ const allRegularLabels = computed(
 );
 const regularLabels = computed(() =>
   allRegularLabels.value.filter(
-    (label) => !searching.value || getObjectProps(label.id).items.length > 0,
+    (label) =>
+      (!props.hideEmptyGroups && !searching.value) ||
+      getObjectProps(label.id).items.length > 0,
   ),
 );
 const pinnedLabels = computed(() =>
@@ -257,6 +265,11 @@ const searchEmpty = computed(
     searching.value &&
     !regularLabels.value.length &&
     !pinnedLabels.value.length,
+);
+// 2D 的普通对象区域独立展示空状态，底部全局标签仍可访问；搜索沿用专属提示。
+const objectsEmpty = computed(
+  () =>
+    props.hideEmptyGroups && !searching.value && !regularLabels.value.length,
 );
 // 序号来自完整业务集合，搜索不能让“车2”的序号变成 1。
 const objectIndexes = computed(() => {
