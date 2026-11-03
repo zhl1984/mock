@@ -93,7 +93,7 @@ function resolveWorkbenchMode(
   sampleStatus?: ScenarioWorkbenchSampleStatus,
 ): string | undefined {
   // 样本待返修时进入返修模式，直接用业务状态判断，不再沿用任务状态对应的 qc 或 readonly。
-  if (sampleStatus === "reworking") return "re";
+  if (sampleStatus === "reworkReview") return "re";
   const modeByStatus: Record<ScenarioWorkbenchStatus, string> =
     taskType === "review"
       ? { pending: "readonly", inProgress: "qc", completed: "readonly" }
@@ -124,6 +124,8 @@ export async function goToScenarioWorkbench(
   url.searchParams.set("taskId", taskId);
   /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
   url.searchParams.set("taskType", params.taskType);
+
+  console.log("params", params);
   // sampleStatus 只参与 mode 判断，不写入查询串。
   const mode = resolveWorkbenchMode(
     params.taskType,
