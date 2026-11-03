@@ -2274,7 +2274,7 @@ export default {
       },
       claimModal: {
         title: "领取任务",
-        content: "是否确认领取该任务，领取任务后，该任务无法被他人领取？",
+        content: "是否确认领取该任务，领取任务后，该任务无法被其他人领取？",
         ok: "确认领取",
         cancel: "取消",
       },
