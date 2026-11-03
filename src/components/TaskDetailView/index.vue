@@ -193,7 +193,7 @@ function openWorkbench(sample?: TaskDetailSample) {
     itemId: sample.itemId,
     taskType: current.type,
     status: current.status,
-    // 直接传样本业务状态，待返修由 reworking 决定 mode=re。
+    // 直接传样本业务状态，返修审核由 reworkReview 决定 mode=re。
     sampleStatus: sample.status,
   });
 }

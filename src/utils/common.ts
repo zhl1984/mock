@@ -65,7 +65,7 @@ export interface ScenarioWorkbenchParams {
   taskType: ScenarioWorkbenchTaskType;
   /** 未传或无对应模式时不写入 mode。 */
   status?: ScenarioWorkbenchStatus;
-  /** 当前样本状态；待返修时 mode 固定为 re。 */
+  /** 当前样本状态；返修审核时 mode 固定为 re。 */
   sampleStatus?: ScenarioWorkbenchSampleStatus;
 }
 
@@ -84,7 +84,7 @@ function isHandledHttpError(error: unknown): boolean {
 
 /**
  * 解析工作台 mode。
- * 待返修样本固定为 re，覆盖任务级只读或质检模式。
+ * 返修审核样本固定为 re，覆盖任务级只读或质检模式。
  * 其余：审核进行中为 qc；标注进行中不传 mode；待开始与已完成均为只读。
  */
 function resolveWorkbenchMode(
@@ -92,8 +92,8 @@ function resolveWorkbenchMode(
   status?: ScenarioWorkbenchStatus,
   sampleStatus?: ScenarioWorkbenchSampleStatus,
 ): string | undefined {
-  // 样本待返修时进入返修模式，直接用业务状态判断，不再沿用任务状态对应的 qc 或 readonly。
-  if (sampleStatus === "reworking") return "re";
+  // 样本处于返修审核时进入返修模式，直接用业务状态判断，不再沿用任务状态对应的 qc 或 readonly。
+  if (sampleStatus === "reworkReview") return "re";
   const modeByStatus: Record<ScenarioWorkbenchStatus, string> =
     taskType === "review"
       ? { pending: "readonly", inProgress: "qc", completed: "readonly" }
