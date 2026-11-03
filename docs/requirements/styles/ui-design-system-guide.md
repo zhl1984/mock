@@ -85,7 +85,7 @@
 - 页面主操作使用 primary，次要操作使用普通按钮；危险操作增加 danger，删除前确认。
 - 图标采用 @ant-design/icons-vue；选择与动作一致的图标，并在项目内保持一致。
 - 仅图标按钮必须同时提供 Tooltip 和 aria-label，文案一致。
-- 表格行内操作采用普通按钮，不滥用主色按钮；容器 table-actions，间距 8px，单行不换行。
+- 表格行内文字操作采用 `a-button type="link"`，危险操作增加 danger；容器 table-actions，间距 8px，单行不换行。
 - 表格工具栏的字段管理与 Excel 导出使用 large；导出图标 FileExcelOutlined，保留“导出 Excel”文字。不要因此将所有表单控件放大。
 - 异步提交、导出、删除显示 loading，阻止重复点击；失败后恢复可操作状态并给出明确提示。
 - 全部用户可见文案走国际化；模板组件通过 AntDesignVueResolver 自动引入，脚本中的 message、Modal 方法及类型仍显式导入。
@@ -93,6 +93,7 @@
 ## 6. 表格规范
 
 - 使用公共表格封装统一查询、分页、字段管理与导出，保留原生 Table 能力。
+- 列表首个业务主标识列内容加粗，序号、选择框和展开列不计入业务首列。
 - tableTitle 用于平台标题；原生 title 保留原生渲染用途。标题工具栏位于右侧，支持自定义工具插槽。
 - 表头固定，表体在剩余空间滚动，分页位于底部；横向滚动条不可被分页覆盖。
 - 列明确 dataIndex、稳定 key 和适当 width；操作列设置 className: table-actions-cell，宽度按操作数量确定。
@@ -128,6 +129,11 @@
 - 弹窗宽度按内容确定，普通弹窗优先不超过视口一半；复杂表单可加宽，窄屏保留安全边距并收为单列。
 
 ### 二级表单页
+
+- 新增、编辑、查看二级表单页只使用主布局面包屑标识页面，不在正文重复添加页面标题。
+- 表单组件统一使用中等尺寸，Ant Design Vue 对应 `size="middle"`；不得使用 large 放大正文表单控件。
+- Textarea 初始展示一行，使用 `:auto-size="{ minRows: 1, maxRows: 3 }"` 自动增高，最多展示三行，超出后内部滚动，不限制文本内容只能输入三行。
+- 页脚区域所有操作按钮统一使用 `size="large"`，最小宽度为 `90px`；此尺寸规则仅针对页脚按钮，不改变正文表单控件尺寸。
 
 - 根容器 secondary-form-page，背景使用容器色，8px 圆角并裁切溢出。
 - 正文 secondary-form-body、底栏 secondary-form-footer，水平 padding 同为 24px，主按钮与正文左边缘对齐。
