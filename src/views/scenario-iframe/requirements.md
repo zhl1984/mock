@@ -375,7 +375,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 数据收集与保存提交
 
-回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 { frames }，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。
+回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 `{ frames, globalLabelAttributes? }`，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。SDK 合并各回执的 `frames`，并在存在全局标签时附上 `globalLabelAttributes`。
 
 ## 状态、接口与验收
 
@@ -383,18 +383,21 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 `LabelPanel` 维护本地状态，仅在收到相应用途的收集请求时返回快照，不深度监听并发送完整状态。
 
-健康场景的 `label-panel` 在本地维护标注业务状态，按需收集时返回 data，结构如下：
+健康场景的 `label-panel` 在本地维护标注业务状态。按需收集 `annotation-draft` 与 `annotation-submit` 时返回同一份保存数据：
 
 ```ts
 {
-  labelId: number | null,
-  labels: Array<{ id: number; label: string }>,
-  objectId: string | number | null,
-  objects: Array<{ id: string | number; label: string; annotations: string[]; form: object; labelKey: number }>,
-  annotationId: string | number | null,
-  annotations: object[]
+  frames: unknown[],
+  globalLabelAttributes?: Array<{
+    id?: number,
+    name: string,
+    labelId: number,
+    labelAttributes: Record<string, unknown>,
+  }>,
 }
 ```
+
+`frames` 是宿主最近一次全量同步的帧快照。`globalLabelAttributes` 来自底部全局标签的当前属性；已有查询结果保留 `id`，尚未保存的条目省略 `id`。没有全局标签时不带该字段。属性编辑只更新这份草稿，不替换面板对象，避免清掉画布同步进来的普通对象。
 
 模板组件发出业务事件，label-panel 在本地处理；布局通过 registerCollector 注册按需收集及校验，不自动发送 PLATFORM_STATE_SYNC。
 

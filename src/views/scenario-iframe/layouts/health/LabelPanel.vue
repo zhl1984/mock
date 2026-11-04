@@ -22,7 +22,11 @@ import {
 } from "../2d/data";
 import CommonLabelPanel from "../common/LabelPanel.vue";
 import { formatHealthAnnotationResults } from "./formatAnnotations";
-import { applyGlobalLabelAttributes } from "./globalAttributes";
+import {
+  applyGlobalAttributeChange,
+  applyGlobalLabelAttributes,
+  toCollectedGlobalLabelAttributes,
+} from "./globalAttributes";
 import { readSyncedFrames } from "./syncFrames";
 
 defineOptions({ name: "HealthLabelPanel", inheritAttrs: false });
@@ -41,6 +45,7 @@ const { t } = useI18n();
 
 const labels = shallowRef<ScenarioLabelPanelLabel[]>([]);
 const globalObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
+const globalDrafts = shallowRef<ScenarioLabelPanelObject[]>([]);
 const baseGlobalObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
 const schemasByLabel = shallowRef<Record<number, DynamicFormField[]>>({});
 const loaded = ref(false);
@@ -50,6 +55,12 @@ let annotationQuery: Promise<void> | null = null;
 function getRouteId(value: unknown): string {
   if (Array.isArray(value)) return String(value[0] ?? "");
   return typeof value === "string" ? value : "";
+}
+
+/** 展示用对象与保存草稿一起替换，避免刷新后仍提交上一份全局属性。 */
+function publishGlobalObjects(objects: ScenarioLabelPanelObject[]) {
+  globalObjects.value = objects;
+  globalDrafts.value = objects;
 }
 
 function annotationFailure(taskId: string, itemId: string, error: unknown) {
@@ -71,9 +82,11 @@ function publishAnnotationResults(taskId: string, itemId: string) {
     try {
       const result = await scenarioIframeApi.queryAnnotations(taskId, itemId);
       const formatted = formatHealthAnnotationResults(result, itemId);
-      globalObjects.value = applyGlobalLabelAttributes(
-        baseGlobalObjects.value,
-        result.globalLabelAttributes as ScenarioIframeJson,
+      publishGlobalObjects(
+        applyGlobalLabelAttributes(
+          baseGlobalObjects.value,
+          result.globalLabelAttributes as ScenarioIframeJson,
+        ),
       );
       emit("annotation-results", {
         status: true,
@@ -90,8 +103,19 @@ function publishAnnotationResults(taskId: string, itemId: string) {
   return annotationQuery;
 }
 
-/** 收集器只回传宿主刚同步的帧，不在面板内重算几何。暂存与提交共用这份快照。 */
+/** 收集器回传宿主刚同步的帧，并附上当前全局标签。暂存与提交共用这份快照。 */
 const unregisterMessage = props.registerMessageHandler?.((incoming) => {
+  // 全局属性增量只留在草稿里，不替换 objects，避免清掉画布同步进来的普通对象。
+  if (
+    incoming.source === "property" &&
+    incoming.type === "PROPERTY_VALUES_CHANGE"
+  ) {
+    globalDrafts.value = applyGlobalAttributeChange(
+      globalDrafts.value,
+      incoming.payload,
+    );
+    return;
+  }
   if (incoming.source !== "scenario") return;
   if (incoming.type === "ANNOTATIONS_SYNC") {
     const next = readSyncedFrames(incoming.payload);
@@ -104,10 +128,17 @@ const unregisterMessage = props.registerMessageHandler?.((incoming) => {
   if (taskId && itemId) void publishAnnotationResults(taskId, itemId);
 });
 function collectSyncedFrames() {
+  const globalLabelAttributes = toCollectedGlobalLabelAttributes(
+    globalDrafts.value,
+  );
   return {
     status: true,
     message: "",
-    data: { frames: frames.value },
+    data: {
+      frames: frames.value,
+      // 没有全局标签时不带空数组，避免改变无全局标签任务的保存体。
+      ...(globalLabelAttributes.length ? { globalLabelAttributes } : {}),
+    },
   };
 }
 const unregisterCollectors = [
@@ -141,12 +172,12 @@ async function loadData() {
     );
     const objects = toGlobalLabelPanelObjects(config);
     baseGlobalObjects.value = objects;
-    globalObjects.value = objects;
+    publishGlobalObjects(objects);
     if (itemId) await publishAnnotationResults(taskId, itemId);
     else annotationFailure(taskId, "", new Error("缺少样本，无法加载标注"));
   } catch (error) {
     labels.value = [];
-    globalObjects.value = [];
+    publishGlobalObjects([]);
     baseGlobalObjects.value = [];
     schemasByLabel.value = {};
     catalog = [];
