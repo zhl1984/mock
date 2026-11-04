@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag, TypographyText } from "ant-design-vue";
@@ -389,13 +389,15 @@ function handleViewProjectTasks(record: ProjectListItem) {
 /** 确认删除项目，并在删除成功后刷新列表和统计数据。 */
 function handleDeleteProject(record: ProjectListItem) {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("projectManagement.delete.title"),
     content: t("projectManagement.delete.confirm", {
       name: record.projectName,
     }),
-    okType: "danger",
-    okText: t("projectManagement.delete.actions.confirm"),
-    cancelText: t("projectManagement.delete.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     async onOk() {
       try {
         await deleteProjectApi(record.projectCode);

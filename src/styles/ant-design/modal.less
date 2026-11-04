@@ -11,3 +11,7 @@
     padding: 0;
   }
 }
+/* 删除确认独立标识，避免改变提交、领取等普通确认框的警告图标。 */
+.app-delete-confirm.ant-modal-confirm .ant-modal-confirm-body > .anticon {
+  color: var(--dm-error);
+}

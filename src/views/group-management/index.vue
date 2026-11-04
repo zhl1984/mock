@@ -106,6 +106,8 @@ function handleEdit(group: GroupRow): void {
 /** 删除前展示不可逆影响说明，确认后调用接口并刷新。 */
 function handleDelete(group: GroupRow): void {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("memberManagement.groupDeleteConfirm.title"),
     content: t("memberManagement.groupDeleteConfirm.content", {
       name: group.name,
@@ -113,8 +115,8 @@ function handleDelete(group: GroupRow): void {
     icon: h(ExclamationCircleFilled, {
       style: { color: "var(--dm-error)" },
     }),
-    okText: t("memberManagement.groupDeleteConfirm.confirm"),
-    cancelText: t("memberManagement.groupDeleteConfirm.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     centered: true,
     width: 600,

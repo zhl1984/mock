@@ -252,7 +252,10 @@ function handleDeleteNode(node: LabelTreeStoreNode): void {
 
   const isLabel = node.nodeType === "LABEL";
   Modal.confirm({
-    cancelText: t("labelManagement.delete.actions.cancel"),
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
+    cancelText: t("common.cancel"),
     centered: true,
     content: t(
       isLabel
@@ -261,8 +264,7 @@ function handleDeleteNode(node: LabelTreeStoreNode): void {
       { name: node.nodeName },
     ),
     icon: h(ExclamationCircleOutlined),
-    okText: t("labelManagement.delete.actions.submit"),
-    okType: "danger",
+    okText: t("common.confirmAction"),
     onOk: () => deleteNode(node),
     title: t(
       isLabel

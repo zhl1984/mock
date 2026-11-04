@@ -257,6 +257,7 @@ export default {
   common: {
     reset: "重置",
     confirm: "确定",
+    confirmAction: "确认",
     save: "保存",
     cancel: "取消",
   },
