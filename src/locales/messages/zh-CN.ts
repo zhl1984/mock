@@ -1560,6 +1560,8 @@ export default {
         sceneType: "请选择场景类型",
         description: "请输入描述",
         dataset: "请选择数据集",
+        // 未选项目类型时数据集下拉禁用并以此占位提示：候选依赖项目类型的输入格式过滤。
+        datasetNeedProjectType: "请先选择项目类型",
         batchSize: "请输入每批样本数",
         labelTemplate: "请选择标签模版",
         qualityPlan: "请选择质检方案",

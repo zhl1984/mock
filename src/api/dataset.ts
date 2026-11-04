@@ -123,6 +123,12 @@ export type DatasetListResult = {
   hasRunningImport: boolean;
 };
 
+/** 数据集列表查询参数；均为可选项，缺省时保持原有全量查询行为。 */
+export type DatasetListParams = {
+  /** 数据类型编码集合（如 ["IMAGE_2D"]）；传入时服务端仅返回这些类型的数据集。 */
+  dataType?: string[];
+};
+
 export type DatasetUploadSessionSummary = {
   status: DatasetUploadStatus;
   partSizeBytes: number;
@@ -376,14 +382,26 @@ export async function deleteDatasetApi(datasetId: number): Promise<void> {
   assertSuccess(response.data);
 }
 
-/** 分页查询数据集并返回摘要集合及后端的新鲜度标记。 */
-export async function getDatasetListApi(): Promise<
-  ApiResponse<DatasetListResult | null>
-> {
+/**
+ * 分页查询数据集并返回摘要集合及后端的新鲜度标记。
+ *
+ * @param params.dataType 数据类型编码集合，按 OpenAPI form/explode 约定以重复键发送
+ *   （dataType=A&dataType=B）。注意空数组不会发送该参数、等同于不过滤，
+ *   调用方需自行避免以空数组请求全量数据。
+ */
+export async function getDatasetListApi(
+  params: DatasetListParams = {},
+): Promise<ApiResponse<DatasetListResult | null>> {
   const response = await http.get<ApiResponse<DatasetListResponse>>(
     "/datasets",
     {
-      params: { pageNo: 1, pageSize: 10000 },
+      params: {
+        pageNo: 1,
+        pageSize: 10000,
+        dataType: params.dataType,
+      },
+      // 数组参数以重复键发送（与 executive-dashboard 一致），不加索引下标。
+      paramsSerializer: { indexes: null },
     },
   );
 

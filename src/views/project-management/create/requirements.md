@@ -28,13 +28,17 @@
 
 字段一行两列（窄屏单列），标签在上、控件在下，均为必填（校验由提交流程统一执行）：
 
-1. 选择数据集：可搜索单选下拉（占位「请选择数据集」，支持按选项文案前端过滤），选项文案为「数据集名称 · N 样本」。
+1. 选择数据集：可搜索单选下拉（占位「请选择数据集」，支持按选项文案前端过滤），选项文案为「数据集名称 · N 样本」；未选择项目类型时下拉禁用、占位提示「请先选择项目类型」（数据集候选依赖项目类型的输入格式过滤，必须先完成模块 1 的项目类型选择）。
 2. 每批样本数：正整数数字输入框（最小 1、不允许小数），不设默认值，初始为空（占位「请输入每批样本数」，必填校验由提交流程统一执行）。
 
 数据规则与状态：
 
-- 数据集候选复用既有全局数据集 Store（`src/stores/dataset.ts`，真实接口 `getDatasetListApi`），加载中在下拉控件展示 loading；加载失败在模块顶部展示错误提示与「重试」，不阻断其他字段。
-- 仅展示已完成导入（`SUCCESS` 状态）的数据集，与旧创建流程的过滤规则一致；导入失败或取消的数据集不进入候选。
+- 数据集候选按所选项目类型服务端过滤：取模块 1 选中设计器（`/annotation-designers`）的 `inputFormats`（API 层解析为编码数组，如 `["IMAGE_2D"]`），调用 `getDatasetListApi` 时作为 `dataType` 数组参数传入，仅返回类型匹配的数据集，不使用接口全量数据。
+- 候选请求由本模块按当前项目类型自行发起，不再复用全局数据集 Store 的全量缓存（该 Store 仍供数据管理等其他页面使用，行为不变）；项目类型变化时按新过滤条件重新加载。
+- 未选项目类型、或所选类型无输入格式时不发起请求且候选为空（空 `dataType` 不会发送该参数、后端会视为不过滤，必须避免退化为全量查询）。
+- 仅展示已完成导入（`SUCCESS` 状态）的数据集，与既有过滤规则一致；导入失败或取消的数据集不进入候选。
+- 切换项目类型后候选刷新；已选数据集不再属于新候选时自动清空，避免携带旧类型的数据集提交（编辑模式仅回显，不自动清空）。
+- 加载中在下拉控件展示 loading；加载失败在模块顶部展示错误提示与「重试」（重试先恢复项目类型候选再重新加载数据集），不阻断其他字段。
 - 重新进入新建页时数据集清空、每批样本数恢复为空（无默认值）。
 
 ## 模块 3：标签模版（已完成）
@@ -120,8 +124,8 @@ v0.8 项目编辑复用本页六模块表单，不单独开发编辑页：
 ## 接口依赖
 
 - 场景类型候选：`getSceneTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /projects/scene-types`，无参数；API 层将 `code`/`description` 转换为 `{code, name}` 选项模型并逐项校验编码唯一）。数据经全局缓存 store `useSceneTypeStore`（`src/stores/scene-type.ts`）加载，首次进入页面加载一次，后续调用方直接读缓存。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
-- 项目类型候选：`getProjectTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /annotation-designers`，`status` 默认不传、全量返回含停用类型；API 层将 `category`/`dataType`/`designerDesc`/`designerCode`/`status` 转换为组件候选结构，`designerName`/`tools` 等字段不进入前端模型）。数据经全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）加载，`DmProjectTypeSelector` 不传 `data` 时自动读取，也可由调用方传入 `data` 覆盖。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
-- 数据集候选：复用既有全局 store `useDatasetStore`（`src/stores/dataset.ts`，真实接口 `getDatasetListApi`），本模块不重复请求；候选按 `SUCCESS` 状态过滤后进入下拉。
+- 项目类型候选：`getProjectTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /annotation-designers`，`status` 默认不传、全量返回含停用类型；API 层将 `category`/`dataType`/`designerDesc`/`designerCode`/`status`/`inputFormats` 转换为组件候选结构，`designerName`/`tools` 等字段不进入前端模型；`inputFormats` 为逗号分隔编码字符串，解析为编码数组供数据来源模块过滤数据集候选）。数据经全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）加载，`DmProjectTypeSelector` 不传 `data` 时自动读取，也可由调用方传入 `data` 覆盖。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
+- 数据集候选：`getDatasetListApi`（`src/api/dataset.ts`，真实接口 `GET /datasets`），按模块 1 所选项目类型的 `inputFormats` 携带 `dataType` 数组参数（重复键形式 `dataType=A&dataType=B`）由服务端过滤，前端再取 `SUCCESS` 状态数据集进入下拉；请求由数据来源模块按当前项目类型发起，不走全局数据集 Store（其全量缓存仍供数据管理等其他页面使用，接口对不传 `dataType` 的既有调用方行为不变）。
 - 标签模版候选：`getLabelTemplateOptionsApi`（`src/api/label-template/index.ts`，基于现有列表接口 `getLabelTemplateListApi` 按分页循环拉全量候选；列表接口为开发预览适配，正式候选接口定义后仅替换该函数实现）。页面只消费 `{id, name}` 精简候选，不承担分页协议。
 - 质检方案候选：复用既有全局 store `useQualityPlanStore`（`src/stores/quality-plan.ts`，真实接口 `getQualityPlanListApi` 大页容量一次加载），本模块不重复请求。
 - 团队成员候选：复用既有全局成员 store `useMemberStore`（全员树，加载方式与旧版成员模块一致），本模块不重复请求。
@@ -138,7 +142,7 @@ v0.8 项目编辑复用本页六模块表单，不单独开发编辑页：
 - 项目名称可输入；场景类型下拉展示 `/projects/scene-types` 接口候选（编码为值、名称为文案）且可选择回显，默认为空；候选加载失败时模块顶部出现错误提示，点击「重试」可重新加载。
 - 项目类型页签与卡片来自 `/annotation-designers` 接口（category 分组、dataType 标题、designerDesc 描述），初始定位第一个页签；点击卡片选中并高亮回显（单选），可跨页签改选；`status=DISABLED` 的卡片置灰且点击不选中（详见 `docs/requirements/components/project-type-selector.md`）。
 - 起止时间可选择日期区间并回显；描述可多行输入。
-- 选择数据集下拉展示「名称 · N 样本」候选（仅 SUCCESS 数据集）、可搜索过滤并回显；每批样本数初始为空（占位「请输入每批样本数」），仅接受正整数，未填写时确认校验提示必填。
+- 未选择项目类型时「选择数据集」下拉禁用并占位提示「请先选择项目类型」；选择项目类型后下拉启用，候选展示「名称 · N 样本」（仅输入格式匹配且 `SUCCESS` 状态的数据集，服务端按 `dataType` 过滤）、可搜索过滤并回显；切换项目类型后候选刷新，已选数据集不匹配新类型时自动清空。每批样本数初始为空（占位「请输入每批样本数」），仅接受正整数，未填写时确认校验提示必填。
 - 数据集加载失败时模块顶部出现错误提示，点击「重试」可重新加载。
 - 选择标签模版下拉展示接口全量模板名称候选、可搜索过滤并回显；选择质检方案下拉展示质量方案名称候选（如「默认质检方案」）、可搜索过滤并回显。
 - 标签模版或质检方案候选加载失败时对应模块顶部出现错误提示，点击「重试」可重新加载。
