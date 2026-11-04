@@ -15,6 +15,27 @@ beforeEach(() => {
 });
 
 describe("场景设计 mock", () => {
+  it("初始样例覆盖全部项目场景类型并保留原有场景编号", async () => {
+    const list = await getScenarioDesignListApi();
+    expect(list.map((item) => item.name)).toEqual([
+      "自动驾驶",
+      "医学影像",
+      "具身智能",
+      "智能制造",
+      "集成电路",
+      "生命科学",
+      "遥感测绘",
+      "轨道交通",
+      "低空经济",
+      "其他",
+    ]);
+    expect(list.slice(0, 2).map((item) => item.id)).toEqual([1, 2]);
+    expect(new Set(list.map((item) => item.id)).size).toBe(list.length);
+    expect(list.every((item) => item.description.trim())).toBe(true);
+    // 新增分类暂无关联资源，列表不得冒用自动驾驶资源数量。
+    expect(list.slice(2).every((item) => item.dataAssetCount === 0)).toBe(true);
+  });
+
   it("关闭会话并重新加载模块后保留创建及删除结果", async () => {
     const created = await createScenarioDesignApi({
       name: "持久场景",

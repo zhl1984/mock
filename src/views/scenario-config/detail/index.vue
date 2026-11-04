@@ -123,7 +123,12 @@ watch(
         class="sw-overview"
       >
         <h2 class="font-xl m-0">{{ tr("overviewTitle") }}</h2>
-        <MetricGrid :items="overviewMetrics" clickable @navigate="handleTab" />
+        <MetricGrid
+          :items="overviewMetrics"
+          :show-details="false"
+          clickable
+          @navigate="handleTab"
+        />
       </a-card>
       <ResourcePage
         v-else-if="resource"

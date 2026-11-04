@@ -2,6 +2,10 @@ import { computed, ref, type ComputedRef, type Ref } from "vue";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import utils from "@/utils";
+import {
+  associateObjectRecord,
+  removeObjectRecord,
+} from "@/api/embodied-annotation-workbench/object-records";
 import type {
   BoundingBox,
   EmbodiedEpisode,
@@ -38,7 +42,6 @@ export function useWorkbenchObjects(context: ObjectContext) {
   } = context;
   const { t } = useI18n();
   const prefix = "embodiedWorkbench.nextUi.";
-  const objectDialog = ref(false);
   const drawing = ref(false);
   const drawingTarget = ref<string>();
   const drawingLabel = ref<string>();
@@ -64,16 +67,6 @@ export function useWorkbenchObjects(context: ObjectContext) {
       ]),
     ),
   );
-  const availableObjects = computed(() =>
-    (episode.value?.targets ?? []).map((target) => ({
-      ...target,
-      linked:
-        episode.value?.actions
-          .find((action) => action.id === actionId.value)
-          ?.targetIds.includes(target.id) ?? false,
-    })),
-  );
-
   /** 对象基本信息共享，引用片段需重新核对；仅帧位置改动则限定受影响时间范围。 */
   function invalidate(item: EmbodiedEpisode, id: string, time?: number): void {
     item.actions.forEach((action) => {
@@ -96,11 +89,14 @@ export function useWorkbenchObjects(context: ObjectContext) {
     view.value = "target";
     draft.endGroup();
   }
-  /** 在操作片段中打开标签选择与已有身份关联面板。 */
+  /** 对象入口切换到内联页签，保留当前片段的标注上下文。 */
   function handleObjectAdd(): void {
     if (draft.locked.value || !actionId.value || !template.value) return;
     draft.endGroup();
-    objectDialog.value = true;
+    targetId.value = episode.value?.actions.find(
+      (action) => action.id === actionId.value,
+    )?.targetIds[0];
+    view.value = "target";
   }
   /** 新对象先选择模板标签，再在父片段内绘制；不提前创建空对象。 */
   function handleNewObject(labelId: string): void {
@@ -113,7 +109,6 @@ export function useWorkbenchObjects(context: ObjectContext) {
       !labels.value.some((label) => label.id === labelId)
     )
       return;
-    objectDialog.value = false;
     drawing.value = true;
     drawingParent.value = action.id;
     drawingTarget.value = undefined;
@@ -121,31 +116,43 @@ export function useWorkbenchObjects(context: ObjectContext) {
     if (currentMs.value < action.startMs || currentMs.value > action.endMs)
       seek(action.startMs);
   }
-  /** 复用对象只追加身份引用，既不覆盖已有对象也不复制其他帧的框。 */
-  function handleAssociate(id: string): void {
-    const action = episode.value?.actions.find(
-      (item) => item.id === actionId.value,
-    );
-    if (
-      draft.locked.value ||
-      !action ||
-      action.targetIds.includes(id) ||
-      !episode.value?.targets.some((target) => target.id === id)
-    )
-      return;
+  /** 将本次绘框关联到已有身份；目标同帧有框时保留两侧原始数据。 */
+  function handleAssociate(
+    sourceId: string,
+    frame: number,
+    destinationId: string,
+  ): void {
+    if (draft.locked.value || !actionId.value) return;
+    const result: { status: "associated" | "conflict" | "invalid" } = {
+      status: "invalid",
+    };
     draft.change((item) => {
-      const parent = item.actions.find((row) => row.id === action.id)!;
-      parent.targetIds = [...parent.targetIds, id];
-      parent.status = "编辑中";
+      result.status = associateObjectRecord(
+        item,
+        actionId.value!,
+        sourceId,
+        frame,
+        destinationId,
+      );
     });
-    objectDialog.value = false;
-    message.success(
-      t(prefix + "linkedDone", {
-        code: action.code,
-        track: episode.value.targets.find((target) => target.id === id)
-          ?.trackId,
-      }),
-    );
+    if (result.status === "conflict")
+      message.warning(t(prefix + "recordFrameConflict"));
+    if (result.status === "associated") {
+      targetId.value = destinationId;
+      handleCancelDraw();
+    }
+  }
+  /** 删除本次绘框，可撤销；旧引用没有绘框时只解除当前片段关联。 */
+  function handleRemoveRecord(id: string, frame?: number): void {
+    if (draft.locked.value || !actionId.value) return;
+    if (frame === undefined) {
+      handleUnlink(id);
+      return;
+    }
+    draft.change((item) => {
+      removeObjectRecord(item, actionId.value!, id, frame);
+    });
+    handleCancelDraw();
   }
   /** 解除当前片段的一个引用，不删除全局对象、其他引用或空间关键帧。 */
   function handleUnlink(id: string): void {
@@ -159,7 +166,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
       parent.status = "编辑中";
     });
     if (targetId.value === id) targetId.value = undefined;
-    view.value = "segment";
+    // 解除引用后保留对象页签，结果列表由当前片段引用刷新。
   }
   /** 为已有对象补当前帧位置，与新建身份入口明确分开。 */
   function handleDrawTarget(id: string): void {
@@ -230,6 +237,11 @@ export function useWorkbenchObjects(context: ObjectContext) {
       ].sort((a, b) => a.timeMs - b.timeMs);
       const parent = item.actions.find((row) => row.id === action.id)!;
       parent.targetIds = [...new Set([...parent.targetIds, id])];
+      // 重新绘制之前删除的共享帧，显式恢复当前片段的这一条记录。
+      if (parent.targetFrameExclusions?.[id])
+        parent.targetFrameExclusions[id] = parent.targetFrameExclusions[
+          id
+        ].filter((value) => value !== frame);
       invalidate(item, id, time);
     });
     targetId.value = id;
@@ -237,8 +249,17 @@ export function useWorkbenchObjects(context: ObjectContext) {
     handleCancelDraw();
   }
   /** 对象可见名称等共享字段变更合并连续输入，不允许组件直接修改引用模型。 */
-  function handleTargetUpdate(patch: Partial<TargetObject>): void {
-    const target = currentTarget.value;
+  function handleTargetUpdate(
+    patch: Partial<TargetObject>,
+    id = targetId.value,
+  ): void {
+    const target = episode.value?.targets.find((item) => item.id === id);
+    if (
+      !episode.value?.actions
+        .find((action) => action.id === actionId.value)
+        ?.targetIds.includes(id ?? "")
+    )
+      return;
     if (!target) return;
     const keys = Object.keys(patch);
     draft.change(
@@ -251,8 +272,14 @@ export function useWorkbenchObjects(context: ObjectContext) {
     );
   }
   /** 标签变更会清理旧属性并重新应用默认值，先明确告知共享影响。 */
-  function handleCategory(labelId: string): void {
-    const target = currentTarget.value;
+  function handleCategory(labelId: string, id = targetId.value): void {
+    const target = episode.value?.targets.find((item) => item.id === id);
+    if (
+      !episode.value?.actions
+        .find((action) => action.id === actionId.value)
+        ?.targetIds.includes(id ?? "")
+    )
+      return;
     const label = labels.value.find((row) => row.id === labelId);
     if (!target || !label || draft.locked.value || target.labelId === labelId)
       return;
@@ -278,16 +305,21 @@ export function useWorkbenchObjects(context: ObjectContext) {
     labelId: string,
     attributeId: string,
     value: AttributeValue,
+    id = targetId.value,
   ): void {
     const label = (
       scope === "global" ? template.value?.globalLabels : template.value?.labels
     )?.find((row) => row.id === labelId);
     const attribute = label?.attributes.find((row) => row.id === attributeId);
-    const target = currentTarget.value;
+    const target = episode.value?.targets.find((item) => item.id === id);
     if (
       !attribute ||
       attribute.readonly ||
-      (scope === "target" && target?.labelId !== labelId) ||
+      (scope === "target" &&
+        (target?.labelId !== labelId ||
+          !episode.value?.actions
+            .find((action) => action.id === actionId.value)
+            ?.targetIds.includes(id ?? ""))) ||
       (scope === "segment" &&
         episode.value?.actions.find((row) => row.id === actionId.value)
           ?.labelId !== labelId)
@@ -327,16 +359,15 @@ export function useWorkbenchObjects(context: ObjectContext) {
     }, `attribute:${scope}:${labelId}:${attributeId}`);
   }
   return {
-    objectDialog,
     drawing,
     currentTarget,
     targetColors,
-    availableObjects,
     labels,
     handleTargetSelect,
     handleObjectAdd,
     handleNewObject,
     handleAssociate,
+    handleRemoveRecord,
     handleUnlink,
     handleDrawTarget,
     handleCancelDraw,

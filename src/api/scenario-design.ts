@@ -41,15 +41,48 @@ const initialScenarios: ScenarioDesign[] = [
     generationTaskCount: 6,
     generationModelCount: 2,
   },
-  {
-    id: 3,
-    name: "工业质检",
-    description: "",
+  // 与项目场景类型顺序一致；新增类别暂无关联资源，保留独立空工作台。
+  ...[
+    {
+      name: "具身智能",
+      description: "机器人操作视频、动作片段与画面对象标注",
+    },
+    {
+      name: "智能制造",
+      description: "工业缺陷检测与生产设备状态识别",
+    },
+    {
+      name: "集成电路",
+      description: "芯片与晶圆图像缺陷检测和分类",
+    },
+    {
+      name: "生命科学",
+      description: "细胞、组织与生物实验影像标注",
+    },
+    {
+      name: "遥感测绘",
+      description: "遥感影像地物识别与地理信息标注",
+    },
+    {
+      name: "轨道交通",
+      description: "轨道设施巡检与行车环境感知",
+    },
+    {
+      name: "低空经济",
+      description: "无人机航拍影像识别与低空环境感知",
+    },
+    {
+      name: "其他",
+      description: "其他业务场景的数据处理与标注",
+    },
+  ].map((item, index) => ({
+    ...item,
+    id: index + 3,
     dataAssetCount: 0,
     projectCount: 0,
     generationTaskCount: 0,
     generationModelCount: 0,
-  },
+  })),
 ];
 
 /** 校验持久化 mock 数据，损坏时明确报错而非伪装业务成功。 */

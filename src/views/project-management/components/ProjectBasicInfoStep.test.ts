@@ -173,6 +173,7 @@ describe("项目基础信息", () => {
       "遥感测绘",
       "轨道交通",
       "低空经济",
+      "其他",
     ];
     const text = container.textContent ?? "";
 
@@ -193,10 +194,10 @@ describe("项目基础信息", () => {
     expect(options.map((item) => item.textContent?.trim())).toEqual(
       expectedOptions,
     );
-    options[1].click();
+    options.find((item) => item.textContent?.trim() === "其他")!.click();
     await nextTick();
 
-    expect(exposed.getForm()).toMatchObject({ sceneType: "医学影像" });
+    expect(exposed.getForm()).toMatchObject({ sceneType: "其他" });
   });
 
   it("不显示负责人，并使用起止日期和描述文案", async () => {

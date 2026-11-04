@@ -82,6 +82,10 @@ const moduleMetrics = computed(() =>
     ...(props.seeded ? {} : { value: 0, detail: "empty" }),
   })),
 );
+// 资产、项目和任务概览只保留名称与数值，其他标签维持辅助说明。
+const showMetricDetails = computed(
+  () => !["assets", "projects", "tasks"].includes(props.module),
+);
 /** 加载隔离场景的资源；失败保留重试，禁止把请求失败显示为成功。 */
 async function load(): Promise<void> {
   loading.value = true;
@@ -232,7 +236,7 @@ watch(
   <section class="workbench-resource-page flex-column gap-24">
     <h2 class="font-xl m-0">{{ tr(meta.overview) }}</h2>
     <a-card :bordered="false" :body-style="{ padding: '0 20px' }"
-      ><MetricGrid :items="moduleMetrics" :show-details="module !== 'assets'"
+      ><MetricGrid :items="moduleMetrics" :show-details="showMetricDetails"
     /></a-card>
     <a-card :bordered="false" class="wrp-module-list management-list-card">
       <a-result v-if="failed" status="error" :title="tr('operationFailed')"

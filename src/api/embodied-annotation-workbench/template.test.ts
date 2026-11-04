@@ -19,6 +19,7 @@ import {
 import { embodiedEpisodeMock } from "./seed";
 import { isEpisodeSnapshot } from "./storage-validation";
 import type { WorkbenchContext } from "./types";
+import { createAnnotatedTestEpisode } from "@/test/embodied-episode";
 
 let context: WorkbenchContext;
 let template: WorkbenchTemplate;
@@ -161,7 +162,7 @@ describe("项目模板加载与兼容", () => {
       embodiedTemplateFixture,
     ) as WorkbenchTemplate;
     await writeTestMockRecord("label-template-editor:0099", schema);
-    const snapshot = await loadEmbodiedEpisode(context);
+    const snapshot = await createAnnotatedTestEpisode(context);
     for (const action of snapshot.episode.actions) {
       const label = schema.labels.find((item) => item.id === action.labelId)!;
       for (const attribute of label.attributes) {
@@ -202,6 +203,10 @@ describe("项目模板加载与兼容", () => {
     expect((await loadEmbodiedTemplate(context)).labels).toEqual([]);
   });
   it("按绑定ID读取最新名称，同名模版及其他损坏记录不干扰加载", async () => {
+    await writeTestMockRecord(
+      `embodied-annotation:${context.projectId}:${context.taskId}:${context.itemId}`,
+      await createAnnotatedTestEpisode(context),
+    );
     template.name = "具身智能标签模版";
     await writeTestMockRecord("label-template-editor:0099", template);
     await writeTestMockRecord("label-template-mocks", [
@@ -266,7 +271,7 @@ describe("项目模板加载与兼容", () => {
     template.labels[0]!.displayName = "自定义类别";
     await writeTestMockRecord("label-template-editor:0099", template);
     expect(
-      (await loadEmbodiedEpisode(context)).episode.targets[0],
+      (await createAnnotatedTestEpisode(context)).episode.targets[0],
     ).toMatchObject({ category: "包装商品" });
     const snapshot = {
       episode: structuredClone(embodiedEpisodeMock),
@@ -283,7 +288,7 @@ describe("项目模板加载与兼容", () => {
       { ...structuredClone(template.labels[0]!), id: "scene" },
     ];
     await writeTestMockRecord("label-template-editor:0099", template);
-    const snapshot = await loadEmbodiedEpisode(context);
+    const snapshot = await createAnnotatedTestEpisode(context);
     expect(snapshot.episode.globalAttributes).toEqual({ scene: { count: 0 } });
     snapshot.episode.globalAttributes = {
       scene: { count: 5, note: "用户环境" },
@@ -300,7 +305,7 @@ describe("项目模板加载与兼容", () => {
     });
   });
   it("旧提交入口也阻止缺失模板必填值，修复后使用原保存入口落盘锁定", async () => {
-    const snapshot = await loadEmbodiedEpisode(context);
+    const snapshot = await createAnnotatedTestEpisode(context);
     snapshot.episode.actions.forEach((action) => {
       action.description ||= "动作描述";
       action.result = "成功";

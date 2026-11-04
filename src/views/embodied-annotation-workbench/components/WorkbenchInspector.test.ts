@@ -247,14 +247,15 @@ async function mountInspector(
       ...state.value,
       onAction: (patch) => record("action", patch),
       onEpisode: (patch) => record("episode", patch),
-      onTarget: (patch) => record("target", patch),
+      onTarget: (patch, id) => record("target", patch, id),
       onAttribute: (...args) => record("attribute", ...args),
       onInvalidDraft: (...args) => record("invalidDraft", ...args),
-      onCategory: (id) => record("category", id),
+      onCategory: (id, targetId) => record("category", id, targetId),
       onSelectTarget: (id) => record("selectTarget", id),
-      onUnlinkTarget: (id) => record("unlinkTarget", id),
-      onDrawTarget: (id) => record("drawTarget", id),
-      onAddObject: () => record("addObject"),
+      onRemoveRecord: (id, frame) => record("removeRecord", id, frame),
+      onNewObject: (id) => record("newObject", id),
+      onAssociate: (...args) => record("associate", ...args),
+      onInspectorView: (view) => record("inspectorView", view),
       onSeek: (ms) => record("seek", ms),
       onBack: () => record("back"),
       onBoundary: (field) => record("boundary", field),
@@ -380,6 +381,75 @@ describe("TemplateAttributes controlled schema", () => {
 });
 
 describe("WorkbenchInspector parent contract", () => {
+  it("关联对象单选仅展示相同标签ID对象，重名的其他标签不出现", async () => {
+    const { container, state } = await mountInspector("target");
+    state.value = {
+      ...state.value,
+      episode: {
+        ...state.value.episode,
+        targets: [
+          ...state.value.episode.targets,
+          {
+            ...structuredClone(state.value.target),
+            id: "other-label",
+            name: "异类对象",
+            labelId: "basket",
+            // 故意保留相同的类别文案，验证不按名称判断可关联身份。
+            category: state.value.target.category,
+          },
+        ],
+      },
+    };
+    await flush();
+    const record = container.querySelector(".wi-object")!;
+    expect(
+      record.querySelector(
+        '.ant-select[aria-label="关联对象"] .ant-select-selection-placeholder',
+      )?.textContent,
+    ).toBe("请选择");
+    await select(
+      container,
+      '.ant-select[aria-label="关联对象"]',
+      "second target · T01",
+    );
+    const titles = [
+      ...document.body.querySelectorAll<HTMLElement>(
+        ".ant-select-dropdown .ant-select-item-option",
+      ),
+    ].map((item) => item.title);
+    expect(titles).toContain("second target · T01");
+    expect(titles.some((title) => title.includes("异类对象"))).toBe(false);
+    expect(titles).not.toContain("待补货包装商品 · T01");
+  });
+  it("对象每个绘制帧一条组合记录，播放变化不移动记录帧号", async () => {
+    const { container, state, events } = await mountInspector("target");
+    expect(container.querySelector(".wi-heading")).toBeNull();
+    expect(container.querySelector(".wi-footer")).toBeNull();
+    expect(container.querySelector(".wi-object")?.textContent).not.toContain(
+      "编辑 ›",
+    );
+    const card = container.querySelector<HTMLElement>(".wi-object")!;
+    expect(card.textContent).toContain("第 0 帧");
+    state.value = { ...state.value, currentMs: 2000, unit: "seconds" };
+    await flush();
+    expect(card.textContent).toContain("第 0 帧");
+    expect(container.querySelectorAll(".wi-object")).toHaveLength(4);
+    expect(card.querySelector('[aria-label="对象名称"]')).not.toBeNull();
+    expect(card.querySelector('[aria-label="对象标签"]')).not.toBeNull();
+    expect(card.querySelector('[aria-label="关联对象"]')).not.toBeNull();
+    expect(card.querySelector('[aria-label="补充当前帧框"]')).toBeNull();
+    const remove = card.querySelector<HTMLButtonElement>(
+      'button[aria-label="删除标注记录"]',
+    )!;
+    expect(remove.querySelector('[data-icon="delete"]')).not.toBeNull();
+    remove.click();
+    await flush();
+    expect(events).toContainEqual({
+      name: "removeRecord",
+      args: [state.value.target.id, 0],
+    });
+  });
+
   it("移除无模版绑定的补充字段，片段确认入口仍可用", async () => {
     const { container } = await mountInspector();
     expect(container.querySelector('[aria-label="可见性"]')).toBeNull();
@@ -395,24 +465,32 @@ describe("WorkbenchInspector parent contract", () => {
     const { container, state, events } = await mountInspector();
     for (const title of ["动作标签", "操作主体", "操作结果", "动作描述"])
       expect(container.textContent).toContain(title);
-    expect(container.querySelectorAll(".wi-object")).toHaveLength(2);
-    await click(container, state.value.target.name);
-    await click(container, "移除关联");
-    await click(container, "补充当前帧框");
-    await click(container, "添加对象");
+    expect(container.querySelectorAll(".wi-object")).toHaveLength(0);
+    const tab = [
+      ...container.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ].find((item) => item.textContent === "画面对象")!;
+    tab.click();
+    await flush();
+    expect(events).toContainEqual({ name: "inspectorView", args: ["target"] });
+    state.value = { ...state.value, view: "target" };
+    await flush();
+    expect(container.querySelectorAll(".wi-object")).toHaveLength(4);
+    await click(container, "第 0 帧");
+    await click(container, "删除标注记录");
+    container.querySelector<HTMLButtonElement>(".wi-label-option")!.click();
+    await flush();
     expect(events).toContainEqual({
       name: "selectTarget",
       args: [state.value.target.id],
     });
     expect(events).toContainEqual({
-      name: "unlinkTarget",
-      args: [state.value.target.id],
+      name: "removeRecord",
+      args: [state.value.target.id, 0],
     });
     expect(events).toContainEqual({
-      name: "drawTarget",
-      args: [state.value.target.id],
+      name: "newObject",
+      args: [objectLabel.id],
     });
-    expect(events).toContainEqual({ name: "addObject", args: [] });
     state.value = {
       ...state.value,
       action: { ...state.value.action, targetIds: [] },
@@ -440,15 +518,16 @@ describe("WorkbenchInspector parent contract", () => {
   it("requests category confirmation without changing the target and shows only current-action frames", async () => {
     const { container, state, events } = await mountInspector("target");
     await select(container, '[data-field="labelId"]', "basket");
-    expect(events).toContainEqual({ name: "category", args: ["basket"] });
+    expect(events).toContainEqual({
+      name: "category",
+      args: ["basket", state.value.target.id],
+    });
     expect(events.some((event) => event.name === "target")).toBe(false);
     expect(state.value.target.labelId).toBe("product");
-    expect(
-      container.querySelectorAll('[data-field="keyframes"] button'),
-    ).toHaveLength(2);
-    await click(container, "1.000 秒");
+    expect(container.querySelectorAll(".wi-object")).toHaveLength(4);
+    await click(container, "第 30 帧");
     expect(events).toContainEqual({ name: "seek", args: [1000] });
-    expect(container.textContent).toContain("对象名称、标签与属性共享");
+    expect(container.textContent).toContain("关联对象");
     await input(
       container,
       '[data-attribute-id="text"] input',
@@ -456,7 +535,13 @@ describe("WorkbenchInspector parent contract", () => {
     );
     expect(events).toContainEqual({
       name: "attribute",
-      args: ["target", "product", "text", "new object value"],
+      args: [
+        "target",
+        "product",
+        "text",
+        "new object value",
+        state.value.target.id,
+      ],
     });
   });
   it("renders globals once in sample and emits complete global field scope", async () => {
@@ -495,7 +580,7 @@ describe("WorkbenchInspector parent contract", () => {
     expect(events).toContainEqual({ name: "invalidDraft", args: [key, true] });
     expect(events).toContainEqual({
       name: "attribute",
-      args: ["target", "product", "json", "{"],
+      args: ["target", "product", "json", "{", state.value.target.id],
     });
     state.value = { ...state.value, view: "sample" };
     await flush();
@@ -523,14 +608,24 @@ describe("WorkbenchInspector parent contract", () => {
     expect(events).toContainEqual({ name: "invalidDraft", args: [key, false] });
     expect(events).toContainEqual({
       name: "attribute",
-      args: ["target", "product", "json", "valid string"],
+      args: [
+        "target",
+        "product",
+        "json",
+        "valid string",
+        state.value.target.id,
+      ],
     });
     state.value = {
       ...state.value,
       target: { ...state.value.target, id: "other" },
     };
     await flush();
-    await input(container, '[data-attribute-id="json"] textarea', "{");
+    await input(
+      container,
+      '.wi-object[data-target-id="other"] [data-attribute-id="json"] textarea',
+      "{",
+    );
     expect(events).toContainEqual({
       name: "invalidDraft",
       args: ["target:other:product:json", true],
@@ -542,14 +637,18 @@ describe("WorkbenchInspector parent contract", () => {
     await flush();
     await input(container, '[data-field="name"] input', "override");
     await input(container, '[data-attribute-id="text"] input', "override");
-    await click(container, "补充当前帧框");
-    await click(container, "从当前片段移除对象");
+    await click(container, "删除标注记录");
     expect(events).toEqual([]);
-    await click(container, "1.000 秒");
-    await click(container, "完成对象编辑，返回片段");
+    await click(container, "第 30 帧");
+    const tab = [
+      ...container.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ].find((item) => item.textContent === "操作片段")!;
+    tab.click();
+    await flush();
     expect(events).toEqual([
+      { name: "selectTarget", args: [state.value.target.id] },
       { name: "seek", args: [1000] },
-      { name: "back", args: [] },
+      { name: "inspectorView", args: ["segment"] },
     ]);
   });
 });

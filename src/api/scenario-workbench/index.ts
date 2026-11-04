@@ -34,14 +34,13 @@ export interface WorkbenchData {
 // 仅 UI 设计使用：按场景保存资源，不写生产接口或用户凭证。
 const storageKey = (id: number): string => `scenario-workbench-v1:${id}`;
 
-/** 查询持久化场景资源；只有首次访问的原始自动驾驶场景预置样例。 */
+/** 查询场景资源并统一旧复审类型；只有原始自动驾驶场景预置样例。 */
 export async function getWorkbenchApi(id: number): Promise<WorkbenchData> {
   const scene = await getScenarioDesignDetailApi(id);
   const stored = await readMockStorage(storageKey(id), isWorkbenchData);
-  if (stored) return stored;
   // 限制种子到原始自动驾驶场景，避免新建同名场景继承旧业务数据。
   const seeded = scene.id === 1 && scene.name === "自动驾驶";
-  return {
+  const data: WorkbenchData = stored ?? {
     assets: seeded ? structuredClone(sceneDataAssets) : [],
     projects: seeded ? structuredClone(sceneProjects) : [],
     tasks: seeded ? structuredClone(sceneTasks) : [],
@@ -50,6 +49,13 @@ export async function getWorkbenchApi(id: number): Promise<WorkbenchData> {
     workflows: seeded ? structuredClone(workflowTemplates) : [],
     assignmentTeam: "点云一组",
   };
+  // 兼容已保存的设计数据，列表、详情和类型筛选共用同一审核类型。
+  data.tasks = data.tasks.map((task) =>
+    ["质检", "返工", "专家复核"].includes(task.type)
+      ? { ...task, type: "审核" }
+      : task,
+  );
+  return data;
 }
 
 /** 编辑器只接受存在且属于指定场景的流程，防止直接地址串入其他场景。 */

@@ -9,6 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import { useEpisodeDraft } from "./useEpisodeDraft";
+import { createAnnotatedTestEpisode } from "@/test/embodied-episode";
+import {
+  getObjectRecordFrames,
+  removeObjectRecord,
+} from "@/api/embodied-annotation-workbench/object-records";
 beforeEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
@@ -35,6 +40,10 @@ async function setup() {
     itemId: "project-sample-1",
   };
   const draft = useEpisodeDraft();
+  await writeTestMockRecord(
+    `embodied-annotation:${context.projectId}:${context.taskId}:${context.itemId}`,
+    await createAnnotatedTestEpisode(context),
+  );
   await draft.load(context);
   return { draft, context };
 }
@@ -137,6 +146,40 @@ describe("具身智能草稿编辑", () => {
 });
 
 describe("新版工作台草稿边界", () => {
+  it("共享绘框按单条记录删除后可撤销重做、暂存重读且不影响其他片段", async () => {
+    const { draft, context } = await setup();
+    draft.change((episode) => {
+      episode.actions[0]!.endMs = 2100;
+    });
+    const original = structuredClone(draft.snapshot.value!.episode);
+    const targetId = original.targets[0]!.id;
+    draft.change((episode) => {
+      removeObjectRecord(episode, "action-01", targetId, 36);
+    });
+    const removed = draft.snapshot.value!.episode;
+    expect(
+      getObjectRecordFrames(removed.actions[0]!, removed.targets[0]!).map(
+        (frame) => frame.frame,
+      ),
+    ).toEqual([57]);
+    expect(
+      getObjectRecordFrames(removed.actions[1]!, removed.targets[0]!).map(
+        (frame) => frame.frame,
+      ),
+    ).toEqual([36, 57]);
+    draft.undo();
+    expect(draft.snapshot.value!.episode).toEqual(original);
+    draft.redo();
+    expect(await draft.save()).toBe(true);
+    const reopened = useEpisodeDraft();
+    expect(await reopened.load(context)).toBe(true);
+    expect(
+      reopened.snapshot.value!.episode.actions[0]!.targetFrameExclusions,
+    ).toEqual({ [targetId]: [36] });
+    expect(reopened.snapshot.value!.episode.targets[0]!.keyframes).toEqual(
+      original.targets[0]!.keyframes,
+    );
+  });
   it.each(["新增", "拆分", "复制"])(
     "普通 HTTP 缺少原生 UUID 时仍可%s片段并撤销重做",
     async (operation) => {

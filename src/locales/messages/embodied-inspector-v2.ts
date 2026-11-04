@@ -1,6 +1,16 @@
 /** Inspector contribution composed by the workbench locale owner under nextUi. */
 export default {
   inspector: {
+    recordFrame: "帧号",
+    associateObject: "关联对象",
+    selectAssociation: "请选择",
+    deleteRecord: "删除标注记录",
+    segmentTab: "操作片段",
+    objectLabels: "对象标签",
+    annotationResults: "标注结果",
+    existingObjects: "关联已有对象",
+    linked: "已关联",
+    noExisting: "暂无可关联的画面对象",
     scope: {
       segment: "时段标注 / {id}",
       target: "画面对象 / {id}",
@@ -41,7 +51,7 @@ export default {
     editObject: "编辑 ›",
     drawFrame: "补充当前帧框",
     unlink: "移除关联",
-    noObjects: "当前片段无画面对象。可添加新对象或关联已有对象。",
+    noObjects: "当前片段无画面对象。请选择对象标签，在画面中绘框生成记录。",
     backToAction: "返回 {id} 操作片段",
     targetCaption: "当前片段 {id} 的画面对象。同一对象 ID 可在其他片段复用。",
     references: "关联片段：{ids}",

@@ -17,6 +17,7 @@ import { i18n } from "@/locales";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import Page from "./index.vue";
+import { createAnnotatedTestEpisode } from "@/test/embodied-episode";
 let cleanup: (() => void) | undefined;
 beforeEach(() => {
   localStorage.clear();
@@ -45,6 +46,8 @@ async function mountPage(
   embodied = false,
   readyToSubmit = false,
   sampleId = "project-sample-1",
+  annotated = true,
+  review = false,
 ) {
   const project = await createProjectDesign({
     ...(await getLocalProjectDetail("PJ202609230001"))!,
@@ -76,10 +79,21 @@ async function mountPage(
     path: "/uitool/embodied-annotation",
     query: {
       projectId: project.projectCode,
-      taskId: "project-task-3",
+      taskId: review ? "project-task-4" : "project-task-3",
       itemId: sampleId,
     },
   });
+  if (sampleId === "project-sample-1" && annotated) {
+    const ctx = {
+      projectId: project.projectCode,
+      taskId: "project-task-3",
+      itemId: sampleId,
+    };
+    await writeTestMockRecord(
+      `embodied-annotation:${ctx.projectId}:${ctx.taskId}:${ctx.itemId}`,
+      await createAnnotatedTestEpisode(ctx),
+    );
+  }
   if (readyToSubmit) {
     const ctx = {
       projectId: project.projectCode,
@@ -127,7 +141,7 @@ async function mountPage(
   await vi.waitFor(() =>
     expect(container.querySelector(".ew-toolbar")).not.toBeNull(),
   );
-  if (sampleId === "project-sample-1") {
+  if (sampleId === "project-sample-1" && annotated) {
     await vi.waitFor(() =>
       expect(
         container.querySelector(
@@ -159,7 +173,252 @@ function click(container: HTMLElement, text: string) {
   expect(button, text).toBeDefined();
   button!.click();
 }
+/** 右侧页签只改变编辑视图，不导航或修改标注数据。 */
+async function inspectorTab(container: HTMLElement, name: string) {
+  const tab = [
+    ...container.querySelectorAll<HTMLElement>(
+      '.workbench-inspector [role="tab"]',
+    ),
+  ].find((item) => item.textContent === name)!;
+  expect(tab, name).toBeDefined();
+  tab.click();
+  await nextTick();
+}
 describe("具身智能完整工作台", () => {
+  it("审核入口保持原布局，展示模式/计时与驳回通过图标，批注弹窗可演示且不改原标注", async () => {
+    const { container, router } = await mountPage(
+      true,
+      true,
+      "project-sample-1",
+      true,
+      true,
+    );
+    expect(container.querySelector(".ew-mode")?.textContent).toBe("审核模式");
+    expect(
+      container.querySelector('time[aria-label="本次作业时长"]')?.textContent,
+    ).toMatch(/\d{2}:\d{2}/);
+    expect(container.querySelector('button[aria-label="暂存"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="提交"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="撤销"]')).toBeNull();
+    expect(container.querySelector(".wi-footer")).toBeNull();
+    const projectId = String(router.currentRoute.value.query.projectId);
+    const key = `embodied-annotation:${projectId}:project-task-3:project-sample-1`;
+    const before = await readTestMockRecord(key);
+    click(container, "驳回");
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(document.body.querySelector(".ant-modal-title")?.textContent).toBe(
+        "驳回原因",
+      ),
+    );
+    const cancel = [
+      ...document.body.querySelectorAll<HTMLButtonElement>(".ant-modal button"),
+    ].find((button) => button.textContent?.replace(/\s/g, "") === "取消")!;
+    cancel.click();
+    await nextTick();
+    await inspectorTab(container, "审核批注");
+    click(container, "样本批注");
+    await nextTick();
+    const input = [
+      ...document.body.querySelectorAll<HTMLTextAreaElement>(
+        ".ant-modal textarea",
+      ),
+    ].find((item) => item.placeholder === "请输入批注内容")!;
+    input.value = "请核对动作边界";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const save = [
+      ...document.body.querySelectorAll<HTMLButtonElement>(".ant-modal button"),
+    ].find((button) => button.textContent?.replace(/\s/g, "") === "保存")!;
+    save.click();
+    await nextTick();
+    expect(container.textContent).toContain("请核对动作边界");
+    click(container, "通过");
+    expect(await readTestMockRecord(key)).toEqual(before);
+  });
+
+  it("绘框生成组合记录，关联已有Track保留坐标并可撤销重做和暂存重读", async () => {
+    const { container, router } = await mountPage(true, true);
+    container
+      .querySelector<HTMLButtonElement>('.ws-action[aria-label^="A01 "]')!
+      .click();
+    await nextTick();
+    await inspectorTab(container, "画面对象");
+    container.querySelector<HTMLButtonElement>(".wi-label-option")!.click();
+    await nextTick();
+    const video = container.querySelector("video")!;
+    Object.defineProperties(video, {
+      readyState: { configurable: true, value: 1 },
+      videoWidth: { configurable: true, value: 1920 },
+      videoHeight: { configurable: true, value: 1080 },
+    });
+    vi.spyOn(
+      container.querySelector<HTMLElement>(".ep-visual")!,
+      "getBoundingClientRect",
+    ).mockReturnValue(new DOMRect(0, 0, 800, 450));
+    video.dispatchEvent(new Event("loadedmetadata"));
+    await nextTick();
+    const canvas = container.querySelector('[aria-label="画面标注区域"]')!;
+    for (const [type, x, y] of [
+      ["pointerdown", 100, 100],
+      ["pointermove", 300, 300],
+      ["pointerup", 300, 300],
+    ] as const)
+      canvas.dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    await nextTick();
+    const record = container.querySelector<HTMLElement>(
+      '.wi-object[data-record-frame="0"]',
+    )!;
+    expect(record).not.toBeNull();
+    const sourceId = record.dataset.targetId!;
+    const name = record.querySelector<HTMLInputElement>(
+      '[aria-label="对象名称"]',
+    )!;
+    name.value = "本次新框";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    video.currentTime = 0.5;
+    video.dispatchEvent(new Event("timeupdate"));
+    await nextTick();
+    expect(record.textContent).toContain("第 0 帧");
+    const dropdown = record.querySelector<HTMLElement>(
+      '.ant-select[aria-label="关联对象"] .ant-select-selector',
+    )!;
+    dropdown.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const existing = [
+      ...document.body.querySelectorAll<HTMLElement>(
+        ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option",
+      ),
+    ].find((item) => item.title.includes("T01"))!;
+    expect(existing).toBeDefined();
+    existing.click();
+    await nextTick();
+    const merged = container.querySelector<HTMLElement>(
+      '.wi-object[data-record-frame="0"]',
+    )!;
+    expect(merged.dataset.targetId).not.toBe(sourceId);
+    expect(
+      merged.querySelector<HTMLInputElement>('[aria-label="对象名称"]')?.value,
+    ).toBe("待补货包装商品");
+    click(container, "撤销");
+    await nextTick();
+    expect(
+      container.querySelector<HTMLElement>('.wi-object[data-record-frame="0"]')
+        ?.dataset.targetId,
+    ).toBe(sourceId);
+    click(container, "重做");
+    await nextTick();
+    click(container, "暂存");
+    await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
+    const context = {
+      projectId: String(router.currentRoute.value.query.projectId),
+      taskId: "project-task-3",
+      itemId: "project-sample-1",
+    };
+    const saved = await loadEmbodiedEpisode(context);
+    const target = saved.episode.targets.find(
+      (item) => item.trackId === "T01",
+    )!;
+    expect(
+      target.keyframes.find((frame) => frame.frame === 0)?.box,
+    ).toMatchObject({ x: 12.5, width: 25 });
+    expect(target.keyframes.some((frame) => frame.frame === 57)).toBe(true);
+    expect(saved.episode.targets.some((item) => item.id === sourceId)).toBe(
+      false,
+    );
+    expect(saved.episode.actions[0]?.targetIds).toContain(target.id);
+    expect(saved.episode.actions[1]?.targetIds).toContain(target.id);
+  });
+
+  it("只移除恢复暂存，保留暂存和历史操作", async () => {
+    const { container } = await mountPage(true);
+    expect(container.querySelector('button[aria-label="恢复暂存"]')).toBeNull();
+    for (const label of ["暂存", "撤销", "重做"])
+      expect(
+        container.querySelector(`button[aria-label="${label}"]`),
+      ).not.toBeNull();
+  });
+
+  it("空白样本对象页签直接展示模版标签，创建片段后才能绘框", async () => {
+    const { container } = await mountPage(true, false, "project-sample-2");
+    await inspectorTab(container, "画面对象");
+    const labels = [
+      ...container.querySelectorAll<HTMLButtonElement>(".wi-label-option"),
+    ];
+    expect(labels).toHaveLength(3);
+    expect(labels.every((button) => button.disabled)).toBe(true);
+    click(container, "新建下一片段");
+    await nextTick();
+    expect(
+      [
+        ...container.querySelectorAll<HTMLButtonElement>(".wi-label-option"),
+      ].every((button) => !button.disabled),
+    ).toBe(true);
+    expect(container.querySelectorAll(".wi-object")).toHaveLength(0);
+    expect(document.body.querySelector(".ew-object-modal")).toBeNull();
+  });
+
+  it("对象页签内组合片段记录，切片段跟随且不弹窗", async () => {
+    const { container, router } = await mountPage(true);
+    container
+      .querySelector<HTMLButtonElement>('.ws-action[aria-label^="A01 "]')!
+      .click();
+    await nextTick();
+    await inspectorTab(container, "画面对象");
+    const inspector = container.querySelector<HTMLElement>(
+      ".workbench-inspector",
+    )!;
+    expect(inspector.querySelectorAll(".wi-label-option")).toHaveLength(3);
+    expect(inspector.textContent).toContain("标注结果");
+    expect(inspector.textContent).toContain("关联对象");
+    expect(inspector.querySelectorAll(".wi-object")).toHaveLength(1);
+    const unlink = inspector.querySelector<HTMLButtonElement>(
+      'button[aria-label="删除标注记录"]',
+    )!;
+    unlink.click();
+    await nextTick();
+    expect(inspector.querySelectorAll(".wi-object")).toHaveLength(0);
+    container
+      .querySelector<HTMLButtonElement>('.ws-action[aria-label^="A02 "]')!
+      .click();
+    await nextTick();
+    expect(
+      inspector.querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent,
+    ).toBe("画面对象");
+    expect(inspector.querySelectorAll(".wi-object")).toHaveLength(2);
+    container
+      .querySelector<HTMLButtonElement>('.ws-action[aria-label^="A01 "]')!
+      .click();
+    await nextTick();
+    expect(inspector.querySelectorAll(".wi-object")).toHaveLength(0);
+    expect(document.body.querySelector(".ew-object-modal")).toBeNull();
+    inspector.querySelector<HTMLButtonElement>(".wi-label-option")!.click();
+    await nextTick();
+    expect(container.textContent).toContain("在画面中拖拽");
+    await inspectorTab(container, "操作片段");
+    expect(container.textContent).not.toContain("在画面中拖拽");
+    click(container, "暂存");
+    await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
+    const context = {
+      projectId: String(router.currentRoute.value.query.projectId),
+      taskId: "project-task-3",
+      itemId: "project-sample-1",
+    };
+    const saved = await loadEmbodiedEpisode(context);
+    expect(saved.episode.actions[0]?.targetIds).toEqual([]);
+    expect(saved.episode.actions[1]?.targetIds).toHaveLength(1);
+  });
+
   it("整段语义在左侧原位填写，右侧片段保持且暂存重读恢复", async () => {
     const { container, router } = await mountPage(true);
     const heading = container.querySelector(
@@ -299,137 +558,137 @@ describe("具身智能完整工作台", () => {
     expect(container.textContent).toContain("A02 缺少动作标签");
   });
 
-  it("空白样本从首段创建到选动作、填属性、绘框、确认、暂存和提交完整走通", async () => {
-    const { container, router } = await mountPage(
-      true,
-      false,
-      "project-sample-2",
-    );
-    expect(container.querySelectorAll(".ws-segment")).toHaveLength(0);
-    click(container, "新建下一片段");
-    await nextTick();
-    const select = async (selector: string, title: string) => {
-      container
-        .querySelector<HTMLElement>(`${selector} .ant-select-selector`)!
-        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-      await nextTick();
-      const option = [
-        ...document.body.querySelectorAll<HTMLElement>(
-          `.ant-select-item-option[title="${title}"]`,
-        ),
-      ].find((node) => !node.closest(".ant-select-dropdown-hidden"))!;
-      expect(option).toBeDefined();
-      option.click();
-      await nextTick();
-    };
-    await select('[data-field="labelId"]', "抓取商品");
-    await select('[data-attribute-id="action-grasp-actor"]', "双手");
-    await select('[data-attribute-id="action-grasp-result"]', "成功");
-    await select('[data-attribute-id="grasp-method"]', "握持");
-    const desc = container.querySelector<HTMLInputElement>(
-      '[data-attribute-id="action-grasp-description"] input',
-    )!;
-    desc.value = "从空白样本标注抓取商品";
-    desc.dispatchEvent(new Event("input", { bubbles: true }));
-    const end = container.querySelector<HTMLInputElement>(
-      'input[aria-label="结束时间 / 秒"]',
-    )!;
-    end.value = "8.986";
-    end.dispatchEvent(new Event("input", { bubbles: true }));
-    end.dispatchEvent(new Event("change", { bubbles: true }));
-    await nextTick();
-    [
-      ...container.querySelectorAll<HTMLButtonElement>(
-        ".workbench-inspector button",
-      ),
-    ]
-      .find((item) => item.textContent?.trim() === "添加对象")!
-      .click();
-    await nextTick();
-    [...document.body.querySelectorAll<HTMLButtonElement>(".ew-label-option")]
-      .find((item) => item.textContent?.includes("商品"))!
-      .click();
-    await nextTick();
-    const video = container.querySelector("video")!;
-    Object.defineProperties(video, {
-      readyState: { configurable: true, value: 1 },
-      videoWidth: { configurable: true, value: 1920 },
-      videoHeight: { configurable: true, value: 1080 },
-    });
-    vi.spyOn(
-      container.querySelector<HTMLElement>(".ep-visual")!,
-      "getBoundingClientRect",
-    ).mockReturnValue(new DOMRect(0, 0, 800, 450));
-    video.dispatchEvent(new Event("loadedmetadata"));
-    await nextTick();
-    const canvas = container.querySelector('[aria-label="画面标注区域"]')!;
-    for (const [type, x, y] of [
-      ["pointerdown", 100, 100],
-      ["pointermove", 300, 300],
-      ["pointerup", 300, 300],
-    ] as const)
-      canvas.dispatchEvent(
-        new MouseEvent(type, {
-          bubbles: true,
-          button: 0,
-          buttons: 1,
-          clientX: x,
-          clientY: y,
-        }),
+  it.each(["project-sample-1", "project-sample-2"])(
+    "%s空白开始可选动作、填属性、绘框、确认和暂存",
+    async (sampleId) => {
+      const { container, router } = await mountPage(
+        true,
+        false,
+        sampleId,
+        false,
       );
-    await nextTick();
-    [...container.querySelectorAll<HTMLButtonElement>(".wi-footer button")]
-      .find((item) => item.textContent?.includes("完成对象编辑"))!
-      .click();
-    await nextTick();
-    [...container.querySelectorAll<HTMLButtonElement>(".wi-footer button")]
-      .find((item) => item.textContent?.includes("确认片段并继续"))!
-      .click();
-    await nextTick();
-    expect(container.querySelector(".wi-heading")?.textContent).toContain(
-      "已确认",
-    );
-    // 失焦或重复输入相同值不能把已确认片段重新置为编辑中。
-    const unchanged = container.querySelector<HTMLInputElement>(
-      '[data-attribute-id="action-grasp-description"] input',
-    )!;
-    unchanged.dispatchEvent(new Event("input", { bubbles: true }));
-    await nextTick();
-    expect(container.querySelector(".wi-heading")?.textContent).toContain(
-      "已确认",
-    );
+      expect(container.querySelectorAll(".ws-segment")).toHaveLength(0);
+      click(container, "新建下一片段");
+      await nextTick();
+      const select = async (selector: string, title: string) => {
+        container
+          .querySelector<HTMLElement>(`${selector} .ant-select-selector`)!
+          .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        await nextTick();
+        const option = [
+          ...document.body.querySelectorAll<HTMLElement>(
+            `.ant-select-item-option[title="${title}"]`,
+          ),
+        ].find((node) => !node.closest(".ant-select-dropdown-hidden"))!;
+        expect(option).toBeDefined();
+        option.click();
+        await nextTick();
+      };
+      await select('[data-field="labelId"]', "抓取商品");
+      await select('[data-attribute-id="action-grasp-actor"]', "双手");
+      await select('[data-attribute-id="action-grasp-result"]', "成功");
+      await select('[data-attribute-id="grasp-method"]', "握持");
+      const desc = container.querySelector<HTMLInputElement>(
+        '[data-attribute-id="action-grasp-description"] input',
+      )!;
+      desc.value = "从空白样本标注抓取商品";
+      desc.dispatchEvent(new Event("input", { bubbles: true }));
+      const end = container.querySelector<HTMLInputElement>(
+        'input[aria-label="结束时间 / 秒"]',
+      )!;
+      end.value = "8.986";
+      end.dispatchEvent(new Event("input", { bubbles: true }));
+      end.dispatchEvent(new Event("change", { bubbles: true }));
+      await nextTick();
+      await inspectorTab(container, "画面对象");
+      [...document.body.querySelectorAll<HTMLButtonElement>(".wi-label-option")]
+        .find((item) => item.textContent?.includes("商品"))!
+        .click();
+      await nextTick();
+      const video = container.querySelector("video")!;
+      Object.defineProperties(video, {
+        readyState: { configurable: true, value: 1 },
+        videoWidth: { configurable: true, value: 1920 },
+        videoHeight: { configurable: true, value: 1080 },
+      });
+      vi.spyOn(
+        container.querySelector<HTMLElement>(".ep-visual")!,
+        "getBoundingClientRect",
+      ).mockReturnValue(new DOMRect(0, 0, 800, 450));
+      video.dispatchEvent(new Event("loadedmetadata"));
+      await nextTick();
+      const canvas = container.querySelector('[aria-label="画面标注区域"]')!;
+      for (const [type, x, y] of [
+        ["pointerdown", 100, 100],
+        ["pointermove", 300, 300],
+        ["pointerup", 300, 300],
+      ] as const)
+        canvas.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y,
+          }),
+        );
+      await nextTick();
+      await inspectorTab(container, "操作片段");
+      [...container.querySelectorAll<HTMLButtonElement>(".wi-footer button")]
+        .find((item) => item.textContent?.includes("确认片段并继续"))!
+        .click();
+      await nextTick();
+      expect(container.querySelector(".wi-heading")?.textContent).toContain(
+        "已确认",
+      );
+      // 失焦或重复输入相同值不能把已确认片段重新置为编辑中。
+      const unchanged = container.querySelector<HTMLInputElement>(
+        '[data-attribute-id="action-grasp-description"] input',
+      )!;
+      unchanged.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+      expect(container.querySelector(".wi-heading")?.textContent).toContain(
+        "已确认",
+      );
 
-    [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
-      .find((item) => item.textContent?.trim() === "整段语义")!
-      .click();
-    await nextTick();
-    await select('[data-attribute-id="task-outcome"]', "已完成");
-    click(container, "暂存");
-    await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
-    const key = `embodied-annotation:${router.currentRoute.value.query.projectId}:project-task-3:project-sample-2`;
-    const stored = (await readTestMockRecord(key)) as EpisodeSnapshot;
-    expect(stored.episode.actions).toHaveLength(1);
-    expect(stored.episode.targets).toHaveLength(1);
-    expect(stored.episode.actions[0]).toMatchObject({
-      labelId: "action-grasp",
-      startMs: 0,
-      endMs: 8986,
-      status: "已完成",
-    });
-    click(container, "提交");
-    await vi.waitFor(() =>
-      expect(document.body.textContent).toContain("检查已通过，预览本次标注"),
-    );
-    [...document.body.querySelectorAll<HTMLButtonElement>(".ant-modal button")]
-      .find((item) => item.textContent?.replace(/\s/g, "") === "确认并提交")!
-      .click();
-    await vi.waitFor(async () =>
-      expect(
-        ((await readTestMockRecord(key)) as EpisodeSnapshot).episode
-          .qualityState,
-      ).toBe("质检中"),
-    );
-  });
+      [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find((item) => item.textContent?.trim() === "整段语义")!
+        .click();
+      await nextTick();
+      await select('[data-attribute-id="task-outcome"]', "已完成");
+      click(container, "暂存");
+      await vi.waitFor(() =>
+        expect(container.textContent).toContain("已保存于"),
+      );
+      const key = `embodied-annotation:${router.currentRoute.value.query.projectId}:project-task-3:${sampleId}`;
+      const stored = (await readTestMockRecord(key)) as EpisodeSnapshot;
+      expect(stored.episode.actions).toHaveLength(1);
+      expect(stored.episode.targets).toHaveLength(1);
+      expect(stored.episode.actions[0]).toMatchObject({
+        labelId: "action-grasp",
+        startMs: 0,
+        endMs: 8986,
+        status: "已完成",
+      });
+      click(container, "提交");
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain("检查已通过，预览本次标注"),
+      );
+      [
+        ...document.body.querySelectorAll<HTMLButtonElement>(
+          ".ant-modal button",
+        ),
+      ]
+        .find((item) => item.textContent?.replace(/\s/g, "") === "确认并提交")!
+        .click();
+      await vi.waitFor(async () =>
+        expect(
+          ((await readTestMockRecord(key)) as EpisodeSnapshot).episode
+            .qualityState,
+        ).toBe("质检中"),
+      );
+    },
+  );
 
   it("0008动作动态属性可编辑暂存，重新打开按ID读取最新模版", async () => {
     const { container, router } = await mountPage(true);
@@ -568,15 +827,9 @@ describe("具身智能完整工作台", () => {
       )!
       .click();
     await nextTick();
-    const add = [
-      ...container.querySelectorAll<HTMLButtonElement>(
-        ".workbench-inspector button",
-      ),
-    ].find((item) => item.textContent?.trim() === "添加对象")!;
-    add.click();
-    await nextTick();
+    await inspectorTab(container, "画面对象");
     const category = [
-      ...document.body.querySelectorAll<HTMLButtonElement>(".ew-label-option"),
+      ...document.body.querySelectorAll<HTMLButtonElement>(".wi-label-option"),
     ].find((item) => item.textContent?.includes("商品"))!;
     expect(category).toBeDefined();
     category.click();
@@ -622,11 +875,7 @@ describe("具身智能完整工作台", () => {
     expect(target.keyframes[0]?.box.width).toBe(25);
     expect(target.keyframes[0]?.box.y).toBeCloseTo(22.2222222);
     expect(target.keyframes[0]?.box.height).toBeCloseTo(44.4444444);
-    const back = [
-      ...container.querySelectorAll<HTMLButtonElement>(".wi-footer button"),
-    ].find((item) => item.textContent?.includes("完成对象编辑"))!;
-    back.click();
-    await nextTick();
+    await inspectorTab(container, "操作片段");
     const confirm = [
       ...container.querySelectorAll<HTMLButtonElement>(".wi-footer button"),
     ].find((item) => item.textContent?.includes("确认片段并继续"))!;
@@ -759,18 +1008,13 @@ it("新工作台不展示旧数据源与事件入口，整段属性独立切换�
 
 it("片段内对象入口读取任务模板，保存后保留对象模板标识", async () => {
   const { container, router } = await mountPage();
-  const add = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent?.includes("添加对象"),
-  )!;
-  add.click();
-  await nextTick();
-  expect(document.body.textContent).toContain("关联已有对象");
-  expect(document.body.textContent).toContain("具身智能标签模版");
-  const cancel = [
-    ...document.body.querySelectorAll<HTMLButtonElement>("button"),
-  ].find((button) => button.textContent?.replace(/\s/g, "") === "取消")!;
-  cancel.click();
-  await nextTick();
+  await inspectorTab(container, "画面对象");
+  expect(
+    container.querySelector(".workbench-inspector")?.textContent,
+  ).toContain("关联对象");
+  expect(container.querySelector(".wi-label-option")).not.toBeNull();
+  expect(document.body.querySelector(".ew-object-modal")).toBeNull();
+  await inspectorTab(container, "操作片段");
   click(container, "暂存");
   await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
   const key = `embodied-annotation:${String(router.currentRoute.value.query.projectId)}:project-task-3:project-sample-1`;
@@ -796,23 +1040,28 @@ it("左侧片段仅用于选择，右侧对象操作和时间轴新建仍可用�
   const inspector = container.querySelector<HTMLElement>(
     ".workbench-inspector",
   )!;
-  expect(inspector.textContent).toContain("画面对象 1");
+  first.click();
+  await nextTick();
+  await inspectorTab(container, "画面对象");
+  expect(inspector.querySelectorAll(".wi-object")).toHaveLength(1);
   [...inspector.querySelectorAll<HTMLButtonElement>("button")]
-    .find((button) => button.textContent?.trim() === "移除关联")!
+    .find((button) => button.getAttribute("aria-label") === "删除标注记录")!
     .click();
   await nextTick();
   expect(inspector.textContent).toContain("当前片段无画面对象");
+  await inspectorTab(container, "操作片段");
   expect(
     container.querySelector('textarea[aria-label="动作描述"]'),
   ).not.toBeNull();
+  await inspectorTab(container, "画面对象");
   second.click();
   await nextTick();
-  expect(inspector.textContent).toContain("画面对象 1");
+  expect(inspector.querySelectorAll(".wi-object")).toHaveLength(2);
   click(container, "撤销");
   await nextTick();
   first.click();
   await nextTick();
-  expect(inspector.textContent).toContain("画面对象 1");
+  expect(inspector.querySelectorAll(".wi-object")).toHaveLength(1);
   const count = sidebar.querySelectorAll(".ws-action").length;
   click(container, "新建下一片段");
   await nextTick();

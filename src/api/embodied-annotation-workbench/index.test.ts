@@ -16,6 +16,7 @@ import {
   submitEmbodiedEpisode,
 } from "./index";
 import { validateEpisode } from "./validation";
+import { embodiedEpisodeMock } from "./seed";
 let context = {
   projectId: "",
   taskId: "project-task-3",
@@ -66,6 +67,13 @@ beforeEach(async () => {
   };
 });
 describe("具身智能工作台 mock", () => {
+  beforeEach(async () => {
+    // 已标场景显式写入测试快照，不依赖用户工作台的空白初始数据。
+    await writeTestMockRecord(
+      `embodied-annotation:${context.projectId}:${context.taskId}:${context.itemId}`,
+      { episode: structuredClone(embodiedEpisodeMock), savedAt: null },
+    );
+  });
   it("任务素材列表为空时不补回默认样本，损坏参数明确报错", async () => {
     const key = `embodied-task-media:${context.projectId}:${context.taskId}`;
     await writeTestMockRecord(key, []);
@@ -167,13 +175,20 @@ describe("具身智能工作台 mock", () => {
     ).toBe("原视频答案");
     await expect(saveEmbodiedEpisode(context, original)).rejects.toThrow();
   });
-  it("只绑定明确的具身项目标注任务，审核与其他项目不接入", async () => {
+  it("具身审核任务复用对应标注任务，其他项目不接入", async () => {
     expect(
       (await getEmbodiedTask(context.projectId, "project-task-3"))?.taskName,
     ).toBe("机器人运动轨迹标注任务");
     expect(
-      await getEmbodiedTask(context.projectId, "project-task-2"),
-    ).toBeNull();
+      await getEmbodiedTask(context.projectId, "project-task-4"),
+    ).toMatchObject({ mode: "review", annotationTaskId: "project-task-3" });
+    const review = { ...context, taskId: "project-task-4" };
+    expect((await loadEmbodiedEpisode(review)).episode).toEqual(
+      (await loadEmbodiedEpisode(context)).episode,
+    );
+    await expect(
+      saveEmbodiedEpisode(review, await loadEmbodiedEpisode(review)),
+    ).rejects.toThrow();
     expect(
       await getEmbodiedTask("PJ202609230001", "project-task-3"),
     ).toBeNull();
@@ -278,5 +293,49 @@ describe("具身智能工作台 mock", () => {
     await expect(
       loadEmbodiedEpisode({ ...context, projectId: "missing" }),
     ).rejects.toThrow();
+  });
+});
+
+describe("空白工作台初始化与操作保存", () => {
+  it("所有样本首次无标注，首样本保留视频和模版配置", async () => {
+    const { loadEmbodiedTemplate } = await import("./template");
+    for (const itemId of ["project-sample-1", "project-sample-2"]) {
+      const snapshot = await loadEmbodiedEpisode({ ...context, itemId });
+      expect(snapshot.episode).toMatchObject({
+        actions: [],
+        targets: [],
+        taskDescription: "",
+        taskNote: "",
+        globalAttributes: {},
+        qualityState: "未提交",
+      });
+      expect(snapshot.savedAt).toBeNull();
+      expect(snapshot.episode.video?.url).toContain(
+        "ego-retail-item-grasping.mp4",
+      );
+      expect(snapshot.episode.durationMs).toBe(8986);
+    }
+    expect((await loadEmbodiedTemplate(context)).labels[0]?.id).toBe("product");
+  });
+
+  it("空白首样本新操作暂存后刷新读取完整答案，再次保存不重置", async () => {
+    const blank = await loadEmbodiedEpisode(context);
+    expect(blank.episode.actions).toHaveLength(0);
+    const action = structuredClone(embodiedEpisodeMock.actions[0]!);
+    action.targetIds = [];
+    action.events = [];
+    action.issues = [];
+    action.description = "本次人工新建片段";
+    blank.episode.actions = [action];
+    blank.episode.taskNote = "用户填写的操作数据";
+    const saved = await saveEmbodiedEpisode(context, blank);
+    expect(saved.savedAt).not.toBeNull();
+    expect((await loadEmbodiedEpisode(context)).episode).toEqual(saved.episode);
+    const next = await loadEmbodiedEpisode(context);
+    next.episode.actions[0]!.description = "继续编辑后的片段";
+    await saveEmbodiedEpisode(context, next);
+    expect(
+      (await loadEmbodiedEpisode(context)).episode.actions[0]?.description,
+    ).toBe("继续编辑后的片段");
   });
 });

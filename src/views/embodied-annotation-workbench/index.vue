@@ -3,11 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   CheckCircleFilled,
   SyncOutlined,
-  HistoryOutlined,
   LeftOutlined,
   RightOutlined,
-  BorderOutlined,
+  RollbackOutlined,
+  CheckCircleOutlined,
+  CommentOutlined,
 } from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
+import { formatWorkbenchElapsedTime } from "@/views/image-annotation-workbench/time";
 import WorkbenchSidebar from "./components/WorkbenchSidebar.vue";
 import EpisodePlayer from "./components/EpisodePlayer.vue";
 import ActionTimeline from "./components/ActionTimeline.vue";
@@ -19,6 +22,8 @@ const {
   t,
   prefix,
   draft,
+  context,
+  isReviewMode,
   snapshot,
   dirty,
   locked,
@@ -52,10 +57,7 @@ const {
   showGuide,
   showShortcuts,
   preview,
-  objectDialog,
   drawing,
-  labels,
-  availableObjects,
   handleLoad,
   handleTemplateLoad,
   handleSeek,
@@ -73,7 +75,6 @@ const {
   handleLocate,
   handleConfirm,
   handleSave,
-  handleRestore,
   handleCheck,
   handleSubmit,
   handleSample,
@@ -82,10 +83,10 @@ const {
   handleUnit,
   handleTargetSelect,
   handleObjectAdd,
+  handleInspectorView,
   handleNewObject,
   handleAssociate,
-  handleUnlink,
-  handleDrawTarget,
+  handleRemoveRecord,
   handleCancelDraw,
   handleDraw,
   handleTargetUpdate,
@@ -93,6 +94,60 @@ const {
   handleAttribute,
   handleInvalidDraft,
 } = useWorkbench();
+const elapsedSeconds = ref(0);
+const elapsedText = computed(() =>
+  formatWorkbenchElapsedTime(elapsedSeconds.value),
+);
+const modeText = computed(() =>
+  t(prefix + (isReviewMode.value ? "review.mode" : "review.annotationMode")),
+);
+const reviewDialog = ref<"comment" | "reject" | null>(null);
+const reviewReason = ref("");
+const reviewType = ref<"must-fix" | "suggestion">("must-fix");
+const reviewComment = ref<{
+  reason: string;
+  type: "must-fix" | "suggestion";
+}>();
+const reviewTitle = computed(() =>
+  reviewDialog.value === "reject"
+    ? t(prefix + "review.rejectTitle")
+    : t("imageAnnotationWorkbench.sampleComment"),
+);
+let elapsedTimer: number | undefined;
+
+/** 本轮仅演示审核弹窗，样本切换后清理界面意见，不改原始标注。 */
+function handleReviewOpen(kind: "comment" | "reject"): void {
+  reviewDialog.value = kind;
+  reviewReason.value =
+    kind === "comment" ? (reviewComment.value?.reason ?? "") : "";
+  reviewType.value =
+    kind === "comment" ? (reviewComment.value?.type ?? "must-fix") : "must-fix";
+}
+/** 保持2D的弹窗确认反馈；批注在当前样本展示，结论不提交业务接口。 */
+function handleReviewConfirm(): void {
+  if (reviewDialog.value === "comment") {
+    if (!reviewReason.value.trim()) {
+      message.warning(t(prefix + "review.commentRequired"));
+      return;
+    }
+    reviewComment.value = {
+      reason: reviewReason.value.trim(),
+      type: reviewType.value,
+    };
+  } else message.warning(t(prefix + "review.rejected"));
+  reviewDialog.value = null;
+}
+/** 通过沿用2D直接反馈的交互，本轮不扩展审核保存流程。 */
+function handleReviewPass(): void {
+  message.success(t(prefix + "review.passed"));
+}
+watch(
+  () => context.value.itemId,
+  () => {
+    reviewDialog.value = null;
+    reviewComment.value = undefined;
+  },
+);
 // 与VLA顶部同功能按钮使用相同线框路径；业务处理保持原有入口。
 const toolbarPaths = {
   undo: "M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12",
@@ -135,6 +190,11 @@ function handleLayoutResize(): void {
     centerWidth.value = fittedWidth;
 }
 onMounted(() => {
+  const startedAt = Date.now();
+  // 取真实经过时间，后台标签页的定时器降频不会丢失计时。
+  elapsedTimer = window.setInterval(() => {
+    elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000);
+  }, 1000);
   window.addEventListener("resize", handleLayoutResize);
   // 旧浏览器使用窗口尺寸事件，测试环境同样不依赖不存在的观察器。
   if (typeof ResizeObserver === "undefined") return;
@@ -154,21 +214,28 @@ watch(
   { flush: "post" },
 );
 onBeforeUnmount(() => {
+  window.clearInterval(elapsedTimer);
   layoutObserver?.disconnect();
   window.removeEventListener("resize", handleLayoutResize);
 });
-/** 模态关闭仅改变显示状态，不提交或删除任何标注。 */
-function handleObjectClose(): void {
-  objectDialog.value = false;
-}
 </script>
 
 <template>
   <main class="embodied-annotation-workbench font-base flex-column">
     <template v-if="episode && !loadError">
       <header class="ew-toolbar items-center gap-8 pd-x-16">
-        <div class="ew-episode flex-1">
+        <div class="ew-episode flex-1 items-center gap-12">
           <strong>{{ episode.id }}</strong>
+          <span
+            class="ew-mode items-center gap-6 font-sm"
+            :class="{ 'ew-mode--review': isReviewMode }"
+            ><i />{{ modeText }}</span
+          >
+          <time
+            class="ew-elapsed font-base"
+            :aria-label="t(prefix + 'review.elapsed')"
+            >{{ elapsedText }}</time
+          >
         </div>
         <span
           :class="[
@@ -195,14 +262,7 @@ function handleObjectClose(): void {
             @click="handleSample(1)"
             ><template #icon><RightOutlined /></template></a-button
         ></a-tooltip>
-        <a-tooltip :title="t(prefix + 'restoreSaved')">
-          <a-button
-            :disabled="locked || !snapshot?.savedAt"
-            :aria-label="t(prefix + 'restoreSaved')"
-            @click="handleRestore"
-            ><template #icon><HistoryOutlined /></template></a-button
-        ></a-tooltip>
-        <a-tooltip :title="t('embodiedWorkbench.undo')"
+        <a-tooltip v-if="!isReviewMode" :title="t('embodiedWorkbench.undo')"
           ><a-button
             :disabled="!canUndo"
             :aria-label="t('embodiedWorkbench.undo')"
@@ -215,7 +275,7 @@ function handleObjectClose(): void {
               >
                 <path :d="toolbarPaths.undo" /></svg></template></a-button
         ></a-tooltip>
-        <a-tooltip :title="t('embodiedWorkbench.redo')"
+        <a-tooltip v-if="!isReviewMode" :title="t('embodiedWorkbench.redo')"
           ><a-button
             :disabled="!canRedo"
             :aria-label="t('embodiedWorkbench.redo')"
@@ -228,7 +288,7 @@ function handleObjectClose(): void {
               >
                 <path :d="toolbarPaths.redo" /></svg></template></a-button
         ></a-tooltip>
-        <a-tooltip :title="t('embodiedWorkbench.draft')"
+        <a-tooltip v-if="!isReviewMode" :title="t('embodiedWorkbench.draft')"
           ><a-button
             :disabled="locked || saveState === 'saving'"
             :loading="saveState === 'saving'"
@@ -243,6 +303,7 @@ function handleObjectClose(): void {
                 <path :d="toolbarPaths.save" /></svg></template></a-button
         ></a-tooltip>
         <a-tooltip
+          v-if="!isReviewMode"
           :title="
             t(
               locked
@@ -269,6 +330,22 @@ function handleObjectClose(): void {
               >
                 <path :d="toolbarPaths.submit" /></svg></template></a-button
         ></a-tooltip>
+        <template v-else>
+          <a-tooltip :title="t(prefix + 'review.reject')"
+            ><a-button
+              class="ew-review-button"
+              :aria-label="t(prefix + 'review.reject')"
+              @click="handleReviewOpen('reject')"
+              ><template #icon><RollbackOutlined /></template></a-button
+          ></a-tooltip>
+          <a-tooltip :title="t(prefix + 'review.pass')"
+            ><a-button
+              class="ew-review-button"
+              :aria-label="t(prefix + 'review.pass')"
+              @click="handleReviewPass"
+              ><template #icon><CheckCircleOutlined /></template></a-button
+          ></a-tooltip>
+        </template>
         <div class="ew-settings items-center gap-8 pd-l-12 m-l-4">
           <a-tooltip :title="t(prefix + 'shortcuts')">
             <a-button
@@ -375,6 +452,7 @@ function handleObjectClose(): void {
           :unit="unit"
           :current-ms="currentMs"
           :locked="locked"
+          :review-mode="isReviewMode"
           :issues="visibleIssues"
           :show-validation="showValidation"
           @action="handleUpdate"
@@ -385,17 +463,51 @@ function handleObjectClose(): void {
           @action-category="handleActionCategory"
           @resolve-issue="handleResolveIssue"
           @category="handleCategory"
-          @add-object="handleObjectAdd"
+          @new-object="handleNewObject"
+          @associate="handleAssociate"
+          @inspector-view="handleInspectorView"
           @select-target="handleTargetSelect"
-          @unlink-target="handleUnlink"
-          @draw-target="handleDrawTarget"
+          @remove-record="handleRemoveRecord"
           @back="handleBack"
           @confirm="handleConfirm"
           @remove="handleDelete"
           @boundary="handleBoundary"
           @seek="handleSeek"
           @focusout="draft.endGroup"
-        />
+          ><template #review>
+            <div class="items-center gap-8 m-b-16">
+              <strong>{{ t(prefix + "review.tab") }}</strong
+              ><a-tooltip :title="t('imageAnnotationWorkbench.sampleComment')"
+                ><a-button
+                  class="ew-review-button"
+                  :aria-label="t('imageAnnotationWorkbench.sampleComment')"
+                  @click="handleReviewOpen('comment')"
+                  ><template #icon><CommentOutlined /></template></a-button
+              ></a-tooltip>
+            </div>
+            <article v-if="reviewComment" class="ew-review-comment pd-16">
+              <div class="flex-between gap-8 m-b-12">
+                <strong>{{ t("imageAnnotationWorkbench.sampleName") }}</strong
+                ><a-tag
+                  :color="
+                    reviewComment.type === 'must-fix' ? 'error' : 'warning'
+                  "
+                  >{{
+                    t(
+                      reviewComment.type === "must-fix"
+                        ? "imageAnnotationWorkbench.mustFix"
+                        : "imageAnnotationWorkbench.suggestion",
+                    )
+                  }}</a-tag
+                >
+              </div>
+              <p class="m-0">{{ reviewComment.reason }}</p>
+            </article>
+            <a-empty
+              v-else
+              :description="t(prefix + 'review.empty')"
+            /> </template
+        ></WorkbenchInspector>
         <ActionTimeline
           class="ew-timeline"
           :actions="episode.actions"
@@ -433,68 +545,55 @@ function handleObjectClose(): void {
     <a-spin v-else class="ew-loading" size="large" />
 
     <a-modal
-      v-model:open="objectDialog"
-      :title="t(prefix + 'objectDialog', { code: currentAction?.code })"
-      :width="680"
-      :footer="null"
-      class="ew-object-modal"
+      :open="reviewDialog !== null"
+      :title="reviewTitle"
+      :ok-text="
+        reviewDialog === 'reject'
+          ? t('common.confirm')
+          : t('imageAnnotationWorkbench.saveComment')
+      "
+      :cancel-text="t('common.cancel')"
       centered
+      @ok="handleReviewConfirm"
+      @cancel="reviewDialog = null"
     >
-      <div class="ew-modal-content">
-        <div class="flex-between gap-12">
-          <h3 class="font-md">{{ t(prefix + "newObject") }}</h3>
-          <span class="font-xs ew-muted">{{
-            t(prefix + "templateName", { name: template?.name })
-          }}</span>
-        </div>
-        <p class="ew-muted m-t-8">{{ t(prefix + "drawHint") }}</p>
-        <div class="ew-label-options m-y-16">
-          <button
-            v-for="label in labels"
-            :key="label.id"
-            class="ew-label-option pd-12"
-            :disabled="locked"
-            @click="handleNewObject(label.id)"
-          >
-            <strong class="items-center gap-8"
-              ><BorderOutlined :style="{ color: label.color }" />{{
-                label.displayName
-              }}</strong
-            ><small class="ew-muted font-xs">{{
-              t(prefix + "rectangleProperties", {
-                count: label.attributes.length,
-              })
-            }}</small>
-          </button>
-        </div>
-        <h3 class="font-md">{{ t(prefix + "existingObject") }}</h3>
-        <p class="ew-muted font-xs m-t-8 m-b-12">
-          {{ t(prefix + "existingHint") }}
-        </p>
-        <button
-          v-for="target in availableObjects"
-          :key="target.id"
-          class="ew-existing-object flex-between pd-12 m-b-8"
-          :disabled="locked || target.linked"
-          @click="handleAssociate(target.id)"
+      <a-form layout="vertical">
+        <a-form-item
+          :label="
+            reviewDialog === 'reject'
+              ? t(prefix + 'review.rejectTitle')
+              : t('imageAnnotationWorkbench.commentContent')
+          "
         >
-          <span
-            ><strong>{{ target.name }} · {{ target.trackId }}</strong
-            ><small class="font-xs ew-muted">{{ target.category }}</small></span
-          ><span v-if="target.linked" class="font-xs ew-muted">{{
-            t(prefix + "linked")
-          }}</span>
-        </button>
-        <p v-if="!availableObjects.length" class="ew-muted font-xs">
-          {{ t(prefix + "noExisting") }}
-        </p>
-      </div>
-      <div class="ew-modal-footer justify-end pd-16">
-        <a-button @click="handleObjectClose">{{
-          t("embodiedWorkbench.cancel")
-        }}</a-button>
-      </div>
+          <a-textarea
+            v-model:value="reviewReason"
+            :rows="1"
+            :placeholder="
+              reviewDialog === 'reject'
+                ? t(prefix + 'review.rejectPlaceholder')
+                : t('imageAnnotationWorkbench.commentPlaceholder')
+            "
+          />
+        </a-form-item>
+        <a-form-item
+          :label="
+            reviewDialog === 'reject'
+              ? t(prefix + 'review.opinionType')
+              : t('imageAnnotationWorkbench.commentType')
+          "
+        >
+          <a-radio-group v-model:value="reviewType">
+            <a-radio value="must-fix">{{
+              t("imageAnnotationWorkbench.mustFix")
+            }}</a-radio>
+            <a-radio value="suggestion">{{
+              t("imageAnnotationWorkbench.suggestion")
+            }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+      </a-form>
     </a-modal>
+
     <a-modal
       v-model:open="preview"
       :title="t(prefix + 'previewTitle')"
@@ -570,6 +669,38 @@ function handleObjectClose(): void {
 .ew-episode strong {
   display: block;
   font-weight: 500;
+}
+.ew-mode {
+  color: var(--dm-text-2);
+}
+.ew-mode i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dm-primary);
+}
+.ew-mode--review i {
+  background: #9254de;
+}
+.ew-elapsed {
+  min-width: 52px;
+  padding-left: 12px;
+  border-left: 1px solid var(--dm-border-2);
+  font-variant-numeric: tabular-nums;
+  color: var(--dm-text-2);
+}
+.ew-review-button.ant-btn-icon-only {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.ew-review-comment {
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .ew-toolbar :deep(.ant-btn-icon-only) {
   width: 32px;
@@ -669,59 +800,6 @@ function handleObjectClose(): void {
 }
 .ew-muted {
   color: var(--dm-text-3);
-}
-.ew-modal-content {
-  padding: 8px 0 16px;
-}
-.ew-label-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.ew-label-option {
-  border: 1px solid var(--dm-border);
-  border-radius: 6px;
-  background: var(--dm-bg-container);
-  color: var(--dm-text);
-  text-align: left;
-  cursor: pointer;
-}
-.ew-label-option:hover {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-}
-.ew-label-option strong {
-  font-weight: 500;
-}
-.ew-label-option small {
-  display: block;
-  margin-top: 8px;
-}
-.ew-existing-object {
-  display: flex;
-  width: 100%;
-  background: var(--dm-bg-container);
-  color: var(--dm-text);
-  border: 1px solid var(--dm-border);
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-}
-.ew-existing-object strong {
-  font-weight: 500;
-}
-.ew-existing-object small {
-  display: block;
-  margin-top: 5px;
-}
-.ew-existing-object:disabled {
-  opacity: 0.5;
-  cursor: default;
-  background: var(--dm-fill-4);
-}
-.ew-modal-footer {
-  border-top: 1px solid var(--dm-border-2);
-  margin: 0 -24px -20px;
 }
 .ew-preview-counts {
   display: grid;

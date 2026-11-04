@@ -94,6 +94,17 @@ function action(value: unknown): boolean {
       "已跳过",
     ]) &&
     list(value.targetIds, (id) => typeof id === "string") &&
+    (value.targetFrameExclusions === undefined ||
+      (record(value.targetFrameExclusions) &&
+        Object.values(value.targetFrameExclusions).every((frames) =>
+          list(
+            frames,
+            (frame) =>
+              typeof frame === "number" &&
+              Number.isInteger(frame) &&
+              frame >= 0,
+          ),
+        ))) &&
     list(value.events, event) &&
     list(value.issues, issue)
   );
@@ -105,6 +116,7 @@ function keyframe(value: unknown): boolean {
   return (
     numbers(value, ["frame", "timeMs"]) &&
     typeof value.visible === "boolean" &&
+    (value.associated === undefined || typeof value.associated === "boolean") &&
     numbers(box, ["x", "y", "width", "height"]) &&
     Number(box.x) >= 0 &&
     Number(box.y) >= 0 &&

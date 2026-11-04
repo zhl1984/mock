@@ -390,12 +390,10 @@ async function loadDetail() {
   route.meta.title = undefined;
   try {
     if (isProjectTaskDetail.value) {
-      embodiedTool.value = !isReviewTaskDetail.value
-        ? await getEmbodiedTask(
-            String(route.params.projectId ?? ""),
-            taskId.value,
-          )
-        : null;
+      embodiedTool.value = await getEmbodiedTask(
+        String(route.params.projectId ?? ""),
+        taskId.value,
+      );
       const mockDetail = await createProjectTaskMockDetail();
       detail.value = mockDetail;
       const mockQualityRecords =
@@ -525,6 +523,7 @@ function openWorkbench(sample?: AnnotationTaskSample) {
         ? "project-management"
         : "task-management",
     });
+    if (isReviewTaskDetail.value) query.set("mode", "review");
     window.open(
       `${import.meta.env.BASE_URL}uitool/embodied-annotation?${query}`,
       "_blank",
@@ -924,6 +923,14 @@ watch([taskId, () => route.params.projectId], () => {
               >{{ t("annotationTask.detail.qualityRecords") }}</a-button
             >
             <template v-if="isReviewTaskDetail">
+              <a-button
+                v-if="embodiedTool"
+                class="annotation-task-workbench-button"
+                @click="handleOpenWorkbench"
+                ><LinkOutlined />{{
+                  t("annotationTask.actions.workbench")
+                }}</a-button
+              >
               <a-button
                 class="annotation-task-review-reject-button"
                 @click="handleReviewDecision('reject')"

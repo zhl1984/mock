@@ -107,6 +107,8 @@ export type TargetKeyframe = {
   timeMs: number;
   box: BoundingBox;
   visible: boolean;
+  /** 用户明确复用已有身份时才为true；旧帧与新绘框默认无关联选择。 */
+  associated?: boolean;
 };
 
 export type TargetObject = {
@@ -170,6 +172,8 @@ export type ActionSegment = {
   description: string;
   observableFact: string;
   targetIds: string[];
+  /** 按片段排除单条共享绘框，旧快照缺失时沿用时间范围内全部关键帧。 */
+  targetFrameExclusions?: Record<string, number[]>;
   /** 历史事件继续保存以兼容旧结果，但不产生新的事件编辑要求。 */
   events: InteractionEvent[];
   status: ActionStatus;

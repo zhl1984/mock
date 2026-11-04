@@ -3,15 +3,15 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   AimOutlined,
+  BorderOutlined,
   DeleteOutlined,
-  LeftOutlined,
-  PlusOutlined,
 } from "@ant-design/icons-vue";
 import type {
   ActionSegment,
   EmbodiedEpisode,
   QualityIssue,
   TargetObject,
+  TargetKeyframe,
 } from "@/api/embodied-annotation-workbench/types";
 import type {
   AttributeValue,
@@ -29,6 +29,8 @@ import {
 } from "@/views/embodied-annotation-workbench/time-utils";
 import TemplateAttributes from "./TemplateAttributes.vue";
 import EpisodeSemantics from "./EpisodeSemantics.vue";
+import ObjectAnnotationRecord from "./ObjectAnnotationRecord.vue";
+import { getObjectRecordFrames } from "@/api/embodied-annotation-workbench/object-records";
 
 const props = withDefaults(
   defineProps<{
@@ -40,6 +42,7 @@ const props = withDefaults(
     unit: "seconds" | "frames";
     currentMs: number;
     locked: boolean;
+    reviewMode?: boolean;
     issues: QualityIssue[];
     showValidation?: boolean;
   }>(),
@@ -48,21 +51,23 @@ const props = withDefaults(
 const emit = defineEmits<{
   action: [patch: Partial<ActionSegment>];
   episode: [patch: Partial<EmbodiedEpisode>];
-  target: [patch: Partial<TargetObject>];
+  target: [patch: Partial<TargetObject>, targetId?: string];
   attribute: [
     scope: "target" | "global" | "segment",
     labelId: string,
     attributeId: string,
     value: AttributeValue,
+    targetId?: string,
   ];
   invalidDraft: [id: string, invalid: boolean];
-  category: [labelId: string];
+  category: [labelId: string, targetId?: string];
   actionCategory: [labelId: string];
   resolveIssue: [id: string];
-  addObject: [];
+  newObject: [labelId: string];
+  associate: [sourceId: string, frame: number, destinationId: string];
+  removeRecord: [targetId: string, frame?: number];
+  inspectorView: [view: "segment" | "target"];
   selectTarget: [id: string];
-  unlinkTarget: [id: string];
-  drawTarget: [id: string];
   back: [];
   confirm: [];
   remove: [];
@@ -73,6 +78,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const prefix = "embodiedWorkbench.nextUi.inspector";
 const showBoundaryHelp = ref(false);
+const reviewOpen = ref(false);
 const isEmbodied = computed(() => props.template?.editorKind === "embodied");
 const actionLabel = computed(() =>
   props.template?.labels.find(
@@ -122,16 +128,13 @@ function handleResolveIssue(id: string): void {
   if (canResolveIssue(id)) emit("resolveIssue", id);
 }
 const frameMode = computed(() => props.unit === "frames");
-const empty = computed(() =>
-  props.view === "segment"
-    ? !props.action
-    : props.view === "target" && !props.target,
-);
+// 对象页签在空白样本也展示模版标签，未建立片段时仅禁用新增和关联。
+const empty = computed(() => props.view === "segment" && !props.action);
 const title = computed(() =>
   props.view === "sample"
     ? t(`${prefix}.sampleTitle`)
     : props.view === "target"
-      ? props.target?.name || t(`${prefix}.unnamedTarget`)
+      ? props.target?.name || t(`${prefix}.objects`)
       : props.action?.label || t(`${prefix}.unselectedAction`),
 );
 const scope = computed(() =>
@@ -140,7 +143,7 @@ const scope = computed(() =>
       props.view === "sample"
         ? props.episode.id
         : props.view === "target"
-          ? props.target?.trackId
+          ? props.target?.trackId || props.action?.code || ""
           : props.action?.code || props.action?.id,
   }),
 );
@@ -148,7 +151,7 @@ const confirmed = computed(
   () => props.action?.status === "已完成" || props.action?.status === "已保存",
 );
 const status = computed(() =>
-  props.locked
+  props.locked && !props.reviewMode
     ? t(`${prefix}.submitted`)
     : props.view !== "segment"
       ? t(`${prefix}.manual`)
@@ -161,49 +164,46 @@ const linkedTargets = computed(() =>
     return target ? [target] : [];
   }),
 );
-const targetLabel = computed(() =>
-  props.template?.labels.find((label) => label.id === props.target?.labelId),
-);
-const categoryOptions = computed(
+const objectLabels = computed(
   () =>
-    props.template?.labels
-      .filter(
-        (label) =>
-          label.tool === "rectangle" &&
-          (!isEmbodied.value || label.scope === "object"),
-      )
-      .map((label) => ({ value: label.id, label: label.displayName })) ?? [],
+    props.template?.labels.filter(
+      (label) =>
+        label.tool === "rectangle" &&
+        (!isEmbodied.value || label.scope === "object"),
+    ) ?? [],
 );
-const references = computed(
-  () =>
-    props.episode.actions
-      .filter(
-        (action) => props.target && action.targetIds.includes(props.target.id),
-      )
-      .map((action) => action.code || action.id)
-      .join(t(`${prefix}.separator`)) || t(`${prefix}.noReferences`),
+// 一次绘框一条记录，旧引用没有段内关键帧时保留可修复的空记录。
+const objectRecords = computed(() =>
+  linkedTargets.value.flatMap<{
+    key: string;
+    target: TargetObject;
+    keyframe?: TargetKeyframe;
+  }>((target) => {
+    const frames = props.action
+      ? getObjectRecordFrames(props.action, target)
+      : [];
+    return frames.length
+      ? frames.map((keyframe) => ({
+          key: `${target.id}:${keyframe.frame}`,
+          target,
+          keyframe,
+        }))
+      : [{ key: `${target.id}:empty`, target, keyframe: undefined }];
+  }),
 );
-// Frames are explicitly recorded and scoped to the selected action, never interpolated.
-const keyframes = computed(
-  () =>
-    props.target?.keyframes
-      .filter(
-        (frame) =>
-          props.action &&
-          frame.timeMs >= props.action.startMs &&
-          frame.timeMs <= props.action.endMs,
-      )
-      .slice()
-      .sort((a, b) => a.timeMs - b.timeMs)
-      .map((frame) => ({ ...frame, caption: timeCaption(frame.timeMs) })) ?? [],
+const inspectorTab = computed(() =>
+  reviewOpen.value ? "review" : props.view === "target" ? "target" : "segment",
 );
-const currentFrameExists = computed(() =>
-  props.target?.keyframes.some(
-    (frame) =>
-      frameIndex(frame.timeMs, props.episode.durationMs, props.episode.fps) ===
-      frameIndex(props.currentMs, props.episode.durationMs, props.episode.fps),
-  ),
-);
+/** 页签导航不修改标注；父层负责停止绘框和更新选中对象。 */
+function handleInspectorView(value: string | number): void {
+  reviewOpen.value = value === "review";
+  if (value === "segment" || value === "target") emit("inspectorView", value);
+}
+/** 标签直接进入当前片段绘框，绘制完成前不创建空对象。 */
+function handleNewObject(id: string): void {
+  if (canDraw.value && objectLabels.value.some((label) => label.id === id))
+    emit("newObject", id);
+}
 const canDraw = computed(() => !!props.action && !props.locked);
 const scopedIssues = computed(() =>
   props.issues.filter((issue) => {
@@ -258,17 +258,6 @@ function options(values: readonly string[]) {
     value,
     label: t(`${prefix}.options.${value}`),
   }));
-}
-/**
- * Format a recorded timestamp with the same zero-based frame convention as the timeline.
- * Display uses the selected unit without replacing recorded keyframe timestamps.
- */
-function timeCaption(ms: number): string {
-  return frameMode.value
-    ? t(`${prefix}.frame`, {
-        frame: frameIndex(ms, props.episode.durationMs, props.episode.fps),
-      })
-    : t(`${prefix}.seconds`, { seconds: (ms / 1000).toFixed(3) });
 }
 /**
  * Bind built-in issue messages to their field without duplicating schema validation.
@@ -333,57 +322,6 @@ function handleSelect(
 function handleActionText(field: "description", value: string): void {
   if (!props.locked && props.action) emit("action", { [field]: value });
 }
-/**
- * Object names belong to the stable object, not a copy in the current segment.
- * All referencing segments see the parent update; this editor creates no private copy.
- */
-function handleName(value: string): void {
-  if (!props.locked && props.target) emit("target", { name: value });
-}
-/**
- * Request category confirmation; the parent alone clears old attributes after approval.
- * Until confirmation, the current category and its attribute values remain unchanged.
- * The category event deliberately carries no replacement attributes or target patch.
- */
-function handleCategory(value: unknown): void {
-  if (
-    !props.locked &&
-    props.target &&
-    typeof value === "string" &&
-    value !== props.target.labelId &&
-    categoryOptions.value.some((option) => option.value === value)
-  )
-    emit("category", value);
-}
-/**
- * Forward typed object values with the active template label ID.
- * The parent receives the label scope and applies a single field to the selected target.
- */
-function handleTargetAttribute(
-  attributeId: string,
-  value: AttributeValue,
-): void {
-  if (!props.locked && targetLabel.value)
-    emit("attribute", "target", targetLabel.value.id, attributeId, value);
-}
-/** Scope raw JSON drafts so duplicate attribute IDs remain independently blockable. */
-function handleInvalidDraft(
-  scope: "target" | "global",
-  labelId: string,
-  attributeId: string,
-  invalid: boolean,
-): void {
-  const owner =
-    scope === "target"
-      ? `target:${props.target?.id}:${labelId}`
-      : `global:${labelId}`;
-  emit("invalidDraft", `${owner}:${attributeId}`, invalid);
-}
-/** Forward object JSON validity with the selected template label in its key. */
-function handleTargetInvalidDraft(attributeId: string, invalid: boolean): void {
-  if (targetLabel.value)
-    handleInvalidDraft("target", targetLabel.value.id, attributeId, invalid);
-}
 /** 共享整段表单沿用属性事件契约，父层负责修改样本。 */
 function handleGlobalAttribute(
   scope: "global",
@@ -401,33 +339,39 @@ function handleGlobalInvalidDraft(id: string, invalid: boolean): void {
 function handleGlobalEpisode(patch: Partial<EmbodiedEpisode>): void {
   if (!props.locked) emit("episode", patch);
 }
-/**
- * Creation is owned by the parent picker and drawing workflow.
- * This panel neither creates identities nor chooses a label before the parent picker.
- */
-function handleAddObject(): void {
-  if (!props.locked && props.action) emit("addObject");
+/** 每条记录显式绑定对象ID，控件修改不依赖外层选中项。 */
+function handleRecordTarget(patch: Partial<TargetObject>, id: string): void {
+  if (!props.locked) emit("target", patch, id);
 }
-/**
- * Selection remains available when submitted annotations are read-only.
- * Navigation is independent of the mutation lock and does not create undo history.
- */
-function handleSelectTarget(id: string): void {
+/** 对象标签仍由父层确认更改，共享身份不复制属性。 */
+function handleRecordCategory(labelId: string, id: string): void {
+  if (!props.locked) emit("category", labelId, id);
+}
+/** 转发对象属性的完整作用域，避免编辑第二条时修改第一条。 */
+function handleRecordAttribute(
+  scope: "target",
+  labelId: string,
+  attributeId: string,
+  value: AttributeValue,
+  id: string,
+): void {
+  if (!props.locked) emit("attribute", scope, labelId, attributeId, value, id);
+}
+/** 单条绘框关联由父层处理，不能在展示层合并全局对象。 */
+function handleRecordAssociate(
+  sourceId: string,
+  frame: number,
+  destinationId: string,
+): void {
+  if (!props.locked) emit("associate", sourceId, frame, destinationId);
+}
+/** 删除单条记录，旧版无绘框引用使用相同移除入口修复。 */
+function handleRecordRemove(id: string, frame?: number): void {
+  if (!props.locked) emit("removeRecord", id, frame);
+}
+/** 记录选中只导航，不向标注快照写入UI状态。 */
+function handleRecordSelect(id: string): void {
   emit("selectTarget", id);
-}
-/**
- * Unlink removes only the current segment's reference, leaving the shared object intact.
- * Keyframes and references in other segments are preserved by the parent workflow.
- */
-function handleUnlink(id: string): void {
-  if (!props.locked && props.action) emit("unlinkTarget", id);
-}
-/**
- * Drawing outside the current action is disabled to avoid invisible scoped keyframes.
- * The parent owns canvas mode and current-frame replacement; this is only a request.
- */
-function handleDraw(id: string): void {
-  if (canDraw.value) emit("drawTarget", id);
 }
 /**
  * Recorded keyframes seek to their exact millisecond timestamp.
@@ -461,33 +405,52 @@ function handleRemove(): void {
 
 <template>
   <aside class="workbench-inspector flex-column font-base">
-    <header class="wi-header flex-between gap-12 pd-20">
-      <div class="wi-heading flex-1 items-center flex-wrap gap-8">
-        <h2 class="wi-title font-md m-0">{{ title }}</h2>
-        <span class="wi-muted font-base">{{ scope }}</span>
-        <a-tag
-          :color="locked || confirmed ? 'success' : 'warning'"
-          class="m-0 font-base"
-          >{{ status }}</a-tag
-        >
-      </div>
-      <a-tooltip
-        v-if="view === 'segment' && action"
-        :title="t(`${prefix}.removeAction`)"
+    <header class="wi-header flex-column gap-8 pd-x-20 pd-t-8">
+      <a-tabs
+        v-if="view !== 'sample'"
+        class="wi-tabs"
+        :active-key="inspectorTab"
+        @change="handleInspectorView"
       >
-        <a-button
-          class="wi-delete"
-          type="text"
-          danger
-          :disabled="locked"
-          :aria-label="t(`${prefix}.removeAction`)"
-          @click="handleRemove"
+        <a-tab-pane key="segment" :tab="t(`${prefix}.segmentTab`)" />
+        <a-tab-pane key="target" :tab="t(`${prefix}.objects`)" />
+        <a-tab-pane
+          v-if="reviewMode"
+          key="review"
+          :tab="t('embodiedWorkbench.nextUi.review.tab')"
+        />
+      </a-tabs>
+      <div v-if="!reviewOpen && view !== 'target'" class="flex-between gap-12">
+        <div class="wi-heading flex-1 items-center flex-wrap gap-8">
+          <h2 class="wi-title font-md m-0">{{ title }}</h2>
+          <span class="wi-muted font-base">{{ scope }}</span>
+          <a-tag
+            :color="locked || confirmed ? 'success' : 'warning'"
+            class="m-0 font-base"
+            >{{ status }}</a-tag
+          >
+        </div>
+        <a-tooltip
+          v-if="!reviewMode && view === 'segment' && action"
+          :title="t(`${prefix}.removeAction`)"
         >
-          <template #icon><DeleteOutlined /></template>
-        </a-button>
-      </a-tooltip>
+          <a-button
+            class="wi-delete"
+            type="text"
+            danger
+            :disabled="locked"
+            :aria-label="t(`${prefix}.removeAction`)"
+            @click="handleRemove"
+          >
+            <template #icon><DeleteOutlined /></template>
+          </a-button>
+        </a-tooltip>
+      </div>
     </header>
-    <div class="wi-body flex-1 pd-20">
+    <div v-if="reviewOpen" class="wi-body flex-1 pd-20">
+      <slot name="review" />
+    </div>
+    <div v-else class="wi-body flex-1 pd-x-20 pd-t-16 pd-b-20">
       <a-empty v-if="empty" :description="t(`${prefix}.empty`)" />
       <template v-else>
         <a-alert
@@ -514,7 +477,68 @@ function handleRemove(): void {
           @episode="handleGlobalEpisode"
           @invalid-draft="handleGlobalInvalidDraft"
         />
-        <a-form v-else layout="vertical" class="wi-form">
+        <template v-if="view === 'target'">
+          <section class="m-b-20">
+            <h3 class="font-base m-0 m-b-12">
+              {{ t(`${prefix}.objectLabels`) }}
+            </h3>
+            <div class="wi-label-options">
+              <a-button
+                v-for="label in objectLabels"
+                :key="label.id"
+                class="wi-label-option"
+                :disabled="!canDraw"
+                @click="handleNewObject(label.id)"
+              >
+                <template #icon
+                  ><BorderOutlined :style="{ color: label.color }"
+                /></template>
+                {{ label.displayName }}
+              </a-button>
+            </div>
+            <p v-if="!objectLabels.length" class="wi-muted m-b-0">
+              {{ t(`${prefix}.selectCategoryHint`) }}
+            </p>
+          </section>
+          <div class="m-b-16" data-field="targetIds">
+            <div class="flex-between gap-8 m-b-6">
+              <strong
+                >{{ t(`${prefix}.annotationResults`) }}
+                <span class="wi-muted font-base">{{
+                  t(`${prefix}.objectCount`, {
+                    count: objectRecords.length,
+                  })
+                }}</span></strong
+              >
+            </div>
+            <ObjectAnnotationRecord
+              v-for="record in objectRecords"
+              :key="record.key"
+              :target="record.target"
+              :keyframe="record.keyframe"
+              :targets="episode.targets"
+              :template="template"
+              :locked="locked"
+              :issues="issues"
+              :show-validation="showValidation"
+              @target="handleRecordTarget"
+              @category="handleRecordCategory"
+              @attribute="handleRecordAttribute"
+              @invalid-draft="handleGlobalInvalidDraft"
+              @associate="handleRecordAssociate"
+              @remove="handleRecordRemove"
+              @select="handleRecordSelect"
+              @seek="handleSeek"
+            />
+            <p
+              v-if="!objectRecords.length"
+              class="wi-empty wi-muted pd-12 m-0 m-b-6"
+            >
+              {{ t(`${prefix}.noObjects`) }}
+            </p>
+          </div>
+        </template>
+        <a-form v-if="view !== 'sample'" layout="vertical" class="wi-form">
           <template v-if="view === 'segment' && action">
             <section class="m-b-8">
               <div class="flex-between gap-8 m-b-16">
@@ -612,68 +636,6 @@ function handleRemove(): void {
                     @change="handleSelect(field.key, $event)"
                 /></a-form-item>
               </template>
-              <div class="m-b-16" data-field="targetIds">
-                <div class="flex-between gap-8 m-b-6">
-                  <strong
-                    >{{ t(`${prefix}.objects`) }}
-                    <span class="wi-muted font-base">{{
-                      t(`${prefix}.objectCount`, {
-                        count: linkedTargets.length,
-                      })
-                    }}</span></strong
-                  ><a-button
-                    type="link"
-                    size="small"
-                    :disabled="locked || !template"
-                    @click="handleAddObject"
-                    ><template #icon><PlusOutlined /></template
-                    >{{ t(`${prefix}.addObject`) }}</a-button
-                  >
-                </div>
-                <div
-                  v-for="object in linkedTargets"
-                  :key="object.id"
-                  class="wi-object m-b-8"
-                >
-                  <a-button
-                    type="text"
-                    class="wi-object-main w-full"
-                    :title="object.name"
-                    @click="handleSelectTarget(object.id)"
-                    ><span class="wi-object-identity flex-1"
-                      ><strong>{{ object.name }}</strong
-                      ><small class="wi-muted font-base"
-                        >{{ object.trackId }} ·
-                        {{ object.category || t(`${prefix}.noLabel`) }}</small
-                      ></span
-                    ><span class="wi-muted">{{
-                      t(`${prefix}.editObject`)
-                    }}</span></a-button
-                  >
-                  <div class="flex-between flex-wrap gap-4 pd-x-8 pd-b-4">
-                    <a-button
-                      type="link"
-                      size="small"
-                      :disabled="!canDraw"
-                      @click="handleDraw(object.id)"
-                      >{{ t(`${prefix}.drawFrame`) }}</a-button
-                    ><a-button
-                      type="link"
-                      size="small"
-                      danger
-                      :disabled="locked"
-                      @click="handleUnlink(object.id)"
-                      >{{ t(`${prefix}.unlink`) }}</a-button
-                    >
-                  </div>
-                </div>
-                <p
-                  v-if="!linkedTargets.length"
-                  class="wi-empty wi-muted pd-12 m-0 m-b-6"
-                >
-                  {{ t(`${prefix}.noObjects`) }}
-                </p>
-              </div>
               <template v-if="!isEmbodied">
                 <a-form-item
                   :label="t(`${prefix}.result`)"
@@ -706,110 +668,13 @@ function handleRemove(): void {
               </template>
             </section>
           </template>
-          <template v-else-if="view === 'target' && target">
-            <a-button type="link" class="pd-0 m-b-12" @click="handleBack"
-              ><template #icon><LeftOutlined /></template
-              >{{
-                t(`${prefix}.backToAction`, {
-                  id: action?.code || action?.id || "",
-                })
-              }}</a-button
-            >
-            <p class="wi-muted m-0 m-b-16">
-              {{
-                t(`${prefix}.targetCaption`, {
-                  id: action?.code || action?.id || "",
-                })
-              }}
-            </p>
-            <div class="wi-reference pd-12 m-b-16 font-base">
-              {{ t(`${prefix}.references`, { ids: references }) }}<br />{{
-                t(`${prefix}.sharedHint`)
-              }}
-            </div>
-            <a-form-item
-              :label="t(`${prefix}.targetName`)"
-              data-field="name"
-              required
-              :help="fieldError('name')"
-              ><a-input
-                :disabled="locked"
-                :value="target.name"
-                :aria-label="t(`${prefix}.targetName`)"
-                @update:value="handleName"
-            /></a-form-item>
-            <a-form-item
-              :label="t(`${prefix}.category`)"
-              data-field="labelId"
-              required
-              :help="fieldError('labelId') || fieldError('category')"
-              ><a-select
-                :disabled="locked || !template"
-                :value="target.labelId"
-                :options="categoryOptions"
-                :placeholder="t(`${prefix}.selectCategory`)"
-                :aria-label="t(`${prefix}.category`)"
-                @change="handleCategory"
-            /></a-form-item>
-            <section class="wi-section m-b-20 pd-b-20">
-              <div class="flex-between gap-8 m-b-16">
-                <h3 class="font-base m-0">
-                  {{ t(`${prefix}.targetAttributes`) }}
-                </h3>
-                <span class="wi-muted font-base">{{ template?.name }}</span>
-              </div>
-              <TemplateAttributes
-                v-if="targetLabel"
-                :key="`${target.id}:${targetLabel.id}`"
-                :label="targetLabel"
-                :values="target.attributes"
-                :locked="locked"
-                :issues="scopedIssues"
-                :show-validation="showValidation"
-                @update="handleTargetAttribute"
-                @invalid-draft="handleTargetInvalidDraft"
-              />
-              <p v-else class="wi-muted m-0">
-                {{ t(`${prefix}.selectCategoryHint`) }}
-              </p>
-            </section>
-            <p v-if="currentFrameExists" class="wi-muted font-base">
-              {{ t(`${prefix}.redrawHint`) }}
-            </p>
-            <section>
-              <div class="flex-between gap-8 m-b-16">
-                <h3 class="font-base m-0">{{ t(`${prefix}.keyframes`) }}</h3>
-                <span class="wi-muted font-base">{{
-                  t(`${prefix}.frameCount`, { count: keyframes.length })
-                }}</span>
-              </div>
-              <div class="flex flex-wrap gap-6" data-field="keyframes">
-                <a-button
-                  v-for="frame in keyframes"
-                  :key="frame.timeMs"
-                  size="small"
-                  @click="handleSeek(frame.timeMs)"
-                  >{{ frame.caption }}</a-button
-                ><span v-if="!keyframes.length" class="wi-muted font-base">{{
-                  t(`${prefix}.noFrames`)
-                }}</span>
-              </div>
-              <a-button
-                class="w-full m-t-12"
-                :disabled="!canDraw"
-                @click="handleDraw(target.id)"
-                ><template #icon><PlusOutlined /></template
-                >{{ t(`${prefix}.drawFrame`) }}</a-button
-              >
-              <p class="wi-muted font-base m-t-8">
-                {{ t(`${prefix}.drawHint`) }}
-              </p>
-            </section>
-          </template>
         </a-form>
       </template>
     </div>
-    <footer v-if="!empty" class="wi-footer pd-20 flex-column gap-8">
+    <footer
+      v-if="!reviewMode && !empty && view !== 'target'"
+      class="wi-footer pd-20 flex-column gap-8"
+    >
       <template v-if="view === 'segment'"
         ><a-button
           type="primary"
@@ -823,23 +688,6 @@ function handleRemove(): void {
           }}</a-button
         >
       </template>
-      <template v-else-if="view === 'target' && target"
-        ><a-button type="primary" block @click="handleBack">{{
-          t(`${prefix}.finishTarget`)
-        }}</a-button>
-        <div class="flex-between flex-wrap gap-4">
-          <a-button
-            type="link"
-            size="small"
-            danger
-            :disabled="locked || !action"
-            @click="handleUnlink(target.id)"
-            >{{ t(`${prefix}.removeTarget`) }}</a-button
-          ><small class="wi-muted font-base">{{
-            t(`${prefix}.unlinkHint`)
-          }}</small>
-        </div></template
-      >
       <a-button v-else type="primary" block @click="handleBack">{{
         t(`${prefix}.continue`)
       }}</a-button>
@@ -862,12 +710,7 @@ function handleRemove(): void {
   color: var(--dm-text);
   background: var(--dm-bg-container);
 }
-.wi-header,
-.wi-section {
-  border-bottom: 1px solid var(--dm-border);
-}
 .wi-title,
-.wi-reference,
 .wi-muted {
   overflow-wrap: anywhere;
 }
@@ -883,6 +726,23 @@ function handleRemove(): void {
 .wi-body {
   overflow-y: auto;
 }
+/* 页签只控制右侧编辑区，内容由既有标注视图呈现。 */
+.wi-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+.wi-tabs :deep(.ant-tabs-content-holder) {
+  display: none;
+}
+.wi-label-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wi-label-option.ant-btn {
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+}
 .wi-time-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -891,25 +751,6 @@ function handleRemove(): void {
 .wi-empty {
   border: 1px solid var(--dm-border);
   border-radius: 8px;
-}
-.wi-object-main {
-  height: auto;
-  min-height: 56px;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.wi-object-identity {
-  display: flex;
-  flex-direction: column;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.wi-reference {
-  border-radius: 8px;
-  background: var(--dm-primary-bg);
-  color: var(--dm-text-3);
 }
 .wi-delete {
   width: 32px;

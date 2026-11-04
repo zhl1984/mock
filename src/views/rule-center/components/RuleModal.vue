@@ -378,7 +378,6 @@ watch(
             class="m-t-8"
             :model-value="editorProperties"
             :readonly="readonly || propertiesLoading"
-            extra-constraints
             @update:model-value="handleEditorProperties"
             @remove="handleEditorRemove"
           />
@@ -427,6 +426,33 @@ watch(
 }
 .rcm-form > :deep(.ant-form-item) {
   width: min(400px, 100%);
+}
+/* 共享属性区沿用模版的32px基线，隔离二级表单壳的38px覆盖。 */
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-input),
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-input-number),
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-picker),
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-select-selector) {
+  height: 32px;
+  min-height: 32px;
+}
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-input-number-input) {
+  height: 30px;
+}
+.rcm-form.app-form-page-form
+  :deep(
+    .attribute-editor
+      .ant-select-single
+      .ant-select-selector
+      .ant-select-selection-item
+  ),
+.rcm-form.app-form-page-form
+  :deep(
+    .attribute-editor
+      .ant-select-single
+      .ant-select-selector
+      .ant-select-selection-placeholder
+  ) {
+  line-height: 30px;
 }
 .rcm-properties-error {
   color: var(--dm-error);

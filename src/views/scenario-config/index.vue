@@ -42,10 +42,6 @@ const statistics = computed(
         key: "generationTaskCount",
         title: t("scenarioConfig.table.generationTasks"),
       },
-      {
-        key: "generationModelCount",
-        title: t("scenarioConfig.table.generationModels"),
-      },
     ] as const,
 );
 const columns = computed<DmTableColumn<ScenarioDesign>[]>(() => [
