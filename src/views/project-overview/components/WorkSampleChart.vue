@@ -44,8 +44,8 @@ const chartOption = computed<EChartsOption>(() => ({
   legend: {
     right: 0,
     top: 0,
-    // 图例默认有 5px 上内边距，会叠在容器间距上。清掉后，汇总数到图例才是 32px。
-    padding: 0,
+    // 只清掉上内边距。写成单元素数组，右侧 8px 补偿仍沿用公共图例配置。
+    padding: [0],
     icon: "roundRect",
     itemWidth: 10,
     itemHeight: 10,
