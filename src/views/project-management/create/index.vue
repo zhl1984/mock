@@ -501,7 +501,7 @@ onMounted(() => {
             :mode="isEdit ? 'edit' : 'create'"
           />
         </section>
-        <!-- 模块 2：数据来源（v0.8）；编辑模式整体禁用回显。 -->
+        <!-- 模块 2：数据来源（v0.8）；候选按所选项目类型的输入格式过滤，编辑模式整体禁用回显。 -->
         <section class="pcp-section">
           <h2 class="pcp-title font-md m-b-24">
             <span class="pcp-index">2.</span
@@ -510,6 +510,7 @@ onMounted(() => {
           <DataSourceSection
             v-model:dataset-id="form.datasetId"
             v-model:batch-size="form.batchSize"
+            :annotation-type-id="form.annotationTypeId"
             :disabled="isEdit"
           />
         </section>

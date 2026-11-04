@@ -273,11 +273,13 @@ function handleEditPlan(plan: QualityPlanListItem) {
 /** 删除方案前二次确认，并在删除当前页最后一条时回退上一页。 */
 function handleDelete(plan: QualityPlanListItem) {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("qualityPlan.confirm.removePlanTitle"),
     content: t("qualityPlan.confirm.removePlanContent", { name: plan.name }),
-    okType: "danger",
-    okText: t("qualityPlan.actions.confirmDelete"),
-    cancelText: t("qualityPlan.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     onOk: async () => {
       deletingPlanId.value = plan.id;
       const shouldGoPreviousPage =

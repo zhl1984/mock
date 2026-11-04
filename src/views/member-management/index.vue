@@ -190,13 +190,15 @@ function handleResetPassword(record: MemberRecordDto): void {
 function handleDelete(record: MemberRecordDto): void {
   if (isMerchantAdmin(record)) return;
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("memberManagement.deleteConfirm.title"),
     content: t("memberManagement.deleteConfirm.content", {
       name: record.userName,
     }),
-    okText: t("memberManagement.deleteConfirm.confirm"),
+    okText: t("common.confirmAction"),
     okButtonProps: { danger: true },
-    cancelText: t("memberManagement.deleteConfirm.cancel"),
+    cancelText: t("common.cancel"),
     async onOk() {
       deletingMemberId.value = record.id;
       try {

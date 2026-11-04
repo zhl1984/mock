@@ -31,9 +31,10 @@ function toJsonObject(
   return value;
 }
 
-/** 将后端属性值类型映射为动态表单控件类型。 */
+/** 将后端属性值类型映射为控件类型，枚举多选必须保留数组编辑语义。 */
 function toFieldType(
   value: ScenarioIframeJson | undefined,
+  multiple: ScenarioIframeJson | undefined,
 ): DynamicFormFieldType {
   switch (value) {
     case "NUMBER":
@@ -41,7 +42,8 @@ function toFieldType(
     case "BOOLEAN":
       return "BOOLEAN";
     case "ENUM":
-      return "DROPDOWN";
+      // 仅显式开启多选时使用复选框，兼容缺省配置的单选行为。
+      return multiple === true ? "MULTI_SELECTION" : "DROPDOWN";
     case "DATE":
       return "DATE";
     default:
@@ -83,7 +85,7 @@ export function toDynamicFormSchema(
       const constraint = toJsonObject(config?.constraint);
       return {
         id: String(attribute.attributeId),
-        type: toFieldType(config?.valueType),
+        type: toFieldType(config?.valueType, config?.multiple),
         name: attribute.attributeName,
         label: attribute.attributeName,
         required: config?.required === true,

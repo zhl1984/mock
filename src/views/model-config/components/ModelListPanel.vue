@@ -101,10 +101,12 @@ function handleSearchInput(value: string): void {
 /** 打开删除确认并通知页面层执行删除。 */
 function handleDeleteModel(model: ModelRecord): void {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("modelConfig.deleteModal.title"),
     content: t("modelConfig.deleteModal.description", { name: model.name }),
-    okText: t("modelConfig.deleteModal.confirm"),
-    cancelText: t("modelConfig.connectModal.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     centered: true,
     onOk: () => emit("delete", model),

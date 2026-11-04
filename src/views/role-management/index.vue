@@ -133,13 +133,15 @@ function handleDelete(role: RoleRow): void {
   }
 
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("roleManagement.deleteConfirm.title"),
     content: t("roleManagement.deleteConfirm.content", { name: role.name }),
     icon: h(ExclamationCircleFilled, {
       style: { color: "var(--dm-error)" },
     }),
-    okText: t("roleManagement.deleteConfirm.confirm"),
-    cancelText: t("roleManagement.deleteConfirm.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     centered: true,
     onOk: async () => {

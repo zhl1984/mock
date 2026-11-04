@@ -144,11 +144,13 @@ async function cancelUploadBeforeDelete(
 function handleDeleteDataset(record: DatasetDisplayRow): void {
   if (!canDeleteDataset(record.displayStatus)) return;
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("datasetManagement.delete.title"),
     content: t("datasetManagement.delete.description", { name: record.name }),
-    okText: t("datasetManagement.delete.confirm"),
+    okText: t("common.confirmAction"),
     okButtonProps: { danger: true },
-    cancelText: t("datasetManagement.delete.cancel"),
+    cancelText: t("common.cancel"),
     async onOk() {
       deletingDatasetIds.value = [...deletingDatasetIds.value, record.id];
       try {

@@ -138,9 +138,11 @@ function handleCancel(task: UploadTask): void {
 /** 删除终态上传历史，仅隐藏记录，不删除对应数据集。 */
 function handleDelete(task: UploadTask): void {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("header.upload.delete.title"),
     content: t("header.upload.delete.description"),
-    okText: t("header.upload.actions.delete"),
+    okText: t("common.confirmAction"),
     okButtonProps: { danger: true },
     cancelText: t("common.cancel"),
     async onOk() {

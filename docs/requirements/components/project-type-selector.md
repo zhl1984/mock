@@ -14,7 +14,7 @@
 - 组件不直接发起请求；候选数据来源（按优先级）：
   1. 调用方传入 `data`（`ProjectTypeSelectorCategory[]`，字段见 `src/components/ProjectTypeSelector/types.ts`），此时完全以传入内容为准，不触发 store 请求，数据状态由调用方自行控制；
   2. 不传 `data` 时，组件挂载后调用全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）的 `initialize()`：首次加载 `src/api/project.ts` 的 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，`status` 参数默认不传、返回全部候选）并缓存，并发请求合并，后续使用直接读缓存；加载中组件内置 spin，失败内置「项目类型加载失败」提示，重新挂载组件可重试。接口处于前后端联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
-- API 层负责协议转换：`category`（一级分类名称）作为页签（后端无独立分类编码，分类名即页签标识）、`dataType` 作为卡片标题、`designerDesc` 作为描述、`designerCode` 供组件匹配图标、`status` 决定卡片可用态（`DISABLED` 置灰禁选）；`designerName`/`tools` 等字段当前交互不使用。页签与卡片文案完全来自接口数据，分类与卡片按后端返回顺序排列。
+- API 层负责协议转换：`category`（一级分类名称）作为页签（后端无独立分类编码，分类名即页签标识）、`dataType` 作为卡片标题、`designerDesc` 作为描述、`designerCode` 供组件匹配图标、`status` 决定卡片可用态（`DISABLED` 置灰禁选）、`inputFormats`（逗号分隔编码字符串）解析为编码数组随候选模型输出（组件自身不消费，供新建项目页数据来源模块按项目类型过滤数据集候选）；`designerName`/`tools` 等字段当前交互不使用。页签与卡片文案完全来自接口数据，分类与卡片按后端返回顺序排列。
 - 组件按内置映射表把设计器编码（`designerCode`，带 `_DESIGNER` 后缀，含 `3D_DY`、`CT_DESIGNER` 两个特殊命名）转换为 `DmProjectTypeIcon`（`src/components/icons/ProjectTypeIcon.vue`）的图标键并渲染对应专属 SVG（六类 28 项一一对应）；未收录编码回退 AppstoreOutlined 通用图标。展示映射属展示层职责，不进入 API 业务模型。
 
 ## 交互规则

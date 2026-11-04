@@ -131,11 +131,13 @@ function handleSampleRateChange(index: number, value: number | null): void {
 function handleRemoveLevel(index: number): void {
   if (isReadonly.value || formModel.value.levels.length <= 1) return;
   Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("qualityPlan.confirm.removeLevelTitle"),
     content: t("qualityPlan.confirm.removeLevelContent", { level: index + 1 }),
-    okType: "danger",
-    okText: t("qualityPlan.actions.confirmDelete"),
-    cancelText: t("qualityPlan.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     onOk: () => {
       formModel.value.levels.splice(index, 1);
       formModel.value.levels.forEach((level, levelIndex) => {

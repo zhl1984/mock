@@ -163,3 +163,34 @@ describe("dataset multipart contract", () => {
     expect(requestCount).toBe(2);
   });
 });
+
+describe("dataset list type filter", () => {
+  it("sends project type data types as repeated query keys without indexes", async () => {
+    let requestUri = "";
+    const adapter: AxiosAdapter = async (config) => {
+      // 自定义适配器不经过内置 URL 构建器，用同一套序列化规则还原真实请求地址。
+      requestUri = axios.getUri({
+        url: config.url,
+        params: config.params,
+        paramsSerializer: config.paramsSerializer,
+      });
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: { code: "0", data: { list: [], hasRunningImport: false } },
+      };
+    };
+    http.defaults.adapter = adapter;
+
+    await getDatasetListApi({ dataType: ["IMAGE_2D", "POINT_CLOUD"] });
+    // 新建项目按所选项目类型过滤数据集：数组必须以重复键发送，不能带索引下标或退化为单值。
+    const params = new URL(requestUri, "https://dataset.test").searchParams;
+    expect(params.getAll("dataType")).toEqual(["IMAGE_2D", "POINT_CLOUD"]);
+    expect(params.has("dataType[]")).toBe(false);
+    // 既有分页参数保持不变，不传 dataType 时其他调用方行为不受影响。
+    expect(params.get("pageNo")).toBe("1");
+    expect(params.get("pageSize")).toBe("10000");
+  });
+});
