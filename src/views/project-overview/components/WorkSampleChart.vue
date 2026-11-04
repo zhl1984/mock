@@ -44,6 +44,8 @@ const chartOption = computed<EChartsOption>(() => ({
   legend: {
     right: 0,
     top: 0,
+    // 图例默认有 5px 上内边距，会叠在容器间距上。清掉后，汇总数到图例才是 32px。
+    padding: 0,
     icon: "roundRect",
     itemWidth: 10,
     itemHeight: 10,
@@ -95,7 +97,7 @@ const chartOption = computed<EChartsOption>(() => ({
         <div class="wsc-value">{{ formatThousands(metric.total, 0) }}</div>
       </div>
     </div>
-    <div class="wsc-chart">
+    <div class="wsc-chart m-t-32">
       <DmCharts :option="chartOption" :show-empty="isEmpty" />
     </div>
   </div>
@@ -143,6 +145,5 @@ const chartOption = computed<EChartsOption>(() => ({
 
 .wsc-chart {
   height: 220px;
-  margin-top: 8px;
 }
 </style>
