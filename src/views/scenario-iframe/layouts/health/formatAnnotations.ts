@@ -1,18 +1,18 @@
 import type { ScenarioIframeAnnotationsResult } from "@/views/scenario-iframe/api";
 
 export interface HealthResultObject {
-  id: string;
+  id: number | null;
   name: string | null;
-  labelId: string | null;
+  labelId: number;
   labelAttributes: Record<string, unknown>;
-  originObjectId: string | null;
+  originObjectId: number | null;
   trackId: string | null;
   reviewAction: string | null;
   classAttributes: Record<string, unknown> | null;
 }
 
 export interface HealthAnnotationFrame {
-  frameId: string;
+  frameId: number;
   human: { objects: HealthResultObject[] };
   model: { objects: HealthResultObject[] };
 }
@@ -22,14 +22,30 @@ export interface HealthAnnotationResults {
   itemId: string;
   annotationResultId: string | null;
   list: HealthAnnotationFrame[];
-  frames: { frameId: string; objects: HealthResultObject[] }[];
+  frames: { frameId: number; objects: HealthResultObject[] }[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** 接口 int64 转字符串；数值精度已丢失时阻止继续绘制。 */
+/** 后端 frameId、id、labelId 是数字。安全整数原样保留，数字字符串也收回数字。 */
+function readNumberId(value: unknown, field: string): number {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) {
+    const parsed = Number(value);
+    if (Number.isSafeInteger(parsed) && String(parsed) === value) return parsed;
+  }
+  throw new Error(`${field} 无效或超出安全整数范围`);
+}
+
+function nullableNumberId(value: unknown, field: string): number | null {
+  return value == null ? null : readNumberId(value, field);
+}
+
+/** 路由和结果单号仍用字符串比较，避免和 URL 参数类型不一致。 */
 function normalizeId(value: unknown, field: string): string {
   if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
     return String(value);
@@ -62,11 +78,11 @@ function readResultObject(value: unknown): HealthResultObject {
     throw new Error("人工标注 classAttributes 与 reviewAction 不匹配");
   }
   return {
-    id: normalizeId(value.id, "对象 id"),
+    id: nullableNumberId(value.id, "对象 id"),
     name: nullableText(value.name, "name"),
-    labelId: nullableId(value.labelId, "labelId"),
+    labelId: readNumberId(value.labelId, "labelId"),
     labelAttributes: readAttributes(value.labelAttributes),
-    originObjectId: nullableId(value.originObjectId, "originObjectId"),
+    originObjectId: nullableNumberId(value.originObjectId, "originObjectId"),
     trackId: nullableText(value.trackId, "trackId"),
     reviewAction: action == null ? null : String(action),
     classAttributes: isRecord(geometry) ? { ...geometry } : null,
@@ -113,10 +129,10 @@ export function formatHealthAnnotationResults(
   if (resultItemId !== itemId || !Array.isArray(data?.list)) {
     throw new Error("标注查询结果范围异常");
   }
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   const list = data.list.map((frame): HealthAnnotationFrame => {
     if (!isRecord(frame)) throw new Error("标注查询帧格式异常");
-    const frameId = normalizeId(frame.frameId, "frameId");
+    const frameId = readNumberId(frame.frameId, "frameId");
     if (seen.has(frameId)) throw new Error("标注查询返回重复 frameId");
     seen.add(frameId);
     const objects = readFrameObjects(frame);

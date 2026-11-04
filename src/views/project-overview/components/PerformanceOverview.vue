@@ -100,7 +100,7 @@ function handleRangeChange(tab: PerformanceTab, range: [string, string]) {
   void loadPerformance(tab, range[0], range[1]);
 }
 
-/** 首次展示使用截止昨天的 30 天，两个页签各请求一次。 */
+/** 首次展示使用以今天为结束的 30 天，两个页签各请求一次。 */
 function loadDefaultRange() {
   const [start, end] = createDefaultPerformanceRange();
   const startDate = start.format(DATE_FORMAT);

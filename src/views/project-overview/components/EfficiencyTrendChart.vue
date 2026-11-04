@@ -102,7 +102,8 @@ const chartOption = computed<EChartsOption>(() => ({
   <div class="efficiency-trend-chart">
     <div class="etc-head">
       <h3 class="font-md">{{ title }}</h3>
-      <div class="etc-legend">
+      <!-- 右侧留出坐标轴 8px，说明图标右边缘与 X 轴末端对齐。 -->
+      <div class="etc-legend m-r-8">
         <div v-for="item in series" :key="item.key" class="etc-legend-item">
           <i class="etc-swatch" :style="{ background: item.color }" />
           <span>{{ item.label }}</span>
