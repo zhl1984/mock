@@ -152,7 +152,6 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 140,
-    // fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -164,7 +163,6 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
     width: 120,
-    // fixed: "left",
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -178,35 +176,16 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     key: "projectTypeCategory",
     width: 120,
     customRender: ({ record }) => record.projectTypeCategory ?? "--",
-    // fixed: "left",
   },
   {
     title: t("projectManagement.table.description"),
     // 描述列绑定列表接口原始字段 projectDesc，后端无 description 字段。
+    // 辅助列默认隐藏：字段较多时按表格规范默认不展示，可在表头字段管理中勾选开启。
     dataIndex: "projectDesc",
     key: "projectDesc",
-    // className: "font-bold",
     width: 200,
-    // fixed: "left",
+    visible: false,
   },
-  // {
-  //   title: t("projectManagement.table.memberCount"),
-  //   dataIndex: "memberCount",
-  //   key: "memberCount",
-  //   width: 96,
-  //   align: "right",
-  //   customCell: () => ({ class: "project-table-number-cell" }),
-  //   customHeaderCell: () => ({ class: "project-table-number-header" }),
-  // },
-  // {
-  //   title: t("projectManagement.table.sampleCount"),
-  //   dataIndex: "dataCount",
-  //   key: "dataCount",
-  //   width: 96,
-  //   align: "right",
-  //   customCell: () => ({ class: "project-table-number-cell" }),
-  //   customHeaderCell: () => ({ class: "project-table-number-header" }),
-  // },
   {
     title: t("projectManagement.table.deadline"),
     dataIndex: "deadline",
@@ -220,7 +199,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     className: "table-actions-cell",
     width: 170,
     fixed: "right",
-    align: "center",
+    align: "left",
   },
 ]);
 

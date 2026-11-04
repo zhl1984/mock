@@ -3,7 +3,6 @@ import {
   createProjectApi,
   getProjectEditDraftApi,
   getProjectMembersApi,
-  getProjectTypeOptionsApi,
   updateProjectApi,
   type CreateProjectInput,
   type ProjectDetail,
