@@ -1,3 +1,4 @@
+import semanticSearch from "./semantic-search";
 import scenarioWorkbench from "./scenario-workbench";
 import genericRules from "./generic-rules";
 import embodiedWorkbench from "./embodied-workbench";
@@ -7,6 +8,7 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  semanticSearch,
   vlaWorkbench: {
     title: "驾驶 VLA · 数据标注工作台",
     completed: "标注完成 · 100%",

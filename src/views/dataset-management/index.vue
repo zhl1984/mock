@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { ensureDatasetMetadata } from "@/api/semantic-search";
+import DatasetSearchSettings from "./components/DatasetSearchSettings.vue";
+import { useSemanticSearchStore } from "@/stores/semantic-search";
+import { computed, onMounted, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
@@ -17,6 +20,42 @@ const { t } = useI18n();
 const router = useRouter();
 const datasetStore = useDatasetStore();
 const keyword = ref("");
+const searchStore = useSemanticSearchStore();
+const settingsId = ref<number>();
+const searchRows = computed(
+  () =>
+    new Map(
+      searchStore.datasets.map((item) => [
+        item.id,
+        {
+          scenes:
+            item.sceneIds
+              .map(
+                (id) =>
+                  searchStore.scenes.find((scene) => scene.id === id)?.name,
+              )
+              .filter(Boolean)
+              .join("、") || "-",
+          vectors: `${item.vectorIds.length} / ${item.imported}`,
+        },
+      ]),
+    ),
+);
+/** 对真实数据集仅附加检索元数据，源数据与上传接口不变。 */
+async function openSettings(record: DatasetDisplayRow) {
+  try {
+    await ensureDatasetMetadata(record);
+    await searchStore.refresh();
+    settingsId.value = record.id;
+  } catch {
+    message.error(t("semanticSearch.failed"));
+  }
+}
+onMounted(() => {
+  void searchStore
+    .refresh()
+    .catch(() => message.error(t("semanticSearch.loadFailed")));
+});
 const displayRows = computed(() =>
   buildDatasetDisplayRows(datasetStore.datasets),
 );
@@ -82,11 +121,13 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
     width: 120,
     dmFilter: { type: "enum", options: statusFilterOptions.value },
   },
+  { title: t("semanticSearch.scenes"), key: "searchScenes", width: 180 },
+  { title: t("semanticSearch.vector"), key: "searchVectors", width: 180 },
   {
     title: t("datasetManagement.columns.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 130,
+    width: 220,
   },
 ]);
 
@@ -170,8 +211,17 @@ function goCreate(): void {
           <a-tag :color="STATUS_TAG_COLORS[record.statusDisplay]">{{
             record.statusDisplay
           }}</a-tag> </template
+        ><template v-else-if="column.key === 'searchScenes'">{{
+          searchRows.get(record.id)?.scenes || "-"
+        }}</template
+        ><template v-else-if="column.key === 'searchVectors'">{{
+          searchRows.get(record.id)?.vectors || "-"
+        }}</template
         ><template v-else-if="column.key === 'actions'">
           <div class="table-actions">
+            <a-button type="link" size="small" @click="openSettings(record)">{{
+              t("semanticSearch.manage")
+            }}</a-button>
             <a-button
               type="link"
               size="small"
@@ -199,6 +249,17 @@ function goCreate(): void {
         </template></template
       >
     </DmAppTable>
+    <a-modal
+      :open="settingsId !== undefined"
+      :title="t('semanticSearch.datasetSettings')"
+      :footer="null"
+      centered
+      @cancel="settingsId = undefined"
+      ><DatasetSearchSettings
+        v-if="settingsId"
+        :key="settingsId"
+        :dataset-id="settingsId"
+    /></a-modal>
   </section>
 </template>
 <style scoped lang="less">

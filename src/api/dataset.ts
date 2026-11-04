@@ -1,3 +1,4 @@
+import { getSearchDesignSamples } from "@/api/semantic-search/dataset-adapter";
 import http from "@/api/http";
 import { i18n } from "@/locales";
 
@@ -251,6 +252,8 @@ export async function getDatasetSamplesApi(
 ): Promise<DatasetSampleListResult> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? DATASET_SAMPLE_DEFAULT_PAGE_SIZE;
+  const design = await getSearchDesignSamples(params.datasetId, page, pageSize);
+  if (design) return design;
   const response = await http.get<ApiResponse<DatasetSamplePageDto>>(
     "/datasets/samples/pageList",
     {

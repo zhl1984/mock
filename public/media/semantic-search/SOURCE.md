@@ -1,0 +1,1 @@
+公开comma10k样例，经用户指定的本地DeepSearch项目复制并缩小为JPEG。来源与内容哈希见src/api/semantic-search/images.json。关键词、近似分组与检索分数仅为页面交互Mock，不代表模型推理结果。原项目许可随LICENSE.txt保留。

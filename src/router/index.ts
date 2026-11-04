@@ -12,6 +12,8 @@ import { useUserStore } from "@/stores/user";
 import { deepEach } from "@/utils/tree";
 import {
   ApartmentOutlined,
+  SearchOutlined,
+  SettingOutlined,
   AppstoreOutlined,
   AppstoreAddOutlined,
   BarChartOutlined,
@@ -39,6 +41,64 @@ const pointCloudDesignerComponent = () =>
   import("@/views/point-cloud-designer/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
+  {
+    path: "/scene-search",
+    name: "scene-search",
+    component: () => import("@/views/semantic-search/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "semanticSearch.title",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 61,
+      icon: SearchOutlined,
+    },
+  },
+  {
+    path: "/semantic-candidates",
+    name: "semantic-candidates",
+    component: () => import("@/views/semantic-candidates/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      permissionKeys: ["scene-search"],
+      titleKey: "semanticSearch.candidates",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 62,
+    },
+  },
+  {
+    path: "/semantic-candidates/create",
+    name: "semantic-candidates-create",
+    component: () => import("@/views/semantic-candidates/create/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      permissionKeys: ["scene-search"],
+      titleKey: "semanticSearch.generate",
+    },
+  },
+  {
+    path: "/search-settings",
+    name: "search-settings",
+    component: () => import("@/views/search-settings/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "semanticSearch.settings",
+      groupKey: "navigation.groups.merchant",
+      groupOrder: 50,
+      order: 30,
+      icon: SettingOutlined,
+    },
+  },
+
   {
     path: "/uitool/vla-annotation",
     name: "vla-annotation-workbench",

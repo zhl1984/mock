@@ -1,0 +1,514 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import {
+  LeftOutlined,
+  RightOutlined,
+  PlusOutlined,
+  ArrowLeftOutlined,
+  ZoomInOutlined,
+  ZoomOutOutlined,
+  ExpandOutlined,
+} from "@ant-design/icons-vue";
+import { searchImages, type SearchSnapshot } from "@/api/semantic-search";
+import { useSemanticSearchStore } from "@/stores/semantic-search";
+import { useSearchText } from "../useText";
+const props = defineProps<{
+  sampleId?: string;
+  ids: string[];
+  snapshot?: SearchSnapshot;
+}>();
+const emit = defineEmits<{
+  close: [];
+  move: [id: string];
+  add: [id: string];
+}>();
+const store = useSemanticSearchStore();
+const { tr } = useSearchText();
+const dialog = ref<HTMLElement>();
+const thumbnails = ref<HTMLElement>();
+const scale = ref(1);
+const failed = ref(false);
+const image = computed(() =>
+  searchImages.find((item) => item.id === props.sampleId),
+);
+const imageUrl = computed(() =>
+  image.value ? import.meta.env.BASE_URL + image.value.url : "",
+);
+const imageStyle = computed(() => ({ transform: `scale(${scale.value})` }));
+const index = computed(() => props.ids.indexOf(props.sampleId ?? ""));
+const candidate = computed(() =>
+  store.candidates.find((item) => item.sampleId === props.sampleId),
+);
+const sources = computed(() =>
+  store.datasets.filter((item) =>
+    item.sampleIds.includes(props.sampleId ?? ""),
+  ),
+);
+const hit = computed(() =>
+  props.snapshot?.hits.find((item) => item.sampleId === props.sampleId),
+);
+const thumbs = computed(() =>
+  props.ids.flatMap((id) => {
+    const item = searchImages.find((entry) => entry.id === id);
+    return item
+      ? [{ id, name: item.name, url: import.meta.env.BASE_URL + item.url }]
+      : [];
+  }),
+);
+let previousFocus: HTMLElement | null = null;
+let bodyOverflow = "";
+let scrollLocked = false;
+
+/** 前后和缩略图只改变当前图片，保留列表页码、勾选及筛选。 */
+function handleMove(offset: number): void {
+  const id = props.ids[index.value + offset];
+  if (id) emit("move", id);
+}
+/** 缩放只作用于当前大图，不再弹出第二个图片预览层。 */
+function handleZoom(delta: number): void {
+  scale.value = Math.max(
+    0.5,
+    Math.min(3, Math.round((scale.value + delta) * 100) / 100),
+  );
+}
+/** 统一关闭由父级移除详情，不触碰候选及其他业务状态。 */
+function handleClose(): void {
+  emit("close");
+}
+/** 将焦点限制在单一详情层，键盘切图不改变底层图库选择。 */
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    handleClose();
+    return;
+  }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    handleMove(event.key === "ArrowLeft" ? -1 : 1);
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const buttons = [
+    ...(dialog.value?.querySelectorAll<HTMLButtonElement>(
+      "button:not(:disabled)",
+    ) ?? []),
+  ];
+  const first = buttons[0];
+  const last = buttons.at(-1);
+  if (!first || !last) return;
+  if (
+    event.shiftKey &&
+    (document.activeElement === first ||
+      document.activeElement === dialog.value)
+  ) {
+    event.preventDefault();
+    last.focus();
+  } else if (
+    !event.shiftKey &&
+    (document.activeElement === last || document.activeElement === dialog.value)
+  ) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+/** 详情关闭/卸载时恢复底层滚动与触发按钮焦点，避免遮罩残留。 */
+function restorePage(): void {
+  if (!scrollLocked) return;
+  document.body.style.overflow = bodyOverflow;
+  scrollLocked = false;
+  if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+}
+watch(
+  () => Boolean(image.value),
+  async (open) => {
+    if (!open) {
+      restorePage();
+      return;
+    }
+    previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    bodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    scrollLocked = true;
+    await nextTick();
+    dialog.value?.focus({ preventScroll: true });
+  },
+  { immediate: true },
+);
+watch(
+  () => props.sampleId,
+  async () => {
+    scale.value = 1;
+    failed.value = false;
+    await nextTick();
+    // 多图时保持当前缩略图可见；不滚动底层业务列表。
+    thumbnails.value
+      ?.querySelector<HTMLElement>('[aria-current="true"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  },
+);
+onBeforeUnmount(restorePage);
+</script>
+<template>
+  <Teleport to="body">
+    <section
+      v-if="image"
+      ref="dialog"
+      class="search-image-detail font-base"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="tr('detail')"
+      tabindex="-1"
+      @keydown="handleKeydown"
+    >
+      <div class="sid-viewer">
+        <div class="sid-stage" @click.self="handleClose">
+          <img
+            v-if="!failed"
+            class="sid-original"
+            :src="imageUrl"
+            :alt="image.name"
+            :style="imageStyle"
+            draggable="false"
+            @error="failed = true"
+          />
+          <span v-else class="sid-failure">{{ tr("imageLoadFailed") }}</span>
+          <a-tooltip :title="tr('closePreview')"
+            ><button
+              class="sid-circle sid-back"
+              type="button"
+              :aria-label="tr('closePreview')"
+              @click="handleClose"
+            >
+              <ArrowLeftOutlined /></button
+          ></a-tooltip>
+          <a-tooltip :title="tr('previous')"
+            ><button
+              class="sid-circle sid-previous"
+              type="button"
+              :disabled="index <= 0"
+              :aria-label="tr('previous')"
+              @click="handleMove(-1)"
+            >
+              <LeftOutlined /></button
+          ></a-tooltip>
+          <a-tooltip :title="tr('next')"
+            ><button
+              class="sid-circle sid-next"
+              type="button"
+              :disabled="index >= ids.length - 1"
+              :aria-label="tr('next')"
+              @click="handleMove(1)"
+            >
+              <RightOutlined /></button
+          ></a-tooltip>
+          <div class="sid-zoom items-center gap-8">
+            <a-tooltip :title="tr('zoomOut')"
+              ><button
+                class="sid-tool"
+                type="button"
+                :disabled="scale <= 0.5"
+                :aria-label="tr('zoomOut')"
+                @click="handleZoom(-0.25)"
+              >
+                <ZoomOutOutlined /></button
+            ></a-tooltip>
+            <span class="font-sm">{{ Math.round(scale * 100) }}%</span>
+            <a-tooltip :title="tr('zoomIn')"
+              ><button
+                class="sid-tool"
+                type="button"
+                :disabled="scale >= 3"
+                :aria-label="tr('zoomIn')"
+                @click="handleZoom(0.25)"
+              >
+                <ZoomInOutlined /></button
+            ></a-tooltip>
+            <a-tooltip :title="tr('fitImage')"
+              ><button
+                class="sid-tool"
+                type="button"
+                :aria-label="tr('fitImage')"
+                @click="scale = 1"
+              >
+                <ExpandOutlined /></button
+            ></a-tooltip>
+          </div>
+        </div>
+        <nav
+          ref="thumbnails"
+          class="sid-thumbnails"
+          :aria-label="tr('thumbnailNavigation')"
+        >
+          <button
+            v-for="thumb in thumbs"
+            :key="thumb.id"
+            class="sid-thumbnail"
+            :aria-current="thumb.id === sampleId"
+            :aria-label="tr('view') + ' ' + thumb.id"
+            type="button"
+            @click="emit('move', thumb.id)"
+          >
+            <img :src="thumb.url" :alt="thumb.name" loading="lazy" />
+          </button>
+        </nav>
+      </div>
+      <aside class="sid-information">
+        <header class="sid-header flex-between items-center gap-12 pd-20">
+          <h2 class="font-lg font-bold m-0">{{ tr("detail") }}</h2>
+          <span class="sid-muted font-sm"
+            >{{ index + 1 }} / {{ ids.length }}</span
+          >
+        </header>
+        <div class="sid-content pd-20">
+          <a-descriptions :column="1" size="small" layout="vertical">
+            <a-descriptions-item :label="tr('imageName')"
+              ><span class="sid-break">{{
+                image.name
+              }}</span></a-descriptions-item
+            >
+            <a-descriptions-item :label="tr('sampleId')">{{
+              image.id
+            }}</a-descriptions-item>
+            <a-descriptions-item :label="tr('resolution')"
+              >{{ image.width }} × {{ image.height }}</a-descriptions-item
+            >
+            <a-descriptions-item v-if="hit" :label="tr('score')">{{
+              hit.score.toFixed(3)
+            }}</a-descriptions-item>
+            <a-descriptions-item :label="tr('sourceDataset')"
+              ><div class="flex-column gap-8">
+                <span v-for="source in sources" :key="source.id">{{
+                  source.name
+                }}</span
+                ><span v-if="!sources.length">{{ tr("sourceDeleted") }}</span>
+              </div></a-descriptions-item
+            >
+          </a-descriptions>
+          <h3 class="font-md font-bold m-t-24 m-b-16">
+            {{ tr("sourceQueries") }}
+          </h3>
+          <a-empty
+            v-if="!candidate?.contexts.length && !snapshot"
+            :description="tr('noHistory')"
+          />
+          <div
+            v-for="context in candidate?.contexts ?? []"
+            :key="context.searchId"
+            class="sid-context pd-y-16"
+          >
+            <strong>{{ context.query }}</strong>
+            <div class="sid-muted font-sm m-t-8">
+              {{ tr("threshold") }} {{ context.threshold }} · {{ tr("score") }}
+              {{ context.score.toFixed(3) }}
+            </div>
+          </div>
+          <div v-if="!candidate && snapshot" class="sid-context pd-y-16">
+            {{ snapshot.query.text }}
+          </div>
+        </div>
+        <footer v-if="snapshot" class="sid-footer pd-20">
+          <a-button
+            type="primary"
+            block
+            :disabled="!!candidate"
+            @click="emit('add', image.id)"
+            ><PlusOutlined />{{ candidate ? tr("in") : tr("add") }}</a-button
+          >
+        </footer>
+      </aside>
+    </section>
+  </Teleport>
+</template>
+<style scoped>
+/* 单层大图与详情并排；右侧信息随平台主题，左侧用图片查看器遮罩。 */
+.search-image-detail {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 440px);
+  background: rgb(17 22 27 / 90%);
+  outline: none;
+}
+.sid-viewer {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 100px;
+}
+.sid-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  min-height: 0;
+  padding: 24px 80px 64px;
+}
+.sid-original {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transform-origin: center;
+}
+.sid-failure {
+  color: white;
+}
+.sid-circle,
+.sid-tool {
+  border: 0;
+  color: white;
+  background: rgb(0 0 0 / 38%);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.sid-circle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: inherit;
+}
+.sid-circle:hover:not(:disabled),
+.sid-tool:hover:not(:disabled) {
+  background: rgb(0 0 0 / 65%);
+}
+.sid-circle:focus-visible,
+.sid-tool:focus-visible,
+.sid-thumbnail:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: 3px;
+}
+.sid-circle:disabled,
+.sid-tool:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.sid-back {
+  left: 24px;
+  top: 24px;
+}
+.sid-previous {
+  left: 24px;
+  top: calc(50% - 22px);
+}
+.sid-next {
+  right: 24px;
+  top: calc(50% - 22px);
+}
+.sid-zoom {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  background: rgb(0 0 0 / 48%);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.sid-tool {
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border-radius: 4px;
+}
+.sid-thumbnails {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 24px;
+  background: rgb(0 0 0 / 75%);
+  overflow-x: auto;
+}
+.sid-thumbnail {
+  flex: 0 0 96px;
+  height: 68px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.sid-thumbnail[aria-current="true"] {
+  border-color: var(--dm-primary);
+}
+.sid-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sid-information {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
+}
+.sid-header {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+.sid-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.sid-muted {
+  color: var(--dm-text-3);
+}
+.sid-break {
+  overflow-wrap: anywhere;
+}
+.sid-context {
+  border-bottom: 1px solid var(--dm-border-2);
+  overflow-wrap: anywhere;
+}
+.sid-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--dm-border-2);
+}
+@media (max-width: 800px) {
+  .search-image-detail {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .sid-stage {
+    padding: 64px 48px;
+  }
+  .sid-circle {
+    width: 32px;
+    height: 32px;
+  }
+  .sid-back,
+  .sid-previous {
+    left: 8px;
+  }
+  .sid-next {
+    right: 8px;
+  }
+}
+@media (max-width: 560px) {
+  .search-image-detail {
+    grid-template-columns: 1fr;
+    grid-template-rows: 58% 42%;
+  }
+  .sid-viewer {
+    grid-template-rows: minmax(0, 1fr) 76px;
+  }
+  .sid-thumbnails {
+    padding: 8px 12px;
+  }
+  .sid-thumbnail {
+    height: 52px;
+    flex-basis: 76px;
+  }
+}
+</style>

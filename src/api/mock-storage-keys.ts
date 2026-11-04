@@ -5,6 +5,7 @@ export function isMockStorageKey(key: string): boolean {
       "project-design-v1",
       "generic-rule-design-v1",
       "scenario-design-v1",
+      "semantic-search-design-v1",
       "label-template-mocks",
       "label-template-mocks:sequence",
       "upload-task-mock",

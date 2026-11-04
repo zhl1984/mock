@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
 import {
   computed,
   inject,
@@ -294,6 +295,13 @@ watch(datasetId, () => {
       ></a-result
     >
     <template v-else>
+      <a-card
+        v-if="datasetId && datasetId >= 910001"
+        :bordered="false"
+        class="m-b-16"
+        ><template #title>{{ t("semanticSearch.datasetSettings") }}</template
+        ><DatasetSearchSettings :dataset-id="datasetId"
+      /></a-card>
       <a-card :bordered="false" class="dataset-detail-card">
         <template #title>
           <div class="dataset-detail-head">

@@ -1,0 +1,1106 @@
+{
+  "schema": 1,
+  "datasets": [
+    {
+      "id": 910001,
+      "name": "道路驾驶图像样例集",
+      "description": "城市道路、高速与路口的公开RGB图像",
+      "sceneIds": [1],
+      "autoVector": true,
+      "sampleIds": [
+        "img-001",
+        "img-002",
+        "img-003",
+        "img-004",
+        "img-005",
+        "img-006",
+        "img-007",
+        "img-008",
+        "img-009",
+        "img-010",
+        "img-011",
+        "img-012",
+        "img-013",
+        "img-014",
+        "img-015",
+        "img-016",
+        "img-017",
+        "img-018",
+        "img-019",
+        "img-020",
+        "img-021",
+        "img-022",
+        "img-023",
+        "img-024"
+      ],
+      "vectorIds": [
+        "img-001",
+        "img-002",
+        "img-003",
+        "img-004",
+        "img-005",
+        "img-006",
+        "img-007",
+        "img-008",
+        "img-009",
+        "img-010",
+        "img-011",
+        "img-012",
+        "img-013",
+        "img-014",
+        "img-015",
+        "img-016",
+        "img-017",
+        "img-018",
+        "img-019",
+        "img-020",
+        "img-021",
+        "img-022",
+        "img-023",
+        "img-024"
+      ],
+      "vectorState": "ready",
+      "source": "example",
+      "createdAt": "2026-11-04T08:00:00.000Z",
+      "imported": 24,
+      "failed": 0,
+      "inherited": {}
+    },
+    {
+      "id": 910002,
+      "name": "道路补充样例集",
+      "description": "包含重复来源及夜间图像，供联合检索演示",
+      "sceneIds": [1, 4],
+      "autoVector": false,
+      "sampleIds": [
+        "img-013",
+        "img-014",
+        "img-015",
+        "img-016",
+        "img-017",
+        "img-018",
+        "img-019",
+        "img-020",
+        "img-021",
+        "img-022",
+        "img-023",
+        "img-024",
+        "img-025",
+        "img-026",
+        "img-027",
+        "img-028",
+        "img-029",
+        "img-030",
+        "img-031",
+        "img-032",
+        "img-033",
+        "img-034",
+        "img-035",
+        "img-036"
+      ],
+      "vectorIds": [
+        "img-013",
+        "img-014",
+        "img-015",
+        "img-016",
+        "img-017",
+        "img-018",
+        "img-019",
+        "img-020",
+        "img-021",
+        "img-022",
+        "img-023",
+        "img-024",
+        "img-025",
+        "img-026",
+        "img-027",
+        "img-028",
+        "img-029",
+        "img-030",
+        "img-031",
+        "img-032"
+      ],
+      "vectorState": "partial",
+      "source": "example",
+      "createdAt": "2026-11-04T08:10:00.000Z",
+      "imported": 24,
+      "failed": 4,
+      "inherited": {}
+    },
+    {
+      "id": 910003,
+      "name": "待建向量样例集",
+      "description": "数据已导入，可普通标注，尚未生成检索向量",
+      "sceneIds": [1],
+      "autoVector": false,
+      "sampleIds": [
+        "img-001",
+        "img-002",
+        "img-003",
+        "img-004",
+        "img-005",
+        "img-006",
+        "img-007",
+        "img-008",
+        "img-009",
+        "img-010",
+        "img-011",
+        "img-012"
+      ],
+      "vectorIds": [],
+      "vectorState": "none",
+      "source": "example",
+      "createdAt": "2026-11-04T08:20:00.000Z",
+      "imported": 12,
+      "failed": 0,
+      "inherited": {}
+    },
+    {
+      "id": 44,
+      "name": "测试2D图像数据集",
+      "description": "",
+      "sceneIds": [],
+      "autoVector": false,
+      "sampleIds": [],
+      "vectorIds": [],
+      "vectorState": "none",
+      "source": "example",
+      "createdAt": "2026-11-04T07:56:36.146Z",
+      "imported": 20,
+      "failed": 0,
+      "inherited": {}
+    },
+    {
+      "name": "测试",
+      "description": "",
+      "sceneIds": [1],
+      "autoVector": true,
+      "source": "browser",
+      "count": 24,
+      "id": 910004,
+      "sampleIds": [
+        "img-001",
+        "img-002",
+        "img-003",
+        "img-004",
+        "img-005",
+        "img-006",
+        "img-007",
+        "img-008",
+        "img-009",
+        "img-010",
+        "img-011",
+        "img-012",
+        "img-013",
+        "img-014",
+        "img-015",
+        "img-016",
+        "img-017",
+        "img-018",
+        "img-019",
+        "img-020",
+        "img-021",
+        "img-022",
+        "img-023",
+        "img-024"
+      ],
+      "vectorIds": [
+        "img-001",
+        "img-002",
+        "img-003",
+        "img-004",
+        "img-005",
+        "img-006",
+        "img-007",
+        "img-008",
+        "img-009",
+        "img-010",
+        "img-011",
+        "img-012",
+        "img-013",
+        "img-014",
+        "img-015",
+        "img-016",
+        "img-017",
+        "img-018",
+        "img-019",
+        "img-020",
+        "img-021",
+        "img-022",
+        "img-023",
+        "img-024"
+      ],
+      "vectorState": "running",
+      "createdAt": "2026-11-04T07:59:11.178Z",
+      "imported": 24,
+      "failed": 0,
+      "inherited": {}
+    },
+    {
+      "id": 910005,
+      "name": "测试候选",
+      "description": "",
+      "sceneIds": [1],
+      "autoVector": true,
+      "sampleIds": ["img-015", "img-004", "img-002"],
+      "vectorIds": ["img-015", "img-004", "img-002"],
+      "vectorState": "running",
+      "source": "selection",
+      "createdAt": "2026-11-04T08:24:32.156Z",
+      "imported": 3,
+      "failed": 0,
+      "inherited": {}
+    }
+  ],
+  "candidates": [
+    {
+      "sampleId": "img-015",
+      "addedAt": "2026-11-04T08:19:52.995Z",
+      "contexts": [
+        {
+          "searchId": "e6bfa063-35ee-4d81-9bc1-24c530b654bc",
+          "query": "夜间道路上的车辆",
+          "sceneId": 1,
+          "score": 0.92,
+          "datasetIds": [910001, 910002, 910004],
+          "threshold": 0.6
+        }
+      ],
+      "generatedIds": [910005]
+    },
+    {
+      "sampleId": "img-004",
+      "addedAt": "2026-11-04T08:19:52.995Z",
+      "contexts": [
+        {
+          "searchId": "e6bfa063-35ee-4d81-9bc1-24c530b654bc",
+          "query": "夜间道路上的车辆",
+          "sceneId": 1,
+          "score": 0.76,
+          "datasetIds": [910001, 910004],
+          "threshold": 0.6
+        }
+      ],
+      "generatedIds": [910005]
+    },
+    {
+      "sampleId": "img-002",
+      "addedAt": "2026-11-04T08:19:52.995Z",
+      "contexts": [
+        {
+          "searchId": "e6bfa063-35ee-4d81-9bc1-24c530b654bc",
+          "query": "夜间道路上的车辆",
+          "sceneId": 1,
+          "score": 0.75,
+          "datasetIds": [910001, 910004],
+          "threshold": 0.6
+        }
+      ],
+      "generatedIds": [910005]
+    }
+  ],
+  "histories": [
+    {
+      "id": "e85e9d5f-cf46-43f4-95d0-8bd6e9488605",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:32:01.080Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910001, 910002, 910004, 910005],
+        "text": "白天路口的车辆与信号灯",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-016",
+          "score": 0.99,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-012",
+          "score": 0.8,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.77,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.77,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-030",
+          "score": 0.76,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-024",
+          "score": 0.73,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-009",
+          "score": 0.72,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-029",
+          "score": 0.69,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-023",
+          "score": 0.62,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        }
+      ],
+      "matched": 12,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "e6bfa063-35ee-4d81-9bc1-24c530b654bc",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:19:36.528Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910001, 910002, 910004],
+        "text": "夜间道路上的车辆",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-015",
+          "score": 0.92,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-004",
+          "score": 0.76,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-002",
+          "score": 0.75,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-011",
+          "score": 0.73,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.6,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-019",
+          "score": 0.6,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.6,
+          "datasetIds": [910002]
+        }
+      ],
+      "matched": 9,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "d65de7f3-77f1-4c4f-8aea-350a26798a89",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:16:11.481Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910001, 910002, 910004],
+        "text": "白天路口的车辆与信号灯",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-016",
+          "score": 0.99,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-012",
+          "score": 0.8,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.77,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.77,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-030",
+          "score": 0.76,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-024",
+          "score": 0.73,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-009",
+          "score": 0.72,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-029",
+          "score": 0.69,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-023",
+          "score": 0.62,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        }
+      ],
+      "matched": 12,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "20c5e8ee-25c4-498c-8d75-fce523e40dba",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:15:08.808Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910001, 910002, 910004],
+        "text": "白天路口的车辆与信号灯",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-016",
+          "score": 0.99,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-012",
+          "score": 0.8,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.77,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.77,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-030",
+          "score": 0.76,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-024",
+          "score": 0.73,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-009",
+          "score": 0.72,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-029",
+          "score": 0.69,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-023",
+          "score": 0.62,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        }
+      ],
+      "matched": 12,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "4af52931-927c-46be-a822-074fd72dca4c",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:12:17.780Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910002, 910004, 910001],
+        "text": "白天路口的车辆与信号灯",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-016",
+          "score": 0.99,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-012",
+          "score": 0.8,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.77,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.77,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-030",
+          "score": 0.76,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-024",
+          "score": 0.73,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-009",
+          "score": 0.72,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-029",
+          "score": 0.69,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-023",
+          "score": 0.62,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        }
+      ],
+      "matched": 12,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "58ea3f90-6c33-47ff-bfca-a3b33165bc71",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:12:17.042Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910002, 910004, 910001],
+        "text": "夜间道路上的车辆",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-015",
+          "score": 0.92,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-004",
+          "score": 0.76,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-002",
+          "score": 0.75,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-011",
+          "score": 0.73,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.6,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-019",
+          "score": 0.6,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.6,
+          "datasetIds": [910002]
+        }
+      ],
+      "matched": 9,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "c2dfa8bb-b11f-4f25-bc35-3f66af8aca63",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:12:15.867Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910002, 910004, 910001],
+        "text": "白天路口的车辆与信号灯",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-016",
+          "score": 0.99,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-012",
+          "score": 0.8,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.77,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.77,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-030",
+          "score": 0.76,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-024",
+          "score": 0.73,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-009",
+          "score": 0.72,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-029",
+          "score": 0.69,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-023",
+          "score": 0.62,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        }
+      ],
+      "matched": 12,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "bb789691-b5fd-4a2f-b500-18e62bc8b266",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:12:15.265Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910002, 910004, 910001],
+        "text": "高速公路上的货车",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-020",
+          "score": 0.71,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-021",
+          "score": 0.61,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.6,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.6,
+          "datasetIds": [910002]
+        }
+      ],
+      "matched": 6,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "8404de33-02f4-422d-844e-ab333e916279",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:12:14.087Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910002, 910004, 910001],
+        "text": "高速公路上的货车",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-020",
+          "score": 0.71,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-021",
+          "score": 0.61,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.6,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.6,
+          "datasetIds": [910002]
+        }
+      ],
+      "matched": 6,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "3abe68f8-33c0-4f8f-b2e9-0eecc1184173",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:12:04.797Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910002, 910004, 910001],
+        "text": "高速公路上的货车",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-020",
+          "score": 0.71,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-021",
+          "score": 0.61,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.6,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.6,
+          "datasetIds": [910002]
+        }
+      ],
+      "matched": 6,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "a38f72cc-3af5-4059-bad1-c25480258db6",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:10:21.641Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910001, 910002, 910004],
+        "text": "高速公路上的货车",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-020",
+          "score": 0.71,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-021",
+          "score": 0.61,
+          "datasetIds": [910001, 910002, 910004]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.6,
+          "datasetIds": [910001, 910004]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.6,
+          "datasetIds": [910002]
+        }
+      ],
+      "matched": 6,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    },
+    {
+      "id": "668a6733-1cdd-4251-bff5-706e0e149fbf",
+      "userId": "205",
+      "createdAt": "2026-11-04T08:00:31.646Z",
+      "query": {
+        "sceneId": 1,
+        "datasetIds": [910001, 910002],
+        "text": "白天路口的车辆与信号灯",
+        "threshold": 0.6,
+        "suppress": false,
+        "candidate": "all"
+      },
+      "hits": [
+        {
+          "sampleId": "img-016",
+          "score": 0.99,
+          "datasetIds": [910001, 910002]
+        },
+        {
+          "sampleId": "img-012",
+          "score": 0.8,
+          "datasetIds": [910001]
+        },
+        {
+          "sampleId": "img-006",
+          "score": 0.77,
+          "datasetIds": [910001]
+        },
+        {
+          "sampleId": "img-032",
+          "score": 0.77,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-030",
+          "score": 0.76,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-024",
+          "score": 0.73,
+          "datasetIds": [910001, 910002]
+        },
+        {
+          "sampleId": "img-009",
+          "score": 0.72,
+          "datasetIds": [910001]
+        },
+        {
+          "sampleId": "img-029",
+          "score": 0.69,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-025",
+          "score": 0.63,
+          "datasetIds": [910002]
+        },
+        {
+          "sampleId": "img-010",
+          "score": 0.62,
+          "datasetIds": [910001]
+        },
+        {
+          "sampleId": "img-023",
+          "score": 0.62,
+          "datasetIds": [910001, 910002]
+        },
+        {
+          "sampleId": "img-008",
+          "score": 0.61,
+          "datasetIds": [910001]
+        }
+      ],
+      "matched": 12,
+      "suppressed": 0,
+      "modelVersion": "图文向量模型 · 设计样例"
+    }
+  ],
+  "settings": {
+    "endpoint": "https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443/api",
+    "model": "Qwen3-VL-Embedding-2B · 9f2f7e7",
+    "threshold": 0.6,
+    "historyDays": 30,
+    "connections": [
+      {
+        "id": "connection-1",
+        "name": "平台图片存储（样例）",
+        "endpoint": "",
+        "bucket": "annotation-images",
+        "prefix": "road-images/",
+        "enabled": true
+      }
+    ]
+  }
+}

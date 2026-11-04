@@ -2,6 +2,7 @@ import { onScopeDispose, readonly, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
+import { getSearchDesignDatasets } from "@/api/semantic-search/dataset-adapter";
 import { getDatasetListApi, type Dataset } from "@/api/dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
@@ -35,11 +36,27 @@ export const useDatasetStore = defineStore("dataset", () => {
   /** 请求完整数据集集合，并根据返回标记维护后续刷新任务。 */
   function loadDatasets(): Promise<void> {
     status.value = "loading";
-    loadingPromise = getDatasetListApi()
-      .then((result) => {
+    loadingPromise = getSearchDesignDatasets()
+      .then((design) => {
+        // 即使真实后端暂不可用，已保存的新设计数据仍可查看；真实错误继续向调用方传播。
+        datasets.value = [
+          ...datasets.value.filter(
+            (item) => !design.some((mock) => mock.id === item.id),
+          ),
+          ...design,
+        ];
+        return getDatasetListApi();
+      })
+      .then(async (result) => {
         if (result.code !== "0") throw new Error(result.message || "Err");
         const data = result.data;
-        datasets.value = data?.list ?? [];
+        const design = await getSearchDesignDatasets();
+        datasets.value = [
+          ...(data?.list ?? []).filter(
+            (item) => !design.some((mock) => mock.id === item.id),
+          ),
+          ...design,
+        ];
         status.value = "initialized";
         if (data?.hasRunningImport === true) {
           scheduleRefresh();

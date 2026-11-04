@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SemanticImportForm from "../components/SemanticImportForm.vue";
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message, type UploadFile } from "ant-design-vue";
@@ -32,6 +33,7 @@ const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
 );
 
 const submitting = ref(false);
+const designImport = ref(true);
 const loadingOptions = ref(false);
 const formRef = ref<FormInstance>();
 const datasetTypes = ref<DatasetTypeOption[]>([]);
@@ -211,7 +213,16 @@ onMounted(() => {
 
 <template>
   <main class="dataset-create-page">
-    <DmAppFormPageShell>
+    <a-tabs
+      class="dcp-mode-tabs"
+      :active-key="designImport ? 'design' : 'legacy'"
+      @change="designImport = !designImport"
+    >
+      <a-tab-pane key="design" :tab="t('semanticSearch.newImport')" />
+      <a-tab-pane key="legacy" :tab="t('semanticSearch.legacy')" />
+    </a-tabs>
+    <SemanticImportForm v-if="designImport" />
+    <DmAppFormPageShell v-else>
       <a-form
         ref="formRef"
         class="app-form-page-form"
@@ -312,6 +323,17 @@ onMounted(() => {
 <style scoped>
 .dataset-create-page {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dcp-mode-tabs {
+  flex-shrink: 0;
+}
+.dataset-create-page > :deep(.app-form-page) {
+  flex: 1;
+  min-height: 0;
 }
 
 /* 拖拽区与表单控件等宽，窄屏随容器收缩，文件仍由提交流程统一上传。 */

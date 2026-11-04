@@ -1,0 +1,362 @@
+[
+  {
+    "id": "img-001",
+    "hash": "375b19fe9e0d8eeb1b3948990d98d8408d433e1afaaf14bd6ce5c06a3d89f006",
+    "name": "0000_0085e9e41513078a_2018-08-19--13-26-08_11_864.png",
+    "url": "media/semantic-search/road-01.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "道路", "树木"],
+    "nearGroup": "road-0"
+  },
+  {
+    "id": "img-002",
+    "hash": "f8bac736bb52463af7dd7936c843180af422f024b637eef20d032e28eff3e8bf",
+    "name": "0001_a23b0de0bc12dcba_2018-06-24--00-29-19_17_79.png",
+    "url": "media/semantic-search/road-02.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["夜间", "高速", "道路"],
+    "nearGroup": "road-0"
+  },
+  {
+    "id": "img-003",
+    "hash": "377dc4af6c56fb4d5328d83cd9d8351d70ac191c18b397006013213a52332069",
+    "name": "0002_e8e95b54ed6116a6_2018-09-05--22-04-33_2_608.png",
+    "url": "media/semantic-search/road-03.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "道路", "树木"],
+    "nearGroup": "road-0"
+  },
+  {
+    "id": "img-004",
+    "hash": "9244e20b1f0f22ed8714fb14204dd3a02c94c4d798e9e9495a7f585b9e5c0dc1",
+    "name": "0003_97a4ec76e41e8853_2018-09-29--22-46-37_5_585.png",
+    "url": "media/semantic-search/road-04.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["夜间", "道路", "车灯"],
+    "nearGroup": "road-1"
+  },
+  {
+    "id": "img-005",
+    "hash": "a753d43cabec81dae5880d0b0b5d6f6dc0fd9466134c706d4c6f517c2328c339",
+    "name": "0004_2ac95059f70d76eb_2018-05-12--17-46-52_56_371.png",
+    "url": "media/semantic-search/road-05.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "山地"],
+    "nearGroup": "road-1"
+  },
+  {
+    "id": "img-006",
+    "hash": "6fa3db362283b71d0faa100a02e9402eb9a5063de21d3ab15854747854317e27",
+    "name": "0005_836d09212ac1b8fa_2018-06-15--15-57-15_23_345.png",
+    "url": "media/semantic-search/road-06.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "车辆"],
+    "nearGroup": "road-1"
+  },
+  {
+    "id": "img-007",
+    "hash": "996179ae918255f87e636029d20779832d047fc1038c8a56e008bcbd3248be28",
+    "name": "0006_0c5c849415c7dba2_2018-08-12--10-26-26_5_1159.png",
+    "url": "media/semantic-search/road-07.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "城区", "道路"],
+    "nearGroup": "road-2"
+  },
+  {
+    "id": "img-008",
+    "hash": "ffd409e0bed10db41ce30717a3a022e998bb4fa96010861b6e34913976569510",
+    "name": "0007_b5e785c1fc446ed0_2018-06-14--08-27-35_78_873.png",
+    "url": "media/semantic-search/road-08.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "道路"],
+    "nearGroup": "road-2"
+  },
+  {
+    "id": "img-009",
+    "hash": "632cf81a501e2ff090e97ceb4929ee3a557245ad71f7fc95406c258723f8a40e",
+    "name": "0008_b8727c7398d117f5_2018-10-22--15-38-24_71_990.png",
+    "url": "media/semantic-search/road-09.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "车辆", "隔音墙"],
+    "nearGroup": "road-2"
+  },
+  {
+    "id": "img-010",
+    "hash": "3cae66dc61941a4c21442b777d25123eafaa6489de0798f18f600ef617dc89a1",
+    "name": "0009_ef53f1ffea65e93c_2018-07-26--03-48-48_14_191.png",
+    "url": "media/semantic-search/road-10.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "隔音墙"],
+    "nearGroup": "road-3"
+  },
+  {
+    "id": "img-011",
+    "hash": "be70488f9a6d03307c7c3aa5c7c5a4c039deff6f6598fbfbdf6f7804d89ba1ea",
+    "name": "0010_dad4fa0b6f4978ea_2018-09-07--02-42-25_21_161.png",
+    "url": "media/semantic-search/road-11.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["傍晚", "道路", "车辆"],
+    "nearGroup": "road-3"
+  },
+  {
+    "id": "img-012",
+    "hash": "f209a60c2cce072fc55c62c3a7c538bb81420bcba232ff098cc385aead3a32d7",
+    "name": "0011_ce0ea5158a0e1080_2018-09-20--12-28-17_4_1034.png",
+    "url": "media/semantic-search/road-12.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "路口", "信号灯"],
+    "nearGroup": "road-3"
+  },
+  {
+    "id": "img-013",
+    "hash": "bf53aba8048bdecbb3794b9f9040aefe7ae6bb2544e492fe6d1ff90862bad640",
+    "name": "0012_76c3bc6da8109da7_2018-09-01--13-03-11_31_1101.png",
+    "url": "media/semantic-search/road-13.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "多云"],
+    "nearGroup": "road-4"
+  },
+  {
+    "id": "img-014",
+    "hash": "c05ff3491bd2eaae2202f00a1602ae24ebcc410aba429adcabcbf64f4bb831d3",
+    "name": "0013_f550e313a9262051_2018-05-21--17-33-38_26_590.png",
+    "url": "media/semantic-search/road-14.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "树木"],
+    "nearGroup": "road-4"
+  },
+  {
+    "id": "img-015",
+    "hash": "3cda4bf8417dc4f98b1d31030f1a9771f6a9aa2b18e9cdb5e8cb7fef543cac43",
+    "name": "0014_c4289221cf16a21c_2018-09-17--19-49-26_23_349.png",
+    "url": "media/semantic-search/road-15.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["夜间", "车辆", "道路"],
+    "nearGroup": "road-4"
+  },
+  {
+    "id": "img-016",
+    "hash": "da1a9a44467d5cf6ae105bec5739ee8309f372ecd7450620e67d350fe7bef1c6",
+    "name": "0015_6c7ffc65dfef4e01_2018-09-15--12-28-30_84_312.png",
+    "url": "media/semantic-search/road-16.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "路口", "信号灯", "车辆"],
+    "nearGroup": "road-5"
+  },
+  {
+    "id": "img-017",
+    "hash": "c24357c8a3cc5218283aac0211d89dc3408967d0690791b6dd7bd65be092b19a",
+    "name": "0016_5e66baa66592fc5d_2018-05-29--07-52-39_28_98.png",
+    "url": "media/semantic-search/road-17.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "城区", "道路"],
+    "nearGroup": "road-5"
+  },
+  {
+    "id": "img-018",
+    "hash": "1c8688aa5509994ceeaa65f7a39e7de0b1f22bf97a1893299275474b78fbfd75",
+    "name": "0017_c0b1a80d2392173a_2018-09-05--02-13-45_7_893.png",
+    "url": "media/semantic-search/road-18.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["傍晚", "高速", "道路"],
+    "nearGroup": "road-5"
+  },
+  {
+    "id": "img-019",
+    "hash": "8b78a91a8b0609741767d2ce630c6edc73aaf431d693bc5f3b18df07fae6afe0",
+    "name": "0018_55d35794f4955cd1_2018-05-03--21-04-31_54_175.png",
+    "url": "media/semantic-search/road-19.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "道路", "乡村"],
+    "nearGroup": "road-6"
+  },
+  {
+    "id": "img-020",
+    "hash": "3e88db781fad8aaf2467fbc122278332f9cb4171af7752915bec3364826bbb05",
+    "name": "0019_0c5c849415c7dba2_2018-10-15--08-53-10_36_420.png",
+    "url": "media/semantic-search/road-20.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "货车"],
+    "nearGroup": "road-6"
+  },
+  {
+    "id": "img-021",
+    "hash": "151b21a9ba52b0eb01dd711158be52889168bf223e97d15ae3db903f173c9bf8",
+    "name": "0020_dad4fa0b6f4978ea_2018-09-11--00-13-25_49_516.png",
+    "url": "media/semantic-search/road-21.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "城区", "货车"],
+    "nearGroup": "road-6"
+  },
+  {
+    "id": "img-022",
+    "hash": "c31633818d2bea6e4fcd3e356128ebef0920c2e0ce4fe6ac066357280f06653e",
+    "name": "0021_1aaddf65aad975af_2018-07-31--07-59-51_1_124.png",
+    "url": "media/semantic-search/road-22.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "城区", "道路"],
+    "nearGroup": "road-7"
+  },
+  {
+    "id": "img-023",
+    "hash": "747df04d82a924e08253856900c0bb8fda117e410dfe3200b64a165eb3960a46",
+    "name": "0022_0afcc356dc79a1f8_2018-09-20--00-47-49_7_739.png",
+    "url": "media/semantic-search/road-23.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "城区", "树木"],
+    "nearGroup": "road-7"
+  },
+  {
+    "id": "img-024",
+    "hash": "2d760f7d876c7051a79a88a418c91ec5e84480d24e1a428e3d7c68cf8f0be044",
+    "name": "0023_f1c614852a4e62c3_2018-07-27--19-45-12_8_334.png",
+    "url": "media/semantic-search/road-24.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["傍晚", "路口", "信号灯"],
+    "nearGroup": "road-7"
+  },
+  {
+    "id": "img-025",
+    "hash": "87fccaaf92c9d4ee47e3c202af456605e90a27347c930398e2b18f4dba673830",
+    "name": "0024_cd7949d31d90a6b2_2018-10-14--22-35-20_8_411.png",
+    "url": "media/semantic-search/road-25.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["傍晚", "城区", "车辆"],
+    "nearGroup": "road-8"
+  },
+  {
+    "id": "img-026",
+    "hash": "fc9419823020c07125148afd58edd1b9f55c0aca4967dc376c461f2901f5f118",
+    "name": "0025_c781d28eb01bcd34_2018-10-27--21-02-36_8_559.png",
+    "url": "media/semantic-search/road-26.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "道路", "树木"],
+    "nearGroup": "road-8"
+  },
+  {
+    "id": "img-027",
+    "hash": "72666d2d17f522a8ccfb2b38a162dd2db0c0acaa46a98b4e9f2baedc228f28b8",
+    "name": "0026_13591d1e8bb0f230_2018-08-21--18-20-01_14_747.png",
+    "url": "media/semantic-search/road-27.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "城区", "道路"],
+    "nearGroup": "road-8"
+  },
+  {
+    "id": "img-028",
+    "hash": "39622f7cc1afd7272d5b89a21aa86a718675a1f95bcc209cb2103b169f611dc3",
+    "name": "0027_8443d7dd0ec9bd92_2018-11-07--07-41-14_6_884.png",
+    "url": "media/semantic-search/road-28.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "道路", "乡村"],
+    "nearGroup": "road-9"
+  },
+  {
+    "id": "img-029",
+    "hash": "dce68343dd8ee5f7f26a9ac8f4865818926ebf5bb7095c1779a2720036c67c36",
+    "name": "0028_8819eca74f12f21f_2018-08-20--00-41-09_6_862.png",
+    "url": "media/semantic-search/road-29.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["夜间", "路口", "信号灯"],
+    "nearGroup": "road-9"
+  },
+  {
+    "id": "img-030",
+    "hash": "6540ca72e1be0a180afe36a6ca260e81469c26958168653e0700a1d0adb0ac80",
+    "name": "0029_b67de2c85620cf60_2018-10-02--17-04-44_7_747.png",
+    "url": "media/semantic-search/road-30.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "城区", "车辆"],
+    "nearGroup": "road-9"
+  },
+  {
+    "id": "img-031",
+    "hash": "c6e7b692000e5d460236a291991471c8c4e3ae6bda173036a2430938136d9081",
+    "name": "0030_104c93f0dcbbaf5a_2018-10-10--14-31-04_57_149.png",
+    "url": "media/semantic-search/road-31.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "路口", "道路"],
+    "nearGroup": "road-10"
+  },
+  {
+    "id": "img-032",
+    "hash": "8afae0ff59a2201ad1149259e439b33f167e70c76ba0ceec33207ca7b9b5d720",
+    "name": "0031_836d09212ac1b8fa_2018-07-24--16-17-41_15_344.png",
+    "url": "media/semantic-search/road-32.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "高速", "车辆"],
+    "nearGroup": "road-10"
+  },
+  {
+    "id": "img-033",
+    "hash": "785c233fe193b6d9794c2d27564e47e9ac6d23648f59c148493b8e35e36f7838",
+    "name": "0032_55d35794f4955cd1_2018-06-28--20-32-05_9_227.png",
+    "url": "media/semantic-search/road-33.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "道路", "树木"],
+    "nearGroup": "road-10"
+  },
+  {
+    "id": "img-034",
+    "hash": "42463f743d847eb3dbe224cbf59874d7f7b49c60d0dabe0cd603360336f156c5",
+    "name": "0033_436e875d619a9241_2018-11-10--03-19-26_4_200.png",
+    "url": "media/semantic-search/road-34.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["夜间", "路口", "车辆", "信号灯"],
+    "nearGroup": "road-11"
+  },
+  {
+    "id": "img-035",
+    "hash": "b6eb9077e99980db06e7dba01f6c0fb8c092369e02cad564b8a137fe3b61e61a",
+    "name": "0034_fa9156edb12b0716_2018-10-30--07-16-23_27_62.png",
+    "url": "media/semantic-search/road-35.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["阴天", "城区", "车辆"],
+    "nearGroup": "road-11"
+  },
+  {
+    "id": "img-036",
+    "hash": "8e4a92efcfcba4e7c1af57436df3b4cc90f5394b804c6a666dd01f2d232dd461",
+    "name": "0035_3cfe5e44e6223c14_2018-10-09--14-29-09_22_505.png",
+    "url": "media/semantic-search/road-36.jpg",
+    "width": 1164,
+    "height": 874,
+    "keywords": ["白天", "树木", "道路"],
+    "nearGroup": "road-11"
+  }
+]

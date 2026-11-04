@@ -105,7 +105,33 @@ function createLocalDesignAdmin(): MemberInfo {
 }
 
 export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
-  return mergeDesignMenuTree(member.menuTree);
+  const merged = mergeDesignMenuTree(member.menuTree);
+  if (member.roleCode === "R0") return merged;
+  const granted = collectPermissionKeys(member.menuTree);
+  // 本地预览兼容已有运维授权；远端构建仍保持仅R0开放配置。
+  const searchSettingsGranted =
+    import.meta.env.DEV &&
+    [
+      "system-management",
+      "operations-management",
+      "merchant-management",
+      "search-settings",
+    ].some((key) => granted.has(key));
+  /** 配置随既有运维权限开放；清单导出继续单独校验原始授权。 */
+  function filterNewPermissions(nodes: MenuTreeNode[]): MenuTreeNode[] {
+    return nodes
+      .filter(
+        (node) =>
+          (node.permissionKey !== "search-settings" || searchSettingsGranted) &&
+          (node.permissionKey !== "semantic-candidates-export" ||
+            granted.has(node.permissionKey)),
+      )
+      .map((node) => ({
+        ...node,
+        children: filterNewPermissions(node.children),
+      }));
+  }
+  return filterNewPermissions(merged);
 }
 
 export const useUserStore = defineStore("user", () => {

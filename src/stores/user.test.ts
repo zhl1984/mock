@@ -128,6 +128,7 @@ describe("user store local design menus", () => {
       store.menus.some((menu) => menu.permissionKey === "system-management"),
     ).toBe(true);
     expect(member.menuTree).toEqual(baseMenuTree);
+    expect(getLeafPermissionKeys(store.menus)).not.toContain("search-settings");
   });
 
   it("设计菜单在生产中心按固定顺序补齐全部页面入口", () => {
@@ -186,17 +187,21 @@ describe("user store local design menus", () => {
         "development-config",
         "executive-dashboard",
         "group-management",
+        "image-annotation-workbench",
         "label-management",
         "member-management",
         "merchant-management",
         "model-config",
         "permission-management",
+        "point-cloud-designer",
         "project-management",
         "project-overview",
         "quality-plan",
         "rule-center",
         "scenario-config",
         "scene-dashboard",
+        "scene-search",
+        "semantic-candidates",
         "task-management",
         "work-overview",
         "workbench",
@@ -395,6 +400,7 @@ describe("user store local design menus", () => {
       "configuration-management",
       "member",
       "system-management",
+      "designers",
     ]);
     expect(keys).not.toContain("operations-management");
     const system = store.menus.filter(
@@ -403,6 +409,7 @@ describe("user store local design menus", () => {
     expect(system).toHaveLength(1);
     expect(system[0].menuName).toBe("运维管理");
     expect(system[0].children.map((menu) => menu.permissionKey)).toEqual([
+      "search-settings",
       "merchant-management",
       "model-config",
     ]);
@@ -417,5 +424,45 @@ describe("user store local design menus", () => {
         ?.children.find((menu) => menu.permissionKey === "quality-plan")
         ?.menuName,
     ).toBe("质检方案");
+  });
+  it("检索配置复用原始运维授权，普通设计账号不因补齐运维菜单获得权限", () => {
+    const store = useUserStore();
+    store.setUser(createMember("ordinary", []));
+    expect(getLeafPermissionKeys(store.menus)).not.toContain("search-settings");
+    store.setUser(
+      createMember("admin", [
+        {
+          id: 40,
+          parentId: 0,
+          menuName: "运维管理",
+          menuType: 1,
+          permissionKey: "system-management",
+          children: [],
+        },
+      ]),
+    );
+    expect(
+      store.menus
+        .find((node) => node.permissionKey === "system-management")
+        ?.children.map((node) => node.permissionKey),
+    ).toContain("search-settings");
+    vi.stubEnv("DEV", false);
+    store.setUser(
+      createMember("admin", [
+        {
+          id: 40,
+          parentId: 0,
+          menuName: "运维管理",
+          menuType: 1,
+          permissionKey: "system-management",
+          children: [],
+        },
+      ]),
+    );
+    expect(getLeafPermissionKeys(store.menus)).not.toContain("search-settings");
+    store.setUser({ ...createMember("system-admin", []), roleCode: "R0" });
+    expect(getLeafPermissionKeys(store.menus)).toContain("search-settings");
+    store.setUser(createMember("ordinary", []));
+    expect(getLeafPermissionKeys(store.menus)).not.toContain("search-settings");
   });
 });
