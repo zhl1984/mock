@@ -208,27 +208,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 数据来源表单：选择数据集与每批样本数同排两列。 */
+/* 数据来源表单：选择数据集与每批样本数同排流式排列。控件轨道固定 400px，
+   不随容器缩放；容器不足一行时自动换行（与团队成员模块卡片规则一致）。 */
 .dss-row {
   display: grid;
-  width: min(816px, 100%);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, 400px);
   gap: 0 24px;
 }
 
 .data-source-section :deep(.ant-form-item) {
   width: 400px;
-  max-width: 100%;
 }
 
 .data-source-section :deep(.ant-form-item-control-input-content > *) {
   width: 100%;
-}
-
-/* 窄屏时两列退化为单列。 */
-@media (width <= 640px) {
-  .dss-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>
