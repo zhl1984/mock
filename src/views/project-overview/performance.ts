@@ -248,11 +248,11 @@ export function toQualityPerformanceRows(
 }
 
 /**
- * 默认统计区间取截止昨天的 30 个自然日。
- * 以 2026-10-13 为当天时，结果是 2026-09-13 至 2026-10-12。
+ * 默认统计区间取以今天为结束的 30 个自然日。
+ * 以 2026-10-13 为当天时，结果是 2026-09-14 至 2026-10-13。
  */
 export function createDefaultPerformanceRange(today = dayjs()): [Dayjs, Dayjs] {
-  const end = today.startOf("day").subtract(1, "day");
+  const end = today.startOf("day");
   // 含起止当天，再往前 29 天正好覆盖 30 天。
   const start = end.subtract(29, "day");
   return [start, end];

@@ -103,6 +103,45 @@ describe("暂存标注真实接口编排", () => {
     }
   });
 
+  it("把各回执里的全局标签并进同一次保存", async () => {
+    const client = new ScenarioMessageClient({
+      log: false,
+      params: { taskId: "150", itemId: "112" },
+    });
+    try {
+      const globalLabelAttributes = [
+        {
+          id: 1,
+          name: "主题",
+          labelId: 60,
+          labelAttributes: { "10": "abc", "12": 1 },
+        },
+      ];
+      vi.spyOn(client, "collectData").mockResolvedValue([
+        {
+          iframeId: 0,
+          platformType: "label",
+          status: true,
+          message: "",
+          data: {
+            frames: [{ frameId: 1, objects: [] }],
+            globalLabelAttributes,
+          },
+        },
+      ]);
+      const save = vi
+        .spyOn(client.api, "saveAnnotations")
+        .mockResolvedValue(true);
+      await expect(client.saveAnnotations()).resolves.toBe(true);
+      expect(save).toHaveBeenCalledExactlyOnceWith("150", "112", {
+        frames: [{ frameId: 1, objects: [] }],
+        globalLabelAttributes,
+      });
+    } finally {
+      client.destroy();
+    }
+  });
+
   it("收集失败不保存，保存失败原样向外抛出", async () => {
     const client = new ScenarioMessageClient({ log: false });
     try {

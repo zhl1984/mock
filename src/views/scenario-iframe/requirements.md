@@ -382,7 +382,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 数据收集与保存提交
 
-回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 { frames }，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。
+回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 `{ frames, globalLabelAttributes? }`，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。SDK 合并各回执的 `frames`，并在存在全局标签时附上 `globalLabelAttributes`。
 
 ## 状态、接口与验收
 
@@ -390,18 +390,21 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 `LabelPanel` 维护本地状态，仅在收到相应用途的收集请求时返回快照，不深度监听并发送完整状态。
 
-健康场景的 `label-panel` 在本地维护标注业务状态，按需收集时返回 data，结构如下：
+健康场景的 `label-panel` 在本地维护标注业务状态。按需收集 `annotation-draft` 与 `annotation-submit` 时返回同一份保存数据：
 
 ```ts
 {
-  labelId: number | null,
-  labels: Array<{ id: number; label: string }>,
-  objectId: string | number | null,
-  objects: Array<{ id: string | number; label: string; annotations: string[]; form: object; labelKey: number }>,
-  annotationId: string | number | null,
-  annotations: object[]
+  frames: unknown[],
+  globalLabelAttributes?: Array<{
+    id?: number,
+    name: string,
+    labelId: number,
+    labelAttributes: Record<string, unknown>,
+  }>,
 }
 ```
+
+`frames` 是宿主最近一次全量同步的帧快照。`globalLabelAttributes` 来自底部全局标签的当前属性；已有查询结果保留 `id`，尚未保存的条目省略 `id`。没有全局标签时不带该字段。属性编辑只更新这份草稿，不替换面板对象，避免清掉画布同步进来的普通对象。
 
 模板组件发出业务事件，label-panel 在本地处理；布局通过 registerCollector 注册按需收集及校验，不自动发送 PLATFORM_STATE_SYNC。
 
@@ -668,6 +671,7 @@ onBeforeUnmount(() => unregister?.());
 - 开启时逐帧移除 source 为 HUMAN 且 reviewAction 为 DELETE 的删除记录，并移除同帧内 id 被其 originObjectId 指向的 MODEL 记录。不存在目标或 originObjectId 为 null 时仍移除删除记录，不影响其他对象。
 - HUMAN MODIFY 记录保留，同时隐藏同帧内 originObjectId 指向的 MODEL 记录；关联为空或找不到目标时不影响其他对象，关闭 clearDeletes 时人工与模型结果均原样保留。
 - 关闭时保留原始结果；过滤不修改原响应对象，保留帧顺序、空帧、其他对象顺序及全局标签属性。不新增接口或 mock，沿用现有加载与异常处理。
+- 医疗结果格式化保留查询里的数字 `frameId`、`id`、`labelId`。安全整数不转成字符串；纯数字字符串收回数字。超出安全整数时拒绝绘制。`itemId` 仍用字符串，以便和路由参数比较。
 - 验收覆盖默认过滤、显式关闭、跨帧隔离、重复或缺失目标及请求携带 clearDeletes 的实际布尔值。
 
 ## 2D 返修审核样本的批注权限

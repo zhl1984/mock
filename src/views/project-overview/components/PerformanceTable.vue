@@ -195,6 +195,20 @@ const tableScrollX = computed(
     activeMetrics.value.reduce((sum, metric) => sum + metric.width, 0),
 );
 
+/** 绩效列表表体最高 600px。未超出时按内容高度展示，超出后固定表头并滚动表体。 */
+const TABLE_BODY_MAX_HEIGHT = 600;
+
+/** 横向滚动沿用列宽合计，纵向滚动使用表体高度上限。 */
+const tableScroll = computed(() => ({
+  x: tableScrollX.value,
+  y: TABLE_BODY_MAX_HEIGHT,
+}));
+
+/** 样式和滚动共用同一个上限，避免两处数字以后改漏。 */
+const tableStyle = {
+  "--pt-body-max-height": `${TABLE_BODY_MAX_HEIGHT}px`,
+};
+
 const columns = computed<PerformanceColumn[]>(() => [
   {
     title: t("projectOverview.performance.columns.member"),
@@ -314,14 +328,14 @@ const handleExportExcel: DmTableExportExcel<PerformanceTableRow> = async () => {
 </script>
 
 <template>
-  <div class="performance-table">
+  <div class="performance-table" :style="tableStyle">
     <a-spin :spinning="loading">
       <DmAppTable
         row-key="memberId"
         :columns="columns"
         :data-source="rows"
         :pagination="false"
-        :scroll="{ x: tableScrollX }"
+        :scroll="tableScroll"
         :export-excel="handleExportExcel"
       >
         <template #titleTool>
@@ -372,7 +386,7 @@ const handleExportExcel: DmTableExportExcel<PerformanceTableRow> = async () => {
   cursor: help;
 }
 
-/* 通用表格按整页剩余高度收缩表体，这里改回按行撑开，否则总览页会把数据行压没。 */
+/* 通用表格按整页剩余高度收缩表体。总览页按行撑开，表体最高 600px，长列表只滚动表体。 */
 .performance-table :deep(.dm-table) {
   height: auto;
   margin-top: 8px;
@@ -382,10 +396,17 @@ const handleExportExcel: DmTableExportExcel<PerformanceTableRow> = async () => {
 .performance-table :deep(.dm-table .ant-spin-nested-loading),
 .performance-table :deep(.dm-table .ant-spin-container),
 .performance-table :deep(.dm-table .ant-table),
-.performance-table :deep(.dm-table .ant-table-container),
+.performance-table :deep(.dm-table .ant-table-container) {
+  flex: none;
+  height: auto !important;
+}
+
 .performance-table :deep(.dm-table .ant-table-body) {
   flex: none;
   height: auto !important;
+  /* 公共表格把 max-height 清成 none，这里按绩效列表上限盖回去。 */
+  max-height: var(--pt-body-max-height) !important;
+  overflow-y: auto !important;
 }
 
 .performance-table :deep(.ant-table-thead > tr > th),

@@ -18,6 +18,8 @@ export const baseOption: EChartsOption = {
     itemHeight: 10,
     itemGap: 20,
     itemStyle: { borderWidth: 0 },
+    // 右侧比 ECharts 默认的 5px 多 3px，与 grid.right 的 8px 对齐，避免图例文字超出 X 轴末端。
+    padding: [5, 8, 5, 5],
     // 业务只改 textStyle.color 时，富文本 inherit 仍跟上主题色，padding 也不会被盖掉。
     formatter: formatCenteredLegendLabel,
     textStyle: {

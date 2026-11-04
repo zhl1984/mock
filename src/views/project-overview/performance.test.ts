@@ -82,9 +82,9 @@ describe("绩效概览静态行", () => {
     expect(row?.resultAccuracyDisplay).toBe(DEFAULT_EMPTY_TEXT);
   });
 
-  it("默认日期是截止昨天的 30 天", () => {
+  it("默认日期是以今天为结束的 30 天", () => {
     const [start, end] = createDefaultPerformanceRange(dayjs("2026-10-13"));
-    expect(start.format("YYYY-MM-DD")).toBe("2026-09-13");
-    expect(end.format("YYYY-MM-DD")).toBe("2026-10-12");
+    expect(start.format("YYYY-MM-DD")).toBe("2026-09-14");
+    expect(end.format("YYYY-MM-DD")).toBe("2026-10-13");
   });
 });

@@ -23,7 +23,9 @@ describe("mergeChartOption", () => {
       type: "category",
       axisTick: { show: false },
     });
-    expect(merged.series).toEqual([{ type: "bar", data: [1], barWidth: 28 }]);
+    expect(merged.series).toEqual([
+      { type: "bar", data: [1], barWidth: 28, barMinHeight: 1 },
+    ]);
   });
 
   it("applies cartesian defaults for the first series type in mixed charts", () => {
@@ -193,7 +195,18 @@ describe("mergeChartOption", () => {
         fontSize: 12,
         rich: { name: { padding: [3, 0, 0, 0], color: "inherit" } },
       },
+      padding: [5, 8, 5, 5],
     });
+  });
+
+  it("keeps the shared right inset when a page only clears the top legend padding", () => {
+    // 工作概览只去掉上内边距。右侧 8px 要留下来，图例才和 X 轴末端对齐。
+    const merged = mergeChartOption({
+      legend: { padding: [0] },
+      series: [{ type: "bar", data: [1] }],
+    });
+
+    expect(merged.legend).toMatchObject({ padding: [0, 8, 5, 5] });
   });
 
   it("does not add a legend when the business option omits it", () => {
@@ -214,8 +227,8 @@ describe("mergeChartOption", () => {
     });
 
     expect(merged.series).toEqual([
-      { type: "bar", data: [1], barWidth: 28 },
-      { type: "bar", data: [2], barWidth: 28 },
+      { type: "bar", data: [1], barWidth: 28, barMinHeight: 1 },
+      { type: "bar", data: [2], barWidth: 28, barMinHeight: 1 },
     ]);
   });
 
@@ -237,10 +250,12 @@ describe("mergeChartOption", () => {
 
   it("lets business series fields override chart-specific series defaults", () => {
     const merged = mergeChartOption({
-      series: [{ type: "bar", data: [1], barWidth: 16 }],
+      series: [{ type: "bar", data: [0], barWidth: 16, barMinHeight: 0 }],
     });
 
-    expect(merged.series).toEqual([{ type: "bar", data: [1], barWidth: 16 }]);
+    expect(merged.series).toEqual([
+      { type: "bar", data: [0], barWidth: 16, barMinHeight: 0 },
+    ]);
   });
 
   it("does not mutate the source business option", () => {
