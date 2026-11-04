@@ -39,6 +39,7 @@
 - 页面组件负责业务编排，不同业务职责应拆分为独立组件。
 - 仅当代码被多个页面复用时，才提升至全局 `components/`、`composables/`、`types/` 或 `utils/`。
 - 拆分组件时保持 props 和事件接口清晰，子组件不得直接修改 props。
+- 表格、表单以外的 UI 组件开发与修改必须先阅读 [`docs/requirements/components/ui-guidelines.md`](./docs/requirements/components/ui-guidelines.md)，删除确认框统一遵循其中按钮文案与危险操作样式规范。
 
 - 表格（包括 `appTable`/Table）开发与修改必须先阅读 [`src/components/Table/requirements.md`](./src/components/Table/requirements.md) 和 [`docs/requirements/styles/table-actions.md`](./docs/requirements/styles/table-actions.md)，以其中规范为准。
 - 新增、编辑、查看二级表单页不在正文重复展示页面标题；表单控件使用 `size="middle"`，Textarea 初始一行并自动增高至最多三行（超出内部滚动），页脚操作按钮使用 `size="large"`，最小宽度为 `90px`。

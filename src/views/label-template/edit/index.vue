@@ -104,11 +104,13 @@ function handleDelete(id: string) {
   const label = visibleLabels.value.find((item) => item.id === id);
   if (!label) return;
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("labelTemplate.editor.deleteLabel", {
       name: label.name || t("labelTemplate.editor.unnamed"),
     }),
-    okText: t("labelTemplate.actions.delete"),
-    cancelText: t("labelTemplate.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     onOk: () => editor.removeLabel(id),
   });

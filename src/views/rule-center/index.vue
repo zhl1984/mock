@@ -72,12 +72,14 @@ watch(
 /** 打开规则删除确认框，接口成功后刷新规则 Store。 */
 function handleDeleteRule(rule: RuleRecord): void {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("ruleCenter.delete.title"),
     content: t("ruleCenter.delete.confirm", { name: rule.ruleName }),
     icon: h(ExclamationCircleOutlined),
-    okText: t("ruleCenter.delete.actions.confirm"),
-    cancelText: t("ruleCenter.delete.actions.cancel"),
-    okType: "danger",
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     centered: true,
     async onOk() {
       try {

@@ -64,12 +64,14 @@ const columns = [
 /** 使用接口删除当前记录，后端拒绝时保持列表不变。 */
 function handleDelete(record: AnnotationTypeRecord): void {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("developmentConfig.annotationType.deleteModal.title"),
     content: t("developmentConfig.annotationType.deleteModal.description", {
       name: record.annotationTypeName,
     }),
-    cancelText: t("developmentConfig.annotationType.deleteModal.cancel"),
-    okText: t("developmentConfig.annotationType.deleteModal.confirm"),
+    cancelText: t("common.cancel"),
+    okText: t("common.confirmAction"),
     okButtonProps: { danger: true },
     centered: true,
     onOk: async () => {

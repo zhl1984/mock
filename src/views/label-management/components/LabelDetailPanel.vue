@@ -115,12 +115,14 @@ function handleDeleteProperty(property: LabelAttribute): void {
   if (deletingPropertyId.value !== null) return;
 
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("labelManagement.property.delete.title"),
     content: t("labelManagement.property.delete.confirm", {
       name: property.attributeName,
     }),
-    okText: t("labelManagement.property.delete.actions.confirm"),
-    cancelText: t("labelManagement.property.delete.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     async onOk() {
       deletingPropertyId.value = property.id;

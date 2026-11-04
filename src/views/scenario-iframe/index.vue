@@ -25,8 +25,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
 import { useRoute } from "vue-router";
-import { DEFAULT_THEME, DEFAULT_LOCALE } from "@/constants/global";
-import { useThemeStore } from "@/stores/theme";
+import { DEFAULT_LOCALE } from "@/constants/global";
 import { setLocale } from "@/locales";
 
 import { getScenarioLayout } from "./layouts";
@@ -51,11 +50,7 @@ interface ScenarioPanelState {
 }
 
 const route = useRoute();
-// 仅初始化时读取 URL；后续 setContext 消息更新不能被初始参数覆盖。
-const themeStore = useThemeStore();
-themeStore.setRuntimeThemeMode(
-  typeof route.query.theme === "string" ? route.query.theme : DEFAULT_THEME,
-);
+// 仅初始化时读取语言；主题由 App 的 Store 统一初始化。
 setLocale(
   typeof route.query.locale === "string" ? route.query.locale : DEFAULT_LOCALE,
 );

@@ -164,13 +164,15 @@ function handleEdit(record: Merchant): void {
 function handleDelete(record: Merchant): void {
   if (pendingIds.has(record.id)) return;
   const dialog = Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("merchantManagement.delete.title"),
     content: t("merchantManagement.delete.confirm", {
       name: record.merchantName,
     }),
-    okText: t("common.confirm"),
+    okText: t("common.confirmAction"),
     cancelText: t("common.cancel"),
-    okType: "danger",
     async onOk() {
       if (pendingIds.has(record.id)) return;
       pendingIds.add(record.id);

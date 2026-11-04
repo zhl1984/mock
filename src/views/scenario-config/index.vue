@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
 import {
-  ExclamationCircleOutlined,
+  ExclamationCircleFilled,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -104,12 +104,16 @@ function handleCreate(): void {
 function handleDelete(scenario: Scenario): void {
   if (deletingId.value !== null) return;
   Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("scenarioConfig.delete.title"),
     content: t("scenarioConfig.delete.confirm", { name: scenario.name }),
-    icon: h(ExclamationCircleOutlined),
-    okText: t("scenarioConfig.actions.delete"),
-    cancelText: t("scenarioConfig.actions.cancel"),
-    okType: "danger",
+    icon: h(ExclamationCircleFilled, {
+      style: { color: "var(--dm-error)" },
+    }),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     centered: true,
     /** 确认失败保留弹窗；成功后刷新失败只展示重试，不重复删除。 */
     async onOk() {

@@ -175,11 +175,13 @@ async function handleCopy(record: LabelTemplateRecord) {
 function handleDelete(record: LabelTemplateRecord) {
   if (busyId.value || record.modifiable !== true) return;
   Modal.confirm({
+    class: "app-delete-confirm",
+    okButtonProps: { danger: true },
+    okType: "primary",
     title: t("labelTemplate.actions.delete"),
     content: t("labelTemplate.deleteConfirm", { name: record.name }),
-    okType: "danger",
-    okText: t("labelTemplate.actions.confirm"),
-    cancelText: t("labelTemplate.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     async onOk() {
       // 确认框期间列表可能刷新；只采用当前记录，服务端仍负责最终并发校验。
       if (
