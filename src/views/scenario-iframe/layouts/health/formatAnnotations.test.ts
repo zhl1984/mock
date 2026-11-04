@@ -77,10 +77,10 @@ describe("formatHealthAnnotationResults", () => {
     expect(formatted.annotationResultId).toBe("88");
     expect(formatted.frames).toEqual([
       {
-        frameId: "1",
+        frameId: 1,
         objects: [
           expect.objectContaining({
-            id: "101",
+            id: 101,
             labelAttributes: { "11": false, "12": 0, unknown: { nested: [1, 2] } },
             classAttributes: { unsupported: true },
           }),
@@ -88,8 +88,8 @@ describe("formatHealthAnnotationResults", () => {
       },
     ]);
     expect(formatted.list[0]?.model.objects[0]).toMatchObject({
-      id: "90",
-      labelId: "10",
+      id: 90,
+      labelId: 10,
       reviewAction: "ADD",
       classAttributes: {
         modelObject: { type: "RectangleROI", points: [[1, 2, 3]] },
@@ -116,10 +116,10 @@ describe("formatHealthAnnotationResults", () => {
       "8",
     );
     expect(formatted.frames[0]?.objects[1]).toMatchObject({
-      id: "102",
+      id: 102,
       reviewAction: "DELETE",
       classAttributes: null,
-      originObjectId: "20",
+      originObjectId: 20,
     });
   });
 

@@ -661,6 +661,7 @@ onBeforeUnmount(() => unregister?.());
 - 开启时逐帧移除 source 为 HUMAN 且 reviewAction 为 DELETE 的删除记录，并移除同帧内 id 被其 originObjectId 指向的 MODEL 记录。不存在目标或 originObjectId 为 null 时仍移除删除记录，不影响其他对象。
 - HUMAN MODIFY 记录保留，同时隐藏同帧内 originObjectId 指向的 MODEL 记录；关联为空或找不到目标时不影响其他对象，关闭 clearDeletes 时人工与模型结果均原样保留。
 - 关闭时保留原始结果；过滤不修改原响应对象，保留帧顺序、空帧、其他对象顺序及全局标签属性。不新增接口或 mock，沿用现有加载与异常处理。
+- 医疗结果格式化保留查询里的数字 `frameId`、`id`、`labelId`。安全整数不转成字符串；纯数字字符串收回数字。超出安全整数时拒绝绘制。`itemId` 仍用字符串，以便和路由参数比较。
 - 验收覆盖默认过滤、显式关闭、跨帧隔离、重复或缺失目标及请求携带 clearDeletes 的实际布尔值。
 
 ## 2D 返修审核样本的批注权限
