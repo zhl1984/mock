@@ -23,7 +23,9 @@ describe("mergeChartOption", () => {
       type: "category",
       axisTick: { show: false },
     });
-    expect(merged.series).toEqual([{ type: "bar", data: [1], barWidth: 28 }]);
+    expect(merged.series).toEqual([
+      { type: "bar", data: [1], barWidth: 28, barMinHeight: 1 },
+    ]);
   });
 
   it("applies cartesian defaults for the first series type in mixed charts", () => {
@@ -214,8 +216,8 @@ describe("mergeChartOption", () => {
     });
 
     expect(merged.series).toEqual([
-      { type: "bar", data: [1], barWidth: 28 },
-      { type: "bar", data: [2], barWidth: 28 },
+      { type: "bar", data: [1], barWidth: 28, barMinHeight: 1 },
+      { type: "bar", data: [2], barWidth: 28, barMinHeight: 1 },
     ]);
   });
 
@@ -237,10 +239,12 @@ describe("mergeChartOption", () => {
 
   it("lets business series fields override chart-specific series defaults", () => {
     const merged = mergeChartOption({
-      series: [{ type: "bar", data: [1], barWidth: 16 }],
+      series: [{ type: "bar", data: [0], barWidth: 16, barMinHeight: 0 }],
     });
 
-    expect(merged.series).toEqual([{ type: "bar", data: [1], barWidth: 16 }]);
+    expect(merged.series).toEqual([
+      { type: "bar", data: [0], barWidth: 16, barMinHeight: 0 },
+    ]);
   });
 
   it("does not mutate the source business option", () => {

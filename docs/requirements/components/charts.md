@@ -15,7 +15,7 @@
 ## 字段与展示内容
 
 - 默认配置按类型拆在 `option/`：`base`（含 `axisOption`）、`line`、`bar`、`pie`；类型识别与 merge 辅助函数在 `option/index.ts`。
-- `option`：业务侧 ECharts 配置。组件先按 `series.type` 识别图表类型，再用 lodash `merge` 按 `baseOption` → 图表特定 option（`line` / `bar` / `pie`）→ 业务 `option` 的顺序合并；再按类型把系列默认值 merge 到每一条 series（折线 `symbolSize` / `lineStyle` / `itemStyle`，柱状 `barWidth`，饼图 `radius` / `center` / `avoidLabelOverlap` / `silent` / `labelLine` / `emphasis` / `label`（不含 `formatter`））。业务字段覆盖同名默认值。引用变化时对合并结果执行 `setOption`，默认整份替换（`notMerge: true`），不做深度监听。无 series、无 type 或未登记类型时只合并 `baseOption` 与业务配置。饼图默认将 tooltip `trigger` 覆盖为 `item`。
+- `option`：业务侧 ECharts 配置。组件先按 `series.type` 识别图表类型，再用 lodash `merge` 按 `baseOption` → 图表特定 option（`line` / `bar` / `pie`）→ 业务 `option` 的顺序合并；再按类型把系列默认值 merge 到每一条 series（折线 `symbolSize` / `lineStyle` / `itemStyle`，柱状 `barWidth` / `barMinHeight`，饼图 `radius` / `center` / `avoidLabelOverlap` / `silent` / `labelLine` / `emphasis` / `label`（不含 `formatter`））。柱状系列默认 `barMinHeight` 为 1：数值为 0，或按当前坐标比例算出的柱高不足 1px 时，仍画出 1px 占位柱。`null` 等空值不补柱。业务传入 `barMinHeight` 时覆盖该默认值。堆叠柱的每一层都使用同一默认值。业务字段覆盖同名默认值。引用变化时对合并结果执行 `setOption`，默认整份替换（`notMerge: true`），不做深度监听。无 series、无 type 或未登记类型时只合并 `baseOption` 与业务配置。饼图默认将 tooltip `trigger` 覆盖为 `item`。
 - `showEmpty`：可选，默认 `false`。为 `true` 时展示组件内空状态（插图与文案分两行水平居中）；为 `false` 时渲染图表画布，即使业务 `option` 数据为空。
 - `emptyText`：可选。空状态文案，默认「暂无数据」（`components.charts.empty`）。
 - `events`：可选。key 仅允许 ECharts 图形事件、常用组件事件和 `rendered` / `finished`；value 按事件类别收窄 payload。引用变化时先解绑旧回调再绑定新回调。
