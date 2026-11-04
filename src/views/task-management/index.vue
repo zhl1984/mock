@@ -168,6 +168,7 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     key: "projectDesc",
     width: 260,
     ellipsis: true,
+    visible: false,
   },
   {
     title: t("taskManagement.table.deadline"),
