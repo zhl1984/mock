@@ -11,11 +11,24 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return value === "light" || value === "dark" || value === "system";
 }
 
+/** 与首屏脚本保持一致：URL 优先，其次本地偏好，最后跟随系统。 */
+function getInitialThemeMode(): ThemeMode {
+  const themes = new URLSearchParams(window.location.search).getAll("theme");
+  // 显式但非法或重复的上下文回退浅色，避免误用用户保存的主题。
+  if (themes.length) {
+    return themes.length === 1 && isThemeMode(themes[0]) ? themes[0] : "light";
+  }
+  try {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemeMode(savedTheme) ? savedTheme : "system";
+  } catch {
+    // 存储不可访问时仍使用默认主题，不阻止页面启动。
+    return "system";
+  }
+}
+
 export const useThemeStore = defineStore("theme", () => {
-  const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-  const themeMode = ref<ThemeMode>(
-    isThemeMode(savedTheme) ? savedTheme : "system",
-  );
+  const themeMode = ref<ThemeMode>(getInitialThemeMode());
   const systemPrefersDark = ref(
     window.matchMedia("(prefers-color-scheme: dark)").matches,
   );

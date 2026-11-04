@@ -301,7 +301,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 主题和国际化上下文
 
-初始上下文通过 URL 的 `theme`、`locale` query 参数传递。`createIframe` 仅为缺失参数补入当前 context，保留显式参数及其他 URL 内容，不在创建或 load 时发送上下文消息。入口 `index.vue` 在初始化时读取参数并设置运行时主题和语言，缺失、非法或重复参数回退项目默认值，不写入用户持久偏好。后续变化通过 `setContext` 消息处理，入口不重复用 URL 覆盖消息更新。
+初始上下文通过 URL 的 `theme`、`locale` query 参数传递。`createIframe` 仅为缺失参数补入当前 context，保留显式参数及其他 URL 内容，不在创建或 load 时发送上下文消息。主题由 App 和主题 Store 统一初始化，优先 URL，其次本地偏好，最后默认跟随系统；显式非法或重复主题回退浅色，不写入用户持久偏好。入口 `index.vue` 仅初始化语言，缺失、非法或重复语言回退项目默认值。后续变化通过 `setContext` 消息处理，入口不重复用 URL 覆盖消息更新。
 
 场景维护统一的 `{ theme, locale }` 上下文，其中 `theme` 为 `light` 或 `dark`，`locale` 为语言标识。场景使用 `setContext()`、`setTheme()` 或 `setLocale()` 更新上下文，并通过 `SCENARIO_CONTEXT` 广播给全部已登记平台 iframe；新 iframe 通过 URL 获得初始上下文。
 
