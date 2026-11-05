@@ -2,6 +2,7 @@
 import { computed, onMounted, shallowRef } from "vue";
 import {
   annotationSources,
+  liveSearchEnabled,
   type InheritanceInput,
 } from "@/api/semantic-search";
 import { getSearchTemplates } from "@/api/semantic-search";
@@ -10,14 +11,16 @@ const props = defineProps<{ ids: string[]; modelValue: InheritanceInput }>();
 const emit = defineEmits<{ "update:modelValue": [value: InheritanceInput] }>();
 const { tr } = useSearchText();
 const templates = shallowRef<{ value: string; label: string }[]>([]);
-const projects = [
-  ...new Map(
-    annotationSources.map((a) => [
-      a.projectId,
-      { value: a.projectId, label: a.projectName },
-    ]),
-  ).values(),
-];
+const projects = liveSearchEnabled
+  ? []
+  : [
+      ...new Map(
+        annotationSources.map((a) => [
+          a.projectId,
+          { value: a.projectId, label: a.projectName },
+        ]),
+      ).values(),
+    ];
 const rows = computed(() =>
   props.ids.map((id) => {
     const options = annotationSources.filter(

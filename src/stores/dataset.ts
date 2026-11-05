@@ -36,33 +36,37 @@ export const useDatasetStore = defineStore("dataset", () => {
   /** 请求完整数据集集合，并根据返回标记维护后续刷新任务。 */
   function loadDatasets(): Promise<void> {
     status.value = "loading";
-    loadingPromise = getSearchDesignDatasets()
-      .then((design) => {
-        // 即使真实后端暂不可用，已保存的新设计数据仍可查看；真实错误继续向调用方传播。
+    loadingPromise = Promise.allSettled([
+      getDatasetListApi(),
+      getSearchDesignDatasets(),
+    ])
+      .then(([platform, search]) => {
+        // 两个服务独立加载；任一失败不阻止另一来源的已确认数据展示。
+        const data =
+          platform.status === "fulfilled" && platform.value.code === "0"
+            ? platform.value.data
+            : undefined;
+        const design = search.status === "fulfilled" ? search.value : [];
+        const previous = datasets.value;
+        const platformRows =
+          data?.list ?? previous.filter((item) => item.id < 910001);
+        const searchRows =
+          search.status === "fulfilled"
+            ? design
+            : previous.filter((item) => item.id >= 910001);
         datasets.value = [
-          ...datasets.value.filter(
-            (item) => !design.some((mock) => mock.id === item.id),
+          ...platformRows.filter(
+            (item) => !searchRows.some((row) => row.id === item.id),
           ),
-          ...design,
+          ...searchRows,
         ];
-        return getDatasetListApi();
-      })
-      .then(async (result) => {
-        if (result.code !== "0") throw new Error(result.message || "Err");
-        const data = result.data;
-        const design = await getSearchDesignDatasets();
-        datasets.value = [
-          ...(data?.list ?? []).filter(
-            (item) => !design.some((mock) => mock.id === item.id),
-          ),
-          ...design,
-        ];
+        if (platform.status === "rejected") throw platform.reason;
+        if (platform.value.code !== "0")
+          throw new Error(platform.value.message || "Err");
+        if (search.status === "rejected") throw search.reason;
         status.value = "initialized";
-        if (data?.hasRunningImport === true) {
-          scheduleRefresh();
-        } else {
-          clearRefreshTimer();
-        }
+        if (data?.hasRunningImport === true) scheduleRefresh();
+        else clearRefreshTimer();
       })
       .catch((error: unknown) => {
         // 失败时停止自动刷新并允许下一次外部调用重试。

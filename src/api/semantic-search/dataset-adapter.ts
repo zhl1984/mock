@@ -1,5 +1,5 @@
 import type { Dataset, DatasetSampleListResult } from "@/api/dataset";
-import { loadSearchState, searchImages } from "./index";
+import { loadSearchState, searchImages, resolveSearchImageUrl } from "./index";
 /** 仅附加隔离ID的设计数据集，不将真实请求整体替换成Mock。 */
 export async function getSearchDesignDatasets(): Promise<Dataset[]> {
   const state = await loadSearchState();
@@ -32,13 +32,15 @@ export async function getSearchDesignSamples(
     list: dataset.sampleIds
       .slice((page - 1) * pageSize, page * pageSize)
       .flatMap((sampleId) => {
-        const image = searchImages.find((i) => i.id === sampleId);
+        const image = (state.images ?? searchImages).find(
+          (i) => i.id === sampleId,
+        );
         return image
           ? [
               {
-                id: Number(image.id.slice(4)) + id * 100,
+                id: Number.parseInt(image.hash.slice(0, 12), 16),
                 name: image.name,
-                imagePath: import.meta.env.BASE_URL + image.url,
+                imagePath: resolveSearchImageUrl(image.url),
               },
             ]
           : [];

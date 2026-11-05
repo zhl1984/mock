@@ -50,6 +50,19 @@ describe("检索图片统一详情预览", () => {
       'button[aria-label^="查看 img-"]',
     );
     expect(thumbs).toHaveLength(2);
+    const rotate =
+      dialog.querySelector<HTMLButtonElement>('[aria-label="旋转"]');
+    expect(rotate).not.toBeNull();
+    rotate!.click();
+    await nextTick();
+    expect(
+      dialog.querySelector<HTMLElement>(".sid-original")?.style.transform,
+    ).toContain("90deg");
+    dialog.querySelector<HTMLButtonElement>('[aria-label="原图"]')!.click();
+    await nextTick();
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[aria-label="下载"]'),
+    ).not.toBeNull();
     dialog.querySelector("img")!.click();
     await nextTick();
     expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);

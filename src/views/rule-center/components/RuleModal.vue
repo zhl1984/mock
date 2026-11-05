@@ -371,7 +371,7 @@ watch(
             }}</a-button></template
           ></a-alert
         >
-        <section v-if="!propertiesFailed" class="m-b-24">
+        <section v-if="!propertiesFailed" class="rcm-properties m-b-24">
           <strong class="font-base">{{ t("genericRules.title") }}</strong>
           <AttributeEditor
             v-model:expanded-id="expandedPropertyId"
@@ -456,6 +456,10 @@ watch(
 }
 .rcm-properties-error {
   color: var(--dm-error);
+}
+/* 属性列表与 IF/THEN 条件列表等宽，不改变共享编辑器的列配置。 */
+.rcm-properties {
+  width: min(816px, 100%);
 }
 .rcm-description-field {
   width: min(400px, 100%);

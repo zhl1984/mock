@@ -56,6 +56,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "work-overview": "navigation.menus.workbench",
   "scene-dashboard": "navigation.menus.sceneDashboard",
   "scenario-config": "navigation.menus.scenarioConfig",
+  "scene-search": "semanticSearch.title",
   "label-management": "navigation.menus.labelManagement",
   "model-config": "navigation.menus.modelManagement",
   "rule-center": "navigation.menus.ruleManagement",

@@ -1,3 +1,23 @@
+import {
+  liveSearchEnabled,
+  loadRemoteState,
+  remoteRequest,
+  searchRemote,
+  updateRemoteDataset,
+  buildRemoteVectors,
+  generateRemoteDataset,
+  saveRemoteSettings,
+  importRemoteDataset,
+  type ImportInput,
+} from "./remote";
+export {
+  liveSearchEnabled,
+  liveSearchRoot,
+  testVectorConnection,
+  testStorageConnection,
+  scanRemoteStorage,
+} from "./remote";
+export type { ConnectionTest, StorageScan } from "./remote";
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getLabelTemplateMocks } from "@/views/label-management/mock-data";
 import { getScenarioDesignListApi } from "@/api/scenario-design";
@@ -59,6 +79,7 @@ function isState(value: unknown): value is SearchState {
 }
 /** 本地项目文件/远端内置样例统一入口，不写浏览器业务存储。 */
 export async function loadSearchState(): Promise<SearchState> {
+  if (liveSearchEnabled) return loadRemoteState();
   return (
     (await readMockStorage(KEY, isState)) ?? structuredClone(initialSearchState)
   );
@@ -90,6 +111,7 @@ export async function runSearch(
   userId: string,
   query: SearchQuery,
 ): Promise<SearchSnapshot> {
+  if (liveSearchEnabled) return searchRemote(userId, query);
   if (
     !query.text.trim() ||
     !query.datasetIds.length ||
@@ -185,6 +207,11 @@ export async function deleteSearchHistory(
   userId: string,
   id: string,
 ): Promise<void> {
+  if (liveSearchEnabled)
+    return remoteRequest<void>(
+      "DELETE",
+      `/histories/${id}?userId=${encodeURIComponent(userId)}`,
+    );
   await mutate((state) => {
     state.histories = state.histories.filter(
       (h) => h.id !== id || h.userId !== userId,
@@ -197,6 +224,12 @@ export async function addCandidates(
   searchId: string,
   ids: string[],
 ): Promise<void> {
+  if (liveSearchEnabled)
+    return remoteRequest<void>("POST", "/candidates", {
+      userId,
+      searchId,
+      ids,
+    });
   await mutate((state) => {
     const result = state.histories.find(
       (h) => h.id === searchId && h.userId === userId,
@@ -233,6 +266,8 @@ export async function addCandidates(
 }
 /** 移除只影响候选成员，原图与生成数据集均保留。 */
 export async function removeCandidates(ids: string[]): Promise<void> {
+  if (liveSearchEnabled)
+    return remoteRequest<void>("POST", "/candidates/remove", { ids });
   await mutate((state) => {
     state.candidates = state.candidates.filter(
       (c) => !ids.includes(c.sampleId),
@@ -268,6 +303,7 @@ export function resolveAnnotations(
 export async function generateDataset(
   input: GenerateInput,
 ): Promise<SearchDataset> {
+  if (liveSearchEnabled) return generateRemoteDataset(input);
   if (!input.name.trim() || !input.sceneIds.length || !input.sampleIds.length)
     throw new Error(tr("required"));
   const scenes = await getSearchScenes();
@@ -309,6 +345,7 @@ export async function updateDataset(
   id: number,
   patch: Pick<Partial<SearchDataset>, "autoVector" | "sceneIds">,
 ): Promise<void> {
+  if (liveSearchEnabled) return updateRemoteDataset(id, patch);
   await mutate((state) => {
     const item = state.datasets.find((d) => d.id === id);
     if (!item) throw new Error(tr("notFound"));
@@ -320,6 +357,10 @@ export async function buildDatasetVectors(
   id: number,
   complete = false,
 ): Promise<void> {
+  if (liveSearchEnabled) {
+    await buildRemoteVectors(id);
+    return;
+  }
   await mutate((state) => {
     const item = state.datasets.find((d) => d.id === id);
     if (!item) throw new Error(tr("notFound"));
@@ -331,14 +372,17 @@ export async function buildDatasetVectors(
   });
 }
 /** 新导入仅演示业务任务，不实际上传用户文件或连接对象存储。 */
-export async function createSearchImport(input: {
-  name: string;
-  description: string;
-  sceneIds: number[];
-  autoVector: boolean;
-  source: "browser" | "storage";
-  count: number;
-}): Promise<SearchDataset> {
+export async function createSearchImport(
+  input: ImportInput & {
+    name: string;
+    description: string;
+    sceneIds: number[];
+    autoVector: boolean;
+    source: "browser" | "storage";
+    count: number;
+  },
+): Promise<SearchDataset> {
+  if (liveSearchEnabled) return importRemoteDataset(input);
   if (!input.name.trim() || input.count < 1) throw new Error(tr("required"));
   return mutate((state) => {
     const ids = searchImages
@@ -370,6 +414,7 @@ export async function saveSettings(
     !(import.meta.env.DEV && permissions.includes("search-settings"))
   )
     throw new Error(tr("forbidden"));
+  if (liveSearchEnabled) return saveRemoteSettings(settings);
   if (
     !settings.model.trim() ||
     settings.threshold < 0 ||
@@ -397,7 +442,8 @@ export async function exportCandidates(
     throw new Error(tr("invalidSelection"));
   const answers = resolveAnnotations(ids, inherit);
   const rows = [...new Set(ids)].map((id) => {
-    const image = searchImages.find((i) => i.id === id)!;
+    const image = (state.images ?? searchImages).find((i) => i.id === id);
+    if (!image) throw new Error(tr("notFound"));
     const candidate = state.candidates.find((c) => c.sampleId === id)!;
     return {
       sampleId: id,
@@ -456,6 +502,7 @@ export async function ensureDatasetMetadata(dataset: {
   description: string | null;
   itemCount: number;
 }): Promise<void> {
+  if (liveSearchEnabled) return;
   await mutate((state) => {
     if (state.datasets.some((item) => item.id === dataset.id)) return;
     state.datasets.push({
@@ -474,4 +521,16 @@ export async function ensureDatasetMetadata(dataset: {
       inherited: {},
     });
   });
+}
+
+/** API提供绝对URL时直接使用，历史设计样例继续按部署BASE_URL解析。 */
+export function resolveSearchImageUrl(url: string): string {
+  return /^https?:\/\//.test(url) ? url : import.meta.env.BASE_URL + url;
+}
+
+/** 按当前原图地址读取下载内容，参数为图片URL，返回二进制Blob；失败交由页面提示。 */
+export async function downloadSearchImage(url: string): Promise<Blob> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Image download failed");
+  return response.blob();
 }

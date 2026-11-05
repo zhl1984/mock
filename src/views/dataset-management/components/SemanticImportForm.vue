@@ -4,7 +4,12 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { UploadOutlined } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
-import { createSearchImport } from "@/api/semantic-search";
+import {
+  createSearchImport,
+  scanRemoteStorage,
+  liveSearchEnabled,
+  type StorageScan,
+} from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSearchText } from "@/views/semantic-search/useText";
@@ -23,6 +28,8 @@ const files = ref<File[]>([]);
 const connection = ref<string>();
 const prefix = ref("");
 const scanned = ref(false);
+const scanResult = ref<StorageScan>();
+const scanning = ref(false);
 const saving = ref(false);
 const progress = ref(0);
 const fileInput = ref<HTMLInputElement>();
@@ -37,35 +44,49 @@ const connections = computed(
 );
 const count = computed(() =>
   source.value === "storage"
-    ? 24
-    : mode.value === "archive" && files.value.length
-      ? 24
-      : files.value.length,
+    ? (scanResult.value?.count ?? 0)
+    : files.value.length,
 );
 const label = computed(() =>
   files.value.length
     ? `${files.value.length} · ${files.value[0]?.name}`
     : t("datasetManagement.create.upload.select"),
 );
-/** 原生文件夹选择仅采集元数据，不保存真实文件到Mock。 */
+/** 保留所选File对象，通过API分块上传，重试可使用相同文件断点。 */
 function chooseFiles(event: Event) {
   const input = event.target;
   if (input instanceof HTMLInputElement) files.value = [...(input.files ?? [])];
 }
-/** 拖入文件只更新本地选择清单，原文件内容不写入Mock。 */
+/** 拖入图片复用文件选择流程，提交前不自动发起网络上传。 */
 function handleDrop(event: DragEvent): void {
   files.value = [...(event.dataTransfer?.files ?? [])];
 }
-/** 扫描演示先确认连接和目录，修改后必须重新扫描。 */
-function scan() {
-  if (!connection.value || !prefix.value.trim()) {
+/** 先扫描真实桶目录，配置改变后必须重新确认导入范围。 */
+async function scan() {
+  const selected = store.state?.settings.connections.find(
+    (item) => item.id === connection.value,
+  );
+  if (!selected) {
     message.warning(tr("required"));
     return;
   }
-  scanned.value = true;
+  scanning.value = true;
+  scanned.value = false;
+  try {
+    scanResult.value = await scanRemoteStorage({
+      ...selected,
+      prefix: prefix.value,
+    });
+    scanned.value = true;
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : tr("failed"));
+  } finally {
+    scanning.value = false;
+  }
 }
-/** 本轮新流程只模拟任务，原单文件真实接口仍由原组件负责。 */
+/** 实际上传和导入完成后跳转详情，向量按配置在后台异步生成。 */
 async function submit() {
+  if (saving.value) return;
   if (
     !name.value.trim() ||
     !count.value ||
@@ -75,7 +96,7 @@ async function submit() {
     return;
   }
   saving.value = true;
-  progress.value = 35;
+  progress.value = 0;
   try {
     const item = await createSearchImport({
       name: name.value,
@@ -84,6 +105,11 @@ async function submit() {
       autoVector: autoVector.value,
       source: source.value,
       count: count.value,
+      files: files.value,
+      scanId: scanResult.value?.id,
+      onProgress: (value) => {
+        progress.value = value;
+      },
     });
     progress.value = 100;
     await store.refresh();
@@ -92,8 +118,8 @@ async function submit() {
       .catch(() => message.warning(tr("realDatasetUnavailable")));
     message.success(tr("imported"));
     void router.push(`/dataset-management/${item.id}`);
-  } catch {
-    message.error(tr("failed"));
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : tr("failed"));
   } finally {
     saving.value = false;
   }
@@ -102,7 +128,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
 </script>
 <template>
   <DmAppFormPageShell>
-    <a-form class="app-form-page-form" layout="vertical">
+    <a-form class="app-form-page-form" layout="vertical" :disabled="saving">
       <a-form-item :label="tr('name')" required
         ><a-input v-model:value="name" :placeholder="tr('namePlaceholder')"
       /></a-form-item>
@@ -154,11 +180,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
             hidden
             :multiple="mode !== 'archive'"
             :webkitdirectory="mode === 'folder' ? true : undefined"
-            :accept="
-              mode === 'archive'
-                ? '.zip,.rar,.7z,.tar,.gz'
-                : 'image/jpeg,image/png'
-            "
+            :accept="mode === 'archive' ? '.zip' : 'image/jpeg,image/png'"
             @change="chooseFiles" /></a-form-item
       ></template>
       <template v-else
@@ -171,12 +193,17 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
           ><a-input
             v-model:value="prefix"
             @change="scanned = false" /></a-form-item
-        ><a-button class="m-b-20" @click="scan">{{ tr("scan") }}</a-button
+        ><a-button class="m-b-20" :loading="scanning" @click="scan">{{
+          tr("scan")
+        }}</a-button
         ><a-alert
           v-if="scanned"
           type="info"
           :message="
-            tr('scanSummary', { count: 24, size: '18.6 MB', failed: 0 })
+            tr('realScanSummary', {
+              count: scanResult?.count ?? 0,
+              failed: scanResult?.failed ?? 0,
+            })
           "
           class="m-b-20"
       /></template>
@@ -195,7 +222,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
     </a-form>
     <template #actions
       ><a-button type="primary" :loading="saving" @click="submit">{{
-        tr("simulateImport")
+        liveSearchEnabled ? t("common.confirmAction") : tr("simulateImport")
       }}</a-button
       ><a-button
         :disabled="saving"
@@ -225,8 +252,8 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
 .sif-upload:hover {
   border-color: var(--dm-primary);
 }
-/* 显式隐藏原生选择器，避免表单输入框样式覆盖hidden属性。 */
-.sif-file-input {
+/* 提高优先级以覆盖 Ant Design 表单的 input[type="file"] 显示规则。 */
+.app-form-page-form .sif-file-input[type="file"] {
   display: none;
 }
 .sif-upload-icon {

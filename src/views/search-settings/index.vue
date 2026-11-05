@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { message } from "ant-design-vue";
-import { PlusOutlined, DeleteOutlined } from "@ant-design/icons-vue";
-import { saveSettings, type SearchSettings } from "@/api/semantic-search";
+import {
+  PlusOutlined,
+  DeleteOutlined,
+  ApiOutlined,
+} from "@ant-design/icons-vue";
+import {
+  saveSettings,
+  testVectorConnection,
+  testStorageConnection,
+  type SearchSettings,
+} from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useUserStore } from "@/stores/user";
 import { useSearchText } from "@/views/semantic-search/useText";
@@ -11,7 +20,6 @@ const store = useSemanticSearchStore();
 const user = useUserStore();
 const form = ref<SearchSettings>();
 const saving = ref(false);
-const upgrade = ref(false);
 const error = ref(false);
 // 本地与菜单共用运维授权，远端仍严格使用R0角色设置。
 const permissions = computed(() =>
@@ -24,7 +32,6 @@ const admin = computed(
     user.user?.roleCode === "R0" ||
     (import.meta.env.DEV && permissions.value.includes("search-settings")),
 );
-const draftVersion = ref("");
 /** 只复制配置草稿，不让输入直接修改共享集合。 */
 async function load() {
   try {
@@ -37,7 +44,14 @@ async function load() {
 }
 /** 仅管理员能保存；失败保留全部表单输入。 */
 async function save() {
-  if (!form.value) return;
+  if (!form.value || saving.value) return;
+  if (
+    !form.value.endpoint.trim() ||
+    form.value.connections.some((item) => item.enabled && !item.endpoint.trim())
+  ) {
+    message.warning(tr("endpointRequired"));
+    return;
+  }
   saving.value = true;
   try {
     await saveSettings(
@@ -73,18 +87,83 @@ function removeConnection(id: string) {
   if (form.value)
     form.value.connections = form.value.connections.filter((c) => c.id !== id);
 }
-/** 模拟升级保持原模型可用，用户完成后才写入新版本。 */
-async function finishUpgrade() {
-  if (!form.value || !draftVersion.value.trim()) return;
-  form.value.model = draftVersion.value.trim();
-  await save();
-  upgrade.value = false;
+const tests = shallowRef<Record<string, { ok: boolean; text: string }>>({});
+const testing = ref<string>();
+/** 地址变化后失效旧版本和连通结果，避免显示另一服务的信息。 */
+function handleEndpointChange(): void {
+  if (form.value) form.value.model = "";
+  tests.value = {};
 }
-const tests = shallowRef<string[]>([]);
-/** 连接测试只展示设计反馈，不调用任何真实远程地址。 */
-function testConnection(id: string) {
-  tests.value = [...tests.value, id];
-  message.info(tr("testFeedback"));
+/** 连接参数变更即清空旧结果，加载或重置草稿也不保留测试结论。 */
+watch(
+  () => form.value,
+  () => {
+    tests.value = {};
+  },
+  { deep: true },
+);
+/** 真实编码或存储探针完成后，将服务版本及结果同步到当前配置。 */
+async function testConnection(id: string) {
+  if (!form.value || testing.value) return;
+  const connection = form.value.connections.find((item) => item.id === id);
+  const endpoint = id === "vector" ? form.value.endpoint : connection?.endpoint;
+  if (!endpoint?.trim()) {
+    message.warning(tr("endpointRequired"));
+    return;
+  }
+  const draft = form.value;
+  const parameters = JSON.stringify(id === "vector" ? endpoint : connection);
+  testing.value = id;
+  try {
+    const result =
+      id === "vector"
+        ? await testVectorConnection(endpoint)
+        : connection
+          ? await testStorageConnection(connection)
+          : undefined;
+    if (!result?.ok) throw new Error(tr("failed"));
+    // 丢弃重置或修改参数期间返回的结果。
+    if (
+      form.value !== draft ||
+      JSON.stringify(
+        id === "vector"
+          ? draft.endpoint
+          : draft.connections.find((item) => item.id === id),
+      ) !== parameters
+    )
+      return;
+    if (id === "vector") draft.model = result.model ?? "";
+    await nextTick();
+    tests.value = {
+      ...tests.value,
+      [id]: {
+        ok: true,
+        text:
+          id === "vector"
+            ? tr("vectorTestPassed", { dimension: result.dimension ?? 0 })
+            : tr("storageTestPassed"),
+      },
+    };
+  } catch (cause) {
+    if (
+      form.value !== draft ||
+      JSON.stringify(
+        id === "vector"
+          ? draft.endpoint
+          : draft.connections.find((item) => item.id === id),
+      ) !== parameters
+    )
+      return;
+    tests.value = {
+      ...tests.value,
+      [id]: {
+        ok: false,
+        text: cause instanceof Error ? cause.message : tr("failed"),
+      },
+    };
+  } finally {
+    testing.value = undefined;
+  }
 }
 onMounted(load);
 </script>
@@ -100,25 +179,36 @@ onMounted(load);
       <h1 class="font-xl font-bold m-0 m-b-20">{{ tr("settings") }}</h1>
       <a-form v-if="form" class="app-form-page-form" layout="vertical">
         <h2 class="font-md font-bold">{{ tr("service") }}</h2>
-        <a-form-item :label="tr('endpoint')"
-          ><a-input
-            v-model:value="form.endpoint"
-            :placeholder="tr('endpointPlaceholder')"
-        /></a-form-item>
-        <a-form-item :label="tr('model')" required
-          ><a-input v-model:value="form.model"
-        /></a-form-item>
-        <div class="items-center gap-8 m-b-24">
-          <a-button @click="testConnection('vector')">{{
-            tr("serviceTest")
-          }}</a-button
-          ><a-button
-            @click="
-              upgrade = true;
-              draftVersion = form.model;
-            "
-            >{{ tr("upgrade") }}</a-button
-          >
+        <div class="sset-service-row flex gap-16">
+          <a-form-item :label="tr('endpoint')" required>
+            <a-input
+              v-model:value="form.endpoint"
+              :placeholder="tr('endpointPlaceholder')"
+              @change="handleEndpointChange"
+            />
+          </a-form-item>
+          <a-form-item :label="tr('model')" class="sset-model-field">
+            <div class="sset-model-controls items-center gap-8">
+              <a-input :value="form.model" disabled />
+
+              <a-tooltip :title="tr('serviceTest')">
+                <a-button
+                  :aria-label="tr('serviceTest')"
+                  :loading="testing === 'vector'"
+                  :disabled="!!testing && testing !== 'vector'"
+                  @click="testConnection('vector')"
+                  ><template #icon><ApiOutlined /></template
+                ></a-button>
+              </a-tooltip>
+              <span
+                v-if="tests.vector"
+                role="status"
+                class="sset-test-result"
+                :class="{ 'sset-test-result--error': !tests.vector.ok }"
+                >{{ tests.vector.text }}</span
+              >
+            </div>
+          </a-form-item>
         </div>
         <a-form-item :label="tr('defaultThreshold')" required
           ><a-input-number
@@ -164,18 +254,32 @@ onMounted(load);
           <a-form layout="vertical" class="sset-grid"
             ><a-form-item :label="tr('connectionName')"
               ><a-input v-model:value="connection.name" /></a-form-item
-            ><a-form-item :label="tr('endpoint')"
+            ><a-form-item :label="tr('endpoint')" required
               ><a-input
                 v-model:value="connection.endpoint"
                 :placeholder="tr('endpointPlaceholder')" /></a-form-item
             ><a-form-item :label="tr('bucket')"
               ><a-input v-model:value="connection.bucket" /></a-form-item
             ><a-form-item :label="tr('prefix')"
-              ><a-input
-                v-model:value="connection.prefix" /></a-form-item></a-form
-          ><a-button @click="testConnection(connection.id)">{{
-            tr("serviceTest")
-          }}</a-button>
+              ><a-input v-model:value="connection.prefix" /></a-form-item
+          ></a-form>
+          <div class="items-center gap-8">
+            <a-tooltip :title="tr('serviceTest')"
+              ><a-button
+                :aria-label="tr('serviceTest')"
+                :loading="testing === connection.id"
+                :disabled="!!testing && testing !== connection.id"
+                @click="testConnection(connection.id)"
+                ><template #icon><ApiOutlined /></template></a-button
+            ></a-tooltip>
+            <span
+              v-if="tests[connection.id]"
+              role="status"
+              class="sset-test-result"
+              :class="{ 'sset-test-result--error': !tests[connection.id]?.ok }"
+              >{{ tests[connection.id]?.text }}</span
+            >
+          </div>
         </div>
       </div>
       <template #actions
@@ -187,23 +291,50 @@ onMounted(load);
         }}</a-button></template
       >
     </DmAppFormPageShell>
-    <a-modal
-      :open="upgrade"
-      :title="tr('upgrade')"
-      :ok-text="tr('finishJob')"
-      centered
-      @ok="finishUpgrade"
-      @cancel="upgrade = false"
-      ><a-form layout="vertical"
-        ><a-form-item :label="tr('model')"
-          ><a-input v-model:value="draftVersion" /></a-form-item></a-form
-      ><a-progress :percent="50" status="active"
-    /></a-modal>
   </main>
 </template>
 <style scoped>
 .search-settings-page {
   height: 100%;
+}
+.sset-service-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.sset-service-row > :deep(.ant-form-item) {
+  flex: 0 0 400px;
+  width: 400px;
+}
+/* 测试控件紧随模型输入，结果增长不挤压模型宽度。 */
+.sset-service-row > .sset-model-field {
+  flex: 0 0 auto;
+  width: auto;
+}
+/* 覆盖表单壳400px内容限制，让模型、按钮和结果按固有尺寸排列。 */
+.search-settings-page
+  .sset-model-field
+  :deep(.ant-form-item-control-input-content) {
+  width: max-content;
+  max-width: none;
+}
+.sset-model-controls > :deep(.ant-input) {
+  flex: 0 0 400px;
+  width: 400px;
+}
+.sset-model-controls > :deep(.ant-btn) {
+  flex-shrink: 0;
+}
+/* 服务地址与模型同行时，表单宽度只在此页扩展。 */
+.search-settings-page :deep(.app-form-page-form) {
+  width: min(1400px, 100%);
+}
+.sset-test-result {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--dm-success);
+}
+.sset-test-result--error {
+  color: var(--dm-error);
 }
 .sset-muted {
   color: var(--dm-text-3);

@@ -5,7 +5,8 @@ import {
   DeleteOutlined,
   PlusOutlined,
 } from "@ant-design/icons-vue";
-import { searchImages } from "@/api/semantic-search";
+import { resolveSearchImageUrl } from "@/api/semantic-search";
+import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useSearchText } from "../useText";
 const props = defineProps<{
   ids: string[];
@@ -22,14 +23,15 @@ const emit = defineEmits<{
   remove: [id: string];
 }>();
 const { tr } = useSearchText();
+const store = useSemanticSearchStore();
 const cards = computed(() =>
   props.ids.flatMap((id) => {
-    const image = searchImages.find((item) => item.id === id);
+    const image = store.images.find((item) => item.id === id);
     return image
       ? [
           {
             ...image,
-            url: import.meta.env.BASE_URL + image.url,
+            url: resolveSearchImageUrl(image.url),
             selected: props.selected.includes(id),
             inPool: props.candidateIds.includes(id),
             score: props.scores?.[id],
@@ -101,7 +103,7 @@ function handleSelect(id: string) {
 <style scoped>
 .search-image-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
 }
 .sig-card {
@@ -174,19 +176,20 @@ function handleSelect(id: string) {
 .sig-muted {
   color: var(--dm-text-3);
 }
-@media (max-width: 1450px) {
+/* 与数据集详情保持相同断点，少量结果仍占固定列宽。 */
+@media (max-width: 1400px) {
+  .search-image-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 992px) {
   .search-image-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 768px) {
   .search-image-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 600px) {
-  .search-image-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

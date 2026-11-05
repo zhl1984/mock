@@ -1,0 +1,177 @@
+"""HTTP boundary for the platform's shared, non-production search environment."""
+import io
+import json
+import os
+import time
+import uuid
+import zipfile
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from PIL import Image
+from repository import Repository, PUBLIC_ROOT
+from service import PlatformService, valid_prefix
+from storage import S3Storage
+
+MAX_FILE=100*1024*1024
+MAX_ARCHIVE=512*1024*1024
+MAX_IMAGES=2000
+PREFIX='/api/platform'
+
+def create_app(service):
+    """Reuse installed FastAPI; fixed destinations prevent arbitrary-URL connection tests."""
+    app=FastAPI(title='Annotation Platform Test API')
+    origins=['http://127.0.0.1:3000','http://localhost:3000','http://ui.sc.test.whdei.com:8191',
+             'http://sc.test.whdei.com:8191','http://sc.dev.whdei.com:8190',
+             'https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443']
+    app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST','PUT','DELETE','OPTIONS'],
+                       allow_headers=['Content-Type'],expose_headers=['Upload-Offset'])
+    @app.exception_handler(ValueError)
+    async def invalid(request,exc): return JSONResponse({'code':'INVALID_REQUEST','message':str(exc)},status_code=400)
+    @app.exception_handler(Exception)
+    async def failure(request,exc):
+        import logging
+        logging.exception('platform request failed')
+        return JSONResponse({'code':'SERVICE_ERROR','message':'测试服务处理失败，请检查服务日志或连接状态'},status_code=503)
+    def ok(data=None): return {'code':'0','data':data,'message':''}
+    async def body(request):
+        payload=await request.json()
+        if not isinstance(payload,dict): raise ValueError('请求必须为JSON对象')
+        return payload
+    def check_storage(connection):
+        """The demo serves one configured S3 bucket, not arbitrary internet endpoints."""
+        if connection.get('endpoint','').rstrip('/')!=PUBLIC_ROOT.split('/api/')[0] or connection.get('bucket')!=service.storage.bucket:
+            raise ValueError('请输入本项目已部署的存储地址和桶名称')
+        valid_prefix(connection.get('prefix',''))
+    @app.get(PREFIX+'/state')
+    def state(): return ok(service.repo.state())
+    @app.get(PREFIX+'/health')
+    def health(): return ok({'ok':service.encoder.state=='ready','modelState':service.encoder.state,'dimension':service.dimension,'service':'annotation-platform'})
+    @app.post(PREFIX+'/test/vector')
+    async def test_vector(request:Request):
+        payload=await body(request)
+        if payload.get('endpoint','').rstrip('/')!=PUBLIC_ROOT: raise ValueError('请输入本项目已部署的检索服务地址')
+        start=time.monotonic()
+        from starlette.concurrency import run_in_threadpool
+        result=await run_in_threadpool(service.connection_test)
+        return ok({**result,'elapsedMs':round((time.monotonic()-start)*1000)})
+    @app.post(PREFIX+'/test/storage')
+    async def test_storage(request:Request):
+        connection=await body(request); check_storage(connection)
+        from starlette.concurrency import run_in_threadpool
+        return ok(await run_in_threadpool(service.storage.test))
+    @app.put(PREFIX+'/settings')
+    async def settings(request:Request):
+        value=await body(request)
+        if value.get('endpoint','').rstrip('/')!=PUBLIC_ROOT: raise ValueError('服务地址与已部署服务不一致')
+        if value.get('model')!=service.repo.state()['settings']['model']: raise ValueError('模型版本由已部署服务确定，不能通过修改名称升级')
+        if not isinstance(value.get('historyDays'),int) or not 1<=value['historyDays']<=3650 or not 0<=value.get('threshold',-1)<=1:
+            raise ValueError('门槛或历史保留期无效')
+        for conn in value.get('connections',[]): check_storage(conn)
+        service.repo.change(lambda s:s.update(settings=value))
+        return ok()
+    @app.get(PREFIX+'/uploads/{upload_id}')
+    def upload_status(upload_id:str): return ok({'offset':service.repo.upload_offset(upload_id)})
+    @app.put(PREFIX+'/uploads/{upload_id}')
+    async def upload(upload_id:str,request:Request, name:str, offset:int=0, last:bool=False):
+        """Append one bounded chunk; acknowledgement advances only after disk flush."""
+        path=service.repo.upload_path(upload_id)
+        if PurePosixPath(name).name!=name or '\\' in name: raise ValueError('文件名无效')
+        limit=MAX_ARCHIVE if name.lower().endswith('.zip') else MAX_FILE
+        length=int(request.headers.get('content-length','0'))
+        if length>4*1024*1024 or offset<0 or offset+length>limit: raise ValueError('上传分块或文件大小超出限制')
+        content=await request.body()
+        if len(content)>4*1024*1024 or offset+len(content)>limit: raise ValueError('上传内容超出限制')
+        with service.repo.lock:
+            current=service.repo.upload_offset(upload_id)
+            if current!=offset: raise ValueError(f'上传偏移不匹配，已接收{current}字节')
+            with path.open('ab') as f: f.write(content); f.flush(); os.fsync(f.fileno())
+            if last: path.with_suffix('.json').write_text(json.dumps({'name':name,'size':offset+len(content)}))
+        return ok({'offset':offset+len(content),'complete':last})
+    @app.post(PREFIX+'/storage/scan')
+    async def scan(request:Request):
+        connection=await body(request); check_storage(connection)
+        from starlette.concurrency import run_in_threadpool
+        keys=await run_in_threadpool(service.storage.list,valid_prefix(connection.get('prefix','')))
+        images=[k for k in keys if k.lower().endswith(('.jpg','.jpeg','.png'))]
+        if len(images)>MAX_IMAGES: raise ValueError('本轮单次导入上限2000张，请缩小目录范围')
+        scan_id=uuid.uuid4().hex
+        service.repo.change(lambda s:s.setdefault('scans',{}).update({scan_id:images}))
+        return ok({'id':scan_id,'count':len(images),'failed':len(keys)-len(images)})
+    def import_files(payload):
+        """Decode successful files independently; one damaged image never fabricates a sample."""
+        ids,errors=[],[]
+        prefix='road-images/'
+        if payload.get('source')=='storage':
+            keys=service.repo.state().get('scans',{}).get(payload.get('scanId'))
+            if keys is None: raise ValueError('请先扫描存储目录')
+            for key in keys:
+                try:
+                    content=service.storage.get(key)
+                    if len(content)>MAX_FILE: raise ValueError('图片超过100MiB')
+                    ids.append(service.store_image(PurePosixPath(key).name,content,prefix)['id'])
+                except Exception as exc: errors.append({'name':key,'reason':str(exc)[:300]})
+        else:
+            uploads=payload.get('uploads',[])
+            if not uploads or len(uploads)>MAX_IMAGES: raise ValueError('请选择1至2000个文件')
+            total=0
+            for upload_id in uploads:
+                path=service.repo.upload_path(upload_id); meta=path.with_suffix('.json')
+                if not meta.exists(): raise ValueError('文件尚未上传完成')
+                name=json.loads(meta.read_text())['name']
+                try:
+                    if name.lower().endswith('.zip'):
+                        with zipfile.ZipFile(path) as archive:
+                            entries=archive.infolist()
+                            if len(entries)>MAX_IMAGES*2: raise ValueError('压缩包条目过多')
+                            for entry in entries:
+                                if entry.is_dir(): continue
+                                parts=PurePosixPath(entry.filename)
+                                if parts.is_absolute() or '..' in parts.parts or '\\' in entry.filename or (entry.external_attr>>16)&0o170000==0o120000:
+                                    raise ValueError('压缩包包含不安全路径或符号链接')
+                                total+=entry.file_size
+                                if total>MAX_ARCHIVE or entry.file_size>MAX_FILE or len(ids)>=MAX_IMAGES: raise ValueError('压缩包解压容量或图片数量超出限制')
+                                if not entry.filename.lower().endswith(('.jpg','.jpeg','.png')): continue
+                                try: ids.append(service.store_image(parts.name,archive.read(entry),prefix)['id'])
+                                except Exception as exc: errors.append({'name':entry.filename,'reason':str(exc)[:300]})
+                    else: ids.append(service.store_image(name,path.read_bytes(),prefix)['id'])
+                except Exception as exc: errors.append({'name':name,'reason':str(exc)[:300]})
+            # Completed chunks are removed only after a dataset has been created successfully.
+        item=service.create_dataset(payload,ids,errors)
+        for upload_id in payload.get('uploads',[]):
+            path=service.repo.upload_path(upload_id)
+            path.unlink(missing_ok=True); path.with_suffix('.json').unlink(missing_ok=True)
+        return item
+    @app.post(PREFIX+'/imports')
+    async def imports(request:Request):
+        from starlette.concurrency import run_in_threadpool
+        return ok(await run_in_threadpool(import_files,await body(request)))
+    @app.put(PREFIX+'/datasets/{dataset_id}')
+    async def update(dataset_id:int,request:Request):
+        service.update_dataset(dataset_id,await body(request)); return ok()
+    @app.post(PREFIX+'/datasets/{dataset_id}/vectors')
+    def vectors(dataset_id:int): return ok(service.start_vectors(dataset_id))
+    @app.post(PREFIX+'/searches')
+    async def search(request:Request):
+        from starlette.concurrency import run_in_threadpool
+        value=await body(request)
+        return ok(await run_in_threadpool(service.search,value['userId'],value['query']))
+    @app.delete(PREFIX+'/histories/{history_id}')
+    def remove_history(history_id:str,userId:str):
+        service.repo.change(lambda s:s.update(histories=[h for h in s['histories'] if not(h['id']==history_id and h['userId']==userId)])); return ok()
+    @app.post(PREFIX+'/candidates')
+    async def add_candidate(request:Request):
+        value=await body(request); service.add_candidates(value['userId'],value['searchId'],value['ids']); return ok()
+    @app.post(PREFIX+'/candidates/remove')
+    async def remove_candidate(request:Request):
+        value=await body(request)
+        service.repo.change(lambda s:s.update(candidates=[c for c in s['candidates'] if c['sampleId'] not in value['ids']])); return ok()
+    @app.post(PREFIX+'/datasets/generate')
+    async def generate(request:Request): return ok(service.generate(await body(request)))
+    @app.get(PREFIX+'/files/{sample_id}')
+    def files(sample_id:str):
+        image=service.image(sample_id)
+        return Response(service.storage.get(image['objectKey']),media_type=image['mime'],headers={'Cache-Control':'private, max-age=3600'})
+    return app

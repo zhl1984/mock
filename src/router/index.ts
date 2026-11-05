@@ -926,7 +926,7 @@ const businessRoutes: RouteRecordRaw[] = [
       titleKey: "navigation.menus.sceneDashboard",
       groupKey: "navigation.groups.configuration",
       groupOrder: 30,
-      order: 70,
+      order: 50,
       icon: AppstoreAddOutlined,
     },
   },

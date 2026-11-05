@@ -1,0 +1,45 @@
+"""HTTP boundary tests exercise actual requests with no GPU or external storage."""
+import io
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from fastapi.testclient import TestClient
+from app import create_app
+from repository import Repository, PUBLIC_ROOT
+from service import PlatformService
+from test_service import Bucket, Encoder
+
+class HttpTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.bucket=Bucket();self.bucket.bucket='annotation-images'
+        self.service=PlatformService(Repository(Path(self.tmp.name)),self.bucket,Encoder(),dimension=3)
+        self.client=TestClient(create_app(self.service))
+    def tearDown(self):
+        self.service.worker.shutdown(wait=True);self.client.close();self.tmp.cleanup()
+    def test_chunk_offsets_and_real_connection_requests(self):
+        path='/api/platform/uploads/upload-1?name=test.png&offset=0&last=false'
+        response=self.client.put(path,content=b'first')
+        self.assertEqual(response.json()['data']['offset'],5)
+        self.assertEqual(self.client.put(path,content=b'again').status_code,400)
+        self.assertEqual(self.client.get('/api/platform/uploads/upload-1').json()['data']['offset'],5)
+        response=self.client.post('/api/platform/test/vector',json={'endpoint':PUBLIC_ROOT})
+        self.assertEqual(response.json()['data']['dimension'],3)
+        self.assertEqual(self.client.post('/api/platform/test/vector',json={'endpoint':'http://169.254.169.254'}).status_code,400)
+    def test_zip_traversal_and_invalid_images_do_not_create_samples(self):
+        buffer=io.BytesIO()
+        with zipfile.ZipFile(buffer,'w') as archive: archive.writestr('../escape.png',b'bad')
+        response=self.client.put('/api/platform/uploads/archive-1?name=test.zip&offset=0&last=true',content=buffer.getvalue())
+        self.assertEqual(response.status_code,200)
+        response=self.client.post('/api/platform/imports',json={'name':'unsafe','sceneIds':[1],'source':'browser','uploads':['archive-1']})
+        self.assertEqual(response.status_code,400)
+        self.assertEqual(self.service.repo.state()['images'],[])
+    def test_cors_allows_platform_but_rejects_unknown_origin(self):
+        headers={'Origin':'http://127.0.0.1:3000','Access-Control-Request-Method':'PUT','Access-Control-Request-Headers':'content-type'}
+        response=self.client.options('/api/platform/uploads/test',headers=headers)
+        self.assertEqual(response.headers.get('access-control-allow-origin'),'http://127.0.0.1:3000')
+        response=self.client.options('/api/platform/state',headers={**headers,'Origin':'https://unrelated.example'})
+        self.assertEqual(response.status_code,400)
+
+if __name__=='__main__': unittest.main()

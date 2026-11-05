@@ -42,6 +42,25 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     permissionKey: "config",
     children: [
       {
+        menuName: "场景看板",
+        menuType: 2,
+        permissionKey: "scene-dashboard",
+        children: [],
+      },
+      {
+        menuName: "场景列表",
+        menuType: 2,
+        permissionKey: "scenario-config",
+        children: [
+          {
+            menuName: "开发配置",
+            menuType: 3,
+            permissionKey: "development-config",
+            children: [],
+          },
+        ],
+      },
+      {
         menuName: "场景检索",
         menuType: 2,
         permissionKey: "scene-search",
@@ -58,25 +77,6 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
                 children: [],
               },
             ],
-          },
-        ],
-      },
-      {
-        menuName: "场景看板",
-        menuType: 2,
-        permissionKey: "scene-dashboard",
-        children: [],
-      },
-      {
-        menuName: "场景列表",
-        menuType: 2,
-        permissionKey: "scenario-config",
-        children: [
-          {
-            menuName: "开发配置",
-            menuType: 3,
-            permissionKey: "development-config",
-            children: [],
           },
         ],
       },

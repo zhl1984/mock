@@ -1,4 +1,4 @@
-/** 新设计仅使用项目Mock；不扩展当前生产数据集或向量接口契约。 */
+/** 检索服务业务模型，与平台原有数据集接口隔离。 */
 export interface SearchDataset {
   id: number;
   name: string;
@@ -14,6 +14,7 @@ export interface SearchDataset {
   failed: number;
   inherited: Record<string, string>;
   templateId?: string;
+  errors?: { sampleId?: string; name?: string; reason: string }[];
 }
 /** 原图为本地复制的公开样例；关键词和相似度只是可交互设计数据。 */
 export interface SearchImage {
@@ -93,6 +94,8 @@ export interface SearchState {
   candidates: Candidate[];
   histories: SearchSnapshot[];
   settings: SearchSettings;
+  images?: SearchImage[];
+  jobs?: SearchJob[];
 }
 export interface InheritanceInput {
   enabled: boolean;
@@ -105,4 +108,15 @@ export interface GenerateInput extends InheritanceInput {
   name: string;
   description: string;
   sceneIds: number[];
+}
+
+/** 服务端向量任务进度，页面只轮询，不人工伪造完成。 */
+export interface SearchJob {
+  id: string;
+  datasetId: number;
+  status: "queued" | "running" | "done" | "partial" | "failed";
+  completed: number;
+  total: number;
+  errors: { sampleId?: string; reason: string }[];
+  error?: string;
 }

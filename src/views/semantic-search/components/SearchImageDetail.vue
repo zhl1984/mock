@@ -8,8 +8,15 @@ import {
   ZoomInOutlined,
   ZoomOutOutlined,
   ExpandOutlined,
+  RotateRightOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons-vue";
-import { searchImages, type SearchSnapshot } from "@/api/semantic-search";
+import {
+  resolveSearchImageUrl,
+  downloadSearchImage,
+  type SearchSnapshot,
+} from "@/api/semantic-search";
+import { message } from "ant-design-vue";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useSearchText } from "../useText";
 const props = defineProps<{
@@ -27,14 +34,43 @@ const { tr } = useSearchText();
 const dialog = ref<HTMLElement>();
 const thumbnails = ref<HTMLElement>();
 const scale = ref(1);
+const rotation = ref(0);
+const originalSize = ref(false);
 const failed = ref(false);
 const image = computed(() =>
-  searchImages.find((item) => item.id === props.sampleId),
+  store.images.find((item) => item.id === props.sampleId),
 );
 const imageUrl = computed(() =>
-  image.value ? import.meta.env.BASE_URL + image.value.url : "",
+  image.value ? resolveSearchImageUrl(image.value.url) : "",
 );
-const imageStyle = computed(() => ({ transform: `scale(${scale.value})` }));
+const imageStyle = computed(() => ({
+  transform: `scale(${scale.value}) rotate(${rotation.value}deg)`,
+  maxWidth: originalSize.value ? "none" : "100%",
+  maxHeight: originalSize.value ? "none" : "100%",
+}));
+/** 顺时针旋转当前图片，切图时归零。 */
+function handleRotate(): void {
+  rotation.value = (rotation.value + 90) % 360;
+}
+/** 在适应窗口与原始像素尺寸间切换，保留当前旋转。 */
+function handleFit(original = false): void {
+  originalSize.value = original;
+  scale.value = 1;
+}
+/** 下载当前原图；使用链接触发下载，不改变详情页和选择状态。 */
+async function handleDownload(): Promise<void> {
+  if (!image.value) return;
+  try {
+    const url = URL.createObjectURL(await downloadSearchImage(imageUrl.value));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = image.value.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    message.error(tr("downloadFailed"));
+  }
+}
 const index = computed(() => props.ids.indexOf(props.sampleId ?? ""));
 const candidate = computed(() =>
   store.candidates.find((item) => item.sampleId === props.sampleId),
@@ -49,9 +85,9 @@ const hit = computed(() =>
 );
 const thumbs = computed(() =>
   props.ids.flatMap((id) => {
-    const item = searchImages.find((entry) => entry.id === id);
+    const item = store.images.find((entry) => entry.id === id);
     return item
-      ? [{ id, name: item.name, url: import.meta.env.BASE_URL + item.url }]
+      ? [{ id, name: item.name, url: resolveSearchImageUrl(item.url) }]
       : [];
   }),
 );
@@ -141,6 +177,8 @@ watch(
   () => props.sampleId,
   async () => {
     scale.value = 1;
+    rotation.value = 0;
+    originalSize.value = false;
     failed.value = false;
     await nextTick();
     // 多图时保持当前缩略图可见；不滚动底层业务列表。
@@ -205,6 +243,16 @@ onBeforeUnmount(restorePage);
               <RightOutlined /></button
           ></a-tooltip>
           <div class="sid-zoom items-center gap-8">
+            <a-tooltip :title="tr('rotateImage')"
+              ><button
+                class="sid-tool"
+                type="button"
+                :aria-label="tr('rotateImage')"
+                @click="handleRotate"
+              >
+                <RotateRightOutlined /></button
+            ></a-tooltip>
+            <span class="sid-divider" aria-hidden="true" />
             <a-tooltip :title="tr('zoomOut')"
               ><button
                 class="sid-tool"
@@ -226,14 +274,33 @@ onBeforeUnmount(restorePage);
               >
                 <ZoomInOutlined /></button
             ></a-tooltip>
+            <span class="sid-divider" aria-hidden="true" />
             <a-tooltip :title="tr('fitImage')"
               ><button
                 class="sid-tool"
                 type="button"
                 :aria-label="tr('fitImage')"
-                @click="scale = 1"
+                @click="handleFit()"
               >
                 <ExpandOutlined /></button
+            ></a-tooltip>
+            <span class="sid-divider" aria-hidden="true" />
+            <button
+              class="sid-tool sid-tool--original"
+              type="button"
+              :aria-label="tr('originalImage')"
+              @click="handleFit(true)"
+            >
+              {{ tr("originalImage") }}
+            </button>
+            <a-tooltip :title="tr('downloadImage')"
+              ><button
+                class="sid-tool"
+                type="button"
+                :aria-label="tr('downloadImage')"
+                @click="handleDownload"
+              >
+                <DownloadOutlined /></button
             ></a-tooltip>
           </div>
         </div>
@@ -346,7 +413,7 @@ onBeforeUnmount(restorePage);
   justify-content: center;
   overflow: auto;
   min-height: 0;
-  padding: 24px 80px 64px;
+  padding: 80px 80px 24px;
 }
 .sid-original {
   display: block;
@@ -405,9 +472,9 @@ onBeforeUnmount(restorePage);
 }
 .sid-zoom {
   position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 12px;
+  right: 16px;
+  z-index: 2;
   color: white;
   background: rgb(0 0 0 / 48%);
   border-radius: 6px;
@@ -418,6 +485,14 @@ onBeforeUnmount(restorePage);
   height: 32px;
   background: transparent;
   border-radius: 4px;
+}
+.sid-tool--original {
+  width: 48px;
+}
+.sid-divider {
+  width: 1px;
+  height: 20px;
+  background: rgb(255 255 255 / 30%);
 }
 .sid-thumbnails {
   display: flex;

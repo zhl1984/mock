@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { message } from "ant-design-vue";
-import { buildDatasetVectors, updateDataset } from "@/api/semantic-search";
+import {
+  buildDatasetVectors,
+  updateDataset,
+  liveSearchEnabled,
+} from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useSearchText } from "@/views/semantic-search/useText";
 const props = defineProps<{ datasetId: number }>();
@@ -10,6 +14,30 @@ const { tr } = useSearchText();
 const busy = ref(false);
 const item = computed(() =>
   store.datasets.find((d) => d.id === props.datasetId),
+);
+const job = computed(() =>
+  [...(store.state?.jobs ?? [])]
+    .reverse()
+    .find((entry) => entry.datasetId === props.datasetId),
+);
+const jobProgress = computed(() =>
+  job.value?.total
+    ? Math.round((job.value.completed / job.value.total) * 100)
+    : 0,
+);
+const buildDisabled = computed(
+  () =>
+    !item.value?.sampleIds.length ||
+    (liveSearchEnabled && item.value?.vectorState === "running"),
+);
+const buildLabel = computed(() =>
+  tr(
+    liveSearchEnabled
+      ? "build"
+      : item.value?.vectorState === "running"
+        ? "finishJob"
+        : "build",
+  ),
 );
 const scenes = computed(() =>
   store.scenes.map((s) => ({ value: s.id, label: s.name })),
@@ -26,7 +54,7 @@ async function change(patch: { autoVector?: boolean; sceneIds?: number[] }) {
     busy.value = false;
   }
 }
-/** 独立的模拟任务状态展示不承诺真实向量服务已调用。 */
+/** 提交真实异步任务，任务进度由服务端回传，禁止人工标记完成。 */
 async function build() {
   busy.value = true;
   try {
@@ -86,21 +114,30 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
             total: item.imported,
           })
         }}</span
-        ><a-button
-          :disabled="!item.sampleIds.length"
-          :loading="busy"
-          @click="build"
-          >{{
-            tr(item.vectorState === "running" ? "finishJob" : "build")
-          }}</a-button
-        >
+        ><a-button :disabled="buildDisabled" :loading="busy" @click="build">{{
+          buildLabel
+        }}</a-button>
       </div>
       <a-progress
         v-if="item.vectorState === 'running'"
-        :percent="45"
+        :percent="liveSearchEnabled ? jobProgress : 45"
         status="active"
         class="m-t-16"
-    /></a-form>
+      />
+      <a-alert
+        v-if="job?.error"
+        type="error"
+        :message="job.error"
+        class="m-t-16"
+      />
+      <div
+        v-for="(error, index) in item.errors ?? []"
+        :key="index"
+        class="m-t-8"
+      >
+        {{ error.name ?? error.sampleId }} · {{ error.reason }}
+      </div>
+    </a-form>
   </section>
 </template>
 <style scoped>
