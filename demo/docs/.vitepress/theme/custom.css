@@ -1,0 +1,126 @@
+/* 品牌与容器令牌独立于业务样式，兼容 VitePress 的深浅主题。 */
+:root {
+  --vp-sidebar-width: 240px;
+  --vp-c-brand-1: #1677ff;
+  --vp-c-brand-2: #4096ff;
+  --vp-c-brand-3: #0958d9;
+  --vp-c-brand-soft: rgba(22, 119, 255, 0.1);
+  --vp-c-bg-sidebar: #f5f8fd;
+  --vp-code-block-bg: #f6f8fc;
+  --docs-border: #dce4ef;
+  --docs-radius: 8px;
+}
+
+/* 自定义原生手风琴替代默认分组，保留默认导航容器与移动端行为。 */
+.VPSidebar .nav > .group {
+  display: none;
+}
+.VPSidebar {
+  padding-bottom: 24px;
+}
+
+/* 释放菜单宽度后放宽正文上限，让新增空间实际用于代码和参数阅读。 */
+.VPDoc.has-aside .content-container {
+  max-width: 768px;
+}
+.VPSidebarItem .text {
+  overflow-wrap: anywhere;
+}
+
+.dark {
+  --vp-c-brand-1: #69b1ff;
+  --vp-c-brand-2: #4096ff;
+  --vp-c-brand-3: #1677ff;
+  --vp-c-brand-soft: rgba(64, 150, 255, 0.16);
+  --vp-c-bg-sidebar: #171e2a;
+  --vp-code-block-bg: #192231;
+  --docs-border: #303e52;
+}
+
+/* 选中态以背景强调，保持菜单原有尺寸与响应式行为。 */
+.VPSidebarItem.is-active > .item {
+  border-radius: var(--docs-radius);
+  background: var(--vp-c-brand-soft);
+}
+.VPSidebarItem.is-active > .item > .link {
+  padding-left: 12px;
+}
+.vp-doc h1 {
+  color: var(--vp-c-text-1);
+  letter-spacing: -0.5px;
+}
+.vp-doc h2 {
+  border-top-color: var(--docs-border);
+}
+.vp-doc h2::before {
+  display: inline-block;
+  width: 4px;
+  height: 20px;
+  margin-right: 10px;
+  border-radius: 2px;
+  background: var(--vp-c-brand-1);
+  content: "";
+  vertical-align: -2px;
+}
+
+/* 代码与表格统一细边框；复制使用内置功能，常显以便发现。 */
+.vp-doc div[class*="language-"] {
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+}
+.vp-doc [class*="language-"] > button.copy {
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  top: 8px;
+  left: auto;
+  right: 36px;
+  border: 1px solid var(--docs-border);
+  border-radius: 6px;
+  background-color: var(--vp-c-bg);
+  opacity: 1;
+}
+.vp-doc [class*="language-"] > span.lang {
+  top: 8px;
+  right: 16px;
+  height: 32px;
+  line-height: 32px;
+}
+.vp-doc [class*="language-"]:hover > button.copy + span.lang,
+.vp-doc [class*="language-"] > button.copy:focus + span.lang {
+  opacity: 1;
+}
+/* 成功提示沿用内置浮层，统一高度，避免默认 40px 超出 32px 按钮。 */
+.vp-doc [class*="language-"] > button.copy.copied,
+.vp-doc [class*="language-"] > button.copy:hover.copied {
+  border-radius: 0 6px 6px 0;
+}
+.vp-doc [class*="language-"] > button.copy.copied::before,
+.vp-doc [class*="language-"] > button.copy:hover.copied::before {
+  height: 32px;
+  box-sizing: border-box;
+  border-radius: 6px 0 0 6px;
+}
+.vp-doc th {
+  background: var(--vp-c-brand-soft);
+  font-weight: 600;
+}
+.vp-doc th,
+.vp-doc td {
+  border-color: var(--docs-border);
+}
+.vp-doc tr:nth-child(2n) {
+  background: var(--vp-c-bg-soft);
+}
+.vp-doc .tracking-demo {
+  border-color: var(--docs-border);
+  border-radius: var(--docs-radius);
+  border-top: 3px solid var(--vp-c-brand-1);
+}
+/* 窄屏沿用文档正文宽度，不让代码块的负外边距切掉边框。 */
+@media (max-width: 640px) {
+  .vp-doc div[class*="language-"] {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
