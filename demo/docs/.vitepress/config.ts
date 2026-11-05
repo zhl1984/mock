@@ -100,6 +100,110 @@ export default defineConfig({
               { text: "完整 Demo", link: "/tracking/demo" },
             ],
           },
+          {
+            text: "Scenario SDK",
+            collapsed: false,
+            items: [
+              {
+                text: "引言",
+                link: "/scenario/",
+              },
+              {
+                text: "场景侧",
+                collapsed: false,
+                items: [
+                  {
+                    text: "接入 SDK",
+                    link: "/scenario/quickstart",
+                  },
+                  {
+                    text: "初始化 · ScenarioMessageClient 等",
+                    link: "/scenario/context",
+                  },
+                  {
+                    text: "创建面板 · createIframe 等",
+                    link: "/scenario/panels",
+                  },
+                  {
+                    text: "消息通信 · post 等",
+                    link: "/scenario/messaging",
+                  },
+                  {
+                    text: "API 接口 · client.api 等",
+                    link: "/scenario/api",
+                  },
+                  {
+                    text: "内置业务 API",
+                    collapsed: true,
+                    items: [
+                      {
+                        text: "标注同步 · syncAnnotations 等",
+                        link: "/scenario/annotations",
+                      },
+                      {
+                        text: "暂存提交 · saveAnnotations 等",
+                        link: "/scenario/collection",
+                      },
+                      {
+                        text: "质检审核 · saveQualityIssue 等",
+                        link: "/scenario/quality",
+                      },
+                    ],
+                  },
+                  {
+                    text: "自定义业务 · post 等",
+                    link: "/scenario/events",
+                  },
+                  {
+                    text: "场景侧 Demo",
+                    link: "/scenario/scene-demo",
+                  },
+                ],
+              },
+              {
+                text: "平台侧",
+                collapsed: true,
+                items: [
+                  {
+                    text: "开发一个面板",
+                    link: "/scenario/platform/development",
+                  },
+                  {
+                    text: "发出业务事件 · messageEvents 等",
+                    link: "/scenario/platform/ready",
+                  },
+                  {
+                    text: "接收外部事件 · registerMessageHandler",
+                    link: "/scenario/platform/receiving",
+                  },
+                  {
+                    text: "数据收集与握手 · registerCollector",
+                    link: "/scenario/platform/collection",
+                  },
+                  {
+                    text: "内置事件与上下文 · SCENARIO_CONTEXT 等",
+                    link: "/scenario/platform/context",
+                  },
+                  {
+                    text: "已支持的面板",
+                    link: "/scenario/platform/panels",
+                  },
+                  {
+                    text: "平台侧 Demo",
+                    link: "/scenario/platform/demo",
+                  },
+                ],
+              },
+              {
+                text: "通信约定与类型参考",
+                link: "/scenario/types",
+              },
+              {
+                text: "完整 Demo",
+                link: "/scenario/demo",
+              },
+            ],
+          },
         ],
       },
     ]),

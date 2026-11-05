@@ -1,0 +1,880 @@
+[
+  {
+    "id": "demo/label-panel",
+    "scenario": "demo",
+    "layout": "label-panel",
+    "role": "label",
+    "source": "src/views/scenario-iframe/layouts/demo/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/demo/LabelPanel.vue"],
+    "outgoing": [
+      {
+        "type": "LABEL_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "label-ready"
+      },
+      {
+        "type": "OPEN_QUALITY_CREATE",
+        "target": "scenario",
+        "payload": "{\n    scope: \"OBJECT\",\n    objectId: object.id,\n    objectName: object.label,\n    labelId: label.id,\n    labelName: label.label,\n    annotationIds: [...object.annotations],\n  }",
+        "event": "quality-create"
+      },
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "payload": "{ annotationId }",
+        "event": "annotation-activate"
+      },
+      {
+        "type": "ANNOTATION_REMOVE",
+        "target": "scenario",
+        "payload": "{ annotationIds: [value.annotationId] }\n或\n{ annotationIds }",
+        "event": "annotation-remove"
+      },
+      {
+        "type": "ANNOTATION_VISIBILITY",
+        "target": "scenario",
+        "payload": "{ annotationIds, visible }",
+        "event": "annotation-visibility"
+      },
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "target": "property",
+        "payload": "{\n    objectId: state.value.objectId,\n    attributes: activeLabelAttributes.value,\n    schema: activeLabelSchema.value,\n    values: activeObjectForm.value,\n    showErrors,\n  }",
+        "event": "property-sync"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "OBJECT_ANNOTATION_POLICY_CHANGE",
+        "handler": "message.type === \"OBJECT_ANNOTATION_POLICY_CHANGE\"",
+        "payload": "{ allowMultipleAnnotationsPerObject: boolean }；仅影响后续新增，不迁移已有关系。"
+      },
+      {
+        "type": "LABEL_FORM_SWITCH",
+        "handler": "message.type === \"LABEL_FORM_SWITCH\"",
+        "payload": "{ form: \"demo\" | \"templates\" }；切换标签模板，保留业务状态。"
+      },
+      {
+        "type": "OBJECT_FORM_SWITCH",
+        "handler": "message.type === \"OBJECT_FORM_SWITCH\"",
+        "payload": "{ form: \"demo\" | \"templates\" }；切换对象模板，保留业务状态。"
+      },
+      {
+        "type": "ANNOTATIONS_SYNC",
+        "handler": "message.type === \"ANNOTATIONS_SYNC\"",
+        "payload": "{ action: \"sync\", annotations: ScenarioAnnotation[] } 或 { action: \"add\" | \"update\" | \"delete\" | \"active\", annotation: ScenarioAnnotation, annotations?: ScenarioAnnotation[] }；删除传删除前的数据。"
+      },
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "handler": "message.type === \"PROPERTY_PANEL_READY\"",
+        "payload": "无业务载荷（{}）；标签面板读取当前对象快照并补发 PROPERTY_OBJECT_SYNC。"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "handler": "message.type === \"PROPERTY_VALUES_CHANGE\"",
+        "payload": "{ objectId, values }；按对象 ID 合并变化字段，不以当前选中对象替代消息身份。"
+      }
+    ],
+    "purposes": ["annotation-draft", "annotation-submit"]
+  },
+  {
+    "id": "demo/property-panel",
+    "scenario": "demo",
+    "layout": "property-panel",
+    "role": "property",
+    "source": "src/views/scenario-iframe/layouts/demo/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/demo/PropertyPanel.vue"],
+    "outgoing": [
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "target": "label",
+        "payload": "{}",
+        "event": "property-ready"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "target": "label",
+        "payload": "{ objectId: objectId.value, values: changes }",
+        "event": "property-change"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "PROPERTY_FORM_SWITCH",
+        "handler": "message.type === \"PROPERTY_FORM_SWITCH\"",
+        "payload": "{ propertyForm: \"demo\" | \"templates\" }；在现有 iframe 内切换属性组件。"
+      },
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "handler": "message.type !== \"PROPERTY_OBJECT_SYNC\"",
+        "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "demo/qc",
+    "scenario": "demo",
+    "layout": "qc",
+    "role": "qc",
+    "source": "src/views/scenario-iframe/layouts/demo/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/demo/QcPanel.vue"],
+    "outgoing": [
+      {
+        "type": "QUALITY_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "quality-ready"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QC_FORM_SWITCH",
+        "handler": "message.type !== \"QC_FORM_SWITCH\"",
+        "payload": "{ form: \"demo\" | \"templates\" }；质检编辑及历史展示模板切换。"
+      }
+    ],
+    "purposes": ["quality-submit"]
+  },
+  {
+    "id": "demo/qc-history",
+    "scenario": "demo",
+    "layout": "qc-history",
+    "role": "qc-history",
+    "source": "src/views/scenario-iframe/layouts/demo/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/demo/QcHistoryPanel.vue"],
+    "outgoing": [
+      {
+        "type": "QUALITY_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "quality-ready"
+      },
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "payload": "{ annotationId: record.annotationId || null }\n或\n{ annotationId: annotationId || null }",
+        "event": "annotation-activate"
+      },
+      {
+        "type": "OPEN_QUALITY_VIEW",
+        "target": "scenario",
+        "payload": "{\n      qcId: record.qcId,\n      annotationId: record.annotationId,\n      qcForm: \"demo\",\n    }\n或\n{\n      qcId: record.qcId,\n      annotationId,\n      qcForm: \"templates\",\n    }",
+        "event": "quality-view"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QC_FORM_SWITCH",
+        "handler": "message.type !== \"QC_FORM_SWITCH\"",
+        "payload": "{ form: \"demo\" | \"templates\" }；质检编辑及历史展示模板切换。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "2d/property-panel",
+    "scenario": "2d",
+    "layout": "property-panel",
+    "role": "property",
+    "source": "src/views/scenario-iframe/layouts/2d/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/2d/PropertyPanel.ts"],
+    "outgoing": [
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "target": "label",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "property-ready"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "target": "label",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "property-change"
+      },
+      {
+        "type": "ANNOTATION_IDENTITY_CHANGE",
+        "target": "scenario",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "annotation-identity-change"
+      },
+      {
+        "type": "PROPERTY_PANEL_CLEAR",
+        "target": "label",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "property-clear"
+      },
+      {
+        "type": "PROPERTY_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "handler": "message.source === \"label\" && message.type === \"PROPERTY_OBJECT_SYNC\"",
+        "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
+      }
+    ],
+    "purposes": ["quality-submit"]
+  },
+  {
+    "id": "2d/label-panel",
+    "scenario": "2d",
+    "layout": "label-panel",
+    "role": "label",
+    "source": "src/views/scenario-iframe/layouts/2d/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/2d/LabelPanel.ts"],
+    "outgoing": [
+      {
+        "type": "LABEL_PANEL_INITIALIZE",
+        "target": "scenario",
+        "payload": "{\n        taskId: getRouteId(route.params.taskId),\n        itemId: getRouteId(route.params.itemId),\n      }",
+        "event": "label-initialize"
+      },
+      {
+        "type": "LABEL_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "label-ready"
+      },
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "payload": "{ annotationId: null }\n或\n{ annotationId: annotationId.value }\n或\n{ annotationId: payload.annotationId }",
+        "event": "annotation-activate"
+      },
+      {
+        "type": "ANNOTATION_ATTRIBUTES_CHANGE",
+        "target": "scenario",
+        "payload": "{\n      objectId: target.id,\n      annotationIds: [...target.annotations],\n      labelAttributes,\n    }",
+        "event": "annotation-attributes-change"
+      },
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "target": "property",
+        "payload": "{\n      objectId: objectId.value,\n      // 固定全局条目没有对象身份，不把分组名误当成业务标签名。\n      identity:\n        current && label && !label.pinned\n          ? {\n              labelId: label.id,\n              labelName: label.label,\n              objectName: current.objectName ?? \"\",\n            }\n          : null,\n      labelOptions: regularLabels.value.map((item) => ({\n        value: item.id,\n        label: item.label,\n      })),\n      schema: current?.schema ?? [],\n      values: current ? { ...current.form } : null,\n      qualityTarget: current ? createQualityTarget(current.id) : null,\n    }",
+        "event": "property-sync"
+      },
+      {
+        "type": "PROPERTY_PANEL_OPEN",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "property-open"
+      },
+      {
+        "type": "ANNOTATION_VISIBILITY",
+        "target": "scenario",
+        "payload": "{ annotationIds, visible }",
+        "event": "annotation-visibility"
+      },
+      {
+        "type": "ANNOTATION_REMOVE",
+        "target": "scenario",
+        "payload": "{ annotationIds }\n或\n{ annotationIds: [payload.annotationId] }",
+        "event": "annotation-remove"
+      },
+      {
+        "type": "ANNOTATIONS_SAVE_REQUEST",
+        "target": "scenario",
+        "payload": "{ annotationIds }\n或\n{ annotationIds: [payload.annotationId] }",
+        "event": "annotations-save-request"
+      },
+      {
+        "type": "OPEN_QUALITY_CREATE",
+        "target": "scenario",
+        "payload": "target",
+        "event": "quality-create"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "LABEL_PANEL_DATA",
+        "handler": "incoming.type !== TWO_D_PANEL_DATA",
+        "payload": "{ taskId, itemId, labelConfig, globalLabelAttributes }；与当前路由身份一致，labelConfig 为完整真实配置，空全局属性为 []。"
+      },
+      {
+        "type": "ANNOTATIONS_SYNC",
+        "handler": "message.type === \"ANNOTATIONS_SYNC\"",
+        "payload": "{ action: \"sync\", annotations: ScenarioAnnotation[] } 或 { action: \"add\" | \"update\" | \"delete\" | \"active\", annotation: ScenarioAnnotation, annotations?: ScenarioAnnotation[] }；删除传删除前的数据。"
+      },
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "handler": "message.type === \"PROPERTY_PANEL_READY\"",
+        "payload": "无业务载荷（{}）；标签面板读取当前对象快照并补发 PROPERTY_OBJECT_SYNC。"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "handler": "message.type === \"PROPERTY_VALUES_CHANGE\"",
+        "payload": "{ objectId, values }；按对象 ID 合并变化字段，不以当前选中对象替代消息身份。"
+      }
+    ],
+    "purposes": ["annotation-draft", "annotation-submit"]
+  },
+  {
+    "id": "2d/qc",
+    "scenario": "2d",
+    "layout": "qc",
+    "role": "qc",
+    "source": "src/views/scenario-iframe/layouts/2d/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/2d/QcHistory.ts"],
+    "outgoing": [
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "annotation-activate"
+      },
+      {
+        "type": "SAMPLE_COMMENT_OPEN",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "sample-comment"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_HISTORY_REFRESH",
+        "handler": "incoming.type !== QUALITY_HISTORY_REFRESH",
+        "payload": "无必需业务载荷；接收后按当前路由 taskId、itemId 重新读取本样本历史。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "2d/qc-history",
+    "scenario": "2d",
+    "layout": "qc-history",
+    "role": "qc-history",
+    "source": "src/views/scenario-iframe/layouts/2d/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/2d/QcHistory.ts"],
+    "outgoing": [
+      {
+        "type": "SAMPLE_COMMENT_OPEN",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "sample-comment"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_HISTORY_REFRESH",
+        "handler": "incoming.type !== QUALITY_HISTORY_REFRESH",
+        "payload": "无必需业务载荷；接收后按当前路由 taskId、itemId 重新读取本样本历史。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "2d/sample-comment",
+    "scenario": "2d",
+    "layout": "sample-comment",
+    "role": "modal",
+    "source": "src/views/scenario-iframe/layouts/2d/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/common/SampleCommentDialog.vue"
+    ],
+    "outgoing": [
+      {
+        "type": "MODAL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "ready"
+      },
+      {
+        "type": "SAMPLE_COMMENT_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      },
+      {
+        "type": "SAMPLE_COMMENT_SAVED",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "saved"
+      }
+    ],
+    "incoming": [],
+    "purposes": []
+  },
+  {
+    "id": "road/pc-qc",
+    "scenario": "road",
+    "layout": "pc-qc",
+    "role": "qc",
+    "source": "src/views/scenario-iframe/layouts/road/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/road/QualityEntry.vue"],
+    "outgoing": [
+      {
+        "type": "QUALITY_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "quality-ready"
+      },
+      {
+        "type": "QUALITY_CLOSE",
+        "target": "scenario",
+        "payload": "{ sessionId: session.value.sessionId }",
+        "event": "quality-close"
+      },
+      {
+        "type": "QUALITY_SAVED",
+        "target": "scenario",
+        "payload": "{ sessionId: session.value.sessionId, record }",
+        "event": "quality-saved"
+      },
+      {
+        "type": "QUALITY_VALIDATE",
+        "target": "scenario",
+        "payload": "{ sessionId, requestId }",
+        "event": "quality-validate"
+      },
+      {
+        "type": "QUALITY_LOCATE",
+        "target": "scenario",
+        "payload": "{ sessionId, requestId, record }",
+        "event": "quality-locate"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_SESSION_SYNC",
+        "handler": "message.type === \"QUALITY_SESSION_SYNC\"",
+        "payload": "QualitySession：{ sessionId, taskId, itemId, itemName, qualityTaskId, dataSource: \"mock\" | \"real\", canCreate, target: QualityTarget | null, location? }；面板校验任务/样本/数据源。"
+      },
+      {
+        "type": "QUALITY_VALIDATE_RESULT",
+        "handler": "message.type === \"QUALITY_VALIDATE_RESULT\"",
+        "payload": "QualityActionResult：{ sessionId, requestId, status: \"success\" | \"unavailable\" | \"failed\" }；必须匹配未完成请求和当前会话。"
+      },
+      {
+        "type": "QUALITY_LOCATE_RESULT",
+        "handler": "message.type !== \"QUALITY_LOCATE_RESULT\"",
+        "payload": "QualityActionResult：{ sessionId, requestId, status: \"success\" | \"unavailable\" | \"failed\" }；必须匹配定位请求及当前会话。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "road/pc-qc-history",
+    "scenario": "road",
+    "layout": "pc-qc-history",
+    "role": "qc-history",
+    "source": "src/views/scenario-iframe/layouts/road/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/road/QualityEntry.vue"],
+    "outgoing": [
+      {
+        "type": "QUALITY_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "quality-ready"
+      },
+      {
+        "type": "QUALITY_CLOSE",
+        "target": "scenario",
+        "payload": "{ sessionId: session.value.sessionId }",
+        "event": "quality-close"
+      },
+      {
+        "type": "QUALITY_LOCATE",
+        "target": "scenario",
+        "payload": "{ sessionId, requestId, record }",
+        "event": "quality-locate"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_SESSION_SYNC",
+        "handler": "message.type === \"QUALITY_SESSION_SYNC\"",
+        "payload": "QualitySession：{ sessionId, taskId, itemId, itemName, qualityTaskId, dataSource: \"mock\" | \"real\", canCreate, target: QualityTarget | null, location? }；面板校验任务/样本/数据源。"
+      },
+      {
+        "type": "QUALITY_VALIDATE_RESULT",
+        "handler": "message.type === \"QUALITY_VALIDATE_RESULT\"",
+        "payload": "QualityActionResult：{ sessionId, requestId, status: \"success\" | \"unavailable\" | \"failed\" }；必须匹配未完成请求和当前会话。"
+      },
+      {
+        "type": "QUALITY_LOCATE_RESULT",
+        "handler": "message.type !== \"QUALITY_LOCATE_RESULT\"",
+        "payload": "QualityActionResult：{ sessionId, requestId, status: \"success\" | \"unavailable\" | \"failed\" }；必须匹配定位请求及当前会话。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "road/pc-property",
+    "scenario": "road",
+    "layout": "pc-property",
+    "role": "property",
+    "source": "src/views/scenario-iframe/layouts/road/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/road/PropertyEntry.vue"],
+    "outgoing": [
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷\n或\n{}",
+        "event": "property-ready"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "target": "scenario",
+        "payload": "value\n或\n{ objectId: objectId.value, values: changes }",
+        "event": "property-change"
+      },
+      {
+        "type": "ROAD_PANEL_INTENT",
+        "target": "scenario",
+        "payload": "{ context: { ...snapshot.context }, action }",
+        "event": "road-intent"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "handler": "message.type !== \"PROPERTY_OBJECT_SYNC\"",
+        "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "road/pc",
+    "scenario": "road",
+    "layout": "pc",
+    "role": "label",
+    "source": "src/views/scenario-iframe/layouts/road/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/road/Pc.vue"],
+    "outgoing": [
+      {
+        "type": "LABEL_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "label-ready"
+      },
+      {
+        "type": "ROAD_PANEL_INTENT",
+        "target": "scenario",
+        "payload": "intent",
+        "event": "road-intent"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "ANNOTATIONS_SYNC",
+        "handler": "message.type === \"ANNOTATIONS_SYNC\"",
+        "payload": "{ action: \"sync\", annotations: ScenarioAnnotation[] } 或 { action: \"add\" | \"update\" | \"delete\" | \"active\", annotation: ScenarioAnnotation, annotations?: ScenarioAnnotation[] }；删除传删除前的数据。"
+      },
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "handler": "message.type === \"PROPERTY_PANEL_READY\"",
+        "payload": "无业务载荷（{}）；标签面板读取当前对象快照并补发 PROPERTY_OBJECT_SYNC。"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "handler": "message.type === \"PROPERTY_VALUES_CHANGE\"",
+        "payload": "{ objectId, values }；按对象 ID 合并变化字段，不以当前选中对象替代消息身份。"
+      },
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "handler": "message.type !== \"PROPERTY_OBJECT_SYNC\"",
+        "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
+      },
+      {
+        "type": "ROAD_PANEL_SYNC",
+        "handler": "incoming.type === \"ROAD_PANEL_SYNC\"",
+        "payload": "RoadSnapshot（layouts/road/types.ts）：ControlledPanelSnapshot + labels、dirty、propertyPanel?、resultFilterData?、classifications?、classificationDisabled?、hasClassifications?、globalLabels?、globalLabelId?；宿主提供版本化的完整 UI 快照，不是后端保存 DTO。"
+      }
+    ],
+    "purposes": ["road-panel-state"]
+  },
+  {
+    "id": "road/qc",
+    "scenario": "road",
+    "layout": "qc",
+    "role": "qc",
+    "source": "src/views/scenario-iframe/layouts/road/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/common/QualityPanel.vue"],
+    "outgoing": [],
+    "incoming": [],
+    "purposes": ["quality-submit（非查看且非 controlled 模式）"]
+  },
+  {
+    "id": "road/qc-history",
+    "scenario": "road",
+    "layout": "qc-history",
+    "role": "qc-history",
+    "source": "src/views/scenario-iframe/layouts/road/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/common/QcHistory.vue"],
+    "outgoing": [],
+    "incoming": [],
+    "purposes": []
+  },
+  {
+    "id": "health/label-panel",
+    "scenario": "health",
+    "layout": "label-panel",
+    "role": "label",
+    "source": "src/views/scenario-iframe/layouts/health/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/health/LabelPanel.vue"],
+    "outgoing": [
+      {
+        "type": "LABEL_PANEL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "label-ready"
+      },
+      {
+        "type": "LABEL_CATALOG",
+        "target": "scenario",
+        "payload": "{ labels: catalog }",
+        "event": "label-catalog"
+      },
+      {
+        "type": "ANNOTATION_RESULTS",
+        "target": "scenario",
+        "payload": "{ status: false, taskId, itemId, message: text }\n或\n{\n        status: true,\n        taskId,\n        itemId,\n        result: formatted,\n      }",
+        "event": "annotation-results"
+      },
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "payload": "{ annotationId: null }\n或\n{ annotationId: annotationId.value }\n或\n{ annotationId: payload.annotationId }",
+        "event": "annotation-activate"
+      },
+      {
+        "type": "ANNOTATION_ATTRIBUTES_CHANGE",
+        "target": "scenario",
+        "payload": "{\n      objectId: target.id,\n      annotationIds: [...target.annotations],\n      labelAttributes,\n    }",
+        "event": "annotation-attributes-change"
+      },
+      {
+        "type": "ANNOTATION_REMOVE",
+        "target": "scenario",
+        "payload": "{ annotationIds }\n或\n{ annotationIds: [payload.annotationId] }",
+        "event": "annotation-remove"
+      },
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "target": "property",
+        "payload": "{\n      objectId: objectId.value,\n      // 固定全局条目没有对象身份，不把分组名误当成业务标签名。\n      identity:\n        current && label && !label.pinned\n          ? {\n              labelId: label.id,\n              labelName: label.label,\n              objectName: current.objectName ?? \"\",\n            }\n          : null,\n      labelOptions: regularLabels.value.map((item) => ({\n        value: item.id,\n        label: item.label,\n      })),\n      schema: current?.schema ?? [],\n      values: current ? { ...current.form } : null,\n      qualityTarget: current ? createQualityTarget(current.id) : null,\n    }",
+        "event": "property-sync"
+      },
+      {
+        "type": "PROPERTY_PANEL_OPEN",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "property-open"
+      },
+      {
+        "type": "ANNOTATION_VISIBILITY",
+        "target": "scenario",
+        "payload": "{ annotationIds, visible }",
+        "event": "annotation-visibility"
+      },
+      {
+        "type": "ANNOTATIONS_SAVE_REQUEST",
+        "target": "scenario",
+        "payload": "{ annotationIds }\n或\n{ annotationIds: [payload.annotationId] }",
+        "event": "annotations-save-request"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "handler": "message.type === \"PROPERTY_VALUES_CHANGE\"",
+        "payload": "{ objectId, values }；按对象 ID 合并变化字段，不以当前选中对象替代消息身份。"
+      },
+      {
+        "type": "ANNOTATIONS_SYNC",
+        "handler": "message.type === \"ANNOTATIONS_SYNC\"",
+        "payload": "{ action: \"sync\", annotations: ScenarioAnnotation[] } 或 { action: \"add\" | \"update\" | \"delete\" | \"active\", annotation: ScenarioAnnotation, annotations?: ScenarioAnnotation[] }；删除传删除前的数据。"
+      },
+      {
+        "type": "ANNOTATION_RESULTS_REFRESH",
+        "handler": "incoming.type !== \"ANNOTATION_RESULTS_REFRESH\"",
+        "payload": "无必需业务载荷；已加载的医疗面板重新查询并发布当前任务/样本的标注结果。"
+      },
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "handler": "message.type === \"PROPERTY_PANEL_READY\"",
+        "payload": "无业务载荷（{}）；标签面板读取当前对象快照并补发 PROPERTY_OBJECT_SYNC。"
+      }
+    ],
+    "purposes": ["annotation-draft", "annotation-submit"]
+  },
+  {
+    "id": "health/property-panel",
+    "scenario": "health",
+    "layout": "property-panel",
+    "role": "property",
+    "source": "src/views/scenario-iframe/layouts/health/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/health/PropertyPanel.vue"
+    ],
+    "outgoing": [
+      {
+        "type": "PROPERTY_PANEL_READY",
+        "target": "label",
+        "payload": "{}",
+        "event": "property-ready"
+      },
+      {
+        "type": "PROPERTY_PANEL_RESIZE",
+        "target": "scenario",
+        "payload": "由布局 emit 提供；无直接字面载荷，见源码处理器",
+        "event": "property-resize"
+      },
+      {
+        "type": "PROPERTY_VALUES_CHANGE",
+        "target": "label",
+        "payload": "{ objectId: objectId.value, values: changes }",
+        "event": "property-change"
+      },
+      {
+        "type": "PROPERTY_PANEL_CLEAR",
+        "target": "label",
+        "payload": "无载荷",
+        "event": "property-clear"
+      },
+      {
+        "type": "PROPERTY_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "PROPERTY_OBJECT_SYNC",
+        "handler": "message.type !== \"PROPERTY_OBJECT_SYNC\"",
+        "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
+      }
+    ],
+    "purposes": ["quality-submit"]
+  },
+  {
+    "id": "health/qc",
+    "scenario": "health",
+    "layout": "qc",
+    "role": "qc",
+    "source": "src/views/scenario-iframe/layouts/health/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/health/QcHistory.ts"],
+    "outgoing": [
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "payload": "{\n        annotationId: annotationIdFromHistoryRecord(record),\n      }",
+        "event": "annotation-activate"
+      },
+      {
+        "type": "SAMPLE_COMMENT_OPEN",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "sample-comment"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_HISTORY_REFRESH",
+        "handler": "incoming.type !== QUALITY_HISTORY_REFRESH",
+        "payload": "无必需业务载荷；接收后按当前路由 taskId、itemId 重新读取本样本历史。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "health/qc-history",
+    "scenario": "health",
+    "layout": "qc-history",
+    "role": "qc-history",
+    "source": "src/views/scenario-iframe/layouts/health/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/health/QcHistory.ts"],
+    "outgoing": [
+      {
+        "type": "SAMPLE_COMMENT_OPEN",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "sample-comment"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_HISTORY_REFRESH",
+        "handler": "incoming.type !== QUALITY_HISTORY_REFRESH",
+        "payload": "无必需业务载荷；接收后按当前路由 taskId、itemId 重新读取本样本历史。"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "health/sample-comment",
+    "scenario": "health",
+    "layout": "sample-comment",
+    "role": "modal",
+    "source": "src/views/scenario-iframe/layouts/health/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/common/SampleCommentDialog.vue"
+    ],
+    "outgoing": [
+      {
+        "type": "MODAL_READY",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "ready"
+      },
+      {
+        "type": "SAMPLE_COMMENT_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "close"
+      },
+      {
+        "type": "SAMPLE_COMMENT_SAVED",
+        "target": "scenario",
+        "payload": "无载荷",
+        "event": "saved"
+      }
+    ],
+    "incoming": [],
+    "purposes": []
+  }
+]

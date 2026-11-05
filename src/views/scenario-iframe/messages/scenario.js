@@ -283,15 +283,6 @@ export class ScenarioMessageClient extends BaseMessageClient {
   onMessage(message, event) {
     const sender = this.findPlatformSource(event);
     if (!sender || message.source !== sender.type) return;
-    // 仅可信 modal 自身的就绪通知可以揭示窗口，避免白色加载文档覆盖宿主。
-    if (
-      sender.type === "modal" &&
-      message.target === "scenario" &&
-      message.type === "MODAL_READY"
-    ) {
-      sender.element.style.opacity = "1";
-      sender.element.style.pointerEvents = "auto";
-    }
     if (message.target !== "scenario") {
       this.sendToRecipients(
         message,

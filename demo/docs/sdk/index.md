@@ -11,4 +11,11 @@
 - [阅读引言](../tracking/index.md)：选择适合的能力并了解运行条件。
 - [查看完整 Demo](../tracking/demo.md)：通过参数配置与实际操作观察行为。
 
-Scenario SDK 将在后续迁移后收录。
+### Scenario SDK
+
+用于场景与平台面板通信、标注同步和数据收集。
+
+- [阅读引言](../scenario/index.md)
+- [查看完整 Demo](../scenario/demo.md)
+
+也可以在主项目中查看 `src/views/scenario-iframe/ScenarioDemo.html`，对照体验原始示例的交互流程。
