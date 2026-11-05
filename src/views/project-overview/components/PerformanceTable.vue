@@ -26,6 +26,8 @@ interface PerformanceMetricColumn {
   display?: string;
   /** 有单位的列导出表头需要补括号单位，页面上仍用纯列名。 */
   unit?: PerformanceValueFormat;
+  /** 为 false 时表格默认不展示，字段管理器仍可打开。 */
+  visible?: boolean;
 }
 
 /** 表头说明只存在指标列，字段管理器仍读取字符串标题。 */
@@ -93,6 +95,8 @@ const ANNOTATION_METRICS: PerformanceMetricColumn[] = [
     width: 140,
     display: "resultAccuracyDisplay",
     unit: "percent",
+    // 接口没有该字段，默认隐藏，避免空列占住表宽。
+    visible: false,
   },
 ];
 /** 质检列与标注列分开定义，避免两张表共用同一套字段。 */
@@ -192,7 +196,11 @@ const activeMetrics = computed(() =>
 const tableScrollX = computed(
   () =>
     MEMBER_COLUMN_WIDTH +
-    activeMetrics.value.reduce((sum, metric) => sum + metric.width, 0),
+    activeMetrics.value.reduce((sum, metric) => {
+      // 默认隐藏列不占横向滚动宽度，打开后由列自身宽度撑开。
+      if (metric.visible === false) return sum;
+      return sum + metric.width;
+    }, 0),
 );
 
 /** 绩效列表表体最高 600px。未超出时按内容高度展示，超出后固定表头并滚动表体。 */
@@ -238,6 +246,8 @@ function createMetricColumn(
   };
   // 带单位的指标在导出表头补单位，页面表头保持纯列名。
   if (metric.unit) column.unit = metric.unit;
+  // 显式关闭的列默认不进表体，字段管理器仍保留勾选项。
+  if (metric.visible === false) column.visible = false;
   // 原始字段继续作为 dataIndex，展示字段不能拿去排序或导出参数。
   if (metric.display) {
     const displayKey = metric.display;
