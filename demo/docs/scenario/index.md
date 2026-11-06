@@ -1,4 +1,17 @@
-﻿# Scenario SDK
+# Scenario SDK
+
+## 当前模式规则
+
+统一使用以下四种模式，未传 mode 时默认 annotation。本规则替代旧的 quality / view 模式约定；旧名称不作为新协议可选值。本文历史记录中与本规则冲突的模式描述以本节为准；本次为需求与文档调整，不代表运行时代码已经完成迁移。
+
+| mode               | 模式 | 业务属性表单                   | 质检表单（如有）                 |
+| ------------------ | ---- | ------------------------------ | -------------------------------- |
+| annotation（默认） | 标注 | 可填写、选择，遵循字段自身约束 | 不展示                           |
+| re                 | 返回 | 可填写、选择，遵循字段自身约束 | 不展示                           |
+| qc                 | 质检 | 全部禁用                       | 可填写、选择，不加载历史质检信息 |
+| readonly           | 只读 | 全部不可操作                   | 不展示                           |
+
+首次加载、模式切换均应用对应权限；模式切换不得将历史质检信息带入 qc 表单。禁用状态须同时阻止变更回调写入；隐藏区域不保留占位。没有质检区域的面板无需额外新增。验收覆盖默认模式、四种显式模式、切换后的权限与质检显隐，以及 qc 不加载历史质检信息。
 
 按开发职责阅读：场景负责组织工作台与业务流转；平台负责面板展示、交互、数据校验与消息配合。
 
@@ -16,9 +29,9 @@
 
 正式面板按标签分组展示属性，支持默认值、只读与独立编辑。`annotation-draft` 和 `annotation-submit` 均收集 `{ frames: [], globalLabelAttributes }`，每个标签包含 `labelId`、`name`、`labelAttributes`；配置未就绪时收集无效。保存和提交由宿主执行，面板不直接写入。
 
-全局标签面板通过 URL 的 `mode` 区分三种模式：`annotation` 可编辑业务表单（遵循字段只读配置），`quality` 和 `view` 禁用全部业务表单项。模式切换即时生效并保留临时值，只读模式的表单变更事件不会修改数据；缺省或未知模式按只读处理。当前面板没有质检区域，不额外展示质检表单。
+全局标签面板通过 URL 的 `mode` 区分四种模式：`annotation`（默认）和 `re` 可编辑业务表单（遵循字段只读配置），`qc` 和 `readonly` 禁用全部业务表单项。模式切换即时生效并保留临时值，只读模式的表单变更事件不会修改数据；缺省模式为 annotation，未知模式不开放编辑。当前面板没有质检区域，不额外展示质检表单。
 
-在[新开发面板验证](./platform/validation.md)中，使用真实任务、样本 ID，分别加载 `embodied/:taskId/:itemId?layoutId=global-label-panel&mode=annotation`、`mode=quality` 和 `mode=view` 对应地址，验证可编辑与禁用状态。可通过 `annotation-draft` 收集检查快照；此操作不会保存数据。
+在[新开发面板验证](./platform/validation.md)中，使用真实任务、样本 ID，分别加载 `embodied/:taskId/:itemId?layoutId=global-label-panel&mode=annotation`、`mode=re`、`mode=qc` 和 `mode=readonly` 对应地址，验证可编辑与禁用状态。可通过 `annotation-draft` 收集检查快照；此操作不会保存数据。
 
 正式地址为 `/scenario-iframe/embodied/:taskId/:itemId?layoutId=global-label-panel`，通过 `getLabelConfig(taskId, "GLOBAL")` 加载真实配置。本站仅提供隔离协议演练，不加载此业务页面或查询真实任务。
 

@@ -12,13 +12,13 @@ const iframe = client.createIframe(panelUrl, {
 client.removeIframe(iframe);
 ```
 
-| 参数              | 说明                                                      |
-| ----------------- | --------------------------------------------------------- |
-| src               | 同源面板地址，布局与业务参数由调用方提供                  |
-| options.type      | 必填；label / object / property / qc / qc-history / modal |
-| options.container | 默认 document.body                                        |
-| options.title     | 默认使用 type                                             |
-| options.className | 可选，宿主提供样式                                        |
+| 参数              | 说明                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| src               | 同源面板 URL，详见[平台面板地址与参数](./platform/development.md#panel-url) |
+| options.type      | 必填；label / object / property / qc / qc-history / modal                   |
+| options.container | 默认 document.body                                                          |
+| options.title     | 默认使用 type                                                               |
+| options.className | 可选，宿主提供样式                                                          |
 
 返回 HTMLIFrameElement。身份类型不意味着每种类型已有独立页面。使用 removeIframe 同时注销登记与等待任务，不能只删除 DOM。
 

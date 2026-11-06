@@ -322,7 +322,7 @@ export async function getScenarioIframeTaskApi(
 }
 
 /** 标签配置的可选类型过滤；缺省时保留两类标签。 */
-export type ScenarioIframeLabelType = "NORMAL" | "GLOBAL";
+export type ScenarioIframeLabelType = "NORMAL" | "GLOBAL" | "ACTION_SEGMENT";
 
 /** 查询 taskId 标签配置；labelType 在本地统一过滤，保持响应包装与旧调用兼容。 */
 export async function getScenarioIframeLabelConfigApi(
