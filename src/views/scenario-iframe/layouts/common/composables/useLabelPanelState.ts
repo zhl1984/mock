@@ -391,18 +391,18 @@ export function useLabelPanelState(
         ];
         return;
       }
+      // 单标注对象的宿主名称也是对象名；多标注模式保留独立的对象与标注名称。
+      const businessName =
+        typeof business?.name === "string" ? business.name.trim() : "";
       const objectName =
-        multiple && typeof business?.name === "string" && business.name
-          ? business.name
-          : createObjectName(labelName, regularObjects, nextLabelId);
+        businessName ||
+        (!multiple ? annotation.annotationName?.trim() : "") ||
+        createObjectName(labelName, regularObjects, nextLabelId);
       regularObjects.push({
         id: multiple ? trackId : annotation.annotationId,
         label: objectName,
-        // 2D 宿主已将结果 name 映射为 annotationName；列表名称仍按原规则生成。
-        objectName:
-          typeof business?.name === "string"
-            ? business.name
-            : (annotation.annotationName ?? ""),
+        // 列表和属性面板共享同一名称，避免改名后列表重新生成标签序号。
+        objectName,
         annotations: [annotation.annotationId],
         form: { ...form },
         labelKey: nextLabelId,
