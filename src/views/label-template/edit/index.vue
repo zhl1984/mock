@@ -12,6 +12,7 @@ import {
   RobotOutlined,
   ClockCircleOutlined,
   BorderOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons-vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -23,7 +24,9 @@ import NewLabelRow from "./components/NewLabelRow.vue";
 import ModelMatchCard from "./components/ModelMatchCard.vue";
 import ModelMappingEditor from "./components/ModelMappingEditor.vue";
 import { useTemplateEditor } from "./useTemplateEditor";
-import { useTemplateJsonEditor } from "./useTemplateJsonEditor";
+import { serializeTemplateJson } from "./template-json";
+import { exportJson } from "@/utils/export-json";
+import { TemplateContractError } from "@/api/label-template/codec";
 import {
   editorSectionCopyKeys,
   editorTabKeys,
@@ -58,6 +61,7 @@ const {
   selectedLabel,
 } = editor;
 const page = ref<HTMLElement>();
+const propertyErrorId = ref<string>();
 /** 为编辑子页设置“标签模板 / 编辑模板”二级面包屑，便于返回上级列表。 */
 function setBreadcrumb(): void {
   setLayoutPath?.(() => [
@@ -71,9 +75,6 @@ function setBreadcrumb(): void {
     },
   ]);
 }
-const jsonEditor = useTemplateJsonEditor(editor);
-const { mode, jsonText, jsonError, busy } = jsonEditor;
-const propertyErrorId = ref<string>();
 
 /** 工具候选来自 API，组件不根据模板名称推断真实工具关系。 */
 const toolOptions = computed(() =>
@@ -168,25 +169,45 @@ function handleDelete(id: string) {
 }
 /** 取消不请求保存，重进时读取最近一次已保存详情。 */
 function handleCancel() {
-  if (!busy.value) void router.push({ name: "label-template" });
+  if (!saving.value) void router.push({ name: "label-template" });
 }
-/** 单选按钮值先收窄再交给受控切换，JSON 无效时不能提前显示编辑表单。 */
-function handleModeChange(value: string | number | boolean) {
-  if (value === "edit" || value === "json") void jsonEditor.changeMode(value);
+/**
+ * 把当前草稿按详情 JSON 下载到本地，不写入服务端。
+ * 名称为空或配置无法转换时只提示，避免生成无效文件。
+ */
+function handleDownloadJson() {
+  if (!draft.value || saving.value) return;
+  const fileName = draft.value.name.trim();
+  if (!fileName) {
+    message.error(t("labelTemplate.editor.errors.name"));
+    return;
+  }
+  try {
+    exportJson({
+      fileName,
+      data: JSON.parse(serializeTemplateJson(draft.value)),
+    });
+  } catch (error) {
+    message.error(
+      error instanceof TemplateContractError
+        ? t(`labelTemplate.editor.jsonErrors.${error.kind}`, {
+            path: error.path,
+          })
+        : t("labelTemplate.editor.downloadFailed"),
+    );
+  }
 }
-/** JSON 先解析同一草稿再统一保存；可视化模式按首错定位，JSON 失败保留原文。 */
+/** 可视化编辑按首错定位；保存失败保留草稿。 */
 async function handleSave() {
-  if (busy.value) return;
-  if (mode.value === "json" && !(await jsonEditor.applyJson())) return;
+  if (saving.value) return;
   propertyErrorId.value = undefined;
   await nextTick();
   if (await editor.save()) {
-    if (mode.value === "json") jsonEditor.refreshText();
     message.success(t("labelTemplate.editor.saveSuccess"));
     await router.push({ name: "label-template" });
     return;
   }
-  if (!issue.value || mode.value === "json") return;
+  if (!issue.value) return;
   propertyErrorId.value = issue.value.propertyId;
   await nextTick();
   // 属性展开由子组件负责，基础字段在页内聚焦，帮助定位跨标签错误。
@@ -226,7 +247,7 @@ async function handleSave() {
             v-model:value="draft.name"
             class="lte-name-input"
             :maxlength="50"
-            :disabled="busy || mode === 'json'"
+            :disabled="saving"
             :aria-label="t('labelTemplate.table.name')"
             :placeholder="t('labelTemplate.create.placeholders.name')"
           />
@@ -248,38 +269,23 @@ async function handleSave() {
             ></a-tab-pane
           >
         </a-tabs>
-        <a-radio-group
-          class="lte-mode"
-          :value="mode"
-          button-style="outline"
-          :disabled="busy"
-          :aria-label="t('labelTemplate.editor.mode')"
-          @update:value="handleModeChange"
+        <a-tooltip
+          :title="t('labelTemplate.editor.downloadJson')"
+          placement="bottom"
         >
-          <a-radio-button value="edit">{{
-            t("labelTemplate.editor.visualMode")
-          }}</a-radio-button>
-          <a-radio-button value="json">{{
-            t("labelTemplate.editor.jsonMode")
-          }}</a-radio-button>
-        </a-radio-group>
+          <a-button
+            type="text"
+            class="lte-download"
+            :disabled="saving"
+            :aria-label="t('labelTemplate.editor.downloadJson')"
+            @click="handleDownloadJson"
+          >
+            <DownloadOutlined class="font-md" />
+          </a-button>
+        </a-tooltip>
       </header>
       <div class="lte-body flex-column flex-1">
-        <div
-          v-if="mode === 'json'"
-          class="lte-json flex-column gap-12 flex-1 pd-12"
-        >
-          <a-textarea
-            v-model:value="jsonText"
-            class="lte-json-input flex-1"
-            :aria-label="t('labelTemplate.editor.jsonContent')"
-            :aria-invalid="Boolean(jsonError)"
-            :disabled="busy"
-            :spellcheck="false"
-            wrap="off"
-          />
-        </div>
-        <div v-else class="lte-editor flex flex-1">
+        <div class="lte-editor flex flex-1">
           <div
             v-if="activeTab === 'models'"
             class="lte-model-page flex-1 pd-20"
@@ -472,11 +478,11 @@ async function handleSave() {
           type="primary"
           size="large"
           :loading="saving"
-          :disabled="busy"
+          :disabled="saving"
           @click="handleSave"
           >{{ t("labelTemplate.editor.save") }}</a-button
         >
-        <a-button size="large" :disabled="busy" @click="handleCancel">{{
+        <a-button size="large" :disabled="saving" @click="handleCancel">{{
           t("labelTemplate.actions.cancel")
         }}</a-button>
       </footer>
@@ -525,7 +531,7 @@ async function handleSave() {
   min-width: 0;
   max-width: 240px;
 }
-.lte-mode {
+.lte-download {
   grid-column: 3;
   justify-self: end;
 }
@@ -679,8 +685,7 @@ async function handleSave() {
   width: auto;
   min-width: 0;
 }
-.lte-model-page,
-.lte-json {
+.lte-model-page {
   min-height: 0;
   overflow-y: auto;
   background: var(--dm-bg-container);
@@ -688,30 +693,6 @@ async function handleSave() {
 .lte-model-content {
   width: 660px;
   max-width: 100%;
-}
-.lte-json {
-  --lte-json-background: rgb(17, 24, 39);
-  --lte-json-color: rgb(209, 250, 229);
-  background-color: var(--lte-json-background);
-}
-/* JSON 使用固定深色编辑区，覆盖输入框悬停与聚焦时的主题边框和光晕。 */
-.lte-json-input.ant-input,
-.lte-json-input.ant-input:hover,
-.lte-json-input.ant-input:focus,
-.lte-json-input.ant-input:focus-visible {
-  background-color: var(--lte-json-background);
-  color: var(--lte-json-color);
-  border-color: transparent;
-  box-shadow: none;
-  outline: none;
-  color-scheme: dark;
-}
-.lte-json-input {
-  min-height: 240px;
-  resize: none;
-  font-family: Consolas, Monaco, monospace;
-  line-height: 1.6;
-  tab-size: 2;
 }
 .lte-footer {
   border-top: 1px solid var(--dm-border);
@@ -729,10 +710,13 @@ async function handleSave() {
     row-gap: 12px;
   }
   .lte-name,
-  .lte-tabs,
-  .lte-mode {
+  .lte-tabs {
     grid-column: 1;
     justify-self: stretch;
+  }
+  .lte-download {
+    grid-column: 1;
+    justify-self: end;
   }
   .lte-name-input {
     flex: 1;

@@ -17,6 +17,8 @@ export default {
     mode: "编辑模式选择",
     visualMode: "编辑模式",
     jsonMode: "JSON 模式",
+    downloadJson: "导出模板 JSON",
+    downloadFailed: "配置下载失败，请检查模板内容",
     jsonContent: "模板 JSON 配置",
     jsonErrors: {
       syntax: "JSON内容格式不正确",

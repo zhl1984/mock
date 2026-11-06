@@ -21,6 +21,9 @@ vi.mock("vue-router", () => ({
   }),
   useRouter: () => ({ push: routerPush }),
 }));
+vi.mock("@/utils/export-json", () => ({
+  exportJson: vi.fn(),
+}));
 vi.mock("@/api/label-template", () => ({
   getLabelTemplateDetailApi: vi.fn(),
   getLabelTemplateToolsApi: vi.fn(),
@@ -58,17 +61,9 @@ async function mountPage() {
     host.remove();
   });
   await vi.waitFor(() =>
-    expect(host.querySelector('input[value="json"]')).not.toBeNull(),
+    expect(host.querySelector('input[aria-label="模板名称"]')).not.toBeNull(),
   );
   return host;
-}
-
-/** 通过原生输入事件更新文本，确保不是绕过页面绑定直接改 composable 状态。 */
-async function fillJson(host: HTMLElement, value: string) {
-  const input = host.querySelector<HTMLTextAreaElement>("textarea")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  await nextTick();
 }
 
 /** 使用用户可见按钮文案定位保存，避免依赖内部方法或组件层级。 */
@@ -111,6 +106,8 @@ describe("JSON 模式页面交互", () => {
     ];
     vi.mocked(getLabelTemplateDetailApi).mockResolvedValueOnce(globalDetail);
     const host = await mountPage();
+    expect(host.querySelector('input[value="json"]')).toBeNull();
+    expect(host.querySelector('[aria-label="导出模板 JSON"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="标注工具"]')).not.toBeNull();
     const globalTab = Array.from(
       host.querySelectorAll<HTMLElement>('[role="tab"]'),
@@ -211,6 +208,30 @@ describe("JSON 模式页面交互", () => {
     expect(host.textContent).toContain("整段属性");
     expect(host.querySelector('[aria-label="关键帧绘制"]')).toBeNull();
     expect(host.querySelector('[aria-label="标注工具"]')).toBeNull();
+    expect(host.querySelector('input[value="json"]')).toBeNull();
+    const nameInput = host.querySelector<HTMLInputElement>(
+      'input[aria-label="模板名称"]',
+    )!;
+    nameInput.value = "具身导出";
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    host
+      .querySelector<HTMLButtonElement>('[aria-label="导出模板 JSON"]')!
+      .click();
+    const { exportJson } = await import("@/utils/export-json");
+    expect(exportJson).toHaveBeenCalledWith({
+      fileName: "具身导出",
+      data: expect.objectContaining({
+        templateName: "具身导出",
+        dataTypeId: 30,
+        labels: expect.arrayContaining([
+          expect.objectContaining({
+            labelName: "定位商品",
+            labelType: "ACTION_SEGMENT",
+          }),
+        ]),
+      }),
+    });
   });
 
   it("保存请求失败保留详情页，不返回列表", async () => {
@@ -229,7 +250,7 @@ describe("JSON 模式页面交互", () => {
     ).toBe(detail.name);
   });
 
-  it("表单配置无法转换时留在编辑模式并展示字段错误", async () => {
+  it("无法转换成 JSON 时提示错误并留在编辑页，不触发下载", async () => {
     const invalid = structuredClone(detail);
     invalid.labels[0]!.properties = [
       {
@@ -243,7 +264,9 @@ describe("JSON 模式页面交互", () => {
     ];
     vi.mocked(getLabelTemplateDetailApi).mockResolvedValueOnce(invalid);
     const host = await mountPage();
-    host.querySelector<HTMLInputElement>('input[value="json"]')!.click();
+    host
+      .querySelector<HTMLButtonElement>('[aria-label="导出模板 JSON"]')!
+      .click();
     await vi.waitFor(() =>
       expect(message.error).toHaveBeenCalledWith(
         expect.stringContaining(
@@ -254,65 +277,8 @@ describe("JSON 模式页面交互", () => {
     expect(host.textContent).not.toContain(
       "$.labels[0].attributes[0].config.defaultValue",
     );
-    expect(
-      host.querySelector<HTMLInputElement>('input[value="edit"]')!.checked,
-    ).toBe(true);
-    expect(host.querySelector("textarea")).toBeNull();
+    const { exportJson } = await import("@/utils/export-json");
+    expect(exportJson).not.toHaveBeenCalled();
     expect(saveLabelTemplateApi).not.toHaveBeenCalled();
-  });
-
-  it("点击模式按钮显示可编辑 JSON，改名后切回同一表单且不自动保存", async () => {
-    const host = await mountPage();
-    host.querySelector<HTMLInputElement>('input[value="json"]')!.click();
-    await nextTick();
-    const text = host.querySelector<HTMLTextAreaElement>("textarea")!.value;
-    expect(
-      host.querySelector<HTMLInputElement>('input[aria-label="模板名称"]')!
-        .disabled,
-    ).toBe(true);
-    await fillJson(host, text.replace("JSON交互模板", "从JSON修改"));
-    host.querySelector<HTMLInputElement>('input[value="edit"]')!.click();
-    await vi.waitFor(() => expect(host.querySelector("textarea")).toBeNull());
-    expect(
-      host.querySelector<HTMLInputElement>('input[aria-label="模板名称"]')!
-        .value,
-    ).toBe("从JSON修改");
-    expect(saveLabelTemplateApi).not.toHaveBeenCalled();
-  });
-
-  it("语法错误保持 JSON 选中并阻止保存，修复后按 JSON 内容保存", async () => {
-    const host = await mountPage();
-    host.querySelector<HTMLInputElement>('input[value="json"]')!.click();
-    await nextTick();
-    const original = host.querySelector<HTMLTextAreaElement>("textarea")!.value;
-    await fillJson(host, "{");
-    host.querySelector<HTMLInputElement>('input[value="edit"]')!.click();
-    await vi.waitFor(() =>
-      expect(message.error).toHaveBeenCalledWith("JSON内容格式不正确"),
-    );
-    expect(host.textContent).not.toContain("JSON内容格式不正确");
-    expect(
-      host.querySelector<HTMLInputElement>('input[value="json"]')!.checked,
-    ).toBe(true);
-    saveButton(host).click();
-    await nextTick();
-    expect(message.error).toHaveBeenCalledTimes(2);
-    expect(saveLabelTemplateApi).not.toHaveBeenCalled();
-    expect(host.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe(
-      "{",
-    );
-    expect(routerPush).not.toHaveBeenCalled();
-    await fillJson(host, original.replace("JSON交互模板", "JSON保存成功"));
-    saveButton(host).click();
-    await vi.waitFor(() => expect(saveLabelTemplateApi).toHaveBeenCalledOnce());
-    expect(vi.mocked(saveLabelTemplateApi).mock.calls[0]![1].name).toBe(
-      "JSON保存成功",
-    );
-    await vi.waitFor(() =>
-      expect(routerPush).toHaveBeenCalledWith({ name: "label-template" }),
-    );
-    expect(
-      host.querySelector<HTMLInputElement>('input[value="json"]')!.checked,
-    ).toBe(true);
   });
 });
