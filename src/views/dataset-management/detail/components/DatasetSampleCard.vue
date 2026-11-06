@@ -57,6 +57,7 @@ function handleOpen(): void {
 
 <style scoped lang="less">
 .dsc {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -69,7 +70,19 @@ function handleOpen(): void {
   text-align: start;
 }
 
-/* 缩略图固定 16:9；图片居中不裁切，比例不符时露出浅灰底色。 */
+/* 高亮层绘制在图片和文字上方，避免绝对定位的缩略图遮住内侧边框。 */
+.dsc::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+  transition: border-color 0.2s;
+}
+
+/* 缩略图固定 16:9 并铺满；原图完整内容由点击后的大图预览提供。 */
 .dsc-thumb {
   position: relative;
   width: 100%;
@@ -84,7 +97,7 @@ function handleOpen(): void {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .dsc-thumb__placeholder {
@@ -101,22 +114,12 @@ function handleOpen(): void {
   background: var(--dm-fill-3);
 }
 
-/* 悬停/聚焦时整块转为蓝底：背景由外层网格项提供，卡片自身置空透出。 */
-.dsc:hover .dsc-thumb,
-.dsc:focus-visible .dsc-thumb,
-.dsc:hover .dsc-body,
-.dsc:focus-visible .dsc-body {
-  background: transparent;
+/* 覆盖边框不占布局空间，悬停和键盘聚焦均完整包围卡片。 */
+.dsc:hover::after,
+.dsc:focus-visible::after {
+  border-color: var(--dm-primary);
 }
 
-.dsc:hover .dsc-body__label,
-.dsc:focus-visible .dsc-body__label,
-.dsc:hover .dsc-thumb__placeholder,
-.dsc:focus-visible .dsc-thumb__placeholder {
-  color: #fff;
-}
-
-/* 焦点态由外层的蓝色底块表达，不再叠加浏览器默认轮廓。 */
 .dsc:focus-visible {
   outline: none;
 }
