@@ -30,6 +30,9 @@ const props = defineProps<{
   properties: TemplateProperty[];
   errorPropertyId?: string;
   disabled?: boolean;
+  /** 场景可覆盖属性区标题和说明，缺省时仍使用属性信息默认文案。 */
+  title?: string;
+  description?: string;
 }>();
 const emit = defineEmits<{
   "update:properties": [properties: TemplateProperty[]];
@@ -53,6 +56,13 @@ const typeOptions = computed(() =>
     value,
     label: t(`labelTemplate.editor.property.types.${value}`),
   })),
+);
+/** 具身场景传入动作、对象或整段文案；其他场景继续显示属性信息。 */
+const titleText = computed(
+  () => props.title ?? t("labelTemplate.editor.property.title"),
+);
+const descriptionText = computed(
+  () => props.description ?? t("labelTemplate.editor.property.description"),
 );
 // Select 使用字符串候选；转换只发生在输入边界，草稿仍保存真实布尔值。
 const booleanOptions = computed(() => [
@@ -218,10 +228,8 @@ watch(
 <template>
   <section ref="root" class="property-editor">
     <div class="items-center flex-wrap gap-8 m-b-16">
-      <h3 class="m-0">{{ t("labelTemplate.editor.property.title") }}</h3>
-      <span class="pe-description font-xs">{{
-        t("labelTemplate.editor.property.description")
-      }}</span>
+      <h3 class="m-0">{{ titleText }}</h3>
+      <span class="pe-description font-xs">{{ descriptionText }}</span>
     </div>
     <div class="pe-table">
       <div class="pe-table-content">

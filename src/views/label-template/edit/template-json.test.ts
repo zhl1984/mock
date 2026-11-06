@@ -200,6 +200,31 @@ describe("正式协议 JSON 转换", () => {
     expectError(dto, "$.labels[0].annotationToolId", "structure");
   });
 
+  it("操作片段省略工具并按 ACTION_SEGMENT 往返，误加工具字段时拒绝", () => {
+    const dto = fixture();
+    dto.labels.push({
+      id: 103,
+      labelName: "定位商品",
+      labelType: "ACTION_SEGMENT",
+      attributes: [],
+    });
+    const detail = fromTemplateDetailDto(parseTemplateDetailDto(dto));
+    expect(detail.actionSegments[0]).toMatchObject({
+      id: "103",
+      name: "定位商品",
+    });
+    expect(detail.actionSegments[0]).not.toHaveProperty("toolId");
+    const saved = toTemplateSaveDto(detail);
+    const action = saved.labels.find(
+      (label) => label.labelType === "ACTION_SEGMENT",
+    );
+    expect(action).toMatchObject({ labelName: "定位商品" });
+    expect(action).not.toHaveProperty("annotationToolId");
+    expect(action).not.toHaveProperty("annotationToolName");
+    dto.labels.at(-1)!.annotationToolId = 1;
+    expectError(dto, "$.labels[2].annotationToolId", "unknownField");
+  });
+
   it("保存只发送 PUT 白名单、关闭映射清空，并保持元数据不被修改", () => {
     const detail = fromTemplateDetailDto(fixture());
     const saved = toTemplateSaveDto({ ...detail, modelMatched: false });

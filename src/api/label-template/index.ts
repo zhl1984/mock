@@ -496,7 +496,11 @@ export async function copyLabelTemplateApi(
   });
   try {
     // 有配置才生成首个版本；不要为确认写成功再发 GET，避免读失败诱发重复复制。
-    if (source.labels.length || source.globalLabels.length)
+    if (
+      source.labels.length ||
+      source.globalLabels.length ||
+      source.actionSegments.length
+    )
       await saveRecord(String(createdId), { ...source, name });
     return { id: String(createdId) };
   } catch (error) {

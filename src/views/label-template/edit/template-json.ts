@@ -57,6 +57,7 @@ export function parseTemplateJson(
       modelMatched: detail.modelMatched,
       labels: detail.labels,
       globalLabels: detail.globalLabels,
+      actionSegments: detail.actionSegments,
       mappings: detail.mappings,
     };
   } catch (error) {

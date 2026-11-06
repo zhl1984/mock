@@ -204,12 +204,14 @@ function validSave(value: unknown, typeId: number): value is TemplateSaveDto {
       !isObject(label) ||
       !isName(label.labelName) ||
       names.has(label.labelName.trim()) ||
-      !["NORMAL", "GLOBAL"].includes(String(label.labelType)) ||
+      !["NORMAL", "GLOBAL", "ACTION_SEGMENT"].includes(
+        String(label.labelType),
+      ) ||
       !Array.isArray(label.attributes)
     )
       return false;
-    // 全局标签不使用标注工具，明确拒绝携带字段而非静默丢弃错误请求。
-    if (label.labelType === "GLOBAL") {
+    // 全局标签和操作片段不使用标注工具，明确拒绝携带字段而非静默丢弃错误请求。
+    if (label.labelType === "GLOBAL" || label.labelType === "ACTION_SEGMENT") {
       if ("annotationToolId" in label || "annotationToolName" in label)
         return false;
     } else if (

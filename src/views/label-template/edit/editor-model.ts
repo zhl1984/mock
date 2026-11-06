@@ -10,9 +10,18 @@ import type {
 } from "@/types/label-template";
 import utils from "@/utils";
 
+/** 草稿里的三类标签；操作片段与全局标签都不配置工具。 */
+export const DRAFT_LABEL_GROUPS = [
+  "labels",
+  "globalLabels",
+  "actionSegments",
+] as const;
+
+export type DraftLabelGroup = (typeof DRAFT_LABEL_GROUPS)[number];
+
 export interface EditorIssue {
   labelId?: string;
-  global?: boolean;
+  group?: DraftLabelGroup;
   propertyId?: string;
   field: string;
   messageKey: string;
@@ -64,12 +73,12 @@ export function changePropertyType(
   };
 }
 
-/** 自定义标签需要工具和颜色入口；全局标签不设置工具或默认颜色。 */
-export function createLabel(global: boolean): TemplateLabel {
+/** 自定义标签需要工具和颜色入口；全局标签与操作片段不设置工具或默认颜色。 */
+export function createLabel(plain: boolean): TemplateLabel {
   return {
     id: uuidv4(),
     name: "",
-    ...(global ? {} : { toolId: "", color: "#0070c0" }),
+    ...(plain ? {} : { toolId: "", color: "#0070c0" }),
     properties: [],
   };
 }
@@ -202,9 +211,9 @@ function validateProperty(property: TemplateProperty): EditorIssue | undefined {
 }
 
 /**
- * 按普通/全局标签展示顺序校验全部草稿，返回首个可定位错误。
- * 不仅检查当前标签，避免切换标签后留下无法保存的隐藏错误。
- * 标签名称跨组唯一，只有自定义标签需工具；模型关系可选，不做完整匹配校验。
+ * 按自定义、全局、操作片段的顺序校验全部草稿，返回首个可定位错误。
+ * 不仅检查当前标签，避免切换页签后留下无法保存的隐藏错误。
+ * 名称在三类标签间唯一；只有自定义标签需要工具。模型关系可选，不做完整匹配校验。
  */
 export function validateTemplate(
   input: SaveLabelTemplateInput,
@@ -212,27 +221,36 @@ export function validateTemplate(
 ): EditorIssue | undefined {
   if (!input.name.trim()) return issue("name", "name");
   if (input.name.trim().length > 50) return issue("name", "nameTooLong");
-  if (!input.labels.length && !input.globalLabels.length)
+  const groups: { key: DraftLabelGroup; plain: boolean }[] = [
+    { key: "labels", plain: false },
+    { key: "globalLabels", plain: true },
+    { key: "actionSegments", plain: true },
+  ];
+  // 三类都为空才拦截；操作片段单独存在时也允许保存。
+  if (groups.every((group) => !input[group.key].length))
     return issue("labels", "labelsRequired");
   const labelNames = new Set<string>();
-  for (const global of [false, true]) {
-    for (const label of global ? input.globalLabels : input.labels) {
+  for (const group of groups) {
+    for (const label of input[group.key]) {
       let error: EditorIssue | undefined;
       if (!label.name.trim()) error = issue("labelName", "labelName");
       else if (labelNames.has(label.name.trim())) {
         error = issue("labelName", "labelNameDuplicate");
       } else if (
-        !global &&
+        !group.plain &&
         label.color &&
         !/^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(
           label.color ?? "",
         )
       ) {
         error = issue("color", "color");
-      } else if (!global && !tools.some((tool) => tool.id === label.toolId)) {
+      } else if (
+        !group.plain &&
+        !tools.some((tool) => tool.id === label.toolId)
+      ) {
         error = issue("tool", "tool");
       }
-      if (error) return { ...error, labelId: label.id, global };
+      if (error) return { ...error, labelId: label.id, group: group.key };
       labelNames.add(label.name.trim());
       const propertyNames = new Set<string>();
       for (const property of label.properties) {
@@ -243,7 +261,7 @@ export function validateTemplate(
           return {
             ...propertyError,
             labelId: label.id,
-            global,
+            group: group.key,
             propertyId: property.id,
           };
         }

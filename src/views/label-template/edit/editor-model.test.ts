@@ -19,6 +19,7 @@ function draft(): SaveLabelTemplateInput {
     modelMatched: false,
     labels: [{ ...createLabel(false), name: "目标", toolId: "box" }],
     globalLabels: [],
+    actionSegments: [],
     mappings: [],
   };
 }
@@ -48,7 +49,7 @@ describe("模板编辑草稿", () => {
     expect(validateTemplate(input, tools)).toBeUndefined();
     input.labels[0]!.toolId = "";
     expect(validateTemplate(input, tools)).toMatchObject({
-      global: false,
+      group: "labels",
       field: "tool",
     });
   });
@@ -60,7 +61,7 @@ describe("模板编辑草稿", () => {
     input.labels.push(repeated);
     expect(validateTemplate(input, tools)).toMatchObject({
       labelId: repeated.id,
-      global: false,
+      group: "labels",
       messageKey: "labelTemplate.editor.errors.labelNameDuplicate",
     });
     input.labels.pop();
@@ -68,7 +69,15 @@ describe("模板编辑草稿", () => {
     input.globalLabels.push(repeatedGlobal);
     expect(validateTemplate(input, tools)).toMatchObject({
       labelId: repeatedGlobal.id,
-      global: true,
+      group: "globalLabels",
+      messageKey: "labelTemplate.editor.errors.labelNameDuplicate",
+    });
+    input.globalLabels.pop();
+    const repeatedAction = { ...createLabel(true), name: "目标" };
+    input.actionSegments.push(repeatedAction);
+    expect(validateTemplate(input, tools)).toMatchObject({
+      labelId: repeatedAction.id,
+      group: "actionSegments",
       messageKey: "labelTemplate.editor.errors.labelNameDuplicate",
     });
   });
@@ -85,6 +94,9 @@ describe("模板编辑草稿", () => {
       "labelsRequired",
     );
     input.globalLabels = [{ ...createLabel(true), name: "全局" }];
+    expect(validateTemplate(input, tools)).toBeUndefined();
+    input.globalLabels = [];
+    input.actionSegments = [{ ...createLabel(true), name: "定位商品" }];
     expect(validateTemplate(input, tools)).toBeUndefined();
   });
 
@@ -285,14 +297,14 @@ describe("模板编辑草稿", () => {
     };
     input.globalLabels.push(global);
     expect(validateTemplate(input, tools)).toMatchObject({
-      global: true,
+      group: "globalLabels",
       labelId: global.id,
       propertyId: global.properties[0]!.id,
       messageKey: "labelTemplate.editor.errors.propertyName",
     });
     input.labels[0]!.toolId = "expired";
     expect(validateTemplate(input, tools)).toMatchObject({
-      global: false,
+      group: "labels",
       field: "tool",
     });
     input.labels[0]!.color = "red";
