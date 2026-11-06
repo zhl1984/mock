@@ -17,6 +17,9 @@ export default tseslint.config(
       "src/assets/iconfont/iconfont.js",
       "auto-imports.d.ts",
       "auto-imports-components.d.ts",
+      "demo/docs/.vitepress/cache/**",
+      "demo/docs/.vitepress/.temp/**",
+      "demo/docs/public/sdk/**",
     ],
   },
   js.configs.recommended,
@@ -24,7 +27,11 @@ export default tseslint.config(
   ...vue.configs["flat/recommended"],
   {
     // 应用源码只开放浏览器环境，避免误用仅在 Node 中存在的全局变量。
-    files: ["src/**/*.{js,mjs,cjs,ts,vue}", "env.d.ts"],
+    files: [
+      "src/**/*.{js,mjs,cjs,ts,vue}",
+      "demo/docs/**/*.{ts,vue}",
+      "env.d.ts",
+    ],
     languageOptions: {
       globals: globals.browser,
     },
@@ -35,6 +42,7 @@ export default tseslint.config(
       "**/*.config.{js,mjs,cjs,ts}",
       "eslint.config.js",
       ".prettierrc.cjs",
+      "demo/scripts/*.mjs",
     ],
     languageOptions: {
       globals: globals.node,

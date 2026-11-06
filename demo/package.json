@@ -1,0 +1,27 @@
+{
+  "name": "sdk-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "yarn@4.16.0",
+  "scripts": {
+    "dev": "yarn prepare:sdk && vitepress dev docs",
+    "build": "yarn prepare:sdk && yarn type-check && vitepress build docs",
+    "prepare:sdk": "node scripts/prepare-sdk.mjs",
+    "preview": "vitepress preview docs",
+    "type-check": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "ant-design-vue": "4.2.6",
+    "vue": "3.5.13"
+  },
+  "resolutions": {
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.10",
+    "typescript": "5.8.2",
+    "vitepress": "1.6.4",
+    "vue-tsc": "2.2.8"
+  }
+}
