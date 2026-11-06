@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
-import {
-  computed,
-  inject,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-  type CSSProperties,
-} from "vue";
+import UnifiedDatasetSettings from "../components/UnifiedDatasetSettings.vue";
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -22,7 +15,7 @@ import {
 } from "@/constants/inject";
 import ImagePreview from "@/components/ImagePreview/index.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
-import { getBalancedSampleColumnCount, resolveSampleImageUrl } from "./utils";
+import { resolveSampleImageUrl } from "./utils";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -46,6 +39,16 @@ const detail = computed(() => {
   );
 });
 
+// 设计来源只回显其元数据，不向生产样本接口请求本地设计ID。
+const importDesign = computed(() =>
+  datasetStore.importDesignRecords.find(
+    (record) => record.dataset.id === datasetId.value,
+  ),
+);
+/** 只在原数据确有设置入口时显示检索信息组，不给普通数据集新增无效控件。 */
+const hasSearchSettings = computed(() =>
+  Boolean(importDesign.value || (datasetId.value && datasetId.value >= 910001)),
+);
 const samples = ref<DatasetSample[]>([]);
 const samplePage = ref(0);
 const samplePageSize = ref(TABLE_PAGE_SIZE);
@@ -58,11 +61,6 @@ const previewDialogWidth = ref(0);
 
 /** 递增的请求标识，用于丢弃快速翻页时后到的过期响应。 */
 let sampleRequestId = 0;
-
-/** 桌面端选择尾行最均衡的列数；响应式断点会继续限制窄屏列数。 */
-const sampleGridStyle = computed<CSSProperties>(() => ({
-  "--dd-sample-columns": getBalancedSampleColumnCount(samples.value.length),
-}));
 
 /** 状态标签文案，兼容空值状态。 */
 const statusText = computed(() => {
@@ -83,7 +81,36 @@ const statusColor = computed(() => {
 /** 基本信息字段集合，空值统一展示占位符而不是空白。 */
 const basicItems = computed(() => {
   const dataset = detail.value;
+  const extra = importDesign.value;
   return [
+    ...(extra
+      ? [
+          {
+            key: "format",
+            label: t("datasetImport.format"),
+            value: t(`datasetImport.formats.${extra.format}`),
+          },
+          {
+            key: "source",
+            label: t("datasetImport.source"),
+            value: t(
+              extra.source === "browser"
+                ? "semanticSearch.browserSource"
+                : "semanticSearch.storageSource",
+            ),
+          },
+          {
+            key: "sourceName",
+            label: t("datasetImport.sourceFile"),
+            value: extra.sourceName,
+          },
+          {
+            key: "failed",
+            label: t("datasetImport.failedCount"),
+            value: String(extra.failed),
+          },
+        ]
+      : []),
     {
       key: "dataType",
       label: t("datasetManagement.detail.dataType"),
@@ -147,11 +174,13 @@ async function loadSamples(page: number): Promise<void> {
   const requestId = ++sampleRequestId;
   samplesLoading.value = true;
   try {
-    const result = await getDatasetSamplesApi({
-      datasetId: id,
-      page,
-      pageSize: samplePageSize.value,
-    });
+    const result = importDesign.value
+      ? { list: [], total: 0, page, pageSize: samplePageSize.value }
+      : await getDatasetSamplesApi({
+          datasetId: id,
+          page,
+          pageSize: samplePageSize.value,
+        });
     // 切换数据集时丢弃过期响应，避免旧数据覆盖当前图库。
     if (requestId !== sampleRequestId) return;
     samples.value = result.list;
@@ -260,13 +289,6 @@ watch(datasetId, () => {
       ></a-result
     >
     <div v-else class="dd-content">
-      <a-card
-        v-if="datasetId && datasetId >= 910001"
-        :bordered="false"
-        class="m-b-16"
-        ><template #title>{{ t("semanticSearch.datasetSettings") }}</template
-        ><DatasetSearchSettings :dataset-id="datasetId"
-      /></a-card>
       <a-card :bordered="false" class="dataset-detail-card">
         <template #title>
           <div class="dataset-detail-head">
@@ -276,33 +298,52 @@ watch(datasetId, () => {
             <a-tag :color="statusColor">{{ statusText }}</a-tag>
           </div>
         </template>
-        <div class="dataset-detail-body">
-          <div class="dd-basic-grid">
-            <div
-              v-for="item in basicItems"
-              :key="item.key"
-              class="dd-basic-item"
-            >
-              <span class="dd-basic-label font-base">{{ item.label }}</span>
-              <span class="dd-basic-value font-base">{{ item.value }}</span>
+        <div
+          class="dd-information-groups"
+          :class="{
+            'dd-information-groups--with-settings': hasSearchSettings,
+          }"
+        >
+          <section :aria-label="t('datasetManagement.detail.basicInfo')">
+            <h2 class="font-md font-bold m-0 m-b-16">
+              {{ t("datasetManagement.detail.basicInfo") }}
+            </h2>
+            <div class="dd-basic-grid">
+              <div
+                v-for="item in basicItems"
+                :key="item.key"
+                class="dd-basic-item"
+              >
+                <span class="dd-basic-label font-base">{{ item.label }}</span>
+                <span class="dd-basic-value font-base">{{ item.value }}</span>
+              </div>
             </div>
-          </div>
+          </section>
+          <section
+            v-if="hasSearchSettings"
+            :aria-label="t('datasetImport.retrievalSettings')"
+          >
+            <h2 class="font-md font-bold m-0 m-b-16">
+              {{ t("datasetImport.retrievalSettings") }}
+            </h2>
+            <UnifiedDatasetSettings
+              v-if="importDesign"
+              :record="importDesign"
+              embedded
+            />
+            <DatasetSearchSettings
+              v-else-if="datasetId"
+              :dataset-id="datasetId"
+              embedded
+            />
+          </section>
         </div>
       </a-card>
 
       <a-card :bordered="false" class="dataset-detail-samples m-t-16">
-        <template #title>
-          <div class="dataset-detail-section-title font-xl font-bold">
-            {{ t("datasetManagement.detail.samples") }}
-          </div>
-        </template>
-        <div class="dd-samples-scroll pd-x-20 pd-b-20">
+        <div class="dd-samples-scroll pd-20">
           <a-spin :spinning="samplesLoading">
-            <div
-              v-if="samples.length > 0"
-              class="dd-sample-grid"
-              :style="sampleGridStyle"
-            >
+            <div v-if="samples.length > 0" class="dd-sample-grid">
               <div
                 v-for="(sample, index) in samples"
                 :key="sample.id"
@@ -371,7 +412,13 @@ watch(datasetId, () => {
   overflow: hidden;
 }
 
-/* 上方信息保持自然高度，图库独占剩余空间并统一裁切四角。 */
+/* 长字段与异常信息限制在信息卡片内部，保证图库仍有可用空间。 */
+.dd-content > .dataset-detail-card {
+  max-height: 45%;
+  min-height: 0;
+  overflow: auto;
+}
+/* 图库独占剩余空间并统一裁切四角。 */
 .dd-content > .ant-card {
   flex-shrink: 0;
 }
@@ -388,7 +435,6 @@ watch(datasetId, () => {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding-top: 10px;
 }
 
 .dd-pagination {
@@ -408,16 +454,6 @@ watch(datasetId, () => {
 
 .dataset-detail-card > :deep(.ant-card-body) {
   padding: 0 20px 20px;
-}
-
-.dataset-detail-samples :deep(.ant-card-head) {
-  min-height: 0;
-  padding: 0 20px;
-  border-bottom: 0;
-}
-
-.dataset-detail-samples :deep(.ant-card-head-title) {
-  padding: 20px 0 16px;
 }
 
 .dataset-detail-samples > :deep(.ant-card-body) {
@@ -441,6 +477,17 @@ watch(datasetId, () => {
   color: var(--dm-text);
 }
 
+/* 两组信息共享卡片与内边距，窄屏再改为纵向排列。 */
+.dd-information-groups {
+  display: grid;
+  gap: 24px 32px;
+}
+.dd-information-groups--with-settings {
+  grid-template-columns: minmax(0, 2fr) minmax(504px, 1fr);
+}
+.dd-information-groups > section {
+  min-width: 0;
+}
 /* 基本信息每行两个字段。 */
 .dd-basic-grid {
   display: grid;
@@ -468,10 +515,10 @@ watch(datasetId, () => {
   color: var(--dm-text);
 }
 
-/* 桌面端按接口总数选择 4～6 列，让最后一行尽量保持均衡。 */
+/* 桌面固定五列，不按样本数量重排列或拉伸末行。 */
 .dd-sample-grid {
   display: grid;
-  grid-template-columns: repeat(var(--dd-sample-columns, 6), minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   /* 间距需大于高亮出血量的两倍，避免相邻高亮粘连。 */
   gap: 16px;
 }
@@ -489,6 +536,9 @@ watch(datasetId, () => {
 }
 
 @media (width <= 1400px) {
+  .dd-information-groups--with-settings {
+    grid-template-columns: 1fr;
+  }
   .dd-sample-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

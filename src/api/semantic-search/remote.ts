@@ -1,6 +1,7 @@
 import axios from "axios";
 import { i18n } from "@/locales";
 import utils from "@/utils";
+import { isMacImportMetadata } from "./import-metadata";
 import type {
   SearchState,
   SearchDataset,
@@ -8,12 +9,20 @@ import type {
   SearchSnapshot,
   GenerateInput,
   SearchSettings,
+  GenerationSettings,
+  SearchRecommendations,
 } from "./types";
 
 // Tests retain deterministic project fixtures; running pages use only the deployed real API.
 export const liveSearchEnabled = !import.meta.env.VITEST;
 export const liveSearchRoot =
   "https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443/api/platform";
+/** 兼容尚未保存独立生成配置的历史设置，不改变向量服务地址。 */
+export const defaultGenerationSettings: GenerationSettings = {
+  enabled: true,
+  endpoint: `${liveSearchRoot}/generation`,
+  model: "Qwen3-VL-2B-Instruct",
+};
 const client = axios.create({
   baseURL: liveSearchRoot,
   timeout: 120000,
@@ -63,7 +72,25 @@ export async function loadRemoteState(): Promise<SearchState> {
     !state.settings
   )
     throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
-  return state;
+  // 兼容既有导入的元数据误报，不修改服务端历史，不删除真实坏图/任务错误。
+  return {
+    ...state,
+    datasets: state.datasets.map((dataset) => {
+      const errors = dataset.errors ?? [];
+      const visibleErrors = errors.filter(
+        (error) => !error.name || !isMacImportMetadata(error.name),
+      );
+      if (visibleErrors.length === errors.length) return dataset;
+      return {
+        ...dataset,
+        errors: visibleErrors,
+        failed: Math.max(
+          0,
+          dataset.failed - (errors.length - visibleErrors.length),
+        ),
+      };
+    }),
+  };
 }
 /** Named API calls keep request details out of pages and stores. */
 export const searchRemote = (userId: string, query: SearchQuery) =>
@@ -93,6 +120,57 @@ export const testVectorConnection = (endpoint: string) =>
 export const testStorageConnection = (
   connection: SearchSettings["connections"][number],
 ) => remoteRequest<ConnectionTest>("POST", "/test/storage", connection);
+/** 生成连接测试的真实模型与耗时，不复用向量测试结果。 */
+export interface GenerationConnectionTest {
+  ok: boolean;
+  model: string;
+  elapsedMs: number;
+}
+/** 提交生成配置执行真实连接测试；目标白名单由服务端约束。 */
+export async function testGenerationConnection(
+  config: GenerationSettings,
+): Promise<GenerationConnectionTest> {
+  const result = await remoteRequest<GenerationConnectionTest>(
+    "POST",
+    "/test/generation",
+    config,
+  );
+  // 业务成功仍需检查载荷，避免缺失模型或耗时被误展示为测试成功。
+  if (
+    !result ||
+    typeof result.ok !== "boolean" ||
+    typeof result.model !== "string" ||
+    !result.model.trim() ||
+    typeof result.elapsedMs !== "number" ||
+    !Number.isFinite(result.elapsedMs) ||
+    result.elapsedMs < 0
+  )
+    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
+  return result;
+}
+/** 按账号首次自动生成，其后读取持久化推荐；refresh=true 仅供手动换一批。 */
+export async function getRecommendations(
+  userId: string,
+  query: SearchQuery,
+  sceneName: string,
+  refresh = false,
+): Promise<SearchRecommendations> {
+  const result = await remoteRequest<SearchRecommendations>(
+    "POST",
+    "/recommendations",
+    { userId, query, sceneName, refresh },
+  );
+  // 服务端数据必须满足数量与元素契约，空数组是合法空态。
+  if (
+    !result ||
+    !Array.isArray(result.phrases) ||
+    result.phrases.length > 3 ||
+    !result.phrases.every((phrase) => typeof phrase === "string") ||
+    typeof result.cached !== "boolean"
+  )
+    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
+  return result;
+}
 export interface StorageScan {
   id: string;
   count: number;

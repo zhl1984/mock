@@ -77,6 +77,8 @@ export interface Candidate {
 export interface SearchSettings {
   endpoint: string;
   model: string;
+  /** 独立生成服务；旧配置未包含此字段时由前端使用默认配置。 */
+  generation?: GenerationSettings;
   threshold: number;
   historyDays: number;
   connections: {
@@ -87,6 +89,17 @@ export interface SearchSettings {
     prefix: string;
     enabled: boolean;
   }[];
+}
+/** 生成推荐词的服务配置，与图文向量模型独立保存。 */
+export interface GenerationSettings {
+  enabled: boolean;
+  endpoint: string;
+  model: string;
+}
+/** 服务最多返回三条推荐词，cached 表示读取已保存结果，没有触发新生成。 */
+export interface SearchRecommendations {
+  phrases: string[];
+  cached: boolean;
 }
 export interface SearchState {
   schema: 1;

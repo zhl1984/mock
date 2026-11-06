@@ -16,8 +16,15 @@ export {
   testVectorConnection,
   testStorageConnection,
   scanRemoteStorage,
+  testGenerationConnection,
+  getRecommendations,
+  defaultGenerationSettings,
 } from "./remote";
-export type { ConnectionTest, StorageScan } from "./remote";
+export type {
+  ConnectionTest,
+  StorageScan,
+  GenerationConnectionTest,
+} from "./remote";
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getLabelTemplateMocks } from "@/views/label-management/mock-data";
 import { getScenarioDesignListApi } from "@/api/scenario-design";
@@ -274,12 +281,23 @@ export async function removeCandidates(ids: string[]): Promise<void> {
     );
   });
 }
+/** 真实服务尚未提供审核来源接口；设计结果仅在单元测试模式可用。 */
+export function getInheritanceAvailability(): {
+  available: boolean;
+  sources: import("./types").AnnotationSource[];
+} {
+  return {
+    available: !liveSearchEnabled,
+    sources: liveSearchEnabled ? [] : annotationSources,
+  };
+}
 /** 将一份目标模版下的来源选择投影为可继承答案；冲突必须明确选定。 */
 export function resolveAnnotations(
   ids: string[],
   input: InheritanceInput,
 ): Record<string, string> {
   if (!input.enabled) return {};
+  if (liveSearchEnabled) throw new Error(tr("inheritUnavailable"));
   if (!input.templateId) throw new Error(tr("selectTemplate"));
   return Object.fromEntries(
     ids.flatMap((id) => {
@@ -304,7 +322,7 @@ export async function generateDataset(
   input: GenerateInput,
 ): Promise<SearchDataset> {
   if (liveSearchEnabled) return generateRemoteDataset(input);
-  if (!input.name.trim() || !input.sceneIds.length || !input.sampleIds.length)
+  if (!input.name.trim() || !input.sampleIds.length)
     throw new Error(tr("required"));
   const scenes = await getSearchScenes();
   if (input.sceneIds.some((id) => !scenes.some((scene) => scene.id === id)))

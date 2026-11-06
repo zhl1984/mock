@@ -3,6 +3,10 @@ import { onScopeDispose, readonly, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 
 import { getSearchDesignDatasets } from "@/api/semantic-search/dataset-adapter";
+import {
+  getUnifiedImportState,
+  type ImportDesignRecord,
+} from "@/api/dataset-import-design";
 import { getDatasetListApi, type Dataset } from "@/api/dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
@@ -11,6 +15,8 @@ const STALE_DATASET_REFRESH_DELAY = 30_000;
 
 export const useDatasetStore = defineStore("dataset", () => {
   const datasets = shallowRef<Dataset[]>([]);
+  // 新导入设计记录独立维护，既有服务数据仍按原模型加载。
+  const importDesignRecords = shallowRef<ImportDesignRecord[]>([]);
   const status = ref<DatasetLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -39,8 +45,11 @@ export const useDatasetStore = defineStore("dataset", () => {
     loadingPromise = Promise.allSettled([
       getDatasetListApi(),
       getSearchDesignDatasets(),
+      getUnifiedImportState(),
     ])
-      .then(([platform, search]) => {
+      .then(([platform, search, imports]) => {
+        if (imports.status === "fulfilled")
+          importDesignRecords.value = imports.value.records;
         // 两个服务独立加载；任一失败不阻止另一来源的已确认数据展示。
         const data =
           platform.status === "fulfilled" && platform.value.code === "0"
@@ -59,6 +68,13 @@ export const useDatasetStore = defineStore("dataset", () => {
             (item) => !searchRows.some((row) => row.id === item.id),
           ),
           ...searchRows,
+          ...importDesignRecords.value
+            .map((record) => record.dataset)
+            .filter(
+              (item) =>
+                !platformRows.some((row) => row.id === item.id) &&
+                !searchRows.some((row) => row.id === item.id),
+            ),
         ];
         if (platform.status === "rejected") throw platform.reason;
         if (platform.value.code !== "0")
@@ -99,6 +115,22 @@ export const useDatasetStore = defineStore("dataset", () => {
     return loadDatasets();
   }
 
+  /** 设计设置变更只刷新其文件快照，不额外请求或替换真实数据。 */
+  async function refreshImportDesignRecords(): Promise<void> {
+    const state = await getUnifiedImportState();
+    const previousIds = new Set(
+      importDesignRecords.value.map((record) => record.dataset.id),
+    );
+    importDesignRecords.value = state.records;
+    const nextIds = new Set(state.records.map((record) => record.dataset.id));
+    datasets.value = [
+      ...datasets.value.filter(
+        (item) => !previousIds.has(item.id) && !nextIds.has(item.id),
+      ),
+      ...state.records.map((record) => record.dataset),
+    ];
+  }
+
   /** 强制重新获取数据集，供配置变更后同步所有使用方。 */
   async function refresh(): Promise<void> {
     clearRefreshTimer();
@@ -117,8 +149,10 @@ export const useDatasetStore = defineStore("dataset", () => {
 
   return {
     datasets,
+    importDesignRecords,
     initialize,
     refresh,
+    refreshImportDesignRecords,
     status: readonly(status),
   };
 });

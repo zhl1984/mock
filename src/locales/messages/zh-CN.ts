@@ -1,3 +1,4 @@
+import datasetImport from "./dataset-import";
 import semanticSearch from "./semantic-search";
 import scenarioWorkbench from "./scenario-workbench";
 import genericRules from "./generic-rules";
@@ -8,6 +9,7 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  datasetImport,
   semanticSearch,
   vlaWorkbench: {
     title: "驾驶 VLA · 数据标注工作台",
@@ -178,6 +180,19 @@ export default {
     },
   },
   header: {
+    merchant: {
+      title: "切换商户",
+      defaultName: "测试商户",
+      current: "当前商户",
+      others: "其他商户",
+      switch: "切换商户",
+      search: "请输入商户关键词",
+      loadFailed: "商户列表加载失败，请重试",
+      switchFailed: "切换商户失败，请重试",
+      close: "关闭",
+      retry: "重新加载",
+      empty: "暂无符合条件的商户",
+    },
     help: "帮助中心",
     messages: "消息中心",
     theme: {

@@ -2,7 +2,7 @@
 import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { message } from "ant-design-vue";
+import { message, type FormInstance } from "ant-design-vue";
 import { generateDataset, type InheritanceInput } from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useDatasetStore } from "@/stores/dataset";
@@ -20,6 +20,9 @@ const name = ref("");
 const description = ref("");
 const scenes = ref<number[]>([]);
 const saving = ref(false);
+const loading = ref(true);
+const formRef = ref<FormInstance>();
+const inheritanceReady = ref(true);
 const inherit = ref<InheritanceInput>({
   enabled: false,
   templateId: "",
@@ -34,8 +37,20 @@ const ids = computed(() =>
 const sceneOptions = computed(() =>
   store.scenes.map((s) => ({ value: s.id, label: s.name })),
 );
-/** 二级表单只负责所选成员的生成，不自动选择候选池全部图片。 */
+/** 校验当前成员及名称，继承冲突未决时不提交；可空场景不作为拦截条件。 */
 async function handleSubmit() {
+  if (saving.value || loading.value || !ids.value.length) return;
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
+  // 异步表单校验期间的连续点击也只允许一次提交。
+  if (saving.value) return;
+  if (!inheritanceReady.value) {
+    message.warning(tr("inheritIncomplete"));
+    return;
+  }
   saving.value = true;
   try {
     const item = await generateDataset({
@@ -65,7 +80,12 @@ onMounted(() => {
     { path: "/semantic-candidates", title: tr("candidates") },
     { path: route.fullPath, title: tr("generate") },
   ]);
-  void store.refresh().catch(() => message.error(tr("loadFailed")));
+  void store
+    .refresh()
+    .catch(() => message.error(tr("loadFailed")))
+    .finally(() => {
+      loading.value = false;
+    });
 });
 </script>
 <template>
@@ -83,14 +103,30 @@ onMounted(() => {
         :message="tr('noSelection')"
         class="m-b-20"
       />
-      <a-form class="app-form-page-form" layout="vertical">
-        <a-form-item :label="tr('name')" required
+      <a-form
+        ref="formRef"
+        class="app-form-page-form"
+        layout="vertical"
+        :model="{ name }"
+        :disabled="saving || loading"
+      >
+        <a-form-item
+          name="name"
+          :label="tr('name')"
+          :rules="[
+            {
+              required: true,
+              whitespace: true,
+              message: tr('namePlaceholder'),
+            },
+          ]"
+          required
           ><a-input
             v-model:value="name"
             :placeholder="tr('namePlaceholder')"
             :maxlength="255"
         /></a-form-item>
-        <a-form-item :label="tr('targetScenes')" required
+        <a-form-item :label="tr('targetScenes')" :extra="tr('sceneOptional')"
           ><a-select
             v-model:value="scenes"
             mode="multiple"
@@ -104,17 +140,18 @@ onMounted(() => {
             :rows="1"
             :placeholder="tr('descriptionPlaceholder')"
         /></a-form-item>
-        <AnnotationInheritance v-model="inherit" :ids="ids" />
+        <AnnotationInheritance
+          v-model="inherit"
+          :ids="ids"
+          :disabled="saving || loading"
+          @ready-change="inheritanceReady = $event"
+        />
       </a-form>
-      <h2 class="font-md m-t-24">{{ tr("preview") }}</h2>
-      <a-tag color="blue">{{
-        tr("generateCount", { count: ids.length })
-      }}</a-tag
-      ><a-tag>{{ tr("reuse") }}</a-tag>
+      <p class="cdc-muted font-xs m-t-16 m-b-0">{{ tr("reuseHint") }}</p>
       <template #actions
         ><a-button
           type="primary"
-          :disabled="!ids.length"
+          :disabled="!ids.length || loading || !inheritanceReady"
           :loading="saving"
           @click="handleSubmit"
           >{{ t("common.confirmAction") }}</a-button
@@ -135,6 +172,7 @@ onMounted(() => {
   color: var(--dm-text-3);
 }
 .candidate-dataset-create :deep(.annotation-inheritance) {
-  width: min(600px, 100%);
+  width: 400px;
+  max-width: 100%;
 }
 </style>

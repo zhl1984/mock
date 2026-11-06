@@ -17,6 +17,7 @@ import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 // import { useThemeStore } from "@/stores/theme";
 
+import MerchantSwitcher from "./components/MerchantSwitcher.vue";
 import UploadTasksModal from "./components/UploadTasksModal.vue";
 import UploadTaskDrawer from "./components/UploadTaskDrawer.vue";
 import { useUploadTaskMockStore } from "@/stores/upload-task-mock";
@@ -101,6 +102,7 @@ function handleUserSettingClick(): void {
       </a-breadcrumb-item>
     </a-breadcrumb>
     <div class="main-header__actions">
+      <MerchantSwitcher />
       <a-tooltip :title="$t('header.help')">
         <a-button
           class="main-header__icon-button"

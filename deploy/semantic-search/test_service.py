@@ -62,6 +62,17 @@ class ServiceTest(unittest.TestCase):
         result=self.svc.generate({'sampleIds':[image['id']],'name':'selected','sceneIds':[1],'enabled':False})
         self.assertEqual(result['vectorIds'],[image['id']])
         self.assertEqual(len(self.bucket.items),1)
+    def test_generate_without_scene_keeps_candidate_and_validates_input(self):
+        image = self.svc.store_image('selected.png', self.image(), 'road-images/')
+        self.repo.change(lambda state: state['candidates'].append({'sampleId': image['id'], 'contexts': [], 'generatedIds': []}))
+        form = {'name': 'unassigned', 'sampleIds': [image['id']], 'sceneIds': [], 'enabled': False}
+        result = self.svc.generate(form)
+        self.assertEqual(result['sceneIds'], [])
+        self.assertEqual(result['sampleIds'], [image['id']])
+        self.assertEqual(len(self.repo.state()['candidates']), 1)
+        for patch in ({'sampleIds': []}, {'sampleIds': ['missing']}, {'name': '   '}, {'sceneIds': [-1]}, {'enabled': True}):
+            with self.assertRaises(ValueError):
+                self.svc.generate({**form, **patch})
     def test_upload_path_and_offset_validation(self):
         with self.assertRaises(ValueError): self.repo.upload_path('../outside')
         self.assertEqual(self.repo.upload_offset('abc-123'),0)

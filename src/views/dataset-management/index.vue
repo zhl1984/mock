@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ensureDatasetMetadata } from "@/api/semantic-search";
-import DatasetSearchSettings from "./components/DatasetSearchSettings.vue";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { computed, onMounted, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
@@ -21,36 +19,38 @@ const router = useRouter();
 const datasetStore = useDatasetStore();
 const keyword = ref("");
 const searchStore = useSemanticSearchStore();
-const settingsId = ref<number>();
-const searchRows = computed(
-  () =>
-    new Map(
-      searchStore.datasets.map((item) => [
-        item.id,
-        {
-          scenes:
-            item.sceneIds
-              .map(
-                (id) =>
-                  searchStore.scenes.find((scene) => scene.id === id)?.name,
-              )
-              .filter(Boolean)
-              .join("、") || "-",
-          vectors: `${item.vectorIds.length} / ${item.imported}`,
-        },
-      ]),
-    ),
-);
-/** 对真实数据集仅附加检索元数据，源数据与上传接口不变。 */
-async function openSettings(record: DatasetDisplayRow) {
-  try {
-    await ensureDatasetMetadata(record);
-    await searchStore.refresh();
-    settingsId.value = record.id;
-  } catch {
-    message.error(t("semanticSearch.failed"));
+/** 仅在页面派生展示字段，不修改API返回的原模型。 */
+const searchRows = computed(() => {
+  const rows = new Map<number, { scenes: string; vectors: string }>();
+  for (const item of searchStore.datasets) {
+    rows.set(item.id, {
+      scenes:
+        item.sceneIds
+          .map(
+            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
+          )
+          .filter(Boolean)
+          .join("、") || "-",
+      vectors: `${item.vectorIds.length} / ${item.imported}`,
+    });
   }
-}
+  for (const record of datasetStore.importDesignRecords) {
+    rows.set(record.dataset.id, {
+      scenes:
+        record.sceneIds
+          .map(
+            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
+          )
+          .filter(Boolean)
+          .join("、") || "-",
+      vectors:
+        record.type === "image" || record.type === "video"
+          ? t("datasetImport.notGenerated")
+          : "-",
+    });
+  }
+  return rows;
+});
 onMounted(() => {
   void searchStore
     .refresh()
@@ -219,9 +219,6 @@ function goCreate(): void {
         }}</template
         ><template v-else-if="column.key === 'actions'">
           <div class="table-actions">
-            <a-button type="link" size="small" @click="openSettings(record)">{{
-              t("semanticSearch.manage")
-            }}</a-button>
             <a-button
               type="link"
               size="small"
@@ -249,17 +246,6 @@ function goCreate(): void {
         </template></template
       >
     </DmAppTable>
-    <a-modal
-      :open="settingsId !== undefined"
-      :title="t('semanticSearch.datasetSettings')"
-      :footer="null"
-      centered
-      @cancel="settingsId = undefined"
-      ><DatasetSearchSettings
-        v-if="settingsId"
-        :key="settingsId"
-        :dataset-id="settingsId"
-    /></a-modal>
   </section>
 </template>
 <style scoped lang="less">

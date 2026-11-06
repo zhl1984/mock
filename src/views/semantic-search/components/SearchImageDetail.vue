@@ -330,49 +330,57 @@ onBeforeUnmount(restorePage);
           >
         </header>
         <div class="sid-content pd-20">
-          <a-descriptions :column="1" size="small" layout="vertical">
-            <a-descriptions-item :label="tr('imageName')"
-              ><span class="sid-break">{{
-                image.name
-              }}</span></a-descriptions-item
-            >
-            <a-descriptions-item :label="tr('sampleId')">{{
-              image.id
-            }}</a-descriptions-item>
-            <a-descriptions-item :label="tr('resolution')"
-              >{{ image.width }} × {{ image.height }}</a-descriptions-item
-            >
-            <a-descriptions-item v-if="hit" :label="tr('score')">{{
-              hit.score.toFixed(3)
-            }}</a-descriptions-item>
-            <a-descriptions-item :label="tr('sourceDataset')"
-              ><div class="flex-column gap-8">
-                <span v-for="source in sources" :key="source.id">{{
-                  source.name
-                }}</span
-                ><span v-if="!sources.length">{{ tr("sourceDeleted") }}</span>
-              </div></a-descriptions-item
-            >
-          </a-descriptions>
-          <h3 class="font-md font-bold m-t-24 m-b-16">
+          <dl class="sid-file-information flex-column gap-16 m-0">
+            <div class="flex-column gap-8">
+              <dt class="font-base font-bold">{{ tr("imageName") }}</dt>
+              <dd class="sid-break m-0">{{ image.name }}</dd>
+            </div>
+            <div class="flex-column gap-8">
+              <dt class="font-base font-bold">{{ tr("sampleId") }}</dt>
+              <dd class="sid-break m-0">{{ image.id }}</dd>
+            </div>
+            <div class="flex-column gap-8">
+              <dt class="font-base font-bold">{{ tr("resolution") }}</dt>
+              <dd class="m-0">{{ image.width }} × {{ image.height }}</dd>
+            </div>
+            <div v-if="hit" class="flex-column gap-8">
+              <dt class="font-base font-bold">{{ tr("score") }}</dt>
+              <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
+            </div>
+            <div class="flex-column gap-8">
+              <dt class="font-base font-bold">{{ tr("sourceDataset") }}</dt>
+              <dd class="flex-column gap-8 m-0">
+                <span
+                  v-for="source in sources"
+                  :key="source.id"
+                  class="sid-break"
+                  >{{ source.name }}</span
+                >
+                <span v-if="!sources.length">{{ tr("sourceDeleted") }}</span>
+              </dd>
+            </div>
+          </dl>
+          <a-divider class="m-y-24" />
+          <h3 class="font-base font-bold m-0 m-b-8">
             {{ tr("sourceQueries") }}
           </h3>
           <a-empty
             v-if="!candidate?.contexts.length && !snapshot"
+            class="m-0"
             :description="tr('noHistory')"
           />
           <div
             v-for="context in candidate?.contexts ?? []"
             :key="context.searchId"
-            class="sid-context pd-y-16"
+            class="sid-context pd-b-16"
           >
-            <strong>{{ context.query }}</strong>
+            <span>{{ context.query }}</span>
             <div class="sid-muted font-sm m-t-8">
               {{ tr("threshold") }} {{ context.threshold }} · {{ tr("score") }}
               {{ context.score.toFixed(3) }}
             </div>
           </div>
-          <div v-if="!candidate && snapshot" class="sid-context pd-y-16">
+          <div v-if="!candidate && snapshot" class="sid-context pd-b-16">
             {{ snapshot.query.text }}
           </div>
         </div>

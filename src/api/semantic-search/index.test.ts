@@ -133,4 +133,28 @@ describe("语义搜图设计业务", () => {
     expect(output.samples[0].annotation).toBeNull();
     expect(content).not.toContain("base64");
   });
+  it("候选生成允许未关联场景，仍拒绝无效场景和失效候选", async () => {
+    const result = await runSearch("u1", query);
+    const ids = result.hits.slice(0, 2).map((hit) => hit.sampleId);
+    await addCandidates("u1", result.id, ids);
+    const input = {
+      sampleIds: ids,
+      name: "未关联场景",
+      description: "",
+      sceneIds: [],
+      enabled: false,
+      templateId: "",
+      projectIds: [],
+      choices: {},
+    };
+    const created = await generateDataset(input);
+    expect(created.sceneIds).toEqual([]);
+    expect(created.sampleIds).toEqual(ids);
+    await expect(
+      generateDataset({ ...input, sceneIds: [999999] }),
+    ).rejects.toThrow();
+    await expect(
+      generateDataset({ ...input, sampleIds: ["missing"] }),
+    ).rejects.toThrow();
+  });
 });

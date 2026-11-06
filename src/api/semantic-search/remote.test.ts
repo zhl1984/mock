@@ -13,9 +13,101 @@ import {
   testVectorConnection,
   testStorageConnection,
   importRemoteDataset,
+  getRecommendations,
+  testGenerationConnection,
+  defaultGenerationSettings,
+  liveSearchRoot,
 } from "./remote";
+import type { SearchQuery } from "./types";
 beforeEach(() => transport.request.mockReset());
 describe("真实检索服务接口", () => {
+  const query: SearchQuery = {
+    sceneId: 1,
+    datasetIds: [2],
+    text: "",
+    threshold: 0.6,
+    suppress: false,
+    candidate: "all",
+  };
+  it("生成配置使用独立默认服务与模型，测试连接提交完整配置", async () => {
+    expect(defaultGenerationSettings).toEqual({
+      enabled: true,
+      endpoint: `${liveSearchRoot}/generation`,
+      model: "Qwen3-VL-2B-Instruct",
+    });
+    const result = { ok: true, model: "Qwen3-VL-2B-Instruct", elapsedMs: 125 };
+    transport.request.mockResolvedValue({
+      data: { code: "0", data: result },
+    });
+    await expect(
+      testGenerationConnection(defaultGenerationSettings),
+    ).resolves.toEqual(result);
+    expect(transport.request).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/test/generation",
+      data: defaultGenerationSettings,
+    });
+  });
+  it("推荐请求包含用户、查询和场景名，手动刷新明确绕过缓存", async () => {
+    const result = { phrases: ["路口车辆", "行人过街"], cached: true };
+    transport.request.mockResolvedValue({ data: { code: "0", data: result } });
+    await expect(getRecommendations("u1", query, "交通")).resolves.toEqual(
+      result,
+    );
+    expect(transport.request).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/recommendations",
+      data: { userId: "u1", query, sceneName: "交通", refresh: false },
+    });
+    await getRecommendations("u1", query, "交通", true);
+    expect(transport.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { userId: "u1", query, sceneName: "交通", refresh: true },
+      }),
+    );
+  });
+  it.each([
+    undefined,
+    null,
+    {},
+    { phrases: ["a", "b", "c", "d"], cached: false },
+    { phrases: [1], cached: false },
+    { phrases: "a", cached: false },
+    { phrases: [], cached: "false" },
+  ])("拒绝不完整或超过三条的推荐响应：%j", async (result) => {
+    transport.request.mockResolvedValue({ data: { code: "0", data: result } });
+    await expect(getRecommendations("u1", query, "交通")).rejects.toThrow(
+      "服务返回的数据格式不正确",
+    );
+  });
+  it("推荐空数组是有效空态，模型故障保留错误且不返回固定词", async () => {
+    transport.request.mockResolvedValueOnce({
+      data: { code: "0", data: { phrases: [], cached: false } },
+    });
+    await expect(getRecommendations("u1", query, "交通")).resolves.toEqual({
+      phrases: [],
+      cached: false,
+    });
+    transport.request.mockResolvedValueOnce({
+      data: { code: "FAILED", message: "生成服务未启动" },
+    });
+    await expect(getRecommendations("u1", query, "交通")).rejects.toThrow(
+      "生成服务未启动",
+    );
+    expect(transport.request).toHaveBeenCalledTimes(2);
+  });
+  it.each([
+    null,
+    {},
+    { ok: true, model: "", elapsedMs: 1 },
+    { ok: true, model: "model", elapsedMs: -1 },
+    { ok: "true", model: "model", elapsedMs: 1 },
+  ])("拒绝无效生成连接测试响应：%j", async (result) => {
+    transport.request.mockResolvedValue({ data: { code: "0", data: result } });
+    await expect(
+      testGenerationConnection(defaultGenerationSettings),
+    ).rejects.toThrow("服务返回的数据格式不正确");
+  });
   it("连接测试实际调用服务端接口，不直接返回模拟成功", async () => {
     transport.request.mockResolvedValue({
       data: { code: "0", data: { ok: true, dimension: 2048 } },
@@ -81,5 +173,36 @@ describe("真实检索服务接口", () => {
       method: "POST",
       url: "/imports",
     });
+  });
+  it("历史导入排除macOS元数据误报，保留有效样本和真正坏图原因", async () => {
+    const dataset = {
+      id: 920011,
+      sampleIds: ["real"],
+      imported: 1,
+      failed: 3,
+      errors: [
+        { name: "__MACOSX/images/._real.png", reason: "图片损坏或无法解码" },
+        { name: "images/._second.jpg", reason: "图片损坏或无法解码" },
+        { name: "images/broken.png", reason: "图片损坏或无法解码" },
+      ],
+    };
+    transport.request.mockResolvedValue({
+      data: {
+        code: "0",
+        data: {
+          datasets: [dataset],
+          images: [{ id: "real", url: "real.jpg" }],
+          settings: {},
+        },
+      },
+    });
+    const state = await loadRemoteState();
+    expect(state.datasets[0]).toMatchObject({
+      sampleIds: ["real"],
+      imported: 1,
+      failed: 1,
+      errors: [{ name: "images/broken.png", reason: "图片损坏或无法解码" }],
+    });
+    expect(dataset.errors).toHaveLength(3);
   });
 });

@@ -3,7 +3,7 @@ import {
   writeTestMockRecord,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
-import { createApp, h } from "vue";
+import { createApp, h, nextTick } from "vue";
 import { createPinia } from "pinia";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import Antd from "ant-design-vue";
@@ -15,6 +15,7 @@ import {
 } from "@/constants/inject";
 import { initialSearchState } from "@/api/semantic-search/seed";
 import { TABLE_PAGE_SIZE } from "@/constants/table";
+import { useUserStore } from "@/stores/user";
 import Page from "./index.vue";
 let dispose = () => {};
 beforeEach(() => {
@@ -43,7 +44,13 @@ describe("候选库二级页面", () => {
     await writeTestMockRecord("semantic-search-design-v1", state);
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: "/semantic-candidates", component: Page }],
+      routes: [
+        { path: "/semantic-candidates", component: Page },
+        {
+          path: "/semantic-candidates/create",
+          component: { render: () => h("div", "生成数据集") },
+        },
+      ],
     });
     await router.push("/semantic-candidates");
     let breadcrumb: MainLayoutBreadcrumbCallback | undefined;
@@ -51,7 +58,9 @@ describe("候选库二级页面", () => {
     app.provide(MAIN_LAYOUT_BREADCRUMB, (callback) => {
       breadcrumb = callback;
     });
-    app.use(createPinia()).use(router).use(Antd).use(i18n);
+    const pinia = createPinia();
+    app.use(pinia).use(router).use(Antd).use(i18n);
+    useUserStore(pinia).setLocalDesignAdmin();
     const container = document.createElement("div");
     document.body.append(container);
     app.mount(container);
@@ -71,6 +80,10 @@ describe("候选库二级页面", () => {
     expect(actual.map((item) => item.title)).toEqual(["场景检索", "候选库"]);
     expect(container.textContent).not.toContain("当前商户共享");
     expect(container.textContent).not.toContain("交互演示：");
+    expect(container.querySelector(".sig-in")).toBeNull();
+    expect(container.querySelector(".sig-caption")?.textContent).toContain(
+      "未生成",
+    );
     expect(
       container.querySelector(".ant-pagination-total-text")?.textContent,
     ).toMatch(/24/);
@@ -83,5 +96,61 @@ describe("候选库二级页面", () => {
     await vi.waitFor(() =>
       expect(container.querySelectorAll(".sig-card")).toHaveLength(4),
     );
+    const heading = container.querySelector(".scp-heading")!;
+    expect(heading.querySelector("h1")?.textContent?.trim()).toBe("候选库");
+    /** 实际点击图标验证原跨页选择、导出及生成入口保持可用。 */
+    function action(label: string): HTMLButtonElement {
+      const button = heading.querySelector<HTMLButtonElement>(
+        `button[aria-label="${label}"]`,
+      );
+      expect(button, label).not.toBeNull();
+      expect(button!.querySelector("svg"), label).not.toBeNull();
+      expect(button!.textContent?.trim(), label).toBe("");
+      return button!;
+    }
+    const selectPage = action("选择当前页");
+    const selectAll = action("全选");
+    const clear = action("取消选择");
+    const exportList = action("导出清单");
+    const generate = action("生成数据集");
+    expect(clear.disabled).toBe(true);
+    expect(generate.disabled).toBe(true);
+    expect(exportList.disabled).toBe(false);
+    selectPage.click();
+    await nextTick();
+    expect(selectPage.getAttribute("aria-pressed")).toBe("true");
+    expect(heading.textContent).toContain("已选 4 张");
+    container
+      .querySelector<HTMLElement>(".ant-pagination-prev button")!
+      .click();
+    await nextTick();
+    selectPage.click();
+    await nextTick();
+    expect(heading.textContent).toContain("已选 24 张");
+    selectPage.click();
+    await nextTick();
+    expect(heading.textContent).toContain("已选 4 张");
+    selectAll.click();
+    await nextTick();
+    expect(heading.textContent).toContain("已选 24 张");
+    action("取消选择").click();
+    await nextTick();
+    expect(heading.textContent).toContain("已选 0 张");
+    exportList.click();
+    await nextTick();
+    expect(document.body.textContent).toContain("导出候选清单");
+    document.body.querySelector<HTMLButtonElement>(".ant-modal-close")!.click();
+    await nextTick();
+    action("选择当前页").click();
+    await nextTick();
+    action("生成数据集").click();
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe(
+        "/semantic-candidates/create",
+      ),
+    );
+    expect(
+      String(router.currentRoute.value.query.samples).split(","),
+    ).toHaveLength(TABLE_PAGE_SIZE);
   });
 });

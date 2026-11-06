@@ -637,6 +637,46 @@
       "file": "documents/project-point-cloud-workbench.md",
       "module": "点云设计器",
       "requirementsPath": "src/views/point-cloud-designer/requirements.md"
+    },
+    {
+      "id": "scene-search",
+      "name": "场景检索",
+      "path": "/scene-search",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/scene-search.md",
+      "module": "场景检索",
+      "requirementsPath": "src/views/semantic-search/requirements.md"
+    },
+    {
+      "id": "semantic-candidates",
+      "name": "候选库",
+      "path": "/semantic-candidates",
+      "aliases": [],
+      "parent": "scene-search",
+      "file": "documents/semantic-candidates.md",
+      "module": "场景检索",
+      "requirementsPath": "src/views/semantic-candidates/requirements.md"
+    },
+    {
+      "id": "semantic-candidates-create",
+      "name": "生成数据集",
+      "path": "/semantic-candidates/create",
+      "aliases": [],
+      "parent": "semantic-candidates",
+      "file": "documents/semantic-candidates-create.md",
+      "module": "场景检索",
+      "requirementsPath": "src/views/semantic-candidates/requirements.md"
+    },
+    {
+      "id": "search-settings",
+      "name": "检索服务配置",
+      "path": "/search-settings",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/search-settings.md",
+      "module": "检索服务配置",
+      "requirementsPath": "src/views/search-settings/requirements.md"
     }
   ],
   "revisions": {
@@ -699,6 +739,12 @@
         "version": "v0.8",
         "pageIds": ["login"],
         "content": "v0.8｜按本次确认统一标识登录既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": ["login"],
+        "content": "v0.9｜明确账号密码按全局唯一账号认证，认证后使用已验证手机号及有效授权识别关联商户，区分零、单、多商户入口，切换失败保留原上下文；默认商户与新提示文案待确认。"
       }
     ],
     "数据总览": [
@@ -711,6 +757,12 @@
     ],
     "数据集管理": [
       {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "content": "v0.9｜同步数据集管理全部三级以内页面PRD：统一导入、四类数据和单格式、默认关联场景、COCO原始标注与模版延后处理、默认1秒抽帧；列表移除检索设置入口，详情合并信息与检索配置，记录五列图库、400px关联场景及生成检索计数/补建/禁用规则。保留v0.8既有能力，区分设计交互、真实接口及待接入项。"
+      },
+      {
         "date": "2026-10-29",
         "version": "v0.8",
         "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
@@ -721,6 +773,18 @@
         "version": "v0.9",
         "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
         "content": "v0.9｜MP4 视频导入及服务具身项目、工作台的视频样本关系归属 v0.9；压缩包导入和既有列表、图片详情归属 v0.8。保留格式接口、视频解析和预览尚待接入的差异。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "content": "v0.9｜新增真实语义检索导入、图片/文件夹/ZIP分块上传、对象存储先扫描后确认、关联场景及自动/手动向量策略说明；修改详情由滚动追加为20条默认、10/20/50可选的显式分页和卡片内固定分页；补齐列表及详情检索设置、真实进度轮询与失败状态。保留原单文件导入、v0.8及视频v0.9需求，删除正文中过时的无分页、10条触底追加描述；说明模拟成功文案仍待修正。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "content": "v0.9｜调整数据集管理三页PRD：新建合并为统一表单，浏览器限单压缩包5GB并识别zip/rar/7z/tar.gz，对象存储改为商户默认目录扫描和源文件引用；新增按类型带入默认场景（医疗/医学影像、自驾/自动驾驶、图像/其他、视频/具身智能），仍可调整清空；视频抽帧默认1秒。保留接口已有Pascal VOC、YOLO，清除重复普通图片入口及自驾Xtreme1自动追加；删除导入时模版创建/关联/映射和直接审核通过的前置要求。同步列表、详情的设计记录、设置、字段及空图库说明，区分真实服务与局部Mock，不把真实建桶、目录引用、原始标注解析或视频向量描述成已完成。本次仅同步已确认规则和当前实现边界，未执行浏览器验收；保留v0.8及旧修订。"
       }
     ],
     "成员管理": [
@@ -729,6 +793,12 @@
         "version": "v0.8",
         "pageIds": ["member-list", "member-create", "member-edit"],
         "content": "v0.8｜按本次确认统一标识成员管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": ["member-list", "member-create", "member-edit"],
+        "content": "v0.9｜明确新增与编辑成员的全局登录账号唯一、同商户手机号唯一、跨商户手机号可重复；手机号关联多商户的成员可在授权范围切换，目标商户角色独立生效；后端校验待接入。"
       }
     ],
     "分组管理": [
@@ -758,6 +828,17 @@
           "merchant-detail"
         ],
         "content": "v0.8｜按本次确认统一标识商户管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": [
+          "merchant-list",
+          "merchant-create",
+          "merchant-edit",
+          "merchant-detail"
+        ],
+        "content": "v0.9｜新增多商户管理员关联与顶栏切换商户需求，取消地区，明确等宽单行列表及单滚动容器；补齐账号全局唯一、商户内手机号唯一且跨商户可重复规则；标记真实授权列表及会话切换待接入。"
       }
     ],
     "任务管理": [
@@ -917,10 +998,88 @@
     ],
     "具身智能标注工作台": [
       {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["project-embodied-workbench"],
+        "content": "v0.9｜操作片段属性面板移除“时段标注 / 片段编号”提示，保留动作名称、确认状态和删除入口；“确认片段并继续 →”改为“确认片段完成”。确认校验、完成状态和定位下一个待确认片段的行为保持，页面由用户刷新验收。"
+      },
+      {
         "date": "2026-11-03",
         "version": "v0.9",
         "pageIds": ["project-embodied-workbench"],
         "content": "v0.9｜整理当前工作台PRD：保留模版0008与视频，未保存样本从空白开始，标注暂存按现有机制恢复；归档四行对象记录、同标签选填关联、记录删除及统一间距。补充审核任务共用对应标注素材与结果、模式提示、作业计时、只读查看、驳回/通过图标和样本批注弹窗的完整交互与提示。明确审核仅当前页面演示，切换样本或刷新清空，不保存审核结论、不修改任务状态；修正文档中旧布局与审核不接入的矛盾。"
+      }
+    ],
+    "场景检索": [
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["semantic-candidates"],
+        "content": "v0.9｜修正候选库标题与操作按钮被挤出的问题：排除卡片清浮动伪元素对Grid行的占位，明确标题、可收缩图库、分页各自所在行，标题区保留最小高度；修改仅作用于候选库，保留图标交互与底部分页。"
+      },
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["semantic-candidates"],
+        "content": "v0.9｜修正候选库底部分页布局：分页移出加载容器，卡片采用标题、可收缩结果区、独立分页底栏三行结构；加载容器外层正确承接高度约束，分页在卡片内右下角保留高度，仅图片区域滚动。"
+      },
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["semantic-candidates"],
+        "content": "v0.9｜候选库的选择当前页、全选、取消选择、导出清单、生成数据集改为32px图标按钮，和已选数量集中到标题栏右侧、查询来源之后，间距与场景检索一致；检索框与图标保持同一行，移除标题右侧总数及独立选择栏。修正输入框遮挡、分页被挤出和整卡滚动，只让中间图库滚动；候选库内隐藏“已入候选”，外部卡片保留。跨页选择、导出权限及全库导出能力保持。"
+      },
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": [
+          "scene-search",
+          "semantic-candidates",
+          "semantic-candidates-create"
+        ],
+        "content": "v0.9｜同步场景检索、候选库及生成数据集全部页面PRD：明确推荐按账号首次自动/后续仅手动换批、结果持久化及门槛空结果，修正相似度圆圈30%背景和详情间距；归档候选选择/导出、目标场景可选、原图及兼容向量复用、标注来源不可用/唯一模版自动关联/多结果冲突处理与全部提示原文。"
+      },
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["scene-search"],
+        "content": "v0.9｜推荐检索词改为按账号首次有效进入自动生成一次，后续进入、刷新、重新登录只读取服务器保存结果；失败或空推荐不自动重试。范围变化仅读取对应记录，历史及内容变化不触发重算；仅点击“换一批”才生成、验证并保存，取消10分钟后自动刷新规则。"
+      },
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["scene-search"],
+        "content": "v0.9｜固定快捷词改为视觉生成模型推荐：结合当前场景、数据集真实图片抽样和本人历史，按当前范围与门槛试检索后展示最多3条；验证不写历史。增加按用户与内容隔离的缓存、换一批、范围变化失效及加载/空/失败状态。接口与自动化验证，页面由用户刷新验收。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": [
+          "scene-search",
+          "semantic-candidates",
+          "semantic-candidates-create"
+        ],
+        "content": "v0.9｜新增场景检索、候选库、生成数据集三级功能PRD及原路由绑定；归档范围选择、真实余弦检索、跨页选择、快照历史、图片详情工具、候选移除与CSV/JSON清单导出、生成前校验与原图/兼容向量复用。明确标注继承真实来源待接入、测试服务鉴权边界和现存模拟反馈文案，不将待接入规则写成已实现。"
+      }
+    ],
+    "检索服务配置": [
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["search-settings"],
+        "content": "v0.9｜同步检索服务配置完整页面PRD：补齐图文向量与生成模型的职责、启用开关、地址/模型字段、三类真实连接测试、生成测试耗时及错误原文、保存重置与旧响应失效；关闭或重新开启生成服务不重置账号首次状态，配置页测试不更新推荐批次。当前无独立二三级页面，不新增路由。"
+      },
+      {
+        "date": "2026-11-06",
+        "version": "v0.9",
+        "pageIds": ["search-settings"],
+        "content": "v0.9｜增加推荐短语生成服务配置：启用开关、服务地址、模型名称及真实生成连接测试；沿用管理员权限、表单控件、保存重置和过期响应处理。配置服务器持久化，当前限制为本项目已安装视觉生成模型与服务地址。页面由用户刷新验收。"
+      },
+      {
+        "date": "2026-11-05",
+        "version": "v0.9",
+        "pageIds": ["search-settings"],
+        "content": "v0.9｜新增独立检索服务配置PRD及原路由绑定；归档R0/本地运维权限、只读模型版本、默认门槛与历史保留期、连接增删启停、真实编码及存储探针测试、过期响应丢弃、保存重置与失败保留输入。明确当前无独立下级页，不保留模拟升级为现有功能。"
       }
     ]
   }

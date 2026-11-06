@@ -8,7 +8,13 @@ import {
   SearchOutlined,
   HistoryOutlined,
   InboxOutlined,
+  EnterOutlined,
+  SettingOutlined,
+  CheckSquareOutlined,
+  SelectOutlined,
   PlusOutlined,
+  ClearOutlined,
+  ReloadOutlined,
 } from "@ant-design/icons-vue";
 import {
   addCandidates,
@@ -22,6 +28,7 @@ import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useUserStore } from "@/stores/user";
 import { formatDateTime } from "@/utils/format";
 import { useSearchText } from "./useText";
+import { useRecommendations } from "./useRecommendations";
 import SearchImageGrid from "./components/SearchImageGrid.vue";
 import SearchImageDetail from "./components/SearchImageDetail.vue";
 const { tr } = useSearchText();
@@ -47,6 +54,21 @@ const saving = ref(false);
 const historyOpen = ref(false);
 const histories = shallowRef<SearchSnapshot[]>([]);
 const loadError = ref(false);
+const {
+  phrases: recommendations,
+  loading: recommendationLoading,
+  error: recommendationError,
+  available: recommendationAvailable,
+  generation: generationSettings,
+  refresh: refreshRecommendations,
+} = useRecommendations(() => ({
+  userId: userId.value,
+  query,
+  sceneName:
+    store.scenes.find((scene) => scene.id === query.sceneId)?.name ?? "",
+  datasets: store.datasets,
+  settings: store.state?.settings,
+}));
 const sceneOptions = computed(() =>
   store.scenes.map((s) => ({ value: s.id, label: s.name })),
 );
@@ -65,6 +87,12 @@ const pageIds = computed(() =>
     (page.value - 1) * pageSize.value,
     page.value * pageSize.value,
   ),
+);
+/** 空结果不显示已全选状态，切页时使用同一快照计算。 */
+const allPageSelected = computed(
+  () =>
+    pageIds.value.length > 0 &&
+    pageIds.value.every((id) => selected.value.includes(id)),
 );
 const poolIds = computed(() => store.candidates.map((c) => c.sampleId));
 const scores = computed(() =>
@@ -125,7 +153,7 @@ async function handleSearch() {
     if (current === request) busy.value = false;
   }
 }
-/** 快捷词复用同一查询，不维护第二套结果。 */
+/** 模型推荐词复用填入并检索流程，不维护第二套结果。 */
 function handleExample(text: string) {
   query.text = text;
   void handleSearch();
@@ -136,12 +164,21 @@ function toggle(id: string) {
     ? selected.value.filter((i) => i !== id)
     : [...selected.value, id];
 }
-/** 当前页全选与全部结果选择都基于已返回的固定快照。 */
-function selectPage(event: { target: { checked: boolean } }) {
-  if (event.target.checked)
-    selected.value = [...new Set([...selected.value, ...pageIds.value])];
-  else
+/** 当前页按钮只切换本页，保留其他页已选图片。 */
+function handleSelectPage(): void {
+  if (allPageSelected.value) {
     selected.value = selected.value.filter((id) => !pageIds.value.includes(id));
+  } else {
+    selected.value = [...new Set([...selected.value, ...pageIds.value])];
+  }
+}
+/** 全选覆盖当前快照所有页，数量只在已选摘要展示。 */
+function handleSelectAll(): void {
+  selected.value = [...ids.value];
+}
+/** 一键清空跨页选择。 */
+function handleClearSelection(): void {
+  selected.value = [];
 }
 /** 保存完成再清空选择，失败保留配置与勾选。 */
 async function handleAdd(single?: string) {
@@ -204,128 +241,193 @@ onMounted(load);
     >
     <template v-else>
       <a-card :bordered="false" class="ssp-query">
-        <div class="flex-between items-center gap-16 m-b-20">
+        <div
+          class="ssp-topbar flex-between items-center flex-wrap gap-16 m-b-20"
+        >
           <h1 class="font-xl font-bold m-0">{{ tr("title") }}</h1>
-          <div class="items-center gap-8">
-            <a-button @click="openHistory"
-              ><HistoryOutlined />{{ tr("history") }}</a-button
-            ><a-button @click="router.push('/semantic-candidates')"
-              ><InboxOutlined />{{ tr("candidates")
-              }}<span v-if="store.candidates.length"
-                >({{ store.candidates.length }})</span
-              ></a-button
+          <div class="ssp-toolbar items-center flex-wrap gap-8">
+            <label class="ssp-field ssp-toolbar-field ssp-field--compact"
+              ><span class="font-sm">{{ tr("scene") }}</span
+              ><a-select
+                v-model:value="query.sceneId"
+                :options="sceneOptions"
+                :placeholder="tr('selectScene')"
+                @change="handleScene"
+            /></label>
+            <label class="ssp-field ssp-toolbar-field ssp-field--compact"
+              ><span class="font-sm">{{ tr("candidateState") }}</span
+              ><a-select
+                v-model:value="query.candidate"
+                :options="candidateOptions"
+            /></label>
+            <label class="ssp-field ssp-field--datasets ssp-toolbar-field"
+              ><span class="font-sm">{{ tr("dataset") }}</span
+              ><a-select
+                v-model:value="query.datasetIds"
+                mode="multiple"
+                max-tag-count="responsive"
+                :options="datasetOptions"
+                :placeholder="tr('selectDatasets')"
+            /></label>
+            <div class="ssp-selection items-center gap-8">
+              <span>{{ tr("selected", { count: selected.length }) }}</span>
+
+              <a-tooltip :title="tr('selectPage')"
+                ><a-button
+                  class="ssp-icon-button"
+                  :aria-label="tr('selectPage')"
+                  :aria-pressed="allPageSelected"
+                  :type="allPageSelected ? 'primary' : 'default'"
+                  :disabled="!pageIds.length || busy"
+                  @click="handleSelectPage"
+                  ><template #icon><CheckSquareOutlined /></template></a-button
+              ></a-tooltip>
+              <a-tooltip :title="tr('selectAllResults')"
+                ><a-button
+                  class="ssp-icon-button"
+                  :aria-label="tr('selectAllResults')"
+                  :disabled="!ids.length || busy"
+                  @click="handleSelectAll"
+                  ><template #icon><SelectOutlined /></template></a-button
+              ></a-tooltip>
+              <a-tooltip v-if="selected.length" :title="tr('clearSelection')"
+                ><a-button
+                  class="ssp-icon-button"
+                  :aria-label="tr('clearSelection')"
+                  @click="handleClearSelection"
+                  ><template #icon><ClearOutlined /></template></a-button
+              ></a-tooltip>
+              <a-tooltip :title="tr('add')"
+                ><a-button
+                  class="ssp-icon-button"
+                  type="primary"
+                  :aria-label="tr('add')"
+                  :disabled="!selected.length"
+                  :loading="saving"
+                  @click="handleAdd()"
+                  ><template #icon><PlusOutlined /></template></a-button
+              ></a-tooltip>
+            </div>
+            <a-popover
+              trigger="click"
+              placement="bottomRight"
+              :title="tr('searchOptions')"
             >
+              <template #content
+                ><div class="ssp-options flex-column gap-16">
+                  <label class="ssp-field ssp-field--threshold"
+                    ><a-tooltip :title="tr('thresholdTip')"
+                      ><span class="font-sm">{{
+                        tr("threshold")
+                      }}</span></a-tooltip
+                    ><a-input-number
+                      v-model:value="query.threshold"
+                      :min="0"
+                      :max="1"
+                      :step="0.05"
+                      :precision="2"
+                  /></label>
+                  <div class="ssp-field ssp-field--switch">
+                    <span class="font-sm">{{ tr("suppress") }}</span
+                    ><a-switch v-model:checked="query.suppress" />
+                  </div></div
+              ></template>
+              <a-button
+                class="ssp-icon-button"
+                :aria-label="tr('searchOptions')"
+                :title="tr('searchOptions')"
+                ><template #icon><SettingOutlined /></template
+              ></a-button>
+            </a-popover>
+            <a-tooltip :title="tr('history')"
+              ><a-button
+                class="ssp-icon-button"
+                :aria-label="tr('history')"
+                @click="openHistory"
+                ><HistoryOutlined /></a-button
+            ></a-tooltip>
+            <a-tooltip :title="tr('candidates')"
+              ><a-button
+                class="ssp-icon-button"
+                :aria-label="tr('candidates')"
+                @click="router.push('/semantic-candidates')"
+                ><InboxOutlined /></a-button
+            ></a-tooltip>
           </div>
         </div>
         <div class="ssp-search items-center gap-12">
           <a-input
             v-model:value="query.text"
             size="large"
+            :bordered="false"
             allow-clear
             :placeholder="tr('queryPlaceholder')"
             :aria-label="tr('query')"
             @press-enter="handleSearch"
-            ><template #prefix><SearchOutlined /></template></a-input
-          ><a-button
-            type="primary"
-            size="large"
-            :loading="busy"
-            @click="handleSearch"
-            >{{ tr("search") }}</a-button
-          >
+          />
+          <a-tooltip :title="tr('search')"
+            ><a-button
+              class="ssp-icon-button"
+              :aria-label="tr('search')"
+              :loading="busy"
+              @click="handleSearch"
+              ><template #icon><EnterOutlined /></template></a-button
+          ></a-tooltip>
         </div>
         <div class="ssp-examples items-center flex-wrap gap-8 m-t-12">
-          <span class="font-sm ssp-muted">{{ tr("example") }}</span
-          ><a-button
-            v-for="key in ['night', 'junction', 'highway']"
-            :key="key"
+          <span class="font-sm ssp-muted">{{ tr("recommendations") }}</span>
+          <span
+            v-if="recommendationLoading"
+            role="status"
+            class="font-sm ssp-muted"
+          >
+            {{ tr("recommendationsLoading") }}
+          </span>
+          <span
+            v-else-if="recommendationError"
+            role="alert"
+            class="font-sm ssp-muted"
+          >
+            {{ recommendationError }}
+          </span>
+          <span
+            v-else-if="!generationSettings.enabled"
+            role="status"
+            class="font-sm ssp-muted"
+          >
+            {{ tr("recommendationsDisabled") }}
+          </span>
+          <span
+            v-else-if="!recommendations.length"
+            role="status"
+            class="font-sm ssp-muted"
+          >
+            {{ tr("recommendationsEmpty") }}
+          </span>
+          <a-button
+            v-for="phrase in recommendations"
+            :key="phrase"
             type="link"
             size="small"
-            @click="handleExample(tr(key))"
-            >{{ tr(key) }}</a-button
+            @click="handleExample(phrase)"
+            >{{ phrase }}</a-button
           >
-        </div>
-        <a-divider class="m-y-16" />
-        <div class="ssp-filters flex flex-wrap gap-16">
-          <label class="ssp-field"
-            ><span class="font-sm">{{ tr("scene") }}</span
-            ><a-select
-              v-model:value="query.sceneId"
-              :options="sceneOptions"
-              :placeholder="tr('selectScene')"
-              @change="handleScene"
-          /></label>
-          <label class="ssp-field ssp-field--datasets"
-            ><span class="font-sm">{{ tr("dataset") }}</span
-            ><a-select
-              v-model:value="query.datasetIds"
-              mode="multiple"
-              max-tag-count="responsive"
-              :options="datasetOptions"
-              :placeholder="tr('selectDatasets')"
-          /></label>
-          <label class="ssp-field"
-            ><span class="font-sm">{{ tr("candidateState") }}</span
-            ><a-select
-              v-model:value="query.candidate"
-              :options="candidateOptions"
-          /></label>
-          <label class="ssp-field ssp-field--threshold"
-            ><a-tooltip :title="tr('thresholdTip')"
-              ><span class="font-sm">{{ tr("threshold") }}</span></a-tooltip
-            ><a-input-number
-              v-model:value="query.threshold"
-              :min="0"
-              :max="1"
-              :step="0.05"
-              :precision="2"
-          /></label>
-          <div class="ssp-field ssp-field--switch">
-            <span class="font-sm">{{ tr("suppress") }}</span
-            ><a-switch v-model:checked="query.suppress" />
-          </div>
+          <a-tooltip :title="tr('recommendationsRefresh')">
+            <a-button
+              type="text"
+              class="ssp-icon-button"
+              :aria-label="tr('recommendationsRefresh')"
+              :loading="recommendationLoading"
+              :disabled="!recommendationAvailable"
+              @click="refreshRecommendations"
+              ><template #icon><ReloadOutlined /></template
+            ></a-button>
+          </a-tooltip>
         </div>
       </a-card>
       <a-card :bordered="false" class="ssp-results flex-1">
-        <div
-          class="ssp-heading flex-between items-center flex-wrap gap-12 m-b-16"
-        >
-          <div class="items-center flex-wrap gap-12">
-            <h2 class="font-lg font-bold m-0">{{ tr("results") }}</h2>
-          </div>
-        </div>
         <a-skeleton v-if="busy" active :paragraph="{ rows: 8 }" />
         <template v-else-if="snapshot && ids.length">
-          <div
-            class="ssp-selection flex-between items-center flex-wrap gap-12 pd-12 m-b-16"
-          >
-            <div class="items-center flex-wrap gap-12">
-              <a-checkbox
-                :checked="pageIds.every((id) => selected.includes(id))"
-                @change="selectPage"
-                >{{ tr("selectPage") }}</a-checkbox
-              ><a-button
-                type="link"
-                size="small"
-                @click="selected = [...ids]"
-                >{{ tr("selectAll", { count: ids.length }) }}</a-button
-              ><span>{{ tr("selected", { count: selected.length }) }}</span
-              ><a-button
-                v-if="selected.length"
-                type="link"
-                size="small"
-                @click="selected = []"
-                >{{ tr("clearSelection") }}</a-button
-              >
-            </div>
-            <a-button
-              type="primary"
-              :disabled="!selected.length"
-              :loading="saving"
-              @click="handleAdd()"
-              ><PlusOutlined />{{ tr("add") }}</a-button
-            >
-          </div>
           <div class="ssp-gallery flex-1">
             <SearchImageGrid
               :ids="pageIds"
@@ -446,23 +548,63 @@ onMounted(load);
 .ssp-search .ant-input-affix-wrapper {
   flex: 1;
 }
-.ssp-search > .ant-btn {
-  min-width: 100px;
+/* 搜索行沿用平台主色，回车按钮保留原生尺寸。 */
+/* 检索输入独占下一行，标题栏筛选保持原有控件宽度。 */
+.ssp-search {
+  min-width: 0;
+  border-bottom: 3px solid var(--dm-primary);
+  padding-bottom: 12px;
+}
+.ssp-search :deep(.ant-input-affix-wrapper-focused) {
+  box-shadow: none;
+}
+.ssp-search > :deep(.ant-btn) {
+  flex-shrink: 0;
+}
+/* 单独固定图标按钮外框，避免图标作为普通子节点产生不同宽度。 */
+.ssp-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.ssp-toolbar {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.ssp-toolbar .ssp-toolbar-field {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+}
+.ssp-toolbar .ssp-field--datasets {
+  width: auto;
+}
+.ssp-field--compact :deep(.ant-select) {
+  width: 140px;
+}
+.ssp-options {
+  min-width: 220px;
+}
+.ssp-options .ssp-field {
+  width: 100%;
+}
+.ssp-field--datasets :deep(.ant-select) {
+  width: 240px;
 }
 .ssp-muted {
   color: var(--dm-text-3);
-}
-.ssp-filters {
-  align-items: flex-end;
 }
 .ssp-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 180px;
-}
-.ssp-field--datasets {
-  width: 280px;
 }
 .ssp-field--threshold {
   width: 125px;
@@ -476,8 +618,7 @@ onMounted(load);
   width: 100%;
 }
 .ssp-selection {
-  background: var(--dm-bg-layout);
-  border-radius: 6px;
+  white-space: nowrap;
 }
 .ssp-intro {
   flex: 1;

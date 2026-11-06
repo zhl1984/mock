@@ -19,13 +19,25 @@ def defaults():
 class Repository:
     """Serialize read-modify-write operations; WAL preserves state across restarts."""
     def __init__(self, root):
+        """Create durable tables and recover jobs without exposing account recommendation state."""
         self.root = Path(root); self.root.mkdir(parents=True, exist_ok=True)
         (self.root/'uploads').mkdir(exist_ok=True)
         self.lock = threading.RLock()
         with self.connect() as db:
             db.executescript('CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS vectors(sample_id TEXT PRIMARY KEY, model TEXT NOT NULL, data BLOB NOT NULL);')
+            # Recommendation attempts and snapshots survive restarts but stay out of /state.
+            db.executescript('''
+                CREATE TABLE IF NOT EXISTS recommendation_users(user_id TEXT PRIMARY KEY);
+                CREATE TABLE IF NOT EXISTS recommendation_batches(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL, scope_key TEXT NOT NULL, phrases TEXT NOT NULL,
+                    UNIQUE(user_id, scope_key));
+            ''')
             db.execute('INSERT OR IGNORE INTO state VALUES(1,?)',(json.dumps(defaults(),ensure_ascii=False),))
         def recover(state):
+            # Migrate old settings in place without resetting imported files or vectors.
+            from generation import generation_defaults
+            state['settings'].setdefault('generation',generation_defaults())
             for ds in state['datasets']:
                 if ds['vectorState']=='running':
                     ds['vectorState']='partial' if ds['vectorIds'] else 'none'
@@ -58,6 +70,30 @@ class Repository:
     def put_vector(self, sample, model, vector):
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO vectors VALUES(?,?,?)',(sample,model,vector))
+    def recommendation_state(self, user, scope):
+        """Read this account's first-use flag and exact scope's last batch; None means unsaved."""
+        with self.connect() as db:
+            row = db.execute('''
+                SELECT b.phrases FROM recommendation_users u
+                LEFT JOIN recommendation_batches b ON b.user_id=u.user_id AND b.scope_key=?
+                WHERE u.user_id=?
+            ''', (scope, user)).fetchone()
+            return row is not None, json.loads(row[0]) if row and row[0] is not None else None
+    def claim_recommendation(self, user):
+        """Atomically consume first use before inference, including failed or empty attempts."""
+        # The unique user key serializes claims even across independent service instances.
+        with self.connect() as db:
+            return db.execute('INSERT OR IGNORE INTO recommendation_users VALUES(?)', (user,)).rowcount == 1
+    def save_recommendation(self, user, scope, phrases):
+        """Replace a successful scoped batch and keep at most 64 saved scopes per account."""
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO recommendation_batches(user_id,scope_key,phrases) VALUES(?,?,?)',
+                       (user, scope, json.dumps(phrases, ensure_ascii=False)))
+            # Saving again gives a scope a new sequence; eviction never resets first-use state.
+            db.execute('''
+                DELETE FROM recommendation_batches WHERE user_id=? AND id NOT IN (
+                    SELECT id FROM recommendation_batches WHERE user_id=? ORDER BY id DESC LIMIT 64)
+            ''', (user, user))
     def upload_path(self, upload_id):
         """Untrusted upload identities cannot escape the dedicated temporary directory."""
         if not re.fullmatch(r'[a-zA-Z0-9-]{1,80}',upload_id): raise ValueError('上传标识无效')

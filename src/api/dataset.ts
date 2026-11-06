@@ -288,3 +288,17 @@ export async function getDatasetSamplesApi(
     pageSize: data.pageSize ?? pageSize,
   };
 }
+
+/** 按既有预签名目标直传原文件，不附加平台鉴权或改变上传方法。 */
+export async function uploadDatasetSource(
+  target: UploadTarget,
+  file: File,
+): Promise<void> {
+  const response = await fetch(target.url, {
+    method: target.method,
+    headers: target.headers,
+    body: file,
+  });
+  if (!response.ok)
+    throw new Error(`Dataset source upload failed: ${response.status}`);
+}

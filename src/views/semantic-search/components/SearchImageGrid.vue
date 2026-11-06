@@ -35,6 +35,10 @@ const cards = computed(() =>
             selected: props.selected.includes(id),
             inPool: props.candidateIds.includes(id),
             score: props.scores?.[id],
+            scoreDisplay:
+              props.scores?.[id] === undefined
+                ? ""
+                : `${Math.round(props.scores[id]! * 100)}%`,
             generated: props.generated?.[id] ?? 0,
           },
         ]
@@ -69,11 +73,15 @@ function handleSelect(id: string) {
           :aria-label="tr('selected', { count: 1 }) + ' ' + card.name"
           @change="handleSelect(card.id)"
         />
-        <span v-if="card.inPool" class="sig-in font-xs"
+        <!-- 候选库内省略重复身份标记，外部检索结果仍显示入池状态。 -->
+        <span v-if="card.inPool && !removable" class="sig-in font-xs"
           ><CheckCircleFilled /> {{ tr("in") }}</span
         >
-        <span v-if="card.score !== undefined" class="sig-score font-xs"
-          >{{ tr("score") }} {{ card.score.toFixed(3) }}</span
+        <span
+          v-if="card.score !== undefined"
+          class="sig-score font-sm"
+          :aria-label="tr('score') + ' ' + card.scoreDisplay"
+          >{{ card.scoreDisplay }}</span
         >
       </div>
       <div class="sig-caption items-center gap-8 pd-12">
@@ -139,7 +147,7 @@ function handleSelect(id: string) {
 }
 .sig-checkbox {
   position: absolute;
-  right: 10px;
+  left: 10px;
   top: 10px;
   padding: 3px;
   border-radius: 4px;
@@ -158,8 +166,19 @@ function handleSelect(id: string) {
 .sig-in {
   left: 8px;
 }
+/* 圆形百分比只格式化显示，不改写原始相似度。 */
 .sig-score {
-  right: 8px;
+  top: 10px;
+  right: 10px;
+  bottom: auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 30%);
+  font-weight: 600;
 }
 .sig-name {
   min-width: 0;

@@ -24,6 +24,8 @@ class PlatformService:
         self.repo,self.storage,self.encoder,self.dimension=repo,storage,encoder,dimension
         self.worker=ThreadPoolExecutor(max_workers=1,thread_name_prefix='annotation-vector')
         self.model_lock=threading.Lock()
+        from recommendations import Recommender
+        self.recommender=Recommender(self)
     def image(self, sample_id):
         item=next((i for i in self.repo.state()['images'] if i['id']==sample_id),None)
         if not item: raise ValueError('样本不存在')
@@ -121,7 +123,10 @@ class PlatformService:
         with self.model_lock: vector=self.encoder.encode_queries(['connection test'])[0]
         if len(vector)!=self.dimension or not all(math.isfinite(v) for v in vector): raise ValueError('模型向量维度或数值无效')
         return {'ok':True,'dimension':self.dimension,'model':self.repo.state()['settings']['model']}
-    def search(self,user,query):
+    def recommend(self,user,query,scene,refresh=False):
+        """Delegate recommendation context and caching without changing the user search path."""
+        return self.recommender.recommend(user,query,scene,refresh)
+    def search(self,user,query,record=True):
         """Threshold is applied to every scoped vector; never a fabricated keyword score or top-N cutoff."""
         threshold=query.get('threshold',0.6)
         if not query.get('text','').strip() or not 0<=threshold<=1 or not query.get('datasetIds'):
@@ -149,7 +154,8 @@ class PlatformService:
             kept.append(vector); visible.append(hit)
         snapshot={'id':uuid.uuid4().hex,'userId':user,'createdAt':now(),'query':query,'hits':visible,
                   'matched':len(hits),'suppressed':len(hits)-len(visible),'modelVersion':state['settings']['model']}
-        self.repo.change(lambda s:s['histories'].insert(0,snapshot))
+        # Recommendation validation must not create user history or persistent snapshots.
+        if record: self.repo.change(lambda s:s['histories'].insert(0,snapshot))
         return snapshot
     def add_candidates(self,user,search_id,ids):
         """Candidate membership must originate from this user's fixed search snapshot."""
@@ -168,7 +174,10 @@ class PlatformService:
     def generate(self,form):
         """Selection datasets reference the same immutable images; no file copies are made."""
         state=self.repo.state(); ids=form['sampleIds']
-        if not form.get('sceneIds') or any(i not in {c['sampleId'] for c in state['candidates']} for i in ids): raise ValueError('候选或目标场景无效')
+        # 场景可后补；成员仍须有效，不能把空选择扩大为整个候选池。
+        scenes=form.get('sceneIds',[])
+        if not ids or not isinstance(ids,list) or any(i not in {c['sampleId'] for c in state['candidates']} for i in ids): raise ValueError('候选无效')
+        if not isinstance(scenes,list) or any(type(i) is not int or i<=0 for i in scenes): raise ValueError('目标场景无效')
         if form.get('enabled'): raise ValueError('真实测试数据暂无审核通过的标注来源，请关闭继承标注')
         dataset=self.create_dataset({**form,'source':'selection','autoVector':False},ids)
         def mark(s):

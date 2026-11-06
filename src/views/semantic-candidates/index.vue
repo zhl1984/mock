@@ -10,6 +10,9 @@ import {
   DownloadOutlined,
   PlusOutlined,
   SearchOutlined,
+  CheckSquareOutlined,
+  SelectOutlined,
+  ClearOutlined,
 } from "@ant-design/icons-vue";
 import {
   removeCandidates,
@@ -46,6 +49,7 @@ const exporting = ref(false);
 const format = ref<"csv" | "json">("csv");
 const scope = ref<"selected" | "all">("selected");
 const keyword = ref("");
+const inheritanceReady = ref(true);
 const inherit = ref<InheritanceInput>({
   enabled: false,
   templateId: "",
@@ -69,6 +73,12 @@ const pageIds = computed(() =>
     page.value * pageSize.value,
   ),
 );
+/** 空页不显示已全选状态，跨页勾选只按当前页成员判断。 */
+const allPageSelected = computed(
+  () =>
+    pageIds.value.length > 0 &&
+    pageIds.value.every((id) => selected.value.includes(id)),
+);
 const generated = computed(() =>
   Object.fromEntries(
     store.candidates.map((c) => [c.sampleId, c.generatedIds.length]),
@@ -91,12 +101,21 @@ function toggle(id: string) {
     ? selected.value.filter((i) => i !== id)
     : [...selected.value, id];
 }
-/** 当前页复选支持取消，跨页选择保持不变。 */
-function selectPage(event: { target: { checked: boolean } }) {
-  if (event.target.checked)
-    selected.value = [...new Set([...selected.value, ...pageIds.value])];
-  else
+/** 当前页图标切换全选与取消，保留其他页已选择的成员。 */
+function handleSelectPage(): void {
+  if (allPageSelected.value) {
     selected.value = selected.value.filter((id) => !pageIds.value.includes(id));
+  } else {
+    selected.value = [...new Set([...selected.value, ...pageIds.value])];
+  }
+}
+/** 全选覆盖当前筛选的全部页，不扩大到被筛掉的候选。 */
+function handleSelectAll(): void {
+  selected.value = [...ids.value];
+}
+/** 一次清空当前保留的跨页选择。 */
+function handleClearSelection(): void {
+  selected.value = [];
 }
 /** 移除先确认，不涉及原图及已生成数据集。 */
 function remove(id: string) {
@@ -128,6 +147,10 @@ async function handleExport() {
   }
   if (!exportIds.value.length) {
     message.warning(tr("noSelection"));
+    return;
+  }
+  if (!inheritanceReady.value) {
+    message.warning(tr("inheritIncomplete"));
     return;
   }
   exporting.value = true;
@@ -198,58 +221,79 @@ watch(
         <div>
           <h1 class="font-xl font-bold m-0">
             {{ tr("candidates") }}
-            <span class="scp-count font-base">{{ allIds.length }}</span>
           </h1>
         </div>
-        <div class="items-center gap-8">
+        <div class="scp-actions items-center gap-8">
           <a-input
             v-model:value="keyword"
             allow-clear
             :placeholder="tr('sourceQueries')"
             class="management-list-search"
             @change="page = 1"
-            ><template #prefix><SearchOutlined /></template></a-input
-          ><a-button
-            :disabled="!allIds.length || !canExport"
-            @click="exportOpen = true"
-            ><DownloadOutlined />{{ tr("export") }}</a-button
-          ><a-button
-            type="primary"
-            :disabled="!selected.length"
-            @click="generate"
-            ><PlusOutlined />{{ tr("generate") }}</a-button
-          >
+            ><template #prefix><SearchOutlined /></template
+          ></a-input>
+          <div class="scp-selection items-center gap-8">
+            <span>{{ tr("selected", { count: selected.length }) }}</span>
+            <a-tooltip :title="tr('selectPage')">
+              <a-button
+                class="scp-icon-button"
+                :aria-label="tr('selectPage')"
+                :aria-pressed="allPageSelected"
+                :type="allPageSelected ? 'primary' : 'default'"
+                :disabled="!pageIds.length || store.loading"
+                @click="handleSelectPage"
+                ><template #icon><CheckSquareOutlined /></template
+              ></a-button>
+            </a-tooltip>
+            <a-tooltip :title="tr('selectAllResults')">
+              <a-button
+                class="scp-icon-button"
+                :aria-label="tr('selectAllResults')"
+                :disabled="!ids.length || store.loading"
+                @click="handleSelectAll"
+                ><template #icon><SelectOutlined /></template
+              ></a-button>
+            </a-tooltip>
+            <a-tooltip :title="tr('clearSelection')">
+              <a-button
+                class="scp-icon-button"
+                :aria-label="tr('clearSelection')"
+                :disabled="!selected.length || store.loading"
+                @click="handleClearSelection"
+                ><template #icon><ClearOutlined /></template
+              ></a-button>
+            </a-tooltip>
+            <a-tooltip :title="tr('export')">
+              <a-button
+                class="scp-icon-button"
+                :aria-label="tr('export')"
+                :disabled="!allIds.length || !canExport"
+                @click="exportOpen = true"
+                ><template #icon><DownloadOutlined /></template
+              ></a-button>
+            </a-tooltip>
+            <a-tooltip :title="tr('generate')">
+              <a-button
+                class="scp-icon-button"
+                type="primary"
+                :aria-label="tr('generate')"
+                :disabled="!selected.length || store.loading"
+                @click="generate"
+                ><template #icon><PlusOutlined /></template
+              ></a-button>
+            </a-tooltip>
+          </div>
         </div>
       </div>
-      <a-result v-if="store.error" status="error" :title="tr('loadFailed')"
-        ><template #extra
-          ><a-button @click="load">{{ tr("retry") }}</a-button></template
-        ></a-result
-      >
-      <a-spin :spinning="store.loading" class="scp-body">
+      <a-spin :spinning="store.loading" wrapper-class-name="scp-body">
         <div class="scp-gallery">
+          <a-result v-if="store.error" status="error" :title="tr('loadFailed')"
+            ><template #extra
+              ><a-button @click="load">{{ tr("retry") }}</a-button></template
+            ></a-result
+          >
           <template v-if="ids.length"
-            ><div
-              class="scp-toolbar flex-between items-center gap-12 pd-12 m-b-16"
-            >
-              <div class="items-center flex-wrap gap-12">
-                <a-checkbox
-                  :checked="pageIds.every((id) => selected.includes(id))"
-                  @change="selectPage"
-                  >{{ tr("selectPage") }}</a-checkbox
-                ><a-button type="link" @click="selected = [...ids]">{{
-                  tr("selectAll", { count: ids.length })
-                }}</a-button
-                ><span>{{ tr("selected", { count: selected.length }) }}</span
-                ><a-button
-                  v-if="selected.length"
-                  type="link"
-                  @click="selected = []"
-                  >{{ tr("clearSelection") }}</a-button
-                >
-              </div>
-            </div>
-            <SearchImageGrid
+            ><SearchImageGrid
               :ids="pageIds"
               :selected="selected"
               :candidate-ids="allIds"
@@ -266,18 +310,18 @@ watch(
             :description="tr('emptyCandidates')"
           />
         </div>
-        <div v-if="ids.length" class="scp-pagination flex justify-end m-t-20">
-          <a-pagination
-            v-model:current="page"
-            v-model:page-size="pageSize"
-            :total="ids.length"
-            :show-size-changer="true"
-            :page-size-options="TABLE_PAGE_SIZE_OPTIONS"
-            :show-total="formatTotal"
-            @change="handlePage"
-          />
-        </div>
       </a-spin>
+      <div v-if="ids.length" class="scp-pagination flex justify-end m-t-20">
+        <a-pagination
+          v-model:current="page"
+          v-model:page-size="pageSize"
+          :total="ids.length"
+          :show-size-changer="true"
+          :page-size-options="TABLE_PAGE_SIZE_OPTIONS"
+          :show-total="formatTotal"
+          @change="handlePage"
+        />
+      </div>
     </a-card>
     <SearchImageDetail
       :ids="ids"
@@ -290,6 +334,7 @@ watch(
       :title="tr('exportTitle')"
       :width="720"
       :confirm-loading="exporting"
+      :ok-button-props="{ disabled: !inheritanceReady }"
       :ok-text="tr('export')"
       centered
       @ok="handleExport"
@@ -309,38 +354,70 @@ watch(
             ><a-radio value="csv">CSV</a-radio
             ><a-radio value="json">JSON</a-radio></a-radio-group
           ></a-form-item
-        ><AnnotationInheritance v-model="inherit" :ids="exportIds"
+        ><AnnotationInheritance
+          v-model="inherit"
+          :ids="exportIds"
+          :disabled="exporting"
+          @ready-change="inheritanceReady = $event"
       /></a-form>
     </a-modal>
   </main>
 </template>
 <style scoped>
 .semantic-candidates-page {
+  width: 100%;
   height: 100%;
+  min-width: 0;
   min-height: 0;
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .scp-card {
   width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .scp-card :deep(.ant-card-body) {
-  height: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   padding: 20px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+/* Card的清浮动伪元素也是Grid子项，本页不用浮动，避免占掉标题行。 */
+.scp-card > :deep(.ant-card-body)::before,
+.scp-card > :deep(.ant-card-body)::after {
+  display: none;
 }
 .scp-heading {
+  grid-row: 1;
+  min-height: 32px;
   flex-shrink: 0;
 }
-.scp-body {
+.scp-card :deep(.scp-body) {
+  grid-row: 2;
   flex: 1;
+  min-width: 0;
   min-height: 0;
-}
-.scp-body :deep(.ant-spin-container) {
-  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+/* 加载容器也允许收缩，结果仅在内部滚动，底部分页保持在卡片内。 */
+.scp-card :deep(.scp-body > .ant-spin-container) {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .scp-gallery {
   flex: 1;
@@ -352,23 +429,45 @@ watch(
   align-items: center;
   justify-content: center;
 }
-.scp-count,
 .scp-muted {
   color: var(--dm-text-3);
 }
-.scp-count {
-  font-weight: 400;
-  margin-left: 8px;
+.scp-actions {
+  margin-left: auto;
+  min-width: 0;
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
 }
-.scp-toolbar {
-  background: var(--dm-bg-layout);
-  border-radius: 6px;
+/* Ant输入默认100%宽度会挤占整组；明确宽度避免左侧被溢出对齐裁掉。 */
+.scp-actions > :deep(.ant-input-affix-wrapper) {
+  flex: 0 0 240px;
+  width: 240px;
+}
+/* 选择摘要和五个图标保持一行，窄屏不压缩操作热区。 */
+.scp-selection {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* 与场景检索共用32px图标外框规则，加载和禁用状态不挤压按钮。 */
+.scp-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
 }
 .scp-empty {
   padding: 80px 0;
 }
 .scp-pagination {
+  grid-row: 3;
+  min-height: 32px;
   flex-shrink: 0;
+  align-items: center;
 }
 /* 与检索页一致，仅改变菜单展开方向，保持原生分页外观。 */
 .scp-pagination :deep(.ant-pagination-options) {

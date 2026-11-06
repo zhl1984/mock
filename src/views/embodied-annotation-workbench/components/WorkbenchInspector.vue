@@ -423,7 +423,9 @@ function handleRemove(): void {
       <div v-if="!reviewOpen && view !== 'target'" class="flex-between gap-12">
         <div class="wi-heading flex-1 items-center flex-wrap gap-8">
           <h2 class="wi-title font-md m-0">{{ title }}</h2>
-          <span class="wi-muted font-base">{{ scope }}</span>
+          <span v-if="view === 'sample'" class="wi-muted font-base">{{
+            scope
+          }}</span>
           <a-tag
             :color="locked || confirmed ? 'success' : 'warning'"
             class="m-0 font-base"

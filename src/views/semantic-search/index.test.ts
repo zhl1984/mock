@@ -8,6 +8,14 @@ import { createPinia } from "pinia";
 import { createRouter, createMemoryHistory, RouterView } from "vue-router";
 import Antd, { Modal } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// 推荐仅在测试中显式模拟接口，运行页面没有固定词回退。
+vi.mock("@/api/semantic-search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/semantic-search")>()),
+  getRecommendations: vi.fn().mockResolvedValue({
+    phrases: ["夜间道路"],
+    cached: false,
+  }),
+}));
 import { i18n } from "@/locales";
 import { useUserStore } from "@/stores/user";
 import Page from "./index.vue";
@@ -53,27 +61,78 @@ describe("场景检索页面交互", () => {
         ).length,
       ).toBeGreaterThan(0),
     );
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="检索选项"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(document.body.querySelector(".ssp-options")).not.toBeNull(),
+    );
+    const options = document.body.querySelector(".ssp-options")!;
+    expect(options.textContent).toContain("相似度门槛");
+    expect(options.textContent).toContain("相似图片去重");
+    const suppress =
+      options.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    suppress.click();
+    await nextTick();
+    expect(suppress.getAttribute("aria-checked")).toBe("true");
+    suppress.click();
+    await nextTick();
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-label="检索描述"]',
     )!;
-    input.value = "夜间道路";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ssp-examples")?.textContent).toContain(
+        "夜间道路",
+      ),
+    );
+    [...container.querySelectorAll<HTMLButtonElement>(".ssp-examples button")]
+      .find((button) => button.textContent?.trim() === "夜间道路")!
+      .click();
     await nextTick();
-    const search = [
-      ...container.querySelectorAll<HTMLButtonElement>("button"),
-    ].find((b) => b.textContent?.replace(/\s/g, "") === "检索")!;
-    search.click();
+    expect(input.value).toBe("夜间道路");
+    expect(
+      container.querySelector('button[aria-label="换一批"]'),
+    ).not.toBeNull();
+    const search = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="检索"]',
+    )!;
     await vi.waitFor(() =>
       expect(container.querySelectorAll(".sig-card").length).toBeGreaterThan(0),
     );
-    const selectAll = [
-      ...container.querySelectorAll<HTMLButtonElement>("button"),
-    ].find((b) => b.textContent?.includes("选择全部"))!;
+    const allCount = container.querySelectorAll(".sig-card").length;
+    const selectPage = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="选择当前页"]',
+    )!;
+    const selectAll = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="全选"]',
+    )!;
+    selectPage.click();
+    await nextTick();
+    expect(selectPage.getAttribute("aria-pressed")).toBe("true");
+    selectPage.click();
+    await nextTick();
+    expect(container.querySelector(".ssp-selection")?.textContent).toContain(
+      "已选 0 张",
+    );
     selectAll.click();
     await nextTick();
-    const add = [
-      ...container.querySelectorAll<HTMLButtonElement>(".ssp-selection button"),
-    ].find((b) => b.textContent?.includes("加入候选库"))!;
+    expect(container.querySelector(".ssp-selection")?.textContent).toContain(
+      `已选 ${allCount} 张`,
+    );
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="取消选择"]')!
+      .click();
+    await nextTick();
+    expect(container.querySelector(".ssp-selection")?.textContent).toContain(
+      "已选 0 张",
+    );
+    selectAll.click();
+    await nextTick();
+    const score = container.querySelector(".sig-score")?.textContent?.trim();
+    expect(score).toMatch(/^\d+%$/);
+    const add = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="加入候选库"]',
+    )!;
     expect(add.disabled).toBe(false);
     add.click();
     await vi.waitFor(async () =>
@@ -81,6 +140,11 @@ describe("场景检索页面交互", () => {
         ((await readTestMockRecord("semantic-search-design-v1")) as SearchState)
           .candidates.length,
       ).toBeGreaterThan(0),
+    );
+    await vi.waitFor(() =>
+      expect(container.querySelector(".sig-in")?.textContent).toContain(
+        "已入候选",
+      ),
     );
     input.value = "白天路口";
     input.dispatchEvent(new Event("input", { bubbles: true }));

@@ -4,7 +4,6 @@ import json
 import os
 import time
 import uuid
-import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
@@ -14,6 +13,8 @@ from PIL import Image
 from repository import Repository, PUBLIC_ROOT
 from service import PlatformService, valid_prefix
 from storage import S3Storage
+from image_import import import_zip_images, is_import_image, is_macos_metadata
+from generation import validate_generation, generation_defaults
 
 MAX_FILE=100*1024*1024
 MAX_ARCHIVE=512*1024*1024
@@ -62,6 +63,18 @@ def create_app(service):
         connection=await body(request); check_storage(connection)
         from starlette.concurrency import run_in_threadpool
         return ok(await run_in_threadpool(service.storage.test))
+    @app.post(PREFIX+'/test/generation')
+    async def test_generation(request:Request):
+        """Probe only the installed model and return its actual generation result status."""
+        config=validate_generation({**(await body(request)), 'enabled':True})
+        from starlette.concurrency import run_in_threadpool
+        start=time.monotonic()
+        result=await run_in_threadpool(service.recommender.generator.test,config)
+        return ok({**result,'elapsedMs':round((time.monotonic()-start)*1000)})
+    @app.get(PREFIX+'/generation')
+    def generation_info():
+        """Expose the bridge identity without publishing its internal unauthenticated port."""
+        return ok({'model':generation_defaults()['model'],'protocol':'platform-recommendations'})
     @app.put(PREFIX+'/settings')
     async def settings(request:Request):
         value=await body(request)
@@ -70,6 +83,8 @@ def create_app(service):
         if not isinstance(value.get('historyDays'),int) or not 1<=value['historyDays']<=3650 or not 0<=value.get('threshold',-1)<=1:
             raise ValueError('门槛或历史保留期无效')
         for conn in value.get('connections',[]): check_storage(conn)
+        # Older clients preserve the installed generation config instead of erasing it.
+        value['generation']=validate_generation(value.get('generation',service.repo.state()['settings'].get('generation',generation_defaults())))
         service.repo.change(lambda s:s.update(settings=value))
         return ok()
     @app.get(PREFIX+'/uploads/{upload_id}')
@@ -95,7 +110,8 @@ def create_app(service):
         connection=await body(request); check_storage(connection)
         from starlette.concurrency import run_in_threadpool
         keys=await run_in_threadpool(service.storage.list,valid_prefix(connection.get('prefix','')))
-        images=[k for k in keys if k.lower().endswith(('.jpg','.jpeg','.png'))]
+        keys=[key for key in keys if not is_macos_metadata(key)]
+        images=[key for key in keys if is_import_image(key)]
         if len(images)>MAX_IMAGES: raise ValueError('本轮单次导入上限2000张，请缩小目录范围')
         scan_id=uuid.uuid4().hex
         service.repo.change(lambda s:s.setdefault('scans',{}).update({scan_id:images}))
@@ -123,19 +139,8 @@ def create_app(service):
                 name=json.loads(meta.read_text())['name']
                 try:
                     if name.lower().endswith('.zip'):
-                        with zipfile.ZipFile(path) as archive:
-                            entries=archive.infolist()
-                            if len(entries)>MAX_IMAGES*2: raise ValueError('压缩包条目过多')
-                            for entry in entries:
-                                if entry.is_dir(): continue
-                                parts=PurePosixPath(entry.filename)
-                                if parts.is_absolute() or '..' in parts.parts or '\\' in entry.filename or (entry.external_attr>>16)&0o170000==0o120000:
-                                    raise ValueError('压缩包包含不安全路径或符号链接')
-                                total+=entry.file_size
-                                if total>MAX_ARCHIVE or entry.file_size>MAX_FILE or len(ids)>=MAX_IMAGES: raise ValueError('压缩包解压容量或图片数量超出限制')
-                                if not entry.filename.lower().endswith(('.jpg','.jpeg','.png')): continue
-                                try: ids.append(service.store_image(parts.name,archive.read(entry),prefix)['id'])
-                                except Exception as exc: errors.append({'name':entry.filename,'reason':str(exc)[:300]})
+                        added, failures, total=import_zip_images(path,service,prefix,max_file=MAX_FILE,max_archive=MAX_ARCHIVE,max_images=MAX_IMAGES-len(ids),unpacked_bytes=total)
+                        ids.extend(added); errors.extend(failures)
                     else: ids.append(service.store_image(name,path.read_bytes(),prefix)['id'])
                 except Exception as exc: errors.append({'name':name,'reason':str(exc)[:300]})
             # Completed chunks are removed only after a dataset has been created successfully.
@@ -158,6 +163,14 @@ def create_app(service):
         from starlette.concurrency import run_in_threadpool
         value=await body(request)
         return ok(await run_in_threadpool(service.search,value['userId'],value['query']))
+    @app.post(PREFIX+'/recommendations')
+    async def recommendations(request:Request):
+        """Model generation and dry retrieval run off the event loop; failures remain visible."""
+        from starlette.concurrency import run_in_threadpool
+        value=await body(request)
+        if type(value.get('refresh',False)) is not bool: raise ValueError('推荐刷新参数无效')
+        return ok(await run_in_threadpool(service.recommend,value.get('userId'),value.get('query'),
+                                          value.get('sceneName',''),value.get('refresh',False)))
     @app.delete(PREFIX+'/histories/{history_id}')
     def remove_history(history_id:str,userId:str):
         service.repo.change(lambda s:s.update(histories=[h for h in s['histories'] if not(h['id']==history_id and h['userId']==userId)])); return ok()

@@ -78,7 +78,7 @@ export default {
     taskNote: "补充说明",
     templateUnavailable: "正在读取标签与属性配置…",
     sampleHint: "整段任务只维护一份；画面对象在各操作片段内添加。",
-    confirm: "确认片段并继续 →",
+    confirm: "确认片段完成",
     confirmNext: "已确认 · 下一个待确认片段 →",
     removeAction: "删除片段",
     finishTarget: "完成对象编辑，返回片段",

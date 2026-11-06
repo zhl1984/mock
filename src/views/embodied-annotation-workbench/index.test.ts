@@ -537,10 +537,11 @@ describe("具身智能完整工作台", () => {
       ".workbench-inspector",
     )!;
     expect(inspector.textContent).toContain("待确认");
+    expect(inspector.textContent).not.toContain("时段标注 /");
     expect(inspector.querySelectorAll(".ant-alert")).toHaveLength(0);
     expect(inspector.textContent).not.toContain("类别不在当前模板");
     [...container.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.includes("确认片段并继续"))!
+      .find((button) => button.textContent?.includes("确认片段完成"))!
       .click();
     await nextTick();
     expect(inspector.textContent).toContain("缺少动作标签");
@@ -635,7 +636,7 @@ describe("具身智能完整工作台", () => {
       await nextTick();
       await inspectorTab(container, "操作片段");
       [...container.querySelectorAll<HTMLButtonElement>(".wi-footer button")]
-        .find((item) => item.textContent?.includes("确认片段并继续"))!
+        .find((item) => item.textContent?.includes("确认片段完成"))!
         .click();
       await nextTick();
       expect(container.querySelector(".wi-heading")?.textContent).toContain(
@@ -777,7 +778,7 @@ describe("具身智能完整工作台", () => {
     await nextTick();
     expect(document.body.textContent).toContain("按可观察的动作过程划分片段");
     [...container.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.includes("确认片段并继续"))!
+      .find((button) => button.textContent?.includes("确认片段完成"))!
       .click();
     await nextTick();
     const resolve = [
@@ -878,7 +879,7 @@ describe("具身智能完整工作台", () => {
     await inspectorTab(container, "操作片段");
     const confirm = [
       ...container.querySelectorAll<HTMLButtonElement>(".wi-footer button"),
-    ].find((item) => item.textContent?.includes("确认片段并继续"))!;
+    ].find((item) => item.textContent?.includes("确认片段完成"))!;
     expect(confirm).toBeDefined();
     confirm.click();
     await nextTick();

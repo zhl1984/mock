@@ -10,6 +10,9 @@ import {
   saveSettings,
   testVectorConnection,
   testStorageConnection,
+  testGenerationConnection,
+  defaultGenerationSettings,
+  type ConnectionTest,
   type SearchSettings,
 } from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
@@ -37,6 +40,8 @@ async function load() {
   try {
     await store.refresh();
     form.value = structuredClone(store.state!.settings);
+    // 旧设置没有生成服务字段，草稿补齐默认值并在下次保存时一并提交。
+    form.value.generation ??= { ...defaultGenerationSettings };
     error.value = false;
   } catch {
     error.value = true;
@@ -50,6 +55,15 @@ async function save() {
     form.value.connections.some((item) => item.enabled && !item.endpoint.trim())
   ) {
     message.warning(tr("endpointRequired"));
+    return;
+  }
+  // 关闭生成服务允许保留空草稿；开启时地址和模型必须完整。
+  if (
+    form.value.generation?.enabled &&
+    (!form.value.generation.endpoint.trim() ||
+      !form.value.generation.model.trim())
+  ) {
+    message.warning(tr("generationRequired"));
     return;
   }
   saving.value = true;
@@ -89,6 +103,13 @@ function removeConnection(id: string) {
 }
 const tests = shallowRef<Record<string, { ok: boolean; text: string }>>({});
 const testing = ref<string>();
+let generationRevision = 0;
+// 即使参数修改后恢复原值，旧请求也不再代表当前草稿。
+watch(
+  () => JSON.stringify(form.value?.generation),
+  () => generationRevision++,
+  { flush: "sync" },
+);
 /** 地址变化后失效旧版本和连通结果，避免显示另一服务的信息。 */
 function handleEndpointChange(): void {
   if (form.value) form.value.model = "";
@@ -102,33 +123,52 @@ watch(
   },
   { deep: true },
 );
-/** 真实编码或存储探针完成后，将服务版本及结果同步到当前配置。 */
+/** 运行对应服务的真实探针，测试结论仅关联当前配置草稿。 */
 async function testConnection(id: string) {
   if (!form.value || testing.value) return;
   const connection = form.value.connections.find((item) => item.id === id);
-  const endpoint = id === "vector" ? form.value.endpoint : connection?.endpoint;
+  const generation = form.value.generation;
+  if (id === "generation" && !generation?.enabled) return;
+  const endpoint =
+    id === "vector"
+      ? form.value.endpoint
+      : id === "generation"
+        ? generation?.endpoint
+        : connection?.endpoint;
   if (!endpoint?.trim()) {
     message.warning(tr("endpointRequired"));
     return;
   }
+  if (id === "generation" && !generation?.model.trim()) {
+    message.warning(tr("generationRequired"));
+    return;
+  }
   const draft = form.value;
-  const parameters = JSON.stringify(id === "vector" ? endpoint : connection);
+  const revision = generationRevision;
+  const parameters = JSON.stringify(
+    id === "vector" ? endpoint : id === "generation" ? generation : connection,
+  );
   testing.value = id;
   try {
-    const result =
+    const result: ConnectionTest | undefined =
       id === "vector"
         ? await testVectorConnection(endpoint)
-        : connection
-          ? await testStorageConnection(connection)
-          : undefined;
+        : id === "generation" && generation
+          ? await testGenerationConnection({ ...generation })
+          : connection
+            ? await testStorageConnection(connection)
+            : undefined;
     if (!result?.ok) throw new Error(tr("failed"));
     // 丢弃重置或修改参数期间返回的结果。
     if (
       form.value !== draft ||
+      (id === "generation" && revision !== generationRevision) ||
       JSON.stringify(
         id === "vector"
           ? draft.endpoint
-          : draft.connections.find((item) => item.id === id),
+          : id === "generation"
+            ? draft.generation
+            : draft.connections.find((item) => item.id === id),
       ) !== parameters
     )
       return;
@@ -141,16 +181,24 @@ async function testConnection(id: string) {
         text:
           id === "vector"
             ? tr("vectorTestPassed", { dimension: result.dimension ?? 0 })
-            : tr("storageTestPassed"),
+            : id === "generation"
+              ? tr("generationTestPassed", {
+                  model: result.model ?? "",
+                  elapsedMs: result.elapsedMs ?? 0,
+                })
+              : tr("storageTestPassed"),
       },
     };
   } catch (cause) {
     if (
       form.value !== draft ||
+      (id === "generation" && revision !== generationRevision) ||
       JSON.stringify(
         id === "vector"
           ? draft.endpoint
-          : draft.connections.find((item) => item.id === id),
+          : id === "generation"
+            ? draft.generation
+            : draft.connections.find((item) => item.id === id),
       ) !== parameters
     )
       return;
@@ -224,6 +272,61 @@ onMounted(load);
             :min="1"
             :precision="0"
         /></a-form-item>
+        <template v-if="form.generation">
+          <a-divider />
+          <h2 class="font-md font-bold">{{ tr("generationService") }}</h2>
+          <a-form-item :label="tr('generationEnabled')">
+            <a-switch
+              v-model:checked="form.generation.enabled"
+              :aria-label="tr('generationEnabled')"
+            />
+          </a-form-item>
+          <div class="sset-service-row flex gap-16">
+            <a-form-item
+              :label="tr('generationEndpoint')"
+              :required="form.generation.enabled"
+            >
+              <a-input
+                v-model:value="form.generation.endpoint"
+                :aria-label="tr('generationEndpoint')"
+                :disabled="!form.generation.enabled"
+                :placeholder="tr('endpointPlaceholder')"
+              />
+            </a-form-item>
+            <a-form-item
+              :label="tr('generationModel')"
+              :required="form.generation.enabled"
+              class="sset-model-field"
+            >
+              <div class="sset-model-controls items-center gap-8">
+                <a-input
+                  v-model:value="form.generation.model"
+                  :aria-label="tr('generationModel')"
+                  :disabled="!form.generation.enabled"
+                />
+                <a-tooltip :title="tr('generationTest')">
+                  <a-button
+                    :aria-label="tr('generationTest')"
+                    :loading="testing === 'generation'"
+                    :disabled="
+                      !form.generation.enabled ||
+                      (!!testing && testing !== 'generation')
+                    "
+                    @click="testConnection('generation')"
+                    ><template #icon><ApiOutlined /></template
+                  ></a-button>
+                </a-tooltip>
+                <span
+                  v-if="tests.generation"
+                  role="status"
+                  class="sset-test-result"
+                  :class="{ 'sset-test-result--error': !tests.generation.ok }"
+                  >{{ tests.generation.text }}</span
+                >
+              </div>
+            </a-form-item>
+          </div>
+        </template>
       </a-form>
       <a-divider />
       <div class="flex-between items-center gap-12 m-b-16">
