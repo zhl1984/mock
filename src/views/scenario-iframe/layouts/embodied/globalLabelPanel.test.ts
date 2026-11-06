@@ -15,7 +15,7 @@ import type { ScenarioCollectHandler } from "@/views/scenario-iframe/type";
 const shared = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
   return {
-    route: reactive({ params: { taskId: "1" } }),
+    route: reactive({ params: { taskId: "1" }, query: { mode: "annotation" } }),
     load: vi.fn(),
     error: vi.fn(),
   };
@@ -31,6 +31,7 @@ vi.mock("@/utils/format", () => ({ formatDateTime: String }));
 vi.mock("@/views/scenario-iframe/templates/PropertyForm.vue", () => ({
   default: defineComponent({
     props: {
+      disabled: Boolean,
       values: {
         type: Object as PropType<Record<string, unknown>>,
         required: true,
@@ -41,7 +42,10 @@ vi.mock("@/views/scenario-iframe/templates/PropertyForm.vue", () => ({
       return () =>
         h(
           "button",
-          { onClick: () => emit("change", { "7": "edited" }) },
+          {
+            disabled: props.disabled,
+            onClick: () => emit("change", { "7": "edited" }),
+          },
           String(props.values["7"] ?? "empty"),
         );
     },
@@ -54,7 +58,45 @@ afterEach(() => {
   app?.unmount();
   root?.remove();
   vi.clearAllMocks();
+  shared.route.query.mode = "annotation";
 });
+
+it.each(["annotation", "quality", "view"])(
+  "%s 模式正确控制编辑，切换模式时拦截只读变更并保留快照",
+  async (mode) => {
+    shared.route.query.mode = mode;
+    shared.load.mockResolvedValue(config());
+    root = document.createElement("div");
+    document.body.append(root);
+    app = createApp(GlobalLabelPanel).use(i18n);
+    app.component("AEmpty", () => h("div", "empty"));
+    app.component("ASpin", () => h("div", "loading"));
+    app.mount(root);
+    await settle();
+    const button = root.querySelector("button")!;
+    expect(button.disabled).toBe(mode !== "annotation");
+    for (const readonlyMode of ["quality", "view"]) {
+      shared.route.query.mode = readonlyMode;
+      await nextTick();
+      expect(button.disabled).toBe(true);
+      // 直接分发事件模拟迟到的子表单回调，不能绕过面板写入权限。
+      button.dispatchEvent(new MouseEvent("click"));
+      await nextTick();
+      expect(button.textContent).toBe("empty");
+    }
+    shared.route.query.mode = "annotation";
+    await nextTick();
+    expect(button.disabled).toBe(false);
+    button.click();
+    await nextTick();
+    expect(button.textContent).toBe("edited");
+    shared.route.query.mode = "view";
+    await nextTick();
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe("edited");
+    expect(shared.load).toHaveBeenCalledTimes(1);
+  },
+);
 
 /** 构造两组使用相同属性 ID 的配置，防止分组之间串值。 */
 function config(name = "环境"): ScenarioIframeLabelConfig {

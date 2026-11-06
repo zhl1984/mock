@@ -243,7 +243,7 @@ describe("新开发面板验证", () => {
     );
     await click("质检历史");
     expect(
-      host!.querySelectorAll('input[placeholder^="/scenario-iframe"]'),
+      host!.querySelectorAll('input[aria-label="面板 URL 后缀"]'),
     ).toHaveLength(3);
   });
 
@@ -253,15 +253,15 @@ describe("新开发面板验证", () => {
     await mountDemo("validation");
     await nextTick();
     const input = host!.querySelector<HTMLInputElement>(
-      'input[placeholder^="/scenario-iframe"]',
+      'input[aria-label="面板 URL 后缀"]',
     )!;
-    input.value = "/new-panel?layout=custom";
+    input.value = "embodied/1172/13572?layoutId=custom";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     await click("加载面板");
     expect(sdk.createIframe).toHaveBeenCalledTimes(1);
     expect(sdk.createIframe.mock.calls[0]![0]).toContain(
-      "/new-panel?layout=custom",
+      "/scenario-iframe/embodied/1172/13572?layoutId=custom",
     );
     await click("发送/收集");
     expect(sdk.post).toHaveBeenCalledWith(
@@ -274,7 +274,7 @@ describe("新开发面板验证", () => {
     expect(sdk.createIframe).toHaveBeenCalledTimes(2);
     await click("增加面板");
     expect(
-      host!.querySelectorAll('input[placeholder^="/scenario-iframe"]'),
+      host!.querySelectorAll('input[aria-label="面板 URL 后缀"]'),
     ).toHaveLength(2);
     app!.unmount();
     app = undefined;

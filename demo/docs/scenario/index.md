@@ -16,6 +16,10 @@
 
 正式面板按标签分组展示属性，支持默认值、只读与独立编辑。`annotation-draft` 和 `annotation-submit` 均收集 `{ frames: [], globalLabelAttributes }`，每个标签包含 `labelId`、`name`、`labelAttributes`；配置未就绪时收集无效。保存和提交由宿主执行，面板不直接写入。
 
+全局标签面板通过 URL 的 `mode` 区分三种模式：`annotation` 可编辑业务表单（遵循字段只读配置），`quality` 和 `view` 禁用全部业务表单项。模式切换即时生效并保留临时值，只读模式的表单变更事件不会修改数据；缺省或未知模式按只读处理。当前面板没有质检区域，不额外展示质检表单。
+
+在[新开发面板验证](./platform/validation.md)中，使用真实任务、样本 ID，分别加载 `embodied/:taskId/:itemId?layoutId=global-label-panel&mode=annotation`、`mode=quality` 和 `mode=view` 对应地址，验证可编辑与禁用状态。可通过 `annotation-draft` 收集检查快照；此操作不会保存数据。
+
 正式地址为 `/scenario-iframe/embodied/:taskId/:itemId?layoutId=global-label-panel`，通过 `getLabelConfig(taskId, "GLOBAL")` 加载真实配置。本站仅提供隔离协议演练，不加载此业务页面或查询真实任务。
 
 ## 双方联调

@@ -22,7 +22,7 @@ yarn dev
 
 平台项目仍在仓库根目录运行 `yarn dev`（默认 `http://localhost:3000`），demo 在另一个终端按上面的方式运行 `yarn dev`，两个服务保持独立。
 
-打开 **http://localhost:5080/scenario/platform/validation**，面板 URL 填写 `/scenario-iframe/embodied/1172/13572?layoutId=...`，或 `http://localhost:5080/scenario-iframe/...`；请替换为实际任务、样本与布局参数。demo 会将这些面板页面代理到本地平台的 3000 服务，浏览器中的 iframe 与 demo 同源。
+打开 **http://localhost:5080/scenario/platform/validation**，面板 URL 的 `/scenario-iframe/` 前缀已固定，只需填写 `embodied/1172/13572?layoutId=...`；请替换为实际任务、样本与布局参数。demo 会将这些面板页面代理到本地平台的 3000 服务，浏览器中的 iframe 与 demo 同源。
 
 需要登录时，在 **http://localhost:5080/login** 完成真实平台登录，再回到验证页加载面板。`/api/` 请求继续通过平台原有后端代理处理；不会绕过鉴权。不要直接输入跨源的 `http://localhost:3000/...` 面板 URL。
 

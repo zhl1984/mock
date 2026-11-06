@@ -6,7 +6,7 @@ import PanelValidation from '../examples/PanelValidation.vue'
 
 输入真实面板地址，点击“加载面板”，即可通过真实 Scenario SDK 验证消息接收、发送、中继和数据收集。额外面板可配置不同或相同的 platform；platform 对应 `createIframe` 的 `options.type`，业务场景与 layout 仍通过 URL 参数指定。
 
-当前 SDK 仅支持同源通信。本地开发时，平台和 demo 分别按原来的 `yarn dev` 启动（平台 3000、demo 5080）。在本页填写 `/scenario-iframe/...`，demo 会将面板代理到 `http://localhost:3000`；也可以填写 `http://localhost:5080/scenario-iframe/...`，不要直接填写跨源的 3000 地址。修改 demo 配置后请重启 demo。
+当前 SDK 仅支持同源通信。本地开发时，平台和 demo 分别按原来的 `yarn dev` 启动（平台 3000、demo 5080）。面板 URL 的 `/scenario-iframe/` 前缀已固定，只需填写 `embodied/1172/13572?layoutId=...` 等路径后缀，demo 会拼接同源地址并代理到 `http://localhost:3000`；无需填写域名、端口或固定前缀。修改 demo 配置后请重启 demo。
 
 需要登录时请先在 `http://localhost:5080/login` 完成真实平台登录。面板的 API 请求经 3000 平台原有代理处理，不绕过鉴权；平台代码和热更新继续由原服务提供，demo 的资源与热更新保持独立。URL 中应提供实际任务、样本等参数；宿主客户端的默认任务为 `demo-task / demo-item`。此代理仅用于 localhost 本地开发，静态部署不提供代理。
 

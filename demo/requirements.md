@@ -1,4 +1,4 @@
-﻿# 前端技术文档
+# 前端技术文档
 
 ## 功能目标与使用场景
 
@@ -61,7 +61,7 @@ Tracking SDK 等模块内部子分组同样可折叠，同一模块内最多展�
 - 场景通信事件卡片同时提供与场景侧 Demo 对齐的通用操作：切换主题、新建标注、全量同步、暂存/提交/质检收集、标注选中/显隐/编辑/删除。标注动作通过 syncAnnotations 发送 action 与最新完整快照；编辑草稿确认前不发送，删除须确认。平台回传的激活与删除同步到验证列表。
 - 通过/驳回质检沿用 Demo 的审核参数预览，不请求真实接口、不伪造审核消息；质检面板/质检历史按钮新增对应 platform 的 URL 待配置卡片，加载后参与真实通信。自定义事件与原始通用事件 JSON 发送继续保留，不用自定义 type 冒充内置操作。
 - 默认展示一张待配置面板卡片；每张卡片可选择 platform 通信身份并输入 URL，支持加载、替换、重新加载、移除及增加面板。platform 对应 createIframe 的 options.type，不是业务 scenario 名称；允许同身份多个面板。
-- URL 必须为同源 HTTP(S) 地址或相对地址；不同开发端口需要同源代理。保留用户 URL 中业务参数，不补造业务数据或绕过登录。modal 在验证卡片内作为可见嵌入面板展示。
+- 验证面板 URL 固定显示不可编辑前缀 `/scenario-iframe/`；用户仅填写后续场景、任务、样本路径及查询参数。加载时使用当前 demo origin 拼接，拒绝空路径、完整 URL 和越出此前缀的路径。保留业务 query，不补造业务数据或绕过登录。modal 在验证卡片内作为可见嵌入面板展示。
 - 展示已登记窗口真实收到的协议消息、主动发送操作与真实收集结果，有界保留 30 条；iframe load 只标记页面加载，不标记业务就绪。非法 JSON、URL、空事件名与 purpose 均阻断并提示。
 - 收集期间禁止修改面板与重复发送；替换与移除调用 removeIframe，离页/pagehide 销毁客户端、面板、监听；异步加载完成后不能创建已卸载实例。
 - 无新增依赖、mock 或后端接口。验收覆盖多面板、同身份面板、URL 替换、消息发送、收集空结果/失败、输入校验与离页清理。
@@ -75,7 +75,7 @@ Tracking 的 public SDK 产物使用带站点 base 的同源绝对 URL 动态加
 ### demo 侧本地平台代理（2026-11-06）
 
 - 平台继续以原命令运行在 `http://localhost:3000`，demo 继续以 `yarn dev` 运行在 5080；只修改 demo 开发服务器，不改变平台配置、SDK、生产构建或文档 base。
-- demo 将 `/scenario-iframe` 和 `/login` 页面代理到平台，保留完整路径和查询参数。验证页填写 `/scenario-iframe/...` 或 `http://localhost:5080/scenario-iframe/...`，不能直接填写跨源的 3000 URL。
+- demo 将 `/scenario-iframe` 和 `/login` 页面代理到平台，保留完整路径和查询参数。验证页固定显示 `/scenario-iframe/` 前缀，用户只填写后面的路径与 query，自动拼接当前 demo origin。
 - 平台 HTML 的根路径 src/href 资源入口指向 3000，平台模块及 HMR 继续由原平台开发服务提供，不代理覆盖 demo 的 `/@vite/client`、`/@id`、`/@fs` 或 `node_modules`。平台导出的 `/src/` 资源 URL、公共 `/images/`、`/theme-init.js` 及 `/api/` 由 demo 转发到平台。
 - 平台 iframe 文档地址保持在 5080，从而继续使用 SDK 同源校验；JavaScript 模块由 3000 提供不改变窗口 origin。真实 API 经平台原有代理处理，用户应在 `http://localhost:5080/login` 完成登录；不模拟凭证或绕过鉴权。平台应与 demo 使用 localhost 主机名。
 - 仅手动加载真实平台页面时才调用真实业务接口；本站隔离演示 SDK 仍保留无效 API 域名，不自动保存。代理仅存在于开发服务器，静态部署不附带代理。

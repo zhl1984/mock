@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef } from "vue";
-import { platformOptions, readPanelUrl } from "./panelValidation";
+import {
+  panelUrlPrefix,
+  platformOptions,
+  readPanelUrl,
+} from "./panelValidation";
 import type { PanelType, ScenarioClient } from "./sdk";
 
 const props = defineProps<{
@@ -87,14 +91,15 @@ onBeforeUnmount(disposeFrame);
         required
         :validate-status="error ? 'error' : undefined"
         :help="
-          error ||
-          '同源地址或相对路径；不同开发端口需要同源代理。保留业务页面所需 query 参数。'
+          error || '仅填写后续场景、任务、样本路径及 query 参数，前缀已固定。'
         "
       >
         <a-input
           v-model:value="url"
           :disabled="busy"
-          placeholder="/scenario-iframe?scenario=…&amp;layout=…"
+          :addon-before="panelUrlPrefix"
+          aria-label="面板 URL 后缀"
+          placeholder="embodied/1172/13572?layoutId=…"
         />
       </a-form-item>
       <a-button

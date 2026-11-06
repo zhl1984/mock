@@ -10,15 +10,22 @@ export const platformOptions: { label: string; value: PanelType }[] = [
   "modal",
 ].map((value) => ({ label: value, value: value as PanelType }));
 
-/** 同源是当前真实 SDK 的边界；禁止显示可加载但无法通信的跨端口地址。 */
+/** 固定的同源面板入口由输入框和 URL 构造共用，调用方只填写路径后缀。 */
+export const panelUrlPrefix = "/scenario-iframe/";
+
+/** 拼接固定入口并保留业务 query，禁止完整 URL、空路径和目录越界。 */
 export function readPanelUrl(value: string, base: string): string {
-  if (!value.trim()) throw new Error("请输入面板 URL");
-  const url = new URL(value.trim(), base);
+  const suffix = value.trim();
+  if (!suffix || /^(?:[a-z][a-z\d+.-]*:|[/\\?#])/i.test(suffix)) {
+    throw new Error("只需填写 /scenario-iframe/ 后的路径和参数");
+  }
+  const url = new URL(panelUrlPrefix + suffix, new URL(base).origin);
   if (
     !["http:", "https:"].includes(url.protocol) ||
-    url.origin !== new URL(base).origin
+    !url.pathname.startsWith(panelUrlPrefix) ||
+    url.pathname.length === panelUrlPrefix.length
   ) {
-    throw new Error("面板需要同源 HTTP(S) URL；不同端口请先配置同源代理");
+    throw new Error("面板路径不能超出 /scenario-iframe/ 范围");
   }
   return url.href;
 }
