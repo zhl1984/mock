@@ -74,6 +74,7 @@ function fixture(): LabelTemplateDetail {
       { labelId: "101", modelLabelId: "1001" },
       { labelId: "102", modelLabelId: "1002" },
     ],
+    actionSegments: [],
   };
 }
 
@@ -188,6 +189,7 @@ describe("模板 JSON 与编辑草稿协作", () => {
     expect(state.selectedIds.value).toEqual({
       labels: "",
       globalLabels: "102",
+      actionSegments: "",
     });
     saveApi.mockRejectedValueOnce(new Error("后端拒绝"));
     expect(await state.save()).toBe(false);

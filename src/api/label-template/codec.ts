@@ -191,7 +191,9 @@ export function parseTemplateDetailDto(
     }
     check(typeof label.labelName === "string", `${path}.labelName`);
     check(
-      label.labelType === "NORMAL" || label.labelType === "GLOBAL",
+      label.labelType === "NORMAL" ||
+        label.labelType === "GLOBAL" ||
+        label.labelType === "ACTION_SEGMENT",
       `${path}.labelType`,
     );
     if (label.labelType === "NORMAL") {
@@ -204,7 +206,7 @@ export function parseTemplateDetailDto(
           `${path}.annotationToolName`,
         );
     } else {
-      // 全局标签没有工具，拒绝 JSON 中误加的字段，避免切换表单时静默丢失。
+      // 全局标签和操作片段都没有工具，拒绝 JSON 中误加的字段，避免切回表单时静默丢失。
       for (const key of ["annotationToolId", "annotationToolName"])
         check(!(key in label), `${path}.${key}`, "unknownField");
     }
@@ -307,6 +309,7 @@ export function fromTemplateDetailDto(
     modelMatched: dto.modelMatchEnabled === 1,
     labels: [],
     globalLabels: [],
+    actionSegments: [],
     mappings: [],
   };
   for (const item of dto.labels) {
@@ -328,9 +331,12 @@ export function fromTemplateDetailDto(
         : {}),
       properties: item.attributes.map(fromAttribute),
     };
-    (item.labelType === "GLOBAL" ? detail.globalLabels : detail.labels).push(
-      label,
-    );
+    (item.labelType === "GLOBAL"
+      ? detail.globalLabels
+      : item.labelType === "ACTION_SEGMENT"
+        ? detail.actionSegments
+        : detail.labels
+    ).push(label);
     if (item.modelLabelId != null)
       detail.mappings.push({
         labelId: label.id,
@@ -417,25 +423,39 @@ function toLabels(
   input: SaveLabelTemplateInput,
   detail: boolean,
 ): TemplateLabelDto[] {
-  return [false, true].flatMap((global) =>
-    (global ? input.globalLabels : input.labels).map((label, index) => {
-      const path = `$.labels[${global ? input.labels.length + index : index}]`;
+  const result: TemplateLabelDto[] = [];
+  // 操作片段放在最后，已有自定义和全局标签的相对顺序保持不变。
+  const groups: {
+    labels: SaveLabelTemplateInput["labels"];
+    labelType: "NORMAL" | "GLOBAL" | "ACTION_SEGMENT";
+    plain: boolean;
+  }[] = [
+    { labels: input.labels, labelType: "NORMAL", plain: false },
+    { labels: input.globalLabels, labelType: "GLOBAL", plain: true },
+    {
+      labels: input.actionSegments,
+      labelType: "ACTION_SEGMENT",
+      plain: true,
+    },
+  ];
+  for (const group of groups) {
+    const offset = result.length;
+    group.labels.forEach((label, index) => {
+      const path = `$.labels[${offset + index}]`;
       const annotationToolId =
         numericId(label.toolId) ?? (detail ? 0 : undefined);
-      // 全局标签即使草稿残留工具字段也不输出；自定义标签保存仍必须选择工具。
-      if (!global)
+      // 无工具类型即使草稿残留工具字段也不输出；自定义标签保存仍必须选择工具。
+      if (!group.plain)
         check(annotationToolId !== undefined, `${path}.annotationToolId`);
       const labelId = numericId(label.id);
-      const mapping = input.mappings.find(
-        (mapping) => mapping.labelId === label.id,
-      );
+      const mapping = input.mappings.find((item) => item.labelId === label.id);
       const modelLabelId = numericId(mapping?.modelLabelId);
-      return {
+      result.push({
         ...(detail && labelId !== undefined ? { id: labelId } : {}),
         labelName: label.name,
-        labelType: global ? ("GLOBAL" as const) : ("NORMAL" as const),
-        ...(!global ? { annotationToolId } : {}),
-        ...(!global && detail && label.toolName !== undefined
+        labelType: group.labelType,
+        ...(!group.plain ? { annotationToolId } : {}),
+        ...(!group.plain && detail && label.toolName !== undefined
           ? { annotationToolName: label.toolName }
           : {}),
         ...(label.color !== undefined ? { labelColor: label.color } : {}),
@@ -456,12 +476,17 @@ function toLabels(
                 detail || input.modelMatched ? mapping.modelLabelName : null,
             }
           : {}),
-        attributes: label.properties.map((property, index) =>
-          toAttribute(property, detail, `${path}.attributes[${index}].config`),
+        attributes: label.properties.map((property, propertyIndex) =>
+          toAttribute(
+            property,
+            detail,
+            `${path}.attributes[${propertyIndex}].config`,
+          ),
         ),
-      };
-    }),
-  );
+      });
+    });
+  }
+  return result;
 }
 
 /** JSON 采用完整详情形状，元数据在页面解析时与当前模板比较。 */

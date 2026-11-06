@@ -24,11 +24,14 @@ export interface TemplateAttributeDto {
   config: TemplateConfigDto;
 }
 
-/** NORMAL/GLOBAL 共用标签配置；工具字段仅用于 NORMAL，全局标签必须省略。 */
+/**
+ * NORMAL 使用工具；GLOBAL 与 ACTION_SEGMENT 必须省略工具。
+ * ACTION_SEGMENT 仅具身智能场景在界面展示，协议上与另外两类同属 labels。
+ */
 export interface TemplateLabelDto {
   id?: number;
   labelName: string;
-  labelType: "NORMAL" | "GLOBAL";
+  labelType: "NORMAL" | "GLOBAL" | "ACTION_SEGMENT";
   annotationToolId?: number;
   annotationToolName?: string | null;
   labelColor?: string | null;
