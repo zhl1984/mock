@@ -30,6 +30,7 @@ export default tseslint.config(
     files: [
       "src/**/*.{js,mjs,cjs,ts,vue}",
       "demo/docs/**/*.{ts,vue}",
+      "demos/timeline/src/**/*.{ts,vue}",
       "env.d.ts",
     ],
     languageOptions: {

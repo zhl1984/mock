@@ -1,0 +1,20 @@
+{
+  "name": "timeline-library-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3500",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "vue": "3.5.13",
+    "pinia": "2.3.1",
+    "vue-i18n": "11.1.2",
+    "vue-clip-track": "0.1.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "5.2.3",
+    "vite": "6.2.2",
+    "typescript": "5.8.2"
+  }
+}
