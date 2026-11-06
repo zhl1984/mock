@@ -7,6 +7,32 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it.each([undefined, "GLOBAL", "NORMAL"] as const)(
+    "标签类型过滤 %s 保持响应与缺省兼容",
+    async (labelType) => {
+      const data = {
+        taskId: 1,
+        labels: [{ labelId: 2 }],
+        globalLabels: [{ labelId: 3 }],
+      };
+      httpMock.get.mockResolvedValue({ data: { code: "0", data } });
+      const result = await scenarioIframeApi.getScenarioIframeLabelConfigApi(
+        1,
+        labelType,
+      );
+      expect(result.labels).toEqual(labelType === "GLOBAL" ? [] : data.labels);
+      expect(result.globalLabels).toEqual(
+        labelType === "NORMAL" ? [] : data.globalLabels,
+      );
+      expect(result.taskId).toBe(1);
+      expect(data.labels).toHaveLength(1);
+      expect(data.globalLabels).toHaveLength(1);
+      expect(httpMock.get).toHaveBeenCalledWith(
+        "/annotation-tasks/1/label-config",
+      );
+    },
+  );
+
   it.each([true, false])(
     "人工 MODIFY 覆盖同帧模型结果 clearDeletes=%s",
     async (clearDeletes) => {

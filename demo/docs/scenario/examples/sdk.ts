@@ -62,6 +62,7 @@ interface ScenarioModule {
     log: boolean;
     onMessage(message: BusinessMessage): void;
     onAnnotationActive(id: string): void;
+    onAnnotationsRemove?(ids: string[]): void;
   }) => ScenarioClient;
 }
 /** 收集回调返回演示数据，不能直接交给正式持久化方法。 */

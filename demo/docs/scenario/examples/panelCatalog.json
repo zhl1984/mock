@@ -1,5 +1,18 @@
 [
   {
+    "id": "embodied/global-label-panel",
+    "scenario": "embodied",
+    "layout": "global-label-panel",
+    "role": "label",
+    "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/embodied/GlobalLabelPanel.vue"
+    ],
+    "outgoing": [],
+    "incoming": [],
+    "purposes": ["annotation-draft", "annotation-submit"]
+  },
+  {
     "id": "demo/label-panel",
     "scenario": "demo",
     "layout": "label-panel",

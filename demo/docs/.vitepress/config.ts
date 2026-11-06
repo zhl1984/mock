@@ -1,5 +1,6 @@
 import { defineConfig } from "vitepress";
 import type { DefaultTheme } from "vitepress/theme";
+import { createPlatformProxy } from "./platformProxy";
 
 interface StatusSidebarItem extends Omit<DefaultTheme.SidebarItem, "items"> {
   status?: "planned" | "developing" | "released";
@@ -20,8 +21,8 @@ export default defineConfig({
   ],
   description: "前端 SDK、常用全局能力的使用指引与运行示例",
   vite: {
-    // Demo 不连接业务后端，心跳仅用于 Network 展示。
-    server: { port: 5080 },
+    // 真实面板按限定路径代理至本地平台；隔离演示 SDK 仍使用无效 API 域名。
+    server: { port: 5080, proxy: createPlatformProxy() },
     // Antdv 的 ESM 使用无扩展名导入，交给 Vite 打包以兼容 Node SSR。
     ssr: {
       noExternal: [
@@ -187,6 +188,10 @@ export default defineConfig({
                   {
                     text: "已支持的面板",
                     link: "/scenario/platform/panels",
+                  },
+                  {
+                    text: "新开发面板验证",
+                    link: "/scenario/platform/validation",
                   },
                   {
                     text: "平台侧 Demo",

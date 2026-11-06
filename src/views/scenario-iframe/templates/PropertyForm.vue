@@ -270,4 +270,10 @@ defineExpose({ validateValues });
 .scenario-property-form :deep(.dynamic-form-panel) {
   background: transparent;
 }
+
+.scenario-property-form :deep(.field-label) {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
 </style>

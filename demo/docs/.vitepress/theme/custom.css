@@ -1,6 +1,7 @@
 /* 品牌与容器令牌独立于业务样式，兼容 VitePress 的深浅主题。 */
 :root {
   --vp-sidebar-width: 240px;
+  --vp-layout-max-width: 100vw;
   --vp-c-brand-1: #1677ff;
   --vp-c-brand-2: #4096ff;
   --vp-c-brand-3: #0958d9;
@@ -19,9 +20,51 @@
   padding-bottom: 24px;
 }
 
-/* 释放菜单宽度后放宽正文上限，让新增空间实际用于代码和参数阅读。 */
-.VPDoc.has-aside .content-container {
-  max-width: 768px;
+/* 提高优先级以覆盖默认主题的 scoped 规则，正文始终铺满可用宽度。 */
+.VPDoc.VPDoc .content-container,
+.VPDoc.VPDoc.has-aside .content-container {
+  width: 100%;
+  max-width: none;
+}
+
+/* 保留移动端折叠导航；桌面侧栏不随超宽屏的居中留白变宽。 */
+@media (min-width: 960px) {
+  .VPSidebar {
+    width: 240px;
+    padding-left: 32px;
+  }
+  .VPDoc.has-sidebar > .container > .content {
+    padding: 0 0 128px;
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+/* 三栏空间不足时先收起右侧目录，正文仍沿用响应式流布局。 */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .VPDoc .aside {
+    display: none;
+  }
+}
+
+/* 最小正文宽度仅用于容得下它的桌面视口，窄屏不产生横向溢出。 */
+@media (min-width: 1120px) {
+  .VPDoc.has-sidebar > .container > .content {
+    min-width: 800px;
+  }
+}
+
+/* 目录内容固定 240px，额外的 32px 仅用于与正文之间的分隔。 */
+@media (min-width: 1440px) {
+  .VPDoc .aside {
+    flex: 0 0 272px;
+    width: 272px;
+    max-width: 272px;
+  }
+  .VPDoc .aside-container,
+  .VPDoc .aside-curtain {
+    width: 240px;
+  }
 }
 .VPSidebarItem .text {
   overflow-wrap: anywhere;
@@ -65,8 +108,15 @@
 
 /* 代码与表格统一细边框；复制使用内置功能，常显以便发现。 */
 .vp-doc div[class*="language-"] {
+  max-width: min(100%, 1200px);
   border: 1px solid var(--docs-border);
   border-radius: var(--docs-radius);
+}
+/* 阅读宽度只约束代码面板，不限制外层正文或交互 Demo；全屏代码独立铺开。 */
+.vp-doc .scenario-code:not(.sc-panel--fullscreen),
+.vp-doc .tracking-source {
+  width: 100%;
+  max-width: 1200px;
 }
 .vp-doc [class*="language-"] > button.copy {
   z-index: 3;

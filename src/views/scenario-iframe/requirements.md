@@ -688,3 +688,20 @@ onBeforeUnmount(() => unregister?.());
 - 接口依赖：`getQualityRecords(taskId, { pageNo, pageSize, itemId })` 调用 GET `/quality-tasks/{taskId}/quality-records`，分页和当前样本 `itemId` 放在查询参数中；公共 API 的 `itemId` 可选，省略时保留任务范围查询。
 - 交互与状态：从当前 iframe 路由读取 `taskId`、`itemId`；切换样本或收到历史刷新消息后重新查询，加载时清除旧列表；缺少样本 ID 不查询任务全部历史，旧请求不得覆盖新样本。
 - 验收：首次打开传当前样本 ID，切样本使用新 ID；其他调用方未传样本 ID 时保持原行为，失败沿用现有错误提示。
+
+# 具身智能全局标签面板（2026-11-05）
+
+2026-11-06：全局标签面板增加 `annotation-draft` 与 `annotation-submit` 收集，返回当前全局属性和空 frames；不直接保存或提交。配置未就绪时收集失败，卸载时注销。此项替代下文首期不参与收集的范围描述。
+
+新增 `embodied` 场景与 `global-label-panel` 布局，按 `getLabelConfig(taskId, "GLOBAL")` 展示全局标签分组及属性表单。可选 `labelType` 在 API 层本地过滤，缺省保持原有完整配置；不新增后端参数。面板只维护临时编辑值，不查询标注结果、不保存、不提交。详细需求见 [具身智能面板](./layouts/embodied/requirements.md)。
+
+# Demo 与基座文档同步规则
+
+- 新增面板、调整现有面板设计或变更交互、数据收集协议时，必须同步更新独立文档站 `demo/docs/scenario/index.md` 及其关联的面板目录、接入说明和 Demo 基座；不得只更新生产面板。这里的 Demo 指 `demo/` 文档站，不是旧 `ScenarioDemo.html`。
+- Demo 应能选择并加载新增面板，展示其真实布局与已支持的交互。涉及真实配置接口时明确任务数据依赖，不绕过鉴权、不将打印结果描述为保存成功。
+- 收集协议变化时同步暂存、提交示例及返回结构说明；设计验收同时检查 Demo 可访问性、主题切换与收集结果。
+- HTML 静态说明和布局变更通过 Prettier 与内嵌脚本语法检查验收，不添加读取源码字符串的单元测试。
+
+## 具身智能 Demo 入口
+
+文档入口为 `demo/docs/scenario/index.md`，通过“已支持的面板”选择“具身智能平台 / global-label-panel”查看正式契约。独立站保持隔离演练，不加载真实业务页面或请求；正式面板使用真实任务配置，不创建独立属性面板。

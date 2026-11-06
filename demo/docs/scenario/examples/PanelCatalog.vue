@@ -16,6 +16,7 @@ const scenarioOptions = [
   { label: "2D 平台", value: "2d" },
   { label: "道路平台", value: "road" },
   { label: "医疗平台", value: "health" },
+  { label: "具身智能平台", value: "embodied" },
 ];
 const options = computed(() =>
   catalog

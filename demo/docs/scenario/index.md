@@ -10,6 +10,14 @@
 
 从[开发一个面板](./platform/development.md)开始，学习注册布局、就绪通知、消息收发和收集器。查阅[已支持的面板](./platform/panels.md)的完整通信契约，并使用[平台侧 Demo](./platform/demo.md)演练。
 
+## 具身智能全局标签面板
+
+在[已支持的面板](./platform/panels.md)中选择“具身智能平台 / global-label-panel”，查看 `embodied/global-label-panel` 的接入契约。
+
+正式面板按标签分组展示属性，支持默认值、只读与独立编辑。`annotation-draft` 和 `annotation-submit` 均收集 `{ frames: [], globalLabelAttributes }`，每个标签包含 `labelId`、`name`、`labelAttributes`；配置未就绪时收集无效。保存和提交由宿主执行，面板不直接写入。
+
+正式地址为 `/scenario-iframe/embodied/:taskId/:itemId?layoutId=global-label-panel`，通过 `getLabelConfig(taskId, "GLOBAL")` 加载真实配置。本站仅提供隔离协议演练，不加载此业务页面或查询真实任务。
+
 ## 双方联调
 
 [通信约定与类型参考](./types.md)定义双方边界。[完整 Demo](./demo.md)提供场景与平台的组合工作台，支持全屏，每次行为输出消息与回执。

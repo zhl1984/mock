@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
+import { useThemeStore } from "@/stores/theme";
+import type { DynamicFormField } from "@/dynamic-form/types";
+import { scenarioIframeApi } from "@/views/scenario-iframe/api";
+import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
+import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
+import type {
+  ScenarioCollectResponse,
+  ScenarioLayoutMessageProps,
+} from "@/views/scenario-iframe/type";
+
+/** 每个标签拥有独立编辑值，允许不同标签复用相同属性 ID。 */
+interface LabelGroup {
+  id: number;
+  name: string;
+  schema: DynamicFormField[];
+  values: Record<string, unknown>;
+}
+
+defineOptions({ name: "EmbodiedGlobalLabelPanel", inheritAttrs: false });
+const props = defineProps<ScenarioLayoutMessageProps>();
+const route = useRoute();
+const { t } = useI18n();
+const themeStore = useThemeStore();
+const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
+const groups = shallowRef<LabelGroup[]>([]);
+const loading = ref(false);
+const loaded = ref(false);
+
+/** 与公共标签面板一致，两种用途均回传全局标签快照，由宿主执行保存与提交。 */
+function collectGlobalLabels(): ScenarioCollectResponse {
+  // 配置未就绪或加载失败时不能将空集合误当作有效结果。
+  if (!loaded.value || loading.value) {
+    return {
+      valid: false,
+      errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
+    };
+  }
+  return {
+    data: {
+      frames: [],
+      globalLabelAttributes: groups.value.map((group) => ({
+        labelId: group.id,
+        name: group.name,
+        labelAttributes: structuredClone(group.values),
+      })),
+    },
+  };
+}
+const unregisterCollectors = [
+  props.registerCollector?.("annotation-draft", collectGlobalLabels),
+  props.registerCollector?.("annotation-submit", collectGlobalLabels),
+];
+onBeforeUnmount(() =>
+  unregisterCollectors.forEach((unregister) => unregister?.()),
+);
+
+/** 只更新所属标签；整体替换集合以触发 shallowRef 渲染。 */
+function handleChange(id: number, changes: Record<string, unknown>) {
+  groups.value = groups.value.map((group) =>
+    group.id === id
+      ? { ...group, values: { ...group.values, ...changes } }
+      : group,
+  );
+}
+
+/** 切换任务时重新加载；watch 清理同时隔离过期响应与卸载后的写入。 */
+watch(
+  () => route.params.taskId,
+  async (taskId, _previous, onCleanup) => {
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    groups.value = [];
+    loaded.value = false;
+    loading.value = false;
+    // 入口通常已校验参数，保留独立挂载时的空值保护。
+    if (typeof taskId !== "string" || !taskId) return;
+    loading.value = true;
+    try {
+      const config = await scenarioIframeApi.getLabelConfig(taskId, "GLOBAL");
+      if (!active) return;
+      groups.value = config.globalLabels.map((label) => ({
+        id: label.labelId,
+        name: label.labelName,
+        schema: toDynamicFormSchema(label.attributes),
+        // 收集包含未编辑的默认值，与表单初始展示保持一致。
+        values: Object.fromEntries(
+          toDynamicFormSchema(label.attributes)
+            .filter((field) => field.value !== undefined)
+            .map((field) => [field.id, field.value]),
+        ),
+      }));
+      loaded.value = true;
+    } catch (error) {
+      // API 业务校验拒绝时显示响应消息，过期任务不再提示。
+      if (active) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("scenarioIframeLayout.loadFailed"),
+        );
+      }
+    } finally {
+      if (active) loading.value = false;
+    }
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <div class="global-label-panel">
+    <a-spin v-if="loading" class="glp-state" />
+    <a-empty
+      v-else-if="!groups.length"
+      class="glp-state"
+      :description="t('scenarioIframeLayout.noData')"
+    />
+    <section v-for="group in groups" v-else :key="group.id" class="glp-group">
+      <h2 class="glp-title font-md">{{ group.name }}</h2>
+      <PropertyForm
+        :schema="group.schema"
+        :values="group.values"
+        :theme="theme"
+        @change="handleChange(group.id, $event)"
+      />
+    </section>
+  </div>
+</template>
+
+<style scoped lang="less">
+.global-label-panel {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px;
+  color: var(--dm-text);
+  background: var(--dm-bg-container);
+}
+.glp-state {
+  display: block;
+  margin: 40px auto;
+}
+.glp-group + .glp-group {
+  border-top: 1px solid var(--dm-border);
+  padding-top: 20px;
+  margin-top: 16px;
+}
+.glp-title {
+  margin: 0 0 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* 分组共用外层滚动，取消模板面板的独立内边距和滚动条。 */
+.glp-group :deep(.scenario-property-form) {
+  padding: 0;
+  height: auto;
+  overflow: visible;
+}
+.glp-group :deep(.dynamic-form-panel) {
+  padding: 0;
+  height: auto;
+  overflow: visible;
+}
+</style>

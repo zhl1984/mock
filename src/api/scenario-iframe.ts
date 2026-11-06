@@ -321,9 +321,13 @@ export async function getScenarioIframeTaskApi(
   return data;
 }
 
-/** 查询标注任务标签配置；返回自定义与全局标签及其属性、工具数组。 */
+/** 标签配置的可选类型过滤；缺省时保留两类标签。 */
+export type ScenarioIframeLabelType = "NORMAL" | "GLOBAL";
+
+/** 查询 taskId 标签配置；labelType 在本地统一过滤，保持响应包装与旧调用兼容。 */
 export async function getScenarioIframeLabelConfigApi(
   taskId: ScenarioIframeId,
+  labelType?: ScenarioIframeLabelType,
 ): Promise<ScenarioIframeLabelConfig> {
   const data = requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeLabelConfig>>(
@@ -332,7 +336,14 @@ export async function getScenarioIframeLabelConfigApi(
   );
   requireArray(data.labels);
   requireArray(data.globalLabels);
-  return data;
+  // 后端仍返回完整配置；只替换过滤后的集合，不修改响应原始数据。
+  return labelType
+    ? {
+        ...data,
+        labels: labelType === "GLOBAL" ? [] : data.labels,
+        globalLabels: labelType === "NORMAL" ? [] : data.globalLabels,
+      }
+    : data;
 }
 
 /** 按 itemId 查询分页帧列表；不传 query 时保留旧调用的服务端默认分页。 */

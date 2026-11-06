@@ -1,5 +1,5 @@
 ﻿import { createApp, h, nextTick, type App } from "vue";
-import Antd from "ant-design-vue";
+import Antd, { Modal } from "ant-design-vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   initialAnnotations,
@@ -8,6 +8,7 @@ import {
 } from "./sdk";
 import ScenarioDemo from "./ScenarioDemo.vue";
 import PlatformDemo from "./PlatformDemo.vue";
+import PanelValidation from "./PanelValidation.vue";
 
 const mocks = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("vitepress", async () => {
@@ -35,7 +36,9 @@ afterEach(() => {
   mocks.load.mockReset();
 });
 /** 仅补充 jsdom 缺失的媒体查询，保留 Antdv 和实际组件行为。 */
-async function mountDemo(variant: "full" | "scene" | "platform" = "full") {
+async function mountDemo(
+  variant: "full" | "scene" | "platform" | "validation" = "full",
+) {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener() {},
@@ -47,7 +50,11 @@ async function mountDemo(variant: "full" | "scene" | "platform" = "full") {
   document.body.append(host);
   app = createApp({
     render: () =>
-      variant === "platform" ? h(PlatformDemo) : h(ScenarioDemo, { variant }),
+      variant === "validation"
+        ? h(PanelValidation)
+        : variant === "platform"
+          ? h(PlatformDemo)
+          : h(ScenarioDemo, { variant }),
   });
   app.use(Antd).mount(host);
   await nextTick();
@@ -85,8 +92,15 @@ function clientModule() {
   };
   const collectData = vi.mocked(client.collectData);
   collectData.mockResolvedValue([]);
+  let callbacks:
+    | {
+        onAnnotationActive(id: string): void;
+        onAnnotationsRemove?(ids: string[]): void;
+      }
+    | undefined;
   class Client {
-    constructor() {
+    constructor(options: NonNullable<typeof callbacks>) {
+      callbacks = options;
       return client;
     }
   }
@@ -105,8 +119,185 @@ function clientModule() {
     write,
     collectData,
     post: client.post,
+    removeIframe: client.removeIframe,
+    syncAnnotations: client.syncAnnotations,
+    setTheme: client.setTheme,
+    activate: (id: string) => callbacks?.onAnnotationActive(id),
+    removeAnnotations: (ids: string[]) => callbacks?.onAnnotationsRemove?.(ids),
   };
 }
+
+describe("新开发面板验证", () => {
+  it("平台回传删除会更新快照，收集等待期间阻止重复操作", async () => {
+    const sdk = clientModule();
+    mocks.load.mockResolvedValue(sdk.module);
+    await mountDemo("validation");
+    await nextTick();
+    sdk.activate("1-1");
+    sdk.removeAnnotations(["1-1"]);
+    await nextTick();
+    await click("全量同步");
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith({
+      action: "sync",
+      annotations: initialAnnotations().slice(1),
+    });
+    let resolve!: (value: []) => void;
+    sdk.collectData.mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    await click("暂存收集");
+    await click("提交收集");
+    await click("新建标注");
+    expect(sdk.collectData).toHaveBeenCalledTimes(1);
+    expect(host!.textContent).not.toContain("确认标注");
+    resolve([]);
+    await Promise.resolve();
+    await nextTick();
+    expect(host!.textContent).toContain("无参与者");
+  });
+
+  it("通用操作发送真实主题、标注快照和收集，不执行审核写入", async () => {
+    const sdk = clientModule();
+    mocks.load.mockResolvedValue(sdk.module);
+    await mountDemo("validation");
+    await nextTick();
+    await click("切换主题");
+    expect(sdk.setTheme).toHaveBeenCalledWith("dark");
+    await click("全量同步");
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith({
+      action: "sync",
+      annotations: initialAnnotations(),
+    });
+    await click("车辆1");
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "active",
+        annotation: initialAnnotations()[0],
+      }),
+    );
+    await click("隐藏");
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "update",
+        annotation: expect.objectContaining({ visible: false }),
+        annotations: expect.arrayContaining([
+          expect.objectContaining({ annotationId: "1-1", visible: false }),
+        ]),
+      }),
+    );
+    await click("新建标注");
+    expect(sdk.syncAnnotations).toHaveBeenCalledTimes(3);
+    await click("确认标注");
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "add",
+        annotations: expect.arrayContaining([
+          expect.objectContaining({ name: "新标注" }),
+        ]),
+      }),
+    );
+    for (const [button, purpose] of [
+      ["暂存收集", "annotation-draft"],
+      ["提交收集", "annotation-submit"],
+      ["质检收集", "quality-submit"],
+    ]) {
+      await click(button!);
+      expect(sdk.collectData).toHaveBeenLastCalledWith(
+        purpose,
+        expect.any(Object),
+      );
+    }
+    await click("驳回质检");
+    expect(host!.textContent).toContain("审核参数预览");
+    expect(sdk.write).not.toHaveBeenCalled();
+    await click("质检面板");
+    // 编辑保留显隐；删除必须等确认且投递删除后的完整快照。
+    await click("编辑");
+    await click("确认标注");
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "update",
+        annotation: expect.objectContaining({
+          annotationId: "1-1",
+          visible: false,
+        }),
+      }),
+    );
+    const confirm = vi
+      .spyOn(Modal, "confirm")
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    const callsBeforeDelete = vi.mocked(sdk.syncAnnotations).mock.calls.length;
+    await click("删除");
+    expect(sdk.syncAnnotations).toHaveBeenCalledTimes(callsBeforeDelete);
+    await confirm.mock.calls[0]![0].onOk?.();
+    await nextTick();
+    expect(sdk.syncAnnotations).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "delete",
+        annotations: expect.not.arrayContaining([
+          expect.objectContaining({ annotationId: "1-1" }),
+        ]),
+      }),
+    );
+    await click("质检历史");
+    expect(
+      host!.querySelectorAll('input[placeholder^="/scenario-iframe"]'),
+    ).toHaveLength(3);
+  });
+
+  it("通过 SDK 加载与替换面板，默认广播自定义事件并在卸载时销毁会话", async () => {
+    const sdk = clientModule();
+    mocks.load.mockResolvedValue(sdk.module);
+    await mountDemo("validation");
+    await nextTick();
+    const input = host!.querySelector<HTMLInputElement>(
+      'input[placeholder^="/scenario-iframe"]',
+    )!;
+    input.value = "/new-panel?layout=custom";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    await click("加载面板");
+    expect(sdk.createIframe).toHaveBeenCalledTimes(1);
+    expect(sdk.createIframe.mock.calls[0]![0]).toContain(
+      "/new-panel?layout=custom",
+    );
+    await click("发送/收集");
+    expect(sdk.post).toHaveBeenCalledWith(
+      "CUSTOM_EVENT",
+      { value: 1 },
+      { target: "platform" },
+    );
+    await click("替换/重新加载");
+    expect(sdk.removeIframe).toHaveBeenCalledTimes(1);
+    expect(sdk.createIframe).toHaveBeenCalledTimes(2);
+    await click("增加面板");
+    expect(
+      host!.querySelectorAll('input[placeholder^="/scenario-iframe"]'),
+    ).toHaveLength(2);
+    app!.unmount();
+    app = undefined;
+    expect(sdk.destroy).toHaveBeenCalledOnce();
+  });
+
+  it("SDK 延迟加载时离页不会遗留客户端", async () => {
+    const sdk = clientModule();
+    let resolve!: (value: typeof sdk.module) => void;
+    mocks.load.mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    await mountDemo("validation");
+    app!.unmount();
+    app = undefined;
+    resolve(sdk.module);
+    await Promise.resolve();
+    expect(sdk.createIframe).not.toHaveBeenCalled();
+    expect(sdk.destroy).not.toHaveBeenCalled();
+  });
+});
 
 describe("Scenario 演示数据边界", () => {
   it("拒绝非法快照，保留合法空列表的清空含义", () => {
