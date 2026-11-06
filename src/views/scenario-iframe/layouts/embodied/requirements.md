@@ -15,6 +15,8 @@
 
 ## 目标与场景
 
+全局标签面板已按四种模式实现：不传 `mode` 时按 `annotation` 开放编辑，`re` 返修允许编辑，`qc` 与 `readonly` 禁用属性并拦截变更回调；未知模式保持禁用。当前无质检表单，也不加载历史质检信息。此实现说明替代上文仅文档调整的迁移状态描述，仅适用于本面板。
+
 具身智能工作台通过 `/scenario-iframe/embodied/:taskId/:itemId?layoutId=global-label-panel` 展示样本级全局标签配置。
 
 ## 字段与交互

@@ -24,8 +24,11 @@ interface LabelGroup {
 defineOptions({ name: "EmbodiedGlobalLabelPanel", inheritAttrs: false });
 const props = defineProps<ScenarioLayoutMessageProps>();
 const route = useRoute();
-// 仅标注模式允许编辑；缺省或未知模式保持只读，避免误改标注。
-const formDisabled = computed(() => route.query.mode !== "annotation");
+// 未传模式默认为标注；标注和返修可编辑，未知值保持只读以避免误改。
+const formDisabled = computed(() => {
+  const mode = route.query.mode === undefined ? "annotation" : route.query.mode;
+  return mode !== "annotation" && mode !== "re";
+});
 const { t } = useI18n();
 const themeStore = useThemeStore();
 const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
@@ -61,7 +64,7 @@ onBeforeUnmount(() =>
   unregisterCollectors.forEach((unregister) => unregister?.()),
 );
 
-/** 仅标注模式更新所属标签；整体替换集合以触发 shallowRef 渲染。 */
+/** 标注和返修模式更新所属标签；整体替换集合以触发 shallowRef 渲染。 */
 function handleChange(id: number, changes: Record<string, unknown>) {
   // 拦截模式切换前遗留的表单事件，不能只依赖控件禁用状态。
   if (formDisabled.value) return;

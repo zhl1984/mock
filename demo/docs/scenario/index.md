@@ -25,6 +25,8 @@
 
 ## 具身智能全局标签面板
 
+本面板已实现四种模式：省略 `mode` 等同 `annotation`，`re` 返修可编辑，`qc` 与 `readonly` 禁用属性；当前没有质检表单且不加载历史质检信息。验证默认行为时可移除 URL 的 `mode` 参数。其他面板的迁移状态以各自契约为准。
+
 在[已支持的面板](./platform/panels.md)中选择“具身智能平台 / global-label-panel”，查看 `embodied/global-label-panel` 的接入契约。
 
 正式面板按标签分组展示属性，支持默认值、只读与独立编辑。`annotation-draft` 和 `annotation-submit` 均收集 `{ frames: [], globalLabelAttributes }`，每个标签包含 `labelId`、`name`、`labelAttributes`；配置未就绪时收集无效。保存和提交由宿主执行，面板不直接写入。

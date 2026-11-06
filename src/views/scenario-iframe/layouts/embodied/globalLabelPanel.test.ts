@@ -15,7 +15,10 @@ import type { ScenarioCollectHandler } from "@/views/scenario-iframe/type";
 const shared = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
   return {
-    route: reactive({ params: { taskId: "1" }, query: { mode: "annotation" } }),
+    route: reactive({
+      params: { taskId: "1" },
+      query: { mode: "annotation" as string | undefined },
+    }),
     load: vi.fn(),
     error: vi.fn(),
   };
@@ -61,7 +64,7 @@ afterEach(() => {
   shared.route.query.mode = "annotation";
 });
 
-it.each(["annotation", "quality", "view"])(
+it.each([undefined, "annotation", "re", "qc", "readonly", "unknown"])(
   "%s 模式正确控制编辑，切换模式时拦截只读变更并保留快照",
   async (mode) => {
     shared.route.query.mode = mode;
@@ -74,8 +77,10 @@ it.each(["annotation", "quality", "view"])(
     app.mount(root);
     await settle();
     const button = root.querySelector("button")!;
-    expect(button.disabled).toBe(mode !== "annotation");
-    for (const readonlyMode of ["quality", "view"]) {
+    expect(button.disabled).toBe(
+      ![undefined, "annotation", "re"].includes(mode),
+    );
+    for (const readonlyMode of ["qc", "readonly"]) {
       shared.route.query.mode = readonlyMode;
       await nextTick();
       expect(button.disabled).toBe(true);
@@ -84,13 +89,13 @@ it.each(["annotation", "quality", "view"])(
       await nextTick();
       expect(button.textContent).toBe("empty");
     }
-    shared.route.query.mode = "annotation";
+    shared.route.query.mode = "re";
     await nextTick();
     expect(button.disabled).toBe(false);
     button.click();
     await nextTick();
     expect(button.textContent).toBe("edited");
-    shared.route.query.mode = "view";
+    shared.route.query.mode = "readonly";
     await nextTick();
     expect(button.disabled).toBe(true);
     expect(button.textContent).toBe("edited");
