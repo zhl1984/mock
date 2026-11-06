@@ -7,7 +7,7 @@
 | mode               | 模式 | 业务属性表单                   | 质检表单（如有）                 |
 | ------------------ | ---- | ------------------------------ | -------------------------------- |
 | annotation（默认） | 标注 | 可填写、选择，遵循字段自身约束 | 不展示                           |
-| re                 | 返回 | 可填写、选择，遵循字段自身约束 | 不展示                           |
+| re                 | 返修 | 可填写、选择，遵循字段自身约束 | 不展示                           |
 | qc                 | 质检 | 全部禁用                       | 可填写、选择，不加载历史质检信息 |
 | readonly           | 只读 | 全部不可操作                   | 不展示                           |
 
@@ -101,7 +101,7 @@ const config: ScenarioLayoutConfig = {
 | taskId       | 路径  | 必填                  | 真实任务 ID，用于加载任务配置与业务数据                                                                                                                                                                                                                        |
 | itemId       | 路径  | 必填                  | 当前样本 ID；即使布局只展示全局标签，也不能省略此路径段                                                                                                                                                                                                        |
 | layoutId     | query | 必填，无自动默认布局  | 该场景已注册的布局标识，例如 `embodied` 的 `global-label-panel`，`2d` 的 `label-panel`、`property-panel`、`qc`；完整列表见[已支持的面板](./panels.md)                                                                                                          |
-| mode         | query | 可选，默认 annotation | `annotation` 标注（默认）、`re` 返回、`qc` 质检、`readonly` 只读。标注模式编辑业务表单，质检模式禁用业务表单并填写质检部分，查看模式禁用全部表单且隐藏质检部分；没有质检区域的面板无需新增。历史布局的具体支持范围以各面板契约为准，不依赖缺省模式推断编辑权限 |
+| mode         | query | 可选，默认 annotation | `annotation` 标注（默认）、`re` 返修、`qc` 质检、`readonly` 只读。标注模式编辑业务表单，质检模式禁用业务表单并填写质检部分，查看模式禁用全部表单且隐藏质检部分；没有质检区域的面板无需新增。历史布局的具体支持范围以各面板契约为准，不依赖缺省模式推断编辑权限 |
 | theme        | query | 可选                  | 初始主题：`light`、`dark`、`system`。未传时沿用本地已存主题，无有效存储则为 `light`；后续可通过上下文消息同步 `light` / `dark`                                                                                                                                 |
 | locale       | query | 可选，默认 `zh-CN`    | 初始化语言；当前平台只注册 `zh-CN`，不支持的值回退为 `zh-CN`                                                                                                                                                                                                   |
 | log          | query | 可选，默认关闭        | 仅字符串 `true` 开启面板消息日志，如 `log=true`                                                                                                                                                                                                                |
@@ -117,7 +117,7 @@ const panelUrl = new URL(
 );
 panelUrl.search = new URLSearchParams({
   layoutId: "global-label-panel",
-  mode: "annotation", // re：返回可编辑；qc：质检；readonly：全部只读
+  mode: "annotation", // re：返修可编辑；qc：质检；readonly：全部只读
   theme: "light",
   locale: "zh-CN",
   log: "true",

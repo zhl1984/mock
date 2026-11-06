@@ -3,6 +3,7 @@ import { computed, h, onBeforeUnmount, ref } from "vue";
 import { Modal } from "ant-design-vue";
 import { ExclamationCircleFilled } from "@ant-design/icons-vue";
 import type { Annotation, PanelType } from "./sdk";
+import { useValidationDraft } from "./useValidationDraft";
 
 const props = defineProps<{ disabled: boolean }>();
 const annotations = defineModel<Annotation[]>("annotations", {
@@ -27,6 +28,7 @@ const editId = ref("");
 const name = ref("");
 const label = ref("车辆");
 const note = ref("");
+useValidationDraft("annotation-editor", { editing, editId, name, label, note });
 let confirmation: ReturnType<typeof Modal.confirm> | undefined;
 // 确认框由静态 API 创建，离页需要主动销毁，避免保留失效操作入口。
 onBeforeUnmount(() => confirmation?.destroy());

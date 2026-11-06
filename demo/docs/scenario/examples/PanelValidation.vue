@@ -18,6 +18,7 @@ import {
 import { platformOptions, readEvent } from "./panelValidation";
 import ValidationPanel from "./ValidationPanel.vue";
 import ValidationSceneActions from "./ValidationSceneActions.vue";
+import { useValidationDraft } from "./useValidationDraft";
 
 const client = shallowRef<ScenarioClient>();
 const panels = shallowRef<{ id: number; platform: PanelType }[]>([
@@ -35,6 +36,16 @@ const target = ref("platform");
 const busy = ref(false);
 const connecting = ref(false);
 const error = ref("");
+useValidationDraft("scene", {
+  panels,
+  annotations,
+  selected,
+  theme,
+  eventType,
+  customType,
+  payload,
+  target,
+});
 let nextId = 2;
 let generation = 0;
 let disposed = false;
@@ -54,15 +65,19 @@ const disabled = computed(
 );
 
 /** 切换事件恢复合法示例；自定义事件名称仍允许独立编辑。 */
-watch(eventType, (value) => {
-  const defaults: Record<string, unknown> = {
-    CUSTOM_EVENT: { value: 1 },
-    SCENARIO_CONTEXT: { theme: "light", locale: "zh-CN" },
-    ANNOTATIONS_SYNC: { action: "sync", annotations: initialAnnotations() },
-    COLLECT_DATA: { purpose: "annotation-draft" },
-  };
-  payload.value = JSON.stringify(defaults[value], null, 2);
-});
+watch(
+  eventType,
+  (value) => {
+    const defaults: Record<string, unknown> = {
+      CUSTOM_EVENT: { value: 1 },
+      SCENARIO_CONTEXT: { theme: "light", locale: "zh-CN" },
+      ANNOTATIONS_SYNC: { action: "sync", annotations: initialAnnotations() },
+      COLLECT_DATA: { purpose: "annotation-draft" },
+    };
+    payload.value = JSON.stringify(defaults[value], null, 2);
+  },
+  { flush: "sync" },
+);
 
 /** 有界保留真实操作与回执，同时供开发者从控制台检查完整对象。 */
 function record(title: string, data: unknown) {
@@ -93,12 +108,20 @@ function handleRegister(frame: HTMLIFrameElement, added: boolean) {
 
 /** 增加空草稿不会自动加载任意业务页面。 */
 function handleAdd(platform: PanelType = "label") {
+  // 恢复缓存后，新卡片不能复用已有卡片 ID 和对应草稿。
+  nextId = Math.max(nextId, ...panels.value.map((panel) => panel.id + 1));
   panels.value = [...panels.value, { id: nextId++, platform }];
 }
 
 /** 移除卡片由其卸载钩子注销 SDK 中的对应窗口。 */
 function handleRemove(id: number) {
   panels.value = panels.value.filter((value) => value.id !== id);
+  try {
+    // 移除卡片同时清除其草稿，避免刷新后复用 ID 恢复已删除地址。
+    sessionStorage.removeItem(`scenario-panel-validation:v1:panel-${id}`);
+  } catch (cause) {
+    console.warn("验证面板草稿清理失败", cause);
+  }
 }
 
 /** 加载真实 SDK；代次校验阻止离页或重试后的过期初始化。 */
@@ -127,6 +150,8 @@ async function handleConnect() {
         if (ids.includes(selected.value)) selected.value = "";
       },
     });
+    // 会话恢复的主题同步至新 SDK，保证随后手动加载的面板上下文一致。
+    client.value.setTheme(theme.value);
     record("场景客户端已连接", { taskId: "demo-task", itemId: "demo-item" });
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause);
