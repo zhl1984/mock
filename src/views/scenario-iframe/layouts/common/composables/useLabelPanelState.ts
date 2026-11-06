@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import type { DynamicFormField } from "@/dynamic-form/types";
 
 import type {
+  ScenarioAnnotation,
   ScenarioAnnotationAttributesChangePayload,
   ScenarioAnnotationsSyncPayload,
   ScenarioLabelPanelLabel,
@@ -13,6 +14,40 @@ import type {
 import type { QualityTarget } from "../../../templates/qualityComment";
 import type { ScenarioTemplateItemId } from "../../../templates/types";
 import { createObjectName } from "../../../utils";
+
+/** 帧号只接受安全整数或非空字符串，两侧都转成同一文本再比较。 */
+function readFrameId(value: unknown): string | null {
+  if (typeof value === "number" && Number.isSafeInteger(value))
+    return String(value);
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return null;
+  if (/^-?\d+$/.test(text)) {
+    const parsed = Number(text);
+    if (Number.isSafeInteger(parsed)) return String(parsed);
+  }
+  return text;
+}
+
+/** 全量标注里仍能定位到该对象时，切帧只是暂时不展示，不能当成删除。 */
+function annotationMatchesObject(
+  annotation: ScenarioAnnotation,
+  objectId: string | number,
+  annotationId: string | number | null,
+) {
+  const business =
+    annotation.annotation &&
+    typeof annotation.annotation === "object" &&
+    !Array.isArray(annotation.annotation)
+      ? annotation.annotation
+      : undefined;
+  const trackId = business?.trackId;
+  return (
+    String(annotation.annotationId) === String(objectId) ||
+    String(annotation.annotationId) === String(annotationId) ||
+    (trackId != null && String(trackId) === String(objectId))
+  );
+}
 
 /** 公共标签面板由具体工作台提供标签、对象和属性 schema。 */
 export interface LabelPanelProps extends ScenarioLayoutMessageProps {
@@ -89,6 +124,10 @@ export function useLabelPanelState(
   /** 固定标签默认收起，允许多个固定分组各自展开。 */
   const expandedPinnedIds = ref<number[]>([]);
   const localObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
+  /** 最近一次全量同步；当前帧只是它的视图，切层不必再传对象。 */
+  let fullAnnotations: ScenarioAnnotation[] | null = null;
+  /** 未收到帧号时保持 null，列表继续展示全部普通对象。 */
+  let activeFrameId: string | null = null;
 
   /** 标签数量由面板按所属对象聚合，避免调用方重复维护展示计数。 */
   const labelItems = computed<ScenarioLabelPanelLabel[]>(() => {
@@ -123,7 +162,7 @@ export function useLabelPanelState(
    * 同步外部数据变化后的选中状态。
    * 数据异步到达时默认选中首个普通标签；已选对象被移除时清空对象和标注。
    */
-  function syncSelection() {
+  function syncSelection(notifyMissing = true) {
     if (!regularLabels.value.length) {
       labelId.value = null;
     } else if (
@@ -137,7 +176,8 @@ export function useLabelPanelState(
     ) {
       objectId.value = null;
       annotationId.value = null;
-      // 外部数据移除当前对象时同步清空画布高亮和属性面板。
+      // 帧过滤只隐藏其他帧，不能通知宿主跳转；真正从全量数据消失时仍要清空。
+      if (!notifyMissing) return;
       emit("annotation-activate", { annotationId: null });
       sendPropertySnapshot();
     }
@@ -338,9 +378,51 @@ export function useLabelPanelState(
     return value as Record<string, unknown>;
   }
 
+  /**
+   * 按已收到的帧号裁剪全量标注后再重建。
+   * 对象仍在其他帧时只清面板高亮；全量里也没有时才通知宿主取消选中。
+   */
+  function publishFrameObjects() {
+    if (!fullAnnotations) return;
+    const previousObjectId = objectId.value;
+    const previousAnnotationId = annotationId.value;
+    const visible =
+      activeFrameId == null
+        ? fullAnnotations
+        : fullAnnotations.filter(
+            (item) =>
+              readFrameId(toRecord(item.annotation)?.frameId) === activeFrameId,
+          );
+    applyScenarioSnapshot(visible, activeFrameId == null);
+    if (
+      activeFrameId != null &&
+      previousObjectId != null &&
+      objectId.value == null &&
+      !fullAnnotations.some((item) =>
+        annotationMatchesObject(item, previousObjectId, previousAnnotationId),
+      )
+    ) {
+      emit("annotation-activate", { annotationId: null });
+      sendPropertySnapshot();
+    }
+  }
+
+  /** 只接受有效帧号；无效消息不清除已经生效的当前帧。 */
+  function handleActiveFrame(payload: unknown) {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload))
+      return;
+    const frameId = readFrameId(
+      (payload as { frameId?: unknown }).frameId,
+    );
+    if (frameId == null) return;
+    activeFrameId = frameId;
+    publishFrameObjects();
+  }
+
   /** 使用宿主已经查询的画布快照重建对象，避免平台重复请求标注 query 接口。 */
   function applyScenarioSnapshot(
     annotations: NonNullable<ScenarioAnnotationsSyncPayload["annotations"]>,
+    notifyMissing = true,
   ) {
     const validLabels = new Set(regularLabels.value.map((label) => label.id));
     const pinnedLabelIds = new Set(pinnedLabels.value.map((label) => label.id));
@@ -413,7 +495,7 @@ export function useLabelPanelState(
     });
     annotationNames.value = names;
     localObjects.value = [...regularObjects, ...pinnedObjects];
-    syncSelection();
+    syncSelection(notifyMissing);
     // 宿主确认的身份变化或撤销恢复后，当前对象的标签、名称及 schema 同步回填。
     if (objectId.value !== null) sendPropertySnapshot();
   }
@@ -450,7 +532,8 @@ export function useLabelPanelState(
   function handleScenarioAnnotationsSync(payload: unknown) {
     const sync = payload as Partial<ScenarioAnnotationsSyncPayload> | undefined;
     if (sync?.action === "sync" && Array.isArray(sync.annotations)) {
-      applyScenarioSnapshot(sync.annotations);
+      fullAnnotations = sync.annotations;
+      publishFrameObjects();
       return;
     }
     if (sync?.action !== "active") return;
@@ -558,6 +641,10 @@ export function useLabelPanelState(
   const unregister = props.registerMessageHandler?.((message) => {
     if (message.source === "scenario" && message.type === "ANNOTATIONS_SYNC") {
       handleScenarioAnnotationsSync(message.payload);
+      return;
+    }
+    if (message.source === "scenario" && message.type === "ACTIVE_FRAMEID_SYNC") {
+      handleActiveFrame(message.payload);
       return;
     }
     if (message.source !== "property") return;

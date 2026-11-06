@@ -214,6 +214,7 @@ const props = withDefaults(
 const emit = defineEmits<LabelPanelEmit>();
 
 // 接入模式在挂载时固定：受控面板不创建旧状态、不注册旧消息或自动保存。
+// 旧入口在此注册 ACTIVE_FRAMEID_SYNC；未收到帧号时仍展示全量对象，供其他场景复用。
 const legacy = props.controlledView
   ? undefined
   : useLabelPanelState(props, emit);
