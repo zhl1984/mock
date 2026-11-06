@@ -71,6 +71,8 @@ export interface LabelTemplateDetail extends LabelTemplateRecord {
   descriptionWasNull?: boolean;
   labels: TemplateLabel[];
   globalLabels: TemplateLabel[];
+  /** 具身智能操作片段，协议 labelType 为 ACTION_SEGMENT，编辑规则与全局标签相同。 */
+  actionSegments: TemplateLabel[];
   mappings: TemplateMapping[];
 }
 
@@ -80,5 +82,6 @@ export interface SaveLabelTemplateInput {
   modelMatched: boolean;
   labels: TemplateLabel[];
   globalLabels: TemplateLabel[];
+  actionSegments: TemplateLabel[];
   mappings: TemplateMapping[];
 }

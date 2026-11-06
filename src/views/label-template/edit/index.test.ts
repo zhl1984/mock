@@ -43,6 +43,7 @@ const detail: LabelTemplateDetail = {
     { id: "101", name: "目标", toolId: "1", color: "#1677ff", properties: [] },
   ],
   globalLabels: [],
+  actionSegments: [],
   mappings: [],
 };
 
@@ -152,6 +153,64 @@ describe("JSON 模式页面交互", () => {
     );
     expect(host.querySelectorAll(".mme-name")).toHaveLength(1);
     expect(host.textContent).not.toContain("全局信息");
+  });
+
+  it("具身智能隐藏模型标签，并按操作片段、画面对象、整段语义展示文案", async () => {
+    const embodied = structuredClone(detail);
+    embodied.typeId = "30";
+    embodied.labels = [
+      {
+        id: "201",
+        name: "商品",
+        toolId: "1",
+        color: "#0070c0",
+        properties: [],
+      },
+    ];
+    embodied.globalLabels = [{ id: "202", name: "任务目标", properties: [] }];
+    embodied.actionSegments = [{ id: "203", name: "定位商品", properties: [] }];
+    vi.mocked(getLabelTemplateDetailApi).mockResolvedValueOnce(embodied);
+    const host = await mountPage();
+    const tabText = Array.from(
+      host.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).map((tab) => tab.textContent?.replace(/\s/g, ""));
+    expect(tabText).toEqual(["操作片段", "画面对象", "整段语义"]);
+    expect(host.textContent).toContain("动作类别");
+    expect(host.textContent).toContain("新增动作类别");
+    expect(host.textContent).toContain(
+      "定义操作片段可选的动作，每类动作独立维护属性与选项",
+    );
+    expect(host.textContent).toContain("动作信息");
+    expect(host.textContent).toContain("动作名称");
+    expect(host.textContent).toContain("动作属性");
+    expect(host.textContent).toContain(
+      "标注该动作的操作主体、结果、描述及专属信息",
+    );
+    expect(host.querySelector('[aria-label="标注工具"]')).toBeNull();
+    const objectTab = Array.from(
+      host.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes("画面对象"))!;
+    objectTab.click();
+    await nextTick();
+    expect(host.textContent).toContain("对象类别");
+    expect(host.textContent).toContain("新增对象类别");
+    expect(host.textContent).toContain("对象信息");
+    expect(host.textContent).toContain("对象类别名称");
+    expect(host.querySelector('[aria-label="关键帧绘制"]')).not.toBeNull();
+    expect(host.textContent).toContain("对象框颜色");
+    expect(host.textContent).toContain("对象属性");
+    const semanticTab = Array.from(
+      host.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes("整段语义"))!;
+    semanticTab.click();
+    await nextTick();
+    expect(host.textContent).toContain("语义标签");
+    expect(host.textContent).toContain("新增语义标签");
+    expect(host.textContent).toContain("语义信息");
+    expect(host.textContent).toContain("语义标签名称");
+    expect(host.textContent).toContain("整段属性");
+    expect(host.querySelector('[aria-label="关键帧绘制"]')).toBeNull();
+    expect(host.querySelector('[aria-label="标注工具"]')).toBeNull();
   });
 
   it("保存请求失败保留详情页，不返回列表", async () => {

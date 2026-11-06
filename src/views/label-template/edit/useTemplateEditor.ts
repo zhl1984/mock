@@ -18,9 +18,25 @@ import { i18n } from "@/locales";
 import {
   copyLabel,
   createLabel,
+  DRAFT_LABEL_GROUPS,
   validateTemplate,
+  type DraftLabelGroup,
   type EditorIssue,
 } from "./editor-model";
+import {
+  isEmbodiedIntelligenceScene,
+  type EditorTabKey,
+} from "./embodied-scene";
+
+/** 三个分组各自记住当前选择，切换页签不丢已选标签。 */
+function emptySelection(): Record<DraftLabelGroup, string> {
+  return { labels: "", globalLabels: "", actionSegments: "" };
+}
+
+/** 暂存行按分组隔离，重载模板时整表清空。 */
+function emptyPending(): Record<DraftLabelGroup, TemplateLabel[]> {
+  return { labels: [], globalLabels: [], actionSegments: [] };
+}
 
 /** 统一持有编辑草稿与成功保存的基线；所有标签操作只修改本地草稿。 */
 export function useTemplateEditor() {
@@ -32,27 +48,27 @@ export function useTemplateEditor() {
   const loadError = ref("");
   const saveError = ref("");
   const issue = ref<EditorIssue>();
-  const activeTab = ref<"labels" | "globalLabels" | "models">("labels");
+  const activeTab = ref<EditorTabKey>("labels");
   const modelLabels = shallowRef<TemplateModelLabel[]>([]);
   const modelLoading = ref(false);
   const modelLoadError = ref("");
   let modelLoaded = false;
   let modelRequestId = 0;
-  const selectedIds = ref({ labels: "", globalLabels: "" });
+  const selectedIds = ref(emptySelection());
   // 新增行与可保存草稿隔离；仅左侧确认后进入对应标签分组。
-  const pendingLabels = ref<{
-    labels: TemplateLabel[];
-    globalLabels: TemplateLabel[];
-  }>({ labels: [], globalLabels: [] });
+  const pendingLabels = ref(emptyPending());
   let requestId = 0;
 
   /** 页面 Tab 与标签分组分开，模型页不作为草稿数组的索引。 */
-  const labelGroup = computed(() =>
-    activeTab.value === "globalLabels" ? "globalLabels" : "labels",
+  const labelGroup = computed(
+    (): DraftLabelGroup =>
+      activeTab.value === "globalLabels" || activeTab.value === "actionSegments"
+        ? activeTab.value
+        : "labels",
   );
-  /** 两个分组各自记住选择，切换时直接读取同一草稿，不重建表单数据。 */
+  /** 三个分组各自记住选择，切换时直接读取同一草稿，不重建表单数据。 */
   const visibleLabels = computed(() => draft.value?.[labelGroup.value] ?? []);
-  /** 两组各自保留暂存输入，切换 Tab 不把未确认标签带入详情或模型页。 */
+  /** 三组各自保留暂存输入，切换 Tab 不把未确认标签带入详情或模型页。 */
   const visiblePendingLabels = computed(
     () => pendingLabels.value[labelGroup.value],
   );
@@ -112,7 +128,7 @@ export function useTemplateEditor() {
   function repairSelection() {
     const detail = draft.value;
     if (!detail) return;
-    for (const group of ["labels", "globalLabels"] as const) {
+    for (const group of DRAFT_LABEL_GROUPS) {
       if (
         !detail[group].some((label) => label.id === selectedIds.value[group])
       ) {
@@ -124,7 +140,14 @@ export function useTemplateEditor() {
   /** 应用已通过结构校验的 JSON 可编辑字段；只读元数据和成功保存基线保持独立。 */
   function applyJsonDraft(input: SaveLabelTemplateInput) {
     if (!draft.value || saving.value || loading.value) return;
-    const { name, modelMatched, labels, globalLabels, mappings } = input;
+    const {
+      name,
+      modelMatched,
+      labels,
+      globalLabels,
+      actionSegments,
+      mappings,
+    } = input;
     draft.value = {
       ...draft.value,
       ...utils.cloneDeep({
@@ -132,6 +155,7 @@ export function useTemplateEditor() {
         modelMatched,
         labels,
         globalLabels,
+        actionSegments,
         mappings,
       }),
     };
@@ -156,8 +180,8 @@ export function useTemplateEditor() {
     draft.value = undefined;
     baseline.value = undefined;
     tools.value = [];
-    selectedIds.value = { labels: "", globalLabels: "" };
-    pendingLabels.value = { labels: [], globalLabels: [] };
+    selectedIds.value = emptySelection();
+    pendingLabels.value = emptyPending();
     activeTab.value = "labels";
     try {
       const detail = await getLabelTemplateDetailApi(id);
@@ -165,6 +189,9 @@ export function useTemplateEditor() {
       if (current !== requestId) return;
       tools.value = candidates;
       acceptDetail(detail);
+      // 具身场景默认进入第一项操作片段，其他场景仍从自定义标签开始。
+      if (isEmbodiedIntelligenceScene(detail.typeId))
+        activeTab.value = "actionSegments";
     } catch (error) {
       if (current === requestId) {
         loadError.value =
@@ -182,7 +209,7 @@ export function useTemplateEditor() {
   function addLabel() {
     if (!draft.value || saving.value || activeTab.value === "models") return;
     pendingLabels.value[labelGroup.value].push(
-      createLabel(labelGroup.value === "globalLabels"),
+      createLabel(labelGroup.value !== "labels"),
     );
   }
 
@@ -210,7 +237,7 @@ export function useTemplateEditor() {
     );
   }
 
-  /** 两类标签均可复制；名称跨分组避重，底层重建属性及枚举标识。 */
+  /** 三类标签均可复制；名称跨分组避重，底层重建属性及枚举标识。 */
   function duplicateLabel(id: string) {
     if (!draft.value || saving.value || activeTab.value === "models") return;
     const labels = draft.value[labelGroup.value];
@@ -219,8 +246,8 @@ export function useTemplateEditor() {
     const copied = copyLabel(source);
     const baseName = `${source.name}${i18n.global.t("labelTemplate.copySuffix")}`;
     const names = new Set(
-      [...draft.value.labels, ...draft.value.globalLabels].map((label) =>
-        label.name.trim(),
+      DRAFT_LABEL_GROUPS.flatMap((group) =>
+        draft.value![group].map((label) => label.name.trim()),
       ),
     );
     copied.name = baseName;
@@ -255,8 +282,8 @@ export function useTemplateEditor() {
     issue.value = validateTemplate(draft.value, tools.value);
     if (issue.value) {
       message.error(i18n.global.t(issue.value.messageKey));
-      if (issue.value.labelId) {
-        const group = issue.value.global ? "globalLabels" : "labels";
+      if (issue.value.labelId && issue.value.group) {
+        const group = issue.value.group;
         selectedIds.value[group] = issue.value.labelId;
         activeTab.value = group;
       }
@@ -264,14 +291,21 @@ export function useTemplateEditor() {
     }
     saving.value = true;
     const current = requestId;
-    const { id, name, labels, globalLabels, modelMatched, mappings } =
-      draft.value;
-    // 开启提交两组关系；关闭保存清空关系，未保存前仍可在草稿中恢复。
+    const {
+      id,
+      name,
+      labels,
+      globalLabels,
+      actionSegments,
+      modelMatched,
+      mappings,
+    } = draft.value;
+    // 开启时提交仍存在的映射；关闭保存清空关系，未保存前仍可在草稿中恢复。
     const selectedMappings = modelMatched
       ? mappings.filter(
           (mapping) =>
             mapping.modelLabelId &&
-            [...labels, ...globalLabels].some(
+            [...labels, ...globalLabels, ...actionSegments].some(
               (label) => label.id === mapping.labelId,
             ),
         )
@@ -283,6 +317,7 @@ export function useTemplateEditor() {
           name,
           labels,
           globalLabels,
+          actionSegments,
           modelMatched,
           mappings: selectedMappings,
         }),
