@@ -4,6 +4,7 @@ import {
   buildDatasetDisplayRows,
   filterDatasetRows,
   paginateDatasetRows,
+  formatDatasetType,
 } from "@/views/dataset-management/utils";
 
 const datasets: Dataset[] = [
@@ -34,6 +35,17 @@ const datasets: Dataset[] = [
 ];
 
 describe("dataset display utilities", () => {
+  it.each([
+    ["IMAGE", "2D图像"],
+    ["DICOM", "医学影像"],
+    ["LIDAR", "自动驾驶"],
+    ["nuScenes", "自动驾驶"],
+    ["KITTI", "自动驾驶"],
+    ["AUDIO_VIDEO", "视频"],
+    ["future-type", "future-type"],
+  ])("displays %s as %s without rewriting source", (value, label) => {
+    expect(formatDatasetType(value)).toBe(label);
+  });
   const rows = buildDatasetDisplayRows(datasets);
   it("copies backend summaries without synthetic fields", () => {
     expect(rows[0]).toMatchObject(datasets[0]);
@@ -47,6 +59,8 @@ describe("dataset display utilities", () => {
     ["城市", 1],
     ["道路", 1],
     [" dicom ", 2],
+    ["医学影像", 2],
+    ["自动驾驶", 1],
   ])("filters nullable rows with %s", (keyword, id) => {
     expect(filterDatasetRows(rows, keyword).map((row) => row.id)).toEqual([id]);
   });

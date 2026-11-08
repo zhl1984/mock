@@ -1,3 +1,8 @@
+import {
+  useMockFileStorage,
+  writeTestMockRecord,
+} from "@/test/mock-file-storage";
+useMockFileStorage();
 import axios, { AxiosError, type AxiosAdapter } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -33,6 +38,37 @@ afterEach(() => {
 });
 
 describe("dataset sample request failures", () => {
+  it("keeps production samples unchanged when the DTO has no detail metadata", async () => {
+    respondWith(200, {
+      code: "0",
+      data: {
+        list: [
+          {
+            itemId: 132,
+            name: "original.png",
+            imagePath: "https://images.example.test/render/132",
+          },
+        ],
+        total: 1,
+        pageNo: 1,
+        pageSize: 10,
+      },
+    });
+
+    await expect(getDatasetSamplesApi({ datasetId: 101 })).resolves.toEqual({
+      list: [
+        {
+          id: 132,
+          name: "original.png",
+          imagePath: "https://images.example.test/render/132",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
   it("keeps HTTP 404 local and allows a successful retry", async () => {
     const assign = vi.fn();
     vi.stubGlobal("window", {
@@ -65,5 +101,25 @@ describe("dataset sample request failures", () => {
     await expect(getDatasetSamplesApi({ datasetId: 101 })).rejects.toThrow(
       "暂时无法获取数据集样本，请稍后重试。",
     );
+  });
+});
+
+describe("引用副本样本分页", () => {
+  it("读取冻结的原URL且不请求不存在的服务端副本", async () => {
+    const samples = [
+      { id: 1, name: "a.png", imagePath: "https://images.test/a?original=1" },
+      { id: 2, name: "b.png", imagePath: "https://images.test/b?original=1" },
+    ];
+    await writeTestMockRecord("dataset-catalog-v1", {
+      schema: 1,
+      identities: {},
+      copies: [{ dataset: { id: 20261106123456 }, samples }],
+    });
+    http.defaults.adapter = async () => {
+      throw new Error("副本不得请求生产样本接口");
+    };
+    await expect(
+      getDatasetSamplesApi({ datasetId: 20261106123456, page: 2, pageSize: 1 }),
+    ).resolves.toEqual({ list: [samples[1]], total: 2, page: 2, pageSize: 1 });
   });
 });

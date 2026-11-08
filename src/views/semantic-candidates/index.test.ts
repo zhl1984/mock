@@ -1,12 +1,14 @@
 import {
   useMockFileStorage,
+  readTestMockRecord,
   writeTestMockRecord,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
 import { createApp, h, nextTick } from "vue";
 import { createPinia } from "pinia";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
-import Antd from "ant-design-vue";
+import Antd, { Modal, message } from "ant-design-vue";
+import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import {
@@ -143,6 +145,51 @@ describe("候选库二级页面", () => {
     await nextTick();
     action("选择当前页").click();
     await nextTick();
+    expect(action("清空候选库").disabled).toBe(false);
+    const confirm = vi.spyOn(Modal, "confirm");
+    const success = vi.spyOn(message, "success");
+    const error = vi.spyOn(message, "error");
+    const keyword =
+      container.querySelector<HTMLInputElement>(".scp-actions input")!;
+    keyword.value = "img-001";
+    keyword.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(container.querySelectorAll(".sig-card")).toHaveLength(1);
+    action("清空候选库").click();
+    await nextTick();
+    expect(useSemanticSearchStore(pinia).candidates).toHaveLength(24);
+    expect(heading.textContent).toContain("已选 20 张");
+    Modal.destroyAll();
+    const workingFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("save failed")));
+    action("清空候选库").click();
+    const failedConfirmation = confirm.mock.calls.at(-1)![0];
+    await expect(failedConfirmation.onOk!()).rejects.toThrow();
+    expect(error).toHaveBeenCalled();
+    expect(useSemanticSearchStore(pinia).candidates).toHaveLength(24);
+    expect(heading.textContent).toContain("已选 20 张");
+    Modal.destroyAll();
+    // 恢复文件传输后验证确认清空确实落盘，保留原图及数据集。
+    vi.stubGlobal("fetch", workingFetch);
+    action("清空候选库").click();
+    await confirm.mock.calls.at(-1)![0].onOk!();
+    await nextTick();
+    expect(useSemanticSearchStore(pinia).candidates).toHaveLength(0);
+    expect(heading.textContent).toContain("已选 0 张");
+    expect(action("清空候选库").disabled).toBe(true);
+    expect(success).toHaveBeenCalledWith("候选库已清空");
+    const saved = await readTestMockRecord("semantic-search-design-v1");
+    expect(saved).toMatchObject({ candidates: [], datasets: state.datasets });
+    // 恢复样本以继续验证既有生成入口。
+    await writeTestMockRecord("semantic-search-design-v1", state);
+    await useSemanticSearchStore(pinia).refresh();
+    keyword.value = "";
+    keyword.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    action("选择当前页").click();
+    await nextTick();
+    Modal.destroyAll();
+
     action("生成数据集").click();
     await vi.waitFor(() =>
       expect(router.currentRoute.value.path).toBe(

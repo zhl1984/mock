@@ -23,6 +23,14 @@ const props = defineProps<{
   sampleId?: string;
   ids: string[];
   snapshot?: SearchSnapshot;
+  /** 数据集预览直接提供当前页图片，未传时继续使用原检索Store。 */
+  images?: {
+    id: string;
+    name: string;
+    url: string;
+    width?: number;
+    height?: number;
+  }[];
 }>();
 const emit = defineEmits<{
   close: [];
@@ -37,11 +45,41 @@ const scale = ref(1);
 const rotation = ref(0);
 const originalSize = ref(false);
 const failed = ref(false);
+const availableImages = computed(() => props.images ?? store.images ?? []);
 const image = computed(() =>
-  store.images.find((item) => item.id === props.sampleId),
+  availableImages.value.find((item) => item.id === props.sampleId),
 );
+const naturalSize = ref<{ width: number; height: number }>();
+const width = computed(() =>
+  image.value?.width && image.value.width > 0
+    ? image.value.width
+    : naturalSize.value?.width,
+);
+const height = computed(() =>
+  image.value?.height && image.value.height > 0
+    ? image.value.height
+    : naturalSize.value?.height,
+);
+/** 只从当前实际加载的图片补齐显示尺寸，不将宽高写入业务记录。 */
+function handleImageLoad(event: Event): void {
+  const target = event.currentTarget;
+  if (
+    target instanceof HTMLImageElement &&
+    target.naturalWidth > 0 &&
+    target.naturalHeight > 0
+  ) {
+    naturalSize.value = {
+      width: target.naturalWidth,
+      height: target.naturalHeight,
+    };
+  }
+}
 const imageUrl = computed(() =>
-  image.value ? resolveSearchImageUrl(image.value.url) : "",
+  image.value
+    ? props.images
+      ? image.value.url
+      : resolveSearchImageUrl(image.value.url)
+    : "",
 );
 const imageStyle = computed(() => ({
   transform: `scale(${scale.value}) rotate(${rotation.value}deg)`,
@@ -85,9 +123,15 @@ const hit = computed(() =>
 );
 const thumbs = computed(() =>
   props.ids.flatMap((id) => {
-    const item = store.images.find((entry) => entry.id === id);
+    const item = availableImages.value.find((entry) => entry.id === id);
     return item
-      ? [{ id, name: item.name, url: resolveSearchImageUrl(item.url) }]
+      ? [
+          {
+            id,
+            name: item.name,
+            url: props.images ? item.url : resolveSearchImageUrl(item.url),
+          },
+        ]
       : [];
   }),
 );
@@ -180,6 +224,7 @@ watch(
     rotation.value = 0;
     originalSize.value = false;
     failed.value = false;
+    naturalSize.value = undefined;
     await nextTick();
     // 多图时保持当前缩略图可见；不滚动底层业务列表。
     thumbnails.value
@@ -211,6 +256,7 @@ onBeforeUnmount(restorePage);
             :style="imageStyle"
             draggable="false"
             @error="failed = true"
+            @load="handleImageLoad"
           />
           <span v-else class="sid-failure">{{ tr("imageLoadFailed") }}</span>
           <a-tooltip :title="tr('closePreview')"
@@ -330,59 +376,62 @@ onBeforeUnmount(restorePage);
           >
         </header>
         <div class="sid-content pd-20">
-          <dl class="sid-file-information flex-column gap-16 m-0">
-            <div class="flex-column gap-8">
-              <dt class="font-base font-bold">{{ tr("imageName") }}</dt>
-              <dd class="sid-break m-0">{{ image.name }}</dd>
+          <slot name="information" :width="width" :height="height">
+            <dl class="sid-file-information flex-column gap-16 m-0">
+              <div class="flex-column gap-8">
+                <dt class="font-base font-bold">{{ tr("imageName") }}</dt>
+                <dd class="sid-break m-0">{{ image.name }}</dd>
+              </div>
+              <div class="flex-column gap-8">
+                <dt class="font-base font-bold">{{ tr("sampleId") }}</dt>
+                <dd class="sid-break m-0">{{ image.id }}</dd>
+              </div>
+              <div class="flex-column gap-8">
+                <dt class="font-base font-bold">{{ tr("resolution") }}</dt>
+                <dd class="m-0">{{ width ?? "--" }} × {{ height ?? "--" }}</dd>
+              </div>
+              <div v-if="hit" class="flex-column gap-8">
+                <dt class="font-base font-bold">{{ tr("score") }}</dt>
+                <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
+              </div>
+              <div class="flex-column gap-8">
+                <dt class="font-base font-bold">{{ tr("sourceDataset") }}</dt>
+                <dd class="flex-column gap-8 m-0">
+                  <span
+                    v-for="source in sources"
+                    :key="source.id"
+                    class="sid-break"
+                    >{{ source.name }}</span
+                  >
+                  <span v-if="!sources.length">{{ tr("sourceDeleted") }}</span>
+                </dd>
+              </div>
+            </dl>
+            <a-divider class="m-y-24" />
+            <h3 class="font-base font-bold m-0 m-b-8">
+              {{ tr("sourceQueries") }}
+            </h3>
+            <a-empty
+              v-if="!candidate?.contexts.length && !snapshot"
+              class="m-0"
+              :description="tr('noHistory')"
+            />
+            <div
+              v-for="context in candidate?.contexts ?? []"
+              :key="context.searchId"
+              class="sid-context pd-b-16"
+            >
+              <span>{{ context.query }}</span>
+              <div class="sid-muted font-sm m-t-8">
+                {{ tr("threshold") }} {{ context.threshold }} ·
+                {{ tr("score") }}
+                {{ context.score.toFixed(3) }}
+              </div>
             </div>
-            <div class="flex-column gap-8">
-              <dt class="font-base font-bold">{{ tr("sampleId") }}</dt>
-              <dd class="sid-break m-0">{{ image.id }}</dd>
+            <div v-if="!candidate && snapshot" class="sid-context pd-b-16">
+              {{ snapshot.query.text }}
             </div>
-            <div class="flex-column gap-8">
-              <dt class="font-base font-bold">{{ tr("resolution") }}</dt>
-              <dd class="m-0">{{ image.width }} × {{ image.height }}</dd>
-            </div>
-            <div v-if="hit" class="flex-column gap-8">
-              <dt class="font-base font-bold">{{ tr("score") }}</dt>
-              <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
-            </div>
-            <div class="flex-column gap-8">
-              <dt class="font-base font-bold">{{ tr("sourceDataset") }}</dt>
-              <dd class="flex-column gap-8 m-0">
-                <span
-                  v-for="source in sources"
-                  :key="source.id"
-                  class="sid-break"
-                  >{{ source.name }}</span
-                >
-                <span v-if="!sources.length">{{ tr("sourceDeleted") }}</span>
-              </dd>
-            </div>
-          </dl>
-          <a-divider class="m-y-24" />
-          <h3 class="font-base font-bold m-0 m-b-8">
-            {{ tr("sourceQueries") }}
-          </h3>
-          <a-empty
-            v-if="!candidate?.contexts.length && !snapshot"
-            class="m-0"
-            :description="tr('noHistory')"
-          />
-          <div
-            v-for="context in candidate?.contexts ?? []"
-            :key="context.searchId"
-            class="sid-context pd-b-16"
-          >
-            <span>{{ context.query }}</span>
-            <div class="sid-muted font-sm m-t-8">
-              {{ tr("threshold") }} {{ context.threshold }} · {{ tr("score") }}
-              {{ context.score.toFixed(3) }}
-            </div>
-          </div>
-          <div v-if="!candidate && snapshot" class="sid-context pd-b-16">
-            {{ snapshot.query.text }}
-          </div>
+          </slot>
         </div>
         <footer v-if="snapshot" class="sid-footer pd-20">
           <a-button

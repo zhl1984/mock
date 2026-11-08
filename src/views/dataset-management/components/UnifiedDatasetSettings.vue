@@ -3,13 +3,18 @@ import { computed, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { ThunderboltOutlined } from "@ant-design/icons-vue";
+import { updateReferenceSettings } from "@/api/dataset-catalog";
 import { getSearchScenes } from "@/api/semantic-search";
 import {
   updateUnifiedImportSettings,
   type ImportDesignRecord,
 } from "@/api/dataset-import-design";
 import { useDatasetStore } from "@/stores/dataset";
-const props = defineProps<{ record: ImportDesignRecord; embedded?: boolean }>();
+const props = defineProps<{
+  record: ImportDesignRecord;
+  embedded?: boolean;
+  reference?: boolean;
+}>();
 const { t } = useI18n();
 const datasets = useDatasetStore();
 const busy = ref(false);
@@ -35,8 +40,13 @@ async function handleChange(patch: {
 }): Promise<void> {
   busy.value = true;
   try {
-    await updateUnifiedImportSettings(props.record.dataset.id, patch);
-    await datasets.refreshImportDesignRecords();
+    if (props.reference) {
+      await updateReferenceSettings(props.record.dataset.id, patch);
+      await datasets.refreshCatalog();
+    } else {
+      await updateUnifiedImportSettings(props.record.dataset.id, patch);
+      await datasets.refreshImportDesignRecords();
+    }
   } catch {
     message.error(t("semanticSearch.failed"));
   } finally {
@@ -86,7 +96,10 @@ function handleBuild(): void {
             ><span class="font-base">-- / --</span></a-tooltip
           >
           <a-tooltip :title="t('datasetImport.previewBuild')"
-            ><a-button :aria-label="t('datasetImport.generateVectors')" disabled
+            ><a-button
+              class="dd-vector-button flex-center"
+              :aria-label="t('datasetImport.generateVectors')"
+              disabled
               ><template #icon><ThunderboltOutlined /></template></a-button
           ></a-tooltip>
         </div>

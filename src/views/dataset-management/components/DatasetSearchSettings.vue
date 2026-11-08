@@ -8,16 +8,24 @@ import {
   updateDataset,
   liveSearchEnabled,
 } from "@/api/semantic-search";
+import type { SearchDataset } from "@/api/semantic-search";
+import { updateReferenceSettings } from "@/api/dataset-catalog";
+import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useSearchText } from "@/views/semantic-search/useText";
-const props = defineProps<{ datasetId: number; embedded?: boolean }>();
+const props = defineProps<{
+  datasetId: number;
+  embedded?: boolean;
+  snapshot?: SearchDataset;
+}>();
 const store = useSemanticSearchStore();
+const datasets = useDatasetStore();
 const { tr } = useSearchText();
 const { t } = useI18n();
 const busy = ref(false);
 const errorPanels = ref<string[]>([]);
-const item = computed(() =>
-  store.datasets.find((d) => d.id === props.datasetId),
+const item = computed(
+  () => props.snapshot ?? store.datasets.find((d) => d.id === props.datasetId),
 );
 const job = computed(() =>
   [...(store.state?.jobs ?? [])]
@@ -30,6 +38,8 @@ const jobProgress = computed(() =>
     : 0,
 );
 const buildDisabled = computed(() => {
+  // 引用副本复用已保存向量，不给服务端不存在的副本主键创建任务。
+  if (props.snapshot) return true;
   const dataset = item.value;
   // 详情仅补齐缺失向量；数量全覆盖、空集、运行或保存中不再创建重复任务。
   if (props.embedded)
@@ -61,8 +71,13 @@ const scenes = computed(() =>
 async function change(patch: { autoVector?: boolean; sceneIds?: number[] }) {
   busy.value = true;
   try {
-    await updateDataset(props.datasetId, patch);
-    await store.refresh();
+    if (props.snapshot) {
+      await updateReferenceSettings(props.datasetId, patch);
+      await datasets.refreshCatalog();
+    } else {
+      await updateDataset(props.datasetId, patch);
+      await store.refresh();
+    }
   } catch {
     message.error(tr("failed"));
   } finally {
@@ -146,6 +161,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
           >
           <a-tooltip :title="t('datasetImport.generateVectors')"
             ><a-button
+              class="dd-vector-button flex-center"
               :aria-label="t('datasetImport.generateVectors')"
               :disabled="buildDisabled"
               :loading="busy"
@@ -155,7 +171,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
         </div>
       </div>
       <a-progress
-        v-if="item.vectorState === 'running'"
+        v-if="!snapshot && item.vectorState === 'running'"
         :percent="liveSearchEnabled ? jobProgress : 45"
         status="active"
         class="m-t-16"
@@ -227,7 +243,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
         }}</a-button>
       </div>
       <a-progress
-        v-if="item.vectorState === 'running'"
+        v-if="!snapshot && item.vectorState === 'running'"
         :percent="liveSearchEnabled ? jobProgress : 45"
         status="active"
         class="m-t-16"

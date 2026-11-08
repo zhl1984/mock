@@ -13,7 +13,12 @@ export default {
   dataFormat: "数据格式",
   typePlaceholder: "请选择数据类型",
   formatPlaceholder: "请选择数据格式",
-  types: { medical: "医疗", autonomous: "自驾", image: "图像", video: "视频" },
+  types: {
+    medical: "医学影像",
+    autonomous: "自动驾驶",
+    image: "2D图像",
+    video: "视频",
+  },
   formats: {
     dicom: "DICOM",
     nuscenes: "nuScenes",

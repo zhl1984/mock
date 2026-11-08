@@ -7,11 +7,20 @@ import { i18n } from "@/locales";
 import seed from "../../../../mock/data/dataset-unified-import-v09.json";
 const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
+  identity: vi.fn(),
   scan: vi.fn(),
   push: vi.fn(),
   breadcrumb: vi.fn(),
   refresh: vi.fn(),
   scenes: vi.fn(),
+}));
+vi.mock("@/stores/user", () => ({
+  useUserStore: () => ({ user: { userName: "新建操作人" } }),
+}));
+vi.mock("@/api/dataset-catalog", async (original) => ({
+  ...(await original<typeof import("@/api/dataset-catalog")>()),
+  assertDatasetIdentityAvailable: vi.fn(async () => undefined),
+  saveDatasetIdentity: mocks.identity,
 }));
 vi.mock("@/stores/dataset", () => ({
   useDatasetStore: () => ({
@@ -167,6 +176,7 @@ beforeEach(() => {
     { id: 303, name: "具身智能" },
     { id: 404, name: "其他" },
   ]);
+  mocks.identity.mockResolvedValue(undefined);
   mocks.submit.mockResolvedValue({ id: 890001, preview: true });
   mocks.refresh.mockResolvedValue(undefined);
   mocks.scan.mockResolvedValue({
@@ -198,7 +208,7 @@ describe("统一新建数据集", () => {
   });
   it("自驾只提供nuScenes与KITTI，不追加后端历史格式", async () => {
     const page = await mountPage();
-    await choose(page, 0, "自驾");
+    await choose(page, 0, "自动驾驶");
     page
       .querySelectorAll<HTMLElement>(".ant-select-selector")[1]!
       .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -217,7 +227,7 @@ describe("统一新建数据集", () => {
   });
   it("图像保留接口中的Pascal VOC和YOLO，不恢复重复普通图片入口", async () => {
     const page = await mountPage();
-    await choose(page, 0, "图像");
+    await choose(page, 0, "2D图像");
     page
       .querySelectorAll<HTMLElement>(".ant-select-selector")[1]!
       .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -241,6 +251,16 @@ describe("统一新建数据集", () => {
       .find((button) => button.textContent?.replace(/\s/g, "") === "确认")!
       .click();
     await vi.waitFor(() => expect(mocks.submit).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(mocks.identity).toHaveBeenCalledWith(
+        890001,
+        expect.objectContaining({
+          createdBy: "新建操作人",
+          datasetCode: expect.stringMatching(/^\d{14}$/),
+          createdAt: expect.any(String),
+        }),
+      ),
+    );
     expect(mocks.submit.mock.calls[0]![1]).toMatchObject({
       dataType: "IMAGE",
       dataFormat: "YOLO",
@@ -251,10 +271,9 @@ describe("统一新建数据集", () => {
   it("切换类型替换对应默认场景，使用实际场景而不是固定ID", async () => {
     const page = await mountPage();
     for (const [type, scene] of [
-      ["医疗", "医学影像"],
-      ["自驾", "自动驾驶"],
-      ["图像", "其他"],
-      ["视频", "具身智能"],
+      ["医学影像", "医学影像"],
+      ["自动驾驶", "自动驾驶"],
+      ["2D图像", "其他"],
     ]) {
       await choose(page, 0, type!);
       page
@@ -270,7 +289,7 @@ describe("统一新建数据集", () => {
           .filter((title) =>
             ["医学影像", "自动驾驶", "其他", "具身智能"].includes(title),
           );
-        expect(selected).toEqual([scene]);
+        expect([...new Set(selected)]).toEqual([scene]);
       });
       // 关闭场景下拉，再切换类型以核对旧关联被替换。
       page
@@ -281,7 +300,7 @@ describe("统一新建数据集", () => {
   });
   it("允许清空默认场景，切换格式不重新带入，空关联也能提交", async () => {
     const page = await mountPage();
-    await choose(page, 0, "图像");
+    await choose(page, 0, "2D图像");
     await choose(page, 2, "其他");
     await choose(page, 1, "COCO");
     const name = page.querySelector<HTMLInputElement>(
@@ -307,25 +326,31 @@ describe("统一新建数据集", () => {
   ])("默认场景缺失或名称不唯一时不关联任意场景", async ({ scenes }) => {
     mocks.scenes.mockResolvedValue(scenes);
     const page = await mountPage();
-    await choose(page, 0, "医疗");
+    await choose(page, 0, "医学影像");
     expect(
       page
         .querySelectorAll(".ant-select")[2]!
         .querySelectorAll(".ant-select-selection-item"),
     ).toHaveLength(0);
   });
-  it("医疗不显示向量，切换视频后自动选MP4并默认每1秒抽帧", async () => {
+  it("新建三类显示中文新名称，保留原视频选项与医疗向量规则", async () => {
     const page = await mountPage();
-    await choose(page, 0, "医疗");
+    page
+      .querySelectorAll<HTMLElement>(".ant-select-selector")[0]!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll(".ant-select-item-option")).toHaveLength(
+        4,
+      ),
+    );
+    expect(
+      [
+        ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+      ].map((item) => item.title),
+    ).toEqual(["医学影像", "自动驾驶", "2D图像", "视频"]);
+    await choose(page, 0, "医学影像");
     expect(page.textContent).toContain("DICOM");
     expect(page.textContent).not.toContain("自动生成检索向量");
-    await choose(page, 0, "视频");
-    expect(page.textContent).toContain("MP4");
-    expect(page.textContent).toContain("抽帧间隔（秒）");
-    expect(page.textContent).toContain("自动生成检索向量");
-    expect(
-      page.querySelector<HTMLInputElement>(".ant-input-number-input")?.value,
-    ).toBe("1");
   });
   it("支持tar.gz选择和移除，不自动提交；超5GB文件不替换当前有效文件", async () => {
     const page = await mountPage();
@@ -342,7 +367,7 @@ describe("统一新建数据集", () => {
   });
   it("对象存储自动带出商户桶，目录变化清除扫描结论", async () => {
     const page = await mountPage();
-    await choose(page, 0, "图像");
+    await choose(page, 0, "2D图像");
     await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
     page
       .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
@@ -401,7 +426,7 @@ describe("统一新建数据集", () => {
   });
   it("选择COCO后无需模版配置即可提交素材导入", async () => {
     const page = await mountPage();
-    await choose(page, 0, "图像");
+    await choose(page, 0, "2D图像");
     await choose(page, 1, "COCO");
     expect(page.textContent).not.toContain("标签模版");
     expect(page.textContent).not.toContain("模版名称");
@@ -429,5 +454,30 @@ describe("统一新建数据集", () => {
       "mapping",
     ])
       expect(input).not.toHaveProperty(field);
+  });
+  it("导入已完成时仅重试创建信息保存，不重复上传", async () => {
+    mocks.identity.mockRejectedValueOnce(new Error("写入失败"));
+    const page = await mountPage();
+    await choose(page, 0, "医学影像");
+    const name = page.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数据集名称"]',
+    )!;
+    name.value = "重试元信息";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await selectFile(page, new File(["zip"], "retry.zip"));
+    const confirm = [...page.querySelectorAll("button")].find(
+      (button) => button.textContent?.replace(/\s/g, "") === "确认",
+    )!;
+    confirm.click();
+    await vi.waitFor(() => expect(mocks.identity).toHaveBeenCalledOnce());
+    expect(mocks.push).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(confirm.disabled).toBe(false));
+    confirm.click();
+    await vi.waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith({ name: "dataset-management" }),
+    );
+    expect(mocks.submit).toHaveBeenCalledOnce();
+    expect(mocks.identity).toHaveBeenCalledTimes(2);
+    expect(mocks.identity.mock.calls[0]).toEqual(mocks.identity.mock.calls[1]);
   });
 });

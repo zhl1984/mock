@@ -8,12 +8,15 @@ import { useRoute, useRouter } from "vue-router";
 import { getDatasetSamplesApi, type DatasetSample } from "@/api/dataset";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 import { useDatasetStore } from "@/stores/dataset";
+import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { formatDateTime } from "@/utils/format";
+import { formatDatasetType } from "@/views/dataset-management/utils";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
-import ImagePreview from "@/components/ImagePreview/index.vue";
+import SearchImageDetail from "@/views/semantic-search/components/SearchImageDetail.vue";
+import DatasetImageInformation from "./components/DatasetImageInformation.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
 import { resolveSampleImageUrl } from "./utils";
 
@@ -21,6 +24,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const datasetStore = useDatasetStore();
+const searchStore = useSemanticSearchStore();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -46,8 +50,18 @@ const importDesign = computed(() =>
   ),
 );
 /** 只在原数据确有设置入口时显示检索信息组，不给普通数据集新增无效控件。 */
+const referenceCopy = computed(() =>
+  datasetStore.referenceCopies?.find(
+    (copy) => copy.dataset.id === datasetId.value,
+  ),
+);
 const hasSearchSettings = computed(() =>
-  Boolean(importDesign.value || (datasetId.value && datasetId.value >= 910001)),
+  Boolean(
+    referenceCopy.value?.search ||
+      referenceCopy.value?.importDesign ||
+      (!detail.value?.sourceDatasetId &&
+        (importDesign.value || (datasetId.value && datasetId.value >= 910001))),
+  ),
 );
 const samples = ref<DatasetSample[]>([]);
 const samplePage = ref(0);
@@ -55,12 +69,37 @@ const samplePageSize = ref(TABLE_PAGE_SIZE);
 const sampleTotal = ref(0);
 const samplesLoading = ref(false);
 const loadFailed = ref(false);
-const previewOpen = ref(false);
-const previewImageUrl = ref("");
-const previewDialogWidth = ref(0);
+const previewSampleId = ref<string>();
+const unavailableSampleIds = ref<number[]>([]);
+/** 查看器仅接收当前页真实图片，不把生产样本写入检索Store。 */
+const previewImages = computed(() =>
+  samples.value.flatMap((sample, index) => {
+    const url = resolveSampleImageUrl(sample.imagePath);
+    return url && !unavailableSampleIds.value.includes(sample.id)
+      ? [
+          {
+            id: String(sample.id),
+            name:
+              sample.name?.trim() ||
+              t("datasetManagement.detail.sampleNo", {
+                no: getSampleNo(index),
+              }),
+            url,
+            width: sample.width ?? undefined,
+            height: sample.height ?? undefined,
+          },
+        ]
+      : [];
+  }),
+);
+const previewSample = computed(() =>
+  samples.value.find((sample) => String(sample.id) === previewSampleId.value),
+);
+const previewIds = computed(() => previewImages.value.map((image) => image.id));
 
 /** 递增的请求标识，用于丢弃快速翻页时后到的过期响应。 */
 let sampleRequestId = 0;
+let metadataRefreshPending = false;
 
 /** 状态标签文案，兼容空值状态。 */
 const statusText = computed(() => {
@@ -114,7 +153,7 @@ const basicItems = computed(() => {
     {
       key: "dataType",
       label: t("datasetManagement.detail.dataType"),
-      value: dataset?.dataType || "--",
+      value: formatDatasetType(dataset?.dataType),
     },
     {
       key: "description",
@@ -166,11 +205,16 @@ async function loadBasicInfo(): Promise<void> {
   }
 }
 
-/** 请求指定页并替换图库，过期响应不得覆盖当前数据集。 */
-async function loadSamples(page: number): Promise<void> {
+/** 请求指定页并替换图库；metadataOnly保留预览，过期响应不得覆盖当前数据集。 */
+async function loadSamples(page: number, metadataOnly = false): Promise<void> {
   const id = datasetId.value;
-  if (id === null || samplesLoading.value) return;
+  if (id === null || (samplesLoading.value && !metadataOnly)) return;
 
+  // 向量状态轮询只刷新当前页元信息，保留正在查看的图片；翻页仍关闭。
+  if (!metadataOnly) {
+    handlePreviewClose();
+    unavailableSampleIds.value = [];
+  }
   const requestId = ++sampleRequestId;
   samplesLoading.value = true;
   try {
@@ -188,22 +232,48 @@ async function loadSamples(page: number): Promise<void> {
     sampleTotal.value = result.total;
   } catch {
     if (requestId !== sampleRequestId) return;
-    // 翻页失败不保留上一页图片，保留总数以允许重试。
-    samples.value = [];
+    // 元数据重读失败保留当前图片，向量状态退为未知；翻页失败仍清空旧页。
+    samples.value = metadataOnly
+      ? samples.value.map((sample) => ({ ...sample, vectorState: null }))
+      : [];
   } finally {
     if (requestId === sampleRequestId) {
       samplesLoading.value = false;
+      // 等翻页完成后重读新页，不能让旧页元信息请求覆盖正在进行的导航。
+      if (metadataRefreshPending) {
+        metadataRefreshPending = false;
+        void loadSamples(samplePage.value, true);
+      }
     }
   }
 }
 
+/** 真实向量任务推进后重读当前页状态，避免弹窗停留在旧的未生成状态。 */
+watch(
+  () => {
+    const dataset = searchStore.datasets.find(
+      (item) => item.id === datasetId.value,
+    );
+    return dataset
+      ? JSON.stringify([dataset.vectorState, dataset.vectorIds, dataset.errors])
+      : "";
+  },
+  () => {
+    if (!samples.value.length || importDesign.value) return;
+    if (samplesLoading.value) metadataRefreshPending = true;
+    else void loadSamples(samplePage.value, true);
+  },
+);
+
 /** 首次进入及切换数据集时加载页面数据。 */
 async function loadPage(): Promise<void> {
+  handlePreviewClose();
   loadFailed.value = datasetId.value === null;
   if (loadFailed.value) return;
 
   // 使上一数据集的请求失效，并允许新数据集立即请求。
   sampleRequestId += 1;
+  metadataRefreshPending = false;
   samplesLoading.value = false;
   samplePage.value = 1;
   samples.value = [];
@@ -229,24 +299,26 @@ function getSampleNo(index: number): number {
   return (samplePage.value - 1) * samplePageSize.value + index + 1;
 }
 
-/** 按视口约 68% 的宽度打开大图预览，并限制弹窗不超出当前视口。 */
+/** 有效图片打开共用详情层，导航范围限制为当前已加载页。 */
 function handleSampleClick(sample: DatasetSample): void {
-  const url = resolveSampleImageUrl(sample.imagePath);
-  // 卡片组件已过滤无效图片，此处继续兜底，避免打开没有内容的弹窗。
-  if (!url) return;
-  previewDialogWidth.value = Math.min(
-    Math.max(Math.round(window.innerWidth * 0.68), 720),
-    1200,
-    window.innerWidth - 32,
-  );
-  previewImageUrl.value = url;
-  previewOpen.value = true;
+  if (resolveSampleImageUrl(sample.imagePath))
+    previewSampleId.value = String(sample.id);
+}
+/** 关闭只清理当前预览身份，保留分页和样本列表。 */
+function handlePreviewClose(): void {
+  previewSampleId.value = undefined;
+}
+/** 缩略图及前后导航只选择当前页真实存在的图片。 */
+function handlePreviewMove(id: string): void {
+  if (previewImages.value.some((image) => image.id === id))
+    previewSampleId.value = id;
 }
 
-/** 关闭图片预览并清理当前图片，避免下次打开短暂显示旧内容。 */
-function handlePreviewClose(): void {
-  previewOpen.value = false;
-  previewImageUrl.value = "";
+/** 只排除确认失败的导航项，不从数据集或当前页中删除坏图样本。 */
+function handleSampleUnavailable(id: number): void {
+  unavailableSampleIds.value = [
+    ...new Set([...unavailableSampleIds.value, id]),
+  ];
 }
 
 /** 返回数据集列表页。 */
@@ -326,8 +398,20 @@ watch(datasetId, () => {
             <h2 class="font-md font-bold m-0 m-b-16">
               {{ t("datasetImport.retrievalSettings") }}
             </h2>
+            <DatasetSearchSettings
+              v-if="referenceCopy?.search && datasetId"
+              :dataset-id="datasetId"
+              :snapshot="referenceCopy.search"
+              embedded
+            />
             <UnifiedDatasetSettings
-              v-if="importDesign"
+              v-else-if="referenceCopy?.importDesign"
+              :record="referenceCopy.importDesign"
+              reference
+              embedded
+            />
+            <UnifiedDatasetSettings
+              v-else-if="importDesign"
               :record="importDesign"
               embedded
             />
@@ -344,17 +428,14 @@ watch(datasetId, () => {
         <div class="dd-samples-scroll pd-20">
           <a-spin :spinning="samplesLoading">
             <div v-if="samples.length > 0" class="dd-sample-grid">
-              <div
+              <DatasetSampleCard
                 v-for="(sample, index) in samples"
                 :key="sample.id"
-                class="dd-sample-cell"
-              >
-                <DatasetSampleCard
-                  :sample="sample"
-                  :no="getSampleNo(index)"
-                  @open="handleSampleClick"
-                />
-              </div>
+                :sample="sample"
+                :no="getSampleNo(index)"
+                @open="handleSampleClick"
+                @unavailable="handleSampleUnavailable"
+              />
             </div>
             <a-empty
               v-else-if="!samplesLoading"
@@ -379,20 +460,28 @@ watch(datasetId, () => {
         </div>
       </a-card>
 
-      <ImagePreview
-        :open="previewOpen"
-        :image-url="previewImageUrl"
-        :width="previewDialogWidth"
+      <SearchImageDetail
+        :sample-id="previewSampleId"
+        :ids="previewIds"
+        :images="previewImages"
         @close="handlePreviewClose"
-      />
+        @move="handlePreviewMove"
+      >
+        <template #information="{ width, height }">
+          <DatasetImageInformation
+            v-if="previewSample"
+            :sample="previewSample"
+            :width="width"
+            :height="height"
+            :dataset-name="detail?.name"
+          />
+        </template>
+      </SearchImageDetail>
     </div>
   </main>
 </template>
 
 <style scoped lang="less">
-/* 悬停高亮相对卡片左右各外扩的宽度，网格间距必须大于其两倍。 */
-@dd-sample-bleed: 6px;
-
 .dataset-detail-page {
   display: flex;
   flex-direction: column;
@@ -477,6 +566,16 @@ watch(datasetId, () => {
   color: var(--dm-text);
 }
 
+/* 与场景检索图标按钮同尺寸，零内边距配合Flex保持图标居中。 */
+.dataset-detail-card :deep(.dd-vector-button) {
+  display: inline-flex;
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
 /* 两组信息共享卡片与内边距，窄屏再改为纵向排列。 */
 .dd-information-groups {
   display: grid;
@@ -519,20 +618,7 @@ watch(datasetId, () => {
 .dd-sample-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  /* 间距需大于高亮出血量的两倍，避免相邻高亮粘连。 */
   gap: 16px;
-}
-
-/* 网格项承担悬停底色：左右各外扩 6px，使蓝色底块宽于卡片本身。 */
-.dd-sample-cell {
-  padding: @dd-sample-bleed @dd-sample-bleed 0;
-  border-radius: 6px;
-  transition: background-color 0.2s;
-}
-
-.dd-sample-cell:hover,
-.dd-sample-cell:focus-within {
-  background: var(--dm-primary);
 }
 
 @media (width <= 1400px) {

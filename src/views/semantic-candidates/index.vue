@@ -13,6 +13,7 @@ import {
   CheckSquareOutlined,
   SelectOutlined,
   ClearOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons-vue";
 import {
   removeCandidates,
@@ -46,6 +47,7 @@ const pageSize = ref(TABLE_PAGE_SIZE);
 const detailId = ref<string>();
 const exportOpen = ref(false);
 const exporting = ref(false);
+const clearing = ref(false);
 const format = ref<"csv" | "json">("csv");
 const scope = ref<"selected" | "all">("selected");
 const keyword = ref("");
@@ -116,6 +118,35 @@ function handleSelectAll(): void {
 /** 一次清空当前保留的跨页选择。 */
 function handleClearSelection(): void {
   selected.value = [];
+}
+/** 全库移除不受筛选和勾选影响，确认后保存，失败保留当前选择。 */
+function handleClearCandidates(): void {
+  if (!allIds.value.length || store.loading || clearing.value) return;
+  Modal.confirm({
+    title: tr("clearCandidates"),
+    content: tr("clearCandidatesContent"),
+    centered: true,
+    okText: tr("confirm"),
+    cancelText: tr("cancel"),
+    okButtonProps: { danger: true },
+    onOk: async () => {
+      // 保存期间禁止再次提交，接口失败时保留候选及勾选供重试。
+      if (clearing.value) return;
+      clearing.value = true;
+      try {
+        await removeCandidates([...allIds.value]);
+        selected.value = [];
+        detailId.value = undefined;
+        await load();
+        message.success(tr("candidatesCleared"));
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : tr("failed"));
+        throw error;
+      } finally {
+        clearing.value = false;
+      }
+    },
+  });
 }
 /** 移除先确认，不涉及原图及已生成数据集。 */
 function remove(id: string) {
@@ -261,6 +292,17 @@ watch(
                 :disabled="!selected.length || store.loading"
                 @click="handleClearSelection"
                 ><template #icon><ClearOutlined /></template
+              ></a-button>
+            </a-tooltip>
+            <a-tooltip :title="tr('clearCandidates')">
+              <a-button
+                class="scp-icon-button"
+                danger
+                :aria-label="tr('clearCandidates')"
+                :loading="clearing"
+                :disabled="!allIds.length || store.loading || clearing"
+                @click="handleClearCandidates"
+                ><template #icon><DeleteOutlined /></template
               ></a-button>
             </a-tooltip>
             <a-tooltip :title="tr('export')">

@@ -3,6 +3,13 @@ import { message, type FormInstance, type UploadFile } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import {
+  createDatasetIdentity,
+  assertDatasetIdentityAvailable,
+  saveDatasetIdentity,
+  type DatasetIdentity,
+} from "@/api/dataset-catalog";
+import { useUserStore } from "@/stores/user";
 import { useDatasetStore } from "@/stores/dataset";
 import { getDatasetTypesApi, type DatasetTypeOption } from "@/api/dataset";
 import { getDisplayMerchant } from "@/api/merchant-switch";
@@ -25,6 +32,10 @@ export function useUnifiedImport() {
   const { t } = useI18n();
   const router = useRouter();
   const datasets = useDatasetStore();
+  const user = useUserStore();
+  let completedImport:
+    | { id: number; preview: boolean; identity: DatasetIdentity }
+    | undefined;
   const tr = (key: string) => t(`datasetImport.${key}`);
   const formRef = ref<FormInstance>();
   const config = shallowRef<ImportDesignState>();
@@ -230,6 +241,7 @@ export function useUnifiedImport() {
   /** 校验当前来源后提交；真实接口异常保留表单，设计能力只在业务API局部模拟。 */
   async function handleSubmit(): Promise<void> {
     if (submitting.value || loading.value) return;
+    const confirmedAt = new Date();
     try {
       await formRef.value?.validate();
     } catch {
@@ -250,22 +262,42 @@ export function useUnifiedImport() {
     submitting.value = true;
     progress.value = 0;
     try {
-      const result = await submitUnifiedDatasetImport(
-        {
-          ...form,
-          dataType: form.dataType,
-          format: form.format,
-          name: form.name.trim(),
-          description: form.description.trim(),
-          sceneIds: [...form.sceneIds],
-          file: file.value?.originFileObj,
-          scanId: scan.value?.id,
-          onProgress: (value) => {
-            progress.value = value;
+      // 已完成导入只重试元信息保存，避免失败重试再次上传原文件。
+      if (!completedImport) {
+        const identity = createDatasetIdentity(
+          user.user?.userName || user.user?.loginName || null,
+          confirmedAt,
+        );
+        await assertDatasetIdentityAvailable(identity);
+        const result = await submitUnifiedDatasetImport(
+          {
+            ...form,
+            dataType: form.dataType,
+            format: form.format,
+            name: form.name.trim(),
+            description: form.description.trim(),
+            sceneIds: [...form.sceneIds],
+            file: file.value?.originFileObj,
+            scanId: scan.value?.id,
+            onProgress: (value) => {
+              progress.value = value;
+            },
           },
-        },
-        resolvePlatformFormat(platformTypes.value, form.dataType, form.format),
-      );
+          resolvePlatformFormat(
+            platformTypes.value,
+            form.dataType,
+            form.format,
+          ),
+        );
+        completedImport = { ...result, identity };
+      }
+      try {
+        await saveDatasetIdentity(completedImport.id, completedImport.identity);
+      } catch {
+        message.error(t("datasetManagement.copy.metadataFailed"));
+        return;
+      }
+      const result = completedImport;
       if (result.preview) await datasets.refreshImportDesignRecords();
       else
         await datasets
@@ -273,6 +305,7 @@ export function useUnifiedImport() {
           .catch(() =>
             message.warning(t("semanticSearch.realDatasetUnavailable")),
           );
+      completedImport = undefined;
       message.success(tr("imported"));
       void router.push({ name: "dataset-management" });
     } catch (error) {
