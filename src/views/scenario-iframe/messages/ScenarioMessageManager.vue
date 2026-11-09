@@ -19,6 +19,7 @@ import type {
   ScenarioCollectPurpose,
   ScenarioCollectHandler,
   ScenarioRegisterMessageHandler,
+  ScenarioLayoutRequestCallbacks,
 } from "../type";
 
 interface ScenarioMessageManagerProps {
@@ -101,7 +102,16 @@ const messageListeners = computed<Record<string, (payload: unknown) => void>>(
     Object.fromEntries(
       Object.entries(props.messageEvents).map(([eventName, event]) => [
         eventName,
-        (payload: unknown) => postLayoutEvent(event, payload),
+        (payload: unknown, callbacks?: ScenarioLayoutRequestCallbacks) => {
+          // 回调只用于本地交付请求结果，不序列化，也不新增发送通道。
+          if (event.request && callbacks) {
+            Promise.resolve()
+              .then(() => postLayoutEvent(event, payload))
+              .then(callbacks.resolve, callbacks.reject);
+            return;
+          }
+          return postLayoutEvent(event, payload);
+        },
       ]),
     ),
 );

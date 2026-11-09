@@ -18,6 +18,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 const client = vi.hoisted(() => ({
   post: vi.fn(),
+  request: vi.fn().mockResolvedValue({ time: 1.123 }),
   destroy: vi.fn(),
   log: undefined as boolean | undefined,
   receiveMessage: undefined as PlatformMessageClientOptions["onMessage"],
@@ -30,6 +31,7 @@ vi.mock("./platform", () => ({
       client.log = options.log;
     }
     post = client.post;
+    request = client.request;
     destroy = client.destroy;
   },
 }));
@@ -85,6 +87,15 @@ describe("ScenarioMessageManager slot bindings", () => {
     });
     const container = document.createElement("div");
     let exposedProps: Record<string, unknown> = {};
+    let requestTime:
+      | ((
+          payload: undefined,
+          callbacks: {
+            resolve: (value: unknown) => void;
+            reject: (cause: unknown) => void;
+          },
+        ) => void)
+      | undefined;
     let registerMessageHandler: ScenarioRegisterMessageHandler | undefined;
     const app = createApp(() =>
       h(
@@ -92,6 +103,11 @@ describe("ScenarioMessageManager slot bindings", () => {
         {
           platformType: "label",
           messageEvents: {
+            "current-time": {
+              type: "CURRENT_TIME",
+              target: "scenario",
+              request: true,
+            },
             "state-change": {
               type: "PLATFORM_STATE_SYNC",
               target: "scenario",
@@ -108,6 +124,7 @@ describe("ScenarioMessageManager slot bindings", () => {
             messageListeners: Record<string, (value: unknown) => void>;
           }) => {
             exposedProps = messageProps;
+            requestTime = messageListeners["current-time"];
             registerMessageHandler =
               messageProps.registerMessageHandler as ScenarioRegisterMessageHandler;
             return h(layout, {
@@ -144,6 +161,31 @@ describe("ScenarioMessageManager slot bindings", () => {
         "registerCollector",
         "registerMessageHandler",
       ]);
+      // 请求继续走声明的 messageEvents，回调不进入 SDK payload。
+      const resolve = vi.fn();
+      const reject = vi.fn();
+      requestTime?.(undefined, { resolve, reject });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(client.request).toHaveBeenLastCalledWith(
+        "CURRENT_TIME",
+        undefined,
+        { target: "scenario" },
+      );
+      await vi.waitFor(() =>
+        expect(resolve).toHaveBeenCalledWith({ time: 1.123 }),
+      );
+      client.request.mockRejectedValueOnce(new Error("timeout"));
+      requestTime?.(undefined, { resolve, reject });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      await vi.waitFor(() =>
+        expect(reject).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "timeout" }),
+        ),
+      );
       const annotation = {
         annotationId: "a1",
         annotationName: "annotation",

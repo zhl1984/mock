@@ -37,6 +37,29 @@
 
 正式地址为 `/scenario-iframe/embodied/:taskId/:itemId?layoutId=global-label-panel`，通过 `getLabelConfig(taskId, "GLOBAL")` 加载真实配置。本站仅提供隔离协议演练，不加载此业务页面或查询真实任务。
 
+## 具身智能动作属性面板
+
+窄面板中帮助提示与触发按钮右侧对齐，箭头指向按钮中心；时段取时按钮固定为 32px 正方形图标按钮。
+
+时段范围的两个输入框视为一个组合表单项，校验提示在整项下方左对齐，只显示一次；动作标签与动态属性各自在对应输入框下方展示校验提示。
+
+布局验证覆盖 360px 窄面板与独立页：基础字号 14px、标题 16px，页头和操作按钮固定，中间内容单独滚动。标注/返修模式允许先输入时间；标签配置未就绪时禁用标签选择及完成确认，加载失败可点击“重试加载标签配置”，重试保留草稿。
+
+入口为 `embodied/:taskId/:itemId?layoutId=action-property-panel&mode=annotation`，通信身份为 `property`。初始无动作标签和属性，标题为“未操作片段”；选择标签后显示对应属性。标签配置由面板获取，当前暂展示接口全部返回标签（后端尚未支持 ACTION_SEGMENT 筛选），已有片段由场景或 object 初始化。`annotation`（默认）与 `re` 可编辑，`qc` 与 `readonly` 禁用；无质检表单和历史请求。
+
+| 方向                         | 消息                       | 载荷及行为                                                          |
+| ---------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| property → object            | ACTION_PROPERTY_FORM_READY | 无载荷；监听与配置准备好后请求初始片段                              |
+| object / scenario → property | ACTION_PROPERTY_FORM_SYNC  | `{ labelId, start, end, status, values }`，完整回显、不回发         |
+| property → scenario          | CURRENT_TIME               | 请求无载荷，场景回执 `{ time: number }`，秒数不四舍五入             |
+| 双向 property ↔ scenario    | ACTION_CHANGE              | `{ labelId, start, end, status }`，单向通知无需回复；外部更新不回发 |
+| property → object            | ACTION_PROPERTY_FORM_SYNC  | 属性、标签或确认状态变化后的完整片段快照                            |
+| property → scenario          | ACTION_REMOVE              | `{ labelId }`，二次确认后发出并清空表单                             |
+
+`start` / `end` 可为 null，`labelId` 为数字或 null，`status` 为 `pending` / `confirmed`，`values` 为属性 ID 到值的对象。确认需时间非负且最多三位小数、结束晚于开始、动作标签和必填属性均合法；修改已确认内容恢复 pending。切换标签清空属性。
+
+在[新开发面板验证](./platform/validation.md)添加 property 卡片加载此地址，发送 `ACTION_PROPERTY_FORM_SYNC` 到 property 可回显完整片段，观察确认、编辑、删除的真实消息。CURRENT_TIME 需要场景实现请求回执，片段面板需用 object 身份处理就绪并返回初始化；验证页不会伪造这些业务回执。保存由场景负责，本面板不直接写入业务接口。
+
 ## 双方联调
 
 [通信约定与类型参考](./types.md)定义双方边界。[完整 Demo](./demo.md)提供场景与平台的组合工作台，支持全屏，每次行为输出消息与回执。

@@ -1,5 +1,60 @@
 [
   {
+    "id": "embodied/action-property-panel",
+    "scenario": "embodied",
+    "layout": "action-property-panel",
+    "role": "property",
+    "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/embodied/ActionPropertyPanel.vue"
+    ],
+    "outgoing": [
+      {
+        "event": "ready",
+        "target": "object",
+        "type": "ACTION_PROPERTY_FORM_READY",
+        "payload": "无载荷"
+      },
+      {
+        "event": "current-time",
+        "target": "scenario",
+        "type": "CURRENT_TIME",
+        "payload": "无载荷；请求回执 { time }"
+      },
+      {
+        "event": "change",
+        "target": "scenario",
+        "type": "ACTION_CHANGE",
+        "payload": "{ labelId, start, end, status }"
+      },
+      {
+        "event": "sync",
+        "target": "object",
+        "type": "ACTION_PROPERTY_FORM_SYNC",
+        "payload": "{ labelId, start, end, status, values }"
+      },
+      {
+        "event": "remove",
+        "target": "scenario",
+        "type": "ACTION_REMOVE",
+        "payload": "{ labelId }"
+      }
+    ],
+    "incoming": [
+      {
+        "handler": "完整初始化；不回发",
+        "type": "ACTION_PROPERTY_FORM_SYNC",
+        "payload": "{ labelId, start, end, status, values }"
+      },
+      {
+        "handler": "按接收顺序应用；不回发",
+        "type": "ACTION_CHANGE",
+        "payload": "{ labelId, start, end, status }"
+      }
+    ],
+    "purposes": []
+  },
+  {
     "id": "embodied/global-label-panel",
     "scenario": "embodied",
     "layout": "global-label-panel",

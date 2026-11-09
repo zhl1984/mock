@@ -18,4 +18,6 @@ import PanelValidation from '../examples/PanelValidation.vue'
 
 “通过质检 / 驳回质检”仅展示审核接口参数，不执行真实写入；“质检面板 / 质检历史”增加对应通信身份的卡片，填写开发 URL 并加载后即可联调。下方仍可直接编辑通用事件和自定义事件的 JSON，验证额外载荷。
 
+普通事件通过 SDK 补齐场景协议。回复请求时选择“回复请求”，填写 payload JSON 后发送，例如 CURRENT_TIME 回复 `{"time":123.45}`；回复自动关联原 receiptId 并定向原窗口，直接发送同名事件无法完成原请求。请求不写入会话缓存。
+
 <ClientOnly><PanelValidation /></ClientOnly>

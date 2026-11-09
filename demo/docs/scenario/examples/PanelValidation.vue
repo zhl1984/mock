@@ -28,6 +28,18 @@ const annotations = shallowRef(initialAnnotations());
 const selected = ref("");
 const theme = ref("light");
 const frames = new Set<HTMLIFrameElement>();
+// 请求关联实际窗口，不广播回执，也不缓存运行中的请求。
+const requests = shallowRef<
+  { id: string; type: string; source: string; frame: HTMLIFrameElement }[]
+>([]);
+const replyId = ref("");
+const replyOptions = computed(() => [
+  { label: "普通事件（不回复请求）", value: "" },
+  ...requests.value.map((request) => ({
+    label: `${request.type} · ${request.source} · ${request.id}`,
+    value: request.id,
+  })),
+]);
 const logs = shallowRef<string[]>([]);
 const eventType = ref("CUSTOM_EVENT");
 const customType = ref("CUSTOM_EVENT");
@@ -94,16 +106,50 @@ function handleWire(event: MessageEvent) {
     event.origin !== location.origin ||
     ![...frames].some((frame) => frame.contentWindow === event.source) ||
     !isRecord(event.data) ||
-    event.data.channel !== "scenario-annotation"
+    event.data.channel !== "scenario-annotation" ||
+    event.data.protocolVersion !== "1.0"
   )
     return;
   record("场景收到 " + String(event.data.type), event.data);
+  const message = event.data;
+  const frame = [...frames].find(
+    (value) => value.contentWindow === event.source,
+  );
+  // 协议收集与握手继续由 SDK 处理，只保留业务请求供手动回复。
+  if (
+    frame &&
+    message.target === "scenario" &&
+    typeof message.receiptId === "string" &&
+    typeof message.handshakeId === "string" &&
+    typeof message.source === "string" &&
+    typeof message.type === "string" &&
+    !["COLLECT_DATA", "RECEIPT_HANDSHAKE", "RECEIPT_RESULT"].includes(
+      message.type,
+    )
+  ) {
+    requests.value = [
+      ...requests.value.filter((value) => value.id !== message.receiptId),
+      {
+        id: message.receiptId,
+        type: message.type,
+        source: message.source,
+        frame,
+      },
+    ].slice(-30);
+  }
 }
 
 /** 子面板维护窗口生命周期，父级只登记观察范围。 */
 function handleRegister(frame: HTMLIFrameElement, added: boolean) {
   if (added) frames.add(frame);
-  else frames.delete(frame);
+  else {
+    frames.delete(frame);
+    requests.value = requests.value.filter(
+      (request) => request.frame !== frame,
+    );
+    if (!requests.value.some((request) => request.id === replyId.value))
+      replyId.value = "";
+  }
 }
 
 /** 增加空草稿不会自动加载任意业务页面。 */
@@ -223,16 +269,47 @@ async function handleSend() {
   if (disabled.value || !client.value) return;
   error.value = "";
   try {
+    const reply = requests.value.find(
+      (request) => request.id === replyId.value,
+    );
+    if (replyId.value && !reply) throw new Error("请求已失效，请重新选择");
     const event = readEvent(
-      eventType.value === "CUSTOM_EVENT" ? customType.value : eventType.value,
+      reply
+        ? reply.type
+        : eventType.value === "CUSTOM_EVENT"
+          ? customType.value
+          : eventType.value,
       payload.value,
     );
     if (!frames.size) throw new Error("请先加载至少一个验证面板");
-    if (event.type === "COLLECT_DATA" && isRecord(event.payload)) {
+    if (reply) {
+      if (!frames.has(reply.frame) || !reply.frame.contentWindow)
+        throw new Error("请求面板已移除");
+      // 回复复用 receiptId，不携带 handshakeId，避免再次启动请求握手。
+      const message = {
+        channel: "scenario-annotation",
+        protocolVersion: "1.0",
+        source: "scenario",
+        target: reply.source,
+        type: reply.type,
+        payload: event.payload,
+        receiptId: reply.id,
+      };
+      reply.frame.contentWindow.postMessage(message, location.origin);
+      record("场景回复（不代表业务成功）", message);
+      requests.value = requests.value.filter((request) => request !== reply);
+      replyId.value = "";
+    } else if (event.type === "COLLECT_DATA" && isRecord(event.payload)) {
       await handleCollect(String(event.payload.purpose).trim());
     } else {
       client.value.post(event.type, event.payload, { target: target.value });
-      record("场景发出（不代表业务成功）", { ...event, target: target.value });
+      record("场景发出（不代表业务成功）", {
+        channel: "scenario-annotation",
+        protocolVersion: "1.0",
+        source: "scenario",
+        ...event,
+        target: target.value,
+      });
     }
   } catch (cause) {
     if (disposed) return;
@@ -250,6 +327,8 @@ function dispose() {
   client.value?.destroy();
   client.value = undefined;
   frames.clear();
+  requests.value = [];
+  replyId.value = "";
   window.removeEventListener("message", handleWire);
   window.removeEventListener("pagehide", dispose);
 }
@@ -276,6 +355,13 @@ onBeforeUnmount(dispose);
       />
       <a-divider>原始事件 / 自定义事件</a-divider>
       <a-form layout="vertical" size="middle">
+        <a-form-item label="回复请求">
+          <a-select
+            v-model:value="replyId"
+            :options="replyOptions"
+            :disabled="busy"
+          />
+        </a-form-item>
         <a-form-item label="事件"
           ><a-select
             v-model:value="eventType"

@@ -1,0 +1,236 @@
+import { createApp, defineComponent, h, nextTick, type App } from "vue";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { i18n } from "@/locales";
+import type {
+  ScenarioLayoutMessageProps,
+  ScenarioMessage,
+} from "@/views/scenario-iframe/type";
+import ActionPropertyPanel from "./ActionPropertyPanel.vue";
+
+const shared = vi.hoisted(() => ({
+  mode: "annotation" as string | undefined,
+  load: vi.fn(),
+  confirm: vi.fn(),
+  error: vi.fn(),
+}));
+vi.mock("@/utils/format", () => ({ formatDateTime: String }));
+vi.mock("@/utils", async () => ({
+  default: (await import("@/utils/lodash")).lodashUtils,
+}));
+vi.mock("vue-router", () => ({
+  useRoute: () => ({
+    params: { taskId: "1", itemId: "2" },
+    query: {
+      get mode() {
+        return shared.mode;
+      },
+    },
+  }),
+}));
+vi.mock("@/views/scenario-iframe/api", () => ({
+  scenarioIframeApi: { getLabelConfig: shared.load },
+}));
+vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ isDark: false }) }));
+vi.mock("ant-design-vue", () => ({
+  Modal: { confirm: shared.confirm },
+  message: { error: shared.error },
+}));
+vi.mock("@/views/scenario-iframe/templates/PropertyForm.vue", () => ({
+  default: defineComponent({
+    emits: ["change"],
+    setup(_props, { emit, expose }) {
+      expose({ validateValues: () => [] });
+      return () =>
+        h(
+          "button",
+          {
+            "data-property": "",
+            onClick: () => emit("change", { hand: "both" }),
+          },
+          "property",
+        );
+    },
+  }),
+}));
+let app: App | undefined;
+// 补齐 jsdom 缺失的媒体查询，保留真实控件交互。
+beforeEach(() => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  );
+});
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+  shared.mode = "annotation";
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+it.each([undefined, "annotation", "re", "qc", "readonly"])(
+  "%s 模式按权限禁用时段与操作按钮",
+  async (mode) => {
+    shared.mode = mode;
+    shared.load.mockResolvedValue({ labels: [], globalLabels: [] });
+
+    const root = document.createElement("div");
+    const panelProps = {};
+    app = createApp(ActionPropertyPanel, panelProps).use(i18n);
+    app.mount(root);
+    await settle();
+    const readonly = mode === "qc" || mode === "readonly";
+    expect(root.querySelector<HTMLInputElement>("input")?.disabled).toBe(
+      readonly,
+    );
+    expect(
+      root.querySelector<HTMLButtonElement>(
+        '[aria-label="使用当前时间作为开始时间"]',
+      )?.disabled,
+    ).toBe(readonly);
+  },
+);
+
+it("配置失败不锁死时间输入，重试成功后开放确认并发送初次就绪", async () => {
+  shared.load
+    .mockRejectedValueOnce(new Error("配置加载失败"))
+    .mockResolvedValueOnce({ labels: [], globalLabels: [] });
+  const ready = vi.fn();
+  const panelProps = { onReady: ready };
+  const root = document.createElement("div");
+  app = createApp(ActionPropertyPanel, panelProps).use(i18n);
+  app.mount(root);
+  await settle();
+  expect(root.querySelector<HTMLInputElement>("input")?.disabled).toBe(false);
+  const complete = Array.from(root.querySelectorAll("button")).find((button) =>
+    button.textContent?.includes("确认完成片段"),
+  );
+  expect(complete?.disabled).toBe(true);
+  expect(ready).not.toHaveBeenCalled();
+  Array.from(root.querySelectorAll("button"))
+    .find((button) => button.textContent?.includes("重试加载标签配置"))
+    ?.click();
+  await settle();
+  expect(shared.load).toHaveBeenCalledTimes(2);
+  expect(complete?.disabled).toBe(false);
+  expect(ready).toHaveBeenCalledOnce();
+});
+
+/** 等待标签请求及渲染完成，避免以 mounted 误判业务就绪。 */
+async function settle() {
+  await Promise.resolve();
+  await nextTick();
+  await nextTick();
+}
+
+it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场景并清空", async () => {
+  shared.load.mockResolvedValue({
+    labels: [{ labelId: 1, labelName: "定位商品", attributes: [] }],
+    globalLabels: [],
+  });
+  let handler:
+    | Parameters<
+        NonNullable<ScenarioLayoutMessageProps["registerMessageHandler"]>
+      >[0]
+    | undefined;
+  const change = vi.fn();
+  const sync = vi.fn();
+  const remove = vi.fn();
+  const ready = vi.fn();
+  const requestResult = vi.fn().mockResolvedValue({ time: 1.123 });
+  const unregister = vi.fn();
+  const root = document.createElement("div");
+  const panelProps = {
+    "onCurrent-time": (
+      _payload: undefined,
+      callbacks: {
+        resolve: (value: unknown) => void;
+        reject: (cause: unknown) => void;
+      },
+    ) => {
+      requestResult().then(callbacks.resolve, callbacks.reject);
+    },
+    registerMessageHandler: (value: typeof handler) => {
+      handler = value;
+      return unregister;
+    },
+    onChange: change,
+    onSync: sync,
+    onRemove: remove,
+    onReady: ready,
+  };
+  app = createApp(ActionPropertyPanel, panelProps).use(i18n);
+  app.mount(root);
+  await settle();
+  expect(root.textContent).toContain("未操作片段");
+  expect(ready).toHaveBeenCalledOnce();
+  // 测试只构造管理器已校验后转交的业务载荷。
+  handler?.({
+    source: "object",
+    type: "ACTION_PROPERTY_FORM_SYNC",
+    payload: {
+      labelId: 1,
+      start: 0,
+      end: 1,
+      status: "pending",
+      values: {},
+    },
+  } as ScenarioMessage<string>);
+  await nextTick();
+  expect(change).not.toHaveBeenCalled();
+  expect(root.textContent).toContain("定位商品");
+  root
+    .querySelector<HTMLButtonElement>('[aria-label="使用当前时间作为结束时间"]')
+    ?.click();
+  await settle();
+  expect(requestResult).toHaveBeenCalledWith();
+  expect(change).toHaveBeenLastCalledWith(
+    expect.objectContaining({ end: 1.123 }),
+  );
+  const complete = Array.from(root.querySelectorAll("button")).find((button) =>
+    button.textContent?.includes("确认完成片段"),
+  );
+  complete?.click();
+  await nextTick();
+  expect(change).toHaveBeenLastCalledWith({
+    labelId: 1,
+    start: 0,
+    end: 1.123,
+    status: "confirmed",
+  });
+  root.querySelector<HTMLButtonElement>("[data-property]")?.click();
+  await nextTick();
+  expect(sync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ status: "pending", values: { hand: "both" } }),
+  );
+  let reply: ((value: { time: number }) => void) | undefined;
+  requestResult.mockImplementationOnce(
+    () =>
+      new Promise<{ time: number }>((resolve) => {
+        reply = resolve;
+      }),
+  );
+  root
+    .querySelector<HTMLButtonElement>('[aria-label="使用当前时间作为开始时间"]')
+    ?.click();
+  root.querySelector<HTMLButtonElement>('[aria-label="删除片段"]')?.click();
+  const options = shared.confirm.mock.calls[0]?.[0];
+  expect(remove).not.toHaveBeenCalled();
+  options.onOk();
+  await nextTick();
+  expect(remove).toHaveBeenCalledWith({ labelId: 1 });
+  expect(root.textContent).toContain("未操作片段");
+  expect(root.querySelector("[data-property]")).toBeNull();
+  const emitted = change.mock.calls.length;
+  reply?.({ time: 0.5 });
+  await settle();
+  expect(change).toHaveBeenCalledTimes(emitted);
+  expect(root.textContent).toContain("未操作片段");
+  app.unmount();
+  app = undefined;
+  expect(unregister).toHaveBeenCalledOnce();
+});
