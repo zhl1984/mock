@@ -75,7 +75,7 @@ export type LabelPanelEmit = {
     event: "annotations-save-request",
     payload: { annotationIds: Array<string | number> },
   ): void;
-  /** 请求宿主展开属性面板。固定条目没有画布标注，画布激活对象时也不回传标注选中。 */
+  /** 请求宿主展开属性面板。只由编辑图标发出；没有画布标注时不伪造标注选中。 */
   (event: "property-open"): void;
   /** 属性合并后通知宿主更新后续保存使用的对象快照。 */
   (
@@ -349,19 +349,46 @@ export function useLabelPanelState(
     sendPropertySnapshot();
   }
 
-  /** 激活条目并展示属性快照；普通对象另外定位其首个画布标注。 */
+  /**
+   * 把当前选中对象的属性推给属性面板。
+   * 面板未打开时宿主不因此展开；已经打开时切换对象要换成新对象的属性。
+   */
+  function syncSelectedProperties() {
+    sendPropertySnapshot();
+  }
+
+  /** 激活条目并定位其首个画布标注。同步属性内容，但不打开属性面板。 */
   function handleObjectActiveChange(nextObjectId: string | number | null) {
     if (objectId.value === nextObjectId) return;
     objectId.value = nextObjectId;
     const current = localObjects.value.find((item) => item.id === nextObjectId);
     annotationId.value = current?.annotations[0] ?? null;
-    // 全局标签没有画布标注，只展开属性上下文，不发送伪造的标注 ID。
-    if (current && annotationId.value === null) emit("property-open");
-    else emit("annotation-activate", { annotationId: annotationId.value });
-    sendPropertySnapshot();
+    // 全局标签没有画布标注，不发送伪造的标注 ID，也不因此打开属性。
+    if (!current || annotationId.value !== null)
+      emit("annotation-activate", { annotationId: annotationId.value });
+    syncSelectedProperties();
   }
 
-  /** 直接点击对象下的标注条目时，同时更新对象选择。 */
+  /**
+   * 从编辑图标打开属性面板。
+   * 当前高亮框属于该对象时保留；否则定位到第一个画布框。
+   * 全局标签没有框，不伪造标注 ID。先同步属性，再请求宿主展开面板。
+   */
+  function handlePropertyEdit(nextObjectId: string | number) {
+    const current = localObjects.value.find((item) => item.id === nextObjectId);
+    if (!current) return;
+    objectId.value = current.id;
+    const highlighted = current.annotations.some(
+      (item) => String(item) === String(annotationId.value),
+    );
+    if (!highlighted) annotationId.value = current.annotations[0] ?? null;
+    if (!highlighted && annotationId.value !== null)
+      emit("annotation-activate", { annotationId: annotationId.value });
+    sendPropertySnapshot();
+    emit("property-open");
+  }
+
+  /** 直接点击对象下的标注条目时，同时更新对象选择，并刷新已打开的属性内容。 */
   function handleAnnotationActive(payload: {
     objectId: string | number;
     annotationId: string | number;
@@ -369,7 +396,7 @@ export function useLabelPanelState(
     objectId.value = payload.objectId;
     annotationId.value = payload.annotationId;
     emit("annotation-activate", { annotationId: payload.annotationId });
-    sendPropertySnapshot();
+    syncSelectedProperties();
   }
 
   /** 将协议中的画布业务对象安全收窄为普通键值结构。 */
@@ -543,7 +570,7 @@ export function useLabelPanelState(
         objectId.value = null;
         annotationId.value = null;
         emit("annotation-activate", { annotationId: null });
-        sendPropertySnapshot();
+        syncSelectedProperties();
       }
       return;
     }
@@ -581,9 +608,8 @@ export function useLabelPanelState(
         String(itemAnnotationId) === String(nextAnnotationId),
     );
     annotationId.value = matchedAnnotationId ?? nextAnnotationId;
-    sendPropertySnapshot();
-    // 不回传 annotation-activate，避免宿主重复跳转并改写续写对象。属性浮层单独展开。
-    emit("property-open");
+    // 不回传 annotation-activate，避免宿主重复跳转并改写续写对象。已打开的属性面板换成当前对象。
+    syncSelectedProperties();
   }
 
   /** 属性面板编辑回传按对象 ID 合并，不盲写当前选中对象。 */
@@ -679,6 +705,7 @@ export function useLabelPanelState(
     isPinnedExpanded,
     handlePinnedToggle,
     handleObjectActiveChange,
+    handlePropertyEdit,
     handleAnnotationActive,
   };
 }

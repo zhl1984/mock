@@ -88,6 +88,7 @@
               :rename-enabled="!!controlledView"
               :disabled="disabled"
               v-on="objectEvents"
+              @property-edit="handlePropertyEdit"
             >
               <template v-if="!controlledView" #prefix="{ item }">
                 <span class="slp-object-index">{{
@@ -154,6 +155,7 @@
               :items="objectsByLabelId(group.id)"
               :active="objectId"
               @active-change="handleObjectActiveChange"
+              @property-edit="handlePropertyEdit"
             >
               <template #prefix="{ item }">
                 <span class="slp-object-index">{{
@@ -340,9 +342,14 @@ function handlePinnedToggle(id: number) {
   if (searching.value) return;
   legacy?.handlePinnedToggle(id);
 }
-/** 固定对象可无标注，继续走旧属性打开逻辑。 */
+/** 固定对象可无标注，选中只改高亮，不打开属性面板。 */
 function handleObjectActiveChange(id: string | number | null) {
   legacy?.handleObjectActiveChange(id);
+}
+
+/** 编辑图标才把该对象的属性快照发给属性面板并请求展开。 */
+function handlePropertyEdit(id: string | number) {
+  legacy?.handlePropertyEdit(id);
 }
 function handleAnnotationActive(value: {
   objectId: string | number;

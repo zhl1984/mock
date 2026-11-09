@@ -81,6 +81,16 @@
           >
             <EditOutlined />
           </a-button>
+          <!-- 属性编辑始终可见，查看和质检模式也用来打开属性，不随只读隐藏。 -->
+          <a-button
+            type="text"
+            size="small"
+            :title="$t('scenarioTemplates.editProperty')"
+            :aria-label="$t('scenarioTemplates.editProperty')"
+            @click="handlePropertyEdit(item.id)"
+          >
+            <EditOutlined />
+          </a-button>
           <a-button
             v-if="visibilityEnabled"
             type="text"
@@ -180,6 +190,8 @@ const emit = defineEmits<{
   ): void;
   /** 模板不隐式选择其他对象，空值让父级同步清空属性上下文。 */
   (event: "active-change", value: ScenarioTemplateItemId | null): void;
+  /** 只通知被点击对象，是否打开属性面板由 layout 决定。 */
+  (event: "property-edit", value: ScenarioTemplateItemId): void;
   /** 显隐无需复制关联列表，调用方从自己的唯一对象状态读取关系。 */
   (
     event: "visibility-change",
@@ -271,6 +283,12 @@ function handleVisibilityChange(item: ScenarioObjectFormItem) {
     objectId: item.id,
     visible: item.visible === false,
   });
+}
+
+/** 打开属性只发出对象身份；只读仍允许查看，因此不检查 disabled。 */
+function handlePropertyEdit(id: ScenarioTemplateItemId) {
+  if (!props.items.some((item) => item.id === id)) return;
+  emit("property-edit", id);
 }
 
 /** 切换对象激活状态；再次点击当前对象允许取消选择。 */

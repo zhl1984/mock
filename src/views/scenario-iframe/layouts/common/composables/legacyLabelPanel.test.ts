@@ -82,6 +82,11 @@ describe("2D 旧公共入口兼容性", () => {
       expect(emit).toHaveBeenCalledWith("annotation-activate", {
         annotationId: "a",
       });
+      expect(emit).not.toHaveBeenCalledWith("property-open");
+      expect(emit).toHaveBeenCalledWith(
+        "property-sync",
+        expect.objectContaining({ objectId: "a" }),
+      );
       send("property", "PROPERTY_VALUES_CHANGE", {
         objectId: "a",
         values: { enabled: false },
@@ -102,8 +107,21 @@ describe("2D 旧公共入口兼容性", () => {
         annotationIds: ["a"],
         visible: false,
       });
+      emit.mockClear();
       panel.handleObjectActiveChange("global");
+      expect(panel.objectId.value).toBe("global");
+      expect(emit).not.toHaveBeenCalledWith("property-open");
+      expect(emit).toHaveBeenCalledWith(
+        "property-sync",
+        expect.objectContaining({ objectId: "global" }),
+      );
+      emit.mockClear();
+      panel.handlePropertyEdit("global");
       expect(emit).toHaveBeenCalledWith("property-open");
+      expect(emit).toHaveBeenCalledWith(
+        "property-sync",
+        expect.objectContaining({ objectId: "global" }),
+      );
       emit.mockClear();
       panel.handleObjectDelete({ id: "a" });
       expect(emit.mock.calls.map(([event]) => event)).toEqual([
@@ -235,6 +253,18 @@ describe("2D 旧公共入口兼容性", () => {
     expect(panel.objectId.value).toBe("object-1");
     expect(panel.annotationId.value).toBe("box-2");
     expect(panel.labelExpandToken.value).toBe(1);
+    expect(emit).not.toHaveBeenCalledWith(
+      "annotation-activate",
+      expect.anything(),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      "property-sync",
+      expect.objectContaining({ objectId: "object-1" }),
+    );
+    expect(emit).not.toHaveBeenCalledWith("property-open");
+    emit.mockClear();
+    panel.handlePropertyEdit("object-1");
+    expect(panel.annotationId.value).toBe("box-2");
     expect(emit).not.toHaveBeenCalledWith(
       "annotation-activate",
       expect.anything(),

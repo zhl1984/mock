@@ -535,7 +535,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 非 compact 标注对象面板的外层容器和内部内容面板均须占满宿主分配高度（`height: 100%`），不得随对象数量缩短。普通对象区域占据剩余高度并独立滚动，全局标签固定在面板底部；加载完成、空列表和少量对象时同样保持满高。compact 模式继续由业务布局控制高度，不受此规则影响。
 
-2D 标签面板按 UI 稿使用紧凑对象列表：两个面板标题字号为 16px，标签分组标题字号为 14px；标签标题展示色点、名称和括号数量，右侧使用 Ant Design Vue 的显隐与折叠图标，眼睛与折叠箭头统一为 15px。对象行展示圆形序号、对象名、10px 字号和 16px 行高的来源标记及显隐图标，不展示质检批注、重命名及下级标注 ID；标注模式在显隐图标后展示删除图标，质检和查看模式不显示删除入口。全局标签条目不展示对象级质检批注及删除图标。来源标记依据宿主对象 `sourceType` 展示，`MODEL` 为蓝色“AI”，`HUMAN` 为绿色“人工”，字段缺失或值无效时不猜测来源。宿主同步的普通对象按各自标签独立生成“标签名+递增数字”的展示名称，同一标签从 1 开始且不直接展示标注 ID。对象行仍以其首个标注 ID 驱动画布定位，隐藏展示层级不改变对象与标注的既有关系。点击删除图标后不弹出二次确认，先通过 `ANNOTATION_REMOVE` 通知宿主移除对象关联的全部标注，再发送 `ANNOTATIONS_SAVE_REQUEST`；宿主必须使用删除后的完整画布快照调用 1.6 标注保存接口，不能只改运行时状态。删除当前对象同时清空属性面板，删除其他对象保留当前选择。标注对象搜索输入宽 242px、高 36px；筛选按钮为 36px 正方形，两者间距 8px。
+2D 标签面板按 UI 稿使用紧凑对象列表：两个面板标题字号为 16px，标签分组标题字号为 14px；标签标题展示色点、名称和括号数量，右侧使用 Ant Design Vue 的显隐与折叠图标，眼睛与折叠箭头统一为 15px。对象行展示圆形序号、对象名、10px 字号和 16px 行高的来源标记，并在显隐图标前始终展示属性编辑图标，不展示质检批注、重命名及下级标注 ID；标注模式在显隐图标后展示删除图标，质检和查看模式不显示删除入口。全局标签条目不展示对象级质检批注及删除图标。来源标记依据宿主对象 `sourceType` 展示，`MODEL` 为蓝色“AI”，`HUMAN` 为绿色“人工”，字段缺失或值无效时不猜测来源。宿主同步的普通对象按各自标签独立生成“标签名+递增数字”的展示名称，同一标签从 1 开始且不直接展示标注 ID。对象行仍以其首个标注 ID 驱动画布定位，隐藏展示层级不改变对象与标注的既有关系。点击删除图标后不弹出二次确认，先通过 `ANNOTATION_REMOVE` 通知宿主移除对象关联的全部标注，再发送 `ANNOTATIONS_SAVE_REQUEST`；宿主必须使用删除后的完整画布快照调用 1.6 标注保存接口，不能只改运行时状态。删除当前对象同时清空属性面板，删除其他对象保留当前选择。标注对象搜索输入宽 242px、高 36px；筛选按钮为 36px 正方形，两者间距 8px。
 
 公共标签、质检表单和质检历史面板均不渲染场景工具栏，各工作台宿主必须自行提供入口并控制 iframe 显隐；不再使用 `panelRail` 兼容参数。
 
@@ -543,19 +543,19 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 面板标题栏关闭按钮使用 32px 正方形点击区和 Ant Design Vue 关闭图标，图标在按钮内水平、垂直居中。属性区域保留滚动能力但隐藏原生滚动条。属性面板底部内联批注区、保存按钮及分隔线仅在 `mode=quality` 时显示并固定，普通标注模式不预留底部高度。内联批注区按 UI 稿使用紧凑样式：标题为“对象批注”，依次展示“批注内容”多行输入和“批注类型”单选，类型使用普通单选按钮且默认“必须修改”；不展示目标摘要、填写说明、性质标签和字数统计。批注区使用 24px 左右内边距，保存区使用 16px 左右内边距，保存按钮文案为“保存”，按钮上方使用主题分隔线，保存区贴近面板底部。
 
-点击标签对象或固定标签条目都会激活该条目的属性上下文，并向属性面板发送 `PROPERTY_OBJECT_SYNC`（`objectId` 为条目 ID，`schema` 直接取对象模型携带的属性字段）。普通对象同时向宿主发送 `ANNOTATION_ACTIVATE` 定位其首个标注；全局标签没有画布标注 ID，通过 `PROPERTY_PANEL_OPEN` 请求宿主展开属性面板，不伪造标注关联。再次点击当前条目取消激活。
+点击标签对象、对象下的框或固定标签条目只更新当前选择，并发送 `PROPERTY_OBJECT_SYNC` 让已经打开的属性面板换成该对象的属性，但不发送 `PROPERTY_PANEL_OPEN`。普通对象向宿主发送 `ANNOTATION_ACTIVATE` 定位其首个标注；再次点击当前条目取消激活。每个对象行（含底部固定标签）在显隐图标前始终展示编辑图标，未选中时也显示。点击编辑图标后选中该对象：当前高亮框属于该对象时保留，否则定位到该对象的第一个画布框；随后发送 `PROPERTY_OBJECT_SYNC`（`objectId` 为条目 ID，`schema` 直接取对象模型携带的属性字段），再发送 `PROPERTY_PANEL_OPEN`。一个对象有多个框时，编辑图标在对象行上，不在每个框上。全局标签没有画布标注 ID，编辑时不伪造标注关联。不保留“选中对象即打开属性面板”的兼容分支；2D 与医疗共用该公共状态。road 后续直接接编辑事件，不再从选中动作打开属性。
 
 公共标签面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只提供业务加载状态，不重复实现加载布局。公共标签面板在业务加载结束后发出 `label-ready`（入站处理器已在 setup 内注册完成），2D 布局把它映射为 `LABEL_PANEL_READY`（target 为 scenario），场景收到后重发 `ANNOTATIONS_SYNC({ action: "sync" })`。iframe 的 `load` 早于 Vue 挂载与消息监听，宿主不得把它当作首次快照的就绪时机，否则首帧标注会丢失；不得为提前结束加载态而改变原通信时序。
 
 多帧工作台可额外发送 `ACTIVE_FRAMEID_SYNC`（target 为 label），载荷只有 `{ frameId }`。`frameId` 为安全整数或非空字符串。公共面板保留最近一次 `ANNOTATIONS_SYNC` 的全量 `annotations`，只展示 `annotation.frameId` 与当前帧相同的普通对象；底部全局标签不参与过滤。两条消息谁先到都保留，之后的全量同步沿用已收到的帧号。标注没有 `frameId` 时不猜测归属，不进入当前帧列表。当前选中框被帧过滤掉时只清除面板高亮，不发送 `annotation-activate`，避免把查看器拉回其他帧。从未收到 `ACTIVE_FRAMEID_SYNC` 时仍用全量标注建表，2D 等单帧场景不用发送该消息，也不改原有同步。无效帧号被忽略，不清除已经生效的帧。
 
-场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和属性快照，并发送 `PROPERTY_PANEL_OPEN` 让宿主展开属性浮层。不回传 `ANNOTATION_ACTIVATE`，避免宿主重复跳转或改写续写对象。找不到关联对象时不猜测归属，也不展开属性浮层。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
+场景向标签面板发送 `ANNOTATIONS_SYNC` 且 `action=active` 时，标签面板按 `annotation.annotationId` 反查关联对象，同步标签分组、对象高亮和当前框。不回传 `ANNOTATION_ACTIVATE`，避免宿主重复跳转或改写续写对象。发送 `PROPERTY_OBJECT_SYNC` 更新已打开的属性面板，不发送 `PROPERTY_PANEL_OPEN`。找不到关联对象时不猜测归属，也不展开属性浮层。2D 属性表单内 RADIO 与 MULTI_SELECTION 均使用三等分列布局，清除 Ant Design 默认相邻间距，保证同序号选项纵向对齐。
 
-两个 2D iframe 通过消息管理器协作：标签面板在对象激活、标签切换和收到 `PROPERTY_PANEL_READY` 时发送 `PROPERTY_OBJECT_SYNC`（含 `objectId`、`schema`、`values`、`qualityTarget`），属性面板据此渲染属性和内联质检表单；属性编辑后发送 `PROPERTY_VALUES_CHANGE`（含 `objectId` 与本次变化字段），标签面板按对象 ID 合并到本地可写副本。合并完成后标签面板必须向宿主发送 `ANNOTATION_ATTRIBUTES_CHANGE`，载荷包含 `objectId`、关联的 `annotationIds` 与完整 `labelAttributes`；宿主据此更新其几何对象保存快照，确保后续保存请求携带最新属性。对象激活同时向宿主发送 `ANNOTATION_ACTIVATE` 定位标注；对象删除后发送 `ANNOTATIONS_SAVE_REQUEST` 请求宿主持久化删除后的完整标注快照；属性面板的内联批注由布局直接调用质检问题保存接口，不经过宿主消息。
+两个 2D iframe 通过消息管理器协作：标签面板在切换选中对象、点击编辑图标和收到 `PROPERTY_PANEL_READY` 时发送 `PROPERTY_OBJECT_SYNC`（含 `objectId`、`schema`、`values`、`qualityTarget`），属性面板据此渲染属性和内联质检表单；属性编辑后发送 `PROPERTY_VALUES_CHANGE`（含 `objectId` 与本次变化字段），标签面板按对象 ID 合并到本地可写副本。合并完成后标签面板必须向宿主发送 `ANNOTATION_ATTRIBUTES_CHANGE`，载荷包含 `objectId`、关联的 `annotationIds` 与完整 `labelAttributes`；宿主据此更新其几何对象保存快照，确保后续保存请求携带最新属性。对象激活同时向宿主发送 `ANNOTATION_ACTIVATE` 定位标注；对象删除后发送 `ANNOTATIONS_SAVE_REQUEST` 请求宿主持久化删除后的完整标注快照；属性面板的内联批注由布局直接调用质检问题保存接口，不经过宿主消息。
 
 质检模式（`mode=quality`）和查看模式（`mode=view`）下，对象与全局标签的属性值只读：所有属性控件禁用，布局同时拒绝字段变更回调，不更新本地属性值或发送 `PROPERTY_VALUES_CHANGE`。只读限制仅作用于属性区，质检模式仍可填写批注、选择批注类型和保存。标注模式继续按原规则编辑属性；宿主同步快照和切换对象仍正常回显。验收时覆盖文本、数字、单选、多选、下拉等控件不可编辑，质检批注可保存，切换对象可查看对应属性，以及返回标注模式后恢复编辑。此变更复用既有消息和接口，不新增 API 或 mock。
 
-两个 iframe 的标题栏关闭按钮通过 `messageEvents` 定向发送：属性面板 `close` → `PROPERTY_PANEL_CLOSE`（场景），标签面板 `close` → `LABEL_PANEL_CLOSE`（场景）。宿主收到后只调整自身布局（收起属性面板，或把标签整栏收到 48px 工具栏），不销毁 iframe；面板的显隐由宿主决定，布局不自行卸载。属性面板关闭前还发送 `property-clear` → `PROPERTY_PANEL_CLEAR`（标签），标签面板据此清空对象选择，避免列表残留高亮，再次点击同一对象即可重新展开属性。
+两个 iframe 的标题栏关闭按钮通过 `messageEvents` 定向发送：属性面板 `close` → `PROPERTY_PANEL_CLOSE`（场景），标签面板 `close` → `LABEL_PANEL_CLOSE`（场景）。宿主收到后只调整自身布局（收起属性面板，或把标签整栏收到 48px 工具栏），不销毁 iframe；面板的显隐由宿主决定，布局不自行卸载。属性面板关闭前还发送 `property-clear` → `PROPERTY_PANEL_CLEAR`（标签），标签面板据此清空对象选择，避免列表残留高亮。再次展开属性需点击该对象的编辑图标。
 
 2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100, itemId })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
 
