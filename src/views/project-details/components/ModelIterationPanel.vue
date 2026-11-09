@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { graphic } from "echarts";
@@ -94,8 +95,8 @@ const option = computed<EChartsOption>(() => ({
         .map((item) => {
           const value = Array.isArray(item.value) ? item.value[1] : item.value;
           // 空准确率不拼接百分号，避免 tooltip 出现 null%。
-          if (value == null || value === "-") {
-            return `${item.marker ?? ""}${item.seriesName}: -`;
+          if (value == null || value === DEFAULT_EMPTY_TEXT) {
+            return `${item.marker ?? ""}${item.seriesName}: ${DEFAULT_EMPTY_TEXT}`;
           }
           const suffix =
             item.seriesName ===
@@ -223,9 +224,13 @@ const option = computed<EChartsOption>(() => ({
             t("projectManagement.detail.modelIteration.table.preLabelStage")
           }}</span
           ><span>{{ statusLabels[row.status] ?? row.status }}</span
-          ><span>{{ row.accuracy == null ? "-" : `${row.accuracy}%` }}</span
           ><span>{{
-            row.accuracyDelta == null ? "-" : `+${row.accuracyDelta}%`
+            row.accuracy == null ? DEFAULT_EMPTY_TEXT : `${row.accuracy}%`
+          }}</span
+          ><span>{{
+            row.accuracyDelta == null
+              ? DEFAULT_EMPTY_TEXT
+              : `+${row.accuracyDelta}%`
           }}</span>
         </div>
         <!-- 无迭代数据时仍保留表头，空态只替换表体行。 -->

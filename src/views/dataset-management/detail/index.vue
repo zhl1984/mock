@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import {
   computed,
   inject,
@@ -106,19 +107,19 @@ const basicItems = computed(() => {
     {
       key: "dataType",
       label: t("datasetManagement.detail.dataType"),
-      value: dataset?.dataType || "--",
+      value: dataset?.dataType || DEFAULT_EMPTY_TEXT,
     },
     {
       key: "description",
       label: t("datasetManagement.detail.description"),
-      value: dataset?.description?.trim() || "--",
+      value: dataset?.description?.trim() || DEFAULT_EMPTY_TEXT,
     },
     {
       key: "projectReferenceCount",
       label: t("datasetManagement.detail.projectReference"),
       value:
         dataset === null || dataset === undefined
-          ? "--"
+          ? DEFAULT_EMPTY_TEXT
           : t("datasetManagement.projectReferenceCount", {
               count: dataset.projectReferenceCount,
             }),
@@ -128,7 +129,7 @@ const basicItems = computed(() => {
       label: t("datasetManagement.detail.itemCount"),
       value:
         dataset === null || dataset === undefined
-          ? "--"
+          ? DEFAULT_EMPTY_TEXT
           : t("datasetManagement.detail.itemCountValue", {
               count: dataset.itemCount,
             }),
@@ -299,7 +300,7 @@ watch(datasetId, () => {
         <template #title>
           <div class="dataset-detail-head">
             <h1 class="dataset-detail-title font-xxl font-bold">
-              {{ detail?.name || "--" }}
+              {{ detail?.name || DEFAULT_EMPTY_TEXT }}
             </h1>
             <a-tag :color="statusColor">{{ statusText }}</a-tag>
           </div>

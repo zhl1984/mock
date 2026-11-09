@@ -106,8 +106,6 @@ const columns = computed<DmTableColumn<(typeof tableData.value)[number]>[]>(
       dataIndex: "description",
       width: 260,
       ellipsis: true,
-      // 描述允许留空，用节点保留空白，避免公共表格补充默认占位符。
-      customRender: ({ record }) => h("span", record.description),
     },
     {
       title: t("labelTemplate.table.actions"),

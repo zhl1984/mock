@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -260,7 +261,7 @@ onMounted(loadList);
               getQualityTaskStatusLabel(record.status)
             }}</Tag></template
           ><template v-else-if="column.key === 'deadlineAt'">{{
-            record.deadlineAt || "-"
+            record.deadlineAt || DEFAULT_EMPTY_TEXT
           }}</template
           ><template v-else-if="column.key === 'actions'"
             ><a-button type="link" size="small" @click="handleView(record)">{{

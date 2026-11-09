@@ -1,3 +1,4 @@
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import type { Dataset } from "@/api/dataset";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 import type { DatasetDisplayStatus } from "@/views/dataset-management/types";
@@ -42,7 +43,7 @@ export function buildDatasetDisplayRows(
   return datasets.map((dataset) => ({
     ...dataset,
     // 说明允许为空，列表统一以短横线表达未填写状态。
-    descriptionDisplay: dataset.description?.trim() || "-",
+    descriptionDisplay: dataset.description?.trim() || DEFAULT_EMPTY_TEXT,
     displayStatus: getDatasetDisplayStatus(dataset),
     statusDisplay: statusLabels[getDatasetDisplayStatus(dataset)],
   }));

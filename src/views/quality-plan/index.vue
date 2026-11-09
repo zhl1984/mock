@@ -363,12 +363,7 @@ onMounted(() => {
             </a-button>
           </template>
           <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'description'">
-              <span class="quality-plan-row-description">
-                {{ record.description || $t("qualityPlan.descriptionEmpty") }}
-              </span>
-            </template>
-            <template v-else-if="column.key === 'levels'">
+            <template v-if="column.key === 'levels'">
               {{ $t("qualityPlan.levelCount", { count: record.levelCount }) }}
             </template>
             <template v-else-if="column.key === 'dataFlow'">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, h, ref } from "vue";
 import {
   ExclamationCircleFilled,
@@ -177,7 +178,9 @@ function handleDelete(group: GroupRow): void {
       </template>
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'createTime'">
-          <span class="group-create-time">{{ record.createTime || "-" }}</span>
+          <span class="group-create-time">{{
+            record.createTime || DEFAULT_EMPTY_TEXT
+          }}</span>
         </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
@@ -220,7 +223,7 @@ function handleDelete(group: GroupRow): void {
 
 .group-description,
 .group-create-time {
-  color: var(--dm-text-3);
+  // color: var(--dm-text-3);
   overflow-wrap: anywhere;
 }
 

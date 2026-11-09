@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -444,7 +445,7 @@ defineExpose({ refresh: loadDetail });
                 t("taskManagement.taskDetail.fields.projectCode")
               }}</span>
               <span class="tdv-field-value">{{
-                detail.projectCode || "--"
+                detail.projectCode || DEFAULT_EMPTY_TEXT
               }}</span>
             </div>
             <div v-if="detail.batchNo !== null" class="tdv-field">

@@ -1,3 +1,4 @@
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import type { ModelConfigRecord } from "@/api/model-config";
 import type { ModelRecord } from "@/views/model-config/types";
 
@@ -5,10 +6,10 @@ import type { ModelRecord } from "@/views/model-config/types";
 export function formatModelAccessTime(
   value: string | null | undefined,
 ): string {
-  if (!value) return "--";
+  if (!value) return DEFAULT_EMPTY_TEXT;
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
+  if (Number.isNaN(date.getTime())) return DEFAULT_EMPTY_TEXT;
 
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -26,9 +27,9 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     apiKey: model.apiKey ?? "",
     confidence:
       (model.averageConfidence ?? model.accuracy) === null
-        ? "-"
+        ? DEFAULT_EMPTY_TEXT
         : String(model.averageConfidence ?? model.accuracy),
-    description: model.modelDesc ?? "-",
+    description: model.modelDesc ?? DEFAULT_EMPTY_TEXT,
     designerIds: (model.designerIds ?? []).filter(
       (id) => Number.isSafeInteger(id) && id > 0,
     ),
@@ -38,7 +39,7 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     labels: (model.labels ?? []).map((label) => ({
       outputLabelName: label.outputLabelName,
       platformLabelId: label.platformLabelId,
-      platformLabelName: label.platformLabelName ?? "-",
+      platformLabelName: label.platformLabelName ?? DEFAULT_EMPTY_TEXT,
     })),
     name: model.modelName,
     protocol:

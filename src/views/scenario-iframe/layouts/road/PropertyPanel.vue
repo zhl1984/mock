@@ -71,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, ref, watch } from "vue";
 import { Button as AButton, Input as AInput } from "ant-design-vue";
 import { CloseCircleOutlined, CopyOutlined } from "@ant-design/icons-vue";
@@ -106,17 +107,17 @@ const metadata = computed(() => [
   {
     key: "source",
     label: "scenarioRoad.source",
-    value: props.panel.source || "-",
+    value: props.panel.source || DEFAULT_EMPTY_TEXT,
   },
   {
     key: "annotator",
     label: "scenarioRoad.annotator",
-    value: props.panel.annotator || "-",
+    value: props.panel.annotator || DEFAULT_EMPTY_TEXT,
   },
   {
     key: "createdAt",
     label: "scenarioRoad.createdAt",
-    value: props.panel.createdAt || "-",
+    value: props.panel.createdAt || DEFAULT_EMPTY_TEXT,
   },
 ]);
 

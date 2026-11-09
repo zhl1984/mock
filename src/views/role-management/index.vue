@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, h, onMounted, ref } from "vue";
 import {
   ExclamationCircleFilled,
@@ -204,10 +205,12 @@ onMounted(() => void loadRoles());
       </template>
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'description'">
-          {{ record.description || "-" }}
+          {{ record.description || DEFAULT_EMPTY_TEXT }}
         </template>
         <template v-else-if="column.key === 'createTime'">
-          <span class="role-create-time">{{ record.createTime || "-" }}</span>
+          <span class="role-create-time">{{
+            record.createTime || DEFAULT_EMPTY_TEXT
+          }}</span>
         </template>
         <template v-else-if="column.key === 'actions'">
           <div class="table-actions">
@@ -255,7 +258,7 @@ onMounted(() => void loadRoles());
 }
 
 .role-create-time {
-  color: var(--dm-text-3);
+  // color: var(--dm-text-3);
   overflow-wrap: anywhere;
 }
 

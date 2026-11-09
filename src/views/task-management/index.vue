@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -133,7 +134,8 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     dataIndex: "projectTypeCategory",
     key: "projectTypeCategory",
     width: 130,
-    customRender: ({ record }) => record.projectTypeCategory ?? "--",
+    customRender: ({ record }) =>
+      record.projectTypeCategory ?? DEFAULT_EMPTY_TEXT,
     // 类型服务端单选筛选：候选为六个一级分类，选项值即查询参数值。
     dmFilter: {
       type: "enum",
@@ -160,7 +162,9 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     align: "center",
     // 项目未统计时后端返回 null，展示占位符避免渲染成 0。
     customRender: ({ record }) =>
-      record.dataCount == null ? "--" : formatThousands(record.dataCount, 0),
+      record.dataCount == null
+        ? DEFAULT_EMPTY_TEXT
+        : formatThousands(record.dataCount, 0),
   },
   {
     title: t("taskManagement.table.description"),
@@ -177,7 +181,7 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     sorter: true,
     width: 150,
     // 截止时间未配置时后端返回 null，展示占位符保持列对齐。
-    customRender: ({ record }) => record.deadline ?? "--",
+    customRender: ({ record }) => record.deadline ?? DEFAULT_EMPTY_TEXT,
   },
   {
     title: t("taskManagement.table.actions"),

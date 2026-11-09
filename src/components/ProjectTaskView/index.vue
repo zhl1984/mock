@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
@@ -241,7 +242,9 @@ const productionChartOption = computed<EChartsOption>(() => ({
         .map((item) => {
           const value = Array.isArray(item.value) ? item.value[1] : item.value;
           const display =
-            typeof value === "number" ? formatThousands(value, 0) : "-";
+            typeof value === "number"
+              ? formatThousands(value, 0)
+              : DEFAULT_EMPTY_TEXT;
           return [
             '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;min-width:150px;">',
             item.marker ?? "",
