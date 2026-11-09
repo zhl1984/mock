@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, h, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
@@ -106,6 +106,8 @@ const columns = computed<DmTableColumn<(typeof tableData.value)[number]>[]>(
       dataIndex: "description",
       width: 260,
       ellipsis: true,
+      // 描述允许留空，用节点保留空白，避免公共表格补充默认占位符。
+      customRender: ({ record }) => h("span", record.description),
     },
     {
       title: t("labelTemplate.table.actions"),
@@ -176,7 +178,8 @@ function handleDelete(record: LabelTemplateRecord) {
   if (busyId.value || record.modifiable !== true) return;
   Modal.confirm({
     class: "app-delete-confirm",
-    okButtonProps: { danger: true },
+    okButtonProps: { danger: true, size: "middle" },
+    cancelButtonProps: { size: "middle" },
     okType: "primary",
     title: t("labelTemplate.actions.delete"),
     content: t("labelTemplate.deleteConfirm", { name: record.name }),
