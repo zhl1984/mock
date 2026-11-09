@@ -4,6 +4,8 @@ import PanelValidation from '../examples/PanelValidation.vue'
 
 # 新开发面板验证
 
+表单草稿使用 sessionStorage 保存在当前标签页，刷新或站内返回后恢复事件配置、面板列表与地址、标注列表及编辑草稿。恢复后需手动加载面板和发送事件，不恢复运行中的请求、iframe 或日志；关闭标签页后按浏览器会话规则清理。
+
 输入真实面板地址，点击“加载面板”，即可通过真实 Scenario SDK 验证消息接收、发送、中继和数据收集。额外面板可配置不同或相同的 platform；platform 对应 `createIframe` 的 `options.type`，业务场景与 layout 仍通过 URL 参数指定。
 
 当前 SDK 仅支持同源通信。本地开发时，平台和 demo 分别按原来的 `yarn dev` 启动（平台 3000、demo 5080）。面板 URL 的 `/scenario-iframe/` 前缀已固定，只需填写 `embodied/1172/13572?layoutId=...` 等路径后缀，demo 会拼接同源地址并代理到 `http://localhost:3000`；无需填写域名、端口或固定前缀。修改 demo 配置后请重启 demo。

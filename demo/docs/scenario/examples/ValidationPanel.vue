@@ -6,6 +6,7 @@ import {
   readPanelUrl,
 } from "./panelValidation";
 import type { PanelType, ScenarioClient } from "./sdk";
+import { useValidationDraft } from "./useValidationDraft";
 
 const props = defineProps<{
   id: number;
@@ -20,6 +21,7 @@ const emit = defineEmits<{
 }>();
 const platform = ref<PanelType>(props.initialPlatform ?? "label");
 const url = ref("");
+useValidationDraft(`panel-${props.id}`, { platform, url });
 const host = ref<HTMLElement>();
 const error = ref("");
 const status = ref("未加载");
