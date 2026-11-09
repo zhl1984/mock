@@ -1,10 +1,10 @@
-# Page PRD skill · 2.0.0
+# Page PRD skill · 2.1.0
 
 `SKILL.md` 和 references/scripts 是可安装的团队技能。`assets/integration-source/` 是按本项目当前实现去除业务样例后的可审查参考源码，不会被安装器写入目标项目。
 
 ## 分享与安装
 
-将 `page-prd-2.0.0.zip` 发给团队成员并解压，然后按目标助手选择技能目录。Codex 支持 `~/.codex/skills/page-prd`；跨工具共享可选 `~/.agents/skills/page-prd`。只选一个目标即可。
+将 `page-prd-2.1.0.zip` 发给团队成员并解压，然后按目标助手选择技能目录。Codex 支持 `~/.codex/skills/page-prd`；跨工具共享可选 `~/.agents/skills/page-prd`。只选一个目标即可。
 
 ```sh
 node /解压目录/page-prd/scripts/install.mjs --target ~/.codex/skills/page-prd
@@ -20,3 +20,5 @@ python3 /路径/到/skill-creator/scripts/quick_validate.py /解压目录/page-p
 ```
 
 团队维护以仓库 `skills/page-prd/` 为源；更新后重建 ZIP 并增加版本号。只分享 ZIP 不会推送项目仓库或发布代码。
+
+2.1.0 增加每页迭代单选、正文归属突出、浏览器编辑归属及合并修订、版本化 Markdown/HTML 导出和显式迁移工具。

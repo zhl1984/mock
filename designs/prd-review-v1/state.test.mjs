@@ -17,7 +17,10 @@ test("真实路由只匹配已登记页面，目录限当前模块且按父子�
     [["login", "1"]],
   );
   const rows = directoryFor(pages, "project-list");
-  assert.equal(rows.length, 9);
+  assert.equal(
+    rows.length,
+    pages.filter((page) => page.module === "项目管理").length,
+  );
   for (const id of ["project-embodied-workbench", "project-image-workbench"]) {
     assert.ok(!rows.some((row) => row.page.id === id));
     const directory = directoryFor(pages, id);
@@ -137,4 +140,15 @@ test("任务管理五页独立成文，审核记录保持四级且不混入管�
     "task-review",
   );
   assert.ok(rows.every((row) => row.page.module === "任务管理"));
+});
+
+test("服务器归属校正后采用权威内容，但不覆盖请求期间的新输入", async () => {
+  const file = createFileSession(async () => ({
+    version: "server",
+    content: "权威归属正文",
+  }));
+  file.reset("page", "初始", "old");
+  file.change("客户端正文");
+  assert.equal(await file.save(), true);
+  assert.equal(file.content, "权威归属正文");
 });

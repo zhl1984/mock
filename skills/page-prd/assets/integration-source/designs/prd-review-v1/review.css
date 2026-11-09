@@ -947,3 +947,38 @@ textarea:focus-visible,
 body.pr-embedded > .pr-open {
   display: none !important;
 }
+
+/* 迭代归属只作用于正文；标题、表头、目录和历史保持既有排版。 */
+.pr-iteration-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 0.13rem;
+}
+.pr-iteration-control select {
+  max-width: 120px;
+  min-width: 72px;
+  height: 30px;
+  color: inherit;
+  background: var(--pr-surface, #fff);
+  border: 1px solid var(--pr-border, #d9dde3);
+  border-radius: 4px;
+}
+.pr-document [data-prd-iteration="selected"],
+.pr-document [data-prd-iteration="selected"] * {
+  font-weight: 700 !important;
+}
+.pr-document [data-prd-iteration="other"],
+.pr-document [data-prd-iteration="other"] * {
+  color: var(--pr-iteration-muted, #8b9098) !important;
+  font-weight: 400 !important;
+}
+@media (prefers-color-scheme: dark) {
+  .pr-document {
+    --pr-iteration-muted: #939ba7;
+  }
+  .pr-iteration-control select {
+    background: #252930;
+  }
+}

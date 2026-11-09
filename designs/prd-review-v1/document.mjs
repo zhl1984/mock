@@ -1,3 +1,4 @@
+import { readIterations } from "./iterations.mjs";
 /** 首版只支持界面中开放的Markdown结构；复杂代码块保留源码，不冒充通用编辑器。 */
 export const flowSource =
   "flowchart TD\nA[填写手机号] --> B[校验位数与号段]\nB --> C[查询注册状态]\nC --> D[获取验证码]\nD --> E[填写验证码并登录]";
@@ -45,7 +46,9 @@ function fence(language, source) {
 
 /** 将独立Markdown渲染为整篇可编辑正文，保留段落和表格结构。 */
 export function markdownToHtml(markdown) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const lines = readIterations(markdown)
+    .body.replace(/\r\n/g, "\n")
+    .split("\n");
   const blocks = [];
   let i = 0;
   while (i < lines.length) {

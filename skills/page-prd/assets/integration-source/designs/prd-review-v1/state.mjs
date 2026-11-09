@@ -83,6 +83,9 @@ export function createFileSession(write, notify = () => {}) {
             const response = await write(file.id, snapshot, file.version);
             file.version = response.version;
             file.dirty = file.content !== snapshot;
+            // 服务端恢复旧内容归属时同步权威元数据，不能覆盖保存期间的新输入。
+            if (!file.dirty && typeof response.content === "string")
+              file.content = response.content;
           }
           return true;
         } catch (error) {

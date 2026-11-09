@@ -4,4 +4,5 @@ export function createReviewServer(
   directory?: string,
   ids?: string[],
   assetsDirectory?: string,
+  options?: { manifestPath?: string },
 ): Server;

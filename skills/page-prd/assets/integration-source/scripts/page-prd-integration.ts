@@ -13,9 +13,12 @@ const assets = [
   "app.mjs",
   "comments.mjs",
   "document.mjs",
+  "iterations.mjs",
   "figures.mjs",
   "state.mjs",
   "review.css",
+  "assets/login-flow.svg",
+  "assets/review-architecture.svg",
 ];
 
 /** PRD只发布静态文档资源，本地写入由Vite处理，不注册或改写业务路由。 */
@@ -40,6 +43,8 @@ export function pagePrdIntegrationPlugin(): Plugin {
       const files = createReviewServer(
         join(directory, "documents"),
         manifest.pages.map((page) => page.id),
+        undefined,
+        { manifestPath: join(directory, "manifest.json") },
       );
       const prefix = base + "__page-prd/";
       server.middlewares.use((req, res, next) => {

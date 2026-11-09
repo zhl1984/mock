@@ -1,19 +1,76 @@
 import { createServer, request as proxyRequest } from "node:http";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename, unlink } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+import { URL } from "node:url";
+import process from "node:process";
+import console from "node:console";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join, basename, resolve } from "node:path";
 
+import {
+  readIterations,
+  updateIterations,
+  requirementUnits,
+} from "./iterations.mjs";
+
 const root = dirname(fileURLToPath(import.meta.url));
 const hash = (content) => createHash("sha256").update(content).digest("hex");
+
+/** 标题没有迭代高亮单位，但编辑标题仍应留下修订；代码块内的 # 不算标题。 */
+function revisionUnits(content) {
+  const body = readIterations(content).body;
+  const units = requirementUnits(body);
+  const codeLines = new Set(
+    units
+      .filter((unit) => unit.kind === "code")
+      .flatMap((unit) =>
+        Array.from(
+          { length: unit.end - unit.start },
+          (_, index) => unit.start + index,
+        ),
+      ),
+  );
+  const headings = body.split("\n").flatMap((text, index) => {
+    if (codeLines.has(index)) return [];
+    // 表头保持正常视觉，但字段含义变化必须进入本轮修订。
+    if (
+      text.trim().startsWith("|") &&
+      /^\|[\s:|-]+\|$/.test((body.split("\n")[index + 1] || "").trim())
+    ) {
+      return [
+        {
+          key:
+            "table-header:" +
+            text
+              .trim()
+              .split(/(?<!\\)\|/)
+              .map((cell) => cell.trim())
+              .join("|"),
+          text,
+        },
+      ];
+    }
+    if (!/^#{1,6} /.test(text)) return [];
+    return [
+      {
+        key: "heading:" + text.replace(/^#+ /, "").replace(/\*\*|\s/g, ""),
+        text,
+      },
+    ];
+  });
+  return [...units, ...headings];
+}
 
 /** 同一文件串行处理版本校验和写入，旧浏览器不能覆盖较新的文档。 */
 export function createReviewServer(
   directory = join(root, "documents"),
   ids = ["login", "project-list", "project-create"],
   assetsDirectory = join(directory, "assets"),
+  options = {},
 ) {
   let saves = Promise.resolve();
+  const sessions = new Map();
   return createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, {
@@ -117,8 +174,128 @@ export function createReviewServer(
                 message:
                   "文件已由其他窗口或本地工具修改，请先复制当前修改再重新加载",
               });
-            await writeFile(path, data.content, "utf8");
-            send(200, { version: hash(data.content) });
+            let content = data.content;
+            // 旧临时文档调用方没有 manifest，继续只保存正文。
+            if (!options.manifestPath) {
+              await writeFile(path, content, "utf8");
+              return send(200, { version: hash(content), content });
+            }
+            const previous = readIterations(current);
+            if (
+              !previous.iterations.includes(data.iteration) ||
+              typeof data.editSession !== "string" ||
+              !data.editSession.trim() ||
+              data.editSession.length > 200
+            )
+              return send(400, { message: "请选择文档已有迭代并提供编辑会话" });
+            // 客户端仅提交正文；归属必须从磁盘当前元数据重新推导。
+            content = updateIterations(
+              current,
+              readIterations(data.content).body,
+              data.iteration,
+            );
+            const manifest = JSON.parse(
+              await readFile(options.manifestPath, "utf8"),
+            );
+            const page = manifest.pages.find((page) => page.id === id);
+            if (!page || typeof page.module !== "string")
+              return send(400, { message: "文档未登记所属模块" });
+            const records = manifest.revisions?.[page.module] ?? [];
+            const sessionKey = JSON.stringify([id, data.editSession]);
+            const session = sessions.get(sessionKey);
+            // 不能复用历史 ID，亦不能把其他会话的编辑累计进旧基线。
+            if (
+              (!session &&
+                records.some(
+                  (record) =>
+                    record.id === data.editSession && record.pageId === id,
+                )) ||
+              (session &&
+                (session.last !== current ||
+                  session.iteration !== data.iteration))
+            )
+              return send(409, { message: "编辑会话已过期，请重新开始编辑" });
+            const baseline = session?.baseline ?? current;
+            // 恢复本轮删除的条目时，也恢复其原始迭代归属。
+            content = updateIterations(
+              baseline,
+              readIterations(data.content).body,
+              data.iteration,
+            );
+            const before = revisionUnits(baseline);
+            const after = revisionUnits(content);
+            const beforeKeys = new Set(before.map((unit) => unit.key));
+            const afterKeys = new Set(after.map((unit) => unit.key));
+            const added = after.filter((unit) => !beforeKeys.has(unit.key));
+            const deleted = before.filter((unit) => !afterKeys.has(unit.key));
+            const changed = added.length > 0 || deleted.length > 0;
+            const index = session
+              ? records.findIndex(
+                  (record) =>
+                    record.id === data.editSession && record.pageId === id,
+                )
+              : -1;
+            // 只撤销当前进程本轮创建的记录；绝不按日期或版本覆盖旧历史。
+            if (changed) {
+              const record = {
+                id: data.editSession,
+                pageId: id,
+                version: data.iteration,
+                date: new Intl.DateTimeFormat("sv-SE", {
+                  timeZone: "Asia/Shanghai",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }).format(new Date()),
+                content: [
+                  added.length
+                    ? "新增：" + added.map((unit) => unit.text).join("；")
+                    : "",
+                  deleted.length
+                    ? "删除：" + deleted.map((unit) => unit.text).join("；")
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              };
+              if (index < 0) records.push(record);
+              else records[index] = record;
+            } else if (index >= 0) records.splice(index, 1);
+            if (changed || index >= 0) {
+              manifest.revisions ??= {};
+              manifest.revisions[page.module] = records;
+              // 先完整暂存 manifest，再写正文；manifest 替换失败则原子恢复正文。
+              const temporary = options.manifestPath + ".tmp";
+              await writeFile(
+                temporary,
+                JSON.stringify(manifest, null, 2) + "\n",
+                "utf8",
+              );
+              try {
+                await writeFile(path + ".tmp", content, "utf8");
+                await rename(path + ".tmp", path);
+                try {
+                  await rename(temporary, options.manifestPath);
+                } catch (error) {
+                  await writeFile(path + ".tmp", current, "utf8");
+                  await rename(path + ".tmp", path);
+                  throw error;
+                }
+              } catch (error) {
+                // manifest 仍为原文件；清除已暂存内容后让保存队列继续处理重试。
+                await unlink(temporary);
+                throw error;
+              }
+            } else if (content !== current) {
+              await writeFile(path + ".tmp", content, "utf8");
+              await rename(path + ".tmp", path);
+            }
+            sessions.set(sessionKey, {
+              baseline,
+              last: content,
+              iteration: data.iteration,
+            });
+            send(200, { version: hash(content), content, revisions: records });
           })
           .catch(() =>
             send(500, { message: "文件写入失败，当前修改尚未保存" }),
@@ -136,6 +313,7 @@ export function createReviewServer(
         "review.css",
         "app.mjs",
         "document.mjs",
+        "iterations.mjs",
         "state.mjs",
         "comments.mjs",
         "figures.mjs",

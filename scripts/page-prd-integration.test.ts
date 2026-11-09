@@ -14,6 +14,10 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
+import {
+  readIterations,
+  requirementUnits,
+} from "../designs/prd-review-v1/iterations.mjs";
 import { pagePrdIntegrationPlugin } from "./page-prd-integration";
 
 describe("PRD附加资源不替换业务入口", () => {
@@ -49,7 +53,11 @@ describe("PRD附加资源不替换业务入口", () => {
         await readFile(join(root, "dist/__page-prd/manifest.json"), "utf8"),
       );
       expect(manifest.runtime.editable).toBe(false);
-      expect(manifest.pages).toHaveLength(60);
+      expect(manifest.pages).toHaveLength(
+        JSON.parse(
+          await readFile("designs/prd-review-v1/manifest.json", "utf8"),
+        ).pages.length,
+      );
       expect(manifest.pages.map((page: { path: string }) => page.path)).toEqual(
         expect.arrayContaining([
           "/login",
@@ -105,8 +113,16 @@ describe("PRD附加资源不替换业务入口", () => {
           (page: { id: string }) => page.id === "project-embodied-workbench",
         ),
       ).toMatchObject({ parent: null, module: "具身智能标注工作台" });
-      expect(manifest.revisions["2D图像标注"]).toEqual([]);
-      expect(manifest.revisions["具身智能标注工作台"]).toEqual([]);
+      expect(manifest.revisions["2D图像标注"] || []).toEqual(
+        JSON.parse(
+          await readFile("designs/prd-review-v1/manifest.json", "utf8"),
+        ).revisions["2D图像标注"] || [],
+      );
+      expect(manifest.revisions["具身智能标注工作台"]).toEqual(
+        JSON.parse(
+          await readFile("designs/prd-review-v1/manifest.json", "utf8"),
+        ).revisions["具身智能标注工作台"],
+      );
       for (const page of manifest.pages) {
         const file = JSON.parse(
           await readFile(
@@ -117,13 +133,12 @@ describe("PRD附加资源不替换业务入口", () => {
         expect(file.content, page.id).toContain("## 功能说明");
         expect(file.content, page.id).toContain("## 交互逻辑");
         expect(file.content, page.id).toContain("## 规则与限制");
-        // 版本标识必须进入随业务页面发布的正文，混合页继续保留 v0.8 基线。
-        const entirelyNew =
-          page.module === "场景列表" ||
-          page.id === "project-embodied-workbench";
-        expect(file.content, page.id).toContain(
-          entirelyNew ? "迭代归属：**v0.9**" : "**v0.8**",
-        );
+        // 归属元数据随文件发布，阅读正文不再泄露版本标识。
+        const data = readIterations(file.content);
+        expect(data.iterations.length, page.id).toBeGreaterThan(0);
+        expect(data.body, page.id).not.toMatch(/迭代归属|【v0\.[89]|v0\.[89]/);
+        for (const unit of requirementUnits(data.body))
+          expect(data.iterations, page.id).toContain(data.owners[unit.key]);
       }
       const doc = JSON.parse(
         await readFile(
@@ -141,7 +156,11 @@ describe("PRD附加资源不替换业务入口", () => {
       );
       expect(overview.content).toContain("数据总览 PRD");
       expect(overview.content).toContain("暂无数据");
-      expect(manifest.revisions["数据总览"]).toEqual([
+      expect(
+        manifest.revisions["数据总览"].filter(
+          (row: { id?: string }) => row.id !== "prd-iterations-2026-11-08",
+        ),
+      ).toEqual([
         expect.objectContaining({
           version: "v0.8",
           pageIds: ["executive-dashboard"],

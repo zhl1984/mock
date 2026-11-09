@@ -58,7 +58,11 @@ describe("任务管理正式PRD完整性", () => {
     expect(review).toContain("审核已驳回，标注任务已恢复进行中");
     expect(review).toContain("未可靠关联审核任务");
     // 标识本次确认的需求归属，具身入口不会把整套任务管理升为 v0.9。
-    expect(manifest.revisions["任务管理"]).toEqual([
+    expect(
+      manifest.revisions["任务管理"].filter(
+        (row: { id?: string }) => row.id !== "prd-iterations-2026-11-08",
+      ),
+    ).toEqual([
       expect.objectContaining({
         version: "v0.8",
         pageIds: pages.map((page: { id: string }) => page.id),
