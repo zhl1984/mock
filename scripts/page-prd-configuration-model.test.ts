@@ -17,7 +17,7 @@ interface PrdManifest {
 
 describe("配置与模型正式PRD", () => {
   it.each([
-    ["label", "标签模版", "label-management"],
+    ["label", "标签模板", "label-management"],
     ["quality-plan", "质检方案", "quality-plan"],
     ["model", "模型管理", "model-config"],
   ])("%s 四页独立且目录归属正确", async (prefix, module, path) => {

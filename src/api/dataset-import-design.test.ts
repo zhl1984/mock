@@ -100,7 +100,7 @@ describe("统一导入边界", () => {
     expect(mocks.write).not.toHaveBeenCalled();
   });
   it.each(["browser", "storage"] as const)(
-    "COCO的%s导入不要求模版或映射，也不创建审核结果",
+    "COCO的%s导入不要求模板或映射，也不创建审核结果",
     async (source) => {
       const input = {
         name: "COCO素材",

@@ -74,8 +74,8 @@ beforeEach(() => {
   fixture.available = true;
   fixture.sources = [];
   fixture.templates.mockResolvedValue([
-    { value: "T1", label: "车辆模版" },
-    { value: "T2", label: "其他模版" },
+    { value: "T1", label: "车辆模板" },
+    { value: "T2", label: "其他模板" },
   ]);
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -91,7 +91,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("继承标注来源展示", () => {
-  it("真实来源未接入时禁用开关，只显示能力提示且不请求模版", async () => {
+  it("真实来源未接入时禁用开关，只显示能力提示且不请求模板", async () => {
     fixture.available = false;
     const { container, selected } = await mount(["sha-long-id"]);
     expect(
@@ -103,7 +103,7 @@ describe("继承标注来源展示", () => {
     expect(fixture.templates).not.toHaveBeenCalled();
     expect(selected.value.enabled).toBe(false);
   });
-  it("唯一结果自动关联模版与来源，缺失项仅计数", async () => {
+  it("唯一结果自动关联模板与来源，缺失项仅计数", async () => {
     fixture.sources = [source("a")];
     const { container, selected } = await mount(["sha-long-id", "missing"]);
     container.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
@@ -113,7 +113,7 @@ describe("继承标注来源展示", () => {
       templateId: "T1",
       projectIds: ["P-a"],
     });
-    expect(container.textContent).toContain("车辆模版");
+    expect(container.textContent).toContain("车辆模板");
     expect(container.textContent).toContain(
       "1 张可继承 · 1 张保持待标注 · 0 张待选择结果",
     );
@@ -147,13 +147,13 @@ describe("继承标注来源展示", () => {
     expect(selected.value.choices).toEqual({ "sha-long-id": "b" });
     expect(fixture.ready).toHaveBeenLastCalledWith(true);
   });
-  it("多个模版不默认采用第一项，要求选择后再统计", async () => {
+  it("多个模板不默认采用第一项，要求选择后再统计", async () => {
     fixture.sources = [source("a"), source("b", "T2")];
     const { container, selected } = await mount(["sha-long-id"]);
     container.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await nextTick();
     expect(selected.value.templateId).toBe("");
-    expect(container.textContent).toContain("目标标签模版");
+    expect(container.textContent).toContain("目标标签模板");
     expect(container.textContent).not.toContain("张可继承");
     expect(fixture.ready).toHaveBeenLastCalledWith(false);
   });

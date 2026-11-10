@@ -127,7 +127,7 @@ class PlatformService:
         """Delegate recommendation context and caching without changing the user search path."""
         return self.recommender.recommend(user,query,scene,refresh)
     def search(self,user,query,record=True):
-        """Threshold is applied to every scoped vector; never a fabricated keyword score or top-N cutoff."""
+        """Filter by vector threshold before suppression; obsolete limit never caps recall."""
         threshold=query.get('threshold',0.6)
         if not query.get('text','').strip() or not 0<=threshold<=1 or not query.get('datasetIds'):
             raise ValueError('检索文字、范围或门槛无效')
@@ -152,24 +152,38 @@ class PlatformService:
             vector=np.frombuffer(self.repo.vector(hit['sampleId'],state['settings']['model']),dtype=np.float32)
             if query.get('suppress') and any(float(vector@v)>=0.985 for v in kept): continue
             kept.append(vector); visible.append(hit)
+        suppressed=len(hits)-len(visible)
         snapshot={'id':uuid.uuid4().hex,'userId':user,'createdAt':now(),'query':query,'hits':visible,
-                  'matched':len(hits),'suppressed':len(hits)-len(visible),'modelVersion':state['settings']['model']}
+                  'matched':len(hits),'suppressed':suppressed,'modelVersion':state['settings']['model']}
         # Recommendation validation must not create user history or persistent snapshots.
         if record: self.repo.change(lambda s:s['histories'].insert(0,snapshot))
         return snapshot
     def add_candidates(self,user,search_id,ids):
-        """Candidate membership must originate from this user's fixed search snapshot."""
+        """Validate current-stage selections and append provenance without destroying older sources."""
+        if not isinstance(ids,list) or not ids or any(not isinstance(i,str) for i in ids):
+            raise ValueError('候选选择无效')
         def change(state):
+            """Only successful, above-threshold task members may enter the pool after reranking."""
             snap=next((h for h in state['histories'] if h['id']==search_id and h['userId']==user),None)
             if not snap or any(i not in {h['sampleId'] for h in snap['hits']} for i in ids): raise ValueError('选择已失效')
+            task=snap.get('rerank')
+            scores={item['sampleId']:item['rerankScore'] for item in task['results']} if task else {}
+            if task:
+                if task['status'] in ('queued','running','pausing'): raise ValueError('重排处理中不可加入候选')
+                if any(i not in scores or (task['threshold'] is not None and scores[i]<task['threshold']) for i in ids):
+                    raise ValueError('选择不属于当前重排成功且过门槛的结果')
             for sample in set(ids):
                 hit=next(h for h in snap['hits'] if h['sampleId']==sample)
                 entry=next((c for c in state['candidates'] if c['sampleId']==sample),None)
                 if not entry:
                     entry={'sampleId':sample,'addedAt':now(),'contexts':[],'generatedIds':[]}; state['candidates'].append(entry)
-                if not any(c['searchId']==search_id for c in entry['contexts']):
-                    entry['contexts'].append({'searchId':search_id,'query':snap['query']['text'],'sceneId':snap['query']['sceneId'],
-                                              'score':hit['score'],'datasetIds':hit['datasetIds'],'threshold':snap['query']['threshold']})
+                context={'searchId':search_id,'query':snap['query']['text'],'sceneId':snap['query']['sceneId'],
+                         'score':hit['score'],'datasetIds':hit['datasetIds'],'threshold':snap['query'].get('threshold',0.6)}
+                # Keep the original embedding source and the threshold used at each rerank addition.
+                if task:
+                    context.update(rerankScore=scores[sample],rerankModel=task['model'],
+                                   rerankRevision=task['revision'],rerankThreshold=task['threshold'])
+                if context not in entry['contexts']: entry['contexts'].append(context)
         self.repo.change(change)
     def generate(self,form):
         """Selection datasets reference the same immutable images; no file copies are made."""

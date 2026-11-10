@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import { message } from "ant-design-vue";
 import {
   PlusOutlined,
@@ -11,7 +19,11 @@ import {
   testVectorConnection,
   testStorageConnection,
   testGenerationConnection,
+  testMultimodalConnection,
+  defaultMultimodalSettings,
   defaultGenerationSettings,
+  defaultRerankerSettings,
+  testRerankerConnection,
   type ConnectionTest,
   type SearchSettings,
 } from "@/api/semantic-search";
@@ -40,8 +52,11 @@ async function load() {
   try {
     await store.refresh();
     form.value = structuredClone(store.state!.settings);
-    // 旧设置没有生成服务字段，草稿补齐默认值并在下次保存时一并提交。
+    // 旧配置补齐独立模型草稿；重排默认关闭，保存时再一并提交。
+    form.value.multimodal ??= { ...defaultMultimodalSettings };
     form.value.generation ??= { ...defaultGenerationSettings };
+    form.value.reranker ??= { ...defaultRerankerSettings };
+    form.value.reranker.threshold ??= 0.5;
     error.value = false;
   } catch {
     error.value = true;
@@ -64,6 +79,34 @@ async function save() {
       !form.value.generation.model.trim())
   ) {
     message.warning(tr("generationRequired"));
+    return;
+  }
+  // 服务启用时才要求完整配置，关闭允许保留未完成草稿。
+  if (
+    form.value.reranker?.enabled &&
+    (!form.value.reranker.endpoint.trim() || !form.value.reranker.model.trim())
+  ) {
+    message.warning(tr("rerankerRequired"));
+    return;
+  }
+  // 新模型配置独立保存，禁用时可保留空草稿。
+  if (
+    form.value.multimodal?.enabled &&
+    (!form.value.multimodal.endpoint.trim() ||
+      !form.value.multimodal.model.trim())
+  ) {
+    message.warning(tr("multimodalRequired"));
+    return;
+  }
+  // 默认值为必填项，启用或关闭均不允许空值。
+  const threshold = form.value.reranker?.threshold;
+  if (
+    threshold == null ||
+    !Number.isFinite(threshold) ||
+    threshold < 0 ||
+    threshold > 1
+  ) {
+    message.warning(tr("rerankerThresholdInvalid"));
     return;
   }
   saving.value = true;
@@ -103,11 +146,16 @@ function removeConnection(id: string) {
 }
 const tests = shallowRef<Record<string, { ok: boolean; text: string }>>({});
 const testing = ref<string>();
-let generationRevision = 0;
+let modelRevision = 0;
 // 即使参数修改后恢复原值，旧请求也不再代表当前草稿。
 watch(
-  () => JSON.stringify(form.value?.generation),
-  () => generationRevision++,
+  () =>
+    JSON.stringify([
+      form.value?.generation,
+      form.value?.reranker,
+      form.value?.multimodal,
+    ]),
+  () => modelRevision++,
   { flush: "sync" },
 );
 /** 地址变化后失效旧版本和连通结果，避免显示另一服务的信息。 */
@@ -127,47 +175,55 @@ watch(
 async function testConnection(id: string) {
   if (!form.value || testing.value) return;
   const connection = form.value.connections.find((item) => item.id === id);
-  const generation = form.value.generation;
-  if (id === "generation" && !generation?.enabled) return;
+  const modelKey =
+    id === "generation" || id === "reranker" || id === "multimodal"
+      ? id
+      : undefined;
+  const modelService = modelKey ? form.value[modelKey] : undefined;
+  if (modelKey && !modelService?.enabled) return;
   const endpoint =
     id === "vector"
       ? form.value.endpoint
-      : id === "generation"
-        ? generation?.endpoint
+      : modelKey
+        ? modelService?.endpoint
         : connection?.endpoint;
   if (!endpoint?.trim()) {
     message.warning(tr("endpointRequired"));
     return;
   }
-  if (id === "generation" && !generation?.model.trim()) {
-    message.warning(tr("generationRequired"));
+  if (modelKey && !modelService?.model.trim()) {
+    message.warning(tr(`${modelKey}Required`));
     return;
   }
   const draft = form.value;
-  const revision = generationRevision;
+  const revision = modelRevision;
   const parameters = JSON.stringify(
-    id === "vector" ? endpoint : id === "generation" ? generation : connection,
+    id === "vector" ? endpoint : (modelService ?? connection),
   );
   testing.value = id;
   try {
     const result: ConnectionTest | undefined =
       id === "vector"
         ? await testVectorConnection(endpoint)
-        : id === "generation" && generation
-          ? await testGenerationConnection({ ...generation })
-          : connection
-            ? await testStorageConnection(connection)
-            : undefined;
+        : id === "generation" && modelService
+          ? await testGenerationConnection({ ...modelService })
+          : id === "reranker" && modelService
+            ? await testRerankerConnection({ ...modelService })
+            : id === "multimodal" && modelService
+              ? await testMultimodalConnection({ ...modelService })
+              : connection
+                ? await testStorageConnection(connection)
+                : undefined;
     if (!result?.ok) throw new Error(tr("failed"));
     // 丢弃重置或修改参数期间返回的结果。
     if (
       form.value !== draft ||
-      (id === "generation" && revision !== generationRevision) ||
+      (modelKey && revision !== modelRevision) ||
       JSON.stringify(
         id === "vector"
           ? draft.endpoint
-          : id === "generation"
-            ? draft.generation
+          : modelKey
+            ? draft[modelKey]
             : draft.connections.find((item) => item.id === id),
       ) !== parameters
     )
@@ -181,8 +237,8 @@ async function testConnection(id: string) {
         text:
           id === "vector"
             ? tr("vectorTestPassed", { dimension: result.dimension ?? 0 })
-            : id === "generation"
-              ? tr("generationTestPassed", {
+            : modelKey
+              ? tr(`${modelKey}TestPassed`, {
                   model: result.model ?? "",
                   elapsedMs: result.elapsedMs ?? 0,
                 })
@@ -192,12 +248,12 @@ async function testConnection(id: string) {
   } catch (cause) {
     if (
       form.value !== draft ||
-      (id === "generation" && revision !== generationRevision) ||
+      (modelKey && revision !== modelRevision) ||
       JSON.stringify(
         id === "vector"
           ? draft.endpoint
-          : id === "generation"
-            ? draft.generation
+          : modelKey
+            ? draft[modelKey]
             : draft.connections.find((item) => item.id === id),
       ) !== parameters
     )
@@ -213,6 +269,10 @@ async function testConnection(id: string) {
     testing.value = undefined;
   }
 }
+// 页面卸载后不再发布尚未完成的连接测试结论。
+onUnmounted(() => {
+  modelRevision++;
+});
 onMounted(load);
 </script>
 <template>
@@ -326,6 +386,128 @@ onMounted(load);
               </div>
             </a-form-item>
           </div>
+        </template>
+        <template v-if="form.multimodal">
+          <a-divider />
+          <h2 class="font-md font-bold">{{ tr("multimodalService") }}</h2>
+          <a-form-item :label="tr('multimodalEnabled')">
+            <a-switch
+              v-model:checked="form.multimodal.enabled"
+              :aria-label="tr('multimodalEnabled')"
+            />
+          </a-form-item>
+          <div class="sset-service-row flex gap-16">
+            <a-form-item
+              :label="tr('multimodalEndpoint')"
+              :required="form.multimodal.enabled"
+            >
+              <a-input
+                v-model:value="form.multimodal.endpoint"
+                :aria-label="tr('multimodalEndpoint')"
+                :disabled="!form.multimodal.enabled"
+                :placeholder="tr('endpointPlaceholder')"
+              />
+            </a-form-item>
+            <a-form-item
+              :label="tr('multimodalModel')"
+              :required="form.multimodal.enabled"
+              class="sset-model-field"
+            >
+              <div class="sset-model-controls items-center gap-8">
+                <a-input
+                  v-model:value="form.multimodal.model"
+                  :aria-label="tr('multimodalModel')"
+                  :disabled="!form.multimodal.enabled"
+                />
+                <a-tooltip :title="tr('multimodalTest')">
+                  <a-button
+                    :aria-label="tr('multimodalTest')"
+                    :loading="testing === 'multimodal'"
+                    :disabled="
+                      !form.multimodal.enabled ||
+                      (!!testing && testing !== 'multimodal')
+                    "
+                    @click="testConnection('multimodal')"
+                    ><template #icon><ApiOutlined /></template
+                  ></a-button>
+                </a-tooltip>
+                <span
+                  v-if="tests.multimodal"
+                  role="status"
+                  class="sset-test-result"
+                  :class="{ 'sset-test-result--error': !tests.multimodal.ok }"
+                  >{{ tests.multimodal.text }}</span
+                >
+              </div>
+            </a-form-item>
+          </div>
+        </template>
+        <template v-if="form.reranker">
+          <a-divider />
+          <h2 class="font-md font-bold">{{ tr("rerankerService") }}</h2>
+          <a-form-item :label="tr('rerankerEnabled')">
+            <a-switch
+              v-model:checked="form.reranker.enabled"
+              :aria-label="tr('rerankerEnabled')"
+            />
+          </a-form-item>
+          <div class="sset-service-row flex gap-16">
+            <a-form-item
+              :label="tr('rerankerEndpoint')"
+              :required="form.reranker.enabled"
+            >
+              <a-input
+                v-model:value="form.reranker.endpoint"
+                :aria-label="tr('rerankerEndpoint')"
+                :disabled="!form.reranker.enabled"
+                :placeholder="tr('endpointPlaceholder')"
+              />
+            </a-form-item>
+            <a-form-item
+              :label="tr('rerankerModel')"
+              :required="form.reranker.enabled"
+              class="sset-model-field"
+            >
+              <div class="sset-model-controls items-center gap-8">
+                <a-input
+                  v-model:value="form.reranker.model"
+                  :aria-label="tr('rerankerModel')"
+                  :disabled="!form.reranker.enabled"
+                />
+                <a-tooltip :title="tr('rerankerTest')">
+                  <a-button
+                    :aria-label="tr('rerankerTest')"
+                    :loading="testing === 'reranker'"
+                    :disabled="
+                      !form.reranker.enabled ||
+                      (!!testing && testing !== 'reranker')
+                    "
+                    @click="testConnection('reranker')"
+                    ><template #icon><ApiOutlined /></template
+                  ></a-button>
+                </a-tooltip>
+                <span
+                  v-if="tests.reranker"
+                  role="status"
+                  class="sset-test-result"
+                  :class="{ 'sset-test-result--error': !tests.reranker.ok }"
+                  >{{ tests.reranker.text }}</span
+                >
+              </div>
+            </a-form-item>
+          </div>
+          <a-form-item :label="tr('defaultRerankThreshold')" required>
+            <a-input-number
+              v-model:value="form.reranker.threshold"
+              :min="0"
+              :max="1"
+              :step="0.05"
+              :precision="2"
+              :disabled="!form.reranker.enabled"
+              :placeholder="tr('rerankThresholdPlaceholder')"
+              :aria-label="tr('defaultRerankThreshold')"
+            />
+          </a-form-item>
         </template>
       </a-form>
       <a-divider />

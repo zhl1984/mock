@@ -22,7 +22,7 @@ export const LABEL_TEMPLATE_STORAGE_KEY = "label-template-mocks";
 const DEFAULT_LABEL_TEMPLATES: LabelTemplateMock[] = [
   {
     id: "0001",
-    name: "机动车标签模版",
+    name: "机动车标签模板",
     category: "image",
     dataType: "image-2d",
     modelMatch: "yes",
@@ -31,7 +31,7 @@ const DEFAULT_LABEL_TEMPLATES: LabelTemplateMock[] = [
   },
   {
     id: "0002",
-    name: "城市道路点云标注模版",
+    name: "城市道路点云标注模板",
     category: "point-cloud",
     dataType: "point-cloud-3d",
     modelMatch: "no",
@@ -40,7 +40,7 @@ const DEFAULT_LABEL_TEMPLATES: LabelTemplateMock[] = [
   },
   {
     id: "0003",
-    name: "客服文本分类模版",
+    name: "客服文本分类模板",
     category: "text",
     dataType: "text-summary",
     modelMatch: "yes",
@@ -49,7 +49,7 @@ const DEFAULT_LABEL_TEMPLATES: LabelTemplateMock[] = [
   },
   {
     id: "0004",
-    name: "大模型回答评测模版",
+    name: "大模型回答评测模板",
     category: "large-model",
     dataType: "large-model-evaluation",
     modelMatch: "no",
@@ -58,7 +58,7 @@ const DEFAULT_LABEL_TEMPLATES: LabelTemplateMock[] = [
   },
   {
     id: "0005",
-    name: "语音转录模版",
+    name: "语音转录模板",
     category: "audio-video",
     dataType: "audio-transcription",
     modelMatch: "yes",
@@ -67,7 +67,7 @@ const DEFAULT_LABEL_TEMPLATES: LabelTemplateMock[] = [
   },
   {
     id: "0006",
-    name: "图片采集模版",
+    name: "图片采集模板",
     category: "collection",
     dataType: "image-collection",
     modelMatch: "no",
@@ -107,24 +107,24 @@ async function getTemplateSequence(
   return Math.max(sequence, 0, ...templates.map((item) => Number(item.id)));
 }
 
-/** 分配持久化递增 ID，防止删除后创建的新模版读取旧编辑数据。 */
+/** 分配持久化递增 ID，防止删除后创建的新模板读取旧编辑数据。 */
 async function getNextTemplateId(
   templates: readonly LabelTemplateMock[],
 ): Promise<string> {
   const next = (await getTemplateSequence(templates)) + 1;
-  // 先占用序号；后续列表写入失败最多产生空号，不会重复分配旧模版 ID。
+  // 先占用序号；后续列表写入失败最多产生空号，不会重复分配旧模板 ID。
   await writeMockStorage(`${LABEL_TEMPLATE_STORAGE_KEY}:sequence`, next);
   return String(next).padStart(4, "0");
 }
 
-/** 保存标签模版列表；写入失败直接交由操作页面反馈。 */
+/** 保存标签模板列表；写入失败直接交由操作页面反馈。 */
 async function saveLabelTemplateMocks(
   templates: LabelTemplateMock[],
 ): Promise<void> {
   await writeMockStorage(LABEL_TEMPLATE_STORAGE_KEY, templates);
 }
 
-/** 读取项目文件中的模版，仅没有记录时采用源码默认集合。 */
+/** 读取项目文件中的模板，仅没有记录时采用源码默认集合。 */
 export async function getLabelTemplateMocks(): Promise<LabelTemplateMock[]> {
   const stored = await readMockStorage(
     LABEL_TEMPLATE_STORAGE_KEY,
@@ -139,7 +139,7 @@ export async function getLabelTemplateMocks(): Promise<LabelTemplateMock[]> {
   );
 }
 
-/** 复制指定模版并分配下一个四位 ID。 */
+/** 复制指定模板并分配下一个四位 ID。 */
 export async function copyLabelTemplateMock(
   id: string,
 ): Promise<LabelTemplateMock | null> {
@@ -158,7 +158,7 @@ export async function copyLabelTemplateMock(
   return copy;
 }
 
-/** 创建标签模版 Mock，模型匹配默认关闭。 */
+/** 创建标签模板 Mock，模型匹配默认关闭。 */
 export async function createLabelTemplateMock(
   input: CreateLabelTemplateMockInput,
 ): Promise<LabelTemplateMock> {
@@ -174,7 +174,7 @@ export async function createLabelTemplateMock(
   return template;
 }
 
-/** 删除指定模版并持久化列表，保留序号避免旧编辑数据串入新模版。 */
+/** 删除指定模板并持久化列表，保留序号避免旧编辑数据串入新模板。 */
 export async function deleteLabelTemplateMock(id: string): Promise<boolean> {
   const templates = await getLabelTemplateMocks();
   const remainingTemplates = templates.filter((item) => item.id !== id);
@@ -188,14 +188,14 @@ export async function deleteLabelTemplateMock(id: string): Promise<boolean> {
   return true;
 }
 
-/** 根据编号读取模版，与列表共享文件中的编辑名称。 */
+/** 根据编号读取模板，与列表共享文件中的编辑名称。 */
 export async function getLabelTemplateMock(
   id: string,
 ): Promise<LabelTemplateMock | null> {
   return (await getLabelTemplateMocks()).find((item) => item.id === id) ?? null;
 }
 
-/** 更新并持久化模版基础信息。 */
+/** 更新并持久化模板基础信息。 */
 export async function updateLabelTemplateMock(
   id: string,
   updates: Partial<Pick<LabelTemplateMock, "name" | "description">>,

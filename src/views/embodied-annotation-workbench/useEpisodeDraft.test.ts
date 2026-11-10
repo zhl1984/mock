@@ -28,10 +28,10 @@ async function setup() {
     ...(await getLocalProjectDetail("PJ202609230001"))!,
     projectName: "测试具身智能",
     sceneName: "具身智能",
-    labelTemplate: { name: "机动车标签模版", modelMatch: "no" },
+    labelTemplate: { name: "机动车标签模板", modelMatch: "no" },
   });
   await writeTestMockRecord("label-template-mocks", [
-    { id: "0001", name: "机动车标签模版" },
+    { id: "0001", name: "机动车标签模板" },
   ]);
   await writeTestMockRecord("label-template-editor:0001", templateFixture);
   const context = {

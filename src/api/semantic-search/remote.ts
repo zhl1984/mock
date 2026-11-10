@@ -10,6 +10,8 @@ import type {
   GenerateInput,
   SearchSettings,
   GenerationSettings,
+  MultimodalSettings,
+  RerankerSettings,
   SearchRecommendations,
 } from "./types";
 
@@ -22,6 +24,19 @@ export const defaultGenerationSettings: GenerationSettings = {
   enabled: true,
   endpoint: `${liveSearchRoot}/generation`,
   model: "Qwen3-VL-2B-Instruct",
+};
+/** 旧环境未声明重排服务时保持关闭，不伪报已经部署。 */
+export const defaultRerankerSettings: RerankerSettings = {
+  enabled: false,
+  endpoint: `${liveSearchRoot}/reranker`,
+  model: "Qwen3-VL-Reranker-2B",
+  threshold: 0.5,
+};
+/** 旧环境默认关闭，只有已部署服务声明配置后才启用。 */
+export const defaultMultimodalSettings: MultimodalSettings = {
+  enabled: false,
+  endpoint: `${liveSearchRoot}/multimodal`,
+  model: "Qwen2.5-VL-7B-Instruct-AWQ",
 };
 const client = axios.create({
   baseURL: liveSearchRoot,
@@ -148,6 +163,39 @@ export async function testGenerationConnection(
     throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
   return result;
 }
+/** 重排探针返回真实图文分数及具体部署版本。 */
+export interface RerankerConnectionTest extends GenerationConnectionTest {
+  revision: string;
+  score: number;
+}
+/** 提交重排配置执行真实图文评分；失败不得用向量或健康检查结果代替。 */
+export async function testRerankerConnection(
+  config: RerankerSettings,
+): Promise<RerankerConnectionTest> {
+  const result = await remoteRequest<RerankerConnectionTest>(
+    "POST",
+    "/test/reranker",
+    config,
+  );
+  // 成功业务码不能替代载荷校验，避免未评分响应显示为模型可用。
+  if (
+    !result ||
+    typeof result.ok !== "boolean" ||
+    typeof result.model !== "string" ||
+    !result.model.trim() ||
+    typeof result.revision !== "string" ||
+    !result.revision.trim() ||
+    typeof result.score !== "number" ||
+    !Number.isFinite(result.score) ||
+    result.score < 0 ||
+    result.score > 1 ||
+    typeof result.elapsedMs !== "number" ||
+    !Number.isFinite(result.elapsedMs) ||
+    result.elapsedMs < 0
+  )
+    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
+  return result;
+}
 /** 按账号首次自动生成，其后读取持久化推荐；refresh=true 仅供手动换一批。 */
 export async function getRecommendations(
   userId: string,
@@ -245,4 +293,34 @@ export async function importRemoteDataset(
     uploads,
     scanId: input.scanId,
   });
+}
+
+/** 多模态探针必须返回实际视觉推理模型及版本，不能以健康响应冒充。 */
+export async function testMultimodalConnection(
+  config: MultimodalSettings,
+): Promise<MultimodalConnectionTest> {
+  const result = await remoteRequest<MultimodalConnectionTest>(
+    "POST",
+    "/test/multimodal",
+    config,
+  );
+  if (
+    !result ||
+    typeof result.ok !== "boolean" ||
+    result.model !== config.model ||
+    typeof result.revision !== "string" ||
+    !result.revision.trim() ||
+    typeof result.elapsedMs !== "number" ||
+    !Number.isFinite(result.elapsedMs) ||
+    result.elapsedMs < 0
+  )
+    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
+  return result;
+}
+/** 真实图文连接测试返回模型身份、部署版本和耗时。 */
+export interface MultimodalConnectionTest {
+  ok: boolean;
+  model: string;
+  revision: string;
+  elapsedMs: number;
 }

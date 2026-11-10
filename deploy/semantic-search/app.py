@@ -4,6 +4,7 @@ import json
 import os
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
@@ -15,6 +16,9 @@ from service import PlatformService, valid_prefix
 from storage import S3Storage
 from image_import import import_zip_images, is_import_image, is_macos_metadata
 from generation import validate_generation, generation_defaults
+from reranker import RerankerGateway, validate_reranker, reranker_defaults
+from rerank_tasks import RerankTaskManager
+from multimodal import MultimodalClient, multimodal_defaults, validate_config as validate_multimodal, MAX_BODY as MULTIMODAL_MAX_BODY
 
 MAX_FILE=100*1024*1024
 MAX_ARCHIVE=512*1024*1024
@@ -23,7 +27,19 @@ PREFIX='/api/platform'
 
 def create_app(service):
     """Reuse installed FastAPI; fixed destinations prevent arbitrary-URL connection tests."""
-    app=FastAPI(title='Annotation Platform Test API')
+    reranker=RerankerGateway(service)
+    tasks=RerankTaskManager(service,reranker)
+    multimodal=MultimodalClient()
+    @asynccontextmanager
+    async def lifespan(app):
+        """Cooperatively pause and join in-flight reranking before closing the API process."""
+        try:
+            yield
+        finally:
+            from starlette.concurrency import run_in_threadpool
+            await run_in_threadpool(tasks.close)
+    app=FastAPI(title='Annotation Platform Test API',lifespan=lifespan)
+    app.state.rerank_tasks=tasks
     origins=['http://127.0.0.1:3000','http://localhost:3000','http://ui.sc.test.whdei.com:8191',
              'http://sc.test.whdei.com:8191','http://sc.dev.whdei.com:8190',
              'https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443']
@@ -75,6 +91,23 @@ def create_app(service):
     def generation_info():
         """Expose the bridge identity without publishing its internal unauthenticated port."""
         return ok({'model':generation_defaults()['model'],'protocol':'platform-recommendations'})
+    @app.get(PREFIX+'/reranker')
+    def reranker_info():
+        """Report real worker readiness; no model call is made by merely opening a page."""
+        return ok(reranker.client.health())
+    @app.post(PREFIX+'/test/reranker')
+    async def test_reranker(request:Request):
+        """A real image-text probe validates scoring instead of only checking connectivity."""
+        config=validate_reranker({**(await body(request)), 'enabled':True})
+        from starlette.concurrency import run_in_threadpool
+        start=time.monotonic()
+        result=await run_in_threadpool(reranker.client.test,config)
+        return ok({**result,'elapsedMs':round((time.monotonic()-start)*1000)})
+    @app.post(PREFIX+'/reranker/score')
+    async def reranker_score(request:Request):
+        """Explicit scoring is independent from existing search snapshots and recommendations."""
+        from starlette.concurrency import run_in_threadpool
+        return ok(await run_in_threadpool(reranker.score,await body(request)))
     @app.put(PREFIX+'/settings')
     async def settings(request:Request):
         value=await body(request)
@@ -85,8 +118,42 @@ def create_app(service):
         for conn in value.get('connections',[]): check_storage(conn)
         # Older clients preserve the installed generation config instead of erasing it.
         value['generation']=validate_generation(value.get('generation',service.repo.state()['settings'].get('generation',generation_defaults())))
+        # An older page must not erase backend-only reranker configuration when saving.
+        value['reranker']=validate_reranker(value.get('reranker',service.repo.state()['settings'].get('reranker',reranker_defaults())))
+        # Older clients must preserve the independently deployed multimodal service.
+        value['multimodal']=validate_multimodal(value.get('multimodal',service.repo.state()['settings'].get('multimodal',multimodal_defaults())))
         service.repo.change(lambda s:s.update(settings=value))
         return ok()
+    @app.get(PREFIX+'/multimodal')
+    def multimodal_info():
+        """Report actual worker identity without inference or internal port exposure."""
+        return ok(multimodal.health())
+    @app.post(PREFIX+'/multimodal/annotate')
+    async def temporary_annotation(request:Request):
+        """Analyze an owned accepted image without persisting any annotation result."""
+        from annotation import annotate_image
+        from starlette.concurrency import run_in_threadpool
+        return ok(await run_in_threadpool(annotate_image,service,await body(request)))
+    @app.post(PREFIX+'/test/multimodal')
+    async def test_multimodal(request:Request):
+        """Test the submitted draft with a real image; it need not be saved first."""
+        config=validate_multimodal({**(await body(request)), 'enabled':True})
+        from starlette.concurrency import run_in_threadpool
+        start=time.monotonic()
+        result=await run_in_threadpool(multimodal.test,config)
+        return ok({**result,'elapsedMs':round((time.monotonic()-start)*1000)})
+    @app.post(PREFIX+'/multimodal/v1/chat/completions')
+    async def multimodal_complete(request:Request):
+        """Bound the public request before buffering; the configured worker owns inference."""
+        raw=bytearray()
+        async for chunk in request.stream():
+            if len(raw)+len(chunk)>MULTIMODAL_MAX_BODY: raise ValueError('多模态请求过大')
+            raw.extend(chunk)
+        try: value=json.loads(raw)
+        except (ValueError,UnicodeDecodeError) as exc: raise ValueError('多模态请求必须为有效JSON') from exc
+        config=service.repo.state()['settings']['multimodal']
+        from starlette.concurrency import run_in_threadpool
+        return ok(await run_in_threadpool(multimodal.complete,config,value))
     @app.get(PREFIX+'/uploads/{upload_id}')
     def upload_status(upload_id:str): return ok({'offset':service.repo.upload_offset(upload_id)})
     @app.put(PREFIX+'/uploads/{upload_id}')
@@ -163,6 +230,35 @@ def create_app(service):
         from starlette.concurrency import run_in_threadpool
         value=await body(request)
         return ok(await run_in_threadpool(service.search,value['userId'],value['query']))
+    @app.post(PREFIX+'/searches/{search_id}/rerank')
+    async def start_rerank(search_id:str,request:Request):
+        """Start only this user's selected original hits; no model inference blocks the request."""
+        from starlette.concurrency import run_in_threadpool
+        value=await body(request)
+        return ok(await run_in_threadpool(tasks.start,search_id,value.get('userId'),value.get('sampleIds'),value.get('threshold')))
+    @app.get(PREFIX+'/rerank-tasks/{task_id}')
+    def rerank_task(task_id:str,userId:str):
+        """Poll durable, genuine per-image progress after ownership validation."""
+        return ok(tasks.get(task_id,userId))
+    @app.post(PREFIX+'/rerank-tasks/{task_id}/pause')
+    async def pause_rerank(task_id:str,request:Request):
+        """Request cooperative pause after the active image completes."""
+        from starlette.concurrency import run_in_threadpool
+        value=await body(request)
+        return ok(await run_in_threadpool(tasks.pause,task_id,value.get('userId')))
+    @app.post(PREFIX+'/rerank-tasks/{task_id}/resume')
+    async def resume_rerank(task_id:str,request:Request):
+        """Reuse successful scores and optionally make failed images eligible again."""
+        from starlette.concurrency import run_in_threadpool
+        value=await body(request)
+        return ok(await run_in_threadpool(tasks.resume,task_id,value.get('userId'),value.get('retryFailed',False)))
+    @app.put(PREFIX+'/rerank-tasks/{task_id}/threshold')
+    async def threshold_rerank(task_id:str,request:Request):
+        """Persist filtering metadata without calling the inference worker."""
+        from starlette.concurrency import run_in_threadpool
+        value=await body(request)
+        if 'threshold' not in value: raise ValueError('请提供重排相关度门槛或null')
+        return ok(await run_in_threadpool(tasks.threshold,task_id,value.get('userId'),value['threshold']))
     @app.post(PREFIX+'/recommendations')
     async def recommendations(request:Request):
         """Model generation and dry retrieval run off the event loop; failures remain visible."""

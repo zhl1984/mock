@@ -128,7 +128,7 @@ function handleResolveIssue(id: string): void {
   if (canResolveIssue(id)) emit("resolveIssue", id);
 }
 const frameMode = computed(() => props.unit === "frames");
-// 对象页签在空白样本也展示模版标签，未建立片段时仅禁用新增和关联。
+// 对象页签在空白样本也展示模板标签，未建立片段时仅禁用新增和关联。
 const empty = computed(() => props.view === "segment" && !props.action);
 const title = computed(() =>
   props.view === "sample"
@@ -335,7 +335,7 @@ function handleGlobalAttribute(
 function handleGlobalInvalidDraft(id: string, invalid: boolean): void {
   emit("invalidDraft", id, invalid);
 }
-/** 转发旧模版整段字段的样本级修改。 */
+/** 转发旧模板整段字段的样本级修改。 */
 function handleGlobalEpisode(patch: Partial<EmbodiedEpisode>): void {
   if (!props.locked) emit("episode", patch);
 }

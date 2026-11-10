@@ -88,7 +88,7 @@ export function useEpisodeDraft(readOnly: () => boolean = () => false) {
     if (!saving.value) saveState.value = "idle";
   }
 
-  /** 模版刷新按ID同步名称及默认值，保留未保存答案、播放上下文及撤销历史。 */
+  /** 模板刷新按ID同步名称及默认值，保留未保存答案、播放上下文及撤销历史。 */
   function syncTemplate(template: WorkbenchTemplate): void {
     if (!snapshot.value) return;
     const normalize = (episode: EmbodiedEpisode) =>

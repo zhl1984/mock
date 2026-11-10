@@ -424,12 +424,12 @@ describe("统一新建数据集", () => {
     expect(name.value).toBe("视频样本");
     expect(mocks.push).not.toHaveBeenCalled();
   });
-  it("选择COCO后无需模版配置即可提交素材导入", async () => {
+  it("选择COCO后无需模板配置即可提交素材导入", async () => {
     const page = await mountPage();
     await choose(page, 0, "2D图像");
     await choose(page, 1, "COCO");
-    expect(page.textContent).not.toContain("标签模版");
-    expect(page.textContent).not.toContain("模版名称");
+    expect(page.textContent).not.toContain("标签模板");
+    expect(page.textContent).not.toContain("模板名称");
     expect(page.textContent).not.toContain("审核通过");
     const name = page.querySelector<HTMLInputElement>(
       'input[placeholder="请输入数据集名称"]',

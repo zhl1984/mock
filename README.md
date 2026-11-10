@@ -248,6 +248,6 @@ PRD现在直接挂载在原业务页面，继续访问 `/login`、`/admin/login`
 
 独立Markdown维护在 `designs/prd-review-v1/documents/`，页面绑定及旧修订在同目录的 `manifest.json`。本地开发由现有Vite服务保存文件，带版本校验；构建将只读正文、图表引擎和图片输出到 `dist/__page-prd/`，测试环境不调用本地保存或mock接口，文档资源使用部署BASE_URL。
 
-当前共绑定60页，新增场景列表功能10页（场景列表、新增场景、场景总览、六个资源标签及标准工作流编辑器），该组按 v0.9 归档；其他页面包括登录、数据总览、项目管理（含具身智能标注工作台）、任务管理、标签模版、质检方案、模型管理、规则管理，以及数据集、成员、分组、角色、商户页面。动态参数地址只在文档绑定层匹配，不注册或更改Vue业务路由。旧PRD第五章第2–6节与现页的业务差异见 `docs/requirements/page-prd-legacy-alignment.md`；v0.8任务管理来源与差异见 `docs/requirements/task-management-page-prd.md`；标签模版、质检方案及模型管理见 `docs/requirements/configuration-model-page-prd.md`。
+当前共绑定60页，新增场景列表功能10页（场景列表、新增场景、场景总览、六个资源标签及标准工作流编辑器），该组按 v0.9 归档；其他页面包括登录、数据总览、项目管理（含具身智能标注工作台）、任务管理、标签模板、质检方案、模型管理、规则管理，以及数据集、成员、分组、角色、商户页面。动态参数地址只在文档绑定层匹配，不注册或更改Vue业务路由。旧PRD第五章第2–6节与现页的业务差异见 `docs/requirements/page-prd-legacy-alignment.md`；v0.8任务管理来源与差异见 `docs/requirements/task-management-page-prd.md`；标签模板、质检方案及模型管理见 `docs/requirements/configuration-model-page-prd.md`。
 
 旧 `prototypes/数清标注平台/index.html` 保留为历史说明入口；4311独立预览只用于调试。当前按正式功能PRD维护，按各轮要求记录修订；场景列表本轮新增 v0.9 归档记录，已有历史保留。评论共享后端尚未接入，界面中的评论明确为演示。

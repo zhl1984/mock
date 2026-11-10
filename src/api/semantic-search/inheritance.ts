@@ -1,6 +1,6 @@
 import type { AnnotationSource, InheritanceInput } from "./types";
 
-/** 只处理本次成员已审核且兼容的来源，不能从文件名或模版名称推断可继承。 */
+/** 只处理本次成员已审核且兼容的来源，不能从文件名或模板名称推断可继承。 */
 export function eligibleAnnotations(
   ids: string[],
   sources: AnnotationSource[],
@@ -12,7 +12,7 @@ export function eligibleAnnotations(
       source.compatible,
   );
 }
-/** 唯一模版和项目自动关联；多个模版必须显式选择，失效答案不能继续沿用。 */
+/** 唯一模板和项目自动关联；多个模板必须显式选择，失效答案不能继续沿用。 */
 export function normalizeInheritance(
   ids: string[],
   sources: AnnotationSource[],

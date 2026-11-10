@@ -466,9 +466,7 @@ function updateIterationChrome() {
     state.revisions || !pages.some((page) => page.id === state.actual);
   $("edit").disabled ||= !data.iterations.length;
   $("source-open").disabled ||= !data.iterations.length;
-  const found = paintIterations($("document"), file.content, state.iteration);
-  $("iteration-empty").hidden =
-    found || state.revisions || !data.iterations.length;
+  paintIterations($("document"), file.content, state.iteration);
 }
 
 /** 切迭代先保存，失败保留原选择；编辑归属随后随当前单选变化。 */
@@ -490,7 +488,7 @@ $("export-html").addEventListener("click", () => {
     .map((version) => {
       const article = document.createElement("article");
       article.innerHTML = markdownToHtml(data.body);
-      const found = paintIterations(article, file.content, version);
+      paintIterations(article, file.content, version);
       // 导出不再加载渲染引擎：已有图表复制SVG，未完成渲染则展示可读源码。
       article.querySelectorAll("figure.prd-diagram").forEach((figure) => {
         const rendered = [
@@ -506,7 +504,7 @@ $("export-html").addEventListener("click", () => {
       article.querySelectorAll("img").forEach((image) => {
         image.src = new URL(image.getAttribute("src"), location.href).href;
       });
-      return `<section data-version="${esc(version)}"${version === state.iteration ? "" : " hidden"}>${found ? "" : "<p role=status>没有当前归属内容</p>"}${article.outerHTML}</section>`;
+      return `<section data-version="${esc(version)}"${version === state.iteration ? "" : " hidden"}>${article.outerHTML}</section>`;
     })
     .join("");
   const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${esc($("document-title").textContent)}</title><style>body{font:16px/1.8 system-ui;margin:32px auto;padding:0 24px;max-width:1100px;color:#20252c}table{border-collapse:collapse;width:100%}td,th{border:1px solid #d9dde3;padding:8px;text-align:left}img{max-width:100%}[data-prd-iteration=selected],[data-prd-iteration=selected] *{font-weight:700!important}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#8b9098!important;font-weight:400!important}@media(prefers-color-scheme:dark){body{background:#16191e;color:#e9edf3}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#939ba7!important}}</style><h1>${esc($("document-title").textContent)}</h1><label>迭代 <select aria-label="迭代版本">${data.iterations.map((version) => `<option${version === state.iteration ? " selected" : ""}>${esc(version)}</option>`).join("")}</select></label>${views}<script>document.querySelector('select').addEventListener('change',function(){document.querySelectorAll('section[data-version]').forEach(section=>{section.hidden=section.dataset.version!==this.value})})</script></html>`;

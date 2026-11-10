@@ -198,7 +198,7 @@ export function useWorkbench() {
   }
   /** 原始文本尚未通过属性控件校验时保留输入并提示修正。 */
   function blockInvalidDraft(): boolean {
-    // 只有仍存在于当前模版和样本中的字段才可阻断保存；切页本身不忽略非法JSON。
+    // 只有仍存在于当前模板和样本中的字段才可阻断保存；切页本身不忽略非法JSON。
     for (const key of invalidDrafts) {
       const [scope, ownerId, labelId, attributeId] = key.split(":");
       const schemaId = scope === "global" ? ownerId : labelId;
@@ -374,7 +374,7 @@ export function useWorkbench() {
       `action:${currentAction.value.id}:${Object.keys(patch).join(",")}`,
     );
   }
-  /** 动作类别由稳定模版ID切换，保留时间/对象并明确确认清理旧动作答案。 */
+  /** 动作类别由稳定模板ID切换，保留时间/对象并明确确认清理旧动作答案。 */
   function handleActionCategory(labelId: string): void {
     const action = currentAction.value;
     const label =

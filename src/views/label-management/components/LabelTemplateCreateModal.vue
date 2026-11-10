@@ -35,7 +35,7 @@ const form = reactive<CreateLabelTemplateMockInput>({
 });
 const nameError = ref("");
 const dataTypeError = ref("");
-// 提交成功到路由离开之间，阻止连续确认产生重复模版。
+// 提交成功到路由离开之间，阻止连续确认产生重复模板。
 const submitted = ref(false);
 const saving = ref(false);
 

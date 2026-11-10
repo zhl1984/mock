@@ -61,7 +61,7 @@ export type WorkbenchAttribute = {
 
 /** 对象标签与整段标签共享现有编辑器标签结构。 */
 export type WorkbenchLabel = {
-  /** 具身动作与画面对象按模版稳定作用域区分。 */
+  /** 具身动作与画面对象按模板稳定作用域区分。 */
   scope?: "segment" | "object";
   id: string;
   displayName: string;
@@ -158,7 +158,7 @@ export type QualityIssue = {
 };
 
 export type ActionSegment = {
-  /** 动作类别和答案由当前绑定模版驱动，旧样本载入时迁移。 */
+  /** 动作类别和答案由当前绑定模板驱动，旧样本载入时迁移。 */
   labelId?: string;
   attributes?: AttributeValues;
   id: string;

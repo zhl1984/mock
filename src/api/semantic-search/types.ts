@@ -22,6 +22,8 @@ export interface SearchImage {
   hash: string;
   name: string;
   url: string;
+  /** 服务端对象存储中的真实路径；历史记录可能未提供。 */
+  objectKey?: string;
   width: number;
   height: number;
   keywords: string[];
@@ -42,6 +44,8 @@ export interface SearchQuery {
   datasetIds: number[];
   text: string;
   threshold: number;
+  /** 兼容旧快照字段；新页面召回不再由此截断。 */
+  limit?: 20 | 50 | 100;
   suppress: boolean;
   candidate: "all" | "in" | "out";
 }
@@ -60,6 +64,7 @@ export interface SearchSnapshot {
   matched: number;
   suppressed: number;
   modelVersion: string;
+  rerank?: RerankTask;
 }
 export interface Candidate {
   sampleId: string;
@@ -71,6 +76,10 @@ export interface Candidate {
     score: number;
     datasetIds: number[];
     threshold: number;
+    rerankScore?: number;
+    rerankModel?: string;
+    rerankRevision?: string;
+    rerankThreshold?: number | null;
   }[];
   generatedIds: number[];
 }
@@ -79,6 +88,10 @@ export interface SearchSettings {
   model: string;
   /** 独立生成服务；旧配置未包含此字段时由前端使用默认配置。 */
   generation?: GenerationSettings;
+  /** 独立多模态图文模型，不替换推荐服务。 */
+  multimodal?: MultimodalSettings;
+  /** 独立重排服务；旧配置缺失时仅补齐关闭的表单草稿。 */
+  reranker?: RerankerSettings;
   threshold: number;
   historyDays: number;
   connections: {
@@ -95,6 +108,20 @@ export interface GenerationSettings {
   enabled: boolean;
   endpoint: string;
   model: string;
+}
+/** 多模态视觉问答服务配置，旧服务器可缺失。 */
+export interface MultimodalSettings {
+  enabled: boolean;
+  endpoint: string;
+  model: string;
+}
+/** 图片重排模型配置，不改变已有图片向量或生成服务。 */
+export interface RerankerSettings {
+  enabled: boolean;
+  endpoint: string;
+  model: string;
+  /** 全局默认值必填0–1，旧配置可缺失；不影响已有任务。 */
+  threshold?: number | null;
 }
 /** 服务最多返回三条推荐词，cached 表示读取已保存结果，没有触发新生成。 */
 export interface SearchRecommendations {
@@ -131,5 +158,30 @@ export interface SearchJob {
   completed: number;
   total: number;
   errors: { sampleId?: string; reason: string }[];
+  error?: string;
+}
+
+/** 后台逐图重排任务；completed包括成功及明确失败，等待项不计进度。 */
+export interface RerankTask {
+  id: string;
+  searchId: string;
+  userId: string;
+  status:
+    | "queued"
+    | "running"
+    | "pausing"
+    | "paused"
+    | "done"
+    | "partial"
+    | "failed";
+  sampleIds: string[];
+  results: { sampleId: string; rerankScore: number }[];
+  failures: { sampleId: string; reason: string }[];
+  activeSampleId: string | null;
+  completed: number;
+  total: number;
+  model: string;
+  revision: string;
+  threshold: number | null;
   error?: string;
 }

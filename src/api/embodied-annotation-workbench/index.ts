@@ -91,7 +91,7 @@ function storageKey(
   return `embodied-annotation:${parts.map(encodeURIComponent).join(":")}`;
 }
 
-/** 任务详情按当前素材读取提交状态，不依赖工作台模版是否已配置完成。 */
+/** 任务详情按当前素材读取提交状态，不依赖工作台模板是否已配置完成。 */
 export async function getEmbodiedSampleSubmitted(
   context: WorkbenchContext,
 ): Promise<boolean> {
@@ -121,7 +121,7 @@ export async function loadEmbodiedEpisode(
     const cleaned = removeUnboundSupplement(saved);
     // 历史补充字段按用户要求移除；不重置savedAt或覆盖其他标注。
     const normalized = normalizeEpisodeTemplate(cleaned, template);
-    // 首次迁移动作绑定ID需落盘，后续模版重命名不会再次依赖旧显示名。
+    // 首次迁移动作绑定ID需落盘，后续模板重命名不会再次依赖旧显示名。
     const migratedBinding =
       template.editorKind === "embodied" &&
       saved.episode.actions.some(

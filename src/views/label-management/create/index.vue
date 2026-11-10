@@ -24,7 +24,7 @@ onMounted(() => {
   ]);
 });
 
-/** 创建成功或取消后返回列表，重新挂载时读取持久化模版。 */
+/** 创建成功或取消后返回列表，重新挂载时读取持久化模板。 */
 function handleBack(): void {
   void router.push({ name: "label-management" });
 }

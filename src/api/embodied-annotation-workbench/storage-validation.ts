@@ -201,7 +201,7 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
   );
 }
 
-/** 剔除未绑定模版的旧补充字段及其问题定位，其他标注和原保存时间保持。 */
+/** 剔除未绑定模板的旧补充字段及其问题定位，其他标注和原保存时间保持。 */
 export function removeUnboundSupplement(
   snapshot: EpisodeSnapshot,
 ): EpisodeSnapshot {

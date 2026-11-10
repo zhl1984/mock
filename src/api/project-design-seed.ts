@@ -22,7 +22,7 @@ export const medicalProjectDesignSeed: ProjectDetailDisplay = {
   datasetId: 1,
   datasetName: "医学影像样本集",
   dataType: "IMAGE",
-  labelTemplate: { name: "医学影像标签模版", modelMatch: "no" },
+  labelTemplate: { name: "医学影像标签模板", modelMatch: "no" },
   qualityPlan: { name: "默认质检方案", levelCount: 1 },
   annotatorUserIds: [1001],
   qualityUserIds: { first: [1002] },
@@ -60,7 +60,7 @@ export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
   datasetName: "本地设计样本集",
   labelTemplate: {
     id: "0008",
-    name: "具身智能标签模版（测试）",
+    name: "具身智能标签模板（测试）",
     modelMatch: "no",
   },
   qualityPlan: {

@@ -52,3 +52,51 @@ start.sh只启动本项目进程，不安装开机守护；重启容器后需执
 这是共享测试空间，尚未接入生产租户认证，不应将其解释为生产级权限和数据隔离。页面原登录和远端R0设置未改变。当前真实图片没有审核通过的标注来源，继承标注会明确阻止，不复用设计样例答案。
 
 旧DeepSearch及派生版两个模型进程已停止，释放重复模型显存；模型与旧数据未删除。原启动配置及Nginx配置保存在`/root/autodl-tmp/annotation-platform/backup-before-platform/`；其他项目服务未停止。原DeepSearch根路径已退休，使用上方本项目API路径。
+
+## 2026-11-09 重排模型服务先行（v0.9）
+
+本轮按用户确认只部署 Qwen3-VL-Reranker-2B 和后端独立评分能力，页面、请求重排期间的中间动效及原检索行为保持当前实现。接口、固定模型版本、运行参数、失败语义及重启回退方式见 [重排API说明](reranker-api.md)。后台新增 `settings.reranker`，旧客户端保存配置时保留该字段；默认不会自动执行重排。最终排序效果等待用户提供查询与预期图片后验收。
+
+## 2026-11-09 重排交互与检索配置更新（v0.9）
+
+- 全局默认重排相关度设为必填，默认0.50；旧配置缺失或为null时迁移为0.50。单次任务仍可清空门槛表示不过滤；图文向量服务配置文案改为“默认相似度”。
+- 首次向量召回按相似度门槛过滤并去重，不再受旧 `query.limit` 截断；重排范围由界面数量或用户勾选决定。
+- API 已更新至演示环境。更新前备份源码和 SQLite 数据库至 `/root/autodl-tmp/annotation-platform/backup-before-rerank-default-20261109-1600/`；重启后6个数据集和122条历史仍在，生成模型、重排模型及 MinIO 保持运行。
+- 远端后端回归76项通过；API、生成模型及重排模型健康检查通过，真实重排连接探针返回模型 revision `4bd860ac4f15ad1897a214615cccc700f8f71818` 和评分。最终检索排序效果仍待用户提供查询与预期图片验收。
+- 本地前端定向测试58项、ESLint、Prettier及生产构建通过。类型检查受两个模型弹窗语法错误及Vite配置导入扩展名错误阻塞，均为仓库既有错误；按用户约定未做浏览器验收。
+
+## 2026-11-09 多模态大模型（v0.9）
+
+- 已部署Qwen2.5-VL-7B-Instruct-AWQ，API配置地址为现有平台根地址加 `/multimodal`；`settings.multimodal` 已启用，支持地址、模型、独立开关、整页保存/重置和真实视觉连接测试。
+- 独立worker监听127.0.0.1:8769，经现有8443平台入口代理；`GET /multimodal`读取健康，`POST /test/multimodal`执行真实图片问答，`POST /multimodal/v1/chat/completions`提供有界非流式图文调用。协议和限制见[multimodal-api.md](multimodal-api.md)。
+- 模型文件位于 `/root/autodl-tmp/annotation-platform/models/Qwen2.5-VL-7B-Instruct-AWQ/`，从Qwen官方仓库的ModelScope镜像下载，每个文件固定revision并校验SHA256。部署版本 `awq-4f75e3de7265-dae4128bbfd2` 由两块权重身份标识；不冒充原始Hugging Face提交版本。逐文件来源与哈希记录在deployment.json。
+- 独立运行环境 `multimodal-venv` 使用Transformers4.51.3、AutoAWQ0.2.9、Accelerate1.12.0、Tokenizers0.21.4、Datasets3.6.0，通过只读路径复用原PyTorch2.8.0/CUDA12.8。现有模型的Python环境未被改动。依赖清单在服务器 `multimodal-environment.txt`。AutoAWQ已停止维护，后续升级必须单独验证。
+- 加载时明确保留原checkpoint中的未量化visual和lm_head，拒绝缺失、多余或形状不符的权重，避免输出层被错误量化后随机初始化。
+- 启动由start.sh管理，PID为multimodal.pid，日志logs/multimodal.log；容器重启需手动执行start.sh。API重启不会卸载该模型。更新前源码与SQLite备份位于 `/root/autodl-tmp/annotation-platform/backup-before-multimodal-20261109/`；本轮保留6个数据集、2020张图片、149条历史及185个候选。
+- 真实英文红色、蓝色图片问答通过；道路图片返回中文描述约2.9秒，公共平台连接探针约0.2秒，耗时仅为本次实测。中文纯色图片问答曾将红色误判为白色，因此连接探针使用英文颜色识别，连接成功不代表中文视觉准确率、检测置信度或预标注质量通过验收。
+- 四模型同时运行后显存约20832MiB/32760MiB，剩余约11400MiB；这是当前负载观察，不是最大并发或显存峰值保证。本轮单并发、最多一图1048576像素、输入4096token、输出1024token，不提供自动标注或18项schema。
+- 前端41项、远端后端82项测试、ESLint、Prettier和生产构建通过。完整类型检查仍被两个存量模型弹窗及Vite配置导入问题阻塞。用户刷新验收，未进行浏览器验证，未推送分支。
+
+## 2026-11-09 重排后临时标注（v0.9）
+
+- 已部署 `POST /api/platform/multimodal/annotate`。请求为 `{userId,searchId,taskId,sampleId}`，只允许本用户当前任务中已重排成功且过门槛的图片；不接受用户任意路径或URL。保存、查询历史及候选生成接口不接收或保存标注。
+- 调用多模态模型生成18项中文自由取值标签、图文描述、car/traffic_sign/barrier检测框；缺失自评分保持null，界面明确标为模型自评。bbox按输入图像像素xyxy校验后映射回原图，框越界或JSON/schema不完整明确失败。当前调用遵循多模态服务1024输出token上限，描述精简；复杂场景若JSON被截断会报错，不伪造缺失内容。
+- 前端逐张过线即入队，单并发推理；等待、运行、成功及失败仅在页面内存维护，失败手动重试；关详情、切图保留，刷新、离开页面、关闭浏览器或退出平台清空，账号或模型配置变化废弃旧响应。不使用localStorage、sessionStorage、IndexedDB、业务Store或服务器数据库保存结果。
+- 图片详情参照 `/Users/zhl/Downloads/1.png`，采用目标检测、图文描述、结构化标签三个折叠分组；目标列表与叠框联动高亮、可显示隐藏，图片与框共用缩放旋转容器。文件信息将样本标识改为真实存储路径objectKey，缺失显示--。
+- 更新前源码与SQLite备份为 `/root/autodl-tmp/annotation-platform/backup-before-temporary-annotation-20261109/`。只更新API，三个模型worker及MinIO保持运行。真实公网标注返回18项标签、描述和合法空检测列表，约11秒；调用前后平台state完全相同，不将这次样本的空检测列表冒充检测精度验收。
+- 后端85项、前端9项相关测试通过；ESLint、格式与构建通过，完整类型检查仍有既有模型弹窗及Vite配置问题。未进行浏览器验收，用户刷新查看。
+
+## 2026-11-09 标注并发优化（v0.9）
+
+- 第一张重排过线图片立即触发标注，不等待整批重排、详情打开或扫描动画结束。页面请求池上限4路，完成后立即补位；过期响应、过滤取消和页面内存清理规则保留。
+- 模型服务接受并发HTTP请求、最多2张相同生成参数图片微批推理、队列最多8项，凑批最多30ms；满载明确提示忙碌。单一模型线程管理Qwen2.5-VL的共享rope_deltas，避免多个generate线程串结果；左填充与逐项响应映射保证每张图片对应自己的结果。
+- 真实同组两图串行22.667秒，合批18.321秒，总耗时降低19.2%，吞吐约增加23.7%；两张均返回完整18项标签，目标数量仍分别为0及2。两组输入指纹一致，未保存标注正文。当前测量是同组样本对比，不代表任意图片或每张首响应都加速。
+- 四路真实图文探针均成功，耗时274/275/467/469ms；显存峰值21206→21782MiB，增加576MiB，剩余约10450MiB。向量、推荐、重排服务保持正常。
+- 演示worker已部署，备份 `/root/autodl-tmp/annotation-platform/backup-before-microbatch-20261109/`。基准摘要保存在logs/annotation-serial-benchmark.json和annotation-parallel-benchmark.json，不含标注正文；前端17项、远端后端88项测试、ESLint、格式与构建通过。类型检查仍存在仓库已有模型弹窗及Vite配置错误。按用户要求不做浏览器验收，未推送分支。
+- 回退并发可在服务器启动前设置ANNOTATION_MULTIMODAL_BATCH_SIZE=1并仅重启多模态worker；原模型及其他服务不变。
+
+## 2026-11-09 取消摘要限制（v0.9）
+
+- 删除caption及长文本标签的60字限制，改为按可见证据描述道路、天气光照、交通、设施及位置关系；完整JSON输出预算由1024提高至4096token，worker健康元数据同步。输入资源及结构校验继续保留。
+- 已部署演示环境，备份backup-before-detailed-caption-20261109。后端90项回归通过，本地11项相关测试通过。两张真实图片中一张返回67字描述、18项标签，串行复测约13.63秒，调用前后平台state相同；另一张返回非法目标检测列表并明确失败，未绕过校验。解除摘要限制不保证模型一定达到示例的细节质量。
+- 未改页面布局，未进行浏览器验收；刷新页面清除旧的内存摘要后再生成。

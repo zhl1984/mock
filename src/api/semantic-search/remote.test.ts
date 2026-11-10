@@ -15,6 +15,10 @@ import {
   importRemoteDataset,
   getRecommendations,
   testGenerationConnection,
+  testRerankerConnection,
+  testMultimodalConnection,
+  defaultMultimodalSettings,
+  defaultRerankerSettings,
   defaultGenerationSettings,
   liveSearchRoot,
 } from "./remote";
@@ -205,4 +209,77 @@ describe("真实检索服务接口", () => {
     });
     expect(dataset.errors).toHaveLength(3);
   });
+});
+
+describe("重排连接测试", () => {
+  const result = {
+    ok: true,
+    model: "Qwen3-VL-Reranker-2B",
+    revision: "4bd860ac4f15ad1897a214615cccc700f8f71818",
+    score: 0.67,
+    elapsedMs: 1200,
+  };
+  it("调用真实图文重排测试并提交独立配置", async () => {
+    const config = { ...defaultRerankerSettings, enabled: true };
+    transport.request.mockResolvedValue({ data: { code: "0", data: result } });
+    await expect(testRerankerConnection(config)).resolves.toEqual(result);
+    expect(transport.request).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/test/reranker",
+      data: config,
+    });
+  });
+  it.each([
+    null,
+    {},
+    { ...result, model: "" },
+    { ...result, revision: "" },
+    { ...result, score: NaN },
+    { ...result, score: 1.1 },
+    { ...result, elapsedMs: -1 },
+  ])("拒绝无效的重排模型响应 %j", async (data) => {
+    transport.request.mockResolvedValue({ data: { code: "0", data } });
+    await expect(
+      testRerankerConnection(defaultRerankerSettings),
+    ).rejects.toThrow("服务返回的数据格式不正确");
+  });
+  it("保留重排模型的业务错误", async () => {
+    transport.request.mockResolvedValue({
+      data: { code: "INVALID_REQUEST", message: "重排服务繁忙" },
+    });
+    await expect(
+      testRerankerConnection(defaultRerankerSettings),
+    ).rejects.toThrow("重排服务繁忙");
+  });
+});
+
+it("多模态测试使用独立API并验证模型身份与耗时", async () => {
+  expect(defaultMultimodalSettings.enabled).toBe(false);
+  const result = {
+    ok: true,
+    model: "Qwen2.5-VL-7B-Instruct-AWQ",
+    revision: "version",
+    elapsedMs: 42,
+  };
+  transport.request.mockResolvedValue({ data: { code: "0", data: result } });
+  await expect(
+    testMultimodalConnection(defaultMultimodalSettings),
+  ).resolves.toEqual(result);
+  expect(transport.request).toHaveBeenLastCalledWith({
+    method: "POST",
+    url: "/test/multimodal",
+    data: defaultMultimodalSettings,
+  });
+  for (const invalid of [
+    null,
+    {},
+    { ...result, model: "other" },
+    { ...result, revision: "" },
+    { ...result, elapsedMs: -1 },
+  ]) {
+    transport.request.mockResolvedValue({ data: { code: "0", data: invalid } });
+    await expect(
+      testMultimodalConnection(defaultMultimodalSettings),
+    ).rejects.toThrow();
+  }
 });

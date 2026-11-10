@@ -17,7 +17,7 @@ export type {
 export type ConstraintMode = "standard" | "range";
 
 export type LabelEditorItem = {
-  /** 具身模版显式区分片段动作与画面对象，不借用绘图工具表达作用域。 */
+  /** 具身模板显式区分片段动作与画面对象，不借用绘图工具表达作用域。 */
   scope?: "segment" | "object";
   id: string;
   displayName: string;
@@ -94,7 +94,7 @@ function label(
 
 function vehicleEditor(): LabelTemplateEditorData {
   return {
-    name: "机动车标签模版",
+    name: "机动车标签模板",
     labels: [
       label("car", "小轿车", "car", "#3b82f6"),
       label("suv", "suv", "suv", "#a855f7"),
@@ -142,7 +142,7 @@ function vehicleEditor(): LabelTemplateEditorData {
   };
 }
 
-/** 首次编辑按选中类型初始化布局，具身模版保持三个独立标注作用域。 */
+/** 首次编辑按选中类型初始化布局，具身模板保持三个独立标注作用域。 */
 async function blankEditor(
   templateId: string,
 ): Promise<LabelTemplateEditorData> {
@@ -151,7 +151,7 @@ async function blankEditor(
     ...(template?.dataType === "embodied-ai"
       ? { editorKind: "embodied" as const }
       : {}),
-    name: template?.name ?? "标签模版",
+    name: template?.name ?? "标签模板",
     labels: [],
     globalLabels: [],
     modelMatchingEnabled: false,

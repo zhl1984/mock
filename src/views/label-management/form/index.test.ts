@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe("label template secondary page", () => {
-  it("查看页不重复展示标题并保留模版信息和完整面包屑", async () => {
+  it("查看页不重复展示标题并保留模板信息和完整面包屑", async () => {
     const breadcrumbResult = vi.fn();
     const setLayoutPath = vi.fn((callback) => {
       breadcrumbResult(callback([], { fullPath: routeState.fullPath }));
@@ -47,21 +47,21 @@ describe("label template secondary page", () => {
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await vi.waitFor(() =>
-      expect(container.textContent).toContain("机动车标签模版"),
+      expect(container.textContent).toContain("机动车标签模板"),
     );
 
-    expect(container.textContent).not.toContain("查看模版");
+    expect(container.textContent).not.toContain("查看模板");
     expect(container.textContent).toContain("0001");
-    expect(container.textContent).toContain("机动车标签模版");
+    expect(container.textContent).toContain("机动车标签模板");
     expect(container.textContent).toContain("图像");
     expect(container.textContent).toContain("建设中");
     expect(breadcrumbResult).toHaveBeenCalledWith([
-      { path: "/label-management", title: "标签模版" },
-      { path: "/label-management/0001", title: "查看模版" },
+      { path: "/label-management", title: "标签模板" },
+      { path: "/label-management/0001", title: "查看模板" },
     ]);
   });
 
-  it("编辑页展示当前模版信息和编辑面包屑", async () => {
+  it("编辑页展示当前模板信息和编辑面包屑", async () => {
     routeState.fullPath = "/label-management/0001/edit";
     routeState.name = "label-management-edit";
     const breadcrumbResult = vi.fn();
@@ -77,16 +77,16 @@ describe("label template secondary page", () => {
       expect(
         container.querySelector<HTMLInputElement>("[data-template-name]")
           ?.value,
-      ).toBe("机动车标签模版"),
+      ).toBe("机动车标签模板"),
     );
 
     expect(
       container.querySelector<HTMLInputElement>("[data-template-name]")?.value,
-    ).toBe("机动车标签模版");
+    ).toBe("机动车标签模板");
     expect(container.textContent).not.toContain("设置标签");
-    expect(container.textContent).toContain("模版名称");
+    expect(container.textContent).toContain("模板名称");
     expect(
-      container.querySelector('[aria-label="导出模版 JSON"]'),
+      container.querySelector('[aria-label="导出模板 JSON"]'),
     ).not.toBeNull();
     expect(container.textContent).not.toContain("重命名");
     expect(container.textContent).not.toContain("创建副本");
@@ -110,8 +110,8 @@ describe("label template secondary page", () => {
     expect(container.textContent).not.toContain("高级选项");
     expect(container.textContent).not.toContain("建设中");
     expect(breadcrumbResult).toHaveBeenCalledWith([
-      { path: "/label-management", title: "标签模版" },
-      { path: "/label-management/0001/edit", title: "编辑模版" },
+      { path: "/label-management", title: "标签模板" },
+      { path: "/label-management/0001/edit", title: "编辑模板" },
     ]);
   });
 });

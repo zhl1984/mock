@@ -427,7 +427,7 @@ watch(
 .rcm-form > :deep(.ant-form-item) {
   width: min(400px, 100%);
 }
-/* 共享属性区沿用模版的32px基线，隔离二级表单壳的38px覆盖。 */
+/* 共享属性区沿用模板的32px基线，隔离二级表单壳的38px覆盖。 */
 .rcm-form.app-form-page-form :deep(.attribute-editor .ant-input),
 .rcm-form.app-form-page-form :deep(.attribute-editor .ant-input-number),
 .rcm-form.app-form-page-form :deep(.attribute-editor .ant-picker),

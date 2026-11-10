@@ -17,6 +17,10 @@ export {
   testStorageConnection,
   scanRemoteStorage,
   testGenerationConnection,
+  testMultimodalConnection,
+  defaultMultimodalSettings,
+  testRerankerConnection,
+  defaultRerankerSettings,
   getRecommendations,
   defaultGenerationSettings,
 } from "./remote";
@@ -24,6 +28,8 @@ export type {
   ConnectionTest,
   StorageScan,
   GenerationConnectionTest,
+  MultimodalConnectionTest,
+  RerankerConnectionTest,
 } from "./remote";
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getLabelTemplateMocks } from "@/views/label-management/mock-data";
@@ -291,7 +297,7 @@ export function getInheritanceAvailability(): {
     sources: liveSearchEnabled ? [] : annotationSources,
   };
 }
-/** 将一份目标模版下的来源选择投影为可继承答案；冲突必须明确选定。 */
+/** 将一份目标模板下的来源选择投影为可继承答案；冲突必须明确选定。 */
 export function resolveAnnotations(
   ids: string[],
   input: InheritanceInput,
@@ -506,7 +512,7 @@ export async function exportCandidates(
   );
 }
 
-/** 标签模版选项复用平台现有业务入口，不在组件直接访问存储。 */
+/** 标签模板选项复用平台现有业务入口，不在组件直接访问存储。 */
 export async function getSearchTemplates() {
   return (await getLabelTemplateMocks())
     .filter((item) => item.category === "image")
@@ -552,3 +558,11 @@ export async function downloadSearchImage(url: string): Promise<Blob> {
   if (!response.ok) throw new Error("Image download failed");
   return response.blob();
 }
+
+export {
+  startRerank,
+  getRerankTask,
+  pauseRerank,
+  resumeRerank,
+  updateRerankThreshold,
+} from "./rerank";
