@@ -1,4 +1,4 @@
-﻿# 发出业务事件 · messageEvents 等
+# 发出业务事件 · messageEvents 等
 
 layout 不创建客户端，通过 Vue emit 表达业务意图，管理器按布局注册项将事件转成消息。组件事件名、通信 type 和最终目标是三个不同的配置项。
 

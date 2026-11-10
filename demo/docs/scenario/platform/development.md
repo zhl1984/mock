@@ -1,19 +1,6 @@
 # 开发一个面板
 
-## 当前模式规则
-
-统一使用以下四种模式，未传 mode 时默认 annotation。本规则替代旧的 quality / view 模式约定；旧名称不作为新协议可选值。本文历史记录中与本规则冲突的模式描述以本节为准；本次为需求与文档调整，不代表运行时代码已经完成迁移。
-
-| mode               | 模式 | 业务属性表单                   | 质检表单（如有）                 |
-| ------------------ | ---- | ------------------------------ | -------------------------------- |
-| annotation（默认） | 标注 | 可填写、选择，遵循字段自身约束 | 不展示                           |
-| re                 | 返修 | 可填写、选择，遵循字段自身约束 | 不展示                           |
-| qc                 | 质检 | 全部禁用                       | 可填写、选择，不加载历史质检信息 |
-| readonly           | 只读 | 全部不可操作                   | 不展示                           |
-
-首次加载、模式切换均应用对应权限；模式切换不得将历史质检信息带入 qc 表单。禁用状态须同时阻止变更回调写入；隐藏区域不保留占位。没有质检区域的面板无需额外新增。验收覆盖默认模式、四种显式模式、切换后的权限与质检显隐，以及 qc 不加载历史质检信息。
-
-平台面板由模板、业务 layout 和通信管理器协作。模板通过 props/事件展示与编辑；layout 负责业务初始化、校验和消息；已有平台页面复用管理器，不重复创建 PlatformMessageClient。
+平台面板由模板、业务 layout 和通信管理器协作。模板负责展示与交互，layout 负责业务状态与校验，管理器负责消息投递。
 
 ## 1. 准备通用 UI 与业务布局
 
@@ -63,9 +50,9 @@ const config: ScenarioLayoutConfig = {
   component: LabelPanel,
   // layout 的 Vue 事件名映射为出站消息；未登记事件不会自动发送。
   messageEvents: {
-    // label-ready 是 emit 事件名，LABEL_PANEL_READY 是双方自定义的消息 type。
+    // label-ready 是 emit 事件名，PLATFORM_READY 是双方自定义的消息 type。
     // target=scenario 交场景业务处理；若为 property，则经场景中继到属性面板。
-    "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
+    "label-ready": { type: "PLATFORM_READY", target: "scenario" },
   },
 };
 // 组件 emit("label-ready", {}) 后由管理器投递；不要直接访问其他 iframe。
@@ -108,6 +95,21 @@ const config: ScenarioLayoutConfig = {
 
 `layoutId` 决定实际渲染哪个业务组件，`options.type` 决定 SDK 登记的通信身份，两者不能互相替代。通信身份应与布局声明的 `platformType` 匹配，例如 `embodied/global-label-panel` 对应 `type: "label"`。缺少必要参数或未匹配到布局时，平台显示空状态，不会自动创建业务面板。
 
+### 当前模式规则
+
+通过 URL 的 mode 参数控制编辑权限；未传时默认 annotation。各模式行为如下。
+
+| mode               | 模式 | 业务属性表单                   | 质检表单（如有）                 |
+| ------------------ | ---- | ------------------------------ | -------------------------------- |
+| annotation（默认） | 标注 | 可填写、选择，遵循字段自身约束 | 不展示                           |
+| re                 | 返修 | 可填写、选择，遵循字段自身约束 | 不展示                           |
+| qc                 | 质检 | 全部禁用                       | 可填写、选择，不加载历史质检信息 |
+| readonly           | 只读 | 全部不可操作                   | 不展示                           |
+
+首次加载、模式切换均应用对应权限；模式切换不得将历史质检信息带入 qc 表单。禁用状态须同时阻止变更回调写入；隐藏区域不保留占位。没有质检区域的面板无需额外新增。验收覆盖默认模式、四种显式模式、切换后的权限与质检显隐，以及 qc 不加载历史质检信息。
+
+平台面板由模板、业务 layout 和通信管理器协作。模板通过 props/事件展示与编辑；layout 负责业务初始化、校验和消息；已有平台页面复用管理器，不重复创建 PlatformMessageClient。
+
 ### 构造地址示例
 
 ```js
@@ -138,9 +140,48 @@ const iframe = client.createIframe(panelUrl.href, {
 
 详细代码见[发出业务事件](./ready.md)与[接收外部事件](./receiving.md)。就绪事件是业务约定，应在数据与订阅准备完成后发送，不将 mounted 或 iframe load 当作业务就绪。
 
+### 新面板通用事件建议 {#新面板通用事件规范}
+
+以下命名与职责供新面板按需采用，不是 SDK 内置事件或所有面板必须遵守的协议。采用时双方须显式注册并实现；其他教程和已有面板继续使用各自约定。前缀表示发送方，target 表示接收方。
+
+| 事件                  | 方向 / target                         | 职责                                                             |
+| --------------------- | ------------------------------------- | ---------------------------------------------------------------- |
+| PLATFORM_READY        | 平台 → scenario                       | 订阅及必要初始化完成，可以接收数据；场景收到后下发或补发当前快照 |
+| PLATFORM_FORM_SYNC    | 平台 → 指定平台，如 object / property | 本地有效编辑或切换条目后同步完整表单；接收后不原样回发           |
+| SCENARIO_DATA_INIT    | 场景 → 指定平台                       | 首次加载、切样本或重置；完整替换数据，清理旧状态和校验           |
+| SCENARIO_STATE_CHANGE | 场景 → platform 或指定平台            | 单向同步 frameId、激活项等业务状态；局部更新，缺省字段保持原值   |
+
+各业务自行定义 payload、校验和显式清空语义，不强制统一表单结构，不给现有协议擅自增加 objectId。区分等待初始化与有效空结果，非法消息不覆盖有效数据，切样本后隔离过期消息。
+
+场景拥有业务状态，平台只消费 SCENARIO_STATE_CHANGE。平台请求改变状态须发送业务操作事件，场景处理后再下发，不能用同名事件反向修改状态。主题和语言继续使用 SCENARIO_CONTEXT。就绪必须在订阅和必要异步初始化完成后发送，不能只以 onMounted 判断。
+
+### object 与 property 联动
+
+下面以片段业务说明采用上述建议后的设计流程，不代表现有片段面板已经迁移事件名称；实际接入以已支持面板的契约为准。
+
+1. 面板先订阅，再发送 PLATFORM_READY，场景协调初始化及补发。
+2. 场景向 object 发送 SCENARIO_DATA_INIT，包含完整列表和初始化表单；object 保存各项数据，通过 PLATFORM_FORM_SYNC 向 property 分发当前项。
+3. 没有激活项不默认选择，向 property 发送显式空表单；property 就绪后由场景协调 object 补发当前表单。
+4. 用户切换片段发送业务操作事件，如 ACTION_SEGMENT_ID_CHANGE；场景确认后以 SCENARIO_STATE_CHANGE 下发激活状态，object 再分发表单。
+5. property 有效编辑通过 PLATFORM_FORM_SYNC 更新 object，场景不关心的动态属性仅在平台间同步。取时、删除、片段概要修改继续使用业务专属事件。
+
+接收初始化、状态或表单消息不原样回发；发送操作不代表业务成功。
+
 ## 4. 提供数据收集与校验
 
 明确面板参与哪些 purpose，例如暂存、提交或质检。通过 registerCollector 提供业务快照和校验结果；握手与结果发送由管理器及底层 SDK 完成。未参与的用途不注册，不返回虚假的成功数据。详见[数据收集与握手](./collection.md)。
+
+### 数据收集用途
+
+以下是 COLLECT_DATA 的 purpose，不是独立消息 type，通过 registerCollector 使用现有握手。
+
+| purpose           | 规则                                                             | 常见参与者                            |
+| ----------------- | ---------------------------------------------------------------- | ------------------------------------- |
+| annotation-draft  | 允许业务未完成，返回当前草稿；配置未就绪或加载失败仍返回失败     | object；持有全局属性的 label 也可参与 |
+| annotation-submit | 校验必填与完成状态，通过后返回结果，不直接保存                   | object、label                         |
+| quality-submit    | 校验并返回质检结果；当前正式便捷接口要求每个参与者返回单条 issue | qc                                    |
+
+按数据归属注册，避免 object/property 重复收集同一份表单；自定义结果结构由业务约定，接入正式接口须遵守其契约。详见[数据收集](./collection.md)。
 
 ## 5. 接入内置上下文
 
@@ -172,7 +213,8 @@ const emit = defineEmits<{ "label-ready": [payload: Record<string, never>] }>();
 
 // 接收处理器先注册，业务初始化完成后再通知场景，避免漏接初始化数据。
 const stopMessages = props.registerMessageHandler?.((message) => {
-  if (message.type !== "ANNOTATIONS_SYNC") return;
+  if (message.source !== "scenario" || message.type !== "SCENARIO_DATA_INIT")
+    return;
   console.log("平台收到标注同步", message.payload);
   // 在此校验载荷，并更新 layout 自己维护的业务状态。
 });

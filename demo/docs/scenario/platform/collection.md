@@ -2,6 +2,8 @@
 
 由业务面板声明参与用途。管理器负责 COLLECT_DATA 握手与结果序列化，业务处理器决定 status/message/data。
 
+annotation-draft、annotation-submit、quality-submit 是收集 purpose，不是独立消息 type。草稿允许未完成，提交需业务校验；配置未就绪仍应返回失败。按数据归属注册 collector，避免 object 与 property 重复收集同一份表单。
+
 ```ts
 const stopDraft = props.registerCollector?.("annotation-draft", () => ({
   status: true,
