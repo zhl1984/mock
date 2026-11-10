@@ -29,6 +29,8 @@
 
 ## 字段与展示内容
 
+“已支持的面板”中每条出站业务消息必须显式展示 source、target、布局事件名及 payload，target 独立标注为接收方，不能只通过方向箭头暗示；该规则适用于全部面板，目标取自已有通信契约。
+
 首页与全站导航按公共组件、常用Utils、通用Class、全局规范、SDK接入五个模块组织。首页介绍各模块用途，仅保留“开始阅读文档”主入口，进入文档概览。右上角统一为“文档”。左侧展示概览及五个模块，Tracking SDK 作为 SDK接入下可折叠子组，保留现有页面地址。尚未迁移内容的模块提供范围说明与当前收录状态，不虚构 API 或示例。
 
 站点按技术主题分组，当前包含 Tracking SDK。Tracking 按“引言 → 导出内容文档 → 完整 Demo”组织，公开导出包括 Tracking、ActivityTimer、Heartbeat、ActivitySession、startActivityTracking、preferBeacon 及类型。工程维护说明不作为站点页面发布。
@@ -108,6 +110,10 @@ Tracking 的 public SDK 产物使用带站点 base 的同源绝对 URL 动态加
 
 不修改 SDK 源码或发送逻辑。Demo 构建单独覆盖 VITE_API_BASE_URL 为 https://tracking-demo.invalid（保留的无效域名），不读取真实后端代理。普通埋点只写控制台，心跳在 Network 中可见但预期失败，不连接业务后端或写入垃圾数据；静态部署仍保持该隔离。修改后需重新构建 Demo SDK。由用户主动启动心跳，原 HTML 保留作对照。
 
+### 自定义事件协议与请求回复
+
+验证面板发送日志展示完整场景协议字段。回复请求时复用原 receiptId 并定向原窗口，不创建新的请求；请求不缓存，窗口移除后清理。收集继续使用 SDK 专用入口。
+
 ## 验收标准
 
 - 在 demo 目录单独安装依赖、启动、类型检查和构建。
@@ -135,3 +141,5 @@ Tracking 的 public SDK 产物使用带站点 base 的同源绝对 URL 动态加
 平台侧 Demo 的场景收发消息表单各仅展示最新一条消息，新消息覆盖旧内容，不累积历史。
 
 平台 Demo 发送表单仅包含场景到平台的内置事件 SCENARIO_CONTEXT、ANNOTATIONS_SYNC、COLLECT_DATA；切换时重置合法 JSON 示例，收集通过 collectData 执行握手，不手动伪造协议回执。
+
+???? object ??? property ???? ACTION_SEGMENTS_SYNC?ACTION_SEGMENT_ID_CHANGE?ACTION_SEGMENT_CHANGE??????? ID ?????????????????????????

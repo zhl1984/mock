@@ -1,5 +1,9 @@
 # 场景标注 iframe 需求
 
+## 具身智能动作属性面板
+
+新增 `embodied/action-property-panel`，身份为 `property`。初始空表单，标签暂展示 getLabelConfig 全部返回结果，片段数据由 object 的 ACTION_PROPERTY_FORM_SYNC 初始化。支持时间校验及 CURRENT_TIME 请求、ACTION_CHANGE 双向同步、属性同步、确认完成和删除重置，遵循四种模式权限。完整字段、通信契约、状态边界及验收规则见 [具身智能面板需求](./layouts/embodied/requirements.md#动作属性面板)，Demo 同步入口为 `demo/docs/scenario/index.md` 及已支持面板目录。
+
 ## 强制开发约定：Demo 同步与四种模式
 
 - **每次改动必须同步 Demo**：修改 `src/views/scenario-iframe` 时，必须同步更新 `demo/docs/scenario` 中对应的文档、示例和验证入口，覆盖技术改造、通信及数据收集协议调整、已有面板变更和新面板开发；不得只修改平台实现。同步内容按实际影响范围更新，确保开发者可以在 Demo 环境理解并验证本次变化。
@@ -729,3 +733,5 @@ onBeforeUnmount(() => unregister?.());
 ## 具身智能 Demo 入口
 
 文档入口为 `demo/docs/scenario/index.md`，通过“已支持的面板”选择“具身智能平台 / global-label-panel”查看正式契约。独立站保持隔离演练，不加载真实业务页面或请求；正式面板使用真实任务配置，不创建独立属性面板。
+
+???? object ???? ACTION_SEGMENTS_SYNC ????ACTION_SEGMENT_ID_CHANGE ?????ACTION_SEGMENT_CHANGE ??????????????? object ? property ????????? layouts/embodied/requirements.md?

@@ -112,7 +112,16 @@ watch(
         class="pc-contract"
       >
         <strong>{{ entry.type }}</strong>
-        <p>{{ panel.role }} → {{ entry.target }} · emit("{{ entry.event }}")</p>
+        <p>
+          source（发送方）：<code>{{ panel.role }}</code>
+        </p>
+        <p>
+          target（接收方）：<code>{{ entry.target }}</code>
+        </p>
+        <p>
+          布局事件：<code>emit("{{ entry.event }}")</code>
+        </p>
+        <p>payload：</p>
         <pre>{{ entry.payload }}</pre>
       </div>
       <h3>数据收集</h3>

@@ -132,6 +132,8 @@ const iframe = client.createIframe(panelUrl.href, {
 
 ## 3. 规划发出与接收的事件
 
+需要回执的布局事件配置 `request: true`。由于 Vue emit 不返回监听器的 Promise，面板可将 `{ resolve, reject }` 作为第二个事件参数，由管理器在既有 request 完成后调用；第一个参数仍为业务载荷，回调仅在本地使用。例：`emit("current-time", undefined, { resolve, reject })`；布局注册 `"current-time": { type: "CURRENT_TIME", target: "scenario", request: true }`。发送、目标选择与超时继续由原有消息链路负责。
+
 先约定消息 type、载荷与最终目标。layout 将需要发出的事件写入 messageEvents，再通过 emit 触发；接收外部消息时订阅 registerMessageHandler，校验 source、type 和业务字段后更新状态。目标为其他面板时，由场景 SDK 中继。
 
 详细代码见[发出业务事件](./ready.md)与[接收外部事件](./receiving.md)。就绪事件是业务约定，应在数据与订阅准备完成后发送，不将 mounted 或 iframe load 当作业务就绪。

@@ -69,6 +69,12 @@ export interface ScenarioLayoutMessageProps {
   registerMessageHandler?: ScenarioRegisterMessageHandler;
 }
 
+/** 请求事件的本地回调，不进入跨窗口消息载荷；用于交付既有 request 的结果。 */
+export interface ScenarioLayoutRequestCallbacks {
+  resolve: (value: unknown) => void;
+  reject: (cause: unknown) => void;
+}
+
 /** 布局按需订阅可信业务消息，返回卸载时使用的注销函数。 */
 export type ScenarioRegisterMessageHandler = (
   handler: (message: ScenarioMessage<string>) => void,
