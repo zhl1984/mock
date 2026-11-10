@@ -55,15 +55,13 @@ const stage = ref<HTMLElement>();
 const stageSize = ref({ width: 0, height: 0 });
 const boxesVisible = ref(true);
 const selectedDetection = ref<string>();
-const informationTab = ref("annotations");
-const annotationSection = ref<"objects" | "caption" | "tags">("objects");
+const informationPanel = ref<string | number>("annotations");
 let stageObserver: ResizeObserver | undefined;
 /** 目标列表与图片检测框保持同一高亮；点击列表时显示被选框。 */
 function handleDetection(id: string) {
   boxesVisible.value = true;
   selectedDetection.value = id;
-  informationTab.value = "annotations";
-  annotationSection.value = "objects";
+  informationPanel.value = "annotations";
 }
 /** 使用容器内容区测量图片，叠框与原图共用尺寸，不受外层留白影响。 */
 watch(stage, (element) => {
@@ -262,8 +260,7 @@ watch(
       return;
     }
     // Every newly opened detail starts with annotations when available.
-    informationTab.value = props.showAnnotations ? "annotations" : "file";
-    annotationSection.value = "objects";
+    informationPanel.value = props.showAnnotations ? "annotations" : "file";
     previousFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -462,47 +459,45 @@ onBeforeUnmount(() => {
         </header>
         <div
           class="sid-content pd-20"
-          :class="{ 'sid-content--tabbed': !$slots.information }"
+          :class="{ 'sid-content--sections': !$slots.information }"
         >
           <slot name="information" :width="width" :height="height">
-            <a-tabs
-              v-model:active-key="informationTab"
-              class="sid-info-tabs"
-              :destroy-inactive-tab-pane="true"
-              :tab-bar-gutter="20"
+            <a-collapse
+              v-model:active-key="informationPanel"
+              class="sid-info-sections"
+              accordion
+              ghost
+              :destroy-inactive-panel="true"
+              expand-icon-position="end"
             >
-              <a-tab-pane
+              <a-collapse-panel
                 v-if="showAnnotations"
                 key="annotations"
-                :tab="tr('annotationContent')"
-                class="sid-tab-panel sid-tab-panel--annotations"
+                :header="tr('annotationInformation')"
               >
                 <ImageAnnotationPanel
-                  v-model:section="annotationSection"
                   :entry="annotation"
                   :enabled="annotationEnabled"
                   :selected="selectedDetection"
                   @select="handleDetection"
                   @retry="emit('retryAnnotation')"
                 />
-              </a-tab-pane>
-              <a-tab-pane
-                key="file"
-                :tab="tr('fileInformation')"
-                class="sid-tab-panel"
-              >
+              </a-collapse-panel>
+              <a-collapse-panel key="file" :header="tr('fileInformation')">
                 <dl class="sid-file-information flex-column gap-16 m-0">
                   <div class="flex-column gap-8">
                     <dt class="font-base font-bold">{{ tr("imageName") }}</dt>
-                    <dd class="sid-break m-0">{{ image.name }}</dd>
+                    <dd class="sid-break font-xs m-0">{{ image.name }}</dd>
                   </div>
                   <div class="flex-column gap-8">
                     <dt class="font-base font-bold">{{ tr("storagePath") }}</dt>
-                    <dd class="sid-break m-0">{{ image.objectKey || "--" }}</dd>
+                    <dd class="sid-break font-xs m-0">
+                      {{ image.objectKey || "--" }}
+                    </dd>
                   </div>
                   <div class="flex-column gap-8">
                     <dt class="font-base font-bold">{{ tr("resolution") }}</dt>
-                    <dd class="m-0">
+                    <dd class="font-xs m-0">
                       {{ width ?? "--" }} × {{ height ?? "--" }}
                     </dd>
                   </div>
@@ -510,7 +505,7 @@ onBeforeUnmount(() => {
                     <dt class="font-base font-bold">
                       {{ tr("sourceDataset") }}
                     </dt>
-                    <dd class="flex-column gap-8 m-0">
+                    <dd class="flex-column gap-8 font-xs m-0">
                       <span
                         v-for="source in sources"
                         :key="source.id"
@@ -523,67 +518,78 @@ onBeforeUnmount(() => {
                     </dd>
                   </div>
                 </dl>
-              </a-tab-pane>
-              <a-tab-pane
-                key="queries"
-                :tab="tr('sourceQueries')"
-                class="sid-tab-panel"
-              >
-                <dl
-                  v-if="hit || rerankHit"
-                  class="flex-column gap-16 m-0 m-b-16"
+                <section
+                  class="sid-query-information m-t-20"
+                  :aria-label="tr('sourceQueries')"
                 >
-                  <div v-if="hit" class="flex-column gap-8">
-                    <dt class="font-base font-bold">{{ tr("vectorScore") }}</dt>
-                    <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
-                  </div>
-                  <div v-if="rerankHit" class="flex-column gap-8">
-                    <dt class="font-base font-bold">{{ tr("rerankScore") }}</dt>
-                    <dd class="m-0">{{ rerankHit.rerankScore.toFixed(3) }}</dd>
-                  </div>
-                </dl>
+                  <h3 class="font-base font-bold m-0 m-b-16">
+                    {{ tr("sourceQueries") }}
+                  </h3>
+                  <dl
+                    v-if="hit || rerankHit"
+                    class="flex-column gap-16 m-0 m-b-16"
+                  >
+                    <div v-if="hit" class="flex-column gap-8">
+                      <dt class="font-base font-bold">
+                        {{ tr("vectorScore") }}
+                      </dt>
+                      <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
+                    </div>
+                    <div v-if="rerankHit" class="flex-column gap-8">
+                      <dt class="font-base font-bold">
+                        {{ tr("rerankScore") }}
+                      </dt>
+                      <dd class="m-0">
+                        {{ rerankHit.rerankScore.toFixed(3) }}
+                      </dd>
+                    </div>
+                  </dl>
 
-                <a-empty
-                  v-if="!candidate?.contexts.length && !snapshot"
-                  class="m-0"
-                  :description="tr('noHistory')"
-                />
-                <div
-                  v-for="(context, contextIndex) in candidate?.contexts ?? []"
-                  :key="context.searchId + '-' + contextIndex"
-                  class="sid-context pd-b-16"
-                >
-                  <span>{{ context.query }}</span>
-                  <div class="sid-muted font-sm m-t-8">
-                    {{ tr("threshold") }} {{ context.threshold }} ·
-                    {{ tr("score") }}
-                    {{ context.score.toFixed(3) }}
+                  <a-empty
+                    v-if="!candidate?.contexts.length && !snapshot"
+                    class="m-0"
+                    :description="tr('noHistory')"
+                  />
+                  <div
+                    v-for="(context, contextIndex) in candidate?.contexts ?? []"
+                    :key="context.searchId + '-' + contextIndex"
+                    class="sid-context pd-b-16"
+                  >
+                    <span>{{ context.query }}</span>
+                    <div class="sid-muted font-sm m-t-8">
+                      {{ tr("threshold") }} {{ context.threshold }} ·
+                      {{ tr("score") }}
+                      {{ context.score.toFixed(3) }}
+                    </div>
+                    <div
+                      v-if="context.rerankScore !== undefined"
+                      class="sid-muted font-sm m-t-8"
+                    >
+                      {{ tr("rerankScore") }}
+                      {{ context.rerankScore.toFixed(3) }} ·
+                      {{ tr("rerankThreshold") }}
+                      {{
+                        context.rerankThreshold ??
+                        tr("rerankThresholdPlaceholder")
+                      }}
+                    </div>
+                    <div
+                      v-if="context.rerankModel"
+                      class="sid-muted font-sm m-t-8 sid-break"
+                    >
+                      {{ tr("rerankRevision") }} {{ context.rerankModel }} ·
+                      {{ context.rerankRevision }}
+                    </div>
                   </div>
                   <div
-                    v-if="context.rerankScore !== undefined"
-                    class="sid-muted font-sm m-t-8"
+                    v-if="!candidate && snapshot"
+                    class="sid-context pd-b-16"
                   >
-                    {{ tr("rerankScore") }}
-                    {{ context.rerankScore.toFixed(3) }} ·
-                    {{ tr("rerankThreshold") }}
-                    {{
-                      context.rerankThreshold ??
-                      tr("rerankThresholdPlaceholder")
-                    }}
+                    {{ snapshot.query.text }}
                   </div>
-                  <div
-                    v-if="context.rerankModel"
-                    class="sid-muted font-sm m-t-8 sid-break"
-                  >
-                    {{ tr("rerankRevision") }} {{ context.rerankModel }} ·
-                    {{ context.rerankRevision }}
-                  </div>
-                </div>
-                <div v-if="!candidate && snapshot" class="sid-context pd-b-16">
-                  {{ snapshot.query.text }}
-                </div>
-              </a-tab-pane>
-            </a-tabs>
+                </section>
+              </a-collapse-panel>
+            </a-collapse>
           </slot>
         </div>
         <footer v-if="snapshot" class="sid-footer pd-20">
@@ -753,33 +759,49 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: auto;
 }
-/* Fixed categories, with only the active information body scrolling. */
-.sid-content--tabbed {
+/* 展开区独立滚动，两部分标题固定可见，数据集专属信息插槽继续原有滚动方式。 */
+.sid-content--sections {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+.sid-info-sections {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.sid-info-tabs {
+.sid-info-sections > :deep(.ant-collapse-item) {
+  flex-shrink: 0;
+}
+.sid-info-sections > :deep(.ant-collapse-item-active) {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
-.sid-info-tabs > :deep(.ant-tabs-nav) {
+.sid-info-sections > :deep(.ant-collapse-item > .ant-collapse-header) {
   flex-shrink: 0;
-  margin-bottom: 16px;
 }
-.sid-info-tabs > :deep(.ant-tabs-content-holder) {
+.sid-info-sections > :deep(.ant-collapse-item > .ant-collapse-content-active) {
+  flex: 1;
   min-height: 0;
-  overflow: hidden;
-}
-.sid-info-tabs > :deep(.ant-tabs-content-holder > .ant-tabs-content) {
-  height: 100%;
-}
-.sid-tab-panel {
-  height: 100%;
   overflow: auto;
 }
-.sid-tab-panel--annotations {
-  overflow: hidden;
+
+.sid-info-sections > :deep(.ant-collapse-item > .ant-collapse-header) {
+  padding: 0 0 16px;
+  font-weight: 600;
+}
+.sid-info-sections
+  > :deep(.ant-collapse-item + .ant-collapse-item > .ant-collapse-header) {
+  padding-top: 16px;
+}
+.sid-info-sections
+  > :deep(
+    .ant-collapse-item > .ant-collapse-content > .ant-collapse-content-box
+  ) {
+  padding: 0 0 16px;
 }
 .sid-muted {
   color: var(--dm-text-3);

@@ -50,6 +50,26 @@ class MultimodalHttpTest(unittest.TestCase):
             self.assertGreaterEqual(response.json()['data']['elapsedMs'], 0)
         self.assertFalse(self.service.repo.state()['settings']['multimodal']['enabled'])
 
+    def test_prompt_template_and_scene_prompts_save_without_erasing_older_client_values(self):
+        default = self.client.get('/api/platform/multimodal/prompt-template')
+        self.assertEqual(default.status_code, 200)
+        self.assertIn('{image_width}', default.json()['data']['prompt'])
+        before = self.service.repo.state()
+        settings = before['settings']
+        settings['multimodal']['scenePrompts'] = {'1': '道路提示词', '2': '第二场景提示词'}
+        self.assertEqual(self.client.put('/api/platform/settings', json=settings).status_code, 200)
+        old_client = self.service.repo.state()['settings']
+        old_client['multimodal'].pop('scenePrompts')
+        self.assertEqual(self.client.put('/api/platform/settings', json=old_client).status_code, 200)
+        self.assertEqual(self.service.repo.state()['settings']['multimodal']['scenePrompts'], {'1': '道路提示词', '2': '第二场景提示词'})
+        invalid = self.service.repo.state()['settings']
+        invalid['multimodal']['scenePrompts']['2'] = '  '
+        before = self.service.repo.state()
+        self.assertEqual(self.client.put('/api/platform/settings', json=invalid).status_code, 400)
+        self.assertEqual(self.service.repo.state(), before)
+        restored = Repository(Path(self.tmp.name)).state()
+        self.assertEqual(restored['settings']['multimodal']['scenePrompts'], {'1': '道路提示词', '2': '第二场景提示词'})
+
     def test_worker_validates_pixels_and_returns_model_identity(self):
         class Engine:
             def complete_batch(self, messages, tokens, temperature):

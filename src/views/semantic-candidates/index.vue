@@ -8,6 +8,7 @@ import { useRoute, useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
 import {
   DownloadOutlined,
+  ImportOutlined,
   PlusOutlined,
   SearchOutlined,
   CheckSquareOutlined,
@@ -19,11 +20,14 @@ import {
   removeCandidates,
   exportCandidates,
   type InheritanceInput,
+  type AppendCandidatesResult,
 } from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useSearchText } from "@/views/semantic-search/useText";
 import SearchImageGrid from "@/views/semantic-search/components/SearchImageGrid.vue";
 import SearchImageDetail from "@/views/semantic-search/components/SearchImageDetail.vue";
+import { useDatasetStore } from "@/stores/dataset";
+import AppendDatasetModal from "./components/AppendDatasetModal.vue";
 import AnnotationInheritance from "@/views/semantic-search/components/AnnotationInheritance.vue";
 const user = useUserStore();
 const canExport = computed(() => {
@@ -46,6 +50,8 @@ const page = ref(1);
 const pageSize = ref(TABLE_PAGE_SIZE);
 const detailId = ref<string>();
 const exportOpen = ref(false);
+const appendOpen = ref(false);
+const appendIds = ref<string[]>([]);
 const exporting = ref(false);
 const clearing = ref(false);
 const format = ref<"csv" | "json">("csv");
@@ -169,6 +175,33 @@ function generate() {
     path: "/semantic-candidates/create",
     query: { samples: selected.value.join(",") },
   });
+}
+/** 打开时冻结本批成员，弹窗取消不修改原有跨页勾选。 */
+function handleAppendOpen(): void {
+  if (!selected.value.length || store.loading) return;
+  appendIds.value = [...selected.value];
+  appendOpen.value = true;
+}
+/** 追加已由服务端提交；刷新失败单独提示，避免再次执行同一批写入。 */
+async function handleAppendComplete(
+  result: AppendCandidatesResult,
+): Promise<void> {
+  appendOpen.value = false;
+  selected.value = selected.value.filter((id) => !appendIds.value.includes(id));
+  detailId.value = undefined;
+  message.success(
+    tr("appendSucceeded", {
+      added: result.added,
+      skipped: result.skipped,
+      removed: result.removed,
+    }),
+  );
+  const refreshed = await Promise.allSettled([
+    store.refresh(),
+    useDatasetStore().refresh(),
+  ]);
+  if (refreshed.some((item) => item.status === "rejected"))
+    message.warning(tr("appendRefreshFailed"));
 }
 /** 下载只包含清单，文件内容由业务API生成，空选择不被默认为导出全部。 */
 async function handleExport() {
@@ -314,6 +347,15 @@ watch(
                 ><template #icon><DownloadOutlined /></template
               ></a-button>
             </a-tooltip>
+            <a-tooltip :title="tr('appendExisting')">
+              <a-button
+                class="scp-icon-button"
+                :aria-label="tr('appendExisting')"
+                :disabled="!selected.length || store.loading"
+                @click="handleAppendOpen"
+                ><template #icon><ImportOutlined /></template
+              ></a-button>
+            </a-tooltip>
             <a-tooltip :title="tr('generate')">
               <a-button
                 class="scp-icon-button"
@@ -365,6 +407,12 @@ watch(
         />
       </div>
     </a-card>
+    <AppendDatasetModal
+      :open="appendOpen"
+      :sample-ids="appendIds"
+      @cancel="appendOpen = false"
+      @complete="handleAppendComplete"
+    />
     <SearchImageDetail
       :ids="ids"
       :sample-id="detailId"

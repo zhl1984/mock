@@ -16,12 +16,14 @@ function mount() {
   const user = ref("u");
   const ids = ref(["a"]);
   const task = ref("task");
+  const scene = ref(1);
   const config = shallowRef({ enabled: true, endpoint: "api", model: "model" });
   let result!: ReturnType<typeof useTemporaryAnnotations>;
   const app = createApp({
     setup() {
       result = useTemporaryAnnotations(() => ({
         userId: user.value,
+        sceneId: scene.value,
         searchId: "search",
         taskId: task.value,
         ids: ids.value,
@@ -32,7 +34,7 @@ function mount() {
   });
   app.mount(document.createElement("div"));
   dispose = () => app.unmount();
-  return { result, ids, user, config, task };
+  return { result, ids, user, config, task, scene };
 }
 
 it("starts on the first retained image and maintains four bounded requests without waiting for rerank completion", async () => {
@@ -173,4 +175,13 @@ it("keeps partial results when a retry request fails", async () => {
   result.retry("a");
   await vi.waitFor(() => expect(result.states.value.a?.error).toBe("服务繁忙"));
   expect(result.states.value.a?.result).toEqual(previous);
+});
+
+it("does not reuse another scene's cached annotation for the same image", async () => {
+  api.annotate.mockResolvedValue({ sampleId: "a" });
+  const { result, scene, task } = mount();
+  await vi.waitFor(() => expect(result.states.value.a?.status).toBe("done"));
+  scene.value = 2;
+  task.value = "task-scene-2";
+  await vi.waitFor(() => expect(api.annotate).toHaveBeenCalledTimes(2));
 });

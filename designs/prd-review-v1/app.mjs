@@ -166,17 +166,23 @@ function updateChrome() {
   $("revisions").innerHTML =
     "<h2>修订记录</h2>" +
     (history.length
-      ? "<table><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th></tr></thead><tbody>" +
+      ? "<table><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th>" +
+        (!state.review ? "<th>操作</th>" : "") +
+        "</tr></thead><tbody>" +
         history
           .map(
-            (row) =>
+            (row, index) =>
               "<tr><td>" +
               esc(row.date) +
               "</td><td>" +
               esc(row.version || "—") +
               "</td><td>" +
               esc(row.content) +
-              "</td></tr>",
+              "</td>" +
+              (!state.review
+                ? `<td><button type="button" data-revision-edit="${index}">编辑</button></td>`
+                : "") +
+              "</tr>",
           )
           .join("") +
         "</tbody></table>"
@@ -375,6 +381,63 @@ $("revision-entry").addEventListener("click", async () => {
   hideFloating();
   updateChrome();
 });
+
+let revisionDraft = null;
+/** 弹窗保留原模块历史快照，服务器据此拒绝其他窗口的新变更被覆盖。 */
+$("revisions").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-revision-edit]");
+  if (!button || state.review || !editableRuntime) return;
+  const module = pages.find((page) => page.id === state.actual)?.module;
+  const index = Number(button.dataset.revisionEdit);
+  const previous = structuredClone(revisions[module] || []);
+  const row = previous[index];
+  if (!row) return;
+  revisionDraft = { module, index, previous };
+  $("revision-date").value = row.date || "";
+  $("revision-version").value = row.version || "";
+  $("revision-content").value = row.content || "";
+  $("revision-error").textContent = "";
+  $("revision-dialog").showModal();
+});
+/** 只提交可编辑字段，成功后采用服务端返回历史，不新增记录。 */
+$("revision-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (
+    !revisionDraft ||
+    state.review ||
+    !editableRuntime ||
+    $("revision-save").disabled
+  )
+    return;
+  $("revision-save").disabled = true;
+  $("revision-cancel").disabled = true;
+  try {
+    const response = await fetch(dataBase + "revisions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...revisionDraft,
+        date: $("revision-date").value,
+        version: $("revision-version").value,
+        content: $("revision-content").value,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "修订保存失败");
+    revisions[revisionDraft.module] = result.revisions;
+    $("revision-dialog").close();
+    updateChrome();
+  } catch (error) {
+    $("revision-error").textContent = error.message || "修订保存失败，请重试";
+  } finally {
+    $("revision-save").disabled = false;
+    $("revision-cancel").disabled = false;
+  }
+});
+$("revision-cancel").addEventListener("click", () =>
+  $("revision-dialog").close(),
+);
+
 $("edit").addEventListener("click", async () => {
   if (state.editing && !(await flush())) return;
   state.editing = !state.editing;

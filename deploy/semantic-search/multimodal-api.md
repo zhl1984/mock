@@ -40,7 +40,7 @@
 
 ## 重排后的临时标注
 
-`POST /multimodal/annotate` 提交 `userId/searchId/taskId/sampleId` 四个字符串。服务读取本用户当前重排任务中过门槛样本的受控原图，调用多模态模型；结果仅在请求中存活，不保存到state、任务、候选、数据库或文件。返回平台包装中的 `sampleId/model/revision/schemaVersion/width/height/tags/caption/objects`；schemaVersion为road-v1，tags严格18键，objects各含id/label/bbox/score，bbox为原图像素xyxy，score为0至1模型自评或null，不是校准置信度。18键及含义见annotation.py的TAG_KEYS/TAG_NAMES。前端仅保存本次页面内存，失败可重试，退出或刷新清空。
+`POST /multimodal/annotate` 提交 `userId/searchId/taskId/sampleId` 四个字符串。服务读取本用户当前重排任务中过门槛样本的受控原图，调用多模态模型；结果仅在请求中存活，不保存到state、任务、候选、数据库或文件。返回平台包装中的 `sampleId/model/revision/schemaVersion/width/height/tags/caption/objects`；schemaVersion为road-v1，tags严格18键，objects各含id/label/bbox/score，对外bbox为原图像素xyxy（模型按实际输入图像定位，后端校验后按真实宽高各换算一次），score为0至1模型自评或null，不是校准置信度。18键及含义见annotation.py的TAG_KEYS/TAG_NAMES。前端仅保存本次页面内存，失败可重试，退出或刷新清空。
 
 推理前后重新验证账号、当前taskId、成功分数和门槛；不属于范围、配置关闭/变化、源图不可用、非JSON、缺字段或无效坐标均明确失败。未检出指定类别允许objects为空，不捏造框或分数。
 
@@ -55,3 +55,23 @@
 ## v0.9 标注分组错误
 
 合法JSON中三类结果独立校验；失败组通过sectionErrors对象的objects/caption/tags键返回错误文字，分别使用空数组/空字符串/空对象占位，禁止把无效检测框或缺失标签当作成功结果。有效组保持原数据结构；没有错误时sectionErrors为空对象。前端始终保留三个分类页签，只在错误组显示错误与重试，正常空检测列表仍显示未检测到目标。整份JSON非法、三组全失败或账号/任务/服务请求失败仍返回整体错误。重试调用完整标注接口，但页面只补此前失败组并保留此前有效内容；全部结果仍仅当前页面内存。
+
+## v0.9.1 中文自动驾驶提示词
+
+采用用户确认的中文专家提示词及18字段定义，caption详细描述六个可见维度，temperature=0。只输出实际检测到的car/traffic_sign/barrier独立目标，最多10个；不对未检测到的类别补空框、空对象或0分占位，无目标objects=[]，不影响其他两组。图片仍等比缩至768×768范围，bbox要求原图绝对像素，后端不重复映射。检测框合法性与三组独立错误继续校验，无法凭提示词保证模型检测准确率。
+
+## v0.9.1 目标检测优先修正
+
+模型JSON先输出objects，再输出tags和caption；检测示例为合法数字数组，禁止照抄。bbox四数数组必须先闭合，再输出独立score。只检查实际可辨识三类目标，同物体不重复。模型坐标使用实际输入图宽高，后端按输入边界校验再映射原图；对外仍为原图像素xyxy，不改变前端协议。新旧英文/中文检测部分均已重试，中文更稳定；完整对比与已知局限见detection-prompts.md。未增加自动重试请求或非JSON猜测解析。
+
+## v0.9.1 视觉网格尺寸一致性
+
+临时标注输入在768范围内将两边对齐28像素视觉网格（最小边56），避免qwen_vl_utils及processor再次改变图像尺寸。提示词声明、检测框输入边界和原图换算使用同一尺寸。例：1164×874原图按756×560输入，模型processor维度仍为756×560，输出按各轴比例映射原图；不对前端绘框增加固定偏移。实际画面仍用原图，输入近似比例对齐不改原数据。
+
+## v0.9.1 按场景维护提示词
+
+settings.multimodal.scenePrompts为可选场景ID到完整提示词的字典，例如{"1":"...","2":"..."}，每项非空且最多3800字符，ID为正整数形式的字符串。未覆盖场景沿用当前安装模板；旧客户端未提供该字段时保留已保存值，显式空字典用于恢复全部默认。配置仅保存提示词，不保存标注正文。
+
+GET /multimodal/prompt-template只读返回prompt/maxLength，模板含{image_width}、{image_height}占位符。实际标注从本用户快照query.sceneId选择内容，运行时补充真实视觉输入尺寸，返回附加sceneId和模板SHA256 promptVersion。推理完成前对当前场景有效模板及模型配置重新校验，防止返回旧配置结果；其他场景提示词修改不干扰当前请求。连接探针仍只测试模型可用性，不执行场景模板。
+
+前端编辑器切换保存草稿、恢复当前场景默认并沿用整页保存/重置；scenePrompts不扩展现有18字段及三类输出协议。跨场景缓存隔离，提示词变化清除对应旧结果。

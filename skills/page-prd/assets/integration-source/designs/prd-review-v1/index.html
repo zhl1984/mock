@@ -85,9 +85,6 @@
               评审模式：正文只读，修改请在本地完成后随代码合并发布。
             </div>
             <div id="document-scroll" class="pr-document-scroll">
-              <p id="iteration-empty" class="pr-info" role="status" hidden>
-                没有当前归属内容
-              </p>
               <article
                 id="document"
                 class="pr-document"
@@ -277,5 +274,30 @@
       <div id="zoom-content"></div>
     </dialog>
     <script type="module" src="./app.mjs"></script>
+    <dialog id="revision-dialog" class="pr-dialog">
+      <form id="revision-form">
+        <h2>编辑修订记录</h2>
+        <p>
+          <label>日期 <input id="revision-date" type="date" required /></label>
+        </p>
+        <p>
+          <label>迭代 <input id="revision-version" /></label>
+        </p>
+        <p>
+          <label
+            >修改内容
+            <textarea
+              id="revision-content"
+              rows="8"
+              cols="55"
+              required
+            ></textarea>
+          </label>
+        </p>
+        <p id="revision-error" role="alert"></p>
+        <button id="revision-save" type="submit">保存</button>
+        <button id="revision-cancel" type="button">取消</button>
+      </form>
+    </dialog>
   </body>
 </html>

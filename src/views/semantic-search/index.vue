@@ -97,6 +97,7 @@ const {
 } = reranking;
 const temporaryAnnotations = useTemporaryAnnotations(() => ({
   userId: userId.value,
+  sceneId: snapshot.value?.query.sceneId,
   searchId: snapshot.value?.id,
   taskId: rerankTask.value?.id,
   ids: acceptedIds.value,
@@ -873,7 +874,7 @@ onMounted(load);
 /* 检索输入独占下一行，标题栏筛选保持原有控件宽度。 */
 .ssp-search {
   min-width: 0;
-  border-bottom: 3px solid var(--dm-primary);
+  border-bottom: 1.5px solid var(--dm-primary);
   padding-bottom: 12px;
 }
 .ssp-search :deep(.ant-input-affix-wrapper-focused) {
@@ -1013,7 +1014,7 @@ onMounted(load);
   height: 100%;
   background: repeating-linear-gradient(
     to right,
-    var(--dm-primary) 0 3px,
+    color-mix(in srgb, var(--dm-primary) 40%, var(--dm-border-2)) 0 3px,
     transparent 3px 6px
   );
 }

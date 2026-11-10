@@ -36,8 +36,10 @@ import { getLabelTemplateMocks } from "@/views/label-management/mock-data";
 import { getScenarioDesignListApi } from "@/api/scenario-design";
 import { i18n } from "@/locales";
 import utils from "@/utils";
+import { validateScenePrompts } from "./scene-prompts";
 import { annotationSources, initialSearchState, searchImages } from "./seed";
 import type {
+  AppendCandidatesResult,
   GenerateInput,
   InheritanceInput,
   SearchDataset,
@@ -51,6 +53,75 @@ export type * from "./types";
 const KEY = "semantic-search-design-v1";
 const tr = (key: string) => i18n.global.t(`semanticSearch.${key}`);
 let writes: Promise<unknown> = Promise.resolve();
+
+/** 向一个真实可写图像集追加本批候选，去重并原子移除候选；不复制图片或临时AI标注。 */
+export async function appendCandidatesToDataset(
+  datasetId: number,
+  sampleIds: string[],
+): Promise<AppendCandidatesResult> {
+  const ids = [...new Set(sampleIds)];
+  if (
+    !Number.isSafeInteger(datasetId) ||
+    datasetId <= 0 ||
+    !ids.length ||
+    ids.some((id) => typeof id !== "string" || !id.trim())
+  )
+    throw new Error(tr("appendSelectionRequired"));
+  if (liveSearchEnabled) {
+    const value = await remoteRequest<AppendCandidatesResult>(
+      "POST",
+      `/datasets/${datasetId}/candidates`,
+      { sampleIds: ids },
+    );
+    if (
+      !value ||
+      value.datasetId !== datasetId ||
+      ![value.added, value.skipped, value.removed].every(
+        (n) => Number.isSafeInteger(n) && n >= 0,
+      ) ||
+      value.added + value.skipped !== ids.length ||
+      value.removed !== ids.length
+    )
+      throw new Error(tr("invalidResponse"));
+    return value;
+  }
+  return mutate((state) => {
+    const dataset = state.datasets.find((item) => item.id === datasetId);
+    if (!dataset) throw new Error(tr("appendTargetUnavailable"));
+    if (dataset.vectorState === "running")
+      throw new Error(tr("appendTargetBusy"));
+    if (
+      ids.some(
+        (id) =>
+          !state.candidates.some((candidate) => candidate.sampleId === id) ||
+          !searchImages.some((image) => image.id === id),
+      )
+    )
+      throw new Error(tr("selectionChanged"));
+    const existing = new Set(dataset.sampleIds);
+    const added = ids.filter((id) => !existing.has(id));
+    const vectors = new Set(state.datasets.flatMap((item) => item.vectorIds));
+    const members = [...new Set([...dataset.sampleIds, ...added])];
+    dataset.sampleIds = members;
+    dataset.imported = members.length;
+    dataset.vectorIds = members.filter((id) => vectors.has(id));
+    dataset.vectorState =
+      dataset.vectorIds.length === members.length
+        ? "ready"
+        : dataset.vectorIds.length
+          ? "partial"
+          : "none";
+    state.candidates = state.candidates.filter(
+      (item) => !ids.includes(item.sampleId),
+    );
+    return {
+      datasetId,
+      added: added.length,
+      skipped: ids.length - added.length,
+      removed: ids.length,
+    };
+  });
+}
 
 /** 文件边界只接收完整设计快照；损坏数据不以种子掩盖。 */
 function isState(value: unknown): value is SearchState {
@@ -438,6 +509,11 @@ export async function saveSettings(
     !(import.meta.env.DEV && permissions.includes("search-settings"))
   )
     throw new Error(tr("forbidden"));
+  if (
+    settings.multimodal?.scenePrompts !== undefined &&
+    !validateScenePrompts(settings.multimodal.scenePrompts)
+  )
+    throw new Error(tr("scenePromptInvalid"));
   if (liveSearchEnabled) return saveRemoteSettings(settings);
   if (
     !settings.model.trim() ||

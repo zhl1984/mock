@@ -25,6 +25,12 @@ class MultimodalTest(unittest.TestCase):
             with self.assertRaises(ValueError): validate_config({**config, **patch})
         self.assertEqual(validate_config({'enabled': False, 'endpoint': '', 'model': ''})['model'], '')
 
+    def test_scene_prompt_validation_preserves_independent_templates(self):
+        config = {**multimodal_defaults(), 'enabled': True, 'scenePrompts': {'1': '道路提示词', '2': '场景二提示词'}}
+        self.assertEqual(validate_config(config)['scenePrompts'], config['scenePrompts'])
+        for prompts in ({'1': ''}, {'1': '  '}, {'0': 'bad'}, {'one': 'bad'}, {'1': 'x' * 3801}, [], {'1': None}):
+            with self.assertRaises(ValueError): validate_config({**config, 'scenePrompts': prompts})
+
     def test_visual_input_rejects_urls_large_context_and_invalid_numbers(self):
         messages, tokens, temperature = validate_request(payload())
         self.assertEqual((tokens, temperature), (128, 0))

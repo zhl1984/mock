@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   generation: vi.fn(),
   reranker: vi.fn(),
   multimodal: vi.fn(),
+  promptTemplate: vi.fn(),
+  scenes: [] as { id: number; name: string }[],
   settings: {
     endpoint: "https://example.test/api",
     model: "old-model",
@@ -49,8 +51,15 @@ vi.mock("@/api/semantic-search", () => ({
 vi.mock("@/stores/semantic-search", () => ({
   useSemanticSearchStore: () => ({
     refresh: mocks.refresh,
+    get scenes() {
+      return mocks.scenes;
+    },
     state: { settings: mocks.settings },
   }),
+}));
+vi.mock("@/api/semantic-search/scene-prompts", async (original) => ({
+  ...(await original<typeof import("@/api/semantic-search/scene-prompts")>()),
+  getMultimodalPromptTemplate: mocks.promptTemplate,
 }));
 vi.mock("@/stores/user", () => ({
   useUserStore: () => ({ user: { roleCode: "R0" }, menus: [] }),
@@ -59,6 +68,11 @@ import Page from "./index.vue";
 let dispose = () => {};
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.scenes = [];
+  mocks.promptTemplate.mockResolvedValue({
+    prompt: "服务默认提示词",
+    maxLength: 3800,
+  });
   delete mocks.settings.reranker;
   delete mocks.settings.multimodal;
   mocks.refresh.mockResolvedValue(undefined);
@@ -550,4 +564,64 @@ it("多模态配置沿用保存、真实测试和关闭规则，修改参数清�
       [],
     ),
   );
+});
+
+it("按场景保存提示词随整页提交，空内容阻止保存，重置恢复已保存内容", async () => {
+  mocks.scenes = [
+    { id: 1, name: "自动驾驶" },
+    { id: 2, name: "医学影像" },
+  ];
+  mocks.settings.multimodal = {
+    enabled: true,
+    endpoint: "https://service/api/platform/multimodal",
+    model: "Qwen2.5-VL-7B-Instruct-AWQ",
+    scenePrompts: { "1": "道路已保存", "2": "第二场景已保存" },
+  };
+  const page = await mountPage();
+  await vi.waitFor(() =>
+    expect(
+      page.querySelector<HTMLTextAreaElement>('[aria-label="场景提示词"]')
+        ?.value,
+    ).toBe("道路已保存"),
+  );
+  const input = page.querySelector<HTMLTextAreaElement>(
+    '[aria-label="场景提示词"]',
+  )!;
+  input.value = "道路修改后提示词";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  [...page.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.includes("保存配置"))!
+    .click();
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(
+      "R0",
+      expect.objectContaining({
+        multimodal: expect.objectContaining({
+          scenePrompts: { "1": "道路修改后提示词", "2": "第二场景已保存" },
+        }),
+      }),
+      [],
+    ),
+  );
+  mocks.save.mockClear();
+  await vi.waitFor(() =>
+    expect(
+      page.querySelector<HTMLButtonElement>(
+        'button[aria-label="恢复默认提示词"]',
+      )?.disabled,
+    ).toBe(false),
+  );
+  input.value = "   ";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  [...page.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.includes("保存配置"))!
+    .click();
+  await nextTick();
+  expect(mocks.save).not.toHaveBeenCalled();
+  [...page.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.replace(/\s/g, "") === "重置")!
+    .click();
+  await vi.waitFor(() => expect(input.value).toBe("道路已保存"));
 });

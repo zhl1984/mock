@@ -118,8 +118,18 @@ export function updateIterations(previous, body, selected) {
     ? old.iterations
     : [...old.iterations, selected];
   const owners = {};
-  for (const unit of requirementUnits(body))
-    owners[unit.key] = old.owners[unit.key] || selected;
+  const previousUnits = new Map(
+    requirementUnits(old.body).map((unit) => [unit.key, unit]),
+  );
+  for (const unit of requirementUnits(body)) {
+    const previous = previousUnits.get(unit.key);
+    // 指纹忽略粗体；只有新增粗体格式才表达用户主动调整归属。
+    const addedBold =
+      previous &&
+      (unit.text.match(/\*\*/g) || []).length >
+        (previous.text.match(/\*\*/g) || []).length;
+    owners[unit.key] = addedBold ? selected : old.owners[unit.key] || selected;
+  }
   return pack(body, versions, owners);
 }
 

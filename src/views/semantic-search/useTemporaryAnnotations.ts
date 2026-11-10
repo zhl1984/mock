@@ -9,6 +9,7 @@ import type { MultimodalSettings } from "@/api/semantic-search";
 
 interface AnnotationContext {
   userId: string;
+  sceneId?: number;
   searchId?: string;
   taskId?: string;
   ids: string[];
@@ -85,6 +86,8 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
     if (
       !previous ||
       previous.revision !== next.revision ||
+      previous.sceneId !== next.sceneId ||
+      previous.promptVersion !== next.promptVersion ||
       previous.width !== next.width ||
       previous.height !== next.height
     )
@@ -123,7 +126,11 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
     (current) => {
       const nextIdentity = JSON.stringify([
         current.userId,
-        current.config,
+        current.sceneId,
+        current.config?.enabled,
+        current.config?.endpoint,
+        current.config?.model,
+        current.config?.scenePrompts?.[String(current.sceneId)],
         "road-v1",
       ]);
       const nextScope = `${current.searchId}:${current.taskId}`;

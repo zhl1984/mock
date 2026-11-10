@@ -80,6 +80,73 @@ export function createReviewServer(
       res.end(JSON.stringify(body));
     };
     const pathname = new URL(req.url, "http://localhost").pathname;
+    // 修订仅允许本地显式编辑，复用正文保存队列避免覆盖同时发生的自动修订。
+    if (pathname === "/revisions") {
+      if (req.method !== "PUT") return send(405, { message: "不支持的操作" });
+      if (
+        !options.manifestPath ||
+        !["http://127.0.0.1:4311", "http://127.0.0.1:3000"].includes(
+          req.headers.origin,
+        )
+      )
+        return send(403, { message: "不允许修改修订记录" });
+      let body = "";
+      try {
+        for await (const chunk of req) {
+          body += chunk;
+          if (body.length > 1024 * 1024)
+            return send(413, { message: "修订记录过大" });
+        }
+        const data = JSON.parse(body);
+        if (
+          typeof data.module !== "string" ||
+          !Array.isArray(data.previous) ||
+          !Number.isInteger(data.index) ||
+          data.index < 0 ||
+          typeof data.date !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
+          Number.isNaN(Date.parse(data.date)) ||
+          typeof data.version !== "string" ||
+          typeof data.content !== "string" ||
+          !data.content.trim()
+        )
+          return send(400, { message: "请填写有效日期和修改内容" });
+        saves = saves
+          .then(async () => {
+            const manifest = JSON.parse(
+              await readFile(options.manifestPath, "utf8"),
+            );
+            const records = manifest.revisions?.[data.module];
+            if (
+              !manifest.pages.some((page) => page.module === data.module) ||
+              !Array.isArray(records) ||
+              !records[data.index]
+            )
+              return send(404, { message: "修订记录不存在" });
+            if (JSON.stringify(records) !== JSON.stringify(data.previous))
+              return send(409, { message: "修订记录已变化，请刷新后重新编辑" });
+            records[data.index] = {
+              ...records[data.index],
+              date: data.date,
+              version: data.version.trim(),
+              content: data.content.trim(),
+            };
+            const temporary = options.manifestPath + ".tmp";
+            await writeFile(
+              temporary,
+              JSON.stringify(manifest, null, 2) + "\n",
+              "utf8",
+            );
+            await rename(temporary, options.manifestPath);
+            send(200, { revisions: records });
+          })
+          .catch(() => send(500, { message: "修订保存失败，请重试" }));
+        await saves;
+      } catch {
+        send(400, { message: "修订内容格式错误" });
+      }
+      return;
+    }
     if (pathname === "/images" && req.method === "POST") {
       if (
         !["http://127.0.0.1:4311", "http://127.0.0.1:3000"].includes(
