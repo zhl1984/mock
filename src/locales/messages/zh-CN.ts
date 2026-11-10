@@ -50,6 +50,7 @@ export default {
     saveName: "保存名称",
     cancelRename: "取消重命名",
     rename: "重命名",
+    editProperty: "编辑属性",
     showObject: "显示对象",
     hideObject: "隐藏对象",
     showLabelObjects: "显示标签下全部对象",
