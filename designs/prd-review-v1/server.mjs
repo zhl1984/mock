@@ -7,6 +7,8 @@ import console from "node:console";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join, basename, resolve } from "node:path";
+import { TextDecoder } from "node:util";
+import { htmlLimit, htmlPolicy, staticHtml } from "./static-html.mjs";
 
 import {
   readIterations,
@@ -146,6 +148,53 @@ export function createReviewServer(
         send(400, { message: "修订内容格式错误" });
       }
       return;
+    }
+    // HTML作为独立静态附件保存，不把上传内容注入PRD或业务页面。
+    if (pathname === "/html-files") {
+      if (req.method !== "POST") return send(405, { message: "不支持的操作" });
+      if (
+        !["http://127.0.0.1:4311", "http://127.0.0.1:3000"].includes(
+          req.headers.origin,
+        )
+      )
+        return send(403, { message: "不允许的上传来源" });
+      try {
+        const name = decodeURIComponent(req.headers["x-file-name"] || "");
+        if (
+          !/\.html?$/i.test(name) ||
+          /[/\\]/.test(name) ||
+          [...name].some((character) => character.charCodeAt(0) < 32)
+        )
+          return send(400, { message: "请选择单个HTML文件" });
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > htmlLimit)
+            return send(413, { message: "HTML文件不能超过20MB" });
+          chunks.push(chunk);
+        }
+        const bytes = Buffer.concat(chunks);
+        const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        if (
+          !content.trim() ||
+          content.includes("\0") ||
+          !/<(?:!doctype\s+html|html|head|body|h[1-6]|main|section|div|p|svg|table|img)(?:\s|>|\/)/i.test(
+            content,
+          )
+        )
+          return send(400, { message: "请上传UTF-8编码的有效HTML文件" });
+        const filename = hash(bytes) + ".html";
+        await mkdir(join(assetsDirectory, "html"), { recursive: true });
+        await writeFile(
+          join(assetsDirectory, "html", filename),
+          staticHtml(content),
+          "utf8",
+        );
+        return send(201, { url: "./assets/html/" + filename });
+      } catch {
+        return send(400, { message: "HTML上传失败，请检查文件编码后重试" });
+      }
     }
     if (pathname === "/images" && req.method === "POST") {
       if (
@@ -384,6 +433,7 @@ export function createReviewServer(
         "state.mjs",
         "comments.mjs",
         "figures.mjs",
+        "attachments.mjs",
         "manifest.json",
         "assets/login-flow.svg",
         "assets/review-architecture.svg",
@@ -393,7 +443,8 @@ export function createReviewServer(
       const upload = /^assets\/uploads\/[a-f0-9]{64}\.(png|jpg|webp|gif)$/.test(
         rel,
       );
-      if (!files.includes(rel) && !vendor && !upload)
+      const html = /^assets\/html\/[a-f0-9]{64}\.html$/.test(rel);
+      if (!files.includes(rel) && !vendor && !upload && !html)
         return send(404, { message: "文件不存在" });
       const types = {
         html: "text/html",
@@ -410,7 +461,7 @@ export function createReviewServer(
       try {
         const path = vendor
           ? resolve(root, "../../node_modules/mermaid/dist", rel.slice(7))
-          : upload
+          : upload || html
             ? join(assetsDirectory, rel.slice(7))
             : join(root, rel);
         const data = await readFile(path);
@@ -419,6 +470,12 @@ export function createReviewServer(
           "Content-Type":
             type + (type.startsWith("image/") ? "" : "; charset=utf-8"),
           "Cache-Control": "no-store",
+          ...(html
+            ? {
+                "Content-Security-Policy": htmlPolicy,
+                "X-Content-Type-Options": "nosniff",
+              }
+            : {}),
         });
         res.end(data);
       } catch {

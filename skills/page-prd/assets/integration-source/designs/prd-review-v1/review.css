@@ -982,3 +982,10 @@ body.pr-embedded > .pr-open {
     background: #252930;
   }
 }
+
+/* 链接支持手动选择复制，宽度随已有弹窗收缩。 */
+.pr-html-link {
+  display: block;
+  width: 100%;
+  resize: vertical;
+}

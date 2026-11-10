@@ -12,6 +12,7 @@ import {
 import { directoryFor, findPage, createFileSession } from "./state.mjs";
 import { mountComments } from "./comments.mjs";
 import { mountFigures, paintFigures } from "./figures.mjs";
+import { mountHtmlFiles } from "./attachments.mjs";
 const $ = (id) => document.getElementById(id);
 const shell = document.querySelector(".pr-shell");
 const embedded = new URLSearchParams(location.search).get("embedded") === "1";
@@ -69,6 +70,19 @@ const figures = mountFigures({
   imageEndpoint: dataBase + "images",
 });
 if (!embedded) $("page-frame").src = initial.path;
+mountHtmlFiles({
+  editable: () =>
+    editableRuntime &&
+    state.editing &&
+    !state.review &&
+    !state.revisions &&
+    !$("prd-panel").hidden,
+  identity: () => state.page + ":" + state.editSession,
+  rememberSelection,
+  insert,
+  toast,
+  endpoint: dataBase + "html-files",
+});
 
 /** 编辑会话仅用于合并本轮修订；普通HTTP预览也可生成，不承担鉴权职责。 */
 function newEditSession() {
