@@ -540,15 +540,14 @@ function openWorkbench(sample?: AnnotationTaskSample) {
   });
 }
 
-/** 医疗入口提示建设中，点云使用当前任务及样本编号。 */
+/** 医疗与点云分别打开独立路由，保留原型项目、任务及样本上下文。 */
 function openDesignWorkbench(sample?: AnnotationTaskSample) {
   const projectId = String(route.params.projectId ?? "");
-  if (projectId === MEDICAL_PROJECT_CODE) {
-    message.info(t("taskManagement.feedback.projectBuilding"));
-    return;
-  }
   const { href } = router.resolve({
-    name: "point-cloud-designer",
+    name:
+      projectId === MEDICAL_PROJECT_CODE
+        ? "medical-annotation-workbench"
+        : "point-cloud-designer",
     query: {
       projectId,
       taskId: taskId.value,

@@ -113,6 +113,8 @@ export function useAnnotationTransform(
       event.isPrimary === false ||
       drag.value ||
       !result.visible ||
+      // Mask 只允许像素编辑，选择工具不提供整体几何移动。
+      result.shape === "mask" ||
       result.isGlobalTag
     )
       return;

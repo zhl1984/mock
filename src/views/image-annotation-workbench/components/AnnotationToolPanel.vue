@@ -5,6 +5,7 @@ import {
   ConfigProvider,
   RadioButton,
   RadioGroup,
+  Slider,
   Select,
   SelectOption,
 } from "ant-design-vue";
@@ -12,15 +13,27 @@ import {
   IMAGE_ANNOTATION_LABELS,
   getImageAnnotationLabelColor,
 } from "../labelColors";
+import type { MaskTool } from "../types";
 
 const props = defineProps<{
-  tool: "rectangle" | "polygon";
+  tool: "rectangle" | "polygon" | "mask";
+  maskTool?: MaskTool;
+  brushSize?: number;
+  maskTolerance?: number;
   label: string;
   light?: boolean;
   toolsElement?: HTMLElement;
   canvasElement?: HTMLElement;
+  /** 未指定时继续展示2D默认标签。 */
+  labels?: string[];
 }>();
-const emit = defineEmits<{ labelChange: [label: string]; close: [] }>();
+const emit = defineEmits<{
+  labelChange: [label: string];
+  close: [];
+  maskToolChange: [tool: MaskTool];
+  brushSizeChange: [size: number];
+  maskToleranceChange: [tolerance: number];
+}>();
 const { t } = useI18n();
 const panel = ref<HTMLElement>();
 const top = ref(0);
@@ -37,6 +50,23 @@ const panelStyle = computed(() => ({
     ? `${contentHeight.value}px`
     : undefined,
 }));
+const maskChoices: MaskTool[] = ["brush", "eraser", "wand"];
+const maskToolValue = computed({
+  get: () => props.maskTool ?? "brush",
+  set: (value: MaskTool) => emit("maskToolChange", value),
+});
+const brushSizeValue = computed({
+  get: () => props.brushSize ?? 12,
+  set: (value: number | number[]) => {
+    if (typeof value === "number") emit("brushSizeChange", value);
+  },
+});
+const maskToleranceValue = computed({
+  get: () => props.maskTolerance ?? 24,
+  set: (value: number | number[]) => {
+    if (typeof value === "number") emit("maskToleranceChange", value);
+  },
+});
 const labelValue = computed({
   get: () => props.label,
   // 颜色由标签配置决定，下拉选择同步切换名称和对应颜色。
@@ -46,6 +76,16 @@ const panelTheme = computed(() => ({
   // 只去除标签选择器的浅色外圈，保留细边框以标识当前焦点。
   components: {
     Select: { controlOutline: "transparent", controlOutlineWidth: 0 },
+    // 与设置面板使用同一套白色滑块、蓝色轨道及深色底轨。
+    Slider: {
+      colorBgElevated: "#fff",
+      trackBg: "#1677ff",
+      trackHoverBg: "#4096ff",
+      handleColor: "#1677ff",
+      handleActiveColor: "#4096ff",
+      railBg: props.light ? "#e8e8e8" : "#3b4657",
+      railHoverBg: props.light ? "#d9d9d9" : "#4b596d",
+    },
   },
   token: props.light
     ? {}
@@ -138,7 +178,7 @@ onBeforeUnmount(() => {
           :get-popup-container="popupContainer"
         >
           <SelectOption
-            v-for="option in IMAGE_ANNOTATION_LABELS"
+            v-for="option in labels ?? IMAGE_ANNOTATION_LABELS"
             :key="option"
             :value="option"
           >
@@ -172,6 +212,53 @@ onBeforeUnmount(() => {
               t("imageAnnotationWorkbench.toolPanel.autoEdge")
             }}</RadioButton>
           </RadioGroup>
+        </template>
+        <template v-if="tool === 'mask'">
+          <span id="atp-mask-method" class="atp-label">{{
+            t("imageAnnotationWorkbench.toolPanel.method")
+          }}</span>
+          <RadioGroup
+            v-model:value="maskToolValue"
+            class="atp-methods font-sm"
+            aria-labelledby="atp-mask-method"
+          >
+            <RadioButton
+              v-for="choice in maskChoices"
+              :key="choice"
+              :value="choice"
+              >{{ t(`imageAnnotationWorkbench.mask.${choice}`) }}</RadioButton
+            >
+          </RadioGroup>
+          <div v-if="maskToolValue !== 'wand'" class="atp-slider-row font-sm">
+            <span id="atp-brush-size">{{
+              t("imageAnnotationWorkbench.mask.brushSize")
+            }}</span>
+            <Slider
+              v-model:value="brushSizeValue"
+              :min="1"
+              :max="200"
+              :aria-label-for-handle="
+                t('imageAnnotationWorkbench.mask.brushSize')
+              "
+              aria-labelledby="atp-brush-size"
+            />
+            <span class="atp-slider-value">{{ brushSizeValue }}px</span>
+          </div>
+          <div v-else class="atp-slider-row font-sm">
+            <span id="atp-mask-tolerance">{{
+              t("imageAnnotationWorkbench.mask.tolerance")
+            }}</span>
+            <Slider
+              v-model:value="maskToleranceValue"
+              :min="0"
+              :max="100"
+              :aria-label-for-handle="
+                t('imageAnnotationWorkbench.mask.tolerance')
+              "
+              aria-labelledby="atp-mask-tolerance"
+            />
+            <span class="atp-slider-value">{{ maskToleranceValue }}</span>
+          </div>
         </template>
       </div>
     </ConfigProvider>
@@ -225,6 +312,20 @@ onBeforeUnmount(() => {
   padding: 16px;
   overflow-y: auto;
   border-radius: inherit;
+}
+.atp-slider-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 12px;
+}
+.atp-slider-row :deep(.ant-slider) {
+  min-width: 0;
+  margin: 10px 0;
+}
+.atp-slider-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .atp-title {
   margin: 0 0 4px;

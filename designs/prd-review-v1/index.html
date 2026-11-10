@@ -27,6 +27,10 @@
           ></button>
           <h1 id="document-title">登录 PRD</h1>
           <span id="save-status" role="status"></span>
+          <label id="iteration-control" class="pr-iteration-control" hidden
+            >迭代
+            <select id="iteration-select" aria-label="迭代版本"></select
+          ></label>
           <div class="pr-tools">
             <button
               id="insert-toggle"
@@ -81,6 +85,9 @@
               评审模式：正文只读，修改请在本地完成后随代码合并发布。
             </div>
             <div id="document-scroll" class="pr-document-scroll">
+              <p id="iteration-empty" class="pr-info" role="status" hidden>
+                没有当前归属内容
+              </p>
               <article
                 id="document"
                 class="pr-document"

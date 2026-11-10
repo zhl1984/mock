@@ -314,7 +314,11 @@ function handleHeaderPointerDown(event: PointerEvent): void {
           :disabled="props.isGlobalTag || props.isQualityMode"
           @change="handleLabelNameChange(getInputValue($event))"
       /></label>
-      <a-config-provider :theme="optionTheme">
+      <!-- 业务页复用字段容器并提供属性内容，2D保留原有表单。 -->
+      <label v-if="$slots.attributes" class="adp-field">
+        <slot name="attributes" :result="props.result" />
+      </label>
+      <a-config-provider v-else :theme="optionTheme">
         <template v-if="isEnvironment">
           <fieldset
             v-for="field in environmentFields"
@@ -612,7 +616,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
   color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 12px;
 }
-.adp-field > span,
+.adp-field > :deep(span),
 .adp-fieldset legend {
   font-size: 14px;
 }

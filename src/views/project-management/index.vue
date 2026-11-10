@@ -23,7 +23,6 @@ import {
   getProjectDesignRows,
   deleteProjectDesign,
 } from "@/api/project-design";
-import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -454,12 +453,8 @@ function handleViewProject(record: ProjectListItem) {
   });
 }
 
-/** 医疗项目入口提示建设中，其他项目继续进入项目任务列表。 */
+/** 所有项目详情统一进入任务列表，由任务详情打开各自工作台。 */
 function handleProjectTasks(record: ProjectListItem) {
-  if (record.projectCode === MEDICAL_PROJECT_CODE) {
-    message.info(t("taskManagement.feedback.projectBuilding"));
-    return;
-  }
   void router.push({
     name: "project-management-tasks",
     params: { id: record.projectCode },

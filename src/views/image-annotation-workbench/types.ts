@@ -16,7 +16,18 @@ export type ImageAnnotationTool =
   | "line"
   | "ai-rectangle"
   | "polygon"
+  | "mask"
   | "cuboid";
+
+/** Mask 次级工具；与佩戴口罩属性的 Mask 类型分别命名。 */
+export type MaskTool = "brush" | "eraser" | "wand";
+
+/** 稀疏像素游程：[起始索引, 长度, ...]，索引按整张工作图像逐行计算。 */
+export interface AnnotationMaskData {
+  width: number;
+  height: number;
+  runs: number[];
+}
 
 /** 图像坐标以百分比保存，使图形可随画布缩放与平移同步变化。 */
 export interface ImageAnnotationPoint {
@@ -31,6 +42,7 @@ export type ImageAnnotationShape =
   | "skeleton"
   | "line"
   | "polygon"
+  | "mask"
   | "cuboid";
 
 /** 画布中一个标注对象的相对位置、图元和展示状态。 */
@@ -48,6 +60,7 @@ export interface ImageAnnotationResult
   isAiSuggestion: boolean;
   shape?: ImageAnnotationShape;
   points?: ImageAnnotationPoint[];
+  mask?: AnnotationMaskData;
   depthOffset?: ImageAnnotationPoint;
   isGlobalTag?: boolean;
   labelName?: string;
@@ -65,7 +78,7 @@ export interface ImageAnnotationResult
 /** 当前帧几何编辑与对象级属性更新分开，避免坐标同步到其他帧。 */
 export type ImageAnnotationGeometry = Pick<
   ImageAnnotationResult,
-  "x" | "y" | "width" | "height" | "points" | "depthOffset"
+  "x" | "y" | "width" | "height" | "points" | "depthOffset" | "mask"
 >;
 
 /** 同一次审核共享元数据，以独立 ID 区分同日、同审核人的多次审核。 */

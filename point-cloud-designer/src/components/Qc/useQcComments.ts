@@ -184,31 +184,20 @@ export default function useQcComments() {
     }
 
     /** 保存当前样本的审核结论；成功后才结束本轮，失败保留编辑上下文。 */
-    async function finishReview(
-        decision: 'pass' | 'reject',
-        reason = '',
-        nature?: QcCommentNature,
-    ): Promise<boolean> {
-        if (
-            !isQcMode.value ||
-            busy.value ||
-            !clipId.value ||
-            (decision === 'reject' && !reason.trim())
-        )
-            return false;
+    async function finishReview(decision: 'pass' | 'reject'): Promise<boolean> {
+        if (!isQcMode.value || busy.value || !clipId.value) return false;
         const recordKey = key.value;
         const reviewId =
             activeReviewId.value ||
             `review-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         let list = comments.value;
-        // 驳回原因按样本批注保存；无批注的通过也保留可追溯的审核记录。
-        if (decision === 'reject' || !list.some((comment) => comment.reviewId === reviewId)) {
+        // 有批注时保留原文；无批注时记录系统结论，避免凭空生成用户驳回原因。
+        if (!list.some((comment) => comment.reviewId === reviewId)) {
             const summary = createQcComment(
                 { scope: 'clip', clipId: clipId.value },
-                reason || qc$('passed'),
+                qc$(decision === 'reject' ? 'rejected' : 'passed'),
                 {
                     reviewerName: QC_REVIEWER_NAME,
-                    nature,
                     reviewId,
                 },
             );

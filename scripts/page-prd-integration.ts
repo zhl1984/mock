@@ -13,6 +13,7 @@ const assets = [
   "app.mjs",
   "comments.mjs",
   "document.mjs",
+  "iterations.mjs",
   "figures.mjs",
   "state.mjs",
   "review.css",
@@ -42,6 +43,8 @@ export function pagePrdIntegrationPlugin(): Plugin {
       const files = createReviewServer(
         join(directory, "documents"),
         manifest.pages.map((page) => page.id),
+        undefined,
+        { manifestPath: join(directory, "manifest.json") },
       );
       const prefix = base + "__page-prd/";
       server.middlewares.use((req, res, next) => {

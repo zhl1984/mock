@@ -26,6 +26,15 @@ type TrendKey =
   | "quality"
   | "labelAccuracy";
 type SummaryMetric = { label: string; rule: string; value: number };
+type EfficiencyMetricKey =
+  | "annotationEfficiency"
+  | "qualityEfficiency"
+  | "repairEfficiency"
+  | "reviewEfficiency"
+  | "annotationDuration"
+  | "qualityDuration"
+  | "repairDuration"
+  | "reReviewDuration";
 type TrendPanel = {
   /** 质检样本需要同时呈现五项汇总，使用独立的五列布局避免换行。 */
   compactSummary?: boolean;
@@ -216,13 +225,14 @@ function getChartCardClass(panel: TrendPanel): string[] {
 /** 生成曲线数据点的悬停内容，按日期汇总当前坐标轴上的全部系列。 */
 function createLineTooltipContent(
   params: TooltipComponentFormatterCallbackParams,
+  tooltipLabels: Record<string, string> = lineTooltipLabels.value,
 ): string {
   const items = Array.isArray(params) ? params : [params];
   const dateLabel = items[0]?.axisValueLabel ?? "";
   const rows = items
     .map(
       (item) =>
-        `<div style="display:flex;justify-content:space-between;gap:24px;line-height:24px;">${item.marker}${lineTooltipLabels.value[item.seriesName] ?? item.seriesName}<strong>${String(item.value ?? "-")}</strong></div>`,
+        `<div style="display:flex;justify-content:space-between;gap:24px;line-height:24px;">${item.marker}${tooltipLabels[item.seriesName] ?? item.seriesName}<strong>${String(item.value ?? "-")}</strong></div>`,
     )
     .join("");
   return `<div style="min-width:190px;"><div style="margin-bottom:4px;color:#667085;">${dateLabel}</div>${rows}</div>`;
@@ -268,9 +278,24 @@ function createBarOption(
 
 /** 统一生成效率和质量趋势曲线，保留原生图例位置并通过图例 Tooltip 展示规则。 */
 function createLineOption(
-  series: Array<{ name: string; data: number[]; color: string }>,
+  series: Array<{
+    name: string;
+    data: number[];
+    color: string;
+    rule?: string;
+    unit?: string;
+  }>,
 ): EChartsOption {
   const categoryLabels = labels.value;
+  // 同名平均时长在不同卡片对应不同环节，规则与单位跟随当前卡片的系列。
+  const tooltipLabels = Object.fromEntries(
+    series.map((item) => [
+      item.name,
+      item.unit
+        ? `${item.name}（${item.unit}）`
+        : (lineTooltipLabels.value[item.name] ?? item.name),
+    ]),
+  );
   return {
     ...chartAnimationOption,
     color: series.map((item) => item.color),
@@ -284,7 +309,10 @@ function createLineOption(
       },
       tooltip: {
         show: true,
-        formatter: (params) => chartLegendRules.value[params.name] ?? "",
+        formatter: (params) =>
+          series.find((item) => item.name === params.name)?.rule ??
+          chartLegendRules.value[params.name] ??
+          "",
       },
     },
     tooltip: {
@@ -294,7 +322,7 @@ function createLineOption(
       borderWidth: 1,
       padding: [10, 12],
       textStyle: { color: "#667085", fontSize: 14 },
-      formatter: createLineTooltipContent,
+      formatter: (params) => createLineTooltipContent(params, tooltipLabels),
     },
     grid: { top: 42, left: 12, right: 12, bottom: 10, containLabel: true },
     xAxis: {
@@ -469,13 +497,33 @@ const visibleWorkPanels = computed(() =>
 
 /** 按项目经理表格切换曲线卡片标题，操作员页面继续使用原有文案。 */
 function getPanelTitle(panel: TrendPanel): string {
+  if (isProjectOverview.value && panel.key === "efficiency")
+    return t("projectOverview.charts.annotationEfficiency");
   if (isProjectOverview.value && panel.key === "duration")
-    return t("projectOverview.charts.productionAverageDuration");
+    return t("projectOverview.charts.annotationAverageDuration");
   if (isProjectOverview.value && panel.key === "repairDuration")
     return t("projectOverview.charts.repairAverageDuration");
   if (isProjectOverview.value && panel.key === "labelAccuracy")
     return t("projectOverview.metrics.resultAccuracy");
   return t(panel.titleKey);
+}
+
+/** 项目总览分环节统计次数与平均耗时，工作总览沿用原有个人指标口径。 */
+function getEfficiencyMetric(key: EfficiencyMetricKey): {
+  name: string;
+  rule?: string;
+  unit?: string;
+} {
+  // 仅项目总览启用本轮指标表，避免改变共享组件其他入口的含义。
+  if (!isProjectOverview.value)
+    return { name: t(`operatorDashboard.metrics.${key}`) };
+  return {
+    name: t(`projectOverview.efficiencyMetrics.${key}`),
+    rule: t(`projectOverview.efficiencyRules.${key}`),
+    unit: key.endsWith("Efficiency")
+      ? t("projectOverview.units.sampleTimesPerHour")
+      : t("operatorDashboard.units.minutes"),
+  };
 }
 
 /** 效率概览按生产、返修及其耗时拆为四张卡片，每张保留对应的两条趋势线。 */
@@ -485,12 +533,12 @@ const efficiencyPanels = computed<TrendPanel[]>(() => [
     titleKey: "operatorDashboard.charts.productionEfficiency",
     option: createLineOption([
       {
-        name: t("operatorDashboard.metrics.annotationEfficiency"),
+        ...getEfficiencyMetric("annotationEfficiency"),
         data: [84, 88, 86, 91, 94, 89, 92],
         color: "#1677ff",
       },
       {
-        name: t("operatorDashboard.metrics.qualityEfficiency"),
+        ...getEfficiencyMetric("qualityEfficiency"),
         data: [76, 79, 82, 80, 87, 85, 88],
         color: "#722ed1",
       },
@@ -501,12 +549,12 @@ const efficiencyPanels = computed<TrendPanel[]>(() => [
     titleKey: "operatorDashboard.charts.repairEfficiency",
     option: createLineOption([
       {
-        name: t("operatorDashboard.metrics.repairEfficiency"),
+        ...getEfficiencyMetric("repairEfficiency"),
         data: [71, 76, 74, 79, 82, 78, 81],
         color: "#fa8c16",
       },
       {
-        name: t("operatorDashboard.metrics.reviewEfficiency"),
+        ...getEfficiencyMetric("reviewEfficiency"),
         data: [68, 72, 70, 75, 78, 74, 77],
         color: "#722ed1",
       },
@@ -517,12 +565,12 @@ const efficiencyPanels = computed<TrendPanel[]>(() => [
     titleKey: "operatorDashboard.charts.productionDuration",
     option: createLineOption([
       {
-        name: t("operatorDashboard.metrics.annotationDuration"),
+        ...getEfficiencyMetric("annotationDuration"),
         data: [13, 12, 14, 11, 10, 12, 11],
         color: "#1677ff",
       },
       {
-        name: t("operatorDashboard.metrics.qualityDuration"),
+        ...getEfficiencyMetric("qualityDuration"),
         data: [7, 8, 7, 6, 7, 6, 6],
         color: "#722ed1",
       },
@@ -533,25 +581,18 @@ const efficiencyPanels = computed<TrendPanel[]>(() => [
     titleKey: "operatorDashboard.charts.repairDuration",
     option: createLineOption([
       {
-        name: t("operatorDashboard.metrics.repairDuration"),
+        ...getEfficiencyMetric("repairDuration"),
         data: [9, 8, 10, 7, 8, 7, 8],
         color: "#fa8c16",
       },
       {
-        name: t("operatorDashboard.metrics.reReviewDuration"),
+        ...getEfficiencyMetric("reReviewDuration"),
         data: [6, 7, 6, 5, 6, 5, 6],
         color: "#722ed1",
       },
     ]),
   },
 ]);
-const visibleEfficiencyPanels = computed(() =>
-  isProjectOverview.value
-    ? efficiencyPanels.value.filter(
-        (panel) => panel.key === "efficiency" || panel.key === "duration",
-      )
-    : efficiencyPanels.value,
-);
 
 /** 将质量指标拆开呈现，避免通过率与准确率量级相近时相互遮蔽。 */
 const qualityPanels = computed<TrendPanel[]>(() => [
@@ -651,7 +692,10 @@ function handleRefresh(): void {
           ><h3 class="operator-chart-card__title">
             {{ getPanelTitle(panel) }}
           </h3>
-          <div class="operator-chart-card__summary">
+          <div
+            class="operator-chart-card__summary"
+            :class="isProjectOverview ? 'm-b-32' : 'm-b-12'"
+          >
             <div
               v-for="item in panel.summaries"
               :key="item.label"
@@ -683,7 +727,7 @@ function handleRefresh(): void {
       </div>
       <div class="operator-chart-grid">
         <a-card
-          v-for="panel in visibleEfficiencyPanels"
+          v-for="panel in efficiencyPanels"
           :key="panel.key"
           class="operator-chart-card"
           :bordered="false"
@@ -802,7 +846,6 @@ function handleRefresh(): void {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 12px;
 }
 .operator-chart-card--five-summary .operator-chart-card__summary {
   grid-template-columns: repeat(5, minmax(0, 1fr));

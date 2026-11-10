@@ -1,0 +1,183 @@
+{
+  "datasetId": "once-000092-frames36-55",
+  "scene": "once-000092",
+  "sourceFrameCount": 583,
+  "startIndex": 35,
+  "firstFrame": 36,
+  "lastFrame": 55,
+  "frameCount": 20,
+  "cameraChannels": [
+    "CAM_FRONT",
+    "CAM_FRONT_RIGHT",
+    "CAM_FRONT_LEFT",
+    "CAM_BACK_LEFT",
+    "CAM_BACK_RIGHT",
+    "CAM_BACK"
+  ],
+  "frameIds": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19"
+  ],
+  "timestamps": [
+    1616442526800000,
+    1616442527800000,
+    1616442528800000,
+    1616442529799000,
+    1616442530800000,
+    1616442531800000,
+    1616442532799000,
+    1616442533800000,
+    1616442534799000,
+    1616442535799000,
+    1616442536800000,
+    1616442537800000,
+    1616442538799000,
+    1616442539800000,
+    1616442540800000,
+    1616442541800000,
+    1616442542799000,
+    1616442543800000,
+    1616442544800000,
+    1616442545800000
+  ],
+  "frames": [
+    {
+      "id": "00",
+      "sourceFrameNumber": 36,
+      "sampleToken": "d2d1e9a860885633869b877572e2820e",
+      "timestamp": 1616442526800000
+    },
+    {
+      "id": "01",
+      "sourceFrameNumber": 37,
+      "sampleToken": "f4c9bae6fb4c5ba89a44a96d06957819",
+      "timestamp": 1616442527800000
+    },
+    {
+      "id": "02",
+      "sourceFrameNumber": 38,
+      "sampleToken": "c423145dde3b5a9ab657eb8c0bb4f3c5",
+      "timestamp": 1616442528800000
+    },
+    {
+      "id": "03",
+      "sourceFrameNumber": 39,
+      "sampleToken": "467d522f64225e3a80c5ddaafb856216",
+      "timestamp": 1616442529799000
+    },
+    {
+      "id": "04",
+      "sourceFrameNumber": 40,
+      "sampleToken": "eeaa9f9067b357da831b436d9970fff4",
+      "timestamp": 1616442530800000
+    },
+    {
+      "id": "05",
+      "sourceFrameNumber": 41,
+      "sampleToken": "b702d0a1541c5e069dca79195999c90d",
+      "timestamp": 1616442531800000
+    },
+    {
+      "id": "06",
+      "sourceFrameNumber": 42,
+      "sampleToken": "9746793428d5531f8d2ac2eb39cfcd8b",
+      "timestamp": 1616442532799000
+    },
+    {
+      "id": "07",
+      "sourceFrameNumber": 43,
+      "sampleToken": "cf1742875a055d2ab6398082e3119a52",
+      "timestamp": 1616442533800000
+    },
+    {
+      "id": "08",
+      "sourceFrameNumber": 44,
+      "sampleToken": "9716e6f80a0055baabac02a7144c8f8e",
+      "timestamp": 1616442534799000
+    },
+    {
+      "id": "09",
+      "sourceFrameNumber": 45,
+      "sampleToken": "ac65af6a3a5a5151a19134982c7bffa4",
+      "timestamp": 1616442535799000
+    },
+    {
+      "id": "10",
+      "sourceFrameNumber": 46,
+      "sampleToken": "0f63d9cf22785c4cbd0c44532e80a043",
+      "timestamp": 1616442536800000
+    },
+    {
+      "id": "11",
+      "sourceFrameNumber": 47,
+      "sampleToken": "7e4841eed76a55adb323226f09707c12",
+      "timestamp": 1616442537800000
+    },
+    {
+      "id": "12",
+      "sourceFrameNumber": 48,
+      "sampleToken": "ab859ee87a405777ab873927a8751cd1",
+      "timestamp": 1616442538799000
+    },
+    {
+      "id": "13",
+      "sourceFrameNumber": 49,
+      "sampleToken": "870e5713226457aebd351a0f6ada2b4a",
+      "timestamp": 1616442539800000
+    },
+    {
+      "id": "14",
+      "sourceFrameNumber": 50,
+      "sampleToken": "e5a0b1fb2c7d52e4b14966ffdb57cf59",
+      "timestamp": 1616442540800000
+    },
+    {
+      "id": "15",
+      "sourceFrameNumber": 51,
+      "sampleToken": "5b3b04adcf4b5543b5c213caa74d91c3",
+      "timestamp": 1616442541800000
+    },
+    {
+      "id": "16",
+      "sourceFrameNumber": 52,
+      "sampleToken": "232f87e0b0ac5369a321353a069f2928",
+      "timestamp": 1616442542799000
+    },
+    {
+      "id": "17",
+      "sourceFrameNumber": 53,
+      "sampleToken": "3e7ff52d5c725578b5d326aa05e74c13",
+      "timestamp": 1616442543800000
+    },
+    {
+      "id": "18",
+      "sourceFrameNumber": 54,
+      "sampleToken": "75126dca96d45c038158f1fe3b5cffdd",
+      "timestamp": 1616442544800000
+    },
+    {
+      "id": "19",
+      "sourceFrameNumber": 55,
+      "sampleToken": "1687ce43614c5436aa9c484a3a5851e3",
+      "timestamp": 1616442545800000
+    }
+  ]
+}

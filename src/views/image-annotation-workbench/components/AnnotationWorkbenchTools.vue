@@ -9,7 +9,7 @@ import {
 } from "@ant-design/icons-vue";
 import AnnotationHelpPanel from "./AnnotationHelpPanel.vue";
 
-defineProps<{ light: boolean }>();
+defineProps<{ light: boolean; medical?: boolean }>();
 const emit = defineEmits<{ helpOpenChange: [open: boolean] }>();
 const { t } = useI18n();
 const helpOpen = ref(false);
@@ -91,6 +91,7 @@ onBeforeUnmount(() => {
       class="awt-help-panel"
       :open="helpOpen"
       :light="light"
+      :medical="medical"
       @close="helpOpen = false"
     />
   </div>

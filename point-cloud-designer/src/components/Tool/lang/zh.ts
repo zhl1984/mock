@@ -1,7 +1,20 @@
 import { ILocale } from './type';
 
 const zh: ILocale = {
+    setting_results: '结果',
+    setting_show_labels: '显示标签',
+    setting_label_settings: '显示标签设置',
+    setting_label_list: '标签类别',
+    setting_general: '通用',
+    setting_attribute_names: '显示属性名',
+    setting_cancel: '取消',
+    setting_confirm: '确认',
     setting_display: '显示',
+    setting_title: '设置',
+    setting_other: '其他',
+    setting_reset_size: '重置点大小',
+    setting_reset_brightness: '重置亮度',
+    setting_delete_measure: '删除辅助线',
     setting_workspace: '工作台配置',
     setting_work_mode: '工作模式',
     setting_qc_mode: '质检模式',

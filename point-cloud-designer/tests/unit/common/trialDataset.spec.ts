@@ -47,16 +47,21 @@ describe('trialDataset', () => {
         vi.restoreAllMocks();
     });
 
-    it('uses the 16-frame trial sequence for the primary clip', () => {
+    it('uses source frames 36-55 with six cameras and isolated draft IDs', () => {
         const manifest = buildTrialManifest();
 
-        expect(manifest.frames).toHaveLength(16);
-        expect(manifest.clips).toHaveLength(3);
-        expect(manifest.clips?.[0].frames).toHaveLength(16);
-        expect(manifest.clips?.[0].frames[15]).toMatchObject({
-            id: 'trial-15',
-            name: '15',
-            timestamp: 15,
+        expect(manifest.frames).toHaveLength(20);
+        expect(manifest.clips).toHaveLength(1);
+        expect(manifest.clips?.[0].id).toBe('once-000092-frames36-55');
+        expect(manifest.frames[0].timestamp).toBe(1616442526800000);
+        expect(manifest.frames[19]).toMatchObject({
+            id: 'once-000092-frames36-55-19',
+            name: '19',
+            timestamp: manifest.frames[0].timestamp + 19 * 1000000,
+        });
+        manifest.frames.forEach((frame) => {
+            expect(frame.images).toHaveLength(6);
+            expect(frame.images?.[5]).toBe(`/trial/camera_image_5/${frame.name}.jpg`);
         });
     });
 
@@ -77,19 +82,33 @@ describe('trialDataset', () => {
             } as Response);
         });
 
-        vi.stubGlobal('fetch', fetchMock as any);
+        vi.stubGlobal('fetch', fetchMock);
 
         const { objectsMap } = await loadTrialAnnotations();
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(fetchMock).toHaveBeenCalledWith('/trial/result/00.json');
-        expect(objectsMap['trial-00']).toHaveLength(1);
-        expect(objectsMap['trial-15']).toHaveLength(1);
-        expect(objectsMap['trial-00'][0]).toMatchObject({
+        expect(objectsMap['once-000092-frames36-55-00']).toHaveLength(1);
+        expect(objectsMap['once-000092-frames36-55-19']).toHaveLength(1);
+        expect(objectsMap['once-000092-frames36-55-00'][0]).toMatchObject({
             classId: 'REGULAR_VEHICLE',
             classType: 'REGULAR_VEHICLE',
         });
-        expect(objectsMap['trial-00'][0].trackId).toBe(objectsMap['trial-15'][0].trackId);
-        expect(objectsMap['trial-15'][0].center3D).not.toEqual(objectsMap['trial-00'][0].center3D);
+        expect(objectsMap['once-000092-frames36-55-00'][0].trackId).toBe(
+            objectsMap['once-000092-frames36-55-19'][0].trackId,
+        );
+        expect(objectsMap['once-000092-frames36-55-19'][0].center3D).not.toEqual(
+            objectsMap['once-000092-frames36-55-00'][0].center3D,
+        );
+    });
+
+    it('starts all new frames empty when the source contains no workbench seed annotations', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({ ok: true, json: async () => ({ objects: [] }) }),
+        );
+        const { objectsMap } = await loadTrialAnnotations();
+        expect(Object.keys(objectsMap)).toHaveLength(20);
+        expect(Object.values(objectsMap).every((objects) => objects.length === 0)).toBe(true);
     });
 });

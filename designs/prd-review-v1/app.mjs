@@ -3,6 +3,12 @@ import {
   htmlToMarkdown,
   escapeHtml as esc,
 } from "./document.mjs";
+import {
+  readIterations,
+  updateIterations,
+  paintIterations,
+  exportIterationMarkdown,
+} from "./iterations.mjs";
 import { directoryFor, findPage, createFileSession } from "./state.mjs";
 import { mountComments } from "./comments.mjs";
 import { mountFigures, paintFigures } from "./figures.mjs";
@@ -41,6 +47,8 @@ const state = {
     !editableRuntime ||
     new URLSearchParams(location.search).get("review") === "1",
   revisions: false,
+  iteration: "",
+  editSession: "",
 };
 let saveTimer,
   toastTimer,
@@ -62,6 +70,14 @@ const figures = mountFigures({
 });
 if (!embedded) $("page-frame").src = initial.path;
 
+/** 编辑会话仅用于合并本轮修订；普通HTTP预览也可生成，不承担鉴权职责。 */
+function newEditSession() {
+  return (
+    globalThis.crypto?.randomUUID?.() ||
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+}
+
 /** 仅本地写入已登记Markdown，服务端再次检查来源及文件版本。 */
 async function write(id, content, version) {
   if (!editableRuntime)
@@ -69,13 +85,20 @@ async function write(id, content, version) {
   const response = await fetch(dataBase + "documents/" + id, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content, version }),
+    body: JSON.stringify({
+      content,
+      version,
+      iteration: state.iteration,
+      editSession: state.editSession,
+    }),
   });
   const result = await response.json();
   if (!response.ok)
     throw Object.assign(new Error(result.message || "文件保存失败"), {
       status: response.status,
     });
+  if (result.revisions)
+    revisions[pages.find((page) => page.id === id)?.module] = result.revisions;
   return result;
 }
 
@@ -94,6 +117,7 @@ function updateChrome() {
   const page = pages.find((item) => item.id === state.page);
   const actual = pages.find((item) => item.id === state.actual);
   $("document-title").textContent = (actual?.module || "功能") + " PRD";
+  $("document-title").title = $("document-title").textContent;
   $("file-path").textContent = page?.file || "未配置文档";
   $("version-label").textContent = file.version
     ? "文件版本 " + file.version.slice(0, 7)
@@ -129,6 +153,7 @@ function updateChrome() {
   $("source-apply").disabled = state.review;
   $("comments-toggle").disabled = !actual;
   $("retry-save").hidden = !file.error || file.conflict;
+  updateIterationChrome();
   $("review-mode").checked = state.review;
   $("review-mode").disabled = !editableRuntime;
   $("directory").innerHTML = directoryFor(pages, state.actual)
@@ -137,17 +162,19 @@ function updateChrome() {
         `<button class="pr-nav-item${!state.revisions && page.id === state.page ? " is-active" : ""}" data-page="${esc(page.id)}"${!state.revisions && page.id === state.page ? ' aria-current="page"' : ""} title="${esc(number + " " + page.name)}" style="padding-left:${10 + depth * 12}px"><span class="pr-nav-number">${number}</span><span class="pr-nav-label">${esc(page.name)}</span></button>`,
     )
     .join("");
-  // 历史沿用原功能PRD，本次只维护正文，不因切换或编辑自动新增。
+  // 完整模块历史独立于正文迭代选择；保存响应带回本轮合并修订。
   const history = revisions[actual?.module] || [];
   $("revisions").innerHTML =
     "<h2>修订记录</h2>" +
     (history.length
-      ? "<table><thead><tr><th>日期</th><th>修改内容</th></tr></thead><tbody>" +
+      ? "<table><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th></tr></thead><tbody>" +
         history
           .map(
             (row) =>
               "<tr><td>" +
               esc(row.date) +
+              "</td><td>" +
+              esc(row.version || "—") +
               "</td><td>" +
               esc(row.content) +
               "</td></tr>",
@@ -161,7 +188,15 @@ function updateChrome() {
 
 /** 编辑时只收集内容，不重画正文以保留光标、原生撤销和输入法状态。 */
 function changed() {
-  file.change(htmlToMarkdown($("document")));
+  file.change(
+    state.iteration
+      ? updateIterations(
+          file.content,
+          htmlToMarkdown($("document")),
+          state.iteration,
+        )
+      : htmlToMarkdown($("document")),
+  );
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => file.save(), 900);
   comments.refresh();
@@ -190,8 +225,12 @@ async function loadPage(id) {
     state.editing = false;
     state.revisions = false;
     range = null;
+    state.iteration = readIterations(result.content).iterations.at(-1) || "";
+    state.editSession = newEditSession();
     file.reset(id, result.content, result.version);
-    $("document").innerHTML = markdownToHtml(result.content);
+    $("document").innerHTML = markdownToHtml(
+      readIterations(result.content).body,
+    );
     $("document-scroll").scrollTop = 0;
     updateChrome();
     comments.refresh();
@@ -342,6 +381,7 @@ $("revision-entry").addEventListener("click", async () => {
 $("edit").addEventListener("click", async () => {
   if (state.editing && !(await flush())) return;
   state.editing = !state.editing;
+  if (state.editing) state.editSession = newEditSession();
   range = null;
   hideFloating();
   updateChrome();
@@ -382,15 +422,20 @@ $("more-toggle").addEventListener("click", () => {
 $("collapse").addEventListener("click", () => setOpen(false));
 $("retry-save").addEventListener("click", () => flush());
 $("source-open").addEventListener("click", () => {
-  $("markdown-source").value = file.content;
+  $("markdown-source").value = readIterations(file.content).body;
   $("source-dialog").showModal();
   $("more-menu").hidden = true;
 });
 $("source-apply").addEventListener("click", () => {
   if (state.review) return;
   const content = $("markdown-source").value;
-  if (content !== file.content) {
-    file.change(content);
+  if (content !== readIterations(file.content).body) {
+    state.editSession ||= newEditSession();
+    file.change(
+      state.iteration
+        ? updateIterations(file.content, content, state.iteration)
+        : content,
+    );
     $("document").innerHTML = markdownToHtml(content);
     range = null;
     clearTimeout(saveTimer);
@@ -411,9 +456,55 @@ $("review-mode").addEventListener("change", async () => {
   hideFloating();
   updateChrome();
 });
+
+/** 页头单选与正文只改变阅读样式，不重建业务页或正文光标。 */
+function updateIterationChrome() {
+  const data = readIterations(file.content);
+  const picker = $("iteration-select");
+  const options = data.iterations
+    .map(
+      (version) => `<option value="${esc(version)}">${esc(version)}</option>`,
+    )
+    .join("");
+  if (picker.innerHTML !== options) picker.innerHTML = options;
+  picker.value = state.iteration;
+  picker.disabled = !data.iterations.length;
+  $("iteration-control").hidden =
+    !data.iterations.length ||
+    state.revisions ||
+    !pages.some((page) => page.id === state.actual);
+  // 未迁移页面没有迭代样式，继续沿用原正文的加粗与编辑行为。
+  const found = data.iterations.length
+    ? paintIterations($("document"), file.content, state.iteration)
+    : true;
+  $("iteration-empty").hidden =
+    found || state.revisions || !data.iterations.length;
+}
+
+/** 切迭代先保存，失败保留原选择；编辑归属随后随当前单选变化。 */
+$("iteration-select").addEventListener("change", async (event) => {
+  const selected = event.target.value;
+  if (!(await flush())) {
+    event.target.value = state.iteration;
+    return;
+  }
+  state.iteration = selected;
+  state.editSession = newEditSession();
+  updateIterationChrome();
+});
+
 $("export").addEventListener("click", () => {
   const url = URL.createObjectURL(
-    new Blob([file.content], { type: "text/markdown;charset=utf-8" }),
+    new Blob(
+      [
+        state.iteration
+          ? exportIterationMarkdown(file.content, state.iteration)
+          : file.content,
+      ],
+      {
+        type: "text/markdown;charset=utf-8",
+      },
+    ),
   );
   const link = document.createElement("a");
   link.href = url;

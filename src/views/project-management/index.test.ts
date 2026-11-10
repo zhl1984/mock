@@ -149,7 +149,7 @@ describe("ProjectManagement", () => {
     vi.unstubAllEnvs();
   });
 
-  it("医疗项目入口提示建设中，其他项目详情保留原路由", async () => {
+  it("医疗项目详情进入任务列表，其他项目详情保留原路由", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const container = document.createElement("div");
     const app = createApp(ProjectManagement).use(i18n);
@@ -170,10 +170,10 @@ describe("ProjectManagement", () => {
     );
     expect(medicalDetail).toBeDefined();
     medicalDetail!.click();
-    expect(infoMessage).toHaveBeenCalledWith("建设中");
+    expect(infoMessage).not.toHaveBeenCalled();
     expect(routerResolve).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
-    expect(routerPush).not.toHaveBeenCalled();
+    expect(routerPush).toHaveBeenCalledWith({ name: "project-management-tasks", params: { id: "PJ202610210001" } });
 
     // 道路项目“详情”仍打开任务列表，不受医疗入口变更影响。
     const roadActions = actions[codes.indexOf("PJ202609230001")]!;

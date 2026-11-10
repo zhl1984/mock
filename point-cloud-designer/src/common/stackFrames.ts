@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import { Box } from 'pc-render';
-import Editor from './Editor';
+import type Editor from './Editor';
 
 const STACK_GROUP_NAME = '__demo_stack_points__';
 const TRAJ_GROUP_NAME = '__demo_stack_traj__';
-// Invalidate pending neighbor loads when another frame or toggle refreshes the overlay.
-const stackRevisions = new WeakMap<Editor, number>();
 
 function clearNamedGroup(parent: THREE.Object3D, name: string, flag = 'demoStack') {
     const remove: THREE.Object3D[] = [];
@@ -26,6 +24,7 @@ function clearNamedGroup(parent: THREE.Object3D, name: string, flag = 'demoStack
     });
 }
 
+/** Remove legacy point overlays without touching the current frame's cloud. */
 function clearStackPoints(editor: Editor) {
     const group = editor.pc.groupPoints;
     const remove: THREE.Object3D[] = [];
@@ -47,31 +46,6 @@ function clearStackPoints(editor: Editor) {
 
 function clearTrajectories(editor: Editor) {
     clearNamedGroup(editor.pc.scene, TRAJ_GROUP_NAME, 'demoStackTraj');
-}
-
-function makeStackPoints(positions: number[], color = 0x6aa8ff, opacity = 0.35) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    const material = new THREE.PointsMaterial({
-        color,
-        size: 0.12,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-        sizeAttenuation: true,
-    });
-    const points = new THREE.Points(geometry, material);
-    points.name = STACK_GROUP_NAME;
-    points.userData.demoStack = true;
-    return points;
-}
-
-function toPositionArray(position: any): number[] | null {
-    if (!position) return null;
-    if (Array.isArray(position)) return position as number[];
-    if (ArrayBuffer.isView(position)) return Array.from(position as unknown as ArrayLike<number>);
-    if (position.array) return Array.from(position.array as ArrayLike<number>);
-    return null;
 }
 
 /**
@@ -185,85 +159,24 @@ function applyTrackTrajectories(editor: Editor) {
     return Object.keys(byTrack).length;
 }
 
-/**
- * Optional light point-cloud stacking (secondary to trajectories).
- */
-async function applyNeighborPointClouds(editor: Editor, revision: number) {
-    clearStackPoints(editor);
-
-    const neighbor = Math.max(1, Number((editor.state.config as any).stackNeighbor) || 3);
-    // Keep PC overlay light — only ±1 for performance when trajectories are primary
-    const pcNeighbor = Math.min(neighbor, 1);
-    const { frameIndex, frames } = editor.state;
-    const indices: number[] = [];
-    for (let d = 1; d <= pcNeighbor; d++) {
-        if (frameIndex - d >= 0) indices.push(frameIndex - d);
-        if (frameIndex + d < frames.length) indices.push(frameIndex + d);
-    }
-
-    let added = 0;
-    for (const idx of indices) {
-        const frame = frames[idx];
-        let resource = editor.dataResource.dataMap[frame.id];
-        try {
-            if (!resource) {
-                resource = await editor.dataResource.loadDataConfig(frame);
-                editor.dataResource.setResource(frame, resource);
-            }
-            if (!resource.pointsData?.position) {
-                const pointsData = await editor.dataResource.loadPoints(resource.pointsUrl);
-                resource.pointsData = pointsData;
-                editor.dataResource.setResource(frame, resource);
-            }
-        } catch (e) {
-            console.warn('stack frame load failed', frame.id, e);
-            continue;
-        }
-
-        // A stale asynchronous load must not restore points after a newer refresh or close.
-        if (stackRevisions.get(editor) !== revision) return added;
-        const position = toPositionArray(resource.pointsData?.position);
-        if (!position || !position.length) continue;
-
-        const totalPoints = Math.floor(position.length / 3);
-        const step = Math.max(1, Math.floor(totalPoints / 6000));
-        const sampled: number[] = [];
-        for (let i = 0; i < position.length; i += 3 * step) {
-            sampled.push(position[i], position[i + 1], position[i + 2]);
-        }
-        const isPrev = idx < frameIndex;
-        const dist = Math.abs(idx - frameIndex);
-        const opacity = Math.max(0.12, 0.28 - dist * 0.06);
-        editor.pc.groupPoints.add(
-            makeStackPoints(sampled, isPrev ? 0x4d8dff : 0xff9a3c, opacity),
-        );
-        added += 1;
-    }
-    return added;
-}
-
-/**
- * Stack mode: show track trajectories (primary) + light neighbor point clouds.
- */
+/** Show annotation ghosts and trajectories while keeping only the current frame point cloud. */
 export async function applyStackFrames(editor: Editor) {
-    const revision = (stackRevisions.get(editor) || 0) + 1;
-    stackRevisions.set(editor, revision);
     clearStackPoints(editor);
     clearTrajectories(editor);
 
-    const cfg = editor.state.config as any;
+    const cfg = editor.state.config as { stackMode?: boolean };
     if (!cfg.stackMode) {
         editor.pc.render();
         return { trajectories: 0, pointStacks: 0 };
     }
 
     const trajectories = applyTrackTrajectories(editor);
-    const pointStacks = await applyNeighborPointClouds(editor, revision);
     editor.pc.render();
-    return { trajectories, pointStacks, added: pointStacks };
+    return { trajectories, pointStacks: 0, added: 0 };
 }
 
+/** Toggle only the annotation overlay; callers retain the existing asynchronous API. */
 export function setStackMode(editor: Editor, on: boolean) {
-    (editor.state.config as any).stackMode = on;
+    (editor.state.config as { stackMode?: boolean }).stackMode = on;
     return applyStackFrames(editor);
 }

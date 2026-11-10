@@ -17,7 +17,10 @@ test("真实路由只匹配已登记页面，目录限当前模块且按父子�
     [["login", "1"]],
   );
   const rows = directoryFor(pages, "project-list");
-  assert.equal(rows.length, 9);
+  assert.equal(
+    rows.length,
+    pages.filter((page) => page.module === "项目管理").length,
+  );
   for (const id of ["project-embodied-workbench", "project-image-workbench"]) {
     assert.ok(!rows.some((row) => row.page.id === id));
     const directory = directoryFor(pages, id);

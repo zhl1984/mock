@@ -1,0 +1,11 @@
+[
+  {
+    "token": "877bf1f315ef5eadab9630a84b7d0670",
+    "name": "once-000092",
+    "description": "ONCE sequence converted to keyframe-only nuScenes metadata.",
+    "log_token": "75e25ee2b65e539688c8b8cc79e93f57",
+    "nbr_samples": 20,
+    "first_sample_token": "d2d1e9a860885633869b877572e2820e",
+    "last_sample_token": "1687ce43614c5436aa9c484a3a5851e3"
+  }
+]

@@ -21,6 +21,7 @@ import {
   roadAttributeOptions,
 } from "@/views/image-annotation-workbench/annotationAttributes";
 import utils from "@/utils";
+import { isMaskData } from "@/views/image-annotation-workbench/mask";
 import { readMockStorage } from "./mock-storage";
 
 // 本工作台按用户要求自动暂存到浏览器；版本前缀避免迁移旧 mock 记录。
@@ -140,11 +141,19 @@ function isResult(value: unknown): value is ImageAnnotationResult {
     (value.isGlobalTag === undefined ||
       typeof value.isGlobalTag === "boolean") &&
     (value.shape === undefined ||
-      ["rectangle", "point", "skeleton", "line", "polygon", "cuboid"].includes(
-        String(value.shape),
-      )) &&
+      [
+        "rectangle",
+        "point",
+        "skeleton",
+        "line",
+        "polygon",
+        "mask",
+        "cuboid",
+      ].includes(String(value.shape))) &&
     (value.points === undefined ||
       (Array.isArray(value.points) && value.points.every(point))) &&
+    (value.mask === undefined || isMaskData(value.mask)) &&
+    (value.shape !== "mask" || isMaskData(value.mask)) &&
     (value.depthOffset === undefined || point(value.depthOffset)) &&
     (value.customCheckboxes === undefined ||
       (Array.isArray(value.customCheckboxes) &&

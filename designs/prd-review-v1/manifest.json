@@ -4,7 +4,9 @@
       "id": "login",
       "name": "登录",
       "path": "/login",
-      "aliases": ["/admin/login"],
+      "aliases": [
+        "/admin/login"
+      ],
       "parent": null,
       "file": "documents/login.md",
       "module": "登录"
@@ -622,11 +624,23 @@
       "id": "project-image-workbench",
       "name": "2D图像标注",
       "path": "/uitool/image-annotation",
-      "aliases": ["/uitool/image-annotation-quality"],
+      "aliases": [
+        "/uitool/image-annotation-quality"
+      ],
       "parent": null,
       "file": "documents/project-image-workbench.md",
       "module": "2D图像标注",
       "requirementsPath": "src/views/image-annotation-workbench/requirements.md"
+    },
+    {
+      "id": "project-medical-workbench",
+      "name": "医疗影像标注",
+      "path": "/uitool/medical-annotation",
+      "aliases": [],
+      "parent": "project-annotation",
+      "file": "documents/project-medical-workbench.md",
+      "module": "项目管理",
+      "requirementsPath": "src/views/medical-annotation-workbench/requirements.md"
     },
     {
       "id": "project-point-cloud-workbench",
@@ -697,7 +711,9 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["login"],
+        "pageIds": [
+          "login"
+        ],
         "content": "v0.8｜按本次确认统一标识登录既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       }
     ],
@@ -705,7 +721,9 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["executive-dashboard"],
+        "pageIds": [
+          "executive-dashboard"
+        ],
         "content": "v0.8｜按本次确认统一标识数据总览既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       }
     ],
@@ -713,13 +731,21 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.8｜按本次确认统一标识数据集管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜MP4 视频导入及服务具身项目、工作台的视频样本关系归属 v0.9；压缩包导入和既有列表、图片详情归属 v0.8。保留格式接口、视频解析和预览尚待接入的差异。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       }
     ],
@@ -727,7 +753,11 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["member-list", "member-create", "member-edit"],
+        "pageIds": [
+          "member-list",
+          "member-create",
+          "member-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识成员管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       }
     ],
@@ -735,7 +765,11 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["group-list", "group-create", "group-edit"],
+        "pageIds": [
+          "group-list",
+          "group-create",
+          "group-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识分组管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       }
     ],
@@ -743,7 +777,11 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["role-list", "role-create", "role-edit"],
+        "pageIds": [
+          "role-list",
+          "role-create",
+          "role-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识角色权限既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       }
     ],
@@ -776,7 +814,10 @@
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["task-annotation", "task-review"],
+        "pageIds": [
+          "task-annotation",
+          "task-review"
+        ],
         "content": "v0.9｜只将共享具身标注入口及具身任务名回显标为 v0.9，既有任务领取、样本筛选、审核和其他任务管理需求仍为 v0.8。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       }
     ],
@@ -790,19 +831,32 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "pageIds": [
+          "label-list",
+          "label-create",
+          "label-detail",
+          "label-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识标签模版既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "pageIds": [
+          "label-list",
+          "label-create",
+          "label-detail",
+          "label-edit"
+        ],
         "content": "v0.9｜图像分类新增具身智能类型，以及操作片段、画面对象、整段语义配置和按模版ID对接工作台归属 v0.9。原2D模版、规则关联、工具栏与JSON导出等既有内容归属 v0.8；此前2026-10-27的修订原文保留，需求归属以本次确认为准。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["label-edit", "label-detail"],
+        "pageIds": [
+          "label-edit",
+          "label-detail"
+        ],
         "content": "v0.9｜补充迭代归属：普通模版的标签规则页签、自定义标签启用开关、多规则关联、按 ID 保存、失效提示及查看页只读回显均为 v0.9 新增。其他普通标签、属性编辑及既有工具栏继续归属 v0.8；具身智能模版保持已确认的 v0.9。此前将规则关联归入 v0.8 的历史记录保留，正文以本次确认为准；只调整 PRD 标识，不新增规则执行器或迭代筛选交互。"
       }
     ],
@@ -844,13 +898,23 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "pageIds": [
+          "model-list",
+          "model-create",
+          "model-detail",
+          "model-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识模型管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "pageIds": [
+          "model-list",
+          "model-create",
+          "model-detail",
+          "model-edit"
+        ],
         "content": "v0.9｜关联设计器在图像分类新增具身智能设计器，新增、编辑、查看和相应列表入口说明归属 v0.9；其他设计器、模型字段及SALT等既有内容归属 v0.8，保留设计器请求提交与详情回填未接入的限制。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       }
     ],
@@ -894,14 +958,59 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["rule-list", "rule-create", "rule-detail", "rule-edit"],
+        "pageIds": [
+          "rule-list",
+          "rule-create",
+          "rule-detail",
+          "rule-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识规则管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["rule-list", "rule-create", "rule-edit", "rule-detail"],
+        "pageIds": [
+          "rule-list",
+          "rule-create",
+          "rule-edit",
+          "rule-detail"
+        ],
         "content": "v0.9｜补充迭代归属：规则内通用属性定义与编辑（类型、默认值、单位、范围、枚举单多选、条件引用及校验）和规则列表复制均为 v0.9 新增，编辑、查看同步。规则基础信息、原有 IF/THEN 结构、搜索、分页及原删除能力仍为 v0.8。此前将规则管理全部归入 v0.8 的历史记录保留，正文以本次确认范围为准；只调整 PRD 标识，不修改业务实现。"
+      }
+    ],
+    "点云设计器": [
+      {
+        "date": "2026-11-09",
+        "version": "V0.9",
+        "pageIds": [
+          "project-point-cloud-workbench"
+        ],
+        "content": "连续帧、插帧、叠帧和功能优化四章需求归档，包含交互规则、立体框插值、快捷键、批注限制及原型图。"
+      }
+    ],
+    "2D图像标注": [
+      {
+        "date": "2026-11-09",
+        "version": "V0.9",
+        "pageIds": [
+          "project-image-workbench"
+        ],
+        "content": "2D图像设计器功能优化需求归档，包含样本画布、绘制编辑、对象属性、审核批注、快捷键和原型图。"
+      },
+      {
+        "date": "2026-11-09",
+        "version": "V1.0",
+        "pageIds": [
+          "project-image-workbench"
+        ],
+        "content": "新增图像与标注结果设置、显示标签设置、通用字段与类别属性配置，以及标签固定尺寸显示和选中置顶规则。"
+      },
+      {
+        "id": "48244097-a15b-4632-8cb7-b725e1d92ce5",
+        "pageId": "project-image-workbench",
+        "version": "V1.0",
+        "date": "2026-11-09",
+        "content": "删除：![2D图像标注页面与标注对象](./assets/uploads/5cfd5526c91acbb9b4f1642c0d3917092e658b6e6bfb9d8c2ce424905b62da35.png)；![2D对象属性面板](./assets/uploads/2190fbb4eb712914a8cafef128c24b40009a6498513891efac5be99094f8b253.png)；### 原型图"
       }
     ]
   }

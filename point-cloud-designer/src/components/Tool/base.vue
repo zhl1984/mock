@@ -9,7 +9,8 @@
             :overlayStyle="settingsStyle"
         >
             <template #content
-                ><div @wheel.stop><Setting :config="config" /></div
+                ><div @wheel.stop
+                    ><Setting :config="config" @label-settings="openLabelSettings" /></div
             ></template>
             <button
                 ref="trigger"
@@ -39,16 +40,24 @@
             </button>
         </a-popover>
     </div>
+    <LabelDisplaySettings :visible="labelSettingsOpen" @close="labelSettingsOpen = false" />
 </template>
 <script setup lang="ts">
     import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
     import { useInjectEditor } from '../../state';
     import Setting from './Setting.vue';
+    import LabelDisplaySettings from './LabelDisplaySettings.vue';
     import type { IConfig } from './useTool';
     import * as locale from './lang';
     defineProps<{ config?: IConfig }>();
     const $$ = useInjectEditor().bindLocale(locale);
     const settingsOpen = ref(false);
+    const labelSettingsOpen = ref(false);
+    /** 配置弹窗独立于设置浮层，关闭浮层后仍保留草稿。 */
+    function openLabelSettings(): void {
+        settingsOpen.value = false;
+        labelSettingsOpen.value = true;
+    }
     const trigger = ref<HTMLButtonElement>();
     const settingsHeight = ref<number>();
     const workspaceBottomInset = ref(0);
@@ -59,7 +68,9 @@
     let canvasObserver: ResizeObserver | undefined;
     /** 以整个中央工作区为基准，同步半高尺寸和底边定位。 */
     function updateSettingsHeight(): void {
-        const canvas = trigger.value?.closest('.content-container')?.querySelector('.main-container');
+        const canvas = trigger.value
+            ?.closest('.content-container')
+            ?.querySelector('.main-container');
         if (canvas && trigger.value) {
             const bounds = canvas.getBoundingClientRect();
             settingsHeight.value = bounds.height / 2;
@@ -75,7 +86,9 @@
     }
     onMounted(() => {
         updateSettingsHeight();
-        const canvas = trigger.value?.closest('.content-container')?.querySelector('.main-container');
+        const canvas = trigger.value
+            ?.closest('.content-container')
+            ?.querySelector('.main-container');
         canvasObserver = new ResizeObserver(updateSettingsHeight);
         if (canvas) canvasObserver.observe(canvas);
         const workspace = trigger.value?.closest('.content-container');
@@ -170,6 +183,8 @@
         bottom: var(--pc-workspace-bottom);
         color: #dce6f5;
         font-family: Avenir, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
         font-size: 14px;
         line-height: 22px;
     }
@@ -193,8 +208,12 @@
         overflow-y: auto;
         overflow-x: hidden;
         overscroll-behavior: contain;
+        scrollbar-width: none;
         border-radius: inherit;
         color: inherit;
+    }
+    .pc-workbench-settings-popover .ant-popover-inner-content::-webkit-scrollbar {
+        display: none;
     }
     .pc-workbench-settings-popover .ant-popover-arrow {
         display: none;

@@ -55,6 +55,26 @@ export default class HotkeyManager {
     /** 属性面板快捷键保留输入、浮层及组合输入行为，并忽略长按重复切换。 */
     bindConfig(config: IHotkeyConfig) {
         hotkeys(config.key, (event, handler) => {
+            // Object shortcuts must preserve native text/field editing and modal focus.
+            const clipboardAction = String(config.action);
+            if (clipboardAction === 'copyObject' || clipboardAction === 'pasteObject') {
+                const target = event.target;
+                const hasModal = Array.from(document.querySelectorAll('.ant-modal-wrap')).some(
+                    (element) => element.getClientRects().length > 0,
+                );
+                if (
+                    event.defaultPrevented ||
+                    event.repeat ||
+                    event.isComposing ||
+                    hasModal ||
+                    (target instanceof HTMLElement &&
+                        (target.isContentEditable ||
+                            target.closest(
+                                'input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [role="dialog"], .ant-popover',
+                            )))
+                )
+                    return;
+            }
             if (config.action === 'toggleClassView') {
                 const target = event.target;
                 // 弹窗打开时，即使焦点仍在画布上，也不能切换其背后的属性面板。

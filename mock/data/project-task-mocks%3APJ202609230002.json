@@ -1,7 +1,7 @@
 [
   {
-    "id": "project-task-1",
-    "taskName": "城市点云项目·第1批标注任务",
+    "id": "point-cloud-task-1",
+    "taskName": "城市道路点云标注任务",
     "type": "annotation",
     "status": "completed",
     "sampleTotal": 1200,
@@ -11,8 +11,8 @@
     "assigneeName": "未分配"
   },
   {
-    "id": "project-task-2",
-    "taskName": "城市点云项目·第1批审核任务",
+    "id": "point-cloud-task-2",
+    "taskName": "城市道路点云审核任务",
     "type": "review",
     "status": "running",
     "sampleTotal": 1200,
@@ -22,8 +22,8 @@
     "assigneeName": "未分配"
   },
   {
-    "id": "project-task-3",
-    "taskName": "城市点云项目·第2批标注任务",
+    "id": "point-cloud-task-3",
+    "taskName": "路口点云标注任务",
     "type": "annotation",
     "status": "running",
     "sampleTotal": 800,
@@ -33,8 +33,8 @@
     "assigneeName": "未分配"
   },
   {
-    "id": "project-task-4",
-    "taskName": "城市点云项目·第2批审核任务",
+    "id": "point-cloud-task-4",
+    "taskName": "路口点云审核任务",
     "type": "review",
     "status": "pending",
     "sampleTotal": 800,
@@ -44,8 +44,8 @@
     "assigneeName": "未分配"
   },
   {
-    "id": "project-task-5",
-    "taskName": "城市点云项目·第3批标注任务",
+    "id": "point-cloud-task-5",
+    "taskName": "行人点云标注任务",
     "type": "annotation",
     "status": "pending",
     "sampleTotal": 500,
@@ -55,8 +55,8 @@
     "assigneeName": "未分配"
   },
   {
-    "id": "project-task-6",
-    "taskName": "城市点云项目·第3批审核任务",
+    "id": "point-cloud-task-6",
+    "taskName": "行人点云审核任务",
     "type": "review",
     "status": "completed",
     "sampleTotal": 500,

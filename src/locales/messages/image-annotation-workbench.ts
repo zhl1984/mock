@@ -1,4 +1,38 @@
 /** 2D 工作台的时间轴及工具提示，统一供画布、播放控件和帮助面板使用。 */
+export const imageAnnotationSettings = {
+  title: "设置",
+  panel: "工作台配置",
+  image: "图像",
+  smoothing: "图像平滑",
+  brightness: "亮度",
+  contrast: "对比度",
+  result: "结果",
+  opacity: "不透明度",
+  borderWidth: "边框宽度",
+  showLabels: "显示标签",
+  labelSettings: "显示标签设置",
+  labelList: "标签列表",
+  labelProperties: "标签属性",
+  general: "通用",
+  showAttributeNames: "显示属性名",
+  cancel: "取消",
+  confirm: "确认",
+  fields: {
+    label: "标签类型",
+    labelName: "对象名称",
+    occlusion: "遮挡程度",
+    licensePlate: "车牌号",
+    openDoors: "车门打开状态",
+    wearsMask: "是否佩戴口罩",
+    wearsHelmet: "是否佩戴头盔",
+  },
+  other: "其他",
+  measurement: "测量辅助线",
+  quality: "审核模式",
+  timeline: "时间轴",
+  clear: "清除数据",
+};
+
 export const imageAnnotationTimeline = {
   title: "时间轴",
   deleteTrack: "删除对象全部帧",
@@ -28,7 +62,8 @@ export const imageAnnotationTimeline = {
   pauseAtSpeed: "暂停（{speed}倍速）",
   interpolate: "插帧",
   interpolateTip: "在关键帧之间生成插值标注",
-  interpolateUnavailable: "选中对象并至少标注两个兼容关键帧后可插帧",
+  interpolateUnavailable:
+    "选中对象并至少标注两个兼容关键帧后可插帧，Mask 和多边形不支持插帧",
   keyframe: "关键帧",
   overlay: "叠帧",
   incompatible:
@@ -57,6 +92,8 @@ export const imageAnnotationHelp = {
     previous: "上一样本",
     next: "下一样本",
     save: "保存",
+    copy: "复制对象",
+    paste: "粘贴对象",
     delete: "删除对象",
     finish: "完成绘制",
     tags: "全局标签",

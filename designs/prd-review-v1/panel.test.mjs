@@ -127,7 +127,13 @@ test("真实页面变化限定模块，目录切换不导航，未知页面不�
     const entries = [...d.querySelectorAll("[data-page]")].map(
       (el) => el.dataset.page,
     );
-    assert.equal(entries.length, 9);
+    const manifest = JSON.parse(
+      await readFile(new URL("./manifest.json", import.meta.url), "utf8"),
+    );
+    assert.equal(
+      entries.length,
+      manifest.pages.filter((page) => page.module === "项目管理").length,
+    );
     assert.ok(entries.includes("project-list"));
     assert.ok(entries.includes("project-create"));
     assert.ok(!entries.includes("project-embodied-workbench"));

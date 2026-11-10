@@ -85,7 +85,6 @@
 
         pc.removeRenderView(view);
         renderProxy.removeView(view);
-        view.destroy();
     });
 
     function showView(e: MouseEvent) {

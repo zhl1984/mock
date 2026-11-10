@@ -39,6 +39,8 @@ export const generalActions: IBsActionName[] = [
 ];
 
 export const executeActions: IBsActionName[] = [
+    'copyObject',
+    'pasteObject',
     ...sideActions,
     ...generalActions.filter((a) => a !== 'copyForward' && a !== 'copyBackWard'),
     ...viewHelperActions,

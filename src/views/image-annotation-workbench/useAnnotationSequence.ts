@@ -2,6 +2,10 @@ import { computed, ref, watch, type Ref } from "vue";
 import utils from "@/utils";
 import { createDefaultAnnotationAttributes } from "./annotationAttributes";
 import {
+  normalizeSequenceMasks,
+  overwriteSequenceMasks,
+} from "./maskComposition";
+import {
   canInterpolateTrack,
   compatibleGeometry,
   createSequence,
@@ -105,7 +109,12 @@ export function useAnnotationSequence(
    * 快照中的嵌套对象不可原地修改，避免后续编辑污染撤回结果。
    * 新编辑清空重做栈，保证操作历史是一条连续路径。
    */
-  function commit(next: AnnotationSequence): void {
+  function commit(
+    next: AnnotationSequence,
+    winner?: ImageAnnotationResult,
+  ): void {
+    // 像素主对象和被覆盖对象同批提交，撤销不能留下两份重叠区域。
+    if (winner) next = overwriteSequenceMasks(next, frame.value, winner);
     history.value = [...history.value, sequence.value];
     redoHistory.value = [];
     sequence.value = next;
@@ -113,7 +122,7 @@ export function useAnnotationSequence(
 
   /**
    * 新帧绘制关联选中轨迹；同帧已有关键帧则创建新对象。
-   * 插值帧允许手工重绘，重绘后提升为关键帧并使旧插值失效。
+   * 插值帧允许手工重绘，重绘后提升为关键帧，其他插帧保留至主动重算。
    * 自动关联继承对象属性，几何必须使用本帧新绘制的坐标。
    * 不兼容绘制返回undefined，调用方负责提示且不写入历史。
    */
@@ -122,7 +131,13 @@ export function useAnnotationSequence(
   ): ImageAnnotationResult | undefined {
     const track = selectedTrack.value;
     const target = selectedResult.value;
-    const associate = track && target && !track.keyframes[frame.value];
+    // Mask 仅关联同标签的像素轨迹；面板改选标签后必须新建，不能改写原对象类型。
+    const associate =
+      track &&
+      target &&
+      !track.keyframes[frame.value] &&
+      (input.shape !== "mask" ||
+        (target.shape === "mask" && target.label === input.label));
     const order = associate
       ? target.order
       : Math.max(
@@ -139,8 +154,11 @@ export function useAnnotationSequence(
       order,
     };
     if (associate) {
-      // 不同类型或拓扑不能成为同一轨迹，保持旧数据不变并交给页面反馈。
-      if (!compatibleGeometry(target, created)) return;
+      // 不插值的图元允许逐帧重绘轮廓，多边形的顶点数量无需与上一帧相同。
+      const manualGeometry =
+        (target.shape === "mask" || target.shape === "polygon") &&
+        target.shape === created.shape;
+      if (!manualGeometry && !compatibleGeometry(target, created)) return;
       const attributeDefaults = createDefaultAnnotationAttributes(target.label);
       Object.assign(created, {
         id: target.id,
@@ -154,39 +172,102 @@ export function useAnnotationSequence(
         wearsMask: target.wearsMask ?? attributeDefaults.wearsMask,
         wearsHelmet: target.wearsHelmet ?? attributeDefaults.wearsHelmet,
       });
-      commit({
-        ...sequence.value,
-        tracks: sequence.value.tracks.map((item) =>
-          item.id === track.id
-            ? {
-                ...item,
-                keyframes: { ...item.keyframes, [frame.value]: created },
-                // 端点变化后旧插值已不可靠，用户再次插帧时统一计算。
-                interpolated: {},
-              }
-            : item,
-        ),
-      });
+      // 只移除当前帧的插值副本，其他帧在用户再次插帧前继续可见。
+      const interpolated = { ...track.interpolated };
+      delete interpolated[frame.value];
+      commit(
+        {
+          ...sequence.value,
+          tracks: sequence.value.tracks.map((item) =>
+            item.id === track.id
+              ? {
+                  ...item,
+                  keyframes: { ...item.keyframes, [frame.value]: created },
+                  interpolated,
+                }
+              : item,
+          ),
+        },
+        created,
+      );
     } else {
-      commit({
-        ...sequence.value,
-        tracks: [
-          ...sequence.value.tracks,
-          {
-            id: created.id,
-            keyframes: { [frame.value]: created },
-            interpolated: {},
-          },
-        ],
-      });
+      commit(
+        {
+          ...sequence.value,
+          tracks: [
+            ...sequence.value.tracks,
+            {
+              id: created.id,
+              keyframes: { [frame.value]: created },
+              interpolated: {},
+            },
+          ],
+        },
+        created,
+      );
     }
+    selectedResultId.value = created.id;
+    return created;
+  }
+
+  /** 粘贴按源身份检测当前帧冲突，不受当前选中对象影响；一次提交包含Mask覆盖。 */
+  function pasteResult(
+    source: ImageAnnotationResult,
+  ): ImageAnnotationResult | undefined {
+    if (source.isGlobalTag) return;
+    const track = sequence.value.tracks.find((item) => item.id === source.id);
+    // 隐藏结果也占用身份；跨帧空缺才可复用轨迹，不覆盖现有手工或插值结果。
+    const reuse =
+      track &&
+      !track.keyframes[frame.value] &&
+      !track.interpolated[frame.value];
+    const order = reuse
+      ? source.order
+      : Math.max(
+          0,
+          ...sequence.value.tracks
+            .map((item) => selectedTrackResult(item, frame.value))
+            .filter((item) => item?.label === source.label)
+            .map((item) => item!.order),
+        ) + 1;
+    const created = {
+      ...utils.cloneDeep(source),
+      id: reuse ? source.id : utils.createUUID(),
+      order,
+      labelName: reuse ? source.labelName : undefined,
+      visible: true,
+      isAiSuggestion: false,
+    };
+    commit(
+      {
+        ...sequence.value,
+        tracks: reuse
+          ? sequence.value.tracks.map((item) =>
+              item.id === track.id
+                ? {
+                    ...item,
+                    keyframes: { ...item.keyframes, [frame.value]: created },
+                  }
+                : item,
+            )
+          : [
+              ...sequence.value.tracks,
+              {
+                id: created.id,
+                keyframes: { [frame.value]: created },
+                interpolated: {},
+              },
+            ],
+      },
+      created,
+    );
     selectedResultId.value = created.id;
     return created;
   }
 
   /**
    * 拖拽几何只写入当前帧，不复用对象级属性更新，避免污染其他关键帧。
-   * 编辑插值帧后提升为手工关键帧，旧插值失效后由用户重新生成。
+   * 编辑插值帧后提升为手工关键帧，其他帧保留，等待用户主动插帧重算。
    * 仅接受当前可见对象，一次提交即一次历史快照，保持全局标签只读。
    */
   function updateGeometry(
@@ -196,8 +277,10 @@ export function useAnnotationSequence(
     const current = results.value.find(
       (result) => result.id === id && result.visible && !result.isGlobalTag,
     );
+    const track = sequence.value.tracks.find((item) => item.id === id);
     if (
       !current ||
+      !track ||
       ![geometry.x, geometry.y, geometry.width, geometry.height].every(
         Number.isFinite,
       ) ||
@@ -205,21 +288,27 @@ export function useAnnotationSequence(
       geometry.height <= 0
     )
       return false;
-    commit({
-      ...sequence.value,
-      tracks: sequence.value.tracks.map((track) =>
-        track.id === id
-          ? {
-              ...track,
-              keyframes: {
-                ...track.keyframes,
-                [frame.value]: { ...current, ...geometry },
-              },
-              interpolated: {},
-            }
-          : track,
-      ),
-    });
+    // 提升当前帧不使整条轨迹失效，也不改变其余帧的位置。
+    const interpolated = { ...track.interpolated };
+    delete interpolated[frame.value];
+    commit(
+      {
+        ...sequence.value,
+        tracks: sequence.value.tracks.map((track) =>
+          track.id === id
+            ? {
+                ...track,
+                keyframes: {
+                  ...track.keyframes,
+                  [frame.value]: { ...current, ...geometry },
+                },
+                interpolated,
+              }
+            : track,
+        ),
+      },
+      { ...current, ...geometry },
+    );
     return true;
   }
 
@@ -362,7 +451,7 @@ export function useAnnotationSequence(
 
   /** 从文件快照恢复完整轨迹，不把重新加载当作一次用户编辑。 */
   function restore(saved: AnnotationSequence): void {
-    sequence.value = utils.cloneDeep(saved);
+    sequence.value = normalizeSequenceMasks(utils.cloneDeep(saved));
     history.value = [];
     redoHistory.value = [];
     selectedResultId.value = undefined;
@@ -406,6 +495,7 @@ export function useAnnotationSequence(
     canToggleKeyframe,
     setKeyframe,
     createResult,
+    pasteResult,
     updateResult,
     deleteResult,
     deleteTrack,

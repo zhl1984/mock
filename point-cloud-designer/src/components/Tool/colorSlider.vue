@@ -1,13 +1,10 @@
 <template>
-    <div
-        v-if="[ColorModeEnum.HEIGHT].includes(config.pointColorMode)"
-        class="title3"
-        style="padding: 6px 0 0 14px"
+    <div v-if="[ColorModeEnum.HEIGHT].includes(config.pointColorMode)" class="pcs-color-range"
         >{{ $$('setting_colorheight') }}
         <a-button
             :title="$$('setting_pointreset')"
             size="small"
-            style="border: none; float: right"
+            class="pcs-reset-icon"
             @click="onResetHeight"
         >
             <template #icon>
@@ -15,17 +12,6 @@
             </template>
         </a-button>
 
-        <a-input-number
-            v-model:value="config.pointHeight[1]"
-            size="small"
-            :step="0.1"
-            :formatter="formatter"
-            @blur="onBlur"
-            @change="() => updateHeight(false)"
-            :min="config.pointHeight[0] || config.pointInfo.min.z"
-            :max="config.pointInfo.max.z"
-            style="float: right; width: 60px"
-        ></a-input-number>
         <a-input-number
             v-model:value="config.pointHeight[0]"
             size="small"
@@ -35,35 +21,32 @@
             @blur="onBlur"
             :min="config.pointInfo.min.z"
             :max="config.pointHeight[1] || config.pointInfo.max.z"
-            style="float: right; width: 60px"
+        ></a-input-number>
+        <a-input-number
+            v-model:value="config.pointHeight[1]"
+            size="small"
+            :step="0.1"
+            :formatter="formatter"
+            @blur="onBlur"
+            @change="() => updateHeight(false)"
+            :min="config.pointHeight[0] || config.pointInfo.min.z"
+            :max="config.pointInfo.max.z"
         ></a-input-number>
     </div>
     <div
         v-else-if="[ColorModeEnum.VELOCITY].includes(config.pointColorMode)"
-        class="title3"
-        style="padding-top: 6px"
+        class="pcs-color-range"
         >{{ $$('setting_colorvelocity') }}
         <a-button
             :title="$$('setting_pointreset')"
             size="small"
-            style="border: none; float: right"
+            class="pcs-reset-icon"
             @click="onResetVelocity"
         >
             <template #icon>
                 <RetweetOutlined />
             </template>
         </a-button>
-        <a-input-number
-            v-model:value="config.pointVelocity[1]"
-            size="small"
-            :step="0.1"
-            :formatter="formatter"
-            @blur="onBlur"
-            @change="() => updateVelocity(false)"
-            :min="config.pointVelocity[0] || config.pointInfo.vRange.x"
-            :max="config.pointInfo.vRange.y"
-            style="float: right; width: 60px"
-        ></a-input-number>
         <a-input-number
             v-model:value="config.pointVelocity[0]"
             size="small"
@@ -73,7 +56,16 @@
             @blur="onBlur"
             :min="config.pointInfo.vRange.x"
             :max="config.pointVelocity[1] || config.pointInfo.vRange.y"
-            style="float: right; width: 60px"
+        ></a-input-number>
+        <a-input-number
+            v-model:value="config.pointVelocity[1]"
+            size="small"
+            :step="0.1"
+            :formatter="formatter"
+            @blur="onBlur"
+            @change="() => updateVelocity(false)"
+            :min="config.pointVelocity[0] || config.pointInfo.vRange.x"
+            :max="config.pointInfo.vRange.y"
         ></a-input-number>
     </div>
     <div class="color-item-container" v-show="config.pointColorMode === ColorModeEnum.HEIGHT">
@@ -150,10 +142,8 @@
             <div class="color-span" :style="{ background: config.singleColor }"></div>
         </a-tooltip>
     </div>
-    <div class="title3" style="margin-top: 10px; margin-bottom: 4px; height: 24px">
-        <a-button type="dashed" class="reset" size="small" @click="onResetColor">{{
-            $$('setting_colorreset')
-        }}</a-button>
+    <div class="pcs-color-reset">
+        <a-button size="small" @click="onResetColor">{{ $$('setting_colorreset') }}</a-button>
     </div>
 </template>
 <script lang="ts" setup>
@@ -330,6 +320,33 @@
     }
 </script>
 <style lang="less">
+    // Use the same field indent as the 2D settings; preserve the existing gradient slider.
+    .pc-workbench-settings-popover .setting {
+        .pcs-color-range {
+            display: grid;
+            grid-template-columns: minmax(40px, 1fr) minmax(0, 68px) minmax(0, 68px) 24px;
+            align-items: center;
+            gap: 6px;
+            min-height: 34px;
+            padding-left: 8px;
+            .ant-input-number {
+                width: 100%;
+            }
+            .pcs-reset-icon {
+                grid-column: 4;
+                grid-row: 1;
+            }
+        }
+        .pcs-color-reset {
+            display: flex;
+            justify-content: flex-end;
+            margin: 8px 0;
+        }
+        .color-item-container {
+            margin: 8px 0 8px 8px;
+            min-height: 18px;
+        }
+    }
     .color-item-container {
         display: flex;
         margin-top: 8px;
