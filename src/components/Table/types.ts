@@ -101,6 +101,8 @@ export interface DmAppTableProps<
   pagination?: boolean | TablePaginationConfig;
   tableTitle?: string | false;
   columnManager?: boolean | DmTableColumnManagerConfig;
+  /** 固定列保持像素宽度，普通列按原始宽度比例缩放。 */
+  preserveFixedColumnWidth?: boolean;
   exportExcel?: DmTableExportExcel<RecordType>;
   /** 刷新入口回调，接收当前查询快照；未提供时隐藏刷新按钮。 */
   onRefresh?: (query: DmTableQuery) => void | Promise<void>;

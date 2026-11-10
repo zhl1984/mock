@@ -121,7 +121,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     title: t("memberManagement.columns.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 286,
+    width: 160,
     fixed: "right",
   },
 ]);

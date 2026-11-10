@@ -365,7 +365,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     title: t("taskManagement.projectTask.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 120,
+    width: 130,
     fixed: "right",
   },
 ]);

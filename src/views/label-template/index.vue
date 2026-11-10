@@ -111,7 +111,7 @@ const columns = computed<DmTableColumn<(typeof tableData.value)[number]>[]>(
       title: t("labelTemplate.table.actions"),
       key: "actions",
       className: "table-actions-cell",
-      width: 190,
+      width: 140,
       fixed: "right",
     },
   ],

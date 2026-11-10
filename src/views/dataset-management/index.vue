@@ -108,7 +108,8 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
     title: t("datasetManagement.columns.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 190,
+    width: 100,
+    fixed: "right",
   },
 ]);
 

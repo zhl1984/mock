@@ -91,7 +91,7 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     dataIndex: "actions",
     key: "actions",
     className: "table-actions-cell",
-    width: 180,
+    width: 120,
     fixed: "right",
   },
 ]);

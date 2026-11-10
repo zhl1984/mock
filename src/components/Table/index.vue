@@ -27,6 +27,7 @@ import {
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
+import { resolveColumnLayout } from "./utils/column-layout";
 import { resolveCellText } from "./utils/cell-text";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
@@ -36,6 +37,7 @@ const props = withDefaults(defineProps<DmTableProps<RecordType>>(), {
   tableTitle: false,
   pagination: true,
   columnManager: true,
+  preserveFixedColumnWidth: true,
   exportExcel: false,
   // Vue 会把缺省 Boolean Prop 解析为 false，这里恢复 a-table 的原生默认值。
   showHeader: true,
@@ -55,6 +57,7 @@ const appTablePropsKeys = [
   "pagination",
   "tableTitle",
   "columnManager",
+  "preserveFixedColumnWidth",
   "exportExcel",
   "onRefresh",
 ] as const satisfies ReadonlyArray<keyof DmAppTableProps>;
@@ -288,16 +291,32 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
   keys.forEach((key) => {
     delete forwarded[key];
   });
+  const layout = resolveColumnLayout(
+    syncQueryToColumns(
+      props.columnManager ? currentColumns.value : resolvedColumns.value,
+    ),
+    {
+      enabled: props.preserveFixedColumnWidth,
+      tableLayout: forwarded.tableLayout,
+      scrollX: props.scroll?.x,
+      // Antdv 会在后续插入辅助列，其宽度预算未知时保留原生布局。
+      auxiliaryColumns: Boolean(
+        props.rowSelection ||
+          props.expandedRowRender ||
+          props.childrenColumnName ||
+          props.components ||
+          props.dataSource?.some((record) => "children" in record),
+      ),
+    },
+  );
   return {
     ...forwarded,
     // 如果关闭了字段管理功能，columnManager组件就无法同步数据，就需要用原始数据
-    columns: syncQueryToColumns(
-      props.columnManager ? currentColumns.value : resolvedColumns.value,
-    ),
+    columns: layout.columns,
     dataSource: displaySourceData.value,
     pagination: syncQueryToPagination(resolvedPagination.value),
-    scroll: resolvedScroll.value,
-    tableLayout: forwarded.tableLayout ?? "fixed",
+    scroll: { ...resolvedScroll.value, x: layout.scrollX },
+    tableLayout: layout.tableLayout,
     transformCellText: handleTransformCellText,
     onChange: handleTableChange,
   } as Partial<TableProps>;
