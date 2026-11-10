@@ -14,6 +14,8 @@ const projectCode = computed(() => String(route.params.id ?? ""));
 const iterations = ref<ProjectIteration[]>([]);
 const loading = ref(true);
 const failed = ref(false);
+// Keep the atlas disabled until project details explicitly enable it.
+const visualizationEnabled = ref(false);
 
 /**
  * 加载项目详情与模型自迭代轮次。
@@ -21,10 +23,12 @@ const failed = ref(false);
  * 面板按空数据展示统一空态。
  */
 async function loadPage() {
+  visualizationEnabled.value = false;
   loading.value = true;
   failed.value = false;
   try {
     const project = await getProjectDetailApi(projectCode.value);
+    visualizationEnabled.value = project.visualizationEnabled === true;
     iterations.value = project.iterationEnabled
       ? await getProjectIterationsApi(projectCode.value)
       : [];
@@ -72,6 +76,7 @@ onMounted(() => void loadPage());
       v-else
       :iterations="iterations"
       :project-code="projectCode"
+      :visualization-enabled="visualizationEnabled"
     />
   </main>
 </template>

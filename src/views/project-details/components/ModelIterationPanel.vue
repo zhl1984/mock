@@ -6,13 +6,15 @@ import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
-import { ArrowsAltOutlined } from "@ant-design/icons-vue";
+import { FullscreenExitOutlined } from "@ant-design/icons-vue";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
 
 const props = defineProps<{
   iterations: ProjectIteration[];
   /** 当前项目业务编码，来自页面路由参数，跳转向量可视化时透传。 */
   projectCode: string;
+  /** Show the learning atlas only when the project explicitly enables it. */
+  visualizationEnabled?: boolean;
 }>();
 const { t } = useI18n();
 // 向量可视化子应用基础地址：按环境经 VITE_VECTOR_VISUALIZATION_URL 配置（见 .env / .env.development），不含查询参数。
@@ -20,6 +22,7 @@ const vectorAtlasBaseUrl = import.meta.env.VITE_VECTOR_VISUALIZATION_URL;
 
 /** 跳转向量可视化子应用；新标签页打开，避免离开管理平台丢失当前页面状态。地址未配置或项目编码缺失时忽略点击。 */
 function handleOpenVectorAtlas(): void {
+  if (props.visualizationEnabled !== true) return;
   if (typeof vectorAtlasBaseUrl !== "string" || !vectorAtlasBaseUrl) return;
   if (!props.projectCode) return;
   window.open(
@@ -149,8 +152,12 @@ const option = computed<EChartsOption>(() => ({
         }}</strong>
       </div>
       <!-- 跳转向量可视化子应用，携带当前路由项目编码。 -->
-      <a-button type="primary" @click="handleOpenVectorAtlas">
-        <ArrowsAltOutlined />
+      <a-button
+        v-if="visualizationEnabled"
+        type="primary"
+        @click="handleOpenVectorAtlas"
+      >
+        <FullscreenExitOutlined />
         {{ t("projectManagement.detail.modelIteration.vectorAtlas") }}
       </a-button>
     </header>

@@ -1637,7 +1637,7 @@ export default {
       },
       modelIteration: {
         title: "SALT 自主学习记录",
-        vectorAtlas: "向量可视化",
+        vectorAtlas: "自主学习云图",
         subtitle: "每轮智能采样、边标边训",
         empty: "暂无",
         expand: "展开详情",
