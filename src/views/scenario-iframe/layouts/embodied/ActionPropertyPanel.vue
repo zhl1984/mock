@@ -109,14 +109,15 @@ const buttonClass = computed(() => ({
 
 /**
  * 发出当前片段的独立快照，避免后续编辑改变已排队的载荷。
- * ACTION_CHANGE 不包含属性，场景只负责时间、标签及状态协调。
+ * ACTION_SEGMENT_CHANGE 不包含属性，场景只负责时间、标签及状态协调。
  * sync=true 时另发完整属性快照给 object，由 SDK 经场景中继。
  */
-function notify(sync = false) {
+function notify() {
   const snapshot = utils.cloneDeep(form.value);
   const { values: _values, ...action } = snapshot;
   emit("change", action);
-  if (sync) emit("sync", snapshot);
+  // object 需要所有有效概要变化；属性值不发送到场景。
+  emit("sync", snapshot);
 }
 
 /**
@@ -198,7 +199,7 @@ function handleLabel(value: number) {
   form.value = { ...form.value, labelId: value, values: {}, status: "pending" };
   labelError.value = false;
   revision++;
-  notify(true);
+  notify();
 }
 
 /**
@@ -220,7 +221,7 @@ function handleProperties(values: Record<string, unknown>) {
   form.value.values = { ...form.value.values, ...values };
   form.value.status = "pending";
   revision++;
-  notify(true);
+  notify();
 }
 
 /**
@@ -237,7 +238,7 @@ function handleConfirm() {
   if (timeError.value || labelError.value || errors.length) return;
   form.value.status = "confirmed";
   revision++;
-  notify(true);
+  notify();
 }
 
 /**
@@ -295,7 +296,7 @@ const stopMessages = props.registerMessageHandler?.((event) => {
     form.value = value;
     lastTimes = JSON.stringify([value.start, value.end]);
   } else if (
-    event.type === "ACTION_CHANGE" &&
+    event.type === "ACTION_SEGMENT_CHANGE" &&
     event.payload &&
     typeof event.payload === "object"
   ) {

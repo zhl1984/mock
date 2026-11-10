@@ -2711,6 +2711,11 @@ export default {
     description: "抱歉，你访问的页面不存在。",
     home: "返回首页",
   },
+  actionSegments: {
+    title: "操作片段",
+    unselected: "未选择动作标签",
+    empty: "暂无操作片段",
+  },
   actionProperty: {
     retryConfig: "重试加载标签配置",
     emptyTitle: "未操作片段",

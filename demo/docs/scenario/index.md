@@ -52,7 +52,7 @@
 | property → object            | ACTION_PROPERTY_FORM_READY | 无载荷；监听与配置准备好后请求初始片段                              |
 | object / scenario → property | ACTION_PROPERTY_FORM_SYNC  | `{ labelId, start, end, status, values }`，完整回显、不回发         |
 | property → scenario          | CURRENT_TIME               | 请求无载荷，场景回执 `{ time: number }`，秒数不四舍五入             |
-| 双向 property ↔ scenario    | ACTION_CHANGE              | `{ labelId, start, end, status }`，单向通知无需回复；外部更新不回发 |
+| 双向 property ↔ scenario    | ACTION_SEGMENT_CHANGE      | `{ labelId, start, end, status }`，单向通知无需回复；外部更新不回发 |
 | property → object            | ACTION_PROPERTY_FORM_SYNC  | 属性、标签或确认状态变化后的完整片段快照                            |
 | property → scenario          | ACTION_REMOVE              | `{ labelId }`，二次确认后发出并清空表单                             |
 
