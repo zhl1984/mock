@@ -4,7 +4,9 @@
       "id": "login",
       "name": "登录",
       "path": "/login",
-      "aliases": ["/admin/login"],
+      "aliases": [
+        "/admin/login"
+      ],
       "parent": null,
       "file": "documents/login.md",
       "module": "登录"
@@ -622,7 +624,9 @@
       "id": "project-image-workbench",
       "name": "2D图像标注",
       "path": "/uitool/image-annotation",
-      "aliases": ["/uitool/image-annotation-quality"],
+      "aliases": [
+        "/uitool/image-annotation-quality"
+      ],
       "parent": null,
       "file": "documents/project-image-workbench.md",
       "module": "2D图像标注",
@@ -755,20 +759,26 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["login"],
+        "pageIds": [
+          "login"
+        ],
         "content": "v0.8｜按本次确认统一标识登录既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-11-05",
         "version": "v0.9",
-        "pageIds": ["login"],
+        "pageIds": [
+          "login"
+        ],
         "content": "v0.9｜明确账号密码按全局唯一账号认证，认证后使用已验证手机号及有效授权识别关联商户，区分零、单、多商户入口，切换失败保留原上下文；默认商户与新提示文案待确认。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["login"],
+        "pageIds": [
+          "login"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -776,14 +786,18 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["executive-dashboard"],
+        "pageIds": [
+          "executive-dashboard"
+        ],
         "content": "v0.8｜按本次确认统一标识数据总览既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["executive-dashboard"],
+        "pageIds": [
+          "executive-dashboard"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -792,62 +806,100 @@
         "id": "prd-v091-20261109-dataset-list",
         "date": "2026-11-09",
         "version": "v0.9.1",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "将统一导入合并、按类型关联默认场景、新建自动生成检索向量开关（默认关闭）、视频默认1秒策略、列表去除检索设置入口、详情信息合卡/生成检索/五列图库及样本详情六项元信息优化归属v0.9.1。自动策略位于新建页，详情保留补齐缺失向量按钮；样本卡片和查看器复用场景检索，查询与临时标注不混入数据集信息。保留未接入解析/原始标注映射/对象引用边界和数据集复制、创建身份等无关规则及旧迭代，明确本轮仅更新文档、未进行浏览器验收。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜新建既有三类数据类型改名为医学影像、自动驾驶、2D图像，视频选项及全部流程保持；列表及详情按原类型码显示中文，筛选标签同步且保留原值。详情“数据集说明”改“描述”、“数据单元数”改“样本数”，数量及接口字段不变。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜同步数据集列表、新建及详情：补齐14位业务ID、创建人与确认时间、就绪数据集引用复制及副本检索快照；区分真实导入与本地目录保存边界，记录身份写入失败仅重试元信息。详情统一检索卡片和单层图片查看器、六项元信息、缺失占位、向量状态更新与坏图导航保护，保留原v0.8历史。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9",
-        "pageIds": ["dataset-detail"],
+        "pageIds": [
+          "dataset-detail"
+        ],
         "content": "v0.9｜数据集详情样本卡片统一场景检索的封面、边框、圆角和文件名样式，取消灰底编号与蓝色出血；图片预览复用单层图片详情和完整工具栏，右侧展示文件名、真实路径、分辨率、样本入库时间、样本向量状态及所属数据集。元数据缺失显示--，保留当前页导航、坏图占位与分页，不新增候选操作。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜同步数据集管理全部三级以内页面PRD：统一导入、四类数据和单格式、默认关联场景、COCO原始标注与模板延后处理、默认1秒抽帧；列表移除检索设置入口，详情合并信息与检索配置，记录五列图库、400px关联场景及生成检索计数/补建/禁用规则。保留v0.8既有能力，区分设计交互、真实接口及待接入项。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.8｜按本次确认统一标识数据集管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜MP4 视频导入及服务具身项目、工作台的视频样本关系归属 v0.9；压缩包导入和既有列表、图片详情归属 v0.8。保留格式接口、视频解析和预览尚待接入的差异。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       },
       {
         "date": "2026-11-05",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜新增真实语义检索导入、图片/文件夹/ZIP分块上传、对象存储先扫描后确认、关联场景及自动/手动向量策略说明；修改详情由滚动追加为20条默认、10/20/50可选的显式分页和卡片内固定分页；补齐列表及详情检索设置、真实进度轮询与失败状态。保留原单文件导入、v0.8及视频v0.9需求，删除正文中过时的无分页、10条触底追加描述；说明模拟成功文案仍待修正。"
       },
       {
         "date": "2026-11-05",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "v0.9｜调整数据集管理三页PRD：新建合并为统一表单，浏览器限单压缩包5GB并识别zip/rar/7z/tar.gz，对象存储改为商户默认目录扫描和源文件引用；新增按类型带入默认场景（医疗/医学影像、自驾/自动驾驶、图像/其他、视频/具身智能），仍可调整清空；视频抽帧默认1秒。保留接口已有Pascal VOC、YOLO，清除重复普通图片入口及自驾Xtreme1自动追加；删除导入时模板创建/关联/映射和直接审核通过的前置要求。同步列表、详情的设计记录、设置、字段及空图库说明，区分真实服务与局部Mock，不把真实建桶、目录引用、原始标注解析或视频向量描述成已完成。本次仅同步已确认规则和当前实现边界，未执行浏览器验收；保留v0.8及旧修订。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["dataset-list", "dataset-create", "dataset-detail"],
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -855,20 +907,32 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["member-list", "member-create", "member-edit"],
+        "pageIds": [
+          "member-list",
+          "member-create",
+          "member-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识成员管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-11-05",
         "version": "v0.9",
-        "pageIds": ["member-list", "member-create", "member-edit"],
+        "pageIds": [
+          "member-list",
+          "member-create",
+          "member-edit"
+        ],
         "content": "v0.9｜明确新增与编辑成员的全局登录账号唯一、同商户手机号唯一、跨商户手机号可重复；手机号关联多商户的成员可在授权范围切换，目标商户角色独立生效；后端校验待接入。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["member-list", "member-create", "member-edit"],
+        "pageIds": [
+          "member-list",
+          "member-create",
+          "member-edit"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -876,14 +940,22 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["group-list", "group-create", "group-edit"],
+        "pageIds": [
+          "group-list",
+          "group-create",
+          "group-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识分组管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["group-list", "group-create", "group-edit"],
+        "pageIds": [
+          "group-list",
+          "group-create",
+          "group-edit"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -891,14 +963,22 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["role-list", "role-create", "role-edit"],
+        "pageIds": [
+          "role-list",
+          "role-create",
+          "role-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识角色权限既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["role-list", "role-create", "role-edit"],
+        "pageIds": [
+          "role-list",
+          "role-create",
+          "role-edit"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -961,7 +1041,10 @@
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["task-annotation", "task-review"],
+        "pageIds": [
+          "task-annotation",
+          "task-review"
+        ],
         "content": "v0.9｜只将共享具身标注入口及具身任务名回显标为 v0.9，既有任务领取、样本筛选、审核和其他任务管理需求仍为 v0.8。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       },
       {
@@ -988,26 +1071,44 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "pageIds": [
+          "label-list",
+          "label-create",
+          "label-detail",
+          "label-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识标签模板既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "pageIds": [
+          "label-list",
+          "label-create",
+          "label-detail",
+          "label-edit"
+        ],
         "content": "v0.9｜图像分类新增具身智能类型，以及操作片段、画面对象、整段语义配置和按模板ID对接工作台归属 v0.9。原2D模板、规则关联、工具栏与JSON导出等既有内容归属 v0.8；此前2026-10-27的修订原文保留，需求归属以本次确认为准。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["label-edit", "label-detail"],
+        "pageIds": [
+          "label-edit",
+          "label-detail"
+        ],
         "content": "v0.9｜补充迭代归属：普通模板的标签规则页签、自定义标签启用开关、多规则关联、按 ID 保存、失效提示及查看页只读回显均为 v0.9 新增。其他普通标签、属性编辑及既有工具栏继续归属 v0.8；具身智能模板保持已确认的 v0.9。此前将规则关联归入 v0.8 的历史记录保留，正文以本次确认为准；只调整 PRD 标识，不新增规则执行器或迭代筛选交互。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["label-list", "label-create", "label-detail", "label-edit"],
+        "pageIds": [
+          "label-list",
+          "label-create",
+          "label-detail",
+          "label-edit"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1061,20 +1162,35 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "pageIds": [
+          "model-list",
+          "model-create",
+          "model-detail",
+          "model-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识模型管理既有需求为 v0.8；若同页包含明确标注的 v0.9 新增条目，仅该新增范围归属 v0.9，不能整页升级。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "pageIds": [
+          "model-list",
+          "model-create",
+          "model-detail",
+          "model-edit"
+        ],
         "content": "v0.9｜关联设计器在图像分类新增具身智能设计器，新增、编辑、查看和相应列表入口说明归属 v0.9；其他设计器、模型字段及SALT等既有内容归属 v0.8，保留设计器请求提交与详情回填未接入的限制。 本轮只调整PRD版本标识；迭代筛选与skill优化后续单独实施。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["model-list", "model-create", "model-detail", "model-edit"],
+        "pageIds": [
+          "model-list",
+          "model-create",
+          "model-detail",
+          "model-edit"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1147,20 +1263,35 @@
       {
         "date": "2026-10-29",
         "version": "v0.8",
-        "pageIds": ["rule-list", "rule-create", "rule-detail", "rule-edit"],
+        "pageIds": [
+          "rule-list",
+          "rule-create",
+          "rule-detail",
+          "rule-edit"
+        ],
         "content": "v0.8｜按本次确认统一标识规则管理既有需求为 v0.8；本次仅补正文迭代标识，未修改既有业务行为。历史修订原日期及内容保留。"
       },
       {
         "date": "2026-10-29",
         "version": "v0.9",
-        "pageIds": ["rule-list", "rule-create", "rule-edit", "rule-detail"],
+        "pageIds": [
+          "rule-list",
+          "rule-create",
+          "rule-edit",
+          "rule-detail"
+        ],
         "content": "v0.9｜补充迭代归属：规则内通用属性定义与编辑（类型、默认值、单位、范围、枚举单多选、条件引用及校验）和规则列表复制均为 v0.9 新增，编辑、查看同步。规则基础信息、原有 IF/THEN 结构、搜索、分页及原删除能力仍为 v0.8。此前将规则管理全部归入 v0.8 的历史记录保留，正文以本次确认范围为准；只调整 PRD 标识，不修改业务实现。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["rule-list", "rule-create", "rule-detail", "rule-edit"],
+        "pageIds": [
+          "rule-list",
+          "rule-create",
+          "rule-detail",
+          "rule-edit"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1168,24 +1299,117 @@
       {
         "date": "2026-11-06",
         "version": "v0.9",
-        "pageIds": ["project-embodied-workbench"],
+        "pageIds": [
+          "project-embodied-workbench"
+        ],
         "content": "v0.9｜操作片段属性面板移除“时段标注 / 片段编号”提示，保留动作名称、确认状态和删除入口；“确认片段并继续 →”改为“确认片段完成”。确认校验、完成状态和定位下一个待确认片段的行为保持，页面由用户刷新验收。"
       },
       {
         "date": "2026-11-03",
         "version": "v0.9",
-        "pageIds": ["project-embodied-workbench"],
+        "pageIds": [
+          "project-embodied-workbench"
+        ],
         "content": "v0.9｜整理当前工作台PRD：保留模板0008与视频，未保存样本从空白开始，标注暂存按现有机制恢复；归档四行对象记录、同标签选填关联、记录删除及统一间距。补充审核任务共用对应标注素材与结果、模式提示、作业计时、只读查看、驳回/通过图标和样本批注弹窗的完整交互与提示。明确审核仅当前页面演示，切换样本或刷新清空，不保存审核结论、不修改任务状态；修正文档中旧布局与审核不接入的矛盾。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["project-embodied-workbench"],
+        "pageIds": [
+          "project-embodied-workbench"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
     "场景检索": [
+      {
+        "id": "annotation-fonts-12px-20261110",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "按字号表第4/5/7/8/9/10/14项确认，图文描述正文、枚举与非枚举标签名称、非枚举描述、检测目标及分数、检测数量、文件字段内容统一12px，复用现有font-xs工具类；其他字号保持，不改模型或交互。"
+      },
+      {
+        "id": "non-enum-tag-layout-20261110",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "修正非枚举标签排版：风险因素、不确定性说明、通行区域描述和道路场景描述均单独一行，共用标题列右对齐与描述列左对齐、顶端对齐，描述在右侧自然换行；其余14个枚举标签仍每行两项。移除导致标题居中和内容错行的非枚举纵向嵌套布局，仅改变展示，不修改原始标注。 后续针对重复反馈改为独立两列行容器，统一96px标签列，移除display: contents四列自动排版，避免描述与其他标签交叉。"
+      },
+      {
+        "id": "structured-tag-wording-order-20261110",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "按321.png红框精简结构化标签展示名称，去掉可见/是否有/可等前缀；通行区域描述、道路场景描述依次置于最后各占一行，其他16项每行两项，风险因素和不确定性说明不再独占整行。只改显示文字、顺序与布局，不改模型字段或原结果。"
+      },
+      {
+        "id": "scene-multimodal-prompts-20261110-scene-search",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "标注读取当前检索场景独立提示词，跨场景及模板变化不复用旧内容，推理后校验有效模板。结构化标签名称单行且同列右对齐，每行两项，胶囊保持右侧多值换行，窄屏仅标签卡片横滚；18字段和临时结果不持久化边界不变。"
+      },
+      {
+        "id": "image-detail-card-groups-20261110",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "按22.png标记与12.png卡片效果调整二次重排图片详情：标注信息及文件信息（含查询来源）两折叠区，默认标注优先、标题固定、展开区内滚。取消两级互斥页签，图文描述/结构化标签/目标检测三卡同时展示；枚举多值拆为多个项目胶囊，四项叙述保留整段。保留分组容错、重试和目标叠框高亮、临时内存边界及数据集专属信息插槽；沿用用户刷新验收，不宣称完成浏览器视觉验收。 结构化标签每行两项，枚举胶囊置于各标签名右侧，多值自动换行，叙述字段仍独占整行。"
+      },
+      {
+        "id": "candidate-append-existing-20261110",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "semantic-candidates"
+        ],
+        "content": "按1A/2A/3B新增导入已有数据集图标和弹窗，单选兼容图像集、ID或名称搜索、固定10行分页及跨页选择；实现真实追加接口，去重并复用向量，成功原子移除本批候选，失败不修改两侧。补齐锁定、防重、成功后刷新及刷新失败不重复导入；临时AI标注不继承，未接入追加的生产/元数据Mock/引用副本不冒充支持。 弹窗文案精简为已选样本数量及重复图片将跳过，移除介绍文字和样本数列。"
+      },
+      {
+        "id": "search-appearance-20261110",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "二次重排进度已完成细格由纯主题蓝改为40%主色与60%浅灰边框色混合，降低饱和度与视觉强调，分格尺寸、真实进度及交互不变。检索框底部蓝色线条按用户确认由3px降为1.5px，输入、图标间距及布局不变。"
+      },
+      {
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "截图同图定位复现检测框偏移：768×577输入在模型内部被二次调整为756×588。临时标注输入两轴预先对齐28像素网格，统一提示词、视觉预处理实际尺寸及原图坐标映射，不在前端硬编码位移。新增尺寸稳定与非等比映射回归，保留原图、检测类别、标签描述及页面内存边界；检测效果不能仅按返回框数验收。"
+      },
+      {
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "针对空目标检测优化新旧两份提示词并同图重试，选择中文检测优先版：先输出objects、使用合法数字框示例并禁止复制、bbox数组闭合后输出score、同目标不重复，标签与描述要求保留。模型按实际输入图定位，后端换算为原图坐标，修正上一轮要求模型直接输出原图坐标导致的偏位风险。三图试验分别返回1/1/7个汽车框；仍需人工验证检测精度，未增加非JSON猜测或自动补请求。"
+      },
+      {
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "替换为用户确认的中文自动驾驶专家标注提示词，完整保留18项标签及详细caption要求；目标仅限实际检测到的三类、最多10个，无目标为空数组，不生成未检测类别占位。明确原图/缩放图尺寸及原图绝对像素bbox，后端不二次缩放；保留三组独立容错和临时标注不落库边界。"
+      },
       {
         "id": "prd-v091-20261109-scene-search",
         "date": "2026-11-09",
@@ -1210,19 +1434,25 @@
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["semantic-candidates"],
+        "pageIds": [
+          "semantic-candidates"
+        ],
         "content": "v0.9.1｜修正候选库标题与操作按钮被挤出的问题：排除卡片清浮动伪元素对Grid行的占位，明确标题、可收缩图库、分页各自所在行，标题区保留最小高度；修改仅作用于候选库，保留图标交互与底部分页。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["semantic-candidates"],
+        "pageIds": [
+          "semantic-candidates"
+        ],
         "content": "v0.9.1｜修正候选库底部分页布局：分页移出加载容器，卡片采用标题、可收缩结果区、独立分页底栏三行结构；加载容器外层正确承接高度约束，分页在卡片内右下角保留高度，仅图片区域滚动。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["semantic-candidates"],
+        "pageIds": [
+          "semantic-candidates"
+        ],
         "content": "v0.9.1｜候选库的选择当前页、全选、取消选择、导出清单、生成数据集改为32px图标按钮，和已选数量集中到标题栏右侧、查询来源之后，间距与场景检索一致；检索框与图标保持同一行，移除标题右侧总数及独立选择栏。修正输入框遮挡、分页被挤出和整卡滚动，只让中间图库滚动；候选库内隐藏“已入候选”，外部卡片保留。跨页选择、导出权限及全库导出能力保持。"
       },
       {
@@ -1238,13 +1468,17 @@
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["scene-search"],
+        "pageIds": [
+          "scene-search"
+        ],
         "content": "v0.9.1｜推荐检索词改为按账号首次有效进入自动生成一次，后续进入、刷新、重新登录只读取服务器保存结果；失败或空推荐不自动重试。范围变化仅读取对应记录，历史及内容变化不触发重算；仅点击“换一批”才生成、验证并保存，取消10分钟后自动刷新规则。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["scene-search"],
+        "pageIds": [
+          "scene-search"
+        ],
         "content": "v0.9.1｜固定快捷词改为视觉生成模型推荐：结合当前场景、数据集真实图片抽样和本人历史，按当前范围与门槛试检索后展示最多3条；验证不写历史。增加按用户与内容隔离的缓存、换一批、范围变化失效及加载/空/失败状态。接口与自动化验证，页面由用户刷新验收。"
       },
       {
@@ -1267,39 +1501,86 @@
           "semantic-candidates-create"
         ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，全部内容统一归v0.9.1。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
+      },
+      {
+        "id": "86944ae0-3284-4909-96fa-c3695137f192",
+        "pageId": "scene-search",
+        "version": "v0.9.1",
+        "date": "2026-11-10",
+        "content": "新增：运行页面接入真实演示服务，失败不自动回退Mock；固定样例仅限单元测试。服务配置、推荐与历史可由服务器持久化，但临时标注正文始终不保存。测试空间尚不能代表生产租户鉴权完成，userId参数不是服务端身份凭证。数据集默认20条分页及六项样本元信息仍按其专属页面执行，不因共用查看器改成场景检索业务\n删除：运行页面接入真实演示服务，失败不自动回退Mock；固定样例仅限单元测试。服务配置、推荐与历史可由服务器持久化，但临时标注正文始终不保存。测试空间尚不能代表生产租户鉴权完成，userId参数不是服务端身份凭证。数据集默认20条分页及六项样本元信息仍按其专属页面执行，不因共用查看器改成场景检索业务。"
+      },
+      {
+        "id": "7555a7b0-97a5-4791-a7f7-95e35338a67e",
+        "pageId": "scene-search",
+        "version": "v0.9.1",
+        "date": "2026-11-10",
+        "content": "新增：运行页面接入真实演示服务，失败不自动回退Mock；固定样例仅限单元测试。服务配置、推荐与历史可由服务器持久化，但临时标注正文始终不保存。测试空间尚不能代表生产租户鉴权完成，userId参数不是服务端身份凭证。数据集默认20条分页及六项样本元信息仍按其专属页面执行，不因共用查看器改成场景检索业务。\n删除：运行页面接入真实演示服务，失败不自动回退Mock；固定样例仅限单元测试。服务配置、推荐与历史可由服务器持久化，但临时标注正文始终不保存。测试空间尚不能代表生产租户鉴权完成，userId参数不是服务端身份凭证。数据集默认20条分页及六项样本元信息仍按其专属页面执行，不因共用查看器改成场景检索业务"
+      },
+      {
+        "id": "b4b0ba5f-6864-4928-ae5e-6ee327b79351",
+        "pageId": "scene-search",
+        "version": "v0.9.1",
+        "date": "2026-11-10",
+        "content": "删除：运行页面接入真实演示服务，失败不自动回退Mock；固定样例仅限单元测试。服务配置、推荐与历史可由服务器持久化，但临时标注正文始终不保存。测试空间尚不能代表生产租户鉴权完成，userId参数不是服务端身份凭证。数据集默认20条分页及六项样本元信息仍按其专属页面执行，不因共用查看器改成场景检索业务。"
+      },
+      {
+        "id": "9054af97-7eee-45b2-8f36-094ba625f51e",
+        "pageId": "scene-search",
+        "version": "v0.9.1",
+        "date": "2026-11-10",
+        "content": "新增：流程图"
       }
     ],
     "检索服务配置": [
       {
+        "id": "scene-multimodal-prompts-20261110-search-settings",
+        "date": "2026-11-10",
+        "version": "v0.9.1",
+        "pageIds": [
+          "search-settings"
+        ],
+        "content": "新增多模态按场景提示词维护，现有场景单选、完整模板编辑、切换保留草稿、默认模板读取与恢复、1至3800字符校验、整页保存/重置与旧客户端保留。实际标注按拥有的检索快照场景取模板，现有输出协议保持。"
+      },
+      {
         "id": "prd-v091-20261109-search-settings",
         "date": "2026-11-09",
         "version": "v0.9.1",
-        "pageIds": ["search-settings"],
+        "pageIds": [
+          "search-settings"
+        ],
         "content": "作为与场景检索互相依赖的新增功能，整页归属v0.9.1。统一维护图文向量、推荐生成、重排、多模态四类模型API/模型名/启停及真实连接测试，补齐必填默认重排相关度0.50、默认相似度改名、保存/重置/过期响应/管理员权限和各服务关闭边界。移除“场景重排交互暂缓”等过期交付说明；保留当前已部署目标、生产鉴权和自动商户存储分配待接入边界，无新增业务路由。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["search-settings"],
+        "pageIds": [
+          "search-settings"
+        ],
         "content": "v0.9.1｜同步检索服务配置完整页面PRD：补齐图文向量与生成模型的职责、启用开关、地址/模型字段、三类真实连接测试、生成测试耗时及错误原文、保存重置与旧响应失效；关闭或重新开启生成服务不重置账号首次状态，配置页测试不更新推荐批次。当前无独立二三级页面，不新增路由。"
       },
       {
         "date": "2026-11-06",
         "version": "v0.9.1",
-        "pageIds": ["search-settings"],
+        "pageIds": [
+          "search-settings"
+        ],
         "content": "v0.9.1｜增加推荐短语生成服务配置：启用开关、服务地址、模型名称及真实生成连接测试；沿用管理员权限、表单控件、保存重置和过期响应处理。配置服务器持久化，当前限制为本项目已安装视觉生成模型与服务地址。页面由用户刷新验收。"
       },
       {
         "date": "2026-11-05",
         "version": "v0.9.1",
-        "pageIds": ["search-settings"],
+        "pageIds": [
+          "search-settings"
+        ],
         "content": "v0.9.1｜新增独立检索服务配置PRD及原路由绑定；归档R0/本地运维权限、只读模型版本、默认门槛与历史保留期、连接增删启停、真实编码及存储探针测试、过期响应丢弃、保存重置与失败保留输入。明确当前无独立下级页，不保留模拟升级为现有功能。"
       },
       {
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9.1",
-        "pageIds": ["search-settings"],
+        "pageIds": [
+          "search-settings"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，全部内容统一归v0.9.1。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1308,7 +1589,9 @@
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["project-overview"],
+        "pageIds": [
+          "project-overview"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1317,7 +1600,9 @@
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["operator-workbench"],
+        "pageIds": [
+          "operator-workbench"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1326,7 +1611,9 @@
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["project-image-workbench"],
+        "pageIds": [
+          "project-image-workbench"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ],
@@ -1335,7 +1622,9 @@
         "id": "prd-iterations-2026-11-08",
         "date": "2026-11-08",
         "version": "v0.9",
-        "pageIds": ["project-point-cloud-workbench"],
+        "pageIds": [
+          "project-point-cloud-workbench"
+        ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
       }
     ]

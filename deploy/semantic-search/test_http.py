@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from PIL import Image
 from fastapi.testclient import TestClient
 from app import create_app
 from repository import Repository, PUBLIC_ROOT
@@ -41,5 +42,20 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(response.headers.get('access-control-allow-origin'),'http://127.0.0.1:3000')
         response=self.client.options('/api/platform/state',headers={**headers,'Origin':'https://unrelated.example'})
         self.assertEqual(response.status_code,400)
+
+    def test_append_route_commits_members_and_candidates_together(self):
+        image = io.BytesIO()
+        Image.new('RGB', (48, 32), 'red').save(image, 'PNG')
+        sample = self.service.store_image('append.png', image.getvalue(), 'road-images/')
+        dataset = self.service.create_dataset({'name': 'target'}, [sample['id']])
+        self.service.repo.change(lambda state: state['candidates'].append({'sampleId': sample['id'], 'contexts': [], 'generatedIds': []}))
+        path = f"/api/platform/datasets/{dataset['id']}/candidates"
+        before = self.service.repo.state()
+        self.assertEqual(self.client.post(path, json={'sampleIds': ['missing']}).status_code, 400)
+        self.assertEqual(self.service.repo.state(), before)
+        response = self.client.post(path, json={'sampleIds': [sample['id']]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data'], {'datasetId': dataset['id'], 'added': 0, 'skipped': 1, 'removed': 1})
+        self.assertEqual(self.service.repo.state()['candidates'], [])
 
 if __name__=='__main__': unittest.main()

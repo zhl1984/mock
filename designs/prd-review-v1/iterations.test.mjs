@@ -154,3 +154,21 @@ test("缺失归属统一补为v0.8，保留有效版本及正文", () => {
     /\*\*旧需求\*\*/,
   );
 });
+
+test("主动加粗将已有需求归当前迭代，原有加粗不转移归属", () => {
+  const initial = iterations.updateIterations(
+    "",
+    "旧内容\n\n**原有强调**\n",
+    "v0.8",
+  );
+  const updated = iterations.updateIterations(
+    initial,
+    "**旧内容**\n\n**原有强调**\n",
+    "v0.9",
+  );
+  const data = iterations.readIterations(updated);
+  assert.deepEqual(
+    iterations.requirementUnits(data.body).map((unit) => data.owners[unit.key]),
+    ["v0.9", "v0.8"],
+  );
+});

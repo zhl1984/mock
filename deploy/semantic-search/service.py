@@ -199,3 +199,30 @@ class PlatformService:
                 if c['sampleId'] in ids: c['generatedIds'].append(dataset['id'])
         self.repo.change(mark)
         return dataset
+
+    def append_candidates(self, dataset_id, form):
+        """Append validated image members and remove their candidates in one database transaction."""
+        ids = form.get('sampleIds') if isinstance(form, dict) else None
+        if type(dataset_id) is not int or dataset_id <= 0 or not isinstance(ids, list) or not ids or any(not isinstance(sample, str) or not sample.strip() for sample in ids):
+            raise ValueError('请选择有效数据集及候选图片')
+        ids = list(dict.fromkeys(ids))
+        def append(state):
+            dataset = next((item for item in state['datasets'] if item['id'] == dataset_id), None)
+            if not dataset or dataset.get('dataType', 'IMAGE') != 'IMAGE' or dataset.get('isDeleted'):
+                raise ValueError('目标数据集不存在或不支持追加图像')
+            # Running vector jobs freeze their member scope, so appending must wait until completion.
+            if dataset['vectorState'] == 'running' or any(job['datasetId'] == dataset_id and job['status'] in ('queued', 'running') for job in state['jobs']):
+                raise ValueError('目标数据集正在生成向量，请完成后重试')
+            candidates = {item['sampleId'] for item in state['candidates']}
+            images = {item['id'] for item in state['images']}
+            if any(sample not in candidates or sample not in images for sample in ids):
+                raise ValueError('候选已变更，请刷新后重新选择')
+            existing = set(dataset['sampleIds'])
+            added = [sample for sample in ids if sample not in existing]
+            members = list(dict.fromkeys(dataset['sampleIds'] + added))
+            vectors = [sample for sample in members if self.repo.vector(sample, state['settings']['model'])]
+            dataset.update(sampleIds=members, imported=len(members), vectorIds=vectors,
+                           vectorState='ready' if len(vectors) == len(members) else 'partial' if vectors else 'none')
+            state['candidates'] = [item for item in state['candidates'] if item['sampleId'] not in ids]
+            return {'datasetId': dataset_id, 'added': len(added), 'skipped': len(ids) - len(added), 'removed': len(ids)}
+        return self.repo.change(append)

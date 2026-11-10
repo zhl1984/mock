@@ -100,3 +100,32 @@ start.sh只启动本项目进程，不安装开机守护；重启容器后需执
 - 删除caption及长文本标签的60字限制，改为按可见证据描述道路、天气光照、交通、设施及位置关系；完整JSON输出预算由1024提高至4096token，worker健康元数据同步。输入资源及结构校验继续保留。
 - 已部署演示环境，备份backup-before-detailed-caption-20261109。后端90项回归通过，本地11项相关测试通过。两张真实图片中一张返回67字描述、18项标签，串行复测约13.63秒，调用前后平台state相同；另一张返回非法目标检测列表并明确失败，未绕过校验。解除摘要限制不保证模型一定达到示例的细节质量。
 - 未改页面布局，未进行浏览器验收；刷新页面清除旧的内存摘要后再生成。
+
+## 2026-11-10 中文自动驾驶标注提示词（v0.9.1）
+
+- 采用用户确认的中文专家提示词及18项字段详细定义，明确只返回实际可辨识的car/traffic_sign/barrier，最多10个独立目标，未检测类别不补占位，无目标objects=[]。temperature=0、4096token及分组容错保持。
+- 请求告知原图尺寸及等比缩放后尺寸，模型直接输出原图绝对像素xyxy；后端按原图范围验证，不再套用旧的缩放系数。源码入口build_annotation_prompt与parse_detections。
+- 已部署演示API，备份backup-before-chinese-prompt-20261110；远端93项后端回归通过，本地14项相关测试和8项PRD迭代测试通过。公网两图实测分别约13.22/13.28秒，均返回18项标签、合法空检测列表且没有分组错误。两张caption仅43/48字，说明替换详细提示词不保证模型一定生成示例级长描述或正确检测；未据此宣称视觉精度通过验收。
+- 标注正文仍不保存，按用户约定未做浏览器验收，未自动提交或推送本次提示词调整。
+
+## 2026-11-10 Detection-first prompt comparison (v0.9.1)
+
+- Both earlier English and current Chinese detection instructions were optimized and retried. The English version still produced duplicate boxes or invalid JSON. The selected Chinese version emits objects first, uses a valid numeric example without copying its coordinates, and explicitly closes the four-number bbox before score. Tags and caption requirements remain unchanged. See detection-prompts.md.
+- Model coordinates now refer to the supplied image. The API validates that image boundary and maps once to original pixels; the public response remains original-pixel xyxy. This supersedes the earlier direct-original-coordinate instruction.
+- Deployed with backup-before-detection-first-20261110. All 94 remote backend tests, 15 local related tests and 8 iteration tests passed. Three public API requests returned 1/1/7 car boxes, all 18 tags and nonempty captions, with no section errors; elapsed times were 16.76/16.84/24.57 seconds. State was unchanged and all four models remained healthy. These samples do not establish detector precision or recall.
+- No annotation bodies were persisted. No additional inference requests, permissive text parsing or frontend behavior were introduced. Browser acceptance was not performed, per the user agreement. Changes were not committed or pushed.
+
+## 2026-11-10 Grounding grid alignment (v0.9.1)
+
+- Matched screenshot 55.png to source sha-be199c778c7b3db40409eda81809f932a4587fcdd5d5c2edeffa9567563596b2. Reproduced the displaced boxes: PIL prepared 768x577, but the actual vision processor used 756x588. Prompt dimensions and the coordinate basis disagreed with the visual input.
+- Added prepare_annotation_image: both axes align to the 28-pixel merged patch grid within the existing 768 bound, minimum 56. The 1164x874 source now uses 756x560 throughout preparation, prompt, processor and coordinate validation. Four input shapes were checked against the actual installed processor grid; all remain unchanged. Original image and frontend overlay are unchanged.
+- Deployed after backup-before-grounding-grid-20261110. The same public API sample returned four valid boxes; the foreground car changed from approximately [170,535,403,697] to [172,484,414,646]. A transient image overlay was visually checked against the real source and now encloses the cars. Another image returned one valid car box. Both returned 18 tags and a caption without section errors. Calls did not change platform state, and all four services remained healthy.
+- 95 remote backend tests, 16 local related tests and 8 iteration tests passed. No browser acceptance was performed per user preference. The fix resolves this reproduced coordinate mismatch, not arbitrary model localization error; small or distant targets still require manual review. Annotation bodies were not persisted, and changes were not committed or pushed.
+
+## 2026-11-10 Scene-specific multimodal prompts (v0.9.1)
+
+- Added optional settings.multimodal.scenePrompts keyed by stable scene ID, validated nonempty and at most 3800 characters. Unconfigured scenes retain the installed default; older clients cannot accidentally erase saved overrides. GET /multimodal/prompt-template returns the actual installed template and its limit. The frontend edits per-scene drafts with shared save/reset and a current-scene restore-default action.
+- Annotation resolves the scene from the owned search snapshot, fills actual visual image dimensions, revalidates the effective template before publishing, and returns sceneId/promptVersion. Other scenes' edits do not invalidate current inference. The frontend isolates cached results by scene and effective prompt. Existing 18-tag/caption/objects schema and transient annotation policy are unchanged.
+- Deployed API only after backup-before-scene-prompts-20261110; existing four model workers retained. All 102 backend tests passed, including durable scene config, legacy-save preservation, template selection and stale response rejection. Public template read returned 3036 characters. Real public annotation and a memory-only scene override both returned 18 tags, one object and no section errors (13.79/11.96 seconds). State stayed unchanged and all four services remained healthy. No annotation body or test override was persisted.
+- 56 frontend regression tests, 9 iteration tests, ESLint, formatting and Vite build passed. Existing model-modal syntax and Vite import-extension errors still block the full type check. Per the user agreement, no browser acceptance was performed and no commit or push was made.
+- Structured tag names now remain on one line and align right on shared label tracks; capsule results stay to their right, two fields per row. Any unavoidable overflow is contained within the tag card.

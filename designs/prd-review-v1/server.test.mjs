@@ -308,3 +308,60 @@ test("表头修改留修订但不参与正文高亮，恢复表头后撤回本�
   records = (await f.read()).revisions.登录;
   assert.deepEqual(records, [f.historic]);
 });
+
+test("主动加粗的归属经服务端保存及同轮后续保存保留", async (t) => {
+  const f = await revisionFixture(t);
+  const current = await f.request("GET");
+  const { readIterations, requirementUnits } = await import("./iterations.mjs");
+  const body = readIterations(current.content).body;
+  const updated = body.replace("保留规则", "**保留规则**");
+  const first = await f.save(updated);
+  assert.equal(first.status, 200);
+  const again = await f.save(updated);
+  assert.equal(again.status, 200);
+  const saved = readIterations((await f.request("GET")).content);
+  const unit = requirementUnits(saved.body).find((unit) =>
+    unit.text.includes("保留规则"),
+  );
+  assert.equal(saved.owners[unit.key], "v0.9");
+});
+
+test("修订编辑保留内部字段并拒绝旧历史覆盖", async (t) => {
+  const f = await revisionFixture(t);
+  const server = createReviewServer(f.directory, ["login"], undefined, {
+    manifestPath: f.manifestPath,
+  });
+  const request = (data) =>
+    new Promise((resolve) => {
+      const req = new PassThrough();
+      req.url = "/revisions";
+      req.method = "PUT";
+      req.headers = { origin: "http://127.0.0.1:3000" };
+      let status;
+      server.emit("request", req, {
+        writeHead(code) {
+          status = code;
+        },
+        end(body) {
+          resolve({ status, ...JSON.parse(body) });
+        },
+      });
+      req.end(JSON.stringify(data));
+    });
+  const previous = f.manifest.revisions.登录;
+  const payload = {
+    module: "登录",
+    previous,
+    index: 0,
+    date: "2026-11-10",
+    version: "v0.8",
+    content: "修正后的记录",
+  };
+  assert.equal((await request(payload)).status, 200);
+  const saved = await f.read();
+  assert.equal(saved.revisions.登录[0].id, "historic");
+  assert.equal(saved.revisions.登录[0].content, "修正后的记录");
+  assert.deepEqual(saved.revisions.其他, f.manifest.revisions.其他);
+  assert.equal((await request(payload)).status, 409);
+  assert.equal(await readFile(f.path, "utf8"), f.content);
+});

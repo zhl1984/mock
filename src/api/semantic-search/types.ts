@@ -114,6 +114,8 @@ export interface MultimodalSettings {
   enabled: boolean;
   endpoint: string;
   model: string;
+  /** 按稳定场景ID保存独立提示词；缺省场景沿用服务默认模板。 */
+  scenePrompts?: Record<string, string>;
 }
 /** 图片重排模型配置，不改变已有图片向量或生成服务。 */
 export interface RerankerSettings {
@@ -148,6 +150,14 @@ export interface GenerateInput extends InheritanceInput {
   name: string;
   description: string;
   sceneIds: number[];
+}
+
+/** 追加成功含已存在成员；两者都已进入目标，因此对应候选一并移除。 */
+export interface AppendCandidatesResult {
+  datasetId: number;
+  added: number;
+  skipped: number;
+  removed: number;
 }
 
 /** 服务端向量任务进度，页面只轮询，不人工伪造完成。 */

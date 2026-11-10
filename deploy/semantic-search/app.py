@@ -121,13 +121,22 @@ def create_app(service):
         # An older page must not erase backend-only reranker configuration when saving.
         value['reranker']=validate_reranker(value.get('reranker',service.repo.state()['settings'].get('reranker',reranker_defaults())))
         # Older clients must preserve the independently deployed multimodal service.
-        value['multimodal']=validate_multimodal(value.get('multimodal',service.repo.state()['settings'].get('multimodal',multimodal_defaults())))
+        existing = service.repo.state()['settings'].get('multimodal', multimodal_defaults())
+        submitted = value.get('multimodal', existing)
+        if isinstance(submitted, dict) and 'scenePrompts' not in submitted and 'scenePrompts' in existing:
+            submitted = {**submitted, 'scenePrompts': existing['scenePrompts']}
+        value['multimodal'] = validate_multimodal(submitted)
         service.repo.change(lambda s:s.update(settings=value))
         return ok()
     @app.get(PREFIX+'/multimodal')
     def multimodal_info():
         """Report actual worker identity without inference or internal port exposure."""
         return ok(multimodal.health())
+    @app.get(PREFIX+'/multimodal/prompt-template')
+    def multimodal_prompt_template():
+        """Read the installed default only; no inference or mutation is performed."""
+        from annotation import default_annotation_prompt
+        return ok({'prompt': default_annotation_prompt(), 'maxLength': 3800})
     @app.post(PREFIX+'/multimodal/annotate')
     async def temporary_annotation(request:Request):
         """Analyze an owned accepted image without persisting any annotation result."""
@@ -277,6 +286,12 @@ def create_app(service):
     async def remove_candidate(request:Request):
         value=await body(request)
         service.repo.change(lambda s:s.update(candidates=[c for c in s['candidates'] if c['sampleId'] not in value['ids']])); return ok()
+    @app.post(PREFIX+'/datasets/{dataset_id}/candidates')
+    async def append_candidates(dataset_id: int, request: Request):
+        """Candidate membership and target changes commit together; failures never remove selections."""
+        from starlette.concurrency import run_in_threadpool
+        payload = await body(request)
+        return ok(await run_in_threadpool(service.append_candidates, dataset_id, payload))
     @app.post(PREFIX+'/datasets/generate')
     async def generate(request:Request): return ok(service.generate(await body(request)))
     @app.get(PREFIX+'/files/{sample_id}')

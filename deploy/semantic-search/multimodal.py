@@ -4,6 +4,7 @@ import io
 import json
 import math
 import os
+import re
 import urllib.error
 import urllib.request
 from PIL import Image
@@ -30,7 +31,13 @@ def validate_config(config):
         raise ValueError('多模态大模型地址和名称必须为文字')
     if config['enabled'] and (config.get('endpoint', '').rstrip('/') != ENDPOINT or config.get('model') != MODEL):
         raise ValueError('请输入本项目已部署的多模态大模型地址和名称')
-    return {key: config.get(key, '') for key in ('enabled', 'endpoint', 'model')}
+    result = {key: config.get(key, '') for key in ('enabled', 'endpoint', 'model')}
+    if 'scenePrompts' in config:
+        prompts = config['scenePrompts']
+        if not isinstance(prompts, dict) or any(not isinstance(key, str) or not re.fullmatch(r'[1-9][0-9]{0,14}', key) or not isinstance(text, str) or not 1 <= len(text.strip()) <= 3800 or len(text) > 3800 for key, text in prompts.items()):
+            raise ValueError('场景提示词须为有效场景ID对应的1至3800字非空文字')
+        result['scenePrompts'] = dict(prompts)
+    return result
 
 
 def validate_request(value):

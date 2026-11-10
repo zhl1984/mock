@@ -30,10 +30,18 @@ import {
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useUserStore } from "@/stores/user";
 import { useSearchText } from "@/views/semantic-search/useText";
+import ScenePromptEditor from "./components/ScenePromptEditor.vue";
+import { validateScenePrompts } from "@/api/semantic-search/scene-prompts";
 const { tr } = useSearchText();
 const store = useSemanticSearchStore();
 const user = useUserStore();
 const form = ref<SearchSettings>();
+const scenePrompts = computed({
+  get: () => form.value?.multimodal?.scenePrompts ?? {},
+  set: (value: Record<string, string>) => {
+    if (form.value?.multimodal) form.value.multimodal.scenePrompts = value;
+  },
+});
 const saving = ref(false);
 const error = ref(false);
 // 本地与菜单共用运维授权，远端仍严格使用R0角色设置。
@@ -96,6 +104,14 @@ async function save() {
       !form.value.multimodal.model.trim())
   ) {
     message.warning(tr("multimodalRequired"));
+    return;
+  }
+  // 关闭模型不清除提示词；所有场景草稿都要校验，避免切换后遗漏空内容。
+  if (
+    form.value.multimodal?.scenePrompts !== undefined &&
+    !validateScenePrompts(form.value.multimodal.scenePrompts)
+  ) {
+    message.warning(tr("scenePromptInvalid"));
     return;
   }
   // 默认值为必填项，启用或关闭均不允许空值。
@@ -441,6 +457,12 @@ onMounted(load);
               </div>
             </a-form-item>
           </div>
+          <ScenePromptEditor
+            v-if="store.scenes?.length"
+            v-model="scenePrompts"
+            :scenes="store.scenes"
+            :disabled="!form.multimodal.enabled || saving"
+          />
         </template>
         <template v-if="form.reranker">
           <a-divider />

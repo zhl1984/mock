@@ -17,8 +17,6 @@ const assets = [
   "figures.mjs",
   "state.mjs",
   "review.css",
-  "assets/login-flow.svg",
-  "assets/review-architecture.svg",
 ];
 
 /** PRD只发布静态文档资源，本地写入由Vite处理，不注册或改写业务路由。 */
@@ -37,6 +35,19 @@ export function pagePrdIntegrationPlugin(): Plugin {
       root = config.root;
       base = config.base;
       directory = join(root, "designs/prd-review-v1");
+    },
+    config() {
+      // PRD保存走独立文件接口；数据落盘不能中断宿主业务页和编辑光标。
+      return {
+        server: {
+          watch: {
+            ignored: [
+              "**/designs/prd-review-v1/documents/**",
+              "**/designs/prd-review-v1/manifest.json",
+            ],
+          },
+        },
+      };
     },
     async configureServer(server) {
       const manifest = await loadManifest();
@@ -68,8 +79,8 @@ export function pagePrdIntegrationPlugin(): Plugin {
         // 静态JSON读取与本地写入共享处理器，不开放额外服务端口。
         req.url = rest.startsWith("documents/")
           ? "/" + rest.replace(/\.json$/, "")
-          : rest === "images"
-            ? "/images"
+          : ["images", "revisions"].includes(rest)
+            ? "/" + rest
             : "/__prd-review/" + rest;
         files.emit("request", req, res);
       });

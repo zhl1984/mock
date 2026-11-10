@@ -36,6 +36,8 @@ export interface ImageAnnotation {
   model: string;
   revision: string;
   schemaVersion: "road-v1";
+  sceneId?: number;
+  promptVersion?: string;
   width: number;
   height: number;
   tags: Partial<Record<RoadTagKey, string>>;
@@ -65,6 +67,11 @@ export function isImageAnnotation(value: unknown): value is ImageAnnotation {
     typeof item.revision !== "string" ||
     !item.revision ||
     item.schemaVersion !== "road-v1" ||
+    (item.sceneId !== undefined &&
+      (!Number.isSafeInteger(item.sceneId) || item.sceneId <= 0)) ||
+    (item.promptVersion !== undefined &&
+      (typeof item.promptVersion !== "string" ||
+        !/^[a-f0-9]{64}$/.test(item.promptVersion))) ||
     typeof item.width !== "number" ||
     !Number.isFinite(item.width) ||
     item.width <= 0 ||

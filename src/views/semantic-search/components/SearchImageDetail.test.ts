@@ -35,7 +35,7 @@ function mountPreview(render: () => VNode) {
 }
 
 describe("检索图片统一详情预览", () => {
-  it("翻图保留信息分类，关闭重开恢复标注优先，等待状态不混入文件信息", async () => {
+  it("默认展开标注信息，文件含查询来源，切图保留折叠状态且重开恢复默认", async () => {
     const current = ref<string | undefined>("a");
     mountPreview(() =>
       h(Page, {
@@ -54,16 +54,23 @@ describe("检索图片统一详情预览", () => {
     );
     await nextTick();
     let dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.querySelectorAll(".iap-card")).toHaveLength(3);
     expect(dialog.textContent).toContain("等待自动标注");
     expect(dialog.querySelector(".sid-file-information")).toBeNull();
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent === "文件信息")!
-      .click();
+    function toggleFile() {
+      [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+        .find((button) => button.textContent?.trim() === "文件信息")!
+        .click();
+    }
+    toggleFile();
     await vi.waitFor(() =>
       expect(
         dialog.querySelector(".sid-file-information")?.textContent,
       ).toContain("a.jpg"),
     );
+    expect(
+      dialog.querySelector(".sid-query-information")?.textContent,
+    ).toContain("查询来源");
     dialog.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
     );
@@ -77,9 +84,9 @@ describe("检索图片统一详情预览", () => {
     await nextTick();
     dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.querySelector(".sid-file-information")).toBeNull();
-    expect(dialog.textContent).toContain("等待自动标注");
+    expect(dialog.querySelectorAll(".iap-card")).toHaveLength(3);
   });
-  it("优先展示标注，分类互斥切换，检测框高亮且失败可重试", async () => {
+  it("三张标注卡片同时展示，枚举多胶囊且长描述不拆分，检测高亮与重试保持", async () => {
     const result: ImageAnnotation = {
       sampleId: "a",
       model: "Qwen2.5-VL-7B-Instruct-AWQ",
@@ -88,14 +95,14 @@ describe("检索图片统一详情预览", () => {
       width: 1000,
       height: 500,
       caption: "前方道路上有车辆。",
-      tags: Object.fromEntries(
-        ROAD_TAG_KEYS.map((key) => [key, "不确定"]),
-      ) as ImageAnnotation["tags"],
+      tags: Object.fromEntries(ROAD_TAG_KEYS.map((key) => [key, "不确定"])),
       objects: [
         { id: "box", label: "car", bbox: [100, 100, 300, 300], score: 0.8 },
       ],
     };
+    result.tags.weather = "晴天、阴天";
     result.tags.roadType = "高速公路";
+    result.tags.drivableArea = "前方车道可通行，右侧设有护栏。";
     const entry = ref<TemporaryAnnotation>({ status: "done", result });
     const retry = vi.fn();
     mountPreview(() =>
@@ -119,115 +126,80 @@ describe("检索图片统一详情预览", () => {
     );
     await nextTick();
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("目标检测");
-    expect(dialog.textContent).toContain("图文描述");
-    expect(dialog.textContent).toContain("结构化标签");
-    expect(dialog.textContent).toContain("模型自评");
-    expect(dialog.querySelector(".sid-file-information")).toBeNull();
+    const cards = [...dialog.querySelectorAll<HTMLElement>(".iap-card")];
+    expect(cards).toHaveLength(3);
+    expect(
+      cards.map((card) => card.querySelector(".iap-card-title")?.textContent),
+    ).toEqual(["图文描述", "结构化标签", "目标检测"]);
+    expect(cards[0]?.textContent).toContain(result.caption);
+    const weather = [
+      ...dialog.querySelectorAll<HTMLElement>(".iap-tag-field"),
+    ].find((field) => field.textContent?.includes("天气"))!;
+    expect(
+      [...weather.querySelectorAll(".ant-tag")].map((tag) => tag.textContent),
+    ).toEqual(["晴天", "阴天"]);
+    expect(dialog.textContent).toContain(result.tags.drivableArea);
+    expect(cards[1]?.querySelectorAll(".iap-tag-field")).toHaveLength(18);
+    const tagNames = [...cards[1]!.querySelectorAll(".iap-tag-field > dt")].map(
+      (label) => label.textContent,
+    );
+    expect(tagNames.slice(-2)).toEqual(["通行区域描述", "道路场景描述"]);
+    expect(tagNames.slice(0, 16)).toEqual([
+      "道路类型",
+      "道路形态",
+      "天气",
+      "光照条件",
+      "能见度",
+      "路面状态",
+      "交通密度",
+      "车道线状态",
+      "信号灯状态",
+      "行人",
+      "骑行者",
+      "道路障碍物",
+      "道路施工",
+      "风险等级",
+      "风险因素",
+      "不确定性说明",
+    ]);
+
     expect(dialog.querySelector(".sid-context")).toBeNull();
-    const target = dialog.querySelector<HTMLButtonElement>(".iap-object")!;
-    expect(target.textContent).toContain("0.80");
-    target.click();
+    dialog.querySelector<HTMLButtonElement>(".iap-object")!.click();
     await nextTick();
     expect(dialog.querySelector(".dob-box")?.getAttribute("aria-pressed")).toBe(
       "true",
     );
-    const toggle = dialog.querySelector<HTMLButtonElement>(
-      '[aria-label="显示检测框"]',
-    )!;
-    toggle.click();
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="显示检测框"]')!
+      .click();
     await nextTick();
     expect(dialog.querySelector(".detection-overlay")).toBeNull();
-    expect(dialog.querySelector("img.sid-original")).not.toBeNull();
-    const captionTab = [
-      ...dialog.querySelectorAll<HTMLElement>('[role="tab"]'),
-    ].find((tab) => tab.textContent?.includes("图文描述"))!;
-    captionTab.click();
-    await vi.waitFor(() =>
-      expect(dialog.textContent).toContain("前方道路上有车辆。"),
-    );
-    expect(dialog.querySelector(".iap-object")).toBeNull();
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent?.includes("结构化标签"))!
-      .click();
-    await vi.waitFor(() => expect(dialog.textContent).toContain("高速公路"));
-    expect(dialog.textContent).not.toContain("前方道路上有车辆。");
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent === "文件信息")!
-      .click();
-    await vi.waitFor(() =>
-      expect(dialog.querySelector(".sid-file-information")).not.toBeNull(),
-    );
-    expect(dialog.querySelector(".image-annotation-panel")).toBeNull();
-    expect(
-      dialog.querySelector(".sid-file-information")?.textContent,
-    ).not.toContain("向量相似度");
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent === "查询来源")!
-      .click();
-    await nextTick();
-    expect(dialog.querySelector(".sid-file-information")).toBeNull();
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent === "标注内容")!
-      .click();
-    await vi.waitFor(() => expect(dialog.textContent).toContain("高速公路"));
-    entry.value = { status: "failed", error: "模型繁忙" };
-    await nextTick();
-    expect(dialog.textContent).toContain("模型繁忙");
-    [...dialog.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.includes("重试标注"))!
-      .click();
-    expect(retry).toHaveBeenCalledTimes(1);
-  });
-  it("检测失败仍可切换查看有效描述和标签，错误仅出现在检测页", async () => {
-    const retry = vi.fn();
-    const result: ImageAnnotation = {
-      sampleId: "a",
-      model: "Qwen2.5-VL-7B-Instruct-AWQ",
-      revision: "v",
-      schemaVersion: "road-v1",
-      width: 100,
-      height: 50,
-      caption: "前方道路有车辆，路边有护栏。",
-      tags: Object.fromEntries(ROAD_TAG_KEYS.map((key) => [key, "晴天"])),
-      objects: [],
-      sectionErrors: { objects: "模型目标检测列表无效" },
+    entry.value = {
+      status: "done",
+      result: {
+        ...result,
+        objects: [],
+        sectionErrors: { objects: "模型目标检测列表无效" },
+      },
     };
-    mountPreview(() =>
-      h(Page, {
-        sampleId: "a",
-        ids: ["a"],
-        images: [{ id: "a", name: "road.jpg", url: "/a.jpg" }],
-        annotation: { status: "done", result },
-        annotationEnabled: true,
-        showAnnotations: true,
-        onRetryAnnotation: retry,
-      }),
-    );
     await nextTick();
-    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+    expect(cards[0]?.textContent).toContain(result.caption);
+    expect(cards[1]?.textContent).toContain("高速公路");
+    expect(cards[2]?.querySelector('[role="alert"]')?.textContent).toContain(
       "模型目标检测列表无效",
     );
-    expect(dialog.querySelector(".ant-empty")).toBeNull();
-    [...dialog.querySelectorAll<HTMLButtonElement>("button")]
+    expect(cards[0]?.querySelector('[role="alert"]')).toBeNull();
+    expect(cards[2]?.querySelector(".ant-empty")).toBeNull();
+    [...cards[2]!.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.includes("重试标注"))!
       .click();
     expect(retry).toHaveBeenCalledTimes(1);
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent === "图文描述")!
-      .click();
-    await vi.waitFor(() =>
-      expect(dialog.textContent).toContain(result.caption),
-    );
-    expect(dialog.querySelector('[role="alert"]')).toBeNull();
-    [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent === "结构化标签")!
-      .click();
-    await vi.waitFor(() =>
-      expect(dialog.querySelectorAll(".iap-description")).toHaveLength(18),
-    );
-    expect(dialog.querySelector('[role="alert"]')).toBeNull();
+    entry.value = { status: "running", result: entry.value.result };
+    await nextTick();
+    expect(cards[0]?.textContent).toContain(result.caption);
+    expect(
+      cards[2]?.querySelector<HTMLButtonElement>(".ant-btn")?.disabled,
+    ).toBe(true);
   });
   it("展示真实存储路径替代样本标识，缺失不以ID或访问URL冒充", async () => {
     const images = ref<
