@@ -297,7 +297,7 @@ describe("具身智能工作台 mock", () => {
 });
 
 describe("空白工作台初始化与操作保存", () => {
-  it("所有样本首次无标注，首样本保留视频和模版配置", async () => {
+  it("所有样本首次无标注，首样本保留视频和模板配置", async () => {
     const { loadEmbodiedTemplate } = await import("./template");
     for (const itemId of ["project-sample-1", "project-sample-2"]) {
       const snapshot = await loadEmbodiedEpisode({ ...context, itemId });

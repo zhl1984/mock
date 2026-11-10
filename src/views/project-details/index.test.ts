@@ -98,7 +98,7 @@ describe("项目详情复用新建表单", () => {
     expect(titles).toEqual([
       "1. 基础配置",
       "2. 数据来源",
-      "3. 标签模版",
+      "3. 标签模板",
       "4. 质检方案",
       "5. 团队成员",
       "6. 模型服务",
@@ -117,7 +117,7 @@ describe("项目详情复用新建表单", () => {
       ].map((input) => input.value),
     ).toEqual(["2026-09-01", "2026-10-08"]);
     expect(page.textContent).toContain("医学影像样本集 · 1200 样本");
-    expect(page.textContent).toContain("医学影像标签模版-已匹配模型标签");
+    expect(page.textContent).toContain("医学影像标签模板-已匹配模型标签");
     expect(page.textContent).toContain("默认质检方案");
     expect(page.textContent).toContain("林玥");
     expect(page.textContent).toContain("张三");
@@ -282,7 +282,7 @@ describe("项目详情复用新建表单", () => {
     expect(textarea.value).toBe("保存失败保留草稿");
     expect(push).not.toHaveBeenCalled();
   });
-  it("缺失配置不填入默认日期、模版或方案", async () => {
+  it("缺失配置不填入默认日期、模板或方案", async () => {
     const snapshot = (await getLocalProjectDetail("PJ202609230001"))!;
     delete snapshot.startDate;
     delete snapshot.labelTemplate;
@@ -296,7 +296,7 @@ describe("项目详情复用新建表单", () => {
       ].map((input) => input.value),
     ).toEqual(["", "2026-10-08"]);
     expect(page.textContent).not.toContain("默认质检方案");
-    expect(page.textContent).not.toContain("医学影像标签模版");
+    expect(page.textContent).not.toContain("医学影像标签模板");
     expect(page.textContent).toContain("暂无");
     expect(page.querySelectorAll(".ant-switch")).toHaveLength(1);
   });

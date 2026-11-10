@@ -128,7 +128,7 @@ describe("项目模板加载与兼容", () => {
     );
   });
 
-  it("0008重开读取最新模版，旧动作绑定迁移后改名仍能回显", async () => {
+  it("0008重开读取最新模板，旧动作绑定迁移后改名仍能回显", async () => {
     const schema = structuredClone(
       embodiedTemplateFixture,
     ) as WorkbenchTemplate;
@@ -202,12 +202,12 @@ describe("项目模板加载与兼容", () => {
     await writeTestMockRecord("label-template-editor:0099", template);
     expect((await loadEmbodiedTemplate(context)).labels).toEqual([]);
   });
-  it("按绑定ID读取最新名称，同名模版及其他损坏记录不干扰加载", async () => {
+  it("按绑定ID读取最新名称，同名模板及其他损坏记录不干扰加载", async () => {
     await writeTestMockRecord(
       `embodied-annotation:${context.projectId}:${context.taskId}:${context.itemId}`,
       await createAnnotatedTestEpisode(context),
     );
-    template.name = "具身智能标签模版";
+    template.name = "具身智能标签模板";
     await writeTestMockRecord("label-template-editor:0099", template);
     await writeTestMockRecord("label-template-mocks", [
       { id: "0099", name: "绑定模板" },

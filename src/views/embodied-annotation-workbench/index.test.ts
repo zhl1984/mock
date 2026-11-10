@@ -55,12 +55,12 @@ async function mountPage(
     sceneName: "具身智能",
     labelTemplate: {
       id: embodied ? "0008" : "0001",
-      name: "机动车标签模版",
+      name: "机动车标签模板",
       modelMatch: "no",
     },
   });
   await writeTestMockRecord("label-template-mocks", [
-    { id: "0001", name: "机动车标签模版" },
+    { id: "0001", name: "机动车标签模板" },
   ]);
   await writeTestMockRecord(
     `label-template-editor:${embodied ? "0008" : "0001"}`,
@@ -68,7 +68,7 @@ async function mountPage(
       ? embodiedTemplateFixture
       : {
           ...templateFixture,
-          name: "具身智能标签模版",
+          name: "具身智能标签模板",
         },
   );
   const router = createRouter({
@@ -348,7 +348,7 @@ describe("具身智能完整工作台", () => {
       ).not.toBeNull();
   });
 
-  it("空白样本对象页签直接展示模版标签，创建片段后才能绘框", async () => {
+  it("空白样本对象页签直接展示模板标签，创建片段后才能绘框", async () => {
     const { container } = await mountPage(true, false, "project-sample-2");
     await inspectorTab(container, "画面对象");
     const labels = [
@@ -691,16 +691,16 @@ describe("具身智能完整工作台", () => {
     },
   );
 
-  it("0008动作动态属性可编辑暂存，重新打开按ID读取最新模版", async () => {
+  it("0008动作动态属性可编辑暂存，重新打开按ID读取最新模板", async () => {
     const { container, router } = await mountPage(true);
     const input = container.querySelector<HTMLInputElement>(
       '[data-attribute-id="action-move-description"] input',
     )!;
-    input.value = "模版动作演示";
+    input.value = "模板动作演示";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     expect(
-      container.querySelector('button[aria-label="同步标签模版"]'),
+      container.querySelector('button[aria-label="同步标签模板"]'),
     ).toBeNull();
     click(container, "暂存");
     await vi.waitFor(() => expect(container.textContent).toContain("已保存于"));
@@ -711,7 +711,7 @@ describe("具身智能完整工作台", () => {
     ).toMatchObject({
       labelId: "action-move",
       label: "移向货架",
-      attributes: { "action-move-description": "模版动作演示" },
+      attributes: { "action-move-description": "模板动作演示" },
     });
     const tab = [
       ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),

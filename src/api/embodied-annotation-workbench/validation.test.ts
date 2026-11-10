@@ -11,7 +11,7 @@ function episode() {
 }
 
 describe("迁移后的样本校验", () => {
-  it("无模版的旧置信度不再生成复核要求", () => {
+  it("无模板的旧置信度不再生成复核要求", () => {
     const value = episode();
     const legacyAction = { ...value.actions[0]!, confidence: 1 };
     value.actions = [legacyAction];

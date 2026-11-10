@@ -450,7 +450,7 @@ describe("WorkbenchInspector parent contract", () => {
     });
   });
 
-  it("移除无模版绑定的补充字段，片段确认入口仍可用", async () => {
+  it("移除无模板绑定的补充字段，片段确认入口仍可用", async () => {
     const { container } = await mountInspector();
     expect(container.querySelector('[aria-label="可见性"]')).toBeNull();
     expect(container.querySelector('[aria-label="人工置信度"]')).toBeNull();

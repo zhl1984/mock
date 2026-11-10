@@ -94,7 +94,7 @@ const associationOptions = computed(() =>
 function handleName(value: string): void {
   if (!props.locked) emit("target", { name: value }, props.target.id);
 }
-/** 标签由项目模版定义，父层继续确认共享属性变更。 */
+/** 标签由项目模板定义，父层继续确认共享属性变更。 */
 function handleCategory(value: unknown): void {
   if (
     !props.locked &&
@@ -129,7 +129,7 @@ function handleSeek(): void {
 function handleRemove(): void {
   if (!props.locked) emit("remove", props.target.id, props.keyframe?.frame);
 }
-/** 模版属性按对象ID保存，多帧的同一实体复用属性答案。 */
+/** 模板属性按对象ID保存，多帧的同一实体复用属性答案。 */
 function handleAttribute(attributeId: string, value: AttributeValue): void {
   if (!props.locked && label.value)
     emit(
@@ -244,7 +244,7 @@ function handleInvalidDraft(attributeId: string, invalid: boolean): void {
   align-items: start;
 }
 .oar-form {
-  /* 基础信息与模版属性共同避让删除图标，保证两组控件右边缘一致。 */
+  /* 基础信息与模板属性共同避让删除图标，保证两组控件右边缘一致。 */
   padding-right: 28px;
 }
 .oar-row :deep(.ant-form-item) {

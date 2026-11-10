@@ -22,7 +22,7 @@ beforeEach(() => {
 
 describe("label template editor model", () => {
   afterEach(() => vi.unstubAllEnvs());
-  it("发布模式可保存响应式模版规则草稿且不请求Mock文件接口", async () => {
+  it("发布模式可保存响应式模板规则草稿且不请求Mock文件接口", async () => {
     const original = await getLabelTemplateEditorData("0001");
     const data = ref({
       ...original,
@@ -63,7 +63,7 @@ describe("label template editor model", () => {
       ),
     ).toBeNull();
   });
-  it("图像分类的具身智能模版首次编辑使用具身布局并保存回显", async () => {
+  it("图像分类的具身智能模板首次编辑使用具身布局并保存回显", async () => {
     const item = await createLabelTemplateMock({
       name: "动作配置",
       category: "image",
@@ -114,7 +114,7 @@ describe("label template editor model", () => {
     sessionStorage.setItem(
       "label-template-editor:legacy",
       JSON.stringify({
-        name: "旧模版",
+        name: "旧模板",
         labels: [],
         globalLabels: [
           {
@@ -176,7 +176,7 @@ describe("label template editor model", () => {
     sessionStorage.setItem(
       "label-template-editor:legacy-types",
       JSON.stringify({
-        name: "旧模版",
+        name: "旧模板",
         labels: [
           {
             id: "label-1",
@@ -211,7 +211,7 @@ describe("label template editor model", () => {
 describe("label template editor persistence", () => {
   it("保存完整编辑数据后清空会话仍能恢复", async () => {
     const data = await getLabelTemplateEditorData("0001");
-    data.name = "持久化模版";
+    data.name = "持久化模板";
     data.labels[0]!.color = "#123456";
     data.modelMatchingEnabled = true;
     data.modelLabelMatches = [{ labelId: "car", modelLabel: "car" }];

@@ -104,7 +104,7 @@ function patch(value: Partial<InheritanceInput>): void {
     }),
   );
 }
-/** 模版切换废弃旧答案，再由当前结果决定可选来源。 */
+/** 模板切换废弃旧答案，再由当前结果决定可选来源。 */
 function handleTemplate(value: unknown): void {
   if (typeof value === "string") patch({ templateId: value, choices: {} });
 }
@@ -113,7 +113,7 @@ function handleChoice(id: string, value: unknown): void {
   if (typeof value === "string")
     patch({ choices: { ...selection.value.choices, [id]: value } });
 }
-/** 只有存在可用来源时才读取模版名称；失败仍保留稳定ID并反馈。 */
+/** 只有存在可用来源时才读取模板名称；失败仍保留稳定ID并反馈。 */
 onMounted(async () => {
   if (!sources.value.length) return;
   try {

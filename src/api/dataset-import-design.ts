@@ -161,7 +161,7 @@ export async function scanUnifiedImportDirectory(
     format,
   };
 }
-/** 当前页提交校验：浏览器文件与目录扫描按实际来源检查，模版配置不作为导入前置条件。 */
+/** 当前页提交校验：浏览器文件与目录扫描按实际来源检查，模板配置不作为导入前置条件。 */
 function validateInput(
   input: UnifiedImportInput,
   state: ImportDesignState,

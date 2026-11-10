@@ -55,7 +55,7 @@ beforeEach(() => {
   });
 });
 
-describe("项目标签模版", () => {
+describe("项目标签模板", () => {
   it("提供单选下拉并要求必选", async () => {
     const container = document.createElement("div");
     document.body.append(container);
@@ -78,7 +78,7 @@ describe("项目标签模版", () => {
     await expect(exposed.validate()).rejects.toBeDefined();
   });
 
-  it("图像项目只展示可引用的图像标签模版", async () => {
+  it("图像项目只展示可引用的图像标签模板", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const app = createApp(ProjectLabelTemplateStep, {
@@ -110,7 +110,7 @@ describe("项目标签模版", () => {
         ".ant-select-item-option-content",
       ),
     ].map((element) => element.textContent?.trim());
-    expect(optionTexts).toEqual(["机动车标签模版"]);
+    expect(optionTexts).toEqual(["机动车标签模板"]);
 
     document.body
       .querySelector<HTMLElement>(".ant-select-item-option")
@@ -118,10 +118,10 @@ describe("项目标签模版", () => {
     await nextTick();
     expect(
       container.querySelector(".ant-select-selection-item")?.textContent,
-    ).toBe("机动车标签模版-已匹配模型标签");
+    ).toBe("机动车标签模板-已匹配模型标签");
     expect(exposed.getSnapshot?.().labelTemplate).toEqual({
       id: "0001",
-      name: "机动车标签模版",
+      name: "机动车标签模板",
       modelMatch: "yes",
     });
     expect(
@@ -129,11 +129,11 @@ describe("项目标签模版", () => {
     ).toBeNull();
   });
 
-  it("图像分类的具身智能项目可选择测试模版并保持ID绑定", async () => {
+  it("图像分类的具身智能项目可选择测试模板并保持ID绑定", async () => {
     await writeTestMockRecord("label-template-mocks", [
       {
         id: "0008",
-        name: "具身智能标签模版（测试）",
+        name: "具身智能标签模板（测试）",
         category: "image",
         dataType: "embodied-ai",
         modelMatch: "no",
@@ -180,11 +180,11 @@ describe("项目标签模版", () => {
     expect(exposed.getForm().labelTemplateId).toBe("0008");
     expect(exposed.getSnapshot?.().labelTemplate).toMatchObject({
       id: "0008",
-      name: "具身智能标签模版（测试）",
+      name: "具身智能标签模板（测试）",
     });
   });
 
-  it("选择未匹配模型标签的模版时不显示提示", async () => {
+  it("选择未匹配模型标签的模板时不显示提示", async () => {
     const pointCloudDraft = {
       ...draft,
       basic: { ...draft.basic, projectTypeCategory: "point-cloud" as const },
@@ -219,7 +219,7 @@ describe("项目标签模版", () => {
 
     expect(
       container.querySelector(".ant-select-selection-item")?.textContent,
-    ).toBe("城市道路点云标注模版");
+    ).toBe("城市道路点云标注模板");
     expect(container.textContent).not.toContain("已匹配模型标签");
     expect(
       container.querySelector(".project-label-template-model-hint"),

@@ -2,6 +2,7 @@ import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
+import type { SearchSettings } from "@/api/semantic-search/types";
 import Shell from "@/components/Form/FormPageShell.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -10,19 +11,34 @@ const mocks = vi.hoisted(() => ({
   test: vi.fn(),
   storage: vi.fn(),
   generation: vi.fn(),
+  reranker: vi.fn(),
+  multimodal: vi.fn(),
   settings: {
     endpoint: "https://example.test/api",
     model: "old-model",
     threshold: 0.6,
     historyDays: 30,
     connections: [],
-  },
+  } as SearchSettings,
 }));
 vi.mock("@/api/semantic-search", () => ({
   saveSettings: mocks.save,
   testVectorConnection: mocks.test,
   testStorageConnection: mocks.storage,
   testGenerationConnection: mocks.generation,
+  testRerankerConnection: mocks.reranker,
+  testMultimodalConnection: mocks.multimodal,
+  defaultMultimodalSettings: {
+    enabled: false,
+    endpoint: "https://service/api/platform/multimodal",
+    model: "Qwen2.5-VL-7B-Instruct-AWQ",
+  },
+  defaultRerankerSettings: {
+    enabled: false,
+    endpoint: "https://service/api/platform/reranker",
+    model: "Qwen3-VL-Reranker-2B",
+    threshold: 0.5,
+  },
   defaultGenerationSettings: {
     enabled: true,
     endpoint: "https://service/api/platform/generation",
@@ -43,6 +59,8 @@ import Page from "./index.vue";
 let dispose = () => {};
 beforeEach(() => {
   vi.clearAllMocks();
+  delete mocks.settings.reranker;
+  delete mocks.settings.multimodal;
   mocks.refresh.mockResolvedValue(undefined);
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -222,4 +240,314 @@ it("测试生成配置显示真实模型和耗时，参数变化清除结果并�
   await nextTick();
   expect(container.textContent).not.toContain("999");
   expect(model.value).toBe("new-input");
+});
+it("重排配置可启用、验证必填、保存和重置", async () => {
+  const container = await mountPage();
+  const enabled = container.querySelector<HTMLButtonElement>(
+    '[aria-label="启用重排服务"]',
+  );
+  expect(enabled).not.toBeNull();
+  const model = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排模型"]',
+  )!;
+  expect(model.value).toBe("Qwen3-VL-Reranker-2B");
+  expect(model.disabled).toBe(true);
+  enabled!.click();
+  await nextTick();
+  expect(model.disabled).toBe(false);
+  model.value = "";
+  model.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  const save = [...container.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("保存配置"),
+  )!;
+  save.click();
+  await nextTick();
+  expect(mocks.save).not.toHaveBeenCalled();
+  const test = container.querySelector<HTMLButtonElement>(
+    '[aria-label="测试重排服务连接"]',
+  )!;
+  test.click();
+  await nextTick();
+  expect(mocks.reranker).not.toHaveBeenCalled();
+  model.value = "Qwen3-VL-Reranker-2B";
+  model.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  save.click();
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(
+      "R0",
+      expect.objectContaining({
+        reranker: {
+          enabled: true,
+          endpoint: "https://service/api/platform/reranker",
+          model: "Qwen3-VL-Reranker-2B",
+          threshold: 0.5,
+        },
+      }),
+      [],
+    ),
+  );
+  [...container.querySelectorAll("button")]
+    .find((b) => b.textContent?.replace(/\s/g, "") === "重置")!
+    .click();
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector<HTMLInputElement>('[aria-label="重排模型"]')!
+        .value,
+    ).toBe("Qwen3-VL-Reranker-2B"),
+  );
+});
+it("重排测试显示真实反馈，参数修改后恢复仍丢弃旧响应", async () => {
+  const container = await mountPage();
+  const enabled = container.querySelector<HTMLButtonElement>(
+    '[aria-label="启用重排服务"]',
+  );
+  expect(enabled).not.toBeNull();
+  enabled!.click();
+  await nextTick();
+  const test = container.querySelector<HTMLButtonElement>(
+    '[aria-label="测试重排服务连接"]',
+  )!;
+  mocks.reranker.mockResolvedValueOnce({
+    ok: true,
+    model: "Qwen3-VL-Reranker-2B",
+    revision: "rev",
+    score: 0.6,
+    elapsedMs: 1234,
+  });
+  test.click();
+  await vi.waitFor(() => expect(container.textContent).toContain("1234ms"));
+  expect(mocks.reranker).toHaveBeenCalledWith({
+    enabled: true,
+    endpoint: "https://service/api/platform/reranker",
+    model: "Qwen3-VL-Reranker-2B",
+    threshold: 0.5,
+  });
+  mocks.reranker.mockRejectedValueOnce(new Error("重排服务繁忙"));
+  test.click();
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain("重排服务繁忙"),
+  );
+  let resolve!: (value: {
+    ok: boolean;
+    model: string;
+    elapsedMs: number;
+  }) => void;
+  mocks.reranker.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  test.click();
+  await nextTick();
+  expect(
+    container.querySelector<HTMLButtonElement>(
+      '[aria-label="测试生成服务连接"]',
+    )!.disabled,
+  ).toBe(true);
+  const model = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排模型"]',
+  )!;
+  const previous = model.value;
+  for (const value of ["changed", previous]) {
+    model.value = value;
+    model.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+  }
+  resolve({ ok: true, model: previous, elapsedMs: 99999 });
+  await nextTick();
+  await nextTick();
+  expect(container.textContent).not.toContain("99999");
+  expect(container.textContent).not.toContain("重排服务繁忙");
+});
+
+it("服务器已保存的重排配置正常回显，重置恢复服务器值", async () => {
+  mocks.settings.reranker = {
+    enabled: true,
+    endpoint: "https://configured/api/reranker",
+    model: "configured-reranker",
+  };
+  const container = await mountPage();
+  const endpoint = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排服务地址"]',
+  )!;
+  const model = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排模型"]',
+  )!;
+  expect(endpoint.value).toBe("https://configured/api/reranker");
+  expect(model.value).toBe("configured-reranker");
+  expect(model.disabled).toBe(false);
+  model.value = "changed";
+  model.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  [...container.querySelectorAll("button")]
+    .find((b) => b.textContent?.replace(/\s/g, "") === "重置")!
+    .click();
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector<HTMLInputElement>('[aria-label="重排模型"]')!
+        .value,
+    ).toBe("configured-reranker"),
+  );
+  expect(mocks.settings.reranker.model).toBe("configured-reranker");
+});
+it("重排关闭时禁用测试，空草稿允许保存", async () => {
+  mocks.settings.reranker = { enabled: false, endpoint: "", model: "" };
+  const container = await mountPage();
+  const model = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排模型"]',
+  )!;
+  expect(model.disabled).toBe(true);
+  expect(
+    container.querySelector<HTMLButtonElement>(
+      '[aria-label="测试重排服务连接"]',
+    )!.disabled,
+  ).toBe(true);
+  [...container.querySelectorAll("button")]
+    .find((b) => b.textContent?.includes("保存配置"))!
+    .click();
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(
+      "R0",
+      expect.objectContaining({
+        reranker: { enabled: false, endpoint: "", model: "", threshold: 0.5 },
+      }),
+      [],
+    ),
+  );
+});
+it("默认重排相关度独立保存和重置", async () => {
+  mocks.settings.reranker = {
+    enabled: true,
+    endpoint: "https://configured/reranker",
+    model: "Qwen3-VL-Reranker-2B",
+    threshold: 0.45,
+  };
+  const container = await mountPage();
+  const threshold = container.querySelector<HTMLInputElement>(
+    '[aria-label="默认重排相关度"]',
+  );
+  expect(threshold).not.toBeNull();
+  expect(threshold!.value).toBe("0.45");
+  threshold!.value = "0.7";
+  threshold!.dispatchEvent(new Event("input", { bubbles: true }));
+  threshold!.dispatchEvent(new Event("change", { bubbles: true }));
+  await nextTick();
+  [...container.querySelectorAll("button")]
+    .find((b) => b.textContent?.includes("保存配置"))!
+    .click();
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(
+      "R0",
+      expect.objectContaining({
+        reranker: expect.objectContaining({ threshold: 0.7 }),
+      }),
+      [],
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(
+      [...container.querySelectorAll("button")].find(
+        (b) => b.textContent?.replace(/\s/g, "") === "重置",
+      )!.disabled,
+    ).toBe(false),
+  );
+  [...container.querySelectorAll("button")]
+    .find((b) => b.textContent?.replace(/\s/g, "") === "重置")!
+    .click();
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector<HTMLInputElement>(
+        '[aria-label="默认重排相关度"]',
+      )!.value,
+    ).toBe("0.45"),
+  );
+});
+it("默认重排相关度初始0.50且清空后不能保存", async () => {
+  const container = await mountPage();
+  const input = container.querySelector<HTMLInputElement>(
+    '[aria-label="默认重排相关度"]',
+  )!;
+  expect(input.value).toBe("0.50");
+  expect(container.textContent).toContain("默认相似度");
+  expect(container.textContent).not.toContain("默认相似度门槛");
+  container
+    .querySelector<HTMLButtonElement>('[aria-label="启用重排服务"]')!
+    .click();
+  await nextTick();
+  input.value = "";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await nextTick();
+  [...container.querySelectorAll("button")]
+    .find((b) => b.textContent?.includes("保存配置"))!
+    .click();
+  await nextTick();
+  expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it("多模态配置沿用保存、真实测试和关闭规则，修改参数清空测试结果", async () => {
+  const container = await mountPage();
+  const toggle = container.querySelector<HTMLButtonElement>(
+    '[aria-label="启用多模态大模型"]',
+  )!;
+  expect(toggle).not.toBeNull();
+  const endpoint = container.querySelector<HTMLInputElement>(
+    '[aria-label="多模态大模型API地址"]',
+  )!;
+  const model = container.querySelector<HTMLInputElement>(
+    '[aria-label="多模态大模型名称"]',
+  )!;
+  let test = container.querySelector<HTMLButtonElement>(
+    '[aria-label="测试多模态大模型连接"]',
+  )!;
+  expect(model.value).toBe("Qwen2.5-VL-7B-Instruct-AWQ");
+  expect(endpoint.disabled).toBe(true);
+  expect(test.disabled).toBe(true);
+  toggle.click();
+  await nextTick();
+  mocks.multimodal.mockResolvedValue({
+    ok: true,
+    model: model.value,
+    revision: "revision",
+    elapsedMs: 125,
+  });
+  test = container.querySelector<HTMLButtonElement>(
+    '[aria-label="测试多模态大模型连接"]',
+  )!;
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(test.disabled).toBe(false);
+  test.click();
+  await vi.waitFor(() =>
+    expect(mocks.multimodal).toHaveBeenCalledWith({
+      enabled: true,
+      endpoint: endpoint.value,
+      model: model.value,
+    }),
+  );
+  await vi.waitFor(() => expect(container.textContent).toContain("耗时 125ms"));
+  model.value = "";
+  model.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  expect(container.textContent).not.toContain("耗时 125ms");
+  const save = [
+    ...container.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((b) => b.textContent?.includes("保存配置"))!;
+  save.click();
+  await nextTick();
+  expect(mocks.save).not.toHaveBeenCalled();
+  toggle.click();
+  await nextTick();
+  save.click();
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(
+      "R0",
+      expect.objectContaining({
+        multimodal: { enabled: false, endpoint: endpoint.value, model: "" },
+      }),
+      [],
+    ),
+  );
 });

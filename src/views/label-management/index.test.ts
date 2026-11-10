@@ -194,23 +194,23 @@ describe("label template list", () => {
     localStorage.setItem("label-template-mocks", "{");
     const container = await mountPage();
     expect(container.textContent).toContain("本地模拟数据加载失败");
-    expect(container.textContent).not.toContain("机动车标签模版");
+    expect(container.textContent).not.toContain("机动车标签模板");
     expect(await readTestMockRecord("label-template-mocks")).toBe("{");
     expect(localStorage.getItem("label-template-mocks")).toBeNull();
   });
-  it("以数据集列表结构展示模版字段和从 0001 开始的 Mock 数据", async () => {
+  it("以数据集列表结构展示模板字段和从 0001 开始的 Mock 数据", async () => {
     const container = await mountPage();
 
     expect(container.querySelector(".template-table-title")?.textContent).toBe(
-      "模版列表",
+      "模板列表",
     );
     expect(
       [...container.querySelectorAll<HTMLElement>("[data-column-key]")].map(
         (element) => element.textContent,
       ),
     ).toEqual([
-      "模版ID",
-      "模版名称",
+      "模板ID",
+      "模板名称",
       "所属类型",
       "模型匹配",
       "创建人",
@@ -251,7 +251,7 @@ describe("label template list", () => {
     ]);
     expect(
       [...container.querySelectorAll("button")].some(
-        (button) => button.textContent?.trim() === "新增模版",
+        (button) => button.textContent?.trim() === "新增模板",
       ),
     ).toBe(true);
   });
@@ -273,7 +273,7 @@ describe("label template list", () => {
     });
 
     buttons
-      .find((button) => button.textContent?.trim() === "新增模版")
+      .find((button) => button.textContent?.trim() === "新增模板")
       ?.click();
     await nextTick();
     expect(document.body.querySelector(".ant-modal")).toBeNull();
@@ -283,12 +283,12 @@ describe("label template list", () => {
     expect(routerPush).toHaveBeenCalledTimes(2);
   });
 
-  it("新建页保存后重新进入列表读取项目文件中的新增模版", async () => {
+  it("新建页保存后重新进入列表读取项目文件中的新增模板", async () => {
     await createLabelTemplateMock({
-      name: "新增图像模版",
+      name: "新增图像模板",
       category: "image",
       dataType: "image-2d",
-      description: "新增模版描述",
+      description: "新增模板描述",
     });
     const container = await mountPage();
 
@@ -302,11 +302,11 @@ describe("label template list", () => {
     >;
     expect(saved.at(-1)).toMatchObject({
       id: "0007",
-      name: "新增图像模版",
+      name: "新增图像模板",
       category: "image",
       dataType: "image-2d",
       modelMatch: "no",
-      description: "新增模版描述",
+      description: "新增模板描述",
       createdBy: "系统管理员",
     });
   });
@@ -335,7 +335,7 @@ describe("label template list", () => {
     }>;
     expect(saved.at(-1)).toMatchObject({
       id: "0007",
-      name: "机动车标签模版副本",
+      name: "机动车标签模板副本",
     });
   });
 
@@ -367,8 +367,8 @@ describe("label template list", () => {
     deleteButton?.click();
     expect(confirmModal).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "删除模版",
-        content: "确认删除“机动车标签模版”吗？",
+        title: "删除模板",
+        content: "确认删除“机动车标签模板”吗？",
         okType: "danger",
         okText: "删除",
       }),

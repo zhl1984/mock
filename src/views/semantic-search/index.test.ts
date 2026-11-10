@@ -68,8 +68,9 @@ describe("场景检索页面交互", () => {
       expect(document.body.querySelector(".ssp-options")).not.toBeNull(),
     );
     const options = document.body.querySelector(".ssp-options")!;
-    expect(options.textContent).toContain("相似度门槛");
-    expect(options.textContent).toContain("相似图片去重");
+    expect(options.textContent).toContain("重排召回数量");
+    expect(options.textContent).toContain("重排相关度");
+    expect(options.textContent).toContain("相似度去重");
     const suppress =
       options.querySelector<HTMLButtonElement>('[role="switch"]')!;
     suppress.click();
@@ -99,7 +100,10 @@ describe("场景检索页面交互", () => {
     await vi.waitFor(() =>
       expect(container.querySelectorAll(".sig-card").length).toBeGreaterThan(0),
     );
-    const allCount = container.querySelectorAll(".sig-card").length;
+    const stored = (await readTestMockRecord(
+      "semantic-search-design-v1",
+    )) as SearchState;
+    const allCount = stored.histories[0]!.hits.length;
     const selectPage = container.querySelector<HTMLButtonElement>(
       'button[aria-label="选择当前页"]',
     )!;
@@ -142,9 +146,7 @@ describe("场景检索页面交互", () => {
       ).toBeGreaterThan(0),
     );
     await vi.waitFor(() =>
-      expect(container.querySelector(".sig-in")?.textContent).toContain(
-        "已入候选",
-      ),
+      expect(container.querySelector(".sig-name--candidate")).not.toBeNull(),
     );
     input.value = "白天路口";
     input.dispatchEvent(new Event("input", { bubbles: true }));

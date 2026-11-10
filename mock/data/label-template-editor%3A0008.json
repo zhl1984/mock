@@ -1,5 +1,5 @@
 {
-  "name": "具身智能标签模版（测试）",
+  "name": "具身智能标签模板（测试）",
   "labels": [
     {
       "id": "action-locate",
@@ -138,22 +138,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "segment"
     },
@@ -302,22 +290,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "segment"
     },
@@ -443,22 +419,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "segment"
     },
@@ -635,22 +599,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "segment"
     },
@@ -786,22 +738,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "segment"
     },
@@ -941,22 +881,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "segment"
     },
@@ -970,22 +898,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "object"
     },
@@ -1055,22 +971,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "object"
     },
@@ -1132,22 +1036,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       },
       "scope": "object"
     }
@@ -1194,22 +1086,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       }
     },
     {
@@ -1281,22 +1161,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       }
     }
   ],

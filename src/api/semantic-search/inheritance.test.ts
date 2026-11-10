@@ -25,7 +25,7 @@ function source(
   };
 }
 describe("候选标注继承决策", () => {
-  it("唯一模版及来源自动带入，其他图片只汇总待标注数量", () => {
+  it("唯一模板及来源自动带入，其他图片只汇总待标注数量", () => {
     const sources = [source("a", "one")];
     const selected = normalizeInheritance(["one", "two"], sources, empty);
     expect(selected).toMatchObject({ templateId: "T1", projectIds: ["P-a"] });
@@ -33,7 +33,7 @@ describe("候选标注继承决策", () => {
       summarizeInheritance(["one", "two"], sources, selected),
     ).toMatchObject({ ready: 1, empty: 1, conflicts: 0 });
   });
-  it("多模版不任意采用，明确选择模版后自动关联对应来源", () => {
+  it("多模板不任意采用，明确选择模板后自动关联对应来源", () => {
     const sources = [source("a", "one"), source("b", "two", "T2")];
     expect(
       normalizeInheritance(["one", "two"], sources, empty).templateId,

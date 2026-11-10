@@ -135,3 +135,22 @@ test("Markdown导出含转义竖线的表格仍保持原单元格", () => {
   );
   dom.window.close();
 });
+
+// 未登记或指纹失效的正文必须有基线归属，已有明确归属继续保留。
+test("缺失归属统一补为v0.8，保留有效版本及正文", () => {
+  const body = "# 页面\n\n旧需求\n\n新需求\n";
+  const units = iterations.requirementUnits(body);
+  const content = `<!-- page-prd-iterations ${JSON.stringify({ iterations: ["v0.9"], owners: { [units[1].key]: "v0.9", stale: "v0.9" } })} -->\n\n${body}`;
+  const data = iterations.readIterations(content);
+  assert.equal(data.body, body);
+  assert.deepEqual(data.iterations, ["v0.8", "v0.9"]);
+  assert.equal(data.owners[units[0].key], "v0.8");
+  assert.equal(data.owners[units[1].key], "v0.9");
+  const plain = iterations.readIterations(body);
+  assert.deepEqual(plain.iterations, ["v0.8"]);
+  assert.ok(units.every((unit) => plain.owners[unit.key] === "v0.8"));
+  assert.match(
+    iterations.exportIterationMarkdown(content, "v0.8"),
+    /\*\*旧需求\*\*/,
+  );
+});

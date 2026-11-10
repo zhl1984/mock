@@ -4,8 +4,7 @@ const metadata = /^<!-- page-prd-iterations (.*?) -->\n*/;
 /** 只接受完整元数据，损坏时停止处理，避免静默丢失旧归属。 */
 export function readIterations(content) {
   const match = content.match(metadata);
-  if (!match) return { body: content, iterations: [], owners: {} };
-  const data = JSON.parse(match[1]);
+  const data = match ? JSON.parse(match[1]) : { iterations: [], owners: {} };
   if (
     !Array.isArray(data.iterations) ||
     !data.iterations.every(
@@ -15,11 +14,17 @@ export function readIterations(content) {
     typeof data.owners !== "object"
   )
     throw new Error("PRD迭代元数据无效");
-  return {
-    body: content.slice(match[0].length),
-    iterations: data.iterations,
-    owners: data.owners,
-  };
+  const body = match ? content.slice(match[0].length) : content;
+  const versions = [...data.iterations];
+  const owners = {};
+  for (const unit of requirementUnits(body)) {
+    const owner = data.owners[unit.key];
+    // 失效指纹和未登记版本都视为未归属，统一补入既有需求基线。
+    owners[unit.key] = versions.includes(owner) ? owner : "v0.8";
+  }
+  if (Object.values(owners).includes("v0.8") && !versions.includes("v0.8"))
+    versions.unshift("v0.8");
+  return { body, iterations: versions, owners };
 }
 
 /** 双指纹和长度组合避免普通哈希碰撞；正文重复项通过独立序号区分。 */

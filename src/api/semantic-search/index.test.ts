@@ -84,7 +84,7 @@ describe("语义搜图设计业务", () => {
     ).rejects.toThrow();
     await expect(saveSettings("R0", settings)).resolves.toBeUndefined();
   });
-  it("标注冲突须明确选择，仅继承同模版审核通过结果", () => {
+  it("标注冲突须明确选择，仅继承同模板审核通过结果", () => {
     const input = {
       enabled: true,
       templateId: "0001",

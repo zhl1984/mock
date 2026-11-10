@@ -1,5 +1,5 @@
 {
-  "name": "具身智能标签模版",
+  "name": "具身智能标签模板",
   "labels": [
     {
       "id": "retail-product",
@@ -59,22 +59,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       }
     },
     {
@@ -143,22 +131,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       }
     },
     {
@@ -219,22 +195,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       }
     }
   ],
@@ -280,22 +244,10 @@
       "keypointAttributes": [],
       "constraintMode": "range",
       "constraints": {
-        "length": [
-          "",
-          ""
-        ],
-        "width": [
-          "",
-          ""
-        ],
-        "area": [
-          "",
-          ""
-        ],
-        "points": [
-          "",
-          ""
-        ]
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
       }
     }
   ],

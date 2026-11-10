@@ -96,13 +96,13 @@ describe("项目 mock 保存", () => {
     const { getCreatedProjectDesignDetail } = await import("./project-design");
     const project = await createProjectDesign({
       ...embodiedProjectDesignSeed,
-      labelTemplate: { name: "机动车标签模版", modelMatch: "yes" },
+      labelTemplate: { name: "机动车标签模板", modelMatch: "yes" },
     });
     await writeTestMockRecord("label-template-mocks", [
-      { id: "0001", name: "机动车标签模版" },
+      { id: "0001", name: "机动车标签模板" },
     ]);
     await writeTestMockRecord("label-template-editor:0001", {
-      name: "具身智能标签模版",
+      name: "具身智能标签模板",
     });
     expect(
       (await getCreatedProjectDesignDetail(project.projectCode))?.labelTemplate,
@@ -172,7 +172,7 @@ describe("项目 mock 保存", () => {
       qualityUserIds: { first: [3] },
       projectType: "image-2d",
       datasetName: "样本",
-      labelTemplate: { name: "模版", modelMatch: "yes" },
+      labelTemplate: { name: "模板", modelMatch: "yes" },
       qualityPlan: { name: "一级审核", levelCount: 1 },
       memberNames: { 2: "甲", 3: "乙" },
     };

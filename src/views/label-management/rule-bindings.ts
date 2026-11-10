@@ -7,7 +7,7 @@ export interface LabelRuleBinding {
   ruleIds: number[];
 }
 
-/** 模版文件入口检查规则绑定结构，旧快照缺失此字段保持兼容。 */
+/** 模板文件入口检查规则绑定结构，旧快照缺失此字段保持兼容。 */
 export function isLabelRuleBindings(
   value: unknown,
 ): value is LabelRuleBinding[] {

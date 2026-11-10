@@ -325,7 +325,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
           ?.labelId !== labelId)
     )
       return;
-    // 明确清空用null落盘，避免undefined被JSON省略后重新套用模版默认值。
+    // 明确清空用null落盘，避免undefined被JSON省略后重新套用模板默认值。
     const answer = value === undefined ? null : value;
     const currentValues =
       scope === "global"

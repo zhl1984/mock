@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { getLocalProjectDetail } from "./project-detail-mock";
 import { fromProjectDetail, getProjectReviewerCount } from "./utils";
 describe("项目详情表单快照", () => {
-  it("映射类型、场景、日期、成员、模版及模型服务配置", async () => {
+  it("映射类型、场景、日期、成员、模板及模型服务配置", async () => {
     const detail = (await getLocalProjectDetail("PJ202609230001"))!;
     const draft = fromProjectDetail(detail);
     expect(draft.basic).toMatchObject({
@@ -19,7 +19,7 @@ describe("项目详情表单快照", () => {
       annotatorUserId: 1001,
       reviewerUserIds: [1002],
     });
-    expect(draft.labelTemplate.labelTemplateId).toBe("医学影像标签模版");
+    expect(draft.labelTemplate.labelTemplateId).toBe("医学影像标签模板");
     expect(draft.iteration).toEqual({
       preAnnotationEnabled: true,
       iterationEnabled: true,
@@ -28,11 +28,11 @@ describe("项目详情表单快照", () => {
     draft.iteration.iterationConfig.targetAccuracy = 1;
     expect(detail.iterationConfig?.targetAccuracy).toBe(90);
   });
-  it("模版重命名后详情表单仍使用绑定ID回显", async () => {
+  it("模板重命名后详情表单仍使用绑定ID回显", async () => {
     const detail = (await getLocalProjectDetail("PJ202609230001"))!;
     detail.labelTemplate = {
       id: "0001",
-      name: "具身智能标签模版",
+      name: "具身智能标签模板",
       modelMatch: "yes",
     };
     expect(fromProjectDetail(detail).labelTemplate.labelTemplateId).toBe(

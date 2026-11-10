@@ -119,7 +119,7 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     permissionKey: "configuration-management",
     children: [
       {
-        menuName: "标签模版",
+        menuName: "标签模板",
         menuType: 2,
         permissionKey: "label-management",
         children: [],

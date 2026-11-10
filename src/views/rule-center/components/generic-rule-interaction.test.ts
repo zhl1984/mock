@@ -144,7 +144,7 @@ describe("通用规则实际表单", () => {
       expect(root.querySelector(".rcp--then input.ant-input")).not.toBeNull();
     },
   );
-  it("JSON展开与标签模版一致，仅提示不设置默认值，切换其他类型仍可配置", async () => {
+  it("JSON展开与标签模板一致，仅提示不设置默认值，切换其他类型仍可配置", async () => {
     const { root } = await mount();
     await click(root, "新增属性");
     await select(root, ".label-editor-attribute-row .ant-select", "JSON");

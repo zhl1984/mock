@@ -10,6 +10,7 @@ import {
   ExpandOutlined,
   RotateRightOutlined,
   DownloadOutlined,
+  BorderOutlined,
 } from "@ant-design/icons-vue";
 import {
   resolveSearchImageUrl,
@@ -19,15 +20,23 @@ import {
 import { message } from "ant-design-vue";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { useSearchText } from "../useText";
+import type { TemporaryAnnotation } from "@/api/semantic-search/annotation";
+import DetectionOverlay from "./DetectionOverlay.vue";
+import ImageAnnotationPanel from "./ImageAnnotationPanel.vue";
 const props = defineProps<{
   sampleId?: string;
   ids: string[];
   snapshot?: SearchSnapshot;
+  disabled?: boolean;
+  annotation?: TemporaryAnnotation;
+  annotationEnabled?: boolean;
+  showAnnotations?: boolean;
   /** 数据集预览直接提供当前页图片，未传时继续使用原检索Store。 */
   images?: {
     id: string;
     name: string;
     url: string;
+    objectKey?: string;
     width?: number;
     height?: number;
   }[];
@@ -36,11 +45,41 @@ const emit = defineEmits<{
   close: [];
   move: [id: string];
   add: [id: string];
+  retryAnnotation: [];
 }>();
 const store = useSemanticSearchStore();
 const { tr } = useSearchText();
 const dialog = ref<HTMLElement>();
 const thumbnails = ref<HTMLElement>();
+const stage = ref<HTMLElement>();
+const stageSize = ref({ width: 0, height: 0 });
+const boxesVisible = ref(true);
+const selectedDetection = ref<string>();
+const informationTab = ref("annotations");
+const annotationSection = ref<"objects" | "caption" | "tags">("objects");
+let stageObserver: ResizeObserver | undefined;
+/** 目标列表与图片检测框保持同一高亮；点击列表时显示被选框。 */
+function handleDetection(id: string) {
+  boxesVisible.value = true;
+  selectedDetection.value = id;
+  informationTab.value = "annotations";
+  annotationSection.value = "objects";
+}
+/** 使用容器内容区测量图片，叠框与原图共用尺寸，不受外层留白影响。 */
+watch(stage, (element) => {
+  stageObserver?.disconnect();
+  if (!element) return;
+  if (typeof ResizeObserver !== "undefined") {
+    stageObserver = new ResizeObserver(([entry]) => {
+      if (entry)
+        stageSize.value = {
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        };
+    });
+    stageObserver.observe(element);
+  }
+});
 const scale = ref(1);
 const rotation = ref(0);
 const originalSize = ref(false);
@@ -81,11 +120,23 @@ const imageUrl = computed(() =>
       : resolveSearchImageUrl(image.value.url)
     : "",
 );
-const imageStyle = computed(() => ({
-  transform: `scale(${scale.value}) rotate(${rotation.value}deg)`,
-  maxWidth: originalSize.value ? "none" : "100%",
-  maxHeight: originalSize.value ? "none" : "100%",
-}));
+const imageStyle = computed(() => {
+  const w = width.value ?? props.annotation?.result?.width;
+  const h = height.value ?? props.annotation?.result?.height;
+  const ratio =
+    w && h && !originalSize.value
+      ? Math.min(
+          1,
+          (stageSize.value.width || w) / w,
+          (stageSize.value.height || h) / h,
+        )
+      : 1;
+  return {
+    transform: `scale(${scale.value}) rotate(${rotation.value}deg)`,
+    width: w ? `${w * ratio}px` : undefined,
+    height: h ? `${h * ratio}px` : undefined,
+  };
+});
 /** 顺时针旋转当前图片，切图时归零。 */
 function handleRotate(): void {
   rotation.value = (rotation.value + 90) % 360;
@@ -120,6 +171,11 @@ const sources = computed(() =>
 );
 const hit = computed(() =>
   props.snapshot?.hits.find((item) => item.sampleId === props.sampleId),
+);
+const rerankHit = computed(() =>
+  props.snapshot?.rerank?.results.find(
+    (item) => item.sampleId === props.sampleId,
+  ),
 );
 const thumbs = computed(() =>
   props.ids.flatMap((id) => {
@@ -205,6 +261,9 @@ watch(
       restorePage();
       return;
     }
+    // Every newly opened detail starts with annotations when available.
+    informationTab.value = props.showAnnotations ? "annotations" : "file";
+    annotationSection.value = "objects";
     previousFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -224,6 +283,8 @@ watch(
     rotation.value = 0;
     originalSize.value = false;
     failed.value = false;
+    selectedDetection.value = undefined;
+    boxesVisible.value = true;
     naturalSize.value = undefined;
     await nextTick();
     // 多图时保持当前缩略图可见；不滚动底层业务列表。
@@ -232,7 +293,10 @@ watch(
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   },
 );
-onBeforeUnmount(restorePage);
+onBeforeUnmount(() => {
+  stageObserver?.disconnect();
+  restorePage();
+});
 </script>
 <template>
   <Teleport to="body">
@@ -247,17 +311,23 @@ onBeforeUnmount(restorePage);
       @keydown="handleKeydown"
     >
       <div class="sid-viewer">
-        <div class="sid-stage" @click.self="handleClose">
-          <img
-            v-if="!failed"
-            class="sid-original"
-            :src="imageUrl"
-            :alt="image.name"
-            :style="imageStyle"
-            draggable="false"
-            @error="failed = true"
-            @load="handleImageLoad"
-          />
+        <div ref="stage" class="sid-stage" @click.self="handleClose">
+          <div v-if="!failed" class="sid-image-frame" :style="imageStyle">
+            <img
+              class="sid-original"
+              :src="imageUrl"
+              :alt="image.name"
+              draggable="false"
+              @error="failed = true"
+              @load="handleImageLoad"
+            />
+            <DetectionOverlay
+              v-if="boxesVisible && annotation?.result"
+              :annotation="annotation.result"
+              :selected="selectedDetection"
+              @select="handleDetection"
+            />
+          </div>
           <span v-else class="sid-failure">{{ tr("imageLoadFailed") }}</span>
           <a-tooltip :title="tr('closePreview')"
             ><button
@@ -289,6 +359,21 @@ onBeforeUnmount(restorePage);
               <RightOutlined /></button
           ></a-tooltip>
           <div class="sid-zoom items-center gap-8">
+            <a-tooltip
+              v-if="annotation?.result?.objects.length"
+              :title="tr('showDetectionBoxes')"
+            >
+              <button
+                class="sid-tool"
+                :class="{ 'sid-tool--active': boxesVisible }"
+                type="button"
+                :aria-label="tr('showDetectionBoxes')"
+                :aria-pressed="boxesVisible"
+                @click="boxesVisible = !boxesVisible"
+              >
+                <BorderOutlined />
+              </button>
+            </a-tooltip>
             <a-tooltip :title="tr('rotateImage')"
               ><button
                 class="sid-tool"
@@ -375,69 +460,137 @@ onBeforeUnmount(restorePage);
             >{{ index + 1 }} / {{ ids.length }}</span
           >
         </header>
-        <div class="sid-content pd-20">
+        <div
+          class="sid-content pd-20"
+          :class="{ 'sid-content--tabbed': !$slots.information }"
+        >
           <slot name="information" :width="width" :height="height">
-            <dl class="sid-file-information flex-column gap-16 m-0">
-              <div class="flex-column gap-8">
-                <dt class="font-base font-bold">{{ tr("imageName") }}</dt>
-                <dd class="sid-break m-0">{{ image.name }}</dd>
-              </div>
-              <div class="flex-column gap-8">
-                <dt class="font-base font-bold">{{ tr("sampleId") }}</dt>
-                <dd class="sid-break m-0">{{ image.id }}</dd>
-              </div>
-              <div class="flex-column gap-8">
-                <dt class="font-base font-bold">{{ tr("resolution") }}</dt>
-                <dd class="m-0">{{ width ?? "--" }} × {{ height ?? "--" }}</dd>
-              </div>
-              <div v-if="hit" class="flex-column gap-8">
-                <dt class="font-base font-bold">{{ tr("score") }}</dt>
-                <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
-              </div>
-              <div class="flex-column gap-8">
-                <dt class="font-base font-bold">{{ tr("sourceDataset") }}</dt>
-                <dd class="flex-column gap-8 m-0">
-                  <span
-                    v-for="source in sources"
-                    :key="source.id"
-                    class="sid-break"
-                    >{{ source.name }}</span
-                  >
-                  <span v-if="!sources.length">{{ tr("sourceDeleted") }}</span>
-                </dd>
-              </div>
-            </dl>
-            <a-divider class="m-y-24" />
-            <h3 class="font-base font-bold m-0 m-b-8">
-              {{ tr("sourceQueries") }}
-            </h3>
-            <a-empty
-              v-if="!candidate?.contexts.length && !snapshot"
-              class="m-0"
-              :description="tr('noHistory')"
-            />
-            <div
-              v-for="context in candidate?.contexts ?? []"
-              :key="context.searchId"
-              class="sid-context pd-b-16"
+            <a-tabs
+              v-model:active-key="informationTab"
+              class="sid-info-tabs"
+              :destroy-inactive-tab-pane="true"
+              :tab-bar-gutter="20"
             >
-              <span>{{ context.query }}</span>
-              <div class="sid-muted font-sm m-t-8">
-                {{ tr("threshold") }} {{ context.threshold }} ·
-                {{ tr("score") }}
-                {{ context.score.toFixed(3) }}
-              </div>
-            </div>
-            <div v-if="!candidate && snapshot" class="sid-context pd-b-16">
-              {{ snapshot.query.text }}
-            </div>
+              <a-tab-pane
+                v-if="showAnnotations"
+                key="annotations"
+                :tab="tr('annotationContent')"
+                class="sid-tab-panel sid-tab-panel--annotations"
+              >
+                <ImageAnnotationPanel
+                  v-model:section="annotationSection"
+                  :entry="annotation"
+                  :enabled="annotationEnabled"
+                  :selected="selectedDetection"
+                  @select="handleDetection"
+                  @retry="emit('retryAnnotation')"
+                />
+              </a-tab-pane>
+              <a-tab-pane
+                key="file"
+                :tab="tr('fileInformation')"
+                class="sid-tab-panel"
+              >
+                <dl class="sid-file-information flex-column gap-16 m-0">
+                  <div class="flex-column gap-8">
+                    <dt class="font-base font-bold">{{ tr("imageName") }}</dt>
+                    <dd class="sid-break m-0">{{ image.name }}</dd>
+                  </div>
+                  <div class="flex-column gap-8">
+                    <dt class="font-base font-bold">{{ tr("storagePath") }}</dt>
+                    <dd class="sid-break m-0">{{ image.objectKey || "--" }}</dd>
+                  </div>
+                  <div class="flex-column gap-8">
+                    <dt class="font-base font-bold">{{ tr("resolution") }}</dt>
+                    <dd class="m-0">
+                      {{ width ?? "--" }} × {{ height ?? "--" }}
+                    </dd>
+                  </div>
+                  <div class="flex-column gap-8">
+                    <dt class="font-base font-bold">
+                      {{ tr("sourceDataset") }}
+                    </dt>
+                    <dd class="flex-column gap-8 m-0">
+                      <span
+                        v-for="source in sources"
+                        :key="source.id"
+                        class="sid-break"
+                        >{{ source.name }}</span
+                      >
+                      <span v-if="!sources.length">{{
+                        tr("sourceDeleted")
+                      }}</span>
+                    </dd>
+                  </div>
+                </dl>
+              </a-tab-pane>
+              <a-tab-pane
+                key="queries"
+                :tab="tr('sourceQueries')"
+                class="sid-tab-panel"
+              >
+                <dl
+                  v-if="hit || rerankHit"
+                  class="flex-column gap-16 m-0 m-b-16"
+                >
+                  <div v-if="hit" class="flex-column gap-8">
+                    <dt class="font-base font-bold">{{ tr("vectorScore") }}</dt>
+                    <dd class="m-0">{{ hit.score.toFixed(3) }}</dd>
+                  </div>
+                  <div v-if="rerankHit" class="flex-column gap-8">
+                    <dt class="font-base font-bold">{{ tr("rerankScore") }}</dt>
+                    <dd class="m-0">{{ rerankHit.rerankScore.toFixed(3) }}</dd>
+                  </div>
+                </dl>
+
+                <a-empty
+                  v-if="!candidate?.contexts.length && !snapshot"
+                  class="m-0"
+                  :description="tr('noHistory')"
+                />
+                <div
+                  v-for="(context, contextIndex) in candidate?.contexts ?? []"
+                  :key="context.searchId + '-' + contextIndex"
+                  class="sid-context pd-b-16"
+                >
+                  <span>{{ context.query }}</span>
+                  <div class="sid-muted font-sm m-t-8">
+                    {{ tr("threshold") }} {{ context.threshold }} ·
+                    {{ tr("score") }}
+                    {{ context.score.toFixed(3) }}
+                  </div>
+                  <div
+                    v-if="context.rerankScore !== undefined"
+                    class="sid-muted font-sm m-t-8"
+                  >
+                    {{ tr("rerankScore") }}
+                    {{ context.rerankScore.toFixed(3) }} ·
+                    {{ tr("rerankThreshold") }}
+                    {{
+                      context.rerankThreshold ??
+                      tr("rerankThresholdPlaceholder")
+                    }}
+                  </div>
+                  <div
+                    v-if="context.rerankModel"
+                    class="sid-muted font-sm m-t-8 sid-break"
+                  >
+                    {{ tr("rerankRevision") }} {{ context.rerankModel }} ·
+                    {{ context.rerankRevision }}
+                  </div>
+                </div>
+                <div v-if="!candidate && snapshot" class="sid-context pd-b-16">
+                  {{ snapshot.query.text }}
+                </div>
+              </a-tab-pane>
+            </a-tabs>
           </slot>
         </div>
         <footer v-if="snapshot" class="sid-footer pd-20">
           <a-button
             type="primary"
             block
-            :disabled="!!candidate"
+            :disabled="disabled || !!candidate"
             @click="emit('add', image.id)"
             ><PlusOutlined />{{ candidate ? tr("in") : tr("add") }}</a-button
           >
@@ -472,14 +625,20 @@ onBeforeUnmount(restorePage);
   min-height: 0;
   padding: 80px 80px 24px;
 }
+/* 叠框与图片共用变换容器，旋转、原图及适应窗口不会分离。 */
+.sid-image-frame {
+  position: relative;
+  flex: 0 0 auto;
+  transform-origin: center;
+}
 .sid-original {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  transform-origin: center;
+}
+.sid-tool--active {
+  background: var(--dm-primary);
 }
 .sid-failure {
   color: white;
@@ -593,6 +752,34 @@ onBeforeUnmount(restorePage);
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+/* Fixed categories, with only the active information body scrolling. */
+.sid-content--tabbed {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sid-info-tabs {
+  flex: 1;
+  min-height: 0;
+}
+.sid-info-tabs > :deep(.ant-tabs-nav) {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+.sid-info-tabs > :deep(.ant-tabs-content-holder) {
+  min-height: 0;
+  overflow: hidden;
+}
+.sid-info-tabs > :deep(.ant-tabs-content-holder > .ant-tabs-content) {
+  height: 100%;
+}
+.sid-tab-panel {
+  height: 100%;
+  overflow: auto;
+}
+.sid-tab-panel--annotations {
+  overflow: hidden;
 }
 .sid-muted {
   color: var(--dm-text-3);

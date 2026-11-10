@@ -74,7 +74,7 @@ const groups = computed(
 );
 
 /**
- * 兼容旧模版的固定整段字段，具身模版只渲染其显式配置的属性。
+ * 兼容旧模板的固定整段字段，具身模板只渲染其显式配置的属性。
  * 更新同一份样本草稿，使暂存和撤销仍由原有工作台负责。
  */
 function handleText(
@@ -95,7 +95,7 @@ function handleOutcome(value: unknown): void {
     emit("episode", { taskOutcome: value });
 }
 /**
- * 模版答案用稳定的标签与属性ID回传，不按展示名称寻找字段。
+ * 模板答案用稳定的标签与属性ID回传，不按展示名称寻找字段。
  * 父层统一检查只读配置、记录历史并写入样本级globalAttributes。
  */
 function handleAttribute(
@@ -118,7 +118,7 @@ function handleInvalidDraft(
 }
 /**
  * 固定字段复用整体检查结果，不在首次填写时提前展示必填错误。
- * 模版字段的六类校验继续由TemplateAttributes按相同开关处理。
+ * 模板字段的六类校验继续由TemplateAttributes按相同开关处理。
  */
 function fieldError(field: string): string | undefined {
   return props.showValidation

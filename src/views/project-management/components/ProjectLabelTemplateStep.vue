@@ -49,7 +49,7 @@ watch(
 );
 
 const options = computed(() => {
-  // 保存的模版可能已不在候选列表中，详情仍回显快照名称。
+  // 保存的模板可能已不在候选列表中，详情仍回显快照名称。
   if (props.mode === "view") {
     const template = props.snapshot?.labelTemplate;
     return template
@@ -92,7 +92,7 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
-/** 模版选项加载成功后才允许提交对应 ID。 */
+/** 模板选项加载成功后才允许提交对应 ID。 */
 async function validate(): Promise<void> {
   if (loading.value || loadFailed.value) {
     throw new Error(t("common.mockLoadFailed"));
@@ -104,7 +104,7 @@ function getForm(): ProjectLabelTemplateForm {
   return { ...form };
 }
 
-/** 保留所选模版的稳定ID，名称与模型匹配状态仅作详情显示。 */
+/** 保留所选模板的稳定ID，名称与模型匹配状态仅作详情显示。 */
 function getSnapshot(): Partial<ProjectDetailDisplay> {
   const template = templates.value.find(
     (item) => item.id === form.labelTemplateId,

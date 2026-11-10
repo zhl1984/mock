@@ -134,7 +134,7 @@ describe("模型服务", () => {
     expect(salt.getAttribute("aria-checked")).toBe("false");
     expect(
       container.querySelector(
-        '[aria-label="开启模型预标注，标签模版中标签需与模型标签进行关联"]',
+        '[aria-label="开启模型预标注，标签模板中标签需与模型标签进行关联"]',
       ),
     ).not.toBeNull();
     expect(

@@ -33,11 +33,15 @@ class Repository:
                     user_id TEXT NOT NULL, scope_key TEXT NOT NULL, phrases TEXT NOT NULL,
                     UNIQUE(user_id, scope_key));
             ''')
+            db.execute('CREATE TABLE IF NOT EXISTS rerank_tasks(id TEXT PRIMARY KEY, task TEXT NOT NULL, config TEXT NOT NULL)')
             db.execute('INSERT OR IGNORE INTO state VALUES(1,?)',(json.dumps(defaults(),ensure_ascii=False),))
         def recover(state):
             # Migrate old settings in place without resetting imported files or vectors.
             from generation import generation_defaults
             state['settings'].setdefault('generation',generation_defaults())
+            # New multimodal configuration starts disabled, without rewriting existing services.
+            from multimodal import multimodal_defaults
+            state['settings'].setdefault('multimodal',multimodal_defaults())
             for ds in state['datasets']:
                 if ds['vectorState']=='running':
                     ds['vectorState']='partial' if ds['vectorIds'] else 'none'
@@ -63,6 +67,38 @@ class Repository:
             result=fn(state)
             db.execute('UPDATE state SET data=? WHERE id=1',(json.dumps(state,ensure_ascii=False),))
             return result
+    def rerank_task(self, task_id):
+        """Load the public task and its private pinned settings without exposing config in /state."""
+        with self.lock, self.connect() as db:
+            row = db.execute('SELECT task,config FROM rerank_tasks WHERE id=?', (task_id,)).fetchone()
+            return (json.loads(row[0]), json.loads(row[1])) if row else (None, None)
+    def change_rerank(self, task_id, fn):
+        """Commit a task, pinned configuration and current history stage in one SQLite transaction."""
+        with self.lock, self.connect() as db:
+            state = json.loads(db.execute('SELECT data FROM state WHERE id=1').fetchone()[0])
+            row = db.execute('SELECT task,config FROM rerank_tasks WHERE id=?', (task_id,)).fetchone()
+            task, config = (json.loads(row[0]), json.loads(row[1])) if row else (None, None)
+            task, config = fn(state, task, config)
+            # Retain old tasks for polling without replacing a newer history stage.
+            for snapshot in state['histories']:
+                if snapshot['id'] == task['searchId'] and snapshot['userId'] == task['userId'] and snapshot.get('rerank', {}).get('id') == task_id:
+                    snapshot['rerank'] = task
+            db.execute('INSERT OR REPLACE INTO rerank_tasks VALUES(?,?,?)',
+                       (task_id, json.dumps(task, ensure_ascii=False), json.dumps(config, ensure_ascii=False)))
+            db.execute('UPDATE state SET data=? WHERE id=1', (json.dumps(state, ensure_ascii=False),))
+            return task
+    def recover_reranks(self):
+        """A restarted API never invents progress or automatically repeats interrupted images."""
+        with self.lock:
+            with self.connect() as db:
+                ids = [row[0] for row in db.execute('SELECT id FROM rerank_tasks')]
+            for task_id in ids:
+                def recover(state, task, config):
+                    """Clear only in-flight state; scores, failures and pinned settings remain durable."""
+                    if task['status'] in ('queued', 'running', 'pausing'):
+                        task.update(status='paused', activeSampleId=None, error='服务重启，任务已暂停，可继续')
+                    return task, config
+                self.change_rerank(task_id, recover)
     def vector(self, sample, model):
         with self.connect() as db:
             row=db.execute('SELECT data FROM vectors WHERE sample_id=? AND model=?',(sample,model)).fetchone()

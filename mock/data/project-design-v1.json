@@ -14,13 +14,9 @@
       "dataType": "nuScenes",
       "batchSize": 100,
       "dataCount": 2,
-      "annotatorUserIds": [
-        205
-      ],
+      "annotatorUserIds": [205],
       "qualityUserIds": {
-        "first": [
-          205
-        ]
+        "first": [205]
       },
       "memberNames": {
         "205": "zhl",
@@ -36,7 +32,7 @@
       "iterationConfig": null,
       "datasetName": "自动驾驶测试",
       "labelTemplate": {
-        "name": "机动车标签模版",
+        "name": "机动车标签模板",
         "modelMatch": "yes",
         "id": "0001"
       },
@@ -62,13 +58,9 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 1200,
-      "annotatorUserIds": [
-        1001
-      ],
+      "annotatorUserIds": [1001],
       "qualityUserIds": {
-        "first": [
-          1001
-        ]
+        "first": [1001]
       },
       "memberNames": {
         "1001": "林玥"
@@ -79,7 +71,7 @@
       "datasetName": "本地设计样本集",
       "labelTemplate": {
         "id": "0008",
-        "name": "具身智能标签模版（测试）",
+        "name": "具身智能标签模板（测试）",
         "modelMatch": "no"
       },
       "qualityPlan": {
@@ -202,13 +194,9 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 1200,
-      "annotatorUserIds": [
-        1001
-      ],
+      "annotatorUserIds": [1001],
       "qualityUserIds": {
-        "first": [
-          1001
-        ]
+        "first": [1001]
       },
       "memberNames": {
         "1001": "林玥"
@@ -219,7 +207,7 @@
       "datasetName": "本地设计样本集",
       "labelTemplate": {
         "id": "0008",
-        "name": "具身智能标签模版（测试）",
+        "name": "具身智能标签模板（测试）",
         "modelMatch": "no"
       },
       "qualityPlan": {
@@ -244,13 +232,9 @@
       "dataType": "nuScenes",
       "batchSize": 100,
       "dataCount": 2,
-      "annotatorUserIds": [
-        205
-      ],
+      "annotatorUserIds": [205],
       "qualityUserIds": {
-        "first": [
-          205
-        ]
+        "first": [205]
       },
       "memberNames": {
         "205": "zhl",
@@ -266,7 +250,7 @@
       "iterationConfig": null,
       "datasetName": "自动驾驶测试",
       "labelTemplate": {
-        "name": "机动车标签模版",
+        "name": "机动车标签模板",
         "modelMatch": "yes",
         "id": "0001"
       },
