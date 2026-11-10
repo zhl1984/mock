@@ -179,7 +179,8 @@
           ><button data-format="table">表格</button
           ><button id="insert-flow">流程图</button
           ><button id="insert-architecture">架构图</button
-          ><button id="insert-image">上传图片</button>
+          ><button id="insert-image">上传图片</button
+          ><button id="insert-html">上传 HTML</button>
         </div>
       </section>
     </main>
@@ -208,6 +209,33 @@
       hidden
     />
     <div id="toast" class="pr-toast" role="status" hidden></div>
+    <input id="html-file" type="file" accept=".html,.htm,text/html" hidden />
+    <dialog id="html-link-dialog" class="pr-dialog">
+      <header>
+        <h2>HTML访问链接</h2>
+        <button
+          data-close="html-link-dialog"
+          class="pr-icon"
+          aria-label="关闭HTML访问链接"
+        >
+          ×
+        </button>
+      </header>
+      <p>链接已插入正文；随项目部署后可供团队访问。</p>
+      <label
+        >访问链接
+        <textarea
+          id="html-link"
+          class="pr-html-link"
+          rows="3"
+          readonly
+        ></textarea>
+      </label>
+      <footer>
+        <button data-close="html-link-dialog">关闭</button>
+        <button id="copy-html-link" class="pr-primary">复制链接</button>
+      </footer>
+    </dialog>
     <dialog id="diagram-dialog" class="pr-dialog">
       <header>
         <h2 id="diagram-title">编辑图表</h2>

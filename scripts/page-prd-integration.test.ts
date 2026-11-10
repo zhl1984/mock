@@ -19,6 +19,7 @@ import {
   requirementUnits,
 } from "../designs/prd-review-v1/iterations.mjs";
 import { pagePrdIntegrationPlugin } from "./page-prd-integration";
+import { staticHtml } from "../designs/prd-review-v1/static-html.mjs";
 
 describe("PRD附加资源不替换业务入口", () => {
   it("原index保持且子路径构建含只读文档、图片和按需引擎，不发布保存服务", async () => {
@@ -198,6 +199,54 @@ describe("PRD附加资源不替换业务入口", () => {
       await expect(
         readFile(join(root, "dist/__page-prd/requirements.md")),
       ).rejects.toThrow();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it("HTML附件原样发布且在部署子路径下可引用", async () => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), "prd-html-build-")),
+    );
+    try {
+      const directory = join(root, "designs/prd-review-v1");
+      await cp("designs/prd-review-v1", directory, { recursive: true });
+      await symlink(
+        join(process.cwd(), "node_modules"),
+        join(root, "node_modules"),
+        process.platform === "win32" ? "junction" : "dir",
+      );
+      await writeFile(join(root, "index.html"), "<h1>原业务入口</h1>");
+      const name = "a".repeat(64) + ".html";
+      const attachment = staticHtml(
+        '<!doctype html><h1>附件</h1><script src="./keep.mjs"></script>',
+      );
+      await mkdir(join(directory, "documents/assets/html"), {
+        recursive: true,
+      });
+      await writeFile(
+        join(directory, "documents/assets/html", name),
+        attachment,
+      );
+      await build({
+        root,
+        base: "/review/",
+        configFile: false,
+        logLevel: "silent",
+        plugins: [pagePrdIntegrationPlugin()],
+        build: { outDir: "dist" },
+      });
+      const output = join(root, "dist/__page-prd");
+      expect(await readFile(join(output, "assets/html", name), "utf8")).toBe(
+        attachment,
+      );
+      expect(await readFile(join(output, "attachments.js"), "utf8")).toContain(
+        "mountHtmlFiles",
+      );
+      expect(
+        JSON.parse(await readFile(join(output, "manifest.json"), "utf8"))
+          .runtime.editable,
+      ).toBe(false);
+      await expect(readFile(join(output, "html-files"))).rejects.toThrow();
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -2,7 +2,7 @@
 name: page-prd
 description: Use when a team needs to add or maintain a functional PRD beside a real business page, bind independent Markdown pages into a hierarchy, or review publishing and collaboration boundaries for page documentation.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   short-description: "原业务页面旁的 Markdown 功能 PRD"
 ---
 
@@ -54,6 +54,14 @@ node scripts/update-iteration.mjs /项目/页面.md --version v0.9 /临时/新�
 本地自动保存到绑定 `.md`，显示保存中/已保存/失败/冲突；保存正文、图片或修订不得触发宿主业务页整页刷新、退出编辑或重置输入光标。请求中继续输入不得误标已全部保存。切页或完成编辑等待保存；失败保留输入，版本冲突停止覆盖并可备份。收起不销毁待保存内容；离开有未保存修改须保护。不得把 localStorage 草稿或导出下载冒充落盘成功。
 
 图片保存为项目相对资源，与正文提交。Mermaid 源码保留在代码块中，按需加载引擎；图表弹窗源码与实时预览并排，错误提示且禁止应用，可插入、编辑、放大、删除，阅读仅放大。若沿用轻量转换器，明确其 Markdown 支持范围，复杂嵌套格式验证往返后再编辑，不能承诺任意 Markdown 无损。
+
+## HTML附件与访问链接
+
+当需要在PRD中附上独立HTML时，沿用插入菜单的“上传 HTML”：单个UTF-8`.html`/`.htm`，最大20MiB。上传成功即在原光标插入相对Markdown链接，并显示可复制的访问地址；新标签打开。本轮是静态HTML，脚本、事件处理器及HTML内的交互代码均不执行，不支持ZIP或关联本地资源目录。
+
+本地接口`POST /html-files`沿用明确的来源白名单，校验文件名、字节大小和编码；内容以SHA-256命名保存到`documents/assets/html/`，生成内置CSP和空权限sandbox的独立查看页，不能将原HTML直接注入宿主正文或原样作为可执行页面发布。上传失败保留正文；切页、切换编辑会话或结束编辑后不插入迟到结果。
+
+HTML与Markdown一起走Git，静态构建原样复制隔离后的附件文件，不改写其中的`.mjs`等文字；正文链接相对资源目录并适配部署base。复制的本地地址只供本机访问，团队需项目部署后的地址；没有远端上传服务不得声称即时生成公网分享链接。生产只读不开放上传。参考实现、脚本禁用边界及验收见[集成指南](references/integration.md#html附件)。
 
 ## 修订与团队协作
 
