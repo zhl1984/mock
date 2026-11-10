@@ -82,6 +82,11 @@ describe("2D 旧公共入口兼容性", () => {
       expect(emit).toHaveBeenCalledWith("annotation-activate", {
         annotationId: "a",
       });
+      expect(emit).not.toHaveBeenCalledWith("property-open");
+      expect(emit).toHaveBeenCalledWith(
+        "property-sync",
+        expect.objectContaining({ objectId: "a" }),
+      );
       send("property", "PROPERTY_VALUES_CHANGE", {
         objectId: "a",
         values: { enabled: false },
@@ -102,8 +107,21 @@ describe("2D 旧公共入口兼容性", () => {
         annotationIds: ["a"],
         visible: false,
       });
+      emit.mockClear();
       panel.handleObjectActiveChange("global");
+      expect(panel.objectId.value).toBe("global");
+      expect(emit).not.toHaveBeenCalledWith("property-open");
+      expect(emit).toHaveBeenCalledWith(
+        "property-sync",
+        expect.objectContaining({ objectId: "global" }),
+      );
+      emit.mockClear();
+      panel.handlePropertyEdit("global");
       expect(emit).toHaveBeenCalledWith("property-open");
+      expect(emit).toHaveBeenCalledWith(
+        "property-sync",
+        expect.objectContaining({ objectId: "global" }),
+      );
       emit.mockClear();
       panel.handleObjectDelete({ id: "a" });
       expect(emit.mock.calls.map(([event]) => event)).toEqual([
@@ -243,6 +261,18 @@ describe("2D 旧公共入口兼容性", () => {
       "property-sync",
       expect.objectContaining({ objectId: "object-1" }),
     );
+    expect(emit).not.toHaveBeenCalledWith("property-open");
+    emit.mockClear();
+    panel.handlePropertyEdit("object-1");
+    expect(panel.annotationId.value).toBe("box-2");
+    expect(emit).not.toHaveBeenCalledWith(
+      "annotation-activate",
+      expect.anything(),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      "property-sync",
+      expect.objectContaining({ objectId: "object-1" }),
+    );
     expect(emit).toHaveBeenCalledWith("property-open");
     send({
       action: "active",
@@ -255,5 +285,133 @@ describe("2D 旧公共入口兼容性", () => {
     expect(panel.annotationId.value).toBe("box-1");
     expect(panel.labelExpandToken.value).toBe(2);
     app.unmount();
+  });
+
+  it("按当前帧过滤普通对象，未收到帧号时仍展示全部", () => {
+    let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
+    let panel!: ReturnType<typeof useLabelPanelState>;
+    const emit = vi.fn();
+    const app = createApp({
+      setup() {
+        panel = useLabelPanelState(
+          {
+            labels: [
+              { id: 1, label: "病灶" },
+              { id: 2, label: "全局", pinned: true },
+            ],
+            objects: [
+              {
+                id: "global",
+                label: "全局属性",
+                labelKey: 2,
+                annotations: [],
+                form: { note: "keep" },
+              },
+            ],
+            allowMultipleAnnotationsPerObject: true,
+            registerMessageHandler(handler) {
+              receive = handler;
+              return () => undefined;
+            },
+          },
+          emit,
+        );
+        return () => h("div");
+      },
+    });
+    app.mount(document.createElement("div"));
+    const annotations = [
+      {
+        annotationId: "a-1",
+        annotationName: "矩形",
+        annotation: {
+          labelId: 1,
+          frameId: 301,
+          trackId: "object-a",
+          name: "结节 1",
+        },
+      },
+      {
+        annotationId: "b-1",
+        annotationName: "圆",
+        annotation: {
+          labelId: 1,
+          frameId: "302",
+          trackId: "object-b",
+          name: "结节 2",
+        },
+      },
+      {
+        annotationId: "orphan",
+        annotationName: "无帧",
+        annotation: { labelId: 1, trackId: "object-c", name: "结节 3" },
+      },
+    ];
+    function send(type: string, payload: unknown) {
+      receive?.({
+        channel: SCENARIO_MESSAGE_CHANNEL,
+        protocolVersion: SCENARIO_PROTOCOL_VERSION,
+        source: "scenario",
+        target: "label",
+        type,
+        payload,
+      });
+    }
+    send("ACTIVE_FRAMEID_SYNC", { frameId: 301 });
+    send("ANNOTATIONS_SYNC", { action: "sync", annotations });
+    expect(panel.objectsByLabelId(1).map((item) => item.id)).toEqual([
+      "object-a",
+    ]);
+    expect(panel.objectsByLabelId(2)[0]?.form).toEqual({ note: "keep" });
+    send("ANNOTATIONS_SYNC", {
+      action: "active",
+      annotation: annotations[0],
+    });
+    expect(panel.objectId.value).toBe("object-a");
+    emit.mockClear();
+    send("ACTIVE_FRAMEID_SYNC", { frameId: "302" });
+    expect(panel.objectsByLabelId(1).map((item) => item.id)).toEqual([
+      "object-b",
+    ]);
+    expect(panel.objectId.value).toBeNull();
+    expect(emit).not.toHaveBeenCalledWith("annotation-activate", {
+      annotationId: null,
+    });
+    send("ACTIVE_FRAMEID_SYNC", { frameId: null });
+    expect(panel.objectsByLabelId(1).map((item) => item.id)).toEqual([
+      "object-b",
+    ]);
+    send("ANNOTATIONS_SYNC", {
+      action: "active",
+      annotation: annotations[0],
+    });
+    expect(panel.objectId.value).toBeNull();
+    app.unmount();
+
+    let unfiltered!: ReturnType<typeof useLabelPanelState>;
+    const plain = createApp({
+      setup() {
+        unfiltered = useLabelPanelState(
+          {
+            labels: [{ id: 1, label: "病灶" }],
+            allowMultipleAnnotationsPerObject: true,
+            registerMessageHandler(handler) {
+              receive = handler;
+              return () => undefined;
+            },
+          },
+          () => undefined,
+        );
+        return () => h("div");
+      },
+    });
+    plain.mount(document.createElement("div"));
+    send("ANNOTATIONS_SYNC", { action: "sync", annotations });
+    expect(unfiltered.objectsByLabelId(1).map((item) => item.id)).toEqual([
+      "object-a",
+      "object-b",
+      "object-c",
+    ]);
+    plain.unmount();
   });
 });
