@@ -1,10 +1,10 @@
 import { IObject, ObjectType, utils } from 'pc-editor';
 import type { IDemoManifest } from './demoTypes';
+import sequence from './trialSequence.json';
 
 const TRIAL_BASE = `${import.meta.env.BASE_URL}trial`;
-const FRAME_IDS = Array.from({ length: 16 }, (_, index) => String(index).padStart(2, '0'));
-const SAMPLE_WINDOW_SIZE = 8;
-const CAMERA_COUNT = 4;
+const FRAME_IDS = sequence.frameIds;
+const CAMERA_COUNT = sequence.cameraChannels.length;
 const TRIAL_SEED_RESULT = `${TRIAL_BASE}/result/00.json`;
 
 /** Map Xtreme1 / nuScenes-style names onto the current 26-label catalog. */
@@ -49,22 +49,11 @@ type TrialClipDef = {
 
 const TRIAL_CLIPS: TrialClipDef[] = [
     {
-        id: 'trial-clip-001',
+        // New source identity keeps old-scene local drafts separate from this sequence.
+        id: sequence.datasetId,
         name: '样本1',
-        prefix: 'trial',
+        prefix: sequence.datasetId,
         frameIds: FRAME_IDS,
-    },
-    {
-        id: 'trial-clip-002',
-        name: '样本2',
-        prefix: 'trial-c2',
-        frameIds: FRAME_IDS.slice(0, SAMPLE_WINDOW_SIZE),
-    },
-    {
-        id: 'trial-clip-003',
-        name: '样本3',
-        prefix: 'trial-c3',
-        frameIds: FRAME_IDS.slice(SAMPLE_WINDOW_SIZE),
     },
 ];
 
@@ -75,14 +64,18 @@ function buildTrialFrame(fid: string, timestamp: number, idPrefix = 'trial'): IT
         timestamp,
         pcd: `${TRIAL_BASE}/lidar_point_cloud_0/${fid}.pcd`,
         cameraConfig: `${TRIAL_BASE}/camera_config/${fid}.json`,
-        images: Array.from({ length: CAMERA_COUNT }, (_, cam) =>
-            `${TRIAL_BASE}/camera_image_${cam}/${fid}.jpg`,
+        images: Array.from(
+            { length: CAMERA_COUNT },
+            (_, cam) => `${TRIAL_BASE}/camera_image_${cam}/${fid}.jpg`,
         ),
     };
 }
 
+/** Use original timestamps instead of the previous generated frame-index timestamps. */
 function buildTrialClipFrames(clip: TrialClipDef): ITrialFrameMeta[] {
-    return clip.frameIds.map((fid) => buildTrialFrame(fid, Number(fid), clip.prefix));
+    return clip.frameIds.map((fid, index) =>
+        buildTrialFrame(fid, sequence.timestamps[index], clip.prefix),
+    );
 }
 
 export function buildTrialManifest(): IDemoManifest & { frames: ITrialFrameMeta[] } {
@@ -94,12 +87,12 @@ export function buildTrialManifest(): IDemoManifest & { frames: ITrialFrameMeta[
     const primaryClip = clips[0];
 
     return {
-        taskId: 'trial-task-001',
-        taskName: 'Xtreme1 融合试用任务',
+        taskId: `${sequence.datasetId}-task`,
+        taskName: '连续帧点云标注任务',
         sceneId: primaryClip.id,
         sceneName: primaryClip.name,
-        datasetId: 'trial-dataset',
-        datasetName: 'Xtreme1 融合试用集',
+        datasetId: sequence.datasetId,
+        datasetName: `${sequence.scene} 连续20帧`,
         isSeriesFrame: true,
         stackNeighbor: 1,
         frames: primaryClip.frames,

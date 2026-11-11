@@ -1,0 +1,63 @@
+{
+  "annotations": [
+    {
+      "id": "medical-global-imageInfo",
+      "label": "影像信息",
+      "labelName": "影像信息",
+      "order": 1,
+      "slice": 0,
+      "isGlobalTag": true,
+      "visible": true,
+      "isAiSuggestion": false,
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "customText1": ""
+    },
+    {
+      "id": "medical-global-annotationNotes",
+      "label": "标注说明",
+      "labelName": "标注说明",
+      "order": 2,
+      "slice": 0,
+      "isGlobalTag": true,
+      "visible": true,
+      "isAiSuggestion": false,
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "customText1": ""
+    },
+    {
+      "label": "肺结节",
+      "x": 32.19653179190751,
+      "y": 23.121387283236995,
+      "width": 15.953757225433527,
+      "height": 16.53179190751445,
+      "visible": true,
+      "isAiSuggestion": false,
+      "shape": "rectangle",
+      "id": "9b32833d-1311-4e14-8bb6-32b3258cc644",
+      "order": 1,
+      "slice": 8,
+      "labelName": "肺结节 1"
+    },
+    {
+      "label": "肺结节",
+      "x": 60.63583815028901,
+      "y": 46.127167630057805,
+      "width": 11.676300578034692,
+      "height": 11.329479768786122,
+      "visible": true,
+      "isAiSuggestion": false,
+      "shape": "rectangle",
+      "id": "e29e8a64-435d-4e10-8855-6c04a800f991",
+      "order": 2,
+      "slice": 8,
+      "labelName": "肺结节 2"
+    }
+  ],
+  "status": "saved"
+}

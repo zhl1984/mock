@@ -9,9 +9,14 @@ import {
   createSequence,
 } from "./sequence";
 import { useAnnotationSequence } from "./useAnnotationSequence";
+import { encodeMask } from "./mask";
 import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
 import { createInitialImageAnnotationResults } from "./mock-data";
-import type { AnnotationTrack, ImageAnnotationResult } from "./types";
+import type {
+  AnnotationSequence,
+  AnnotationTrack,
+  ImageAnnotationResult,
+} from "./types";
 
 /** 轨迹交互使用显式测试对象，新样本仍沿用工作台的空标注初始状态。 */
 function useSeededAnnotationSequence(
@@ -213,6 +218,36 @@ describe("annotation overlay motion paths", () => {
 });
 
 describe("annotation track interpolation", () => {
+  it.each(["mask", "polygon"] as const)(
+    "%s 即使有兼容关键帧也不插值或修改已有数据",
+    (shape) => {
+      const result = {
+        ...rectangle(),
+        shape,
+        points:
+          shape === "polygon"
+            ? [
+                { x: 10, y: 20 },
+                { x: 20, y: 20 },
+                { x: 15, y: 40 },
+              ]
+            : undefined,
+        mask:
+          shape === "mask"
+            ? encodeMask(new Uint8Array([1, 0, 0, 0]), 2, 2)
+            : undefined,
+      };
+      const track = {
+        id: result.id,
+        keyframes: { 1: result, 3: { ...result, x: 20 } },
+        interpolated: {},
+      };
+      expect(canInterpolateTrack(track)).toBe(false);
+      expect(interpolateTrack(track)).toBe(track);
+      expect(track.interpolated).toEqual({});
+    },
+  );
+
   it("仅填充相邻关键帧之间的几何，保留手工帧且不外推", () => {
     const track: AnnotationTrack = {
       id: "track-1",
@@ -225,7 +260,8 @@ describe("annotation track interpolation", () => {
     };
     const next = interpolateTrack(track);
     expect(next.keyframes).toBe(track.keyframes);
-    expect(Object.keys(next.interpolated)).toEqual(["4", "5", "6", "8"]);
+    expect(Object.keys(next.interpolated)).toEqual(["1", "4", "5", "6", "8"]);
+    expect(next.interpolated[1]).toBe(track.interpolated[1]);
     expect(next.interpolated[5]).toMatchObject({ x: 20, width: 20 });
     expect(next.interpolated[8].x).toBe(40);
     expect(track.interpolated[1].x).toBe(99);
@@ -233,14 +269,8 @@ describe("annotation track interpolation", () => {
     expect(projectSequence({ tracks: [next], globals: [] }, 10)).toEqual([]);
   });
 
-  it("点、线、多边形、骨骼和立体框按相同索引插值顶点和深度", () => {
-    for (const shape of [
-      "point",
-      "line",
-      "polygon",
-      "skeleton",
-      "cuboid",
-    ] as const) {
+  it("点、线、骨骼和立体框按相同索引插值顶点和深度", () => {
+    for (const shape of ["point", "line", "skeleton", "cuboid"] as const) {
       const left = {
         ...rectangle(),
         shape,
@@ -296,6 +326,248 @@ describe("annotation track interpolation", () => {
 });
 
 describe("annotation sequence session", () => {
+  it.each(["mask", "polygon"] as const)(
+    "%s 连续帧重绘保留对象身份、独立几何和属性，不插帧，支持撤回保存及单帧删除",
+    (shape) => {
+      const scope = effectScope();
+      scope.run(() => {
+        const frame = ref(1);
+        const model = useAnnotationSequence(ref("manual-frames"), frame);
+        model.restore({ globals: [], tracks: [] });
+        const input = {
+          ...rectangle(),
+          label: "小轿车",
+          labelName: "目标A",
+          occlusion: "部分遮挡" as const,
+          shape,
+          points:
+            shape === "polygon"
+              ? [
+                  { x: 10, y: 20 },
+                  { x: 20, y: 20 },
+                  { x: 15, y: 40 },
+                ]
+              : undefined,
+          mask:
+            shape === "mask"
+              ? encodeMask(new Uint8Array([1, 0, 0, 0]), 2, 2)
+              : undefined,
+        };
+        const first = model.createResult(input)!;
+        frame.value = 2;
+        expect(model.results.value).toEqual([]);
+        expect(model.selectedResultId.value).toBe(first.id);
+        const nextInput = {
+          ...input,
+          x: 30,
+          labelName: undefined,
+          occlusion: undefined,
+          // 各帧独立绘制，多边形可增加顶点，Mask 不复制上一帧像素。
+          points:
+            shape === "polygon"
+              ? [
+                  { x: 30, y: 20 },
+                  { x: 40, y: 20 },
+                  { x: 40, y: 40 },
+                  { x: 30, y: 40 },
+                ]
+              : undefined,
+          mask:
+            shape === "mask"
+              ? encodeMask(new Uint8Array([0, 0, 0, 1]), 2, 2)
+              : undefined,
+        };
+        expect(model.createResult(nextInput)).toMatchObject({
+          id: first.id,
+          order: first.order,
+          labelName: "目标A",
+          occlusion: "部分遮挡",
+          x: 30,
+          points: nextInput.points,
+          mask: nextInput.mask,
+        });
+        expect(model.sequence.value.tracks).toHaveLength(1);
+        expect(model.sequence.value.tracks[0].keyframes[1]).toEqual(first);
+        expect(model.keyframes.value).toEqual([1, 2]);
+        expect(model.canInterpolate.value).toBe(false);
+        const historyCount = model.history.value.length;
+        model.interpolate();
+        expect(model.history.value).toHaveLength(historyCount);
+        expect(model.interpolatedFrames.value).toEqual([]);
+        model.undo();
+        expect(model.results.value).toEqual([]);
+        expect(model.keyframes.value).toEqual([1]);
+        model.redo();
+        expect(model.results.value[0].id).toBe(first.id);
+        // 保存后重新装载仍保持同一条多帧轨迹，缺失帧不自动补齐。
+        model.restore(model.sequence.value);
+        model.selectedResultId.value = first.id;
+        frame.value = 3;
+        expect(model.results.value).toEqual([]);
+        frame.value = 2;
+        expect(model.deleteResult(first.id)).toBe(true);
+        expect(model.sequence.value.tracks[0].keyframes[1]).toEqual(first);
+        expect(model.results.value).toEqual([]);
+        model.undo();
+        expect(model.results.value[0].id).toBe(first.id);
+      });
+      scope.stop();
+    },
+  );
+
+  it("Mask 新帧关联时覆盖当前帧其他对象，与原轨迹作为一次操作撤回", () => {
+    const scope = effectScope();
+    scope.run(() => {
+      const frame = ref(2);
+      const model = useAnnotationSequence(ref("mask-overwrite"), frame);
+      const result = {
+        ...rectangle(),
+        label: "小轿车",
+        shape: "mask" as const,
+        mask: encodeMask(new Uint8Array([1, 0, 0, 0]), 2, 2),
+      };
+      const other = { ...result, id: "other", order: 2 };
+      const saved: AnnotationSequence = {
+        globals: [],
+        tracks: [
+          { id: result.id, keyframes: { 1: result }, interpolated: {} },
+          { id: other.id, keyframes: { 2: other, 3: other }, interpolated: {} },
+        ],
+      };
+      model.restore(saved);
+      model.selectedResultId.value = result.id;
+      expect(model.createResult(result)?.id).toBe(result.id);
+      expect(model.results.value.map((item) => item.id)).toEqual([result.id]);
+      expect(model.sequence.value.tracks[1].keyframes[3]).toEqual(other);
+      expect(model.history.value).toHaveLength(1);
+      model.undo();
+      expect(model.sequence.value).toEqual(saved);
+      model.redo();
+      expect(model.results.value.map((item) => item.id)).toEqual([result.id]);
+    });
+    scope.stop();
+  });
+
+  it.each([false, true])(
+    "中间插帧拖动后保留其他插帧，重新插帧保留关键帧与选择（预先标记：%s）",
+    (markBeforeMove) => {
+      const scope = effectScope();
+      const frame = ref(1);
+      const state = scope.run(() =>
+        useAnnotationSequence(ref("sample-1"), frame),
+      )!;
+      try {
+        const first = rectangle(10);
+        const last = { ...rectangle(70), width: 22 };
+        const other = { ...rectangle(25), id: "other" };
+        state.restore({
+          globals: [],
+          tracks: [
+            {
+              id: first.id,
+              keyframes: { 1: first, 7: last },
+              interpolated: {},
+            },
+            { id: other.id, keyframes: { 1: other }, interpolated: {} },
+          ],
+        });
+        state.selectedResultId.value = first.id;
+        state.interpolate();
+        const original = JSON.parse(JSON.stringify(state.sequence.value));
+        frame.value = 4;
+        if (markBeforeMove) state.setKeyframe(true);
+        state.updateGeometry(first.id, { x: 52, y: 32, width: 28, height: 24 });
+        const moved = JSON.parse(JSON.stringify(state.sequence.value));
+        expect(state.keyframes.value).toEqual([1, 4, 7]);
+        expect(state.interpolatedFrames.value).toEqual([2, 3, 5, 6]);
+        for (const index of [2, 3, 5, 6]) {
+          expect(state.sequence.value.tracks[0].interpolated[index]).toEqual(
+            original.tracks[0].interpolated[index],
+          );
+        }
+        expect(state.motionPaths.value[0].points).toHaveLength(7);
+        const historyLength = state.history.value.length;
+        state.interpolate();
+        expect(state.history.value).toHaveLength(historyLength + 1);
+        expect(state.sequence.value.tracks[0].keyframes).toEqual(
+          moved.tracks[0].keyframes,
+        );
+        expect(state.sequence.value.tracks[1]).toEqual(original.tracks[1]);
+        expect(state.sequence.value.tracks[0].interpolated[2].x).toBe(24);
+        expect(state.sequence.value.tracks[0].interpolated[5].x).toBe(58);
+        expect(state.sequence.value.tracks[0].interpolated[2].width).toBe(16);
+        expect(state.selectedResultId.value).toBe(first.id);
+        expect(state.selectedResult.value?.x).toBe(52);
+        expect(frame.value).toBe(4);
+        const recalculated = JSON.parse(JSON.stringify(state.sequence.value));
+        state.undo();
+        expect(state.sequence.value).toEqual(moved);
+        expect(state.selectedResultId.value).toBe(first.id);
+        state.redo();
+        expect(state.sequence.value).toEqual(recalculated);
+        // 再次插帧及切到非关键帧插帧都不改变选中轨迹或关键帧。
+        frame.value = 3;
+        state.interpolate();
+        state.interpolate();
+        expect(state.sequence.value).toEqual(recalculated);
+        expect(state.selectedResultId.value).toBe(first.id);
+        expect(state.isKeyframe.value).toBe(false);
+        state.restore(recalculated);
+        frame.value = 4;
+        expect(state.sequence.value).toEqual(recalculated);
+        expect(
+          state.results.value.find((result) => result.id === first.id)?.x,
+        ).toBe(52);
+      } finally {
+        scope.stop();
+      }
+    },
+  );
+
+  it("重绘插帧只替换当前帧，移动端点也保留原插帧直至主动重算", () => {
+    const scope = effectScope();
+    const frame = ref(1);
+    const state = scope.run(() =>
+      useAnnotationSequence(ref("sample-1"), frame),
+    )!;
+    try {
+      const first = rectangle(10);
+      state.restore({
+        globals: [],
+        tracks: [
+          {
+            id: first.id,
+            keyframes: { 1: first, 7: rectangle(70) },
+            interpolated: {},
+          },
+        ],
+      });
+      state.selectedResultId.value = first.id;
+      state.interpolate();
+      const before = JSON.parse(JSON.stringify(state.sequence.value));
+      frame.value = 4;
+      state.createResult(rectangle(52));
+      expect(state.keyframes.value).toEqual([1, 4, 7]);
+      expect(state.interpolatedFrames.value).toEqual([2, 3, 5, 6]);
+      for (const index of [2, 3, 5, 6]) {
+        expect(state.sequence.value.tracks[0].interpolated[index]).toEqual(
+          before.tracks[0].interpolated[index],
+        );
+      }
+      frame.value = 1;
+      state.updateGeometry(first.id, { x: 4, y: 20, width: 10, height: 20 });
+      expect(state.sequence.value.tracks[0].interpolated[2].x).toBe(20);
+      state.interpolate();
+      expect(state.sequence.value.tracks[0].interpolated[2].x).toBe(20);
+      expect(state.sequence.value.tracks[0].interpolated[3].x).toBe(36);
+      expect(state.selectedResultId.value).toBe(first.id);
+      state.undo();
+      expect(state.sequence.value.tracks[0].interpolated[3].x).toBe(30);
+    } finally {
+      scope.stop();
+    }
+  });
+
   it("清除全部帧并重置全局标签，撤回恢复原轨迹及属性，重复清除不增加历史", () => {
     const scope = effectScope();
     scope.run(() => {
@@ -481,7 +753,7 @@ describe("annotation sequence session", () => {
       expect(state.interpolatedFrames.value).toEqual([]);
       state.redo();
       expect(state.interpolatedFrames.value).toEqual([2]);
-      // 手工重绘插帧提升为关键帧，清除旧插值而不改动其他关键帧。
+      // 手工重绘只提升当前帧，不改动其他关键帧；此例已无剩余插帧。
       state.createResult(rectangle(50));
       expect(state.keyframes.value).toEqual([1, 2, 3]);
       expect(state.interpolatedFrames.value).toEqual([]);

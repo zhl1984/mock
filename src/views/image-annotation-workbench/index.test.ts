@@ -1,4 +1,4 @@
-﻿import { useMockFileStorage } from "@/test/mock-file-storage";
+import { useMockFileStorage } from "@/test/mock-file-storage";
 import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { createPinia } from "pinia";
@@ -23,6 +23,8 @@ const testRoute = vi.hoisted(() => ({ name: "image-annotation-workbench" }));
 const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 const toggleObjectDetail = vi.hoisted(() => vi.fn());
+const startPaste = vi.hoisted(() => vi.fn());
+const cancelPaste = vi.hoisted(() => vi.fn(() => false));
 // 用户 store 仅提供审核人；认证请求及其路由依赖不在本测试范围。
 vi.mock("@/api/auth", () => ({ getMemberInfoApi: vi.fn() }));
 // 页面测试只验证标注和配置协作，图片加载成功状态由帧 API 专项测试覆盖。
@@ -46,6 +48,7 @@ vi.mock("./components/AnnotationCanvas.vue", () => ({
   default: {
     props: ["loading", "showLabels", "showMeasurement"],
     emits: ["create", "toolDrop"],
+    setup: () => ({ startPaste, cancelPaste }),
     template: `<div :data-show-labels="showLabels" :data-show-measurement="showMeasurement"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
   },
 }));
@@ -122,6 +125,8 @@ beforeEach(async () => {
   routerPush.mockReset();
   routerReplace.mockReset();
   toggleObjectDetail.mockClear();
+  startPaste.mockClear();
+  cancelPaste.mockClear();
   vi.spyOn(message, "success");
   vi.spyOn(message, "error");
   vi.spyOn(message, "info");
@@ -817,6 +822,74 @@ describe("图像标注保存操作", () => {
       else expect(routerReplace).not.toHaveBeenCalled();
     },
   );
+  it.each(["image-annotation-workbench", "image-annotation-quality"])(
+    "%s 的对象复制粘贴快捷键与输入框、全局标签和审核模式隔离",
+    async (routeName) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults();
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      testRoute.name = routeName;
+      const page = mountPage();
+      await vi.waitFor(() =>
+        expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+      /** 使用可取消键盘事件，检查原生剪贴板是否被业务快捷键接管。 */
+      function shortcut(
+        key: string,
+        target: EventTarget = document,
+        metaKey = false,
+      ): KeyboardEvent {
+        const event = new KeyboardEvent("keydown", {
+          key,
+          ctrlKey: !metaKey,
+          metaKey,
+          bubbles: true,
+          cancelable: true,
+        });
+        target.dispatchEvent(event);
+        return event;
+      }
+      expect(shortcut("v").defaultPrevented).toBe(false);
+      click(page, "选中车辆对象");
+      await nextTick();
+      shortcut("c");
+      shortcut("v");
+      if (routeName === "image-annotation-quality") {
+        expect(startPaste).not.toHaveBeenCalled();
+        return;
+      }
+      expect(startPaste).toHaveBeenCalledTimes(1);
+      expect(startPaste.mock.calls[0]![0]).toMatchObject({
+        id: "result-1",
+        label: "车辆",
+        visible: true,
+      });
+      startPaste.mockClear();
+      const input = document.createElement("input");
+      page.append(input);
+      expect(shortcut("c", input).defaultPrevented).toBe(false);
+      expect(shortcut("v", input).defaultPrevented).toBe(false);
+      expect(startPaste).not.toHaveBeenCalled();
+      click(page, "切换车辆对象可见性");
+      await nextTick();
+      shortcut("v", document, true);
+      expect(startPaste).toHaveBeenCalledTimes(1);
+      // 复制的是此前快照，不受源对象显隐变化影响。
+      expect(startPaste.mock.calls[0]![0].visible).toBe(true);
+      click(page, "选中环境标签");
+      await nextTick();
+      expect(shortcut("c").defaultPrevented).toBe(false);
+      click(page, "快捷键");
+      await nextTick();
+      startPaste.mockClear();
+      expect(shortcut("v").defaultPrevented).toBe(false);
+      expect(startPaste).not.toHaveBeenCalled();
+    },
+  );
+
   it("HTTP 无原生 UUID 绘制后自动暂存，切换样本及重新挂载恢复完整标注", async () => {
     vi.stubGlobal("crypto", {
       getRandomValues: crypto.getRandomValues.bind(crypto),
@@ -1189,6 +1262,113 @@ describe("图像标注保存操作", () => {
     expect(message.error).not.toHaveBeenCalled();
     expect((await readImageAnnotationMock("sample-1")).comments).toEqual(
       after.comments,
+    );
+  });
+
+  it("驳回仅二次确认，取消不保存，确认保留批注且保存期间禁止重复操作", async () => {
+    const snapshot = await readImageAnnotationMock("sample-1");
+    snapshot.results = createImageAnnotationTestResults();
+    snapshot.sequence = createSequence(snapshot.results);
+    snapshot.activeReview = {
+      id: "reject-review",
+      createdAt: "2026-11-03 10:00:00",
+      reviewer: "测试审核人",
+    };
+    await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const before = await readImageAnnotationMock("sample-1");
+    const originalSave = annotationMock.saveImageAnnotationMock;
+    const save = vi.spyOn(annotationMock, "saveImageAnnotationMock");
+    click(page, "驳回");
+    const dialog = await vi.waitFor(() => {
+      const element = [
+        ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+      ].find((item) => item.textContent?.includes("确定驳回当前样本吗？"));
+      expect(element?.textContent).toContain("确定驳回当前样本吗？");
+      return element!;
+    });
+    expect(dialog.querySelector("input, textarea, [role='radio']")).toBeNull();
+    click(dialog, "取消");
+    await nextTick();
+    expect(save).not.toHaveBeenCalled();
+    expect(await readImageAnnotationMock("sample-1")).toEqual(before);
+    click(page, "驳回");
+    await nextTick();
+    // 暂缓写入以验证确认按钮、取消和关闭在整个保存期间受保护。
+    let releaseSave = () => {};
+    const pending = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    save.mockImplementation(async (id, value) => {
+      await pending;
+      await originalSave(id, value);
+    });
+    click(dialog, "确认");
+    await nextTick();
+    click(dialog, "确认");
+    click(dialog, "取消");
+    await nextTick();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(dialog.querySelector(".ant-modal-close")).toBeNull();
+    expect(
+      [...dialog.querySelectorAll("button")].find((button) =>
+        button.textContent?.replace(/\s/g, "").includes("取消"),
+      )?.disabled,
+    ).toBe(true);
+    releaseSave();
+    await vi.waitFor(() =>
+      expect(message.warning).toHaveBeenCalledWith("样本已驳回"),
+    );
+    const after = await readImageAnnotationMock("sample-1");
+    expect(after.review).toEqual({
+      decision: "reject",
+      reason: "",
+      type: "must-fix",
+    });
+    expect(after.activeReview).toBeUndefined();
+    expect(after.comments).toEqual(before.comments);
+    expect(after.sequence).toEqual(before.sequence);
+  });
+
+  it("驳回保存失败保留确认框和审核状态，重试成功后才结束审核", async () => {
+    testRoute.name = "image-annotation-quality";
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    const before = await readImageAnnotationMock("sample-1");
+    const save = vi
+      .spyOn(annotationMock, "saveImageAnnotationMock")
+      .mockRejectedValueOnce(new Error("write failed"));
+    click(page, "驳回");
+    await nextTick();
+    const dialog = await vi.waitFor(() => {
+      const element = [
+        ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+      ].find((item) => item.textContent?.includes("确定驳回当前样本吗？"));
+      expect(element?.textContent).toContain("确定驳回当前样本吗？");
+      return element!;
+    });
+    click(dialog, "确认");
+    await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
+    expect(dialog.style.display).not.toBe("none");
+    expect(await readImageAnnotationMock("sample-1")).toEqual(before);
+    expect(message.warning).not.toHaveBeenCalled();
+    click(dialog, "确认");
+    await vi.waitFor(() =>
+      expect(message.warning).toHaveBeenCalledWith("样本已驳回"),
+    );
+    expect(save).toHaveBeenCalledTimes(2);
+    expect((await readImageAnnotationMock("sample-1")).review?.decision).toBe(
+      "reject",
     );
   });
 

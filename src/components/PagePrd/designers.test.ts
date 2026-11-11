@@ -1,33 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { findPage } from "../../../designs/prd-review-v1/state.mjs";
+import {
+  findPage,
+  directoryFor,
+} from "../../../designs/prd-review-v1/state.mjs";
 import manifest from "../../../designs/prd-review-v1/manifest.json";
 import { hasPagePrd } from "./routes";
 
-describe("设计器页面 PRD 绑定", () => {
-  it("2D 标注和审核共用正文，3D 独立绑定并保留任务参数", () => {
+describe("设计器页面恢复独立 PRD", () => {
+  it("2D、审核及3D带参数地址恢复入口与独立目录，未知子路径不匹配", () => {
     for (const path of [
       "/uitool/image-annotation?taskId=T1&itemId=S1",
       "/uitool/image-annotation-quality?taskId=T1#review",
+      "/uitool/point-cloud-designer?projectId=P1&taskId=T1&itemId=S1",
     ]) {
       expect(hasPagePrd(path)).toBe(true);
-      expect(findPage(manifest.pages, path)?.id).toBe(
-        "project-image-workbench",
-      );
+      expect(findPage(manifest.pages, path)?.parent).toBeNull();
     }
-    const path =
-      "/uitool/point-cloud-designer?projectId=P1&taskId=T1&itemId=S1";
-    expect(hasPagePrd(path)).toBe(true);
-    expect(findPage(manifest.pages, path)?.id).toBe(
+    for (const id of [
+      "project-image-workbench",
       "project-point-cloud-workbench",
-    );
-    expect(findPage(manifest.pages, path)?.module).toBe("点云设计器");
-  });
-
-  it("未登记的设计器路径不借用其他文档", () => {
-    for (const path of [
-      "/uitool/point-cloud-designer/unknown",
-      "/uitool/image-annotation/unknown",
-    ])
-      expect(hasPagePrd(path)).toBe(false);
+    ]) {
+      const directory = directoryFor(manifest.pages, id);
+      expect(directory).toHaveLength(1);
+      expect(directory[0]).toMatchObject({
+        page: { id },
+        number: "1",
+        depth: 0,
+      });
+      expect(
+        directoryFor(manifest.pages, "project-list").some(
+          (row) => row.page.id === id,
+        ),
+      ).toBe(false);
+    }
+    expect(hasPagePrd("/uitool/image-annotation/unknown")).toBe(false);
+    expect(hasPagePrd("/uitool/point-cloud-designer/unknown")).toBe(false);
+    expect(
+      findPage(manifest.pages, "/uitool/image-annotation-quality")?.id,
+    ).toBe("project-image-workbench");
+    expect(hasPagePrd("/login")).toBe(true);
+    expect(hasPagePrd("/uitool/embodied-annotation")).toBe(true);
   });
 });

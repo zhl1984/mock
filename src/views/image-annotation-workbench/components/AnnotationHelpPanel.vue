@@ -2,9 +2,14 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Modal, Input, Empty } from "ant-design-vue";
-import { CloseOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { CloseCircleOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import "@/styles/components/designer-modal.less";
 
-const props = defineProps<{ open: boolean; light: boolean }>();
+const props = defineProps<{
+  open: boolean;
+  light: boolean;
+  medical?: boolean;
+}>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const keyword = ref("");
@@ -23,6 +28,8 @@ const groups: Group[] = [
     id: "actions",
     shortcuts: [
       { id: "save", keys: [["Ctrl/⌘", "S"]] },
+      { id: "copy", keys: [["Ctrl/⌘", "C"]] },
+      { id: "paste", keys: [["Ctrl/⌘", "V"]] },
       { id: "delete", keys: [["Backspace"], ["Delete"]] },
       { id: "finish", keys: [["Space"], ["Enter"]] },
       { id: "move", keys: [["Ctrl/⌘", "Shift", "↑↓←→"]] },
@@ -70,14 +77,69 @@ function keyLabel(key: string): string {
 // 搜索只派生展示数据，不修改完整的快捷键列表。
 const visibleGroups = computed(() => {
   const query = keyword.value.trim().toLocaleLowerCase();
-  return groups
+  // 医疗只展示已实现的三种入口与编辑动作，测量不借用2D的多边形键位说明。
+  const supported = new Set([
+    "previous",
+    "next",
+    "save",
+    "delete",
+    "undo",
+    "redo",
+    "selection",
+    "rectangle",
+    "drag",
+    "cancel",
+    "toggleLabels",
+    "medicalMeasurement",
+    "medicalFinish",
+  ]);
+  // 医疗图像导航使用独立提示，避免仍显示2D的右键平移和滚轮缩放。
+  const medicalGroups: Group[] = groups.map((group) =>
+    group.id === "image"
+      ? {
+          ...group,
+          shortcuts: [
+            { id: "drag", keys: [[t("medicalWorkbench.panGesture")]] },
+            { id: "zoom", keys: [[t("medicalWorkbench.zoomGesture")]] },
+            { id: "slice", keys: [[t("medicalWorkbench.sliceGesture")]] },
+          ],
+        }
+      : group.id === "tools"
+        ? {
+            ...group,
+            shortcuts: [
+              ...group.shortcuts,
+              { id: "medicalMeasurement", keys: [["3"]] },
+            ],
+          }
+        : group.id === "actions"
+          ? {
+              ...group,
+              shortcuts: [
+                ...group.shortcuts,
+                { id: "medicalFinish", keys: [["Enter"]] },
+              ],
+            }
+          : group,
+  );
+  supported.add("zoom");
+  supported.add("slice");
+  return (props.medical ? medicalGroups : groups)
     .map((group) => ({
       id: group.id,
       title: t(`imageAnnotationHelp.groups.${group.id}`),
       shortcuts: group.shortcuts
+        .filter((shortcut) => !props.medical || supported.has(shortcut.id))
         .map((shortcut) => ({
           ...shortcut,
-          label: t(`imageAnnotationHelp.actions.${shortcut.id}`),
+          label:
+            (
+              {
+                slice: t("medicalWorkbench.slice"),
+                medicalMeasurement: t("medicalWorkbench.measurement.title"),
+                medicalFinish: t("medicalWorkbench.measurement.finish"),
+              } as Record<string, string>
+            )[shortcut.id] ?? t(`imageAnnotationHelp.actions.${shortcut.id}`),
           keys: shortcut.keys.map((keys) => keys.map(keyLabel)),
         }))
         .filter((shortcut) =>
@@ -110,12 +172,15 @@ function handleClose(): void {
       :width="1000"
       :footer="null"
       :get-container="false"
+      :wrap-class-name="
+        light ? 'designer-modal designer-modal--light' : 'designer-modal'
+      "
       centered
       destroy-on-close
       @cancel="handleClose"
     >
       <template #closeIcon
-        ><CloseOutlined :aria-label="t('imageAnnotationHelp.close')"
+        ><CloseCircleOutlined :aria-label="t('imageAnnotationHelp.close')"
       /></template>
       <div class="ahp-search-row">
         <Input

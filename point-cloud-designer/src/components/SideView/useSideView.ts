@@ -4,6 +4,7 @@ import { SideRenderView, PointCloud, axisType, Event, ResizeTransAction } from '
 import { IActionName } from 'pc-editor';
 import { useInjectEditor } from '../../state';
 import * as locale from './lang';
+import { bindSideViewRotation } from '../../common/sideViewRotation';
 
 interface SideViewProps {
     axis: axisType;
@@ -17,6 +18,7 @@ export default function useSideView(dom: Ref<HTMLDivElement | null>, props: Side
     let actionName = '' as IActionName;
     let actionTimer = -1 as any;
     let resizeObserver: ResizeObserver | undefined;
+    let clearRotation: (() => void) | undefined;
 
     let state = reactive({
         axis: props.axis,
@@ -51,6 +53,7 @@ export default function useSideView(dom: Ref<HTMLDivElement | null>, props: Side
             // if (action && (state.axis === '-y' || state.axis === '-x')) action.rotatable = false;
 
             pc.addRenderView(view);
+            clearRotation = bindSideViewRotation(editor, view);
 
             // 复用画布时仅改变容器尺寸；放大、还原及工作区变化后重新适配相机。
             resizeObserver = new ResizeObserver(handleViewResize);
@@ -61,6 +64,7 @@ export default function useSideView(dom: Ref<HTMLDivElement | null>, props: Side
     });
 
     onBeforeUnmount(() => {
+        clearRotation?.();
         resizeObserver?.disconnect();
         view.removeEventListener(Event.RENDER_AFTER, onRender);
     });

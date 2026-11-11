@@ -11,6 +11,8 @@ const zh: ILocale = {
     'info-position': '位置',
     'info-model': '模型',
     reset: '重置',
+    'height-lower': '下',
+    'height-upper': '上',
     'height-range': '标注高度',
     'roi-title': '标注区域',
     'range-section': '标注范围',

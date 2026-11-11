@@ -34,6 +34,7 @@ const props = defineProps<{
   canvasElement?: HTMLElement;
   light?: boolean;
   results: ImageAnnotationResult[];
+  labelOptions?: string[];
   existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
@@ -130,7 +131,10 @@ const groupedResults = computed(() =>
 const selectedResult = computed(() =>
   props.results.find((result) => result.id === props.selectedResultId),
 );
-const labelOptions = IMAGE_ANNOTATION_LABELS;
+// 医疗传入自身标签；2D默认选项保持原样。
+const labelOptions = computed(
+  () => props.labelOptions ?? IMAGE_ANNOTATION_LABELS,
+);
 // 先按审核归组再搜索，避免同次审核的多个对象生成重复卡片头部。
 const reviewCards = computed(() => groupReviewComments(commentItems.value));
 // 当前批次由样本快照明确指定，历史首卡不能因模式或排序变化进入审核中。
@@ -335,7 +339,11 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         @quality-comment-update="handleQualityCommentUpdate"
         @quality-comment-save="handleQualityCommentSave"
         @update="handleResultUpdate"
-      />
+      >
+        <template v-if="$slots.attributes" #attributes="slotProps">
+          <slot name="attributes" v-bind="slotProps" />
+        </template>
+      </AnnotationDetailPanel>
     </div>
     <div v-if="panelOpen" class="arp-content">
       <header class="arp-header">
@@ -443,7 +451,11 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
                         'arp-result-source--ai': result.isAiSuggestion,
                         'arp-result-source--manual': !result.isAiSuggestion,
                       }"
-                      >{{ result.isAiSuggestion ? "AI" : "人工" }}</span
+                      ><template v-if="result.isAiSuggestion"
+                        ><span>A</span><span>I</span></template
+                      ><template v-else
+                        ><span>人</span><span>工</span></template
+                      ></span
                     >
                     <EyeOutlined
                       v-if="result.visible"
@@ -918,15 +930,19 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   white-space: nowrap;
 }
 .arp-result-source {
-  flex: 0 0 auto;
+  display: inline-grid;
+  flex: 0 0 2em;
+  grid-template-columns: repeat(2, 1fr);
+  place-items: center;
+  width: 2em;
   font-size: 11px;
   font-weight: 600;
 }
 .arp-result-source--ai {
-  color: #64a8ff;
+  color: var(--dm-primary-hover, #4096ff);
 }
 .arp-result-source--manual {
-  color: var(--dm-primary-hover);
+  color: var(--dm-success, #52c41a);
 }
 .arp-visible {
   position: absolute;

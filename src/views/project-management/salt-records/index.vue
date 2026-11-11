@@ -21,6 +21,14 @@ const accuracyByRound = [63, 66, 78, 82, 88, 93, 95, 95, 95, 95];
 const deltaByRound: Array<number | null> = [null, 3, 12, 4, 6, 5, 2, 0, 0, 0];
 const manualCounts = [5, 4, 3, 4, 4, 5, 4, 2, 2, 1];
 const modelCounts = [100, 100, 100, 100, 100, 100, 101, 50, 25, 25];
+// 前五轮覆盖设计所需的完整状态，其余轮次保留已完成样例。
+const statusByRound: ProjectIteration["status"][] = [
+  "SELECTING",
+  "PRE_LABELING",
+  "MANUAL_REVIEWING",
+  "TRAINING",
+  "COMPLETED",
+];
 
 const iterations: ProjectIteration[] = accuracyByRound.map(
   (accuracy, index) => {
@@ -33,7 +41,7 @@ const iterations: ProjectIteration[] = accuracyByRound.map(
       modelId: 2000 + roundNo,
       modelVersionNo: `v${roundNo}.0.0`,
       nextModelVersionNo: `v${roundNo + 1}.0.0`,
-      status: "COMPLETED",
+      status: statusByRound[index] ?? "COMPLETED",
       accuracy,
       accuracyDelta: deltaByRound[index] ?? null,
       stopReason: null,

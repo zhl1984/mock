@@ -67,7 +67,7 @@ const annotationSummary = computed(() => {
 function toChartValue(value: number | null | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
-/** 准确率缺失时保留 null，配合折线 disconnect 避免把空值连成 0。 */
+/** 覆盖率缺失时保留 null，配合折线 disconnect 避免把空值连成 0。 */
 function toAccuracyPoint(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -91,13 +91,13 @@ const option = computed<EChartsOption>(() => ({
     itemHeight: 8,
   },
   tooltip: {
-    // 当前趋势图仅展示准确率，提示内容与图表中的唯一曲线保持一致。
+    // 当前趋势图仅展示覆盖率，提示内容与图表中的唯一曲线保持一致。
     formatter: (params) => {
       const items = Array.isArray(params) ? params : [params];
       return items
         .map((item) => {
           const value = Array.isArray(item.value) ? item.value[1] : item.value;
-          // 空准确率不拼接百分号，避免 tooltip 出现 null%。
+          // 空覆盖率不拼接百分号，避免 tooltip 出现 null%。
           if (value == null || value === "-") {
             return `${item.marker ?? ""}${item.seriesName}: -`;
           }
@@ -131,7 +131,7 @@ const option = computed<EChartsOption>(() => ({
       type: "line",
       name: t("projectManagement.detail.modelIteration.chart.accuracy"),
       data: rows.value.map((item) => toAccuracyPoint(item.accuracy)),
-      // 空点（含末尾 null）断开折线，避免与上一轮有效准确率相连。
+      // 空点（含末尾 null）断开折线，避免与上一轮有效覆盖率相连。
       connectNulls: false,
       areaStyle: {
         color: new graphic.LinearGradient(0, 0, 0, 1, [
@@ -202,9 +202,6 @@ const option = computed<EChartsOption>(() => ({
             t("projectManagement.detail.modelIteration.table.round")
           }}</span
           ><span>{{
-            t("projectManagement.detail.modelIteration.table.stage")
-          }}</span
-          ><span>{{
             t("projectManagement.detail.modelIteration.table.status")
           }}</span
           ><span>{{
@@ -221,9 +218,6 @@ const option = computed<EChartsOption>(() => ({
                 round: row.roundNo,
               })
             }}</strong
-            ><span>{{
-              t("projectManagement.detail.modelIteration.table.preLabelStage")
-            }}</span
             ><span>{{ statusLabels[row.status] ?? row.status }}</span
             ><span>{{ row.accuracy == null ? "-" : `${row.accuracy}%` }}</span
             ><span>{{
@@ -359,7 +353,7 @@ const option = computed<EChartsOption>(() => ({
 }
 .mip-row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1.2fr 1fr 1fr;
+  grid-template-columns: 1.2fr 1.2fr 1fr 1fr;
   min-height: 48px;
   align-items: center;
   padding: 0 16px;

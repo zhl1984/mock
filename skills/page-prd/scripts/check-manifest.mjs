@@ -47,8 +47,15 @@ export async function checkManifest(file) {
       throw new Error(page.id + ": 文档越界或重复");
     documents.add(target);
     const content = await readFile(target, "utf8");
+    // 来源要求按功能分章时，三项必备说明可位于各章三级标题，不强制压平来源层级。
     for (const heading of ["功能说明", "交互逻辑", "规则与限制"])
-      if (!content.split(/\r?\n/).includes("## " + heading))
+      if (
+        !content
+          .split(/\r?\n/)
+          .some((line) =>
+            new RegExp("^#{2,3} " + heading + "$", "u").test(line),
+          )
+      )
         throw new Error(`${page.id}: 缺少 ${heading} 章节`);
     // 相对图片必须实际存在于同一文档目录，远程图片不属于本地文件检查范围。
     for (const match of content.matchAll(

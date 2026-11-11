@@ -268,10 +268,10 @@ export default class SideRenderView extends Render {
         }
     }
 
-    // render
+    /** 三视图仅绘制选中对象的局部内容，每次先清屏，避免无选择时残留点云。 */
     renderFrame() {
         // console.log('renderFrame');
-        let { groupPoints, scene, selection } = this.pointCloud;
+        let { groupPoints, selection } = this.pointCloud;
 
         this.updateSize();
         // if(this.renderTimer) return;
@@ -279,7 +279,7 @@ export default class SideRenderView extends Render {
 
         if (groupPoints.children.length === 0) return;
 
-        let hasObject3D = selection.find((e) => e instanceof THREE.Object3D);
+        let hasObject3D = selection.find((e) => e instanceof Box && e.visible);
 
         if (selection.length > 0 && hasObject3D) {
             // render points
@@ -318,8 +318,6 @@ export default class SideRenderView extends Render {
                     this.renderer.render(object, this.camera);
                 }
             });
-        } else {
-            this.renderer.render(groupPoints, this.camera);
         }
 
         this.updateProjectRect();

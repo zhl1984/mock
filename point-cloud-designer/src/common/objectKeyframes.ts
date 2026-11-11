@@ -39,9 +39,9 @@ export function getTrackBoxOnFrame(
     frameId: string,
 ): Box | undefined {
     const objects = editor.dataManager.getFrameObject(frameId) || [];
-    return objects.find(
-        (o) => o instanceof Box && o.userData.trackId === trackId,
-    ) as Box | undefined;
+    return objects.find((o) => o instanceof Box && o.userData.trackId === trackId) as
+        | Box
+        | undefined;
 }
 
 export function isTrackKeyframeOnFrame(
@@ -66,30 +66,7 @@ export function collectTrackKeyframes(editor: Editor, trackId: string) {
     return keyframes;
 }
 
-function removeInterpolatedOnFrame(editor: Editor, trackId: string, frameId: string) {
-    const objects = editor.dataManager.getFrameObject(frameId) || [];
-    const toRemove = objects.filter(
-        (o) =>
-            o instanceof Box &&
-            o.userData.trackId === trackId &&
-            o.userData.annotateSource === 'interpolated',
-    ) as Box[];
-    if (toRemove.length === 0) return;
-    editor.cmdManager.execute('delete-object', toRemove);
-}
-
-function removeAllInterpolatedBetween(
-    editor: Editor,
-    trackId: string,
-    startIndex: number,
-    endIndex: number,
-) {
-    const { frames } = editor.state;
-    for (let i = startIndex + 1; i < endIndex; i++) {
-        removeInterpolatedOnFrame(editor, trackId, frames[i].id);
-    }
-}
-
+/** 原地更新非关键帧，缺失时才创建；保留对象引用以避免中断当前选择。 */
 function upsertInterpolatedBox(
     editor: Editor,
     trackId: string,
@@ -106,17 +83,24 @@ function upsertInterpolatedBox(
     const userData = JSON.parse(JSON.stringify(start.userData)) as IUserData & {
         annotateSource?: string;
     };
+    // 每帧对象使用独立身份，仅 trackId 跨帧共享，避免删除/选择串帧。
+    delete userData.id;
     userData.backId = '';
     userData.annotateSource = 'interpolated';
     userData.attrs = { ...(start.userData.attrs || {}) };
 
     if (existing) {
+        // 关键帧是插值边界，不允许覆盖手动几何信息和属性。
         if (isObjectKeyframe(existing)) return;
-        existing.position.copy(position);
-        existing.scale.copy(scale);
-        existing.rotation.copy(rotation);
-        existing.userData.annotateSource = 'interpolated';
-        existing.userData.attrs = userData.attrs;
+        editor.cmdManager.execute('update-transform-batch', {
+            objects: [existing],
+            transforms: [{ position, scale, rotation }],
+        });
+        // 显式来源标记避免继承属性更新被识别为手工编辑并提升为关键帧。
+        editor.cmdManager.execute('update-object-user-data', {
+            objects: [existing],
+            data: [{ annotateSource: 'interpolated', attrs: userData.attrs } as IUserData],
+        });
         editor.frameChange(frame);
         return;
     }
@@ -126,26 +110,26 @@ function upsertInterpolatedBox(
     editor.cmdManager.execute('add-object', [{ objects: [object], frame }]);
 }
 
-/** Remove old interpolated frames and rebuild segments between object keyframes. */
+/** 按相邻关键帧分段更新，保留所有关键帧与选择；整次插帧作为一步撤销。 */
 export function reinterpolateTrack(editor: Editor, trackId: string): number {
     const keyframes = collectTrackKeyframes(editor, trackId);
     if (keyframes.length < 2) return 0;
 
     let created = 0;
-    for (let k = 0; k < keyframes.length - 1; k++) {
-        const start = keyframes[k];
-        const end = keyframes[k + 1];
-        const span = end.index - start.index;
-        if (span <= 1) continue;
+    editor.cmdManager.withGroup(() => {
+        for (let k = 0; k < keyframes.length - 1; k++) {
+            const start = keyframes[k];
+            const end = keyframes[k + 1];
+            const span = end.index - start.index;
+            if (span <= 1) continue;
 
-        removeAllInterpolatedBetween(editor, trackId, start.index, end.index);
-
-        for (let i = start.index + 1; i < end.index; i++) {
-            const t = (i - start.index) / span;
-            upsertInterpolatedBox(editor, trackId, i, start.box, end.box, t);
-            created++;
+            for (let i = start.index + 1; i < end.index; i++) {
+                const t = (i - start.index) / span;
+                upsertInterpolatedBox(editor, trackId, i, start.box, end.box, t);
+                created++;
+            }
         }
-    }
+    });
     editor.dataManager.loadDataFromManager();
     editor.pc.render();
     return created;

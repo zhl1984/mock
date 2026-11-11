@@ -24,6 +24,52 @@ beforeEach(async () => {
 });
 
 describe("图像标注 mock 会话", () => {
+  it("Mask 像素及跨帧身份经现有保存恢复，损坏游程不能加载", async () => {
+    const snapshot = await readImageAnnotationMock("mask-roundtrip");
+    const mask = {
+      id: "mask-1",
+      label: "小轿车",
+      order: 1,
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 10,
+      visible: true,
+      isAiSuggestion: false,
+      shape: "mask" as const,
+      mask: { width: 10, height: 10, runs: [11, 2] },
+    };
+    snapshot.results.push(mask);
+    snapshot.sequence = {
+      globals: snapshot.results.filter((result) => result.isGlobalTag),
+      tracks: [
+        {
+          id: mask.id,
+          keyframes: {
+            1: mask,
+            3: { ...mask, mask: { ...mask.mask, runs: [22, 2] } },
+          },
+          interpolated: {},
+        },
+      ],
+    };
+    await saveImageAnnotationMock("mask-roundtrip", snapshot);
+    vi.resetModules();
+    mockApi = await import("./image-annotation-mock");
+    const restored = await readImageAnnotationMock("mask-roundtrip");
+    expect(restored.sequence?.tracks[0].keyframes).toEqual(
+      snapshot.sequence.tracks[0].keyframes,
+    );
+    expect(
+      restored.results.find((result) => result.id === mask.id)?.mask,
+    ).toEqual(mask.mask);
+    await writeTestMockRecord("image-annotation-mock:broken-mask", {
+      ...snapshot,
+      results: [{ ...mask, mask: { width: 10, height: 10, runs: [99, 5] } }],
+    });
+    await expect(readImageAnnotationMock("broken-mask")).rejects.toThrow();
+  });
+
   it("道路按样本保存，刷新后恢复所有字段且其他样本保持默认", async () => {
     const snapshot = await readImageAnnotationMock("road-sample");
     expect(snapshot.results[1]).toMatchObject({

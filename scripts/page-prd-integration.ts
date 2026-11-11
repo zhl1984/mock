@@ -14,6 +14,7 @@ const assets = [
   "comments.mjs",
   "document.mjs",
   "iterations.mjs",
+  "iterations.mjs",
   "figures.mjs",
   "attachments.mjs",
   "state.mjs",

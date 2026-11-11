@@ -1,14 +1,18 @@
 import datasetImport from "./dataset-import";
 import semanticSearch from "./semantic-search";
 import scenarioWorkbench from "./scenario-workbench";
+import medicalWorkbench from "./medical-workbench";
 import genericRules from "./generic-rules";
 import embodiedWorkbench from "./embodied-workbench";
 import {
   imageAnnotationTimeline,
   imageAnnotationHelp,
+  imageAnnotationSettings,
+  imageAnnotationAi,
 } from "./image-annotation-workbench";
 
 export default {
+  medicalWorkbench,
   datasetImport,
   semanticSearch,
   vlaWorkbench: {
@@ -22,6 +26,8 @@ export default {
   embodiedWorkbench,
   imageAnnotationTimeline,
   imageAnnotationHelp,
+  imageAnnotationSettings,
+  imageAnnotationAi,
   pointCloudDesigner: {
     tabTitle: "顺昌4D点云标注设计器",
   },
@@ -34,11 +40,22 @@ export default {
     toolPanel: {
       rectangle: "创建矩形",
       polygon: "创建多边形",
+      mask: "创建 Mask",
       label: "选择标签",
       method: "绘制方式",
       twoPoints: "两点绘制",
       fourPoints: "四点绘制",
       autoEdge: "自动贴边",
+    },
+    mask: {
+      tool: "Mask 工具",
+      brush: "画刷",
+      eraser: "橡皮擦",
+      wand: "魔棒",
+      brushSize: "画刷大小",
+      tolerance: "颜色容差",
+      imageUnavailable:
+        "无法读取图像颜色，请等待图像加载完成或检查图像访问权限",
     },
     road: {
       roadType: {
@@ -95,6 +112,10 @@ export default {
     commentType: "批注类型",
     saveComment: "保存",
     sampleCommentSaved: "保存成功",
+    rejectTitle: "确认",
+    rejectMessage: "确定驳回当前样本吗？",
+    confirmReject: "确认",
+    rejected: "样本已驳回",
   },
   operatorWorkbench: {
     title: "工作台",
@@ -1642,8 +1663,8 @@ export default {
       sceneRequired: "请先选择标注场景",
       noQuality: "当前场景未配置质检环节",
       retry: "重新加载",
-      accuracy: "达标准确度 (%)",
-      accuracyPlaceholder: "请输入达标准确度",
+      accuracy: "达标覆盖率 (%)",
+      accuracyPlaceholder: "请输入达标覆盖率",
       accuracyRequired: "请输入 1～100 的整数",
       roundsPlaceholder: "请输入轮数上限",
       datasetOption: "{name} · {count} 样本",
@@ -1753,7 +1774,7 @@ export default {
         chartTitle: "迭代趋势",
         unit: "单位 %",
         chart: {
-          accuracy: "准确率",
+          accuracy: "覆盖率",
           manual: "人工标注数量",
           preLabel: "模型标注数量",
           count: "标注数量",
@@ -1763,13 +1784,13 @@ export default {
           stage: "阶段",
           preLabelStage: "预标注",
           status: "状态",
-          accuracy: "准确率",
+          accuracy: "覆盖率",
           delta: "较上轮提升",
         },
         status: {
           notStarted: "待开始",
           selecting: "选样中",
-          preLabeling: "可迭代预标注中",
+          preLabeling: "预标注中",
           manualReviewing: "人工复核",
           training: "训练中",
           versionConfirming: "版本确认",
@@ -1956,7 +1977,7 @@ export default {
         batchDetailLabel: "批次详情",
         batchDetail: "总样本：{total}；预计批次：{batches}",
         iteration: "开启 SALT 自主学习",
-        accuracy: "达标准确度（%）",
+        accuracy: "达标覆盖率（%）",
         accuracyRequired: "请输入大于 0 且小于 100 的整数",
         rounds: "轮数上限",
         roundsRequired: "请输入大于 0 的整数",
@@ -2825,8 +2846,35 @@ export default {
     charts: {
       progress: "进度分布",
       productionAverageDuration: "生产平均时长",
+      annotationEfficiency: "标注效率",
+      annotationAverageDuration: "标注平均时长",
       repairAverageDuration: "返修平均时长",
     },
+    efficiencyMetrics: {
+      annotationEfficiency: "初标效率",
+      qualityEfficiency: "初审效率",
+      repairEfficiency: "返修效率",
+      reviewEfficiency: "复审效率",
+      annotationDuration: "初标平均时长",
+      qualityDuration: "初审平均时长",
+      repairDuration: "标注平均时长",
+      reReviewDuration: "审核平均时长",
+    },
+    efficiencyRules: {
+      annotationEfficiency: "初标样本的效率，单位为样本次/小时。",
+      qualityEfficiency: "初审样本的效率，单位为样本次/小时。",
+      repairEfficiency: "返修样本的效率，单位为样本次/小时。",
+      reviewEfficiency: "复审样本的效率，单位为样本次/小时。",
+      annotationDuration:
+        "初标样本的平均时长，计算公式 = 初标时长 / 初标样本次数，单位为分钟。",
+      qualityDuration:
+        "初审样本的平均时长，计算公式 = 初审时长 / 初审样本次数，单位为分钟。",
+      repairDuration:
+        "返修样本的平均时长，计算公式 = 返修时长 / 返修样本次数，单位为分钟。",
+      reReviewDuration:
+        "复审样本的平均时长，计算公式 = 复审时长 / 复审样本次数，单位为分钟。",
+    },
+    units: { sampleTimesPerHour: "样本次/小时" },
     metrics: {
       resultAccuracy: "结果准确率",
     },

@@ -20,6 +20,10 @@ export default class PointCloud extends THREE.EventDispatcher {
     groupTrack: THREE.Group;
     selection: AnnotateObject[];
     selectionMap: Record<string, AnnotateObject>;
+    // 仅用于悬停填充，不作为业务选择或持久化数据。
+    hoveredObject?: AnnotateObject;
+    /** 共享相机指示线开关，避免六个视角各自保留不同状态。 */
+    showImageHoverGuide = true;
     renderViews: RenderView[];
     ground: THREE.PlaneHelper;
     trimBox: THREE.Box3Helper;
@@ -138,6 +142,13 @@ export default class PointCloud extends THREE.EventDispatcher {
         this.render();
     }
 
+    /** 仅在命中对象变化时重绘，避免每次鼠标移动都刷新全部视图。 */
+    setHoveredObject(object?: AnnotateObject): void {
+        if (this.hoveredObject === object) return;
+        this.hoveredObject = object;
+        this.render();
+    }
+
     selectObject(object?: AnnotateObject | AnnotateObject[]) {
         let preSelection = this.selection;
         let selection: AnnotateObject[] = [];
@@ -186,6 +197,7 @@ export default class PointCloud extends THREE.EventDispatcher {
 
         let updateSelect = false;
         objects.forEach((object) => {
+            if (this.hoveredObject === object) this.hoveredObject = undefined;
             if (object instanceof THREE.Object3D) {
                 this.annotate3D.remove(object);
             } else {
@@ -262,6 +274,8 @@ export default class PointCloud extends THREE.EventDispatcher {
     }
 
     clearData() {
+        // 切帧/清除会替换对象集合，不保留旧对象的视觉命中。
+        this.hoveredObject = undefined;
         this.selectObject();
         this.annotate3D.children = [];
         this.annotate2D = [];

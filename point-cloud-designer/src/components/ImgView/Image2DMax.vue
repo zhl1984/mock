@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+    import { formatObjectLabel } from '../../common/labelDisplay';
     import { onMounted, onBeforeUnmount, ref, watch, reactive, computed } from 'vue';
     import { Image2DRenderView, Event, Rect, Box2D, Transform2DAction, utils } from 'pc-render';
     import { useInjectState, useInjectEditor } from '../../state';
@@ -103,7 +104,14 @@
         if (dom.value) {
             view = new Image2DRenderView(dom.value, pc, {
                 name: state.config.singleViewPrefix,
-                actions: ['select', 'render-2d-shape', 'create-obj', 'edit-2d', 'transform-2d', 'render-2d-track'],
+                actions: [
+                    'select',
+                    'render-2d-shape',
+                    'create-obj',
+                    'edit-2d',
+                    'transform-2d',
+                    'render-2d-track',
+                ],
             });
             pc.addRenderView(view);
             // view.lineWidth = 2;
@@ -122,6 +130,8 @@
     onBeforeUnmount(() => {
         clearContext();
         view.removeEventListener(Event.RENDER_AFTER, onRender);
+        pc.removeRenderView(view);
+        view.proxy.removeView(view);
         // view.removeEventListener(Event.CONTAINER_TRANSFORM, updateContainerTransform);
     });
     function onRender() {
@@ -195,12 +205,6 @@
         // let pos1 = new THREE.Vector3();
         objects.forEach((e) => {
             if (!e.visible || !view.renderBox || !utils.isBoxInImage(e, view)) return;
-            let userData = e.userData;
-            let trackName = userData.trackName || '';
-            let classType = userData.classType || '';
-            let classConfig = editor.getClassType(userData.classId || classType);
-            let className = classConfig ? classConfig.label || classConfig.name || '' : classType;
-
             pos.copy(e.position);
             view.worldToImg(pos);
             if (Math.abs(pos.z) > 1) return;
@@ -208,12 +212,12 @@
             view.imgToDom(pos);
             // let subId = (userData.id + '').slice(-4);
             let obj = {
-                name: classType ? `${className}-${trackName}` : `${trackName}`,
+                name: formatObjectLabel(editor, e),
                 x: pos.x,
                 y: pos.y,
                 scale: 1,
             };
-            list.push(obj);
+            if (obj.name) list.push(obj);
         });
 
         let object2d = view.get2DObject();
@@ -226,23 +230,14 @@
                 } else if (object instanceof Box2D) {
                     object.getCenter(tempPos);
                 }
-                let userData = object.userData;
-                let classType = userData.classType || '';
-                // let subId = (userData.id + '').slice(-4);
-                let trackName = userData.trackName || '';
-                let classConfig = editor.getClassType(userData);
-                let className = classConfig
-                    ? classConfig.label || classConfig.name || ''
-                    : classType;
-
                 view.imgToDom(tempPos);
                 let obj = {
-                    name: classType ? `${className}-${trackName}` : `${trackName}`,
+                    name: formatObjectLabel(editor, object),
                     x: tempPos.x,
                     y: tempPos.y,
                     scale: 1,
                 };
-                list.push(obj);
+                if (obj.name) list.push(obj);
             }
         });
 

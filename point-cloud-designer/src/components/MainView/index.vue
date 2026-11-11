@@ -22,6 +22,9 @@
     import Annotation from './Annotation.vue';
     import Info from './Info.vue';
     import Image2DMax from '../ImgView/Image2DMax.vue';
+    import { getObjectClipboard, disposeObjectClipboard } from '../../common/objectClipboard';
+    import { formatObjectLabel } from '../../common/labelDisplay';
+    import { bindCuboidResize } from '../../common/cuboidResize';
 
     import { IUserData, IClassType } from 'pc-editor';
 
@@ -36,6 +39,7 @@
     let editor = useInjectEditor();
     let pc = editor.pc;
     let view = {} as MainRenderView;
+    let clearCuboidResize: (() => void) | undefined;
     let state = reactive({
         labels: [] as ILabel[],
         lineLabels: [] as ILabel[],
@@ -131,13 +135,6 @@
         if (editor.state.config.showLabel) {
             objects.forEach((e) => {
                 if (!e.visible) return;
-                let userData = e.userData as IUserData;
-                let classType = userData.classType || '';
-                let classConfig = editor.getClassType(userData);
-                let className = classConfig
-                    ? classConfig.label || classConfig.name || ''
-                    : classType;
-
                 pos.set(0, 0, 0);
                 pos.applyMatrix4(e.matrixWorld);
                 pos.applyMatrix4(matrix);
@@ -148,14 +145,13 @@
                 if (Math.abs(pos.z) > 1) return;
 
                 // let subId = (userData.id + '').slice(-4);
-                let trackName = userData.trackName || '';
                 let obj = {
-                    name: classType ? `${className}-${trackName}` : `${trackName}`,
+                    name: formatObjectLabel(editor, e),
                     x: pos.x,
                     y: pos.y,
                     scale: 1,
                 };
-                list.push(obj);
+                if (obj.name) list.push(obj);
             });
         }
         state.labels = list;
@@ -171,10 +167,15 @@
         if (dom.value) {
             view = new MainRenderView(dom.value, pc, { name: 'main-view' });
             pc.addRenderView(view);
+            clearCuboidResize = bindCuboidResize(editor, view);
         }
         view.addEventListener(Event.RENDER_AFTER, update);
+        document.addEventListener('mousemove', getObjectClipboard(editor).rememberPointer);
     });
     onBeforeUnmount(() => {
+        clearCuboidResize?.();
+        document.removeEventListener('mousemove', getObjectClipboard(editor).rememberPointer);
+        disposeObjectClipboard(editor);
         view.removeEventListener(Event.RENDER_AFTER, update);
     });
 </script>

@@ -42,6 +42,19 @@ const pointCloudDesignerComponent = () =>
 
 const businessRoutes: RouteRecordRaw[] = [
   {
+    path: "/uitool/medical-annotation",
+    name: "medical-annotation-workbench",
+    component: () => import("@/views/medical-annotation-workbench/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["project-management", "task-management"],
+      requiresAuth: true,
+      titleKey: "medicalWorkbench.title",
+      openInNewTab: true,
+    },
+  },
+  {
     path: "/scene-search",
     name: "scene-search",
     component: () => import("@/views/semantic-search/index.vue"),

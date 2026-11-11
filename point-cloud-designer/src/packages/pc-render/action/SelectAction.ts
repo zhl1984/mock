@@ -24,6 +24,8 @@ export default class SelectAction extends Action {
 
         this.onMouseDown = this.onMouseDown.bind(this);
         this.onMouseUp = this.onMouseUp.bind(this);
+        this.onMouseMove = this.onMouseMove.bind(this);
+        this.onMouseLeave = this.onMouseLeave.bind(this);
         // this.onDBLClick = this.onDBLClick.bind(this);
         this.onClick = _.debounce(this.onClick.bind(this), 500, { leading: true, trailing: false });
     }
@@ -36,6 +38,30 @@ export default class SelectAction extends Action {
         dom.addEventListener('mouseup', this.onMouseUp);
         // dom.addEventListener('dblclick', this.onDBLClick);
         dom.addEventListener('click', this.onClick);
+        dom.addEventListener('mousemove', this.onMouseMove);
+        dom.addEventListener('mouseleave', this.onMouseLeave);
+    }
+
+    /** 原有拾取支持框内命中；悬停不触发选择和对象属性面板。 */
+    onMouseMove(event: MouseEvent): void {
+        const object = this.enabled && event.buttons === 0 ? this.getObject(event) : undefined;
+        this.renderView.pointCloud.setHoveredObject(object as AnnotateObject | undefined);
+    }
+
+    /** 离开视图即清除悬停，已选对象继续由选择状态提供填充。 */
+    onMouseLeave(): void {
+        this.renderView.pointCloud.setHoveredObject();
+    }
+
+    /** 视图销毁时释放拾取监听，避免旧画布保留悬停状态。 */
+    destroy(): void {
+        const dom = this.renderView.container;
+        dom.removeEventListener('mousedown', this.onMouseDown);
+        dom.removeEventListener('mouseup', this.onMouseUp);
+        dom.removeEventListener('click', this.onClick);
+        dom.removeEventListener('mousemove', this.onMouseMove);
+        dom.removeEventListener('mouseleave', this.onMouseLeave);
+        this.onMouseLeave();
     }
 
     onDBLClick(event: MouseEvent) {

@@ -10,6 +10,8 @@ const en = {
     'info-position': 'Position',
     'info-model': 'Model',
     reset: 'Reset',
+    'height-lower': 'Lower',
+    'height-upper': 'Upper',
     'height-range': 'Height Range',
     'roi-title': 'ROI',
     'range-section': 'Annotation Range',

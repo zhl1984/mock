@@ -10,6 +10,7 @@
         :closable="state.option.closable"
         @cancel="onModalCancel"
     >
+        <template #closeIcon><CloseCircleOutlined /></template>
         <component
             v-if="state.modalName && modals[state.modalName]"
             :is="modals[state.modalName]"
@@ -24,6 +25,7 @@
 
 <script setup lang="ts">
     import { computed, reactive, ref } from 'vue';
+    import { CloseCircleOutlined } from '@ant-design/icons-vue';
     import type { Component } from 'vue';
     import { StatusType } from 'pc-editor';
     import { useInjectEditor } from '../../state';
@@ -57,10 +59,10 @@
         },
     });
 
-    // 帮助弹窗单独匹配2D皮肤，不改变确认等其他弹窗的外观和位置。
+    // 各类弹窗复用对象属性面板的外观，帮助内容保留原有专属样式。
     const isHelpModal = computed(() => state.modalName === 'ModelHelp');
     const modalClassName = computed(() =>
-        isHelpModal.value ? 'base-modal pc-help-modal' : 'base-modal',
+        isHelpModal.value ? 'designer-modal base-modal pc-help-modal' : 'designer-modal base-modal',
     );
 
     injectConfirm(editor);

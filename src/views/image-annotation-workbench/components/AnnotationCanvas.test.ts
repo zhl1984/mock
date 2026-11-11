@@ -42,6 +42,8 @@ function mountEditable() {
     motionPaths: [] as AnnotationMotionPath[],
     showLabels: true,
     showMeasurement: false,
+    medicalNavigation: false,
+    wheelNavigation: false,
   });
   const transform = vi.fn();
   const create = vi.fn();
@@ -104,6 +106,79 @@ function mountEditable() {
 }
 
 describe("AnnotationCanvas", () => {
+  it("医疗选择工具左键平移，右键上拖放大下拖缩小且不修改对象", async () => {
+    const {
+      container,
+      stage,
+      viewport,
+      state,
+      pointer,
+      transform,
+      create,
+      select,
+    } = mountEditable();
+    state.medicalNavigation = true;
+    state.wheelNavigation = true;
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50);
+    pointer(stage, "pointermove", 110, 60);
+    pointer(stage, "pointerup", 110, 60);
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(20px, 10px) scale(1)");
+    // 右键从对象上开始必须捕获为视图手势，不触发选择和对象拖动。
+    pointer(container.querySelector(".ac-result")!, "pointerdown", 90, 100, 2);
+    pointer(stage, "pointermove", 140, 0, 2);
+    await nextTick();
+    const enlarged = viewport.style.transform;
+    expect(enlarged).toContain("translate(20px, 10px)");
+    expect(Number(enlarged.match(/scale\(([^)]+)\)/)?.[1])).toBeGreaterThan(1);
+    pointer(stage, "pointerup", 140, 0, 2);
+    pointer(stage, "pointermove", 150, 150);
+    await nextTick();
+    expect(viewport.style.transform).toBe(enlarged);
+    pointer(stage, "pointerdown", 90, 0, 2);
+    pointer(stage, "pointermove", 140, 100, 2);
+    pointer(stage, "pointerup", 140, 100, 2);
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(20px, 10px) scale(1)");
+    expect(transform).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it("医疗右键缩放限制范围，水平不缩放，取消和切工具后结束手势", async () => {
+    const { stage, viewport, state, pointer } = mountEditable();
+    state.medicalNavigation = true;
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50, 2);
+    pointer(stage, "pointermove", 190, 50, 2);
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
+    pointer(stage, "pointermove", 90, -99999, 2);
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(3)");
+    pointer(stage, "pointermove", 90, 99999, 2);
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.5)");
+    for (const end of [
+      "pointercancel",
+      "lostpointercapture",
+      "tool",
+      "frame",
+    ]) {
+      pointer(stage, "pointerdown", 90, 50, 2);
+      if (end === "tool") state.tool = "rectangle";
+      else if (end === "frame") state.frame++;
+      else pointer(stage, end);
+      await nextTick();
+      pointer(stage, "pointermove", 90, -100, 2);
+      await nextTick();
+      expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.5)");
+      state.tool = "move";
+      await nextTick();
+    }
+  });
+
   it.each([false, true])(
     "审核只读=%s 时辅助线跟随鼠标，开关和移出不修改对象",
     async (readonly) => {
@@ -168,6 +243,100 @@ describe("AnnotationCanvas", () => {
       expect(select).not.toHaveBeenCalled();
     },
   );
+
+  it("Mask 画刷及橡皮擦光标与笔刷像素同步，缩放不放大，魔棒和审核不显示", async () => {
+    const { container, stage, viewport, state, pointer, create, transform } =
+      mountEditable();
+    state.tool = "mask";
+    await nextTick();
+    const cursor = () =>
+      container.querySelector<HTMLElement>(".ac-mask-cursor");
+    pointer(stage, "pointermove", 90, 50);
+    await nextTick();
+    expect(cursor()?.style.width).toBe("12px");
+    expect(cursor()?.style.height).toBe("12px");
+    expect(cursor()?.style.left).toBe("90px");
+    expect(cursor()?.style.top).toBe("50px");
+
+    container.querySelector<HTMLInputElement>('input[value="eraser"]')!.click();
+    await nextTick();
+    expect(cursor()?.style.width).toBe("12px");
+    // 通过真实滑块键盘交互修改配置，光标无需移动即可更新直径。
+    container.querySelector('[role="slider"]')!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        keyCode: 39,
+        bubbles: true,
+      }),
+    );
+    await nextTick();
+    expect(cursor()?.style.width).toBe("13px");
+    expect(cursor()?.style.height).toBe("13px");
+    stage.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
+    await nextTick();
+    expect(viewport.style.transform).toContain("scale(1.1)");
+    expect(cursor()?.style.width).toBe("13px");
+
+    container.querySelector<HTMLInputElement>('input[value="wand"]')!.click();
+    await nextTick();
+    expect(cursor()).toBeNull();
+    container.querySelector<HTMLInputElement>('input[value="brush"]')!.click();
+    await nextTick();
+    expect(cursor()?.style.width).toBe("13px");
+    state.readonly = true;
+    await nextTick();
+    expect(cursor()).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+    expect(transform).not.toHaveBeenCalled();
+  });
+
+  it("Mask 圆形光标离开图像、平移、切帧和加载时隐藏", async () => {
+    const { container, stage, viewport, state, pointer } = mountEditable();
+    state.tool = "mask";
+    await nextTick();
+    const cursor = () => container.querySelector(".ac-mask-cursor");
+    pointer(stage, "pointerenter", 90, 50);
+    await nextTick();
+    expect(cursor()).not.toBeNull();
+    pointer(stage, "pointermove", 260, 50);
+    await nextTick();
+    expect(cursor()).toBeNull();
+    pointer(stage, "pointermove", 90, 50);
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50, 2);
+    await nextTick();
+    expect(cursor()).toBeNull();
+    pointer(stage, "pointerup", 90, 50, 2);
+    await nextTick();
+    expect(cursor()).not.toBeNull();
+    pointer(stage, "pointerleave", 90, 50);
+    await nextTick();
+    expect(cursor()).toBeNull();
+    pointer(stage, "pointerenter", 90, 50);
+    await nextTick();
+    state.frame = 2;
+    await nextTick();
+    expect(cursor()).toBeNull();
+    pointer(stage, "pointermove", 90, 50);
+    await nextTick();
+    state.loading = true;
+    await nextTick();
+    expect(cursor()).toBeNull();
+    state.loading = false;
+    await nextTick();
+    expect(cursor()).toBeNull();
+    // 加载会重建底图元素，恢复新元素在浏览器中的实际布局范围。
+    vi.spyOn(
+      container.querySelector<HTMLElement>(".ac-image-viewport")!,
+      "getBoundingClientRect",
+    ).mockReturnValue(viewport.getBoundingClientRect());
+    pointer(stage, "pointermove", 90, 50);
+    await nextTick();
+    expect(cursor()).not.toBeNull();
+    state.tool = "move";
+    await nextTick();
+    expect(cursor()).toBeNull();
+  });
 
   it.each(["rectangle", "polygon"] as const)(
     "%s 标签展示对象名称，重命名后同步更新，隐藏文字保留图形与选择",

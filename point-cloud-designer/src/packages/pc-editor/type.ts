@@ -230,6 +230,8 @@ export interface IConfig {
     /** Timeline visibility is a session setting and defaults to hidden. */
     showTimeline: boolean;
     showLabel: boolean;
+    /** 相机照片悬停时显示原点到对应点云位置的指示线。 */
+    showImageHoverGuide: boolean;
     // showCheckView: boolean;
     // showAnnotation: boolean;
     showAttr: boolean;
@@ -244,6 +246,8 @@ export interface IConfig {
     active2DBox: boolean;
     activeAnnotation: boolean;
     activeTranslate: boolean;
+    /** 独立选择工具允许在主画布直接调整立体框尺寸。 */
+    activeSelect: boolean;
     activeTrack: boolean;
     circleRadius: number;
     activeHelper2d: IHelper2D[];

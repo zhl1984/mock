@@ -132,24 +132,34 @@ export function compatibleGeometry(
   );
 }
 
-/** 至少两帧兼容关键帧才允许对整条轨迹执行插值。 */
+/** 至少两帧兼容关键帧才允许插值；Mask 和多边形仅支持逐帧手工标注。 */
 export function canInterpolateTrack(
   track: AnnotationTrack | undefined,
 ): boolean {
   const keys = Object.values(track?.keyframes ?? {});
   return (
-    keys.length > 1 && keys.every((key) => compatibleGeometry(keys[0], key))
+    keys.length > 1 &&
+    keys.every(
+      (key) =>
+        key.shape !== "mask" &&
+        key.shape !== "polygon" &&
+        compatibleGeometry(keys[0], key),
+    )
   );
 }
 
 /**
  * 用帧号比例插值几何；非几何属性沿用前关键帧，永不修改端点。
  * 每对相邻关键帧独立计算，仅填补两端之间的开区间。
- * 结果替换旧插帧集合，避免删除或移动端点后遗留失效数据。
+ * 仅重算关键帧区间内的普通帧，区间外已有数据保留，不外推新帧。
  */
 export function interpolateTrack(track: AnnotationTrack): AnnotationTrack {
   if (!canInterpolateTrack(track)) return track;
-  const interpolated: AnnotationTrack["interpolated"] = {};
+  const interpolated = { ...track.interpolated };
+  // 兼容旧快照中同一帧同时存在两类结果，以手工关键帧为准。
+  Object.keys(track.keyframes).forEach((frame) => {
+    delete interpolated[Number(frame)];
+  });
   const frames = Object.keys(track.keyframes)
     .map(Number)
     .sort((a, b) => a - b);

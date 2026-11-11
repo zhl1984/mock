@@ -57,6 +57,8 @@ let saveTimer,
   quote = "",
   loading = 0;
 const file = createFileSession(write, updateChrome);
+// 保留尚未得到服务端确认的选文操作；请求期间的新操作不能被旧响应清除。
+const assignments = new Map();
 const comments = mountComments(
   () => ({ page: state.page, version: file.version }),
   toast,
@@ -96,6 +98,7 @@ function newEditSession() {
 async function write(id, content, version) {
   if (!editableRuntime)
     throw new Error("测试环境正文只读，请在本地修改并提交发布");
+  const pendingAssignments = [...assignments];
   const response = await fetch(dataBase + "documents/" + id, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -131,6 +134,7 @@ function updateChrome() {
   const page = pages.find((item) => item.id === state.page);
   const actual = pages.find((item) => item.id === state.actual);
   $("document-title").textContent = (actual?.module || "功能") + " PRD";
+  $("document-title").title = $("document-title").textContent;
   $("file-path").textContent = page?.file || "未配置文档";
   $("version-label").textContent = file.version
     ? "文件版本 " + file.version.slice(0, 7)
@@ -239,6 +243,7 @@ async function loadPage(id) {
     const result = await response.json();
     if (ticket !== loading) return false;
     state.page = id;
+    assignments.clear();
     state.editing = false;
     state.revisions = false;
     range = null;
@@ -313,7 +318,13 @@ function insert(html) {
 function format(action) {
   if (!state.editing || state.review) return;
   restoreSelection();
-  if (action === "bold") document.execCommand("bold");
+  const selectedUnits =
+    action === "bold" && state.iteration && !range.collapsed
+      ? [...$("document").querySelectorAll("[data-prd-unit]")]
+          .filter((node) => node.dataset.prdUnit && range.intersectsNode(node))
+          .map((node) => node.dataset.prdUnit)
+      : [];
+  if (action === "bold" && !selectedUnits.length) document.execCommand("bold");
   if (action === "h2" || action === "h3")
     document.execCommand("formatBlock", false, action);
   if (action === "list") document.execCommand("insertUnorderedList");
@@ -323,6 +334,11 @@ function format(action) {
     );
   rememberSelection();
   changed();
+  if (selectedUnits.length) {
+    // 当前/旧版本的样式由归属统一呈现；已有粗体同样执行明确的版本分配。
+    for (const key of selectedUnits) assignments.set(key, {});
+    file.change(assignIteration(file.content, selectedUnits, state.iteration));
+  }
   hideFloating();
   $("insert-menu").hidden = true;
 }

@@ -84,6 +84,8 @@
                 { id: 'delete', keys: [['Backspace'], ['Delete']] },
                 { id: 'undo', keys: [['Ctrl/⌘', 'Z']] },
                 { id: 'redo', keys: [['Ctrl/⌘', 'Shift', 'Z']] },
+                { id: 'rotateClockwise', keys: [['Q']] },
+                { id: 'rotateCounterclockwise', keys: [['E']] },
             ],
         },
         {
@@ -100,6 +102,8 @@
             shortcuts: [
                 { id: 'zoom', keys: [['mouse-wheel']] },
                 { id: 'drag', keys: [['right-mouse']] },
+                { id: 'increasePointSize', keys: [['+']] },
+                { id: 'decreasePointSize', keys: [['-']] },
             ],
         },
         {
@@ -107,6 +111,7 @@
             titleKey: 'help-group-other',
             shortcuts: [
                 { id: 'toggleLabels', keys: [['M']] },
+                { id: 'toggleImageHoverGuide', keys: [['Y']] },
                 { id: 'toggleObjectDetail', keys: [['B']] },
                 { id: 'cancel', keys: [['Esc']] },
             ],

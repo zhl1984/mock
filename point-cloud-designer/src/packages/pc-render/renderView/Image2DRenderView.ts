@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { renderObjectFill } from '../utils/objectFill';
+import ImageHoverGuide from '../utils/ImageHoverGuide';
 import Render from './Render';
 import PointCloud from '../PointCloud';
 import PointsMaterial, { IUniformOption } from '../material/PointsMaterial';
@@ -90,6 +92,7 @@ export default class Image2DRenderView extends Render {
     renderBox2D: boolean = true;
     // render config
     lineWidth: number = 1;
+    private hoverGuide: ImageHoverGuide;
 
     constructor(
         container: HTMLDivElement,
@@ -132,6 +135,7 @@ export default class Image2DRenderView extends Render {
         // this.group.add(clipHelper);
 
         this.setActions(config.actions || defaultActions);
+        this.hoverGuide = new ImageHoverGuide(this);
 
         // @ts-ignore
         window.imgView = this;
@@ -140,6 +144,7 @@ export default class Image2DRenderView extends Render {
     init(): void {}
 
     destroy(): void {
+        this.hoverGuide.destroy();
         // this.renderer.dispose();
         // this.pointCloud.scene.remove(this.group);
         // this.cameraHelper.dispose();
@@ -182,6 +187,7 @@ export default class Image2DRenderView extends Render {
     }
 
     setOptions(option: IOption) {
+        this.hoverGuide.reset();
         this.option = option;
 
         let imgObject = option.imgObject;
@@ -521,7 +527,8 @@ export default class Image2DRenderView extends Render {
                 this.renderBoxData(box as Box);
             });
             selection3Ds.forEach((box) => {
-                this.renderBoxData(box as Box);
+                // 选中轮廓再置顶一次，淡填充仅在首轮绘制，避免透明度叠加。
+                this.renderBoxData(box as Box, false);
             });
         }
     }
@@ -543,7 +550,15 @@ export default class Image2DRenderView extends Render {
         context.drawImage(this.img, 0, 0, imgSize.x, imgSize.y);
     }
 
-    renderBoxData(box: Box) {
+    /** 相机投影与主视图使用相同的选中/悬停淡填充。 */
+    renderBoxData(box: Box, drawFill: boolean = true) {
+        if (drawFill)
+            renderObjectFill(
+                box,
+                this.proxy.renderer,
+                this.camera,
+                !!this.pointCloud.selectionMap[box.uuid] || this.pointCloud.hoveredObject === box,
+            );
         let { selectionMap, selectColor, highlightColor } = this.pointCloud;
         let { renderer } = this.proxy;
         let boxMaterial = box.material as THREE.LineBasicMaterial;

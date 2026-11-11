@@ -14,7 +14,7 @@ export default defineConfig({
         environment: 'happy-dom',
         globals: true,
         setupFiles: ['./tests/unit/setup.ts'],
-        include: ['tests/unit/**/*.spec.ts'],
+        include: ['tests/unit/**/*.spec.ts', 'tests/unit/**/*.test.ts'],
         restoreMocks: true,
         clearMocks: true,
     },

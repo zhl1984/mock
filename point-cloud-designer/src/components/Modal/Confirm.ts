@@ -2,12 +2,16 @@ import { Editor, IConfirmOption, StatusType } from 'pc-editor';
 import { Modal } from 'ant-design-vue';
 import { createVNode } from 'vue';
 
+/** 确认弹窗沿用编辑器状态切换，外观与对象属性面板统一。 */
 export default function injectConfirm(editor: Editor) {
     editor.showConfirm = (config = {} as IConfirmOption) => {
         let { title = '', subTitle = '', okText, okDanger, cancelText, centered } = config;
         editor.state.status = StatusType.Confirm;
         return new Promise<void>((resolve, reject) => {
             Modal.confirm({
+                class: 'designer-modal designer-modal--confirm',
+                icon: null,
+                closable: true,
                 title: () => title,
                 okText,
                 cancelText,
@@ -15,12 +19,7 @@ export default function injectConfirm(editor: Editor) {
                 okButtonProps: {
                     danger: okDanger,
                 },
-                content: () =>
-                    createVNode(
-                        'div',
-                        { style: 'font-size:12px;color: rgb(161 161 161);' },
-                        subTitle,
-                    ),
+                content: () => createVNode('div', null, subTitle),
                 onOk() {
                     editor.state.status = StatusType.Default;
                     resolve();

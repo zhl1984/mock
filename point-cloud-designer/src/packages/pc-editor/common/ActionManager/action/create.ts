@@ -82,6 +82,7 @@ export const createObjectWith3 = define({
 
             // 工具选中只表示等待下一次绘制，不能阻塞时间轴和对象列表等独立功能。
             editor.state.config.active3DBox = true;
+            editor.state.config.activeSelect = false;
             editor.state.status = StatusType.Default;
             const config = editor.state.config;
             const isAIbox = config.boxMethod === 'AI';

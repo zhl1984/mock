@@ -10,10 +10,12 @@ export const toggleTranslate = define({
     valid(editor: Editor) {
         return true;
     },
+    /** 移动工具与直接缩放互斥，键盘入口也清理选择工具状态。 */
     execute(editor: Editor) {
         let selection = editor.pc.selection;
         let config = editor.state.config;
         let object = selection.find((annotate) => annotate instanceof Box);
+        config.activeSelect = false;
 
         if (object) {
             if (config.activeTranslate) {

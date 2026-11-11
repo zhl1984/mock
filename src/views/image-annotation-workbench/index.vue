@@ -3,26 +3,23 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ConfigProvider, message } from "ant-design-vue";
+import { CloseCircleOutlined } from "@ant-design/icons-vue";
+import "@/styles/components/designer-modal.less";
 import { i18n } from "@/locales";
 import utils from "@/utils";
 import { useUserStore } from "@/stores/user";
-import {
-  LeftOutlined,
-  RightOutlined,
-  BulbOutlined,
-  CheckCircleOutlined,
-  RollbackOutlined,
-  RedoOutlined,
-  SaveOutlined,
-  SendOutlined,
-  UndoOutlined,
-} from "@ant-design/icons-vue";
 
 import AnnotationCanvas from "./components/AnnotationCanvas.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
-import AnnotationWorkbenchTools from "./components/AnnotationWorkbenchTools.vue";
+import AnnotationWorkbenchHeader from "./components/AnnotationWorkbenchHeader.vue";
 import AnnotationWorkbenchSettings from "./components/AnnotationWorkbenchSettings.vue";
+import AnnotationAiPanel from "./components/AnnotationAiPanel.vue";
+import {
+  runImageAnnotationAi,
+  type ImageAnnotationAiRequest,
+} from "@/api/image-annotation-ai";
+import { createAnnotationDisplaySettings } from "./displaySettings";
 import {
   IMAGE_ANNOTATION_SAMPLES,
   IMAGE_ANNOTATION_TIMELINE,
@@ -64,6 +61,7 @@ const activeTool = ref<ImageAnnotationTool | null>("move");
 // 只切换画布文字展示，不改对象可见性及业务暂存数据。
 const showCanvasLabels = ref(true);
 const showMeasurement = ref(false);
+const displaySettings = ref(createAnnotationDisplaySettings());
 const annotationCanvas = ref<InstanceType<typeof AnnotationCanvas>>();
 const drawingTools = ref<HTMLElement>();
 const initialPosition = readImageAnnotationPosition();
@@ -131,26 +129,58 @@ const sampleCommentOpinion = ref("");
 const sampleCommentType = ref<"must-fix" | "suggestion">("must-fix");
 const helpOpen = ref(false);
 const settingsOpen = ref(false);
+const aiOpen = ref(false);
+const aiRunning = ref(false);
+const aiContextKey = computed(
+  () => `${sampleId.value}:${currentFrame.value}:${isQualityMode.value}`,
+);
+const aiUnavailable = computed(
+  () =>
+    isQualityMode.value ||
+    storageBusy.value ||
+    storageLoadFailed.value ||
+    loading.value ||
+    failed.value,
+);
+let aiRequestVersion = 0;
+// 离开运行上下文后即失效，即使随后切回原样本也不能写入旧响应。
+watch(aiContextKey, () => {
+  aiRequestVersion++;
+});
 const timelineVisible = ref(false);
 const overlayEnabled = ref(false);
 const qualityCommentTargetId = ref<string>();
 const qualityOpinion = ref("");
 const qualityCommentType = ref<"must-fix" | "suggestion">("must-fix");
 const rejectModalOpen = ref(false);
-const rejectReason = ref("");
-const rejectType = ref<"must-fix" | "suggestion">("must-fix");
 const isSaved = ref(false);
 const isResultPanelOpen = ref(true);
 const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const isLightTheme = ref(true);
 const workbenchRoot = ref<HTMLElement>();
+const copiedObject = ref<ImageAnnotationResult>();
+const clipboardEnabled = computed(
+  () =>
+    !isQualityMode.value &&
+    !storageBusy.value &&
+    !storageLoadFailed.value &&
+    !loading.value &&
+    !failed.value &&
+    !qualityCommentOpen.value &&
+    !sampleCommentOpen.value &&
+    !rejectModalOpen.value &&
+    !helpOpen.value &&
+    !settingsOpen.value &&
+    !aiOpen.value &&
+    !aiRunning.value,
+);
+watch(clipboardEnabled, (enabled) => {
+  if (!enabled) annotationCanvas.value?.cancelPaste();
+});
 const elapsedSeconds = ref(0);
 let elapsedStartedAt = 0;
 let elapsedTimer: number | undefined;
 let previousDocumentTitle = "";
-const modeLabel = computed(() =>
-  isQualityMode.value ? "审核模式" : "标注模式",
-);
 const elapsedTimeText = computed(() =>
   formatWorkbenchElapsedTime(elapsedSeconds.value),
 );
@@ -222,6 +252,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  aiRequestVersion++;
   document.title = previousDocumentTitle;
   if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
   document.removeEventListener("keydown", handleToolShortcut);
@@ -377,7 +408,8 @@ function handleGeometryUpdate(
 ): void {
   if (
     isQualityMode.value ||
-    activeTool.value !== "move" ||
+    (activeTool.value !== "move" &&
+      !(activeTool.value === "mask" && geometry.mask)) ||
     loading.value ||
     failed.value
   )
@@ -485,32 +517,34 @@ async function handleSubmit(): Promise<void> {
   await handleSampleMove(1);
 }
 
-/** 审核模式下标记当前样本为驳回结果。 */
+/** 审核模式先二次确认，忙碌时不重复打开驳回入口。 */
 function handleReject(): void {
+  if (!isQualityMode.value || storageBusy.value) return;
   rejectModalOpen.value = true;
 }
 
-/** 关闭驳回原因弹窗并清理临时输入。 */
+/** 取消只关闭确认框，保存期间不允许中途取消审核操作。 */
 function handleRejectClose(): void {
+  if (storageBusy.value) return;
   rejectModalOpen.value = false;
-  rejectReason.value = "";
-  rejectType.value = "must-fix";
 }
 
-/** 保存当前样本的驳回原因和类型，存储失败保留弹窗。 */
+/** 无需填写原因即可驳回；失败保留确认框和原审核批注以便重试。 */
 async function handleRejectConfirm(): Promise<void> {
+  if (!rejectModalOpen.value || !isQualityMode.value || storageBusy.value)
+    return;
   if (
     !(await persistCurrentSample({
       activeReview: undefined,
       review: {
         decision: "reject",
-        reason: rejectReason.value,
-        type: rejectType.value,
+        reason: "",
+        type: "must-fix",
       },
     }))
   )
     return;
-  message.warning("样本已驳回");
+  message.warning(t("imageAnnotationWorkbench.rejected"));
   handleRejectClose();
 }
 
@@ -568,12 +602,52 @@ function handleSampleInputCommit(): void {
   inputSample.value = currentSampleIndex.value + 1;
 }
 
+/** AI 配置打开时退出绘制预览，防止点击配置意外在画布上落点。 */
+function handleAiOpenChange(open: boolean): void {
+  aiOpen.value = open;
+  if (open) {
+    activeTool.value = null;
+    annotationCanvas.value?.closeToolPanel?.();
+    annotationCanvas.value?.cancelPaste();
+  }
+}
+
+/** 模拟结果整批追加到发起时的当前帧，旧请求或失败不改变任何已有标注。 */
+async function handleAiRun(request: ImageAnnotationAiRequest): Promise<void> {
+  if (aiUnavailable.value || aiRunning.value) return;
+  const version = ++aiRequestVersion;
+  aiRunning.value = true;
+  try {
+    const inputs = await runImageAnnotationAi(request);
+    if (version !== aiRequestVersion || aiUnavailable.value) return;
+    const created = sequence.addAiResults(inputs);
+    if (!created.length) {
+      message.info(t("imageAnnotationAi.empty"));
+      return;
+    }
+    isSaved.value = false;
+    handleResultSelect(created[0]!.id, true);
+    message.success(t("imageAnnotationAi.success", { count: created.length }));
+  } catch {
+    if (version === aiRequestVersion)
+      message.error(t("imageAnnotationAi.runFailed"));
+  } finally {
+    aiRunning.value = false;
+  }
+}
+
 /** 绘制工具再次点击时重开配置；其余工具继续沿用启用及取消规则。 */
 function handleToolChange(tool: ImageAnnotationTool): void {
-  if (tool !== "move" && tool !== "rectangle" && tool !== "polygon") return;
+  if (
+    tool !== "move" &&
+    tool !== "rectangle" &&
+    tool !== "polygon" &&
+    tool !== "mask"
+  )
+    return;
   if (
     activeTool.value === tool &&
-    (tool === "rectangle" || tool === "polygon")
+    (tool === "rectangle" || tool === "polygon" || tool === "mask")
   ) {
     annotationCanvas.value?.openToolPanel();
     return;
@@ -584,12 +658,63 @@ function handleToolChange(tool: ImageAnnotationTool): void {
 /** 拖放仅启用当前开放的移动、矩形和多边形工具。 */
 function handleToolDrop(tool: ImageAnnotationTool): void {
   if (tool === "move") clearObjectSelection();
-  if (tool === "move" || tool === "rectangle" || tool === "polygon")
+  if (
+    tool === "move" ||
+    tool === "rectangle" ||
+    tool === "polygon" ||
+    tool === "mask"
+  )
     activeTool.value = tool;
+}
+
+/** 复制当前帧快照；输入控件和弹窗继续使用浏览器原生剪贴板。 */
+function handleClipboardShortcut(event: KeyboardEvent): void {
+  if (
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    !(event.ctrlKey || event.metaKey) ||
+    event.shiftKey ||
+    event.altKey ||
+    !clipboardEnabled.value
+  )
+    return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest(
+        "input, textarea, select, [contenteditable], [role='textbox'], [role='combobox'], [role='dialog'], .annotation-tool-panel",
+      ))
+  )
+    return;
+  const key = event.key.toLowerCase();
+  if (key === "c") {
+    const current = results.value.find(
+      (item) =>
+        item.id === selectedResultId.value && item.visible && !item.isGlobalTag,
+    );
+    if (!current) return;
+    copiedObject.value = utils.cloneDeep(current);
+    event.preventDefault();
+  } else if (key === "v" && copiedObject.value) {
+    event.preventDefault();
+    annotationCanvas.value?.startPaste(copiedObject.value);
+  }
+}
+
+/** 粘贴统一走轨迹提交与暂存，确认后展示新结果属性。 */
+function handlePasteResult(result: ImageAnnotationResult): void {
+  if (!clipboardEnabled.value) return;
+  const created = sequence.pasteResult(result);
+  if (!created) return;
+  isSaved.value = false;
+  handleResultSelect(created.id, true);
 }
 
 /** 视图切换两种模式共用；工具及删除仅标注可用，输入和弹窗优先处理按键。 */
 function handleToolShortcut(event: KeyboardEvent): void {
+  handleClipboardShortcut(event);
   if (
     event.defaultPrevented ||
     event.repeat ||
@@ -602,11 +727,17 @@ function handleToolShortcut(event: KeyboardEvent): void {
     sampleCommentOpen.value ||
     rejectModalOpen.value ||
     helpOpen.value ||
-    settingsOpen.value
+    settingsOpen.value ||
+    aiOpen.value ||
+    aiRunning.value
   )
     return;
   const target = event.target;
   if (event.key === "Escape") {
+    if (annotationCanvas.value?.cancelPaste()) {
+      event.preventDefault();
+      return;
+    }
     // 弹窗及下拉浮层优先处理自己的 Esc，不把关闭浮层误当作取消对象。
     if (
       target instanceof HTMLElement &&
@@ -890,7 +1021,12 @@ function handleToolDragStart(
   event: DragEvent,
   tool: ImageAnnotationTool,
 ): void {
-  if (tool !== "move" && tool !== "rectangle" && tool !== "polygon") {
+  if (
+    tool !== "move" &&
+    tool !== "rectangle" &&
+    tool !== "polygon" &&
+    tool !== "mask"
+  ) {
     event.preventDefault();
     return;
   }
@@ -903,146 +1039,37 @@ function handleToolDragStart(
   <ConfigProvider :theme="workbenchTheme">
     <main
       ref="workbenchRoot"
-      class="image-annotation-workbench"
-      :class="{ 'image-annotation-workbench--light': isLightTheme }"
+      class="image-annotation-workbench annotation-workbench"
+      :class="{
+        'image-annotation-workbench--light': isLightTheme,
+        'annotation-workbench--light': isLightTheme,
+      }"
       :aria-busy="storageBusy"
     >
-      <header class="iaw-header">
-        <div class="iaw-actions">
-          <div class="iaw-status">
-            <span
-              :class="{ 'iaw-status-dot--saved': isSaved }"
-              class="iaw-status-dot"
-            /><span class="iaw-status-label">{{
-              isSaved ? "已保存" : "未保存"
-            }}</span>
-          </div>
-          <span class="iaw-divider" />
-          <span class="iaw-mode" :class="{ 'iaw-mode--review': isQualityMode }">
-            <span class="iaw-mode-dot" aria-hidden="true" />{{ modeLabel }}
-          </span>
-          <span class="iaw-divider" />
-          <time class="iaw-elapsed-time" aria-label="本次作业时长">
-            {{ elapsedTimeText }}
-          </time>
-        </div>
-        <div class="iaw-samples">
-          <button
-            type="button"
-            class="font-sm"
-            :aria-label="
-              t('imageAnnotationWorkbench.sampleNavigation.previous')
-            "
-            :title="t('imageAnnotationWorkbench.sampleNavigation.previous')"
-            :disabled="!canGoPrevious || storageBusy"
-            @click="handleSampleMove(-1)"
-          >
-            <LeftOutlined aria-hidden="true" />
-          </button>
-          <a-input
-            v-model:value="inputSample"
-            class="iaw-sample-input font-sm"
-            inputmode="numeric"
-            :aria-label="t('imageAnnotationWorkbench.sampleNavigation.current')"
-            :title="currentSample.name"
-            :disabled="storageBusy"
-            @press-enter="handleSampleInputCommit"
-            @blur="handleSampleInputCommit"
-          />
-          <span class="iaw-sample-total font-sm">/ {{ totalSamples }}</span>
-          <button
-            type="button"
-            class="font-sm"
-            :aria-label="t('imageAnnotationWorkbench.sampleNavigation.next')"
-            :title="t('imageAnnotationWorkbench.sampleNavigation.next')"
-            :disabled="!canGoNext || storageBusy"
-            @click="handleSampleMove(1)"
-          >
-            <RightOutlined aria-hidden="true" />
-          </button>
-        </div>
-        <div class="iaw-header-tools">
-          <button
-            v-if="!isQualityMode"
-            type="button"
-            class="iaw-header-icon"
-            :disabled="!history.length"
-            aria-label="撤回"
-            title="撤回"
-            @click="handleUndo"
-          >
-            <UndoOutlined />
-          </button>
-          <button
-            v-if="!isQualityMode"
-            type="button"
-            class="iaw-header-icon"
-            :disabled="!redoHistory.length"
-            aria-label="恢复"
-            title="恢复"
-            @click="handleRedo"
-          >
-            <RedoOutlined />
-          </button>
-          <template v-if="!isQualityMode">
-            <button
-              type="button"
-              class="iaw-header-icon"
-              :disabled="storageBusy"
-              aria-label="保存"
-              title="保存"
-              @click="handleSave"
-            >
-              <SaveOutlined />
-            </button>
-            <button
-              type="button"
-              class="iaw-header-icon"
-              :disabled="storageBusy"
-              aria-label="提交"
-              title="提交"
-              @click="handleSubmit"
-            >
-              <SendOutlined />
-            </button>
-          </template>
-          <template v-else>
-            <button
-              type="button"
-              class="iaw-header-icon"
-              :disabled="storageBusy"
-              aria-label="驳回"
-              title="驳回"
-              @click="handleReject"
-            >
-              <RollbackOutlined />
-            </button>
-            <button
-              type="button"
-              class="iaw-header-icon"
-              :disabled="storageBusy"
-              aria-label="通过"
-              title="通过"
-              @click="handlePass"
-            >
-              <CheckCircleOutlined />
-            </button>
-          </template>
-          <button
-            type="button"
-            class="iaw-theme-switch"
-            :aria-label="isLightTheme ? '切换到夜间主题' : '切换到日间主题'"
-            :title="isLightTheme ? '夜间主题' : '日间主题'"
-            @click="isLightTheme = !isLightTheme"
-          >
-            <BulbOutlined />
-          </button>
-          <AnnotationWorkbenchTools
-            :light="isLightTheme"
-            @help-open-change="helpOpen = $event"
-          />
-        </div>
-      </header>
+      <AnnotationWorkbenchHeader
+        v-model:input-sample="inputSample"
+        :is-saved="isSaved"
+        :is-quality-mode="isQualityMode"
+        :elapsed-time-text="elapsedTimeText"
+        :can-go-previous="canGoPrevious"
+        :can-go-next="canGoNext"
+        :storage-busy="storageBusy"
+        :can-undo="Boolean(history.length)"
+        :can-redo="Boolean(redoHistory.length)"
+        :total-samples="totalSamples"
+        :sample-name="currentSample.name"
+        :is-light-theme="isLightTheme"
+        @sample-move="handleSampleMove"
+        @sample-commit="handleSampleInputCommit"
+        @undo="handleUndo"
+        @redo="handleRedo"
+        @save="handleSave"
+        @submit="handleSubmit"
+        @reject="handleReject"
+        @pass="handlePass"
+        @theme-change="isLightTheme = !isLightTheme"
+        @help-open-change="helpOpen = $event"
+      />
       <section class="iaw-workspace">
         <aside ref="drawingTools" class="iaw-tools" aria-label="标注工具栏">
           <button
@@ -1148,9 +1175,37 @@ function handleToolDragStart(
                 aria-hidden="true"
               />
             </button>
+            <button
+              type="button"
+              draggable="true"
+              :title="t('imageAnnotationWorkbench.mask.tool')"
+              :aria-label="t('imageAnnotationWorkbench.mask.tool')"
+              :class="{ 'iaw-tool--active': activeTool === 'mask' }"
+              @click="handleToolChange('mask')"
+              @dragstart="handleToolDragStart($event, 'mask')"
+            >
+              <span
+                class="iaw-tool-icon iaw-tool-icon--mask"
+                aria-hidden="true"
+              />
+            </button>
           </template>
+          <AnnotationAiPanel
+            v-if="!isQualityMode"
+            :light="isLightTheme"
+            :disabled="aiUnavailable"
+            :running="aiRunning"
+            :context-key="aiContextKey"
+            :tools-element="drawingTools"
+            :canvas-element="annotationCanvas?.element"
+            @open-change="handleAiOpenChange"
+            @run="handleAiRun"
+          />
           <AnnotationWorkbenchSettings
             :light="isLightTheme"
+            :display-settings="displaySettings"
+            :show-labels="showCanvasLabels"
+            :show-measurement="showMeasurement"
             :quality-mode="isQualityMode"
             :timeline-visible="timelineVisible"
             :busy="storageBusy || storageLoadFailed || loading"
@@ -1158,6 +1213,9 @@ function handleToolDragStart(
             @timeline-change="timelineVisible = $event"
             @clear-data="handleClearData"
             @open-change="settingsOpen = $event"
+            @display-settings-change="displaySettings = $event"
+            @show-labels-change="showCanvasLabels = $event"
+            @show-measurement-change="showMeasurement = $event"
           />
         </aside>
         <div class="iaw-stage-column">
@@ -1166,6 +1224,7 @@ function handleToolDragStart(
             :key="sampleId"
             :show-labels="showCanvasLabels"
             :show-measurement="showMeasurement"
+            :display-settings="displaySettings"
             :light="isLightTheme"
             :tools-element="drawingTools"
             :tool="activeTool"
@@ -1186,8 +1245,15 @@ function handleToolDragStart(
             :result-panel-open="isResultPanelOpen"
             @retry="moveToFrame(currentFrame)"
             @create="handleCreateResult"
+            @paste="handlePasteResult"
             @select="handleCanvasResultSelect"
             @transform="handleGeometryUpdate"
+            @mask-delete="handleResultDelete"
+            @mask-error="
+              message.warning(
+                t('imageAnnotationWorkbench.mask.imageUnavailable'),
+              )
+            "
             @tool-drop="handleToolDrop"
           />
           <AnnotationTimeline
@@ -1258,11 +1324,12 @@ function handleToolDragStart(
         :closable="!storageBusy"
         :mask-closable="!storageBusy"
         :keyboard="!storageBusy"
-        :wrap-class-name="`iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' iaw-quality-comment-modal--light' : ''}`"
+        :wrap-class-name="`designer-modal iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
         centered
         @ok="handleSampleCommentSave"
         @cancel="handleSampleCommentClose"
       >
+        <template #closeIcon><CloseCircleOutlined /></template>
         <a-form layout="vertical" class="iaw-quality-comment-form">
           <a-form-item :label="t('imageAnnotationWorkbench.commentContent')">
             <a-textarea
@@ -1290,11 +1357,20 @@ function handleToolDragStart(
       <a-modal
         :open="qualityCommentOpen"
         title="审核批注"
-        :footer="null"
-        :wrap-class-name="`iaw-quality-comment-modal${isLightTheme ? ' iaw-quality-comment-modal--light' : ''}`"
+        :wrap-class-name="`designer-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
         centered
         @cancel="handleQualityCommentClose"
       >
+        <template #closeIcon><CloseCircleOutlined /></template>
+        <template #footer>
+          <a-button
+            type="primary"
+            :loading="storageBusy"
+            @click="handleQualityCommentSave"
+          >
+            保存
+          </a-button>
+        </template>
         <a-form layout="vertical" class="iaw-quality-comment-form">
           <a-form-item label="批注内容">
             <a-textarea
@@ -1309,55 +1385,33 @@ function handleToolDragStart(
               <a-radio value="suggestion">建议修改</a-radio>
             </a-radio-group>
           </a-form-item>
-          <div class="iaw-quality-comment-footer">
-            <button
-              type="button"
-              :disabled="storageBusy"
-              @click="handleQualityCommentSave"
-            >
-              保存
-            </button>
-          </div>
         </a-form>
       </a-modal>
       <a-modal
         :open="rejectModalOpen"
-        title="驳回原因"
-        :footer="null"
-        :wrap-class-name="`iaw-quality-comment-modal${isLightTheme ? ' iaw-quality-comment-modal--light' : ''}`"
+        :title="t('imageAnnotationWorkbench.rejectTitle')"
+        :ok-text="t('imageAnnotationWorkbench.confirmReject')"
+        :cancel-text="t('common.cancel')"
+        :confirm-loading="storageBusy"
+        :cancel-button-props="{ disabled: storageBusy }"
+        :closable="!storageBusy"
+        :mask-closable="!storageBusy"
+        :keyboard="!storageBusy"
+        :wrap-class-name="`designer-modal iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
+        :width="480"
         centered
+        @ok="handleRejectConfirm"
         @cancel="handleRejectClose"
       >
-        <a-form layout="vertical" class="iaw-quality-comment-form">
-          <a-form-item label="驳回原因">
-            <a-textarea
-              v-model:value="rejectReason"
-              :rows="1"
-              placeholder="请输入驳回原因"
-            />
-          </a-form-item>
-          <a-form-item label="意见类型">
-            <a-radio-group v-model:value="rejectType">
-              <a-radio value="must-fix">必须修改</a-radio>
-              <a-radio value="suggestion">建议修改</a-radio>
-            </a-radio-group>
-          </a-form-item>
-          <div class="iaw-quality-comment-footer">
-            <button
-              type="button"
-              :disabled="storageBusy"
-              @click="handleRejectConfirm"
-            >
-              确认
-            </button>
-          </div>
-        </a-form>
+        <template #closeIcon><CloseCircleOutlined /></template>
+        {{ t("imageAnnotationWorkbench.rejectMessage") }}
       </a-modal>
     </main>
   </ConfigProvider>
 </template>
 
 <style scoped lang="less">
+@import "./workbench-shared.less";
 .image-annotation-workbench {
   // 与点云 Editor 卡片、Tool 和 Header 采用同一组尺寸及深色配色。
   --iaw-card-radius: 8px;
@@ -1778,251 +1832,55 @@ function handleToolDragStart(
   flex-direction: column;
   gap: 10px;
 }
-.iaw-tools {
-  box-sizing: border-box;
-  display: flex;
-  width: 54px;
-  flex: 0 0 54px;
-  flex-direction: column;
-  align-items: center;
-  // 与点云工具栏实际渲染的按钮间隙一致。
-  gap: 10px;
-  overflow-y: auto;
-  padding: 8px 0;
-  border: 1px solid var(--iaw-card-border, #20314a);
-  border-radius: var(--iaw-card-radius, 8px);
-  background: var(--iaw-card-bg, #0b1220);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
-}
-.iaw-tools button {
-  box-sizing: border-box;
-  display: flex;
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-  flex-shrink: 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--iaw-tool-text, #a7b5c9);
-  cursor: pointer;
-}
-.iaw-tools button:disabled {
-  color: var(--iaw-text-disabled, #4f5d72);
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.iaw-tool-icon {
-  display: block;
-  width: 21px;
-  height: 21px;
-  background: currentColor;
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-}
-.iaw-tool-icon--move {
-  mask-image: url("../../assets/image-annotation-tools/move.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/move.png");
-}
-.iaw-tool-icon--rectangle {
-  mask-image: url("../../assets/image-annotation-tools/rectangle.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/rectangle.png");
-}
-.iaw-tool-icon--cuboid {
-  width: 22px;
-  height: 22px;
-  mask-image: url("../../assets/image-annotation-tools/cuboid.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/cuboid.png");
-}
-.iaw-tool-icon--polygon {
-  mask-image: url("../../assets/image-annotation-tools/polygon.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/polygon.png");
-}
-.iaw-tool-icon--line {
-  mask-image: url("../../assets/image-annotation-tools/line.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/line.png");
-}
-.iaw-tool-icon--skeleton-point {
-  mask-image: url("../../assets/image-annotation-tools/skeleton-point.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/skeleton-point.png");
-}
-.iaw-tool-icon--point {
-  mask-image: url("../../assets/image-annotation-tools/point.png");
-  -webkit-mask-image: url("../../assets/image-annotation-tools/point.png");
-}
-.iaw-tools .iaw-tool--active {
-  border-color: var(--dm-primary);
-  background: color-mix(
-    in srgb,
-    var(--dm-primary) 20%,
-    var(--iaw-card-bg, #0b1220)
-  );
-  color: var(--dm-primary-hover);
-  box-shadow: inset 0 0 18px
-    color-mix(in srgb, var(--dm-primary) 8%, transparent);
-}
-// 点云深色卡片内的分区、输入及交互状态；浅色主题继续使用下方既有规则。
-.image-annotation-workbench:not(.image-annotation-workbench--light) {
-  .iaw-tools .iaw-tool--active {
-    border-color: #2f72f6;
-    background: #2f72f6;
-    color: #fff;
-    box-shadow: none;
-  }
-  .iaw-tools button:hover:not(:disabled):not(.iaw-tool--active) {
-    border-color: #1e3b5d;
-    background: #101c2d;
-    color: var(--iaw-text-hover);
-  }
-  :deep(.arp-content),
-  :deep(.arp-global-group) {
-    background: var(--iaw-card-bg);
-  }
-  :deep(.adp-form),
-  :deep(.adp-quality-comment-section) {
-    background: var(--iaw-section-bg);
-  }
-  :deep(.arp-result--selected) {
-    border-color: #2e8cf0;
-    background: #12345a;
-    color: #fff;
-  }
-  :deep(.arp-result:hover:not(.arp-result--selected)) {
-    background: var(--iaw-hover-bg);
-  }
-  :deep(.adp-form .ant-input),
-  :deep(.adp-form .ant-select-selector),
-  :deep(.adp-form .ant-select-disabled .ant-select-selector) {
-    border-color: var(--iaw-control-border);
-    background: var(--iaw-input-bg);
-    color: var(--iaw-text);
-  }
-  :deep(.adp-form .ant-radio-wrapper),
-  :deep(.adp-form .ant-checkbox-wrapper),
-  :deep(.adp-form .ant-radio-wrapper-disabled span),
-  :deep(.adp-form .ant-checkbox-wrapper-disabled span),
-  :deep(.adp-form .ant-select-selection-item) {
-    color: var(--iaw-text-secondary);
-  }
-  :deep(.adp-form .ant-input::placeholder),
-  :deep(.adp-form .ant-select-arrow) {
-    color: var(--iaw-text-muted);
-  }
-  :deep(.adp-form .ant-radio-inner),
-  :deep(.adp-form .ant-checkbox-inner) {
-    border-color: var(--iaw-control-border);
-    background: var(--iaw-input-bg);
-  }
-  :deep(.adp-form .ant-radio-checked .ant-radio-inner),
-  :deep(.adp-form .ant-checkbox-checked .ant-checkbox-inner) {
-    border-color: #2f72f6;
-    background: #2f72f6;
-  }
-  :deep(.adp-form .ant-radio-checked .ant-radio-inner::after) {
-    background: #fff;
-  }
-}
-.image-annotation-workbench--light {
-  --iaw-light-card: #fff;
-  --iaw-light-border: #f0f0f0;
-  --iaw-light-background: #f5f7fb;
-  --iaw-light-text-primary: #1f1f1f;
-  --iaw-light-text-secondary: #434343;
-  --iaw-light-text-muted: #595959;
-  --iaw-light-text-disabled: #8c8c8c;
 
-  background: var(--iaw-light-background);
-  color: var(--iaw-light-text-primary);
-}
 .image-annotation-workbench--light .iaw-header {
   border-color: var(--iaw-light-border);
   background: var(--iaw-light-card);
   box-shadow: none;
 }
+
 .image-annotation-workbench--light .iaw-samples button {
   border-color: var(--dm-border);
   background: var(--iaw-light-card);
   color: var(--iaw-light-text-secondary);
 }
+
 .image-annotation-workbench--light .iaw-samples button:hover:not(:disabled),
 .image-annotation-workbench--light .iaw-samples button:focus-visible {
   border-color: var(--dm-primary);
   color: var(--dm-primary);
 }
+
 .image-annotation-workbench--light .iaw-divider {
   background: var(--iaw-light-border);
 }
-.image-annotation-workbench--light .iaw-sample-input,
-.image-annotation-workbench--light .iaw-header-icon,
-.image-annotation-workbench--light .iaw-theme-switch,
-.image-annotation-workbench--light :deep(.arp-sample-comment) {
-  border-color: var(--dm-border) !important;
-  background: var(--iaw-light-card) !important;
-  color: var(--iaw-light-text-secondary) !important;
-}
-.image-annotation-workbench--light .iaw-header-icon:hover:not(:disabled),
-.image-annotation-workbench--light .iaw-header-icon:focus-visible,
-.image-annotation-workbench--light .iaw-theme-switch:hover,
-.image-annotation-workbench--light .iaw-theme-switch:focus-visible,
-.image-annotation-workbench--light
-  :deep(.arp-sample-comment:hover:not(:disabled)),
-.image-annotation-workbench--light :deep(.arp-sample-comment:focus-visible) {
-  border-color: var(--dm-primary) !important;
-  color: var(--dm-primary) !important;
-}
+
 .image-annotation-workbench--light .iaw-status,
 .image-annotation-workbench--light .iaw-mode,
 .image-annotation-workbench--light .iaw-elapsed-time {
   color: var(--iaw-light-text-secondary);
 }
+
 .image-annotation-workbench--light .iaw-sample-input:hover:not(:disabled),
 .image-annotation-workbench--light .iaw-sample-input:focus {
   border-color: var(--dm-primary) !important;
 }
+
 .image-annotation-workbench--light .iaw-sample-total {
   color: var(--iaw-light-text-secondary);
 }
-.image-annotation-workbench--light .iaw-tools {
-  border-color: var(--iaw-light-border);
-  background: var(--iaw-light-card);
-  box-shadow: none;
-}
-.image-annotation-workbench--light .iaw-tools button {
-  color: var(--iaw-light-text-muted);
-}
-.image-annotation-workbench--light
-  .iaw-tools
-  button:not(:disabled)
-  .iaw-tool-icon {
-  background: #000;
-}
-.image-annotation-workbench--light .iaw-tools button:disabled {
-  color: var(--iaw-light-text-disabled);
-  opacity: 0.55;
-}
-.image-annotation-workbench--light .iaw-tools .iaw-tool--active {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary);
-}
+
 .image-annotation-workbench--light :deep(.annotation-canvas) {
   background: transparent;
   color: var(--dm-text);
 }
+
 .image-annotation-workbench--light :deep(.ac-stage) {
   border-color: var(--iaw-light-border);
   background: var(--iaw-light-background);
   box-shadow: none;
 }
+
 .image-annotation-workbench--light :deep(.annotation-timeline) {
   box-shadow: none;
   --atl-panel: var(--iaw-light-card);
@@ -2037,154 +1895,13 @@ function handleToolDragStart(
   --atl-loaded: #e2e2e2;
   --atl-pointer: #000;
 }
+
 .image-annotation-workbench--light :deep(.ac-result--rectangle) {
   border-color: var(--ac-label-color, var(--dm-primary));
-  background: color-mix(
-    in srgb,
-    var(--ac-label-color, var(--dm-primary)) 8%,
-    transparent
-  );
 }
-.image-annotation-workbench--light :deep(.ac-result span) {
-  background: var(--ac-label-color, var(--dm-primary));
-  color: #fff;
-}
+
 .image-annotation-workbench--light
   :deep(.ac-result--selected.ac-result--rectangle) {
   border-color: var(--ac-label-color, var(--dm-primary-active));
-}
-.image-annotation-workbench--light :deep(.annotation-result-panel) {
-  border-color: var(--iaw-light-border);
-  background: var(--iaw-light-card);
-  color: var(--dm-text);
-  box-shadow: none;
-}
-.image-annotation-workbench--light :deep(.arp-content),
-.image-annotation-workbench--light :deep(.arp-global-group) {
-  background: var(--iaw-light-card);
-}
-.image-annotation-workbench--light :deep(.arp-tabs) {
-  border-color: var(--iaw-light-border);
-  background: var(--iaw-light-background);
-}
-.image-annotation-workbench--light :deep(.arp-tabs button),
-.image-annotation-workbench--light :deep(.arp-close-button),
-.image-annotation-workbench--light :deep(.arp-group-eye),
-.image-annotation-workbench--light :deep(.arp-group-toggle),
-.image-annotation-workbench--light :deep(.arp-filter-button),
-.image-annotation-workbench--light :deep(.arp-result-delete),
-.image-annotation-workbench--light :deep(.arp-comment-delete),
-.image-annotation-workbench--light :deep(.arp-visible) {
-  color: var(--iaw-light-text-muted);
-}
-.image-annotation-workbench--light :deep(.arp-tabs .arp-tab--active) {
-  color: var(--dm-primary);
-}
-.image-annotation-workbench--light :deep(.arp-header),
-.image-annotation-workbench--light :deep(.arp-list),
-.image-annotation-workbench--light :deep(.arp-comments-list),
-.image-annotation-workbench--light :deep(.arp-global-group) {
-  border-color: var(--iaw-light-border);
-}
-.image-annotation-workbench--light :deep(.arp-comments-list) {
-  --arp-review-border: var(--iaw-light-border);
-  --arp-review-background: var(--iaw-light-card);
-  --arp-review-header-background: var(--iaw-light-background);
-  --arp-review-text: var(--iaw-light-text-primary);
-  --arp-review-muted: var(--iaw-light-text-secondary);
-  --arp-deleted-text: #bfbfbf;
-  --arp-deleted-background: #f5f5f5;
-}
-.image-annotation-workbench--light :deep(.arp-header strong),
-.image-annotation-workbench--light :deep(.arp-group h3),
-.image-annotation-workbench--light :deep(.arp-comment-label) {
-  color: var(--arp-comment-color, var(--dm-text));
-}
-.image-annotation-workbench--light :deep(.arp-search),
-.image-annotation-workbench--light :deep(.arp-filter-button),
-.image-annotation-workbench--light :deep(.arp-result) {
-  border-color: var(--dm-border);
-  background: var(--iaw-light-card);
-  color: var(--iaw-light-text-secondary);
-}
-.image-annotation-workbench--light :deep(.arp-search input) {
-  color: var(--iaw-light-text-primary);
-}
-.image-annotation-workbench--light :deep(.arp-search input::placeholder) {
-  color: var(--iaw-light-text-muted);
-}
-.image-annotation-workbench--light :deep(.arp-group em),
-.image-annotation-workbench--light :deep(.arp-empty .ant-empty-description) {
-  color: var(--iaw-light-text-muted);
-}
-.image-annotation-workbench--light :deep(.arp-comment),
-.image-annotation-workbench--light :deep(.arp-comment-header),
-.image-annotation-workbench--light :deep(.arp-comment-label) {
-  color: var(--arp-comment-color, var(--iaw-light-text-primary));
-}
-.image-annotation-workbench--light :deep(.arp-comment-reason) {
-  color: var(--arp-comment-color, var(--iaw-light-text-secondary));
-}
-.image-annotation-workbench--light :deep(.arp-group-dot) {
-  background: var(--dm-primary);
-}
-.image-annotation-workbench--light :deep(.arp-result--selected) {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary-active);
-}
-.image-annotation-workbench--light :deep(.arp-result-index) {
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary-active);
-}
-.image-annotation-workbench--light :deep(.arp-result-source--manual) {
-  color: var(--dm-success);
-}
-.image-annotation-workbench--light :deep(.arp-global-header) {
-  background: transparent;
-  color: var(--dm-text);
-}
-.image-annotation-workbench--light :deep(.annotation-detail-panel) {
-  border-color: var(--iaw-light-border);
-  background: var(--iaw-light-card);
-  color: var(--dm-text);
-  box-shadow: none;
-}
-.image-annotation-workbench--light :deep(.adp-header) {
-  border-color: var(--iaw-light-border);
-}
-.image-annotation-workbench--light :deep(.adp-quality-comment-divider) {
-  background: var(--iaw-light-border);
-}
-.image-annotation-workbench--light :deep(.adp-quality-comment-header) {
-  color: var(--dm-text);
-}
-.image-annotation-workbench--light :deep(.adp-footer) {
-  border-color: var(--iaw-light-border);
-  background: var(--iaw-light-card);
-}
-.image-annotation-workbench--light :deep(.adp-field),
-.image-annotation-workbench--light :deep(.adp-fieldset),
-.image-annotation-workbench--light :deep(.adp-option) {
-  color: var(--iaw-light-text-secondary);
-}
-.image-annotation-workbench--light :deep(.adp-close-button) {
-  color: var(--iaw-light-text-muted);
-}
-.image-annotation-workbench--light :deep(.adp-field .ant-input),
-.image-annotation-workbench--light :deep(.adp-field .ant-input-number),
-.image-annotation-workbench--light :deep(.adp-field .ant-input-number-input),
-.image-annotation-workbench--light :deep(.adp-field .ant-select-selector) {
-  border-color: var(--dm-border) !important;
-  background: var(--iaw-light-card) !important;
-  color: var(--iaw-light-text-primary) !important;
-}
-.image-annotation-workbench--light :deep(.adp-quality-comment-button) {
-  border-color: var(--dm-primary);
-  background: var(--dm-primary);
-}
-.image-annotation-workbench--light :deep(.adp-quality-comment-button:hover) {
-  border-color: var(--dm-primary-hover);
-  background: var(--dm-primary-hover);
 }
 </style>

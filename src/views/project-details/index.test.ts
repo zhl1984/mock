@@ -193,7 +193,7 @@ describe("项目详情复用新建表单", () => {
     expect(
       page.querySelectorAll('.ant-switch[aria-checked="true"]'),
     ).toHaveLength(0);
-    expect(page.textContent).not.toContain("达标准确度");
+    expect(page.textContent).not.toContain("达标覆盖率");
     expect(page.textContent).not.toContain("轮数上限");
   });
   it("同一角色的多位成员全部回显，缺失的名称使用成员编号", async () => {

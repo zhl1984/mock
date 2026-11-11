@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import Box from '../objects/Box';
+import { renderObjectFill } from '../utils/objectFill';
 // import { Event } from '../config';
 import Render from './Render';
 import PointCloud from '../PointCloud';
@@ -246,7 +247,14 @@ export default class MainRenderView extends Render {
         }
     }
 
+    /** 轮廓沿用原有高亮规则，面填充始终使用对象标签色。 */
     renderBox(box: Box, color?: THREE.Color) {
+        renderObjectFill(
+            box,
+            this.renderer,
+            this.camera,
+            !!this.pointCloud.selectionMap[box.uuid] || this.pointCloud.hoveredObject === box,
+        );
         let boxMaterial = box.material as THREE.LineBasicMaterial;
 
         if (box.dashed) {

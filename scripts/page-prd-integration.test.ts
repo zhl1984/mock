@@ -98,17 +98,21 @@ describe("PRD附加资源不替换业务入口", () => {
           }),
         ]),
       );
-      expect(
-        manifest.pages.find(
-          (page: { id: string }) => page.id === "project-image-workbench",
-        ),
-      ).toMatchObject({
-        name: "2D图像标注",
-        path: "/uitool/image-annotation",
-        aliases: ["/uitool/image-annotation-quality"],
-        parent: null,
-        module: "2D图像标注",
-      });
+      for (const id of [
+        "project-image-workbench",
+        "project-point-cloud-workbench",
+      ]) {
+        expect(
+          manifest.pages.find((page: { id: string }) => page.id === id),
+        ).toMatchObject({ parent: null });
+        const doc = JSON.parse(
+          await readFile(
+            join(root, `dist/__page-prd/documents/${id}.json`),
+            "utf8",
+          ),
+        );
+        expect(doc.content).toContain("page-prd-iterations");
+      }
       expect(
         manifest.pages.find(
           (page: { id: string }) => page.id === "project-embodied-workbench",

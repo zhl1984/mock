@@ -81,8 +81,8 @@
                     <template #icon><RollbackOutlined /></template>
                 </HeaderActionIcon>
                 <HeaderActionIcon
-                    :title="qc$('submit')"
-                    :aria-label="qc$('submit')"
+                    :title="qc$('approve')"
+                    :aria-label="qc$('approve')"
                     :disabled="blocking || qcBusy || !currentFrame"
                     @click="handleReviewSubmit"
                 >
@@ -103,18 +103,31 @@
                 </template>
             </HeaderActionIcon>
         </div>
-        <QcCommentModal
-            v-model:visible="rejectVisible"
+        <a-modal
+            :visible="rejectVisible"
             :title="qc$('rejectTitle')"
-            :placeholder="qc$('rejectPlaceholder')"
-            :busy="qcBusy"
-            @submit="handleRejectConfirm"
-        />
+            :ok-text="qc$('confirmReject')"
+            :cancel-text="qc$('cancel')"
+            :confirm-loading="qcBusy"
+            :cancel-button-props="{ disabled: qcBusy }"
+            :closable="!qcBusy"
+            :mask-closable="!qcBusy"
+            :keyboard="!qcBusy"
+            :width="480"
+            wrapClassName="designer-modal qc-comment-modal"
+            centered
+            @ok="handleRejectConfirm"
+            @cancel="handleRejectClose"
+        >
+            <template #closeIcon><CloseCircleOutlined /></template>
+            {{ qc$('rejectMessage') }}
+        </a-modal>
     </div>
 </template>
 
 <script setup lang="ts">
     import {
+        CloseCircleOutlined,
         FullscreenExitOutlined,
         FullscreenOutlined,
         QuestionCircleOutlined,
@@ -134,9 +147,7 @@
     import HeaderActionIcon from './components/HeaderActionIcon.vue';
     import HeaderStatusPill from './components/HeaderStatusPill.vue';
     import useQcComments from '../Qc/useQcComments';
-    import QcCommentModal from '../Qc/QcCommentModal.vue';
     import * as qcLocale from '../Qc/lang';
-    import type { QcCommentNature } from '../../common/qcComments';
 
     let {
         $$,
@@ -173,14 +184,20 @@
     const qc$ = editor.bindLocale(qcLocale);
     const rejectVisible = ref(false);
 
-    /** 驳回当前样本前要求填写原因，忙碌期间不重复打开。 */
+    /** 驳回前仅二次确认，忙碌期间不重复打开。 */
     function handleReject() {
         if (!blocking.value && !qcBusy.value) rejectVisible.value = true;
     }
 
-    /** 保存驳回原因和结论后关闭；失败保留输入以便重试。 */
-    async function handleRejectConfirm(payload: { content: string; nature: QcCommentNature }) {
-        if (await finishReview('reject', payload.content, payload.nature)) {
+    /** 保存期间不能关闭，取消确认不会修改审核记录。 */
+    function handleRejectClose() {
+        if (!qcBusy.value) rejectVisible.value = false;
+    }
+
+    /** 无需填写内容即可确认；保存失败保留弹窗以便重试。 */
+    async function handleRejectConfirm() {
+        if (!rejectVisible.value || blocking.value || qcBusy.value) return;
+        if (await finishReview('reject')) {
             rejectVisible.value = false;
             editor.showMsg('warning', qc$('rejected'));
         }
@@ -191,7 +208,7 @@
         if (await finishReview('pass')) editor.showMsg('success', qc$('passed'));
     }
 
-    // 切换样本或退出质检模式时丢弃未确认的弹窗草稿。
+    // 切换样本或退出质检模式时关闭未确认弹窗。
     watch([clipId, isQcMode], () => {
         rejectVisible.value = false;
     });

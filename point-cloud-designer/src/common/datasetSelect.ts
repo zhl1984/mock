@@ -1,6 +1,6 @@
 /**
  * Demo dataset switch:
- * - trial (default): xtreme1-lidar-fusion-trial via /trial/* (multi-clip task)
+ * - trial (default): ONCE once-000092 continuous 20 frames, six cameras via /trial/*
  * - tiny / demo: generated public/demo PCD clips (multi-clip task; first clip keeps 6 frames)
  *
  * Switch: ?dataset=trial | ?dataset=tiny

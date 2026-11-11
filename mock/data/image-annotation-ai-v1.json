@@ -1,0 +1,56 @@
+{
+  "models": [
+    {
+      "id": "general-detection",
+      "name": "通用目标检测（模拟）",
+      "detections": [
+        {
+          "label": "小轿车",
+          "confidence": 0.93,
+          "x": 18,
+          "y": 44,
+          "width": 24,
+          "height": 25
+        },
+        {
+          "label": "行人",
+          "confidence": 0.81,
+          "x": 65,
+          "y": 38,
+          "width": 8,
+          "height": 32
+        },
+        {
+          "label": "摩托车",
+          "confidence": 0.56,
+          "x": 77,
+          "y": 54,
+          "width": 14,
+          "height": 24
+        }
+      ]
+    },
+    {
+      "id": "road-detection",
+      "name": "道路车辆检测（模拟）",
+      "detections": [
+        {
+          "label": "公交车",
+          "confidence": 0.91,
+          "x": 12,
+          "y": 34,
+          "width": 30,
+          "height": 34
+        },
+        {
+          "label": "卡车",
+          "confidence": 0.74,
+          "x": 53,
+          "y": 42,
+          "width": 27,
+          "height": 29
+        }
+      ]
+    }
+  ]
+}

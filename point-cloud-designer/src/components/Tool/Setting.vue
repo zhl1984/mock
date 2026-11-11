@@ -1,272 +1,218 @@
 <template>
     <div class="setting" role="dialog" :aria-label="$$('setting_workspace')">
-        <div class="wrap">
-            <AnnotationRangeSettings />
-            <!-- image -->
-            <div class="title2">
-                <span style="vertical-align: middle; margin-right: 10px">{{
-                    $$('setting_imgview')
-                }}</span>
-                <!-- <div class="divider"></div> -->
-            </div>
-            <div class="wrap">
-                <div style="padding: 6px 0px">
-                    <a-checkbox
-                        v-if="state.config.projectPoint4"
-                        v-model:checked="state.config.renderRect"
-                        >{{ $$('setting_rect') }}</a-checkbox
-                    >
-                    <a-checkbox
-                        v-if="state.config.projectPoint8"
-                        v-model:checked="state.config.renderBox"
-                        >{{ $$('setting_box') }}</a-checkbox
-                    >
-
-                    <a-checkbox
-                        v-if="state.config.projectMap3d"
-                        v-model:checked="state.config.renderProjectBox"
-                        >{{ $$('setting_projectbox') }}</a-checkbox
-                    >
-                    <a-checkbox v-model:checked="state.config.renderProjectPoint">{{
-                        $$('setting_projectpoint')
-                    }}</a-checkbox>
+        <header class="pcs-title">{{ $$('setting_title') }}</header>
+        <section class="pcs-section"><AnnotationRangeSettings /></section>
+        <section class="pcs-section">
+            <h3>{{ $$('setting_pointview') }}</h3>
+            <div class="pcs-row">
+                <span>{{ $$('setting_backgroundColor') }}</span>
+                <div class="pcs-controls">
+                    <a-tooltip trigger="click" placement="topLeft">
+                        <template #title>
+                            <color-picker
+                                :isWidget="true"
+                                pickerType="chrome"
+                                useType="pure"
+                                :disableAlpha="true"
+                                :disableHistory="true"
+                                v-model:pureColor="iState.backgroudColor"
+                                @pureColorChange="updateBackgroundColor"
+                            />
+                        </template>
+                        <button
+                            type="button"
+                            class="pcs-color-swatch"
+                            :aria-label="$$('setting_backgroundColor')"
+                            :style="{ background: iState.backgroudColor }"
+                        ></button>
+                    </a-tooltip>
                 </div>
             </div>
-            <!-- pointCloud background color-->
-            <div class="title2">
-                <span style="vertical-align: middle; margin-right: 10px">{{
-                    $$('setting_backgroundColor')
-                }}</span>
-                <!-- <div class="divider"></div> -->
-            </div>
-            <div class="wrap">
-                <a-tooltip trigger="click" placement="topLeft">
-                    <template #title>
-                        <color-picker
-                            :isWidget="true"
-                            pickerType="chrome"
-                            useType="pure"
-                            :disableAlpha="true"
-                            :disableHistory="true"
-                            v-model:pureColor="iState.backgroudColor"
-                            @pureColorChange="updateBackgroundColor"
-                        />
-                    </template>
-                    <div
-                        style="
-                            height: 16px;
-                            display: inline-block;
-                            width: 16px;
-                            border: 1px solid white;
-                        "
-                        :style="{ background: iState.backgroudColor }"
-                    ></div>
-                </a-tooltip>
-                <a-button type="dashed" class="reset" size="small" @click="onResetBg">{{
-                    $$('setting_pointreset')
-                }}</a-button>
-            </div>
-            <!-- show point -->
-            <div class="title2">
-                <span style="vertical-align: middle; margin-right: 10px">{{
-                    $$('setting_pointview')
-                }}</span>
-                <!-- <div class="divider"></div> -->
-            </div>
-            <div class="wrap">
-                <div class="title3"
-                    >{{ $$('setting_pointsize')
-                    }}<a-button type="dashed" class="reset" size="small" @click="onResetSize">{{
-                        $$('setting_pointreset')
-                    }}</a-button>
-                </div>
+            <div class="pcs-slider-row">
+                <label id="pcs-size-label">{{ $$('setting_pointsize') }}</label>
                 <a-slider
-                    style="width: 200px; margin: 0px; margin-top: 5px"
                     v-model:value="config.pointSize"
                     :tip-formatter="formatter"
-                    :min="1"
+                    :min="0.1"
                     :max="10"
                     :step="0.1"
+                    :aria-label="$$('setting_pointsize')"
                     @change="() => update('pointSize')"
                 />
-                <div class="title3"
-                    >{{ $$('setting_brightness')
-                    }}<a-button
-                        type="dashed"
-                        class="reset"
-                        size="small"
-                        @click="onResetBrightness"
-                        >{{ $$('setting_pointreset') }}</a-button
-                    >
-                </div>
+                <output aria-labelledby="pcs-size-label">{{ config.pointSize }}</output>
+            </div>
+            <div class="pcs-slider-row">
+                <label id="pcs-brightness-label">{{ $$('setting_brightness') }}</label>
                 <a-slider
-                    style="width: 200px; margin: 0px; margin-top: 5px"
                     v-model:value="config.brightness"
                     :tip-formatter="formatter"
                     :min="0.1"
                     :max="2"
                     :step="0.1"
+                    :aria-label="$$('setting_brightness')"
                     @change="() => update('brightness')"
                 />
+                <output aria-labelledby="pcs-brightness-label">{{ config.brightness }}</output>
             </div>
-            <div class="wrap">
-                <div class="title3"
-                    >{{ $$('setting_pointcolor') }}
-                    <br />
-                    <a-radio-group
-                        v-model:value="config.pointColorMode"
-                        size="small"
-                        style="font-size: 12px; margin-top: 5px"
+            <div class="pcs-row pcs-color-mode">
+                <span>{{ $$('setting_pointcolor') }}</span>
+                <a-radio-group v-model:value="config.pointColorMode" size="small">
+                    <a-radio-button :value="ColorModeEnum.PURE">{{
+                        $$('setting_colorsingle')
+                    }}</a-radio-button>
+                    <a-radio-button :value="ColorModeEnum.HEIGHT">{{
+                        $$('setting_colorheight')
+                    }}</a-radio-button>
+                    <a-radio-button v-if="config.pointInfo.hasRGB" :value="ColorModeEnum.RGB"
+                        >RGB</a-radio-button
                     >
-                        <a-radio-button
-                            style="width: 80px; text-align: center"
-                            :value="ColorModeEnum.PURE"
-                        >
-                            {{ $$('setting_colorsingle') }}
-                        </a-radio-button>
-                        <a-radio-button
-                            style="width: 80px; text-align: center"
-                            :value="ColorModeEnum.HEIGHT"
-                        >
-                            {{ $$('setting_colorheight') }}
-                        </a-radio-button>
-
-                        <a-radio-button
-                            v-if="config.pointInfo.hasRGB"
-                            style="width: 100px; text-align: center"
-                            :value="ColorModeEnum.RGB"
-                        >
-                            {{ 'RGB' }}
-                        </a-radio-button>
-                    </a-radio-group>
-                </div>
+                </a-radio-group>
             </div>
             <ColorSlider />
-            <div class="wrap" v-if="config.pointInfo.hasIntensity">
-                <div class="title3"
-                    >{{ $$('setting_colorintensity') }}
+            <template v-if="config.pointInfo.hasIntensity">
+                <div class="pcs-row">
+                    <span>{{ $$('setting_colorintensity') }}</span>
                     <a-switch
+                        v-model:checked="config.openIntensity"
                         size="small"
-                        style="margin-top: 5px; float: right"
-                        v-model:checked="state.config.openIntensity"
+                        :aria-label="$$('setting_colorintensity')"
                     />
                 </div>
-                <div class="title3" style="padding-top: 10px">
+                <div class="pcs-range-inputs">
                     <a-input-number
                         v-model:value="config.pointIntensity[0]"
                         size="small"
                         :min="0"
                         :max="255"
-                        style="width: 80px"
-                    ></a-input-number>
+                    />
+                    <span>~</span>
                     <a-input-number
                         v-model:value="config.pointIntensity[1]"
                         size="small"
                         :min="0"
                         :max="255"
-                        style="width: 80px"
-                    ></a-input-number>
+                    />
                     <a-button
+                        class="pcs-reset-icon"
                         :title="$$('setting_pointreset')"
+                        :aria-label="$$('setting_pointreset')"
                         size="small"
-                        style="border: none"
                         @click="onResetIntensity"
-                    >
-                        <template #icon>
-                            <RetweetOutlined />
-                        </template>
-                    </a-button>
+                        ><RetweetOutlined
+                    /></a-button>
                 </div>
-                <div style="margin: 5px 0 0 5px; margin-top: 5px; width: 180px" class="title3">
-                    <a-slider
-                        range
-                        v-model:value="config.pointIntensity"
-                        :min="0"
-                        :max="255"
-                        :step="0.1"
-                    />
-                </div>
+                <a-slider
+                    class="pcs-range-slider"
+                    range
+                    v-model:value="config.pointIntensity"
+                    :min="0"
+                    :max="255"
+                    :step="0.1"
+                    :aria-label="$$('setting_colorintensity')"
+                />
+            </template>
+        </section>
+        <section v-if="!_config.noUtility" class="pcs-section">
+            <h3>{{ $$('utility') }}</h3>
+            <div class="pcs-row">
+                <span>{{ $$('setting_image_hover_guide') }} <kbd class="pcs-hotkey">Y</kbd></span>
+                <a-switch
+                    v-model:checked="config.showImageHoverGuide"
+                    size="small"
+                    :aria-label="$$('setting_image_hover_guide')"
+                />
             </div>
-            <div class="title2" v-if="!_config.noUtility">
-                <span style="vertical-align: middle; margin-right: 10px">{{ $$('utility') }}</span>
-                <!-- <div class="divider"></div> -->
+            <div class="pcs-row">
+                <span>{{ $$('measure') }}</span>
+                <a-switch
+                    v-model:checked="iState.measureOpen"
+                    @change="onMeasureSwitch"
+                    size="small"
+                    :aria-label="$$('measure')"
+                />
             </div>
-            <div class="wrap" v-if="!_config.noUtility">
-                <div class="title3"
-                    >{{ $$('measure') }}
-                    <a-switch
-                        v-model:checked="iState.measureOpen"
-                        @change="onMeasureSwitch"
-                        size="small"
-                        style="float: right; margin-top: 5px"
-                    />
-                </div>
-                <div v-for="item in iState.measureConfig" :key="item.id" class="title3">
-                    {{ $$('measure_radius') }}
-                    <a-button
-                        size="small"
-                        @click="() => delMeasure(item.id)"
-                        style="float: right; border: none"
-                    >
-                        <template #icon>
-                            <DeleteOutlined />
-                        </template>
-                    </a-button>
-                    <a-input-number
-                        style="width: 100px; float: right"
-                        size="small"
-                        :min="0"
-                        :max="999"
-                        @change="() => updateMeasure(item.id)"
-                        v-model:value="item.radius"
-                    />
-                </div>
-                <div class="title3">
-                    <a-button size="small" style="width: 100%" @click="addMeasure">
-                        <template #icon>
-                            <PlusOutlined />
-                        </template>
-                        {{ $$('measure_add') }}
-                    </a-button>
-                </div>
-            </div>
-            <div class="pc-setting-reset">
+            <div
+                v-for="item in iState.measureConfig"
+                :key="item.id"
+                class="pcs-row pcs-measure-row"
+            >
+                <span>{{ $$('measure_radius') }}</span>
+                <a-input-number
+                    size="small"
+                    :min="0"
+                    :max="999"
+                    @change="() => updateMeasure(item.id)"
+                    v-model:value="item.radius"
+                />
                 <a-button
+                    class="pcs-reset-icon"
+                    size="small"
+                    :aria-label="$$('setting_delete_measure')"
+                    @click="() => delMeasure(item.id)"
+                    ><DeleteOutlined
+                /></a-button>
+            </div>
+            <a-button class="pcs-add-measure" size="small" @click="addMeasure"
+                ><template #icon><PlusOutlined /></template>{{ $$('measure_add') }}</a-button
+            >
+        </section>
+        <section class="pcs-section">
+            <h3>{{ $$('setting_results') }}</h3>
+            <div class="pcs-row">
+                <span>{{ $$('setting_show_labels') }} <kbd class="pcs-hotkey">M</kbd></span>
+                <div class="pcs-controls">
+                    <button
+                        type="button"
+                        class="pcs-label-settings"
+                        :aria-label="$$('setting_label_settings')"
+                        :title="$$('setting_label_settings')"
+                        @click="emit('labelSettings')"
+                        ><SettingOutlined
+                    /></button>
+                    <a-switch
+                        v-model:checked="config.showLabel"
+                        size="small"
+                        :aria-label="$$('setting_show_labels')"
+                        @change="redrawLabels"
+                    />
+                </div>
+            </div>
+        </section>
+        <section class="pcs-section">
+            <h3>{{ $$('setting_other') }}</h3>
+            <div class="pcs-row">
+                <span>{{ $$('setting_qc_mode') }}</span>
+                <a-switch
+                    :checked="isQcMode"
+                    size="small"
                     :disabled="clearDisabled || qcBusy"
-                    :loading="clearPending"
-                    @click="onClearAllData"
-                >
-                    {{ $$('setting_clear_all') }}
-                </a-button>
+                    :aria-label="$$('setting_qc_mode')"
+                    @change="handleQcModeChange"
+                />
             </div>
-            <div class="pc-setting-bottom-settings">
-                <div class="pc-setting-mode-row">
-                    <span>{{ $$('setting_qc_mode') }}</span>
-                    <a-switch
-                        :checked="isQcMode"
-                        size="small"
-                        :disabled="clearDisabled || qcBusy"
-                        :aria-label="$$('setting_qc_mode')"
-                        @change="handleQcModeChange"
-                    />
-                </div>
-                <div class="pc-setting-mode-row" v-if="state.isSeriesFrame">
-                    {{ $$('setting_timeline') }}
-                    <a-switch
-                        v-model:checked="config.showTimeline"
-                        :aria-label="$$('setting_timeline')"
-                        size="small"
-                    />
-                </div>
+            <div v-if="state.isSeriesFrame" class="pcs-row">
+                <span>{{ $$('setting_timeline') }}</span>
+                <a-switch
+                    v-model:checked="config.showTimeline"
+                    :aria-label="$$('setting_timeline')"
+                    size="small"
+                />
             </div>
-        </div>
+            <a-button
+                class="pcs-clear"
+                :disabled="clearDisabled || qcBusy"
+                :loading="clearPending"
+                @click="onClearAllData"
+                >{{ $$('setting_clear_all') }}</a-button
+            >
+        </section>
     </div>
 </template>
 
 <script setup lang="ts">
     import { watch, onMounted, reactive, ref, computed } from 'vue';
     import * as THREE from 'three';
-    import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
+    import { DeleteOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons-vue';
     // import { getColorRange } from '../../utils';
     import * as _ from 'lodash';
     import { useInjectState, useInjectEditor } from '../../state';
@@ -373,7 +319,12 @@
     }
 
     // ***************Props and Emits***************
-    const emit = defineEmits(['close']);
+    const emit = defineEmits(['close', 'labelSettings']);
+
+    /** 与 M 快捷键共用显示状态，切换后立即刷新画布文字。 */
+    function redrawLabels(): void {
+        editor.pc.render();
+    }
 
     // *********************************************
     const formatter = (value: number) => {
@@ -409,10 +360,6 @@
         if (props.config?.noUtility) return;
         iState.measureConfig = iState.measureConfig.filter((item: IMeasure) => item.id !== id);
         editor.viewManager.delTrackCircle(id);
-    }
-    function onResetBg() {
-        iState.backgroudColor = '#000';
-        updateBackgroundColor();
     }
     const updateMeasure = _.debounce((id: number) => {
         const item = iState.measureConfig.find((item: IMeasure) => item.id === id);
@@ -454,17 +401,8 @@
         // console.log('update config', type, options);
     }, 200);
 
-    function onResetSize() {
-        config.pointSize = 0.1;
-        update('pointSize');
-    }
-
     function onResetIntensity() {
         config.pointIntensity = [0, 255];
-    }
-    function onResetBrightness() {
-        config.brightness = 1;
-        update('brightness');
     }
     watch(
         () => config.pointColorMode,
@@ -517,115 +455,232 @@
 </script>
 
 <style lang="less">
-    .setting {
+    // The 3D app uses Ant 2; keep the Ant 4 settings geometry and palette local to this popover.
+    .pc-workbench-settings-popover .setting {
         box-sizing: border-box;
-        width: 216px;
-        // 外层内容容器统一滚动，避免出现两条滚动条及箭头被裁切。
-        max-width: 100%;
+        width: 264px;
+        max-width: calc(100vw - 96px);
         color: #dce6f5;
-        font-size: 14px;
-        line-height: 22px;
-        .wrap {
-            padding-left: 0;
-        }
-        .title2 {
-            margin-top: 12px;
-            margin-bottom: 8px;
-            color: #dce6f5;
-            font-size: 13px;
-            font-weight: 600;
-        }
-        .title3 {
-            min-height: 32px;
-            color: #b7c4d7;
-            font-size: 13px;
-            line-height: 26px;
-        }
-        .pc-setting-mode-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            min-height: 40px;
-            gap: 24px;
-            color: #dce6f5;
-            font-size: 13px;
+        font-size: 0.8125rem;
+        line-height: 1.5714286;
+        .pcs-title {
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--pc-settings-border);
+            text-align: center;
+            font-size: 1rem;
             font-weight: 400;
             line-height: 1.5714286;
         }
-        // 模式和时间轴统一置于内容末尾，随面板内部滚动访问。
-        .pc-setting-bottom-settings {
-            margin-top: 12px;
+        .pcs-section {
+            padding: 12px 0;
         }
-        .pc-setting-mode-row .ant-switch {
-            background: #2a405d;
+        .pcs-section + .pcs-section {
+            border-top: 1px solid var(--pc-settings-border);
         }
-        .pc-setting-mode-row .ant-switch-checked {
-            background: #1677ff;
+        .pcs-section:last-child {
+            padding-bottom: 0;
         }
-
-        .pc-setting-reset {
-            margin-top: 12px;
+        .pcs-section h3 {
+            margin: 0 0 4px;
+            color: inherit;
+            font-size: inherit;
+            font-weight: 600;
+            line-height: inherit;
         }
-
-        .pc-setting-reset .ant-btn {
+        .pcs-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 34px;
+            padding-left: 8px;
+            gap: 24px;
+        }
+        .pcs-slider-row {
+            display: grid;
+            grid-template-columns: 84px minmax(0, 1fr) 38px;
+            align-items: center;
+            gap: 8px;
+            min-height: 34px;
+            > label {
+                padding-left: 8px;
+            }
+            output {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .ant-slider {
+                margin: 10px 5px;
+            }
+        }
+        .pcs-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pcs-label-settings {
+            display: grid;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            place-items: center;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: #a7b5c9;
+            cursor: pointer;
+            font-size: 1rem;
+            &:hover,
+            &:focus-visible {
+                color: #4096ff;
+                background: #101c2d;
+            }
+        }
+        .pcs-hotkey {
+            margin-left: 8px;
+            color: #8798b1;
+            font: inherit;
+        }
+        .pcs-color-swatch {
+            width: 16px;
+            height: 16px;
+            padding: 0;
+            border: 1px solid #dce6f5;
+            cursor: pointer;
+        }
+        .pcs-color-mode {
+            flex-wrap: wrap;
+            gap: 4px 12px;
+        }
+        .pcs-range-inputs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 34px;
+            padding-left: 8px;
+            .ant-input-number {
+                flex: 1;
+                min-width: 0;
+                width: 0;
+            }
+        }
+        .pcs-range-slider {
+            margin: 10px 5px 10px 13px;
+        }
+        .pcs-measure-row {
+            gap: 8px;
+            > span {
+                flex: 1;
+            }
+            .ant-input-number {
+                width: 80px;
+            }
+        }
+        .pcs-add-measure {
+            width: 100%;
+            margin-top: 8px;
+        }
+        .ant-btn.pcs-clear {
             width: 100%;
             height: 32px;
-            border: 1px solid #2a405d;
+            margin-top: 12px;
             border-radius: 6px;
+        }
+        .ant-switch {
+            background: #494f59;
+            min-width: 28px;
+        }
+        .ant-switch-checked {
+            background: #1677ff;
+        }
+        .ant-switch-handle::before {
+            background: #fff;
+        }
+        .ant-input-number,
+        .ant-radio-button-wrapper,
+        .ant-btn {
             background: #0b1220;
+            border-color: #2a405d;
+            color: inherit;
+            font-size: inherit;
+            box-shadow: none;
+        }
+        .ant-input-number {
+            border-radius: 4px;
+        }
+        .ant-input-number-input {
+            color: inherit;
+            font-family: inherit;
+        }
+        .ant-input-number-handler-wrap {
+            background: #0f1726;
+        }
+        .ant-input-number-handler {
+            border-color: #2a405d;
+        }
+        .ant-input-number-handler .anticon {
             color: #dce6f5;
-            font-size: 13px;
         }
-        .reset {
-            border: 1px solid #6d7278;
-            color: #6d7278;
-            float: right;
-            font-size: 12px;
+        .ant-btn {
+            border-radius: 4px;
         }
-    }
-    .setting .ant-switch {
-        background: #536076;
-    }
-    .setting .ant-switch-checked {
-        background: #1677ff;
-    }
-    .setting .ant-checkbox-wrapper {
-        margin: 0 10px 10px 0;
-        color: #dce6f5;
-        font-size: 13px;
-    }
-    .setting .ant-checkbox-inner {
-        background: #0b1220;
-        border-color: #2a405d;
-        border-radius: 4px;
-    }
-    .setting .ant-checkbox-checked .ant-checkbox-inner {
-        background: #1677ff;
-        border-color: #1677ff;
-    }
-    .setting .ant-input-number,
-    .setting .ant-radio-button-wrapper,
-    .setting .ant-btn {
-        background: #0b1220;
-        border-color: #2a405d;
-        color: #dce6f5;
-    }
-    .setting .ant-input-number-input {
-        color: #dce6f5;
-    }
-    .setting .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-        color: #1677ff;
-        border-color: #1677ff;
-    }
-    .setting .ant-slider-track {
-        background: #1677ff;
-    }
-    .setting .ant-slider-handle {
-        background: #fff;
-        border-color: #1677ff;
-    }
-    .setting .pc-setting-reset .ant-btn:hover:not(:disabled) {
-        color: #4096ff;
-        border-color: #4096ff;
+        .ant-btn > span {
+            vertical-align: baseline;
+        }
+        .ant-btn:hover:not(:disabled),
+        .ant-btn:focus-visible {
+            color: #4096ff;
+            border-color: #4096ff;
+        }
+        .ant-btn:disabled {
+            color: #4f5d72;
+        }
+        .ant-btn.pcs-reset-icon {
+            display: grid;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            place-items: center;
+            border-color: transparent;
+            background: transparent;
+        }
+        .ant-radio-group {
+            display: inline-flex;
+        }
+        .ant-radio-button-wrapper {
+            padding: 0 10px;
+        }
+        .ant-radio-button-wrapper:first-child {
+            border-radius: 4px 0 0 4px;
+        }
+        .ant-radio-button-wrapper:last-child {
+            border-radius: 0 4px 4px 0;
+        }
+        .ant-radio-button-wrapper::before {
+            background: #2a405d;
+        }
+        .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+            background: #0b1220;
+            color: #1677ff;
+            border-color: #1677ff;
+        }
+        .ant-slider-rail {
+            background: #3b4657;
+        }
+        .ant-slider:hover .ant-slider-rail {
+            background: #4b596d;
+        }
+        .ant-slider-track {
+            background: #1677ff;
+        }
+        .ant-slider-handle {
+            background: #fff;
+            border: 2px solid #1677ff;
+        }
+        .ant-slider:hover .ant-slider-track {
+            background: #4096ff;
+        }
+        .ant-slider:hover .ant-slider-handle {
+            border-color: #4096ff;
+        }
     }
 </style>

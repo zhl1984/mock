@@ -8,9 +8,10 @@
         :closable="!busy"
         :mask-closable="!busy"
         :keyboard="!busy"
-        wrapClassName="qc-comment-modal"
+        wrapClassName="designer-modal qc-comment-modal"
         @cancel="onCancel"
     >
+        <template #closeIcon><CloseCircleOutlined /></template>
         <p v-if="subtitle" class="qc-comment-modal__sub">{{ subtitle }}</p>
         <div class="qc-comment-modal__form edit-class-common">
             <label class="pc-property-field"
@@ -50,6 +51,7 @@
 
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue';
+    import { CloseCircleOutlined } from '@ant-design/icons-vue';
     import { useInjectEditor } from '../../state';
     import * as qcLocale from './lang';
     const qc$ = useInjectEditor().bindLocale(qcLocale);

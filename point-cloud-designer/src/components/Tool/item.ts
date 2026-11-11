@@ -26,6 +26,17 @@ function hasNoSelectedLabel(editor: Editor) {
 
 export const allItems: IItemConfig[] = [
     {
+        action: 'select',
+        title: ($$) => $$('title_select'),
+        getIcon: () => GEO_ICON.selection,
+        isDisplay: (editor) => !editor.state.config.showSingleImgView,
+        isActive: (editor) => editor.state.config.activeSelect,
+        isDisabled: (editor) =>
+            ![StatusType.Default, StatusType.Create].includes(editor.state.status) ||
+            editor.bsState.saving ||
+            editor.bsState.submitting,
+    },
+    {
         action: 'translate',
         title: ($$) => $$('title_translate'),
         getIcon: () => 'iconfont icon-yidong',

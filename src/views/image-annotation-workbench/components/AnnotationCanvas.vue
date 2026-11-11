@@ -1,9 +1,23 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import AnnotationToolPanel from "./AnnotationToolPanel.vue";
+import AnnotationMaskLayer from "./AnnotationMaskLayer.vue";
+import AnnotationPastePreview from "./AnnotationPastePreview.vue";
+import { useAnnotationPaste } from "../useAnnotationPaste";
+import { useMaskEditing } from "../useMaskEditing";
+import { maskBounds } from "../mask";
 import { useAnnotationTransform } from "../useAnnotationTransform";
 import { annotationCenter } from "../sequence";
+import type { AnnotationDisplaySettings } from "../displaySettings";
+import { formatLabelDisplay, getLabelDisplayItems } from "../labelDisplay";
 import {
   IMAGE_ANNOTATION_LABELS,
   getImageAnnotationLabelColor,
@@ -14,6 +28,7 @@ import type {
   ImageAnnotationPoint,
   ImageAnnotationResult,
   ImageAnnotationTool,
+  MaskTool,
 } from "../types";
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -38,6 +53,13 @@ const props = defineProps<{
   readonly?: boolean;
   light?: boolean;
   toolsElement?: HTMLElement;
+  /** 医疗复用百分比画布，但只开放医疗标签及滚轮切层。 */
+  labels?: string[];
+  wheelNavigation?: boolean;
+  /** 医疗选择工具使用右键纵向拖动缩放，默认2D仍为右键平移。 */
+  medicalNavigation?: boolean;
+  /** 2D显示偏好；未传入时保留医疗共享画布现有外观。 */
+  displaySettings?: AnnotationDisplaySettings;
 }>();
 const emit = defineEmits<{
   create: [result: Omit<ImageAnnotationResult, "id" | "order">];
@@ -45,6 +67,10 @@ const emit = defineEmits<{
   toolDrop: [tool: ImageAnnotationTool];
   retry: [];
   transform: [resultId: string, geometry: ImageAnnotationGeometry];
+  maskDelete: [resultId: string];
+  maskError: [];
+  paste: [result: ImageAnnotationResult];
+  sliceStep: [direction: number];
 }>();
 const { t } = useI18n();
 const frameSceneStyle = computed(() => ({
@@ -55,10 +81,29 @@ const imageViewportStyle = computed(() => ({
   transform: imageTransform.value,
   "--ac-image-aspect-ratio":
     (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
+  // 轮廓用屏幕像素；不修改几何尺寸，缩放后仍可精确选择与编辑。
+  "--ac-border-width": props.displaySettings
+    ? `${props.displaySettings.borderWidth}px`
+    : undefined,
+  "--ac-result-opacity": props.displaySettings?.opacity,
+  "--ac-result-fill": props.displaySettings
+    ? `${props.displaySettings.opacity * 100}%`
+    : undefined,
+}));
+// CSS滤镜仅挂在底图上，不让标签文字、框线和白色辅助线发生色彩变化。
+const imageAppearanceStyle = computed(() => ({
+  filter: props.displaySettings
+    ? `brightness(${1 + props.displaySettings.brightness / 100}) contrast(${1 + props.displaySettings.contrast / 100})`
+    : undefined,
+  imageRendering:
+    props.displaySettings?.imageSmoothing === false
+      ? ("pixelated" as const)
+      : ("auto" as const),
 }));
 const imageViewport = ref<HTMLElement>();
 const canvasRoot = ref<HTMLElement>();
 const measurementPosition = ref<ImageAnnotationPoint>();
+const maskCursorPosition = ref<ImageAnnotationPoint>();
 const measurementVisible = computed(
   () =>
     props.showMeasurement &&
@@ -70,12 +115,13 @@ const measurementStyle = computed(() => ({
   "--ac-measurement-x": `${measurementPosition.value?.x ?? 0}px`,
   "--ac-measurement-y": `${measurementPosition.value?.y ?? 0}px`,
 }));
-/** 辅助线采用画布屏幕坐标，不受底图缩放影响，也不拦截图形交互。 */
-function handleMeasurementPointerMove(event: PointerEvent): void {
+/** 辅助线和笔刷光标使用画布屏幕坐标，保持与底图缩放无关的像素尺寸。 */
+function handleStagePointerMove(event: PointerEvent): void {
+  paste.move(event);
   const stage = event.currentTarget;
   if (!(stage instanceof HTMLElement)) return;
   if (props.loading || props.loadFailed || event.pointerType === "touch") {
-    clearMeasurementPosition();
+    clearPointerPosition();
     return;
   }
   const rect = stage.getBoundingClientRect();
@@ -85,18 +131,34 @@ function handleMeasurementPointerMove(event: PointerEvent): void {
     x >= 0 && y >= 0 && x <= stage.clientWidth && y <= stage.clientHeight
       ? { x, y }
       : undefined;
+  const image = imageViewport.value?.getBoundingClientRect();
+  // 仅真实图像内显示落笔范围，留白区及捕获指针移出图像时恢复系统光标。
+  maskCursorPosition.value =
+    image &&
+    event.clientX >= image.left &&
+    event.clientX < image.right &&
+    event.clientY >= image.top &&
+    event.clientY < image.bottom
+      ? { x, y }
+      : undefined;
 }
 /** 离开画布或加载新帧后丢弃旧鼠标位置，重新进入再显示。 */
-function clearMeasurementPosition(): void {
+function clearPointerPosition(): void {
+  paste.leave();
   measurementPosition.value = undefined;
+  maskCursorPosition.value = undefined;
 }
 watch(
   () => [props.loading, props.loadFailed, props.imageUrl, props.frame],
-  clearMeasurementPosition,
+  clearPointerPosition,
 );
 const toolPanelOpen = ref(false);
 const panelTool = computed(() =>
-  props.tool === "rectangle" || props.tool === "polygon" ? props.tool : null,
+  props.tool === "rectangle" ||
+  props.tool === "polygon" ||
+  props.tool === "mask"
+    ? props.tool
+    : null,
 );
 /** 重新点击已选绘制工具时仅打开配置，不取消当前工具。 */
 function openToolPanel(): void {
@@ -105,6 +167,11 @@ function openToolPanel(): void {
 /** 开始绘制、外部操作及 Esc 只收起临时配置，保留已选标签。 */
 function closeToolPanel(): void {
   toolPanelOpen.value = false;
+}
+/** 医疗工具按钮重复点击只切换配置面板，不改变工具或未完成的绘制。 */
+function toggleToolPanel(): void {
+  if (toolPanelOpen.value) closeToolPanel();
+  else openToolPanel();
 }
 /** 浮层优先响应 Esc；收起后同一按键继续保留原画布草稿取消行为。 */
 function handlePanelEscape(event: KeyboardEvent): void {
@@ -138,7 +205,7 @@ const skeletonPoints = ref<ImageAnnotationPoint[]>([]);
 const cursorPoint = ref<ImageAnnotationPoint>();
 const cuboidFront = ref<Rect>();
 const cuboidDepth = ref<ImageAnnotationPoint>();
-const labelOptions = IMAGE_ANNOTATION_LABELS;
+const labelOptions = props.labels ?? IMAGE_ANNOTATION_LABELS;
 const activeLabel = ref(labelOptions[0]);
 const activeLabelStyle = computed(() => ({
   "--ac-label-color": getImageAnnotationLabelColor(activeLabel.value),
@@ -146,6 +213,8 @@ const activeLabelStyle = computed(() => ({
 const panOffset = ref({ x: 0, y: 0 });
 const zoom = ref(1);
 const panStart = ref<{
+  mode: "pan" | "zoom";
+  zoom: number;
   pointerId: number;
   target: HTMLElement;
   clientX: number;
@@ -154,9 +223,128 @@ const panStart = ref<{
   offsetY: number;
 }>();
 const isPanning = ref(false);
+const paste = useAnnotationPaste(props, imageViewport, (result) =>
+  emit("paste", result),
+);
+const pastePreview = paste.preview;
+/** 粘贴先结束未提交绘制，复制快照不受当前绘制标签影响。 */
+function startPaste(result: ImageAnnotationResult): void {
+  resetFrameDraft();
+  closeToolPanel();
+  paste.start(result);
+  canvasRoot.value?.focus({ preventScroll: true });
+}
+// 悬停只影响当前画布的视觉，不进入标注数据及撤销历史。
+const hoveredResultId = ref<string>();
 const visibleResults = computed(() =>
   transformedResults.value.filter((item) => item.visible && !item.isGlobalTag),
 );
+// 列表先按类别首次出现顺序分组，再保留组内创建顺序；反向绘制让列表首项覆盖后项。
+const stackedResults = computed(() => {
+  // 无2D显示配置的共享调用保留原有对象叠放方式。
+  if (!props.displaySettings) return visibleResults.value;
+  const groups = new Map<string, ImageAnnotationResult[]>();
+  for (const result of transformedResults.value) {
+    if (result.isGlobalTag) continue;
+    const group = groups.get(result.label) ?? [];
+    groups.set(result.label, group);
+    // 隐藏对象仍保留类别的排序位置，与右侧列表一致。
+    if (result.visible) group.push(result);
+  }
+  return [...groups.values()].flat().reverse();
+});
+const maskEditing = useMaskEditing(
+  props,
+  imageViewport,
+  stackedResults,
+  activeLabel,
+  {
+    select: (id) => emit("select", id),
+    create: (result) => emit("create", result),
+    update: (id, geometry) => emit("transform", id, geometry),
+    remove: (id) => emit("maskDelete", id),
+    error: () => emit("maskError"),
+  },
+);
+const {
+  subtool: maskTool,
+  brushSize,
+  tolerance: maskTolerance,
+  draft: maskDraft,
+  editingId: maskEditingId,
+  editingLabel: maskEditingLabel,
+  previewResults: maskPreviewResults,
+} = maskEditing;
+const maskCursorVisible = computed(
+  () =>
+    props.tool === "mask" &&
+    maskTool.value !== "wand" &&
+    !props.readonly &&
+    !props.loading &&
+    !props.loadFailed &&
+    !isPanning.value &&
+    !paste.active.value &&
+    Boolean(maskCursorPosition.value),
+);
+const maskCursorStyle = computed(() => ({
+  left: `${maskCursorPosition.value?.x ?? 0}px`,
+  top: `${maskCursorPosition.value?.y ?? 0}px`,
+  width: `${brushSize.value}px`,
+  height: `${brushSize.value}px`,
+}));
+onBeforeUnmount(maskEditing.cancel);
+// 列表切换选择、显隐或撤销发生时，旧手势不能写回已经变化的对象。
+watch(() => props.results, maskEditing.cancel);
+watch(
+  () => props.selectedResultId,
+  (id) => {
+    // 选择变化只取消未完成笔迹，不改变对象几何。
+    if (id !== maskEditingId.value) maskEditing.cancel();
+  },
+);
+const selectedMaskLabel = computed(
+  () =>
+    props.results.find(
+      (result) =>
+        result.id === props.selectedResultId && result.shape === "mask",
+    )?.label,
+);
+// 仅实际选择对象或对象属性改变时同步，重开面板及提交笔迹保留绘制标签。
+watch([() => props.selectedResultId, selectedMaskLabel], () => {
+  if (selectedMaskLabel.value) activeLabel.value = selectedMaskLabel.value;
+});
+// 草稿替换当前对象，而不是与旧像素叠加，保证擦除立即可见。
+const renderedMasks = computed(() =>
+  maskPreviewResults.value.flatMap((result) =>
+    result.id !== maskEditingId.value && result.mask
+      ? [{ ...result, mask: result.mask }]
+      : [],
+  ),
+);
+// 补绘和覆盖时属性标签跟随实际像素边界，不停留在提交前的位置。
+const resultTargets = computed(() =>
+  stackedResults.value.flatMap((result) => {
+    if (result.shape !== "mask") return [result];
+    if (result.id === maskEditingId.value && maskDraft.value) {
+      const box = maskBounds(maskDraft.value);
+      return box ? [{ ...result, ...box, mask: maskDraft.value }] : [];
+    }
+    const preview = maskPreviewResults.value.find(
+      (item) => item.id === result.id,
+    );
+    return preview ? [preview] : [];
+  }),
+);
+/** 改变绘制方式时丢弃未完成的一笔，之后仍编辑同一选中对象。 */
+function handleMaskToolChange(tool: MaskTool): void {
+  maskEditing.cancel();
+  maskTool.value = tool;
+}
+// 删除或隐藏对象时同步移除悬停，重新显示后不会残留旧填充。
+watch(visibleResults, (results) => {
+  if (!results.some((result) => result.id === hoveredResultId.value))
+    hoveredResultId.value = undefined;
+});
 // 叠帧只进入SVG展示层，点击目标仍只来自当前帧的visibleResults。
 const geometryResults = computed(() => [
   ...(props.ghostResults ?? [])
@@ -209,6 +397,10 @@ const imageTransform = computed(
   () =>
     `translate(${panOffset.value.x}px, ${panOffset.value.y}px) scale(${zoom.value})`,
 );
+// 缩放先更新DOM，再以新的图像屏幕范围保持粘贴预览落在鼠标处。
+watch(imageTransform, () => {
+  void nextTick(() => paste.move());
+});
 const previewPolygon = computed(() =>
   svgPoints(addCursor(polygonPoints.value)),
 );
@@ -305,7 +497,41 @@ function bounds(
 }
 /** 标签内容与对象属性共用名称回退规则，重命名后随结果实时更新。 */
 function resultLabel(result: ImageAnnotationResult): string {
-  return `${result.label}-${result.labelName ?? `${result.label}${result.order}`}`;
+  return formatLabelDisplay(
+    result,
+    props.displaySettings?.labelFields,
+    (field) => t(`imageAnnotationSettings.fields.${field}`),
+    // 无显示配置的医疗共享画布沿用原有纯值标签。
+    props.displaySettings?.showAttributeNames ?? Boolean(props.displaySettings),
+    props.displaySettings?.commonLabelFields,
+  );
+}
+/** 2D每个所选字段独立展示；医疗共享调用保持一条原有文字标签。 */
+function resultLabelItems(result: ImageAnnotationResult) {
+  if (!props.displaySettings)
+    return [{ field: "label", text: resultLabel(result) }];
+  return getLabelDisplayItems(
+    result,
+    props.displaySettings.labelFields,
+    (field) => t(`imageAnnotationSettings.fields.${field}`),
+    props.displaySettings.showAttributeNames,
+    props.displaySettings.commonLabelFields,
+  );
+}
+/** 抵消图片缩放及矩形边框内缩，使标签固定尺寸并与对象外边缘对齐。 */
+function resultLabelStyle(result: ImageAnnotationResult) {
+  // 医疗共享画布没有2D显示配置，继续使用原有标签定位和缩放。
+  if (!props.displaySettings) return undefined;
+  const borderOffset =
+    !result.shape || result.shape === "rectangle"
+      ? props.displaySettings.borderWidth
+      : 0;
+  return {
+    left: `${-borderOffset}px`,
+    top: `${-borderOffset}px`,
+    // 先按标签原始尺寸上移，再反向缩放；2px间隔也保持屏幕尺寸。
+    transform: `scale(${1 / zoom.value}) translateY(calc(-100% - 2px))`,
+  };
 }
 /** 创建非矩形图元，并补齐结果列表需要的基础位置字段。 */
 function createGeometry(
@@ -326,8 +552,9 @@ function createGeometry(
   });
 }
 
-/** 读取下拉框标签；用户未主动选择时沿用当前工具的默认标签。 */
+/** 标签面板只保存绘制类型，修改对象类型仍通过右侧对象属性面板。 */
 function handleLabelChange(value: string): void {
+  if (props.tool === "mask") maskEditing.cancel();
   activeLabel.value = value;
 }
 
@@ -380,10 +607,15 @@ function cuboidOffset(
     ),
   };
 }
-/** 记录屏幕位移并捕获指针，让图片拖出画布后释放仍能结束。 */
+/** 捕获视图手势起点；医疗右键缩放与平移共用指针释放及取消流程。 */
 function startPan(event: PointerEvent): void {
   const target = event.currentTarget as HTMLElement;
   panStart.value = {
+    mode:
+      props.medicalNavigation && props.tool === "move" && event.button === 2
+        ? "zoom"
+        : "pan",
+    zoom: zoom.value,
     pointerId: event.pointerId,
     target,
     clientX: event.clientX,
@@ -403,9 +635,15 @@ function finishPan(): void {
   if (previous?.target.hasPointerCapture?.(previous.pointerId))
     previous.target.releasePointerCapture(previous.pointerId);
 }
-/** 右键在捕获阶段优先平移，避免对象或控制点拦截为编辑。 */
+/** 右键捕获优先操作视图，避免对象或控制点把医疗缩放误判为几何编辑。 */
 function handlePanPointerDown(event: PointerEvent): void {
-  if (event.button !== 2) return;
+  if (paste.place(event)) return;
+  // Mask 在捕获阶段做真实像素命中，允许绘制覆盖其他类型对象。
+  if (event.button !== 2) {
+    if (!panStart.value && !transforming.value && maskEditing.start(event))
+      closeToolPanel();
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
   // 已有拖拽或资源尚未就绪时不能开启另一种交互。
@@ -414,6 +652,7 @@ function handlePanPointerDown(event: PointerEvent): void {
     props.loading ||
     props.loadFailed ||
     panStart.value ||
+    maskEditing.active.value ||
     transforming.value ||
     drawingStart.value
   )
@@ -424,12 +663,13 @@ function handlePanPointerDown(event: PointerEvent): void {
 }
 /** 丢失捕获只结束拖拽，不清除已经点击的多边形顶点。 */
 function handleLostPointerCapture(): void {
+  maskEditing.cancel();
   finishPan();
   cancelTransform();
 }
 /** 取消右键平移保留多边形草稿，其他指针取消沿用完整重置。 */
 function handlePointerCancel(): void {
-  clearMeasurementPosition();
+  clearPointerPosition();
   if (panStart.value) finishPan();
   else resetFrameDraft();
 }
@@ -487,8 +727,9 @@ function handlePointerDown(event: PointerEvent): void {
   draft.value = rect(point, point);
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 }
-/** 处理平移、拖拽草稿、立体框深度和折线预览。 */
+/** 处理视图平移/缩放、拖拽草稿、立体框深度和折线预览。 */
 function handlePointerMove(event: PointerEvent): void {
+  if (maskEditing.move(event)) return;
   if (transforming.value) {
     moveTransform(event);
     return;
@@ -497,6 +738,18 @@ function handlePointerMove(event: PointerEvent): void {
   if (panStart.value) {
     // 只接收启动平移的同一指针，避免其他触点改变底图位置。
     if (event.pointerId !== panStart.value.pointerId) return;
+    // 上拖为正向缩放；只使用纵向位移，水平移动不改变原平移。
+    if (panStart.value.mode === "zoom") {
+      zoom.value = Math.min(
+        3,
+        Math.max(
+          0.5,
+          panStart.value.zoom *
+            Math.exp((panStart.value.clientY - event.clientY) * 0.005),
+        ),
+      );
+      return;
+    }
     panOffset.value = {
       x: panStart.value.offsetX + event.clientX - panStart.value.clientX,
       y: panStart.value.offsetY + event.clientY - panStart.value.clientY,
@@ -513,6 +766,7 @@ function handlePointerMove(event: PointerEvent): void {
 }
 /** 平移释放只结束视图拖拽；绘图和对象编辑仍走各自提交入口。 */
 function handlePointerUp(event: PointerEvent): void {
+  if (maskEditing.finish(event)) return;
   if (panStart.value) {
     if (event.pointerId === panStart.value.pointerId) finishPan();
     return;
@@ -551,7 +805,12 @@ function handlePointerUp(event: PointerEvent): void {
 }
 /** 滚轮缩放范围限制为 50% 至 300%。 */
 function handleWheel(event: WheelEvent): void {
-  if (transforming.value) return;
+  // 医疗序列滚轮只切层，不同时缩放底图；2D继续原缩放行为。
+  if (props.wheelNavigation) {
+    if (event.deltaY) emit("sliceStep", Math.sign(event.deltaY));
+    return;
+  }
+  if (transforming.value || maskEditing.active.value) return;
   zoom.value = Math.min(3, Math.max(0.5, zoom.value - event.deltaY * 0.001));
 }
 /** 将拖入的工具类型交由父级更新为当前活动工具。 */
@@ -567,6 +826,7 @@ function handleToolDrop(event: DragEvent): void {
       "line",
       "ai-rectangle",
       "polygon",
+      "mask",
       "cuboid",
     ].includes(tool ?? "")
   )
@@ -579,6 +839,9 @@ function handleToolDragOver(event: DragEvent): void {
 }
 /** 切帧清理未完成的绘制，保留用户的缩放、平移和工具配置。 */
 function resetFrameDraft(): void {
+  paste.cancel();
+  maskEditing.cancel();
+  hoveredResultId.value = undefined;
   cancelTransform();
   drawingStart.value = undefined;
   draft.value = undefined;
@@ -590,7 +853,14 @@ function resetFrameDraft(): void {
   cuboidDepth.value = undefined;
 }
 watch(
-  () => [props.frame, props.tool, props.readonly, props.imageUrl],
+  () => [
+    props.frame,
+    props.tool,
+    props.readonly,
+    props.imageUrl,
+    props.loading,
+    props.loadFailed,
+  ],
   resetFrameDraft,
 );
 
@@ -609,6 +879,12 @@ function handleKeyDown(event: KeyboardEvent): void {
     return;
   // 列表按钮或属性输入仍可能持有焦点；Esc 先取消画布草稿，再交页面取消对象。
   if (event.key === "Escape") {
+    if (paste.active.value) {
+      paste.cancel();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (
       target instanceof HTMLElement &&
       target.closest(
@@ -646,6 +922,8 @@ function handleResultPointerDown(
   event: PointerEvent,
   result: ImageAnnotationResult,
 ): void {
+  // Mask 的命中、选择和绘制已由捕获阶段统一处理。
+  if (props.tool === "mask" && !props.readonly) return;
   // 绘制多边形时点击已有图形仍由画布添加顶点，不切走当前绘制流程。
   if (props.tool === "polygon" && !props.readonly) return;
   event.stopPropagation();
@@ -660,7 +938,14 @@ function handleResultPointerDown(
   startTransform(event, result);
 }
 // 公开画布边界及工具配置入口，绘图状态仍由画布自身管理。
-defineExpose({ element: canvasRoot, openToolPanel });
+defineExpose({
+  element: canvasRoot,
+  openToolPanel,
+  closeToolPanel,
+  toggleToolPanel,
+  startPaste,
+  cancelPaste: paste.cancel,
+});
 </script>
 
 <template>
@@ -668,7 +953,7 @@ defineExpose({ element: canvasRoot, openToolPanel });
     ref="canvasRoot"
     class="annotation-canvas"
     :class="{ 'annotation-canvas--panel-open': resultPanelOpen }"
-    aria-label="2D 图像标注画布"
+    :aria-label="wheelNavigation ? '医疗影像标注画布' : '2D 图像标注画布'"
     tabindex="0"
     @keydown="handleKeyDown"
   >
@@ -677,9 +962,16 @@ defineExpose({ element: canvasRoot, openToolPanel });
       :key="panelTool"
       :tool="panelTool"
       :label="activeLabel"
+      :labels="labels"
       :light="light"
       :tools-element="toolsElement"
       :canvas-element="canvasRoot"
+      :mask-tool="maskTool"
+      :brush-size="brushSize"
+      :mask-tolerance="maskTolerance"
+      @mask-tool-change="handleMaskToolChange"
+      @brush-size-change="brushSize = $event"
+      @mask-tolerance-change="maskTolerance = $event"
       @label-change="handleLabelChange"
       @close="closeToolPanel"
     />
@@ -690,13 +982,15 @@ defineExpose({ element: canvasRoot, openToolPanel });
       :class="{
         'ac-stage--pan-ready': !tool || tool === 'move',
         'ac-stage--panning': isPanning,
+        'ac-stage--mask-cursor': maskCursorVisible,
+        'ac-stage--pasting': paste.active.value,
       }"
       @pointerdown="handlePointerDown"
       @pointerdown.capture="handlePanPointerDown"
       @pointermove="handlePointerMove"
-      @pointermove.capture="handleMeasurementPointerMove"
-      @pointerenter="handleMeasurementPointerMove"
-      @pointerleave="clearMeasurementPosition"
+      @pointermove.capture="handleStagePointerMove"
+      @pointerenter="handleStagePointerMove"
+      @pointerleave="clearPointerPosition"
       @pointerup="handlePointerUp"
       @pointercancel="handlePointerCancel"
       @lostpointercapture="handleLostPointerCapture"
@@ -715,6 +1009,7 @@ defineExpose({ element: canvasRoot, openToolPanel });
         <img
           v-if="imageUrl"
           class="ac-sample-image"
+          :style="imageAppearanceStyle"
           :src="imageUrl"
           :alt="imageName"
           draggable="false"
@@ -748,7 +1043,13 @@ defineExpose({ element: canvasRoot, openToolPanel });
           <g
             v-for="{ result, ghost, key } in geometryResults"
             :key="key"
-            :class="{ 'ac-geometry-ghost': ghost }"
+            :class="{
+              'ac-geometry-ghost': ghost,
+              'ac-geometry-active':
+                !ghost &&
+                (result.id === selectedResultId ||
+                  result.id === hoveredResultId),
+            }"
             :style="{
               '--ac-label-color': getImageAnnotationLabelColor(result.label),
             }"
@@ -876,14 +1177,32 @@ defineExpose({ element: canvasRoot, openToolPanel });
           :style="marker.style"
           aria-hidden="true"
         />
+        <AnnotationMaskLayer
+          v-for="result in renderedMasks"
+          :key="`mask-${result.id}`"
+          :mask="result.mask"
+          :color="getImageAnnotationLabelColor(result.label)"
+          :selected="result.id === selectedResultId"
+        />
+        <AnnotationMaskLayer
+          v-if="maskDraft"
+          :mask="maskDraft"
+          :color="getImageAnnotationLabelColor(maskEditingLabel ?? activeLabel)"
+          selected
+        />
         <button
-          v-for="result in visibleResults"
+          v-for="result in resultTargets"
           :key="`target-${result.id}`"
           type="button"
           class="ac-result"
           :class="{
+            'ac-result--raised':
+              Boolean(displaySettings) && result.id === selectedResultId,
             'ac-result--selected':
-              result.id === selectedResultId && result.shape !== 'polygon',
+              result.id === selectedResultId &&
+              result.shape !== 'polygon' &&
+              result.shape !== 'mask',
+            'ac-result--mask': result.shape === 'mask',
             'ac-result--ai': result.isAiSuggestion,
             'ac-result--movable': tool === 'move' && !readonly,
             'ac-result--rectangle':
@@ -897,17 +1216,31 @@ defineExpose({ element: canvasRoot, openToolPanel });
             '--ac-label-color': getImageAnnotationLabelColor(result.label),
           }"
           @pointerdown="handleResultPointerDown($event, result)"
+          @pointerenter="hoveredResultId = result.id"
+          @pointerleave="hoveredResultId = undefined"
         >
           <span
             v-if="
               showLabels !== false &&
+              resultLabel(result) &&
               (!result.shape ||
                 result.shape === 'rectangle' ||
+                result.shape === 'mask' ||
                 result.shape === 'polygon')
             "
             class="ac-result-label"
-            >{{ resultLabel(result) }}</span
+            :style="resultLabelStyle(result)"
+            :class="{
+              'ac-result-label--corner': Boolean(displaySettings),
+            }"
           >
+            <span
+              v-for="item in resultLabelItems(result)"
+              :key="item.field"
+              class="ac-result-label-item"
+              >{{ item.text }}</span
+            >
+          </span>
         </button>
         <div
           v-if="selectedRectangle"
@@ -952,6 +1285,8 @@ defineExpose({ element: canvasRoot, openToolPanel });
             ...activeLabelStyle,
           }"
         />
+        <slot name="image-overlay" :viewport="imageViewport" :zoom="zoom" />
+        <AnnotationPastePreview v-if="pastePreview" :result="pastePreview" />
       </div>
       <div
         v-if="measurementVisible"
@@ -962,6 +1297,12 @@ defineExpose({ element: canvasRoot, openToolPanel });
         <div class="ac-measurement-horizontal" />
         <div class="ac-measurement-vertical" />
       </div>
+      <div
+        v-if="maskCursorVisible"
+        class="ac-mask-cursor"
+        :style="maskCursorStyle"
+        aria-hidden="true"
+      />
       <div v-if="loading || loadFailed" class="ac-frame-state" role="status">
         <span>{{
           t(
@@ -1052,6 +1393,25 @@ defineExpose({ element: canvasRoot, openToolPanel });
 }
 .ac-stage--pan-ready {
   cursor: grab;
+}
+.ac-stage.ac-stage--pasting,
+.ac-stage.ac-stage--pasting :deep(*) {
+  cursor: crosshair;
+}
+/* 圆环放在未缩放的画布层；外径包含边框，并让所有底图/对象使用同一个光标。 */
+.ac-stage.ac-stage--mask-cursor,
+.ac-stage.ac-stage--mask-cursor :deep(*) {
+  cursor: none;
+}
+.ac-mask-cursor {
+  position: absolute;
+  z-index: 11;
+  box-sizing: border-box;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 1px #000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 .ac-measurement {
   position: absolute;
@@ -1195,22 +1555,21 @@ defineExpose({ element: canvasRoot, openToolPanel });
 }
 .ac-geometry {
   fill: var(--ac-label-color, #00d2aa);
-  fill-opacity: 0.15;
+  fill-opacity: var(--ac-result-opacity, 0);
   stroke: var(--ac-label-color, #00d2aa);
-  stroke-width: 0.45;
+  stroke-width: var(--ac-border-width, 0.45);
   vector-effect: non-scaling-stroke;
 }
 .ac-geometry--line {
   fill: none;
-  stroke-width: 0.55;
+  stroke-width: var(--ac-border-width, 0.55);
 }
 .ac-geometry--polygon {
-  stroke-width: 2;
-  fill-opacity: 0.06;
+  stroke-width: var(--ac-border-width, 2);
 }
 .ac-polygon-draft {
   fill: none;
-  stroke-width: 2;
+  stroke-width: var(--ac-border-width, 2);
 }
 .ac-polygon-vertex {
   position: absolute;
@@ -1228,9 +1587,9 @@ defineExpose({ element: canvasRoot, openToolPanel });
 }
 .ac-geometry--cuboid {
   fill: var(--ac-label-color, #00d2aa);
-  fill-opacity: 0.05;
+  fill-opacity: var(--ac-result-opacity, 0);
   stroke: var(--ac-label-color, #00d2aa);
-  stroke-width: 0.45;
+  stroke-width: var(--ac-border-width, 0.45);
 }
 .ac-geometry--cuboid polygon,
 .ac-geometry--cuboid rect,
@@ -1245,6 +1604,12 @@ defineExpose({ element: canvasRoot, openToolPanel });
   stroke: var(--ac-label-color, #00d2aa);
   stroke-dasharray: 1 1;
 }
+/* 选中态沿用显示不透明度；未传设置的共享画布仍只在悬停/选中时淡填充。 */
+.ac-geometry-active .ac-geometry--polygon,
+.ac-geometry-active .ac-geometry--cuboid polygon {
+  fill: var(--ac-label-color);
+  fill-opacity: var(--ac-result-opacity, 0.15);
+}
 .ac-result {
   position: absolute;
   z-index: 6;
@@ -1255,15 +1620,31 @@ defineExpose({ element: canvasRoot, openToolPanel });
   cursor: pointer;
 }
 .ac-result--rectangle {
-  border: 2px solid var(--ac-label-color, #00d2aa);
+  border: var(--ac-border-width, 2px) solid var(--ac-label-color, #00d2aa);
   background: color-mix(
     in srgb,
-    var(--ac-label-color, #00d2aa) 6%,
+    var(--ac-label-color, #00d2aa) var(--ac-result-fill, 0%),
+    transparent
+  );
+}
+.ac-result--rectangle:hover,
+.ac-result--rectangle.ac-result--selected {
+  background: color-mix(
+    in srgb,
+    var(--ac-label-color, #00d2aa) var(--ac-result-fill, 15%),
     transparent
   );
 }
 .ac-result--movable {
   cursor: move;
+}
+/* Mask 由真实像素命中；透明包围框不可遮挡其他对象或空洞。 */
+.ac-result--mask {
+  pointer-events: none;
+}
+/* 仅临时提升当前选择；编辑控制点仍位于更高层，不影响顶点和缩放操作。 */
+.ac-result--raised {
+  z-index: 7;
 }
 .ac-transform-bounds {
   position: absolute;
@@ -1337,7 +1718,7 @@ defineExpose({ element: canvasRoot, openToolPanel });
   top: 50%;
   cursor: ew-resize;
 }
-.ac-result span {
+.ac-result-label {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -1352,22 +1733,40 @@ defineExpose({ element: canvasRoot, openToolPanel });
 .ac-result--selected {
   box-shadow: 0 0 0 1px var(--ac-label-color, #00d2aa);
 }
+/* 各字段在图形上方独立排列，外侧标签不改变绘制及拖拽命中区域。 */
+.ac-result .ac-result-label--corner {
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  transform-origin: top left;
+  pointer-events: none;
+}
+.ac-result-label--corner .ac-result-label-item {
+  padding: 3px 7px;
+  border: 1px solid #fff;
+  border-radius: 4px;
+  background: var(--ac-label-color, #00a98b);
+  color: #fff;
+}
 .ac-result--selected.ac-result--rectangle {
   border-color: var(--ac-label-color, #00d2aa);
 }
-.ac-result--selected span {
+.ac-result--selected .ac-result-label:not(.ac-result-label--corner) {
   background: var(--ac-label-color, #00a98b);
 }
 .ac-result--ai {
-  border-style: dashed;
+  border-style: solid;
   border-color: var(--ac-label-color, #64a8ff);
 }
-.ac-result--ai span {
+.ac-result--ai .ac-result-label:not(.ac-result-label--corner) {
   background: var(--ac-label-color, #00a98b);
 }
 .ac-result--draft {
   z-index: 7;
   pointer-events: none;
-  border: 2px dashed var(--ac-label-color, #00d2aa);
+  border: var(--ac-border-width, 2px) dashed var(--ac-label-color, #00d2aa);
 }
 </style>

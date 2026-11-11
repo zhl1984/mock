@@ -32,6 +32,7 @@ export default class ResizeTransAction extends Action {
     // rotatable: boolean = true;
     isRotating: boolean = false;
     rotation: number = 0;
+    private rotationStart = new THREE.Quaternion();
     rectTool: RectTool = {} as RectTool;
     clearCall: ClearHandler[] = [];
     editConfig: IEditConfig = {
@@ -131,8 +132,8 @@ export default class ResizeTransAction extends Action {
                 info === 'bg'
                     ? 'move'
                     : ['rt', 'rb', 'lb', 'lt'].includes(info || '')
-                    ? 'corner'
-                    : 'side',
+                      ? 'corner'
+                      : 'side',
             );
         };
         const onEnd = (event: IRectEvent) => {
@@ -315,57 +316,50 @@ export default class ResizeTransAction extends Action {
         }
     }
 
+    /** 鼠标与键盘共用旋转起点；暂时固定相机以显示矩形实际转动。 */
+    beginRotation(): void {
+        const { object } = this.renderView;
+        if (!object) return;
+        this.rotationStart.copy(object.quaternion);
+        this.rotation = 0;
+        this.renderView.needFit = false;
+    }
+
+    /** 在对象局部观察轴上旋转，负向视图反转轴向，使正角始终在屏幕上逆时针。 */
+    rotateByAngle(offsetAngle: number): void {
+        if (!this.renderView.object || !this.editConfig.transform) return;
+        const axis = this.renderView.axis;
+        const axisDir = new THREE.Vector3();
+        axisDir[axis.replace('-', '') as 'x' | 'y' | 'z'] = axis.startsWith('-') ? -1 : 1;
+        const quaternion = this.rotationStart
+            .clone()
+            .multiply(new THREE.Quaternion().setFromAxisAngle(axisDir, offsetAngle));
+        this.rotation = offsetAngle;
+        this.isRotating = true;
+        this.updateChange(
+            { rotation: new THREE.Euler().setFromQuaternion(quaternion) },
+            'rotation',
+        );
+    }
+
+    /** 松键或结束鼠标拖动后恢复原有相机适配及编辑框。 */
+    endRotation(): void {
+        this.renderView.enableFit = true;
+        this.renderView.needFit = true;
+        this.isRotating = false;
+        this.rectTool.rotation = 0;
+        this.rectTool.updateRotation();
+        this.updateEnd();
+        this.onRotateEnd();
+    }
+
+    /** 将原有鼠标事件接到同一旋转流程，避免两种输入的方向与保存逻辑分叉。 */
     initRotate() {
-        let starQuat = new THREE.Quaternion();
-        let tempQuat = new THREE.Quaternion();
-        let tempEuler = new THREE.Euler();
-        // let div = document.createElement('div');
-        const onStart = (e: IRectEvent) => {
-            const { object } = this.renderView;
-            if (!object) return;
-            starQuat.setFromEuler(object.rotation);
-            this.renderView.needFit = false;
-        };
+        const onStart = () => this.beginRotation();
         const onRotate = (e: IRectEvent) => {
-            const data = e.data;
-            const { object } = this.renderView;
-            if (!data || !object || !this.editConfig.transform) return;
-            const { offsetAngle } = data;
-            if (offsetAngle === undefined) return;
-            this.rotation = offsetAngle;
-            this.isRotating = true;
-            let axisDir = tempV3_1.set(0, 0, 0);
-            let axis = this.renderView.axis;
-            switch (axis) {
-                case 'z':
-                    axisDir.z = 1;
-                    break;
-                case 'x':
-                    axisDir.x = 1;
-                    break;
-                case '-x':
-                    axisDir.x = -1;
-                    break;
-                case 'y':
-                    axisDir.y = 1;
-                    break;
-                case '-y':
-                    axisDir.y = -1;
-                    break;
-            }
-            tempQuat.setFromAxisAngle(axisDir, offsetAngle).premultiply(starQuat);
-            tempEuler.setFromQuaternion(tempQuat);
-            this.updateChange({ rotation: tempEuler.clone() }, 'rotation');
+            if (e.data?.offsetAngle !== undefined) this.rotateByAngle(e.data.offsetAngle);
         };
-        const onEnd = () => {
-            this.renderView.enableFit = true;
-            this.renderView.needFit = true;
-            this.isRotating = false;
-            this.rectTool.rotation = 0;
-            this.rectTool.updateRotation();
-            this.updateEnd();
-            this.onRotateEnd();
-        };
+        const onEnd = () => this.endRotation();
         this.rectTool.addEventListener('start-rotate', onStart);
         this.rectTool.addEventListener('rotate', onRotate);
         this.rectTool.addEventListener('end-rotate', onEnd);
