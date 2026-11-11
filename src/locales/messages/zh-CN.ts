@@ -6,6 +6,7 @@ import {
   imageAnnotationTimeline,
   imageAnnotationHelp,
   imageAnnotationSettings,
+  imageAnnotationAi,
 } from "./image-annotation-workbench";
 
 export default {
@@ -22,6 +23,7 @@ export default {
   imageAnnotationTimeline,
   imageAnnotationHelp,
   imageAnnotationSettings,
+  imageAnnotationAi,
   pointCloudDesigner: {
     tabTitle: "顺昌4D点云标注设计器",
   },

@@ -22,6 +22,8 @@ export default class PointCloud extends THREE.EventDispatcher {
     selectionMap: Record<string, AnnotateObject>;
     // 仅用于悬停填充，不作为业务选择或持久化数据。
     hoveredObject?: AnnotateObject;
+    /** 共享相机指示线开关，避免六个视角各自保留不同状态。 */
+    showImageHoverGuide = true;
     renderViews: RenderView[];
     ground: THREE.PlaneHelper;
     trimBox: THREE.Box3Helper;

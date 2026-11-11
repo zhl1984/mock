@@ -210,6 +210,45 @@ export function useAnnotationSequence(
     return created;
   }
 
+  /** AI 结果独立新建轨迹并整体提交，不能因当前选择误关联或逐个产生撤销记录。 */
+  function addAiResults(
+    inputs: Array<Omit<ImageAnnotationResult, "id" | "order">>,
+  ): ImageAnnotationResult[] {
+    if (!inputs.length) return [];
+    const orders = new Map<string, number>();
+    for (const track of sequence.value.tracks) {
+      const result = selectedTrackResult(track, frame.value);
+      if (result)
+        orders.set(
+          result.label,
+          Math.max(orders.get(result.label) ?? 0, result.order),
+        );
+    }
+    const created = inputs.map((input) => {
+      const order = (orders.get(input.label) ?? 0) + 1;
+      orders.set(input.label, order);
+      return {
+        ...createDefaultAnnotationAttributes(input.label),
+        ...input,
+        id: utils.createUUID(),
+        order,
+      };
+    });
+    commit({
+      ...sequence.value,
+      tracks: [
+        ...sequence.value.tracks,
+        ...created.map((result) => ({
+          id: result.id,
+          keyframes: { [frame.value]: result },
+          interpolated: {},
+        })),
+      ],
+    });
+    selectedResultId.value = created[0]?.id;
+    return created;
+  }
+
   /** 粘贴按源身份检测当前帧冲突，不受当前选中对象影响；一次提交包含Mask覆盖。 */
   function pasteResult(
     source: ImageAnnotationResult,
@@ -495,6 +534,7 @@ export function useAnnotationSequence(
     canToggleKeyframe,
     setKeyframe,
     createResult,
+    addAiResults,
     pasteResult,
     updateResult,
     deleteResult,

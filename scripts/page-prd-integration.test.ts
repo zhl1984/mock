@@ -15,7 +15,6 @@ import { tmpdir } from "node:os";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { pagePrdIntegrationPlugin } from "./page-prd-integration";
-import { readIterations } from "../designs/prd-review-v1/iterations.mjs";
 
 describe("PRD附加资源不替换业务入口", () => {
   it("原index保持且子路径构建含只读文档、图片和按需引擎，不发布保存服务", async () => {
@@ -93,17 +92,21 @@ describe("PRD附加资源不替换业务入口", () => {
           }),
         ]),
       );
-      expect(
-        manifest.pages.find(
-          (page: { id: string }) => page.id === "project-image-workbench",
-        ),
-      ).toMatchObject({
-        name: "2D图像标注",
-        path: "/uitool/image-annotation",
-        aliases: ["/uitool/image-annotation-quality"],
-        parent: null,
-        module: "2D图像标注",
-      });
+      for (const id of [
+        "project-image-workbench",
+        "project-point-cloud-workbench",
+      ]) {
+        expect(
+          manifest.pages.find((page: { id: string }) => page.id === id),
+        ).toMatchObject({ parent: null });
+        const doc = JSON.parse(
+          await readFile(
+            join(root, `dist/__page-prd/documents/${id}.json`),
+            "utf8",
+          ),
+        );
+        expect(doc.content).toContain("page-prd-iterations");
+      }
       expect(
         manifest.pages.find(
           (page: { id: string }) => page.id === "project-embodied-workbench",
@@ -135,17 +138,6 @@ describe("PRD附加资源不替换业务入口", () => {
           expect(file.content, page.id).toMatch(
             new RegExp("^#{2,3} " + heading + "$", "m"),
           );
-        // 两份设计器已按来源章节迁入隐藏元数据，发布后仍能切换迭代。
-        if (
-          ["project-image-workbench", "project-point-cloud-workbench"].includes(
-            page.id,
-          )
-        ) {
-          expect(readIterations(file.content).iterations).toEqual(
-            page.id === "project-image-workbench" ? ["V0.9", "V1.0"] : ["V0.9"],
-          );
-          continue;
-        }
         // 未迁移页面的正文及已有版本文字必须原样发布，不替其推断版本。
         expect(file.content, page.id).toBe(
           await readFile(

@@ -131,13 +131,26 @@ export default class ActionManager {
         this.currentAction = null;
     }
 
+    /** Esc仅取消当前操作，保留工具；绘制重新等待落点而不退出工具。 */
     handleEsc() {
+        const config = this.editor.state.config;
+        const hadTool =
+            config.activeSelect ||
+            config.activeTranslate ||
+            config.active3DBox ||
+            config.active2DBox ||
+            config.activeRect;
         if (this.currentAction) {
+            const name = this.currentAction.name as IActionName;
+            const drawing = ['createObjectWith3', 'create2DBox', 'create2DRect'].includes(name);
+            // 使旧草图和异步结果失效，再启动同一工具以便继续绘制。
             this.stopCurrentAction();
-        } else if (this.editor.pc.selection.length > 0) {
+            if (drawing) void this.execute(name);
+        } else if (!hadTool && this.editor.pc.selection.length > 0) {
             // this.editor.cmdManager.execute('select-object');
             this.editor.selectObject();
         }
+        this.editor.pc.render();
     }
 
     handleTab() {

@@ -8,6 +8,8 @@ import {
   updateIterations,
   paintIterations,
   exportIterationMarkdown,
+  assignIteration,
+  requirementUnits,
 } from "./iterations.mjs";
 import { directoryFor, findPage, createFileSession } from "./state.mjs";
 import { mountComments } from "./comments.mjs";
@@ -56,6 +58,8 @@ let saveTimer,
   quote = "",
   loading = 0;
 const file = createFileSession(write, updateChrome);
+// 保留尚未得到服务端确认的选文操作；请求期间的新操作不能被旧响应清除。
+const assignments = new Map();
 const comments = mountComments(
   () => ({ page: state.page, version: file.version }),
   toast,
@@ -82,6 +86,7 @@ function newEditSession() {
 async function write(id, content, version) {
   if (!editableRuntime)
     throw new Error("测试环境正文只读，请在本地修改并提交发布");
+  const pendingAssignments = [...assignments];
   const response = await fetch(dataBase + "documents/" + id, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -90,6 +95,7 @@ async function write(id, content, version) {
       version,
       iteration: state.iteration,
       editSession: state.editSession,
+      assignUnits: pendingAssignments.map(([key]) => key),
     }),
   });
   const result = await response.json();
@@ -99,6 +105,8 @@ async function write(id, content, version) {
     });
   if (result.revisions)
     revisions[pages.find((page) => page.id === id)?.module] = result.revisions;
+  for (const [key, token] of pendingAssignments)
+    if (assignments.get(key) === token) assignments.delete(key);
   return result;
 }
 
@@ -167,7 +175,7 @@ function updateChrome() {
   $("revisions").innerHTML =
     "<h2>修订记录</h2>" +
     (history.length
-      ? "<table><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th></tr></thead><tbody>" +
+      ? '<table class="pr-revision-table"><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th></tr></thead><tbody>' +
         history
           .map(
             (row) =>
@@ -188,14 +196,15 @@ function updateChrome() {
 
 /** 编辑时只收集内容，不重画正文以保留光标、原生撤销和输入法状态。 */
 function changed() {
+  // 选文后继续修改或删除正文时，丢弃已经失效的目标，避免阻断后续自动保存。
+  const body = htmlToMarkdown($("document"));
+  const validKeys = new Set(requirementUnits(body).map((unit) => unit.key));
+  for (const key of assignments.keys())
+    if (!validKeys.has(key)) assignments.delete(key);
   file.change(
     state.iteration
-      ? updateIterations(
-          file.content,
-          htmlToMarkdown($("document")),
-          state.iteration,
-        )
-      : htmlToMarkdown($("document")),
+      ? updateIterations(file.content, body, state.iteration)
+      : body,
   );
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => file.save(), 900);
@@ -222,6 +231,7 @@ async function loadPage(id) {
     const result = await response.json();
     if (ticket !== loading) return false;
     state.page = id;
+    assignments.clear();
     state.editing = false;
     state.revisions = false;
     range = null;
@@ -296,7 +306,13 @@ function insert(html) {
 function format(action) {
   if (!state.editing || state.review) return;
   restoreSelection();
-  if (action === "bold") document.execCommand("bold");
+  const selectedUnits =
+    action === "bold" && state.iteration && !range.collapsed
+      ? [...$("document").querySelectorAll("[data-prd-unit]")]
+          .filter((node) => node.dataset.prdUnit && range.intersectsNode(node))
+          .map((node) => node.dataset.prdUnit)
+      : [];
+  if (action === "bold" && !selectedUnits.length) document.execCommand("bold");
   if (action === "h2" || action === "h3")
     document.execCommand("formatBlock", false, action);
   if (action === "list") document.execCommand("insertUnorderedList");
@@ -306,6 +322,11 @@ function format(action) {
     );
   rememberSelection();
   changed();
+  if (selectedUnits.length) {
+    // 当前/旧版本的样式由归属统一呈现；已有粗体同样执行明确的版本分配。
+    for (const key of selectedUnits) assignments.set(key, {});
+    file.change(assignIteration(file.content, selectedUnits, state.iteration));
+  }
   hideFloating();
   $("insert-menu").hidden = true;
 }

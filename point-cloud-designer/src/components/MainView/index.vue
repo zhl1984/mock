@@ -24,6 +24,7 @@
     import Image2DMax from '../ImgView/Image2DMax.vue';
     import { getObjectClipboard, disposeObjectClipboard } from '../../common/objectClipboard';
     import { formatObjectLabel } from '../../common/labelDisplay';
+    import { bindCuboidResize } from '../../common/cuboidResize';
 
     import { IUserData, IClassType } from 'pc-editor';
 
@@ -38,6 +39,7 @@
     let editor = useInjectEditor();
     let pc = editor.pc;
     let view = {} as MainRenderView;
+    let clearCuboidResize: (() => void) | undefined;
     let state = reactive({
         labels: [] as ILabel[],
         lineLabels: [] as ILabel[],
@@ -165,11 +167,13 @@
         if (dom.value) {
             view = new MainRenderView(dom.value, pc, { name: 'main-view' });
             pc.addRenderView(view);
+            clearCuboidResize = bindCuboidResize(editor, view);
         }
         view.addEventListener(Event.RENDER_AFTER, update);
         document.addEventListener('mousemove', getObjectClipboard(editor).rememberPointer);
     });
     onBeforeUnmount(() => {
+        clearCuboidResize?.();
         document.removeEventListener('mousemove', getObjectClipboard(editor).rememberPointer);
         disposeObjectClipboard(editor);
         view.removeEventListener(Event.RENDER_AFTER, update);

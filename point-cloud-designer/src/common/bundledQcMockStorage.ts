@@ -1,11 +1,7 @@
-/** 使用子工程 Vite2 的 eager API，只加载点云批注样例；与统一 mock-storage 契约一致。 */
-const files = import.meta.globEager('../../../mock/data/point-cloud-qc*.json');
-const samples = new Map(
-    Object.entries(files).map(([path, value]) => [
-        decodeURIComponent(path.slice(path.lastIndexOf('/') + 1, -5)),
-        value.default,
-    ]),
-);
+import aiSeed from '../../../mock/data/point-cloud-ai-v1.json';
+
+/** 显式导入点云内置样例，兼容现有Vite2构建，不依赖父工程的glob转换。 */
+const samples = new Map<string, unknown>([['point-cloud-ai-v1', aiSeed]]);
 const changes = new Map<string, unknown>();
 
 /** 静态演示读取独立副本，避免编辑草稿污染保存结果。 */

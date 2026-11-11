@@ -274,7 +274,8 @@ onBeforeUnmount(() => {
               <div
                 v-for="row in group.rows"
                 :key="row.key"
-                class="aws-slider-row font-sm"
+                class="annotation-slider-row font-sm"
+                :class="{ 'annotation-slider-row--light': light }"
               >
                 <label :id="`aws-${row.key}-label`">{{
                   t(`imageAnnotationSettings.${row.key}`)
@@ -405,7 +406,8 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="less">
+@import "../annotation-slider.less";
 .annotation-workbench-settings {
   flex-shrink: 0;
   margin-top: auto;
@@ -460,32 +462,6 @@ onBeforeUnmount(() => {
   margin: 0 0 4px;
   color: inherit;
   font-weight: 600;
-}
-.aws-slider-row {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 38px;
-  gap: 8px;
-  align-items: center;
-  min-height: 34px;
-}
-/* 配置名称统一跟随开关行的8px缩进，不移动滑块或右侧读数。 */
-.aws-slider-row > label {
-  padding-left: 8px;
-}
-.aws-slider-row :deep(.ant-slider) {
-  margin: 10px 5px;
-}
-/* 控件随工作台切换主题后仍使用参考图的蓝色轨道，不继承管理端暗色轨道。 */
-.aws-slider-row :deep(.ant-slider .ant-slider-track) {
-  background-color: var(--aws-slider-primary, #1677ff);
-}
-.aws-slider-row :deep(.ant-slider .ant-slider-handle::after) {
-  background-color: #fff;
-  box-shadow: 0 0 0 2px var(--aws-slider-primary, #1677ff);
-}
-.aws-slider-row output {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .aws-shortcut-label {
   display: inline-flex;

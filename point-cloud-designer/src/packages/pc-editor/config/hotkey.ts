@@ -26,7 +26,7 @@ const hotkeyConfig: IHotkeyConfig[] = [
     { key: 'c', action: 'rotationZRight90' },
     //
     { key: 'g', action: 'toggleTranslate' },
-    { key: 'y', action: 'focusObject' },
+    // Y由相机图像指示线开关处理，不再同时聚焦对象。
     // view
     { key: 't', action: 'toggleClassView' },
     { key: 'm', action: 'toggleShowLabel' },

@@ -17,12 +17,18 @@ export function updateIterations(
   previous: string,
   body: string,
   selected: string,
+  restoreFrom?: string,
 ): string;
 export function paintIterations(
   root: Element,
   content: string,
   selected: string,
 ): boolean;
+export function assignIteration(
+  content: string,
+  keys: string[],
+  selected: string,
+): string;
 export function exportIterationMarkdown(
   content: string,
   selected?: string,

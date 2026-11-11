@@ -24,6 +24,21 @@ async function mount() {
         component: { render: () => h("p", "管理端登录") },
       },
       { path: "/other", component: { render: () => h("p", "其他业务页") } },
+      {
+        path: "/uitool/image-annotation",
+        meta: { layout: "fullscreen" },
+        component: {
+          render: () => h("main", { style: "height:100%" }, "2D工作台"),
+        },
+      },
+      {
+        path: "/uitool/point-cloud-designer",
+        meta: { layout: "fullscreen" },
+        component: {
+          render: () =>
+            h("iframe", { title: "点云工作台", style: "height:100%" }),
+        },
+      },
     ],
   });
   await router.push("/login?redirect=/project-management#anchor");
@@ -42,6 +57,39 @@ async function mount() {
 }
 
 describe("原地址上的PRD宿主", () => {
+  it("全屏工作台恢复PRD入口，展开收起保留业务实例及参数", async () => {
+    const { container, router } = await mount();
+    for (const path of [
+      "/uitool/image-annotation",
+      "/uitool/point-cloud-designer",
+    ]) {
+      await router.push(path + "?taskId=T1&itemId=S1#canvas");
+      await nextTick();
+      const url = router.currentRoute.value.fullPath;
+      const business = container.querySelector(
+        "main, iframe[title='点云工作台']",
+      );
+      container.querySelector<HTMLButtonElement>(".pph-entry")!.click();
+      await nextTick();
+      expect(container.querySelector(".pph-host--open")).not.toBeNull();
+      const frame = container.querySelector<HTMLIFrameElement>(".pph-frame")!;
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: location.origin,
+          source: frame.contentWindow,
+          data: { source: "page-prd", type: "visibility", open: false },
+        }),
+      );
+      await nextTick();
+      expect(container.querySelector(".pph-entry")).not.toBeNull();
+      expect(container.querySelector(".pph-host--open")).toBeNull();
+      expect(container.querySelector(".pph-host--inactive")).toBeNull();
+      expect(container.querySelector("main, iframe[title='点云工作台']")).toBe(
+        business,
+      );
+      expect(router.currentRoute.value.fullPath).toBe(url);
+    }
+  });
   it("默认不创建文档窗口，展开收起不改变URL、页面实例及输入", async () => {
     const { container, router } = await mount();
     const input = container.querySelector("input")!;

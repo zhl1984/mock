@@ -28,7 +28,8 @@ const supported = computed(() => hasPagePrd(route.path));
 const frameUrl = ref("");
 const hostClass = computed(() => ({
   "pph-host--open": opened.value && supported.value,
-  "pph-host--inactive": !supported.value,
+  // 全屏工作台依赖此容器的确定高度，撤下文档不能同时撤掉业务布局。
+  "pph-host--inactive": !supported.value && route.meta.layout !== "fullscreen",
 }));
 const hostStyle = computed<CSSProperties>(() => ({
   "--pph-width": `${width.value}px`,

@@ -14,6 +14,11 @@ import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import AnnotationWorkbenchHeader from "./components/AnnotationWorkbenchHeader.vue";
 import AnnotationWorkbenchSettings from "./components/AnnotationWorkbenchSettings.vue";
+import AnnotationAiPanel from "./components/AnnotationAiPanel.vue";
+import {
+  runImageAnnotationAi,
+  type ImageAnnotationAiRequest,
+} from "@/api/image-annotation-ai";
 import { createAnnotationDisplaySettings } from "./displaySettings";
 import {
   IMAGE_ANNOTATION_SAMPLES,
@@ -124,6 +129,24 @@ const sampleCommentOpinion = ref("");
 const sampleCommentType = ref<"must-fix" | "suggestion">("must-fix");
 const helpOpen = ref(false);
 const settingsOpen = ref(false);
+const aiOpen = ref(false);
+const aiRunning = ref(false);
+const aiContextKey = computed(
+  () => `${sampleId.value}:${currentFrame.value}:${isQualityMode.value}`,
+);
+const aiUnavailable = computed(
+  () =>
+    isQualityMode.value ||
+    storageBusy.value ||
+    storageLoadFailed.value ||
+    loading.value ||
+    failed.value,
+);
+let aiRequestVersion = 0;
+// 离开运行上下文后即失效，即使随后切回原样本也不能写入旧响应。
+watch(aiContextKey, () => {
+  aiRequestVersion++;
+});
 const timelineVisible = ref(false);
 const overlayEnabled = ref(false);
 const qualityCommentTargetId = ref<string>();
@@ -147,7 +170,9 @@ const clipboardEnabled = computed(
     !sampleCommentOpen.value &&
     !rejectModalOpen.value &&
     !helpOpen.value &&
-    !settingsOpen.value,
+    !settingsOpen.value &&
+    !aiOpen.value &&
+    !aiRunning.value,
 );
 watch(clipboardEnabled, (enabled) => {
   if (!enabled) annotationCanvas.value?.cancelPaste();
@@ -227,6 +252,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  aiRequestVersion++;
   document.title = previousDocumentTitle;
   if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
   document.removeEventListener("keydown", handleToolShortcut);
@@ -576,6 +602,40 @@ function handleSampleInputCommit(): void {
   inputSample.value = currentSampleIndex.value + 1;
 }
 
+/** AI 配置打开时退出绘制预览，防止点击配置意外在画布上落点。 */
+function handleAiOpenChange(open: boolean): void {
+  aiOpen.value = open;
+  if (open) {
+    activeTool.value = null;
+    annotationCanvas.value?.closeToolPanel?.();
+    annotationCanvas.value?.cancelPaste();
+  }
+}
+
+/** 模拟结果整批追加到发起时的当前帧，旧请求或失败不改变任何已有标注。 */
+async function handleAiRun(request: ImageAnnotationAiRequest): Promise<void> {
+  if (aiUnavailable.value || aiRunning.value) return;
+  const version = ++aiRequestVersion;
+  aiRunning.value = true;
+  try {
+    const inputs = await runImageAnnotationAi(request);
+    if (version !== aiRequestVersion || aiUnavailable.value) return;
+    const created = sequence.addAiResults(inputs);
+    if (!created.length) {
+      message.info(t("imageAnnotationAi.empty"));
+      return;
+    }
+    isSaved.value = false;
+    handleResultSelect(created[0]!.id, true);
+    message.success(t("imageAnnotationAi.success", { count: created.length }));
+  } catch {
+    if (version === aiRequestVersion)
+      message.error(t("imageAnnotationAi.runFailed"));
+  } finally {
+    aiRunning.value = false;
+  }
+}
+
 /** 绘制工具再次点击时重开配置；其余工具继续沿用启用及取消规则。 */
 function handleToolChange(tool: ImageAnnotationTool): void {
   if (
@@ -667,7 +727,9 @@ function handleToolShortcut(event: KeyboardEvent): void {
     sampleCommentOpen.value ||
     rejectModalOpen.value ||
     helpOpen.value ||
-    settingsOpen.value
+    settingsOpen.value ||
+    aiOpen.value ||
+    aiRunning.value
   )
     return;
   const target = event.target;
@@ -1128,6 +1190,17 @@ function handleToolDragStart(
               />
             </button>
           </template>
+          <AnnotationAiPanel
+            v-if="!isQualityMode"
+            :light="isLightTheme"
+            :disabled="aiUnavailable"
+            :running="aiRunning"
+            :context-key="aiContextKey"
+            :tools-element="drawingTools"
+            :canvas-element="annotationCanvas?.element"
+            @open-change="handleAiOpenChange"
+            @run="handleAiRun"
+          />
           <AnnotationWorkbenchSettings
             :light="isLightTheme"
             :display-settings="displaySettings"

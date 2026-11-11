@@ -40,11 +40,21 @@ export default function useTool() {
         tools: allItems,
     });
     function onTool(name: string) {
+        if (name === 'select') {
+            editor.actionManager.stopCurrentAction();
+            editor.toggleTranslate(false);
+            editor.state.config.activeTranslate = false;
+            editor.state.config.active3DBox = false;
+            editor.state.config.activeSelect = true;
+            editor.pc.render();
+            return;
+        }
         if (createToolActions.includes(name) && !editor.state.currentClass) {
             editor.showMsg('warning', '请先选择标签');
             return;
         }
         let config = editor.state.config;
+        if (createToolActions.includes(name) || name === 'translate') config.activeSelect = false;
         switch (name) {
             case 'create2DBox':
                 stopOtherCreateAction('create2DBox');

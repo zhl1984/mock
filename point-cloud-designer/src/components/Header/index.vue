@@ -81,8 +81,8 @@
                     <template #icon><RollbackOutlined /></template>
                 </HeaderActionIcon>
                 <HeaderActionIcon
-                    :title="qc$('submit')"
-                    :aria-label="qc$('submit')"
+                    :title="qc$('approve')"
+                    :aria-label="qc$('approve')"
                     :disabled="blocking || qcBusy || !currentFrame"
                     @click="handleReviewSubmit"
                 >

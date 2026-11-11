@@ -38,6 +38,21 @@ export function pagePrdIntegrationPlugin(): Plugin {
       base = config.base;
       directory = join(root, "designs/prd-review-v1");
     },
+    config() {
+      // 正文和修订通过专用接口同步，落盘不能沿manifest依赖链刷新业务宿主。
+      return {
+        server: {
+          watch: {
+            ignored: [
+              "**/designs/prd-review-v1/documents/**",
+              "**/designs/prd-review-v1/manifest.json",
+              // 修订原子替换的暂存文件同样属于文档数据。
+              "**/designs/prd-review-v1/manifest.json.tmp",
+            ],
+          },
+        },
+      };
+    },
     async configureServer(server) {
       const manifest = await loadManifest();
       const files = createReviewServer(

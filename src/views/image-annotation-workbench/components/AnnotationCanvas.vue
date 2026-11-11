@@ -1758,7 +1758,7 @@ defineExpose({
   background: var(--ac-label-color, #00a98b);
 }
 .ac-result--ai {
-  border-style: dashed;
+  border-style: solid;
   border-color: var(--ac-label-color, #64a8ff);
 }
 .ac-result--ai .ac-result-label:not(.ac-result-label--corner) {

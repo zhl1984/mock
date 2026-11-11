@@ -60,6 +60,10 @@ export function useCuboidToolPanel(onTool: (name: string) => void) {
     /** 工具之间切换先退出草图，移动不受Create状态阻塞。 */
     function handleToolAction(name: string) {
         panelOpen.value = false;
+        if (name === 'select' && !blocked.value) {
+            onTool(name);
+            return;
+        }
         if (name === 'translate' && !blocked.value) {
             editor.actionManager.stopCurrentAction();
             // 移动工具是选择操作，重复点击保持移动，不切成无工具状态。
@@ -77,6 +81,13 @@ export function useCuboidToolPanel(onTool: (name: string) => void) {
     // 图片展开和样本切换时锚点仍在DOM内，因此显式收起避免残留浮层。
     watch(() => editor.state.config.showSingleImgView, closePanel);
     watch(() => editor.state.frames, closePanel);
+    // 工具切换时收起配置，Esc取消草图后仍保留当前绘制工具。
+    watch(
+        () => editor.state.config.active3DBox,
+        (active) => {
+            if (!active) closePanel();
+        },
+    );
     watch(blocked, (value) => {
         if (value) closePanel();
     });

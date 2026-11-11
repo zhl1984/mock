@@ -19,7 +19,13 @@ const en = {
     'help-action-cuboid': 'Cuboid tool',
     'help-action-zoom': 'Zoom image',
     'help-action-drag': 'Drag image',
+    'help-action-increasePointSize': 'Increase point size',
+    'help-action-decreasePointSize': 'Decrease point size',
+    'help-action-rotateCounterclockwise':
+        'Hover over a side view: rotate counterclockwise (hold to repeat)',
+    'help-action-rotateClockwise': 'Hover over a side view: rotate clockwise (hold to repeat)',
     'help-action-toggleLabels': 'Show/hide labels',
+    'help-action-toggleImageHoverGuide': 'Show/hide camera image guide',
     'help-action-toggleObjectDetail': 'Show/hide object properties panel',
     'help-action-cancel': 'Cancel operation',
     'title-action': 'Actions',

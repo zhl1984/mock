@@ -1,7 +1,19 @@
 import { ILocale } from './type';
 
 const zh: ILocale = {
+    ai_title: 'AI标注',
+    title_select: '选择工具',
+    ai_model: '选择模型',
+    ai_model_placeholder: '请选择模型',
+    ai_confidence: '置信度',
+    ai_reset: '重置',
+    ai_run: '运行',
+    ai_models_failed: '模型加载失败',
+    ai_run_failed: '预标注失败，请重试',
+    ai_empty: '未识别到符合条件的对象',
+    ai_success: '已生成{count}个标注对象',
     setting_results: '结果',
+    setting_image_hover_guide: '相机图像指示线',
     setting_show_labels: '显示标签',
     setting_label_settings: '显示标签设置',
     setting_label_list: '标签类别',

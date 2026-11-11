@@ -19,7 +19,9 @@
 </template>
 
 <script setup lang="ts">
-    import { computed, ref, onMounted } from 'vue';
+    import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+    import { bindPointSizeShortcuts } from '../../common/pointSizeShortcuts';
+    import { bindImageHoverGuideShortcuts } from '../../common/imageHoverGuideShortcuts';
 
     import { useProvideEditor } from '../../state';
 
@@ -34,6 +36,17 @@
     import ModalConfirm from '../Modal/sub/ModalConfirm.vue';
 
     let editor = useProvideEditor();
+    let clearPointSizeShortcuts: (() => void) | undefined;
+    let clearImageHoverGuideShortcuts: (() => void) | undefined;
+    // UI和快捷键同步同一渲染开关，关闭时立即调度清理当前指示线。
+    watch(
+        () => editor.state.config.showImageHoverGuide,
+        (visible) => {
+            editor.pc.showImageHoverGuide = visible;
+            editor.pc.render();
+        },
+        { immediate: true, flush: 'sync' },
+    );
     const panelOpen = ref(true);
     const operationStyle = computed(() => ({
         '--pc-operation-width': panelOpen.value ? '358px' : '48px',
@@ -45,8 +58,15 @@
     }
 
     onMounted(() => {
+        clearPointSizeShortcuts = bindPointSizeShortcuts(editor);
+        clearImageHoverGuideShortcuts = bindImageHoverGuideShortcuts(editor);
         editor.registerModal('ModelHelp', ModelHelp);
         editor.registerModal('ModalConfirm', ModalConfirm);
+    });
+    // 路由卸载时释放快捷键，避免再次进入后重复调整。
+    onBeforeUnmount(() => {
+        clearPointSizeShortcuts?.();
+        clearImageHoverGuideShortcuts?.();
     });
 </script>
 

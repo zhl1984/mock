@@ -104,18 +104,47 @@ function pack(body, iterations, owners) {
   return `<!-- page-prd-iterations ${JSON.stringify({ iterations, owners })} -->\n\n${body}`;
 }
 
-/** 对话明确创建版本时调用；已有版本不会因再次编辑而变成最新。 */
-export function updateIterations(previous, body, selected) {
+/** 新增加粗表示主动调整归属；会话基线仅补回被删除后恢复的旧单位。 */
+export function updateIterations(previous, body, selected, restoreFrom = "") {
   const old = readIterations(previous);
+  const restored = readIterations(restoreFrom);
   if (!selected || selected.includes("-->"))
     throw new Error("请先指定需求迭代");
   const versions = old.iterations.includes(selected)
     ? old.iterations
     : [...old.iterations, selected];
   const owners = {};
-  for (const unit of requirementUnits(body))
-    owners[unit.key] = old.owners[unit.key] || selected;
+  const previousUnits = new Map(
+    [...requirementUnits(restored.body), ...requirementUnits(old.body)].map(
+      (unit) => [unit.key, unit],
+    ),
+  );
+  for (const unit of requirementUnits(body)) {
+    const prior = previousUnits.get(unit.key);
+    // 指纹忽略粗体，只有主动新增的粗体格式才能覆盖现有版本归属。
+    const addedBold =
+      prior &&
+      (unit.text.match(/\*\*/g) || []).length >
+        (prior.text.match(/\*\*/g) || []).length;
+    // 优先使用当前磁盘归属；普通保存或去掉粗体不能回退到会话初始版本。
+    owners[unit.key] = addedBold
+      ? selected
+      : old.owners[unit.key] || restored.owners[unit.key] || selected;
+  }
   return pack(body, versions, owners);
+}
+
+/** 明确的选文操作独立于Markdown粗体；只允许当前正文真实存在的需求单位。 */
+export function assignIteration(content, keys, selected) {
+  const data = readIterations(content);
+  if (!data.iterations.includes(selected))
+    throw new Error("请选择文档已有迭代");
+  const valid = new Set(requirementUnits(data.body).map((unit) => unit.key));
+  if (!Array.isArray(keys) || keys.some((key) => !valid.has(key)))
+    throw new Error("选中需求已变化，请重新选择");
+  const owners = { ...data.owners };
+  for (const key of keys) owners[key] = selected;
+  return pack(data.body, data.iterations, owners);
 }
 
 /** 去除可见迁移标签，不删除需求限制或尚未实现的事实。 */
@@ -195,6 +224,8 @@ export function paintIterations(root, content, selected) {
       node.matches("figure[data-source]"),
   );
   nodes.forEach((node, index) => {
+    // 编辑命令用此稳定标识提交明确的归属操作，不把现有粗体误判为无变化。
+    node.dataset.prdUnit = units[index]?.key || "";
     node.dataset.prdIteration =
       data.owners[units[index]?.key] === selected ? "selected" : "other";
   });

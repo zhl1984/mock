@@ -11,11 +11,11 @@ export default class ImageHoverGuide {
     private overlay = new THREE.Group();
     private line = new THREE.Line(
         new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(6, 3)),
-        new THREE.LineBasicMaterial({ color: 0x409eff, depthTest: false, depthWrite: false }),
+        new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false }),
     );
     private dot = new THREE.Mesh(
         new THREE.SphereGeometry(0.18, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0x409eff, depthTest: false, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false }),
     );
     private projection?: ImagePointProjection;
     private geometry?: THREE.BufferGeometry;
@@ -87,7 +87,8 @@ export default class ImageHoverGuide {
 
     /** Coalesce pointer events to one match per animation frame and preserve drag gestures. */
     private onMove = (event: PointerEvent) => {
-        if (event.buttons || !this.view.isEnable()) return this.hide();
+        if (event.buttons || !this.view.isEnable() || !this.view.pointCloud.showImageHoverGuide)
+            return this.hide();
         const rect = this.view.container.getBoundingClientRect();
         this.cursor = new THREE.Vector2(event.clientX - rect.left, event.clientY - rect.top);
         if (!this.pending) this.pending = requestAnimationFrame(this.update);
@@ -95,6 +96,8 @@ export default class ImageHoverGuide {
 
     /** Never leave an old-frame endpoint visible while the image or point cloud changes. */
     private validate = () => {
+        // 关闭时同时取消等待中的匹配，下一次渲染不能留下旧指示线。
+        if (!this.view.pointCloud.showImageHoverGuide) return this.hide();
         const cloud = this.view.pointCloud.groupPoints.children[0] as THREE.Points | undefined;
         if (this.geometry && cloud?.geometry !== this.geometry) this.reset();
         if (!this.view.isEnable() || !this.view.container.getClientRects().length) this.hide();
@@ -104,6 +107,7 @@ export default class ImageHoverGuide {
     private update = () => {
         this.pending = 0;
         const { view } = this;
+        if (!view.pointCloud.showImageHoverGuide) return this.hide();
         const cloud = view.pointCloud.groupPoints.children[0] as THREE.Points | undefined;
         if (!this.cursor || !view.img || !cloud?.geometry.getAttribute('position'))
             return this.hide();

@@ -339,7 +339,8 @@ export default function useInstance() {
                     isTrackItem: true,
                     annotateType: '',
                     visible: false,
-                    isModel: isModel,
+                    // 已匹配平台标签的模型结果仍保留AI来源，不能按标签归类误标为人工。
+                    isModel: !!userData.modelClass,
                     data: [],
                     attrLabel: '',
                     active: oldActive[trackMapId] || [],

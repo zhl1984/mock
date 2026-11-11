@@ -81,7 +81,7 @@ describe("设计器 PRD 的迭代归属", () => {
     dom.window.close();
   });
 
-  it("五个来源章节均为 V0.9，2D 新增设置独立为 V1.0，没有遗留或失效归属", async () => {
+  it("三轮来源整合且无原型图，2D帧功能归V1.0，3D不虚构V0.8需求", async () => {
     const cloud = readIterations(
       await readFile(
         "designs/prd-review-v1/documents/project-point-cloud-workbench.md",
@@ -94,13 +94,16 @@ describe("设计器 PRD 的迭代归属", () => {
         "utf8",
       ),
     );
-    expect(cloud.iterations).toEqual(["V0.9"]);
-    expect(image.iterations).toEqual(["V0.9", "V1.0"]);
-    expect(cloud.body.match(/^## /gm)).toHaveLength(4);
-    expect(image.body.match(/^## /gm)).toHaveLength(1);
-    expect(cloud.body.match(/!\[/g)).toHaveLength(10);
-    expect(image.body.match(/!\[/g)).toHaveLength(2);
+    expect(cloud.iterations).toEqual(["V0.9", "V1.0"]);
+    expect(Object.values(cloud.owners)).not.toContain("V0.8");
+    expect(image.iterations).toEqual(["V0.8", "V0.9", "V1.0"]);
     for (const data of [cloud, image]) {
+      expect(data.body.match(/^## (.+)$/gm)).toEqual([
+        "## 功能说明",
+        "## 交互逻辑",
+        "## 规则与限制",
+      ]);
+      expect(data.body).not.toMatch(/!\[|原型图|assets\/uploads|^###\s*$/m);
       const units = requirementUnits(data.body);
       expect(Object.keys(data.owners).sort()).toEqual(
         units.map((unit) => unit.key).sort(),
@@ -109,25 +112,41 @@ describe("设计器 PRD 的迭代归属", () => {
         /迭代归属|【v|当前使用设计样本|暂存于当前浏览器|50%～300%/,
       );
     }
-    for (const unit of requirementUnits(cloud.body))
-      expect(cloud.owners[unit.key]).toBe("V0.9");
-    const split = image.body.indexOf("#### 6. 图像与标注结果设置");
-    const end = image.body.indexOf("### 规则与限制");
+    for (const [data, examples] of [
+      [
+        image,
+        [
+          ["矩形按住左键拖出", "V0.8"],
+          ["全局标签独立分组，只修改属性值", "V0.8"],
+          ["一轮审核生成一个卡片", "V0.9"],
+          ["画刷、橡皮擦默认直径", "V1.0"],
+          ["图像平滑、亮度", "V1.0"],
+          ["Ctrl / ⌘ + C 复制独立快照", "V1.0"],
+        ],
+      ],
+      [
+        cloud,
+        [
+          ["至少存在两帧关键帧", "V0.9"],
+          ["对象的完整运动轨迹", "V0.9"],
+          ["复制标签、颜色、尺寸", "V1.0"],
+          ["点大小范围为", "V1.0"],
+          ["蓝色指示线和蓝色端点", "V1.0"],
+        ],
+      ],
+    ] as const) {
+      for (const [text, version] of examples) {
+        const unit = requirementUnits(data.body).find((item) =>
+          item.text.includes(text),
+        );
+        expect(unit, text).toBeDefined();
+        expect(data.owners[unit!.key], text).toBe(version);
+      }
+    }
+    // 2D 连续帧及其跨功能规则统一为 V1.0，不能只调整时间轴小节。
     for (const unit of requirementUnits(image.body)) {
-      if (
-        unit.text.includes("图像平滑") ||
-        unit.text.includes("显示属性名") ||
-        unit.text.includes("按标注对象列表顺序")
-      )
-        expect(image.owners[unit.key]).toBe("V1.0");
-      if (
-        image.body.indexOf(unit.text) < split ||
-        (image.body.indexOf(unit.text) > end &&
-          (unit.text.startsWith("1.") ||
-            unit.text.startsWith("2.") ||
-            unit.text.startsWith("![")))
-      )
-        expect(image.owners[unit.key]).toBe("V0.9");
+      if (/帧|时间轴|播放|轨迹|插值/.test(unit.text))
+        expect(image.owners[unit.key], unit.text).toBe("V1.0");
     }
   });
 
@@ -197,6 +216,15 @@ describe("设计器 PRD 的迭代归属", () => {
       expect(first.response.status).toBe(200);
       expect(first.result.revisions).toHaveLength(2);
       expect(first.result.revisions[1].content).toContain("删除：来源规则");
+      const imageEdit = await save(
+        "# 原正文\n\n再次修改来源规则\n\n新增配置\n\n![时间轴原型](./assets/uploads/example.png)\n\n" +
+          "长规则。".repeat(100),
+      );
+      expect(imageEdit.result.revisions).toHaveLength(2);
+      const summary = imageEdit.result.revisions[1].content;
+      expect(summary).toContain("图片“时间轴原型”");
+      expect(summary).not.toMatch(/!\[|assets\/uploads|###/);
+      expect(summary.length).toBeLessThan(750);
       expect(
         (await save("# 原正文\n\n再次修改来源规则\n\n新增配置\n")).result
           .revisions,

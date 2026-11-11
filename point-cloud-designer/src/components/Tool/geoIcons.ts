@@ -1,5 +1,6 @@
 /** Inline SVG icons for geometry tools (iconfont has no cylinder/cone/prism glyphs). */
 export const GEO_ICON = {
+    selection: 'tool-geo tool-geo-selection',
     cuboid: 'tool-geo tool-geo-cuboid',
     cylinder: 'tool-geo tool-geo-cylinder',
     cone: 'tool-geo tool-geo-cone',
@@ -13,6 +14,8 @@ export function isGeoIconClass(icon: string) {
 }
 
 export const GEO_SVG: Record<string, string> = {
+    'tool-geo tool-geo-selection':
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 3l14 10-7 1-3 7-4-18z"/></svg>',
     'tool-geo tool-geo-cuboid':
         '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v9L12 22l-8-4.5v-9z"/><path d="M4 8.5 12 13l8-4.5M12 13v9"/></svg>',
     'tool-geo tool-geo-cylinder':

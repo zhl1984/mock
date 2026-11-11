@@ -8,6 +8,8 @@ export function isMockStorageKey(key: string): boolean {
       "label-template-mocks",
       "label-template-mocks:sequence",
       "upload-task-mock",
+      "image-annotation-ai-v1",
+      "point-cloud-ai-v1",
       "vla-annotation:PJLOCAL9009:project-task-1",
       "vla-annotation:PJLOCAL9009:project-task-3",
       "vla-annotation:PJLOCAL9009:project-task-5",

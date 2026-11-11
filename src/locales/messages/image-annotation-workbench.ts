@@ -1,4 +1,17 @@
 /** 2D 工作台的时间轴及工具提示，统一供画布、播放控件和帮助面板使用。 */
+export const imageAnnotationAi = {
+  title: "AI标注",
+  model: "选择模型",
+  modelPlaceholder: "请选择模型",
+  confidence: "置信度",
+  reset: "重置",
+  run: "运行",
+  modelsFailed: "模型列表加载失败，请重新打开面板重试",
+  runFailed: "AI标注运行失败，请重试",
+  success: "已生成 {count} 个模拟标注对象",
+  empty: "当前置信度下没有模拟标注结果",
+};
+
 export const imageAnnotationSettings = {
   title: "设置",
   panel: "工作台配置",

@@ -115,6 +115,14 @@
         <section v-if="!_config.noUtility" class="pcs-section">
             <h3>{{ $$('utility') }}</h3>
             <div class="pcs-row">
+                <span>{{ $$('setting_image_hover_guide') }} <kbd class="pcs-hotkey">Y</kbd></span>
+                <a-switch
+                    v-model:checked="config.showImageHoverGuide"
+                    size="small"
+                    :aria-label="$$('setting_image_hover_guide')"
+                />
+            </div>
+            <div class="pcs-row">
                 <span>{{ $$('measure') }}</span>
                 <a-switch
                     v-model:checked="iState.measureOpen"

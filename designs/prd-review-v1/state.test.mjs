@@ -21,7 +21,11 @@ test("真实路由只匹配已登记页面，目录限当前模块且按父子�
     rows.length,
     pages.filter((page) => page.module === "项目管理").length,
   );
-  for (const id of ["project-embodied-workbench", "project-image-workbench"]) {
+  for (const id of [
+    "project-embodied-workbench",
+    "project-image-workbench",
+    "project-point-cloud-workbench",
+  ]) {
     assert.ok(!rows.some((row) => row.page.id === id));
     const directory = directoryFor(pages, id);
     assert.equal(directory.length, 1);
