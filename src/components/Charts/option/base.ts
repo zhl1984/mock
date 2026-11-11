@@ -74,6 +74,10 @@ export const axisOption: EChartsOption = {
     axisLine: { show: false },
     splitLine: { lineStyle: { type: "dashed" } },
     // 全 0 时给出 6 条横线；有正数时函数返回 null，刻度仍由 ECharts 自动计算。
-    max: resolveValueAxisMax,
+    // 官方函数返回类型未包含 null，其注释约定 null 表示自动最大值，运行时仍返回 null。
+    max: resolveValueAxisMax as (extent: {
+      min: number;
+      max: number;
+    }) => number,
   },
 };
