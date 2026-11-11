@@ -12,6 +12,8 @@ client.syncAnnotations({ action: "sync", annotations: currentAnnotations });
 
 初始化或全量对账使用 sync，annotations 必传；空数组清理过期标注与激活。面板就绪后读取最新快照，避免使用创建前的旧数据。
 
+医疗等多帧工作台在全量同步之外，向 `label` 另发自定义消息 `ACTIVE_FRAMEID_SYNC`，载荷只有 `{ frameId }`。`frameId` 为安全整数或非空字符串。标签面板保留最近一次全量 `annotations`，只展示 `annotation.frameId` 与当前帧相同的普通对象；底部全局标签不参与过滤。两条消息谁先到都保留，之后的全量同步沿用已收到的帧号。标注没有 `frameId` 时不进入当前帧列表。当前选中框被帧过滤掉时只清除面板高亮，不发送 `annotation-activate`。从未收到该消息时仍展示全量，2D 等单帧场景不用发送。无效帧号被忽略，不清除已经生效的帧。它不进入 `syncAnnotations`，由场景 `post` 发送。完整入站契约见[已支持的面板](./platform/panels.md)中的 `health/label-panel`。
+
 ## 单条动作
 
 ```js

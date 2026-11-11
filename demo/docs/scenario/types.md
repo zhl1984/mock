@@ -24,6 +24,7 @@
 | PROPERTY_VALUES_CHANGE                    | objectId、values                         |
 | OPEN_QUALITY_VIEW                         | qcId、annotationId?                      |
 | LABEL_PANEL_INITIALIZE / LABEL_PANEL_DATA | 2D 宿主初始化                            |
+| ACTIVE_FRAMEID_SYNC                       | 医疗等多帧工作台通知当前 frameId         |
 | ANNOTATIONS_SAVE_REQUEST                  | 请求宿主保存完整快照                     |
 
 以上由双方维护，不是 SDK 自动处理的通用事件。
