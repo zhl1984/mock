@@ -14,4 +14,4 @@
 
 ## 从哪里开始
 
-当前已收录 [Tracking SDK](../tracking/index.md) 和 [Scenario SDK](../scenario/index.md)，可按“引言 → 导出内容文档 → 完整 Demo”阅读。其他模块将随内容整理逐步收录。
+当前已收录 [Tracking SDK](../tracking/index.md)、[Scenario SDK](../scenario/index.md) 和公共组件 [DmCharts](../components/dmcharts/index.md)。SDK 可按“引言 → 导出内容文档 → 完整 Demo”阅读。其余模块将随内容整理逐步收录。

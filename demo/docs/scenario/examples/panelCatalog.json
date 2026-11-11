@@ -784,7 +784,12 @@
       {
         "type": "ANNOTATIONS_SYNC",
         "handler": "message.type === \"ANNOTATIONS_SYNC\"",
-        "payload": "{ action: \"sync\", annotations: ScenarioAnnotation[] } 或 { action: \"add\" | \"update\" | \"delete\" | \"active\", annotation: ScenarioAnnotation, annotations?: ScenarioAnnotation[] }；删除传删除前的数据。"
+        "payload": "{ action: \"sync\", annotations: ScenarioAnnotation[] } 或 { action: \"add\" | \"update\" | \"delete\" | \"active\", annotation: ScenarioAnnotation, annotations?: ScenarioAnnotation[] }；删除传删除前的数据。action=sync 的全量 annotations 会保留；若已收到 ACTIVE_FRAMEID_SYNC，普通对象只展示 annotation.frameId 与当前帧相同的项。"
+      },
+      {
+        "type": "ACTIVE_FRAMEID_SYNC",
+        "handler": "message.source === \"scenario\" && message.type === \"ACTIVE_FRAMEID_SYNC\"",
+        "payload": "{ frameId }；frameId 为安全整数或非空字符串。公共标签面板保留最近一次 ANNOTATIONS_SYNC 的全量 annotations，只展示 annotation.frameId 与当前帧相同的普通对象；底部全局标签不参与过滤。两条消息谁先到都保留，之后的全量同步沿用已收到的帧号。标注没有 frameId 时不猜测归属，不进入当前帧列表。当前选中框被帧过滤掉时只清除面板高亮，不发送 annotation-activate。从未收到时仍展示全量。无效帧号被忽略，不清除已经生效的帧。2D 等单帧场景不用发送。"
       },
       {
         "type": "ANNOTATION_RESULTS_REFRESH",
