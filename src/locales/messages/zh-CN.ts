@@ -2715,9 +2715,10 @@ export default {
   actionSegments: {
     title: "操作片段",
     unselected: "未选择动作标签",
-    empty: "暂无操作片段",
+    empty: "暂无操作片段，请新建片段开始标注。",
   },
   actionProperty: {
+    noActiveSegment: "暂无操作片段，请新建片段开始标注。",
     retryConfig: "重试加载标签配置",
     emptyTitle: "未操作片段",
     pending: "待确认",

@@ -12,7 +12,7 @@
       {
         "event": "ready",
         "target": "object",
-        "type": "ACTION_PROPERTY_FORM_READY",
+        "type": "PLATFORM_READY",
         "payload": "无载荷"
       },
       {
@@ -22,16 +22,10 @@
         "payload": "无载荷；请求回执 { time }"
       },
       {
-        "event": "change",
-        "target": "scenario",
-        "type": "ACTION_SEGMENT_CHANGE",
-        "payload": "{ labelId, start, end, status }"
-      },
-      {
         "event": "sync",
         "target": "object",
-        "type": "ACTION_PROPERTY_FORM_SYNC",
-        "payload": "{ labelId, start, end, status, values }"
+        "type": "PLATFORM_FORM_SYNC",
+        "payload": "{ labelId, labelName, start, end, status, values }"
       },
       {
         "event": "remove",
@@ -42,14 +36,9 @@
     ],
     "incoming": [
       {
-        "handler": "完整初始化；不回发",
-        "type": "ACTION_PROPERTY_FORM_SYNC",
-        "payload": "{ labelId, start, end, status, values }"
-      },
-      {
-        "handler": "按接收顺序应用；不回发",
-        "type": "ACTION_SEGMENT_CHANGE",
-        "payload": "{ labelId, start, end, status }"
+        "type": "PLATFORM_FORM_SYNC",
+        "handler": "registerMessageHandler",
+        "payload": "{ labelId, labelName, start, end, status, values }"
       }
     ],
     "purposes": []
@@ -63,12 +52,22 @@
     "components": [
       "src/views/scenario-iframe/layouts/embodied/GlobalLabelPanel.vue"
     ],
-    "outgoing": [],
-    "incoming": [],
-    "purposes": [
-      "annotation-draft",
-      "annotation-submit"
-    ]
+    "outgoing": [
+      {
+        "type": "PLATFORM_READY",
+        "target": "scenario",
+        "payload": "undefined",
+        "event": "ready"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "SCENARIO_DATA_INIT",
+        "handler": "registerMessageHandler",
+        "payload": "null | Array<{ labelId, name, labelAttributes }>"
+      }
+    ],
+    "purposes": ["annotation-draft", "annotation-submit"]
   },
   {
     "id": "demo/label-panel",
@@ -76,9 +75,7 @@
     "layout": "label-panel",
     "role": "label",
     "source": "src/views/scenario-iframe/layouts/demo/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/demo/LabelPanel.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/demo/LabelPanel.vue"],
     "outgoing": [
       {
         "type": "LABEL_PANEL_READY",
@@ -149,10 +146,7 @@
         "payload": "{ objectId, values }；按对象 ID 合并变化字段，不以当前选中对象替代消息身份。"
       }
     ],
-    "purposes": [
-      "annotation-draft",
-      "annotation-submit"
-    ]
+    "purposes": ["annotation-draft", "annotation-submit"]
   },
   {
     "id": "demo/property-panel",
@@ -160,9 +154,7 @@
     "layout": "property-panel",
     "role": "property",
     "source": "src/views/scenario-iframe/layouts/demo/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/demo/PropertyPanel.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/demo/PropertyPanel.vue"],
     "outgoing": [
       {
         "type": "PROPERTY_PANEL_READY",
@@ -197,9 +189,7 @@
     "layout": "qc",
     "role": "qc",
     "source": "src/views/scenario-iframe/layouts/demo/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/demo/QcPanel.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/demo/QcPanel.vue"],
     "outgoing": [
       {
         "type": "QUALITY_PANEL_READY",
@@ -215,9 +205,7 @@
         "payload": "{ form: \"demo\" | \"templates\" }；质检编辑及历史展示模板切换。"
       }
     ],
-    "purposes": [
-      "quality-submit"
-    ]
+    "purposes": ["quality-submit"]
   },
   {
     "id": "demo/qc-history",
@@ -225,9 +213,7 @@
     "layout": "qc-history",
     "role": "qc-history",
     "source": "src/views/scenario-iframe/layouts/demo/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/demo/QcHistoryPanel.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/demo/QcHistoryPanel.vue"],
     "outgoing": [
       {
         "type": "QUALITY_PANEL_READY",
@@ -263,9 +249,7 @@
     "layout": "property-panel",
     "role": "property",
     "source": "src/views/scenario-iframe/layouts/2d/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/2d/PropertyPanel.ts"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/2d/PropertyPanel.ts"],
     "outgoing": [
       {
         "type": "PROPERTY_PANEL_READY",
@@ -305,9 +289,7 @@
         "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
       }
     ],
-    "purposes": [
-      "quality-submit"
-    ]
+    "purposes": ["quality-submit"]
   },
   {
     "id": "2d/label-panel",
@@ -315,9 +297,7 @@
     "layout": "label-panel",
     "role": "label",
     "source": "src/views/scenario-iframe/layouts/2d/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/2d/LabelPanel.ts"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/2d/LabelPanel.ts"],
     "outgoing": [
       {
         "type": "LABEL_PANEL_INITIALIZE",
@@ -408,10 +388,7 @@
         "payload": "{ objectId, values }；按对象 ID 合并变化字段，不以当前选中对象替代消息身份。"
       }
     ],
-    "purposes": [
-      "annotation-draft",
-      "annotation-submit"
-    ]
+    "purposes": ["annotation-draft", "annotation-submit"]
   },
   {
     "id": "2d/qc",
@@ -419,9 +396,7 @@
     "layout": "qc",
     "role": "qc",
     "source": "src/views/scenario-iframe/layouts/2d/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/2d/QcHistory.ts"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/2d/QcHistory.ts"],
     "outgoing": [
       {
         "type": "ANNOTATION_ACTIVATE",
@@ -457,9 +432,7 @@
     "layout": "qc-history",
     "role": "qc-history",
     "source": "src/views/scenario-iframe/layouts/2d/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/2d/QcHistory.ts"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/2d/QcHistory.ts"],
     "outgoing": [
       {
         "type": "SAMPLE_COMMENT_OPEN",
@@ -521,9 +494,7 @@
     "layout": "pc-qc",
     "role": "qc",
     "source": "src/views/scenario-iframe/layouts/road/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/road/QualityEntry.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/road/QualityEntry.vue"],
     "outgoing": [
       {
         "type": "QUALITY_PANEL_READY",
@@ -581,9 +552,7 @@
     "layout": "pc-qc-history",
     "role": "qc-history",
     "source": "src/views/scenario-iframe/layouts/road/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/road/QualityEntry.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/road/QualityEntry.vue"],
     "outgoing": [
       {
         "type": "QUALITY_PANEL_READY",
@@ -629,9 +598,7 @@
     "layout": "pc-property",
     "role": "property",
     "source": "src/views/scenario-iframe/layouts/road/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/road/PropertyEntry.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/road/PropertyEntry.vue"],
     "outgoing": [
       {
         "type": "PROPERTY_PANEL_READY",
@@ -667,9 +634,7 @@
     "layout": "pc",
     "role": "label",
     "source": "src/views/scenario-iframe/layouts/road/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/road/Pc.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/road/Pc.vue"],
     "outgoing": [
       {
         "type": "LABEL_PANEL_READY",
@@ -711,9 +676,7 @@
         "payload": "RoadSnapshot（layouts/road/types.ts）：ControlledPanelSnapshot + labels、dirty、propertyPanel?、resultFilterData?、classifications?、classificationDisabled?、hasClassifications?、globalLabels?、globalLabelId?；宿主提供版本化的完整 UI 快照，不是后端保存 DTO。"
       }
     ],
-    "purposes": [
-      "road-panel-state"
-    ]
+    "purposes": ["road-panel-state"]
   },
   {
     "id": "road/qc",
@@ -721,14 +684,10 @@
     "layout": "qc",
     "role": "qc",
     "source": "src/views/scenario-iframe/layouts/road/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/common/QualityPanel.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/common/QualityPanel.vue"],
     "outgoing": [],
     "incoming": [],
-    "purposes": [
-      "quality-submit（非查看且非 controlled 模式）"
-    ]
+    "purposes": ["quality-submit（非查看且非 controlled 模式）"]
   },
   {
     "id": "road/qc-history",
@@ -736,9 +695,7 @@
     "layout": "qc-history",
     "role": "qc-history",
     "source": "src/views/scenario-iframe/layouts/road/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/common/QcHistory.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/common/QcHistory.vue"],
     "outgoing": [],
     "incoming": [],
     "purposes": []
@@ -749,9 +706,7 @@
     "layout": "label-panel",
     "role": "label",
     "source": "src/views/scenario-iframe/layouts/health/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/health/LabelPanel.vue"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/health/LabelPanel.vue"],
     "outgoing": [
       {
         "type": "LABEL_PANEL_READY",
@@ -842,10 +797,7 @@
         "payload": "无业务载荷（{}）；标签面板读取当前对象快照并补发 PROPERTY_OBJECT_SYNC。"
       }
     ],
-    "purposes": [
-      "annotation-draft",
-      "annotation-submit"
-    ]
+    "purposes": ["annotation-draft", "annotation-submit"]
   },
   {
     "id": "health/property-panel",
@@ -895,9 +847,7 @@
         "payload": "Demo：{ objectId, attributes, schema?, values, showErrors? }；2D/医疗：{ objectId, schema?, values?, qualityTarget?, identity?, labelOptions? }；道路：ControlledPropertySnapshot + propertyPanel?（context、schema、values 等，见 common/composables/useControlledPropertyPanel.ts）。不同布局结构不能互换。"
       }
     ],
-    "purposes": [
-      "quality-submit"
-    ]
+    "purposes": ["quality-submit"]
   },
   {
     "id": "health/qc",
@@ -905,9 +855,7 @@
     "layout": "qc",
     "role": "qc",
     "source": "src/views/scenario-iframe/layouts/health/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/health/QcHistory.ts"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/health/QcHistory.ts"],
     "outgoing": [
       {
         "type": "ANNOTATION_ACTIVATE",
@@ -943,9 +891,7 @@
     "layout": "qc-history",
     "role": "qc-history",
     "source": "src/views/scenario-iframe/layouts/health/index.ts",
-    "components": [
-      "src/views/scenario-iframe/layouts/health/QcHistory.ts"
-    ],
+    "components": ["src/views/scenario-iframe/layouts/health/QcHistory.ts"],
     "outgoing": [
       {
         "type": "SAMPLE_COMMENT_OPEN",
@@ -1012,45 +958,41 @@
     ],
     "outgoing": [
       {
-        "type": "ACTION_SEGMENT_ID_CHANGE",
+        "type": "PLATFORM_READY",
         "target": "scenario",
-        "payload": "{ id: number | null }",
-        "event": "activate"
+        "payload": "undefined",
+        "event": "ready"
       },
       {
-        "type": "ACTION_PROPERTY_FORM_SYNC",
+        "type": "PLATFORM_STATE_CHANGE",
+        "target": "scenario",
+        "payload": "{ segmentId } | { segmentId, segments }",
+        "event": "state"
+      },
+      {
+        "type": "PLATFORM_FORM_SYNC",
         "target": "property",
-        "payload": "{ labelId, start, end, status, values }",
+        "payload": "{ labelId, labelName, start, end, status, values }",
         "event": "sync"
       }
     ],
     "incoming": [
       {
-        "type": "ACTION_SEGMENTS_SYNC",
-        "payload": "{ items: [{ id, name, labelId, start, end, status, values }], activeId?: number | null }",
-        "handler": "registerMessageHandler"
+        "type": "SCENARIO_STATE_CHANGE",
+        "handler": "registerMessageHandler",
+        "payload": "{ segmentId: number | null, segments: [{ id, labelId, start, end, status }] }"
       },
       {
-        "type": "ACTION_SEGMENT_ID_CHANGE",
-        "payload": "{ id: number | null }",
-        "handler": "registerMessageHandler"
+        "type": "PLATFORM_READY",
+        "handler": "registerMessageHandler",
+        "payload": "undefined; source=property"
       },
       {
-        "type": "ACTION_SEGMENT_CHANGE",
-        "payload": "{ labelId, start, end, status }",
-        "handler": "registerMessageHandler"
-      },
-      {
-        "type": "ACTION_PROPERTY_FORM_SYNC",
-        "payload": "{ labelId, start, end, status, values }",
-        "handler": "registerMessageHandler"
-      },
-      {
-        "type": "ACTION_PROPERTY_FORM_READY",
-        "payload": "????????????",
-        "handler": "registerMessageHandler"
+        "type": "PLATFORM_FORM_SYNC",
+        "handler": "registerMessageHandler",
+        "payload": "{ labelId, labelName, start, end, status, values }"
       }
     ],
-    "purposes": []
+    "purposes": ["annotation-draft", "annotation-submit"]
   }
 ]

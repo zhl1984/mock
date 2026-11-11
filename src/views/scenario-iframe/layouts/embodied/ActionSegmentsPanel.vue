@@ -10,31 +10,40 @@ import {
   type ScenarioIframeLabel,
 } from "@/views/scenario-iframe/api";
 import type { ScenarioLayoutMessageProps } from "@/views/scenario-iframe/type";
-import { emptyAction, readAction } from "./actionProperty";
+import { readAction, validRange, type ActionForm } from "./actionProperty";
 import {
-  readSegments,
+  mergeSegmentState,
   updateSegment,
   type ActionSegment,
 } from "./actionSegments";
 
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
-  activate: [value: { id: number | null }];
-  sync: [value: ReturnType<typeof emptyAction>];
+  ready: [];
+  state: [
+    value: {
+      segmentId?: number | string | null;
+      segments?: Omit<ActionSegment, "values" | "name" | "labelName">[];
+    },
+  ];
+  sync: [value: ActionForm | null];
 }>();
 const route = useRoute();
 const { t } = useI18n();
 const items = shallowRef<ActionSegment[]>([]);
-const activeId = ref<number | null>(null);
+const activeId = ref<number | string | null>(null);
 const labels = shallowRef<ScenarioIframeLabel[]>([]);
 const rows = computed(() =>
-  items.value.map((item) => ({
+  items.value.map((item, index) => ({
+    // 渲染身份与业务身份分开；空 ID 草稿使用位置，数字与字符串保持区分。
+    key: item.id === null ? `draft:${index}` : `${typeof item.id}:${item.id}`,
     id: item.id,
     name:
       item.labelId === null
         ? t("actionSegments.unselected")
         : labels.value.find((label) => label.labelId === item.labelId)
             ?.labelName ||
+          item.labelName ||
           item.name ||
           t("actionSegments.unselected"),
     time: `${formatTime(item.start)} – ${formatTime(item.end)} s`,
@@ -53,71 +62,78 @@ function formatTime(value: number | null) {
 function syncProperty() {
   const item = items.value.find((value) => value.id === activeId.value);
   const form = item ? readAction(item) : null;
-  emit("sync", form ?? emptyAction());
+  emit("sync", form);
 }
 
 /** 切换只改变激活上下文，四种模式均允许查看；场景来源不回发激活消息。 */
-function activate(id: number | null, notify: boolean) {
-  if (id !== null && !items.value.some((item) => item.id === id)) return;
-  activeId.value = id;
-  if (notify) emit("activate", { id });
-  syncProperty();
+function handleActivate(id: number | string | null) {
+  if (activeId.value !== id) emit("state", { segmentId: id });
 }
-
-/** 用户重复点击当前项不重复初始化，避免打断属性面板尚未失焦的输入。 */
-function handleActivate(id: number) {
-  if (activeId.value !== id) activate(id, true);
+/** Extract scene summaries without dynamic values. */
+function segmentSummaries() {
+  return items.value.map(({ id, labelId, start, end, status }) => ({
+    id,
+    labelId,
+    start,
+    end,
+    status,
+  }));
 }
-
-// 监听先于外部列表初始化；完整属性只在 object/property 间流动。
+let initialized = false;
+// Scene snapshots never echo; only local property edits publish state.
 const stopMessages = props.registerMessageHandler?.((event) => {
-  if (
-    event.source === "property" &&
-    event.type === "ACTION_PROPERTY_FORM_READY"
-  ) {
+  if (event.source === "property" && event.type === "PLATFORM_READY")
     syncProperty();
-  } else if (
+  else if (
     event.source === "scenario" &&
-    event.type === "ACTION_SEGMENTS_SYNC"
+    event.type === "SCENARIO_STATE_CHANGE"
   ) {
-    const value = readSegments(event.payload);
+    const before = items.value.find((item) => item.id === activeId.value);
+    const value = mergeSegmentState(event.payload, items.value);
     if (!value) return;
+    const changed = activeId.value !== value.activeId;
+    initialized = true;
     items.value = value.items;
     activeId.value = value.activeId;
-    syncProperty();
-  } else if (
-    event.source === "scenario" &&
-    event.type === "ACTION_SEGMENT_ID_CHANGE"
-  ) {
-    const payload = event.payload;
-    if (
-      payload &&
-      typeof payload === "object" &&
-      "id" in payload &&
-      (payload.id === null || typeof payload.id === "number")
-    )
-      activate(payload.id, false);
+    const after = items.value.find((item) => item.id === activeId.value);
+    if (changed || !utils.isEqual(before, after)) syncProperty();
   } else if (
     event.source === "property" &&
-    event.type === "ACTION_PROPERTY_FORM_SYNC"
+    event.type === "PLATFORM_FORM_SYNC"
   ) {
     const value = readAction(event.payload);
-    if (value) items.value = updateSegment(items.value, activeId.value, value);
-  } else if (
-    event.source === "scenario" &&
-    event.type === "ACTION_SEGMENT_CHANGE"
-  ) {
-    const item = items.value.find((value) => value.id === activeId.value);
-    if (!item || !event.payload || typeof event.payload !== "object") return;
-    const value = readAction({ ...event.payload, values: item.values });
-    if (!value) return;
-    if (item.labelId !== value.labelId) value.values = {};
+    if (!value || activeId.value === null) return;
+    const before = segmentSummaries();
     items.value = updateSegment(items.value, activeId.value, value);
-    syncProperty();
+    const segments = segmentSummaries();
+    if (!utils.isEqual(before, segments))
+      emit("state", { segmentId: activeId.value, segments });
   }
 });
-
-// 切样本立即隔离旧表单；过期配置不得覆盖新任务标签。
+// Object alone collects segment forms, avoiding duplicate property results.
+const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
+  props.registerCollector?.(purpose, () => {
+    if (!initialized)
+      return {
+        valid: false,
+        errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
+      };
+    if (
+      purpose === "annotation-submit" &&
+      items.value.some(
+        (item) =>
+          item.status !== "confirmed" ||
+          item.labelId === null ||
+          !validRange(item.start, item.end, true),
+      )
+    )
+      return {
+        valid: false,
+        errors: [{ message: t("actionProperty.pending") }],
+      };
+    return { data: { segments: utils.cloneDeep(items.value) } };
+  }),
+);
 watch(
   () => [route.params.taskId, route.params.itemId],
   async ([taskId], _previous, onCleanup) => {
@@ -125,10 +141,12 @@ watch(
     onCleanup(() => {
       current = false;
     });
+    initialized = false;
     items.value = [];
     activeId.value = null;
     labels.value = [];
     syncProperty();
+    emit("ready");
     if (typeof taskId !== "string" || !taskId) return;
     try {
       const config = await scenarioIframeApi.getLabelConfig(taskId);
@@ -152,6 +170,8 @@ watch(
 
 onBeforeUnmount(() => {
   stopMessages?.();
+  stops.forEach((stop) => stop?.());
+  stops.forEach((stop) => stop?.());
 });
 </script>
 
@@ -161,7 +181,7 @@ onBeforeUnmount(() => {
     <div class="asp-list" :aria-label="t('actionSegments.title')">
       <button
         v-for="row in rows"
-        :key="row.id"
+        :key="row.key"
         type="button"
         class="asp-row"
         :class="row.className"
@@ -179,9 +199,9 @@ onBeforeUnmount(() => {
           :aria-label="t('actionProperty.confirmed')"
         />
       </button>
-      <p v-if="!rows.length" class="asp-empty">
-        {{ t("actionSegments.empty") }}
-      </p>
+    </div>
+    <div v-if="!rows.length" class="asp-empty">
+      <a-empty :description="t('actionSegments.empty')" />
     </div>
   </section>
 </template>
@@ -247,8 +267,10 @@ onBeforeUnmount(() => {
   color: var(--dm-success);
 }
 .asp-empty {
-  text-align: center;
-  color: var(--dm-text-3);
-  padding: 16px;
+  flex: 1;
+  min-height: 160px;
+  display: grid;
+  place-items: center;
+  padding: 16px 16px 15vh;
 }
 </style>

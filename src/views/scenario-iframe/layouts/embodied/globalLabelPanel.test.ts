@@ -10,13 +10,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import type { ScenarioIframeLabelConfig } from "@/views/scenario-iframe/api";
 import GlobalLabelPanel from "./GlobalLabelPanel.vue";
-import type { ScenarioCollectHandler } from "@/views/scenario-iframe/type";
+import type {
+  ScenarioCollectHandler,
+  ScenarioMessage,
+} from "@/views/scenario-iframe/type";
 
 const shared = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
   return {
     route: reactive({
-      params: { taskId: "1" },
+      params: { taskId: "1", itemId: "1" },
       query: { mode: "annotation" as string | undefined },
     }),
     load: vi.fn(),
@@ -145,17 +148,62 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
   const collectors = new Map<string, ScenarioCollectHandler>();
   const unregister = vi.fn();
   const panelProps = {
+    registerMessageHandler: (
+      handler: (event: ScenarioMessage<string>) => void,
+    ) => {
+      receive = handler;
+      return vi.fn();
+    },
     registerCollector: (purpose: string, handler: ScenarioCollectHandler) => {
       collectors.set(purpose, handler);
       return unregister;
     },
   };
+  let receive: (event: ScenarioMessage<string>) => void = () => {};
   app = createApp(GlobalLabelPanel, panelProps).use(i18n);
   app.component("AEmpty", () => h("div", "empty"));
   app.component("ASpin", () => h("div", "loading"));
   app.mount(root);
   await settle();
+  receive({
+    channel: "scenario-annotation",
+    protocolVersion: "1.0",
+    source: "scenario",
+    target: "label",
+    type: "SCENARIO_DATA_INIT",
+    payload: null,
+  });
   expect(shared.load).toHaveBeenCalledWith("1", "GLOBAL");
+  // 历史结果直接使用数组；不包装，非法载荷不得覆盖已有有效数据。
+  receive({
+    channel: "scenario-annotation",
+    protocolVersion: "1.0",
+    source: "scenario",
+    target: "label",
+    type: "SCENARIO_DATA_INIT",
+    payload: [{ labelId: 2, labelAttributes: { "7": "history" } }],
+  });
+  await nextTick();
+  expect(root.querySelectorAll("button")[1]?.textContent).toBe("history");
+  receive({
+    channel: "scenario-annotation",
+    protocolVersion: "1.0",
+    source: "scenario",
+    target: "label",
+    type: "SCENARIO_DATA_INIT",
+    payload: {},
+  });
+  await nextTick();
+  expect(root.querySelectorAll("button")[1]?.textContent).toBe("history");
+  receive({
+    channel: "scenario-annotation",
+    protocolVersion: "1.0",
+    source: "scenario",
+    target: "label",
+    type: "SCENARIO_DATA_INIT",
+    payload: [],
+  });
+  await nextTick();
   const buttons = root.querySelectorAll("button");
   buttons[0]?.click();
   await nextTick();

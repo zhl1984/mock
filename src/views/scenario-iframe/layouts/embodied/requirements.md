@@ -1,5 +1,23 @@
 # 具身智能全局标签面板
 
+## 片段通信当前契约
+
+片段 id 与当前 segmentId 统一为 number | string | null，支持前端生成的字符串身份；缺失 id 归一为 null，不生成替代身份，比较保留原类型（1 与 "1" 不相等）。null 表示尚未分配身份或未激活，不用于关联旧属性。
+
+同步阶段接收编辑草稿，时间为空、暂时负数或精度未满足、status=null 不阻断同步；激活 ID 可先于列表条目到达。仅保留读取消息必需的结构保护，业务合法性放在确认与提交，暂存保留草稿。
+
+操作片段与属性面板的空状态均使用 Ant Design Vue Empty 图标和统一文案；在各自可用内容区域水平居中、垂直略偏上，窄屏保留横向内边距。
+
+无激活片段时 object 向 property 发送 PLATFORM_FORM_SYNC payload=null；属性面板展示空状态“暂无操作片段，请新建片段开始标注。”，不展示表单及确认按钮。非 null 的完整表单表示存在激活片段，即使 labelId=null 也正常显示可编辑表单。
+
+ActionForm 增加 labelName: string，空表单为 ""，选择标签时从配置填充，PLATFORM_FORM_SYNC 和收集快照携带；兼容旧消息缺失名称时按空字符串处理，清空 labelId 同时清空名称。场景 state 仍只传概要，不额外同步 labelName，按同一标签保留平台名称。
+
+本节替代下文旧片段事件说明。object 向 scenario 发 PLATFORM_READY；接收 SCENARIO_STATE_CHANGE 完整 { segmentId: number | null, segments: [{ id, labelId, start, end, status }] }。点击条目只发送 PLATFORM_STATE_CHANGE { segmentId }，收到场景确认后再切换。概要更新按 id 合并，保留动态属性，删除移除属性，标签变化清空旧属性；相同回传不重复初始化 property。
+
+property 向 object 发 PLATFORM_READY，object 通过 PLATFORM_FORM_SYNC 补发当前完整表单，无激活项为空表单。property 本地编辑仅发 PLATFORM_FORM_SYNC；object 保存并比较概要，概要变化才发 PLATFORM_STATE_CHANGE { segmentId, segments }，纯属性变化不通知场景，接收不回发。表单不携带片段身份，异步取时通过已有 revision 隔离；不新增延迟发送。CURRENT_TIME 和 ACTION_REMOVE 暂保留原行为，后续单独设计。
+
+object 注册 annotation-draft、annotation-submit，返回 { segments } 完整快照；未收到 state 不收集，提交要求全部 confirmed，property 不重复收集。state 不包含历史动态属性，当前仅支持会话内属性保留，持久化结果恢复协议需后续约定。
+
 ## 动作属性面板
 
 - CURRENT_TIME 统一通过布局事件 current-time 及 messageEvents.request=true 发起，复用管理器现有请求链路；第二事件参数携带本地 resolve/reject 回调，回调不进入通信载荷。不另加请求场景的 props 方法。
@@ -31,6 +49,8 @@
 首次加载、模式切换均应用对应权限；模式切换不得将历史质检信息带入 qc 表单。禁用状态须同时阻止变更回调写入；隐藏区域不保留占位。没有质检区域的面板无需额外新增。验收覆盖默认模式、四种显式模式、切换后的权限与质检显隐，以及 qc 不加载历史质检信息。
 
 ## 目标与场景
+
+整段语义面板加载配置并订阅消息后发送 PLATFORM_READY（target=scenario，无载荷）。接收 source=scenario 的 SCENARIO_DATA_INIT，payload 直接为 null 或原 globalLabelAttributes 数组（每项 labelId、name、labelAttributes），不增加包装。null 表示初次标注，恢复配置默认值；数组按 labelId 完整回显，缺失分组清空属性，[] 清空全部，不回发。未初始化前不提供有效收集；暂存、提交均沿用既有结果结构且不新增必填校验。任务或样本变化重置、重发就绪，卸载注销监听。
 
 全局标签面板已按四种模式实现：不传 `mode` 时按 `annotation` 开放编辑，`re` 返修允许编辑，`qc` 与 `readonly` 禁用属性并拦截变更回调；未知模式保持禁用。当前无质检表单，也不加载历史质检信息。此实现说明替代上文仅文档调整的迁移状态描述，仅适用于本面板。
 

@@ -158,8 +158,10 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
       handler = value;
       return unregister;
     },
-    onChange: change,
-    onSync: sync,
+    onSync: (value: unknown) => {
+      change(value);
+      sync(value);
+    },
     onRemove: remove,
     onReady: ready,
   };
@@ -171,7 +173,7 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   // 测试只构造管理器已校验后转交的业务载荷。
   handler?.({
     source: "object",
-    type: "ACTION_PROPERTY_FORM_SYNC",
+    type: "PLATFORM_FORM_SYNC",
     payload: {
       labelId: 1,
       start: 0,
@@ -201,6 +203,8 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
     start: 0,
     end: 1.123,
     status: "confirmed",
+    labelName: "",
+    values: {},
   });
   root.querySelector<HTMLButtonElement>("[data-property]")?.click();
   await nextTick();

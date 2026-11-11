@@ -25,6 +25,6 @@ it("完整属性独立回显，损坏同步不得覆盖当前片段", () => {
   };
   expect(readAction(input)).toEqual(input);
   expect(readAction(input)?.values).not.toBe(input.values);
-  expect(readAction({ ...input, start: 0.1234 })).toBeNull();
+  expect(readAction({ ...input, start: 0.1234 })?.start).toBe(0.1234);
   expect(readAction({ start: 1 })).toBeNull();
 });

@@ -1,9 +1,10 @@
 /** 动作面板只传递标签、时段、状态与属性，不携带片段身份字段。 */
 export interface ActionForm {
   labelId: number | null;
+  labelName: string;
   start: number | null;
   end: number | null;
-  status: "pending" | "confirmed";
+  status: "pending" | "confirmed" | null;
   values: Record<string, unknown>;
 }
 
@@ -11,6 +12,7 @@ export interface ActionForm {
 export function emptyAction(): ActionForm {
   return {
     labelId: null,
+    labelName: "",
     start: null,
     end: null,
     status: "pending",
@@ -41,7 +43,7 @@ export function validRange(
   );
 }
 
-/** 完整同步严格校验形状；非法消息不清空当前有效片段。 */
+/** 同步接收编辑草稿，只检查可安全读取的形状；时间与完成规则留给确认和提交。 */
 export function readAction(value: unknown): ActionForm | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
@@ -50,19 +52,22 @@ export function readAction(value: unknown): ActionForm | null {
       item.labelId === null ||
       (typeof item.labelId === "number" && Number.isFinite(item.labelId))
     ) ||
-    !(item.start === null || validTime(item.start)) ||
-    !(item.end === null || validTime(item.end)) ||
-    !["pending", "confirmed"].includes(String(item.status)) ||
-    !item.values ||
-    typeof item.values !== "object" ||
-    Array.isArray(item.values)
+    (item.labelName !== undefined && typeof item.labelName !== "string") ||
+    !(item.start == null || typeof item.start === "number") ||
+    !(item.end == null || typeof item.end === "number") ||
+    !(item.status == null || typeof item.status === "string") ||
+    (item.values != null &&
+      (typeof item.values !== "object" || Array.isArray(item.values)))
   )
     return null;
   return {
     labelId: item.labelId,
-    start: item.start,
-    end: item.end,
+    labelName: typeof item.labelName === "string" ? item.labelName : "",
+    start: (item.start ?? null) as number | null,
+    end: (item.end ?? null) as number | null,
     status: item.status as ActionForm["status"],
-    values: structuredClone(item.values),
+    values: structuredClone(
+      Object.fromEntries(Object.entries(item.values ?? {})),
+    ),
   };
 }

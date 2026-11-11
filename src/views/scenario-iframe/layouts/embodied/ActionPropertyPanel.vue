@@ -35,7 +35,6 @@ const emit = defineEmits<{
     callbacks: ScenarioLayoutRequestCallbacks,
   ];
   ready: [];
-  change: [value: Omit<ActionForm, "values">];
   sync: [value: ActionForm];
   remove: [value: { labelId: number }];
 }>();
@@ -44,6 +43,8 @@ const { t } = useI18n();
 const themeStore = useThemeStore();
 const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
 const form = ref<ActionForm>(emptyAction());
+// 激活状态独立于标签选择，未选标签的真实片段仍需允许编辑。
+const hasActiveSegment = ref(false);
 // 仅在本地重置模板校验；此渲染版本不参与任何通信载荷。
 const formGeneration = ref(0);
 const labels = shallowRef<ScenarioIframeLabel[]>([]);
@@ -114,8 +115,6 @@ const buttonClass = computed(() => ({
  */
 function notify() {
   const snapshot = utils.cloneDeep(form.value);
-  const { values: _values, ...action } = snapshot;
-  emit("change", action);
   // object 需要所有有效概要变化；属性值不发送到场景。
   emit("sync", snapshot);
 }
@@ -194,9 +193,18 @@ async function handleCurrentTime(field: "start" | "end") {
  * 不使用标签配置中的默认值，新标签的属性值从空对象开始。
  * 同时通知场景和 object，让时间轴与片段列表撤销确认状态。
  */
-function handleLabel(value: number) {
+function handleLabel(value: unknown) {
+  // Select supports several value shapes; this panel only accepts numeric label IDs.
+  if (typeof value !== "number") return;
   if (configDisabled.value || form.value.labelId === value) return;
-  form.value = { ...form.value, labelId: value, values: {}, status: "pending" };
+  form.value = {
+    ...form.value,
+    labelId: value,
+    labelName:
+      labels.value.find((label) => label.labelId === value)?.labelName ?? "",
+    values: {},
+    status: "pending",
+  };
   labelError.value = false;
   revision++;
   notify();
@@ -273,6 +281,7 @@ function handleRemove() {
  * 清除时间去重基线和校验，避免新片段继承上次错误提示。
  */
 function reset() {
+  hasActiveSegment.value = false;
   revision++;
   formGeneration.value++;
   form.value = emptyAction();
@@ -288,31 +297,17 @@ function handleRetryConfig() {
 
 // 完整同步替换全部状态；动作变更按接收顺序应用，不再依赖片段身份匹配。
 const stopMessages = props.registerMessageHandler?.((event) => {
-  if (!["scenario", "object"].includes(event.source)) return;
-  if (event.type === "ACTION_PROPERTY_FORM_SYNC") {
-    const value = readAction(event.payload);
-    if (!value) return;
+  if (event.source !== "object" || event.type !== "PLATFORM_FORM_SYNC") return;
+  if (event.payload === null) {
     reset();
-    form.value = value;
-    lastTimes = JSON.stringify([value.start, value.end]);
-  } else if (
-    event.type === "ACTION_SEGMENT_CHANGE" &&
-    event.payload &&
-    typeof event.payload === "object"
-  ) {
-    const value = readAction({
-      ...event.payload,
-      values: utils.cloneDeep(form.value.values),
-    });
-    if (!value) return;
-    if (value.labelId !== form.value.labelId) value.values = {};
-    revision++;
-    form.value = value;
-    // 外部合法同步替换本地草稿，清除前一次编辑遗留的错误提示。
-    timeError.value = !validRange(value.start, value.end);
-    labelError.value = false;
-    lastTimes = JSON.stringify([value.start, value.end]);
+    return;
   }
+  const value = readAction(event.payload);
+  if (!value) return;
+  reset();
+  hasActiveSegment.value = true;
+  form.value = value;
+  lastTimes = JSON.stringify([value.start, value.end]);
 });
 
 /**
@@ -382,7 +377,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="action-property-panel font-base">
-    <header class="app-header">
+    <header v-if="hasActiveSegment" class="app-header">
       <strong class="font-md">{{ title }}</strong
       ><a-tag :color="statusColor">{{ statusText }}</a-tag>
       <a-button
@@ -394,8 +389,15 @@ onBeforeUnmount(() => {
         ><DeleteOutlined
       /></a-button>
     </header>
-    <div class="app-content">
-      <a-spin :spinning="loading">
+    <div
+      class="app-content"
+      :class="{ 'app-content--empty': !hasActiveSegment }"
+    >
+      <a-empty
+        v-if="!hasActiveSegment"
+        :description="t('actionProperty.noActiveSegment')"
+      />
+      <a-spin v-else :spinning="loading">
         <a-form layout="vertical" size="middle">
           <div class="app-section-title">
             <strong>{{ t("actionProperty.range") }}</strong
@@ -420,10 +422,11 @@ onBeforeUnmount(() => {
               >
                 <div class="app-time-control">
                   <a-input-number
-                    :value="form.start"
+                    :value="form.start ?? undefined"
                     :disabled="disabled"
                     :min="0"
                     :step="0.1"
+                    :precision="3"
                     @change="handleTimeChange('start', $event)"
                     @blur="handleTimeBlur"
                   /><a-button
@@ -443,10 +446,11 @@ onBeforeUnmount(() => {
               >
                 <div class="app-time-control">
                   <a-input-number
-                    :value="form.end"
+                    :value="form.end ?? undefined"
                     :disabled="disabled"
                     :min="0"
                     :step="0.1"
+                    :precision="3"
                     @change="handleTimeChange('end', $event)"
                     @blur="handleTimeBlur"
                   /><a-button
@@ -471,7 +475,7 @@ onBeforeUnmount(() => {
             :help="labelError ? t('actionProperty.requiredLabel') : undefined"
           >
             <a-select
-              :value="form.labelId"
+              :value="form.labelId ?? undefined"
               :options="options"
               :disabled="configDisabled"
               @change="handleLabel"
@@ -496,7 +500,7 @@ onBeforeUnmount(() => {
         />
       </a-spin>
     </div>
-    <footer class="app-footer">
+    <footer v-if="hasActiveSegment" class="app-footer">
       <a-button
         block
         :type="buttonType"
@@ -534,6 +538,12 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: auto;
   padding: 16px 8px;
+}
+/* 为底部保留更多留白，使空状态在可用区域居中略偏上。 */
+.app-content--empty {
+  display: grid;
+  place-items: center;
+  padding: 16px 16px 15vh;
 }
 .app-section-title {
   display: flex;

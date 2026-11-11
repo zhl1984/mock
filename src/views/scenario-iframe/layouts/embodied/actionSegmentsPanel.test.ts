@@ -6,7 +6,9 @@ import Panel from "./ActionSegmentsPanel.vue";
 import { emptyAction } from "./actionProperty";
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ params: {} }) }));
-vi.mock("@/utils", () => ({ default: {} }));
+vi.mock("@/utils", async () => ({
+  default: (await import("@/utils/lodash")).lodashUtils,
+}));
 vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 
 it("无默认激活，点击同步表单，属性只更新当前项，外部切换与 READY 不循环", async () => {
@@ -21,7 +23,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
       return stop;
     },
     onSync: sync,
-    onActivate: activate,
+    onState: activate,
   }).use(i18n);
   app.mount(root);
   /** 模拟管理器已经验证来源的业务消息。 */
@@ -40,26 +42,42 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
     });
   }
   try {
-    send("ACTION_SEGMENTS_SYNC", {
-      items: [1, 2].map((id) => ({ id, name: "", ...emptyAction() })),
+    send("SCENARIO_STATE_CHANGE", {
+      segments: [1, 2].map((id) => ({ id, name: "", ...emptyAction() })),
+      segmentId: null,
     });
     await nextTick();
     expect(root.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(sync).toHaveBeenLastCalledWith(emptyAction());
+    send("PLATFORM_READY", undefined, "property");
     root.querySelector<HTMLButtonElement>("button")?.click();
-    expect(activate).toHaveBeenLastCalledWith({ id: 1 });
+    expect(activate).toHaveBeenLastCalledWith({ segmentId: 1 });
+    send("SCENARIO_STATE_CHANGE", {
+      segmentId: 1,
+      segments: [1, 2].map((id) => ({ id, ...emptyAction() })),
+    });
     send(
-      "ACTION_PROPERTY_FORM_SYNC",
+      "PLATFORM_FORM_SYNC",
       { ...emptyAction(), values: { hand: "left" }, status: "confirmed" },
       "property",
     );
-    send("ACTION_SEGMENT_ID_CHANGE", { id: 2 });
+    send("SCENARIO_STATE_CHANGE", {
+      segmentId: 2,
+      segments: [1, 2].map((id) => ({ id, ...emptyAction() })),
+    });
     expect(sync).toHaveBeenLastCalledWith(emptyAction());
-    send("ACTION_SEGMENT_ID_CHANGE", { id: 1 });
+    send("SCENARIO_STATE_CHANGE", {
+      segmentId: 1,
+      segments: [1, 2].map((id) => ({
+        id,
+        ...emptyAction(),
+        status: id === 1 ? "confirmed" : "pending",
+      })),
+    });
     expect(sync.mock.lastCall?.[0].values).toEqual({ hand: "left" });
-    send("ACTION_PROPERTY_FORM_READY", undefined, "property");
+    send("PLATFORM_READY", undefined, "property");
     expect(sync.mock.lastCall?.[0].status).toBe("confirmed");
-    expect(activate).toHaveBeenCalledTimes(1);
+    expect(activate).toHaveBeenCalledTimes(2);
     await nextTick();
     expect(root.querySelector('[aria-pressed="true"]')?.textContent).toContain(
       "1",

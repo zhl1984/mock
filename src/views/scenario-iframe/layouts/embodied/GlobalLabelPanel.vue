@@ -23,6 +23,7 @@ interface LabelGroup {
 
 defineOptions({ name: "EmbodiedGlobalLabelPanel", inheritAttrs: false });
 const props = defineProps<ScenarioLayoutMessageProps>();
+const emit = defineEmits<{ ready: [] }>();
 const route = useRoute();
 // 未传模式默认为标注；标注和返修可编辑，未知值保持只读以避免误改。
 const formDisabled = computed(() => {
@@ -35,11 +36,65 @@ const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
 const groups = shallowRef<LabelGroup[]>([]);
 const loading = ref(false);
 const loaded = ref(false);
+const initialized = ref(false);
+
+/** 完整初始化按标签身份替换属性；null 恢复配置默认值，数组不补默认值。 */
+function applyInitialData(payload: unknown) {
+  if (!loaded.value) return;
+  if (
+    payload !== null &&
+    (!Array.isArray(payload) ||
+      !payload.every((item: unknown) => {
+        if (!item || typeof item !== "object") return false;
+        return (
+          "labelId" in item &&
+          typeof item.labelId === "number" &&
+          Number.isFinite(item.labelId) &&
+          "labelAttributes" in item &&
+          item.labelAttributes !== null &&
+          typeof item.labelAttributes === "object" &&
+          !Array.isArray(item.labelAttributes)
+        );
+      }))
+  )
+    return;
+  // 先解析完整列表再替换，非法消息不能破坏当前表单。
+  const entries = payload as
+    | { labelId: number; labelAttributes: Record<string, unknown> }[]
+    | null;
+  if (
+    entries &&
+    new Set(entries.map((item) => item.labelId)).size !== entries.length
+  )
+    return;
+  groups.value = groups.value.map((group) => ({
+    ...group,
+    values:
+      entries === null
+        ? Object.fromEntries(
+            group.schema
+              .filter((field) => field.value !== undefined)
+              .map((field) => [field.id, structuredClone(field.value)]),
+          )
+        : structuredClone(
+            entries.find((item) => item.labelId === group.id)
+              ?.labelAttributes ?? {},
+          ),
+  }));
+  initialized.value = true;
+}
+
+// 订阅先于 ready；初始化消息只消费，不触发表单同步或保存。
+const stopMessages = props.registerMessageHandler?.((event) => {
+  if (event.source === "scenario" && event.type === "SCENARIO_DATA_INIT")
+    applyInitialData(event.payload);
+});
+onBeforeUnmount(() => stopMessages?.());
 
 /** 与公共标签面板一致，两种用途均回传全局标签快照，由宿主执行保存与提交。 */
 function collectGlobalLabels(): ScenarioCollectResponse {
   // 配置未就绪或加载失败时不能将空集合误当作有效结果。
-  if (!loaded.value || loading.value) {
+  if (!loaded.value || loading.value || !initialized.value) {
     return {
       valid: false,
       errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
@@ -77,14 +132,15 @@ function handleChange(id: number, changes: Record<string, unknown>) {
 
 /** 切换任务时重新加载；watch 清理同时隔离过期响应与卸载后的写入。 */
 watch(
-  () => route.params.taskId,
-  async (taskId, _previous, onCleanup) => {
+  () => [route.params.taskId, route.params.itemId],
+  async ([taskId], _previous, onCleanup) => {
     let active = true;
     onCleanup(() => {
       active = false;
     });
     groups.value = [];
     loaded.value = false;
+    initialized.value = false;
     loading.value = false;
     // 入口通常已校验参数，保留独立挂载时的空值保护。
     if (typeof taskId !== "string" || !taskId) return;
@@ -104,6 +160,8 @@ watch(
         ),
       }));
       loaded.value = true;
+      loading.value = false;
+      emit("ready");
     } catch (error) {
       // API 业务校验拒绝时显示响应消息，过期任务不再提示。
       if (active) {
