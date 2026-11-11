@@ -1,6 +1,12 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitepress";
 import type { DefaultTheme } from "vitepress/theme";
 import { createPlatformProxy } from "./platformProxy";
+
+const vitepressDir = fileURLToPath(new URL(".", import.meta.url));
+const demoDir = path.resolve(vitepressDir, "../..");
+const repoRoot = path.resolve(demoDir, "..");
 
 interface StatusSidebarItem extends Omit<DefaultTheme.SidebarItem, "items"> {
   status?: "planned" | "developing" | "released";
@@ -22,13 +28,43 @@ export default defineConfig({
   description: "前端 SDK、常用全局能力的使用指引与运行示例",
   vite: {
     // 真实面板按限定路径代理至本地平台；隔离演示 SDK 仍使用无效 API 域名。
-    server: { port: 5080, proxy: createPlatformProxy() },
+    server: {
+      port: 5080,
+      proxy: createPlatformProxy(),
+      // DmCharts 位于文档工程外的业务源码目录，开发服务器需要允许读取。
+      fs: { allow: [repoRoot] },
+    },
+    resolve: {
+      alias: [
+        { find: "@", replacement: path.join(repoRoot, "src") },
+        // 业务源码从仓库根解析 vue，这里固定到文档工程的同一份，避免出现两个 Vue。
+        {
+          find: /^vue$/,
+          replacement: path.join(
+            demoDir,
+            "node_modules/vue/dist/vue.runtime.esm-bundler.js",
+          ),
+        },
+        // 业务组件与文档主题必须共用同一个 vue-i18n，否则 useI18n 找不到已注册的文案。
+        {
+          find: /^vue-i18n$/,
+          replacement: path.join(
+            demoDir,
+            "node_modules/vue-i18n/dist/vue-i18n.mjs",
+          ),
+        },
+      ],
+      dedupe: ["vue"],
+    },
     // Antdv 的 ESM 使用无扩展名导入，交给 Vite 打包以兼容 Node SSR。
     ssr: {
       noExternal: [
         "ant-design-vue",
         "@ant-design/icons-vue",
         "@ant-design/icons-svg",
+        "echarts",
+        "vue-i18n",
+        "lodash-es",
       ],
     },
   },
@@ -40,7 +76,18 @@ export default defineConfig({
       {
         text: "公共组件",
         collapsed: false,
-        items: [{ text: "模块概览", link: "/components/" }],
+        items: [
+          { text: "模块概览", link: "/components/" },
+          {
+            text: "DmCharts",
+            collapsed: false,
+            items: [
+              { text: "引言", link: "/components/dmcharts/" },
+              { text: "默认配置", link: "/components/dmcharts/defaults" },
+              { text: "Demo 调试", link: "/components/dmcharts/demo" },
+            ],
+          },
+        ],
       },
       {
         text: "常用Utils",
