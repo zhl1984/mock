@@ -4,6 +4,10 @@ html {
   font-size: 100px;
 }
 
+.font-xxs {
+  font-size: 0.11rem;
+}
+
 .font-xs {
   font-size: 0.12rem;
 }
