@@ -14,10 +14,7 @@ import {
   scenarioIframeApi,
   type ScenarioIframeLabel,
 } from "@/views/scenario-iframe/api";
-import type {
-  ScenarioLayoutMessageProps,
-  ScenarioLayoutRequestCallbacks,
-} from "@/views/scenario-iframe/type";
+import type { ScenarioLayoutMessageProps } from "@/views/scenario-iframe/type";
 import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
 import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
 import {
@@ -30,13 +27,9 @@ import {
 
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
-  "current-time": [
-    payload: undefined,
-    callbacks: ScenarioLayoutRequestCallbacks,
-  ];
   ready: [];
   sync: [value: ActionForm];
-  remove: [value: { labelId: number }];
+  remove: [];
 }>();
 const route = useRoute();
 const { t } = useI18n();
@@ -54,11 +47,10 @@ const loadFailed = ref(false);
 const loadAttempt = ref(0);
 const timeError = ref(false);
 const labelError = ref(false);
-const requesting = ref<"start" | "end" | null>(null);
+const currentTime = ref<number | null>(null);
 // 引用只用于调用模板公开的校验接口，不读取模板内部表单状态。
 const propertyForm = ref<InstanceType<typeof PropertyForm>>();
 let revision = 0;
-let disposed = false;
 let readySent = false;
 let confirmation: ReturnType<typeof Modal.confirm> | undefined;
 const disabled = computed(
@@ -110,8 +102,7 @@ const buttonClass = computed(() => ({
 
 /**
  * 发出当前片段的独立快照，避免后续编辑改变已排队的载荷。
- * ACTION_SEGMENT_CHANGE 不包含属性，场景只负责时间、标签及状态协调。
- * sync=true 时另发完整属性快照给 object，由 SDK 经场景中继。
+ * 完整属性快照只发给 object，由 object 判断概要是否需要同步场景。
  */
 function notify() {
   const snapshot = utils.cloneDeep(form.value);
@@ -158,34 +149,14 @@ function handleTimeBlur() {
 }
 
 /**
- * field 仅在面板本地决定填入位置，请求不带 field 或其他载荷。
- * 场景回复秒数必须符合已约定精度，不进行截断或四舍五入。
- * 编辑、切片、删除、权限变化或卸载后的回执不再写入表单。
+ * 点击时才将场景最新推送时间填入结束时间，不发起请求。
+ * 保留原始秒数，不进行截断或四舍五入，并沿用时段校验。
  */
-async function handleCurrentTime(field: "start" | "end") {
-  if (disabled.value || requesting.value) return;
-  const current = revision;
-  requesting.value = field;
-  try {
-    const result = await new Promise<unknown>((resolve, reject) => {
-      emit("current-time", undefined, { resolve, reject });
-    });
-    if (disposed || current !== revision || disabled.value) return;
-    const time =
-      result && typeof result === "object" && "time" in result
-        ? result.time
-        : undefined;
-    if (!validTime(time)) throw new Error(t("actionProperty.invalidTime"));
-    handleTimeChange(field, time);
-    handleTimeBlur();
-  } catch (cause) {
-    if (!disposed && current === revision)
-      message.error(
-        cause instanceof Error ? cause.message : t("actionProperty.timeFailed"),
-      );
-  } finally {
-    requesting.value = null;
-  }
+function handleCurrentTime() {
+  if (disabled.value || !hasActiveSegment.value || currentTime.value === null)
+    return;
+  handleTimeChange("end", currentTime.value);
+  handleTimeBlur();
 }
 
 /**
@@ -250,13 +221,12 @@ function handleConfirm() {
 }
 
 /**
- * 删除只按约定向场景发送 labelId，由场景调度片段面板。
+ * 删除只通知 object，由 object 删除激活项并同步场景列表。
  * 确认框打开后若片段已改变，旧确认操作不得删除新的片段。
  * 用户取消时不发消息；确认后立即恢复初始空态等待新初始化。
  */
 function handleRemove() {
-  if (disabled.value || form.value.labelId === null) return;
-  const labelId = form.value.labelId;
+  if (!hasActiveSegment.value) return;
   const current = revision;
   confirmation = Modal.confirm({
     title: t("actionProperty.deleteTitle"),
@@ -268,8 +238,8 @@ function handleRemove() {
     okType: "primary",
     okButtonProps: { danger: true },
     onOk() {
-      if (disabled.value || current !== revision) return;
-      emit("remove", { labelId });
+      if (!hasActiveSegment.value || current !== revision) return;
+      emit("remove");
       reset();
     },
   });
@@ -297,7 +267,19 @@ function handleRetryConfig() {
 
 // 完整同步替换全部状态；动作变更按接收顺序应用，不再依赖片段身份匹配。
 const stopMessages = props.registerMessageHandler?.((event) => {
-  if (event.source !== "object" || event.type !== "PLATFORM_FORM_SYNC") return;
+  if (event.source === "scenario" && event.type === "SCENARIO_CURRENT_TIME") {
+    const payload = event.payload;
+    if (
+      payload &&
+      typeof payload === "object" &&
+      "time" in payload &&
+      validTime(payload.time)
+    )
+      currentTime.value = payload.time;
+    return;
+  }
+  if (event.source !== "object" || event.type !== "PLATFORM_PROPERTY_FORM_SYNC")
+    return;
   if (event.payload === null) {
     reset();
     return;
@@ -327,6 +309,7 @@ watch(
       !previous || taskId !== previous[0] || itemId !== previous[1];
     if (contextChanged) {
       reset();
+      currentTime.value = null;
       readySent = false;
     }
     loaded.value = false;
@@ -368,7 +351,6 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  disposed = true;
   revision++;
   stopMessages?.();
   confirmation?.destroy();
@@ -379,11 +361,12 @@ onBeforeUnmount(() => {
   <div class="action-property-panel font-base">
     <header v-if="hasActiveSegment" class="app-header">
       <strong class="font-md">{{ title }}</strong
-      ><a-tag :color="statusColor">{{ statusText }}</a-tag>
+      ><a-tag class="m-l-10" :color="statusColor">{{ statusText }}</a-tag>
+      <div class="flex-1"></div>
       <a-button
         type="text"
         danger
-        :disabled="disabled || form.labelId === null"
+        class="app-remove icon-btn"
         :aria-label="t('actionProperty.remove')"
         @click="handleRemove"
         ><DeleteOutlined
@@ -423,20 +406,12 @@ onBeforeUnmount(() => {
                 <div class="app-time-control">
                   <a-input-number
                     :value="form.start ?? undefined"
-                    :disabled="disabled"
+                    :disabled="true"
                     :min="0"
                     :step="0.1"
                     :precision="3"
-                    @change="handleTimeChange('start', $event)"
                     @blur="handleTimeBlur"
-                  /><a-button
-                    class="app-time-locate"
-                    :disabled="disabled || requesting !== null"
-                    :loading="requesting === 'start'"
-                    :aria-label="t('actionProperty.currentStart')"
-                    @click="handleCurrentTime('start')"
-                    ><template #icon><AimOutlined /></template
-                  ></a-button>
+                  />
                 </div>
               </a-form-item>
               <a-form-item
@@ -455,10 +430,9 @@ onBeforeUnmount(() => {
                     @blur="handleTimeBlur"
                   /><a-button
                     class="app-time-locate"
-                    :disabled="disabled || requesting !== null"
-                    :loading="requesting === 'end'"
+                    :disabled="disabled || currentTime === null"
                     :aria-label="t('actionProperty.currentEnd')"
-                    @click="handleCurrentTime('end')"
+                    @click="handleCurrentTime"
                     ><template #icon><AimOutlined /></template
                   ></a-button>
                 </div>
@@ -529,9 +503,8 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--dm-border);
   flex-shrink: 0;
 }
-.app-header strong {
-  flex: 1;
-  overflow-wrap: anywhere;
+.app-remove {
+  color: var(--dm-error);
 }
 .app-content {
   flex: 1;

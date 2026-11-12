@@ -18,12 +18,12 @@ export function mergeSegmentState(
   if (
     !value ||
     typeof value !== "object" ||
-    !("segments" in value) ||
-    !Array.isArray(value.segments) ||
+    !("segmentList" in value) ||
+    !Array.isArray(value.segmentList) ||
     !("segmentId" in value)
   )
     return null;
-  const items = value.segments.map((entry: unknown) => {
+  const items = value.segmentList.map((entry: unknown) => {
     if (!entry || typeof entry !== "object") return null;
     // 身份尚未分配的草稿不匹配旧条目，也不阻断整批同步。
     const id = "id" in entry ? entry.id : null;

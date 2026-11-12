@@ -10,8 +10,8 @@ it("字符串身份保留属性，数字和字符串严格区分，空身份不�
   const previous = [
     { ...emptyAction(), id: "1", name: "", values: { hand: "left" } },
   ];
-  const segments = ["1", 1, null].map((id) => ({ ...emptyAction(), id }));
-  const result = mergeSegmentState({ segmentId: "1", segments }, previous);
+  const segmentList = ["1", 1, null].map((id) => ({ ...emptyAction(), id }));
+  const result = mergeSegmentState({ segmentId: "1", segmentList }, previous);
   expect(result?.activeId).toBe("1");
   expect(result?.items.map((item) => item.values)).toEqual([
     { hand: "left" },

@@ -2,38 +2,38 @@
 
 ## 片段通信当前契约
 
+整段语义和操作片段面板在收到有效 SCENARIO_DATA_INIT 前持续显示 loading，不提前展示空态、默认表单或片段列表。null 是有效的初次标注初始化；非法载荷不能解除 loading。切换任务或样本重新等待初始化，READY 照常发出，不依赖 loading 结束。
+
+当前 state 字段统一为 segmentList。表单同步事件为 PLATFORM_PROPERTY_FORM_SYNC；property 二次确认后向 object 发 PLATFORM_PROPERTY_DELETE（无载荷），object 删除当前项、清空激活并发 PLATFORM_STATE_CHANGE { segmentId: null, segmentList }，同时以 null 清空 property。property 接收 scenario 的 SCENARIO_CURRENT_TIME { time }，缓存最新时间，点击结束时间定位才插入；不再请求 CURRENT_TIME 回执。开始时间只读，无定位按钮。
+
 片段 id 与当前 segmentId 统一为 number | string | null，支持前端生成的字符串身份；缺失 id 归一为 null，不生成替代身份，比较保留原类型（1 与 "1" 不相等）。null 表示尚未分配身份或未激活，不用于关联旧属性。
 
 同步阶段接收编辑草稿，时间为空、暂时负数或精度未满足、status=null 不阻断同步；激活 ID 可先于列表条目到达。仅保留读取消息必需的结构保护，业务合法性放在确认与提交，暂存保留草稿。
 
 操作片段与属性面板的空状态均使用 Ant Design Vue Empty 图标和统一文案；在各自可用内容区域水平居中、垂直略偏上，窄屏保留横向内边距。
 
-无激活片段时 object 向 property 发送 PLATFORM_FORM_SYNC payload=null；属性面板展示空状态“暂无操作片段，请新建片段开始标注。”，不展示表单及确认按钮。非 null 的完整表单表示存在激活片段，即使 labelId=null 也正常显示可编辑表单。
+无激活片段时 object 向 property 发送 PLATFORM_PROPERTY_FORM_SYNC payload=null；属性面板展示空状态“暂无操作片段，请新建片段开始标注。”，不展示表单及确认按钮。非 null 的完整表单表示存在激活片段，即使 labelId=null 也正常显示可编辑表单。
 
-ActionForm 增加 labelName: string，空表单为 ""，选择标签时从配置填充，PLATFORM_FORM_SYNC 和收集快照携带；兼容旧消息缺失名称时按空字符串处理，清空 labelId 同时清空名称。场景 state 仍只传概要，不额外同步 labelName，按同一标签保留平台名称。
+ActionForm 增加 labelName: string，空表单为 ""，选择标签时从配置填充，PLATFORM_PROPERTY_FORM_SYNC 和收集快照携带；兼容旧消息缺失名称时按空字符串处理，清空 labelId 同时清空名称。场景 state 仍只传概要，不额外同步 labelName，按同一标签保留平台名称。
 
-本节替代下文旧片段事件说明。object 向 scenario 发 PLATFORM_READY；接收 SCENARIO_STATE_CHANGE 完整 { segmentId: number | null, segments: [{ id, labelId, start, end, status }] }。点击条目只发送 PLATFORM_STATE_CHANGE { segmentId }，收到场景确认后再切换。概要更新按 id 合并，保留动态属性，删除移除属性，标签变化清空旧属性；相同回传不重复初始化 property。
+本节替代下文旧片段事件说明。object 向 scenario 发 PLATFORM_READY；接收 SCENARIO_STATE_CHANGE 完整 { segmentId: number | null, segmentList: [{ id, labelId, start, end, status }] }。点击条目只发送 PLATFORM_STATE_CHANGE { segmentId }，收到场景确认后再切换。概要更新按 id 合并，保留动态属性，删除移除属性，标签变化清空旧属性；相同回传不重复初始化 property。
 
-property 向 object 发 PLATFORM_READY，object 通过 PLATFORM_FORM_SYNC 补发当前完整表单，无激活项为空表单。property 本地编辑仅发 PLATFORM_FORM_SYNC；object 保存并比较概要，概要变化才发 PLATFORM_STATE_CHANGE { segmentId, segments }，纯属性变化不通知场景，接收不回发。表单不携带片段身份，异步取时通过已有 revision 隔离；不新增延迟发送。CURRENT_TIME 和 ACTION_REMOVE 暂保留原行为，后续单独设计。
+object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象数组 }；保存独立历史快照并恢复属性。历史场景片段沿用接口 ID，新片段仍有稳定的场景 ID，但收集时不传接口 ID。state 与初始化先后到达均可，不把初始化数据混入场景 state。
 
-object 注册 annotation-draft、annotation-submit，返回 { segments } 完整快照；未收到 state 不收集，提交要求全部 confirmed，property 不重复收集。state 不包含历史动态属性，当前仅支持会话内属性保留，持久化结果恢复协议需后续约定。
+属性按片段 ID 独立缓存，切换及相同 state 回传不丢失，标签变化清空属性，删除清理当前缓存但保留历史快照。object 注册 annotation-draft、annotation-submit，返回 { SEGMENT }；初始化和 state 都就绪才收集，提交要求全部 confirmed。新建 ADD、历史变化 MODIFY、历史删除 DELETE（classAttributes=null），新建后删除不输出；未变化历史保留原操作标记。接口字段保留，frontObject 使用 type=TIME_INTERVAL、startSeconds、endSeconds、confirmationStatus（CONFIRMED/PENDING/null）。切样本清空全部数据。
 
 ## 动作属性面板
 
-- CURRENT_TIME 统一通过布局事件 current-time 及 messageEvents.request=true 发起，复用管理器现有请求链路；第二事件参数携带本地 resolve/reject 回调，回调不进入通信载荷。不另加请求场景的 props 方法。
-- 时段帮助提示使用右侧对齐并让箭头指向触发按钮中心，窄面板内不得偏离目标；两个取时按钮均为 32px 正方形图标按钮，不保留文字按钮的横向内边距。
+- 时段帮助提示使用右侧对齐并让箭头指向触发按钮中心，窄面板内不得偏离目标；结束时间定位按钮均为 32px 正方形图标按钮，不保留文字按钮的横向内边距。
 - 时段范围的开始、结束时间视为一个组合表单项，共用一处 FormItem help 提示，展示在两个输入框下方并从整项左侧对齐；两个输入框保留错误状态。动作标签及动态属性各自在对应输入框下方显示提示。
 - 布局修正：面板根元素使用 font-base，标题使用 font-md，避免继承 html 的 100px 换算基准字号。内容滚动及内边距由原生 DOM 容器维护，不将布局 class 传给有子内容的 Spin；页头、底部按钮保持固定，仅中间内容滚动。
 - 配置与权限分离：标注/返修模式下时间可先填写，不依赖标签配置加载成功。标签选择和完成确认仍等待配置就绪；加载失败提供重试标签配置操作，不绕过接口失败或伪造标签。重试不清空已填写时间和属性；任务/样本切换才清空。
 - 入口：embodied/action-property-panel，通信身份 property。固定展示标题、时段范围、操作内容及动作标签；初始标题“未操作片段”，标签未选且不展示属性。选中后标题为标签名称，状态 pending 为待确认，confirmed 为已确认。四种模式沿用当前规则，无质检表单。
 - 数据：面板自行调用 getLabelConfig(taskId)，暂展示 labels 与 globalLabels 全部返回标签，按 labelId 去重，不做 ACTION_SEGMENT 过滤；后端尚未支持该筛选。片段数据由 object 传入，不查询或保存业务结果。
-- 初始化：先订阅再发送 ACTION_PROPERTY_FORM_READY 给 object。完整同步 ACTION_PROPERTY_FORM_SYNC 为 { labelId, start, end, status, values }。外部同步只回显不回发；ACTION_SEGMENT_CHANGE 接收时间、标签及状态，按接收顺序更新，不再进行片段身份匹配。
-- 时间：非负数，至多三位小数，步进 0.1 秒，不四舍五入。失焦时若两项均有值则要求 end > start；确认时两项必填。准星向 scenario 请求 CURRENT_TIME，无载荷，回执 { time }；原样填入合法值，过期或非法回执不写入。帮助文案为“按可观察的动作过程划分片段，核对起点与终点；相邻片段避免重叠和无意义空白。”
-- 通信：合法时间变化、标签选择及状态变化发送 ACTION_SEGMENT_CHANGE { labelId, start, end, status } 给 scenario，无需回执；属性变更发送完整 ACTION_PROPERTY_FORM_SYNC 给 object。标签切换清空全部属性，不应用默认值；编辑已确认内容时改为 pending 并同步状态。
+- 时间：非负数，至多三位小数，步进 0.1 秒，不四舍五入。失焦时若两项均有值则要求 end > start；确认时两项必填。结束时间准星填入场景推送的最新秒数，开始时间只读。帮助文案为“按可观察的动作过程划分片段，核对起点与终点；相邻片段避免重叠和无意义空白。”
 - 确认：校验时间、动作标签及动态属性全部规则，通过后 confirmed，按钮由“确认完成片段”变为信息样式“已完成片段”。校验失败不得改变状态。
-- 删除：二次确认后向 scenario 发送 ACTION_REMOVE { labelId }，立即重置全部表单及状态，等待新的完整初始化；取消无变化。
-- 状态：处理配置加载、空配置、失败、切任务/样本及卸载；丢弃过期取时回执，业务同步消息按接收顺序应用，注销监听。只读/质检模式禁用全部操作及变更回调。Demo 同步契约及联调示例。
-- 验收：初始空态、配置全量展示、四种模式、时间精度/顺序/失焦、当前时间回执、属性必填、标签重置、确认后编辑回退、删除取消/确认、外部同步不循环、迟到回执隔离。
+- 状态：处理配置加载、空配置、失败、切任务/样本及卸载；业务同步消息按接收顺序应用，注销监听。只读/质检模式禁用表单变更，删除仍可用。Demo 同步契约及联调示例。
+- 验收：初始空态、配置全量展示、四种模式、时间精度/顺序/失焦、当前时间推送、属性必填、标签重置、确认后编辑回退、删除取消/确认、外部同步不循环、迟到回执隔离。
 
 ## 当前模式规则
 
@@ -81,14 +81,3 @@ object 注册 annotation-draft、annotation-submit，返回 { segments } 完整�
 ## 验收
 
 入口可以加载面板；仅显示配置中的全局标签；相同属性 ID 在不同标签之间独立编辑；旧调用不传 labelType 保留完整响应。无保存、提交及标注查询请求。
-
-## ??????
-
-- ?? embodied/action-segments-panel??? object?????????????????
-- ACTION_SEGMENTS_SYNC ???? { items: [{ id: number, name: string, labelId, start, end, status, values }], activeId?: number | null }?????????????? property ?? emptyAction ??????????????
-- ACTION_SEGMENT_ID_CHANGE ?? { id: number | null }??????? scenario ???????? property??????????? property?????????
-- ACTION_SEGMENT_CHANGE { labelId, start, end, status } ????????????????property ? ACTION_PROPERTY_FORM_SYNC ??????????? object???? values ??????????????
-- ACTION_PROPERTY_FORM_READY ????????????????????????????????????????
-- ??? labelId ?? getLabelConfig ???????? name ????????????????????????ID ???????? A01???????????????? ??confirmed ???????
-- ???????????????? property ???????????????/????????????
-- ???????????????????ready ????????????????????????????????

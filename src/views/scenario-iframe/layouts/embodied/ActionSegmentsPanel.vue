@@ -11,11 +11,8 @@ import {
 } from "@/views/scenario-iframe/api";
 import type { ScenarioLayoutMessageProps } from "@/views/scenario-iframe/type";
 import { readAction, validRange, type ActionForm } from "./actionProperty";
-import {
-  mergeSegmentState,
-  updateSegment,
-  type ActionSegment,
-} from "./actionSegments";
+import type { ActionSegment } from "./actionSegments";
+import { SegmentData } from "./actionSegmentData";
 
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
@@ -23,7 +20,7 @@ const emit = defineEmits<{
   state: [
     value: {
       segmentId?: number | string | null;
-      segments?: Omit<ActionSegment, "values" | "name" | "labelName">[];
+      segmentList?: Omit<ActionSegment, "values" | "name" | "labelName">[];
     },
   ];
   sync: [value: ActionForm | null];
@@ -31,6 +28,10 @@ const emit = defineEmits<{
 const route = useRoute();
 const { t } = useI18n();
 const items = shallowRef<ActionSegment[]>([]);
+// items 为渲染快照；持久基准和属性由独立数据模块维护。
+const segmentData = new SegmentData();
+// 初始化快照独立于场景 state；仅收到有效 DATA_INIT 才解除等待。
+const awaitingInitialData = ref(true);
 const activeId = ref<number | string | null>(null);
 const labels = shallowRef<ScenarioIframeLabel[]>([]);
 const rows = computed(() =>
@@ -79,9 +80,29 @@ function segmentSummaries() {
     status,
   }));
 }
-let initialized = false;
 // Scene snapshots never echo; only local property edits publish state.
 const stopMessages = props.registerMessageHandler?.((event) => {
+  if (event.source === "scenario" && event.type === "SCENARIO_DATA_INIT") {
+    if (segmentData.initialize(event.payload)) {
+      awaitingInitialData.value = false;
+      items.value = segmentData.items();
+      syncProperty();
+    }
+    return;
+  }
+  // 属性面板仅表达删除当前片段，由 object 维护列表并同步场景。
+  if (
+    event.source === "property" &&
+    event.type === "PLATFORM_PROPERTY_DELETE"
+  ) {
+    if (activeId.value === null) return;
+    segmentData.remove(activeId.value);
+    items.value = segmentData.items();
+    activeId.value = null;
+    emit("state", { segmentId: null, segmentList: segmentSummaries() });
+    syncProperty();
+    return;
+  }
   if (event.source === "property" && event.type === "PLATFORM_READY")
     syncProperty();
   else if (
@@ -89,31 +110,30 @@ const stopMessages = props.registerMessageHandler?.((event) => {
     event.type === "SCENARIO_STATE_CHANGE"
   ) {
     const before = items.value.find((item) => item.id === activeId.value);
-    const value = mergeSegmentState(event.payload, items.value);
-    if (!value) return;
-    const changed = activeId.value !== value.activeId;
-    initialized = true;
-    items.value = value.items;
-    activeId.value = value.activeId;
+    if (!segmentData.state(event.payload)) return;
+    const changed = activeId.value !== segmentData.activeId;
+    items.value = segmentData.items();
+    activeId.value = segmentData.activeId;
     const after = items.value.find((item) => item.id === activeId.value);
     if (changed || !utils.isEqual(before, after)) syncProperty();
   } else if (
     event.source === "property" &&
-    event.type === "PLATFORM_FORM_SYNC"
+    event.type === "PLATFORM_PROPERTY_FORM_SYNC"
   ) {
     const value = readAction(event.payload);
     if (!value || activeId.value === null) return;
     const before = segmentSummaries();
-    items.value = updateSegment(items.value, activeId.value, value);
-    const segments = segmentSummaries();
-    if (!utils.isEqual(before, segments))
-      emit("state", { segmentId: activeId.value, segments });
+    segmentData.edit(activeId.value, value);
+    items.value = segmentData.items();
+    const segmentList = segmentSummaries();
+    if (!utils.isEqual(before, segmentList))
+      emit("state", { segmentId: activeId.value, segmentList });
   }
 });
 // Object alone collects segment forms, avoiding duplicate property results.
 const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
   props.registerCollector?.(purpose, () => {
-    if (!initialized)
+    if (!segmentData.dataReady || !segmentData.stateReady)
       return {
         valid: false,
         errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
@@ -131,7 +151,7 @@ const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
         valid: false,
         errors: [{ message: t("actionProperty.pending") }],
       };
-    return { data: { segments: utils.cloneDeep(items.value) } };
+    return { data: segmentData.collect() };
   }),
 );
 watch(
@@ -141,7 +161,8 @@ watch(
     onCleanup(() => {
       current = false;
     });
-    initialized = false;
+    segmentData.reset();
+    awaitingInitialData.value = true;
     items.value = [];
     activeId.value = null;
     labels.value = [];
@@ -156,7 +177,7 @@ watch(
           "labelId",
         );
     } catch (cause) {
-      // ?????????????????????????????
+      // 配置失败保留场景片段，沿用统一消息提示。
       if (current)
         message.error(
           cause instanceof Error
@@ -171,38 +192,40 @@ watch(
 onBeforeUnmount(() => {
   stopMessages?.();
   stops.forEach((stop) => stop?.());
-  stops.forEach((stop) => stop?.());
 });
 </script>
 
 <template>
   <section class="action-segments-panel font-base">
     <header class="asp-heading">{{ t("actionSegments.title") }}</header>
-    <div class="asp-list" :aria-label="t('actionSegments.title')">
-      <button
-        v-for="row in rows"
-        :key="row.key"
-        type="button"
-        class="asp-row"
-        :class="row.className"
-        :aria-pressed="row.active"
-        @click="handleActivate(row.id)"
-      >
-        <span class="asp-id">{{ row.id }}</span>
-        <span class="asp-detail"
-          ><span class="asp-name">{{ row.name }}</span
-          ><span class="asp-time font-xs">{{ row.time }}</span></span
+    <div v-if="awaitingInitialData" class="asp-empty"><a-spin /></div>
+    <template v-else>
+      <div class="asp-list" :aria-label="t('actionSegments.title')">
+        <button
+          v-for="row in rows"
+          :key="row.key"
+          type="button"
+          class="asp-row"
+          :class="row.className"
+          :aria-pressed="row.active"
+          @click="handleActivate(row.id)"
         >
-        <CheckOutlined
-          v-if="row.confirmed"
-          class="asp-confirmed"
-          :aria-label="t('actionProperty.confirmed')"
-        />
-      </button>
-    </div>
-    <div v-if="!rows.length" class="asp-empty">
-      <a-empty :description="t('actionSegments.empty')" />
-    </div>
+          <span class="asp-id">{{ row.id }}</span>
+          <span class="asp-detail"
+            ><span class="asp-name">{{ row.name }}</span
+            ><span class="asp-time font-xs">{{ row.time }}</span></span
+          >
+          <CheckOutlined
+            v-if="row.confirmed"
+            class="asp-confirmed"
+            :aria-label="t('actionProperty.confirmed')"
+          />
+        </button>
+      </div>
+      <div v-if="!rows.length" class="asp-empty">
+        <a-empty :description="t('actionSegments.empty')" />
+      </div>
+    </template>
   </section>
 </template>
 

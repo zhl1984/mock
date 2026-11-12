@@ -11,7 +11,7 @@ export const embodiedLayouts: ScenarioLayoutCollection = {
     messageEvents: {
       ready: { type: "PLATFORM_READY", target: "scenario" },
       state: { type: "PLATFORM_STATE_CHANGE", target: "scenario" },
-      sync: { type: "PLATFORM_FORM_SYNC", target: "property" },
+      sync: { type: "PLATFORM_PROPERTY_FORM_SYNC", target: "property" },
     },
   },
   "action-property-panel": {
@@ -20,14 +20,9 @@ export const embodiedLayouts: ScenarioLayoutCollection = {
     platformType: "property",
     component: defineAsyncComponent(() => import("./ActionPropertyPanel.vue")),
     messageEvents: {
-      "current-time": {
-        type: "CURRENT_TIME",
-        target: "scenario",
-        request: true,
-      },
       ready: { type: "PLATFORM_READY", target: "object" },
-      sync: { type: "PLATFORM_FORM_SYNC", target: "object" },
-      remove: { type: "ACTION_REMOVE", target: "scenario" },
+      sync: { type: "PLATFORM_PROPERTY_FORM_SYNC", target: "object" },
+      remove: { type: "PLATFORM_PROPERTY_DELETE", target: "object" },
     },
   },
   "global-label-panel": {

@@ -74,11 +74,27 @@ it.each([undefined, "annotation", "re", "qc", "readonly", "unknown"])(
     shared.load.mockResolvedValue(config());
     root = document.createElement("div");
     document.body.append(root);
-    app = createApp(GlobalLabelPanel).use(i18n);
-    app.component("AEmpty", () => h("div", "empty"));
-    app.component("ASpin", () => h("div", "loading"));
+    let receive: (event: ScenarioMessage<string>) => void = () => {};
+    const panelProps = {
+      registerMessageHandler: (handler: typeof receive) => {
+        receive = handler;
+        return () => {};
+      },
+    };
+    app = createApp(GlobalLabelPanel, panelProps).use(i18n);
     app.mount(root);
     await settle();
+    expect(root.querySelector(".ant-spin")).not.toBeNull();
+    expect(root.querySelector("button")).toBeNull();
+    receive({
+      channel: "scenario-annotation",
+      protocolVersion: "1.0",
+      source: "scenario",
+      target: "label",
+      type: "SCENARIO_DATA_INIT",
+      payload: null,
+    });
+    await nextTick();
     const button = root.querySelector("button")!;
     expect(button.disabled).toBe(
       ![undefined, "annotation", "re"].includes(mode),
@@ -161,10 +177,9 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
   };
   let receive: (event: ScenarioMessage<string>) => void = () => {};
   app = createApp(GlobalLabelPanel, panelProps).use(i18n);
-  app.component("AEmpty", () => h("div", "empty"));
-  app.component("ASpin", () => h("div", "loading"));
   app.mount(root);
   await settle();
+  expect(root.querySelector(".ant-spin")).not.toBeNull();
   receive({
     channel: "scenario-annotation",
     protocolVersion: "1.0",
@@ -231,6 +246,16 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
   await settle();
   resolveOld?.(config("过期"));
   await settle();
+  expect(root.querySelector(".ant-spin")).not.toBeNull();
+  receive({
+    channel: "scenario-annotation",
+    protocolVersion: "1.0",
+    source: "scenario",
+    target: "label",
+    type: "SCENARIO_DATA_INIT",
+    payload: null,
+  });
+  await nextTick();
   expect(root.textContent).toContain("新任务1");
   expect(root.textContent).not.toContain("过期");
   expect(

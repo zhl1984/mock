@@ -16,29 +16,28 @@
         "payload": "无载荷"
       },
       {
-        "event": "current-time",
-        "target": "scenario",
-        "type": "CURRENT_TIME",
-        "payload": "无载荷；请求回执 { time }"
-      },
-      {
         "event": "sync",
         "target": "object",
-        "type": "PLATFORM_FORM_SYNC",
+        "type": "PLATFORM_PROPERTY_FORM_SYNC",
         "payload": "{ labelId, labelName, start, end, status, values }"
       },
       {
         "event": "remove",
-        "target": "scenario",
-        "type": "ACTION_REMOVE",
-        "payload": "{ labelId }"
+        "target": "object",
+        "type": "PLATFORM_PROPERTY_DELETE",
+        "payload": "无载荷"
       }
     ],
     "incoming": [
       {
-        "type": "PLATFORM_FORM_SYNC",
+        "type": "PLATFORM_PROPERTY_FORM_SYNC",
         "handler": "registerMessageHandler",
         "payload": "{ labelId, labelName, start, end, status, values }"
+      },
+      {
+        "type": "SCENARIO_CURRENT_TIME",
+        "handler": "registerMessageHandler",
+        "payload": "{ time: number }"
       }
     ],
     "purposes": []
@@ -971,11 +970,11 @@
       {
         "type": "PLATFORM_STATE_CHANGE",
         "target": "scenario",
-        "payload": "{ segmentId } | { segmentId, segments }",
+        "payload": "{ segmentId } | { segmentId, segmentList }",
         "event": "state"
       },
       {
-        "type": "PLATFORM_FORM_SYNC",
+        "type": "PLATFORM_PROPERTY_FORM_SYNC",
         "target": "property",
         "payload": "{ labelId, labelName, start, end, status, values }",
         "event": "sync"
@@ -985,7 +984,12 @@
       {
         "type": "SCENARIO_STATE_CHANGE",
         "handler": "registerMessageHandler",
-        "payload": "{ segmentId: number | null, segments: [{ id, labelId, start, end, status }] }"
+        "payload": "{ segmentId: number | string | null, segmentList: [{ id, labelId, start, end, status }] }"
+      },
+      {
+        "type": "SCENARIO_DATA_INIT",
+        "handler": "registerMessageHandler",
+        "payload": "null | { SEGMENT: [{ id, name, labelId, labelAttributes, reviewAction, classAttributes }] }; source=scenario"
       },
       {
         "type": "PLATFORM_READY",
@@ -993,9 +997,14 @@
         "payload": "undefined; source=property"
       },
       {
-        "type": "PLATFORM_FORM_SYNC",
+        "type": "PLATFORM_PROPERTY_FORM_SYNC",
         "handler": "registerMessageHandler",
         "payload": "{ labelId, labelName, start, end, status, values }"
+      },
+      {
+        "type": "PLATFORM_PROPERTY_DELETE",
+        "handler": "registerMessageHandler",
+        "payload": "无载荷，删除当前激活片段"
       }
     ],
     "purposes": ["annotation-draft", "annotation-submit"]

@@ -122,7 +122,7 @@ onBeforeUnmount(() =>
 /** 标注和返修模式更新所属标签；整体替换集合以触发 shallowRef 渲染。 */
 function handleChange(id: number, changes: Record<string, unknown>) {
   // 拦截模式切换前遗留的表单事件，不能只依赖控件禁用状态。
-  if (formDisabled.value) return;
+  if (formDisabled.value || !initialized.value) return;
   groups.value = groups.value.map((group) =>
     group.id === id
       ? { ...group, values: { ...group.values, ...changes } }
@@ -181,7 +181,7 @@ watch(
 
 <template>
   <div class="global-label-panel">
-    <a-spin v-if="loading" class="glp-state" />
+    <a-spin v-if="loading || !initialized" class="glp-state" />
     <a-empty
       v-else-if="!groups.length"
       class="glp-state"

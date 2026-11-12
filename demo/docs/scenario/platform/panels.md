@@ -12,11 +12,15 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 平台演示采用隔离的协议演练，不复制需鉴权的真实业务页面。具体业务校验与 API 请求仍由原 layout 维护。
 
+整段语义和操作片段面板收到有效 `SCENARIO_DATA_INIT` 前持续显示 loading，切换样本重新等待；不会提前显示空态或可编辑表单。初次标注也需要显式发送 `null`，非法载荷不会结束等待。面板仍正常发送 READY，请场景收到后及时初始化。
+
 ### 整段语义面板联调
 
 整段语义 `global-label-panel`（label）加载配置成功后发出 PLATFORM_READY，场景通过 SCENARIO_DATA_INIT 初始化。payload 直接传 null（初次标注，采用配置默认值）或历史 globalLabelAttributes 数组，例如 `[{ "labelId": 1, "name": "环境", "labelAttributes": { "7": "室内" } }]`，ID 使用真实配置值。[] 清空全部属性，数组缺失的分组也清空。未收到有效初始化前收集返回失败；初始化后 annotation-draft 和 annotation-submit 均返回原有 `{ frames: [], globalLabelAttributes }`，不新增提交必填校验，保存由场景执行。切样本重新发出就绪通知。本次仅该面板采用新事件，其他面板按下方真实契约联调。
 
 ### 操作片段 object 面板联调
+
+当前 state 使用 `segmentList`，表单同步使用 `PLATFORM_PROPERTY_FORM_SYNC`。删除由 property 发 `PLATFORM_PROPERTY_DELETE`（target=object，无载荷），object 删除激活项并发送 `{ segmentId: null, segmentList }` 给场景。场景向 property 持续发送 `SCENARIO_CURRENT_TIME { time }`，结束时间定位按钮使用最新时间；开始时间只读，无定位按钮，不再发送取时请求。
 
 片段 id 和激活 segmentId 支持 `number | string | null`，例如前端生成 `"draft-1"`；保持原类型匹配，不将数字和字符串互相转换。null 表示尚未分配身份或未激活。
 
@@ -24,38 +28,40 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 两个片段面板的空状态均展示 Empty 图标，图文在内容区域水平居中、垂直略偏上。
 
-没有激活片段时，object 以 PLATFORM_FORM_SYNC 的 `null` 载荷清空 property，显示“暂无操作片段，请新建片段开始标注。”，隐藏表单和完成按钮。已激活但 labelId 为 null 时仍展示表单，不能按标签是否选中判断空状态。
+没有激活片段时，object 以 PLATFORM_PROPERTY_FORM_SYNC 的 `null` 载荷清空 property，显示“暂无操作片段，请新建片段开始标注。”，隐藏表单和完成按钮。已激活但 labelId 为 null 时仍展示表单，不能按标签是否选中判断空状态。
 
-完整 ActionForm 包含 `labelName: string`：未选标签时为 `""`，选择时取标签配置名称，随 PLATFORM_FORM_SYNC 和收集结果保留。旧消息缺失名称按空字符串处理；场景概要 state 不新增该字段。
+完整 ActionForm 包含 `labelName: string`：未选标签时为 `""`，选择时取标签配置名称，随 PLATFORM_PROPERTY_FORM_SYNC 和收集结果保留。旧消息缺失名称按空字符串处理；场景概要 state 不新增该字段。
 
-当前片段链路使用 SCENARIO*STATE_CHANGE 初始化及更新 object，例如 `{"segmentId":1,"segments":[{"id":1,"labelId":null,"start":0,"end":1,"status":"pending"}]}`。object 发 PLATFORM_READY 给 scenario；点击发送 PLATFORM_STATE_CHANGE，等待场景下发确认。property 发 PLATFORM_READY 给 object，再以 PLATFORM_FORM_SYNC 双向同步完整表单。纯动态属性仅 object 保存，概要改变才同步场景；回传相同概要不重复重置属性面板。暂存与提交由 object 收集 `{ segments }`，提交要求全部 confirmed。以下旧 ACTION*\* 示例不再用于这两个面板；以目录中的当前契约为准。
+object 发 PLATFORM_READY 给 scenario 后，场景分别发送接口初始化和概要 state。property 发 PLATFORM_READY 给 object，以 PLATFORM_PROPERTY_FORM_SYNC 双向同步完整表单。属性按片段 ID 独立缓存，切换和相同 state 回传不会丢失；只有概要改变才通知场景。
 
-加载 object 的 `action-segments-panel` 与 property 的 `action-property-panel`，向 object 发送 ACTION_SEGMENTS_SYNC，示例如下。
+#### 初始化与保存格式
+
+`SCENARIO_DATA_INIT`（source=scenario，target=object）传 `null` 表示初次标注，或传如下接口结果。它建立历史快照，不替代 `SCENARIO_STATE_CHANGE`；两类消息先后到达均可。历史片段的场景 ID 必须沿用接口 ID，新片段也必须有稳定 ID。
 
 ```json
 {
-  "items": [
+  "SEGMENT": [
     {
       "id": 1,
-      "name": "定位商品",
-      "labelId": null,
-      "start": 0,
-      "end": 0.8,
-      "status": "pending",
-      "values": {}
-    },
-    {
-      "id": 2,
-      "name": "",
-      "labelId": null,
-      "start": 0.801,
-      "end": 1.601,
-      "status": "pending",
-      "values": {}
+      "name": "拿起水杯",
+      "labelId": 501,
+      "labelAttributes": { "5011": "LEFT" },
+      "source": "HUMAN",
+      "reviewAction": "ADD",
+      "classAttributes": {
+        "modelObject": null,
+        "frontObject": {
+          "type": "TIME_INTERVAL",
+          "startSeconds": 0,
+          "endSeconds": 1.999,
+          "confirmationStatus": "CONFIRMED"
+        }
+      }
     }
-  ],
-  "activeId": null
+  ]
 }
 ```
 
-labelId 替换为真实配置 ID，null 显示未选择动作标签。无 activeId 不默认激活；切换通过 ACTION_SEGMENT_ID_CHANGE 协调，完整属性通过 ACTION_PROPERTY_FORM_SYNC 同步，概要使用 ACTION_SEGMENT_CHANGE。READY 补发当前完整表单，无激活项补发空表单。以上是当前运行时名称，不因教程推荐名称而自动迁移。
+随后发送 `SCENARIO_STATE_CHANGE { segmentId: 1, segmentList: [{ id: 1, labelId: 501, start: 0, end: 1.999, status: "confirmed" }] }`。初始化恢复名称与属性，state 只维护概要和激活项；不要把接口对象作为 state 传递。
+
+`annotation-draft`、`annotation-submit` 均返回 `{ SEGMENT }`，要求初始化和 state 就绪；提交还要求全部片段已确认且时间、标签完整。收集按初始化快照比较：新增为 ADD、不传接口 id；修改历史为 MODIFY、保留 id；删除历史为 DELETE、classAttributes=null；新建后删除不输出。未改历史保留原标记及来源等字段。frontObject 使用 CONFIRMED/PENDING/null 表达确认状态，暂存允许空值。切样本清空快照、缓存和概要。

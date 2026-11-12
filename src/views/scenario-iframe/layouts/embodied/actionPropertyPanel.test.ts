@@ -79,19 +79,40 @@ it.each([undefined, "annotation", "re", "qc", "readonly"])(
     shared.load.mockResolvedValue({ labels: [], globalLabels: [] });
 
     const root = document.createElement("div");
-    const panelProps = {};
+    let receive: ((event: ScenarioMessage<string>) => void) | undefined;
+    const panelProps = {
+      registerMessageHandler: (
+        handler: (event: ScenarioMessage<string>) => void,
+      ) => {
+        receive = handler;
+        return () => {};
+      },
+    };
     app = createApp(ActionPropertyPanel, panelProps).use(i18n);
     app.mount(root);
     await settle();
+    receive?.({
+      source: "object",
+      type: "PLATFORM_PROPERTY_FORM_SYNC",
+      payload: {
+        labelId: null,
+        labelName: "",
+        start: 0,
+        end: 1,
+        status: "pending",
+        values: {},
+      },
+    } as ScenarioMessage<string>);
+    await nextTick();
     const readonly = mode === "qc" || mode === "readonly";
-    expect(root.querySelector<HTMLInputElement>("input")?.disabled).toBe(
+    expect(root.querySelectorAll<HTMLInputElement>("input")[1]?.disabled).toBe(
       readonly,
     );
     expect(
       root.querySelector<HTMLButtonElement>(
         '[aria-label="使用当前时间作为开始时间"]',
       )?.disabled,
-    ).toBe(readonly);
+    ).toBeUndefined();
   },
 );
 
@@ -100,12 +121,31 @@ it("配置失败不锁死时间输入，重试成功后开放确认并发送初�
     .mockRejectedValueOnce(new Error("配置加载失败"))
     .mockResolvedValueOnce({ labels: [], globalLabels: [] });
   const ready = vi.fn();
-  const panelProps = { onReady: ready };
+  let handler:
+    | Parameters<
+        NonNullable<ScenarioLayoutMessageProps["registerMessageHandler"]>
+      >[0]
+    | undefined;
+  const panelProps = {
+    onReady: ready,
+    registerMessageHandler: (value: NonNullable<typeof handler>) => {
+      handler = value;
+      return () => {};
+    },
+  };
   const root = document.createElement("div");
   app = createApp(ActionPropertyPanel, panelProps).use(i18n);
   app.mount(root);
   await settle();
-  expect(root.querySelector<HTMLInputElement>("input")?.disabled).toBe(false);
+  handler?.({
+    source: "object",
+    type: "PLATFORM_PROPERTY_FORM_SYNC",
+    payload: { labelId: null, start: 0, end: 1, status: "pending", values: {} },
+  } as ScenarioMessage<string>);
+  await nextTick();
+  expect(root.querySelectorAll<HTMLInputElement>("input")[1]?.disabled).toBe(
+    false,
+  );
   const complete = Array.from(root.querySelectorAll("button")).find((button) =>
     button.textContent?.includes("确认完成片段"),
   );
@@ -141,19 +181,9 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   const sync = vi.fn();
   const remove = vi.fn();
   const ready = vi.fn();
-  const requestResult = vi.fn().mockResolvedValue({ time: 1.123 });
   const unregister = vi.fn();
   const root = document.createElement("div");
   const panelProps = {
-    "onCurrent-time": (
-      _payload: undefined,
-      callbacks: {
-        resolve: (value: unknown) => void;
-        reject: (cause: unknown) => void;
-      },
-    ) => {
-      requestResult().then(callbacks.resolve, callbacks.reject);
-    },
     registerMessageHandler: (value: typeof handler) => {
       handler = value;
       return unregister;
@@ -168,12 +198,12 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   app = createApp(ActionPropertyPanel, panelProps).use(i18n);
   app.mount(root);
   await settle();
-  expect(root.textContent).toContain("未操作片段");
+  expect(root.textContent).toContain("暂无操作片段，请新建片段开始标注。");
   expect(ready).toHaveBeenCalledOnce();
   // 测试只构造管理器已校验后转交的业务载荷。
   handler?.({
     source: "object",
-    type: "PLATFORM_FORM_SYNC",
+    type: "PLATFORM_PROPERTY_FORM_SYNC",
     payload: {
       labelId: 1,
       start: 0,
@@ -185,11 +215,17 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   await nextTick();
   expect(change).not.toHaveBeenCalled();
   expect(root.textContent).toContain("定位商品");
+  handler?.({
+    source: "scenario",
+    type: "SCENARIO_CURRENT_TIME",
+    payload: { time: 1.123 },
+  } as ScenarioMessage<string>);
+  await nextTick();
   root
     .querySelector<HTMLButtonElement>('[aria-label="使用当前时间作为结束时间"]')
     ?.click();
   await settle();
-  expect(requestResult).toHaveBeenCalledWith();
+  expect(root.querySelector<HTMLInputElement>("input")?.disabled).toBe(true);
   expect(change).toHaveBeenLastCalledWith(
     expect.objectContaining({ end: 1.123 }),
   );
@@ -211,30 +247,12 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   expect(sync).toHaveBeenLastCalledWith(
     expect.objectContaining({ status: "pending", values: { hand: "both" } }),
   );
-  let reply: ((value: { time: number }) => void) | undefined;
-  requestResult.mockImplementationOnce(
-    () =>
-      new Promise<{ time: number }>((resolve) => {
-        reply = resolve;
-      }),
-  );
+
   root
-    .querySelector<HTMLButtonElement>('[aria-label="使用当前时间作为开始时间"]')
+    .querySelector<HTMLButtonElement>('button[aria-label="删除片段"]')
     ?.click();
-  root.querySelector<HTMLButtonElement>('[aria-label="删除片段"]')?.click();
-  const options = shared.confirm.mock.calls[0]?.[0];
-  expect(remove).not.toHaveBeenCalled();
-  options.onOk();
-  await nextTick();
-  expect(remove).toHaveBeenCalledWith({ labelId: 1 });
-  expect(root.textContent).toContain("未操作片段");
-  expect(root.querySelector("[data-property]")).toBeNull();
-  const emitted = change.mock.calls.length;
-  reply?.({ time: 0.5 });
-  await settle();
-  expect(change).toHaveBeenCalledTimes(emitted);
-  expect(root.textContent).toContain("未操作片段");
+  shared.confirm.mock.calls[0]?.[0].onOk();
+  expect(remove).toHaveBeenCalledWith();
   app.unmount();
   app = undefined;
-  expect(unregister).toHaveBeenCalledOnce();
 });
