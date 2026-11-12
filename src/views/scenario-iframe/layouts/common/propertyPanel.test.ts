@@ -6,7 +6,7 @@ import {
   type App,
   type SetupContext,
 } from "vue";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import PropertyPanel from "./PropertyPanel.vue";
 import type {
@@ -41,10 +41,19 @@ vi.mock("../../templates", () => ({
 }));
 let app: App | undefined;
 let root: HTMLDivElement;
+// 真实身份表单依赖媒体查询；仅补齐 jsdom 缺失的浏览器能力。
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }));
+});
 afterEach(() => {
   app?.unmount();
   app = undefined;
   root?.remove();
+  vi.unstubAllGlobals();
 });
 
 /** 挂载真实公共入口，字段控件替身仅用于观察数据和事件。 */
@@ -57,6 +66,46 @@ function mount(render: () => ReturnType<typeof h>) {
 }
 
 describe("公共属性面板兼容入口", () => {
+  it("对象名称允许删除最后一个字符并继续输入新名称", async () => {
+    const change = vi.fn();
+    mount(() =>
+      h(PropertyPanel, {
+        showObjectIdentity: true,
+        initialSnapshot: {
+          objectId: "a",
+          schema: [],
+          values: {},
+          identity: { labelId: 1, labelName: "机动车", objectName: "1" },
+          labelOptions: [{ value: 1, label: "机动车" }],
+        },
+        "onAnnotation-identity-change": change,
+      }),
+    );
+    const input = root.querySelector<HTMLInputElement>(".ant-input")!;
+    expect(input.value).toBe("1");
+
+    // 使用真实输入控件触发删除，防止空值回退再次阻断连续改名。
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(input.value).toBe("");
+    expect(change).toHaveBeenLastCalledWith({
+      objectId: "a",
+      labelId: 1,
+      objectName: "",
+    });
+
+    input.value = "新名称";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(input.value).toBe("新名称");
+    expect(change).toHaveBeenLastCalledWith({
+      objectId: "a",
+      labelId: 1,
+      objectName: "新名称",
+    });
+  });
+
   it("默认模式保留标签消息、就绪、字段补丁和质检收集注册", async () => {
     let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
     const unregister = vi.fn();

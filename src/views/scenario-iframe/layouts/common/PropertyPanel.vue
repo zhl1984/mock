@@ -360,15 +360,11 @@ function handleIdentityLabelChange(value: unknown) {
   sendIdentityChange(option.value, identity.value.objectName);
 }
 
-/** 名称在输入确认时提交，拒绝空白内容并保留现有名称。 */
+/** 名称输入沿用首尾空格裁剪；允许清空，避免删除最后一个字符时恢复旧值。 */
 function handleObjectNameChange(event: Event) {
   const input = event.target;
   if (!(input instanceof HTMLInputElement) || !identity.value) return;
   const name = input.value.trim();
-  if (!name) {
-    input.value = identity.value.objectName;
-    return;
-  }
   sendIdentityChange(identity.value.labelId, name);
 }
 
