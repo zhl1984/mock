@@ -2,6 +2,7 @@ import type {
   ScenarioIframeAnnotationInput,
   ScenarioIframeAnnotationObject,
   ScenarioIframeClassAttributes,
+  ScenarioIframeGenerationType,
   ScenarioIframeJson,
   ScenarioIframeReviewAction,
 } from "@/api/scenario-iframe";
@@ -15,6 +16,8 @@ export interface ScenarioBusinessObjectDraft {
   labelId: number;
   labelAttributes: ScenarioIframeJson;
   trackId: string | null;
+  /** 未提供时沿用已知生成方式；显式 null 仍交由接口默认规则处理。 */
+  generationType?: ScenarioIframeGenerationType | null;
   classAttributes: ScenarioIframeClassAttributes;
   originObjectId?: number | null;
   reviewAction?: ScenarioIframeReviewAction | null;
@@ -91,6 +94,13 @@ export function buildHumanSnapshot(
       labelId: item.labelId,
       labelAttributes: item.labelAttributes,
       trackId: item.trackId,
+      // 共享旧调用可能省略新字段，优先保留当前草稿，其次沿用查询结果。
+      generationType:
+        item.generationType !== undefined
+          ? item.generationType
+          : prior?.generationType !== undefined
+            ? prior.generationType
+            : known?.generationType,
       classAttributes: item.classAttributes,
     };
     humans.push(
@@ -115,6 +125,7 @@ export function buildHumanSnapshot(
         prior?.frontId ??
         (known ? objectFrontId(known) : `delete-model-${modelId}`),
       reviewAction: "DELETE",
+      generationType: null,
       originObjectId: modelId,
       classAttributes: null,
     });

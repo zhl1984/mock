@@ -35,6 +35,27 @@ function objectFixture(): ScenarioIframeAnnotationObject {
 }
 
 describe("encodeRoadPcObject", () => {
+  it.each([true, false])(
+    "几何包装保留关键帧 %s，模型内容不混入该字段",
+    (isKeyFrame) => {
+      const geometry = {
+        type: "3D_BOX",
+        isKeyFrame,
+        center3D: { x: 1, y: 2, z: 3 },
+        size3D: { x: 4, y: 5, z: 6 },
+        rotation3D: { x: 0, y: 0, z: 0 },
+      };
+      const originalModel = { score: 0.8, isKeyFrame: !isKeyFrame };
+      const result = encodeRoadPcObject(geometry, "front-104", originalModel);
+      expect(result).toHaveProperty("keyFrame", isKeyFrame);
+      expect(result.frontObject).toMatchObject({ id: "front-104" });
+      expect(result.frontObject).not.toHaveProperty("isKeyFrame");
+      expect(result.modelObject).toMatchObject({ score: 0.8 });
+      expect(result.modelObject).not.toHaveProperty("isKeyFrame");
+      expect(result.modelObject).not.toHaveProperty("geometry.isKeyFrame");
+      expect(originalModel.isKeyFrame).toBe(!isKeyFrame);
+    },
+  );
   it("使用稳定前端身份包装纯几何，更新模型几何并保留原模型附加字段", () => {
     const geometry = {
       type: "3D_BOX",
@@ -49,6 +70,7 @@ describe("encodeRoadPcObject", () => {
     };
     const result = encodeRoadPcObject(geometry, "front-104", originalModel);
     expect(result).toEqual({
+      keyFrame: false,
       frontObject: { ...geometry, id: "front-104" },
       modelObject: {
         type: "3D_BOX",
@@ -96,6 +118,51 @@ describe("encodeRoadPcObject", () => {
 });
 
 describe("decodeRoadPcObject", () => {
+  it.each(["MANUAL", "INTERPOLATION", null] as const)(
+    "生成方式 %s 保留对象层原值，几何内容不能覆盖",
+    (generationType) => {
+      const object = { ...objectFixture(), generationType };
+      Object.assign(object.classAttributes!.frontObject!, {
+        generationType: "MANUAL",
+      });
+      expect(decodeRoadPcObject(object).generationType).toBe(generationType);
+    },
+  );
+  it.each([
+    [undefined, true, true],
+    [undefined, false, false],
+    [false, true, true],
+    [true, false, false],
+    [true, undefined, false],
+    [undefined, undefined, false],
+  ])(
+    "忽略旧标记 %s，classAttributes.keyFrame=%s 时恢复 %s",
+    (outer, inner, expected) => {
+      const object = { ...objectFixture(), isKeyFrame: outer };
+      const front = object.classAttributes!.frontObject as Record<
+        string,
+        unknown
+      >;
+      front.isKeyFrame = outer;
+      if (inner !== undefined)
+        Object.assign(object.classAttributes!, { keyFrame: inner });
+      expect(decodeRoadPcObject(object)).toHaveProperty("isKeyFrame", expected);
+    },
+  );
+  it.each([null, [], "broken", 1, "true"])(
+    "新标记 %j 不视作 true，也不读取旧前端或模型标记",
+    (value) => {
+      const object = objectFixture();
+      const front = object.classAttributes!.frontObject as Record<
+        string,
+        unknown
+      >;
+      front.isKeyFrame = true;
+      Object.assign(object.classAttributes!, { keyFrame: value });
+      object.classAttributes!.modelObject = { isKeyFrame: true };
+      expect(decodeRoadPcObject(object).isKeyFrame).toBe(false);
+    },
+  );
   it("恢复任务 574 的平铺 modelObject 预标注，不丢失几何与模型身份", () => {
     // 复现对象 12685 的真实模型结构；没有 frontObject 或 geometry 包装。
     const modelObject = {

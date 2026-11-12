@@ -7,6 +7,10 @@ import type {
   ScenarioIframeTask,
 } from "@/api/scenario-iframe";
 import { createScenarioBusinessSession } from "./session";
+import {
+  decodeRoadPcObject,
+  encodeRoadPcObject,
+} from "../../road/pc/objectCodec";
 import type { scenarioIframeApi } from "../../../api";
 
 // 测试替身沿用真实 API 签名，确保分页参数和保存载荷断言同时受类型检查。
@@ -509,6 +513,300 @@ function saved(id = 8, frontId = "new-1") {
 }
 
 describe("公共业务会话编辑保存", () => {
+  it("整批帧校验后统一写入，重复同步及空批次不制造版本", async () => {
+    const { api, session } = fixture();
+    api.queryAnnotations.mockResolvedValue({
+      ...result(),
+      list: [result(100).list[0]!, result(101).list[0]!],
+    });
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100, 101]);
+    const frames = [
+      { frameId: 100, objects: [draft("frame-100")] },
+      { frameId: 101, objects: [draft("frame-101")] },
+    ];
+    session.replaceFrames(frames);
+    expect(session.getSnapshot()).toMatchObject({
+      revision: 1,
+      dirtyFrameIds: [100, 101],
+    });
+    expect(session.getFrameDraft(100)?.[0]?.frontId).toBe("frame-100");
+    expect(session.getFrameDraft(101)?.[0]?.frontId).toBe("frame-101");
+    session.replaceFrames(frames);
+    session.replaceFrames([]);
+    expect(session.getSnapshot().revision).toBe(1);
+  });
+
+  it.each(["未知帧", "重复帧", "对象校验失败"])(
+    "多帧替换遇到%s 时保留既有草稿和版本",
+    async (failure) => {
+      const { api, session } = fixture();
+      api.queryAnnotations.mockResolvedValue({
+        ...result(),
+        list: [result(100).list[0]!, result(101).list[0]!],
+      });
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100, 101]);
+      session.replaceFrame(100, [draft("existing")]);
+      const before = session.getSnapshot();
+      const existing = session.getFrameDraft(100);
+      const second = {
+        frameId: failure === "未知帧" ? 999 : failure === "重复帧" ? 100 : 101,
+        objects:
+          failure === "对象校验失败"
+            ? [draft("duplicate"), draft("duplicate")]
+            : [draft("second")],
+      };
+      expect(() =>
+        session.replaceFrames([
+          { frameId: 100, objects: [draft("changed")] },
+          second,
+        ]),
+      ).toThrow();
+      expect(session.getSnapshot()).toEqual(before);
+      expect(session.getFrameDraft(100)).toEqual(existing);
+      expect(session.getFrameDraft(101)).toBeUndefined();
+    },
+  );
+
+  it.each(["MANUAL", "INTERPOLATION", null] as const)(
+    "生成方式 %s 经过完整草稿、保存和回读，保留同帧未改插值",
+    async (generationType) => {
+      const { api, session } = fixture();
+      const untouched = {
+        ...saved(3, "keep"),
+        generationType: "INTERPOLATION" as const,
+      };
+      api.queryAnnotations.mockResolvedValue(result(100, [untouched]));
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100]);
+      session.replaceFrame(100, [{ ...draft(), generationType }, untouched]);
+      expect(session.getFrameDraft(100)?.[0].generationType).toBe(
+        generationType,
+      );
+      api.queryAnnotations.mockResolvedValue(
+        result(100, [{ ...saved(), generationType }, untouched]),
+      );
+      await session.save();
+      expect(api.saveAnnotations.mock.calls[0]?.[2].frames[0]?.objects).toEqual(
+        [
+          expect.objectContaining({ generationType }),
+          expect.objectContaining({ id: 3, generationType: "INTERPOLATION" }),
+        ],
+      );
+      expect(session.getFrame(100)?.effectiveObjects[0].generationType).toBe(
+        generationType,
+      );
+    },
+  );
+  it("共享旧调用省略生成方式时保留查询与前草稿值，删除覆盖置 null", async () => {
+    const { api, session } = fixture();
+    const model = object(2, "MODEL");
+    const human = {
+      ...saved(8),
+      generationType: "INTERPOLATION" as const,
+      originObjectId: 2,
+      reviewAction: "MODIFY" as const,
+    };
+    api.queryAnnotations.mockResolvedValue(result(100, [model, human]));
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    session.replaceFrame(100, [{ ...draft(), id: 8, originObjectId: 2 }]);
+    expect(session.getFrameDraft(100)?.[0].generationType).toBe(
+      "INTERPOLATION",
+    );
+    session.replaceFrame(100, [
+      { ...draft(), id: 8, originObjectId: 2, generationType: "MANUAL" },
+    ]);
+    session.replaceFrame(100, [{ ...draft(), id: 8, originObjectId: 2 }]);
+    expect(session.getFrameDraft(100)?.[0].generationType).toBe("MANUAL");
+    session.replaceFrame(100, []);
+    expect(session.getFrameDraft(100)?.[0]).toMatchObject({
+      reviewAction: "DELETE",
+      generationType: null,
+      classAttributes: null,
+    });
+  });
+
+  it("PC 纯关键标记反复保存沿用人工覆盖身份且保留同帧其他对象", async () => {
+    const { api, session } = fixture();
+    const geometry = {
+      type: "3D_BOX",
+      center3D: { x: 1, y: 2, z: 3 },
+      size3D: { x: 4, y: 2, z: 1 },
+      rotation3D: { x: 0, y: 0, z: 0 },
+    };
+    const model = {
+      ...object(2, "MODEL"),
+      classAttributes: encodeRoadPcObject(geometry, "model-2"),
+    };
+    const untouched = saved(3, "human-3");
+    api.queryAnnotations.mockResolvedValue(result(100, [model, untouched]));
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    // 覆盖模型后连续取消、恢复再取消，验证 JSON 内标记参与脏比较和身份回填。
+    for (const isKeyFrame of [true, false, true, false]) {
+      const classAttributes = encodeRoadPcObject(
+        { ...geometry, isKeyFrame },
+        "model-2",
+      );
+      session.replaceFrame(100, [
+        { ...draft("model-2"), id: 2, classAttributes },
+        untouched,
+      ]);
+      expect(session.getSnapshot().dirtyFrameIds).toEqual([100]);
+      const override = {
+        ...saved(8, "model-2"),
+        originObjectId: 2,
+        reviewAction: "MODIFY" as const,
+        classAttributes,
+      };
+      api.queryAnnotations.mockResolvedValue(
+        result(100, [model, override, untouched]),
+      );
+      await session.save();
+      const calls = api.saveAnnotations.mock.calls;
+      const objects = calls[calls.length - 1]?.[2].frames[0]?.objects;
+      expect(objects).toHaveLength(2);
+      expect(objects).toContainEqual(
+        expect.objectContaining({
+          frontId: "model-2",
+          originObjectId: 2,
+          reviewAction: "MODIFY",
+          classAttributes,
+        }),
+      );
+      expect(
+        objects?.find((item) => item.frontId === "model-2"),
+      ).not.toHaveProperty("isKeyFrame");
+      expect(objects).toContainEqual(
+        expect.objectContaining({ id: 3, frontId: "human-3" }),
+      );
+      const restored = session
+        .getFrame(100)
+        ?.effectiveObjects.find((item) => item.id === 8);
+      expect(decodeRoadPcObject(restored!).isKeyFrame).toBe(isKeyFrame);
+      expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
+    }
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(4);
+    expect(
+      api.saveAnnotations.mock.calls[1]?.[2].frames[0]?.objects[0]?.id,
+    ).toBe(8);
+    expect(session.getFrame(100)?.modelObjects).toEqual([model]);
+  });
+
+  it.each([true, false])(
+    "关键帧 %s 仅通过 classAttributes.keyFrame 保存回读",
+    async (isKeyFrame) => {
+      const { api, session } = fixture();
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100]);
+      const input = {
+        ...draft(),
+        // 旧调用方残留的外层值必须被保存快照过滤。
+        isKeyFrame: !isKeyFrame,
+        classAttributes: {
+          modelObject: null,
+          keyFrame: isKeyFrame,
+          frontObject: { id: "new-1" },
+        },
+      };
+      session.replaceFrame(100, [input]);
+      expect(session.getFrameDraft(100)?.[0]).not.toHaveProperty("isKeyFrame");
+      // 后端完整保存 JSON，回读应恢复身份且不增加对象顶层关键字段。
+      api.queryAnnotations.mockResolvedValue(
+        result(100, [
+          {
+            ...saved(),
+            classAttributes: input.classAttributes,
+          },
+        ]),
+      );
+      await session.save();
+      expect(api.saveAnnotations.mock.calls[0]?.[2]).toMatchObject({
+        frames: [
+          {
+            objects: [
+              {
+                classAttributes: {
+                  keyFrame: isKeyFrame,
+                  frontObject: { id: "new-1" },
+                },
+              },
+            ],
+          },
+        ],
+      });
+      expect(
+        api.saveAnnotations.mock.calls[0]?.[2].frames[0]?.objects[0],
+      ).not.toHaveProperty("isKeyFrame");
+      expect(session.getFrameDraft(100)).toBeUndefined();
+      expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
+      expect(
+        session.getFrame(100)?.effectiveObjects[0].classAttributes,
+      ).toMatchObject({ keyFrame: isKeyFrame });
+    },
+  );
+  it.each([
+    { submitted: true, received: undefined },
+    { submitted: true, received: false },
+    { submitted: false, received: true },
+  ])(
+    "关键帧提交 $submitted、回读 $received 不阻断身份恢复及再次保存",
+    async ({ submitted, received }) => {
+      const { api, session } = fixture();
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100]);
+      const queries = api.queryAnnotations.mock.calls.length;
+      const input = {
+        ...draft(),
+        generationType: "MANUAL" as const,
+        classAttributes: { ...draft().classAttributes, keyFrame: submitted },
+      };
+      session.replaceFrame(100, [input]);
+      // 迁移旧储藏的回读边界：本地标记不提前保存，正式 JSON 值不作为身份匹配条件。
+      expect(api.saveAnnotations).not.toHaveBeenCalled();
+      expect(api.queryAnnotations).toHaveBeenCalledTimes(queries);
+      api.queryAnnotations.mockResolvedValue(
+        result(100, [
+          {
+            ...saved(),
+            generationType: "MANUAL",
+            classAttributes: {
+              ...draft().classAttributes,
+              ...(received === undefined ? {} : { keyFrame: received }),
+            },
+          },
+        ]),
+      );
+      await expect(session.save()).resolves.toMatchObject({
+        dirtyFrameIds: [],
+      });
+      expect(session.getSnapshot().pendingIdentityFrameIds).toEqual([]);
+      const restored = session.getFrame(100)?.effectiveObjects[0];
+      expect(restored?.classAttributes?.keyFrame ?? false).toBe(
+        received ?? false,
+      );
+      // 回读身份沿用到下一次真实编辑，不能卡在旧版本的回读重试或重复新增。
+      session.replaceFrame(100, [{ ...input, id: 8, name: "再次编辑" }]);
+      await expect(session.save()).resolves.toMatchObject({
+        dirtyFrameIds: [],
+      });
+      expect(api.saveAnnotations).toHaveBeenCalledTimes(2);
+      expect(api.saveAnnotations.mock.lastCall?.[2].frames[0]?.objects).toEqual(
+        [
+          expect.objectContaining({
+            id: 8,
+            name: "再次编辑",
+            generationType: "MANUAL",
+            classAttributes: expect.objectContaining({ keyFrame: submitted }),
+          }),
+        ],
+      );
+      expect(session.getSnapshot().pendingIdentityFrameIds).toEqual([]);
+    },
+  );
+
   it("预标注展示名称不写入 MODEL，首次人工修改才保存同一名称", async () => {
     const { api, session } = fixture();
     const model = { ...object(2, "MODEL"), name: null };

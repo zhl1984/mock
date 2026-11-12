@@ -154,6 +154,16 @@ common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负�
 - 管理端的 `/api/users/me`、`/api/auth/*` 和登录页走管理端代理，pc-tool 其他业务接口保留原代理；会话失效时继续使用真实登录。
 - 验收：真实工作台右栏固定、点对象展开属性、字段回写与撤销、切帧/切对象隔离、只读保护、iframe 重载和卸载、关闭开关旧面板可用。若后端无可用样本，使用现有 pc-tool Mock 数据经过真实 Editor/命令链路验证，并明确标记非正式接口联调。
 
+## PC 对象生成方式与关键帧协议（2026-11-11）
+
+新版 OpenAPI 的查询与保存关键位置为 `objects[].classAttributes.keyFrame`，与 `frontObject/modelObject` 并列。SDK 投影为内部 `isKeyFrame`，缺失或非布尔值补 false；不回读对象顶层或旧 `frontObject.isKeyFrame`，编码明确写当前布尔值。`classAttributes` 整体替换，宿主需保留完整几何和已有扩展内容，不能只提交关键标记。
+
+编码时清理历史 `modelObject.isKeyFrame`，只保留正式 `classAttributes.keyFrame`，不得让旧扩展 JSON 把废弃标记带回保存。其他模型扩展内容保持，原始输入对象不被修改；前端对象及 classAttributes 顶层的旧标记由 PC 保存边界清理。
+
+`objects[].generationType` 与 trackId 同层，MANUAL 表示手动新增或实际编辑，INTERPOLATION 表示插值生成或覆盖，MODEL/DELETE 查询为 null。投影、运行时草稿、完整 HUMAN 快照及保存回读不丢失枚举/null，不根据来源或关键标记推断。模型框首次仅设置关键按新版接口生成 MANUAL 的 HUMAN/MODIFY；已有 HUMAN 仅设置/取消关键保留原生成方式。其他关键帧、撤销和身份规则不变；不新增徽标或筛选入口。
+
+验收包含正式关键字段与 true/false 往返、旧字段无回退、三种生成方式及完整同帧快照、保存失败恢复和原始 MODEL 保留；SDK 构建后由 PC 集成验证，真实后端持久化另行验收。
+
 # PC 真实质检增量接入（P5）
 
 `pc-qc` / `pc-qc-history` 默认采用公共真实质检 API；开发环境显式 `qualityMock=1` 时保留原 Mock。真实会话必须提供独立的 qualityTaskId，不能使用 annotationTaskId 代替。对象评论必须具备后端 annotationObjectId，未保存对象先由宿主统一保存并完成身份回填。保存仅返回问题 ID 时分页回读真实历史；回读失败重试不得重复新增。历史保留分页、真实审核人和时间，通过精确对象 ID 定位；无法映射的记录明确不可定位。公共 Panel 只复用现有受控契约，2D 的原 items/collector 模式不变，footer 和对象质检按钮仍在 road 布局。

@@ -1,6 +1,7 @@
 import type {
   ScenarioIframeAnnotationObject,
   ScenarioIframeClassAttributes,
+  ScenarioIframeGenerationType,
   ScenarioIframeJson,
 } from "@/api/scenario-iframe";
 
@@ -28,6 +29,9 @@ export interface RoadPcObjectProjection {
   sourceType: "MODEL" | "HUMAN";
   sourceId?: string;
   trackId: string | null;
+  generationType: ScenarioIframeGenerationType | null;
+  /** 仅供 PC 编辑的投影；接口状态唯一来自 classAttributes.keyFrame。 */
+  isKeyFrame: boolean;
   trackName?: string;
   originObjectId: string | null;
   reviewAction: ScenarioIframeAnnotationObject["reviewAction"];
@@ -137,6 +141,9 @@ export function decodeRoadPcObject(
     source: object.source,
     sourceType: object.source,
     trackId: object.trackId,
+    generationType: object.generationType ?? null,
+    // 不读取废弃 frontObject 及对象顶层标记，缺失或非布尔值统一为 false。
+    isKeyFrame: attributes?.keyFrame === true,
     originObjectId:
       object.originObjectId === null ? null : String(object.originObjectId),
     reviewAction: object.reviewAction,
@@ -233,8 +240,16 @@ export function encodeRoadPcObject(
   const model = isRecord(originalModelObject)
     ? copyJson(originalModelObject)
     : {};
+  // 历史模型扩展不能回写废弃标记，正式状态只保存到外层 keyFrame。
+  delete model.isKeyFrame;
   return {
-    frontObject: { id: frontId, type, ...coordinates },
+    // 每次按当前编辑状态写入，显式 false 及缺省值都不会沿用旧 JSON 标记。
+    keyFrame: geometry.isKeyFrame === true,
+    frontObject: {
+      id: frontId,
+      type,
+      ...coordinates,
+    },
     modelObject: { ...model, type, geometry: coordinates },
   };
 }

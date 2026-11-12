@@ -623,6 +623,7 @@ export function createScenarioBusinessSession(
       labelAttributes: properties,
       trackId,
       source: "HUMAN" as const,
+      generationType: "MANUAL" as const,
       reviewAction: "ADD" as const,
       originObjectId: null,
     };
@@ -633,20 +634,41 @@ export function createScenarioBusinessSession(
     frameId: number,
     objects: ScenarioBusinessObjectDraft[],
   ) {
+    replaceFrames([{ frameId, objects }]);
+  }
+
+  /** 全批校验后再提交同一版本，避免多帧命令失败时留下部分人工草稿。 */
+  function replaceFrames(
+    frames: { frameId: number; objects: ScenarioBusinessObjectDraft[] }[],
+  ) {
     ensureAlive();
-    const baseline = frameCache.get(frameId);
-    requireContract(baseline, "不能编辑尚未查询的帧");
-    const next = buildHumanSnapshot(
-      baseline.objects,
-      objects,
-      drafts.get(frameId)?.objects,
-    );
-    // 相同事件重复上报不会制造新版本；保存中的真实编辑仍会提高版本。
-    if (isEqual(next, drafts.get(frameId)?.objects)) return;
-    if (!drafts.has(frameId) && isEqual(next, committedDrafts.get(frameId)))
-      return;
+    const frameIds = new Set<number>();
+    const changes: {
+      frameId: number;
+      objects: ScenarioIframeAnnotationInput[];
+    }[] = [];
+    for (const { frameId, objects } of frames) {
+      requireContract(!frameIds.has(frameId), "批量编辑帧 ID 重复");
+      frameIds.add(frameId);
+      const baseline = frameCache.get(frameId);
+      requireContract(baseline, "不能编辑尚未查询的帧");
+      const next = buildHumanSnapshot(
+        baseline.objects,
+        objects,
+        drafts.get(frameId)?.objects,
+      );
+      // 重复事件与已提交内容不产生版本，但仍须校验批次内其他帧。
+      if (isEqual(next, drafts.get(frameId)?.objects)) continue;
+      if (!drafts.has(frameId) && isEqual(next, committedDrafts.get(frameId)))
+        continue;
+      changes.push({ frameId, objects: next });
+    }
+    if (!changes.length) return;
+    // 此前只有局部计算，所有帧校验通过后才一起写入并推进全局版本。
     revision += 1;
-    drafts.set(frameId, { revision, objects: next });
+    for (const change of changes) {
+      drafts.set(change.frameId, { revision, objects: change.objects });
+    }
   }
 
   /** 供宿主检查完整人工草稿，不返回内部引用。 */
@@ -976,6 +998,7 @@ export function createScenarioBusinessSession(
     getSnapshot,
     prepareCreation,
     replaceFrame,
+    replaceFrames,
     setGlobalLabelAttribute,
     getFrameDraft,
     validate,

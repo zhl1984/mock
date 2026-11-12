@@ -140,8 +140,12 @@ export interface ScenarioIframeAnnotationsQuery {
 export interface ScenarioIframeClassAttributes {
   modelObject?: ScenarioIframeJson;
   frontObject: ScenarioIframeJson;
+  /** PC 关键帧唯一持久化字段，缺失或非布尔值按 false 处理。 */
+  keyFrame?: boolean;
 }
 export type ScenarioIframeReviewAction = "ADD" | "MODIFY" | "DELETE";
+/** 人工操作与插值生成方式；与来源、人工覆盖关系分别保存。 */
+export type ScenarioIframeGenerationType = "MANUAL" | "INTERPOLATION";
 export interface ScenarioIframeAnnotationObject {
   id: number;
   name: string | null;
@@ -150,6 +154,8 @@ export interface ScenarioIframeAnnotationObject {
   source: "HUMAN" | "MODEL";
   originObjectId: number | null;
   trackId: string | null;
+  /** MODEL/DELETE 为 null；旧结果允许缺省，沿用接口的默认与保留规则。 */
+  generationType?: ScenarioIframeGenerationType | null;
   reviewAction: ScenarioIframeReviewAction | null;
   classAttributes: ScenarioIframeClassAttributes | null;
   confidence: number;
@@ -182,6 +188,7 @@ type ScenarioIframeObjectIdentity =
 type ScenarioIframeObjectContent = {
   labelAttributes?: ScenarioIframeJson;
   trackId?: string | null;
+  generationType?: ScenarioIframeGenerationType | null;
 } & (
   | {
       reviewAction: "ADD";
