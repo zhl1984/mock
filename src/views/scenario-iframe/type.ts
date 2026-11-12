@@ -2,6 +2,7 @@ import type { Component } from "vue";
 
 import type { DynamicFormField } from "@/dynamic-form/types";
 import type { QualityTarget } from "./templates/qualityComment";
+import type { MessageOptions, MessageHandle } from "./messages/message";
 
 import type {
   SCENARIO_MODES,
@@ -10,6 +11,7 @@ import type {
   SCENARIO_PANEL_IDS,
   SCENARIO_PROTOCOL_VERSION,
   SCENARIO_TYPES,
+  SCENARIO_MESSAGE_CHANNEL,
 } from "./config";
 
 /** 场景 iframe 支持的场景类型。 */
@@ -65,6 +67,7 @@ export interface ScenarioLayoutMessageEvent {
 
 /** 场景消息管理器向布局组件提供的通用通信注册能力。 */
 export interface ScenarioLayoutMessageProps {
+  openMessage?: (options: MessageOptions) => MessageHandle;
   registerCollector?: ScenarioRegisterCollector;
   registerMessageHandler?: ScenarioRegisterMessageHandler;
 }
@@ -237,7 +240,7 @@ export interface ScenarioCollectResponse {
 
 /** 场景协议中使用的消息类型基础结构。 */
 export interface ScenarioMessage<TType extends string, TPayload = unknown> {
-  channel: typeof import("./config").SCENARIO_MESSAGE_CHANNEL;
+  channel: typeof SCENARIO_MESSAGE_CHANNEL;
   protocolVersion: typeof SCENARIO_PROTOCOL_VERSION;
   source: ScenarioMessageEndpoint;
   target: ScenarioMessageEndpoint;

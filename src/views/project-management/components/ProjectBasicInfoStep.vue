@@ -5,6 +5,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { useI18n } from "vue-i18n";
 import type {
   ProjectBasicInfoForm,
+  ProjectFormDraft,
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
@@ -12,7 +13,7 @@ import type {
 const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectBasicInfoForm;
-  draft: import("../types").ProjectFormDraft;
+  draft: ProjectFormDraft;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: ProjectBasicInfoForm];

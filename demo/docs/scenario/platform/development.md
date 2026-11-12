@@ -167,6 +167,10 @@ const iframe = client.createIframe(panelUrl.href, {
 
 接收初始化、状态或表单消息不原样回发；发送操作不代表业务成功。
 
+### 跨面板边界的提示与确认
+
+需要突破 iframe 裁剪的提示、删除确认可使用管理器注入的 [原生 Message 浮层](./message.md)。场景 SDK 负责展示，回调保留在平台，不需要创建额外 iframe。
+
 ## 4. 提供数据收集与校验
 
 明确面板参与哪些 purpose，例如暂存、提交或质检。通过 registerCollector 提供业务快照和校验结果；握手与结果发送由管理器及底层 SDK 完成。未参与的用途不注册，不返回虚假的成功数据。详见[数据收集与握手](./collection.md)。

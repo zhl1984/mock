@@ -11,6 +11,7 @@
 ### 字段与展示内容
 
 - 使用 Ant Design Vue `Modal.confirm` 展示删除确认。
+- 场景 iframe 内需要突破面板边界时，使用管理器提供的原生 Message confirm，沿用取消/确认文案、危险图标与危险主按钮规范。
 - 标题及正文明确删除对象、影响和必要的不可恢复说明，保留业务原有文案。
 - 左侧取消按钮使用 `t("common.cancel")`，中文为“取消”；右侧确认按钮使用 `t("common.confirmAction")`，中文为“确认”。
 - 确认按钮显式设置 `okType: "primary"` 和 `okButtonProps: { danger: true }`，呈现危险操作的实心主按钮；不要使用 `okType: "danger"` 代替两者组合。

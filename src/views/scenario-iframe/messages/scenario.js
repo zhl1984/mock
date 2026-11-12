@@ -1,3 +1,4 @@
+import { MessageHost } from "./message";
 import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
 import { scenarioIframeApi } from "../api";
@@ -48,10 +49,12 @@ export class ScenarioMessageClient extends BaseMessageClient {
     this.log = options.log ?? true;
     // 暴露完整语义化 API；复制集合以隔离各实例对请求方法的覆写。
     this.api = { ...scenarioIframeApi };
+    this.messages = new MessageHost(this);
   }
 
   /** 销毁场景创建的 iframe、监听器和未完成的消息回执。 */
   destroy() {
+    this.messages.destroy();
     super.destroy();
     this.iframes.forEach(({ element }) => element.remove());
     this.iframes.clear();
@@ -234,6 +237,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
   setContext(context) {
     this.context = { ...this.context, ...context };
     this.sendContext(this.getRecipients("platform"));
+    this.messages.refresh();
   }
 
   /** 更新并广播场景主题。 */
@@ -290,6 +294,12 @@ export class ScenarioMessageClient extends BaseMessageClient {
         message,
         this.getRecipients(message.target, sender.element),
       );
+      return;
+    }
+    if (
+      ["MESSAGE_OPEN", "MESSAGE_UPDATE", "MESSAGE_CLOSE"].includes(message.type)
+    ) {
+      this.messages.receive(message, sender);
       return;
     }
     if (message.type === "ANNOTATION_REMOVE") {

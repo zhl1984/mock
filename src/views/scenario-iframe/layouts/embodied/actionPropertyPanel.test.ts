@@ -81,6 +81,7 @@ it.each([undefined, "annotation", "re", "qc", "readonly"])(
     const root = document.createElement("div");
     let receive: ((event: ScenarioMessage<string>) => void) | undefined;
     const panelProps = {
+      openMessage: shared.confirm,
       registerMessageHandler: (
         handler: (event: ScenarioMessage<string>) => void,
       ) => {
@@ -127,6 +128,7 @@ it("配置失败不锁死时间输入，重试成功后开放确认并发送初�
       >[0]
     | undefined;
   const panelProps = {
+    openMessage: shared.confirm,
     onReady: ready,
     registerMessageHandler: (value: NonNullable<typeof handler>) => {
       handler = value;
@@ -187,6 +189,7 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   const unregister = vi.fn();
   const root = document.createElement("div");
   const panelProps = {
+    openMessage: shared.confirm,
     registerMessageHandler: (value: typeof handler) => {
       handler = value;
       return unregister;
@@ -254,7 +257,7 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   root
     .querySelector<HTMLButtonElement>('button[aria-label="删除片段"]')
     ?.click();
-  shared.confirm.mock.calls[0]?.[0].onOk();
+  shared.confirm.mock.calls[0]?.[0].on.confirm();
   expect(remove).toHaveBeenCalledWith();
   app.unmount();
   app = undefined;

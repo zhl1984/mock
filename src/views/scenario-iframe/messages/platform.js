@@ -1,3 +1,4 @@
+import { MessageRequests } from "./message";
 import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
 
@@ -16,6 +17,18 @@ export class PlatformMessageClient extends BaseMessageClient {
     this.onMessageCallback = options.onMessage;
     this.collectHandlers = options.collectHandlers ?? {};
     this.log = options.log ?? true;
+    this.messages = new MessageRequests(this);
+  }
+
+  /** 请求场景展示原生浮层，业务回调保留在当前平台。 */
+  openMessage(options) {
+    return this.messages.open(options);
+  }
+
+  /** 销毁通信前关闭当前平台创建的浮层。 */
+  destroy() {
+    this.messages.destroy();
+    super.destroy();
   }
 
   /** 通知场景删除指定标注。 */
@@ -84,6 +97,10 @@ export class PlatformMessageClient extends BaseMessageClient {
     }
     if (message.type === "SCENARIO_CONTEXT")
       this.onContextChange?.(message.payload);
+    if (message.type === "MESSAGE_EVENT") {
+      void this.messages.receive(message);
+      return;
+    }
     this.onMessageCallback?.(message);
   }
 }

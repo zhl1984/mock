@@ -78,6 +78,12 @@ function registerCollector(
 const messageProps = computed<ScenarioLayoutMessageProps>(() => ({
   registerCollector,
   registerMessageHandler,
+  openMessage: (options) =>
+    client.openMessage({
+      ...options,
+      props: utils.cloneDeep(options.props),
+      style: utils.cloneDeep(options.style),
+    }),
 }));
 
 const client = new PlatformMessageClient({

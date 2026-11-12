@@ -7,6 +7,7 @@ import type {
   ScenarioCollectHandler,
 } from "../type";
 import type { ScenarioTaskParams } from "../utils";
+import type { MessageOptions, MessageHandle } from "./message";
 
 /** 平台消息发送时可覆盖的协议选项。 */
 export interface PlatformMessagePostOptions {
@@ -38,6 +39,8 @@ export interface PlatformMessageClientOptions {
  * 实现保留在 platform.js，此声明为 TypeScript 布局组件提供通信边界类型。
  */
 export class PlatformMessageClient {
+  /** Open a native scene overlay. */
+  openMessage(options: MessageOptions): MessageHandle;
   constructor(options: PlatformMessageClientOptions);
   /** 从 URL 初始化的任务上下文，显式配置优先。 */
   params: ScenarioTaskParams;

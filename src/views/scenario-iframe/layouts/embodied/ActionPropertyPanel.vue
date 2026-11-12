@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { Modal, message } from "ant-design-vue";
-import {
-  AimOutlined,
-  DeleteOutlined,
-  ExclamationCircleFilled,
-} from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
+import { AimOutlined, DeleteOutlined } from "@ant-design/icons-vue";
 import { useThemeStore } from "@/stores/theme";
 import utils from "@/utils";
 import {
@@ -15,6 +11,7 @@ import {
   type ScenarioIframeLabel,
 } from "@/views/scenario-iframe/api";
 import type { ScenarioLayoutMessageProps } from "@/views/scenario-iframe/type";
+import type { MessageHandle } from "@/views/scenario-iframe/messages/message";
 import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
 import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
 import {
@@ -52,7 +49,7 @@ const currentTime = ref<number | null>(null);
 const propertyForm = ref<InstanceType<typeof PropertyForm>>();
 let revision = 0;
 let readySent = false;
-let confirmation: ReturnType<typeof Modal.confirm> | undefined;
+let confirmation: MessageHandle | undefined;
 const disabled = computed(
   () =>
     ![undefined, "annotation", "re"].includes(
@@ -228,19 +225,21 @@ function handleConfirm() {
 function handleRemove() {
   if (!hasActiveSegment.value) return;
   const current = revision;
-  confirmation = Modal.confirm({
-    title: t("actionProperty.deleteTitle"),
-    content: t("actionProperty.deleteContent"),
-    class: "app-delete-confirm",
-    icon: h(ExclamationCircleFilled),
-    okText: t("common.confirmAction"),
-    cancelText: t("common.cancel"),
-    okType: "primary",
-    okButtonProps: { danger: true },
-    onOk() {
-      if (!hasActiveSegment.value || current !== revision) return;
-      emit("remove");
-      reset();
+  confirmation = props.openMessage?.({
+    kind: "confirm",
+    props: {
+      title: t("actionProperty.deleteTitle"),
+      content: t("actionProperty.deleteContent"),
+      okText: t("common.confirmAction"),
+      cancelText: t("common.cancel"),
+      danger: true,
+    },
+    on: {
+      confirm() {
+        if (!hasActiveSegment.value || current !== revision) return;
+        emit("remove");
+        reset();
+      },
     },
   });
 }
@@ -319,7 +318,10 @@ watch(
     if (typeof taskId !== "string" || !taskId) return;
     loading.value = true;
     try {
-      const config = await scenarioIframeApi.getLabelConfig(taskId, "ACTION_SEGMENT");
+      const config = await scenarioIframeApi.getLabelConfig(
+        taskId,
+        "ACTION_SEGMENT",
+      );
       if (!active) return;
       labels.value = [
         ...new Map(

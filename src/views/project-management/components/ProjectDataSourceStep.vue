@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n";
 import { useDatasetStore } from "@/stores/dataset";
 import type {
   ProjectDataSourceForm,
+  ProjectFormDraft,
   ProjectModalMode,
   ProjectStepExpose,
 } from "../types";
@@ -22,7 +23,7 @@ const props = withDefaults(
   defineProps<{
     mode: ProjectModalMode;
     modelValue: ProjectDataSourceForm;
-    draft: import("../types").ProjectFormDraft;
+    draft: ProjectFormDraft;
     section?: "all" | "data" | "iteration";
   }>(),
   { section: "all" },

@@ -2,6 +2,8 @@
 
 ## 片段通信当前契约
 
+属性面板删除确认使用管理器注入的原生 `openMessage`，在场景宿主展示、无额外 iframe。取消不修改片段，确认保留修订号校验以避免删除新切换的片段。实现规则见根目录 `ui/message/requirements.md`，联调见 Demo 的 `platform/message.md`。
+
 整段语义和操作片段面板在收到有效 SCENARIO_DATA_INIT 前持续显示 loading，不提前展示空态、默认表单或片段列表。null 是有效的初次标注初始化；非法载荷不能解除 loading。切换任务或样本重新等待初始化，READY 照常发出，不依赖 loading 结束。
 
 当前 state 字段统一为 segmentList。表单同步事件为 PLATFORM_PROPERTY_FORM_SYNC；property 二次确认后向 object 发 PLATFORM_PROPERTY_DELETE（无载荷），object 删除当前项、清空激活并发 PLATFORM_STATE_CHANGE { segmentId: null, segmentList }，同时以 null 清空 property。property 接收 scenario 的 SCENARIO_CURRENT_TIME { time }，缓存最新时间，点击结束时间定位才插入；不再请求 CURRENT_TIME 回执。开始时间只读，无定位按钮。

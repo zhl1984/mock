@@ -158,6 +158,7 @@ describe("ScenarioMessageManager slot bindings", () => {
       client.receiveMessage?.(message);
       expect(handler).toHaveBeenCalledOnce();
       expect(Object.keys(exposedProps).sort()).toEqual([
+        "openMessage",
         "registerCollector",
         "registerMessageHandler",
       ]);
