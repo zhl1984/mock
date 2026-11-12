@@ -410,6 +410,7 @@ onMounted(() => {
 
 .quality-plan-data-card :deep(.ant-card-body) {
   height: 100%;
+  padding: 20px;
 }
 
 .quality-plan-row-description {
