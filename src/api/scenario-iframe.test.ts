@@ -7,32 +7,32 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it.each([undefined, "GLOBAL", "NORMAL"] as const)(
-    "标签类型过滤 %s 保持响应与缺省兼容",
+  it.each([undefined, "GLOBAL", "NORMAL", "ACTION_SEGMENT"] as const)(
+    "filters labelType=%s",
     async (labelType) => {
       const data = {
         taskId: 1,
-        labels: [{ labelId: 2 }],
-        globalLabels: [{ labelId: 3 }],
+        labels: ["GLOBAL", "NORMAL", "ACTION_SEGMENT"].map((labelType, index) => ({
+          labelId: index + 1,
+          labelType,
+        })),
       };
       httpMock.get.mockResolvedValue({ data: { code: "0", data } });
       const result = await scenarioIframeApi.getScenarioIframeLabelConfigApi(
         1,
         labelType,
       );
-      expect(result.labels).toEqual(labelType === "GLOBAL" ? [] : data.labels);
-      expect(result.globalLabels).toEqual(
-        labelType === "NORMAL" ? [] : data.globalLabels,
+      expect(result.labels).toEqual(
+        data.labels.filter(
+          (label) => !labelType || label.labelType === labelType,
+        ),
       );
-      expect(result.taskId).toBe(1);
-      expect(data.labels).toHaveLength(1);
-      expect(data.globalLabels).toHaveLength(1);
+      expect(data.labels).toHaveLength(3);
       expect(httpMock.get).toHaveBeenCalledWith(
         "/annotation-tasks/1/label-config",
       );
     },
   );
-
   it.each([true, false])(
     "人工 MODIFY 覆盖同帧模型结果 clearDeletes=%s",
     async (clearDeletes) => {
@@ -58,8 +58,8 @@ describe("场景工作台 API 业务响应", () => {
       const data = {
         itemId: 2,
         annotationResultId: 3,
-        globalLabelAttributes: null,
-        list: [
+        GLOBAL: [],
+        FRAME: [
           { frameId: 10, objects: [model, modified, unlinked, missing] },
           { frameId: 11, objects: [model] },
         ],
@@ -68,13 +68,16 @@ describe("场景工作台 API 业务响应", () => {
       const result = await scenarioIframeApi.queryScenarioIframeAnnotationsApi(
         1,
         2,
-        { clearDeletes },
+        {
+          scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [] },
+          clearDeletes,
+        },
       );
-      expect(result.list[0]?.objects.map((object) => object.id)).toEqual(
+      expect(result.FRAME![0]?.objects.map((object) => object.id)).toEqual(
         clearDeletes ? [2, 3, 4] : [1, 2, 3, 4],
       );
-      expect(result.list[1]?.objects.map((object) => object.id)).toEqual([1]);
-      expect(data.list[0]?.objects).toHaveLength(4);
+      expect(result.FRAME![1]?.objects.map((object) => object.id)).toEqual([1]);
+      expect(data.FRAME[0]?.objects).toHaveLength(4);
     },
   );
 
@@ -98,8 +101,8 @@ describe("场景工作台 API 业务响应", () => {
       const data = {
         itemId: 2,
         annotationResultId: 3,
-        globalLabelAttributes: null,
-        list: [
+        GLOBAL: [],
+        FRAME: [
           { frameId: 10, objects },
           {
             frameId: 11,
@@ -112,18 +115,21 @@ describe("场景工作台 API 业务响应", () => {
         1,
         2,
         {
-          frameIds: [10, 11],
+          scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [10, 11] },
           clearDeletes,
         },
       );
-      expect(result.list[0]?.objects.map((object) => object.id)).toEqual(
+      expect(result.FRAME![0]?.objects.map((object) => object.id)).toEqual(
         clearDeletes === false ? [1, 2, 3, 4, 5, 6, 7] : [3, 4],
       );
-      expect(result.list[1]?.objects.map((object) => object.id)).toEqual([1]);
-      expect(data.list[0]?.objects).toHaveLength(7);
+      expect(result.FRAME![1]?.objects.map((object) => object.id)).toEqual([1]);
+      expect(data.FRAME[0]?.objects).toHaveLength(7);
       expect(httpMock.post).toHaveBeenCalledWith(
         "/annotation-tasks/1/items/2/annotation-results/query",
-        { frameIds: [10, 11], clearDeletes: clearDeletes ?? true },
+        {
+          scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [10, 11] },
+          clearDeletes: clearDeletes ?? true,
+        },
       );
     },
   );
@@ -131,10 +137,8 @@ describe("场景工作台 API 业务响应", () => {
   it("仅全局保存透传空帧数组", async () => {
     httpMock.post.mockResolvedValue({ data: { code: "0", data: true } });
     const input = {
-      frames: [],
-      globalLabelAttributes: [
-        { labelId: 9, name: "天气", labelAttributes: { "1": false } },
-      ],
+      FRAME: [],
+      GLOBAL: [{ labelId: 9, name: "天气", labelAttributes: { "1": false } }],
     };
     await expect(
       scenarioIframeApi.saveScenarioIframeAnnotationsApi(543, 8377, input),
@@ -149,11 +153,11 @@ describe("场景工作台 API 业务响应", () => {
     "保存标注发送 clearDeletes=%s 的实际值",
     async (clearDeletes) => {
       httpMock.post.mockResolvedValue({ data: { code: "0", data: true } });
-      const input = { frames: [], clearDeletes };
+      const input = { FRAME: [], clearDeletes };
       await scenarioIframeApi.saveScenarioIframeAnnotationsApi(1, 2, input);
       expect(httpMock.post).toHaveBeenCalledWith(
         "/annotation-tasks/1/items/2/annotation-results/save",
-        { frames: [], clearDeletes: clearDeletes ?? false },
+        { FRAME: [], clearDeletes: clearDeletes ?? false },
       );
       expect(input.clearDeletes).toBe(clearDeletes);
     },
@@ -218,7 +222,7 @@ describe("场景工作台 API 业务响应", () => {
 
   it("保存标注保留空对象数组的清空语义和 false 返回值", async () => {
     httpMock.post.mockResolvedValue({ data: { code: "0", data: false } });
-    const input = { frames: [{ frameId: 3716, objects: [] }] };
+    const input = { FRAME: [{ frameId: 3716, objects: [] }] };
     await expect(
       scenarioIframeApi.saveScenarioIframeAnnotationsApi(150, 112, input),
     ).resolves.toBe(false);

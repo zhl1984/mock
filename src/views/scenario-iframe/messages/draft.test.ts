@@ -2,6 +2,40 @@ import { describe, expect, it, vi } from "vitest";
 import { ScenarioMessageClient } from "./scenario";
 
 describe("暂存标注真实接口编排", () => {
+  it("独立分区直接合并，空分区保留且不补未参与的 FRAME", async () => {
+    const client = new ScenarioMessageClient({
+      log: false,
+      params: { taskId: "1", itemId: "2" },
+    });
+    try {
+      vi.spyOn(client, "collectData").mockResolvedValue([
+        {
+          iframeId: 0,
+          platformType: "label",
+          status: true,
+          message: "",
+          data: { GLOBAL: [] },
+        },
+        {
+          iframeId: 1,
+          platformType: "object",
+          status: true,
+          message: "",
+          data: { SEGMENT: [] },
+        },
+      ]);
+      const save = vi
+        .spyOn(client.api, "saveAnnotations")
+        .mockResolvedValue(true);
+      await client.saveAnnotations();
+      expect(save).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+        GLOBAL: [],
+        SEGMENT: [],
+      });
+    } finally {
+      client.destroy();
+    }
+  });
   it("提交只收集一次，保存成功后才提交样本，并使用同一任务上下文", async () => {
     const client = new ScenarioMessageClient({
       log: false,
@@ -14,13 +48,13 @@ describe("暂存标注真实接口编排", () => {
           platformType: "label" as const,
           status: true,
           message: "",
-          data: { frames: [{ frameId: 1, objects: [] }] },
+          data: { FRAME: [{ frameId: 1, objects: [] }] },
         },
       ];
       data.push({
         ...data[0]!,
         iframeId: 1,
-        data: { frames: [{ frameId: 2, objects: [] }] },
+        data: { FRAME: [{ frameId: 2, objects: [] }] },
       });
       const collect = vi.spyOn(client, "collectData").mockResolvedValue(data);
       const save = vi
@@ -32,7 +66,7 @@ describe("暂存标注真实接口编排", () => {
       ).resolves.toBeUndefined();
       expect(collect).toHaveBeenCalledExactlyOnceWith("annotation-submit");
       expect(save).toHaveBeenCalledExactlyOnceWith("150", "113", {
-        frames: data.flatMap((result) => result.data.frames),
+        FRAME: data.flatMap((result) => result.data.FRAME),
       });
       expect(submit).toHaveBeenCalledExactlyOnceWith("150", "113");
       expect(save.mock.invocationCallOrder[0]).toBeLessThan(
@@ -78,13 +112,13 @@ describe("暂存标注真实接口编排", () => {
           platformType: "label" as const,
           status: false,
           message: "未填写",
-          data: { frames: [{ frameId: 1, objects: [] }] },
+          data: { FRAME: [{ frameId: 1, objects: [] }] },
         },
       ];
       data.push({
         ...data[0]!,
         iframeId: 1,
-        data: { frames: [{ frameId: 2, objects: [] }] },
+        data: { FRAME: [{ frameId: 2, objects: [] }] },
       });
       const collect = vi.spyOn(client, "collectData").mockResolvedValue(data);
       const save = vi
@@ -95,7 +129,7 @@ describe("暂存标注真实接口编排", () => {
       );
       expect(collect).toHaveBeenCalledExactlyOnceWith("annotation-draft");
       expect(save).toHaveBeenCalledExactlyOnceWith("150", "113", {
-        frames: data.flatMap((result) => result.data.frames),
+        FRAME: data.flatMap((result) => result.data.FRAME),
       });
       expect(client.params.itemId).toBe("112");
     } finally {
@@ -109,7 +143,7 @@ describe("暂存标注真实接口编排", () => {
       params: { taskId: "150", itemId: "112" },
     });
     try {
-      const globalLabelAttributes = [
+      const GLOBAL = [
         {
           id: 1,
           name: "主题",
@@ -124,8 +158,8 @@ describe("暂存标注真实接口编排", () => {
           status: true,
           message: "",
           data: {
-            frames: [{ frameId: 1, objects: [] }],
-            globalLabelAttributes,
+            FRAME: [{ frameId: 1, objects: [] }],
+            GLOBAL,
           },
         },
       ]);
@@ -134,8 +168,8 @@ describe("暂存标注真实接口编排", () => {
         .mockResolvedValue(true);
       await expect(client.saveAnnotations()).resolves.toBe(true);
       expect(save).toHaveBeenCalledExactlyOnceWith("150", "112", {
-        frames: [{ frameId: 1, objects: [] }],
-        globalLabelAttributes,
+        FRAME: [{ frameId: 1, objects: [] }],
+        GLOBAL,
       });
     } finally {
       client.destroy();

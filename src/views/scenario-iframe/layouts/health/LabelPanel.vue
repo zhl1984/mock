@@ -5,10 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import type { DynamicFormField } from "@/dynamic-form/types";
-import {
-  scenarioIframeApi,
-  type ScenarioIframeJson,
-} from "@/views/scenario-iframe/api";
+import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 
 import type {
   ScenarioLabelPanelLabel,
@@ -80,13 +77,12 @@ function publishAnnotationResults(taskId: string, itemId: string) {
   if (annotationQuery) return annotationQuery;
   annotationQuery = (async () => {
     try {
-      const result = await scenarioIframeApi.queryAnnotations(taskId, itemId);
+      const result = await scenarioIframeApi.queryAnnotations(taskId, itemId, {
+        scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [] },
+      });
       const formatted = formatHealthAnnotationResults(result, itemId);
       publishGlobalObjects(
-        applyGlobalLabelAttributes(
-          baseGlobalObjects.value,
-          result.globalLabelAttributes as ScenarioIframeJson,
-        ),
+        applyGlobalLabelAttributes(baseGlobalObjects.value, result.GLOBAL),
       );
       emit("annotation-results", {
         status: true,
@@ -128,16 +124,14 @@ const unregisterMessage = props.registerMessageHandler?.((incoming) => {
   if (taskId && itemId) void publishAnnotationResults(taskId, itemId);
 });
 function collectSyncedFrames() {
-  const globalLabelAttributes = toCollectedGlobalLabelAttributes(
-    globalDrafts.value,
-  );
+  const GLOBAL = toCollectedGlobalLabelAttributes(globalDrafts.value);
   return {
     status: true,
     message: "",
     data: {
-      frames: frames.value,
+      FRAME: frames.value,
       // 没有全局标签时不带空数组，避免改变无全局标签任务的保存体。
-      ...(globalLabelAttributes.length ? { globalLabelAttributes } : {}),
+      ...(GLOBAL.length ? { GLOBAL } : {}),
     },
   };
 }

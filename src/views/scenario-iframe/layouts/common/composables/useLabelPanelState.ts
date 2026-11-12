@@ -438,9 +438,7 @@ export function useLabelPanelState(
   function handleActiveFrame(payload: unknown) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload))
       return;
-    const frameId = readFrameId(
-      (payload as { frameId?: unknown }).frameId,
-    );
+    const frameId = readFrameId((payload as { frameId?: unknown }).frameId);
     if (frameId == null) return;
     activeFrameId = frameId;
     publishFrameObjects();
@@ -636,7 +634,7 @@ export function useLabelPanelState(
 
   /** 收集固定分组的样本级属性；普通对象仍由宿主画布生成帧快照。 */
   function collectGlobalLabelAttributes() {
-    const globalLabelAttributes = localObjects.value.flatMap((item) => {
+    const GLOBAL = localObjects.value.flatMap((item) => {
       if (item.businessLabelId === undefined) return [];
       return [
         {
@@ -647,7 +645,7 @@ export function useLabelPanelState(
         },
       ];
     });
-    return { data: { frames: [], globalLabelAttributes } };
+    return { data: { GLOBAL } };
   }
 
   const unregisterDraftCollector = props.collectGlobalLabelAttributes
@@ -669,7 +667,10 @@ export function useLabelPanelState(
       handleScenarioAnnotationsSync(message.payload);
       return;
     }
-    if (message.source === "scenario" && message.type === "ACTIVE_FRAMEID_SYNC") {
+    if (
+      message.source === "scenario" &&
+      message.type === "ACTIVE_FRAMEID_SYNC"
+    ) {
       handleActiveFrame(message.payload);
       return;
     }

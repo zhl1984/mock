@@ -29,7 +29,7 @@
 
 在[已支持的面板](./platform/panels.md)中选择“具身智能平台 / global-label-panel”，查看 `embodied/global-label-panel` 的接入契约。
 
-正式面板按标签分组展示属性，支持默认值、只读与独立编辑。`annotation-draft` 和 `annotation-submit` 均收集 `{ frames: [], globalLabelAttributes }`，每个标签包含 `labelId`、`name`、`labelAttributes`；配置未就绪时收集无效。保存和提交由宿主执行，面板不直接写入。
+正式面板按标签分组展示属性，支持默认值、只读与独立编辑。`annotation-draft` 和 `annotation-submit` 均收集 `{ GLOBAL }`，每个标签包含 `labelId`、`name`、`labelAttributes`；配置未就绪时收集无效。保存和提交由宿主执行，面板不直接写入。
 
 全局标签面板通过 URL 的 `mode` 区分四种模式：`annotation`（默认）和 `re` 可编辑业务表单（遵循字段只读配置），`qc` 和 `readonly` 禁用全部业务表单项。模式切换即时生效并保留临时值，只读模式的表单变更事件不会修改数据；缺省模式为 annotation，未知模式不开放编辑。当前面板没有质检区域，不额外展示质检表单。
 

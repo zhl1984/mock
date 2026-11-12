@@ -1,7 +1,4 @@
-import type {
-  ScenarioIframeGlobalLabelAttribute,
-  ScenarioIframeJson,
-} from "@/api/scenario-iframe";
+import type { ScenarioIframeGlobalLabelAttribute } from "@/api/scenario-iframe";
 
 import type { ScenarioLabelPanelObject } from "../../type";
 
@@ -13,7 +10,7 @@ interface SavedGlobalLabel {
 /** 把查询结果里的样本级属性和结果 ID 写进挂载前的全局标签条目。 */
 export function applyGlobalLabelAttributes(
   objects: ScenarioLabelPanelObject[],
-  raw: ScenarioIframeJson | null | undefined,
+  raw: unknown,
 ): ScenarioLabelPanelObject[] {
   if (!Array.isArray(raw)) return objects;
   const savedByLabelId = new Map<number, SavedGlobalLabel>();

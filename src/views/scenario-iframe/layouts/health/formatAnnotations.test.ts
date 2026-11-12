@@ -11,8 +11,9 @@ function result(
   return {
     itemId: 8,
     annotationResultId: 88,
-    globalLabelAttributes: {},
-    list: list as ScenarioIframeAnnotationsResult["list"],
+    GLOBAL: [],
+    scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [] },
+    FRAME: list as ScenarioIframeAnnotationsResult["FRAME"],
     ...patch,
   };
 }
@@ -81,7 +82,11 @@ describe("formatHealthAnnotationResults", () => {
         objects: [
           expect.objectContaining({
             id: 101,
-            labelAttributes: { "11": false, "12": 0, unknown: { nested: [1, 2] } },
+            labelAttributes: {
+              "11": false,
+              "12": 0,
+              unknown: { nested: [1, 2] },
+            },
             classAttributes: { unsupported: true },
           }),
         ],

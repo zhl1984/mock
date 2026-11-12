@@ -76,7 +76,7 @@ it.each([undefined, "annotation", "re", "qc", "readonly"])(
   "%s 模式按权限禁用时段与操作按钮",
   async (mode) => {
     shared.mode = mode;
-    shared.load.mockResolvedValue({ labels: [], globalLabels: [] });
+    shared.load.mockResolvedValue({ labels: [] });
 
     const root = document.createElement("div");
     let receive: ((event: ScenarioMessage<string>) => void) | undefined;
@@ -119,7 +119,7 @@ it.each([undefined, "annotation", "re", "qc", "readonly"])(
 it("配置失败不锁死时间输入，重试成功后开放确认并发送初次就绪", async () => {
   shared.load
     .mockRejectedValueOnce(new Error("配置加载失败"))
-    .mockResolvedValueOnce({ labels: [], globalLabels: [] });
+    .mockResolvedValueOnce({ labels: [] });
   const ready = vi.fn();
   let handler:
     | Parameters<
@@ -169,8 +169,11 @@ async function settle() {
 
 it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场景并清空", async () => {
   shared.load.mockResolvedValue({
-    labels: [{ labelId: 1, labelName: "定位商品", attributes: [] }],
-    globalLabels: [],
+    labels: [
+      ...[{ labelId: 1, labelName: "定位商品", attributes: [] }].map(
+        (label) => ({ ...label, labelType: "NORMAL" as const }),
+      ),
+    ],
   });
   let handler:
     | Parameters<

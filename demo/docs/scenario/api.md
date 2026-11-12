@@ -4,20 +4,20 @@
 
 ## 原子接口 · client.api
 
-| 方法与参数                               | 返回 / 用途                    |
-| ---------------------------------------- | ------------------------------ |
-| getTaskInfo(taskId)                      | 任务与样本                     |
-| getLabelConfig(taskId)                   | 标签与全局属性                 |
-| getFrames(itemId, query?)                | 分页帧；pageNo、pageSize       |
-| queryResources(itemId, input)            | 按必填 frameIds 查询资源       |
-| queryAnnotations(taskId, itemId, input?) | 标注；clearDeletes 默认 true   |
-| getQualityRecords(taskId, query?)        | 分页历史；itemId 限定样本      |
-| saveAnnotations(taskId, itemId, input)   | 保存完整人工快照，返回 boolean |
-| saveQualityIssue(taskId, input)          | 保存单条问题，返回问题 ID      |
-| submitSample(taskId, itemId)             | 提交样本，成功无返回数据       |
-| reviewSample(taskId, itemId, input)      | 审核，响应按实际业务收窄       |
-| getOhifMetadata(itemId)                  | 元数据，结构需业务收窄         |
-| getOhifStudy(itemId)                     | 含 studyInstanceUID 的 study   |
+| 方法与参数                              | 返回 / 用途                               |
+| --------------------------------------- | ----------------------------------------- |
+| getTaskInfo(taskId)                     | 任务与样本                                |
+| getLabelConfig(taskId, labelType?)      | 标签配置；NORMAL、GLOBAL、ACTION_SEGMENT  |
+| getFrames(itemId, query?)               | 分页帧；pageNo、pageSize                  |
+| queryResources(itemId, input)           | 按必填 frameIds 查询资源                  |
+| queryAnnotations(taskId, itemId, input) | 按 scope 查询分区；clearDeletes 默认 true |
+| getQualityRecords(taskId, query?)       | 分页历史；itemId 限定样本                 |
+| saveAnnotations(taskId, itemId, input)  | 保存完整人工快照，返回 boolean            |
+| saveQualityIssue(taskId, input)         | 保存单条问题，返回问题 ID                 |
+| submitSample(taskId, itemId)            | 提交样本，成功无返回数据                  |
+| reviewSample(taskId, itemId, input)     | 审核，响应按实际业务收窄                  |
+| getOhifMetadata(itemId)                 | 元数据，结构需业务收窄                    |
+| getOhifStudy(itemId)                    | 含 studyInstanceUID 的 study              |
 
 ```js
 const frames = await client.api.getFrames(itemId, { pageNo: 1, pageSize: 20 });
@@ -40,7 +40,7 @@ const task = await client.api.getTaskInfo(taskId);
 const config = await client.api.getLabelConfig(taskId);
 const resources = await client.api.queryResources(itemId, { frameIds });
 const annotations = await client.api.queryAnnotations(taskId, itemId, {
-  frameIds,
+  scope: { targetTypes: ["GLOBAL", "FRAME", "SEGMENT"], frameIds },
   clearDeletes: true,
 });
 // 医疗能力按实际场景使用，元数据结构由业务收窄。
@@ -59,7 +59,11 @@ const issueId = await client.api.saveQualityIssue(taskId, issueInput);
 await client.api.reviewSample(taskId, itemId, { reviewResult: "APPROVED" });
 ```
 
-saveInput 为 `{ frames: [{ frameId, objects }], globalLabelAttributes? }`；空 objects 会清空该帧人工结果。objects 的身份、标签和几何字段必须符合真实接口类型。资源查询 frameIds 必填且非空、不重复。分页返回 pageNo、pageSize、total、list；study 返回 studyInstanceUID；元数据和审核响应为 unknown，使用前收窄。完整字段契约见 `src/api/scenario-iframe.ts`。
+saveInput 按分区提供 `{ GLOBAL?: T[], SEGMENT?: T[], FRAME?: [{ frameId, objects: T[] }], clearDeletes?: boolean }`，T 为 `ScenarioIframeAnnotationInput`。每个面板只收集自己负责的分区，例如动作片段返回 `{ data: { SEGMENT: [] } }`，整段语义返回 `{ data: { GLOBAL: [] } }`，不补其他空分区。场景按分区聚合后保存；省略分区表示不写入，显式空数组保留清空语义，FRAME 内空 objects 清空对应帧人工结果。
+
+查询通过必填 scope 指定 targetTypes（GLOBAL、FRAME、SEGMENT），包含 FRAME 时必须提供 frameIds，空数组查询全部帧。返回对应 GLOBAL、SEGMENT 数组及 FRAME 帧对象数组。标签配置的动作标签类型为 ACTION_SEGMENT，与结果分区 SEGMENT 不同；toolBindings 允许为 null。
+
+资源查询 frameIds 必填且非空、不重复。分页返回 pageNo、pageSize、total、list；study 返回 studyInstanceUID；元数据和审核响应为 unknown，使用前收窄。完整字段契约见 `src/api/scenario-iframe.ts`。
 
 ## 请求错误
 

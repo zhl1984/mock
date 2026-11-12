@@ -106,9 +106,13 @@ export function toLabelPanelLabels(
   config: ScenarioIframeLabelConfig,
   globalGroupName: string,
 ): ScenarioLabelPanelLabel[] {
-  const regularLabels = Array.isArray(config.labels) ? config.labels : [];
-  const globalLabels = Array.isArray(config.globalLabels)
-    ? config.globalLabels
+  const regularLabels = Array.isArray(config.labels)
+    ? config.labels.filter((label) => label.labelType === "NORMAL")
+    : [];
+  const globalLabels = Array.isArray(
+    config.labels.filter((label) => label.labelType === "GLOBAL"),
+  )
+    ? config.labels.filter((label) => label.labelType === "GLOBAL")
     : [];
   const labels = regularLabels.map((label) => ({
     id: label.labelId,
@@ -140,8 +144,10 @@ export function toGlobalLabelPanelObjects(
   config: ScenarioIframeLabelConfig,
   savedAttributes: ScenarioIframeGlobalLabelAttribute[] = [],
 ): ScenarioLabelPanelObject[] {
-  const globalLabels = Array.isArray(config.globalLabels)
-    ? config.globalLabels
+  const globalLabels = Array.isArray(
+    config.labels.filter((label) => label.labelType === "GLOBAL"),
+  )
+    ? config.labels.filter((label) => label.labelType === "GLOBAL")
     : [];
   const attributesByLabelId = new Map(
     savedAttributes.map((item) => [item.labelId, item]),

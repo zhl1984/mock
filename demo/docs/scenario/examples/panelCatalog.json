@@ -369,7 +369,7 @@
       {
         "type": "LABEL_PANEL_DATA",
         "handler": "incoming.type !== TWO_D_PANEL_DATA",
-        "payload": "{ taskId, itemId, labelConfig, globalLabelAttributes }；与当前路由身份一致，labelConfig 为完整真实配置，空全局属性为 []。"
+        "payload": "{ taskId, itemId, labelConfig, GLOBAL }；与当前路由身份一致，labelConfig 为完整真实配置，空全局属性为 []。"
       },
       {
         "type": "ANNOTATIONS_SYNC",

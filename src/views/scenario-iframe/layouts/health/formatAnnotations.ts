@@ -99,7 +99,10 @@ function readFrameObjects(frame: Record<string, unknown>): {
   const human: HealthResultObject[] = [];
   const model: HealthResultObject[] = [];
   for (const item of frame.objects) {
-    if (!isRecord(item) || (item.source !== "HUMAN" && item.source !== "MODEL")) {
+    if (
+      !isRecord(item) ||
+      (item.source !== "HUMAN" && item.source !== "MODEL")
+    ) {
       throw new Error("标注查询 source 无效");
     }
     const parsed =
@@ -126,11 +129,11 @@ export function formatHealthAnnotationResults(
   itemId: string,
 ): HealthAnnotationResults {
   const resultItemId = normalizeId(data?.itemId, "itemId");
-  if (resultItemId !== itemId || !Array.isArray(data?.list)) {
+  if (resultItemId !== itemId || !Array.isArray(data?.FRAME)) {
     throw new Error("标注查询结果范围异常");
   }
   const seen = new Set<number>();
-  const list = data.list.map((frame): HealthAnnotationFrame => {
+  const list = data.FRAME.map((frame): HealthAnnotationFrame => {
     if (!isRecord(frame)) throw new Error("标注查询帧格式异常");
     const frameId = readNumberId(frame.frameId, "frameId");
     if (seen.has(frameId)) throw new Error("标注查询返回重复 frameId");
@@ -144,7 +147,10 @@ export function formatHealthAnnotationResults(
   });
   return {
     itemId: resultItemId,
-    annotationResultId: nullableId(data.annotationResultId, "annotationResultId"),
+    annotationResultId: nullableId(
+      data.annotationResultId,
+      "annotationResultId",
+    ),
     list,
     frames: list.map((frame) => ({
       frameId: frame.frameId,

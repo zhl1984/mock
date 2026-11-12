@@ -141,7 +141,7 @@ export const TwoDLabelPanel = defineComponent({
       acceptedContext = context;
       clearLoadTimeout();
       initializationError.value = "";
-      applyData(payload.labelConfig, payload.globalLabelAttributes);
+      applyData(payload.labelConfig, payload.GLOBAL);
       const serial = loadSerial;
       // 等公共面板收到新配置后才触发原 LABEL_PANEL_READY 补发画布快照。
       void nextTick(() => {

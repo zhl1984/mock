@@ -64,7 +64,7 @@
 
 ## PC 接口契约修订（2026-10-29）
 
-以[本次接口核对记录](../../../docs/requirements/scenario-iframe/pc-tool-api-contract-audit.md)为准：质检历史保留后端扁平分页；驳回类型为 `MUST_FIX/SUGGESTION`，任务设计器字段为 `designerId`。heartbeat、OHIF 不属于当前 PC 接入范围；非场景旧入口已确定后续删除。全局属性已按用户确认支持 `frames: []` 独立保存，并纳入公共会话的失败重试、回读和切样本保护。标签工具字段保留 `toolBindings` 数组待确认；其他工作台无帧查询另行核实。
+以[本次接口核对记录](../../../docs/requirements/scenario-iframe/pc-tool-api-contract-audit.md)为准：质检历史保留后端扁平分页；驳回类型为 `MUST_FIX/SUGGESTION`，任务设计器字段为 `designerId`。heartbeat、OHIF 不属于当前 PC 接入范围；非场景旧入口已确定后续删除。全局属性已按用户确认支持 `GLOBAL: []` 独立保存，并纳入公共会话的失败重试、回读和切样本保护。标签工具字段保留 `toolBindings` 数组待确认；其他工作台无帧查询另行核实。
 
 ## 通信日志开关
 
@@ -128,37 +128,37 @@ ScenarioDemo 平台工具栏提供“对象支持多标注”选择，初始值�
 
 每个 `ScenarioMessageClient` 实例复制完整 API 集合到 `client.api`，查询、写入、审核和医疗方法全部可访问，覆写某一实例不影响其他实例。纯 API 不收集、不读取实例上下文、不组合业务流程，参数与返回值沿用底层接口。
 
-| 纯 API 方法       | 参数                                               | 成功返回                          |
-| ----------------- | -------------------------------------------------- | --------------------------------- |
-| getTaskInfo       | taskId                                             | 任务详情及样本数组                |
-| getLabelConfig    | taskId                                             | 标签、全局标签及属性/工具数组     |
-| getFrames         | itemId                                             | 分页帧列表                        |
-| queryResources    | itemId, { frameIds }                               | 指定帧资源                        |
-| queryAnnotations  | taskId, itemId, query?                             | 标注结果                          |
-| saveAnnotations   | taskId, itemId, { frames, globalLabelAttributes? } | boolean                           |
-| getQualityRecords | qualityTaskId, query?                              | 分页质检历史                      |
-| saveQualityIssue  | qualityTaskId, issue                               | 新问题 ID（number）               |
-| submitSample      | taskId, itemId                                     | void                              |
-| reviewSample      | taskId, itemId, input                              | 当前未定义的业务数据（unknown）   |
-| getOhifMetadata   | itemId                                             | 当前未定义的医疗元数据（unknown） |
-| getOhifStudy      | itemId                                             | { studyInstanceUID }              |
+| 纯 API 方法       | 参数                                                         | 成功返回                          |
+| ----------------- | ------------------------------------------------------------ | --------------------------------- |
+| getTaskInfo       | taskId                                                       | 任务详情及样本数组                |
+| getLabelConfig    | taskId                                                       | 标签、全局标签及属性/工具数组     |
+| getFrames         | itemId                                                       | 分页帧列表                        |
+| queryResources    | itemId, { frameIds }                                         | 指定帧资源                        |
+| queryAnnotations  | taskId, itemId, { scope, clearDeletes? }                     | 标注结果                          |
+| saveAnnotations   | taskId, itemId, { GLOBAL?, SEGMENT?, FRAME?, clearDeletes? } | boolean                           |
+| getQualityRecords | qualityTaskId, query?                                        | 分页质检历史                      |
+| saveQualityIssue  | qualityTaskId, issue                                         | 新问题 ID（number）               |
+| submitSample      | taskId, itemId                                               | void                              |
+| reviewSample      | taskId, itemId, input                                        | 当前未定义的业务数据（unknown）   |
+| getOhifMetadata   | itemId                                                       | 当前未定义的医疗元数据（unknown） |
+| getOhifStudy      | itemId                                                       | { studyInstanceUID }              |
 
 列表、属性、工具等集合以接口设计中的数组结构为准，不转换为按 ID 索引的对象。医疗接口纳入维护；计时心跳由其他模块负责，不加入此 API 集合。纯样本提交保留 `api.submitSample`，SDK 的业务流程名称为 `submitAnnotations`，两者不等价。
 
 ### SDK 持久化流程
 
-| 便捷方法                        | 收集与处理                                                                             | 请求顺序                                                | 成功返回                     |
-| ------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------- |
-| saveAnnotations(overrides?)     | 收集一次 annotation-draft，不拦截 status=false；按顺序合并各项 data.frames             | api.saveAnnotations(taskId, itemId, { frames })，仅一次 | 原始 boolean（含 false）     |
-| submitAnnotations(overrides?)   | 收集一次 annotation-submit；任一 status===false 抛出其 message；通过后合并 data.frames | 先 api.saveAnnotations；仅返回 true 才 api.submitSample | void；两步均成功才 resolve   |
-| saveQualityIssue(overrides?)    | 收集一次 quality-submit，先检查全部 status；每项 data 为一条问题                       | 依次 await api.saveQualityIssue(qualityTaskId, data)    | true，不汇总问题 ID          |
-| reviewSample(input, overrides?) | 不收集、不自动保存质检问题                                                             | api.reviewSample(taskId, itemId, input)                 | true，不依赖未定义的业务响应 |
+| 便捷方法                        | 收集与处理                                                                                                         | 请求顺序                                                                   | 成功返回                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------- |
+| saveAnnotations(overrides?)     | 收集一次 annotation-draft，不拦截 status=false；按顺序合并各项 data.GLOBAL / data.SEGMENT / data.FRAME             | api.saveAnnotations(taskId, itemId, { GLOBAL?, SEGMENT?, FRAME? })，仅一次 | 原始 boolean（含 false）     |
+| submitAnnotations(overrides?)   | 收集一次 annotation-submit；任一 status===false 抛出其 message；通过后合并 data.GLOBAL / data.SEGMENT / data.FRAME | 先 api.saveAnnotations；仅返回 true 才 api.submitSample                    | void；两步均成功才 resolve   |
+| saveQualityIssue(overrides?)    | 收集一次 quality-submit，先检查全部 status；每项 data 为一条问题                                                   | 依次 await api.saveQualityIssue(qualityTaskId, data)                       | true，不汇总问题 ID          |
+| reviewSample(input, overrides?) | 不收集、不自动保存质检问题                                                                                         | api.reviewSample(taskId, itemId, input)                                    | true，不依赖未定义的业务响应 |
 
-标注接口接收 `{ frames }`，不能直接传回执数组或 `{ taskId, itemId, mode, data }`。合并只展开各项 `data.frames`，不去重、不改写帧和对象内容；布局负责提供符合请求契约的业务数据。质检保存接口每次只接收一条问题，不将整份收集数组作为单条问题提交。
+标注接口接收 `{ GLOBAL?, SEGMENT?, FRAME? }`，不能直接传回执数组或 `{ taskId, itemId, mode, data }`。合并只展开各项 `data.GLOBAL / data.SEGMENT / data.FRAME`，不去重、不改写帧和对象内容；布局负责提供符合请求契约的业务数据。质检保存接口每次只接收一条问题，不将整份收集数组作为单条问题提交。
 
 四个便捷方法均使用 `try/catch` 包裹完整流程，包含收集结果结构异常、校验和请求失败；按 log 开关记录错误后原样抛出，不吞错或伪造成功。提交标注时保存返回 false 也会抛错，不执行样本提交。质检逐条保存失败即停止，之前已保存的问题不会回滚，调用方应考虑部分成功后重试的业务策略。
 
-无参与者时 collectData 返回空数组：暂存/提交按当前实现保存 `{ frames: [] }`，提交仍须保存成功；质检无须发请求并返回 true。SDK 不额外推断空数据是否允许，调用方与布局按业务控制。
+无参与者时 collectData 返回空数组：暂存/提交按当前实现保存 `{}`，提交仍须保存成功；质检无须发请求并返回 true。SDK 不额外推断空数据是否允许，调用方与布局按业务控制。
 
 ### 审核参数与任务上下文
 
@@ -408,7 +408,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ## 数据收集与保存提交
 
-回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 `{ frames, globalLabelAttributes? }`，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。SDK 合并各回执的 `frames`，并在存在全局标签时附上 `globalLabelAttributes`。
+回执与握手遵循上文按需收集协议，接口参数与执行顺序遵循 SDK 持久化流程。真实标注收集 data 为 `{ GLOBAL?, SEGMENT?, FRAME?, clearDeletes? }`，质检 data 为单条 issue；校验失败、数据结构异常、保存或提交错误均不能显示整体成功。SDK 合并各回执的 `FRAME`，并在存在全局标签时附上 `GLOBAL`。
 
 ## 状态、接口与验收
 
@@ -420,8 +420,8 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 
 ```ts
 {
-  frames: unknown[],
-  globalLabelAttributes?: Array<{
+  FRAME?: Array<{ frameId: number; objects: unknown[] }>,
+  GLOBAL?: Array<{
     id?: number,
     name: string,
     labelId: number,
@@ -430,7 +430,7 @@ data-scenario-platform="true" data-scenario-platform-type="<type>"</type>
 }
 ```
 
-`frames` 是宿主最近一次全量同步的帧快照。`globalLabelAttributes` 来自底部全局标签的当前属性；已有查询结果保留 `id`，尚未保存的条目省略 `id`。没有全局标签时不带该字段。属性编辑只更新这份草稿，不替换面板对象，避免清掉画布同步进来的普通对象。
+`FRAME` 是宿主最近一次全量同步的帧快照。`GLOBAL` 来自底部全局标签的当前属性；已有查询结果保留 `id`，尚未保存的条目省略 `id`。没有全局标签时不带该字段。属性编辑只更新这份草稿，不替换面板对象，避免清掉画布同步进来的普通对象。
 
 模板组件发出业务事件，label-panel 在本地处理；布局通过 registerCollector 注册按需收集及校验，不自动发送 PLATFORM_STATE_SYNC。
 
@@ -486,7 +486,7 @@ SDK 已接入真实请求；ScenarioDemo.html 的按钮仍只 collectData 和 co
 
 Demo 默认标签、属性与质检模板位于 layouts/demo/templates，属性可显式切换到公共 templates；mock 来自 layouts/demo/mock.ts 与 formDebugMock.ts。DemoLabel、DemoLabelAttribute 维护在 layouts/demo/types.ts，不依赖已删除的旧 API 类型。原两个标签各有两个独立对象及属性，另增加一个全类型调试标签及对象，宿主共提供五条稳定标注。标签暂存/提交和质检收集已改用 status/message/data；提交仍定位首个错误对象，质检意见必填，查看模式不参与收集。
 
-Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模型，不是可直接提交到新后端的对象结构；按钮不执行真实写入，也不伪造字段映射。实际业务布局需提供 { frames } 或单条质检 issue。其他业务布局、公共模板的接口迁移由对应负责人处理。
+Demo 返回的标签状态和 `{ annotationId, opinion }` 仍是本地交互模型，不是可直接提交到新后端的对象结构；按钮不执行真实写入，也不伪造字段映射。实际业务布局需提供 { GLOBAL?, SEGMENT?, FRAME? } 或单条质检 issue。其他业务布局、公共模板的接口迁移由对应负责人处理。
 
 验收覆盖标签与对象展示、属性即时同步、意见校验与历史回显、回执过滤、标注保存/提交顺序、质检失败中断、审核参数及失败透传、API 实例覆写隔离。静态说明与代码提示通过 Prettier 和 HTML 脚本语法检查，不新增源码字符串测试；类型检查应显式使用 `yarn vue-tsc --noEmit -p tsconfig.app.json`，不能仅以根引用配置的空检查作为应用通过依据。
 
@@ -519,7 +519,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 标签面板统一复用宿主已加载的标签配置与样本级全局属性，不再自行调用 `getLabelConfig`、`queryAnnotations`，不保留旧宿主兼容开关。普通画布对象仍由宿主通过 `ANNOTATIONS_SYNC` 下发；公共面板读取其中的 `labelId`、`labelName`、`labelAttributes`，保留原有 `attributes` 载荷处理。标签属性在 2D 适配层转换为动态表单 schema，公共面板保持原实现。
 
-面板注册监听后发送 `LABEL_PANEL_INITIALIZE`，载荷为 `{ taskId, itemId }`；宿主定向向 `label` 发送 `LABEL_PANEL_DATA`，载荷为 `{ taskId, itemId, labelConfig, globalLabelAttributes }`。配置与全局属性复用宿主本轮真实查询结果，空数组有效；缺失或格式错误时展示初始化失败，不回退查询。等待超过 10 秒时显示失败，迟到的有效数据仍可恢复。只接受与当前任务、样本匹配的消息，同一上下文仅初始化一次，避免覆盖未保存全局属性。切换样本先清空面板再握手；初始化前忽略画布同步，完成后沿用 `LABEL_PANEL_READY` 通知宿主补发最新快照。road、health、demo、公共面板、SDK 和登录鉴权保持不变。
+面板注册监听后发送 `LABEL_PANEL_INITIALIZE`，载荷为 `{ taskId, itemId }`；宿主定向向 `label` 发送 `LABEL_PANEL_DATA`，载荷为 `{ taskId, itemId, labelConfig, GLOBAL }`。配置与全局属性复用宿主本轮真实查询结果，空数组有效；缺失或格式错误时展示初始化失败，不回退查询。等待超过 10 秒时显示失败，迟到的有效数据仍可恢复。只接受与当前任务、样本匹配的消息，同一上下文仅初始化一次，避免覆盖未保存全局属性。切换样本先清空面板再握手；初始化前忽略画布同步，完成后沿用 `LABEL_PANEL_READY` 通知宿主补发最新快照。road、health、demo、公共面板、SDK 和登录鉴权保持不变。
 
 初始化失败必须区分“未收到工作台初始化数据”与“初始化数据格式不正确”，并提示刷新工作台；格式异常时仅在开发日志中记录具体不符的字段路径，不记录完整业务载荷。
 
@@ -527,7 +527,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 验收：图像工作台首屏只由宿主请求一次标签配置和标注结果；全局标签为空、已有全局属性、快速切换样本、重载 iframe、属性编辑后连续画布同步均正确；独立打开 2D 标签面板无宿主时显示初始化失败，其他场景沿用原链路。
 
-全局标签分组来自标签配置接口的 `globalLabels`，在公共面板底部固定展示；每个全局标签生成一个样本级条目，并使用查询结果的 `globalLabelAttributes` 按 `labelId` 回显属性及结果 ID。画布对象的 `ANNOTATIONS_SYNC` 只替换普通标签对象，不得删除已加载的全局标签条目。暂存与提交时标签面板收集当前全局条目的完整属性数组，SDK 将其与画布 `frames` 合并到同一次保存请求；首次保存省略结果 ID，已有结果保留 ID。
+标签配置统一读取 `labels`：NORMAL 为普通标签，GLOBAL 为底部固定的全局标签，ACTION_SEGMENT 供操作片段使用，不混入 2D 普通分组。全局结果从查询返回的 GLOBAL 数组按 labelId 回显；新增省略结果 ID，已有结果保留 ID。公共标签面板只收集 `{ data: { GLOBAL } }`，不附带 FRAME；画布负责 FRAME 分区。场景直接按分区聚合后调用保存接口，不转换旧字段。画布对象的 ANNOTATIONS_SYNC 只更新普通对象，不删除全局属性草稿。
 
 `scenario-iframe` 与其他业务路由一样需要平台登录态：无论直接访问还是由宿主通过 SDK 以 iframe 内嵌，未登录或会话失效时都跳转平台登录页，不提供同源内嵌等免登录放行；面板业务接口仍按凭证鉴权。
 
@@ -693,7 +693,7 @@ onBeforeUnmount(() => unregister?.());
 
 ## 标注查询删除覆盖过滤（2026-11-03）
 
-- 保存接口 `saveScenarioIframeAnnotationsApi` 的入参对象同样支持 `clearDeletes?: boolean`，默认 false；请求体始终携带解析后的布尔值，由后端处理。前端不据此修改 frames 或 globalLabelAttributes，显式 false 原样发送。
+- 保存接口 `saveScenarioIframeAnnotationsApi` 的入参对象同样支持 `clearDeletes?: boolean`，默认 false；请求体始终携带解析后的布尔值，由后端处理。前端不据此修改 FRAME 或 GLOBAL，显式 false 原样发送。
 
 - 查询接口 `queryScenarioIframeAnnotationsApi` 的第三个参数支持 `clearDeletes?: boolean`，默认 true；请求体始终携带解析后的布尔值，便于浏览器查看，过滤仍由前端执行，后端无需处理。
 - 开启时逐帧移除 source 为 HUMAN 且 reviewAction 为 DELETE 的删除记录，并移除同帧内 id 被其 originObjectId 指向的 MODEL 记录。不存在目标或 originObjectId 为 null 时仍移除删除记录，不影响其他对象。
@@ -719,7 +719,7 @@ onBeforeUnmount(() => unregister?.());
 
 # 具身智能全局标签面板（2026-11-05）
 
-2026-11-06：全局标签面板增加 `annotation-draft` 与 `annotation-submit` 收集，返回当前全局属性和空 frames；不直接保存或提交。配置未就绪时收集失败，卸载时注销。此项替代下文首期不参与收集的范围描述。
+整段语义面板注册 annotation-draft 和 annotation-submit，均只返回 `{ data: { GLOBAL } }`。未收到初始化时收集失败；面板不直接保存，场景负责合并与持久化，不附带空 FRAME。
 
 新增 `embodied` 场景与 `global-label-panel` 布局，按 `getLabelConfig(taskId, "GLOBAL")` 展示全局标签分组及属性表单。可选 `labelType` 在 API 层本地过滤，缺省保持原有完整配置；不新增后端参数。面板只维护临时编辑值，不查询标注结果、不保存、不提交。详细需求见 [具身智能面板](./layouts/embodied/requirements.md)。
 

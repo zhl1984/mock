@@ -170,12 +170,8 @@ watch(
     emit("ready");
     if (typeof taskId !== "string" || !taskId) return;
     try {
-      const config = await scenarioIframeApi.getLabelConfig(taskId);
-      if (current)
-        labels.value = utils.uniqBy(
-          [...config.labels, ...config.globalLabels],
-          "labelId",
-        );
+      const config = await scenarioIframeApi.getLabelConfig(taskId, "ACTION_SEGMENT");
+      if (current) labels.value = utils.uniqBy(config.labels, "labelId");
     } catch (cause) {
       // 配置失败保留场景片段，沿用统一消息提示。
       if (current)

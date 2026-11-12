@@ -8,7 +8,7 @@ export interface TwoDLabelPanelData {
   taskId: string | number;
   itemId: string | number;
   labelConfig: ScenarioIframeLabelConfig;
-  globalLabelAttributes: ScenarioIframeGlobalLabelAttribute[];
+  GLOBAL: ScenarioIframeGlobalLabelAttribute[];
 }
 
 export const TWO_D_PANEL_INITIALIZE = "LABEL_PANEL_INITIALIZE";
@@ -51,10 +51,8 @@ export function isTwoDLabelPanelData(
     String(config.taskId) === String(value.taskId) &&
     Array.isArray(config.labels) &&
     config.labels.every(isLabel) &&
-    Array.isArray(config.globalLabels) &&
-    config.globalLabels.every(isLabel) &&
-    Array.isArray(value.globalLabelAttributes) &&
-    value.globalLabelAttributes.every(
+    Array.isArray(value.GLOBAL) &&
+    value.GLOBAL.every(
       (attribute: unknown) =>
         isRecord(attribute) &&
         typeof attribute.labelId === "number" &&
@@ -73,12 +71,12 @@ export function getTwoDLabelPanelDataError(value: unknown): string {
   const config = value.labelConfig;
   if (String(config.taskId) !== String(value.taskId))
     return "labelConfig.taskId";
-  for (const key of ["labels", "globalLabels"]) {
+  for (const key of ["labels"]) {
     const labels = config[key];
     if (!Array.isArray(labels)) return `labelConfig.${key}`;
     const index = labels.findIndex((label: unknown) => !isLabel(label));
     if (index >= 0)
       return `labelConfig.${key}[${index}] (labelId, labelName, attributes)`;
   }
-  return "globalLabelAttributes (labelId, name, id, labelAttributes)";
+  return "GLOBAL (labelId, name, id, labelAttributes)";
 }

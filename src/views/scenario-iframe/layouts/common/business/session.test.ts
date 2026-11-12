@@ -33,15 +33,17 @@ function fixture() {
     labelTemplateId: 1,
     labelTemplateVersionId: 1,
     labels: [
-      {
-        labelId: 1,
-        labelName: "测试",
-        labelColor: null,
-        attributes: [],
-        toolBindings: null,
-      },
+      ...[
+        {
+          labelId: 1,
+          labelType: "NORMAL",
+          labelName: "测试",
+          labelColor: null,
+          attributes: [],
+          toolBindings: [],
+        },
+      ].map((label) => ({ ...label, labelType: "NORMAL" as const })),
     ],
-    globalLabels: [],
   };
   const api = {
     getTaskInfo: vi.fn<ScenarioBusinessApi["getTaskInfo"]>(async () => task),
@@ -101,8 +103,9 @@ function result(
   return {
     itemId: 10,
     annotationResultId: 30,
-    globalLabelAttributes: [],
-    list: [{ frameId, objects }],
+    GLOBAL: [],
+    scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [frameId] },
+    FRAME: [{ frameId, objects }],
   };
 }
 
@@ -143,7 +146,6 @@ describe("公共业务会话只读恢复", () => {
       labelTemplateId: 1,
       labelTemplateVersionId: 1,
       labels: [],
-      globalLabels: [],
     }));
     await expect(session.loadTask(1)).rejects.toThrow();
   });
@@ -223,13 +225,13 @@ describe("公共业务会话只读恢复", () => {
     );
     await session.loadItem(1, 10);
     const queried = await session.queryFrames(1, 10, [100]);
-    expect(queried.globalLabelAttributes).toEqual([]);
+    expect(queried.GLOBAL).toEqual([]);
     const frame = session.getFrame(100)!;
     expect(frame.modelObjects.map(({ id }) => id)).toEqual([1, 2, 3]);
     expect(frame.humanObjects.map(({ id }) => id)).toEqual([4, 5, 6]);
     expect(frame.effectiveObjects.map(({ id }) => id)).toEqual([3, 4, 6]);
     frame.objects.splice(0);
-    queried.list[0]!.objects.splice(0);
+    queried.FRAME![0]!.objects.splice(0);
     expect(session.getFrame(100)?.objects).toHaveLength(6);
     await session.queryFrames(1, 10, [100]);
     expect(api.queryAnnotations).toHaveBeenCalledTimes(1);
@@ -248,9 +250,9 @@ describe("公共业务会话只读恢复", () => {
   it.each([
     {
       ...result(),
-      list: [{ frameId: 100, model: { objects: [] }, human: { objects: [] } }],
+      FRAME: [{ frameId: 100, model: { objects: [] }, human: { objects: [] } }],
     },
-    { ...result(), list: [] },
+    { ...result(), FRAME: [] },
     { ...result(), itemId: 20 },
     result(100, [
       {
@@ -544,7 +546,7 @@ describe("公共业务会话编辑保存", () => {
     );
     await session.save();
     const input = api.saveAnnotations.mock.calls[0]?.[2];
-    expect(input?.frames?.[0].objects).toEqual([
+    expect(input?.FRAME?.[0].objects).toEqual([
       expect.objectContaining({
         name: "测试1",
         frontId: "2",
@@ -575,7 +577,7 @@ describe("公共业务会话编辑保存", () => {
       dirtyFrameIds: [],
     });
     expect(api.saveAnnotations.mock.calls[0]?.[2]).toMatchObject({
-      frames: [
+      FRAME: [
         {
           frameId: 100,
           objects: [
@@ -590,7 +592,7 @@ describe("公共业务会话编辑保存", () => {
     session.replaceFrame(100, [{ ...draft(), name: "编辑" }]);
     await session.save();
     expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
-      frames: [{ objects: [{ id: 8, name: "编辑" }] }],
+      FRAME: [{ objects: [{ id: 8, name: "编辑" }] }],
     });
   });
 
@@ -718,7 +720,7 @@ describe("公共业务会话编辑保存", () => {
     await session.loadItem(1, 10);
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(),
-      list: [
+      FRAME: [
         { frameId: 100, objects: [saved()] },
         { frameId: 101, objects: [] },
       ],
@@ -742,7 +744,7 @@ describe("公共业务会话编辑保存", () => {
     api.submitSample.mockRejectedValueOnce(new Error("提交失败"));
     await expect(session.submit()).rejects.toThrow("提交失败");
     expect(api.queryAnnotations).toHaveBeenNthCalledWith(2, 1, 10, {
-      frameIds: [101],
+      scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [101] },
     });
     expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
     expect(session.getFrame(100)?.humanObjects[0]?.id).toBe(8);
@@ -784,7 +786,7 @@ describe("公共业务会话编辑保存", () => {
         labelId: 1,
         labelName: "车辆",
         labelColor: null,
-        toolBindings: null,
+        toolBindings: [],
         attributes: [
           {
             attributeId: 2,
@@ -890,7 +892,7 @@ describe("公共业务会话编辑保存", () => {
     await session.loadItem(1, 10);
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(),
-      list: [
+      FRAME: [
         { frameId: 100, objects: [] },
         { frameId: 101, objects: [] },
       ],
@@ -927,8 +929,8 @@ describe("公共业务会话编辑保存", () => {
     ];
     await session.loadItem(1, 10);
     api.queryAnnotations.mockImplementation(async (_taskId, _itemId, query) =>
-      query?.frameIds?.[0] === 101
-        ? { ...result(101), list: [{ frameId: 101, objects: [] }] }
+      query?.scope.frameIds?.[0] === 101
+        ? { ...result(101), FRAME: [{ frameId: 101, objects: [] }] }
         : result(100, [
             {
               ...object(8, "HUMAN"),
@@ -968,12 +970,13 @@ async function globalFixture(
 ) {
   const context = fixture();
   const config = await context.api.getLabelConfig(1);
-  config.globalLabels = [
+  config.labels = [
     {
       labelId: 9,
+      labelType: "GLOBAL",
       labelName: "天气",
       labelColor: null,
-      toolBindings: null,
+      toolBindings: [],
       attributes: ["1", "2"].map((id) => ({
         attributeId: Number(id),
         attributeName: id,
@@ -985,7 +988,7 @@ async function globalFixture(
   ];
   context.api.queryAnnotations.mockResolvedValue({
     ...result(),
-    globalLabelAttributes: initial,
+    GLOBAL: initial ?? [],
   });
   await context.session.loadItem(1, 10);
   await context.session.queryFrames(1, 10, [100]);
@@ -1013,27 +1016,22 @@ describe("公共业务会话全局属性保存", () => {
       const received = { ...globalRecord(0), id };
       api.queryAnnotations.mockResolvedValue({
         ...result(),
-        globalLabelAttributes: [received],
+        GLOBAL: [received],
       });
       await session.save([]);
       expect(session.getSnapshot()).toMatchObject({
         globalAttributesDirty: false,
         pendingGlobalIdentity: false,
-        globalLabelAttributes: [received],
+        GLOBAL: [received],
       });
       session.setGlobalLabelAttribute(9, "1", null);
       api.queryAnnotations.mockResolvedValue({
         ...result(),
-        globalLabelAttributes: [
-          { ...received, labelAttributes: { "1": null, "2": [] } },
-        ],
+        GLOBAL: [{ ...received, labelAttributes: { "1": null, "2": [] } }],
       });
       await session.save([]);
       expect(api.saveAnnotations.mock.calls[1]?.[2]).toEqual({
-        frames: [],
-        globalLabelAttributes: [
-          { ...received, labelAttributes: { "1": null, "2": [] } },
-        ],
+        GLOBAL: [{ ...received, labelAttributes: { "1": null, "2": [] } }],
       });
       await session.loadItem(1, 20);
       expect(session.getSnapshot().itemId).toBe(20);
@@ -1053,19 +1051,18 @@ describe("公共业务会话全局属性保存", () => {
     api.saveAnnotations.mockReturnValueOnce(nextWrite.promise);
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(),
-      globalLabelAttributes: [{ ...globalRecord(0), id: null }],
+      GLOBAL: [{ ...globalRecord(0), id: null }],
     });
     const retry = session.save([]);
     await vi.waitFor(() =>
       expect(api.saveAnnotations).toHaveBeenCalledTimes(2),
     );
     expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
-      frames: [],
-      globalLabelAttributes: [{ id: null, labelAttributes: { "1": null } }],
+      GLOBAL: [{ id: null, labelAttributes: { "1": null } }],
     });
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(),
-      globalLabelAttributes: [{ ...globalRecord(null), id: null }],
+      GLOBAL: [{ ...globalRecord(null), id: null }],
     });
     nextWrite.resolve(true);
     await retry;
@@ -1087,12 +1084,11 @@ describe("公共业务会话全局属性保存", () => {
     session.setGlobalLabelAttribute(9, "2", []);
     api.queryAnnotations.mockResolvedValue({
       ...result(),
-      globalLabelAttributes: [untouched, globalRecord()],
+      GLOBAL: [untouched, globalRecord()],
     });
     const first = await session.save([]);
     expect(api.saveAnnotations.mock.calls[0]?.[2]).toEqual({
-      frames: [],
-      globalLabelAttributes: [
+      GLOBAL: [
         untouched,
         { name: "天气", labelId: 9, labelAttributes: { "1": false, "2": [] } },
       ],
@@ -1102,11 +1098,11 @@ describe("公共业务会话全局属性保存", () => {
     session.setGlobalLabelAttribute(9, "1", 0);
     api.queryAnnotations.mockResolvedValue({
       ...result(),
-      globalLabelAttributes: [untouched, globalRecord(0)],
+      GLOBAL: [untouched, globalRecord(0)],
     });
     await session.save();
     expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
-      globalLabelAttributes: [
+      GLOBAL: [
         untouched,
         { id: 90, name: "已保存天气", labelAttributes: { "1": 0, "2": [] } },
       ],
@@ -1142,7 +1138,7 @@ describe("公共业务会话全局属性保存", () => {
     await expect(session.loadTask(2)).rejects.toThrow();
     api.queryAnnotations.mockResolvedValue({
       ...result(),
-      globalLabelAttributes: [globalRecord()],
+      GLOBAL: [globalRecord()],
     });
     await session.save([]);
     expect(api.saveAnnotations).toHaveBeenCalledTimes(2);
@@ -1160,7 +1156,7 @@ describe("公共业务会话全局属性保存", () => {
     expect(session.getSnapshot().pendingGlobalIdentity).toBe(true);
     api.queryAnnotations.mockResolvedValue({
       ...result(),
-      globalLabelAttributes: [globalRecord()],
+      GLOBAL: [globalRecord()],
     });
     await session.save();
     expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
@@ -1178,21 +1174,19 @@ describe("公共业务会话全局属性保存", () => {
     const saving = session.save();
     await Promise.resolve();
     session.setGlobalLabelAttribute(9, "1", 0);
-    pending.resolve({ ...result(), globalLabelAttributes: [globalRecord()] });
+    pending.resolve({ ...result(), GLOBAL: [globalRecord()] });
     expect((await saving).globalAttributesDirty).toBe(true);
-    expect(session.getSnapshot().globalLabelAttributes).toEqual([
+    expect(session.getSnapshot().GLOBAL).toEqual([
       { ...globalRecord(0), name: "天气" },
     ]);
     api.queryAnnotations.mockResolvedValue({
       ...result(),
-      globalLabelAttributes: [globalRecord(0)],
+      GLOBAL: [globalRecord(0)],
     });
     await session.save();
-    late.resolve({ ...result(101), globalLabelAttributes: null });
+    late.resolve({ ...result(101), GLOBAL: [] });
     await reading;
-    expect(session.getSnapshot().globalLabelAttributes).toEqual([
-      globalRecord(0),
-    ]);
+    expect(session.getSnapshot().GLOBAL).toEqual([globalRecord(0)]);
   });
 
   it("全局与人工帧在同一次请求保存，联合回读不重复写入", async () => {
@@ -1203,13 +1197,13 @@ describe("公共业务会话全局属性保存", () => {
     await expect(session.save()).rejects.toThrow();
     api.queryAnnotations.mockResolvedValue({
       ...result(100, [saved()]),
-      globalLabelAttributes: [globalRecord(null)],
+      GLOBAL: [globalRecord(null)],
     });
     await session.save();
     expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
     expect(api.saveAnnotations.mock.calls[0]?.[2]).toMatchObject({
-      frames: [{ frameId: 100 }],
-      globalLabelAttributes: [globalRecord(null)],
+      FRAME: [{ frameId: 100 }],
+      GLOBAL: [globalRecord(null)],
     });
     expect(session.getSnapshot()).toMatchObject({
       dirtyFrameIds: [],
@@ -1235,7 +1229,7 @@ describe("公共业务会话全局属性保存", () => {
     expect(session.getSnapshot().itemId).toBe(10);
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(101),
-      globalLabelAttributes: [globalRecord()],
+      GLOBAL: [globalRecord()],
     });
     api.saveAnnotations.mockImplementationOnce(async () => {
       session.setGlobalLabelAttribute(9, "1", 0);
@@ -1243,7 +1237,7 @@ describe("公共业务会话全局属性保存", () => {
     });
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(),
-      globalLabelAttributes: [globalRecord(true)],
+      GLOBAL: [globalRecord(true)],
     });
     await expect(session.submit()).rejects.toThrow("仍有未保存编辑");
     expect(api.submitSample).not.toHaveBeenCalled();

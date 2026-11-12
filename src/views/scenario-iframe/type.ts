@@ -228,6 +228,8 @@ export interface ScenarioCollectError {
 
 /** 参与收集的 iframe 返回的业务数据。 */
 export interface ScenarioCollectResponse {
+  status?: boolean;
+  message?: string;
   valid?: boolean;
   data?: unknown;
   errors?: ScenarioCollectError[];

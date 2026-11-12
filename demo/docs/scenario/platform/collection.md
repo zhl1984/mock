@@ -8,13 +8,13 @@ annotation-draft、annotation-submit、quality-submit 是收集 purpose，不是
 const stopDraft = props.registerCollector?.("annotation-draft", () => ({
   status: true,
   message: "",
-  data: serializeBusinessFrames(),
+  data: serializeBusinessPartition(),
 }));
 const stopSubmit = props.registerCollector?.("annotation-submit", () => {
   const error = validateBusinessForm();
   return error
     ? { status: false, message: error, data: undefined }
-    : { status: true, message: "", data: serializeBusinessFrames() };
+    : { status: true, message: "", data: serializeBusinessPartition() };
 });
 onBeforeUnmount(() => {
   stopDraft?.();
@@ -22,7 +22,7 @@ onBeforeUnmount(() => {
 });
 ```
 
-serializeBusinessFrames 与 validateBusinessForm 由接入项目提供。正式标注便捷方法期望 data.frames，质检期望每个参与者 data 为单条接口 issue。
+serializeBusinessPartition 与 validateBusinessForm 由接入项目提供。正式标注便捷方法期望 data.GLOBAL / data.FRAME / data.SEGMENT，质检期望每个参与者 data 为单条接口 issue。
 
 查看模式不注册写入收集器；未注册用途的面板不参与，不返回假成功。返回值必须可结构化克隆，不能包含 DOM、函数或响应式代理。
 

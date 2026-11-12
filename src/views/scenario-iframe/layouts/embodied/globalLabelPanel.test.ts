@@ -129,14 +129,17 @@ function config(name = "环境"): ScenarioIframeLabelConfig {
     projectCode: "p",
     labelTemplateId: 1,
     labelTemplateVersionId: 1,
-    labels: [],
-    globalLabels: [1, 2].map((id) => ({
-      labelId: id,
-      labelName: `${name}${id}`,
-      labelColor: null,
-      toolBindings: null,
-      attributes: [],
-    })),
+    labels: [
+      ...[1, 2]
+        .map((id) => ({
+          labelId: id,
+          labelName: `${name}${id}`,
+          labelColor: null,
+          toolBindings: null,
+          attributes: [],
+        }))
+        .map((label) => ({ ...label, labelType: "GLOBAL" as const })),
+    ],
   };
 }
 
@@ -228,8 +231,7 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
   for (const purpose of ["annotation-draft", "annotation-submit"]) {
     expect(await collectors.get(purpose)?.({ purpose })).toEqual({
       data: {
-        frames: [],
-        globalLabelAttributes: [
+        GLOBAL: [
           { labelId: 1, name: "环境1", labelAttributes: { "7": "edited" } },
           { labelId: 2, name: "环境2", labelAttributes: {} },
         ],

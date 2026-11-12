@@ -14,18 +14,20 @@ const PLATFORM_TYPES = new Set([
 ]);
 const MODAL_IFRAME_Z_INDEX = "1000";
 
-/** 合并平台回执中的帧快照和样本级全局标签属性。 */
+/** 聚合各面板负责的结果分区，不适配旧字段，也不补未参与的分区。 */
 function mergeAnnotationData(results) {
-  const frames = results.flatMap((result) => result.data.frames);
-  const globalLabelAttributes = results.flatMap((result) =>
-    Array.isArray(result.data.globalLabelAttributes)
-      ? result.data.globalLabelAttributes
-      : [],
-  );
-  return {
-    frames,
-    ...(globalLabelAttributes.length ? { globalLabelAttributes } : {}),
-  };
+  const input = {};
+  for (const type of ["GLOBAL", "FRAME", "SEGMENT"]) {
+    // 显式空数组保留清空语义；没有参与该分区的面板不产生写入。
+    const participants = results.filter((result) =>
+      Object.hasOwn(result.data ?? {}, type),
+    );
+    if (!participants.length) continue;
+    if (participants.some((result) => !Array.isArray(result.data[type])))
+      throw new Error(`Invalid annotation partition: ${type}`);
+    input[type] = participants.flatMap((result) => result.data[type]);
+  }
+  return input;
 }
 
 /** 场景工作台消息客户端，负责平台 iframe 注册、广播和平台间中继。 */
@@ -110,7 +112,7 @@ export class ScenarioMessageClient extends BaseMessageClient {
     element.remove();
   }
 
-  /** 合并各平台业务 data.frames 后暂存；不校验标注完成状态，异常向外抛出。 */
+  /** 按 GLOBAL、SEGMENT、FRAME 分区合并后暂存；不校验完成状态。 */
   async saveAnnotations(overrides = {}) {
     try {
       const data = await this.collectData("annotation-draft");

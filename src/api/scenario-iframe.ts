@@ -79,10 +79,10 @@ export interface ScenarioIframeLabelAttribute {
 }
 export interface ScenarioIframeLabel {
   labelId: number;
+  labelType: ScenarioIframeLabelType;
   labelName: string;
   labelColor: string | null;
   attributes: ScenarioIframeLabelAttribute[];
-  /** 按确认后的数组协议定义；全局标签示例允许 null。 */
   toolBindings: ScenarioIframeToolBinding[] | null;
 }
 export interface ScenarioIframeLabelConfig {
@@ -91,7 +91,6 @@ export interface ScenarioIframeLabelConfig {
   labelTemplateId: number;
   labelTemplateVersionId: number;
   labels: ScenarioIframeLabel[];
-  globalLabels: ScenarioIframeLabel[];
 }
 export interface ScenarioIframeFrame {
   frameId: number;
@@ -127,9 +126,13 @@ export interface ScenarioIframeResourcesResult {
 export interface ScenarioIframeResourcesQuery {
   frameIds: number[];
 }
-/** PC 必须传 frameIds；可选签名暂供既有 2D/医疗调用，省略语义待后端确认。 */
+export type ScenarioIframeTargetType = "GLOBAL" | "FRAME" | "SEGMENT";
+/** FRAME 必须显式提供 frameIds，空数组表示查询全部帧。 */
 export interface ScenarioIframeAnnotationsQuery {
-  frameIds?: number[];
+  scope: {
+    targetTypes: ScenarioIframeTargetType[];
+    frameIds?: number[];
+  };
   /** 默认清除人工删除记录及被删除或修改覆盖的预标注；请求携带此值，过滤在前端执行。 */
   clearDeletes?: boolean;
 }
@@ -165,49 +168,30 @@ export interface ScenarioIframeGlobalLabelAttribute {
 export interface ScenarioIframeAnnotationsResult {
   itemId: number;
   annotationResultId: number;
-  globalLabelAttributes: ScenarioIframeGlobalLabelAttribute[] | null;
-  list: { frameId: number; objects: ScenarioIframeAnnotationObject[] }[];
+  scope: ScenarioIframeAnnotationsQuery["scope"];
+  GLOBAL?: ScenarioIframeGlobalLabelAttribute[];
+  FRAME?: { frameId: number; objects: ScenarioIframeAnnotationObject[] }[];
+  SEGMENT?: ScenarioIframeAnnotationObject[];
 }
 /** 新增必须提供请求内唯一 frontId，更新必须提供已有人工对象 id。 */
-type ScenarioIframeObjectIdentity =
-  | { id: number; frontId?: string }
-  | { id?: null; frontId: string };
-type ScenarioIframeObjectContent = {
+export interface ScenarioIframeAnnotationInput {
+  id?: number | null;
+  frontId?: string;
+  name?: string | null;
+  labelId?: number | null;
   labelAttributes?: ScenarioIframeJson;
+  source?: "HUMAN" | "MODEL";
+  originObjectId?: number | null;
   trackId?: string | null;
-} & (
-  | {
-      reviewAction: "ADD";
-      originObjectId?: null;
-      name: string;
-      labelId: number;
-      classAttributes: ScenarioIframeClassAttributes;
-    }
-  | {
-      reviewAction: "MODIFY";
-      originObjectId: number;
-      name: string;
-      labelId: number;
-      classAttributes: ScenarioIframeClassAttributes;
-    }
-  | {
-      reviewAction: "DELETE";
-      originObjectId: number;
-      name?: string | null;
-      labelId?: number | null;
-      classAttributes?: null;
-    }
-);
-/** reviewAction 表示人工与模型的关系，不代表本次数据库新增或更新。 */
-export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
-  ScenarioIframeObjectContent;
+  reviewAction?: ScenarioIframeReviewAction | null;
+  classAttributes?: ScenarioIframeClassAttributes | null;
+}
+/** Partitions omitted from this request are not written. Empty arrays retain clear semantics. */
 export interface ScenarioIframeSaveAnnotationsInput {
-  /** 默认 false，交由后端处理删除数据；前端仅传递配置。 */
   clearDeletes?: boolean;
-  /** 无帧修改传空数组；有帧时覆盖提交帧，objects 为空会清空该帧人工结果。 */
-  frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
-  /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
-  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
+  GLOBAL?: ScenarioIframeAnnotationInput[];
+  SEGMENT?: ScenarioIframeAnnotationInput[];
+  FRAME?: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
 }
 export type ScenarioIframeIssueLevel = "MUST_FIX" | "SUGGESTION";
 export interface ScenarioIframeQualityIssue {
@@ -321,10 +305,10 @@ export async function getScenarioIframeTaskApi(
   return data;
 }
 
-/** 标签配置的可选类型过滤；缺省时保留两类标签。 */
+/** 标签配置的三种类型；未指定筛选时返回完整 labels。 */
 export type ScenarioIframeLabelType = "NORMAL" | "GLOBAL" | "ACTION_SEGMENT";
 
-/** 查询 taskId 标签配置；labelType 在本地统一过滤，保持响应包装与旧调用兼容。 */
+/** 查询任务标签配置；可按 labelType 从统一 labels 集合选取面板所需配置。 */
 export async function getScenarioIframeLabelConfigApi(
   taskId: ScenarioIframeId,
   labelType?: ScenarioIframeLabelType,
@@ -335,13 +319,11 @@ export async function getScenarioIframeLabelConfigApi(
     ),
   );
   requireArray(data.labels);
-  requireArray(data.globalLabels);
   // 后端仍返回完整配置；只替换过滤后的集合，不修改响应原始数据。
   return labelType
     ? {
         ...data,
-        labels: labelType === "GLOBAL" ? [] : data.labels,
-        globalLabels: labelType === "NORMAL" ? [] : data.globalLabels,
+        labels: data.labels.filter((label) => label.labelType === labelType),
       }
     : data;
 }
@@ -385,45 +367,74 @@ export async function queryScenarioIframeResourcesApi(
 }
 
 /** 查询指定帧结果；clearDeletes 默认过滤删除记录及删除、修改覆盖的模型对象，保留人工修改。 */
+/** Filter deletion and model overrides independently inside each partition or frame. */
+function filterDeletedObjects<
+  T extends {
+    id?: number | null;
+    source?: string;
+    reviewAction?: string | null;
+    originObjectId?: number | null;
+  },
+>(objects: T[]): T[] {
+  const overridden = new Set(
+    objects
+      .filter(
+        (object) =>
+          object.source === "HUMAN" &&
+          ["DELETE", "MODIFY"].includes(object.reviewAction ?? ""),
+      )
+      .map((object) => object.originObjectId)
+      .filter((id) => id != null),
+  );
+  return objects.filter(
+    (object) =>
+      !(object.source === "HUMAN" && object.reviewAction === "DELETE") &&
+      !(
+        object.source === "MODEL" &&
+        object.id != null &&
+        overridden.has(object.id)
+      ),
+  );
+}
+
 export async function queryScenarioIframeAnnotationsApi(
   taskId: ScenarioIframeId,
   itemId: ScenarioIframeId,
-  input: ScenarioIframeAnnotationsQuery = {},
+  input: ScenarioIframeAnnotationsQuery,
 ): Promise<ScenarioIframeAnnotationsResult> {
-  const { clearDeletes = true } = input;
+  const { clearDeletes = true, scope } = input;
+  if (
+    !scope ||
+    !Array.isArray(scope.targetTypes) ||
+    scope.targetTypes.some(
+      (type) => !["GLOBAL", "FRAME", "SEGMENT"].includes(type),
+    ) ||
+    (scope.targetTypes.includes("FRAME") && !Array.isArray(scope.frameIds))
+  ) {
+    throw new Error(
+      "Annotation query scope requires explicit frameIds for FRAME",
+    );
+  }
   const data = requiredData(
     await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
-      { ...input, clearDeletes },
+      { scope, clearDeletes },
     ),
   );
-  requireArray(data.list);
+  for (const type of scope.targetTypes) requireArray(data[type]);
   if (!clearDeletes) return data;
   return {
     ...data,
-    list: data.list.map((frame) => {
-      requireArray(frame.objects);
-      // 人工删除和修改均覆盖原模型对象，关系仅在同帧内生效。
-      const overriddenModelIds = new Set(
-        frame.objects
-          .filter(
-            (object) =>
-              object.source === "HUMAN" &&
-              (object.reviewAction === "DELETE" ||
-                object.reviewAction === "MODIFY"),
-          )
-          .map((object) => object.originObjectId)
-          .filter((id): id is number => id != null),
-      );
-      return {
-        ...frame,
-        objects: frame.objects.filter(
-          (object) =>
-            !(object.source === "HUMAN" && object.reviewAction === "DELETE") &&
-            !(object.source === "MODEL" && overriddenModelIds.has(object.id)),
-        ),
-      };
-    }),
+    ...(data.GLOBAL ? { GLOBAL: filterDeletedObjects(data.GLOBAL) } : {}),
+    ...(data.SEGMENT ? { SEGMENT: filterDeletedObjects(data.SEGMENT) } : {}),
+    ...(data.FRAME
+      ? {
+          FRAME: data.FRAME.map((frame) => {
+            requireArray(frame.objects);
+            return { ...frame, objects: filterDeletedObjects(frame.objects) };
+          }),
+        }
+      : {}),
   };
 }
 

@@ -49,7 +49,7 @@ export interface ScenarioBusinessSnapshot {
   frames?: ScenarioIframePage<ScenarioIframeFrame>;
   annotationResultId?: number;
   /** 全局属性按样本保存；对外读取当前草稿覆盖后的有效值。 */
-  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[] | null;
+  GLOBAL?: ScenarioIframeGlobalLabelAttribute[] | null;
   globalAttributesDirty?: boolean;
   pendingGlobalIdentity?: boolean;
   cachedFrameIds: number[];
@@ -241,7 +241,11 @@ export function createScenarioBusinessSession(
             labelConfig &&
               sameId(labelConfig.taskId, taskId) &&
               Array.isArray(labelConfig.labels) &&
-              Array.isArray(labelConfig.globalLabels),
+              Array.isArray(
+                labelConfig.labels.filter(
+                  (label) => label.labelType === "GLOBAL",
+                ),
+              ),
             "标签配置身份或列表无效",
           );
           const data = structuredClone({ task, labelConfig });
@@ -412,7 +416,7 @@ export function createScenarioBusinessSession(
     const missing = frameIds.filter((id) => !frameCache.has(id));
     if (missing.length) {
       const result = await api.queryAnnotations(taskId, itemId, {
-        frameIds: missing,
+        scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: missing },
       });
       ensureAlive();
       requireContract(epoch === itemEpoch, "标注响应已过期");
@@ -420,17 +424,14 @@ export function createScenarioBusinessSession(
         result &&
           sameId(result.itemId, itemId) &&
           validId(result.annotationResultId) &&
-          Array.isArray(result.list) &&
-          Object.prototype.hasOwnProperty.call(
-            result,
-            "globalLabelAttributes",
-          ) &&
-          result.globalLabelAttributes !== undefined,
+          Array.isArray(result.FRAME) &&
+          Object.prototype.hasOwnProperty.call(result, "GLOBAL") &&
+          result.GLOBAL !== undefined,
         "标注结果身份或结构无效",
       );
       const received = new Set<number>();
       // 整批验证完毕才入缓存，单个坏对象不能造成半批数据已加载。
-      for (const frame of result.list) {
+      for (const frame of result.FRAME) {
         requireContract(
           frame &&
             missing.includes(frame.frameId) &&
@@ -447,7 +448,7 @@ export function createScenarioBusinessSession(
       );
       // 服务端须显式返回 objects: []；省略一帧不能被解释为合法空帧。
       const copied = structuredClone(result);
-      for (const frame of copied.list)
+      for (const frame of copied.FRAME ?? [])
         frameCache.set(frame.frameId, projectFrame(frame.objects));
       snapshot.annotationResultId = copied.annotationResultId;
       if (
@@ -455,15 +456,16 @@ export function createScenarioBusinessSession(
         !globalDraft &&
         !pendingGlobal
       )
-        snapshot.globalLabelAttributes = copied.globalLabelAttributes;
+        snapshot.GLOBAL = copied.GLOBAL;
       snapshot.cachedFrameIds = [...frameCache.keys()];
     }
     // 维持请求顺序；读取混合命中与未命中的帧时返回同一响应形状。
     return structuredClone({
       itemId: Number(itemId),
       annotationResultId: snapshot.annotationResultId!,
-      globalLabelAttributes: snapshot.globalLabelAttributes!,
-      list: frameIds.map((frameId) => ({
+      GLOBAL: snapshot.GLOBAL!,
+      scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds },
+      FRAME: frameIds.map((frameId) => ({
         frameId,
         objects: frameCache.get(frameId)!.objects,
       })),
@@ -479,7 +481,7 @@ export function createScenarioBusinessSession(
   function getSnapshot(): ScenarioBusinessSnapshot {
     return structuredClone({
       ...snapshot,
-      ...(globalDraft ? { globalLabelAttributes: globalDraft.attributes } : {}),
+      ...(globalDraft ? { GLOBAL: globalDraft.attributes } : {}),
       ...(revision
         ? {
             globalAttributesDirty: Boolean(globalDraft),
@@ -530,9 +532,9 @@ export function createScenarioBusinessSession(
       snapshot.itemId !== undefined && frameCache.size > 0,
       "全局属性需要先加载样本及帧结果",
     );
-    const label = snapshot.labelConfig?.globalLabels.find(
-      (entry) => entry.labelId === labelId,
-    );
+    const label = snapshot.labelConfig?.labels
+      .filter((label) => label.labelType === "GLOBAL")
+      .find((entry) => entry.labelId === labelId);
     requireContract(
       label &&
         label.attributes.some(
@@ -541,9 +543,7 @@ export function createScenarioBusinessSession(
       "全局标签或属性不存在",
     );
     const entries = structuredClone(
-      globalAttributes(
-        globalDraft?.attributes ?? snapshot.globalLabelAttributes,
-      ),
+      globalAttributes(globalDraft?.attributes ?? snapshot.GLOBAL),
     );
     let record = entries.find((entry) => entry.labelId === labelId);
     if (!record) {
@@ -659,27 +659,29 @@ export function createScenarioBusinessSession(
     frameIds: number[],
     epoch: number,
   ): Promise<ScenarioBusinessSaveResult["frames"]> {
-    // 仅全局写入仍按一帧查询回读，不构造人工帧快照或重写未改帧。
-    const queryFrameIds = frameIds.length
-      ? frameIds
-      : [...frameCache.keys()].slice(0, 1);
-    requireContract(queryFrameIds.length > 0, "全局保存回读缺少已加载帧");
+    // 全局结果独立回读；只有实际写入帧时才查询 FRAME，避免绑定无关帧。
     const result = await api.queryAnnotations(
       snapshot.taskId!,
       snapshot.itemId!,
-      { frameIds: queryFrameIds },
+      {
+        scope: frameIds.length
+          ? { targetTypes: ["GLOBAL", "FRAME"], frameIds }
+          : { targetTypes: ["GLOBAL"] },
+      },
     );
     ensureAlive();
     requireContract(epoch === itemEpoch, "保存回读上下文已过期");
     requireContract(
       sameId(result.itemId, snapshot.itemId!) &&
         validId(result.annotationResultId) &&
-        Array.isArray(result.list) &&
-        result.globalLabelAttributes !== undefined,
+        (!frameIds.length || Array.isArray(result.FRAME)) &&
+        result.GLOBAL !== undefined,
       "保存回读结构无效",
     );
     const refreshed = frameIds.map((frameId) => {
-      const matches = result.list.filter((frame) => frame.frameId === frameId);
+      const matches = result.FRAME!.filter(
+        (frame) => frame.frameId === frameId,
+      );
       requireContract(
         matches.length === 1 && Array.isArray(matches[0]?.objects),
         "保存回读缺少请求帧",
@@ -712,7 +714,7 @@ export function createScenarioBusinessSession(
     // 全局是样本级 JSON，按标签核对保存值；不套用帧对象的固定主键约束。
     const globalPending = pendingGlobal;
     const receivedGlobals = globalPending
-      ? globalAttributes(result.globalLabelAttributes)
+      ? globalAttributes(result.GLOBAL)
       : undefined;
     if (globalPending) {
       for (const entry of globalPending.attributes) {
@@ -749,9 +751,7 @@ export function createScenarioBusinessSession(
       pendingIdentity.delete(frameId);
     }
     snapshot.annotationResultId = result.annotationResultId;
-    snapshot.globalLabelAttributes = structuredClone(
-      result.globalLabelAttributes,
-    );
+    snapshot.GLOBAL = structuredClone(result.GLOBAL);
     globalVersion += 1;
     if (globalPending) {
       if (globalDraft?.revision === globalPending.revision)
@@ -806,17 +806,20 @@ export function createScenarioBusinessSession(
     const globalWrite = globalDraft ? structuredClone(globalDraft) : undefined;
     if (writes.length || globalWrite) {
       requireContract(api.saveAnnotations, "当前 API 未提供保存能力");
-      if (globalWrite)
-        requireContract(frameCache.size > 0, "全局保存缺少已加载帧");
       const success = await api.saveAnnotations(
         snapshot.taskId!,
         snapshot.itemId!,
         {
-          // 仅发送真实脏帧；无帧修改时自然生成空数组。
-          frames: writes.map(({ frameId, objects }) => ({ frameId, objects })),
-          ...(globalWrite
-            ? { globalLabelAttributes: globalWrite.attributes }
+          // 只写本次修改的分区；无帧修改时省略 FRAME，不能用空数组代替。
+          ...(writes.length
+            ? {
+                FRAME: writes.map(({ frameId, objects }) => ({
+                  frameId,
+                  objects,
+                })),
+              }
             : {}),
+          ...(globalWrite ? { GLOBAL: globalWrite.attributes } : {}),
         },
       );
       ensureAlive();
@@ -838,7 +841,9 @@ export function createScenarioBusinessSession(
     return {
       frames: mappings,
       dirtyFrameIds: [...drafts.keys()],
-      ...(snapshot.labelConfig?.globalLabels.length
+      ...(snapshot.labelConfig?.labels.filter(
+        (label) => label.labelType === "GLOBAL",
+      ).length
         ? { globalAttributesDirty: Boolean(globalDraft) }
         : {}),
     };
@@ -863,9 +868,13 @@ export function createScenarioBusinessSession(
       for (const object of objects) {
         const labelId = object.labelId ?? 0;
         const frontId =
-          "source" in object
-            ? objectFrontId(object)
-            : (object.frontId ?? String(object.id ?? ""));
+          "source" in object &&
+          typeof object.id === "number" &&
+          object.source !== undefined
+            ? String(object.id)
+            : "frontId" in object
+              ? (object.frontId ?? String(object.id ?? ""))
+              : String(object.id ?? "");
         const objectId = typeof object.id === "number" ? object.id : null;
         const objectName = typeof object.name === "string" ? object.name : null;
         const trackId =

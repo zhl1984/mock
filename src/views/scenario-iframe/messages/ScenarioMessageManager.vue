@@ -55,8 +55,18 @@ function registerCollector(
   purpose: ScenarioCollectPurpose,
   handler: ScenarioCollectHandler,
 ) {
-  const collect: ScenarioCollectHandler = async (request) =>
-    utils.cloneDeep(await handler(request));
+  const collect = async (request: Parameters<ScenarioCollectHandler>[0]) => {
+    const result = utils.cloneDeep(await handler(request));
+    // 布局校验模型转换为通信回执，场景只读取 status/message/data。
+    return {
+      status: result.status !== false && result.valid !== false,
+      message:
+        result.message ??
+        result.errors?.map((error) => error.message).join("；") ??
+        "",
+      data: result.data,
+    };
+  };
   collectHandlers[purpose] = collect;
   return () => {
     // 旧布局卸载不得删除后续布局已经替换的处理器。

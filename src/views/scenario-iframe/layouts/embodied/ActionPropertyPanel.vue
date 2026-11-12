@@ -319,14 +319,11 @@ watch(
     if (typeof taskId !== "string" || !taskId) return;
     loading.value = true;
     try {
-      const config = await scenarioIframeApi.getLabelConfig(taskId);
+      const config = await scenarioIframeApi.getLabelConfig(taskId, "ACTION_SEGMENT");
       if (!active) return;
       labels.value = [
         ...new Map(
-          [...config.labels, ...config.globalLabels].map((label) => [
-            label.labelId,
-            label,
-          ]),
+          config.labels.map((label) => [label.labelId, label]),
         ).values(),
       ];
       loaded.value = true;

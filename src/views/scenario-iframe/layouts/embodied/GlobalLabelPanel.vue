@@ -102,8 +102,7 @@ function collectGlobalLabels(): ScenarioCollectResponse {
   }
   return {
     data: {
-      frames: [],
-      globalLabelAttributes: groups.value.map((group) => ({
+      GLOBAL: groups.value.map((group) => ({
         labelId: group.id,
         name: group.name,
         labelAttributes: structuredClone(group.values),
@@ -148,17 +147,19 @@ watch(
     try {
       const config = await scenarioIframeApi.getLabelConfig(taskId, "GLOBAL");
       if (!active) return;
-      groups.value = config.globalLabels.map((label) => ({
-        id: label.labelId,
-        name: label.labelName,
-        schema: toDynamicFormSchema(label.attributes),
-        // 收集包含未编辑的默认值，与表单初始展示保持一致。
-        values: Object.fromEntries(
-          toDynamicFormSchema(label.attributes)
-            .filter((field) => field.value !== undefined)
-            .map((field) => [field.id, field.value]),
-        ),
-      }));
+      groups.value = config.labels
+        .filter((label) => label.labelType === "GLOBAL")
+        .map((label) => ({
+          id: label.labelId,
+          name: label.labelName,
+          schema: toDynamicFormSchema(label.attributes),
+          // 收集包含未编辑的默认值，与表单初始展示保持一致。
+          values: Object.fromEntries(
+            toDynamicFormSchema(label.attributes)
+              .filter((field) => field.value !== undefined)
+              .map((field) => [field.id, field.value]),
+          ),
+        }));
       loaded.value = true;
       loading.value = false;
       emit("ready");

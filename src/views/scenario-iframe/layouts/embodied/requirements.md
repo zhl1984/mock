@@ -50,7 +50,7 @@ object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象�
 
 ## 目标与场景
 
-整段语义面板加载配置并订阅消息后发送 PLATFORM_READY（target=scenario，无载荷）。接收 source=scenario 的 SCENARIO_DATA_INIT，payload 直接为 null 或原 globalLabelAttributes 数组（每项 labelId、name、labelAttributes），不增加包装。null 表示初次标注，恢复配置默认值；数组按 labelId 完整回显，缺失分组清空属性，[] 清空全部，不回发。未初始化前不提供有效收集；暂存、提交均沿用既有结果结构且不新增必填校验。任务或样本变化重置、重发就绪，卸载注销监听。
+整段语义面板加载配置并订阅消息后发送 PLATFORM_READY（target=scenario，无载荷）。接收 source=scenario 的 SCENARIO_DATA_INIT，payload 直接为 null 或原 GLOBAL 数组（每项 labelId、name、labelAttributes），不增加包装。null 表示初次标注，恢复配置默认值；数组按 labelId 完整回显，缺失分组清空属性，[] 清空全部，不回发。未初始化前不提供有效收集；暂存、提交均沿用既有结果结构且不新增必填校验。任务或样本变化重置、重发就绪，卸载注销监听。
 
 全局标签面板已按四种模式实现：不传 `mode` 时按 `annotation` 开放编辑，`re` 返修允许编辑，`qc` 与 `readonly` 禁用属性并拦截变更回调；未知模式保持禁用。当前无质检表单，也不加载历史质检信息。此实现说明替代上文仅文档调整的迁移状态描述，仅适用于本面板。
 
@@ -68,7 +68,7 @@ object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象�
 - 复用 PropertyForm 和现有 schema 转换，默认值、必填、只读、类型与选项由配置决定。
 - 所有分组展开，分隔线区分，整体纵向滚动，适配深浅主题、窄屏与长标题。
 - 每组独立维护临时编辑值，不读取已有标注，不直接调用保存或提交接口。
-- 注册 `annotation-draft` 与 `annotation-submit`，均沿用公共标签面板协议返回 `{ data: { frames: [], globalLabelAttributes } }`，每项包含 labelId、name、labelAttributes；包含未编辑默认值，不新增提交专属校验。
+- 注册 `annotation-draft` 与 `annotation-submit`，均沿用公共标签面板协议返回 `{ data: { GLOBAL } }`，每项包含 labelId、name、labelAttributes；包含未编辑默认值，不新增提交专属校验。
 - 配置未就绪或加载失败时返回 valid: false；空配置加载成功可收集空数组。每次返回独立快照，卸载时注销两个收集器。
 
 ## 状态与接口

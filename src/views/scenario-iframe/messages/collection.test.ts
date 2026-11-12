@@ -65,7 +65,7 @@ describe("按用途收集平台数据", () => {
         "Collection validation failed",
       );
       expect(api).not.toHaveBeenCalled();
-      collect.mockResolvedValueOnce([{ data: { frames: [] } }]);
+      collect.mockResolvedValueOnce([{ data: { FRAME: [] } }]);
       vi.spyOn(client.api, "saveAnnotations").mockResolvedValue(true);
       await client[method]();
       expect(api).toHaveBeenCalledOnce();
