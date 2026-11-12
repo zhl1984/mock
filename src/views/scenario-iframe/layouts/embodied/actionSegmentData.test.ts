@@ -49,30 +49,70 @@ it("历史属性跨切换和 state 回传保留，收集独立快照且不误判
   expect(data.items()[0]?.values).toEqual({ hand: "RIGHT" });
   expect(data.collect().SEGMENT[0]).toMatchObject({
     id: 1,
-    reviewAction: "MODIFY",
+    reviewAction: "ADD",
     labelAttributes: { hand: "RIGHT" },
     source: "HUMAN",
   });
   expect(original.labelAttributes.hand).toBe("LEFT");
 });
 
-it("数字新 ID 也属于新增，历史删除保留记录，新建后删除不提交", () => {
+it("人工历史删除从快照省略，新建后删除也不提交", () => {
   const data = new SegmentData();
   data.initialize({ SEGMENT: [original] });
   data.state({ segmentId: 2, segmentList: [{ id: 2, ...emptyAction() }] });
-  expect(data.collect().SEGMENT).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ reviewAction: "ADD" }),
-      expect.objectContaining({
-        id: 1,
-        reviewAction: "DELETE",
-        classAttributes: null,
-      }),
-    ]),
-  );
+  expect(data.collect().SEGMENT).toEqual([
+    expect.objectContaining({ reviewAction: "ADD", source: "HUMAN" }),
+  ]);
   expect(data.collect().SEGMENT[0]).not.toHaveProperty("id");
   data.remove(2);
-  expect(data.collect().SEGMENT).toHaveLength(1);
+  expect(data.collect().SEGMENT).toEqual([]);
+});
+
+it("模型删除输出人工删除记录并关联原模型，不提交模型自身 ID", () => {
+  const data = new SegmentData();
+  data.initialize({
+    SEGMENT: [{ ...original, source: "MODEL", reviewAction: null }],
+  });
+  data.state({ segmentId: null, segmentList: [] });
+  const result = data.collect().SEGMENT;
+  expect(result).toEqual([
+    expect.objectContaining({
+      source: "HUMAN",
+      originObjectId: 1,
+      reviewAction: "DELETE",
+      classAttributes: null,
+    }),
+  ]);
+  expect(result[0]).not.toHaveProperty("id");
+});
+
+it("模型未改时不写人工快照，编辑模型生成无模型主键的人工 MODIFY", () => {
+  const data = new SegmentData();
+  data.initialize({
+    SEGMENT: [{ ...original, source: "MODEL", reviewAction: null }],
+  });
+  data.state({
+    segmentId: 1,
+    segmentList: [
+      { id: 1, labelId: 501, start: 0, end: 2, status: "confirmed" },
+    ],
+  });
+  expect(data.collect().SEGMENT).toEqual([]);
+  data.edit(1, {
+    ...emptyAction(),
+    labelId: 501,
+    labelName: original.name,
+    start: 0,
+    end: 3,
+  });
+  const [object] = data.collect().SEGMENT;
+  expect(object).toMatchObject({
+    source: "HUMAN",
+    reviewAction: "MODIFY",
+    originObjectId: 1,
+  });
+  expect(object).not.toHaveProperty("id");
+  expect(object?.frontId).toEqual(expect.any(String));
 });
 
 it("state 先到时初始化补齐属性但不覆盖概要；标签改变清空属性", () => {

@@ -819,7 +819,24 @@ export function createScenarioBusinessSession(
                 })),
               }
             : {}),
-          ...(globalWrite ? { GLOBAL: globalWrite.attributes } : {}),
+          ...(globalWrite
+            ? {
+                GLOBAL: globalWrite.attributes.map(
+                  (entry): ScenarioIframeAnnotationInput => ({
+                    ...(entry.id != null
+                      ? { id: entry.id }
+                      : { frontId: `global:${entry.labelId}` }),
+                    name: entry.name,
+                    labelId: entry.labelId,
+                    labelAttributes: entry.labelAttributes,
+                    // 独立人工全局属性始终为 ADD，与是否已有数据库 ID 无关。
+                    reviewAction: "ADD",
+                    originObjectId: null,
+                    classAttributes: { modelObject: null, frontObject: null },
+                  }),
+                ),
+              }
+            : {}),
         },
       );
       ensureAlive();

@@ -232,8 +232,22 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
     expect(await collectors.get(purpose)?.({ purpose })).toEqual({
       data: {
         GLOBAL: [
-          { labelId: 1, name: "环境1", labelAttributes: { "7": "edited" } },
-          { labelId: 2, name: "环境2", labelAttributes: {} },
+          {
+            frontId: "global:1",
+            reviewAction: "ADD",
+            classAttributes: { modelObject: null, frontObject: null },
+            labelId: 1,
+            name: "环境1",
+            labelAttributes: { "7": "edited" },
+          },
+          {
+            frontId: "global:2",
+            reviewAction: "ADD",
+            classAttributes: { modelObject: null, frontObject: null },
+            labelId: 2,
+            name: "环境2",
+            labelAttributes: {},
+          },
         ],
       },
     });

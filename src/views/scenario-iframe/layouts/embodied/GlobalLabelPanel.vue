@@ -16,6 +16,8 @@ import type {
 /** 每个标签拥有独立编辑值，允许不同标签复用相同属性 ID。 */
 interface LabelGroup {
   id: number;
+  /** 历史人工结果 ID，与标签 ID 分开，避免编辑时重复新增。 */
+  resultId?: number;
   name: string;
   schema: DynamicFormField[];
   values: Record<string, unknown>;
@@ -60,7 +62,11 @@ function applyInitialData(payload: unknown) {
     return;
   // 先解析完整列表再替换，非法消息不能破坏当前表单。
   const entries = payload as
-    | { labelId: number; labelAttributes: Record<string, unknown> }[]
+    | {
+        id?: number | null;
+        labelId: number;
+        labelAttributes: Record<string, unknown>;
+      }[]
     | null;
   if (
     entries &&
@@ -69,6 +75,8 @@ function applyInitialData(payload: unknown) {
     return;
   groups.value = groups.value.map((group) => ({
     ...group,
+    resultId:
+      entries?.find((item) => item.labelId === group.id)?.id ?? undefined,
     values:
       entries === null
         ? Object.fromEntries(
@@ -103,6 +111,11 @@ function collectGlobalLabels(): ScenarioCollectResponse {
   return {
     data: {
       GLOBAL: groups.value.map((group) => ({
+        ...(group.resultId != null
+          ? { id: group.resultId }
+          : { frontId: `global:${group.id}` }),
+        reviewAction: "ADD",
+        classAttributes: { modelObject: null, frontObject: null },
         labelId: group.id,
         name: group.name,
         labelAttributes: structuredClone(group.values),

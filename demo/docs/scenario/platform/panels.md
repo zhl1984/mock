@@ -64,4 +64,4 @@ object 发 PLATFORM_READY 给 scenario 后，场景分别发送接口初始化�
 
 随后发送 `SCENARIO_STATE_CHANGE { segmentId: 1, segmentList: [{ id: 1, labelId: 501, start: 0, end: 1.999, status: "confirmed" }] }`。初始化恢复名称与属性，state 只维护概要和激活项；不要把接口对象作为 state 传递。
 
-`annotation-draft`、`annotation-submit` 均返回 `{ SEGMENT }`，要求初始化和 state 就绪；提交还要求全部片段已确认且时间、标签完整。收集按初始化快照比较：新增为 ADD、不传接口 id；修改历史为 MODIFY、保留 id；删除历史为 DELETE、classAttributes=null；新建后删除不输出。未改历史保留原标记及来源等字段。frontObject 使用 CONFIRMED/PENDING/null 表达确认状态，暂存允许空值。切样本清空快照、缓存和概要。
+`annotation-draft`、`annotation-submit` 均返回 `{ SEGMENT }`，要求初始化和 state 就绪；提交还要求全部片段已确认且时间、标签完整。独立人工结果使用 ADD，已有人工 ADD 编辑后仍保留 ADD 和 id；覆盖模型使用 MODIFY 和 originObjectId。未编辑模型不写入人工快照，首次编辑模型生成不带模型主键的人工 MODIFY。删除 HUMAN 片段时从快照省略；删除 MODEL 片段时新增 `{ source: "HUMAN", reviewAction: "DELETE", originObjectId: 原模型ID, classAttributes: null }`。新增人工记录携带唯一 frontId，更新已有人工记录使用 id；reviewAction 不表示数据库新增或更新。frontObject 使用 CONFIRMED/PENDING/null 表达确认状态，暂存允许空值。切样本清空快照、缓存和概要。

@@ -638,7 +638,11 @@ export function useLabelPanelState(
       if (item.businessLabelId === undefined) return [];
       return [
         {
-          ...(item.backendId !== undefined ? { id: item.backendId } : {}),
+          ...(item.backendId !== undefined
+            ? { id: item.backendId }
+            : { frontId: `global:${item.businessLabelId}` }),
+          reviewAction: "ADD",
+          classAttributes: { modelObject: null, frontObject: null },
           name: item.label,
           labelId: item.businessLabelId,
           labelAttributes: { ...item.form },

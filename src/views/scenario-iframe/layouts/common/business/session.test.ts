@@ -784,6 +784,7 @@ describe("公共业务会话编辑保存", () => {
     config.labels = [
       {
         labelId: 1,
+        labelType: "NORMAL",
         labelName: "车辆",
         labelColor: null,
         toolBindings: [],
@@ -1030,8 +1031,14 @@ describe("公共业务会话全局属性保存", () => {
         GLOBAL: [{ ...received, labelAttributes: { "1": null, "2": [] } }],
       });
       await session.save([]);
-      expect(api.saveAnnotations.mock.calls[1]?.[2]).toEqual({
-        GLOBAL: [{ ...received, labelAttributes: { "1": null, "2": [] } }],
+      expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
+        GLOBAL: [
+          {
+            ...(id != null ? { id } : { frontId: "global:9" }),
+            reviewAction: "ADD",
+            labelAttributes: { "1": null, "2": [] },
+          },
+        ],
       });
       await session.loadItem(1, 20);
       expect(session.getSnapshot().itemId).toBe(20);
@@ -1058,7 +1065,7 @@ describe("公共业务会话全局属性保存", () => {
       expect(api.saveAnnotations).toHaveBeenCalledTimes(2),
     );
     expect(api.saveAnnotations.mock.calls[1]?.[2]).toMatchObject({
-      GLOBAL: [{ id: null, labelAttributes: { "1": null } }],
+      GLOBAL: [{ frontId: "global:9", labelAttributes: { "1": null } }],
     });
     api.queryAnnotations.mockResolvedValueOnce({
       ...result(),
@@ -1087,7 +1094,7 @@ describe("公共业务会话全局属性保存", () => {
       GLOBAL: [untouched, globalRecord()],
     });
     const first = await session.save([]);
-    expect(api.saveAnnotations.mock.calls[0]?.[2]).toEqual({
+    expect(api.saveAnnotations.mock.calls[0]?.[2]).toMatchObject({
       GLOBAL: [
         untouched,
         { name: "天气", labelId: 9, labelAttributes: { "1": false, "2": [] } },

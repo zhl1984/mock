@@ -168,7 +168,7 @@ export class SegmentData {
     );
   }
 
-  /** 仅清理当前数据，历史快照保留以便输出 DELETE。 */
+  /** 清理当前数据；历史快照用于区分人工省略和模型删除覆盖。 */
   remove(id: SegmentId) {
     this.summaries = this.summaries.filter((item) => item.id !== id);
     this.attributes.delete(id);
@@ -178,7 +178,8 @@ export class SegmentData {
 
   /** 收集时组装接口对象；场景临时 ID 永远不作为新增接口 ID。 */
   collect(): { SEGMENT: SegmentObject[] } {
-    const objects = this.items().map((item): SegmentObject => {
+    const objects: SegmentObject[] = [];
+    for (const item of this.items()) {
       const original = this.baseline.find(
         (object) => object.id != null && object.id === item.id,
       );
@@ -211,18 +212,47 @@ export class SegmentData {
             labelAttributes: original.labelAttributes ?? {},
           }
         : undefined;
-      if (!original) object.reviewAction = "ADD";
-      else if (utils.isEqual(object, normalizedOriginal)) return original;
-      else object.reviewAction = "MODIFY";
-      return object;
-    });
+      // 已存在的人工结果无需重写字段；模型结果仍由下方判断是否生成覆盖。
+      if (
+        original?.source !== "MODEL" &&
+        original &&
+        utils.isEqual(object, normalizedOriginal)
+      ) {
+        objects.push(original);
+        continue;
+      }
+      if (original?.source === "MODEL") {
+        // 未编辑的模型不写入人工快照；编辑后新建人工 MODIFY，关联模型。
+        if (utils.isEqual(object, normalizedOriginal)) continue;
+        delete object.id;
+        object.originObjectId = original.id;
+        object.reviewAction = "MODIFY";
+      } else {
+        // 已保存人工 ADD 再次编辑仍是 ADD；有模型来源才属于 MODIFY。
+        object.reviewAction =
+          original?.originObjectId != null ? "MODIFY" : "ADD";
+        object.originObjectId = original?.originObjectId ?? null;
+      }
+      object.source = "HUMAN";
+      if (object.id == null)
+        object.frontId = `segment:${typeof item.id}:${item.id}`;
+      objects.push(object);
+    }
     for (const original of this.baseline) {
       if (
+        original.source === "MODEL" &&
         original.id != null &&
         !this.summaries.some((item) => item.id === original.id)
       ) {
         objects.push({
-          ...original,
+          // 模型结果不可删除；新增人工覆盖，不能拿模型 ID 更新原记录。
+          frontId: `segment-delete:${typeof original.id}:${original.id}`,
+          name: original.name,
+          labelId: original.labelId,
+          labelAttributes: original.labelAttributes,
+          source: "HUMAN",
+          originObjectId: original.id,
+          trackId: original.trackId ?? null,
           reviewAction: "DELETE",
           classAttributes: null,
         });

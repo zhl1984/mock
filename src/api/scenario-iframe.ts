@@ -136,9 +136,9 @@ export interface ScenarioIframeAnnotationsQuery {
   /** 默认清除人工删除记录及被删除或修改覆盖的预标注；请求携带此值，过滤在前端执行。 */
   clearDeletes?: boolean;
 }
-/** 模型与前端几何表示并存；人工编辑时调用方须同步更新 modelObject。 */
+/** 人工结果使用 frontObject；modelObject 可省略，不要求人工编辑同步模型表示。 */
 export interface ScenarioIframeClassAttributes {
-  modelObject: ScenarioIframeJson;
+  modelObject?: ScenarioIframeJson;
   frontObject: ScenarioIframeJson;
 }
 export type ScenarioIframeReviewAction = "ADD" | "MODIFY" | "DELETE";
@@ -174,18 +174,39 @@ export interface ScenarioIframeAnnotationsResult {
   SEGMENT?: ScenarioIframeAnnotationObject[];
 }
 /** 新增必须提供请求内唯一 frontId，更新必须提供已有人工对象 id。 */
-export interface ScenarioIframeAnnotationInput {
-  id?: number | null;
-  frontId?: string;
-  name?: string | null;
-  labelId?: number | null;
+type ScenarioIframeObjectIdentity =
+  | { id: number; frontId?: string }
+  | { id?: null; frontId: string };
+
+/** 操作标记表示人工结果与模型的关系，不表示本次数据库新增或更新。 */
+type ScenarioIframeObjectContent = {
   labelAttributes?: ScenarioIframeJson;
-  source?: "HUMAN" | "MODEL";
-  originObjectId?: number | null;
   trackId?: string | null;
-  reviewAction?: ScenarioIframeReviewAction | null;
-  classAttributes?: ScenarioIframeClassAttributes | null;
-}
+} & (
+  | {
+      reviewAction: "ADD";
+      originObjectId?: null;
+      name: string;
+      labelId: number;
+      classAttributes: ScenarioIframeClassAttributes;
+    }
+  | {
+      reviewAction: "MODIFY";
+      originObjectId: number;
+      name: string;
+      labelId: number;
+      classAttributes: ScenarioIframeClassAttributes;
+    }
+  | {
+      reviewAction: "DELETE";
+      originObjectId: number;
+      name?: string | null;
+      labelId?: number | null;
+      classAttributes?: null;
+    }
+);
+export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
+  ScenarioIframeObjectContent;
 /** Partitions omitted from this request are not written. Empty arrays retain clear semantics. */
 export interface ScenarioIframeSaveAnnotationsInput {
   clearDeletes?: boolean;

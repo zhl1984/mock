@@ -20,7 +20,7 @@ ActionForm 增加 labelName: string，空表单为 ""，选择标签时从配置
 
 object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象数组 }；保存独立历史快照并恢复属性。历史场景片段沿用接口 ID，新片段仍有稳定的场景 ID，但收集时不传接口 ID。state 与初始化先后到达均可，不把初始化数据混入场景 state。
 
-属性按片段 ID 独立缓存，切换及相同 state 回传不丢失，标签变化清空属性，删除清理当前缓存但保留历史快照。object 注册 annotation-draft、annotation-submit，返回 { SEGMENT }；初始化和 state 都就绪才收集，提交要求全部 confirmed。新建 ADD、历史变化 MODIFY、历史删除 DELETE（classAttributes=null），新建后删除不输出；未变化历史保留原操作标记。接口字段保留，frontObject 使用 type=TIME_INTERVAL、startSeconds、endSeconds、confirmationStatus（CONFIRMED/PENDING/null）。切样本清空全部数据。
+属性按片段 ID 独立缓存，切换及相同 state 回传不丢失，标签变化清空属性，删除清理当前缓存但保留历史快照。object 注册 annotation-draft、annotation-submit，返回 { SEGMENT }；初始化和 state 都就绪才收集，提交要求全部 confirmed。reviewAction 表示人工与模型的关系：独立人工标注始终为 ADD，更新已有人工 ADD 时保留 id 和 ADD；有模型来源的人工结果为 MODIFY，originObjectId 指向模型 ID。未编辑模型不写入人工快照，首次编辑模型创建人工 MODIFY，不沿用模型 id。删除 HUMAN 数据从快照省略；删除 MODEL 数据创建 HUMAN DELETE，originObjectId 指向模型 ID，classAttributes=null。新增人工结果提供唯一 frontId，已有人工结果保留 id。frontObject 使用 type=TIME_INTERVAL、startSeconds、endSeconds、confirmationStatus（CONFIRMED/PENDING/null）。切样本清空全部数据。
 
 ## 动作属性面板
 

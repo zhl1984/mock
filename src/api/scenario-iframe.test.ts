@@ -12,10 +12,12 @@ describe("场景工作台 API 业务响应", () => {
     async (labelType) => {
       const data = {
         taskId: 1,
-        labels: ["GLOBAL", "NORMAL", "ACTION_SEGMENT"].map((labelType, index) => ({
-          labelId: index + 1,
-          labelType,
-        })),
+        labels: ["GLOBAL", "NORMAL", "ACTION_SEGMENT"].map(
+          (labelType, index) => ({
+            labelId: index + 1,
+            labelType,
+          }),
+        ),
       };
       httpMock.get.mockResolvedValue({ data: { code: "0", data } });
       const result = await scenarioIframeApi.getScenarioIframeLabelConfigApi(
@@ -134,11 +136,19 @@ describe("场景工作台 API 业务响应", () => {
     },
   );
 
-  it("仅全局保存透传空帧数组", async () => {
+  it("仅全局保存符合人工身份与操作约束，不补帧分区", async () => {
     httpMock.post.mockResolvedValue({ data: { code: "0", data: true } });
     const input = {
-      FRAME: [],
-      GLOBAL: [{ labelId: 9, name: "天气", labelAttributes: { "1": false } }],
+      GLOBAL: [
+        {
+          frontId: "global:9",
+          labelId: 9,
+          name: "天气",
+          labelAttributes: { "1": false },
+          reviewAction: "ADD" as const,
+          classAttributes: { modelObject: null, frontObject: null },
+        },
+      ],
     };
     await expect(
       scenarioIframeApi.saveScenarioIframeAnnotationsApi(543, 8377, input),

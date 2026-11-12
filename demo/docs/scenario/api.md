@@ -65,6 +65,16 @@ saveInput 按分区提供 `{ GLOBAL?: T[], SEGMENT?: T[], FRAME?: [{ frameId, ob
 
 资源查询 frameIds 必填且非空、不重复。分页返回 pageNo、pageSize、total、list；study 返回 studyInstanceUID；元数据和审核响应为 unknown，使用前收窄。完整字段契约见 `src/api/scenario-iframe.ts`。
 
+## 标注对象身份与模型关系
+
+`reviewAction` 表示人工结果与模型的关系，与本次是否新增数据库记录无关。新增记录必须携带请求内唯一 frontId，更新已有人工记录使用 id。
+
+- ADD：独立人工标注，originObjectId 为空；已有人工 ADD 编辑后仍是 ADD。
+- MODIFY：人工覆盖模型，originObjectId 必须指向模型 ID；首次修改模型不能把模型 ID 当作人工记录 id。
+- DELETE：人工删除模型的覆盖记录，originObjectId 必填，classAttributes 为 null。
+
+ADD、MODIFY 需要 name、labelId、classAttributes。未编辑模型不进入人工保存快照；删除纯人工数据直接从快照省略。各分区遵循同一对象约束，草稿中的未完成表单由面板单独维护。
+
 ## 请求错误
 
 原生 Fetch 沿用 Cookie 与构建时 API 地址，无 Axios 动态拦截器注册接口。HTTP 400 交业务码校验，其他 HTTP/网络失败抛 SdkHttpError，取消使用 ERR_CANCELED。调用方负责提示和登录处理，请求层不弹窗、不跳转。
