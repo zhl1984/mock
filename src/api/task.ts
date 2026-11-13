@@ -61,6 +61,7 @@ const SCENARIO_DESIGNER_CODES: readonly SCENARIO_TYPE[] = [
   ScenarioDesignerCode.PointCloud3D,
   ScenarioDesignerCode.Medical,
   ScenarioDesignerCode.Image2D,
+  ScenarioDesignerCode.EmbodiedIntelligence,
 ];
 
 /** 判断设计器编码是否为已约定的场景类型。 */
