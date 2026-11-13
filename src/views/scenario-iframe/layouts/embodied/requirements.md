@@ -39,6 +39,8 @@ object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象�
 
 ## 当前模式规则
 
+新增标注对象面板 `annotation-objects-panel`，身份 label；独立需求见 [标注对象面板](./annotation-objects/requirements.md)。NORMAL 标签、全帧绘图、当前片段过滤及 FRAME 收集均由该面板独立负责，不影响已有整段语义和片段面板。
+
 统一使用以下四种模式，未传 mode 时默认 annotation。本规则替代旧的 quality / view 模式约定；旧名称不作为新协议可选值。本文历史记录中与本规则冲突的模式描述以本节为准；本次为需求与文档调整，不代表运行时代码已经完成迁移。
 
 | mode               | 模式 | 业务属性表单                   | 质检表单（如有）                 |

@@ -135,7 +135,7 @@ function config(name = "环境"): ScenarioIframeLabelConfig {
           labelId: id,
           labelName: `${name}${id}`,
           labelColor: null,
-          toolBindings: null,
+          toolBinding: null,
           attributes: [],
         }))
         .map((label) => ({ ...label, labelType: "GLOBAL" as const })),

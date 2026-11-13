@@ -237,6 +237,10 @@ export default defineConfig({
                     link: "/scenario/platform/panels",
                   },
                   {
+                    text: "具身智能标注对象",
+                    link: "/scenario/platform/annotation-objects",
+                  },
+                  {
                     text: "新开发面板验证",
                     link: "/scenario/platform/validation",
                   },

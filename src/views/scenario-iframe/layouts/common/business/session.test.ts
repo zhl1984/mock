@@ -44,7 +44,7 @@ function fixture() {
           labelName: "测试",
           labelColor: null,
           attributes: [],
-          toolBindings: [],
+          toolBinding: null,
         },
       ].map((label) => ({ ...label, labelType: "NORMAL" as const })),
     ],
@@ -1085,7 +1085,7 @@ describe("公共业务会话编辑保存", () => {
         labelType: "NORMAL",
         labelName: "车辆",
         labelColor: null,
-        toolBindings: [],
+        toolBinding: null,
         attributes: [
           {
             attributeId: 2,
@@ -1275,7 +1275,7 @@ async function globalFixture(
       labelType: "GLOBAL",
       labelName: "天气",
       labelColor: null,
-      toolBindings: [],
+      toolBinding: null,
       attributes: ["1", "2"].map((id) => ({
         attributeId: Number(id),
         attributeName: id,

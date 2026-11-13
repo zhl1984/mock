@@ -1008,5 +1008,60 @@
       }
     ],
     "purposes": ["annotation-draft", "annotation-submit"]
+  },
+  {
+    "id": "embodied/annotation-objects-panel",
+    "scenario": "embodied",
+    "layout": "annotation-objects-panel",
+    "role": "label",
+    "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/embodied/AnnotationObjectsPanel.vue",
+      "src/views/scenario-iframe/layouts/embodied/annotation-objects/ObjectCard.vue"
+    ],
+    "outgoing": [
+      {
+        "type": "PLATFORM_READY",
+        "target": "scenario",
+        "payload": "undefined",
+        "event": "ready"
+      },
+      {
+        "type": "PLATFORM_ANNOTATION_TOOL_CLICK",
+        "target": "scenario",
+        "payload": "{ labelId, tool }; tool = label.toolBinding.toolCode",
+        "event": "tool"
+      },
+      {
+        "type": "PLATFORM_ANNOTATION_SYNC",
+        "target": "scenario",
+        "payload": "{ annotationId, name, labelName }",
+        "event": "sync"
+      },
+      {
+        "type": "ANNOTATION_REMOVE",
+        "target": "scenario",
+        "payload": "{ annotationIds: string[] }",
+        "event": "remove"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "SCENARIO_DATA_INIT",
+        "handler": "registerMessageHandler",
+        "payload": "null | { FRAME: [{ frameId, objects }] }; source=scenario"
+      },
+      {
+        "type": "ANNOTATIONS_SYNC",
+        "handler": "registerMessageHandler",
+        "payload": "{ action, annotations: [{ annotationId, annotationName, annotation: { name, labelId, trackId, labelAttributes: { ...values, _meta: { time, frameId } }, classAttributes, ... } }] }; full snapshot of all frames"
+      },
+      {
+        "type": "SCENARIO_STATE_CHANGE",
+        "handler": "registerMessageHandler",
+        "payload": "{ segmentId?, segmentList?: [{ id, start, end, ... }] }; source=scenario"
+      }
+    ],
+    "purposes": ["annotation-draft", "annotation-submit"]
   }
 ]

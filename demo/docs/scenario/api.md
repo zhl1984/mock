@@ -61,7 +61,7 @@ await client.api.reviewSample(taskId, itemId, { reviewResult: "APPROVED" });
 
 saveInput 按分区提供 `{ GLOBAL?: T[], SEGMENT?: T[], FRAME?: [{ frameId, objects: T[] }], clearDeletes?: boolean }`，T 为 `ScenarioIframeAnnotationInput`。每个面板只收集自己负责的分区，例如动作片段返回 `{ data: { SEGMENT: [] } }`，整段语义返回 `{ data: { GLOBAL: [] } }`，不补其他空分区。场景按分区聚合后保存；省略分区表示不写入，显式空数组保留清空语义，FRAME 内空 objects 清空对应帧人工结果。
 
-查询通过必填 scope 指定 targetTypes（GLOBAL、FRAME、SEGMENT），包含 FRAME 时必须提供 frameIds，空数组查询全部帧。返回对应 GLOBAL、SEGMENT 数组及 FRAME 帧对象数组。标签配置的动作标签类型为 ACTION_SEGMENT，与结果分区 SEGMENT 不同；toolBindings 允许为 null。
+查询通过必填 scope 指定 targetTypes（GLOBAL、FRAME、SEGMENT），包含 FRAME 时必须提供 frameIds，空数组查询全部帧。返回对应 GLOBAL、SEGMENT 数组及 FRAME 帧对象数组。标签配置的动作标签类型为 ACTION_SEGMENT，与结果分区 SEGMENT 不同；标签级 toolBinding 为单个工具对象，允许为 null，属性级 toolBindings 仍为数组。
 
 资源查询 frameIds 必填且非空、不重复。分页返回 pageNo、pageSize、total、list；study 返回 studyInstanceUID；元数据和审核响应为 unknown，使用前收窄。完整字段契约见 `src/api/scenario-iframe.ts`。
 

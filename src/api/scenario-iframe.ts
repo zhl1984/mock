@@ -63,9 +63,9 @@ export interface ScenarioIframeToolBinding {
   toolCode: string;
   toolName: string;
   toolDescription: string | null;
-  toolPropertyCode: string;
-  toolPropertyType: string;
-  toolPropertyName: string;
+  toolPropertyCode: string | null;
+  toolPropertyType: string | null;
+  toolPropertyName: string | null;
 }
 export interface ScenarioIframeLabelAttribute {
   attributeId: number;
@@ -83,7 +83,8 @@ export interface ScenarioIframeLabel {
   labelName: string;
   labelColor: string | null;
   attributes: ScenarioIframeLabelAttribute[];
-  toolBindings: ScenarioIframeToolBinding[] | null;
+  /** 标签绑定单个绘制工具，未配置时为 null。 */
+  toolBinding: ScenarioIframeToolBinding | null;
 }
 export interface ScenarioIframeLabelConfig {
   taskId: number;

@@ -20,4 +20,10 @@ import PanelValidation from '../examples/PanelValidation.vue'
 
 普通事件通过 SDK 补齐场景协议。回复请求时选择“回复请求”，填写 payload JSON 后发送，例如 CURRENT_TIME 回复 `{"time":123.45}`；回复自动关联原 receiptId 并定向原窗口，直接发送同名事件无法完成原请求。请求不写入会话缓存。
 
+## 具身智能标注对象
+
+新增 label 验证面板，地址填写 `embodied/实际任务ID/实际样本ID?layoutId=annotation-objects-panel`。就绪后以自定义事件发送 FRAME 初始化和当前片段 state，再发送全帧 ANNOTATIONS_SYNC。载荷可直接参考[标注对象完整示例](./annotation-objects.md)，替换实际标签及属性 ID。
+
+卡片范围按 `_meta.time` 判断，名称与关联校验使用全样本对象。验证页记录绘图工具/文案更新事件，不代替真实场景绘图；删除后需要场景下发新快照才能移除卡片。不要使用本站简化画布对象替代该面板要求的接口对象结构。
+
 <ClientOnly><PanelValidation /></ClientOnly>

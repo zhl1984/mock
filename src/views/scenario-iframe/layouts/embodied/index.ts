@@ -3,6 +3,20 @@ import type { ScenarioLayoutCollection } from "@/views/scenario-iframe/type";
 
 /** 具身智能布局分别使用 label 与 property 身份，片段列表由后续 object 面板承接。 */
 export const embodiedLayouts: ScenarioLayoutCollection = {
+  "annotation-objects-panel": {
+    scenarioType: "embodied",
+    layoutId: "annotation-objects-panel",
+    platformType: "label",
+    component: defineAsyncComponent(
+      () => import("./AnnotationObjectsPanel.vue"),
+    ),
+    messageEvents: {
+      ready: { type: "PLATFORM_READY", target: "scenario" },
+      tool: { type: "PLATFORM_ANNOTATION_TOOL_CLICK", target: "scenario" },
+      sync: { type: "PLATFORM_ANNOTATION_SYNC", target: "scenario" },
+      remove: { type: "ANNOTATION_REMOVE", target: "scenario" },
+    },
+  },
   "action-segments-panel": {
     scenarioType: "embodied",
     layoutId: "action-segments-panel",

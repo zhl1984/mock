@@ -1,0 +1,359 @@
+import { createApp, nextTick, reactive, type App } from "vue";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { i18n } from "@/locales";
+import type {
+  ScenarioCollectPurpose,
+  ScenarioCollectHandler,
+  ScenarioMessage,
+  ScenarioRegisterMessageHandler,
+} from "@/views/scenario-iframe/type";
+import AnnotationObjectsPanel from "../AnnotationObjectsPanel.vue";
+
+const shared = vi.hoisted(() => ({
+  route: {
+    params: { taskId: "1", itemId: "2" },
+    query: { mode: "annotation" },
+  },
+  load: vi.fn(),
+}));
+vi.mock("vue-router", () => ({ useRoute: () => shared.route }));
+vi.mock("@/utils", async () => ({
+  default: (await import("@/utils/lodash")).lodashUtils,
+}));
+vi.mock("@/utils/format", () => ({ formatDateTime: String }));
+vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ isDark: false }) }));
+vi.mock("@/views/scenario-iframe/api", () => ({
+  scenarioIframeApi: { getLabelConfig: shared.load },
+}));
+let app: App | undefined;
+beforeEach(() => {
+  shared.route = reactive({
+    params: { taskId: "1", itemId: "2" },
+    query: { mode: "annotation" },
+  });
+  shared.load.mockResolvedValue({
+    labels: [
+      {
+        labelId: 10,
+        labelType: "NORMAL",
+        labelName: "goods",
+        labelColor: null,
+        attributes: [],
+        toolBinding: {
+          toolId: 1,
+          toolCode: "image_rectangle",
+          toolName: "rectangle",
+          toolDescription: null,
+          toolPropertyCode: "box",
+          toolPropertyType: "RECTANGLE",
+          toolPropertyName: "box",
+        },
+      },
+      { labelId: 20, labelType: "GLOBAL", labelName: "global", attributes: [] },
+    ],
+  });
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  );
+});
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+/** 真实表单交互覆盖协议发出、权限及收集协作，不断言 Vue 源码。 */
+async function mountPanel() {
+  let listener: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
+  const collectors = new Map<ScenarioCollectPurpose, ScenarioCollectHandler>();
+  const sync = vi.fn(),
+    tool = vi.fn(),
+    remove = vi.fn(),
+    ready = vi.fn(),
+    confirm = vi.fn();
+  const host = document.createElement("div");
+  document.body.append(host);
+  app = createApp(AnnotationObjectsPanel, {
+    registerMessageHandler: (
+      handler: Parameters<ScenarioRegisterMessageHandler>[0],
+    ) => {
+      listener = handler;
+      return () => {
+        listener = undefined;
+      };
+    },
+    registerCollector: (
+      purpose: ScenarioCollectPurpose,
+      handler: ScenarioCollectHandler,
+    ) => {
+      collectors.set(purpose, handler);
+      return () => collectors.delete(purpose);
+    },
+    openMessage: confirm,
+    onSync: sync,
+    onTool: tool,
+    onRemove: remove,
+    onReady: ready,
+  }).use(i18n);
+  app.mount(host);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await nextTick();
+  return {
+    host,
+    sync,
+    tool,
+    remove,
+    ready,
+    confirm,
+    collectors,
+    send(type: string, payload: unknown) {
+      listener?.({
+        source: "scenario",
+        target: "label",
+        channel: "scenario-annotation",
+        protocolVersion: "1.0",
+        type,
+        payload,
+      } satisfies ScenarioMessage<string>);
+    },
+  };
+}
+/** 初始化包含不同片段的数据，用于验证显示范围与保存范围互相独立。 */
+const objects = [1, 2].map((id) => ({
+  id,
+  name: `goods ${id}`,
+  labelId: 10,
+  source: "HUMAN",
+  reviewAction: "ADD",
+  trackId: null,
+  labelAttributes: { _meta: { time: id === 1 ? 0.2 : 2, frameId: id } },
+  classAttributes: { frontObject: { opaque: id } },
+}));
+const init = {
+  FRAME: objects.map((object) => ({ frameId: object.id, objects: [object] })),
+};
+const state = {
+  segmentId: "segment",
+  segmentList: [{ id: "segment", start: 0, end: 1 }],
+};
+it("waits for init, filters the segment, sends one-shot tools and name-only display updates", async () => {
+  const panel = await mountPanel();
+  expect(panel.ready).toHaveBeenCalledOnce();
+  expect(panel.host.querySelector("input")).toBeNull();
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  panel.send("SCENARIO_DATA_INIT", init);
+  await nextTick();
+  expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
+    1,
+  );
+  panel.host
+    .querySelector<HTMLButtonElement>(".annotation-objects-panel > div button")!
+    .click();
+  expect(panel.tool).toHaveBeenCalledWith({
+    labelId: 10,
+    tool: "image_rectangle",
+  });
+  const input = panel.host.querySelector<HTMLInputElement>("input")!;
+  input.value = "renamed";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  input.dispatchEvent(new Event("blur"));
+  await nextTick();
+  expect(panel.sync).toHaveBeenCalledWith({
+    annotationId: "1",
+    name: "renamed",
+    labelName: "goods",
+  });
+  panel.send("ANNOTATIONS_SYNC", {
+    action: "sync",
+    annotations: objects.map((object) => ({
+      annotationId: String(object.id),
+      annotationName: object.name,
+      annotation: object,
+    })),
+  });
+  await nextTick();
+  expect(panel.host.querySelector<HTMLInputElement>("input")!.value).toBe(
+    "renamed",
+  );
+  const snapshot = await panel.collectors.get("annotation-draft")!({
+    purpose: "annotation-draft",
+  });
+  expect(snapshot.data).toMatchObject({
+    FRAME: [
+      { frameId: 1, objects: [{ name: "renamed" }] },
+      { frameId: 2, objects: [{ name: "goods 2" }] },
+    ],
+  });
+  expect(panel.sync).toHaveBeenCalledTimes(1);
+});
+it("validates duplicates across hidden frames and deletion only occurs after confirmation", async () => {
+  const panel = await mountPanel();
+  panel.send("SCENARIO_DATA_INIT", init);
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  const input = panel.host.querySelector<HTMLInputElement>("input")!;
+  input.value = "goods 2";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  input.dispatchEvent(new Event("blur"));
+  await nextTick();
+  expect(panel.sync).not.toHaveBeenCalled();
+  expect(
+    (
+      await panel.collectors.get("annotation-submit")!({
+        purpose: "annotation-submit",
+      })
+    ).valid,
+  ).toBe(false);
+  panel.host
+    .querySelector<HTMLButtonElement>('[aria-label="删除对象"]')!
+    .click();
+  expect(panel.remove).not.toHaveBeenCalled();
+  panel.confirm.mock.calls[0]![0].on.confirm();
+  expect(panel.remove).toHaveBeenCalledWith({ annotationIds: ["1"] });
+});
+it.each(["qc", "readonly"])(
+  "blocks drawing and edits in %s mode",
+  async (mode) => {
+    shared.route.query.mode = mode;
+    const panel = await mountPanel();
+    panel.send("SCENARIO_DATA_INIT", init);
+    panel.send("SCENARIO_STATE_CHANGE", state);
+    await nextTick();
+    const input = panel.host.querySelector<HTMLInputElement>("input")!;
+    expect(input.disabled).toBe(true);
+    input.value = "blocked";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("blur"));
+    await nextTick();
+    expect(panel.sync).not.toHaveBeenCalled();
+    panel.host
+      .querySelector<HTMLButtonElement>(
+        ".annotation-objects-panel > div button",
+      )!
+      .click();
+    expect(panel.tool).not.toHaveBeenCalled();
+    const snapshot = await panel.collectors.get("annotation-draft")!({
+      purpose: "annotation-draft",
+    });
+    expect(snapshot.data).toMatchObject({
+      FRAME: [
+        { frameId: 1, objects: [{ name: "goods 1" }] },
+        { frameId: 2, objects: [{ name: "goods 2" }] },
+      ],
+    });
+  },
+);
+it("reinitializes on sample change and allows re mode editing without retaining old forms", async () => {
+  shared.route.query.mode = "re";
+  const panel = await mountPanel();
+  panel.send("SCENARIO_DATA_INIT", init);
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  expect(panel.host.querySelector<HTMLInputElement>("input")!.disabled).toBe(
+    false,
+  );
+  shared.route.params.itemId = "new";
+  await nextTick();
+  expect(panel.host.querySelector("input")).toBeNull();
+  const result = await panel.collectors.get("annotation-draft")!({
+    purpose: "annotation-draft",
+  });
+  expect(result.valid).toBe(false);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  panel.send("SCENARIO_DATA_INIT", null);
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
+    0,
+  );
+  expect(
+    (
+      await panel.collectors.get("annotation-draft")!({
+        purpose: "annotation-draft",
+      })
+    ).data,
+  ).toEqual({ FRAME: [] });
+});
+it("retries failed config without dropping received initialization and cleans up on unmount", async () => {
+  shared.load.mockRejectedValueOnce(new Error("config failed"));
+  const panel = await mountPanel();
+  expect(panel.ready).not.toHaveBeenCalled();
+  panel.send("SCENARIO_DATA_INIT", init);
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  const retry = [...panel.host.querySelectorAll("button")].find((button) =>
+    button.textContent?.includes("重试加载标签配置"),
+  )!;
+  retry.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await nextTick();
+  expect(panel.ready).toHaveBeenCalledOnce();
+  expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
+    1,
+  );
+  const destroy = vi.fn();
+  panel.confirm.mockReturnValue({ close: vi.fn(), destroy, update: vi.fn() });
+  panel.host
+    .querySelector<HTMLButtonElement>('[aria-label="删除对象"]')!
+    .click();
+  app!.unmount();
+  app = undefined;
+  expect(destroy).toHaveBeenCalledOnce();
+  expect(panel.collectors.size).toBe(0);
+  panel.send("SCENARIO_DATA_INIT", init);
+  expect(panel.host.querySelector("input")).toBeNull();
+});
+it("ignores an old config response after switching samples", async () => {
+  let resolveOld: ((value: { labels: [] }) => void) | undefined;
+  shared.load.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+  );
+  const panel = await mountPanel();
+  shared.route.params.itemId = "new";
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await nextTick();
+  expect(panel.ready).toHaveBeenCalledOnce();
+  resolveOld?.({ labels: [] });
+  await nextTick();
+  await nextTick();
+  panel.send("SCENARIO_DATA_INIT", init);
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  expect(panel.host.textContent).toContain("goods");
+  expect(panel.ready).toHaveBeenCalledOnce();
+});
+it("does not invent a drawing tool when the label has no configured binding", async () => {
+  shared.load.mockResolvedValueOnce({
+    labels: [
+      {
+        labelId: 10,
+        labelType: "NORMAL",
+        labelName: "goods",
+        labelColor: null,
+        attributes: [],
+        toolBinding: null,
+      },
+    ],
+  });
+  const panel = await mountPanel();
+  panel.send("SCENARIO_DATA_INIT", init);
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  const button = panel.host.querySelector<HTMLButtonElement>(
+    ".annotation-objects-panel > div button",
+  )!;
+  expect(button.disabled).toBe(true);
+  button.click();
+  expect(panel.tool).not.toHaveBeenCalled();
+});

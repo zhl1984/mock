@@ -18,6 +18,10 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 整段语义 `global-label-panel`（label）加载配置成功后发出 PLATFORM_READY，场景通过 SCENARIO_DATA_INIT 初始化。payload 直接传 null（初次标注，采用配置默认值）或历史 GLOBAL 数组，例如 `[{ "labelId": 1, "name": "环境", "labelAttributes": { "7": "室内" } }]`，ID 使用真实配置值。[] 清空全部属性，数组缺失的分组也清空。未收到有效初始化前收集返回失败；初始化后 annotation-draft 和 annotation-submit 均返回原有 `{ GLOBAL }`，不新增提交必填校验，保存由场景执行。切样本重新发出就绪通知。本次仅该面板采用新事件，其他面板按下方真实契约联调。
 
+### 标注对象 label 面板联调
+
+`embodied/annotation-objects-panel` 展示 NORMAL 对象标签、当前片段内对象卡片和动态属性。绘制数据使用全帧 syncAnnotations，关联按 track 去重，收集返回 FRAME；名称/标签文案变更单独通知场景。完整流程、消息 target、初始化与绘制载荷及保存规则见[标注对象接入示例](./annotation-objects.md)。
+
 ### 操作片段 object 面板联调
 
 当前 state 使用 `segmentList`，表单同步使用 `PLATFORM_PROPERTY_FORM_SYNC`。删除由 property 发 `PLATFORM_PROPERTY_DELETE`（target=object，无载荷），object 删除激活项并发送 `{ segmentId: null, segmentList }` 给场景。场景向 property 持续发送 `SCENARIO_CURRENT_TIME { time }`，结束时间定位按钮使用最新时间；开始时间只读，无定位按钮，不再发送取时请求。

@@ -732,6 +732,8 @@ onBeforeUnmount(() => unregister?.());
 
 ## 具身智能 Demo 入口
 
+新增 `embodied/annotation-objects-panel`（label）负责 NORMAL 对象标签、当前片段范围内对象卡片与 FRAME 收集。完整设计、对象/绘图父子关系、时间元信息和消息协议见 [标注对象需求](./layouts/embodied/annotation-objects/requirements.md)，Demo 联调见 `demo/docs/scenario/platform/annotation-objects.md`。
+
 文档入口为 `demo/docs/scenario/index.md`，通过“已支持的面板”选择“具身智能平台 / global-label-panel”查看正式契约。独立站保持隔离演练，不加载真实业务页面或请求；正式面板使用真实任务配置，不创建独立属性面板。
 
 ???? object ???? ACTION_SEGMENTS_SYNC ????ACTION_SEGMENT_ID_CHANGE ?????ACTION_SEGMENT_CHANGE ??????????????? object ? property ????????? layouts/embodied/requirements.md?
