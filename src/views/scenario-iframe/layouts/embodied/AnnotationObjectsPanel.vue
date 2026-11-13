@@ -531,12 +531,12 @@ onBeforeUnmount(() => {
   padding: 40px 0;
 }
 .aop-empty {
+  /* 图标和提示作为整体在列表剩余空间居中，保留默认空状态图标。 */
   flex: 1;
   min-height: 160px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   margin: 0;
-  padding-bottom: 48px;
 }
 </style>

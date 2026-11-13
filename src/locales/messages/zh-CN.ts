@@ -2714,7 +2714,7 @@ export default {
   },
   annotationObjects: {
     labels: "对象标签",
-    results: "标注结果",
+    results: "当前片段标注结果",
     count: "{count} 个",
     name: "对象名称",
     label: "对象标签",
@@ -2723,7 +2723,7 @@ export default {
     unknownFrame: "暂无帧信息",
     relation: "关联对象",
     selectRelation: "请选择",
-    empty: "当前片段暂无标注对象，请选择标签开始绘制。",
+    empty: "当前片段无画面对象。请选择对象标签，在画面中绘框生成记录。",
     noSegment: "请选择有效的操作片段后开始标注。",
     requiredName: "请输入对象名称",
     duplicateName: "对象名称不能重复",
