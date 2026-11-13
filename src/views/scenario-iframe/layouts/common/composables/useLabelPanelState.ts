@@ -391,12 +391,13 @@ export function useLabelPanelState(
         ];
         return;
       }
+      // 显式空字符串代表用户清空；仅名称字段缺失时才使用宿主名或生成默认名。
       // 单标注对象的宿主名称也是对象名；多标注模式保留独立的对象与标注名称。
       const businessName =
-        typeof business?.name === "string" ? business.name.trim() : "";
+        typeof business?.name === "string" ? business.name.trim() : undefined;
       const objectName =
-        businessName ||
-        (!multiple ? annotation.annotationName?.trim() : "") ||
+        businessName ??
+        (!multiple ? annotation.annotationName?.trim() : undefined) ??
         createObjectName(labelName, regularObjects, nextLabelId);
       regularObjects.push({
         id: multiple ? trackId : annotation.annotationId,
