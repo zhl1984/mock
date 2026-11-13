@@ -2,8 +2,12 @@
   <slot v-if="controlledView" name="layout" :form="PropertyFields">
     <PropertyFields />
   </slot>
-  <section v-else class="scenario-property-panel">
-    <header class="spp-header">
+  <section
+    v-else
+    class="scenario-property-panel"
+    :class="{ 'scenario-property-panel--identity': showObjectIdentity }"
+  >
+    <header class="spp-header flex-between" :class="headerSpacingClass">
       <h1 class="spp-title font-md font-bold">
         {{ $t("scenarioIframeLayout.objectProperty") }}
       </h1>
@@ -14,7 +18,8 @@
         :aria-label="$t('scenarioIframeLayout.close')"
         @click="handleClose"
       >
-        <CloseOutlined />
+        <CloseCircleOutlined v-if="showObjectIdentity" class="font-xl" />
+        <CloseOutlined v-else class="font-xl" />
       </a-button>
     </header>
 
@@ -22,7 +27,7 @@
       <a-form
         v-if="visibleIdentity"
         layout="vertical"
-        class="spp-identity pd-t-24 pd-x-24"
+        class="spp-identity pd-t-16 pd-x-16"
       >
         <a-form-item :label="$t('scenarioPropertyForm.label')">
           <a-select
@@ -34,9 +39,11 @@
         </a-form-item>
         <a-form-item :label="$t('scenarioPropertyForm.objectName')">
           <a-input
-            :value="visibleIdentity.objectName"
+            :value="objectNameDraft"
             :disabled="identityDisabled"
             @change="handleObjectNameChange"
+            @focus="handleObjectNameFocus"
+            @blur="handleObjectNameBlur"
           />
         </a-form-item>
       </a-form>
@@ -74,7 +81,7 @@
 
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { CloseOutlined } from "@ant-design/icons-vue";
+import { CloseCircleOutlined, CloseOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -171,6 +178,12 @@ const objectId = ref<string | number | null>(
 const identity = ref<ScenarioPropertySnapshot["identity"]>(
   props.initialSnapshot?.identity ?? null,
 );
+// 名称草稿与宿主确认值分离，避免逐字修改画布、对象列表及撤销记录。
+const objectNameDraft = ref(identity.value?.objectName ?? "");
+const objectNameEditing = ref(false);
+const headerSpacingClass = computed(() =>
+  props.showObjectIdentity ? "pd-x-16" : "pd-x-24",
+);
 const labelOptions = ref<NonNullable<ScenarioPropertySnapshot["labelOptions"]>>(
   props.initialSnapshot?.labelOptions ?? [],
 );
@@ -226,10 +239,19 @@ const unregister = legacyMessaging.registerMessageHandler?.((message) => {
       }
     | undefined;
   if (!payload) return;
+  // 同一身份的后台回填保留输入；切对象或标签时旧草稿不能跨上下文提交。
+  const preserveNameDraft =
+    objectNameEditing.value &&
+    payload.objectId === objectId.value &&
+    payload.identity?.labelId === identity.value?.labelId;
   objectId.value = payload.objectId;
   // 每次快照都替换，兼容旧消息缺少 identity 时也不会残留上一个对象信息。
   identity.value =
     payload.objectId === null ? null : (payload.identity ?? null);
+  if (!preserveNameDraft) {
+    objectNameDraft.value = identity.value?.objectName ?? "";
+    objectNameEditing.value = false;
+  }
   labelOptions.value = payload.labelOptions ?? [];
   schema.value = payload.schema;
   values.value = payload.objectId === null ? null : (payload.values ?? {});
@@ -360,11 +382,31 @@ function handleIdentityLabelChange(value: unknown) {
   sendIdentityChange(option.value, identity.value.objectName);
 }
 
-/** 名称输入沿用首尾空格裁剪；允许清空，避免删除最后一个字符时恢复旧值。 */
+/** 名称输入只维护原始草稿，允许空值及中间态，等待失焦再同步宿主。 */
 function handleObjectNameChange(event: Event) {
   const input = event.target;
-  if (!(input instanceof HTMLInputElement) || !identity.value) return;
-  const name = input.value.trim();
+  if (
+    !(input instanceof HTMLInputElement) ||
+    identityDisabled.value ||
+    !identity.value
+  )
+    return;
+  objectNameDraft.value = input.value;
+}
+
+/** 获得焦点后保留当前输入，防止同一对象的宿主确认快照覆盖草稿。 */
+function handleObjectNameFocus() {
+  if (identityDisabled.value || !identity.value) return;
+  objectNameEditing.value = true;
+}
+
+/** 失焦时统一裁剪并提交，切换上下文或未修改名称不会产生额外身份变更。 */
+function handleObjectNameBlur() {
+  if (!objectNameEditing.value) return;
+  objectNameEditing.value = false;
+  if (identityDisabled.value || !identity.value) return;
+  const name = objectNameDraft.value.trim();
+  objectNameDraft.value = name;
   sendIdentityChange(identity.value.labelId, name);
 }
 
@@ -384,6 +426,7 @@ function sendIdentityChange(labelId: number, objectName: string) {
     labelName: option?.label ?? identity.value.labelName,
     objectName,
   };
+  objectNameDraft.value = objectName;
   emit("annotation-identity-change", {
     objectId: objectId.value,
     labelId,
@@ -448,6 +491,7 @@ async function handleQualitySave() {
 
 <style scoped lang="less">
 .scenario-property-panel {
+  --spp-header-height: 72px;
   display: flex;
   width: 100%;
   height: 100%;
@@ -462,12 +506,16 @@ async function handleQualitySave() {
   box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
+.scenario-property-panel--identity {
+  /* 2D 身份面板与标注对象栏对齐；其他公共入口保留原有外观。 */
+  --spp-header-height: 55px;
+
+  border-radius: 8px;
+}
+
 .spp-header {
-  display: flex;
-  flex: 0 0 72px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
+  box-sizing: border-box;
+  flex: 0 0 var(--spp-header-height);
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -484,7 +532,6 @@ async function handleQualitySave() {
   justify-content: center;
   padding: 0;
   color: var(--dm-text-2);
-  font-size: 0.2rem;
   line-height: 1;
 }
 
@@ -502,9 +549,28 @@ async function handleQualitySave() {
   overflow: visible;
 }
 
-/* 固定字段末项不留额外间距，动态属性表单的顶部留白统一承接两区间距。 */
-.spp-identity :deep(.ant-form-item:last-child) {
+.scenario-property-panel--identity .spp-content :deep(.scenario-property-form) {
+  /* 动态属性与身份字段使用相同的 16px 留白，避免控件左右错位。 */
+  padding: 16px;
+}
+
+.scenario-property-panel--identity .spp-content :deep(.ant-form-item) {
+  /* 身份及旧属性渲染器采用同一字段间距，避免混用组件库默认的 24px。 */
+  margin-bottom: 16px;
+}
+
+.scenario-property-panel--identity
+  .spp-content
+  :deep(.ant-form-item:last-child) {
+  /* 末项间距由下一区域的内边距承接，不叠加两份留白。 */
   margin-bottom: 0;
+}
+
+.scenario-property-panel--identity
+  .spp-content
+  :deep(.dynamic-form-panel .form-panel) {
+  /* schema 渲染器使用 gap，与身份字段及旧属性渲染器保持一致。 */
+  gap: 16px;
 }
 
 .spp-quality {
@@ -512,7 +578,7 @@ async function handleQualitySave() {
   flex: 0 0 auto;
   flex-direction: column;
   /* 短视口优先保留面板标题与保存入口，批注正文在剩余高度内滚动。 */
-  max-height: min(360px, calc(100% - 72px));
+  max-height: min(360px, calc(100% - var(--spp-header-height)));
   min-height: 0;
   overflow: hidden;
   border-top: 1px solid var(--dm-border-2);
