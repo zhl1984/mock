@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import {
   computed,
   h,
@@ -413,7 +414,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 t("qualityTask.detail.taskCode")
               }}</span>
               <span class="quality-task-basic-value">{{
-                detail.id || "--"
+                detail.id ?? DEFAULT_EMPTY_TEXT
               }}</span>
             </div>
             <div class="quality-task-basic-item">
@@ -421,7 +422,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 t("qualityTask.detail.relatedTask")
               }}</span>
               <span class="quality-task-basic-value">{{
-                detail.annotationTaskName || "--"
+                detail.annotationTaskName || DEFAULT_EMPTY_TEXT
               }}</span>
             </div>
             <div class="quality-task-basic-item">
@@ -429,7 +430,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 t("qualityTask.detail.operator")
               }}</span>
               <span class="quality-task-basic-value">{{
-                detail.inspectorName || "--"
+                detail.inspectorName || DEFAULT_EMPTY_TEXT
               }}</span>
             </div>
             <div class="quality-task-basic-item">

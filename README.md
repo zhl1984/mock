@@ -22,18 +22,20 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 | HTTP 客户端  | Axios          | `1.8.x`      | 请求后端接口                                           |
 | UI 组件库    | Ant Design Vue | `4.2.x`      | 表单、表格、卡片等管理端组件                           |
 | CSS 预处理器 | Less           | `4.2.x`      | 样式组织和通用工具类生成                               |
-| 包管理器     | Yarn           | `1.22.x`     | 依赖安装与脚本管理                                     |
+| 包管理器     | Yarn           | `4.16.0`     | 依赖安装与脚本管理                                     |
 
 版本选择以成熟、兼容和便于维护为原则。正式初始化时应锁定依赖版本并提交 `yarn.lock`，后续升级需经过兼容性验证。
 
 ## 运行环境建议
 
 - Node.js：`22.x LTS`
-- Yarn：`1.22.x`
+- Yarn：`4.16.0`
 - 浏览器：Chrome、Edge、Firefox、Safari 的现代版本
 - 编辑器：Visual Studio Code
 
 ## 本地开发
+
+场景通信 SDK 以固定文件名 IIFE 文件发布，外部通过普通 `<script>` 引入。接入方法见 [场景接入通讯](src/views/scenario-iframe/场景接入通讯.md)。
 
 ```bash
 yarn install
@@ -48,6 +50,8 @@ yarn lint
 yarn type-check
 yarn build
 ```
+
+安装依赖后，Husky 会注册 `pre-commit` 钩子。提交时会对暂存区中的代码执行 Prettier 和 ESLint；未使用的导入、变量或参数等 ESLint 错误会阻止提交，需修复后重新暂存并提交。
 
 ## 项目目标
 

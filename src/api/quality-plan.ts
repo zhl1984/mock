@@ -6,6 +6,8 @@ export type QualityPlanScope = "full" | "sample";
 // 执行方式和分配方式由字典驱动，页面模型不锁死未来取值。
 export type QualityExecutionMode = string;
 export type QualityAssignmentMode = string;
+export type QualityPlanDataFlow = "selfReview";
+export type QualityPlanReviewMode = "ORIGINAL_REVIEWER" | "TEAM_REVIEWER";
 
 export type QualityPlanDictionaryOption = {
   value: string;
@@ -37,9 +39,12 @@ export type QualityPlanLevel = {
   sampleRate?: number;
   executionMode: QualityExecutionMode;
   assignmentMode: QualityAssignmentMode;
+  /** 新设计稿中的节点流转方式；接口字段上线前仅供表单本地展示。 */
+  dataFlow?: QualityPlanDataFlow;
 };
 
 export type QualityPlanListItem = {
+  dataFlow: QualityPlanDataFlow;
   id: number;
   name: string;
   description: string;
@@ -48,17 +53,20 @@ export type QualityPlanListItem = {
 
 export type QualityPlan = {
   id: number;
+  versionId: number;
   name: string;
   description: string;
   levels: QualityPlanLevel[];
 };
 
-export type QualityPlanInput = Omit<QualityPlan, "id">;
+export type QualityPlanInput = Omit<QualityPlan, "id" | "versionId">;
 
 export type QualityPlanListParams = {
   keyword?: string;
+  levelCount?: number[];
   page?: number;
   pageSize?: number;
+  reviewMode?: QualityPlanReviewMode[];
 };
 
 export type QualityPlanListResult = {
@@ -78,16 +86,20 @@ type QualitySchemeLevelDto = {
   samplingRatio: number;
   executionType: string;
   assignmentType: string;
+  reviewMode: "ORIGINAL_REVIEWER";
 };
 
-type QualitySchemeLevelRequestDto = Omit<QualitySchemeLevelDto, "id"> & {
-  id?: number;
+type QualitySchemeLevelRequestDto = {
+  levelName: string;
+  samplingRatio: number;
+  reviewMode: "ORIGINAL_REVIEWER";
 };
 
 type QualitySchemeRequestDto = {
   schemeName: string;
   schemeDescription: string | null;
   levels: QualitySchemeLevelRequestDto[];
+  versionId?: number;
 };
 
 type QualitySchemeListItemDto = {
@@ -95,6 +107,7 @@ type QualitySchemeListItemDto = {
   schemeName: string;
   schemeDescription?: string | null;
   levelCount: number;
+  reviewModes: Array<"ORIGINAL_REVIEWER">;
 };
 
 type QualitySchemeDetailDto = {
@@ -102,6 +115,7 @@ type QualitySchemeDetailDto = {
   schemeName: string;
   schemeDescription?: string | null;
   levels: QualitySchemeLevelDto[];
+  versionId: number;
 };
 
 type QualitySchemePageDto = {
@@ -112,7 +126,7 @@ type QualitySchemePageDto = {
 };
 
 type QualitySchemeResponse<T> = {
-  code: string;
+  code: string | number;
   message?: string;
   data: T | null;
 };
@@ -128,11 +142,6 @@ export class QualityPlanApiError extends Error {
   }
 }
 
-/** 把页面检查范围转换为后端枚举值。 */
-function toCheckScopeDto(scope: QualityPlanScope): QualitySchemeCheckScopeDto {
-  return scope === "full" ? "FULL" : "SAMPLED";
-}
-
 /** 把后端检查范围转换为页面字典值。 */
 function fromCheckScopeDto(
   scope: QualitySchemeCheckScopeDto,
@@ -140,19 +149,9 @@ function fromCheckScopeDto(
   return scope === "FULL" ? "full" : "sample";
 }
 
-/** 转换当前固定字典值，同时允许未来字典值由模块透传。 */
-function toExecutionTypeDto(mode: QualityExecutionMode): string {
-  return mode === "single" ? "SINGLE" : mode;
-}
-
 /** 转换执行方式响应值，未知值保持不变。 */
 function fromExecutionTypeDto(type: string): QualityExecutionMode {
   return type === "SINGLE" ? "single" : type;
-}
-
-/** 转换当前固定分配值，同时允许未来字典值由模块透传。 */
-function toAssignmentTypeDto(mode: QualityAssignmentMode): string {
-  return mode === "automatic" ? "AUTO" : mode;
 }
 
 /** 转换分配方式响应值，未知值保持不变。 */
@@ -178,6 +177,7 @@ function validateTextLength(
 /** 将页面提交模型规范化并转换为正式接口请求 DTO。 */
 function toQualitySchemeRequestDto(
   input: QualityPlanInput,
+  versionId?: number,
 ): QualitySchemeRequestDto {
   const schemeName = input.name.trim();
   const schemeDescription = input.description.trim();
@@ -194,7 +194,7 @@ function toQualitySchemeRequestDto(
   }
 
   const normalizedLevelNames = new Set<string>();
-  const levels = input.levels.map((level, index) => {
+  const levels = input.levels.map((level) => {
     const levelName = level.name.trim();
 
     validateTextLength(levelName, "质检层级名称", 1, 50);
@@ -215,22 +215,10 @@ function toQualitySchemeRequestDto(
     ) {
       throw new QualityPlanApiError("160025", "抽样比例需为 1～100 的整数");
     }
-    if (
-      level.id !== undefined &&
-      (!Number.isInteger(level.id) || level.id < 1)
-    ) {
-      throw new QualityPlanApiError("160024", "质检层级 ID 不合法");
-    }
-
     return {
-      ...(level.id === undefined ? {} : { id: level.id }),
       levelName,
-      levelOrder: index + 1,
-      checkScope: toCheckScopeDto(level.scope),
       samplingRatio,
-      // executionMode 和 assignmentMode 不做未来值校验，交由服务端字典处理。
-      executionType: toExecutionTypeDto(level.executionMode),
-      assignmentType: toAssignmentTypeDto(level.assignmentMode),
+      reviewMode: "ORIGINAL_REVIEWER" as const,
     };
   });
 
@@ -238,6 +226,7 @@ function toQualitySchemeRequestDto(
     schemeName,
     schemeDescription: schemeDescription || null,
     levels,
+    ...(versionId === undefined ? {} : { versionId }),
   };
 }
 
@@ -252,6 +241,7 @@ function toQualityPlanLevel(level: QualitySchemeLevelDto): QualityPlanLevel {
     sampleRate: level.samplingRatio,
     executionMode: fromExecutionTypeDto(level.executionType),
     assignmentMode: fromAssignmentTypeDto(level.assignmentType),
+    dataFlow: "selfReview",
   };
 }
 
@@ -260,6 +250,7 @@ function toQualityPlanListItem(
   item: QualitySchemeListItemDto,
 ): QualityPlanListItem {
   return {
+    dataFlow: "selfReview",
     id: item.id,
     name: item.schemeName,
     description: item.schemeDescription ?? "",
@@ -269,8 +260,15 @@ function toQualityPlanListItem(
 
 /** 将详情 DTO 转换为页面详情模型。 */
 function toQualityPlan(detail: QualitySchemeDetailDto): QualityPlan {
+  if (!Number.isInteger(detail.versionId) || detail.versionId < 1) {
+    throw new QualityPlanApiError("INVALID_RESPONSE", "质量方案版本数据无效");
+  }
+  if (!Array.isArray(detail.levels)) {
+    throw new QualityPlanApiError("INVALID_RESPONSE", "质量方案节点数据无效");
+  }
   return {
     id: detail.id,
+    versionId: detail.versionId,
     name: detail.schemeName,
     description: detail.schemeDescription ?? "",
     levels: detail.levels
@@ -288,9 +286,9 @@ function unwrapQualitySchemeResponse<T>(
   response: QualitySchemeResponse<T>,
   emptyDataMessage: string,
 ): T {
-  if (response.code !== "0") {
+  if (String(response.code) !== "0") {
     throw new QualityPlanApiError(
-      response.code,
+      String(response.code),
       response.message ?? "质量方案接口请求失败",
     );
   }
@@ -307,20 +305,38 @@ export async function getQualityPlanListApi(
 ): Promise<QualityPlanListResult> {
   const pageNo = params.page ?? QUALITY_PLAN_DEFAULT_PAGE;
   const pageSize = params.pageSize ?? QUALITY_PLAN_DEFAULT_PAGE_SIZE;
+  // 节点层数支持多选和 0，但任一非法值都不能发送给分页接口。
+  if (
+    params.levelCount?.some(
+      (levelCount) => !Number.isSafeInteger(levelCount) || levelCount < 0,
+    )
+  ) {
+    throw new QualityPlanApiError("100001", "节点数量必须为非负整数");
+  }
   const response = await http.get<QualitySchemeResponse<QualitySchemePageDto>>(
     "/quality-schemes",
     {
       params: {
         keyword: params.keyword?.trim() || undefined,
+        ...(params.levelCount?.length
+          ? { levelCount: params.levelCount.join(",") }
+          : {}),
         pageNo,
         pageSize,
+        ...(params.reviewMode?.length
+          ? { reviewMode: params.reviewMode.join(",") }
+          : {}),
       },
+      redirectOnNotFound: false,
     },
   );
   const page = unwrapQualitySchemeResponse(
     response.data,
     "质量方案列表数据为空",
   );
+  if (!Array.isArray(page.list)) {
+    throw new QualityPlanApiError("INVALID_RESPONSE", "质量方案列表结构无效");
+  }
 
   return {
     list: page.list.map(toQualityPlanListItem),
@@ -336,7 +352,7 @@ export async function getQualityPlanDetailApi(
 ): Promise<QualityPlan> {
   const response = await http.get<
     QualitySchemeResponse<QualitySchemeDetailDto>
-  >(`/quality-schemes/${id}`);
+  >(`/quality-schemes/${id}`, { redirectOnNotFound: false });
   return utils.cloneDeep(
     toQualityPlan(
       unwrapQualitySchemeResponse(response.data, "质量方案详情数据为空"),
@@ -350,7 +366,9 @@ export async function createQualityPlanApi(
 ): Promise<QualityPlan> {
   const response = await http.post<
     QualitySchemeResponse<QualitySchemeDetailDto>
-  >("/quality-schemes", toQualitySchemeRequestDto(input));
+  >("/quality-schemes", toQualitySchemeRequestDto(input), {
+    redirectOnNotFound: false,
+  });
   return utils.cloneDeep(
     toQualityPlan(
       unwrapQualitySchemeResponse(response.data, "新增质量方案未返回数据"),
@@ -358,14 +376,20 @@ export async function createQualityPlanApi(
   );
 }
 
-/** 整体更新质量方案，保留已有层级 ID 并按数组顺序生成 levelOrder。 */
+/** 携带当前版本整体更新方案；服务端按节点数组顺序生成新版本。 */
 export async function updateQualityPlanApi(
   id: number,
+  versionId: number,
   input: QualityPlanInput,
 ): Promise<QualityPlan> {
+  if (!Number.isInteger(versionId) || versionId < 1) {
+    throw new QualityPlanApiError("160036", "质量方案版本不能为空");
+  }
   const response = await http.put<
     QualitySchemeResponse<QualitySchemeDetailDto>
-  >(`/quality-schemes/${id}`, toQualitySchemeRequestDto(input));
+  >(`/quality-schemes/${id}`, toQualitySchemeRequestDto(input, versionId), {
+    redirectOnNotFound: false,
+  });
   return utils.cloneDeep(
     toQualityPlan(
       unwrapQualitySchemeResponse(response.data, "更新质量方案未返回数据"),
@@ -377,10 +401,11 @@ export async function updateQualityPlanApi(
 export async function deleteQualityPlanApi(id: number): Promise<void> {
   const response = await http.delete<QualitySchemeResponse<null>>(
     `/quality-schemes/${id}`,
+    { redirectOnNotFound: false },
   );
-  if (response.data.code !== "0") {
+  if (String(response.data.code) !== "0") {
     throw new QualityPlanApiError(
-      response.data.code,
+      String(response.data.code),
       response.data.message ?? "删除质量方案失败",
     );
   }

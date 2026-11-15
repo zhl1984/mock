@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import {
   computed,
   h,
@@ -402,7 +403,7 @@ watch(taskId, (nextTaskId, previousTaskId) => {
                 t("annotationTask.detail.taskCode")
               }}</span>
               <span class="annotation-task-basic-value">{{
-                detail.projectCode || "--"
+                detail.projectCode || DEFAULT_EMPTY_TEXT
               }}</span>
             </div>
             <div

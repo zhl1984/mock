@@ -99,7 +99,6 @@ defineExpose({ getInstance, resize });
 
 .charts-empty :deep(.ant-empty-description) {
   margin-inline: 0;
-  color: var(--dm-text-3);
   text-align: center;
 }
 </style>

@@ -1,4 +1,4 @@
-import type { CreateProjectParams, ProjectDetail } from "@/api/project";
+import type { ProjectDetail } from "@/api/project";
 
 export type ProjectModalMode = "create" | "view";
 export type ProjectStepKey = "basic" | "scene" | "members" | "dataSource";
@@ -39,4 +39,3 @@ export interface ProjectStepExpose<TForm> {
   getForm: () => TForm;
 }
 export type ProjectDetailForForm = ProjectDetail;
-export type ProjectCreateFormParams = CreateProjectParams;

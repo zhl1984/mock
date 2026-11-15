@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal } from "ant-design-vue";
@@ -47,15 +48,9 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     width: 240,
   },
   {
-    title: t("modelConfig.connectModal.purpose"),
-    dataIndex: "description",
-    key: "description",
-    width: 220,
-  },
-  {
     title: t("modelConfig.modelList.selfIterationStatus"),
-    dataIndex: "selfIterationSupported",
-    key: "selfIterationSupported",
+    dataIndex: "selfIterationEnabled",
+    key: "selfIterationEnabled",
     width: 180,
     dmFilter: {
       type: "enum",
@@ -75,6 +70,12 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     dataIndex: "confidence",
     key: "confidence",
     width: 160,
+  },
+  {
+    title: t("modelConfig.modelList.description"),
+    dataIndex: "description",
+    key: "description",
+    width: 220,
   },
   {
     title: t("modelConfig.modelList.actions"),
@@ -101,10 +102,12 @@ function handleSearchInput(value: string): void {
 /** 打开删除确认并通知页面层执行删除。 */
 function handleDeleteModel(model: ModelRecord): void {
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("modelConfig.deleteModal.title"),
     content: t("modelConfig.deleteModal.description", { name: model.name }),
-    okText: t("modelConfig.deleteModal.confirm"),
-    cancelText: t("modelConfig.connectModal.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     centered: true,
     onOk: () => emit("delete", model),
@@ -150,10 +153,10 @@ function handleDeleteModel(model: ModelRecord): void {
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'description'"
           ><span class="model-purpose">{{
-            record.description || "-"
+            record.description || DEFAULT_EMPTY_TEXT
           }}</span></template
         >
-        <template v-else-if="column.key === 'selfIterationSupported'"
+        <template v-else-if="column.key === 'selfIterationEnabled'"
           ><a-tag :class="iterationStatusClass[record.status]">{{
             t(`modelConfig.modelList.status.${record.status}`)
           }}</a-tag></template

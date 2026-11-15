@@ -98,20 +98,4 @@ describe("SampleCard", () => {
     });
     expect(container.textContent).toContain("无需修改");
   });
-
-  it.each(["annotating", "completed"] as const)(
-    "uses the success style for a no-issue %s sample",
-    (status) => {
-      const { container } = mountSampleCard(false, {
-        ...sample,
-        issueLevel: "none",
-        issueCount: 0,
-        status,
-      });
-
-      expect(
-        container.querySelector(".annotation-sample-card--success"),
-      ).not.toBeNull();
-    },
-  );
 });

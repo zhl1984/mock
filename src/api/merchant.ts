@@ -12,7 +12,7 @@ export interface Merchant {
 }
 export interface MerchantListQuery {
   keyword?: string;
-  sortField?: string;
+  sortField?: "expireDate";
   ascSort?: boolean;
   pageNo: number;
   pageSize: number;
@@ -24,7 +24,8 @@ export interface MerchantListResult {
   list: Merchant[];
 }
 export type MerchantForm = Omit<Merchant, "id" | "loginPassword"> & {
-  loginPassword: string;
+  // 新增页提供初始密码；编辑资料时不提交详情密码掩码。
+  loginPassword?: string;
 };
 interface ApiResponse<T> {
   code: string | number;
@@ -78,4 +79,17 @@ export async function deleteMerchantApi(id: number): Promise<void> {
     await http.delete<ApiResponse<unknown>>(`/merchants/${id}`),
     i18n.global.t("merchantManagement.feedback.deleteFailed"),
   );
+}
+
+/** 按目标商户 ID 重置管理员密码；成功响应允许 data 为 null。 */
+export async function resetMerchantPasswordApi(id: number): Promise<void> {
+  const fallback = i18n.global.t("merchantManagement.feedback.resetFailed");
+  const response = await http.patch<ApiResponse<null>>(
+    `/merchants/${id}/password/reset`,
+    {},
+  );
+  // 接口成功只由业务码决定，不能要求 data 非空。
+  if (String(response.data.code) !== "0") {
+    throw new Error(response.data.message || fallback);
+  }
 }

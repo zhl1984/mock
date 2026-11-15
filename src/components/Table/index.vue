@@ -5,11 +5,12 @@
 >
 import { computed, h, ref, useAttrs, useSlots, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import ATable from "ant-design-vue/es/table";
-import AEmpty from "ant-design-vue/es/empty";
+import { FileExcelOutlined, ReloadOutlined } from "@ant-design/icons-vue";
+import message from "ant-design-vue/es/message";
 import ColumnManager from "./ColumnManager.vue";
 import utils from "@/utils";
 import { deepMap } from "@/utils/tree";
+import { exportTableExcel, filterExcelColumns } from "@/utils/exportExcel";
 import type { TableProps, TablePaginationConfig } from "ant-design-vue";
 import type {
   DmAppTableProps,
@@ -26,6 +27,8 @@ import {
   type DmFilterValue,
 } from "./utils/dm-filter.ts";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table.ts";
+import { resolveColumnLayout } from "./utils/column-layout";
+import { resolveCellText } from "./utils/cell-text";
 
 // 全局注册器会统一增加 Dm 前缀，因此组件自身只声明业务名称。
 defineOptions({ name: "AppTable", inheritAttrs: false });
@@ -34,6 +37,8 @@ const props = withDefaults(defineProps<DmTableProps<RecordType>>(), {
   tableTitle: false,
   pagination: true,
   columnManager: true,
+  preserveFixedColumnWidth: true,
+  exportExcel: false,
   // Vue 会把缺省 Boolean Prop 解析为 false，这里恢复 a-table 的原生默认值。
   showHeader: true,
   mode: "client",
@@ -52,6 +57,9 @@ const appTablePropsKeys = [
   "pagination",
   "tableTitle",
   "columnManager",
+  "preserveFixedColumnWidth",
+  "exportExcel",
+  "onRefresh",
 ] as const satisfies ReadonlyArray<keyof DmAppTableProps>;
 const deprecatedATableProps = [
   "onChange",
@@ -61,6 +69,24 @@ const deprecatedATableProps = [
   "onPaginationChange",
 ] as const;
 const currentColumns = ref<DmTableRuntimeColumn[]>([]);
+const exportLoading = ref(false);
+const showRefresh = computed(() => typeof props.onRefresh === "function");
+/** 标题或任一工具入口启用时保留标题区，避免关闭标题后隐藏独立工具按钮。 */
+const showHeaderToolbar = computed(
+  () =>
+    props.tableTitle !== false ||
+    Boolean(props.exportExcel) ||
+    showRefresh.value ||
+    Boolean(slots.titleTool) ||
+    props.columnManager !== false,
+);
+// 与原生 Table 的 loading 语义一致，同时控制按钮禁用和刷新图标旋转。
+// loading 对象默认开启 spinning，delay 期间也应阻止重复请求。
+const refreshDisabled = computed(() =>
+  typeof props.loading === "boolean"
+    ? props.loading
+    : props.loading != null && (props.loading.spinning ?? true),
+);
 const currentDataSource = ref<RecordType[]>([]);
 const displaySourceData = ref<RecordType[]>([]);
 const query = ref<DmTableQuery>({
@@ -158,7 +184,7 @@ const resolvedColumns = computed(() => {
         columnKeys.add(normalizedKey);
       }
       const normalizedColumn =
-        rawKey === undefined ? column : { ...column, key: rawKey };
+        rawKey === undefined ? { ...column } : { ...column, key: rawKey };
       if (
         normalizedColumn.children?.length ||
         !normalizedColumn.dmFilter ||
@@ -226,9 +252,11 @@ function syncQueryToColumns(
       return {
         ...column,
         filteredValue:
+          // 原生清空返回 null；保持受控空态，不能包装成 [null] 误触发高亮。
           filterValue === undefined ||
+          filterValue === null ||
           (filterType && isEmptyFilterInput(filterValue, filterType))
-            ? undefined
+            ? null
             : Array.isArray(filterValue)
               ? filterValue
               : [filterValue],
@@ -263,19 +291,45 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
   keys.forEach((key) => {
     delete forwarded[key];
   });
+  const layout = resolveColumnLayout(
+    syncQueryToColumns(
+      props.columnManager ? currentColumns.value : resolvedColumns.value,
+    ),
+    {
+      enabled: props.preserveFixedColumnWidth,
+      tableLayout: forwarded.tableLayout,
+      scrollX: props.scroll?.x,
+      // Antdv 会在后续插入辅助列，其宽度预算未知时保留原生布局。
+      auxiliaryColumns: Boolean(
+        props.rowSelection ||
+          props.expandedRowRender ||
+          props.childrenColumnName ||
+          props.components ||
+          props.dataSource?.some((record) => "children" in record),
+      ),
+    },
+  );
   return {
     ...forwarded,
     // 如果关闭了字段管理功能，columnManager组件就无法同步数据，就需要用原始数据
-    columns: syncQueryToColumns(
-      props.columnManager ? currentColumns.value : resolvedColumns.value,
-    ),
+    columns: layout.columns,
     dataSource: displaySourceData.value,
     pagination: syncQueryToPagination(resolvedPagination.value),
-    scroll: resolvedScroll.value,
-    tableLayout: forwarded.tableLayout ?? "fixed",
+    scroll: { ...resolvedScroll.value, x: layout.scrollX },
+    tableLayout: layout.tableLayout,
+    transformCellText: handleTransformCellText,
     onChange: handleTableChange,
   } as Partial<TableProps>;
 });
+
+/** 在 customRender、bodyCell slot 之后处理；调用方转换优先，默认仅兜底基础空值。 */
+const handleTransformCellText: NonNullable<TableProps["transformCellText"]> = (
+  context,
+) => {
+  // 显式提供转换函数即由调用方接管，空返回值也不再补占位文本。
+  if (props.transformCellText) return props.transformCellText(context);
+  return resolveCellText(context.text);
+};
 
 const forwardedSlotNames = computed(() =>
   Object.keys(slots).filter(
@@ -435,10 +489,58 @@ function handleColumnChange(columns: DmTableRuntimeColumn[]) {
   emit("column-change", columns as unknown as DmTableColumn<RecordType>[]);
 }
 
+/** 复用表格当前数据，自定义导出与默认转换共用 excel 显隐过滤规则。 */
+async function handleExportExcel(): Promise<void> {
+  // 异步导出完成前锁定入口，自定义回调同样遵守防重复规则。
+  if (!props.exportExcel || exportLoading.value) return;
+  exportLoading.value = true;
+  try {
+    const { columns, dataSource } = mergedTableProps.value;
+    const exportColumns = (columns ?? []) as DmTableColumn<RecordType>[];
+    const currentTableData = (dataSource ?? []) as RecordType[];
+    if (typeof props.exportExcel === "function") {
+      // 默认转换内部已过滤；仅自定义入口在回调前应用相同规则。
+      await props.exportExcel(
+        filterExcelColumns(exportColumns),
+        currentTableData,
+        query.value,
+      );
+    } else {
+      const fallbackName = t("components.table.exportFileName");
+      const fileName = (props.tableTitle || "").trim() || fallbackName;
+      await exportTableExcel({
+        fileName,
+        sheets: [
+          {
+            sheetName: "Sheet1",
+            columns: exportColumns,
+            tableData: currentTableData,
+          },
+        ],
+      });
+    }
+  } catch (error) {
+    // 点击事件统一处理 rejected Promise，恢复后允许用户重试。
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("components.table.exportFailed"),
+    );
+  } finally {
+    exportLoading.value = false;
+  }
+}
+
 const emit = defineEmits<{
   (event: "column-change", columns: DmTableColumn<RecordType>[]): void;
   (event: "filter", payload: DmTableQuery): void;
 }>();
+
+/** 回调由页面负责请求与异常处理，查询快照避免调用方污染内部状态。 */
+function handleRefresh(): void | Promise<void> {
+  if (!props.onRefresh || refreshDisabled.value) return;
+  return props.onRefresh(utils.cloneDeep(query.value));
+}
 
 /** 开发环境禁止继续传入会与统一 filter 事件冲突的原生查询监听器。 */
 watch(props, () => {
@@ -476,19 +578,38 @@ watch(
 
 <template>
   <section class="dm-table">
-    <header
-      v-if="
-        props.tableTitle !== false ||
-        $slots.titleTool ||
-        props.columnManager !== false
-      "
-      class="dm-table__header"
-    >
+    <header v-if="showHeaderToolbar" class="dm-table__header">
       <h3 v-if="props.tableTitle" class="dm-table__title font-xl">
         {{ props.tableTitle }}
       </h3>
       <div class="dm-table__tools">
         <slot name="titleTool" />
+        <a-tooltip
+          v-if="props.exportExcel"
+          :title="t('components.table.exportExcel')"
+        >
+          <AButton
+            size="large"
+            :loading="exportLoading"
+            :aria-label="t('components.table.exportExcel')"
+            @click="handleExportExcel"
+          >
+            <template #icon><FileExcelOutlined /></template>
+          </AButton>
+        </a-tooltip>
+        <a-tooltip v-if="showRefresh" :title="t('components.table.refresh')">
+          <AButton
+            size="large"
+            :disabled="refreshDisabled"
+            :aria-label="t('components.table.refresh')"
+            @click="handleRefresh"
+          >
+            <template #icon>
+              <!-- 按钮会缩放直接子 span；外层承接缩放，避免干扰内层图标的旋转起点。 -->
+              <span><ReloadOutlined :spin="refreshDisabled" /></span>
+            </template>
+          </AButton>
+        </a-tooltip>
         <ColumnManager
           v-if="props.columnManager !== false"
           :columns="resolvedColumns"

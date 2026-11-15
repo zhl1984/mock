@@ -1,0 +1,309 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import type { FormInstance } from "ant-design-vue";
+import type { RuleObject } from "ant-design-vue/es/form/interface";
+import { useI18n } from "vue-i18n";
+
+import type { MemberRecordDto } from "@/api/member-management";
+import { MemberRoleCode } from "@/constants/member";
+import { useMemberStore } from "@/stores/member";
+
+export type MemberFormMode = "create" | "edit";
+
+export interface MemberFormValues {
+  account: string;
+  groupId?: number;
+  name: string;
+  phone: string;
+  remark: string;
+  roleId?: number;
+}
+
+const props = withDefaults(
+  defineProps<{
+    accountError?: string;
+    member?: MemberRecordDto | null;
+    mode: MemberFormMode;
+    submitting?: boolean;
+  }>(),
+  { accountError: "", member: null, submitting: false },
+);
+const emit = defineEmits<{
+  cancel: [];
+  submit: [values: MemberFormValues];
+  "update:accountError": [value: string];
+}>();
+const { t } = useI18n();
+const memberStore = useMemberStore();
+const formRef = ref<FormInstance>();
+const form = reactive<MemberFormValues>({
+  account: "",
+  groupId: undefined,
+  name: "",
+  phone: "",
+  remark: "",
+  roleId: undefined,
+});
+const isEdit = computed(() => props.mode === "edit");
+/** 编辑系统管理员本人时，角色与所属分组均锁定为原值。 */
+const isEditingSystemAdministrator = computed(
+  () =>
+    isEdit.value &&
+    props.member?.roleCode === MemberRoleCode.SystemAdministrator,
+);
+const loadingOptions = computed(() => memberStore.status === "loading");
+/** 普通成员不展示系统管理员，系统管理员本人仅保留当前角色用于只读回显。 */
+const roleOptions = computed(() =>
+  memberStore.roles
+    .filter((role) => {
+      if (role.roleCode !== MemberRoleCode.SystemAdministrator) return true;
+      return (
+        isEditingSystemAdministrator.value && role.id === props.member?.roleId
+      );
+    })
+    .map((role) => ({ label: role.roleName, value: role.id })),
+);
+const groupOptions = computed(() =>
+  memberStore.groups.map((group) => ({
+    label: group.groupName,
+    value: group.id,
+  })),
+);
+// const submitTextKey = computed(() =>
+//   isEdit.value ? "memberManagement.form.save" : "memberManagement.form.create",
+// );
+
+/** 将当前成员快照回显到表单，新增模式则恢复初始值。 */
+function resetForm(): void {
+  const member = isEdit.value ? props.member : null;
+  Object.assign(form, {
+    account: member?.loginName ?? "",
+    groupId: member?.workGroupId ?? undefined,
+    name: member?.userName ?? "",
+    phone: member?.phone ?? "",
+    remark: member?.jobDescription ?? "",
+    roleId: member?.roleId ?? undefined,
+  });
+  formRef.value?.clearValidate();
+}
+
+/** 校验必填字段后提交表单快照，系统管理员提交时强制移除分组。 */
+async function handleSubmit(): Promise<void> {
+  if (props.submitting) return;
+  await formRef.value?.validate();
+  emit("submit", {
+    ...form,
+    groupId: isEditingSystemAdministrator.value ? undefined : form.groupId,
+  });
+}
+
+/** 账号重新输入后清除后端唯一性错误。 */
+function handleAccountInput(): void {
+  if (props.accountError) emit("update:accountError", "");
+}
+
+/** 非提交期间允许返回列表。 */
+function handleCancel(): void {
+  if (!props.submitting) emit("cancel");
+}
+
+const rules: Record<string, RuleObject[]> = {
+  account: [
+    {
+      required: true,
+      whitespace: true,
+      message: t("memberManagement.form.validation.account"),
+      trigger: "blur",
+    },
+  ],
+  name: [
+    {
+      required: true,
+      whitespace: true,
+      message: t("memberManagement.form.validation.name"),
+      trigger: "blur",
+    },
+  ],
+  phone: [
+    {
+      required: true,
+      whitespace: true,
+      message: t("memberManagement.form.validation.phone"),
+      trigger: "blur",
+    },
+  ],
+  roleId: [
+    {
+      required: true,
+      message: t("memberManagement.form.validation.role"),
+      trigger: "change",
+    },
+  ],
+};
+
+watch(
+  () => [props.mode, props.member] as const,
+  () => resetForm(),
+  { immediate: true },
+);
+
+watch(
+  isEditingSystemAdministrator,
+  (isSystemAdministrator) => {
+    // 编辑系统管理员时立即清空分组，避免保存不可见的历史关联。
+    if (isSystemAdministrator) form.groupId = undefined;
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <section class="member-form-panel secondary-form-page">
+    <div class="mfp-scroll secondary-form-body">
+      <a-form
+        ref="formRef"
+        class="mfp-form"
+        layout="vertical"
+        :model="form"
+        :rules="rules"
+        size="middle"
+      >
+        <a-form-item
+          :help="accountError || undefined"
+          :label="t('memberManagement.form.fields.account')"
+          name="account"
+          :validate-status="accountError ? 'error' : undefined"
+        >
+          <a-input
+            v-model:value="form.account"
+            :disabled="isEdit"
+            :placeholder="t('memberManagement.form.placeholders.account')"
+            size="middle"
+            @input="handleAccountInput"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="t('memberManagement.form.fields.role')"
+          name="roleId"
+        >
+          <a-select
+            v-model:value="form.roleId"
+            :disabled="isEditingSystemAdministrator"
+            :loading="loadingOptions"
+            :options="roleOptions"
+            :placeholder="t('memberManagement.form.placeholders.role')"
+            size="middle"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="t('memberManagement.form.fields.name')"
+          name="name"
+        >
+          <a-input
+            v-model:value="form.name"
+            :placeholder="t('memberManagement.form.placeholders.name')"
+            size="middle"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="t('memberManagement.form.fields.phone')"
+          name="phone"
+        >
+          <a-input
+            v-model:value="form.phone"
+            :placeholder="t('memberManagement.form.placeholders.phone')"
+            size="middle"
+          />
+        </a-form-item>
+        <a-form-item :label="t('memberManagement.form.fields.group')">
+          <a-select
+            v-model:value="form.groupId"
+            allow-clear
+            :disabled="isEditingSystemAdministrator"
+            :loading="loadingOptions"
+            :options="groupOptions"
+            :placeholder="t('memberManagement.form.placeholders.group')"
+            size="middle"
+          />
+        </a-form-item>
+        <a-form-item :label="t('memberManagement.form.fields.remark')">
+          <a-textarea
+            v-model:value="form.remark"
+            :auto-size="{ minRows: 1, maxRows: 3 }"
+            :maxlength="500"
+            :placeholder="t('memberManagement.form.placeholders.remark')"
+            size="middle"
+          />
+        </a-form-item>
+      </a-form>
+    </div>
+
+    <footer class="mfp-footer secondary-form-footer">
+      <a-button
+        size="large"
+        :loading="submitting"
+        type="primary"
+        @click="handleSubmit"
+      >
+        {{ t("memberManagement.form.create") }}
+      </a-button>
+      <a-button size="large" :disabled="submitting" @click="handleCancel">
+        {{ t("memberManagement.form.cancel") }}
+      </a-button>
+    </footer>
+  </section>
+</template>
+
+<style scoped lang="less">
+.member-form-panel {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.mfp-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.mfp-form {
+  width: 100%;
+  max-width: 816px;
+}
+
+.mfp-form :deep(.ant-form-item) {
+  width: 400px;
+  max-width: 100%;
+}
+
+.mfp-form :deep(.ant-form-item) {
+  margin-bottom: 24px;
+}
+
+.mfp-form :deep(.ant-form-item-label > label) {
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+.mfp-footer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--dm-border-2);
+  background: var(--dm-bg-container);
+}
+
+@media (width <= 900px) {
+  .mfp-form {
+    width: 100%;
+  }
+}
+</style>

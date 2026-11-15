@@ -1,6 +1,7 @@
 import type { TablePaginationConfig, TableProps } from "ant-design-vue";
 import type { SelectValue } from "ant-design-vue/es/select";
 import type { ColumnType } from "ant-design-vue/es/table/interface";
+import type { ExcelCellInput } from "@/utils/exportExcel/types";
 
 export type DmTableFilterType =
   | "text"
@@ -33,12 +34,25 @@ export interface FilterForm {
   strict?: boolean;
 }
 
-/** 在 Ant Design Vue 原生列配置上增加平台级显隐和筛选能力。 */
+/** formatter 支持基础值和带样式单元格；类型导入不增加运行时依赖，日期仍提前转换。 */
+export interface DmTableExcelColumnConfig<RecordType extends object> {
+  title?: string;
+  visible?: boolean;
+  formatter?: (context: {
+    cellValue: unknown;
+    record: RecordType;
+    column: DmTableColumn<RecordType>;
+  }) => ExcelCellInput;
+}
+
+/** 在 Ant Design Vue 原生列配置上增加平台级显隐、筛选及导出元数据。 */
 export interface DmTableColumn<
   RecordType extends object = Record<string, unknown>,
 > extends ColumnType<RecordType> {
   visible?: boolean;
   dmFilter?: DmFilterConfig;
+  excel?: DmTableExcelColumnConfig<RecordType> | false;
+  children?: DmTableColumn<RecordType>[];
 }
 
 /** 组件内部使用的轻量列结构，避免 Vue 反复展开原生递归泛型。 */
@@ -70,6 +84,15 @@ export interface DmTableQuery {
   pagination: { current: number; pageSize: number };
 }
 
+/** true 导出当前表格；自定义函数接收当前显隐列、当前页数据和统一查询状态。 */
+export type DmTableExportExcel<RecordType extends object> =
+  | boolean
+  | ((
+      currentColumns: DmTableColumn<RecordType>[],
+      currentTableData: RecordType[],
+      query: DmTableQuery,
+    ) => void | Promise<void>);
+
 export interface DmAppTableProps<
   RecordType extends object = Record<string, unknown>,
 > {
@@ -78,6 +101,11 @@ export interface DmAppTableProps<
   pagination?: boolean | TablePaginationConfig;
   tableTitle?: string | false;
   columnManager?: boolean | DmTableColumnManagerConfig;
+  /** 固定列保持像素宽度，普通列按原始宽度比例缩放。 */
+  preserveFixedColumnWidth?: boolean;
+  exportExcel?: DmTableExportExcel<RecordType>;
+  /** 刷新入口回调，接收当前查询快照；未提供时隐藏刷新按钮。 */
+  onRefresh?: (query: DmTableQuery) => void | Promise<void>;
 }
 
 /** 原生 Table Props 加上平台标题、列显隐和字段管理器配置。 */

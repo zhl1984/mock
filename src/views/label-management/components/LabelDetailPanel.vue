@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, ref, shallowRef, watch } from "vue";
 
 import { PlusOutlined } from "@ant-design/icons-vue";
@@ -115,12 +116,14 @@ function handleDeleteProperty(property: LabelAttribute): void {
   if (deletingPropertyId.value !== null) return;
 
   Modal.confirm({
+    class: "app-delete-confirm",
+    okType: "primary",
     title: t("labelManagement.property.delete.title"),
     content: t("labelManagement.property.delete.confirm", {
       name: property.attributeName,
     }),
-    okText: t("labelManagement.property.delete.actions.confirm"),
-    cancelText: t("labelManagement.property.delete.actions.cancel"),
+    okText: t("common.confirmAction"),
+    cancelText: t("common.cancel"),
     okButtonProps: { danger: true },
     async onOk() {
       deletingPropertyId.value = property.id;
@@ -263,7 +266,7 @@ watch(selectedNode, (node) => {
                   class="ldp-property-name font-base"
                   :title="property.attributeName"
                 >
-                  {{ property.attributeName || "-" }}
+                  {{ property.attributeName || DEFAULT_EMPTY_TEXT }}
                 </h4>
                 <a-tag class="ldp-property-tag" color="default">{{
                   getPropertyTypeText(property.config.valueType)
@@ -344,7 +347,7 @@ watch(selectedNode, (node) => {
                 "
               >
                 {{ t("labelManagement.detail.fields.min") }}：{{
-                  property.config.constraint.min ?? "-"
+                  property.config.constraint.min ?? DEFAULT_EMPTY_TEXT
                 }}
               </span>
               <span
@@ -354,7 +357,7 @@ watch(selectedNode, (node) => {
                 "
               >
                 {{ t("labelManagement.detail.fields.max") }}：{{
-                  property.config.constraint.max ?? "-"
+                  property.config.constraint.max ?? DEFAULT_EMPTY_TEXT
                 }}
               </span>
               <span
@@ -364,7 +367,7 @@ watch(selectedNode, (node) => {
                 "
               >
                 {{ t("labelManagement.detail.fields.unit") }}：{{
-                  property.config.constraint.unit ?? "-"
+                  property.config.constraint.unit ?? DEFAULT_EMPTY_TEXT
                 }}
               </span>
               <span v-if="property.config.valueType === 'ENUM'">

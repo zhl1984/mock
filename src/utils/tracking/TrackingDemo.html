@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tracking SDK 示例</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        color: #243247;
+        background: #f4f6fa;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        /* 将滚动限制在内容区，避免长文档带动菜单离开视口。 */
+        height: 100dvh;
+        overflow: hidden;
+      }
+      aside {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 24px 16px;
+        color: #fff;
+        background: #17243a;
+      }
+      aside h1 {
+        margin: 0 8px 24px;
+        font-size: 20px;
+      }
+      nav button {
+        display: block;
+        width: 100%;
+        margin: 4px 0;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 6px;
+        color: #d9e3f2;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+      nav button:hover,
+      nav button.active {
+        color: #fff;
+        background: #2f6fbb;
+      }
+      main {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 32px;
+      }
+      .panel {
+        display: none;
+      }
+      .panel.active {
+        display: block;
+      }
+      .tabs {
+        display: flex;
+        gap: 24px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid #c8d2e0;
+      }
+      .tabs button {
+        padding: 12px 0;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        color: #58677d;
+        background: transparent;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected="true"] {
+        color: #2f6fbb;
+        border-bottom-color: #2f6fbb;
+      }
+      .description {
+        color: #58677d;
+        line-height: 1.7;
+      }
+      .form {
+        display: grid;
+        gap: 14px;
+        max-width: 620px;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        color: #58677d;
+      }
+      input,
+      textarea,
+      button {
+        font: inherit;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #c8d2e0;
+        border-radius: 4px;
+        background: #fff;
+      }
+      textarea {
+        min-height: 100px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .actions button {
+        padding: 8px 14px;
+        border: 1px solid #2f6fbb;
+        border-radius: 4px;
+        color: #fff;
+        background: #2f6fbb;
+        cursor: pointer;
+      }
+      .actions .secondary {
+        color: #2f6fbb;
+        background: #fff;
+      }
+      .result,
+      pre {
+        margin-top: 20px;
+        padding: 14px;
+        border: 1px solid #d8deea;
+        border-radius: 4px;
+        background: #fff;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      output {
+        display: block;
+        margin-top: 20px;
+        font-size: 28px;
+        font-variant-numeric: tabular-nums;
+      }
+      .status {
+        margin: 0 0 24px;
+        padding: 10px 12px;
+        border-radius: 4px;
+        background: #e8eef8;
+      }
+      @media (max-width: 680px) {
+        .layout {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+        aside {
+          padding: 16px;
+        }
+        nav {
+          display: flex;
+          overflow-x: auto;
+          gap: 6px;
+        }
+        nav button {
+          min-width: max-content;
+        }
+        main {
+          padding: 20px 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside>
+        <h1>Tracking SDK</h1>
+        <nav id="menu">
+          <button data-panel="sdk" class="active">加载 SDK</button
+          ><button data-panel="record">手动埋点</button
+          ><button data-panel="timer">计时展示</button
+          ><button data-panel="heartbeat">心跳发送</button
+          ><button data-panel="activity">活动统计</button>
+        </nav>
+      </aside>
+      <main>
+        <p id="status" class="status">正在加载 SDK...</p>
+        <section id="panel-sdk" class="panel active">
+          <div class="tabs" role="tablist">
+            <button
+              id="sdk-docs-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="sdk-docs"
+            >
+              说明文档</button
+            ><button
+              id="sdk-run-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="sdk-run"
+            >
+              运行示例
+            </button>
+          </div>
+          <div id="sdk-docs">
+            <p class="description">
+              接入方可以使用普通 script 或 ES Module。示例路径统一使用部署后的
+              SDK 路径 <code>/sdk/tracking</code>。加载完成后，普通事件通过
+              Tracking 手动记录。
+            </p>
+            <pre>
+// 普通 script
+&lt;script src="/sdk/tracking.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  // Tracking 是手动埋点入口，不会自动采集事件
+  // const tracking = new TrackingSDK.Tracking();
+&lt;/script&gt;
+
+// ES Module
+&lt;script type="module"&gt;
+  import { Tracking } from "/sdk/tracking.es.js";
+  // Tracking 是手动埋点入口，不会自动采集事件
+  // const tracking = new Tracking();
+&lt;/script&gt;</pre
+            >
+          </div>
+          <div id="sdk-run" hidden>
+            <p class="description">加载 SDK</p>
+            <div class="actions"><button id="sdk-load">加载 SDK</button></div>
+            <p id="sdk-result" class="result">等待加载</p>
+          </div>
+        </section>
+        <section id="panel-record" class="panel">
+          <div class="tabs" role="tablist">
+            <button
+              id="record-docs-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="record-docs"
+            >
+              说明文档</button
+            ><button
+              id="record-run-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="record-example"
+            >
+              运行示例
+            </button>
+          </div>
+          <div id="record-docs">
+            <p class="description">
+              手动埋点不会自动采集页面行为，由业务代码在明确的业务节点主动调用。
+            </p>
+            <h3>调用方式</h3>
+            <pre>
+tracking.record(eventType, eventKey, properties, pagePath);</pre
+            >
+            <h3>参数说明</h3>
+            <p class="description">
+              <code>eventType</code>：埋点类型，例如
+              <code>page</code>、<code>function</code>。Tracking
+              会根据类型选择对应输出接口。<br /><code>eventKey</code
+              >：事件的稳定业务标识，例如
+              <code>button.click</code>，用于后端统计和检索。<br /><code
+                >properties</code
+              >：事件附带信息，使用对象传入，例如
+              <code>{ source: "toolbar" }</code
+              >。没有附加信息时传空对象。<br /><code>pagePath</code
+              >：事件发生页面地址，最后一个参数，可省略；省略时 SDK
+              使用当前页面的 <code>location.href</code>。
+            </p>
+            <h3>示例</h3>
+            <pre>
+import { Tracking } from "/sdk/tracking.es.js";
+const tracking = new Tracking();
+tracking.record("function", "button.click", { source: "toolbar" });
+tracking.record("page", "scenario.open", { scenarioId: "demo" }, location.href);</pre
+            >
+            <p class="description">
+              前端只负责提交事件本身，不在调用方维护
+              occurredAt、认证信息或请求上下文；认证信息由接口层通过 Cookie
+              处理。
+            </p>
+          </div>
+          <div id="record-example" hidden>
+            <h3>运行示例</h3>
+            <div class="form">
+              <label>事件类型<input id="record-type" value="function" /></label>
+              <label
+                >事件 key<input id="record-key" value="demo.button.click"
+              /></label>
+              <label
+                >附带信息（JSON 对象）<textarea id="record-properties">
+{"source":"toolbar"}</textarea
+                >
+              </label>
+              <label>页面地址<input id="record-page" /></label>
+            </div>
+            <div class="actions"><button id="record-run">记录事件</button></div>
+            <p id="record-result" class="result" role="status">等待执行</p>
+          </div>
+        </section>
+        <section id="panel-timer" class="panel">
+          <div class="tabs" role="tablist">
+            <button
+              id="timer-docs-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="timer-docs"
+            >
+              说明文档</button
+            ><button
+              id="timer-run-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="timer-run"
+            >
+              运行示例
+            </button>
+          </div>
+          <div id="timer-docs">
+            <p class="description">
+              ActivityTimer
+              只负责统计有效时长和刷新展示，不负责埋点，也不监听页面可见性。
+              计时器使用 pause、resume 和 destroy
+              管理生命周期；刷新间隔只影响展示回调，不影响实际时长精度。
+            </p>
+            <h3>使用方式</h3>
+            <pre>
+import { ActivityTimer } from "/sdk/tracking.es.js";
+
+const timer = new ActivityTimer({
+  intervalMs: 1000,
+  format: (seconds) => `${seconds} 秒`,
+  onTick: ({ seconds, formatted }) => {
+    output.textContent = formatted;
+  },
+});
+
+timer.resume();
+timer.pause();
+timer.resume();
+timer.destroy();</pre
+            >
+            <h3>读取计时结果</h3>
+            <p class="description">
+              <code>elapsed()</code> 返回累计毫秒数，<code>seconds</code>
+              返回向下取整后的秒数，
+              <code>formatted</code> 返回格式化文本。可以通过
+              <code>format</code> 自定义展示内容。
+            </p>
+            <h3>日期示例</h3>
+            <pre>
+const formatDate = (seconds) => {
+  const date = new Date(seconds * 1000);
+  return date.toISOString().slice(11, 19);
+};
+
+// 3661 秒 -> "01:01:01"
+const timer = new ActivityTimer({ format: formatDate });</pre
+            >
+          </div>
+          <div id="timer-run" hidden>
+            <h3>运行示例</h3>
+            <div class="form">
+              <label
+                >计时间隔（毫秒）<input
+                  id="timer-interval"
+                  type="number"
+                  min="1"
+                  value="1000"
+              /></label>
+            </div>
+            <output id="timer-output">00:00:00</output>
+            <p class="description">
+              对照计时：每 500ms 刷新，不随暂停和恢复按钮变化。
+            </p>
+            <output id="timer-reference">00:00:00.0</output>
+            <div class="actions">
+              <button id="timer-start">创建</button
+              ><button id="timer-pause" class="secondary">暂停</button
+              ><button id="timer-resume" class="secondary">恢复</button
+              ><button id="timer-destroy" class="secondary">销毁</button>
+            </div>
+          </div>
+        </section>
+        <section id="panel-heartbeat" class="panel">
+          <div class="tabs" role="tablist">
+            <button
+              id="heartbeat-docs-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="heartbeat-docs"
+            >
+              说明文档</button
+            ><button
+              id="heartbeat-run-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="heartbeat-run"
+            >
+              运行示例
+            </button>
+          </div>
+          <div id="heartbeat-docs">
+            <p class="description">
+              Heartbeat 发送 ENTER、TICK、LEAVE 三类心跳。它只负责心跳调度，
+              不负责计时展示和页面可见性；页面隐藏策略由活动统计业务组合处理。
+            </p>
+            <h3>使用方式</h3>
+            <pre>
+import { Heartbeat } from "/sdk/tracking.es.js";
+
+const heartbeat = new Heartbeat({ intervalMs: 3000 });
+const activity = heartbeat.start(
+  "demo.working",
+  { taskId: 1, itemId: 1 },
+  location.href,
+);
+
+heartbeat.pause();  // 发送 LEAVE，结束当前有效段并停止 TICK
+heartbeat.resume(); // 发送 ENTER，开启新段并重新安排 TICK
+activity.end();     // 发送 LEAVE
+heartbeat.destroy();</pre
+            >
+            <h3>参数说明</h3>
+            <p class="description">
+              <code>intervalMs</code> 是 TICK 的发送间隔；<code>start</code>
+              的参数依次是事件 key、 事件附带信息和页面地址。<code>start</code>
+              返回活动句柄，调用 <code>end()</code> 结束当前活动。 一个
+              Heartbeat
+              实例可以管理多个活动，销毁时会释放调度器；是否补发结束心跳由配置决定。
+            </p>
+          </div>
+          <div id="heartbeat-run" hidden>
+            <h3>运行示例</h3>
+            <div class="form">
+              <label
+                >事件 key<input id="heart-key" value="demo.working"
+              /></label>
+              <label
+                >发送间隔（毫秒）<input
+                  id="heart-interval"
+                  type="number"
+                  min="1"
+                  value="3000"
+              /></label>
+              <label
+                >附带信息（JSON 对象）<textarea id="heart-properties">
+{"taskId":1,"itemId":1}</textarea
+                >
+              </label>
+            </div>
+            <div class="actions">
+              <button id="heart-start">创建</button>
+              <button id="heart-pause" class="secondary">暂停</button>
+              <button id="heart-resume" class="secondary">恢复</button>
+              <button id="heart-destroy" class="secondary">销毁</button>
+            </div>
+            <p id="heart-result" class="result" role="status">
+              等待执行；请在 Network 面板查看实际请求。
+            </p>
+          </div>
+        </section>
+        <section id="panel-activity" class="panel">
+          <div class="tabs" role="tablist">
+            <button
+              id="activity-docs-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="activity-docs"
+            >
+              说明文档</button
+            ><button
+              id="activity-run-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="activity-run"
+            >
+              运行示例
+            </button>
+          </div>
+          <div id="activity-docs">
+            <p class="description">
+              活动统计是业务组合方法：一次配置同时启动计时、心跳和
+              visibilitychange 策略。默认页面隐藏时暂停，结束时统一销毁并发送
+              LEAVE。
+            </p>
+            <h3>引入和启动</h3>
+            <pre>
+import { startActivityTracking } from "/sdk/tracking.es.js";
+
+const output = document.getElementById("duration");
+const destroy = startActivityTracking({
+  eventKey: "task.Item.duration",
+  properties: { taskId: 12, itemId: 34 },
+  pagePath: location.href,
+  heartbeat: {
+    intervalMs: 60000, // 心跳发送间隔，单位毫秒
+    reportOnStart: true, // 开始和恢复时发送 ENTER
+    reportOnEnd: true, // 暂停和结束时发送 LEAVE
+  },
+  timer: {
+    intervalMs: 1000, // 展示刷新间隔，与心跳间隔独立
+    format: (seconds) => `${seconds} 秒`,
+    onTick: ({ seconds, formatted }) => {
+      if (output) output.textContent = formatted;
+    },
+  },
+  pauseWhenHidden: true,
+});
+
+// 页面组件卸载或业务活动结束时调用；重复调用不会重复结束。
+destroy();</pre
+            >
+            <h3>事件参数</h3>
+            <dl class="description">
+              <dt><code>eventKey: string</code>（必填）</dt>
+              <dd>
+                稳定的业务事件标识，例如
+                annotation.working；各心跳段使用相同标识。
+              </dd>
+              <dt><code>properties: EventProperties</code>（可选，默认 {}）</dt>
+              <dd>
+                可序列化的事件附带信息。当前心跳接口要求 taskId 和 itemId
+                为正安全整数；用于选择对应任务和样本，活动开始时保存快照。
+              </dd>
+              <dt><code>pagePath: string</code>（可选）</dt>
+              <dd>
+                事件所属页面，默认读取启动时的
+                location.href；后续心跳保留该地址。
+              </dd>
+            </dl>
+            <h3>心跳配置 heartbeat</h3>
+            <dl class="description">
+              <dt><code>intervalMs: number</code>（默认 60000）</dt>
+              <dd>
+                TICK 发送间隔，单位毫秒，须为有限正数且不超过
+                2147483647；恢复后重新等待完整心跳周期。
+              </dd>
+              <dt><code>reportOnStart: boolean</code>（默认 true）</dt>
+              <dd>开始、恢复时发送 ENTER；关闭后仍会安排周期 TICK。</dd>
+              <dt><code>reportOnEnd: boolean</code>（默认 true）</dt>
+              <dd>
+                暂停、结束时发送 LEAVE。建议保留开启，以便后端统计每段有效时长。
+              </dd>
+              <dt><code>reportOnDestroy: boolean</code>（默认 true）</dt>
+              <dd>
+                底层 Heartbeat 销毁时是否结束剩余运行段。活动统计会先调用活动的
+                end()，因此本方法返回的 destroy() 是否发送 LEAVE 实际由
+                reportOnEnd 控制，且不会重复发送。
+              </dd>
+            </dl>
+            <h3>展示配置 timer</h3>
+            <dl class="description">
+              <dt><code>intervalMs: number</code>（默认 1000）</dt>
+              <dd>
+                展示回调的刷新间隔，单位毫秒，范围与心跳间隔相同；只影响刷新频率，统计使用实际有效时长。
+              </dd>
+              <dt>
+                <code>format: (seconds: number) =&gt; string</code>（可选）
+              </dt>
+              <dd>
+                自定义时长文本；默认 HH:mm:ss，小时可超过
+                24。入参为向下取整后的累计有效秒数。
+              </dd>
+              <dt>
+                <code>onTick: ({ seconds, formatted }) =&gt; void</code>（可选）
+              </dt>
+              <dd>
+                用于更新界面。seconds 是累计有效秒数，formatted
+                是格式化文本；首次周期到达时回调，销毁时额外回调一次最终快照。未配置时不创建展示刷新任务。
+              </dd>
+            </dl>
+            <h3>可见性与返回值</h3>
+            <p class="description">
+              <code>pauseWhenHidden: boolean</code> 默认
+              true。页面隐藏时暂停有效计时并发送 LEAVE；
+              恢复可见时继续累计有效时间，同时发送 ENTER 开启新的心跳段。
+              计时展示继续等待剩余刷新间隔，心跳则重新等待完整发送周期。 设置
+              false 后，隐藏期间仍统计时长并安排心跳，但浏览器可能延迟后台回调。
+            </p>
+            <p class="description">
+              调用方法立即启动统计，返回
+              <code>destroy: () =&gt; void</code>；不需要再调用 start。 destroy
+              停止计时与心跳、移除可见性监听，并通过 onTick 输出最终读数。
+              若已因隐藏暂停，不会重复发送 LEAVE；销毁后不可恢复，需要重新调用
+              startActivityTracking 创建新活动。
+              调用方应在业务结束或组件卸载时主动销毁；该方法不会自动注册页面退出事件。
+            </p>
+          </div>
+          <div id="activity-run" hidden>
+            <div class="form">
+              <label
+                >事件 key<input
+                  id="activity-key"
+                  value="demo.activity" /></label
+              ><label
+                >附带信息（JSON 对象）<textarea id="activity-properties">
+{"taskId":1,"itemId":1}</textarea
+                ></label
+              ><label>页面地址<input id="activity-page" /></label
+              ><label
+                >心跳间隔（毫秒）<input
+                  id="activity-heart-interval"
+                  type="number"
+                  min="1"
+                  value="3000" /></label
+              ><label
+                >计时刷新（毫秒）<input
+                  id="activity-timer-interval"
+                  type="number"
+                  min="1"
+                  value="1000" /></label
+              ><label
+                ><input id="activity-hidden" type="checkbox" checked />
+                pauseWhenHidden：页面隐藏时暂停计时并结束当前心跳段</label
+              >
+              <label
+                ><input id="activity-report-start" type="checkbox" checked />
+                开始和恢复时发送 ENTER</label
+              >
+              <label
+                ><input id="activity-report-end" type="checkbox" checked />
+                暂停和结束时发送 LEAVE</label
+              >
+            </div>
+            <output id="activity-output">00:00:00</output>
+            <div class="actions">
+              <button id="activity-start">启动统计</button
+              ><button id="activity-destroy" class="secondary">销毁统计</button>
+            </div>
+            <h3>代码</h3>
+            <pre id="activity-code"></pre>
+            <h3>执行结果</h3>
+            <div id="activity-result" class="result">等待执行</div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <template id="tracking-import-example">
+      <pre>
+import { Tracking } from "/sdk/tracking.es.js";
+const tracking = new Tracking();</pre
+      >
+    </template>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      /** 每个面板独立切换文档和运行示例，不中断已启动的活动。 */
+      document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
+        const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+        const selectTab = (selected) => {
+          tabs.forEach((tab) => {
+            const active = tab === selected;
+            tab.setAttribute("aria-selected", String(active));
+            tab.tabIndex = active ? 0 : -1;
+            $(tab.getAttribute("aria-controls")).hidden = !active;
+          });
+        };
+        tabs.forEach((tab, index) => {
+          tab.addEventListener("click", () => selectTab(tab));
+          // 支持标准 Tab 键盘导航，焦点与选中面板保持一致。
+          tab.addEventListener("keydown", (event) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+              return;
+            event.preventDefault();
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? tabs.length - 1
+                  : (index +
+                      (event.key === "ArrowRight" ? 1 : -1) +
+                      tabs.length) %
+                    tabs.length;
+            selectTab(tabs[next]);
+            tabs[next].focus();
+          });
+        });
+      });
+      let sdk, tracking, timer, heartbeat, heartbeatActivity, destroyActivity;
+      let referenceStartedAt;
+      let referenceTimeout;
+      /** 按真实经过的毫秒数展示对照时长，小时不按 24 小时归零。 */
+      function renderReferenceTimer() {
+        if (referenceStartedAt === undefined) return;
+        const tenths = Math.floor(
+          (performance.now() - referenceStartedAt) / 100,
+        );
+        const seconds = Math.floor(tenths / 10);
+        const clock = [
+          Math.floor(seconds / 3600),
+          Math.floor(seconds / 60) % 60,
+          seconds % 60,
+        ]
+          .map((value) => String(value).padStart(2, "0"))
+          .join(":");
+        $("timer-reference").textContent = `${clock}.${tenths % 10}`;
+      }
+      /** 独立刷新对照时长，暂停业务计时不会影响此调度。 */
+      function scheduleReferenceTimer() {
+        referenceTimeout = setTimeout(() => {
+          renderReferenceTimer();
+          scheduleReferenceTimer();
+        }, 500);
+      }
+      /** 创建或销毁时清理旧任务，并在停止时保留最终展示值。 */
+      function stopReferenceTimer() {
+        clearTimeout(referenceTimeout);
+        referenceTimeout = undefined;
+        renderReferenceTimer();
+        referenceStartedAt = undefined;
+      }
+      /** 校验 JSON 参数，运行示例只接收事件属性对象，不执行输入代码。 */
+      function properties(id) {
+        const value = JSON.parse($(id).value);
+        if (!value || typeof value !== "object" || Array.isArray(value))
+          throw new Error("附带信息必须为 JSON 对象");
+        return value;
+      }
+      function showError(error) {
+        $("status").textContent =
+          error instanceof Error ? error.message : String(error);
+      }
+      function number(id) {
+        const value = Number($(id).value);
+        if (!Number.isFinite(value) || value <= 0 || value > 2147483647)
+          throw new Error("间隔必须为 1 到 2147483647 之间的数字");
+        return value;
+      }
+      function bind(id, callback) {
+        $(id).addEventListener("click", () => {
+          try {
+            // 文档可提前浏览，运行操作必须等待模块加载完成。
+            if (!sdk) throw new Error("SDK 尚未加载完成");
+            callback();
+          } catch (error) {
+            showError(error);
+          }
+        });
+      }
+      async function loadSDK() {
+        try {
+          const module = await import("./index.ts");
+          sdk = { ...module };
+          tracking = new sdk.Tracking();
+          $("sdk-result").textContent =
+            "模块加载成功，可以使用各面板的运行示例。";
+          $("status").textContent =
+            `SDK 已加载（ES Module），Beacon ${typeof navigator.sendBeacon === "function" ? "可用" : "不可用，将使用 HTTP"}`;
+        } catch (error) {
+          $("sdk-result").textContent = `加载失败：${error.message}`;
+          showError(new Error(`SDK 加载失败：${error.message}`));
+        }
+      }
+      document.querySelectorAll("#menu button").forEach((button) =>
+        button.addEventListener("click", () => {
+          document
+            .querySelectorAll("#menu button")
+            .forEach((item) =>
+              item.classList.toggle("active", item === button),
+            );
+          document
+            .querySelectorAll(".panel")
+            .forEach((panel) =>
+              panel.classList.toggle(
+                "active",
+                panel.id === `panel-${button.dataset.panel}`,
+              ),
+            );
+        }),
+      );
+      $("record-page").value = location.href;
+      $("activity-page").value = location.href;
+      /** 手动记录输入事件；提示仅代表调用完成，不代表后端已写入。 */
+      bind("record-run", () => {
+        tracking.record(
+          $("record-type").value,
+          $("record-key").value,
+          properties("record-properties"),
+          $("record-page").value,
+        );
+        $("record-result").textContent =
+          "已调用记录方法，请查看控制台或 Network。";
+      });
+      /** 单独管理心跳实例，暂停结束当前段，恢复开始新的有效段。 */
+      bind("heart-start", () => {
+        if (heartbeat) throw new Error("请先销毁当前心跳");
+        const intervalMs = number("heart-interval");
+        const eventProperties = properties("heart-properties");
+        heartbeat = new sdk.Heartbeat({ intervalMs });
+        heartbeatActivity = heartbeat.start(
+          $("heart-key").value,
+          eventProperties,
+        );
+        $("heart-result").textContent =
+          "心跳已启动，请在 Network 面板查看请求。";
+      });
+      bind("heart-pause", () => {
+        heartbeat?.pause();
+        $("heart-result").textContent = heartbeat
+          ? "已暂停周期心跳"
+          : "请先创建心跳";
+      });
+      bind("heart-resume", () => {
+        heartbeat?.resume();
+        $("heart-result").textContent = heartbeat
+          ? "已恢复周期心跳"
+          : "请先创建心跳";
+      });
+      bind("heart-destroy", () => {
+        heartbeatActivity?.end();
+        heartbeat?.destroy();
+        heartbeatActivity = undefined;
+        heartbeat = undefined;
+        $("heart-result").textContent = "已结束活动并销毁心跳";
+      });
+      /** 每次创建先校验配置，再替换旧计时器并重置展示。 */
+      bind("timer-start", () => {
+        const intervalMs = number("timer-interval");
+        timer?.destroy();
+        timer = new sdk.ActivityTimer({
+          intervalMs,
+          onTick: ({ formatted }) => {
+            $("timer-output").textContent = formatted;
+          },
+        });
+        $("timer-output").textContent = timer.formatted;
+        timer.resume();
+        stopReferenceTimer();
+        referenceStartedAt = performance.now();
+        renderReferenceTimer();
+        scheduleReferenceTimer();
+      });
+      bind("timer-pause", () => timer?.pause());
+      bind("timer-resume", () => timer?.resume());
+      bind("timer-destroy", () => {
+        timer?.destroy();
+        timer = undefined;
+        stopReferenceTimer();
+      });
+      bind("activity-start", () => {
+        if (destroyActivity) throw new Error("请先销毁当前活动统计");
+        const key = $("activity-key").value;
+        const heartInterval = number("activity-heart-interval");
+        const timerInterval = number("activity-timer-interval");
+        // 创建前读取并校验所有输入，修改配置后需销毁并重新启动才会生效。
+        const eventProperties = properties("activity-properties");
+        const pagePath = $("activity-page").value || location.href;
+        const pauseWhenHidden = $("activity-hidden").checked;
+        const heartbeatOptions = {
+          intervalMs: heartInterval,
+          reportOnStart: $("activity-report-start").checked,
+          reportOnEnd: $("activity-report-end").checked,
+        };
+        destroyActivity = sdk.startActivityTracking({
+          eventKey: key,
+          properties: eventProperties,
+          pagePath,
+          heartbeat: heartbeatOptions,
+          timer: {
+            intervalMs: timerInterval,
+            onTick: ({ formatted }) => {
+              $("activity-output").textContent = formatted;
+            },
+          },
+          pauseWhenHidden,
+        });
+        $("activity-code").textContent =
+          `import { startActivityTracking } from "/sdk/tracking.es.js";\n\nconst destroy = startActivityTracking({\n  eventKey: ${JSON.stringify(key)},\n  properties: ${JSON.stringify(eventProperties)},\n  pagePath: ${JSON.stringify(pagePath)},\n  heartbeat: ${JSON.stringify(heartbeatOptions, null, 2)},\n  timer: { intervalMs: ${timerInterval}, onTick: ({ formatted }) => { output.textContent = formatted; } },\n  pauseWhenHidden: ${pauseWhenHidden},\n});\n\n// 业务结束时调用\ndestroy();`;
+        $("activity-result").textContent =
+          `活动统计已启动；pauseWhenHidden=${pauseWhenHidden}。${pauseWhenHidden ? "切换标签页将暂停计时并关闭心跳段，返回后恢复。" : "隐藏页面仍会统计时间和安排心跳。"} 修改配置后需销毁并重新启动。`;
+      });
+      bind("activity-destroy", () => {
+        destroyActivity?.();
+        destroyActivity = undefined;
+        $("activity-result").textContent = "活动统计已销毁，已结束计时和心跳";
+      });
+      window.addEventListener("pagehide", () => {
+        timer?.destroy();
+        stopReferenceTimer();
+        heartbeat?.destroy();
+        destroyActivity?.();
+      });
+      // 加载示例不依赖预先加载成功，可用于失败后重试。
+      $("sdk-load").addEventListener("click", loadSDK);
+      loadSDK();
+    </script>
+  </body>
+</html>

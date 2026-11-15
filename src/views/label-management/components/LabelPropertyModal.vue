@@ -253,7 +253,13 @@ watch(
       </div>
     </template>
 
-    <a-form ref="formRef" :model="formModel" :rules="rules" layout="vertical">
+    <a-form
+      ref="formRef"
+      :model="formModel"
+      :rules="rules"
+      layout="vertical"
+      size="middle"
+    >
       <a-form-item
         :label="t('labelManagement.property.fields.name')"
         name="name"

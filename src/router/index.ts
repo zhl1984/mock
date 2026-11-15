@@ -34,25 +34,102 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
-  // {
-  //   path: "/workbench",
-  //   name: "workbench",
-  //   component: notFoundComponent,
-  //   meta: {
-  //     layout: "main",
-  //     menu: true,
-  //     requiresAuth: true,
-  //     titleKey: "navigation.menus.workbench",
-  //     groupKey: "navigation.groups.workspace",
-  //     groupOrder: 10,
-  //     order: 10,
-  //     icon: AppstoreOutlined,
-  //   },
-  // },
+  // 工作台展示个人工作概览，边距与项目总览一致，权限按 workbench 匹配。
+  {
+    path: "/workbench",
+    name: "workbench",
+    component: () => import("@/views/workbench/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      requiresAuth: true,
+      permissionKeys: ["workbench"],
+      titleKey: "navigation.menus.workbench",
+      groupKey: "navigation.groups.production",
+      groupOrder: 10,
+      order: 10,
+    },
+  },
+  {
+    path: "/task-management",
+    name: "task-management",
+    component: () => import("@/views/task-management/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      developing: false,
+      requiresAuth: true,
+      titleKey: "navigation.menus.taskManagement",
+      groupKey: "navigation.groups.production",
+      groupOrder: 20,
+      order: 5,
+      icon: AppstoreAddOutlined,
+    },
+  },
+  {
+    path: "/task-management/:id",
+    name: "task-management-project-task",
+    component: () =>
+      import("@/views/task-management/components/project-task.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      developing: false,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.taskManagementProjectTask",
+    },
+  },
+  {
+    // v0.8 设计版任务详情页；任务管理-项目任务列表「标注/审核」操作进入。
+    path: "/task-management/:id/task/:taskId",
+    name: "task-management-task-detail",
+    component: () => import("@/views/task-management/task-detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      developing: false,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.taskDetail",
+    },
+  },
+  {
+    // 审核记录页；任务详情页「审核记录」操作进入，当前为静态设计阶段（mock 数据）。
+    path: "/task-management/:id/task/:taskId/review-records",
+    name: "task-management-review-records",
+    component: () => import("@/views/task-management/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      developing: true,
+      permissionKeys: ["task-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
+    },
+  },
   {
     path: "/project-management",
     name: "project-management",
     component: () => import("@/views/project-management/index.vue"),
+    // 新建页作为模块子路由，保留列表查询状态且沿用项目管理权限。
+    children: [
+      {
+        path: "create",
+        name: "project-create",
+        component: () => import("@/views/project-management/create/index.vue"),
+        meta: {
+          layout: "main",
+
+          menu: false,
+          permissionKeys: ["project-management"],
+          requiresAuth: true,
+          titleKey: "projectManagement.create.title",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
@@ -65,6 +142,7 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    // v0.8 改造为 SALT 自主学习记录页，仅保留模型自迭代面板；由项目列表「记录」操作进入。
     path: "/project-management/:id",
     name: "project-detail",
     component: () => import("@/views/project-details/index.vue"),
@@ -73,7 +151,60 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: false,
       permissionKeys: ["project-management"],
       requiresAuth: true,
+      titleKey: "navigation.pages.projectSaltRecord",
+    },
+  },
+  {
+    // v0.8 设计版项目详情二级页；项目列表「详情」操作进入。
+    path: "/project-management/detail/:id",
+    name: "project-detail-v2",
+    component: () => import("@/views/project-management/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
       titleKey: "navigation.pages.projectDetail",
+    },
+  },
+  {
+    // v0.8 设计版项目任务二级页；项目列表「任务」操作进入。
+    path: "/project-management/task/:id",
+    name: "project-task-v2",
+    component: () => import("@/views/project-management/task/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.projectTask",
+    },
+  },
+  {
+    // v0.8 设计版任务详情页；项目任务列表「详情」操作进入。
+    path: "/project-management/task/:id/detail/:taskId",
+    name: "project-task-detail-v2",
+    component: () => import("@/views/project-management/task-detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.taskDetail",
+    },
+  },
+  {
+    // 审核记录页；任务详情页「审核记录」操作进入，当前为静态设计阶段（mock 数据）。
+    path: "/project-management/task/:id/detail/:taskId/review-records",
+    name: "project-task-review-records",
+    component: () =>
+      import("@/views/project-management/review-records/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["project-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.reviewRecords",
     },
   },
   {
@@ -148,6 +279,18 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/dataset-management/create",
+    name: "dataset-create",
+    component: () => import("@/views/dataset-management/create/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["dataset-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.datasetCreate",
+    },
+  },
+  {
     path: "/dataset-management/:id",
     name: "dataset-detail",
     component: () => import("@/views/dataset-management/detail/index.vue"),
@@ -177,9 +320,81 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/development-config/annotation-type/create",
+    name: "annotation-type-create",
+    component: () =>
+      import(
+        "@/views/development-config/components/AnnotationTypeFormPage.vue"
+      ),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["development-config"],
+      requiresAuth: true,
+      titleKey: "developmentConfig.annotationType.createModal.title",
+    },
+  },
+  {
+    path: "/development-config/annotation-type/:id/edit",
+    name: "annotation-type-edit",
+    component: () =>
+      import(
+        "@/views/development-config/components/AnnotationTypeFormPage.vue"
+      ),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["development-config"],
+      requiresAuth: true,
+      titleKey: "developmentConfig.annotationType.editModal.title",
+    },
+  },
+  {
     path: "/model-config",
     name: "model-config",
     component: modelConfigComponent,
+    // 接入、详情和编辑作为列表子路由，返回时保留列表查询状态。
+    children: [
+      {
+        path: "connect",
+        name: "model-config-connect",
+        component: () => import("@/views/model-config/AddModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "pd-24",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.connectModal.title",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "model-config-edit",
+        component: () => import("@/views/model-config/EditModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "pd-24",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.editModal.title",
+        },
+      },
+      {
+        path: ":id",
+        name: "model-config-detail",
+        component: () => import("@/views/model-config/EditModel.vue"),
+        meta: {
+          layout: "main",
+          contentClass: "",
+          menu: false,
+          permissionKeys: ["model-config"],
+          requiresAuth: true,
+          titleKey: "modelConfig.pages.detail",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
@@ -190,6 +405,48 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 30,
       order: 20,
       icon: DeploymentUnitOutlined,
+    },
+  },
+  {
+    path: "/label-template",
+    name: "label-template",
+    component: () => import("@/views/label-template/index.vue"),
+    children: [
+      {
+        path: "create",
+        name: "label-template-create",
+        component: () => import("@/views/label-template/create/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["label-template"],
+          titleKey: "labelTemplate.create.title",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "label-template-edit",
+        component: () => import("@/views/label-template/edit/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["label-template"],
+          titleKey: "labelTemplate.editTitle",
+          contentClass: "pd-24",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "labelTemplate.title",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 31,
+      icon: TagsOutlined,
     },
   },
   {
@@ -223,6 +480,42 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/rule-center/create",
+    name: "rule-create",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleCreate",
+    },
+  },
+  {
+    path: "/rule-center/:id/view",
+    name: "rule-view",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleView",
+    },
+  },
+  {
+    path: "/rule-center/:id/edit",
+    name: "rule-edit",
+    component: () => import("@/views/rule-center/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["rule-center"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.ruleEdit",
+    },
+  },
+  {
     path: "/quality-plan",
     name: "quality-plan",
     component: () => import("@/views/quality-plan/index.vue"),
@@ -236,6 +529,42 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 30,
       order: 50,
       icon: SafetyCertificateOutlined,
+    },
+  },
+  {
+    path: "/quality-plan/create",
+    name: "quality-plan-create",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanCreate",
+    },
+  },
+  {
+    path: "/quality-plan/:id/view",
+    name: "quality-plan-view",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanView",
+    },
+  },
+  {
+    path: "/quality-plan/:id/edit",
+    name: "quality-plan-edit",
+    component: () => import("@/views/quality-plan/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["quality-plan"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.qualityPlanEdit",
     },
   },
   {
@@ -254,6 +583,18 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/scenario-config/create",
+    name: "scenario-create",
+    component: () => import("@/views/scenario-config/create/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.scenarioCreate",
+    },
+  },
+  {
     path: "/member-management",
     name: "member-management",
     component: memberManagementComponent,
@@ -267,6 +608,30 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 40,
       order: 10,
       icon: TeamOutlined,
+    },
+  },
+  {
+    path: "/member-management/create",
+    name: "member-create",
+    component: () => import("@/views/member-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["member-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.memberCreate",
+    },
+  },
+  {
+    path: "/member-management/:id/edit",
+    name: "member-edit",
+    component: () => import("@/views/member-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["member-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.memberEdit",
     },
   },
   {
@@ -287,6 +652,30 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/group-management/create",
+    name: "group-create",
+    component: () => import("@/views/group-management/editor/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["group-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.groupCreate",
+    },
+  },
+  {
+    path: "/group-management/:id/edit",
+    name: "group-edit",
+    component: () => import("@/views/group-management/editor/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["group-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.groupEdit",
+    },
+  },
+  {
     path: "/role-management",
     name: "role-management",
     component: () => import("@/views/role-management/index.vue"),
@@ -304,9 +693,66 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/role-management/create",
+    name: "role-create",
+    component: () => import("@/views/role-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["permission-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.roleCreate",
+    },
+  },
+  {
+    path: "/role-management/:id/edit",
+    name: "role-edit",
+    component: () => import("@/views/role-management/form/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["permission-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.roleEdit",
+    },
+  },
+  {
     path: "/merchant-management",
     name: "merchant-management",
     component: () => import("@/views/merchant-management/index.vue"),
+    // 商户二级页面随现有模块注册，父列表保留查询状态。
+    children: [
+      {
+        path: "create",
+        name: "merchant-create",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.create",
+        },
+      },
+      {
+        path: ":id/view",
+        name: "merchant-view",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.view",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "merchant-edit",
+        component: () => import("@/views/merchant-management/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          titleKey: "merchantManagement.modal.title.edit",
+        },
+      },
+    ],
     meta: {
       layout: "main",
       menu: true,
@@ -347,11 +793,31 @@ const businessRoutes: RouteRecordRaw[] = [
       showPath: false,
       developing: false,
       requiresAuth: true,
+      // 与 /users/me 菜单中的数据总览权限键匹配。
+      permissionKeys: ["executive-dashboard"],
       titleKey: "navigation.menus.executiveDashboard",
       groupKey: "navigation.groups.overview",
       groupOrder: 10,
       order: 1,
       icon: BarChartOutlined,
+    },
+  },
+  {
+    path: "/project-overview",
+    name: "project-overview",
+    component: () => import("@/views/project-overview/index.vue"),
+    meta: {
+      layout: "main",
+      contentClass: "",
+      menu: true,
+      showPath: false,
+      developing: false,
+      requiresAuth: true,
+      permissionKeys: ["project-overview"],
+      titleKey: "navigation.menus.executiveProjectOverview",
+      groupKey: "navigation.groups.overview",
+      groupOrder: 10,
+      order: 2,
     },
   },
 ];
@@ -381,6 +847,18 @@ export const router: Router = createRouter({
         requiresAuth: false,
         showPath: false,
         titleKey: "navigation.pages.qualityComment",
+      },
+    },
+    {
+      path: "/scenario-iframe/:scenarioType/:taskId/:itemId",
+      name: "scenario-iframe",
+      component: () => import("@/views/scenario-iframe/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: true,
+        showPath: false,
+        titleKey: "navigation.pages.scenarioIframe",
       },
     },
     {
@@ -480,7 +958,7 @@ export function getPermissionKeys(
   return route.meta?.permissionKeys ?? (route.name ? [String(route.name)] : []);
 }
 
-/** 根据当前用户返回允许动态注册的业务路由。 */
+/** 按后端菜单权限筛选业务路由；开发环境额外放行显式标记的在建路由。 */
 export function getRoutes(
   menuTree: MemberInfo["menuTree"] | null,
 ): RouteRecordRaw[] {
@@ -504,7 +982,14 @@ export function getRoutes(
       routes.push(...(routeMap.get(item.permissionKey) ?? []));
     }
   });
-  return routes;
+  // 开发入口仍在登录守卫之后注册，不改变 Cookie 会话和接口鉴权。
+  if (import.meta.env.DEV) {
+    routes.push(
+      ...businessRoutes.filter((route) => route.meta?.developing === true),
+    );
+  }
+  // 同一路由可能同时获得后端授权与开发放行，只需注册一次。
+  return [...new Set(routes)];
 }
 
 /** 为当前用户幂等注册主布局的动态业务子路由。 */
@@ -566,7 +1051,10 @@ router.beforeEach(async (to) => {
 
   // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。
   if (routesAdded) {
-    return { path: to.fullPath, replace: true };
+    return {
+      ...to,
+      replace: true,
+    };
   }
 
   // 根路径没有实际页面，进入当前用户有权限的第一个菜单。

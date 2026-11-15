@@ -76,3 +76,39 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 主布局二级表单页统一外观与内容基线。 */
+.secondary-form-page {
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
+}
+
+.secondary-form-page .secondary-form-body {
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.secondary-form-page .secondary-form-footer {
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+/* 二级页页脚按钮保留统一点击区域，长文案按内容自然扩展。 */
+.secondary-form-page .secondary-form-footer .ant-btn {
+  min-width: 90px;
+}
+
+.secondary-form-page .ant-form-vertical .ant-form-item-label > label {
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+/* 二级页标准控件宽度：单列 400px，双列含 16px 列间距共 816px。 */
+.secondary-form-page .secondary-form-field {
+  width: min(100%, 400px);
+}
+
+.secondary-form-page .secondary-form-field--double {
+  width: min(100%, 816px);
+}

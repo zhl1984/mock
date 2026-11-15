@@ -1,0 +1,506 @@
+/** 场景工作台 v0.8-1010 协议；不包含由其他模块维护的计时心跳。 */
+import http from "@/api/http";
+
+export type ScenarioIframeId = number | string;
+/** 动态标签配置与几何数据只约束为 JSON，不推测具体场景的字段。 */
+export type ScenarioIframeJson =
+  | string
+  | number
+  | boolean
+  | null
+  | ScenarioIframeJson[]
+  | { [key: string]: ScenarioIframeJson };
+/** 后端业务包装；提交样本等成功响应允许没有 data。 */
+export interface ScenarioIframeResponse<T> {
+  code: string | number;
+  message?: string | null;
+  data?: T | null;
+}
+
+/** Long 时间戳在文档示例中以字符串返回，保留精度而不强制转换。 */
+export type ScenarioIframeTimestamp = number | string;
+export interface ScenarioIframePageQuery {
+  pageNo?: number;
+  pageSize?: number;
+}
+/** 质检历史可按样本筛选；省略 itemId 时保持任务范围查询。 */
+export interface ScenarioIframeQualityRecordsQuery
+  extends ScenarioIframePageQuery {
+  itemId?: ScenarioIframeId;
+}
+export interface ScenarioIframePage<T> {
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: T[];
+}
+/** 样本审核状态由 task-items 返回，旧服务允许缺省。 */
+export type ScenarioIframeSampleStatus =
+  | "UNREVIEWED"
+  | "REWORK_REVIEW"
+  | "REVIEWED";
+export interface ScenarioIframeSample {
+  itemId: number;
+  itemName: string;
+  itemOrder: number;
+  itemStatus?: ScenarioIframeSampleStatus;
+}
+export interface ScenarioIframeTask {
+  id: number;
+  /** 文档未穷举任务类型编码，保留后端原始值。 */
+  taskType: string;
+  productionTaskType: string;
+  projectCode: string;
+  designerId: number;
+  annotatorId: number;
+  taskName?: string;
+  annotatorName?: string;
+  status: "COMPLETED" | "ANNOTATING" | "QUALITY_CHECKING" | "REWORKING";
+  samples: ScenarioIframeSample[];
+}
+export interface ScenarioIframeToolBinding {
+  toolId: number;
+  toolCode: string;
+  toolName: string;
+  toolDescription: string | null;
+  toolPropertyCode: string;
+  toolPropertyType: string;
+  toolPropertyName: string;
+}
+export interface ScenarioIframeLabelAttribute {
+  attributeId: number;
+  attributeName: string;
+  config: ScenarioIframeJson;
+  attributeDescription: string | null;
+  /** 未配置排序时后端返回 null，展示层按默认顺序处理。 */
+  sortOrder: number | null;
+  /** 示例省略此字段，未绑定工具时可不返回。 */
+  toolBindings?: ScenarioIframeToolBinding[];
+}
+export interface ScenarioIframeLabel {
+  labelId: number;
+  labelName: string;
+  labelColor: string | null;
+  attributes: ScenarioIframeLabelAttribute[];
+  /** 按确认后的数组协议定义；全局标签示例允许 null。 */
+  toolBindings: ScenarioIframeToolBinding[] | null;
+}
+export interface ScenarioIframeLabelConfig {
+  taskId: number;
+  projectCode: string;
+  labelTemplateId: number;
+  labelTemplateVersionId: number;
+  labels: ScenarioIframeLabel[];
+  globalLabels: ScenarioIframeLabel[];
+}
+export interface ScenarioIframeFrame {
+  frameId: number;
+  frameKey: string;
+  sequenceNo: number;
+  timestamp: ScenarioIframeTimestamp;
+}
+export interface ScenarioIframeRepresentation {
+  id: number;
+  sequenceNo: number;
+  representationType: string;
+  fileName: string;
+  url: string;
+}
+export interface ScenarioIframeResource {
+  id: number;
+  role: string;
+  resourceKind: string;
+  channelKey: string;
+  representations: ScenarioIframeRepresentation[];
+}
+export interface ScenarioIframeFrameResources {
+  frameId: number;
+  sequenceNo: number;
+  timestamp: ScenarioIframeTimestamp;
+  resources: ScenarioIframeResource[];
+}
+export interface ScenarioIframeResourcesResult {
+  itemId: number;
+  list: ScenarioIframeFrameResources[];
+}
+/** 资源查询 frameIds 必填；必须非空、不重复且全部属于指定样本。 */
+export interface ScenarioIframeResourcesQuery {
+  frameIds: number[];
+}
+/** PC 必须传 frameIds；可选签名暂供既有 2D/医疗调用，省略语义待后端确认。 */
+export interface ScenarioIframeAnnotationsQuery {
+  frameIds?: number[];
+  /** 默认清除人工删除记录及被删除或修改覆盖的预标注；请求携带此值，过滤在前端执行。 */
+  clearDeletes?: boolean;
+}
+/** 模型与前端几何表示并存；人工编辑时调用方须同步更新 modelObject。 */
+export interface ScenarioIframeClassAttributes {
+  modelObject: ScenarioIframeJson;
+  frontObject: ScenarioIframeJson;
+}
+export type ScenarioIframeReviewAction = "ADD" | "MODIFY" | "DELETE";
+export interface ScenarioIframeAnnotationObject {
+  id: number;
+  name: string | null;
+  labelId: number;
+  labelAttributes: ScenarioIframeJson;
+  source: "HUMAN" | "MODEL";
+  originObjectId: number | null;
+  trackId: string | null;
+  reviewAction: ScenarioIframeReviewAction | null;
+  classAttributes: ScenarioIframeClassAttributes | null;
+  confidence: number;
+  createdBy: number | null;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ScenarioIframeGlobalLabelAttribute {
+  /** 全局 JSON 中的可选 ID，沿用后端返回值，不作为保存成功的依据。 */
+  id?: number | null;
+  name: string;
+  labelId: number;
+  labelAttributes: ScenarioIframeJson;
+}
+export interface ScenarioIframeAnnotationsResult {
+  itemId: number;
+  annotationResultId: number;
+  globalLabelAttributes: ScenarioIframeGlobalLabelAttribute[] | null;
+  list: { frameId: number; objects: ScenarioIframeAnnotationObject[] }[];
+}
+/** 新增必须提供请求内唯一 frontId，更新必须提供已有人工对象 id。 */
+type ScenarioIframeObjectIdentity =
+  | { id: number; frontId?: string }
+  | { id?: null; frontId: string };
+type ScenarioIframeObjectContent = {
+  labelAttributes?: ScenarioIframeJson;
+  trackId?: string | null;
+} & (
+  | {
+      reviewAction: "ADD";
+      originObjectId?: null;
+      name: string;
+      labelId: number;
+      classAttributes: ScenarioIframeClassAttributes;
+    }
+  | {
+      reviewAction: "MODIFY";
+      originObjectId: number;
+      name: string;
+      labelId: number;
+      classAttributes: ScenarioIframeClassAttributes;
+    }
+  | {
+      reviewAction: "DELETE";
+      originObjectId: number;
+      name?: string | null;
+      labelId?: number | null;
+      classAttributes?: null;
+    }
+);
+/** reviewAction 表示人工与模型的关系，不代表本次数据库新增或更新。 */
+export type ScenarioIframeAnnotationInput = ScenarioIframeObjectIdentity &
+  ScenarioIframeObjectContent;
+export interface ScenarioIframeSaveAnnotationsInput {
+  /** 默认 false，交由后端处理删除数据；前端仅传递配置。 */
+  clearDeletes?: boolean;
+  /** 无帧修改传空数组；有帧时覆盖提交帧，objects 为空会清空该帧人工结果。 */
+  frames: { frameId: number; objects: ScenarioIframeAnnotationInput[] }[];
+  /** 样本级全局标签属性；沿用查询结果结构，首次保存时不携带 id。 */
+  globalLabelAttributes?: ScenarioIframeGlobalLabelAttribute[];
+}
+export type ScenarioIframeIssueLevel = "MUST_FIX" | "SUGGESTION";
+export interface ScenarioIframeQualityIssue {
+  issueSource: "MANUAL";
+  issueLevel: ScenarioIframeIssueLevel;
+  trackId: string;
+  annotationObjectId: number | null;
+  annotationObjectName: string | null;
+  description: string;
+}
+/**
+ * 质检问题历史记录。
+ * 接口按问题逐条返回扁平列表，不按审核批次嵌套 samples/issues。
+ */
+export interface ScenarioIframeQualityRecord {
+  id: number;
+  qualityTaskId: number;
+  itemId: number;
+  itemName: string;
+  /** 对象轨道标识；样本级问题为空。 */
+  trackId: string | null;
+  annotationObjectId: number | null;
+  annotationObjectName: string | null;
+  issueLevel: ScenarioIframeIssueLevel;
+  description: string;
+  createdAt: string;
+  /** 问题创建人（审核人）姓名，用于按审核人分组展示。 */
+  createdByName: string | null;
+}
+export interface ScenarioIframeQualityIssueInput {
+  itemId?: number;
+  itemName?: string;
+  trackId?: string;
+  annotationObjectId?: number;
+  annotationObjectName?: string;
+  issueLevel: ScenarioIframeIssueLevel;
+  description: string;
+}
+/** 按审核请求示例允许仅提交结果；意见独立保存，可选字段保留供其他调用方使用。 */
+export type ScenarioIframeQualityReviewInput =
+  | { reviewResult: "APPROVED" }
+  | {
+      reviewResult: "REJECTED";
+      reason?: string;
+      feedbackType?: "MUST_FIX" | "SUGGESTION";
+    };
+/** 复用仓库已有 OHIF 接口契约，不将 studyId 猜测为新字段。 */
+export interface ScenarioIframeOhifStudy {
+  studyInstanceUID: string;
+}
+/** 元数据与审核响应在设计文档中尚未定义，显式保留 unknown。 */
+export type ScenarioIframeOhifMetadata = unknown;
+export type ScenarioIframeQualityReviewResult = unknown;
+
+/** Minimal response contract shared by both HTTP implementations. */
+export interface ScenarioHttpResponse<T> {
+  data: T;
+  message?: string;
+}
+/** Transport interface limited to the requests used by this module. */
+export interface ScenarioHttpClient {
+  get<T>(
+    url: string,
+    config?: { params?: object },
+  ): Promise<ScenarioHttpResponse<T>>;
+  post<T>(url: string, data?: unknown): Promise<ScenarioHttpResponse<T>>;
+}
+
+/** Build business requests with an explicitly selected transport. */
+/** 校验业务码，优先返回内层业务消息，其次采用外层消息。 */
+function assertSuccess<T>(
+  response: ScenarioHttpResponse<ScenarioIframeResponse<T>>,
+): void {
+  // HTTP 200/400 都可能 fulfilled，不能以 HTTP 状态替代业务成功判定。
+  if (String(response.data?.code) !== "0") {
+    throw new Error(
+      response.data?.message ||
+        (response as { message?: string }).message ||
+        "Scenario workbench request failed",
+    );
+  }
+}
+
+/** 提取必需数据，缺失时拒绝，避免向调用方返回伪造的空业务对象。 */
+function requiredData<T>(
+  response: ScenarioHttpResponse<ScenarioIframeResponse<T>>,
+): T {
+  assertSuccess(response);
+  // false 与 0 是合法响应，只有 null/undefined 表示缺失。
+  if (response.data.data == null)
+    throw new Error("Scenario workbench response data is missing");
+  return response.data.data;
+}
+
+/** 校验列表结构，避免成功码下的错误结构引发页面遍历异常。 */
+function requireArray(value: unknown): void {
+  if (!Array.isArray(value))
+    throw new Error("Scenario workbench list is invalid");
+}
+
+/** 查询 taskId 对应任务及样本列表；返回原始任务模型。 */
+export async function getScenarioIframeTaskApi(
+  taskId: ScenarioIframeId,
+): Promise<ScenarioIframeTask> {
+  const data = requiredData(
+    await http.get<ScenarioIframeResponse<ScenarioIframeTask>>(
+      `/task-items/${taskId}`,
+    ),
+  );
+  requireArray(data.samples);
+  return data;
+}
+
+/** 查询标注任务标签配置；返回自定义与全局标签及其属性、工具数组。 */
+export async function getScenarioIframeLabelConfigApi(
+  taskId: ScenarioIframeId,
+): Promise<ScenarioIframeLabelConfig> {
+  const data = requiredData(
+    await http.get<ScenarioIframeResponse<ScenarioIframeLabelConfig>>(
+      `/annotation-tasks/${taskId}/label-config`,
+    ),
+  );
+  requireArray(data.labels);
+  requireArray(data.globalLabels);
+  return data;
+}
+
+/** 按 itemId 查询分页帧列表；不传 query 时保留旧调用的服务端默认分页。 */
+export async function getScenarioIframeFramesApi(
+  itemId: ScenarioIframeId,
+  query?: ScenarioIframePageQuery,
+): Promise<ScenarioIframePage<ScenarioIframeFrame>> {
+  const params =
+    query?.pageNo !== undefined || query?.pageSize !== undefined
+      ? {
+          ...(query?.pageNo !== undefined ? { pageNo: query.pageNo } : {}),
+          ...(query?.pageSize !== undefined
+            ? { pageSize: query.pageSize }
+            : {}),
+        }
+      : undefined;
+  const data = requiredData(
+    await http.get<
+      ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
+    >(`/annotation-items/${itemId}/frames`, params ? { params } : undefined),
+  );
+  requireArray(data.list);
+  return data;
+}
+
+/** 根据样本和必填 frameIds 查询帧资源及资源的多种表示。 */
+export async function queryScenarioIframeResourcesApi(
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeResourcesQuery,
+): Promise<ScenarioIframeResourcesResult> {
+  const data = requiredData(
+    await http.post<ScenarioIframeResponse<ScenarioIframeResourcesResult>>(
+      `/annotation-items/${itemId}/frames/resources/query`,
+      input,
+    ),
+  );
+  requireArray(data.list);
+  return data;
+}
+
+/** 查询指定帧结果；clearDeletes 默认过滤删除记录及删除、修改覆盖的模型对象，保留人工修改。 */
+export async function queryScenarioIframeAnnotationsApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeAnnotationsQuery = {},
+): Promise<ScenarioIframeAnnotationsResult> {
+  const { clearDeletes = true } = input;
+  const data = requiredData(
+    await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
+      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
+      { ...input, clearDeletes },
+    ),
+  );
+  requireArray(data.list);
+  if (!clearDeletes) return data;
+  return {
+    ...data,
+    list: data.list.map((frame) => {
+      requireArray(frame.objects);
+      // 人工删除和修改均覆盖原模型对象，关系仅在同帧内生效。
+      const overriddenModelIds = new Set(
+        frame.objects
+          .filter(
+            (object) =>
+              object.source === "HUMAN" &&
+              (object.reviewAction === "DELETE" ||
+                object.reviewAction === "MODIFY"),
+          )
+          .map((object) => object.originObjectId)
+          .filter((id): id is number => id != null),
+      );
+      return {
+        ...frame,
+        objects: frame.objects.filter(
+          (object) =>
+            !(object.source === "HUMAN" && object.reviewAction === "DELETE") &&
+            !(object.source === "MODEL" && overriddenModelIds.has(object.id)),
+        ),
+      };
+    }),
+  };
+}
+
+/** 保存完整人工快照；clearDeletes 默认 false 交由后端处理，返回后端布尔结果。 */
+export async function saveScenarioIframeAnnotationsApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeSaveAnnotationsInput,
+): Promise<boolean> {
+  return requiredData(
+    await http.post<ScenarioIframeResponse<boolean>>(
+      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
+      { ...input, clearDeletes: input.clearDeletes ?? false },
+    ),
+  );
+}
+
+/** 分页查询质检问题历史；query.itemId 可限定样本，返回扁平记录和问题总数。 */
+export async function getScenarioIframeQualityRecordsApi(
+  qualityTaskId: ScenarioIframeId,
+  query: ScenarioIframeQualityRecordsQuery = {},
+): Promise<ScenarioIframePage<ScenarioIframeQualityRecord>> {
+  const data = requiredData(
+    await http.get<
+      ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeQualityRecord>>
+    >(`/quality-tasks/${qualityTaskId}/quality-records`, {
+      params: query,
+    }),
+  );
+  requireArray(data.list);
+  return data;
+}
+
+/** 保存质检任务下单个问题；输入样本或对象关联与描述，返回问题 ID。 */
+export async function saveScenarioIframeQualityIssueApi(
+  qualityTaskId: ScenarioIframeId,
+  input: ScenarioIframeQualityIssueInput,
+): Promise<number> {
+  return requiredData(
+    await http.post<ScenarioIframeResponse<number>>(
+      `/quality-tasks/${qualityTaskId}/quality-issues`,
+      input,
+    ),
+  );
+}
+
+/** 提交 taskId 下当前样本；成功响应不包含业务 data。 */
+export async function submitScenarioIframeSampleApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+): Promise<void> {
+  assertSuccess(
+    await http.post<ScenarioIframeResponse<never>>(
+      `/annotation-tasks/${taskId}/items/${itemId}/submit`,
+    ),
+  );
+}
+
+/** 审核指定质检样本；驳回须携带原因和意见类型，响应结构待后端补充。 */
+export async function reviewScenarioIframeSampleApi(
+  taskId: ScenarioIframeId,
+  itemId: ScenarioIframeId,
+  input: ScenarioIframeQualityReviewInput,
+): Promise<ScenarioIframeQualityReviewResult> {
+  const response = await http.post<
+    ScenarioIframeResponse<ScenarioIframeQualityReviewResult>
+  >(`/quality-tasks/${taskId}/items/${itemId}/review`, input);
+  assertSuccess(response);
+  return response.data.data;
+}
+
+/** GET 查询 itemId 下全部 DCM 元数据；文档未定义响应，返回原始数据供后续收窄。 */
+export async function getScenarioIframeOhifMetadataApi(
+  itemId: ScenarioIframeId,
+): Promise<ScenarioIframeOhifMetadata> {
+  const response = await http.get<ScenarioIframeOhifMetadata>(
+    `/annotation-tasks/ohif/metadata/${itemId}`,
+  );
+  return response.data;
+}
+
+/** GET 查询样本影像 study；沿用已有接口包装，返回含 studyInstanceUID 的对象。 */
+export async function getScenarioIframeOhifStudyApi(
+  itemId: ScenarioIframeId,
+): Promise<ScenarioIframeOhifStudy> {
+  return requiredData(
+    await http.get<ScenarioIframeResponse<ScenarioIframeOhifStudy>>(
+      `/annotation-tasks/ohif/${itemId}`,
+    ),
+  );
+}

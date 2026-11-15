@@ -2,7 +2,11 @@ import axios, { AxiosError, type AxiosAdapter } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import http from "@/api/http";
-import { getDatasetSamplesApi } from "@/api/dataset";
+import {
+  getDatasetListApi,
+  getDatasetSamplesApi,
+  getDatasetUploadedPartsApi,
+} from "@/api/dataset";
 
 vi.mock("@/router", () => ({ toLogin: vi.fn() }));
 
@@ -65,5 +69,128 @@ describe("dataset sample request failures", () => {
     await expect(getDatasetSamplesApi({ datasetId: 101 })).rejects.toThrow(
       "暂时无法获取数据集样本，请稍后重试。",
     );
+  });
+});
+
+describe("dataset multipart contract", () => {
+  it("keeps non-success datasets and their upload summary", async () => {
+    respondWith(200, {
+      code: "0",
+      data: {
+        list: [
+          {
+            dataset: {
+              id: 8,
+              name: "等待上传",
+              dataType: "DICOM",
+              status: null,
+              itemCount: 0,
+              projectReferenceCount: 0,
+              description: null,
+              isDeleted: false,
+              createdAt: null,
+              updatedAt: null,
+            },
+            importRecord: {
+              id: 18,
+              datasetId: 8,
+              dataFormat: "DICOM",
+              sourceFileName: "dicom.zip",
+              status: "WAITING_UPLOAD",
+              phase: null,
+              processedItemCount: 0,
+              committedItemCount: 0,
+              failedItemCount: 0,
+              warningCount: 0,
+              errorMessage: null,
+              startedAt: null,
+              finishedAt: null,
+              createdAt: null,
+              updatedAt: null,
+              uploadMode: "MULTIPART",
+              uploadStatus: "UPLOADING",
+              uploadExpiresAt: null,
+              canResume: true,
+              canStart: false,
+            },
+          },
+        ],
+        hasRunningImport: true,
+      },
+    });
+
+    const result = await getDatasetListApi();
+    expect(result.data?.list).toHaveLength(1);
+    expect(result.data?.list[0]).toMatchObject({
+      id: 8,
+      status: null,
+      importRecord: { uploadStatus: "UPLOADING" },
+    });
+  });
+
+  it("paginates uploaded parts until the backend reports completion", async () => {
+    let requestCount = 0;
+    const adapter: AxiosAdapter = async (config) => {
+      requestCount += 1;
+      const firstPage = requestCount === 1;
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: {
+          code: "0",
+          data: {
+            list: [
+              {
+                partNumber: firstPage ? 1 : 2,
+                sizeBytes: 10,
+                etag: firstPage ? "one" : "two",
+              },
+            ],
+            hasMore: firstPage,
+            nextPartNumberMarker: firstPage ? 1 : null,
+          },
+        },
+      };
+    };
+    http.defaults.adapter = adapter;
+
+    await expect(getDatasetUploadedPartsApi(18)).resolves.toEqual([
+      { partNumber: 1, sizeBytes: 10, etag: "one" },
+      { partNumber: 2, sizeBytes: 10, etag: "two" },
+    ]);
+    expect(requestCount).toBe(2);
+  });
+});
+
+describe("dataset list type filter", () => {
+  it("sends project type data types as repeated query keys without indexes", async () => {
+    let requestUri = "";
+    const adapter: AxiosAdapter = async (config) => {
+      // 自定义适配器不经过内置 URL 构建器，用同一套序列化规则还原真实请求地址。
+      requestUri = axios.getUri({
+        url: config.url,
+        params: config.params,
+        paramsSerializer: config.paramsSerializer,
+      });
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: { code: "0", data: { list: [], hasRunningImport: false } },
+      };
+    };
+    http.defaults.adapter = adapter;
+
+    await getDatasetListApi({ dataType: ["IMAGE_2D", "POINT_CLOUD"] });
+    // 新建项目按所选项目类型过滤数据集：数组必须以重复键发送，不能带索引下标或退化为单值。
+    const params = new URL(requestUri, "https://dataset.test").searchParams;
+    expect(params.getAll("dataType")).toEqual(["IMAGE_2D", "POINT_CLOUD"]);
+    expect(params.has("dataType[]")).toBe(false);
+    // 既有分页参数保持不变，不传 dataType 时其他调用方行为不受影响。
+    expect(params.get("pageNo")).toBe("1");
+    expect(params.get("pageSize")).toBe("10000");
   });
 });

@@ -1,5 +1,45 @@
 # Table 通用表格组件需求
 
+## 全局单元格展示规则
+
+- 列表首个业务主标识列（如场景名称）内容加粗，优先使用已有 `font-bold` 工具类；序号、选择框和展开列不作为业务首列。
+- 行级文字操作使用 `a-button type="link"`，危险操作保留 `danger`，禁用操作保留 `disabled`。
+
+- 普通字段的最终展示内容为 null、undefined、空字符串或纯空白字符串时，统一展示 `src/constants/format.ts` 的 `DEFAULT_EMPTY_TEXT`；0、false 及已有有效内容保持不变。
+- 原生顺序为 customRender、bodyCell 插槽、transformCellText；传入自定义 transformCellText 时完全使用调用方返回值，不再执行默认兜底，不修改原始数据及查询、排序、筛选、Excel 导出数据。
+- 默认兜底识别 undefined、null、空白字符串，以及 Antdv 插槽回退包装的纯空值数组；数组含有 VNode 或其他值时保持原样，不递归解析。数字、布尔值和对象保持原样。
+- 默认空值处理不判断 dataIndex 或操作列 className；需要空白展示的功能列可返回 VNode 或提供自定义 transformCellText。
+- 字段较多时，页面可将备注、描述等辅助列设置 `visible: false`，用户仍可在字段管理中开启；不根据列数、字段名或翻译标题自动隐藏列。默认显隐通过字段管理生效，关闭字段管理时由调用方提供所需列。
+- 操作列表头、单元格和按钮组统一左对齐，使用 `table-actions-cell` 与 `table-actions`；固定宽度依据操作内容配置，具体计算遵循 `docs/requirements/styles/table-actions.md`，公共组件保留已有 width。
+- 本规则不依赖业务 API，不增加请求或加载状态；覆盖基础空值、自定义转换优先、VNode 原样保留及列类型不影响空值处理的回归测试。
+
+## 工具栏刷新
+
+- 标题区显隐统一由 showHeaderToolbar 计算属性维护：标题未显式关闭、启用导出、提供刷新回调、提供 titleTool 插槽或开启字段管理时显示，保持模板仅绑定计算结果。
+- 页面通过 `@filter="handleLoad"` 和 `:onRefresh="handleLoad"` 共用加载函数；组件不调用业务 API。
+- 仅传入 onRefresh 回调时显示按钮，回调动态变化同步显隐；按钮位于导出 Excel 与字段管理之间，可独立显示工具栏。
+- 使用 large 图标按钮、国际化 Tooltip 和 aria-label，复用 loading（布尔或 SpinProps.spinning）禁用入口。
+- 刷新图标使用 Ant Design 图标原生 spin 属性，在 loading 期间旋转，加载结束停止；不替换刷新图标或增加自定义动画。
+- 刷新图标外保留独立 span 承接 Ant Design 纯图标按钮的缩放样式，避免 scale 与内层 spin 共用 transform 而产生缩放动画。
+- refresh 参数为当前 DmTableQuery 的深拷贝，保留 filters、sorter、pagination，不额外触发 filter；父级修改参数不得污染内部查询。
+- 刷新行为不区分 client/service，不维护待刷新状态，也不干预数据更新后的分页规则；是否提供刷新入口及重新加载哪些数据均由调用方决定。
+- 父级负责请求、错误处理及 loading；刷新只调用回调，数据更新继续沿用原有处理。
+- onRefresh 为可选回调 Prop，接收 DmTableQuery，返回 void 或 Promise<void>；不声明 refresh 事件，不透传回调到 a-table，不读取组件实例。
+- 验收覆盖动态显隐、独立工具栏、事件恰好一次、参数隔离、加载禁用及刷新不干预数据更新规则。
+
+## Excel 导出
+
+- 列级 excel.formatter 可返回基础值或 `{ value, style? }`，允许按记录自定义单元格样式，日期仍须提前格式化。
+
+- `exportExcel` 默认为 false；true 使用通用导出，函数使用自定义导出。
+- 按钮位于字段管理左侧，使用 large 尺寸及 FileExcelOutlined 图标，保留“导出 Excel”文字；无标题和字段管理时也可独立显示。
+- 自定义函数接收三个位置参数：`currentColumns`、`currentTableData`、`query`，支持 Promise。
+- 列和数据来源复用 mergedTableProps；自定义回调的 currentColumns 先调用 filterExcelColumns 应用 excel 显隐配置，currentTableData 直接复用 dataSource。默认导出由转换器过滤，避免重复遍历。
+- currentTableData 是当前展示的数据（client 当前页，service 当前 dataSource），query 与 filter 事件一致。
+- 默认文件名使用 tableTitle，空标题回退“列表导出”，下载后缀为 .xlsx；工作表名同样优先使用标题，移除不允许的字符并限制为 31 字符，空名称回退“列表导出”。
+- 导出期间展示 loading 并阻止重复点击；失败提示错误并恢复按钮，不发起业务 API 请求。
+- 验收覆盖默认关闭、默认导出、自定义参数、显隐、分页和重复点击。
+
 ## 功能目标
 
 提供兼容 Ant Design Vue `a-table` 的平台级表格包装组件，统一查询状态、分页和可选字段管理能力。
@@ -26,8 +66,9 @@
 - 横向滚动条位于表体底部、分页上方，不得被分页遮挡或挤出组件容器。
 - 表体内容未超过可用高度时不展示纵向滚动条，超出后再按需展示。
 - 空数据且非加载状态使用 a-table 原生 `emptyText` 行展示空态，表头和空态保持在同一个表格内部；调用方可通过 `emptyText` Slot 自定义内容，原生 `locale` 不被改写，列头和分页继续展示且保持可交互。
-- 调用方传入的 `scroll.x` 和显式 `scroll.y` 保持优先，组件仅补充缺省的容器高度滚动。
+- 显式 `scroll.y` 保持优先；`scroll.x` 默认透传，固定列定宽策略生效时按下文规则计算最小滚动宽度。
 - `columns` 兼容 Ant Design Vue 原生列配置。
+- 列支持可选导出元数据 `excel: false | { title?, visible?, formatter? }`，分组 children 递归支持相同类型；仅供导出转换读取，不改变 Table 展示行为。导出显隐优先使用 excel.visible，再回退列 visible，缺省为 true。
 - 列可使用 `visible` 控制默认显隐，使用 `configurable` 控制字段管理器是否允许修改。
 - 过滤类型支持 `text`、`enum`、`number`、`date` 和 `dateRange`。
 - 枚举选项由调用方通过 `options` 提供，组件不负责异步加载。
@@ -44,6 +85,7 @@
 ## 状态处理
 
 - 支持加载、空数据和服务端 total 透传。
+- 查询筛选值为 null、undefined 或空数组时表示未选中，不能转换为含空值的数组；对应筛选图标不高亮。清空后保持受控空态，避免恢复旧选项；0、false 等有效值必须保留。
 - service 模式不执行前端过滤、排序和分页切片。
 - client 模式按过滤、排序、分页切片顺序处理数据。
 - 不在组件内调用 API 或 Axios。
@@ -53,3 +95,11 @@
 - 原生 `a-table` 调用方无需修改即可迁移到 `Table`。
 - 查询状态具有明确 TypeScript 类型。
 - 字段显隐规则和分页重置规则可通过单元测试验证。
+
+## 固定列宽度保持
+
+- preserveFixedColumnWidth 默认开启。最终可见叶子列必须全部设置正数或 px 像素宽度，且同时包含固定列和普通列。
+- 固定列保持像素宽度；普通列通过 CSS calc() 按原始宽度比例分配剩余空间。原始列宽总和与数值 scroll.x 中较大者作为最小宽度，容器较宽时铺满，较窄时横向滚动。
+- 默认布局交由 Antdv 判断；定宽策略生效时使用 fixed。显式设置 auto、非数值 scroll.x、存在选择列或展开列等辅助列、使用自定义组件时，保留原生行为。
+- 分组叶子列继承父级固定设置；不修改导出、查询及原始列配置，不新增接口依赖或 DOM 尺寸监听。
+- 验收覆盖原始配置不变、比例分配、条件回退、字段显隐变化、横向溢出及固定列对齐；纵向滚动条与分组表头仍需在真实浏览器中验证。

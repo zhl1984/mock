@@ -45,7 +45,7 @@ const isEmpty = computed(
     ),
 );
 
-/** 组装堆叠柱状图配置：人工在下、模型在上，图例与 Tooltip 文案走国际化。 */
+/** 组装堆叠柱状图配置：人工在下、模型在上，图例在图表顶部右对齐。 */
 const chartOption = computed<EChartsOption>(() => {
   const manualName = t("executiveDashboard.dataOverview.trend.manual");
   const modelName = t("executiveDashboard.dataOverview.trend.model");
@@ -53,7 +53,7 @@ const chartOption = computed<EChartsOption>(() => {
   return {
     color: [MANUAL_COLOR, MODEL_COLOR],
     legend: {
-      left: 0,
+      right: 0,
       top: 0,
       icon: "roundRect",
     },
@@ -89,6 +89,7 @@ const chartOption = computed<EChartsOption>(() => {
         stack: "production",
         data: props.points.map((point) => point.manual),
         itemStyle: { color: MANUAL_COLOR },
+        ...(props.period === "month" ? { barWidth: 12 } : {}),
       },
       {
         type: "bar",
@@ -100,6 +101,7 @@ const chartOption = computed<EChartsOption>(() => {
           // 仅顶部系列圆角，贴合设计稿堆叠柱上沿。
           borderRadius: [3, 3, 0, 0],
         },
+        ...(props.period === "month" ? { barWidth: 12 } : {}),
       },
     ],
   };

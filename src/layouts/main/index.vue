@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from "vue";
-// import { storeToRefs } from "pinia";
+import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
 import {
@@ -9,9 +9,10 @@ import {
   type MainLayoutBreadcrumbPathList,
 } from "@/constants/inject.ts";
 import { BREADCRUMB_STORAGE_KEY } from "@/constants/storage.ts";
-// import { useUserStore } from "@/stores/user.ts";
+import { useUserStore } from "@/stores/user.ts";
 
 import Asider from "./asider.vue";
+import DefaultPasswordModal from "./components/DefaultPasswordModal.vue";
 import Header from "./header.vue";
 
 /** 主布局面包屑中的单个可导航路径。 */
@@ -19,13 +20,12 @@ import Header from "./header.vue";
 
 const route = useRoute();
 const { t } = useI18n();
-// const { user } = storeToRefs(useUserStore());
+const { user } = storeToRefs(useUserStore());
 
 /** 水印始终展示当前用户姓名，开发中页面额外附带 developing 标记。 */
 const watermarkText = computed(() => {
-  // const name = user.value?.userName || user.value?.loginName;
-  const name = "陈瀚";
-  return name ? `${name} 18610560109` : t("header.user.unknownName");
+  const name = user.value?.userName || user.value?.loginName;
+  return name ? `${name} ${user.value?.phone}` : t("header.user.unknownName");
 });
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
@@ -111,6 +111,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
         <router-view class="main-layout__page"></router-view>
       </a-layout-content>
     </a-layout>
+    <DefaultPasswordModal />
   </a-layout>
 </template>
 

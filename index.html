@@ -2,6 +2,19 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <style>
+      /* 在主题脚本前提供首屏样式，颜色与 theme.css 的布局背景保持一致。 */
+      html.theme-light {
+        color-scheme: light;
+        background-color: #f5f7fb;
+      }
+
+      html.theme-dark {
+        color-scheme: dark;
+        background-color: #000;
+      }
+    </style>
+    <script src="%BASE_URL%theme-init.js"></script>
     <link
       rel="icon"
       type="image/png"
