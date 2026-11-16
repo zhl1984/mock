@@ -4,6 +4,8 @@
 
 正式发布地址对应构建输出 dist/sdk。以下两种方式任选其一，不要重复创建实例。
 
+需要串联真实平台面板时，先阅读[跨场景接入测试工作台](./workbench.md)。其中提供主项目入口、布局配置与 scenario.js 场景接线示例；Viewer 交互逐步补充，真实面板仍通过正式 SDK createIframe 接入，测试代码不加入 SDK 发布包。
+
 ```html
 <script src="/sdk/scenario-client.js"></script>
 <script>

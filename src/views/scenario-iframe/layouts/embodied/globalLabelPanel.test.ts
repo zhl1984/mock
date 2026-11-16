@@ -23,12 +23,16 @@ const shared = await vi.hoisted(async () => {
       query: { mode: "annotation" as string | undefined },
     }),
     load: vi.fn(),
+    query: vi.fn().mockResolvedValue({ GLOBAL: [] }),
     error: vi.fn(),
   };
 });
 vi.mock("vue-router", () => ({ useRoute: () => shared.route }));
 vi.mock("@/views/scenario-iframe/api", () => ({
-  scenarioIframeApi: { getLabelConfig: shared.load },
+  scenarioIframeApi: {
+    getLabelConfig: shared.load,
+    queryAnnotations: shared.query,
+  },
 }));
 vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ isDark: false }) }));
 vi.mock("ant-design-vue", () => ({ message: { error: shared.error } }));
@@ -58,6 +62,11 @@ vi.mock("@/views/scenario-iframe/templates/PropertyForm.vue", () => ({
   }),
 }));
 
+/** 共用真实面板挂载，测试只替换表单边界。 */
+function mountPanel(props: Record<string, unknown>) {
+  return createApp(GlobalLabelPanel, props).use(i18n);
+}
+
 let app: App | undefined;
 let root: HTMLDivElement;
 afterEach(() => {
@@ -74,26 +83,19 @@ it.each([undefined, "annotation", "re", "qc", "readonly", "unknown"])(
     shared.load.mockResolvedValue(config());
     root = document.createElement("div");
     document.body.append(root);
-    let receive: (event: ScenarioMessage<string>) => void = () => {};
+
     const panelProps = {
-      registerMessageHandler: (handler: typeof receive) => {
-        receive = handler;
+      registerMessageHandler: (
+        handler: (event: ScenarioMessage<string>) => void,
+      ) => {
+        void handler;
         return () => {};
       },
     };
-    app = createApp(GlobalLabelPanel, panelProps).use(i18n);
+    app = mountPanel(panelProps);
     app.mount(root);
     await settle();
-    expect(root.querySelector(".ant-spin")).not.toBeNull();
-    expect(root.querySelector("button")).toBeNull();
-    receive({
-      channel: "scenario-annotation",
-      protocolVersion: "1.0",
-      source: "scenario",
-      target: "label",
-      type: "SCENARIO_DATA_INIT",
-      payload: null,
-    });
+    expect(root.querySelector(".ant-spin")).toBeNull();
     await nextTick();
     const button = root.querySelector("button")!;
     expect(button.disabled).toBe(
@@ -146,7 +148,7 @@ function config(name = "环境"): ScenarioIframeLabelConfig {
 /** 等待加载 Promise 与 Vue 渲染队列完成。 */
 async function settle() {
   await Promise.resolve();
-  await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   await nextTick();
 }
 
@@ -178,50 +180,12 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
       return unregister;
     },
   };
-  let receive: (event: ScenarioMessage<string>) => void = () => {};
-  app = createApp(GlobalLabelPanel, panelProps).use(i18n);
+
+  app = mountPanel(panelProps);
   app.mount(root);
   await settle();
-  expect(root.querySelector(".ant-spin")).not.toBeNull();
-  receive({
-    channel: "scenario-annotation",
-    protocolVersion: "1.0",
-    source: "scenario",
-    target: "label",
-    type: "SCENARIO_DATA_INIT",
-    payload: null,
-  });
+  expect(root.querySelector(".ant-spin")).toBeNull();
   expect(shared.load).toHaveBeenCalledWith("1", "GLOBAL");
-  // 历史结果直接使用数组；不包装，非法载荷不得覆盖已有有效数据。
-  receive({
-    channel: "scenario-annotation",
-    protocolVersion: "1.0",
-    source: "scenario",
-    target: "label",
-    type: "SCENARIO_DATA_INIT",
-    payload: [{ labelId: 2, labelAttributes: { "7": "history" } }],
-  });
-  await nextTick();
-  expect(root.querySelectorAll("button")[1]?.textContent).toBe("history");
-  receive({
-    channel: "scenario-annotation",
-    protocolVersion: "1.0",
-    source: "scenario",
-    target: "label",
-    type: "SCENARIO_DATA_INIT",
-    payload: {},
-  });
-  await nextTick();
-  expect(root.querySelectorAll("button")[1]?.textContent).toBe("history");
-  receive({
-    channel: "scenario-annotation",
-    protocolVersion: "1.0",
-    source: "scenario",
-    target: "label",
-    type: "SCENARIO_DATA_INIT",
-    payload: [],
-  });
-  await nextTick();
   const buttons = root.querySelectorAll("button");
   buttons[0]?.click();
   await nextTick();
@@ -262,15 +226,7 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
   await settle();
   resolveOld?.(config("过期"));
   await settle();
-  expect(root.querySelector(".ant-spin")).not.toBeNull();
-  receive({
-    channel: "scenario-annotation",
-    protocolVersion: "1.0",
-    source: "scenario",
-    target: "label",
-    type: "SCENARIO_DATA_INIT",
-    payload: null,
-  });
+  expect(root.querySelector(".ant-spin")).toBeNull();
   await nextTick();
   expect(root.textContent).toContain("新任务1");
   expect(root.textContent).not.toContain("过期");
@@ -280,4 +236,40 @@ it("全局标签独立编辑，切换任务清空旧值且忽略过期响应", a
   app.unmount();
   app = undefined;
   expect(unregister).toHaveBeenCalledTimes(2);
+});
+
+it("自主查询 GLOBAL 并保留历史属性供收集，不向场景发送状态", async () => {
+  shared.load.mockResolvedValue(config());
+  shared.query.mockResolvedValueOnce({
+    GLOBAL: [{ id: 9, labelId: 2, labelAttributes: { "7": "history" } }],
+  });
+  const collectors = new Map<string, ScenarioCollectHandler>();
+  const state = vi.fn();
+  root = document.createElement("div");
+  app = mountPanel({
+    onState: state,
+    registerCollector: (purpose: string, handler: ScenarioCollectHandler) => {
+      collectors.set(purpose, handler);
+      return () => collectors.delete(purpose);
+    },
+  });
+  app.mount(root);
+  await settle();
+  expect(shared.query).toHaveBeenCalledWith(
+    shared.route.params.taskId,
+    shared.route.params.itemId,
+    { scope: { targetTypes: ["GLOBAL"] } },
+  );
+  expect(root.querySelectorAll("button")[1]?.textContent).toBe("history");
+  expect(
+    await collectors.get("annotation-draft")?.({ purpose: "annotation-draft" }),
+  ).toMatchObject({
+    data: {
+      GLOBAL: [
+        { labelId: 1 },
+        { id: 9, labelId: 2, labelAttributes: { "7": "history" } },
+      ],
+    },
+  });
+  expect(state).not.toHaveBeenCalled();
 });

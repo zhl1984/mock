@@ -2,6 +2,10 @@
 
 这是业务聚合层：内置方法将收集、校验、数据合并和 API 请求串起来。可直接调用内置方法，也可以在场景中显式实现流程，最后调用同一个 client.api 接口。下面两种方式任选，不要连续执行而重复写入。
 
+[接入测试工作台](./workbench.md#收集与真实调用边界)的通用按钮仅调用 collectData 并检查必要参与者，不调用下述真实写入聚合方法。它提示收集或校验结果，不代表已保存或已提交。
+
+具身智能全局标签自行查询 GLOBAL 并回显，初始化不向场景发送 state；草稿及提交收集仍返回 GLOBAL。属性由片段统一收集，避免重复。
+
 ```js
 const results = await client.collectData("annotation-submit", {
   handshakeTimeout: 500,

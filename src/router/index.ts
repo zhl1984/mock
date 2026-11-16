@@ -862,6 +862,18 @@ export const router: Router = createRouter({
       },
     },
     {
+      path: "/scenario-iframe-test/:scenarioType",
+      name: "scenario-iframe-test",
+      component: () => import("@/views/scenario-iframe/test/index.vue"),
+      meta: {
+        layout: "fullscreen",
+        menu: false,
+        requiresAuth: true,
+        showPath: false,
+        titleKey: "scenarioWorkbench.title",
+      },
+    },
+    {
       path: "/",
       name: "home",
       component: () => import("@/layouts/main/index.vue"),

@@ -12,6 +12,7 @@ export const embodiedLayouts: ScenarioLayoutCollection = {
     ),
     messageEvents: {
       ready: { type: "PLATFORM_READY", target: "scenario" },
+      state: { type: "PLATFORM_STATE_CHANGE", target: "scenario" },
       tool: { type: "PLATFORM_ANNOTATION_TOOL_CLICK", target: "scenario" },
       sync: { type: "PLATFORM_ANNOTATION_SYNC", target: "scenario" },
       remove: { type: "ANNOTATION_REMOVE", target: "scenario" },

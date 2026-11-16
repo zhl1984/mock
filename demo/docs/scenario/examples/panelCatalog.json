@@ -59,13 +59,7 @@
         "event": "ready"
       }
     ],
-    "incoming": [
-      {
-        "type": "SCENARIO_DATA_INIT",
-        "handler": "registerMessageHandler",
-        "payload": "null | Array<{ labelId, name, labelAttributes }>"
-      }
-    ],
+    "incoming": [],
     "purposes": ["annotation-draft", "annotation-submit"]
   },
   {
@@ -987,11 +981,6 @@
         "payload": "{ segmentId: number | string | null, segmentList: [{ id, labelId, start, end, status }] }"
       },
       {
-        "type": "SCENARIO_DATA_INIT",
-        "handler": "registerMessageHandler",
-        "payload": "null | { SEGMENT: [{ id, name, labelId, labelAttributes, reviewAction, classAttributes }] }; source=scenario"
-      },
-      {
         "type": "PLATFORM_READY",
         "handler": "registerMessageHandler",
         "payload": "undefined; source=property"
@@ -1043,14 +1032,15 @@
         "target": "scenario",
         "payload": "{ annotationIds: string[] }",
         "event": "remove"
+      },
+      {
+        "event": "state",
+        "type": "PLATFORM_STATE_CHANGE",
+        "target": "scenario",
+        "payload": "{ annotations: [{ annotationId, annotation }] }"
       }
     ],
     "incoming": [
-      {
-        "type": "SCENARIO_DATA_INIT",
-        "handler": "registerMessageHandler",
-        "payload": "null | { FRAME: [{ frameId, objects }] }; source=scenario"
-      },
       {
         "type": "ANNOTATIONS_SYNC",
         "handler": "registerMessageHandler",

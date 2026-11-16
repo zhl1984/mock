@@ -92,13 +92,6 @@ function applyInitialData(payload: unknown) {
   initialized.value = true;
 }
 
-// 订阅先于 ready；初始化消息只消费，不触发表单同步或保存。
-const stopMessages = props.registerMessageHandler?.((event) => {
-  if (event.source === "scenario" && event.type === "SCENARIO_DATA_INIT")
-    applyInitialData(event.payload);
-});
-onBeforeUnmount(() => stopMessages?.());
-
 /** 与公共标签面板一致，两种用途均回传全局标签快照，由宿主执行保存与提交。 */
 function collectGlobalLabels(): ScenarioCollectResponse {
   // 配置未就绪或加载失败时不能将空集合误当作有效结果。
@@ -145,7 +138,7 @@ function handleChange(id: number, changes: Record<string, unknown>) {
 /** 切换任务时重新加载；watch 清理同时隔离过期响应与卸载后的写入。 */
 watch(
   () => [route.params.taskId, route.params.itemId],
-  async ([taskId], _previous, onCleanup) => {
+  async ([taskId, itemId], _previous, onCleanup) => {
     let active = true;
     onCleanup(() => {
       active = false;
@@ -158,7 +151,12 @@ watch(
     if (typeof taskId !== "string" || !taskId) return;
     loading.value = true;
     try {
-      const config = await scenarioIframeApi.getLabelConfig(taskId, "GLOBAL");
+      const [config, initial] = await Promise.all([
+        scenarioIframeApi.getLabelConfig(taskId, "GLOBAL"),
+        scenarioIframeApi.queryAnnotations(taskId, String(itemId), {
+          scope: { targetTypes: ["GLOBAL"] },
+        }),
+      ]);
       if (!active) return;
       groups.value = config.labels
         .filter((label) => label.labelType === "GLOBAL")
@@ -174,6 +172,7 @@ watch(
           ),
         }));
       loaded.value = true;
+      applyInitialData(initial.GLOBAL ?? []);
       loading.value = false;
       emit("ready");
     } catch (error) {

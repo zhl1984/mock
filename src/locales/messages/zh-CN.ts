@@ -1,8 +1,10 @@
 import labelTemplate from "./label-template";
 import scenarioRoad from "./scenario-road";
+import scenarioWorkbench from "./scenario-workbench";
 export default {
   labelTemplate,
   scenarioRoad,
+  scenarioWorkbench,
   scenarioQuality: {
     qualityAction: "质检",
     targetUnavailable: "质检目标未就绪，请重新打开质检弹窗。",

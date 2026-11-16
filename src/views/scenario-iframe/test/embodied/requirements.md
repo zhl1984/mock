@@ -1,0 +1,36 @@
+# 具身智能测试查看器接入
+
+## 目标与使用场景
+
+供平台开发者调试真实面板，场景开发者从 scenario.js 直接阅读每种通信事件。测试代码不进入 SDK 发布包，不定义 runtime、snapshot 或场景状态仓库，不增加依赖。
+
+## 布局与展示
+
+config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。Viewer 复用 CommonViewer 的标准列表、搜索、增删改及选择，保留插槽供后续场景功能扩展。对象列表、选中及消息类型回显只属于 Viewer 的本地业务实现。
+
+## 初始化与状态
+
+- 对象面板自主查询 FRAME（frameIds: [] 查询全部帧），发送 PLATFORM_STATE_CHANGE { annotations }，历史身份为 String(接口 id)，保留 annotation 完整字段与帧元信息。
+- 片段面板自主查询 SEGMENT，转换为 { segmentId: null, segmentList } 并发送 PLATFORM_STATE_CHANGE。属性面板继续通过片段中继获取表单，不重复查询。
+- 全局标签自主查询 GLOBAL，初始化不向场景发送 state，仅在收集时返回 GLOBAL。
+- 场景不再导出或调用 initData，不发送 SCENARIO_DATA_INIT；Viewer 按 annotations、segmentList 分区更新，不因收到一个分区清空另一个。
+- 片段状态由场景回传 SCENARIO_STATE_CHANGE 确认，后打开对象面板时补发已有片段；平台处理场景回传不重复发送相同 state。
+- 查询失败不发布初始化成功、不允许有效收集，旧样本响应不覆盖新样本。不存在用空模拟结果替代失败请求的逻辑。
+
+## 通信入口
+
+scenario.js 内部保存 MessageHandler。initScenarioMessageHandler(handlers, context) 创建真实客户端并返回给 config.createClient，基座复用该实例管理 iframe、收集与销毁。所有消息回调仍集中在 scenario.js。
+
+onAddAnnotation(annotation)、onUpdateAnnotation(annotation)、onRemoveAnnotation(annotation) 保留用户定义的单对象 add/update/delete 发送示例；onStateChange(state)、onCurrentTimeChange(time) 同步片段和播放时间。对象面板目前仍以完整 annotations 快照为主要接收契约，此处示例的单对象增量与正式接收的完整联动仍需后续核对，不擅自扩展 SDK 或修改其他场景。
+
+startScenarioTracking(taskId, itemId, tick) 直接启动真实计时并返回销毁函数。开关、参数检查及句柄由 Viewer 管理，切换样本或销毁页面时调用一次。播放时间与活动统计时间独立。
+
+## 交互规则与调用边界
+
+标注/返修模式可在列表新增、修改、删除，质检和只读禁用修改。本地操作通过对应通信方法发送；平台删除与激活回调只更新回显，不重复发送同一删除消息。已有名称、标签跨侧编辑归属仍按用户要求暂缓。
+
+通用四个进度操作只收集或校验，不执行真实保存、提交或审核；不限制平台面板和自定义组件。数据请求使用既有 API，不增加 mock。
+
+## 验收
+
+验证自主查询分区、标注/片段完整 state、GLOBAL 不发送 state、历史回显与收集、查询失败和切样本隔离、属性中继以及计时清理。执行相关业务测试、类型检查、ESLint、格式和构建检查；真实任务浏览器与 Network 验收单独记录。Git 由用户操作。

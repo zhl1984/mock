@@ -15,6 +15,7 @@ const shared = vi.hoisted(() => ({
     query: { mode: "annotation" },
   },
   load: vi.fn(),
+  query: vi.fn(),
 }));
 vi.mock("vue-router", () => ({ useRoute: () => shared.route }));
 vi.mock("@/utils", async () => ({
@@ -23,7 +24,10 @@ vi.mock("@/utils", async () => ({
 vi.mock("@/utils/format", () => ({ formatDateTime: String }));
 vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ isDark: false }) }));
 vi.mock("@/views/scenario-iframe/api", () => ({
-  scenarioIframeApi: { getLabelConfig: shared.load },
+  scenarioIframeApi: {
+    getLabelConfig: shared.load,
+    queryAnnotations: shared.query,
+  },
 }));
 let app: App | undefined;
 beforeEach(() => {
@@ -31,6 +35,7 @@ beforeEach(() => {
     params: { taskId: "1", itemId: "2" },
     query: { mode: "annotation" },
   });
+  shared.query.mockResolvedValue(init);
   shared.load.mockResolvedValue({
     labels: [
       {
@@ -77,6 +82,7 @@ async function mountPanel() {
     tool = vi.fn(),
     remove = vi.fn(),
     ready = vi.fn(),
+    state = vi.fn(),
     confirm = vi.fn();
   const host = document.createElement("div");
   document.body.append(host);
@@ -101,6 +107,7 @@ async function mountPanel() {
     onTool: tool,
     onRemove: remove,
     onReady: ready,
+    onState: state,
   }).use(i18n);
   app.mount(host);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -111,6 +118,7 @@ async function mountPanel() {
     tool,
     remove,
     ready,
+    state,
     confirm,
     collectors,
     send(type: string, payload: unknown) {
@@ -143,12 +151,20 @@ const state = {
   segmentId: "segment",
   segmentList: [{ id: "segment", start: 0, end: 1 }],
 };
-it("waits for init, filters the segment, sends one-shot tools and name-only display updates", async () => {
+it("queries FRAME itself, publishes all annotations and preserves edits after scene echo", async () => {
   const panel = await mountPanel();
   expect(panel.ready).toHaveBeenCalledOnce();
-  expect(panel.host.querySelector("input")).toBeNull();
+  expect(shared.query).toHaveBeenCalledWith("1", "2", {
+    scope: { targetTypes: ["FRAME"], frameIds: [] },
+  });
+  expect(panel.state).toHaveBeenCalledOnce();
+  expect(panel.state.mock.calls[0]?.[0].annotations).toHaveLength(2);
+  expect(panel.state.mock.calls[0]?.[0].annotations[0]).toMatchObject({
+    annotationId: "1",
+    annotation: { labelAttributes: { _meta: { frameId: 1, time: 0.2 } } },
+  });
+
   panel.send("SCENARIO_STATE_CHANGE", state);
-  panel.send("SCENARIO_DATA_INIT", init);
   await nextTick();
   expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
     1,
@@ -196,7 +212,6 @@ it("waits for init, filters the segment, sends one-shot tools and name-only disp
 });
 it("validates duplicates across hidden frames and deletion only occurs after confirmation", async () => {
   const panel = await mountPanel();
-  panel.send("SCENARIO_DATA_INIT", init);
   panel.send("SCENARIO_STATE_CHANGE", state);
   await nextTick();
   const input = panel.host.querySelector<HTMLInputElement>("input")!;
@@ -225,7 +240,6 @@ it.each(["qc", "readonly"])(
   async (mode) => {
     shared.route.query.mode = mode;
     const panel = await mountPanel();
-    panel.send("SCENARIO_DATA_INIT", init);
     panel.send("SCENARIO_STATE_CHANGE", state);
     await nextTick();
     const input = panel.host.querySelector<HTMLInputElement>("input")!;
@@ -255,12 +269,12 @@ it.each(["qc", "readonly"])(
 it("reinitializes on sample change and allows re mode editing without retaining old forms", async () => {
   shared.route.query.mode = "re";
   const panel = await mountPanel();
-  panel.send("SCENARIO_DATA_INIT", init);
   panel.send("SCENARIO_STATE_CHANGE", state);
   await nextTick();
   expect(panel.host.querySelector<HTMLInputElement>("input")!.disabled).toBe(
     false,
   );
+  shared.query.mockResolvedValueOnce({ FRAME: [] });
   shared.route.params.itemId = "new";
   await nextTick();
   expect(panel.host.querySelector("input")).toBeNull();
@@ -269,7 +283,6 @@ it("reinitializes on sample change and allows re mode editing without retaining 
   });
   expect(result.valid).toBe(false);
   await new Promise((resolve) => setTimeout(resolve, 0));
-  panel.send("SCENARIO_DATA_INIT", null);
   panel.send("SCENARIO_STATE_CHANGE", state);
   await nextTick();
   expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
@@ -287,7 +300,6 @@ it("retries failed config without dropping received initialization and cleans up
   shared.load.mockRejectedValueOnce(new Error("config failed"));
   const panel = await mountPanel();
   expect(panel.ready).not.toHaveBeenCalled();
-  panel.send("SCENARIO_DATA_INIT", init);
   panel.send("SCENARIO_STATE_CHANGE", state);
   const retry = [...panel.host.querySelectorAll("button")].find((button) =>
     button.textContent?.includes("重试加载标签配置"),
@@ -308,7 +320,6 @@ it("retries failed config without dropping received initialization and cleans up
   app = undefined;
   expect(destroy).toHaveBeenCalledOnce();
   expect(panel.collectors.size).toBe(0);
-  panel.send("SCENARIO_DATA_INIT", init);
   expect(panel.host.querySelector("input")).toBeNull();
 });
 it("ignores an old config response after switching samples", async () => {
@@ -327,7 +338,6 @@ it("ignores an old config response after switching samples", async () => {
   resolveOld?.({ labels: [] });
   await nextTick();
   await nextTick();
-  panel.send("SCENARIO_DATA_INIT", init);
   panel.send("SCENARIO_STATE_CHANGE", state);
   await nextTick();
   expect(panel.host.textContent).toContain("goods");
@@ -347,7 +357,6 @@ it("does not invent a drawing tool when the label has no configured binding", as
     ],
   });
   const panel = await mountPanel();
-  panel.send("SCENARIO_DATA_INIT", init);
   panel.send("SCENARIO_STATE_CHANGE", state);
   await nextTick();
   const button = panel.host.querySelector<HTMLButtonElement>(
@@ -356,4 +365,40 @@ it("does not invent a drawing tool when the label has no configured binding", as
   expect(button.disabled).toBe(true);
   button.click();
   expect(panel.tool).not.toHaveBeenCalled();
+});
+
+it("does not publish or collect an annotation initialization after query failure", async () => {
+  shared.query.mockRejectedValueOnce(new Error("annotation query failed"));
+  const panel = await mountPanel();
+  expect(panel.state).not.toHaveBeenCalled();
+  expect(
+    await panel.collectors.get("annotation-draft")?.({
+      purpose: "annotation-draft",
+    }),
+  ).toMatchObject({ valid: false });
+});
+
+it("ignores old FRAME results when the sample changes during the query", async () => {
+  let resolveOld: ((value: typeof init) => void) | undefined;
+  shared.query.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+  );
+  const panel = await mountPanel();
+  shared.query.mockResolvedValueOnce({ FRAME: [] });
+  shared.route.params.itemId = "3";
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await nextTick();
+  expect(panel.state).toHaveBeenCalledOnce();
+  expect(panel.state).toHaveBeenLastCalledWith({ annotations: [] });
+  resolveOld?.(init);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(panel.state).toHaveBeenCalledOnce();
+  expect(
+    await panel.collectors.get("annotation-draft")?.({
+      purpose: "annotation-draft",
+    }),
+  ).toMatchObject({ data: { FRAME: [] } });
 });

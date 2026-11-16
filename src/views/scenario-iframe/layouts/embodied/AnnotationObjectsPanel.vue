@@ -26,6 +26,9 @@ import { validMeta, validateObjects } from "./annotation-objects/validation";
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
   ready: [];
+  state: [
+    value: { annotations: { annotationId: string; annotation: unknown }[] },
+  ];
   tool: [value: { labelId: number; tool: string }];
   sync: [value: DisplayUpdate];
   remove: [value: { annotationIds: string[] }];
@@ -289,16 +292,7 @@ function applyState(payload: unknown) {
 const stopMessages = props.registerMessageHandler?.((event) => {
   // 业务快照只接受场景来源；其他 label 布局不会参与此面板初始化。
   if (event.source !== "scenario") return;
-  if (event.type === "SCENARIO_DATA_INIT") {
-    if (data.initialize(event.payload)) {
-      revision++;
-      confirmation?.close();
-      removing.value = new Set();
-      touched.value = new Set();
-      submitted.value = false;
-      refresh();
-    }
-  } else if (event.type === "ANNOTATIONS_SYNC") {
+  if (event.type === "ANNOTATIONS_SYNC") {
     if (data.sync(event.payload)) {
       refresh();
       // 完整快照是场景的处理结果：仍存在的对象也解除等待，允许重试删除。
@@ -363,16 +357,40 @@ const stopCollectors = [
 ];
 /**
  * 加载失败保留空态并允许重试；任务切换时通过 watcher 清理旧结果。
- * READY 在订阅和配置完成后发出，初始化回传顺序不依赖网络耗时。
+ * READY 在配置和标注查询完成后发出，先发布完整标注 state。
  */
 async function loadLabels(taskId: string, isCurrent: () => boolean) {
   loading.value = true;
   try {
-    const result = await scenarioIframeApi.getLabelConfig(taskId, "NORMAL");
+    const [result, initial] = await Promise.all([
+      scenarioIframeApi.getLabelConfig(taskId, "NORMAL"),
+      scenarioIframeApi.queryAnnotations(taskId, String(route.params.itemId), {
+        scope: { targetTypes: ["FRAME"], frameIds: [] },
+      }),
+    ]);
     if (!isCurrent()) return;
     labels.value = result.labels.filter(
       (label) => label.labelType === "NORMAL",
     );
+    if (!data.ready) {
+      if (!data.initialize({ FRAME: initial.FRAME ?? [] }))
+        throw new Error(t("scenarioIframeLayout.loadFailed"));
+      refresh();
+      emit("state", {
+        annotations: data.items().flatMap((item) =>
+          item.annotations.map((entry) => ({
+            annotationId: entry.id,
+            annotation: {
+              ...entry.drawing,
+              labelAttributes: {
+                ...entry.drawing.labelAttributes,
+                _meta: item.meta,
+              },
+            },
+          })),
+        ),
+      });
+    }
     loaded.value = true;
     emit("ready");
   } catch (cause) {
@@ -387,8 +405,8 @@ async function loadLabels(taskId: string, isCurrent: () => boolean) {
   }
 }
 /**
- * 手动重试只重载标签，不重置已接收的绘图和表单。
- * 使用任务/样本身份隔离过期响应，初始化消息本身不使重试失效。
+ * 手动重试配置和查询；已完成初始化时不覆盖现有绘图和表单。
+ * 使用任务/样本身份隔离过期响应，避免晚到的旧结果影响当前样本。
  */
 function handleRetry() {
   const taskId = route.params.taskId;

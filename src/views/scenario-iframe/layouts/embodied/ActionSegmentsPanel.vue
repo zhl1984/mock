@@ -30,7 +30,7 @@ const { t } = useI18n();
 const items = shallowRef<ActionSegment[]>([]);
 // items 为渲染快照；持久基准和属性由独立数据模块维护。
 const segmentData = new SegmentData();
-// 初始化快照独立于场景 state；仅收到有效 DATA_INIT 才解除等待。
+// 真实查询成功后解除等待，不依赖场景下发业务数据。
 const awaitingInitialData = ref(true);
 const activeId = ref<number | string | null>(null);
 const labels = shallowRef<ScenarioIframeLabel[]>([]);
@@ -82,14 +82,6 @@ function segmentSummaries() {
 }
 // Scene snapshots never echo; only local property edits publish state.
 const stopMessages = props.registerMessageHandler?.((event) => {
-  if (event.source === "scenario" && event.type === "SCENARIO_DATA_INIT") {
-    if (segmentData.initialize(event.payload)) {
-      awaitingInitialData.value = false;
-      items.value = segmentData.items();
-      syncProperty();
-    }
-    return;
-  }
   // 属性面板仅表达删除当前片段，由 object 维护列表并同步场景。
   if (
     event.source === "property" &&
@@ -156,7 +148,7 @@ const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
 );
 watch(
   () => [route.params.taskId, route.params.itemId],
-  async ([taskId], _previous, onCleanup) => {
+  async ([taskId, itemId], _previous, onCleanup) => {
     let current = true;
     onCleanup(() => {
       current = false;
@@ -170,8 +162,43 @@ watch(
     emit("ready");
     if (typeof taskId !== "string" || !taskId) return;
     try {
-      const config = await scenarioIframeApi.getLabelConfig(taskId, "ACTION_SEGMENT");
-      if (current) labels.value = utils.uniqBy(config.labels, "labelId");
+      const [config, initial] = await Promise.all([
+        scenarioIframeApi.getLabelConfig(taskId, "ACTION_SEGMENT"),
+        scenarioIframeApi.queryAnnotations(taskId, String(itemId), {
+          scope: { targetTypes: ["SEGMENT"] },
+        }),
+      ]);
+      if (!current) return;
+      labels.value = utils.uniqBy(config.labels, "labelId");
+      const objects = initial.SEGMENT ?? [];
+      if (!segmentData.initialize({ SEGMENT: objects }))
+        throw new Error(t("scenarioIframeLayout.loadFailed"));
+      const segmentList = objects.map((object) => {
+        const front = object.classAttributes?.frontObject;
+        const value =
+          front && typeof front === "object" && !Array.isArray(front)
+            ? front
+            : {};
+        return {
+          id: object.id,
+          labelId: object.labelId,
+          start:
+            typeof value.startSeconds === "number" ? value.startSeconds : null,
+          end: typeof value.endSeconds === "number" ? value.endSeconds : null,
+          status:
+            value.confirmationStatus === "CONFIRMED"
+              ? "confirmed"
+              : value.confirmationStatus === "PENDING"
+                ? "pending"
+                : null,
+        };
+      });
+      if (!segmentData.state({ segmentId: null, segmentList }))
+        throw new Error(t("scenarioIframeLayout.loadFailed"));
+      items.value = segmentData.items();
+      awaitingInitialData.value = false;
+      emit("state", { segmentId: null, segmentList: segmentSummaries() });
+      syncProperty();
     } catch (cause) {
       // 配置失败保留场景片段，沿用统一消息提示。
       if (current)

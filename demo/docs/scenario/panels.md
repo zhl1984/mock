@@ -2,6 +2,10 @@
 
 **面板是平台提供的业务页面**，例如标签、属性或质检页面。场景通过 iframe 嵌入它，由平台页面负责展示、交互和校验，再通过消息和场景协作。创建 iframe 不会自动实现业务；页面地址、布局和业务参数由平台提供。
 
+[接入测试工作台](./workbench.md#区域配置)展示 header、viewer、panels 组合及初始化/按钮两种创建方式；它复用本页 SDK，不直接导入业务组件。
+
+具身智能面板的业务数据由面板自行 queryAnnotations 初始化，场景不发送 SCENARIO_DATA_INIT。标注与片段通过 PLATFORM_STATE_CHANGE 同步场景，全局标签仅在收集时返回；属性通过片段中继。详见[初始化契约](./workbench.md#初始化与消息闭环)，此规则不改变其他场景的初始化协议。
+
 ```js
 const iframe = client.createIframe(panelUrl, {
   type: "label",

@@ -8,11 +8,27 @@ import type {
 import Panel from "./ActionSegmentsPanel.vue";
 import { emptyAction } from "./actionProperty";
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ params: {} }) }));
+const shared = vi.hoisted(() => ({
+  query: vi.fn().mockResolvedValue({ SEGMENT: [] }),
+}));
+
+vi.mock("vue-router", () => ({
+  useRoute: () => ({ params: { taskId: "1", itemId: "2" } }),
+}));
 vi.mock("@/utils", async () => ({
   default: (await import("@/utils/lodash")).lodashUtils,
 }));
-vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
+vi.mock("@/views/scenario-iframe/api", () => ({
+  scenarioIframeApi: {
+    getLabelConfig: vi.fn().mockResolvedValue({ labels: [] }),
+    queryAnnotations: shared.query,
+  },
+}));
+
+/** 共用真实组件挂载，保持组件生命周期验证一致。 */
+function mountPanel(props: Record<string, unknown>) {
+  return createApp(Panel, props).use(i18n);
+}
 
 it("无默认激活，点击同步表单，属性只更新当前项，外部切换与 READY 不循环", async () => {
   let receive: (event: ScenarioMessage<string>) => void = () => {};
@@ -21,7 +37,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
   const activate = vi.fn();
   const collectors = new Map<string, ScenarioCollectHandler>();
   const root = document.createElement("div");
-  const app = createApp(Panel, {
+  const app = mountPanel({
     registerMessageHandler: (handler: typeof receive) => {
       receive = handler;
       return stop;
@@ -32,7 +48,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
       collectors.set(purpose, handler);
       return () => collectors.delete(purpose);
     },
-  }).use(i18n);
+  });
   app.mount(root);
   /** 模拟管理器已经验证来源的业务消息。 */
   function send(
@@ -58,7 +74,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
         purpose: "annotation-draft",
       }),
     ).toMatchObject({ valid: false });
-    send("SCENARIO_DATA_INIT", null);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     send("SCENARIO_STATE_CHANGE", {
       segmentList: [1, 2].map((id) => ({ id, name: "", ...emptyAction() })),
       segmentId: null,
@@ -124,7 +140,8 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
         { id: 2, ...emptyAction() },
       ],
     });
-    expect(activate).toHaveBeenCalledTimes(3);
+    // 首次真实查询完成也会发布一次完整状态。
+    expect(activate).toHaveBeenCalledTimes(4);
     await nextTick();
     expect(root.querySelector('[aria-pressed="true"]')?.textContent).toContain(
       "1",
@@ -133,4 +150,47 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
     app.unmount();
   }
   expect(stop).toHaveBeenCalledOnce();
+});
+
+it("自主查询 SEGMENT 并将历史区间转换成完整片段状态，无需场景初始化", async () => {
+  shared.query.mockResolvedValueOnce({
+    SEGMENT: [
+      {
+        id: 12,
+        name: "walk",
+        labelId: 4,
+        labelAttributes: { speed: "slow" },
+        classAttributes: {
+          frontObject: {
+            type: "TIME_INTERVAL",
+            startSeconds: 1.2,
+            endSeconds: 3.4,
+            confirmationStatus: "CONFIRMED",
+          },
+        },
+      },
+    ],
+  });
+  const state = vi.fn();
+  const sync = vi.fn();
+  const root = document.createElement("div");
+  const app = createApp(Panel, { onState: state, onSync: sync }).use(i18n);
+  app.mount(root);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    expect(shared.query).toHaveBeenCalledWith("1", "2", {
+      scope: { targetTypes: ["SEGMENT"] },
+    });
+    expect(state).toHaveBeenCalledWith({
+      segmentId: null,
+      segmentList: [
+        { id: 12, labelId: 4, start: 1.2, end: 3.4, status: "confirmed" },
+      ],
+    });
+    expect(root.querySelector("button")?.textContent).toContain("1.200");
+    expect(sync).toHaveBeenLastCalledWith(null);
+  } finally {
+    app.unmount();
+  }
 });

@@ -1,5 +1,9 @@
 # 具身智能全局标签面板
 
+## 面板自主初始化（当前规则）
+
+四个布局不再接收 SCENARIO_DATA_INIT。标注对象自行 queryAnnotations 查询 FRAME（frameIds: [] 表示全部），操作片段查询 SEGMENT，全局标签查询 GLOBAL；属性仍由片段中继，不重复查询。查询完成后标注对象发送 PLATFORM_STATE_CHANGE { annotations }，片段发送 { segmentId: null, segmentList }，均为本面板完整状态。全局标签不向场景同步，仅收集时返回。失败不解除初始化等待，切样本和卸载忽略迟到结果，场景不再查询或发送初始化数据。此规则替代下文历史初始化说明。
+
 ## 片段通信当前契约
 
 属性面板删除确认使用管理器注入的原生 `openMessage`，在场景宿主展示、无额外 iframe。取消不修改片段，确认保留修订号校验以避免删除新切换的片段。实现规则见根目录 `ui/message/requirements.md`，联调见 Demo 的 `platform/message.md`。

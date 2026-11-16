@@ -1,5 +1,9 @@
 # 具身智能标注对象面板
 
+## 当前自主初始化契约
+
+面板自行 queryAnnotations 查询全部 FRAME，不接收 SCENARIO_DATA_INIT。查询成功建立历史基准后发送 PLATFORM_STATE_CHANGE { annotations }，每项 annotationId 为 String(接口 id)，annotation 保留完整对象并在 labelAttributes.\_meta 补帧号。保留既有时间元信息，不推测帧率或几何；场景接收完整标注列表自行回显。加载失败和过期响应不发布成功状态。下文旧 DATA_INIT 说明废止。
+
 ## 目标与场景
 
 入口 `embodied/annotation-objects-panel`，身份 label。顶部展示 NORMAL 标签，每次点击发送一次绘图工具请求，tool 读取标签 `toolBinding.toolCode`，当前只支持一个矩形工具绑定，不硬编码工具编码、不维护激活按钮状态。没有工具绑定时禁用绘图按钮。场景绘制后通过内置 syncAnnotations 传入全部帧标注，面板按当前激活片段时间展示对象卡片。

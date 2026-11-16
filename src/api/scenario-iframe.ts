@@ -447,7 +447,7 @@ export async function queryScenarioIframeAnnotationsApi(
   const data = requiredData(
     await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
       `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
-      { scope, clearDeletes },
+      { scope },
     ),
   );
   for (const type of scope.targetTypes) requireArray(data[type]);

@@ -20,6 +20,10 @@ function defineSidebar(items: StatusSidebarItem[]): StatusSidebarItem[] {
 
 // 文档工程独立构建，不引用业务项目的路由、登录或全局初始化。
 export default defineConfig({
+  // 该入口属于独立运行的主项目，不是文档站内页面；其他失效链接继续检查。
+  ignoreDeadLinks: [
+    /^http:\/\/localhost:3000\/scenario-iframe-test\/embodied$/,
+  ],
   lang: "zh-CN",
   title: "前端技术文档",
   head: [
@@ -163,6 +167,10 @@ export default defineConfig({
                   {
                     text: "接入 SDK",
                     link: "/scenario/quickstart",
+                  },
+                  {
+                    text: "跨场景接入测试工作台",
+                    link: "/scenario/workbench",
                   },
                   {
                     text: "初始化 · ScenarioMessageClient 等",
