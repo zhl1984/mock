@@ -8,6 +8,8 @@
 
 ## 适用场景与入口
 
+场景开发者只需按 `embodied/scenario.js` 的五步阅读：初始化 SDK、创建四个 iframe、片段与时间交互、标注 CRUD、暂存与提交。`createScenarioFrames` 只接收四个容器，使用 SDK 已解析参数连续创建所有面板，不接收测试节点或外部 src。消息分支各调用一个对应业务处理，无通用 onMessage 转交。属性中继与收集回执由 SDK 处理。
+
 平台侧开发者通过此基座加载真实面板，在调试面板时逐步补充查看器操作和回显；场景侧阅读 `embodied/scenario.js` 了解通信接线。Demo 仅维护配置说明和链接，不嵌入另一套工作台。
 
 [打开主项目具身智能测试工作台](http://localhost:3000/scenario-iframe-test/embodied)
@@ -54,7 +56,7 @@ if (message.type === "PLATFORM_STATE_CHANGE") {
   }
   if (state.segmentList) {
     // 更新片段列表；按原协议回传 SCENARIO_STATE_CHANGE 确认。
-    onStateChange(state);
+    onSegmentAction(state);
   }
 }
 ```
@@ -74,9 +76,40 @@ if (message.type === "PLATFORM_STATE_CHANGE") {
 
 ## 场景代码与 SDK 边界
 
-`scenario.js` 直接导出通信函数，模块内部维护 MessageHandler。`initScenarioMessageHandler(handlers, context)` 创建客户端，config.createClient 将其交给基座复用，iframe 登记、消息监听和收集只使用这一个实例。该文件不维护 runtime、snapshot 或 payload 校验；场景自行决定状态管理和回显。
+### 首要维护规则
 
-`onAddAnnotation(annotation)`、`onUpdateAnnotation(annotation)`、`onRemoveAnnotation(annotation)` 保留单对象发送示例；`onStateChange(state)`、`onCurrentTimeChange(time)` 分别同步片段和播放时间。此处不再导出 initData，初始化数据由各面板持有。
+`scenario.js` 是测试路由的核心产物：平台开发者通过它调度真实面板、验证业务连续性，场景开发者只读此文件即可理解接入流程。测试布局与适配器应围绕示例调整，不能让场景接入依赖测试框架。仓库维护规则见 `src/views/scenario-iframe/test/requirements.md` 的“首要实现规则”。
+
+维护时固定按五步组织：初始化 SDK 与显式消息分支、四个容器创建全部面板、片段与时间交互、标注 CRUD、暂存与提交。每个入站分支只调用对应业务 handler，无 default 和通用 onMessage 转发；SDK 内部中继与收集回执不作为场景业务。地址、身份和通信入口集中声明，客户端保持私有。
+
+示例不接管场景状态仓库、绘制实现、payload 校验或编辑条件。计时只展示核心调用和 destroy 的清理责任。新增通信行为必须让读者在此文件看见何时接收、如何处理或发送，并同步测试调用方与消息文档；测试代码不得加入 SDK 发布包。
+
+`scenario.js` 私有维护 MessageHandler，不返回实例；客户端创建、面板地址、消息收发及保存提交均在此文件完成。`workbench.ts` 只是测试布局的挂载适配，场景开发者无需阅读。
+
+`onCreateActionSegment(state)`、`onUpdateActionSegment(state)`、`onSegmentAction(state)` 同步当前片段和完整概要；`onTimeChange(time)` 同步播放秒数。标注三个增删改函数发送单条 annotation；初始化数据由面板查询并一次性同步给场景绘制。
+
+```js
+initScenarioMessageHandler(
+  { onStateChange: drawScene, onAnnotationToolClick: startDrawing },
+  { taskId, itemId, mode },
+);
+createScenarioFrames(
+  annotationContainer,
+  actionContainer,
+  propertyContainer,
+  globalContainer,
+);
+// 场景处理新增、修改、激活后调用对应方法，state 包含 segmentId 和 segmentList。
+onCreateActionSegment(state);
+onUpdateActionSegment(state);
+onSegmentAction(state);
+onTimeChange(1.25);
+// 场景真实业务操作；测试 Header 使用 collectOnly:true，不发写入请求。
+await onSave();
+await onSubmit();
+// 切换样本或退出时清理。
+destroyScenario();
+```
 
 `startScenarioTracking(taskId, itemId, tick)` 直接调用 startActivityTracking，并返回 destroy。建议在切换样本或销毁页面时调用一次；开关、参数校验和销毁句柄由测试 Viewer 自行管理。所有测试代码只随主项目路由加载，不进入 SDK IIFE 或 ESM 发布包。
 

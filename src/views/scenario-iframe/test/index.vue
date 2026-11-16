@@ -146,7 +146,6 @@ function handleParameters() {
             <component
               :is="definition.viewer.component"
               :key="`${context.taskId}:${context.itemId}:${context.mode}`"
-              :client="sdk"
               :context="context"
               @connect="connectScene"
             />

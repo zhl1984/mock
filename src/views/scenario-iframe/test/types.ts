@@ -8,6 +8,12 @@ import type {
   ScenarioPlatformType,
 } from "@/views/scenario-iframe/type";
 
+/** 测试基座只持有会话操作，消息客户端留在场景接入文件内。 */
+export type WorkbenchConnection = Pick<
+  ScenarioMessageClient,
+  "destroy" | "setContext" | "collectData" | "getRecipients" | "removeIframe"
+>;
+
 /** 宿主统一上下文；专属 query 不能修改任务、样本及模式。 */
 export interface WorkbenchContext {
   taskId: string;
@@ -40,9 +46,12 @@ export interface PanelConfig {
 export interface WorkbenchConfig {
   scenarioType: string;
   /** 场景可自行初始化客户端，基座复用该实例创建 iframe。 */
-  createClient?: (
-    options: ScenarioMessageClientOptions,
-  ) => ScenarioMessageClient;
+  createClient?: (options: ScenarioMessageClientOptions) => WorkbenchConnection;
+  /** 场景提供接入示例，通用 session 继续管理容器与销毁。 */
+  createFrame?: (
+    panel: PanelConfig,
+    container: HTMLElement,
+  ) => HTMLIFrameElement;
   header: { component: Component };
   viewer: { component: Component; minWidth: number };
   panels: { width: number; items: PanelConfig[] };

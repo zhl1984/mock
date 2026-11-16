@@ -1,39 +1,91 @@
 import type {
   ScenarioMessageClient,
   ScenarioMessageClientOptions,
+  ScenarioCollectedData,
 } from "@/views/scenario-iframe/messages/scenario";
 
-/** 按原始消息回调场景，不约束场景状态实现。 */
+/** 场景逐项处理平台业务，不存在通用消息转交。 */
 export interface ScenarioHandlers {
+  onReady?(payload: unknown): void;
   onAnnotationToolClick?(payload: unknown): void;
   onAnnotationSync?(payload: unknown): void;
   onStateChange?(payload: unknown): void;
   onAnnotationsRemove?: ScenarioMessageClientOptions["onAnnotationsRemove"];
   onAnnotationActive?: ScenarioMessageClientOptions["onAnnotationActive"];
-  onMessage?: ScenarioMessageClientOptions["onMessage"];
 }
-/** 创建文件内部客户端并返回给基座复用，不额外创建 SDK 实例。 */
+/** 第一步：初始化私有 SDK。 */
 export function initScenarioMessageHandler(
   handlers: ScenarioHandlers,
   context?: ScenarioMessageClientOptions["params"],
-): ScenarioMessageClient;
-/** 新增对象的原始消息示例。 */
-export function onAddAnnotation(annotation: unknown): void;
-/** 更新对象的原始消息示例。 */
-export function onUpdateAnnotation(annotation: unknown): void;
-/** 删除对象的原始消息示例。 */
-export function onRemoveAnnotation(annotation: unknown): void;
-/** 同步片段状态。 */
-export function onStateChange(
+): void;
+/** 第二步：传入四个容器，地址取 SDK 参数。 */
+export function createScenarioFrames(
+  annotations: HTMLElement,
+  actions: HTMLElement,
+  actionProperties: HTMLElement,
+  global: HTMLElement,
+): Record<
+  "annotations" | "actions" | "actionProperties" | "global",
+  HTMLIFrameElement
+>;
+/** 第三步：新增片段后同步概要。 */
+export function onCreateActionSegment(
   state: unknown,
 ): ReturnType<ScenarioMessageClient["post"]>;
-/** 同步播放时间。 */
-export function onCurrentTimeChange(
+/** 修改片段后同步概要。 */
+export function onUpdateActionSegment(
+  state: unknown,
+): ReturnType<ScenarioMessageClient["post"]>;
+/** 激活或确认平台片段变化。 */
+export function onSegmentAction(
+  state: unknown,
+): ReturnType<ScenarioMessageClient["post"]>;
+/** 同步播放秒数。 */
+export function onTimeChange(
   time: number,
 ): ReturnType<ScenarioMessageClient["post"]>;
-/** 返回销毁函数；切换样本或销毁界面时调用一次。 */
+/** 第四步：新增单条标注。 */
+export function onAddAnnotation(annotation: unknown): void;
+/** 更新单条标注。 */
+export function onUpdateAnnotation(annotation: unknown): void;
+/** 删除指定标注。 */
+export function onRemoveAnnotation(annotation: unknown): void;
+/** 测试只收集选项，超时沿用 SDK。 */
+interface CollectOnlyOptions {
+  collectOnly: true;
+  options?: Parameters<ScenarioMessageClient["collectData"]>[1];
+}
+/** 第五步：只收集暂存结果。 */
+export function onSave(
+  options: CollectOnlyOptions,
+): Promise<ScenarioCollectedData[]>;
+/** 真实暂存。 */
+export function onSave(options?: {
+  collectOnly?: false;
+}): ReturnType<ScenarioMessageClient["saveAnnotations"]>;
+/** 只校验与收集提交结果。 */
+export function onSubmit(
+  options: CollectOnlyOptions,
+): Promise<ScenarioCollectedData[]>;
+/** 真实提交。 */
+export function onSubmit(options?: {
+  collectOnly?: false;
+}): ReturnType<ScenarioMessageClient["submitAnnotations"]>;
+/** 活动计时返回销毁函数。 */
 export function startScenarioTracking(
   taskId: number,
   itemId: number,
   tick: (formatted: string) => void,
 ): () => void;
+/** 通知面板主题和语言变化。 */
+export function updateScenarioContext(
+  context: Parameters<ScenarioMessageClient["setContext"]>[0],
+): void;
+/** 关闭一个面板。 */
+export function removeScenarioFrame(frame: HTMLIFrameElement): void;
+/** 获取已登记面板。 */
+export function getScenarioFrames(
+  target?: Parameters<ScenarioMessageClient["getRecipients"]>[0],
+): ReturnType<ScenarioMessageClient["getRecipients"]>;
+/** 销毁通信及全部面板。 */
+export function destroyScenario(): void;

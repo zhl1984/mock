@@ -1,12 +1,18 @@
-import type { ScenarioMessageClient } from "@/views/scenario-iframe/messages/scenario";
-import type { PanelConfig, WorkbenchContext } from "./types";
+import { ScenarioMessageClient } from "@/views/scenario-iframe/messages/scenario";
+import type {
+  PanelConfig,
+  WorkbenchContext,
+  WorkbenchConfig,
+  WorkbenchConnection,
+} from "./types";
 import { buildPanelUrl } from "./config";
 
 /** 实例只由 SDK 登记和清理；页面重建会话即隔离旧样本。 */
 export function createWorkbenchSession(
-  client: ScenarioMessageClient,
+  client: WorkbenchConnection,
   scenarioType: string,
   context: WorkbenchContext,
+  createFrame?: WorkbenchConfig["createFrame"],
 ) {
   const frames = new Map<string, HTMLIFrameElement>();
   let destroyed = false;
@@ -16,14 +22,19 @@ export function createWorkbenchSession(
       if (destroyed) throw new Error("Workbench session destroyed");
       const existing = frames.get(panel.id);
       if (existing) return existing;
-      const frame = client.createIframe(
-        buildPanelUrl(scenarioType, context, panel),
-        {
-          type: panel.platformType,
-          title: panel.layoutId,
-          container,
-        },
-      );
+      let frame: HTMLIFrameElement;
+      // 场景自管 URL 与通信；未提供场景入口时沿用基座默认创建。
+      if (createFrame) frame = createFrame(panel, container);
+      else if (client instanceof ScenarioMessageClient) {
+        frame = client.createIframe(
+          buildPanelUrl(scenarioType, context, panel),
+          {
+            type: panel.platformType,
+            title: panel.layoutId,
+            container,
+          },
+        );
+      } else throw new Error("Scene must provide createFrame");
       frames.set(panel.id, frame);
       return frame;
     },

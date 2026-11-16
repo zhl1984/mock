@@ -10,7 +10,6 @@ import {
   emptyAction,
   validRange,
 } from "@/views/scenario-iframe/layouts/embodied/actionProperty";
-import type { ScenarioMessageClient } from "@/views/scenario-iframe/messages/scenario";
 import type { SceneController, WorkbenchContext, ViewerObject } from "../types";
 import CommonViewer from "../components/CommonViewer.vue";
 import {
@@ -18,12 +17,13 @@ import {
   onAddAnnotation,
   onUpdateAnnotation,
   onRemoveAnnotation,
-  onStateChange,
-  onCurrentTimeChange,
+  onSegmentAction,
+  onCreateActionSegment,
+  onUpdateActionSegment,
+  onTimeChange,
 } from "./scenario.js";
 
 const props = defineProps<{
-  client: ScenarioMessageClient;
   context: WorkbenchContext;
 }>();
 const emit = defineEmits<{ connect: [scene: SceneController] }>();
@@ -70,7 +70,9 @@ function handleActivateSegment(item: ActionSegment) {
   publishSegments();
 }
 /** 统一发送概要，不把平台维护的动态属性回写给平台。 */
-function publishSegments() {
+function publishSegments(
+  action: "create" | "update" | "activate" = "activate",
+) {
   segmentState = {
     segmentId: segmentId.value,
     segmentList: segments.value.map(({ id, labelId, start, end, status }) => ({
@@ -81,7 +83,9 @@ function publishSegments() {
       status,
     })),
   };
-  onStateChange(segmentState);
+  if (action === "create") onCreateActionSegment(segmentState);
+  else if (action === "update") onUpdateActionSegment(segmentState);
+  else onSegmentAction(segmentState);
 }
 /** 新增与修改共享时段校验；修改后需重新确认。 */
 function handleSaveSegment(add: boolean) {
@@ -108,7 +112,7 @@ function handleSaveSegment(add: boolean) {
     ? [...segments.value, item]
     : segments.value.map((entry) => (entry.id === id ? item : entry));
   segmentId.value = id;
-  publishSegments();
+  publishSegments(add ? "create" : "update");
 }
 /** 播放时间只同步业务面板，不启动或修改活动统计。 */
 function handleSyncTime() {
@@ -117,7 +121,7 @@ function handleSyncTime() {
     Number.isFinite(currentTime.value) &&
     currentTime.value >= 0
   )
-    onCurrentTimeChange(currentTime.value);
+    onTimeChange(currentTime.value);
 }
 const editable = computed(() =>
   ["annotation", "re"].includes(props.context.mode),
@@ -217,7 +221,7 @@ function applyPlatformState(payload: unknown) {
       },
     ],
   );
-  if (segmentState) onStateChange(segmentState);
+  if (segmentState) onSegmentAction(segmentState);
 }
 const scene: SceneController = {
   onMessage: (event) => {

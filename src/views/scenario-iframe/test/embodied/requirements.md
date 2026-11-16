@@ -4,6 +4,10 @@
 
 供平台开发者调试真实面板，场景开发者从 scenario.js 直接阅读每种通信事件。测试代码不进入 SDK 发布包，不定义 runtime、snapshot 或场景状态仓库，不增加依赖。
 
+## 首要维护约束
+
+遵循[测试工作台首要实现规则](../requirements.md#首要实现规则以场景接入示例为核心)：scenario.js 是面向场景开发者的完整接入示例，测试基座围绕它适配。新增消息、面板或业务入口必须在该文件按接入步骤明确展示，不能隐藏在 Viewer、config 或 workbench 中。验收以“只读此文件即可理解接入责任与完整流程”为准，而不只是测试页面能够运行。
+
 ## 布局与展示
 
 Viewer 提供片段、时间、标注三个 Tab。片段展示历史列表，允许新增、激活和修改标签 ID、起止秒数，修改重置为待确认；新增使用独立字符串 ID。标注/返修允许编辑，其他模式只允许激活查看。片段操作发送完整 segmentList 与 segmentId，保留其他片段。时间 Tab 提供非负秒数输入及同步按钮，通过 SCENARIO_CURRENT_TIME 同步属性面板，与活动计时独立。标注 Tab 保留现有 CommonViewer。
@@ -21,9 +25,13 @@ config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。V
 
 ## 通信入口
 
-scenario.js 内部保存 MessageHandler。initScenarioMessageHandler(handlers, context) 创建真实客户端并返回给 config.createClient，基座复用该实例管理 iframe、收集与销毁。所有消息回调仍集中在 scenario.js。
+scenario.js 按场景接入顺序展示五步：初始化 SDK；传入四个容器连续创建全部 iframe；片段新增/修改/激活及播放时间同步；标注增删改；暂存和提交。场景开发者只需阅读此文件，不依赖测试布局配置。createScenarioFrames 从 MessageHandler.params 读取 SDK 解析后的任务、样本、模式，地址和身份在文件中明确声明。重复调用复用窗口，关闭后只重建缺失窗口。
 
-初始化面板向场景同步一次完整 annotations 用于绘制；后续 onAddAnnotation、onUpdateAnnotation、onRemoveAnnotation 发送单条 annotation。新增/修改为 { annotationId, annotation }，删除只需 { annotationId }，不发送完整集合。帧和时间位于绘图数据 labelAttributes.\_meta，Viewer 保留历史绘图字段。onStateChange(state)、onCurrentTimeChange(time) 同步片段和播放时间。
+initScenarioMessageHandler 不返回客户端。onMessage 每个具身智能业务分支只调用对应 handlers 方法，无 default、无 handlers.onMessage。属性中继、收集回执由 SDK 处理，不列为场景业务。workbench.ts 仅适配测试容器分批挂载及 Header，只引用此文件的导出方法，不接触 SDK 实例。
+
+初始化面板向场景同步一次完整 annotations 用于绘制；后续 onAddAnnotation、onUpdateAnnotation、onRemoveAnnotation 发送单条 annotation。新增/修改为 { annotationId, annotation }，删除只需 { annotationId }，不发送完整集合。帧和时间位于绘图数据 labelAttributes.\_meta。onCreateActionSegment、onUpdateActionSegment、onSegmentAction 发送当前片段及完整概要；onTimeChange 同步播放秒数。
+
+onSave、onSubmit 默认分别调用 SDK 真实暂存与提交，场景按业务使用。测试 Header 显式传 collectOnly:true，分别只收集 annotation-draft、annotation-submit，保留不写进度接口约定。验收同时验证真实方法调用与只收集分支隔离，不执行真实后端写入。
 
 startScenarioTracking(taskId, itemId, tick) 直接启动真实计时并返回销毁函数。开关、参数检查及句柄由 Viewer 管理，切换样本或销毁页面时调用一次。播放时间与活动统计时间独立。
 

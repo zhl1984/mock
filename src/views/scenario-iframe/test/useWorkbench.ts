@@ -7,6 +7,7 @@ import type {
   WorkbenchConfig,
   WorkbenchContext,
   SceneController,
+  WorkbenchConnection,
 } from "./types";
 import { createWorkbenchSession, type WorkbenchSession } from "./session";
 import { validateCollection } from "./actions";
@@ -19,7 +20,7 @@ export function useWorkbench(
 ) {
   const { t, te } = useI18n();
   const session = shallowRef<WorkbenchSession>();
-  const sdk = shallowRef<ScenarioMessageClient>();
+  const sdk = shallowRef<WorkbenchConnection>();
   const opened = ref<string[]>([]);
   const ready = ref<string[]>([]);
   const busy = ref(false),
@@ -28,7 +29,7 @@ export function useWorkbench(
   const results = shallowRef<ScenarioCollectedData[]>([]);
   const resultOpen = ref(false);
   let scene: SceneController | undefined;
-  let client: ScenarioMessageClient | undefined;
+  let client: WorkbenchConnection | undefined;
   let generation = 0;
   let identity = "";
   const panels = computed(
@@ -90,7 +91,7 @@ export function useWorkbench(
       if (!current || !definition) return;
       validatePanels(definition.panels.items);
       const options = {
-        params: current,
+        params: { ...current },
         log: import.meta.env.DEV,
         context: {
           theme: current.theme ?? "light",
@@ -111,6 +112,7 @@ export function useWorkbench(
         client,
         definition.scenarioType,
         current,
+        definition.createFrame,
       );
       opened.value = definition.panels.items
         .filter((panel) => panel.createBy === "init")
