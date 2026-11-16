@@ -25,7 +25,8 @@ export type ScenarioPanelId = (typeof SCENARIO_PANEL_IDS)[number];
 
 /** 消息协议中的业务来源或目标。 */
 export type ScenarioMessageEndpoint =
-  (typeof SCENARIO_MESSAGE_ENDPOINTS)[number];
+  | (typeof SCENARIO_MESSAGE_ENDPOINTS)[number]
+  | (string & {});
 
 /** 场景统一下发给平台 iframe 的主题值。 */
 export type ScenarioContextTheme = (typeof SCENARIO_CONTEXT_THEMES)[number];
@@ -53,10 +54,12 @@ export type ScenarioObjectAction =
   | "relationChange";
 
 /** iframe 布局在场景中的具体业务通信身份。 */
-export type ScenarioPlatformType = Exclude<
-  ScenarioMessageEndpoint,
-  "scenario" | "platform"
->;
+export type ScenarioPlatformType =
+  | Exclude<
+      (typeof SCENARIO_MESSAGE_ENDPOINTS)[number],
+      "scenario" | "platform"
+    >
+  | (string & {});
 
 /** 布局业务事件到跨 iframe 消息的受控映射。 */
 export interface ScenarioLayoutMessageEvent {

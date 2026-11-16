@@ -8,6 +8,10 @@ client.post("CUSTOM_EVENT", { value: 1 }, { target: "label" });
 
 默认 target 为 platform，广播到已登记面板；指定身份则定向投递，同类型可有多个窗口。
 
+内置端点仅提供常用提示，也支持自定义字符串。`createIframe` 的 `type` 必须与布局的 `platformType` 一致。具身智能分别使用 `annotations`、`actions`、`actionProperties`、`global`，片段向属性发送消息使用 `target: "actionProperties"`，属性回传片段使用 `target: "actions"`，接收端来源判断同步对齐。
+
+身份不能为空或带首尾空白，不能使用保留目标 `scenario`、`platform`。相同身份仍表示一组接收者，需要独立寻址时应配置不同身份；来源窗口、origin 和登记身份校验保持不变。
+
 ## 请求与回执
 
 ```js

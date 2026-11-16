@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
+import {
+  mergeSegmentState,
+  type ActionSegment,
+} from "@/views/scenario-iframe/layouts/embodied/actionSegments";
+import {
+  emptyAction,
+  validRange,
+} from "@/views/scenario-iframe/layouts/embodied/actionProperty";
 import type { ScenarioMessageClient } from "@/views/scenario-iframe/messages/scenario";
 import type { SceneController, WorkbenchContext, ViewerObject } from "../types";
 import CommonViewer from "../components/CommonViewer.vue";
@@ -10,6 +19,7 @@ import {
   onUpdateAnnotation,
   onRemoveAnnotation,
   onStateChange,
+  onCurrentTimeChange,
 } from "./scenario.js";
 
 const props = defineProps<{
@@ -21,9 +31,94 @@ const { t } = useI18n();
 // 这里只演示消息回显；场景可替换为任意状态管理，不影响通信 utils。
 const lastMessage = shallowRef<{ type: string; payload?: unknown }>();
 const items = shallowRef<ViewerObject[]>([]);
+// 保留初始化的绘图字段，测试列表编辑时不丢失已有几何数据。
+const drawings = new Map<string, Record<string, unknown>>();
+/** 生成单条标注消息，保留绘图数据并补充帧时间。 */
+function annotationSnapshot(item: ViewerObject) {
+  const drawing = drawings.get(item.id) ?? {};
+  const attributes = drawing.labelAttributes as
+    | Record<string, unknown>
+    | undefined;
+  return {
+    annotationId: item.id,
+    annotation: {
+      ...drawing,
+      name: item.name,
+      labelId: item.labelId,
+      labelAttributes: {
+        ...attributes,
+        _meta: {
+          ...(attributes?._meta as Record<string, unknown> | undefined),
+          frameId: item.frameId,
+          time: item.time,
+        },
+      },
+    },
+  };
+}
 const activeId = ref<string | null>(null);
 // 缓存当前片段，补发给稍后完成初始化的标注面板。
 let segmentState: unknown;
+const segments = shallowRef<ActionSegment[]>([]);
+const segmentId = ref<string | number | null>(null);
+const draft = ref(emptyAction());
+const currentTime = ref<number | null>(0);
+/** 激活片段并将完整概要同步给平台；四种模式均可查看。 */
+function handleActivateSegment(item: ActionSegment) {
+  segmentId.value = item.id;
+  draft.value = { ...item, values: {} };
+  publishSegments();
+}
+/** 统一发送概要，不把平台维护的动态属性回写给平台。 */
+function publishSegments() {
+  segmentState = {
+    segmentId: segmentId.value,
+    segmentList: segments.value.map(({ id, labelId, start, end, status }) => ({
+      id,
+      labelId,
+      start,
+      end,
+      status,
+    })),
+  };
+  onStateChange(segmentState);
+}
+/** 新增与修改共享时段校验；修改后需重新确认。 */
+function handleSaveSegment(add: boolean) {
+  if (!editable.value) return;
+  const value = draft.value;
+  if (
+    !validRange(value.start, value.end) ||
+    (value.labelId !== null &&
+      (!Number.isSafeInteger(value.labelId) || value.labelId <= 0))
+  ) {
+    message.warning(t("scenarioWorkbench.invalidSegment"));
+    return;
+  }
+  if (!add && segmentId.value === null) return;
+  const id = add ? crypto.randomUUID() : segmentId.value;
+  const item: ActionSegment = {
+    ...value,
+    id,
+    name: "",
+    status: "pending",
+    values: {},
+  };
+  segments.value = add
+    ? [...segments.value, item]
+    : segments.value.map((entry) => (entry.id === id ? item : entry));
+  segmentId.value = id;
+  publishSegments();
+}
+/** 播放时间只同步业务面板，不启动或修改活动统计。 */
+function handleSyncTime() {
+  if (
+    currentTime.value !== null &&
+    Number.isFinite(currentTime.value) &&
+    currentTime.value >= 0
+  )
+    onCurrentTimeChange(currentTime.value);
+}
 const editable = computed(() =>
   ["annotation", "re"].includes(props.context.mode),
 );
@@ -31,22 +126,22 @@ const editable = computed(() =>
 function handleUpsert(item: ViewerObject) {
   if (!editable.value) return;
   const existing = items.value.some((entry) => entry.id === item.id);
-  if (existing) onUpdateAnnotation(item);
-  else onAddAnnotation(item);
   items.value = existing
     ? items.value.map((entry) => (entry.id === item.id ? item : entry))
     : [...items.value, item];
+  if (existing) onUpdateAnnotation(annotationSnapshot(item));
+  else onAddAnnotation(annotationSnapshot(item));
   activeId.value = item.id;
 }
 /** 本地删除先通知平台，再整体替换列表。 */
 function handleRemove(ids: string[]) {
   if (!editable.value) return;
-  for (const item of items.value.filter((entry) => ids.includes(entry.id)))
-    onRemoveAnnotation(item);
+  for (const id of ids) onRemoveAnnotation({ annotationId: id });
   removeLocalItems(ids);
 }
 /** 平台删除回调仅更新回显，不重复向平台发送相同删除消息。 */
 function removeLocalItems(ids: string[]) {
+  for (const id of ids) drawings.delete(id);
   items.value = items.value.filter((entry) => !ids.includes(entry.id));
   if (activeId.value && ids.includes(activeId.value)) activeId.value = null;
 }
@@ -79,8 +174,20 @@ function handleStopTracking() {
 /** 标注状态更新查看器，片段状态回传给其他面板，互不清空对方分区。 */
 function applyPlatformState(payload: unknown) {
   if (payload && typeof payload === "object" && "segmentList" in payload) {
-    segmentState = payload;
-    onStateChange(payload);
+    const state = mergeSegmentState(payload, segments.value);
+    if (state) {
+      segments.value = state.items;
+      segmentId.value = state.activeId;
+      draft.value = {
+        ...(state.items.find((item) => item.id === state.activeId) ??
+          emptyAction()),
+        values: {},
+      };
+      publishSegments();
+    }
+  } else if (payload && typeof payload === "object" && "segmentId" in payload) {
+    const item = segments.value.find((entry) => entry.id === payload.segmentId);
+    if (item) handleActivateSegment(item);
   }
   if (
     !payload ||
@@ -89,6 +196,9 @@ function applyPlatformState(payload: unknown) {
     !Array.isArray(payload.annotations)
   )
     return;
+  drawings.clear();
+  for (const entry of payload.annotations)
+    drawings.set(entry.annotationId, entry.annotation);
   items.value = payload.annotations.flatMap(
     (entry: {
       annotationId: string;
@@ -117,6 +227,8 @@ const scene: SceneController = {
   },
   onAnnotationsRemove: (ids) => {
     removeLocalItems(ids);
+    // 平台发起删除后由场景确认单条删除，使平台清理对应记录。
+    for (const id of ids) onRemoveAnnotation({ annotationId: id });
     lastMessage.value = { type: "ANNOTATION_REMOVE", payload: ids };
   },
   onAnnotationActive: (id) => {
@@ -138,23 +250,100 @@ onBeforeUnmount(handleDestroy);
 
 <template>
   <section class="embodied-viewer">
-    <CommonViewer
-      :items="items"
-      :active-id="activeId"
-      :editable="editable"
-      @upsert="handleUpsert"
-      @remove="handleRemove"
-      @select="handleSelect"
-    >
-      <template #toolbar>
-        <span
-          >{{ t("scenarioWorkbench.lastMessage") }}：{{
-            lastMessage?.type ?? "—"
-          }}</span
+    <a-tabs default-active-key="segments">
+      <a-tab-pane key="segments" :tab="t('scenarioWorkbench.segments')">
+        <div class="ev-controls flex-column gap-8 pd-8">
+          <label
+            >{{ t("scenarioWorkbench.labelId")
+            }}<a-input-number
+              v-model:value="draft.labelId"
+              :min="1"
+              :precision="0"
+              :disabled="!editable"
+          /></label>
+          <label
+            >{{ t("scenarioWorkbench.startTime")
+            }}<a-input-number
+              v-model:value="draft.start"
+              :min="0"
+              :precision="3"
+              :disabled="!editable"
+          /></label>
+          <label
+            >{{ t("scenarioWorkbench.endTime")
+            }}<a-input-number
+              v-model:value="draft.end"
+              :min="0"
+              :precision="3"
+              :disabled="!editable"
+          /></label>
+          <a-space wrap>
+            <a-button :disabled="!editable" @click="handleSaveSegment(true)">{{
+              t("scenarioWorkbench.addSegment")
+            }}</a-button>
+            <a-button
+              :disabled="!editable || segmentId === null"
+              @click="handleSaveSegment(false)"
+              >{{ t("scenarioWorkbench.updateSegment") }}</a-button
+            >
+          </a-space>
+          <a-empty
+            v-if="!segments.length"
+            :description="t('scenarioWorkbench.noSegments')"
+          />
+          <div
+            v-for="item in segments"
+            :key="String(item.id)"
+            class="flex-center-between gap-8"
+          >
+            <span
+              >{{ item.id }} · {{ item.start ?? "—" }} –
+              {{ item.end ?? "—" }}</span
+            >
+            <a-button
+              :type="item.id === segmentId ? 'primary' : 'default'"
+              @click="handleActivateSegment(item)"
+              >{{ t("scenarioWorkbench.activateSegment") }}</a-button
+            >
+          </div>
+        </div>
+      </a-tab-pane>
+      <a-tab-pane key="time" :tab="t('scenarioWorkbench.timeTab')">
+        <a-space class="pd-8">
+          <a-input-number
+            v-model:value="currentTime"
+            :min="0"
+            :precision="3"
+            :aria-label="t('scenarioWorkbench.time')"
+          />
+          <a-button @click="handleSyncTime">{{
+            t("scenarioWorkbench.syncTime")
+          }}</a-button>
+        </a-space>
+      </a-tab-pane>
+      <a-tab-pane
+        key="annotations"
+        :tab="t('scenarioWorkbench.annotationsTab')"
+      >
+        <CommonViewer
+          :items="items"
+          :active-id="activeId"
+          :editable="editable"
+          @upsert="handleUpsert"
+          @remove="handleRemove"
+          @select="handleSelect"
         >
-        <slot :message="lastMessage" />
-      </template>
-    </CommonViewer>
+          <template #toolbar>
+            <span
+              >{{ t("scenarioWorkbench.lastMessage") }}：{{
+                lastMessage?.type ?? "—"
+              }}</span
+            >
+            <slot :message="lastMessage" />
+          </template>
+        </CommonViewer>
+      </a-tab-pane>
+    </a-tabs>
   </section>
 </template>
 

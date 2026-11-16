@@ -39,6 +39,7 @@ const rows = computed(() =>
     // 渲染身份与业务身份分开；空 ID 草稿使用位置，数字与字符串保持区分。
     key: item.id === null ? `draft:${index}` : `${typeof item.id}:${item.id}`,
     id: item.id,
+    idTitle: item.id === null ? undefined : String(item.id),
     name:
       item.labelId === null
         ? t("actionSegments.unselected")
@@ -84,7 +85,7 @@ function segmentSummaries() {
 const stopMessages = props.registerMessageHandler?.((event) => {
   // 属性面板仅表达删除当前片段，由 object 维护列表并同步场景。
   if (
-    event.source === "property" &&
+    event.source === "actionProperties" &&
     event.type === "PLATFORM_PROPERTY_DELETE"
   ) {
     if (activeId.value === null) return;
@@ -95,7 +96,7 @@ const stopMessages = props.registerMessageHandler?.((event) => {
     syncProperty();
     return;
   }
-  if (event.source === "property" && event.type === "PLATFORM_READY")
+  if (event.source === "actionProperties" && event.type === "PLATFORM_READY")
     syncProperty();
   else if (
     event.source === "scenario" &&
@@ -109,7 +110,7 @@ const stopMessages = props.registerMessageHandler?.((event) => {
     const after = items.value.find((item) => item.id === activeId.value);
     if (changed || !utils.isEqual(before, after)) syncProperty();
   } else if (
-    event.source === "property" &&
+    event.source === "actionProperties" &&
     event.type === "PLATFORM_PROPERTY_FORM_SYNC"
   ) {
     const value = readAction(event.payload);
@@ -233,7 +234,7 @@ onBeforeUnmount(() => {
           :aria-pressed="row.active"
           @click="handleActivate(row.id)"
         >
-          <span class="asp-id">{{ row.id }}</span>
+          <span class="asp-id" :title="row.idTitle">{{ row.id }}</span>
           <span class="asp-detail"
             ><span class="asp-name">{{ row.name }}</span
             ><span class="asp-time font-xs">{{ row.time }}</span></span
@@ -293,6 +294,10 @@ onBeforeUnmount(() => {
 }
 .asp-id {
   flex-shrink: 0;
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--dm-text-3);
 }
 .asp-detail {

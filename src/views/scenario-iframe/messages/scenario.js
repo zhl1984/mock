@@ -5,14 +5,6 @@ import { scenarioIframeApi } from "../api";
 
 const CHANNEL = "scenario-annotation";
 const VERSION = "1.0";
-const PLATFORM_TYPES = new Set([
-  "label",
-  "object",
-  "property",
-  "qc",
-  "qc-history",
-  "modal",
-]);
 const MODAL_IFRAME_Z_INDEX = "1000";
 
 /** 聚合各面板负责的结果分区，不适配旧字段，也不补未参与的分区。 */
@@ -62,7 +54,14 @@ export class ScenarioMessageClient extends BaseMessageClient {
 
   /** 创建并登记平台 iframe，使用 URL 补齐初始上下文，不依赖消息就绪时机。 */
   createIframe(src, options = {}) {
-    if (!PLATFORM_TYPES.has(options.type)) {
+    // 自定义身份参与原有路由；拒绝空值与保留广播目标，避免登记后无法寻址。
+    if (
+      typeof options.type !== "string" ||
+      !options.type.trim() ||
+      options.type !== options.type.trim() ||
+      options.type === "scenario" ||
+      options.type === "platform"
+    ) {
       throw new Error(`Unsupported platform iframe type: ${options.type}`);
     }
     const element = document.createElement("iframe");

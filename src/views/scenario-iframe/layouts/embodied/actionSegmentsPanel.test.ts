@@ -54,13 +54,13 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
   function send(
     type: string,
     payload: unknown,
-    source: "scenario" | "property" = "scenario",
+    source: "scenario" | "actionProperties" = "scenario",
   ) {
     receive({
       channel: "scenario-annotation",
       protocolVersion: "1.0",
       source,
-      target: "object",
+      target: "actions",
       type,
       payload,
     });
@@ -82,7 +82,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
     await nextTick();
     expect(root.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(sync).toHaveBeenLastCalledWith(null);
-    send("PLATFORM_READY", undefined, "property");
+    send("PLATFORM_READY", undefined, "actionProperties");
     root.querySelector<HTMLButtonElement>("button")?.click();
     expect(activate).toHaveBeenLastCalledWith({ segmentId: 1 });
     send("SCENARIO_STATE_CHANGE", {
@@ -92,7 +92,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
     send(
       "PLATFORM_PROPERTY_FORM_SYNC",
       { ...emptyAction(), values: { hand: "left" }, status: "confirmed" },
-      "property",
+      "actionProperties",
     );
     send("SCENARIO_STATE_CHANGE", {
       segmentId: 2,
@@ -108,7 +108,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
       })),
     });
     expect(sync.mock.lastCall?.[0].values).toEqual({ hand: "left" });
-    send("PLATFORM_READY", undefined, "property");
+    send("PLATFORM_READY", undefined, "actionProperties");
     expect(sync.mock.lastCall?.[0].status).toBe("confirmed");
     expect(
       await collectors.get("annotation-draft")?.({
@@ -127,7 +127,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
         purpose: "annotation-submit",
       }),
     ).toMatchObject({ valid: false });
-    send("PLATFORM_PROPERTY_DELETE", undefined, "property");
+    send("PLATFORM_PROPERTY_DELETE", undefined, "actionProperties");
     expect(sync).toHaveBeenLastCalledWith(null);
     expect(activate).toHaveBeenLastCalledWith({
       segmentId: null,

@@ -1,12 +1,12 @@
 import { defineAsyncComponent } from "vue";
 import type { ScenarioLayoutCollection } from "@/views/scenario-iframe/type";
 
-/** 具身智能布局分别使用 label 与 property 身份，片段列表由后续 object 面板承接。 */
+/** 四个面板使用独立通信身份，片段与属性通过各自身份定向中继。 */
 export const embodiedLayouts: ScenarioLayoutCollection = {
   "annotation-objects-panel": {
     scenarioType: "embodied",
     layoutId: "annotation-objects-panel",
-    platformType: "label",
+    platformType: "annotations",
     component: defineAsyncComponent(
       () => import("./AnnotationObjectsPanel.vue"),
     ),
@@ -21,29 +21,29 @@ export const embodiedLayouts: ScenarioLayoutCollection = {
   "action-segments-panel": {
     scenarioType: "embodied",
     layoutId: "action-segments-panel",
-    platformType: "object",
+    platformType: "actions",
     component: defineAsyncComponent(() => import("./ActionSegmentsPanel.vue")),
     messageEvents: {
       ready: { type: "PLATFORM_READY", target: "scenario" },
       state: { type: "PLATFORM_STATE_CHANGE", target: "scenario" },
-      sync: { type: "PLATFORM_PROPERTY_FORM_SYNC", target: "property" },
+      sync: { type: "PLATFORM_PROPERTY_FORM_SYNC", target: "actionProperties" },
     },
   },
   "action-property-panel": {
     scenarioType: "embodied",
     layoutId: "action-property-panel",
-    platformType: "property",
+    platformType: "actionProperties",
     component: defineAsyncComponent(() => import("./ActionPropertyPanel.vue")),
     messageEvents: {
-      ready: { type: "PLATFORM_READY", target: "object" },
-      sync: { type: "PLATFORM_PROPERTY_FORM_SYNC", target: "object" },
-      remove: { type: "PLATFORM_PROPERTY_DELETE", target: "object" },
+      ready: { type: "PLATFORM_READY", target: "actions" },
+      sync: { type: "PLATFORM_PROPERTY_FORM_SYNC", target: "actions" },
+      remove: { type: "PLATFORM_PROPERTY_DELETE", target: "actions" },
     },
   },
   "global-label-panel": {
     scenarioType: "embodied",
     layoutId: "global-label-panel",
-    platformType: "label",
+    platformType: "global",
     component: defineAsyncComponent(() => import("./GlobalLabelPanel.vue")),
     messageEvents: { ready: { type: "PLATFORM_READY", target: "scenario" } },
   },

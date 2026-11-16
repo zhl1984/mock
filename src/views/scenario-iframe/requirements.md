@@ -361,6 +361,8 @@ messages/
 label | object | property | qc | qc-history | modal
 ```
 
+内置值提供常用身份提示，同时允许自定义非空且无首尾空白的字符串；`scenario`、`platform` 为保留路由目标，不可作为 iframe 身份。自定义身份必须在创建登记和布局的 `platformType` 中保持一致；同名身份仍为组播，不保证实例唯一。来源窗口、origin 和登记身份校验保持不变。验收覆盖自定义定向、平台中继、广播及非法身份拒绝，不新增接口。
+
 创建后写入：
 
 ```html

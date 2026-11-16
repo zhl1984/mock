@@ -93,7 +93,7 @@ it.each([undefined, "annotation", "re", "qc", "readonly"])(
     app.mount(root);
     await settle();
     receive?.({
-      source: "object",
+      source: "actions",
       type: "PLATFORM_PROPERTY_FORM_SYNC",
       payload: {
         labelId: null,
@@ -140,7 +140,7 @@ it("配置失败不锁死时间输入，重试成功后开放确认并发送初�
   app.mount(root);
   await settle();
   handler?.({
-    source: "object",
+    source: "actions",
     type: "PLATFORM_PROPERTY_FORM_SYNC",
     payload: { labelId: null, start: 0, end: 1, status: "pending", values: {} },
   } as ScenarioMessage<string>);
@@ -208,7 +208,7 @@ it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场�
   expect(ready).toHaveBeenCalledOnce();
   // 测试只构造管理器已校验后转交的业务载荷。
   handler?.({
-    source: "object",
+    source: "actions",
     type: "PLATFORM_PROPERTY_FORM_SYNC",
     payload: {
       labelId: 1,
