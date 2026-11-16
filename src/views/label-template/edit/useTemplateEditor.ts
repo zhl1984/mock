@@ -205,11 +205,14 @@ export function useTemplateEditor() {
     }
   }
 
-  /** 新增仅建立独立输入行，保留当前详情选择，不参与计数、映射和保存。 */
+  /** 新增暂存行避开本组已确认及暂存颜色，确认前不参与计数、映射和保存。 */
   function addLabel() {
     if (!draft.value || saving.value || activeTab.value === "models") return;
     pendingLabels.value[labelGroup.value].push(
-      createLabel(labelGroup.value !== "labels"),
+      createLabel(labelGroup.value === "globalLabels", [
+        ...draft.value[labelGroup.value],
+        ...pendingLabels.value[labelGroup.value],
+      ]),
     );
   }
 

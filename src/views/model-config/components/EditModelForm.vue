@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance } from "ant-design-vue";
@@ -39,7 +40,7 @@ function applyModel(model: ModelRecord): void {
     designerIds: [...model.designerIds],
     endpoint: model.endpoint,
     name: model.name,
-    purpose: model.description === "-" ? "" : model.description,
+    purpose: model.description === DEFAULT_EMPTY_TEXT ? "" : model.description,
     supportsIteration: model.selfIterationEnabled,
   });
   formRef.value?.clearValidate();

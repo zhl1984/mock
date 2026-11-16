@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag, TypographyText } from "ant-design-vue";
@@ -175,7 +176,8 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectTypeCategory",
     key: "projectTypeCategory",
     width: 120,
-    customRender: ({ record }) => record.projectTypeCategory ?? "--",
+    customRender: ({ record }) =>
+      record.projectTypeCategory ?? DEFAULT_EMPTY_TEXT,
   },
   {
     title: t("projectManagement.table.description"),
@@ -197,7 +199,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 170,
+    width: 180,
     fixed: "right",
     align: "left",
   },

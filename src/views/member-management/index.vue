@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, reactive, ref } from "vue";
 import { message, Modal } from "ant-design-vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
@@ -120,7 +121,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     title: t("memberManagement.columns.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 286,
+    width: 160,
     fixed: "right",
   },
 ]);
@@ -266,14 +267,16 @@ onMounted(() => void load());
           <span v-else class="member-muted">-</span>
         </template>
         <template v-else-if="column.key === 'remark'">
-          <span class="member-muted">{{ record.jobDescription || "-" }}</span>
+          <span class="member-muted">{{
+            record.jobDescription || DEFAULT_EMPTY_TEXT
+          }}</span>
         </template>
         <template v-else-if="column.key === 'lastLogin'">
           <span class="member-muted">
             {{
               record.lastLoginAt
                 ? formatDateTime(record.lastLoginAt, DATE_TIME_MINUTE_FORMAT)
-                : "-"
+                : DEFAULT_EMPTY_TEXT
             }}
           </span>
         </template>
@@ -282,7 +285,7 @@ onMounted(() => void load());
             {{
               record.createdAt
                 ? formatDateTime(record.createdAt, DATE_TIME_MINUTE_FORMAT)
-                : "-"
+                : DEFAULT_EMPTY_TEXT
             }}
           </span>
         </template>
@@ -342,7 +345,7 @@ onMounted(() => void load());
 }
 
 .member-muted {
-  color: var(--dm-text-3);
+  // color: var(--dm-text-3);
   overflow-wrap: anywhere;
 }
 

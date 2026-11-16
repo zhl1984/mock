@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
@@ -67,7 +68,7 @@ const memberOptions = computed<MemberOption[]>(() => {
     })
     .map((member) => ({
       value: member.userId,
-      label: member.userName || "--",
+      label: member.userName || DEFAULT_EMPTY_TEXT,
       disabled: member.userId === props.task?.annotatorId,
     }));
 });
@@ -83,7 +84,8 @@ function handleFilterMember(
 /** 用户 ID 对应的姓名；姓名缺失时仅展示占位符，不生成业务姓名。 */
 function getMemberName(userId: number): string {
   return (
-    members.value.find((member) => member.userId === userId)?.userName || "--"
+    members.value.find((member) => member.userId === userId)?.userName ||
+    DEFAULT_EMPTY_TEXT
   );
 }
 

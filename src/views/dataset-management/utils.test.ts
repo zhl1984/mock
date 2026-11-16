@@ -1,3 +1,4 @@
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { describe, expect, it } from "vitest";
 import type { Dataset } from "@/api/dataset";
 import {
@@ -55,7 +56,7 @@ describe("dataset display utilities", () => {
     expect(rows[0]).not.toBe(datasets[0]);
   });
   it("uses a dash when the description is not filled", () => {
-    expect(rows[1].descriptionDisplay).toBe("-");
+    expect(rows[1].descriptionDisplay).toBe(DEFAULT_EMPTY_TEXT);
   });
   it.each([
     ["城市", 1],

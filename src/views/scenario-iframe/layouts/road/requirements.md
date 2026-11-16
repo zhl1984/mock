@@ -167,3 +167,9 @@ common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负�
 # PC 真实质检增量接入（P5）
 
 `pc-qc` / `pc-qc-history` 默认采用公共真实质检 API；开发环境显式 `qualityMock=1` 时保留原 Mock。真实会话必须提供独立的 qualityTaskId，不能使用 annotationTaskId 代替。对象评论必须具备后端 annotationObjectId，未保存对象先由宿主统一保存并完成身份回填。保存仅返回问题 ID 时分页回读真实历史；回读失败重试不得重复新增。历史保留分页、真实审核人和时间，通过精确对象 ID 定位；无法映射的记录明确不可定位。公共 Panel 只复用现有受控契约，2D 的原 items/collector 模式不变，footer 和对象质检按钮仍在 road 布局。
+
+## 空值展示统一规则
+
+- 字段空值占位统一引用 `src/constants/format.ts` 的 `DEFAULT_EMPTY_TEXT`，不硬编码占位文本。
+- 保留原有空值判断和有效值格式化规则；表单回填不将占位文本作为提交值。
+- 无新增接口依赖；验收时确认空值展示一致，非空内容与原有交互保持不变。

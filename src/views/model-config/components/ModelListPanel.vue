@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { Modal } from "ant-design-vue";
@@ -152,7 +153,7 @@ function handleDeleteModel(model: ModelRecord): void {
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'description'"
           ><span class="model-purpose">{{
-            record.description || "-"
+            record.description || DEFAULT_EMPTY_TEXT
           }}</span></template
         >
         <template v-else-if="column.key === 'selfIterationEnabled'"

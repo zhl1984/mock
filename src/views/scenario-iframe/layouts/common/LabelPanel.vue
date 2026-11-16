@@ -19,7 +19,7 @@
             :aria-label="$t('scenarioIframeLayout.close')"
             @click="handleClose"
           >
-            <CloseOutlined />
+            <CloseCircleOutlined />
           </a-button>
         </header>
       </slot>
@@ -74,8 +74,8 @@
             <slot name="label-prefix" :item="item">
               <span class="slp-label-dot" />
             </slot>
-            <span class="slp-label-name font-base">{{ item.label }}</span>
-            <span class="slp-label-count font-base">
+            <span class="slp-label-name font-sm">{{ item.label }}</span>
+            <span class="slp-label-count font-sm">
               ({{ item.objectCount ?? 0 }})
             </span>
           </template>
@@ -91,7 +91,7 @@
               @property-edit="handlePropertyEdit"
             >
               <template v-if="!controlledView" #prefix="{ item }">
-                <span class="slp-object-index">{{
+                <span class="slp-object-index font-xxs">{{
                   getObjectIndex(item.id)
                 }}</span>
               </template>
@@ -111,13 +111,13 @@
                 <template v-else-if="!controlledView">
                   <span
                     v-if="item.sourceType === 'MODEL'"
-                    class="slp-object-source"
+                    class="slp-object-source font-xxs"
                   >
                     {{ $t("scenarioIframeLayout.objectSourceAi") }}
                   </span>
                   <span
                     v-else-if="item.sourceType === 'HUMAN'"
-                    class="slp-object-source slp-object-source--human"
+                    class="slp-object-source slp-object-source--human font-xxs"
                   >
                     {{ $t("scenarioIframeLayout.objectSourceHuman") }}
                   </span>
@@ -158,7 +158,7 @@
               @property-edit="handlePropertyEdit"
             >
               <template #prefix="{ item }">
-                <span class="slp-object-index">{{
+                <span class="slp-object-index font-xxs">{{
                   getObjectIndex(item.id)
                 }}</span>
               </template>
@@ -174,7 +174,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {
-  CloseOutlined,
+  CloseCircleOutlined,
   DownOutlined,
   FilterOutlined,
   SearchOutlined,
@@ -413,11 +413,11 @@ function handleFilter() {
   display: block;
   width: 100%;
   height: 100%;
-  min-width: 310px;
+  min-width: 0;
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
-  border-radius: 12px;
+  border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
@@ -435,12 +435,15 @@ function handleFilter() {
   flex-direction: column;
   overflow: hidden;
   background: var(--dm-bg-container);
-  border-right: 1px solid var(--dm-border-2);
+  /* 内描边不占布局宽度，保证标题栏与 308px 卡片等宽。 */
+  box-shadow: inset -1px 0 var(--dm-border-2);
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-header {
   display: flex;
-  flex: 0 0 72px;
+  /* 固定标题栏总高度，避免列表挤压时偏离设计尺寸。 */
+  box-sizing: border-box;
+  flex: 0 0 55px;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
@@ -477,9 +480,10 @@ function handleFilter() {
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-search {
-  width: 242px;
+  /* 搜索框吸收剩余宽度，避免固定宽度在 308px 面板内撑出横向滚动。 */
+  min-width: 0;
   height: 36px;
-  flex: 0 0 242px;
+  flex: 1 1 0;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -495,7 +499,8 @@ function handleFilter() {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 8px 12px;
+  /* 仅保留左右留白，分组上下间距由标题自身提供。 */
+  padding: 0 12px;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -520,9 +525,9 @@ function handleFilter() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-content
   :deep(.ant-collapse-header) {
-  min-height: 48px;
   align-items: center !important;
-  padding: 8px 4px !important;
+  /* 水平留白由内容区统一提供，避免分组标题额外缩进。 */
+  padding: 4px 0 !important;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -607,12 +612,14 @@ function handleFilter() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-panel
   :deep(.sof-item) {
-  min-height: 48px;
+  /* 28px 操作区加上下内边距、边框，组成 36px 标准行。 */
+  box-sizing: border-box;
+  min-height: 36px;
   gap: 8px;
-  padding: 4px 8px;
+  padding: 3px 8px;
   border-color: var(--dm-border);
   border-radius: 6px;
-  line-height: 32px;
+  line-height: 28px;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -626,7 +633,7 @@ function handleFilter() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-panel
   :deep(.sof-name) {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -645,6 +652,13 @@ function handleFilter() {
   font-size: 0.15rem;
 }
 
+/* 删除与显隐图标使用相同灰色，危险操作语义和禁用态保持不变。 */
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-panel
+  :deep(.sof-actions .ant-btn-dangerous:not(:disabled)) {
+  color: var(--dm-text-2);
+}
+
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-panel
   :deep(.sof-actions .ant-btn svg) {
@@ -652,12 +666,30 @@ function handleFilter() {
   height: 15px;
 }
 
+/* 仅调整对象行显隐与删除图标，分组标题继续使用 15px 图标。 */
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-panel
+  :deep(.sof-actions .anticon-eye svg),
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-panel
+  :deep(.sof-actions .anticon-eye-invisible svg) {
+  width: 14px;
+  height: 14px;
+}
+
+:where(.scenario-label-panel:not(.scenario-label-panel--compact))
+  .slp-panel
+  :deep(.sof-actions .anticon-delete svg) {
+  width: 13px;
+  height: 13px;
+}
+
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-object-index {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
@@ -668,7 +700,6 @@ function handleFilter() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-object-source {
   color: var(--dm-primary);
-  font-size: 0.1rem;
   font-weight: 600;
   line-height: 16px;
 }
@@ -709,8 +740,8 @@ function handleFilter() {
   .slp-global-list {
   max-height: 40vh;
   overflow: auto;
-  /* 与标签分组内容的 16px 左边界对齐。 */
-  padding: 0 16px 12px;
+  /* 与普通对象内容区共用 12px 左右边距，保持卡片、序号及名称对齐。 */
+  padding: 0 12px 12px;
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))

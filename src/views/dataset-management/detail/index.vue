@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import {
   computed,
   inject,
@@ -106,19 +107,19 @@ const basicItems = computed(() => {
     {
       key: "dataType",
       label: t("datasetManagement.detail.dataType"),
-      value: dataset?.dataType || "--",
+      value: dataset?.dataType || DEFAULT_EMPTY_TEXT,
     },
     {
       key: "description",
       label: t("datasetManagement.detail.description"),
-      value: dataset?.description?.trim() || "--",
+      value: dataset?.description?.trim() || DEFAULT_EMPTY_TEXT,
     },
     {
       key: "projectReferenceCount",
       label: t("datasetManagement.detail.projectReference"),
       value:
         dataset === null || dataset === undefined
-          ? "--"
+          ? DEFAULT_EMPTY_TEXT
           : t("datasetManagement.projectReferenceCount", {
               count: dataset.projectReferenceCount,
             }),
@@ -128,7 +129,7 @@ const basicItems = computed(() => {
       label: t("datasetManagement.detail.itemCount"),
       value:
         dataset === null || dataset === undefined
-          ? "--"
+          ? DEFAULT_EMPTY_TEXT
           : t("datasetManagement.detail.itemCountValue", {
               count: dataset.itemCount,
             }),
@@ -299,7 +300,7 @@ watch(datasetId, () => {
         <template #title>
           <div class="dataset-detail-head">
             <h1 class="dataset-detail-title font-xxl font-bold">
-              {{ detail?.name || "--" }}
+              {{ detail?.name || DEFAULT_EMPTY_TEXT }}
             </h1>
             <a-tag :color="statusColor">{{ statusText }}</a-tag>
           </div>
@@ -367,9 +368,6 @@ watch(datasetId, () => {
 </template>
 
 <style scoped lang="less">
-/* 悬停高亮相对卡片左右各外扩的宽度，网格间距必须大于其两倍。 */
-@dd-sample-bleed: 6px;
-
 .dataset-detail-page {
   display: flex;
   flex-direction: column;
@@ -450,7 +448,6 @@ watch(datasetId, () => {
 .dd-sample-grid {
   display: grid;
   grid-template-columns: repeat(var(--dd-sample-columns, 6), minmax(0, 1fr));
-  /* 间距需大于高亮出血量的两倍，避免相邻高亮粘连。 */
   gap: 16px;
 }
 
@@ -460,16 +457,9 @@ watch(datasetId, () => {
   padding-top: 16px;
 }
 
-/* 网格项承担悬停底色：左右各外扩 6px，使蓝色底块宽于卡片本身。 */
+/* 卡片直接铺满网格项，不为悬停状态预留额外背景或内边距。 */
 .dd-sample-cell {
-  padding: @dd-sample-bleed @dd-sample-bleed 0;
-  border-radius: 6px;
-  transition: background-color 0.2s;
-}
-
-.dd-sample-cell:hover,
-.dd-sample-cell:has(.dsc:focus-visible) {
-  background: var(--dm-primary);
+  min-width: 0;
 }
 
 @media (width <= 1400px) {

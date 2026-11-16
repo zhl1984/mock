@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, ref, watch } from "vue";
 
 import { DeleteOutlined, FileZipOutlined } from "@ant-design/icons-vue";
@@ -218,7 +219,7 @@ function handleClose(): void {
             <div class="upload-tasks__progress-meta font-sm flex-between">
               <span>{{ getProgressLabel(task.status) }}</span>
               <span>{{
-                task.percent === null ? "--" : `${task.percent}%`
+                task.percent === null ? DEFAULT_EMPTY_TEXT : `${task.percent}%`
               }}</span>
             </div>
             <a-progress

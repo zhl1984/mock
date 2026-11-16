@@ -365,3 +365,32 @@ describe("表格 Excel 导出", () => {
     finish();
   });
 });
+
+describe("固定列定宽策略集成", () => {
+  it("默认启用定宽策略，关闭后恢复原生配置", async () => {
+    const props = reactive({
+      columnManager: false,
+      preserveFixedColumnWidth: true,
+      columns: [
+        { key: "a", fixed: "left", width: 100 },
+        { key: "b", width: 200 },
+      ],
+      dataSource: [],
+    });
+    await mountTable(props);
+    expect(renderState.mock.lastCall?.[0].tableLayout).toBe("fixed");
+    expect(renderState.mock.lastCall?.[0].scroll).toMatchObject({
+      x: "max(100%, 300px)",
+    });
+    expect(renderColumns.mock.lastCall?.[0]?.[1]?.width).toBe(
+      "calc(100% - 100px)",
+    );
+    props.preserveFixedColumnWidth = false;
+    await nextTick();
+    expect(renderState.mock.lastCall?.[0].tableLayout).toBeUndefined();
+    expect(renderColumns.mock.lastCall?.[0]?.[1]?.width).toBe(200);
+    expect(renderState.mock.lastCall?.[0]).not.toHaveProperty(
+      "preserveFixedColumnWidth",
+    );
+  });
+});

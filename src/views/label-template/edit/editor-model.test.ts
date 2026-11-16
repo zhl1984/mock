@@ -11,6 +11,7 @@ import {
   createProperty,
   validateTemplate,
 } from "./editor-model";
+import { LABEL_COLOR_PRESETS } from "./label-colors";
 
 /** 最小有效草稿用于聚焦每条校验规则，避免其他必填字段掩盖目标错误。 */
 function draft(): SaveLabelTemplateInput {
@@ -31,9 +32,35 @@ beforeEach(() => {
     getRandomValues: crypto.getRandomValues.bind(crypto),
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("模板编辑草稿", () => {
+  it("新增自定义标签避开已用预设色，忽略大小写，用尽后允许重复", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const [first, second] = LABEL_COLOR_PRESETS;
+    expect(
+      createLabel(false, [
+        { ...createLabel(true), color: first.color.toUpperCase() },
+      ]).color,
+    ).toBe(second.color);
+    random.mockReturnValue(0.99);
+    expect(createLabel(false).color).toBe(LABEL_COLOR_PRESETS.at(-1)?.color);
+    random.mockReturnValue(0);
+    expect(
+      createLabel(
+        false,
+        LABEL_COLOR_PRESETS.map(({ color }) => ({
+          ...createLabel(true),
+          color,
+        })),
+      ).color,
+    ).toBe(first.color);
+    expect(createLabel(true)).not.toHaveProperty("color");
+  });
+
   it("全局标签不设置工具或默认颜色，自定义仍须选工具且颜色可为空", () => {
     const global = { ...createLabel(true), name: "全局" };
     expect(global).not.toHaveProperty("toolId");

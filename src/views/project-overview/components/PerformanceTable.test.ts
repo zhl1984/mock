@@ -81,6 +81,10 @@ describe("绩效表导出", () => {
     unmount = () => app.unmount();
     await nextTick();
 
+    // 接口没有结果准确率，标注表默认不画出该列；样本通过率仍保留。
+    expect(host.textContent).toContain("样本通过率");
+    expect(host.textContent).not.toContain("结果准确率");
+
     host
       .querySelector<HTMLButtonElement>('button[aria-label="导出 Excel"]')
       ?.click();
@@ -97,7 +101,10 @@ describe("绩效表导出", () => {
           sheetName: fileName,
           columns: expect.arrayContaining([
             expect.objectContaining({ dataIndex: "memberName" }),
-            expect.objectContaining({ dataIndex: "resultAccuracy" }),
+            expect.objectContaining({
+              dataIndex: "resultAccuracy",
+              visible: false,
+            }),
           ]),
           tableData: rows,
         },

@@ -27,7 +27,7 @@
             :aria-label="$t('scenarioIframeLayout.close')"
             @click="handleClose"
           >
-            <CloseOutlined />
+            <CloseCircleOutlined />
           </a-button>
         </div>
       </header>
@@ -110,7 +110,7 @@ import { useRoute } from "vue-router";
 import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 import { useI18n } from "vue-i18n";
 import {
-  CloseOutlined,
+  CloseCircleOutlined,
   FilterOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -399,7 +399,7 @@ function handleSampleComment() {
   display: block;
   width: 100%;
   height: 100%;
-  min-width: 310px;
+  min-width: 0;
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
@@ -418,12 +418,15 @@ function handleSampleComment() {
   flex-direction: column;
   overflow: hidden;
   background: var(--dm-bg-container);
-  border-right: 1px solid var(--dm-border-2);
+  /* 内描边不占布局宽度，保证标题栏与 308px 卡片等宽。 */
+  box-shadow: inset -1px 0 var(--dm-border-2);
 }
 
 .qch-header {
   display: flex;
-  flex: 0 0 72px;
+  /* 与标注对象标题栏使用相同总高度，保持宿主工具栏入口对齐。 */
+  box-sizing: border-box;
+  flex: 0 0 55px;
   align-items: center;
   padding: 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
@@ -472,9 +475,10 @@ function handleSampleComment() {
 }
 
 .qch-search {
-  width: 242px;
+  /* 搜索框吸收剩余宽度，避免固定宽度在 308px 面板内撑出横向滚动。 */
+  min-width: 0;
   height: 36px;
-  flex: 0 0 242px;
+  flex: 1 1 0;
 }
 
 .qch-filter-button {

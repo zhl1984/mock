@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
@@ -67,14 +68,14 @@ const columns = computed<DmTableColumn<TaskReviewRecord>[]>(() => [
     key: "submitterName",
     width: 140,
     // 姓名缺失时用「-」占位。
-    customRender: ({ record }) => record.submitterName ?? "-",
+    customRender: ({ record }) => record.submitterName ?? DEFAULT_EMPTY_TEXT,
   },
   {
     title: t("taskManagement.taskReviewRecords.columns.reviewer"),
     dataIndex: "operatorName",
     key: "operatorName",
     width: 140,
-    customRender: ({ record }) => record.operatorName ?? "-",
+    customRender: ({ record }) => record.operatorName ?? DEFAULT_EMPTY_TEXT,
   },
   {
     title: t("taskManagement.taskReviewRecords.columns.reviewedAt"),

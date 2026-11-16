@@ -127,6 +127,8 @@ interface CreateProjectRequestDto {
 }
 /** 项目详情（GET /projects/{projectCode} 响应结构，v0.8 实测契约）。 */
 export interface ProjectDetail extends ProjectListItem {
+  /** Whether the project enables the learning atlas; omitted means disabled. */
+  visualizationEnabled?: boolean | null;
   ownerUserId: number;
   ownerUserName?: string;
   startTime: string;

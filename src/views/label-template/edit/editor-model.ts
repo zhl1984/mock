@@ -9,6 +9,7 @@ import type {
   TemplateTool,
 } from "@/types/label-template";
 import utils from "@/utils";
+import { LABEL_COLOR_PRESETS } from "./label-colors";
 
 /** 草稿里的三类标签；操作片段与全局标签都不配置工具。 */
 export const DRAFT_LABEL_GROUPS = [
@@ -73,13 +74,29 @@ export function changePropertyType(
   };
 }
 
-/** 自定义标签需要工具和颜色入口；全局标签与操作片段不设置工具或默认颜色。 */
-export function createLabel(plain: boolean): TemplateLabel {
-  return {
+/** 自定义标签优先随机使用本组未占用的预设色；全局标签没有默认颜色。 */
+export function createLabel(
+  global: boolean,
+  groupLabels: readonly TemplateLabel[] = [],
+): TemplateLabel {
+  const label: TemplateLabel = {
     id: uuidv4(),
     name: "",
-    ...(plain ? {} : { toolId: "", color: "#0070c0" }),
     properties: [],
+  };
+  if (global) return label;
+  const usedColors = new Set(
+    groupLabels.map((item) => item.color?.toLowerCase()),
+  );
+  const unused = LABEL_COLOR_PRESETS.filter(
+    (item) => !usedColors.has(item.color),
+  );
+  // 预设色用尽后允许重复，颜色仅用于区分标签。
+  const candidates = unused.length ? unused : LABEL_COLOR_PRESETS;
+  return {
+    ...label,
+    toolId: "",
+    color: candidates[Math.floor(Math.random() * candidates.length)]!.color,
   };
 }
 
