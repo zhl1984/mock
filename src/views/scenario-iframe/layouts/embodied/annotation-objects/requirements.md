@@ -2,6 +2,8 @@
 
 ## 当前自主初始化契约
 
+初始化完成后向场景发送一次完整 annotations 用于绘制。日常 ANNOTATIONS_SYNC 使用 `{ action: "add" | "update" | "delete", annotation }`，新增/修改的 annotation 为 `{ annotationId, annotation: 绘图数据 }`，删除只需 `{ annotationId }`。面板按标注 ID 增删改，保留其他记录和已编辑的标签属性；未知 update 不创建对象，重复 add 不追加重复记录，重复 delete 无副作用。初始化前收到的增量按顺序缓存。显式 annotations 全量入口保留兼容，日常操作不使用。
+
 面板自行 queryAnnotations 查询全部 FRAME，不接收 SCENARIO_DATA_INIT。查询成功建立历史基准后发送 PLATFORM_STATE_CHANGE { annotations }，每项 annotationId 为 String(接口 id)，annotation 保留完整对象并在 labelAttributes.\_meta 补帧号。保留既有时间元信息，不推测帧率或几何；场景接收完整标注列表自行回显。加载失败和过期响应不发布成功状态。下文旧 DATA_INIT 说明废止。
 
 ## 目标与场景

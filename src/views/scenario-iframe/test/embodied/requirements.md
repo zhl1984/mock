@@ -6,6 +6,8 @@
 
 ## 布局与展示
 
+Viewer 提供片段、时间、标注三个 Tab。片段展示历史列表，允许新增、激活和修改标签 ID、起止秒数，修改重置为待确认；新增使用独立字符串 ID。标注/返修允许编辑，其他模式只允许激活查看。片段操作发送完整 segmentList 与 segmentId，保留其他片段。时间 Tab 提供非负秒数输入及同步按钮，通过 SCENARIO_CURRENT_TIME 同步属性面板，与活动计时独立。标注 Tab 保留现有 CommonViewer。
+
 config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。Viewer 复用 CommonViewer 的标准列表、搜索、增删改及选择，保留插槽供后续场景功能扩展。对象列表、选中及消息类型回显只属于 Viewer 的本地业务实现。
 
 ## 初始化与状态
@@ -21,7 +23,7 @@ config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。V
 
 scenario.js 内部保存 MessageHandler。initScenarioMessageHandler(handlers, context) 创建真实客户端并返回给 config.createClient，基座复用该实例管理 iframe、收集与销毁。所有消息回调仍集中在 scenario.js。
 
-onAddAnnotation(annotation)、onUpdateAnnotation(annotation)、onRemoveAnnotation(annotation) 保留用户定义的单对象 add/update/delete 发送示例；onStateChange(state)、onCurrentTimeChange(time) 同步片段和播放时间。对象面板目前仍以完整 annotations 快照为主要接收契约，此处示例的单对象增量与正式接收的完整联动仍需后续核对，不擅自扩展 SDK 或修改其他场景。
+初始化面板向场景同步一次完整 annotations 用于绘制；后续 onAddAnnotation、onUpdateAnnotation、onRemoveAnnotation 发送单条 annotation。新增/修改为 { annotationId, annotation }，删除只需 { annotationId }，不发送完整集合。帧和时间位于绘图数据 labelAttributes.\_meta，Viewer 保留历史绘图字段。onStateChange(state)、onCurrentTimeChange(time) 同步片段和播放时间。
 
 startScenarioTracking(taskId, itemId, tick) 直接启动真实计时并返回销毁函数。开关、参数检查及句柄由 Viewer 管理，切换样本或销毁页面时调用一次。播放时间与活动统计时间独立。
 

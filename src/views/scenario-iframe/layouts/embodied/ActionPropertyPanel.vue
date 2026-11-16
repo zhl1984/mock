@@ -277,7 +277,10 @@ const stopMessages = props.registerMessageHandler?.((event) => {
       currentTime.value = payload.time;
     return;
   }
-  if (event.source !== "object" || event.type !== "PLATFORM_PROPERTY_FORM_SYNC")
+  if (
+    event.source !== "actions" ||
+    event.type !== "PLATFORM_PROPERTY_FORM_SYNC"
+  )
     return;
   if (event.payload === null) {
     reset();

@@ -37,17 +37,17 @@ export function initScenarioMessageHandler(handlers, context) {
   return MessageHandler;
 }
 
-/** 新增完成后发送场景提供的全样本标注集合；集合维护由场景负责。 */
+/** 新增完成后发送单条标注，包含 annotationId 与绘图数据 annotation。 */
 export function onAddAnnotation(annotation) {
   MessageHandler.syncAnnotations({ action: "add", annotation });
 }
 
-/** 更新完成后发送完整集合，不替场景合并对象或生成快照。 */
+/** 更新完成后只发送对应标注，不传全样本集合。 */
 export function onUpdateAnnotation(annotation) {
   MessageHandler.syncAnnotations({ action: "update", annotation });
 }
 
-/** 删除完成后发送剩余完整集合；删除最后一项时由场景传入空数组。 */
+/** 删除完成后发送 annotationId，其他标注保持不变。 */
 export function onRemoveAnnotation(annotation) {
   MessageHandler.syncAnnotations({ action: "delete", annotation });
 }
@@ -62,7 +62,7 @@ export function onCurrentTimeChange(time) {
   return MessageHandler.post(
     "SCENARIO_CURRENT_TIME",
     { time },
-    { target: "property" },
+    { target: "actionProperties" },
   );
 }
 

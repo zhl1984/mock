@@ -3,7 +3,7 @@
     "id": "embodied/action-property-panel",
     "scenario": "embodied",
     "layout": "action-property-panel",
-    "role": "property",
+    "role": "actionProperties",
     "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
     "components": [
       "src/views/scenario-iframe/layouts/embodied/ActionPropertyPanel.vue"
@@ -11,19 +11,19 @@
     "outgoing": [
       {
         "event": "ready",
-        "target": "object",
+        "target": "actions",
         "type": "PLATFORM_READY",
         "payload": "无载荷"
       },
       {
         "event": "sync",
-        "target": "object",
+        "target": "actions",
         "type": "PLATFORM_PROPERTY_FORM_SYNC",
         "payload": "{ labelId, labelName, start, end, status, values }"
       },
       {
         "event": "remove",
-        "target": "object",
+        "target": "actions",
         "type": "PLATFORM_PROPERTY_DELETE",
         "payload": "无载荷"
       }
@@ -46,7 +46,7 @@
     "id": "embodied/global-label-panel",
     "scenario": "embodied",
     "layout": "global-label-panel",
-    "role": "label",
+    "role": "global",
     "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
     "components": [
       "src/views/scenario-iframe/layouts/embodied/GlobalLabelPanel.vue"
@@ -949,7 +949,7 @@
     "id": "embodied/action-segments-panel",
     "scenario": "embodied",
     "layout": "action-segments-panel",
-    "role": "object",
+    "role": "actions",
     "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
     "components": [
       "src/views/scenario-iframe/layouts/embodied/ActionSegmentsPanel.vue"
@@ -969,7 +969,7 @@
       },
       {
         "type": "PLATFORM_PROPERTY_FORM_SYNC",
-        "target": "property",
+        "target": "actionProperties",
         "payload": "{ labelId, labelName, start, end, status, values }",
         "event": "sync"
       }
@@ -1002,7 +1002,7 @@
     "id": "embodied/annotation-objects-panel",
     "scenario": "embodied",
     "layout": "annotation-objects-panel",
-    "role": "label",
+    "role": "annotations",
     "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
     "components": [
       "src/views/scenario-iframe/layouts/embodied/AnnotationObjectsPanel.vue",

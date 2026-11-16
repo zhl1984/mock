@@ -67,6 +67,44 @@ it("buffers drawing before init, preserves local forms on echoed snapshots and f
     trackId: null,
   });
 });
+it("applies single annotation changes without removing unrelated history", () => {
+  const data = new AnnotationObjects();
+  data.initialize({ FRAME: [{ frameId: 1, objects: [saved(1), saved(2)] }] });
+  const annotation = { annotationId: "3", annotation: saved(3) };
+  expect(data.sync({ action: "add", annotation })).toBe(true);
+  expect(data.items().map((item) => item.key)).toEqual(["1", "2", "3"]);
+  const moved = saved(3);
+  moved.labelAttributes._meta.time = 9;
+  expect(
+    data.sync({
+      action: "update",
+      annotation: { ...annotation, annotation: moved },
+    }),
+  ).toBe(true);
+  expect(data.items()[2]?.meta.time).toBe(9);
+  expect(
+    data.sync({ action: "delete", annotation: { annotationId: "3" } }),
+  ).toBe(true);
+  expect(data.items().map((item) => item.key)).toEqual(["1", "2"]);
+});
+it("replays early incremental changes in order and ignores repeated deletes", () => {
+  const data = new AnnotationObjects();
+  const annotation = { annotationId: "3", annotation: saved(3) };
+  data.sync({ action: "add", annotation });
+  data.sync({ action: "add", annotation });
+  data.sync({ action: "delete", annotation: { annotationId: "1" } });
+  data.initialize({ FRAME: [{ frameId: 1, objects: [saved(1), saved(2)] }] });
+  expect(data.items().map((item) => item.key)).toEqual(["2", "3"]);
+  data.sync({ action: "delete", annotation: { annotationId: "1" } });
+  expect(data.items().map((item) => item.key)).toEqual(["2", "3"]);
+  expect(
+    data.sync({
+      action: "update",
+      annotation: { ...annotation, annotationId: "missing" },
+    }),
+  ).toBe(false);
+  expect(data.items()).toHaveLength(2);
+});
 it("deduplicates track candidates, excludes occupied frames, copies once and detaches", () => {
   const data = new AnnotationObjects();
   const one = saved(1);

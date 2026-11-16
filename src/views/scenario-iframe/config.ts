@@ -29,7 +29,7 @@ export const SCENARIO_PROTOCOL_VERSION = "1.0" as const;
 /** 场景向平台 iframe 下发上下文时允许使用的主题。 */
 export const SCENARIO_CONTEXT_THEMES = ["light", "dark"] as const;
 
-/** 消息协议中的业务端点；platform 表示所有已登记的平台 iframe。 */
+/** 内置业务端点提示，允许扩展自定义身份；platform 表示所有已登记的平台 iframe。 */
 export const SCENARIO_MESSAGE_ENDPOINTS = [
   "scenario",
   "platform",

@@ -9,6 +9,51 @@ afterEach(() => {
 });
 
 describe("ScenarioMessageClient annotation state", () => {
+  it("routes custom endpoints independently and retains platform broadcast", async () => {
+    const client = new ScenarioMessageClient({ log: false });
+    clients.push(client);
+    const actions = client.createIframe(location.href, { type: "actions" });
+    const properties = client.createIframe(location.href, {
+      type: "actionProperties",
+    });
+    const sendActions = vi.spyOn(actions.contentWindow!, "postMessage");
+    const sendProperties = vi.spyOn(properties.contentWindow!, "postMessage");
+    await client.post("CUSTOM_STATE", {}, { target: "actions" });
+    expect(sendActions).toHaveBeenCalledOnce();
+    expect(sendProperties).not.toHaveBeenCalled();
+    await client.post("CUSTOM_STATE", {});
+    expect(sendActions).toHaveBeenCalledTimes(2);
+    expect(sendProperties).toHaveBeenCalledOnce();
+    // 自定义身份之间沿用场景中继，来源仍须与登记的窗口身份一致。
+    client.handleMessage(
+      new MessageEvent("message", {
+        source: actions.contentWindow,
+        origin: location.origin,
+        data: {
+          channel: "scenario-annotation",
+          protocolVersion: "1.0",
+          source: "actions",
+          target: "actionProperties",
+          type: "CUSTOM_RELAY",
+          payload: { value: 1 },
+        },
+      }),
+    );
+    expect(sendActions).toHaveBeenCalledTimes(2);
+    expect(sendProperties).toHaveBeenLastCalledWith(
+      expect.objectContaining({ source: "actions", type: "CUSTOM_RELAY" }),
+      location.origin,
+    );
+  });
+
+  it.each(["", " ", " actions", "actions ", "scenario", "platform"])(
+    "rejects invalid or reserved iframe identity %j",
+    (type) => {
+      const client = new ScenarioMessageClient({ log: false });
+      clients.push(client);
+      expect(() => client.createIframe(location.href, { type })).toThrow();
+    },
+  );
   it("将样本级历史消息的 qcId 交给现有激活回调", () => {
     const active = vi.fn();
     const client = new ScenarioMessageClient({

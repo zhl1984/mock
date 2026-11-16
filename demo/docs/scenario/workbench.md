@@ -1,5 +1,11 @@
 # 跨场景接入测试工作台
 
+初始化由标注对象面板查询 FRAME，并向场景同步一次完整列表用于绘制。日常增删改发送 `{ action, annotation }`，annotation 为 `{ annotationId, annotation }`，删除只需 `{ annotationId }`。帧和时间放在绘图数据的 `labelAttributes._meta`；面板按 ID 更新对应记录，无需场景全量对账。
+
+操作片段面板的列表 ID 最宽 64px，超长显示省略号；鼠标悬停通过原生 title 查看完整 ID。
+
+查看器分为片段、时间、标注三个 Tab：片段支持新增、激活和修改标签 ID、起止时间，通过 `SCENARIO_STATE_CHANGE` 同步完整概要；时间提供非负秒数输入与同步按钮，通过 `SCENARIO_CURRENT_TIME` 定向同步属性面板，独立于活动计时；标注保留现有列表操作。质检、只读模式禁止修改片段，但允许激活查看。
+
 ## 适用场景与入口
 
 平台侧开发者通过此基座加载真实面板，在调试面板时逐步补充查看器操作和回显；场景侧阅读 `embodied/scenario.js` 了解通信接线。Demo 仅维护配置说明和链接，不嵌入另一套工作台。
@@ -16,7 +22,7 @@
 const panel = {
   id: "property",
   layoutId: "action-property-panel",
-  platformType: "property",
+  platformType: "actionProperties",
   width: 328,
   createBy: { type: "button", labelKey: "scenarioWorkbench.property" },
 };

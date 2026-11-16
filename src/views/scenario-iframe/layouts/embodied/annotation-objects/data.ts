@@ -73,6 +73,7 @@ export class AnnotationObjects {
   private objects: ObjectRecord[] = [];
   private originals: BaselineObject[] = [];
   private latest: ObjectRecord[] | null = null;
+  private pendingChanges: unknown[] = [];
   private initializedFrames: number[] = [];
   ready = false;
   /** 清空独立样本的基准、缓冲和编辑结果。 */
@@ -80,6 +81,7 @@ export class AnnotationObjects {
     this.objects = [];
     this.originals = [];
     this.latest = null;
+    this.pendingChanges = [];
     this.initializedFrames = [];
     this.ready = false;
   }
@@ -121,11 +123,57 @@ export class AnnotationObjects {
     this.objects = objects;
     this.ready = true;
     if (this.latest) this.applySnapshot(this.latest);
+    for (const change of this.pendingChanges) this.sync(change);
+    this.pendingChanges = [];
     return true;
   }
-  /** 内置同步始终需要完整 annotations，不能把单条事件误当成全量删除。 */
+  /** 日常同步按 annotation 身份增删改；显式 annotations 保留兼容全量入口。 */
   sync(payload: unknown): boolean {
     const raw = record(payload);
+    if (raw && !Array.isArray(raw.annotations)) {
+      const entry = record(raw.annotation);
+      if (
+        !entry ||
+        typeof entry.annotationId !== "string" ||
+        !["add", "update", "delete"].includes(String(raw.action))
+      )
+        return false;
+      const drawing =
+        raw.action === "delete" ? null : readObject(entry.annotation);
+      if (raw.action !== "delete" && !drawing) return false;
+      // 查询完成前保留事件顺序，初始化后只修改对应记录。
+      if (!this.ready) {
+        this.pendingChanges.push(utils.cloneDeep(payload));
+        return true;
+      }
+      const id = entry.annotationId;
+      const old = this.objects.find((item) =>
+        item.annotations.some((annotation) => annotation.id === id),
+      );
+      if (raw.action === "delete") {
+        this.objects = this.objects
+          .map((item) => ({
+            ...item,
+            annotations: item.annotations.filter(
+              (annotation) => annotation.id !== id,
+            ),
+          }))
+          .filter((item) => item.annotations.length > 0);
+      } else if (drawing) {
+        const incoming = objectRecord(id, drawing);
+        if (!old) {
+          // 未知 update 不隐式创建，避免迟到消息恢复已删除的对象。
+          if (raw.action === "update") return false;
+          this.objects.push(incoming);
+        } else {
+          old.meta = incoming.meta;
+          old.annotations = old.annotations.map((annotation) =>
+            annotation.id === id ? incoming.annotations[0]! : annotation,
+          );
+        }
+      }
+      return true;
+    }
     if (!raw || !Array.isArray(raw.annotations)) return false;
     const entries: ObjectRecord[] = [];
     const ids = new Set<string>();
