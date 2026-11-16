@@ -53,10 +53,21 @@
             class="qch-search"
             allow-clear
             :placeholder="searchPlaceholder"
+            @press-enter="handleSearchConfirm"
           >
             <template #prefix><SearchOutlined /></template>
           </a-input>
           <a-button
+            v-if="reviewEnabled"
+            class="qch-filter-button"
+            :title="$t('scenarioIframeLayout.filter')"
+            :aria-label="$t('scenarioIframeLayout.filter')"
+            @click="handleReviewFilter"
+          >
+            <FilterOutlined />
+          </a-button>
+          <a-button
+            v-else
             class="qch-filter-button"
             :title="$t('scenarioIframeLayout.filter')"
             :aria-label="$t('scenarioIframeLayout.filter')"
@@ -73,7 +84,15 @@
         </div>
 
         <div class="qch-content">
-          <a-spin v-if="queryLoading" class="qch-loading" />
+          <a-spin v-if="queryLoading || reviewLoading" class="qch-loading" />
+          <ScenarioQcHistory
+            v-else-if="reviewEnabled"
+            review-mode
+            :review-current="reviewCurrent"
+            :review-groups="reviewGroups"
+            @select-review="handleReviewSelect"
+            @delete-review="handleReviewDelete"
+          />
           <div
             v-else-if="loadError"
             class="qch-load-failed"
@@ -91,7 +110,7 @@
           />
         </div>
         <a-pagination
-          v-if="controlled && total > 0"
+          v-if="!reviewEnabled && controlled && total > 0"
           class="qch-pagination"
           :current="page"
           :page-size="pageSize"
@@ -122,6 +141,12 @@ import {
   type QualityHistoryItem,
   type QualityHistoryRecord,
 } from "../../templates/qualityComment";
+import type {
+  QualityReviewCurrentView,
+  QualityReviewGroupView,
+  QualityReviewQuery,
+  QualityReviewRow,
+} from "../../templates/qualityReview";
 import { formatDateTime } from "@/utils/format";
 import type {
   QualityActionResult,
@@ -148,6 +173,11 @@ const props = withDefaults(
     compact?: boolean;
     /** 外部适配层的首次业务加载状态，布局和文案由公共面板统一处理。 */
     loading?: boolean;
+    /** 使用分组查询结果。旧 items 模式不传，因此 2D 和道路保持原列表。 */
+    reviewEnabled?: boolean;
+    reviewCurrent?: QualityReviewCurrentView | null;
+    reviewGroups?: QualityReviewGroupView[];
+    reviewLoading?: boolean;
     locate?: (record: QualitySessionRecord) => Promise<QualityActionResult>;
   }>(),
   {
@@ -159,6 +189,10 @@ const props = withDefaults(
     dataSource: undefined,
     refreshKey: 0,
     loading: false,
+    reviewEnabled: false,
+    reviewCurrent: null,
+    reviewGroups: () => [],
+    reviewLoading: false,
     locate: undefined,
   },
 );
@@ -168,7 +202,20 @@ const emit = defineEmits<{
   (event: "refresh"): void;
   (event: "filter", keyword: string): void;
   (event: "select", record: QualityHistoryRecord): void;
-  (event: "sample-comment"): void;
+  (
+    event: "sample-comment",
+    draft?: {
+      id: number;
+      description: string;
+      issueLevel: QualityReviewRow["severity"];
+    },
+  ): void;
+  (event: "review-query", query: QualityReviewQuery): void;
+  (
+    event: "review-select",
+    payload: { row: QualityReviewRow; openProperty: boolean },
+  ): void;
+  (event: "review-delete", row: QualityReviewRow): void;
 }>();
 
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
@@ -178,6 +225,7 @@ const { canComment } = useSampleCommentPermission(
   props.registerMessageHandler,
 );
 const keyword = ref("");
+let reviewKeywordTimer = 0;
 const search = computed(() => keyword.value.trim().toLocaleLowerCase());
 const { t } = useI18n();
 const records = ref<QualitySessionRecord[]>([]);
@@ -251,6 +299,11 @@ const canLocate = computed(() =>
       selected.value.objectExists !== false,
   ),
 );
+// 分组查询的关键词交给接入方，不在当前页做本地过滤。
+watch(keyword, () => {
+  if (props.reviewEnabled) queueReviewQuery();
+});
+
 // 新会话、数据源或保存刷新信号到达时重新查询；卸载时由 Vue 注销监听。
 watch(
   [
@@ -309,10 +362,61 @@ function handleRefresh() {
   void loadHistory();
 }
 
-/** 分页总数由数据源提供，不能使用当前过滤后的意见数替代。 */
+/** 旧受控模式切换页码后重新查询；分组模式不展示分页控件。 */
 function handlePageChange(value: number) {
   page.value = value;
   void loadHistory();
+}
+
+/** 筛选按钮先占位。级别筛选规则未定，点击不查询、不改变列表。 */
+function handleReviewFilter() {
+  // 后续在这里接入筛选条件。
+}
+
+/** 输入停顿或按下回车后按批注内容查询。 */
+function handleSearchConfirm() {
+  if (!props.reviewEnabled) return;
+  window.clearTimeout(reviewKeywordTimer);
+  emitReviewQuery(1);
+}
+
+/** 关键词停止输入后再查询，避免每个字都打一次分组接口。 */
+function queueReviewQuery() {
+  window.clearTimeout(reviewKeywordTimer);
+  reviewKeywordTimer = window.setTimeout(() => handleSearchConfirm(), 300);
+}
+
+/** 把搜索词交给接入方。历史不再按级别筛选。 */
+function emitReviewQuery(pageNo: number) {
+  emit("review-query", {
+    keyword: keyword.value.trim(),
+    pageNo,
+  });
+}
+
+/**
+ * 已删除目标只提示，不改变画布选中。
+ * 正在审核的对象会打开属性面板，历史对象只定位。样本批注打开弹窗。
+ */
+function handleReviewSelect(
+  row: QualityReviewRow,
+  source: "current" | "history",
+) {
+  if (row.deleted) {
+    message.warning(t("scenarioQuality.annotationMissing"));
+    return;
+  }
+  if (row.scope === "SAMPLE") {
+    // 正在审核的样本行把已展示的正文交给弹窗，避免弹窗再查失败时打开空白表单。
+    if (source === "current") emit("sample-comment", currentSampleDraft(row));
+    return;
+  }
+  emit("review-select", { row, openProperty: source === "current" });
+}
+
+/** 删除正在审核的问题由接入方调用接口，公共面板不直接改列表。 */
+function handleReviewDelete(row: QualityReviewRow) {
+  emit("review-delete", row);
 }
 
 /** 退出详情使未完成定位结果失效，不能回写下一条详情。 */
@@ -355,6 +459,7 @@ async function handleLocate() {
 onBeforeUnmount(() => {
   queryOperation += 1;
   locateOperation += 1;
+  window.clearTimeout(reviewKeywordTimer);
 });
 
 /** 样本批注入口只在质检模式展示；iframe 内不渲染弹窗，点击仅通知宿主。 */
@@ -387,10 +492,29 @@ function handleSelect(record: QualityHistoryRecord) {
   emit("select", record);
 }
 
-/** 请求宿主打开样本批注弹窗，当前 iframe 不持有弹窗表单状态。 */
+/**
+ * 标题栏和正在审核样本行共用的回填草稿。
+ * 正文始终传递，编辑权限单独交给弹窗控制。
+ */
+function currentSampleDraft(row?: QualityReviewRow) {
+  if (!props.reviewCurrent) return undefined;
+  const sample =
+    row?.scope === "SAMPLE"
+      ? row
+      : props.reviewCurrent.issues.find((item) => item.scope === "SAMPLE");
+  if (!sample) return undefined;
+  return {
+    id: sample.id,
+    editable: props.reviewCurrent.editable,
+    description: sample.description,
+    issueLevel: sample.severity,
+  };
+}
+
+/** 请求宿主打开样本批注弹窗，并把正在审核里已有的样本问题一并带上。 */
 function handleSampleComment() {
   if (!sampleCommentVisible.value) return;
-  emit("sample-comment");
+  emit("sample-comment", currentSampleDraft());
 }
 </script>
 
@@ -474,11 +598,12 @@ function handleSampleComment() {
   border-bottom: 1px solid var(--dm-border-2);
 }
 
+/* 搜索框吃掉剩余宽度，筛选按钮靠右，其右边框距工具栏右边 12px。 */
 .qch-search {
-  /* 搜索框吸收剩余宽度，避免固定宽度在 308px 面板内撑出横向滚动。 */
-  min-width: 0;
+  width: auto;
   height: 36px;
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .qch-filter-button {

@@ -1,5 +1,23 @@
 # 场景标注 iframe 需求
 
+## 质检批注正在审核与历史分组（2026-11-12）
+
+功能目标：质检布局 `qc` 在历史上方展示当前未归档批注，历史按一次审核分成一组。同一条样本、同一个 `trackId` 或同一个 `annotationObjectId` 在正在审核里只有一条。再次保存走编辑接口，删除只移除正在审核的问题，并清掉属性表单里对应的回填。
+
+使用场景：本轮由健康场景接入。2D 和道路仍查询扁平 `data.list`，沿用原来的 `items` 展示。它们改为同一套审批方式时，只替换各自的数据接入，继续使用公共 `QcHistory`、属性面板和样本弹窗。
+
+字段与展示：正在审核展示审核人和问题，不受搜索词影响。审批历史不分页，一次展示全部审核分组；搜索框输入结束后按批注内容查询历史。旁边的筛选按钮可点击，当前不执行筛选。分组内包含样本批注和对象批注。有 `annotationObjectId` 的是框，只有 `trackId` 的是对象。宿主尚未同步标注索引时不把目标判成已删除；索引确认缺失后该行置灰。
+
+正在审核中的删除按钮默认使用次要文字色，鼠标悬停或键盘聚焦时图标变为主题危险色，并显示圆角背景；悬停提示“删除批注”，点击不触发整行选择。
+
+交互：正在审核里点击样本批注或标题栏「样本批注」打开样本弹窗，消息携带已有问题的 `{ id, description, issueLevel, editable }`，弹窗直接回填正文和级别，不再次查询审批历史接口。正在审核的样本批注允许修改正文和级别，保存按已有问题 ID 调用 `updateQualityIssue`；仅无样本批注时调用 `saveQualityIssue`。点击对象批注定位并打开属性面板；历史对象只定位，已删除目标提示不可定位。`qc-history` 布局不显示正在审核。
+
+接口：分组查询、新增、编辑和删除均调用后端接口。新增批注统一复用 `saveQualityIssue`（`saveScenarioIframeQualityIssueApi`），不保留独立的审核新增封装。进入样本、保存、编辑、删除和审核成功后刷新正在审核和历史。
+
+回填时序：弹窗仅由 `SAMPLE_COMMENT_REFRESH` 载荷初始化；挂载时不发起查询，重复打开时使用最新载荷。没有现有批注时清空旧草稿。
+
+验收：健康质检模式可以新增、回填编辑和删除当前批注；历史在输入搜索内容后按描述查询；筛选按钮可以点击，当前不触发查询，搜索不改变正在审核；已删除对象置灰且不能定位。2D 旧历史列表、样本批注入口和按审核人分组保持原样。
+
 ## 具身智能动作属性面板
 
 新增 `embodied/action-property-panel`，身份为 `property`。初始空表单，标签暂展示 getLabelConfig 全部返回结果，片段数据由 object 的 ACTION_PROPERTY_FORM_SYNC 初始化。支持时间校验及 CURRENT_TIME 请求、ACTION_CHANGE 双向同步、属性同步、确认完成和删除重置，遵循四种模式权限。完整字段、通信契约、状态边界及验收规则见 [具身智能面板需求](./layouts/embodied/requirements.md#动作属性面板)，Demo 同步入口为 `demo/docs/scenario/index.md` 及已支持面板目录。
@@ -758,3 +776,9 @@ onBeforeUnmount(() => unregister?.());
 文档入口为 `demo/docs/scenario/index.md`，通过“已支持的面板”选择“具身智能平台 / global-label-panel”查看正式契约。独立站保持隔离演练，不加载真实业务页面或请求；正式面板使用真实任务配置，不创建独立属性面板。
 
 ???? object ???? ACTION_SEGMENTS_SYNC ????ACTION_SEGMENT_ID_CHANGE ?????ACTION_SEGMENT_CHANGE ??????????????? object ? property ????????? layouts/embodied/requirements.md?
+
+健康场景对象批注新增或修改成功后，刷新审核历史并发送 `PROPERTY_PANEL_CLOSE` 关闭属性面板；校验或保存失败时保留面板和草稿。
+
+健康场景审核历史由 `layouts/health/QcHistory.vue` 使用 `<script setup lang="ts">` 和模板实现，继续复用公共历史组件，查询和消息契约不变。
+
+审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D、road 的旧扁平列表调用本轮暂不迁移，仍需后续适配新返回结构。

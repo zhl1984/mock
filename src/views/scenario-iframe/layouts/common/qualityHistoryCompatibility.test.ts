@@ -86,6 +86,65 @@ it("旧 items 模式保留上游样本批注入口", async () => {
   expect(sampleComment).toHaveBeenCalledOnce();
 });
 
+const currentSampleIssue = {
+  id: 6101,
+  scope: "SAMPLE" as const,
+  trackId: null,
+  annotationObjectId: null,
+  description: "请核对样本",
+  severity: "MUST_FIX" as const,
+  severityDisplay: "必须修改",
+  severityColor: "red",
+  deleted: false,
+  targetDisplay: "样本",
+};
+
+it("正在审核的样本批注打开弹窗时带上已有正文", async () => {
+  const sampleComment = vi.fn();
+  const root = mount({
+    showSampleComment: true,
+    reviewEnabled: true,
+    reviewCurrent: {
+      reviewerName: "张三",
+      editable: true,
+      issues: [currentSampleIssue],
+    },
+    reviewGroups: [],
+    onSampleComment: sampleComment,
+  });
+  await settle();
+  namedButton(root, "样本批注")!.click();
+  expect(sampleComment).toHaveBeenCalledWith({
+    id: 6101,
+    editable: true,
+    description: "请核对样本",
+    issueLevel: "MUST_FIX",
+  });
+});
+
+it("正在审核不可编辑时点击样本行仍传递正文和只读权限", async () => {
+  const sampleComment = vi.fn();
+  const root = mount({
+    showSampleComment: true,
+    reviewEnabled: true,
+    reviewCurrent: {
+      reviewerName: "张三",
+      editable: false,
+      issues: [currentSampleIssue],
+    },
+    reviewGroups: [],
+    onSampleComment: sampleComment,
+  });
+  await settle();
+  namedButton(root, i18n.global.t("scenarioQuality.viewHistory"))!.click();
+  expect(sampleComment).toHaveBeenCalledWith({
+    id: 6101,
+    description: "请核对样本",
+    issueLevel: "MUST_FIX",
+    editable: false,
+  });
+});
+
 it("历史搜索按内容过滤并展示无命中空状态", async () => {
   const items: QualityHistoryItem[] = ["审核意见甲", "审核意见乙"].map(
     (content, index) => ({
@@ -155,7 +214,7 @@ it("上游按审核人分组后每条意见仍展示自己的时间并发出原�
   await settle();
   expect(root.querySelectorAll("article")).toHaveLength(1);
   const records = root.querySelectorAll<HTMLButtonElement>(
-    '[aria-label="查看质检记录"]',
+    `[aria-label="${i18n.global.t("scenarioQuality.viewHistory")}"]`,
   );
   expect(records).toHaveLength(2);
   expect(records[0]!.textContent).toContain("上午");

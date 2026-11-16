@@ -101,6 +101,7 @@ import {
   type QualityFormData,
   type QualityTarget,
 } from "../../templates/qualityComment";
+import { findCurrentQualityIssue } from "../../templates/qualityReview";
 import type {
   ScenarioLayoutMessageProps,
   ScenarioPropertySnapshot,
@@ -138,6 +139,8 @@ const emit = defineEmits<{
   ): void;
   /** 表单挂载后请求标签面板补发当前对象快照。 */
   (event: "property-ready", payload: object): void;
+  /** 健康场景对象批注保存后，由宿主刷新正在审核和历史。 */
+  (event: "quality-saved", payload: object): void;
   /** 把单次字段修改按对象 ID 回传给标签面板。 */
   (
     event: "property-change",
@@ -201,6 +204,13 @@ const qualityForm = ref<QualityFormData>({
 });
 const validationRequested = ref(false);
 const qualitySaving = ref(false);
+const currentIssueId = ref<number | null>(null);
+let refillSerial = 0;
+/** 分组批注先在健康场景启用。其他场景继续新增后清空，避免未切换的接口被改写。 */
+const usesQualityReview = computed(
+  () =>
+    route.params.scenarioType === "health" && route.query.mode === "quality",
+);
 const currentItemName = ref("");
 const theme = computed<DynamicFormTheme>(() =>
   themeStore.isDark ? "dark" : "light",
@@ -226,6 +236,18 @@ const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView
 
 /** 标签面板决定当前对象与字段；空对象快照清空表单，避免沿用上一个对象。 */
 const unregister = legacyMessaging.registerMessageHandler?.((message) => {
+  if (message.type === "QUALITY_ISSUE_REMOVED") {
+    const issueId = Number(
+      (message.payload as { issueId?: unknown } | undefined)?.issueId,
+    );
+    // 删掉的正是当前回填时，清空表单，避免下次保存把已删除问题又写回去。
+    if (issueId === currentIssueId.value) {
+      currentIssueId.value = null;
+      qualityForm.value = { content: "", severity: "MUST_FIX" };
+      validationRequested.value = false;
+    }
+    return;
+  }
   if (message.source !== "label" || message.type !== "PROPERTY_OBJECT_SYNC")
     return;
   const payload = message.payload as
@@ -259,11 +281,48 @@ const unregister = legacyMessaging.registerMessageHandler?.((message) => {
     payload.objectId === null ? null : (payload.qualityTarget ?? null);
 });
 
-/** 当前对象变化时清空旧批注，避免把草稿保存到新的对象目标。 */
-watch(objectId, () => {
-  qualityForm.value = { content: "", severity: "MUST_FIX" };
-  validationRequested.value = false;
-});
+/** 只在对象切换时清空旧批注。同一对象的属性同步不能清掉用户正在输入的草稿。 */
+watch(
+  () =>
+    qualityTarget.value?.scope === "OBJECT"
+      ? String(qualityTarget.value.objectId)
+      : "",
+  () => {
+    qualityForm.value = { content: "", severity: "MUST_FIX" };
+    validationRequested.value = false;
+    currentIssueId.value = null;
+    const target = qualityTarget.value;
+    if (!usesQualityReview.value || target?.scope !== "OBJECT") return;
+    const serial = ++refillSerial;
+    void refillQualityIssue(target, serial);
+  },
+);
+
+/** 同一对象已有正在审核的问题时回填，并记住问题 ID 供再次保存走编辑。 */
+async function refillQualityIssue(target: QualityTarget, serial: number) {
+  const taskId = getRouteId(route.params.taskId);
+  const itemId = toPositiveInteger(route.params.itemId);
+  if (!taskId || itemId === undefined || target.scope !== "OBJECT") return;
+  try {
+    const result = await scenarioIframeApi.getQualityRecords(taskId, {
+      itemId,
+    });
+    if (serial !== refillSerial || !result.current?.editable) return;
+    const matched = findCurrentQualityIssue(result.current.issues, {
+      scope: "OBJECT",
+      objectId: target.objectId,
+      annotationIds: target.annotationIds,
+    });
+    if (!matched || serial !== refillSerial) return;
+    currentIssueId.value = matched.id;
+    qualityForm.value = {
+      content: matched.description,
+      severity: matched.issueLevel,
+    };
+  } catch {
+    // 回填失败时保留空白草稿，用户仍可新增。查询错误不在属性区再弹一层。
+  }
+}
 
 /** 将可用的路由 ID 收窄为接口需要的正整数；非法值保持缺省。 */
 function toPositiveInteger(value: unknown): number | undefined {
@@ -475,9 +534,26 @@ async function handleQualitySave() {
     const itemName = await resolveItemName(taskId, itemId);
     const input = buildQualityIssueInput(itemId, itemName);
     if (!input) throw new Error(t("scenarioQuality.targetUnavailable"));
-    await scenarioIframeApi.saveQualityIssue(taskId, input);
-    qualityForm.value = { content: "", severity: "MUST_FIX" };
-    validationRequested.value = false;
+    if (usesQualityReview.value && currentIssueId.value != null) {
+      await scenarioIframeApi.updateQualityIssue(taskId, currentIssueId.value, {
+        issueLevel: input.issueLevel,
+        description: input.description,
+      });
+    } else if (usesQualityReview.value) {
+      currentIssueId.value = await scenarioIframeApi.saveQualityIssue(
+        taskId,
+        input,
+      );
+    } else {
+      await scenarioIframeApi.saveQualityIssue(taskId, input);
+      qualityForm.value = { content: "", severity: "MUST_FIX" };
+      validationRequested.value = false;
+    }
+    if (usesQualityReview.value) {
+      emit("quality-saved", {});
+      // 保存成功后通知宿主收起属性面板，失败时保留当前草稿。
+      emit("close");
+    }
     antMessage.success(t("scenarioQuality.saveSuccess"));
   } catch (error) {
     antMessage.error(

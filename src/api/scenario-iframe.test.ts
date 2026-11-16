@@ -7,8 +7,25 @@ import * as scenarioIframeApi from "@/api/scenario-iframe";
 describe("场景工作台 API 业务响应", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it.each([undefined, "GLOBAL", "NORMAL", "ACTION_SEGMENT"] as const)(
-    "filters labelType=%s",
+  it("从后端查询审核历史并传递筛选条件", async () => {
+    const data = {
+      current: null,
+      history: { list: [], total: 0, pageNo: 1, pageSize: 100 },
+    };
+    const query = { itemId: 12, pageNo: 1, pageSize: 100 };
+    httpMock.get.mockResolvedValue({ data: { code: "0", data } });
+
+    await expect(
+      scenarioIframeApi.getScenarioIframeQualityRecordsApi(10, query),
+    ).resolves.toEqual(data);
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/quality-tasks/10/quality-records",
+      { params: query, redirectOnNotFound: false },
+    );
+  });
+
+  it.each([undefined, "GLOBAL", "NORMAL"] as const)(
+    "标签类型过滤 %s 保持响应与缺省兼容",
     async (labelType) => {
       const data = {
         taskId: 1,

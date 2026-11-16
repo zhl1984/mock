@@ -2,7 +2,7 @@ import { defineAsyncComponent } from "vue";
 
 import type { ScenarioLayoutCollection } from "../../type";
 import SampleCommentDialog from "../common/SampleCommentDialog.vue";
-import { HealthQcHistory } from "./QcHistory";
+import HealthQcHistory from "./QcHistory.vue";
 
 /** 质检历史只通知宿主定位、打开样本批注或关闭右栏。面板切换由宿主工具栏完成。 */
 const qualityHistoryEvents = {
@@ -11,6 +11,8 @@ const qualityHistoryEvents = {
     target: "scenario",
   },
   "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+  "issue-removed": { type: "QUALITY_ISSUE_REMOVED", target: "scenario" },
+  "targets-request": { type: "QUALITY_TARGETS_REQUEST", target: "scenario" },
   close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
 } as const;
 
@@ -57,6 +59,7 @@ export const healthLayouts: ScenarioLayoutCollection = {
       "property-resize": { type: "PROPERTY_PANEL_RESIZE", target: "scenario" },
       "property-change": { type: "PROPERTY_VALUES_CHANGE", target: "label" },
       "property-clear": { type: "PROPERTY_PANEL_CLEAR", target: "label" },
+      "quality-saved": { type: "QUALITY_COMMENT_SAVED", target: "scenario" },
       close: { type: "PROPERTY_PANEL_CLOSE", target: "scenario" },
     },
   },
@@ -74,6 +77,10 @@ export const healthLayouts: ScenarioLayoutCollection = {
     component: HealthQcHistory,
     messageEvents: {
       "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+      "targets-request": {
+        type: "QUALITY_TARGETS_REQUEST",
+        target: "scenario",
+      },
       close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
     },
   },

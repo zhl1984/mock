@@ -13,6 +13,8 @@ export const scenarioIframeApi = {
   getQualityRecords: scenarioIframeHttpApi.getScenarioIframeQualityRecordsApi,
   saveAnnotations: scenarioIframeHttpApi.saveScenarioIframeAnnotationsApi,
   saveQualityIssue: scenarioIframeHttpApi.saveScenarioIframeQualityIssueApi,
+  updateQualityIssue: scenarioIframeHttpApi.updateScenarioIframeQualityIssueApi,
+  deleteQualityIssue: scenarioIframeHttpApi.deleteScenarioIframeQualityIssueApi,
   submitSample: scenarioIframeHttpApi.submitScenarioIframeSampleApi,
   reviewSample: scenarioIframeHttpApi.reviewScenarioIframeSampleApi,
   getOhifMetadata: scenarioIframeHttpApi.getScenarioIframeOhifMetadataApi,

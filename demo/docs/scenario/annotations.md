@@ -30,6 +30,16 @@ client.syncAnnotations({
 
 平台不实时回传完整业务状态，暂存与提交时按用途收集。
 
+## 健康质检批注定位（2026-11-12）
+
+健康场景的质检布局 `qc` 使用公共历史面板展示正在审核和审核分组。对象批注点击发送 `ANNOTATION_ACTIVATE`，载荷为 `{ locate: "quality", trackId, annotationObjectId, openProperty }`。宿主按框 ID 选中对应框；只有 `trackId` 时选中该对象帧序最早的框。正在审核中的对象点击同时打开属性面板，历史点击只定位。
+
+宿主用 `QUALITY_TARGET_INDEX` 把当前框索引发给质检 iframe，面板据此置灰已删除目标。删除当前问题发 `QUALITY_ISSUE_REMOVED`，对象批注保存成功发 `QUALITY_COMMENT_SAVED`。2D 和道路本轮不改原有激活载荷。
+
+正在审核已有样本问题时，点击该行或标题栏「样本批注」会让 `SAMPLE_COMMENT_OPEN` 携带 `{ id, description, issueLevel, editable }`。宿主通过 `SAMPLE_COMMENT_REFRESH` 原样转交；弹窗直接回填正文和级别，不请求审批历史接口。正在审核的样本批注可编辑，保存按原问题 ID 更新；无现有样本批注时才新增。
+
+弹窗尚未就绪时，宿主在 `MODAL_READY` 后重发载荷。联调检查首次打开和重复打开都显示当前行的内容，且不新增历史查询请求；无现有批注时清空旧草稿。
+
 ## 业务聚合示例
 
 ```js
@@ -48,3 +58,15 @@ function addAnnotation(annotation) {
 ```
 
 renderer 和 currentAnnotations 由接入业务维护；SDK 不替场景实现画布，也不会自动持久化。
+
+健康场景新增样本和对象批注统一调用 `scenarioIframeApi.saveQualityIssue`；已有问题继续调用 `updateQualityIssue`，保留原问题 ID。
+
+健康场景对象批注保存成功后发送 `QUALITY_COMMENT_SAVED` 刷新历史，再发送 `PROPERTY_PANEL_CLOSE` 关闭属性面板；保存失败不关闭。
+
+正在审核卡片存在但批注数组为空时，保留标题和审核人，正文区域左对齐显示弱化文字“暂无”，沿用卡片背景和分隔线，不显示空状态插图。
+
+正在审核的批注整行（含内边距）可点击；标题与正文点击只触发一次选择。删除按钮独立处理并阻止冒泡，不触发批注选择。正在审核中的删除按钮默认使用次要文字色，鼠标悬停或键盘聚焦时图标变为主题危险色，并显示圆角背景；悬停提示“删除批注”，点击不触发整行选择。
+
+健康场景审核历史由 `layouts/health/QcHistory.vue` 使用 `<script setup lang="ts">` 和模板实现，继续复用公共历史组件，查询和消息契约不变。
+
+审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D、road 的旧扁平列表调用本轮暂不迁移，仍需后续适配新返回结构。

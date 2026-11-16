@@ -27,6 +27,9 @@ export interface ScenarioIframePageQuery {
 export interface ScenarioIframeQualityRecordsQuery
   extends ScenarioIframePageQuery {
   itemId?: ScenarioIframeId;
+  /** 筛选已归档历史，current 不受筛选影响。 */
+  issueLevel?: ScenarioIframeIssueLevel;
+  keyword?: string;
 }
 export interface ScenarioIframePage<T> {
   pageNo: number;
@@ -259,6 +262,62 @@ export interface ScenarioIframeQualityIssueInput {
   issueLevel: ScenarioIframeIssueLevel;
   description: string;
 }
+/** 正在审核和历史分组里的单条问题。id 用于编辑和删除。 */
+export interface ScenarioIframeQualityIssueDetail {
+  id: number;
+  qualityTaskId: number;
+  itemId: number;
+  itemName: string;
+  annotationObjectId: number | null;
+  annotationObjectName: string | null;
+  trackId: string | null;
+  issueLevel: ScenarioIframeIssueLevel;
+  description: string;
+  createdBy: number;
+  createdByName: string;
+  createdAt: string;
+  updatedBy: number;
+  updatedAt: string;
+}
+/** 当前样本尚未归档的问题和操作权限。无问题时 issues 为空数组，审核人信息仍返回。 */
+export interface ScenarioIframeQualityCurrent {
+  qualityTaskId: number;
+  itemId: number;
+  itemName: string;
+  reviewerId: number;
+  reviewerName: string;
+  editable: boolean;
+  canReview: boolean;
+  blockedReason: string | null;
+  issues: ScenarioIframeQualityIssueDetail[];
+}
+/** 一次审核归档后的分组。id 是分组 ID，组内 issues[].id 才是问题 ID。 */
+export interface ScenarioIframeQualityHistoryGroup {
+  id: number;
+  qualityTaskId: number;
+  itemId: number;
+  itemName: string;
+  operationLogId: number;
+  reviewerId: number;
+  reviewerName: string;
+  reviewResult: "APPROVED" | "REJECTED";
+  recordTime: string;
+  issueCount: number;
+  issues: ScenarioIframeQualityIssueDetail[];
+}
+/**
+ * 分组查询结果。不传 itemId 时 current 为 null，history 覆盖任务下全部样本。
+ * 与审核提交的 ScenarioIframeQualityReviewResult 不是同一个结构。
+ */
+export interface ScenarioIframeQualityReviewRecords {
+  current: ScenarioIframeQualityCurrent | null;
+  history: ScenarioIframePage<ScenarioIframeQualityHistoryGroup>;
+}
+/** 编辑正在审核的问题。只改级别和描述，不改批注目标。 */
+export interface ScenarioIframeQualityIssueUpdate {
+  issueLevel: ScenarioIframeIssueLevel;
+  description: string;
+}
 /** 按审核请求示例允许仅提交结果；意见独立保存，可选字段保留供其他调用方使用。 */
 export type ScenarioIframeQualityReviewInput =
   | { reviewResult: "APPROVED" }
@@ -481,20 +540,56 @@ export async function saveScenarioIframeAnnotationsApi(
   );
 }
 
-/** 分页查询质检问题历史；query.itemId 可限定样本，返回扁平记录和问题总数。 */
+/**
+ * 查询正在审核和已归档分组。
+ * current 不分页；history.total 是分组数。不传 itemId 时 current 为 null。
+ */
 export async function getScenarioIframeQualityRecordsApi(
   qualityTaskId: ScenarioIframeId,
   query: ScenarioIframeQualityRecordsQuery = {},
-): Promise<ScenarioIframePage<ScenarioIframeQualityRecord>> {
+): Promise<ScenarioIframeQualityReviewRecords> {
   const data = requiredData(
-    await http.get<
-      ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeQualityRecord>>
-    >(`/quality-tasks/${qualityTaskId}/quality-records`, {
-      params: query,
-    }),
+    await http.get<ScenarioIframeResponse<ScenarioIframeQualityReviewRecords>>(
+      `/quality-tasks/${qualityTaskId}/quality-records`,
+      { params: query, redirectOnNotFound: false },
+    ),
   );
-  requireArray(data.list);
+  if (data.current != null) requireArray(data.current.issues);
+  if (!data.history) throw new Error("Scenario workbench list is invalid");
+  requireArray(data.history.list);
+  data.history.list.forEach((group) => requireArray(group.issues));
   return data;
+}
+
+/**
+ * 编辑正在审核的问题，只提交级别和描述。
+ * 历史问题不能通过这个接口修改。
+ */
+export async function updateScenarioIframeQualityIssueApi(
+  qualityTaskId: ScenarioIframeId,
+  issueId: ScenarioIframeId,
+  input: ScenarioIframeQualityIssueUpdate,
+): Promise<void> {
+  assertSuccess(
+    await http.put<ScenarioIframeResponse<unknown>>(
+      `/quality-tasks/${qualityTaskId}/quality-issues/${issueId}`,
+      input,
+      { redirectOnNotFound: false },
+    ),
+  );
+}
+
+/** 删除正在审核的问题。删除后该目标可以重新添加批注。 */
+export async function deleteScenarioIframeQualityIssueApi(
+  qualityTaskId: ScenarioIframeId,
+  issueId: ScenarioIframeId,
+): Promise<void> {
+  assertSuccess(
+    await http.delete<ScenarioIframeResponse<unknown>>(
+      `/quality-tasks/${qualityTaskId}/quality-issues/${issueId}`,
+      { redirectOnNotFound: false },
+    ),
+  );
 }
 
 /** 保存质检任务下单个问题；输入样本或对象关联与描述，返回问题 ID。 */
