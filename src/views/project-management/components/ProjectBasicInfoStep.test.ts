@@ -9,6 +9,13 @@ import type {
   ProjectStepExpose,
 } from "../types";
 
+const { multimodalRouterPush } = vi.hoisted(() => ({
+  multimodalRouterPush: vi.fn(),
+}));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: multimodalRouterPush }),
+}));
+import { PROJECT_TYPE_CATEGORIES } from "../project-type-options";
 let dispose = () => {};
 
 const draft: ProjectFormDraft = {
@@ -26,6 +33,7 @@ const draft: ProjectFormDraft = {
     reviewerUserIds: [],
   },
   qualityPlan: { qualityPlanId: undefined },
+  labelTemplate: { labelTemplateId: undefined },
   dataSource: {
     datasetId: undefined,
     dataType: "",
@@ -241,5 +249,26 @@ describe("项目基础信息", () => {
       projectTypeCategory: "image",
       projectType: "image-sequence-2d",
     });
+  });
+});
+
+// 新类型仅属于项目创建流程，不能泄漏到复用的传统模板和设计器目录。
+describe("多模态项目入口隔离", () => {
+  it("选择图像标注进入独立规范页面而不提交传统模板表单", async () => {
+    const { container } = await mountBasicInfo();
+    button(container, "大模型").click();
+    await nextTick();
+    button(container, "图像标注").click();
+    await nextTick();
+    expect(multimodalRouterPush).toHaveBeenCalledWith({
+      name: "multimodal-design",
+    });
+  });
+  it("传统模板和模型共享目录不包含多模态项目专属入口", () => {
+    expect(
+      PROJECT_TYPE_CATEGORIES.flatMap((category) =>
+        category.options.map((option) => option.value),
+      ),
+    ).not.toContain("large-model-image");
   });
 });

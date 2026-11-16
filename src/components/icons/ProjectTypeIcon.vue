@@ -43,6 +43,8 @@ const iconPaths: Record<string, string> = {
   "text-answer-selection":
     "M4 4h10M4 8h9M4 12h6M4 16h6M4 20h11M16 11l1.5 3 3.5.5-2.5 2.5.5 3.5-3-1.5-3 1.5.5-3.5-2.5-2.5 3.5-.5 1.5-3Z",
   // 大模型：多维表格和评测清单。
+  "large-model-image":
+    "M4 4h12v12H4V4ZM4 12l4-4 4 4 2-2 2 2M17 8h4v12h-9v-3M8 6v1M18 3v3M16.5 4.5h3",
   "large-model-table":
     "M7 3h14v13H7V3ZM7 7h14M12 3v13M17 3v13M7 11h14M3 7v14h14M3 16h4M12 16v5",
   "large-model-evaluation":

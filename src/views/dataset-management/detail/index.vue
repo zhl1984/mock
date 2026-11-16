@@ -23,6 +23,13 @@ import { resolveSampleImageUrl } from "./utils";
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+/** 结果集设计独立展示，不请求或改变当前数据集的真实标注。 */
+function handleDesignResults(): void {
+  void router.push({
+    name: "multimodal-design",
+    query: { tab: "results", fromDataset: String(datasetId.value) },
+  });
+}
 const datasetStore = useDatasetStore();
 const searchStore = useSemanticSearchStore();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
@@ -369,6 +376,13 @@ watch(datasetId, () => {
             </h1>
             <a-tag :color="statusColor">{{ statusText }}</a-tag>
           </div>
+        </template>
+        <template #extra>
+          <a-button
+            v-if="router.hasRoute('multimodal-design')"
+            @click="handleDesignResults"
+            >{{ t("multimodal.datasetEntry") }}</a-button
+          >
         </template>
         <div
           class="dd-information-groups"

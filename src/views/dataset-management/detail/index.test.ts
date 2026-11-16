@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   designRefresh: vi.fn(),
   scenes: vi.fn(),
   breadcrumb: vi.fn(),
+  routerPush: vi.fn(),
 }));
 const route = reactive({
   params: { id: "920001" },
@@ -41,7 +42,7 @@ const searchState = reactive({
 });
 vi.mock("vue-router", () => ({
   useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.routerPush, hasRoute: () => true }),
 }));
 vi.mock("@/stores/dataset", () => ({ useDatasetStore: () => datasetState }));
 vi.mock("@/stores/semantic-search", () => ({

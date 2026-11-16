@@ -3,6 +3,7 @@ export function isMockStorageKey(key: string): boolean {
   return (
     [
       "project-design-v1",
+      "multimodal-annotation-design-v1",
       "merchant-switch-design-v1",
       "generic-rule-design-v1",
       "scenario-design-v1",

@@ -314,3 +314,7 @@
 - 项目管理9页完整说明（列表、新建、项目详情、项目任务、记录、标注任务详情、审核任务详情、审核记录、向量可视化）通过 `designs/prd-review-v1/manifest.json` 绑定各自Markdown，沿用原业务地址与真实页面目录关系。
 - 本轮对齐v0.7第五章第2–6节，来源与差异见 `docs/requirements/page-prd-legacy-alignment.md`；项目管理恢复旧交付中已确认的全部功能、规则、字段备注与提示，不用简版替代。
 - 正式维护，不新增修订，保留既有历史；业务页面、路由、权限和接口不因文档更新改变，待接入规则不表述为已实现。
+
+## 2026-11-16 多模态标注设计预研（隔离分支）
+
+新增大模型分类的图像标注卡片，进入独立输出规范的设计路由，不进入传统模板必选流程。列表提供预研入口；预研快照以独立项目投影显示，详情和任务进入配置及任务页，不参与SALT或传统项目删除。原有项目接口、模板、权限及登录保持。新能力使用局部mock，完整业务及验收见 `docs/requirements/project-management/multimodal-annotation.md` 和 `src/views/multimodal-design/requirements.md`。本次不合并、不推送。

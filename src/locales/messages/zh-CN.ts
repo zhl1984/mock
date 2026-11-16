@@ -1,3 +1,4 @@
+import multimodal from "./multimodal-design";
 import datasetImport from "./dataset-import";
 import semanticSearch from "./semantic-search";
 import scenarioWorkbench from "./scenario-workbench";
@@ -9,6 +10,7 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  multimodal,
   datasetImport,
   semanticSearch,
   vlaWorkbench: {

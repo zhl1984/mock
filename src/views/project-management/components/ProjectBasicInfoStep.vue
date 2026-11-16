@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import dayjs from "dayjs";
 import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
@@ -22,6 +23,7 @@ const props = defineProps<{
   editable?: boolean;
 }>();
 const { t } = useI18n();
+const router = useRouter();
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
 const sceneTypeOptions = [
@@ -43,7 +45,19 @@ const activeCategory = computed(
       (category) => category.value === form.projectTypeCategory,
     ) ?? projectTypeCategories[0],
 );
-const projectTypeOptions = computed(() => activeCategory.value.options);
+/** 项目专属类型在当前入口扩展，不改变传统模板和模型设计器共用目录。 */
+const projectTypeOptions = computed<ProjectTypeOption[]>(() => {
+  if (activeCategory.value.value !== "large-model")
+    return activeCategory.value.options;
+  return [
+    {
+      value: "large-model-image",
+      label: t("multimodal.type"),
+      description: t("multimodal.typeDescription"),
+    },
+    ...activeCategory.value.options,
+  ];
+});
 
 watch(
   () => props.modelValue,
@@ -120,6 +134,11 @@ function handleProjectTypeCategoryChange(category: ProjectTypeCategoryKey) {
 /** 原生类型卡片不受 Ant Form 禁用控制，需要单独阻断修改。 */
 function handleProjectTypeChange(option: ProjectTypeOption) {
   if (props.mode === "view") return;
+  // 新类型使用独立输出规范，不进入传统标签模板必选表单。
+  if (option.value === "large-model-image") {
+    void router.push({ name: "multimodal-design" });
+    return;
+  }
   form.projectType = option.value;
   formRef.value?.clearValidate("projectType");
 }
