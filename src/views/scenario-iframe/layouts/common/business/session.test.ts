@@ -517,7 +517,7 @@ describe("公共业务会话编辑保存", () => {
     const { api, session } = fixture();
     api.queryAnnotations.mockResolvedValue({
       ...result(),
-      list: [result(100).list[0]!, result(101).list[0]!],
+      FRAME: [result(100).FRAME[0]!, result(101).FRAME[0]!],
     });
     await session.loadItem(1, 10);
     await session.queryFrames(1, 10, [100, 101]);
@@ -543,7 +543,7 @@ describe("公共业务会话编辑保存", () => {
       const { api, session } = fixture();
       api.queryAnnotations.mockResolvedValue({
         ...result(),
-        list: [result(100).list[0]!, result(101).list[0]!],
+        FRAME: [result(100).FRAME[0]!, result(101).FRAME[0]!],
       });
       await session.loadItem(1, 10);
       await session.queryFrames(1, 10, [100, 101]);
@@ -588,7 +588,7 @@ describe("公共业务会话编辑保存", () => {
         result(100, [{ ...saved(), generationType }, untouched]),
       );
       await session.save();
-      expect(api.saveAnnotations.mock.calls[0]?.[2].frames[0]?.objects).toEqual(
+      expect(api.saveAnnotations.mock.calls[0]?.[2].FRAME![0]?.objects).toEqual(
         [
           expect.objectContaining({ generationType }),
           expect.objectContaining({ id: 3, generationType: "INTERPOLATION" }),
@@ -645,9 +645,9 @@ describe("公共业务会话编辑保存", () => {
     await session.loadItem(1, 10);
     await session.queryFrames(1, 10, [100]);
     // 覆盖模型后连续取消、恢复再取消，验证 JSON 内标记参与脏比较和身份回填。
-    for (const isKeyFrame of [true, false, true, false]) {
+    for (const keyFrame of [true, false, true, false]) {
       const classAttributes = encodeRoadPcObject(
-        { ...geometry, isKeyFrame },
+        { ...geometry, keyFrame },
         "model-2",
       );
       session.replaceFrame(100, [
@@ -666,7 +666,7 @@ describe("公共业务会话编辑保存", () => {
       );
       await session.save();
       const calls = api.saveAnnotations.mock.calls;
-      const objects = calls[calls.length - 1]?.[2].frames[0]?.objects;
+      const objects = calls[calls.length - 1]?.[2].FRAME![0]?.objects;
       expect(objects).toHaveLength(2);
       expect(objects).toContainEqual(
         expect.objectContaining({
@@ -685,29 +685,29 @@ describe("公共业务会话编辑保存", () => {
       const restored = session
         .getFrame(100)
         ?.effectiveObjects.find((item) => item.id === 8);
-      expect(decodeRoadPcObject(restored!).isKeyFrame).toBe(isKeyFrame);
+      expect(decodeRoadPcObject(restored!).keyFrame).toBe(keyFrame);
       expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
     }
     expect(api.saveAnnotations).toHaveBeenCalledTimes(4);
     expect(
-      api.saveAnnotations.mock.calls[1]?.[2].frames[0]?.objects[0]?.id,
+      api.saveAnnotations.mock.calls[1]?.[2].FRAME![0]?.objects[0]?.id,
     ).toBe(8);
     expect(session.getFrame(100)?.modelObjects).toEqual([model]);
   });
 
   it.each([true, false])(
     "关键帧 %s 仅通过 classAttributes.keyFrame 保存回读",
-    async (isKeyFrame) => {
+    async (keyFrame) => {
       const { api, session } = fixture();
       await session.loadItem(1, 10);
       await session.queryFrames(1, 10, [100]);
       const input = {
         ...draft(),
         // 旧调用方残留的外层值必须被保存快照过滤。
-        isKeyFrame: !isKeyFrame,
+        isKeyFrame: !keyFrame,
         classAttributes: {
           modelObject: null,
-          keyFrame: isKeyFrame,
+          keyFrame,
           frontObject: { id: "new-1" },
         },
       };
@@ -724,12 +724,12 @@ describe("公共业务会话编辑保存", () => {
       );
       await session.save();
       expect(api.saveAnnotations.mock.calls[0]?.[2]).toMatchObject({
-        frames: [
+        FRAME: [
           {
             objects: [
               {
                 classAttributes: {
-                  keyFrame: isKeyFrame,
+                  keyFrame,
                   frontObject: { id: "new-1" },
                 },
               },
@@ -738,13 +738,13 @@ describe("公共业务会话编辑保存", () => {
         ],
       });
       expect(
-        api.saveAnnotations.mock.calls[0]?.[2].frames[0]?.objects[0],
+        api.saveAnnotations.mock.calls[0]?.[2].FRAME![0]?.objects[0],
       ).not.toHaveProperty("isKeyFrame");
       expect(session.getFrameDraft(100)).toBeUndefined();
       expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
       expect(
         session.getFrame(100)?.effectiveObjects[0].classAttributes,
-      ).toMatchObject({ keyFrame: isKeyFrame });
+      ).toMatchObject({ keyFrame });
     },
   );
   it.each([
@@ -793,7 +793,7 @@ describe("公共业务会话编辑保存", () => {
         dirtyFrameIds: [],
       });
       expect(api.saveAnnotations).toHaveBeenCalledTimes(2);
-      expect(api.saveAnnotations.mock.lastCall?.[2].frames[0]?.objects).toEqual(
+      expect(api.saveAnnotations.mock.lastCall?.[2].FRAME![0]?.objects).toEqual(
         [
           expect.objectContaining({
             id: 8,
