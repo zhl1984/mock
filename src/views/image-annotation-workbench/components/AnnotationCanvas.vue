@@ -250,11 +250,13 @@ const skeletonDrawing = useSkeletonDrawing(
 );
 const skeletonMethod = skeletonDrawing.method;
 const skeletonDefinition = skeletonDrawing.definition;
-const skeletonDraftPoints = computed(() =>
-  skeletonMethod.value === "whole" && draft.value
+const skeletonDraftPoints = computed(() => {
+  // 拖框草稿由多个工具共用，骨骼预览只消费当前骨骼工具的草稿。
+  if (props.tool !== "skeleton-point") return [];
+  return skeletonMethod.value === "whole" && draft.value
     ? skeletonDrawing.fit(draft.value)
-    : skeletonDrawing.points.value,
-);
+    : skeletonDrawing.points.value;
+});
 const skeletonCursor = computed(() =>
   props.tool === "skeleton-point" &&
   skeletonMethod.value === "point-by-point" &&
