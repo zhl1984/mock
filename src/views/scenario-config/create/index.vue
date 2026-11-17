@@ -107,8 +107,8 @@ async function handleSubmit(): Promise<void> {
         >
           <a-textarea
             v-model:value="draft.description"
-            :auto-size="{ minRows: 1, maxRows: 3 }"
             :placeholder="t('scenarioConfig.form.descriptionPlaceholder')"
+            :rows="1"
           />
         </a-form-item>
       </a-form>

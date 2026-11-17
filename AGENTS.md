@@ -42,7 +42,7 @@
 - 表格、表单以外的 UI 组件开发与修改必须先阅读 [`docs/requirements/components/ui-guidelines.md`](./docs/requirements/components/ui-guidelines.md)，删除确认框统一遵循其中按钮文案与危险操作样式规范。
 
 - 表格（包括 `appTable`/Table）开发与修改必须先阅读 [`src/components/Table/requirements.md`](./src/components/Table/requirements.md) 和 [`docs/requirements/styles/table-actions.md`](./docs/requirements/styles/table-actions.md)，以其中规范为准。
-- 新增、编辑、查看二级表单页不在正文重复展示页面标题；表单控件使用 `size="middle"`，Textarea 初始一行并自动增高至最多三行（超出内部滚动），页脚操作按钮使用 `size="large"`，最小宽度为 `90px`。
+- 新增、编辑、查看二级表单页不在正文重复展示页面标题；表单控件使用 `size="middle"`，Textarea 初始 rows 1，页脚操作按钮使用 `size="large"`，最小宽度为 `90px`。
 - 表单弹窗及二级表单页开发与修改必须先阅读 [`docs/requirements/form-modal-guidelines.md`](./docs/requirements/form-modal-guidelines.md)，以其中规范为准。
 
 ## 需求文档前置

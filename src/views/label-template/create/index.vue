@@ -224,7 +224,7 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
         >
           <a-textarea
             v-model:value="formModel.description"
-            :auto-size="{ minRows: 3, maxRows: 6 }"
+            :rows="1"
             :disabled="submitting"
             :maxlength="200"
             :placeholder="t('labelTemplate.create.placeholders.description')"

@@ -229,9 +229,9 @@ watch(
         <a-form-item :label="t('memberManagement.form.fields.remark')">
           <a-textarea
             v-model:value="form.remark"
-            :auto-size="{ minRows: 1, maxRows: 3 }"
             :maxlength="500"
             :placeholder="t('memberManagement.form.placeholders.remark')"
+            :rows="1"
             size="middle"
           />
         </a-form-item>

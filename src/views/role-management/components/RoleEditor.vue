@@ -246,7 +246,7 @@ onMounted(() => void loadEditor());
               v-model:value="form.remark"
               :maxlength="500"
               :placeholder="t('roleManagement.editor.placeholders.remark')"
-              :rows="3"
+              :rows="1"
               size="middle"
             />
           </a-form-item>

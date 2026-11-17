@@ -419,7 +419,7 @@ watch(
             :placeholder="
               t('datasetManagement.create.placeholders.description')
             "
-            :rows="2"
+            :rows="1"
             size="middle"
         /></a-form-item>
       </a-form>
