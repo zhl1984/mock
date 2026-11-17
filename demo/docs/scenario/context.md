@@ -29,4 +29,12 @@ client.setLocale("zh-CN");
 
 创建 iframe 时仅通过 URL 补齐缺失主题与语言，显式 URL 值优先；后续变化广播给登记面板。
 
+## 平台面板深色外观
+
+平台 `scenario-iframe` 面板在 `dark` 下采用深蓝灰配色：页面及面板 `#0B1220`、输入控件 `#0F1726`、普通对象卡片及浮层 `#111C2D`、选中项 `#102340`。控件边框为 `#2A405D`，分隔线为 `#20314A`。该配色仅作用于平台场景 iframe，浅色主题、管理页面和宿主自身主题不变；modal iframe 的文档背景仍透明。
+
+接入和消息契约不变：初次打开在 URL 传入 `theme=dark`，运行期间使用上例中的 `client.setContext({ theme: "dark", locale: "zh-CN" })` 或 `client.setTheme("dark")`。在面板联调示例中切换主题，检查对象列表、属性输入框和下拉浮层同步变色，再切回 `light` 检查原浅色外观。
+
+## 回调处理
+
 删除、激活在内置回调之后也进入 onMessage，避免重复业务动作。响应平台激活时不要再次回发相同消息，避免循环。SDK 不缓存 PLATFORM_STATE_SYNC。

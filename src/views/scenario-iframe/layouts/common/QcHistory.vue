@@ -13,16 +13,16 @@
         <div class="qch-header-actions">
           <a-button
             v-if="sampleCommentVisible"
-            type="primary"
-            class="qch-sample-button"
+            class="qch-sample-button font-md"
             :title="$t('scenarioIframeLayout.sampleComment')"
+            :aria-label="$t('scenarioIframeLayout.sampleComment')"
             @click="handleSampleComment"
           >
-            {{ $t("scenarioIframeLayout.sampleComment") }}
+            <CommentOutlined />
           </a-button>
           <a-button
             type="text"
-            class="qch-icon-button"
+            class="qch-icon-button font-lg"
             :title="$t('scenarioIframeLayout.close')"
             :aria-label="$t('scenarioIframeLayout.close')"
             @click="handleClose"
@@ -130,6 +130,7 @@ import { useSampleCommentPermission } from "./composables/useSampleCommentPermis
 import { useI18n } from "vue-i18n";
 import {
   CloseCircleOutlined,
+  CommentOutlined,
   FilterOutlined,
   SearchOutlined,
 } from "@ant-design/icons-vue";
@@ -534,6 +535,12 @@ function handleSampleComment() {
   height: 100%;
 }
 
+/* 普通面板自带完整边界；嵌入式 compact 仍由宿主提供外壳。 */
+.qc-history-layout:not(.qch-compact) {
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+}
+
 .qch-panel {
   display: flex;
   min-width: 0;
@@ -542,8 +549,6 @@ function handleSampleComment() {
   flex-direction: column;
   overflow: hidden;
   background: var(--dm-bg-container);
-  /* 内描边不占布局宽度，保证标题栏与 308px 卡片等宽。 */
-  box-shadow: inset -1px 0 var(--dm-border-2);
 }
 
 .qch-header {
@@ -552,7 +557,7 @@ function handleSampleComment() {
   box-sizing: border-box;
   flex: 0 0 55px;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -569,10 +574,18 @@ function handleSampleComment() {
   margin-left: 8px;
 }
 
-/* UI 稿使用主题蓝实心按钮，突出样本级批注入口并保持深浅主题一致。 */
+/* 标题旁使用紧凑描边图标，保留完整样本批注提示和可访问名称。 */
 .qch-sample-button {
-  height: 36px;
-  padding: 0 12px;
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--sip-review-sample-icon, var(--dm-text-2));
+  background: var(--dm-bg-elevated);
 }
 
 .qch-icon-button {
@@ -587,14 +600,13 @@ function handleSampleComment() {
   justify-content: center;
   margin-left: auto;
   padding: 0;
-  font-size: 0.2rem;
   line-height: 1;
 }
 
 .qch-toolbar {
   display: flex;
   flex: 0 0 auto;
-  padding: 12px;
+  padding: 14px 12px 8px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -604,6 +616,12 @@ function handleSampleComment() {
   height: 36px;
   flex: 1 1 auto;
   min-width: 0;
+  border-radius: 3px;
+}
+
+/* 仅统一搜索前缀与筛选图标的颜色，保留输入文字和占位符的主题层级。 */
+.qch-search :deep(.ant-input-prefix) {
+  color: var(--dm-text-2);
 }
 
 .qch-filter-button {
@@ -612,12 +630,29 @@ function handleSampleComment() {
   flex: 0 0 36px;
   padding: 0;
   font-size: 0.16rem;
+  border-radius: 3px;
+  color: var(--dm-text-2);
 }
 
 .qch-content {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+/* 窄面板只预留细滚动条，避免系统默认宽度挤压批注正文与标签。 */
+.qch-content::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.qch-content::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--dm-text-3);
+}
+
+.qch-content::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .qch-compact {
