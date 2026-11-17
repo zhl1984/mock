@@ -71,6 +71,7 @@
 - 列支持可选导出元数据 `excel: false | { title?, visible?, formatter? }`，分组 children 递归支持相同类型；仅供导出转换读取，不改变 Table 展示行为。导出显隐优先使用 excel.visible，再回退列 visible，缺省为 true。
 - 列可使用 `visible` 控制默认显隐，使用 `configurable` 控制字段管理器是否允许修改。
 - 过滤类型支持 `text`、`enum`、`number`、`date` 和 `dateRange`。
+- 表头过滤图标默认统一使用本地 IconFont 的 `dm-filter`，覆盖上述过滤类型及原生列过滤；继承原生筛选激活配色，清空后取消高亮，兼容深浅主题。显式自定义图标或插槽继续优先，不新增接口依赖。
 - 枚举选项由调用方通过 `options` 提供，组件不负责异步加载。
 
 ## 交互规则
