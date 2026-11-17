@@ -778,6 +778,7 @@ onBeforeUnmount(() => unregister?.());
 - 功能目标与使用场景：2D 标注、返修和质检工作台打开历史时，只读取当前样本的记录，避免混入同任务其他样本。
 - 接口依赖：`getQualityRecords(taskId, { pageNo, pageSize, itemId })` 调用 GET `/quality-tasks/{taskId}/quality-records`，分页和当前样本 `itemId` 放在查询参数中；公共 API 的 `itemId` 可选，省略时保留任务范围查询。
 - 交互与状态：从当前 iframe 路由读取 `taskId`、`itemId`；切换样本或收到历史刷新消息后重新查询，加载时清除旧列表；缺少样本 ID 不查询任务全部历史，旧请求不得覆盖新样本。
+- 响应与展示：使用 `{ current, history }` 新结构，展示 current.issues 与 history.list 中各审核分组的 issues；current 为 null 和空历史均为合法空态。问题 ID 保留用于原有对象定位，历史按分组 ID 分卡，同名审核人的不同审核批次不得误合并，不再读取顶层 list。
 - 验收：首次打开传当前样本 ID，切样本使用新 ID；其他调用方未传样本 ID 时保持原行为，失败沿用现有错误提示。
 
 # 具身智能全局标签面板（2026-11-05）
@@ -805,6 +806,6 @@ onBeforeUnmount(() => unregister?.());
 
 健康场景审核历史由 `layouts/health/QcHistory.vue` 使用 `<script setup lang="ts">` 和模板实现，继续复用公共历史组件，查询和消息契约不变。
 
-审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D、road 的旧扁平列表调用本轮暂不迁移，仍需后续适配新返回结构。
+审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，并按审核分组 ID 区分历史卡片；road 的旧扁平列表调用仍需后续适配。
 
 公共属性面板标题行高度固定为 55px（含底部分隔线），所有对象身份模式保持一致；标题行 padding 与标签面板统一为 0 16px，不再随对象身份切换；关闭按钮与标签面板统一：使用 CloseCircleOutlined 空心圆叉图标，字号 0.2rem、32×32px 点击区域、水平垂直居中、颜色沿用 --dm-text-2；不再根据对象身份切换为普通叉号，关闭事件保持原有行为。
