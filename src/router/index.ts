@@ -984,18 +984,6 @@ const businessRoutes: RouteRecordRaw[] = [
       icon: BarChartOutlined,
     },
   },
-  {
-    path: "/project-management/multimodal-design",
-    name: "multimodal-design",
-    component: () => import("@/views/multimodal-design/index.vue"),
-    meta: {
-      layout: "main",
-      menu: false,
-      requiresAuth: true,
-      permissionKeys: ["project-management"],
-      titleKey: "multimodal.title",
-    },
-  },
 ];
 
 export const router: Router = createRouter({

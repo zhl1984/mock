@@ -72,8 +72,11 @@ const iconPaths: Record<string, string> = {
     "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 10v2a6 6 0 0 0 12 0v-2M12 18v3M9 21h6M3 7v6M21 7v6",
 };
 
-// 图标只按项目类型值读取，不改变表单选项、提交值及其他模块的分类符号。
-const path = computed(() => iconPaths[props.type]);
+// 大模型图像标注复用2D图像图形；仅映射显示，不改变项目类型和提交值。
+const path = computed(
+  () =>
+    iconPaths[props.type === "llm-image-annotation" ? "image-2d" : props.type],
+);
 </script>
 
 <template>

@@ -84,6 +84,7 @@ declare module 'vue' {
     IconFont: typeof import('./../components/IconFont.vue')['default']
     ImagePreview: typeof import('./../components/ImagePreview/index.vue')['default']
     Input: typeof import('./../components/Input.vue')['default']
+    LlmAnnotationResult: typeof import('./../components/LlmAnnotationResult.vue')['default']
     PagePrd: typeof import('./../components/PagePrd/index.vue')['default']
     ProjectTypeIcon: typeof import('./../components/icons/ProjectTypeIcon.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

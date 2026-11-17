@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import { useI18n } from "vue-i18n";
+import llmImageForm from "@/locales/messages/llm-image-form";
 import type {
   ProjectLabelTemplateForm,
   ProjectDetailDisplay,
@@ -19,7 +20,17 @@ const props = defineProps<{
   draft: import("../types").ProjectFormDraft;
   snapshot?: ProjectDetailDisplay;
 }>();
-const { t } = useI18n();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: ProjectLabelTemplateForm): void;
+}>();
+const { t } = useI18n({
+  useScope: "local",
+  messages: { "zh-CN": { llmImageForm } },
+});
+// 只有本轮大模型图像类型允许无模板，传统项目保留必选。
+const optionalTemplate = computed(
+  () => props.draft.basic.projectType === "llm-image-annotation",
+);
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
 
@@ -48,6 +59,9 @@ watch(
   { deep: true },
 );
 
+// 显式选择模板后才开放对应关系编辑，不按名称自动匹配。
+watch(form, () => emit("update:modelValue", { ...form }));
+
 const options = computed(() => {
   // 保存的模板可能已不在候选列表中，详情仍回显快照名称。
   if (props.mode === "view") {
@@ -69,7 +83,11 @@ const options = computed(() => {
   }
   return templates.value
     .filter(
-      (template) => template.category === props.draft.basic.projectTypeCategory,
+      (template) =>
+        template.category ===
+        (optionalTemplate.value
+          ? "image"
+          : props.draft.basic.projectTypeCategory),
     )
     .map((template) => ({
       label: template.name,
@@ -83,23 +101,38 @@ const options = computed(() => {
     }));
 });
 
-const rules: Record<string, Rule[]> = {
+const rules = computed<Record<string, Rule[]>>(() => ({
   labelTemplateId: [
     {
-      required: true,
+      required: !optionalTemplate.value,
       message: t("projectManagement.createPage.labelTemplateRequired"),
     },
+    {
+      // 类型切换后的旧值不能绕过图像候选范围；无模板仍合法。
+      validator: async (_rule, value: string | undefined) => {
+        if (
+          optionalTemplate.value &&
+          value &&
+          !options.value.some((option) => option.value === value)
+        ) {
+          throw new Error(t("llmImageForm.templateIncompatible"));
+        }
+      },
+    },
   ],
-};
+}));
 
 /** 模板选项加载成功后才允许提交对应 ID。 */
 async function validate(): Promise<void> {
+  // 无模板不依赖选项服务成功；已选择模板仍要求完整加载。
+  if (optionalTemplate.value && !form.labelTemplateId) return;
   if (loading.value || loadFailed.value) {
     throw new Error(t("common.mockLoadFailed"));
   }
   await formRef.value?.validate();
 }
 
+/** 模板关联可以为空，不能据此丢弃模型原类别。 */
 function getForm(): ProjectLabelTemplateForm {
   return { ...form };
 }
@@ -138,7 +171,7 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
     <a-form-item
       :label="t('projectManagement.createPage.labelTemplateSelect')"
       name="labelTemplateId"
-      required
+      :required="!optionalTemplate"
     >
       <p v-if="loadFailed" role="alert">
         {{ t("common.mockLoadFailed") }}
@@ -149,6 +182,7 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
       <div class="project-label-template-control">
         <a-select
           v-model:value="form.labelTemplateId"
+          :allow-clear="optionalTemplate"
           :loading="loading"
           :disabled="loading || loadFailed"
           option-label-prop="label"
@@ -171,6 +205,7 @@ defineExpose<ProjectStepExpose<ProjectLabelTemplateForm>>({
         </a-select>
       </div>
     </a-form-item>
+    <slot name="llm-template" />
   </a-form>
 </template>
 

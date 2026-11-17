@@ -99,21 +99,10 @@ function handleIterationFilterChange(value: boolean | undefined): void {
   pageNo.value = 1;
   void loadModels();
 }
-/** 设计能力样例独立于生产模型配置，不改变现有接入接口。 */
-function handleModelCapabilities(): void {
-  void router.push({ name: "multimodal-design", query: { tab: "config" } });
-}
 </script>
 
 <template>
   <div class="model-config-page">
-    <div class="flex justify-end">
-      <a-button
-        v-if="router.hasRoute('multimodal-design')"
-        @click="handleModelCapabilities"
-        >{{ t("multimodal.modelEntry") }}</a-button
-      >
-    </div>
     <ModelListPanel
       :models="modelRecords"
       :loading="loading"

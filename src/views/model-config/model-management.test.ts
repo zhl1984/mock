@@ -36,11 +36,6 @@ const {
   validateConnectForm: vi.fn(),
 }));
 
-// 新增预研入口需要路由权限事实；其余模型请求仍使用原有测试替身。
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: vi.fn(), hasRoute: () => true }),
-}));
-
 vi.mock("ant-design-vue/es", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ant-design-vue/es")>();
   const { defineComponent: defineTestComponent, h: render } = await import(

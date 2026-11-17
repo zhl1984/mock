@@ -9,11 +9,11 @@ import type {
   ProjectStepExpose,
 } from "../types";
 
-const { multimodalRouterPush } = vi.hoisted(() => ({
-  multimodalRouterPush: vi.fn(),
+const { projectRouterPush } = vi.hoisted(() => ({
+  projectRouterPush: vi.fn(),
 }));
 vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: multimodalRouterPush }),
+  useRouter: () => ({ push: projectRouterPush }),
 }));
 import { PROJECT_TYPE_CATEGORIES } from "../project-type-options";
 let dispose = () => {};
@@ -254,15 +254,15 @@ describe("项目基础信息", () => {
 
 // 新类型仅属于项目创建流程，不能泄漏到复用的传统模板和设计器目录。
 describe("多模态项目入口隔离", () => {
-  it("选择图像标注进入独立规范页面而不提交传统模板表单", async () => {
-    const { container } = await mountBasicInfo();
+  it("选择图像标注保留原创建表单并同步类型", async () => {
+    const { container, exposed } = await mountBasicInfo();
+    projectRouterPush.mockClear();
     button(container, "大模型").click();
     await nextTick();
     button(container, "图像标注").click();
     await nextTick();
-    expect(multimodalRouterPush).toHaveBeenCalledWith({
-      name: "multimodal-design",
-    });
+    expect(exposed.getForm().projectType).toBe("llm-image-annotation");
+    expect(projectRouterPush).not.toHaveBeenCalled();
   });
   it("传统模板和模型共享目录不包含多模态项目专属入口", () => {
     expect(

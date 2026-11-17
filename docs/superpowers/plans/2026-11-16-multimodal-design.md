@@ -1,3 +1,7 @@
+> 2026-11-17清理结论：用户已明确放弃本独立原型，相关实现代码、路由及专属mock和资源已删除。本文仅保留历史需求／计划／验证记录，不代表当前可用能力。
+
+> 已被修订方案取代：以下计划及完成勾选仅对应上一版独立原型，不代表新流程已实现。现行页面清单为 docs/superpowers/specs/2026-11-16-multimodal-existing-flow-design.md；用户确认后另写执行计划。
+
 # 多模态标注设计预研 Implementation Plan
 
 > **For agentic workers:** Use superpowers:subagent-driven-development for the independent UI tasks, followed by integration and browser verification.

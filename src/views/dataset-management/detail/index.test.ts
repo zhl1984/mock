@@ -9,6 +9,7 @@ import type { SearchDataset } from "@/api/semantic-search";
 import type { ImportDesignRecord } from "@/api/dataset-import-design";
 const mocks = vi.hoisted(() => ({
   samples: vi.fn(),
+  published: vi.fn(),
   update: vi.fn(),
   build: vi.fn(),
   refresh: vi.fn(),
@@ -48,6 +49,9 @@ vi.mock("@/stores/dataset", () => ({ useDatasetStore: () => datasetState }));
 vi.mock("@/stores/semantic-search", () => ({
   useSemanticSearchStore: () => searchState,
 }));
+vi.mock("@/api/dataset-annotations", () => ({
+  getDatasetAnnotationResults: mocks.published,
+}));
 vi.mock("@/api/dataset", () => ({ getDatasetSamplesApi: mocks.samples }));
 vi.mock("@/api/semantic-search", () => ({
   updateDataset: mocks.update,
@@ -61,6 +65,7 @@ vi.mock("@/api/dataset-import-design", () => ({
   updateUnifiedImportSettings: mocks.designUpdate,
 }));
 import Page from "./index.vue";
+import { publishedResult } from "./result-test-fixtures";
 import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
 let dispose = () => {};
 /** 挂载真实Ant卡片和检索组件，覆盖合并后保存、加载及分页协作。 */
@@ -80,6 +85,7 @@ async function mountPage() {
   return container;
 }
 beforeEach(() => {
+  mocks.published.mockReset().mockResolvedValue([]);
   route.params.id = "920001";
   route.meta.title = undefined;
   datasetState.datasets = [
@@ -150,6 +156,114 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("数据集详情信息合并", () => {
+  it("样本当前正式来源的画布与侧栏同步切换，隐藏叠加及切图保留原文件信息", async () => {
+    mocks.samples.mockResolvedValueOnce({
+      list: [
+        {
+          id: 1,
+          name: "one.jpg",
+          imagePath: "/one.jpg",
+          width: 800,
+          height: 600,
+        },
+        {
+          id: 2,
+          name: "two.jpg",
+          imagePath: "/two.jpg",
+          width: 800,
+          height: 600,
+        },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    const oldResult = {
+      ...publishedResult("旧目标", "P1", 1),
+      datasetId: 920001,
+      sampleId: "1",
+    };
+    const latestResult = {
+      ...publishedResult("新目标", "P1", 2),
+      datasetId: 920001,
+      sampleId: "1",
+    };
+    mocks.published.mockResolvedValueOnce([oldResult, latestResult]);
+    const page = await mountPage();
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector(".dataset-result-overlay")?.textContent,
+      ).toContain("新目标"),
+    );
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(mocks.published).toHaveBeenCalledWith(920001, "1");
+    expect(
+      dialog.querySelectorAll('.dataset-result-overlay [role="button"]'),
+    ).toHaveLength(1);
+    expect(
+      dialog.querySelector('[aria-label="选择目标 新目标"]'),
+    ).not.toBeNull();
+    dialog
+      .querySelector<HTMLElement>('svg.dataset-result-overlay [role="button"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+    expect(
+      dialog
+        .querySelector('svg.dataset-result-overlay [role="button"]')!
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="显示检测框"]')!
+      .click();
+    await nextTick();
+    expect(dialog.querySelector(".dataset-result-overlay")).toBeNull();
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="选择目标 新目标"]')!
+      .click();
+    await nextTick();
+    expect(dialog.querySelector(".dataset-result-overlay")).not.toBeNull();
+    dialog
+      .querySelector('[aria-label="结果版本"]')!
+      .closest(".ant-select")!
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.ant-select-item-option[title="v1"]'),
+      ).not.toBeNull(),
+    );
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="v1"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        dialog.querySelector(".dataset-result-overlay")?.textContent,
+      ).toContain("旧目标"),
+    );
+    expect(
+      dialog.querySelector(".dataset-result-overlay")?.textContent,
+    ).not.toContain("新目标");
+    expect(
+      dialog
+        .querySelector('svg.dataset-result-overlay [role="button"]')!
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(dialog.textContent).toContain("文件信息");
+    expect(dialog.querySelector('[aria-label="下载"]')).not.toBeNull();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="下一张"]')!.click();
+    await vi.waitFor(() =>
+      expect(mocks.published).toHaveBeenLastCalledWith(920001, "2"),
+    );
+    expect(dialog.querySelector(".dataset-result-overlay")).toBeNull();
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
+    await nextTick();
+    expect(dialog.textContent).toContain("two.jpg");
+  });
   it("翻页中收到向量更新时，先完成新页再刷新元信息，不回到旧页", async () => {
     const first = {
       list: [
@@ -217,6 +331,15 @@ describe("数据集详情信息合并", () => {
     await vi.waitFor(() => expect(page.textContent).toContain("图片.jpg"));
     page
       .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    // 元信息只在文件栏目展开时展示，后台更新不应关闭该栏目。
+    [
+      ...document.body.querySelectorAll<HTMLElement>(
+        '[role="dialog"] .ant-collapse-header',
+      ),
+    ]
+      .find((header) => header.textContent?.trim() === "文件信息")!
       .click();
     await nextTick();
     expect(
@@ -296,6 +419,11 @@ describe("数据集详情信息合并", () => {
     await nextTick();
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
+    // 文件信息与标注分类同级，需先展开当前栏目再查看已有元信息。
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
+    await nextTick();
     expect(
       [...dialog.querySelectorAll("dt")].map((node) => node.textContent),
     ).toEqual([
@@ -313,6 +441,10 @@ describe("数据集详情信息合并", () => {
     expect(dialog.textContent).not.toContain("查询来源");
     expect(dialog.querySelector('[aria-label="下载"]')).not.toBeNull();
     dialog.querySelector<HTMLButtonElement>('[aria-label="下一张"]')!.click();
+    await nextTick();
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
     await nextTick();
     expect(dialog.textContent).toContain("第二张.jpg");
     expect(dialog.textContent).not.toContain("road-images/one.jpg");
@@ -519,6 +651,39 @@ describe("数据集详情信息合并", () => {
       expect(page.textContent).toContain("真正坏图-0.png"),
     );
   });
+  it.each([920011, 920012])(
+    "本地设计数据集%s可打开图片且不挂载无效检索配置",
+    async (id) => {
+      route.params.id = String(id);
+      datasetState.datasets[0]!.id = id;
+      mocks.samples.mockResolvedValue({
+        list: [
+          {
+            id: 9200100,
+            name: "设计原图.png",
+            imagePath: "/src/assets/image-annotation-samples/sample-1.png",
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+      const page = await mountPage();
+      const thumb = page.querySelector<HTMLImageElement>(".dsc-thumb__image")!;
+      expect(thumb.getAttribute("src")).toBe(
+        "/src/assets/image-annotation-samples/sample-1.png",
+      );
+      expect(page.textContent).not.toContain("检索设置");
+      expect(mocks.refresh).not.toHaveBeenCalled();
+      page
+        .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+        .click();
+      await vi.waitFor(() =>
+        expect(document.querySelector('[role="dialog"]')).not.toBeNull(),
+      );
+      expect(mocks.published).toHaveBeenCalledWith(id, "9200100");
+    },
+  );
   it("普通平台数据集不新增未提供的检索设置", async () => {
     route.params.id = "101";
     datasetState.datasets[0]!.id = 101;

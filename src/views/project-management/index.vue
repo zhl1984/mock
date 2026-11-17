@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag } from "ant-design-vue";
@@ -23,10 +23,6 @@ import {
   getProjectDesignRows,
   deleteProjectDesign,
 } from "@/api/project-design";
-import {
-  getMultimodalDesignProjectRow,
-  MULTIMODAL_DESIGN_PROJECT_CODE,
-} from "@/api/multimodal-project-summary";
 import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
@@ -231,9 +227,6 @@ async function loadProjectList() {
   if (useLocalProjectMock) {
     try {
       tableData.value = await getProjectDesignRows();
-      // 多模态设计快照独立读取，失败不清空已有项目列表。
-      const designRow = await getMultimodalDesignProjectRow();
-      if (designRow) tableData.value = [designRow, ...tableData.value];
       pagination.total = tableData.value.length;
     } catch (error: unknown) {
       message.error(
@@ -453,18 +446,8 @@ function handleTableFilter(payload: DmTableQuery) {
 function handleCreateProject() {
   void router.push({ name: "project-create" });
 }
-/** 打开设计预研独立配置，不触发传统项目创建。 */
-function handleMultimodalDesign(): void {
-  void router.push({ name: "multimodal-design" });
-}
-
 /** 跳转到项目配置详情页，并将详情路径追加到主布局面包屑。 */
 function handleViewProject(record: ProjectListItem) {
-  // 新类型详情展示独立配置与版本，不能按传统模板详情解析。
-  if (record.projectCode === MULTIMODAL_DESIGN_PROJECT_CODE) {
-    handleMultimodalDesign();
-    return;
-  }
   void router.push({
     name: "project-detail",
     params: { id: record.projectCode },
@@ -473,11 +456,6 @@ function handleViewProject(record: ProjectListItem) {
 
 /** 医疗项目入口提示建设中，其他项目继续进入项目任务列表。 */
 function handleProjectTasks(record: ProjectListItem) {
-  // 设计批次具备生成、返修和审核交互，仍归属原项目管理权限。
-  if (record.projectCode === MULTIMODAL_DESIGN_PROJECT_CODE) {
-    void router.push({ name: "multimodal-design", query: { tab: "tasks" } });
-    return;
-  }
   if (record.projectCode === MEDICAL_PROJECT_CODE) {
     message.info(t("taskManagement.feedback.projectBuilding"));
     return;
@@ -584,9 +562,6 @@ onMounted(() => {
             @press-enter="handleSearch"
             ><template #prefix> <SearchOutlined /> </template
           ></DmInput>
-          <a-button size="large" @click="handleMultimodalDesign">
-            {{ t("multimodal.entry") }}
-          </a-button>
           <a-button type="primary" size="large" @click="handleCreateProject">
             <PlusOutlined /> {{ t("projectManagement.actions.create") }}
           </a-button>
@@ -653,16 +628,12 @@ onMounted(() => {
                 @click="handleProjectTasks(record)"
                 >{{ t("projectManagement.actions.task") }}</a-button
               ><a-button
-                v-if="
-                  record.iterationEnabled &&
-                  record.projectCode !== MULTIMODAL_DESIGN_PROJECT_CODE
-                "
+                v-if="record.iterationEnabled"
                 type="link"
                 size="small"
                 @click="handleSaltRecords(record)"
                 >{{ t("projectManagement.actions.saltRecords") }}</a-button
               ><a-button
-                v-if="record.projectCode !== MULTIMODAL_DESIGN_PROJECT_CODE"
                 type="link"
                 danger
                 size="small"

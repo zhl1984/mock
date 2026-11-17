@@ -3,7 +3,10 @@ export function isMockStorageKey(key: string): boolean {
   return (
     [
       "project-design-v1",
-      "multimodal-annotation-design-v1",
+      "llm-image-projects-v2",
+      "dataset-annotation-results-v1",
+      "llm-image-system-config-v1",
+      "llm-image-model-options-v2",
       "merchant-switch-design-v1",
       "generic-rule-design-v1",
       "scenario-design-v1",

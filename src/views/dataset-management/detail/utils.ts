@@ -7,7 +7,7 @@ function isAbsoluteUrl(value: string): boolean {
  * 将接口返回的样本图片地址解析为可直接用于 img 的地址。
  *
  * 接口未约定 imagePath 的具体形态，按以下规则处理：
- * 绝对地址与协议相对地址原样透传，其余地址前缀接口基础路径。
+ * 绝对地址、协议相对地址和Vite素材地址原样透传，其余地址前缀接口基础路径。
  *
  * @param imagePath 接口返回的图片地址，允许为空。
  * @param baseUrl 接口基础路径，默认取环境变量，便于测试注入。
@@ -21,6 +21,8 @@ export function resolveSampleImageUrl(
   // 空地址无法构成有效图片，返回空字符串让调用方走占位分支。
   if (!normalized) return "";
   if (isAbsoluteUrl(normalized)) return normalized;
+  // Vite素材属于当前前端站点，不能发到后端API路径下读取。
+  if (/^\/(?:src\/assets|assets)\//.test(normalized)) return normalized;
 
   const normalizedBase = baseUrl.replace(/\/+$/, "");
   const normalizedPath = normalized.replace(/^\/+/, "");

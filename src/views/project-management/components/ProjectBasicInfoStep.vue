@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 import dayjs from "dayjs";
 import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
@@ -22,8 +21,10 @@ const props = defineProps<{
   draft: import("../types").ProjectFormDraft;
   editable?: boolean;
 }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: ProjectBasicInfoForm): void;
+}>();
 const { t } = useI18n();
-const router = useRouter();
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
 const sceneTypeOptions = [
@@ -51,9 +52,9 @@ const projectTypeOptions = computed<ProjectTypeOption[]>(() => {
     return activeCategory.value.options;
   return [
     {
-      value: "large-model-image",
-      label: t("multimodal.type"),
-      description: t("multimodal.typeDescription"),
+      value: "llm-image-annotation",
+      label: t("llmImageProject.type"),
+      description: t("llmImageProject.typeDescription"),
     },
     ...activeCategory.value.options,
   ];
@@ -64,6 +65,9 @@ watch(
   (value) => Object.assign(form, value),
   { deep: true },
 );
+
+// 创建页后续分区依赖即时类型，不能等提交时才收集 getForm。
+watch(form, () => emit("update:modelValue", { ...form }));
 
 const rules: Record<string, Rule[]> = {
   projectName: [
@@ -119,6 +123,7 @@ async function validate(): Promise<void> {
   }
 }
 
+/** 返回当前基础信息快照，保持其他项目原提交协议。 */
 function getForm(): ProjectBasicInfoForm {
   return { ...form };
 }
@@ -134,11 +139,6 @@ function handleProjectTypeCategoryChange(category: ProjectTypeCategoryKey) {
 /** 原生类型卡片不受 Ant Form 禁用控制，需要单独阻断修改。 */
 function handleProjectTypeChange(option: ProjectTypeOption) {
   if (props.mode === "view") return;
-  // 新类型使用独立输出规范，不进入传统标签模板必选表单。
-  if (option.value === "large-model-image") {
-    void router.push({ name: "multimodal-design" });
-    return;
-  }
   form.projectType = option.value;
   formRef.value?.clearValidate("projectType");
 }
@@ -254,6 +254,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       </div>
     </a-form-item>
 
+    <slot name="llm-prompt" />
     <div class="pc-field-row flex flex-wrap gap-16">
       <a-form-item
         :label="t('projectManagement.createPage.dateRange')"
