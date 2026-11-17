@@ -44,6 +44,7 @@ const props = defineProps<{
   existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
+  externalDetails?: boolean;
   activeReviewId?: string;
   currentReviewer?: string;
   storageBusy?: boolean;
@@ -373,7 +374,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
     aria-label="标注对象面板"
   >
     <div
-      v-if="selectedResult && panelOpen && detailOpen"
+      v-if="selectedResult && panelOpen && detailOpen && !externalDetails"
       ref="detailSlot"
       class="arp-detail-slot"
       :class="{ 'arp-detail-slot--dragging': detailDragging }"
@@ -428,7 +429,11 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
           <CloseCircleOutlined />
         </button>
       </header>
-      <div class="arp-search-row">
+      <slot v-if="activeTab === 'results'" name="llm-details" />
+      <div
+        v-if="!$slots['llm-details'] || activeTab !== 'results'"
+        class="arp-search-row"
+      >
         <div class="arp-search">
           <SearchOutlined /><input
             v-model="searchKeyword"
@@ -446,7 +451,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
           <FilterOutlined />
         </button>
       </div>
-      <template v-if="activeTab === 'results'">
+      <template v-if="activeTab === 'results' && !$slots['llm-details']">
         <div class="arp-list">
           <div v-if="groupedResults.length" class="arp-groups-scroll">
             <section

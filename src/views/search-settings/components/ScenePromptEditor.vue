@@ -48,12 +48,6 @@ const inputDisabled = computed(
     loading.value ||
     !!error.value,
 );
-const contractHint = computed(() =>
-  tr("scenePromptContract", {
-    image_width: "{image_width}",
-    image_height: "{image_height}",
-  }),
-);
 
 /** 读取已部署模板；失败明确展示，不用本地另一套提示词冒充当前服务。 */
 async function loadTemplate(): Promise<void> {
@@ -104,6 +98,7 @@ onBeforeUnmount(() => {
       />
     </a-form-item>
     <a-form-item
+      class="spe-prompt-field"
       :label="tr('multimodalScenePrompt')"
       :validate-status="invalid ? 'error' : undefined"
       :help="invalid ? tr('scenePromptInvalid') : undefined"
@@ -129,8 +124,6 @@ onBeforeUnmount(() => {
         :rows="10"
         class="spe-prompt"
       />
-      <div class="spe-hint font-sm m-t-12">{{ tr("scenePromptDefault") }}</div>
-      <div class="spe-hint font-sm m-t-8">{{ contractHint }}</div>
       <a-button
         class="m-t-12"
         size="small"
@@ -143,14 +136,23 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style scoped>
+/* 与上方地址及模型共用宽度与间距，右边缘对齐模型框、不包含测试按钮。 */
+.scene-prompt-editor
+  .ant-form-item.spe-prompt-field
+  :deep(.ant-form-item-control-input-content) {
+  /* Ant默认flex:auto会把计算宽度继续拉满，禁止增长才能对齐上方两框。 */
+  flex: 0 1 auto;
+  width: calc(
+    var(--sset-input-width, 400px) + var(--sset-service-gap, 16px) +
+      var(--sset-input-width, 400px)
+  );
+  max-width: 100%;
+}
 .spe-scene {
   width: 400px;
   max-width: 100%;
 }
 .spe-prompt {
   resize: vertical;
-}
-.spe-hint {
-  color: var(--dm-text-3);
 }
 </style>

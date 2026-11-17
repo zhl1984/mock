@@ -51,6 +51,19 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const llm = useLlmWorkbench();
+const {
+  active: isLlm,
+  context: llmContext,
+  canEdit: llmCanEdit,
+  sampleRequired: llmSampleRequired,
+} = llm;
+const llmDetails = ref<InstanceType<typeof LlmResultDetails>>();
+const annotationSamples = computed(() =>
+  llmContext.value
+    ? llm.samples.value.map((sample) => ({ ...sample, imageName: sample.name }))
+    : IMAGE_ANNOTATION_SAMPLES,
+);
 // 页面及 Ant 控件共用点云字体；主题上下文同时覆盖挂载到 body 的浮层。
 const workbenchTheme = {
   token: { fontFamily: "Avenir, Helvetica, Arial, sans-serif" },
@@ -59,7 +72,15 @@ const userStore = useUserStore();
 const currentReviewer = computed(
   () => userStore.user?.userName || userStore.user?.loginName || "",
 );
-const isQualityMode = computed(() => route.name === "image-annotation-quality");
+const isQualityMode = computed(() =>
+  isLlm.value ? llm.isReview.value : route.name === "image-annotation-quality",
+);
+const canEditAnnotations = computed(() =>
+  isLlm.value ? llmCanEdit.value : !isQualityMode.value,
+);
+const geometryReadonly = computed(
+  () => !canEditAnnotations.value || (isLlm.value && storageBusy.value),
+);
 const activeTool = ref<ImageAnnotationTool | null>("move");
 // 只切换画布文字展示，不改对象可见性及业务暂存数据。
 const showCanvasLabels = ref(true);
@@ -78,7 +99,9 @@ const currentSampleIndex = ref(
   ),
 );
 const currentSample = computed(
-  () => IMAGE_ANNOTATION_SAMPLES[currentSampleIndex.value]!,
+  () =>
+    annotationSamples.value[currentSampleIndex.value] ??
+    annotationSamples.value[0]!,
 );
 const sampleId = computed(() => currentSample.value.id);
 const {
@@ -89,7 +112,11 @@ const {
   loading,
   failed,
   moveToFrame,
-} = useAnnotationFrames(sampleId, IMAGE_ANNOTATION_TIMELINE.totalFrames);
+} = useAnnotationFrames(
+  sampleId,
+  IMAGE_ANNOTATION_TIMELINE.totalFrames,
+  loadWorkbenchFrame,
+);
 const sequence = useAnnotationSequence(sampleId, currentFrame);
 const {
   results,
@@ -206,6 +233,7 @@ watch([sampleId, currentFrame, storageBusy], cacheCurrentPosition);
 
 /** 就绪后保存查看位置，不将加载过渡期的首帧覆盖上次定位。 */
 function cacheCurrentPosition(): void {
+  if (isLlm.value) return;
   if (storageBusy.value || loadedSampleId !== sampleId.value) return;
   try {
     saveImageAnnotationPosition({
@@ -221,6 +249,8 @@ function cacheCurrentPosition(): void {
 
 /** 自动暂存编辑，样本加载或显式应用清除快照期间不写入过渡状态。 */
 function cacheCurrentDraft(): void {
+  // 新业务草稿只在当前页面内保留，显式保存统一经mock-storage业务API。
+  if (isLlm.value) return;
   if (
     storageBusy.value ||
     storageLoadFailed.value ||
@@ -253,18 +283,46 @@ function updateElapsedTime(): void {
 }
 
 onMounted(() => {
-  // 模式是本次界面状态；从审核地址重新进入也先回到默认标注模式。
-  if (isQualityMode.value)
-    void router.replace({ name: "image-annotation-workbench" });
   // 独立打开的设计器使用专属标签名，离开时恢复平台标题。
   previousDocumentTitle = document.title;
   document.title = t("imageAnnotationWorkbench.tabTitle");
-  void loadCurrentSample();
+  void initializeWorkbench();
   elapsedStartedAt = Date.now();
   updateElapsedTime();
   elapsedTimer = window.setInterval(updateElapsedTime, 1000);
   document.addEventListener("keydown", handleToolShortcut);
 });
+
+/** 先识别项目与真实审核角色，再装载样本；只保留传统演示的模式复位行为。 */
+async function initializeWorkbench(): Promise<void> {
+  storageBusy.value = true;
+  try {
+    const initialized = await llm.initialize(route.query ?? {});
+    if (initialized && llmContext.value) {
+      initialFrame = undefined;
+      currentSampleIndex.value = Math.max(
+        0,
+        annotationSamples.value.findIndex(
+          (sample) => sample.id === llmContext.value?.sample.id,
+        ),
+      );
+      timelineVisible.value = false;
+    } else if (isQualityMode.value) {
+      void router.replace({ name: "image-annotation-workbench" });
+    }
+    await loadCurrentSample();
+  } catch (failure) {
+    sequence.restore(createSequence([]));
+    storageLoadFailed.value = true;
+    message.error(
+      failure instanceof Error
+        ? failure.message
+        : t("llmImageWorkbench.loadFailed"),
+    );
+  } finally {
+    storageBusy.value = false;
+  }
+}
 
 onBeforeUnmount(() => {
   aiRequestVersion++;
@@ -297,9 +355,9 @@ function clearObjectSelection(): void {
 
 const canGoPrevious = computed(() => currentSampleIndex.value > 0);
 const canGoNext = computed(
-  () => currentSampleIndex.value < IMAGE_ANNOTATION_SAMPLES.length - 1,
+  () => currentSampleIndex.value < annotationSamples.value.length - 1,
 );
-const totalSamples = IMAGE_ANNOTATION_SAMPLES.length;
+const totalSamples = computed(() => annotationSamples.value.length);
 const inputSample = ref<string | number>(currentSampleIndex.value + 1);
 // 前后按钮、提交跳转及序号输入共用当前位置，始终回填实际样本序号。
 watch(currentSampleIndex, (index) => {
@@ -310,7 +368,21 @@ watch(currentSampleIndex, (index) => {
 function handleCreateResult(
   result: Omit<ImageAnnotationResult, "id" | "order">,
 ): void {
-  if (isQualityMode.value || loading.value || failed.value) return;
+  if (
+    !canEditAnnotations.value ||
+    loading.value ||
+    failed.value ||
+    storageBusy.value
+  )
+    return;
+  if (
+    isLlm.value &&
+    result.shape !== llmContext.value?.project.config.mapping.geometry
+  ) {
+    message.warning(t("llmImageWorkbench.geometryMismatch"));
+    return;
+  }
+  if (isLlm.value && !llmDetails.value?.flush()) return;
   const createdResult = sequence.createResult(result);
   if (!createdResult) {
     message.warning(i18n.global.t("imageAnnotationTimeline.incompatible"));
@@ -322,6 +394,7 @@ function handleCreateResult(
 
 /** 同步当前对象并恢复结果内容区；新建对象时显式打开属性。 */
 function handleResultSelect(resultId: string, openDetail = false): void {
+  if (isLlm.value && llmDetails.value && !llmDetails.value.flush()) return;
   selectedResultId.value = resultId || undefined;
   syncQualityCommentDraft(resultId || undefined);
   const result = panelResults.value.find((item) => item.id === resultId);
@@ -330,6 +403,7 @@ function handleResultSelect(resultId: string, openDetail = false): void {
 
 /** 保留当前页签和面板显隐；审核批注定位时可显式打开属性。 */
 function handleCanvasResultSelect(resultId: string, openDetail = false): void {
+  if (isLlm.value && llmDetails.value && !llmDetails.value.flush()) return;
   selectedResultId.value = resultId || undefined;
   syncQualityCommentDraft(resultId || undefined);
   const result = panelResults.value.find((item) => item.id === resultId);
@@ -392,7 +466,8 @@ function handleGroupVisibilityChange(label: string): void {
 
 /** 列表及快捷键仅删除当前帧，沿用自动暂存及撤销历史。 */
 function handleResultDelete(resultId: string): void {
-  if (isQualityMode.value || storageBusy.value) return;
+  if (!canEditAnnotations.value || storageBusy.value) return;
+  if (isLlm.value && llmDetails.value && !llmDetails.value.flush()) return;
   if (sequence.deleteResult(resultId)) isSaved.value = false;
 }
 
@@ -487,19 +562,22 @@ function handleGeometryUpdate(
     failed.value
   )
     return;
+  if (isLlm.value && llmDetails.value && !llmDetails.value.flush()) return;
   if (sequence.updateGeometry(id, geometry)) isSaved.value = false;
 }
 
 /** 使用最近快照撤回一次编辑，空历史时不执行任何变化。 */
 function handleUndo(): void {
-  if (isQualityMode.value) return;
+  if (!canEditAnnotations.value || storageBusy.value) return;
+  if (isLlm.value && llmDetails.value && !llmDetails.value.flush()) return;
   sequence.undo();
   isSaved.value = false;
 }
 
 /** 恢复最近撤回的编辑，保持撤回与恢复之间的双向历史。 */
 function handleRedo(): void {
-  if (isQualityMode.value) return;
+  if (!canEditAnnotations.value || storageBusy.value) return;
+  if (isLlm.value && llmDetails.value && !llmDetails.value.flush()) return;
   sequence.redo();
   isSaved.value = false;
 }
@@ -512,6 +590,13 @@ async function loadCurrentSample(): Promise<void> {
   redoHistory.value = [];
   selectedResultId.value = undefined;
   try {
+    if (isLlm.value) {
+      await llm.loadSample(currentSample.value.id);
+      storageLoadFailed.value = false;
+      isSaved.value = true;
+      loadedSampleId = sampleId.value;
+      return;
+    }
     const snapshot = await readImageAnnotationMock(currentSample.value.id);
     sequence.restore(snapshot.sequence ?? createSequence(snapshot.results));
     comments.value = snapshot.comments;
@@ -541,6 +626,7 @@ async function loadCurrentSample(): Promise<void> {
 async function persistCurrentSample(
   patch: Partial<ImageAnnotationSnapshot>,
 ): Promise<boolean> {
+  if (isLlm.value) return persistLlmSample();
   if (storageBusy.value) return false;
   if (storageLoadFailed.value) {
     message.error(t("common.mockLoadFailed"));
@@ -574,6 +660,10 @@ async function persistCurrentSample(
 
 /** 显式保存当前样本标注结果、属性与批注，成功后反馈。 */
 async function handleSave(): Promise<void> {
+  if (isLlm.value) {
+    if (await persistLlmSample()) message.success(t("llmImageWorkbench.saved"));
+    return;
+  }
   if (!(await persistCurrentSample({ status: "saved" }))) return;
   message.success("标注结果已保存");
 }
@@ -628,6 +718,19 @@ async function handleRejectConfirm(): Promise<void> {
 
 /** 保存当前样本的通过结论后再给出操作反馈。 */
 async function handlePass(): Promise<void> {
+  if (isLlm.value) {
+    if (!(await persistLlmSample())) return;
+    storageBusy.value = true;
+    try {
+      await llm.review("pass");
+      message.success(t("llmImageWorkbench.sampleSaved"));
+    } catch (failure) {
+      showLlmFailure(failure);
+    } finally {
+      storageBusy.value = false;
+    }
+    return;
+  }
   if (
     !(await persistCurrentSample({
       activeReview: undefined,
@@ -655,8 +758,10 @@ function handleKeyframeChange(enabled: boolean): void {
 /** 在有效范围内切换样本，不让下标越过首尾边界。 */
 async function handleSampleMove(step: number): Promise<void> {
   if (storageBusy.value) return;
+  // 跨样本前保存LLM草稿；失败保留当前图片及输入，不静默丢弃修改。
+  if (isLlm.value && !isSaved.value && !(await persistLlmSample())) return;
   const nextIndex = currentSampleIndex.value + step;
-  if (nextIndex < 0 || nextIndex >= IMAGE_ANNOTATION_SAMPLES.length) return;
+  if (nextIndex < 0 || nextIndex >= annotationSamples.value.length) return;
   currentSampleIndex.value = nextIndex;
   await loadCurrentSample();
 }
@@ -671,7 +776,7 @@ function handleSampleInputCommit(): void {
   ) {
     const index = Math.max(
       0,
-      Math.min(totalSamples - 1, Math.floor(value) - 1),
+      Math.min(totalSamples.value - 1, Math.floor(value) - 1),
     );
     // 回车后的失焦可能再次确认，只有位置变化才请求样本。
     if (index !== currentSampleIndex.value)
@@ -881,7 +986,7 @@ function handleToolShortcut(event: KeyboardEvent): void {
     showMeasurement.value = !showMeasurement.value;
     return;
   }
-  if (isQualityMode.value) return;
+  if (!canEditAnnotations.value) return;
   // 共用行内删除入口，只删除当前帧，不删除全局标签或其他帧。
   if (event.key === "Backspace" || event.key === "Delete") {
     const result = selectedResult.value;
@@ -1086,6 +1191,7 @@ async function handleCommentDelete(commentId: string): Promise<void> {
 
 /** 配置开关切换工作台模式，保留当前样本及画布状态。 */
 function handleQualityModeChange(enabled: boolean): void {
+  if (isLlm.value) return;
   if (storageBusy.value || enabled === isQualityMode.value) return;
   void router.push({
     name: enabled ? "image-annotation-quality" : "image-annotation-workbench",
@@ -1094,6 +1200,7 @@ function handleQualityModeChange(enabled: boolean): void {
 
 /** 一并暂存空标注和初始审核批注，成功后应用，失败保留当前样本原数据。 */
 async function handleClearData(): Promise<void> {
+  if (isLlm.value) return;
   if (storageBusy.value || storageLoadFailed.value) return;
   const emptyResults = createInitialImageAnnotationResults();
   const saved = await persistCurrentSample({
@@ -1133,6 +1240,47 @@ function handleToolDragStart(
   }
   event.dataTransfer?.setData("application/x-image-tool", tool);
   if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
+}
+
+/** 展示业务API错误，保存失败时画布及JSON草稿仍由当前页面保留。 */
+function showLlmFailure(failure: unknown): void {
+  message.error(
+    failure instanceof Error
+      ? failure.message
+      : t("llmImageWorkbench.saveFailed"),
+  );
+}
+
+/** 合法JSON应用后再保存几何与语义字段；禁止重复提交并保留冲突草稿。 */
+async function persistLlmSample(): Promise<boolean> {
+  if (storageBusy.value || storageLoadFailed.value) return false;
+  if (!llmCanEdit.value) return true;
+  if (llmDetails.value && !llmDetails.value.flush()) return false;
+  storageBusy.value = true;
+  try {
+    await llm.save(results.value);
+    isSaved.value = true;
+    return true;
+  } catch (failure) {
+    showLlmFailure(failure);
+    return false;
+  } finally {
+    storageBusy.value = false;
+  }
+}
+
+/** 任务通过由API核对全部应审样本，不能以当前样本的通过结论替代。 */
+async function handleLlmTaskPass(): Promise<void> {
+  if (!(await persistLlmSample())) return;
+  storageBusy.value = true;
+  try {
+    await llm.submitTask("pass");
+    message.success(t("llmImageWorkbench.taskSaved"));
+  } catch (failure) {
+    showLlmFailure(failure);
+  } finally {
+    storageBusy.value = false;
+  }
 }
 </script>
 
@@ -1187,7 +1335,7 @@ function handleToolDragStart(
               aria-hidden="true"
             />
           </button>
-          <template v-if="!isQualityMode">
+          <template v-if="canEditAnnotations">
             <button
               type="button"
               draggable="true"
@@ -1308,6 +1456,7 @@ function handleToolDragStart(
             :quality-mode="isQualityMode"
             :timeline-visible="timelineVisible"
             :busy="storageBusy || storageLoadFailed || loading"
+            :mode-locked="isLlm"
             @quality-mode-change="handleQualityModeChange"
             @timeline-change="timelineVisible = $event"
             @clear-data="handleClearData"
@@ -1337,10 +1486,10 @@ function handleToolDragStart(
             :image-name="resource?.imageName"
             :image-width="resource?.imageWidth"
             :image-height="resource?.imageHeight"
-            :loading="loading"
-            :load-failed="failed"
+            :loading="loading || (isLlm && storageBusy)"
+            :load-failed="failed || storageLoadFailed"
             :selected-result-id="selectedResultId"
-            :readonly="isQualityMode"
+            :readonly="geometryReadonly"
             :result-panel-open="isResultPanelOpen"
             @retry="moveToFrame(currentFrame)"
             @create="handleCreateResult"
@@ -1356,7 +1505,7 @@ function handleToolDragStart(
             @tool-drop="handleToolDrop"
           />
           <AnnotationTimeline
-            v-if="timelineVisible"
+            v-if="timelineVisible && !isLlm"
             :key="currentSample.id"
             :light="isLightTheme"
             :total-frames="IMAGE_ANNOTATION_TIMELINE.totalFrames"
@@ -1392,7 +1541,8 @@ function handleToolDragStart(
           :results="panelResults"
           :comments="comments"
           :existing-result-names="existingCommentTargetNames"
-          :is-quality-mode="isQualityMode"
+          :is-quality-mode="isQualityMode && !isLlm"
+          :external-details="isLlm"
           :active-review-id="savedSnapshot?.activeReview?.id"
           :current-reviewer="currentReviewer"
           :storage-busy="storageBusy"
@@ -1416,7 +1566,26 @@ function handleToolDragStart(
           @visibility-change="handleVisibilityChange"
           @group-visibility-change="handleGroupVisibilityChange"
           @update-result="handleResultUpdate"
-        />
+        >
+          <template v-if="llmContext?.sample.result" #llm-details>
+            <LlmResultDetails
+              ref="llmDetails"
+              :key="llmContext.sample.id"
+              :current="llmCurrentJson"
+              :raw="llmContext.sample.result.raw"
+              :mapping="llmContext.project.config.mapping"
+              :width="llmContext.sample.imageWidth"
+              :height="llmContext.sample.imageHeight"
+              :history="llmContext.sample.result.history"
+              :selected-object="selectedLlmObject"
+              :can-edit="llmCanEdit"
+              :busy="storageBusy"
+              @select-object="handleResultSelect"
+              @change="handleLlmJsonChange"
+              @dirty="isSaved = false"
+            />
+          </template>
+        </AnnotationResultPanel>
       </section>
       <AnnotationAttributeSyncModal
         v-if="attributeSyncSource"
@@ -1562,6 +1731,17 @@ function handleToolDragStart(
   // 全屏页面不经过主布局，需明确基准字号以防组件图标继承 html 的 rem 基线。
   font-size: 14px;
   font-family: v-bind("workbenchTheme.token.fontFamily");
+}
+
+.iaw-llm-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--iaw-card-border);
+  border-radius: var(--iaw-card-radius);
+  background: var(--iaw-card-bg);
+  color: var(--iaw-text-secondary);
 }
 .iaw-header {
   box-sizing: border-box;

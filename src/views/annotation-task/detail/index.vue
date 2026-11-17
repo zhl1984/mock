@@ -17,7 +17,7 @@ import {
   LinkOutlined,
   SendOutlined,
 } from "@ant-design/icons-vue";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal, Input } from "ant-design-vue";
 import type { DmTableColumn } from "@/components/Table/types";
 
 import {
@@ -63,6 +63,38 @@ import {
 } from "@/views/task-management/project-task-mock";
 
 import { loadVlaTask } from "@/api/vla-annotation-workbench";
+import {
+  getLlmProject,
+  getLlmWorkbenchContext,
+  decideLlmTask,
+  type LlmWorkbenchContext,
+} from "@/api/llm-image-project";
+import { getLlmTaskRows } from "@/api/llm-image-project/task-adapter";
+
+// LLM上下文独立保存，页面仍复用现有标注/质检详情及原任务路由。
+const llmContext = ref<LlmWorkbenchContext | null>(null);
+/** 仅按稳定样本身份读取当前任务图片，不以样例顺序替换素材。 */
+function getLlmSampleImage(sampleId: string): string {
+  return (
+    llmContext.value?.task.samples.find((sample) => sample.id === sampleId)
+      ?.imageUrl ?? ""
+  );
+}
+/** 原2D入口保留当前详情，并携带该任务真实的项目、样本及审核层级。 */
+function openLlmWorkbench(sampleId?: string): void {
+  if (!llmContext.value) return;
+  const { href } = router.resolve({
+    name: llmContext.value.reviewLevel
+      ? "image-annotation-quality"
+      : "image-annotation-workbench",
+    query: {
+      projectId: llmContext.value.project.projectCode,
+      taskId: taskId.value,
+      itemId: sampleId ?? llmContext.value.sample.id,
+    },
+  });
+  window.open(href, "_blank", "noopener,noreferrer");
+}
 
 const VLA_DESIGN_PROJECT_CODE = "PJLOCAL9009";
 const VLA_WORKBENCH_PATH = "uitool/vla-annotation";
@@ -176,6 +208,59 @@ const qualityTableRows = computed(() =>
 async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
   const projectCode = String(route.params.projectId ?? "PJ202609230001");
   designTask.value = null;
+  llmContext.value = null;
+  // 新类型读取真实拆分任务成员，普通项目继续使用原有适配。
+  const llmProject = await getLlmProject(projectCode);
+  if (llmProject) {
+    const context = await getLlmWorkbenchContext(projectCode, taskId.value);
+    const row = (await getLlmTaskRows(projectCode))?.find(
+      (item) => item.id === taskId.value,
+    );
+    if (
+      !row ||
+      row.type !== (isReviewTaskDetail.value ? "review" : "annotation")
+    )
+      throw new Error(t("annotationTask.detail.loadFailed"));
+    llmContext.value = context;
+    designTask.value = row;
+    return {
+      id: taskId.value,
+      projectCode,
+      designerCode: "CT_DESIGNER",
+      displayName: row.taskName,
+      taskType: "NORMAL",
+      batchNo: 1,
+      iterationId: null,
+      iterationNo: null,
+      status:
+        context.task.status === "published"
+          ? "completed"
+          : context.task.status === "rework"
+            ? "reworking"
+            : "qualityChecking",
+      annotatorId: -1,
+      assigneeName: context.project.config.modelName,
+      sampleCount: context.task.samples.length,
+      samples: context.task.samples.map((sample, index) => ({
+        id: sample.id,
+        code: "#" + (index + 1),
+        name: sample.name,
+        status: context.reviewLevel
+          ? context.task.reviewedSampleIds.includes(sample.id) ||
+            context.task.completedLevels.includes(context.reviewLevel)
+            ? "completed"
+            : "annotating"
+          : sample.status === "generated"
+            ? "completed"
+            : "annotating",
+        issueLevel: context.task.rejectedSampleIds.includes(sample.id)
+          ? "mustFix"
+          : "none",
+        issueCount: context.task.rejectedSampleIds.includes(sample.id) ? 1 : 0,
+        issueSummary: context.task.rejectionReason,
+      })),
+    };
+  }
   // 医疗及点云必须匹配当前任务和类型，错误链接不回填其他项目样例。
   if (
     projectCode === POINT_CLOUD_PROJECT_CODE ||
@@ -338,6 +423,12 @@ const filteredSamples = computed(() => {
   const source = designTask.value
     ? (detail.value?.samples ?? [])
     : samples.value;
+  // AI筛选按实际生成结果识别，不复用传统样例的质检问题标签。
+  const generatedSampleIds = new Set(
+    llmContext.value?.task.samples
+      .filter((sample) => sample.status === "generated" && sample.result)
+      .map((sample) => sample.id),
+  );
   return source.filter((sample) => {
     const matchesKeyword =
       !keyword || sample.name.toLowerCase().includes(keyword);
@@ -358,7 +449,11 @@ const filteredSamples = computed(() => {
       const matchesDesignFilter =
         sampleFilter.value === "all" ||
         (sampleFilter.value === "labeled" && sample.status === "completed") ||
-        (sampleFilter.value === "unlabeled" && sample.status !== "completed");
+        (sampleFilter.value === "unlabeled" && sample.status !== "completed") ||
+        (Boolean(llmContext.value) &&
+          ((sampleFilter.value === "ai" && generatedSampleIds.has(sample.id)) ||
+            (sampleFilter.value === "rework" &&
+              sample.issueLevel === "mustFix")));
       return matchesKeyword && matchesDesignFilter;
     }
     return matchesKeyword && matchesFilter;
@@ -588,6 +683,10 @@ function getVlaSampleStatusText(sample: AnnotationTaskSample): string {
 
 /** 医疗和点云按项目绑定工具；道路2D保留原工作台入口和任务上下文。 */
 function handleOpenWorkbench() {
+  if (llmContext.value) {
+    openLlmWorkbench();
+    return;
+  }
   if (designTask.value && !isReviewTaskDetail.value) {
     openDesignWorkbench(detail.value?.samples[0]);
     return;
@@ -632,6 +731,10 @@ function handleOpenSampleWorkbench(sample: AnnotationTaskSample) {
 
 /** 设计样本定位到各自工具，具身入口保留任务绑定的实际素材ID。 */
 function handleOpenProjectSample(sample: AnnotationTaskSample) {
+  if (llmContext.value) {
+    openLlmWorkbench(sample.id);
+    return;
+  }
   if (designTask.value) openDesignWorkbench(sample);
   else if (embodiedTool.value) openWorkbench(sample);
   else if (isVlaDemoTask.value) openVlaWorkbench(sample);
@@ -722,6 +825,8 @@ function handleCompleteIterative() {
 
 /** 顶部动作按任务状态切换文案；查看状态不触发提交请求。 */
 async function handleDetailAction() {
+  // 试标提交由模型完成后的自动流程负责，详情入口仅保留禁用展示。
+  if (isTrialAnnotation.value) return;
   if (isProjectTaskDetail.value) {
     if (!isReviewTaskDetail.value) {
       const projectCode = String(route.params.projectId ?? "");
@@ -756,8 +861,44 @@ async function handleReviewDecision(
   decision: "reject" | "pass",
 ): Promise<void> {
   const projectCode = String(route.params.projectId ?? "");
+  // 本类驳回必须记录具体原因；普通任务沿用既有演示交互。
+  if (llmContext.value && decision === "reject") {
+    const reason = ref("");
+    Modal.confirm({
+      title: t("llmImageProject.reason"),
+      centered: true,
+      content: () =>
+        h(Input.TextArea, {
+          value: reason.value,
+          rows: 4,
+          "onUpdate:value": (value: string) => {
+            reason.value = value;
+          },
+        }),
+      async onOk() {
+        await decideLlmTask(
+          projectCode,
+          taskId.value,
+          "reject",
+          reason.value,
+          llmContext.value?.project.revision,
+        );
+        handleBack();
+      },
+    });
+    return;
+  }
   try {
-    await applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
+    if (llmContext.value)
+      await decideLlmTask(
+        projectCode,
+        taskId.value,
+        decision,
+        undefined,
+        llmContext.value.project.revision,
+      );
+    else
+      await applyProjectTaskReviewDecision(projectCode, taskId.value, decision);
     message.success(
       t(
         decision === "reject"
@@ -834,6 +975,10 @@ function getValidationResultText(result: string): string {
 }
 
 /** 将动态属性默认值转换为稳定的详情文案。 */
+/** 试标标注任务沿用提交入口，审核任务仍使用原审核操作。 */
+const isTrialAnnotation = computed(
+  () => Boolean(llmContext.value?.task.isTrial) && !isReviewTaskDetail.value,
+);
 /** 根据状态展示详情操作按钮。 */
 const canSubmitQuality = computed(
   () =>
@@ -923,7 +1068,7 @@ watch([taskId, () => route.params.projectId], () => {
             >
             <template v-if="isReviewTaskDetail">
               <a-button
-                v-if="embodiedTool"
+                v-if="embodiedTool || llmContext"
                 class="annotation-task-workbench-button"
                 @click="handleOpenWorkbench"
                 ><LinkOutlined />{{
@@ -955,8 +1100,11 @@ watch([taskId, () => route.params.projectId], () => {
                 }}</a-button
               >
               <a-button
-                v-if="canSubmitQuality || canCompleteIterative"
+                v-if="
+                  isTrialAnnotation || canSubmitQuality || canCompleteIterative
+                "
                 class="annotation-task-submit-button"
+                :disabled="isTrialAnnotation"
                 :type="
                   canSubmitQuality || canCompleteIterative
                     ? 'primary'
@@ -1067,23 +1215,31 @@ watch([taskId, () => route.params.projectId], () => {
             </div>
           </div>
         </template>
-        <div class="annotation-task-samples-scroll">
-          <a-spin :spinning="false">
+        <div
+          class="annotation-task-samples-scroll"
+          :class="{
+            'annotation-task-samples-scroll--empty':
+              displayedSamples.length === 0,
+          }"
+        >
+          <a-spin v-if="displayedSamples.length > 0" :spinning="false">
             <div v-if="isProjectTaskDetail" class="project-task-sample-grid">
               <article
                 v-for="(sample, index) in displayedSamples"
                 :key="sample.id"
                 class="project-task-sample-card"
                 :role="
-                  designTask || embodiedTool || isVlaDemoTask
+                  designTask || embodiedTool || isVlaDemoTask || llmContext
                     ? 'button'
                     : undefined
                 "
                 :tabindex="
-                  designTask || embodiedTool || isVlaDemoTask ? 0 : undefined
+                  designTask || embodiedTool || isVlaDemoTask || llmContext
+                    ? 0
+                    : undefined
                 "
                 :aria-label="
-                  designTask || embodiedTool || isVlaDemoTask
+                  designTask || embodiedTool || isVlaDemoTask || llmContext
                     ? sample.name
                     : undefined
                 "
@@ -1091,11 +1247,21 @@ watch([taskId, () => route.params.projectId], () => {
                 @keydown.enter="handleOpenProjectSample(sample)"
                 @keydown.space.prevent="handleOpenProjectSample(sample)"
               >
-                <div class="project-task-sample-preview" />
+                <div class="project-task-sample-preview">
+                  <img
+                    v-if="llmContext"
+                    :src="getLlmSampleImage(sample.id)"
+                    :alt="sample.name"
+                    class="atd-llm-image"
+                  />
+                </div>
                 <div class="project-task-sample-content">
-                  <strong v-if="designTask || embodiedTool || isVlaDemoTask">{{
-                    sample.name
-                  }}</strong>
+                  <strong
+                    v-if="
+                      designTask || embodiedTool || isVlaDemoTask || llmContext
+                    "
+                    >{{ sample.name }}</strong
+                  >
                   <strong v-else
                     >样本 {{ String(index + 1).padStart(3, "0") }}</strong
                   >
@@ -1159,11 +1325,11 @@ watch([taskId, () => route.params.projectId], () => {
               />
             </div>
           </a-spin>
+          <a-empty
+            v-else
+            :description="t('annotationTask.detail.samplesEmpty')"
+          />
         </div>
-        <a-empty
-          v-if="displayedSamples.length === 0"
-          :description="t('annotationTask.detail.samplesEmpty')"
-        />
         <div
           v-if="samplePaginationTotal > 0"
           class="annotation-task-sample-pagination flex justify-end m-t-16"
@@ -1310,7 +1476,7 @@ watch([taskId, () => route.params.projectId], () => {
   border-color: #1677ff;
   color: #fff;
 }
-.annotation-task-submit-button {
+.annotation-task-submit-button:not(:disabled) {
   background: #3fd98e;
   border-color: #3fd98e;
   color: #fff;
@@ -1389,6 +1555,13 @@ watch([taskId, () => route.params.projectId], () => {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+}
+/* 空态占据样本内容区，避免空网格和滚动区将其推向卡片底部。 */
+.annotation-task-samples-scroll--empty {
+  display: flex;
+  min-height: 360px;
+  align-items: center;
+  justify-content: center;
 }
 .project-task-samples-card .annotation-task-sample-pagination {
   margin-top: auto !important;
@@ -1510,6 +1683,11 @@ watch([taskId, () => route.params.projectId], () => {
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   background: var(--dm-bg-container);
+}
+.atd-llm-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .project-task-sample-preview {
   height: 82px;

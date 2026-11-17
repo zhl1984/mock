@@ -102,6 +102,36 @@ async function mountPage() {
   );
   return container;
 }
+it("页面不提供对象存储连接，后端空连接不阻止保存模型", async () => {
+  const old = mocks.settings.connections;
+  mocks.settings.connections = [
+    {
+      id: "backend",
+      name: "后端存储",
+      endpoint: "",
+      bucket: "private",
+      prefix: "private/",
+      enabled: true,
+    },
+  ];
+  try {
+    const container = await mountPage();
+    expect(container.textContent).not.toContain("对象存储连接");
+    expect(container.textContent).not.toContain("新增连接");
+    expect(
+      [...container.querySelectorAll("input")].some(
+        (input) => input.value === "private",
+      ),
+    ).toBe(false);
+    [...container.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("保存配置"))!
+      .click();
+    await vi.waitFor(() => expect(mocks.save).toHaveBeenCalled());
+    expect(mocks.storage).not.toHaveBeenCalled();
+  } finally {
+    mocks.settings.connections = old;
+  }
+});
 it("模型只读且连接返回版本和结果显示在按钮右侧", async () => {
   mocks.test.mockResolvedValue({
     ok: true,

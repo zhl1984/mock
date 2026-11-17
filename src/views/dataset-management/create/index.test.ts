@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   identity: vi.fn(),
   scan: vi.fn(),
+  folders: vi.fn(),
   push: vi.fn(),
   breadcrumb: vi.fn(),
   refresh: vi.fn(),
@@ -82,8 +83,9 @@ vi.mock("@/api/dataset", () => ({
 vi.mock("@/api/merchant-switch", () => ({
   getDisplayMerchant: vi.fn(async () => ({ id: 12, name: "测试商户" })),
 }));
-vi.mock("@/api/semantic-search", () => ({
-  getSearchScenes: mocks.scenes,
+vi.mock("@/api/semantic-search", () => ({}));
+vi.mock("@/api/scenario-design", () => ({
+  getScenarioDesignListApi: mocks.scenes,
 }));
 vi.mock("@/api/dataset-import-design", async (original) => {
   const actual = await original<typeof import("@/api/dataset-import-design")>();
@@ -94,6 +96,9 @@ vi.mock("@/api/dataset-import-design", async (original) => {
     scanUnifiedImportDirectory: mocks.scan,
   };
 });
+vi.mock("@/api/dataset-storage", () => ({
+  getDatasetStorageFolders: mocks.folders,
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     fullPath: "/dataset-management/create",
@@ -176,6 +181,14 @@ beforeEach(() => {
     { id: 303, name: "具身智能" },
     { id: 404, name: "其他" },
   ]);
+  mocks.folders.mockResolvedValue({
+    address: "s3://merchant-12/datasets/road-images/",
+    folders: [
+      { name: "训练集", path: "训练集/" },
+      { name: "验证集", path: "验证集/" },
+    ],
+    cursor: null,
+  });
   mocks.identity.mockResolvedValue(undefined);
   mocks.submit.mockResolvedValue({ id: 890001, preview: true });
   mocks.refresh.mockResolvedValue(undefined);
@@ -193,6 +206,39 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("统一新建数据集", () => {
+  it("关联场景直接展示场景列表最新名称并保留实际ID", async () => {
+    mocks.scenes.mockResolvedValueOnce([{ id: 911, name: "治安防控" }]);
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "COCO");
+    await choose(page, 2, "治安防控");
+    expect(mocks.scenes).toHaveBeenCalledTimes(1);
+    const name = page.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数据集名称"]',
+    )!;
+    name.value = "动态场景数据集";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await selectFile(page, new File(["zip"], "coco.zip"));
+    [...page.querySelectorAll("button")]
+      .find((b) => b.textContent?.replace(/\s/g, "") === "确认")!
+      .click();
+    await vi.waitFor(() => expect(mocks.submit).toHaveBeenCalled());
+    expect(mocks.submit.mock.calls[0]![0].sceneIds).toEqual([911]);
+  });
+
+  it("场景列表加载失败保留明确重试入口，重试读取最新列表", async () => {
+    mocks.scenes.mockRejectedValueOnce(new Error("场景列表加载失败"));
+    const page = await mountPage();
+    expect(page.textContent).toContain("导入配置加载失败");
+    [...page.querySelectorAll("button")]
+      .find((b) => b.textContent?.replace(/\s/g, "") === "重试")!
+      .click();
+    await vi.waitFor(() => expect(mocks.scenes).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(page.textContent).not.toContain("导入配置加载失败"),
+    );
+  });
+
   it("取消双页签，保留原表单描述、上传规范及完整二级面包屑", async () => {
     const page = await mountPage();
     expect(page.querySelector('[role="tablist"]')).toBeNull();
@@ -365,7 +411,41 @@ describe("统一新建数据集", () => {
     expect(page.textContent).not.toContain("data.tar.gz");
     expect(mocks.submit).not.toHaveBeenCalled();
   });
-  it("对象存储自动带出商户桶，目录变化清除扫描结论", async () => {
+  it("普通图片显示真实ZIP限制并保留自动生成向量请求", async () => {
+    mocks.submit.mockResolvedValueOnce({ id: 920012, preview: false });
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
+    expect(
+      page.querySelector<HTMLInputElement>('input[type="file"]')?.accept,
+    ).toBe(".zip");
+    expect(page.textContent).toContain("512MiB");
+    const name = page.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数据集名称"]',
+    )!;
+    name.value = "MinIO测试";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await selectFile(page, new File(["zip"], "real.zip"));
+    page.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await nextTick();
+    [...page.querySelectorAll("button")]
+      .find((b) => b.textContent?.replace(/\s/g, "") === "确认")!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.submit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format: "images",
+          source: "browser",
+          autoVector: true,
+          file: expect.any(File),
+        }),
+        undefined,
+      ),
+    );
+    await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.identity).toHaveBeenCalledWith(920012, expect.anything());
+  });
+  it("对象存储扫描真实一级目录并单选，不再调用样例扫描", async () => {
     const page = await mountPage();
     await choose(page, 0, "2D图像");
     await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
@@ -373,23 +453,195 @@ describe("统一新建数据集", () => {
       .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
       .click();
     await nextTick();
-    expect(page.querySelector<HTMLInputElement>("input[disabled]")?.value).toBe(
-      "merchant-12",
-    );
-    const directory = page.querySelector<HTMLInputElement>(
-      'input[placeholder*="images/train"]',
+    const address = page.querySelector<HTMLInputElement>(
+      'input[aria-label="文件地址"]',
     )!;
-    directory.value = "train/";
-    directory.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(address.value).toBe("s3://merchant-12/datasets/road-images/");
+    expect(address.readOnly).toBe(true);
+    page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!.click();
+    await vi.waitFor(() => expect(page.textContent).toContain("训练集"));
+    expect(mocks.folders).toHaveBeenCalledWith("12", undefined);
+    expect(mocks.scan).not.toHaveBeenCalled();
+    const folder = page.querySelector<HTMLInputElement>(
+      'input[type="radio"][value="训练集/"]',
+    )!;
+    folder.click();
     await nextTick();
-    [...page.querySelectorAll("button")]
-      .find((button) => button.textContent?.includes("扫描预览"))!
+    expect(folder.checked).toBe(true);
+    expect(page.textContent).not.toContain("有效样本");
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="browser"]')!
       .click();
-    await vi.waitFor(() => expect(page.textContent).toContain("扫描结果"));
-    directory.value = "changed/";
-    directory.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
-    expect(page.textContent).not.toContain("扫描结果");
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
+      .click();
+    await nextTick();
+    expect(page.textContent).not.toContain("训练集");
+  });
+  it("真实目录错误不回退样例，重试成功后显示空目录", async () => {
+    mocks.folders.mockRejectedValueOnce(new Error("目录服务未部署"));
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
+      .click();
+    await nextTick();
+    page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!.click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain("目录服务未部署"),
+    );
+    mocks.folders.mockResolvedValueOnce({
+      address: "s3://merchant-12/datasets/road-images/",
+      folders: [],
+      cursor: null,
+    });
+    page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!.click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain("该目录下暂无文件夹"),
+    );
+    expect(mocks.scan).not.toHaveBeenCalled();
+  });
+  it("扫描接口缺失时保留名称、类型及来源，不离开新建页", async () => {
+    mocks.folders.mockRejectedValueOnce(
+      new Error("目录扫描服务尚未接入，请联系管理员部署后重试"),
+    );
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
+    const name = page.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数据集名称"]',
+    )!;
+    name.value = "保留的创建草稿";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
+      .click();
+    await nextTick();
+    page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!.click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain("目录扫描服务尚未接入"),
+    );
+    expect(name.value).toBe("保留的创建草稿");
+    expect(page.textContent).toContain("普通图片（PNG / JPG / JPEG）");
+    expect(
+      page.querySelector<HTMLInputElement>(
+        'input[type="radio"][value="storage"]',
+      )!.checked,
+    ).toBe(true);
+    expect(
+      page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!
+        .disabled,
+    ).toBe(false);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it("后端目录地址不一致时拒绝展示其他位置的文件夹", async () => {
+    mocks.folders.mockResolvedValueOnce({
+      address: "s3://other/root/",
+      folders: [{ name: "其他商户", path: "其他商户/" }],
+      cursor: null,
+    });
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
+      .click();
+    await nextTick();
+    page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!.click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain(
+        "后端授权存储地址与当前默认地址不一致",
+      ),
+    );
+    expect(page.textContent).not.toContain("其他商户");
+  });
+  it("真实目录可继续加载并保留单选，确认不伪造导入成功", async () => {
+    mocks.folders.mockResolvedValueOnce({
+      address: "s3://merchant-12/datasets/road-images/",
+      folders: [{ name: "训练集", path: "训练集/" }],
+      cursor: "next",
+    });
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
+    const name = page.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数据集名称"]',
+    )!;
+    name.value = "目录导入";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="storage"]')!
+      .click();
+    await nextTick();
+    page.querySelector<HTMLButtonElement>('[aria-label="扫描预览"]')!.click();
+    await vi.waitFor(() => expect(page.textContent).toContain("训练集"));
+    page
+      .querySelector<HTMLInputElement>('input[type="radio"][value="训练集/"]')!
+      .click();
+    await nextTick();
+    mocks.folders.mockResolvedValueOnce({
+      address: "s3://merchant-12/datasets/road-images/",
+      folders: [{ name: "验证集", path: "验证集/" }],
+      cursor: null,
+    });
+    [...page.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("加载更多文件夹"))!
+      .click();
+    await vi.waitFor(() => expect(page.textContent).toContain("验证集"));
+    expect(mocks.folders).toHaveBeenLastCalledWith("12", "next");
+    expect(
+      page.querySelector<HTMLInputElement>(
+        'input[type="radio"][value="训练集/"]',
+      )!.checked,
+    ).toBe(true);
+    [...page.querySelectorAll("button")]
+      .find((b) => b.textContent?.replace(/\s/g, "") === "确认")!
+      .click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain("正式对象存储导入接口尚未接入"),
+    );
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it("入库超时保留已上传阶段和表单，禁止再次确认创建副本", async () => {
+    mocks.submit.mockImplementationOnce(
+      async (input: {
+        onStage?: (stage: "uploading" | "importing" | "uncertain") => void;
+        onProgress?: (value: number) => void;
+      }) => {
+        input.onStage?.("uploading");
+        input.onProgress?.(100);
+        input.onStage?.("importing");
+        input.onStage?.("uncertain");
+        throw new Error("文件已上传，数据集入库结果尚未确认");
+      },
+    );
+    const page = await mountPage();
+    await choose(page, 0, "2D图像");
+    await choose(page, 1, "普通图片（PNG / JPG / JPEG）");
+    const name = page.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数据集名称"]',
+    )!;
+    name.value = "不重复创建";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await selectFile(page, new File(["zip"], "pending.zip"));
+    const confirm = [...page.querySelectorAll("button")].find(
+      (b) => b.textContent?.replace(/\s/g, "") === "确认",
+    )!;
+    confirm.click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain("文件已上传，数据集入库结果尚未确认"),
+    );
+    expect(confirm.disabled).toBe(true);
+    expect(name.value).toBe("不重复创建");
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(mocks.push).not.toHaveBeenCalled();
+    [...page.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("查看数据集列表"))!
+      .click();
+    expect(mocks.push).toHaveBeenCalledWith({ name: "dataset-management" });
   });
   it("确认提交完整格式和可空场景，等待保存后刷新列表，失败保留输入", async () => {
     const page = await mountPage();

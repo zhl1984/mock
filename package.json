@@ -22,7 +22,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev:multimodal-design": "node scripts/start-multimodal-preview.mjs"
   },
   "dependencies": {
     "@uppy/core": "5.2.0",

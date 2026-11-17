@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import dayjs from "dayjs";
+import {
+  getScenarioDesignListApi,
+  type ScenarioDesign,
+} from "@/api/scenario-design";
 import ProjectTypeIcon from "@/components/icons/ProjectTypeIcon.vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import type {
@@ -21,21 +25,44 @@ const props = defineProps<{
   draft: import("../types").ProjectFormDraft;
   editable?: boolean;
 }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: ProjectBasicInfoForm): void;
+}>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
-const sceneTypeOptions = [
-  "自动驾驶",
-  "医学影像",
-  "具身智能",
-  "智能制造",
-  "集成电路",
-  "生命科学",
-  "遥感测绘",
-  "轨道交通",
-  "低空经济",
-  "其他",
-];
+const scenes = shallowRef<ScenarioDesign[]>([]);
+const scenesLoading = ref(false);
+const scenesLoadFailed = ref(false);
+// 新建使用当前列表，详情仍读取名称快照，不能因场景删除或改名而空白。
+const sceneTypeOptions = computed(() =>
+  props.mode === "view"
+    ? form.sceneType
+      ? [{ value: form.sceneType, label: form.sceneType, key: "saved" }]
+      : []
+    : scenes.value.map((scene) => ({
+        value: scene.name,
+        label: scene.name,
+        key: scene.id,
+      })),
+);
+/** 与场景列表共用API；失败保留明确重试，空结果不恢复固定场景。 */
+async function loadScenes(): Promise<void> {
+  if (scenesLoading.value) return;
+  scenesLoading.value = true;
+  scenesLoadFailed.value = false;
+  scenes.value = [];
+  try {
+    scenes.value = await getScenarioDesignListApi();
+  } catch {
+    scenesLoadFailed.value = true;
+  } finally {
+    scenesLoading.value = false;
+  }
+}
+onMounted(() => {
+  if (props.mode !== "view") void loadScenes();
+});
 const projectTypeCategories = PROJECT_TYPE_CATEGORIES;
 const activeCategory = computed(
   () =>
@@ -43,13 +70,28 @@ const activeCategory = computed(
       (category) => category.value === form.projectTypeCategory,
     ) ?? projectTypeCategories[0],
 );
-const projectTypeOptions = computed(() => activeCategory.value.options);
+/** 项目专属类型在当前入口扩展，不改变传统模板和模型设计器共用目录。 */
+const projectTypeOptions = computed<ProjectTypeOption[]>(() => {
+  if (activeCategory.value.value !== "large-model")
+    return activeCategory.value.options;
+  return [
+    {
+      value: "llm-image-annotation",
+      label: t("llmImageProject.type"),
+      description: t("llmImageProject.typeDescription"),
+    },
+    ...activeCategory.value.options,
+  ];
+});
 
 watch(
   () => props.modelValue,
   (value) => Object.assign(form, value),
   { deep: true },
 );
+
+// 创建页后续分区依赖即时类型，不能等提交时才收集 getForm。
+watch(form, () => emit("update:modelValue", { ...form }));
 
 const rules: Record<string, Rule[]> = {
   projectName: [
@@ -101,10 +143,13 @@ async function validate(): Promise<void> {
   if (props.mode === "view") {
     await formRef.value?.validateFields(["dateRange"]);
   } else {
+    if (scenesLoadFailed.value)
+      throw new Error(t("scenarioConfig.feedback.listFailed"));
     await formRef.value?.validate();
   }
 }
 
+/** 返回当前基础信息快照，保持其他项目原提交协议。 */
 function getForm(): ProjectBasicInfoForm {
   return { ...form };
 }
@@ -161,7 +206,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       >
         <a-select
           v-model:value="form.sceneType"
-          :disabled="mode === 'view'"
+          :disabled="mode === 'view' || scenesLoading || scenesLoadFailed"
+          :loading="scenesLoading"
+          :options="sceneTypeOptions"
           class="scene-type-select"
           :placeholder="
             t(
@@ -170,15 +217,19 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
                 : 'projectManagement.createPage.sceneTypePlaceholder',
             )
           "
+        />
+        <a-alert
+          v-if="scenesLoadFailed"
+          type="error"
+          :message="t('scenarioConfig.feedback.listFailed')"
+          class="m-t-8"
         >
-          <a-select-option
-            v-for="option in sceneTypeOptions"
-            :key="option"
-            :value="option"
-          >
-            {{ option }}
-          </a-select-option>
-        </a-select>
+          <template #action>
+            <a-button size="small" @click="loadScenes">{{
+              t("projectManagement.createPage.retry")
+            }}</a-button>
+          </template>
+        </a-alert>
       </a-form-item>
     </div>
 
@@ -235,6 +286,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       </div>
     </a-form-item>
 
+    <slot name="llm-prompt" />
     <div class="pc-field-row flex flex-wrap gap-16">
       <a-form-item
         :label="t('projectManagement.createPage.dateRange')"

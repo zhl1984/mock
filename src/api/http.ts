@@ -193,7 +193,8 @@ http.interceptors.response.use(
         return Promise.reject(httpError);
       }
       if (httpError.status === 404) {
-        redirectToNotFound();
+        // 可选业务接口缺失时由当前页反馈，默认请求仍沿用404导航。
+        if (!requestConfig?.skipNotFoundRedirect) redirectToNotFound();
         return Promise.reject(httpError);
       }
 

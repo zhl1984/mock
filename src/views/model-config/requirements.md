@@ -85,3 +85,7 @@
 ## 正式页面 PRD
 
 本模块列表、新增、查看、编辑四页已分别绑定独立 Markdown，正文维护在 `designs/prd-review-v1/documents/`，绑定见同目录上级的 `manifest.json`。v0.8业务来源与当前差异见 `docs/requirements/configuration-model-page-prd.md`；本次不新增修订记录，不改变业务路由、接口或Mock数据。
+
+## 2026-11-17 独立预研移除
+
+早期多模态能力独立预研已明确放弃并删除专属代码、文案及路由。模型列表继续原有接入、编辑和查看流程，不再提供该预研入口；不改变真实模型接口和鉴权。

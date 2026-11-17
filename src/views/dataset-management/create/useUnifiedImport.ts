@@ -13,19 +13,20 @@ import { useUserStore } from "@/stores/user";
 import { useDatasetStore } from "@/stores/dataset";
 import { getDatasetTypesApi, type DatasetTypeOption } from "@/api/dataset";
 import { getDisplayMerchant } from "@/api/merchant-switch";
-import { getSearchScenes } from "@/api/semantic-search";
+import type { SearchImportStage } from "@/api/semantic-search";
+import { getScenarioDesignListApi } from "@/api/scenario-design";
 import {
   archiveValidation,
+  searchImageArchiveValidation,
   getUnifiedImportState,
-  isStorageSubdirectory,
   resolvePlatformFormat,
   platformTypeFamily,
-  scanUnifiedImportDirectory,
   submitUnifiedDatasetImport,
   type ImportDataType,
   type ImportDesignState,
-  type ImportScan,
 } from "@/api/dataset-import-design";
+
+import { useStorageFolders } from "./useStorageFolders";
 
 /** 表单草稿由页面独占，类型/来源变化使旧扫描失效。 */
 export function useUnifiedImport() {
@@ -44,9 +45,30 @@ export function useUnifiedImport() {
   const loading = ref(false);
   const loadFailed = ref(false);
   const submitting = ref(false);
-  const scanning = ref(false);
   const progress = ref(0);
-  const scan = shallowRef<ImportScan>();
+  const importStage = ref<SearchImportStage>();
+  const importError = ref("");
+  const importOutcomeUnknown = computed(
+    () => importStage.value === "uncertain",
+  );
+  const importStatus = computed(
+    () =>
+      importError.value ||
+      (importStage.value === "uploading"
+        ? tr("stageUploading")
+        : importStage.value === "importing"
+          ? tr("stageImporting")
+          : importStage.value === "confirmed"
+            ? tr("stageConfirmed")
+            : ""),
+  );
+  const importStatusType = computed<"info" | "warning" | "error">(() =>
+    importOutcomeUnknown.value
+      ? "warning"
+      : importError.value
+        ? "error"
+        : "info",
+  );
   const merchantId = ref<number | null>(null);
   const merchantName = ref("");
   const files = ref<UploadFile[]>([]);
@@ -96,15 +118,34 @@ export function useUnifiedImport() {
     () => form.dataType === "image" || isVideo.value,
   );
   const file = computed(() => files.value[0]);
+  const realImageImport = computed(
+    () => form.dataType === "image" && form.format === "images",
+  );
   const bucket = computed(
     () =>
       `${config.value?.storage.bucketPrefix ?? ""}${merchantId.value ?? "default"}`,
   );
   const root = computed(() => config.value?.storage.root ?? "");
+  // 文件地址完整只读展示；空相对目录代表该商户默认根路径。
+  const storageAddressPrefix = computed(
+    () => `s3://${bucket.value}/${root.value.replace(/^\/+|\/+$/g, "")}/`,
+  );
   const storageAvailable = computed(
     () => config.value?.storage.available === true,
   );
-  const scanCategories = computed(() => scan.value?.categories ?? []);
+  const storageFolders = useStorageFolders(
+    () => ({
+      merchantId: merchantId.value,
+      address: storageAddressPrefix.value,
+      source: form.source,
+      format: form.format ?? "",
+      dataType: form.dataType ?? "",
+    }),
+    () => {
+      form.directory = "";
+    },
+  );
+  const scanning = storageFolders.loading;
   const fileError = computed(() => {
     const selected = file.value;
     if (!selected) return undefined;
@@ -112,7 +153,14 @@ export function useUnifiedImport() {
       { name: selected.name, size: selected.size ?? 0 },
       config.value?.maxArchiveBytes ?? 5_000_000_000,
     );
-    return key ? tr(key) : undefined;
+    const searchError = realImageImport.value
+      ? searchImageArchiveValidation({
+          name: selected.name,
+          size: selected.size ?? 0,
+        })
+      : undefined;
+    const errorKey = key ?? searchError;
+    return errorKey ? tr(errorKey) : undefined;
   });
   const rules: Record<string, RuleObject[]> = {
     name: [
@@ -130,25 +178,17 @@ export function useUnifiedImport() {
     format: [
       { required: true, message: tr("formatPlaceholder"), trigger: "change" },
     ],
-    directory: [
-      {
-        validator: async () => {
-          if (!isStorageSubdirectory(form.directory))
-            throw new Error(tr("invalidDirectory"));
-        },
-        trigger: "blur",
-      },
-    ],
   };
   /** 独立读取现有场景与生产格式，失败保留错误，不替换登录或已有接口。 */
   async function load(): Promise<void> {
     loading.value = true;
     loadFailed.value = false;
+    sceneOptions.value = [];
     try {
       const results = await Promise.allSettled([
         getUnifiedImportState(),
         getDatasetTypesApi(),
-        getSearchScenes(),
+        getScenarioDesignListApi(),
         getDisplayMerchant(),
       ]);
       const [settings, platform, scenes, merchant] = results;
@@ -167,7 +207,7 @@ export function useUnifiedImport() {
           value: item.id,
           label: item.name,
         }));
-      else message.error(t("semanticSearch.loadFailed"));
+      else throw new Error(t("scenarioConfig.feedback.listFailed"));
       if (merchant.status === "fulfilled" && merchant.value) {
         merchantId.value = merchant.value.id;
         merchantName.value = merchant.value.name;
@@ -189,10 +229,14 @@ export function useUnifiedImport() {
       message.warning(tr("singleFile"));
       return false;
     }
-    const key = archiveValidation(
-      selected,
-      config.value?.maxArchiveBytes ?? 5_000_000_000,
-    );
+    const key =
+      (realImageImport.value
+        ? searchImageArchiveValidation(selected)
+        : undefined) ??
+      archiveValidation(
+        selected,
+        config.value?.maxArchiveBytes ?? 5_000_000_000,
+      );
     if (key) {
       message.error(tr(key));
       return false;
@@ -209,38 +253,24 @@ export function useUnifiedImport() {
     ];
     return false;
   }
-  let scanRequest = 0;
-  /** 目录扫描只接受当前格式和目录，变更期间返回的旧结果丢弃。 */
+  /** 选定类型与格式后读取后端授权的一级目录，不再调用样例格式扫描。 */
   async function handleScan(): Promise<void> {
-    if (scanning.value || !form.format || !storageAvailable.value) return;
+    if (scanning.value || !storageAvailable.value) return;
     try {
-      await formRef.value?.validateFields(["directory", "dataType", "format"]);
+      await formRef.value?.validateFields(["dataType", "format"]);
     } catch {
       return;
     }
-    const current = ++scanRequest;
-    const directory = form.directory;
-    const format = form.format;
-    scanning.value = true;
-    scan.value = undefined;
-    try {
-      const result = await scanUnifiedImportDirectory(directory, format);
-      if (
-        current === scanRequest &&
-        form.source === "storage" &&
-        directory === form.directory &&
-        format === form.format
-      )
-        scan.value = result;
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : tr("failed"));
-    } finally {
-      scanning.value = false;
-    }
+    await storageFolders.scan();
+  }
+  /** 仅接收当前导入真实阶段回调，100%上传进度不能冒充向量已完成。 */
+  function handleImportStage(stage: SearchImportStage): void {
+    importStage.value = stage;
   }
   /** 校验当前来源后提交；真实接口异常保留表单，设计能力只在业务API局部模拟。 */
   async function handleSubmit(): Promise<void> {
-    if (submitting.value || loading.value) return;
+    // 已上传但创建响应丢失时先核对列表，不能再次创建同一数据集。
+    if (submitting.value || loading.value || importOutcomeUnknown.value) return;
     const confirmedAt = new Date();
     try {
       await formRef.value?.validate();
@@ -255,12 +285,16 @@ export function useUnifiedImport() {
       message.error(fileError.value || tr("fileRequired"));
       return;
     }
-    if (form.source === "storage" && (!scan.value || !storageAvailable.value)) {
-      message.warning(tr("scanFirst"));
+    // 目录列举不等于格式解析；正式存储导入未接入前不创建样例成功记录。
+    if (form.source === "storage") {
+      message.warning(
+        tr(form.directory ? "storageImportPending" : "selectFolder"),
+      );
       return;
     }
     submitting.value = true;
     progress.value = 0;
+    importError.value = "";
     try {
       // 已完成导入只重试元信息保存，避免失败重试再次上传原文件。
       if (!completedImport) {
@@ -278,7 +312,7 @@ export function useUnifiedImport() {
             description: form.description.trim(),
             sceneIds: [...form.sceneIds],
             file: file.value?.originFileObj,
-            scanId: scan.value?.id,
+            onStage: handleImportStage,
             onProgress: (value) => {
               progress.value = value;
             },
@@ -306,10 +340,20 @@ export function useUnifiedImport() {
             message.warning(t("semanticSearch.realDatasetUnavailable")),
           );
       completedImport = undefined;
-      message.success(tr("imported"));
+      message.success(
+        realImageImport.value && !result.preview
+          ? tr(
+              form.autoVector
+                ? "realImportAccepted"
+                : "realImportWithoutVectors",
+              { id: result.id },
+            )
+          : tr("imported"),
+      );
       void router.push({ name: "dataset-management" });
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tr("failed"));
+      importError.value = error instanceof Error ? error.message : tr("failed");
+      message.error(importError.value);
     } finally {
       submitting.value = false;
     }
@@ -332,7 +376,6 @@ export function useUnifiedImport() {
   function handleBack(): void {
     void router.push({ name: "dataset-management" });
   }
-  // 依赖变更只废弃校验和扫描结论，不提前提交用户草稿。
   watch(
     () => form.dataType,
     () => {
@@ -342,14 +385,6 @@ export function useUnifiedImport() {
           : undefined;
       form.autoVector = false;
       applyDefaultScene();
-    },
-  );
-  watch(
-    () => [form.format, form.directory, form.source],
-    () => {
-      scanRequest += 1;
-      scan.value = undefined;
-      formRef.value?.clearValidate();
     },
   );
   onMounted(load);
@@ -365,20 +400,26 @@ export function useUnifiedImport() {
     submitting,
     scanning,
     progress,
+    importOutcomeUnknown,
+    importStatus,
+    importStatusType,
     files,
     file,
     fileError,
     typeOptions,
     formatOptions,
     sceneOptions,
+    realImageImport,
     isVideo,
     vectorAvailable,
-    bucket,
-    root,
+    storageAddressPrefix,
     merchantName,
     storageAvailable,
-    scan,
-    scanCategories,
+    folders: storageFolders.folders,
+    folderCursor: storageFolders.cursor,
+    foldersLoaded: storageFolders.loaded,
+    folderError: storageFolders.error,
+    handleMoreFolders: storageFolders.more,
     handleBeforeUpload,
     handleRemoveFile,
     handleScan,

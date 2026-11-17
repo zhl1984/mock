@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "modelId": "design-vision",
+  "modelName": "多模态视觉服务（设计样例）",
+  "designOnly": true,
+  "mapping": {
+    "objectsPath": "objects",
+    "labelPath": "label",
+    "geometryPath": "bbox",
+    "attributesPath": "score",
+    "tagsPath": "tags",
+    "captionPath": "caption",
+    "geometry": "rectangle",
+    "coordinateFormat": "xyxy",
+    "coordinateSpace": "pixels"
+  }
+}

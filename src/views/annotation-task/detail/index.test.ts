@@ -88,6 +88,8 @@ import AnnotationTaskDetail from "./index.vue";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import { getProjectTaskMockRows } from "@/views/task-management/project-task-mock";
+import * as llmProjectApi from "@/api/llm-image-project";
+import { createLlmWorkbenchContext } from "@/views/image-annotation-workbench/llmWorkbenchFixtures";
 const mountedApps: Array<() => void> = [];
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -1042,5 +1044,145 @@ describe("具身智能工作台新标签页入口", () => {
     });
     expect(routerPush).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+});
+
+describe("大模型任务样本筛选", () => {
+  it("AI筛选显示生成结果，返修匹配驳回样本，搜索空态位于样本区内", async () => {
+    const context = createLlmWorkbenchContext();
+    context.reviewLevel = undefined;
+    const generated = context.task.samples[0]!;
+    context.task.samples = [
+      generated,
+      {
+        ...generated,
+        id: "failed-sample",
+        name: "失败样本",
+        status: "failed",
+        result: undefined,
+      },
+      {
+        ...generated,
+        id: "waiting-sample",
+        name: "待生成样本",
+        status: "waiting",
+        result: undefined,
+      },
+    ];
+    context.task.rejectedSampleIds = [generated.id];
+    vi.spyOn(llmProjectApi, "getLlmProject").mockResolvedValue(context.project);
+    vi.spyOn(llmProjectApi, "getLlmWorkbenchContext").mockResolvedValue(
+      context,
+    );
+    routeState.params = {
+      projectId: context.project.projectCode,
+      taskId: context.task.annotationTaskId,
+    };
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelectorAll(".project-task-sample-card"),
+      ).toHaveLength(3),
+    );
+    const filters = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        ".annotation-task-sample-filters button",
+      ),
+    ];
+    filters.find((button) => button.textContent?.trim() === "AI标注")?.click();
+    await nextTick();
+    expect(
+      container.querySelectorAll(".project-task-sample-card"),
+    ).toHaveLength(1);
+    expect(
+      container.querySelector(".project-task-sample-card")?.textContent,
+    ).toContain(generated.name);
+    const search = container.querySelector<HTMLInputElement>(
+      ".annotation-task-sample-search input",
+    )!;
+    search.value = "不存在的样本";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(
+      container.querySelector(".annotation-task-samples-scroll .ant-empty"),
+    ).not.toBeNull();
+    expect(container.querySelector(".project-task-sample-grid")).toBeNull();
+    search.value = "";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    filters.find((button) => button.textContent?.trim() === "待返修")?.click();
+    await nextTick();
+    expect(
+      container.querySelectorAll(".project-task-sample-card"),
+    ).toHaveLength(1);
+    expect(container.querySelector(".ant-empty")).toBeNull();
+  });
+});
+
+describe("任务详情不展示样本追溯", () => {
+  it.each([
+    "project-task-annotation-detail",
+    "project-task-review-detail",
+    "project-management-task-annotation-detail",
+    "project-management-task-review-detail",
+  ])("%s移除追溯入口并保留样本记录和原任务操作", async (routeName) => {
+    const context = createLlmWorkbenchContext();
+    const isReview = routeName.includes("review");
+    if (!isReview) context.reviewLevel = undefined;
+    context.sample.result!.history = [
+      {
+        actor: "样本修改人",
+        at: "2026-11-16T09:00:00Z",
+        before: { caption: "原描述" },
+        after: { caption: "修订描述" },
+      },
+    ];
+    const originalResult = structuredClone(context.sample.result);
+    vi.spyOn(llmProjectApi, "getLlmProject").mockResolvedValue(context.project);
+    vi.spyOn(llmProjectApi, "getLlmWorkbenchContext").mockResolvedValue(
+      context,
+    );
+    const save = vi.spyOn(llmProjectApi, "saveLlmSampleResult");
+    const decide = vi.spyOn(llmProjectApi, "decideLlmTask");
+    routeState.name = routeName;
+    routeState.params = {
+      projectId: context.project.projectCode,
+      taskId: isReview
+        ? context.task.reviewTaskIds[0]!
+        : context.task.annotationTaskId,
+    };
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-detail-title"),
+      ).not.toBeNull(),
+    );
+    expect(container.textContent).not.toContain("原始输出与修改记录");
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(
+      container.querySelector(".annotation-task-workbench-button"),
+    ).not.toBeNull();
+    const submit = container.querySelector<HTMLButtonElement>(
+      ".annotation-task-submit-button",
+    );
+    if (isReview) {
+      expect(submit).toBeNull();
+      expect(
+        container.querySelector(".annotation-task-review-pass-button"),
+      ).not.toBeNull();
+    } else {
+      expect(submit?.disabled).toBe(true);
+      submit?.click();
+      await nextTick();
+      expect(routerPush).not.toHaveBeenCalled();
+    }
+    expect(context.sample.result).toEqual(originalResult);
+    expect(save).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
   });
 });

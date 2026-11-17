@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { FormInstance, Rule } from "ant-design-vue/es/form";
 import { useI18n } from "vue-i18n";
 import { QuestionCircleOutlined } from "@ant-design/icons-vue";
@@ -33,11 +33,15 @@ watch(
   { deep: true },
 );
 
-// SALT 的学习循环必须依赖预标注；回填或切换开关时保持同一依赖关系。
+// 大模型自动执行沿用预标注状态展示，传统项目继续使用SALT依赖规则。
+const isLlmImage = computed(
+  () => props.draft.basic.projectType === "llm-image-annotation",
+);
+// SALT与大模型正式标注均依赖模型执行，不能回填为已关闭状态。
 watch(
-  () => [form.iterationEnabled, form.preAnnotationEnabled],
-  ([enabled]) => {
-    if (enabled) form.preAnnotationEnabled = true;
+  () => [form.iterationEnabled, form.preAnnotationEnabled, isLlmImage.value],
+  ([enabled, , modelAnnotation]) => {
+    if (enabled || modelAnnotation) form.preAnnotationEnabled = true;
   },
   { immediate: true, flush: "sync" },
 );
@@ -105,14 +109,15 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
               "
               v-model:checked="form.preAnnotationEnabled"
               :aria-label="t('projectManagement.createPage.preAnnotation')"
-              :disabled="mode === 'view' || form.iterationEnabled"
+              :disabled="mode === 'view' || form.iterationEnabled || isLlmImage"
             />
             <span v-else>{{
               t("projectManagement.modal.scene.detailEmpty")
             }}</span>
           </span>
         </div>
-        <div class="pis-switch-row">
+        <slot name="after-pre-annotation" />
+        <div v-if="!isLlmImage" class="pis-switch-row">
           <span class="pis-switch-label">
             {{ t("projectManagement.createPage.modelIteration") }}
             <a-tooltip
@@ -134,7 +139,7 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
           </span>
         </div>
       </div>
-      <div v-if="form.iterationEnabled" class="pis-row">
+      <div v-if="form.iterationEnabled && !isLlmImage" class="pis-row">
         <a-form-item
           :label="t('projectManagement.createPage.accuracy')"
           :name="['iterationConfig', 'targetAccuracy']"
@@ -163,6 +168,7 @@ defineExpose<ProjectStepExpose<ProjectIterationForm>>({ validate, getForm });
           />
         </a-form-item>
       </div>
+      <slot name="model-settings" />
     </ProjectFormSection>
   </a-form>
 </template>

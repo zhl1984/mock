@@ -5,7 +5,9 @@ import { createPinia } from "pinia";
 import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
+import { createLlmWorkbenchContext } from "./llmWorkbenchFixtures";
 let annotationMock: typeof import("@/api/image-annotation-mock");
+let llmApi: typeof import("@/api/llm-image-project");
 let Workbench: (typeof import("./index.vue"))["default"];
 /** 读取当前模块会话，页面重载后跟随新的 API 实例。 */
 const readImageAnnotationMock = (sampleId: string) =>
@@ -19,7 +21,10 @@ function failMockFileWrites(): void {
 import { createSequence } from "./sequence";
 import { useUserStore } from "@/stores/user";
 
-const testRoute = vi.hoisted(() => ({ name: "image-annotation-workbench" }));
+const testRoute = vi.hoisted(() => ({
+  name: "image-annotation-workbench",
+  query: {} as Record<string, string>,
+}));
 const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 const toggleObjectDetail = vi.hoisted(() => vi.fn());
@@ -36,7 +41,8 @@ vi.mock("@/api/image-annotation-workbench", () => ({
   })),
 }));
 // 隔离绘制与动画；保留页面保存按钮、状态和真实存储 API。
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vue-router")>()),
   useRoute: () => testRoute,
   useRouter: () => ({
     push: routerPush,
@@ -46,10 +52,9 @@ vi.mock("vue-router", () => ({
 }));
 vi.mock("./components/AnnotationCanvas.vue", () => ({
   default: {
-    props: ["loading", "showLabels", "showMeasurement"],
-    emits: ["create", "toolDrop"],
-    setup: () => ({ startPaste, cancelPaste }),
-    template: `<div :data-show-labels="showLabels" :data-show-measurement="showMeasurement"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
+    props: ["loading", "showLabels", "showMeasurement", "readonly"],
+    emits: ["create", "toolDrop", "transform"],
+    template: `<div :data-readonly="readonly" :data-show-labels="showLabels" :data-show-measurement="showMeasurement"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('transform', 'object-1', {x:20,y:10,width:30,height:20})">移动模型目标</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
   },
 }));
 vi.mock("./components/AnnotationTimeline.vue", () => ({
@@ -74,7 +79,7 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       focusResult: vi.fn(),
       toggleObjectDetail,
     }),
-    template: `<div><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
+    template: `<div><slot name="llm-details"/><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
       <button @click="$emit('sampleComment')">样本批注</button>
       <button @click="$emit('commentSelect', '样本')">定位样本批注</button>
       <button @click="$emit('qualityComment', 'result-1')">批注车辆1</button>
@@ -101,6 +106,7 @@ useMockFileStorage();
 beforeEach(async () => {
   vi.resetModules();
   annotationMock = await import("@/api/image-annotation-mock");
+  llmApi = await import("@/api/llm-image-project");
   Workbench = (await import("./index.vue")).default;
   // Ant Design 表单栅格依赖浏览器媒体查询，JSDOM 需要提供兼容实现。
   Object.defineProperty(window, "matchMedia", {
@@ -112,6 +118,7 @@ beforeEach(async () => {
     })),
   });
   testRoute.name = "image-annotation-workbench";
+  testRoute.query = {};
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -1654,5 +1661,134 @@ describe("图像标注保存操作", () => {
     expect(page.textContent).toContain("未保存");
     expect(message.success).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(message.error).toHaveBeenCalled());
+  });
+});
+
+// 真实LLM上下文复用原画布事件和保存按钮，传统用例继续使用同一页面。
+describe("大模型工作台接入", () => {
+  it("审核入口锁定真实任务模式，允许修订像素坐标并带版本保存", async () => {
+    const fixture = createLlmWorkbenchContext();
+    vi.spyOn(llmApi, "getLlmProject").mockResolvedValue(fixture.project);
+    vi.spyOn(llmApi, "getLlmWorkbenchContext").mockResolvedValue(fixture);
+    const save = vi
+      .spyOn(llmApi, "saveLlmSampleResult")
+      .mockResolvedValue(fixture.project);
+    testRoute.name = "image-annotation-quality";
+    testRoute.query = {
+      projectId: "PJ-LLM",
+      taskId: "review-1",
+      itemId: fixture.sample.id,
+    };
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    expect(routerReplace).not.toHaveBeenCalled();
+    expect(
+      page.querySelector("[data-readonly]")?.getAttribute("data-readonly"),
+    ).toBe("false");
+    expect(
+      page.querySelector('[aria-label="当前样本序号"]')?.getAttribute("title"),
+    ).toBe("真实样本");
+    click(page, "移动模型目标");
+    await nextTick();
+    expect(page.textContent).not.toContain("本级已审");
+    expect(page.querySelector('[data-action="edit"]')).toBeNull();
+    const caption = page.querySelector<HTMLTextAreaElement>(
+      '[data-field="caption"]',
+    )!;
+    caption.value = "面板直接修订描述";
+    caption.dispatchEvent(new Event("input", { bubbles: true }));
+    const road = page.querySelector<HTMLInputElement>('[data-tag="road"]')!;
+    road.value = "普通道路";
+    road.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    click(page, i18n.global.t("llmImageWorkbench.save"));
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]).toEqual([
+      "PJ-LLM",
+      "review-1",
+      fixture.sample.id,
+      expect.objectContaining({
+        extra: { keep: true },
+        data: expect.objectContaining({
+          caption: "面板直接修订描述",
+          tags: { road: "普通道路" },
+          targets: [
+            expect.objectContaining({
+              box: [200, 50, 500, 150],
+              untouched: "source",
+            }),
+          ],
+        }),
+      }),
+      fixture.project.revision,
+    ]);
+    expect(fixture.sample.result?.raw).toMatchObject({
+      data: { targets: [{ box: [100, 50, 300, 150] }] },
+    });
+  });
+
+  it("样本通过与任务提交独立，缺少驳回原因时保留弹窗并不调用审核API", async () => {
+    const fixture = createLlmWorkbenchContext();
+    vi.spyOn(llmApi, "getLlmProject").mockResolvedValue(fixture.project);
+    vi.spyOn(llmApi, "getLlmWorkbenchContext").mockResolvedValue(fixture);
+    vi.spyOn(llmApi, "saveLlmSampleResult").mockResolvedValue(fixture.project);
+    const review = vi
+      .spyOn(llmApi, "reviewLlmSample")
+      .mockResolvedValue(fixture.project);
+    const decide = vi
+      .spyOn(llmApi, "decideLlmTask")
+      .mockResolvedValue(fixture.project);
+    testRoute.query = { projectId: "PJ-LLM", taskId: "review-1" };
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    click(page, i18n.global.t("llmImageWorkbench.samplePass"));
+    await vi.waitFor(() =>
+      expect(review).toHaveBeenCalledWith(
+        "PJ-LLM",
+        "review-1",
+        fixture.sample.id,
+        "pass",
+        undefined,
+        fixture.project.revision,
+      ),
+    );
+    expect(decide).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    expect(page.textContent).not.toContain(
+      i18n.global.t("llmImageWorkbench.taskReject"),
+    );
+    expect(page.textContent).not.toContain(
+      i18n.global.t("llmImageWorkbench.taskPass"),
+    );
+    click(page, "提交");
+    await vi.waitFor(() => expect(decide).toHaveBeenCalledOnce());
+    expect(decide).toHaveBeenCalledWith(
+      "PJ-LLM",
+      "review-1",
+      "pass",
+      undefined,
+      fixture.project.revision,
+    );
+    click(page, i18n.global.t("llmImageWorkbench.sampleReject"));
+    await nextTick();
+    click(document.body, "确认");
+    await nextTick();
+    expect(decide).toHaveBeenCalledOnce();
+    expect(review).toHaveBeenCalledOnce();
+    expect(
+      document.querySelector('[placeholder="请输入驳回原因"]'),
+    ).toBeTruthy();
   });
 });

@@ -8,12 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import ProjectCreate from "./index.vue";
+import * as llmApi from "@/api/llm-image-project";
 import {
   getProjectDesignRows,
   getCreatedProjectDesignDetail,
 } from "@/api/project-design";
 
-const { push, validate } = vi.hoisted(() => ({
+const { push, validate, formMode } = vi.hoisted(() => ({
+  formMode: { llm: false, video: false, invalidReviewPercent: false },
   push: vi.fn(),
   validate: vi.fn(),
 }));
@@ -36,8 +38,8 @@ vi.mock("../components/ProjectBasicInfoStep.vue", () => ({
         sceneType: "医学影像",
         projectDesc: "说明",
         dateRange: ["2027-01-01", "2027-01-31"],
-        projectTypeCategory: "image",
-        projectType: "image-2d",
+        projectTypeCategory: formMode.llm ? "large-model" : "image",
+        projectType: formMode.llm ? "llm-image-annotation" : "image-2d",
       }));
     },
   },
@@ -47,7 +49,7 @@ vi.mock("../components/ProjectDataSourceStep.vue", () => ({
     setup(_props: unknown, { expose }: SetupContext) {
       return exposeStep(expose, () => ({
         datasetId: 7,
-        dataType: "IMAGE",
+        dataType: formMode.video ? "VIDEO" : "IMAGE",
         batchSize: 100,
       }));
     },
@@ -78,9 +80,68 @@ vi.mock("../components/ProjectQualityPlanStep.vue", () => ({
     },
   },
 }));
+vi.mock("../components/LlmImageSettings.vue", async () => {
+  const { createDefaultLlmConfig } = await import(
+    "@/api/llm-image-project/defaults"
+  );
+  return {
+    default: {
+      setup(_props: unknown, { expose }: SetupContext) {
+        return exposeStep(expose, () => ({
+          ...createDefaultLlmConfig(),
+          modelId: "design-vision",
+          modelName: "视觉模型设计样例",
+        }));
+      },
+    },
+  };
+});
+vi.mock("@/api/dataset", () => ({
+  getDatasetSamplesApi: async () => ({
+    list: [
+      {
+        id: 42,
+        name: "chosen.png",
+        imagePath: "/chosen.png",
+        width: 200,
+        height: 100,
+      },
+    ],
+    ...(formMode.video
+      ? {
+          list: [0, 0.25].map((timestamp, index) => ({
+            id: 42 + index,
+            name: `frame-${index}.png`,
+            imagePath: `/frame-${index}.png`,
+            width: 200,
+            height: 100,
+            sourceVideo: "uploaded.mp4",
+            timestamp,
+          })),
+        }
+      : {}),
+    total: formMode.video ? 2 : 1,
+    page: 1,
+    pageSize: 200,
+  }),
+}));
+vi.mock("@/api/quality-plan", () => ({
+  getQualityPlanDetailApi: async () => ({
+    id: 8,
+    name: "两级抽检",
+    levels: [
+      { levelOrder: 1, scope: "sample", sampleRate: 30 },
+      {
+        levelOrder: 2,
+        scope: formMode.invalidReviewPercent ? "sample" : "full",
+        sampleRate: formMode.invalidReviewPercent ? 0 : undefined,
+      },
+    ],
+  }),
+}));
 vi.mock("../components/ProjectIterationStep.vue", () => ({
   default: {
-    setup(_props: unknown, { expose }: SetupContext) {
+    setup(_props: unknown, { expose, slots }: SetupContext) {
       expose({
         validate,
         getForm: () => ({
@@ -89,7 +150,12 @@ vi.mock("../components/ProjectIterationStep.vue", () => ({
           iterationConfig: { targetAccuracy: 100, maxRounds: 5 },
         }),
       });
-      return () => h("div", "6. 模型服务");
+      return () =>
+        h("div", [
+          "6. 模型服务",
+          slots["after-pre-annotation"]?.(),
+          slots["model-settings"]?.(),
+        ]);
     },
   },
 }));
@@ -126,6 +192,9 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
+  formMode.llm = false;
+  formMode.video = false;
+  formMode.invalidReviewPercent = false;
   validate.mockResolvedValue(undefined);
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -183,6 +252,104 @@ describe("新建项目二级页面", () => {
       annotatorUserIds: [5],
       qualityUserIds: { first: [6] },
     });
+  });
+
+  it("大模型保存实际数据集样本和质检配置且立即初始化试标", async () => {
+    formMode.llm = true;
+    const page = mountPage();
+    button(page, "确认").click();
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith({ name: "project-management" }),
+    );
+    const created = (await getProjectDesignRows()).find(
+      (row) => row.projectName === "新项目",
+    )!;
+    const detail = await getCreatedProjectDesignDetail(created.projectCode);
+    expect(detail?.llmImage).toMatchObject({
+      levelCount: 2,
+      reviewPercent: 30,
+      reviewPercents: [30, 100],
+      trialEnabled: true,
+      trialCount: 10,
+      samples: [
+        {
+          id: "42",
+          name: "chosen.png",
+          imageUrl: "/chosen.png",
+          imageWidth: 200,
+          imageHeight: 100,
+        },
+      ],
+    });
+    const { getLlmProject } = await import("@/api/llm-image-project");
+    const execution = await getLlmProject(created.projectCode);
+    expect(execution?.tasks[0]?.samples[0]?.id).toBe("42");
+    expect(execution?.tasks[0]?.status).toBe("review");
+  });
+
+  it("视频输入由数据集决定，保留上传阶段生成的所有帧及时间戳", async () => {
+    formMode.llm = true;
+    formMode.video = true;
+    const page = mountPage();
+    button(page, "确认").click();
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith({ name: "project-management" }),
+    );
+    const created = (await getProjectDesignRows()).find(
+      (row) => row.projectName === "新项目",
+    )!;
+    const detail = await getCreatedProjectDesignDetail(created.projectCode);
+    expect(detail?.llmImage?.inputMode).toBe("video");
+    expect(detail?.llmImage?.samples).toMatchObject([
+      { id: "42", sourceVideo: "uploaded.mp4", timestamp: 0 },
+      { id: "43", sourceVideo: "uploaded.mp4", timestamp: 0.25 },
+    ]);
+    expect(detail?.llmImage?.samples).toHaveLength(2);
+  });
+
+  it("任何质检层级抽检比例无效时阻止创建", async () => {
+    formMode.llm = true;
+    formMode.invalidReviewPercent = true;
+    const page = mountPage();
+    button(page, "确认").click();
+    await flush();
+    await flush();
+    expect(push).not.toHaveBeenCalled();
+    expect(
+      (await getProjectDesignRows()).some(
+        (row) => row.projectName === "新项目",
+      ),
+    ).toBe(false);
+  });
+
+  it("项目已保存但任务初始化失败时重试不会重复创建项目", async () => {
+    formMode.llm = true;
+    const initialize = vi
+      .spyOn(llmApi, "getLlmProject")
+      .mockRejectedValueOnce(new Error("任务写入失败"));
+    const page = mountPage();
+    button(page, "确认").click();
+    await vi.waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
+    await flush();
+    expect(push).not.toHaveBeenCalled();
+    const first = (await getProjectDesignRows()).filter(
+      (row) => row.projectName === "新项目",
+    );
+    expect(first).toHaveLength(1);
+    const retry =
+      [...page.querySelectorAll<HTMLButtonElement>("button")].find((item) =>
+        item.textContent?.includes("重试初始化"),
+      ) ?? button(page, "确认");
+    retry.click();
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith({ name: "project-management" }),
+    );
+    expect(
+      (await getProjectDesignRows()).filter(
+        (row) => row.projectName === "新项目",
+      ),
+    ).toHaveLength(1);
+    initialize.mockRestore();
   });
 
   it("存储失败保留表单并且不返回列表", async () => {
