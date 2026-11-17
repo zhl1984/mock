@@ -8,7 +8,7 @@ import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 import type { QualityHistoryItem } from "../../templates/qualityComment";
 import type { ScenarioRegisterMessageHandler } from "../../type";
 import CommonQcHistory from "../common/QcHistory.vue";
-import { toQualityHistoryItems } from "./data";
+import { toQualityReviewHistoryItems } from "./data";
 
 /** 宿主要求历史列表重读记录：样本批注保存成功或重新显示已创建的 iframe 时发送。 */
 const QUALITY_HISTORY_REFRESH = "QUALITY_HISTORY_REFRESH";
@@ -52,7 +52,7 @@ export const TwoDQcHistory = defineComponent({
           itemId,
         });
         if (serial !== loadSerial) return;
-        items.value = toQualityHistoryItems(result.list, t);
+        items.value = toQualityReviewHistoryItems(result, t);
       } catch (error) {
         if (serial !== loadSerial) return;
         items.value = [];

@@ -69,4 +69,4 @@ renderer 和 currentAnnotations 由接入业务维护；SDK 不替场景实现�
 
 健康场景审核历史由 `layouts/health/QcHistory.vue` 使用 `<script setup lang="ts">` 和模板实现，继续复用公共历史组件，查询和消息契约不变。
 
-审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D、road 的旧扁平列表调用本轮暂不迁移，仍需后续适配新返回结构。
+审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，保留问题 ID 并按历史分组 ID 分卡；current 为 null、空历史均显示合法空态。road 的旧扁平列表仍需后续适配。

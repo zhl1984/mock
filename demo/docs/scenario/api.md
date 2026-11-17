@@ -11,7 +11,7 @@
 | getFrames(itemId, query?)               | 分页帧；pageNo、pageSize                  |
 | queryResources(itemId, input)           | 按必填 frameIds 查询资源                  |
 | queryAnnotations(taskId, itemId, input) | 按 scope 查询分区；clearDeletes 默认 true |
-| getQualityRecords(taskId, query?)       | 分页历史；itemId 限定样本                 |
+| getQualityRecords(taskId, query?)       | `{ current, history }`；itemId 限定样本   |
 | saveAnnotations(taskId, itemId, input)  | 保存完整人工快照，返回 boolean            |
 | saveQualityIssue(taskId, input)         | 保存单条问题，返回问题 ID                 |
 | submitSample(taskId, itemId)            | 提交样本，成功无返回数据                  |
@@ -27,6 +27,8 @@ const history = await client.api.getQualityRecords(taskId, {
   pageSize: 10,
 });
 ```
+
+质检响应的 `current` 可为 `null`，当前问题位于 `current.issues`；分页历史位于 `history.list`，每个历史分组包含 `issues`。2D 面板消费这些分区，不能读取顶层 `list`。
 
 每个实例独立复制 API 集合，覆写某实例不影响其他实例。原子 API 不自动收集面板数据。
 
