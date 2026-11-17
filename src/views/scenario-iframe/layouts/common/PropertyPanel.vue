@@ -18,8 +18,7 @@
         :aria-label="$t('scenarioIframeLayout.close')"
         @click="handleClose"
       >
-        <CloseCircleOutlined v-if="showObjectIdentity" class="font-xl" />
-        <CloseOutlined v-else class="font-xl" />
+        <CloseCircleOutlined />
       </a-button>
     </header>
 
@@ -81,7 +80,7 @@
 
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { CloseCircleOutlined, CloseOutlined } from "@ant-design/icons-vue";
+import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -567,7 +566,7 @@ async function handleQualitySave() {
 
 <style scoped lang="less">
 .scenario-property-panel {
-  --spp-header-height: 72px;
+  --spp-header-height: 55px;
   display: flex;
   width: 100%;
   height: 100%;
@@ -583,9 +582,6 @@ async function handleQualitySave() {
 }
 
 .scenario-property-panel--identity {
-  /* 2D 身份面板与标注对象栏对齐；其他公共入口保留原有外观。 */
-  --spp-header-height: 55px;
-
   border-radius: 8px;
 }
 
@@ -608,6 +604,7 @@ async function handleQualitySave() {
   justify-content: center;
   padding: 0;
   color: var(--dm-text-2);
+  font-size: 0.2rem;
   line-height: 1;
 }
 

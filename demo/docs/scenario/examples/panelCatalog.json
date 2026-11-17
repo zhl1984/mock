@@ -715,7 +715,7 @@
       {
         "type": "LABEL_CATALOG",
         "target": "scenario",
-        "payload": "{ labels: catalog }",
+        "payload": "{ labels: [{ id, name }] }（仅 labelType === NORMAL，保持原顺序；无普通标签时 labels 为 []）",
         "event": "label-catalog"
       },
       {

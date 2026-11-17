@@ -7,8 +7,10 @@
       />
       <article v-if="reviewCurrent" class="sqh-card">
         <header class="sqh-card-header flex-column">
-          <span class="font-base">{{ t("scenarioQuality.reviewing") }}</span>
-          <span class="font-base">
+          <span class="sqh-reviewing font-base font-bold">{{
+            t("scenarioQuality.reviewing")
+          }}</span>
+          <span class="sqh-reviewer font-base">
             {{ t("scenarioQuality.reviewer") }}：{{
               reviewCurrent.reviewerName
             }}
@@ -33,7 +35,7 @@
             :aria-label="t('scenarioQuality.viewHistory')"
           >
             <span class="sqh-heading flex-between gap-8">
-              <span class="sqh-target font-md font-bold">{{
+              <span class="sqh-target font-base font-bold">{{
                 row.targetDisplay
               }}</span>
               <a-tag class="sqh-severity" :color="row.severityColor">
@@ -65,7 +67,7 @@
       <article v-for="group in reviewGroups" :key="group.id" class="sqh-card">
         <header class="sqh-card-header flex-column">
           <time class="font-base">{{ group.recordTimeDisplay }}</time>
-          <span class="font-base">
+          <span class="sqh-reviewer font-base">
             {{ t("scenarioQuality.reviewer") }}：{{ group.reviewerName }}
           </span>
         </header>
@@ -79,7 +81,7 @@
           @click="emit('select-review', row, 'history')"
         >
           <span class="sqh-heading flex-between gap-8">
-            <span class="sqh-target font-md font-bold">{{
+            <span class="sqh-target font-base font-bold">{{
               row.targetDisplay
             }}</span>
             <a-tag class="sqh-severity" :color="row.severityColor">
@@ -99,7 +101,7 @@
         <time v-if="!groupByReview" class="font-base">
           {{ group.createdAtDisplay }}
         </time>
-        <span class="font-base">
+        <span class="sqh-reviewer font-base">
           {{ t("scenarioQuality.reviewer") }}：{{ group.reviewerName }}
         </span>
       </header>
@@ -112,7 +114,7 @@
         @click="handleSelect(row.record)"
       >
         <span class="sqh-heading flex-between gap-8">
-          <span class="sqh-target font-md font-bold">
+          <span class="sqh-target font-base font-bold">
             <span v-if="row.targetScopeDisplay" class="sqh-scope">
               {{ row.targetScopeDisplay }}
             </span>
@@ -244,32 +246,44 @@ function handleSelect(record: QualityHistoryRecord) {
 
 .sqh-card {
   overflow: hidden;
-  border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
+  flex-shrink: 0;
+  border: 1px solid var(--dm-border);
+  border-radius: 5px;
   background: var(--dm-bg-container);
 }
 
 .sqh-card-header {
-  gap: 8px;
-  padding: 14px;
-  border-bottom: 1px solid var(--dm-border-2);
-  background: var(--dm-fill-3);
+  gap: 2px;
+  padding: 12px;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-bg-elevated);
   color: var(--dm-text);
+  line-height: 22px;
 }
 
 .sqh-current-empty {
-  padding: 14px;
+  padding: 14px 12px;
   color: var(--dm-text-3);
   text-align: left;
+}
+
+/* 审核状态保留主文字层级，审核人与正文共用较柔和的场景文字色。 */
+.sqh-reviewing {
+  color: var(--dm-text);
+}
+
+.sqh-reviewer,
+.sqh-content {
+  color: var(--sip-review-text, var(--dm-text));
 }
 
 .sqh-record {
   position: relative;
   width: 100%;
-  gap: 10px;
-  padding: 14px;
+  gap: 8px;
+  padding: 14px 12px;
   border: 0;
-  border-bottom: 1px solid var(--dm-border-2);
+  border-bottom: 1px solid var(--dm-border);
   color: inherit;
   background: var(--dm-bg-container);
   text-align: left;
@@ -278,7 +292,7 @@ function handleSelect(record: QualityHistoryRecord) {
 
 .sqh-record-main {
   width: 100%;
-  gap: 10px;
+  gap: 8px;
   padding: 0;
   border: 0;
   color: inherit;
@@ -287,8 +301,9 @@ function handleSelect(record: QualityHistoryRecord) {
   cursor: pointer;
 }
 
-.sqh-record--deleted {
-  opacity: 0.45;
+/* 当前批注正文带 24px 删除钮，减少底部 2px 留白以对齐普通记录节奏。 */
+.sqh-record--current {
+  padding-bottom: 12px;
 }
 
 .sqh-comment-line {
@@ -302,7 +317,6 @@ function handleSelect(record: QualityHistoryRecord) {
   min-width: 0;
   padding: 0;
   border: 0;
-  color: inherit;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -318,7 +332,7 @@ function handleSelect(record: QualityHistoryRecord) {
   justify-content: center;
   padding: 0;
   border: 0;
-  color: var(--dm-text-3);
+  color: var(--dm-text-2);
   font-size: 0.14rem;
   line-height: 1;
   background: transparent;
@@ -359,15 +373,44 @@ function handleSelect(record: QualityHistoryRecord) {
 }
 
 .sqh-severity {
+  flex-shrink: 0;
   margin-inline-end: 0;
-  padding: 3px 12px;
-  border-radius: 16px;
+  padding: 0 10px;
+  border-color: currentColor;
+  border-radius: 12px;
   background: transparent;
-  line-height: 20px;
+  line-height: 22px;
+}
+
+/* 语义色只强调等级文字和轮廓，不给整枚标签填充底色。 */
+.sqh-severity.ant-tag-red {
+  color: var(--sip-review-error, var(--dm-error));
+}
+
+.sqh-severity.ant-tag-gold {
+  color: var(--sip-review-warning, var(--dm-warning));
+}
+
+/* 已删除对象单独弱化文字，避免透明度同时削弱分隔线和正文可读性。 */
+.sqh-record--deleted,
+.sqh-record--deleted:hover,
+.sqh-record--deleted:focus-visible {
+  color: var(--dm-text-3);
+  background: var(--sip-review-deleted-bg, var(--dm-fill-4));
+}
+
+.sqh-record--deleted .sqh-severity {
+  color: inherit;
+  border-color: currentColor;
+}
+
+.sqh-record--deleted .sqh-content {
+  color: inherit;
 }
 
 .sqh-content {
   white-space: pre-wrap;
+  line-height: 22px;
 }
 
 .sqh-time {

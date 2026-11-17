@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
   unregisterCollectors.forEach((unregister) => unregister?.());
 });
 
-/** 先写好全局标签属性再挂载公共面板，避免后续替换 objects 清掉画布对象。 */
+/** 初始化完整面板配置，仅向宿主下发普通标签选项；挂载前写好全局属性，避免清掉画布对象。 */
 async function loadData() {
   const taskId = getRouteId(route.params.taskId);
   const itemId = getRouteId(route.params.itemId);
@@ -161,9 +161,10 @@ async function loadData() {
       t("scenarioIframeLayout.globalLabels"),
     );
     schemasByLabel.value = toLabelSchemas(config);
-    catalog = (Array.isArray(config.labels) ? config.labels : []).map(
-      (label) => ({ id: label.labelId, name: label.labelName }),
-    );
+    // 画布只能用普通标签创建对象，全局标签与操作片段仍留在完整配置中供面板使用。
+    catalog = (Array.isArray(config.labels) ? config.labels : [])
+      .filter((label) => label.labelType === "NORMAL")
+      .map((label) => ({ id: label.labelId, name: label.labelName }));
     const objects = toGlobalLabelPanelObjects(config);
     baseGlobalObjects.value = objects;
     publishGlobalObjects(objects);

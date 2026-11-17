@@ -1,25 +1,27 @@
 <template>
-  <main class="scenario-iframe-page">
-    <a-empty
-      v-if="!panelState.ready"
-      class="sip__empty"
-      :description="panelState.message"
-    />
-    <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
-      <ScenarioMessageManager
-        :platform-type="getPanelPlatformType(panelState)"
-        :message-events="panelState.messageEvents"
-      >
-        <template #default="{ messageListeners, messageProps }">
-          <component
-            :is="panelState.component"
-            v-bind="messageProps"
-            v-on="messageListeners"
-          />
-        </template>
-      </ScenarioMessageManager>
-    </section>
-  </main>
+  <a-config-provider :theme="panelTheme">
+    <main class="scenario-iframe-page">
+      <a-empty
+        v-if="!panelState.ready"
+        class="sip__empty"
+        :description="panelState.message"
+      />
+      <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
+        <ScenarioMessageManager
+          :platform-type="getPanelPlatformType(panelState)"
+          :message-events="panelState.messageEvents"
+        >
+          <template #default="{ messageListeners, messageProps }">
+            <component
+              :is="panelState.component"
+              v-bind="messageProps"
+              v-on="messageListeners"
+            />
+          </template>
+        </ScenarioMessageManager>
+      </section>
+    </main>
+  </a-config-provider>
 </template>
 
 <script setup lang="ts">
@@ -27,6 +29,7 @@ import { computed, onBeforeUnmount, watch } from "vue";
 import { useRoute } from "vue-router";
 import { DEFAULT_LOCALE } from "@/constants/global";
 import { setLocale } from "@/locales";
+import { useThemeStore } from "@/stores/theme";
 
 import { getScenarioLayout } from "./layouts";
 import { SCENARIO_MISSING_PARAMS_MESSAGE } from "./config";
@@ -50,6 +53,29 @@ interface ScenarioPanelState {
 }
 
 const route = useRoute();
+const themeStore = useThemeStore();
+// 仅覆盖场景深色控件；浅色继承 App，浮层通过 ConfigProvider 同步令牌。
+const panelTheme = computed(() => ({
+  token: themeStore.isDark
+    ? {
+        colorBgLayout: "#0b1220",
+        colorBgContainer: "#0f1726",
+        colorBgElevated: "#111c2d",
+        colorBorder: "#2a405d",
+        colorBorderSecondary: "#20314a",
+        colorText: "#dce6f5",
+        colorTextSecondary: "#8798b1",
+        colorTextTertiary: "#697b95",
+        colorTextQuaternary: "#697b95",
+        colorTextPlaceholder: "#697b95",
+        colorPrimaryBg: "#102340",
+        colorPrimaryBgHover: "#1d2f49",
+        controlItemBgActive: "#102340",
+        controlItemBgActiveHover: "#1d2f49",
+        controlItemBgHover: "#1d2f49",
+      }
+    : {},
+}));
 // 仅初始化时读取语言；主题由 App 的 Store 统一初始化。
 setLocale(
   typeof route.query.locale === "string" ? route.query.locale : DEFAULT_LOCALE,
@@ -133,6 +159,34 @@ function getPanelPlatformType(state: ScenarioPanelState): ScenarioPlatformType {
 }
 </script>
 
+<style lang="less">
+/* 根节点限定在场景 iframe，兼顾挂到 body 的浮层；卸载时已有逻辑移除标识。 */
+html.theme-dark.scenario-embedded-page {
+  --dm-bg-layout: #0b1220;
+  --dm-bg-container: #0b1220;
+  --dm-bg-elevated: #111c2d;
+  --dm-border: #2a405d;
+  --dm-border-2: #20314a;
+  --dm-border-disabled: #20314a;
+  --dm-text: #dce6f5;
+  --dm-text-2: #8798b1;
+  --dm-text-3: #697b95;
+  --dm-text-4: #697b95;
+  --dm-primary-bg: #102340;
+  --dm-primary-bg-hover: #1d2f49;
+  --dm-item-active-bg: #102340;
+  --dm-item-hover-bg: #1d2f49;
+  --sip-object-bg: #111c2d;
+  --sip-review-deleted-bg: #111827;
+  --sip-review-error: #ff4d4f;
+  --sip-review-warning: #faad14;
+  --sip-review-sample-icon: #b7c4d7;
+  --sip-review-text: #b7c4d7;
+  --sip-comment-body: #0f1726;
+  --sip-comment-primary: #2f6ff6;
+}
+</style>
+
 <style scoped lang="less">
 .scenario-iframe-page {
   /* 使用可用宽度，避免内容纵向滚动后 100vw 额外包含滚动条宽度。 */
@@ -149,5 +203,10 @@ function getPanelPlatformType(state: ScenarioPanelState): ScenarioPlatformType {
 .sip__panel {
   flex: 1;
   min-height: 0;
+}
+
+/* 普通对象使用独立底色，选中态继续由模板自身的主题变量控制。 */
+:deep(.scenario-label-panel .sof-item:not(.sof-item--active)) {
+  background: var(--sip-object-bg, transparent);
 }
 </style>

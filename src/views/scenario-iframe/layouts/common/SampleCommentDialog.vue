@@ -1,5 +1,7 @@
 <template>
   <a-modal
+    class="sample-comment-modal"
+    :width="480"
     :open="true"
     :title="t('scenarioIframeLayout.sampleComment')"
     :confirm-loading="submitting"
@@ -15,6 +17,7 @@
     @cancel="handleCancel"
     @ok="handleSubmit"
   >
+    <template #closeIcon><CloseCircleOutlined /></template>
     <a-form layout="vertical" class="sample-comment-dialog">
       <a-form-item
         :label="t('scenarioIframeLayout.sampleCommentContent')"
@@ -48,6 +51,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import { CloseCircleOutlined } from "@ant-design/icons-vue";
 
 import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 import type { ScenarioRegisterMessageHandler } from "@/views/scenario-iframe/type";
@@ -225,8 +229,165 @@ async function handleSubmit() {
 }
 </script>
 
+<style lang="less">
+/* 公共弹窗按场景设计稿布局，颜色继续随 iframe 主题切换。 */
+.sample-comment-modal {
+  .ant-modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--dm-border-2);
+    border-radius: 6px;
+    background: var(--sip-comment-body, var(--dm-bg-container));
+  }
+
+  .ant-modal-header {
+    margin: 0;
+    padding: 16px 48px 16px 14px;
+    border-bottom: 1px solid var(--dm-border-2);
+    background: var(--dm-bg-container);
+  }
+
+  .ant-modal-title {
+    color: var(--dm-text);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 23px;
+  }
+
+  .ant-modal-close {
+    top: 11px;
+    inset-inline-end: 10px;
+    width: 32px;
+    height: 32px;
+    color: var(--dm-text-2);
+    font-size: 18px;
+  }
+
+  /* 图标尺寸独立于关闭按钮的点击区域，避免组件默认字号影响。 */
+  .ant-modal-close .anticon,
+  .ant-modal-close .anticon svg {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  .ant-modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 15px 26px;
+  }
+
+  .ant-modal-footer {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    gap: 16px;
+    margin: 0;
+    padding: 14px 16px;
+    border-top: 1px solid var(--dm-border-2);
+    background: var(--dm-bg-container);
+  }
+
+  .ant-modal-footer .ant-btn {
+    min-width: 72px;
+    height: 34px;
+    margin-inline-start: 0;
+    border-radius: 3px;
+    border-color: var(--dm-border);
+    background: var(--dm-bg-elevated);
+    color: var(--sip-review-text, var(--dm-text));
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: none;
+  }
+
+  /* 清除组件库相邻按钮的默认外边距，实际间距只由 16px gap 控制。 */
+  .ant-modal-footer .ant-btn + .ant-btn:not(.ant-dropdown-trigger) {
+    margin-inline-start: 0;
+  }
+
+  .ant-modal-footer .ant-btn-primary {
+    border-color: var(--sip-comment-primary, var(--dm-primary));
+    background: var(--sip-comment-primary, var(--dm-primary));
+    color: #fff;
+  }
+
+  .ant-modal-footer .ant-btn:hover {
+    border-color: var(--dm-primary-hover);
+  }
+
+  .ant-modal-footer .ant-btn-primary:hover {
+    background: var(--dm-primary-hover);
+  }
+}
+</style>
+
 <style scoped lang="less">
 .sample-comment-dialog {
-  padding-top: 8px;
+  :deep(.ant-form-item) {
+    margin-bottom: 16px;
+  }
+
+  :deep(.ant-form-item:last-child) {
+    margin-bottom: 0;
+  }
+
+  :deep(.ant-form-item-label) {
+    padding-bottom: 6px;
+  }
+
+  :deep(.ant-form-item-label > label),
+  :deep(.ant-radio-wrapper) {
+    color: var(--sip-review-text, var(--dm-text));
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  :deep(.ant-form-item-label > label) {
+    font-weight: 600;
+  }
+
+  :deep(textarea.ant-input) {
+    min-height: 82px;
+    height: 82px;
+    padding: 6px 12px;
+    border-color: var(--dm-border);
+    border-radius: 4px;
+    background: var(--dm-bg-elevated);
+    color: var(--dm-text);
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  :deep(textarea.ant-input:focus) {
+    border-color: var(--dm-primary);
+  }
+
+  :deep(textarea.ant-input-status-error) {
+    border-color: var(--dm-error);
+  }
+
+  :deep(.ant-radio-group) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  :deep(.ant-radio-wrapper) {
+    margin-inline-end: 0;
+  }
+
+  :deep(.ant-radio-inner) {
+    border-color: var(--dm-border);
+    background: var(--dm-bg-elevated);
+  }
+
+  :deep(.ant-radio-checked .ant-radio-inner) {
+    border-color: var(--sip-comment-primary, var(--dm-primary));
+    background: var(--sip-comment-primary, var(--dm-primary));
+  }
 }
 </style>
