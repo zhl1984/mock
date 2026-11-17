@@ -19,7 +19,10 @@ const { t } = useI18n();
 /** 图片加载失败时切换为占位块，避免浏览器展示破图图标。 */
 const imageFailed = ref(false);
 
-const imageUrl = computed(() => resolveSampleImageUrl(props.sample.imagePath));
+/** 列表优先加载缩略图；空地址回退原图，预览仍使用样本原始 imagePath。 */
+const imageUrl = computed(() =>
+  resolveSampleImageUrl(props.sample.thumbnailPath || props.sample.imagePath),
+);
 /** 地址为空或加载失败时都需要展示占位块。 */
 const showPlaceholder = computed(() => !imageUrl.value || imageFailed.value);
 /** 内容区按产品规则仅展示分页推导的样本编号。 */

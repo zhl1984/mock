@@ -27,7 +27,7 @@
 
 样本卡片（桌面端按 4～6 列均衡排布）：
 
-- 缩略图：`DatasetSample.imagePath`，为空或加载失败时展示占位块。
+- 缩略图优先使用 `DatasetSample.thumbnailPath`，为空（含纯空白）时回退 `imagePath`；两者都为空或加载失败时展示占位块。大图预览继续使用 `imagePath`。
 - 内容区：仅展示按分页推导的样本编号，文案为「样本 {no}」，不展示样本名称等其他信息。
 - 样本编号按当前累计列表中的顺序从 1 连续递增。
 
@@ -64,9 +64,9 @@
 
 ## 接口依赖
 
-- `GET /datasets/samples/pageList`：按 `datasetId`、`pageNo`、`pageSize` 分页查询样本，返回 `list[{ itemId, imagePath, name }]`、`total`、`pageNo`、`pageSize`。
+- `GET /datasets/samples/pageList`：按 `datasetId`、`pageNo`、`pageSize` 分页查询样本，返回 `list[{ itemId, imagePath, thumbnailPath, name }]`、`total`、`pageNo`、`pageSize`。
 - `GET /datasets`：由数据集 Store 提供，详情页复用其集合获取基本信息。
-- API 层将 `itemId` 映射为页面模型的 `id`，`imagePath` 与 `name` 的 null 值原样保留。
+- API 层将 `itemId` 映射为页面模型的 `id`，`imagePath`、`thumbnailPath` 与 `name` 的 null 值原样保留；缺省缩略图归一为 null，原图含义不变。
 
 ## 验收标准
 

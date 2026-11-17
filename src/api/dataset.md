@@ -306,7 +306,8 @@ GET /datasets/samples/pageList
 |»» total|integer(int64)|false|none||样本总数|
 |»» list|array|false|none||样本列表。|
 |»»» itemId|integer(int64)|false|none||数据单元 ID|
-|»»» imagePath|string¦null|false|none||图片地址，可能为空|
+|»»» imagePath|string¦null|false|none||原图地址，可能为空，含义不变|
+|»»» thumbnailPath|string¦null|false|none||缩略图地址，列表优先使用，为空时回退 imagePath|
 |»»» name|string¦null|false|none||样本名称，可能为空|
 
 <a id="opIdlistDatasets"></a>
