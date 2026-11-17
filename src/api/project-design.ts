@@ -1,4 +1,5 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
+import { getLlmProjectStatusMap } from "@/api/llm-image-project/project-status";
 import {
   projectDesignSeeds,
   embodiedProjectDesignSeed,
@@ -141,7 +142,13 @@ async function readSnapshot(): Promise<ProjectDesignSnapshot> {
  * 返回独立副本，调用方排序和展示格式化不会修改存储中的原始数据。
  */
 export async function getProjectDesignRows(): Promise<ProjectListItem[]> {
-  return (await readSnapshot()).rows;
+  const rows = (await readSnapshot()).rows;
+  const statuses = await getLlmProjectStatusMap();
+  return rows.map((row) =>
+    statuses.has(row.projectCode)
+      ? { ...row, projectStatus: statuses.get(row.projectCode)! }
+      : row,
+  );
 }
 
 /**

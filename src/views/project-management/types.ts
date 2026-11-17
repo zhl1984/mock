@@ -3,6 +3,7 @@ import type {
   ProjectDetail,
   ProjectListItem,
 } from "@/api/project";
+import type { LlmImageConfig } from "@/api/llm-image-project/types";
 import type { ProjectTypeCategoryKey } from "./project-type-options";
 
 export type ProjectModalMode = "create" | "view";
@@ -68,6 +69,8 @@ export type ProjectCreateFormParams = CreateProjectParams;
 
 /** 项目创建配置的前端只读快照；可选项兼容现有详情接口缺失的设计字段。 */
 export interface ProjectDetailDisplay extends ProjectDetail {
+  /** 创建时完整冻结输入成员、提示词及模型解析契约。 */
+  llmImage?: LlmImageConfig;
   projectType?: string;
   startDate?: string;
   datasetName?: string;

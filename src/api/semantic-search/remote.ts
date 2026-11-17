@@ -48,17 +48,24 @@ interface Result<T> {
   message?: string;
   data?: T;
 }
-/** Only this API module adapts the demo transport, with no mock fallback on errors. */
+/** 专用本地设计服务可经同源代理转发；缺省保持已有远端请求。 */
+export interface RemoteRequestTransport {
+  baseURL: string;
+}
+
+/** API层统一适配业务响应；本地代理仅覆盖传输地址，不提供mock回退。 */
 export async function remoteRequest<T>(
   method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   data?: unknown,
+  transport?: RemoteRequestTransport,
 ): Promise<T> {
   try {
     const response = await client.request<Result<T>>({
       method,
       url: path,
       data,
+      ...(transport ? { baseURL: transport.baseURL } : {}),
       ...(data instanceof Blob
         ? { headers: { "Content-Type": "application/octet-stream" } }
         : {}),
@@ -78,8 +85,15 @@ export async function remoteRequest<T>(
   }
 }
 /** Fetch durable server state; images and upload metadata are real, not seed data. */
-export async function loadRemoteState(): Promise<SearchState> {
-  const state = await remoteRequest<SearchState>("GET", "/state");
+export async function loadRemoteState(
+  transport?: RemoteRequestTransport,
+): Promise<SearchState> {
+  const state = await remoteRequest<SearchState>(
+    "GET",
+    "/state",
+    undefined,
+    transport,
+  );
   if (
     !state ||
     !Array.isArray(state.datasets) ||

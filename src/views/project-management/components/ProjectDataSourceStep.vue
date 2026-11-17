@@ -16,6 +16,9 @@ const props = defineProps<{
   draft: import("../types").ProjectFormDraft;
   snapshot?: ProjectDetailDisplay;
 }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: ProjectDataSourceForm): void;
+}>();
 const { t } = useI18n();
 const datasetStore = useDatasetStore();
 const formRef = ref<FormInstance>();
@@ -26,6 +29,9 @@ watch(
   (value) => Object.assign(form, value),
   { deep: true },
 );
+
+// 数据集切换立即同步父级，试标配置与最终提交共享同一来源。
+watch(form, () => emit("update:modelValue", { ...form }));
 
 const datasetOptions = computed(() => {
   // 详情优先使用保存的名称和样本数，不被当前数据集列表覆盖。
@@ -73,15 +79,18 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
+/** 同步所选数据集类型，不借用其他数据集的演示样本。 */
 function handleDatasetChange(datasetId: unknown): void {
   const dataset = datasetStore.datasets.find((item) => item.id === datasetId);
   form.dataType = dataset?.dataType ?? "";
 }
 
+/** 保留数据来源和批次大小的必填校验。 */
 async function validate(): Promise<void> {
   await formRef.value?.validate();
 }
 
+/** 收集当前已选择的数据源快照。 */
 function getForm(): ProjectDataSourceForm {
   return { ...form };
 }

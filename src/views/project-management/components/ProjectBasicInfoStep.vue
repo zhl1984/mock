@@ -21,6 +21,9 @@ const props = defineProps<{
   draft: import("../types").ProjectFormDraft;
   editable?: boolean;
 }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: ProjectBasicInfoForm): void;
+}>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const form = reactive({ ...props.modelValue });
@@ -43,13 +46,28 @@ const activeCategory = computed(
       (category) => category.value === form.projectTypeCategory,
     ) ?? projectTypeCategories[0],
 );
-const projectTypeOptions = computed(() => activeCategory.value.options);
+/** 项目专属类型在当前入口扩展，不改变传统模板和模型设计器共用目录。 */
+const projectTypeOptions = computed<ProjectTypeOption[]>(() => {
+  if (activeCategory.value.value !== "large-model")
+    return activeCategory.value.options;
+  return [
+    {
+      value: "llm-image-annotation",
+      label: t("llmImageProject.type"),
+      description: t("llmImageProject.typeDescription"),
+    },
+    ...activeCategory.value.options,
+  ];
+});
 
 watch(
   () => props.modelValue,
   (value) => Object.assign(form, value),
   { deep: true },
 );
+
+// 创建页后续分区依赖即时类型，不能等提交时才收集 getForm。
+watch(form, () => emit("update:modelValue", { ...form }));
 
 const rules: Record<string, Rule[]> = {
   projectName: [
@@ -105,6 +123,7 @@ async function validate(): Promise<void> {
   }
 }
 
+/** 返回当前基础信息快照，保持其他项目原提交协议。 */
 function getForm(): ProjectBasicInfoForm {
   return { ...form };
 }
@@ -235,6 +254,7 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
       </div>
     </a-form-item>
 
+    <slot name="llm-prompt" />
     <div class="pc-field-row flex flex-wrap gap-16">
       <a-form-item
         :label="t('projectManagement.createPage.dateRange')"

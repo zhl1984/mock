@@ -1,11 +1,23 @@
 <script setup lang="ts">
 import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
 import UnifiedDatasetSettings from "../components/UnifiedDatasetSettings.vue";
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { getDatasetSamplesApi, type DatasetSample } from "@/api/dataset";
+import {
+  LLM_DEMO_DATASET_ID,
+  LLM_VIDEO_DEMO_DATASET_ID,
+} from "@/api/llm-image-project/demo-dataset";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
@@ -16,6 +28,9 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import SearchImageDetail from "@/views/semantic-search/components/SearchImageDetail.vue";
+import type { LlmPublishedResult } from "@/api/llm-image-project/types";
+import DatasetAnnotationResults from "./components/DatasetAnnotationResults.vue";
+import DatasetResultOverlay from "./components/DatasetResultOverlay.vue";
 import DatasetImageInformation from "./components/DatasetImageInformation.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
 import { resolveSampleImageUrl } from "./utils";
@@ -60,6 +75,8 @@ const hasSearchSettings = computed(() =>
     referenceCopy.value?.search ||
       referenceCopy.value?.importDesign ||
       (!detail.value?.sourceDatasetId &&
+        datasetId.value !== LLM_DEMO_DATASET_ID &&
+        datasetId.value !== LLM_VIDEO_DEMO_DATASET_ID &&
         (importDesign.value || (datasetId.value && datasetId.value >= 910001))),
   ),
 );
@@ -95,6 +112,19 @@ const previewImages = computed(() =>
 const previewSample = computed(() =>
   samples.value.find((sample) => String(sample.id) === previewSampleId.value),
 );
+const selectedResult = shallowRef<LlmPublishedResult | null>(null);
+/** 画布仅接受当前数据集、当前样本的单一正式版本，切换时立即屏蔽旧值。 */
+const previewResult = computed(() => {
+  const result = selectedResult.value;
+  return result?.datasetId === datasetId.value &&
+    result?.sampleId === previewSampleId.value
+    ? result
+    : null;
+});
+/** 结果侧栏明确发出当前选择；空分组和加载期间同步清除叠加。 */
+function handleResultSelect(result: LlmPublishedResult | null): void {
+  selectedResult.value = result;
+}
 const previewIds = computed(() => previewImages.value.map((image) => image.id));
 
 /** 递增的请求标识，用于丢弃快速翻页时后到的过期响应。 */
@@ -307,6 +337,7 @@ function handleSampleClick(sample: DatasetSample): void {
 /** 关闭只清理当前预览身份，保留分页和样本列表。 */
 function handlePreviewClose(): void {
   previewSampleId.value = undefined;
+  selectedResult.value = null;
 }
 /** 缩略图及前后导航只选择当前页真实存在的图片。 */
 function handlePreviewMove(id: string): void {
@@ -464,17 +495,42 @@ watch(datasetId, () => {
         :sample-id="previewSampleId"
         :ids="previewIds"
         :images="previewImages"
+        :external-overlay-key="previewResult?.id"
+        :external-overlay-available="
+          Boolean(previewResult?.result.objects.length)
+        "
         @close="handlePreviewClose"
         @move="handlePreviewMove"
       >
-        <template #information="{ width, height }">
-          <DatasetImageInformation
-            v-if="previewSample"
-            :sample="previewSample"
-            :width="width"
-            :height="height"
-            :dataset-name="detail?.name"
+        <template #overlay="{ visible, selectedObject, selectObject }">
+          <DatasetResultOverlay
+            v-if="visible && previewResult"
+            :result="previewResult"
+            :selected-object="selectedObject"
+            @select="selectObject"
           />
+        </template>
+        <template
+          #information="{ width, height, selectedObject, selectObject }"
+        >
+          <DatasetAnnotationResults
+            v-if="previewSample && datasetId"
+            :key="datasetId + ':' + previewSample.id"
+            :dataset-id="datasetId"
+            :sample-id="String(previewSample.id)"
+            :selected-object="selectedObject"
+            @select="handleResultSelect"
+            @select-object="selectObject"
+          >
+            <template #file-information>
+              <DatasetImageInformation
+                :sample="previewSample"
+                :width="width"
+                :height="height"
+                :dataset-name="detail?.name"
+              />
+            </template>
+          </DatasetAnnotationResults>
         </template>
       </SearchImageDetail>
     </div>

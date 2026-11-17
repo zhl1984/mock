@@ -1,4 +1,10 @@
 import { getSearchDesignSamples } from "@/api/semantic-search/dataset-adapter";
+import {
+  LLM_DEMO_DATASET_ID,
+  getLlmDesignSamples,
+  LLM_VIDEO_DEMO_DATASET_ID,
+  getLlmVideoDesignSamples,
+} from "@/api/llm-image-project/demo-dataset";
 import http from "@/api/http";
 import { getDatasetCatalog } from "@/api/dataset-catalog";
 import { i18n } from "@/locales";
@@ -188,6 +194,9 @@ export type DatasetSample = {
   /** 图片本身的入库时间，不使用数据集创建时间代替。 */
   ingestedAt?: string | null;
   vectorState?: "ready" | "running" | "failed" | "none" | null;
+  /** 视频标注样本仅在来源明确的派生帧中提供，不从文件名推断。 */
+  sourceVideo?: string;
+  timestamp?: number;
 };
 
 export type DatasetSampleListParams = {
@@ -266,6 +275,11 @@ export async function getDatasetSamplesApi(
 ): Promise<DatasetSampleListResult> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? DATASET_SAMPLE_DEFAULT_PAGE_SIZE;
+  // 独立设计样例在项目与数据集中使用同一批素材，真实数据集继续原接口。
+  if (params.datasetId === LLM_DEMO_DATASET_ID)
+    return getLlmDesignSamples(page, pageSize);
+  if (params.datasetId === LLM_VIDEO_DEMO_DATASET_ID)
+    return getLlmVideoDesignSamples(page, pageSize);
   // 引用副本只读取冻结的样本URL，不请求后端不存在的副本主键。
   if (params.datasetId >= 10_000_000_000_000) {
     const copy = (await getDatasetCatalog()).copies.find(

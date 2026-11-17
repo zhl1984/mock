@@ -7,6 +7,7 @@ const props = defineProps<{
   qualityMode: boolean;
   timelineVisible: boolean;
   busy: boolean;
+  modeLocked?: boolean;
 }>();
 const emit = defineEmits<{
   qualityModeChange: [enabled: boolean];
@@ -61,6 +62,8 @@ function handleOpenChange(value: boolean): void {
 
 /** 开关只发出目标模式，由工作台负责路由及权限状态。 */
 function handleQualityChange(value: boolean | string | number): void {
+  // 真实任务的角色由业务上下文决定，设置开关不能提升编辑权限。
+  if (props.modeLocked) return;
   emit("qualityModeChange", Boolean(value));
 }
 
@@ -112,12 +115,12 @@ onBeforeUnmount(() => {
               <Switch
                 id="aws-quality-mode"
                 :checked="qualityMode"
-                :disabled="busy"
+                :disabled="busy || modeLocked"
                 size="small"
                 @change="handleQualityChange"
               />
             </div>
-            <div class="aws-row">
+            <div v-if="!modeLocked" class="aws-row">
               <label for="aws-timeline" class="font-sm">时间轴</label>
               <Switch
                 id="aws-timeline"
@@ -128,7 +131,7 @@ onBeforeUnmount(() => {
             </div>
             <Button
               class="aws-clear font-sm"
-              :disabled="busy"
+              :disabled="busy || modeLocked"
               block
               @click="emit('clearData')"
               >清除数据</Button

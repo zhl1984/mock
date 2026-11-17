@@ -4,6 +4,12 @@ import { taskManagementProjectSeeds } from "@/api/task-management-projects";
 import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
 import { getMedicalProjectTaskRows } from "@/api/medical-project-task";
 import { i18n } from "@/locales";
+import { getLlmTaskRows } from "@/api/llm-image-project/task-adapter";
+import {
+  decideLlmTask,
+  getLlmProject,
+  runLlmPendingTasks,
+} from "@/api/llm-image-project";
 import {
   getPointCloudProjectTaskRows,
   migratePointCloudProjectTaskRows,
@@ -25,6 +31,10 @@ export type ProjectTaskRow = {
   processedSamples: number;
   assigneeName?: string;
   rework?: boolean;
+  /** 本类项目的状态说明独立于原任务主状态，不影响传统任务筛选。 */
+  llmState?: string;
+  isTrial?: boolean;
+  reviewLevel?: number;
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
@@ -163,6 +173,8 @@ function isTaskRows(value: unknown): value is ProjectTaskRow[] {
 export async function getProjectTaskMockRows(
   projectCode: string,
 ): Promise<ProjectTaskRow[]> {
+  const llmRows = await getLlmTaskRows(projectCode);
+  if (llmRows) return llmRows;
   const saved = await readMockStorage(
     `${STORAGE_PREFIX}${projectCode}`,
     isTaskRows,
@@ -260,6 +272,10 @@ export async function applyProjectTaskReviewDecision(
   reviewTaskId: string,
   decision: ProjectTaskReviewDecision,
 ): Promise<ProjectTaskRow[]> {
+  if (await getLlmProject(projectCode)) {
+    await decideLlmTask(projectCode, reviewTaskId, decision);
+    return (await getLlmTaskRows(projectCode)) ?? [];
+  }
   const rows = await getProjectTaskMockRows(projectCode);
   const reviewTask = rows.find((row) => row.id === reviewTaskId);
   if (reviewTask?.type === "review" && decision === "pass") {
@@ -283,6 +299,10 @@ export async function submitProjectAnnotationTask(
   projectCode: string,
   annotationTaskId: string,
 ): Promise<ProjectTaskRow[]> {
+  if (await getLlmProject(projectCode)) {
+    await runLlmPendingTasks(projectCode, annotationTaskId);
+    return (await getLlmTaskRows(projectCode)) ?? [];
+  }
   const rows = await getProjectTaskMockRows(projectCode);
   const annotationTask = rows.find((row) => row.id === annotationTaskId);
   if (annotationTask?.type === "annotation") {

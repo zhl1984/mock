@@ -4,6 +4,12 @@ import { defineStore } from "pinia";
 
 import { getSearchDesignDatasets } from "@/api/semantic-search/dataset-adapter";
 import {
+  getLlmDesignDataset,
+  getLlmVideoDesignDataset,
+  LLM_DEMO_DATASET_ID,
+  LLM_VIDEO_DEMO_DATASET_ID,
+} from "@/api/llm-image-project/demo-dataset";
+import {
   getUnifiedImportState,
   type ImportDesignRecord,
 } from "@/api/dataset-import-design";
@@ -66,11 +72,19 @@ export const useDatasetStore = defineStore("dataset", () => {
         const previous = datasets.value;
         const platformRows =
           data?.list ?? previous.filter((item) => item.id < 910001);
-        const searchRows =
+        const sourceRows =
           search.status === "fulfilled"
             ? design
             : previous.filter((item) => item.id >= 910001);
+        // 独立样例每次只追加一次；来源加载失败的旧集合可能已包含样例。
+        const searchRows = sourceRows.filter(
+          (item) =>
+            item.id !== LLM_DEMO_DATASET_ID &&
+            item.id !== LLM_VIDEO_DEMO_DATASET_ID,
+        );
         datasets.value = [
+          getLlmDesignDataset(),
+          getLlmVideoDesignDataset(),
           ...platformRows.filter(
             (item) => !searchRows.some((row) => row.id === item.id),
           ),

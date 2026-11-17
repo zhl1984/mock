@@ -43,6 +43,8 @@ const iconPaths: Record<string, string> = {
   "text-answer-selection":
     "M4 4h10M4 8h9M4 12h6M4 16h6M4 20h11M16 11l1.5 3 3.5.5-2.5 2.5.5 3.5-3-1.5-3 1.5.5-3.5-2.5-2.5 3.5-.5 1.5-3Z",
   // 大模型：多维表格和评测清单。
+  "large-model-image":
+    "M4 4h12v12H4V4ZM4 12l4-4 4 4 2-2 2 2M17 8h4v12h-9v-3M8 6v1M18 3v3M16.5 4.5h3",
   "large-model-table":
     "M7 3h14v13H7V3ZM7 7h14M12 3v13M17 3v13M7 11h14M3 7v14h14M3 16h4M12 16v5",
   "large-model-evaluation":
@@ -70,8 +72,11 @@ const iconPaths: Record<string, string> = {
     "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 10v2a6 6 0 0 0 12 0v-2M12 18v3M9 21h6M3 7v6M21 7v6",
 };
 
-// 图标只按项目类型值读取，不改变表单选项、提交值及其他模块的分类符号。
-const path = computed(() => iconPaths[props.type]);
+// 大模型图像标注复用2D图像图形；仅映射显示，不改变项目类型和提交值。
+const path = computed(
+  () =>
+    iconPaths[props.type === "llm-image-annotation" ? "image-2d" : props.type],
+);
 </script>
 
 <template>

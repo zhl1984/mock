@@ -56,6 +56,78 @@ beforeEach(() => {
 });
 
 describe("项目标签模板", () => {
+  it("大模型图像项目允许不选模板并提供图像兼容选项", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(ProjectLabelTemplateStep, {
+      mode: "create",
+      modelValue: draft.labelTemplate,
+      draft: {
+        ...draft,
+        basic: {
+          ...draft.basic,
+          projectTypeCategory: "large-model",
+          projectType: "llm-image-annotation",
+        },
+      },
+    });
+    app.use(i18n).use(Antd);
+    const exposed = app.mount(
+      container,
+    ) as unknown as ProjectStepExpose<ProjectLabelTemplateForm>;
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-select-disabled")).toBeNull(),
+    );
+    await expect(exposed.validate()).resolves.toBeUndefined();
+    container
+      .querySelector<HTMLElement>(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector(".ant-select-item-option"),
+      ).not.toBeNull(),
+    );
+    expect(
+      document.body.querySelector(".ant-select-item-option")?.textContent,
+    ).toContain("机动车标签模板");
+  });
+
+  it("大模型图像项目不能保留其他类型已选择的不兼容模板", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(ProjectLabelTemplateStep, {
+      mode: "create",
+      modelValue: { labelTemplateId: "0004" },
+      draft: {
+        ...draft,
+        basic: {
+          ...draft.basic,
+          projectTypeCategory: "large-model",
+          projectType: "llm-image-annotation",
+        },
+      },
+    });
+    app.use(i18n).use(Antd);
+    const exposed = app.mount(
+      container,
+    ) as unknown as ProjectStepExpose<ProjectLabelTemplateForm>;
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".ant-select-disabled")).toBeNull(),
+    );
+    await expect(exposed.validate()).rejects.toBeDefined();
+  });
+
   it("提供单选下拉并要求必选", async () => {
     const container = document.createElement("div");
     document.body.append(container);
