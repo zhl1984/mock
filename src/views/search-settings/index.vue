@@ -9,15 +9,10 @@ import {
   watch,
 } from "vue";
 import { message } from "ant-design-vue";
-import {
-  PlusOutlined,
-  DeleteOutlined,
-  ApiOutlined,
-} from "@ant-design/icons-vue";
+import { ApiOutlined } from "@ant-design/icons-vue";
 import {
   saveSettings,
   testVectorConnection,
-  testStorageConnection,
   testGenerationConnection,
   testMultimodalConnection,
   defaultMultimodalSettings,
@@ -73,10 +68,7 @@ async function load() {
 /** 仅管理员能保存；失败保留全部表单输入。 */
 async function save() {
   if (!form.value || saving.value) return;
-  if (
-    !form.value.endpoint.trim() ||
-    form.value.connections.some((item) => item.enabled && !item.endpoint.trim())
-  ) {
+  if (!form.value.endpoint.trim()) {
     message.warning(tr("endpointRequired"));
     return;
   }
@@ -140,26 +132,6 @@ async function save() {
     saving.value = false;
   }
 }
-/** 连接条目新增到表单，真实凭据不在本轮设计中输入或保存。 */
-function addConnection() {
-  if (!form.value) return;
-  form.value.connections = [
-    ...form.value.connections,
-    {
-      id: `connection-${Date.now()}`,
-      name: "",
-      endpoint: "",
-      bucket: "",
-      prefix: "",
-      enabled: true,
-    },
-  ];
-}
-/** 删除尚未保存的连接配置，仅点击保存才更新文件。 */
-function removeConnection(id: string) {
-  if (form.value)
-    form.value.connections = form.value.connections.filter((c) => c.id !== id);
-}
 const tests = shallowRef<Record<string, { ok: boolean; text: string }>>({});
 const testing = ref<string>();
 let modelRevision = 0;
@@ -190,7 +162,6 @@ watch(
 /** 运行对应服务的真实探针，测试结论仅关联当前配置草稿。 */
 async function testConnection(id: string) {
   if (!form.value || testing.value) return;
-  const connection = form.value.connections.find((item) => item.id === id);
   const modelKey =
     id === "generation" || id === "reranker" || id === "multimodal"
       ? id
@@ -198,11 +169,7 @@ async function testConnection(id: string) {
   const modelService = modelKey ? form.value[modelKey] : undefined;
   if (modelKey && !modelService?.enabled) return;
   const endpoint =
-    id === "vector"
-      ? form.value.endpoint
-      : modelKey
-        ? modelService?.endpoint
-        : connection?.endpoint;
+    id === "vector" ? form.value.endpoint : modelService?.endpoint;
   if (!endpoint?.trim()) {
     message.warning(tr("endpointRequired"));
     return;
@@ -213,9 +180,7 @@ async function testConnection(id: string) {
   }
   const draft = form.value;
   const revision = modelRevision;
-  const parameters = JSON.stringify(
-    id === "vector" ? endpoint : (modelService ?? connection),
-  );
+  const parameters = JSON.stringify(id === "vector" ? endpoint : modelService);
   testing.value = id;
   try {
     const result: ConnectionTest | undefined =
@@ -227,9 +192,7 @@ async function testConnection(id: string) {
             ? await testRerankerConnection({ ...modelService })
             : id === "multimodal" && modelService
               ? await testMultimodalConnection({ ...modelService })
-              : connection
-                ? await testStorageConnection(connection)
-                : undefined;
+              : undefined;
     if (!result?.ok) throw new Error(tr("failed"));
     // 丢弃重置或修改参数期间返回的结果。
     if (
@@ -240,7 +203,7 @@ async function testConnection(id: string) {
           ? draft.endpoint
           : modelKey
             ? draft[modelKey]
-            : draft.connections.find((item) => item.id === id),
+            : undefined,
       ) !== parameters
     )
       return;
@@ -253,12 +216,10 @@ async function testConnection(id: string) {
         text:
           id === "vector"
             ? tr("vectorTestPassed", { dimension: result.dimension ?? 0 })
-            : modelKey
-              ? tr(`${modelKey}TestPassed`, {
-                  model: result.model ?? "",
-                  elapsedMs: result.elapsedMs ?? 0,
-                })
-              : tr("storageTestPassed"),
+            : tr(`${modelKey}TestPassed`, {
+                model: result.model ?? "",
+                elapsedMs: result.elapsedMs ?? 0,
+              }),
       },
     };
   } catch (cause) {
@@ -270,7 +231,7 @@ async function testConnection(id: string) {
           ? draft.endpoint
           : modelKey
             ? draft[modelKey]
-            : draft.connections.find((item) => item.id === id),
+            : undefined,
       ) !== parameters
     )
       return;
@@ -532,63 +493,6 @@ onMounted(load);
           </a-form-item>
         </template>
       </a-form>
-      <a-divider />
-      <div class="flex-between items-center gap-12 m-b-16">
-        <h2 class="font-md font-bold m-0">{{ tr("connections") }}</h2>
-        <a-button @click="addConnection"
-          ><PlusOutlined />{{ tr("addConnection") }}</a-button
-        >
-      </div>
-      <div v-if="form" class="sset-connections">
-        <div
-          v-for="connection in form.connections"
-          :key="connection.id"
-          class="sset-connection pd-20"
-        >
-          <div class="flex-between items-center m-b-16">
-            <a-switch
-              v-model:checked="connection.enabled"
-              :aria-label="tr('enabled')"
-            /><a-tooltip :title="tr('delete')"
-              ><a-button
-                type="text"
-                danger
-                :aria-label="tr('delete')"
-                @click="removeConnection(connection.id)"
-                ><DeleteOutlined /></a-button
-            ></a-tooltip>
-          </div>
-          <a-form layout="vertical" class="sset-grid"
-            ><a-form-item :label="tr('connectionName')"
-              ><a-input v-model:value="connection.name" /></a-form-item
-            ><a-form-item :label="tr('endpoint')" required
-              ><a-input
-                v-model:value="connection.endpoint"
-                :placeholder="tr('endpointPlaceholder')" /></a-form-item
-            ><a-form-item :label="tr('bucket')"
-              ><a-input v-model:value="connection.bucket" /></a-form-item
-            ><a-form-item :label="tr('prefix')"
-              ><a-input v-model:value="connection.prefix" /></a-form-item
-          ></a-form>
-          <div class="items-center gap-8">
-            <a-tooltip :title="tr('serviceTest')"
-              ><a-button
-                :aria-label="tr('serviceTest')"
-                :loading="testing === connection.id"
-                :disabled="!!testing && testing !== connection.id"
-                @click="testConnection(connection.id)"
-                ><template #icon><ApiOutlined /></template></a-button
-            ></a-tooltip>
-            <span
-              v-if="tests[connection.id]"
-              role="status"
-              class="sset-test-result"
-              :class="{ 'sset-test-result--error': !tests[connection.id]?.ok }"
-              >{{ tests[connection.id]?.text }}</span
-            >
-          </div>
-        </div>
-      </div>
       <template #actions
         ><a-button type="primary" :loading="saving" @click="save">{{
           tr("saveConfig")
@@ -602,15 +506,18 @@ onMounted(load);
 </template>
 <style scoped>
 .search-settings-page {
+  --sset-input-width: 400px;
+  --sset-service-gap: 16px;
   height: 100%;
 }
 .sset-service-row {
+  gap: var(--sset-service-gap);
   flex-wrap: nowrap;
   overflow-x: auto;
 }
 .sset-service-row > :deep(.ant-form-item) {
-  flex: 0 0 400px;
-  width: 400px;
+  flex: 0 0 var(--sset-input-width);
+  width: var(--sset-input-width);
 }
 /* 测试控件紧随模型输入，结果增长不挤压模型宽度。 */
 .sset-service-row > .sset-model-field {
@@ -625,8 +532,8 @@ onMounted(load);
   max-width: none;
 }
 .sset-model-controls > :deep(.ant-input) {
-  flex: 0 0 400px;
-  width: 400px;
+  flex: 0 0 var(--sset-input-width);
+  width: var(--sset-input-width);
 }
 .sset-model-controls > :deep(.ant-btn) {
   flex-shrink: 0;
@@ -642,27 +549,5 @@ onMounted(load);
 }
 .sset-test-result--error {
   color: var(--dm-error);
-}
-.sset-muted {
-  color: var(--dm-text-3);
-}
-.sset-connections {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.sset-connection {
-  border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
-}
-.sset-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
-}
-@media (max-width: 1100px) {
-  .sset-connections {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

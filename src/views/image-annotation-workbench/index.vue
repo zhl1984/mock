@@ -2247,6 +2247,20 @@ async function handleLlmTaskPass(): Promise<void> {
   --iaw-light-text-muted: #595959;
   --iaw-light-text-disabled: #8c8c8c;
 
+  // 共用结果组件读取通用工作台令牌，浅色模式须同步覆盖，不能沿用根节点深色值。
+  --iaw-page-bg: var(--iaw-light-background);
+  --iaw-card-bg: var(--iaw-light-card);
+  --iaw-section-bg: var(--iaw-light-background);
+  --iaw-input-bg: var(--iaw-light-card);
+  --iaw-card-border: var(--iaw-light-border);
+  --iaw-control-border: var(--dm-border);
+  --iaw-item-border: var(--iaw-light-border);
+  --iaw-text: var(--iaw-light-text-primary);
+  --iaw-text-secondary: var(--iaw-light-text-secondary);
+  --iaw-text-muted: var(--iaw-light-text-muted);
+  --iaw-text-disabled: var(--iaw-light-text-disabled);
+  --iaw-text-hover: var(--dm-primary);
+
   background: var(--iaw-light-background);
   color: var(--iaw-light-text-primary);
 }

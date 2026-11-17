@@ -7,7 +7,10 @@ import {
   type Dataset,
   type DatasetTypeOption,
 } from "@/api/dataset";
-import { createSearchImport } from "@/api/semantic-search";
+import {
+  createSearchImport,
+  type SearchImportStage,
+} from "@/api/semantic-search";
 
 export type ImportDataType = "medical" | "autonomous" | "image" | "video";
 export interface ImportPlatformFormat {
@@ -28,6 +31,7 @@ export interface UnifiedImportInput {
   autoVector: boolean;
   frameInterval?: number | null;
   onProgress?: (percent: number) => void;
+  onStage?: (stage: SearchImportStage) => void;
 }
 export interface ImportScan {
   id: string;
@@ -99,6 +103,14 @@ export function archiveValidation(
   if (file.size > maxBytes) return "tooLarge";
   return undefined;
 }
+/** 当前真实检索服务的已部署载体边界，避免把界面5GB上限当作服务已支持。 */
+export function searchImageArchiveValidation(
+  file: Pick<File, "name" | "size">,
+): string | undefined {
+  if (!/\.zip$/i.test(file.name)) return "searchImageZipOnly";
+  if (file.size > 512 * 1024 * 1024) return "searchImageTooLarge";
+  return undefined;
+}
 /** 只接收商户根路径下的相对目录；编码路径、反斜杠和协议均不接受。 */
 export function isStorageSubdirectory(value: string): boolean {
   const directory = value.trim();
@@ -148,7 +160,8 @@ export async function scanUnifiedImportDirectory(
   directory: string,
   format: string,
 ): Promise<ImportScan> {
-  if (!isStorageSubdirectory(directory))
+  // 空串明确表示已配置的商户根目录；非空目录仍保持原有范围校验。
+  if (directory !== "" && !isStorageSubdirectory(directory))
     throw new Error(tr("invalidDirectory"));
   const state = await getUnifiedImportState();
   const sample = state.scanSamples[format];
@@ -182,7 +195,7 @@ function validateInput(
     const error = archiveValidation(input.file, state.maxArchiveBytes);
     if (error) throw new Error(tr(error));
   } else if (
-    !isStorageSubdirectory(input.directory) ||
+    (input.directory !== "" && !isStorageSubdirectory(input.directory)) ||
     input.scanId !== `${input.format}:${input.directory.trim()}`
   ) {
     throw new Error(tr("scanFirst"));
@@ -217,7 +230,7 @@ async function submitPlatformImport(
     throw new Error(started.message || tr("failed"));
   return prepared.data.datasetId;
 }
-/** 合并入口但不扩展旧接口；新协议缺口仅保存设计元数据，不上传或解析文件。 */
+/** 普通图片优先真实检索导入；其他格式保留原生产契约及已标明的设计边界。 */
 export async function submitUnifiedDatasetImport(
   input: UnifiedImportInput,
   platform?: ImportPlatformFormat,
@@ -225,6 +238,22 @@ export async function submitUnifiedDatasetImport(
   const state = await getUnifiedImportState();
   validateInput(input, state, platform);
   const file = input.file;
+  // 普通图片必须与场景检索共用真实MinIO和向量服务，不能被生产格式分支截走。
+  if (
+    input.source === "browser" &&
+    input.dataType === "image" &&
+    input.format === "images" &&
+    file
+  ) {
+    const archiveError = searchImageArchiveValidation(file);
+    if (archiveError) throw new Error(tr(archiveError));
+    const result = await createSearchImport({
+      ...input,
+      files: [file],
+      count: 1,
+    });
+    return { id: result.id, preview: false };
+  }
   const allowed = platform?.fileExtensions.some((extension) =>
     file?.name.toLowerCase().endsWith(`.${extension.toLowerCase()}`),
   );
@@ -238,21 +267,6 @@ export async function submitUnifiedDatasetImport(
   ) {
     const id = await submitPlatformImport(input, platform);
     return { id, preview: false };
-  }
-  // 已实现的普通图片ZIP检索导入继续真实服务；其他新增载体仅设计体验。
-  if (
-    input.source === "browser" &&
-    input.format === "images" &&
-    file &&
-    /\.zip$/i.test(file.name) &&
-    file.size <= 512 * 1024 * 1024
-  ) {
-    const result = await createSearchImport({
-      ...input,
-      files: [file],
-      count: 1,
-    });
-    return { id: result.id, preview: false };
   }
   const sample = state.scanSamples[input.format];
   if (!sample) throw new Error(tr("failed"));

@@ -11,6 +11,8 @@ declare module "axios" {
     autoCancel?: AutoCancelOption;
     skipAuth?: boolean;
     skipError?: boolean;
+    /** 资源不存在时由业务页展示错误，不跳转404；不影响401登录处理。 */
+    skipNotFoundRedirect?: boolean;
   }
 
   interface InternalAxiosRequestConfig {
@@ -19,6 +21,7 @@ declare module "axios" {
     autoCancelKey?: string;
     skipAuth?: boolean;
     skipError?: boolean;
+    skipNotFoundRedirect?: boolean;
   }
 }
 

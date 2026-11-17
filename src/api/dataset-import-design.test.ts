@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   types: vi.fn(),
   create: vi.fn(),
   start: vi.fn(),
+  searchImport: vi.fn(),
 }));
 vi.mock("@/api/mock-storage", () => ({
   readMockStorage: mocks.read,
@@ -15,16 +16,21 @@ vi.mock("@/api/dataset", () => ({
   createDatasetImportApi: mocks.create,
   startDatasetImportApi: mocks.start,
 }));
+vi.mock("@/api/semantic-search", () => ({
+  createSearchImport: mocks.searchImport,
+}));
 import {
   archiveValidation,
   isStorageSubdirectory,
+  scanUnifiedImportDirectory,
   resolvePlatformFormat,
   submitUnifiedDatasetImport,
 } from "./dataset-import-design";
 import seed from "../../mock/data/dataset-unified-import-v09.json";
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.read.mockResolvedValue(structuredClone(seed));
+  mocks.read.mockResolvedValue({ ...structuredClone(seed), records: [] });
+  mocks.searchImport.mockResolvedValue({ id: 920012 });
   mocks.types.mockResolvedValue({ code: "0", data: [] });
 });
 describe("统一导入边界", () => {
@@ -56,6 +62,101 @@ describe("统一导入边界", () => {
     ])
       expect(isStorageSubdirectory(path)).toBe(false);
   });
+  it("空相对目录扫描商户根路径，扫描通过后允许根目录导入", async () => {
+    const scan = await scanUnifiedImportDirectory("", "images");
+    expect(scan).toMatchObject({
+      id: "images:",
+      directory: "",
+      format: "images",
+    });
+    await expect(
+      submitUnifiedDatasetImport({
+        name: "根目录",
+        description: "",
+        dataType: "image",
+        format: "images",
+        sceneIds: [],
+        source: "storage",
+        directory: "",
+        scanId: scan.id,
+        autoVector: false,
+      }),
+    ).resolves.toMatchObject({ preview: true });
+    expect(mocks.write.mock.calls[0]![1].records[0].sourceName).toBe(
+      "datasets/road-images/",
+    );
+    await expect(scanUnifiedImportDirectory("../", "images")).rejects.toThrow();
+  });
+  it("普通图片ZIP优先上传演示服务，传递自动向量开关，不被生产匹配分支截走", async () => {
+    const file = new File(["zip"], "images.zip");
+    const input = {
+      name: "真实图片",
+      description: "",
+      dataType: "image" as const,
+      format: "images",
+      sceneIds: [1],
+      source: "browser" as const,
+      directory: "",
+      autoVector: true,
+      file,
+    };
+    const result = await submitUnifiedDatasetImport(input, {
+      dataType: "IMAGE",
+      dataFormat: "IMAGE_ARCHIVE",
+      fileExtensions: ["zip"],
+    });
+    expect(result).toEqual({ id: 920012, preview: false });
+    expect(mocks.searchImport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        files: [file],
+        sceneIds: [1],
+        autoVector: true,
+      }),
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+  it("真实上传失败不回落Mock或其他环境", async () => {
+    mocks.searchImport.mockRejectedValueOnce(new Error("演示存储暂不可用"));
+    await expect(
+      submitUnifiedDatasetImport({
+        name: "失败",
+        description: "",
+        dataType: "image",
+        format: "images",
+        sceneIds: [1],
+        source: "browser",
+        directory: "",
+        autoVector: true,
+        file: new File(["zip"], "images.zip"),
+      }),
+    ).rejects.toThrow("演示存储暂不可用");
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it.each(["data.rar", "data.7z", "data.tar.gz", "oversize.zip"])(
+    "普通图片不支持的包%s明确拒绝，不写样例成功",
+    async (name) => {
+      const file = new File(["archive"], name);
+      if (name === "oversize.zip")
+        Object.defineProperty(file, "size", { value: 512 * 1024 * 1024 + 1 });
+      await expect(
+        submitUnifiedDatasetImport({
+          name: "边界",
+          description: "",
+          dataType: "image",
+          format: "images",
+          sceneIds: [1],
+          source: "browser",
+          directory: "",
+          autoVector: true,
+          file,
+        }),
+      ).rejects.toThrow();
+      expect(mocks.write).not.toHaveBeenCalled();
+      expect(mocks.searchImport).not.toHaveBeenCalled();
+    },
+  );
   it("已有格式保留服务端类型和格式编码", () => {
     const types = [
       {
@@ -139,6 +240,7 @@ describe("统一导入边界", () => {
       mocks.read.mockResolvedValue({
         ...structuredClone(seed),
         frameInterval: null,
+        records: [],
       });
       await submitUnifiedDatasetImport({
         name: "视频",

@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 process.chdir(root);
 // 远端模型CORS不开放4318；只在此隔离服务中按固定目标同源转发。
 const modelApi = new URL(
-  "https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443/api/platform",
+  "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform",
 );
 const modelProxy = "/__multimodal-preview-api";
 // 依赖可复用现有安装，但优化缓存必须独立，不能清理原项目3000服务的缓存。

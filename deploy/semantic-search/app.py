@@ -63,7 +63,7 @@ def create_app(service):
             raise ValueError('请输入本项目已部署的存储地址和桶名称')
         valid_prefix(connection.get('prefix',''))
     @app.get(PREFIX+'/state')
-    def state(): return ok(service.repo.state())
+    def state(): return ok({**service.repo.state(), 'capabilities': {'storageSettingsManaged': True}})
     @app.get(PREFIX+'/health')
     def health(): return ok({'ok':service.encoder.state=='ready','modelState':service.encoder.state,'dimension':service.dimension,'service':'annotation-platform'})
     @app.post(PREFIX+'/test/vector')
@@ -115,7 +115,6 @@ def create_app(service):
         if value.get('model')!=service.repo.state()['settings']['model']: raise ValueError('模型版本由已部署服务确定，不能通过修改名称升级')
         if not isinstance(value.get('historyDays'),int) or not 1<=value['historyDays']<=3650 or not 0<=value.get('threshold',-1)<=1:
             raise ValueError('门槛或历史保留期无效')
-        for conn in value.get('connections',[]): check_storage(conn)
         # Older clients preserve the installed generation config instead of erasing it.
         value['generation']=validate_generation(value.get('generation',service.repo.state()['settings'].get('generation',generation_defaults())))
         # An older page must not erase backend-only reranker configuration when saving.
@@ -126,7 +125,11 @@ def create_app(service):
         if isinstance(submitted, dict) and 'scenePrompts' not in submitted and 'scenePrompts' in existing:
             submitted = {**submitted, 'scenePrompts': existing['scenePrompts']}
         value['multimodal'] = validate_multimodal(submitted)
-        service.repo.change(lambda s:s.update(settings=value))
+        def save_model_settings(state):
+            """Preserve backend storage atomically, including edits made while validation ran."""
+            value['connections'] = state['settings'].get('connections', [])
+            state['settings'] = value
+        service.repo.change(save_model_settings)
         return ok()
     @app.get(PREFIX+'/multimodal')
     def multimodal_info():

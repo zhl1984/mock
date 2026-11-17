@@ -29,8 +29,21 @@ export default {
   },
   storageBucket: "存储桶",
   storageRoot: "根路径",
+  fileAddress: "文件地址",
+  foldersTitle: "选择数据文件夹",
+  foldersEmpty: "该目录下暂无文件夹",
+  foldersMore: "加载更多文件夹",
+  selectFolder: "请先扫描并选择一个数据文件夹",
+  folderScanFailed: "文件夹扫描失败，请重试",
+  folderResponseInvalid: "目录服务返回的数据格式无效",
+  folderServiceUnavailable: "目录扫描服务尚未接入，请联系管理员部署后重试",
+  storageAddressMismatch:
+    "后端授权存储地址与当前默认地址不一致，请联系管理员配置",
+  storageMerchantRequired: "未获取当前商户，请刷新后重试",
+  storageImportPending:
+    "已选择文件夹；正式对象存储导入接口尚未接入，暂不能创建数据集",
   directory: "数据目录",
-  directoryPlaceholder: "请输入根路径下的数据目录，例如 images/train/",
+  directoryPlaceholder: "请输入数据目录，例如 images/train/",
   defaultStorage: "商户默认存储",
   sourceReference: "引用原文件",
   sourceReferenceTip:
@@ -55,6 +68,11 @@ export default {
   intervalInvalid: "抽帧间隔必须大于0",
   vectorTip: "默认关闭，导入后仍可手动补建；开启后仅处理成功导入的素材。",
   fileRequired: "请选择数据压缩包",
+  searchImageZipOnly: "普通图片真实导入仅支持ZIP压缩包",
+  searchImageTooLarge: "普通图片演示服务单个ZIP不能超过512MiB",
+  searchImageFormatsHint: "1.普通图片上传ZIP压缩包，包内支持PNG、JPG、JPEG；",
+  searchImageSizeHint:
+    "2.演示服务单包及解压总量≤512MiB，最多2000张，单图≤100MiB；",
   archiveOnly: "仅支持 ZIP、RAR、7z、tar.gz 压缩包",
   tooLarge: "单个压缩包不能超过5GB",
   emptyFile: "不能上传空文件",
@@ -64,6 +82,20 @@ export default {
   loadFailed: "导入配置加载失败，请重试",
   failed: "数据集导入失败，请重试",
   imported: "数据集导入已受理",
+  uploadPhaseFailed:
+    "文件上传阶段失败，尚未提交数据集入库请求：{reason}。请保留当前页面重试续传。",
+  importPhaseFailed: "文件已传输完成，解压入库失败：{reason}",
+  importOutcomeUnknown:
+    "文件已上传，数据集入库结果尚未确认：{reason}。服务器可能仍在处理，向量状态尚未确认；请先到数据集列表核对，勿重复提交。",
+  stageUploading: "正在上传文件；尚未提交数据集入库请求。",
+  stageImporting:
+    "文件传输已完成，服务器正在解压并写入MinIO；数据集和向量状态等待入库结果。",
+  stageConfirmed: "数据集已创建，向量状态请在数据集详情查看。",
+  checkDatasetList: "查看数据集列表",
+  realImportAccepted:
+    "文件已入库，数据集ID：{id}；自动向量任务在后台处理，请在详情查看进度。",
+  realImportWithoutVectors:
+    "文件已入库，数据集ID：{id}；未开启自动生成，可在详情手动生成检索向量。",
   typeLoadFailed: "数据类型加载失败，请稍后重试",
   source: "导入来源",
   vector: "检索向量",

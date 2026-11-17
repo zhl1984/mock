@@ -23,6 +23,28 @@ function record(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+/** 当前演示部署的443与8443均已验证；不把其他主机或路径当作可用配置。 */
+function isMultimodalEndpoint(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const endpoint = new URL(value);
+    const expected = new URL(`${liveSearchRoot}/multimodal`);
+    return (
+      endpoint.protocol === expected.protocol &&
+      endpoint.hostname === expected.hostname &&
+      [expected.port, "8443"].includes(endpoint.port) &&
+      endpoint.pathname.replace(/\/$/, "") === expected.pathname &&
+      !endpoint.username &&
+      !endpoint.password &&
+      !endpoint.search &&
+      !endpoint.hash
+    );
+  } catch {
+    // 无法解析的配置应报错，不补默认地址或改变实际请求目标。
+    return false;
+  }
+}
+
 /** 校验真实聊天身份及唯一assistant消息，不以健康信息或其他模型结果代替。 */
 function completionContent(value: unknown, model: string): string | undefined {
   const response = record(value);
@@ -73,7 +95,7 @@ export async function generatePromptStructureWithMultimodal(
   const config = state.settings.multimodal;
   if (config?.enabled !== true) throw new Error(t("previewModelDisabled"));
   if (
-    config.endpoint !== `${liveSearchRoot}/multimodal` ||
+    !isMultimodalEndpoint(config.endpoint) ||
     typeof config.model !== "string" ||
     !config.model.trim()
   )

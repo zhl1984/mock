@@ -5,6 +5,7 @@ import {
   UploadOutlined,
   CloseOutlined,
   SearchOutlined,
+  FolderOutlined,
 } from "@ant-design/icons-vue";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -28,19 +29,25 @@ const {
   submitting,
   scanning,
   progress,
+  importOutcomeUnknown,
+  importStatus,
+  importStatusType,
   file,
   fileError,
   typeOptions,
   formatOptions,
   sceneOptions,
+  realImageImport,
   isVideo,
   vectorAvailable,
-  bucket,
-  root,
+  storageAddressPrefix,
   merchantName,
   storageAvailable,
-  scan,
-  scanCategories,
+  folders,
+  folderCursor,
+  foldersLoaded,
+  folderError,
+  handleMoreFolders,
   handleBeforeUpload,
   handleRemoveFile,
   handleScan,
@@ -76,7 +83,7 @@ onMounted(() => {
           layout="vertical"
           :model="form"
           :rules="rules"
-          :disabled="submitting || loading"
+          :disabled="submitting || loading || importOutcomeUnknown"
         >
           <a-form-item
             name="name"
@@ -133,12 +140,12 @@ onMounted(() => {
             :help="fileError"
           >
             <a-upload-dragger
-              accept=".zip,.rar,.7z,.tar.gz"
+              :accept="realImageImport ? '.zip' : '.zip,.rar,.7z,.tar.gz'"
               :before-upload="handleBeforeUpload"
               :show-upload-list="false"
               :max-count="1"
               :multiple="false"
-              :disabled="submitting"
+              :disabled="submitting || importOutcomeUnknown"
             >
               <div
                 class="dcp-upload-box"
@@ -160,10 +167,20 @@ onMounted(() => {
               </div>
             </a-upload-dragger>
             <div class="dcp-upload-hint font-xs">
-              <div>
-                {{ t("datasetManagement.create.upload.supportedFormatsHint") }}
-              </div>
-              <div>{{ t("datasetManagement.create.upload.maxSizeHint") }}</div>
+              <template v-if="realImageImport">
+                <div>{{ tr("searchImageFormatsHint") }}</div>
+                <div>{{ tr("searchImageSizeHint") }}</div>
+              </template>
+              <template v-else>
+                <div>
+                  {{
+                    t("datasetManagement.create.upload.supportedFormatsHint")
+                  }}
+                </div>
+                <div>
+                  {{ t("datasetManagement.create.upload.maxSizeHint") }}
+                </div>
+              </template>
             </div>
           </a-form-item>
           <template v-else>
@@ -174,54 +191,65 @@ onMounted(() => {
               class="m-b-20"
               :message="tr('storageUnavailable')"
             />
-            <a-form-item :label="tr('storageBucket')"
-              ><a-input :value="bucket" disabled :title="merchantName"
-            /></a-form-item>
-            <a-form-item :label="tr('storageRoot')"
-              ><a-input :value="root" disabled
-            /></a-form-item>
-            <a-form-item name="directory" :label="tr('directory')" required>
-              <a-input
-                v-model:value="form.directory"
-                :placeholder="tr('directoryPlaceholder')"
-                :disabled="!storageAvailable || submitting"
-              />
+            <a-form-item :label="tr('fileAddress')" class="dcp-storage-field">
+              <div class="dcp-storage-row gap-8">
+                <a-input
+                  class="dcp-storage-input"
+                  :value="storageAddressPrefix"
+                  readonly
+                  :aria-label="tr('fileAddress')"
+                  :title="merchantName"
+                  :disabled="!storageAvailable || submitting"
+                />
+                <a-tooltip :title="foldersLoaded ? tr('rescan') : tr('scan')">
+                  <a-button
+                    :loading="scanning"
+                    :disabled="!form.format || !storageAvailable || submitting"
+                    :aria-label="foldersLoaded ? tr('rescan') : tr('scan')"
+                    @click="handleScan"
+                    ><template #icon><SearchOutlined /></template
+                  ></a-button>
+                </a-tooltip>
+                <a-alert
+                  v-if="folderError"
+                  type="error"
+                  show-icon
+                  :message="folderError"
+                  class="dcp-storage-error"
+                />
+              </div>
             </a-form-item>
-            <a-button
-              class="m-b-20"
-              :loading="scanning"
-              :disabled="!form.format || !storageAvailable || submitting"
-              @click="handleScan"
-              ><SearchOutlined />{{
-                scan ? tr("rescan") : tr("scan")
-              }}</a-button
-            >
-            <a-descriptions
-              v-if="scan"
-              :title="tr('scanTitle')"
-              :column="1"
-              size="small"
-              class="dcp-scan m-b-20"
-            >
-              <a-descriptions-item :label="tr('scanCount')">{{
-                tr("count").replace("{count}", String(scan.count))
-              }}</a-descriptions-item>
-              <a-descriptions-item :label="tr('scanFailed')">{{
-                scan.failed
-              }}</a-descriptions-item>
-              <a-descriptions-item
-                v-if="scanCategories.length"
-                :label="tr('scanCategories')"
-                ><a-tag v-for="category in scanCategories" :key="category">{{
-                  category
-                }}</a-tag></a-descriptions-item
+            <a-empty
+              v-if="foldersLoaded && !folders.length && !folderCursor"
+              :description="tr('foldersEmpty')"
+              class="dcp-folder-list m-b-20"
+            />
+            <section v-if="foldersLoaded" class="dcp-folder-list m-b-20">
+              <a-radio-group
+                v-model:value="form.directory"
+                :aria-label="tr('foldersTitle')"
+                class="flex-column gap-8"
               >
-              <a-descriptions-item :label="tr('source')"
-                ><a-tooltip :title="tr('sourceReferenceTip')">{{
-                  tr("sourceReference")
-                }}</a-tooltip></a-descriptions-item
+                <a-radio
+                  v-for="folder in folders"
+                  :key="folder.path"
+                  :value="folder.path"
+                  :disabled="submitting || scanning"
+                >
+                  <FolderOutlined class="m-r-8" />{{ folder.name }}
+                </a-radio>
+              </a-radio-group>
+              <a-button
+                v-if="folderCursor"
+                class="m-t-12"
+                :loading="scanning"
+                @click="handleMoreFolders"
+                >{{ tr("foldersMore") }}</a-button
               >
-            </a-descriptions>
+              <p v-if="form.directory" class="m-t-12">
+                {{ tr("storageImportPending") }}
+              </p>
+            </section>
           </template>
           <a-form-item
             v-if="isVideo"
@@ -258,6 +286,18 @@ onMounted(() => {
               "
             />
           </a-form-item>
+          <a-alert
+            v-if="importStatus"
+            :type="importStatusType"
+            :message="importStatus"
+            show-icon
+            class="dcp-import-status m-b-20"
+            ><template v-if="importOutcomeUnknown" #action>
+              <a-button :disabled="false" @click="handleBack">{{
+                tr("checkDatasetList")
+              }}</a-button>
+            </template></a-alert
+          >
           <a-progress
             v-if="submitting && progress > 0"
             :percent="progress"
@@ -269,7 +309,7 @@ onMounted(() => {
         <a-button
           type="primary"
           :loading="submitting"
-          :disabled="loading"
+          :disabled="loading || importOutcomeUnknown"
           @click="handleSubmit"
           >{{ t("common.confirmAction") }}</a-button
         >
@@ -284,6 +324,33 @@ onMounted(() => {
 <style scoped>
 .dataset-create-page {
   height: 100%;
+}
+/* 解除公共壳720px表单上限，完整容纳800px地址及右侧扫描按钮。 */
+.dataset-create-page :deep(.afp-card .app-form-page-form) {
+  width: 100%;
+}
+/* 仅放宽文件地址字段，其他表单控件保留公共壳的400px规范。 */
+.dataset-create-page
+  .dcp-storage-field
+  :deep(.ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: none;
+}
+/* 地址包含整个s3路径；窄屏只缩地址框，扫描图标始终可见。 */
+.dcp-storage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 800px) max-content;
+  align-items: center;
+  width: 100%;
+}
+.dcp-storage-row .dcp-storage-input {
+  width: 100%;
+  min-width: 0;
+}
+/* 提示与地址共用第一列，任何可用宽度下都保持左右边缘一致。 */
+.dcp-storage-error {
+  grid-column: 1;
+  min-width: 0;
 }
 /* 上传区域沿用原表单的尺寸、边框及主题令牌。 */
 .dataset-create-page :deep(.ant-upload-wrapper) {
@@ -340,8 +407,15 @@ onMounted(() => {
   margin-top: 8px;
   color: var(--dm-text-3);
 }
-.dcp-vector-row,
-.dcp-scan {
+.dcp-import-status {
+  width: 800px;
+  max-width: 100%;
+}
+.dcp-folder-list {
+  max-width: 840px;
+  overflow-wrap: anywhere;
+}
+.dcp-vector-row {
   width: 400px;
   max-width: 100%;
 }

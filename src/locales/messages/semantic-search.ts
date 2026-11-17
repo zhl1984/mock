@@ -1,5 +1,7 @@
 /** 本轮新增检索页面统一文案；示例业务记录单独维护在API种子。 */
 export default {
+  storageBackendUpgrade:
+    "后端尚未启用存储配置保护，请先升级服务端后再保存模型配置",
   appendExisting: "导入已有数据集",
   appendSearch: "搜索数据集ID或名称",
   appendDatasetId: "数据集ID",
@@ -15,6 +17,8 @@ export default {
   appendRefreshFailed: "导入已完成，列表刷新失败，请刷新页面；无需重复导入",
 
   endpointRequired: "请填写服务地址",
+  serviceHttpFailure: "演示服务返回HTTP {status}",
+  serviceRequestTimeout: "演示服务请求超时",
   serviceUnavailable: "检索测试服务暂不可用，请检查连接后重试",
   invalidResponse: "服务返回的数据格式不正确",
   realScanSummary: "扫描到 {count} 张图片，忽略 {failed} 个非图片文件",

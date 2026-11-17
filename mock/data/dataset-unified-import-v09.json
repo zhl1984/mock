@@ -10,7 +10,7 @@
   ],
   "storage": {
     "bucketPrefix": "merchant-",
-    "root": "datasets/",
+    "root": "datasets/road-images/",
     "available": true
   },
   "scanSamples": {

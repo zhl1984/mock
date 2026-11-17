@@ -77,7 +77,7 @@ describe("大模型创建表单协作", () => {
     expect(container.querySelectorAll(".llm-image-settings")).toHaveLength(3);
     expect(
       container.querySelector<HTMLTextAreaElement>("textarea")?.value,
-    ).toContain("自动驾驶车载图像标注专家");
+    ).toBe("");
     expect(container.textContent).toContain("试标数量");
     const text = container.textContent ?? "";
     expect(text).not.toContain("输入方式");

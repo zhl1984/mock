@@ -1,4 +1,4 @@
-<!-- page-prd-iterations {"iterations":["v0.8","v0.9"],"owners":{"1s2ts7f-1iwv5bf-59:0":"v0.8","ll8das-9x06e-24:0":"v0.8","6zvlgi-ms1l4i-40:0":"v0.8","1m0131c-1avhljy-44:0":"v0.8","kjbtqc-1evp3ty-15:0":"v0.8","ddfjsf-1vopf0r-35:0":"v0.8","9wdvtq-1kw19cu-30:0":"v0.8","1fh09tr-10m83kt-22:0":"v0.8","hcpdgh-3ty98h-20:0":"v0.8","pfgorw-yfdf0o-24:0":"v0.8","6rktzx-rauiz9-15:0":"v0.8","1nkpcm9-1spg9p3-36:0":"v0.8","1avzltu-16elh66-13:0":"v0.8","1hg53w8-1420xai-16:0":"v0.8","xludgw-ejiusc-22:0":"v0.8","12u5zqy-18oj5ms-50:0":"v0.8","2qhb2q-1c2tvci-19:0":"v0.8","5ktved-1u6k9rh-27:0":"v0.8","qfgqbt-s1u675-52:0":"v0.8","18d7vo-1wqkxo0-73:0":"v0.8","1lwh0rh-19z7scv-48:0":"v0.8","1unevhl-tnjyd3-38:0":"v0.8","y8i3v9-1r93v1b-60:0":"v0.8","xmv56f-1ss0mvr-60:0":"v0.8","1gcx2ko-19xqt0c-37:0":"v0.8","105u4ok-1314yz0-68:0":"v0.8","8ohj4r-redacn-52:0":"v0.8","kfm9iz-g0fb87-46:0":"v0.8","17zz3l4-1f0s4ci-46:0":"v0.8","1atrprt-y0bct1-43:0":"v0.8","1aij9np-56w057-34:0":"v0.8","wrfobi-1dak0q6-29:0":"v0.8","y88png-j1dj48-34:0":"v0.8","1t83tje-1ka5ct0-50:0":"v0.8","1ttny8r-h4xhfv-39:0":"v0.8","18oz8ma-1fgch8k-34:0":"v0.8","4ts88u-1pzd7a2-28:0":"v0.8","r4vub1-186a5hj-39:0":"v0.8","sw5sjy-1b57s0u-47:0":"v0.8","1pgz6rn-179vwzz-47:0":"v0.8","1q68vsb-lp8ed7-49:0":"v0.8","10oay91-re9o8r-60:0":"v0.8","9tx7u1-fkvw1l-36:0":"v0.8","36xayf-1vrysxl-50:0":"v0.8","11wivwa-10p8l8k-32:0":"v0.8","rq3s31-1ruuvdb-27:0":"v0.8","8e61yc-gidq5w-92:0":"v0.8","ds13vf-42avez-41:0":"v0.8","rgugfd-fix39p-52:0":"v0.8","85i89g-1kkf5gq-89:0":"v0.9"}} -->
+<!-- page-prd-iterations {"iterations":["v0.8","v0.9","v1.0"],"owners":{"1s2ts7f-1iwv5bf-59:0":"v0.8","ll8das-9x06e-24:0":"v0.8","6zvlgi-ms1l4i-40:0":"v0.8","1m0131c-1avhljy-44:0":"v0.8","kjbtqc-1evp3ty-15:0":"v0.8","ddfjsf-1vopf0r-35:0":"v0.8","9wdvtq-1kw19cu-30:0":"v0.8","1fh09tr-10m83kt-22:0":"v0.8","hcpdgh-3ty98h-20:0":"v0.8","pfgorw-yfdf0o-24:0":"v0.8","6rktzx-rauiz9-15:0":"v0.8","1nkpcm9-1spg9p3-36:0":"v0.8","1avzltu-16elh66-13:0":"v0.8","1hg53w8-1420xai-16:0":"v0.8","xludgw-ejiusc-22:0":"v0.8","cjmfut-jj5qvr-82:0":"v1.0","6s76gb-zfhl3j-108:0":"v1.0","12u5zqy-18oj5ms-50:0":"v0.8","2qhb2q-1c2tvci-19:0":"v0.8","5ktved-1u6k9rh-27:0":"v0.8","qfgqbt-s1u675-52:0":"v0.8","18d7vo-1wqkxo0-73:0":"v0.8","1lwh0rh-19z7scv-48:0":"v0.8","1unevhl-tnjyd3-38:0":"v0.8","y8i3v9-1r93v1b-60:0":"v0.8","xmv56f-1ss0mvr-60:0":"v0.8","1gcx2ko-19xqt0c-37:0":"v0.8","105u4ok-1314yz0-68:0":"v0.8","8ohj4r-redacn-52:0":"v0.8","kfm9iz-g0fb87-46:0":"v0.8","17zz3l4-1f0s4ci-46:0":"v0.8","1atrprt-y0bct1-43:0":"v0.8","1aij9np-56w057-34:0":"v0.8","wrfobi-1dak0q6-29:0":"v0.8","y88png-j1dj48-34:0":"v0.8","1t83tje-1ka5ct0-50:0":"v0.8","1ttny8r-h4xhfv-39:0":"v0.8","18oz8ma-1fgch8k-34:0":"v0.8","4ts88u-1pzd7a2-28:0":"v0.8","r4vub1-186a5hj-39:0":"v0.8","sw5sjy-1b57s0u-47:0":"v0.8","1pgz6rn-179vwzz-47:0":"v0.8","1q68vsb-lp8ed7-49:0":"v0.8","10oay91-re9o8r-60:0":"v0.8","9tx7u1-fkvw1l-36:0":"v0.8","36xayf-1vrysxl-50:0":"v0.8","11wivwa-10p8l8k-32:0":"v0.8","rq3s31-1ruuvdb-27:0":"v0.8","8e61yc-gidq5w-92:0":"v0.8","ds13vf-42avez-41:0":"v0.8","rgugfd-fix39p-52:0":"v0.8","85i89g-1kkf5gq-89:0":"v0.9"}} -->
 
 # 项目管理 PRD
 
@@ -45,6 +45,12 @@
 
 1. 点击删除弹出确认；取消保留原数据
 2. 确认成功更新列表与统计；失败提示并保留原列表
+
+### 7. 大模型图像标注项目
+
+新建入口仍进入原项目表单，在“大模型”分类选择“图像标注”。创建后在本列表、项目详情和项目任务使用同一项目编号与配置，保留原查看、删除及权限规则，不跳转旧独立原型。
+
+项目状态按关联任务汇总：全部任务最终质检通过并发布才显示已完成；存在输出校验失败显示异常，其余显示进行中。模型生成完成或试标第一级放行均不等于项目完成。当前状态来自局部Mock快照，不表示生产调度及权限接口已经接入。
 
 ## 规则与限制
 

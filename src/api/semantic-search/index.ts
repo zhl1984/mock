@@ -525,7 +525,11 @@ export async function saveSettings(
   )
     throw new Error(tr("required"));
   await mutate((state) => {
-    state.settings = structuredClone(settings);
+    // 设计态同样保留后端存储，不允许旧表单覆盖当前连接。
+    state.settings = {
+      ...structuredClone(settings),
+      connections: state.settings.connections,
+    };
   });
 }
 /** 导出可选标注复用生成表单的规则，CSV单元格避免公式注入。 */

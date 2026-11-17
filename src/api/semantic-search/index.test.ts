@@ -74,6 +74,13 @@ describe("语义搜图设计业务", () => {
     );
     await expect(saveSettings("R1", before.settings)).rejects.toThrow();
   });
+  it("保存模型配置保留当前后端存储连接，不接受旧草稿覆盖", async () => {
+    const before = (await loadSearchState()).settings;
+    await saveSettings("R0", { ...before, connections: [] });
+    expect((await loadSearchState()).settings.connections).toEqual(
+      before.connections,
+    );
+  });
   it("已有运维授权的管理员按检索配置权限保存，不依赖R0角色编码", async () => {
     const settings = { ...(await loadSearchState()).settings, threshold: 0.7 };
     await saveSettings("R1", settings, ["search-settings"]);

@@ -45,11 +45,11 @@ const { t } = useI18n({
   messages: { "zh-CN": { llmImageForm } },
 });
 const llmSettingsRef = ref<InstanceType<typeof LlmImageSettings>>();
-// 详情严格回显已保存配置；新建表单使用独立默认值。
+// 已有项目回显提示词快照；新建项目留空，避免把范例当成用户输入。
 const llmConfig = ref<LlmImageConfig>(
   props.snapshot?.llmImage
     ? JSON.parse(JSON.stringify(props.snapshot.llmImage))
-    : createDefaultLlmConfig(),
+    : { ...createDefaultLlmConfig(), prompt: "" },
 );
 const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);

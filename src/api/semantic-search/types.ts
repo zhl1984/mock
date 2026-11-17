@@ -1,3 +1,10 @@
+/** 本地测试导入阶段；文件传输完成不等于数据集入库或向量完成。 */
+export type SearchImportStage =
+  | "uploading"
+  | "importing"
+  | "uncertain"
+  | "confirmed";
+
 /** 检索服务业务模型，与平台原有数据集接口隔离。 */
 export interface SearchDataset {
   id: number;

@@ -136,6 +136,20 @@ describe("复用已部署多模态聊天服务生成结构", () => {
       expect(request.baseURL).toBe("/__multimodal-preview-api");
   });
 
+  it.each(["", "/"])("兼容保存的8443服务地址及尾斜杠：%s", async (suffix) => {
+    const endpoint = new URL(`${liveSearchRoot}/multimodal`);
+    endpoint.port = "8443";
+    saved.endpoint = endpoint.href + suffix;
+    await expect(
+      generatePromptStructureWithMultimodal("提取性别字段及枚举", 1),
+    ).resolves.toMatchObject({ source: "model" });
+    expect(transport.request).toHaveBeenCalledTimes(2);
+    expect(transport.request.mock.calls[1]![0].url).toBe(
+      "/multimodal/v1/chat/completions",
+    );
+    expect(saved.endpoint).toBe(endpoint.href + suffix);
+  });
+
   it("模型只返回规则但没有字段时明确提取失败", async () => {
     completion = response(JSON.stringify({ ...structure(), sections: [] }));
     await expect(
@@ -157,7 +171,14 @@ describe("复用已部署多模态聊天服务生成结构", () => {
   it.each([
     { enabled: true, model },
     { enabled: true, endpoint: "https://other.test/multimodal", model },
-    { enabled: true, endpoint: `${liveSearchRoot}/multimodal/`, model },
+    { enabled: true, endpoint: `${liveSearchRoot}/wrong-path`, model },
+    {
+      enabled: true,
+      endpoint: `${liveSearchRoot}/multimodal?override=1`,
+      model,
+    },
+    { enabled: true, endpoint: `${liveSearchRoot}/multimodal#override`, model },
+    { enabled: true, endpoint: "not-a-url", model },
     { enabled: true, endpoint: `${liveSearchRoot}/multimodal` },
     { enabled: true, endpoint: `${liveSearchRoot}/multimodal`, model: " " },
   ])("错误配置明确失败，不补默认值或更改地址：%j", async (value) => {

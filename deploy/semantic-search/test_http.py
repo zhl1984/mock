@@ -43,6 +43,16 @@ class HttpTest(unittest.TestCase):
         response=self.client.options('/api/platform/state',headers={**headers,'Origin':'https://unrelated.example'})
         self.assertEqual(response.status_code,400)
 
+    def test_settings_preserve_backend_connections(self):
+        existing = self.service.repo.state()['settings']
+        for patch in ({'connections': []}, {'connections': [{'endpoint': 'untrusted'}]}):
+            response = self.client.put('/api/platform/settings', json={**existing, **patch, 'threshold': 0.7})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.service.repo.state()['settings']['connections'], existing['connections'])
+        without_connections = {k: v for k, v in existing.items() if k != 'connections'}
+        self.assertEqual(self.client.put('/api/platform/settings', json=without_connections).status_code, 200)
+        self.assertEqual(self.service.repo.state()['settings']['connections'], existing['connections'])
+
     def test_append_route_commits_members_and_candidates_together(self):
         image = io.BytesIO()
         Image.new('RGB', (48, 32), 'red').save(image, 'PNG')
